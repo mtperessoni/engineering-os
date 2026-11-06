@@ -1,0 +1,62 @@
+# Agents and multi-agent architecture
+
+> Load this when you decide whether to spawn a subagent, write an agent profile, design a handoff, or consider parallelism or an orchestrator. Evidence (archived): [context-engineering-and-orchestration.md](../archive/research/context-engineering-and-orchestration.md), [playbooks-and-workflows.md](../archive/research/playbooks-and-workflows.md).
+
+## 1. Default: one agent, one playbook
+A single session running a playbook, loading skills per step, is the default for every delivery. Multi-agent systems cost roughly an order of magnitude more tokens than a single chat, and shared-file coding work splits badly across agents because decisions made in one context are invisible to the other. A subagent must buy something specific.
+
+## 2. When a subagent is justified
+| Reason | Example | Why it pays |
+|---|---|---|
+| **Independence** | Code review, acceptance verification, refuting a finding | A fresh context is not anchored on the author's reasoning; a different model ("rent the intelligence") adds diversity. |
+| **Isolation of noisy reading** | Research, transcript analysis, large log or repo exploration | Thousands of tokens of reading return as ≤15 lines plus files; the parent context stays lean. |
+| **True parallelism** | Several independent research questions; reviews of several PRs; independent slices in separate worktrees (≤2 at once) | No shared files or decisions between the units; each result is checkable alone. |
+| **Restricted permissions** | Security review with read-only tools; scanners without network | Least privilege for untrusted or risky work. |
+
+Not justified: splitting instructions (use skills), adding a persona, sequential steps that fit one context, parallel edits to the same files.
+
+## 3. MVP roster
+| Agent | Purpose | Model tier | Tools | Loads |
+|---|---|---|---|---|
+| `researcher` | Heavy reading and synthesis; writes a file, returns a summary. Until it is built, the harness's built-in read-only explorer stands in | balanced | read, web, shell (read-only) | none or one research skill |
+| `reviewer` | Independent review of a diff through the lenses it is given; returns findings. The main session runs the `code-review` playbook, dispatches the reviewer, and dispatches the refutation pass separately | deep (or a different vendor) | read, shell (read-only), git | `review-findings` skill + the lens references named in the brief |
+| `verifier` *(added when a playbook step needs it)* | Acceptance-criteria and UI verification with evidence | balanced | read, browser, shell | `ac-verification`, `e2e-reproduction` |
+| `security-reviewer` *(added in the security phase)* | Security lens and scanner runs, read-only | deep | read, scanners | security skills ([../designs/INDEX.md](../designs/INDEX.md)) |
+
+Usage decides what survives (Vault os-plan/research/historical-pattern-analysis.md §8): the PR reviewer (52 dispatches in 24 sessions) and the restricted project's domain-safety reviewer (25 in 15) become the `reviewer` role with project lenses; `finding-validator` becomes the refutation step of `review-findings`; the `my-*` and pipeline agents (≈0–1 sessions each in 210) are retired, not migrated. Project-specific variants are project overlays, never new roles.
+
+## 4. Agent profile format (harness-neutral, `agents/<name>.md`)
+```yaml
+---
+name: reviewer
+description: Use to review a diff independently of its author. Not for writing fixes.
+model_tier: deep            # fast | balanced | deep → mapped per harness by the adapter
+tools: [read, shell-readonly, git]
+isolation: none             # none | worktree
+budget: { max_turns: 60 }
+metadata:                   # same eos-* keys as skills (strings)
+  eos-version: "0.1.0"
+  eos-maturity: "draft"
+  eos-requires: "skill:review-findings"
+  eos-owner: "owner"
+---
+```
+A `draft` agent profile follows R2-D9 ([../decisions/ADR-0012-plan-decisions.md](../decisions/ADR-0012-plan-decisions.md)): it is emitted with a description that starts "Draft — spawn only when a step names it", and no routing line or playbook step that runs unattended names it.
+
+Body (≤ 60 lines): role, input contract, return contract, stop condition, and the agent-memory line ("first search the active scopes for entries tagged `agent:reviewer`"). No domain knowledge: that lives in the skills it loads. Adapters emit `.claude/agents/*.md`, `.codex/agents/*.toml`, `.cursor/agents/*.md` ([adapters.md](adapters.md)).
+
+## 5. Handoff contract
+Every spawn follows R-AGT-01…03 ([../roadmap/rules-seed.md](../roadmap/rules-seed.md)) and adds the **budget**. Anything larger than the return goes to a file in the run folder.
+
+## 6. State, traceability and loops
+- **State through files only.** Subagents read the run folder and write their own result files; they never write shared knowledge; the parent integrates and runs the learning gate.
+- **Called playbooks run in the main session.** `bug-resolution` calls `code-review` in the main session; `code-review` dispatches the `reviewer` and, separately, the refutation pass (both depth 1). A subagent may run a whole playbook (*embedded mode*: one result file in the caller's run folder, no run state, no human gate) only when that playbook dispatches nothing itself.
+- **Trace.** Each spawn is logged in the run state: goal, agent, model, duration, tokens, result path.
+- **Loop limits.** Depth 1 (subagents do not spawn subagents); R-REV-01 for review rounds; R-TEST-03 for repeated failures; R-AGT-02 for stuck agents.
+- **Cost.** Model tier per role (R-AGT-03); budgets per spawn; returns kept small.
+
+## 7. Orchestrators and executable workflows
+No general orchestrator in the MVP: the playbook running in the main session is the orchestrator. The history is explicit: heavy orchestrated pipelines (prd-flow, the `my-ticket` graph, the pipeline agents) were built, measured as slow, and abandoned or frozen, while the owner kept typing the bug and verification loops by hand. An executable workflow may be added inside a playbook's `workflows/` folder only when the playbook is `validated` **and** a measured trigger fires: a phase that repeatedly fans out ≥ 3 independent units where manual dispatch overhead or inconsistency shows in field data, **and** the workflow beats the plain playbook on wall time and tokens in a replay comparison.
+
+## 8. Progress contract for long runs
+"What is left?" pings and "why is it so slow?" recur in the history. R-PROG-01 makes every run longer than one slice report done / left / ETA / spend at every gate and slice end; the line format is defined once in [../standards/playbook-authoring/gates-and-evidence.md](../standards/playbook-authoring/gates-and-evidence.md), and `eos spend` supplies the spend figure from the session transcript.

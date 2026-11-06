@@ -1,0 +1,173 @@
+# Stores and physical layout
+
+> Load this when you need to know where a file lives, who may edit it, whether it is canonical, and how it participates in loading. For *what type* something is, see [taxonomy.md](taxonomy.md) first.
+
+## Decision: three stores, split by owner and sharing boundary
+
+The brief's hypothesis (Engineering OS / Second Brain / Projects) is kept, but the split is by **owner and sharing boundary**, not by topic ([P2](principles.md#p2--one-owner-one-source)):
+
+| Store | Repository | Owner | Sharing boundary | Holds |
+|---|---|---|---|---|
+| **Core** | `engineering-os` (this repo) | You, governed (C0/C1) | Shareable: may be shown to a team or open-sourced. **No client information, ever.** | Rules, skills, playbooks, agent profiles, generic knowledge, standards, evals, the `eos` CLI, adapter templates. |
+| **Vault** | `eos-vault` (private) | You, high churn, agent-writable (C2/C3) | Private: one private remote on your account, never shared or published; `local-only` projects never leave the machine ([Vault remote](#vault-remote-and-the-project-boundary)). | Second brain (personal knowledge), per-project personal overlays and learnings, promotion queue, run state, field metrics. |
+| **Project repos** | each codebase | The project's team | The team and its tooling. | The team's own AGENTS.md/CLAUDE.md, team rules and skills, architecture docs and ADRs. |
+
+Why the Vault is not a folder inside Core: one wrong commit would publish client information; Core changes are slow and reviewed while the Vault changes daily; they need different remotes and backups.
+Why there is one Vault and not one per client: one place to search and one thing to sync. The project boundary below keeps a later split cheap. **Trigger:** a contract requires a client's notes to live apart, or an engagement ends and its data must be handed over or deleted → move that client's project-keyed paths to their own repository (`git filter-repo`) and update `project.yaml`. When those paths were ever pushed, the Vault's history is rewritten without them, you recreate the private remote and push the rewritten history (an outward action, R-OUT-01), and the backup generations that hold the old history are purged. Taking back a project's clearance (`allowed` → `local-only`) follows the same procedure.
+Why project knowledge the team should see goes to the project repo, not the Vault: the team is its owner; keeping it in your Vault would fork the team's truth.
+
+**Locations (default of open decision OD-11):** Core = `C:\Projects\engineering-os` (this folder, `git init` with planning files untracked until slice 0.1b moves the Vault-bound ones), with a private remote on your account from the 0.1b import commit, and public only after the checks of [Publishing Core](#publishing-core); Vault = `C:\Projects\eos-vault`, with one private remote on your account from slice 0.1c. Local-only projects are backed up by your encrypted personal backup.
+
+## Vault remote and the project boundary
+The Vault reaches other machines and its backup through one private remote (OD-11). A client's data cannot be proven deleted from a host once it was pushed, so these rules cover everything that is ever pushed: the pre-push hook checks every commit being pushed, and the first push checks the Vault's whole history.
+1. **Client-bearing content lives only under project-keyed paths:** `projects/<id>/`, `runs/<id>/`, `archive/memory/<id>/` and `metrics/<kind>/<id>/`. Store-level files carry nothing from a project: the consolidation `log.md`, `_topics.yaml` and the root index exist per scope (`knowledge/` for personal knowledge, `projects/<id>/` for a project), and a promotion draft stays in `projects/<id>/promotions/` until `eos promote --check` passes. The frozen `os-plan/` is the one exception, and it is local-only. Project ids are opaque (`a`, `b`, `c`, plus the reserved ids) and never a registered term, so paths, allowlist lines and settings name no client. A Vault pre-commit hook (LC-23) rejects, outside a project's keyed paths, its `confidential_terms`, its tracker key pattern (`<KEY>-<n>`) and the ids of its entries. Two exceptions only: the keyed paths of a project that lists it as `related` and whose remote policy is no looser (a local-only project's data never enters an allowed project's paths), and the allowlist lines of `.gitignore` and `.ignore`, which name cleared projects only.
+2. **Each project has a remote policy:** `remote: allowed | local-only` in `project.yaml`. A `restricted` project is always local-only. The hooks compute local-only as `remote: local-only`, or `sensitivity: restricted`, or no allowlist line, so one edited field cannot clear a project. A `confidential` one stays local-only until you confirm that its contract allows a private copy on your account (OD-13). The Vault's `.gitignore` ignores every project-keyed root and un-ignores cleared projects one by one, so no line names a local-only project. A local-only project never enters the Vault's history and lives on one machine. Your encrypted personal backup covers it, together with `os-plan/` and `local/`, which also hold its data; when that backup's target is off the machine, a `restricted` project's data (its keyed paths, `os-plan/` and `local/terms.txt`) goes to an on-machine or offline encrypted target instead. Slice 0.1c tests a restore that includes one restricted item. Every project starts local-only (slice 0.1a). The pre-push hook runs gitleaks and refuses a commit that tracks a local-only path or breaks rule 1.
+3. **Default deny, fail closed.** A repository that resolves to no registered project is *unregistered*: whatever a session there writes goes to the git-ignored `inbox/unregistered/` until you register it. The reserved id `personal` covers only the repositories listed in Vault `projects/personal/project.yaml`; `core` holds the results of Core's own synthetic cases. Projects resolve by repository identity (normalised remote URL and `git rev-parse --git-common-dir`), with path globs as a fallback, so worktrees and a second machine resolve alike. The term list is machine-local: `local/terms.txt`, git-ignored, written only by the derive script from every `project.yaml`, and restored from the backup or re-derived on a new machine. Each row is `<id>\t<kind>\t<value>`; the kinds are confidential terms, tracker key prefixes, entry ids and one random self-test token. Every hook and `eos which` fail closed when the list is missing, empty or older than any `project.yaml`, or when the self-test token does not match through the hook's own grep, so a fresh clone commits nothing until the list is restored. Hooks print the file, the line and the row kind, never the term. Core finds the Vault through `eos.yaml` `vault_path`; the Vault's hooks find Core's scripts through the machine-local `local/core.path`. The hooks are tracked in the Vault's `hooks/` folder and enabled by a setup step (`core.hooksPath`), so a clone carries them; `eos doctor --quick` reports a clone without them.
+4. **One writer.** Agents never run git in the Vault. One sync step (the `vault-sync` script of slice 0.1c, in Core `tools/`), run at the end of each run, takes a lock, stages only the paths its run wrote, commits, runs `git pull --no-rebase` and pushes; SessionStart pulls fast-forward only. Append-only `*.jsonl` files merge with git's built-in `union` driver (`.gitattributes`), and generated indexes are git-ignored and rebuilt on each machine. A conflict stops the sync and is reported; an agent never resolves it. The sync never stages with `git add -f`. The first push of the Vault's history runs on the owner's request, after the host reports the repository as private.
+5. **Search still sees ignored paths.** Claude Code's Grep skips git-ignored files, so a Vault `.ignore` file (read by ripgrep, not by git) re-includes the project-keyed paths and the generated indexes. Searches are rooted at the active scope directories, never at the Vault root (ADP-08).
+
+`inbox/` and `local/` are machine-local (git-ignored): triage writes each capture to its scope. Generated reports (`metrics/reports/`, `metrics/history/`) are derived and git-ignored. Whether the sync step pushes without asking is decided by R-OUT-01 and OD-12 ([rules-seed](../roadmap/rules-seed.md#proposed-changes-not-in-force)).
+
+## Publishing Core
+Core is built to be reused by other people, but it starts private. Making it public is your decision, taken when it holds something worth reusing (a playbook at `experimental` with field runs, for example), after these checks:
+1. gitleaks, the confidential-term grep and a personal-terms list (your names, user name, e-mail, employer) over Core's **whole history and commit metadata**, not only the working tree;
+2. a license (MIT or Apache-2.0), and your employment contract allows publishing work built during working hours;
+3. **the rule source is split.** Every rule carries a set from slice 0.3 on: `generic` (the rules the architecture depends on) or `pack` (your working rules). Before publishing, the pack rules move to `packs/<name>/`, `eos.yaml` selects one with `rule_pack:` (or none), and a consumer's own pack lives in their Vault. Inside a pack, *invariant* means that a project cannot override the rule, not that every Core user must obey it;
+4. a Vault skeleton template exists, because `eos sync` needs a Vault, and ADP-08 passes on each operating system the README supports (Claude Code searches through Bash on macOS, Linux and WSL).
+
+Others consume a semver tag through `eos sync`; a Claude Code plugin marketplace generated from Core, or the Agent Skills CLI for skills only, are distribution options to weigh then. Their rules, overrides and knowledge live in their own Vault, never in a fork of Core. Every push of Core is an outward action under R-OUT-01, unless OD-12's carve-out covers Core's private remote.
+
+## Core layout
+
+```
+engineering-os/
+├── AGENTS.md                  bootstrap for agents working ON this repo
+├── README.md                  front door and router
+├── eos.yaml                   manifest: version, token budgets, harness targets, default profile, Vault path
+├── rules/
+│   ├── core.md                the ≤15 always-loaded rules, ID and one sentence each (source of the L0 bootstrap)
+│   ├── <area>.md              scoped rules (git, testing, review, communication, security…)
+│   └── index.md               per-rule metadata (load trigger, override class, set, enforcement, origin); never imported
+├── skills/<name>/             Agent Skills format
+│   ├── SKILL.md               metadata + core method (L1 description, L2 body)
+│   ├── references/            loaded on demand (L3)
+│   ├── scripts/  assets/      executed or copied, not read into context unless needed
+│   └── evals/                 trigger cases, fixtures, rubric, baseline definition (results: Vault metrics/evals/)
+├── playbooks/<name>/          Agent Skills format with metadata.eos-kind: playbook
+│   ├── SKILL.md               objective, phases, gates, DoD, step-scoped loads
+│   ├── phases/                one file per phase, loaded when the phase starts (L3)
+│   ├── assets/                report and handoff templates
+│   ├── workflows/             optional executable implementation (after `validated`)
+│   └── evals/                 scenario fixtures and results
+├── agents/<name>.md           harness-neutral role profiles
+├── profiles/<name>.yaml       bundles of skills/playbooks/agents installed together (e.g. core, react-frontend, node-backend)
+├── knowledge/<domain>/        generic knowledge, ≤2 folder levels, INDEX.md generated per folder
+├── decisions/                 OS-level ADRs (ADR-NNNN-<slug>.md)
+├── changes/NNN-<slug>/        short plans of size-L phases and deliveries (R-DEL-05), e.g. changes/001-phase-0/plan.md
+├── docs/                      architecture, standards, designs, roadmap (this plan)
+├── evals/                     cross-cutting suite definitions + aggregate summaries (no project or case IDs)
+├── adapters/<harness>/        templates for generated entrypoints and agent files
+├── tools/eos/                 the CLI (the one command list is below)
+└── dist/                      GENERATED, gitignored: catalog.md, catalog.json, indexes
+```
+
+## Vault layout
+
+```
+eos-vault/
+├── AGENTS.md                  bootstrap for agents working in the vault
+├── hooks/                     tracked pre-commit and pre-push hooks, enabled with core.hooksPath (slice 0.1c)
+├── os-plan/                   the Vault-bound parts of this plan (history analysis, kit inventory, design bindings), moved in slice 0.1b; frozen, local-only
+├── archive/memory/<project-id>/  archived harness memory indexes and per-ticket notes (slices 0.7, 2.1)
+├── inbox/                     machine-local (git-ignored): raw captures, inbox/candidates/, inbox/unregistered/; never auto-loaded; triaged weekly
+├── local/                     machine-local (git-ignored): the derived term list and its allowlist, `core.path`, the session-scan cursor
+├── knowledge/<domain>/        second brain: research, references, personal notes; INDEX.md per folder, a root INDEX.md, _topics.yaml and log.md for the personal scope
+├── projects/<project-id>/
+│   ├── project.yaml           registry: repo paths, profiles, stack tags, sensitivity, confidential terms, remote policy, bindings, overrides
+│   ├── context.md             personal overlay summary, ≤ 1,500 tokens (loaded for this project only)
+│   ├── environment.md         test environments, identities (env-var names only), flags, permissions
+│   ├── conventions.md         ticket anatomy, commit and PR rules, canonical screens, toolchain gotchas (branches, PR host and tracker are bindings)
+│   ├── learnings/<topic>/     one file per lesson, with lifecycle status
+│   ├── skills/                personal project skills (rare)
+│   ├── evals/                 client-derived eval cases (replays of real tickets/PRs); never in Core
+│   ├── review-lenses/         project review lenses for code-review (EP-lens)
+│   ├── extensions/<component>/  method deltas at a component's other extension points (variance model)
+│   ├── candidates/            session-scan cards awaiting the weekly triage
+│   ├── promotions/            promotion drafts until `eos promote --check` passes
+│   ├── log.md, _topics.yaml   the project scope's consolidation log and topic vocabulary (root INDEX.md generated)
+│   └── (no memory/ folder: harness auto-memory stays machine-local, outside the Vault; R4-D12)
+├── promotions/                promotion proposals that passed the check, awaiting review
+├── runs/<project-id>/<date>-<slug>/  run state: state.md, handoffs, evidence; raw transcripts and evidence binaries git-ignored
+└── metrics/<kind>/<project-id>/  eval results (evals), field metrics (runs), scan counts (patterns): append-only JSONL; reports generated and git-ignored
+```
+
+## The `eos` CLI — the one command list
+Every command exists only because a roadmap acceptance item needs it. This table says what each command does. Which slice builds it is listed once, in [../roadmap/INDEX.md §CLI commands](../roadmap/INDEX.md#cli-commands-and-the-slice-that-builds-them). Other documents link to these two tables instead of listing commands.
+
+| Command | Does |
+|---|---|
+| `eos sync` | Generates harness bootstrap, skill installs, agent files and rules from canonical sources; writes the manifest; `--harness <name>`, `--project`, `--rollback`, `--mode constitution` |
+| `eos which` | Resolves the edited repository to a project ID and prints its scope directories (SessionStart) |
+| `eos lint` | Schema, budgets, links, `Load:` targets, duplicates, confidential terms |
+| `eos index` | Catalogs, folder and root knowledge indexes, `dist/graph.json` |
+| `eos scan` | Weekly session scan: counts patterns across transcripts and writes candidate cards ([knowledge-lifecycle §7](knowledge-lifecycle.md#7-session-scan--counting-patterns-across-sessions)) |
+| `eos doctor` | Drift between manifest, generated files and sources (`--quick` at session start) |
+| `eos audit` | `git log` of C0/C1 paths since the last reviewed tag |
+| `eos spend` | Sums token usage from the session transcript for the progress line |
+| `eos eval` | Runs eval suites headless and appends results to the Vault |
+| `eos promote --check`, `eos trace` | Promotion check and provenance resolution |
+| `eos init` | Bootstrap for solo repos (successor of the ai-kit installer) |
+| `eos metrics` | The existing run-metrics extractors, ported: field metrics from archived run states and the generated monthly report |
+
+Struck until a phase needs them: a search command (trigger T1) and a move command.
+
+## Project repo contract
+
+The OS **reads** project repos; it writes to them only through the team's normal process (branch + PR). The minimum it needs is a `project.yaml` entry in the Vault pointing at:
+
+```
+<project>/
+├── AGENTS.md (or CLAUDE.md)   team bootstrap — team-owned and canonical for the team
+├── <team rule/skill folders>  whatever the team uses (.claude/skills, .agents/skills, .cursor/rules…)
+└── docs/                      team knowledge: architecture, ADRs, runbooks
+```
+
+In personal or solo repos, the project bootstrap can be generated by `eos init` (successor of the current ai-kit installer).
+
+## Per-path responsibility table
+
+| Path | Responsibility | Canonical? | Who edits (class) | Load tier | Referenced as |
+|---|---|---|---|---|---|
+| `rules/core.md` | Essential always-on rules | Canonical | Owner only (C0) | L0 via generated bootstrap | `R-<AREA>-NN` |
+| `rules/<area>.md` | Scoped rules | Canonical | Owner approves (C0) | Loaded by `playbook-runtime` or by a step's `Load: rules:<area>` line; path-scoped rules through the harness's path rules | `R-<AREA>-NN` |
+| `skills/<n>/SKILL.md` | Capability | Canonical | Agent drafts; owner approves from `validated` (C1) | L1 description, L2 body | skill name |
+| `skills/<n>/references/*` | Detail | Canonical | as above | L3 on demand | relative path |
+| `playbooks/<n>/SKILL.md` | Process core | Canonical | C1 | L1/L2 | playbook name |
+| `playbooks/<n>/phases/*` | Phase detail | Canonical | C1 | L3 when the phase starts | relative path |
+| `agents/<n>.md` | Role profile | Canonical | C1 | Harness agent listing (L1) | agent name |
+| `profiles/*.yaml` | Install bundles | Canonical | C1 | Not loaded; drives adapters | profile name |
+| `knowledge/**` (Core) | Generic knowledge | Canonical | Agent proposes, owner merges (C1) | L4 search | path |
+| `decisions/ADR-*` | Decisions | Canonical, append-only | Owner (C0) | L4 | `ADR-NNNN` |
+| `docs/architecture/**`, `docs/standards/**` | Architecture and standards | Canonical | Owner (C0) | L3/L4 when authoring | path |
+| `docs/designs/**`, `docs/roadmap/**` | Playbook designs and the plan | Canonical | Agent drafts; owner approves (C1) | L3/L4 when building | path |
+| `evals/**`, `*/evals/` | Verification definitions; aggregate summaries | Canonical | Agent + owner (C1) | Never in task context | path |
+| `adapters/<h>/` | Templates | Canonical | C1 | Not loaded | — |
+| `dist/**` | Catalogs and indexes | **Derived** | `eos index` only | L1 polyfill / L4 | — |
+| Harness files (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, agent files, skill links) | Entrypoints | **Derived** | `eos sync` only | L0/L1 | — |
+| Vault `inbox/` | Raw captures (machine-local, git-ignored) | Canonical until triaged | Agent (C3) | Never auto-loaded | path |
+| Vault `knowledge/**` | Second brain | Canonical | Agent + owner (C2) | L4 search | path |
+| Vault `projects/<id>/context.md` | Project overlay | Canonical | Agent proposes, owner curates (C2) | L1-project (≤ 1,500 tokens) | path |
+| Vault `projects/<id>/learnings/**` | Lessons | Canonical | Agent writes `observed`; owner confirms (C2) | L4 search, project-scoped | path |
+| Vault `projects/<id>/environment.md`, `conventions.md` | Operational maps | Canonical | Agent proposes, owner curates (C2) | Loaded by the playbook steps that need them | path |
+| Vault `projects/<id>/evals/` | Client-derived eval cases | Canonical | Agent + owner (C2) | Never in task context | path |
+| Vault `projects/<id>/project.yaml` | Registry: scope, sensitivity, remote policy, bindings, overrides | Canonical | Owner. The safety fields (`remote`, `sensitivity`, `confidential_terms`, `egress`, `related`) and `overrides:` are C0 and need the owner's yes ([R-SAFE-01](../roadmap/rules-seed.md)); `bindings` are C2 | Read by `eos which` and by the steps that read a binding | path |
+| Vault `projects/<id>/review-lenses/`, `extensions/` | Method deltas at extension points | Canonical | Agent proposes, owner curates (C2) | Loaded at the extension point's step | path |
+| Vault `projects/<id>/candidates/` | Session-scan cards | Inbox, triaged | `eos scan` (C3) | Never auto-loaded | path |
+| Personal e2e folder (git-ignored, in the project worktree) | Reproduction harness and specs (EP-repro-suite default, R2-D5) | Canonical for specs; copies are evidence in run state | Agent (C2) | Run by playbook steps; specs indexed by subject key in run state | path from `environment.md` |
+| Harness auto-memory (machine-local: the harness's own folder, or the one `autoMemoryDirectory` that slice 2.7 sets if it is built; never in the Vault) | Harness auto-memory | Inbox, triaged weekly into learnings | Harness + agent (C3) | Index loaded by the harness (L0-memory) | path |
+| Vault `metrics/evals/<id>/` | Eval results | Append-only, canonical | `eos eval` only | Never in task context | — |
+| Vault `promotions/` | Promotion queue | Run-like | Agent proposes (C3), owner decides | Never auto-loaded | path |
+| Vault `runs/<id>/**` | Run state | Ephemeral | Agent (C3) | Loaded only by its own run | path |
+| Vault `metrics/runs/<id>/`, `metrics/patterns/<id>/` | Field data, scan counts | Append-only | `eos` tooling | Never in task context | — |
+
+Depth rule: at most two folder levels under `knowledge/` or `learnings/` ([../standards/knowledge-entry.md](../standards/knowledge-entry.md) §1), and at most four below a store root anywhere else. A deeper need is a sign the topic should be split into a new domain, not nested.

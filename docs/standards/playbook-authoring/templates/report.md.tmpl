@@ -1,0 +1,40 @@
+<!-- tmpl: Copy to playbooks/<name>/assets/report.md and specialise: add one row per playbook output under Done and one per DOD-n under Definition of Done; keep every section below, in this order. The filled copy is written to the run folder as report.md by step SF.1. Every claim cites an evidence ID (CL-01); probable claims say what would confirm them (CL-02). Delete tmpl comments; lint fails on leftovers and on any "{{". -->
+# {{Playbook title}} report · {{subject-key}}
+
+Run {{run-id}} · {{playbook-name}}@{{version}} · route {{route}} · {{base sha}}..{{head sha}} · {{date}}
+
+## Outcome
+{{done | partial | blocked | abandoned}}: {{one sentence against the objective}}.
+
+## Done
+| Output | Location | Evidence |
+|---|---|---|
+| {{output}} | {{location}} | {{E-…}} |
+
+## Definition of Done
+| ID | Item | Met | Evidence |
+|---|---|---|---|
+| DOD-1 | {{item}} | {{yes | no}} | {{E-… or G…}} |
+| H-1..H-5 | Run hygiene | {{yes | no: which}} | E-G-DOD |
+
+## Claims
+| Claim | Status | Confidence | Evidence | What would confirm it |
+|---|---|---|---|---|
+| {{claim}} | {{confirmed | probable}} | {{high | medium | low}} | {{E-…}} | {{only for probable}} |
+
+## Not done and gaps
+- {{item}}: {{reason}}; {{next action, or the owner decision needed}}
+
+<!-- tmpl: Keep for playbooks with a review loop; otherwise delete the section. -->
+## Review
+review: {{N}}/5 · open Critical {{n}} · open High {{n}} · Medium and Low listed: {{n}}
+
+## Progress
+{{final progress line (gates-and-evidence.md §3)}} · {{elapsed}} of {{estimate}} minutes ({{ratio}}×)
+
+## Learnings
+- {{candidate}} → {{destination}} ({{operation}})
+- Playbook feedback: {{IDs of gate failures, exceptions and deviations, or none}}
+
+## Next
+- {{possible next actions; outward actions not yet approved are listed here, not done}}
