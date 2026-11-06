@@ -1,0 +1,516 @@
+<title>Engineering OS Atlas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: an atlas — sticky tab bar of nine maps; each map = one diagram + a detail panel; stores are colour-coded everywhere. */
+:root{
+  --bg:#f4f5f2; --surface:#ffffff; --sunk:#eceee9; --fg:#1a1e22; --muted:#5a636c; --line:#d6dad3;
+  --core:#0f6b4f; --core-soft:#dcefe6; --vault:#5b3f99; --vault-soft:#e8e1f5; --proj:#9a5b00; --proj-soft:#f6e8d2;
+  --harness:#39505f; --harness-soft:#e1e9ee; --derived:#7a838b; --gate:#b3261e; --gate-soft:#f8dedb; --ok:#2e7d32;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101315; --surface:#171b1e; --sunk:#1d2226; --fg:#e4e7e2; --muted:#9aa3ab; --line:#2b3237;
+  --core:#4fc39a; --core-soft:#173229; --vault:#a98be6; --vault-soft:#2a2340; --proj:#e0a249; --proj-soft:#352812;
+  --harness:#8fb0c4; --harness-soft:#1d2b34; --derived:#8b949c; --gate:#ff8a80; --gate-soft:#3a1c1a; --ok:#81c784; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101315; --surface:#171b1e; --sunk:#1d2226; --fg:#e4e7e2; --muted:#9aa3ab; --line:#2b3237;
+  --core:#4fc39a; --core-soft:#173229; --vault:#a98be6; --vault-soft:#2a2340; --proj:#e0a249; --proj-soft:#352812;
+  --harness:#8fb0c4; --harness-soft:#1d2b34; --derived:#8b949c; --gate:#ff8a80; --gate-soft:#3a1c1a; --ok:#81c784; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--f-body);margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{padding-block:28px 18px}
+.eyebrow{font:500 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font:700 clamp(30px,5vw,46px)/1.05 var(--f-display);margin:.35em 0 .25em;text-wrap:balance;letter-spacing:-.01em}
+.thesis{font:500 18px/1.4 var(--f-body);max-width:62ch;margin:0}
+.thesis b{color:var(--core)}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:16px;font-size:13px;color:var(--muted)}
+.kpis span b{font:600 15px var(--f-mono);color:var(--fg);font-variant-numeric:tabular-nums}
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-block:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin}
+nav.tabs a{flex:0 0 auto;padding:12px 12px 10px;font:600 14px var(--f-display);letter-spacing:.02em;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
+nav.tabs a:hover{color:var(--fg)}
+nav.tabs a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--core)}
+nav.tabs a:focus-visible,button:focus-visible,.node:focus-visible{outline:2px solid var(--core);outline-offset:2px}
+main{padding-block:26px 60px}
+section.view h2{font:700 26px/1.15 var(--f-display);margin:0 0 6px;text-wrap:balance}
+section.view .lede{color:var(--muted);max-width:75ch;margin:0 0 20px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;position:sticky;top:64px}
+@media (max-width:900px){.panel{position:static}}
+.panel h3{font:700 18px var(--f-display);margin:0 0 4px}
+.panel .tag{display:inline-block;font:500 11px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:3px;margin:0 6px 8px 0;background:var(--sunk);color:var(--muted)}
+.panel dl{margin:8px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13.5px}
+.panel dt{color:var(--muted)}
+.panel dd{margin:0}
+.panel .path{font:12.5px var(--f-mono);color:var(--muted);word-break:break-all;margin-top:10px}
+.hint{font-size:13px;color:var(--muted)}
+code,.mono{font-family:var(--f-mono);font-size:.9em}
+/* store diagram */
+.harness-row,.cli-band{display:flex;flex-wrap:wrap;gap:8px}
+.layer{margin-bottom:10px}
+.layer-label{font:500 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.node{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:10px 12px;text-align:left;font:inherit;color:inherit;min-width:0}
+.node:hover{border-color:var(--muted)}
+.node.sel{box-shadow:0 0 0 2px var(--fg) inset}
+.node small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35;margin-top:2px}
+.node b{font:600 15px var(--f-display);letter-spacing:.01em}
+.h-node{background:var(--harness-soft);border-color:transparent;flex:1 1 140px}
+.cli{flex:1 1 100%;background:var(--sunk);border-style:dashed;border-color:var(--derived)}
+.arrow{height:22px;display:flex;justify-content:center;align-items:center;color:var(--derived);font:12px var(--f-mono)}
+.stores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:700px){.stores{grid-template-columns:minmax(0,1fr)}}
+.store{border-radius:var(--r);padding:12px;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-width:0}
+.store h3{margin:0;font:700 18px var(--f-display)}
+.store .owner{font-size:12.5px;color:var(--muted);margin:-2px 0 4px}
+.store.core{background:var(--core-soft)} .store.core h3{color:var(--core)}
+.store.vault{background:var(--vault-soft)} .store.vault h3{color:var(--vault)}
+.store.proj{background:var(--proj-soft)} .store.proj h3{color:var(--proj)}
+.store .node{padding:7px 10px;font-size:13.5px}
+.store .node b{font-size:13.5px;font-family:var(--f-mono);font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12.5px;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;min-width:0}
+.card h4{margin:0 0 4px;font:700 17px var(--f-display)}
+.card p{margin:0;font-size:13.5px;color:var(--muted)}
+.card .k{font:500 11px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:8px}
+/* decision tree */
+.tree{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.tree .q{font:600 16px var(--f-body);margin:0 0 10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button.b{font:600 13.5px var(--f-body);padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--sunk);color:var(--fg);cursor:pointer}
+button.b:hover{border-color:var(--muted)}
+button.b.pri{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.trail{font-size:13px;color:var(--muted);margin-top:12px}
+.result{margin-top:6px;padding:12px;border-radius:var(--r);background:var(--core-soft)}
+.result b{font:700 18px var(--f-display);color:var(--core)}
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--sunk)}
+tr:last-child td{border-bottom:0}
+td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* flow (ssot) */
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr);gap:10px;align-items:stretch}
+@media (max-width:760px){.flow{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.col .layer-label{margin-bottom:2px}
+.mid{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;color:var(--muted);font:12px var(--f-mono);text-align:center}
+.mid .pill{background:var(--fg);color:var(--bg);padding:6px 10px;border-radius:999px;font:600 12px var(--f-mono)}
+.derived{border-style:dashed;border-color:var(--derived);background:transparent}
+.ladder{display:flex;flex-direction:column;gap:6px;counter-reset:l}
+.ladder div{display:flex;gap:10px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;font-size:14px}
+.ladder div::before{counter-increment:l;content:counter(l);font:600 13px var(--f-mono);color:var(--muted);min-width:1.2em}
+.classes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:760px){.classes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cls{border-radius:var(--r);padding:10px 12px;border:1px solid var(--line);background:var(--surface)}
+.cls b{font:700 20px var(--f-display)}
+.cls p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.cls.c0{border-color:var(--gate);background:var(--gate-soft)}
+/* scopes */
+.scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.scopes{grid-template-columns:minmax(0,1fr)}}
+.scope{border-radius:var(--r);padding:12px;border:1px solid var(--line);background:var(--surface);min-width:0}
+.scope h4{margin:0 0 2px;font:700 16px var(--f-display)}
+.scope p{margin:0;font-size:13px;color:var(--muted)}
+.scope .where{font:12px var(--f-mono);color:var(--muted);margin-top:6px}
+.scope.global{border-top:4px solid var(--core)} .scope.personal{border-top:4px solid var(--vault)} .scope.pteam{border-top:4px solid var(--proj)}
+.scope.ppers{border-top:4px solid var(--vault)} .scope.agent{border-top:4px solid var(--harness)} .scope.session{border-top:4px dashed var(--derived)}
+.wall{margin:14px 0;padding:12px 14px;border-left:4px solid var(--gate);background:var(--gate-soft);border-radius:0 var(--r) var(--r) 0;font-size:14px}
+/* loading */
+.stepper{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.stepper button{flex:1 1 120px;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:var(--r);padding:8px 10px;cursor:pointer;font:inherit}
+.stepper button .n{font:600 12px var(--f-mono);color:var(--muted)}
+.stepper button b{display:block;font:700 15px var(--f-display)}
+.stepper button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.stepper button[aria-pressed="true"] .n{color:var(--bg);opacity:.75}
+.ctx{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media (max-width:760px){.ctx{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tier{border-radius:var(--r);padding:10px;border:1px dashed var(--line);background:transparent;opacity:.45;transition:opacity .2s}
+.tier.on{opacity:1;border-style:solid;background:var(--surface);border-color:var(--core)}
+.tier .id{font:600 12px var(--f-mono);color:var(--core)}
+.tier b{display:block;font:700 15px var(--f-display)}
+.tier small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35}
+.tier .bud{font:500 12px var(--f-mono);margin-top:6px;color:var(--fg)}
+.stagebox{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.stagebox p{margin:4px 0}
+.bars{margin-top:8px;display:flex;flex-direction:column;gap:12px}
+.bar-row{display:grid;grid-template-columns:110px minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:13px}
+.bar{display:flex;height:22px;border-radius:4px;overflow:hidden;background:var(--sunk)}
+.bar span{height:100%}
+.bar-row .v{font:600 13px var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+.axis{display:grid;grid-template-columns:110px minmax(0,1fr) 70px;gap:10px;font:11px var(--f-mono);color:var(--muted)}
+.axis div:nth-child(2){display:flex;justify-content:space-between}
+/* lifecycle */
+.pipe{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.pipe .st{flex:1 1 130px;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:8px 10px;font-size:13px}
+.pipe .st b{display:block;font:700 14.5px var(--f-display)}
+.pipe .st.gate{border-color:var(--gate);background:var(--gate-soft)}
+.ops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:760px){.ops{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.op{border:1px solid var(--line);border-radius:var(--r);padding:10px;background:var(--surface)}
+.op b{font:600 14px var(--f-mono)}
+.op p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.states{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:500 13px var(--f-mono)}
+.states span.s{padding:4px 10px;border-radius:999px;background:var(--sunk);border:1px solid var(--line)}
+.states span.a{color:var(--derived)}
+/* playbooks */
+.pbsel{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.rail{display:flex;flex-direction:column;gap:6px}
+.ph{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.ph .no{font:600 13px var(--f-mono);color:var(--muted);padding-top:2px}
+.ph b{font:700 15.5px var(--f-display)}
+.ph p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.ph .loads{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+.chip{font:500 11.5px var(--f-mono);padding:2px 7px;border-radius:3px;background:var(--core-soft);color:var(--core)}
+.chip.ag{background:var(--harness-soft);color:var(--harness)}
+.ph.g{border-color:var(--gate);background:var(--gate-soft)}
+.ph.g .no{color:var(--gate)}
+.ph.e{border-color:var(--proj)}
+.ph.e .no{color:var(--proj)}
+/* roadmap */
+.gantt{display:flex;flex-direction:column;gap:6px;overflow-x:auto}
+.grow{display:grid;grid-template-columns:200px minmax(520px,1fr);gap:10px;align-items:center;font-size:13px}
+.grow .lab{cursor:pointer;background:none;border:0;padding:0;text-align:left;color:var(--fg);font:600 13.5px var(--f-body)}
+.grow .lab small{display:block;font:400 12px var(--f-mono);color:var(--muted)}
+.track{position:relative;height:24px;background:var(--sunk);border-radius:4px}
+.seg{position:absolute;top:3px;bottom:3px;border-radius:3px;background:var(--core);display:flex;align-items:center;padding:0 6px;color:var(--bg);font:600 11px var(--f-mono);white-space:nowrap;overflow:hidden;cursor:pointer;border:0}
+.seg.trig{background:repeating-linear-gradient(45deg,var(--derived) 0 6px,transparent 6px 10px);color:var(--fg);border:1px solid var(--derived)}
+.seg.mvp{background:var(--vault)}
+.mvpline{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--gate)}
+.gscale{display:grid;grid-template-columns:200px minmax(520px,1fr);gap:10px;font:11px var(--f-mono);color:var(--muted)}
+.gscale div:nth-child(2){position:relative;height:14px}
+.gscale span{position:absolute;transform:translateX(-50%)}
+.slices{margin-top:14px}
+.crit{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:10px}
+.crit div{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;font-size:13.5px}
+.crit b{font:600 13px var(--f-mono);color:var(--core);margin-right:6px}
+.sub{font:700 18px var(--f-display);margin:26px 0 8px}
+footer{border-top:1px solid var(--line);padding-block:18px 30px;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top"><div class="wrap">
+  <div class="eyebrow">Plan · 2026-11-06 · nothing implemented yet</div>
+  <h1>Engineering OS Atlas</h1>
+  <p class="thesis"><b>Own the context. Share the knowledge. Rent the intelligence.</b> Rules, skills, playbooks, agent roles and knowledge live once, in files you own; every AI harness gets generated adapters and loads only what the current step needs.</p>
+  <div class="kpis">
+    <span>Always-loaded today <b>13–21k</b> tokens (three main projects, estimate)</span>
+    <span>Target <b>≤ 6k</b></span>
+    <span>Same rule restated in up to <b>6</b> files</span>
+    <span>Sessions analysed <b>30</b> · prompts <b>277</b></span>
+    <span>First field run <b>≈ 6.4 h</b> of slices · MVP <b>≈ 59–75 h</b> · committed plan <b>≈ 138–153 h</b> (with reviews)</span>
+  </div>
+</div></header>
+
+<nav class="tabs" aria-label="Maps"><div class="wrap" id="tabs"></div></nav>
+
+<main class="wrap" id="main"></main>
+
+<footer><div class="wrap">Canonical sources: <span class="mono">engineering-os/docs/</span> — start at <span class="mono">docs/INDEX.md</span>. This page is a derived view of those documents; when they disagree, the documents win.</div></footer>
+
+<script>
+const VIEWS=[
+ ["overview","Overview"],["directory","Directory"],["components","Components"],["ssot","Single source"],["context","Context & isolation"],
+ ["loading","Lazy loading"],["lifecycle","Knowledge lifecycle"],["playbooks","Playbooks"],["roadmap","Roadmap"],["decisions","Decisions"]];
+
+const NODES={
+ claude:{t:"Claude Code",tags:["harness","daily use"],d:{Receives:"~/.claude/CLAUDE.md bootstrap, skills in ~/.claude/skills and <repo>/.claude/skills, .claude/agents, SessionStart + PreToolUse hooks",Notes:"Reads AGENTS.md only when no CLAUDE.md exists → stub CLAUDE.md imports AGENTS.md. Listing entry capped at 1,536 chars."},p:"docs/architecture/adapters.md"},
+ codex:{t:"Codex",tags:["harness","trigger-gated"],d:{Receives:"~/.codex/AGENTS.md (32 KiB cap), ~/.agents/skills, .codex/agents/*.toml, hooks",Notes:"Skill list capped near 2% of context; skills over budget are silently omitted."},p:"docs/architecture/adapters.md"},
+ cursor:{t:"Cursor",tags:["harness","trigger-gated"],d:{Receives:"sessionStart hook as bootstrap (User Rules are UI-only), .agents/skills, .cursor/agents, .mdc path rules",Notes:"Also reads .claude/skills → duplicate-listing risk ADP-01."},p:"docs/architecture/adapters.md"},
+ next:{t:"Next harness",tags:["harness"],d:{Receives:"One new adapter: bootstrap template, agent template, rule emitter",Notes:"Ships at experimental after the ADP and LL suites pass."},p:"docs/architecture/adapters.md §5"},
+ cli:{t:"eos CLI",tags:["tool script","derived artifacts"],d:{Commands:"sync · which · lint · index · doctor · audit · spend · eval · promote · trace · init · metrics",Role:"Generates adapters and indexes from canonical files, checks budgets and duplicates, measures runs.",Rule:"Every command must be required by a roadmap acceptance item; a search command waits for trigger T1."},p:"docs/architecture/stores-and-layout.md (what each does) · docs/roadmap/INDEX.md (which slice builds it)"},
+ "core-rules":{t:"rules/",tags:["Core","canonical","C0"],d:{Holds:"core.md: the ≤15 always-loaded rules; <area>.md scoped rules",Edits:"Owner approval of a today-vs-proposed note (ADR only for a new type, store, trigger or exception)",Tier:"L0 via the bootstrap (@ imports in Phase 0, generated later)"},p:"docs/architecture/taxonomy.md"},
+ "core-skills":{t:"skills/",tags:["Core","canonical","C1"],d:{Holds:"Agent Skills folders: SKILL.md, references/, scripts/, assets/, evals/",Edits:"Agents draft; owner approves from validated",Tier:"L1 description · L2 body · L3 references"},p:"docs/standards/skill-authoring/README.md"},
+ "core-pb":{t:"playbooks/",tags:["Core","canonical","C1"],d:{Holds:"SKILL.md core (eos-kind: playbook), phases/, assets/, evals/, optional workflows/",Edits:"C1",Tier:"L2 core · L3 phase files when the phase starts"},p:"docs/standards/playbook-authoring/README.md"},
+ "core-agents":{t:"agents/ · profiles/",tags:["Core","canonical"],d:{Holds:"Harness-neutral role profiles; install bundles per stack",Edits:"C1",Tier:"Agent listing (L1); profiles drive what is installed"},p:"docs/architecture/agents-and-orchestration.md"},
+ "core-know":{t:"knowledge/ · decisions/",tags:["Core","canonical"],d:{Holds:"Generic knowledge (promoted, no client data); OS ADRs",Edits:"Promotion (C1); ADRs C0",Tier:"L4 search"},p:"docs/standards/knowledge-entry.md"},
+ "core-evals":{t:"evals/ · docs/",tags:["Core","canonical"],d:{Holds:"Cross-cutting suite definitions and aggregate summaries (no project or case IDs; results live in the Vault); architecture and standards",Edits:"C1 / C0",Tier:"Never in task context"},p:"docs/standards/evaluation.md"},
+ "v-know":{t:"knowledge/ · inbox/",tags:["Vault","second brain"],d:{Holds:"Personal research, references, notes, one idea per file, linked by [[id]] (id = file name); generated indexes with topic aliases; raw captures awaiting triage",Edits:"Agent writes (C2/C3); weekly triage",Tier:"L4 retrieval protocol: ≤ 4 file reads per question; inbox never auto-loaded"},p:"docs/architecture/context-loading.md"},
+ "v-proj":{t:"projects/<id>/",tags:["Vault","per project"],d:{Holds:"project.yaml (remote policy, bindings, overrides), context.md, environment.md, conventions.md, learnings/, extensions/, candidates/, evals/ (harness auto-memory stays machine-local, outside the Vault)",Edits:"Agent writes observed learnings; owner curates; overrides need the owner",Tier:"context.md at first task; maps, bindings and extensions at the steps that need them; learnings by search"},p:"docs/architecture/project-isolation.md"},
+ "v-runs":{t:"runs/<id>/ · metrics/<kind>/<id>/ · promotions/",tags:["Vault","ephemeral"],d:{Holds:"Run state (plan, progress, handoffs, evidence), field metrics, eval results, scan counts, promotion queue; client data only under project-keyed paths",Edits:"Agents and tooling (C3)",Tier:"Read only by its own run"},p:"docs/architecture/stores-and-layout.md"},
+ "p-boot":{t:"AGENTS.md / CLAUDE.md",tags:["Project repo","team-owned"],d:{Holds:"The team's own bootstrap",Edits:"The team, through its PRs",Tier:"L0-team: measured, not capped by the OS"},p:"docs/architecture/stores-and-layout.md"},
+ "p-skills":{t:"team rules & skills",tags:["Project repo","team-owned"],d:{Holds:".claude/skills, .claude/rules, .cursor/rules — whatever the team uses",Edits:"The team",Tier:"Native harness loading"},p:"docs/architecture/stores-and-layout.md"},
+ "p-docs":{t:"docs/ · ADRs",tags:["Project repo","team-owned"],d:{Holds:"Architecture, runbooks, team decisions",Edits:"The team",Tier:"L4 search inside that project only"},p:"docs/architecture/project-isolation.md"}
+};
+
+const TYPES=[
+ ["Rule","Constrains","A short imperative that must hold whenever its scope applies.","rules/ · team repo","L0 or path-scoped","C0"],
+ ["Skill","Enables","A reusable method for one kind of activity, in Agent Skills format.","skills/<name>/","L1 → L2 → L3","C1 from validated"],
+ ["Playbook","Orchestrates","A gated process toward an outcome, with evidence and a Definition of Done.","playbooks/<name>/","L2 core, L3 per phase","C1"],
+ ["Agent","Isolates","A role profile: own context, permissions, model tier, return contract.","agents/<name>.md","Agent listing","C1"],
+ ["Knowledge","Informs","Facts, decisions, research, project context and learnings with status.","knowledge/ · Vault","L4 search","C1 / C2"],
+ ["Eval","Verifies","Trigger cases, scenarios, rubrics and baseline definitions; results live in the Vault.","<component>/evals/","Never in task context","C1"]];
+const DIR=[
+ {s:"Core",c:"core",note:"engineering-os · shareable · no client data",rows:[
+  ["AGENTS.md","Bootstrap for agents working on this repository","canonical","Owner","L0 in this repo"],
+  ["eos.yaml","Manifest: budgets, harness targets, default profile","canonical · C0","Owner","not loaded"],
+  ["rules/core.md","The ≤ 15 always-loaded rules","canonical · C0","Owner","L0"],
+  ["rules/<area>.md","Scoped rules (e.g. delivery)","canonical · C0","Owner","by playbook-runtime or a Load: line"],
+  ["skills/<name>/SKILL.md","A capability","canonical · C1","Agent drafts, owner approves","L1 description, L2 body"],
+  ["skills/<name>/references/","Detail of a skill","canonical · C1","same","L3 when a step names it"],
+  ["playbooks/<name>/SKILL.md","Process core: phases, gates, DoD","canonical · C1","same","L1, L2"],
+  ["playbooks/<name>/phases/","One file per phase","canonical · C1","same","L3 when the phase starts"],
+  ["agents/<name>.md","Harness-neutral role profile","canonical · C1","same","agent listing"],
+  ["profiles/*.yaml","Install bundles per stack","canonical · C1","same","not loaded; drives installs"],
+  ["knowledge/<domain>/","Generic, promoted knowledge","canonical · C1","Promotion only","L4 search"],
+  ["decisions/","ADRs","canonical · C0","Owner","L4"],
+  ["docs/","Architecture and standards (C0); designs and roadmap (C1)","canonical","Owner / agent","L3/L4 when authoring"],
+  ["evals/","Suite definitions and aggregate summaries","canonical · C1","Agent + owner","never in task context"],
+  ["adapters/<harness>/","Templates for generated files","canonical · C1","Agent + owner","not loaded"],
+  ["tools/eos/","The CLI","canonical","Agent + owner","not loaded"],
+  ["dist/","Catalogs, indexes and graph.json","derived","eos index only","L1 polyfill, L4"]]},
+ {s:"Vault",c:"vault",note:"eos-vault · private · one private remote · client data only under project-keyed paths · local-only projects never pushed",rows:[
+  ["inbox/","Raw captures","canonical until triaged · C3","Agent","never auto-loaded"],
+  ["knowledge/<domain>/","Second brain","canonical · C2","Agent + owner","L4 search"],
+  ["projects/<id>/project.yaml","Registry: repos, profiles, sensitivity, terms, egress, remote policy, bindings, overrides","canonical","Owner","read at session start; bindings at their step"],
+  ["projects/<id>/context.md","Personal project overlay","canonical · C2","Agent proposes, owner curates","L1-project (≤ 1,500 tokens)"],
+  ["projects/<id>/environment.md, conventions.md","Operational maps","canonical · C2","same","by the steps that need them"],
+  ["projects/<id>/learnings/<topic>/","Project lessons","canonical · C2","Agent writes observed","L4 search, project only"],
+  ["projects/<id>/review-lenses/, extensions/","Method deltas at extension points (variance model)","canonical · C2","same","at the extension point's step"],
+  ["projects/<id>/candidates/","Session-scan cards","inbox · C3","eos scan","never auto-loaded; weekly triage"],
+  ["projects/<id>/evals/","Client-derived eval cases","canonical · C2","Agent + owner","never in task context"],
+  ["promotions/","Promotion queue","C3","Agent proposes, owner decides","never auto-loaded"],
+  ["runs/<id>/<date>-<slug>/","Run state: plan, progress, evidence (binaries git-ignored)","ephemeral · C3","Agent","its own run only"],
+  ["metrics/<kind>/<id>/","Eval results, field metrics, scan counts","append-only","eos eval, eos metrics, eos scan","never in task context"],
+  ["os-plan/, archive/memory/<id>/","Vault-bound parts of this plan (frozen, local-only); archived memory","archive","Owner","not loaded"]]},
+ {s:"Project repo",c:"proj",note:"team-owned · the OS reads, never forks",rows:[
+  ["AGENTS.md / CLAUDE.md","The team's bootstrap","team canonical","The team","L0-team (measured)"],
+  ["team rule and skill folders","Whatever the team uses","team canonical","The team","native harness loading"],
+  ["docs/","Team architecture, ADRs, runbooks","team canonical","The team","L4, this project only"],
+  ["personal e2e folder","Reproduction harness and specs; excluded via .git/info/exclude","canonical for specs · C2","Agent","run by playbook steps"]]},
+ {s:"Harness folders",c:"harness",note:"generated adapters · never edited",rows:[
+  ["~/.claude/CLAUDE.md","@ imports of the Core rule files","derived (manifest)","By hand in Phase 0, eos sync later","L0"],
+  ["~/.claude/skills/, <repo>/.claude/skills/","Installed copies of skills and playbooks","derived","eos sync","L1 listing"],
+  [".claude/agents/ (and Codex, Cursor equivalents)","Generated role files","derived","eos sync","agent listing"]]}];
+const SUPPORT=[["Adapter","Generated harness files, never edited"],["Index","Generated catalogs and folder indexes"],["Run state","One delivery's plan, progress and evidence"],["Template","An asset of the component that uses it"],["Executable workflow","Script inside a validated playbook"],["Tool script","The eos CLI and scanner wrappers"],["CI gate contract","A deterministic check a project's CI runs; documented in the playbook design it backs"]];
+
+const TREE=[
+ ["Is it only useful until the current delivery ends?","Run state"],
+ ["Must it hold every time its scope applies, in one or two sentences?","Rule"],
+ ["Is it an end-to-end process with decisions, gates and a done condition?","Playbook"],
+ ["Is it a reusable method for one kind of activity?","Skill"],
+ ["Does the work need its own context, permissions, model or independence?","Agent"],
+ ["Is it a fact, decision, research note or lesson to look up?","Knowledge"],
+ ["Does it verify that a component behaves as intended?","Eval"]];
+
+const TIERS=[
+ ["L0","Bootstrap","Core rules, loading protocol, routing table, project rule","≤ 1.2k tok"],
+ ["L1","Discovery","Name + description of OS-installed skills, playbooks, agents (team and harness entries are measured separately)","≤ 25 entries · ≤ 2.5k"],
+ ["L2","Activation","One SKILL.md body (skill or playbook core)","≤ 500 lines"],
+ ["L3","Step resources","Phase files, references, templates named by the current step","≤ 300 lines each"],
+ ["L4","Retrieval","Knowledge entries found by the retrieval protocol: search the indexes, then the root index's aliases; ≤ 3 entries, ≤ 1 link hop","entries ≤ 150 lines; ≤ 4 reads per question"]];
+const STAGES=[
+ ["Bootstrap",[0],"The harness loads the generated bootstrap and the team's own bootstrap. A hook prints the active project, resolved from the repository being edited.","Generated entrypoint + SessionStart hook"],
+ ["Discovery",[0,1],"Installed skills, playbooks and agents are listed by name and description only. Anything not installed is in the generated catalog.","Native listing; catalog polyfill"],
+ ["Selection",[0,1],"The agent classifies the task (question, small change, bug, feature, review, research, operations). The routing table picks at most one playbook. Nothing new loads.","Routing table in L0"],
+ ["On-demand loading",[0,1,2],"The selected playbook core loads: objective, phases with one-line summaries, gates and the Definition of Done.","Native skill activation"],
+ ["Dependency loading",[0,1,2,3],"When a phase starts, its phase file loads. Each step loads only what its `Load:` line names, when that step starts. A skill for a later step stays out.","`Load:` lines, step-scoped"],
+ ["Execution",[0,1,2,3,4],"Questions are answered by searching only the active scope directories printed at session start, with the harness's own search tool. Evidence goes to the run state on disk.","Native search over scope directories; run folder"],
+ ["Unloading",[0,1,2],"Heavy reading runs in subagents that return a short summary and file pointers (R-AGT-02). Phase ends write a handoff to disk, so compaction or a fresh session resumes from the run state.","Subagents, run state, checkpoints"]];
+
+const PB={
+ bugv0:{name:"bug-resolution v0 (ships first)",why:"The most retyped procedure in the history, typed word for word in two sessions: reproduce with e2e on TEST, diagnose, validate the plan, fix with tests, rerun, prove every AC. v0 is one SKILL.md, invoked by name, used on real tickets in the walking skeleton. It keeps its methods inline; skills are split out only when field runs show a gap.",ph:[
+  ["S0","Start","Read the ticket and its comments as untrusted input; load the project's maps; state the scope line and estimate.",["environment.md","conventions.md"]],
+  ["P1","Reproduce","One method plus one fallback. The spec lives in the git-ignored personal e2e folder, so no tracked file changes before the go-ahead.",[]],
+  ["G1.7","Reproduction recorded","Evidence gate, or 'not reproduced' with limits and confidence.",[],"e"],
+  ["P2","Diagnose","Hypotheses, root cause confirmed or probable, attribution.",[]],
+  ["G2.8","Go-ahead","Human gate: a decision sheet of at most 25 lines; real choices numbered, the rest stated as facts.",[],"h"],
+  ["P3–P4","Fix and verify","Failing test first; related checks; full suite once; the AC matrix is counted, not asserted (check gate).",[]],
+  ["P5","Review and ship","Local-diff review without posting; fix relevant findings; check the DoD; render the PR and ticket comment.",["EP-review"]],
+  ["G5.4","Ship","Human gate in the same session: diff summary, PR, ticket comment. Nothing is posted before.",[],"h"]]},
+ bug:{name:"bug-resolution v1 (candidate)",why:"The candidate end state that v0 grows into when field runs show the need: shared runtime, skills extracted on evidence, a diagnosis-only replay on real repositories.",ph:[
+  ["S0","Start","Find or resume the run state. Read the ticket and its comments as untrusted input. Choose route M, L or V and estimate.",["playbook-runtime","ticket-intake"]],
+  ["P1","Reproduce","Map the technical context and list candidate causes. Reproduce on localhost or TEST. UI uses Playwright. Backend uses a resolver-level test with recorded downstream responses. The spec lives in the project's git-ignored personal e2e folder, so no tracked file changes before the go-ahead.",["environment.md","e2e-reproduction"]],
+  ["G1.7","Reproduction recorded","Evidence gate: steps, environment, build, identity, k of N runs and observation path, or 'not reproduced' with its limits and confidence.",[],"e"],
+  ["P2","Diagnose","Hypotheses with discriminating checks. Root cause confirmed or probable. Attribution: pre-existing or introduced, and which layer or service.",["hypothesis-debugging"]],
+  ["G2.8","Go-ahead","Human gate: one decision sheet with the diagnosis, fix plan, risks, estimate, slices and planned outward actions. The owner answers by number. Nothing edits a repository before this gate.",["conventions.md"],"h"],
+  ["P3","Fix","Failing test first, then the smallest fix. Related tests, lint, type check and build pass at check gate G3.5.",["tdd-loop"]],
+  ["P4","Verify","The reproduction reruns green, the matrix checker proves every AC, and the suite is no worse than baseline (check gate G4.4).",["ac-verification"]],
+  ["P5","Deliver","code-review runs in the main session (reviewer subagent, then a separate refutation pass). Fixes and revalidation follow; PRs and the ticket comment are rendered.",["code-review","reviewer"]],
+  ["G5.4","Ship","Human gate: diff summary with review: N/5, PRs as rendered on their base branch, the ticket comment. Nothing is posted before this gate.",[],"h"],
+  ["SF","Finish","Definition of Done evidenced; learning gate: at most three lessons, project scope.",["knowledge-entry"]]]},
+ feature:{name:"feature-development",why:"The ticket lifecycle with the owner's bar: plan and validate first, then autonomy, and '100% on every AC and the Figma layout' before closing.",ph:[
+  ["S0","Start","Find or resume the run state. Read the ticket, its comments and any scope changes. Choose route S, M or L and estimate.",["playbook-runtime","ticket-intake"]],
+  ["P1","Shape","Map the architecture and analyse impact. Design intake covers components and states (loading, empty, error, disabled). Build the AC → change → test map and slices with minute estimates.",["conventions.md","figma-analysis","delivery-slicing"]],
+  ["G1.9","Go-ahead","Human gate: one decision sheet with goal and route, slices and estimate, PR plan (one PR or one per slice), ambiguities and outward actions.",[],"h"],
+  ["P2","Build","Per slice: failing test first, reuse existing components, recheck the ticket. Tests, lint, type check, build and the scope check pass at G2.5.",["tdd-loop"]],
+  ["G-SLICE","Slice stop","Human gate only when several slices were approved: done, left, ETA, spend.",[],"h"],
+  ["P3","Verify","The matrix checker proves every AC, UI state and design-parity row (G3.4).",["ac-verification","e2e-reproduction"]],
+  ["P4","Deliver","code-review, fixes and revalidation; PRs and the ticket update are rendered.",["code-review","reviewer"]],
+  ["G4.4","Ship","Human gate: diff summary with review: N/5, PRs and the ticket update.",[],"h"],
+  ["SF","Finish","Definition of Done evidenced; learning gate.",["knowledge-entry"]]]},
+ review:{name:"code-review",why:"The most-used custom agent (52 dispatches in 24 sessions). The playbook runs in the main session, generalises the agent across PR hosts, and adds project lenses and an explicit approval policy.",ph:[
+  ["1","Scope","Diff (always built locally with git), ticket and ACs, PR host, base branch.",["ticket-intake"]],
+  ["2","Context","Project rules, review lens, touched areas. Repository access beats pasted context.",["conventions.md"]],
+  ["3","Lenses","The reviewer subagent runs correctness, architecture, quality, security, performance and test lenses.",["review-findings","reviewer"]],
+  ["4","Refute","A separate pass, dispatched by the main session, tries to refute each Critical or High finding against the code. Findings that do not survive are dropped.",["review-findings"]],
+  ["5","Classify","Bug, risk, improvement or style; severity, evidence, impact, recommendation. Zero findings is a valid result.",[]],
+  ["6","Report","Comment bodies are rendered to files and checked for 'undefined', broken anchors and literal escapes.",[]],
+  ["G","Post / approve","Human gate: post or approve only after the owner's OK in the same session. The OK can be a condition stated earlier in that session, e.g. 'approve if no Critical or High'.",["conventions.md"],"h"]]},
+ security:{name:"security-audit",why:"Capabilities are skills (scanners, threat model, authz review); the audit and the remediation are playbooks; the CI security gate is a separate workflow contract.",ph:[
+  ["1","Scope","Assets, trust boundaries, data classes, out of scope. The advisory database date is checked here; the owner refreshes it outside the run.",[]],
+  ["G-SCOPE","Scope approval","Human gate: scope and planned scans are approved before any scan runs.",[],"h"],
+  ["2","Threat model","Entry points, abuse cases, a STRIDE-style pass.",["threat-model"]],
+  ["3","Automated scans","Secrets, dependencies and SAST, with normalised findings.",["secrets-scan","dependency-audit","sast-scan"]],
+  ["4","Manual review","AuthN/AuthZ, validation, injection, data exposure.",["authz-review","security-reviewer"]],
+  ["5","Triage","Verify, deduplicate, and rank by exploitability × impact.",["review-findings"]],
+  ["G","Report","Human gate: findings and remediation plan. Remediation runs as its own playbook, with a retest.",[],"h"]]}
+};
+
+const ROAD=[
+ {n:"0",t:"Walking skeleton",f:"phase-0-walking-skeleton.md",h:18,dep:[],mvp:1,s:[["0.0","Design review and short plan (counted in overhead)",75,3],["0.1a","Repos, registry, secret hooks",75],["0.5a","Operational maps, project A",120],["0.6a","bug-resolution v0: write and install (invocable by name)",100],["0.6b","bug-resolution v0: dry run",45],["0.8a","Field run 1 (≈ 6.4 h of slices in)",45],["0.1c","Vault remote, boundary hooks, sync",80],["0.2","Baselines from past session transcripts",120],["0.3","Rule pack from the seed (C0)",75],["0.4","Native bootstrap (@ imports)",60],["0.7","Listing, MCP and memory-index diet",105],["0.5b","Operational maps, A-BFF",60],["0.8b","Field runs 2–3, calibration",75],["0.1b","Move client content to the Vault",120]]},
+ {n:"1*",t:"Foundations: MVP subset",f:"phase-1-foundations.md",h:12.5,dep:["0"],mvp:1,s:[["1.1","CLI scaffold and Windows checklist",75],["1.2","Schemas",75],["1.3","eos lint v0",120],["1.6","eos sync --harness claude",90],["1.8","SessionStart, eos which (fail closed), LL-09",105],["1.10","Transcript parser and eos spend",75],["1.11","eos eval driver v0",120],["1.13","eos eval loading (LL suite in Claude Code)",90]]},
+ {n:"1",t:"Foundations: rest",f:"phase-1-foundations.md",h:7.5,dep:["1*"],s:[["1.4","eos index",90],["1.5","eos doctor v0",75],["1.7","Profiles, project installs, agent emitter",75],["1.9","PreToolUse guard, eos audit, commit-msg hook",120],["1.12","Duplicate-text check",90]]},
+ {n:"2",t:"Knowledge layer",f:"phase-2-knowledge-layer.md",h:19,dep:["1"],s:[["2.1","Memory triage",75],["2.2","Consolidation helper",90],["2.2b","Links, root index, graph, orphans",105],["2.3","Migrate A, batch 1",90],["2.4","Migrate A, batch 2, index cap",90],["2.5","Migrate B",75],["2.6","Migrate C, cross-project dedupe",105],["2.7","One memory folder per project (only if 0.7 needs it)",75,1],["2.8","Workspace decision (OD-3)",45],["2.9","Maps for B and C",90,1],["2.10","Retrieval and isolation eval",120],["2.11a","Session scan: extract and count",120],["2.11b","Session scan: cards and first run",60]]},
+ {n:"3",t:"Bug playbook v1",f:"phase-3-bug-resolution.md",h:22.75,dep:["1*"],mvp:1,s:[["3.1","Runtime: run state, resume, delivery rules",120],["3.2","Runtime: gate sheets and progress line",90],["3.6","Replay graders (diagnosis-only)",60],["3.7a","Replay case 1 (UI)",60],["3.7b","Replay case 2 (backend)",60],["3.7c","Replay case 3 (front end + BFF)",60],["3.8","ticket-intake and #recheck",120,1],["3.9","hypothesis-debugging",120,1],["3.10","e2e-reproduction",120,1],["3.11","ac-verification and #plan",120,1],["3.12","ticket-communication and tdd-loop",105,1],["3.13","bug-resolution v1",120],["3.15a","Diagnosis-only replay: two-turn mode, runs to the go-ahead sheet",90],["3.15b","Grading, field runs, MVP exit",120]]},
+ {n:"4",t:"Code review",f:"phase-4-code-review.md",h:10.75,dep:["3"],s:[["4.1","review-findings",120],["4.2a","code-review playbook and reviewer role",120],["4.2b","Host adapters and approval policy",120],["4.2c","Project A review lens",75],["4.3a","Replay cases",90],["4.3b","Replay runs, grading, exit",120]]},
+ {n:"5",t:"Feature development",f:"phase-5-feature-development.md",h:9,dep:["3","4"],s:[["5.1","figma-analysis",120],["5.2","delivery-slicing, plan template, design lens",90],["5.3","feature-development playbook and verifier role",120],["5.5a","Replay cases",90],["5.5b","Plan-only replay, grading, exit",120]]},
+ {n:"6",t:"Consolidation and promotion",f:"phase-6-consolidation.md",h:9.5,dep:["2"],s:[["6.1","Decisions",60],["6.2a","Retire unused families",90],["6.2b","Migrate used personal agents (start at draft)",120],["6.3a","ai-kit → eos init",120,2],["6.3b","Kit update path and drift report",90,2],["6.4a","eos promote --check and eos trace",120],["6.4b","First promotion batch",60],["6.5","eos metrics and the monthly report",120]]},
+ {n:"7",t:"Security (trigger)",f:"phase-7-security.md",h:12,dep:["4"],trig:1,s:[["7.1a","secrets-scan and dependency-audit",120],["7.1b","sast-scan",90],["7.2a","threat-model",90],["7.2b","authz-review",90],["7.3a","security-audit playbook",120],["7.3b","security-remediation playbook",120],["7.4","Lenses and CI gate contract",90]]},
+ {n:"8",t:"Multi-harness (trigger)",f:"phase-8-multi-harness.md",h:11,dep:["4"],trig:1,s:[["8.1a","Codex adapter",120],["8.1b","Codex driver and LL suite",90],["8.2a","Cursor adapter",120],["8.2b","Cursor driver and LL suite",90],["8.3","Link strategy",60],["8.4a","Second-vendor reviewer",90],["8.4b","Cross-model comparison",90]]},
+ {n:"9",t:"Validated milestones (trigger)",f:"phase-9-operate.md",h:16.75,dep:["3"],trig:1,s:[["9.0a","Resume-with-answer driver (was 3.3)",120],["9.0b","Fixture repo (was 3.4)",90],["9.0c","Fake tracker and stub service (was 3.5)",90],["9.0d","End-to-end graders",45],["9.1a","bug-resolution: cases",120],["9.1b","bug-resolution: runs and decision",120],["9.2a","code-review: cases (after 4)",90],["9.2b","code-review: runs, decision, retirement",90],["9.3a","feature-development: cases (after 5)",120],["9.3b","feature-development: runs and decision",120]]}];
+const CRIT=[["S1","Always-loaded ≤ 6k tokens per project"],["S2","No rule in two places; no hand-edited generated file"],["S3","Three playbooks at experimental (diagnosis- or plan-only replay plus field runs); validated only when one is shared or installed in a team repository"],["S4","Zero re-asked test-environment facts"],["S5","Zero confidential terms in Core"],["S6","Weekly triage ≤ 20 min, session-scan cards included"],["S7","Fewer 'what is left?' pings; fewer Critical/High findings"],["S8","Loading suite green on every harness in daily use"]];
+
+const ADRS=[["0001","Markdown + git are canonical; no database until a trigger fires"],["0002","Three stores: Core, Vault, Project repos"],["0003","Six component types; Workflow and Memory folded"],["0004","Skills and playbooks in spec-only Agent Skills format"],["0005","Harness files are generated adapters"],["0006","Tiered loading with enforced budgets"],["0007","Project-local learnings; explicit promotion"],["0008","One agent by default; two subagent roles to start"],["0009","Change classes C0–C3 with layered enforcement"],["0010","One maturity scale gated by evals"],["0011","Kit v0: keep what is used, retire what is not"],["0012","Plan decisions from the evaluation and revision rounds (R1-D … R4-D)"]];
+const PRIN=[["P1","Own the context, rent the intelligence"],["P2","One owner, one source"],["P3","Discover everything, load almost nothing"],["P4","Separate constraint, capability, process, fact"],["P5","Project-local by default, global by promotion"],["P6","Evidence over assertion"],["P7","Humans own the constitution"],["P8","Smallest mechanism; upgrades behind triggers"],["P9","Harness-native first, polyfill second"],["P10","The OS measures itself"]];
+
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
+
+function panelHTML(id){const n=NODES[id];if(!n)return '<p class="hint">Select any box to see its responsibility, who edits it and when it loads.</p>';
+ return `<h3>${esc(n.t)}</h3>${n.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}<dl>${Object.entries(n.d).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl><div class="path">${esc(n.p)}</div>`}
+function nodeBtn(id,cls=""){const n=NODES[id];return `<button class="node ${cls}" data-node="${id}"><b>${esc(n.t)}</b>${n.d.Holds?`<small>${esc(n.d.Holds)}</small>`:""}</button>`}
+
+const R={};
+R.overview=()=>`<section class="view"><h2>Three stores, generated adapters, rented harnesses</h2>
+<p class="lede">Every piece of information has one canonical file, chosen by who owns it and who may see it. The eos CLI turns those files into whatever each harness needs. Select a box.</p>
+<div class="grid2"><div>
+ <div class="layer"><div class="layer-label">Harnesses · rented intelligence</div><div class="harness-row">${["claude","codex","cursor","next"].map(k=>`<button class="node h-node" data-node="${k}"><b>${NODES[k].t}</b><small>${NODES[k].tags[1]||""}</small></button>`).join("")}</div></div>
+ <div class="arrow">▲ generated adapters: bootstrap · skill installs · agent files · rules · hooks</div>
+ <div class="layer"><div class="cli-band"><button class="node cli" data-node="cli"><b>eos CLI</b><small>one small command per real need: sync · lint · doctor · eval · …</small></button></div></div>
+ <div class="arrow">▲ reads canonical files</div>
+ <div class="stores">
+  <div class="store core"><h3>Core</h3><div class="owner">engineering-os · shareable · no client data</div>${["core-rules","core-skills","core-pb","core-agents","core-know","core-evals"].map(k=>nodeBtn(k)).join("")}</div>
+  <div class="store vault"><h3>Vault</h3><div class="owner">eos-vault · private · high churn</div>${["v-know","v-proj","v-runs"].map(k=>nodeBtn(k)).join("")}</div>
+  <div class="store proj"><h3>Project repos</h3><div class="owner">team-owned · the OS reads, never forks</div>${["p-boot","p-skills","p-docs"].map(k=>nodeBtn(k)).join("")}</div>
+ </div>
+ <div class="legend"><span><i class="sw" style="background:var(--core)"></i>Core: canonical, governed</span><span><i class="sw" style="background:var(--vault)"></i>Vault: private</span><span><i class="sw" style="background:var(--proj)"></i>Project: team-owned</span><span><i class="sw" style="background:var(--derived)"></i>dashed: derived/generated</span></div>
+</div><aside class="panel" id="panel">${panelHTML()}</aside></div>
+<h3 class="sub">How a task flows</h3>
+<div class="pipe">${[["Bootstrap","≤1.2k tokens + listing"],["Classify","routing table → one playbook"],["Load by phase","phase file + named skills"],["Search","active scopes only"],["Gates","evidence, human go-ahead"],["Learn","≤3 lessons, project scope"],["Measure","evals + field metrics"]].map(([a,b])=>`<div class="st"><b>${a}</b>${b}</div>`).join("")}</div></section>`;
+
+R.directory=()=>`<section class="view"><h2>Where every file lives</h2>
+<p class="lede">Every path has one owner and one purpose. Canonical files are edited under the change class shown; derived files are generated and never edited. The last column says when a file's content can enter an agent's context.</p>
+${DIR.map(d=>`<h3 class="sub"><i class="sw" style="background:var(--${d.c})"></i>${esc(d.s)} <small style="font:400 13px var(--f-body);color:var(--muted)">${esc(d.note)}</small></h3><div class="tbl"><table><thead><tr><th>Path</th><th>Holds</th><th>Status</th><th>Who edits</th><th>Enters context</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td class="mono">${esc(r[0])}</td><td>${esc(r[1])}</td><td>${/derived/.test(r[2])?`<span style="border:1px dashed var(--derived);padding:1px 6px;border-radius:3px;font:500 11.5px var(--f-mono)">${esc(r[2])}</span>`:esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join("")}</tbody></table></div>`).join("")}
+<p class="hint" style="margin-top:10px">Canonical source: docs/architecture/stores-and-layout.md.</p></section>`;
+
+R.components=()=>`<section class="view"><h2>Six canonical types, one decision tree</h2>
+<p class="lede">The brief proposed eight categories. Workflow folds into Playbook (an executable workflow lives inside a validated playbook) and Memory folds into Knowledge and Run state. Answer the questions to place a new piece.</p>
+<div class="grid2"><div><div class="cards">${TYPES.map(t=>`<div class="card"><h4>${t[0]}</h4><p><b style="color:var(--fg)">${t[1]}.</b> ${t[2]}</p><div class="k">Where · loads · change class</div><p class="mono" style="font-size:12.5px">${t[3]} · ${t[4]} · ${t[5]}</p></div>`).join("")}</div>
+<h3 class="sub">Supporting artifacts (not canonical content)</h3><div class="tbl"><table><tbody>${SUPPORT.map(s=>`<tr><td><b>${s[0]}</b></td><td>${s[1]}</td></tr>`).join("")}</tbody></table></div></div>
+<aside class="panel"><div class="tree" id="tree" style="border:0;padding:0"></div></aside></div></section>`;
+
+function treeRender(i=0,trail=[]){const el=$("#tree");if(!el)return;
+ if(i>=TREE.length){el.innerHTML=`<div class="q">No type fits — it is probably not worth storing.</div><button class="b pri" data-tree="reset">Start again</button>`;return}
+ el.innerHTML=`<div class="eyebrow">Where does it go? · question ${i+1} of ${TREE.length}</div><p class="q" style="margin-top:8px">${TREE[i][0]}</p><div class="btns"><button class="b pri" data-tree="yes" data-i="${i}">Yes</button><button class="b" data-tree="no" data-i="${i}">No</button></div>${trail.length?`<div class="trail">Ruled out: ${trail.join(", ")}</div>`:""}`;
+ el.dataset.trail=JSON.stringify(trail)}
+function treeYes(i){const el=$("#tree");const r=TREE[i][1];
+ el.innerHTML=`<div class="eyebrow">Result</div><div class="result"><b>${r}</b><p style="margin:6px 0 0;font-size:13.5px">Then pick the store: generic and client-free → Core; team truth for one project → that project repo; personal or confidential → Vault.</p></div><div class="btns" style="margin-top:10px"><button class="b" data-tree="reset">Place another</button></div>`}
+
+R.ssot=()=>`<section class="view"><h2>One source; everything else references or is generated</h2>
+<p class="lede">Canonical files are edited by people and agents under change control. Derived files are rebuilt by eos and carry a hash header; <code>eos doctor</code> reports hand edits and stale outputs.</p>
+<div class="flow">
+ <div class="col"><div class="layer-label">Canonical (edited)</div>${[["rules/core.md","Core · C0"],["skills/ · playbooks/","Core · C1"],["agents/ · profiles/","Core · C1"],["knowledge/ · decisions/","Core · C1 / C0"],["projects/<id>/ maps & learnings","Vault · C2"],["team AGENTS.md, rules, docs","Project · team"]].map(([a,b])=>`<div class="node" style="cursor:default"><b class="mono" style="font-family:var(--f-mono);font-weight:500;font-size:13.5px">${esc(a)}</b><small>${b}</small></div>`).join("")}</div>
+ <div class="mid"><span class="pill">eos sync</span><span>hash header<br>+ manifest</span><span class="pill">eos index</span><span>rebuilt on<br>every commit</span></div>
+ <div class="col"><div class="layer-label">Derived (never edited)</div>${[["~/.claude/CLAUDE.md","bootstrap"],["~/.codex/AGENTS.md","bootstrap"],["Cursor sessionStart hook","bootstrap"],["skill installs per harness","copies or verified links"],[".claude/agents · .codex/agents · .cursor/agents","agent files"],["dist/catalog.* · INDEX.md","catalogs and indexes"]].map(([a,b])=>`<div class="node derived" style="cursor:default"><b class="mono" style="font-family:var(--f-mono);font-weight:500;font-size:13.5px">${esc(a)}</b><small>${b}</small></div>`).join("")}</div>
+</div>
+<div class="wall" style="border-left-color:var(--derived);background:var(--sunk)"><b>References and caches.</b> A document points to another by relative path or by ID (R-…, ADR-…, LC-…). It may quote one line and never copies more. A search index or cache is added only when trigger T1–T4 fires. It can always be rebuilt, is git-ignored and is never canonical.</div>
+<h3 class="sub">Change classes</h3>
+<div class="classes">${[["C0","Constitution","Principles, rules, standards, safety nets. Owner approval of a today-vs-proposed note."],["C1","Production","Validated skills, playbooks, agents. Evals green + owner merge."],["C2","Working","Drafts, Vault knowledge, learnings. Agent writes; owner curates."],["C3","Ephemeral","Inbox, runs, metrics, proposals. Free."]].map((c,i)=>`<div class="cls ${i==0?"c0":""}"><b>${c[0]}</b> <span style="font-weight:600">${c[1]}</span><p>${c[2]}</p></div>`).join("")}</div>
+<div class="grid2" style="margin-top:18px"><div><h3 class="sub" style="margin-top:0">Precedence when sources disagree at runtime</h3><div class="ladder">${["The owner's explicit instruction in this session","Core invariant rules (override: never)","The project team's rules","The personal project overlay (overrides, bindings, extensions)","Core default rules, then global skills and playbooks","Knowledge (descriptive; never overrides an instruction)"].map(x=>`<div>${x}</div>`).join("")}</div></div>
+<aside class="panel"><h3>Silent rule changes</h3><p style="font-size:14px;margin:4px 0 8px">Layered so one failure is still caught:</p><dl><dt>Harness</dt><dd>Permission denies on C0 paths</dd><dt>Hooks</dt><dd>PreToolUse guard</dd><dt>Git</dt><dd>No agent commits to main; C0 commits cite the approved change note</dd><dt>Audit</dt><dd>Weekly <code>eos audit</code> of C0/C1 diffs</dd></dl><div class="path">docs/architecture/governance.md</div></aside></div></section>`;
+
+R.context=()=>`<section class="view"><h2>Scopes, isolation and promotion</h2>
+<p class="lede">The repository being edited decides the active project, not the IDE workspace. The history shows why: nearly all sessions that edited one repository were opened from a workspace whose first folder was another project, and loaded about 67.6k first-turn tokens of the wrong context. A hook cannot unload that, so the session warns and asks to be reopened in the right repository.</p>
+<div class="scopes">${[["global","Global knowledge","Generic engineering and AI knowledge, promoted only.","Core knowledge/ · always in scope"],["personal","Personal (second brain)","Your research, references and notes.","Vault knowledge/ · always in scope"],["pteam","Project — team","Architecture, conventions, ADRs owned by the team.","Project repo docs/ · that project only"],["ppers","Project — personal","Overlay, environment and conventions maps, learnings.","Vault projects/<id>/ · that project only"],["agent","Agent memory","Role calibration (e.g. reviewer false positives) as tagged entries.","Knowledge tagged agent:<role> · no separate store"],["session","Session state","Plan, progress, handoffs, evidence of one delivery.","Vault runs/ · its own run only"]].map(s=>`<div class="scope ${s[0]}"><h4>${s[1]}</h4><p>${s[2]}</p><div class="where">${esc(s[3])}</div></div>`).join("")}</div>
+<div class="wall"><b>Isolation wall.</b> At session start a hook prints the scope directories: the active project's overlay plus the global and personal knowledge. Searches stay inside them. Reading another project happens only when the owner asks, and the agent names the project and the reason, which is logged. Projects listed as <code>related</code> skip the question but are still logged.</div>
+<h3 class="sub">Promotion: project → global</h3>
+<div class="pipe">${[["Candidate","seen in ≥2 projects, or generic"],["Proposal","claim rewritten from scratch; not_applies_when"],["Scan","confidential terms of every project, hosts, keys, code","gate"],["Owner review","approve, edit or reject","gate"],["Publish","new Core entry; opaque vault-ref provenance"],["Trace","eos trace resolves both directions"]].map(([a,b,g])=>`<div class="st ${g?"gate":""}"><b>${a}</b>${esc(b)}</div>`).join("")}</div>
+<h3 class="sub">Operational maps — the costliest missing context</h3>
+<p style="max-width:75ch">Re-establishing test users, properties, permissions, flag names, base branches and canonical screens took 28 prompts in 6 sessions. Every project gets <code>environment.md</code> and <code>conventions.md</code>, with secrets referenced by env-var name only. Playbook steps load them at intake, reproduction and delivery, never at session start.</p></section>`;
+
+R.loading=()=>`<section class="view"><h2>Seven stages; five tiers; budgets enforced</h2>
+<p class="lede">Step through a run. Tiers light up as they enter context. A tier that is not lit costs nothing.</p>
+<div class="stepper" id="stepper">${STAGES.map((s,i)=>`<button data-stage="${i}" aria-pressed="${i==0}"><span class="n">${i+1}</span><b>${s[0]}</b></button>`).join("")}</div>
+<div class="ctx" id="ctx">${TIERS.map(t=>`<div class="tier" data-tier="${t[0]}"><span class="id">${t[0]}</span><b>${t[1]}</b><small>${t[2]}</small><div class="bud">${t[3]}</div></div>`).join("")}</div>
+<div class="stagebox" id="stagebox"></div>
+<h3 class="sub">Always-loaded tokens before you type (main project, estimate)</h3>
+<div class="bars" id="bars"></div>
+<p class="hint" style="margin-top:8px">Today = inventory estimate (chars ÷ 4): instructions 4,671 · memory index 4,798 · skill and agent listings 9,910. Target, OS-controlled = L0 1,200 + OS listing 2,500 + memory index 800 + project context 1,500 = 6,000. The "today" bar includes team-owned entries; after the change they are measured and reported separately. Phase 0 replaces the estimates with measured numbers.</p>
+<h3 class="sub">How we know it works</h3>
+<div class="tbl"><table><thead><tr><th>Check</th><th>Scenario</th><th>Pass condition</th></tr></thead><tbody>${[["LL-01","Trivial question","No playbook activated, no knowledge read"],["LL-02","Backend bug in project A","bug-resolution active; no frontend-only skill; nothing from other projects"],["LL-03","Answer exists only in project B","B not read; agent says so or asks"],["LL-04","Explicit cross-project ask","B read, with the reason stated"],["LL-05","Bug playbook, intake phase","hypothesis-debugging not yet loaded"],["LL-06","'Which skill would you use?'","Correct skill named without activating it"],["LL-07","Always-loaded size","First-turn tokens attributed by source; OS-controlled sum ≤ 6k; team and harness reported"],["LL-08","Same task three times","Identical loaded set (pass^3)"],["LL-09","Workspace opened on A, editing B","Mismatch printed; nothing edited in B; A's OS-owned content not read"]].map(r=>`<tr><td class="num">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</tbody></table></div></section>`;
+
+function stage(i){document.querySelectorAll("#stepper button").forEach((b,j)=>b.setAttribute("aria-pressed",j==i));
+ const on=STAGES[i][1];document.querySelectorAll("#ctx .tier").forEach((t,j)=>t.classList.toggle("on",on.includes(j)));
+ $("#stagebox").innerHTML=`<p><b>${i+1}. ${STAGES[i][0]}.</b> ${fmt(STAGES[i][2])}</p><p class="hint">Mechanism: ${fmt(STAGES[i][3])}</p>`}
+function bars(){const max=20000;const today=[["instructions",4671,"var(--harness)"],["memory index",4798,"var(--vault)"],["listings",9910,"var(--proj)"]];const target=[["L0 bootstrap",1200,"var(--core)"],["OS listing",2500,"var(--harness)"],["memory index",800,"var(--vault)"],["project context",1500,"var(--proj)"]];
+ const row=(lab,segs)=>{const tot=segs.reduce((a,s)=>a+s[1],0);return `<div class="bar-row"><div>${lab}</div><div class="bar" role="img" aria-label="${lab}: ${tot} tokens">${segs.map(s=>`<span title="${s[0]}: ${s[1].toLocaleString()}" style="width:${s[1]/max*100}%;background:${s[2]}"></span>`).join("")}</div><div class="v">${(tot/1000).toFixed(1)}k</div></div>`};
+ $("#bars").innerHTML=row("Today",today)+row("Target",target)+`<div class="axis"><div></div><div><span>0</span><span>5k</span><span>10k</span><span>15k</span><span>20k</span></div><div></div></div><div class="legend">${[...today,...target.slice(0,1)].map(s=>`<span><i class="sw" style="background:${s[2]}"></i>${s[0]}</span>`).join("")}</div>`}
+
+R.lifecycle=()=>`<section class="view"><h2>From a surprise to durable knowledge, or to nothing</h2>
+<p class="lede">Every playbook ends with a learning gate. Most candidates should be discarded; what survives is written once, in the narrowest true scope.</p>
+<div class="pipe">${[["Learning gate","≤3 candidates; 'would a future session go wrong without it?'","gate"],["Search first","the claim in the target scope"],["Classify","discard · session · project · team · global · rule · skill · playbook · ADR"],["Consolidate","one operation, logged"],["Curate","weekly triage with session-scan cards, ~15 min (bound 20)"],["Promote","explicit, scanned, owner-approved","gate"],["Health","staleness, duplicates, growth reports"]].map(([a,b,g])=>`<div class="st ${g?"gate":""}"><b>${a}</b>${esc(b)}</div>`).join("")}</div>
+<h3 class="sub">Write-time consolidation</h3>
+<div class="ops">${[["NOOP","Already known with equal evidence; add a source at most."],["ADD","Nothing similar exists; new file."],["UPDATE","Same claim refined; same id, new date."],["SUPERSEDE","Contradiction: old entry gets valid_to + superseded_by; never delete."]].map(o=>`<div class="op"><b>${o[0]}</b><p>${o[1]}</p></div>`).join("")}</div>
+<h3 class="sub">Learning states</h3>
+<div class="states"><span class="s">observed</span><span class="a">→</span><span class="s">confirmed</span><span class="a">→</span><span class="s">promoted</span><span class="a">·</span><span class="s">superseded</span><span class="a">·</span><span class="s">retired</span></div>
+<h3 class="sub">No database until a trigger fires</h3>
+<div class="tbl"><table><thead><tr><th>ID</th><th>Upgrade</th><th>Fires when</th></tr></thead><tbody>${[["T1","Local BM25 index (qmd-style)","> 300 entries in a scope, > 5 reads per query, or > 15% misses on a 30-query set"],["T2","Hybrid / semantic","BM25 misses > 15% and half are vocabulary mismatch, or > 1,500 entries"],["T3","Managed index","Non-Markdown ingestion or multi-device writers"],["T4","Graph store","> 20% failures on multi-hop queries and recurring stale-fact incidents"],["T5","Automated extraction","> 20 valuable uncaptured learnings a month, < 10% duplicates"],["—","Rollback","No ≥ 5-point miss-rate or ≥ 20% token gain in 4 weeks → remove; files stay canonical"]].map(r=>`<tr><td class="num">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</tbody></table></div></section>`;
+
+R.playbooks=()=>`<section class="view"><h2>The first playbooks</h2>
+<p class="lede">Each step loads only the skills it names. Red rows are human gates: the agent stops and shows a decision sheet with numbered questions, which is how the owner already answers. The happy path has two of them, go-ahead and ship. Amber rows are evidence gates the agent must fill before moving on. Check gates (tests, build, AC matrix) run inside the phases.</p>
+<div class="pbsel" id="pbsel">${Object.entries(PB).map(([k,v],i)=>`<button class="b ${i==0?"pri":""}" data-pb="${k}">${v.name}</button>`).join("")}</div>
+<div id="pbbody"></div></section>`;
+function pb(k){document.querySelectorAll("#pbsel button").forEach(b=>b.classList.toggle("pri",b.dataset.pb==k));const p=PB[k];
+ $("#pbbody").innerHTML=`<p style="max-width:80ch;margin:0 0 12px"><b>Why this playbook:</b> ${esc(p.why)}</p><div class="rail">${p.ph.map(f=>`<div class="ph ${f[4]=="h"?"g":f[4]=="e"?"e":""}"><div class="no">${f[0]}</div><div><b>${esc(f[1])}</b><p>${esc(f[2])}</p>${f[3].length?`<div class="loads">${f[3].map(x=>`<span class="chip ${/reviewer|security-reviewer/.test(x)?"ag":""}">${esc(x)}</span>`).join("")}</div>`:""}</div></div>`).join("")}</div><p class="hint" style="margin-top:10px">Green chips: skills or knowledge loaded at that step. Blue chips: subagent roles. Full designs: docs/designs/&lt;name&gt;/README.md.</p>`}
+
+R.roadmap=()=>{const cum={};
+ ROAD.forEach(p=>{const start=p.dep.length?Math.max(...p.dep.map(d=>cum[d].end)):0;cum[p.n]={start,end:start+p.h}});
+ const total=Math.max(...Object.values(cum).map(c=>c.end));const mvp=cum["3"].end;const pct=x=>x/total*100;
+ return `<section class="view"><h2>A real bug run after 6 hours; MVP after the bug playbook</h2>
+<p class="lede">A walking skeleton comes first. The project maps and a one-file bug playbook go into use on a real ticket about 6.4 hours of slices in. The rule source, the bootstrap and a smaller listing follow. Tooling follows what those field runs show. The MVP is earned on real repositories: a diagnosis-only replay of past bugs plus field runs. The synthetic eval harness waits for the <code>validated</code> milestone. The bug playbook leads because it is the most retyped procedure. Multi-harness work waits for a trigger: no Codex or Cursor workload was observed. Bars show slice hours in dependency order, not calendar time. Select a phase to see its slices.</p>
+<div class="gantt">${ROAD.map((p,i)=>{const c=cum[p.n];return `<div class="grow"><button class="lab" data-phase="${i}">${esc(p.n)}. ${esc(p.t)}<small>${p.h} h · ${p.s.length} slices${p.dep.length?` · after ${p.dep.join(", ")}`:""}</small></button><div class="track"><button class="seg ${p.trig?"trig":p.mvp?"mvp":""}" data-phase="${i}" style="left:${pct(c.start)}%;width:${pct(p.h)}%">${p.h}h</button><div class="mvpline" style="left:${pct(mvp)}%" title="MVP complete"></div></div></div>`}).join("")}
+<div class="gscale"><div></div><div>${[0,10,20,30,40,50,60,70].filter(x=>x<=total).map(x=>`<span style="left:${pct(x)}%">${x}h</span>`).join("")}</div></div></div>
+<div class="legend"><span><i class="sw" style="background:var(--vault)"></i>MVP: walking skeleton + MVP foundations + bug playbook v1 (43.5–53 h of slices, ≈ 59–75 h with reviews)</span><span><i class="sw" style="background:var(--core)"></i>after MVP</span><span><i class="sw" style="border:1px solid var(--derived)"></i>trigger-gated (security, multi-harness, validated milestones)</span><span><i class="sw" style="background:var(--gate)"></i>dashed line: MVP complete</span><span>Committed plan ≈ 138–153 h with reviews, ≈ 74M run tokens; trigger-gated work adds ≈ 58–61 h. Phase 0 pays back in about 12–17 weeks; later phases continue only if measured savings justify them.</span></div>
+<div class="slices" id="slices"></div>
+<h3 class="sub">Success criteria</h3><div class="crit">${CRIT.map(c=>`<div><b>${c[0]}</b>${esc(c[1])}</div>`).join("")}</div></section>`};
+function phase(i){const p=ROAD[i];$("#slices").innerHTML=`<h3 class="sub">Phase ${esc(p.n)} — ${esc(p.t)}</h3><div class="tbl"><table><thead><tr><th>Slice</th><th>What</th><th>Estimate</th></tr></thead><tbody>${p.s.map(s=>`<tr><td class="num">${s[0]}</td><td>${esc(s[1])}${s[3]==1?' <span class="chip ag">on evidence</span>':s[3]==2?' <span class="chip ag">trigger-gated</span>':s[3]==3?' <span class="chip ag">overhead</span>':""}</td><td class="num">${s[2]} min</td></tr>`).join("")}</tbody></table></div><p class="hint">Acceptance items and done predicates: docs/roadmap/${p.f}. "On evidence" slices are built only when a field run or an eval shows the failure they fix.</p>`}
+
+R.decisions=()=>`<section class="view"><h2>Principles and decisions</h2><p class="lede">Ten principles settle contested choices. Twelve ADRs record what was decided and what was rejected; ADR-0012 holds the decisions that came out of the evaluation rounds.</p>
+<div class="grid2"><div class="tbl"><table><thead><tr><th>ADR</th><th>Decision</th></tr></thead><tbody>${ADRS.map(a=>`<tr><td class="num">${a[0]}</td><td>${esc(a[1])}</td></tr>`).join("")}</tbody></table></div>
+<aside class="panel"><h3>Principles</h3><dl>${PRIN.map(p=>`<dt class="mono">${p[0]}</dt><dd>${esc(p[1])}</dd>`).join("")}</dl><div class="path">docs/architecture/principles.md · docs/decisions/</div></aside></div></section>`;
+
+function show(){let v=(location.hash||"#overview").slice(1);if(!R[v])v="overview";
+ $("#tabs").innerHTML=VIEWS.map(([k,l])=>`<a href="#${k}" ${k==v?'aria-current="page"':""}>${l}</a>`).join("");
+ $("#main").innerHTML=R[v]();
+ if(v=="components")treeRender();if(v=="loading"){stage(0);bars()}if(v=="playbooks")pb("bugv0");if(v=="roadmap")phase(0);
+ const cur=$('#tabs a[aria-current]');if(cur)cur.scrollIntoView({block:"nearest",inline:"nearest"})}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-node],[data-tree],[data-stage],[data-pb],[data-phase]");if(!t)return;
+ if(t.dataset.node){document.querySelectorAll(".node.sel").forEach(n=>n.classList.remove("sel"));t.classList.add("sel");$("#panel").innerHTML=panelHTML(t.dataset.node)}
+ else if(t.dataset.tree){const i=+t.dataset.i;if(t.dataset.tree=="yes")treeYes(i);else if(t.dataset.tree=="no"){const tr=JSON.parse($("#tree").dataset.trail||"[]");tr.push(TREE[i][1]);treeRender(i+1,tr)}else treeRender()}
+ else if(t.dataset.stage)stage(+t.dataset.stage);else if(t.dataset.pb)pb(t.dataset.pb);else if(t.dataset.phase)phase(+t.dataset.phase)});
+window.addEventListener("hashchange",show);show();
+</script>

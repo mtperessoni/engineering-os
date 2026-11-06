@@ -1,0 +1,51 @@
+# Field metrics and deprecation
+
+> Load this when you set up metric collection from real runs, prepare the monthly report, investigate a suspected regression or deprecate a component. Maturity criteria are in [../evaluation.md](../evaluation.md); record formats in [formats-and-runner.md](formats-and-runner.md); review slots in [../../architecture/governance.md](../../architecture/governance.md#review-cadence). Numbers are starting values. The regression-review process for a component library is not written until a library exists (trigger-gated).
+
+## 1. What is collected, from where
+
+Parsed from artifacts that real runs already produce; nothing is collected by asking the agent how it did. The parsers are the metrics scripts that `eos metrics` ports in slice 6.5 ([formats-and-runner §6](formats-and-runner.md#6-mapping-of-existing-assets), [R2-D14](../../decisions/ADR-0012-plan-decisions.md)); until then the monthly read of archived run states is manual.
+
+| Source | Fields |
+|---|---|
+| Transcripts (parsed as [formats-and-runner §4](formats-and-runner.md#4-parsing-transcripts)) | Components activated and order, tokens, tool calls, tool errors, re-reads, files read, subagents, context size at end, wall time |
+| Run state (archived after the learning gate) | Phases reached, gate results, AC pass/fail, review rounds, findings by severity, estimate versus actual minutes |
+| Git | Merged or abandoned, diff size, reverts or fixes within 14 days of the same area |
+| Tracker (when configured) | Reopened tickets, bugs linked within 30 days; ticket keys only |
+| Owner signal (optional) | `accepted`, `corrected-once`, `corrected-twice`, `abandoned`; absent means unknown, never accepted |
+
+Each record lists the components and versions active in the run; a delta is claimed for a component only when it is the only one that changed. Records hold identifiers, counts and paths, never prompt text, code, secrets or personal data. One line per run in the Vault's `metrics/runs/<project-id>/<yyyy-mm>.jsonl` (C3, append-only); eval results stay in `metrics/evals/`.
+
+## 2. Field metrics and their bounds
+
+"Bound" is the alarm threshold. All values start from the inventory baseline and are replaced by the owner's measured 4-week medians once 20 field runs are archived. This table is the one definition of usage thresholds; other documents link here. **v0.** The bounds are candidate items: until 20 field runs are archived, the monthly report shows raw values and only gate bypass raises an alarm.
+
+| Metric | Per | Definition | Starting bound (alarm) | Reason |
+|---|---|---|---|---|
+| Tokens per run | Component and run kind | Total tokens of runs where the component activated | > 125% of its own 4-week median | A 25% rise is above session-to-session variation seen in the inventory data; relative to itself because task sizes differ |
+| First-turn tokens | Profile | OS-controlled first-turn tokens, attributed by source (the 1.10 parser); team and harness content is reported, never alarmed | > the sum of [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets) | The OS-controlled budget (LL-07) |
+| AC completion | Delivery playbook | ACs met / total at the AC gate | < 90% over the last 5 runs | An AC gate already exists; a persistent miss means the playbook or its inputs fail |
+| First-pass acceptance | Component | Accepted runs without a second correction / tagged runs | < 70% over the last 8 tagged runs | "Corrected twice" is the rule-worthiness signal; needs at least 8 tagged runs to mean anything |
+| Review rounds | Review playbook | Rounds to a clean review | > 3 average over 5 runs (the cap is [R-REV-01](../../roadmap/rules-seed.md)) | Rising rounds mean findings are not being fixed efficiently |
+| Tool errors and re-reads | Component | Errors and re-reads per 100 tool calls | > 2x own median | Context-waste and instruction-confusion signals; deterministic, unlike "unnecessary calls" |
+| Activation rate | Skill, playbook | Runs where it activated / eligible runs (task kind matches routing) | **Unused:** no activation in 90 days while eligible tasks occurred. **Over-trigger:** activation on > 20% of runs of unrelated kinds | Unused is a deprecation input (§6); over-trigger is a trigger-eval case to add |
+| Gate bypass | Gate component | Runs where a gate step is absent from the transcript or run state | Any occurrence | A gate that can be skipped is not a gate; immediate case plus enforcement review |
+
+Time, cost in currency and defect escape are shown in reports but alarm on nothing.
+
+## 4. Regression detection and the review agenda
+
+Trigger-gated: built with `eos metrics` (slice 6.5). Until then a regression is found by the monthly read and handled as a finding: a failing case first, then the smallest change. Starting rules: a gate case failing, or a regression-suite drop of ≥ 10 points, is re-run once and blocks a C1 release if reproduced; a new harness or default model starts a new series and re-runs the regression and loading suites within 7 days; a bound of §2 breached in two consecutive weekly windows opens a proposal; a difference inside the noise floor is logged "within noise", not alarmed.
+
+## 6. Deprecation policy
+
+A component costs context in every session it is listed and attention in every review. Candidates are generated for the monthly review and never auto-deprecated: **unused** (the §2 bound; first check whether routing is wrong); **no delta** (two A/B re-runs in separate months with no pass-rate gain and no token saving); **superseded** (a newer component passes its own gate); **saturated and static** (100% and unchanged for 2 quarters; candidate to demote to a rule, not to delete); **negative value** (breach persists after two improvement rounds); **model upgrade** (the new default model passes without the component).
+
+**Procedure.**
+1. The owner decides on the monthly candidate list (C1; C0 for rules and standards).
+2. The component moves to `deprecated`: frontmatter records `eos-deprecated: "<date>; replacement=<name|none>; reason=<one line>"`; it leaves the routing table and the L1 listing of every profile but remains loadable by explicit name with a warning line.
+3. Dependents are migrated; `eos lint` fails if a non-deprecated component still requires it.
+4. After **30 days** with no explicit use and no dependents it moves to `retired`: removed from all adapters and profiles, git tag `retired/<name>@<version>`, evals frozen, a short learning entry written.
+5. A deprecated component whose replacement later fails may be reinstated, but only through the validated criteria again.
+
+**Never deprecate** a gate or safety component without a replacement that has passed its pass^3 gate cases, and never inside a task, a fix or a test edit ([R-SAFE-01](../../roadmap/rules-seed.md)).

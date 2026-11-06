@@ -1,0 +1,23 @@
+---
+# tmpl: Copy to skills/<name>/SKILL.md and delete every "# tmpl:" line; eos lint fails on leftovers and on any "{{". Rules: eval-types LC-01, LC-02.
+name: "{{skill-name}}"
+description: >-
+  Use when {{situations, artifacts and phrasings users actually use}}.
+  Do not use when {{near-miss}} ({{alternative}}).
+metadata:
+  eos-kind: "skill"
+  eos-version: "0.1.0"
+  eos-maturity: "draft"
+  eos-origin: "{{the baseline failure, run id or incident that showed the gap}}"
+  eos-owner: "{{owner}}"
+  eos-profiles: "{{core}}"
+  eos-requires: "{{skill:other-skill}}"
+  # tmpl: Only when a step loads another skill; otherwise delete.
+  eos-bindings: "{{pr_base, test_cmd}}"
+  # tmpl: Only when a step reads a project binding; otherwise delete.
+  eos-review-by: "{{YYYY-MM-DD}}"
+---
+
+# {{Skill title}}
+
+{{Objective in one or two lines. Then numbered steps, inputs, output and "Done when"; cite rules by ID, restate none.}}

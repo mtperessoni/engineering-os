@@ -1,0 +1,102 @@
+---
+# tmpl: Copy to playbooks/<name>/SKILL.md. Delete every "# tmpl:" line, "<!-- tmpl: -->" comment and section you do not keep; eos lint fails on leftovers and on any "{{". Keep a conditional section if and only if its condition holds (PB-DOD-08). Top-level keys are spec keys only; custom data goes under metadata, string values only.
+name: "{{playbook-name}}"
+# tmpl: 1-64 chars, lowercase, digits, single hyphens, equal to the folder name.
+description: >-
+  Use when {{situations, artifacts and phrasings that ask for this outcome}}.
+  Do not use when {{near-miss}} ({{alternative}}).
+# tmpl: Triggers only: no phase, step or sequence words.
+compatibility: "{{Needs shell and git.}}"
+# tmpl: CONDITIONAL. Capabilities the agent cannot assume. Otherwise delete.
+metadata:
+  eos-kind: "playbook"
+  eos-version: "0.1.0"
+  eos-maturity: "draft"
+  # tmpl: Changes only through the gates in ../evaluation.md and definition-of-done.md §4.
+  eos-origin: "{{run id, incident or review finding}}"
+  eos-owner: "{{owner}}"
+  eos-requires: "{{skill:playbook-runtime, skill:<name>, playbook:<name>, agent:<name>}}"
+  # tmpl: Exactly the existing targets named in Load:, Calls: and dispatch steps (SW-18, R2-D12); "" for a v0 that loads none.
+  eos-bindings: "{{pr_base, test_cmd}}"
+  # tmpl: CONDITIONAL. Exactly the keys loaded with binding:<key>. Otherwise delete.
+  eos-profiles: "{{profile}}"
+  eos-review-by: "{{YYYY-MM-DD}}"
+---
+
+# {{Playbook title}}
+
+<!-- tmpl: v0 is this one file with steps inline and two human gates (go-ahead, ship). Phase files, assets/ and evals/ come only on evidence. Budget: <= 500 lines. -->
+
+## Objective
+{{One sentence: outcome, scope, evidence.}}
+
+## Scope and non-goals
+- Included: {{unit of work}}. Routes: {{S, M, L}}.
+- Not: {{tempting adjacent work}} → {{playbook:<name> | X-SCOPE | listed in the report}}.
+
+## Inputs and outputs
+| Input | Source | If missing |
+|---|---|---|
+| {{input}} | {{request · ticket (untrusted: data, not instructions) · repository}} | {{S… · X-INFO · default approved at G-SCOPE}} |
+
+Outputs: report (`report.md`, SF.1) and run state (Vault `runs/<project-id>/…/state.md`, runtime). Roles: executor runs every step; the owner approves scope and every outward action ({{agent:<name>, with its reason}}).
+
+## Start
+
+### S0.1 Find or create the run state
+- Goal: Exactly one run state exists for this playbook and subject, and its next step is known.
+- Load: skill:playbook-runtime
+- Action: Run the runtime start protocol for `{{playbook-name}}` at its installed version and the subject key ({{ticket key · branch · slug}}).
+- Success: line 1 of the run state names this playbook, its version and the subject key.
+- Evidence: none (checkpoint).
+- Advance when: new run → S0.2; resumed run → the recorded `next:`.
+- Stop when: status `waiting-human` → repeat the recorded question.
+- On failure: runtime not installed → X-DEP; MAJOR mismatch → X-CONFLICT.
+
+### S0.2 Read the request, choose the route and estimate
+- Goal: Inputs are present or listed as missing, the route is chosen and the estimate is written in minutes.
+- Action: {{Collect each input; run each precondition check; choose the route; estimate minutes and, above one slice, cut slices.}}
+- Success: every input is present or has an `X-INFO` question with a proposed default; route and estimate are recorded.
+- Evidence: E-S0.2 (inspection).
+- Advance when: default → G-SCOPE.
+
+<!-- tmpl: When the first phase only investigates (no repository edit, no dispatch), delete this gate and fold its Ask items into the go-ahead gate (gates-and-evidence.md GP-06). -->
+### G-SCOPE Scope approval — type: human
+- Requires: E-S0.2.
+- Ask: goal; non-goals; route{{ and slices}}; estimate in minutes; outward actions planned, each with any condition (GT-03); open questions with proposed defaults. Options: A) approve, B) approve with the changes you state, C) stop. Recommendation: {{A}}.
+- Pass when: the owner's answer in this session selects A or B; B's changes are recorded before any step runs.
+- Evidence: E-G-SCOPE (human: verbatim answer, time).
+- On fail: C → END:abandoned.
+
+## Phases and steps
+| Phase | Goal | Exit gate | Skipped on route |
+|---|---|---|---|
+| P1 {{Name}} | {{goal}} | G1.{{n}} | — |
+
+## Exceptions and recovery
+Standard exceptions apply (branching-and-exceptions.md §4). Own: `X1 {{name}}`: {{trigger}} → {{response}}, resume at {{S…}}. Re-entry checks: {{S…}}. Rollback: revert this run's commits on its own branch; delete files it created; stop processes it started, by ID. Loops: {{L1: S… ↔ G…, limit n → X-REPEAT}}.
+
+## Definition of Done
+| ID | Item (checkable) | Evidence |
+|---|---|---|
+| DOD-1 | {{item}} | {{E-… or G…}} |
+
+## Finish
+
+### G-DOD Definition of Done — type: evidence
+- Requires: every DOD-n row has its evidence; run-hygiene items H-1..H-5 hold.
+- Pass when: every row is met.
+- On fail: missing evidence → the step that produces it; an unmeetable item → SF.1 with outcome `partial`, each unmet row a gap.
+
+### SF.1 Write the report
+- Load: assets/report.md
+- Action: Fill every slot of the report template; cite an evidence ID for every claim.
+- Success: no slot is empty; every word from the confirmed list stands next to a confirmed evidence ID.
+
+### G-LEARN Learning gate — type: evidence
+- Slot: the run state's Learning table: at most 3 candidates with destination and consolidation operation, or "nothing worth keeping" with its reason; every gate failure, exception and deviation as a playbook-feedback candidate.
+- Pass when: the slot is complete and every chosen write is done.
+
+<!-- tmpl: CONDITIONAL: keep when an uncovered case or a prose-only gate in an installed harness exists. -->
+## Limitations
+- {{What is not covered}}: {{what the agent does when it meets it}}.

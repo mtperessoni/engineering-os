@@ -1,0 +1,18 @@
+# Decisions (ADRs)
+
+> Load the one ADR whose decision you are questioning; this index is enough to know which.
+
+| ADR | Decision in one line |
+|---|---|
+| [ADR-0001](ADR-0001-markdown-git-canonical.md) | Markdown + git are canonical; no database until a measured trigger fires. |
+| [ADR-0002](ADR-0002-three-stores.md) | Three stores split by owner and sharing boundary: Core, Vault, Project repos. |
+| [ADR-0003](ADR-0003-six-component-types.md) | Six canonical types (Rule, Skill, Playbook, Agent, Knowledge, Eval); Workflow and Memory folded. |
+| [ADR-0004](ADR-0004-playbooks-as-agent-skills.md) | Skills and playbooks use spec-only Agent Skills frontmatter; custom data under `metadata`. |
+| [ADR-0005](ADR-0005-generated-adapters.md) | Harness files are generated adapters with hash headers and a manifest. |
+| [ADR-0006](ADR-0006-tiered-loading-budgets.md) | Tiered loading with lint-enforced budgets, profiles, routing table, step-scoped loads. |
+| [ADR-0007](ADR-0007-project-local-promotion.md) | Learnings are project-local; promotion is explicit, sanitised and traceable. |
+| [ADR-0008](ADR-0008-single-agent-default.md) | One agent by default; two subagent roles to start (reviewer, researcher); no orchestrator in the MVP. |
+| [ADR-0009](ADR-0009-change-classes.md) | Change classes C0–C3 with layered enforcement and weekly audit. |
+| [ADR-0010](ADR-0010-evidence-gated-maturity.md) | One maturity scale for all components, gated by evals and field use. |
+| [ADR-0012](ADR-0012-plan-decisions.md) | Plan decisions from the evaluation rounds (R1-D1…D17, R2-D1…D17, R3-D1…D8, R4-D1…D14), canonical. |
+| [ADR-0011](ADR-0011-kit-is-v0.md) | The existing kit is v0: migrate what is used, retire what is not, never rewrite from scratch. |

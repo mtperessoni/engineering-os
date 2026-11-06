@@ -1,0 +1,55 @@
+# Playbook authoring standard
+
+> Load this when you decide whether something is a playbook, or when you start, review, change or retire one. This standard is change class C0 ([governance.md](../../architecture/governance.md)). Each part answers one question and loads only when it comes up ([Parts](#parts--load-when)). Evidence base (archived): [playbooks-and-workflows.md](../../archive/research/playbooks-and-workflows.md).
+
+## v0 — enforced now
+
+Checked by `eos lint`, through the built rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)):
+1. `Load:` targets and links resolve; references one level deep (LC-05).
+2. No project facts or confidential terms in a Core playbook (LC-06).
+3. No near-duplicate paragraph or restated rule (LC-08).
+4. The profile's L1 cap fails; other sizes warn (LC-03, LC-04).
+
+*Candidate* until a slice builds the check (LC-11..LC-15), each described in words in [definition-of-done.md](definition-of-done.md): trigger-only description, capability names, standard start and finish, report slots, closed graph, typed gates, declared dependencies, declared loops.
+
+Judged at review: an outcome objective; every applicable rule binding has its element ([§3 of the DoD file](definition-of-done.md#3-owner-rule-map)); claims worded by their evidence status.
+
+A v0 playbook may be one `SKILL.md` with its steps inline, and targets two human gates on the happy path, go-ahead and ship ([gates-and-evidence.md GP-06](gates-and-evidence.md#4-where-to-place-gates)). Phase files and every other check are reference or *candidate*, promoted into v0 only on evidence (an origin failure or an eval).
+
+## 1. Definition
+
+A **playbook** is a goal-directed, gated process that orchestrates skills, rules, agents and human checkpoints to produce **one kind of verifiable outcome**, with recorded evidence and a Definition of Done. It is packaged as an Agent Skill: `playbooks/<name>/SKILL.md` with `metadata.eos-kind: "playbook"`, phase files in `phases/<nn>-<name>.md` loaded when the phase starts, templates in `assets/`, cases in `evals/`, and, only from `validated`, an executable implementation in `workflows/`. The type card is in [taxonomy.md](../../architecture/taxonomy.md#playbook).
+
+## 3. Playbook, skill or executable workflow
+
+| | Skill | Playbook | Executable workflow |
+|---|---|---|---|
+| Answers | How to do one kind of activity well | How to reach one outcome end to end | How to run a validated playbook's steps deterministically |
+| Unit | Method, technique or tool usage | Phases → steps → gates | Script or harness workflow file |
+| Holds | Steps for one activity, references, scripts | Objective, routes, gates, exceptions, DoD, learning gate | Only calls to playbook step IDs; no instructions of its own |
+| Decides | Nothing outside its activity | The sequence, the branches, when to stop and ask | Nothing: it executes decisions the playbook defines |
+| Loaded | Body on activation (L2) | Core on activation (L2), phase files at phase start (L3) | Not read into context; run by the harness |
+| Lives | `skills/<name>/` | `playbooks/<name>/` | `playbooks/<name>/workflows/` |
+| Exists from | `draft` | `draft` | Playbook `validated` **and** a measured trigger ([agents-and-orchestration.md §7](../../architecture/agents-and-orchestration.md)) |
+
+A playbook step never re-explains an existing skill's method; it names the skill (P4 in [principles.md](../../architecture/principles.md)). A skill never loads a playbook. A method stays inline until an on-evidence slice extracts it into a skill, `playbook-runtime` included ([R2-D12](../../decisions/ADR-0012-plan-decisions.md)): the step's `Action` holds the method, `Load:` names no skill for it, and `eos-requires` lists only components that exist when the phase runs; the extracting change replaces the inline text with a `Load:` line.
+
+## 6. The runtime protocol
+
+Every playbook needs the same run-time mechanics: create or resume run state, record gates, evidence and decisions, apply the standard exceptions, write escalations and handoffs. They are executed from one Core skill, **`skill:playbook-runtime`**, that every playbook loads at step `S0.1` and lists in `eos-requires` once it is built (until then, inline per §3).
+
+- **Canonical source of the formats:** this standard ([gates-and-evidence.md](gates-and-evidence.md), [branching-and-exceptions.md](branching-and-exceptions.md), [templates/run-state.md.tmpl](templates/run-state.md.tmpl)).
+- **`playbook-runtime`** is built from them. Its run-state template is generated from `templates/run-state.md.tmpl` with the standard `GENERATED` header; its prose cites the section it implements. A change to a format here is a C0 change that bumps `playbook-runtime` in the same release.
+- A playbook adds only what is specific to it: its own gates, exceptions (`X<n>`), routes and DoD items.
+
+## Parts — load when
+
+| Part | Load when |
+|---|---|
+| [writing-steps.md](writing-steps.md) | You write or rewrite a step or a `Load:` line |
+| [gates-and-evidence.md](gates-and-evidence.md) | You place a gate, define evidence or word a claim |
+| [branching-and-exceptions.md](branching-and-exceptions.md) | You add an exception, route, resume path, handoff, escalation or loop limit, or a run left the happy path |
+| [definition-of-done.md](definition-of-done.md) | Before review, merge or promotion: owner-rule map and maturity criteria |
+| [templates/](templates/) | You scaffold a playbook (`SKILL.md.tmpl`), a run state or a report |
+
+Change notes (today vs proposed): [governance.md](../../architecture/governance.md#change-note-format). Out of scope: maturity levels, eval formats and the runner ([../evaluation.md](../evaluation.md)); skill writing ([../skill-authoring/README.md](../skill-authoring/README.md)); the learning-gate decision table ([knowledge-lifecycle.md](../../architecture/knowledge-lifecycle.md)); the subagent handoff contract ([agents-and-orchestration.md §5](../../architecture/agents-and-orchestration.md)).
