@@ -4,18 +4,19 @@
 
 A personal system that keeps rules, skills, playbooks, agent roles and knowledge in one canonical place. It generates the thin files Claude Code needs to use them, and loads only what each task requires.
 
-**Status (2026-11-06):** Phase 0 is under way; [changes/001-phase-0/plan.md](changes/001-phase-0/plan.md) holds the slice log and every decision.
-- **Done:** slices 0.0, 0.1a, 0.2, 0.3, 0.5a and 0.5b.
-- **0.6a:** bug v0 is installed by name only (`/bug-resolution <ticket>`), with its permissions and the OD-10 line applied.
-- **Plan audit:** all 8 notes are applied ([audit](changes/001-phase-0/audit.md)). The reading path keeps only our use cases, processes, decisions and evidence; generic teaching and history are archived.
+**Status (2026-11-06):** Phase 0 is built and applied up to what only the owner can do. The close-out table in [changes/001-phase-0/plan.md](changes/001-phase-0/plan.md#phase-0-close-out-2026-11-06-exit-criteria) lists every exit criterion.
+- **In use:** `/bug-resolution <ticket>` (bug v0, invoked by name only). `~/.claude/CLAUDE.md` imports the rule pack from `rules/`. Every commit to Core and the Vault passes a secret check and a client-term check.
+- **Plan audit:** all 8 notes are applied ([audit](changes/001-phase-0/audit.md)). The reading path keeps only our use cases, processes, decisions and evidence.
 
 ## Next step
-1. **Restart VS Code**, so that gitleaks is on the PATH; every commit is refused until then. In a fresh session, run the 0.6a prompt test of [the settings proposal](changes/001-phase-0/0.6a-settings-proposal.md) (§1, "Test after applying").
+1. **Restart VS Code**, so that new sessions load the bootstrap, the permissions and gitleaks on the PATH. Then, in a fresh session:
+   - ask for the canary tokens;
+   - run the 0.6a prompt test;
+   - switch off the listed MCP servers per project with `/mcp`.
 2. **Give the inputs only you have:**
-   - a closed bug of A with its fix commit, for 0.6b's dry run;
-   - an encrypted backup (tool, target, schedule) and the Vault's private repository, for 0.1c;
-   - real bug tickets, for the field runs 0.8a and 0.8b.
-3. **Answer the two decisions still open:** OD-13 (which projects may go to the Vault's remote) and OD-14 (the 1.9 guard on `project.yaml` safety fields). The rest are answered ([roadmap](docs/roadmap/INDEX.md#open-decisions-for-the-owner)).
+   - an encrypted backup and the Vault's private repository (0.1c);
+   - real bug tickets for the field runs 0.8a and 0.8b.
+3. **Answer the two decisions still open:** OD-13 and OD-14 ([roadmap](docs/roadmap/INDEX.md#open-decisions-for-the-owner)).
 
 ## Cost and stop points
 | Scope | Effort (with reviews) | Run tokens | Stop point |

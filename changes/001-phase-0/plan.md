@@ -120,5 +120,31 @@ Severity is the effect if the finding is left unfixed. "Fix" names the decision 
     - The MCP disables per project: they go through `/mcp`, because `.claude.json` must not be edited while a session runs.
     - The canary probe, the 0.7 re-measure and the 0.6b dry run: each needs a fresh session.
 
+## Phase 0 close-out (2026-11-06): exit criteria
+| Exit criterion ([phase-0](../../docs/roadmap/phase-0-walking-skeleton.md)) | State | Evidence or what is missing |
+|---|---|---|
+| The 0.0 plan is approved | met | Owner's yes recorded above |
+| Core grep of registered terms returns 0; secret hooks run in both repos | met | Every Core commit since `4b02923` passed the term and secret hooks; the hook rejected one of this session's own slips |
+| Vault boundary and pre-push hooks run | met | Vault `d62849f`; a seeded term was rejected on a staged file |
+| Vault pushes to its private remote | **owner** | The owner creates the private repository and names a backup, then asks for the first push (D9) |
+| Rule pack approved; the user-level bootstrap imports it; delivery rules as the R2-D4 exception | met, pending probe | OD-2 yes, `~/.claude/CLAUDE.md` holds the three `@` lines. The fresh-session canary probe (3 of 3) is the owner's check |
+| A and A-BFF question tables pass | met | 10/10 and 5/5 in Vault `projects/a/maps-check.md` |
+| A, B, C: OS-installed listing within budget; per-ticket memory notes archived; memory index measured | met, pending re-measure | Listing 0 of 2,500 tokens. Notes archived (copies) for A and C; B has none. Indexes measured and trimmed. The after-diet first turn needs a fresh session (0.2 script) |
+| ≥ 2 field-run records compared with the baseline, findings mapped to slices | **owner** | 0.8a/0.8b need real bug tickets; the baseline exists (0.2: median 6 owner turns, 72 min) |
+| Run-token figures and OD-7 recomputed from calibrated caps | **owner** | 0.8b, after the field runs |
+
+**Slices:**
+- **Done:** 0.0, 0.1a, 0.1b, 0.1c (hooks; the remote is the owner's), 0.2, 0.3, 0.4 (probe pending), 0.5a, 0.5b, 0.6a, 0.7 (B's overrides and the MCP disables pending).
+- **0.6b, dry run:** a subagent of this session followed the installed v0 on a closed bug of A, at the fix commit's parent, and stopped at the go-ahead sheet. The bug was not reproduced, because that needed a live event on shared TEST data, so the diagnosis was static and labelled `probable`. Its root cause matches the real fix commit exactly, its option A is the real fix, and its first fix step (a failing unit test) is what the team wrote. Cost: about 6 min and 122k tokens, with no commit, branch, tracked change, process or worktree left. Still open for the owner: the same run from a fresh session, to check the permission prompts.
+- **Waiting for real tickets:** 0.8a, 0.8b.
+
+**Owner's checks after restarting VS Code (fresh session):**
+- the canary probe (`bs-4kq7`, `core-9m2x`, `del-6t8v`);
+- the 0.6a prompt test;
+- `/mcp` disables per project (A: Claude Docs, ClickUp, ElevenLabs; B: Claude Docs, ElevenLabs; C: atlassian-rovo, ClickUp, ElevenLabs, playwright);
+- the 0.7 re-measure.
+
+**Phase 1** starts after 0.8b sets its order from the field-run findings (R1-D1).
+
 ## Done when
 This file exists with decisions, slices and acceptance items, every checklist item above has an answer, and the owner's yes is recorded here: **Owner's yes:** 2026-11-06, "implement all your findings, address the high findings and move forward". Applies to D1–D13, F1–F24 and the new totals.

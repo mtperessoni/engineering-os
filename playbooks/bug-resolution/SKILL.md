@@ -57,6 +57,7 @@ Before the go-ahead: no commit, no tracked-file change, no push, no tracker writ
 ## Finish
 
 22. Stop every process the run started, by PID ([R-OPS-01]); remove throwaway worktrees with the project's recipe. Write `report.md`: outcome, problem, expected vs actual, reproduction, root cause and attribution, fix, tests, AC n/n, review, limitations, DoD status, delivery, claims, not done, time and spend, next. Close with the learning gate ([R-LEARN-01]).
+23. **Sync the Vault** only when the project is cleared for the remote (`remote: allowed` in `project.yaml`): `node "$EOS_CORE/tools/vault-sync.mjs" --vault <Vault root> --paths <this run's folder> --message-file <file> --push`. A local-only project has nothing to sync: its run stays on this machine and in the owner's backup. A refused sync is reported, never forced ([R-OUT-01] permits this push once the Vault's hooks pass).
 
 ## Progress line
 

@@ -13,7 +13,10 @@
 
 **Approvals you will be asked for.** The OD reply (pre-flight); the plan (0.0); the hooks (0.1a, [R-SAFE-01](rules-seed.md)); the R-SCOPE-01 change of OD-10 (before 0.6a, C0); the allowed directories and read rules (0.6a, [R-SAFE-01](rules-seed.md)); the go-ahead and ship sheets of every run (0.6b, 0.8a, 0.8b); the Vault remote, its hooks and the per-project remote policy (0.1c, [R-SAFE-01](rules-seed.md), OD-12, OD-13); the rule pack (end of 0.3, OD-2, C0); the bootstrap rewrite (0.4); the listing diet and the worktree removal list (0.7); the C0 change note for the link rewrite (0.1b).
 
-**Status.** 0.0 is done (2026-11-06): the design review and the plan are in [changes/001-phase-0/plan.md](../../changes/001-phase-0/plan.md), approved by the owner. Its decisions D1–D13 and findings F1–F24 are folded into the rows below, which cite them as D*n* and F*n*.
+**Status (2026-11-06).** The plan and its decisions are in [changes/001-phase-0/plan.md](../../changes/001-phase-0/plan.md); its decisions D1–D13 and findings F1–F24 are folded into the rows below, which cite them as D*n* and F*n*.
+- **Built and applied with the owner's yes:** 0.0, 0.1a, 0.1b, 0.1c (its remote is the owner's step), 0.2, 0.3, 0.4, 0.5a, 0.5b, 0.6a and 0.7.
+- **Pending:** 0.6b's fresh-session run and the field runs 0.8a/0.8b.
+- **Exit criteria:** the plan's close-out table says which criteria are met and what each open one needs.
 
 **Order (R2-D7).** Rows are in execution order: 0.0 → 0.1a → 0.5a → 0.6a → 0.6b → 0.8a → 0.1c → 0.2 → 0.3 → 0.4 → 0.7 → 0.5b → 0.8b → 0.1b. **First field run (canonical figure):** 0.8a starts after 340 min of slices and ends at 385 min (≈ 6.4 h of slices, ≈ 8.5 h with reviews: 0.0, the pre-flight and the per-slice reviews), usually two working days, plus the wait for a real bug ticket in A. Slice 0.1b may run earlier, for instance while 0.8b waits for a ticket, but always before Phase 1. Until 0.4 lands, the owner's current global instructions stay in place and carry the rule text; R-SCOPE-01 changes only on the owner's yes to OD-10. On that yes, the one line of the current global instructions that R-SCOPE-01 maps to is replaced by the approved text in the same session, shown today vs proposed ([R-DEL-06](rules-seed.md)), so the loaded instructions and v0 agree from 0.6b on.
 
