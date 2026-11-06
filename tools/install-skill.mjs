@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// install-skill: copy a Core playbook (SKILL.md and assets/) to a target skill folder, adding the two
+// install-skill: copy a Core playbook (SKILL.md, assets/ and the shared playbooks/_shared/ as shared/) to a target skill folder, adding the two
 // install-time frontmatter keys (design README "Install and frontmatter"): `disable-model-invocation: true`
 // and `metadata.eos-source-sha256`. Deterministic and idempotent: a second run writes no byte.
 //   node tools/install-skill.mjs --src <core playbook dir> --target <skill folder>
@@ -61,7 +61,8 @@ function* walk(dir, rel = '') {
   }
 }
 
-/** Install src into target; returns the list of files written (empty on an unchanged re-run). */
+/** Install src into target; returns the list of files written (empty on an unchanged re-run).
+ *  The playbooks' sibling `_shared/` folder (the run contract) is copied byte for byte into `shared/`. */
 export function install(src, target) {
   const skill = path.join(src, 'SKILL.md');
   if (!fs.existsSync(skill)) throw new Error(`no SKILL.md in ${src}`);
@@ -70,6 +71,13 @@ export function install(src, target) {
   const assets = path.join(src, 'assets');
   if (fs.existsSync(assets)) {
     for (const rel of walk(src, 'assets')) if (writeIfChanged(path.join(target, rel), fs.readFileSync(path.join(src, rel)))) written.push(rel.replace(/\\/g, '/'));
+  }
+  const shared = path.join(src, '..', '_shared');
+  if (fs.existsSync(shared)) {
+    for (const rel of walk(shared)) {
+      const out = path.join('shared', rel);
+      if (writeIfChanged(path.join(target, out), fs.readFileSync(path.join(shared, rel)))) written.push(out.replace(/\\/g, '/'));
+    }
   }
   return written;
 }
