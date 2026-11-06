@@ -146,5 +146,12 @@ Severity is the effect if the finding is left unfixed. "Fix" names the decision 
 
 **Phase 1** starts after 0.8b sets its order from the field-run findings (R1-D1).
 
+**Owner's decision (2026-11-06): wait for the field runs.** Nothing is built before 0.8a/0.8b, including:
+- splitting v0 into phase files loaded per phase (the v1 design, slices 3.1/3.13; the saving is ≈ 1.5k tokens per run today);
+- extracting step skills (3.8–3.12, on evidence);
+- any Phase 1 tooling.
+
+The field-run retros decide which phases grow and which steps earn a skill.
+
 ## Done when
 This file exists with decisions, slices and acceptance items, every checklist item above has an answer, and the owner's yes is recorded here: **Owner's yes:** 2026-11-06, "implement all your findings, address the high findings and move forward". Applies to D1–D13, F1–F24 and the new totals.
