@@ -1,6 +1,6 @@
 // Offline tests for the derived term list and the term check (plan 0.0 D4-D7, F2, F17).
 // Every fixture is synthetic and lives in a temporary folder.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +11,9 @@ import { loadTerms, FailClosed, findHits } from './terms.mjs';
 
 const T = { timeout: 20000 };
 const CHECK = path.resolve(import.meta.dirname, '../hooks/term-check.mjs');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'eos-terms-'));
+const made = [];
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-terms-')); made.push(d); return d; };
 const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
 const project = (id, extra = '') => `id: ${id}\nname: "Project ${id}"\nsensitivity: confidential\nconfidential_terms: [zorblat, zorblat-web, qx]\nremote: local-only\nrelated: []\nbindings:\n  tracker: { kind: jira, key: ZRB }\noverrides: {}\n${extra}`;
 
@@ -101,6 +103,15 @@ test('term check over a repository: rejects without printing the term, passes cl
   const p = check(r, v);
   assert.equal(p.status, 1, p.stderr);
   assert.match(p.stderr, /selftest/);
+});
+
+test('term check leaves no temporary folder behind, also when it rejects', T, () => {
+  const v = vaultWith({ a: project('a') }); derive({ vault: v });
+  const r = repo(); write(path.join(r, 'leak.md'), 'zorblat\n'); git(r, 'add', '.');
+  const own = tmp();
+  const res = spawnSync(process.execPath, [CHECK, '--repo', r, '--vault', v], { encoding: 'utf8', env: { ...process.env, TEMP: own, TMP: own, TMPDIR: own } });
+  assert.equal(res.status, 1, res.stderr);
+  assert.deepEqual(fs.readdirSync(own), []);
 });
 
 test('term check fails closed without the list, and rejects a store-level Vault file with a key prefix', T, () => {

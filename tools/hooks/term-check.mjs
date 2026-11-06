@@ -20,6 +20,10 @@ try { vault = arg('--vault') || vaultFromCore(repo); } catch (e) { die(`cannot f
 let terms;
 try { terms = loadTerms(vault); } catch (e) { if (e instanceof FailClosed) die(e.message); throw e; }
 
+// Inside the try, exits go through `stop`, so `finally` always removes the temporary folder.
+class Stop { constructor(code) { this.code = code; } }
+const fail = (m) => { say(m); throw new Stop(2); };
+let code = 0;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-term-check-'));
 try {
   const values = [...new Set(terms.rows.map((r) => r.value))];
@@ -32,14 +36,14 @@ try {
   fs.writeFileSync(path.join(tmp, 'probe.txt'), `x ${terms.selftest} y\nx ${terms.selftest}Web y\n`);
   const w = grep(tmp, ['--no-index'], wordFile, ['-w']); const l = grep(tmp, ['--no-index'], longFile, []);
   if (w.status !== 0 || !w.stdout.includes('\u00001\u0000') || l.status !== 0 || !l.stdout.includes('\u00002\u0000')) {
-    die('self-test failed: the normalised list does not match its own self-test token');
+    fail('self-test failed: the normalised list does not match its own self-test token');
   }
 
   const lines = new Map();
   for (const [file, flags] of [[wordFile, ['-w']], [longFile, []]]) {
     const r = grep(repo, ['--cached'], file, flags);
     if (r.status === 1) continue;
-    if (r.status !== 0) die(`git grep failed (${r.status}): ${(r.stderr || '').trim()}`);
+    if (r.status !== 0) fail(`git grep failed (${r.status}): ${(r.stderr || '').trim()}`);
     for (const rec of r.stdout.split('\n')) {
       const [p, n, ...rest] = rec.split('\u0000');
       if (p && n) lines.set(`${p}\u0000${n}`, rest.join('\u0000'));
@@ -52,8 +56,12 @@ try {
   }
   if (bad) {
     say(`${bad} hit(s). Move the text to its project's Vault paths, or ask the owner to allow it in local/terms-allow.txt (<path-glob><TAB><value>).`);
-    process.exit(1);
+    code = 1;
   }
+} catch (e) {
+  if (!(e instanceof Stop)) throw e;
+  code = e.code;
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+process.exit(code);

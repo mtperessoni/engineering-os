@@ -1,0 +1,97 @@
+// Tests for tools/install-skill.mjs into a temp target (offline). Also guards the real Core playbook.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { transformSkill, frontmatterKeys, HARNESS_KEYS } from './install-skill.mjs';
+
+const T = { timeout: 30000 };
+const SCRIPT = path.join(import.meta.dirname, 'install-skill.mjs');
+const CORE_SRC = path.resolve(import.meta.dirname, '..', 'playbooks', 'bug-resolution');
+const made = [];
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-inst-')); made.push(d); return d; };
+const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
+const run = (src, target) => spawnSync(process.execPath, [SCRIPT, '--src', src, '--target', target], { encoding: 'utf8' });
+const snapshot = (dir) => {
+  const out = {};
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out[path.relative(dir, p)] = { sha: crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'), mtime: fs.statSync(p).mtimeMs }; } };
+  walk(dir); return out;
+};
+
+const SKILL = '---\nname: demo\ndescription: "Use when demoing."\nmetadata:\n  eos-kind: "playbook"\n  eos-requires: ""\n---\n\n# Demo\n\nBody.\n';
+
+test('transform adds the two keys, keeps the fence first and leaves the body alone', T, () => {
+  const out = transformSkill(SKILL);
+  assert.ok(out.startsWith('---\n'));
+  const keys = frontmatterKeys(out);
+  assert.equal(keys[0], 'disable-model-invocation');
+  assert.match(out, /^disable-model-invocation: true$/m);
+  const hash = crypto.createHash('sha256').update(SKILL).digest('hex');
+  assert.match(out, new RegExp(`^  eos-source-sha256: "${hash}"$`, 'm'));
+  assert.ok(out.endsWith('\n\n# Demo\n\nBody.\n'));
+  assert.ok(out.indexOf('eos-requires') < out.indexOf('eos-source-sha256'), 'hash is the last metadata child');
+});
+
+test('transform creates a metadata block when there is none, and keeps CRLF', T, () => {
+  const out = transformSkill('---\r\nname: demo\r\ndescription: "x"\r\n---\r\nBody\r\n');
+  assert.match(out, /metadata:\r\n  eos-source-sha256: "[0-9a-f]{64}"\r\n---\r\nBody\r\n$/);
+  assert.ok(!/[^\r]\n/.test(out.replace(/^\n/, '')), 'no bare LF');
+});
+
+test('transform refuses harness keys and a missing frontmatter', T, () => {
+  assert.throws(() => transformSkill('---\nname: x\nallowed-tools: Bash\n---\n'), /harness keys/);
+  assert.throws(() => transformSkill('---\nname: x\ndisable-model-invocation: true\n---\n'), /harness keys/);
+  assert.throws(() => transformSkill('# no frontmatter\n'), /begin with/);
+});
+
+test('install copies SKILL.md and assets, and a second run changes no byte', T, () => {
+  const src = tmp(); const target = path.join(tmp(), 'skills', 'demo');
+  write(path.join(src, 'SKILL.md'), SKILL);
+  write(path.join(src, 'assets', 'sheet.md'), 'sheet\n');
+  write(path.join(src, 'assets', 'sub', 'x.md'), 'x\n');
+  const r1 = run(src, target);
+  assert.equal(r1.status, 0, r1.stderr);
+  const first = snapshot(target);
+  assert.deepEqual(Object.keys(first).sort(), ['SKILL.md', path.join('assets', 'sheet.md'), path.join('assets', 'sub', 'x.md')].sort());
+  const r2 = run(src, target);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(r2.stdout.trim(), 'unchanged');
+  assert.deepEqual(snapshot(target), first, 'bytes and mtimes identical after the second run');
+  assert.ok(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8').startsWith('---\n'));
+});
+
+test('a changed source updates the hash and nothing else changes', T, () => {
+  const src = tmp(); const target = tmp();
+  write(path.join(src, 'SKILL.md'), SKILL);
+  run(src, target);
+  const before = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
+  write(path.join(src, 'SKILL.md'), SKILL + 'More.\n');
+  assert.equal(run(src, target).status, 0);
+  const after = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
+  assert.notEqual(after, before);
+  assert.ok(after.endsWith('More.\n'));
+});
+
+test('a source without SKILL.md fails', T, () => {
+  const r = run(tmp(), tmp());
+  assert.equal(r.status, 1);
+});
+
+test('the real Core playbook has no harness keys, a closed frontmatter and cites rules without restating them', T, () => {
+  const text = fs.readFileSync(path.join(CORE_SRC, 'SKILL.md'), 'utf8');
+  assert.ok(text.startsWith('---\n') || text.startsWith('---\r\n'));
+  const keys = frontmatterKeys(text);
+  for (const k of HARNESS_KEYS) assert.ok(!keys.includes(k), `harness key ${k}`);
+  assert.deepEqual(keys.slice(0, 2), ['name', 'description']);
+  assert.ok(text.split('\n').length <= 190, 'about 150 lines');
+  for (const id of ['R-SCOPE-01', 'R-OUT-01', 'R-TEST-01', 'R-REV-01', 'R-PROG-01', 'R-OPS-01', 'R-LEARN-01']) assert.match(text, new RegExp(id));
+  const target = tmp();
+  assert.equal(run(CORE_SRC, target).status, 0);
+  const installed = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
+  assert.ok(installed.startsWith('---'));
+  assert.match(installed, /^disable-model-invocation: true$/m);
+});

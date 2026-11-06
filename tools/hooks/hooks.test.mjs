@@ -1,6 +1,6 @@
 // Integration tests for the 0.1a pre-commit hooks, in temporary repositories (offline).
 // Needs git, node and gitleaks; set GITLEAKS_DIR, or the test looks in the winget package folder.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +23,9 @@ function gitleaksDir() {
 const GL = gitleaksDir();
 const basePath = (process.env.PATH || '').split(SEP).filter((d) => d && !fs.existsSync(path.join(d, EXE))).join(SEP);
 const envWith = (gl) => ({ ...process.env, PATH: gl ? `${gl}${SEP}${basePath}` : basePath });
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'eos-hooks-'));
+const made = [];
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-hooks-')); made.push(d); return d; };
 const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const commit = (cwd, env, msg = 'test') => spawnSync('git', ['commit', '-q', '-m', msg], { cwd, env, encoding: 'utf8' });
