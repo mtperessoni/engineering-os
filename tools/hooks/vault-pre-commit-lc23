@@ -1,0 +1,23 @@
+#!/bin/sh
+# Vault pre-commit (slice 0.1c): secrets with gitleaks, then LC-23 over the staged files. Replaces the 0.1a
+# hook (vault-pre-commit). Installed by copying this file to the Vault's hooks/pre-commit.
+# Core's scripts are found through the machine-local local/core.path (plan D10). Fails closed.
+root=$(git rev-parse --show-toplevel) || exit 1
+core=$(tr -d '\r\n' < "$root/local/core.path" 2>/dev/null)
+if [ -z "$core" ] || [ ! -f "$core/tools/vault/lc23.mjs" ]; then
+  echo "pre-commit: cannot find Core's scripts. Write Core's folder (for example C:/Projects/engineering-os) in local/core.path." >&2
+  exit 1
+fi
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not on the PATH. Install it with: winget install Gitleaks.Gitleaks (then open a new shell)" >&2
+  exit 1
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit: node is not on the PATH (Node 24 is required)." >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --redact --no-banner --log-level error --config "$root/.gitleaks.toml" "$root" || {
+  echo "pre-commit: gitleaks found a secret in the staged changes; nothing was committed." >&2
+  exit 1
+}
+node "$core/tools/vault/lc23.mjs" --vault "$root" --staged || exit 1

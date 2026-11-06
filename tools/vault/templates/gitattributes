@@ -1,0 +1,4 @@
+# Every text file is LF in the repository and in every checkout, whatever core.autocrlf says.
+* text=auto eol=lf
+# Append-only logs from two machines merge without conflict (stores-and-layout rule 4).
+*.jsonl merge=union

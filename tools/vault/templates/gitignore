@@ -1,0 +1,27 @@
+# Default deny for client-bearing paths (stores-and-layout, Vault remote). Slice 0.1c.
+# Each cleared project gets one `!<root>/<id>/` line per root it uses, added by the owner in a reviewed edit
+# (LC-23 also needs `remote: allowed` in its project.yaml). No line ever names a local-only project.
+projects/*/
+runs/*/
+archive/memory/*/
+metrics/*/*/
+metrics/reports/
+metrics/history/
+os-plan/
+inbox/
+local/
+
+# Never tracked, in any project: evidence binaries, browser sessions, test output.
+runs/**/*.png
+runs/**/*.jpg
+runs/**/*.jpeg
+runs/**/*.gif
+runs/**/*.webp
+runs/**/*.webm
+runs/**/*.mp4
+runs/**/*.zip
+runs/**/*.har
+runs/**/*.trace
+**/.auth/
+*storageState*.json
+test-results/

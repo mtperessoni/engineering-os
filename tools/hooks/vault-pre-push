@@ -1,0 +1,33 @@
+#!/bin/sh
+# Vault pre-push (slice 0.1c): gitleaks over every commit being pushed, then LC-23 over the same commits.
+# A new branch covers all history the remote does not have, so the first push checks the whole history.
+# Installed by copying this file to the Vault's hooks/pre-push. Fails closed without Core, gitleaks, node or the term list.
+remote="$1"
+root=$(git rev-parse --show-toplevel) || exit 1
+core=$(tr -d '\r\n' < "$root/local/core.path" 2>/dev/null)
+if [ -z "$core" ] || [ ! -f "$core/tools/vault/lc23.mjs" ]; then
+  echo "pre-push: cannot find Core's scripts. Write Core's folder (for example C:/Projects/engineering-os) in local/core.path." >&2
+  exit 1
+fi
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-push: gitleaks is not on the PATH. Install it with: winget install Gitleaks.Gitleaks (then open a new shell)" >&2
+  exit 1
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: node is not on the PATH (Node 24 is required)." >&2
+  exit 1
+fi
+input=$(cat)
+
+while read -r lref lsha rref rsha; do
+  [ -z "$lsha" ] && continue
+  case "$lsha" in *[!0]*) ;; *) continue ;; esac
+  case "$rsha" in *[!0]*) opts="$rsha..$lsha" ;; *) opts="$lsha --not --remotes=$remote" ;; esac
+  gitleaks git --redact --no-banner --log-level error --config "$root/.gitleaks.toml" --log-opts="$opts" "$root" || {
+    echo "pre-push: gitleaks found a secret in the commits being pushed; nothing was pushed." >&2
+    exit 1
+  }
+done <<EOF
+$input
+EOF
+printf '%s\n' "$input" | node "$core/tools/vault/lc23.mjs" --vault "$root" --pre-push "$remote" || exit 1
