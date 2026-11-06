@@ -1,3 +1,4 @@
+<!-- eos-canary del-6t8v -->
 R-DEL-01: A delivery is one vertical slice of about 30 files or 2 hours. Bigger work is cut into slices before any code. Use one PR per delivery unless the owner chooses otherwise.
 R-DEL-02: Stop and report at the end of each slice and at 1.5× the estimate. Never open a lane for leftovers without the owner's yes.
 R-DEL-03: Defects first: each finding ships as the smallest fix with its test; restructuring is a separate delivery.

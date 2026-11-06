@@ -1,3 +1,4 @@
+<!-- eos-canary core-9m2x -->
 R-SCOPE-01: Before the first repository edit or subagent dispatch of a delivery, state goal, out of scope and an estimate in minutes, and get the owner's yes. Read-only investigation that the owner asked for may run first, a read-only research dispatch included; invoking a playbook (for example `/bug-resolution <ticket>`) is that request, and the owner's answer to its go-ahead sheet is the yes. An edit is a commit or a change to a tracked file.
 R-SCOPE-02: Plan and validate before implementing. Present diagnosis and plan as a numbered decision sheet, and implement only after the owner's go-ahead.
 R-SCOPE-03: No invented fixes and no out-of-scope changes; report unrelated issues instead.
