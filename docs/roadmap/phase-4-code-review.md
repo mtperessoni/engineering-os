@@ -2,6 +2,8 @@
 
 > Load when executing Phase 4. Goal: the most-used custom agent (the personal PR reviewer, 52 dispatches in 24 sessions) becomes an evaluated `code-review` playbook with host adapters and an explicit approval policy, and the bug playbook's review step switches to it. Design: [../designs/code-review/README.md](../designs/code-review/README.md). Decision IDs: [ADR-0012](../decisions/ADR-0012-plan-decisions.md).
 
+**Status (2026-11-06):** a v0 exists before this phase, `playbooks/pr-review/`, installed by name as `/pr-review`. The harness already has a built-in `/code-review`, so the v0 cannot use that name. Its field runs re-derive the slices below before any of them is built, the way Phase 3 grows bug v0. The receive side of a review (CR-GAP-11) is its own v0, `playbooks/pr-feedback/`.
+
 **Size:** M · **Depends on:** Phase 3 (runtime and graders; 3.8 by trigger (b) of its on-evidence rule); slice 1.7 (agent emitter) · **Out of scope:** auto-posting or auto-approving without the owner's OK in the session ([R-OUT-01](rules-seed.md), R2-D8); retiring the old reviewer (only on the `validated` trigger of [phase 9](phase-9-operate.md)) · **Estimate:** 645 min (10.75 h) · **Run tokens:** ≤ 23.2M at the caps
 
 A review replay needs no synthetic harness: each case is a real past PR, and a `local` review has no human gate before its findings.

@@ -153,5 +153,16 @@ Severity is the effect if the finding is left unfixed. "Fix" names the decision 
 
 The field-run retros decide which phases grow and which steps earn a skill.
 
+**Three more v0 playbooks (owner's yes, 2026-11-06).** `feature-development`, `pr-review` and `pr-feedback`, in the bug v0 mold, are built, reviewed and installed by name only.
+- **Review:** round 1 found 3 High and 6 Medium, all fixed; round 2/5 closed every finding.
+- **Rename:** the review playbook is `pr-review`, because `/code-review` is a built-in harness command, and the contract test now refuses built-in names.
+- **A's registry:**
+  - egress gained `pr-host:bitbucket-api` (the owner's yes; a safety field);
+  - new bindings `pr_api` (env-var names only), per-repository `pr`, `workspace` and `tests`, plus `ac_verify`, `design: none` (the design MCP is off in A) and `review.lenses`;
+  - `test_cmd` for the front end now uses the jest path that works in a junctioned worktree.
+- **A's conventions map:** gained the detached-worktree and A-BFF worktree recipes.
+
+Their field runs join the bug runs as Phase 0 evidence.
+
 ## Done when
 This file exists with decisions, slices and acceptance items, every checklist item above has an answer, and the owner's yes is recorded here: **Owner's yes:** 2026-11-06, "implement all your findings, address the high findings and move forward". Applies to D1–D13, F1–F24 and the new totals.

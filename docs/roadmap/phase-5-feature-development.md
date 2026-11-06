@@ -2,6 +2,8 @@
 
 > Load when executing Phase 5. Goal: a `feature-development` playbook at `experimental`, with design intake, impact analysis, slicing and AC traceability, reusing the Phase 3 runtime, graders and extracted skills. It is judged the same field-first way as the bug playbook: a replay that stops at the go-ahead sheet plus archived field runs (R2-D1); the synthetic harness and the scenario evals wait for milestone 9.3, which is trigger-gated. Design: [../designs/feature-development/README.md](../designs/feature-development/README.md). Decision IDs: [ADR-0012](../decisions/ADR-0012-plan-decisions.md).
 
+**Status (2026-11-06):** a v0 exists before this phase, `playbooks/feature-development/`, installed by name as `/feature-development`. It works in both of A's repositories through per-repository bindings. AC-V is written as the shared AC-verification step (F-GAP-10). Its field runs re-derive the slices below before any of them is built.
+
 **Size:** M · **Depends on:** Phases 3 and 4; slices 3.11 and 3.12 by trigger (b) of the Phase 3 on-evidence rule · **Out of scope:** backend schema migrations beyond what a feature needs; the scenario evals (moved to 9.3a/b, R2-D1); `validated` (milestone 9.3, trigger-gated) · **Estimate:** 540 min (9 h) · **Run tokens:** ≤ 17.4M at the caps, + ≤ 9M if the baseline arm runs live
 
 **Moved (R2-D1).** The former 5.4 (scenario evals on the Phase 3 harness) waits for the `validated` trigger of [phase 9](phase-9-operate.md), because the harness is built only then (archived plan: [phase 9](../archive/roadmap/phase-9-operate.md), 9.3a/9.3b). Slice 5.5b is now a plan-only replay.

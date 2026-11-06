@@ -1,7 +1,7 @@
 ---
 name: bug-resolution
 description: >-
-  Use when asked to investigate, reproduce, diagnose or fix a reported bug, defect, regression, crash or failed QA check, given as a tracker key, URL or pasted text. Do not use for new behaviour (feature-development), reviewing a diff (code-review) or log audits without a defect.
+  Use when asked to investigate, reproduce, diagnose or fix a reported bug, defect, regression, crash or failed QA check, given as a tracker key, URL or pasted text. Do not use for new behaviour (feature-development), reviewing a teammate's diff (pr-review) or log audits without a defect.
 compatibility: "Needs shell, git, a tracker connector and browser automation."
 metadata:
   eos-kind: "playbook"
