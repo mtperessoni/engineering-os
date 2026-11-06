@@ -1,0 +1,11 @@
+# Engineering OS manifest (slice 0.1a). Budgets are C0 (governance); the Vault path is this machine's.
+version: 0
+vault_path: "C:/Projects/eos-vault"
+budgets:
+  always_loaded: 6000
+  l0_bootstrap: 1200
+  l1_listing: 2500
+  l0_memory: 800
+  l1_project: 1500
+harness_targets: [claude-code]
+default_profile: core

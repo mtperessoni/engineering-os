@@ -1,0 +1,89 @@
+// Integration tests for the 0.1a pre-commit hooks, in temporary repositories (offline).
+// Needs git, node and gitleaks; set GITLEAKS_DIR, or the test looks in the winget package folder.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
+
+const T = { timeout: 60000 };
+const CORE = path.resolve(import.meta.dirname, '../..');
+const SEP = process.platform === 'win32' ? ';' : ':';
+const EXE = process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks';
+
+function gitleaksDir() {
+  if (process.env.GITLEAKS_DIR) return process.env.GITLEAKS_DIR;
+  for (const d of (process.env.PATH || '').split(SEP)) if (d && fs.existsSync(path.join(d, EXE))) return d;
+  const pk = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Packages');
+  if (fs.existsSync(pk)) for (const d of fs.readdirSync(pk)) if (/^Gitleaks\.Gitleaks/.test(d)) return path.join(pk, d);
+  return null;
+}
+const GL = gitleaksDir();
+const basePath = (process.env.PATH || '').split(SEP).filter((d) => d && !fs.existsSync(path.join(d, EXE))).join(SEP);
+const envWith = (gl) => ({ ...process.env, PATH: gl ? `${gl}${SEP}${basePath}` : basePath });
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'eos-hooks-'));
+const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
+const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const commit = (cwd, env, msg = 'test') => spawnSync('git', ['commit', '-q', '-m', msg], { cwd, env, encoding: 'utf8' });
+const fakeToken = () => 'ghp_' + crypto.randomBytes(27).toString('base64').replace(/[^A-Za-z0-9]/g, 'A').slice(0, 36);
+
+function setup() {
+  const vault = tmp();
+  write(path.join(vault, 'projects', 'a', 'project.yaml'),
+    'id: a\nname: "Fixture"\nsensitivity: confidential\nconfidential_terms: [zorblat]\nremote: local-only\nrelated: []\nbindings:\n  tracker: { kind: jira, key: ZRB }\noverrides: {}\n');
+  execFileSync(process.execPath, [path.join(CORE, 'tools', 'terms-derive.mjs'), '--vault', vault]);
+  const core = tmp();
+  for (const rel of ['hooks/pre-commit', '.gitleaks.toml', 'tools/hooks/term-check.mjs', 'tools/lib/terms.mjs', 'tools/lib/yaml-subset.mjs', 'tools/terms-derive.mjs', 'tools/hooks/vault-pre-commit']) {
+    write(path.join(core, rel), fs.readFileSync(path.join(CORE, rel)));
+  }
+  write(path.join(core, 'eos.yaml'), `vault_path: "${vault.replace(/\\/g, '/')}"\n`);
+  for (const r of [core, vault]) { git(r, 'init', '-q'); git(r, 'config', 'user.email', 't@t'); git(r, 'config', 'user.name', 't'); }
+  git(core, 'config', 'core.hooksPath', 'hooks');
+  write(path.join(vault, 'hooks', 'pre-commit'), fs.readFileSync(path.join(CORE, 'tools', 'hooks', 'vault-pre-commit')));
+  write(path.join(vault, '.gitleaks.toml'), fs.readFileSync(path.join(CORE, '.gitleaks.toml')));
+  write(path.join(vault, '.gitignore'), 'projects/*/\nlocal/\n');
+  write(path.join(vault, 'local', 'core.path'), core.replace(/\\/g, '/') + '\n');
+  git(vault, 'config', 'core.hooksPath', 'hooks');
+  return { core, vault };
+}
+
+test('Core and Vault: a clean commit passes, a seeded secret and a registered term are rejected', { ...T, skip: GL ? false : 'gitleaks not found' }, () => {
+  const { core, vault } = setup();
+  const env = envWith(GL);
+  git(core, 'add', '.');
+  const ok = commit(core, env); assert.equal(ok.status, 0, ok.stderr);
+  git(vault, 'add', '.gitignore', '.gitleaks.toml', 'hooks');
+  const vok = commit(vault, env); assert.equal(vok.status, 0, vok.stderr);
+  for (const repo of [core, vault]) {
+    write(path.join(repo, 'cfg.txt'), `token = "${fakeToken()}"\n`); git(repo, 'add', 'cfg.txt');
+    const s = commit(repo, env); assert.notEqual(s.status, 0, 'secret accepted'); assert.match(s.stderr, /gitleaks found a secret/);
+    git(repo, 'rm', '-q', '--cached', 'cfg.txt'); fs.rmSync(path.join(repo, 'cfg.txt'));
+    write(path.join(repo, 'notes.md'), 'the ZorblatWeb rollout of ZRB-9\n'); git(repo, 'add', 'notes.md');
+    const t = commit(repo, env); assert.notEqual(t.status, 0, 'term accepted'); assert.match(t.stderr, /registered (term|key) of project a/);
+    assert.ok(!/zorblat/i.test(t.stderr), 'term printed');
+    git(repo, 'rm', '-q', '--cached', 'notes.md');
+  }
+  assert.equal(git(vault, 'remote', '-v').trim(), '', 'the Vault has no remote');
+});
+
+test('with gitleaks off the PATH a commit is rejected and the message names the install command', T, () => {
+  const { core, vault } = setup();
+  const env = envWith(null);
+  for (const repo of [core, vault]) {
+    write(path.join(repo, 'x.md'), 'x\n'); git(repo, 'add', 'x.md');
+    const r = commit(repo, env);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /winget install Gitleaks\.Gitleaks/);
+  }
+});
+
+test('the Vault hook fails closed without local/core.path', T, () => {
+  const { vault } = setup();
+  fs.rmSync(path.join(vault, 'local', 'core.path'));
+  write(path.join(vault, 'x.md'), 'x\n'); git(vault, 'add', 'x.md');
+  const r = commit(vault, envWith(GL));
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /local\/core\.path/);
+});

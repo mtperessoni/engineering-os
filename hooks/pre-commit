@@ -1,0 +1,17 @@
+#!/bin/sh
+# Core pre-commit (slice 0.1a): secrets with gitleaks, then registered terms. Fails closed.
+# Enabled with: git config core.hooksPath hooks
+root=$(git rev-parse --show-toplevel) || exit 1
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not on the PATH. Install it with: winget install Gitleaks.Gitleaks (then open a new shell)" >&2
+  exit 1
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit: node is not on the PATH (Node 24 is required)." >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --redact --no-banner --log-level error --config "$root/.gitleaks.toml" "$root" || {
+  echo "pre-commit: gitleaks found a secret in the staged changes; nothing was committed." >&2
+  exit 1
+}
+node "$root/tools/hooks/term-check.mjs" --repo "$root" || exit 1

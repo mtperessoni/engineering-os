@@ -1,0 +1,117 @@
+// Offline tests for the derived term list and the term check (plan 0.0 D4-D7, F2, F17).
+// Every fixture is synthetic and lives in a temporary folder.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { derive } from '../terms-derive.mjs';
+import { loadTerms, FailClosed, findHits } from './terms.mjs';
+
+const T = { timeout: 20000 };
+const CHECK = path.resolve(import.meta.dirname, '../hooks/term-check.mjs');
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'eos-terms-'));
+const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
+const project = (id, extra = '') => `id: ${id}\nname: "Project ${id}"\nsensitivity: confidential\nconfidential_terms: [zorblat, zorblat-web, qx]\nremote: local-only\nrelated: []\nbindings:\n  tracker: { kind: jira, key: ZRB }\noverrides: {}\n${extra}`;
+
+function vaultWith(projects) {
+  const v = tmp();
+  for (const [id, text] of Object.entries(projects)) write(path.join(v, 'projects', id, 'project.yaml'), text);
+  return v;
+}
+function age(file, seconds) { const t = new Date(Date.now() - seconds * 1000); fs.utimesSync(file, t, t); }
+const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+function repo() {
+  const r = tmp(); git(r, 'init', '-q'); git(r, 'config', 'user.email', 't@t'); git(r, 'config', 'user.name', 't'); return r;
+}
+const check = (repoDir, vault) => spawnSync(process.execPath, [CHECK, '--repo', repoDir, '--vault', vault], { encoding: 'utf8' });
+
+test('derive writes term, key and selftest rows with project ids', T, () => {
+  const v = vaultWith({ a: project('a') });
+  const { rows } = derive({ vault: v });
+  const kinds = rows.map((r) => `${r.id}/${r.kind}`).sort();
+  assert.deepEqual(kinds, ['*/selftest', 'a/key', 'a/term', 'a/term', 'a/term']);
+  const text = fs.readFileSync(path.join(v, 'local', 'terms.txt'), 'utf8');
+  assert.ok(!text.includes('\r'));
+  assert.match(text, /^a\tkey\tZRB$/m);
+});
+
+test('derive fails closed: id equal to a term, restricted but allowed, missing file, parser error', T, () => {
+  assert.throws(() => derive({ vault: vaultWith({ zorblat: project('zorblat') }) }), /registered term/);
+  assert.throws(() => derive({ vault: vaultWith({ a: project('a').replace('confidential\n', 'restricted\n').replace('local-only', 'allowed') }) }), /restricted/);
+  const v = vaultWith({ a: project('a') }); fs.mkdirSync(path.join(v, 'projects', 'b'));
+  assert.throws(() => derive({ vault: v }), /project\.yaml/);
+  assert.throws(() => derive({ vault: vaultWith({ a: project('a', 'x: &y 1\n') }) }), /anchors/);
+});
+
+test('load normalises CRLF and blank lines, and fails closed when missing, stale or without selftest', T, () => {
+  const v = vaultWith({ a: project('a') });
+  assert.throws(() => loadTerms(v), FailClosed);
+  derive({ vault: v });
+  const f = path.join(v, 'local', 'terms.txt');
+  fs.writeFileSync(f, '\r\n' + fs.readFileSync(f, 'utf8').replace(/\n/g, '\r\n') + '\r\n\r\n');
+  const t = loadTerms(v);
+  assert.ok(t.selftest.length >= 12);
+  assert.equal(t.rows.filter((r) => r.kind === 'term').length, 3);
+  age(f, 60);
+  assert.throws(() => loadTerms(v), /older than/);
+  derive({ vault: v });
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').filter((l) => !l.includes('selftest')).join('\n'));
+  age(path.join(v, 'projects', 'a', 'project.yaml'), 120);
+  assert.throws(() => loadTerms(v), /self-test/);
+});
+
+test('allowlist rows are path-scoped, and the selftest cannot be allowed', T, () => {
+  const v = vaultWith({ a: project('a') }); derive({ vault: v });
+  const t = loadTerms(v);
+  const hits = findHits('docs/x.md', 'about Zorblat here', t);
+  assert.equal(hits.length, 1);
+  write(path.join(v, 'local', 'terms-allow.txt'), 'docs/x.md\tzorblat\n');
+  assert.equal(findHits('docs/x.md', 'about Zorblat here', loadTerms(v)).length, 0);
+  assert.equal(findHits('docs/y.md', 'about Zorblat here', loadTerms(v)).length, 1);
+  write(path.join(v, 'local', 'terms-allow.txt'), `**\t${t.selftest}\n`);
+  assert.throws(() => loadTerms(v), /self-test/);
+});
+
+test('word and substring passes; short terms match whole words only', T, () => {
+  const v = vaultWith({ a: project('a') }); derive({ vault: v }); const t = loadTerms(v);
+  assert.equal(findHits('f', 'the zorblat_web module', t).length, 1);
+  assert.equal(findHits('f', 'ZorblatWeb', t).length, 1);
+  assert.equal(findHits('f', 'see ZRB-12 now', t).length, 1);
+  assert.equal(findHits('f', 'qx', t).length, 1);
+  assert.equal(findHits('f', 'qxz and aqx', t).length, 0);
+});
+
+test('term check over a repository: rejects without printing the term, passes clean, rejects the selftest with a CRLF list', T, () => {
+  const v = vaultWith({ a: project('a') }); derive({ vault: v });
+  const r = repo();
+  write(path.join(r, 'clean.md'), 'nothing to see\n'); git(r, 'add', '.');
+  assert.equal(check(r, v).status, 0, check(r, v).stderr);
+  write(path.join(r, 'leak.md'), 'line one\nwe use ZorblatWeb here\n'); git(r, 'add', '.');
+  const res = check(r, v);
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /leak\.md:2: registered term of project a/);
+  assert.ok(!/zorblat/i.test(res.stderr + res.stdout), 'the term itself is never printed');
+  git(r, 'rm', '-q', '--cached', 'leak.md');
+  const f = path.join(v, 'local', 'terms.txt');
+  const token = loadTerms(v).selftest;
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\n/g, '\r\n') + '\r\n');
+  write(path.join(r, 'probe.md'), `x ${token} y\n`); git(r, 'add', 'probe.md');
+  const p = check(r, v);
+  assert.equal(p.status, 1, p.stderr);
+  assert.match(p.stderr, /selftest/);
+});
+
+test('term check fails closed without the list, and rejects a store-level Vault file with a key prefix', T, () => {
+  const v = vaultWith({ a: project('a') });
+  const r = repo(); write(path.join(r, 'a.md'), 'x\n'); git(r, 'add', '.');
+  const miss = check(r, v);
+  assert.equal(miss.status, 2);
+  assert.match(miss.stderr, /terms-derive/);
+  derive({ vault: v });
+  git(v, 'init', '-q'); write(path.join(v, 'knowledge', 'note.md'), 'ticket ZRB-7 taught us\n'); git(v, 'add', 'knowledge');
+  const res = check(v, v);
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /knowledge\/note\.md:1: registered key of project a/);
+});

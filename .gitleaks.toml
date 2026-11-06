@@ -1,0 +1,5 @@
+# gitleaks configuration for Core and the Vault (slice 0.1a): the default rules, nothing allowed.
+title = "engineering-os"
+
+[extend]
+useDefault = true
