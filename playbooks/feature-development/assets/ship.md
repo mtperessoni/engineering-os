@@ -5,6 +5,7 @@ Facts
 - Tests: related checks {result}; full suite vs baseline {result}; AC matrix {met}/{total} (AC, states, adjacent flows); design parity {covered}/{D-rows} from E-G3.4, deviations {k} decided at go-ahead item 5, or none.
 - DoD status: go-ahead {met|not met}; AC matrix {met|not met}; review {no open Critical or High | list}.
 - Flags and deploy order: {flag keys and defaults}; {producer repository before consumer}.
+- Base check: {repository: merge-base equals base SHA {yes|no}; commits since origin/{pr_base} {only this run's|list}}.
 - Time: planned {minutes} min, spent {minutes} min.
 - Not done: {list with an estimate each}.
 
@@ -19,7 +20,7 @@ Choices (answer by number; A yes, B yes with your edits, C no; one item per repo
      Evidence: {links}
      Ticket: {key}
 3. Post the ticket comment as rendered (at most 15 lines, from ship/ticket-comment.md). A) B) C)
-   {what was built and PR link; AC n/n; what QA checks and with which flags, property and role; deploy order; what is not done; media links}
+   {what was built and PR link; AC n/n; what QA checks and with which flags, tenant and role; deploy order; what is not done; media links}
 {Only when real} Group line: "1.* 2.* A as rendered" answers every push and PR item.
 
-Nothing outward runs before this answer. A B answer is re-rendered and shown again before it runs.
+Nothing outward runs before this answer. A B answer is re-rendered and shown again before it runs. Each action is checked against the ledger first and recorded in it right after.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// install-skill: copy a Core playbook (SKILL.md, assets/ and the shared playbooks/_shared/ as shared/) to a target skill folder, adding the two
+// install-skill: copy a Core playbook (SKILL.md, assets/, references/ and the shared playbooks/_shared/ as shared/) to a target skill folder, adding the two
 // install-time frontmatter keys (design README "Install and frontmatter"): `disable-model-invocation: true`
 // and `metadata.eos-source-sha256`. Deterministic and idempotent: a second run writes no byte.
 //   node tools/install-skill.mjs --src <core playbook dir> --target <skill folder>
@@ -68,9 +68,9 @@ export function install(src, target) {
   if (!fs.existsSync(skill)) throw new Error(`no SKILL.md in ${src}`);
   const written = [];
   if (writeIfChanged(path.join(target, 'SKILL.md'), Buffer.from(transformSkill(fs.readFileSync(skill, 'utf8')), 'utf8'))) written.push('SKILL.md');
-  const assets = path.join(src, 'assets');
-  if (fs.existsSync(assets)) {
-    for (const rel of walk(src, 'assets')) if (writeIfChanged(path.join(target, rel), fs.readFileSync(path.join(src, rel)))) written.push(rel.replace(/\\/g, '/'));
+  for (const folder of ['assets', 'references']) {
+    if (!fs.existsSync(path.join(src, folder))) continue;
+    for (const rel of walk(src, folder)) if (writeIfChanged(path.join(target, rel), fs.readFileSync(path.join(src, rel)))) written.push(rel.replace(/\\/g, '/'));
   }
   const shared = path.join(src, '..', '_shared');
   if (fs.existsSync(shared)) {

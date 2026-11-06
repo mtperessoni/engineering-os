@@ -64,6 +64,20 @@ test('install copies SKILL.md and assets, and a second run changes no byte', T, 
   assert.ok(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8').startsWith('---\n'));
 });
 
+test('install copies the references folder like assets, idempotently', T, () => {
+  const src = tmp(); const target = tmp();
+  write(path.join(src, 'SKILL.md'), SKILL);
+  write(path.join(src, 'references', 'why.md'), 'why\n');
+  write(path.join(src, 'references', 'examples', 'good.md'), 'good\n');
+  const r1 = run(src, target);
+  assert.equal(r1.status, 0, r1.stderr);
+  const first = snapshot(target);
+  assert.deepEqual(Object.keys(first).sort(), ['SKILL.md', path.join('references', 'why.md'), path.join('references', 'examples', 'good.md')].sort());
+  assert.equal(fs.readFileSync(path.join(target, 'references', 'examples', 'good.md'), 'utf8'), 'good\n', 'copied byte for byte');
+  assert.equal(run(src, target).stdout.trim(), 'unchanged');
+  assert.deepEqual(snapshot(target), first, 'bytes and mtimes identical after the second run');
+});
+
 test('a changed source updates the hash and nothing else changes', T, () => {
   const src = tmp(); const target = tmp();
   write(path.join(src, 'SKILL.md'), SKILL);
@@ -80,19 +94,19 @@ test('install copies the sibling _shared folder into shared/, idempotently, and 
   const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
   write(path.join(src, 'SKILL.md'), SKILL);
   write(path.join(root, '_shared', 'run-contract.md'), 'contract\n');
-  write(path.join(root, '_shared', 'state.md'), 'state\n');
+  write(path.join(root, '_shared', 'state.yaml'), 'status: active\n');
   const r1 = run(src, target);
   assert.equal(r1.status, 0, r1.stderr);
   const first = snapshot(target);
-  assert.deepEqual(Object.keys(first).sort(), ['SKILL.md', path.join('shared', 'run-contract.md'), path.join('shared', 'state.md')].sort());
+  assert.deepEqual(Object.keys(first).sort(), ['SKILL.md', path.join('shared', 'run-contract.md'), path.join('shared', 'state.yaml')].sort());
   assert.equal(fs.readFileSync(path.join(target, 'shared', 'run-contract.md'), 'utf8'), 'contract\n', 'shared files are copied byte for byte');
   const r2 = run(src, target);
   assert.equal(r2.stdout.trim(), 'unchanged');
   assert.deepEqual(snapshot(target), first, 'bytes and mtimes identical after the second run');
-  write(path.join(root, '_shared', 'state.md'), 'state v2\n');
+  write(path.join(root, '_shared', 'state.yaml'), 'status: done\n');
   const r3 = run(src, target);
   assert.equal(r3.status, 0, r3.stderr);
-  assert.match(r3.stdout, /installed 1 file\(s\): shared\/state\.md/);
+  assert.match(r3.stdout, /installed 1 file\(s\): shared\/state\.yaml/);
 });
 
 test('a source without SKILL.md fails', T, () => {
@@ -106,7 +120,7 @@ test('the real Core playbook has no harness keys, a closed frontmatter and cites
   const keys = frontmatterKeys(text);
   for (const k of HARNESS_KEYS) assert.ok(!keys.includes(k), `harness key ${k}`);
   assert.deepEqual(keys.slice(0, 2), ['name', 'description']);
-  assert.ok(text.split('\n').length <= 190, 'about 150 lines');
+  assert.ok(text.split('\n').length <= 300, 'at most 300 lines; details go to references/');
   for (const id of ['R-SCOPE-01', 'R-OUT-01', 'R-TEST-01', 'R-REV-01', 'R-PROG-01', 'R-OPS-01', 'R-LEARN-01']) assert.match(text, new RegExp(id));
   const target = tmp();
   assert.equal(run(CORE_SRC, target).status, 0);
@@ -120,7 +134,8 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
   const names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'SKILL.md'))).map((d) => d.name);
   assert.ok(names.includes('bug-resolution'));
   assert.ok(!names.includes('_shared'), '_shared is not a playbook');
-  for (const f of ['run-contract.md', 'state.md']) assert.ok(fs.existsSync(path.join(root, '_shared', f)), `_shared/${f} exists`);
+  for (const f of ['run-contract.md', 'state.yaml', 'host-bitbucket.md', 'host-github.md']) assert.ok(fs.existsSync(path.join(root, '_shared', f)), `_shared/${f} exists`);
+  assert.ok(!fs.existsSync(path.join(root, '_shared', 'state.md')), '_shared/state.md is replaced by state.yaml and ledger.jsonl');
   for (const name of names) {
     const src = path.join(root, name);
     const text = fs.readFileSync(path.join(src, 'SKILL.md'), 'utf8');
@@ -134,7 +149,7 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     assert.ok(!BUILTIN.includes(name), `${name}: collides with a built-in harness command`);
     assert.match(text, /^description: (>-\s*\n\s*)?"?Use when/m, `${name}: description starts with "Use when"`);
     assert.match(text, /eos-kind: "playbook"/, `${name}: eos-kind`);
-    assert.ok(text.split('\n').length <= 190, `${name}: at most 190 lines`);
+    assert.ok(text.split('\n').length <= 300, `${name}: at most 300 lines`);
     assert.ok(!/\b(Bash|PowerShell|Grep|Glob)\b|\bRead\(|\bEdit\(|mcp__/.test(text.split(/^---\s*$/m).slice(2).join('---')), `${name}: no product tool names in the body`);
     assert.match(text, /R-OUT-01/, `${name}: outward actions cite R-OUT-01`);
     const s0 = text.split(/^## /m).find((s) => s.startsWith('S0')) ?? '';

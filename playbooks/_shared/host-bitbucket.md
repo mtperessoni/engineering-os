@@ -14,7 +14,7 @@ A line marked **(verify on the first field run)** follows the host's public API 
 ## 2. How every call is made
 
 - One small script per call (Node, no dependencies), with the request body built by the script from the rendered file under `<run>/ship/` (`JSON.stringify` of the file's text) and sent as UTF-8 bytes with `Content-Type: application/json`. Never JSON written inside a shell string (it leaves literal `\n` and breaks on quotes); never a file read that returns an object instead of a string.
-- Never save a raw response. Save a redacted extract (run contract §4a) to `<run>/evidence/host-<action>-<n>.json`, keeping only the fields this procedure reads; comment and description texts pass the §4a redaction before they are written. People fields (`user`, `author`, `participants`, `reviewers`) are dropped, except the handles a re-request needs, which stay in `state.md` only.
+- Never save a raw response. Save a redacted extract (run contract §4a) to `<run>/evidence/host-<action>-<n>.json`, keeping only the fields this procedure reads; comment and description texts pass the §4a redaction before they are written. People fields (`user`, `author`, `participants`, `reviewers`) are dropped, except the handles a re-request needs, which stay in `state.yaml` `handoff.reviewers` only.
 - **Paging**: list responses carry `values` and, while more exist, `next` (a full URL). Follow `next` until it is absent; ask for `pagelen=50` (verify on the first field run whether a larger page is accepted).
 - **Errors** (contract §10): record method, path, status and the body's shape (`type`, `error.message`, `error.fields` keys), stop and report. 401: credentials. 403: token scope (name the call). 404: wrong `<ws>/<slug>` or id; re-derive it from the remote. 400 or 409: the payload; nothing was created. 429: stop; never loop. Timeout or 5xx on a write: read or list first (§3), retry once only when the read shows nothing was created.
 
@@ -27,7 +27,7 @@ A line marked **(verify on the first field run)** follows the host's public API 
 
 ## 4. Writes
 
-Each write is one outward item with the owner's answer (contract §9) and a Side effects row with the returned id (contract §4), written right after. After each, re-read the stored object and compare it with the rendered file: same start, no literal `\n`, no `undefined`, no unfilled placeholder; for an inline comment the same `path` and line.
+Each write is one outward item with the owner's answer (contract §9) and a `side_effect` ledger line with the returned id (contract §4), appended right after. After each, re-read the stored object and compare it with the rendered file: same start, no literal `\n`, no `undefined`, no unfilled placeholder; for an inline comment the same `path` and line.
 
 - **Create a PR**: first list the open PRs of the source branch (§3); one found is reused, not duplicated. `POST <prs>` with `{"title": <rendered title>, "description": <rendered body>, "source": {"branch": {"name": <branch>}}, "destination": {"branch": {"name": <pr_base of the repository>}}, "close_source_branch": <EP-pr value>}` → 201 with `id` and `links.html.href`. Then `GET <pr>` and print destination branch, source branch, source commit and the base SHA (contract §10); a mismatch stops.
 - **Summary comment**: `POST <pr>/comments` with `{"content": {"raw": <rendered body>}}`.
