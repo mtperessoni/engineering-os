@@ -1,0 +1,41 @@
+# Run state: the current status of one run, nothing else (run contract §4). Copied to <run>/state.yaml at
+# creation and rewritten in place as the run moves; every past event (steps, gates, answers, side effects,
+# evidence, processes, review rounds, baselines, learning) goes to <run>/ledger.jsonl through
+# node "$EOS_CORE/tools/run-state/ledger.mjs", never into this file.
+# Format: the strict subset of tools/lib/yaml-subset.mjs. Block maps at most three levels, two-space indent,
+# flow lists of scalars ([a, "b, c"]), no block lists ("- x"), no empty value: write ~ for none.
+# Quote any value that holds ": " or " #". No secrets, no personal data (contract §4a).
+# Check after every rewrite: node "$EOS_CORE/tools/run-state/ledger.mjs" validate <run>
+
+playbook: "<playbook>"            # bug-resolution | feature-development | pr-review | pr-feedback
+subject: "<subject>"              # ticket key, title slug, or pr-<repo>-<n> (contract §4)
+run: r1                           # r<N>, equal to the folder's suffix
+previous: ~                       # folder name of the newest earlier run of this subject, or ~
+project: "<project id>"
+status: active                    # active | waiting-human | blocked | done | partial | abandoned
+next: S0.1                        # the step a resumed session starts at
+route: ~                          # the playbook's route (S, M, L, rest, ...) once chosen
+started: "<ISO 8601>"
+updated: "<ISO 8601>"
+estimate_min: ~                   # the approved estimate
+elapsed_min: 0                    # minutes since started (contract §6)
+stop_at_min: ~                    # 1.5 x the approved estimate, written when the go-ahead passes
+slice: ~                          # "<n>/<m>" on a sliced route
+session: 1
+progress: ~                       # the last progress line (contract §6), quoted
+plan: ~                           # changes/NNN-<slug>/plan.md on route L
+
+repos:                            # one key per repository of the run, as in project.yaml repos
+  repo_key:
+    branch: ~
+    base: ~                       # base SHA (contract §3)
+    anchor: ~                     # SHA of the last recorded commit, or the PR head read at the start
+    worktree: ~                   # path of the worktree in use
+
+handoff:                          # written before a context checkpoint and before any stop
+  resume_at: ~                    # step ID
+  do_not_redo: []                 # step and gate IDs done with valid evidence
+  decisions: []                   # one quoted line each, not to revisit
+  open: []                        # open question and blocker IDs, with the sheet that asked them
+  read_first: []                  # at most 5 paths
+  reviewers: []                   # handles a re-request needs (pr-feedback); kept here only, never in the ledger
