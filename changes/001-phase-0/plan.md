@@ -100,6 +100,25 @@ Severity is the effect if the finding is left unfixed. "Fix" names the decision 
   - **Plan audit, all 8 notes applied:** the reading path went from 13,648 to 3,974 lines with nothing deleted, since every cut file has a copy in Vault `os-plan/`. The decisions are ADR-0012 A-D1 to A-D3.
   - **Review of notes 4–8:** round 1 found 2 High (an uncopied Totals paragraph, a stale Phase 1 estimate) and 4 Medium; all were fixed. Round 2/5 passed: 0 broken links or anchors, no client term in Core-bound files, 78/78 tests.
   - **Owner check still open:** the 0.6a prompt test in a fresh session.
+- **Remaining Phase 0 work, 2026-11-06 (owner's yes for each gate).**
+  - **0.1c installed in the Vault** (commit `d62849f`): LC-23 pre-commit and pre-push hooks and the new ignore files; there is no remote yet. A verification probe I wrote held no term (its temp path was a folder), so a harmless probe commit passed. It was removed by commit `2cbfd0a`, and the check was redone on a staged file: rejected, with no value printed.
+  - **0.4 applied:**
+    - The kit freeze is commit `99b75be` on the kit's main, fast-forwarded to origin/main first; nothing was pushed.
+    - The installed `ai-kit` skill was refreshed, and it no longer writes the block.
+    - `~/.claude/CLAUDE.md` is now the three `@` lines, with a backup in Vault `local/backups/claude-md/`.
+    - Core commit `abbe4ce` holds the bootstrap and the canaries.
+  - **0.1b done:** Core's first content commit is `c04c103` (94 files) and passed the term and secret hooks; nothing was pushed.
+  - **0.7 applied** (backup in `~/.claude/backups/0.7-2026-11-06/`):
+    - **Skills, agent and plugin:** 8 personal skills are off through `skillOverrides`, `my-ticket` moved to `agents-disabled/`, and the skill-creator plugin is off.
+    - **Per-project overrides:** written in the machine-local settings of A, and of C (where the file was new).
+    - **Memory indexes:** A's and C's are trimmed (A 19.5 → 12.9 KB, C 9.6 → 8.6 KB); the originals are backed up and the archived notes copied to the Vault.
+    - **Worktrees:** 32 of A's merged and clean worktrees were removed with the junction-safe recipe; 37 e2e specs went to `projects/a/archive/e2e/` after a clean gitleaks scan. The main `node_modules` stayed intact (front end 1,525 entries, BFF 698), and the VS Code workspace was resynced.
+    - **Removal script:** one worktree's `node_modules` was a junction to another worktree's folder, already gone, so the script missed it (dangling). That worktree was finished by hand (unlink, then remove the empty folder), and the script was fixed to detect dangling junctions with `lstat`.
+  - **0.6b prepared:** the fixture is a closed bug of A chosen by the owner. Its run state is in Vault `runs/a/`, with the base set to the fix commit's parent.
+  - **Not done, with reasons:**
+    - B's per-project overrides: B's `settings.local.json` is tracked by B's team.
+    - The MCP disables per project: they go through `/mcp`, because `.claude.json` must not be edited while a session runs.
+    - The canary probe, the 0.7 re-measure and the 0.6b dry run: each needs a fresh session.
 
 ## Done when
 This file exists with decisions, slices and acceptance items, every checklist item above has an answer, and the owner's yes is recorded here: **Owner's yes:** 2026-11-06, "implement all your findings, address the high findings and move forward". Applies to D1–D13, F1–F24 and the new totals.
