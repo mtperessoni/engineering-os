@@ -95,3 +95,30 @@ test('the real Core playbook has no harness keys, a closed frontmatter and cites
   assert.ok(installed.startsWith('---'));
   assert.match(installed, /^disable-model-invocation: true$/m);
 });
+
+test('every Core playbook keeps the v0 contract and installs idempotently', T, () => {
+  const root = path.resolve(import.meta.dirname, '..', 'playbooks');
+  const names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  assert.ok(names.includes('bug-resolution'));
+  for (const name of names) {
+    const src = path.join(root, name);
+    const text = fs.readFileSync(path.join(src, 'SKILL.md'), 'utf8');
+    assert.ok(/^---\r?\n/.test(text), `${name}: frontmatter first`);
+    const keys = frontmatterKeys(text);
+    for (const k of HARNESS_KEYS) assert.ok(!keys.includes(k), `${name}: harness key ${k}`);
+    assert.deepEqual(keys.slice(0, 2), ['name', 'description'], `${name}: name and description first`);
+    assert.match(text, new RegExp(`^name: "?${name}"?\\s*$`, 'm'), `${name}: name equals the folder`);
+    // Names the harness already uses for built-in commands or skills; a user-level skill with one of them is ambiguous.
+    const BUILTIN = ['code-review', 'review', 'security-review', 'simplify', 'init', 'loop', 'schedule', 'run', 'help', 'clear', 'compact', 'config', 'memory', 'mcp'];
+    assert.ok(!BUILTIN.includes(name), `${name}: collides with a built-in harness command`);
+    assert.match(text, /^description: (>-\s*\n\s*)?"?Use when/m, `${name}: description starts with "Use when"`);
+    assert.match(text, /eos-kind: "playbook"/, `${name}: eos-kind`);
+    assert.ok(text.split('\n').length <= 190, `${name}: at most 190 lines`);
+    assert.ok(!/\b(Bash|PowerShell|Grep|Glob)\b|\bRead\(|\bEdit\(|mcp__/.test(text.split(/^---\s*$/m).slice(2).join('---')), `${name}: no product tool names in the body`);
+    assert.match(text, /R-OUT-01/, `${name}: outward actions cite R-OUT-01`);
+    const target = tmp();
+    assert.equal(run(src, target).status, 0, `${name}: install`);
+    const again = run(src, target);
+    assert.equal(again.status, 0); assert.match(again.stdout, /unchanged/, `${name}: second install changes nothing`);
+  }
+});
