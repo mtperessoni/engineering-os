@@ -37,7 +37,7 @@ export function segments(cmd) {
 }
 
 function git(cwd, ...args) {
-  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).trim(); } catch { return ''; }
+  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, windowsHide: true }).trim(); } catch { return ''; }
 }
 
 /** True when dir is inside a linked worktree (its git dir differs from the common dir). */

@@ -30,7 +30,7 @@ try {
   const wordFile = path.join(tmp, 'word.txt'); const longFile = path.join(tmp, 'long.txt');
   fs.writeFileSync(wordFile, values.join('\n') + '\n');
   fs.writeFileSync(longFile, values.filter((v) => v.length >= LONG).join('\n') + '\n');
-  const grep = (cwd, extra, file, flags) => spawnSync('git', ['-C', cwd, 'grep', ...extra, '-z', '-n', '-I', '-i', ...flags, '-F', '-f', file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const grep = (cwd, extra, file, flags) => spawnSync('git', ['-C', cwd, 'grep', ...extra, '-z', '-n', '-I', '-i', ...flags, '-F', '-f', file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true });
 
   // Self-test: the token must match through this very pipeline, in both passes (D5).
   fs.writeFileSync(path.join(tmp, 'probe.txt'), `x ${terms.selftest} y\nx ${terms.selftest}Web y\n`);

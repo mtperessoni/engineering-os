@@ -26,7 +26,7 @@ const DOC_PARTS = ['rules', path.join('tools', 'doc-audit', 'allow.tsv'), path.j
 const DOC_SKIP = new Set(['cases', 'expected-findings.json']);
 const IDENTITY = [['user.name', 'Shelf Fixture'], ['user.email', 'fixture@example.invalid']];
 
-const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim();
 
 export function defaultTemplate() {
   const { vault } = locateVault({ env: process.env, core: CORE });
@@ -44,7 +44,7 @@ function copySource(src, dest) {
 function npmInstall(dir) {
   const log = `${dir}.install.log`;
   const r = spawnSync('npm install --prefer-offline --no-audit --no-fund', {
-    cwd: dir, shell: true, encoding: 'utf8', env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' },
+    cwd: dir, shell: true, encoding: 'utf8', windowsHide: true, env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' },
   });
   fs.writeFileSync(log, `${r.stdout ?? ''}\n${r.stderr ?? ''}`);
   if (r.status !== 0) throw new Error(`npm install failed in the template (exit ${r.status}); see ${log}`);

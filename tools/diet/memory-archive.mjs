@@ -63,7 +63,7 @@ export function trimIndex(indexText, archived) {
 export function gitleaksScan(dir, gitleaks = process.env.GITLEAKS || 'gitleaks') {
   const report = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'eos-gl-')), 'r.json');
   try {
-    const r = spawnSync(gitleaks, ['dir', dir, '--no-banner', '-r', report, '-f', 'json'], { encoding: 'utf8', timeout: 120000 });
+    const r = spawnSync(gitleaks, ['dir', dir, '--no-banner', '-r', report, '-f', 'json'], { encoding: 'utf8', timeout: 120000, windowsHide: true });
     if (r.error) throw new Error(`gitleaks is not runnable (${r.error.code || r.error.message}); install it and put it on the PATH, or pass --gitleaks`);
     if (r.status !== 0 && r.status !== 1) throw new Error(`gitleaks failed with status ${r.status}`);
     const j = fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, 'utf8') || '[]') : [];

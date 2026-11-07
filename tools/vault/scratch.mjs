@@ -25,8 +25,8 @@ export const cleanup = () => made.forEach((d) => fs.rmSync(d, { recursive: true,
 export const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-vault-t-')); made.push(d); return d; };
 export const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
 export const posix = (p) => p.split(String.fromCharCode(92)).join('/');
-export const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-export const gitr = (cwd, a, e = env) => spawnSync('git', a, { cwd, env: e, encoding: 'utf8' });
+export const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+export const gitr = (cwd, a, e = env) => spawnSync('git', a, { cwd, env: e, encoding: 'utf8', windowsHide: true });
 export const commit = (cwd, msg = 'test', e = env) => gitr(cwd, ['commit', '-q', '-m', msg], e);
 export const read = (p) => fs.readFileSync(p, 'utf8');
 
@@ -46,7 +46,7 @@ const CLEARED = ['a', 'b', 'c', 'd', 'e'];
 export function localFiles(vault, { withR = true } = {}) {
   write(path.join(vault, 'local', 'core.path'), posix(CORE) + '\n');
   if (withR) write(path.join(vault, 'projects', 'r', 'project.yaml'), project('r', { terms: ['zorblat'], key: 'ZRB', remote: 'local-only', sens: 'restricted' }));
-  execFileSync(process.execPath, [path.join(CORE, 'tools', 'terms-derive.mjs'), '--vault', vault]);
+  execFileSync(process.execPath, [path.join(CORE, 'tools', 'terms-derive.mjs'), '--vault', vault], { windowsHide: true });
 }
 
 export function userConfig(dir) {

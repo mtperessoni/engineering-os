@@ -18,16 +18,16 @@ const ROOT = 'playbooks';
 const SHARED = '_shared';
 
 function git(repo, ...args) {
-  return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000 }).trim();
+  return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000, windowsHide: true }).trim();
 }
-const ok = (repo, ...args) => spawnSync('git', args, { cwd: repo, stdio: 'ignore', timeout: 15000 }).status === 0;
+const ok = (repo, ...args) => spawnSync('git', args, { cwd: repo, stdio: 'ignore', timeout: 15000, windowsHide: true }).status === 0;
 
 /** Write the files under playbooks/ at HEAD into dir, byte for byte, with one `git cat-file --batch`. */
 function exportCommitted(repo, dir) {
-  const listing = execFileSync('git', ['ls-tree', '-r', '-z', 'HEAD', '--', ROOT], { cwd: repo, encoding: 'utf8', timeout: 15000 });
+  const listing = execFileSync('git', ['ls-tree', '-r', '-z', 'HEAD', '--', ROOT], { cwd: repo, encoding: 'utf8', timeout: 15000, windowsHide: true });
   const blobs = listing.split('\0').filter(Boolean).map((l) => { const [meta, file] = l.split('\t'); const [, type, sha] = meta.split(' '); return { type, sha, file }; }).filter((b) => b.type === 'blob');
   if (!blobs.length) return;
-  const out = execFileSync('git', ['cat-file', '--batch'], { cwd: repo, input: blobs.map((b) => b.sha).join('\n') + '\n', maxBuffer: 256 * 1024 * 1024, timeout: 15000 });
+  const out = execFileSync('git', ['cat-file', '--batch'], { cwd: repo, input: blobs.map((b) => b.sha).join('\n') + '\n', maxBuffer: 256 * 1024 * 1024, timeout: 15000, windowsHide: true });
   let at = 0;
   for (const b of blobs) {
     const nl = out.indexOf(0x0a, at);

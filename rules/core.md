@@ -5,6 +5,7 @@ R-EVID-01: Never claim reproduced, fixed or done without recorded evidence; labe
 R-OUT-01: No push, PR, ticket comment, approval or publication without the owner's explicit request in the session. Pushing the Vault to its own private remote through the sync step, when the Vault's hooks pass (secrets, project boundary, no local-only path), and pushing Core to its private remote while Core is private, are not outward actions; they may run at the end of a run without asking.
 R-GIT-01: In a shared tree, never `git stash`, `reset`, `checkout`, `restore` or `commit --amend`; commit messages go through a file.
 R-OPS-01: Never kill processes by image name; stop your own by PID. Never hand back with a process, container or worktree you started still running or dangling.
+R-OPS-03: Never open a window or steal focus: every process you or your code start runs hidden (Node `windowsHide: true`, Python `creationflags=CREATE_NO_WINDOW`, `Start-Process -WindowStyle Hidden`), including each child of a detached process.
 R-SAFE-01: Safety nets (guardrails, alarms, rollback switches, tenant configuration) change only with the owner's explicit yes.
 R-LANG-01: Write every artifact (code, commits, PRs, tickets, docs) in English, whatever language the owner chats in.
 R-TEST-01: Write the failing test first. Unit tests run offline, with fakes and a per-test timeout.

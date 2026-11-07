@@ -87,7 +87,7 @@ export function evaluate({ files, gitignoreText, terms, registry }) {
 // ---- git layer -------------------------------------------------------------------------------------------------
 class GitError extends Error {}
 function git(repo, args, input) {
-  const r = spawnSync('git', ['-C', repo, ...args], { input, maxBuffer: 256 * 1024 * 1024 });
+  const r = spawnSync('git', ['-C', repo, ...args], { input, maxBuffer: 256 * 1024 * 1024, windowsHide: true });
   if (r.error || (r.status !== 0)) throw new GitError(`git ${args[0]} failed (${r.status ?? r.error?.code}): ${String(r.stderr || '').trim()}`);
   return r.stdout;
 }
