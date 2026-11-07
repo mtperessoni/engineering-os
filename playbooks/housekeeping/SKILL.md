@@ -20,6 +20,10 @@ Map local data that has stopped mattering, prove each candidate is safe to delet
 
 Rules are cited by ID and never restated.
 
+## S0 Start
+
+Read `shared/run-contract.md` first, for its gates and outward-action rules. This playbook keeps no run folder: its map lives in the session scratchpad and its sheet in chat, so the contract's run state does not apply. It works on this machine only and never sends anything out ([R-OUT-01]).
+
 ## Protected: never a candidate
 
 These are never on the sheet as something to delete, whatever their age or size:
@@ -63,5 +67,6 @@ A digest missing for an old transcript is never a deletion: the sheet proposes `
 - delete or move anything in the Vault's record of work, in Core or in a project repository ([R-SCOPE-03]);
 - delete a transcript that has no digest, or one that belongs to a live session;
 - delete an item the owner did not answer yes, or widen an item after the answer;
+- copy, upload or push a backup or any Vault file off this machine ([R-OUT-01]);
 - kill a process to free a file ([R-OPS-01]);
 - open a window ([R-OPS-03]).
