@@ -5,8 +5,7 @@
 // not a disk failure: point the destination at another disk to cover that.
 //   node backup.mjs run [--dest <dir>] [--keep 14] [--min-hours 0]   make a snapshot now, print one line
 //   node backup.mjs status [--dest <dir>]                            print the newest snapshot and the count
-//   node backup.mjs hook                                             SessionStart hook: at most one snapshot per 20 h;
-//                                                                    never prints, never fails
+// Manual only, by the owner's choice: no hook or schedule runs it; /housekeeping makes one each run.
 // Destination: $EOS_VAULT_BACKUP, else the first line of <Core>/local/backup.path (git-ignored), else
 // ~/eos-vault-backups; never inside the Vault. Each snapshot is <dest>/<YYYYMMDDTHHMMSSZ>/ with the files at their Vault
 // paths and manifest.json (path, size, sha256 per file). It is written as .<stamp>.partial and renamed when complete.
@@ -116,13 +115,6 @@ export function status({ dest }) {
   return { dest, count: have.length, latest: { stamp: newest, files: Array.isArray(m.files) ? m.files.length : 0, bytes: Number(m.bytes) || 0 } };
 }
 
-/** SessionStart hook: at most one snapshot per 20 hours; a failure goes to <Vault>/local/backup-errors.log. */
-export function hook({ vault, dest, now = Date.now() }) {
-  try { snapshot({ vault, dest, now, minHours: 20 }); } catch (e) {
-    try { fs.appendFileSync(path.join(vault, 'local', 'backup-errors.log'), `${new Date(now).toISOString()} ${e.message}\n`); } catch { /* no Vault */ }
-  }
-}
-
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 
 function main(argv) {
@@ -130,7 +122,6 @@ function main(argv) {
   const opt = (name, dflt) => { const i = rest.indexOf(name); return i >= 0 && rest[i + 1] !== undefined ? rest[i + 1] : dflt; };
   const vault = locateVault({ core: CORE }).vault;
   const dest = opt('--dest') ? path.resolve(opt('--dest')) : resolveDest();
-  if (cmd === 'hook') { hook({ vault, dest }); return 0; }
   if (cmd === 'status') {
     const s = status({ dest });
     console.log(s.latest ? `newest ${s.latest.stamp}: ${s.latest.files} files, ${mb(s.latest.bytes)}; ${s.count} snapshot(s) in ${dest}` : `no snapshot in ${dest}`);
@@ -141,7 +132,7 @@ function main(argv) {
     console.log(r.status === 'made' ? `made ${r.stamp}: ${r.files} files, ${mb(r.bytes)} in ${dest}; removed ${r.removed.length}` : `fresh: newest ${r.stamp} is under --min-hours`);
     return 0;
   }
-  console.error('usage: backup.mjs run [--dest <dir>] [--keep N] [--min-hours H] | status [--dest <dir>] | hook');
+  console.error('usage: backup.mjs run [--dest <dir>] [--keep N] [--min-hours H] | status [--dest <dir>]');
   return 2;
 }
 
