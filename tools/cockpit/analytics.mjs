@@ -3,13 +3,13 @@
 // no file and writes nothing. Every reason carries the number behind it; what the data cannot say is counted, never
 // guessed (CKP-ANA-04).
 import { subjectKind } from './model.mjs';
+import { contextLimit } from './limits.mjs';
 import { BACKFLOW_WORDS } from './shared/vocab.mjs';
 
 // Thresholds: changed by an edit here, never by a settings screen. A reason is a probable explanation, not a verdict.
 export const ANALYTICS = {
   minPeers: 10, // p90 and the outlier mark only for a group with at least this many members
   agentShare: 0.5, // "subagents": their share of the session's recorded tokens
-  peakShare: 0.5, // "large context": peak context over this share of the model's window
   longTurns: 150, // "long conversation": every turn re-reads the whole context
   reworkRed: 3, // "rework": red checks (test, lint, build) before it went green
   frictionErrorShare: 0.15, // "friction": tool errors over this share of the tool calls…
@@ -55,8 +55,9 @@ export function sessionDrivers(s) {
   const add = (id, label, evidence) => out.push({ id, label, evidence });
   const share = s.tokens_total ? s.tokens_agents / s.tokens_total : 0;
   if (share >= ANALYTICS.agentShare) add('agents', 'Subagents', `${pct(s.tokens_agents, s.tokens_total)} % of the tokens went to ${s.agents.length || 'its'} subagent${s.agents.length === 1 ? '' : 's'}`);
-  const peak = s.context_window ? s.peak_context / s.context_window : 0;
-  if (peak >= ANALYTICS.peakShare || s.compactions > 0) add('context', 'Large context', [peak >= ANALYTICS.peakShare ? `peak ${k(s.peak_context)} of ${k(s.context_window)}` : null, s.compactions ? `${s.compactions} compaction${s.compactions === 1 ? '' : 's'}` : null].filter(Boolean).join(', '));
+  // "Large context": the hand-off point of ALR-CONTEXT (limits.mjs), so the alert and the driver agree.
+  const large = Boolean(s.context_window) && s.peak_context >= contextLimit(s.context_window);
+  if (large || s.compactions > 0) add('context', 'Large context', [large ? `peak ${k(s.peak_context)} of ${k(s.context_window)}` : null, s.compactions ? `${s.compactions} compaction${s.compactions === 1 ? '' : 's'}` : null].filter(Boolean).join(', '));
   if (s.turns >= ANALYTICS.longTurns) add('long', 'Long conversation', `${s.turns} turns; each one re-reads the whole context`);
   if (redChecks(s) >= ANALYTICS.reworkRed) add('rework', 'Rework', `${redChecks(s)} red checks of ${s.checks.filter((c) => c.exit != null).length} before going green`);
   const plural = (n, l) => `${n} ${l}${n === 1 ? '' : 's'}`;

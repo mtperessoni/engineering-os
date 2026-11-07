@@ -179,7 +179,7 @@ Answers three questions over 1, 7, 14 or 30 calendar days against the period bef
 | ALR-AGENT | high | an agent ended in `error` or `unfinished` and was not recovered | digest, live digest |
 | ALR-STALE | high | a run is `active` with no live session on its subject and `updated` older than 30 minutes | `state.yaml`, registry |
 | ALR-WAITING | medium | a run or session has waited for the owner longer than 30 minutes | `state.yaml`, registry |
-| ALR-CONTEXT | medium | a live session's peak context passes 80 % of its model's window | live digest |
+| ALR-CONTEXT | medium | a live session's peak context passes 200k tokens or 80 % of its model's window, whichever comes first (`limits.mjs` `contextLimit`; R-CTX-01 hand-off point) | live digest |
 | ALR-WORKTREE | medium | a closed run still names a `worktree` path that exists on disk | `state.yaml` |
 | ALR-NOCHECK | low | edits after the last check (`no_check_after_edit`) or after the last commit (`edits_after_last_commit`) in a closed session | digest |
 | ALR-FRICTION | low | `denied`, `interrupted` or `compacted` | digest |
