@@ -190,6 +190,19 @@ test('slice 5: what a session expects from you: a question, a decision with opti
   assert.equal(askOf(null, []), null);
 });
 
+test('review 1 of bbb5ab8: a numbered hand-back is a report; a list is a decision when it ends the message, asks or requests', T, () => {
+  // A hand-back that repeats its "Done when" items and ends in prose asks nothing (a session of 2026-11-07 read "decision").
+  const back = askOf('Feito, commit abc123.\n1. Testes passam: atendido\n2. Snapshot ao vivo: atendido\nGasto: cerca de 40 min.', []);
+  assert.equal(back.kind, 'report');
+  assert.equal(askOf('Done.\n1. Tests pass: met\n2. Live check: met\nSpend: about 40 min.', []).kind, 'report');
+  // A sheet that ends on its choices, or closes with a request without "?", is a decision.
+  assert.equal(askOf('Folha de decisão:\n1. Escopo: A) seguir B) parar\n2. Estimativa: A) ok B) parar', []).kind, 'decision');
+  assert.equal(askOf('Decision sheet:\n1. Plan: fix the column\n2. Estimate: 60 min\nReply go to proceed.', []).kind, 'decision');
+  assert.equal(askOf('Folha de decisão:\n1. Plano: corrigir\n2. Estimativa: 60 min\nResponda "siga" para começar.', []).kind, 'decision');
+  // A question in a bullet line counts; so does one at the end of a long message (the model keeps its head and tail).
+  assert.equal(askOf('Pronto.\n- Posso fazer o push agora?', []).kind, 'question');
+});
+
 test('slice 5: stage spans of a run: each phase from its first to its last event, with status and gates', T, () => {
   const { opts } = fixture();
   const r = buildSnapshot(opts).runs.find((x) => x.id === 'a/ABC-1/bug-resolution-r1');
