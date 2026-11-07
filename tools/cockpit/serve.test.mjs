@@ -57,6 +57,24 @@ test('session audit and task tokens: from the transcript on request; a session w
   assert.equal((await get('/api/task-tokens?project=a&subject=NOPE')).status, 404);
 });
 
+test('review 1: an unreadable transcript is a 404 and a request that throws is a 500; the server keeps answering', T, async () => {
+  const pd = path.join(root, 'bad-projects');
+  fs.mkdirSync(path.join(pd, 'C--x', 'sid-dir.jsonl'), { recursive: true }); // a folder where a transcript should be
+  const snapOf = { generated: 'g', limits: {}, projects: [], alerts: [], kpis: {}, tokensByDay: [], skipped: [], runs: [],
+    sessions: [{ id: 'sid-dir', checks: [], tool_errors: {}, skills: [], context_window: 1 }],
+    subjects: [{ project: 'a', subject: 'BROKEN', sessions: null, runs: [] }] };
+  const bad = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, model: { projectsDir: pd }, build: () => snapOf });
+  const p = await bad.start();
+  const ask = (pth) => new Promise((resolve) => http.get({ host: '127.0.0.1', port: p, path: pth, headers: { Host: `127.0.0.1:${p}` } }, (res) => { let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b })); }));
+  try {
+    assert.equal((await ask('/api/audit?id=sid-dir')).status, 404);
+    const broken = await ask('/api/task-tokens?project=a&subject=BROKEN');
+    assert.equal(broken.status, 500);
+    assert.match(broken.body, /error/);
+    assert.equal((await ask('/api/health')).status, 200, 'still answering');
+  } finally { await bad.stop(); }
+});
+
 test('engineering-os usage: over a bounded range, with its coverage', T, async () => {
   const r = await get('/api/eos?days=30');
   assert.equal(r.status, 200);

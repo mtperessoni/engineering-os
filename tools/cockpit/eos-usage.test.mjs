@@ -108,6 +108,14 @@ test('a Core command registered as a Claude hook is marked so and never listed a
   assert.equal(e.rules.chars, 5000, 'the rules every session loads through CLAUDE.md');
 });
 
+test('review 1: the rules counted as loaded in every session are the ones CLAUDE.md imports, when it imports any of them', T, () => {
+  write({ 'home/CLAUDE.md': `@${fwd(core)}/rules/core.md\n` });
+  const c = catalogOf({ core, vault, settings: [], claudeMd: path.join(root, 'home', 'CLAUDE.md') });
+  const e = eosUsageOf({ sessions: [], subjects: [], runs: [] }, { days: 7, now: NOW, core, vault, scanOf: () => null, catalog: c });
+  assert.equal(e.rules.chars, 3000);
+  assert.deepEqual(c.filter((x) => x.kind === 'rule').map((x) => [x.name, x.loaded]), [['rules/core.md', true], ['rules/delivery.md', false]]);
+});
+
 test('a subagent reading knowledge counts for its session', T, () => {
   const sub = scanLines([asst('a1', 50, [{ type: 'tool_use', id: 's1', name: 'Read', input: { file_path: path.join(vault, 'projects', 'a', 'learnings', 'l2.md') } }]), res(50, 's1', 'x')]);
   const u = usageOfScan({ main: scanLines([]), agents: [{ type: 'Explore', scan: sub }] }, { core, vault, catalog: catalogOf({ core, vault }) });

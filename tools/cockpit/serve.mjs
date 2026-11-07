@@ -10,7 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { buildSnapshot, createCache } from './model.mjs';
 import { analyticsOf } from './analytics.mjs';
-import { scanTranscript, transcriptIndex } from './transcript.mjs';
+import { scanTranscriptAsync, transcriptIndex } from './transcript.mjs';
 import { sessionAudit, phaseTokens } from './audit.mjs';
 import { eosUsageOf, catalogOf } from './eos-usage.mjs';
 import os from 'node:os';
@@ -65,9 +65,11 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
   // Transcripts read for the audit, kept until a file changes (plan 010 slices 7 and 8).
   const scans = new Map();
   const projectsDir = model.projectsDir ?? path.join(os.homedir(), '.claude', 'projects');
-  const scanOf = (id) => scanTranscript(transcriptIndex(projectsDir, scans, id).get(id), scans);
-  // What of engineering-os the work used (slice 9): the range's transcripts are read one per tick, so a first read of
-  // several hundred MB does not stall the other requests; then each is kept until it changes.
+  // Read one file per tick (a session can have hundreds of subagent files); a file that cannot be read is null.
+  const scanOf = (id) => scanTranscriptAsync(transcriptIndex(projectsDir, scans, id).get(id), scans);
+  // What of engineering-os the work used (slice 9): the range's transcripts are read one file per tick, so a first read
+  // of several hundred MB does not stall the other requests, and each is kept until it changes. The view is computed
+  // from what this pass read (a live session's file changes all the time: never read twice in one request).
   let eos = { key: null, body: '' };
   let catalog = { at: 0, value: [] };
   async function eosBody(days) {
@@ -75,10 +77,9 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (eos.key === key) return eos.body;
     if (Date.now() - catalog.at > 60000) catalog = { at: Date.now(), value: catalogOf({ core, vault }) };
     const from = Date.now() - days * 86400000;
-    for (const s of snap.sessions) {
-      if (Date.parse(s.started ?? '') >= from - 86400000) { await new Promise((r) => setImmediate(r)); scanOf(s.id); }
-    }
-    eos = { key, body: JSON.stringify(eosUsageOf(snap, { days, now: model.now ?? Date.now(), core, vault, scanOf, catalog: catalog.value })) };
+    const read = new Map();
+    for (const s of snap.sessions) if (Date.parse(s.started ?? '') >= from - 86400000) read.set(s.id, await scanOf(s.id));
+    eos = { key, body: JSON.stringify(eosUsageOf(snap, { days, now: model.now ?? Date.now(), core, vault, scanOf: (id) => read.get(id) ?? null, catalog: catalog.value })) };
     return eos.body;
   }
   const clients = new Set();
@@ -108,7 +109,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
   const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type, ...HEADERS }); res.end(body); };
   const json = (res, obj, code = 200) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(obj));
 
-  const server = http.createServer((req, res) => {
+  const handle = (req, res) => {
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
@@ -147,9 +148,8 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       // Where one session's tokens went (CKP-ANA-08), read from its transcript while it is on disk.
       const s = snap?.sessions.find((x) => x.id === url.searchParams.get('id'));
       if (!s) return json(res, { error: 'no such session' }, 404);
-      const t = scanOf(s.id);
-      if (!t) return json(res, { error: 'its transcript is no longer on disk (Claude Code removes old transcripts); only the run log digest remains' }, 404);
-      return json(res, { session: s.id, ...sessionAudit(t, { window: s.context_window }) });
+      return scanOf(s.id).then((t) => (t ? json(res, { session: s.id, ...sessionAudit(t, { window: s.context_window }) })
+        : json(res, { error: 'its transcript is not on disk or cannot be read (Claude Code removes old transcripts); only the run log digest remains' }, 404)));
     }
     if (url.pathname === '/api/task-tokens') {
       // Where a task's tokens went (CKP-ANA-07): per session from the snapshot, per playbook phase from the transcripts
@@ -160,7 +160,9 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       const ss = snap.sessions.filter((x) => row.sessions.includes(x.id));
       const run = row.runs.map((id) => snap.runs.find((r) => r.id === id)).filter((r) => r && !r.legacy && r.timeline?.phases?.length).sort((a, b) => Date.parse(a.started ?? '') - Date.parse(b.started ?? '')).at(-1) ?? null;
       const linked = run ? run.sessions.filter((l) => l.link === 'confirmed').map((l) => l.id) : [];
-      const got = linked.map(scanOf).filter(Boolean);
+      return (async () => {
+      const got = [];
+      for (const id of linked) { const t = await scanOf(id); if (t) got.push(t); }
       return json(res, {
         project, subject,
         sessions: ss.map((x) => ({ id: x.id, title: x.title, name: x.name, started: x.started, live: x.live, tokens_new: x.tokens_new, tokens_total: x.tokens_total, reread: x.tokens_by?.cache_read ?? null, active_min: x.active_min, agents_share: x.tokens_total ? x.tokens_agents / x.tokens_total : 0, transcript: Boolean(transcriptIndex(projectsDir, scans).get(x.id)) })).sort((a, b) => (b.tokens_new ?? -1) - (a.tokens_new ?? -1)),
@@ -168,6 +170,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
         phases: run && got.length ? phaseTokens(got, run.timeline.phases, { closedAt: ['done', 'partial', 'abandoned'].includes(run.status) ? run.updated : null }) : [],
         phase_coverage: { linked: linked.length, scanned: got.length },
       });
+      })();
     }
     if (url.pathname === '/api/session') {
       const s = snap?.sessions.find((x) => x.id === url.searchParams.get('id'));
@@ -204,6 +207,14 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     }
     if (url.pathname === '/api/health') return json(res, { version, built: new Date(built).toISOString(), clients: clients.size, error });
     return send(res, 404, 'text/plain', 'not found');
+  };
+  // A request that throws answers 500 with the reason; it never takes the server down.
+  const fail = (res, e) => { process.stderr.write(`cockpit: ${e?.stack ?? e}\n`); if (!res.headersSent) json(res, { error: String(e?.message ?? e) }, 500); else res.end(); };
+  const server = http.createServer((req, res) => {
+    try {
+      const out = handle(req, res);
+      if (out && typeof out.then === 'function') out.catch((e) => fail(res, e));
+    } catch (e) { fail(res, e); }
   });
 
   let timer = null;

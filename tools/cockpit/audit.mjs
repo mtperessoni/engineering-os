@@ -50,7 +50,8 @@ export function sessionAudit(t, { window = null } = {}) {
       const got = m.after.map((id) => calls.get(id)).filter(Boolean);
       const total = got.reduce((n, c) => n + c.chars, 0);
       let left = m.cw;
-      got.forEach((c, i) => { const part = i === got.length - 1 ? left : Math.round(total ? (m.cw * c.chars) / total : m.cw / got.length); add(c.name, part); left -= part; });
+      // Rounded down, the last one takes what is left: never a negative share, and the shares add up to the write.
+      got.forEach((c, i) => { const part = i === got.length - 1 ? left : Math.floor(total ? (m.cw * c.chars) / total : m.cw / got.length); add(c.name, part); left -= part; });
     } else add(CAUSE.start, m.cw);
     prev = m;
   }

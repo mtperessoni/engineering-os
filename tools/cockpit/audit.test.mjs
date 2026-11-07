@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scanLines, scanTranscript, transcriptIndex } from './transcript.mjs';
+import { scanLines, scanTranscript, scanTranscriptAsync, transcriptIndex } from './transcript.mjs';
 import { sessionAudit, phaseTokens, AUDIT } from './audit.mjs';
 
 const T = { timeout: 10000 };
@@ -96,6 +96,46 @@ test('phase tokens: each message goes to the phase running at its time; before t
   assert.equal(by.S2, 605 + 25105);
   assert.equal(by._after, 405);
   assert.equal(out.find((p) => p.key === 'S2').title, 'Fix');
+});
+
+test('review 1: credentials in commands and search patterns never reach a target; file paths stay', T, () => {
+  // Fake values built at run time, so the repository's secret scanner sees no credential-shaped literal in this file.
+  const pw = ['hun', 'ter2', 'xyz'].join(''), up = ['S3', 'cret', 'Pw'].join(''), tk = ['Tok3n', 'Value99'].join('');
+  const key = ['sk', 'ant', 'api03', 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'].join('-');
+  const s = scanLines([
+    asst('r1', 1, {}, [{ type: 'tool_use', id: 'c1', name: 'Bash', input: { command: `mysql -u root --password ${pw} db` } }]),
+    asst('r2', 2, {}, [{ type: 'tool_use', id: 'c2', name: 'Bash', input: { command: `curl -u admin:${up} https://x/api` } }]),
+    asst('r3', 3, {}, [{ type: 'tool_use', id: 'c3', name: 'Grep', input: { pattern: key, path: 'C:\\repo' } }]),
+    asst('r4', 4, {}, [{ type: 'tool_use', id: 'c4', name: 'Bash', input: { command: `git push https://bob:${tk}@github.com/x/y.git fix-abc-1234-room-drawer-current-jobs-cards` } }]),
+    asst('r5', 5, {}, [{ type: 'tool_use', id: 'c5', name: 'Read', input: { file_path: 'C:\\Users\\PERESS~1\\AppData\\Local\\Temp\\x.md' } }]),
+  ]);
+  const all = s.calls.map((c) => c.target).join(' | ');
+  for (const secret of [pw, up, key.slice(13), tk]) assert.ok(!all.includes(secret), `${secret} leaked: ${all}`);
+  assert.ok(all.includes('fix-abc-1234-room-drawer-current-jobs-cards'), 'a branch name is not a key');
+  assert.equal(s.calls[4].target, 'C:\\Users\\PERESS~1\\AppData\\Local\\Temp\\x.md');
+});
+
+test('review 1: a cache write shared out by size never gives a cause negative tokens', T, () => {
+  const lines = [
+    asst('m1', 1, { cw: 0 }, [{ type: 'tool_use', id: 'a', name: 'Read', input: { file_path: 'a' } }, { type: 'tool_use', id: 'b', name: 'Grep', input: { pattern: 'b' } }, { type: 'tool_use', id: 'c', name: 'Edit', input: { file_path: 'c' } }]),
+    result(1, 'a', 'x'), result(1, 'b', 'y'), result(1, 'c', ''),
+    asst('m2', 2, { cw: 1 }),
+  ];
+  const a = sessionAudit({ main: scanLines(lines), agents: [] });
+  assert.ok(a.by_cause.every((c) => c.tokens >= 0), JSON.stringify(a.by_cause));
+  assert.equal(a.by_cause.reduce((n, c) => n + c.tokens, 0), a.totals.new);
+});
+
+test('review 1: a transcript that cannot be read (a folder by that name, gone, too large) is null, never a throw; the async reader agrees', T, async () => {
+  const root = tmp();
+  fs.mkdirSync(path.join(root, 'C--x', 'dir-1.jsonl'), { recursive: true });
+  assert.equal(scanTranscript(path.join(root, 'C--x', 'dir-1.jsonl'), new Map()), null);
+  assert.equal(await scanTranscriptAsync(path.join(root, 'C--x', 'dir-1.jsonl'), new Map()), null);
+  fs.writeFileSync(path.join(root, 'C--x', 'ok.jsonl'), LINES.join('\n'));
+  const cache = new Map();
+  const t = await scanTranscriptAsync(path.join(root, 'C--x', 'ok.jsonl'), cache);
+  assert.equal(t.main.messages.length, 5);
+  assert.equal(scanTranscript(path.join(root, 'C--x', 'ok.jsonl'), cache), t, 'one cache for both readers');
 });
 
 test('file reader: the transcript plus its subagents, cached until a file changes; the index finds a session by id', T, () => {
