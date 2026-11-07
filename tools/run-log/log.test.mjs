@@ -333,6 +333,17 @@ test('subject (plan 013): a registered key cited in passing loses to the PR and 
   assert.deepEqual(subjectOf(onBranch, { repo: 'eos', prefixes: ['xyz'] }), { subject: 'XYZ-5', from: 'ticket' });
 });
 
+test('subject (plan 013): a key known only from the branch, never written in the session, loses to the PR and the plan', T, () => {
+  // A main checkout parked on one ticket's branch: every session started there reviews other PRs.
+  const parked = (o) => ({ refs: { keys: [{ key: 'ABC-12', weight: 0, confirmed: true }], prs: [], plans: [], ...o }, branches: ['fix/ABC-12-login'], started: '2026-11-07T12:00:00Z' });
+  assert.deepEqual(subjectOf(parked({ prs: [{ repo: 'shop-app', n: 77 }] }), { repo: 'shop-app', prefixes: ['abc'] }), { subject: 'pr-shop-app-77', from: 'pr' });
+  assert.deepEqual(subjectOf(parked({ plans: ['013'] }), { repo: 'eos', prefixes: ['abc'] }), { subject: 'plan-013', from: 'plan' });
+  assert.deepEqual(subjectOf(parked({}), { repo: 'shop-app', prefixes: ['abc'] }), { subject: 'ABC-12', from: 'ticket' }, 'nothing better: the branch still names it');
+  const written = parked({ prs: [{ repo: 'shop-app', n: 77 }] });
+  written.refs.keys[0].weight = 2;
+  assert.deepEqual(subjectOf(written, { repo: 'shop-app', prefixes: ['abc'] }), { subject: 'ABC-12', from: 'ticket' }, 'a key the session wrote, on its own branch, stays strong');
+});
+
 test('subject: a key confirmed only by a command in another repository loses to the plan the session edits', T, () => {
   const recs = lines(
     base({ ...use(0, 'Bash', { command: 'cd /tmp/demo && git checkout -qb fix/ABC-123-demo' }, 'g'), gitBranch: 'main' }),

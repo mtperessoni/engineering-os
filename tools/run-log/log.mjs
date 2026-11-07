@@ -436,15 +436,17 @@ export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
   // checkout in some other repository, a tracker call) ranks after the PR and the plan the session worked on. A
   // registered key cited only in passing (under CITED_MIN times, never fetched, checked out or on the branch) ranks
   // after them too (plan 013: a Core session that quoted a client key twice was filed under it), but still before the
-  // branch and the ad hoc day.
+  // branch and the ad hoc day. So does a key known only from the branch, never written in the session (plan 013: a
+  // main checkout parked on one ticket's branch filed every PR review started there under that ticket).
   const registered = (k) => pre.has(k.key.split('-')[0].toLowerCase());
-  const strong = keys.find((k) => onBranch(k.key) || (registered(k) && (k.confirmed || (Number(k.weight) || 0) >= CITED_MIN)));
+  const branchOnly = (k) => !(Number(k.weight) > 0) && onBranch(k.key);
+  const strong = keys.find((k) => !branchOnly(k) && (onBranch(k.key) || (registered(k) && (k.confirmed || (Number(k.weight) || 0) >= CITED_MIN))));
   if (strong) return { subject: strong.key, from: 'ticket' };
   const pr = d.refs?.prs?.[0];
   if (pr) return { subject: `pr-${slug(pr.repo)}-${pr.n}`, from: 'pr' };
   const plan = d.refs?.plans?.[0];
   if (plan) return { subject: `plan-${plan}`, from: 'plan' };
-  const weak = keys.find((k) => k.confirmed) ?? keys.find(registered);
+  const weak = keys.find((k) => k.confirmed) ?? keys.find(branchOnly) ?? keys.find(registered);
   if (weak) return { subject: weak.key, from: 'ticket' };
   const branch = [...(d.branches || [])].reverse().find((b) => !DEFAULT_BRANCHES.has(b));
   if (branch) return { subject: `WIP-${slug(branch)}`, from: 'branch' };
