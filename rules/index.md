@@ -6,7 +6,7 @@ Never imported. The always-loaded files are `core.md` and `delivery.md`, one lin
 
 **Triggers of the delivery rules** are the target from slice 3.1, when `playbook-runtime` loads them. Until 3.1 `delivery.md` is imported with `core.md` in every session (logged R2-D4 exception, see `changes/001-phase-0/c0-0.3-rule-pack.md`).
 
-**Checks that run today.** The commit and push hooks run LC-06 (the client-term check, `tools/hooks/term-check.mjs`), LC-07 (gitleaks) and LC-23 (the Vault project boundary); `tools/doc-audit/check.mjs` runs the mechanical document checks of `/doc-audit`. No other rule or standard check is automated yet.
+**Checks that run today.** The commit and push hooks run LC-06 (the client-term check, `tools/hooks/term-check.mjs`), LC-07 (gitleaks) and LC-23 (the Vault project boundary); `tools/doc-audit/check.mjs` runs the mechanical document checks of `/doc-audit`, and the Core pre-commit runs it with `--staged` on the staged Markdown files of its default scope, blocking on its errors and printing its warnings; `node tools/doc-audit/check.mjs --list-checks` lists each check with its severity. Known gap: `--staged` reads the working-tree copy of a staged file, not the staged blob. No other rule or standard check is automated yet.
 
 ## core.md
 

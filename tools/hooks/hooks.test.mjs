@@ -37,7 +37,8 @@ function setup() {
     'id: a\nname: "Fixture"\nsensitivity: confidential\nconfidential_terms: [zorblat]\nremote: local-only\nrelated: []\nbindings:\n  tracker: { kind: jira, key: ZRB }\noverrides: {}\n');
   execFileSync(process.execPath, [path.join(CORE, 'tools', 'terms-derive.mjs'), '--vault', vault]);
   const core = tmp();
-  for (const rel of ['hooks/pre-commit', '.gitleaks.toml', 'tools/hooks/term-check.mjs', 'tools/lib/terms.mjs', 'tools/lib/yaml-subset.mjs', 'tools/terms-derive.mjs', 'tools/hooks/vault-pre-commit']) {
+  for (const rel of ['hooks/pre-commit', '.gitleaks.toml', 'tools/hooks/term-check.mjs', 'tools/lib/terms.mjs', 'tools/lib/yaml-subset.mjs', 'tools/terms-derive.mjs', 'tools/hooks/vault-pre-commit',
+    'tools/doc-audit/check.mjs', 'tools/rules/map-check.mjs']) {
     write(path.join(core, rel), fs.readFileSync(path.join(CORE, rel)));
   }
   write(path.join(core, 'eos.yaml'), `vault_path: "${vault.replace(/\\/g, '/')}"\n`);
@@ -68,6 +69,22 @@ test('Core and Vault: a clean commit passes, a seeded secret and a registered te
     git(repo, 'rm', '-q', '--cached', 'notes.md');
   }
   assert.equal(git(vault, 'remote', '-v').trim(), '', 'the Vault has no remote');
+});
+
+test('Core: a staged Markdown file with a dead link is rejected by the document check; a fixed one passes', { ...T, skip: GL ? false : 'gitleaks not found' }, () => {
+  const { core } = setup();
+  const env = envWith(GL);
+  git(core, 'add', '.');
+  assert.equal(commit(core, env).status, 0);
+  write(path.join(core, 'docs', 'a.md'), '# A\n\n> Load this when testing.\n\nSee [b](gone.md).\n');
+  git(core, 'add', 'docs/a.md');
+  const bad = commit(core, env);
+  assert.notEqual(bad.status, 0, 'dead link accepted');
+  assert.match(bad.stderr, /check\.mjs found an error/);
+  write(path.join(core, 'docs', 'a.md'), '# A\n\n> Load this when testing.\n');
+  git(core, 'add', 'docs/a.md');
+  const ok = commit(core, env);
+  assert.equal(ok.status, 0, ok.stderr);
 });
 
 test('with gitleaks off the PATH a commit is rejected and the message names the install command', T, () => {

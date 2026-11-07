@@ -1,5 +1,6 @@
 #!/bin/sh
-# Core pre-commit (slice 0.1a): secrets with gitleaks, then registered terms. Fails closed.
+# Core pre-commit (slice 0.1a; plan 005 slice 2): secrets with gitleaks, registered terms, then the document checks
+# of tools/doc-audit/check.mjs on the staged .md files (working-tree content; warnings print, errors block). Fails closed.
 # Enabled with: git config core.hooksPath hooks
 root=$(git rev-parse --show-toplevel) || exit 1
 if ! command -v gitleaks >/dev/null 2>&1; then
@@ -15,3 +16,7 @@ gitleaks git --pre-commit --staged --redact --no-banner --log-level error --conf
   exit 1
 }
 node "$root/tools/hooks/term-check.mjs" --repo "$root" || exit 1
+node "$root/tools/doc-audit/check.mjs" --root "$root" --staged --no-terms || {
+  echo "pre-commit: tools/doc-audit/check.mjs found an error in a staged Markdown file (the error lines above); nothing was committed." >&2
+  exit 1
+}
