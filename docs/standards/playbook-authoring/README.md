@@ -4,7 +4,7 @@
 
 ## v0 — target checks
 
-What `eos lint` will check once it is built, through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)); until then they are checked at review. Today only the LC-06 part of item 2 runs (commit hook):
+What `eos lint` will check once it is built, through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)); until then they are checked at review. Today the commit hook runs the LC-06 part of item 2 and, through `tools/doc-audit/check.mjs` on staged files, the link part of item 1 ([rules/index.md](../../../rules/index.md)):
 1. `Load:` targets and links resolve; references one level deep (LC-05).
 2. No project facts or confidential terms in a Core playbook (LC-06).
 3. No near-duplicate paragraph or restated rule (LC-08).

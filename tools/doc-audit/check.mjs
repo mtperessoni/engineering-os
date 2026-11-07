@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Mechanical pass of the /doc-audit playbook (plan 002, slice S6). Node, no dependencies, offline.
 // Usage: node check.mjs [--root <dir>] [--out <file>] [--no-terms] [--term-check <script>] [--s0-cap <lines>]
-//                       [--allow <tsv>] [--list-checks] [path ...]
+//                       [--allow <tsv>] [--list-checks] [--staged] [path ...]
+//   --staged: check the staged .md files (git index of --root), never evals/fixtures/ or docs/archive/; the pre-commit mode.
 //   path: files or folders relative to --root (default: the working directory). No path: rules/, docs/
 //   (docs/archive/ excluded), playbooks/ and README.md. --allow (default <root>/tools/doc-audit/allow.tsv when present):
 //   answered false positives, one per line, check<TAB>file[<TAB>text the message contains].
@@ -36,6 +37,10 @@ export const CHECKS = [
   { id: 'load-line', audit: 'M-07', severity: 'warn', pass: 'every docs/ file has a "> Load ..." line in its first 5 lines' },
   { id: 'doc-size', audit: 'M-12', severity: 'warn', pass: 'every docs/ file has at most 300 lines' },
   { id: 'index-orphan', audit: 'M-17', severity: 'warn', pass: 'every docs/ file is linked from another file in scope (run when docs/INDEX.md is in scope)' },
+  { id: 'description', audit: 'LC-02, LC-24', severity: 'error', pass: 'a SKILL.md description has at most 1,024 characters and no XML-like tag (errors: spec limits); over 300 characters or in the first or second person warns' },
+  { id: 'ref-contents', audit: 'LC-25', severity: 'warn', pass: 'a reference or shared .md over 100 lines has a table of contents in its first 25 lines' },
+  { id: 'path-sep', audit: 'LC-26', severity: 'warn', pass: 'no backslash path in a skill bundle or shared file' },
+  { id: 'date-bound', audit: 'LC-27', severity: 'warn', pass: 'no date-conditioned instruction in a skill bundle or shared file, outside metadata, code, example files and an "Old patterns" section' },
 ];
 
 const DEFAULT_INPUTS = ['rules', 'docs', 'playbooks', 'README.md'];
@@ -126,7 +131,7 @@ function foldBlockScalars(fmLines) {
   return out;
 }
 
-export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allow } = {}) {
+export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allow, only } = {}) {
   root = path.resolve(root ?? process.cwd());
   const findings = [];
   const add = (check, file, line, severity, message) => findings.push({ check, file, line, severity, message });
@@ -269,6 +274,12 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allo
       const desc = typeof fm.description === 'string' ? fm.description : '';
       if (!/^Use when/.test(desc)) add('frontmatter', s.rel, 1, 'error', 'description does not start with "Use when"');
       if (!/Do not use when/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description has no "Do not use when" naming the neighbouring skills');
+      // LC-02, LC-24 (plan 005): spec limits fail, our own limits warn.
+      if (desc.length > 1024) add('description', s.rel, 1, 'error', `description is ${desc.length} characters, over the spec's 1,024`);
+      else if (desc.length > 300) add('description', s.rel, 1, 'warn', `description is ${desc.length} characters, over 300 (LC-02)`);
+      if (/<[A-Za-z][^<>]*>/.test(desc)) add('description', s.rel, 1, 'error', 'description holds an XML-like tag (<...>), which the spec forbids; write the placeholder in words');
+      const unquoted = desc.replace(/"[^"]*"|“[^”]*”/g, ' ');
+      if (/\b(?:I|you|we)\s+(?:can|will|should|could|may)\b|\b(?:I|you|we)['’]ll\b/i.test(unquoted)) add('description', s.rel, 1, 'warn', 'description is not in the third person ("I can", "you can")');
       if (isPlaybook) {
         const meta = fm.metadata && typeof fm.metadata === 'object' ? fm.metadata : {};
         if (meta['eos-kind'] !== 'playbook') add('frontmatter', s.rel, 1, 'error', 'metadata.eos-kind is not "playbook"');
@@ -381,6 +392,39 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allo
     }
   }
 
+  // LC-25..LC-27 (plan 005): the files of skill bundles and shared folders.
+  const bundles = [...skills.map((s) => path.dirname(s.abs)), ...[...sharedDirs].filter(exists)];
+  const inBundle = (abs) => bundles.some((b) => abs.startsWith(b + path.sep));
+  const YEAR = '(?:19|20)\\d{2}';
+  const UNIT = '(?!\\s*(?:lines?|tokens?|characters?|chars?|bytes?|words?|files?|items?|ms|seconds?|minutes?|kb|mb)\\b)';
+  const DATE = new RegExp(`\\b(?:before|after|until|since|as of)\\s+(?:${YEAR}-\\d{2}(?:-\\d{2})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+(?:\\d{1,2},?\\s+)?${YEAR}\\b|${YEAR}\\b${UNIT})`, 'i');
+  const BACKSLASH = /(?:^|[\s`"'(=])((?:[A-Za-z]:|\$[\w:]+|%\w+%|[\w.~-]+)(?:\\[\w.$%~-]+)+)/g;
+  for (const d of docs.filter((x) => inBundle(x.abs))) {
+    const base = path.basename(d.abs);
+    const example = /^example-/.test(base);
+    if (base !== 'SKILL.md' && !d.rel.split('/').includes('assets') && d.lines.length > 100) {
+      const head = d.lines.slice(0, 25);
+      const toc = head.some((l) => /^#{1,6}\s+(?:contents|table of contents|on this page|index)\b/i.test(l))
+        || head.filter((l) => /^\s*(?:[-*]|\d+\.)\s*\[[^\]]+\]\(#[^)]+\)/.test(l)).length >= 3;
+      if (!toc) add('ref-contents', d.rel, 1, 'warn', `${d.lines.length} lines and no table of contents in the first 25 lines (LC-25)`);
+    }
+    let old = 0; // heading level of an open "Old patterns" section, 0 when none
+    d.lines.forEach((line, i) => {
+      const h = !d.code[i] && /^(#{1,6})\s+(.*)$/.exec(line);
+      if (h) { // a nested "Old patterns" heading keeps the outer section open
+        const lvl = h[1].length;
+        if (/old patterns/i.test(h[2])) { if (!old || lvl < old) old = lvl; } else if (old && lvl <= old) old = 0;
+      }
+      for (const m of line.matchAll(BACKSLASH)) {
+        const segs = m[1].split('\\');
+        if (/^[A-Za-z]:$/.test(segs[0]) || segs.slice(1).some((x) => /^[_*]/.test(x))) continue; // machine-path reports drives; \_ is a Markdown escape
+        const pathy = /^(?:\$[\w:]+|%\w+%)$/.test(segs[0]) || /[\w-]\.\w{1,5}$/.test(segs.at(-1)) || segs.length > 2;
+        if (pathy && segs.slice(1).every((x) => x.length >= 2)) { add('path-sep', d.rel, i + 1, 'warn', 'backslash path; use forward slashes (LC-26)'); break; }
+      }
+      if (!d.inFm(i) && !d.code[i] && !old && !example && DATE.test(stripCode(line))) add('date-bound', d.rel, i + 1, 'warn', 'instruction bound to a date; state the current behaviour and move legacy text under "Old patterns" (LC-27)');
+    });
+  }
+
   // M-16 ADR status against the decisions index and every INDEX row.
   const adrs = docs.filter((d) => /(^|\/)decisions\/ADR-\d{4}[^/]*\.md$/.test(d.rel));
   const status = new Map();
@@ -437,13 +481,15 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allo
   const allowFile = allow ?? path.join(root, 'tools', 'doc-audit', 'allow.tsv');
   const allowRows = exists(allowFile) ? fs.readFileSync(allowFile, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split('\t')) : [];
   const before = findings.length;
-  const kept = findings.filter((f) => !allowRows.some(([c, file, text]) => c === f.check && file === f.file && (!text || f.message.includes(text))));
+  const answered = findings.filter((f) => !allowRows.some(([c, file, text]) => c === f.check && file === f.file && (!text || f.message.includes(text))));
+  const allowedCount = before - answered.length;
+  const kept = answered.filter((f) => !only || only(f.file)); // --staged: files outside the staged bundles are context, never reported
   findings.length = 0; findings.push(...kept);
   findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.check.localeCompare(b.check));
   const bySeverity = { error: 0, warn: 0, info: 0 };
   const byCheck = {};
   for (const f of findings) { bySeverity[f.severity]++; byCheck[f.check] = (byCheck[f.check] ?? 0) + 1; }
-  return { findings, summary: { files: docs.length, findings: findings.length, bySeverity, byCheck, term: notes.term, allowed: before - findings.length, ...(notes['rule-id'] ? { ruleIds: notes['rule-id'] } : {}) } };
+  return { findings, summary: { files: docs.length, findings: findings.length, bySeverity, byCheck, term: notes.term, allowed: allowedCount, ...(notes['rule-id'] ? { ruleIds: notes['rule-id'] } : {}) } };
 }
 
 function readWhen(abs) {
@@ -464,10 +510,26 @@ function main(argv) {
     else if (a === '--term-check') opts.termCheck = argv[++i];
     else if (a === '--allow') opts.allow = argv[++i];
     else if (a === '--s0-cap') opts.s0Cap = Number(argv[++i]);
+    else if (a === '--staged') opts.staged = true;
     else if (a === '--list-checks') { for (const c of CHECKS) process.stdout.write(`${c.id}\t${c.audit}\t${c.severity}\t${c.pass}\n`); return 0; }
     else if (a === '--help' || a === '-h') { process.stdout.write(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 8).join('\n') + '\n'); return 0; }
     else if (a.startsWith('--')) { process.stderr.write(`doc-audit: unknown option ${a}\n`); return 2; }
     else opts.inputs.push(a);
+  }
+  if (opts.staged) { // the pre-commit mode: staged .md files of the default scope; it reads working-tree content
+    const root = path.resolve(opts.root ?? process.cwd());
+    const g = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMRD', '--relative', '-z'], { cwd: root, encoding: 'utf8' });
+    if (g.status !== 0) { process.stderr.write(`doc-audit: git diff --cached failed: ${(g.stderr ?? '').trim().slice(0, 120)}\n`); return 2; }
+    const names = g.stdout.split('\0').filter((f) => f.endsWith('.md') && /^(rules\/|playbooks\/|docs\/(?!archive\/)|README\.md$)/.test(f));
+    const list = names.filter((f) => exists(path.join(root, f)));
+    // A staged playbook path, deleted ones included, puts its whole bundle (and _shared/) under report: pointers break across files.
+    const pb = names.filter((f) => f.startsWith('playbooks/'));
+    if (!list.length && !pb.length) { process.stdout.write('doc-audit: no staged Markdown file in scope\n'); return 0; }
+    const bundles = new Set(pb.map((f) => `${f.split('/').slice(0, 2).join('/')}/`));
+    if (pb.length) bundles.add('playbooks/_shared/');
+    const staged = new Set(list);
+    opts.only = (file) => staged.has(file) || [...bundles].some((b) => file.startsWith(b));
+    opts.inputs.push(...(pb.length ? ['playbooks', ...list.filter((f) => !f.startsWith('playbooks/'))] : list));
   }
   let r;
   try { r = audit(opts); } catch (e) { if (e instanceof UsageError) { process.stderr.write(`doc-audit: ${e.message}\n`); return 2; } throw e; }

@@ -5,7 +5,7 @@
 ## How to use it
 
 - **At review:** walk the items in order and record each as pass, finding or n.a., citing `file:line`. A finding names the smallest fix and a severity: High when it causes wrong behaviour or wastes tokens on every run, Medium, Low.
-- **M items** are mechanical. Each names its lint row in [eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint). Until that row is built, the scan from the 2026-11-07 audit checks them: [bp-scan.mjs](../../../changes/005-skill-best-practices/audit/bp-scan.mjs).
+- **M items** are mechanical. Each names its lint row in [eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint). The description limits of LC-02 and LC-24..LC-27 run in `tools/doc-audit/check.mjs`, which the commit hook runs on staged files; rows not built yet are checked at review.
 - **R items** are judged at review. Where our own standards already decide the question, the "Here" column says so, and that standard wins.
 - **Audit record:** the first full pass over the five playbooks and the project is in [changes/005-skill-best-practices/audit/](../../../changes/005-skill-best-practices/audit/).
 

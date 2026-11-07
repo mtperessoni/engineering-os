@@ -263,3 +263,151 @@ test('the CLI writes JSONL findings plus a summary line, exits 1 on an error, an
   const bad = spawnSync(process.execPath, [SCRIPT, '--root', ok, 'nope'], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
 });
+
+// Plan 005 slice 2: the mechanical items of the skill best-practice checklist (LC-02, LC-24..LC-27) and the hook mode.
+const SKD = (name, desc, body = '') => SKILL(name).replace('Use when testing. Do not use when not testing.', desc) + body;
+const LONG = (head) => `${head}${'A line of reference text.\n'.repeat(120)}`;
+
+test('skill descriptions: over 1,024 characters or holding a tag is an error; over 300 characters or first or second person warns', T, () => {
+  const root = fixture({ ...RULES,
+    'playbooks/long/SKILL.md': SKD('long', `Use when ${'testing long text '.repeat(70)}. Do not use when not.`),
+    'playbooks/tag/SKILL.md': SKD('tag', 'Use when a <ticket URL> arrives. Do not use when not.'),
+    'playbooks/person/SKILL.md': SKD('person', 'Use when you can test, and I can help. Do not use when not.'),
+    'playbooks/quoted/SKILL.md': SKD('quoted', 'Use when the owner says "can you check" or "you can stop". Do not use when not.'),
+    'playbooks/mid/SKILL.md': SKD('mid', `Use when ${'testing mid text '.repeat(22)}. Do not use when not.`),
+    'playbooks/good/SKILL.md': SKILL('good'),
+  });
+  const d = of(run(root, ['playbooks']), 'description');
+  const at = (name) => d.filter((f) => f.file === `playbooks/${name}/SKILL.md`);
+  assert.deepEqual(at('long').map((f) => f.severity), ['error']);
+  assert.match(at('long')[0].message, /1,024/);
+  assert.deepEqual(at('tag').map((f) => f.severity), ['error']);
+  assert.match(at('tag')[0].message, /tag/);
+  assert.deepEqual(at('person').map((f) => f.severity), ['warn']);
+  assert.match(at('person')[0].message, /third person/);
+  assert.deepEqual(at('quoted'), []);
+  assert.deepEqual(at('mid').map((f) => f.severity), ['warn']);
+  assert.match(at('mid')[0].message, /300/);
+  assert.deepEqual(at('good'), []);
+});
+
+test('a reference or shared file over 100 lines needs a table of contents in its first 25 lines', T, () => {
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', '1. Read `references/long.md` when long.\n2. Read `references/toc.md` when toc.\n3. Read `references/short.md` when short.\n'),
+    'playbooks/p/references/long.md': LONG('# Long\n\nRead when long.\n\n'),
+    'playbooks/p/references/toc.md': LONG('# Toc\n\nRead when toc.\n\n## Contents\n\n- [One](#one)\n\n'),
+    'playbooks/p/references/short.md': '# Short\n\nRead when short.\n',
+    'playbooks/_shared/run-contract.md': LONG('# Contract\n\nRead at S0.\n\n'),
+    'docs/long.md': LONG('# Doc\n\n> Load this when.\n\n'),
+  });
+  assert.deepEqual(of(run(root, ['playbooks', 'docs']), 'ref-contents').map((f) => `${f.file}:${f.severity}`).sort(),
+    ['playbooks/_shared/run-contract.md:warn', 'playbooks/p/references/long.md:warn']);
+});
+
+test('backslash paths in a skill bundle warn; regex escapes and files outside bundles do not', T, () => {
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', String.raw`Run ${'`'}$EOS_CORE\tools\x.mjs${'`'} now.` + '\n' + String.raw`Open ${'`'}scripts\helper.py${'`'} next.` + '\n' + String.raw`Match ${'`'}\d+${'`'} and ${'`'}[^\s]${'`'} and ${'`'}a\.b${'`'}.` + '\n'),
+    'docs/a.md': '# A\n\n> Load this when.\n\n' + String.raw`Open ${'`'}scripts\helper.py${'`'}.` + '\n',
+  });
+  const ps = of(run(root, ['playbooks', 'docs']), 'path-sep');
+  const text = fs.readFileSync(path.join(root, 'playbooks/p/SKILL.md'), 'utf8').split('\n');
+  const at = (needle) => text.findIndex((l) => l.includes(needle)) + 1;
+  assert.deepEqual(ps.map((f) => `${f.file}:${f.line}:${f.severity}`), [`playbooks/p/SKILL.md:${at('x.mjs')}:warn`, `playbooks/p/SKILL.md:${at('helper.py')}:warn`]);
+});
+
+test('path-sep skips Markdown escapes and drive paths, which machine-path already reports', T, () => {
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', String.raw`Name it foo\_bar\_baz.` + '\n' + String.raw`See ${'`'}D:\work\x.txt${'`'}.` + '\n'),
+  });
+  const r = run(root, ['playbooks']);
+  assert.deepEqual(of(r, 'path-sep'), []);
+  assert.equal(of(r, 'machine-path').length, 1);
+});
+
+test('date-bound instructions warn, except in metadata, code, examples and an Old patterns section', T, () => {
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', 'Before August 2025 use the old API.\nAfter 2026-01-01 use v2.\nRead at most 2048 tokens before 2048 tokens, and stop after 1000 lines.\n```\nuntil 2024 in code\n```\n\n## Old patterns\n\nUntil 2024 the v1 API was used.\n\n### Old patterns\n\nUntil 2022 nothing.\n\n### Detail\n\nUntil 2023 the v0 API was used.\n\n## Current\n\nAfter 2027 use v3.\n'),
+    'playbooks/p/references/example-sheet.md': '# Example\n\nRead when writing a sheet.\n\nBefore 2026-01-01 nothing ran.\n',
+  });
+  const db = of(run(root, ['playbooks']), 'date-bound');
+  const text = fs.readFileSync(path.join(root, 'playbooks/p/SKILL.md'), 'utf8').split('\n');
+  const at = (needle) => text.findIndex((l) => l.includes(needle)) + 1;
+  assert.deepEqual(db.map((f) => `${f.file}:${f.line}`), ['Before August 2025', 'After 2026-01-01', 'After 2027'].map((n) => `playbooks/p/SKILL.md:${at(n)}`));
+});
+
+test('--staged checks only the staged Markdown files, never evals/fixtures, and passes when none is staged', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/bad.md': '# Bad\n\n> Load this when.\n\n[x](gone.md)\n',
+    'docs/good.md': '# Good\n\n> Load this when.\n',
+    'evals/fixtures/x/doc.md': '# Planted\n\n[x](gone.md)\n',
+    'notes.txt': 'not markdown\n',
+  });
+  const git = (...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+  const cli = () => spawnSync(process.execPath, [SCRIPT, '--root', root, '--no-terms', '--staged'], { cwd: root, encoding: 'utf8', timeout: 20000 });
+  git('init', '-q');
+  git('add', 'notes.txt');
+  const none = cli();
+  assert.equal(none.status, 0, none.stderr);
+  assert.match(none.stdout, /no staged Markdown/);
+  git('add', 'docs/good.md', 'evals/fixtures/x/doc.md');
+  assert.equal(cli().status, 0);
+  git('add', 'docs/bad.md');
+  const bad = cli();
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /docs\/bad\.md/);
+  assert.doesNotMatch(bad.stdout, /evals\/fixtures/);
+});
+
+test('--staged keeps to the default scope, reads whole playbook bundles for context and reports only the staged files', T, () => {
+  const root = fixture({ ...RULES,
+    'changes/001-x/plan.md': '# Plan\n\nSee `tools/gone.mjs` and [x](gone.md).\n',
+    'playbooks/p/SKILL.md': SKILL('p', '1. Read `references/r.md` when needed.\n'),
+    'playbooks/p/references/r.md': '# R\n\nRead when needed.\n\n' + String.raw`Open ${'`'}scripts\helper.py${'`'}.` + '\n',
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n',
+    'playbooks/q/SKILL.md': SKILL('q').replace('Use when testing.', 'Use when a <ticket URL> arrives.'),
+    'docs/gone-later.md': '# G\n\n> Load this when.\n',
+  });
+  const git = (...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+  const cli = () => spawnSync(process.execPath, [SCRIPT, '--root', root, '--no-terms', '--staged'], { cwd: root, encoding: 'utf8', timeout: 20000 });
+  const found = (r) => r.stdout.trim().split('\n').map((l) => JSON.parse(l)).filter((o) => !o.summary);
+  git('init', '-q');
+  git('add', 'changes/001-x/plan.md');
+  assert.match(cli().stdout, /no staged Markdown/);
+  git('add', 'playbooks/_shared/run-contract.md', 'playbooks/p/references/r.md');
+  const r = cli();
+  assert.equal(r.status, 0, r.stdout);
+  assert.deepEqual(found(r).filter((f) => f.severity !== 'info').map((f) => `${f.check}:${f.file}`), ['path-sep:playbooks/p/references/r.md']);
+  git('add', 'playbooks/q/SKILL.md');
+  const q = cli();
+  assert.equal(q.status, 1);
+  assert.ok(found(q).some((f) => f.check === 'description' && f.file === 'playbooks/q/SKILL.md'));
+  git('add', 'docs/gone-later.md');
+  fs.rmSync(path.join(root, 'docs/gone-later.md'));
+  git('rm', '-q', '--cached', 'playbooks/q/SKILL.md');
+  const del = cli();
+  assert.equal(del.status, 0, del.stderr + del.stdout);
+});
+
+test('--staged reports bundle-level breaks: a SKILL.md that drops a pointer, and a deleted reference still pointed to', T, () => {
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', '1. Read `references/r.md` when needed.\n'),
+    'playbooks/p/references/r.md': '# R\n\nRead when needed.\n',
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n',
+  });
+  const git = (...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+  const cli = () => spawnSync(process.execPath, [SCRIPT, '--root', root, '--no-terms', '--staged'], { cwd: root, encoding: 'utf8', timeout: 20000 });
+  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+  git('add', '.'); git('commit', '-q', '--no-verify', '-m', 'base');
+  fs.writeFileSync(path.join(root, 'playbooks/p/SKILL.md'), SKILL('p'));
+  git('add', 'playbooks/p/SKILL.md');
+  const dropped = cli();
+  assert.equal(dropped.status, 1, dropped.stdout);
+  assert.match(dropped.stdout, /playbooks\/p\/references\/r\.md/);
+  git('restore', '--staged', '--worktree', 'playbooks/p/SKILL.md');
+  git('rm', '-q', 'playbooks/p/references/r.md');
+  const deleted = cli();
+  assert.equal(deleted.status, 1, deleted.stdout);
+  assert.match(deleted.stdout, /playbooks\/p\/SKILL\.md/);
+  const summary = JSON.parse(deleted.stdout.trim().split('\n').pop()).summary;
+  assert.equal(summary.allowed, 0);
+});
