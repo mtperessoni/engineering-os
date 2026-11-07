@@ -65,7 +65,7 @@ The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page
 
 ```
 node --test "tools/cockpit/**/*.test.mjs" "tools/run-log/*.test.mjs"
-node tools/cockpit/serve.mjs --port 4317     # an agent runs it hidden (R-OPS-03) and stops it by PID (R-OPS-01)
+node tools/cockpit/serve.mjs --port 4317     # an agent runs it hidden (R-OPS-03) and stops it by PID tree (R-OPS-01): taskkill /PID <pid> /T /F, so the claude processes of its jobs stop too
 ```
 
 `web/js/render.test.mjs` renders every route over the fixture with store texts that carry markup: a failure there is a value that became markup, markup escaped twice, or a tag with two `class` attributes. Then look at the changed screen at 1440 px and 390 px, light and dark: no horizontal scroll, no console error.

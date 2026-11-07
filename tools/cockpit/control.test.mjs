@@ -102,3 +102,18 @@ test('findClaude: the native exe behind the npm shim, never the .cmd (no shell n
   assert.equal(findClaude({ env: { CLAUDE_BIN: 'D:\\c.exe', PATH: '' }, exists: () => true, platform: 'win32' }), 'D:\\c.exe');
   assert.equal(findClaude({ env: { PATH: 'C:\\none' }, exists, platform: 'win32' }), null);
 });
+
+test('review 1: a flag-shaped id is refused (#5); a running job is named before "live" (#6); a failed kill keeps the job (#7)', T, () => {
+  const f = fakeSpawn();
+  let ok = false;
+  const c = createControl({ spawn: f.spawn, bin: 'claude', exists: () => true, kill: () => ok });
+  assert.throws(() => c.start(ses({ id: '--dangerously-skip-permissions' }), 'x'), /no such session/);
+  const j = c.start(ses(), 'x');
+  assert.throws(() => c.start(ses({ live: true }), 'y'), /already/);
+  assert.equal(c.stop(j.id), false);
+  assert.equal(c.get(j.id).state, 'running');
+  assert.match(c.get(j.id).error, /could not stop/);
+  ok = true;
+  assert.equal(c.stop(j.id), true);
+  assert.equal(c.get(j.id).state, 'stopped');
+});

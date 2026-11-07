@@ -77,9 +77,12 @@ function redrawCard(id) {
 const sessions = new Map(); // session id → the record the card was last drawn from
 const currentSession = (id) => sessions.get(id);
 
-async function post(path, body) {
+/** POST to the server with the start token. A restarted server has a new token: on a 403 read it again and retry once
+ *  (review 1). */
+export async function postJson(path, body, retry = true) {
   if (!token) await loadControl();
   const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cockpit-Token': token ?? '' }, body: JSON.stringify(body) });
+  if (r.status === 403 && retry) { token = null; return postJson(path, body, false); }
   const v = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
   if (!r.ok) throw new Error(v.error ?? `HTTP ${r.status}`);
   return v;
@@ -89,7 +92,9 @@ function poll(jobId, session) {
   const tick = async () => {
     try {
       const r = await fetch(`/api/continue?id=${encodeURIComponent(jobId)}`, { cache: 'no-store' });
-      if (!r.ok) return;
+      // A restarted server no longer knows the job: forget it, so the card offers the box again (review 1).
+      if (r.status === 404) { if (jobs.get(session)?.id === jobId) jobs.delete(session); redrawCard(session); return; }
+      if (!r.ok) { setTimeout(tick, POLL_MS * 2); return; }
       const j = await r.json();
       jobs.set(session, j);
       swap(j);
@@ -125,13 +130,13 @@ export async function replyAction(t) {
       drafts.delete(id);
       return;
     }
-    if (d.replyStop) { t.disabled = true; try { await post('/api/continue/stop', { id: d.replyStop }); } catch (err) { t.textContent = err.message; } return; }
+    if (d.replyStop) { t.disabled = true; try { await postJson('/api/continue/stop', { id: d.replyStop }); } catch (err) { t.textContent = err.message; } return; }
     if (d.replySend) {
       const id = d.replySend, text = textOf(id);
       if (!text) { t.textContent = 'Write an answer first'; return; }
       t.disabled = true; t.textContent = 'Starting…';
       try {
-        const j = await post('/api/continue', { session: id, text });
+        const j = await postJson('/api/continue', { session: id, text });
         jobs.set(id, j); drafts.delete(id);
         redrawCard(id);
         poll(j.id, id);

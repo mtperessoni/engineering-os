@@ -5,7 +5,8 @@
 // every few seconds from the parse cache and pushes a version event over Server-Sent Events when it changed.
 // It writes to no store. Its one act is continuing an ended session (plan 017, control.mjs): a POST from the page
 // only (same origin, the token it got at start, JSON), on a session the snapshot holds.
-// An agent that starts it runs it hidden (R-OPS-03) and stops it by PID (R-OPS-01).
+// An agent that starts it runs it hidden (R-OPS-03) and stops it by PID tree (R-OPS-01): on Windows
+// `taskkill /PID <pid> /T /F`, since a kill without /T skips the shutdown that stops the jobs' claude processes.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -251,8 +252,12 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (no) { req.resume(); return send(res, no[0], 'text/plain', no[1]); }
     let body;
     try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
     if (pathname === '/api/continue/stop') return control.stop(String(body.id ?? '')) ? json(res, { stopped: true }) : json(res, { error: 'no running job' }, 404);
-    if (!snap) rebuild();
+    // Whether the session is live decides between resuming it and a second writer on it: read it now, not from the
+    // last tick, and never from a snapshot that failed to rebuild (review 1).
+    rebuild();
+    if (error) return json(res, { error: `the snapshot cannot be rebuilt, so whether the session is open is unknown: ${error}` }, 503);
     const s = snap?.sessions.find((x) => x.id === body.session);
     if (!s) return json(res, { error: 'no such session' }, 404);
     try { return json(res, control.start(s, body.text), 202); } catch (e) { return json(res, { error: e.message }, 409); }
