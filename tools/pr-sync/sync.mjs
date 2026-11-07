@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { loadProjects } from '../which-lite.mjs';
 import { locateVault, normRemote } from '../lib/locate.mjs';
 import { parse as parseSubset } from '../lib/yaml-subset.mjs';
+import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { toYaml, redactText, slug } from '../run-log/log.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -95,11 +96,57 @@ function writeAtomic(file, text) {
 // --- Bitbucket Cloud (a project's bindings.pr_api: base, user_env, token_env) ----------------------------------------
 const BB_STATES = ['OPEN', 'MERGED', 'DECLINED', 'SUPERSEDED'];
 const BB_FIELDS = ['next', 'values.id', 'values.title', 'values.state', 'values.draft', 'values.source.branch.name', 'values.created_on',
-  'values.updated_on', 'values.links.html.href', 'values.participants.role', 'values.participants.state', 'values.participants.approved'].join(',');
+  'values.updated_on', 'values.links.html.href', 'values.participants.role', 'values.participants.state', 'values.participants.approved',
+  'values.author.account_id'].join(',');
 const isoOf = (t) => { const m = Date.parse(t ?? ''); return Number.isFinite(m) ? new Date(m).toISOString() : null; };
+const basicAuth = (user, token) => ({ Authorization: `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`, Accept: 'application/json' });
+// Branches everyone pushes to say nothing about who you are.
+const SHARED_BRANCHES = new Set(['main', 'master', 'develop', 'dev', 'trunk', 'staging', 'HEAD']);
 
-/** One Bitbucket PR as the facts remote.yaml keeps. CI is `none`: a pull-request token reads no pipeline (project a's
- *  EP-pr.md). The review: changes requested by anyone, else approved by anyone, else needed while the PR is open. */
+/** A PR's build statuses in one word: any FAILED or STOPPED is red, any INPROGRESS pending, all SUCCESSFUL green. */
+export function bbCi(values) {
+  const states = (Array.isArray(values) ? values : []).map((v) => v?.state);
+  if (!states.length) return 'none';
+  if (states.some((s) => s === 'FAILED' || s === 'STOPPED')) return 'red';
+  if (states.some((s) => s !== 'SUCCESSFUL')) return 'pending';
+  return 'green';
+}
+
+/** Your Bitbucket account, told from the PRs on branches your sessions worked on (the run log's `branches`): the
+ *  author of at least two of them and of 60 % or more; else null (the account API needs a scope the token lacks). */
+export function ownAccount(raws, branches) {
+  const count = new Map();
+  for (const v of Array.isArray(raws) ? raws : []) {
+    const b = v?.source?.branch?.name;
+    const a = v?.author?.account_id;
+    if (!a || !b || SHARED_BRANCHES.has(b) || !branches.has(b)) continue;
+    count.set(a, (count.get(a) ?? 0) + 1);
+  }
+  const total = [...count.values()].reduce((s, n) => s + n, 0);
+  const [top, n] = [...count.entries()].sort((x, y) => y[1] - x[1])[0] ?? [null, 0];
+  return n >= 2 && n / total >= 0.6 ? top : null;
+}
+
+/** Every branch the project's sessions worked on, from its run-log digests (<subject>/logs/*.yaml `branches:`). */
+function ownBranches(vault, dir) {
+  const out = new Set();
+  const tickets = path.join(vault, 'projects', dir, 'tickets');
+  for (const s of listDirs(tickets)) {
+    const logs = path.join(tickets, s, 'logs');
+    let files = [];
+    try { files = fs.readdirSync(logs).filter((f) => f.endsWith('.yaml') && f !== 'notes.yaml'); } catch { continue; }
+    for (const f of files) {
+      try {
+        const m = /^branches: (.*)$/m.exec(fs.readFileSync(path.join(logs, f), 'utf8'));
+        if (m) for (const b of parseFlowYaml(`branches: ${m[1]}`)?.branches ?? []) if (typeof b === 'string') out.add(b);
+      } catch { /* an unreadable digest says nothing */ }
+    }
+  }
+  return out;
+}
+
+/** One Bitbucket PR as the facts remote.yaml keeps; its CI is `none` here and filled from its build statuses by the
+ *  sync for an open PR. The review: changes requested by anyone, else approved by anyone, else needed while open. */
 export function bbRecord(v, repo) {
   const open = v.state === 'OPEN';
   const state = open ? (v.draft ? 'draft' : 'open') : v.state === 'MERGED' ? 'merged' : 'closed';
@@ -120,7 +167,7 @@ export async function listBitbucket(repo, { base, user, token, fetchFn = fetch, 
   if (!/^https:\/\/api\.bitbucket\.org\//.test(String(base))) throw new Error('pr_api.base must be on https://api.bitbucket.org/');
   const q = new URLSearchParams([...BB_STATES.map((s) => ['state', s]), ['pagelen', '50'], ['sort', '-updated_on'], ['fields', BB_FIELDS]]);
   let url = `${String(base).replace(/\/+$/, '')}/${repo}/pullrequests?${q}`;
-  const headers = { Authorization: `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`, Accept: 'application/json' };
+  const headers = basicAuth(user, token);
   const out = [];
   for (let i = 0; url && i < pages; i++) {
     const res = await fetchFn(url, { headers });
@@ -150,6 +197,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
   const written = [];
   const removed = [];
   const skipped = [];
+  const notes = [];
   let unmatched = 0;
   for (const p of loadProjects(vault)) {
     if (project && project !== p.id && project !== p.dir) continue;
@@ -172,8 +220,27 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         const user = env[api.user_env];
         const token = env[api.token_env];
         if (!user || !token) { skipped.push({ project: p.id, repo: h.repo, reason: `bitbucket.org: ${api.user_env} or ${api.token_env} is not set` }); continue; }
-        try { prs = (await listBitbucket(h.repo, { base: api.base ?? 'https://api.bitbucket.org/2.0/repositories', user, token, fetchFn })).map((x) => bbRecord(x, h.repo)); }
+        const base = api.base ?? 'https://api.bitbucket.org/2.0/repositories';
+        let raws;
+        try { raws = await listBitbucket(h.repo, { base, user, token, fetchFn }); }
         catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
+        // No author filter in the API: keep your PRs on a ticket or branch task (a teammate's PR on the same ticket is
+        // not your move); a pr-<repo>-<n> folder is that PR whoever wrote it (a review).
+        const me = ownAccount(raws, ownBranches(vault, p.dir));
+        if (!me) notes.push({ project: p.id, repo: h.repo, reason: 'bitbucket.org: your account could not be told from your sessions\' branches; every author kept' });
+        prs = [];
+        for (const x of raws) {
+          const pr = bbRecord(x, h.repo);
+          const subject = subjectFor(pr, ctx);
+          if (subject && me && !/^pr-/i.test(subject) && x.author?.account_id !== me) continue;
+          if (subject && (pr.state === 'open' || pr.state === 'draft')) {
+            try {
+              const res = await fetchFn(`${String(base).replace(/\/+$/, '')}/${h.repo}/pullrequests/${pr.number}/statuses?pagelen=50&fields=values.state`, { headers: basicAuth(user, token) });
+              if (res.ok) pr.ci = bbCi((await res.json())?.values);
+            } catch { /* no CI fact: it stays none */ }
+          }
+          prs.push(pr);
+        }
       } else { skipped.push({ project: p.id, repo: h.repo, reason: `${h.host}: no adapter` }); continue; }
       read++;
       sources.add(h.host === 'github' ? 'github' : 'bitbucket');
@@ -198,7 +265,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       removed.push(`${p.id}/${subject}`);
     }
   }
-  return { written, removed, skipped, unmatched };
+  return { written, removed, skipped, notes, unmatched };
 }
 
 // --- every N minutes (the SessionStart hook) -----------------------------------------------------------------------
@@ -244,6 +311,7 @@ async function main(argv) {
     for (const w of r.written) console.log(`  ${w.project}/${w.subject}: ${w.prs}`);
     for (const x of r.removed) console.log(`  removed ${x}: no PR matches it any more`);
     for (const s of r.skipped) console.log(`  skipped ${s.project}${s.repo ? ` ${s.repo}` : ''}: ${s.reason}`);
+    for (const x of r.notes) console.log(`  note ${x.project} ${x.repo}: ${x.reason}`);
     return 0;
   } catch (e) { console.error(`pr-sync: ${e.message}`); return 1; }
 }
