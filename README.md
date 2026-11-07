@@ -2,57 +2,125 @@
 
 **Own the context. Share the knowledge. Rent the intelligence.**
 
-A personal system that keeps rules, skills, playbooks, agent roles and knowledge in one canonical place. It generates the thin files Claude Code needs to use them, and loads only what each task requires.
+Engineering OS is a personal operating system for AI-assisted software engineering. It keeps rules, playbooks, skills, agent roles and knowledge **once**, in plain Markdown under git, and generates the thin files an AI harness needs to use them. Claude Code is the harness in use today; models and harnesses are interchangeable executors, while the context stays yours.
 
-**Status (2026-11-06):** Phase 0 is built and applied up to what only the owner can do. The close-out table in [changes/001-phase-0/plan.md](changes/001-phase-0/plan.md#phase-0-close-out-2026-11-06-exit-criteria) lists every exit criterion.
-- **In use:** the playbooks `/bug-resolution`, `/feature-development`, `/pr-review` and `/pr-feedback` (`playbooks/`, invoked by name only; v0.3 work in [changes/002-playbooks-v0.3/plan.md](changes/002-playbooks-v0.3/plan.md)). `~/.claude/CLAUDE.md` imports the rule pack from `rules/`; [rules/index.md](rules/index.md) holds each rule's trigger and enforcement. Every commit to Core and the Vault passes a secret check and a client-term check.
-- **Plan audit:** all 8 notes are applied ([audit](changes/001-phase-0/audit.md)). The reading path keeps only our use cases, processes, decisions and evidence.
+It exists to fix three recurring problems of agent-driven work:
 
-## Next step
-1. **Restart VS Code**, so that new sessions load the bootstrap, the permissions and gitleaks on the PATH. Then, in a fresh session:
-   - ask for the canary tokens;
-   - run the 0.6a prompt test;
-   - switch off the listed MCP servers per project with `/mcp`.
-2. **Give the inputs only you have:**
-   - an encrypted backup and the Vault's private repository (0.1c);
-   - real bug tickets for the field runs 0.8a and 0.8b.
-3. **Answer the two decisions still open:** OD-13 and OD-14 ([roadmap](docs/roadmap/INDEX.md#open-decisions-for-the-owner)).
+- **Context bloat.** The same rule restated in many files, and tens of thousands of tokens loaded before the first question. Engineering OS loads only what a task needs, under measured token budgets.
+- **Drift.** Copies of skills and rules that silently diverge across projects. Here every fact has one canonical file, and installed copies are generated from it.
+- **Unverified claims.** Agents saying "fixed" or "done" without proof. Here every gate needs recorded evidence, and every component earns trust through evals and field runs, not through how good its text reads.
 
-## Cost and stop points
-| Scope | Effort (with reviews) | Run tokens | Stop point |
-|---|---|---|---|
-| Phase 0, walking skeleton | ≈ 24–25 h | ≈ 1.6M | After field runs 2–3 (OD-7): continue only if they beat your recorded baseline |
-| MVP (Phase 0 + MVP foundations + bug playbook v1) | ≈ 59–75 h | ≈ 22M (≤ 43M) | MVP exit: go or stop for code review |
-| Committed plan | ≈ 138–152 h | ≈ 74M (≤ 98M) | Each phase exit |
+## How it works
 
-[docs/roadmap/INDEX.md §Totals](docs/roadmap/INDEX.md#totals) is canonical; when the figures differ, the roadmap wins. Estimated payback: Phase 0 in about 12–17 weeks, the committed plan in about 1.3–2 years ([§Payback](docs/roadmap/INDEX.md#payback-estimate)).
+### Three stores, split by owner and sharing boundary
 
-## Read in this order (stop whenever you have what you need)
+| Store | What it holds | Sharing |
+|---|---|---|
+| **Core** (this repository) | Rules, playbooks, skills, standards, evals, tools and hooks | Shareable; never holds client data |
+| **Vault** (private, separate repository) | Per-project maps, learnings, run state and metrics | Private; restricted projects never leave the machine |
+| **Project repositories** | Each team's own `AGENTS.md`, `CLAUDE.md`, rules and docs | Owned by their teams |
+
+Projects differ through data, not forks: facts go in the project maps, parameters in project bindings, and method changes at declared extension points. See [ADR-0002](docs/decisions/ADR-0002-three-stores.md) and [stores and layout](docs/architecture/stores-and-layout.md).
+
+### How a task flows
+
+1. **Bootstrap.** The session loads a small bootstrap and the rule pack ([rules/bootstrap.md](rules/bootstrap.md), [rules/core.md](rules/core.md), [rules/delivery.md](rules/delivery.md)); a hook prints the active project and its scope.
+2. **Route.** The agent classifies the task, and the owner invokes the matching playbook by name.
+3. **Load lazily.** The playbook loads its core first; each phase loads its own references and assets only when it reaches them.
+4. **Search, don't browse.** Knowledge is found by plain-text search of the active project's indexes, opening at most a few entries.
+5. **Gate on evidence.** The owner approves a decision sheet before any edit, and claims are labelled *confirmed* or *probable*. Run state lives on disk, so it survives compaction and new sessions.
+6. **Learn.** At the end of a run, at most three lessons go to the project's Vault inbox for the owner's triage. Lessons that may apply more widely queue for promotion; they never jump scope on their own.
+
+The full picture is on one page: [docs/architecture/overview.md](docs/architecture/overview.md).
+
+## Features
+
+### Playbooks
+
+Playbooks are multi-phase agent skills for the real kinds of engineering work. Each one is invoked by name, stops for the owner at defined gates, and never pushes, comments or approves without an explicit answer.
+
+| Playbook | What it does |
+|---|---|
+| [`/bug-resolution`](playbooks/bug-resolution/SKILL.md) | Reproduces a reported defect with a failing test first (e2e or a forced API failure), diagnoses from it, and stops for a go-ahead before any fix and before any push, PR or ticket comment. |
+| [`/feature-development`](playbooks/feature-development/SKILL.md) | Plans read-only, stops at a go-ahead sheet, builds test-first in slices with an e2e spec for every UI criterion, and proves every acceptance criterion at the final commit. |
+| [`/pr-review`](playbooks/pr-review/SKILL.md) | Reviews a teammate's pull request at pinned SHAs through core and project lenses, refutes every serious finding, and drafts comments the owner posts item by item. |
+| [`/pr-feedback`](playbooks/pr-feedback/SKILL.md) | Triages the review comments on the owner's own PR, fixes real defects test-first, and answers the rest with evidence. |
+| [`/doc-audit`](playbooks/doc-audit/SKILL.md) | Audits documentation, rules and skill bundles with a mechanical checker plus judgment checks, and fixes only what the owner approves. |
+
+Shared contracts (run state, outward actions, host adapters for GitHub and Bitbucket, definition of done) live in [playbooks/_shared/](playbooks/_shared/).
+
+### Rule pack
+
+Rules are one line each (`ID: sentence`), grouped into an always-loaded core and delivery rules. Among them: scope approval before edits (R-SCOPE-01), evidence for every claim (R-EVID-01), no outward action without an explicit request (R-OUT-01), test-first (R-TEST-01) and a single source of truth (R-SSOT-01). Each rule's trigger, override class and enforcement are listed in [rules/index.md](rules/index.md).
+
+### Guardrails in git hooks
+
+With `core.hooksPath` set to [hooks/](hooks/), every commit to Core passes:
+
+- **Secret scanning** with gitleaks;
+- **A client-term check** ([tools/hooks/term-check.mjs](tools/hooks/term-check.mjs)), so that no client or project name reaches Core;
+- **Mechanical document checks** ([tools/doc-audit/check.mjs](tools/doc-audit/check.mjs)) on staged Markdown: dead links and anchors, unknown rule IDs, missing paths, machine paths, skill frontmatter and size.
+
+After a commit or merge on `main` that touches `playbooks/`, the post-commit and post-merge hooks reinstall the committed playbooks into the user's skills folder ([tools/hooks/install-playbooks.mjs](tools/hooks/install-playbooks.mjs)), so installed copies never drift from the source.
+
+### Evals and evidence-gated maturity
+
+A component exists only when a baseline without it fails, and it moves from draft to validated through replays and field runs ([ADR-0010](docs/decisions/ADR-0010-evidence-gated-maturity.md)). [evals/](evals/) holds the fixtures (a small UI, API and Playwright app, and a documentation sample) with per-case graders. The method is in [docs/standards/evaluation.md](docs/standards/evaluation.md).
+
+### Tools
+
+Small, dependency-free Node scripts, each with an offline unit test beside it:
+
+| Tool | Purpose |
+|---|---|
+| [tools/which-lite.mjs](tools/which-lite.mjs) | Resolves the active project and prints only that project's Vault and scope paths |
+| [tools/install-skill.mjs](tools/install-skill.mjs) | Installs a Core playbook into a skills folder, adding install-time frontmatter and a source hash for drift detection |
+| [tools/vault-sync.mjs](tools/vault-sync.mjs) | The Vault's single writer: stages given paths, commits and pushes under a lock |
+| [tools/run-state/](tools/run-state/) | The run ledger, usage-case and KPI tracking for playbook runs |
+| [tools/doc-audit/](tools/doc-audit/) | The mechanical document checker behind `/doc-audit` and the pre-commit hook |
+| [tools/baseline/](tools/baseline/) | Session baselines, usage, inventory and worktree measurements |
+
+## Quick start
+
+Requirements: Node 24, git and [gitleaks](https://github.com/gitleaks/gitleaks) on the PATH.
+
+```sh
+git clone https://github.com/mtperessoni/engineering-os.git
+cd engineering-os
+git config core.hooksPath hooks          # enable the secret, term and document checks
+node tools/doc-audit/check.mjs --list-checks
+node --test "tools/**/*.test.mjs"        # run the offline unit tests
+```
+
+Then import the rule pack from your user-level `CLAUDE.md` (one `@` import per file in [rules/](rules/)), point the resolver at your Vault through the git-ignored `local/vault.path` or the `EOS_VAULT` variable, and invoke a playbook by name in Claude Code, for example `/bug-resolution ABC-123`.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| [rules/](rules/) | The rule pack and its index |
+| [playbooks/](playbooks/) | The playbooks and their shared contracts |
+| [docs/](docs/) | Architecture, decisions (ADRs), designs, standards, research and roadmap |
+| [evals/](evals/) | Eval fixtures, cases and graders |
+| [tools/](tools/) | Node scripts and their tests |
+| [hooks/](hooks/) | Git hooks for Core |
+| [changes/](changes/) | One folder per planned change: plan, log, audits and status |
+
+## Read more
+
 1. [docs/architecture/overview.md](docs/architecture/overview.md): the whole idea on one page.
-2. [docs/research/use-case-scan.md](docs/research/use-case-scan.md): what the work really is, and which playbook covers each kind.
-3. [docs/INDEX.md](docs/INDEX.md): the router. Find your question there and open one file. Terms are in [docs/glossary.md](docs/glossary.md).
+2. [docs/INDEX.md](docs/INDEX.md): the router. Find your question, open one file. Terms are in [docs/glossary.md](docs/glossary.md).
+3. [docs/decisions/INDEX.md](docs/decisions/INDEX.md): why each decision was made.
+4. [docs/roadmap/INDEX.md](docs/roadmap/INDEX.md): phases, effort, cost and the open decisions.
 
-## In sixty seconds
-- **Three stores:**
-  - *Core* (this repo): shareable, never holds client data, and becomes public only after its publishing checks.
-  - *Vault* (private): per-project maps, run state and metrics. Client data lives only under project folders, and restricted projects never leave the machine.
-  - *Project repos*: owned by their teams.
+## Status
 
-  See [ADR-0002](docs/decisions/ADR-0002-three-stores.md) and [stores and layout](docs/architecture/stores-and-layout.md#vault-remote-and-the-project-boundary).
-- **Projects differ through data, not forks.** Facts go in the project maps, parameters in `project.yaml` bindings, and method changes at extension points. A rule is either invariant or a default a project may replace ([project isolation §5](docs/architecture/project-isolation.md#5-when-projects-differ--the-variance-model)).
-- **Skills and playbooks live in Core** (`skills/`, `playbooks/`). Installed copies under `~/.claude/skills/` are generated, and the Vault holds only per-project extensions ([skill standard](docs/standards/skill-authoring/README.md#where-a-skill-lives)).
-- **No component without a measured gap.** A skill or playbook exists only when a baseline without it fails, and it earns trust through replays and field runs ([ADR-0010](docs/decisions/ADR-0010-evidence-gated-maturity.md)).
-- **Lazy loading with budgets.** The target is ≤ 6k OS-controlled always-loaded tokens. Slice 0.2 measured a median first turn of ≈ 80.8k tokens, of which ≈ 14.3k come from files the OS can shape ([ADR-0006](docs/decisions/ADR-0006-tiered-loading-budgets.md)).
-- **Decisions in one place:** [ADR-0012](docs/decisions/ADR-0012-plan-decisions.md) holds the evaluation-round and audit decisions.
+Phase 0, the walking skeleton, is built; its exit criteria are tracked in [changes/001-phase-0/plan.md](changes/001-phase-0/plan.md). The playbooks are on v0.4 ([changes/004-playbooks-v0.4/](changes/004-playbooks-v0.4/)), and later work is planned in [changes/](changes/) and the [roadmap](docs/roadmap/INDEX.md), which is canonical for effort and cost.
 
-## Confidentiality of this plan
-Client and project names never appear in Core. Four kinds of content named them, and roadmap slice 0.1b moved them to the Vault, under `os-plan/`:
-- the history analysis (`research/`);
-- the kit inventory (`research/`);
-- the designs' `bindings.md` files (`designs/<design>/`);
-- the roadmap items marked "(Vault-bound)" (`roadmap-vault-bound.md`).
+## Confidentiality
 
-The evaluation rounds, which also named clients, are in Vault `os-plan/evals/`. Core cites these files as plain-text Vault references, never as links.
+Client and project names never appear in Core. Material that named them lives in the private Vault, and Core cites it as plain-text references, never as links. The term check in the pre-commit hook enforces this.
 
 ## Language
-Every artifact follows [R-LANG-01](rules/core.md).
+
+Every artifact follows R-LANG-01: English, whatever language the conversation is in.
