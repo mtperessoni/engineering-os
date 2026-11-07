@@ -107,7 +107,7 @@ The sheet stands alone: each item says what is wrong, where, what the fix is and
 
 ## Progress line
 
-Contract §6, with the scope slug as subject: at the scope line, at every gate and at every slice end of P4 ([R-PROG-01]).
+Contract §6, with the scope slug as subject: at the points §6 names, every slice end of P4 included, once per message ([R-PROG-01]).
 
 ## Exits
 

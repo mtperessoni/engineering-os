@@ -53,11 +53,11 @@ Every playbook includes these; their content is defined here once and executed b
 | `G-DOD` | evidence | Finish, before the report | Every `DOD-n` of the playbook has its evidence, and the run-hygiene items of `dod.md` §2 (below) hold |
 | `G-LEARN` | evidence | Finish, last step | The learning-gate procedure of [knowledge-lifecycle.md §2](../../architecture/knowledge-lifecycle.md) is recorded in the run state, including "nothing worth keeping" with its reason, and every gate failure, exception or deviation of this run is listed as a playbook-feedback candidate |
 
-**Progress line** ([R-PROG-01](../../../rules/core.md)). The runtime prints this line when R-PROG-01 fires, and writes the same values to the run state's `progress:` field:
+**Progress line** ([R-PROG-01](../../../rules/core.md)). The runtime writes this line to the run state's `progress:` field and prints it to the owner at the points, and at most once per message, that [run-contract §6](../../../playbooks/_shared/run-contract.md#6-progress-line) defines:
 
 `done <n>/<m> · left <what remains, one line> · ETA <min> (estimate <min>) · spend <tokens | min>`
 
-`spend` is in tokens when the harness reports usage to the session, otherwise in elapsed minutes, labelled. A transcript assertion checks the line at every gate.
+`spend` is in tokens when the harness reports usage to the session, otherwise in elapsed minutes, labelled. A transcript assertion checks the line at every human gate.
 
 The run-hygiene items checked at `G-DOD` (H-1 to H-5, each implementing the [rule IDs](../../../rules/index.md) it names) are defined once in [playbooks/_shared/dod.md §2](../../../playbooks/_shared/dod.md#2-g-dod) ([R-SSOT-01](../../../rules/core.md)); playbooks never repeat them.
 

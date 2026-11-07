@@ -9,7 +9,7 @@
 | Scope line | after intake | nothing; corrects the subject or a default if wrong | `SKILL.md` step 7 |
 | Plan message | G-PLAN passed | nothing; may interrupt | `SKILL.md` step 13 |
 | Plan sheet | G-PLAN failed, or the environment will not start (G-ASK) | each missing input, take every default, or stop | `assets/plan-sheet.md` |
-| Progress line | scope line, every gate, every phase end | nothing | `_shared/run-contract.md` §6 |
+| Progress line | scope line, every human gate, every phase end, once per message | nothing | `_shared/run-contract.md` §6 |
 | `X-SAFETY` stop | a row can be proved only by writing to a shared environment | that one action: run it or not | `_shared/exceptions.md` |
 | Final sheet | after P4 | each design row first; then the ticket comment and one bug run for a `FAIL` finding | `assets/final-sheet.md` |
 | Final message | Finish | the next step, from the report's Next | `_shared/final-message.md` |

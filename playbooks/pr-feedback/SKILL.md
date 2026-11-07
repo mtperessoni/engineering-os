@@ -139,7 +139,7 @@ The final message is written from `shared/final-message.md` and passes the label
 
 ## Progress line
 
-Contract §6, with `pr-<repo key>-<n>` as the subject. Print it at the scope line, at every gate, and at the end of every phase ([R-PROG-01]).
+Contract §6, with `pr-<repo key>-<n>` as the subject, at the points and once per message as §6 says ([R-PROG-01]).
 
 ## Exits
 

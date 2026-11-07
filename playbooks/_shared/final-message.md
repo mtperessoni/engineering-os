@@ -9,8 +9,6 @@ Write it to `<run>/final-message.md` (a summary printed at a gate: `<run>/sheets
 ```markdown
 {Headline: subject, outcome or gate reached, and what left the machine, in one sentence} ({confirmed | probable}, {E-id}, E-{gate id}-outward)
 
-{Progress line, run-contract §6} ({confirmed}, E-{id}-time)
-
 - {Each summary claim on its own line: the reproduction or proof, the cause, the change, the review, the verification} ({confirmed | probable}, {E-id})
 - {A parent line that states a SHA, count or state} ({confirmed | probable}, {E-id}):
   - {each sub-line} ({confirmed | probable}, {E-id})
@@ -36,3 +34,4 @@ Choices (answer by number; the sheet's numbers; the recommended answer is marked
 - **Choices end it**: nothing follows the last choice. A dry-run or stop note, the recommended answer string and any pointer go above the choices, each with its label when it states something.
 - **Numbered lines are choices**: a fact is written as a bullet, never on a numbered line, because the label check reads a numbered line as a choice.
 - **Counts** equal the sheet's, and each time cites its own budget record (run-contract §6, §7).
+- **No progress line**: the Time bullet is this message's progress (run-contract §6, one per message).

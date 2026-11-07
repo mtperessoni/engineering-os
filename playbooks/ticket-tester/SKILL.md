@@ -94,7 +94,7 @@ Read `references/checks-and-proofs.md` §2 to §4 before step 16, and `shared/ac
 
 ## Progress line
 
-Contract §6: at the scope line, every gate and every phase end ([R-PROG-01]).
+Contract §6, at the points and once per message as §6 says ([R-PROG-01]).
 
 ## Exits
 
