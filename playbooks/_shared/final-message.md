@@ -1,6 +1,6 @@
 # Final message
 
-Read when: writing a message that hands control back to the owner: the summary of a sheet, a stop, an escalation or the final message at Finish (run-contract §7). Every playbook writes its message from this template.
+Read when: writing a message that hands control back to the owner: the summary of a sheet, a stop, an escalation or the final message at Finish (run-contract §7, in `shared/sheets.md`: read that file first when this session has not). Every playbook writes its message from this template.
 
 Write it to `<run>/final-message.md` (a summary printed at a gate: `<run>/message-<gate id>.md`), in the owner's language, then run the label check of run-contract §7 on it and print it only at exit 0. Record the check as `E-<gate or step id>-labels`.
 
@@ -31,7 +31,7 @@ Choices (answer by number; the sheet's numbers; the recommended answer is marked
 
 ## Rules
 
-- **Headline**: the first line states the outcome (`done`, `partial`, `abandoned`, or the gate the run waits at) and what left the machine, from the newest `E-<gate id>-outward` line (run-contract §5). It ends with its label like any fact line.
+- **Headline**: the first line states the outcome (`done`, `partial`, `abandoned`, or the gate the run waits at) and what left the machine, from the newest `E-<gate id>-outward` line (run-contract §5a). It ends with its label like any fact line.
 - **Item numbers**: a message that relays a sheet keeps the sheet's numbers (`2A`, `3C`, `6.1`); a message at Finish uses the numbers of `report.md` Next.
 - **Choices end it**: nothing follows the last choice. A dry-run or stop note, the recommended answer string and any pointer go above the choices, each with its label when it states something.
 - **Numbered lines are choices**: a fact is written as a bullet, never on a numbered line, because the label check reads a numbered line as a choice.

@@ -50,7 +50,7 @@ Written in English by the session that runs the playbook. A playbook's own closi
 
 `G-LEARN · evidence · pass: the ledger holds at most 3 learning candidates, or one learning line "nothing worth keeping: <reason>" with destination none, and every gate fail, exit and deviation of this run as a playbook-feedback learning line · on fail: complete it · record: E-G-LEARN`
 
-- Each candidate goes where [R-LEARN-01] says (`destination: project` or `promotion`), written as run-contract §10 (Write back) describes; under an evaluation override (run-contract §4) both go to `<run>/learning-inbox.md`, and the gate cites that file.
+- Each candidate goes where [R-LEARN-01] says (`destination: project` or `promotion`), written as run-contract §10 (Write back, `shared/knowledge.md`) describes; under an evaluation override (run-contract §4) both go to `<run>/learning-inbox.md`, and the gate cites that file.
 - Playbook feedback (`destination: playbook-feedback`) does not count toward the 3: it is how the next version of the playbook gets written. Name the step, what happened and the proposed change.
 
 ## 5. Close the run
@@ -60,4 +60,4 @@ Right after G-LEARN, and on every exit that ends the run: set `status:`, set `ne
 - `partial`: a DoD item is unmet, or an exit fired (`X-DEP`, `X-BUDGET`, a handoff, and the rest of `shared/exceptions.md`).
 - `abandoned`: the owner stopped it.
 
-Then append `E-Finish-outward` (run-contract §5, Outward count), write the final message from `shared/final-message.md` (outcome, the claims that matter, each with its label and every count as the sheet or report states it, and the numbered choices of `report.md` Next, which end it), run the label check on it (run-contract §7) and print it.
+Then append `E-Finish-outward` (run-contract §5a, Outward count), write the final message from `shared/final-message.md` (outcome, the claims that matter, each with its label and every count as the sheet or report states it, and the numbered choices of `report.md` Next, which end it), run the label check on it (run-contract §7) and print it.
