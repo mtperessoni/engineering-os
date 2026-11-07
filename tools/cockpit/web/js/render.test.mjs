@@ -159,6 +159,24 @@ test('Now by topic and by state, with a pinned topic, a seen mark and the ended 
   S.nowBy = 'topic'; S.pins = new Set(); S.seenMarks = new Set();
 });
 
+test('done is done: Now and the rail count only the sessions that wait for you; one that only reported is apart', T, async () => {
+  const base = P.sessions.find((x) => x.live);
+  const at = new Date(Date.now() - 5 * 60000).toISOString();
+  const idle = (id, name, waits, kind) => ({ ...base, id, name, title: name, status: 'idle', status_since: at, waits,
+    ask: { kind, questions: kind === 'report' ? [] : ['Posso seguir?'], options: [], summary: `${name} said` }, asking: [] });
+  const snapX = { ...P, sessions: [...P.sessions.filter((x) => !x.live), idle('w-1', 'ASKS-ONE', true, 'question'), idle('d-1', 'DONE-ONE', false, 'report')] };
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set() });
+  S.nowBy = 'state';
+  const now = check('now by state, done is done', await route('#/'));
+  const needs = now.slice(now.indexOf('id="needs"'), now.indexOf('Finished since you last looked'));
+  assert.match(needs, /ASKS-ONE/, 'the session that asks waits for you');
+  assert.doesNotMatch(needs, /DONE-ONE/, 'the one that only reported does not (its fold is closed)');
+  assert.match(needs, /1 session finished its turn, nothing asked/);
+  const badge = /title="waiting for you">(\d+)</.exec(String(rail('#/').nav));
+  assert.equal(Number(badge?.[1]), snapX.runs.filter((r) => r.waiting).length + 1);
+  S.nowBy = 'topic'; S.snap = P;
+});
+
 test('the project page shows where its work stands; its charts are on its Analytics page', T, async () => {
   Object.assign(S, { snap: P, version: P.version, details: true, page: {}, ana: null });
   const proj = check('project page', await route('#/p/a'));

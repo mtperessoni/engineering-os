@@ -343,6 +343,33 @@ test('plan 018: a live session is closed by its own note filed under another sub
   assert.deepEqual(x.closed, { result: 'ok', ts: iso(52), title: 'Elsewhere' });
 });
 
+test('done is done: a live idle session waits for the owner only when it asks; its done task is finished', T, () => {
+  const { opts } = fixture();
+  const cwd = 'C:\\work\\fe';
+  const live = (id, pid, n, text) => {
+    const h = (o) => JSON.stringify({ sessionId: id, cwd, gitBranch: `fix/ABC-${n}-x`, ...o });
+    write(opts.projectsDir, { [`${transcriptSlug(cwd)}/${id}.jsonl`]: [
+      h({ type: 'user', origin: { kind: 'human' }, timestamp: iso(60), message: { role: 'user', content: `do ABC-${n}` } }),
+      h({ type: 'assistant', timestamp: iso(50), message: { id: `m${n}`, content: [{ type: 'text', text }], usage: { output_tokens: 1 } } }),
+    ].join('\n') + '\n' });
+    write(opts.sessionsDir, { [`${pid}.json`]: JSON.stringify({ pid, sessionId: id, cwd, startedAt: NOW - 61 * 60000, status: 'idle', updatedAt: NOW - 50 * 60000, statusUpdatedAt: NOW - 50 * 60000, name: `fe-${n}`, kind: 'interactive' }) });
+  };
+  const done = 'kkkkkkkk-0000-0000-0000-000000000081', asks = 'kkkkkkkk-0000-0000-0000-000000000082';
+  live(done, 801, 81, 'Done and committed.');
+  live(asks, 802, 82, 'Committed. Should I also push it to the remote?');
+  const s0 = buildSnapshot({ ...opts, isAlive: (pid) => pid === 801 || pid === 802 || opts.isAlive(pid) });
+  const subjectOf = (id) => s0.sessions.find((r) => r.id === id).subject;
+  write(opts.vault, { [`projects/a/tickets/${subjectOf(done)}/logs/notes.yaml`]: `- {ts: "${iso(52)}", result: ok, session: ${done}, title: "Done"}\n` });
+  const s = buildSnapshot({ ...opts, isAlive: (pid) => pid === 801 || pid === 802 || opts.isAlive(pid) });
+  const x = (id) => s.sessions.find((r) => r.id === id);
+  assert.deepEqual([x(done).waits, x(asks).waits], [false, true]);
+  const row = s.subjects.find((r) => r.subject === subjectOf(done));
+  assert.deepEqual([row.outcome.value, row.state.column], ['done', 'finished']);
+  // Idle 50 min, past waitMin: only the session that asks raises "has waited for your reply".
+  const waited = [...s.alerts, ...s.alerts_resolved, ...s.alerts_quality].filter((a) => a.id === 'ALR-WAITING').map((a) => a.session);
+  assert.deepEqual([waited.includes(done), waited.includes(asks)], [false, true]);
+});
+
 test('redesign: a ticket is titled by its intake, else the tracker, else its key; sessions that only mentioned it stay apart', T, () => {
   const { vault, opts } = fixture();
   const k = (key, confirmed, weight) => ({ key, confirmed, weight });

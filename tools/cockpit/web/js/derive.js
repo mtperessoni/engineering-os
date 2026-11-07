@@ -45,7 +45,7 @@ export function sessionAsks(s, n = 200) {
   if (a.kind === 'question') return `Asks you: ${cut(a.questions.join(' · '), n)}`;
   if (a.kind === 'decision') return `Wants your decision${a.options.length ? ` on ${a.options.length} items` : ''}${a.questions.length ? `: ${
     cut(a.questions.at(-1), n)}` : ''}`;
-  return `Finished, waiting for your next instruction${a.summary ? `: ${cut(a.summary, n)}` : ''}`;
+  return `${waitsForYou(s) ? 'Finished, waiting for your next instruction' : 'Finished its turn'}${a.summary ? `: ${cut(a.summary, n)}` : ''}`;
 }
 export const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
@@ -95,12 +95,15 @@ export const subjectTitle = (row) => {
 export const folderName = (cwd) => String(cwd ?? '').split(/[\\/]/).filter(Boolean).at(-1) ?? '';
 export const sessionState = (s) => (s.live ? (s.status === 'idle' && minsSince(s.status_since) > (S.snap?.limits?.dormantHours ?? 12) * 60 ? 'dormant'
   : s.status) : 'ended');
+/** It waits for the owner now: the model's `waits` (progress.mjs sessionWaits: it asks, its run waits at a gate, or its
+ *  slice stopped partly done). An idle session that only reported does not; an older snapshot falls back to idle. */
+export const waitsForYou = (s) => (typeof s.waits === 'boolean' ? s.waits : sessionState(s) === 'idle');
 
 /** One sentence for what a session is doing. */
 export function sessionSays(s) {
   const st = sessionState(s);
   if (st === 'busy') return s.activity?.now ? `Working: ${toolText(s.activity.now.tool)} for ${secs(s.activity.now.since)}` : 'Working: thinking';
-  if (st === 'idle') return `Finished its turn ${ago(s.status_since)}, waiting for your reply`;
+  if (st === 'idle') return `Finished its turn ${ago(s.status_since)}${waitsForYou(s) ? ', waiting for your reply' : ', nothing asked of you'}`;
   if (st === 'dormant') return `Asleep, idle for ${dur(minsSince(s.status_since))}`;
   return `Finished ${ago(s.ended ?? s.last)}`;
 }
@@ -138,7 +141,7 @@ export function laneOfRow(row) {
   const ss = sessionsOf(row);
   if (ss.some((x) => x.status === 'busy')) return 'working';
   const run = runsOf(row).at(-1);
-  if (run?.waiting || ss.some((x) => sessionState(x) === 'idle')) return 'needs';
+  if (run?.waiting || ss.some((x) => sessionState(x) === 'idle' && waitsForYou(x))) return 'needs';
   return minsSince(row.last) < 14 * 1440 ? 'stalled' : 'older';
 }
 
@@ -148,7 +151,7 @@ export function rowSays(row) {
   if (busy) return `${sesName(busy)}: ${sessionSays(busy).replace(/^Working: /, '')}`;
   const run = taskRuns(row).at(-1);
   if (run && !run.legacy && !['done', 'partial', 'abandoned'].includes(run.status)) return `${pbName(run.playbook)} · ${runSays(run)}`;
-  const idle = ss.find((x) => sessionState(x) === 'idle');
+  const idle = ss.find((x) => sessionState(x) === 'idle' && waitsForYou(x));
   if (idle) return `${sesName(idle)} waits for your reply (${dur(minsSince(idle.status_since))})`;
   const headline = lastHeadline(row);
   if (headline) return `Last: ${headline}`;

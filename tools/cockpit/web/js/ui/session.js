@@ -3,7 +3,7 @@ import { dur, plural, tok } from '../../../shared/format.mjs';
 import { dayOf, ms } from '../../../shared/time.mjs';
 import { ring, spark } from '../charts/bars.js';
 import { ago, minsSince } from '../clock.js';
-import { projName, sesName, sessionAsks, sessionRun, sessionSays, sessionState, subjectTitle, termName } from '../derive.js';
+import { projName, sesName, sessionAsks, sessionRun, sessionSays, sessionState, subjectTitle, termName, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
 import { md } from '../markdown.js';
 import { S } from '../state.js';
@@ -50,7 +50,7 @@ export function ranChips(r) {
 /** The ticket's status in one sentence, from the sessions that worked on it and its run: what to do next. */
 export function statusCard(row, run, sessions) {
   const busy = sessions.find((x) => x.status === 'busy');
-  const idle = sessions.filter((x) => sessionState(x) === 'idle');
+  const idle = sessions.filter((x) => sessionState(x) === 'idle' && waitsForYou(x));
   let cls = 'quiet', head, body = '', action = '';
   if (run?.waiting) {
     cls = 'wait';

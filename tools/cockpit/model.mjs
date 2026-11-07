@@ -10,7 +10,7 @@ import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { loadProjects } from '../which-lite.mjs';
 import { alertsOf } from './alerts.mjs';
 import { LIMITS } from './limits.mjs';
-import { PROGRESS, alertLifecycle, aliasOf, closingOf, noteOf, sessionMilestones, sessionStory, taskMilestones, taskState } from './progress.mjs';
+import { PROGRESS, alertLifecycle, aliasOf, closingOf, noteOf, sessionMilestones, sessionStory, sessionWaits, taskMilestones, taskState } from './progress.mjs';
 import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
 import { dayOf, ms } from './shared/time.mjs';
 import { CLOSED, WAITING } from './shared/vocab.mjs';
@@ -193,6 +193,8 @@ export function buildSnapshot(opts) {
   // (a session filed under one subject may note its work under another).
   const stamped = [...notes.values()].flat().filter((n) => n.session);
   for (const s of sessions) s.closed = s.live ? closingOf(s, stamped) : null;
+  // Whether it waits for the owner (sessionWaits): it asks or its run waits; its task's partial outcome is added below.
+  for (const s of sessions) s.waits = sessionWaits(s, { runs, now });
   const tasks = new Map();
   const dirOf = new Map(subjectDirs(vault).map((d) => [`${d.project}/${d.subject}`, d.dir]));
   for (const row of subjects.values()) {
@@ -205,6 +207,7 @@ export function buildSnapshot(opts) {
     const st = taskState({ runs: rs, notes: ns, tracker, sessions: ss, now });
     row.state = { activity: st.activity, column: st.column, last: st.last };
     row.outcome = st.outcome;
+    for (const s of ss) if (s.relation !== 'mentioned') s.waits ||= sessionWaits(s, { runs: rs, outcome: st.outcome, now });
     row.bug = bug;
     row.tracker_status = tracker?.status ?? null;
     row.milestones = taskMilestones({ runs: rs, sessions: ss, outcome: st.outcome, subject: row.subject, bug });
