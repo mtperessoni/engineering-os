@@ -1,0 +1,162 @@
+// Tests for tools/prd/build.mjs (offline; every fixture is a temp folder removed after the run).
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { renderMarkdown, collectRules, parseOwnerRules, build } from './build.mjs';
+
+const T = { timeout: 30000 };
+const SCRIPT = path.join(import.meta.dirname, 'build.mjs');
+const made = [];
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const tmp = () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-prd-'));
+  made.push(d);
+  return d;
+};
+const write = (root, files) => {
+  for (const [rel, text] of Object.entries(files)) {
+    const f = path.join(root, rel);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, text);
+  }
+};
+
+const RULES_MD = [
+  '# Reproduce',
+  '',
+  '> Load this when you change how a reproduction is judged.',
+  '',
+  '| ID | Rule | Why | Implemented in |',
+  '|---|---|---|---|',
+  '| BUG-P1-01 | The test fails at the base for the reported reason. | A red for another reason proves nothing. | SKILL step 9 |',
+  '| BUG-P1-02 | Nothing tracked changes before G2 [R-SCOPE-01]. | The owner decides first. | SKILL S0 |',
+  '',
+].join('\n');
+
+test('renders headings, paragraphs, nested lists, code and escapes HTML', T, () => {
+  const md = '# Title\n\nSome *text* with **bold**, `a<b>` and <tag>.\n\n- one\n  - nested\n- two\n\n1. first\n2. second\n\n```text\n<raw> & more\n```\n';
+  const { html, title } = renderMarkdown(md);
+  assert.equal(title, 'Title');
+  assert.match(html, /<h1[^>]*>Title<\/h1>/);
+  assert.match(html, /<em>text<\/em>/);
+  assert.match(html, /<strong>bold<\/strong>/);
+  assert.match(html, /<code>a&lt;b&gt;<\/code>/);
+  assert.match(html, /&lt;tag&gt;/);
+  assert.match(html, /<ul>\s*<li>one\s*<ul>\s*<li>nested<\/li>\s*<\/ul>\s*<\/li>\s*<li>two<\/li>\s*<\/ul>/);
+  assert.match(html, /<ol>\s*<li>first<\/li>\s*<li>second<\/li>\s*<\/ol>/);
+  assert.match(html, /<pre><code>&lt;raw&gt; &amp; more\n?<\/code><\/pre>/);
+});
+
+test('a rule table becomes rule cards with anchors, and its rules are collected', T, () => {
+  const { html, rules } = renderMarkdown(RULES_MD);
+  assert.match(html, /<article class="rule" id="BUG-P1-01"/);
+  assert.match(html, /The test fails at the base for the reported reason\./);
+  assert.match(html, /class="why"[^>]*>.*A red for another reason proves nothing\./s);
+  assert.match(html, /class="impl"[^>]*>SKILL step 9/);
+  assert.deepEqual(rules.map((r) => r.id), ['BUG-P1-01', 'BUG-P1-02']);
+  assert.equal(rules[0].why, 'A red for another reason proves nothing.');
+  assert.deepEqual(collectRules(RULES_MD).map((r) => r.id), ['BUG-P1-01', 'BUG-P1-02']);
+});
+
+test('the load-when quote becomes a callout', T, () => {
+  const { html } = renderMarkdown(RULES_MD);
+  assert.match(html, /<aside class="load-when">/);
+});
+
+test('a gate table becomes gate cards with a badge per type', T, () => {
+  const md = '| Gate | Type | Passes when | On fail |\n|---|---|---|---|\n| G2 | human | the owner answers items 1 to 3 | the run waits |\n| G1 | evidence | the test is red | reproduction sheet |\n';
+  const { html } = renderMarkdown(md);
+  assert.match(html, /<article class="gate gate-human" id="gate-G2"/);
+  assert.match(html, /<span class="badge badge-human">human<\/span>/);
+  assert.match(html, /<article class="gate gate-evidence" id="gate-G1"/);
+});
+
+test('a phase map becomes a flow strip with gate badges and links', T, () => {
+  const md = '| Phase | What it produces | Gate | Detail |\n|---|---|---|---|\n| P1 Reproduce | a red test | G1 (evidence) | [P1](phases/1-reproduce.md) |\n| P3 Map the fixes | the go-ahead sheet | G2 (human) | [P3](phases/3-map-fixes.md) |\n| P4 Fix | the fix | none | [P4](phases/4-fix.md) |\n';
+  const { html } = renderMarkdown(md);
+  assert.match(html, /<ol class="flow">/);
+  assert.match(html, /<a class="step" href="phases\/1-reproduce\.html">/);
+  assert.match(html, /<span class="badge badge-human">G2<\/span>/);
+  assert.match(html, /<span class="badge badge-evidence">G1<\/span>/);
+  assert.doesNotMatch(html, /badge[^"]*">none</);
+});
+
+test('relative .md links become .html links; external links stay', T, () => {
+  const { html, links } = renderMarkdown('[a](routing.md#x) [b](../_shared/gates.md) [c](https://example.com/a.md)');
+  assert.match(html, /href="routing\.html#x"/);
+  assert.match(html, /href="\.\.\/_shared\/gates\.html"/);
+  assert.match(html, /href="https:\/\/example\.com\/a\.md"/);
+  assert.deepEqual(links, ['routing.md', '../_shared/gates.md']);
+});
+
+test('owner rule IDs become chips with their text as tooltip', T, () => {
+  const owner = parseOwnerRules('R-SCOPE-01: Before the first edit, get the yes.\nR-OUT-01: No push.\n');
+  assert.equal(owner.get('R-OUT-01'), 'No push.');
+  const { html } = renderMarkdown('See [R-SCOPE-01] and R-OUT-01.', { ownerRules: owner });
+  assert.match(html, /<abbr class="owner-rule" title="Before the first edit, get the yes\.">R-SCOPE-01<\/abbr>/);
+  assert.match(html, /<abbr class="owner-rule" title="No push\.">R-OUT-01<\/abbr>/);
+});
+
+test('PRD rule references link to their page; unknown references are reported', T, () => {
+  const ruleIndex = new Map([['BUG-P1-01', 'bug-resolution/phases/1-reproduce.html']]);
+  const { html, refs } = renderMarkdown('Follows BUG-P1-01 and BUG-P9-99.', { ruleIndex, pageHref: 'bug-resolution/cases.html' });
+  assert.match(html, /<a class="rule-ref" href="phases\/1-reproduce\.html#BUG-P1-01">BUG-P1-01<\/a>/);
+  assert.deepEqual(refs, ['BUG-P1-01', 'BUG-P9-99']);
+});
+
+test('build writes a page per file, the rules page and the assets', T, () => {
+  const src = tmp();
+  const out = tmp();
+  write(src, {
+    'INDEX.md': '# PRDs\n\n> Load this when you start.\n\n[Bug](bug-resolution/README.md)\n',
+    'bug-resolution/README.md': '# bug-resolution\n\n> Load this when you want the overview.\n\nSee BUG-P1-01.\n',
+    'bug-resolution/phases/1-reproduce.md': RULES_MD,
+  });
+  const r = build({ src, out, ownerRulesText: 'R-SCOPE-01: Get the yes.\n' });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.pages, 3);
+  assert.equal(r.rules, 2);
+  for (const f of ['index.html', 'rules.html', 'bug-resolution/README.html', 'bug-resolution/phases/1-reproduce.html', 'assets/prd.css', 'assets/prd.js']) {
+    assert.ok(fs.existsSync(path.join(out, f)), f);
+  }
+  const page = fs.readFileSync(path.join(out, 'bug-resolution/phases/1-reproduce.html'), 'utf8');
+  assert.match(page, /href="\.\.\/\.\.\/assets\/prd\.css"/);
+  assert.match(page, /<nav class="sidebar"/);
+  assert.match(page, /title="Get the yes\."/);
+  const rules = fs.readFileSync(path.join(out, 'rules.html'), 'utf8');
+  assert.match(rules, /BUG-P1-02/);
+  assert.match(rules, /bug-resolution\/phases\/1-reproduce\.html#BUG-P1-02/);
+});
+
+test('build reports duplicate IDs, incomplete rows, unknown references and broken links', T, () => {
+  const src = tmp();
+  write(src, {
+    'INDEX.md': '# PRDs\n\n[gone](missing.md)\n',
+    'a.md': RULES_MD,
+    'b.md': '# B\n\n| ID | Rule | Why | Implemented in |\n|---|---|---|---|\n| BUG-P1-01 | Again. | Twice. | here |\n| BUG-P2-01 | No why. |  | here |\n\nSee BUG-P7-07.\n',
+  });
+  const r = build({ src, out: null, ownerRulesText: '' });
+  const text = r.errors.join('\n');
+  assert.match(text, /duplicate rule ID BUG-P1-01/);
+  assert.match(text, /BUG-P2-01.*empty cell/);
+  assert.match(text, /unknown rule reference BUG-P7-07/);
+  assert.match(text, /broken link missing\.md/);
+});
+
+test('CLI --check exits 1 on errors and 0 on a clean tree, writing nothing', T, () => {
+  const bad = tmp();
+  write(bad, { 'INDEX.md': '# X\n\n[gone](nope.md)\n' });
+  const r1 = spawnSync(process.execPath, [SCRIPT, '--src', bad, '--check'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r1.status, 1, r1.stdout + r1.stderr);
+  const good = tmp();
+  write(good, { 'INDEX.md': '# X\n\nfine\n' });
+  const out = path.join(tmp(), 'site');
+  const r2 = spawnSync(process.execPath, [SCRIPT, '--src', good, '--out', out, '--check'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+  assert.equal(fs.existsSync(out), false);
+  const r3 = spawnSync(process.execPath, [SCRIPT, '--bogus'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r3.status, 2);
+});

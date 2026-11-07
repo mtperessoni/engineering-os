@@ -21,6 +21,7 @@
 | check why a decision was made | [decisions/INDEX.md](decisions/INDEX.md) |
 | write a skill, playbook, eval or knowledge entry | [standards/INDEX.md](standards/INDEX.md) |
 | see the first playbooks (bug, feature, review, security) | [designs/INDEX.md](designs/INDEX.md) |
+| know what a shipped playbook does, how and why, rule by rule, before changing it | [prd/INDEX.md](prd/INDEX.md) |
 | know what to build first and how long it takes | [roadmap/INDEX.md](roadmap/INDEX.md) |
 | see the decisions the plan's evaluation rounds produced | [decisions/ADR-0012-plan-decisions.md](decisions/ADR-0012-plan-decisions.md) (the round records are archived in Vault `os-plan/evals/`) |
 | see the current Phase 0 plan, its slice log and the plan audit | [../changes/001-phase-0/plan.md](../changes/001-phase-0/plan.md) · [audit](../changes/001-phase-0/audit.md) |
