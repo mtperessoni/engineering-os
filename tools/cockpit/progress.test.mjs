@@ -69,6 +69,39 @@ test('outcome: a session that worked on the task after its outcome reopens it, k
   assert.equal(o.reopened, true);
 });
 
+test('plan 017 D1: the same session committing well after its closing note reopens the task', T, () => {
+  // Plan 012: a partial note after slice 1, then slices 2-4 committed by the same, still running, session.
+  const s = ses({ live: true, status: 'busy', started: iso(400), last: iso(1), commits: [commit(300), commit(120), commit(60)] });
+  const o = taskOutcome({ runs: [], notes: [{ ts: iso(301), result: 'partial' }], sessions: [s], now: NOW });
+  assert.deepEqual([o.value, o.closed, o.reopened, o.previous.value], ['open', false, true, 'partial']);
+  const m = taskMilestones({ sessions: [s], outcome: o });
+  assert.equal(m.events.some((e) => e.key === 'closed'), false);
+});
+
+test('plan 017 D1: the commit that follows its own note, and an idle session after it, keep the task closed', T, () => {
+  const s = ses({ live: true, status: 'idle', status_since: iso(28), started: iso(200), last: iso(28), commits: [commit(100), commit(30)] });
+  const o = taskOutcome({ runs: [], notes: [{ ts: iso(31), result: 'ok' }], sessions: [s], now: NOW });
+  assert.deepEqual([o.value, o.closed], ['done', true]);
+  // A partial note with nothing after it is truthfully partly done (plan 017 D2).
+  const p = taskOutcome({ runs: [], notes: [{ ts: iso(31), result: 'partial' }], sessions: [{ ...s, commits: [commit(100)] }], now: NOW });
+  assert.deepEqual([p.value, p.closed], ['partial', true]);
+  // A done note says nothing is left: a later commit of its session is a follow-up or housekeeping (plan 013's session
+  // committed an unrelated PRD 40 min after its "ok" note), not the task going on.
+  const d = taskOutcome({ runs: [], notes: [{ ts: iso(100), result: 'ok' }], sessions: [{ ...s, commits: [commit(120), commit(30)] }], now: NOW });
+  assert.deepEqual([d.value, d.closed], ['done', true]);
+});
+
+test('plan 017 D3: the stepper names a reached close by its outcome, and keeps "Done" as the goal', T, () => {
+  const s = ses({ started: iso(200), last: iso(40), commits: [commit(100)] });
+  const label = (result) => {
+    const o = taskOutcome({ runs: [], notes: [{ ts: iso(35), result }], sessions: [s], now: NOW });
+    return taskMilestones({ sessions: [s], outcome: o }).stepper.find((x) => x.key === 'closed').label;
+  };
+  assert.deepEqual(['ok', 'partial', 'fail', 'abandoned'].map(label), ['Done', 'Partly done', 'Failed', 'Abandoned']);
+  const open = taskMilestones({ sessions: [ses({ live: true, commits: [commit(100)] })], outcome: null }).stepper.find((x) => x.key === 'closed');
+  assert.deepEqual([open.label, open.reached], ['Done', false]);
+});
+
 test('outcome: a session that only mentioned the task neither reopens nor delivers it', T, () => {
   const o = taskOutcome({ runs: [], notes: [{ ts: iso(300), result: 'ok' }], sessions: [ses({ started: iso(100), relation: 'mentioned', commits: [commit(90)] })], now: NOW });
   assert.equal(o.value, 'done');
