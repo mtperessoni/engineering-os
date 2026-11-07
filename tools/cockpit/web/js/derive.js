@@ -1,4 +1,5 @@
 // Page rules and sentences over the snapshot: what a session or a subject is doing, in words. No DOM.
+import { html } from './html.js';
 import { cut, dur, plural } from '../../shared/format.mjs';
 import { ms } from '../../shared/time.mjs';
 import { PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
@@ -7,7 +8,8 @@ import { S } from './state.js';
 import { link } from './ui/parts.js';
 
 // A project by its real name (project.yaml `name`, read from the Vault at run time); its id is the short badge.
-export const projName = (id) => S.snap?.projects?.find((p) => p.id === id)?.name ?? (id === '_unregistered' ? 'No project' : id === '_ambiguous' ? 'Ambiguous project' : id);
+export const projName = (id) => S.snap?.projects?.find((p) => p.id === id)?.name ?? (id === '_unregistered' ? 'No project' : id === '_ambiguous'
+  ? 'Ambiguous project' : id);
 
 /** "fe · shop-client": a run's repository key with the name of its remote. */
 export const repoName = (project, key) => { const r = S.snap?.projects?.find((p) => p.id === project)?.repos?.find((x) => x.key === key); return r && r.name !== key ? `${key} · ${r.name}` : key; };
@@ -21,7 +23,8 @@ export function sessionRun(s) {
   const l = [...(s.runs ?? [])].sort((a, b) => (a.link === 'confirmed' ? -1 : 1) - (b.link === 'confirmed' ? -1 : 1))[0];
   const r = l && S.snap.runs.find((x) => x.id === l.run);
   if (!r) return null;
-  return { run: r, link: l.link, text: `${pbName(r.playbook) || 'run'} ${/-(r\d+)$/.exec(r.folder)?.[1] ?? ''}${currentLane(r) ? ` · ${currentLane(r).title}` : ''}` };
+  return { run: r, link: l.link, text: html`${pbName(r.playbook) || 'run'} ${/-(r\d+)$/.exec(r.folder)?.[1] ?? ''}${currentLane(r) ? html` · ${
+    currentLane(r).title}` : ''}` };
 }
 
 /** What an idle session wants from the owner: its open question, else the start of its last message. */
@@ -30,7 +33,8 @@ export function sessionAsks(s, n = 200) {
   const a = s.ask;
   if (!a) return s.asking?.length ? `Asks you: ${cut(s.asking.join(' · '), n)}` : '';
   if (a.kind === 'question') return `Asks you: ${cut(a.questions.join(' · '), n)}`;
-  if (a.kind === 'decision') return `Wants your decision${a.options.length ? ` on ${a.options.length} items` : ''}${a.questions.length ? `: ${cut(a.questions.at(-1), n)}` : ''}`;
+  if (a.kind === 'decision') return `Wants your decision${a.options.length ? ` on ${a.options.length} items` : ''}${a.questions.length ? `: ${
+    cut(a.questions.at(-1), n)}` : ''}`;
   return `Finished, waiting for your next instruction${a.summary ? `: ${cut(a.summary, n)}` : ''}`;
 }
 export const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -41,7 +45,7 @@ export function storyOf(x) {
   if (!r) return '';
   const done = [...new Set(r.skills.filter((k) => k.ok && SKILL_VERB[k.name]).map((k) => SKILL_VERB[k.name]))];
   if (r.prs && !done.includes('PR opened')) done.push('PR opened');
-  if (r.commits) done.push(`${plural(r.commits, 'commit')}${r.pushes ? ' pushed' : ' (not pushed)'}`);
+  if (r.commits) done.push(html`${plural(r.commits, 'commit')}${r.pushes ? ' pushed' : ' (not pushed)'}`);
   const failed = r.skills.filter((k) => k.error && SKILL_VERB[k.name]).map((k) => SKILL_VERB[k.name]);
   const n = r.checks.green + r.checks.red;
   const tests = n ? `Tests ${r.checks.last === 'red' ? 'failing' : 'passing'} at the end${r.checks.red ? ` (${r.checks.green} of ${n} runs green)` : ''}.` : '';
@@ -55,10 +59,13 @@ export function storyOf(x) {
 }
 
 /** A task's rows: the ticket and the branch subjects that name it (plan 013 D1); its sessions, runs and totals over all. */
-export const taskRows = (row) => [row, ...(row.aliases ?? []).map((a) => S.snap.subjects.find((x) => x.project === row.project && x.subject === a)).filter(Boolean)];
+export const taskRows = (row) => [row,
+  ...(row.aliases ?? []).map((a) => S.snap.subjects.find((x) => x.project === row.project && x.subject === a)).filter(Boolean)];
 export const taskSessions = (row) => { const keys = new Set(taskRows(row).map((r) => r.subject)); return S.snap.sessions.filter((x) => x.project === row.project && keys.has(x.subject) && x.relation !== 'mentioned'); };
 export const taskRuns = (row) => taskRows(row).flatMap(runsOf);
-export const taskTotals = (row) => taskRows(row).reduce((t, r) => ({ live: t.live + r.live, sessions: t.sessions + r.sessions.length, commits: t.commits + r.commits, alerts: t.alerts + r.alerts, active: t.active + r.active_min, tokens: t.tokens + (r.tokens_split ? r.tokens_new : r.tokens), split: t.split && r.tokens_split }), { live: 0, sessions: 0, commits: 0, alerts: 0, active: 0, tokens: 0, split: true });
+export const taskTotals = (row) => taskRows(row).reduce((t, r) => ({ live: t.live + r.live, sessions: t.sessions + r.sessions.length,
+  commits: t.commits + r.commits, alerts: t.alerts + r.alerts, active: t.active + r.active_min, tokens: t.tokens + (r.tokens_split ? r.tokens_new : r.tokens),
+    split: t.split && r.tokens_split }), { live: 0, sessions: 0, commits: 0, alerts: 0, active: 0, tokens: 0, split: true });
 
 /** The newest session's headline, for a card. */
 export const lastHeadline = (row) => taskSessions(row).sort((a, b) => ms(b.started) - ms(a.started))[0]?.story?.headline ?? null;
@@ -76,7 +83,8 @@ export const subjectTitle = (row) => {
  * a session (PRD §10). A plain button, never inside a link, so the row link and the button stay separate controls.
  */
 export const folderName = (cwd) => String(cwd ?? '').split(/[\\/]/).filter(Boolean).at(-1) ?? '';
-export const sessionState = (s) => (s.live ? (s.status === 'idle' && minsSince(s.status_since) > (S.snap?.limits?.dormantHours ?? 12) * 60 ? 'dormant' : s.status) : 'ended');
+export const sessionState = (s) => (s.live ? (s.status === 'idle' && minsSince(s.status_since) > (S.snap?.limits?.dormantHours ?? 12) * 60 ? 'dormant'
+  : s.status) : 'ended');
 
 /** One sentence for what a session is doing. */
 export function sessionSays(s) {
@@ -92,12 +100,13 @@ export function runSays(r) {
   if (!r) return '';
   const phase = currentLane(r)?.title;
   if (r.legacy) return 'An old-format run (no ledger), shown as files only';
-  if (r.waiting) return `Waiting for your answer${r.waiting.sheet ? ` on ${r.waiting.sheet}` : ''} at ${r.waiting.gate ?? r.next} for ${dur(minsSince(r.waiting.since ?? r.updated))}`;
+  if (r.waiting) return `Waiting for your answer${r.waiting.sheet ? ` on ${r.waiting.sheet}` : ''} at ${r.waiting.gate ?? r.next} for ${
+    dur(minsSince(r.waiting.since ?? r.updated))}`;
   if (r.status === 'active') return `In progress${phase ? `: ${phase}` : ''}${r.next ? `, next step ${r.next}` : ''}`;
   if (r.status === 'blocked') return r.next ? `Blocked at ${r.next}` : 'Blocked';
   if (r.status === 'done') return `Done ${ago(r.updated)}`;
   if (r.status === 'partial') return `Ended partly done ${ago(r.updated)}`;
-  return `${STATUS[r.status]?.[2] ?? r.status} ${ago(r.updated)}`;
+  return html`${STATUS[r.status]?.[2] ?? r.status} ${ago(r.updated)}`;
 }
 
 export function currentLane(r) {

@@ -166,7 +166,7 @@ test('the page modules: web/ and shared/ files of a page type are served, nothin
   assert.match(mod.headers['content-security-policy'], /script-src 'self'/);
   assert.equal((await get('/web/js/html.js')).status, 200);
   assert.equal((await get('/web/js/main.js')).status, 200);
-  assert.match((await get('/web/app.css')).headers['content-type'], /^text\/css/);
+  assert.match((await get('/web/css/base.css')).headers['content-type'], /^text\/css/);
   for (const p of ['/app.js', '/app.css', '/shared/shared.test.mjs', '/web/js/html.test.mjs', '/shared/nope.mjs', '/shared/', '/web/', '/web/../model.mjs', '/web/%2e%2e/model.mjs', '/web/..%2fmodel.mjs', '/web/..%5cmodel.mjs', '/model.mjs', '/serve.mjs', '/web/js/html.js%00.css']) {
     const r = await get(p);
     assert.equal(r.status, 404, p);

@@ -1,7 +1,7 @@
 // Page shell: loads the snapshot, follows the live stream, routes, renders, and owns every DOM event.
 import { ago } from './clock.js';
 import { subjectTitle } from './derive.js';
-import { esc } from './html.js';
+import { html } from './html.js';
 import { S, store } from './state.js';
 import { href, openInVsCode } from './ui/parts.js';
 import { route } from './routes.js';
@@ -13,7 +13,8 @@ async function load() {
   try {
     const r = await fetch('/api/snapshot', { cache: 'no-store' });
     const s = await r.json();
-    if (!r.ok) { setLive(false, 'no snapshot'); $('#main').innerHTML = `<div class="notice">The server could not read the stores yet: ${esc(s.error ?? r.status)}</div>`; return; }
+    if (!r.ok) { setLive(false, 'no snapshot'); $('#main').innerHTML = html`<div class="notice">The server could not read the stores yet: ${
+      s.error ?? r.status}</div>`; return; }
     if (s.version !== S.version) { S.runs.clear(); S.sessions.clear(); }
     S.snap = s; S.version = s.version; S.loadedAt = Date.now();
     const ae = document.activeElement;
@@ -45,18 +46,20 @@ async function render() {
   $('#details').setAttribute('aria-pressed', String(S.details));
   const side = rail(location.hash || '#/');
   $('#rail').innerHTML = side.nav;
-  $('#q-list').innerHTML = side.options;
-  let html;
-  try { html = await route(location.hash); } catch (e) { html = `<div class="notice">This view failed to render: ${esc(e.message)}</div>`; }
+  $('#q-list').innerHTML = html`${side.options}`;
+  let markup;
+  try { markup = await route(location.hash); } catch (e) { markup = html`<div class="notice">This view failed to render: ${e.message}</div>`; }
   if (seq !== renderSeq) return;
-  if (S.snap.error) html = `<div class="notice" role="status">Showing the last good snapshot (${esc(ago(S.snap.generated))}): ${esc(S.snap.error)}</div>${html}`;
+  if (S.snap.error) markup = html`<div class="notice" role="status">Showing the last good snapshot (${ago(S.snap.generated)}): ${S.snap.error}</div>${markup}`;
   const y = window.scrollY;
-  $('#main').innerHTML = html;
+  $('#main').innerHTML = markup;
   window.scrollTo(0, y);
   $('#tip').hidden = true;
 }
-window.addEventListener('hashchange', () => { S.pickRun = null; S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }); });
-document.addEventListener('focusout', (e) => { if (S.pending && $('#main').contains(e.target)) setTimeout(() => { if (!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '')) render(); }, 0); });
+window.addEventListener('hashchange',
+  () => { S.pickRun = null; S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }); });
+document.addEventListener('focusout',
+  (e) => { if (S.pending && $('#main').contains(e.target)) setTimeout(() => { if (!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '')) render(); }, 0); });
 
 // Clicks: one entry per data-* attribute the markup carries (data-open-session → openSession), checked in this order.
 // An action returns true when the page must render again.
@@ -86,7 +89,8 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') closeDrawer(); });
+document.addEventListener('keydown',
+  (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') closeDrawer(); });
 $('#details').addEventListener('click', () => { S.details = !S.details; store.set('cockpit.details', S.details ? '1' : '0'); render(); });
 
 async function openFile(runId, rel) {
@@ -99,9 +103,12 @@ async function openFile(runId, rel) {
 function closeDrawer() { $('#drawer').hidden = true; if (S.pending) render(); }
 $('#drawer-close').addEventListener('click', closeDrawer);
 const tip = $('#tip');
-const showTip = (el, x, y) => { const [first, ...rest] = el.dataset.tip.split('\n'); tip.replaceChildren(); const b = document.createElement('strong'); b.textContent = first; tip.append(b); if (rest.length) tip.append(document.createTextNode(`\n${rest.join('\n')}`)); tip.hidden = false; const r = tip.getBoundingClientRect(); tip.style.left = `${Math.max(8, Math.min(window.innerWidth - r.width - 8, x + 14))}px`; tip.style.top = `${Math.max(8, y - r.height - 10)}px`; };
-document.addEventListener('pointermove', (e) => { const el = e.target.closest?.('[data-tip]'); if (el) showTip(el, e.clientX, e.clientY); else tip.hidden = true; });
-document.addEventListener('focusin', (e) => { const el = e.target.closest?.('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); showTip(el, r.left + r.width / 2, r.top); } });
+const showTip = (el, x, y) => { const [first,
+  ...rest] = el.dataset.tip.split('\n'); tip.replaceChildren(); const b = document.createElement('strong'); b.textContent = first; tip.append(b); if (rest.length) tip.append(document.createTextNode(`\n${rest.join('\n')}`)); tip.hidden = false; const r = tip.getBoundingClientRect(); tip.style.left = `${Math.max(8, Math.min(window.innerWidth - r.width - 8, x + 14))}px`; tip.style.top = `${Math.max(8, y - r.height - 10)}px`; };
+document.addEventListener('pointermove', (e) => { const el = e.target.closest?.('[data-tip]'); if (el) showTip(el, e.clientX,
+  e.clientY); else tip.hidden = true; });
+document.addEventListener('focusin', (e) => { const el = e.target.closest?.('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); showTip(el,
+  r.left + r.width / 2, r.top); } });
 
 $('#search').addEventListener('submit', (e) => {
   e.preventDefault();
