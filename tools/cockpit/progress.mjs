@@ -245,19 +245,26 @@ export function sessionMilestones(s, subject, { bug = false } = {}) {
   for (const k of s.skills ?? []) {
     // A project's own review skill (any name with "review") counts as a review; Core names no project's skills.
     const [m, text] = SKILL_MILESTONES[k?.name] ?? (/review/i.test(k?.name ?? '') ? ['reviewed', 'Code reviewed'] : []);
-    if (m && k.result === 'ok' && !seen.has(m) && m !== 'shipped') { seen.add(m); out.push(milestone(m, end ?? s.last, text, src)); }
+    if (m && k.result === 'ok' && !seen.has(m) && m !== 'shipped') { seen.add(m); out.push({ ...milestone(m, end ?? s.last, text, src), approx: true }); }
   }
   const prSkill = (s.skills ?? []).some((k) => k?.name === 'create-pr' && k.result === 'ok');
   if (s.prs || s.pushes || prSkill) {
     const prs = s.prs || (prSkill ? 1 : 0);
-    out.push(milestone('shipped', end ?? s.last, prs ? `${plural(prs, 'PR')} opened${s.pushes ? ' and pushed' : ''}` : 'Pushed', src));
+    // Timed by the session's end (no fact says when it pushed): `approx`, so it does not race a run for the current stage.
+    out.push({ ...milestone('shipped', end ?? s.last, prs ? `${plural(prs, 'PR')} opened${s.pushes ? ' and pushed' : ''}` : 'Pushed', src), approx: true });
   }
   return out;
 }
 
+/** Stages off a task's usual path, shown on its stepper only once reached: a bug is not groomed, other work has
+ *  nothing to reproduce or diagnose. */
+const OFF_PATH = { bug: new Set(['understood']), other: new Set(['reproduced', 'diagnosed']) };
+
 /** Every stage of a task in time order (runs and the sessions that worked on it; only the first `started`), `closed`
- *  from the outcome when no run closed it, and the stepper: each stage reached, the furthest one, and whether the
- *  latest test result is a regression. */
+ *  from the outcome when no run closed it, and the stepper: the task's whole path, each stage with its `state`. The
+ *  current stage is the one reached last in time, not the furthest: work that went back (a run re-diagnosing what a
+ *  session already pushed) stands where it is now. Before it a stage is done, or skipped when never recorded; after it,
+ *  todo, or earlier when it was reached before the work went back. `regressed` says the latest test result is red. */
 export function taskMilestones({ runs = [], sessions = [], outcome: out = null, subject = null, bug = false }) {
   const fromRuns = runs.flatMap(runMilestones);
   const fromSessions = worked(sessions).flatMap((s) => sessionMilestones(s, subject, { bug }));
@@ -271,12 +278,28 @@ export function taskMilestones({ runs = [], sessions = [], outcome: out = null, 
   }
   const reached = new Map();
   for (const m of events) if (!reached.has(m.key)) reached.set(m.key, m.ts);
-  const stepper = MILESTONES.filter((m) => m.key !== 'regressed' && (reached.has(m.key) || m.key === 'closed'))
+  const off = OFF_PATH[bug ? 'bug' : 'other'];
+  const path = MILESTONES.filter((m) => m.key !== 'regressed' && (reached.has(m.key) || !off.has(m.key)));
+  // The current stage: a reached close; else the stage of the latest timed event, where a stage timed only by its
+  // session's end (`approx`) does not race an open run; else the furthest reached (review 1 #1, #2).
+  // Only the latest run speaks for the task, as in taskOutcome; a close that then waits for an answer still stands
+  // (review 2 #1, #2). The current step's time comes from the same timed events (review 2 #3).
+  const latestRun = runs.filter((r) => r && !r.legacy).sort((a, b) => ms(a.started) - ms(b.started)).at(-1);
+  const openRun = Boolean(latestRun) && !CLOSED_RUN.has(latestRun.status);
+  const timed = events.filter((m) => m.key !== 'regressed' && ORDER.has(m.key) && fin(ms(m.ts)) && !(openRun && m.approx));
+  const lastAt = new Map(timed.map((m) => [m.key, m.ts]));
+  const closedNow = out?.closed || (out?.value === 'waiting' && out.previous?.closed);
+  const current = closedNow && reached.has('closed') ? 'closed' : timed.at(-1)?.key ?? path.filter((m) => reached.has(m.key)).at(-1)?.key ?? null;
+  const at = path.findIndex((m) => m.key === current);
+  const stateOf = (i, hit) => (i === at ? 'current' : i < at ? (hit ? 'done' : 'skipped') : hit ? 'earlier' : 'todo');
+  const stepper = path.map((m, i) => ({
     // A reached close is named by its outcome (plan 017 D3); unreached, "Done" is the goal.
-    .map((m) => ({ key: m.key, label: m.key === 'closed' && reached.has(m.key) && word ? word : m.label, reached: reached.has(m.key), ts: reached.get(m.key) ?? null }));
-  const furthest = stepper.filter((x) => x.reached).at(-1);
+    key: m.key, label: m.key === 'closed' && reached.has(m.key) && word ? word : m.label, reached: reached.has(m.key),
+    // The current stage shows when it was reached last (reached again after the work went back); the others, first.
+    ts: (i === at ? lastAt.get(m.key) : null) ?? reached.get(m.key) ?? null, state: stateOf(i, reached.has(m.key)),
+  }));
   const tests = events.filter((m) => m.key === 'verified' || m.key === 'regressed');
-  return { events, stepper, current: furthest?.key ?? null, regressed: tests.at(-1)?.key === 'regressed' };
+  return { events, stepper, current, regressed: tests.at(-1)?.key === 'regressed' };
 }
 
 // --- story ------------------------------------------------------------------------------------------------------------

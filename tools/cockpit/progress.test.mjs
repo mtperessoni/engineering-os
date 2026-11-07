@@ -240,6 +240,75 @@ test('task milestones: merged in time order, the stepper marks the reached stage
   assert.equal(t.stepper.at(-1).reached, false);
 });
 
+const states = (t) => t.stepper.map((x) => `${x.key}:${x.state}`).join(' ');
+
+test('task stepper: the whole path of a bug, the latest stage is current, stages reached before the work went back are earlier', T, () => {
+  // A session implemented and pushed two days ago; a run then went back to reproduce, diagnose and plan, and waits at G2.
+  const t = taskMilestones({
+    runs: [run({ status: 'waiting-human', events: [
+      { ts: iso(290), kind: 'gate', id: 'G1', result: 'pass' },
+      { ts: iso(200), kind: 'step', id: 'S9', milestone: 'diagnosed', summary: 'Cause found' },
+      { ts: iso(190), kind: 'gate', id: 'G2', result: 'waiting' },
+    ] })],
+    sessions: [ses({ id: 's1', started: iso(3000), ended: iso(2970), last: iso(2970), checks: [check(2990, 1)], commits: [commit(2980)], pushes: 1 })],
+    outcome: { value: 'open', closed: false }, subject: 'ABC-1', bug: true,
+  });
+  assert.equal(t.current, 'planned');
+  assert.equal(states(t), 'started:done reproduced:done diagnosed:done planned:current approved:todo implemented:earlier verified:todo '
+    + 'reviewed:todo shipped:earlier closed:todo');
+});
+
+test('task stepper: a task that is no bug has no reproduce or diagnose stage; a stage before the current one never recorded is skipped', T, () => {
+  const t = taskMilestones({ sessions: [ses({ id: 's1', started: iso(300), last: iso(200), commits: [commit(210)] })], outcome: null, subject: 'ABC-1' });
+  assert.equal(states(t), 'started:done understood:skipped planned:skipped approved:skipped implemented:current verified:todo reviewed:todo '
+    + 'shipped:todo closed:todo');
+  // A stage off the usual path that was reached still shows (a feature reproduced as a bug).
+  const odd = taskMilestones({ sessions: [ses({ id: 's2', started: iso(300), last: iso(200), checks: [check(250, 1)], commits: [commit(210)] })], outcome: null, subject: 'ABC-1', bug: true });
+  assert.ok(odd.stepper.some((x) => x.key === 'reproduced' && x.state === 'done'));
+  assert.ok(!odd.stepper.some((x) => x.key === 'understood'));
+});
+
+test('task stepper (review 1 #1): a stage timed only by its session end does not outrun the run or the close', T, () => {
+  // The run pushed at G5 and closed; its host session ended after it, so its inferred `shipped` is timed later.
+  const closedRun = run({ status: 'done', updated: iso(100), events: [{ ts: iso(110), kind: 'gate', id: 'G5', result: 'pass' }] });
+  const host = ses({ id: 'h', started: iso(300), ended: iso(90), last: iso(90), pushes: 1 });
+  const done = taskMilestones({ runs: [closedRun], sessions: [host], outcome: { value: 'done', closed: true, success: true, confidence: 'confirmed', from: 'run', since: iso(100) }, subject: 'ABC-1', bug: true });
+  assert.equal(done.current, 'closed');
+  assert.equal(done.stepper.find((x) => x.key === 'shipped').state, 'done');
+  // A live session that pushed long ago keeps moving its `last`; its run is back at planning.
+  const live = ses({ id: 'l', live: true, status: 'busy', started: iso(3000), last: iso(1), commits: [commit(2980)], pushes: 1 });
+  const back = taskMilestones({ runs: [run({ events: [{ ts: iso(200), kind: 'step', milestone: 'diagnosed' }, { ts: iso(190), kind: 'gate', id: 'G2', result: 'waiting' }] })],
+    sessions: [live], outcome: { value: 'open', closed: false }, subject: 'ABC-1', bug: true });
+  assert.equal(back.current, 'planned');
+  assert.equal(back.stepper.find((x) => x.key === 'shipped').state, 'earlier');
+  // Review 2 #1: closed, then its host session asked a question (waiting): the close still stands.
+  const waiting = { value: 'waiting', closed: false, previous: { value: 'done', closed: true, success: true, since: iso(100) } };
+  const asked = taskMilestones({ runs: [closedRun], sessions: [{ ...host, live: true, status: 'idle', last: iso(5) }], outcome: waiting, subject: 'ABC-1', bug: true });
+  assert.equal(asked.current, 'closed');
+  // Review 2 #2: an old run left active does not mute the stages of later sessions; only the latest run counts.
+  const stale = run({ id: 'a/ABC-1/r0', started: iso(5000), events: [{ ts: iso(4900), kind: 'gate', id: 'G1', result: 'pass' }] });
+  const later = taskMilestones({ runs: [stale, closedRun], sessions: [host], outcome: { value: 'open', closed: false }, subject: 'ABC-1', bug: true });
+  assert.equal(later.current, 'shipped');
+});
+
+test('task stepper (review 1 #2, #4): an untimed event is never current; the current stage shows when it was reached last', T, () => {
+  const t = taskMilestones({ runs: [run({ events: [{ kind: 'step', milestone: 'diagnosed' }] })],
+    sessions: [ses({ id: 's1', started: iso(300), last: iso(50), commits: [commit(200), commit(60)] })], outcome: null, subject: 'ABC-1', bug: true });
+  assert.equal(t.current, 'implemented');
+  const again = taskMilestones({ runs: [run({ events: [{ ts: iso(250), kind: 'step', milestone: 'implemented' }, { ts: iso(240), kind: 'step', milestone: 'diagnosed' }, { ts: iso(100), kind: 'step', milestone: 'implemented' }] })],
+    sessions: [], outcome: null, subject: 'ABC-1', bug: true });
+  assert.deepEqual([again.current, again.stepper.find((x) => x.key === 'implemented').ts], ['implemented', iso(100)]);
+});
+
+test('task stepper: a closed task is all done up to its close, the close current', T, () => {
+  const s = ses({ started: iso(200), last: iso(40), commits: [commit(100)] });
+  const o = taskOutcome({ runs: [], notes: [{ ts: iso(35), result: 'ok' }], sessions: [s], now: NOW });
+  const t = taskMilestones({ sessions: [s], outcome: o });
+  assert.equal(t.current, 'closed');
+  assert.equal(t.stepper.at(-1).state, 'current');
+  assert.ok(t.stepper.slice(0, -1).every((x) => x.state === 'done' || x.state === 'skipped'));
+});
+
 // --- story --------------------------------------------------------------------------------------------------------------
 
 test('note of a session: the note written while it ran or within 10 minutes of its end', T, () => {
