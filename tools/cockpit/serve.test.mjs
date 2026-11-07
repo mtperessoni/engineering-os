@@ -129,3 +129,40 @@ test('events stream opens with the current version', T, async () => {
   assert.equal(r.status, 200);
   assert.match(r.body, /event: version\ndata: [0-9a-f]{12}/);
 });
+
+test('the page modules: web/ and shared/ files of a page type are served, nothing else is', T, async () => {
+  const mod = await get('/shared/format.mjs');
+  assert.equal(mod.status, 200);
+  assert.match(mod.headers['content-type'], /^text\/javascript/);
+  assert.match(mod.body, /export /);
+  assert.match(mod.headers['content-security-policy'], /script-src 'self'/);
+  assert.equal((await get('/web/js/html.js')).status, 200);
+  assert.match((await get('/web/app.css')).headers['content-type'], /^text\/css/);
+  assert.equal((await get('/app.js')).status, 200, 'the old paths still answer');
+  for (const p of ['/shared/shared.test.mjs', '/web/js/html.test.mjs', '/shared/nope.mjs', '/shared/', '/web/', '/web/../model.mjs', '/web/%2e%2e/model.mjs', '/web/..%2fmodel.mjs', '/web/..%5cmodel.mjs', '/model.mjs', '/serve.mjs', '/web/js/html.js%00.css']) {
+    const r = await get(p);
+    assert.equal(r.status, 404, p);
+    assert.ok(!r.body.includes('createServer'), p);
+  }
+});
+
+test('a junction or a non-page file under a page root is never served', T, async () => {
+  const web = path.join(root, 'pageroot');
+  const outside = path.join(root, 'outside-page');
+  fs.mkdirSync(web, { recursive: true });
+  fs.mkdirSync(outside, { recursive: true });
+  fs.writeFileSync(path.join(outside, 'leak.js'), 'SECRET-PAGE');
+  fs.writeFileSync(path.join(web, 'ok.js'), 'export const ok = 1;');
+  fs.writeFileSync(path.join(web, 'notes.md'), 'SECRET-NOTES');
+  fs.symlinkSync(outside, path.join(web, 'linked'), 'junction');
+  const other = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, roots: { web, shared: web }, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
+  const p = await other.start();
+  const ask = (pth) => new Promise((resolve) => http.get({ host: '127.0.0.1', port: p, path: pth, headers: { Host: `127.0.0.1:${p}` } }, (res) => { let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b })); }));
+  try {
+    assert.equal((await ask('/web/ok.js')).status, 200);
+    const leak = await ask('/web/linked/leak.js');
+    assert.equal(leak.status, 404);
+    assert.ok(!leak.body.includes('SECRET-PAGE'));
+    assert.equal((await ask('/web/notes.md')).status, 404);
+  } finally { await other.stop(); }
+});

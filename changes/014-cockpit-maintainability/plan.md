@@ -1,0 +1,106 @@
+# Plan 014: cockpit maintainability, a codebase an agent can change by pattern
+
+Status: approved 2026-11-07 (session engineering-os-89, after an audit the owner asked for: "auditoria no cockpit … facilitar uso/alteração da IA e facilitar reproduzir padrões"; the owner answered "Implemente" on the decision sheet, so D1 to D4 take their recommendations). Size L: more than one slice, and it restructures code that two other plans are changing (Coordination), so each slice stops for the owner (R-DEL-02). Restructuring only: no behaviour change, no new feature (R-DEL-03).
+
+## Goal
+
+An agent asked to change the cockpit opens one map, finds the one small file that owns the thing, copies the pattern next to it, and cannot forget to escape a value or to keep the server and the page in step. Measured by: no file over ~350 lines, no line over 160 characters, no business rule written twice, every page module importable by `node:test`, and a recipe in the map for each common change.
+
+## Audit (2026-11-07, read-only over `tools/cockpit/` at `f3f44ce`; counts measured, labelled confirmed)
+
+| # | Finding | Evidence | Cost for an agent |
+|---|---|---|---|
+| A1 | The page is one 992-line module, 101 KB: 52 functions and 44 helpers, eight views, charts, events, routing and boot in one file | `web/app.js`; 63 lines over 300 characters, the longest 1,024 | It must read ~25k tokens to change one card; three sessions edited it on 2026-11-07 and one broke load order (`table` used before its definition, plan 010 log) |
+| A2 | HTML is built by string templates with 261 manual `esc()` calls | `web/app.js` | Escaping is opt-in: one missed call is an injection of store text (CKP-NFR-05); a reviewer must check every interpolation |
+| A3 | Business rules live in the page, beside the model's own copy | `sessionState` (dormant) vs `alertsOf`; the closed set `['done','partial','abandoned']` written 6 times in the page and once as `CLOSED` in the model; `laneOfRow`, `rowSays`, `storyOf` exist only in the page | A rule changed in one place drifts in the other; none of the page rules is tested |
+| A4 | Helpers and vocabularies are copied across files | `ms` and `dayOf` in 3 files, `pct` in 2, `spell`/`dur` and `k`/`tok` as two formatters each; the text-file pattern in `serve.mjs`, `model.mjs` and `app.js`; playbook names in a regex (`model.mjs` legacy runs), `PLAYBOOK` and `SKILL_VERB` (`app.js`) | A new playbook or file type needs three edits; miss one and the page links to a file the server refuses |
+| A5 | The page has no test | `tools/cockpit/*.test.mjs` cover model, analytics, server; `app.js` runs DOM code at import (`$('#details').addEventListener`, `load()`), so `node:test` cannot import it | Render bugs reach the browser; only a manual check at 1440/390 px catches them |
+| A6 | The snapshot contract is implicit | Its shape is known only by reading `sessionRecordBase`, `readRun`, `buildSnapshot` and `lite()` in `serve.mjs` | Adding a field means tracing four functions in two files to learn whether the page will receive it |
+| A7 | Events and routes are hand-wired chains | One click handler with a 15-attribute selector and an if/else chain; routes as an if/else in `render()` | Adding a filter button means editing the selector, the chain and the state, three places that must agree |
+| A8 | Lookups by linear scan inside loops | 17 `subjects/runs/sessions/projects.find` calls, several per tile or row | Fine at 380 sessions, quadratic as the Vault grows; each view re-invents the lookup |
+| A9 | `model.mjs` mixes six concerns in 975 lines | YAML reader, playbook phases, transcripts, session records, runs, snapshot assembly and alerts; `buildSnapshot` is ~200 lines; a vestigial `sessionRecord → sessionRecordWithRan → sessionRecordBase` chain | Hard to find where a field is born; a change to alerts loads transcript parsing into context |
+| A10 | CSS is layered by history, not by component | Sections "v2", "slice 5", "slice 6", "ticket redesign"; 62 inline `style="…"` in `app.js`; dead rules (`.run-card`, `.meter`, `.agents-mini`, `th.sortable`, `.tabs`, `details.more`, `.chart text.lane`, `.g-3`); `.g-kpi` and `.card-head .right` defined twice | An agent cannot tell which rule styles a component, so it adds another inline style |
+| A11 | Comments narrate history | "slice 5", "v2", "redesign", "(replaced by the redesign …)" in code; a `test.skip` kept for a removed behaviour (`model.test.mjs:319`) | History belongs in the plan log; in code it reads as a constraint that no longer holds |
+
+Unrelated issues seen and left alone (R-SCOPE-03): a duplicated JSDoc line above `sessionAsks`; `spark` assumes exactly 12 buckets.
+
+## Design
+
+Constraints kept: CKP-PRIN-05 (no dependency, no build step: native ES modules served as files), CKP-PRIN-01/03 (read-only, local), the owner's preference for lean tooling (no framework, no generator, no new hook or skill).
+
+```
+tools/cockpit/
+  README.md            map of the files and recipes (add a view, a card, a status, an alert, a store field)
+  contract.mjs         JSDoc @typedef of the snapshot, session, run, subject, alert; the one place to learn the shape
+  serve.mjs            serves web/** and shared/** from a whitelist of extensions, real path checked
+  model.mjs            buildSnapshot only: assembles what the modules below return
+  sources/             vault.mjs (subjects, digests, registry, projects, plans), transcripts.mjs (usageOf, askOf, live
+                       digest), runs.mjs (readRun, sheets, phases, phaseSpans), flow-yaml.mjs
+  records.mjs          session record, ranOf, relationOf, openLinks, the coercers
+  alerts.mjs           alertsOf and LIMITS
+  analytics.mjs        unchanged in place
+  shared/              isomorphic, imported by the server and the page:
+    time.mjs           ms, dayOf, minutesBetween, lastDays
+    format.mjs         tok, dur, plural, pct, cut
+    vocab.mjs          status sets (closed, waiting), labels and icons, kinds, playbook names, tool phrases, text files
+  web/
+    index.html  css/tokens.css  css/components.css  css/views.css
+    js/main.js         boot: load, live connection, render loop
+    js/html.js         html`…` tagged template: every value escaped unless it is itself html`` or raw()
+    js/state.js        UI state, per-browser store, ACTIONS (data-action="name" data-arg="…")
+    js/routes.js       ROUTES: [pattern, view] in one table
+    js/derive.js       pure page rules: sessionState, laneOfRow, rowSays, storyOf, sessionAsks, index maps
+    js/ui/*.js         card, kpi, pill, pager, reveal, chips, open button, status card
+    js/charts/*.js     ring, spark, stacked bars, hbars, stepper, stage gantt, token split, heat
+    js/views/*.js      now, work, alerts, project, ticket, session, tokens, analytics
+```
+
+Rules the map states, so a new piece follows them:
+
+1. A view is a pure function `(snap, ui) → html`; it touches no `document`. Only `main.js` and `state.js` touch the DOM.
+2. A view imports `ui/`, `charts/`, `derive.js`, `shared/`; never another view. `ui/` and `charts/` import only `html.js` and `shared/`.
+3. A rule that decides something (closed, dormant, which lane) lives once: in `shared/vocab.mjs` or the model; the page renders it. Sentences for the owner stay in `derive.js`.
+4. A new click: one entry in `ACTIONS`, one `data-action` in the markup.
+5. A component's CSS class has the component's name; no inline style except a computed width or colour.
+6. Comments say what and why; history goes to the plan log.
+
+Plan 013's `progress.mjs` (pure, tested, one concern) already has the shape this plan asks for; its task state is where `laneOfRow` should end up (D9 of plan 013: one outcome, computed once).
+
+## Slices
+
+Each slice moves code by script (R-EDIT-01), keeps the behaviour, runs the cockpit tests plus a browser check at 1440 and 390 px, light and dark, and stops for the owner.
+
+| # | Content | Files | Estimate |
+|---|---|---|---|
+| 1 | Foundation, no edit to `app.js` or `model.mjs`: `shared/` (time, format, vocab) and `web/js/html.js` with tests first (escaping by default, nested html, arrays); `serve.mjs` serves `web/**` and `shared/**` (whitelisted extensions, real path inside the root; tests first); `contract.mjs`; README with the map | ~10 | 90 min |
+| 2 | Split `app.js` into `main`, `state`, `routes`, `derive`, `ui/`, `charts/`, `views/` by script; use `shared/`; ROUTES and ACTIONS tables; a render test: every route over a fixture snapshot renders without throwing, and a fixture title `<img src=x onerror=…>` arrives escaped | ~25 | 120 min |
+| 3 | Views to `html```, view by view, deleting the manual `esc()`; inline styles to classes; CSS split into tokens, components, views by component; dead rules removed | ~15 | 120 min |
+| 4 | Split `model.mjs` into `sources/`, `records.mjs`, `alerts.mjs`; the vestigial record chain and the history comments removed; the skipped test deleted; the model and analytics use `shared/`; a contract test that `lite(buildSnapshot(fixture))` matches `contract.mjs` | ~10 | 90 min |
+| 5 | README recipes checked by doing one: a fresh subagent adds a small throwaway card from the README alone, then it is discarded; final review over the plan's diff (R-REV-01) | ~2 | 45 min |
+
+About 8 hours over five slices.
+
+## Coordination
+
+- Plan 013 (session engineering-os-59) slice 3 rewires `model.mjs` and the ticket page; plan 010 (session engineering-os-6f) slices 7 and 8 add cards to the ticket page. Slices 2 to 4 here rewrite the same files.
+- Slice 1 touches only new files and `serve.mjs`, so it can run at any time.
+- Slices 2 to 4 need both sessions committed and holding `web/` and `model.mjs` for their length (about 5 hours); each is told before and after, as plan 013 already does with plan 010.
+
+## Owner decisions
+
+| # | Decision | Recommendation |
+|---|---|---|
+| D1 | Approve the plan and its five slices | yes |
+| D2 | When slices 2 to 4 run | before plan 013 slice 3 and plan 010 slices 7 and 8, so they write into the new structure; the alternative (after them) costs more because `app.js` keeps growing |
+| D3 | Editor type checks: `// @ts-check` with the JSDoc types of `contract.mjs` in the page and the model (VS Code checks them; nothing installed, nothing in CI) | yes |
+| D4 | Where `parseFlowYaml` lives: beside its writer `toYaml` in `tools/run-log/` (one owner of the format) or in `tools/cockpit/sources/` | `tools/run-log/`, a one-file move with its tests |
+
+## Out of scope
+
+Any change visible on the page; new features; a framework, bundler, linter or TypeScript build; the other tools under `tools/`.
+
+## Log
+
+- 2026-11-07: audit and plan written (session engineering-os-89), read-only; nothing else changed.
+- 2026-11-07, owner: "Implemente" (D1 to D4 as recommended). Coordination: engineering-os-6f holds `web/` and `model.mjs` and will write plan 010 slices 7 and 8 into the new layout; engineering-os-59's owner chose plan 013 slice 3 **before** this plan's split (against D2), so slices 2 to 4 wait for its commit sha.
+- 2026-11-07, slice 1 done, tests first: `shared/time.mjs`, `format.mjs`, `vocab.mjs` (extracted by script from `app.js` and `model.mjs`; the old copies stay until slices 2 and 4), `web/js/html.js` (escaping by default), `serve.mjs` serves `/web/**` and `/shared/**` (`pageFile`: page types only, no tests, no `..`, real path inside the root; the run-file reader now uses `shared/vocab.mjs` `TEXT_FILE`), `contract.mjs`, `README.md`. Tests: cockpit 83, 81 green, 2 skipped (as before). Smoke against the live Vault in-process: every page path 200, `/model.mjs` and a test file 404, 381 sessions, 0 skipped. The page itself is unchanged, so no browser check this slice. Next: slice 2 after plan 013 slice 3 lands.
