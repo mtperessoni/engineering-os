@@ -17,6 +17,7 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 | understand how a teammate's PR is reviewed | [pr-review/README.md](pr-review/README.md) |
 | understand how documentation is audited and fixed | [doc-audit/README.md](doc-audit/README.md) |
 | know how a run starts, resumes, reports progress and budgets time | [_shared/run-lifecycle.md](_shared/run-lifecycle.md) |
+| know which files every run folder holds, and where sheets, outward bodies and working notes go | [_shared/run-artifacts.md](_shared/run-artifacts.md) |
 | know how gates, sheets, answers and labels work | [_shared/gates-and-sheets.md](_shared/gates-and-sheets.md) |
 | know what may leave the machine, and how private data is kept out | [_shared/outward-and-safety.md](_shared/outward-and-safety.md) |
 | know how bindings, worktrees, approved files and the baseline work | [_shared/bindings-and-workspace.md](_shared/bindings-and-workspace.md) |

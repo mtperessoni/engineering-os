@@ -53,6 +53,7 @@ pr-review and doc-audit have no go-ahead: the request itself is the yes for a re
 | File | Load when you want to know… |
 |---|---|
 | [run-lifecycle.md](run-lifecycle.md) | how a run resolves its project, keeps and resumes its state, reports progress and budgets time |
+| [run-artifacts.md](run-artifacts.md) | which files every run folder holds (core, role, agent-scoped), and what tools and the cockpit may rely on |
 | [bindings-and-workspace.md](bindings-and-workspace.md) | how a project plugs in its tools, and how worktrees, approved files and the baseline keep edits safe |
 | [gates-and-sheets.md](gates-and-sheets.md) | how gates pass, how sheets and answers work, and what labels mean |
 | [outward-and-safety.md](outward-and-safety.md) | what may leave the machine and how, and how secrets and personal data are kept out |

@@ -1,0 +1,70 @@
+# Plan 012: one artifact contract for every run folder
+
+Status: approved by the owner on 2026-11-07 (session engineering-os-df, answer "Siga em frente" to the decision sheet, every decision at its recommendation). Size L: it changes the six playbooks, the run-state tools and what the cockpit of plan 010 reads, so it is cut into four slices, one per session (R-CTX-01), with a design review of the contract before any playbook moves.
+
+## Goal
+
+Every file of a run folder is in one of three tiers, and its path says which: **core** (every run), **role** (fixed name and place, present when its event happens) and **agent-scoped** (free, under `work/`). The contract is [docs/prd/_shared/run-artifacts.md](../../docs/prd/_shared/run-artifacts.md) (RUN-ART-01 to RUN-ART-12); this plan does not restate it.
+
+## Problem (2026-11-07, confirmed by reading the six `docs/prd/<playbook>/artifacts.md` and `tools/run-state/ledger.mjs`)
+
+- The run folder path and four files are shared; everything else differs by playbook for the same role. The answered decision sheet is `plan.md`, `findings-sheet.md`, `review-sheet.md`, `plan-sheet.md`, `repro-sheet.md` or `handoff-sheet.md`; the final sheet is `ship/sheet.md` or `final/sheet.md`; findings are ledger lines, a checker's JSONL or a Markdown list.
+- The gate-honesty check keeps the names by hand (`RUN_FILES`, `RUN_DIRS` in `ledger.mjs`) and has drifted: it lacks `findings-sheet.md`, `plan-sheet.md`, `repro-sheet.md`, `findings.md`, `final/`, `plan/`, `layout/`, `specs/`, and lists `feedback-sheet.md`, `replies.md`, `review/`, `repro/`, which no playbook writes. A gate citing a sheet of doc-audit or ticket-tester is probably not checked for existence.
+- The eval graders hard-code a path per playbook; the cockpit can only show `**/*.md` and cannot name the sheet a waiting run waits on.
+
+## Owner decisions (2026-11-07)
+
+| # | Decision | Choice |
+|---|---|---|
+| D1 | "Agent-scoped" | a playbook's own working files, free in layout, under `work/` (subagent files are a role, `subagents/`) |
+| D2 | `intake.md` | core in every playbook, pr-review and doc-audit included |
+| D3 | `work/` folder | yes: the root holds only core and role entries |
+| D4 | Findings | ledger `evidence` lines `F<n>`/`Q<n>`/`A<n>`; applied to ticket-tester (still planned) and kept in pr-review; doc-audit keeps its checker JSONL as evidence |
+| D5 | One source | rules in the shared PRD page, names as constants in `tools/run-state/layout.mjs`, a test checks one against the other |
+| D6 | Number | 012: `changes/011-project-folders/` was opened by session engineering-os-83 after the sheet was shown |
+
+## Slices
+
+| # | Content | Files | Estimate |
+|---|---|---|---|
+| 1 | Contract page (RUN-ART-*), its index rows, the `ART` area in the PRD standard, this plan; design review of the contract by a fresh reader | 5 | 50 min |
+| 2 | Shared agent text and the first three playbooks: `run-contract.md` §4–5 (tiers, `layout: 2`, `sheet` on the waiting gate line, `body` on `side_effect`, ledger JSON under `work/`), `state.yaml` template, `sheets.md`, `final-message.md`, `outward.md`, `workspace.md` (`plan_dir` copies `work/plan.md`), `dod.md` §1, `run-lifecycle.md` (cite RUN-ART); bug-resolution, feature-development, pr-feedback (SKILL, assets, references, `artifacts.md`); their eval graders; the authoring templates; `sheets` and `work` added to the gate-honesty lists of `ledger.mjs` so citations stay checked until slice 4 | ~27 | 90 min |
+| 3 | pr-review, doc-audit, ticket-tester the same way; ticket-tester `artifacts.md` cites RUN-LIFE-06 instead of restating the path and core files | ~20 | 75 min |
+| 4 | Tests first: `tools/run-state/layout.mjs` and its check against the PRD Layout block; `ledger.mjs` gate honesty and the root-entry check read `layout.mjs` (the hand lists go), both only on `layout: 2` runs; `audit.mjs` reports a closed `layout: 2` run without a core file; final review over the plan's diff (R-REV-01) | ~6 | 60 min |
+
+Total: about 4 h 35 min. Stop and report at each slice end and at 1.5× a slice's estimate (R-DEL-02).
+
+## Migration map (for slices 2 and 3)
+
+Paths not listed keep their place (`evidence/…`, `verification/ac-matrix.md`, `approved-files.txt`, `ship/<body>`, `subagents/…`). In every playbook: `message-<gate id>.md` → `sheets/message-<gate id>.md`; answers written into a sheet file → `answer` lines only; JSON written for `ledger.mjs append` → `work/`; `state.yaml` gains `layout: 2`.
+
+| Playbook | Today | Contract |
+|---|---|---|
+| bug-resolution, feature-development | `plan.md` (go-ahead sheet; also the size-L plan copied to `plan_dir`) | split: the sheet as printed → `sheets/go-ahead.md`; the plan without answers → `work/plan.md` |
+| bug-resolution | `repro-sheet.md`, `handoff-sheet.md`, `ship/sheet.md` | `sheets/repro.md`, `sheets/handoff.md`, `sheets/ship.md` |
+| bug-resolution | `context-map.md`, `diagnosis/` | `work/context-map.md`, `work/diagnosis/` |
+| feature-development | `ship/sheet.md` | `sheets/ship.md` |
+| feature-development | `design-inventory.md`, `impact-map.md`, `acceptance.md`, `design-review.md` | `work/…` |
+| feature-development | G-SLICE answer (chat) | to check in slice 2: `sheets/slice-<n>.md` if it is a printed sheet |
+| pr-feedback | `plan.md` (route or feedback sheet), `ship/sheet.md` (replies sheet) | `sheets/route.md` or `sheets/feedback.md`, `sheets/replies.md` |
+| pr-feedback | no intake | `intake.md` (the PR as read); the raw reads stay in `evidence/` |
+| pr-review | `review-sheet.md`, `message-G3.1.md` | `sheets/review-<repo>-<n>.md`, `sheets/message-G3.1.md` |
+| pr-review | no intake | `intake.md` (the PRs as read) |
+| doc-audit | `findings-sheet.md`; no intake | `sheets/findings.md`; `intake.md` (the scope as read) |
+| ticket-tester | `plan-sheet.md`, `final/sheet.md`, `final/ticket-comment.md` | `sheets/plan.md`, `sheets/final.md`, `ship/ticket-comment.md` |
+| ticket-tester | `plan/test-plan.md`, `layout/`, `specs/` | `work/test-plan.md`, `work/layout/`, `work/specs/` |
+| ticket-tester | `findings.md` | `F<n>` evidence lines with `evidence/F<n>.md` (D4) |
+
+## Dependencies
+
+- **Plan 011** (session engineering-os-83, in progress) edits `run-contract.md` §4, `run-lifecycle.md` (RUN-LIFE-06), the graders and `tools/run-state/{ledger,audit}.mjs`. Slices 2 to 4 start only after plan 011 is committed; slice 1 touches none of its files.
+- **Plan 010** (session engineering-os-03): its slice 4 also edits `ledger.mjs` (G3, `session` on ledger lines). Slice 4 here agrees the order with that session; the cockpit reads `layout.mjs` and the gate `sheet` field once they exist (its own screens stay in plan 010).
+
+## Out of scope
+
+Moving run folders that already exist (only eval outputs and one legacy `state.md` run, which the cockpit marks as legacy); the doc-audit checker's output format; evidence file names; cockpit screens; plans 009 to 011.
+
+## Log
+
+- 2026-11-07: plan approved; slice 1: contract page `docs/prd/_shared/run-artifacts.md`, rows in `docs/prd/INDEX.md` and `docs/prd/_shared/README.md`, `ART` in `docs/standards/playbook-prd.md` §4. `node tools/prd/build.mjs --check`: 93 pages, 560 rules, 0 errors (confirmed). Deviation from the sheet: `run-contract.md` §4 moved from slice 1 to slice 2, because plan 011 is editing it.
+- 2026-11-07: design review (fresh reader, review: 1/5): 3 High, 7 Medium, 3 Low; their cited lines checked (confirmed). Applied: a `layout: 2` marker so runs written before the contract stay valid (RUN-ART-01, -02); `learning-inbox.md`, gate messages and ledger JSON given a place; `sheet: <kind>` on the waiting gate line, the same value as `answer.sheet`, exception stops with no file; answers only in the ledger; the size-L plan split from the go-ahead sheet (`work/plan.md`); `ship/` holds payloads and commit messages too, `side_effect` names its `body`; RUN-ART-09 limited to what the owner is shown; subagent names free; early-exit `intake.md`; intake summary line; sheet-kind and ship-name lists left to the playbooks; interim gate-honesty lists in slice 2. Not applied: dropping the test of RUN-ART-12 (owner decision D5). Slice 1 done; next: slice 2 in a fresh session, after plan 011 is committed. The peer sessions were renamed after a restart, so the plan 010 and 011 sessions were not told; slice 2 starts by checking `ListAgents` and `git log` for both.

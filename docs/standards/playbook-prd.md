@@ -89,7 +89,7 @@ Kinds: `start`, `end`, `step`, `check` (an evidence decision), `owner` (the owne
 
 ## 4. Rules
 
-- **ID**: `<PB>-<area>-<nn>`. `<PB>` is `RUN` (shared), `BUG`, `FEAT`, `REV`, `FB` or `DOC`; `<area>` is the phase (`S0`, `P1`, … `FIN`) or a shared topic (`LIFE`, `BIND`, `GATE`, `OUT`, `SAFE`, `VER`, `DONE`, `EXIT`); `<nn>` two digits. An ID is never reused for another rule; a removed rule's ID stays retired.
+- **ID**: `<PB>-<area>-<nn>`. `<PB>` is `RUN` (shared), `BUG`, `FEAT`, `REV`, `FB` or `DOC`; `<area>` is the phase (`S0`, `P1`, … `FIN`) or a shared topic (`LIFE`, `ART`, `BIND`, `GATE`, `OUT`, `SAFE`, `VER`, `DONE`, `EXIT`); `<nn>` two digits. An ID is never reused for another rule; a removed rule's ID stays retired.
 - **Rule**: one observable behaviour, in the present tense, testable from the run's evidence ("The reproduction fails at the base on the assertion of the expected behaviour"). No step numbers, file names or evidence IDs unless the behaviour is about them.
 - **Why**: the failure the rule prevents or the owner habit it encodes, in one or two sentences. A rule without a reason is a candidate for removal.
 - **Implemented in**: where the agent's text holds it, as `SKILL.md` step `n` or `<file>` §n relative to the playbook folder (`_shared/<file>` for shared files). Never a copy of that text.
