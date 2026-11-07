@@ -32,7 +32,7 @@ export function miniSteps(run) {
       ? STATUS[run.status]?.[2] ?? run.status : lanes[idx]?.title ?? ''}</em></span>`;
 }
 
-/** The stage timeline of a playbook run (slice 5): one bar per phase, from its first to its last event, coloured by
+/** The stage timeline of a playbook run: one bar per phase, from its first to its last event, coloured by
  *  status; a phase still open extends to now (amber while it waits for the owner). Hover lists what ran in it. */
 export const PHASE_ST = table({ done: ['done', 'done'], current: ['current', 'running'], waiting: ['waiting', 'waiting for you'], failed: ['failed',
   'gate failed'], blocked: ['failed', 'blocked'], skipped: ['skipped', 'skipped'], upcoming: ['upcoming', 'not reached'] });

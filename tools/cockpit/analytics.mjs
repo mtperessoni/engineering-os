@@ -1,4 +1,4 @@
-// cockpit analytics (plan 010 slice 6, PRD §6.8): how much the work costs in tokens and time, how efficient it was, and
+// cockpit analytics (PRD §6.8): how much the work costs in tokens and time, how efficient it was, and
 // why a session or a task cost what it did. A pure projection of the snapshot's sessions, subjects and runs: it reads
 // no file and writes nothing. Every reason carries the number behind it; what the data cannot say is counted, never
 // guessed (CKP-ANA-04).

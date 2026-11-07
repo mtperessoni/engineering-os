@@ -1,3 +1,4 @@
+// @ts-check
 // Times as the stores write them (ISO texts or epoch ms), shared by the server and the page. Pure, no clock unless given.
 export const ms = (t) => (typeof t === 'number' ? t : Date.parse(t ?? '') || NaN);
 /** The local calendar day of a time, "2026-11-07". */

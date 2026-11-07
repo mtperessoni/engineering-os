@@ -1,3 +1,4 @@
+// @ts-check
 // Numbers and texts as the owner reads them, shared by the server and the page. Pure.
 /** Tokens: "999", "1.2k", "123k", "1.5M", "250M", "1.23B"; "—" for none. */
 export const tok = (n) => { if (n == null) return '—'; n = Number(n) || 0; return n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e5 ? 0 : 1)}k` : String(Math.round(n)); };
