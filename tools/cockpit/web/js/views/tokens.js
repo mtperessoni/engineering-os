@@ -4,7 +4,7 @@ import { dayOf, lastDays } from '../../../shared/time.mjs';
 import { KIND } from '../../../shared/vocab.mjs';
 import { TOKEN_KINDS, hbars, stackedBars } from '../charts/bars.js';
 import { projName, sesName, subjectTitle } from '../derive.js';
-import { esc } from '../html.js';
+import { html } from '../html.js';
 import { S } from '../state.js';
 import { card, empty, href, kpi, link } from '../ui/parts.js';
 
@@ -23,19 +23,30 @@ export function viewTokens() {
   const order = [...new Set(s.sessions.map((x) => x.project))].sort();
   const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)'];
   const keyOf = (p) => (order.indexOf(p) < 6 ? p : 'other');
-  const series = [...order.slice(0, 6).map((p, i) => ({ key: p, name: projName(p), color: COLORS[i] })), ...(order.length > 6 ? [{ key: 'other', name: 'Other', color: 'var(--muted)' }] : [])].filter((sr) => withSplit.some((x) => keyOf(x.project) === sr.key));
+  const series = [...order.slice(0, 6).map((p, i) => ({ key: p, name: projName(p), color: COLORS[i] })), ...(order.length > 6 ? [{ key: 'other',
+    name: 'Other', color: 'var(--muted)' }] : [])].filter((sr) => withSplit.some((x) => keyOf(x.project) === sr.key));
   const rows = days.map((d) => { const values = {}; for (const x of withSplit.filter((y) => dayOf(y.started) === d)) values[keyOf(x.project)] = (values[keyOf(x.project)] ?? 0) + x.tokens_new; return { label: d.slice(5), values }; });
   const top = withSplit.slice().sort((a, b) => b.tokens_new - a.tokens_new).slice(0, 10).map((x) => { const row = s.subjects.find((r) => r.project === x.project && r.subject === x.subject); return { label: `${subjectTitle(row ?? x)} · ${sesName(x)}`, value: x.tokens_new, href: href.session(x.id), tip: projName(x.project) }; });
-  const byProject = (() => { const m = new Map(); for (const x of withSplit) m.set(projName(x.project), (m.get(projName(x.project)) ?? 0) + x.tokens_new); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value })); })();
+  const byProject = (() => { const m = new Map(); for (const x of withSplit) m.set(projName(x.project),
+    (m.get(projName(x.project)) ?? 0) + x.tokens_new); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value })); })();
   const byKind = (() => { const m = new Map(); for (const x of withSplit) { const row = s.subjects.find((r) => r.project === x.project && r.subject === x.subject); const k = (KIND[row?.kind ?? 'adhoc'] ?? KIND.adhoc)[0]; m.set(k, (m.get(k) ?? 0) + x.tokens_new); } return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value })); })();
   const agents = ses.flatMap((x) => x.agents.filter((a) => a.tokens).map((a) => ({ ...a, session: x }))).sort((a, b) => b.tokens - a.tokens).slice(0, 8);
-  const chip = (n, l) => `<button class="chip${S.range === n ? ' on' : ''}" data-range="${n}">${l}</button>`;
-  return `
+  const chip = (n, l) => html`<button class="chip${S.range === n ? ' on' : ''}" data-range="${n}">${l}</button>`;
+  return html`
     <div class="page-head"><div><h1>Tokens</h1><div class="sub">Real numbers from the API's usage on every message, counted once per message. New work (input, output, context written to cache) is shown apart from the context re-read from cache on each turn.</div></div><div class="actions filters">${chip(1, 'Today')}${chip(7, '7 days')}${chip(14, '14 days')}</div></div>
-    <div class="grid g-kpi">${kpi('New work', tok(fresh), `${tok(out)} of it written by the model`)}${kpi('Context re-read', tok(reads), `${pct(reads, fresh + reads)} % of all tokens`)}${kpi('By subagents', `${pct(agentsT, total)} %`, `${tok(agentsT)} of ${tok(total)} recorded`)}${kpi('New work per active hour', tok(active ? (fresh * 60) / active : 0), `${dur(active)} of agent time`)}</div>
-    ${card('What each kind of token means', `<div class="tokgrid" style="margin-top:0">${TOKEN_KINDS.map(([, l, c, help]) => `<div><div class="tk-h"><i style="background:${c}"></i><b>${esc(l)}</b></div><div class="tk-d">${esc(help)}</div></div>`).join('')}</div><p class="say muted" style="margin:12px 0 0">New work = output + context written to cache + new input. The numbers are the API's own usage, counted once per message.</p>`)}
-    ${withSplit.length < ses.length ? `<div class="notice">${ses.length - withSplit.length} of ${ses.length} sessions in this range have no split (their transcript is gone and the digest predates gap G1); they count only in "recorded".</div>` : ''}
+    <div class="grid g-kpi">${kpi('New work', tok(fresh), `${tok(out)} of it written by the model`)}${kpi('Context re-read', tok(reads), `${pct(reads,
+      fresh + reads)} % of all tokens`)}${kpi('By subagents', `${pct(agentsT, total)} %`, `${tok(agentsT)} of ${tok(total)} recorded`)}${
+        kpi('New work per active hour', tok(active ? (fresh * 60) / active : 0), `${dur(active)} of agent time`)}</div>
+    ${card('What each kind of token means', html`<div class="tokgrid mt-0">${TOKEN_KINDS.map(([, l,
+      c, help]) => html`<div><div class="tk-h"><i style="background:${c}"></i><b>${l}</b></div><div class="tk-d">${help}</div></div>`)}</div><p class="say muted m-0 mt-12">New work = output + context written to cache + new input. The numbers are the API's own usage, counted once per message.</p>`)}
+    ${withSplit.length < ses.length ? html`<div class="notice">${
+      ses.length - withSplit.length} of ${ses.length} sessions in this range have no split (their transcript is gone and the digest predates gap G1); they count only in "recorded".</div>` : ''}
     ${card('New work per day, by project', stackedBars(rows, series))}
-    <div class="grid g-2">${card('Biggest sessions by new work', hbars(top), { flush: true })}<div class="grid">${card('By project', hbars(byProject), { flush: true })}${card('By kind of work', hbars(byKind), { flush: true })}</div></div>
-    ${card('Biggest subagents', agents.length ? `<div class="table-wrap"><table><thead><tr><th>Subagent</th><th>Session</th><th class="num">Tokens (all kinds)</th></tr></thead><tbody>${agents.map((a) => `<tr><td><b>${esc(a.type)}</b><div class="sub">${esc(a.desc ?? '')}</div></td><td>${link(href.session(a.session.id), sesName(a.session))}</td><td class="num">${esc(tok(a.tokens))}</td></tr>`).join('')}</tbody></table></div>` : empty('No subagent tokens in range.'), { flush: true, hint: 'subagent totals include their cache re-reads' })}`;
+    <div class="grid g-2">${card('Biggest sessions by new work', hbars(top), { flush: true })}<div class="grid">${card('By project', hbars(byProject),
+      { flush: true })}${card('By kind of work', hbars(byKind), { flush: true })}</div></div>
+    ${card('Biggest subagents', agents.length
+      ? html`<div class="table-wrap"><table><thead><tr><th>Subagent</th><th>Session</th><th class="num">Tokens (all kinds)</th></tr></thead><tbody>${
+        agents.map((a) => html`<tr><td><b>${a.type}</b><div class="sub">${a.desc ?? ''}</div></td><td>${link(href.session(a.session.id),
+          sesName(a.session))}</td><td class="num">${tok(a.tokens)}</td></tr>`)}</tbody></table></div>` : empty('No subagent tokens in range.'),
+            { flush: true, hint: 'subagent totals include their cache re-reads' })}`;
 }
