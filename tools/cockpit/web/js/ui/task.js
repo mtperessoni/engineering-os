@@ -3,7 +3,7 @@ import { cut, dur } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { table } from '../../../shared/vocab.mjs';
 import { clock } from '../clock.js';
-import { pbName, sesName, sessionAsks, sessionState, taskRuns, taskSessions } from '../derive.js';
+import { pbName, sesName, sessionAsks, sessionState, taskRuns, taskSessions, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
 import { empty, href, link, pageOf, pill, tipAttr } from './parts.js';
 
@@ -111,11 +111,13 @@ export function progressTimeline(row) {
     if (e.r) return html`<li class="tl-item"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">▣</span><div class="tl-head"><span class="tl-when">${when(e.ts)}</span><span class="tag">playbook run</span></div><div class="tl-h">${link(href.run(e.r.id), `${pbName(e.r.playbook)} run`)} ${pill(e.r.status)}</div>${e.r.progress ? html`<div class="tl-b">${e.r.progress}</div>` : ''}<div class="tl-ms">${e.ms.map(msChip)}</div></li>`;
     const x = e.x;
     const st = sessionState(x);
-    const mark = x.live ? (st === 'busy' ? html`<span class="pill busy">working now</span>` : html`<span class="pill wait">waiting for you</span>`)
+    const waits = st === 'idle' && waitsForYou(x);
+    const mark = x.live ? (st === 'busy' ? html`<span class="pill busy">working now</span>` : waits ? html`<span class="pill wait">waiting for you</span>`
+      : st === 'idle' ? html`<span class="pill ok">finished its turn</span>` : html`<span class="pill">asleep</span>`)
       : x.ran?.checks.last === 'red' ? html`<span class="pill bad">ended red</span>` : '';
     const story = x.story ?? { headline: sesName(x), body: null, from: 'title' };
     const said = !x.live && x.last_text ? html`<blockquote class="tl-q"><span class="tl-ql">Its last message</span>${cut(x.last_text, 260)}</blockquote>`
-      : x.live && st === 'idle' && sessionAsks(x) ? html`<blockquote class="tl-q"><span class="tl-ql">It asks you</span>${
+      : x.live && st === 'idle' && sessionAsks(x) ? html`<blockquote class="tl-q"><span class="tl-ql">${waits ? 'It asks you' : 'Its last message'}</span>${
         sessionAsks(x, 260)}</blockquote>` : '';
     return html`<li class="tl-item${x.live ? ' live' : ''}"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">${x.live ? '●' : ''}</span>
       <div class="tl-head"><span class="tl-when">${when(x.started)}</span><span>${dur(x.active_min)}</span>${link(href.session(x.id), sesName(x))}${mark}${

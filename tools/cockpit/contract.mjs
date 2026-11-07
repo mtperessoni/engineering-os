@@ -87,7 +87,7 @@
  * @property {number} alerts
  * @property {string[]} aliases branch and PR subjects that name this ticket and are shown inside it (plan 013 D1)
  * @property {string|null} alias_of the ticket this branch or PR subject belongs to; the board hides such a row
- * @property {{activity: {value: 'running'|'waiting'|'quiet', session?: string, run?: string, since?: string|null}, column: 'running'|'waiting'|'stalled'|'finished'|'history', last: string|null}} state now, and the board column
+ * @property {{activity: {value: 'running'|'waiting'|'idle'|'quiet', session?: string, run?: string, since?: string|null}, column: 'running'|'waiting'|'stalled'|'finished'|'history', last: string|null}} state now, and the board column
  * @property {Outcome} outcome how the task ended, and how sure that is
  * @property {boolean} bug a bug-resolution run or a tracker type Bug: a red check before the first commit is a reproduction
  * @property {string|null} tracker_status the tracker's status name when a transcript holds it
@@ -210,6 +210,7 @@
  * @property {Ask|null} ask open sessions: what it expects from the owner
  * @property {string|null} owner_last open sessions: when the owner last wrote to it (plan 018 D2)
  * @property {{result: 'ok'|'fail'|'abandoned', ts: string, title: string|null}|null} closed open sessions: the closing note that closed it, the owner silent since (progress.mjs closingOf, plan 018 D1)
+ * @property {boolean} waits open sessions: it waits for the owner now: it asks, a run of it waits at a gate, or its task stopped partly done; a plain report does not (progress.mjs sessionWaits)
  * @property {number} peak_context
  * @property {number} context_window
  * @property {number} turns

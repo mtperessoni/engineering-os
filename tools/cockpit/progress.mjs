@@ -3,6 +3,7 @@
 // Pure functions over the snapshot records model.mjs builds (sessions, runs, notes): no files, no network.
 //   taskOutcome    what the task ended with, and how sure we are (a run, a note or the tracker confirm; sessions suggest)
 //   taskActivity   whether anything is running or waiting for the owner now
+//   sessionWaits   whether a live session waits for the owner: it asks, a run of it waits at a gate, or a slice stopped
 //   taskState      both, plus the board column (running, waiting, stalled, finished, history)
 //   *Milestones    the stages it reached (started, reproduced, approved, implemented, verified, ...), recorded from run
 //                  ledgers or inferred from session facts, each with its source
@@ -73,6 +74,8 @@ const awake = (s, now) => Boolean(s.live) && (s.status === 'busy' || !fin(ms(s.s
 /** When a session last did something: now while awake; an asleep one when it went idle; an ended one when it ended. */
 const lastOf = (s, now) => (awake(s, now) ? now : s.live ? ms(s.status_since ?? s.last ?? s.started) : ms(s.last ?? s.ended ?? s.started));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+/** Its last turn asks the owner something: a pending AskUserQuestion, or a question or decision in its last message. */
+const asksOwner = (s) => Boolean(s.asking?.length || ['question', 'decision'].includes(s.ask?.kind));
 const byTs = (a, b) => (fin(ms(a.ts)) ? ms(a.ts) : Infinity) - (fin(ms(b.ts)) ? ms(b.ts) : Infinity);
 
 // --- outcome and activity ---------------------------------------------------------------------------------------------
@@ -98,8 +101,7 @@ export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = 
     const at = ms(base.since), slack = PROGRESS.noteSlackMin * 60000;
     // Owner, 2026-11-07: done is when the work is finished and nothing is asked of the owner. A live session that,
     // after the closing outcome, ended its turn asking a question or a decision waits for an answer (even asleep).
-    const asking = base.closed && fin(at) && ss.find((s) => s.live && s.status !== 'busy' && (s.asking?.length || ['question', 'decision'].includes(s.ask?.kind))
-      && ms(s.status_since ?? s.last) > at);
+    const asking = base.closed && fin(at) && ss.find((s) => s.live && s.status !== 'busy' && asksOwner(s) && ms(s.status_since ?? s.last) > at);
     if (asking) return outcome('waiting', 'confirmed', 'sessions', asking.status_since ?? asking.last ?? null, { previous: base, session: asking.id });
     // Work was left: a commit, or a session busy on it, well after the partial outcome means the task goes on.
     // The task goes on: a session back at work after the close (busy since a turn that began after it; owner,
@@ -124,9 +126,21 @@ function bySessions(ss, now) {
   return outcome('open', 'probable', 'sessions', null);
 }
 
+/** Whether a live session waits for the owner now (owner, 2026-11-07: "if it is defined as done, it is done"): idle,
+ *  awake (not asleep past dormantHours), and it asks something, a run it is linked to waits at a gate, or its task's
+ *  outcome is partly done (a slice stopped for the owner's yes, R-DEL-02). A session that finished its turn with a
+ *  plain report waits for nothing: its tab is merely still open. outcome: its task's (taskOutcome), when known. */
+export function sessionWaits(s, { runs = [], outcome = null, now = Date.now() } = {}) {
+  if (!s?.live || s.status !== 'idle' || !awake(s, now)) return false;
+  if (asksOwner(s)) return true;
+  if ((s.runs ?? []).some((l) => runs.some((r) => r && r.id === l?.run && (WAITING_RUN.has(r.status) || r.waiting)))) return true;
+  return outcome?.value === 'partial';
+}
+
 /** What is happening now: running (a busy session, or an active run with a live session), waiting for the owner (a
- *  waiting run, or a live idle session younger than dormantHours), else quiet. */
-export function taskActivity({ sessions = [], runs = [], now = Date.now() }) {
+ *  waiting run, or a session that waits, sessionWaits), idle (a session finished its turn and asks nothing), else quiet.
+ *  outcome: the task's (taskOutcome), so a partly done slice waits. */
+export function taskActivity({ sessions = [], runs = [], outcome = null, now = Date.now() }) {
   const ss = worked(sessions);
   const busy = ss.find((s) => s.live && s.status === 'busy');
   if (busy) return { value: 'running', session: busy.id };
@@ -135,15 +149,18 @@ export function taskActivity({ sessions = [], runs = [], now = Date.now() }) {
   if (active) return { value: 'running', run: active.id };
   const waitingRun = runs.find((r) => r && (WAITING_RUN.has(r.status) || r.waiting));
   if (waitingRun) return { value: 'waiting', run: waitingRun.id, since: waitingRun.waiting?.since ?? waitingRun.updated ?? null };
-  const idle = ss.find((s) => s.live && s.status === 'idle' && (!fin(ms(s.status_since)) || now - ms(s.status_since) <= PROGRESS.dormantHours * 3600000));
-  if (idle) return { value: 'waiting', session: idle.id, since: idle.status_since ?? null };
+  const waits = ss.find((s) => sessionWaits(s, { runs, outcome, now }));
+  if (waits) return { value: 'waiting', session: waits.id, since: waits.status_since ?? null };
+  const idle = ss.find((s) => s.live && s.status === 'idle' && awake(s, now));
+  if (idle) return { value: 'idle', session: idle.id, since: idle.status_since ?? null };
   return { value: 'quiet' };
 }
 
-/** Activity, outcome, last activity and the board column (D4). */
+/** Activity, outcome, last activity and the board column (D4). An idle session that asks nothing leaves the column to
+ *  the outcome: finished when closed, else stalled. */
 export function taskState({ runs = [], notes = [], tracker = null, sessions = [], now = Date.now() }) {
-  const activity = taskActivity({ sessions, runs, now });
   const out = taskOutcome({ runs, notes, tracker, sessions, now });
+  const activity = taskActivity({ sessions, runs, outcome: out, now });
   const times = [
     ...worked(sessions).map((s) => lastOf(s, now)),
     ...runs.filter(Boolean).map((r) => ms(r.updated ?? r.started)),

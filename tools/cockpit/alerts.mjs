@@ -25,7 +25,9 @@ export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
   }
   for (const s of sessions) {
     const where = { project: s.project, subject: s.subject, session: s.id };
-    if (s.live && s.status === 'idle') {
+    // Only a session that waits for the owner (the model's `waits`, progress.mjs sessionWaits): one that finished its turn
+    // with a plain report, its tab merely open, waits for nothing (owner, 2026-11-07). A record without it: idle waits.
+    if (s.live && s.status === 'idle' && s.waits !== false) {
       const idle = minutesBetween(s.status_since, now);
       if (idle > LIMITS.waitMin && idle <= LIMITS.dormantHours * 60) add('ALR-WAITING', 'medium', `${s.name ?? s.id.slice(0, 8)} has waited for your reply for ${dur(idle)}`,{ ...where, since: new Date(ms(s.status_since)).toISOString() });
     }

@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/progress.mjs (plan 013 slice 1). Pure functions over snapshot records: no files, no network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PROGRESS, MILESTONES, taskOutcome, taskActivity, taskState, runMilestones, sessionMilestones, taskMilestones, sessionStory, noteOf, closingOf, aliasOf, alertLifecycle } from './progress.mjs';
+import { PROGRESS, MILESTONES, taskOutcome, taskActivity, taskState, sessionWaits, runMilestones, sessionMilestones, taskMilestones, sessionStory, noteOf, closingOf, aliasOf, alertLifecycle } from './progress.mjs';
 
 const T = { timeout: 5000 };
 const NOW = Date.parse('2026-11-07T15:00:00Z');
@@ -131,8 +131,11 @@ test('review r1: a null note line breaks nothing', T, () => {
 // --- activity and board -----------------------------------------------------------------------------------------------
 
 test('activity: running beats waiting beats quiet; an old idle session is dormant, not waiting', T, () => {
+  const question = { kind: 'question', questions: ['Sigo?'], options: [] };
   assert.equal(taskActivity({ sessions: [ses({ live: true, status: 'busy' }), ses({ live: true, status: 'idle', status_since: iso(40) })], runs: [], now: NOW }).value, 'running');
-  assert.equal(taskActivity({ sessions: [ses({ live: true, status: 'idle', status_since: iso(40) })], runs: [], now: NOW }).value, 'waiting');
+  assert.equal(taskActivity({ sessions: [ses({ live: true, status: 'idle', status_since: iso(40), ask: question })], runs: [], now: NOW }).value, 'waiting');
+  // Owner, 2026-11-07: a session that finished its turn and asks nothing does not wait for the owner.
+  assert.equal(taskActivity({ sessions: [ses({ live: true, status: 'idle', status_since: iso(40) })], runs: [], now: NOW }).value, 'idle');
   assert.equal(taskActivity({ sessions: [ses({ live: true, status: 'idle', status_since: iso(13 * 60) })], runs: [], now: NOW }).value, 'quiet');
   assert.equal(taskActivity({ sessions: [], runs: [run({ status: 'waiting-human', waiting: { gate: 'G2' } })], now: NOW }).value, 'waiting');
   assert.equal(taskActivity({ sessions: [ses()], runs: [], now: NOW }).value, 'quiet');
@@ -141,12 +144,45 @@ test('activity: running beats waiting beats quiet; an old idle session is dorman
 test('board column: running, needs you, stalled, finished, and history after the horizon whatever the outcome', T, () => {
   const col = (o) => taskState({ runs: [], notes: [], sessions: [], now: NOW, ...o }).column;
   assert.equal(col({ sessions: [ses({ live: true })] }), 'running');
-  assert.equal(col({ sessions: [ses({ live: true, status: 'idle', status_since: iso(40) })] }), 'waiting');
+  assert.equal(col({ sessions: [ses({ live: true, status: 'idle', status_since: iso(40), ask: { kind: 'decision', questions: [], options: ['a', 'b'] } })] }), 'waiting');
+  assert.equal(col({ sessions: [ses({ live: true, status: 'idle', status_since: iso(40), ask: { kind: 'report', questions: [], options: [], summary: 'Pronto.' } })] }), 'stalled');
   assert.equal(col({ sessions: [ses({ last: iso(2 * DAY), started: iso(2 * DAY + 60) })] }), 'stalled');
   assert.equal(col({ sessions: [ses({ commits: [commit(70)] })] }), 'finished');
   assert.equal(col({ sessions: [ses({ last: iso(20 * DAY), started: iso(20 * DAY + 60) })] }), 'history');
   assert.equal(col({ sessions: [ses({ last: iso(20 * DAY), started: iso(20 * DAY + 60), commits: [commit(20 * DAY + 10)] })] }), 'history');
   assert.equal(PROGRESS.horizonDays, 14);
+});
+
+// Owner, 2026-11-07: "if it is defined as done, it is done". Plans 010 and 012 sat in "waiting for you" with an ok note
+// because their sessions' VS Code tabs stayed open, idle, after a final report that asked nothing.
+test('done is done: an ok note and an idle session that only reports is finished, not waiting', T, () => {
+  const report = ses({ live: true, status: 'idle', status_since: iso(5), started: iso(200), last: iso(5), ask: { kind: 'report', questions: [], options: [], summary: 'Run encerrada.' } });
+  const st = taskState({ runs: [], notes: [{ ts: iso(8), result: 'ok' }], sessions: [report], now: NOW });
+  assert.deepEqual([st.outcome.value, st.activity.value, st.column], ['done', 'idle', 'finished']);
+  // The owner wrote after the note and the session replied with a report, no new note (plan 010): still done.
+  const after = taskState({ runs: [], notes: [{ ts: iso(30), result: 'ok' }], sessions: [{ ...report, owner_last: iso(10) }], now: NOW });
+  assert.equal(after.column, 'finished');
+  // A partial slice stops for the owner's yes on the next one (R-DEL-02): that waits.
+  const partial = taskState({ runs: [], notes: [{ ts: iso(8), result: 'partial' }], sessions: [report], now: NOW });
+  assert.deepEqual([partial.activity.value, partial.column], ['waiting', 'waiting']);
+});
+
+test('sessionWaits: a live, awake, idle session waits when it asks, a run of it waits at a gate, or its task stopped partly done', T, () => {
+  const idle = (o = {}) => ses({ live: true, status: 'idle', status_since: iso(5), last: iso(5), ...o });
+  const ask = (kind) => ({ kind, questions: kind === 'report' ? [] : ['Sigo?'], options: [], summary: 'x' });
+  const done = { value: 'done', closed: true }, partial = { value: 'partial', closed: true };
+  assert.equal(sessionWaits(idle({ ask: ask('question') }), { now: NOW }), true);
+  assert.equal(sessionWaits(idle({ ask: ask('decision') }), { now: NOW }), true);
+  assert.equal(sessionWaits(idle({ ask: ask('report'), asking: ['Which one?'] }), { now: NOW }), true, 'a pending AskUserQuestion');
+  assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW }), false);
+  assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW, outcome: done }), false);
+  assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW, outcome: partial }), true);
+  assert.equal(sessionWaits(idle({ ask: null }), { now: NOW }), false);
+  const gate = run({ id: 'r9', status: 'waiting-human', waiting: { gate: 'G2' } });
+  assert.equal(sessionWaits({ ...idle({ ask: ask('report') }), runs: [{ run: 'r9' }] }, { now: NOW, runs: [gate] }), true, 'its run waits at a gate');
+  assert.equal(sessionWaits(idle({ ask: ask('question'), status: 'busy' }), { now: NOW }), false, 'busy');
+  assert.equal(sessionWaits(idle({ ask: ask('question'), status_since: iso(13 * 60) }), { now: NOW }), false, 'asleep');
+  assert.equal(sessionWaits(ses({ ask: ask('question') }), { now: NOW }), false, 'ended');
 });
 
 test('alias: a branch or PR subject naming a ticket that is a subject joins it; anything else keeps its own key', T, () => {

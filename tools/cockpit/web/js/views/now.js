@@ -3,7 +3,7 @@ import { cut, dur, plural, tok } from '../../../shared/format.mjs';
 import { orchestrate } from '../../../shared/orchestrate.mjs';
 import { dayOf, ms } from '../../../shared/time.mjs';
 import { ago, clock, minsSince } from '../clock.js';
-import { alertsToLook, lastSeenAt, pbName, projName, runSays, sesName, sessionAsks, sessionRun, sessionState, subjectTitle, termName } from '../derive.js';
+import { alertsToLook, lastSeenAt, pbName, projName, runSays, sesName, sessionAsks, sessionRun, sessionState, subjectTitle, termName, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { card, empty, href, kpi, openBtn, pageOf, pill, reveal, tech } from '../ui/parts.js';
@@ -58,7 +58,11 @@ function lookCard(s, top) {
 function nowByState(top) {
   const s = S.snap;
   const busy = s.sessions.filter((x) => x.status === 'busy');
-  const idle = s.sessions.filter((x) => sessionState(x) === 'idle');
+  const idleAll = s.sessions.filter((x) => sessionState(x) === 'idle');
+  // Owner, 2026-11-07, "if it is defined as done, it is done": only a session that asks, or whose run or slice waits,
+  // waits for you; one that finished its turn with a report is apart, its tab merely still open.
+  const idle = idleAll.filter(waitsForYou);
+  const reported = idleAll.filter((x) => !waitsForYou(x));
   const dormant = s.sessions.filter((x) => sessionState(x) === 'dormant');
   const waitingRuns = s.runs.filter((r) => r.waiting);
   const needs = [...waitingRuns.map((r) => ({ since: r.waiting.since ?? r.updated, r })), ...idle.map((x) => ({ since: x.status_since,
@@ -96,6 +100,8 @@ function nowByState(top) {
         <div class="section-title" id="needs"><h2>Waiting for you</h2><span class="hint">longest wait first</span></div>
         ${card('', needs.length ? (() => { const p = pageOf('needs', needs, NEED_MAX); return html`<div class="list">${
           p.items.map(needRow)}</div>${p.pager}`; })() : empty('Nothing waits for you.'), { flush: true, cls: 'no-head' })}
+        ${reported.length ? html`<div>${reveal('reported', `${plural(reported.length, 'session')} finished ${reported.length === 1 ? 'its turn' : 'their turns'}, nothing asked`)}</div>${
+          shown('reported') ? html`<div class="tiles">${reported.map(sessionTile)}</div>` : ''}` : ''}
         ${dormant.length ? html`<div>${reveal('dormant', plural(dormant.length, 'asleep session'))}</div>${shown('dormant') ? html`<div class="tiles">${
           dormant.map(sessionTile)}</div>` : ''}` : ''}
         <div class="section-title"><h2>Finished since you last looked</h2><span class="hint">since ${
