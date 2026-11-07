@@ -18,7 +18,7 @@ export const ROUTES = table({
   work: () => viewWork(),
   alerts: () => viewAlerts(),
   tokens: () => viewTokens(),
-  analytics: ([tab = '']) => viewAnalytics(tab), // #/analytics[/sessions|/tasks]
+  analytics: ([tab = '']) => viewAnalytics(tab), // #/analytics[/sessions|/tasks|/eos]
 });
 
 /** The markup of the view a hash names. */
