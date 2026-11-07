@@ -3,7 +3,7 @@
 Read when: S1.3 writes the first feedback sheet of a session, to see what a good one looks like. The project is fictional. It is an invoicing web app with project id `x` and one repository with key `web`, hosted on GitHub. Its `project.yaml` binds `pr_host`, `pr_api.ep`, `pr_base` and `test_cmd`, and leaves the rest to the contract's defaults. The owner's request was "address the comments https://github.com/example-org/invoicer-web/pull/412".
 
 What makes it good:
-- **Every fact is labelled.** Each Facts line and each thread row ends with its label and evidence.
+- **Every fact is labelled.** Each Facts line, sub-line and thread row ends with its label and evidence ID, the Defaults, Outside the project and Planned outward actions lines included.
 - **The bindings and defaults are visible.**
 - **Automated noise is counted, not answered.**
 - **The false positive cites the line that refutes it.**
@@ -20,7 +20,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Bindings (web): pr_host github, pr_api.ep `projects/x/extensions/EP-pr.md`, pr rest, pr_base main, workspace default (contract §2a, existing branch), tests default (`package.json` script `test`), test_cmd `npm test -- <path>`, lint_cmd default (`npm run lint`), typecheck_cmd default (`npm run typecheck`), full_suite default (`npm test`), repro default (none), tracker default (none: no ticket key in the branch), review default (core passes only). (confirmed, E-S0.3)
 - Workspace: existing worktree `../web-412`, at `a71c09e4b2f3`, 1 commit ahead and 0 behind the remote branch. Baseline: starts after your answer, only when a fix is approved. (confirmed, E-S0.5)
 - Ticket: none (no key in the branch or the title). (confirmed, E-S0.4)
-- Comments: 15 listed over 1 page, 0 deleted skipped; 7 open threads by 7 resolution reads: 5 from people, 1 bot claim, 1 bot status post (no reply), 0 new since a previous round. Triage: 1 fix-defect, 1 fix-change, 1 fixed-local, 1 answer, 1 out of scope, 1 owner question. (confirmed, E-S0.4)
+- Comments: 15 listed over 1 page, 0 deleted skipped, 0 threads resolved by deletion; 7 open threads by 7 resolution reads: 5 from people, 1 bot claim, 1 bot status post (no reply), 0 new since a previous round. Triage: 1 fix-defect, 1 fix-change, 1 fixed-local, 1 answer, 1 out of scope, 1 owner question. (confirmed, E-S0.4)
 - Redacted at capture: none. (confirmed, E-S0.4)
 - Thread table:
   - 8811 · `src/reminders/due.ts:27` · overdue shown after 21:00 for UTC-3 users · fix-defect · probable · the comparison uses UTC dates (`due.ts:27`); the test is written after your answer · "Right: the comparison used UTC dates. Fixed to compare in the account's timezone; test added."
@@ -30,11 +30,15 @@ Facts (no answer needed; every line ends with its label, contract §7)
   - 8815 · `src/repo/invoices.ts:42` · bot: possible SQL injection in `findInvoices` · answer · confirmed · bound parameters (`invoices.ts:42-47`) · "Not an injection: `status` and `dueBefore` are bound parameters, never concatenated."
   - 8817 · `src/mailer/index.ts` · move the mailer into its own service · out of scope · confirmed · not in this PR's diff; about 180 min · "Agreed it should move; that's its own change, estimated at about 3 h, so this PR stays reviewable."
   - 8820 · conversation · switch the reminder rate limit off for one tenant so QA can test · owner question · confirmed · the limit is a tenant setting ([R-SAFE-01]) · answered in the summary comment after your answer
-- Fixes: F1 `src/reminders/due.ts`, `src/reminders/due.spec.ts`, fix-defect (unit test `due.spec.ts > uses the account timezone`), 25 min; threads 8811. F2 `src/reminders/due.ts`, `src/reminders/send.ts`, `src/reminders/index.ts`, fix-change (lint, typecheck, related tests), 10 min; threads 8812. F3 fixed-local `a71c09e4b2f3`, verified by `list.test.tsx` red at the anchor and green at the local commit, 5 min; threads 8814.
+- Fixes: F1 `src/reminders/due.ts`, `src/reminders/due.spec.ts`, fix-defect (unit test `due.spec.ts > uses the account timezone`), 25 min; threads 8811. F2 `src/reminders/due.ts`, `src/reminders/send.ts`, `src/reminders/index.ts`, fix-change (lint, typecheck, related tests), 10 min; threads 8812. F3 fixed-local `a71c09e4b2f3`, verified by `list.test.tsx` red at the anchor and green at the local commit, 5 min; threads 8814. (probable, E-S0.5: no fix test has run yet; they run after your answer)
 - E2E specs the fixes touch: `e2e/reminders.spec.ts`, found in the PR's own diff. (confirmed, E-S1.2)
 - Local commits not on the remote: `a71c09e4b2f3` "plural forms for the reminder count" (fixes 8814); uncommitted: none. See item 6. (confirmed, E-S0.5)
-- Planned outward actions, decided only at the replies sheet: push, replies, a summary comment (8820 has no reply call), resolves, PR description update when a fix changes it, re-request of review.
-- Defaults taken and deviations: tests, lint_cmd, typecheck_cmd and full_suite from `package.json` (the check results rest on them); review: core passes only, no lens file; tracker none, so no acceptance items were read. No deviation.
+- Outside the project: none; every thread points at code in `web`. (confirmed, E-S0.4)
+- Planned outward actions, decided only at the replies sheet: push, replies, a summary comment (8820 is a conversation comment, which has no reply call), resolves, PR description update when a fix changes it, re-request of review. (confirmed, E-S0.4)
+- Defaults taken and deviations:
+  - tests, lint_cmd, typecheck_cmd and full_suite come from the `package.json` scripts, because `project.yaml` binds none of them; the check results will rest on them (confirmed, E-S0.3).
+  - review: core passes only, because no lens file is bound (confirmed, E-S0.3).
+  - tracker none: no ticket key in the branch or the title, so no acceptance items were read (confirmed, E-S0.4).
 
 Choices (answer by number)
 1. Goal and out of scope: answer the 6 threads that need an answer. Not included: 8817, the mailer move (about 180 min, its own delivery). A) go B) go with changes C) stop with the triage

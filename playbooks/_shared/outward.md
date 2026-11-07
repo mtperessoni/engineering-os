@@ -6,21 +6,22 @@ Nothing leaves the machine before the owner's answer in this session ([R-OUT-01]
 
 ## 1. Items and answers
 
-- **One item per repository and per action**: a push, a PR, a ticket comment, each reply, each resolve, a re-request, a verdict, a description update. Answers: A yes, B yes with edits, C no. A C goes to Next in the report. An unanswered item blocks only itself and the items that depend on it.
+- **One item per repository and per action**: a push, a PR, a ticket comment, each reply, each resolve, a re-request, a verdict, a description update. Answers: A yes, B yes with edits, C no. An unanswered item blocks only itself and the items that depend on it.
+- **Ship gate** (the one rule; each playbook's ship, verdict or replies gate cites it): it passes when every outward item has an answer (A, B or C) and every A, and every B after its re-shown body was confirmed, ran with its `side_effect` line and a matching read-back (§5). A C is an answer: the item goes to Next in the report and never fails the gate. What fails it is an unanswered item, an A or B that did not run, or a read-back mismatch.
 - **Group line**: a sheet may offer one explicit line ("2.* A as drafted") naming the items it covers; its answer is an answer to each. No other grouping.
 - **Several PRs on one sheet**: prefix every item with its PR (`412/3.1A`), so an answer is never ambiguous.
 - **Recommended**: mark the recommended answer of each item, with one line of why.
 
 ## 2. Bodies
 
-- Every body is rendered to a file under `<run>/ship/` and shown in full on the sheet. The sheet itself is `ship/sheet.md`. File names: `pr-<repo>.md` (a PR body; plan B adds `-S<n>`), `ticket-comment.md` (`-S<n>` under plan B), `verdict.md` (a review verdict's body, needed for a request-changes and for a dismissal), `summary.md` (a summary comment), `reply-<thread>.md`, `description-<repo>.md`, `commit-<change>.txt` (a commit or merge message, always through a file, [R-GIT-01]).
+- Every body is rendered to a file under `<run>/ship/` and shown in full on the playbook's sheet (the file each playbook names for it). File names: `pr-<repo>.md` (a PR body; plan B adds `-S<n>`), `ticket-comment.md` (`-S<n>` under plan B), `verdict.md` (a review verdict's body, needed for a request-changes and for a dismissal), `summary.md` (a summary comment), `reply-<thread>.md`, `description-<repo>.md`, `commit-<change>.txt` (a commit or merge message, always through a file, [R-GIT-01]).
 - Actions with no body render nothing: a push, a resolve, an approval without a note, an upload, and a GitHub re-request (`--add-reviewer`). A note to the reviewers is its own summary-comment item.
 - **Render check**: every body passes `node "$EOS_CORE/tools/run-state/checks.mjs" render <files>` before the sheet is shown. Exit 1 names each unfilled placeholder, `undefined`, `null`, literal `\n`, empty label or credential-shaped value with its line; it blocks the sheet until the body is rendered again and the check passes. Record the result as one `evidence` line (`kind: check`, artifact the check's output file).
 - A B answer re-renders the edited body, runs the render check, shows it, and waits for a new yes. An unseen body is never posted.
 
 ## 3. What every outward sheet shows
 
-The owner decides from the sheet alone, so each sheet with outward items carries these facts:
+The owner decides from the sheet alone, so each sheet with outward items carries these facts, each labelled (run-contract §7):
 - **Base** of each PR: `{pr_base} ({binding | default | corrected at go-ahead})`, and the base-check result (§4).
 - **Render check**: pass, with its evidence ID.
 - **Blocked items** (`X-DEP`: no route, no EP-pr, no host procedure, no login): each listed with what is missing and its body file, so a blocked item is never mistaken for a missing one.

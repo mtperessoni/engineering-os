@@ -21,6 +21,7 @@ Required by the ledger: `id`, `claim`, `status`, `artifact`. Added by this playb
 | `class` | `bug`, `risk`, `improvement`, `convention`; `improvement` and `convention` never block. A conflicting base that would revert base work (step 9) is `risk` with `fp` `correctness/<pr_base>/merge/revert-base-work` |
 | `location` | `<path>:<line>` at the head, with `head` (first 12 hex digits), `side` (`new` or `old`) and `in_diff` (`yes` or `adjacent`) |
 | `thread` | Only when an open thread already raises it (step 8): the thread id; the sheet cites the thread and no comment is drafted, and the finding still counts for the verdict |
+| `thread_cause` | Only with `thread`: `as stated`, or `corrected: <the cause>` when the thread names the wrong cause; the summary then gives the corrected one |
 | `at_head` | Only for an adjacent observation on an earlier pushed head (step 9): that head's SHA (12 hex digits) |
 | `introduced_by` | Only when the range carries another PR's commits: that PR, from `git log -L` or blame at the head |
 | `failure_path` | Input or state, then the wrong outcome; it must meet the severity's criterion |

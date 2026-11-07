@@ -1,20 +1,21 @@
 # Go-ahead: {ticket key or slug} {one-line title}
 
 Facts (no answer needed)
+{Each {label} is "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7, with an ID a step of this run wrote. Every line below ends with one, "none" included; a line whose facts rest on different records gets one label per fact.}
 - Reproduction: {method}, evidence/repro/{file}, red {k}/{N} at {sha12}: expected {value}, actual {value}{; forced condition: what} ({label}, E-G1). {Static path: not run or not reproduced, G-REPRO answer B; every cause below stays probable until the regression test fails as predicted.}
 - Diagnosis: {root cause} ({label}, E-S13-n), confidence {low | medium | high}. Refuted: {candidate (evidence ID), ...}. Attribution: {pre-existing | introduced: {commit or change}}, {layer}, {repository} ({label}, E-S14).
 - Ticket claims checked: {claim: holds | wrong (label, evidence ID) | none}.
 - Repositories and bases: {repo: pr_base (binding | default) at {sha12}, fetched {age}} ({label}, E-S5).
 - Fix map:
-  | Fix | Cause it removes | Recommended option (item 2) | Files | Regression test (promoted path) | Min |
-  |---|---|---|---|---|---|
-  | F1 | {cause} | {letter} | {files} | {tracked path} | {n} |
-- Risks and side effects: {consumers, flags, data, adjacent flows; how each is checked} ({label}, {evidence ID}).
+  | Fix | Cause it removes | Recommended option (item 2) | Files | Regression test (promoted path) | Min | Label |
+  |---|---|---|---|---|---|---|
+  | F1 | {cause} | {letter} | {files} | {tracked path} | {n} | ({label}, {evidence ID of the cause and the files read}) |
+- Risks and side effects: {risk (a consumer, flag, data or adjacent flow): how it is checked ({label}, {evidence ID})}; {next risk ... ({label}, {evidence ID})}.
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): {no | yes: which, how} ({label}, {evidence ID}).
-- Outside the project: {none | producer or dependency, what the fix needs from it, owner, state (label), what the run does meanwhile}.
-- Planned outward actions, decided only at the ship sheet: {push and PR per repository; ticket comment | no ticket comment: no tracker bound}.
-- Defaults taken and deviations: {binding or missing item: default; step changed or skipped: why}.
-- Other findings, not in this fix: {none | finding, estimate ({label}, {evidence ID})}.
+- Outside the project: {none: {why, e.g. every component on the symptom's path is in the project} | producer or dependency: what the fix needs from it, owner {team}, meanwhile {stub | handoff | wait}; state {state}} ({label}, {evidence ID}).
+- Planned outward actions, decided only at the ship sheet: {push and PR per repository; ticket comment | no ticket comment: no tracker bound} ({label}, E-S3).
+- Defaults taken and deviations: {binding or missing item: default, resting on {the fact: a missing binding, a 403} ({label}, {evidence ID})}; {deviation: step changed or skipped: why ({label}, {evidence ID})} | none ({label}, E-S3).
+- Other findings, not in this fix: {none | finding, estimate} ({label}, {evidence ID}).
 
 Choices (answer by number; the recommended answer is marked)
 0. {Only when the ticket is done or released; shared/merged-subject.md §2} Route: A) fix again as below, citing the earlier change B) stop with the facts: the reproduction shows the defect is still on the base

@@ -17,6 +17,8 @@ Medians of active minutes per session from the owner's history (project A, 30 da
 | Bug, from ticket to PR | 59 |
 | Feature, from ticket to PR | 73 |
 
+A **small change in one repository or a local environment** (one or two product files, offline tests, no team review backlog, such as a fixture app) is not one of these sessions; start it from its own minutes instead of the median: bug 15, feature 20, documentation fixes 10 (starting values from the fixture runs of 2026-11-06, 8 to 17 minutes end to end), plus the items below.
+
 Add, per item that applies (starting values, not yet measured; §3 recalibrates them):
 - a second repository: +50 % of the base;
 - an e2e reproduction or e2e proof: +20 minutes for the first spec, +5 per extra one;
@@ -29,5 +31,5 @@ Write the estimate in minutes, per slice when there are several, and say what dr
 
 ## 3. Recording
 
-- `estimate_min` in `state.yaml` when the go-ahead passes, and `stop_at_min` = 1.5 × it (run-contract §6).
+- `estimate_min` in `state.yaml` when the go-ahead passes, and `stop_at_min` as run-contract §6 says: an integer, the `elapsed_min` at the go-ahead answer plus 1.5 × the go-ahead estimate, rounded up.
 - The report's Time section gives estimate, stop point and spent. A run more than 50 % off its estimate names the reason as a playbook-feedback line at G-LEARN, so these starting points get recalibrated from field runs.

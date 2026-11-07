@@ -3,7 +3,7 @@
 Read when: you write the go-ahead sheet (step 10) and want the level of detail the owner expects. The project, ticket and code are fictional: an invoicing product with a web front end (`web`) and an API (`api`), both in the project; a mobile app built by another team in a repository outside the project. The ticket is INV-214.
 
 What makes it work, in short:
-- The facts answer the questions the owner would otherwise ask one at a time (which screen it copies, which user proves it, which base the PR targets, where the specs go), and each fact line carries its label and evidence ID.
+- The facts answer the questions the owner would otherwise ask one at a time (which screen it copies, which user proves it, which base the PR targets, where the specs go), and each fact line ends with its label and evidence ID: each risk its own, the slice lines and the defaults too.
 - Every criterion the user sees in the web UI is proved by an e2e spec named on the sheet, written and run red before the change; the API and job criteria keep unit tests.
 - The mobile criterion is not planned as web work and not dropped: it sits in "Outside the project", the impact map having checked the project's repositories first.
 - Only six items need an answer, numbered without gaps; everything else is a fact the owner can still correct.
@@ -20,14 +20,14 @@ Facts (no answer needed)
 - Design: D-1..D-6 from 3 frames (links in design-inventory.md), modified 2026-11-01 (confirmed, E-P1.7).
 - Proof setup: Playwright from the `e2e` binding, specs in `web/e2e/` (tracked), command `npm run e2e -- <spec>`; each spec runs red at its slice's start commit before the change, then 3 of 3 headless at the final HEAD (confirmed, E-P1.8-3).
 - Proof needs: AC-2, AC-3, AC-s2 user `QA_FINANCE_USER` (env-var name) with 12 seeded invoices in four statuses; AC-s4 user `QA_VIEWER_USER` without `invoices:read`; AC-s5 the flag off through the web test double (confirmed, E-P1.9).
-- Outside the project: the mobile app's invoice list (owner: Mobile team; no repository of this project holds it (confirmed, E-P1.8-4)); it needs only the additive `status` parameter, live after S1; meanwhile the ticket's mobile criterion moves to a sibling ticket (item 1).
-- Risks and side effects: CSV export and the reminder job call `listInvoices` with no status, checked by AC-r1 and AC-r2; an unknown status returns 400, checked by AC-s3 (probable, E-P1.8-1: read at the base, proved in S1).
+- Outside the project: the mobile app's invoice list, owner Mobile team; it needs only the additive `status` parameter, live after S1; meanwhile the ticket's mobile criterion moves to a sibling ticket (item 1); state: no repository of this project holds it (confirmed, E-P1.8-4).
+- Risks and side effects: CSV export and the reminder job call `listInvoices` with no status, checked by AC-r1 and AC-r2 (probable, E-P1.8-1: read at the base, proved in S1); an unknown status returns 400, checked by AC-s3 (probable, E-P1.8-1).
 - Other findings, not in scope: the Payments chip group has no keyboard focus ring (about 20 min, its own delivery) (confirmed, E-P1.8-5).
 - Slices (each at most about 30 files or 2 hours):
-  - S1 API filter: files api/invoices/query.ts, api/invoices/query.test.ts, api/openapi.yaml; ACs AC-1, AC-r1, AC-r2, AC-s3; 45 min; unit; leaves out the UI
-  - S2 Web filter: files web/features/invoices/list/{InvoiceList.tsx, StatusFilter.tsx, StatusFilter.test.tsx, useInvoiceQuery.ts}, web/e2e/invoice-filter.spec.ts; ACs AC-2, AC-3, AC-s1, AC-s2, AC-s4, AC-s5, D-1..D-6; 90 min; unit and e2e; leaves out the mobile app
-- Planned outward actions, decided only at the ship sheet: push and PR for api, then for web; one ticket comment.
-- Defaults taken and deviations: `pr_base` for api: the remote's default branch (main); AC-s5 is shown in the UI but proved by a unit test with a test double, because turning the shared flag off is a safety-net change (item 6). No other deviation.
+  - S1 API filter: files api/invoices/query.ts, api/invoices/query.test.ts, api/openapi.yaml (hand-written, not generated); ACs AC-1, AC-r1, AC-r2, AC-s3; 45 min; unit; leaves out the UI (confirmed, E-P1.8-1)
+  - S2 Web filter: files web/features/invoices/list/{InvoiceList.tsx, StatusFilter.tsx, StatusFilter.test.tsx, useInvoiceQuery.ts}, web/e2e/invoice-filter.spec.ts; ACs AC-2, AC-3, AC-s1, AC-s2, AC-s4, AC-s5, D-1..D-6; 90 min; unit and e2e; leaves out the mobile app (confirmed, E-P1.8-1)
+- Planned outward actions, decided only at the ship sheet: push and PR for api, then for web; one ticket comment (confirmed, E-S0.4: tracker and pr_host bound).
+- Defaults taken and deviations: `pr_base` for api: the remote's default branch (main), because api has no `pr_base` binding (confirmed, E-S0.4); deviation: AC-s5 is shown in the UI but proved by a unit test with a test double, because turning the shared flag off is a safety-net change (item 6) (confirmed, E-P1.8-1: the flag gates the filter); no other deviation.
 
 Choices (answer by number; the recommended answer is marked)
 1. Goal and out of scope: filter the web invoice list by one status, kept in the URL. Not included: multi-select, saved filters, and the mobile app's filter (outside the project; I draft a sibling ticket for the Mobile team at the ship sheet). A) go (recommended) B) go with changes C) stop with the impact map
@@ -35,7 +35,7 @@ Choices (answer by number; the recommended answer is marked)
 3. Estimate and PR plan: 165 min (135 build + 15 design parity + 15 verification and review); one PR per repository, api first. A) go (recommended) B) one PR per slice C) stop
 4. Acceptance criteria, each with its proof method:
    - AC-1 API filters by status (unit: query.test.ts); AC-2 choosing "Paid" shows only paid invoices (e2e: web/e2e/invoice-filter.spec.ts); AC-3 the choice survives a reload (e2e: same spec);
-   - AC-s1 loading (e2e: same spec, the list request held back by a route); AC-s2 empty result (e2e); AC-s3 unknown status gives 400 (unit); AC-s4 no permission (e2e, QA_VIEWER_USER); AC-s5 flag off (unit, test double; see item 6);
+   - AC-s1 loading (e2e: same spec, the list request held back by a route so the test sees the loading state); AC-s2 empty result (e2e, a status with no invoices); AC-s3 unknown status gives 400 (unit); AC-s4 no permission (e2e, QA_VIEWER_USER); AC-s5 flag off (unit, test double; see item 6);
    - AC-r1 CSV export unchanged, AC-r2 reminder job unchanged (unit, existing tests);
    - D-rows: D-1..D-6, each proven by an AC except D-4 (item 5).
    A) as listed (recommended) B) with changes

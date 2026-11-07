@@ -10,10 +10,12 @@ Facts
 - Base: {repository: {pr_base} ({binding | default | corrected at go-ahead}) at {sha12 from rev-parse}; merge-base equals the base SHA {yes|no}; commits since origin/{pr_base} {only this run's | list}} ({label}).
 - Render check: {pass} ({label}).
 - Flags and deploy order: {flag keys and defaults}; {producer repository before consumer} ({label}).
-- Outside the project: {producer: what is still needed, owner, state ({label}), what QA must wait for} | none.
-- Blocked (X-DEP): {item: what is missing, body file} | none.
+- Outside the project: {none | producer: what is still needed, owner, what QA must wait for; state {state}} ({label}).
+- Blocked (X-DEP): {item: what is missing, body file | none} ({label}).
+- Defaults taken and deviations since the go-ahead: {each, with the fact it rests on | none} ({label}).
 - Time: planned {minutes} min, spent {minutes} min ({label}).
-- Not done: {list with an estimate each}.
+
+Not done (needs no answer): {list with an estimate each}.
 
 Choices (one item per repository and action; A yes, B yes with your edits, C no; the recommended answer is marked)
 0.{n} {Only per row still "probable: manual check pending"} Check by hand, on {repo}@{sha12}, that {AC id} holds: {screen, steps, identity by env-var name, expected result}. A) yes, it holds B) no: {what you saw}; the slice returns to step 12 and no push or PR runs C) not yet: the row stays probable, in Next. Items 0.n come before items 1 and 2; how an answer changes the row is `shared/ac-verify.md` §4.

@@ -1,6 +1,8 @@
 # Closing report: {ticket key or slug} {one-line title}
 
-Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.}
+Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} ({label}, {evidence ID})
+
+{Every fact line of this report ends with "(confirmed, E-<id>)" or "(probable, E-<id>)" (contract §7), with an ID a step of this run wrote: each line of the sections below, each bullet on its own, "none" included.}
 
 ## Problem
 {Summary from intake.md. Expected vs actual, one line each.}
@@ -43,10 +45,10 @@ A run that ends at the reproduction sheet, the handoff sheet or with go-ahead it
 {Each fact line labelled per shared/run-contract.md §7 (Labels); each probable claim says what would confirm it.}
 
 ## Defaults taken and deviations
-{Each default and each deviation from the playbook, with why.}
+{Each default and each deviation from the playbook, with why and the fact it rests on ({label}, {evidence ID}).}
 
 ## Side effects
-{Each outward action: answer, host id, read-back result; or "none".}
+{Each outward action: answer, host id, read-back result; or "none"} ({label}, {evidence ID}).
 
 ## Not done
 {Each item with an estimate and where it goes: Next, a new delivery, a handoff; X-DEP items; checks not run.}

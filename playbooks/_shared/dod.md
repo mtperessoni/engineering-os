@@ -19,7 +19,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 |---|---|
 | H-1 | Everything this run started is stopped or removed: processes, containers, worktrees, temporary files ([R-OPS-01], [R-DOCK-01]). What stays is listed in the report with why. |
 | H-2 | Every outward action had the owner's answer in the session that took it ([R-OUT-01]): each `side_effect` line of an outward action (push, PR, comment, reply, resolve, re-request, description, upload, verdict) has an `answer` line for its item; a commit cites the go-ahead answer. |
-| H-3 | Every fact line of the report and the final message carries its label (run-contract §7, Labels). |
+| H-3 | Every fact line of the report and the final message carries its label, and every count they state equals its sheet's (run-contract §7, Labels). |
 | H-4 | Every check whose result feeds a claim ran at the commit the report names; evidence older than a later commit that touched its files was rerun. |
 | H-5 | `state.yaml` `next:` is G-LEARN: the run will be closed with its final status and `next: END` at the close step (§5), where `validate` checks it. |
 
@@ -50,11 +50,11 @@ Written in English by the session that runs the playbook. A playbook's own closi
 
 `G-LEARN · evidence · pass: the ledger holds at most 3 learning candidates, or one learning line "nothing worth keeping: <reason>" with destination none, and every gate fail, exit and deviation of this run as a playbook-feedback learning line · on fail: complete it · record: E-G-LEARN`
 
-- Each candidate goes where [R-LEARN-01] says (`destination: project` or `promotion`), written as run-contract §10 (Write back) describes.
+- Each candidate goes where [R-LEARN-01] says (`destination: project` or `promotion`), written as run-contract §10 (Write back) describes; under an evaluation override (run-contract §4) both go to `<run>/learning-inbox.md`, and the gate cites that file.
 - Playbook feedback (`destination: playbook-feedback`) does not count toward the 3: it is how the next version of the playbook gets written. Name the step, what happened and the proposed change.
 
 ## 5. Close the run
 
 Right after G-LEARN, and on every exit that ends the run: set `status:` to `done` (every DoD item met), `partial` (an item under Not done, a handoff, an exit) or `abandoned` (the owner stopped it); set `next: END`; run `validate`. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting `r<N+1>`.
 
-Then send the owner the final message: outcome, the claims that matter with their labels, and the numbered choices of `report.md` Next.
+Then send the owner the final message: outcome, the claims that matter, each with its label and every count as the sheet or report states it (run-contract §7, Labels), and the numbered choices of `report.md` Next, which end it.

@@ -9,8 +9,8 @@ Every line ends with its label (contract §7).
 - Scope: {paths} ({n} documents). Out of scope: {paths and why}. (confirmed, E-S0)
 - Mechanical pass: {n} files, {errors} error, {warns} warn, {infos} info; term check {ran | skipped | failed closed}{; working-tree term check over {n} changed files: {no hit | {n} files}}. (confirmed, E-P1, `evidence/p1.jsonl`)
 - Triage: {true} true, {false positives} false positive, {intended} intended. ({confirmed | probable}, E-P1)
-- Judgment pass: {n} documents read ({n} with findings, {n} clean). (confirmed, E-P2, `evidence/judgment.jsonl`)
-- Defaults taken: {each default and each deviation from the playbook, one per line, or "none"}.
+- Judgment pass: {n} documents read ({n} with findings, {n} clean); {f} failures: {i} on items, {j} in No fix. (confirmed, E-P2, `evidence/judgment.jsonl`)
+- Defaults taken: {each default and each deviation from the playbook, one per line, each with the fact it rests on and its label ({label}, {evidence ID}) | none ({label}, E-S0)}.
 
 ## Per document
 
@@ -33,6 +33,10 @@ Answer each item by its number and a letter: A fix as proposed · B fix with you
 - Class: {plain edit | rule or standard change: today vs proposed below ([R-DEL-06]) | safety net ([R-SAFE-01])}.
 {- Today: "{current text}" / Proposed: "{new text}"  (rule or standard items only)}
 {- Allowlist row: `{check}<TAB>{file}<TAB>{message text}`  (false-positive items only)}
+
+## No fix
+
+Failed judgment checks that get no item, each with why: {check at file:line: no fix: {reason} ({label}, E-P2) | none}.
 
 ## Not checked
 

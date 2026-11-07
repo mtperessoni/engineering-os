@@ -7,7 +7,7 @@ Read when: step 10 writes `evidence/G1.md`; again at step 17 (§3) and step 20 (
 ```markdown
 # G1 {ticket key or slug}
 - Method: {e2e | e2e with interception | forced API failure | scripted call | resolver test | render diff}; earlier methods not run: {method: why | none}
-- Test: evidence/repro/{file}; in the tree at {repro dir}/{file}; command as bound: {command}
+- Test: evidence/repro/{file}; in the tree at {repro dir}/{file} | beside the code at {path}, untracked, because `repro` is e2e-only (`reproduction.md` §3a); command as bound: {command}; output with test names: evidence/repro/{output file}
 - Forced condition: {none | what was forced, at which boundary}
 - Steps: {numbered, as the test runs them}
 - Environment: {local stack at the base | entry of environment.md | default}, probe {pass at HH:MM | not run: why}
@@ -38,6 +38,7 @@ Status by record: `red` is `confirmed` (with a forced condition, the claim names
 - Promoted: evidence/repro/{file} -> {tracked path} ({unchanged | form changed: how})
 - Red at the base {sha12}: {E-G1 holds, test unchanged | rerun: k/N red, failing assertion as E-G1}
 - Green at HEAD {sha12}: {N}/{N}, command {command}, output {file}
+- {Only when a review fix changed the test} Red at the base again after round {n}: {k}/{N}, failing assertion as E-G1, in {the kept base tree | a base tree remade at {sha12}}, output {file}
 ```
 
 One `evidence` line, `kind: check`. A promoted test that no longer fails at the base for the E-G1 reason is not a regression test; the step reopens the go-ahead.
