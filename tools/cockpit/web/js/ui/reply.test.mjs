@@ -83,3 +83,14 @@ test('review 1 #6: a session continued here that shows up live in VS Code is fla
   assert.doesNotMatch(String(replyBody(ses({ live: false }), { job })), /also open in VS Code/);
   assert.doesNotMatch(String(replyBody(ses({ live: true, entrypoint: 'sdk-cli' }), { job })), /also open in VS Code/);
 });
+
+test('owner 2026-11-07: a server older than the page (no /api/control) says to restart it instead of failing on click', T, async () => {
+  const { replyCard, forgetControl } = await import('./reply.js');
+  forgetControl(); // the page read a token from an earlier server (an earlier test)
+  globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => { throw new Error('not json'); } });
+  try {
+    const m = String(await replyCard(ses()));
+    assert.match(m, /restart the cockpit/);
+    assert.doesNotMatch(m, /data-reply-send/);
+  } finally { delete globalThis.fetch; }
+});

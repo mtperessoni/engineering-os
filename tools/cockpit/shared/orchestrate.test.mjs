@@ -55,8 +55,39 @@ test('light: a seen mark holds only while the state is unchanged', T, () => {
 });
 
 test('light: the order of urgency, needs first', T, () => {
-  assert.deepEqual(LIGHTS, ['question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'ended']);
+  assert.deepEqual(LIGHTS, ['question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'closed', 'ended']);
   assert.deepEqual([...NEEDS], ['question', 'decision', 'check', 'report']);
+});
+
+test('light (plan 018): a live session its closing note closed is closed, unless it works or a pending ask or gate waits', T, () => {
+  const closed = { result: 'ok', ts: iso(6) };
+  const o = { now: NOW, runs: [{ id: 'core/plan-010/r1', waiting: { gate: 'G1' } }] };
+  assert.equal(lightOf({ ...ses(), closed }, o), 'closed', 'a finished turn after its closing note');
+  assert.equal(lightOf({ ...ses({ ask: { kind: 'decision', questions: [], options: ['1. a'] } }), closed }, o), 'decision', 'it asks for a decision after its note: waiting is not done');
+  assert.equal(lightOf({ ...ses({ ask: { kind: 'question', questions: ['Push?'], options: [] } }), closed }, o), 'question', 'a question in its last text');
+  assert.equal(lightOf({ ...ses({ ask: { kind: 'report', questions: [], options: [], summary: 'Done' } }), closed }, o), 'closed', 'a plain report after the note closes');
+  assert.equal(lightOf({ ...ses(), prs: 1, closed }, o), 'closed');
+  assert.equal(lightOf({ ...ses({ status_since: at(13 * 60) }), closed }, o), 'closed', 'closed says more than asleep');
+  assert.equal(lightOf({ ...ses({ status: 'busy' }), closed }, o), 'busy');
+  assert.equal(lightOf({ ...ses({ asking: ['Which?'] }), closed }, o), 'question', 'a pending AskUserQuestion wins');
+  assert.equal(lightOf({ ...ses({ runs: [{ run: 'core/plan-010/r1', link: 'confirmed' }] }), closed }, o), 'decision', 'a run at a gate wins');
+  assert.equal(lightOf({ ...ses({ live: false }), closed }, o), 'ended');
+});
+
+test('orchestrate (plan 018): closed rows fold with the ended ones and are not needs; a topic with only closed rows has no open row', T, () => {
+  const closed = { result: 'ok', ts: iso(6) };
+  const o = orchestrate({ sessions: [
+    { ...ses({ id: 'a1' }), closed },
+    ses({ id: 'a2', subject: 'plan-013' }),
+  ], subjects }, { now: NOW });
+  const g10 = o.groups.find((g) => g.subject === 'plan-010');
+  assert.deepEqual(g10.rows, []);
+  assert.deepEqual(g10.ended.map((r) => [r.id, r.light]), [['a1', 'closed']]);
+  assert.equal(g10.light, 'closed');
+  assert.equal(o.counts.closed, 1);
+  assert.equal(o.counts.needs, 1, 'only plan-013 needs the owner');
+  assert.equal(o.counts.live, 2);
+  assert.deepEqual(o.groups.map((g) => g.subject), ['plan-013', 'plan-010'], 'the closed topic sorts last');
 });
 
 test('light: a finished turn is a result to check when the session opened a PR or its task PR is green or approved', T, () => {
@@ -119,7 +150,7 @@ test('orchestrate: groups by topic, the group needing you longest first, its row
   assert.equal(g.light, 'question');
   assert.equal(g.since, at(40), 'the longest wait in the group');
   assert.equal(o.groups[2].ended.length, 0, 'a session that ended before `since` is left out');
-  assert.deepEqual(o.counts, { question: 1, decision: 1, check: 0, report: 1, busy: 1, seen: 0, dormant: 0, ended: 1, needs: 3, live: 4 });
+  assert.deepEqual(o.counts, { question: 1, decision: 1, check: 0, report: 1, busy: 1, seen: 0, dormant: 0, closed: 0, ended: 1, needs: 3, live: 4 });
 });
 
 test('orchestrate: pinned groups come first; a group of only ended sessions comes last', T, () => {

@@ -61,6 +61,7 @@ export function liveDigest(transcript, { vault, cache, now, prefixes, projectOf 
   const d = {
     ...body, project, subject, subject_from: from, repo, source: 'live', tokens_by: { ...by, source: 'transcript' },
     activity: { buckets: use.buckets, now: use.now }, title: use.title, last_text: use.last_text, asking: use.asking, ask: use.ask, run_refs: [...refs], tracker,
+    owner_last: use.owner_last,
   };
   memo.set(transcript, { mtime: st.mtimeMs, at: now, d });
   return d;
@@ -73,6 +74,15 @@ export const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'
 export const WRITE_CMD = /ledger\.mjs|checks\.mjs|>\s*["']?[^\s|&]|\b(?:Out-File|Set-Content|Add-Content|New-Item|Copy-Item|Move-Item|tee|cp|mv|mkdir|touch)\b/;
 export const writesInto = (c) => WRITE_TOOLS.has(c.name) || ((c.name === 'Bash' || c.name === 'PowerShell') && WRITE_CMD.test(String(c.input?.command ?? '')));
 export const TEXT_MAX = 700;
+
+/** The owner speaking (plan 018 D2): a human turn that is neither a meta record nor a background task's notification
+ *  (the run log's isHumanTurn, less the notifications it subtracts from owner_turns). */
+function isOwnerTurn(r) {
+  if (r?.type !== 'user' || r.isMeta || !(r.origin?.kind === 'human' || r.turnOrigin === 'human')) return false;
+  const c = r.message?.content;
+  const text = typeof c === 'string' ? c : arr(c).map((b) => (b?.type === 'text' ? b.text ?? '' : '')).join('\n');
+  return Boolean(text.trim()) && !text.includes('<task-notification>');
+}
 
 /** What a transcript says, without its prompts: the token split, each message id counted once (the run log's rule);
  *  the harness's own session title (its latest `ai-title` record, the /resume title); the run folders its tool calls
@@ -88,11 +98,13 @@ export function usageOf(lines, now) {
   const runRefs = new Set();
   const tracker = {}; // issue key -> {title, parent_key, parent_title}, from the tracker calls' results
   const trackerCalls = new Map();
-  let title = null, lastText = null;
+  let title = null, lastText = null, ownerLast = null;
   for (const l of lines) {
-    if (!l.includes('"usage"') && !l.includes('tool_') && !l.includes('"ai-title"')) continue;
+    const human = l.includes('"human"');
+    if (!human && !l.includes('"usage"') && !l.includes('tool_') && !l.includes('"ai-title"')) continue;
     let r;
     try { r = JSON.parse(l); } catch { continue; }
+    if (human && isOwnerTurn(r) && !(ms(r.timestamp) < ms(ownerLast))) ownerLast = r.timestamp;
     if (r.type === 'ai-title' && typeof r.aiTitle === 'string' && r.aiTitle.trim()) { title = redactText(r.aiTitle.trim()).slice(0, 140); continue; }
     const m = r.message;
     if (!m) continue;
@@ -128,7 +140,7 @@ export function usageOf(lines, now) {
   const asking = [...open.values()].filter((o) => o.input).flatMap((o) => arr(o.input.questions).map((q) => redactText(String(q?.question ?? '')).slice(0, 300)).filter(Boolean));
   const said = lastText ? redactText(lastText.replace(/\s+/g, ' ').trim()) : null;
   return {
-    by, buckets, title, run_refs: [...runRefs], asking, tracker,
+    by, buckets, title, run_refs: [...runRefs], asking, tracker, owner_last: ownerLast,
     ask: now ? askOf(lastText ? redactText(lastText) : null, asking) : null,
     last_text: said ? (said.length > TEXT_MAX ? `${said.slice(0, TEXT_MAX - 1)}…` : said) : null,
     now: last ? { tool: last.tool, since: new Date(ms(last.since)).toISOString() } : null,

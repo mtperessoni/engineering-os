@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/progress.mjs (plan 013 slice 1). Pure functions over snapshot records: no files, no network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PROGRESS, MILESTONES, taskOutcome, taskActivity, taskState, runMilestones, sessionMilestones, taskMilestones, sessionStory, noteOf, aliasOf, alertLifecycle } from './progress.mjs';
+import { PROGRESS, MILESTONES, taskOutcome, taskActivity, taskState, runMilestones, sessionMilestones, taskMilestones, sessionStory, noteOf, closingOf, aliasOf, alertLifecycle } from './progress.mjs';
 
 const T = { timeout: 5000 };
 const NOW = Date.parse('2026-11-07T15:00:00Z');
@@ -250,6 +250,22 @@ test('note of a session: the note written while it ran or within 10 minutes of i
   const named = [{ ts: iso(55), result: 'ok', session: 'other-session' }, { ts: iso(5000), result: 'partial', session: 'mine-1234' }];
   assert.equal(noteOf(ses({ id: 'mine-1234', started: iso(120), ended: iso(60) }), named).result, 'partial');
   assert.equal(noteOf(ses({ id: 'third', started: iso(120), ended: iso(60) }), named), null);
+});
+
+test('closing (plan 018): a live session is closed by its own latest note, ok, fail or abandoned, the owner silent since', T, () => {
+  const s = (o = {}) => ({ ...ses({ id: 'mine-1234', started: iso(120) }), live: true, owner_last: iso(30), ...o });
+  const note = (minAgo, result, o = {}) => ({ ts: iso(minAgo), result, session: 'mine-1234', title: 'Slice 2', ...o });
+  assert.deepEqual(closingOf(s(), [note(10, 'ok')]), { result: 'ok', ts: iso(10), title: 'Slice 2' });
+  assert.equal(closingOf(s(), [note(10, 'abandoned')]).result, 'abandoned');
+  assert.equal(closingOf(s(), [note(10, 'fail')]).result, 'fail');
+  assert.equal(closingOf(s(), [note(10, 'partial')]), null, 'a plan left partly done is not finished');
+  assert.equal(closingOf(s(), [note(20, 'ok'), note(10, 'partial')]), null, 'the latest note counts');
+  assert.equal(closingOf(s({ owner_last: iso(5) }), [note(10, 'ok')]), null, 'the owner wrote after the note: reopened');
+  assert.equal(closingOf(s({ owner_last: null }), [note(10, 'ok')]).result, 'ok', 'no owner message known');
+  assert.equal(closingOf(s(), [note(10, 'ok', { session: 'other-session' })]), null, 'another session\'s note');
+  assert.equal(closingOf(s(), [{ ts: iso(10), result: 'ok' }]), null, 'a note without a session closes no live session');
+  assert.equal(closingOf(s(), [note(10, 'ok', { session: 'mine-123' })]).result, 'ok', 'an 8-character prefix names it');
+  assert.equal(closingOf(s({ live: false }), [note(10, 'ok')]), null, 'an ended session is ended, not closed');
 });
 
 test('story: the note title and did win; else the first commit subject; else a phrase of its milestones; the title last', T, () => {

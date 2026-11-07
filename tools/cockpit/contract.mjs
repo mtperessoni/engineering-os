@@ -205,6 +205,8 @@
  * @property {string[]} pr_titles
  * @property {{path: string, edits: number}[]} areas the folders it edited, most edits first
  * @property {Ask|null} ask open sessions: what it expects from the owner
+ * @property {string|null} owner_last open sessions: when the owner last wrote to it (plan 018 D2)
+ * @property {{result: 'ok'|'fail'|'abandoned', ts: string, title: string|null}|null} closed open sessions: the closing note that closed it, the owner silent since (progress.mjs closingOf, plan 018 D1)
  * @property {number} peak_context
  * @property {number} context_window
  * @property {number} turns

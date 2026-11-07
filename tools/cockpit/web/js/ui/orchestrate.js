@@ -24,6 +24,7 @@ export function lightPill(light) {
 function lineSays(row) {
   const x = row.session;
   if (row.light === 'ended') return x.story?.headline ?? '';
+  if (row.light === 'closed') return x.closed?.title ?? x.story?.headline ?? '';
   if (NEEDS.has(row.light) || row.light === 'seen') return sessionAsks(x) || sessionSays(x);
   return sessionSays(x);
 }
@@ -42,7 +43,7 @@ export function sessionLine(row, { compact = false } = {}) {
   const says = cut(lineSays(row), compact ? 120 : 220);
   const run = compact ? null : sessionRun(x);
   const agents = (x.agents ?? []).filter((a) => !a.ended && !RUNNING.has(a.result)).length;
-  const when = row.light === 'ended' ? ago(x.ended ?? x.last) : row.since != null ? `for ${dur(minsSince(row.since))}` : '';
+  const when = row.light === 'ended' ? ago(x.ended ?? x.last) : row.light === 'closed' ? `closed ${ago(x.closed?.ts)}` : row.since != null ? `for ${dur(minsSince(row.since))}` : '';
   const markable = NEEDS.has(row.light) || row.light === 'seen';
   return html`<div class="oline ${row.light}" tabindex="0" data-row="${row.id}">
     ${lightPill(row.light)}
@@ -53,6 +54,12 @@ export function sessionLine(row, { compact = false } = {}) {
         ? html`<span class="sep">${plural(agents, 'subagent')} running</span>` : ''}</div></div>
     <div class="oline-act">${openBtn(x)}${markable ? seenButton(row) : ''}</div>
   </div>`;
+}
+
+/** The folded rows of a topic (plan 018): closed by their note, ended today, or both. */
+function foldWord(rows) {
+  const closed = rows.some((r) => r.light === 'closed'), ended = rows.some((r) => r.light === 'ended');
+  return closed && ended ? ' closed or ended today' : closed ? ' closed' : ' ended today';
 }
 
 /** The title of a topic: its subject's title, or the project's ad hoc work. */
@@ -80,7 +87,7 @@ export function topicGroup(g, { compact = false } = {}) {
     </header>
     ${compact || !g.stage?.next || g.stage.holder === 'agent' ? '' : nextLine(g.stage)}
     ${g.rows.map((r) => sessionLine(r, { compact }))}
-    ${g.ended.length ? html`<div class="ogroup-ended">${reveal(endedKey, plural(g.ended.length, 'session') + ' ended today')}${shown(endedKey)
+    ${g.ended.length ? html`<div class="ogroup-ended">${reveal(endedKey, plural(g.ended.length, 'session') + foldWord(g.ended))}${shown(endedKey)
       ? g.ended.map((r) => sessionLine(r, { compact })) : ''}</div>` : ''}
   </section>`;
 }
@@ -91,7 +98,7 @@ export function topicBoard(o, { compact = false } = {}) {
   const done = o.groups.filter((g) => !g.rows.length);
   return html`<div class="oboard${compact ? ' compact' : ''}">
     ${live.length ? live.map((g) => topicGroup(g, { compact })) : empty('No session is open.')}
-    ${done.length ? html`<div class="oboard-done">${reveal('otoday', `${plural(done.length, 'topic')} with sessions ended today`)}${shown('otoday')
+    ${done.length ? html`<div class="oboard-done">${reveal('otoday', `${plural(done.length, 'topic')} closed or ended today`)}${shown('otoday')
       ? done.map((g) => topicGroup(g, { compact })) : ''}</div>` : ''}
   </div>`;
 }
@@ -101,5 +108,6 @@ export function orchSummary(c) {
   const kinds = Object.keys(NEED_COUNT).filter((l) => c[l]).map((l) => plural(c[l], ...NEED_COUNT[l])).join(', ');
   return html`<span><b>${c.needs}</b> need you${kinds ? html` <span class="muted">(${kinds})</span>` : ''}</span>
     <span><b>${c.busy}</b> working</span>${c.seen ? html`<span><b>${c.seen}</b> seen</span>` : ''}${c.dormant
-      ? html`<span><b>${c.dormant}</b> asleep</span>` : ''}<span><b>${c.ended}</b> ended today</span>`;
+      ? html`<span><b>${c.dormant}</b> asleep</span>` : ''}${c.closed ? html`<span><b>${c.closed}</b> closed</span>` : ''}<span><b>${
+      c.ended}</b> ended today</span>`;
 }
