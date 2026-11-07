@@ -11,7 +11,7 @@ const S = {
   snap: null, version: null, runs: new Map(), sessions: new Map(), pending: false, connected: false, loadedAt: 0,
   details: store.get('cockpit.details', '0') === '1', range: 14, sev: 'top', pickRun: null,
   group: store.get('cockpit.group', 'status'), project: 'all', q: '', adhoc: false, older: false,
-  show: new Set(),
+  show: new Set(), page: {},
 };
 
 // --- formatting and language ----------------------------------------------------------------------------------------
@@ -25,7 +25,11 @@ const secs = (t) => { const s = Math.round((Date.now() - ms(t)) / 1000); return 
 const clock = (t) => { const d = new Date(ms(t)); return Number.isFinite(d.getTime()) ? d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'; };
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const projName = (id) => (id === '_unregistered' ? 'No project' : id === '_ambiguous' ? 'Ambiguous project' : id);
+// A project by its real name (project.yaml `name`, read from the Vault at run time); its id is the short badge.
+const projName = (id) => S.snap?.projects?.find((p) => p.id === id)?.name ?? (id === '_unregistered' ? 'No project' : id === '_ambiguous' ? 'Ambiguous project' : id);
+const projBadge = (id) => (S.snap?.projects?.find((p) => p.id === id)?.name ? `<span class="badge" title="project id">${esc(id)}</span>` : '');
+/** "fe · shop-client": a run's repository key with the name of its remote. */
+const repoName = (project, key) => { const r = S.snap?.projects?.find((p) => p.id === project)?.repos?.find((x) => x.key === key); return r && r.name !== key ? `${key} · ${r.name}` : key; };
 // A session is named by what it works on (the harness's own /resume title), then by its terminal name.
 const sesName = (s) => s?.title || s?.name || (s?.id ? `session ${s.id.slice(0, 8)}` : '—');
 const termName = (s) => (s?.name ? `terminal ${s.name}` : s?.id ? `session ${s.id.slice(0, 8)}` : '');
@@ -38,11 +42,63 @@ function sessionRun(s) {
   return { run: r, link: l.link, text: `${pbName(r.playbook) || 'run'} ${/-(r\d+)$/.exec(r.folder)?.[1] ?? ''}${currentLane(r) ? ` · ${currentLane(r).title}` : ''}` };
 }
 /** What an idle session wants from the owner: its open question, else the start of its last message. */
-const sessionAsks = (s, n = 200) => (s.asking?.length ? `It asks: ${cut(s.asking.join(' · '), n)}` : s.last_text ? `It said: ${cut(s.last_text, n)}` : '');
+/** What a session expects from the owner, in one line: its question, the decision it wants, or that it finished. */
+function sessionAsks(s, n = 200) {
+  const a = s.ask;
+  if (!a) return s.asking?.length ? `Asks you: ${cut(s.asking.join(' · '), n)}` : '';
+  if (a.kind === 'question') return `Asks you: ${cut(a.questions.join(' · '), n)}`;
+  if (a.kind === 'decision') return `Wants your decision${a.options.length ? ` on ${a.options.length} items` : ''}${a.questions.length ? `: ${cut(a.questions.at(-1), n)}` : ''}`;
+  return `Finished, waiting for your next instruction${a.summary ? `: ${cut(a.summary, n)}` : ''}`;
+}
+/** The full "what it expects from you" block of a session: the questions, the numbered choices, or the report. */
+function askBlock(s) {
+  const a = s.ask;
+  if (!a && !s.last_text) return '';
+  const head = !a ? 'Its last message' : a.kind === 'question' ? '❓ It asks you' : a.kind === 'decision' ? '🗳 It wants your decision' : '✓ It finished and waits for your next instruction';
+  const qs = (a?.questions ?? []).map((q) => `<div class="ask-q">${esc(q)}</div>`).join('');
+  const opts = a?.options?.length ? `<ol class="ask-opts">${a.options.map((o) => `<li>${esc(o.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol>` : '';
+  const sum = a?.kind === 'report' && a.summary ? `<div class="say">${esc(a.summary)}</div>` : '';
+  const full = s.last_text ? `${shown(`msg-${s.id}`) ? `<p class="say muted" style="white-space:pre-wrap;margin:10px 0 0">${esc(s.last_text)}</p>` : ''}<div style="margin-top:8px">${reveal(`msg-${s.id}`, 'the whole message')}</div>` : '';
+  return `<div class="askbox ${a?.kind ?? ''}"><div class="ask-h">${esc(head)}</div>${qs}${opts}${sum}${full}<div class="muted" style="font-size:12px;margin-top:8px">Answer in ${esc(termName(s))}. Read from its transcript, credentials redacted.</div></div>`;
+}
+/** "What ran" in a session, as chips: skills, subagents, checks, commits, push, PR, interruptions. */
+function ranChips(r) {
+  if (!r) return '';
+  const c = [];
+  for (const k of r.skills) {
+    if (k.ok) c.push(`<span class="rc ok" title="skill">✓ ${esc(k.name)}${k.ok > 1 ? ` ×${k.ok}` : ''}</span>`);
+    if (k.error) c.push(`<span class="rc bad" title="skill failed">✕ ${esc(k.name)}${k.error > 1 ? ` ×${k.error}` : ''}</span>`);
+  }
+  if (r.agents.ok || r.agents.error || r.agents.other) c.push(`<span class="rc ${r.agents.error ? 'warn' : 'ok'}">${esc(plural(r.agents.ok + r.agents.error + r.agents.other, 'subagent'))}${r.agents.error ? `, ${r.agents.error} failed` : ''}</span>`);
+  const n = r.checks.green + r.checks.red;
+  if (n) c.push(`<span class="rc ${r.checks.last === 'red' ? 'bad' : 'ok'}" title="tests, lint, typecheck, build">${esc(plural(n, 'check'))}: ${r.checks.green} green, ${r.checks.red} red · last ${esc(r.checks.last ?? '?')}</span>`);
+  if (r.commits) c.push(`<span class="rc ok">${esc(plural(r.commits, 'commit'))}</span>`);
+  if (r.pushes) c.push(`<span class="rc ok">pushed${r.pushes > 1 ? ` ×${r.pushes}` : ''}</span>`);
+  if (r.prs) c.push(`<span class="rc ok">${esc(plural(r.prs, 'PR'))} opened</span>`);
+  if (r.interrupts) c.push(`<span class="rc warn">you interrupted it${r.interrupts > 1 ? ` ×${r.interrupts}` : ''}</span>`);
+  if (r.denials) c.push(`<span class="rc warn">${esc(plural(r.denials, 'permission'))} denied</span>`);
+  if (r.compactions) c.push(`<span class="rc">context compacted${r.compactions > 1 ? ` ×${r.compactions}` : ''}</span>`);
+  return c.length ? `<div class="rchips">${c.join('')}</div>` : '<div class="muted" style="font-size:12.5px">nothing recorded: no skill, subagent, check or commit</div>';
+}
+/** One page of a list, and its pager ("11–20 of 40 ‹ ›"); the page is kept per list across live updates. */
+function pageOf(key, list, size = 10) {
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const n = Math.max(0, Math.min(S.page[key] ?? 0, pages - 1));
+  const items = list.slice(n * size, n * size + size);
+  const pager = list.length > size ? `<div class="pager"><span>${n * size + 1}–${Math.min(list.length, (n + 1) * size)} of ${list.length}</span><button class="chip" data-page="${esc(key)}|${n - 1}" ${n ? '' : 'disabled'} aria-label="previous page">‹</button><button class="chip" data-page="${esc(key)}|${n + 1}" ${n + 1 < pages ? '' : 'disabled'} aria-label="next page">›</button></div>` : '';
+  return { items, pager };
+}
 // Lookup tables keyed by store values have no prototype, so a value like "constructor" finds nothing.
 const table = (o) => Object.assign(Object.create(null), o);
-const KIND = table({ ticket: ['Ticket', '◆'], plan: ['Plan', '▣'], pr: ['Pull request', '⇄'], branch: ['Branch work', '⑂'], adhoc: ['Ad hoc', '◌'] });
-const kindChip = (k) => { const [l, i] = KIND[k] ?? KIND.ticket; return `<span class="kind"><i aria-hidden="true">${i}</i>${esc(l)}</span>`; };
+const KIND = table({ ticket: ['Ticket', '◆'], plan: ['Core plan', '▣'], pr: ['Pull request', '⇄'], branch: ['Branch work', '⑂'], adhoc: ['Ad hoc', '◌'] });
+const KIND_HELP = table({
+  ticket: 'Work on a tracker ticket (its key named the session).',
+  plan: 'Work on an engineering-os change plan, changes/NNN-… in Core (this cockpit is plan 010).',
+  pr: 'Work on a pull request (review or feedback).',
+  branch: 'Work on a git branch with no ticket or plan named.',
+  adhoc: 'Sessions with no ticket, plan, PR or branch, grouped per day.',
+});
+const kindChip = (k) => { const [l, i] = KIND[k] ?? KIND.ticket; return `<span class="kind" title="${esc(KIND_HELP[k] ?? '')}"><i aria-hidden="true">${i}</i>${esc(l)}</span>`; };
 const PLAYBOOK = table({ 'bug-resolution': 'Bug fix', 'feature-development': 'Feature', 'pr-feedback': 'PR feedback', 'pr-review': 'PR review', 'doc-audit': 'Doc audit', 'ticket-tester': 'Ticket test' });
 const pbName = (p) => PLAYBOOK[p] ?? p ?? '';
 const TOOL = table({ Bash: 'running a command', PowerShell: 'running a command', Read: 'reading a file', Edit: 'editing a file', Write: 'writing a file', Grep: 'searching the code', Glob: 'looking for files', Agent: 'waiting on a subagent', Task: 'waiting on a subagent', WebFetch: 'reading a web page', WebSearch: 'searching the web', Skill: 'loading a skill', Workflow: 'running a workflow' });
@@ -105,8 +161,8 @@ function runSays(r) {
   const phase = currentLane(r)?.title;
   if (r.legacy) return 'An old-format run (no ledger), shown as files only';
   if (r.waiting) return `Waiting for your answer${r.waiting.sheet ? ` on ${r.waiting.sheet}` : ''} at ${r.waiting.gate ?? r.next} for ${dur(minsSince(r.waiting.since ?? r.updated))}`;
-  if (r.status === 'active') return `In progress${phase ? `: ${phase}` : ''}, next step ${r.next ?? '—'}`;
-  if (r.status === 'blocked') return `Blocked at ${r.next ?? '—'}`;
+  if (r.status === 'active') return `In progress${phase ? `: ${phase}` : ''}${r.next ? `, next step ${r.next}` : ''}`;
+  if (r.status === 'blocked') return r.next ? `Blocked at ${r.next}` : 'Blocked';
   if (r.status === 'done') return `Done ${ago(r.updated)}`;
   if (r.status === 'partial') return `Ended partly done ${ago(r.updated)}`;
   return `${STATUS[r.status]?.[2] ?? r.status} ${ago(r.updated)}`;
@@ -196,11 +252,18 @@ function spark(buckets) {
   const bars = buckets.map((v, i) => { const h = v ? Math.max(2, (H - 2) * (v / max)) : 0; const end = new Date(now - (11 - i) * 300000); return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="var(--s1)" ${tipAttr([`${tok(v)} new tokens`, `5 minutes to ${end.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`])}/>`; }).join('');
   return `<div class="spark"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="New tokens per 5 minutes, last hour"><line x1="0" x2="${W}" y1="${H - 0.5}" y2="${H - 0.5}" stroke="var(--axis)"/>${bars}</svg><span>new work · last hour</span></div>`;
 }
+/** The four kinds of tokens the API reports, with what each means for the owner. */
+const TOKEN_KINDS = [
+  ['out', 'output', 'var(--s2)', 'What the model wrote: answers, code, tool calls. The work produced.'],
+  ['cache_write', 'context written to cache', 'var(--s3)', 'New content that entered the conversation (files read, command output, your messages), stored in the cache once. Billed once, at a premium.'],
+  ['in', 'new input', 'var(--s1)', 'Input sent without the cache, usually only the newest part of a turn. Near zero is normal.'],
+  ['cache_read', 'context re-read from cache', 'var(--axis)', 'The whole conversation, re-sent on every turn and served from the cache. Real and cheap, but not new work: why totals look huge.'],
+];
 function splitBar(by) {
-  if (!by) return '<div class="say muted">The split of these tokens is not recorded for this session (gap G1).</div>';
-  const parts = [['in', 'new input', 'var(--s1)'], ['cache_write', 'context written to cache', 'var(--s3)'], ['out', 'output', 'var(--s2)'], ['cache_read', 'context re-read from cache', 'var(--axis)']];
-  const total = parts.reduce((n, [k]) => n + (by[k] || 0), 0) || 1;
-  return `<div class="split" role="img" aria-label="Token split">${parts.map(([k, l, c]) => (by[k] ? `<span style="width:${(100 * by[k]) / total}%;background:${c}" ${tipAttr([`${tok(by[k])} ${l}`, `${pct(by[k], total)} % of all`])}></span>` : '')).join('')}</div><div class="legend" style="padding:8px 0 0">${parts.map(([k, l, c]) => `<span><i style="background:${c}"></i>${esc(l)} <b>${esc(tok(by[k]))}</b></span>`).join('')}</div>`;
+  if (!by) return '<div class="say muted">The split of these tokens is not recorded for this session: its digest predates the split and its transcript is gone.</div>';
+  const total = TOKEN_KINDS.reduce((n, [k]) => n + (by[k] || 0), 0) || 1;
+  return `<div class="split" role="img" aria-label="Token split">${TOKEN_KINDS.map(([k, l, c]) => (by[k] ? `<span style="width:${(100 * by[k]) / total}%;background:${c}" ${tipAttr([`${tok(by[k])} ${l}`, `${pct(by[k], total)} % of all`])}></span>` : '')).join('')}</div>
+    <div class="tokgrid">${TOKEN_KINDS.map(([k, l, c, help]) => `<div><div class="tk-h"><i style="background:${c}"></i>${esc(l)} <b>${esc(tok(by[k]))}</b> <span class="muted">${pct(by[k], total)} %</span></div><div class="tk-d">${esc(help)}</div></div>`).join('')}</div>`;
 }
 function stepper(run) {
   if (!run || run.legacy || !run.timeline?.lanes?.length) return '';
@@ -258,63 +321,63 @@ function hbars(items, { fmt = tok } = {}) {
   return items.map((i) => `<div class="hbar" ${tipAttr([fmt(i.value), i.tip ?? i.label])}><div class="lbl">${i.href ? link(i.href, i.label) : esc(i.label)}</div><div><div class="bar" style="width:${Math.max(0.5, (100 * i.value) / m)}%"></div></div><div class="val">${esc(fmt(i.value))}</div></div>`).join('');
 }
 
-/** Detailed timeline: phase lanes with ledger marks, sessions on the same time axis (CKP-TKT-02, 03). */
-function timeline(run, sessions) {
-  const lanes = run && !run.legacy ? run.timeline.lanes : [];
-  const marks = run && !run.legacy ? run.timeline.marks : [];
-  const times = [...marks.map((m) => ms(m.ts)), ...sessions.flatMap((s) => [ms(s.started), ms(s.live ? Date.now() : s.ended ?? s.last)])];
-  if (run && !run.legacy) times.push(ms(run.started), ms(['done', 'partial', 'abandoned'].includes(run.status) ? run.updated : Date.now()));
-  const ok = times.filter(Number.isFinite);
-  if (!ok.length) return empty('No timed events yet.');
-  let t0 = Math.min(...ok), t1 = Math.max(...ok);
-  if (t1 - t0 < 60000) t1 = t0 + 60000;
-  const padT = (t1 - t0) * 0.02; t0 -= padT; t1 += padT;
-  const W = 1000, L = 170, R = 14, rowH = 30, top = 8;
-  const x = (t) => L + ((W - L - R) * (ms(t) - t0)) / (t1 - t0);
-  const rows = lanes.length + (lanes.length && sessions.length ? 1 : 0) + sessions.length;
-  const H = top + rows * rowH + 30;
-  let svg = '';
-  const laneY = new Map(lanes.map((l, i) => [l.key, top + i * rowH + rowH / 2]));
-  lanes.forEach((l, i) => { const yy = top + i * rowH + rowH / 2; svg += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text class="lane" x="${L - 10}" y="${yy + 4}" text-anchor="end">${esc(l.title.slice(0, 24))}</text>`; });
-  const shape = (m, cx, cy) => {
-    const tip = tipAttr([`${m.label}${m.result ? ` · ${m.result}` : ''}`, m.detail ? String(m.detail).slice(0, 220) : '', clock(m.ts)]);
-    if (m.kind === 'gate') { const c = m.result === 'pass' ? 'var(--good)' : m.result === 'fail' ? 'var(--critical)' : 'var(--warning)'; return `<path d="M${cx},${cy - 8}L${cx + 8},${cy}L${cx},${cy + 8}L${cx - 8},${cy}Z" fill="${c}" stroke="var(--surface)" stroke-width="2" ${tip}/>`; }
-    if (m.kind === 'answer') return `<path d="M${cx},${cy - 7}L${cx + 7},${cy + 6}L${cx - 7},${cy + 6}Z" fill="var(--s5)" stroke="var(--surface)" stroke-width="2" ${tip}/>`;
-    if (m.kind === 'side_effect') return `<rect x="${cx - 6}" y="${cy - 6}" width="12" height="12" rx="2" fill="var(--s2)" stroke="var(--surface)" stroke-width="2" ${tip}/>`;
-    if (m.kind === 'review') return `<circle cx="${cx}" cy="${cy}" r="7" fill="var(--surface)" stroke="var(--s4)" stroke-width="3" ${tip}/>`;
-    if (m.kind === 'process') return `<circle cx="${cx}" cy="${cy}" r="5" fill="var(--surface)" stroke="var(--muted)" stroke-width="2" ${tip}/>`;
-    return `<circle cx="${cx}" cy="${cy}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" ${tip}/>`;
-  };
-  for (const m of marks) if (Number.isFinite(ms(m.ts)) && laneY.has(m.lane)) svg += shape(m, x(m.ts), laneY.get(m.lane));
-  let row = lanes.length + (lanes.length && sessions.length ? 1 : 0);
-  if (lanes.length && sessions.length) { const yy = top + lanes.length * rowH + rowH / 2; svg += `<text x="${L - 10}" y="${yy + 4}" text-anchor="end">sessions</text><line class="base" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/>`; }
-  for (const s of sessions) {
-    const yy = top + row * rowH + rowH / 2;
-    const a = ms(s.started), b = s.live ? Date.now() : ms(s.ended ?? s.last);
-    const lk = s.linkKind ?? 'subject';
-    svg += `<text class="lane" x="${L - 10}" y="${yy + 4}" text-anchor="end">${esc(sesName(s).slice(0, 22))}</text>`;
-    if (Number.isFinite(a) && Number.isFinite(b)) {
-      const tip = tipAttr([`${sesName(s)} · ${lk === 'subject' ? 'same subject' : lk}`, `${clock(s.started)} → ${s.live ? 'live' : clock(s.ended ?? s.last)}`, `${tok(s.tokens_new ?? s.tokens_total)} ${s.tokens_new != null ? 'new' : ''} tokens · ${s.active_min} active min · ${s.agents.length} agents`]);
-      const fill = lk === 'confirmed' ? 'var(--s1)' : lk === 'probable' ? 'var(--accent-wash)' : 'var(--surface-3)';
-      const stroke = lk === 'probable' ? 'stroke="var(--s1)" stroke-dasharray="4 3" stroke-width="1.5"' : '';
-      svg += `<a href="${esc(href.session(s.id))}"><rect x="${x(a)}" y="${yy - 7}" width="${Math.max(4, x(b) - x(a))}" height="10" rx="4" fill="${fill}" ${stroke} ${tip}/></a>`;
-      for (const ag of s.agents) {
-        const aa = ms(ag.started), ab = ms(ag.ended ?? (s.live ? Date.now() : NaN));
-        if (!Number.isFinite(aa) || !Number.isFinite(ab)) continue;
-        svg += `<rect x="${x(aa)}" y="${yy + 5}" width="${Math.max(3, x(ab) - x(aa))}" height="4" rx="2" fill="var(--s2)" ${tipAttr([`${ag.type}: ${ag.desc ?? ''}`, `${ag.result} · ${tok(ag.tokens)} tokens · ${ag.active_min ?? '?'} min`])}/>`;
-      }
-    }
-    row++;
+/** The stage timeline of a playbook run (slice 5): one bar per phase, from its first to its last event, coloured by
+ *  status; a phase still open extends to now (amber while it waits for the owner). Hover lists what ran in it. */
+const PHASE_ST = table({ done: ['done', 'done'], current: ['current', 'running'], waiting: ['waiting', 'waiting for you'], failed: ['failed', 'gate failed'], blocked: ['failed', 'blocked'], skipped: ['skipped', 'skipped'], upcoming: ['upcoming', 'not reached'] });
+function stageGantt(run) {
+  const phases = run?.timeline?.phases ?? [];
+  if (!phases.length || phases.every((p) => !p.start)) return '';
+  const closed = ['done', 'partial', 'abandoned'].includes(run.status);
+  const starts = phases.map((p) => ms(p.start)).filter(Number.isFinite);
+  const t0 = Math.min(ms(run.started) || Infinity, ...starts);
+  // The work period gets the bar; a run still open shows the time since its last event as a fixed tail, so ten minutes of
+  // work are not a sliver next to a night of waiting.
+  const t1 = Math.max(...phases.map((p) => ms(p.end)).filter(Number.isFinite));
+  const span = Math.max(60000, t1 - t0);
+  const WORK = closed ? 100 : 80;
+  const pos = (t) => Math.max(0, Math.min(WORK, (WORK * (ms(t) - t0)) / span));
+  const marks = run.timeline.marks;
+  const rows = phases.map((p) => {
+    const [cls, label] = PHASE_ST[p.status] ?? ['upcoming', p.status];
+    const open = p.status === 'current' || p.status === 'waiting' || p.status === 'blocked';
+    const inPhase = marks.filter((m) => m.lane === p.key && (m.kind === 'step' || m.kind === 'gate'));
+    const tip = [`${p.title}: ${label}`, ...inPhase.slice(0, 12).map((m) => `${m.kind === 'gate' ? '◆' : '•'} ${m.label}${m.result ? ` ${m.result}` : ''}${m.detail ? `: ${String(m.detail).slice(0, 70)}` : ''}`), inPhase.length > 12 ? `… ${inPhase.length - 12} more` : ''];
+    const work = p.start ? Math.max(0, Math.round((ms(p.end) - ms(p.start)) / 60000)) : null;
+    const bar = p.start ? `<span class="g-bar ${cls}" style="left:${pos(p.start)}%;width:${Math.max(1.2, pos(p.end) - pos(p.start))}%" ${tipAttr(tip)}></span>` : '';
+    const ext = p.start && open ? `<span class="g-ext ${cls}" style="left:${pos(p.end)}%;width:${Math.max(0, 100 - pos(p.end))}%" ${tipAttr([`${label} since ${clock(p.end)}`, `${dur(minsSince(p.end))} so far`])}></span>` : '';
+    const gates = p.gates.map((g) => `${g.id} ${g.result === 'pass' ? '✓' : g.result === 'fail' ? '✕' : '⏸'}`).join(' · ');
+    const summary = p.start ? `${plural(p.steps, 'step')}${gates ? ` · ${gates}` : ''} · ${dur(work)}${open ? ` · ${label} ${dur(minsSince(p.end))}` : ''}` : label;
+    return `<div class="g-row ${cls}"><div class="g-l">${esc(p.title)}</div><div class="g-t">${bar}${ext}</div><div class="g-s">${esc(summary)}</div></div>`;
+  }).join('');
+  const fmt = (d) => (span < 20 * 3600000 ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit' }));
+  const ticks = [0, 0.5, 1].map((f) => `<span style="left:${f * WORK}%">${esc(fmt(new Date(t0 + span * f)))}</span>`).join('')
+    + (closed ? '' : `<span style="left:100%">${esc(`now (${dur(Math.round((Date.now() - t1) / 60000))} later)`)}</span>`);
+  return `<div class="gantt">${rows}<div class="g-row g-axisrow"><div class="g-l"></div><div class="g-axis">${ticks}</div><div class="g-s"></div></div></div>
+    <div class="legend" style="padding:8px 0 0"><span><i style="background:var(--s1)"></i>done</span><span><i style="background:var(--s3)"></i>running</span><span><i style="background:var(--warning)"></i>waiting for you</span><span><i style="background:var(--critical)"></i>gate failed or blocked</span><span class="muted">hover a bar for the steps and gates of that phase</span></div>`;
+}
+
+/** "What ran", per day, newest first: one block per session with its time, outcome, what it expects from you and the
+ *  chips of what ran (skills, subagents, checks, commits). Works for every subject, with or without a playbook run. */
+function journal(sessions) {
+  const list = sessions.slice().sort((a, b) => ms(b.started) - ms(a.started));
+  if (!list.length) return empty('No session recorded on this subject.');
+  const { items, pager } = pageOf('journal', list);
+  let day = null;
+  let html = '';
+  const hm = (t) => new Date(ms(t)).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  for (const x of items) {
+    const d = dayOf(x.started);
+    if (d !== day) { day = d; html += `<div class="jday">${esc(new Date(ms(x.started)).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}</div>`; }
+    const st = sessionState(x);
+    const outcome = x.live ? pill(st) : x.ran?.checks.last === 'red' ? pill('fail', 'ended with a red check') : x.ran?.agents.error ? pill('partial', 'a subagent failed') : pill('ok', 'finished');
+    const linkTag = x.linkKind === 'confirmed' ? '<span class="pill link-confirmed">worked on this run</span>' : x.linkKind === 'probable' ? '<span class="pill link-probable">probably this run</span>' : '';
+    html += `<div class="jitem"><div class="jtime">${esc(hm(x.started))}–${x.live ? 'now' : esc(hm(x.ended ?? x.last))}<span>${esc(dur(x.active_min))} active</span></div>
+      <div class="jbody"><div class="title">${link(href.session(x.id), sesName(x))} ${outcome} ${linkTag}</div>
+      <div class="meta"><span>${esc(termName(x))}</span><span class="sep">${esc(tok(x.tokens_new ?? x.tokens_total))} ${x.tokens_new != null ? 'new' : ''} tokens</span>${openBtn(x) ? `<span class="sep">${openBtn(x)}</span>` : ''}</div>
+      ${ranChips(x.ran)}
+      ${x.live && st === 'idle' && sessionAsks(x) ? `<div class="say" style="margin-top:6px">${esc(sessionAsks(x, 260))}</div>` : ''}</div></div>`;
   }
-  const span = t1 - t0;
-  for (let i = 0; i <= 5; i++) {
-    const d = new Date(t0 + (span * i) / 5);
-    const label = span < 20 * 3600000 ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : span < 8 * 86400000 ? d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    svg += `<text x="${x(d.getTime())}" y="${H - 8}" text-anchor="middle">${esc(label)}</text>`;
-  }
-  if (run && !['done', 'partial', 'abandoned', 'legacy'].includes(run.status)) svg += `<line x1="${x(Date.now())}" x2="${x(Date.now())}" y1="${top}" y2="${H - 22}" stroke="var(--accent)" stroke-dasharray="3 3"/>`;
-  const legend = `<div class="legend"><span><i style="background:var(--s1);border-radius:50%"></i>step</span><span><i style="background:var(--good);transform:rotate(45deg)"></i>gate passed</span><span><i style="background:var(--warning);transform:rotate(45deg)"></i>gate waiting</span><span><i style="background:var(--critical);transform:rotate(45deg)"></i>gate failed</span><span><i style="background:var(--s5)"></i>your answer</span><span><i style="background:var(--s2)"></i>commit, push, PR</span><span><i style="border:2px solid var(--s4);background:transparent;border-radius:50%"></i>review</span><span><i class="line" style="background:var(--s2)"></i>subagent</span><span><i style="background:var(--s1)"></i>session (confirmed)</span><span><i style="background:var(--accent-wash);outline:1px dashed var(--s1)"></i>session (probable)</span></div>`;
-  return `${legend}<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of phases, gates and sessions">${svg}</svg>`;
+  return `<div class="journal">${html}</div>${pager}`;
 }
 
 // --- shared blocks ------------------------------------------------------------------------------------------------------
@@ -347,7 +410,11 @@ function workCard(row) {
   </article>`;
 }
 
-function alertList(list) {
+function alertList(all, key = 'alerts') {
+  const { items: list, pager } = pageOf(key, all);
+  return alertRows(list) + pager;
+}
+function alertRows(list) {
   if (!list.length) return empty('Nothing needs a look.');
   const ses = new Map(S.snap.sessions.map((x) => [x.id, x]));
   return `<div class="list">${list.map((a) => {
@@ -367,7 +434,7 @@ function rail() {
   const projects = [...s.projects].sort((a, b) => (b.live - a.live) || (ms(b.last) - ms(a.last)) || a.id.localeCompare(b.id));
   const active = projects.filter((p) => p.subjects || p.live);
   const quiet = projects.filter((p) => !p.subjects && !p.live);
-  const projItem = (p) => item(href.project(p.id), '◧', projName(p.id), `${p.live ? `<span class="badge live" title="open sessions">${p.live}</span>` : ''}`);
+  const projItem = (p) => item(href.project(p.id), '◧', projName(p.id), `${projBadge(p.id)}${p.live ? `<span class="badge live" title="open sessions">${p.live}</span>` : ''}`);
   $('#rail').innerHTML = `
     <div class="brand"><div class="brand-mark" aria-hidden="true">◎</div><div>Cockpit<small>your agents, live</small></div></div>
     <nav class="nav-group" aria-label="Views"><h4>Views</h4>
@@ -428,14 +495,14 @@ function viewNow() {
     <div class="grid g-2">
       <div class="grid">
         <div class="section-title" id="needs"><h2>Waiting for you</h2><span class="hint">longest wait first</span></div>
-        ${card('', needs.length ? `<div class="list">${needs.slice(0, shown('needs') ? needs.length : NEED_MAX).map(needRow).join('')}</div>${needs.length > NEED_MAX ? `<div style="padding:10px 16px">${reveal('needs', `${needs.length - NEED_MAX} more`)}</div>` : ''}` : empty('Nothing waits for you.'), { flush: true, cls: 'no-head' })}
+        ${card('', needs.length ? (() => { const p = pageOf('needs', needs, NEED_MAX); return `<div class="list">${p.items.map(needRow).join('')}</div>${p.pager}`; })() : empty('Nothing waits for you.'), { flush: true, cls: 'no-head' })}
         ${dormant.length ? `<div>${reveal('dormant', plural(dormant.length, 'asleep session'))}</div>${shown('dormant') ? `<div class="tiles">${dormant.map(sessionTile).join('')}</div>` : ''}` : ''}
         <div class="section-title"><h2>Finished since you last looked</h2><span class="hint">since ${esc(clock(lastSeen))}</span><div class="right"><button class="btn" id="seen">Mark as seen</button></div></div>
-        ${card('', finished.length ? `<div class="list">${finished.slice(0, 12).map((x) => { const row = s.subjects.find((r) => r.project === x.project && r.subject === x.subject); const n = row?.notes?.at(-1); return `<a class="row" href="${esc(href.session(x.id))}"><div class="main"><div class="title">${esc(subjectTitle(row ?? x))} <span class="count">· ${esc(sesName(x))}</span></div><div class="meta"><span>${esc(dur(x.active_min))} of work</span><span class="sep">${esc(tok(x.tokens_new ?? x.tokens_total))} ${x.tokens_new != null ? 'new' : ''} tokens</span>${x.commits.length ? `<span class="sep">${plural(x.commits.length, 'commit')}</span>` : ''}${tech(x.flags.map((f) => `<span class="sep">${esc(f.replaceAll('_', ' '))}</span>`).join(''))}</div></div><div class="side">${n ? pill(n.result) : ''}<div class="count">${esc(ago(x.ended ?? x.last))}</div></div></a>`; }).join('')}</div>` : empty('Nothing new since your last look.'), { flush: true, cls: 'no-head' })}
+        ${card('', finished.length ? `<div class="list">${pageOf('finished', finished).items.map((x) => { const row = s.subjects.find((r) => r.project === x.project && r.subject === x.subject); const n = row?.notes?.at(-1); return `<a class="row" href="${esc(href.session(x.id))}"><div class="main"><div class="title">${esc(subjectTitle(row ?? x))} <span class="count">· ${esc(sesName(x))}</span></div><div class="meta"><span>${esc(dur(x.active_min))} of work</span><span class="sep">${esc(tok(x.tokens_new ?? x.tokens_total))} ${x.tokens_new != null ? 'new' : ''} tokens</span>${x.commits.length ? `<span class="sep">${plural(x.commits.length, 'commit')}</span>` : ''}${tech(x.flags.map((f) => `<span class="sep">${esc(f.replaceAll('_', ' '))}</span>`).join(''))}</div></div><div class="side">${n ? pill(n.result) : ''}<div class="count">${esc(ago(x.ended ?? x.last))}</div></div></a>`; }).join('')}</div>${pageOf('finished', finished).pager}` : empty('Nothing new since your last look.'), { flush: true, cls: 'no-head' })}
       </div>
       <div class="grid">
         <div class="section-title" id="look"><h2>Needs a look</h2><span class="hint">serious, on open work or new since your last look</span>${minor ? `<div class="right"><a class="chip" href="#/alerts">${minor} more in Alerts</a></div>` : ''}</div>
-        ${card('', alertList(top.slice(0, 8)), { flush: true, cls: 'no-head' })}
+        ${card('', alertList(top, 'now-alerts'), { flush: true, cls: 'no-head' })}
         <div class="grid g-kpi" style="grid-template-columns:repeat(2,minmax(0,1fr))">${kpi('Active time today', dur(k.active_min_today), plural(k.sessions_today, 'session'))}${kpi('Commits today', String(k.commits_today))}</div>
       </div>
     </div>`;
@@ -459,14 +526,14 @@ function board(rows) {
   const sortRows = (list) => list.sort((a, b) => ms(b.last) - ms(a.last));
   if (S.group === 'status') {
     const cols = COLS.filter(([k]) => k !== 'older' || S.older);
-    return `<div class="board" style="grid-template-columns:repeat(${cols.length}, minmax(250px, 1fr))">${cols.map(([k, l, c]) => { const list = sortRows(rows.filter((r) => laneOfRow(r) === k)); return `<div class="col"><div class="col-head"><span class="dot" style="background:${c}"></span>${esc(l)}<span class="count">${list.length}</span></div>${list.length ? list.slice(0, shown(`col-${k}`) ? list.length : 12).map(workCard).join('') : '<div class="empty">—</div>'}${list.length > 12 ? reveal(`col-${k}`, `${list.length - 12} more`) : ''}</div>`; }).join('')}</div>`;
+    return `<div class="board" style="grid-template-columns:repeat(${cols.length}, minmax(250px, 1fr))">${cols.map(([k, l, c]) => { const list = sortRows(rows.filter((r) => laneOfRow(r) === k)); return `<div class="col"><div class="col-head"><span class="dot" style="background:${c}"></span>${esc(l)}<span class="count">${list.length}</span></div>${list.length ? (() => { const p = pageOf(`col-${k}`, list, 8); return `${p.items.map(workCard).join('')}${p.pager}`; })() : '<div class="empty">Nothing here</div>'}</div>`; }).join('')}</div>`;
   }
   const keyOf = { project: (r) => projName(r.project), kind: (r) => (KIND[r.kind] ?? KIND.ticket)[0], playbook: (r) => pbName(runsOf(r).at(-1)?.playbook) || 'No playbook run', plan: (r) => (r.kind === 'plan' ? subjectTitle(r) : r.kind === 'ticket' ? `Tickets · ${projName(r.project)}` : (KIND[r.kind] ?? KIND.ticket)[0]) }[S.group];
   rows = rows.filter((r) => S.older || laneOfRow(r) !== 'older');
   const groups = new Map();
   for (const r of sortRows(rows)) { const k = keyOf(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
   if (!groups.size) return `<div class="card">${empty('No work matches.')}</div>`;
-  return [...groups.entries()].sort((a, b) => ms(b[1][0].last) - ms(a[1][0].last)).map(([k, list]) => `<details class="group" open><summary>${esc(k)} <span class="count">${list.length}</span>${list.some((r) => laneOfRow(r) === 'needs') ? ' <span class="pill wait">needs you</span>' : ''}${list.some((r) => laneOfRow(r) === 'working') ? ' <span class="pill busy">working</span>' : ''}</summary><div class="cards">${list.map(workCard).join('')}</div></details>`).join('');
+  return [...groups.entries()].sort((a, b) => ms(b[1][0].last) - ms(a[1][0].last)).map(([k, list]) => `<details class="group" open><summary>${esc(k)} <span class="count">${list.length}</span>${list.some((r) => laneOfRow(r) === 'needs') ? ' <span class="pill wait">needs you</span>' : ''}${list.some((r) => laneOfRow(r) === 'working') ? ' <span class="pill busy">working</span>' : ''}</summary>${(() => { const p = pageOf(`grp-${k}`, list, 12); return `<div class="cards">${p.items.map(workCard).join('')}</div>${p.pager}`; })()}</details>`).join('');
 }
 
 function viewWork() {
@@ -503,7 +570,7 @@ function viewProject(id) {
   return `
     <div><div class="crumbs">${link('#/', 'Now')} / project</div>
     <div class="hero"><div><h1>${esc(projName(id))}</h1><div class="status-text">${count('working') ? `${pill('busy', `${count('working')} working`)}` : ''}${count('needs') ? pill('idle', `${count('needs')} need you`) : ''}${count('active') ? pill('active', `${count('active')} active today`) : ''}<span class="muted">${plural(all.length, 'subject')} · last activity ${esc(ago(p.last))}</span></div>
-    <div class="meta">${p.registered ? '' : 'Work whose folder matches no registered project. '}${p.lessons ? `${plural(p.lessons, 'lesson')} waiting for triage in the Vault inbox.` : ''}</div></div></div></div>
+    <div class="meta">${p.registered ? '' : 'Work whose folder matches no registered project. '}${p.repos?.length ? `Repositories: ${p.repos.map((r) => esc(r.name !== r.key ? `${r.key} · ${r.name}` : r.key)).join(', ')}. ` : ''}${p.lessons ? `${plural(p.lessons, 'lesson')} waiting for triage in the Vault inbox.` : ''} ${projBadge(id)}</div></div></div></div>
     ${boardControls(false)}
     ${board(rows)}
     <div class="grid g-2">
@@ -540,7 +607,8 @@ async function viewTicket(project, subject, runId) {
   const otherFiles = (run?.files ?? []).filter((f) => !mainFiles.includes(f));
   const statusLine = run ? runSays(run) : rowSays(row);
   const alerts = s.alerts.filter((a) => a.project === project && a.subject === subject && (S.details || a.severity !== 'low'));
-  const sesCards = sessions.slice().reverse().map((x) => `<a class="row" href="${esc(href.session(x.id))}"><div class="main"><div class="title">${esc(sesName(x))} ${x.live ? pill(sessionState(x)) : ''} ${x.linkKind === 'confirmed' ? '<span class="pill link-confirmed">worked on this run</span>' : x.linkKind === 'probable' ? '<span class="pill link-probable">probably this run</span>' : ''}</div><div class="meta"><span>${esc(termName(x))}</span><span class="sep">${esc(sessionSays(x))}</span><span class="sep">${esc(dur(x.active_min))} active</span><span class="sep">${esc(tok(x.tokens_new ?? x.tokens_total))} ${x.tokens_new != null ? 'new' : ''} tokens</span>${x.agents.length ? `<span class="sep">${plural(x.agents.length, 'subagent')}</span>` : ''}${tech(`<span class="sep">${x.linkKind === 'subject' ? 'same subject' : `${x.linkKind} link to this run`}</span>${x.flags.map((f) => `<span class="sep">${esc(f.replaceAll('_', ' '))}</span>`).join('')}`)}</div>${x.live && sessionState(x) === 'idle' && sessionAsks(x) ? `<div class="say" style="margin-top:4px">${esc(sessionAsks(x, 260))}</div>` : ''}</div><div class="side">${esc(clock(x.started))}</div></a>`).join('');
+  const repos = run && !run.legacy && run.repos?.length ? `<div class="meta" style="margin-top:10px">${run.repos.map((r) => `<span>${esc(repoName(project, r.key))}${r.branch ? ` on <span class="mono">${esc(r.branch)}</span>` : ''}</span>`).join('<span class="sep"></span>')}</div>` : '';
+  const evPage = pageOf('evidence', ev);
   return `
     <div><div class="crumbs">${link(href.project(project), projName(project))} / ${esc((KIND[row.kind] ?? KIND.ticket)[0].toLowerCase())}</div>
     <div class="hero"><div style="flex:1;min-width:0">${kindChip(row.kind)}<h1>${esc(subjectTitle(row))}</h1>
@@ -548,16 +616,16 @@ async function viewTicket(project, subject, runId) {
       <div class="meta">${row.title ? `${esc(row.subject)} · ` : ''}${row.sessions.length ? `${plural(row.sessions.length, 'session')} · ${esc(dur(row.active_min))} of agent time · ${esc(tok(row.tokens_split ? row.tokens_new : row.tokens))} ${row.tokens_split ? 'new tokens' : 'tokens'} · ${plural(row.commits, 'commit')}` : 'no session recorded for it'} · last activity ${esc(ago(row.last))}</div></div>
       <div class="actions">${tabs}</div></div></div>
     ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}
-    ${run ? card(run.legacy ? 'Old-format run' : `${pbName(run.playbook)} run ${runNo(run)}`, run.legacy ? `<div class="notice">This run was written before the run contract (state.md, no ledger), so there are no phases to show. Its files are below.</div>` : `${stepper(run)}${run.progress ? `<p class="say" style="margin:16px 0 12px">${esc(run.progress)}</p>` : ''}${budget}<div style="margin-top:14px">${facts}</div>`, { hint: run.legacy ? '' : `started ${clock(run.started)} · updated ${ago(run.updated)}` }) : ''}
+    ${run ? card(run.legacy ? 'Old-format run' : `${pbName(run.playbook)} run ${runNo(run)}`, run.legacy ? `<div class="notice">This run was written before the run contract (state.md, no ledger), so there are no phases to show. Its files are below.</div>` : `${stepper(run)}${run.progress ? `<p class="say" style="margin:16px 0 12px">${esc(run.progress)}</p>` : ''}${budget}${repos}<div style="margin-top:14px">${facts}</div>${stageGantt(run) ? `<h3 class="sub-h">Stages over time</h3>${stageGantt(run)}` : ''}`, { hint: run.legacy ? '' : `started ${clock(run.started)} · updated ${ago(run.updated)}` }) : ''}
     ${run?.waiting ? card('What it waits for from you', `<div class="list"><div class="row"><div class="main"><div class="title">${esc(run.waiting.sheet_title ?? `Your answer at ${run.waiting.gate ?? run.next}`)}</div><div class="meta"><span>gate ${esc(run.waiting.gate ?? run.next)}</span><span class="sep">waiting for ${esc(dur(minsSince(run.waiting.since)))}</span>${run.waiting.sheet_file ? `<span class="sep mono">${esc(run.waiting.sheet_file)}</span>` : ''}</div></div>${run.waiting.sheet_file ? `<button class="btn primary" data-file="${esc(run.waiting.sheet_file)}" data-runid="${esc(run.id)}">Open the sheet</button>` : pill(run.status)}</div>
       ${(run.waiting.items ?? []).map((i) => `<div class="row"><div class="main say">${esc(i)}</div></div>`).join('')}
       ${run.waiting.answer_hint ? `<div class="row"><div class="main"><b>How to answer:</b> ${esc(run.waiting.answer_hint)}</div></div>` : ''}
       ${(run.handoff?.open ?? []).map((o) => `<div class="row"><div class="main muted">Open: ${esc(o)}</div></div>`).join('')}
       ${(() => { const asking = sessions.filter((x) => x.live && sessionState(x) === 'idle' && x.linkKind !== 'subject'); return asking.map((x) => `<a class="row" href="${esc(href.session(x.id))}"><div class="main"><div class="title">Reply in ${esc(termName(x))}</div><div class="meta">${esc(sessionAsks(x, 300) || sessionSays(x))}</div></div>${pill('idle', 'answer there')}</a>`).join(''); })()}</div>`, { flush: true }) : ''}
-    ${card('Timeline', `${shown('timeline') || !run || run.legacy ? timeline(run, sessions) : `<div class="say muted" style="margin-bottom:10px">Every step, gate, answer and session on one time axis.</div>`}${run && !run.legacy ? reveal('timeline', 'detailed timeline') : ''}`, { hint: 'phases from the playbook; sessions on the same time axis' })}
-    ${sessions.length ? card('Sessions on this subject', `<div class="list">${sesCards}</div>`, { flush: true, hint: plural(sessions.length, 'session') }) : ''}
+    ${(() => { const idle = sessions.filter((x) => x.live && sessionState(x) === 'idle' && (x.ask || x.last_text)); return !run?.waiting && idle.length ? card('What it expects from you', idle.map((x) => `<div style="padding:4px 0 10px"><div class="meta" style="margin-bottom:6px">${link(href.session(x.id), sesName(x))} <span class="muted">· idle ${esc(dur(minsSince(x.status_since)))}</span> ${openBtn(x)}</div>${askBlock(x)}</div>`).join('')) : ''; })()}
+    ${card('What ran', journal(sessions), { hint: `${plural(sessions.length, 'session')}, newest first: skills, subagents, checks and commits of each, from the run log${run && !run.legacy ? '' : '; no playbook run recorded the steps of this work'}` })}
     ${row.notes.length ? card('Outcome notes', `<div class="list">${row.notes.slice().reverse().map((n) => `<div class="row"><div class="main"><div class="meta"><span>${esc(clock(n.ts))}</span></div>${n.left ? `<div class="say"><b>Left:</b> ${esc(n.left)}</div>` : ''}${n.wrong ? `<div class="say"><b>Went wrong:</b> ${esc(n.wrong)}</div>` : ''}${n.lesson ? `<div class="say"><b>Lesson:</b> ${esc(n.lesson)}</div>` : ''}</div>${pill(n.result)}</div>`).join('')}</div>`, { flush: true }) : ''}
-    ${run && ev.length ? card('Evidence', `${shown('evidence') ? `<div class="list">${ev.map((e) => `<div class="row"><div class="main"><div class="say">${esc(e.claim)}</div>${tech(`<div class="meta mono">${esc(e.id)} · ${esc(e.artifact ?? '')}</div>`)}</div><div class="side">${pill(e.status)}</div></div>`).join('')}</div>` : ''}<div style="padding:10px 16px">${reveal('evidence', `${ev.length} evidence records`)}</div>`, { flush: true, hint: `${evCount('confirmed')} confirmed · ${evCount('probable')} probable · ${evCount('refuted')} refuted` }) : ''}
+    ${run && ev.length ? card('Evidence', `${shown('evidence') ? `${evPage.pager}<div class="list">${evPage.items.map((e) => `<div class="row"><div class="main"><div class="say">${esc(e.claim)}</div>${tech(`<div class="meta mono">${esc(e.id)} · ${esc(e.artifact ?? '')}</div>`)}</div><div class="side">${pill(e.status)}</div></div>`).join('')}</div>` : ''}<div style="padding:10px 16px">${reveal('evidence', `${ev.length} evidence records`)}</div>`, { flush: true, hint: `${evCount('confirmed')} confirmed · ${evCount('probable')} probable · ${evCount('refuted')} refuted` }) : ''}
     ${run?.files?.length ? card('Run files', `<div class="files">${mainFiles.map(fileLink).join('')}</div>${otherFiles.length ? `${shown('files') ? `<div class="files">${otherFiles.map(fileLink).join('')}</div>` : ''}<div style="padding:0 16px 12px">${reveal('files', `${otherFiles.length} evidence and working files`)}</div>` : ''}`, { flush: true, hint: 'opens as plain text' }) : ''}`;
 }
 
@@ -567,10 +635,12 @@ async function viewSession(id) {
   const x = { ...lite, ...((await detail('session', id)) ?? {}) };
   const row = S.snap.subjects.find((r) => r.project === x.project && r.subject === x.subject);
   const st = sessionState(x);
-  const agents = x.agents.length ? `<div class="table-wrap"><table><thead><tr><th>Subagent</th><th>Result</th><th class="num">Minutes</th><th class="num">Tokens</th></tr></thead><tbody>${x.agents.map((a) => `<tr><td><b>${esc(a.type)}</b><div class="sub">${esc(a.desc ?? '')}${a.by ? tech(` · launched by ${esc(a.by)}`) : ''}</div></td><td>${pill(a.result)}</td><td class="num">${esc(a.active_min ?? '—')}</td><td class="num">${esc(a.tokens != null ? tok(a.tokens) : '—')}</td></tr>`).join('')}</tbody></table></div>` : empty('No subagents.');
+  const agPage = pageOf('agents', x.agents);
+  const agents = x.agents.length ? `<div class="table-wrap"><table><thead><tr><th>Subagent</th><th>Result</th><th class="num">Minutes</th><th class="num">Tokens</th></tr></thead><tbody>${agPage.items.map((a) => `<tr><td><b>${esc(a.type)}</b><div class="sub">${esc(a.desc ?? '')}${a.by ? tech(` · launched by ${esc(a.by)}`) : ''}</div></td><td>${pill(a.result)}</td><td class="num">${esc(a.active_min ?? '—')}</td><td class="num">${esc(a.tokens != null ? tok(a.tokens) : '—')}</td></tr>`).join('')}</tbody></table></div>${agPage.pager}` : empty('No subagents.');
   const checks = x.checks ?? [];
   const red = checks.filter((c) => c.exit && c.exit !== 0).length;
-  const checkList = `<div class="list">${checks.slice().reverse().map((c) => `<div class="row"><div class="main"><div class="title mono" style="white-space:normal;font-weight:400">${esc(c.cmd)}</div><div class="meta"><span>${esc(c.kind)}</span><span class="sep">${esc(clock(c.ts))}</span>${c.by ? `<span class="sep">${esc(c.by)}</span>` : ''}</div></div><div class="side">${c.exit === 0 ? pill('ok', 'green') : c.exit == null ? pill('unknown', 'no exit code') : pill('fail', `red · exit ${c.exit}`)}</div></div>`).join('')}</div>`;
+  const ckPage = pageOf('checks', checks.slice().reverse());
+  const checkList = `${ckPage.pager}<div class="list">${ckPage.items.map((c) => `<div class="row"><div class="main"><div class="title mono" style="white-space:normal;font-weight:400">${esc(c.cmd)}</div><div class="meta"><span>${esc(c.kind)}</span><span class="sep">${esc(clock(c.ts))}</span>${c.by ? `<span class="sep">${esc(c.by)}</span>` : ''}</div></div><div class="side">${c.exit === 0 ? pill('ok', 'green') : c.exit == null ? pill('unknown', 'no exit code') : pill('fail', `red · exit ${c.exit}`)}</div></div>`).join('')}</div>`;
   const runLinks = x.runs.length ? x.runs.map((r) => `<a class="row" href="${esc(href.run(r.run))}"><div class="main">${esc(r.run)}</div><span class="pill link-${r.link}">${esc(r.link)}</span></a>`).join('') : empty('Not linked to a playbook run.');
   return `
     <div><div class="crumbs">${link(href.project(x.project), projName(x.project))} / ${x.subject ? link(href.ticket(x.project, x.subject), subjectTitle(row ?? x)) : 'unfiled'} / session</div>
@@ -578,9 +648,10 @@ async function viewSession(id) {
       <div class="meta">${esc(termName(x))} · ${esc(clock(x.started))} → ${x.live ? 'still open' : esc(clock(x.ended ?? x.last))} · ${esc(dur(x.active_min))} active · ${esc(plural(x.owner_turns, 'message'))} from you${tech(` · <span class="mono">${esc(x.id)}</span>`)}</div>
       ${(() => { const on = sessionRun(x); return on ? `<div class="meta">Works on ${link(href.run(on.run.id), on.text)}${on.link === 'probable' ? ' <span class="muted">(probable: same subject and time)</span>' : ' <span class="muted">(its tool calls wrote to this run)</span>'}</div>` : ''; })()}</div>
       <div class="actions">${ring(x.peak_context, x.context_window, 76)}${openBtn(x)}<button class="chip" data-copy="${esc(`claude --resume ${x.id}`)}" title="Copy a command that resumes this session">Copy resume command</button></div></div></div>
-    ${x.live && (x.asking?.length || x.last_text) ? card(x.asking?.length ? 'It is asking you' : st === 'busy' ? 'What it said last' : 'Its last message to you', `${x.asking?.length ? `<div class="list">${x.asking.map((q) => `<div class="row"><div class="main say"><b>${esc(q)}</b></div></div>`).join('')}</div>` : ''}${x.last_text ? `<p class="say" style="margin:${x.asking?.length ? '10px' : '0'} 0 0;white-space:pre-wrap">${esc(x.last_text)}</p>` : ''}<p class="muted" style="margin:10px 0 0;font-size:12px">From the session's transcript, credentials redacted, first ${esc('700')} characters. Answer in ${esc(termName(x))}.</p>`) : ''}
+    ${x.live && (x.ask || x.asking?.length || x.last_text) ? card(st === 'busy' ? 'What it said last' : 'What it expects from you', askBlock(x)) : ''}
+    ${card('What ran', ranChips(x.ran), { hint: 'skills, subagents, checks and commits of this session' })}
     ${x.live && x.activity ? card('Activity', `<div style="display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap"><div class="doing ${st === 'idle' ? 'wait' : ''}" style="flex:1;min-width:240px">${st === 'busy' ? '<span class="spin"></span>' : '⏸'}<span>${esc(sessionSays(x))}</span></div>${spark(x.activity.buckets)}</div>`) : ''}
-    ${card('Tokens', `<div class="facts" style="margin-bottom:14px"><div class="fact"><b>${esc(tok(x.tokens_new))}</b>new work</div><div class="fact"><b>${esc(tok(x.tokens_by?.cache_read))}</b>context re-read</div><div class="fact"><b>${esc(tok(x.tokens_total))}</b>total recorded</div><div class="fact"><b>${pct(x.tokens_agents, x.tokens_total)} %</b>by subagents</div></div>${splitBar(x.tokens_by)}<p class="say muted" style="margin:12px 0 0">Every turn re-sends the conversation; the API serves it from cache. Those re-reads are real, cheap and not new work, which is why totals look huge.${x.tokens_by?.source === 'transcript' ? tech(' Split read from the transcript (the digest has none yet: gap G1).') : ''}</p>`)}
+    ${card('Tokens', `<div class="facts" style="margin-bottom:14px"><div class="fact"><b>${esc(tok(x.tokens_new))}</b>new work</div><div class="fact"><b>${esc(tok(x.tokens_by?.cache_read))}</b>context re-read</div><div class="fact"><b>${esc(tok(x.tokens_total))}</b>total recorded</div><div class="fact"><b>${pct(x.tokens_agents, x.tokens_total)} %</b>by subagents</div></div>${splitBar(x.tokens_by)}${x.tokens_by?.source === 'transcript' ? tech('<p class="muted" style="margin:10px 0 0;font-size:12px">Split read from the transcript: this session\'s digest was written before the split existed.</p>') : ''}`)}
     <div class="grid g-2">
       ${card('Subagents', agents, { flush: true, hint: plural(x.agents.length, 'subagent') })}
       <div class="grid">${card('Playbook runs', `<div class="list">${runLinks}</div>`, { flush: true })}${card('Checks and commits', `<div class="facts" style="padding:0 0 10px"><div class="fact"><b>${checks.length - red}</b>green checks</div><div class="fact"><b>${red}</b>red checks</div><div class="fact"><b>${x.commits.length}</b>commits</div><div class="fact"><b>${x.edits}</b>file edits</div></div>${checks.length ? `${shown('checks') ? checkList : ''}${reveal('checks', `${checks.length} check commands`)}` : ''}${x.commits.length ? tech(`<div class="list" style="margin-top:10px">${x.commits.map((c) => `<div class="row"><div class="main"><span class="mono">${esc(c.sha)}</span> <span class="count">${esc(c.branch ?? '')}</span></div><div class="side">${esc(clock(c.ts))}</div></div>`).join('')}</div>`) : ''}`)}</div>
@@ -613,6 +684,7 @@ function viewTokens() {
   return `
     <div class="page-head"><div><h1>Tokens</h1><div class="sub">Real numbers from the API's usage on every message, counted once per message. New work (input, output, context written to cache) is shown apart from the context re-read from cache on each turn.</div></div><div class="actions filters">${chip(1, 'Today')}${chip(7, '7 days')}${chip(14, '14 days')}</div></div>
     <div class="grid g-kpi">${kpi('New work', tok(fresh), `${tok(out)} of it written by the model`)}${kpi('Context re-read', tok(reads), `${pct(reads, fresh + reads)} % of all tokens`)}${kpi('By subagents', `${pct(agentsT, total)} %`, `${tok(agentsT)} of ${tok(total)} recorded`)}${kpi('New work per active hour', tok(active ? (fresh * 60) / active : 0), `${dur(active)} of agent time`)}</div>
+    ${card('What each kind of token means', `<div class="tokgrid" style="margin-top:0">${TOKEN_KINDS.map(([, l, c, help]) => `<div><div class="tk-h"><i style="background:${c}"></i><b>${esc(l)}</b></div><div class="tk-d">${esc(help)}</div></div>`).join('')}</div><p class="say muted" style="margin:12px 0 0">New work = output + context written to cache + new input. The numbers are the API's own usage, counted once per message.</p>`)}
     ${withSplit.length < ses.length ? `<div class="notice">${ses.length - withSplit.length} of ${ses.length} sessions in this range have no split (their transcript is gone and the digest predates gap G1); they count only in "recorded".</div>` : ''}
     ${card('New work per day, by project', stackedBars(rows, series))}
     <div class="grid g-2">${card('Biggest sessions by new work', hbars(top), { flush: true })}<div class="grid">${card('By project', hbars(byProject), { flush: true })}${card('By kind of work', hbars(byKind), { flush: true })}</div></div>
@@ -649,10 +721,11 @@ async function render() {
   $('#tip').hidden = true;
 }
 
-window.addEventListener('hashchange', () => { S.pickRun = null; S.show.clear(); $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }); });
+window.addEventListener('hashchange', () => { S.pickRun = null; S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }); });
 document.addEventListener('focusout', (e) => { if (S.pending && $('#main').contains(e.target)) setTimeout(() => { if (!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '')) render(); }, 0); });
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-sev],[data-range],[data-run],[data-file],[data-copy],[data-show],[data-group],[data-toggle],[data-open-session],#seen');
+  const t = e.target.closest('[data-sev],[data-range],[data-run],[data-file],[data-copy],[data-show],[data-group],[data-toggle],[data-open-session],[data-page],#seen');
+  if (t?.dataset.page) { if (t.disabled) return; const i = t.dataset.page.lastIndexOf('|'); S.page[t.dataset.page.slice(0, i)] = Number(t.dataset.page.slice(i + 1)); render(); return; }
   if (!t) return;
   if (t.dataset.openSession) { openInVsCode(t); return; }
   if (t.id === 'seen') { store.set('cockpit.lastSeen', String(Date.now())); render(); return; }
