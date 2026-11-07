@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // audit: one read-only pass over every run folder (plan 005 slice 3). Node, no dependencies.
 //   node audit.mjs --runs <Vault>/runs [--json]
-// Each folder <runs>/<project id>/<folder> is checked against the run contract §4: the folder name is exactly
-// <YYYY-MM-DD>-<playbook>-<subject>-<run> from its state.yaml (any name under runs/fixture/, the evaluation
-// override), state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean (which includes every
+// Each folder <runs>/<project id>/<subject>/<folder> is checked against the run contract §4: the subject folder is
+// the subject of its state.yaml, the folder name is exactly <YYYY-MM-DD>-<playbook>-<subject>-<run> from it (runs/fixture/
+// keeps one folder per run directly under it, any name: the evaluation override), state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean (which includes every
 // `artifact` line: its file exists with the recorded sha256, so a missing or changed artifact is a validate problem;
 // a `local: true` binary absent on this machine is a note instead).
 // Problems (exit 1): a folder outside the contract, validate errors, an unreadable run, and in a closed run a process
@@ -50,6 +50,19 @@ function nameErrors(name, s, hasState) {
   return why;
 }
 
+/** Why a run's place breaks the contract: it sits directly under the project, or in another subject's folder. */
+function placeErrors(parts, s) {
+  const subject = s.subject === null || s.subject === undefined ? '' : String(s.subject);
+  if (parts.length === 2) return [`directly under the project, not in its subject folder ${subject || '<subject>'}/`];
+  if (subject && parts[1] !== subject) return [`subject folder ${parts[1]} is not ${subject} (state.yaml subject)`];
+  return [];
+}
+
+/** A direct child of a project folder that is a run in the old layout, not a subject folder: it holds run files, or its
+ * name starts with a date like a run's and no folder inside it holds a state.yaml (a slug may start with a date too). */
+const looksLikeRun = (dir, name) => ['state.yaml', 'ledger.jsonl', 'state.md'].some((f) => fs.existsSync(path.join(dir, f)))
+  || (/^\d{4}-\d{2}-\d{2}-/.test(name) && !subdirs(dir).some((g) => isFile(path.join(dir, g, 'state.yaml'))));
+
 function audit(dir, rel) {
   const problems = [];
   const notes = [];
@@ -58,7 +71,8 @@ function audit(dir, rel) {
   const hasState = isFile(path.join(dir, 'state.yaml'));
   const hasLedger = isFile(path.join(dir, 'ledger.jsonl'));
   const s = (hasState && readState(dir)) || {};
-  const why = rel.split('/')[0] === EVAL_PROJECT ? [] : nameErrors(path.basename(dir), s, hasState);
+  const parts = rel.split('/');
+  const why = parts[0] === EVAL_PROJECT ? [] : [...placeErrors(parts, s), ...nameErrors(path.basename(dir), s, hasState)];
   if (!hasState) why.push('no state.yaml');
   if (!hasLedger) why.push('no ledger.jsonl');
   if (fs.existsSync(path.join(dir, 'ledger.jsonl')) && !hasLedger) return { run: rel, contract: false, status: s.status ?? null, open: false, problems: [...problems, `outside the contract: ${why.join('; ')}`], notes, side_effects: [] };
@@ -113,14 +127,17 @@ export function auditRun(dir, rel) {
   }
 }
 
-/** Every run folder two levels below root (<project id>/<folder>); symbolic links are followed. */
+const subdirs = (d) => fs.readdirSync(d).sort().filter((f) => isDir(path.join(d, f)));
+
+/** Every run folder three levels below root (<project id>/<subject>/<folder>), two under fixture/; a run left directly
+ * under a project (the old layout) is audited as one run, never walked into. Symbolic links are followed. */
 export function auditRuns(root) {
   const runs = [];
-  for (const p of fs.readdirSync(root).sort()) {
-    if (!isDir(path.join(root, p))) continue;
-    for (const f of fs.readdirSync(path.join(root, p)).sort()) {
+  for (const p of subdirs(root)) {
+    for (const f of subdirs(path.join(root, p))) {
       const dir = path.join(root, p, f);
-      if (isDir(dir)) runs.push(auditRun(dir, `${p}/${f}`));
+      if (p === EVAL_PROJECT || looksLikeRun(dir, f)) { runs.push(auditRun(dir, `${p}/${f}`)); continue; }
+      for (const g of subdirs(dir)) runs.push(auditRun(path.join(dir, g), `${p}/${f}/${g}`));
     }
   }
   return { runs, problems: runs.reduce((n, r) => n + r.problems.length, 0) };

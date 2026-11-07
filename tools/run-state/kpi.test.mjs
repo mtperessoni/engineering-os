@@ -68,6 +68,16 @@ test('summarize gives medians and the first-gate reach rate; CLI writes jsonl an
   assert.match(r.stdout, /first-gate reach 50 %/);
 });
 
+test('the CLI finds runs in the subject layout <runs>/<project>/<subject>/<run>', T, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-kpi-')); made.push(root);
+  makeRun(path.join(root, 'a', 'x-1'), '2026-11-06-bug-resolution-x-1-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  makeRun(path.join(root, 'a', 'x-1'), '2026-11-08-ticket-tester-x-1-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  const out = path.join(root, 'kpi.jsonl');
+  const r = spawnSync(process.execPath, [SCRIPT, '--runs', root, '--out', out], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(out, 'utf8').trim().split('\n').length, 2);
+});
+
 test('a run that ended on an exit (closed or blocked, no human gate) counts as a valid stop, not as a miss (pilot grading)', T, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-kpi-')); made.push(root);
   const a = makeRun(root, '2026-11-06-bug-resolution-x-3-r1', 'partial', [L(0, 'step', { step: 'S0', result: 'ok' }), L(11, 'step', { step: 'P2.13', result: 'handoff' })]);

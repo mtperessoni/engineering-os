@@ -18,7 +18,7 @@ Every sheet follows [gates-and-sheets](../_shared/gates-and-sheets.md): labelled
 
 ## The run folder
 
-`<Vault>/runs/<project>/<date>-bug-resolution-<ticket>-r<N>/`
+`<Vault>/runs/<project>/<ticket>/<date>-bug-resolution-<ticket>-r<N>/`
 
 | File | Holds | Written at |
 |---|---|---|
