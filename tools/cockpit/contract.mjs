@@ -1,0 +1,307 @@
+// The cockpit's data contract: the shape of what the model builds, what the server sends and what the page reads.
+// Types only (JSDoc), no code: read this instead of tracing model.mjs and serve.mjs to learn a field. A field added to
+// the model is added here in the same change (README, "Add a field from a store to the page"). Import a type with
+// /** @typedef {import('../contract.mjs').Session} Session */ from any module, the page included.
+//
+// Who builds what: model.mjs buildSnapshot → Snapshot (server only); serve.mjs lite() → PageSnapshot (/api/snapshot);
+// /api/session → Session; /api/run → Run without `dir`; /api/analytics → analytics.mjs analyticsOf. Times are ISO texts
+// unless a field says ms. Every value comes from a store and is coerced to its type (CKP-NFR-04) but never trusted as
+// markup: the page escapes it (web/js/html.js).
+
+/**
+ * @typedef {object} Snapshot
+ * @property {string} generated
+ * @property {typeof import('./model.mjs').LIMITS} limits thresholds of the alerts and states
+ * @property {Project[]} projects
+ * @property {Subject[]} subjects newest activity first
+ * @property {Session[]} sessions newest first
+ * @property {Run[]} runs
+ * @property {Alert[]} alerts most severe first, then oldest
+ * @property {Kpis} kpis
+ * @property {TokensDay[]} tokensByDay
+ * @property {{file: string, error: string}[]} skipped files that could not be read (shown with Details)
+ */
+
+/**
+ * The page's snapshot (/api/snapshot): the Snapshot with light sessions and runs, a version and the last error.
+ * @typedef {object} PageSnapshot
+ * @property {string} version a hash of the content; the events stream announces a new one
+ * @property {string} generated
+ * @property {string|null} error set when the latest rebuild failed: this is the last good snapshot, stale
+ * @property {Snapshot['limits']} limits
+ * @property {Project[]} projects
+ * @property {Subject[]} subjects
+ * @property {LiteSession[]} sessions
+ * @property {LiteRun[]} runs
+ * @property {Alert[]} alerts
+ * @property {Kpis} kpis
+ * @property {TokensDay[]} tokensByDay
+ * @property {Snapshot['skipped']} skipped
+ */
+
+/**
+ * @typedef {object} Project
+ * @property {string} id the Vault project id; `_unregistered` and `_ambiguous` for work no project claims
+ * @property {string|null} name its project.yaml `name`, read at run time
+ * @property {{key: string, name: string}[]} repos repository key and its remote's last segment
+ * @property {boolean} registered
+ * @property {number} subjects
+ * @property {number} live open sessions
+ * @property {number} busy
+ * @property {number} waiting runs waiting for the owner
+ * @property {number} tokens
+ * @property {number} alerts
+ * @property {number} lessons lessons waiting for triage in the Vault inbox
+ * @property {string|null} last
+ */
+
+/**
+ * A ticket, plan, PR, branch or ad hoc day: everything filed under one subject key of one project.
+ * @typedef {object} Subject
+ * @property {string} project
+ * @property {string} subject the key (log.mjs subjectOf)
+ * @property {'ticket'|'plan'|'pr'|'branch'|'adhoc'} kind
+ * @property {string|null} title the run intake's Summary, the tracker's title or the plan title; null shows the key
+ * @property {'tracker'} [title_from]
+ * @property {{key: string|null, title: string}|null} parent the tracker's epic or feature
+ * @property {string[]} runs run ids, oldest first
+ * @property {string[]} sessions ids of the sessions that worked on it
+ * @property {string[]} mentioned ids of the sessions that only mentioned it (they count toward nothing)
+ * @property {Note[]} notes the run log's outcome notes
+ * @property {number} tokens
+ * @property {number} tokens_agents
+ * @property {number} tokens_new
+ * @property {boolean} tokens_split false when a session has no token split (tokens_new is then partial)
+ * @property {number} commits
+ * @property {number} active_min
+ * @property {string|null} last
+ * @property {string|null} status the latest run's status
+ * @property {string|null} playbook
+ * @property {string|null} phase the latest run's current lane key
+ * @property {string|null} next
+ * @property {number} live open sessions
+ * @property {number} alerts
+ */
+
+/**
+ * An outcome note (run-log `note`); store data, fields may be missing.
+ * @typedef {object} Note
+ * @property {string} [ts]
+ * @property {string} [result] ok, partial, fail
+ * @property {string} [left]
+ * @property {string} [wrong]
+ * @property {string} [lesson]
+ */
+
+/**
+ * A session, from its digest, its transcript while on disk, and the live registry while open.
+ * @typedef {object} Session
+ * @property {string} id
+ * @property {string|null} name the terminal name from the registry
+ * @property {boolean} live
+ * @property {'busy'|'idle'|'ended'} status
+ * @property {number|null} status_since ms
+ * @property {string|null} source digest, live or transcript
+ * @property {string|null} file
+ * @property {string} project
+ * @property {string|null} subject
+ * @property {string|null} subject_from
+ * @property {string|null} repo
+ * @property {string|null} cwd
+ * @property {string[]} branches
+ * @property {string[]} models
+ * @property {string|null} started
+ * @property {string|null} ended null while open
+ * @property {string|null} last
+ * @property {number} active_min
+ * @property {number} tokens main session, all kinds
+ * @property {number} tokens_agents
+ * @property {number} tokens_total
+ * @property {TokenSplit|null} tokens_by main session and subagents summed
+ * @property {number|null} tokens_new input + output + cache write; null without a split
+ * @property {{buckets: number[], now: {tool: string, since: string}|null}|null} activity open sessions: new-work tokens per 5 minutes over the last hour (12 buckets) and the tool running now
+ * @property {string|null} title the harness's own session title (ai-title)
+ * @property {string[]} run_refs `<subject>/<run folder>` its tool calls wrote into
+ * @property {{key: string|null, confirmed: boolean, weight: number}[]} keys ticket keys the run log weighed
+ * @property {Object<string, {title: string|null, parent_key: string|null, parent_title: string|null}>} tracker tracker answers by issue key
+ * @property {'worked'|'mentioned'} relation
+ * @property {string|null} relation_why
+ * @property {string[]} asking open sessions: questions of an unanswered AskUserQuestion
+ * @property {string|null} last_text open sessions: its last message, redacted and cut
+ * @property {Ask|null} ask open sessions: what it expects from the owner
+ * @property {number} peak_context
+ * @property {number} context_window
+ * @property {number} turns
+ * @property {number} tool_calls
+ * @property {number} owner_turns
+ * @property {number} edits
+ * @property {number} compactions
+ * @property {number} interrupts
+ * @property {number} denials
+ * @property {number} pushes
+ * @property {number} prs
+ * @property {Agent[]} agents
+ * @property {Check[]} checks
+ * @property {{sha: string|null, branch: string|null, ts: string|null}[]} commits
+ * @property {Object<string, number>} tool_errors errors per tool name
+ * @property {string[]} flags run-log flags (last_check_red, agent_error, denied, …)
+ * @property {{name: string|null, result: string|null, by: string|null}[]} skills
+ * @property {boolean} eval
+ * @property {{run: string, link: 'confirmed'|'probable'}[]} runs
+ * @property {string|null} entrypoint
+ * @property {{window: string|null, session: string}|null} open vscode:// links of a live VS Code session
+ * @property {Ran} ran what ran, as counts a person reads
+ */
+
+/**
+ * A Session in the page snapshot: without checks, tool_errors and skills, with the check counts.
+ * @typedef {Omit<Session, 'checks'|'tool_errors'|'skills'> & {checks_red: number, checks_total: number}} LiteSession
+ */
+
+/** @typedef {{in: number, out: number, cache_read: number, cache_write: number, source: string}} TokenSplit */
+
+/**
+ * @typedef {object} Ask
+ * @property {'question'|'decision'|'report'} kind
+ * @property {string[]} questions
+ * @property {string[]} options numbered choices, as written
+ * @property {string|null} summary its first sentence
+ */
+
+/**
+ * @typedef {object} Agent
+ * @property {string|null} type
+ * @property {string|null} desc
+ * @property {string|null} result ok, error, unfinished, stopped, recovered, …
+ * @property {string|null} model
+ * @property {string|null} by
+ * @property {string|null} started
+ * @property {string|null} ended
+ * @property {number|null} active_min
+ * @property {number|null} tokens
+ * @property {number|null} peak_context
+ */
+
+/** @typedef {{kind: string|null, cmd: string|null, ts: string|null, exit: number|null, by: string|null}} Check */
+
+/**
+ * @typedef {object} Ran
+ * @property {{name: string, ok: number, error: number}[]} skills
+ * @property {{ok: number, error: number, other: number}} agents
+ * @property {{green: number, red: number, last: 'green'|'red'|null}} checks
+ * @property {number} commits
+ * @property {number} pushes
+ * @property {number} prs
+ * @property {number} interrupts
+ * @property {number} denials
+ * @property {number} compactions
+ */
+
+/**
+ * A playbook run folder. A legacy run (no state.yaml) has only id, project, subject, folder, files, sessions,
+ * problems, legacy: true, playbook, status 'legacy', title, empty events and evidence, and a timeline without phases.
+ * @typedef {object} Run
+ * @property {string} id `<project>/<subject>/<folder>`
+ * @property {string} project
+ * @property {string} subject
+ * @property {string} folder
+ * @property {string} [dir] server only: never sent to the page
+ * @property {string[]} files relative paths, links never listed
+ * @property {{id: string, link: 'confirmed'|'probable'}[]} sessions
+ * @property {string[]} problems ledger lines that are not JSON, evidence citing a missing file
+ * @property {boolean} legacy
+ * @property {string|null} playbook
+ * @property {string|null} [run]
+ * @property {string} status active, waiting-human, waiting-review, blocked, done, partial, abandoned, legacy, …
+ * @property {string|null} [next]
+ * @property {string|null} [route]
+ * @property {string|null} title
+ * @property {string|null} [started]
+ * @property {string|null} [updated]
+ * @property {number|null} [estimate_min]
+ * @property {number|null} [elapsed_min]
+ * @property {number|null} [stop_at_min]
+ * @property {*} [slice]
+ * @property {string|null} [progress]
+ * @property {{key: string, branch: string|null, base: string|null, worktree: string|null}[]} [repos]
+ * @property {{open?: string[]}|null} [handoff]
+ * @property {object[]} events ledger lines, reduced to ts, kind, step, id, result, sheet, item, action, target, status, claim, session
+ * @property {{pid: number|null, task_id: string|null, ts: string|null}[]} [running] processes started and not stopped
+ * @property {{id: string, claim: string, status: string, artifact: string, ts: string}[]} evidence
+ * @property {{action: string, target: string, ts: string}[]} [side_effects]
+ * @property {{round: number, critical: number, high: number, result: string, ts: string}[]} [reviews]
+ * @property {{lanes: {key: string, title: string}[], marks: Mark[], phases?: Phase[]}} timeline
+ * @property {Waiting|null} waiting
+ * @property {string[]} [session_ids] sessions stamped on its ledger lines
+ */
+
+/**
+ * A Run in the page snapshot: without events, files and dir, with the file count.
+ * @typedef {Omit<Run, 'events'|'files'|'dir'> & {files_count: number}} LiteRun
+ */
+
+/**
+ * @typedef {object} Mark
+ * @property {string} ts
+ * @property {'step'|'gate'|'answer'|'side_effect'|'review'|'process'} kind
+ * @property {string} lane
+ * @property {string} label
+ * @property {string} [result]
+ * @property {string} [detail]
+ */
+
+/**
+ * @typedef {object} Phase
+ * @property {string} key
+ * @property {string} title
+ * @property {'done'|'current'|'waiting'|'failed'|'blocked'|'skipped'|'upcoming'} status
+ * @property {string|null} start
+ * @property {string|null} end
+ * @property {number} steps
+ * @property {{id: string, result: string|null, ts: string}[]} gates
+ * @property {number} events
+ */
+
+/**
+ * What a waiting run waits on: its gate and sheet, the sheet's numbered choices and its "Answer …" line.
+ * @typedef {object} Waiting
+ * @property {string|null} gate
+ * @property {string|null} sheet the sheet kind on the waiting gate line (plan 012), or an X-… stop
+ * @property {string|null} since
+ * @property {string[]} open handoff.open
+ * @property {string|null} sheet_file
+ * @property {string|null} sheet_title
+ * @property {string[]} items
+ * @property {string|null} answer_hint
+ */
+
+/**
+ * @typedef {object} Alert
+ * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED
+ * @property {'critical'|'high'|'medium'|'low'} severity
+ * @property {string} title a sentence for the owner
+ * @property {string} project
+ * @property {string|null} subject
+ * @property {string} [run]
+ * @property {string} [session]
+ * @property {string|null} since
+ */
+
+/**
+ * @typedef {object} Kpis
+ * @property {number} sessions_today sessions started today
+ * @property {number} active_min_today
+ * @property {number} tokens_today
+ * @property {number} tokens_agents_today
+ * @property {number} commits_today
+ * @property {number} live_busy
+ * @property {number} live_idle
+ * @property {number} runs_waiting
+ * @property {number} runs_active
+ * @property {number} alerts_open
+ * @property {number} alerts_critical
+ */
+
+/** @typedef {{day: string, project: string, main: number, agents: number, sessions: number, active_min: number}} TokensDay */
+
+export {};

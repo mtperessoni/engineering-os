@@ -11,11 +11,15 @@ import crypto from 'node:crypto';
 import { buildSnapshot, createCache } from './model.mjs';
 import { analyticsOf } from './analytics.mjs';
 import { locateVault } from '../lib/locate.mjs';
+import { TEXT_FILE } from './shared/vocab.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
 const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.css': ['app.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'] };
-const TEXT_EXT = /\.(?:md|txt|yaml|yml|json|jsonl|log|csv|cjs|mjs|js|ts|tsx|patch|diff)$/i;
+// The page's files: /web/<path> and /shared/<path> mirror tools/cockpit/, so a page module's relative import of
+// ../../shared/x.mjs resolves the same in the browser and in node:test.
+const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
+const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 const FILE_MAX = 512 * 1024;
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -33,7 +37,24 @@ export function lite(s) {
   };
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot } = {}) {
+/** A page file asked as /web/<path> or /shared/<path>: a page type, not a test, no `..`, its real path inside its root
+ *  (no link or junction leads out). Null for anything else. */
+export function pageFile(roots, pathname) {
+  const m = /^\/(web|shared)\/(.+)$/.exec(pathname);
+  if (!m || !roots[m[1]]) return null;
+  let rel;
+  try { rel = decodeURIComponent(m[2]); } catch { return null; }
+  if (/[\0\\]|(?:^|\/)\.\.?(?:\/|$)/.test(rel) || /\.test\.[cm]?js$/i.test(rel)) return null;
+  const type = PAGE_TYPES[path.extname(rel).toLowerCase()];
+  if (!type) return null;
+  try {
+    const root = fs.realpathSync(roots[m[1]]);
+    const real = fs.realpathSync(path.join(root, ...rel.split('/')));
+    return real.startsWith(root + path.sep) && fs.statSync(real).isFile() ? { file: real, type } : null;
+  } catch { return null; }
+}
+
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS } = {}) {
   const cache = createCache();
   let snap = null, liteJson = '', version = '', built = 0, error = null, rest = null, generated = null;
   let analytics = { key: null, body: '' };
@@ -73,6 +94,10 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       const [file, type] = STATIC[url.pathname];
       try { return send(res, 200, type, fs.readFileSync(path.join(WEB, file))); } catch { return send(res, 404, 'text/plain', 'missing'); }
     }
+    const page = pageFile(roots, url.pathname);
+    if (page) {
+      try { return send(res, 200, page.type, fs.readFileSync(page.file)); } catch { return send(res, 404, 'text/plain', 'missing'); }
+    }
     if (url.pathname === '/api/snapshot') {
       if (!rest) rebuild();
       return rest ? send(res, 200, 'application/json; charset=utf-8', liteJson) : json(res, { error }, 503);
@@ -101,7 +126,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       // Only a text file the snapshot listed for that run, read as text (CKP-NFR-05).
       const r = snap?.runs.find((x) => x.id === url.searchParams.get('run'));
       const rel = url.searchParams.get('path') ?? '';
-      if (!r || !r.files.includes(rel) || !TEXT_EXT.test(rel)) return send(res, 404, 'text/plain', 'not a listed text file');
+      if (!r || !r.files.includes(rel) || !TEXT_FILE.test(rel)) return send(res, 404, 'text/plain', 'not a listed text file');
       const file = path.join(r.dir, ...rel.split('/'));
       try {
         // The real path must stay inside the run folder: no link, junction or `..` leads out of it.
