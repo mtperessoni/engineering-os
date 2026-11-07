@@ -25,6 +25,16 @@ Take the first row that fits. When its method cannot run here, take the next met
 | Visual regression after a known change | the same screen rendered at the change's parent and at the change, each in its own detached tree | parity with the parent or the linked frame |
 | Intermittent | any of the above, up to 5 runs | as above; record k/N, below 1 of 5 it is not reproduced |
 
+### 2a. Exploring with a browser tool
+
+When the symptom shows in the UI and a browser tool is at hand (the Playwright MCP, for one), explore before writing the test: the test is then written once, against selectors and steps already seen, instead of being debugged blind through the runner.
+- **Goal, and nothing more**: reach the screen the ticket names, see the symptom, learn the selectors and the steps, and capture the requests the screen makes. It names no cause (P1).
+- **Same rules as the test**: the stack or environment of §1, identities from env vars (§7), no data writes the environment map does not allow, the browser a `process` line closed when the step ends.
+- **Tokens**: one full page snapshot per new screen, then targeted lookups (find an element, list the network requests, read one request); a screenshot only when the defect is visual; never a trace or a video into the conversation. Write the test as soon as the path to the symptom is known; from then on iterate through the runner, its output to a file, reading only the failure.
+- **Record** in `evidence/repro/exploration.md`, a few lines: the path taken, the selectors, the symptom as seen, each captured request as method, path pattern and body shape (contract §4a). A captured request is a capture of this run: it is an independent check for the attribution (`diagnosis.md` §3).
+- **Never the reproduction**: what the browser tool showed passes nothing; only the test, run with the bound command, passes G1.
+- **Progress**: each action should reach a new state (a further step, a new element, a new request). The same state twice after a changed action means the path is not understood: write the test with what is known, or record why the screen cannot be reached and try the next method of §2.
+
 ## 3. Forcing an API failure
 
 Force the failure at the boundary the defect sits behind, with what the repository already has; the app's own code stays untouched, because a change to it before the go-ahead is a tracked edit and would also make the test prove the injection instead of the defect.
@@ -46,7 +56,8 @@ The `repro` folder is often an e2e folder (its runner picks up browser specs onl
 
 - **A reproduction**: the test fails on the assertion of the expected behaviour, and the actual value matches what the ticket reports (the wrong count, the missing element, the wrong status).
 - **Read the reason from the runner's own output.** Run through the token proxy's passthrough ([R-TOOL-01]) with a reporter that prints each test's name and its failure message (a list or verbose reporter), into the output file `evidence/repro/` keeps. A compacted or summary-only output hides which assertion failed, and the gate cannot tell a reproduction from a broken test.
-- **A broken test**, never a reproduction: a failure on a selector, a login, a timeout before the symptom's step, a compile or import error, or an unrelated 5xx. Fix the test and rerun once.
+- **A broken test**, never a reproduction: a failure on a selector, a login, a timeout before the symptom's step, a compile or import error, or an unrelated 5xx. Fix the test and rerun.
+- **Iterate while it progresses** (this replaces the one-retry limit of `shared/exceptions.md`, RUN-EXIT-03, for this loop). Each attempt gets one line in `evidence/repro/attempts.md`: the change made, then the failure signature (the step it stopped at and the first line of the failure message). An attempt makes progress when its signature differs from the last one or it stops at a later step. The same signature twice in a row after a named change is stuck: `X-REPEAT` ([R-TEST-03]), with the attempts file as evidence. A missing input found here (a credential, a role) is not a test problem: stop iterating; a credential or identity becomes a new G-PRE item, any other input a default (SKILL.md step 8). The budget stop of contract §6 still holds.
 - **Green at the base**: the symptom did not appear. Go to §5 before calling it not reproduced.
 - When the symptom cannot run here at all, the test is still written to the last method tried, its form complete, so that "unblock" on the reproduction sheet only has to run it. Record `not run` with the reason of each method.
 

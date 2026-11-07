@@ -1,5 +1,7 @@
 # Go-ahead: {ticket key or slug} {one-line title}
 
+{Autonomous mode only (SKILL.md step 15), one of: "Autonomous: going ahead with the recommended answers; reply to stop or change (confirmed, E-S15-auto)" | "Autonomous mode paused: {each failing condition} (confirmed, E-S15-auto). Waiting for your answer."}
+
 Facts (no answer needed)
 {Each {label} is "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7, with an ID a step of this run wrote. Every line below ends with one, "none" included, and so does every answer echo or note later written under this sheet that states a fact ("approved-files.txt written"); a line whose facts rest on different records gets one label per fact.}
 - Reproduction: {method}, evidence/repro/{file}, red {k}/{N} at {sha12}: expected {value}, actual {value}{; forced condition: what} ({label}, E-G1). {Static path: not run or not reproduced, G-REPRO answer B; every cause below stays probable until the regression test fails as predicted.}
@@ -31,4 +33,4 @@ Choices (answer by number; the recommended answer is marked)
 
 Answer like "1A 2A 3A 4A". Item 1 C (or item 0 B) ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
 
-{Written under the sheet after the answer:} Answers (G2): {item: answer as read}; stop_at_min {n} (elapsed {m} at the answer + 1.5 × {estimate}, rounded up); approved-files.txt written with {k} files ({label}, E-G2).
+{Written under the sheet after the answer:} Answers (G2{, standing: autonomous mode}): {item: answer as read}; stop_at_min {n} (elapsed {m} at the answer + 1.5 × {estimate}, rounded up); approved-files.txt written with {k} files ({label}, E-G2).

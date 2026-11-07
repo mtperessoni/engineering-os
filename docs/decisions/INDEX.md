@@ -17,3 +17,4 @@
 | [ADR-0011](ADR-0011-kit-is-v0.md) | The existing kit is v0: migrate what is used, retire what is not, never rewrite from scratch. | accepted; superseded in part (R2-D13) |
 | [ADR-0012](ADR-0012-plan-decisions.md) | Plan decisions from the evaluation rounds and the plan audit (R1-D1…D17, R2-D1…D17, R3-D1…D8, R4-D1…D14, A-D1…D5), canonical. | accepted; per-row status |
 | [ADR-0013](ADR-0013-packaging-option-note.md) | Option note: package skills with the scripts and hooks they call (A plugin, B scripts in the skill, C as is). | proposed |
+| [ADR-0014](ADR-0014-autonomous-bug-runs.md) | Bug runs may be autonomous on request: the request passes the go-ahead under stated conditions; loops stop on lack of progress, not counts. | accepted |

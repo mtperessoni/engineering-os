@@ -17,8 +17,8 @@ Explain the red test's observation, refute every alternative with evidence, and 
 start: The red test's observation | expected vs actual
 step: Candidate causes | at least two, each explains the actual value
 step: Discriminating checks | in rounds, cheapest first
-check: One survivor? | at most 3 rounds | yes
-  none after 3 -> stop: Stop with what each round refuted
+check: One survivor? | rounds go on while each refutes or adds something | yes
+  two stalled rounds in a row -> stop: Stop with what each round refuted
   open outside the layer -> note: Verdict stays probable | the deciding check becomes a choice
 step: Attribute | introduced or pre-existing · layer · repository · team
 check: Does this project own it? | | yes
@@ -38,7 +38,7 @@ end: On to P3 Map the fixes
 | BUG-P2-06 | A verdict for one layer needs every candidate outside that layer refuted. When the only refuting check cannot run here, the verdict is "probable, open: <candidate>" and the sheet offers that check as a choice; an open candidate is never written "ruled out" or "not the cause". | "Was the problem really ours?" is the owner's question; a false "ruled out" sends the work to the wrong team. | `SKILL.md` step 13; `references/diagnosis.md` §3 |
 | BUG-P2-07 | Several open candidates in one component the project does not own, with no separating check runnable here, make that component the survivor, with the candidates listed inside it. | The layer decides who fixes it; a forced pick sends the other team the wrong way. | `references/diagnosis.md` §3 |
 | BUG-P2-08 | In a component the project owns, rounds continue until one cause remains; the survivor is `confirmed` only when the red test or a check of this run shows its prediction. | The fix needs one cause, and the separating check can usually run here. | `references/diagnosis.md` §3 |
-| BUG-P2-09 | Three rounds without a survivor stop the run with a report of what each round refuted. | A fourth round would be guessing. | `SKILL.md` step 13; `references/diagnosis.md` §3 |
+| BUG-P2-09 | Each round is marked progress (it refuted a candidate or added a new fact: a capture, a narrowed candidate, a settled ticket claim) or stalled; after a stalled round the next one changes approach. Two stalled rounds in a row stop the run with a report of what each round refuted; a round count alone never stops it, the budget does (the same-failure-twice spirit of RUN-EXIT-03, applied to rounds). | A round that refutes two candidates is progress, and a count would stop it; two rounds that learn nothing mean the next one would be guessing. | `SKILL.md` step 13; `references/diagnosis.md` §2, §3 |
 | BUG-P2-10 | Attribution names, each with evidence: pre-existing or introduced (the reproduction at the change range's base, then a bisect of at most 3 steps; else the history of the affected lines, `probable`), the layer (from the captured traffic or the forced condition), the repository and the owning team (from the conventions map). | The owner asks "who broke it and who fixes it"; each answer must be checkable. | `SKILL.md` step 14; `references/diagnosis.md` §4 |
 | BUG-P2-11 | A repository of the project's related list is read only when the attribution names it, and the read is logged; a repository outside the project goes to Outside the project. | Work stays in the project's scope [R-PROJ-01]. | `references/diagnosis.md` §4 |
 | BUG-P2-12 | When another team owns the cause, the run writes a handoff note of at most 30 lines for that team (symptom, the reproduction with its command and red run, what was ruled out per layer, the suspected component, the one check that would decide it on their side) and stops at the handoff sheet; nothing is posted without its own answer. | The receiving team acts on a test it can run; a scripted call against their API is the most useful proof. | `SKILL.md` step 14; `references/diagnosis.md` §5 |
