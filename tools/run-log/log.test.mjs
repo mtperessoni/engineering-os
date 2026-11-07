@@ -66,7 +66,7 @@ test('digest: subagents, checks with exit codes, commits, pushes, denials, inter
   const d = digestLines(richSession());
   assert.deepEqual(d.agents.map((a) => [a.type, a.desc, a.result]), [['Explore', 'map the auth flow', 'ok'], ['general-purpose', 'broken helper', 'error']]);
   assert.deepEqual(d.checks.map((c) => [c.kind, c.exit]), [['test', 1], ['lint', 0], ['test', 2]]);
-  assert.deepEqual(d.commits, [{ sha: '1a2b3c4d', branch: 'fix/ABC-12-login', ts: ts(10) }]);
+  assert.deepEqual(d.commits, [{ sha: '1a2b3c4d', branch: 'fix/ABC-12-login', ts: ts(10), subject: 'Fix login' }]);
   assert.equal(d.pushes, 1);
   assert.equal(d.denials, 1);
   assert.equal(d.interrupts, 1);
@@ -175,6 +175,32 @@ test('digest: no prompt text and no command output; commands redacted and trunca
   assert.ok(!s.includes('me@example.com'));
   const long = digestLines(lines(use(0, 'Bash', { command: `npm test ${'x'.repeat(300)}` }, 'l'), result(0, 'l', 'ok')));
   assert.ok(long.checks[0].cmd.length <= 120);
+});
+
+const say = (min, text) => base({ type: 'assistant', timestamp: ts(min), message: { id: `m${++n}`, content: [{ type: 'text', text }], usage: { input_tokens: 10, output_tokens: 5 } } });
+
+test('digest (plan 013): commit subjects, PR titles, edited areas and the last message, redacted and cut', T, () => {
+  const fake = ['abcdEFGH1234', 'abcdEFGH1234', 'abcdEFGH12'].join(''); // built at run time: no secret-shaped literal here
+  const d = digestLines(lines(
+    human(0, SECRET_PROMPT),
+    use(1, 'Edit', { file_path: 'C:/work/shop-app/src/login.ts' }, 'e1'), result(1, 'e1', 'ok'),
+    use(2, 'Edit', { file_path: 'C:/work/shop-app/src/auth/token.ts' }, 'e2'), result(2, 'e2', 'ok'),
+    use(3, 'Write', { file_path: 'C:/work/shop-app/src/login.ts' }, 'e3'), result(3, 'e3', 'ok'),
+    use(4, 'Edit', { file_path: 'D:/elsewhere/notes/a.md' }, 'e4'), result(4, 'e4', 'ok'),
+    use(5, 'Bash', { command: 'git commit -F msg.txt' }, 'c1'), result(5, 'c1', '[fix/ABC-12-login 1a2b3c4d] Fix the login redirect\n 2 files changed'),
+    use(6, 'Bash', { command: 'gh pr create --title "Fix the login redirect" --body-file body.md' }, 'p1'), result(6, 'p1', 'https://github.com/acme/shop-app/pull/9'),
+    say(7, 'Working on it.'),
+    say(8, `Done: the redirect is fixed and tested. token=${fake} ${'more '.repeat(150)}`),
+  ));
+  assert.deepEqual(d.commits.map((c) => c.subject), ['Fix the login redirect']);
+  assert.deepEqual(d.pr_titles, ['Fix the login redirect']);
+  assert.deepEqual(d.areas, [{ path: 'src', edits: 2 }, { path: 'notes', edits: 1 }, { path: 'src/auth', edits: 1 }]);
+  assert.match(d.last_text, /^Done: the redirect is fixed and tested\./);
+  assert.ok(d.last_text.length <= 400);
+  const s = JSON.stringify(d);
+  assert.ok(!s.includes('SENTINEL-PROMPT-TEXT'), 'the owner prompt is still never stored');
+  assert.ok(!s.includes('abcdEFGH1234'));
+  assert.ok(!s.includes('2 files changed'), 'only the commit subject line, not the rest of the output');
 });
 
 test('classifyCheck: runners, not mentions', T, () => {
@@ -294,6 +320,19 @@ test('subject: ticket, then PR, then plan, then branch, then adhoc', T, () => {
   assert.equal(subjectOf(near, { repo: 'r' }).subject, 'plan-007', 'review L1: ABC-1 is not on branch ABC-12');
 });
 
+test('subject (plan 013): a registered key cited in passing loses to the PR and the plan, and wins over the branch and ad hoc', T, () => {
+  const heavy = { refs: { keys: [{ key: 'XYZ-7', weight: 9, confirmed: false }], prs: [], plans: ['001'] }, branches: ['main'] };
+  assert.deepEqual(subjectOf(heavy, { repo: 'eos', prefixes: ['xyz'] }), { subject: 'XYZ-7', from: 'ticket' }, 'a key cited often stays strong');
+  const cited = (o) => ({ refs: { keys: [{ key: 'XYZ-5', weight: 2, confirmed: false }], prs: [], plans: [], ...o }, branches: ['main'], started: '2026-11-07T12:00:00Z' });
+  assert.deepEqual(subjectOf(cited({ plans: ['001'] }), { repo: 'eos', prefixes: ['xyz'] }), { subject: 'plan-001', from: 'plan' });
+  assert.deepEqual(subjectOf(cited({ prs: [{ repo: 'shop-app', n: 4 }] }), { repo: 'eos', prefixes: ['xyz'] }), { subject: 'pr-shop-app-4', from: 'pr' });
+  assert.deepEqual(subjectOf(cited({}), { repo: 'eos', prefixes: ['xyz'] }), { subject: 'XYZ-5', from: 'ticket' });
+  const fetched = { ...cited({ plans: ['001'] }), refs: { keys: [{ key: 'XYZ-5', weight: 2, confirmed: true }], prs: [], plans: ['001'] } };
+  assert.deepEqual(subjectOf(fetched, { repo: 'eos', prefixes: ['xyz'] }), { subject: 'XYZ-5', from: 'ticket' }, 'a fetched registered key stays strong');
+  const onBranch = { ...cited({ plans: ['001'] }), branches: ['fix/XYZ-5-a'] };
+  assert.deepEqual(subjectOf(onBranch, { repo: 'eos', prefixes: ['xyz'] }), { subject: 'XYZ-5', from: 'ticket' });
+});
+
 test('subject: a key confirmed only by a command in another repository loses to the plan the session edits', T, () => {
   const recs = lines(
     base({ ...use(0, 'Bash', { command: 'cd /tmp/demo && git checkout -qb fix/ABC-123-demo' }, 'g'), gitBranch: 'main' }),
@@ -350,6 +389,23 @@ test('digestFile: writes <Vault>/projects/<project>/tickets/<subject>/logs/<date
   assert.equal(summary.length, 1);
   for (const k of ['subject: ABC-12', 'agents: 2', 'agent_results: {ok: 1, error: 1}', 'checks: {green: 1, red: 2}', 'commits: 1', 'flags: [last_check_red']) assert.ok(summary[0].includes(k), k);
   assert.ok(!text.includes('SENTINEL-PROMPT-TEXT'));
+});
+
+test('digestFile (plan 013): a commit whose output hid its subject gets it from git by its SHA, in the session folder', T, () => {
+  const v = tmpVault();
+  const repo = path.join(v, 'repo');
+  fs.mkdirSync(repo);
+  const g = (...a) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', windowsHide: true });
+  g('init', '-q'); fs.writeFileSync(path.join(repo, 'a.txt'), 'a'); g('add', 'a.txt'); g('commit', '-qm', 'Add the first file');
+  const sha = g('rev-parse', '--short', 'HEAD').stdout.trim();
+  const recs = lines(
+    base({ ...use(0, 'Bash', { command: 'git commit -F m.txt' }, 'c1'), cwd: repo, gitBranch: 'main' }),
+    base({ ...result(0, 'c1', `[main ${sha}]`), cwd: repo, gitBranch: 'main' }), // a proxy cut the subject off
+    base({ ...use(1, 'Bash', { command: 'git commit -F m.txt' }, 'c2'), cwd: repo, gitBranch: 'main' }),
+    base({ ...result(1, 'c2', '[main 0000000] Kept from the output'), cwd: repo, gitBranch: 'main' }),
+  );
+  const { digest } = digestFile(tmpTranscript(path.join(v, 'tx'), 'sess-77', recs), { vault: v });
+  assert.deepEqual(digest.commits.map((c) => c.subject), ['Add the first file', 'Kept from the output']);
 });
 
 test('digestFile: an unknown project goes to _unregistered; subagent files are read', T, () => {
@@ -423,6 +479,14 @@ test('appendNote: one redacted YAML list item per note; a bad result is refused'
   assert.throws(() => appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'great' }), /result/);
   const out = appendNote(v, { project: '..', subject: '..', result: 'ok' });
   assert.ok(path.resolve(out).startsWith(path.resolve(v, 'projects')), 'review L2: no path escapes the projects tree');
+});
+
+test('appendNote (plan 013): a title and what was done, redacted and cut; abandoned is a result', T, () => {
+  const v = tmpVault();
+  const file = appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'abandoned', title: `Locale fix ${'x'.repeat(200)}`, did: 'Reproduced with a red test, fixed the date format, retested green.' });
+  const row = fs.readFileSync(file, 'utf8').trim().split('\n').at(-1);
+  assert.match(row, /result: abandoned, title: "Locale fix x+…", did: "Reproduced with a red test, fixed the date format, retested green\."/);
+  assert.ok(/title: "([^"]*)"/.exec(row)[1].length <= 80);
 });
 
 test('review M1: the note CLI links the harness session id', T, () => {

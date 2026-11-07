@@ -2,14 +2,16 @@
 // run-log: one compact YAML digest per agent session, filed by work unit (plan 007). Node >= 24, no dependencies.
 // The harness already writes every session to ~/.claude/projects/<cwd>/<session>.jsonl; this tool distils that
 // transcript (and its subagents' transcripts) instead of asking the model to log. No prompt text and no command
-// output is stored; commands are redacted and truncated.
+// output is stored; commands are redacted and truncated. Kept for the task's story (plan 013 D8), each redacted and
+// cut: a commit's subject line, a PR's title, and the session's last message.
 //   node log.mjs digest <transcript.jsonl> [--source manual]   digest one session, print the file written
 //   node log.mjs backfill [--days 3650] [--limit N] [--projects-dir <dir>]   digest every changed transcript
 //   node log.mjs catchup [--skip <session id>] [--days 7]        same, silent, bounded (run by the SessionStart hook)
 //   node log.mjs hook                                            harness hook: reads the event JSON on stdin; never
 //                                                                prints, never fails (SessionEnd digests, SessionStart
 //                                                                starts a detached catch-up)
-//   node log.mjs note --result ok|partial|fail [--subject S] [--project P] [--cwd D] [--left ..] [--wrong ..] [--lesson ..]
+//   node log.mjs note --result ok|partial|fail|abandoned [--subject S] [--project P] [--cwd D] [--title ..] [--did ..]
+//                     [--left ..] [--wrong ..] [--lesson ..]
 // Output: <Vault>/projects/<project>/tickets/<subject>/logs/<YYYY-MM-DD>-<session8>.yaml and logs/notes.yaml, beside
 // the subject's runs/ (plans 009, 011). The Vault's .gitignore denies projects/*/tickets/, even for a cleared project, so
 // the logs stay machine-local. Cursor and error log: <Vault>/local/run-log-*.
@@ -35,9 +37,14 @@ const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 // A call the permission layer stopped never ran: the owner said no, or it needed an approval nobody gave.
 const DENIED = /doesn't want to proceed|user rejected|permission to use .* (has been|was) denied|denied by the user|requires approval|auto mode classifier|contains simple_expansion|permission for this action was denied/i;
 const SKILL_TEXT = /^Base directory for this skill:\s*(.+)$/m;
-const RESULTS = ['ok', 'partial', 'fail'];
+const RESULTS = ['ok', 'partial', 'fail', 'abandoned'];
 const DOC_FILE = /\.(?:md|mdx|txt|rst|adoc|csv)$/i;
 const CHECKS_KEPT = 30;
+const AREAS_KEPT = 5;
+const LAST_TEXT_MAX = 400;
+const TITLE_MAX = 80;
+/** A key cited fewer times than this, never fetched, checked out or on the branch, was mentioned in passing. */
+export const CITED_MIN = 5;
 const FLAG_ORDER = ['last_check_red', 'skill_error', 'agent_error', 'agent_unfinished', 'compacted', 'interrupted', 'denied', 'no_check_after_edit', 'edits_after_last_commit'];
 
 // --- redaction -------------------------------------------------------------------------------------------------
@@ -94,6 +101,7 @@ const DIGEST_HEADER = [
   'tokens: input + output + cache read + cache write, summed over every turn. peak_context: the largest single-turn input.',
   'tokens_by / tokens_agents_by: the same totals by kind {in, out, cache_read, cache_write}; cache_read is context re-read each turn, not new work.',
   'agents[].result: ok | error | stopped | launched | unfinished | unknown; recovered: failed, was resumed and finished.',
+  'commits[].subject, pr_titles, last_text: the commit subject line, the PR title, the session\'s last message; redacted and cut. areas: where it edited.',
 ];
 const NOTES_HEADER = ['Run log notes: the closing judgment of each delivery (R-LEARN-01), appended by Core tools/run-log/log.mjs note. Do not edit.'];
 
@@ -144,7 +152,7 @@ const skillVersion = (text) => sha8(String(text).replace(/^[^\n]*\n/, '').replac
 const isHumanTurn = (rec) => rec.type === 'user' && !rec.isMeta && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human');
 
 function extract(lines) {
-  const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, edits: 0, interrupts: 0, denials: 0, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
+  const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, pr_titles: [], edits: 0, editFiles: [], lastText: null, interrupts: 0, denials: 0, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
   const uses = new Map();
   let seq = 0; let lastEdit = -1; let lastAnyEdit = -1; let lastCheck = -1; let lastCommit = -1;
   for (const line of lines) {
@@ -157,6 +165,7 @@ function extract(lines) {
     if (rec.type === 'assistant') {
       if (rec.message?.model) out.models.add(rec.message.model);
       for (const b of blocksOf(content)) {
+        if (b.type === 'text' && String(b.text ?? '').trim()) out.lastText = b.text; // the session's last word (plan 013 D8)
         if (b.type !== 'tool_use') continue;
         const inp = b.input || {};
         const u = { name: b.name, ts: rec.timestamp };
@@ -170,6 +179,7 @@ function extract(lines) {
         else if (EDIT_TOOLS.has(b.name)) {
           const fp = String(inp.file_path || inp.notebook_path || '');
           out.edits++; lastAnyEdit = seq;
+          if (fp) out.editFiles.push(fp);
           if (!DOC_FILE.test(fp)) lastEdit = seq; // a document edit needs no test run, but still needs a commit
           const m = /(?:^|[\\/])changes[\\/](\d{3})-/.exec(fp);
           if (m) out.plans[m[1]] = (out.plans[m[1]] || 0) + 1;
@@ -179,7 +189,11 @@ function extract(lines) {
           if (c) { u.check = { kind: c.kind, cmd: short(cmd, CMD_MAX), ts: rec.timestamp }; u.checkLast = c.last; u.cmdRaw = cmd; u.background = inp.run_in_background === true; }
           if (/\bgit\s+(?:-[Cc]\s+\S+\s+)*commit\b/.test(cmd)) u.commit = true;
           if (/\bgit\s+push\b/.test(cmd)) u.push = true;
-          if (/\bgh\s+pr\s+create\b/.test(cmd)) u.pr = true;
+          if (/\bgh\s+pr\s+create\b/.test(cmd)) {
+            u.pr = true;
+            const t = /(?:--title|-t)(?:=|\s+)(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))/.exec(cmd);
+            if (t) u.prTitle = t[1] ?? t[2] ?? t[3];
+          }
         }
       }
     }
@@ -233,14 +247,17 @@ function extract(lines) {
           out.checks.push(u.checkRef); lastCheck = seq;
         }
         // A commit's output depends on the proxy and the script around it; success is the signal, the SHA is a bonus.
+        // Its subject line is a git fact kept for the story (plan 013 D8); the rest of the output is not.
         if (u.commit && !err) {
-          const m = /\[([^\]\s]+)(?: \([^)]*\))? ([0-9a-f]{7,40})\]/.exec(text);
+          const m = /\[([^\]\s]+)(?: \([^)]*\))? ([0-9a-f]{7,40})\][ \t]*([^\r\n]*)/.exec(text);
           const bare = m ? null : /^([0-9a-f]{7,40})\b/m.exec(text);
-          out.commits.push({ sha: m ? m[2] : bare ? bare[1] : null, branch: m ? m[1] : (rec.gitBranch || null), ts: u.ts });
+          const c = { sha: m ? m[2] : bare ? bare[1] : null, branch: m ? m[1] : (rec.gitBranch || null), ts: u.ts };
+          if (m && m[3].trim()) c.subject = short(m[3], 100);
+          out.commits.push(c);
           lastCommit = seq;
         }
         if (u.push && !err) out.pushes++;
-        if (u.pr && !err) out.prs++;
+        if (u.pr && !err) { out.prs++; if (u.prTitle) out.pr_titles.push(short(u.prTitle, 100)); }
       }
       if (notified && isHumanTurn(rec)) out.notifTurns++;
     }
@@ -298,6 +315,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
     x.commits.push(...y.commits.map((c) => ({ ...c, by })));
     x.skills.push(...y.skills.map((k) => ({ ...k, by })));
     x.pushes += y.pushes; x.prs += y.prs; x.denials += y.denials;
+    x.pr_titles.push(...y.pr_titles); x.editFiles.push(...y.editFiles);
     for (const [k, v] of Object.entries(y.tool_errors)) x.tool_errors[k] = (x.tool_errors[k] || 0) + v;
     if (sub.meta?.finished === false) flags.add('agent_unfinished');
     let a = sub.meta?.toolUseId && byUse.get(sub.meta.toolUseId);
@@ -365,7 +383,10 @@ export function digestLines(lines, { subagents = [] } = {}) {
     commits: x.commits,
     pushes: x.pushes,
     prs: x.prs,
+    pr_titles: x.pr_titles,
     edits: x.edits,
+    areas: areasOf(x.editFiles, cwd),
+    last_text: x.lastText ? short(x.lastText, LAST_TEXT_MAX) : null,
     interrupts: x.interrupts,
     denials: x.denials,
     compactions: x.compactions,
@@ -373,6 +394,22 @@ export function digestLines(lines, { subagents = [] } = {}) {
     flags: FLAG_ORDER.filter((f) => flags.has(f)),
     refs: { keys: keys.slice(0, 8), prs: prs.slice(0, 5), plans: Object.entries(x.plans).sort((a, b) => b[1] - a[1]).map(([p]) => p) },
   };
+}
+
+/** Where a session edited: each file's folder relative to the session's folder, at most two levels deep (outside it,
+ *  the file's own folder name), counted and ranked; the top AREAS_KEPT. */
+export function areasOf(files, cwd) {
+  const norm = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');
+  const root = cwd ? norm(cwd).toLowerCase() + '/' : null;
+  const counts = new Map();
+  for (const f of files) {
+    const p = norm(f);
+    const inside = root && p.toLowerCase().startsWith(root);
+    const dirs = (inside ? p.slice(root.length) : p).split('/').slice(0, -1).filter(Boolean);
+    const area = inside ? dirs.slice(0, 2).join('/') || '.' : dirs.at(-1) ?? '.';
+    counts.set(area, (counts.get(area) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, AREAS_KEPT).map(([path, edits]) => ({ path, edits }));
 }
 
 /** The one-line roll-up of a digest: what an audit greps across runs. */
@@ -396,14 +433,18 @@ export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
   const onBranch = (k) => { const re = new RegExp(`(?:^|[^A-Za-z0-9])${k.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}(?![0-9])`, 'i'); return (d.branches || []).some((b) => re.test(b)); };
   const keys = d.refs?.keys || [];
   // A registered prefix or the session's own branch makes a key strong; a key confirmed only by a command (a
-  // checkout in some other repository, a tracker call) ranks after the PR and the plan the session worked on.
-  const strong = keys.find((k) => pre.has(k.key.split('-')[0].toLowerCase()) || onBranch(k.key));
+  // checkout in some other repository, a tracker call) ranks after the PR and the plan the session worked on. A
+  // registered key cited only in passing (under CITED_MIN times, never fetched, checked out or on the branch) ranks
+  // after them too (plan 013: a Core session that quoted a client key twice was filed under it), but still before the
+  // branch and the ad hoc day.
+  const registered = (k) => pre.has(k.key.split('-')[0].toLowerCase());
+  const strong = keys.find((k) => onBranch(k.key) || (registered(k) && (k.confirmed || (Number(k.weight) || 0) >= CITED_MIN)));
   if (strong) return { subject: strong.key, from: 'ticket' };
   const pr = d.refs?.prs?.[0];
   if (pr) return { subject: `pr-${slug(pr.repo)}-${pr.n}`, from: 'pr' };
   const plan = d.refs?.plans?.[0];
   if (plan) return { subject: `plan-${plan}`, from: 'plan' };
-  const weak = keys.find((k) => k.confirmed);
+  const weak = keys.find((k) => k.confirmed) ?? keys.find(registered);
   if (weak) return { subject: weak.key, from: 'ticket' };
   const branch = [...(d.branches || [])].reverse().find((b) => !DEFAULT_BRANCHES.has(b));
   if (branch) return { subject: `WIP-${slug(branch)}`, from: 'branch' };
@@ -493,6 +534,12 @@ export function digestFile(transcript, { vault, source = 'manual', now = new Dat
   let session = path.basename(transcript, '.jsonl');
   for (const l of lines.slice(0, 50)) { try { const r = JSON.parse(l); if (r.sessionId) { session = r.sessionId; break; } } catch { /* skip */ } }
   const body = digestLines(lines, { subagents: readSubagents(transcript) });
+  // A commit whose output did not show its subject (a proxy compacted it) gets it from git, in the session's folder.
+  for (const c of body.commits) {
+    if (c.subject || !c.sha || !/^[0-9a-f]{7,40}$/.test(c.sha) || !body.cwd || !isDir(body.cwd)) continue;
+    const s = git(body.cwd, 'log', '-1', '--format=%s', c.sha);
+    if (s) c.subject = short(s, 100);
+  }
   const repo = repoName(body.cwd);
   const { subject, from } = subjectOf(body, { repo, prefixes: prefixesOf(vault) });
   const project = projectOf(vault, body.cwd, from === 'ticket' ? subject : undefined);
@@ -503,12 +550,14 @@ export function digestFile(transcript, { vault, source = 'manual', now = new Dat
 }
 
 /** Append the model's closing note for a work unit. */
-export function appendNote(vault, { project, subject, result, left, wrong, lesson, session, now = new Date() }) {
+export function appendNote(vault, { project, subject, result, title, did, left, wrong, lesson, session, now = new Date() }) {
   if (!RESULTS.includes(result)) throw new Error(`result must be one of ${RESULTS.join(', ')}`);
   if (!project || !subject) throw new Error('note needs a project and a subject');
   const row = { ts: now.toISOString(), result };
   if (session) row.session = String(session);
-  for (const [k, v] of Object.entries({ left, wrong, lesson })) if (v) row[k] = short(v, TEXT_MAX);
+  // title: the work's headline; did: what it achieved, in a sentence or two (plan 013 D6). Both read by the cockpit.
+  if (title) row.title = short(title, TITLE_MAX);
+  for (const [k, v] of Object.entries({ did, left, wrong, lesson })) if (v) row[k] = short(v, TEXT_MAX);
   const dir = logsDir(vault, project, subject);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'notes.yaml');
@@ -627,11 +676,11 @@ function main(argv) {
       const cwd = path.resolve(opt('--cwd', process.cwd()));
       const sub = opt('--subject') ? { subject: opt('--subject'), from: 'given' } : noteSubject(vault, cwd, now);
       const project = opt('--project') ?? projectOf(vault, cwd, sub.from === 'ticket' || sub.from === 'given' ? sub.subject : undefined);
-      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), left: opt('--left'), wrong: opt('--wrong'), lesson: opt('--lesson'), session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, now }));
+      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), title: opt('--title'), did: opt('--did'), left: opt('--left'), wrong: opt('--wrong'), lesson: opt('--lesson'), session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, now }));
       return 0;
     }
   } catch (e) { console.error(`run-log: ${e.message}`); return 1; }
-  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | note --result ok|partial|fail [--subject S] [--project P] [--left ..] [--wrong ..] [--lesson ..]');
+  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--lesson ..]');
   return 2;
 }
 
