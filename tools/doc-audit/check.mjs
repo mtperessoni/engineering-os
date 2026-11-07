@@ -529,7 +529,7 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
     const script = termCheck ?? path.join(root, 'tools', 'hooks', 'term-check.mjs');
     if (!exists(script)) notes.term = 'skipped: no tools/hooks/term-check.mjs';
     else {
-      const r = spawnSync(process.execPath, [script, '--repo', root], { cwd: root, encoding: 'utf8', timeout: 60000 });
+      const r = spawnSync(process.execPath, [script, '--repo', root], { cwd: root, encoding: 'utf8', timeout: 60000, windowsHide: true });
       const errLines = (r.stderr ?? '').split(/\r?\n/).filter(Boolean);
       if (r.status === 0 || r.status === 1) {
         for (const l of errLines) {
@@ -586,7 +586,7 @@ function main(argv) {
   }
   if (opts.staged) { // the pre-commit mode: staged .md files of the default scope; it reads working-tree content
     const root = path.resolve(opts.root ?? process.cwd());
-    const g = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMRD', '--relative', '-z'], { cwd: root, encoding: 'utf8' });
+    const g = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMRD', '--relative', '-z'], { cwd: root, encoding: 'utf8', windowsHide: true });
     if (g.status !== 0) { process.stderr.write(`doc-audit: git diff --cached failed: ${(g.stderr ?? '').trim().slice(0, 120)}\n`); return 2; }
     const names = g.stdout.split('\0').filter((f) => f.endsWith('.md') && /^(rules\/|playbooks\/|docs\/(?!archive\/)|README\.md$)/.test(f));
     const list = names.filter((f) => exists(path.join(root, f)));

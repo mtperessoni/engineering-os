@@ -189,7 +189,7 @@ function main(argv) {
       if (opt('--changed')) changed = listFile(opt('--changed'));
       else if (opt('--repo') && opt('--base')) {
         // Committed since the base, plus staged and unstaged changes, plus untracked files: the check runs before a commit too.
-        const g = (...a) => execFileSync('git', ['-C', opt('--repo'), ...a], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+        const g = (...a) => execFileSync('git', ['-C', opt('--repo'), ...a], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter(Boolean);
         changed = [...new Set([...g('diff', '--name-only', `${opt('--base')}...HEAD`), ...g('diff', '--name-only', 'HEAD'), ...g('ls-files', '--others', '--exclude-standard')])];
       }
       else { console.error(USAGE); return 2; }

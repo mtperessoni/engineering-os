@@ -12,7 +12,7 @@ import { derive } from './terms-derive.mjs';
 
 export class SyncStop extends Error { constructor(message, code = 2) { super(message); this.code = code; } }
 
-const git = (vault, args, opts = {}) => spawnSync('git', ['-C', vault, ...args], { encoding: 'utf8', ...opts });
+const git = (vault, args, opts = {}) => spawnSync('git', ['-C', vault, ...args], { encoding: 'utf8', ...opts, windowsHide: true });
 const must = (vault, args, what) => {
   const r = git(vault, args);
   if (r.status !== 0) throw new SyncStop(`${what} failed: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-6).join(' | ')}`);

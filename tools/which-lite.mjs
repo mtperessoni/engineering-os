@@ -50,7 +50,7 @@ export function pathMatches(glob, dir) {
 }
 
 function git(cwd, ...args) {
-  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { return ''; }
 }
 
 export function gitFacts(cwd) {

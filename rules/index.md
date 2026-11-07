@@ -18,6 +18,7 @@ Never imported. The always-loaded files are `core.md` and `delivery.md`, one lin
 | R-OUT-01 | always | invariant | generic | partial: user-level `ask` rules for git push, the Bitbucket API and six Jira write tools; the `gh`, ClickUp, Confluence and Drive-share entries are proposed in `changes/002-playbooks-v0.3/settings-proposal.md` | global instructions, "Editing"; text changed by OD-12 | - |
 | R-GIT-01 | always | invariant | pack | advisory; `deny` rules proposed in `changes/002-playbooks-v0.3/settings-proposal.md` | global instructions, "Executing" | CR13 |
 | R-OPS-01 | always | invariant | pack | advisory; `deny` rules proposed in `changes/002-playbooks-v0.3/settings-proposal.md` | global instructions, "Executing", "Docker"; absorbed the hand-back clause of R-OPS-02 and R-DOCK-01 on 2026-11-06 | CR12 |
+| R-OPS-03 | always | invariant | pack | partial: `tools/lib/no-window.test.mjs` fails on a child-process call without an inline `windowsHide: true` in Core `tools/` and `evals/` sources (test files excluded; bare, aliased, namespace and `require` forms, not `cp.exec`); other projects advisory | owner request 2026-11-07: the detached run-log catch-up opened a Windows Terminal window for each `git` call | - |
 | R-SAFE-01 | always | invariant | generic | advisory | global instructions, "Docs and review" | CR22 |
 | R-LANG-01 | always | default | pack | advisory | memory feedback | - |
 | R-TEST-01 | always | default | pack | advisory | global instructions, "Tests" | CR14 |
@@ -69,4 +70,4 @@ R-TEST-04: merged into R-OPS-02 on 2026-11-06 (output to a file, only failures a
 
 ## Counts
 
-13 core rules, 13 delivery rules, 4 rules loaded on their trigger, 2 merged IDs. 12 invariants (R-SCOPE-01, R-EVID-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-02, R-SAFE-01, R-SSOT-01, R-PROJ-01, R-TEST-03, R-DEL-02, R-REV-01), 18 defaults. 6 generic (R-SSOT-01, R-PROJ-01, R-EVID-01, R-SAFE-01, R-OUT-01, R-LEARN-01), 24 pack. One invariant has a partial non-prompt enforcement (R-OUT-01); the other eleven are advisory, which OD-2 accepted.
+14 core rules, 13 delivery rules, 4 rules loaded on their trigger, 2 merged IDs. 13 invariants (R-SCOPE-01, R-EVID-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-02, R-OPS-03, R-SAFE-01, R-SSOT-01, R-PROJ-01, R-TEST-03, R-DEL-02, R-REV-01), 18 defaults. 6 generic (R-SSOT-01, R-PROJ-01, R-EVID-01, R-SAFE-01, R-OUT-01, R-LEARN-01), 25 pack. Two invariants have a partial non-prompt enforcement (R-OUT-01, R-OPS-03); the other eleven are advisory, which OD-2 accepted.

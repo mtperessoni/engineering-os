@@ -58,7 +58,7 @@ export async function gather(env, { n = 10 } = {}) {
   const medians = Object.fromEntries(PROJECTS.map((id) => [id, firstTurnMedians(samples[id].map((x) => x.ft))]));
   const names = fs.readdirSync(env.claudeProjects, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   const facts = Object.fromEntries(PROJECTS.map((id) => [id, memoryFacts({ root: env.claudeProjects, names, mainPath: mainCheckout(env.projects[id]), worktreePaths: worktrees[id].paths })]));
-  const ignoredLocal = Object.fromEntries(PROJECTS.map((id) => { const m = mainCheckout(env.projects[id]); const r = spawnSync('git', ['-C', m, 'check-ignore', '-q', '.claude/settings.local.json']); return [id, r.status === 0]; }));
+  const ignoredLocal = Object.fromEntries(PROJECTS.map((id) => { const m = mainCheckout(env.projects[id]); const r = spawnSync('git', ['-C', m, 'check-ignore', '-q', '.claude/settings.local.json'], { windowsHide: true }); return [id, r.status === 0]; }));
   return { date: new Date().toISOString().slice(0, 10), evidence: { files: usage.files, sessions: usage.sessions }, inv, decision, projection, medians, memory, worktrees, facts, ignoredLocal, allWt };
 }
 
