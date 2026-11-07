@@ -7,6 +7,7 @@ import { projName, sesName, sessionRun, sessionSays, sessionState, storyOf, subj
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { card, empty, href, link, openBtn, pageOf, pill, reveal, tech } from '../ui/parts.js';
+import { remember, replyCard } from '../ui/reply.js';
 import { askBlock, ranChips } from '../ui/session.js';
 import { STORY_FROM, msChip } from '../ui/task.js';
 import { auditCard } from '../ui/usage.js';
@@ -17,6 +18,8 @@ export async function viewSession(id) {
   const x = { ...lite, ...((await detail('session', id)) ?? {}) };
   const row = S.snap.subjects.find((r) => r.project === x.project && r.subject === x.subject);
   const st = sessionState(x);
+  remember(x);
+  const reply = await replyCard(x);
   const agPage = pageOf('agents', x.agents);
   const agents = x.agents.length ? html`<div class="table-wrap"><table><thead><tr><th>Subagent</th><th>Result</th><th class="num">Minutes</th><th class="num">Tokens</th></tr></thead><tbody>${agPage.items.map((a) => html`<tr><td><b>${a.type}</b><div class="sub">${a.desc ?? ''}${a.by ? tech(` · launched by ${a.by}`) : ''}</div></td><td>${pill(a.result)}</td><td class="num">${a.active_min ?? '—'}</td><td class="num">${a.tokens != null ? tok(a.tokens) : '—'}</td></tr>`)}</tbody></table></div>${agPage.pager}` : empty('No subagents.');
   const checks = x.checks ?? [];
@@ -38,6 +41,7 @@ export async function viewSession(id) {
       <div class="actions">${ring(x.peak_context, x.context_window, 76)}${openBtn(x)}<button class="chip" data-copy="${
         html`claude --resume ${x.id}`}" title="Copy a command that resumes this session">Copy resume command</button></div></div></div>
     ${x.live && (x.ask || x.asking?.length || x.last_text) ? card(st === 'busy' ? 'What it said last' : 'What it expects from you', askBlock(x)) : ''}
+    ${reply}
     ${card('What this session did', html`${x.story ? html`<div class="tl-h fs-15">${x.story.headline}<span class="tl-src">${
       STORY_FROM[x.story.from] ?? ''}</span></div>${x.story.body ? html`<div class="tl-b">${x.story.body}</div>` : ''}` : html`<div class="say">${
         storyOf(x) || sessionSays(x)}</div>`}${(() => { const evs = (row?.milestones?.events ?? []).filter((e) => e.session === x.id); return evs.length

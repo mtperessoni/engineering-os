@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// cockpit server (plan 010): a local, read-only live view of sessions, runs, tokens and alerts. Node >= 24, no deps.
+// cockpit server (plan 010): a local live view of sessions, runs, tokens and alerts. Node >= 24, no deps.
 //   node tools/cockpit/serve.mjs [--port 4317] [--vault <dir>]
 // Binds 127.0.0.1 only and answers only requests whose Host is the loopback (CKP-PRIN-03). Rebuilds the snapshot
 // every few seconds from the parse cache and pushes a version event over Server-Sent Events when it changed.
+// It writes to no store. Its one act is continuing an ended session (plan 017, control.mjs): a POST from the page
+// only (same origin, the token it got at start, JSON), on a session the snapshot holds.
 // An agent that starts it runs it hidden (R-OPS-03) and stops it by PID (R-OPS-01).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -16,6 +18,7 @@ import { eosUsageOf, catalogOf } from './eos-usage.mjs';
 import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
+import { createControl } from './control.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
@@ -61,8 +64,33 @@ export function pageFile(roots, pathname) {
   } catch { return null; }
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS } = {}) {
+const BODY_MAX = 64 * 1024;
+
+/** Why a write request is refused, or null: it must come from this page (its Origin is this server, which another
+ *  site cannot forge), carry the token the page read at start (another site cannot read it: no CORS), and be JSON (a
+ *  form cannot send it without a preflight that this server never answers). */
+export function writeRefusal(req, token) {
+  const h = req.headers;
+  if (h.origin !== `http://${h.host}`) return [403, 'not from the cockpit page'];
+  const got = Buffer.from(String(h['x-cockpit-token'] ?? ''));
+  if (got.length !== token.length || !crypto.timingSafeEqual(got, Buffer.from(token))) return [403, 'bad token'];
+  if (!/^application\/json\b/i.test(String(h['content-type'] ?? ''))) return [415, 'JSON only'];
+  return null;
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    // Past the limit the rest is read and dropped, so the 413 reaches the page (destroying the request would not).
+    let size = 0; const parts = [];
+    req.on('data', (c) => { size += c.length; if (size <= BODY_MAX) parts.push(c); });
+    req.on('end', () => { if (size > BODY_MAX) return reject(Object.assign(new Error('too large'), { code: 413 })); try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')); } catch { reject(Object.assign(new Error('not JSON'), { code: 400 })); } });
+    req.on('error', reject);
+  });
+}
+
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, control = createControl() } = {}) {
   const cache = createCache();
+  const token = crypto.randomBytes(16).toString('hex');
   let snap = null, liteJson = '', version = '', built = 0, error = null, rest = null, generated = null;
   let analytics = { key: null, body: '' };
   // Transcripts read for the audit, kept until a file changes (plan 010 slices 7 and 8).
@@ -115,8 +143,14 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
   const handle = (req, res) => {
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
-    if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
     const url = new URL(req.url, 'http://127.0.0.1');
+    if (req.method === 'POST' && (url.pathname === '/api/continue' || url.pathname === '/api/continue/stop')) return write(req, res, url.pathname);
+    if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
+    if (url.pathname === '/api/control') return json(res, { token, jobs: control.list() });
+    if (url.pathname === '/api/continue') {
+      const j = control.get(url.searchParams.get('id'));
+      return j ? json(res, j) : json(res, { error: 'no such job' }, 404);
+    }
     if (STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
       try { return send(res, 200, type, fs.readFileSync(path.join(WEB, file))); } catch { return send(res, 404, 'text/plain', 'missing'); }
@@ -211,6 +245,19 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (url.pathname === '/api/health') return json(res, { version, built: new Date(built).toISOString(), clients: clients.size, error });
     return send(res, 404, 'text/plain', 'not found');
   };
+  // Continue an ended session, or stop the job doing it (plan 017). The session and its folder come from the snapshot.
+  async function write(req, res, pathname) {
+    const no = writeRefusal(req, token);
+    if (no) { req.resume(); return send(res, no[0], 'text/plain', no[1]); }
+    let body;
+    try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
+    if (pathname === '/api/continue/stop') return control.stop(String(body.id ?? '')) ? json(res, { stopped: true }) : json(res, { error: 'no running job' }, 404);
+    if (!snap) rebuild();
+    const s = snap?.sessions.find((x) => x.id === body.session);
+    if (!s) return json(res, { error: 'no such session' }, 404);
+    try { return json(res, control.start(s, body.text), 202); } catch (e) { return json(res, { error: e.message }, 409); }
+  }
+
   // A request that throws answers 500 with the reason; it never takes the server down.
   const fail = (res, e) => { process.stderr.write(`cockpit: ${e?.stack ?? e}\n`); if (!res.headersSent) json(res, { error: String(e?.message ?? e) }, 500); else res.end(); };
   const server = http.createServer((req, res) => {
@@ -233,6 +280,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     }),
     stop: () => new Promise((resolve) => {
       clearInterval(timer); clearInterval(ping);
+      control.stopAll();
       for (const res of clients) res.end();
       clients.clear();
       server.close(() => resolve());
@@ -245,7 +293,7 @@ function main(argv) {
   const vault = opt('--vault') ?? locateVault({ core: CORE }).vault;
   if (!vault) { console.error('cockpit: no Vault (set EOS_VAULT, write local/vault.path, or pass --vault)'); return 2; }
   const app = createServer({ vault, port: Number(opt('--port', 4317)) });
-  app.start().then((port) => console.log(`cockpit: http://127.0.0.1:${port}/  (pid ${process.pid}; read-only; Ctrl+C to stop)`));
+  app.start().then((port) => console.log(`cockpit: http://127.0.0.1:${port}/  (pid ${process.pid}; writes no store; Ctrl+C to stop)`));
   const stop = () => app.stop().then(() => process.exit(0));
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);

@@ -1,0 +1,47 @@
+// Tests for web/js/ui/reply.js (plan 017 slice 3): the "Continue this session" card. Markup only, offline.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { replyBody, jobBody } from './reply.js';
+
+const T = { timeout: 5000 };
+const ID = '409a0d95-6650-476b-8d16-0a54b1d9c749';
+const ses = (o = {}) => ({ id: ID, live: false, entrypoint: 'claude-vscode', cwd: 'C:\\x', ask: { options: ['1. A', '2. B'] }, open: null, ...o });
+
+test('an ended session is continued here: quick answers, the box and "Continue here"', T, () => {
+  const m = String(replyBody(ses(), { draft: 'oi <b>' }));
+  assert.match(m, /data-reply-quick="1"/);
+  assert.match(m, /data-reply-quick="Siga em frente"/);
+  assert.match(m, /data-reply-send="409a0d95/);
+  assert.ok(m.includes('oi &lt;b&gt;</textarea>'), 'the draft is escaped');
+  assert.doesNotMatch(m, /data-reply-vscode/);
+});
+
+test('a live VS Code session is answered by typing into its tab; a terminal one says where to answer', T, () => {
+  const live = String(replyBody(ses({ live: true, open: { window: 'vscode://file/C:/x', session: `vscode://anthropic.claude-code/open?session=${ID}` } })));
+  assert.match(live, /data-reply-vscode="409a0d95/);
+  assert.match(live, /data-reply-window="vscode:\/\/file\/C:\/x"/);
+  assert.doesNotMatch(live, /data-reply-send/);
+  const term = String(replyBody(ses({ live: true, entrypoint: 'cli' })));
+  assert.match(term, /terminal/);
+  assert.doesNotMatch(term, /textarea/);
+});
+
+test('a running job shows progress and Stop; a finished one its answer, cost and denials', T, () => {
+  const run = String(jobBody({ id: 'j1', state: 'running', tools: 2, last_tool: 'Read', text: 'Reading.' }));
+  assert.match(run, /data-reply-stop="j1"/);
+  assert.match(run, /2 tool calls/);
+  const done = String(jobBody({ id: 'j1', state: 'done', text: 'Feito <ok>', cost_usd: 0.0121, denials: 1, turns: 3 }));
+  assert.ok(done.includes('Feito &lt;ok&gt;'));
+  assert.match(done, /US\$0\.01/);
+  assert.match(done, /1 tool call was denied/);
+  assert.doesNotMatch(done, /data-reply-stop/);
+  assert.match(String(jobBody({ id: 'j2', state: 'failed', error: 'No conversation found' })), /No conversation found/);
+  assert.match(String(jobBody({ id: 'j3', state: 'done', cost_usd: 0.001 })), /&lt;US\$0\.01/);
+});
+
+test('browser check: the card has one wrapper per session whatever its mode, so a finished job can redraw it', T, () => {
+  for (const job of [null, { id: 'j1', session: ID, state: 'running' }]) {
+    assert.match(String(replyBody(ses(), { job })), new RegExp(`^<div class="reply-in" data-reply-card="${ID}">`));
+  }
+  assert.match(String(replyBody(ses({ live: true, open: { window: '', session: 'vscode://x' } }))), /Open in VS Code: the answer/);
+});

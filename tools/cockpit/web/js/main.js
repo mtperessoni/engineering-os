@@ -7,6 +7,7 @@ import { sesName, sessionAsks, subjectTitle } from './derive.js';
 import { html } from './html.js';
 import { S, readSet, saveSet, store } from './state.js';
 import { href, openInVsCode } from './ui/parts.js';
+import { replyAction, replyDraft } from './ui/reply.js';
 import { route } from './routes.js';
 import { rail } from './views/rail.js';
 
@@ -107,6 +108,11 @@ document.addEventListener('focusout',
 const ACTIONS = {
   page: (t) => { const i = t.dataset.page.lastIndexOf('|'); S.page[t.dataset.page.slice(0, i)] = Number(t.dataset.page.slice(i + 1)); return true; },
   openSession: (t) => { openInVsCode(t); },
+  // Continue a session (plan 017): the card redraws itself, never the page.
+  replyQuick: (t) => { replyAction(t); },
+  replyVscode: (t) => { replyAction(t); },
+  replySend: (t) => { replyAction(t); },
+  replyStop: (t) => { replyAction(t); },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
   nowby: (t) => { S.nowBy = t.dataset.nowby; store.set('cockpit.nowBy', S.nowBy); return true; },
   // Re-read before writing: another tab (the compact panel) may have changed the same set since this one loaded it.
@@ -145,7 +151,7 @@ document.addEventListener('click', (e) => {
   if (ACTIONS[name](t, e)) render();
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; render(); } });
-document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; });
+document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); });
 document.addEventListener('keydown',
   (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') closeDrawer(); });
 // Keys on Now (plan 016): j/k move between session lines, Enter opens the focused one in VS Code (else its page),

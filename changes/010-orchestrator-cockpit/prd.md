@@ -24,7 +24,7 @@ The agent never uses the cockpit: agents keep reading the files directly.
 
 | ID | Principle | Why |
 |---|---|---|
-| CKP-PRIN-01 | **Read-only projection.** The cockpit reads existing stores and writes nothing to the Vault, to Core or to `~/.claude`. Its only state is an in-memory cache keyed by file path and mtime. | The stores stay the single source [R-SSOT-01]; a viewer that writes becomes a second source to keep in sync. |
+| CKP-PRIN-01 | **Read-only projection.** The cockpit reads existing stores and writes nothing to the Vault, to Core or to `~/.claude`. Its only state is an in-memory cache keyed by file path and mtime. One act is allowed (plan 017): continuing an ended session at the owner's click, through `claude -r` (which writes that session's own history, not a cockpit store); its jobs live in memory. | The stores stay the single source [R-SSOT-01]; a viewer that writes becomes a second source to keep in sync. |
 | CKP-PRIN-02 | **Derive, never add logging.** Every view is computed from files that already exist. A need no store satisfies is a gap in §9, fixed in the store that owns the fact, not by a cockpit-side log. | The owner prefers lean tooling; the run log already distils transcripts without asking the model to log. |
 | CKP-PRIN-03 | **Local only.** The server binds `127.0.0.1`, loads no remote script, font or stylesheet, sends no telemetry, and is never published as an Artifact or shared page [R-OUT-01]. | Project `a` is client-bearing; its run folders hold redacted ticket text and evidence that must not leave the machine. |
 | CKP-PRIN-04 | **Labelled certainty.** A correlation the stores do not state (for example a session matched to a run by subject and time) is shown as `probable`; one they state is `confirmed` [R-EVID-01]. | A confident wrong link sends the owner to the wrong terminal. |
@@ -224,7 +224,7 @@ No other store needs to change for this PRD; G6 is an owner decision.
 
 ## 10. Out of scope
 
-Starting, stopping, steering or messaging agents from the cockpit (the Open in VS Code link of CKP-SES-01 is navigation to a live session, not control; the extension resumes a session only when the focused window holds no tab for it, the risk named there); any write to a store; publishing or remote access; authentication (local only); a settings screen; a database; owner-made groupings or tags (they would need a store, CKP-PRIN-01); changes to plans 009, 011 and 012.
+Starting, stopping, steering or messaging agents from the cockpit, except what plan 017 added: an answer typed into a live VS Code session's tab (the owner presses Enter) and an ended session continued by the server (the Open in VS Code link of CKP-SES-01 is navigation to a live session, not control; the extension resumes a session only when the focused window holds no tab for it, the risk named there); any write to a store; publishing or remote access; authentication (local only); a settings screen; a database; owner-made groupings or tags (they would need a store, CKP-PRIN-01); changes to plans 009, 011 and 012.
 
 ## 11. Success measures
 

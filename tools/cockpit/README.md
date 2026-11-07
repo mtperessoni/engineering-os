@@ -15,10 +15,11 @@ Server side (Node ≥ 24, standard library only):
 | `records.mjs` | the session record (`sessionRecord`), what ran in it, worked or only mentioned, the VS Code links |
 | `alerts.mjs`, `limits.mjs` | the alerts (`alertsOf`) and every threshold (`LIMITS`, `CONTEXT_WINDOW`) |
 | `analytics.mjs`, `progress.mjs`, `transcript.mjs`, `audit.mjs`, `eos-usage.mjs` | cost and reasons (`ANALYTICS`), a task's progress (plan 013), a session's audit and token use (plan 010) |
-| `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`) |
+| `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`), the write guard (`writeRefusal`) |
+| `control.mjs` | continuing an ended session (plan 017): `claude -r <id> -p` hidden in its folder, jobs in memory, stopped by PID tree |
 | `../run-log/flow-yaml.mjs` | the reader of the run log's YAML, beside its writer |
 
-Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016), `stages.mjs` (a task's stage, plan 015).
+Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016), `stages.mjs` (a task's stage, plan 015), `reply.mjs` (where an answer to a session goes, plan 017).
 
 The page (`web/`, plain ES modules, no build):
 
@@ -35,7 +36,7 @@ The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page
 
 ## Rules
 
-1. Read-only and local (CKP-PRIN-01, 03); no dependency and no build step (CKP-PRIN-05).
+1. Read-only and local (CKP-PRIN-01, 03), except continuing an ended session (plan 017): a POST that `writeRefusal` lets through (same origin, the start token, JSON); no dependency and no build step (CKP-PRIN-05).
 2. One home per rule: a word or a state rule in `shared/vocab.mjs`, a number or time format in `shared/format.mjs` and `shared/time.mjs`, a threshold in `limits.mjs` (or `ANALYTICS`). Never a second copy.
 3. Markup only through `html``…``: every value is escaped unless it is markup itself; attributes in double quotes; a list renders item by item (no `.join('')`, no `+=` of markup; a separator between pieces of markup is `join(list, sep)` from `html.js`). Text stays a plain template string (a sentence, a tooltip line, a label joined with `' · '`): tagging text as `html`` ` and then joining or concatenating it escapes it twice. `raw()` only for a constant of the page.
 4. A view is a pure function of the snapshot and the UI state; it imports `ui/`, `charts/`, `derive.js`, `shared/`, never another view and never `main.js`. Only `main.js` touches the DOM.
