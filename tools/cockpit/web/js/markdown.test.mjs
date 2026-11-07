@@ -36,3 +36,16 @@ test('safety: no raw HTML, no script URL, a file link stays text', T, () => {
   assert.equal(r(''), '');
   assert.equal(r(null), '');
 });
+
+test('review (Critical): an indented "#" line never hangs the page; it is a heading or text', T, () => {
+  for (const s of [' # x', 'a\n  # b', '1. Run:\n\n   # install deps\n   npm i', '    # code-ish', '\t# tab']) {
+    const out = r(s); // a hang fails the per-test timeout
+    assert.ok(out.length > 0, JSON.stringify(s));
+  }
+  assert.match(r('  ## Title'), /<div class="md-h md-h2">Title<\/div>/);
+});
+
+test('review: a fenced block inside a list item stays code, in its item', T, () => {
+  const out = r('1. Install:\n   ```bash\n   npm test\n   ```\n2. Run');
+  assert.match(out, /<ol><li>Install:<pre class="md-code"><code>npm test<\/code><\/pre><\/li><li>Run<\/li><\/ol>/);
+});

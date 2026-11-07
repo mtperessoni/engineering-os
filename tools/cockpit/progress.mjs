@@ -150,7 +150,7 @@ export function taskState({ runs = [], notes = [], tracker = null, sessions = []
   const last = times.length ? Math.max(...times) : NaN;
   let column;
   if (activity.value === 'running') column = 'running';
-  else if (activity.value === 'waiting') column = 'waiting';
+  else if (activity.value === 'waiting' || out.value === 'waiting') column = 'waiting';
   else if (!fin(last) || now - last > PROGRESS.horizonDays * 86400000) column = 'history';
   else column = out.closed ? 'finished' : 'stalled';
   return { activity, outcome: out, last: fin(last) ? new Date(last).toISOString() : null, column };

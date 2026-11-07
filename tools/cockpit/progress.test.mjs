@@ -346,3 +346,9 @@ test('a partial note followed by a session busy on the task reopens it (plan 018
   const ok = taskOutcome({ runs: [], notes: [{ ts: iso(60), result: 'ok' }], sessions: [s], now: NOW });
   assert.equal(ok.value, 'done', 'after an ok note a busy session is housekeeping until it commits or asks');
 });
+
+test('plan 017 review: a task waiting for an answer sits in the waiting column, even when its session is asleep', T, () => {
+  const asleep = ses({ live: true, status: 'idle', status_since: iso(20 * 60), started: iso(21 * 60), last: iso(20 * 60), ask: { kind: 'question', questions: ['Sigo?'], options: [] } });
+  const st = taskState({ runs: [], notes: [{ ts: iso(20 * 60 + 3), result: 'ok' }], sessions: [asleep], now: NOW });
+  assert.deepEqual([st.outcome.value, st.column], ['waiting', 'waiting']);
+});
