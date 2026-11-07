@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { KINDS, checkEntry, append, has, validateRun } from './ledger.mjs';
 
 const T = { timeout: 20000 };
@@ -42,7 +43,8 @@ handoff:
 `;
 
 test('every kind the contract names is defined with its fields', T, () => {
-  assert.deepEqual(Object.keys(KINDS).sort(), ['answer', 'baseline', 'evidence', 'gate', 'learning', 'process', 'review', 'side_effect', 'step'].sort());
+  assert.deepEqual(Object.keys(KINDS).sort(), ['answer', 'artifact', 'baseline', 'evidence', 'gate', 'learning', 'process', 'review', 'side_effect', 'step'].sort());
+  assert.deepEqual(KINDS.artifact.required, ['path', 'sha256']);
   assert.deepEqual(KINDS.side_effect.required, ['action', 'target', 'host_id']);
   assert.deepEqual(KINDS.answer.required, ['sheet', 'item', 'verbatim']);
   assert.deepEqual(KINDS.gate.required, ['id', 'result', 'evidence']);
@@ -394,4 +396,139 @@ test('a deviation step carries its own id E-<step>-dev-<n>: append refuses one w
   append(run, 'step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-dev-1' });
   append(run, 'gate', { id: 'G5', result: 'pass', evidence: 'deviations since the go-ahead: E-S9-dev-1' });
   assert.deepEqual(validateRun(run).filter((e) => /E-S9-dev-1/.test(e)), []);
+});
+
+// Plan 005 slice 3 part B (D7): an artifact line pins a run file's bytes; binaries stay machine-local, their hash here.
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+
+test('checkEntry: an artifact path is relative to the run and stays inside it; sha256 is 64 lower-case hex', T, () => {
+  const h = sha('x');
+  assert.deepEqual(checkEntry('artifact', { path: 'evidence/E-S2-1.png', sha256: h }), []);
+  assert.match(checkEntry('artifact', { path: 'evidence/a.png' }).join(), /missing field sha256/);
+  for (const p of ['../outside.png', 'evidence/../../x', '/abs/x.png', 'C:/x.png', 'evidence\\a.png', '<run>/evidence/a.png', './b.txt', 'evidence//a.png', 'b.txt/', '.', 'NUL', 'evidence/con.txt', 'a\u0000b', 'ledger.jsonl', 'state.yaml']) {
+    assert.match(checkEntry('artifact', { path: p, sha256: h }).join(), /artifact: path/, p);
+  }
+  for (const s of ['abc', h.toUpperCase(), h + '0']) assert.match(checkEntry('artifact', { path: 'a.txt', sha256: s }).join(), /artifact: sha256/, s);
+});
+
+test('append refuses an artifact whose file is missing, not a file, or has other bytes; records a matching one', T, () => {
+  const run = runDir();
+  fs.mkdirSync(path.join(run, 'evidence'));
+  fs.writeFileSync(path.join(run, 'evidence', 'shot.png'), 'png-bytes');
+  assert.throws(() => append(run, 'artifact', { path: 'evidence/none.png', sha256: sha('png-bytes') }), /evidence\/none\.png.*does not exist/);
+  assert.throws(() => append(run, 'artifact', { path: 'evidence', sha256: sha('png-bytes') }), /evidence.*not a file/);
+  assert.throws(() => append(run, 'artifact', { path: 'evidence/shot.png', sha256: sha('other') }), /evidence\/shot\.png.*sha256 differs/);
+  const obj = append(run, 'artifact', { path: 'evidence/shot.png', sha256: sha('png-bytes') });
+  assert.equal(obj.kind, 'artifact');
+  assert.equal(lines(run).length, 1);
+});
+
+test('validateRun reports an artifact whose file was later deleted or changed, by ledger line', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'report.md'), 'v1');
+  fs.writeFileSync(path.join(run, 'trace.zip'), 'zip');
+  append(run, 'artifact', { path: 'report.md', sha256: sha('v1') });
+  append(run, 'artifact', { path: 'trace.zip', sha256: sha('zip') });
+  assert.deepEqual(validateRun(run), []);
+  fs.writeFileSync(path.join(run, 'report.md'), 'v2');
+  fs.rmSync(path.join(run, 'trace.zip'));
+  const errs = validateRun(run);
+  assert.equal(errs.length, 2, errs.join(' | '));
+  assert.match(errs[0], /^ledger\.jsonl:1: artifact report\.md: sha256 differs/);
+  assert.match(errs[1], /^ledger\.jsonl:2: artifact trace\.zip: does not exist/);
+});
+
+test('append computes sha256 when it is left out, and a newer line for the same path replaces the older one', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'report.md'), 'v1');
+  assert.equal(append(run, 'artifact', { path: 'report.md' }).sha256, sha('v1'));
+  fs.writeFileSync(path.join(run, 'report.md'), 'v2');
+  assert.match(validateRun(run).join(), /artifact report\.md: sha256 differs/);
+  append(run, 'artifact', { path: 'report.md' }); // the correcting line
+  assert.deepEqual(validateRun(run), []);
+});
+
+test('a local (machine-local, git-ignored) artifact may be absent on this machine, never different', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'shot.png'), 'png');
+  append(run, 'artifact', { path: 'shot.png', local: true });
+  fs.rmSync(path.join(run, 'shot.png'));
+  assert.deepEqual(validateRun(run), [], 'absent on another machine is not an error');
+  fs.writeFileSync(path.join(run, 'shot.png'), 'other');
+  assert.match(validateRun(run).join(), /artifact shot\.png: sha256 differs/);
+  assert.match(checkEntry('artifact', { path: 'a.png', sha256: sha('x'), local: 'yes' }).join(), /artifact: local must be true or false/);
+});
+
+test('a passing gate may cite a local artifact that is absent on this machine; a non-local cited file must exist', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.mkdirSync(path.join(run, 'evidence'));
+  fs.writeFileSync(path.join(run, 'evidence', 'shot.png'), 'png');
+  fs.writeFileSync(path.join(run, 'evidence', 'notes.md'), 'n');
+  append(run, 'artifact', { path: 'evidence/shot.png', local: true });
+  append(run, 'evidence', { id: 'E-S2', claim: 'red', status: 'confirmed', artifact: 'evidence/shot.png' });
+  append(run, 'gate', { id: 'G-REPRO', result: 'pass', evidence: 'evidence/shot.png E-S2, evidence/notes.md' });
+  assert.deepEqual(validateRun(run), []);
+  fs.rmSync(path.join(run, 'evidence', 'shot.png'));
+  fs.rmSync(path.join(run, 'evidence', 'notes.md'));
+  const errs = validateRun(run);
+  assert.equal(errs.length, 1, errs.join(' | '));
+  assert.match(errs[0], /gate G-REPRO passes citing evidence\/notes\.md, which does not exist/);
+});
+
+test('local: true is only for the binary extensions the Vault ignore template lists', T, () => {
+  assert.deepEqual(checkEntry('artifact', { path: 'evidence/a.png', sha256: sha('x'), local: true }), []);
+  assert.deepEqual(checkEntry('artifact', { path: 'evidence/t.trace', sha256: sha('x'), local: true }), []);
+  assert.match(checkEntry('artifact', { path: 'report.md', sha256: sha('x'), local: true }).join(), /artifact: local: true is only for files the Vault ignores \(\.png/);
+  assert.deepEqual(checkEntry('artifact', { path: 'report.md', sha256: sha('x'), local: false }), []);
+});
+
+test('ledger.jsonl and state.yaml cannot be pinned through a link either', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'ledger.jsonl'), '');
+  fs.mkdirSync(path.join(run, 'evidence'));
+  fs.symlinkSync(run, path.join(run, 'evidence', 'j'), 'junction');
+  assert.throws(() => append(run, 'artifact', { path: 'evidence/j/ledger.jsonl' }), /changes during the run/);
+  assert.throws(() => append(run, 'artifact', { path: 'evidence/j/state.yaml' }), /changes during the run/);
+  assert.match(checkEntry('artifact', { path: 'Ledger.jsonl', sha256: sha('x') }).join(), /changes during the run/);
+  assert.match(checkEntry('artifact', { path: 'STATE.YAML', sha256: sha('x') }).join(), /changes during the run/);
+  // Another spelling of the same file through the link: refused by file identity, whatever the file system's case rule.
+  if (fs.existsSync(path.join(run, 'evidence', 'j', 'State.yaml'))) assert.throws(() => append(run, 'artifact', { path: 'evidence/j/State.yaml' }), /changes during the run/);
+});
+
+test('local: true matches the template extension case-sensitively, as git does by default', T, () => {
+  assert.match(checkEntry('artifact', { path: 'evidence/S.PNG', sha256: sha('x'), local: true }).join(), /local: true is only for files the Vault ignores/);
+});
+
+test('an artifact reached through a link that leaves the run is refused', T, () => {
+  const run = runDir();
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-outside-')); made.push(outside);
+  fs.writeFileSync(path.join(outside, 'secret.txt'), 's');
+  fs.symlinkSync(outside, path.join(run, 'evidence'), 'junction');
+  assert.throws(() => append(run, 'artifact', { path: 'evidence/secret.txt' }), /evidence\/secret\.txt: leaves the run/);
+});
+
+test('an unreadable artifact fails its own ledger line, never the whole validate', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'a.txt'), 'a');
+  append(run, 'artifact', { path: 'a.txt' });
+  fs.rmSync(path.join(run, 'a.txt'));
+  fs.mkdirSync(path.join(run, 'a.txt')); // a folder where the file was
+  const errs = validateRun(run);
+  assert.equal(errs.length, 1, errs.join(' | '));
+  assert.match(errs[0], /^ledger\.jsonl:1: artifact a\.txt: not a file/);
+});
+
+test('validate skips the file check of an artifact line whose fields are already wrong (reported once)', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'ledger.jsonl'), JSON.stringify({ ts: '2026-11-06T10:00:00Z', kind: 'artifact', path: '../x', sha256: sha('x') }) + '\n');
+  const errs = validateRun(run);
+  assert.equal(errs.length, 1, errs.join(' | '));
+  assert.match(errs[0], /artifact: path/);
 });

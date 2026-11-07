@@ -4,11 +4,15 @@
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
 //                                                                  no passing gate cites a run file that does not exist
-//                                                                  or is empty, or an evidence id no evidence or gate line has
+//                                                                  or is empty, or an evidence id no evidence or gate line has;
+//                                                                  every artifact file exists with its recorded sha256
+//                                                                  (a `local: true` binary may be absent on this machine)
+// `append <run> artifact` refuses a path outside the run, a missing file or a sha256 that does not match the bytes.
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
 
 const LEDGER = 'ledger.jsonl';
@@ -30,7 +34,70 @@ export const KINDS = {
   review: { required: ['round', 'critical', 'high', 'medium', 'low', 'result'], types: { round: NUM, critical: NUM, high: NUM, medium: NUM, low: NUM, result: STR } },
   baseline: { required: ['repo', 'sha', 'file', 'failing', 'status'], types: { repo: STR, sha: STR, file: STR, failing: LIST, status: STR }, enums: { status: ['running', 'done'] } },
   learning: { required: ['candidate', 'destination'], types: { candidate: STR, destination: STR } },
+  // A run file's bytes, pinned (plan 005 D7): binaries stay machine-local and git-ignored, the hash proves which bytes.
+  // `local: true` marks a machine-local file (a git-ignored binary): absent on another machine is not an error.
+  // The newest line of a path replaces the older ones, so a file pinned too early is corrected by pinning it again.
+  artifact: { required: ['path', 'sha256'], types: { path: STR, sha256: STR } },
 };
+
+const SHA256 = /^[0-9a-f]{64}$/;
+const MUTABLE = ['ledger.jsonl', 'state.yaml']; // rewritten or appended during the run, so never pinned
+
+// `local: true` is allowed only for the run binaries the Vault ignores; the list is read from the Vault's ignore
+// template (its `runs/**/*.<ext>` lines), never copied. An unreadable template allows none (fail closed).
+const IGNORE_TEMPLATE = path.resolve(import.meta.dirname, '..', 'vault', 'templates', 'gitignore');
+const LOCAL_EXT = (() => {
+  try { return [...fs.readFileSync(IGNORE_TEMPLATE, 'utf8').matchAll(/^runs\/\*\*\/\*\.([A-Za-z0-9]+)\s*$/gm)].map((m) => m[1]); } catch { return []; }
+})();
+const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
+
+/** Field errors of an artifact path: one spelling per file, relative to the run, forward slashes, never leaving it. */
+function artifactPathErrors(p) {
+  if (typeof p !== 'string' || !p.trim()) return [];
+  const segs = p.split('/');
+  if (/[\\:<>\0]/.test(p) || path.posix.isAbsolute(p) || segs.some((s) => s === '' || s === '.' || s === '..' || DEVICE.test(s))) {
+    return [`artifact: path must be relative to the run, with forward slashes and no empty, ., .. or device-name segment, got ${JSON.stringify(p)}`];
+  }
+  if (MUTABLE.includes(p.toLowerCase())) return [`artifact: path ${p} changes during the run and cannot be pinned`];
+  return [];
+}
+
+/** sha256 of a file, read in 1 MiB chunks so a large binary never sits in memory whole. */
+function sha256File(f) {
+  const h = createHash('sha256');
+  const buf = Buffer.alloc(1 << 20);
+  const fd = fs.openSync(f, 'r');
+  try { let n; while ((n = fs.readSync(fd, buf, 0, buf.length, null)) > 0) h.update(n === buf.length ? buf : buf.subarray(0, n)); } finally { fs.closeSync(fd); }
+  return h.digest('hex');
+}
+
+/** The file of an artifact path, or an error: it exists, is a file, and its real path stays inside the run. */
+function artifactFile(run, p) {
+  const f = path.join(run, ...p.split('/'));
+  if (!fs.existsSync(f)) return { missing: true, err: `artifact ${p}: does not exist under the run` };
+  const root = fs.realpathSync(run);
+  const real = fs.realpathSync(f);
+  if (real !== root && !real.startsWith(root + path.sep)) return { err: `artifact ${p}: leaves the run through a link` };
+  // Same file, any spelling or link: compared by identity (device and inode), not by path text.
+  const id = (x) => { const s = fs.statSync(x, { bigint: true }); return `${s.dev}:${s.ino}`; };
+  for (const m of MUTABLE) {
+    const mf = path.join(root, m);
+    if (fs.existsSync(mf) && id(mf) === id(real)) return { err: `artifact ${p}: is ${m}, which changes during the run and cannot be pinned` };
+  }
+  if (!fs.statSync(f).isFile()) return { err: `artifact ${p}: not a file` };
+  return { file: f };
+}
+
+/** File errors of an artifact entry against the run; a local file absent on this machine is not one. */
+function artifactFileErrors(run, entry) {
+  try {
+    const a = artifactFile(run, entry.path);
+    if (a.missing && entry.local === true) return [];
+    if (a.err) return [a.err];
+    const got = sha256File(a.file);
+    return got === entry.sha256 ? [] : [`artifact ${entry.path}: sha256 differs (file has ${got})`];
+  } catch (e) { return [`artifact ${entry.path}: cannot be read (${e.code ?? e.message})`]; }
+}
 
 // A repository can see several commits, pushes and PRs in one run (fix rounds, plan-B slices), so their target carries
 // a key that `has` can tell apart (run contract §4). Other actions keep `<repo key>#<pr>/<thread or comment id>`.
@@ -137,12 +204,16 @@ function gateHonestyErrors(run, entries) {
   const newest = new Map();
   for (const e of entries) if (e.kind === 'gate') newest.set(e.id, e); // a later fail or corrected pass supersedes
   const ids = entries.filter((e) => (e.kind === 'evidence' || e.kind === 'step') && typeof e.id === 'string').map((e) => e.id);
+  // A local artifact (machine-local binary, plan 005 D7) may be absent on this machine; its newest line vouches for it.
+  const newestArtifact = new Map();
+  for (const e of entries) if (e.kind === 'artifact' && typeof e.path === 'string') newestArtifact.set(e.path, e);
+  const localAbsentOk = (f) => newestArtifact.get(f)?.local === true;
   const gates = new Set(entries.filter((e) => e.kind === 'gate' && typeof e.id === 'string').map((e) => `E-${e.id}`));
   for (const e of newest.values()) {
     if (e.result !== 'pass' || typeof e.evidence !== 'string') continue;
     for (const f of citedRunFiles(e.evidence)) {
       const p = path.join(run, f);
-      if (!fs.existsSync(p)) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which does not exist under the run; write it or record the gate as fail`);
+      if (!fs.existsSync(p)) { if (!localAbsentOk(f)) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which does not exist under the run; write it or record the gate as fail`); }
       else if (fs.statSync(p).isFile() && fs.statSync(p).size === 0) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which is empty; write its content or record the gate as fail`);
     }
     for (const id of citedEvidenceIds(e.evidence)) {
@@ -182,6 +253,14 @@ export function checkEntry(kind, entry) {
     const key = TARGET_KEYS.find((k) => k.actions.includes(entry.action.toLowerCase()));
     if (key && !key.re.test(entry.target)) errs.push(`side_effect: ${entry.action} target must be ${key.form} (run contract §4), got ${entry.target}`);
   }
+  if (kind === 'artifact') {
+    errs.push(...artifactPathErrors(entry.path));
+    if (typeof entry.sha256 === 'string' && !SHA256.test(entry.sha256)) errs.push('artifact: sha256 must be 64 lower-case hex characters');
+    if (Object.hasOwn(entry, 'local') && typeof entry.local !== 'boolean') errs.push('artifact: local must be true or false');
+    else if (entry.local === true && typeof entry.path === 'string' && !LOCAL_EXT.includes(path.posix.extname(entry.path).slice(1))) { // case-sensitive, as git matches
+      errs.push(`artifact: local: true is only for files the Vault ignores (${LOCAL_EXT.map((e) => `.${e}`).join(', ') || `none: ${IGNORE_TEMPLATE} unreadable`}), got ${entry.path}`);
+    }
+  }
   if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) errs.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
   if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it (run contract §4a) before appending`);
   return errs;
@@ -215,7 +294,18 @@ function requireRun(run) {
 /** Append one entry; returns the written object. Throws on a refused entry or an unsafe ledger. */
 export function append(run, kind, entry) {
   requireRun(run);
+  // An artifact without sha256 gets the file's own hash; the file must be there and inside the run first.
+  if (kind === 'artifact' && entry && typeof entry === 'object' && !Object.hasOwn(entry, 'sha256') && typeof entry.path === 'string' && !artifactPathErrors(entry.path).length) {
+    let a;
+    try { a = artifactFile(run, entry.path); if (!a.err) entry = { ...entry, sha256: sha256File(a.file) }; } catch (e) { a = { err: `artifact ${entry.path}: cannot be read (${e.code ?? e.message})` }; }
+    if (a.err) throw new Error(a.err);
+  }
   const errs = checkEntry(kind, entry);
+  if (!errs.length && kind === 'artifact') {
+    let a;
+    try { a = artifactFile(run, entry.path); } catch (e) { a = { err: `artifact ${entry.path}: cannot be read (${e.code ?? e.message})` }; }
+    errs.push(...(a.err ? [a.err] : artifactFileErrors(run, { ...entry, local: false })));
+  }
   if (errs.length) throw new Error(errs.join('; '));
   const file = path.join(run, LEDGER);
   if (fs.existsSync(file)) {
@@ -279,6 +369,14 @@ export function validateRun(run) {
   const ledger = readLedger(run);
   errs.push(...ledger.errors);
   errs.push(...gateHonestyErrors(run, ledger.entries));
+  // A pinned file deleted or changed after its artifact line (plan 005 D7); only the newest line of each path counts.
+  const pinned = new Map();
+  for (const e of ledger.entries) if (e.kind === 'artifact' && typeof e.path === 'string') pinned.set(e.path, e);
+  for (const e of pinned.values()) {
+    const { line, ts, kind, ...fields } = e;
+    if (checkEntry('artifact', fields).length) continue; // the field errors are already reported
+    for (const err of artifactFileErrors(run, fields)) errs.push(`${LEDGER}:${line}: ${err}`);
+  }
   // Finish closes the run (run contract §5): an open run after G-LEARN would be resumed instead of starting r<N+1>.
   if (state && STATUS.includes(state.status)) {
     const closed = CLOSED.includes(state.status);

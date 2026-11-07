@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { auditRuns } from './audit.mjs';
 
 const T = { timeout: 20000 };
@@ -193,6 +194,29 @@ test('stray files and malformed ledger lines do not stop the audit; an unreadabl
   assert.ok(byRun(res, 'p/2026-11-06-bug-resolution-x-1-r1').problems.some((p) => /^validate: /.test(p)));
   const b = byRun(res, 'p/2026-11-06-bug-resolution-y-1-r1');
   assert.ok(b.problems.some((p) => /unreadable/.test(p) && p.includes('ledger.jsonl')), b.problems.join(' | '));
+});
+
+test('a local artifact absent on this machine is a note, not a problem', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { ledger: [L('artifact', { path: 'evidence/shot.png', sha256: createHash('sha256').update('png').digest('hex'), local: true })] });
+  const run = byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.deepEqual(run.problems, []);
+  assert.deepEqual(run.notes, ['artifact evidence/shot.png is local and not on this machine']);
+});
+
+test('an artifact whose file was deleted or changed after its ledger line is a problem (through validate)', T, () => {
+  const r = root();
+  const hash = createHash('sha256').update('png').digest('hex');
+  const run = makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { ledger: [L('artifact', { path: 'evidence/shot.png', sha256: hash })] });
+  fs.mkdirSync(path.join(run, 'evidence'));
+  fs.writeFileSync(path.join(run, 'evidence', 'shot.png'), 'png');
+  assert.deepEqual(byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1').problems, []);
+  fs.writeFileSync(path.join(run, 'evidence', 'shot.png'), 'other');
+  const run2 = byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.ok(run2.problems.some((p) => /^validate: .*artifact evidence\/shot\.png: sha256 differs/.test(p)), run2.problems.join(' | '));
+  fs.rmSync(path.join(run, 'evidence', 'shot.png'));
+  const run3 = byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.ok(run3.problems.some((p) => /^validate: .*artifact evidence\/shot\.png: does not exist/.test(p)), run3.problems.join(' | '));
 });
 
 test('CLI: exit 0 when clean, 1 with a problem, 2 on a usage error; --json prints the result', T, () => {
