@@ -16,10 +16,12 @@ Each finding (`F<n>`), question (`Q<n>`), adjacent observation (`A<n>`) and drop
 
 ## The run folder
 
-The folder RUN-LIFE-06 defines, for the subject REV-S0-02 names. Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
+The folder RUN-LIFE-06 defines, for the subject REV-S0-02 names, laid out as [run-artifacts](../_shared/run-artifacts.md) says (core files, role folders, `work/`). Its `intake.md` is the PR as read. What this playbook adds (RUN-ART-11):
 
 | File | Holds | Written at |
 |---|---|---|
+| `sheets/review.md`, `sheets/message-G3.1.md` | the sheet and its summary | P3 |
+| `ship/C<n>.md`, `ship/summary.md`, `ship/verdict.md`, `ship/withdraw.md`, `ship/ticket-comment.md` | every body, render-checked | P3 |
 | `evidence/review-state.json` | every thread: ID, location, state, automated or not, written by the author or not; no names | P1 |
 | `evidence/drift.txt` | the merge-tree run against the base | P1 |
 | `evidence/` diff, log, `integrity.txt` | the local diff and its completeness check | P1 |
@@ -27,8 +29,6 @@ The folder RUN-LIFE-06 defines, for the subject REV-S0-02 names. Besides the fil
 | `evidence/F<n>.txt` | the quoted lines of each finding, redacted | P2 |
 | `subagents/refuter-brief.md`, `subagents/refuter-report.txt` | the fresh refuter's brief and answer | P3 |
 | `subagents/reader-brief.md` | a parallel reader's brief, when asked | P1, P2 |
-| `review-sheet.md`, `message-G3.1.md` | the sheet and its summary | P3 |
-| `ship/C<n>.md`, `ship/summary.md`, `ship/verdict.md`, `ship/ticket-comment.md` | every body, render-checked | P3 |
 
 ## In the repositories
 

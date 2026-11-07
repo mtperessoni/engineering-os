@@ -19,14 +19,14 @@
 
 ## The run folder
 
-The folder RUN-LIFE-06 defines, for the subject DOC-RT-04 names. Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
+The folder RUN-LIFE-06 defines, for the subject DOC-RT-04 names, laid out as [run-artifacts](../_shared/run-artifacts.md) says (core files, role folders, `work/`). Its `intake.md` is the scope as read. What this playbook adds (RUN-ART-11):
 
 | File | Holds | Written at |
 |---|---|---|
+| `sheets/findings.md` | the sheet, as printed | P3 |
 | `evidence/p1.jsonl`, `evidence/p1-command.txt` | the checker's findings and the exact command | P1 |
-| `evidence/judgment.jsonl` | one line per judgment failure, or "clean", in the checker's shape | P2 |
-| `findings-sheet.md` | the sheet and its answers | P3 |
-| `approved-files.txt`, `evidence/p4-dirty-before.txt` | the files the answers allow; HEAD and paths dirty before the fixes | P4 |
+| `evidence/judgment.jsonl` | one line per judgment failure, or "clean", in the checker's shape (RUN-ART-09) | P2 |
+| `evidence/p4-dirty-before.txt` | HEAD and paths dirty before the fixes | P4 |
 | `evidence/p5.jsonl` | the recheck | P5 |
 | `evidence/p4-changed.txt` and the files-check output | what changed, checked against the answers | Finish |
 
