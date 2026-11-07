@@ -119,18 +119,20 @@ Waves:
 | 2026-11-07 | 3 part B review | round 1: 0 Critical, 2 High, 3 Medium, 4 Low. Fixed test-first: the newest line of a path counts, so pinning again corrects; `local: true` for a machine-local binary, absent there without an error, a note in the audit; `ledger.jsonl` and `state.yaml` refused; the real path must stay inside the run; the hash read in 1 MiB chunks, a read error on its own line; the contract row's indentation; path aliases refused; `append` computes `sha256` when left out |
 | 2026-11-07 | 3 part B review | round 2: 8 of 9 fixed; round-1 High #2 partly (gate honesty still demanded an absent local binary), 1 new Medium (`local: true` on any file), 3 Lows. Fixed test-first: gate honesty accepts an absent file whose newest artifact line is local; `local: true` only for the extensions in `tools/vault/templates/gitignore` (read, not copied; none when unreadable); the mutable-file refusal through a link; the auto-hash read errors; two comments |
 | 2026-11-07 | 3 part B review | round 3: no High left; 1 new Medium (case spellings of `ledger.jsonl` and `state.yaml` passed) and 2 Lows, fixed test-first: the refusal compares file identity (device and inode) and the lower-cased path; the extension check is case-sensitive, as git matches; the last unwrapped read. review: 3/5, 0 Critical or High open. run-state 57/57, tools suite 298/298; `check.mjs` on playbooks/ 0 errors (the 20 warnings as before; the row adds about 90 tokens to the S0 load); term scan 0 hits. Case aliasing of other paths stays a known Low |
+| 2026-11-07 | 8 follow-up | Plan 004 closed and handed over `tools/install-skill.test.mjs`. The owner's answers: fix the 300-line test now; next wave in a fresh session; 006 slices 2–3 before slice 4. The test's cap becomes the spec's 500 lines (LC-03), and playbook-references says so. `install-skill.test.mjs` 17/17 |
 
 ## 6. Handoff
 
-- **Done:** slices 0, 2, the docs part of 7 (`2c93eee`), slice 3 (part A `cfc292f`; part B uncommitted until the owner says so), and slice 8 (`ad71a8b`).
+- **Done:** slices 0, 2, the docs part of 7 (`2c93eee`), slice 3 (part A `cfc292f`, part B `78a38c9`), and slice 8 (`ad71a8b`, with its 300-line test follow-up).
 - **Left:** slices 1, 4 to 6; the playbooks part of 7; the third F14 term, "workflow" (three senses, not yet disambiguated).
-- **Next step:** slices 1, 4, 5, 6 and the playbooks part of 7 wait for plan 004 to close. No playbook writes `artifact` lines yet: adding them to the steps that capture screenshots and traces belongs to slice 1 or 6.
+- **Next step:** plan 004 is closed (`350e815`, engineering-os-3d, 2026-11-07). The owner chose (2026-11-07): the next wave runs in a **fresh session** from this section ([R-CTX-01]), slice 1 first, then 4, 6, 5 and the playbooks part of 7, each with its own sheet; **plan 006's slices 2–3 run before slice 4**, and slice 4 rebases on 006's commit (006 D3). Slice 4 keeps every pointer to `checks.mjs labels`, the single label check that run contract §7 and each playbook's sheet gate and final-message step name (engineering-os-3d's request). No playbook writes `artifact` lines yet: adding them to the steps that capture screenshots and traces belongs to slice 1 or 6.
 - **Open decisions:**
   - the hooks sheet (D4);
   - ADR-0013: option A, B or C.
 - **Known issues reported, not fixed here ([R-SCOPE-03]):**
   - fixed by slice 8: `check.mjs` failed a SKILL.md over 300 lines while LC-03 warned at 500;
-  - after 004 closes: `tools/install-skill.test.mjs:146` still fails a SKILL.md over 300 lines (a second, line-based limit); `playbooks/doc-audit/references/example-findings-sheet.md:21` still says the S0 cap is 400 lines;
+  - fixed after 004 closed (the owner's yes, 2026-11-07): `tools/install-skill.test.mjs` held SKILL.md to 300 lines; it now holds the spec's 500 (LC-03), and the token budgets warn through `check.mjs`;
+  - for slice 1: `playbooks/doc-audit/references/example-findings-sheet.md:21` still says the S0 cap is 400 lines;
   - over budget (warnings): the five playbooks' bodies and S0 loads (slices 1 and 4 now have the split rule to follow); `docs/architecture/stores-and-layout.md`, `docs/roadmap/INDEX.md` and `docs/roadmap/phase-0-walking-skeleton.md` over 5,000 tokens, `docs/designs/bug-resolution/README.md` over 300 lines; `docs/brief/requirements.md` has no contents section because it is frozen;
   - `--staged` reads working-tree content (rules/index.md);
   - `audit.mjs` Lows from review round 2: a `ledger.jsonl` folder skips the state's validate errors; a dangling link under `runs/<id>/` is skipped silently; an unreadable project folder aborts with exit 2, untested;

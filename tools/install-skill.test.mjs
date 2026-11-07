@@ -143,7 +143,8 @@ test('the real Core playbook has no harness keys, a closed frontmatter and cites
   const keys = frontmatterKeys(text);
   for (const k of HARNESS_KEYS) assert.ok(!keys.includes(k), `harness key ${k}`);
   assert.deepEqual(keys.slice(0, 2), ['name', 'description']);
-  assert.ok(text.split('\n').length <= 300, 'at most 300 lines; details go to references/');
+  // LC-03: the spec's 500-line limit; the token budgets of context-loading §1 warn through check.mjs skill-size and s0-load.
+  assert.ok(text.split('\n').length <= 500, 'at most 500 lines (LC-03); details go to references/ or phases/');
   for (const id of ['R-SCOPE-01', 'R-OUT-01', 'R-TEST-01', 'R-REV-01', 'R-PROG-01', 'R-OPS-01', 'R-LEARN-01']) assert.match(text, new RegExp(id));
   const target = tmp();
   assert.equal(run(CORE_SRC, target).status, 0);
