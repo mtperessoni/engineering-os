@@ -1,5 +1,7 @@
 # P1 Reproduce first (steps 7 to 11; G-PRE, G1, G-REPRO)
 
+Read when P1 starts, at step 7, and not before.
+
 A test that fails at the base for the reported reason turns every later claim into something that can be checked, and it becomes the regression test the fix must turn green. Causes are not named in this phase: a test written to confirm a suspected cause tends to test the suspicion, not the symptom.
 
 Steps 7 and 8 run in the main thread. Steps 9 to 14 run in one investigation subagent (below), because the reproduction loop and the discriminating checks read the most output of the run: in the main thread every line of it is read again on every later call. The main thread records the gates from the subagent's files.

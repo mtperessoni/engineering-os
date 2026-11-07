@@ -21,17 +21,17 @@ One reported defect, from the ticket to a reviewed fix the owner ships. The orde
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | `references/phases/p0-start.md` (start), `shared/run-contract.md §1` (start), `shared/run-contract.md`, `shared/estimating.md` |
-| P1 Reproduce first | the pre-flight of owner inputs; a test in the `repro` folder that fails at the base for the reported reason, written by the investigation subagent | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `shared/sheets.md`, `references/messages.md`, `assets/investigate-brief.md` |
+| P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md §1` (start), `shared/run-contract.md`, `shared/estimating.md` |
+| P1 Reproduce first | the pre-flight of owner inputs; a test in the `repro` folder that fails at the base for the reported reason, written by the investigation subagent | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `shared/sheets.md`, `references/messages.md`, `assets/investigate-brief.md` |
 | P2 Diagnose | candidates from the red test's evidence, discriminating checks, attribution (same subagent) | G-HANDOFF human, only when another team owns the cause | none: the main thread reads the subagent's report and records |
-| P3 Map the fixes | the go-ahead sheet: cause, callers and risks, fix options, files, the regression test, estimate | G2 human (autonomous mode: the standing answer, when its conditions hold) | `references/phases/p3-go-ahead.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1` |
-| P4 Fix | the reproduction promoted to a regression test, red then green; the smallest change; related checks | none | `references/phases/p4-fix.md`, `shared/workspace.md` |
-| P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence | review N/5 | `references/phases/p5-review.md`, `shared/review-brief.md` |
-| P6 Final verification | after the last review fix: every check green at HEAD | G4 evidence | `references/phases/p6-verify.md`, `shared/ac-verify.md` |
-| P7 Ship | the ship sheet and the outward items the owner answers | G5 human | `references/phases/p7-ship.md`, `assets/ship.md`, `assets/ticket-comment.md`, `shared/outward.md` |
-| Finish | cleanup, report, lessons, closed state | G-DOD, G-LEARN | `references/phases/finish.md`, `shared/dod.md`, `assets/closing.md` |
+| P3 Map the fixes | the go-ahead sheet: cause, callers and risks, fix options, files, the regression test, estimate | G2 human (autonomous mode: the standing answer, when its conditions hold) | read at entry: `references/phases/p3-go-ahead.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1` |
+| P4 Fix | the reproduction promoted to a regression test, red then green; the smallest change; related checks | none | read at entry: `references/phases/p4-fix.md`, `shared/workspace.md` |
+| P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
+| P6 Final verification | after the last review fix: every check green at HEAD | G4 evidence | read at entry: `references/phases/p6-verify.md`, `shared/ac-verify.md` |
+| P7 Ship | the ship sheet and the outward items the owner answers | G5 human | read at entry: `references/phases/p7-ship.md`, `assets/ship.md`, `assets/ticket-comment.md`, `shared/outward.md` |
+| Finish | cleanup, report, lessons, closed state | G-DOD, G-LEARN | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/closing.md` |
 
-The owner decides at every human gate, and nothing skips one; in autonomous mode the owner's request answers G2, and only when its conditions hold (`references/autonomous.md`). Before G2 nothing tracked changes in any repository ([R-SCOPE-01]): the reproduction test is an untracked or ignored file of a detached tree. Every outward action waits for its own answer ([R-OUT-01]). Rules are cited by ID, never restated.
+The owner decides at every human gate, and nothing skips one; in autonomous mode the owner's request answers G2, and only when its conditions hold (read `references/autonomous.md` at step 6 when the request asks for it). Before G2 nothing tracked changes in any repository ([R-SCOPE-01]): the reproduction test is an untracked or ignored file of a detached tree. Every outward action waits for its own answer ([R-OUT-01]). Rules are cited by ID, never restated.
 
 "Contract §n" is a section of `shared/run-contract.md`. Every bare path (`intake.md`, `evidence/`, `sheets/go-ahead.md`, `work/`, ...) is under `<run>`, laid out as contract §4 (Layout) says. Step IDs in the ledger are `S<n>` with the numbers below; evidence IDs follow contract §4 (`E-S8`, `E-S13-2`, `E-G1`). A step that writes a record (a file under `evidence/`, `intake.md`, `work/context-map.md`) appends its `evidence` line `E-S<n>` with it; the templates cite only those IDs and gate IDs. A gate ID cited as `E-G<id>` names that gate's own line (contract §5), and the gate line's `evidence` field names the records it rests on, never its own ID. A cited evidence file holds the output the claim rests on (the fetch, the search, the command and its result): an empty file is no evidence. Every worktree this run makes (steps 9, 14, 16, 19) gets, at once, its `step` line saying `made: this run` (contract §2a step 4) and its `evidence` line with the path and SHA (`E-S9-1`, `E-S16-1`, ...), so Finish knows what it may remove; a worktree the subagent made gets them when it returns.
 
@@ -66,7 +66,7 @@ Every call re-reads the whole context, so a call that only records costs as much
 
 ## P1 Reproduce first (G1, or G-REPRO)
 
-Read `references/phases/p1-reproduce.md` at step 7. Steps 7 and 8 run here; steps 9 to 14 run in one investigation subagent briefed from `assets/investigate-brief.md`.
+Read `references/phases/p1-reproduce.md` at step 7. Steps 7 and 8 run here; steps 9 to 14 run in one investigation subagent briefed from `assets/investigate-brief.md`, which reads `references/reproduction.md` at step 9, `references/evidence-records.md` at step 10 and `references/diagnosis.md` at step 12.
 
 7. **Context map** in `work/context-map.md`.
 8. **Environment and pre-flight** in `evidence/E-S8.md` and `evidence/E-S8-preflight.md` (G-PRE).
@@ -76,7 +76,7 @@ Read `references/phases/p1-reproduce.md` at step 7. Steps 7 and 8 run here; step
 
 ## P2 Diagnose
 
-Steps in `references/phases/p2-diagnose.md`, run by the same subagent.
+Read `references/phases/p2-diagnose.md` when step 12 starts; its steps run in the same subagent.
 
 12. **Candidate causes** in `work/diagnosis/hypotheses.md`.
 13. **Discriminating checks** in rounds.
@@ -84,11 +84,11 @@ Steps in `references/phases/p2-diagnose.md`, run by the same subagent.
 
 ## P3 Map the fixes (G2)
 
-15. **Go-ahead sheet**, callers and risks first (`references/phases/p3-go-ahead.md`).
+15. **Go-ahead sheet**, callers and risks first (`references/phases/p3-go-ahead.md`; read `references/example-go-ahead.md` only when a template line is unclear).
 
 ## P4 Fix
 
-Steps in `references/phases/p4-fix.md`.
+Read `references/phases/p4-fix.md` when step 16 starts.
 
 16. **Fix branch**, approved files and the baseline.
 17. **Regression test, then the fix**.
@@ -104,7 +104,7 @@ Steps in `references/phases/p4-fix.md`.
 
 ## P7 Ship (G5)
 
-Steps in `references/phases/p7-ship.md`.
+Read `references/phases/p7-ship.md` when step 21 starts.
 
 21. **Ship sheet**.
 22. **Outward actions**, each on its own answer.
