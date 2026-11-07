@@ -1,5 +1,7 @@
 # Engineering OS manifest (slice 0.1a). Budgets are C0 (governance); the Vault path is this machine's.
 version: 0
+# Deprecated (plan 002 D7): the Vault folder lives in git-ignored local/vault.path or $EOS_VAULT. which-lite
+# falls back to this key with a warning line; other tools still read it until they move to tools/lib/locate.mjs.
 vault_path: "C:/Projects/eos-vault"
 budgets:
   always_loaded: 6000
