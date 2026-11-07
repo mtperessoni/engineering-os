@@ -12,6 +12,7 @@ Load this when you change anything under `tools/cockpit/`. What the cockpit must
 | `progress.mjs` | a task's state, milestones and story (plan 013) | nothing |
 | `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`) | files, read-only |
 | `shared/time.mjs`, `format.mjs`, `vocab.mjs` | helpers and words used by both the server and the page | nothing |
+| `shared/orchestrate.mjs` | open sessions by topic: each one's light (question, decision, report, busy, seen, dormant, ended), the order, the counts (plan 016) | nothing |
 | `web/index.html`, `app.css`, `app.js` | the page (until plan 014 slices 2 and 3 split them into `web/js/` and `web/css/`) | the DOM |
 | `web/js/html.js` | `html```: markup that escapes every value by default | nothing |
 
