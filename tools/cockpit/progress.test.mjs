@@ -16,7 +16,7 @@ function ses(o = {}) {
     project: 'a', subject: o.subject ?? 'ABC-1', relation: o.relation ?? 'worked',
     started: o.started ?? iso(120), ended: o.live ? null : (o.ended ?? iso(60)), last: o.last ?? iso(60),
     active_min: 30, checks: o.checks ?? [], commits: o.commits ?? [], pushes: o.pushes ?? 0, prs: o.prs ?? 0,
-    skills: o.skills ?? [], agents: o.agents ?? [], tracker: o.tracker ?? {},
+    skills: o.skills ?? [], agents: o.agents ?? [], tracker: o.tracker ?? {}, ask: o.ask ?? null, asking: o.asking ?? [],
   };
 }
 const run = (o = {}) => ({ id: 'a/ABC-1/r1', playbook: 'bug-resolution', status: 'active', started: iso(300), updated: iso(30), legacy: false, waiting: null, events: [], ...o });
@@ -309,4 +309,40 @@ test('alerts: quality ones leave the list, resource ones stay, a closed task or 
   assert.deepEqual(r.alerts.map((a) => `${a.id} ${a.subject}`), ['ALR-WORKTREE ABC-2', 'ALR-RED ABC-3', 'ALR-RED ABC-4']);
   assert.deepEqual(r.quality.map((a) => a.id), ['ALR-FRICTION']);
   assert.deepEqual(r.resolved.map((a) => [a.id, a.subject, a.resolved_by]), [['ALR-RED', 'ABC-1', 'a later green check'], ['ALR-AGENT', 'ABC-2', 'the task closed']]);
+});
+
+// --- owner 2026-11-07: "Done is when it implemented everything and asks me nothing" ----------------------------------
+
+test('waiting: an ok note followed by a live session that asks the owner is waiting for an answer, not done', T, () => {
+  const asks = (kind, o = {}) => ses({ live: true, status: 'idle', status_since: iso(5), started: iso(200), last: iso(5), ask: { kind, questions: ['Posso seguir?'], options: [] }, ...o });
+  const by = (s) => taskOutcome({ runs: [], notes: [{ ts: iso(8), result: 'ok' }], sessions: [s], now: NOW });
+  for (const kind of ['question', 'decision']) {
+    const o = by(asks(kind));
+    assert.deepEqual([o.value, o.closed, o.success, o.previous?.value], ['waiting', false, false, 'done'], kind);
+  }
+  assert.equal(by(asks('report', { asking: ['Which one?'] })).value, 'waiting', 'a pending AskUserQuestion asks too');
+  assert.equal(by(asks('report')).value, 'done', 'a plain report after the note closes');
+  assert.equal(by(asks('question', { status: 'busy' })).value, 'done', 'still working: not waiting yet');
+  assert.equal(by(asks('question', { status_since: iso(20), last: iso(20) })).value, 'done', 'asked before the note');
+  const asleep = asks('question', { status_since: iso(20 * 60), last: iso(20 * 60) });
+  assert.equal(taskOutcome({ runs: [], notes: [{ ts: iso(20 * 60 + 3), result: 'ok' }], sessions: [asleep], now: NOW }).value, 'waiting', 'asleep for hours, still waiting');
+  const m = taskMilestones({ sessions: [asks('question')], outcome: by(asks('question')) });
+  assert.equal(m.events.some((e) => e.key === 'closed'), false);
+  assert.equal(taskState({ runs: [], notes: [{ ts: iso(8), result: 'ok' }], sessions: [asks('decision')], now: NOW }).column, 'waiting');
+});
+
+test('review 1 #8: a reopened task whose sessions all ended falls back to what they did', T, () => {
+  const s = ses({ started: iso(400), last: iso(30), ended: iso(30), commits: [commit(300), commit(60)] });
+  const o = taskOutcome({ runs: [], notes: [{ ts: iso(301), result: 'partial' }], sessions: [s], now: NOW });
+  assert.deepEqual([o.value, o.confidence, o.reopened, o.previous.value], ['delivered', 'probable', true, 'partial']);
+  const live = taskOutcome({ runs: [], notes: [{ ts: iso(301), result: 'partial' }], sessions: [{ ...s, live: true, status: 'busy', ended: null }], now: NOW });
+  assert.deepEqual([live.value, live.reopened], ['open', true]);
+});
+
+test('a partial note followed by a session busy on the task reopens it (plan 018 read "closed" while slice 2 ran)', T, () => {
+  const s = ses({ live: true, status: 'busy', status_since: iso(10), started: iso(200), last: iso(1), commits: [commit(100)] });
+  const o = taskOutcome({ runs: [], notes: [{ ts: iso(60), result: 'partial' }], sessions: [s], now: NOW });
+  assert.deepEqual([o.value, o.reopened], ['open', true]);
+  const ok = taskOutcome({ runs: [], notes: [{ ts: iso(60), result: 'ok' }], sessions: [s], now: NOW });
+  assert.equal(ok.value, 'done', 'after an ok note a busy session is housekeeping until it commits or asks');
 });
