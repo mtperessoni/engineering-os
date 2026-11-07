@@ -27,6 +27,7 @@ The owner decides from the sheet alone, so each sheet with outward items carries
 - **Tracker**: a ticket-comment item only when a `tracker` is bound; under `kind: none` the sheet says "no tracker bound".
 - **Time**: planned vs spent so far.
 - **Not done**: what the run leaves, and where it goes.
+- **Outside the project** (run-contract §7).
 
 ## 4. Branch-base checks
 

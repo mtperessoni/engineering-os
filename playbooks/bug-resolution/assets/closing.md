@@ -9,42 +9,38 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.}
 {From context-map.md: component, path, repository.}
 
 ## Reproduction
-{Method, steps, environment, build SHA, k/N, evidence/G1.7.md; or "not reproduced" or "not run" with the reason and the limits.}
+{Method, test file (evidence/repro/), forced condition if any, environment, build SHA, red k/N, failing assertion, evidence/G1.md; or "not reproduced" or "not run" with the reason per method and the owner's G-REPRO answer.}
 
 ## Root cause and attribution
-{Cause, confirmed|probable, confidence; refuted candidates with evidence IDs. Pre-existing|introduced (commit or change), layer, repository, owning team; evidence IDs. Handoff: diagnosis/handoff.md and the owner's answer.}
+{Cause with its label and confidence; refuted candidates with evidence IDs. Pre-existing or introduced (commit or change), layer, repository, owning team, each labelled. Handoff: diagnosis/handoff.md and the owner's answer.}
 
 ## Fix and tests
-{Per repository: branch, files, the red-then-green test, related checks, rerun N/N, full suite vs baseline. "No fix in this run" with the reason.}
+{Per repository: branch, files, the regression test (promoted path, red at the base, green at HEAD), related checks. "No fix in this run" with the reason.}
 
-## Acceptance criteria
-{n}/{m} met, verification/ac-matrix.md.
-
-## Review and risks
-review: {N}/5; open findings by severity. Risks and side effects from the go-ahead, each with how it was checked.
+## Review and final verification
+review: {N}/5 at {sha12}; open findings by severity. Final verification at {sha12}: regression {N}/{N}, related tests, e2e of touched flows, full suite vs baseline, AC {n}/{m} (verification/ac-matrix.md). Risks and side effects from the go-ahead, each with how it was checked.
 
 ## DoD
 
 | Item | What | Evidence | Met |
 |---|---|---|---|
-| DOD-1 | Reproduction recorded: reproduced at a recorded build and environment, or not reproduced / not run with the reason | E-G1.7 (evidence/G1.7.md) | |
-| DOD-2 | Root cause and attribution stated, each confirmed or probable, and approved at G2.8 or G-HANDOFF | E-S12, E-S13, E-G2.8 or E-G-HANDOFF | |
-| DOD-3 | A test failed before the fix for the reported reason and passes after | E-S16 | |
-| DOD-4 | The reproduction reruns N of N at HEAD | E-S18 | |
-| DOD-5 | Related checks and build green at HEAD; full-suite failures all in the baseline | E-S17, E-S18 | |
-| DOD-6 | AC matrix 100 % confirmed at HEAD | E-G4.4 | |
-| DOD-7 | Review has no open Critical or High | review lines | |
-| DOD-8 | Each PR opened after G5.4 on its repository's `pr_base`, or listed in Next | E-G5.4, side_effect lines | |
-| DOD-9 | Ticket comment posted after G5.4, or listed in Next | E-G5.4, side_effect lines | |
-| DOD-10 | Every out-of-scope finding listed with an estimate | Other findings, X-SCOPE lines | |
-| DOD-11 | No commit and no tracked-file change in any repository before G2.8 | E-S5 and its recheck at Finish | |
-| DOD-12 | This report carries the problem, expected vs actual, affected components and risks | report.md | |
+| DOD-1 | A reproduction test was written before any diagnosis and ran red at the base for the reported reason; or it is recorded not run / not reproduced with the reason and the owner's answer on the reproduction sheet | E-G1 (evidence/G1.md); E-G-REPRO when G1 failed | |
+| DOD-2 | Root cause and attribution stated, each labelled, and approved at G2 or G-HANDOFF | E-S13, E-S14, E-G2 or E-G-HANDOFF | |
+| DOD-3 | The reproduction, promoted to a tracked regression test, fails at the base for the reported reason and passes after the fix | E-S17 | |
+| DOD-4 | Review has no open Critical or High, and it read the HEAD that final verification checked | review lines, E-G4 | |
+| DOD-5 | Final verification at that HEAD: regression N of N, related checks, e2e of touched flows, full-suite failures all in the baseline | E-G4 (evidence/final.md) | |
+| DOD-6 | AC matrix 100 % confirmed at HEAD, counted apart: {n} by checks, {k} by the owner's manual check (G5 answer lines); a row still probable: manual check pending is counted on its own ({j}, in Next) and leaves this item not met | E-G4 (verification/ac-matrix.md), G5 answer lines | |
+| DOD-7 | Each PR opened after G5 on its repository's `pr_base`, or listed in Next | E-G5, side_effect lines | |
+| DOD-8 | Ticket comment posted after G5, or listed in Next | E-G5, side_effect lines | |
+| DOD-9 | Every out-of-scope finding listed with an estimate | Other findings, X-SCOPE lines | |
+| DOD-10 | No commit and no tracked-file change in any repository before G2 | E-S5 and its recheck at Finish | |
+| DOD-11 | This report carries the problem, expected vs actual, affected components and risks | report.md | |
 | H-1 to H-5 | Run hygiene (shared/dod.md §2) | E-G-DOD-H1 ... | |
 
-A run that ends at the handoff sheet or with item 1 C has no fix: DOD-3 to DOD-9 are "not applicable: no fix in this run", citing the gate that ended the fix path (E-G-HANDOFF or E-G2.8).
+A run that ends at the reproduction sheet, the handoff sheet or with go-ahead item 1 C has no fix: DOD-3 to DOD-8 are "not applicable: no fix in this run", citing the gate that ended the fix path (E-G-REPRO, E-G-HANDOFF or E-G2).
 
 ## Claims
-{Each claim with confirmed | probable and its evidence ID; each probable claim says what would confirm it.}
+{Each fact line labelled per shared/run-contract.md §7 (Labels); each probable claim says what would confirm it.}
 
 ## Defaults taken and deviations
 {Each default and each deviation from the playbook, with why.}

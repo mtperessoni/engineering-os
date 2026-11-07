@@ -1,6 +1,6 @@
 # Fix patterns
 
-Read before you propose the first fix on a findings sheet (step 9). The smallest fix that closes each kind of finding ([R-DEL-03]). Propose something else only when the item's evidence shows this one would not close it, and say why on the item.
+Read when: you propose the first fix on a findings sheet (step 9). The smallest fix that closes each kind of finding ([R-DEL-03]). Propose something else only when the item's evidence shows this one would not close it, and say why on the item.
 
 | Check | Smallest fix | Not this |
 |---|---|---|

@@ -2,38 +2,40 @@
 
 Run: {run folder name}. review: {N}/5. Route: {first | follow-up | post-merge}. Written in English; the owner gets a short summary in the owner's language. {Several PRs in one message: every item below carries its PR prefix, like "412/2A".}
 
-Facts (no answer needed)
-- PR: {repository key}, {source} into {destination}, state {open | merged as {SHA} on {date} | declined | superseded by {PR}}, merge base {SHA}, head {SHA}. Head moved since the previous round: {first round | no | yes, from {SHA}}.
-- Range reviewed: {merge base...head | delta from {earlier head} | full range, history rewritten | from dependency head {SHA}, stacked on {PR} | own commits only, carried in: {PR (state, reviewed in its own PR)} | full range as asked, carried in: {PRs}, each finding names its PR}.
-- Ticket: {key}: {AC-n {met | unmet | unclear | covered by sibling PR {n}}, one per criterion | no ticket | acceptance criteria not verified: {reason}}.
-- Diff: {files, +/- lines, counted from evidence/numstat}; integrity check {pass ({n} headers, {n} numstat lines)}. Lenses applied: {core passes and project lens names}. Round result: {ok | round stop: worse than round {N-1} ({x} vs {y} Critical+High) | round stop: 5/5 with {n} standing}.
-- Existing review state: open threads {n}, cited, not redrafted: {thread id: {fixed at head | still open}, ...}; approvals {count by role}; your state: {none | approved | changes requested | unknown, default "none" (probable)}; build: {status | not read: {reason}} | not read (X-DEP: {reason}).
-- Depends on: {PR, and which merges first because {one clause} | none}. Boundary: {producer and consumer match | the mismatch, as a finding | not paired}.
-- Safety nets touched: {none | which, and whether weakened}.
-- Run versus read: {checks run at the head with results, and at the merge base only for what failed} / {what was only read}. Check warnings: {a skipped rule, a missing cache | none}. Not reviewed: {parts, with a reason | nothing}.
-- Bindings: {name: value or "default"} for pr_host, pr_base, tracker, review, test_cmd.
+Facts (no answer needed; every line ends with its label, contract §7)
+- PR: {repository key}, {source} into {destination}, state {open | merged as {SHA} on {date} | declined | superseded by {PR}}, merge base {SHA}, head {SHA}. Head moved since the previous round: {first round | no | yes, from {SHA}}. Head compared with the newest existing review: {no earlier review | unchanged | moved from {SHA}}. ({confirmed | probable}, E-{id})
+- Range reviewed: {merge base...head | delta from {earlier head} | full range, history rewritten | from dependency head {SHA}, stacked on {PR} | own commits only, carried in: {PR (state, reviewed in its own PR)} | full range as asked, carried in: {PRs}, each finding names its PR}. ({confirmed | probable}, E-{id})
+- Base: {up to date with {pr_base} | {n} commits behind {pr_base} ({SHA}); host merge state {state | not read}; merge-tree {clean | {n} conflicts in {paths}}{, F{n} because a branch-side resolution would revert base work}}. ({confirmed | probable}, E-{id}, evidence/drift.txt)
+- Ticket: {key}: one entry per criterion, {AC-n {met | covered by sibling PR {n} | delivered by dependency PR {n}} at `{path:line}` or {E-id} ({confirmed | probable}) | AC-n {unmet (F{n}) | unclear: {what is missing}} ({confirmed | probable}, E-{id})} | no ticket: acceptance criteria not verified ({reason}); judged against {the description | the commit messages} | acceptance criteria not verified: {reason}.
+- Diff: {files, +/- lines, counted from evidence/numstat}; integrity check {pass ({n} headers, {n} numstat lines)}. Lenses applied: {core passes and project lens names}. Round result: {ok | round stop: worse than round {N-1} ({x} vs {y} Critical+High) | round stop: 5/5 with {n} standing}. (confirmed, E-{id})
+- Existing review state: open threads {n}, cited, not redrafted: {thread id: {fixed at head | still open}, ...}; Critical or High raised in an open thread and counted for the verdict: {F id (thread id) | none}; approvals {count by role}; your state: {none | approved | changes requested | unknown, default "none"}; build: {status | not read: {reason}} | not read (X-DEP: {reason}). ({confirmed | probable}, E-{id})
+- Depends on: {PR, and which merges first because {one clause} | none}. Boundary: {producer and consumer match | the mismatch, as a finding | not paired}. ({confirmed | probable}, E-{id})
+- Outside the project: {producer or dependency, what the review needs from it, its owner, its state (label), what the review does meanwhile | none}.
+- Safety nets touched: {none | which, and whether weakened}. ({confirmed | probable}, E-{id})
+- Run versus read: {checks run at the head with results, and at the merge base only for what failed, each with its label and E-id} / {what was only read}. Check warnings: {a skipped rule, a missing cache | none}. Not reviewed: {parts, with a reason | nothing}.
+- Bindings: {name: value or "default"} for pr_host, pr_base, tracker, review, test_cmd. (confirmed, E-S0.3)
 - Defaults taken and deviations: {each default and what it lowers; each step skipped, reordered or changed, and why | none}.
-- Findings: Critical {n}, High {n}, Medium {n}, Low {n}; adjacent {n}; dropped after refutation {n} (by the fresh refuter {n}).
-- Earlier findings (follow-up): fixed {n}, open {n} (not reposted: {comment ids}), outdated {n}.
-- Verdict proposal: {approve | approve with comments | request changes | comment only | already {approved | changes requested}, no change | none: post-merge}, because {one clause}. It is advice and posts nothing.
+- Findings: Critical {n}, High {n}, Medium {n}, Low {n}; adjacent {n} (security {n}); dropped after refutation {n} (by the fresh refuter {n}). (confirmed, ledger evidence lines)
+- Earlier findings (follow-up): fixed {n}, open {n} (not reposted: {comment ids}), outdated {n}. ({confirmed | probable}, E-{id})
+- Verdict proposal: {approve | approve with comments | request changes | comment only | already {approved | changes requested}, no change | none: post-merge}, because {one clause naming the findings it rests on}. It is advice and posts nothing.
 - Stated condition: {the owner's words verbatim, and whether it holds | none}. It pre-fills the choices below; it does not answer them.
-- Render check: {pass | fail: {line}}, {evidence ID}.
+- Render check: {pass | fail: {line}}. (confirmed, {evidence ID})
 
 Findings (ranked; full records are the ledger's evidence lines)
-- {id} {severity} {confirmed | probable} by {self | fresh} `{path}:{line}`{, introduced by {carried PR}}: {problem}. Failure path: {input -> wrong outcome}. Suggest: {change}.
+- {id} {severity} {confirmed | probable} by {self | fresh} `{path}:{line}`{, introduced by {carried PR}}{, raised in open thread {id}: cited, not drafted}: {problem}. Failure path: {input -> wrong outcome}. Suggest: {change}.
 
-Adjacent observations (unchanged lines, at most 3, never blocking)
-- {A id} {severity} {probable} `{path}:{line}`: {problem}. Suggest: {follow-up}. | none
+Adjacent observations (unchanged lines or earlier heads, never blocking; at most 3, plus every security observation)
+- {A id} {severity} {confirmed | probable} `{path}:{line}`{ at {SHA}}: {problem}. Suggest: {follow-up}{; a secret: rotation is your call, the value is not quoted}. | none
 
 Dropped after refutation
-- {id}: {claim}, refuted by {self | fresh}: `{path}:{line}` {the line that decided it}. | none
+- {id}: {claim}, refuted by {self | fresh}: `{path}:{line}` {the line that decided it}. (confirmed, E-{id}) | none
 
 Questions (at most 3)
 - {Q id}: {question}; the answer would {what it changes}. | none
 
 Drafted bodies (English; each rendered to ship/ and passed the render check)
 - C{n} inline `{path}:{line}` (ship/C{n}.md): {full text}
-- Summary (ship/summary.md): {full text, with findings outside the diff and the questions; post-merge: says so, and lists the follow-ups}
+- Summary (ship/summary.md): {full text, with findings outside the diff and the questions; it cites, never repeats, a point an open thread holds; with base drift, the update request as its own line; post-merge: says so, and lists the follow-ups}
 - Verdict body (ship/verdict.md): {full text; for request changes or a dismissal | none: {approve without a note | not offered}}
 - Ticket comment (ship/ticket-comment.md): {at most 10 lines | none: {no tracker bound | nothing the ticket needs}}
 
@@ -43,6 +45,7 @@ Choices (A yes, B yes with your edits, C no; recommended answer marked, with one
 2. Post the summary comment as drafted. Recommended: {A | C}, because {one clause}.
 3. Submit the verdict: {approve | request changes, with ship/verdict.md}{, withdrawing your earlier {approval | request} first}. | Not offered: {post-merge | comment only | you are the author | already {state}}.
 4. {Only with a tracker bound and something the ticket needs} Comment on the ticket as drafted.
-5. Next (not outward): {post-merge: 1 open a follow-up ticket or delivery for {A id or F id}, 2 nothing more | follow-up: review again when the author pushes | close the run without posting}. Recommended: {number}.
+5. {Only with base drift} Ask the author to update the branch from {pr_base} before merge: A keep the update line in the summary, C drop it. Recommended: {A | C}, because {one clause}.
+6. Next (not outward): {post-merge: 1 open a follow-up ticket or delivery for {A id or F id}, 2 nothing more | follow-up: 1 review again when the author pushes | 1 review again after the author updates the branch | close the run without posting}. Recommended: {number}.
 
-Answer like "1.* A 2A 3C 5.1". A B re-renders that body, shows it again and waits for a new yes; a C is not posted and goes to the report's Not done; an unanswered item blocks only itself. Nothing outward runs before your answer to each item; a stated condition only pre-fills it.
+Answer like "1.* A 2A 3C 6.1". A B re-renders that body, shows it again and waits for a new yes. A C is not posted and goes to the report's Not done. An unanswered item blocks only itself. Nothing outward runs before your answer to each item; a stated condition only pre-fills it.

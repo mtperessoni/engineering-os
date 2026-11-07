@@ -1,6 +1,6 @@
 # Example: a filled findings sheet
 
-Read before you write the first findings sheet of a session (step 10). The repository is fictional: a small recipe app whose `docs/` holds an index, a release procedure and two decision records, plus one skill bundle under `skills/plating/`. The owner typed: "audit the docs and the plating skill, nothing else". Note what makes it good: every finding says where it is and how sure it is, one item covers one fix even when it closes several findings, the rule change shows today against proposed, the false positive becomes an allowlist row instead of disappearing, and the choices tell the owner exactly how to answer.
+Read when: you write the first findings sheet of a session (step 10). The repository is fictional: a small recipe app whose `docs/` holds an index, a release procedure and two decision records, plus one skill bundle under `skills/plating/`. The owner typed: "audit the docs and the plating skill, nothing else". Note what makes it good: every fact and finding says where it is and how sure it is, one item covers one fix even when it closes several findings, the rule change shows today against proposed, the false positive becomes an allowlist row instead of disappearing, and the choices tell the owner exactly how to answer.
 
 ---
 
@@ -10,10 +10,12 @@ Run: 2026-03-02-doc-audit-docs-plating-r1. Written in English; the owner gets a 
 
 ## Facts
 
-- Scope: `docs/`, `skills/plating/` (9 documents). Out of scope: `docs/archive/` (not named).
-- Mechanical pass: 9 files, 4 error, 6 warn, 1 info; term check ran (tracked files only). E-P1, `evidence/p1.jsonl`.
-- Triage: 9 true, 1 false positive, 0 intended.
-- Judgment pass: 5 documents read (3 with findings, 2 clean). E-P2, `evidence/judgment.jsonl`.
+Every line ends with its label (contract §7).
+
+- Scope: `docs/`, `skills/plating/` (9 documents). Out of scope: `docs/archive/` (not named). (confirmed, E-S0)
+- Mechanical pass: 9 files, 4 error, 6 warn, 1 info; term check ran (tracked files only); working-tree term check over 1 changed file: no hit. (confirmed, E-P1, `evidence/p1.jsonl`)
+- Triage: 9 true, 1 false positive, 0 intended. (confirmed, E-P1)
+- Judgment pass: 5 documents read (3 with findings, 2 clean). (confirmed, E-P2, `evidence/judgment.jsonl`)
 - Defaults taken: scope `docs/` read as "the docs" without the archive; the S0 load cap left at 400 lines.
 
 ## Per document
@@ -67,7 +69,7 @@ Answer each item by its number and a letter: A fix as proposed · B fix with you
 
 ### 5. Low · `bake.sh` flagged as missing is a tool of the build image
 
-- Findings: tool at docs/release.md:17, `bake.sh` is not under tools/ (false positive: the script lives in the build image, which the release step names on the same line, E-P1).
+- Findings: tool at docs/release.md:17, `bake.sh` is not under tools/ (false positive: the script lives in the build image, which the release step names on the same line; confirmed, E-P1).
 - Why it matters: without the row, every later audit reports it again.
 - Proposed fix: add the allowlist row.
 - Touches: tools/doc-audit/allow.tsv. Estimate: 1 min.

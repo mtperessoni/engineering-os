@@ -20,7 +20,7 @@ Goal: review the change of {ticket key, or the PR id} for defects before it ship
 Inputs:
 - The combined diff: for each repository, `git -C {worktree} diff {base SHA}...HEAD` (repositories: {list}).
 - What the change must do: {the approved acceptance items file, or the go-ahead's goal}.
-- {bug-resolution: the root-cause claim with its status; evidence/G1.7.md; the names of the tests that failed before the fix}
+- {bug-resolution: the root-cause claim with its status; the reproduction record of the gate before diagnosis; the regression test it was promoted to, with its red run at the base; the names of the tests that failed before the fix}
 - {feature-development: acceptance.md; verification/ac-matrix.md}
 - {pr-feedback: the comment table (evidence/comments.json, the threads triaged "fix"); the fix list; the diff from the anchor {anchor SHA} to HEAD}
 - The project's review lenses, when bound: {path or "none"}.
@@ -28,7 +28,7 @@ Inputs:
 
 Check, in this order:
 1. Intent: does the change do what it must (the cause removed, not the symptom hidden; each acceptance item, with its states; each reviewer request answered by code)?
-2. Tests: does each new test fail without the change for the stated reason, and would it catch the defect coming back? A test that passes without exercising the behaviour is a finding.
+2. Tests: does each new test fail without the change for the stated reason, and would it catch the defect coming back? A test that passes without exercising the behaviour is a finding, and so is a UI-observable item with no e2e spec, or a regression test that no longer asserts the reported symptom.
 3. Scope: only the approved files; no unrelated refactor; no change to a safety net the sheet did not list.
 4. Regressions and contracts: adjacent flows that read the same data or code path; error and empty states; every changed field or parameter matches on both sides of a repository boundary, and old consumers keep working.
 5. Safety: no secret, credential or personal data in code, tests, fixtures or logs; permission checks on new actions; input validation at the boundary; no weakened check or assertion.
