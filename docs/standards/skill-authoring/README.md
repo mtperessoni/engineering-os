@@ -1,6 +1,6 @@
 # Skill authoring standard
 
-> Load this when you decide whether a skill should exist, or when you add, review or version one. How to word a good skill is not taught here, because models know it. This file holds only what is ours: the gate, where a skill lives, the keys lint checks, and versioning. Change class C0 ([governance.md](../../architecture/governance.md)).
+> Load this when you decide whether a skill should exist, or when you add, review or version one. How to word a good skill is not taught here, because models know it. Its review checklist, which maps Anthropic's authoring guide to our checks, is [best-practices.md](best-practices.md). This file holds only what is ours: the gate, where a skill lives, the keys lint checks, and versioning. Change class C0 ([governance.md](../../architecture/governance.md)).
 
 ## v0 — target checks
 `eos lint` will check these through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)) once it is built; until then they are checked at review. Today only the LC-06 part of item 4 runs (commit hook). Each is a failure unless the row says it warns.

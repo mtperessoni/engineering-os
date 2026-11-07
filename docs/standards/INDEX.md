@@ -4,7 +4,7 @@
 
 | Standard | Load when you… |
 |---|---|
-| [skill-authoring/README.md](skill-authoring/README.md) | create, review, split, merge or retire a skill (one file; the generic authoring parts were cut) |
+| [skill-authoring/README.md](skill-authoring/README.md) | create, review, split, merge or retire a skill. Part: [best-practices](skill-authoring/best-practices.md), the review checklist for the text of any skill or playbook |
 | [playbook-authoring/README.md](playbook-authoring/README.md) | design, write, review or evolve a playbook. Parts: [writing-steps](playbook-authoring/writing-steps.md), [gates-and-evidence](playbook-authoring/gates-and-evidence.md), [branching-and-exceptions](playbook-authoring/branching-and-exceptions.md), [definition-of-done](playbook-authoring/definition-of-done.md). Its testing part was merged into [formats-and-runner §3](evaluation/formats-and-runner.md#3-the-minimal-eos-eval-runner) |
 | [evaluation.md](evaluation.md) | set or check maturity. Parts: [eval-types](evaluation/eval-types.md) (matrix and the lint check table), [formats-and-runner](evaluation/formats-and-runner.md) (layout, records, runner, replay and field runs, cost caps), [field-metrics-and-reviews](evaluation/field-metrics-and-reviews.md) (collected fields, bounds, deprecation) |
 | [knowledge-entry.md](knowledge-entry.md) | write, update, supersede or index a knowledge entry or learning |
