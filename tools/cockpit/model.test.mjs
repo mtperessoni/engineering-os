@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { toYaml } from '../run-log/log.mjs';
-import { parseFlowYaml, phasesOf, laneOf, buildSnapshot, createCache, transcriptSlug, usageOf, planTitles, openLinks, ranOf, askOf } from './model.mjs';
+import { parseFlowYaml, phasesOf, laneOf, buildSnapshot, createCache, transcriptSlug, usageOf, planTitles, openLinks, ranOf, askOf, relationOf } from './model.mjs';
 
 const planTitlesOf = (core) => planTitles(core).map((p) => [p.num, p.title]);
 
@@ -316,7 +316,7 @@ test('slice 5: projects carry their real name and repos the name of their remote
   assert.deepEqual(p.repos, [{ key: 'fe', name: 'shop-client' }]);
 });
 
-test('slice 5: a ticket without intake takes the title of a session naming its key, else its oldest session', T, () => {
+test.skip('slice 5 (replaced by the redesign: no session-title fallback): a ticket without intake takes the title of a session naming its key, else its oldest session', T, () => {
   const { vault, opts } = fixture();
   const dg = (id, subject, started, title) => digest({ session: id, subject, started, ended: started }).replace('v: 2\n', `v: 2\ntitle: "${title}"\n`);
   write(vault, {
@@ -329,6 +329,49 @@ test('slice 5: a ticket without intake takes the title of a session naming its k
   const s = buildSnapshot(opts);
   assert.equal(s.subjects.find((x) => x.subject === 'ABC-31').title, 'ABC-31 e2e tests');
   assert.equal(s.subjects.find((x) => x.subject === 'ABC-32').title, 'Oldest title');
+});
+
+test('redesign: a session worked on its subject, or only mentioned it', T, () => {
+  const k = (key, confirmed, weight = 10) => ({ key, confirmed, weight });
+  assert.deepEqual(relationOf({ subject: 'ABC-1', keys: [k('ABC-1', true)], branches: [], title: null }), { relation: 'worked', why: 'its tracker call or checkout confirmed ABC-1' });
+  assert.equal(relationOf({ subject: 'ABC-1', keys: [k('ABC-1', false)], branches: ['fix/ABC-1-x'], title: null }).relation, 'worked', 'its branch names the key');
+  assert.equal(relationOf({ subject: 'ABC-1', keys: [k('ABC-1', false, 1)], branches: [], title: 'ABC-1 missing fixes' }).relation, 'worked', 'its title names the key');
+  assert.deepEqual(relationOf({ subject: 'ABC-1', keys: [k('ABC-1', false, 18), k('ABC-9', true)], branches: [], title: 'PR reviews' }), { relation: 'mentioned', why: 'it confirmed ABC-9 and only mentioned ABC-1' });
+  assert.equal(relationOf({ subject: 'ABC-1', keys: [k('ABC-1', false, 1)], branches: ['main'], title: 'Cockpit work' }).relation, 'mentioned', 'one passing mention');
+  assert.deepEqual(relationOf({ subject: 'ABC-1', keys: [k('ABC-1', false, 60)], branches: ['main'], title: 'Cockpit work' }), { relation: 'mentioned', why: 'it cited ABC-1 but never fetched it, checked it out or named it' }, 'citing a key often is still only citing it');
+  assert.equal(relationOf({ subject: 'ABC-1', keys: [], branches: [], title: null }).relation, 'worked', 'no evidence either way: never hidden');
+  assert.equal(relationOf({ subject: 'plan-010', keys: [], branches: [], title: null }).relation, 'worked', 'only ticket subjects are judged');
+});
+
+test('redesign: the tracker title and its parent come from the tracker calls of a transcript', T, () => {
+  const call = (id, input) => JSON.stringify({ type: 'assistant', timestamp: iso(5), message: { id: `m-${id}`, content: [{ type: 'tool_use', id, name: 'mcp__tracker__getJiraIssue', input }], usage: { output_tokens: 1 } } });
+  const res = (id, obj) => JSON.stringify({ type: 'user', timestamp: iso(5), message: { content: [{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text: JSON.stringify(obj) }] }] } });
+  const lines = [
+    call('t1', { issueIdOrKey: 'ABC-41' }), res('t1', { issues: { nodes: [{ key: 'ABC-41', fields: { summary: 'Draft row vanishes', parent: { key: 'ABC-40', fields: { summary: 'Drafts epic' } } } }] } }),
+    call('t2', { issueIdOrKey: 'ABC-42' }), res('t2', { key: 'ABC-42', fields: { summary: 'Second ticket password=hunter2secretvalue' } }),
+    JSON.stringify({ type: 'assistant', message: { id: 'm-t3', content: [{ type: 'tool_use', id: 't3', name: 'mcp__tracker__addCommentToJiraIssue', input: { issueIdOrKey: 'ABC-43' } }] } }), res('t3', { id: '1', body: 'x' }),
+  ];
+  const t = usageOf(lines).tracker;
+  assert.deepEqual(t['ABC-41'], { title: 'Draft row vanishes', parent_key: 'ABC-40', parent_title: 'Drafts epic' });
+  assert.equal(t['ABC-42'].title.includes('hunter2secretvalue'), false, 'redacted');
+  assert.equal(t['ABC-43'], undefined, 'a comment call carries no title');
+});
+
+test('redesign: a ticket is titled by its intake, else the tracker, else its key; sessions that only mentioned it stay apart', T, () => {
+  const { vault, opts } = fixture();
+  const k = (key, confirmed, weight) => ({ key, confirmed, weight });
+  const dg = (id, subject, started, title, keys) => toYaml({ v: 2, session: id, project: 'a', subject, subject_from: 'ticket', title, started, ended: started, tokens: 100, tokens_agents: 0, branches: ['main'], commits: [{ sha: 'c1', ts: started }], refs: { keys, prs: [], plans: [] } }, { header: ['fixture'] });
+  write(vault, {
+    'projects/a/tickets/ABC-31/logs/2026-11-07-31000001.yaml': dg('31000001-x', 'ABC-31', iso(500), 'First look', [k('ABC-31', true, 40)]),
+    'projects/a/tickets/ABC-31/logs/2026-11-07-31000002.yaml': dg('31000002-x', 'ABC-31', iso(100), 'PR reviews', [k('ABC-31', false, 9), k('ABC-77', true, 6)]),
+  });
+  const s = buildSnapshot(opts);
+  const row = s.subjects.find((x) => x.subject === 'ABC-31');
+  assert.equal(row.title, null, 'session titles say what a session did, not what the ticket is');
+  assert.deepEqual(row.sessions, ['31000001-x']);
+  assert.deepEqual(row.mentioned, ['31000002-x']);
+  assert.equal(row.commits, 1, 'totals count the sessions that worked on it');
+  assert.equal(s.sessions.find((x) => x.id === '31000002-x').relation, 'mentioned');
 });
 
 test('usageOf: only writes into a run folder count as working on it; reads do not', T, () => {

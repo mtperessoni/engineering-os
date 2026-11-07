@@ -256,10 +256,11 @@ function liveDigest(transcript, { vault, cache, now, prefixes, projectOf }) {
   const use = usageOf(lines, now);
   const by = { ...use.by };
   const refs = new Set(use.run_refs);
-  for (const sub of readSubagents(transcript)) { const s = usageOf(sub.lines); for (const k of Object.keys(by)) by[k] += s.by[k]; s.run_refs.forEach((x) => refs.add(x)); }
+  const tracker = { ...use.tracker };
+  for (const sub of readSubagents(transcript)) { const s = usageOf(sub.lines); for (const k of Object.keys(by)) by[k] += s.by[k]; s.run_refs.forEach((x) => refs.add(x)); Object.assign(tracker, s.tracker); }
   const d = {
     ...body, project, subject, subject_from: from, repo, source: 'live', tokens_by: { ...by, source: 'transcript' },
-    activity: { buckets: use.buckets, now: use.now }, title: use.title, last_text: use.last_text, asking: use.asking, ask: use.ask, run_refs: [...refs],
+    activity: { buckets: use.buckets, now: use.now }, title: use.title, last_text: use.last_text, asking: use.asking, ask: use.ask, run_refs: [...refs], tracker,
   };
   memo.set(transcript, { mtime: st.mtimeMs, at: now, d });
   return d;
@@ -285,6 +286,8 @@ export function usageOf(lines, now) {
   const buckets = now ? new Array(12).fill(0) : null;
   const open = new Map();
   const runRefs = new Set();
+  const tracker = {}; // issue key -> {title, parent_key, parent_title}, from the tracker calls' results
+  const trackerCalls = new Map();
   let title = null, lastText = null;
   for (const l of lines) {
     if (!l.includes('"usage"') && !l.includes('tool_') && !l.includes('"ai-title"')) continue;
@@ -297,8 +300,17 @@ export function usageOf(lines, now) {
       for (const c of m.content) {
         if (c?.type === 'tool_use') {
           if (writesInto(c)) for (const x of JSON.stringify(c.input ?? {}).matchAll(RUN_REF)) runRefs.add(`${x[1]}/${x[2]}`);
+          if (/jira|issue/i.test(String(c.name))) { const k = KEY_IN.exec(String(c.input?.issueIdOrKey ?? c.input?.issueKey ?? c.input?.key ?? JSON.stringify(c.input ?? {}))); if (k) trackerCalls.set(c.id, k[1]); }
           if (now) open.set(c.id, { tool: c.name, since: r.timestamp, input: c.name === 'AskUserQuestion' ? c.input : null });
-        } else if (c?.type === 'tool_result') open.delete(c.tool_use_id);
+        } else if (c?.type === 'tool_result') {
+          open.delete(c.tool_use_id);
+          const key = trackerCalls.get(c.tool_use_id);
+          if (key) {
+            const text = typeof c.content === 'string' ? c.content : arr(c.content).map((b) => b?.text ?? '').join('\n');
+            const t = trackerFromResult(text, key);
+            if (t) tracker[key] = t;
+          }
+        }
         else if (now && c?.type === 'text' && r.type === 'assistant' && typeof c.text === 'string' && c.text.trim()) lastText = c.text.slice(0, 6000);
       }
     }
@@ -316,12 +328,45 @@ export function usageOf(lines, now) {
   const asking = [...open.values()].filter((o) => o.input).flatMap((o) => arr(o.input.questions).map((q) => redactText(String(q?.question ?? '')).slice(0, 300)).filter(Boolean));
   const said = lastText ? redactText(lastText.replace(/\s+/g, ' ').trim()) : null;
   return {
-    by, buckets, title, run_refs: [...runRefs], asking,
+    by, buckets, title, run_refs: [...runRefs], asking, tracker,
     ask: now ? askOf(lastText ? redactText(lastText) : null, asking) : null,
     last_text: said ? (said.length > TEXT_MAX ? `${said.slice(0, TEXT_MAX - 1)}…` : said) : null,
     now: last ? { tool: last.tool, since: new Date(ms(last.since)).toISOString() } : null,
   };
 }
+
+/** Whether a session worked on its subject or only mentioned it (the run log files each session under the key it cited
+ *  most, even in passing). Worked: the key was confirmed (tracker call, checkout, branch), or the session's branch or
+ *  title names it, or nothing says otherwise. Mentioned: it cited the key without fetching it, checking it out or
+ *  naming it (however often: a conversation can quote a key all day). Only ticket subjects are judged. */
+export function relationOf({ subject, keys = [], branches = [], title = null }) {
+  if (subjectKind(subject) !== 'ticket') return { relation: 'worked', why: 'not a ticket' };
+  const s = String(subject).toUpperCase();
+  const mine = keys.find((k) => String(k?.key ?? '').toUpperCase() === s);
+  if (!mine) return { relation: 'worked', why: 'no evidence either way' };
+  if (mine.confirmed) return { relation: 'worked', why: `its tracker call or checkout confirmed ${subject}` };
+  if (branches.some((b) => String(b).toUpperCase().includes(s))) return { relation: 'worked', why: `its branch names ${subject}` };
+  if (title && String(title).toUpperCase().includes(s)) return { relation: 'worked', why: `its title names ${subject}` };
+  const other = keys.find((k) => k?.confirmed && String(k.key).toUpperCase() !== s);
+  if (other) return { relation: 'mentioned', why: `it confirmed ${other.key} and only mentioned ${subject}` };
+  if ((Number(mine.weight) || 0) < 5) return { relation: 'mentioned', why: `it mentioned ${subject} in passing` };
+  return { relation: 'mentioned', why: `it cited ${subject} but never fetched it, checked it out or named it` };
+}
+
+/** A tracker issue's title and parent from a tracker tool result (both shapes the Atlassian tools return:
+ *  `{issues: {nodes: [{key, fields}]}}` and `{key, fields}`). Null when the result has no summary. */
+function trackerFromResult(text, key) {
+  let j;
+  try { j = JSON.parse(text); } catch { return null; }
+  const nodes = arr(j?.issues?.nodes).length ? j.issues.nodes : j?.fields ? [j] : [];
+  const n = nodes.find((x) => String(x?.key ?? key).toUpperCase() === key) ?? (nodes.length === 1 ? nodes[0] : null);
+  const title = n?.fields?.summary;
+  if (typeof title !== 'string' || !title.trim()) return null;
+  const parent = n.fields.parent;
+  const clip = (t) => redactText(String(t).trim()).slice(0, 200);
+  return { title: clip(title), parent_key: str(parent?.key), parent_title: typeof parent?.fields?.summary === 'string' ? clip(parent.fields.summary) : null };
+}
+const KEY_IN = /\b([A-Z][A-Z0-9]+-\d+)\b/;
 
 /** What ran in a session, as counts a person reads: skills (ok and failed per name, first use first), subagents,
  *  checks green and red with the last result, commits, pushes, PRs, interruptions, denied permissions, compactions. */
@@ -371,8 +416,9 @@ function transcriptFacts(file, cache) {
     const main = usageOf(text.split('\n'));
     const by = { ...main.by };
     const refs = new Set(main.run_refs);
-    for (const sub of readSubagents(file)) { const s = usageOf(sub.lines); for (const k of Object.keys(by)) by[k] += s.by[k]; s.run_refs.forEach((x) => refs.add(x)); }
-    return { by, title: main.title, run_refs: [...refs] };
+    const tracker = { ...main.tracker };
+    for (const sub of readSubagents(file)) { const s = usageOf(sub.lines); for (const k of Object.keys(by)) by[k] += s.by[k]; s.run_refs.forEach((x) => refs.add(x)); Object.assign(tracker, s.tracker); }
+    return { by, title: main.title, run_refs: [...refs], tracker };
   });
   return r.err ? null : r.value;
 }
@@ -426,6 +472,10 @@ function sessionRecordBase(d, extra) {
     // The harness's title, the run folders it touched; for an open session also what it asked and said last.
     title: str(d.title),
     run_refs: arr(d.run_refs).map(String),
+    // The ticket keys the run log weighed for this session (refs.keys), and the tracker titles its transcript holds.
+    keys: arr(d.refs?.keys).slice(0, 8).map((k) => ({ key: str(k?.key), confirmed: Boolean(k?.confirmed), weight: num(k?.weight) })),
+    tracker: Object.fromEntries(Object.entries(objOf(d.tracker)).map(([k, v]) => [k, { title: str(v?.title), parent_key: str(v?.parent_key), parent_title: str(v?.parent_title) }])),
+    relation: 'worked', relation_why: null,
     asking: extra.live ? arr(d.asking).map(String) : [],
     last_text: extra.live ? str(d.last_text) : null,
     ask: extra.live && d.ask && typeof d.ask === 'object' ? { kind: str(d.ask.kind), questions: arr(d.ask.questions).map(String), options: arr(d.ask.options).map(String), summary: str(d.ask.summary) } : null,
@@ -713,7 +763,7 @@ export function buildSnapshot(opts) {
     const t = findTranscript(projectsDir, rec.cwd, rec.id, cache);
     const f = t && transcriptFacts(t, cache);
     if (!f) continue;
-    rec.title = f.title ?? rec.title; rec.run_refs = f.run_refs;
+    rec.title = f.title ?? rec.title; rec.run_refs = f.run_refs; rec.tracker = { ...f.tracker, ...rec.tracker };
     if (!rec.tokens_by) { rec.tokens_by = { ...f.by, source: 'transcript' }; rec.tokens_new = newWork(f.by); }
   }
 
@@ -746,6 +796,10 @@ export function buildSnapshot(opts) {
     } catch (err) { skipped.push({ file: path.join(sessionsDir, `${e.pid}.json`), error: err.message }); }
   }
   const sessions = [...byId.values()].sort((a, b) => ms(b.last ?? b.started) - ms(a.last ?? a.started));
+  for (const s of sessions) { const r = relationOf(s); s.relation = r.relation; s.relation_why = r.why; }
+  // What the tracker says about each issue key, from any transcript that fetched it (newest session wins).
+  const trackerByKey = new Map();
+  for (const s of [...sessions].reverse()) for (const [k, v] of Object.entries(s.tracker ?? {})) if (v.title) trackerByKey.set(k.toUpperCase(), v);
 
   // Runs, and the links between runs and sessions (CKP-COR-03).
   const runs = runDirs(vault).map((loc) => readRun(loc, { cache, phases, skipped })).filter(Boolean);
@@ -775,13 +829,15 @@ export function buildSnapshot(opts) {
     const k = `${project}/${subject}`;
     const kind = subjectKind(subject);
     const title = kind === 'plan' ? plans.find((p) => p.id === subject.slice(5) || p.id.startsWith(`${subject.slice(5)}-`) || p.num === subject.slice(5))?.title ?? null : null;
-    if (!subjects.has(k)) subjects.set(k, { project, subject, kind, title, runs: [], sessions: [], notes: notes.get(k) ?? [], tokens: 0, tokens_agents: 0, tokens_new: 0, tokens_split: true, commits: 0, active_min: 0, last: null, status: null, playbook: null, phase: null, next: null, live: 0, alerts: 0 });
+    if (!subjects.has(k)) subjects.set(k, { project, subject, kind, title, parent: null, runs: [], sessions: [], mentioned: [], notes: notes.get(k) ?? [], tokens: 0, tokens_agents: 0, tokens_new: 0, tokens_split: true, commits: 0, active_min: 0, last: null, status: null, playbook: null, phase: null, next: null, live: 0, alerts: 0 });
     return subjects.get(k);
   };
   for (const k of notes.keys()) { const [p, ...rest] = k.split('/'); subjectOfKey(p, rest.join('/')); }
   for (const s of sessions) {
     if (!s.subject) continue;
     const row = subjectOfKey(s.project, s.subject);
+    // A session that only mentioned the subject is listed apart and counts toward nothing of it.
+    if (s.relation === 'mentioned') { row.mentioned.push(s.id); continue; }
     row.sessions.push(s.id);
     row.tokens += s.tokens_total; row.tokens_agents += s.tokens_agents; row.commits += s.commits.length; row.active_min += s.active_min;
     if (s.tokens_new == null) row.tokens_split = false; else row.tokens_new += s.tokens_new;
@@ -797,18 +853,19 @@ export function buildSnapshot(opts) {
     if (!row.last || ms(r.updated) > ms(row.last)) row.last = r.updated;
     if (r.title && row.kind !== 'plan') row.title = r.title; // the tracker's title, from the latest run's intake
   }
-  // No intake title: a session title that names the subject's key, else the oldest session's title (the one that
-  // started the work). Never simply the newest: the run log can file an unrelated session under a key it saw. Not for
-  // ad hoc subjects: one holds every unnamed session of a day, so no single session speaks for it.
+  // A ticket's title: its intake (above), else what the tracker said when a session fetched it, else none (the page
+  // shows the key). A session's own title says what that session did, never what the ticket is. The tracker's parent
+  // (the epic or feature) groups tickets on the board.
   for (const row of subjects.values()) {
-    if (row.title || row.kind === 'plan' || row.kind === 'adhoc') continue;
-    const titled = sessions.filter((x) => x.project === row.project && x.subject === row.subject && x.title).sort((a, b) => ms(a.started) - ms(b.started));
-    const pick = titled.find((x) => x.title.toLowerCase().includes(row.subject.toLowerCase())) ?? titled[0];
-    if (pick) { row.title = pick.title; row.title_from = 'session'; }
+    if (row.kind !== 'ticket') continue;
+    const t = trackerByKey.get(row.subject.toUpperCase());
+    if (t && !row.title) { row.title = t.title; row.title_from = 'tracker'; }
+    if (t?.parent_title) row.parent = { key: t.parent_key, title: t.parent_title };
   }
 
   const alerts = alertsOf({ runs, sessions, now, pathExists });
-  for (const a of alerts) { const row = subjects.get(`${a.project}/${a.subject}`); if (row) row.alerts++; }
+  const mentionedIds = new Set(sessions.filter((s) => s.relation === 'mentioned').map((s) => s.id));
+  for (const a of alerts) { if (a.session && mentionedIds.has(a.session)) continue; const row = subjects.get(`${a.project}/${a.subject}`); if (row) row.alerts++; }
 
   // Projects: registered ones plus any project id seen in the stores.
   const lessons = (id) => filesIn(path.join(vault, 'inbox', id), /\.md$/).length;

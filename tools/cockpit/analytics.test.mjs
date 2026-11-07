@@ -1,0 +1,160 @@
+// Tests for tools/cockpit/analytics.mjs (plan 010 slice 6). Pure functions over snapshot records: no files, no network.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { stats, sessionDrivers, taskOutcome, waitMinutes, analyticsOf, ANALYTICS } from './analytics.mjs';
+
+process.env.TZ = 'America/Sao_Paulo'; // calendar days are local: fix the zone so the day edges do not move
+const T = { timeout: 5000 };
+const NOW = Date.parse('2026-11-07T15:00:00Z');
+const iso = (minAgo) => new Date(NOW - minAgo * 60000).toISOString();
+
+/** A session record as model.mjs sessionRecord builds it, with the fields analytics reads. */
+function ses(o = {}) {
+  const by = o.tokens_by === null ? null : { in: 10, out: 1000, cache_read: 50000, cache_write: 9000, ...(o.tokens_by ?? {}) };
+  const tokens = o.tokens ?? 60000;
+  const agents = o.tokens_agents ?? 0;
+  return {
+    id: o.id ?? `s-${Math.random().toString(16).slice(2, 10)}`, name: null, title: o.title ?? null, live: Boolean(o.live), status: o.live ? 'busy' : 'ended',
+    project: o.project ?? 'a', subject: o.subject === undefined ? 'ABC-1' : o.subject, subject_from: o.subject_from ?? 'ticket',
+    models: o.models ?? ['claude-opus-5-5'], started: o.started ?? iso(120), ended: o.live ? null : (o.ended ?? iso(60)), last: o.last ?? iso(60),
+    active_min: o.active_min ?? 30, tokens, tokens_agents: agents, tokens_total: tokens + agents,
+    tokens_by: by, tokens_new: by ? by.in + by.out + by.cache_write : null,
+    peak_context: o.peak_context ?? 100000, context_window: 1_000_000,
+    turns: o.turns ?? 40, tool_calls: o.tool_calls ?? 60, owner_turns: o.owner_turns ?? 4,
+    edits: o.edits ?? 3, compactions: o.compactions ?? 0, interrupts: o.interrupts ?? 0, denials: o.denials ?? 0, pushes: 0, prs: o.prs ?? 0,
+    agents: o.agents ?? [], checks: o.checks ?? [], commits: o.commits ?? [{ sha: 'abc', ts: iso(61) }],
+    tool_errors: o.tool_errors ?? {}, flags: [], skills: [], eval: Boolean(o.eval), runs: o.runs ?? [],
+  };
+}
+const subject = (o = {}) => ({ project: 'a', subject: 'ABC-1', kind: 'ticket', title: 'Fix the thing', runs: [], sessions: [], playbook: null, status: null, ...o });
+
+test('stats: median and mean always, p90 only from the minimum group size, never on an empty list', T, () => {
+  assert.deepEqual(stats([]), { n: 0, median: null, p90: null, mean: null, sum: 0 });
+  const small = stats([1, 2, 3, 100]);
+  assert.equal(small.median, 2.5);
+  assert.equal(small.p90, null);
+  assert.equal(small.sum, 106);
+  const big = stats(Array.from({ length: ANALYTICS.minPeers }, (_, i) => i + 1));
+  assert.equal(big.p90, 9);
+  assert.equal(big.median, 5.5);
+});
+
+test('drivers: each reason comes with the number behind it, and a plain session has none', T, () => {
+  assert.deepEqual(sessionDrivers(ses()), []);
+  const ids = (s) => sessionDrivers(s).map((d) => d.id);
+  assert.deepEqual(ids(ses({ tokens: 100000, tokens_agents: 300000 })), ['agents']);
+  assert.deepEqual(ids(ses({ peak_context: 700000 })), ['context']);
+  assert.deepEqual(ids(ses({ compactions: 2 })), ['context']);
+  assert.deepEqual(ids(ses({ turns: ANALYTICS.longTurns })), ['long']);
+  assert.deepEqual(ids(ses({ checks: [{ exit: 1 }, { exit: 2 }, { exit: 1 }, { exit: 0 }] })), ['rework']);
+  // Tool errors are common (a grep with no match): friction only at a high rate, never from a few.
+  assert.deepEqual(ids(ses({ tool_errors: { Bash: 5 }, tool_calls: 60 })), []);
+  assert.deepEqual(ids(ses({ tool_errors: { Bash: 10, Read: 2 }, tool_calls: 60 })), ['friction']);
+  assert.deepEqual(ids(ses({ denials: ANALYTICS.frictionDenials })), ['friction']);
+  assert.match(sessionDrivers(ses({ tool_errors: { Bash: 12 }, tool_calls: 60, interrupts: 2 }))[0].evidence, /12 tool errors in 60 calls \(20 %\), 2 interrupts/);
+  assert.deepEqual(ids(ses({ owner_turns: ANALYTICS.chattyOwnerTurns })), ['chatty']);
+  const idle = ses({ commits: [], edits: 0, tokens_by: { cache_write: ANALYTICS.noResultTokens } });
+  assert.deepEqual(ids(idle), ['no_result']);
+  assert.ok(sessionDrivers(idle)[0].evidence.includes('no commit'));
+  // A live session is still working: "no result yet" says nothing.
+  assert.deepEqual(ids({ ...idle, live: true }), []);
+  const agents = sessionDrivers(ses({ tokens: 100000, tokens_agents: 300000, agents: [{}, {}] }))[0];
+  assert.match(agents.evidence, /75 %/);
+});
+
+test('task outcome: from the latest run when there is one, else probable from the sessions', T, () => {
+  const run = (status, started) => ({ id: `a/ABC-1/${started}`, status, started, legacy: false });
+  assert.deepEqual(taskOutcome(subject(), [run('active', iso(300)), run('done', iso(100))], [ses()], NOW), { outcome: 'done', from: 'run' });
+  assert.deepEqual(taskOutcome(subject(), [run('waiting-human', iso(100))], [ses()], NOW), { outcome: 'open', from: 'run' });
+  assert.deepEqual(taskOutcome(subject(), [run('abandoned', iso(100))], [ses()], NOW), { outcome: 'abandoned', from: 'run' });
+  assert.deepEqual(taskOutcome(subject(), [], [ses({ live: true })], NOW), { outcome: 'open', from: 'sessions' });
+  assert.deepEqual(taskOutcome(subject(), [], [ses()], NOW), { outcome: 'delivered', from: 'sessions' });
+  assert.deepEqual(taskOutcome(subject(), [], [ses({ commits: [], last: iso(60) })], NOW), { outcome: 'open', from: 'sessions' });
+  assert.deepEqual(taskOutcome(subject(), [], [ses({ commits: [], last: iso(3 * 24 * 60) })], NOW), { outcome: 'no_result', from: 'sessions' });
+  // A legacy run folder has no status: the sessions decide.
+  assert.deepEqual(taskOutcome(subject(), [{ id: 'x', status: 'legacy', legacy: true }], [ses()], NOW), { outcome: 'delivered', from: 'sessions' });
+});
+
+test('wait time: from each waiting gate to the next answer, or to now while it still waits', T, () => {
+  const events = [
+    { kind: 'gate', id: 'G1', result: 'waiting', ts: iso(300) },
+    { kind: 'answer', ts: iso(240) },
+    { kind: 'gate', id: 'G2', result: 'pass', ts: iso(200) },
+    { kind: 'gate', id: 'G3', result: 'waiting', ts: iso(30) },
+  ];
+  assert.equal(waitMinutes(events, NOW), 60 + 30);
+  assert.equal(waitMinutes([], NOW), 0);
+});
+
+test('analytics: range, exclusions and coverage are counted and said, never guessed', T, () => {
+  const sessions = [
+    ses({ id: 'in1', started: iso(60) }),
+    ses({ id: 'in2', started: iso(120), tokens_by: null }),
+    ses({ id: 'ev', started: iso(60), eval: true }),
+    ses({ id: 'live', started: iso(10), live: true }),
+    ses({ id: 'adhoc', started: iso(60), subject: 'adhoc-fe-2026-11-07', subject_from: 'adhoc' }),
+    ses({ id: 'old', started: iso(3 * 24 * 60) }),
+    ses({ id: 'prev', started: iso(30 * 60) }),
+  ];
+  const a = analyticsOf({ sessions, subjects: [subject({ sessions: ['in1', 'in2', 'live', 'old', 'prev'] })], runs: [] }, { days: 1, now: NOW });
+  assert.equal(a.days, 1);
+  assert.deepEqual(a.coverage, { sessions: 5, eval: 1, live: 1, no_split: 1, adhoc: 1, unfiled: 0 });
+  // Stats leave out live sessions and those without a split; totals keep every non-eval session in range.
+  assert.equal(a.kpis.current.tokens_new.n, 2);
+  assert.equal(a.kpis.current.sessions, 4);
+  assert.equal(a.kpis.previous.sessions, 1);
+  assert.ok(!a.sessions.some((s) => s.id === 'ev'));
+});
+
+test('analytics: a session is compared with the median of its group, an outlier only above a real p90', T, () => {
+  const plain = Array.from({ length: ANALYTICS.minPeers }, (_, i) => ses({ id: `p${i}`, started: iso(60 + i) }));
+  const heavy = ses({ id: 'heavy', started: iso(30), tokens_by: { cache_write: 90000 } });
+  const a = analyticsOf({ sessions: [...plain, heavy], subjects: [subject()], runs: [] }, { days: 1, now: NOW });
+  const row = a.sessions.find((s) => s.id === 'heavy');
+  assert.equal(row.group, 'ticket');
+  assert.ok(row.ratio > 8, `ratio ${row.ratio}`);
+  assert.equal(row.outlier, true);
+  assert.equal(a.sessions[0].id, 'heavy', 'ranked by new work');
+  assert.equal(a.sessions.find((s) => s.id === 'p0').outlier, false);
+  // Too few peers: no outlier claim.
+  const few = analyticsOf({ sessions: [ses({ id: 'x', started: iso(5) }), heavy], subjects: [subject()], runs: [] }, { days: 1, now: NOW });
+  assert.equal(few.sessions.find((s) => s.id === 'heavy').outlier, false);
+});
+
+test('analytics: one row per task with all of its sessions, outcome, lead and wait time, link quality; ad hoc days stay out', T, () => {
+  const sessions = [
+    ses({ id: 'a1', started: iso(5 * 24 * 60), last: iso(5 * 24 * 60 - 30), owner_turns: 2 }),
+    ses({ id: 'a2', started: iso(90), last: iso(30), subject_from: 'branch', owner_turns: 6, checks: [{ exit: 1 }] }),
+    ses({ id: 'b1', subject: 'adhoc-fe-2026-11-07', subject_from: 'adhoc', started: iso(60) }),
+  ];
+  const runs = [{ id: 'a/ABC-1/r1', project: 'a', subject: 'ABC-1', status: 'done', legacy: false, started: iso(100), updated: iso(20), playbook: 'bug-resolution', reviews: [{}, {}], events: [{ kind: 'gate', result: 'waiting', ts: iso(80) }, { kind: 'answer', ts: iso(50) }] }];
+  const subjects = [subject({ sessions: ['a1', 'a2'], runs: ['a/ABC-1/r1'], playbook: 'bug-resolution' }), subject({ subject: 'adhoc-fe-2026-11-07', kind: 'adhoc', sessions: ['b1'] })];
+  const a = analyticsOf({ sessions, subjects, runs }, { days: 1, now: NOW });
+  assert.equal(a.tasks.length, 1);
+  const t = a.tasks[0];
+  assert.equal(t.subject, 'ABC-1');
+  assert.equal(t.sessions, 2, 'the whole task, not only the range');
+  assert.equal(t.outcome, 'done');
+  assert.equal(t.outcome_from, 'run');
+  assert.equal(t.group, 'bug-resolution');
+  assert.equal(t.owner_turns, 8);
+  assert.equal(t.wait_min, 30);
+  assert.equal(t.review_rounds, 2);
+  assert.equal(t.runs, 1);
+  assert.equal(t.lead_min, 5 * 24 * 60 - 20);
+  assert.deepEqual(t.links, { strong: 1, weak: 1 });
+  assert.equal(t.red_checks, 1);
+  assert.equal(t.tokens_new, 2 * 10010);
+  // Efficiency counts only finished tasks.
+  assert.equal(a.kpis.current.tokens_per_task.n, 1);
+});
+
+test('analytics: breakdowns by project, group and model, and a day series', T, () => {
+  const sessions = [ses({ id: 'x', started: iso(60), models: ['claude-sonnet-5-5'] }), ses({ id: 'y', started: iso(60), project: 'b' })];
+  const a = analyticsOf({ sessions, subjects: [subject({ sessions: ['x'] })], runs: [] }, { days: 7, now: NOW });
+  assert.deepEqual(a.by.project.map((r) => r.key).sort(), ['a', 'b']);
+  assert.deepEqual(a.by.model.map((r) => r.key).sort(), ['claude-opus-5-5', 'claude-sonnet-5-5']);
+  assert.equal(a.daily.length, 7);
+  assert.equal(a.daily.at(-1).sessions, 2);
+  assert.equal(a.daily.at(-1).tokens_new, 2 * 10010);
+});
