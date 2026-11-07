@@ -1,0 +1,34 @@
+# Playbook PRDs
+
+> Load this when you want to know what a playbook does, how it does it and why, or before you change one. Open one file, follow its links only if needed. The format is [docs/standards/playbook-prd.md](../standards/playbook-prd.md).
+
+These PRDs are written for the people who review and change the playbooks. The agent never loads them: it runs the playbook's own `SKILL.md`. Each rule here names the step that implements it, so a change starts in the PRD and then moves to the SKILL.
+
+The rendered site has one layout for every PRD, a flow strip per playbook, rule and gate cards and an all-rules page. Build it with `node tools/prd/build.mjs` and open `local/prd-site/index.html`.
+
+## Find your question
+
+| I want to… | Open |
+|---|---|
+| pick the right playbook for an ask, or see what every playbook shares | [_shared/README.md](_shared/README.md) |
+| understand the bug playbook in one page | [bug-resolution/README.md](bug-resolution/README.md) |
+| know how a run starts, resumes, reports progress and budgets time | [_shared/run-lifecycle.md](_shared/run-lifecycle.md) |
+| know how gates, sheets, answers and labels work | [_shared/gates-and-sheets.md](_shared/gates-and-sheets.md) |
+| know what may leave the machine, and how private data is kept out | [_shared/outward-and-safety.md](_shared/outward-and-safety.md) |
+| know how bindings, worktrees, approved files and the baseline work | [_shared/bindings-and-workspace.md](_shared/bindings-and-workspace.md) |
+| know how review and acceptance proofs work | [_shared/review-and-verification.md](_shared/review-and-verification.md) |
+| know how a run ends, and what happens when it cannot go on | [_shared/finish-and-exits.md](_shared/finish-and-exits.md) |
+
+## Playbooks
+
+| Playbook | Version described | PRD | Status of the PRD |
+|---|---|---|---|
+| bug-resolution | 0.4.3 (draft) | [bug-resolution/README.md](bug-resolution/README.md) | pilot, slice 1 of plan 008 |
+| feature-development | 0.4.3 (draft) | not written yet | slice 2 |
+| pr-feedback | 0.4.3 (draft) | not written yet | slice 2 |
+| pr-review | 0.4.3 (draft) | not written yet | slice 3 |
+| doc-audit | 0.4.3 (draft) | not written yet | slice 3 |
+
+## Rule IDs
+
+`RUN-…` rules hold for every playbook; `BUG-…`, `FEAT-…`, `REV-…`, `FB-…` and `DOC-…` belong to one playbook. `[R-…]` IDs are the owner's operating rules (`rules/`), cited and never restated.
