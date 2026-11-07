@@ -1,0 +1,51 @@
+# Cases and exits
+
+> Load this when you want to know what the ticket-tester does in an unusual situation, or you change one of those behaviours. Each row names the rules that decide it; the standard exits are in [_shared/finish-and-exits.md](../_shared/finish-and-exits.md).
+
+## Intake and plan
+
+| Case | What happens | Rules |
+|---|---|---|
+| The ticket has no acceptance criteria | plan sheet: derive criteria from the description as defaults, or stop | TT-P1-02, TT-P1-09 |
+| Criteria live in comments, subtasks or a linked document | intake collects them in order, each with its source | TT-S0-01 |
+| A criterion is vague | a proposed reading marked `probable: reading`; G-ASK only when no reading is observable | TT-P1-02 |
+| No PR or branch is linked, or several are | G-ASK names the candidates with their commits | TT-S0-02 |
+| The PR is already merged | tested at the merge commit on the fetched base | TT-RT-03 |
+| The change spans several repositories | one subject commit per repository; the stack runs them together as the environment map says | TT-S0-02, TT-P1-06 |
+| A front-end ticket with no design link | G-ASK asks for the link, proposing a frame from the design source as default; "no design" records P4 `not run` | TT-P1-05, TT-P4-01 |
+| The design connector is not authorised | G-ASK asks for an export of the frame; without one, P4 is `not run` | TT-P1-05, TT-P4-02 |
+| A role the criteria need has no identity variable | G-ASK item; a credential the owner pastes is used only in the run's process environment | TT-P1-07, RUN-SAFE-05 |
+| The ticket is pasted and no tracker is bound | the binding's default: external claims stay `probable`; the final sheet has no ticket-comment item | RUN-BIND-03, TT-P5-04 |
+| "Only test the layout" or "only the API" | the named phase plus P2; the verdict carries `(partial: …)` | TT-RT-02 |
+| A feature run of the same ticket is still open | routed to that run's final verification unless the owner asks for an independent pass | [routing.md](routing.md) Neighbours |
+
+## Running
+
+| Case | What happens | Rules |
+|---|---|---|
+| The build is red | the build error is a finding; static checks and traceability still run; verdict `FAIL` | TT-P2-05 |
+| A test fails at the base too | `pre-existing`; reported, not attributed to the change | TT-P2-03 |
+| A test passes on rerun | `flaky k/N`; never counted as proof | TT-P2-03, TT-P3-05 |
+| The stack does not start or the probe fails | one retry with a named change, then G-ASK: unblock, a deployed environment at the same commit (read-only), or stop | TT-P3-01, RUN-EXIT-05 |
+| Only a shared environment can run the rows | used read-only, and only when it serves the subject commit; each row that must write there is an `X-SAFETY` stop with the exact action | TT-P1-06, TT-P3-08 |
+| No UI runner is bound | UI-observable criteria are `not run: no UI runner`; the verdict is no better than `BLOCKED` | TT-P3-11, the verdict table in P5 |
+| An existing test proves a row but passes at the base, or is a unit test of a UI criterion | cited as supporting evidence; the run writes its own spec for the row | TT-P3-02 |
+| A third-party API the flow calls is not reachable | the response is served by interception; the row is confirmed for the app's handling, and the integration itself stays `probable` | TT-P3-12 |
+| A feature flag gates the behaviour | the flag state is part of the environment plan, a default when the ticket does not say; each row records the state it ran with | TT-P1-06 |
+| A new spec is green at the base | "behaviour present before the change"; the spec is checked for asserting the expected result | TT-P3-04 |
+| A spec fails on a selector or a login | the test's failure: fixed and rerun once, then the row is `not run: X-REPEAT` on the final sheet; the run goes on | TT-P3-09 |
+| A derived row fails and the ticket never stated its expected result | a Medium finding, a question for the owner; it does not fail the ticket | TT-P1-03, the severity table in P3 |
+| The assertion passes but the console shows an error | a Medium finding on that row | TT-P3-06 |
+| An existing test asserts the opposite of a criterion | a finding: the test or the criterion is wrong, the owner decides which | TT-P1-04 |
+| The subject branch gets a new commit during the run | rows proven before it are stale; the sheet offers to re-test the touched rows | TT-P5-02, RUN-VER-08 |
+
+## Layout and verdict
+
+| Case | What happens | Rules |
+|---|---|---|
+| The frame has no mobile viewport | defaults 1440 and 390 pixels wide, listed as defaults | TT-P4-03 |
+| The frame was changed after the ticket | a fact on the final sheet; the owner's `D-n` answers say whether the differences matter | TT-P4-02, TT-P4-06 |
+| A criterion contradicts the design | the row follows the criterion; the contradiction is a Medium finding | TT-P4-06 |
+| The owner asks the tester to fix a finding | not in this run: the bug-resolution item starts one new run with its own go-ahead | TT-P5-07 |
+| The owner wants the new specs in the repository | not in this run: Next carries them as their own delivery | TT-P5-05 |
+| Every row passes but a check could not run | `PASS WITH NOTES`, the check listed as `not run` | TT-P2-02, TT-P5-01 |
