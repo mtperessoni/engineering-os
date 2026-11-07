@@ -10,6 +10,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { buildSnapshot, createCache } from './model.mjs';
 import { analyticsOf } from './analytics.mjs';
+import { scanTranscript, transcriptIndex } from './transcript.mjs';
+import { sessionAudit, phaseTokens } from './audit.mjs';
+import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
 
@@ -58,6 +61,10 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
   const cache = createCache();
   let snap = null, liteJson = '', version = '', built = 0, error = null, rest = null, generated = null;
   let analytics = { key: null, body: '' };
+  // Transcripts read for the audit, kept until a file changes (plan 010 slices 7 and 8).
+  const scans = new Map();
+  const projectsDir = model.projectsDir ?? path.join(os.homedir(), '.claude', 'projects');
+  const scanOf = (id) => scanTranscript(transcriptIndex(projectsDir, scans, id).get(id), scans);
   const clients = new Set();
   const publish = () => {
     const body = JSON.stringify({ ...rest, error });
@@ -111,6 +118,32 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       const key = `${version}:${days}`;
       if (analytics.key !== key) analytics = { key, body: JSON.stringify(analyticsOf(snap, { days, now: model.now ?? Date.now() })) };
       return send(res, 200, 'application/json; charset=utf-8', analytics.body);
+    }
+    if (url.pathname === '/api/audit') {
+      // Where one session's tokens went (CKP-ANA-08), read from its transcript while it is on disk.
+      const s = snap?.sessions.find((x) => x.id === url.searchParams.get('id'));
+      if (!s) return json(res, { error: 'no such session' }, 404);
+      const t = scanOf(s.id);
+      if (!t) return json(res, { error: 'its transcript is no longer on disk (Claude Code removes old transcripts); only the run log digest remains' }, 404);
+      return json(res, { session: s.id, ...sessionAudit(t, { window: s.context_window }) });
+    }
+    if (url.pathname === '/api/task-tokens') {
+      // Where a task's tokens went (CKP-ANA-07): per session from the snapshot, per playbook phase from the transcripts
+      // of the sessions confirmed on its latest run.
+      const project = url.searchParams.get('project'), subject = url.searchParams.get('subject');
+      const row = snap?.subjects.find((x) => x.project === project && x.subject === subject);
+      if (!row) return json(res, { error: 'no such task' }, 404);
+      const ss = snap.sessions.filter((x) => row.sessions.includes(x.id));
+      const run = row.runs.map((id) => snap.runs.find((r) => r.id === id)).filter((r) => r && !r.legacy && r.timeline?.phases?.length).sort((a, b) => Date.parse(a.started ?? '') - Date.parse(b.started ?? '')).at(-1) ?? null;
+      const linked = run ? run.sessions.filter((l) => l.link === 'confirmed').map((l) => l.id) : [];
+      const got = linked.map(scanOf).filter(Boolean);
+      return json(res, {
+        project, subject,
+        sessions: ss.map((x) => ({ id: x.id, title: x.title, name: x.name, started: x.started, live: x.live, tokens_new: x.tokens_new, tokens_total: x.tokens_total, reread: x.tokens_by?.cache_read ?? null, active_min: x.active_min, agents_share: x.tokens_total ? x.tokens_agents / x.tokens_total : 0, transcript: Boolean(transcriptIndex(projectsDir, scans).get(x.id)) })).sort((a, b) => (b.tokens_new ?? -1) - (a.tokens_new ?? -1)),
+        run: run ? { id: run.id, playbook: run.playbook, status: run.status } : null,
+        phases: run && got.length ? phaseTokens(got, run.timeline.phases, { closedAt: ['done', 'partial', 'abandoned'].includes(run.status) ? run.updated : null }) : [],
+        phase_coverage: { linked: linked.length, scanned: got.length },
+      });
     }
     if (url.pathname === '/api/session') {
       const s = snap?.sessions.find((x) => x.id === url.searchParams.get('id'));
