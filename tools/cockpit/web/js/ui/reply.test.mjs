@@ -19,7 +19,8 @@ test('an ended session is continued here: quick answers, the box and "Continue h
 test('a live VS Code session is answered by typing into its tab; a terminal one says where to answer', T, () => {
   const live = String(replyBody(ses({ live: true, open: { window: 'vscode://file/C:/x', session: `vscode://anthropic.claude-code/open?session=${ID}` } })));
   assert.match(live, /data-reply-vscode="409a0d95/);
-  assert.match(live, /data-reply-window="vscode:\/\/file\/C:\/x"/);
+  assert.doesNotMatch(live, /data-reply-window|②/, 'plan 018: one click, the server brings the window forward');
+  assert.match(live, /Copy and open in VS Code/);
   assert.doesNotMatch(live, /data-reply-send/);
   const term = String(replyBody(ses({ live: true, entrypoint: 'cli' })));
   assert.match(term, /terminal/);
@@ -67,14 +68,25 @@ test('review 1 (#2): after a server restart a 403 reads the new token and retrie
 test('plan 018 P2: a live tab drops prompt=, so the answer is copied first, then the session opened', T, async () => {
   const { openLive } = await import('./reply.js');
   const seen = [];
-  const r = await openLive(ID, 'Siga em frente', { copy: async (t) => seen.push(['copy', t]), go: (u) => seen.push(['go', u]) });
-  assert.deepEqual(seen.map((s) => s[0]), ['copy', 'go']);
-  assert.equal(seen[0][1], 'Siga em frente');
-  assert.match(seen[1][1], /^vscode:\/\/anthropic\.claude-code\/open\?session=/);
-  assert.equal(r.copied, true);
-  const failed = await openLive(ID, 'x', { copy: async () => { throw new Error('denied'); }, go: () => {} });
+  const r = await openLive(ID, 'Siga em frente', { copy: async (t) => seen.push(['copy', t]), open: async (id) => { seen.push(['open', id]); return { window: 'W' }; } });
+  assert.deepEqual(seen, [['copy', 'Siga em frente'], ['open', ID]]);
+  assert.deepEqual(r, { copied: true, window: 'W' });
+  const failed = await openLive(ID, 'x', { copy: async () => { throw new Error('denied'); }, open: async () => ({ window: 'W' }) });
   assert.equal(failed.copied, false, 'the tab still opens when the clipboard is refused');
-  assert.equal((await openLive(ID, '  ', { copy: async () => {}, go: () => {} })), null);
+  assert.equal((await openLive(ID, '  ', { copy: async () => {}, open: async () => ({}) })), null);
+});
+
+test('plan 018 slice 2: open asks the server (POST /api/open); a server older than the page falls back to the link', T, async () => {
+  const { openVsCode } = await import('./reply.js');
+  const posts = [], went = [];
+  assert.deepEqual(await openVsCode(ID, { post: async (p, b) => { posts.push([p, b]); return { window: 'c:/w' }; }, go: (u) => went.push(u) }), { window: 'c:/w' });
+  assert.deepEqual(posts, [['/api/open', { session: ID }]]);
+  assert.deepEqual(went, []);
+  const old = await openVsCode(ID, { post: async () => { throw new Error('HTTP 405'); }, go: (u) => went.push(u) });
+  assert.deepEqual(old, { fallback: true });
+  assert.match(went[0], /^vscode:\/\/anthropic\.claude-code\/open\?session=409a0d95/);
+  await assert.rejects(openVsCode(ID, { post: async () => { throw new Error('no open VS Code window holds C:\\x'); }, go: (u) => went.push(u) }), /no open VS Code window/);
+  assert.equal(went.length, 1, 'a refusal is reported, never sent to the last active window');
 });
 
 test('review 1 #6: a session continued here that shows up live in VS Code is flagged', T, () => {

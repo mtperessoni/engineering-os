@@ -17,6 +17,7 @@ Server side (Node ≥ 24, standard library only):
 | `analytics.mjs`, `progress.mjs`, `transcript.mjs`, `audit.mjs`, `eos-usage.mjs` | cost and reasons (`ANALYTICS`), a task's progress (plan 013), a session's audit and token use (plan 010) |
 | `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`), the write guard (`writeRefusal`) |
 | `control.mjs` | continuing an ended session (plan 017): `claude -r <id> -p` hidden in its folder, jobs in memory, stopped by PID tree |
+| `vscode.mjs` | one click to a live session's tab (plan 018): the VS Code window holding its folder, from `storage.json`; `code <window>` then `code --open-url`, hidden, no shell |
 | `../run-log/flow-yaml.mjs` | the reader of the run log's YAML, beside its writer |
 
 Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016), `stages.mjs` (a task's stage, plan 015), `reply.mjs` (where an answer to a session goes, plan 017).

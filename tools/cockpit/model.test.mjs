@@ -250,6 +250,10 @@ test('owner_last (plan 018): the time of the owner\'s latest message, not a meta
   ];
   assert.equal(usageOf(lines, NOW).owner_last, iso(40));
   assert.equal(usageOf(lines.slice(2), NOW).owner_last, null);
+  // Review 1: the owner's answer to an AskUserQuestion is a tool_result with no origin; it is the owner speaking too.
+  const ask = JSON.stringify({ type: 'assistant', timestamp: iso(9), message: { id: 'm-ask', content: [{ type: 'tool_use', id: 'q1', name: 'AskUserQuestion', input: { questions: [{ question: 'Which?' }] } }], usage: { output_tokens: 1 } } });
+  const answer = JSON.stringify({ type: 'user', timestamp: iso(8), message: { content: [{ type: 'tool_result', tool_use_id: 'q1', content: 'User answered: 2' }] } });
+  assert.equal(usageOf([...lines, ask, answer], NOW).owner_last, iso(8));
 });
 
 test('task progress (plan 013): a subject row carries its state, outcome and stages; a session its story and last message', T, () => {

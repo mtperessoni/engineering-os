@@ -98,13 +98,15 @@ export function usageOf(lines, now) {
   const runRefs = new Set();
   const tracker = {}; // issue key -> {title, parent_key, parent_title}, from the tracker calls' results
   const trackerCalls = new Map();
+  const asks = new Set(); // AskUserQuestion calls: their result is the owner's answer (review 1 of plan 018)
   let title = null, lastText = null, ownerLast = null;
+  const owner = (ts) => { if (!(ms(ts) < ms(ownerLast))) ownerLast = ts; };
   for (const l of lines) {
     const human = l.includes('"human"');
     if (!human && !l.includes('"usage"') && !l.includes('tool_') && !l.includes('"ai-title"')) continue;
     let r;
     try { r = JSON.parse(l); } catch { continue; }
-    if (human && isOwnerTurn(r) && !(ms(r.timestamp) < ms(ownerLast))) ownerLast = r.timestamp;
+    if (human && isOwnerTurn(r)) owner(r.timestamp);
     if (r.type === 'ai-title' && typeof r.aiTitle === 'string' && r.aiTitle.trim()) { title = redactText(r.aiTitle.trim()).slice(0, 140); continue; }
     const m = r.message;
     if (!m) continue;
@@ -114,8 +116,10 @@ export function usageOf(lines, now) {
           if (writesInto(c)) for (const x of JSON.stringify(c.input ?? {}).matchAll(RUN_REF)) runRefs.add(`${x[1]}/${x[2]}`);
           if (/jira|issue/i.test(String(c.name))) { const k = KEY_IN.exec(String(c.input?.issueIdOrKey ?? c.input?.issueKey ?? c.input?.key ?? JSON.stringify(c.input ?? {}))); if (k) trackerCalls.set(c.id, k[1]); }
           if (now) open.set(c.id, { tool: c.name, since: r.timestamp, input: c.name === 'AskUserQuestion' ? c.input : null });
+          if (c.name === 'AskUserQuestion') asks.add(c.id);
         } else if (c?.type === 'tool_result') {
           open.delete(c.tool_use_id);
+          if (asks.has(c.tool_use_id)) owner(r.timestamp);
           const key = trackerCalls.get(c.tool_use_id);
           if (key) {
             const text = typeof c.content === 'string' ? c.content : arr(c.content).map((b) => b?.text ?? '').join('\n');
