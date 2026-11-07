@@ -38,9 +38,14 @@ Force the failure at the boundary the defect sits behind, with what the reposito
 
 The record states the forced condition ("given `GET /loans` answers 500"). The reproduction is `confirmed` for "given that condition, the symptom shows"; that the real system produces the condition stays `probable` until a capture of this run shows it.
 
+### 3a. Where a test that is not e2e lives
+
+The `repro` folder is often an e2e folder (its runner picks up browser specs only). A forced-condition test that is not e2e (a unit, jest or node test with a mocked client or a stubbed downstream) then lives beside the code under test in the detached tree, named so the bound `test_cmd` finds it, and stays untracked ([R-SCOPE-01]); check it with `git status --porcelain`, which lists it as `??`. `evidence/G1.md` says where it sits and why (`repro` is e2e-only). After the go-ahead it is promoted to a tracked regression test at its approved path, as contract §2b says for any reproduction.
+
 ## 4. Red for the reported reason
 
 - **A reproduction**: the test fails on the assertion of the expected behaviour, and the actual value matches what the ticket reports (the wrong count, the missing element, the wrong status).
+- **Read the reason from the runner's own output.** Run through the token proxy's passthrough ([R-TOOL-01]) with a reporter that prints each test's name and its failure message (a list or verbose reporter), into the output file `evidence/repro/` keeps. A compacted or summary-only output hides which assertion failed, and the gate cannot tell a reproduction from a broken test.
 - **A broken test**, never a reproduction: a failure on a selector, a login, a timeout before the symptom's step, a compile or import error, or an unrelated 5xx. Fix the test and rerun once.
 - **Green at the base**: the symptom did not appear. Go to §5 before calling it not reproduced.
 - When the symptom cannot run here at all, the test is still written to the last method tried, its form complete, so that "unblock" on the reproduction sheet only has to run it. Record `not run` with the reason of each method.

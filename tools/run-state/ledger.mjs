@@ -4,6 +4,7 @@
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
 //                                                                  no passing gate cites a run file that does not exist
+//                                                                  or is empty, or an evidence id no evidence line has
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
 import fs from 'node:fs';
@@ -78,19 +79,50 @@ function evidenceKindErrors(entry) {
 // name of a known run artifact; never by extension alone. Tokens with a colon (URLs, absolute paths, <repo>:<path>),
 // globs and paths leaving the run are not run files. Only the newest line of each gate id is judged.
 const RUN_DIRS = ['evidence', 'verification', 'ship', 'review', 'repro', 'diagnosis', 'subagents'];
-const RUN_FILES = ['report.md', 'plan.md', 'intake.md', 'review-sheet.md', 'feedback-sheet.md', 'replies.md', 'handoff-sheet.md', 'state.yaml', 'ledger.jsonl', 'context-map.md', 'impact-map.md', 'acceptance.md', 'hypotheses.md', 'design-inventory.md', 'approved-files.txt'];
+const RUN_FILES = ['report.md', 'plan.md', 'intake.md', 'review-sheet.md', 'feedback-sheet.md', 'replies.md', 'handoff-sheet.md', 'state.yaml', 'ledger.jsonl', 'context-map.md', 'impact-map.md', 'acceptance.md', 'hypotheses.md', 'design-inventory.md', 'approved-files.txt', 'learning-inbox.md'];
+
+// A file named only to say it is absent ("no X", "without X", "X: none", "X absent", "X missing", "absent: X") is prose, not a
+// citation (plan 004 §7 item 3). The negation must touch the token, inside its clause (split on , and ;).
+const NEG_BEFORE = /(?:^|\s)(?:no|without|absent:?)\s*$/i;
+const NEG_AFTER = /^\s*:?\s*(?:none|absent|missing|not (?:present|written|found)|does not exist)\b/i;
 
 function citedRunFiles(text) {
   const out = [];
-  for (let tok of String(text).split(/[\s,;]+/)) {
-    tok = tok.replace(/^[`'"([]+|[`'")\].:]+$/g, '');
-    const inRun = tok.startsWith('<run>/');
-    tok = tok.replace(/^<run>\//, '').replace(/#.*$/, '').replace(/:\d+(?:-\d+)?$/, '');
-    if (!tok || tok.includes(':') || /[*?<>$]/.test(tok) || path.isAbsolute(tok)) continue;
-    const segs = tok.split('/').filter(Boolean);
-    if (!segs.length || segs.includes('..')) continue;
-    const named = inRun || (segs.length > 1 || tok.endsWith('/') ? RUN_DIRS.includes(segs[0]) : RUN_FILES.includes(tok));
-    if (named) out.push(segs.join('/') + (tok.endsWith('/') ? '/' : ''));
+  for (const clause of String(text).split(/[,;]+/)) {
+    const re = /\S+/g;
+    let m;
+    while ((m = re.exec(clause))) {
+      const before = clause.slice(0, m.index);
+      const afterText = clause.slice(m.index + m[0].length);
+      const f = runFileOf(m[0]);
+      if (!f) continue;
+      if (NEG_BEFORE.test(before) || NEG_AFTER.test(afterText)) continue;
+      out.push(f);
+    }
+  }
+  return out;
+}
+
+function runFileOf(raw) {
+  let tok = raw.replace(/^[`'"([]+|[`'")\].:]+$/g, '');
+  const inRun = tok.startsWith('<run>/');
+  tok = tok.replace(/^<run>\//, '').replace(/#.*$/, '').replace(/:\d+(?:-\d+)?$/, '');
+  if (!tok || tok.includes(':') || /[*?<>$]/.test(tok) || path.isAbsolute(tok)) return null;
+  const segs = tok.split('/').filter(Boolean);
+  if (!segs.length || segs.includes('..')) return null;
+  const named = inRun || (segs.length > 1 || tok.endsWith('/') ? RUN_DIRS.includes(segs[0]) : RUN_FILES.includes(tok));
+  return named ? segs.join('/') + (tok.endsWith('/') ? '/' : '') : null;
+}
+
+// Evidence ids a gate cites (plan 004 §7, iteration 4): each needs an evidence line of that id, or of an id in its
+// family (E-P1.9 is met by E-P1.9-1). The gate's own record id (E-<gate id>) is the gate line itself. File names
+// (E-S2.1.md) are not ids.
+function citedEvidenceIds(text) {
+  const out = [];
+  for (const raw of String(text).split(/[\s,;()]+/)) {
+    const tok = raw.replace(/^[`'"[]+|[`'"\].:]+$/g, '');
+    if (!/^E-[A-Za-z0-9][A-Za-z0-9.-]*$/.test(tok) || /\.[a-z]{2,5}$/.test(tok)) continue;
+    out.push(tok.replace(/[.-]+$/, ''));
   }
   return out;
 }
@@ -99,10 +131,17 @@ function gateHonestyErrors(run, entries) {
   const errs = [];
   const newest = new Map();
   for (const e of entries) if (e.kind === 'gate') newest.set(e.id, e); // a later fail or corrected pass supersedes
+  const ids = entries.filter((e) => e.kind === 'evidence' && typeof e.id === 'string').map((e) => e.id);
   for (const e of newest.values()) {
     if (e.result !== 'pass' || typeof e.evidence !== 'string') continue;
     for (const f of citedRunFiles(e.evidence)) {
-      if (!fs.existsSync(path.join(run, f))) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which does not exist under the run; write it or record the gate as fail`);
+      const p = path.join(run, f);
+      if (!fs.existsSync(p)) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which does not exist under the run; write it or record the gate as fail`);
+      else if (fs.statSync(p).isFile() && fs.statSync(p).size === 0) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which is empty; write its content or record the gate as fail`);
+    }
+    for (const id of citedEvidenceIds(e.evidence)) {
+      if (id === `E-${e.id}` || ids.some((x) => x === id || x.startsWith(id + '-'))) continue;
+      errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing evidence id ${id}, which no evidence line has; append it or record the gate as fail`);
     }
   }
   return errs;

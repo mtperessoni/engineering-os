@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell, git and Node; works offline; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.4.0"
+  eos-version: "0.4.1"
   eos-maturity: "draft"
   eos-origin: "Docs and skill-bundle audits of Core, 2026-11-06 (plan 002): 78 documents read by hand, 12 cross-cutting findings (copied facts, stale conditionals, unreachable records, IDs Core cannot resolve), 20 of 22 mechanical checks without a tool, and pointers and read-when lines checked only by reading. v0.4: labelled facts on the sheet, process-only pass."
   eos-owner: "owner"
@@ -40,7 +40,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
     | a project's documents | the active project's repositories or `<Vault>/projects/<id>/` only; another project's needs the owner's request made in that project ([R-PROJ-01]) |
 
     Out of scope unless named: `docs/archive/`, change records under `changes/`, generated files (fix their source instead, [R-SSOT-01]). A path outside the active project's scope lines is not audited: it goes on the scope line as out of scope with the reason.
-4. **Scope line.** Print the goal, the scope, what is out of scope, the estimate and the defaults taken as the first progress line (contract §6); read `shared/estimating.md` before writing the estimate. Starting values until field runs recalibrate them: about 1 minute per document for the mechanical triage and about 4 per document read in P2, plus the fixes the sheet estimates. The request is the owner's request for a read-only audit ([R-SCOPE-01]): P1 to P3 edit nothing, and the sheet's answers are the yes for each fix.
+4. **Scope line.** Append the `evidence` line `E-S0` with the scope's paths and document count. Print the goal, the scope, what is out of scope, the estimate and the defaults taken as the first progress line (contract §6), each fact labelled; read `shared/estimating.md` before writing the estimate. Starting values until field runs recalibrate them: about 1 minute per document for the mechanical triage and about 4 per document read in P2, plus the fixes the sheet estimates. The request is the owner's request for a read-only audit ([R-SCOPE-01]): P1 to P3 edit nothing, and the sheet's answers are the yes for each fix.
 
 ## P1 Mechanical pass (G1.1)
 
@@ -65,7 +65,8 @@ A script cannot tell whether a process says who decides, whether a status is tru
 The owner decides every change, and usually answers in one pass, so the sheet must stand alone: each item says what is wrong, where, what the fix is and what it touches.
 
 9. **Group findings into items**: one item per fix, not per finding (24 links to one moved file are one item). Order: High, then Medium, then Low, as the checklist's priority table defines them. For each item: the findings with their evidence, the proposed smallest fix ([R-DEL-03]) worded so it could be applied as written, the files it touches, its estimate, and its class: a change to a rule or standard shows today vs proposed ([R-DEL-06]); a safety net (guardrails, alarms, rollback switches, tenant configuration) names [R-SAFE-01]. Read `references/fix-patterns.md` before proposing the first fix: it holds the usual smallest fix per check.
-10. **Write the sheet.** Fill `assets/findings-sheet.md` into `findings-sheet.md`; `references/example-findings-sheet.md` shows a filled one, read it before the first sheet of a session. It carries the per-document table with scores, the items, "mechanical only", Not checked, and Defaults taken, and ends with numbered choices (contract §7). Every Facts line and every item's findings line ends with its label (contract §7, Labels): a checker finding is `confirmed` with E-P1, a reading is `probable` until the quoted line is checked. Print it, summarise it to the owner in the owner's language in two or three lines, set `status: waiting-human` and `next: P4`, and stop.
+    - **Coverage.** Every failure line of `evidence/judgment.jsonl` maps to one item, or to a row of the sheet's "No fix" list that says `no fix: <reason>` (a gap only the owner can word, a finding already covered by another item). A failure on neither never reaches the owner, who decides from the sheet alone. Count before printing: failures = findings on items + No-fix rows.
+10. **Write the sheet.** Fill `assets/findings-sheet.md` into `findings-sheet.md`; `references/example-findings-sheet.md` shows a filled one, read it before the first sheet of a session. It carries the per-document table with scores, the items, the No-fix rows, "mechanical only", Not checked, and Defaults taken, and ends with numbered choices (contract §7). Every Facts line, each Defaults sub-line, every item's findings line and every No-fix row ends with its label (contract §7, Labels): a checker finding is `confirmed` with E-P1, a reading is `probable` until the quoted line is checked. Print it, summarise it to the owner in the owner's language in two or three lines, set `status: waiting-human` and `next: P4`, and stop.
     `G3.1 · human · pass: the owner answered the items, each A, B, C or D · on fail: an unanswered item stays open, is never fixed and goes to the report · record: E-G3.1, the answer lines`
 
 ## P4 Fixes, answered items only
@@ -92,7 +93,9 @@ The owner decides every change, and usually answers in one pass, so the sheet mu
     - DOD-4: G5.1 passed for every fixed item.
     - DOD-5: no registered term, project id from the term check, or machine path text in the sheet or the report.
 
-    `report.md`: counts by check before and after, items fixed, left open, answered C and allowlisted, the per-document scores, what was not checked, time and spend.
+    `report.md`: counts by check before and after, items fixed, left open, answered C and allowlisted, the No-fix rows, the per-document scores, what was not checked, time and spend.
+
+    **Closing message**: labelled per contract §7 in every factual claim: each count, each finding, each fix and the recheck result, each sub-bullet on its own (a parent's label does not cover its children). A finding keeps its record's label (a reading stays `probable` unless its quoted line was checked), and a finding the message names is on the sheet as an item or a No-fix row. The message ends on the numbered choices.
 
 ## Progress line
 

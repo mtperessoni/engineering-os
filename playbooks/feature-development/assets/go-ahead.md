@@ -1,32 +1,32 @@
 # Go-ahead: {ticket key} {one-line title}
 
 Facts (no answer needed)
-{Each {label} is "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7; a line whose facts rest on different records gets one label per fact.}
+{Each {label} is "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7, with an ID a step of this run wrote; every line below ends with one, "none" included, and a line whose facts rest on different records gets one label per fact.}
 - Ticket: {summary in one line}; status {status}; last updated {time}; route {S|M|L|verify-only} ({label}).
 - {Only when the done check found it} Already done: {ticket status}; {PR n merged on date as short SHA | commit short SHA}; on origin/{pr_base}: {yes|no} ({label}).
 - {Only when the request asks a question, such as how it works today} Today: {answer, each statement with file:line} ({label}).
 - Impact: {components and files}; model on {canonical screen or helper, and its source}; consumers {list}; contracts {list}; flags and permissions {list} ({label}).
 - Repositories, bases and ship order: {repo: origin/{pr_base} ({binding | default}) at {sha12 from rev-parse}, fetched {age}}; {producer before consumer} ({label}).
 - Design: {D-1..n from {frame links} | none linked} ({label}).
-- {Route L only} Design review (design-review.md): {k} boundary fields, rollout order {order}, incompatible during rollout {none | list} ({label}); plan drafted in {run}/plan.md, copied to {plan_dir path | stays in the run folder} after the go-ahead.
+- {Route L only} Design review (design-review.md): plan drafted in {run}/plan.md, copied to {plan_dir path | stays in the run folder} after the go-ahead; {k} boundary fields, rollout order {order}, incompatible during rollout {none | list} ({label}).
 - {Only when a documented rule changes} Rule {name}: today {...}; proposed {...} ([R-DEL-06]) ({label}).
 - Proof setup: UI runner {runner} from {e2e binding | repro binding | runner config (default)}, specs in {folder} ({tracked | git-ignored}), command {cmd}; each e2e spec runs red at the slice's start commit before the change, and N of N ({n}) headless at the final HEAD | no UI runner bound: proof "unit + manual check" (default) ({label}).
 - Proof needs: {per AC group: identity by env-var name, flag state, data}; how each state is set {test double | listed identity} ({label}).
-- Outside the project: {producer or dependency: what the run needs, owner, state ({label}), meanwhile {stub | handoff | wait | criterion moved out}} | none.
-- Risks and side effects: {each with how it is checked} ({label}).
+- Outside the project: {none: {why} | producer or dependency: what the run needs, owner {team}, meanwhile {stub | handoff | wait | criterion moved out}; state {state}} ({label}).
+- Risks and side effects: {risk: how it is checked ({label})}; {next risk: how it is checked ({label})} | none ({label}).
 - Other findings, not in scope: {defect or gap, estimate, its own delivery | none} ({label}).
-- Slices (each at most about 30 files or 2 hours):
-  - S1 {name}: files {list, specs included}, ACs {ids}, {minutes} min, test level {unit|integration|e2e}, leaves out {list}
-  - {verify-only form} S1 Verify at origin/{pr_base} {short SHA}: files none, ACs all, {minutes} min, methods {list}; no branch, no PR
-- Planned outward actions, decided only at the ship sheet: {push and PR per repository, ticket comment | ticket comment only | none}.
-- Defaults taken and deviations: {binding or input: default taken}; {step skipped, reordered or changed: why} | none.
+- Slices (each at most about 30 files or 2 hours; each line labels its file facts, such as a generated file or a line range, from the impact map):
+  - S1 {name}: files {list, specs included}, ACs {ids}, {minutes} min, test level {unit|integration|e2e}, leaves out {list} ({label})
+  - {verify-only form} S1 Verify at origin/{pr_base} {short SHA}: files none, ACs all, {minutes} min, methods {list}; no branch, no PR ({label})
+- Planned outward actions, decided only at the ship sheet: {push and PR per repository, ticket comment | ticket comment only | none} ({label}).
+- Defaults taken and deviations: {binding or input: default taken, resting on {the fact} ({label})}; {step skipped, reordered or changed: why ({label})} | none ({label}).
 
 Choices (answer by number; the recommended answer is marked)
 1. Goal and out of scope: {goal}. Not included: {non-goals, sibling and parent behaviour, criteria moved outside the project}. A) go B) go with changes C) stop with the impact map
    {Done check form} 1. Route (A and B each choose a route as they are; C stops): A) verify only, {minutes} min B) follow-up delivery for {gaps}, from origin/{pr_base} C) stop: accept it as done
 2. Slice plan: {S1..Sn with minutes}. A) as listed B) merge or split (say how) C) stop
 3. Estimate and PR plan: {total} min ({what drives it}); {one PR per delivery, per repository where the bases differ | no PR: no diff}. A) go B) one PR per slice: each slice runs Build to Ship on its own branch from origin/{pr_base}, so a slice that needs an unmerged earlier slice waits for its merge C) stop
-4. Acceptance criteria{, required: rows derived from the description}, each with its proof method:
+4. Acceptance criteria{, required: rows derived from the description}, each with its proof method; one ID per row, a grouped ticket AC split into one ID per sub-bullet (AC-4a, AC-4b):
    - AC-1 {testable behaviour} (e2e: {spec path}); AC-2 {behaviour not shown in the UI} (unit: {test});
    - AC-s1 {state} ({method}); AC-r1 {adjacent flow} ({method});
    - {Only when a row depends on a producer outside the project} AC-n {behaviour}: needs {producer}, {how it is proved meanwhile};

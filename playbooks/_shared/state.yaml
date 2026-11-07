@@ -19,7 +19,7 @@ started: "<ISO 8601>"
 updated: "<ISO 8601>"
 estimate_min: ~                   # the approved estimate
 elapsed_min: 0                    # minutes since started (contract §6)
-stop_at_min: ~                    # 1.5 x the approved estimate, written when the go-ahead passes
+stop_at_min: ~                    # integer: elapsed_min at the go-ahead answer + 1.5 x its estimate, rounded up (contract §6)
 slice: ~                          # "<n>/<m>" on a sliced route
 session: 1
 progress: ~                       # the last progress line (contract §6), quoted

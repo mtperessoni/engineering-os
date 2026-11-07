@@ -6,7 +6,7 @@ The rows are the contract of the delivery: the owner approves them at sheet item
 
 ## Row kinds
 
-- **AC-n**: one per acceptance criterion of the ticket, in the ticket's order, reworded only to make it testable (keep the ticket's words in a quote). A criterion that bundles two behaviours becomes two rows (AC-2a, AC-2b).
+- **AC-n**: one per acceptance criterion of the ticket, in the ticket's order, reworded only to make it testable (keep the ticket's words in a quote). A criterion that bundles two behaviours becomes two rows (AC-2a, AC-2b), and so does each sub-bullet of a grouped ticket AC ("AC 4: zero state; loading rule" gives AC-4a and AC-4b): each row has its own ID and method on sheet item 4, so the owner can approve, change or cut each one.
 - **AC-s**: a state in which the changed element looks or behaves differently, which the ticket did not list. Count the states that exist for the element today, not only the ones the change adds: a gate or flag that hides the element, a permission, an empty or loading list, an error. A copy-only change behind an existing gate still gets the "gate off" row, because that is where a label change shows up in the wrong place.
 - **AC-r**: an adjacent flow the impact map says must not change (each consumer of a changed function or contract outside the slice). Proven by its existing tests when they cover it, else by a new check.
 - **Derived rows**: a ticket with no ACs gets rows derived from its description and expected result, each marked `derived`. Item 4 of the sheet becomes required, because the owner, not the ticket, is then the source of the contract.
@@ -19,6 +19,7 @@ The rows are the contract of the delivery: the owner approves them at sheet item
 4. **An app or service no project repository holds** (check the repositories in the resolver's `scope:` first, because a mobile build or an API can live in a repository the project does own): the behaviour is not planned as project work. The row names the producer and goes to the contract §7 "Outside the project" slot, with what the run proves meanwhile (the project's side against a stub or a fixed response).
 5. **No UI runner bound**: the row's method is `unit + manual check`, listed under Defaults taken; at AC-V it is `probable: manual check pending` until the owner's check on the ship sheet is recorded (`shared/ac-verify.md` §4).
 6. A weaker method for a UI-observable row, or `read` for any row, is a deviation shown on the row with its reason; `read` supports only `probable`.
+7. **The test reaches the state the row names.** A loading row needs a test that observes loading (the request held back by a route or a deferred fake), an error row one that forces the error, an empty row one with no data; a test that renders only the final state proves none of them. Name on the row how the test reaches that state.
 
 ## Identity, flag and data per row
 

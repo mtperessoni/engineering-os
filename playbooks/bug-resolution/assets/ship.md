@@ -6,7 +6,8 @@ Facts (shared/outward.md §3)
 - Bases: {repository: pr_base (binding | default | corrected at go-ahead); base check {pass | mismatch: what}} ({label}, {evidence ID}).
 - Render check of every body: {pass} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
-- Outside the project: {none | producer or dependency, owner, state (label), what the PR does meanwhile}.
+- Outside the project: {none | producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
+- Defaults taken and deviations since the go-ahead: {each, with the fact it rests on | none} ({label}, {evidence ID}).
 - Tracker: {ticket comment below | no tracker bound} ({label}, E-S3).
 - Time: {spent} of {estimate} min ({label}, {evidence ID of the budget check, contract §6}).
 

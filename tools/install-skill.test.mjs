@@ -152,6 +152,19 @@ test('the real Core playbook has no harness keys, a closed frontmatter and cites
   assert.match(installed, /^disable-model-invocation: true$/m);
 });
 
+// The description's text: a `>-` block folded the way YAML folds it (lines joined by one space), else the scalar.
+function descriptionOf(text) {
+  const fm = text.split(/^---\s*$/m)[1] ?? '';
+  const lines = fm.split(/\r?\n/);
+  const i = lines.findIndex((l) => l.startsWith('description:'));
+  if (i < 0) return '';
+  const head = lines[i].slice('description:'.length).trim();
+  if (head !== '>-' && head !== '>') return head.replace(/^"|"$/g, '');
+  const body = [];
+  for (const l of lines.slice(i + 1)) { if (!/^\s+\S/.test(l)) break; body.push(l.trim()); }
+  return body.join(' ');
+}
+
 test('every Core playbook keeps the v0 contract and installs idempotently', T, () => {
   const root = path.resolve(import.meta.dirname, '..', 'playbooks');
   const names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'SKILL.md'))).map((d) => d.name);
@@ -171,6 +184,9 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     const BUILTIN = ['code-review', 'review', 'security-review', 'simplify', 'init', 'loop', 'schedule', 'run', 'help', 'clear', 'compact', 'config', 'memory', 'mcp'];
     assert.ok(!BUILTIN.includes(name), `${name}: collides with a built-in harness command`);
     assert.match(text, /^description: (>-\s*\n\s*)?"?Use when/m, `${name}: description starts with "Use when"`);
+    const desc = descriptionOf(text);
+    assert.ok(desc.length <= 1024, `${name}: description is ${desc.length} characters, over the skill spec limit of 1024`);
+    assert.match(desc, /Do not use when/, `${name}: description keeps "Do not use when"`);
     assert.match(text, /eos-kind: "playbook"/, `${name}: eos-kind`);
     assert.ok(text.split('\n').length <= 300, `${name}: at most 300 lines`);
     assert.ok(!/\b(Bash|PowerShell|Grep|Glob)\b|\bRead\(|\bEdit\(|mcp__/.test(text.split(/^---\s*$/m).slice(2).join('---')), `${name}: no product tool names in the body`);

@@ -215,6 +215,7 @@ test('validateRun fails a passing gate whose evidence names a run file that does
   fs.writeFileSync(path.join(run, 'plan.md'), 'x');
   append(run, 'gate', { id: 'G-DOD', result: 'pass', evidence: 'E-G-DOD: report.md DoD table; DOD-2 not applicable' });
   append(run, 'gate', { id: 'G2.1', result: 'pass', evidence: 'evidence/E-S2.1.md, `plan.md#slices`, plan.md:12' });
+  append(run, 'evidence', { id: 'E-S2.2', claim: 'files read', status: 'confirmed', artifact: 'evidence/E-S2.1.md' });
   append(run, 'gate', { id: 'G2.2', result: 'pass', evidence: 'E-S2.2; fe:src/app/foo.ts and src/app/bar.ts read; see https://x.example/a.md; C:/w/fe/README.md' });
   append(run, 'gate', { id: 'G2.3', result: 'pass', evidence: '<run>/ship/verdict.md' });
   append(run, 'gate', { id: 'G2.4', result: 'pass', evidence: 'evidence/missing.txt' });
@@ -223,8 +224,8 @@ test('validateRun fails a passing gate whose evidence names a run file that does
   const errs = validateRun(run);
   assert.equal(errs.length, 3, errs.join('\n'));
   assert.match(errs[0], /ledger\.jsonl:1: gate G-DOD passes citing report\.md, which does not exist under the run/);
-  assert.match(errs[1], /ledger\.jsonl:4: gate G2\.3 .*ship\/verdict\.md/);
-  assert.match(errs[2], /ledger\.jsonl:5: gate G2\.4 .*evidence\/missing\.txt/);
+  assert.match(errs[1], /ledger\.jsonl:5: gate G2\.3 .*ship\/verdict\.md/);
+  assert.match(errs[2], /ledger\.jsonl:6: gate G2\.4 .*evidence\/missing\.txt/);
   fs.writeFileSync(path.join(run, 'report.md'), 'x');
   fs.mkdirSync(path.join(run, 'ship'));
   fs.writeFileSync(path.join(run, 'ship', 'verdict.md'), 'x');
@@ -298,15 +299,59 @@ test('side_effect action is stored in lower case, and has finds it in any case',
 });
 
 // Plan 002-v0.3 fix round 4 (item 8): subagents/ and approved-files.txt are run artifacts.
-test('gate honesty knows subagents/ and approved-files.txt', T, () => {
+test('gate honesty knows subagents/, approved-files.txt and learning-inbox.md', T, () => {
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
-  append(run, 'gate', { id: 'G10', result: 'pass', evidence: 'subagents/refuter-brief.md, approved-files.txt' });
+  append(run, 'gate', { id: 'G10', result: 'pass', evidence: 'subagents/refuter-brief.md, approved-files.txt, learning-inbox.md' });
   const errs = validateRun(run).join('\n');
   assert.match(errs, /gate G10 passes citing subagents\/refuter-brief\.md/);
   assert.match(errs, /gate G10 passes citing approved-files\.txt/);
+  assert.match(errs, /gate G10 passes citing learning-inbox\.md/);
   fs.mkdirSync(path.join(run, 'subagents'));
   fs.writeFileSync(path.join(run, 'subagents', 'refuter-brief.md'), 'x');
   fs.writeFileSync(path.join(run, 'approved-files.txt'), 'x');
+  fs.writeFileSync(path.join(run, 'learning-inbox.md'), 'x');
   assert.deepEqual(validateRun(run), []);
+});
+
+// Plan 004 §7 item 3 (iteration 4): a gate may name a file only to say it is absent; that is no missing-evidence error.
+test('gate honesty accepts a file named only as absent ("no X", "X: none", "absent")', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'gate', { id: 'G1.8', result: 'pass', evidence: 'no design-inventory.md: none; evidence/figma.txt: none; context-map.md absent; without hypotheses.md' });
+  assert.deepEqual(validateRun(run), []);
+  append(run, 'gate', { id: 'G1.9', result: 'pass', evidence: 'no acceptance.md; evidence/real.txt read' });
+  const errs = validateRun(run);
+  assert.equal(errs.length, 1, errs.join('\n'));
+  assert.match(errs[0], /gate G1\.9 passes citing evidence\/real\.txt, which does not exist/);
+});
+
+// Plan 004 §7 (iteration 4): a confirmed label once cited a 0-byte fetch file.
+test('gate honesty fails a cited evidence file that exists but is empty', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.mkdirSync(path.join(run, 'evidence', 'repro'), { recursive: true });
+  fs.writeFileSync(path.join(run, 'evidence', 'fetch.txt'), '');
+  append(run, 'gate', { id: 'G2', result: 'pass', evidence: 'evidence/fetch.txt and evidence/repro/' });
+  const errs = validateRun(run);
+  assert.equal(errs.length, 1, errs.join('\n'));
+  assert.match(errs[0], /gate G2 passes citing evidence\/fetch\.txt, which is empty/);
+  fs.writeFileSync(path.join(run, 'evidence', 'fetch.txt'), 'x');
+  assert.deepEqual(validateRun(run), []);
+});
+
+// Plan 004 §7 (iteration 4, fixture feature grading): a pass cited E-ids that no evidence line had.
+test('gate honesty fails a passing gate citing an evidence id with no evidence line', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'gate', { id: 'G3.4', result: 'pass', evidence: 'E-G3.4; E-S17 and E-P1.9 (E-S2.1.md is a file name, not an id); AC-1 to AC-3' });
+  append(run, 'gate', { id: 'G3.5', result: 'fail', evidence: 'E-NEVER' });
+  let errs = validateRun(run).join('\n');
+  assert.match(errs, /gate G3\.4 passes citing evidence id E-S17, which no evidence line has/);
+  assert.match(errs, /gate G3\.4 passes citing evidence id E-P1\.9, which no evidence line has/);
+  assert.doesNotMatch(errs, /E-G3\.4,|E-S2\.1|E-NEVER/, 'its own record id, a file name and a failing gate are not judged');
+  append(run, 'evidence', { id: 'E-S17', claim: 'red at base, green at HEAD', status: 'confirmed', artifact: 'evidence/E-S17.md' });
+  append(run, 'evidence', { id: 'E-P1.9-1', claim: 'head pinned', status: 'confirmed', artifact: 'evidence/pin.txt' });
+  errs = validateRun(run);
+  assert.deepEqual(errs, [], 'an id family E-P1.9 is met by E-P1.9-1');
 });

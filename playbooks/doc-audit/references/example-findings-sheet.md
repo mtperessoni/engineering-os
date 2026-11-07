@@ -1,6 +1,6 @@
 # Example: a filled findings sheet
 
-Read when: you write the first findings sheet of a session (step 10). The repository is fictional: a small recipe app whose `docs/` holds an index, a release procedure and two decision records, plus one skill bundle under `skills/plating/`. The owner typed: "audit the docs and the plating skill, nothing else". Note what makes it good: every fact and finding says where it is and how sure it is, one item covers one fix even when it closes several findings, the rule change shows today against proposed, the false positive becomes an allowlist row instead of disappearing, and the choices tell the owner exactly how to answer.
+Read when: you write the first findings sheet of a session (step 10). The repository is fictional: a small recipe app whose `docs/` holds an index, a release procedure and two decision records, plus one skill bundle under `skills/plating/`. The owner typed: "audit the docs and the plating skill, nothing else". Note what makes it good: every fact and finding says where it is and how sure it is, every failed check is on an item or a No-fix row, one item covers one fix even when it closes several findings, the rule change shows today against proposed, the false positive becomes an allowlist row instead of disappearing, and the choices tell the owner exactly how to answer.
 
 ---
 
@@ -15,14 +15,16 @@ Every line ends with its label (contract §7).
 - Scope: `docs/`, `skills/plating/` (9 documents). Out of scope: `docs/archive/` (not named). (confirmed, E-S0)
 - Mechanical pass: 9 files, 4 error, 6 warn, 1 info; term check ran (tracked files only); working-tree term check over 1 changed file: no hit. (confirmed, E-P1, `evidence/p1.jsonl`)
 - Triage: 9 true, 1 false positive, 0 intended. (confirmed, E-P1)
-- Judgment pass: 5 documents read (3 with findings, 2 clean). (confirmed, E-P2, `evidence/judgment.jsonl`)
-- Defaults taken: scope `docs/` read as "the docs" without the archive; the S0 load cap left at 400 lines.
+- Judgment pass: 5 documents read (3 with findings, 2 clean); 4 failures: 3 on items, 1 in No fix. (confirmed, E-P2, `evidence/judgment.jsonl`)
+- Defaults taken:
+  - scope `docs/` read as "the docs" without the archive, because the owner named no subfolder (confirmed, E-S0);
+  - the S0 load cap left at 400 lines, because no line in the request changes it (confirmed, E-S0).
 
 ## Per document
 
 | Document | (a) rules | (b) process | (c) signal | Findings | Verdict |
 |---|---|---|---|---|---|
-| docs/release.md | 4 | 3 | 4 | link, J-01 | fix |
+| docs/release.md | 4 | 3 | 4 | link, J-01, J-10 | fix |
 | docs/decisions/ADR-0002-cache.md | 4 | n/a | 5 | adr-status, J-07 | fix |
 | docs/INDEX.md | 5 | n/a | 5 | adr-status | fix |
 | skills/plating/SKILL.md | 5 | 5 | 5 | pointer | fix |
@@ -75,6 +77,10 @@ Answer each item by its number and a letter: A fix as proposed · B fix with you
 - Touches: tools/doc-audit/allow.tsv. Estimate: 1 min.
 - Class: plain edit.
 - Allowlist row: `tool<TAB>docs/release.md<TAB>bake.sh`
+
+## No fix
+
+- J-10 at docs/release.md:20: step 6 says "notify the channel" without naming it; no fix: only the owner knows which channel, so no fix can be worded as written (probable, E-P2).
 
 ## Not checked
 

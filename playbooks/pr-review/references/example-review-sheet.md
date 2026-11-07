@@ -7,7 +7,7 @@ The project is fictional: a small storefront. Its web repository has the key `we
 After refutation, two findings stand: one is new, and one High is already raised in an open thread. One candidate was dropped.
 
 What makes it good:
-- **Labels.** Every fact ends with its label and record, and each criterion cites the line or record that shows it.
+- **Labels.** Every fact line ends with its label and evidence ID, the Defaults, Outside the project, Stated condition and Run versus read lines included, and each criterion cites the line or record that shows it.
 - **Open threads.** The High an open thread already raises is counted for the verdict and cited, not drafted again.
 - **Base drift.** Plain drift is a fact plus an update choice, not a finding.
 - **Findings.** Each finding has a failure path a teammate can reproduce.
@@ -25,40 +25,43 @@ Run: 2026-11-06-pr-review-pr-web-41-r1. review: 1/5. Route: first. Written in En
 Facts (no answer needed; every line ends with its label, contract §7)
 - PR: web, feat/SHOP-212-coupons into main, state open, merge base 4b7d10e9c2aa, head 9c41e07ab2d3. Head moved since the previous round: first round. Head compared with the newest existing review: unchanged. (confirmed, E-P1.9)
 - Range reviewed: from dependency head 51ad0c3e9b17, stacked on web#40 (open). (confirmed, E-P1.9)
-- Base: 12 commits behind main (e02f4a7c1d58); host merge state clean; merge-tree clean. (confirmed, E-P1.9-2, evidence/drift.txt)
-- Ticket: SHOP-212:
+- Base: 12 commits behind main (e02f4a7c1d58); host merge state clean; merge-tree clean. (confirmed, E-P1.9-2)
+- Ticket: SHOP-212, five criteria, read through the tracker binding. (confirmed, E-P1.12)
   - AC-1 (a valid code lowers the total): met at `src/cart/coupons.ts:41` (confirmed, E-P1.11-1).
-  - AC-2 (an expired code shows an error): met at `src/cart/coupons.ts:63` (probable, read only).
-  - AC-3 (one code per cart): unmet, F1 (probable, E-F1).
-  - AC-4 (codes in the order summary e-mail): covered by sibling PR web#43 (probable, named in the ticket, E-P1.12).
+  - AC-2 (an expired code shows an error): met at `src/cart/coupons.ts:63` (probable, E-P2.13: read, no test reaches the error).
+  - AC-3 (one code per cart): unmet (probable, F1).
+  - AC-4 (codes in the order summary e-mail): covered by sibling PR web#43, named in the ticket; its head was not read (probable, E-P1.12).
   - AC-5 (a coupon has an end date): delivered by dependency PR web#40 at `src/cart/coupon.model.ts:12` of its head 51ad0c3e9b17 (confirmed, E-P1.12).
 - Diff: 7 files, +212/-18, counted from evidence/numstat.txt; integrity check pass (7 headers, 7 numstat lines). Lenses applied: core passes only. Round result: ok. (confirmed, E-P1.10)
-- Existing review state: open threads 2, cited, not redrafted: 88123 (button label): still open; 88130 (total below cost on a negative price): still open. Critical or High raised in an open thread and counted for the verdict: F2 (88130). Approvals: none. Your state: unknown, default "none" (probable, the host returned 403 for the user read, E-P1.8). Build: pass (3 checks) (confirmed, E-P1.8).
+- Existing review state: open threads 2, cited, not redrafted: 88123 (button label): still open; 88130 (total below cost on a negative price): still open. Critical or High raised in an open thread and counted for the verdict: F2 (88130). Resolved by deletion: none. Approvals: none. Your state: unknown, default "none" (probable, the host returned 403 for the user read, E-P1.8). Build: pass (3 checks) (confirmed, E-P1.8).
 - Depends on: web#40 merges first, because AC-5's end date lives there. Boundary: not paired. (confirmed, E-P1.8)
-- Outside the project: none.
+- Outside the project: none; every repository the change needs is `web`. (confirmed, E-P2.13)
 - Safety nets touched: none. (confirmed, E-P2.13)
 - Run versus read:
   - Run: F1 depends on timing, so the related tests ran at the head in a detached worktree: 14 pass, none failed, so there was no merge-base run (confirmed, E-P1.11-1). Typecheck of the 3 touched files: clean (confirmed, E-P1.11-2).
-  - Only read: the CouponForm component and the price formatter.
-  - Check warnings: none. Not reviewed: nothing.
+  - Only read: the CouponForm component and the price formatter (probable, E-P2.13).
+  - Check warnings: none. Not reviewed: nothing (confirmed, E-P1.11-1).
 - Bindings: pr_host github, pr_base main, tracker bound, review default, test_cmd bound. (confirmed, E-S0.3)
 - Defaults taken and deviations:
-  - The review lenses are none, so the review ran the core passes only.
-  - The host could not tell who you are, so your review state is taken as none.
-- Findings: Critical 0, High 2, Medium 0, Low 0; adjacent 0 (security 0); dropped after refutation 1 (by the fresh refuter 1). (confirmed, ledger evidence lines)
+  - The `review` binding names no lens file, so the review ran the core passes only (confirmed, E-S0.3).
+  - The host returned 403 for the user read, so your review state is taken as none (confirmed, E-P1.8).
+- Findings: Critical 0, High 2, Medium 0, Low 0; adjacent 0 (security 0); dropped after refutation 1 (by the fresh refuter 1). (confirmed, E-P3.18-counts)
 - Verdict proposal: request changes, because F1 breaks AC-3 and F2 (open thread 88130) lets a total drop below cost. It is advice and posts nothing.
-- Stated condition: "approve if it's fine". It does not hold: two Highs stand. It pre-fills the choices below; it does not answer them.
-- Render check: pass. (confirmed, E-G3.1-render, evidence/render-check.txt)
+- Stated condition: "approve if it's fine". It does not hold, because F1 and F2 stand. It pre-fills the choices below; it does not answer them. (confirmed, E-P3.18-counts)
+- Render check: pass. (confirmed, E-G3.1-render)
+- Tracker: nothing the ticket needs, so no ticket comment is drafted. (confirmed, E-P1.12)
+- Time: estimate 21 min, stop at 33, spent 16 at this sheet. (confirmed, E-P3.18-time)
+- Not done: nothing is posted until you answer; the re-review after the author's push goes to item 6. (confirmed, E-P3.18-counts)
 
 Findings (ranked; full records are the ledger's evidence lines)
 - F1 High probable by fresh `src/cart/coupons.ts:48`: a re-submitted coupon is applied a second time to the same cart. Failure path: tap Apply twice before the first response returns -> two discount lines, total below cost. Suggest: return early when the cart already holds this code, and add a test that applies the same code twice.
-- F2 High confirmed by self `src/cart/total.ts:22`, raised in open thread 88130: cited, not drafted: a negative unit price passes validation. Failure path: an item priced -5 -> the total is lowered by the line instead of rejected (test ran, E-F2). Suggest: as the thread asks.
+- F2 High confirmed by self `src/cart/total.ts:22`, raised in open thread 88130: cited, not drafted: a negative unit price passes validation. Failure path: an item priced -5 -> the total is lowered by the line instead of rejected (test ran, F2). Suggest: as the thread asks.
 
 Adjacent observations (unchanged lines or earlier heads, never blocking; at most 3, plus every security observation)
 - none
 
 Dropped after refutation
-- F3: the total could go negative, refuted by fresh: `src/cart/total.ts:30` clamps it at zero. (confirmed, E-F3)
+- F3: the total could go negative, refuted by fresh: `src/cart/total.ts:30` clamps it at zero. (confirmed, F3)
 
 Questions (at most 3)
 - none
@@ -85,4 +88,4 @@ Answer like "1.* A 2A 3A 5A 6.1". A B re-renders that body, shows it again and w
 
 ---
 
-The summary to the owner, in the owner's language (here Portuguese): "PR 41 do web: 2 High (cupom aplicado duas vezes num toque duplo; preço negativo, já na thread 88130). Proponho request changes; sua condição 'aprova se estiver ok' não se cumpre. Nada foi postado. Responda: 1.* A 2A 3A 5A 6.1 (recomendado)."
+The summary to the owner, in the owner's language (here Portuguese), with each fact labelled and the sheet's own counts: "PR 41 do web: 2 High, cupom aplicado duas vezes num toque duplo e preço negativo, já na thread 88130 (confirmed, E-P3.18-counts). Proponho request changes; sua condição 'aprova se estiver ok' não se cumpre. Nada foi postado (confirmed, E-G3.1). Responda: 1.* A 2A 3A 5A 6.1 (recomendado)."

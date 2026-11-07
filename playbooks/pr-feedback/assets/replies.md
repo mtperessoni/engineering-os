@@ -1,15 +1,16 @@
 # Replies: {PR id} {one-line title}
 
 Facts (every line ends with its label, contract §7)
-- New commits: {repository: SHA, subject} (local, not pushed) | none ({replies-only route | no fix approved}). Branch {head} on destination {pr_base} ({binding | default}). (confirmed, E-S2.2)
+- New commits: {repository: SHA, subject} (local, not pushed) | none ({replies-only route | no fix approved}). Branch {head} on destination {pr_base} ({binding | default}). ({confirmed | probable}, E-{id})
 - PR state re-read at {time}: {open | other}. Branch check (`shared/outward.md` §4): remote head still {anchor}: {yes | no, moved to {SHA}}; local log holds only this run's commits{ and the local commits kept by item 6}: {yes | no}. (confirmed, E-S3.1)
 - Tests: related checks {result vs baseline}; fix-defect and fixed-local tests {red at anchor, green at HEAD: names}; fix-change checks {result}; e2e {spec: 3/3 | flaky | none found | skipped by 7C}; full suite vs baseline {result}. review: {N}/5. Open findings: {none | list with severity}. ({confirmed | probable}, E-G2.1)
-- Render check: {pass | fail: what}. (confirmed, {evidence ID})
+- Render check: {pass | fail: what}. (confirmed, E-{id})
 - New since triage: {thread ids marked new | none}. {A new fix is not here: it went back to the feedback sheet as item {n}.} (confirmed, E-S3.1)
-- Blocked (`X-DEP`): {item, what is missing, its body file | none}. ({confirmed | probable}, {evidence ID})
-- Time: planned {min}, spent {min}. (confirmed, {evidence ID of the budget check, contract §6})
-
-Not done (no fact, no answer needed): {out-of-scope threads, each with an estimate and where it goes}. This playbook drafts no ticket comment.
+- Blocked (`X-DEP`): {item, what is missing, its body file | none}. ({confirmed | probable}, E-{id})
+- Time: planned {min}, spent {min}. (confirmed, E-{id of the budget check, contract §6})
+- Tracker: this playbook drafts no ticket comment{; ticket {key} read at S0.4 | ; no tracker bound}. ({confirmed | probable}, E-{id})
+- Outside the project: {producer or dependency, what is needed, its owner, its state, what the run does meanwhile | none}. ({confirmed | probable}, E-{id})
+- Not done: {out-of-scope threads, each with an estimate and where it goes | nothing}. ({confirmed | probable}, E-{id})
 
 Drafts (English, each claim worded by its status; each body is its file under `ship/`, shown here in full)
 - {thread id} · {file:line} · fixed in {SHA}: {what changed, one or two sentences}. Test: {name}. Evidence: {path}. (`ship/reply-{thread id}.md`; posted only once {SHA} is on the remote)

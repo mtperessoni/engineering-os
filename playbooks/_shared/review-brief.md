@@ -8,6 +8,8 @@ Read when: the run reaches its review step (bug-resolution, feature-development,
 - **The brief**: the project's `extensions/<playbook>/EP-review.md` when it exists (it replaces §2 below, never §1); else §2, filled. Save the filled brief to `<run>/subagents/review-r<round>-brief.md` before the dispatch. The subagent returns its lines in its final message; the session writes them to `<run>/subagents/review-r<round>.txt` (a subagent's own Markdown report write can be refused by the harness).
 - **Findings stay `probable`** until this session checks each one against the code. A finding that does not hold is dropped with one line of why.
 - **Critical and High** are fixed under the playbook's fix step, then rechecked against the fix diff only. **Medium and Low** ride along when cheap, else go to Not done.
+- **Lows stop**: a Low found on the fix of a Low is not fixed in this run; it goes to Not done, so a chain of cosmetic rounds never delays the ship sheet.
+- **Final verification waits** for the last round's hand-back: the subagent's lines are written to `review-r<round>.txt` and the `review` line is appended before any final-verification run starts, and the final verification names the HEAD that round read. Outputs older than that hand-back do not count.
 - Say `review: N/5` each round and append a `review` line (round, counts, result). Stop and ask the owner (`shared/exceptions.md` §2) when a round has more Critical plus High than the round before, or when a Critical or High is still open at 5/5 ([R-REV-01]).
 
 ## 2. Default brief

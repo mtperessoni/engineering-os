@@ -59,6 +59,7 @@ AC: 4/5 confirmed, 1 probable: manual check pending. Parity: 5/6 by rows, 1 by d
 ```
 
 - IDs: `AC-n` the ticket's or the approved items; `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when a frame is linked; `D-<n>` a design row (feature-development).
+- **The row's test reaches the state it names**: a row for a transient state (loading, an error, an empty list) cites a test that holds the app in that state and asserts it there (a delayed or forced response), never one that only renders the final state.
 - **Met** means `confirmed` at the current HEAD. Each row also gets an `evidence` ledger line with its ID, claim, status, artifact and `kind`.
 - **Manual check pending** counts as met at the final-verification gate (feature G3.4, bug G4) only when the go-ahead approved the "unit + manual check" default for that row and its unit test is green at HEAD. The ship sheet then carries one item per such row; the owner's answer is recorded as an `answer` line, and an A adds an `evidence` line (kind `check`, artifact the answer) that turns the row `confirmed`. A B (the check fails) is an unmet row: back to the fix step under the playbook's loop. Until answered, every sheet and report counts these rows apart from the confirmed ones.
 - A HEAD that moves after a row was proven makes that row stale: rerun it, or only the touched rows when the diff since the proof clearly cannot reach the others (say which).

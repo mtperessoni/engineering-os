@@ -4,7 +4,7 @@ Read when: S0.4 is about to write `evidence/comments.json`, on the first round o
 
 ## What to read
 
-- The calls are in the host procedure's Reads section. Read every page of every comment kind it lists. Skip deleted comments, and count them. Skip resolved threads unless the owner names them. Keep outdated threads and flag them, because the reviewer may still expect an answer.
+- The calls are in the host procedure's Reads section. Read every page of every comment kind it lists. Skip deleted comments, and count them. A thread whose root is deleted while its replies remain is **resolved by deletion**, as the host procedure defines it: it gets `resolved: deleted`, stays in the file and on the sheet's counts, and gets no reply or resolve item. Skip resolved threads unless the owner names them. Keep outdated threads and flag them, because the reviewer may still expect an answer.
 - **Resolution state.** Take it from the read the host procedure names, never from the list. On Bitbucket that is one single-comment read per thread; on GitHub it is the thread-state query.
   - Write each result to `evidence/resolution-reads.txt`, one line per thread: the thread id, the call, the field read, and `resolved` or `open`.
   - Then append one `evidence` line per thread:
