@@ -368,3 +368,30 @@ body.calm .tech { display: none !important; }
 .cc-mark { stroke-width: 1; opacity: 0.55; }
 .break-all { word-break: break-all; }
 .mx-16 { margin: 10px 16px; }
+
+/* Task stage (plan 015): the four-stage stepper, whose move, the next move, the PRs. */
+.stg { display: flex; gap: 4px; list-style: none; margin: 4px 0 12px; padding: 0; flex-wrap: wrap; }
+.stg-step { flex: 1 1 110px; min-width: 0; padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); }
+.stg-step.done { color: var(--good-text); background: color-mix(in srgb, var(--good) 12%, transparent); border-color: transparent; }
+.stg-step.current { color: var(--ink); background: var(--accent-wash); border-color: var(--accent); font-weight: 600; }
+.stg-label { display: block; font-size: 13px; }
+.stg-sub { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); margin-top: 2px; }
+.stg-who { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.stg-next { margin: 6px 0; font-size: 13.5px; color: var(--ink); }
+.stg-who .stg-next { margin: 0; }
+.stg-back { margin: 6px 0; font-size: 13px; color: var(--ink-2); }
+.stg-row { display: flex; gap: 8px; align-items: center; margin: 6px 0 2px; flex-wrap: wrap; }
+.stg-name { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.stg-mini { display: inline-flex; gap: 3px; align-items: center; }
+.stg-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--surface-3); border: 1px solid var(--line); }
+.stg-dot.done { background: var(--good); border-color: transparent; }
+.stg-dot.current { background: var(--accent); border-color: transparent; box-shadow: 0 0 0 2px var(--accent-wash); }
+.wcard .stg-next { font-size: 12.5px; margin: 2px 0 0; }
+.col-head .dot.stg-doing { background: var(--s1); } .col-head .dot.stg-pr { background: var(--warning); }
+.col-head .dot.stg-merged { background: var(--s5); } .col-head .dot.stg-closed { background: var(--good); }
+.pr-list { list-style: none; margin: 0; padding: 0; }
+.pr-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.pr-row:first-child { border-top: 0; }
+.pr-num { font-family: var(--mono); font-weight: 600; }
+.pr-title { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.pr-pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }

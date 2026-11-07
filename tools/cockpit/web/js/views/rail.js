@@ -1,7 +1,7 @@
 // The left rail: views, projects, the snapshot's age; and the search suggestions.
 import { ms } from '../../../shared/time.mjs';
 import { clock } from '../clock.js';
-import { projName, sessionState } from '../derive.js';
+import { alertsToLook, lastSeenAt, projName, sessionState } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { href, projBadge, tech } from '../ui/parts.js';
@@ -11,7 +11,7 @@ export function rail(route) {
   const s = S.snap;
   const item = (h, ico, text, right = '') => html`<a class="nav-item${route === h || (h !== '#/' && route.startsWith(`${h}/`)) ? ' active'
     : ''}" href="${h}"><span class="nav-ico" aria-hidden="true">${ico}</span><span class="grow">${text}</span>${right}</a>`;
-  const top = s.alerts.filter((a) => a.severity === 'critical' || a.severity === 'high').length;
+  const top = alertsToLook(s, lastSeenAt()).length; // the same alerts as Now's "Needs a look"
   const needs = s.runs.filter((r) => r.waiting).length + s.sessions.filter((x) => sessionState(x) === 'idle').length;
   const projects = [...s.projects].sort((a, b) => (b.live - a.live) || (ms(b.last) - ms(a.last)) || a.id.localeCompare(b.id));
   const active = projects.filter((p) => p.subjects || p.live);

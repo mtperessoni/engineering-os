@@ -2,9 +2,9 @@
 import { cut, dur, plural, tok } from '../../../shared/format.mjs';
 import { dayOf, ms } from '../../../shared/time.mjs';
 import { ago, clock, minsSince } from '../clock.js';
-import { pbName, projName, runSays, sesName, sessionAsks, sessionRun, sessionState, subjectTitle, termName } from '../derive.js';
+import { alertsToLook, lastSeenAt, pbName, projName, runSays, sesName, sessionAsks, sessionRun, sessionState, subjectTitle, termName } from '../derive.js';
 import { html } from '../html.js';
-import { S, shown, store } from '../state.js';
+import { S, shown } from '../state.js';
 import { card, empty, href, kpi, openBtn, pageOf, pill, reveal, tech } from '../ui/parts.js';
 import { sessionTile } from '../ui/session.js';
 import { alertList } from '../ui/work.js';
@@ -18,11 +18,9 @@ export function viewNow() {
   const waitingRuns = s.runs.filter((r) => r.waiting);
   const needs = [...waitingRuns.map((r) => ({ since: r.waiting.since ?? r.updated, r })), ...idle.map((x) => ({ since: x.status_since,
     x }))].sort((a, b) => ms(a.since) - ms(b.since));
-  const lastSeen = Number(store.get('cockpit.lastSeen', Date.now() - 12 * 3600000));
-  // On Now: serious alerts about open work, or raised since the last look; the Alerts page keeps every one.
-  const openWork = (a) => (a.run && s.runs.some((r) => r.id === a.run && !['done', 'partial',
-    'abandoned'].includes(r.status))) || (a.session && s.sessions.some((x) => x.id === a.session && x.live));
-  const top = s.alerts.filter((a) => (a.severity === 'critical' || a.severity === 'high') && (openWork(a) || ms(a.since) > lastSeen));
+  const lastSeen = lastSeenAt();
+  // On Now: the alerts that need a look (the rail's badge counts the same); the Alerts page keeps every one.
+  const top = alertsToLook(s, lastSeen);
   const minor = s.alerts.length - top.length;
   const finished = s.sessions.filter((x) => !x.live && ms(x.ended ?? x.last) > lastSeen && (S.details || (x.subject && !/^adhoc-/.test(x.subject))));
   const today = s.sessions.filter((x) => dayOf(x.started) === dayOf(Date.now()));

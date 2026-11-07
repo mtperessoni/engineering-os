@@ -22,6 +22,7 @@ export const ANA_DRIVERS = table({
   retries: 'The task ran its playbook more than once.',
   reviews: 'Several review rounds.',
   wait: 'The task waited long for your answer.',
+  backflows: 'The task went back more than once: tests red after a retest, a PR closed without merge, changes requested or reopened. The rework measure.',
 });
 export const OUTCOME = table({ done: ['ok', '✓', 'done'], delivered: ['ok', '✓', 'committed'], partial: ['partial', '◐', 'partly done'], abandoned: ['', '✕',
   'abandoned'], open: ['busy', '▶', 'in progress'], no_result: ['bad', '∅', 'no result'] });

@@ -119,7 +119,7 @@ test('where the tokens went: the session audit, the task card and the Engineerin
 
 test('the work board renders in every grouping', T, async () => {
   Object.assign(S, { snap: P, version: P.version, details: true, older: true, adhoc: true, page: {} });
-  for (const group of ['status', 'project', 'kind', 'playbook', 'plan']) {
+  for (const group of ['status', 'stage', 'project', 'kind', 'playbook', 'plan']) {
     S.group = group;
     check(`board by ${group}`, await route('#/work'));
   }

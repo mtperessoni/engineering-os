@@ -3,6 +3,7 @@
 // no file and writes nothing. Every reason carries the number behind it; what the data cannot say is counted, never
 // guessed (CKP-ANA-04).
 import { subjectKind } from './model.mjs';
+import { BACKFLOW_WORDS } from './shared/vocab.mjs';
 
 // Thresholds: changed by an edit here, never by a settings screen. A reason is a probable explanation, not a verdict.
 export const ANALYTICS = {
@@ -21,6 +22,7 @@ export const ANALYTICS = {
   manySessions: 4, // task: "spread over many sessions"
   manyReviews: 3, // task: review rounds
   longWaitMin: 120, // task: time waiting for the owner's answer
+  manyBackflows: 2, // task: moves back (plan 015 stage: a regression, a PR closed unmerged, changes requested, reopened)
 };
 const DAY = 86400000;
 const FINISHED = new Set(['done', 'delivered']);
@@ -209,12 +211,17 @@ export function analyticsOf(snap, { days = 7, now = Date.now() } = {}) {
       agents_share: sum(ss, (s) => s.tokens_total) ? sum(ss, (s) => s.tokens_agents) / sum(ss, (s) => s.tokens_total) : 0,
       owner_turns: sum(ss, (s) => s.owner_turns), commits: sum(ss, (s) => s.commits.length), edits: sum(ss, (s) => s.edits),
       red_checks: sum(ss, redChecks), runs: runs.filter((r) => !r.legacy).length, review_rounds: sum(runs, (r) => (r.reviews ?? []).length),
+      backflows: row.stage?.backflows?.count ?? 0,
       ratio: null, outlier: false, drivers: [], session_drivers: [...drivers.values()].sort((a, b) => b.sessions - a.sessions),
       _starts: ss.map((s) => (s.live ? now : ms(s.started))),
     };
     if (t.sessions >= ANALYTICS.manySessions) t.drivers.push({ id: 'sessions', label: 'Many sessions', evidence: `${t.sessions} sessions` });
     if (t.runs >= 2) t.drivers.push({ id: 'retries', label: 'Restarted', evidence: `${t.runs} runs` });
     if (t.review_rounds >= ANALYTICS.manyReviews) t.drivers.push({ id: 'reviews', label: 'Review rounds', evidence: `${t.review_rounds} rounds` });
+    if (t.backflows >= ANALYTICS.manyBackflows) {
+      const kinds = [...new Set(row.stage.backflows.reasons.map((r) => BACKFLOW_WORDS[r.kind] ?? r.kind))].join(', ');
+      t.drivers.push({ id: 'backflows', label: 'Went back', evidence: `${t.backflows} moves back: ${kinds}` });
+    }
     if (t.wait_min >= ANALYTICS.longWaitMin) t.drivers.push({ id: 'wait', label: 'Waited for you', evidence: `${Math.round(t.wait_min / 60)} h waiting for your answer` });
     for (const d of t.session_drivers) t.drivers.push({ id: d.id, label: d.label, evidence: `in ${d.sessions} of ${t.sessions} session${t.sessions === 1 ? '' : 's'}` });
     taskRows.push(t);

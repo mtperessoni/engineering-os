@@ -2,10 +2,20 @@
 import { html } from './html.js';
 import { cut, dur, plural } from '../../shared/format.mjs';
 import { ms } from '../../shared/time.mjs';
-import { PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
+import { CLOSED, PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
 import { ago, minsSince, secs } from './clock.js';
-import { S } from './state.js';
+import { S, store } from './state.js';
 import { link } from './ui/parts.js';
+
+/** When the owner last marked Now as seen (per browser); 12 hours ago before the first look. */
+export const lastSeenAt = () => Number(store.get('cockpit.lastSeen', Date.now() - 12 * 3600000));
+
+/** The alerts that need a look: critical or high, about open work (a run not closed, a live session) or raised since
+ *  the owner last looked. One rule for the rail's badge and Now's "Needs a look" (plan 015); the Alerts page lists all. */
+export function alertsToLook(s, lastSeen) {
+  const openWork = (a) => (a.run && s.runs.some((r) => r.id === a.run && !CLOSED.has(r.status))) || (a.session && s.sessions.some((x) => x.id === a.session && x.live));
+  return s.alerts.filter((a) => (a.severity === 'critical' || a.severity === 'high') && (openWork(a) || ms(a.since) > lastSeen));
+}
 
 // A project by its real name (project.yaml `name`, read from the Vault at run time); its id is the short badge.
 export const projName = (id) => S.snap?.projects?.find((p) => p.id === id)?.name ?? (id === '_unregistered' ? 'No project' : id === '_ambiguous'

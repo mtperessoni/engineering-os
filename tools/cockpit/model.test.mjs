@@ -531,3 +531,21 @@ test('open links: the snapshot carries the registry entrypoint and the links of 
   assert.equal(by('aaaaaaaa').open, null);
   assert.equal(by('bbbbbbbb').open, null, 'a session known from its digest only has no link');
 });
+
+test('plan 015: a task carries its PRs from remote.yaml and its stage, holder and next move', T, () => {
+  const f = fixture();
+  const pr = (o) => ({ repo: 'a/fe', number: 12, title: 'ABC-3 fix', url: 'https://example.invalid/a/fe/pull/12', state: 'open', ci: 'red', review: 'review_required', branch: 'fix/ABC-3', created: iso(600), updated: iso(500), merged: null, closed: null, ...o });
+  fs.writeFileSync(path.join(f.vault, 'tickets', 'a', 'ABC-3', 'remote.yaml'), toYaml({ synced: iso(10), source: 'github', prs: [pr({ number: 9, state: 'closed', closed: iso(700), created: iso(800) }), pr({ state: 'bogus', number: 'x' }), pr()] }, { header: ['remote'] }));
+  write(f.vault, { 'projects/a/tickets/ABC-1/remote.yaml': 'not: [valid\n' });
+  const snap = buildSnapshot(f.opts);
+  const row = (s) => snap.subjects.find((x) => x.subject === s);
+  const r3 = row('ABC-3');
+  assert.equal(r3.remote.synced, iso(10));
+  assert.deepEqual(r3.remote.prs.map((p) => `${p.number}:${p.state}:${p.ci}`), ['9:closed:red', '12:open:red'], 'an entry with an unknown state is dropped');
+  assert.deepEqual([r3.stage.stage, r3.stage.confidence, r3.stage.holder, r3.stage.next, r3.stage.pr.number], ['pr', 'confirmed', 'you', 'fix_ci', 12]);
+  assert.equal(r3.stage.backflows.count, 1, 'the PR closed without merge');
+  // No remote.yaml, or an unreadable one: no PR facts, the stage from the sessions alone.
+  assert.equal(row('ABC-1').remote, null);
+  assert.ok(['doing', 'pr', 'merged', 'closed'].includes(row('ABC-1').stage.stage));
+  assert.equal(row('ABC-2').remote, null);
+});

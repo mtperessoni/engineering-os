@@ -19,7 +19,7 @@ const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
 export const REMOTE_FILE = 'remote.yaml';
 const TITLE_MAX = 80;
-const LIMIT = 100;
+const LIMIT = 500;
 const FIELDS = 'number,title,url,state,isDraft,headRefName,createdAt,updatedAt,mergedAt,closedAt,reviewDecision,statusCheckRollup';
 const HEADER = [
   'Pull requests of this task, as the code host reports them; written by Core tools/pr-sync/sync.mjs (plan 015). Generated: do not edit.',
@@ -92,10 +92,14 @@ function writeAtomic(file, text) {
 
 /**
  * Sync every registered project (or one). `run(args)` runs `gh` and returns its stdout (a fake in tests).
- * Returns { written: [{project, subject, prs}], skipped: [{project, repo, reason}], unmatched }.
+ * A project whose GitHub repository could not be read is kept as it was: its files would otherwise lose that
+ * repository's PRs. After a full read, a remote.yaml that no PR matches any more is removed, so a PR that moved to
+ * another subject folder (its ticket folder appeared) is never held by two tasks.
+ * Returns { written: [{project, subject, prs}], removed: ['project/subject'], skipped: [{project, repo?, reason}], unmatched }.
  */
 export function syncVault({ vault, run = ghRun, now = new Date(), project, dryRun = false }) {
   const written = [];
+  const removed = [];
   const skipped = [];
   let unmatched = 0;
   for (const p of loadProjects(vault)) {
@@ -103,13 +107,15 @@ export function syncVault({ vault, run = ghRun, now = new Date(), project, dryRu
     const ticketsDir = path.join(vault, 'projects', p.dir, 'tickets');
     const ctx = { prefixes: p.prefixes, subjects: listDirs(ticketsDir) };
     const bySubject = new Map();
+    let read = 0;
+    let failed = false;
     for (const r of p.repos) {
       const h = hostOf(r.remote);
       if (!h) continue;
       if (h.host !== 'github') { skipped.push({ project: p.id, repo: h.repo, reason: `${h.host}: no adapter` }); continue; }
       let prs;
-      try { prs = JSON.parse(run(['pr', 'list', '-R', h.repo, '--author', '@me', '--state', 'all', '--limit', String(LIMIT), '--json', FIELDS])); }
-      catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); continue; }
+      try { prs = JSON.parse(run(['pr', 'list', '-R', h.repo, '--author', '@me', '--state', 'all', '--limit', String(LIMIT), '--json', FIELDS])); read++; }
+      catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
       for (const raw of Array.isArray(prs) ? prs : []) {
         const pr = prRecord(raw, h.repo);
         const subject = subjectFor(pr, ctx);
@@ -118,13 +124,21 @@ export function syncVault({ vault, run = ghRun, now = new Date(), project, dryRu
         bySubject.get(subject).push(pr);
       }
     }
+    if (failed) { skipped.push({ project: p.id, reason: 'kept as it was: a repository could not be read' }); continue; }
     for (const [subject, prs] of bySubject) {
       prs.sort((a, b) => String(a.created).localeCompare(String(b.created)) || a.number - b.number);
       if (!dryRun) writeAtomic(path.join(ticketsDir, subject, REMOTE_FILE), toYaml({ synced: now.toISOString(), source: 'github', prs }, { header: HEADER }));
       written.push({ project: p.id, subject, prs: prs.length });
     }
+    if (!read) continue;
+    for (const subject of ctx.subjects) {
+      const file = path.join(ticketsDir, subject, REMOTE_FILE);
+      if (bySubject.has(subject) || !fs.existsSync(file)) continue;
+      if (!dryRun) fs.rmSync(file);
+      removed.push(`${p.id}/${subject}`);
+    }
   }
-  return { written, skipped, unmatched };
+  return { written, removed, skipped, unmatched };
 }
 
 function main(argv) {
@@ -135,9 +149,10 @@ function main(argv) {
   try {
     const r = syncVault({ vault, project: opt('--project'), dryRun: argv.includes('--dry-run') });
     const n = r.written.reduce((s, w) => s + w.prs, 0);
-    console.log(`pr-sync: ${n} PR(s) in ${r.written.length} subject(s)${argv.includes('--dry-run') ? ' (dry run, nothing written)' : ''} · ${r.unmatched} unmatched · ${r.skipped.length} repo(s) skipped`);
+    console.log(`pr-sync: ${n} PR(s) in ${r.written.length} subject(s)${argv.includes('--dry-run') ? ' (dry run, nothing written)' : ''} · ${r.removed.length} stale file(s) removed · ${r.unmatched} unmatched · ${r.skipped.length} skipped`);
     for (const w of r.written) console.log(`  ${w.project}/${w.subject}: ${w.prs}`);
-    for (const s of r.skipped) console.log(`  skipped ${s.project} ${s.repo}: ${s.reason}`);
+    for (const x of r.removed) console.log(`  removed ${x}: no PR matches it any more`);
+    for (const s of r.skipped) console.log(`  skipped ${s.project}${s.repo ? ` ${s.repo}` : ''}: ${s.reason}`);
     return 0;
   } catch (e) { console.error(`pr-sync: ${e.message}`); return 1; }
 }
