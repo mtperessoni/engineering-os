@@ -31,9 +31,9 @@ One reported defect, from the ticket to a reviewed fix the owner ships. It write
 | Phase | What it produces | Gate | Detail |
 |---|---|---|---|
 | S0 Start | project, run state, bindings, intake, scope line | none | [S0](phases/0-start.md) |
-| P1 Reproduce first | a test that fails at the base for the reported reason | G1 (evidence) / G-REPRO (human) | [P1](phases/1-reproduce.md) |
+| P1 Reproduce first | the pre-flight of owner inputs; a test that fails at the base for the reported reason | G-PRE (human, only when an input is missing) / G1 (evidence) / G-REPRO (human) | [P1](phases/1-reproduce.md) |
 | P2 Diagnose | candidate causes, discriminating checks, attribution | G-HANDOFF (human) | [P2](phases/2-diagnose.md) |
-| P3 Map the fixes | the go-ahead sheet | G2 (human) | [P3](phases/3-map-fixes.md) |
+| P3 Map the fixes | the go-ahead sheet | G2 (human; autonomous mode: the standing answer when its conditions hold) | [P3](phases/3-map-fixes.md) |
 | P4 Fix | the regression test red then green; the smallest change | none | [P4](phases/4-fix.md) |
 | P5 Review | a read-only review, at most five rounds | none | [P5](phases/5-review.md) |
 | P6 Final verification | every check green at the reviewed HEAD | G4 (evidence) | [P6](phases/6-final-verification.md) |
@@ -45,13 +45,15 @@ One reported defect, from the ticket to a reviewed fix the owner ships. It write
 ```flow
 start: A reported defect | ticket, QA comment, alert or regression
 step: S0 Start | project, bindings, redacted intake, scope line
-step: P1 Reproduce first | a test in a detached tree at the base
+check: Any owner input missing? | G-PRE pre-flight | no
+  yes -> owner: One pre-flight question | credentials, role, tenant, base; high-risk defaults too in autonomous mode
+step: P1 Reproduce first | explore, then a test in a detached tree at the base
 check: Red for the reported reason? | G1 | yes
   no -> owner: Reproduction sheet | G-REPRO: unblock · static diagnosis · stop
 step: P2 Diagnose | candidates, discriminating checks, attribution
 check: Does this project own the cause? | attribution | yes
   another team -> owner: Handoff sheet | G-HANDOFF: the red test travels with it
-owner: Go-ahead sheet | G2: goal · fix option · estimate · criteria | go
+owner: Go-ahead sheet | G2: goal · fix option · estimate · criteria; autonomous mode passes it when no stop condition holds | go
   stop -> end: Diagnosis report | the sheet is the analysis
 step: P4 Fix | regression test red, smallest change, green
 step: P5 Review | read-only reviewer, at most 5 rounds
@@ -63,7 +65,9 @@ end: Finish | DoD, report, lessons, closed run
 
 G-REPRO fires only when no reproduction can run; G-HANDOFF only when another team owns the cause. There is no G3: the gate IDs follow the phase numbers of an earlier version ([open-questions.md](open-questions.md)).
 
-**On the main path the owner answers two sheets**: the go-ahead (G2) and the ship sheet (G5), which also carries a manual check for any criterion no UI runner could prove. Steps 7 to 15 run without asking, because invoking the playbook is the request to investigate.
+**On the main path the owner answers two sheets**: the go-ahead (G2) and the ship sheet (G5), which also carries a manual check for any criterion no UI runner could prove. Steps 7 to 15 run without asking, because invoking the playbook is the request to investigate; the one exception is the pre-flight question (G-PRE), asked once and only when an input the owner alone can give is missing.
+
+**Autonomous mode** ([ADR-0014](../../decisions/ADR-0014-autonomous-bug-runs.md)): when the owner asks for it ("modo autônomo"), the go-ahead passes on that request whenever none of its stop conditions holds ([BUG-P3-12](phases/3-map-fixes.md)), and the owner answers only the pre-flight question and the ship sheet. Every blocker still hands back: no reproduction, another team's defect, a stuck loop, the budget. The reproduction and diagnosis loops stop on lack of progress, not on a count, in both modes.
 
 ## Dependencies
 

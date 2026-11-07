@@ -23,4 +23,4 @@
 
 ## Overlap with `docs/designs/bug-resolution/`
 
-The design README describes v0 and a *candidate* v1 with other step IDs (S1.1, G2.8, G5.4); this PRD describes the shipped 0.4.3. Until the design pages are consolidated, read the design for intent and history, and this PRD for current behaviour.
+The design README describes v0 and a *candidate* v1 with other step IDs (S1.1, G2.8, G5.4); this PRD describes the shipped version ([INDEX.md](../INDEX.md)). Until the design pages are consolidated, read the design for intent and history, and this PRD for current behaviour.

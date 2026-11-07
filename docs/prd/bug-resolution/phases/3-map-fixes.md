@@ -19,6 +19,8 @@ step: Weigh the fix options | turns it green? regresses? smaller?
 check: Contract or data-model change? | | no
   yes -> stop: Report a size-L delivery | no route L here
 step: Write the go-ahead sheet | at most 30 lines: facts, then choices
+check: Autonomous, and no stop condition? | BUG-P3-12 | no
+  yes -> note: Printed as a status | standing answers recorded; the fix starts
 owner: The owner answers | G2 | 1A 2A 3A 4A
   B on items 1 to 3 -> loop: Apply, reprint, ask again
   1C -> end: Diagnosis report
@@ -40,9 +42,10 @@ end: Stop point and approved files written
 | BUG-P3-09 | A correction inside a free-text answer (for example a different base) becomes its own answer line, and the default line on the sheet changes. | The owner corrects defaults in the same breath as approving. | `references/example-go-ahead.md` |
 | BUG-P3-10 | When the gate passes, the run writes the stop point (elapsed at the answer plus 1.5 × the approved estimate) and `approved-files.txt` from the sheet, the promoted test path included. | The budget and the scope of P4 are fixed by the answer (RUN-LIFE-16, RUN-WS-07). | `SKILL.md` step 15, step 16 |
 | BUG-P3-11 | Item 1 answered C ends the run with the diagnosis report. | An analysis-only outcome is a valid end. | `SKILL.md` step 15 |
+| BUG-P3-12 | In autonomous mode the sheet is checked against its stop conditions before it is printed, one recorded line each: items 0, 5, 6 and 7 not shown; the root cause confirmed (not static, not circular); one recommended option per fix; no high-risk default (base, environment, identity or role, tenant, repository) left unsettled by the pre-flight; nothing Outside the project; no open candidate; the elapsed time plus the go-ahead estimate within 1.5 × the scope line's estimate; no analysis-only or validate-first request. All hold: the sheet is printed as a status, the recommended answers are recorded as standing answers, and the fix starts. Any fails: the sheet names the failing conditions at the top and waits. | The owner steps in only where a judgment is really theirs; a sheet with no real choice should not cost a turn [R-SCOPE-01], [ADR-0014](../../../decisions/ADR-0014-autonomous-bug-runs.md). | `SKILL.md` step 15; `_shared/sheets.md` §5a |
 
 ## Gates
 
 | Gate | Type | Passes when | On fail | Owner choices |
 |---|---|---|---|---|
-| G2 | human | items 1 and 3 each A (or B, applied, reprinted and answered A); item 2 one option per fix; every conditional item shown answered; the stop point written | item 1 C ends with the diagnosis report; an open item blocks only the steps that depend on it | 1 goal: go / go with changes / stop · 2 fix option per fix · 3 estimate: go / smaller / stop · 4 criteria as listed or changed · 5, 6, 7 when shown |
+| G2 | human | items 1 and 3 each A (or B, applied, reprinted and answered A); item 2 one option per fix; every conditional item shown answered; or, in autonomous mode, every stop condition clear and the standing answers recorded; the stop point written | item 1 C ends with the diagnosis report; an open item blocks only the steps that depend on it | 1 goal: go / go with changes / stop · 2 fix option per fix · 3 estimate: go / smaller / stop · 4 criteria as listed or changed · 5, 6, 7 when shown |

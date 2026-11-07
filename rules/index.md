@@ -12,7 +12,7 @@ Never imported. The always-loaded files are `core.md` and `delivery.md`, one lin
 
 | ID | Trigger | Class | Set | Enforcement | Origin | Kit |
 |---|---|---|---|---|---|---|
-| R-SCOPE-01 | always | invariant | pack | advisory (the go-ahead sheet of each playbook enforces it for that playbook only) | global instructions, "Scope and slicing"; text changed by OD-10; absorbed R-SCOPE-02 on 2026-11-06 | CR01 |
+| R-SCOPE-01 | always | invariant | pack | advisory (the go-ahead sheet of each playbook enforces it for that playbook only) | global instructions, "Scope and slicing"; text changed by OD-10; absorbed R-SCOPE-02 on 2026-11-06; autonomous-mode clause on 2026-11-07 ([ADR-0014](../docs/decisions/ADR-0014-autonomous-bug-runs.md)) | CR01 |
 | R-SCOPE-03 | always | default | pack | advisory | memory feedback | - |
 | R-EVID-01 | always | invariant | generic | advisory | P6; history | - |
 | R-OUT-01 | always | invariant | generic | partial: user-level `ask` rules for git push, the Bitbucket API and six Jira write tools; the `gh`, ClickUp, Confluence and Drive-share entries are proposed in `changes/002-playbooks-v0.3/settings-proposal.md` | global instructions, "Editing"; text changed by OD-12 | - |

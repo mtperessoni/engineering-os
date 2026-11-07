@@ -27,7 +27,7 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 
 | Playbook | Version described | PRD | Status of the PRD |
 |---|---|---|---|
-| bug-resolution | 0.4.3 (draft) | [bug-resolution/README.md](bug-resolution/README.md) | pilot, slice 1 of plan 008 |
+| bug-resolution | 0.5.0 (draft) | [bug-resolution/README.md](bug-resolution/README.md) | pilot, slice 1 of plan 008; autonomous mode on 2026-11-07 (ADR-0014) |
 | feature-development | 0.4.3 (draft) | [feature-development/README.md](feature-development/README.md) | written, slice 2 of plan 008 |
 | pr-feedback | 0.4.3 (draft) | [pr-feedback/README.md](pr-feedback/README.md) | written, slice 2 of plan 008 |
 | pr-review | 0.4.3 (draft) | [pr-review/README.md](pr-review/README.md) | written, slice 3 of plan 008 |

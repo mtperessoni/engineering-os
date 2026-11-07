@@ -14,7 +14,9 @@
 | One role sees or does too much | a test of the permission resolver with an identity that lacks the permission | BUG-P1-05 |
 | Visual regression after a known change | the same screen at the change's parent and at the change, each in its own detached tree | BUG-P1-05 |
 | Intermittent symptom | up to 5 runs, recorded k of N; below 1 of 5 it is not reproduced; the final rerun needs N of N | BUG-P1-11, BUG-P6-02 |
-| The test fails on a selector, login or timeout | broken test: fixed and rerun once, then `X-REPEAT` | BUG-P1-08 |
+| The test fails on a selector, login or timeout | broken test: fixed and rerun while each failure differs; the same failure twice in a row: `X-REPEAT` | BUG-P1-08 |
+| A credential, role or tenant the test needs is not given | asked in the one pre-flight question before any test is written; never discovered halfway | BUG-P1-16 |
+| The symptom is on a screen not yet seen | explored with the browser tool first; the test is written against the selectors seen | BUG-P1-17 |
 | The environment probe fails | recorded not run; the next method is tried locally | BUG-P1-02, BUG-P1-03, RUN-EXIT-05 |
 | Nothing can run, or nothing reproduces | the reproduction sheet: unblock, accept a static diagnosis, or stop | BUG-P1-13, BUG-P1-14 |
 | The forced input was copied from the ticket's own capture | circular for attribution: the attribution stays probable until an independent check | BUG-P1-10 |
@@ -28,7 +30,7 @@
 | The ticket is done or released and the bug is still reported | verify-only reproduction first; the route becomes item 0 of the sheet | BUG-RT-03 |
 | A candidate outside the fix's layer cannot be refuted here | verdict "probable, open: <candidate>"; the sheet offers the deciding check (go-ahead item 7, handoff item 2) | BUG-P2-06 |
 | Several candidates in another team's component, none separable here | the component is the survivor, with the candidates inside it | BUG-P2-07 |
-| Three rounds without a survivor | stop with a report of what each round refuted | BUG-P2-09 |
+| Two diagnosis rounds in a row refute nothing and add nothing | stop with a report of what each round refuted | BUG-P2-09 |
 | Another team owns the cause | handoff note and handoff sheet, with the red reproduction as proof | BUG-P2-12, BUG-P2-13 |
 | A second defect is noticed | Other findings line with an estimate; its own delivery | BUG-P2-14, RUN-EXIT-06 |
 | "Don't change anything, just tell me where it is" | the same steps, ending at the go-ahead or handoff sheet | BUG-RT-02 |
@@ -38,6 +40,8 @@
 | Case | What happens | Rules |
 |---|---|---|
 | The fix changes a contract between repositories or a data model | stop before the choices; reported as a size-L delivery | BUG-P3-06 |
+| The owner asked for autonomous mode and the go-ahead has no real choice | printed as a status; the recommended answers stand; the fix starts | BUG-P3-12 |
+| The owner asked for autonomous mode, but the cause is only probable or a high-risk default is unsettled | the go-ahead names the failing condition and waits for the owner | BUG-P3-12 |
 | Security defect (secret, personal data, authorization bypass, injection) | exploit detail stays in the run folder; go-ahead item 6 names who sees it; bodies name the area, fix and test only | BUG-P3-05, BUG-P7-06 |
 | The owner already said "fix it and open the PR" in the request | the sheets are still printed and asked; the PR item is marked recommended | RUN-GATE-05, RUN-OUT-04 |
 | A fix needs a file outside the approved list, another repository, or reaches the stop point | reopens the go-ahead with the delta | BUG-P4-08, RUN-LIFE-16 |
