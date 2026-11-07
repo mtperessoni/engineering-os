@@ -1,6 +1,6 @@
 # Plan 020: bug-resolution run efficiency
 
-Status: Phase 1 done (2026-11-07). Next: Phase 2 in a fresh session (R-CTX-01).
+Status: Phases 1 and 2 done (2026-11-07). Next: Phase 3, applied by the owner in a session of project a's repository; then Phase 4 on the next real bug.
 Size: L (tools, playbook, harness config, one field run). Owner yes: 2026-11-07, "atue no plano para corrigir todas estas issues", recommended answers taken for decisions 1–5.
 
 ## Why
@@ -23,11 +23,11 @@ Readers found in code: `gate`, `side_effect`, `evidence` (ledger validate, cockp
 | Kind | Lines in the run | Keep? |
 |---|---|---|
 | gate, side_effect, answer, process, review, learning | 34 | yes: approval trail (R-OUT-01), resume idempotence, cleanup (R-OPS-01), KPIs |
-| baseline | 4 (9.2k chars) | yes, but the failing list lives in the evidence file the line cites |
-| step | 22 | milestones only (~8: intake, reproduced, diagnosed, go-ahead, fixed, verified, shipped, finished) |
-| evidence | 39 | only claims a gate or a sheet cites (~12); the evidence files stay the proof |
+| baseline | 4 (9.2k chars) | yes |
+| step | 22 | yes: the cockpit's lanes and the step count come from them |
+| evidence | 39 | yes: one per record, and gates must cite existing IDs |
 
-The file itself is small (32k chars). The cost is one call per append, so every milestone writes its lines in one `--batch` call, chained to the command that produced the evidence when it can be.
+Decision (revised in Phase 2): keep every line. Contract §4 makes the ledger's order the run's order ("never backfilled after later work"), one `step` line after every step and one `evidence` line per record; that is the audit guarantee every playbook shares, so thinning or batching lines at a milestone would break it. The file itself is small (32k chars); the cost was 17 calls that did nothing but append (5.1M tokens re-read), while 15 other appends rode on a work command at no extra call. So each step's lines now go in the same shell call as the command that finishes the step (`--batch` from a quoted heredoc), and the subagent's steps land in one batch right after its dispatch. Fewer records would need a contract change in `_shared/`, an owner decision.
 
 ## Harness: what can be scoped per repository (docs checked 2026-11-07)
 
@@ -50,10 +50,10 @@ The file itself is small (32k chars). The cost is one call per append, so every 
 
 Done when (met): ledger tests 97/97 and run-log tests 39/39 with the new tests written red first; importers (cockpit, pr-sync) 177 pass, 0 fail; the real transcript digests to `bug-resolution via read`, `base_context 83126`, tokens 41,203,864 unchanged; `validate` on that run names the stale `resume_at`.
 
-### Phase 2: bug-resolution playbook (next session, ~120 min)
-Only `playbooks/bug-resolution/**` unless the owner of the `_shared/` work-in-progress agrees (plan 019 and the W2.1 contract split have uncommitted edits there).
-1. Ledger diet as in the table above, one `--batch` call per milestone; the JSON goes through a quoted heredoc, never inline.
-2. Steps 8–13 (explore and reproduce) run in one subagent with a brief (goal, G1 criteria, at most 5 paths); it returns `evidence/repro/attempts.md`, the G1 evidence and 15 lines, and writes no run state.
+### Phase 2: bug-resolution playbook (done 2026-11-07, same session at the owner's request)
+Only `playbooks/bug-resolution/**`, the PRD's pointer to it and a new budget test; `_shared/` untouched (other sessions edit it).
+1. Ledger lines ride on the command that finishes their step (decision above); the JSON goes through a quoted heredoc, never inline.
+2. Steps 9–14 (reproduce and diagnose) run in one investigation subagent briefed from `assets/investigate-brief.md` (goal, acceptance items, at most 5 paths); it returns 15 lines and the records, writes no run state, asks nothing; the main thread records the steps and G1. Step 8 (pre-flight, G-PRE) stays in the main thread because it asks the owner.
 3. Before the go-ahead: list the callers of every symbol the fix touches (`git grep`), each one a risk with its check.
 4. A background task with no owner decision pending is waited on (Monitor), never a turn end.
 5. Every SHA in a path or a record comes from `git rev-parse`, never typed.
@@ -63,8 +63,10 @@ Only `playbooks/bug-resolution/**` unless the owner of the `_shared/` work-in-pr
 
 Done when: budget test green; the playbook's own tests and `ledger validate` on a replayed run green; no file outside `playbooks/bug-resolution/**` and its test changed without the owner's yes; reinstall through `install-skill.mjs` shows no drift.
 
+Result: SKILL.md is an index (phase table with a "Read on entry" column the budget test reads; the `## S0`…`## Finish` headings and step numbers the cockpit parses are kept). Start load 5,054 tokens (was ~15.4k): met. Load up to G2: 20,938 tokens: not met; `run-contract.md` and `sheets.md` alone are ~9k, so the 10k target waits for the W2.1 split in `_shared/` (the test is a `todo` with that reason). A sentence-by-sentence diff of the old SKILL.md against the new files shows only the planned changes. No replayed run exists to validate against; Phase 4 is that check. The post-commit hook installs the committed playbook.
+
 ### Phase 3: harness for project a's product repository (~20 min, in a session opened there per R-PROJ-01)
-Run `/context`, then: claude.ai connectors off unless one is used there; MCP servers of other projects off by `/mcp`; `skillOverrides: off` for skills of other projects or unused there (ai-kit, docs-flow-eval…); move `docs-eval-executor` and `docs-eval-reader` into `engineering-os/.claude/agents`. Keep the tracker server the run used. The concrete list is written to project a's Vault, not here.
+Measured on the field run's first turn: of the 48.7k chars of deferred MCP tool names, claude.ai connectors were 27.6k (one voice connector alone 18.7k), another project's server 3.3k and a second tracker server duplicating the one used 2.8k; the skill listing (37.7k) held ~110 directory-scoped duplicates of the repo's own skills, one set per worktree folder of the editor workspace. Run `/context`, then: `disableClaudeAiConnectors: true` in the repo's `.claude/settings.local.json` unless a connector is used there; MCP servers of other projects and the duplicate tracker off by `/mcp`; `skillOverrides: off` for user skills of other projects; remove finished worktrees from the editor workspace. Keep the tracker server the run used. The `docs-eval-*` agents stay user-level: the eval they serve runs in other repositories. Expected: ~12k tokens off the 83k base (probable), ~2M tokens per run.
 Done when: `/context` before and after are recorded; base context ≤ 50k (probable target); the next run log's `base_context` confirms it.
 
 ### Phase 4: validation (~70 min, owner-paced)
@@ -76,3 +78,4 @@ The W2.1 split of `run-contract.md` for the other playbooks; feature-development
 
 ## Log
 - 2026-11-07 Phase 1: ledger `--batch`, done-state check, run-log `via: read` and `base_context`. Tests red first, then green (see Done when). The field run's state still carries `resume_at: S16`; it is project a's record and stays as written.
+- 2026-11-07 Phase 2 (owner: "implemente tudo"): SKILL.md split into an index and `references/phases/` (9 files), `references/autonomous.md`, `references/messages.md`; new `assets/investigate-brief.md` and `assets/ticket-comment.md`; callers-before-risks at step 15; SHAs from git; wait in-turn on background work; Finish clears kept trees and closes the state; `tools/playbooks/budget.test.mjs` (written after the split, so not red-first; on the old SKILL.md its first test fails, having no "Read on entry" column). Ledger decision revised: keep every line, cut the calls (contract §4 order guarantee). Tests: 409 pass, 1 todo (pre-gate budget), 1 fail that passes alone (`cockpit/message.test.mjs`, a timing assertion under parallel load, untouched here); `prd build --check` clean.
