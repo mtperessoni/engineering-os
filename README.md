@@ -76,7 +76,7 @@ Small, dependency-free Node scripts, each with an offline unit test beside it:
 | [tools/which-lite.mjs](tools/which-lite.mjs) | Resolves the active project and prints only that project's Vault and scope paths |
 | [tools/install-skill.mjs](tools/install-skill.mjs) | Installs a Core playbook into a skills folder, adding install-time frontmatter and a source hash for drift detection |
 | [tools/vault-sync.mjs](tools/vault-sync.mjs) | The Vault's single writer: stages given paths, commits and pushes under a lock |
-| [tools/run-state/](tools/run-state/) | The run ledger, usage-case and KPI tracking for playbook runs |
+| [tools/run-state/](tools/run-state/) | The run ledger, usage-case and KPI tracking for playbook runs, and `audit.mjs`, one read-only pass over every run folder |
 | [tools/doc-audit/](tools/doc-audit/) | The mechanical document checker behind `/doc-audit` and the pre-commit hook |
 | [tools/baseline/](tools/baseline/) | Session baselines, usage, inventory and worktree measurements |
 

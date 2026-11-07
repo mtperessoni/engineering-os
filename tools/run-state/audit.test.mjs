@@ -1,0 +1,230 @@
+// Offline tests for tools/run-state/audit.mjs (plan 005 slice 3): one read-only audit over every run folder.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { auditRuns } from './audit.mjs';
+
+const T = { timeout: 20000 };
+const SCRIPT = path.join(import.meta.dirname, 'audit.mjs');
+const made = [];
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+
+function root() { const r = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-audit-')); made.push(r); return r; }
+
+const STATE = (o = {}) => {
+  const s = { playbook: 'bug-resolution', subject: 'x-1', run: 'r1', previous: '~', status: 'done', next: 'END', started: '2026-11-06T10:00:00Z', elapsed_min: 50, stop_at_min: 90, route: 'M', repos: '{}', handoff: '{}', ...o };
+  return Object.entries(s).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}: ${v}`).join('\n') + '\n';
+};
+const L = (kind, rest) => ({ ts: '2026-11-06T10:00:00Z', kind, ...rest });
+
+/** A run folder under <root>/<project>/<name>; state or ledger null leaves that file out. */
+function makeRun(r, name, { project = 'p', state = STATE(), ledger = [L('step', { step: 'S0', result: 'ok' })] } = {}) {
+  const run = path.join(r, project, name);
+  fs.mkdirSync(run, { recursive: true });
+  if (state !== null) fs.writeFileSync(path.join(run, 'state.yaml'), state);
+  if (ledger !== null) fs.writeFileSync(path.join(run, 'ledger.jsonl'), ledger.map((e) => JSON.stringify(e)).join('\n') + '\n');
+  return run;
+}
+const byRun = (res, rel) => res.runs.find((x) => x.run === rel);
+
+test('a closed run that follows the contract has no problem', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1');
+  const res = auditRuns(r);
+  assert.equal(res.runs.length, 1);
+  const run = byRun(res, 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.equal(run.contract, true);
+  assert.deepEqual(run.problems, []);
+  assert.equal(res.problems, 0);
+});
+
+test('a folder outside the contract is flagged: bad name, no state.yaml, no ledger', T, () => {
+  const r = root();
+  // The shape of the one real folder outside the contract: no playbook or r<N> in the name, state.md, no ledger.
+  const old = path.join(r, 'a', '2026-11-06-abc-5856');
+  fs.mkdirSync(path.join(old, 'evidence'), { recursive: true });
+  fs.writeFileSync(path.join(old, 'state.md'), '# state\n');
+  makeRun(r, '2026-11-06-bug-resolution-x-1', {}); // no -r<N>
+  makeRun(r, '2026-11-06-feature-development-x-1-r1', {}); // name does not carry the state's playbook
+  const res = auditRuns(r);
+  const o = byRun(res, 'a/2026-11-06-abc-5856');
+  assert.equal(o.contract, false);
+  assert.ok(o.problems.some((p) => /outside the contract/.test(p) && /state\.yaml/.test(p) && /ledger\.jsonl/.test(p)), o.problems.join(' | '));
+  assert.equal(byRun(res, 'p/2026-11-06-bug-resolution-x-1').contract, false);
+  assert.equal(byRun(res, 'p/2026-11-06-feature-development-x-1-r1').contract, false);
+  assert.equal(res.problems, 3);
+});
+
+test('a run that fails ledger validate carries the validate errors', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { state: STATE({ route: undefined }) });
+  const run = byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.ok(run.problems.some((p) => /validate: .*missing key route/.test(p)), run.problems.join(' | '));
+});
+
+test('an open run is listed, not counted as a problem', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { state: STATE({ status: 'waiting-human', next: 'G1.1' }) });
+  const res = auditRuns(r);
+  const run = byRun(res, 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.equal(run.open, true);
+  assert.equal(run.status, 'waiting-human');
+  assert.deepEqual(run.problems, []);
+  assert.equal(res.problems, 0);
+});
+
+test('a gate whose last result is fail is listed as a note; a fail followed by a pass is not', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { ledger: [
+    L('gate', { id: 'G1', result: 'fail', evidence: 'E-G1' }),
+    L('gate', { id: 'G1', result: 'pass', evidence: 'E-G1' }),
+    L('gate', { id: 'G2', result: 'pass', evidence: 'E-G2' }),
+    L('gate', { id: 'G2', result: 'fail', evidence: 'E-G2' }),
+  ] });
+  const run = byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.deepEqual(run.notes, ['gate G2 failed last']);
+  assert.deepEqual(run.problems, []);
+});
+
+test('a process with no stopped line is a problem, by pid or task id', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { ledger: [
+    L('process', { pid: 12, command: 'npm run dev', event: 'started' }),
+    L('process', { pid: 12, command: 'npm run dev', event: 'stopped' }),
+    L('process', { pid: 34, command: 'npm test', event: 'started' }),
+    L('process', { task_id: 'b7', command: 'npx playwright test', event: 'started' }),
+  ] });
+  const run = byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.deepEqual(run.problems.filter((p) => /process/.test(p)).sort(), ['process pid 34 (npm test) has no stopped line', 'process task b7 (npx playwright test) has no stopped line']);
+});
+
+test('side effects are listed with action, target and host id, not counted as problems', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { ledger: [
+    L('side_effect', { action: 'commit', target: 'web@fix/x-1#F1', host_id: 'abc1234' }),
+    L('side_effect', { action: 'push', target: 'web@fix/x-1@abc1234', host_id: 'abc1234' }),
+  ] });
+  const res = auditRuns(r);
+  const run = byRun(res, 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.deepEqual(run.side_effects, [
+    { action: 'commit', target: 'web@fix/x-1#F1', host_id: 'abc1234' },
+    { action: 'push', target: 'web@fix/x-1@abc1234', host_id: 'abc1234' },
+  ]);
+  assert.equal(res.problems, 0);
+});
+
+test('the folder name must be exactly <date>-<playbook>-<subject>-<run> from state.yaml, with a real date', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-other-subject-r1'); // state subject is x-1
+  makeRun(r, '2026-11-06-bug-resolution-x-r1', { state: STATE({ subject: 'x-r1' }) }); // no run suffix after the subject
+  makeRun(r, '2026-13-45-bug-resolution-x-1-r1');
+  makeRun(r, '2026-11-06-bug-resolution-ABC-12-r1', { state: STATE({ subject: 'ABC-12' }) }); // a ticket key keeps its case
+  const res = auditRuns(r);
+  assert.equal(byRun(res, 'p/2026-11-06-bug-resolution-other-subject-r1').contract, false);
+  assert.equal(byRun(res, 'p/2026-11-06-bug-resolution-x-r1').contract, false);
+  assert.equal(byRun(res, 'p/2026-13-45-bug-resolution-x-1-r1').contract, false);
+  assert.equal(byRun(res, 'p/2026-11-06-bug-resolution-ABC-12-r1').contract, true);
+});
+
+test('a null playbook, subject or run in state.yaml cannot vouch for the folder name', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-whatever-r1', { state: STATE({ subject: '~' }) });
+  const run = byRun(auditRuns(r), 'p/2026-11-06-whatever-r1');
+  assert.equal(run.contract, false);
+  assert.ok(run.problems.some((p) => /state\.yaml has no subject/.test(p)), run.problems.join(' | '));
+});
+
+test('an evaluation run under runs/fixture/ may have any folder name (contract §4 evaluation override)', T, () => {
+  const r = root();
+  makeRun(r, 'eval-bug-loans-arm-with', { project: 'fixture' });
+  const run = byRun(auditRuns(r), 'fixture/eval-bug-loans-arm-with');
+  assert.equal(run.contract, true);
+  assert.deepEqual(run.problems, []);
+});
+
+test('a stop matches its start by pid or by task id, whichever both lines carry', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { ledger: [
+    L('process', { pid: 12, task_id: 'b7', command: 'npm run dev', event: 'started' }),
+    L('process', { task_id: 'b7', command: 'npm run dev', event: 'stopped' }),
+    L('process', { task_id: 'c8', command: 'npm test', event: 'started' }),
+    L('process', { pid: 56, task_id: 'c8', command: 'npm test', event: 'stopped' }),
+  ] });
+  assert.deepEqual(byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1').problems, []);
+});
+
+test('an open run lists its running processes and failed gates without counting them; a closed run counts the process', T, () => {
+  const r = root();
+  const ledger = [L('process', { pid: 5, command: 'npm test', event: 'started' }), L('gate', { id: 'G1', result: 'fail', evidence: 'E-G1' })];
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { state: STATE({ status: 'active', next: 'S3' }), ledger });
+  makeRun(r, '2026-11-06-bug-resolution-y-1-r1', { state: STATE({ subject: 'y-1' }), ledger });
+  const res = auditRuns(r);
+  const open = byRun(res, 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.deepEqual(open.problems, []);
+  assert.deepEqual(open.notes.sort(), ['gate G1 failed last', 'process pid 5 (npm test) has no stopped line']);
+  const closed = byRun(res, 'p/2026-11-06-bug-resolution-y-1-r1');
+  assert.deepEqual(closed.problems, ['process pid 5 (npm test) has no stopped line']);
+  assert.deepEqual(closed.notes, ['gate G1 failed last']);
+  assert.equal(res.problems, 1);
+});
+
+test('state.yaml without a ledger is still validated, and an unknown status is not open', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { state: STATE({ status: 'finished', route: undefined }), ledger: null });
+  const run = byRun(auditRuns(r), 'p/2026-11-06-bug-resolution-x-1-r1');
+  assert.ok(run.problems.some((p) => /validate: .*missing key route/.test(p)), run.problems.join(' | '));
+  assert.equal(run.open, false);
+});
+
+test('stray files and malformed ledger lines do not stop the audit; an unreadable run is a problem naming its path', T, () => {
+  const r = root();
+  fs.mkdirSync(path.join(r, 'p'), { recursive: true });
+  fs.writeFileSync(path.join(r, 'p', 'notes.txt'), 'x\n');
+  fs.writeFileSync(path.join(r, 'README.md'), 'x\n');
+  const bad = makeRun(r, '2026-11-06-bug-resolution-x-1-r1');
+  fs.appendFileSync(path.join(bad, 'ledger.jsonl'), '{not json\n');
+  const broken = makeRun(r, '2026-11-06-bug-resolution-y-1-r1', { state: STATE({ subject: 'y-1' }), ledger: null });
+  fs.mkdirSync(path.join(broken, 'ledger.jsonl')); // a folder where the ledger file belongs
+  const res = auditRuns(r);
+  assert.equal(res.runs.length, 2);
+  assert.ok(byRun(res, 'p/2026-11-06-bug-resolution-x-1-r1').problems.some((p) => /^validate: /.test(p)));
+  const b = byRun(res, 'p/2026-11-06-bug-resolution-y-1-r1');
+  assert.ok(b.problems.some((p) => /unreadable/.test(p) && p.includes('ledger.jsonl')), b.problems.join(' | '));
+});
+
+test('CLI: exit 0 when clean, 1 with a problem, 2 on a usage error; --json prints the result', T, () => {
+  const clean = root();
+  makeRun(clean, '2026-11-06-bug-resolution-x-1-r1');
+  const ok = spawnSync(process.execPath, [SCRIPT, '--runs', clean], { encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /1 run\(s\)/);
+
+  const bad = root();
+  makeRun(bad, '2026-11-06-bug-resolution-x-1-r1', { ledger: [L('process', { pid: 9, command: 'npm test', event: 'started' })] });
+  const one = spawnSync(process.execPath, [SCRIPT, '--runs', bad, '--json'], { encoding: 'utf8' });
+  assert.equal(one.status, 1, one.stderr);
+  assert.equal(JSON.parse(one.stdout).problems, 1);
+
+  assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--runs', path.join(clean, 'missing')], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--runs', clean, '--jsno'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--runs', clean, 'extra'], { encoding: 'utf8' }).status, 2);
+});
+
+test('CLI text names open runs, notes, problems and side effects', T, () => {
+  const r = root();
+  makeRun(r, '2026-11-06-bug-resolution-x-1-r1', { state: STATE({ status: 'active', next: 'S3' }), ledger: [
+    L('gate', { id: 'G1', result: 'fail', evidence: 'E-G1' }),
+    L('side_effect', { action: 'commit', target: 'web@fix/x-1#F1', host_id: 'abc1234' }),
+  ] });
+  makeRun(r, 'not-a-run', {});
+  const out = spawnSync(process.execPath, [SCRIPT, '--runs', r], { encoding: 'utf8' });
+  assert.equal(out.status, 1, out.stderr);
+  assert.match(out.stdout, /2 run\(s\) · 1 problem\(s\) · 1 open/);
+  assert.match(out.stdout, /p\/2026-11-06-bug-resolution-x-1-r1: active \(open\) · 1 side effect\(s\): commit web@fix\/x-1#F1/);
+  assert.match(out.stdout, /note: gate G1 failed last/);
+  assert.match(out.stdout, /p\/not-a-run: .*\n {2}problem: outside the contract/);
+});
