@@ -3,10 +3,12 @@
 //   node audit.mjs --runs <Vault>/runs [--json]
 // Each folder <runs>/<project id>/<folder> is checked against the run contract §4: the folder name is exactly
 // <YYYY-MM-DD>-<playbook>-<subject>-<run> from its state.yaml (any name under runs/fixture/, the evaluation
-// override), state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean.
+// override), state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean (which includes every
+// `artifact` line: its file exists with the recorded sha256, so a missing or changed artifact is a validate problem;
+// a `local: true` binary absent on this machine is a note instead).
 // Problems (exit 1): a folder outside the contract, validate errors, an unreadable run, and in a closed run a process
-// with no `stopped` line ([R-OPS-01]). Notes (listed, not counted): gates whose last result is fail, and the running
-// processes of an open run. Also listed: open runs and side effects.
+// with no `stopped` line ([R-OPS-01]). Notes (listed, not counted): gates whose last result is fail, the running
+// processes of an open run, and local artifacts absent on this machine. Also listed: open runs and side effects.
 // Exit 0 no problem · 1 at least one problem · 2 usage error or unreadable runs folder.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,6 +74,13 @@ function audit(dir, rel) {
   const lastGate = new Map();
   for (const e of es) if (e.kind === 'gate' && typeof e.id === 'string') lastGate.set(e.id, e.result);
   for (const [id, result] of lastGate) if (result === 'fail') notes.push(`gate ${id} failed last`);
+
+  // A local artifact (machine-local binary) may be absent here; validate accepts that, the audit says so.
+  const pinned = new Map();
+  for (const e of es) if (e.kind === 'artifact' && typeof e.path === 'string') pinned.set(e.path, e);
+  for (const a of pinned.values()) {
+    if (a.local === true && !fs.existsSync(path.join(dir, ...a.path.split('/')))) notes.push(`artifact ${a.path} is local and not on this machine`);
+  }
 
   // A stop closes every start it shares a pid or a task id with.
   let running = [];
