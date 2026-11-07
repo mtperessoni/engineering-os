@@ -1,5 +1,7 @@
 # P3 Map the fixes (step 15; G2)
 
+Read when P3 starts, at step 15.
+
 15. **Go-ahead sheet** in `sheets/go-ahead.md` from `assets/go-ahead.md`, at most 30 lines. Read `references/example-go-ahead.md` only when a template line leaves you unsure what it asks. First weigh each fix option in `work/diagnosis/options.md`: does it turn the reproduction green, what can it regress, is a smaller change possible.
     **Callers before risks.** For every function, component, hook, type or style the recommended option changes, list its callers and consumers at `origin/<pr_base>` (`git grep` of the symbol, its imports and its exported name) into `work/diagnosis/options.md`, each with the flow it belongs to. Every caller outside the reproduced flow is a risk on the sheet's "Risks and side effects" line with how it is checked (a test that covers it, an e2e row, or `probable: read only`); a symbol with no caller outside the flow says so. The owner should not have to ask what the change can break.
     The sheet is the map of fixes: per fix, the cause it removes, the options, the files, the regression test the reproduction becomes (its promoted path, contract §2b) and the minutes. Each acceptance criterion carries its proof method; read `shared/ac-verify.md` §1 and §1a now, so a UI-observable criterion gets `e2e`. Route M only; a contract or data-model fix takes its exit. Stop every process the run started, print the sheet and stop: "valide comigo antes de implementar" is honoured here.

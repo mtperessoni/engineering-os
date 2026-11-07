@@ -1,5 +1,7 @@
 # P6 Final verification (step 20; G4)
 
+Read when P6 starts, at step 20, after the last review round has reported.
+
 20. **Final verification** at HEAD after the last review round has reported (step 19); read `shared/ac-verify.md` when this step starts. Output to `evidence/final-<repo>-<sha12>/`, the `<sha12>` taken from `git rev-parse --short=12 HEAD` in the same command that makes the folder (never typed), recorded in `evidence/final.md` (`references/evidence-records.md` §4) with its `evidence` line `E-S20`:
     - the regression test N of N green, headless (`references/reproduction.md` §6);
     - the related tests of step 18 again;

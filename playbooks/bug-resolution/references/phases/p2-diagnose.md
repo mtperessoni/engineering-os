@@ -1,5 +1,7 @@
 # P2 Diagnose (steps 12 to 14; G-HANDOFF)
 
+Read when the investigation subagent reaches step 12, or when the main thread takes the handoff branch of step 14.
+
 Steps 12 to 14 run inside the investigation subagent (`references/phases/p1-reproduce.md`), right after G1 is recorded red; after a G-REPRO answer B (static diagnosis) the subagent is continued for them. The handoff branch of step 14 (the sheet, the cleanup, the gate) is the main thread's.
 
 12. **Candidate causes** in `work/diagnosis/hypotheses.md`; read `references/diagnosis.md` when this step starts. Each candidate explains the red test's observation (the failing assertion, the captured traffic, the console or log lines of the run, E-G1), at least two of them, in different layers when the symptom crosses layers, each with what it predicts a check will show.
