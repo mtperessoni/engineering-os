@@ -10,7 +10,7 @@ Ask in order; stop at the first "yes".
 
 1. Is it only useful until the current delivery ends (plan, progress, handoff, evidence)? → **Run state**
 2. Must it hold every time its scope applies, and can it be said in one or two sentences? → **Rule**
-3. Is it an end-to-end process toward an outcome, with decisions, gates and a done condition? → **Playbook**
+3. Is it an end-to-end process toward an outcome that needs a run of its own, with run state, gates, evidence and a done condition (the run contract)? → **Playbook**
 4. Is it a reusable method, technique or tool usage that makes one kind of activity go well? → **Skill**
 5. Does the work need its own context window, permissions, model tier or independence from the author? → **Agent**
 6. Is it a fact, reference, decision, research note or lesson someone may need to look up? → **Knowledge**
@@ -30,6 +30,9 @@ Then choose the **store** (see [stores-and-layout.md](stores-and-layout.md)):
 | Knowledge | Core `knowledge/`; Vault `knowledge/` and `projects/<id>/`; project repo `docs/`. Entry format in [../standards/knowledge-entry.md](../standards/knowledge-entry.md), body ≤ 150 lines | Git history; `status` and `review_by`; superseded entries point to their replacement | Imperatives that should be rules, secrets, client data in Core |
 | Eval | Definitions colocated in `<component>/evals/`; cross-cutting suites in Core `evals/`. **Results have one home:** Vault `metrics/evals/` (append-only); Core keeps aggregates without project or case IDs. See [../standards/evaluation.md](../standards/evaluation.md) | Case changes logged in `evals/CHANGELOG.md`, never silently regenerated | Client data in Core (client-derived cases live in Vault `projects/<id>/evals/`) |
 
+### Skill
+The method for one kind of activity (tree item 4), in the Agent Skills format ([ADR-0004](../decisions/ADR-0004-playbooks-as-agent-skills.md)). It signs no run contract: it opens no run folder, records no gates and decides nothing outside its activity. Its location, versioning and limits are in the table above.
+
 A skill is worth building when the activity recurs (≥ 3 times) or is high-stakes and evals show the model's default is measurably worse without it. An agent is worth it only for independence, isolation of heavy reading, parallel independent work, restricted permissions or a different model. Agents never run a playbook that dispatches (R1-D6).
 
 ### Rule
@@ -43,12 +46,16 @@ A short imperative constraint that holds whenever its scope applies. Use it only
 - **Budget:** the always-loaded core set stays **≤ 15 rules**. Quarterly: a rule never triggered and never violated in field data is a removal candidate.
 
 ### Playbook
-A gated process that orchestrates skills, rules, agents and human checkpoints to a defined outcome with evidence and a Definition of Done. It is packaged as an Agent Skill with `metadata.eos-kind: playbook`, so harnesses discover it natively. Authored by [the playbook standard](../standards/playbook-authoring/README.md).
+A skill that signs the run contract ([run-contract.md](../../playbooks/_shared/run-contract.md)). It opens or resumes a run folder, records its steps, gates, evidence and the owner's answers in the run's ledger, stops at human checkpoints, and ends at a Definition of Done. Between those points it orchestrates skills, rules and agents toward one kind of verifiable outcome. It is packaged as an Agent Skill with `metadata.eos-kind: playbook`, so harnesses discover it natively. Authored by [the playbook standard](../standards/playbook-authoring/README.md).
 
+- **In SRE terms:** it works at the task level, the level SRE calls a runbook, and adds human decision gates; it is not a response-level incident playbook. In this OS, "runbook" keeps the narrower meaning of the card below.
 - **Must not contain:** a skill's method details, project facts, harness-specific tool names in the core text (capability names only).
 - **Examples:** `bug-resolution`, `feature-development`, `code-review`, `security-audit`.
 - **Location:** Core `playbooks/`. A project variant extends a core playbook through bindings and extension points, never by copying it ([project-isolation.md §5](project-isolation.md#5-when-projects-differ--the-variance-model)).
 - **Versioning:** as Skill; maturity gated by scenario evals and field runs.
+
+### Runbook (not a component type)
+A team's operational document, for example how to deploy, restore or rotate a key. It is project Knowledge, kept in the project repo's `docs/` ([project-isolation.md](project-isolation.md)). A playbook that needs one links to it and never copies it.
 
 ## Supporting artifacts (not canonical content)
 

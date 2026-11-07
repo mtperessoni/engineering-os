@@ -1,6 +1,6 @@
 # Skill best practices: the review checklist
 
-> Load this when you write, review or revise the text of a skill or a playbook (a playbook is a skill with `eos-kind: playbook`). It is the checklist form of Anthropic's [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices): one line per recommendation, the check that enforces it here, and where we deliberately differ. The guide itself is the source; open the linked section for the reasoning and examples, which are not restated here. Change class C0 ([governance.md](../../architecture/governance.md)).
+> Load this when you write, review or revise the text of a skill or a playbook (both are defined in the [taxonomy](../../architecture/taxonomy.md#skill)). It is the checklist form of Anthropic's [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices): one line per recommendation, the check that enforces it here, and where we deliberately differ. The guide itself is the source; open the linked section for the reasoning and examples, which are not restated here. Change class C0 ([governance.md](../../architecture/governance.md)).
 
 ## How to use it
 

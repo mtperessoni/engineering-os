@@ -18,12 +18,15 @@ A v0 playbook may be one `SKILL.md` with its steps inline, and targets two human
 
 ## 1. Definition
 
-A **playbook** is a goal-directed, gated process that orchestrates skills, rules, agents and human checkpoints to produce **one kind of verifiable outcome**, with recorded evidence and a Definition of Done. It is packaged as an Agent Skill: `playbooks/<name>/SKILL.md` with `metadata.eos-kind: "playbook"`, phase files in `phases/<nn>-<name>.md` loaded when the phase starts, templates in `assets/`, cases in `evals/`, and, only from `validated`, an executable implementation in `workflows/`. The type card is in [taxonomy.md](../../architecture/taxonomy.md#playbook).
+A **playbook** is defined once, in the [taxonomy's Playbook card](../../architecture/taxonomy.md#playbook). It is packaged as an Agent Skill: `playbooks/<name>/SKILL.md` with `metadata.eos-kind: "playbook"`, phase files in `phases/<nn>-<name>.md` loaded when the phase starts, templates in `assets/`, cases in `evals/`, and, only from `validated`, an executable implementation in `workflows/`.
 
 ## 3. Playbook, skill or executable workflow
 
+The three are defined in the [taxonomy](../../architecture/taxonomy.md#skill); this table compares how each is built.
+
 | | Skill | Playbook | Executable workflow |
 |---|---|---|---|
+| Run contract | Signs none | Signs it | Runs inside its playbook's run |
 | Answers | How to do one kind of activity well | How to reach one outcome end to end | How to run a validated playbook's steps deterministically |
 | Unit | Method, technique or tool usage | Phases → steps → gates | Script or harness workflow file |
 | Holds | Steps for one activity, references, scripts | Objective, routes, gates, exceptions, DoD, learning gate | Only calls to playbook step IDs; no instructions of its own |
