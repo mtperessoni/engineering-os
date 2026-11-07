@@ -17,13 +17,18 @@ const STEP_TIMEOUT_MS = 15000; // a `code` call hands its arguments to the runni
 /** The code CLI without a shell: VSCODE_BIN; on Windows the Code.exe and cli.js beside the code.cmd on PATH (what the
  *  .cmd runs, with ELECTRON_RUN_AS_NODE=1); elsewhere `code` on PATH. Null when none is found. */
 export function findCode({ env = process.env, exists = fs.existsSync, platform = process.platform } = {}) {
-  if (env.VSCODE_BIN) return { exe: env.VSCODE_BIN, args: [], env: {} };
   const p = platform === 'win32' ? path.win32 : path.posix;
+  // What a code.cmd in `dir` runs: a .cmd itself cannot run without a shell.
+  const behindCmd = (dir) => {
+    const exe = p.join(dir, '..', 'Code.exe'), cli = p.join(dir, '..', 'resources', 'app', 'out', 'cli.js');
+    return exists(exe) && exists(cli) ? { exe, args: [cli], env: { ELECTRON_RUN_AS_NODE: '1' } } : null;
+  };
+  if (env.VSCODE_BIN) return platform === 'win32' && /\.cmd$/i.test(env.VSCODE_BIN) ? behindCmd(p.dirname(env.VSCODE_BIN)) : { exe: env.VSCODE_BIN, args: [], env: {} };
   for (const dir of String(env.PATH ?? env.Path ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean)) {
     if (platform !== 'win32') { if (exists(p.join(dir, 'code'))) return { exe: p.join(dir, 'code'), args: [], env: {} }; continue; }
     if (!exists(p.join(dir, 'code.cmd'))) continue;
-    const exe = p.join(dir, '..', 'Code.exe'), cli = p.join(dir, '..', 'resources', 'app', 'out', 'cli.js');
-    if (exists(exe) && exists(cli)) return { exe, args: [cli], env: { ELECTRON_RUN_AS_NODE: '1' } };
+    const found = behindCmd(dir);
+    if (found) return found;
   }
   return null;
 }
@@ -55,10 +60,11 @@ export function parseJsonc(text) {
 
 /** The local path of a file:// URI (a Windows drive loses its leading slash); null for any other scheme. */
 export function fileUriPath(uri) {
-  const m = /^file:\/\/[^/]*(\/.*)$/.exec(String(uri ?? ''));
+  const m = /^file:\/\/([^/]*)(\/.*)$/.exec(String(uri ?? ''));
   if (!m) return null;
-  let p;
-  try { p = decodeURIComponent(m[1]); } catch { return null; }
+  let host, p;
+  try { host = decodeURIComponent(m[1]); p = decodeURIComponent(m[2]); } catch { return null; }
+  if (host && host.toLowerCase() !== 'localhost') return `//${host}${p}`; // a UNC share: \\host\share
   return /^\/[A-Za-z]:/.test(p) ? p.slice(1) : p;
 }
 
@@ -117,7 +123,13 @@ export function openSteps(s, windows) {
   return { window: w.target, steps: [[w.target], ['--open-url', link]] };
 }
 
-const defaultStorage = () => path.join(process.env.APPDATA ?? path.join(os.homedir(), '.config'), 'Code', 'User', 'globalStorage', 'storage.json');
+/** Where VS Code keeps its window list: %APPDATA% on Windows, Application Support on macOS, the XDG config elsewhere. */
+export function storagePathFor({ platform = process.platform, env = process.env, home = os.homedir() } = {}) {
+  const base = platform === 'win32' ? env.APPDATA ?? path.join(home, 'AppData', 'Roaming')
+    : platform === 'darwin' ? path.join(home, 'Library', 'Application Support') : env.XDG_CONFIG_HOME ?? path.join(home, '.config');
+  return path.join(base, 'Code', 'User', 'globalStorage', 'storage.json');
+}
+const defaultStorage = () => storagePathFor();
 
 /** open(session): runs the steps hidden, one after the other; resolves with the window, rejects with the reason. Opens
  *  run one at a time (two at once would send the first URL to the second window), each step bounded by stepTimeoutMs. */

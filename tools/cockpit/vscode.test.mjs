@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { findCode, parseJsonc, fileUriPath, vscodeWindows, windowFor, openSteps, createOpener } from './vscode.mjs';
+import { findCode, parseJsonc, fileUriPath, vscodeWindows, windowFor, openSteps, createOpener, storagePathFor } from './vscode.mjs';
 import { createServer } from './serve.mjs';
 
 const T = { timeout: 15000 };
@@ -51,6 +51,23 @@ test('file URIs: a Windows drive, encoded; a remote URI is no local path', T, ()
   assert.equal(fileUriPath('file:///c%3A/Projects/eos'), 'c:/Projects/eos');
   assert.equal(fileUriPath('file:///home/me/x%20y'), '/home/me/x y');
   assert.equal(fileUriPath('vscode-remote://ssh/home/x'), null);
+  assert.equal(fileUriPath('file://server/share/repo'), '//server/share/repo', 'review 1: a UNC share keeps its host');
+});
+
+test('review 1: VSCODE_BIN may name the code.cmd shim; the window list lives where VS Code keeps it on each system', T, () => {
+  const have = new Set(['D:\\VS\\bin\\code.cmd', 'D:\\VS\\Code.exe', 'D:\\VS\\resources\\app\\out\\cli.js']);
+  assert.deepEqual(findCode({ env: { VSCODE_BIN: 'D:\\VS\\bin\\code.cmd' }, exists: (p) => have.has(p), platform: 'win32' }),
+    { exe: 'D:\\VS\\Code.exe', args: ['D:\\VS\\resources\\app\\out\\cli.js'], env: { ELECTRON_RUN_AS_NODE: '1' } });
+  assert.equal(findCode({ env: { VSCODE_BIN: 'D:\\X\\code.cmd' }, exists: () => false, platform: 'win32' }), null, 'a .cmd with no Code.exe beside it cannot run without a shell');
+  assert.equal(storagePathFor({ platform: 'win32', env: { APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }, home: 'C:\\Users\\me' }), path.join('C:\\Users\\me\\AppData\\Roaming', 'Code', 'User', 'globalStorage', 'storage.json'));
+  assert.equal(storagePathFor({ platform: 'darwin', env: {}, home: '/Users/me' }), path.join('/Users/me', 'Library', 'Application Support', 'Code', 'User', 'globalStorage', 'storage.json'));
+  assert.equal(storagePathFor({ platform: 'linux', env: { XDG_CONFIG_HOME: '/cfg' }, home: '/home/me' }), path.join('/cfg', 'Code', 'User', 'globalStorage', 'storage.json'));
+  assert.equal(storagePathFor({ platform: 'linux', env: {}, home: '/home/me' }), path.join('/home/me', '.config', 'Code', 'User', 'globalStorage', 'storage.json'));
+});
+
+test('review 1: a window on a UNC share holds the sessions under it', T, () => {
+  const ws = vscodeWindows({ storage: JSON.stringify({ windowsState: { lastActiveWindow: { folder: 'file://server/share/repo' } } }), readFile });
+  assert.equal(windowFor('\\\\server\\share\\repo\\src', ws)?.target, '//server/share/repo');
 });
 
 test('windows: the open VS Code windows, a folder or a workspace and its folders, the last active first', T, () => {
@@ -162,5 +179,25 @@ test('POST /api/open: the page origin, the token and a known session; the opener
     assert.deepEqual(JSON.parse(ok.body), { window: 'W' });
     assert.deepEqual(got, ['aaaaaaaa-1']);
     assert.equal((await req('/api/open', { method: 'GET' })).status, 404, 'no GET');
+  } finally { await app.stop(); }
+});
+
+test('review 1: /api/open rebuilds the snapshot before it trusts "live", and refuses when it cannot', T, async () => {
+  const { buildSnapshot } = await import('./model.mjs');
+  let builds = 0, fail = false;
+  const opener = { open: async () => ({ window: 'W' }) };
+  const app = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, opener, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') },
+    build: (o) => { builds += 1; if (fail) throw new Error('BOOM'); return buildSnapshot(o); } });
+  const port = await app.start();
+  const post = async (body, token) => fetch(`http://127.0.0.1:${port}/api/open`, { method: 'POST', headers: { Origin: `http://127.0.0.1:${port}`, 'X-Cockpit-Token': token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    const { token } = await (await fetch(`http://127.0.0.1:${port}/api/control`)).json();
+    const before = builds;
+    assert.equal((await post({ session: 'aaaaaaaa-1' }, token)).status, 200);
+    assert.ok(builds > before, 'a POST rebuilds');
+    fail = true;
+    const r = await post({ session: 'aaaaaaaa-1' }, token);
+    assert.equal(r.status, 503);
+    assert.match((await r.json()).error, /cannot be rebuilt/);
   } finally { await app.stop(); }
 });

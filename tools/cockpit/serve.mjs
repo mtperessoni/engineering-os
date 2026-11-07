@@ -303,9 +303,11 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
     if (pathname === '/api/continue/stop') return control.stop(String(body.id ?? '')) ? json(res, { stopped: true }) : json(res, { error: 'no running job' }, 404);
-    // Plan 018: bring a live session's VS Code window forward and open its tab (vscode.mjs); the latest tick's snapshot
-    // is fresh enough to say which window holds it.
+    // Plan 018: bring a live session's VS Code window forward and open its tab (vscode.mjs). Whether it is still live is
+    // read now, as for /api/continue: an ended session's tab would be resumed, not revealed.
     if (pathname === '/api/open') {
+      rebuild();
+      if (error) return json(res, { error: `the snapshot cannot be rebuilt, so whether the session is open is unknown: ${error}` }, 503);
       const s = snap?.sessions.find((x) => x.id === body.session);
       if (!s) return json(res, { error: 'no such session' }, 404);
       try { return json(res, await opener.open(s)); } catch (e) { return json(res, { error: e.message }, 409); }
