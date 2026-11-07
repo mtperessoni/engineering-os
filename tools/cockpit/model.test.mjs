@@ -210,21 +210,6 @@ test('slice 5: projects carry their real name and repos the name of their remote
   assert.deepEqual(p.repos, [{ key: 'fe', name: 'shop-client' }]);
 });
 
-test.skip('slice 5 (replaced by the redesign: no session-title fallback): a ticket without intake takes the title of a session naming its key, else its oldest session', T, () => {
-  const { vault, opts } = fixture();
-  const dg = (id, subject, started, title) => digest({ session: id, subject, started, ended: started }).replace('v: 2\n', `v: 2\ntitle: "${title}"\n`);
-  write(vault, {
-    'projects/a/tickets/ABC-31/logs/2026-11-07-31000001.yaml': dg('31000001-x', 'ABC-31', iso(500), 'First look'),
-    'projects/a/tickets/ABC-31/logs/2026-11-07-31000002.yaml': dg('31000002-x', 'ABC-31', iso(300), 'ABC-31 e2e tests'),
-    'projects/a/tickets/ABC-31/logs/2026-11-07-31000003.yaml': dg('31000003-x', 'ABC-31', iso(100), 'Unrelated cockpit work'),
-    'projects/a/tickets/ABC-32/logs/2026-11-07-32000001.yaml': dg('32000001-x', 'ABC-32', iso(500), 'Oldest title'),
-    'projects/a/tickets/ABC-32/logs/2026-11-07-32000002.yaml': dg('32000002-x', 'ABC-32', iso(100), 'Newest title'),
-  });
-  const s = buildSnapshot(opts);
-  assert.equal(s.subjects.find((x) => x.subject === 'ABC-31').title, 'ABC-31 e2e tests');
-  assert.equal(s.subjects.find((x) => x.subject === 'ABC-32').title, 'Oldest title');
-});
-
 test('redesign: a session worked on its subject, or only mentioned it', T, () => {
   const k = (key, confirmed, weight = 10) => ({ key, confirmed, weight });
   assert.deepEqual(relationOf({ subject: 'ABC-1', keys: [k('ABC-1', true)], branches: [], title: null }), { relation: 'worked', why: 'its tracker call or checkout confirmed ABC-1' });

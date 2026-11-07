@@ -1,0 +1,46 @@
+// Alerts (PRD §7): raised from what the stores say now, most severe first.
+import fs from 'node:fs';
+import { LIMITS } from './limits.mjs';
+import { dur } from './shared/format.mjs';
+import { minutesBetween, ms } from './shared/time.mjs';
+import { CLOSED, SEVERITY } from './shared/vocab.mjs';
+
+export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
+  const out = [];
+  const add = (id, severity, title, o) => out.push({ id, severity, title, ...o });
+  const liveOn = (r) => sessions.some((s) => s.live && s.project === r.project && s.subject === r.subject);
+  for (const r of runs) {
+    if (r.legacy) continue;
+    const where = { project: r.project, subject: r.subject, run: r.id };
+    const closed = CLOSED.has(r.status);
+    if (!closed && typeof r.stop_at_min === 'number' && typeof r.elapsed_min === 'number') {
+      if (r.elapsed_min >= r.stop_at_min) add('ALR-BUDGET', 'critical', `Over budget: ${r.elapsed_min} of ${r.stop_at_min} min`, { ...where, since: r.updated });
+      else if (r.elapsed_min >= LIMITS.budgetWarn * r.stop_at_min) add('ALR-BUDGET', 'medium', `Near the stop point: ${r.elapsed_min} of ${r.stop_at_min} min`, { ...where, since: r.updated });
+    }
+    if (r.running.length && (closed || !liveOn(r))) add('ALR-PROCESS', 'critical', `${r.running.length} process(es) started and never stopped: ${r.running.map((p) => p.pid ?? p.task_id).join(', ')}`, { ...where, since: r.running[0].ts });
+    if (r.problems.length) add('ALR-LEDGER', 'critical', `Run record problem: ${r.problems[0]}${r.problems.length > 1 ? ` (+${r.problems.length - 1})` : ''}`, { ...where, since: r.updated });
+    if (r.status === 'active' && !liveOn(r) && minutesBetween(r.updated, now) > LIMITS.staleMin) add('ALR-STALE', 'high', `In progress, but no session has worked on it for ${dur(minutesBetween(r.updated, now))}`, { ...where, since: r.updated });
+    if (r.waiting && minutesBetween(r.waiting.since ?? r.updated, now) > LIMITS.waitMin) add('ALR-WAITING', 'medium', `Waiting for your answer at ${r.waiting.gate ?? r.next} for ${dur(minutesBetween(r.waiting.since ?? r.updated, now))}`, { ...where, since: r.waiting.since ?? r.updated });
+    if (closed) for (const repo of r.repos) if (repo.worktree && pathExists(repo.worktree)) add('ALR-WORKTREE', 'medium', `Worktree left on disk: ${repo.worktree}`, { ...where, since: r.updated });
+  }
+  for (const s of sessions) {
+    const where = { project: s.project, subject: s.subject, session: s.id };
+    if (s.live && s.status === 'idle') {
+      const idle = minutesBetween(s.status_since, now);
+      if (idle > LIMITS.waitMin && idle <= LIMITS.dormantHours * 60) add('ALR-WAITING', 'medium', `${s.name ?? s.id.slice(0, 8)} has waited for your reply for ${dur(idle)}`,{ ...where, since: new Date(ms(s.status_since)).toISOString() });
+    }
+    if (s.live && s.peak_context >= LIMITS.contextShare * s.context_window) add('ALR-CONTEXT', 'medium', `Context at ${Math.round((100 * s.peak_context) / s.context_window)} % of ${s.context_window.toLocaleString('en-US')}`, { ...where, since: s.last });
+    const recent = s.live || (now - ms(s.ended ?? s.last)) / 3600000 <= LIMITS.alertLookbackHours;
+    if (!recent) continue;
+    const f = new Set(s.flags);
+    if (f.has('last_check_red')) add('ALR-RED', 'high', 'Last check was red', { ...where, since: s.last });
+    const badAgents = s.agents.filter((a) => a.result === 'error' || (!s.live && a.result === 'unfinished'));
+    if (badAgents.length || (!s.live && f.has('agent_unfinished'))) add('ALR-AGENT', 'high', `Agent failed or unfinished: ${badAgents.map((a) => a.desc).join('; ') || 'see session'}`, { ...where, since: s.last });
+    // Edits after the last check or commit are normal in a session still working.
+    if (!s.live && (f.has('no_check_after_edit') || f.has('edits_after_last_commit'))) add('ALR-NOCHECK', 'low', f.has('no_check_after_edit') ? 'Edits after the last check' : 'Edits after the last commit', { ...where, since: s.last });
+    const fr = ['denied', 'interrupted', 'compacted'].filter((x) => f.has(x));
+    if (fr.length) add('ALR-FRICTION', 'low', `Friction: ${fr.join(', ')}`, { ...where, since: s.last });
+    if ((String(s.project).startsWith('_') || !s.subject) && s.edits > 0) add('ALR-UNFILED', 'low', s.subject ? 'Edited files with no project' : 'Edited files with no subject', { ...where, since: s.last });
+  }
+  return out.sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity) || ms(a.since) - ms(b.since));
+}

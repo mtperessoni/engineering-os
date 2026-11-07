@@ -1,3 +1,4 @@
+// @ts-check
 // Work board: every subject, grouped the way the owner chooses.
 import { html } from '../html.js';
 import { visibleRows } from '../derive.js';

@@ -1,49 +1,70 @@
 # Cockpit: map for changing the code
 
-Load this when you change anything under `tools/cockpit/`. What the cockpit must do is in the PRD, [changes/010-orchestrator-cockpit/prd.md](../../changes/010-orchestrator-cockpit/prd.md) (requirement IDs `CKP-…`); this file says where the code for it lives and which pattern to copy. The restructuring in progress is [plan 014](../../changes/014-cockpit-maintainability/plan.md): where this map says "until plan 014 slice N", the old place still holds the code.
+Load this when you change anything under `tools/cockpit/`. What the cockpit must do is in the PRD, [changes/010-orchestrator-cockpit/prd.md](../../changes/010-orchestrator-cockpit/prd.md) (requirement IDs `CKP-…`); this file says where the code for it lives and which pattern to copy. Why the code is laid out this way: [plan 014](../../changes/014-cockpit-maintainability/plan.md).
 
 ## Files
 
-| File | Owns | Touches |
-|---|---|---|
-| `contract.mjs` | the shape of the snapshot, sessions, runs, subjects, alerts (JSDoc types only) | nothing |
-| `model.mjs` | the read model: stores → one snapshot, with alerts (`alertsOf`, `LIMITS`) | files, read-only |
-| `analytics.mjs` | cost, efficiency and reasons over a snapshot (`ANALYTICS` thresholds) | nothing |
-| `progress.mjs` | a task's state, milestones and story (plan 013) | nothing |
-| `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`) | files, read-only |
-| `shared/time.mjs`, `format.mjs`, `vocab.mjs` | helpers and words used by both the server and the page | nothing |
-| `shared/orchestrate.mjs` | open sessions by topic: each one's light (question, decision, report, busy, seen, dormant, ended), the order, the counts (plan 016) | nothing |
-| `web/index.html`, `app.css`, `app.js` | the page (until plan 014 slices 2 and 3 split them into `web/js/` and `web/css/`) | the DOM |
-| `web/js/html.js` | `html```: markup that escapes every value by default | nothing |
+Server side (Node ≥ 24, standard library only):
 
-The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page files (`.html`, `.css`, `.js`, `.mjs`, never a test), so a page module imports `../../shared/format.mjs` and the same import works in `node:test`. `/` and `/app.css`, `/app.js` stay until `index.html` moves to the new paths.
+| File | Owns |
+|---|---|
+| `contract.mjs` | the shape of the snapshot and its records (JSDoc types only); `contract.test.mjs` fails when a built field is not documented |
+| `model.mjs` | `buildSnapshot`: assembles the snapshot from the modules below; re-exports the read model's public API |
+| `sources/read.mjs` | the parse cache (once per mtime and size), folder listings, coercion of store values (`num`, `str`, `arr`, `isoOf`) |
+| `sources/vault.mjs`, `registry.mjs`, `runs.mjs`, `transcripts.mjs`, `core.mjs` | one store each: subject folders and digests, the live session registry, run folders, session transcripts, Core's playbook phases and plan titles |
+| `records.mjs` | the session record (`sessionRecord`), what ran in it, worked or only mentioned, the VS Code links |
+| `alerts.mjs`, `limits.mjs` | the alerts (`alertsOf`) and every threshold (`LIMITS`, `CONTEXT_WINDOW`) |
+| `analytics.mjs`, `progress.mjs`, `transcript.mjs`, `audit.mjs`, `eos-usage.mjs` | cost and reasons (`ANALYTICS`), a task's progress (plan 013), a session's audit and token use (plan 010) |
+| `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`) |
+| `../run-log/flow-yaml.mjs` | the reader of the run log's YAML, beside its writer |
+
+Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016), `stages.mjs` (a task's stage, plan 015).
+
+The page (`web/`, plain ES modules, no build):
+
+| File | Owns |
+|---|---|
+| `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css` | the shell; colour and size tokens; layout; every component, then the utilities |
+| `js/main.js` | the only DOM shell: loads the snapshot, follows the live stream, renders, owns every event (`ACTIONS`) |
+| `js/routes.js` | `ROUTES`: the first segment of the hash → its view |
+| `js/views/*.js` | one screen each, a pure function returning markup |
+| `js/ui/*.js`, `js/charts/*.js` | the blocks views are made of (`card`, `kpi`, `pill`, `link`, `pageOf`, `reveal`, `tipAttr`, …) and the inline SVG charts |
+| `js/derive.js`, `js/clock.js`, `js/state.js`, `js/api.js`, `js/html.js` | page rules in words, times relative to now, UI state, detail fetchers, `html```` |
+
+The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page files (never a test), so `../../shared/format.mjs` resolves the same in the browser and in `node:test`.
 
 ## Rules
 
-1. Read-only and local (CKP-PRIN-01, 03); no dependency and no build step (CKP-PRIN-05): Node's standard library, plain ES modules, inline SVG.
-2. One home per rule. A word or a state rule (closed, waiting, a status label, a playbook name, a text file type) lives in `shared/vocab.mjs`; a number or a time format in `shared/format.mjs` and `shared/time.mjs`. Until plan 014 slice 2, `web/app.js` still has its own copies: change both.
-3. Markup is built with `html``…``: a value is escaped unless it is markup itself; attributes are always double-quoted; `raw()` only for a constant of the page, never for a store value. Until plan 014 slice 3, `app.js` escapes by hand with `esc()`: every interpolated store value must go through it.
-4. A decision about the data (a state, a lane, an outcome) is computed in the model or a pure module with a test; the page turns it into words and markup.
-5. Pure modules take what they need as arguments (`now` included) and are tested offline with `node:test`, tests first, a per-test timeout (R-TEST-01).
-6. Comments say what and why. History (which slice, which review) goes to the plan's log, not into the code.
+1. Read-only and local (CKP-PRIN-01, 03); no dependency and no build step (CKP-PRIN-05).
+2. One home per rule: a word or a state rule in `shared/vocab.mjs`, a number or time format in `shared/format.mjs` and `shared/time.mjs`, a threshold in `limits.mjs` (or `ANALYTICS`). Never a second copy.
+3. Markup only through `html``…``: every value is escaped unless it is markup itself; attributes in double quotes; a list renders item by item (no `.join('')`, no `+=` of markup). `raw()` only for a constant of the page.
+4. A view is a pure function of the snapshot and the UI state; it imports `ui/`, `charts/`, `derive.js`, `shared/`, never another view and never `main.js`. Only `main.js` touches the DOM.
+5. A decision about the data (a state, a lane, an outcome) is computed in the model or a pure shared module, with a test; the page turns it into words and markup.
+6. A component's class carries the component's name; no inline style except a computed width, position or colour.
+7. Tests first, offline, with a per-test timeout (R-TEST-01). A new pure module starts with `// @ts-check` (the server modules cannot: Node's type declarations would be a dependency).
+8. Comments say what and why. History goes to the plan's log.
 
 ## Recipes
 
-**Add a field from a store to the page.** Read it in `model.mjs` where its record is built (`sessionRecordBase` for a session, `readRun` for a run, `subjectOfKey` and the loops after it for a subject), coerced to its type (`num`, `str`, `arr`, `isoOf`). Add it to `contract.mjs`. If it is heavy or private, keep it out of `lite()` in `serve.mjs` and read it from `/api/session` or `/api/run`. Test it in `model.test.mjs` against the fixture Vault.
+**Add a field from a store to the page.** Read it in the source module that owns that store and coerce it (`sources/read.mjs`); put it on its record (`records.mjs` for a session, `sources/runs.mjs` `readRun` for a run, `buildSnapshot` for a subject); document it in `contract.mjs` (`contract.test.mjs` fails until you do). Heavy or private: keep it out of `lite()` in `serve.mjs` and serve it from `/api/session` or `/api/run`. Test it in `model.test.mjs` over `test/fixture.mjs`.
 
-**Add a word**: a status, kind, playbook, tool phrase or text file type. Add one entry to `shared/vocab.mjs` (and, until plan 014 slice 2, to the same table in `web/app.js`).
+**Add a word**: a status, kind, playbook, tool phrase or text file type. One entry in `shared/vocab.mjs`.
 
-**Add an alert.** A threshold in `LIMITS` and a rule in `alertsOf` (`model.mjs`) that yields `{id: 'ALR-…', severity, title, project, subject, run|session, since}` with a sentence for the owner; add the id to `Alert` in `contract.mjs`; test in `model.test.mjs`.
+**Add an alert.** A threshold in `limits.mjs` and a rule in `alertsOf` (`alerts.mjs`) yielding `{id: 'ALR-…', severity, title, project, subject, run|session, since}` with a sentence for the owner; the id in `Alert` in `contract.mjs`; a test in `model.test.mjs`.
 
-**Add an analytics reason.** A threshold in `ANALYTICS` and a rule in `sessionDrivers` or, for a task, in the task rows of `analyticsOf` (`analytics.mjs`), always with the number behind it as `evidence`; its explanation in `ANA_DRIVERS` (`web/app.js`); test in `analytics.test.mjs`.
+**Add an analytics reason.** A threshold in `ANALYTICS` and a rule in `sessionDrivers` (or the task rows of `analyticsOf`) with the number behind it as `evidence`; its words in `ANA_DRIVERS` (`web/js/views/analytics.js`); a test in `analytics.test.mjs`.
 
-**Add a view or a card** (until plan 014 slice 2, in `web/app.js`): a function that returns markup from `S.snap`, using `card()`, `kpi()`, `pill()`, `pageOf()` for paging and `reveal()` for detail on request (CKP-PRIN-06); a route in `render()` and, for a view, a link in `rail()`.
+**Add a card to a view.** A function in the `ui/` file of its subject (or a new `ui/<subject>.js`) that returns `html``…`` from its arguments, built from `card()`, `kpi()`, `pill()`, `pageOf()` for paging and `reveal()` for detail on request (CKP-PRIN-06); call it from the view; its CSS in `css/components.css` under the component's name.
+
+**Add a view.** `js/views/<name>.js` exporting `view<Name>(…)`; one entry in `ROUTES` (`js/routes.js`); a link in `js/views/rail.js`; its hash in `HASHES` of `js/render.test.mjs`.
+
+**Add a button or a filter.** A `data-<name>` attribute in the markup and one entry in `ACTIONS` (`js/main.js`) that changes `S` (`js/state.js`) and returns true to render again.
 
 ## Check a change
 
 ```
-node --test "tools/cockpit/**/*.test.mjs"
+node --test "tools/cockpit/**/*.test.mjs" "tools/run-log/*.test.mjs"
 node tools/cockpit/serve.mjs --port 4317     # an agent runs it hidden (R-OPS-03) and stops it by PID (R-OPS-01)
 ```
 
-Then look at the changed screen at 1440 px and 390 px, light and dark: no horizontal scroll, no console error.
+`web/js/render.test.mjs` renders every route over the fixture with store texts that carry markup: a failure there is a value that became markup, markup escaped twice, or a tag with two `class` attributes. Then look at the changed screen at 1440 px and 390 px, light and dark: no horizontal scroll, no console error.

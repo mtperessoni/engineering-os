@@ -1,3 +1,4 @@
+// @ts-check
 // Markup for the page. Build every piece with html`…`: each value placed in it is escaped, unless the value is itself
 // markup (the result of html`` or raw()). Escaping is the default, so a store text can never become markup
 // (CKP-NFR-05). Attributes are always written in double quotes: html`<a title="${text}">`.
