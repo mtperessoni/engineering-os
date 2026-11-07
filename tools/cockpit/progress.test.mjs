@@ -391,7 +391,7 @@ test('waiting: an ok note followed by a live session that asks the owner is wait
   }
   assert.equal(by(asks('report', { asking: ['Which one?'] })).value, 'waiting', 'a pending AskUserQuestion asks too');
   assert.equal(by(asks('report')).value, 'done', 'a plain report after the note closes');
-  assert.equal(by(asks('question', { status: 'busy' })).value, 'done', 'still working: not waiting yet');
+  assert.equal(by(asks('question', { status: 'busy' })).value, 'open', 'back at work after the note: in progress (owner, 2026-11-07)');
   assert.equal(by(asks('question', { status_since: iso(20), last: iso(20) })).value, 'done', 'asked before the note');
   const asleep = asks('question', { status_since: iso(20 * 60), last: iso(20 * 60) });
   assert.equal(taskOutcome({ runs: [], notes: [{ ts: iso(20 * 60 + 3), result: 'ok' }], sessions: [asleep], now: NOW }).value, 'waiting', 'asleep for hours, still waiting');
@@ -413,7 +413,12 @@ test('a partial note followed by a session busy on the task reopens it (plan 018
   const o = taskOutcome({ runs: [], notes: [{ ts: iso(60), result: 'partial' }], sessions: [s], now: NOW });
   assert.deepEqual([o.value, o.reopened], ['open', true]);
   const ok = taskOutcome({ runs: [], notes: [{ ts: iso(60), result: 'ok' }], sessions: [s], now: NOW });
-  assert.equal(ok.value, 'done', 'after an ok note a busy session is housekeeping until it commits or asks');
+  // Owner, 2026-11-07: a session back at work after its ok note is in progress, not done.
+  assert.deepEqual([ok.value, ok.reopened, ok.previous.value], ['open', true, 'done']);
+  // The turn that wrote the note started before it: still busy finishing that turn, the task stays done.
+  const same = taskOutcome({ runs: [], notes: [{ ts: iso(60), result: 'ok' }], sessions: [{ ...s, status_since: iso(70) }], now: NOW });
+  assert.equal(same.value, 'done');
+  assert.equal(taskState({ runs: [], notes: [{ ts: iso(60), result: 'ok' }], sessions: [s], now: NOW }).column, 'running');
 });
 
 test('plan 017 review: a task waiting for an answer sits in the waiting column, even when its session is asleep', T, () => {

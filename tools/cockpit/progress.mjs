@@ -102,8 +102,10 @@ export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = 
       && ms(s.status_since ?? s.last) > at);
     if (asking) return outcome('waiting', 'confirmed', 'sessions', asking.status_since ?? asking.last ?? null, { previous: base, session: asking.id });
     // Work was left: a commit, or a session busy on it, well after the partial outcome means the task goes on.
-    const goesOn = (s) => base.value === 'partial' && ((s.commits ?? []).some((c) => ms(c.ts) > at + slack)
-      || (s.live && s.status === 'busy' && ms(s.status_since ?? s.last) > at + slack));
+    // The task goes on: a session back at work after the close (busy since a turn that began after it; owner,
+    // 2026-11-07: "in progress", not done), or, when work was left (partial), a commit well after it.
+    const goesOn = (s) => (s.live && s.status === 'busy' && ms(s.status_since ?? s.last) > at)
+      || (base.value === 'partial' && (s.commits ?? []).some((c) => ms(c.ts) > at + slack));
     const after = fin(at) && ss.some((s) => ms(s.started) > at || goesOn(s));
     // Reopened: what its sessions did decides again (review 1 #8), the earlier close kept as `previous`.
     return base.closed && after ? { ...bySessions(ss, now), previous: base, reopened: true } : base;
