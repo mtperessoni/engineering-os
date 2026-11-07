@@ -1,0 +1,219 @@
+# Orchestrator cockpit — PRD
+
+> Load this when you build, review or change the cockpit (`tools/cockpit/`), or when you change a store it reads (session registry, run-log digests, run state and ledger) and need to know what the cockpit expects from it.
+
+Status: draft, slice 1 of [plan 010](plan.md). Requirement IDs are `CKP-<area>-<nn>`; alert IDs are `ALR-<name>`. `[R-…]` IDs are the owner's operating rules, cited and never restated.
+
+## 1. Problem
+
+The owner now runs many agent sessions in parallel (fourteen peer sessions were open on 2026-11-07), across projects, tickets and plans. Each session and each playbook run writes a precise record (the run-log digests, `state.yaml`, `ledger.jsonl`, notes), but nothing shows them together. To answer "what is running, what finished, what waits for me, what did it cost, what went wrong", the owner opens terminals one by one or asks an agent to grep the Vault. That costs owner turns and tokens, and a finished session that waits for an answer can sit unnoticed for an hour.
+
+## 2. Users and jobs
+
+| User | Job | Question the cockpit answers in one glance |
+|---|---|---|
+| Owner as orchestrator | decide where to look next | Which sessions and runs wait for me, and since when? |
+| Owner as orchestrator | keep parallel work safe | Which run is over budget, red, stuck, or left a process or worktree running? |
+| Owner as reviewer | understand one ticket | Which playbook runs, phases, gates, agents and sessions did this ticket go through, and what is left? |
+| Owner as cost owner | keep spend in check | How many tokens did this session, agent, ticket, project, day take, and who are the top consumers? |
+| Owner as improver | find patterns | Which flags (denied, interrupted, compacted, red checks) repeat, and on which projects? |
+
+The agent never uses the cockpit: agents keep reading the files directly.
+
+## 3. Principles
+
+| ID | Principle | Why |
+|---|---|---|
+| CKP-PRIN-01 | **Read-only projection.** The cockpit reads existing stores and writes nothing to the Vault, to Core or to `~/.claude`. Its only state is an in-memory cache keyed by file path and mtime. | The stores stay the single source [R-SSOT-01]; a viewer that writes becomes a second source to keep in sync. |
+| CKP-PRIN-02 | **Derive, never add logging.** Every view is computed from files that already exist. A need no store satisfies is a gap in §9, fixed in the store that owns the fact, not by a cockpit-side log. | The owner prefers lean tooling; the run log already distils transcripts without asking the model to log. |
+| CKP-PRIN-03 | **Local only.** The server binds `127.0.0.1`, loads no remote script, font or stylesheet, sends no telemetry, and is never published as an Artifact or shared page [R-OUT-01]. | Project `a` is client-bearing; its run folders hold redacted ticket text and evidence that must not leave the machine. |
+| CKP-PRIN-04 | **Labelled certainty.** A correlation the stores do not state (for example a session matched to a run by subject and time) is shown as `probable`; one they state is `confirmed` [R-EVID-01]. | A confident wrong link sends the owner to the wrong terminal. |
+| CKP-PRIN-05 | **No dependencies.** Node ≥ 24 standard library on the server; one HTML page with plain CSS and JavaScript; charts in inline SVG. | Same as `tools/prd/` and `tools/run-log/`: nothing to install, nothing to audit. |
+| CKP-PRIN-06 | **Calm by default, detail on request.** Every screen speaks in sentences ("Waiting for your answer at G2 for 13 h 05", "Working: running a command for 40 s"). IDs, flags, check commands, evidence IDs, working files, minor alerts and ad hoc work stay hidden until the owner turns on **Details** or presses a "Show …" button; the choice is kept per browser. | The owner's review of 2026-11-07: the operator needs what to do next, not the log; the log stays one click away. |
+
+## 4. Data sources
+
+| Store | Path | Written by | Gives the cockpit |
+|---|---|---|---|
+| Live session registry | `~/.claude/sessions/<pid>.json` | Claude Code itself, while a session is open | session name, `sessionId`, `cwd`, `status` (busy, idle), `startedAt`, `updatedAt`, kind, entrypoint |
+| Live transcript | `~/.claude/projects/<cwd slug>/<sessionId>.jsonl` and its subagent transcripts | Claude Code | the in-progress digest: tokens so far, peak context, agents launched and their results, checks, commits, flags, subject, computed in memory by `digestLines` and `subjectOf` of `tools/run-log/log.mjs`; plus the token split, new-work tokens per 5 minutes over the last hour, and the name of the tool whose call has no result yet (never its input) |
+| Ended transcripts | same path, for sessions of the last 14 days | Claude Code | the token split while the digest has none (gap G1), each message ID counted once; the session title; the run folders its tool calls wrote to |
+| Session title | the transcript's `ai-title` records (`aiTitle`, the title `/resume` shows), the latest one | Claude Code | the name a session is shown by ("Estrutura de pastas de auditoria"); the registry's terminal name (`engineering-os-77`) comes second |
+| What a live session asks | the transcript's last assistant text block and any `AskUserQuestion` call without a result | Claude Code | "It asks: …" or "It said: …" on an idle session, redacted with the run log's `redactText` and cut to 700 characters; never a prompt of the owner |
+| Ticket title | the `Summary:` line of the run's `intake.md` | the playbook at intake | the subject's title; else the latest session title on the subject (not for ad hoc subjects, which hold many sessions); plans keep their `changes/` title |
+| What a waiting run asks | the sheet the run waits on: `sheet` of the gate line (plan 012), else a `.md` named in `handoff.open`, else the first usual sheet in the run folder | the playbook | the sheet's heading, its numbered choices (after its "Choices" line) and its "Answer like …" line |
+| Subject folder | `<Vault>/projects/<project>/tickets/<subject>/` (plan 011); `<Vault>/tickets/<project>/<subject>/` (plan 009) is still read while a Vault holds it, the first wins | — | the folders below |
+| Session digests | `<subject folder>/logs/<date>-<session8>.yaml` | `tools/run-log/log.mjs` at SessionEnd and in the SessionStart catch-up | one finished session: summary, tokens, `tokens_agents`, `peak_context`, models, `agents[]`, checks, commits, pushes, PRs, edits, interrupts, denials, compactions, tool errors, flags, refs; `tokens_by` once G1 lands |
+| Outcome notes | `<subject folder>/logs/notes.yaml` | `log.mjs note` at the end of a run [R-LEARN-01] | result ok, partial or fail; what is left; what went wrong; lesson |
+| Run state | `<subject folder>/runs/<playbook>-r<N>/state.yaml` | the playbook, after every step | playbook, status, `next`, route, `estimate_min`, `elapsed_min`, `stop_at_min`, slice, progress line, repos with branch, base and worktree, handoff with open questions |
+| Run ledger | `…/runs/<playbook>-r<N>/ledger.jsonl` | `tools/run-state/ledger.mjs` | every step, gate, answer, side effect, evidence, process, review round, baseline and learning, each with `ts`; the `sheet` of a human gate once plan 012 lands |
+| Run files | `…/runs/<playbook>-r<N>/**` | the playbook | the text files open read-only as plain text; evidence, `subagents/` and `work/` files (plan 012) fold under a button |
+| Phases | `playbooks/<playbook>/SKILL.md`: each `## S0 …`, `## P1 …`, `## Finish` heading, the numbered steps under it and the gate IDs its heading names | playbook authors | the stepper and the timeline lanes; a ledger step `S9` maps through the numbered list, `P1.7` by its prefix, a gate to the heading that names it |
+| Plans | `changes/<NNN-slug>/plan.md` first heading | plan authors | the title of a `plan-NNN` subject ("010 Orchestrator cockpit") |
+| Projects | `<Vault>/projects/<id>/project.yaml`, read by `loadProjects` in `tools/which-lite.mjs` | the owner | project ids, repositories, ticket key prefixes |
+| Lessons | `<Vault>/inbox/<project>/*.md` | runs [R-LEARN-01] | count of untriaged lessons per project |
+
+The registry and the transcript format belong to the harness and are not documented; the cockpit reads them defensively (§8, CKP-NFR-04).
+
+## 5. Correlation model
+
+How a running session, a finished session and a playbook run are tied together:
+
+```
+registry <pid>.json --sessionId--> live transcript --digestLines/subjectOf--> project + subject   (confirmed while live)
+digest <date>-<session8>.yaml ------------------------------------------------> project + subject   (confirmed)
+ledger line {session: <id>} ----------------------------------------------------> run               (confirmed, needs G3)
+digest subject == run subject AND digest [started, ended] overlaps ledger ts ---> run               (probable, fallback)
+```
+
+| ID | Rule |
+|---|---|
+| CKP-COR-01 | A live session's subject is computed from its transcript with the same functions the run log uses, so the live view and the later digest agree. |
+| CKP-COR-02 | A session is shown once, by `sessionId`: from its live transcript while its registry entry is alive (a catch-up may already have digested it), from its digest otherwise. |
+| CKP-COR-03 | A session is linked to a run as `confirmed` when a ledger line carries its session id (gap G3, at least 8 characters) or when its own tool calls **wrote** into the run folder (an edit, the ledger or checks tool, a shell redirect, copy, move or create naming `tickets/<subject>/runs/<folder>`; reading the folder does not count); else as `probable` when the subject matches and the times overlap; otherwise it stays under the subject only. |
+| CKP-COR-04 | A session with no resolved project (`_unregistered`) or subject is listed under "Unfiled", never guessed into a ticket. |
+| CKP-COR-05 | A registry entry whose process is gone is ended: shown from its digest, or from its transcript until the catch-up digests it. An entry marked busy whose transcript has not changed for an hour is shown idle (a crash, or a process ID Windows reused). |
+
+## 6. Screens
+
+One page: a left rail (Now, Work board, Alerts, Tokens, then the projects with their open sessions) and a top bar (search by ticket, plan title or session name; the **Details** switch of CKP-PRIN-06; the live indicator; light and dark). Every screen updates live (CKP-NFR-02) and keeps the "Show …" buttons the owner opened across updates.
+
+Words the screens use: a **subject** is the unit of work (a ticket, a plan, a pull request, branch work or ad hoc work, by the run log's subject naming); a **run** is one playbook run of a subject; a **session** is one Claude Code session.
+
+### 6.1 Now (home)
+
+The answer to "what is happening and where do I look next".
+
+| ID | Requirement |
+|---|---|
+| CKP-NOW-01 | A summary line: sessions working, items waiting for the owner, serious alerts, new tokens today. Each part jumps to its section. |
+| CKP-NOW-02 | **Working now**: one tile per busy session with its name, the subject (kind and title) and project, a sentence of what it does now ("Working: running a command for 40 s", from the open tool call; "thinking" when none), a context ring (peak context against the model window), a sparkline of new-work tokens per 5 minutes over the last hour, active time, new tokens, and its running subagents as chips. |
+| CKP-NOW-03 | **Waiting for you**, longest wait first: runs at a sheet ("answer needed": the gate, the sheet once plan 012 records it, the first open question) and live sessions idle after their turn ("reply needed"). Six shown, the rest behind a button; sessions idle for more than 12 h are "asleep" and behind their own button. |
+| CKP-NOW-04 | **Finished since you last looked**, with the outcome note, time of work, new tokens and commits, and **Mark as seen** (the last look is kept per browser). Ad hoc work shows only with Details. |
+| CKP-NOW-05 | **Needs a look**: critical and high alerts about open work (a run not closed, a live session) or raised since the last look; the rest is one click away on the Alerts page. |
+
+### 6.2 Work board
+
+| ID | Requirement |
+|---|---|
+| CKP-WRK-01 | One card per subject: kind, playbook, project, title (a plan's title from `changes/`), one sentence of where it stands, the phase mini-stepper of its latest run, open sessions, last activity, new tokens, sessions, commits, alerts. |
+| CKP-WRK-02 | **Group by** Status (columns Working, Needs you, Active today, Quiet this week, and Older on request), Project, Kind, Playbook, or Plan / feature (a plan subject is its own group; tickets group per project). The choice is kept per browser. |
+| CKP-WRK-03 | Filters: project, text, ad hoc work (off by default), older than a week (off by default). |
+
+### 6.3 Project
+
+| ID | Requirement |
+|---|---|
+| CKP-PRJ-01 | A header of counts as status pills (working, need you, active today), subjects and last activity; the untriaged lesson count. |
+| CKP-PRJ-02 | The work board of CKP-WRK-01 to 03, limited to the project. |
+| CKP-PRJ-03 | New-work tokens per day over 14 days, with the context re-read from cache stated beside it. |
+| CKP-PRJ-04 | With Details: flags over time (last check red, agent error, denied, interrupted, compacted, no check after edit) as a heat grid. |
+
+### 6.4 Subject and run
+
+| ID | Requirement |
+|---|---|
+| CKP-TKT-01 | A header: kind, title, status pill and one sentence ("Waiting for your answer at G2 for 13 h 05"), then sessions, agent time, new tokens, commits and last activity. One tab per run; each run also has its own address (`#/r/<run id>`). |
+| CKP-TKT-02 | The run card: a **phase stepper** (done, current, upcoming; amber when it waits for the owner, red when blocked; the gates of each phase with their result), the progress line, spent time against the estimate and the stop point, and facts: steps done, gates passed, confirmed and probable facts, refuted ideas, commits/pushes/PRs, review rounds. |
+| CKP-TKT-03 | **What it waits for**: the gate, the sheet, the waiting time and the open questions of `handoff.open`. |
+| CKP-TKT-04 | The **detailed timeline** behind a button: phases as lanes, ledger steps and gates on time, owner answers, side effects, review rounds, and the sessions on the same time axis with their subagents, each labelled `confirmed`, `probable` or same-subject per CKP-COR-03. |
+| CKP-TKT-05 | Sessions on the subject in sentences; outcome notes. |
+| CKP-TKT-06 | Evidence behind a button, with its counts by label in the card head; IDs and artifact paths only with Details. |
+| CKP-TKT-07 | Run files: the main files listed, evidence, `subagents/` and `work/` files behind a button; a text file opens as plain text in a side panel. |
+| CKP-TKT-08 | A run in the layout before the run contract (`state.md`, no ledger) says so and lists its files. |
+
+### 6.5 Session
+
+| ID | Requirement |
+|---|---|
+| CKP-SES-01 | A header: name, status sentence, start and end or "still open", active time, owner messages, the context ring, and a copyable `claude --resume <id>` command. A live session the registry marks `entrypoint: claude-vscode` also gets **Open in VS Code** (here, on its Working now tile and on its Waiting for you row): one click opens `vscode://file/<cwd>`, which brings forward the window holding the session's folder, then `vscode://anthropic.claude-code/open?session=<id>`, which the Claude Code extension answers by revealing that session's tab. Risk: when the window that receives the second link holds no tab for the session, the extension resumes it in a new tab, a second process on the same conversation. An ended or terminal session gets no such link. The cockpit never starts, stops or messages a session. |
+| CKP-SES-02 | Live activity: what it does now and the new-work sparkline. |
+| CKP-SES-03 | Tokens: new work, context re-read, total recorded, share by subagents, and a split bar (new input, context written to cache, output, context re-read from cache) with a sentence on why totals look huge. |
+| CKP-SES-04 | Subagents with result, minutes and tokens; linked playbook runs; checks green and red, commits and file edits as counts, the check commands behind a button. |
+| CKP-SES-05 | With Details: folder, models, branches, subject source, flags, tool errors, turns, tool calls, compactions, interrupts, denials, the session ID and commit SHAs. |
+
+### 6.6 Tokens
+
+| ID | Requirement |
+|---|---|
+| CKP-TOK-01 | Today, 7 or 14 days: new work (and the part the model wrote), context re-read with its share of all tokens, share by subagents, new work per active hour. |
+| CKP-TOK-02 | New work per day stacked by project (colour follows the project, never its rank; past six, Other), with a table view. |
+| CKP-TOK-03 | Biggest sessions by new work; new work by project and by kind of work; biggest subagents (their totals, which include their cache re-reads). |
+| CKP-TOK-04 | Sessions in range without a split (transcript gone, digest before G1) are counted and said, never guessed. |
+| CKP-TOK-05 | Cost in US dollars is not shown: it needs a dated price table per model (open question 2). |
+
+### 6.7 Alerts
+
+All alerts of §7, filtered by Critical and high (default), Medium, Minor or All; with Details, by alert ID.
+
+## 7. Alerts
+
+| ID | Severity | Raised when | Source |
+|---|---|---|---|
+| ALR-BUDGET | critical | a run's `elapsed_min` ≥ `stop_at_min` [R-DEL-02]; warning at 80 % | `state.yaml` |
+| ALR-PROCESS | critical | a ledger `process` line `started` has no `stopped` line with the same PID or task ID, and the run is closed or has no live session [R-OPS-01] | ledger |
+| ALR-LEDGER | critical | a ledger line is not JSON, or an `evidence` line cites a run file that does not exist | run folder |
+| ALR-RED | high | the last check of a session is red (`last_check_red`) | digest, live digest |
+| ALR-AGENT | high | an agent ended in `error` or `unfinished` and was not recovered | digest, live digest |
+| ALR-STALE | high | a run is `active` with no live session on its subject and `updated` older than 30 minutes | `state.yaml`, registry |
+| ALR-WAITING | medium | a run or session has waited for the owner longer than 30 minutes | `state.yaml`, registry |
+| ALR-CONTEXT | medium | a live session's peak context passes 80 % of its model's window | live digest |
+| ALR-WORKTREE | medium | a closed run still names a `worktree` path that exists on disk | `state.yaml` |
+| ALR-NOCHECK | low | edits after the last check (`no_check_after_edit`) or after the last commit (`edits_after_last_commit`) in a closed session | digest |
+| ALR-FRICTION | low | `denied`, `interrupted` or `compacted` | digest |
+| ALR-UNFILED | low | a session that edited files has no project or subject | digest |
+
+Thresholds (30 minutes, 80 %, 12 h asleep, 24 h look-back for session alerts) are `LIMITS` at the top of `tools/cockpit/model.mjs`, changed by an edit, not by a settings screen. The context window is 1M for the Claude 5 family (digests of 2026-11-07 hold peaks up to 967k on `claude-opus-5-5`) and 200k otherwise (`CONTEXT_WINDOW`).
+
+## 8. Non-functional requirements
+
+| ID | Requirement |
+|---|---|
+| CKP-NFR-01 | Start: `node tools/cockpit/serve.mjs [--port 4317]` prints the local URL. An agent that starts it runs it hidden [R-OPS-03] and stops it by PID [R-OPS-01]. |
+| CKP-NFR-02 | Live: the server rebuilds the snapshot every 3 seconds from its parse cache and pushes a version event by Server-Sent Events when it changed; the page refetches and never needs a reload. |
+| CKP-NFR-03 | Fast: each file is parsed once per mtime and size; a changed live transcript is re-digested at most every 5 seconds, an unchanged one every minute (its activity buckets move with the clock). Measured 2026-11-07 on 376 digests: the first snapshot takes 6 to 7 s (the token split of 14 days of transcripts), later ones about 25 ms. |
+| CKP-NFR-04 | Robust: an unreadable or unknown-format file is skipped and listed with its path (shown with Details); every field read from a store is coerced to its type (counters to numbers, lists to arrays, times to valid dates or none). A snapshot that fails keeps the last good one on the page, marked stale with the reason; before the first one, the server answers 503 with it. |
+| CKP-NFR-05 | Private: no prompt of the owner and no command output reaches the page beyond what the digest already keeps (redacted, truncated); the owner's answer text and process commands stay in the ledger. Two exceptions, asked by the owner on 2026-11-07 so the page can say what each item waits for: the last assistant message and open question of a **live** session (redacted, 700 characters at most), and the choices of the sheet a run waits on. Both stay on this machine (CKP-PRIN-03). Run files open as plain text, never as HTML; a link, junction or path that leads out of the run folder is never listed nor served. |
+| CKP-NFR-06 | Accessible and modern: responsive from 360 px to wide screens; light and dark themes from CSS tokens; status shown by text and icon, not colour alone; keyboard navigation. |
+| CKP-NFR-07 | Tested: the read model is pure functions over a fixture Vault and fixture registry, tested offline with a per-test timeout [R-TEST-01]; the server has a smoke test on an ephemeral port. |
+
+## 9. Does today's artifact structure satisfy this? Gap matrix
+
+Checked against the working tree and the Vault on 2026-11-07.
+
+| Need | Satisfied by | Status |
+|---|---|---|
+| Live sessions, busy or idle | `~/.claude/sessions/<pid>.json` | confirmed present (15 files, `status` busy or idle). Risk: an undocumented harness file. |
+| Live subject, tokens, agents, what it does now | `digestLines`, `subjectOf` of `tools/run-log/log.mjs` on the live transcript; open tool calls in the same lines | confirmed: the cockpit showed its own session "calling playwright" while it ran (2026-11-07) |
+| Finished sessions with tokens, agents, checks, commits, flags | digests v2 | confirmed (a project `a` digest of 2026-11-07) |
+| Are the token numbers real? | the API `usage` of each message, each message ID counted once (`tools/scan/usecases.mjs`) | confirmed real, but the sum misleads: over the 24 h to 2026-11-07 17:40 the main transcripts held 1,368M tokens, of which 98.3 % cache reads (the conversation re-read every turn), 1.4 % cache writes, 0.4 % output and under 0.1 % uncached input. The cockpit therefore leads with **new work** (input + output + cache write) and shows cache reads apart. |
+| Token split per session | — | **G1 gap**: the digest sums the four kinds into `tokens`. Fix in the store: `tokens_by: {in, out, cache_read, cache_write}` in `digestLines` (slice 4), blocked while plan 011 holds uncommitted edits to `log.mjs`. Until then the cockpit reads the split from the transcript of sessions of the last 14 days (`source: transcript`), and says when it has none. |
+| Phases, gates, answers, side effects per run | `state.yaml`, `ledger.jsonl` | schema confirmed. **G2 gap**: no field run uses it yet; the only real run folder (one ticket of project `a`) is the legacy `state.md` layout, and every `ledger.jsonl` found is an eval output. Handled by CKP-TKT-07; closes by itself with the first field run of a v0.4 playbook. |
+| Which session worked on which run | — | **G3 gap**: `state.yaml` `session` is a counter and ledger lines carry no session id. Fix in the store: `ledger.mjs append` stamps `session` from `CLAUDE_CODE_SESSION_ID` (the variable `log.mjs note` already reads; extra fields are already kept). Until then CKP-COR-03 links as `probable`. |
+| One folder per subject | `projects/<project>/tickets/<subject>/{runs,logs}` | **G4**: closed by plan 009 (`tickets/<p>/<s>/`), moving again under plan 011 (`projects/<p>/tickets/<s>/`, in progress); the cockpit reads both, the new one first. |
+| Waiting sheet or question | ledger `gate` with `result: waiting`; `state.yaml` `handoff.open` | confirmed in the schema; the sheet's name arrives with plan 012 (`sheet` on human gate lines), until then the gate only |
+| Budget and stop point | `state.yaml` `estimate_min`, `elapsed_min`, `stop_at_min` | confirmed in the schema |
+| Dangling process or worktree | ledger `process` lines; `state.yaml` `repos.*.worktree` | confirmed in the schema |
+| Outcome and lessons | `logs/notes.yaml`; `<Vault>/inbox/<project>/` | confirmed |
+| Phases of a run | `playbooks/<playbook>/SKILL.md` phase headings and numbered steps | confirmed for all five playbooks; the PRD phase pages were not enough, because bug-resolution ledgers number steps `S1`…`S23` across phases |
+| Grouping by feature | plan subjects (`plan-NNN`) and their `changes/` title | confirmed for Core work. **G6 gap**: a ticket carries no epic or feature link in any store (the intake drops tracker hierarchy), so client tickets group by project, kind or playbook only. Fix, if wanted: keep the tracker's parent key in `intake.md` and in the digest refs. |
+| Core work under its own project | — | **G5 gap**: `engineering-os` is not a registered project, so its sessions show as "No project" (44 subjects on 2026-11-07). Fix, if wanted: a `projects/engineering-os/project.yaml` (an owner decision: it changes the resolver's scope lines). |
+
+No other store needs to change for this PRD; G5 and G6 are owner decisions.
+
+## 10. Out of scope
+
+Starting, stopping, steering or messaging agents from the cockpit (the Open in VS Code link of CKP-SES-01 is navigation to a live session, not control; the extension resumes a session only when the focused window holds no tab for it, the risk named there); any write to a store; publishing or remote access; authentication (local only); a settings screen; a database; owner-made groupings or tags (they would need a store, CKP-PRIN-01); changes to plans 009, 011 and 012.
+
+## 11. Success measures
+
+- The owner answers "what waits for me" from the cockpit, with no agent turn spent on it, for one week of parallel work.
+- No finished session waits for the owner more than 30 minutes unnoticed (ALR-WAITING seen).
+- Every ALR-BUDGET and ALR-PROCESS of that week is seen in the cockpit before the owner finds it in a terminal.
+
+## 12. Open questions
+
+1. Context window per model: answered for now by a constant table (§7), from measured peaks; read it from the harness if it ever records the window.
+2. Prices per model for cost in US dollars: left out (default taken); a dated constant table is a small later change once G1 gives the split in every digest.
+3. Telling "waits for an answer" from "done, nothing to answer" for an idle session: not done (default taken), because it would read the last message text, which the digests deliberately never keep. Plan 012's `sheet` on gate lines answers it for playbook runs.
+4. Tokens against estimate per closed run (to recalibrate the estimates, RUN-LIFE-17): not built; it needs field runs with a ledger (gap G2) to mean anything.
