@@ -10,7 +10,7 @@
 
 | Tier | What | When it enters context | Budget |
 |---|---|---|---|
-| **L0 Bootstrap** | Generated global bootstrap: philosophy line, core rule IDs with one sentence each ([../roadmap/rules-seed.md](../roadmap/rules-seed.md)), loading protocol, routing table, project-resolution rule, SSOT write rule, learning-gate rule | Every session, by the harness | ≤ 1,200 tokens (lint fails above 1,500) |
+| **L0 Bootstrap** | Generated global bootstrap: philosophy line, core rule IDs with one sentence each ([../../rules/index.md](../../rules/index.md)), loading protocol, routing table, project-resolution rule, SSOT write rule, learning-gate rule | Every session, by the harness | ≤ 1,200 tokens (lint fails above 1,500) |
 | L0-memory | The harness auto-memory index (pointers only) | Every session, by the harness | ≤ 800 tokens |
 | L0-team | The project team's AGENTS.md / CLAUDE.md | Every session in that repo | Not ours to cap; measured and reported |
 | **L1 Discovery** | Name + description of every **OS-installed** skill, playbook and agent | Every session, through the harness's native listing (or the generated catalog as a polyfill) | ≤ 25 entries and ≤ 2,500 tokens; description rules in [eval-types LC-02 and LC-11](../standards/evaluation/eval-types.md#1-static-checks-layer-1-eos-lint). Team and harness entries are measured and reported |
@@ -25,12 +25,7 @@ The numbers come from the Agent Skills spec (500-line body, one-level references
 The tiers load in order: L0 by the harness, with the SessionStart hook printing the active project and its **scope directories**; L1 through the native listing; then the agent selects (§3) and loads one L2 body; each step loads its L3 `Load:` targets (§4); L4 comes by retrieval. Context is shed by isolation and checkpoints, not by deletion: heavy reading runs in subagents, each phase end writes a handoff to disk, and a long delivery continues in a fresh session from the run state (R-CTX-01).
 
 ## 3. Selection protocol (part of the L0 bootstrap)
-1. Classify the task: *question*, *small change*, *bug*, *feature*, *review*, *research*, *operations*.
-2. If the routing table maps the kind to a playbook, load that playbook before acting. Run one playbook at a time; a playbook calls another only at a declared step.
-3. Otherwise, load a skill only when its description matches the activity of the current step.
-4. Find knowledge with the retrieval protocol below, inside the active scope directories printed at session start. Never list folders and read everything.
-5. The active project is the repository being edited, not the IDE workspace. Read another project only on the owner's request (R-PROJ-01).
-6. Do not re-read a file already in context; cite it.
+The canonical text is the "Loading" and "Project" paragraphs of [`rules/bootstrap.md`](../../rules/bootstrap.md). Playbooks are invoked by name only (R2-D9), so the bootstrap has no routing step until a playbook reaches `experimental` and gets a routing line; skill matching is the harness's own rule.
 
 **Retrieval protocol (L4).** Plain-text search over generated indexes; no embeddings or database until a trigger fires ([knowledge-lifecycle.md §6](knowledge-lifecycle.md#6-upgrade-triggers-no-database-until-one-fires)).
 1. Search the `INDEX.md` files of each active scope directory for the question's words, rooted at that directory and never at the Vault root ([stores-and-layout](stores-and-layout.md#vault-remote-and-the-project-boundary) rule 5). Every entry is one line there (title, claim, topics and their aliases), so one search covers the whole scope and returns only the matching lines ([../standards/knowledge-entry.md §5](../standards/knowledge-entry.md#5-indexes-derived-log-and-vocabulary)). Cap the output at about 30 lines.

@@ -6,7 +6,7 @@
 
 | Slice | What | Min | Run tokens | Acceptance items (checks) | Done when (predicate) |
 |---|---|---|---|---|---|
-| 8.1a Codex adapter | `~/.codex/AGENTS.md`, `~/.agents/skills`, `.codex/agents/*.toml`, SessionStart and PreToolUse hooks, emitted by `eos sync`. | 120 | — | 1. Generated only. 2. Hooks carry the owner's yes ([R-SAFE-01](rules-seed.md)). | ADP-02, ADP-04 and ADP-06 pass in Codex |
+| 8.1a Codex adapter | `~/.codex/AGENTS.md`, `~/.agents/skills`, `.codex/agents/*.toml`, SessionStart and PreToolUse hooks, emitted by `eos sync`. | 120 | — | 1. Generated only. 2. Hooks carry the owner's yes ([R-SAFE-01](../../../rules/index.md)). | ADP-02, ADP-04 and ADP-06 pass in Codex |
 | 8.1b Codex driver and LL suite | A `codex exec --json` driver in `eos eval`. | 90 | ≤ 4.1M | 1. Same result-record format. 2. Caps apply; LL cases are gate cases and run 3 trials (R2-D10). | Every case of the LL suite ([../architecture/context-loading.md](../architecture/context-loading.md) §7) passes 3 of 3 in Codex |
 | 8.2a Cursor adapter | `sessionStart` hook bootstrap, `.cursor/agents`, `.mdc` path rules. | 120 | — | 1. Generated only. 2. ADP-01 resolved. | A Cursor session lists each skill once (no duplicate listings) |
 | 8.2b Cursor driver and LL suite | A headless driver for Cursor. | 90 | ≤ 4.1M | Cases a headless run cannot load are marked `not-applicable-headless` with a reproduction note; the others run 3 trials (R2-D10). | Zero LL cases fail in Cursor; every non-passing case is marked `not-applicable-headless` with its note |

@@ -2,7 +2,7 @@
 
 > Load this when you want to make a project lesson global or question the promotion pipeline.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P5, P6
+**Status:** accepted with the plan (2026-11-06) · **Date:** 2026-11-06 · **Principles:** P5, P6
 
 **Context.** Most lessons in the existing memory files are bound to one codebase; several clients are confidential and some handle regulated personal data.
 

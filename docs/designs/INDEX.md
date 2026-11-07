@@ -4,9 +4,10 @@
 
 | Design | Builds in | Status | Why first |
 |---|---|---|---|
-| [bug-resolution/](bug-resolution/README.md) | v0 in the Phase 0 walking skeleton (R1-D1); v1 in Phase 3 | v0 (README §1) ships first; README §3–§4 are the *candidate* end state of v1 (R2-D17) | The most retyped procedure in the history: reproduce with e2e, diagnose, validate, fix with tests, prove every AC |
-| [code-review/](code-review/README.md) | Phase 4 | Intent page, *candidate*: steps re-derived from field runs when the phase starts (R2-D17) | Review is 34 % of sessions; generalises the most-used custom agent across PR hosts |
-| [feature-development/](feature-development/README.md) | Phase 5 | Intent page, *candidate*, as above | The ticket lifecycle with a go-ahead, design intake, impact analysis and AC traceability |
+| [bug-resolution/](bug-resolution/README.md) | v0 in the Phase 0 walking skeleton (R1-D1); v1 in Phase 3 | v0 (README §1) shipped as `playbooks/bug-resolution/`; README §3–§4 are the *candidate* end state of v1 (R2-D17) | The most retyped procedure in the history: reproduce with e2e, diagnose, validate, fix with tests, prove every AC |
+| [code-review/](code-review/README.md) | Phase 4 | v0 playbooks `playbooks/pr-review/` and `playbooks/pr-feedback/` exist; this intent page is *candidate*: steps re-derived from field runs when the phase starts (R2-D17) | Review is 34 % of sessions; generalises the most-used custom agent across PR hosts |
+| [feature-development/](feature-development/README.md) | Phase 5 | v0 playbook `playbooks/feature-development/` exists; intent page *candidate*, as above | The ticket lifecycle with a go-ahead, design intake, impact analysis and AC traceability |
+| [playbook-references.md](playbook-references.md) | v0.3 of the playbooks (plan 002) | current: matches the files under `playbooks/` | The map of every file a playbook run can read, with its trigger and owner; load it when you add, move or delete one |
 
 ## Files in each design folder — load when
 
@@ -18,4 +19,4 @@
 | `gaps.md` | Architecture exercised; gaps with a status (`open` or `resolved-by <file>`) | You plan a slice or fix a gap. Status updates only until the design's phase starts (R2-D17) |
 | `bindings.md` | Project values for the extension points; the only design file that names client projects | You set up a project overlay. **Moved to the Vault in slice 0.1b** (R1-D4): Vault `os-plan/designs/<design>/bindings.md`, not in Core |
 
-Owner rules are cited by ID from [../roadmap/rules-seed.md](../roadmap/rules-seed.md), never restated. Slices are cited by phase and name where the roadmap's numbering may change; the roadmap is canonical.
+Owner rules are cited by ID from [../../rules/index.md](../../rules/index.md), never restated. Slices are cited by phase and name where the roadmap's numbering may change; the roadmap is canonical.

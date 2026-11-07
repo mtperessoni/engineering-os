@@ -1,6 +1,6 @@
 # Exceptions, resume, escalation and loop limits
 
-> Load this when you add an exception, a resume path, a handoff, an escalation or a loop limit, or when a run went off the happy path. Gate types and evidence are in [gates-and-evidence.md](gates-and-evidence.md); step fields in [writing-steps.md](writing-steps.md). These formats are canonical; `skill:playbook-runtime` executes them ([README.md §6](README.md#6-the-runtime-protocol)). The owner's rules are cited by ID (`R-…`) from [rules-seed.md](../../roadmap/rules-seed.md) and never restated.
+> Load this when you add an exception, a resume path, a handoff, an escalation or a loop limit, or when a run went off the happy path. Gate types and evidence are in [gates-and-evidence.md](gates-and-evidence.md); step fields in [writing-steps.md](writing-steps.md). These formats are canonical; `skill:playbook-runtime` executes them ([README.md §6](README.md#6-the-runtime-protocol)). The owner's rules are cited by ID (`R-…`) from [rules/index.md](../../../rules/index.md) and never restated.
 
 ## 1. Decisions and routes
 
@@ -22,7 +22,7 @@ Standard exceptions apply to every playbook. A playbook adds its own as `X<n>`, 
 | `X-SAFETY` | The next action would touch a safety net, destroy or rewrite data or history, push, open a PR or write to a tracker without an approval valid for it (GT-03), or change shared state outside the run's tree | Stop before the action; ask with the exact command and its effect | Same step | Always |
 | `X-INTERRUPT` | The session ends, crashes or is compacted mid-step | Nothing; the next start resumes by §5 and enters the step by its `Re-entry` check | The interrupted step | No |
 
-Every failure mode in `evals/failure-modes.md` maps to a step, a gate or an exception (BR-14).
+Every failure mode in `<playbook>/evals/failure-modes.md` maps to a step, a gate or an exception (BR-14).
 
 ## 5. Re-execution and resume
 

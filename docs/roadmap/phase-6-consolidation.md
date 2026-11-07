@@ -2,7 +2,7 @@
 
 > Load when executing Phase 6. Goal: the kit shrinks to what is used, surviving assets follow the standards, generic lessons move safely from projects to Core, and run metrics feed a generated monthly report (ADR-0011, ADR-0007). The ai-kit becomes `eos init` only when its trigger fires (R2-D3). Decision IDs: [ADR-0012](../decisions/ADR-0012-plan-decisions.md).
 
-**Size:** L (moves content between the Vault, the kit and Core): one design review of the promotion record and provenance fields, one short plan ([R-DEL-05](rules-seed.md)) · **Depends on:** Phase 2; slice 1.5 · **Out of scope:** new capabilities · **Estimate:** 780 min (13 h), of which 210 min trigger-gated (committed 570 min, 9.5 h) · **Run tokens:** —
+**Size:** L (moves content between the Vault, the kit and Core): one design review of the promotion record and provenance fields, one short plan ([R-DEL-05](../../rules/index.md)) · **Depends on:** Phase 2; slice 1.5 · **Out of scope:** new capabilities · **Estimate:** 780 min (13 h), of which 210 min trigger-gated (committed 570 min, 9.5 h) · **Run tokens:** —
 
 **Kit trigger (canonical definition, R2-D3) for 6.3a and 6.3b:** a new solo repository needs the kit, or a kit update is needed in B or C (a drifted kit copy causes a failure). Until it fires, the kit stays as it is and its global-block writer stays frozen (0.4).
 

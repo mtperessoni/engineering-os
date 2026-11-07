@@ -2,7 +2,7 @@
 
 > Load this when someone proposes a new component type or a separate Workflow or Memory category.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P4, P8
+**Status:** accepted with the plan (2026-11-06) · **Date:** 2026-11-06 · **Principles:** P4, P8
 
 **Context.** The brief listed eight categories and asked whether all are needed. A separate prose "Workflow" would duplicate playbooks; "Memory" overlaps knowledge (persistent) and run state (ephemeral).
 

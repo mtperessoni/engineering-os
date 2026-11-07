@@ -2,7 +2,7 @@
 
 > Load this when you question the skill or playbook file format or add frontmatter keys.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P1, P9
+**Status:** accepted with the plan (2026-11-06); superseded in part (note below) · **Date:** 2026-11-06 · **Principles:** P1, P9
 
 **Context.** The Agent Skills spec (agentskills.io, now an LF Projects series) is read natively by Claude Code, Codex, Cursor, Gemini CLI, Copilot and OpenCode. Some endpoints hard-error on unknown top-level keys. The spec has no dependency or registry model ([archived research](../archive/research/agent-skills-and-harnesses.md)).
 

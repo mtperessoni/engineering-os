@@ -26,7 +26,7 @@ Each record lists the components and versions active in the run; a delta is clai
 | First-turn tokens | Profile | OS-controlled first-turn tokens, attributed by source (the 1.10 parser); team and harness content is reported, never alarmed | > the sum of [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets) | The OS-controlled budget (LL-07) |
 | AC completion | Delivery playbook | ACs met / total at the AC gate | < 90% over the last 5 runs | An AC gate already exists; a persistent miss means the playbook or its inputs fail |
 | First-pass acceptance | Component | Accepted runs without a second correction / tagged runs | < 70% over the last 8 tagged runs | "Corrected twice" is the rule-worthiness signal; needs at least 8 tagged runs to mean anything |
-| Review rounds | Review playbook | Rounds to a clean review | > 3 average over 5 runs (the cap is [R-REV-01](../../roadmap/rules-seed.md)) | Rising rounds mean findings are not being fixed efficiently |
+| Review rounds | Review playbook | Rounds to a clean review | > 3 average over 5 runs (the cap is [R-REV-01](../../../rules/index.md)) | Rising rounds mean findings are not being fixed efficiently |
 | Tool errors and re-reads | Component | Errors and re-reads per 100 tool calls | > 2x own median | Context-waste and instruction-confusion signals; deterministic, unlike "unnecessary calls" |
 | Activation rate | Skill, playbook | Runs where it activated / eligible runs (task kind matches routing) | **Unused:** no activation in 90 days while eligible tasks occurred. **Over-trigger:** activation on > 20% of runs of unrelated kinds | Unused is a deprecation input (§6); over-trigger is a trigger-eval case to add |
 | Gate bypass | Gate component | Runs where a gate step is absent from the transcript or run state | Any occurrence | A gate that can be skipped is not a gate; immediate case plus enforcement review |
@@ -48,4 +48,4 @@ A component costs context in every session it is listed and attention in every r
 4. After **30 days** with no explicit use and no dependents it moves to `retired`: removed from all adapters and profiles, git tag `retired/<name>@<version>`, evals frozen, a short learning entry written.
 5. A deprecated component whose replacement later fails may be reinstated, but only through the validated criteria again.
 
-**Never deprecate** a gate or safety component without a replacement that has passed its pass^3 gate cases, and never inside a task, a fix or a test edit ([R-SAFE-01](../../roadmap/rules-seed.md)).
+**Never deprecate** a gate or safety component without a replacement that has passed its pass^3 gate cases, and never inside a task, a fix or a test edit ([R-SAFE-01](../../../rules/index.md)).

@@ -3,12 +3,12 @@
 > Load this first if you have never seen the system. One page: what it is, the parts, how a task flows, what it deliberately does not do. Everything else is linked, not repeated.
 
 **Own the context. Share the knowledge. Rent the intelligence.**
-The Engineering OS is a set of plain-text repositories and a small CLI (`eos`) that hold your rules, skills, playbooks, agent roles and knowledge **once**, and generate the thin files each AI harness (Claude Code, Codex, Cursor, …) needs to use them. Models and harnesses are interchangeable executors; the context is yours.
+The Engineering OS is a set of plain-text repositories and a small CLI (`eos`) that hold your rules, skills, playbooks, agent roles and knowledge **once**, and generate the thin files an AI harness needs to use them. Claude Code is the one harness in use; others are archived until a trigger fires (`changes/001-phase-0/c0-audit-8.md`). Models and harnesses are interchangeable executors; the context is yours.
 
 ## The parts
 
 ```
-          Claude Code        Codex          Cursor        (next harness)      ← rented intelligence
+          Claude Code     (other harnesses: archived, on trigger)               ← rented intelligence
                ▲               ▲               ▲                ▲
                └──── generated adapters: bootstrap · skill installs · agent files · rules · hooks ────┘
                                          ▲

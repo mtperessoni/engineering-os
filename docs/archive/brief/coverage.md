@@ -12,10 +12,10 @@
 | REQ-S6 Remote storage, reuse | [../architecture/stores-and-layout.md](../architecture/stores-and-layout.md) (Vault remote and the project boundary; Publishing Core); roadmap slices 0.1b and 0.1c; OD-11–OD-13 in [../roadmap/INDEX.md](../roadmap/INDEX.md#open-decisions-for-the-owner) |
 | REQ-S7 Second brain retrieval | [../standards/knowledge-entry.md](../standards/knowledge-entry.md) §1 and §5 (links, indexes, aliases, graph); [../architecture/context-loading.md](../architecture/context-loading.md) §3 (retrieval protocol and budget); roadmap 2.2b and 2.10 |
 | REQ-S8 Session scan | [../architecture/knowledge-lifecycle.md](../architecture/knowledge-lifecycle.md) §7; roadmap 2.11a and 2.11b |
-| REQ-S9 Project variance | [../architecture/project-isolation.md](../architecture/project-isolation.md) §5; [../architecture/ssot.md](../architecture/ssot.md) §5; override classes in [../roadmap/rules-seed.md](../roadmap/rules-seed.md) |
+| REQ-S9 Project variance | [../architecture/project-isolation.md](../architecture/project-isolation.md) §5; [../architecture/ssot.md](../architecture/ssot.md) §5; override classes in [rules/index.md](../../../rules/index.md) |
 | REQ-S10 Readiness review | [../evals/round-4/resolution.md](../evals/round-4/resolution.md) |
 | REQ-O1…O13 Objectives | Objective → principle → mechanism table in [../architecture/principles.md](../architecture/principles.md) |
-| REQ-SSOT1–2 | [../architecture/ssot.md](../architecture/ssot.md), [../architecture/stores-and-layout.md](../architecture/stores-and-layout.md), [../architecture/adapters.md](../architecture/adapters.md), ADR-0005; the owner's rules have one indexed home in [../roadmap/rules-seed.md](../roadmap/rules-seed.md) |
+| REQ-SSOT1–2 | [../architecture/ssot.md](../architecture/ssot.md), [../architecture/stores-and-layout.md](../architecture/stores-and-layout.md), [../architecture/adapters.md](../architecture/adapters.md), ADR-0005; the owner's rules have one indexed home in [rules/index.md](../../../rules/index.md) |
 | REQ-GOV1 | [../architecture/governance.md](../architecture/governance.md), ADR-0009 |
 | REQ-H1–H4 | Vault os-plan/research/historical-pattern-analysis.md (coverage §1, catalog §3, backlog §9) |
 | REQ-R1 Agent Skills | [../research/agent-skills-and-harnesses.md](../research/agent-skills-and-harnesses.md) |

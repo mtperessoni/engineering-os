@@ -2,9 +2,9 @@
 
 > Load this when you decide whether something is a playbook, or when you start, review, change or retire one. This standard is change class C0 ([governance.md](../../architecture/governance.md)). Each part answers one question and loads only when it comes up ([Parts](#parts--load-when)). Evidence base (archived): [playbooks-and-workflows.md](../../archive/research/playbooks-and-workflows.md).
 
-## v0 — enforced now
+## v0 — target checks
 
-Checked by `eos lint`, through the built rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)):
+What `eos lint` will check once it is built, through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)); until then they are checked at review. Today only the LC-06 part of item 2 runs (commit hook):
 1. `Load:` targets and links resolve; references one level deep (LC-05).
 2. No project facts or confidential terms in a Core playbook (LC-06).
 3. No near-duplicate paragraph or restated rule (LC-08).

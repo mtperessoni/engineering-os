@@ -2,7 +2,7 @@
 
 > Load this when you question where content lives or propose merging or splitting stores.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P2, P5
+**Status:** accepted with the plan (2026-11-06) · **Date:** 2026-11-06 · **Principles:** P2, P5
 
 **Context.** The brief proposed Engineering OS / Second Brain / Projects. The owner works across several clients (some handling regulated personal data) and already keeps personal per-project memory outside the team repos; project repos have team-owned instructions.
 

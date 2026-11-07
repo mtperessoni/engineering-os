@@ -2,8 +2,8 @@
 
 > Load this when you decide whether a skill should exist, or when you add, review or version one. How to word a good skill is not taught here, because models know it. This file holds only what is ours: the gate, where a skill lives, the keys lint checks, and versioning. Change class C0 ([governance.md](../../architecture/governance.md)).
 
-## v0: enforced now
-`eos lint` checks these through the built rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)). Each is a failure unless the row says it warns.
+## v0 — target checks
+`eos lint` will check these through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)) once it is built; until then they are checked at review. Today only the LC-06 part of item 4 runs (commit hook). Each is a failure unless the row says it warns.
 1. Frontmatter, name and `eos-*` keys (LC-01).
 2. Description length (LC-02).
 3. References one level deep; every link and `Load:` target resolves (LC-05).
@@ -14,7 +14,7 @@
 
 ## The gate: no skill without a measured gap
 A skill exists only when a baseline run **without** it fails at least one assertion on ≥ 2 of 3 realistic cases. The failing cases are written before the body. The failed assertion becomes the skill's success criterion, and its source goes in `eos-origin`. If the baseline already passes, the draft is deleted, however good its text is. The rest of selection is cheaper:
-- a sentence that must always hold is a rule ([rules-seed](../../roadmap/rules-seed.md));
+- a sentence that must always hold is a rule ([rules/index.md](../../../rules/index.md));
 - a mechanical check is lint, a hook or a script;
 - a fact is a knowledge entry ([knowledge-entry.md](../knowledge-entry.md));
 - an end-to-end process with gates is a playbook ([playbook standard](../playbook-authoring/README.md)).
@@ -25,7 +25,7 @@ Evidence for gaps comes from the field: the session history and the use-case sca
 | Kind | Location |
 |---|---|
 | Canonical OS skill | Core `skills/<name>/` (playbooks: `playbooks/<name>/`) |
-| Installed copy (generated, never edited) | `~/.claude/skills/<name>/`, written by the install script (0.6a) and later by `eos sync` (1.6) |
+| Installed copy (generated, never edited) | The harness's user-level skills folder, written by `tools/install-skill.mjs` (0.6a) and later by `eos sync` (1.6) |
 | A project's variant of a Core skill | An extension point in the Core skill plus the delta in Vault `projects/<id>/extensions/<skill>/` ([project-isolation §5](../../architecture/project-isolation.md#5-when-projects-differ--the-variance-model)). A copied and edited skill fails lint |
 | A skill only one project needs | Vault `projects/<id>/skills/` (rare), or the team's repository |
 | Team skills | The team repository (for example `.claude/skills/`); the OS reads them and never edits them |

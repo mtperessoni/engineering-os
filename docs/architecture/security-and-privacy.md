@@ -1,6 +1,6 @@
 # Security and privacy of the Engineering OS
 
-> Load this when content may contain secrets, client or personal data, when you handle untrusted input (web pages, cloned repos, tickets, PR comments), or when you grant tools to an agent. How security *work* on codebases is organised (scanner skills, audit playbook, security gate) is in the archived security design (Phase 7 re-derives it).
+> Load this when content may contain secrets, client or personal data, when you handle untrusted input (web pages, cloned repos, tickets, PR comments), or when you grant tools to an agent. How security *work* on codebases is organised (scanner skills, audit playbook, security gate) is in the archived security design, Vault `os-plan/archive/designs/security/` (Phase 7 re-derives it).
 
 ## 1. Data classes and where they may live
 | Class | Examples | Core | Vault | Run state | Never |
@@ -31,7 +31,7 @@ Web pages, cloned repositories, ticket text, PR comments, tool results and other
 
 ## 4. Tool permissions
 - Agent profiles grant tool classes by least privilege ([agents-and-orchestration.md](agents-and-orchestration.md)).
-- Outward-facing actions (posting comments, transitioning tickets, opening PRs, pushing, publishing) happen only at playbook steps that declare them, and only with the owner's explicit approval in that session. Whether pushing the Vault or Core to its private remote is one of them is decided by R-OUT-01 and OD-12 ([rules-seed](../roadmap/rules-seed.md#proposed-changes-not-in-force)).
+- Outward-facing actions (posting comments, transitioning tickets, opening PRs, pushing, publishing) follow [R-OUT-01](../../rules/core.md), which also says when a push to the Vault's or Core's private remote needs no request.
 - Guardrails that must hold are hooks or permission denies, not prose ([governance.md](governance.md)); SessionStart output stays factual to avoid tripping injection defences.
 
 ## 5. Residual risks (accepted, monitored)

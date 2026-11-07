@@ -1,5 +1,7 @@
 # Use-case scan of project A's sessions
 
+> Load this when you need to know which kinds of work the owner's sessions are and which playbook covers each kind.
+
 **TL;DR.** Over 30 days, project A's 106 sessions break down as follows:
 
 | Kind | Sessions | Share |

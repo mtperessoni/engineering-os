@@ -43,10 +43,10 @@ metadata:                   # same eos-* keys as skills (strings)
 ```
 A `draft` agent profile follows R2-D9 ([../decisions/ADR-0012-plan-decisions.md](../decisions/ADR-0012-plan-decisions.md)): it is emitted with a description that starts "Draft — spawn only when a step names it", and no routing line or playbook step that runs unattended names it.
 
-Body (≤ 60 lines): role, input contract, return contract, stop condition, and the agent-memory line ("first search the active scopes for entries tagged `agent:reviewer`"). No domain knowledge: that lives in the skills it loads. Adapters emit `.claude/agents/*.md`, `.codex/agents/*.toml`, `.cursor/agents/*.md` ([adapters.md](adapters.md)).
+Body (≤ 60 lines): role, input contract, return contract, stop condition, and the agent-memory line ("first search the active scopes for entries tagged `agent:reviewer`"). No domain knowledge: that lives in the skills it loads. The adapter emits `.claude/agents/*.md` ([adapters.md](adapters.md)).
 
 ## 5. Handoff contract
-Every spawn follows R-AGT-01…03 ([../roadmap/rules-seed.md](../roadmap/rules-seed.md)) and adds the **budget**. Anything larger than the return goes to a file in the run folder.
+Every spawn follows R-AGT-01…03 ([../../rules/index.md](../../rules/index.md)) and adds the **budget**. Anything larger than the return goes to a file in the run folder.
 
 ## 6. State, traceability and loops
 - **State through files only.** Subagents read the run folder and write their own result files; they never write shared knowledge; the parent integrates and runs the learning gate.

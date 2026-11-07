@@ -45,8 +45,8 @@
 | Retrieval protocol | Search the indexes, fall back to the root index's aliases, open ≤ 3 entries, follow ≤ 1 link | [architecture/context-loading.md](architecture/context-loading.md) §3 |
 | Session scan | The weekly `eos scan`: counts patterns across sessions and writes candidate cards for the triage | [architecture/knowledge-lifecycle.md](architecture/knowledge-lifecycle.md) §7 |
 | C0–C3 | Change classes: constitution, production, working, ephemeral | [architecture/governance.md](architecture/governance.md) |
-| R-… IDs | The owner's operating rules | [roadmap/rules-seed.md](roadmap/rules-seed.md) |
-| R1-Dn … R4-Dn | Plan decisions from the evaluation and revision rounds; ADR-0012 gives each one in a line | [decisions/ADR-0012-plan-decisions.md](decisions/ADR-0012-plan-decisions.md) |
+| R-… IDs | The owner's operating rules; merged and trigger-loaded IDs are listed in the index | [../rules/index.md](../rules/index.md) |
+| R1-Dn … R4-Dn, A-Dn | Plan decisions from the evaluation and revision rounds and the plan audit; ADR-0012 gives each one in a line | [decisions/ADR-0012-plan-decisions.md](decisions/ADR-0012-plan-decisions.md) |
 | OD-n | Open decisions for the owner, each with a default, or none when it changes an owner rule | [roadmap/INDEX.md](roadmap/INDEX.md) |
 | LL suite / ADP tests | Lazy-loading checks / harness adapter checks | [architecture/context-loading.md](architecture/context-loading.md) §7, [architecture/adapters.md](architecture/adapters.md) §3 |
 | `eos` | The small CLI that generates, checks and measures | [architecture/stores-and-layout.md](architecture/stores-and-layout.md) |

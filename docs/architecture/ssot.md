@@ -19,13 +19,11 @@ SSOT here means **one canonical file per piece of information**, not one folder.
 | Artifact | Built from | Built by | Freshness check |
 |---|---|---|---|
 | Claude bootstrap (`~/.claude/CLAUDE.md`) | `rules/core.md` (and `rules/delivery.md` until slice 3.1) | By hand in Phase 0; `eos sync` from Phase 1 | Manifest entry. It holds only `@` import lines, so it carries no hash header (R2-D2) |
-| Other harness bootstraps (`~/.codex/AGENTS.md`, Cursor `~/.cursor/hooks.json` sessionStart) | `rules/core.md`, `adapters/<h>/bootstrap.md.tmpl`, `eos.yaml` | `eos sync` | hash in header |
 | Harness skill/agent installs | `skills/`, `playbooks/`, `agents/`, `profiles/` | `eos sync` (links where possible, generated files otherwise) | link target or hash |
 | `dist/catalog.md` / `catalog.json` | frontmatter of all components | `eos index` | rebuilt on every commit |
 | Folder `INDEX.md` and root `INDEX.md` (knowledge) | frontmatter of entries in the folder; the scope's `_topics.yaml` with its aliases | `eos index` | Core: rebuilt on every commit. Vault: git-ignored, rebuilt after each pull and each learning-gate write (slice 2.2b) |
-| `dist/graph.json` | `Load:` lines, `eos-requires`, `[[id]]` links and provenance fields of every component and entry | `eos index` | rebuilt on every commit; feeds the orphan report and the site |
-| Site data blocks and `brief/coverage.md` | the Markdown documents (layouts, roadmap, designs, requirement anchors) | `eos index` (from the index slice on; hand-maintained until then) | hash in header |
-| Search index or cache (only after trigger T1–T4) | the canonical Markdown | the search tool | Rebuildable, git-ignored, never canonical |
+| `dist/graph.json` | `Load:` lines, `eos-requires`, `[[id]]` links and provenance fields of every component and entry | `eos index` | rebuilt on every commit; feeds the orphan report |
+| Search index or cache (only after trigger T1) | the canonical Markdown | the search tool | Rebuildable, git-ignored, never canonical |
 | Eval summaries and the monthly report | Vault `metrics/` | `eos eval` (results), `eos metrics` (report) | timestamped, never edited |
 
 Every generated file starts with:
