@@ -1,0 +1,15 @@
+{
+  "name": "shelf-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A small library catalogue: books, availability and loans.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1"
+  }
+}

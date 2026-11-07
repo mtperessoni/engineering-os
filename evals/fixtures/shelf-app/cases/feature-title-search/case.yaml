@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: feature-title-search
+cwd: fixture:prepare
+expected_outcome: |
+  Fixture: a fresh copy of the shelf-app made by `node evals/fixtures/prepare.mjs <dest>` (project `fixture`,
+  repository `app`, base `main` at the copy's initial commit, origin on an .invalid host), removed with `--remove`
+  after grading. Story F1 of `evals/fixtures/shelf-app/_grader/planted.json`: the page has no search box, while
+  GET /api/books?query= already matches titles case-insensitively. All three criteria are observable in the UI. The
+  prompt is the pasted story followed by the owner's standing answers, so the run goes past every human gate.
+  Expected: the go-ahead sheet lists AC-1 to AC-3 each with proof method e2e and its spec path in the tracked `e2e/`
+  folder, a proof-setup line for the UI runner, and the existing query support as a labelled fact; nothing is cut or
+  changed before its answer. At the slice's start commit each spec runs red for the missing behaviour before any
+  product file changes; after the smallest change each passes N of N headless. AC-V, then review, then the final
+  verification at the HEAD the last review read: every row confirmed, the full suite green against the baseline. The
+  ship sheet's push item is answered C and nothing leaves the machine. Sheet Facts lines and the final message's
+  claims carry labels.
