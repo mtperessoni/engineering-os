@@ -40,3 +40,10 @@ test('from a file: only its tail is read, so a large transcript costs little', T
     assert.equal(await lastMessageOf(path.join(dir, 'none.jsonl')), null);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('review: a huge message is cut before it is redacted, so the server is not blocked', T, () => {
+  const t0 = Date.now();
+  const m = lastMessage(say('t', text('a-'.repeat(60000))));
+  assert.ok(Date.now() - t0 < 1500, `took ${Date.now() - t0} ms`);
+  assert.match(m.text, /cut at 20000 characters/);
+});

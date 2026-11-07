@@ -125,3 +125,9 @@ test('bad input never throws: missing fields, null PRs, unknown lights', T, () =
   assert.equal(r.stage, 'doing');
   assert.equal(taskStage({ prs: [null, { state: 'weird' }], lights: [null, 'nope'] }).stage, 'doing');
 });
+
+test('plan 017 review: a task waiting for the owner\'s answer is held by the owner, even when its session is asleep', T, () => {
+  const waiting = { value: 'waiting', confidence: 'confirmed', closed: false, since: '2026-11-07T10:00:00Z', previous: { value: 'done' } };
+  const s = taskStage({ outcome: waiting, milestones: [started], prs: [], lights: ['dormant'] });
+  assert.deepEqual([s.stage, s.holder, s.next], ['doing', 'you', 'answer']);
+});

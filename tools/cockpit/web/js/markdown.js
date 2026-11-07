@@ -5,6 +5,11 @@
 import { html } from './html.js';
 
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+// One rule for "this line starts a heading, quote or fence", used to open a block and to end a paragraph: two rules
+// that disagreed once left a paragraph empty and the loop on the same line forever (review, Critical).
+const HEADING = /^\s{0,3}(#{1,6})\s+(.*)$/;
+const FENCE = /^\s*(```|~~~)/;
+const OPENS = /^\s{0,3}(#{1,6}\s|>)|^\s*(```|~~~)/;
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const ROW = /^\s*\|.*\|\s*$/;
 const SEP = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
@@ -39,6 +44,17 @@ function list(lines, i) {
   while (i < lines.length) {
     const m = LIST.exec(lines[i]);
     if (!m) {
+      // A fenced block indented under the item is code in that item (numbered steps often carry one).
+      const f = items.length && /^\s+/.test(lines[i]) ? FENCE.exec(lines[i]) : null;
+      if (f) {
+        const pad = /^\s*/.exec(lines[i])[0].length;
+        const body = [];
+        i++;
+        while (i < lines.length && !lines[i].trim().startsWith(f[1])) body.push(lines[i++].replace(new RegExp(`^\\s{0,${pad}}`), ''));
+        i++;
+        items.at(-1).sub.push(html`<pre class="md-code"><code>${body.join('\n')}</code></pre>`);
+        continue;
+      }
       // A continuation line, indented under the item, joins its text; anything else ends the list.
       if (items.length && /^\s+\S/.test(lines[i]) && !LIST.test(lines[i])) { items.at(-1).text += ` ${lines[i].trim()}`; i++; continue; }
       break;
@@ -60,7 +76,7 @@ export function md(text) {
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
-    const fence = /^\s*(```|~~~)/.exec(l);
+    const fence = FENCE.exec(l);
     if (fence) {
       const body = [];
       i++;
@@ -69,7 +85,7 @@ export function md(text) {
       out.push(html`<pre class="md-code"><code>${body.join('\n')}</code></pre>`);
       continue;
     }
-    const h = /^(#{1,6})\s+(.*)$/.exec(l);
+    const h = HEADING.exec(l);
     if (h) { out.push(html`<div class="md-h md-h${h[1].length}">${inline(h[2].replace(/\s#+\s*$/, ''))}</div>`); i++; continue; }
     if (RULE.test(l)) { out.push(html`<hr>`); i++; continue; }
     if (ROW.test(l) && i + 1 < lines.length && SEP.test(lines[i + 1])) {
@@ -81,16 +97,17 @@ export function md(text) {
         rows.map((r) => html`<tr>${head.map((_, k) => html`<td>${inline(r[k] ?? '')}</td>`)}</tr>`)}</tbody></table></div>`);
       continue;
     }
-    if (/^\s*>/.test(l)) {
+    if (/^\s{0,3}>/.test(l)) {
       const body = [];
-      while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ''));
+      while (i < lines.length && /^\s{0,3}>/.test(lines[i])) body.push(lines[i++].replace(/^\s{0,3}>\s?/, ''));
       out.push(html`<blockquote>${md(body.join('\n'))}</blockquote>`);
       continue;
     }
     if (LIST.test(l)) { const [m, j] = list(lines, i); out.push(m); i = j; continue; }
     const para = [];
-    while (i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && !/^\s*(#{1,6}\s|>|```|~~~)/.test(lines[i]) && !RULE.test(lines[i])
+    while (i < lines.length && lines[i].trim() && !LIST.test(lines[i]) && !OPENS.test(lines[i]) && !RULE.test(lines[i])
       && !(ROW.test(lines[i]) && SEP.test(lines[i + 1] ?? ''))) para.push(lines[i++].trim());
+    if (!para.length) para.push(lines[i++].trim()); // a guard: every pass of the loop takes at least one line
     out.push(html`<p>${inline(para.join(' '))}</p>`);
   }
   return html`${out}`;

@@ -39,10 +39,11 @@ function backflowsOf({ outcome, milestones, prs }) {
 /** The next move and who makes it, most urgent first: the agent at work; a question or decision for you; a PR that
  *  needs you (red CI, changes requested, still a draft); a finished turn to check; a PR waiting on others (CI running,
  *  review), or approved for you to merge; a merged task to close; else nobody is on it. */
-function moveOf(stage, pr, lights) {
+function moveOf(stage, pr, lights, outcome) {
   if (stage === 'closed') return { holder: null, next: null };
   if (lights.has('busy')) return { holder: 'agent', next: 'watch' };
-  if (lights.has('question') || lights.has('decision')) return { holder: 'you', next: 'answer' };
+  // A waiting outcome (plan 017) holds even when the asking session is asleep and its light says dormant.
+  if (lights.has('question') || lights.has('decision') || outcome?.value === 'waiting') return { holder: 'you', next: 'answer' };
   if (pr?.ci === 'red') return { holder: 'you', next: 'fix_ci' };
   if (pr?.review === 'changes_requested') return { holder: 'you', next: 'answer_review' };
   if (pr?.state === 'draft') return { holder: 'you', next: 'ready' };
@@ -76,6 +77,6 @@ export function taskStage({ outcome = null, milestones = [], prs = [], lights = 
   const at = STAGES.indexOf(stage);
   const stepper = STAGES.map((key, i) => ({ key, state: stage === 'closed' || i < at ? 'done' : i === at ? 'current' : 'todo' }));
   const pr = currentPr(all);
-  const move = moveOf(stage, stage === 'pr' && pr && isLive(pr) ? pr : null, new Set((Array.isArray(lights) ? lights : []).filter((l) => typeof l === 'string')));
+  const move = moveOf(stage, stage === 'pr' && pr && isLive(pr) ? pr : null, new Set((Array.isArray(lights) ? lights : []).filter((l) => typeof l === 'string')), outcome);
   return { stage, confidence, since, stepper, pr, ...move, backflows: backflowsOf({ outcome, milestones: ms, prs: all }) };
 }

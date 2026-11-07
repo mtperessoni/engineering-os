@@ -19,8 +19,9 @@ export function lastMessage(jsonl) {
     const blocks = Array.isArray(r.message?.content) ? r.message.content : [];
     const text = blocks.filter((b) => b?.type === 'text' && typeof b.text === 'string' && b.text.trim()).map((b) => b.text.trim()).join('\n\n');
     if (!text) continue;
-    const safe = redactText(text);
-    return { text: safe.length > MAX ? `${safe.slice(0, MAX - 1)}…\n\n(cut at ${MAX} characters)` : safe, ts: r.timestamp ?? null };
+    // Cut, then redact: redaction grows faster than the text and runs on the server's event loop (review).
+    const safe = redactText(text.length > MAX ? text.slice(0, MAX - 1) : text);
+    return { text: text.length > MAX ? `${safe}…\n\n(cut at ${MAX} characters)` : safe, ts: r.timestamp ?? null };
   }
   return null;
 }
