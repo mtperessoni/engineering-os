@@ -63,3 +63,23 @@ test('review 1 (#2): after a server restart a 403 reads the new token and retrie
     assert.deepEqual(calls.slice(-3).map((c) => c[1]), ['old', null, 'new']);
   } finally { delete globalThis.fetch; }
 });
+
+test('plan 018 P2: a live tab drops prompt=, so the answer is copied first, then the session opened', T, async () => {
+  const { openLive } = await import('./reply.js');
+  const seen = [];
+  const r = await openLive(ID, 'Siga em frente', { copy: async (t) => seen.push(['copy', t]), go: (u) => seen.push(['go', u]) });
+  assert.deepEqual(seen.map((s) => s[0]), ['copy', 'go']);
+  assert.equal(seen[0][1], 'Siga em frente');
+  assert.match(seen[1][1], /^vscode:\/\/anthropic\.claude-code\/open\?session=/);
+  assert.equal(r.copied, true);
+  const failed = await openLive(ID, 'x', { copy: async () => { throw new Error('denied'); }, go: () => {} });
+  assert.equal(failed.copied, false, 'the tab still opens when the clipboard is refused');
+  assert.equal((await openLive(ID, '  ', { copy: async () => {}, go: () => {} })), null);
+});
+
+test('review 1 #6: a session continued here that shows up live in VS Code is flagged', T, () => {
+  const job = { id: 'j1', session: ID, state: 'running' };
+  assert.match(String(replyBody(ses({ live: true }), { job })), /also open in VS Code/);
+  assert.doesNotMatch(String(replyBody(ses({ live: false }), { job })), /also open in VS Code/);
+  assert.doesNotMatch(String(replyBody(ses({ live: true, entrypoint: 'sdk-cli' }), { job })), /also open in VS Code/);
+});
