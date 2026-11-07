@@ -14,7 +14,7 @@ Parsed from artifacts that real runs already produce; nothing is collected by as
 | Tracker (when configured) | Reopened tickets, bugs linked within 30 days; ticket keys only |
 | Owner signal (optional) | `accepted`, `corrected-once`, `corrected-twice`, `abandoned`; absent means unknown, never accepted |
 
-Each record lists the components and versions active in the run; a delta is claimed for a component only when it is the only one that changed. Records hold identifiers, counts and paths, never prompt text, code, secrets or personal data. One line per run in the Vault's `metrics/runs/<project-id>/<yyyy-mm>.jsonl` (C3, append-only); eval results stay in `metrics/evals/`.
+Each record lists the components and versions active in the run; a delta is claimed for a component only when it is the only one that changed. Records hold identifiers, counts and paths, never prompt text, code, secrets or personal data. One line per run in the Vault's `projects/<project-id>/metrics/runs/<yyyy-mm>.jsonl` (C3, append-only; plan 011); eval results go to `projects/<project-id>/metrics/evals/`.
 
 ## 2. Field metrics and their bounds
 

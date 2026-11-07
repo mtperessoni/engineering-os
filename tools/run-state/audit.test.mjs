@@ -21,11 +21,11 @@ const STATE = (o = {}) => {
 };
 const L = (kind, rest) => ({ ts: '2026-11-06T10:00:00Z', kind, ...rest });
 
-/** A run folder under <root>/<project>/<subject>/runs/<name> (root is <Vault>/tickets); subject null puts it directly
+/** A run folder under <root>/<project>/tickets/<subject>/runs/<name> (root is <Vault>/projects); subject null puts it directly
  * under the project (an evaluation's own folder under fixture/, a misplaced run elsewhere), inRuns false directly in
  * the subject folder; state or ledger null leaves that file out. */
 function makeRun(r, name, { project = 'p', subject = project === 'fixture' ? null : 'x-1', inRuns = true, state = STATE(), ledger = [L('step', { step: 'S0', result: 'ok' })] } = {}) {
-  const run = subject === null ? path.join(r, project, name) : path.join(r, project, subject, ...(inRuns ? ['runs'] : []), name);
+  const run = subject === null ? path.join(r, project, 'tickets', name) : path.join(r, project, 'tickets', subject, ...(inRuns ? ['runs'] : []), name);
   fs.mkdirSync(run, { recursive: true });
   if (state !== null) fs.writeFileSync(path.join(run, 'state.yaml'), state);
   if (ledger !== null) fs.writeFileSync(path.join(run, 'ledger.jsonl'), ledger.map((e) => JSON.stringify(e)).join('\n') + '\n');
@@ -47,7 +47,7 @@ test('a closed run that follows the contract has no problem', T, () => {
 test('a folder outside the contract is flagged: bad name, no state.yaml, no ledger', T, () => {
   const r = root();
   // The shape of the one real folder outside the contract: no playbook or r<N> in the name, state.md, no ledger.
-  const old = path.join(r, 'a', '2026-11-06-abc-5856');
+  const old = path.join(r, 'a', 'tickets', '2026-11-06-abc-5856');
   fs.mkdirSync(path.join(old, 'evidence'), { recursive: true });
   fs.writeFileSync(path.join(old, 'state.md'), '# state\n');
   makeRun(r, 'bug-resolution', {}); // no -r<N>
@@ -135,13 +135,26 @@ test('one subject folder holds every run of the subject, whatever its playbook, 
   const r = root();
   makeRun(r, 'bug-resolution-r1');
   makeRun(r, 'ticket-tester-r1', { state: STATE({ playbook: 'ticket-tester', started: '2026-11-08T10:00:00Z' }) });
-  fs.mkdirSync(path.join(r, 'p', 'x-1', 'logs'));
-  fs.writeFileSync(path.join(r, 'p', 'x-1', 'logs', '2026-11-06-abcdef12.yaml'), 'v: 2\n');
-  fs.writeFileSync(path.join(r, 'p', 'x-1', 'logs', 'notes.yaml'), '# notes\n');
-  fs.mkdirSync(path.join(r, 'p', 'y-2', 'logs'), { recursive: true }); // a subject with logs and no run yet
+  fs.mkdirSync(path.join(r, 'p', 'tickets', 'x-1', 'logs'));
+  fs.writeFileSync(path.join(r, 'p', 'tickets', 'x-1', 'logs', '2026-11-06-abcdef12.yaml'), 'v: 2\n');
+  fs.writeFileSync(path.join(r, 'p', 'tickets', 'x-1', 'logs', 'notes.yaml'), '# notes\n');
+  fs.mkdirSync(path.join(r, 'p', 'tickets', 'y-2', 'logs'), { recursive: true }); // a subject with logs and no run yet
   const res = auditRuns(r);
   assert.deepEqual(res.runs.map((x) => x.run), ['p/x-1/runs/bug-resolution-r1', 'p/x-1/runs/ticket-tester-r1']);
   assert.equal(res.problems, 0, res.runs.flatMap((x) => x.problems).join(' | '));
+});
+
+test('only a project\'s tickets/ is walked: its knowledge, metrics and archive folders are never runs (plan 011)', T, () => {
+  const r = root();
+  makeRun(r, 'bug-resolution-r1');
+  for (const d of ['learnings/apollo-cache', 'extensions/bug-resolution', 'metrics/runs', 'archive/memory', 'evals/bug-resolution/case-1']) {
+    fs.mkdirSync(path.join(r, 'p', d), { recursive: true });
+    fs.writeFileSync(path.join(r, 'p', d, 'state.yaml'), 'x: 1\n'); // a run-like file outside tickets/ is not a run
+  }
+  fs.writeFileSync(path.join(r, 'p', 'project.yaml'), 'id: p\n');
+  const res = auditRuns(r);
+  assert.deepEqual(res.runs.map((x) => x.run), ['p/x-1/runs/bug-resolution-r1']);
+  assert.equal(res.problems, 0);
 });
 
 test('the subject folder must be the subject of state.yaml', T, () => {
@@ -171,7 +184,7 @@ test('a null playbook, subject or run in state.yaml cannot vouch for the folder 
   assert.ok(run.problems.some((p) => /state\.yaml has no subject/.test(p)), run.problems.join(' | '));
 });
 
-test('an evaluation run under tickets/fixture/ may have any folder name and place (contract §4 evaluation override)', T, () => {
+test('an evaluation run under projects/fixture/tickets/ may have any folder name and place (contract §4 evaluation override)', T, () => {
   const r = root();
   makeRun(r, 'eval-bug-loans-arm-with', { project: 'fixture' });
   makeRun(r, 'anything', { project: 'fixture', subject: 'x-1' });
@@ -184,8 +197,8 @@ test('an evaluation run under tickets/fixture/ may have any folder name and plac
 
 test('an evaluation subject that holds only logs is not a run (review M1)', T, () => {
   const r = root();
-  fs.mkdirSync(path.join(r, 'fixture', 'EVAL-1', 'logs'), { recursive: true });
-  fs.writeFileSync(path.join(r, 'fixture', 'EVAL-1', 'logs', '2026-11-07-abcdef12.yaml'), 'v: 2\n');
+  fs.mkdirSync(path.join(r, 'fixture', 'tickets', 'EVAL-1', 'logs'), { recursive: true });
+  fs.writeFileSync(path.join(r, 'fixture', 'tickets', 'EVAL-1', 'logs', '2026-11-07-abcdef12.yaml'), 'v: 2\n');
   const res = auditRuns(r);
   assert.deepEqual(res.runs, []);
   assert.equal(res.problems, 0);
@@ -267,20 +280,20 @@ test('an artifact whose file was deleted or changed after its ledger line is a p
 test('CLI: exit 0 when clean, 1 with a problem, 2 on a usage error; --json prints the result', T, () => {
   const clean = root();
   makeRun(clean, 'bug-resolution-r1');
-  const ok = spawnSync(process.execPath, [SCRIPT, '--tickets', clean], { encoding: 'utf8' });
+  const ok = spawnSync(process.execPath, [SCRIPT, '--projects', clean], { encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /1 run\(s\)/);
 
   const bad = root();
   makeRun(bad, 'bug-resolution-r1', { ledger: [L('process', { pid: 9, command: 'npm test', event: 'started' })] });
-  const one = spawnSync(process.execPath, [SCRIPT, '--tickets', bad, '--json'], { encoding: 'utf8' });
+  const one = spawnSync(process.execPath, [SCRIPT, '--projects', bad, '--json'], { encoding: 'utf8' });
   assert.equal(one.status, 1, one.stderr);
   assert.equal(JSON.parse(one.stdout).problems, 1);
 
   assert.equal(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status, 2);
-  assert.equal(spawnSync(process.execPath, [SCRIPT, '--tickets', path.join(clean, 'missing')], { encoding: 'utf8' }).status, 2);
-  assert.equal(spawnSync(process.execPath, [SCRIPT, '--tickets', clean, '--jsno'], { encoding: 'utf8' }).status, 2);
-  assert.equal(spawnSync(process.execPath, [SCRIPT, '--tickets', clean, 'extra'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--projects', path.join(clean, 'missing')], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--projects', clean, '--jsno'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--projects', clean, 'extra'], { encoding: 'utf8' }).status, 2);
 });
 
 test('CLI text names open runs, notes, problems and side effects', T, () => {
@@ -290,7 +303,7 @@ test('CLI text names open runs, notes, problems and side effects', T, () => {
     L('side_effect', { action: 'commit', target: 'web@fix/x-1#F1', host_id: 'abc1234' }),
   ] });
   makeRun(r, 'not-a-run', {});
-  const out = spawnSync(process.execPath, [SCRIPT, '--tickets', r], { encoding: 'utf8' });
+  const out = spawnSync(process.execPath, [SCRIPT, '--projects', r], { encoding: 'utf8' });
   assert.equal(out.status, 1, out.stderr);
   assert.match(out.stdout, /2 run\(s\) · 1 problem\(s\) · 1 open/);
   assert.match(out.stdout, /p\/x-1\/runs\/bug-resolution-r1: active \(open\) · 1 side effect\(s\): commit web@fix\/x-1#F1/);

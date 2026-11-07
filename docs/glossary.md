@@ -6,7 +6,7 @@
 |---|---|---|
 | Core | The shareable repository: rules, skills, playbooks, agent profiles, generic knowledge, standards, evals. No client data | [architecture/stores-and-layout.md](architecture/stores-and-layout.md) |
 | Vault | The private repository with one private remote: second brain, per-project overlays, run state, eval results, metrics | same |
-| Project-keyed path | A Vault path whose folder names a project (`projects/<id>/`, `tickets/<id>/`, `archive/memory/<id>/`, `metrics/<kind>/<id>/`); the only place client data may live | [architecture/stores-and-layout.md](architecture/stores-and-layout.md#vault-remote-and-the-project-boundary) |
+| Project-keyed path | A Vault path whose folder names a project (`projects/<id>/`, which holds the project's tickets, metrics and archived memory since plan 011; older roots `tickets/<id>/`, `archive/memory/<id>/` and `metrics/<kind>/<id>/` stay keyed); the only place client data may live | [architecture/stores-and-layout.md](architecture/stores-and-layout.md#vault-remote-and-the-project-boundary) |
 | Remote policy | `remote: allowed` or `local-only` per project; local-only paths are git-ignored by the Vault and never pushed | same |
 | Project repo | A team-owned codebase; the OS reads it and never forks it | same |
 | Rule / Skill / Playbook / Agent / Knowledge / Eval | The six component types | [architecture/taxonomy.md](architecture/taxonomy.md) |
@@ -42,7 +42,7 @@
 | EP-… | An extension point: a playbook slot where a project supplies its delta by the variance model (e.g. EP-repro-suite) | [architecture/project-isolation.md](architecture/project-isolation.md#5-when-projects-differ--the-variance-model); design READMEs |
 | Bindings | A project's parameter values (`bindings:` in `project.yaml`) that components read at the step that needs them; the designs' `bindings.md` files are the first inventory and now live in the Vault (`os-plan/designs/`) | [architecture/project-isolation.md](architecture/project-isolation.md#5-when-projects-differ--the-variance-model) |
 | Variance model | The four kinds of project difference (fact, parameter, method delta, exclusive method), with one mechanism each. A rule is invariant (`override: never`, only made stricter) or default (`override: project`, replaceable in `overrides:` or by a team rule) | same |
-| Reserved ids | `personal` (repositories listed in Vault `projects/personal/project.yaml`) and `core` (Core's own synthetic cases); an unregistered repository writes only to `inbox/unregistered/` | [architecture/stores-and-layout.md](architecture/stores-and-layout.md#vault-remote-and-the-project-boundary) rule 3 |
+| Reserved ids | `personal` (repositories listed in Vault `projects/personal/project.yaml`) and `core` (Core's own synthetic cases); an unregistered repository writes only to `inbox/unregistered/` and its session logs to `projects/_unregistered/tickets/` | [architecture/stores-and-layout.md](architecture/stores-and-layout.md#vault-remote-and-the-project-boundary) rule 3 |
 | `[[id]]` | A link to a knowledge entry by its `id`, which is its file name | [standards/knowledge-entry.md](standards/knowledge-entry.md) §1 |
 | Retrieval protocol | Search the indexes, fall back to the root index's aliases, open ≤ 3 entries, follow ≤ 1 link | [architecture/context-loading.md](architecture/context-loading.md) §3 |
 | Session scan | The weekly `eos scan`: counts patterns across sessions and writes candidate cards for the triage | [architecture/knowledge-lifecycle.md](architecture/knowledge-lifecycle.md) §7 |

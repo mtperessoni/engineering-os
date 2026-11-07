@@ -44,10 +44,10 @@ const SHA256 = /^[0-9a-f]{64}$/;
 const MUTABLE = ['ledger.jsonl', 'state.yaml']; // rewritten or appended during the run, so never pinned
 
 // `local: true` is allowed only for the run binaries the Vault ignores; the list is read from the Vault's ignore
-// template (its `tickets/**/*.<ext>` lines, plan 009), never copied. An unreadable template allows none (fail closed).
+// template (its `**/tickets/**/*.<ext>` lines, plan 011), never copied. An unreadable template allows none (fail closed).
 const IGNORE_TEMPLATE = path.resolve(import.meta.dirname, '..', 'vault', 'templates', 'gitignore');
 const LOCAL_EXT = (() => {
-  try { return [...fs.readFileSync(IGNORE_TEMPLATE, 'utf8').matchAll(/^tickets\/\*\*\/\*\.([A-Za-z0-9]+)\s*$/gm)].map((m) => m[1]); } catch { return []; }
+  try { return [...fs.readFileSync(IGNORE_TEMPLATE, 'utf8').matchAll(/^\*\*\/tickets\/\*\*\/\*\.([A-Za-z0-9]+)\s*$/gm)].map((m) => m[1]); } catch { return []; }
 })();
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
 

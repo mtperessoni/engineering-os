@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // audit: one read-only pass over every run folder (plan 005 slice 3). Node, no dependencies.
-//   node audit.mjs --tickets <Vault>/tickets [--json]
-// Each run folder <tickets>/<project id>/<subject>/runs/<folder> is checked against the run contract §4 (plan 009):
-// the subject folder is the subject of its state.yaml, the folder name is exactly <playbook>-<run> from it (under
-// tickets/fixture/ any name and place: the evaluation override), state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean (which includes every
+//   node audit.mjs --projects <Vault>/projects [--json]
+// Each run folder <projects>/<project id>/tickets/<subject>/runs/<folder> is checked against the run contract §4
+// (plans 009, 011): the subject folder is the subject of its state.yaml, the folder name is exactly <playbook>-<run>
+// from it (under projects/fixture/tickets/ any name and place: the evaluation override). Only a project's tickets/ is
+// walked, never its knowledge, metrics or archive folders. The checks: state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean (which includes every
 // `artifact` line: its file exists with the recorded sha256, so a missing or changed artifact is a validate problem;
 // a `local: true` binary absent on this machine is a note instead).
 // Problems (exit 1): a folder outside the contract, validate errors, an unreadable run, and in a closed run a process
@@ -11,15 +12,15 @@
 // processes of an open run, and local artifacts absent on this machine. Also listed: open runs and side effects.
 // A run found outside its subject's runs/ folder (directly under the project, or directly in the subject folder) is
 // audited as one run with that problem and never walked into; a subject's logs/ folder is not a run.
-// Exit 0 no problem · 1 at least one problem · 2 usage error or unreadable tickets folder.
+// Exit 0 no problem · 1 at least one problem · 2 usage error or unreadable projects folder.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from '../lib/yaml-subset.mjs';
 import { validateRun, CLOSED, STATUS } from './ledger.mjs';
 
 const NAME = /^(.+)-(r[1-9]\d*)$/;
-const EVAL_PROJECT = 'fixture'; // graders name <Vault>/tickets/fixture/ for evaluation runs
-const FLAGS = ['--tickets', '--json'];
+const EVAL_PROJECT = 'fixture'; // graders name <Vault>/projects/fixture/tickets/ for evaluation runs
+const FLAGS = ['--projects', '--json'];
 const RUN_FILES = ['state.yaml', 'ledger.jsonl', 'state.md'];
 
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
@@ -119,21 +120,24 @@ function audit(dir, rel) {
   };
 }
 
-/** Audit of one run folder; rel is its path below the tickets folder, with forward slashes. */
+/** Audit of one run folder; rel is <project id>/<path below the project's tickets folder>, with forward slashes. */
 export function auditRun(dir, rel) {
   try { return audit(dir, rel); } catch (e) {
     return { run: rel, contract: false, status: null, open: false, problems: [`unreadable: ${rel}: ${e.message}`], notes: [], side_effects: [] };
   }
 }
 
-/** Every run folder <project id>/<subject>/runs/<folder> below root, plus any folder holding run files directly under a
- * project or a subject (audited as one run, never walked into). Under fixture/, a folder directly under the project
- * that has neither runs/ nor logs/ is an evaluation's own run folder. Symbolic links are followed. */
+/** Every run folder <project id>/tickets/<subject>/runs/<folder> below root (<Vault>/projects), plus any folder holding
+ * run files directly in a project's tickets/ or in a subject folder (audited as one run, never walked into). Under
+ * fixture/tickets/, a folder that has neither runs/ nor logs/ is an evaluation's own run folder. Symbolic links are
+ * followed. */
 export function auditRuns(root) {
   const runs = [];
   for (const p of subdirs(root)) {
-    for (const f of subdirs(path.join(root, p))) {
-      const dir = path.join(root, p, f);
+    const tickets = path.join(root, p, 'tickets');
+    if (!isDir(tickets)) continue;
+    for (const f of subdirs(tickets)) {
+      const dir = path.join(tickets, f);
       const subjectShaped = isDir(path.join(dir, 'runs')) || isDir(path.join(dir, 'logs'));
       if (looksLikeRun(dir) || (p === EVAL_PROJECT && !subjectShaped)) { runs.push(auditRun(dir, `${p}/${f}`)); continue; }
       for (const g of subdirs(dir)) {
@@ -147,9 +151,9 @@ export function auditRuns(root) {
 
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-  const dir = opt('--tickets');
-  const unknown = argv.filter((a, i) => !FLAGS.includes(a) && argv[i - 1] !== '--tickets');
-  if (!dir || unknown.length) { console.error(`usage: audit.mjs --tickets <Vault>/tickets [--json]${unknown.length ? ` (unknown: ${unknown.join(' ')})` : ''}`); return 2; }
+  const dir = opt('--projects');
+  const unknown = argv.filter((a, i) => !FLAGS.includes(a) && argv[i - 1] !== '--projects');
+  if (!dir || unknown.length) { console.error(`usage: audit.mjs --projects <Vault>/projects [--json]${unknown.length ? ` (unknown: ${unknown.join(' ')})` : ''}`); return 2; }
   const root = path.resolve(dir);
   if (!isDir(root)) { console.error(`audit: ${root} is not a folder`); return 2; }
   let res;

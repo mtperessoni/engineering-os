@@ -1,5 +1,5 @@
 // Memory archive (slice 0.7): COPY the per-ticket memory notes of a project from its harness memory folder to
-// <vault>/archive/memory/<id>/, redact plaintext credentials in the copies, list the source notes that hold one,
+// <vault>/projects/<id>/archive/memory/, redact plaintext credentials in the copies, list the source notes that hold one,
 // scan the archive with gitleaks, and write the proposed trimmed index. It never moves, deletes or edits a source file
 // and never touches the real MEMORY.md. Node >= 24, no dependencies.
 import fs from 'node:fs';
@@ -87,7 +87,7 @@ const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 /** Archive one project. `scan` and `now` are injectable for tests. Never modifies the source folder. */
 export function archiveProject({ id, memoryDir, vault, now = Date.now(), activeDays = 14, activeTokens = new Set(), scan = gitleaksScan, sensitivity = null }) {
-  const out = path.join(vault, 'archive', 'memory', id);
+  const out = path.join(vault, 'projects', id, 'archive', 'memory'); // plan 011
   const names = fs.readdirSync(memoryDir).filter((f) => f.endsWith('.md') && !INDEX_FILES.has(f)).sort();
   const rows = names.map((name) => {
     const st = fs.statSync(path.join(memoryDir, name));

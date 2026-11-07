@@ -318,7 +318,7 @@ export async function run({ vault, core, claudeProjects, claudeHome, until = Dat
     const md = reportMd(rows, budgets);
     result.projects[id] = { rows, md, dirs: dirs.length, sessions: sessions.length };
     if (write) {
-      const out = path.join(vault, 'metrics', 'runs', id); fs.mkdirSync(out, { recursive: true });
+      const out = path.join(vault, 'projects', id, 'metrics', 'runs'); fs.mkdirSync(out, { recursive: true }); // plan 011
       fs.writeFileSync(path.join(out, 'baseline.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
       fs.writeFileSync(path.join(out, 'baseline.md'), md);
     }

@@ -28,7 +28,7 @@ Aligned with the agentskills.io evaluating-skills formats (`<component>/evals/ev
   workspace/iteration-N/benchmark.json
 ```
 
-Results have one home: the Vault's append-only log `metrics/evals/` (§2), keyed by component and version. Never the component folder; Core `evals/` holds cross-cutting suite definitions and aggregate summaries with no project or case IDs. Client-derived cases live in the Vault under `projects/<id>/evals/`. `workspace/` is gitignored; `benchmark.json` summaries are copied into the log.
+Results have one home: the Vault's append-only logs, `projects/<id>/metrics/evals/` or `metrics/evals/core/` for Core's synthetic cases (§2), keyed by component and version. Never the component folder; Core `evals/` holds cross-cutting suite definitions and aggregate summaries with no project or case IDs. Client-derived cases live in the Vault under `projects/<id>/evals/`. `workspace/` is gitignored; `benchmark.json` summaries are copied into the log.
 
 **`evals.json`** (agentskills.io shape, extended): a list of cases:
 
@@ -51,7 +51,7 @@ Results have one home: the Vault's append-only log `metrics/evals/` (§2), keyed
 
 ## 2. Result records (append-only JSONL)
 
-One line per trial, appended to `metrics/evals/<project-id>/<component>.jsonl` in the Vault (`core` for Core's synthetic cases; the project boundary of [stores-and-layout](../../architecture/stores-and-layout.md#vault-remote-and-the-project-boundary)) (class C3 per governance; the agent and tooling write it, no manual edits, no rewriting; corrections are new lines with `supersedes`). Bulk summaries are derived from it, never the reverse.
+One line per trial, appended to `projects/<project-id>/metrics/evals/<component>.jsonl` in the Vault (plan 011; Core's synthetic cases go to `metrics/evals/core/<component>.jsonl`; the project boundary of [stores-and-layout](../../architecture/stores-and-layout.md#vault-remote-and-the-project-boundary)) (class C3 per governance; the agent and tooling write it, no manual edits, no rewriting; corrections are new lines with `supersedes`). Bulk summaries are derived from it, never the reverse.
 
 | Field | Type | Meaning |
 |---|---|---|

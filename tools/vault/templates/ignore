@@ -1,8 +1,6 @@
 # Read by ripgrep, not by git (ADP-08): re-includes the project-keyed paths that .gitignore hides, so Claude Code's Grep
 # finds them. Searches are rooted at the active scope folder, never at the Vault root. Names no project.
 !projects/**
-!tickets/**
-!archive/memory/**
 !metrics/*/*/**
 # Still hidden from search: browser sessions and test output.
 **/.auth/

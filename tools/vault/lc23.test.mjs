@@ -154,6 +154,17 @@ test('evidence binaries stay ignored under an allowlisted runs/ or tickets/ root
   }
 });
 
+test('a cleared project still keeps its tickets, metrics and archived memory ignored (plan 011 D2)', T, () => {
+  const { m1 } = scratchVault({ push: false });
+  fs.appendFileSync(path.join(m1, '.gitignore'), '!projects/a/\n');
+  for (const f of ['projects/a/tickets/X-1/logs/notes.yaml', 'projects/a/tickets/X-1/runs/bug-resolution-r1/state.yaml', 'projects/a/tickets/X-1/runs/bug-resolution-r1/evidence/shot.png', 'projects/a/metrics/runs/2026-11.jsonl', 'projects/a/archive/memory/note.md']) {
+    write(path.join(m1, f), 'x');
+    assert.equal(gitr(m1, ['check-ignore', '-q', f]).status, 0, `${f} is not ignored`);
+  }
+  write(path.join(m1, 'projects/a/conventions.md'), 'x');
+  assert.equal(gitr(m1, ['check-ignore', '-q', 'projects/a/conventions.md']).status, 1, 'the cleared project\'s maps are trackable');
+});
+
 test('push: with remote: allowed set on the restricted fixture the pre-push still refuses its paths', T, () => {
   const { m1 } = scratchVault();
   // restricted + allowed, plus an allowlist line: only "restricted" is left to stop it. Derive refuses this pair,
@@ -223,8 +234,8 @@ test('both hooks fail closed without local/core.path', T, () => {
 });
 
 test('the latest approval record carries the three template files verbatim', () => {
-  // Plan 009 D3 replaced the 0.1c proposal as the record of the owner's approval of these safety-net files.
-  const prop = read(path.join(CORE, 'changes/009-subject-folders/plan.md')).replace(/\r\n/g, '\n');
+  // Plan 011 D2 is the latest record of the owner's approval of these safety-net files (after 0.1c and plan 009).
+  const prop = read(path.join(CORE, 'changes/011-project-folders/plan.md')).replace(/\r\n/g, '\n');
   for (const n of ['gitignore', 'ignore', 'gitattributes']) {
     assert.ok(prop.includes(read(path.join(CORE, 'tools/vault/templates', n)).replace(/\r\n/g, '\n')), `${n} differs from the approval record`);
   }
