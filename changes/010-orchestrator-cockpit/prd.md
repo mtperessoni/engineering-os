@@ -218,9 +218,9 @@ Checked against the working tree and the Vault on 2026-11-07.
 | Outcome and lessons | `logs/notes.yaml`; `<Vault>/inbox/<project>/` | confirmed |
 | Phases of a run | `playbooks/<playbook>/SKILL.md` phase headings and numbered steps | confirmed for all five playbooks; the PRD phase pages were not enough, because bug-resolution ledgers number steps `S1`…`S23` across phases |
 | Grouping by feature | plan subjects (`plan-NNN`) and their `changes/` title; a ticket's tracker parent from a transcript's tracker answer | confirmed for Core work; for tickets **G6 partly closed**: the parent is known only when a session fetched the issue and its transcript is still on disk (3 of 43 tickets on 2026-11-07). A durable fix keeps the parent key in `intake.md` and the digest refs. |
-| Core work under its own project | — | **G5 gap**: `engineering-os` is not a registered project, so its sessions show as "No project" (44 subjects on 2026-11-07). Fix, if wanted: a `projects/engineering-os/project.yaml` (an owner decision: it changes the resolver's scope lines). |
+| Core work under its own project | `projects/engineering-os/project.yaml` | **G5 closed** 2026-11-07 (owner's yes, plan 015): Core sessions resolve to project `engineering-os`; its 32 earlier digests and 14 notes files moved out of `_unregistered` by their `cwd`; eval sessions stay there. |
 
-No other store needs to change for this PRD; G5 and G6 are owner decisions.
+No other store needs to change for this PRD; G6 is an owner decision.
 
 ## 10. Out of scope
 

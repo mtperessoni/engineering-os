@@ -43,7 +43,10 @@ function entryIds(dir) {
 export function derive({ vault, write = true }) {
   const dir = path.join(vault, 'projects');
   if (!fs.existsSync(dir)) throw new Error(`no projects/ folder in the Vault (${vault})`);
-  const ids = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  // The run log files unresolved sessions under projects/_unregistered and _ambiguous (log.mjs projectOf): buckets, not
+  // projects, with no registry. A _ folder that has a project.yaml is read like any project, so no term is dropped.
+  const bucket = (name) => name.startsWith('_') && !fs.existsSync(path.join(dir, name, 'project.yaml'));
+  const ids = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !bucket(d.name)).map((d) => d.name).sort();
   if (!ids.length) throw new Error('no registered project in the Vault');
   const regs = ids.map((id) => {
     const f = path.join(dir, id, 'project.yaml');
