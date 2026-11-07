@@ -32,6 +32,25 @@ Status: approved 2026-11-07. The owner's answer was "siga em frente, implemente 
 - **Risk:** the checklist drifts from the guide as the guide changes; reviewers treat R items as rules that override our standards. Each row links its guide section, and the "Here" column defers to our standards.
 - **Rollback:** delete the file, the two pointers and the four candidate rows, and restore A-D2's status. No tool reads them.
 
+## 2b. Change note, slice 7 docs part (C0, [R-DEL-06])
+
+The owner's go-ahead (2026-11-07) was "Siga em frente", which took both recommendations: a dated note for ADR-0003, not a rewrite in place, because ADRs are append-only ([governance.md](../../docs/architecture/governance.md#decision-records-adrs)); and `playbook-authoring/README.md` §1 becomes a pointer.
+
+| File | Today | Proposed |
+|---|---|---|
+| `docs/architecture/taxonomy.md` | Skill has only a table row and tree item 4. Playbook is "a gated process … to a defined outcome". Runbook is used elsewhere and defined nowhere | A Skill card: a method for one kind of activity that signs no run contract. A Playbook card: a skill that signs the run contract, with one line mapping it to the SRE terms. A Runbook card: a team's operational document, held as project Knowledge, not a component type |
+| `docs/decisions/ADR-0003-six-component-types.md` | The alternative "fold Playbook into Skill entirely" is rejected because it "loses the gate/DoD standard" | A dated "superseded in part" note: a playbook already is a skill (ADR-0004), and what sets it apart is that it signs the run contract. The types stay six |
+| `docs/decisions/ADR-0013-packaging-option-note.md` (new) | No ADR weighs Claude Code plugins. Installed skills run scripts from the Core working tree (audit F07) | `Status: proposed`. Three options: A) a local plugin, B) scripts copied into each installed skill, C) as is. The owner chooses |
+| `docs/decisions/INDEX.md` | ADR-0003 "accepted"; no ADR-0013 | ADR-0003 "accepted; superseded in part"; an ADR-0013 row, "proposed" |
+| `docs/glossary.md` | No runbook row | A Runbook row linking to the taxonomy card |
+| `docs/standards/playbook-authoring/README.md` §1, §3 | Its own playbook definition ("one kind of verifiable outcome"); the §3 table compares the three without the run contract | §1 points to the taxonomy card and keeps the package layout; §3 opens with a pointer and gains a "Run contract" row (review round 1) |
+| `docs/standards/skill-authoring/best-practices.md` line 3 (plan 005's own file, added at review round 1) | "a playbook is a skill with `eos-kind: playbook`", a third definition | A pointer to the taxonomy |
+
+- **Not in this slice:** the third F14 term, the overloaded "workflow" (left, §6).
+- **Risk:** a reader who knows the SRE meaning of "playbook" still expects a response-level guide; ADR-0013 reads as decided.
+- **Mitigation:** the SRE mapping sits in the Playbook card itself. ADR-0013's status and its INDEX row both say "proposed", and `check.mjs` warns when an INDEX row calls a proposed ADR decided.
+- **Rollback:** delete ADR-0013 and revert the other six files. No tool reads the new text.
+
 ## 3. Audit
 
 | Record | Scope | High / Medium / Low |
@@ -62,7 +81,7 @@ The other findings carry the reviewer's own confirmed or probable label.
 | 4 Context cost | `playbooks/_shared/run-contract.md` and the playbooks' step-0 reads | The contract splits into a core and parts read on their trigger (worktree, baseline, specs, eval answers, PR authors). Each playbook's step-0 read drops by at least 1,000 tokens against the baseline, both counted as bytes ÷ 4 (2026-11-07: `run-contract.md` is 30,998 bytes, about 7,750 tokens, read in full at step 0 by all five playbooks) (audit S1, doc-audit and pr-review BP-09) | 90 | after 004 |
 | 5 Evals | `evals/fixtures/*/cases/`, the eval standard | A `without` arm on the three shelf-app cases, one run on a smaller model tier, script graders where the assertion is mechanical (exit code, ledger order, nothing pushed), a third bug and feature case (audit F08, F09, BP-23, BP-24) | 120 | after 004 |
 | 6 Scripts for prose | planned `tools/run-state/redact.mjs`, planned `tools/run-state/review.mjs`, planned `tools/host/<host>.mjs`, `checks.mjs` (label lint, checkout snapshot and compare), `term-check.mjs --worktree` | Each script has offline tests, and the prose it replaces becomes "Run …" (audit S2, S3, B3, R11 and S1 of the PR record, doc-audit term check) | 150 | after 004 |
-| 7 Structure | `docs/architecture/taxonomy.md`, ADR-0003, a planned ADR-0013 option note, the playbooks' opening block | "Runbook", "playbook" and "skill" are defined once. ADR-0003's reason becomes "a playbook signs the run contract". A plugin-packaging option note. A "Never / Done means / Owner supplies" block opens each playbook, each "never" naming what enforces it (audit F07, F14, F15, F11) | 60 | docs now; playbooks after 004 |
+| 7 Structure | `docs/architecture/taxonomy.md`, ADR-0003, the ADR-0013 option note, the playbooks' opening block | "Runbook", "playbook" and "skill" are defined once. ADR-0003's reason becomes "a playbook signs the run contract". A plugin-packaging option note. A "Never / Done means / Owner supplies" block opens each playbook, each "never" naming what enforces it (audit F07, F14, F15, F11) | 60 | docs done (§5); playbooks after 004 |
 
 Waves:
 1. Slice 2.
@@ -81,15 +100,20 @@ Waves:
 | 2026-11-07 | 2 | Tests first (5 red, then green): `check.mjs` gains `description` (LC-02 limits, LC-24), `ref-contents` (LC-25), `path-sep` (LC-26), `date-bound` (LC-27) and `--staged`; `hooks/pre-commit` runs it; the status lines updated. Full scope today: 3 errors, the `<...>` placeholders in three playbook descriptions owned by plan 004, whose session will word them in its next pass (agreed 2026-11-07) |
 | 2026-11-07 | 2 review | round 1: 0 Critical, 3 High, 3 Medium, 8 Low. Fixed: `--staged` keeps to the default scope (the tracked `changes/` records hold 17 historical path errors), reads whole playbook bundles for context and reports only staged files; D6 records the blocking policy in eval-types §1; rules/index.md links `--list-checks` instead of copying it and names the working-tree gap; the Lows on units, nested Old patterns, Markdown escapes, drive paths, curly apostrophes, `--relative`, deleted files and test line numbers. The hooks integration test copies `check.mjs` and gains a dead-link case (written after the hook change) |
 | 2026-11-07 | 2 review | round 2: every round-1 High and Medium confirmed fixed (M2 stays a recorded gap). 1 new Medium, fixed test-first: `--staged` reports the whole bundle of a staged or deleted playbook path plus `_shared/`, so a dropped pointer or a deleted reference still blocks. 1 new Low fixed: `allowed` no longer counts the hidden context findings. review: 2/5, 0 Critical or High open. Tools suite 248/248 |
+| 2026-11-07 | coordination | Peer sessions restarted under new names; plan 004 is now engineering-os-3d. No collision with slice 7's files (3d, b2/0a, ff/a9 replied). b2's post-commit and post-merge hooks (`75b4b21`) install the committed playbooks, which ADR-0013 records |
+| 2026-11-07 | 7 docs | Go-ahead "Siga em frente" (§2b). Taxonomy Skill, Playbook and Runbook cards; ADR-0003 dated note; ADR-0013 proposed option note, its plugin facts checked against the Claude Code plugin docs by a docs subagent (one finding changed option A: a local-path marketplace loads in place, so it does not pin scripts); glossary row; two pointers. `check.mjs --no-terms` on the 8 files: 0 findings; default scope: 0 errors. Term scan (`tools/lib/terms.mjs`, 71 rows, control hit 1): 0 hits |
+| 2026-11-07 | 7 review | round 1: 0 Critical, 0 High, 3 Medium, 6 Low, all fixed: README §3 and best-practices.md:3 still defined the terms; tree item 3 contradicted ADR-0003's note; option A's `${CLAUDE_PLUGIN_ROOT}` route did not reach the shell (now `bin/`, with the import-bundling caveat on A and B); the count (8 files, 15 references); the runbook sense; the Consequences wording; the rollback; "workflow" recorded as left |
+| 2026-11-07 | 7 review | round 2: all 9 fixed; 2 new Lows fixed (the `bin/` PATH is the Bash shell's, a `.cmd` shim on Windows (P); §6 now lists "workflow"). review: 2/5, 0 Critical or High open |
 
 ## 6. Handoff
 
-- **Done:** slices 0 and 2.
-- **Left:** slices 1, 3 to 7.
-- **Next step:** in a fresh session ([R-CTX-01]), the docs part of slice 7, or slice 3 once the owner answers its four questions. Slices 1, 4, 5 and 6 wait for plan 004 to close.
+- **Done:** slices 0, 2 and the docs part of 7 (uncommitted until the owner says so).
+- **Left:** slices 1, 3 to 6; the playbooks part of 7; the third F14 term, "workflow" (three senses, not yet disambiguated).
+- **Next step:** slice 3 once the owner answers its four questions (its `audit.mjs` part can run; the `artifact` kind waits for 004). Slices 1, 4, 5, 6 and the playbooks part of 7 wait for plan 004 to close.
 - **Open decisions:**
   - the four run-audit questions (slice 3);
-  - the hooks sheet (D4).
+  - the hooks sheet (D4);
+  - ADR-0013: option A, B or C.
 - **Known issues reported, not fixed here ([R-SCOPE-03]):**
   - `check.mjs` fails a SKILL.md over 300 lines, while LC-03 warns at 500;
   - `--staged` reads working-tree content (rules/index.md).
