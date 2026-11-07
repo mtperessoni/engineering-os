@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { digestLines, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck } from './log.mjs';
+import { digestLines, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, toYaml } from './log.mjs';
 
 const T = { timeout: 10000 };
 const SECRET_PROMPT = 'please fix the login flow SENTINEL-PROMPT-TEXT';
@@ -188,6 +188,79 @@ test('classifyCheck: runners, not mentions', T, () => {
   assert.equal(classifyCheck('ls'), null);
 });
 
+test('toYaml: block keys, one flow line per list item, quoted only when a plain scalar could mislead', T, () => {
+  const y = toYaml({
+    v: 2, session: 'sess-1', started: '2026-11-07T05:15:07.902Z', eval: false, cwd: 'C:\\w', models: ['claude-opus-5-5', '<synthetic>'],
+    none: null, empty: [], gone: undefined, summary: { agents: 1, flags: ['compacted'] }, tool_errors: { Bash: 2 }, refs: { keys: [{ key: 'ABC-1', confirmed: true }] },
+    agents: [{ type: 'Explore', desc: 'map: auth, "x"', result: 'ok' }], word: 'yes', num: '0123', ctrl: 'a\u007fb\u0085c￿',
+  }, { header: ['header line'], inline: ['summary'] });
+  assert.equal(y, [
+    '# header line',
+    'v: 2',
+    'session: sess-1',
+    'started: "2026-11-07T05:15:07.902Z"',
+    'eval: false',
+    'cwd: "C:\\\\w"',
+    'models: [claude-opus-5-5, "<synthetic>"]',
+    'none: null',
+    'empty: []',
+    'summary: {agents: 1, flags: [compacted]}',
+    'tool_errors:',
+    '  Bash: 2',
+    'refs:',
+    '  keys: [{key: ABC-1, confirmed: true}]',
+    'agents:',
+    '  - {type: Explore, desc: "map: auth, \\"x\\"", result: ok}',
+    'word: "yes"',
+    'num: "0123"',
+    'ctrl: "a\\u007fb\\u0085c\\uffff"',
+    ''].join('\n'), 'review M1: characters YAML parsers reject are escaped');
+});
+
+test('digest: each agent carries model, times, tokens, turns and tool calls; a resumed agent that finished is ok', T, () => {
+  const turn = (min, id, content, usage) => base({ type: 'assistant', timestamp: ts(min), message: { id, model: 'claude-haiku-5-5', content, usage } });
+  const sub = lines(
+    turn(2, 'sa', [{ type: 'tool_use', id: 'st1', name: 'Read', input: {} }], { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 1000 }),
+    result(2, 'st1', 'ok'),
+    turn(10, 'sb', [{ type: 'tool_use', id: 'st2', name: 'Agent', input: { subagent_type: 'Plan', description: 'nested plan' } }], { input_tokens: 50, output_tokens: 30, cache_read_input_tokens: 2000 }),
+    result(11, 'st2', 'planned'),
+  );
+  const nested = lines(turn(10, 'na', [{ type: 'text', text: 'plan' }], { input_tokens: 7, output_tokens: 3 }));
+  const orphan = lines(turn(20, 'oa', [{ type: 'text', text: 'hi' }], { input_tokens: 1, output_tokens: 1 }));
+  const d = digestLines(lines(
+    human(0, 'go'),
+    use(1, 'Agent', { subagent_type: 'Explore', description: 'review', run_in_background: true }, 'r1'), result(1, 'r1', 'Async agent launched successfully.'),
+    human(3, '<task-notification>\n<tool-use-id>r1</tool-use-id>\n<status>failed</status>\n</task-notification>'),
+  ), { subagents: [
+    { meta: { agentType: 'Explore', toolUseId: 'r1', finished: true }, lines: sub },
+    { meta: { agentType: 'Plan', toolUseId: 'st2', finished: true }, lines: nested },
+    { meta: { agentType: 'general-purpose', description: 'lost link', finished: false }, lines: orphan },
+  ] });
+  const [review, plan, lost] = d.agents;
+  assert.deepEqual([review.type, review.result, review.recovered, review.model], ['Explore', 'ok', true, 'claude-haiku-5-5']);
+  assert.deepEqual([review.started, review.ended, review.tokens, review.turns, review.tool_calls, review.peak_context], [ts(2), ts(11), 3200, 2, 2, 2050]);
+  assert.equal(typeof review.active_min, 'number');
+  assert.deepEqual([plan.type, plan.desc, plan.by, plan.result, plan.tokens], ['Plan', 'nested plan', 'agent:Explore', 'ok', 10]);
+  assert.deepEqual([lost.type, lost.desc, lost.result, lost.launch], ['general-purpose', 'lost link', 'unfinished', 'unknown']);
+  assert.ok(!('errTs' in review), 'internal fields stay out');
+  assert.ok(!d.flags.includes('agent_error'), 'a recovered agent is not an agent error');
+  assert.equal(d.tokens_agents, 3200 + 10 + 2);
+  assert.deepEqual([d.turns, d.tool_calls, d.peak_context], [1, 1, 10]);
+});
+
+test('review M2: a failed agent with no model turn after the failure stays an error', T, () => {
+  const sub = lines(
+    base({ type: 'assistant', timestamp: ts(2), message: { id: 'x1', model: 'claude-haiku-5-5', content: [{ type: 'text', text: 'working' }], usage: { input_tokens: 1, output_tokens: 1 } } }),
+    base({ type: 'attachment', timestamp: ts(9) }),
+  );
+  const d = digestLines(lines(
+    use(1, 'Agent', { description: 'grader', run_in_background: true }, 'g1'), result(1, 'g1', 'Async agent launched successfully.'),
+    human(3, '<task-notification>\n<tool-use-id>g1</tool-use-id>\n<status>failed</status>\n</task-notification>'),
+  ), { subagents: [{ meta: { agentType: 'general-purpose', toolUseId: 'g1', finished: true }, lines: sub }] });
+  assert.deepEqual([d.agents[0].result, d.agents[0].recovered], ['error', undefined]);
+  assert.ok(d.flags.includes('agent_error'));
+});
+
 test('digest: subagent transcripts add their checks and errors, tagged with the agent', T, () => {
   const sub = lines(use(0, 'Bash', { command: 'npm test' }, 's1'), result(0, 's1', 'Exit code 1', true));
   const d = digestLines(lines(human(0, 'go')), { subagents: [{ meta: { agentType: 'Explore', finished: false }, lines: sub }] });
@@ -256,18 +329,19 @@ function tmpTranscript(dir, id, recs, subagents = []) {
   return f;
 }
 
-test('digestFile: writes <Vault>/metrics/logs/<project>/<subject>/<date>-<session8>.json', T, () => {
+test('digestFile: writes <Vault>/metrics/logs/<project>/<subject>/<date>-<session8>.yaml with one summary line', T, () => {
   const v = tmpVault();
   const f = tmpTranscript(path.join(v, 'tx'), 'sess-1234abcd-0000', richSession());
   const { file, digest } = digestFile(f, { vault: v, source: 'backfill' });
-  assert.equal(path.relative(v, file).split(path.sep).join('/'), 'metrics/logs/shop/ABC-12/2026-11-07-sess-123.json');
-  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(saved.v, 1);
-  assert.equal(saved.project, 'shop');
-  assert.equal(saved.subject, 'ABC-12');
-  assert.equal(saved.source, 'backfill');
-  assert.equal(saved.session, 'sess-1234abcd-0000');
-  assert.deepEqual(saved, JSON.parse(JSON.stringify(digest)));
+  assert.equal(path.relative(v, file).split(path.sep).join('/'), 'metrics/logs/shop/ABC-12/2026-11-07-sess-123.yaml');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.equal(text, toYaml(digest, { header: text.split('\n').filter((l) => l.startsWith('# ')).map((l) => l.slice(2)), inline: ['summary'] }));
+  assert.match(text, /^# Run log: /);
+  for (const l of ['v: 2', 'session: sess-1234abcd-0000', 'project: shop', 'subject: ABC-12', 'source: backfill']) assert.ok(text.split('\n').includes(l), l);
+  const summary = text.split('\n').filter((l) => l.startsWith('summary: {'));
+  assert.equal(summary.length, 1);
+  for (const k of ['subject: ABC-12', 'agents: 2', 'agent_results: {ok: 1, error: 1}', 'checks: {green: 1, red: 2}', 'commits: 1', 'flags: [last_check_red']) assert.ok(summary[0].includes(k), k);
+  assert.ok(!text.includes('SENTINEL-PROMPT-TEXT'));
 });
 
 test('digestFile: an unknown project goes to _unregistered; subagent files are read', T, () => {
@@ -280,10 +354,35 @@ test('digestFile: an unknown project goes to _unregistered; subagent files are r
   assert.equal(digest.checks.length, 1);
 });
 
+test('review M3: workflow agents are read and tagged with their workflow', T, () => {
+  const v = tmpVault();
+  const f = tmpTranscript(path.join(v, 'tx'), 'sess-wf', lines(human(0, 'go')));
+  const wd = path.join(v, 'tx', 'sess-wf', 'subagents', 'workflows', 'wf_abc-123');
+  fs.mkdirSync(wd, { recursive: true });
+  fs.writeFileSync(path.join(wd, 'agent-w1.jsonl'), lines(base({ type: 'assistant', timestamp: ts(1), message: { id: 'w1', model: 'claude-opus-5-5', content: [], usage: { input_tokens: 4, output_tokens: 1 } } })).join('\n'));
+  fs.writeFileSync(path.join(wd, 'agent-w1.meta.json'), JSON.stringify({ agentType: 'workflow-subagent', description: 'rewrite pr-review', finished: true }));
+  fs.writeFileSync(path.join(wd, 'journal.jsonl'), '{}\n');
+  const { digest } = digestFile(f, { vault: v });
+  assert.deepEqual(digest.agents.map((a) => [a.type, a.desc, a.by, a.launch, a.result, a.tokens]), [['workflow-subagent', 'rewrite pr-review', 'workflow:wf_abc-123', 'workflow', 'ok', 5]]);
+  assert.equal(digest.tokens_agents, 5);
+});
+
+test('review L4: writing a session never deletes another session whose id starts the same', T, () => {
+  const v = tmpVault();
+  const other = writeDigest(v, { v: 2, session: 'abcdef12-other-session', project: 'shop', subject: 'A-1', started: ts(0) });
+  writeDigest(v, { v: 2, session: 'abcdef12', project: 'shop', subject: 'A-2', started: ts(0) });
+  assert.ok(fs.existsSync(other));
+});
+
 test('writeDigest: idempotent, and a session that changes subject moves its file', T, () => {
   const v = tmpVault();
-  const d = { v: 1, session: 'abcdef12-xyz', project: 'shop', subject: 'WIP-x', started: ts(0) };
+  const d = { v: 2, session: 'abcdef12-xyz', project: 'shop', subject: 'WIP-x', started: ts(0) };
+  const old = path.join(v, 'metrics', 'logs', 'shop', 'OLD-1', '2026-11-07-abcdef12.json');
+  fs.mkdirSync(path.dirname(old), { recursive: true });
+  fs.writeFileSync(old, JSON.stringify({ v: 1, session: 'abcdef12-xyz' }));
   const a = writeDigest(v, d);
+  assert.ok(a.endsWith('.yaml'));
+  assert.ok(!fs.existsSync(old), 'a v1 JSON digest of the same session is replaced');
   assert.equal(writeDigest(v, d), a);
   const b = writeDigest(v, { ...d, subject: 'ABC-1' });
   assert.ok(!fs.existsSync(a));
@@ -291,14 +390,19 @@ test('writeDigest: idempotent, and a session that changes subject moves its file
   assert.equal(fs.readdirSync(path.join(v, 'metrics', 'logs', 'shop')).length, 1, 'the empty subject folder is removed');
 });
 
-test('appendNote: one redacted line per note; a bad result is refused', T, () => {
+test('appendNote: one redacted YAML list item per note; a bad result is refused', T, () => {
   const v = tmpVault();
   const fake = ['abcdEFGH1234', 'abcdEFGH1234', 'abcdEFGH12'].join(''); // built at run time: no secret-shaped literal in the file
   const file = appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'partial', left: 'e2e not run', wrong: `token=${fake} leaked`, lesson: 'run e2e first' });
-  const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map(JSON.parse);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].result, 'partial');
-  assert.ok(!rows[0].wrong.includes('abcdEFGH1234'));
+  appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'ok' });
+  assert.ok(file.endsWith('notes.yaml'));
+  const text = fs.readFileSync(file, 'utf8');
+  const rows = text.trim().split('\n').filter((l) => !l.startsWith('#'));
+  assert.equal(text.split('\n').filter((l) => l.startsWith('# ')).length > 0, true, 'a header says what the file is');
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /^- \{ts: "[^"]+", result: partial, left: "e2e not run", wrong: "[^"]*", lesson: "run e2e first"\}$/);
+  assert.match(rows[1], /^- \{ts: "[^"]+", result: ok\}$/);
+  assert.ok(!text.includes('abcdEFGH1234'));
   assert.throws(() => appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'great' }), /result/);
   const out = appendNote(v, { project: '..', subject: '..', result: 'ok' });
   assert.ok(path.resolve(out).startsWith(path.resolve(v, 'metrics', 'logs')), 'review L2: no path escapes the logs tree');
@@ -309,8 +413,8 @@ test('review M1: the note CLI links the harness session id', T, () => {
   const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--project', 'shop', '--subject', 'ABC-9', '--result', 'ok'],
     { env: { ...process.env, EOS_VAULT: v, CLAUDE_CODE_SESSION_ID: 'sess-from-harness' }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  const row = JSON.parse(fs.readFileSync(path.join(v, 'metrics', 'logs', 'shop', 'ABC-9', 'notes.jsonl'), 'utf8'));
-  assert.equal(row.session, 'sess-from-harness');
+  const text = fs.readFileSync(path.join(v, 'metrics', 'logs', 'shop', 'ABC-9', 'notes.yaml'), 'utf8');
+  assert.match(text, /session: sess-from-harness/);
 });
 
 test('review M2 and M4: cursor marks merge, survive another writer, and match any spelling of the path', T, () => {
@@ -354,7 +458,7 @@ test('hook: SessionEnd digests the transcript; garbage input never throws and pr
   const out = [];
   const write = (s) => out.push(s);
   assert.equal(runHook(JSON.stringify({ hook_event_name: 'SessionEnd', session_id: 'sess-1234abcd-0000', transcript_path: f }), { vault: v, write }), 0);
-  assert.ok(fs.existsSync(path.join(v, 'metrics', 'logs', 'shop', 'ABC-12', '2026-11-07-sess-123.json')));
+  assert.ok(fs.existsSync(path.join(v, 'metrics', 'logs', 'shop', 'ABC-12', '2026-11-07-sess-123.yaml')));
   const cursor = JSON.parse(fs.readFileSync(path.join(v, 'local', 'run-log-cursor.json'), 'utf8'));
   const key = process.platform === 'win32' ? path.resolve(f).toLowerCase() : path.resolve(f);
   assert.equal(cursor[key], fs.statSync(f).mtimeMs, 'the next catch-up does not digest it again');

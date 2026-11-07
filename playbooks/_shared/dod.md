@@ -51,6 +51,7 @@ Written in English by the session that runs the playbook. A playbook's own closi
 `G-LEARN · evidence · pass: the ledger holds at most 3 learning candidates, or one learning line "nothing worth keeping: <reason>" with destination none, and every gate fail, exit and deviation of this run as a playbook-feedback learning line · on fail: complete it · record: E-G-LEARN`
 
 - Each candidate goes where [R-LEARN-01] says (`destination: project` or `promotion`), written as run-contract §10 (Write back, `shared/knowledge.md`) describes; under an evaluation override (run-contract §4) both go to `<run>/learning-inbox.md`, and the gate cites that file.
+- Before writing any line, read the run log of this work unit (plan 007 §2; `<subject>` is the ticket key, `pr-<repo>-<n>`, `plan-NNN` or `WIP-<branch>`). Read the `summary:` lines of its 20 most recent session files, with `grep "^summary:" <Vault>/metrics/logs/<project>/<subject>/*.yaml | tail -20`. Each line covers one earlier session: agents and their results, tokens, checks and flags. Then read that folder's `notes.yaml`, and run `grep -r "wrong:" --include=notes.yaml <Vault>/metrics/logs/<project> | tail -30`. A line that repeats a recorded `wrong:` or a recurring flag says so and cites the file.
 - Playbook feedback (`destination: playbook-feedback`) does not count toward the 3: it is how the next version of the playbook gets written. Name the step, what happened and the proposed change.
 
 ## 5. Close the run
