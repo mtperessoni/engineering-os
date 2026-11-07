@@ -25,6 +25,7 @@ Rules are cited by ID and never restated.
 These are never on the sheet as something to delete, whatever their age or size:
 
 - **The Vault's record of work** (the Vault is the `vault:` line of `node "$EOS_CORE/tools/which-lite.mjs"`): everything under `projects/` (tickets, `logs/*.yaml` digests and `notes.yaml`, `runs/` with `state.yaml`, `ledger.jsonl`, sheets and evidence, `project.yaml`, `inbox.md`, `learnings/`, archived memory), `promotion-queue.md`, `os-plan/`, `metrics/logs/`, `metrics/reports/`, `metrics/history/`, `hooks/`, the ignore files, `.git`, and in `local/` the run-log cursor and error log, `core.path`, `roots.yaml`, `terms.txt` and `backups/`. A Vault path not named here and not matched by C6 is protected too.
+- The Vault's backups: the destination `node "$EOS_CORE/tools/vault/backup.mjs" status` names (rotation is that tool's job).
 - Core and every project repository: tracked files, branches, worktrees, stashes.
 - Harness memory and settings: `~/.claude/projects/*/memory/`, `~/.claude/settings*.json`, `~/.claude/skills/`, `~/.claude/CLAUDE.md`.
 - Anything belonging to a live session: a transcript whose session is in `~/.claude/sessions/<pid>.json` with a live PID.
@@ -47,7 +48,7 @@ A digest missing for an old transcript is never a deletion: the sheet proposes `
 ## Steps
 
 1. **Map (read-only).** Resolve the Vault. For each candidate class, list the exact files or folders that meet its conditions, with count, total size and oldest date. For C1 to C3, compute the digest check against `<Vault>/local/run-log-cursor.json` (key: the absolute path, lower-cased on Windows; digested when the mark is at least the file's mtime) and the live check against `~/.claude/sessions/*.json`. Save the list in the session scratchpad as `housekeeping-map.json`; it is what step 4 deletes from. Long scans write to a file (R-OPS-02); a scan of `%TEMP%` is bounded by depth and stopped by PID if it runs long (R-OPS-01).
-2. **Vault health (report only).** Size of the Vault and of `projects/`, whether `projects/*/tickets/` has any backup or remote, and the last lines of `local/run-log-errors.log`. This is information for the owner, not a cleanup item.
+2. **Vault health (report only).** Size of the Vault and of `projects/`; the newest backup from `node "$EOS_CORE/tools/vault/backup.mjs" status` (no snapshot, or one older than two days, is the first line of the sheet); whether the backup destination is on the Vault's own disk; and the last lines of `local/run-log-errors.log` and `local/backup-errors.log`. This is information for the owner, not a cleanup item. Before step 4 deletes anything inside the Vault (C6), make a snapshot with `backup.mjs run`.
 3. **Sheet.** Show the owner one numbered sheet in chat:
    - one item per candidate class that has anything: what, count, size, oldest, the proof (age, digested, not live) and what is lost;
    - the retention proposal (C5) as its own item;
