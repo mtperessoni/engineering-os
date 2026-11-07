@@ -16,6 +16,7 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 | understand how review comments on the owner's PR are handled | [pr-feedback/README.md](pr-feedback/README.md) |
 | understand how a teammate's PR is reviewed | [pr-review/README.md](pr-review/README.md) |
 | understand how documentation is audited and fixed | [doc-audit/README.md](doc-audit/README.md) |
+| understand how an implemented ticket is tested against its criteria | [ticket-tester/README.md](ticket-tester/README.md) |
 | know how a run starts, resumes, reports progress and budgets time | [_shared/run-lifecycle.md](_shared/run-lifecycle.md) |
 | know which files every run folder holds, and where sheets, outward bodies and working notes go | [_shared/run-artifacts.md](_shared/run-artifacts.md) |
 | know how gates, sheets, answers and labels work | [_shared/gates-and-sheets.md](_shared/gates-and-sheets.md) |
@@ -33,9 +34,10 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 | pr-feedback | 0.4.3 (draft) | [pr-feedback/README.md](pr-feedback/README.md) | written, slice 2 of plan 008 |
 | pr-review | 0.4.3 (draft) | [pr-review/README.md](pr-review/README.md) | written, slice 3 of plan 008 |
 | doc-audit | 0.4.3 (draft) | [doc-audit/README.md](doc-audit/README.md) | written, slice 3 of plan 008 |
+| ticket-tester | 0.1.0 (draft) | [ticket-tester/README.md](ticket-tester/README.md) | written before the playbook; built in plan 019 |
 
 The design pages under [docs/designs/](../designs/INDEX.md) are *candidate* v1 intent pages: read them for intent and history, and these PRDs for the behaviour that ships today.
 
 ## Rule IDs
 
-`RUN-…` rules hold for every playbook; `BUG-…`, `FEAT-…`, `REV-…`, `FB-…` and `DOC-…` belong to one playbook. `[R-…]` IDs are the owner's operating rules (`rules/`), cited and never restated.
+`RUN-…` rules hold for every playbook; `BUG-…`, `FEAT-…`, `REV-…`, `FB-…`, `DOC-…` and `TT-…` belong to one playbook. `[R-…]` IDs are the owner's operating rules (`rules/`), cited and never restated.

@@ -21,9 +21,9 @@ End every run the same way ([finish-and-exits](../../_shared/finish-and-exits.md
 
 | ID | Rule | Why | Implemented in |
 |---|---|---|---|
-| TT-FIN-01 | Within the shared order (RUN-DONE-01), every spec the run wrote is copied to `work/specs/` with its outputs before the detached tree that holds it is removed. | The specs are the input of the follow-up delivery that adds them to a repository (TT-P5-05); removing the tree first would lose them. | planned: `SKILL.md` Finish |
-| TT-FIN-02 | The run closes `done` when every DoD item is met, whatever the verdict; `partial` when an item is unmet or an exit fired (RUN-DONE-06). | Closing a `FAIL` as `partial` would punish the run for finding a defect. | planned: `SKILL.md` Finish |
-| TT-FIN-03 | The final message opens with the verdict, then the counts (criteria confirmed of total, findings by severity, design rows), then the one next step from the report's Next. | The owner reads the answer to "is it 100 % working?" first. | planned: `SKILL.md` Finish; `_shared/final-message.md` |
+| TT-FIN-01 | Within the shared order (RUN-DONE-01), every spec the run wrote is copied to `work/specs/` with its outputs before the detached tree that holds it is removed. | The specs are the input of the follow-up delivery that adds them to a repository (TT-P5-05); removing the tree first would lose them. | `SKILL.md` step 25 |
+| TT-FIN-02 | The run closes `done` when every DoD item is met, whatever the verdict; `partial` when an item is unmet or an exit fired (RUN-DONE-06). | Closing a `FAIL` as `partial` would punish the run for finding a defect. | `SKILL.md` step 25 |
+| TT-FIN-03 | The final message opens with the verdict, then the counts (criteria confirmed of total, findings by severity, design rows), then the one next step from the report's Next. | The owner reads the answer to "is it 100 % working?" first. | `SKILL.md` step 25; `_shared/final-message.md` |
 
 ## Gates
 

@@ -28,9 +28,9 @@ Like the other playbooks while in draft, it is reached by its command, not invok
 
 | ID | Rule | Why | Implemented in |
 |---|---|---|---|
-| TT-RT-01 | Invoking the playbook is the owner's request for a read-only test run: every phase up to the final sheet runs without a go-ahead, and nothing tracked changes in the run at all [R-SCOPE-01]. | Testing changes nothing the owner owns, like pr-review; asking for permission to test adds a turn and no information. | planned: `SKILL.md` S0 |
-| TT-RT-02 | A partial ask ("só o layout", "só a API") runs the named phase and still runs P2; the verdict carries `(partial: <phases not run>)`. | A layout or API verdict on code that does not build would mislead; the label stops a partial pass from reading as a full one. | planned: `SKILL.md` S0 |
-| TT-RT-03 | A ticket whose PR is already merged is tested at the merge commit on the fetched base, and the scope line says so. | QA after the merge is common, and the merge commit is what ships. | planned: `SKILL.md` S0; `_shared/merged-subject.md` |
-| TT-RT-05 | The run's subject is the ticket key, else a slug of the PR or branch name. | The subject names the run folder and the run log. | planned: `SKILL.md` S0 |
+| TT-RT-01 | Invoking the playbook is the owner's request for a read-only test run: every phase up to the final sheet runs without a go-ahead, and nothing tracked changes in the run at all [R-SCOPE-01]. | Testing changes nothing the owner owns, like pr-review; asking for permission to test adds a turn and no information. | `SKILL.md` step 7 |
+| TT-RT-02 | A partial ask ("só o layout", "só a API") runs the named phase and still runs P2; the verdict carries `(partial: <phases not run>)`. | A layout or API verdict on code that does not build would mislead; the label stops a partial pass from reading as a full one. | `SKILL.md` steps 2, 22 |
+| TT-RT-03 | A ticket whose PR is already merged is tested at the merge commit on the fetched base, and the scope line says so. | QA after the merge is common, and the merge commit is what ships. | `SKILL.md` step 5; `_shared/merged-subject.md` |
+| TT-RT-05 | The run's subject is the ticket key, else a slug of the PR or branch name. | The subject names the run folder and the run log. | `SKILL.md` step 2 |
 
 An open run of the same subject resumes at its recorded next step, as RUN-LIFE-07 says for every playbook; the tester adds nothing to it.
