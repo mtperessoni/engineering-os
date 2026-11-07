@@ -2,6 +2,7 @@
 // pr-sync: the code host's view of each task's pull requests, written beside the task's run log (plan 015).
 // Node >= 24, no dependencies; GitHub through the `gh` CLI (already signed in). Other hosts are reported, never guessed.
 //   node sync.mjs [--project <id>] [--dry-run]
+//   node sync.mjs --every 15     run by the run log's SessionStart hook: silent, at most once per 15 minutes
 // For each registered project and each `repos.*.remote` on GitHub, it lists the owner's PRs (`gh pr list --author @me
 // --state all`), matches each to an existing subject folder (the run log's names: a ticket key of the project's
 // prefixes in the branch or the title, else pr-<repo>-<n>, else WIP-<branch>), and writes
@@ -141,11 +142,35 @@ export function syncVault({ vault, run = ghRun, now = new Date(), project, dryRu
   return { written, removed, skipped, unmatched };
 }
 
+// --- every N minutes (the SessionStart hook) -----------------------------------------------------------------------
+const lastFile = (vault) => path.join(vault, 'local', 'pr-sync-last.json');
+
+/** Whether a sync is due: never ran, a mark that cannot be read, or the last start is everyMin or more ago. */
+export function due({ vault, now = new Date(), everyMin }) {
+  try {
+    const at = Date.parse(JSON.parse(fs.readFileSync(lastFile(vault), 'utf8')).at);
+    return !Number.isFinite(at) || now.getTime() - at >= everyMin * 60000;
+  } catch { return true; }
+}
+
+/** Mark a sync as started now. Written before the sync, so sessions opening together start one sync, not several. */
+export function markRun(vault, now = new Date()) {
+  fs.mkdirSync(path.dirname(lastFile(vault)), { recursive: true });
+  writeAtomic(lastFile(vault), JSON.stringify({ at: now.toISOString() }));
+}
+
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-  if (argv.includes('--help')) { console.log('usage: sync.mjs [--project <id>] [--dry-run]'); return 0; }
+  if (argv.includes('--help')) { console.log('usage: sync.mjs [--project <id>] [--dry-run] [--every <min>]'); return 0; }
   const vault = locateVault({ core: CORE }).vault;
   if (!vault) { console.error('pr-sync: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
+  const every = Number(opt('--every'));
+  if (every > 0) {
+    // Run by the SessionStart hook, detached and silent: skip when not due; a failure goes to the Vault's error log.
+    if (!due({ vault, everyMin: every })) return 0;
+    try { markRun(vault); syncVault({ vault }); return 0; }
+    catch (e) { try { fs.appendFileSync(path.join(vault, 'local', 'pr-sync-errors.log'), `${new Date().toISOString()} ${e.message}\n`); } catch { /* nowhere to say it */ } return 1; }
+  }
   try {
     const r = syncVault({ vault, project: opt('--project'), dryRun: argv.includes('--dry-run') });
     const n = r.written.reduce((s, w) => s + w.prs, 0);

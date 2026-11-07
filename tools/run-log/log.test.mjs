@@ -577,3 +577,20 @@ test('redaction: option and user:password secrets go, long mixed-case keys go ev
   assert.match(redactText(`cat ${p}`), /PERESS~1\/AppData\/Local\/Temp\/claude\//);
   assert.equal(redactText('git checkout fix-abc-1234-room-drawer-current-jobs-cards'), 'git checkout fix-abc-1234-room-drawer-current-jobs-cards');
 });
+
+test('hook: SessionStart starts the catch-up and the PR sync (every 15 min), each detached, hidden and silent', T, () => {
+  const v = tmpVault();
+  const started = [];
+  const spawnFn = (cmd, args, opts) => { started.push({ cmd, args, opts }); return { unref() {} }; };
+  assert.equal(runHook(JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'sess-1' }), { vault: v, spawnFn }), 0);
+  assert.equal(started.length, 2);
+  assert.deepEqual(started[0].args.slice(1), ['catchup', '--skip', 'sess-1']);
+  assert.ok(started[1].args[0].split(path.sep).join('/').endsWith('tools/pr-sync/sync.mjs'));
+  assert.deepEqual(started[1].args.slice(1), ['--every', '15']);
+  for (const s of started) {
+    assert.equal(s.cmd, process.execPath);
+    assert.deepEqual([s.opts.detached, s.opts.stdio, s.opts.windowsHide, s.opts.env.EOS_VAULT], [true, 'ignore', true, v]);
+  }
+  // A spawn that throws never fails the session's start.
+  assert.equal(runHook(JSON.stringify({ hook_event_name: 'SessionStart' }), { vault: v, spawnFn: () => { throw new Error('no node'); } }), 0);
+});
