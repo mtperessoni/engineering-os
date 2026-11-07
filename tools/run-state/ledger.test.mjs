@@ -561,6 +561,13 @@ test('validateRun checks the layout of a layout: 2 run only', T, () => {
   assert.deepEqual(validateRun(legacy), []);
 });
 
+test('validateRun names a side_effect body outside ship/ on a layout: 2 run (RUN-ART-05)', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE + 'layout: 2\n');
+  append(run, 'side_effect', { action: 'pr', target: 'fe@fix/x-1', host_id: '7', body: 'sheets/ship.md' });
+  assert.match(validateRun(run).join('\n'), /side_effect body sheets\/ship\.md is not under ship\//);
+});
+
 test('gate honesty knows the layout folders sheets/ and work/ (RUN-ART-12)', T, () => {
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE + 'layout: 2\n');

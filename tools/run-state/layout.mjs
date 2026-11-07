@@ -30,6 +30,7 @@ export const CITABLE_DIRS = [...ROLE_DIRS, WORK_DIR, ...LEGACY_DIRS];
 export const CITABLE_FILES = [...CORE_FILES, ...ROLE_FILES, ...LEGACY_FILES];
 
 const exists = (run, rel) => fs.existsSync(path.join(run, ...rel.split('/')));
+const filled = (run, rel) => { try { const s = fs.statSync(path.join(run, ...rel.split('/'))); return s.isFile() && s.size > 0; } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
 /** Layout errors of a layout run (RUN-ART-01, -04, -05); [] for a pre-contract run. `entries` are ledger lines with `line`. */
@@ -47,12 +48,12 @@ export function layoutErrors(run, state, entries) {
       if (e.sheet === undefined) { errs.push(`ledger.jsonl:${e.line}: gate ${e.id} waits with no sheet; add sheet: <kind> (RUN-ART-04)`); continue; }
       const p = sheetPath(e.sheet);
       if (p === undefined) errs.push(`ledger.jsonl:${e.line}: gate ${e.id} sheet ${JSON.stringify(e.sheet)} is not a sheet kind (RUN-ART-04)`);
-      else if (p && !exists(run, p)) errs.push(`ledger.jsonl:${e.line}: gate ${e.id} waits on sheet ${e.sheet}, but ${p} does not exist (RUN-ART-04)`);
+      else if (p && !filled(run, p)) errs.push(`ledger.jsonl:${e.line}: gate ${e.id} waits on sheet ${e.sheet}, but ${p} does not exist or is empty (RUN-ART-04)`);
     }
     if (e.kind === 'side_effect' && e.body !== undefined) {
       const b = String(e.body);
       if (!b.startsWith('ship/') || b.split('/').includes('..')) errs.push(`ledger.jsonl:${e.line}: side_effect body ${b} is not under ship/ (RUN-ART-05)`);
-      else if (!exists(run, b)) errs.push(`ledger.jsonl:${e.line}: side_effect body ${b} does not exist (RUN-ART-05)`);
+      else if (!filled(run, b)) errs.push(`ledger.jsonl:${e.line}: side_effect body ${b} does not exist or is empty (RUN-ART-05)`);
     }
   }
   return errs;
