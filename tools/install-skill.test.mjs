@@ -109,6 +109,29 @@ test('install copies the sibling _shared folder into shared/, idempotently, and 
   assert.match(r3.stdout, /installed 1 file\(s\): shared\/state\.yaml/);
 });
 
+test('rules, playbooks and docs/standards name no absolute machine path (plan 002 D7)', T, () => {
+  // Machine paths live only in git-ignored local files (Core local/, Vault local/); the resolver finds them.
+  const core = path.resolve(import.meta.dirname, '..');
+  const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/;
+  const HOME = /(?<![A-Za-z0-9_.-])\/(Users|home)\//;
+  const hits = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { walk(p); continue; }
+      fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
+        if (DRIVE.test(line) || HOME.test(line)) hits.push(`${path.relative(core, p).replace(/\\/g, '/')}:${i + 1}`);
+      });
+    }
+  };
+  for (const dir of ['rules', 'playbooks', path.join('docs', 'standards')]) {
+    assert.ok(fs.existsSync(path.join(core, dir)), `${dir} exists`);
+    walk(path.join(core, dir));
+  }
+  assert.deepEqual(hits, [], `absolute machine paths: ${hits.join(', ')}`);
+  assert.ok(DRIVE.test('see C:/x') && DRIVE.test('`D:\\y`') && !DRIVE.test('https://x') && HOME.test('at /home/u') && !HOME.test('https://e.com/home/'), 'detector self-check');
+});
+
 test('a source without SKILL.md fails', T, () => {
   const r = run(tmp(), tmp());
   assert.equal(r.status, 1);
@@ -160,4 +183,94 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     const again = run(src, target);
     assert.equal(again.status, 0); assert.match(again.stdout, /unchanged/, `${name}: second install changes nothing`);
   }
+});
+
+// Plan 003: a reinstall removes what the source dropped, so the installed copy never mixes versions.
+test('install removes files the source no longer has, only inside the folders it manages', T, () => {
+  const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
+  write(path.join(src, 'SKILL.md'), SKILL);
+  write(path.join(src, 'assets', 'keep.md'), 'keep\n');
+  write(path.join(src, 'references', 'old.md'), 'old\n');
+  write(path.join(root, '_shared', 'state.md'), 'old state\n');
+  assert.equal(run(src, target).status, 0);
+  write(path.join(target, 'notes.txt'), 'owner file\n');
+  fs.rmSync(path.join(src, 'references', 'old.md'));
+  fs.rmSync(path.join(root, '_shared', 'state.md'));
+  write(path.join(root, '_shared', 'state.yaml'), 'status: active\n');
+  const r = run(src, target);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /removed 2 file\(s\): references\/old\.md, shared\/state\.md/);
+  assert.deepEqual(Object.keys(snapshot(target)).sort(), ['SKILL.md', 'notes.txt', path.join('assets', 'keep.md'), path.join('shared', 'state.yaml')].sort());
+  assert.equal(run(src, target).stdout.trim(), 'unchanged');
+});
+
+// Plan 003: model invocation follows maturity; a draft is reachable by its command only (OD-6).
+test('transform disables model invocation for a draft or unlabelled playbook only', T, () => {
+  assert.match(transformSkill(SKILL), /^disable-model-invocation: true$/m, 'no maturity: treated as draft');
+  const draft = SKILL.replace('  eos-requires: ""', '  eos-maturity: "draft"\n  eos-requires: ""');
+  assert.match(transformSkill(draft), /^disable-model-invocation: true$/m);
+  for (const m of ['experimental', 'validated']) {
+    const out = transformSkill(SKILL.replace('  eos-requires: ""', `  eos-maturity: "${m}"\n  eos-requires: ""`));
+    assert.doesNotMatch(out, /disable-model-invocation/, `${m}: the description routes`);
+    assert.match(out, /eos-source-sha256/);
+  }
+});
+
+// Plan 003 (review finding 2): only experimental, validated and stable are invocable; any other maturity is a draft.
+test('transform treats an unknown or misspelt maturity as draft', T, () => {
+  const withMaturity = (m) => transformSkill(SKILL.replace('  eos-requires: ""', `  eos-maturity: "${m}"\n  eos-requires: ""`));
+  assert.doesNotMatch(withMaturity('stable'), /disable-model-invocation/, 'stable: the description routes');
+  for (const m of ['validatd', 'retired', 'beta']) assert.match(withMaturity(m), /^disable-model-invocation: true$/m, m);
+});
+
+// Plan 003 (review finding 1): pruning needs a SKILL.md that this script installed, and the target never lies in the source.
+test('install prunes only a target whose SKILL.md carries eos-source-sha256', T, () => {
+  const src = tmp(); const target = tmp();
+  write(path.join(src, 'SKILL.md'), SKILL);
+  write(path.join(target, 'references', 'mine.md'), 'owner\n');
+  write(path.join(target, 'assets', 'keep.md'), 'owner\n');
+  const fresh = run(src, target);
+  assert.equal(fresh.status, 0, fresh.stderr);
+  assert.doesNotMatch(fresh.stdout, /removed/);
+  assert.ok(fs.existsSync(path.join(target, 'references', 'mine.md')), 'no SKILL.md before: nothing pruned');
+  const other = tmp();
+  write(path.join(other, 'SKILL.md'), '---\nname: hand-made\n---\n');
+  write(path.join(other, 'assets', 'mine.md'), 'owner\n');
+  assert.equal(run(src, other).status, 0);
+  assert.ok(fs.existsSync(path.join(other, 'assets', 'mine.md')), 'a SKILL.md without the hash: nothing pruned');
+  const r = run(src, target);
+  assert.match(r.stdout, /removed 2 file\(s\): assets\/keep\.md, references\/mine\.md/, 'an installed SKILL.md: stale files pruned');
+});
+
+test('install refuses a target equal to the source or inside it', T, () => {
+  const src = tmp();
+  write(path.join(src, 'SKILL.md'), SKILL);
+  write(path.join(src, 'assets', 'a.md'), 'a\n');
+  for (const target of [src, path.join(src, 'assets', 'out')]) {
+    const r = run(src, target);
+    assert.equal(r.status, 1, target);
+    assert.match(r.stderr, /target .*source/);
+  }
+  assert.equal(fs.readFileSync(path.join(src, 'SKILL.md'), 'utf8'), SKILL, 'the source is untouched');
+  assert.ok(!fs.existsSync(path.join(src, 'assets', 'out')));
+});
+
+// Plan 003: drift between Core and the installed copies is visible in one command.
+test('drift lists missing, changed and stale files of an installed playbook, and nothing after a reinstall', T, async () => {
+  const { drift } = await import('./install-skill.mjs');
+  const root = tmp(); const src = path.join(root, 'demo'); const target = tmp();
+  write(path.join(src, 'SKILL.md'), SKILL);
+  write(path.join(src, 'references', 'a.md'), 'a\n');
+  write(path.join(root, '_shared', 'run-contract.md'), 'c1\n');
+  assert.deepEqual(drift(src, target).missing, ['SKILL.md', 'references/a.md', 'shared/run-contract.md'], 'nothing installed yet');
+  run(src, target);
+  assert.deepEqual(drift(src, target), { missing: [], changed: [], stale: [] });
+  write(path.join(root, '_shared', 'run-contract.md'), 'c2\n');
+  write(path.join(target, 'shared', 'state.md'), 'old\n');
+  assert.deepEqual(drift(src, target), { missing: [], changed: ['shared/run-contract.md'], stale: ['shared/state.md'] });
+  const r = spawnSync(process.execPath, [SCRIPT, '--check', '--src', src, '--target', target], { encoding: 'utf8' });
+  assert.equal(r.status, 1, 'check exits 1 on drift');
+  assert.match(r.stdout, /changed: shared\/run-contract\.md/);
+  run(src, target);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--check', '--src', src, '--target', target], { encoding: 'utf8' }).status, 0);
 });
