@@ -310,3 +310,17 @@ test('CLI text names open runs, notes, problems and side effects', T, () => {
   assert.match(out.stdout, /note: gate G1 failed last/);
   assert.match(out.stdout, /p\/tickets\/x-1\/runs\/not-a-run:.*\n {2}problem: outside the contract/);
 });
+
+// Plan 012 (RUN-ART-02): a closed layout: 2 run holds every core file; a pre-contract run is not held to it.
+test('a closed layout run without a core file is a problem; an open one or a pre-contract one is not', T, () => {
+  const r = root();
+  const closed = makeRun(r, 'bug-resolution-r1', { state: STATE({ layout: 2 }) });
+  fs.writeFileSync(path.join(closed, 'intake.md'), 'x');
+  makeRun(r, 'bug-resolution-r2', { state: STATE({ run: 'r2', layout: 2, status: 'active', next: 'S3' }) });
+  makeRun(r, 'bug-resolution-r3', { state: STATE({ run: 'r3' }) });
+  const res = auditRuns(r);
+  const c = byRun(res, 'p/tickets/x-1/runs/bug-resolution-r1');
+  assert.ok(c.problems.some((p) => p === 'missing core files: report.md, final-message.md (RUN-ART-02)'), c.problems.join(' | '));
+  assert.deepEqual(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r2').problems, []);
+  assert.deepEqual(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r3').problems, []);
+});

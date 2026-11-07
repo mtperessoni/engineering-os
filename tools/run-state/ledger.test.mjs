@@ -544,3 +544,28 @@ test('validate skips the file check of an artifact line whose fields are already
   assert.equal(errs.length, 1, errs.join(' | '));
   assert.match(errs[0], /artifact: path/);
 });
+
+// Plan 012 (RUN-ART-01, -04, -05): a run whose state carries `layout: 2` is checked against the layout; one without is not.
+test('validateRun checks the layout of a layout: 2 run only', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE + 'layout: 2\n');
+  fs.writeFileSync(path.join(run, 'plan.md'), 'sheet');
+  append(run, 'gate', { id: 'G2', result: 'waiting', evidence: 'E-S15' });
+  const errs = validateRun(run).join('\n');
+  assert.match(errs, /plan\.md: not a core file or role entry/);
+  assert.match(errs, /gate G2 waits with no sheet/);
+  const legacy = runDir();
+  fs.writeFileSync(path.join(legacy, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(legacy, 'plan.md'), 'sheet');
+  append(legacy, 'gate', { id: 'G2', result: 'waiting', evidence: 'E-S15' });
+  assert.deepEqual(validateRun(legacy), []);
+});
+
+test('gate honesty knows the layout folders sheets/ and work/ (RUN-ART-12)', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE + 'layout: 2\n');
+  append(run, 'gate', { id: 'G2', result: 'pass', evidence: 'sheets/go-ahead.md and work/context-map.md, the answer lines' });
+  const errs = validateRun(run).join('\n');
+  assert.match(errs, /gate G2 passes citing sheets\/go-ahead\.md, which does not exist/);
+  assert.match(errs, /gate G2 passes citing work\/context-map\.md, which does not exist/);
+});
