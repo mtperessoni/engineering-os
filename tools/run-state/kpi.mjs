@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // kpi: one KPI row per run folder, from its state.yaml and ledger.jsonl only (plan 003 W1.3, §2 north-star table).
-//   node kpi.mjs --runs <Vault>/tickets [--out <file.jsonl>]   every run folder below (<project>/<subject>/runs/<run>), summary printed
+//   node kpi.mjs --runs <Vault>/projects [--out <file.jsonl>]   every run folder below (<project>/tickets/<subject>/runs/<run>), summary printed
 //   node kpi.mjs --run <run>                               one row as JSON
 // Tokens are not in the ledger; join them from the transcript usage (tools/baseline) by run folder when needed.
 import fs from 'node:fs';
@@ -72,7 +72,12 @@ function runFolders(root) {
   const out = [];
   const walk = (d, depth) => {
     if (fs.existsSync(path.join(d, 'state.yaml')) && fs.existsSync(path.join(d, 'ledger.jsonl'))) { out.push(d); return; }
-    if (depth > 3) return;
+    if (depth > 4) return; // <projects>/<project>/tickets/<subject>/runs/<run> is five levels down (plan 011)
+    // A project folder (project.yaml or tickets/) is walked into its tickets/ only: eval cases and archives are not runs.
+    if (fs.existsSync(path.join(d, 'project.yaml')) || fs.existsSync(path.join(d, 'tickets'))) {
+      if (fs.existsSync(path.join(d, 'tickets'))) walk(path.join(d, 'tickets'), depth + 1);
+      return;
+    }
     for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) walk(path.join(d, e.name), depth + 1);
   };
   walk(root, 0);

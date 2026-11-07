@@ -68,16 +68,30 @@ test('summarize gives medians and the first-gate reach rate; CLI writes jsonl an
   assert.match(r.stdout, /first-gate reach 50 %/);
 });
 
-test('the CLI finds runs in the tickets layout <tickets>/<project>/<subject>/runs/<run>, not in logs/', T, () => {
+test('the CLI finds runs in the project layout <projects>/<project>/tickets/<subject>/runs/<run>, not in logs/', T, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-kpi-')); made.push(root);
-  makeRun(path.join(root, 'a', 'x-1', 'runs'), 'bug-resolution-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
-  makeRun(path.join(root, 'a', 'x-1', 'runs'), 'ticket-tester-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
-  fs.mkdirSync(path.join(root, 'a', 'x-1', 'logs'));
-  fs.writeFileSync(path.join(root, 'a', 'x-1', 'logs', 'notes.yaml'), '# notes\n');
+  makeRun(path.join(root, 'a', 'tickets', 'x-1', 'runs'), 'bug-resolution-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  makeRun(path.join(root, 'a', 'tickets', 'x-1', 'runs'), 'ticket-tester-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  fs.mkdirSync(path.join(root, 'a', 'tickets', 'x-1', 'logs'));
+  fs.writeFileSync(path.join(root, 'a', 'tickets', 'x-1', 'logs', 'notes.yaml'), '# notes\n');
   const out = path.join(root, 'kpi.jsonl');
   const r = spawnSync(process.execPath, [SCRIPT, '--runs', root, '--out', out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.readFileSync(out, 'utf8').trim().split('\n').length, 2);
+});
+
+test('under a projects root only each project\'s tickets/ is walked: eval cases and archives are not runs (review M1)', T, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-kpi-')); made.push(root);
+  fs.mkdirSync(path.join(root, 'a'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'a', 'project.yaml'), 'id: a\n');
+  makeRun(path.join(root, 'a', 'tickets', 'x-1', 'runs'), 'bug-resolution-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  makeRun(path.join(root, 'a', 'evals', 'bug-resolution'), 'case-1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  makeRun(path.join(root, 'a', 'archive', 'e2e'), 'old-run', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  const out = path.join(root, 'kpi.jsonl');
+  const r = spawnSync(process.execPath, [SCRIPT, '--runs', root, '--out', out], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const rows = fs.readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l).run);
+  assert.deepEqual(rows, ['a/tickets/x-1/runs/bug-resolution-r1']);
 });
 
 test('a run that ended on an exit (closed or blocked, no human gate) counts as a valid stop, not as a miss (pilot grading)', T, () => {

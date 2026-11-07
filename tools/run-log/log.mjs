@@ -10,10 +10,10 @@
 //                                                                prints, never fails (SessionEnd digests, SessionStart
 //                                                                starts a detached catch-up)
 //   node log.mjs note --result ok|partial|fail [--subject S] [--project P] [--cwd D] [--left ..] [--wrong ..] [--lesson ..]
-// Output: <Vault>/tickets/<project>/<subject>/logs/<YYYY-MM-DD>-<session8>.yaml and logs/notes.yaml, beside the
-// subject's runs/ (plan 009). The Vault's .gitignore denies tickets/*/, so the logs stay machine-local until the owner
-// clears the project. Cursor and error log: <Vault>/local/run-log-*.
-// Every digest has one `summary:` line, so `grep -r "^summary:" --include=*.yaml <Vault>/tickets/<project>/*/logs` lists the runs, and
+// Output: <Vault>/projects/<project>/tickets/<subject>/logs/<YYYY-MM-DD>-<session8>.yaml and logs/notes.yaml, beside
+// the subject's runs/ (plans 009, 011). The Vault's .gitignore denies projects/*/tickets/, even for a cleared project, so
+// the logs stay machine-local. Cursor and error log: <Vault>/local/run-log-*.
+// Every digest has one `summary:` line, so `grep -r "^summary:" --include=*.yaml <Vault>/projects/<project>/tickets` lists the runs, and
 // `grep -r "" --include=notes.yaml` their outcomes; no report tool (the reader is the model or the owner).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -408,9 +408,10 @@ export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
 const git = (cwd, ...args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { return ''; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const safe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '').slice(0, 80) || '_'; // never `..`
-// Every subject's records sit in one folder, <Vault>/tickets/<project>/<subject>/ (plan 009): runs/ and logs/.
-const ticketsRoot = (vault) => path.join(vault, 'tickets');
-const logsDir = (vault, project, subject) => path.join(ticketsRoot(vault), safe(project), safe(subject), 'logs');
+// Every subject's records sit in one folder inside its project, <Vault>/projects/<project>/tickets/<subject>/
+// (plans 009 and 011): runs/ and logs/.
+const ticketsDir = (vault, project) => path.join(vault, 'projects', safe(project), 'tickets');
+const logsDir = (vault, project, subject) => path.join(ticketsDir(vault, project), safe(subject), 'logs');
 const rmdirIfEmpty = (d) => { try { if (fs.readdirSync(d).length === 0) fs.rmdirSync(d); } catch { /* gone or not empty */ } };
 
 function repoName(cwd) {
@@ -450,10 +451,11 @@ export function writeDigest(vault, d) {
   const s8 = String(d.session).slice(0, 8);
   const dir = logsDir(vault, d.project, d.subject);
   const file = path.join(dir, `${(d.started || new Date().toISOString()).slice(0, 10)}-${s8}.yaml`);
-  const root = ticketsRoot(vault);
+  const root = path.join(vault, 'projects');
   for (const p of isDir(root) ? fs.readdirSync(root) : []) {
-    for (const sub of isDir(path.join(root, p)) ? fs.readdirSync(path.join(root, p)) : []) {
-      const sd = path.join(root, p, sub, 'logs');
+    const td = ticketsDir(vault, p);
+    for (const sub of isDir(td) ? fs.readdirSync(td) : []) {
+      const sd = path.join(td, sub, 'logs');
       if (!isDir(sd)) continue;
       for (const f of fs.readdirSync(sd)) {
         const old = path.join(sd, f);

@@ -107,7 +107,7 @@ test('a rerun on the same sessions reproduces every figure; restricted output ca
   const s = sandbox();
   const opts = { vault: s.vault, core: s.core, claudeProjects: s.tr, claudeHome: s.home, until: Date.UTC(2026, 11, 1), n: 10, tickets: 10, resolveSkills: fakeSkills };
   const one = await run(opts);
-  const files = () => ['a', 'b', 'c'].map((id) => fs.readFileSync(path.join(s.vault, 'metrics', 'runs', id, 'baseline.jsonl'), 'utf8')).concat(fs.readFileSync(path.join(s.core, 'evals', 'baselines.md'), 'utf8'), fs.readFileSync(path.join(s.vault, 'metrics', 'runs', 'a', 'baseline.md'), 'utf8'));
+  const files = () => ['a', 'b', 'c'].map((id) => fs.readFileSync(path.join(s.vault, 'projects', id, 'metrics', 'runs', 'baseline.jsonl'), 'utf8')).concat(fs.readFileSync(path.join(s.core, 'evals', 'baselines.md'), 'utf8'), fs.readFileSync(path.join(s.vault, 'projects', 'a', 'metrics', 'runs', 'baseline.md'), 'utf8'));
   const first = files();
   const two = await run(opts);
   assert.deepEqual(files(), first);
@@ -118,7 +118,7 @@ test('a rerun on the same sessions reproduces every figure; restricted output ca
     const md = one.projects[id].md; assert.ok(md.includes(UNATTRIBUTED) && md.includes('measured total') && md.includes('chars/4'));
     for (const src of SOURCES) assert.ok(md.includes(SOURCE_LABEL[src]), src);
   }
-  const c = fs.readFileSync(path.join(s.vault, 'metrics', 'runs', 'c', 'baseline.jsonl'), 'utf8') + one.projects.c.md;
+  const c = fs.readFileSync(path.join(s.vault, 'projects', 'c', 'metrics', 'runs', 'baseline.jsonl'), 'utf8') + one.projects.c.md;
   assert.ok(!/sess-c|"session"|"paths"|"date"|C:\\|2026-10/.test(c), 'restricted project holds counts only');
   const agg = one.aggregate;
   assert.ok(!/sess-|alpha|beta|gamma|XY-/.test(agg), 'the Core aggregate names no project or case');

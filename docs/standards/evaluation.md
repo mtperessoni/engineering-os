@@ -8,7 +8,7 @@ All numbers are **starting values**, changed only through a C0 change to this st
 
 Neither `eos lint` nor `eos eval` exists yet. These are the checks they will run (rows of the one check table, [eval-types §1](evaluation/eval-types.md#1-static-checks-layer-1-eos-lint); runner slice 1.11). Today only item 6 runs, through the commit hooks (LC-06, LC-07); until then each item is checked at review:
 1. `eos-maturity` is one of the six levels below and `eos-origin` is set (LC-01).
-2. One result record per trial, appended to the Vault's `metrics/evals/` in the schema of [formats-and-runner §2](evaluation/formats-and-runner.md#2-result-records-append-only-jsonl); an infrastructure failure is `error` (`pass: null`), never `false`.
+2. One result record per trial, appended to the Vault's eval log (`projects/<id>/metrics/evals/`, or `metrics/evals/core/`) in the schema of [formats-and-runner §2](evaluation/formats-and-runner.md#2-result-records-append-only-jsonl); an infrastructure failure is `error` (`pass: null`), never `false`.
 3. Core `evals/` holds suite definitions and aggregate summaries only, with no project or case IDs.
 4. The runner applies the per-kind trial caps and budgets of [formats-and-runner §5](evaluation/formats-and-runner.md#5-cost-control) and refuses to start over budget.
 5. Gate cases always run 3 trials and pass only on pass^3, also inside a round whose other cases run 2 ([R2-D10](../decisions/ADR-0012-plan-decisions.md)).

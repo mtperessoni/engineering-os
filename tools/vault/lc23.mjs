@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { loadTerms, findHits, FailClosed } from '../lib/terms.mjs';
 import { parse } from '../lib/yaml-subset.mjs';
 
-// tickets/<id>/ holds each subject's runs and logs (plan 009); runs/<id>/ stays keyed so a leftover is still checked.
+// projects/<id>/ holds the project's tickets, metrics and archived memory (plan 011); the older roots tickets/<id>/,
+// runs/<id>/, archive/memory/<id>/ and metrics/<kind>/<id>/ stay keyed so a leftover is still checked.
 const KEYED = [/^projects\/([^/]+)\//, /^tickets\/([^/]+)\//, /^runs\/([^/]+)\//, /^archive\/memory\/([^/]+)\//, /^metrics\/(?!reports\/|history\/)[^/]+\/([^/]+)\//];
 const ALWAYS_LOCAL = [/^os-plan\//, /^local\//, /^inbox\//];
 const ALLOW_LINE = /^!\s*\/?(?:projects|tickets|runs|archive\/memory|metrics\/[^/]+)\/([^/*\s]+)\/?\s*$/;

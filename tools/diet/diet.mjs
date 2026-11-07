@@ -45,7 +45,7 @@ export async function gather(env, { n = 10 } = {}) {
     const wr = readJson(path.join(env.vault, 'projects', id, 'worktree-removal.json'), { rows: [], eligibleNames: [] });
     const rows = wr.rows.filter((r) => !r.error);
     worktrees[id] = { total: rows.length, eligible: rows.filter((r) => r.eligible).length, names: wr.eligibleNames || [], paths: rows.map((r) => r.path) };
-    memory[id] = readJson(path.join(env.vault, 'archive', 'memory', id, 'archive-manifest.json'), { summary: null }).summary;
+    memory[id] = readJson(path.join(env.vault, 'projects', id, 'archive', 'memory', 'archive-manifest.json'), { summary: null }).summary;
     samples[id] = await sampleFirstTurns(env.claudeProjects, groups[id], n, resolve);
   }
   const ages = {};
