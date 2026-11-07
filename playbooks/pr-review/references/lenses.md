@@ -1,35 +1,54 @@
 # Lens passes
 
-Read when: you start the lens passes of step 14 for the first time in a session, or the boundary pass of two paired PRs. Each pass asks a few questions of the change map and the code at the head; a question that finds something becomes a candidate (step 15) only when you can write its failure path: the input or state, and the wrong outcome it produces.
+Read when: you start the lens passes of step 14 for the first time in a session, or the boundary pass of two paired PRs.
 
-The order matters. Correctness and tests come first because a defect there is what the author most needs to hear; design comes last among the core passes because its findings rarely block. Run them in one context, so a pass can reuse what the earlier ones read.
+Each pass reads the change map and the code at the head. Something a pass notices becomes a candidate (step 15) only when you can write its failure path: the input or state, and the wrong outcome it produces.
+
+**Order.** Correctness and tests come first, because a defect there is what the author most needs to hear. Design comes last among the core passes, because its findings rarely block. Run all the passes in one context, so each pass can reuse what the earlier ones read.
 
 ## Core passes
 
-**Correctness.** Does the code deliver each acceptance criterion of the ticket (or, with no ticket, what the description promises)? On every changed path: empty, null and missing values; boundaries (first, last, zero, one, many); time zones, dates and locale; permissions, roles and feature flags; error paths and retries; the state before and after (what a caller sees halfway through). A criterion the diff does not touch is "unmet", not "not reviewed", unless another PR of the same ticket carries it: then "covered by sibling PR <n>" (step 12).
-
-**Tests.** Does each changed behaviour have a test that would fail if the change were reverted? Look for assertions that were loosened, tests skipped or deleted, and snapshots regenerated to get green ([R-TEST-03]); each is at least Medium, and High when it guards changed logic. A test pinned to the machine's time zone or locale, or depending on test order, is a finding when the diff adds it.
-
-**Security.** Secrets in code, config or fixtures (cite file and line, never the value); personal data written to logs, analytics or fixtures; input that reaches a query, a shell, a path or HTML without encoding; a missing authorization check on a new endpoint, resolver or route; data of another tenant or user reachable by changing an id; a new dependency (name it, and say whether it is maintained).
-
-**Performance.** Only with a plausible cost on a real path: a request or query inside a loop, an unbounded list or a missing page limit, work repeated on every render or every request, a new query without an index the data needs, a large payload sent where a field would do. "Could be faster" without a path that hurts is not a finding.
-
-**Design.** A helper that already exists in the codebase and was rewritten; a layer boundary crossed (UI calling the data layer, a domain module importing a framework detail); a public contract (API field, event, exported type) changed without its consumers; dead code or a flag left behind. These are Low, class `improvement`, and never block, unless they break a written convention of the project that you cite.
+What each pass must cover here, beyond a reviewer's usual checks:
+- **Correctness.** Check every acceptance criterion of the ticket, or with no ticket what the description promises, and give each one a state (step 12).
+  - A criterion the diff does not touch is `unmet`, not "not reviewed", unless another PR carries it. A sibling PR of the same ticket makes it `covered by sibling PR <n>`. The stacked dependency below the range makes it `delivered by dependency PR <n>`.
+  - A conflicting base whose branch-side resolution would revert base work is a candidate of this pass (step 9).
+- **Tests.** Each changed behaviour needs a test that would fail if the change were reverted.
+  - A loosened assertion, a test skipped or deleted, or a snapshot regenerated to get green ([R-TEST-03]) is at least Medium. It is High when it guards changed logic.
+  - A test the diff adds that depends on the machine's time zone, locale or test order is a finding.
+- **Security.** Cite a secret by file and line (and SHA for an earlier head), never by value.
+  - Read an earlier pushed head the host still serves when step 9 names one.
+  - A new dependency is named, with whether it is maintained.
+  - Every security observation outside the diff is listed as adjacent, beyond the cap of 3.
+- **Performance.** A finding needs a plausible cost on a real path. "Could be faster" with no path that hurts is not a finding.
+- **Design.** Rewritten helpers, crossed layers, contracts changed without their consumers, dead code or flags left behind.
+  - These are Low, class `improvement`, and never block.
+  - The exception is a break of a written convention of the project that you cite.
 
 ## Project lenses
 
-The project's lens file (`<Vault>/` + the `review.lenses` binding) lists lenses with the paths that trigger them and the questions they add (a front-end stack, a clinical or financial domain, a data pipeline). Apply every lens whose triggers match a changed path, after the core passes, and name the lenses applied on the sheet. With no lens file, the sheet says "core passes only" under Defaults taken.
+The project's lens file (`<Vault>/` + the `review.lenses` binding) lists lenses, the paths that trigger each, and the questions each adds.
+- Apply every lens whose triggers match a changed path, after the core passes.
+- Name the lenses applied on the sheet.
+- With no lens file, the sheet says "core passes only" under Defaults taken.
 
 ## Open pass
 
-One last pass with no checklist: how does this diff fail when it runs twice, arrives late, runs out of order, is called by a caller nobody checked, is deployed before its paired PR, or is rolled back after data was written in the new shape? This pass finds what the lenses miss because nobody wrote a lens for it.
+One last pass with no checklist. Ask how this diff fails when it:
+- runs twice, arrives late, or runs out of order;
+- is called by a caller nobody checked;
+- is deployed before its paired PR;
+- is rolled back after data was written in the new shape.
 
 ## Boundary pass (paired PRs only)
 
-When two PRs pair (the same ticket key, or one consumes what the other adds): for each field, endpoint or event that crosses between them, does the producer send what the consumer reads (name, type, nullability, error shape)? Which PR must merge first so nothing breaks in between? The answer goes in the "Depends on" line of both sheets.
+Two PRs pair when they share a ticket key, or one consumes what the other adds. For each field, endpoint or event that crosses between them:
+- Does the producer send what the consumer reads (name, type, nullability, error shape)?
+- Which PR must merge first?
+
+The answers go in the "Depends on" line of both sheets.
 
 ## Not a finding
 
-- Style and anything a linter enforces, unless a written convention of the project is cited; then Low and never blocking.
-- Unchanged code. A pre-existing defect next to the change is at most one of 3 "adjacent observations", never blocking.
-- A second finding with the same root cause: one finding per root cause, with every location listed in it.
+- **Style**, and anything a linter enforces, unless you cite a written convention of the project. Then it is Low and never blocks.
+- **Unchanged code.** A pre-existing defect next to the change is an adjacent observation. It never blocks, and at most 3 are listed, except security observations.
+- **A second finding with the same root cause.** Make it one finding per root cause, listing every location in it.

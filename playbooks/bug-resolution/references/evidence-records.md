@@ -1,31 +1,60 @@
-# The reproduction record (step 11)
+# Evidence records (steps 10, 17 and 20)
 
-Read when: step 11 writes `evidence/G1.7.md`. The AC matrix is in `shared/ac-verify.md` §4 and the render check in `shared/outward.md` §2; this file holds only the reproduction record.
+Read when: step 10 writes `evidence/G1.md`; again at step 17 (§3) and step 20 (§4). The AC matrix is `shared/ac-verify.md` §4 and the render check `shared/outward.md` §2; this file holds the records the gates of this playbook read.
 
-## `evidence/G1.7.md`
+## 1. `evidence/G1.md`
 
 ```markdown
-# G1.7 {ticket key or slug}
-- Method: {UI spec | backend test | offline route | static}; command as bound: {command}
-- Steps: {numbered, as run}
-- Environment: {entry of environment.md | default}, probe {pass at HH:MM | not run: why}
-- Build: {SHA or deployed version}
+# G1 {ticket key or slug}
+- Method: {e2e | e2e with interception | forced API failure | scripted call | resolver test | render diff}; earlier methods not run: {method: why | none}
+- Test: evidence/repro/{file}; in the tree at {repro dir}/{file}; command as bound: {command}
+- Forced condition: {none | what was forced, at which boundary}
+- Steps: {numbered, as the test runs them}
+- Environment: {local stack at the base | entry of environment.md | default}, probe {pass at HH:MM | not run: why}
+- Build: {base SHA or deployed version}
 - Identity: {env-var name}; role {role}; tenant {id or default}; flags {name: state}
 - Inputs that were defaults: {each, and how it was confirmed | none}
-- Result: {k}/{N} runs show the symptom
-- Observation: {screenshot or log path in the repro folder}
+- Result: {k}/{N} runs red
+- Failing assertion: expected {value}, actual {value}; matches the ticket's actual: {yes | no: what differs}
 - Excerpt (at most 5 lines, redacted per contract §4a: method, path pattern, status, body shape):
   {lines}
-- Supports: {candidate IDs}; refutes: {candidate IDs}
-- Status: reproduced | not reproduced ({methods tried, limits}) | not run ({reason})
+- Status: red | not reproduced ({methods tried, limits}) | not run ({reason per method})
 ```
 
-Every field is filled; a field that does not apply says why ("Build: not run, no environment"). An empty field fails G1.7.
+Every field is filled; a field that does not apply says why ("Build: not run, environment down"). An empty field fails G1. `red` requires the failing assertion to match the ticket's actual value; a red for another reason is a broken test (`reproduction.md` §4), not a status.
 
-## The ledger line
+## 2. The ledger line
 
 Pass the JSON as a file, which keeps shell quoting out of the way:
-`node "$EOS_CORE/tools/run-state/ledger.mjs" append <run> evidence @<run>/evidence/E-G1.7.json`
-with `{"id": "E-G1.7", "claim": "symptom reproduced 3/3 at <sha12>", "status": "confirmed", "artifact": "evidence/G1.7.md", "kind": "reproduction"}`.
+`node "$EOS_CORE/tools/run-state/ledger.mjs" append <run> evidence @<run>/evidence/E-G1.json`
+with `{"id": "E-G1", "claim": "repro red 3/3 at <sha12>: expected 4 servings, got 1", "status": "confirmed", "artifact": "evidence/G1.md", "kind": "reproduction"}`.
 
-Status by record: `reproduced` is `confirmed`; `not reproduced` and `not run` are `unverified`, with the reason in the claim. Write the record before the gate line: a gate that cites a missing file fails `validate` (contract §5).
+Status by record: `red` is `confirmed` (with a forced condition, the claim names it); `not reproduced` and `not run` are `unverified`, with the reason in the claim. Write the record before the gate line: a gate that cites a missing file fails `validate` (contract §5).
+
+## 3. `evidence/E-S17.md`: the regression test
+
+```markdown
+# E-S17 {repository}
+- Promoted: evidence/repro/{file} -> {tracked path} ({unchanged | form changed: how})
+- Red at the base {sha12}: {E-G1 holds, test unchanged | rerun: k/N red, failing assertion as E-G1}
+- Green at HEAD {sha12}: {N}/{N}, command {command}, output {file}
+```
+
+One `evidence` line, `kind: check`. A promoted test that no longer fails at the base for the E-G1 reason is not a regression test; the step reopens the go-ahead.
+
+## 4. `evidence/final.md`: the final verification
+
+```markdown
+# Final verification at {repo}@{sha12}[, {repo}@{sha12}]
+Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: G4 fails}
+| Check | Command | Result | Output | vs baseline |
+|---|---|---|---|---|
+| Regression test | {command} | {N}/{N} green | {file} | n/a |
+| Related tests | {command} | {pass/fail counts} | {file} | {all failures in baseline | new: IDs} |
+| Lint, type check, build | {command} | {result} | {file} | {...} |
+| e2e of touched flows | {command; specs} | {result} | {file} | {...} |
+| Full suite | {command} | {counts} | {file} | {...} |
+| AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
+```
+
+A check that did not run says `not run: <reason>` in Result and is listed on the ship sheet; G4 passes only when nothing is red and every `not run` is a default the sheet shows.

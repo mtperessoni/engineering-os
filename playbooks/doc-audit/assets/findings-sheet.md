@@ -4,10 +4,12 @@ Run: {run folder name}. Written in English; the owner gets a short summary in th
 
 ## Facts
 
-- Scope: {paths} ({n} documents). Out of scope: {paths and why}.
-- Mechanical pass: {n} files, {errors} error, {warns} warn, {infos} info; term check {ran | skipped | failed closed}. E-P1, `evidence/p1.jsonl`.
-- Triage: {true} true, {false positives} false positive, {intended} intended.
-- Judgment pass: {n} documents read ({n} with findings, {n} clean). E-P2, `evidence/judgment.jsonl`.
+Every line ends with its label (contract §7).
+
+- Scope: {paths} ({n} documents). Out of scope: {paths and why}. (confirmed, E-S0)
+- Mechanical pass: {n} files, {errors} error, {warns} warn, {infos} info; term check {ran | skipped | failed closed}{; working-tree term check over {n} changed files: {no hit | {n} files}}. (confirmed, E-P1, `evidence/p1.jsonl`)
+- Triage: {true} true, {false positives} false positive, {intended} intended. ({confirmed | probable}, E-P1)
+- Judgment pass: {n} documents read ({n} with findings, {n} clean). (confirmed, E-P2, `evidence/judgment.jsonl`)
 - Defaults taken: {each default and each deviation from the playbook, one per line, or "none"}.
 
 ## Per document

@@ -5,9 +5,9 @@ description: >-
 compatibility: "Needs a shell, git and Node; works offline; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.1.0"
+  eos-version: "0.4.0"
   eos-maturity: "draft"
-  eos-origin: "Docs and skill-bundle audits of Core, 2026-11-06 (plan 002): 78 documents read by hand, 12 cross-cutting findings (copied facts, stale conditionals, unreachable records, IDs Core cannot resolve), 20 of 22 mechanical checks without a tool, and pointers and read-when lines checked only by reading."
+  eos-origin: "Docs and skill-bundle audits of Core, 2026-11-06 (plan 002): 78 documents read by hand, 12 cross-cutting findings (copied facts, stale conditionals, unreachable records, IDs Core cannot resolve), 20 of 22 mechanical checks without a tool, and pointers and read-when lines checked only by reading. v0.4: labelled facts on the sheet, process-only pass."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: ""
@@ -65,7 +65,7 @@ A script cannot tell whether a process says who decides, whether a status is tru
 The owner decides every change, and usually answers in one pass, so the sheet must stand alone: each item says what is wrong, where, what the fix is and what it touches.
 
 9. **Group findings into items**: one item per fix, not per finding (24 links to one moved file are one item). Order: High, then Medium, then Low, as the checklist's priority table defines them. For each item: the findings with their evidence, the proposed smallest fix ([R-DEL-03]) worded so it could be applied as written, the files it touches, its estimate, and its class: a change to a rule or standard shows today vs proposed ([R-DEL-06]); a safety net (guardrails, alarms, rollback switches, tenant configuration) names [R-SAFE-01]. Read `references/fix-patterns.md` before proposing the first fix: it holds the usual smallest fix per check.
-10. **Write the sheet.** Fill `assets/findings-sheet.md` into `findings-sheet.md`; `references/example-findings-sheet.md` shows a filled one, read it before the first sheet of a session. It carries the per-document table with scores, the items, "mechanical only", Not checked, and Defaults taken, and ends with numbered choices (contract §7). Print it, summarise it to the owner in the owner's language in two or three lines, set `status: waiting-human` and `next: P4`, and stop.
+10. **Write the sheet.** Fill `assets/findings-sheet.md` into `findings-sheet.md`; `references/example-findings-sheet.md` shows a filled one, read it before the first sheet of a session. It carries the per-document table with scores, the items, "mechanical only", Not checked, and Defaults taken, and ends with numbered choices (contract §7). Every Facts line and every item's findings line ends with its label (contract §7, Labels): a checker finding is `confirmed` with E-P1, a reading is `probable` until the quoted line is checked. Print it, summarise it to the owner in the owner's language in two or three lines, set `status: waiting-human` and `next: P4`, and stop.
     `G3.1 · human · pass: the owner answered the items, each A, B, C or D · on fail: an unanswered item stays open, is never fixed and goes to the report · record: E-G3.1, the answer lines`
 
 ## P4 Fixes, answered items only

@@ -1,15 +1,15 @@
 # Replies: {PR id} {one-line title}
 
-Facts
-- New commits: {repository: SHA, subject} (local, not pushed) | none ({replies-only route | no fix approved}). Branch {head} on destination {pr_base} ({binding | default}).
-- PR state re-read at {time}: {open | other}. Branch check (`shared/outward.md` §4): remote head still {anchor}: {yes | no, moved to {SHA}}; local log holds only this run's commits: {yes | no}.
-- Tests: related checks {result vs baseline}; fix-defect tests {red at anchor, green at HEAD: names}; fix-change checks {result}; e2e {spec: 3/3 | flaky | none found | skipped by 7C}; full suite vs baseline {result}. review: {N}/5. Open findings: {none | list with severity}.
-- Render check: {pass | fail: what}, {evidence ID}.
-- New since triage: {thread ids marked new | none}. {A new fix is not here: it went back to the feedback sheet as item {n}.}
-- Blocked (`X-DEP`): {item, what is missing, its body file | none}.
-- Tracker: this playbook drafts no ticket comment.
-- Time: planned {min}, spent {min}.
-- Not done: {out-of-scope threads, each with an estimate and where it goes}.
+Facts (every line ends with its label, contract §7)
+- New commits: {repository: SHA, subject} (local, not pushed) | none ({replies-only route | no fix approved}). Branch {head} on destination {pr_base} ({binding | default}). (confirmed, E-S2.2)
+- PR state re-read at {time}: {open | other}. Branch check (`shared/outward.md` §4): remote head still {anchor}: {yes | no, moved to {SHA}}; local log holds only this run's commits{ and the local commits kept by item 6}: {yes | no}. (confirmed, E-S3.1)
+- Tests: related checks {result vs baseline}; fix-defect and fixed-local tests {red at anchor, green at HEAD: names}; fix-change checks {result}; e2e {spec: 3/3 | flaky | none found | skipped by 7C}; full suite vs baseline {result}. review: {N}/5. Open findings: {none | list with severity}. ({confirmed | probable}, E-G2.1)
+- Render check: {pass | fail: what}. (confirmed, {evidence ID})
+- New since triage: {thread ids marked new | none}. {A new fix is not here: it went back to the feedback sheet as item {n}.} (confirmed, E-S3.1)
+- Blocked (`X-DEP`): {item, what is missing, its body file | none}. ({confirmed | probable}, {evidence ID})
+- Time: planned {min}, spent {min}. (confirmed, {evidence ID of the budget check, contract §6})
+
+Not done (no fact, no answer needed): {out-of-scope threads, each with an estimate and where it goes}. This playbook drafts no ticket comment.
 
 Drafts (English, each claim worded by its status; each body is its file under `ship/`, shown here in full)
 - {thread id} · {file:line} · fixed in {SHA}: {what changed, one or two sentences}. Test: {name}. Evidence: {path}. (`ship/reply-{thread id}.md`; posted only once {SHA} is on the remote)

@@ -1,6 +1,20 @@
 # Example: a filled review sheet
 
-Read when: you write the first review sheet of a session (step 18). The project is fictional: a small storefront whose web repository has the key `web`, bound to GitHub with `pr_base: main`, a tracker with keys like `SHOP-n`, and no lens file. The owner typed: "review the PR 41 of web, approve if it's fine". Two findings stand after refutation; one candidate was dropped. Note what makes it good: every fact says where it came from, each criterion has a state, each finding has a failure path a teammate can reproduce, the drafted comments are short and kind, the stated condition is quoted and checked rather than obeyed, and the owner can answer every item by number. A merged PR would show `Route: post-merge`, no verdict body, item 3 "Not offered: post-merge", and the follow-ups under item 5.
+Read when: you write the first review sheet of a session (step 18).
+
+The project is fictional: a small storefront. Its web repository has the key `web`, is bound to GitHub with `pr_base: main`, and has no lens file. The tracker uses keys like `SHOP-n`. PR web#41 is stacked on web#40, which adds the coupon model. The owner typed: "review the PR 41 of web, approve if it's fine".
+
+After refutation, two findings stand: one is new, and one High is already raised in an open thread. One candidate was dropped.
+
+What makes it good:
+- **Labels.** Every fact ends with its label and record, and each criterion cites the line or record that shows it.
+- **Open threads.** The High an open thread already raises is counted for the verdict and cited, not drafted again.
+- **Base drift.** Plain drift is a fact plus an update choice, not a finding.
+- **Findings.** Each finding has a failure path a teammate can reproduce.
+- **The stated condition** is quoted and checked rather than obeyed.
+- **Every item can be answered by number.**
+
+A merged PR would differ in four places: `Route: post-merge`, no verdict body, item 3 "Not offered: post-merge", and the follow-ups under item 6.
 
 ---
 
@@ -8,53 +22,67 @@ Read when: you write the first review sheet of a session (step 18). The project 
 
 Run: 2026-11-06-pr-review-pr-web-41-r1. review: 1/5. Route: first. Written in English; the owner gets a short summary in the owner's language.
 
-Facts (no answer needed)
-- PR: web, feat/SHOP-212-coupons into main, state open, merge base 4b7d10e9c2aa, head 9c41e07ab2d3. Head moved since the previous round: first round.
-- Range reviewed: merge base...head.
-- Ticket: SHOP-212: AC-1 a valid code lowers the total: met. AC-2 an expired code shows an error: met. AC-3 one code per cart: unmet (F1). AC-4 codes in the order summary e-mail: covered by sibling PR web#43 (probable, named in the ticket).
-- Diff: 7 files, +212/-18, counted from evidence/numstat.txt; integrity check pass (7 headers, 7 numstat lines). Lenses applied: core passes only. Round result: ok.
-- Existing review state: open threads 1, cited, not redrafted: 88123 (button label): still open; approvals none; your state: unknown, default "none" (probable); build: pass (3 checks).
-- Depends on: none. Boundary: not paired.
-- Safety nets touched: none.
-- Run versus read: F1 depends on timing, so the related tests ran at the head in a detached worktree: 14 pass, none failed, so no merge-base run; typecheck of the 3 touched files, clean / the CouponForm component and the price formatter were only read. Check warnings: none. Not reviewed: nothing.
-- Bindings: pr_host github, pr_base main, tracker bound, review default, test_cmd bound.
-- Defaults taken and deviations: review lenses none, so core passes only; the host could not tell who you are, so your review state is taken as none.
-- Findings: Critical 0, High 1, Medium 1, Low 0; adjacent 0; dropped after refutation 1 (by the fresh refuter 1).
-- Verdict proposal: request changes, because F1 breaks AC-3 and lets a total drop below cost. It is advice and posts nothing.
-- Stated condition: "approve if it's fine". It does not hold: a High stands. It pre-fills the choices below; it does not answer them.
-- Render check: pass, E-G3.1-render (evidence/render-check.txt).
+Facts (no answer needed; every line ends with its label, contract §7)
+- PR: web, feat/SHOP-212-coupons into main, state open, merge base 4b7d10e9c2aa, head 9c41e07ab2d3. Head moved since the previous round: first round. Head compared with the newest existing review: unchanged. (confirmed, E-P1.9)
+- Range reviewed: from dependency head 51ad0c3e9b17, stacked on web#40 (open). (confirmed, E-P1.9)
+- Base: 12 commits behind main (e02f4a7c1d58); host merge state clean; merge-tree clean. (confirmed, E-P1.9-2, evidence/drift.txt)
+- Ticket: SHOP-212:
+  - AC-1 (a valid code lowers the total): met at `src/cart/coupons.ts:41` (confirmed, E-P1.11-1).
+  - AC-2 (an expired code shows an error): met at `src/cart/coupons.ts:63` (probable, read only).
+  - AC-3 (one code per cart): unmet, F1 (probable, E-F1).
+  - AC-4 (codes in the order summary e-mail): covered by sibling PR web#43 (probable, named in the ticket, E-P1.12).
+  - AC-5 (a coupon has an end date): delivered by dependency PR web#40 at `src/cart/coupon.model.ts:12` of its head 51ad0c3e9b17 (confirmed, E-P1.12).
+- Diff: 7 files, +212/-18, counted from evidence/numstat.txt; integrity check pass (7 headers, 7 numstat lines). Lenses applied: core passes only. Round result: ok. (confirmed, E-P1.10)
+- Existing review state: open threads 2, cited, not redrafted: 88123 (button label): still open; 88130 (total below cost on a negative price): still open. Critical or High raised in an open thread and counted for the verdict: F2 (88130). Approvals: none. Your state: unknown, default "none" (probable, the host returned 403 for the user read, E-P1.8). Build: pass (3 checks) (confirmed, E-P1.8).
+- Depends on: web#40 merges first, because AC-5's end date lives there. Boundary: not paired. (confirmed, E-P1.8)
+- Outside the project: none.
+- Safety nets touched: none. (confirmed, E-P2.13)
+- Run versus read:
+  - Run: F1 depends on timing, so the related tests ran at the head in a detached worktree: 14 pass, none failed, so there was no merge-base run (confirmed, E-P1.11-1). Typecheck of the 3 touched files: clean (confirmed, E-P1.11-2).
+  - Only read: the CouponForm component and the price formatter.
+  - Check warnings: none. Not reviewed: nothing.
+- Bindings: pr_host github, pr_base main, tracker bound, review default, test_cmd bound. (confirmed, E-S0.3)
+- Defaults taken and deviations:
+  - The review lenses are none, so the review ran the core passes only.
+  - The host could not tell who you are, so your review state is taken as none.
+- Findings: Critical 0, High 2, Medium 0, Low 0; adjacent 0 (security 0); dropped after refutation 1 (by the fresh refuter 1). (confirmed, ledger evidence lines)
+- Verdict proposal: request changes, because F1 breaks AC-3 and F2 (open thread 88130) lets a total drop below cost. It is advice and posts nothing.
+- Stated condition: "approve if it's fine". It does not hold: two Highs stand. It pre-fills the choices below; it does not answer them.
+- Render check: pass. (confirmed, E-G3.1-render, evidence/render-check.txt)
 
 Findings (ranked; full records are the ledger's evidence lines)
-- F1 High probable by fresh `src/cart/coupons.ts:48`: a re-submitted coupon is applied a second time to the same cart. Failure path: tap Apply twice before the first response returns -> two discount lines, total below cost. Suggest: return early when the cart already holds this code, and a test that applies the same code twice.
-- F2 Medium confirmed by self `src/cart/coupons.ts:63`: the expired-code branch has no test; reverting it leaves the suite green (ran it). Suggest: one test with a code whose end date is yesterday.
+- F1 High probable by fresh `src/cart/coupons.ts:48`: a re-submitted coupon is applied a second time to the same cart. Failure path: tap Apply twice before the first response returns -> two discount lines, total below cost. Suggest: return early when the cart already holds this code, and add a test that applies the same code twice.
+- F2 High confirmed by self `src/cart/total.ts:22`, raised in open thread 88130: cited, not drafted: a negative unit price passes validation. Failure path: an item priced -5 -> the total is lowered by the line instead of rejected (test ran, E-F2). Suggest: as the thread asks.
 
-Adjacent observations (unchanged lines, at most 3, never blocking)
+Adjacent observations (unchanged lines or earlier heads, never blocking; at most 3, plus every security observation)
 - none
 
 Dropped after refutation
-- F3: the total could go negative, refuted by fresh: `src/cart/total.ts:30` clamps it at zero.
+- F3: the total could go negative, refuted by fresh: `src/cart/total.ts:30` clamps it at zero. (confirmed, E-F3)
 
 Questions (at most 3)
 - none
 
 Drafted bodies (English; each rendered to ship/ and passed the render check)
 - C1 inline `src/cart/coupons.ts:48` (ship/C1.md): If Apply is tapped twice before the first response comes back, this pushes the same code a second time and the cart gets two discount lines (AC-3 asks for one code per cart). Could we return early when `cart.coupons` already has this code? A test that applies the same code twice would lock it in.
-- C2 inline `src/cart/coupons.ts:63` (ship/C2.md): This expired-code branch has no test; I reverted it locally and the suite stayed green. One test with a code that ended yesterday would cover it.
-- Summary (ship/summary.md): Thanks, the flow reads well and AC-1 and AC-2 work as described. Two things before this goes in: the double-apply on a fast double tap (inline on coupons.ts:48) and a test for expired codes (inline on coupons.ts:63). The button label point is already in the open thread.
-- Verdict body (ship/verdict.md): Requesting changes for the double-apply on coupons.ts:48 (AC-3); details inline. Happy to re-review once it is in.
+- Summary (ship/summary.md):
+  - Thanks, the flow reads well, and AC-1 and AC-2 work as described.
+  - Two things before this goes in. The first is the double-apply on a fast double tap (inline on coupons.ts:48). The second is the negative price, which is already in thread 88130. The button label point is in its open thread too.
+  - The branch is 12 commits behind main; could you update it before merge?
+- Verdict body (ship/verdict.md): Requesting changes for the double-apply on coupons.ts:48 (AC-3) and the negative price in thread 88130; details inline. Happy to re-review once they are in.
 - Ticket comment (ship/ticket-comment.md): none: nothing the ticket needs.
 
 Choices (A yes, B yes with your edits, C no; recommended answer marked, with one line of why; a pre-filled item shows "A (condition)")
 1.1 Post inline comment C1 as drafted. Recommended: A, because it is the High that blocks AC-3.
-1.2 Post inline comment C2 as drafted. Recommended: A, because a missing test is cheap to add now.
-1.* Group line: 1.1 to 1.2 A as drafted.
-2. Post the summary comment as drafted. Recommended: A, because it ties the two inline comments together.
-3. Submit the verdict: request changes, with ship/verdict.md. Recommended: A, because F1 stands after the fresh refuter. Your condition "approve if it's fine" pre-fills C for an approval.
+1.* Group line: 1.1 A as drafted.
+2. Post the summary comment as drafted. Recommended: A, because it ties the inline comment to the open thread.
+3. Submit the verdict: request changes, with ship/verdict.md. Recommended: A, because F1 and F2 stand. Your condition "approve if it's fine" pre-fills C for an approval.
 4. Not offered: nothing the ticket needs.
-5. Next (not outward): 1 review again when the author pushes, 2 close the run after posting. Recommended: 1.
+5. Ask the author to update the branch from main before merge: A keep the update line in the summary, C drop it. Recommended: A, because 12 commits of drift is cheap to fix now.
+6. Next (not outward): 1 review again when the author pushes, 2 close the run after posting. Recommended: 1.
 
-Answer like "1.* A 2A 3A 5.1". A B re-renders that body, shows it again and waits for a new yes; a C is not posted and goes to the report's Not done; an unanswered item blocks only itself. Nothing outward runs before your answer to each item; a stated condition only pre-fills it.
+Answer like "1.* A 2A 3A 5A 6.1". A B re-renders that body, shows it again and waits for a new yes. A C is not posted and goes to the report's Not done. An unanswered item blocks only itself. Nothing outward runs before your answer to each item; a stated condition only pre-fills it.
 
 ---
 
-The summary to the owner, in the owner's language (here Portuguese): "PR 41 do web: 1 High (cupom aplicado duas vezes num toque duplo) e 1 Medium (sem teste para cupom expirado). Proponho request changes; sua condição 'aprova se estiver ok' não se cumpre. Nada foi postado. Responda: 1.* A 2A 3A 5.1 (recomendado)."
+The summary to the owner, in the owner's language (here Portuguese): "PR 41 do web: 2 High (cupom aplicado duas vezes num toque duplo; preço negativo, já na thread 88130). Proponho request changes; sua condição 'aprova se estiver ok' não se cumpre. Nada foi postado. Responda: 1.* A 2A 3A 5A 6.1 (recomendado)."

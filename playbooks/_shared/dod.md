@@ -19,7 +19,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 |---|---|
 | H-1 | Everything this run started is stopped or removed: processes, containers, worktrees, temporary files ([R-OPS-01], [R-DOCK-01]). What stays is listed in the report with why. |
 | H-2 | Every outward action had the owner's answer in the session that took it ([R-OUT-01]): each `side_effect` line of an outward action (push, PR, comment, reply, resolve, re-request, description, upload, verdict) has an `answer` line for its item; a commit cites the go-ahead answer. |
-| H-3 | Every claim in the report cites an evidence ID and says `confirmed` or `probable` ([R-EVID-01]). |
+| H-3 | Every fact line of the report and the final message carries its label (run-contract §7, Labels). |
 | H-4 | Every check whose result feeds a claim ran at the commit the report names; evidence older than a later commit that touched its files was rerun. |
 | H-5 | `state.yaml` `next:` is G-LEARN: the run will be closed with its final status and `next: END` at the close step (§5), where `validate` checks it. |
 
@@ -39,7 +39,7 @@ The gate passes only when `report.md` exists (run-contract §5, Honesty): write 
 Written in English by the session that runs the playbook. A playbook's own closing template, when it has one, fills these sections; without one, use them as headings:
 - **Outcome**: `done`, `partial` or `abandoned`, and one sentence on what the owner has now.
 - **DoD**: the table of §2.
-- **Claims**: each with its label and evidence ID. Every `probable` claim says what would confirm it.
+- **Claims**: each labelled as run-contract §7 says.
 - **Defaults taken and deviations** (run-contract §7).
 - **Side effects**: each outward action with its host id; "none" when there were none.
 - **Not done**: each item with where it goes (Next, a new delivery, a handoff).

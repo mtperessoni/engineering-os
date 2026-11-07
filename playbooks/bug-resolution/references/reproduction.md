@@ -1,46 +1,60 @@
-# Reproduction (steps 10 and 18)
+# Reproduction (steps 9 and 20)
 
-Read when: step 10 starts, and again at step 18 for the rerun (§6). The goal is one repeatable method that shows the ticket's symptom at a recorded build and environment, and that reruns unchanged against the fix.
+Read when: step 9 starts, and again at step 20 for the rerun (§6). The goal is one test that shows the ticket's symptom at the base, runs exactly as the team's own command runs it, and becomes the regression test the fix turns green. Where the test lives before and after the go-ahead is contract §2b; this file holds how to choose and judge it.
 
 ## 1. Where it runs
 
-- In a detached tree at `origin/<pr_base>` made through the `workspace` binding (contract §2a), never in the owner's main checkout or another subject's tree. Make it only when the method runs code; a pure read needs no tree.
-- Against the deployed test environment `environment.md` names, or a local build at the base when the map has none. Production only read-only and only where the map allows it.
-- A server or browser started for the reproduction gets a `process` ledger line and is stopped by its PID or task id when the step ends ([R-OPS-01]). When the session forbids starting servers or writing environment data (a dry run, an analysis-only request that would need data writes, the owner said so), the live method is `not run`: take the offline route (§4) and record the reason.
+- In a detached tree at `origin/<pr_base>` (contract §2a), never in the owner's main checkout or another subject's tree.
+- In the bound `repro` folder of that repository, run with the bound command (`repro.cmd`, else the runner of `e2e` or `test_cmd`). Without a `repro` binding: inside the repository's own test roots, next to the code it exercises. Never with ad-hoc roots or a config pointing into `<run>`: a test that runs differently from the team's command proves nothing about the team's setup, and a runner started outside the repository often cannot resolve its modules.
+- Check `git check-ignore -q <test>`. In a tracked folder the test stays untracked and is never added before the go-ahead.
+- Against the local stack started from the detached tree, or the deployed test environment `environment.md` names. Production only read-only and only where the map allows it.
+- Every server or browser started gets a `process` ledger line and is stopped by its PID or task id when the step ends ([R-OPS-01]).
 
-## 2. Method by symptom
+## 2. Choosing the method
 
-- **UI symptom**: an end-to-end browser spec, with the harness of `<Vault>/` + `repro.template` when bound, else the repository's own end-to-end setup.
-- **Backend-only symptom**: a test at the service entry point with recorded responses, offline ([R-TEST-01]); step 16 can turn it into the failing test.
-- **Symptom that crosses layers** (data missing on screen, wrong value shown): first find the layer that changes the data. An offline test of the in-between layer fed the shape the ticket or a capture shows (pass-through or not) is often the cheapest discriminating check.
-- **Intermittent**: up to 5 runs; record k/N. Below 1 of 5, call it not reproduced.
-- **Authorization defect**: by default an offline test of the permission resolver with an identity that lacks the permission. A live probe with two identities runs only where the environment map enables it.
-- **Visual regression after a known change**: render the same screen at the change's parent and at the change, each in its own detached tree. Without a runnable environment, compare the style and markup diff statically; the result is `probable`.
+Take the first row that fits. When its method cannot run here, take the next method of the O1 order (e2e, then a forced API failure, then a scripted call), and say on the record why each earlier one did not run.
 
-## 3. Run the spec as bound
+| Symptom | Method | What the test asserts |
+|---|---|---|
+| Visible in the UI, and the stack can run with the data the symptom needs | **e2e**: the reporter's steps in the browser runner | the expected behaviour on screen |
+| Visible in the UI, but the live data cannot be reached (no login, environment down, data writes not allowed) | **e2e with interception**: the runner serves the response the ticket or a capture shows | the expected behaviour on screen, given that response |
+| An API error or a failure path handled wrong (5xx, timeout, malformed or empty body) | **forced API failure**, by stack (§3) | the expected handling (an error state, a retry, a status code) |
+| An API that answers wrong (status, body, side effect) | **scripted call** against the running API with a bound identity, or a test at the service entry point | the expected status and body |
+| Crosses layers, owner of the change unknown | **e2e at the outermost layer** that shows it, with the network traffic captured | the expected behaviour; the capture feeds P2 |
+| Authorization (one role sees or does too much) | a test of the permission resolver with an identity that lacks the permission; a live probe with two identities only where the environment map enables it | the denial |
+| Visual regression after a known change | the same screen rendered at the change's parent and at the change, each in its own detached tree | parity with the parent or the linked frame |
+| Intermittent | any of the above, up to 5 runs | as above; record k/N, below 1 of 5 it is not reproduced |
 
-A spec that runs differently from the bound command proves nothing about the team's setup, and a runner started from outside the repository often cannot resolve the repository's modules at all.
-- Put the spec where the bound command finds it: the `repro.dir` of that repository, else inside the repository's own test roots (next to the code it exercises), in the detached tree. Run it with the bound command (`repro`'s, else `test_cmd`), never with ad-hoc roots or a config pointing into `<run>`.
-- The spec must not end up tracked by accident: check `git check-ignore -q <spec>`. When the folder is tracked, the spec stays an untracked file that is never committed before the go-ahead; its fate is go-ahead item 6 (team suite in this change, or out of the repository).
-- Copy the spec and its output to `evidence/repro/`, then remove the untracked copy from the tree when the step ends (the detached tree is removed at Finish anyway).
+## 3. Forcing an API failure
 
-## 4. Offline route
+Force the failure at the boundary the defect sits behind, with what the repository already has; the app's own code stays untouched, because a change to it before the go-ahead is a tracked edit and would also make the test prove the injection instead of the defect.
 
-When the `repro` binding is browser-only (an e2e harness) and the live method cannot run here (no login, no environment, data writes not allowed, a dry run):
-- Reproduce the observable part offline: the layer the symptom passes through, fed the request or response shape from the ticket or a capture, run with that repository's `test_cmd` as §3 says.
-- Label it honestly: it shows how one layer behaves, not that the user-visible symptom appeared. G1.7 records `not run` for the live method with the reason, and the offline result becomes a diagnosis check (`E-S12-<n>`), not the reproduction.
-- The go-ahead or handoff sheet offers the live reproduction as a choice, with what it needs (a login by env-var name, test data, the environment back).
+| Stack | How the failure is forced |
+|---|---|
+| A browser runner is bound or present | route interception in the spec, answering with the status and body shape of the report |
+| No browser runner; the client code is testable | the repository's existing HTTP mock or fetch stub, in a test of the component, hook or service that consumes the response |
+| Server side | the repository's own fault switch (an env flag the app reads, a fake of the downstream in its integration tests), or a scripted call that triggers the failing path |
+| Only a deployed API is reachable | a scripted call with the identity from an env var; no data writes unless the environment map allows them |
+
+The record states the forced condition ("given `GET /loans` answers 500"). The reproduction is `confirmed` for "given that condition, the symptom shows"; that the real system produces the condition stays `probable` until a capture of this run shows it.
+
+## 4. Red for the reported reason
+
+- **A reproduction**: the test fails on the assertion of the expected behaviour, and the actual value matches what the ticket reports (the wrong count, the missing element, the wrong status).
+- **A broken test**, never a reproduction: a failure on a selector, a login, a timeout before the symptom's step, a compile or import error, or an unrelated 5xx. Fix the test and rerun once.
+- **Green at the base**: the symptom did not appear. Go to §5 before calling it not reproduced.
+- When the symptom cannot run here at all, the test is still written to the last method tried, its form complete, so that "unblock" on the reproduction sheet only has to run it. Record `not run` with the reason of each method.
 
 ## 5. Before saying "not reproduced"
 
-Every input that was a default (identity, role, tenant, flag state, build) is confirmed from the ticket, the map or the owner's earlier answers, and the method is rerun once with the confirmed values. A guessed role that hides the defect is the commonest false "cannot reproduce". Still not reproduced after two methods with a healthy environment: record `not reproduced` with the methods and the limits.
+Every input that was a default (identity, role, tenant, flag state, build, data) is confirmed from the ticket, the map or the owner's earlier answers, and the test is rerun once with the confirmed values. A guessed role that hides the defect is the commonest false "cannot reproduce". Still green after two methods with a healthy environment: record `not reproduced` with the methods and the limits, and go to the reproduction sheet.
 
-## 6. N for step 18
+## 6. N for the final rerun
 
-N = max(3, the k of the reproduction). The rerun uses the same spec and the same bound command, headless, at HEAD (a local build of the fix when the environment cannot deploy it). N of N must pass; one failure is a failed rerun, not noise.
+N = max(3, the k of the reproduction). Step 20 runs the promoted regression test, headless, at HEAD (a local build of the fix when the environment cannot deploy it), with the same bound command. N of N must pass; one failure is a failed rerun, not noise.
 
 ## 7. Identities, credentials and media
 
-- Identities by env-var name only. A value never goes into a file, `state.yaml`, the ledger, a spec or a log.
+- Identities by env-var name only. A value never goes into a file, `state.yaml`, the ledger, a test or a log.
 - A credential the owner pastes in chat: say once that it belongs in an env var, use it only in the process environment of this run, and write nothing of it.
-- Screenshots and video go to the git-ignored repro folder, never into the Vault. Each upload to the ticket or the PR is its own item on the ship sheet; delete the local file once the upload is confirmed by a read-back.
+- Screenshots, traces and video stay in the git-ignored repro folder of the tree, never in the Vault; `evidence/repro/` gets the test and its text output. Each upload to the ticket or the PR is its own item on the ship sheet; delete the local file once a read-back confirms the upload.

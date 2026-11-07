@@ -18,8 +18,10 @@ Required by the ledger: `id`, `claim`, `status`, `artifact`. Added by this playb
 | `fp` | `<lens>/<path>/<enclosing symbol>/<root-cause slug>`; never a line number, so the same root cause keeps the same `fp` in every round even when lines move |
 | `lens` | `correctness`, `tests`, `security`, `performance`, `design`, a project lens name, `open`, `boundary` |
 | `severity` | `Critical`, `High`, `Medium`, `Low` (below) |
-| `class` | `bug`, `risk`, `improvement`, `convention`; `improvement` and `convention` never block |
+| `class` | `bug`, `risk`, `improvement`, `convention`; `improvement` and `convention` never block. A conflicting base that would revert base work (step 9) is `risk` with `fp` `correctness/<pr_base>/merge/revert-base-work` |
 | `location` | `<path>:<line>` at the head, with `head` (first 12 hex digits), `side` (`new` or `old`) and `in_diff` (`yes` or `adjacent`) |
+| `thread` | Only when an open thread already raises it (step 8): the thread id; the sheet cites the thread and no comment is drafted, and the finding still counts for the verdict |
+| `at_head` | Only for an adjacent observation on an earlier pushed head (step 9): that head's SHA (12 hex digits) |
 | `introduced_by` | Only when the range carries another PR's commits: that PR, from `git log -L` or blame at the head |
 | `failure_path` | Input or state, then the wrong outcome; it must meet the severity's criterion |
 | `suggestion` | A concrete change, or a question; no patch over 10 lines |
@@ -39,11 +41,11 @@ Example (one line in the ledger; the fictional project of `example-review-sheet.
 ## Severity
 
 - **Critical**: data loss or corruption, an exploitable hole, another tenant's or user's data visible, an outage on a main path, a safety net bypassed.
-- **High**: an acceptance criterion not delivered, a regression of existing behaviour, changed logic whose only test cannot fail, a safety net weakened.
+- **High**: an acceptance criterion not delivered, a regression of existing behaviour, changed logic whose only test cannot fail, a safety net weakened, a merge conflict whose branch-side resolution would revert base work.
 - **Medium**: a bounded real defect, or changed logic with no test.
 - **Low**: maintainability with a stated cost, or a cited written convention.
 
-Severity follows the failure path, not the lens: a performance issue that takes a main page down is Critical. An adjacent observation keeps its severity but never blocks, because the author did not touch those lines.
+Severity follows the failure path, not the lens: a performance issue that takes a main page down is Critical. An adjacent observation keeps its severity but never blocks, because the author did not touch those lines. The cap of 3 adjacent observations does not apply to security: a secret or an exposure next to the change, or in an earlier head the host still serves, is always listed.
 
 ## Follow-up rounds
 

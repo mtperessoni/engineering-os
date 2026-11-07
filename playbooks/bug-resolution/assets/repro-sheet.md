@@ -1,0 +1,19 @@
+# Reproduction: {ticket key or slug} {one-line title}
+
+Facts (no answer needed)
+- Status: {not run | not reproduced}, evidence/G1.md ({label}, E-G1).
+- Test written: evidence/repro/{file}, {method}, for {the expected behaviour it asserts}; command as bound: {command} ({label}, E-S9).
+- Methods tried, in order: {e2e: ran green | not run: why} · {forced API failure: ...} · {scripted call: ...} ({label}, E-G1).
+- Environment: {entry, probe result at HH:MM | not run: why} ({label}, E-S8).
+- Inputs that were defaults: {each ({label}, {evidence ID}) | none}.
+- Ticket: {status; claims as read, e.g. "released in 2.4": not yet checked | none} ({label}, E-S4).
+- Context map: {the symptom's path in one line}, context-map.md ({label}, E-S7).
+- Outside the project: {none | producer or dependency, what the run needs from it, owner, state (label), what the run does meanwhile}.
+- Defaults taken and deviations: {item: default; step changed or skipped: why}.
+- No tracked file changed and nothing was posted: main checkouts as in evidence/E-S5.md, rechecked for this sheet; the test is untracked in the detached tree ({label}, E-S5, recheck E-S5-{n}).
+
+Choices (answer by number; the recommended answer is marked)
+1. Reproduction: A) unblock: {what is needed: the environment back, a login by env-var name, test data, a flag state}; the run executes the written test and continues at G1 B) accept a static diagnosis: the run diagnoses from the code and the ticket, every cause labelled probable until the fix's regression test fails as predicted C) stop: the run closes as partial with the written test under Next. Recommended: {letter}, because {one clause}.
+2. {Only when not reproduced} Ask the reporter: A) draft the question for {what is missing} (not posted; it becomes an outward item) B) no
+
+Answer like "1A". Item 1 must be answered; an unanswered item 2 is taken as B, and the echo says so.

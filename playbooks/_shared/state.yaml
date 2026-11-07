@@ -23,7 +23,7 @@ stop_at_min: ~                    # 1.5 x the approved estimate, written when th
 slice: ~                          # "<n>/<m>" on a sliced route
 session: 1
 progress: ~                       # the last progress line (contract §6), quoted
-plan: ~                           # changes/NNN-<slug>/plan.md on route L
+plan: ~                           # route L: plan.md (in <run>), or its copy in plan_dir after the go-ahead (contract §2)
 
 repos:                            # one key per repository of the run, as in project.yaml repos
   repo_key:
