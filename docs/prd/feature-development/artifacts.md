@@ -19,7 +19,7 @@ The folder RUN-LIFE-06 defines, for the subject FEAT-RT-05 names, laid out as [r
 
 | File | Holds | Written at |
 |---|---|---|
-| `sheets/go-ahead.md`, `sheets/ship.md` | the two sheet kinds, as printed | P1, P4 |
+| `sheets/go-ahead.md`, `sheets/ship.md`, `sheets/slice-S<n>.md` | the sheet kinds, as printed; under plan B the ship sheet is `sheets/ship-S<n>.md` per slice | P1, P4, slice end |
 | `ship/pr-<repo>.md`, `ship/ticket-comment.md` | every body (suffixed `-S<n>` under plan B) | P4 |
 | `work/design-inventory.md` | the D-rows, when a design is linked | P1 |
 | `work/impact-map.md` | files, model, consumers, contracts, flags, tests, ship order | P1 |

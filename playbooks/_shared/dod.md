@@ -9,7 +9,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 3. Write `report.md` (§3), then append the **G-DOD** line (§2).
 4. **G-LEARN** (§4).
 5. **Close** the run (§5).
-6. **Sync the Vault**, only when `project.yaml` says `remote: allowed`: `node "$EOS_CORE/tools/vault-sync.mjs" --vault <Vault> --paths <run> --message-file <file> --push`. A local-only project keeps its run on this machine. A refused sync is reported, never forced.
+6. **Sync the Vault**, only when `project.yaml` says `remote: allowed`: `node "$EOS_CORE/tools/vault-sync.mjs" --vault <Vault> --paths <run> --message-file <run>/work/sync-message.txt --push`. A local-only project keeps its run on this machine. A refused sync is reported, never forced.
 
 ## 2. G-DOD
 
@@ -21,7 +21,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 | H-2 | Every outward action had the owner's answer in the session that took it ([R-OUT-01]): each `side_effect` line of an outward action (push, PR, comment, reply, resolve, re-request, description, upload, verdict) has an `answer` line for its item; a commit cites the go-ahead answer. |
 | H-3 | Every fact line of the report and the final message carries its label (the final message passes the label check of run-contract §7 when it is written, §5), and every count they state equals its sheet's (run-contract §7, Labels). |
 | H-4 | Every check whose result feeds a claim ran at the commit the report names; evidence older than a later commit that touched its files was rerun. |
-| H-5 | `state.yaml` `next:` is G-LEARN: the run will be closed with its final status and `next: END` at the close step (§5), where `validate` checks it; `intake.md` and `report.md` exist, and `final-message.md`, written right after the close (§5), completes the core files (run-contract §4, Layout). |
+| H-5 | `state.yaml` `next:` is G-LEARN: the run will be closed with its final status and `next: END` at the close step (§5), where `validate` checks it; `intake.md` and `report.md` exist, and `final-message.md`, written right after the close (§5), completes the core files (run-contract §4, Layout); so the G-DOD line never cites `final-message.md`. |
 
 The DoD table in `report.md`, one row per item, the playbook's DOD-n first, then H-1 to H-5:
 

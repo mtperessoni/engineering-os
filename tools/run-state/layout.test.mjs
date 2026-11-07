@@ -84,6 +84,25 @@ test('a side_effect body is a file under ship/ (RUN-ART-05)', T, () => {
   assert.deepEqual(layoutErrors(run, { layout: 2 }, [{ kind: 'side_effect', line: 5, action: 'push', target: 'fe@b@abc', host_id: 'x' }]), [], 'body is optional');
 });
 
+test('a sheet or a body must be a non-empty file, never a folder (review 012-r1 finding 6)', T, () => {
+  const run = runDir();
+  touch(run, 'sheets/go-ahead.md', '');
+  fs.mkdirSync(path.join(run, 'ship'), { recursive: true });
+  const errs = layoutErrors(run, { layout: 2 }, [
+    { kind: 'gate', line: 1, id: 'G2', result: 'waiting', evidence: 'E-S15', sheet: 'go-ahead' },
+    { kind: 'side_effect', line: 2, action: 'pr', target: 'fe@b', host_id: '1', body: 'ship/' },
+  ]).join('\n');
+  assert.match(errs, /gate G2 waits on sheet go-ahead, but sheets\/go-ahead\.md does not exist or is empty/);
+  assert.match(errs, /side_effect body ship\/ does not exist or is empty/);
+});
+
+test('the shared state.yaml template writes the layout marker this module checks (review 012-r1 finding 8)', T, () => {
+  const tmpl = fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'state.yaml'), 'utf8');
+  const m = tmpl.match(/^layout:\s*(\d+)/m);
+  assert.ok(m, 'the template has a layout: line');
+  assert.equal(Number(m[1]), LAYOUT_VERSION);
+});
+
 test('missingCore lists the core files a run lacks (RUN-ART-02)', T, () => {
   const run = runDir();
   touch(run, 'state.yaml'); touch(run, 'ledger.jsonl'); touch(run, 'report.md');
