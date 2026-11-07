@@ -62,6 +62,7 @@ The owner's go-ahead (2026-11-07) was "Siga em frente", which took both recommen
 | [audit/project.md](audit/project.md) | the project against principles P1 to P6 | 3 / 8 / 5 |
 | Vault `projects/personal/audits/2026-11-07-skill-best-practices/` | 14 personal skills (8 of the 9 `my-*` are disabled in the settings) | 6 / 31 / 31 |
 | [audit/bp-scan.mjs](audit/bp-scan.mjs) | the mechanical scan used for the M items (becomes lint in slice 2) | — |
+| [audit/slice1-rerun.md](audit/slice1-rerun.md) | slice 1's rerun of the two playbook records at `d8ae8b5` (High and Medium only) | 18 open, 5 fixed, 15 deferred |
 
 Confirmed in this session by direct reads:
 - the two descriptions over 1,024 characters;
@@ -124,13 +125,27 @@ Waves:
 | 2026-11-07 | 4 review | round 1: 0 Critical, 0 High, 3 Medium, 4 Low. Fixed: 9 citations renumbered to §5a and §2c (and `state.yaml`); resume triggers on bug step 16 and feature step 11 and verify-only; the §10 look-up before the first human sheet gets its trigger back (sheets.md, knowledge.md, §9); `contract-ref` also reads `.yaml` and fails a section declared in a part that is also a core heading, with the code-block case tested; the design note no longer overstates the check. Left as a known Low: feature's pre-go-ahead detached worktree relies on the core's §9 trigger, because naming `workspace.md` inside S0 would count it in the S0 load; a bare §n after a hyphenated word inside the contract is not checked. review: 1/5. `check.test.mjs` 31/31, tools suite 299/299, `check.mjs` 0 errors (the 29 warnings as before), term scan exit 0 |
 | 2026-11-07 | 7 docs | The "workflow" term (F14's last), on the owner's "Finalize sua run, implemente o que ficou pendente": the taxonomy card and the glossary row (§2b). `check.mjs --no-terms`: 0 findings; term scan: 0 hits. Committed as `29bbc27` and pushed |
 | 2026-11-07 | 7 review | round 1: 0 Critical, 0 High, 2 Medium, 3 Low, all fixed: the card no longer defines playbook in passing, nor claims a §7 rule for the harness feature; the feature inside `workflows/` is the first sense; the guide's sense covers skills and routes; sense 1 points to the table. round 2: all fixed, 2 optional Lows applied. review: 2/5, 0 Critical, High or Medium open |
+| 2026-11-07 | 1 rerun | Read-only, on the owner's "Termine tudo que ficou pendente" (engineering-os-37, one subagent). The 38 High and Medium findings of the two playbook records, checked against `d8ae8b5`: 18 open plus the known `400 lines` item, 5 fixed (BF-S1, BF-S3, PD-F7, PD-R9, PD-D6), and 15 deferred (slice 6: 7; slice 5: 4; slice 4b: 3; 006 slice 2: 1). Four cited lines were rechecked by hand. `check.mjs --no-terms playbooks`: 0 errors, the same 20 warnings. No playbook edited: the slice 1 sheet (§6) waits for the owner's yes. File split agreed with engineering-os-8d (plan 006): slice 1 holds `playbooks/**` SKILL.md and `references/`; `run-contract.md`, `sheets.md` and `playbooks/*/assets/` are taken in turn |
 
 ## 6. Handoff
 
 - **Done:** slices 0, 2, the docs part of 7 (`2c93eee`, and the "workflow" card `29bbc27`), slice 3 (part A `cfc292f`, part B `78a38c9`), and slice 8 (`ad71a8b`, with its 300-line test follow-up).
 - **Left:** slices 1, 5 and 6, and a slice 4b after 006 slices 2–3 (the core's cut to about 2,000 tokens; slice 4 itself is done, §5); the playbooks part of 7.
 - **Next step:** plan 004 is closed (`350e815`, engineering-os-3d, 2026-11-07). The owner chose (2026-11-07): the next wave runs in a **fresh session** from this section ([R-CTX-01]), slice 1 first, then 4, 6, 5 and the playbooks part of 7, each with its own sheet; **plan 006's slices 2–3 run before slice 4**, and slice 4 rebases on 006's commit (006 D3). Slice 4 keeps every pointer to `checks.mjs labels`, the single label check that run contract §7 and each playbook's sheet gate and final-message step name (engineering-os-3d's request). No playbook writes `artifact` lines yet: adding them to the steps that capture screenshots and traces belongs to slice 1 or 6.
+- **Slice 1 sheet (proposed 2026-11-07, waiting for the owner's yes):**
+  1. Diagnosis: [audit/slice1-rerun.md](audit/slice1-rerun.md) leaves 18 High or Medium findings open at `d8ae8b5`, plus the known `400 lines` item. 5 are fixed and 15 belong to slices 4b, 5 and 6 or to 006 slice 2.
+  2. Plan, in two parts:
+     - 1a, defects (about 80 minutes): BF-B1, BF-B2, BF-B4, BF-F1 (the ID form only), PD-S2, PD-R3, PD-R4, PD-R6, PD-F3, PD-F4, PD-F5, PD-F6, PD-D5 and the known item.
+     - 1b, descriptions and text cuts (about 50 minutes): PD-R1, PD-R2, PD-F1, PD-F2 and PD-D2. 1b runs before the playbooks part of 7, because both edit the top of each SKILL.md.
+  3. Goal: each open row is fixed as the record proposes, with its grep test and `check.mjs` at 0 errors. PD-R1 and PD-F1 must pass the install test. The cuts must lower the measured `s0-load`.
+  4. Files: 17, listed in the record. Three lines are in `assets/` templates that 006 slice 3 holds in turn (PD-R3, PD-F5, PD-F6), so they wait for that slice's agreement.
+  5. Out of scope: Lows; the deferred rows; the gate rename in BF-F1; a version bump.
+  6. Estimate: 130 minutes against the planned 60. That covers 100 of edits, 10 of checks and 20 for one review round.
+  7. Choices for the owner, each with a default:
+     - BF-F2 and PD-D4 are not in slice 6's list. Default: add them to it.
+     - PD-R10 and PD-F10 go to slice 1 (about 40 more minutes) or stay in 4b. Default: 4b.
 - **Open decisions:**
+  - the slice 1 sheet above;
   - the hooks sheet (D4);
   - ADR-0013: option A, B or C.
 - **Known issues reported, not fixed here ([R-SCOPE-03]):**
