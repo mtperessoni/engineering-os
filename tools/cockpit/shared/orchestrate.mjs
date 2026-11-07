@@ -1,0 +1,103 @@
+// Orchestration (plan 016): every open session, and those that ended today, grouped by topic, most urgent first.
+//
+// Pure and isomorphic: the page imports it from /shared/, the tests from disk. It reads the page snapshot's sessions,
+// subjects and runs, and the browser's own pins and seen marks passed in; it computes, the page words and draws.
+//   lightOf       what a session needs now, one of LIGHTS
+//   topicOf       the group a session belongs to: its subject (a branch under its ticket), or the project's ad hoc work
+//   orchestrate   the groups in order, their rows in order, and the counts for the header and the tab title
+//   newlyNeeding  the rows that started needing the owner since the previous snapshot (for a notification)
+// Plan 016 §Design (D1 to D7) is the rationale; this file is the single place these rules live.
+import { ms } from './time.mjs';
+
+/** Every light, most urgent first. A row or a group sorts by its position here. */
+export const LIGHTS = ['question', 'decision', 'report', 'busy', 'seen', 'dormant', 'ended'];
+/** The lights that wait for the owner: counted in the header and the tab title. */
+export const NEEDS = new Set(['question', 'decision', 'report']);
+const RANK = new Map(LIGHTS.map((l, i) => [l, i]));
+const DORMANT_HOURS = 12; // the model's LIMITS.dormantHours; the snapshot's `limits` overrides it
+
+/** The key of a session's current state: a seen mark holds while this key is unchanged. */
+export const seenKey = (s) => `${s?.id}@${ms(s?.status_since)}`;
+
+/** What a session needs now (D2). An idle session asks a question, wants a decision (its ask, or a run it is linked to
+ *  waits at a gate), or finished its turn; it is dormant past dormantHours; a need the owner marked seen is `seen`. */
+export function lightOf(s, { now = Date.now(), runs = [], dormantHours = DORMANT_HOURS, seen = null } = {}) {
+  if (!s?.live) return 'ended';
+  if (s.status === 'busy') return 'busy';
+  const since = ms(s.status_since);
+  if (Number.isFinite(since) && now - since > dormantHours * 3600000) return 'dormant';
+  const waitingRun = (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
+  const need = s.ask?.kind === 'question' || (!s.ask && s.asking?.length) ? 'question'
+    : s.ask?.kind === 'decision' || waitingRun ? 'decision'
+      : 'report';
+  return seen?.has(seenKey(s)) ? 'seen' : need;
+}
+
+const isAdhoc = (subject, row) => !subject || row?.kind === 'adhoc' || /^adhoc-/.test(subject);
+
+/** The topic of a session (D1): its subject, or the ticket a branch or PR subject belongs to (aliasOf, plan 013 D1);
+ *  every ad hoc subject of a project is the one group `<project>/adhoc`. rows: Map `project/subject` -> Subject. */
+export function topicOf(s, { rows = new Map(), aliasOf = null } = {}) {
+  const project = s?.project ?? '_unregistered';
+  let subject = s?.subject ?? null;
+  const alias = subject && aliasOf ? aliasOf(project, subject) : null;
+  if (alias) subject = alias;
+  const row = subject ? rows.get(`${project}/${subject}`) : undefined;
+  if (isAdhoc(subject, row)) return { key: `${project}/adhoc`, project, subject: null, kind: 'adhoc', title: null };
+  return { key: `${project}/${subject}`, project, subject, kind: row?.kind ?? null, title: row?.title ?? null };
+}
+
+/** Most urgent first; among needs the longest wait first, else the latest activity first (D3). */
+function byUrgency(a, b) {
+  const d = RANK.get(a.light) - RANK.get(b.light);
+  if (d) return d;
+  if (NEEDS.has(a.light)) return (a.since ?? Infinity) - (b.since ?? Infinity);
+  return (b.last || 0) - (a.last || 0);
+}
+
+const startOfDay = (now) => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+/** The orchestration of a snapshot (D1 to D4): groups (pinned first, then by urgency), each with its live rows, its
+ *  ended rows since `since` (default: today's midnight), its most urgent light, its longest wait and its stage
+ *  (stageOf(project, subject), called once per non ad hoc group); and the counts per light, of needs and of live rows.
+ *  seen: Set of seenKey; pinned: Set of group keys (both the browser's own). */
+export function orchestrate(snap, opts = {}) {
+  const { now = Date.now(), since = startOfDay(now), seen = null, pinned = new Set(), aliasOf = null, stageOf = null } = opts;
+  const dormantHours = opts.dormantHours ?? snap?.limits?.dormantHours ?? DORMANT_HOURS;
+  const runs = snap?.runs ?? [];
+  const rows = new Map((snap?.subjects ?? []).map((r) => [`${r.project}/${r.subject}`, r]));
+  const counts = Object.fromEntries([...LIGHTS.map((l) => [l, 0]), ['needs', 0], ['live', 0]]);
+  const groups = new Map();
+  for (const s of snap?.sessions ?? []) {
+    const light = lightOf(s, { now, runs, dormantHours, seen });
+    const last = ms(s.live ? (s.last ?? now) : (s.ended ?? s.last));
+    if (light === 'ended' && !(last >= since)) continue;
+    const topic = topicOf(s, { rows, aliasOf });
+    let g = groups.get(topic.key);
+    if (!g) {
+      const stage = topic.subject && stageOf ? (stageOf(topic.project, topic.subject) ?? null) : null;
+      g = { ...topic, pinned: pinned.has(topic.key), stage, light: 'ended', since: null, last: 0, rows: [], ended: [] };
+      groups.set(topic.key, g);
+    }
+    const row = { id: s.id, session: s, light, key: seenKey(s), since: s.live ? (ms(s.status_since) || null) : null, last: last || 0 };
+    (light === 'ended' ? g.ended : g.rows).push(row);
+    counts[light] += 1;
+    if (NEEDS.has(light)) counts.needs += 1;
+    if (s.live) counts.live += 1;
+    if (RANK.get(light) < RANK.get(g.light)) g.light = light;
+    if (NEEDS.has(light) && row.since != null && (g.since == null || row.since < g.since)) g.since = row.since;
+    if (row.last > g.last) g.last = row.last;
+  }
+  for (const g of groups.values()) { g.rows.sort(byUrgency); g.ended.sort(byUrgency); }
+  const list = [...groups.values()].sort((a, b) => (b.pinned - a.pinned) || byUrgency(a, b));
+  return { groups: list, counts };
+}
+
+/** The rows that need the owner in `next` and did not in `prev`, or whose state changed since (a new question after a
+ *  report). The first snapshot (`prev` null) announces nothing. */
+export function newlyNeeding(prev, next) {
+  if (!prev) return [];
+  const needing = (o) => (o?.groups ?? []).flatMap((g) => g.rows).filter((r) => NEEDS.has(r.light));
+  const before = new Set(needing(prev).map((r) => `${r.key}:${r.light}`));
+  return needing(next).filter((r) => !before.has(`${r.key}:${r.light}`));
+}

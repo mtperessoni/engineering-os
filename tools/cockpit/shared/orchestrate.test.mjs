@@ -1,0 +1,147 @@
+// Tests for tools/cockpit/shared/orchestrate.mjs (plan 016 slice 1). Pure functions over page-snapshot records.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LIGHTS, NEEDS, lightOf, seenKey, topicOf, orchestrate, newlyNeeding } from './orchestrate.mjs';
+
+const T = { timeout: 5000 };
+const NOW = Date.parse('2026-11-07T15:00:00Z');
+const at = (minAgo) => NOW - minAgo * 60000;
+const iso = (minAgo) => new Date(at(minAgo)).toISOString();
+
+/** A light session as the page snapshot carries it. */
+function ses(o = {}) {
+  const live = o.live ?? true;
+  return {
+    id: o.id ?? 's1', name: null, title: o.title ?? null, live,
+    status: o.status ?? (live ? 'idle' : 'ended'), status_since: o.status_since ?? at(5),
+    project: o.project ?? 'core', subject: 'subject' in o ? o.subject : 'plan-010',
+    started: iso(60), ended: live ? null : (o.ended ?? iso(30)), last: o.last ?? (live ? iso(1) : iso(30)),
+    asking: o.asking ?? [], ask: o.ask ?? null, runs: o.runs ?? [], relation: 'worked',
+  };
+}
+const subjects = [
+  { project: 'core', subject: 'plan-010', kind: 'plan', title: '010 Orchestrator cockpit' },
+  { project: 'core', subject: 'plan-013', kind: 'plan', title: '013 Task progress' },
+  { project: 'core', subject: 'adhoc-core-2026-11-07', kind: 'adhoc', title: null },
+  { project: 'a', subject: 'ABC-1', kind: 'ticket', title: 'Fix login' },
+  { project: 'a', subject: 'WIP-ABC-1-login', kind: 'branch', title: null },
+];
+
+// --- light ------------------------------------------------------------------------------------------------------------
+
+test('light: what an open session needs, from its ask, its question or its waiting run', T, () => {
+  const o = { now: NOW, runs: [{ id: 'core/plan-010/r1', waiting: { gate: 'G1' } }] };
+  assert.equal(lightOf(ses({ status: 'busy' }), o), 'busy');
+  assert.equal(lightOf(ses({ ask: { kind: 'question', questions: ['Which?'], options: [] } }), o), 'question');
+  assert.equal(lightOf(ses({ asking: ['Which?'] }), o), 'question');
+  assert.equal(lightOf(ses({ ask: { kind: 'decision', questions: [], options: ['1. a'] } }), o), 'decision');
+  assert.equal(lightOf(ses({ runs: [{ run: 'core/plan-010/r1', link: 'confirmed' }] }), o), 'decision');
+  assert.equal(lightOf(ses({ ask: { kind: 'report', questions: [], options: [], summary: 'Done' } }), o), 'report');
+  assert.equal(lightOf(ses(), o), 'report', 'an idle session without an ask finished its turn');
+  assert.equal(lightOf(ses({ live: false }), o), 'ended');
+});
+
+test('light: an idle session older than dormantHours is dormant, whatever it asked', T, () => {
+  const s = ses({ status_since: at(13 * 60), ask: { kind: 'question', questions: ['?'], options: [] } });
+  assert.equal(lightOf(s, { now: NOW }), 'dormant');
+  assert.equal(lightOf(s, { now: NOW, dormantHours: 24 }), 'question');
+});
+
+test('light: a seen mark holds only while the state is unchanged', T, () => {
+  const s = ses({ ask: { kind: 'decision', questions: [], options: [] } });
+  assert.equal(lightOf(s, { now: NOW, seen: new Set([seenKey(s)]) }), 'seen');
+  assert.equal(lightOf({ ...s, status_since: at(1) }, { now: NOW, seen: new Set([seenKey(s)]) }), 'decision');
+  assert.equal(lightOf(ses({ status: 'busy' }), { now: NOW, seen: new Set([seenKey(ses({ status: 'busy' }))]) }), 'busy', 'only a need can be seen');
+});
+
+test('light: the order of urgency, needs first', T, () => {
+  assert.deepEqual(LIGHTS, ['question', 'decision', 'report', 'busy', 'seen', 'dormant', 'ended']);
+  assert.deepEqual([...NEEDS], ['question', 'decision', 'report']);
+});
+
+// --- topic ------------------------------------------------------------------------------------------------------------
+
+test('topic: the subject with its title and kind; every ad hoc subject of a project is one group', T, () => {
+  const rows = new Map(subjects.map((r) => [`${r.project}/${r.subject}`, r]));
+  assert.deepEqual(topicOf(ses(), { rows }), { key: 'core/plan-010', project: 'core', subject: 'plan-010', kind: 'plan', title: '010 Orchestrator cockpit' });
+  assert.deepEqual(topicOf(ses({ subject: 'adhoc-core-2026-11-07' }), { rows }),
+    { key: 'core/adhoc', project: 'core', subject: null, kind: 'adhoc', title: null });
+  assert.equal(topicOf(ses({ subject: null }), { rows }).key, 'core/adhoc', 'no subject is ad hoc');
+  assert.equal(topicOf(ses({ subject: 'adhoc-x' }), { rows }).key, 'core/adhoc', 'an unknown ad hoc key by its name');
+  assert.equal(topicOf(ses({ subject: 'plan-099' }), { rows }).title, null, 'an unknown subject keeps its key and no title');
+});
+
+test('topic: a branch or PR subject joins its ticket when the alias says so', T, () => {
+  const rows = new Map(subjects.map((r) => [`${r.project}/${r.subject}`, r]));
+  const aliasOf = (project, subject) => (subject === 'WIP-ABC-1-login' ? 'ABC-1' : null);
+  const t = topicOf(ses({ project: 'a', subject: 'WIP-ABC-1-login' }), { rows, aliasOf });
+  assert.deepEqual(t, { key: 'a/ABC-1', project: 'a', subject: 'ABC-1', kind: 'ticket', title: 'Fix login' });
+});
+
+// --- orchestrate ------------------------------------------------------------------------------------------------------
+
+test('orchestrate: groups by topic, the group needing you longest first, its rows in urgency order', T, () => {
+  const sessions = [
+    ses({ id: 'busy13', subject: 'plan-013', status: 'busy', status_since: at(3) }),
+    ses({ id: 'q10', subject: 'plan-010', ask: { kind: 'question', questions: ['?'], options: [] }, status_since: at(10) }),
+    ses({ id: 'd10', subject: 'plan-010', ask: { kind: 'decision', questions: [], options: [] }, status_since: at(40) }),
+    ses({ id: 'r-ad', subject: 'adhoc-core-2026-11-07', status_since: at(55), title: 'Rules of the tracker' }),
+    ses({ id: 'end10', subject: 'plan-010', live: false, last: iso(90) }),
+    ses({ id: 'old', subject: 'plan-013', live: false, ended: '2026-11-06T10:00:00Z', last: '2026-11-06T10:00:00Z' }),
+  ];
+  const o = orchestrate({ sessions, subjects, runs: [] }, { now: NOW, since: Date.parse('2026-11-07T00:00:00Z') });
+  assert.deepEqual(o.groups.map((g) => g.key), ['core/plan-010', 'core/adhoc', 'core/plan-013']);
+  const g = o.groups[0];
+  assert.deepEqual(g.rows.map((r) => r.id), ['q10', 'd10'], 'question before decision, then the oldest wait');
+  assert.deepEqual(g.ended.map((r) => r.id), ['end10'], "today's ended sessions sit apart");
+  assert.equal(g.light, 'question');
+  assert.equal(g.since, at(40), 'the longest wait in the group');
+  assert.equal(o.groups[2].ended.length, 0, 'a session that ended before `since` is left out');
+  assert.deepEqual(o.counts, { question: 1, decision: 1, report: 1, busy: 1, seen: 0, dormant: 0, ended: 1, needs: 3, live: 4 });
+});
+
+test('orchestrate: pinned groups come first; a group of only ended sessions comes last', T, () => {
+  const sessions = [
+    ses({ id: 'q', subject: 'plan-010', ask: { kind: 'question', questions: ['?'], options: [] } }),
+    ses({ id: 'b', subject: 'plan-013', status: 'busy' }),
+    ses({ id: 'e', project: 'a', subject: 'ABC-1', live: false, last: iso(5) }),
+  ];
+  const o = orchestrate({ sessions, subjects, runs: [] }, { now: NOW, since: at(600), pinned: new Set(['core/plan-013']) });
+  assert.deepEqual(o.groups.map((g) => [g.key, g.pinned]), [['core/plan-013', true], ['core/plan-010', false], ['a/ABC-1', false]]);
+  assert.equal(o.groups[2].light, 'ended');
+});
+
+test('orchestrate: a seen session leaves the count of needs and sorts after the busy ones', T, () => {
+  const d = ses({ id: 'd', subject: 'plan-010', ask: { kind: 'decision', questions: [], options: [] } });
+  const sessions = [d, ses({ id: 'b', subject: 'plan-013', status: 'busy' })];
+  const o = orchestrate({ sessions, subjects, runs: [] }, { now: NOW, seen: new Set([seenKey(d)]) });
+  assert.equal(o.counts.needs, 0);
+  assert.equal(o.counts.seen, 1);
+  assert.deepEqual(o.groups.map((g) => g.key), ['core/plan-013', 'core/plan-010']);
+});
+
+test('orchestrate: the stage of each group comes from the caller, read once per group', T, () => {
+  const calls = [];
+  const stageOf = (project, subject) => { calls.push(subject); return subject === 'plan-010' ? { current: 'implemented' } : null; };
+  const sessions = [ses({ id: 'a', subject: 'plan-010' }), ses({ id: 'b', subject: 'plan-010', status: 'busy' }), ses({ id: 'c', subject: 'adhoc-x' })];
+  const o = orchestrate({ sessions, subjects, runs: [] }, { now: NOW, stageOf });
+  assert.deepEqual(o.groups.find((g) => g.key === 'core/plan-010').stage, { current: 'implemented' });
+  assert.equal(o.groups.find((g) => g.key === 'core/adhoc').stage, null, 'ad hoc work has no stage');
+  assert.deepEqual(calls, ['plan-010']);
+});
+
+test('orchestrate: an empty snapshot gives no groups and zero counts', T, () => {
+  const o = orchestrate({}, { now: NOW });
+  assert.deepEqual(o.groups, []);
+  assert.equal(o.counts.needs, 0);
+});
+
+// --- transitions ------------------------------------------------------------------------------------------------------
+
+test('newlyNeeding: the sessions that started needing you since the previous snapshot', T, () => {
+  const before = orchestrate({ sessions: [ses({ id: 'a', status: 'busy' }), ses({ id: 'b', status_since: at(20) })], subjects }, { now: NOW });
+  const later = [ses({ id: 'a', status_since: at(0) }), ses({ id: 'b', status_since: at(20) }), ses({ id: 'c', status: 'busy' })];
+  const after = orchestrate({ sessions: later, subjects }, { now: NOW });
+  assert.deepEqual(newlyNeeding(before, after).map((r) => r.id), ['a'], 'b was already waiting; c is busy');
+  assert.deepEqual(newlyNeeding(null, after), [], 'the first snapshot announces nothing');
+});

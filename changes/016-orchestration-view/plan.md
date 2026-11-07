@@ -1,0 +1,50 @@
+# Plan 016: orchestration view, every open session by topic and stage
+
+Status: approved by the owner on 2026-11-07 (session engineering-os-3e, "Siga em frente e implemente" on the decision sheet: items 3 to 5 at their recommendations). Size L: two slices, the second on files that plans 013 and 014 are rewriting, so it waits for them (Coordination) and each slice stops for the owner (R-DEL-02).
+
+## Goal
+
+The owner runs about ten sessions a day in parallel. Open the cockpit and know in ten seconds which sessions need you, on which topic, at which stage, and reach each one with one click, without reading every tile.
+
+## Problem (2026-11-07, read-only over the live Vault; confirmed unless marked)
+
+- 10 live sessions and 35 sessions active today. The Now view lists them by state (Working now, Waiting for you, Asleep), never by topic: two sessions that both wait for a decision on plan 010 appear as two unrelated rows.
+- The topic is in the data (the session's `subject`) and groups plans and tickets well; 14 of the 35 sessions share one ad hoc subject, where only the harness title says what each does.
+- 2 of the 10 live sessions looked filed under the wrong ticket (probable, from their titles); plan 013 slice 2 changed `subjectOf` and re-filed digests since.
+- No session shows its stage; plan 013's milestones (`progress.mjs`) give the stage of a task.
+
+## Design
+
+| # | Decision | Choice |
+|---|---|---|
+| D1 | Unit | a group is a topic: `project/subject`, with a branch or PR subject shown under its ticket (plan 013 D1 alias); every ad hoc subject of a project is one group "Ad hoc", whose rows show each session's title. |
+| D2 | Light | one of seven per session, in urgency order: `question` (it asked you something), `decision` (it wants your decision, or its run waits at a gate), `report` (it finished its turn and waits for your next instruction), `busy`, `seen` (you marked it seen; back as soon as its state changes), `dormant` (idle longer than `dormantHours`), `ended` (ended today). The first three are "needs you". |
+| D3 | Order | pinned groups first; then by the most urgent light in the group; among groups that need you, the longest wait first; else the latest activity. Rows inside a group follow the same rule. Ended rows sit in the group, collapsed. |
+| D4 | Stage | the group shows its task's furthest milestone (plan 013 D5); a row shows its session's. Read from what plan 013 slice 3 puts on the snapshot; nothing is computed twice. |
+| D5 | Where | the Now view gains a toggle "by topic" (default) / "by state" (today's layout); a compact mode (~360 px) to keep beside VS Code or on a second screen. |
+| D6 | Keeping an eye | the count of sessions that need you in the tab title and icon; an opt-in browser notification when a session starts needing you; keys `j`/`k` move, `Enter` opens in VS Code, `x` marks seen, `p` pins. Pins and seen marks live in the browser only (the cockpit stays read-only, CKP-PRIN-01). |
+| D7 | Home of the rules | `tools/cockpit/shared/orchestrate.mjs`, pure and isomorphic (the page imports it from `/shared/`, tests import it from disk): light, topic, order, counts, and which sessions newly need you. The page only turns it into words and markup (README rule 4). |
+
+## Slices
+
+| # | Content | Files | Estimate |
+|---|---|---|---|
+| 1 | `shared/orchestrate.mjs` with tests first: `lightOf`, `topicOf`, `orchestrate` (groups, order, counts, pins, seen marks, today's ended sessions), `newlyNeeding`; README row. No edit to `app.js`, `model.mjs` or `progress.mjs`. | 3 | 60 min |
+| 2 | The page, after plan 013 slice 3 and plan 014 slice 2: Now by topic / by state, compact mode, tab badge, keys, opt-in notification, pins and seen marks; the alias and stage wired from plan 013's snapshot fields; checked in a browser at 1440 and 390 px, light and dark. | ~5 | 90 min |
+
+Final review over the plan's diff after slice 2 (R-REV-01).
+
+## Coordination
+
+- Plan 013 slice 3 (session engineering-os-59) rewires `model.mjs` and the page; plan 014 slices 2 to 4 (session engineering-os-89) split `app.js` and `model.mjs` after it. Both were told on 2026-11-07 before any edit here.
+- Slice 2 starts only when both have committed; it is written as a view file in plan 014's layout.
+- Plan 015 (operator stages, session engineering-os-67) gives each task a stage and a holder, and splits "Needs you" into decision, check the result and finished. A session's need is decided once, here (`lightOf`); plan 015's holder "you" and its split read it, and this view shows plan 015's task stage on each group (D4). Told on 2026-11-07.
+
+## Out of scope
+
+Acting on a session from the cockpit (answering, stopping, messaging); moving a session to another topic by hand; a model-written summary; changing `subjectOf`.
+
+## Log
+
+- 2026-11-07: plan written (session engineering-os-3e); engineering-os-59 and -89 told of the dependency. Renumbered 015 → 016: session engineering-os-67 wrote `015-operator-stages` two minutes later, both uncommitted; the cheaper rename was this one.
+- 2026-11-07, slice 1 done, tests first (red: module missing; then 12 green, after one fixture fix: an "old" session kept the default `ended` of 30 minutes ago). `shared/orchestrate.mjs`: `lightOf`, `seenKey`, `topicOf`, `orchestrate`, `newlyNeeding`; README row. Cockpit suite: 96 tests, 94 green, 2 skipped as before. Probed read-only on the live Vault through `lite(buildSnapshot())`: 1.2 ms, 12 live sessions, 7 need the owner (1 question, 3 decisions, 3 reports), 5 busy, 24 ended today, 15 groups; plan 010 shows its two sessions that want a decision together. `/shared/orchestrate.mjs` is served to the page, its test is not. Still filed under a ticket while the title says cockpit work (probable): engineering-os-74 under a ticket of project `a`. Next: slice 2 after plan 013 slice 3 and plan 014 slice 2 are committed.
