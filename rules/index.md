@@ -38,7 +38,7 @@ Never imported. The always-loaded files are `core.md` and `delivery.md`, one lin
 | R-REV-01 | step: review | invariant | pack | advisory | global instructions, "Docs and review" | CR20, CR21 |
 | R-AGT-01 | step: subagent dispatch | default | pack | advisory | global instructions, "Executing" | CR07 |
 | R-AGT-02 | step: subagent dispatch | default | pack | advisory | global instructions, "Executing" | CR08 |
-| R-CTX-01 | always (tool calls); step: size L phase end, or a slice end or topic change past ~200k context | default | pack | advisory; the cockpit's ALR-CONTEXT shows the 200k point; batching and the 200k hand-off added 2026-11-07 (plan 006 log) | global instructions, "Executing" | CR11 |
+| R-CTX-01 | always (tool calls); step: size L phase end, or a slice end or topic change past ~200k context | default | pack | advisory; the cockpit's ALR-CONTEXT shows the 200k point; the harness auto-compacts near ~390k as the net (user settings `autoCompactWindow`); batching, the 200k hand-off and the net added 2026-11-07 (plan 006 log) | global instructions, "Executing" | CR11 |
 | R-TEST-02 | step: handing back a slice | default | pack | advisory | global instructions, "Tests" | CR15 |
 | R-TEST-03 | step: test edit | invariant | pack | advisory | global instructions, "Tests" | CR16 |
 | R-TOOL-01 | step: test, lint or parsed command | default | pack | advisory | global instructions, "Tests" | CR17 |
