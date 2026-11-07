@@ -103,6 +103,7 @@ Eval runs are scheduled with the other sessions so that they do not share the 5-
 | 2026-11-07 | evidence | Efficiency eval: Phase A mined plan 004 iterations 3–5 (no new runs); Phase B ran 7 first-gate runs on a frozen `83f3d50` plus one output grader, about 1.08M tokens. Fixture copies and worktrees removed. Findings in §3 |
 | 2026-11-07 | plan | Written on the owner's answers (§ status line) |
 | 2026-11-07 | handoff | Owner: "Pode seguir em frente com seu plano"; slice 0 runs in a fresh session ("Sessão nova (Recommended)"); this plan committed alone ("Sim, commit local (Recommended)") |
+| 2026-11-07 | D3 | Reported by session engineering-os-8f as owner-approved: plan 005 slice 4 (run-contract split) runs first. §2, §2a, §2b and §3 move to `shared/workspace.md`; the rest of §5, plus §6 and §7, to `shared/sheets.md`; §10 to `shared/knowledge.md`. Slices 2 and 3 rebase on 8f's commit and edit those files; nothing here edits `run-contract.md` until 8f reports that commit |
 
 ## 6. Handoff
 - **Done:** evidence (§3) and this plan.

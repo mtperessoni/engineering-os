@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// run-log: one compact JSON digest per agent session, filed by work unit (plan 007). Node >= 24, no dependencies.
+// run-log: one compact YAML digest per agent session, filed by work unit (plan 007). Node >= 24, no dependencies.
 // The harness already writes every session to ~/.claude/projects/<cwd>/<session>.jsonl; this tool distils that
 // transcript (and its subagents' transcripts) instead of asking the model to log. No prompt text and no command
 // output is stored; commands are redacted and truncated.
@@ -10,8 +10,10 @@
 //                                                                prints, never fails (SessionEnd digests, SessionStart
 //                                                                starts a detached catch-up)
 //   node log.mjs note --result ok|partial|fail [--subject S] [--project P] [--cwd D] [--left ..] [--wrong ..] [--lesson ..]
-// Output: <Vault>/metrics/logs/<project>/<subject>/<YYYY-MM-DD>-<session8>.json and <subject>/notes.jsonl. The Vault's
+// Output: <Vault>/metrics/logs/<project>/<subject>/<YYYY-MM-DD>-<session8>.yaml and <subject>/notes.yaml. The Vault's
 // .gitignore denies metrics/*/*/, so the logs stay machine-local. Cursor and error log: <Vault>/local/run-log-*.
+// Every digest has one `summary:` line, so `grep -r "^summary:" <Vault>/metrics/logs/<project>` lists the runs, and
+// `grep -r "" --include=notes.yaml` their outcomes; no report tool (the reader is the model or the owner).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -52,6 +54,46 @@ export function redactText(s) {
   return redact(t);
 }
 const short = (s, max) => { const t = redactText(String(s ?? '').replace(/\s+/g, ' ').trim()); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
+
+// --- YAML out (write-only: the readers are people, the model and grep) ------------------------------------------------
+
+const RESERVED = /^(?:true|false|null|yes|no|on|off|y|n|~)$/i;
+/** A scalar, plain when nothing can misread it (no number, date, boolean or YAML punctuation), else JSON-quoted. */
+const yamlScalar = (v) => {
+  if (v === null || v === undefined) return 'null';
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'null';
+  if (typeof v === 'boolean') return String(v);
+  const s = String(v);
+  if (/^[A-Za-z_][A-Za-z0-9_./+-]*$/.test(s) && !RESERVED.test(s)) return s;
+  // JSON leaves DEL, C1 controls and U+FFFE/U+FFFF raw; YAML rejects them (or folds NEL), so escape them too.
+  return JSON.stringify(s).replace(/[\u007f-\u009f￾￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+};
+const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const yamlFlow = (v) => (Array.isArray(v) ? `[${v.map(yamlFlow).join(', ')}]`
+  : isMap(v) ? `{${Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => `${k}: ${yamlFlow(x)}`).join(', ')}}`
+    : yamlScalar(v));
+
+/** One map as YAML: block keys; a list of records is one flow line per item; deeper values and `inline` keys are flow. */
+export function toYaml(obj, { header = [], inline = [] } = {}) {
+  const out = header.map((l) => `# ${l}`);
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined) continue;
+    if (Array.isArray(v) && v.some(isMap)) { out.push(`${k}:`); for (const x of v) out.push(`  - ${yamlFlow(x)}`); }
+    else if (isMap(v) && Object.keys(v).length && !inline.includes(k)) {
+      out.push(`${k}:`);
+      for (const [k2, v2] of Object.entries(v)) if (v2 !== undefined) out.push(`  ${k2}: ${yamlFlow(v2)}`);
+    } else out.push(`${k}: ${yamlFlow(v)}`);
+  }
+  return out.join('\n') + '\n';
+}
+
+const DIGEST_HEADER = [
+  'Run log: one agent session, distilled from its transcript by Core tools/run-log/log.mjs (plan 007). Generated: do not edit.',
+  'summary: the one-line roll-up; grep -r "^summary:" over a project folder lists its runs.',
+  'tokens: input + output + cache read + cache write, summed over every turn. peak_context: the largest single-turn input.',
+  'agents[].result: ok | error | stopped | launched | unfinished | unknown; recovered: failed, was resumed and finished.',
+];
+const NOTES_HEADER = ['Run log notes: the closing judgment of each delivery (R-LEARN-01), appended by Core tools/run-log/log.mjs note. Do not edit.'];
 
 // --- transcript --------------------------------------------------------------------------------------------------
 
@@ -151,7 +193,10 @@ function extract(lines) {
             const status = /<status>([^<]+)<\/status>/.exec(n)?.[1];
             const u = id && uses.get(id.trim());
             if (!u || !status) continue;
-            if (u.agent) u.agent.result = status === 'completed' ? 'ok' : /stopped|killed/.test(status) ? 'stopped' : 'error';
+            if (u.agent) {
+              u.agent.result = status === 'completed' ? 'ok' : /stopped|killed/.test(status) ? 'stopped' : 'error';
+              if (u.agent.result === 'error') u.agent.errTs = rec.timestamp;
+            }
             if (u.checkRef) { const m = /exit code (-?\d+)/i.exec(n); if (m) u.checkRef.exit = Number(m[1]); else if (status !== 'completed') u.checkRef.exit = -1; }
           }
         }
@@ -174,6 +219,7 @@ function extract(lines) {
           // Not every background launch sets the input flag; the result text says so.
           if (!err && /launched successfully|working in the background|running in the background/i.test(text)) u.background = true;
           u.agent.result = err ? 'error' : u.background ? 'launched' : 'ok';
+          if (err) u.agent.errTs = rec.timestamp;
         }
         if (u.check && !(err && DENIED.test(text))) { // a denied check never ran
           const m = /^Exit code (-?\d+)/.exec(text);
@@ -201,26 +247,67 @@ function extract(lines) {
   return out;
 }
 
+/** Turns (distinct model messages), tool calls, the largest single-turn input, models and time span of a transcript. */
+function usageOf(lines) {
+  const seen = new Set(); const models = new Set(); const stamps = [];
+  let turns = 0; let calls = 0; let peak = 0; let lastWork = null;
+  for (const line of lines) {
+    let rec; try { rec = JSON.parse(line); } catch { continue; }
+    if (rec.timestamp && !Number.isNaN(Date.parse(rec.timestamp))) stamps.push(rec.timestamp);
+    if (rec.type !== 'assistant') continue;
+    const m = rec.message || {};
+    if (m.model !== '<synthetic>' && rec.timestamp && !(lastWork >= rec.timestamp)) lastWork = rec.timestamp;
+    for (const b of blocksOf(m.content)) if (b.type === 'tool_use') calls++;
+    if (m.model && m.model !== '<synthetic>') models.add(m.model);
+    if (m.usage && m.id && !seen.has(m.id)) {
+      seen.add(m.id); turns++;
+      const u = m.usage;
+      peak = Math.max(peak, (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0));
+    }
+  }
+  stamps.sort();
+  return { turns, tool_calls: calls, peak_context: peak, models: [...models], started: stamps[0] ?? null, ended: stamps.at(-1) ?? null, lastWork };
+}
+
 /** The digest of one session's transcript lines (strings); subagents: [{ meta, lines }]. Pure: no I/O. */
 export function digestLines(lines, { subagents = [] } = {}) {
   const s = scanLines(lines, null);
   const x = extract(lines);
   const flags = new Set();
   let agentTokens = 0;
-  for (const sub of subagents) {
-    const by = `agent:${sub.meta?.agentType || 'unknown'}`;
-    const y = extract(sub.lines);
-    agentTokens += scanLines(sub.lines, null).tokens;
+  // Agents a subagent launched join the list, tagged with their parent; any transcript can then find its launch.
+  const subs = subagents.map((sub) => ({ sub, by: sub.workflow ? `workflow:${sub.workflow}` : `agent:${sub.meta?.agentType || 'unknown'}`, y: extract(sub.lines) }));
+  const byUse = new Map(x.agentByUse);
+  for (const { by, y } of subs) {
+    for (const a of y.agents) a.by = by;
+    x.agents.push(...y.agents);
+    for (const [k, a] of y.agentByUse) byUse.set(k, a);
+  }
+  for (const { sub, by, y } of subs) {
+    const use = usageOf(sub.lines);
+    const scan = scanLines(sub.lines, null);
+    agentTokens += scan.tokens;
     x.checks.push(...y.checks.map((c) => ({ ...c, by })));
     x.commits.push(...y.commits.map((c) => ({ ...c, by })));
     x.skills.push(...y.skills.map((k) => ({ ...k, by })));
     x.pushes += y.pushes; x.prs += y.prs; x.denials += y.denials;
     for (const [k, v] of Object.entries(y.tool_errors)) x.tool_errors[k] = (x.tool_errors[k] || 0) + v;
     if (sub.meta?.finished === false) flags.add('agent_unfinished');
-    // A background agent's tool result only says it started; its meta file says whether it finished.
-    const launched = sub.meta?.toolUseId && x.agentByUse.get(sub.meta.toolUseId);
-    if (launched && launched.result === 'launched' && typeof sub.meta.finished === 'boolean') launched.result = sub.meta.finished ? 'ok' : 'unfinished';
+    let a = sub.meta?.toolUseId && byUse.get(sub.meta.toolUseId);
+    if (!a) {
+      a = { type: sub.meta?.agentType || 'unknown', desc: short(sub.meta?.description, 80), ts: use.started, result: 'unknown', launch: sub.workflow ? 'workflow' : 'unknown' };
+      if (sub.workflow) a.by = by;
+      x.agents.push(a);
+    }
+    // A background agent's tool result only says it started; its meta file says whether it finished. An agent that
+    // failed (a rate limit, say), was resumed and finished has a model turn after the failure and a finished meta.
+    if (typeof sub.meta?.finished === 'boolean') {
+      if (a.result === 'launched' || a.result === 'unknown') a.result = sub.meta.finished ? 'ok' : 'unfinished';
+      else if (a.result === 'error' && sub.meta.finished && a.errTs && use.lastWork > a.errTs) { a.result = 'ok'; a.recovered = true; }
+    }    Object.assign(a, { model: use.models[0] ?? null, started: use.started, ended: use.ended, active_min: scan.activeMin, tokens: scan.tokens, turns: use.turns, tool_calls: use.tool_calls, peak_context: use.peak_context });
   }
+  for (const a of x.agents) delete a.errTs;
+  const own = usageOf(lines);
   const known = x.checks.filter((c) => c.exit !== null);
   const main = known.filter((c) => !c.by);
   const last = (main.length ? main : known).at(-1);
@@ -253,6 +340,9 @@ export function digestLines(lines, { subagents = [] } = {}) {
     active_min: s.activeMin,
     tokens: s.tokens,
     tokens_agents: agentTokens,
+    turns: own.turns,
+    tool_calls: own.tool_calls,
+    peak_context: own.peak_context,
     models: [...x.models],
     cwd,
     branches: s.branches,
@@ -273,6 +363,19 @@ export function digestLines(lines, { subagents = [] } = {}) {
     tool_errors: x.tool_errors,
     flags: FLAG_ORDER.filter((f) => flags.has(f)),
     refs: { keys: keys.slice(0, 8), prs: prs.slice(0, 5), plans: Object.entries(x.plans).sort((a, b) => b[1] - a[1]).map(([p]) => p) },
+  };
+}
+
+/** The one-line roll-up of a digest: what an audit greps across runs. */
+export function summaryOf(d) {
+  const agentResults = {};
+  for (const a of d.agents || []) agentResults[a.result] = (agentResults[a.result] || 0) + 1;
+  const checks = {};
+  for (const k of Object.values(d.check_counts || {})) for (const [b, n] of Object.entries(k)) checks[b] = (checks[b] || 0) + n;
+  return {
+    subject: d.subject, started: d.started ? d.started.slice(0, 16).replace('T', ' ') : null, active_min: d.active_min,
+    tokens: d.tokens, tokens_agents: d.tokens_agents, owner_turns: d.owner_turns, agents: (d.agents || []).length,
+    agent_results: agentResults, checks, commits: (d.commits || []).length, pushes: d.pushes, flags: d.flags || [], eval: d.eval,
   };
 }
 
@@ -301,7 +404,7 @@ export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
 
 // --- files -------------------------------------------------------------------------------------------------------
 
-const git = (cwd, ...args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+const git = (cwd, ...args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { return ''; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const safe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '').slice(0, 80) || '_'; // never `..`
 const logsRoot = (vault) => path.join(vault, 'metrics', 'logs');
@@ -327,18 +430,22 @@ function projectOf(vault, cwd, hint) {
 function readSubagents(transcript) {
   const dir = path.join(path.dirname(transcript), path.basename(transcript, '.jsonl'), 'subagents');
   if (!isDir(dir)) return [];
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort().map((f) => {
+  const read = (d, workflow) => fs.readdirSync(d).filter((f) => /^agent-.*\.jsonl$/.test(f)).sort().map((f) => {
     let meta = {};
-    try { meta = JSON.parse(fs.readFileSync(path.join(dir, f.replace(/\.jsonl$/, '.meta.json')), 'utf8')); } catch { /* no meta */ }
-    return { meta, lines: fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean) };
+    try { meta = JSON.parse(fs.readFileSync(path.join(d, f.replace(/\.jsonl$/, '.meta.json')), 'utf8')); } catch { /* no meta */ }
+    return { meta, workflow, lines: fs.readFileSync(path.join(d, f), 'utf8').split('\n').filter(Boolean) };
   });
+  // A workflow's agents sit one level down, in subagents/workflows/<wf id>/.
+  const wfRoot = path.join(dir, 'workflows');
+  const wfs = isDir(wfRoot) ? fs.readdirSync(wfRoot).filter((w) => isDir(path.join(wfRoot, w))).sort() : [];
+  return [...read(dir, undefined), ...wfs.flatMap((w) => read(path.join(wfRoot, w), w))];
 }
 
 /** Write a digest to its place; a file of the same session under another subject or project is removed. */
 export function writeDigest(vault, d) {
   const s8 = String(d.session).slice(0, 8);
   const dir = path.join(logsRoot(vault), safe(d.project), safe(d.subject));
-  const file = path.join(dir, `${(d.started || new Date().toISOString()).slice(0, 10)}-${s8}.json`);
+  const file = path.join(dir, `${(d.started || new Date().toISOString()).slice(0, 10)}-${s8}.yaml`);
   const root = logsRoot(vault);
   for (const p of isDir(root) ? fs.readdirSync(root) : []) {
     for (const sub of isDir(path.join(root, p)) ? fs.readdirSync(path.join(root, p)) : []) {
@@ -346,15 +453,20 @@ export function writeDigest(vault, d) {
       if (!isDir(sd)) continue;
       for (const f of fs.readdirSync(sd)) {
         const old = path.join(sd, f);
-        if (old === file || !f.endsWith(`-${s8}.json`)) continue;
-        try { if (JSON.parse(fs.readFileSync(old, 'utf8')).session === d.session) fs.rmSync(old); } catch { /* not ours */ }
+        // The same session under another subject, or its v1 JSON digest.
+        if (old === file || !(f.endsWith(`-${s8}.yaml`) || f.endsWith(`-${s8}.json`))) continue;
+        try {
+          const t = fs.readFileSync(old, 'utf8');
+          const same = f.endsWith('.json') ? JSON.parse(t).session === d.session : t.split('\n').includes(`session: ${yamlScalar(d.session)}`);
+          if (same) fs.rmSync(old);
+        } catch { /* not ours */ }
       }
       if (fs.readdirSync(sd).length === 0) fs.rmdirSync(sd);
     }
   }
   fs.mkdirSync(dir, { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(d, null, 1) + '\n');
+  fs.writeFileSync(tmp, toYaml(d, { header: DIGEST_HEADER, inline: ['summary'] }));
   fs.renameSync(tmp, file);
   return file;
 }
@@ -368,8 +480,9 @@ export function digestFile(transcript, { vault, source = 'manual', now = new Dat
   const repo = repoName(body.cwd);
   const { subject, from } = subjectOf(body, { repo, prefixes: prefixesOf(vault) });
   const project = projectOf(vault, body.cwd, from === 'ticket' ? subject : undefined);
-  const digest = { v: 1, session, source, digested: now.toISOString(), project, subject, subject_from: from, repo, ...body };
+  const digest = { v: 2, session, source, digested: now.toISOString(), project, subject, subject_from: from, repo, summary: null, ...body };
   if (project === 'fixture') digest.eval = true;
+  digest.summary = summaryOf(digest);
   return { file: writeDigest(vault, digest), digest };
 }
 
@@ -382,8 +495,9 @@ export function appendNote(vault, { project, subject, result, left, wrong, lesso
   for (const [k, v] of Object.entries({ left, wrong, lesson })) if (v) row[k] = short(v, TEXT_MAX);
   const dir = path.join(logsRoot(vault), safe(project), safe(subject));
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, 'notes.jsonl');
-  fs.appendFileSync(file, JSON.stringify(row) + '\n');
+  const file = path.join(dir, 'notes.yaml');
+  try { fs.writeFileSync(file, toYaml({}, { header: NOTES_HEADER }), { flag: 'wx' }); } catch { /* exists: another writer made it */ }
+  fs.appendFileSync(file, `- ${yamlFlow(row)}\n`);
   return file;
 }
 
