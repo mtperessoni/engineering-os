@@ -53,12 +53,13 @@ function nameErrors(name, s, hasState) {
   return why;
 }
 
-/** Why a run's place breaks the contract: it is not in <subject>/runs/, or it is in another subject's folder. */
+/** Why a run's place breaks the contract: it is not in <subject>/runs/, or it is in another subject's folder.
+ * parts: <project id>, tickets, <subject>, runs, <folder>. */
 function placeErrors(parts, s, hasState) {
   const subject = field(s, 'subject');
   const why = [];
-  if (parts.length !== 4 || parts[2] !== 'runs') why.push(`not in its subject's runs folder (${subject || '<subject>'}/runs/)`);
-  else if (subject && parts[1] !== subject) why.push(`subject folder ${parts[1]} is not ${subject} (state.yaml subject)`);
+  if (parts.length !== 5 || parts[3] !== 'runs') why.push(`not in its subject's runs folder (${subject || '<subject>'}/runs/)`);
+  else if (subject && parts[2] !== subject) why.push(`subject folder ${parts[2]} is not ${subject} (state.yaml subject)`);
   if (hasState && !subject) why.push('state.yaml has no subject to match the folder');
   return why;
 }
@@ -120,7 +121,8 @@ function audit(dir, rel) {
   };
 }
 
-/** Audit of one run folder; rel is <project id>/<path below the project's tickets folder>, with forward slashes. */
+/** Audit of one run folder; rel is its path below the projects folder (<project id>/tickets/...), with forward slashes,
+ * the same id kpi.mjs prints. */
 export function auditRun(dir, rel) {
   try { return audit(dir, rel); } catch (e) {
     return { run: rel, contract: false, status: null, open: false, problems: [`unreadable: ${rel}: ${e.message}`], notes: [], side_effects: [] };
@@ -139,10 +141,10 @@ export function auditRuns(root) {
     for (const f of subdirs(tickets)) {
       const dir = path.join(tickets, f);
       const subjectShaped = isDir(path.join(dir, 'runs')) || isDir(path.join(dir, 'logs'));
-      if (looksLikeRun(dir) || (p === EVAL_PROJECT && !subjectShaped)) { runs.push(auditRun(dir, `${p}/${f}`)); continue; }
+      if (looksLikeRun(dir) || (p === EVAL_PROJECT && !subjectShaped)) { runs.push(auditRun(dir, `${p}/tickets/${f}`)); continue; }
       for (const g of subdirs(dir)) {
-        if (g === 'runs') for (const h of subdirs(path.join(dir, g))) runs.push(auditRun(path.join(dir, g, h), `${p}/${f}/${g}/${h}`));
-        else if (g !== 'logs' && looksLikeRun(path.join(dir, g))) runs.push(auditRun(path.join(dir, g), `${p}/${f}/${g}`));
+        if (g === 'runs') for (const h of subdirs(path.join(dir, g))) runs.push(auditRun(path.join(dir, g, h), `${p}/tickets/${f}/${g}/${h}`));
+        else if (g !== 'logs' && looksLikeRun(path.join(dir, g))) runs.push(auditRun(path.join(dir, g), `${p}/tickets/${f}/${g}`));
       }
     }
   }
