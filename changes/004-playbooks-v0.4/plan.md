@@ -1,6 +1,6 @@
 # 004 Playbooks v0.4: reproduction-first bugs, e2e-proven features, full-flow evals
 
-Status: approved 2026-11-06. The owner's answers were "Aprovo", "Escreve e para", "Repo de fixture" and "Até 100% ou 3 iterações". Size L ([R-DEL-05]). Baseline: commit `ecab330` (v0.3). Its snapshot is at `<Vault>/metrics/evals/skill-creator/snapshot-v0.3/`.
+Status: closed 2026-11-07 at `350e815` (v0.4.3; the cap of three eval iterations was reached at 81-85 %; an optional iteration 6 is offered to the owner, eval-only). playbooks/**, evals/** and tools/run-state/ledger* now belong to plan 005. Approved 2026-11-06. The owner's answers were "Aprovo", "Escreve e para", "Repo de fixture" and "Até 100% ou 3 iterações". Size L ([R-DEL-05]). Baseline: commit `ecab330` (v0.3). Its snapshot is at `<Vault>/metrics/evals/skill-creator/snapshot-v0.3/`.
 
 ## 1. Goal and out of scope
 
