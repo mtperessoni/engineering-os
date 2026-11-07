@@ -23,7 +23,7 @@ export function sessionRun(s) {
   const l = [...(s.runs ?? [])].sort((a, b) => (a.link === 'confirmed' ? -1 : 1) - (b.link === 'confirmed' ? -1 : 1))[0];
   const r = l && S.snap.runs.find((x) => x.id === l.run);
   if (!r) return null;
-  return { run: r, link: l.link, text: html`${pbName(r.playbook) || 'run'} ${/-(r\d+)$/.exec(r.folder)?.[1] ?? ''}${currentLane(r) ? html` · ${
+  return { run: r, link: l.link, text: `${pbName(r.playbook) || 'run'} ${/-(r\d+)$/.exec(r.folder)?.[1] ?? ''}${currentLane(r) ? ` · ${
     currentLane(r).title}` : ''}` };
 }
 

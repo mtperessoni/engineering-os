@@ -36,7 +36,7 @@ export function viewProject(id) {
         count('finished') ? pill('done', `${count('finished')} finished`) : ''}<span class="muted">${plural(all.length,
           'subject')} · last activity ${ago(p.last)}</span></div>
     <div class="meta">${p.registered ? '' : 'Work whose folder matches no registered project. '}${p.repos?.length ? html`Repositories: ${
-      p.repos.map((r) => (r.name !== r.key ? html`${r.key} · ${r.name}` : r.key)).join(', ')}. ` : ''}${p.lessons ? html`${plural(p.lessons,
+      p.repos.map((r) => (r.name !== r.key ? `${r.key} · ${r.name}` : r.key)).join(', ')}. ` : ''}${p.lessons ? html`${plural(p.lessons,
         'lesson')} waiting for triage in the Vault inbox.` : ''} ${projBadge(id)}</div></div></div></div>
     ${boardControls(false)}
     ${board(rows)}

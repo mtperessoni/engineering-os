@@ -48,13 +48,16 @@ export function pageFile(roots, pathname) {
   if (!m || !roots[m[1]]) return null;
   let rel;
   try { rel = decodeURIComponent(m[2]); } catch { return null; }
-  if (/[\0\\]|(?:^|\/)\.\.?(?:\/|$)/.test(rel) || /\.test\.[cm]?js$/i.test(rel)) return null;
-  const type = PAGE_TYPES[path.extname(rel).toLowerCase()];
-  if (!type) return null;
+  if (/[\0\\]|\/$|(?:^|\/)\.\.?(?:\/|$)/.test(rel)) return null;
+  // Type and test are judged on the real file too: a trailing dot, a Windows short name (HTMLTE~1.MJS) or a link must
+  // not pass for something else.
+  const isPage = (p) => Boolean(PAGE_TYPES[path.extname(p).toLowerCase()]) && !/\.test\.[cm]?js$/i.test(p);
+  if (!isPage(rel)) return null;
   try {
-    const root = fs.realpathSync(roots[m[1]]);
-    const real = fs.realpathSync(path.join(root, ...rel.split('/')));
-    return real.startsWith(root + path.sep) && fs.statSync(real).isFile() ? { file: real, type } : null;
+    const root = fs.realpathSync.native(roots[m[1]]);
+    const real = fs.realpathSync.native(path.join(root, ...rel.split('/')));
+    if (!real.startsWith(root + path.sep) || !isPage(real) || !fs.statSync(real).isFile()) return null;
+    return { file: real, type: PAGE_TYPES[path.extname(real).toLowerCase()] };
   } catch { return null; }
 }
 

@@ -43,7 +43,7 @@ export async function viewSession(id) {
         storyOf(x) || sessionSays(x)}</div>`}${(() => { const evs = (row?.milestones?.events ?? []).filter((e) => e.session === x.id); return evs.length
           ? html`<div class="tl-ms">${evs.map(msChip)}</div>` : ''; })()}${!x.live && x.last_text
             ? html`<blockquote class="tl-q"><span class="tl-ql">Its last message</span>${cut(x.last_text, 400)}</blockquote>` : ''}${x.areas?.length
-              ? html`<div class="meta mt-8"><span>Edited in ${x.areas.map((a) => html`${a.path} (${a.edits})`).join(', ')}</span></div>` : ''}${
+              ? html`<div class="meta mt-8"><span>Edited in ${x.areas.map((a) => `${a.path} (${a.edits})`).join(', ')}</span></div>` : ''}${
                 x.relation === 'mentioned' ? html`<p class="muted m-0 mt-8 fs-12-5">Filed under ${x.subject}, but it only mentioned that ticket: ${
                   x.relation_why ?? ''}.</p>` : ''}<div class="fold">${reveal(`ran-${x.id}`, 'skills, subagents and checks')}${shown(`ran-${x.id}`)
                     ? ranChips(x.ran) : ''}</div>`)}
@@ -67,5 +67,5 @@ export async function viewSession(id) {
     <div class="tech">${card('Technical details', html`<dl class="kv"><dt>Folder</dt><dd class="mono">${x.cwd ?? '—'}</dd><dt>Models</dt><dd class="mono">${
       x.models.join(', ') || '—'}</dd><dt>Branches</dt><dd class="mono">${x.branches.join(', ') || '—'}</dd><dt>Subject from</dt><dd>${
         x.subject_from ?? '—'}</dd><dt>Flags</dt><dd>${x.flags.map((f) => f.replaceAll('_', ' ')).join(', ') || 'none'}</dd><dt>Tool errors</dt><dd>${
-          Object.entries(x.tool_errors ?? {}).map(([k, v]) => html`${k} ${v}`).join(', ') || 'none'}</dd><dt>Turns</dt><dd>${x.turns} turns · ${x.tool_calls} tool calls · ${x.compactions} compactions · ${x.interrupts} interrupts · ${x.denials} denials</dd></dl>`)}</div>`;
+          Object.entries(x.tool_errors ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}</dd><dt>Turns</dt><dd>${x.turns} turns · ${x.tool_calls} tool calls · ${x.compactions} compactions · ${x.interrupts} interrupts · ${x.denials} denials</dd></dl>`)}</div>`;
 }
