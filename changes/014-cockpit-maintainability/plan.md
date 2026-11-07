@@ -1,6 +1,6 @@
 # Plan 014: cockpit maintainability, a codebase an agent can change by pattern
 
-Status: approved 2026-11-07 (session engineering-os-89, after an audit the owner asked for: "auditoria no cockpit … facilitar uso/alteração da IA e facilitar reproduzir padrões"; the owner answered "Implemente" on the decision sheet, so D1 to D4 take their recommendations). Size L: more than one slice, and it restructures code that two other plans are changing (Coordination), so each slice stops for the owner (R-DEL-02). Restructuring only: no behaviour change, no new feature (R-DEL-03).
+Status: done on 2026-11-07 at `5d46545` (sessions engineering-os-89, later -9c); approved the same day after an audit the owner asked for ("auditoria no cockpit … facilitar uso/alteração da IA e facilitar reproduzir padrões"; "Implemente" on the decision sheet, so D1 to D4 took their recommendations). The owner closed it: "pode mover para done". Size L: more than one slice, and it restructures code that two other plans are changing (Coordination), so each slice stops for the owner (R-DEL-02). Restructuring only: no behaviour change, no new feature (R-DEL-03).
 
 ## Goal
 
