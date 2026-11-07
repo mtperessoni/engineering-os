@@ -61,10 +61,16 @@ const NOTE_VALUE = { ok: 'done', partial: 'partial', fail: 'failed', abandoned: 
 const CLOSED = new Set(['done', 'delivered', 'partial', 'failed', 'abandoned']);
 const SUCCESS = new Set(['done', 'delivered']);
 const RUN_TEXT = { done: 'Run finished', partial: 'Run partly done', abandoned: 'Run abandoned' };
+const CLOSED_BY = { run: 'its playbook run', note: 'its closing note', tracker: 'the tracker' };
 
 const ms = (t) => (t == null ? NaN : typeof t === 'number' ? t : Date.parse(t));
 const fin = (n) => Number.isFinite(n);
 const worked = (sessions) => (sessions ?? []).filter((s) => s && s.relation !== 'mentioned');
+const notesOf = (notes) => (Array.isArray(notes) ? notes : []).filter((n) => n && typeof n === 'object'); // a `- ~` line is null
+/** A live session that is busy, or idle for less than dormantHours: one asleep for days is no activity. */
+const awake = (s, now) => Boolean(s.live) && (s.status === 'busy' || !fin(ms(s.status_since)) || now - ms(s.status_since) <= PROGRESS.dormantHours * 3600000);
+/** When a session last did something: now while awake; an asleep one when it went idle; an ended one when it ended. */
+const lastOf = (s, now) => (awake(s, now) ? now : s.live ? ms(s.status_since ?? s.last ?? s.started) : ms(s.last ?? s.ended ?? s.started));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const byTs = (a, b) => (fin(ms(a.ts)) ? ms(a.ts) : Infinity) - (fin(ms(b.ts)) ? ms(b.ts) : Infinity);
 
@@ -80,7 +86,7 @@ export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = 
   const ss = worked(sessions);
   const real = runs.filter((r) => r && !r.legacy).sort((a, b) => ms(a.started) - ms(b.started));
   const run = real.at(-1);
-  const note = [...(notes ?? [])].filter((n) => NOTE_VALUE[n?.result]).sort((a, b) => ms(a.ts) - ms(b.ts)).at(-1);
+  const note = notesOf(notes).filter((n) => NOTE_VALUE[n.result]).sort((a, b) => ms(a.ts) - ms(b.ts)).at(-1);
   let base = null;
   if (run) base = CLOSED_RUN.has(run.status) ? outcome(run.status, 'confirmed', 'run', run.updated) : outcome('open', 'confirmed', 'run', run.updated);
   else if (note) base = outcome(NOTE_VALUE[note.result], 'confirmed', 'note', note.ts);
@@ -89,9 +95,9 @@ export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = 
     const after = fin(ms(base.since)) && ss.some((s) => ms(s.started) > ms(base.since));
     return base.closed && after ? outcome('open', 'probable', 'sessions', null, { previous: base, reopened: true }) : base;
   }
-  const lastAt = Math.max(-Infinity, ...ss.map((s) => (s.live ? now : ms(s.last ?? s.ended ?? s.started))).filter(fin));
+  const lastAt = Math.max(-Infinity, ...ss.map((s) => lastOf(s, now)).filter(fin));
   const since = fin(lastAt) ? new Date(lastAt).toISOString() : null;
-  if (ss.some((s) => s.live)) return outcome('open', 'probable', 'sessions', null);
+  if (ss.some((s) => awake(s, now))) return outcome('open', 'probable', 'sessions', null);
   if (ss.some((s) => (s.commits ?? []).length || s.prs)) return outcome('delivered', 'probable', 'sessions', since);
   if (fin(lastAt) && now - lastAt > PROGRESS.noResultHours * 3600000) return outcome('no_result', 'probable', 'sessions', since);
   return outcome('open', 'probable', 'sessions', null);
@@ -118,9 +124,9 @@ export function taskState({ runs = [], notes = [], tracker = null, sessions = []
   const activity = taskActivity({ sessions, runs, now });
   const out = taskOutcome({ runs, notes, tracker, sessions, now });
   const times = [
-    ...worked(sessions).map((s) => (s.live ? now : ms(s.last ?? s.ended ?? s.started))),
+    ...worked(sessions).map((s) => lastOf(s, now)),
     ...runs.filter(Boolean).map((r) => ms(r.updated ?? r.started)),
-    ...(notes ?? []).map((n) => ms(n.ts)),
+    ...notesOf(notes).map((n) => ms(n.ts)),
   ].filter(fin);
   const last = times.length ? Math.max(...times) : NaN;
   let column;
@@ -131,10 +137,11 @@ export function taskState({ runs = [], notes = [], tracker = null, sessions = []
   return { activity, outcome: out, last: fin(last) ? new Date(last).toISOString() : null, column };
 }
 
-/** The ticket a branch or PR subject belongs to: a tracker key in its name that is itself a subject (D1). */
+/** The ticket a branch subject belongs to: a tracker key in its name that is itself a subject (D1). A PR subject never
+ *  is one: `pr-<repo>-<n>` can spell a key out of the repository name (`pr-shop-client-42`). */
 export function aliasOf(subject, tickets) {
   const s = String(subject ?? '');
-  if (!/^(WIP|pr)-/.test(s)) return null;
+  if (!/^WIP-/.test(s)) return null;
   for (const m of s.toUpperCase().matchAll(/[A-Z][A-Z0-9]+-\d+/g)) if (tickets.has(m[0])) return m[0];
   return null;
 }
@@ -206,8 +213,11 @@ export function sessionMilestones(s, subject, { bug = false } = {}) {
   }
   const lastCheck = checks.at(-1);
   if (lastCheck && first && ms(lastCheck.ts) > ms(first.ts)) {
+    // A regression is a red check after a green retest of the change, with no commit after it (a later commit may be
+    // the fix of a test-first red); a red with no green retest before it is only "red at the end", said in the facts.
+    const retested = checks.some((c) => c.exit === 0 && ms(c.ts) > ms(first.ts) && ms(c.ts) < ms(lastCheck.ts));
     if (lastCheck.exit === 0 && ms(lastCheck.ts) > ms(lastCommit.ts)) out.push(milestone('verified', lastCheck.ts, 'Checks green after the change', src));
-    else if (lastCheck.exit !== 0) out.push(milestone('regressed', lastCheck.ts, 'The last check failed after the change', src));
+    else if (lastCheck.exit !== 0 && retested && ms(lastCheck.ts) > ms(lastCommit.ts)) out.push(milestone('regressed', lastCheck.ts, 'A check went red again after a green retest', src));
   } else if (lastCheck && !first && lastCheck.exit === 0 && checks.some((c) => c.exit !== 0)) {
     out.push(milestone('verified', lastCheck.ts, 'Checks green again after a failure', src));
   }
@@ -236,7 +246,9 @@ export function taskMilestones({ runs = [], sessions = [], outcome: out = null, 
   const firstStart = events.findIndex((m) => m.key === 'started');
   events = events.filter((m, i) => m.key !== 'started' || i === firstStart);
   if (out?.closed && !events.some((m) => m.key === 'closed')) {
-    events.push(milestone('closed', out.since, `${out.value === 'delivered' ? 'Delivered' : out.value[0].toUpperCase() + out.value.slice(1)} (${out.from}, ${out.confidence})`, { source: out.confidence === 'confirmed' ? 'recorded' : 'inferred' }));
+    const word = { done: 'Done', delivered: 'Delivered', partial: 'Partly done', failed: 'Failed', abandoned: 'Abandoned' }[out.value] ?? out.value;
+    const why = out.confidence === 'confirmed' ? `confirmed by ${CLOSED_BY[out.from] ?? out.from}` : 'probable: commits or a PR, but no closing note or run says it is finished';
+    events.push(milestone('closed', out.since, `${word} · ${why}`, { source: out.confidence === 'confirmed' ? 'recorded' : 'inferred' }));
   }
   const reached = new Map();
   for (const m of events) if (!reached.has(m.key)) reached.set(m.key, m.ts);
@@ -249,12 +261,18 @@ export function taskMilestones({ runs = [], sessions = [], outcome: out = null, 
 
 // --- story ------------------------------------------------------------------------------------------------------------
 
-/** The run note written while the session ran or up to noteSlackMin after it ended (notes carry no session id). */
+/** A session's run note: the latest that names it (`session`, the run log stamps it), else the latest without a
+ *  session written while it ran or up to noteSlackMin after it ended. */
 export function noteOf(s, notes) {
+  const id = String(s?.id ?? '');
+  const latest = (xs) => xs.sort((a, b) => ms(a.ts) - ms(b.ts)).at(-1) ?? null;
+  const all = notesOf(notes);
+  const mine = all.filter((n) => n.session && id && (String(n.session) === id || (String(n.session).length >= 8 && id.startsWith(String(n.session)))));
+  if (mine.length) return latest(mine);
   const from = ms(s?.started);
   const to = s?.live ? Infinity : ms(s?.ended ?? s?.last) + PROGRESS.noteSlackMin * 60000;
   if (!fin(from)) return null;
-  return (notes ?? []).filter((n) => ms(n.ts) >= from && ms(n.ts) <= to).sort((a, b) => ms(a.ts) - ms(b.ts)).at(-1) ?? null;
+  return latest(all.filter((n) => !n.session && ms(n.ts) >= from && ms(n.ts) <= to));
 }
 
 const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -298,8 +316,9 @@ const RESOURCE = new Set(['ALR-PROCESS', 'ALR-WORKTREE']);
 const SUPERSEDED_BY_GREEN = new Set(['ALR-RED', 'ALR-AGENT']);
 
 /** Sort alerts by what they still mean (D7): quality signals leave the list; resource alerts stay while the resource
- *  exists (their check is already live); the rest are resolved when the task closed after them, or (red check, failed
- *  agent) when a later session on the task ended its checks green. tasks: Map `project/subject` -> {sessions, outcome}. */
+ *  exists (their check is already live); the rest are resolved when a run, a note or the tracker closed the task after
+ *  them (a probable outcome's time is only the last activity), or (red check, failed agent) when a later session on the
+ *  task ended its checks green. tasks: Map `project/subject` -> {sessions, outcome}. */
 export function alertLifecycle(alerts, tasks) {
   const out = { alerts: [], quality: [], resolved: [] };
   for (const a of alerts ?? []) {
@@ -308,7 +327,7 @@ export function alertLifecycle(alerts, tasks) {
     const t = tasks?.get?.(`${a.project}/${a.subject}`);
     const since = ms(a.since);
     if (t && fin(since)) {
-      if (t.outcome?.closed && ms(t.outcome.since) > since) { out.resolved.push({ ...a, resolved_by: 'the task closed' }); continue; }
+      if (t.outcome?.closed && t.outcome.confidence === 'confirmed' && ms(t.outcome.since) > since) { out.resolved.push({ ...a, resolved_by: 'the task closed' }); continue; }
       if (SUPERSEDED_BY_GREEN.has(a.id)) {
         const green = worked(t.sessions).some((s) => {
           const cs = (s.checks ?? []).filter((c) => typeof c.exit === 'number' && fin(ms(c.ts))).sort(byTs);

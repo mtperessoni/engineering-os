@@ -132,26 +132,97 @@ function statusCard(row, run, sessions) {
     body = sessionAsks(x, 260) || `Idle for ${dur(minsSince(x.status_since))}.`;
     action = `${openBtn(x)} ${link(href.session(x.id), 'See the message')}`;
   } else {
+    // Nothing runs or waits: say how it ended, and how sure that is (plan 013 D2).
     const note = row.notes.at(-1);
-    head = run && ['done', 'partial', 'abandoned'].includes(run.status) ? `✓ ${STATUS[run.status]?.[2] ?? run.status}: nothing waits for you` : 'Nobody is working on it now · nothing waits for you';
-    body = `Last activity ${ago(row.last)}.${note ? ` Last outcome: ${STATUS[note.result]?.[2] ?? note.result}${note.left ? `; left: ${note.left}` : ''}.` : ''}`;
+    const o = row.outcome;
+    const [, icon, label] = TASK_OUTCOME[o?.value] ?? ['', '•', 'Nobody is working on it now'];
+    cls = o?.closed ? (o.success ? 'done' : 'quiet') : 'quiet';
+    head = o?.reopened ? `▶ Reopened: a session worked on it after it was marked ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'closed'}` : `${icon} ${label}${o?.closed ? ' · nothing waits for you' : ''}`;
+    const why = !o ? '' : o.confidence === 'confirmed' ? `Confirmed by ${OUTCOME_FROM[o.from] ?? o.from}${o.status ? ` (${o.status})` : ''}.` : o.value === 'delivered' ? 'Probable: its sessions committed or opened a PR, but no closing note or run says it is finished.' : o.value === 'no_result' ? 'No commit, PR or closing note was recorded: it may be stalled or abandoned.' : '';
+    body = `${why} Last activity ${ago(row.last)}.${note?.left ? ` Left: ${note.left}.` : ''}`;
   }
   return `<section class="statusbox ${cls}"><div class="sb-main"><div class="sb-h">${esc(head)}</div><div class="sb-b">${esc(body)}</div></div>${action ? `<div class="sb-a">${action}</div>` : ''}</section>`;
 }
-/** "What has been done": one entry per session that worked on the subject, newest first, its title as the headline and
- *  what it did in plain words. */
-function doneList(sessions) {
-  const list = sessions.slice().sort((a, b) => ms(b.started) - ms(a.started));
-  if (!list.length) return empty('No session has worked on it yet.');
-  const { items, pager } = pageOf('done', list);
-  const day = (t) => new Date(ms(t)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  const rows = items.map((x) => {
-    const st = sessionState(x);
-    const mark = x.live ? (st === 'busy' ? '<span class="pill busy">working</span>' : '<span class="pill wait">waiting for you</span>') : x.ran?.checks.last === 'red' ? '<span class="dn-mark bad" title="ended with a red check">✕</span>' : '<span class="dn-mark ok" title="finished">✓</span>';
-    return `<div class="dn"><div class="dn-d">${esc(day(x.started))}</div><div class="dn-b"><div class="dn-t">${link(href.session(x.id), `“${sesName(x)}”`)} <span class="muted">${esc(dur(x.active_min))}</span> ${mark}</div><div class="dn-s">${esc(storyOf(x) || sessionSays(x))}</div>${x.live && st === 'idle' && sessionAsks(x) ? `<div class="dn-s muted">${esc(sessionAsks(x, 220))}</div>` : ''}</div></div>`;
-  }).join('');
-  return `<div class="donelist">${rows}</div>${pager}`;
+// --- task progress (plan 013: tools/cockpit/progress.mjs computes it; the page only draws it) ---------------------------
+
+// Each stage: its icon and colour class (the series palette; red for a regression).
+const MS_LOOK = table({
+  started: ['▶', 's1'], understood: ['✎', 's1'], reproduced: ['◎', 's2'], diagnosed: ['⌕', 's2'], planned: ['☰', 's4'], approved: ['✔', 's4'],
+  implemented: ['⚙', 's1'], verified: ['✓', 's3'], reviewed: ['◈', 's5'], shipped: ['⇪', 's6'], closed: ['★', 's3'], regressed: ['↺', 'bad'],
+});
+const TASK_OUTCOME = table({
+  done: ['ok', '✓', 'Done'], delivered: ['ok', '⇪', 'Delivered'], partial: ['partial', '◐', 'Partly done'], failed: ['bad', '✕', 'Failed'],
+  abandoned: ['', '✕', 'Abandoned'], open: ['busy', '▶', 'In progress'], no_result: ['', '…', 'No result recorded'],
+});
+const OUTCOME_FROM = table({ run: 'its playbook run', note: 'its closing note', tracker: 'the tracker', sessions: 'what its sessions did' });
+const STORY_FROM = table({ note: 'written by the session', commit: 'its first commit', milestones: 'what it did', title: 'the session title', facts: 'its facts' });
+/** The outcome as a pill: solid when a run, a note or the tracker confirms it, dashed when only its sessions suggest it. */
+function outcomeBadge(o) {
+  if (!o) return '';
+  const [c, i, l] = TASK_OUTCOME[o.value] ?? ['', '•', o.value];
+  return `<span class="pill oc ${c}${o.confidence === 'probable' ? ' prob' : ''}" ${tipAttr([`${l} (${o.confidence})`, `from ${OUTCOME_FROM[o.from] ?? o.from}`])}><span class="i" aria-hidden="true">${i}</span>${esc(l)}${o.confidence === 'probable' ? ' ?' : ''}</span>`;
 }
+/** One stage reached, as a coloured chip: dashed when inferred from a session, solid when a run recorded it. */
+function msChip(m) {
+  const [i, c] = MS_LOOK[m.key] ?? ['•', ''];
+  return `<span class="mchip ${c}${m.source === 'inferred' ? ' inf' : ''}" ${tipAttr([m.text ?? m.label, `${m.source === 'recorded' ? 'recorded by the run' : 'inferred from the session'} · ${clock(m.ts)}`])}><span class="i" aria-hidden="true">${i}</span>${esc(m.label)}${m.count > 1 ? ` ×${m.count}` : ''}</span>`;
+}
+/** The task's stages as a stepper (big) or a row of dots (mini): reached, the furthest one, a regression in red. */
+function progressBar(row, { mini = false } = {}) {
+  const m = row.milestones;
+  if (!m?.stepper?.length) return '';
+  const steps = m.stepper;
+  if (mini) {
+    return `<div class="mprog" role="img" aria-label="${esc(`Stages: ${steps.filter((x) => x.reached).map((x) => x.label).join(', ') || 'none yet'}`)}">${steps.map((x) => { const [, c] = MS_LOOK[x.key] ?? ['', '']; const now = x.key === m.current; return `<span class="d ${x.reached ? c : ''}${now ? ' now' : ''}${now && m.regressed ? ' bad' : ''}" title="${esc(x.label)}${x.ts ? ` · ${esc(clock(x.ts))}` : ''}"></span>`; }).join('')}<span class="l">${esc(m.regressed ? 'Regressed after retest' : (steps.find((x) => x.key === m.current)?.label ?? 'Not started'))}</span></div>`;
+  }
+  return `<div class="stepper mstepper" role="list">${steps.map((x) => {
+    const [i, c] = MS_LOOK[x.key] ?? ['•', ''];
+    const now = x.key === m.current;
+    const cls = x.reached ? (now ? `now ${c}${m.regressed ? ' block' : ''}` : `done ${c}`) : '';
+    return `<div class="step ${cls}" role="listitem"><div class="c" aria-hidden="true">${x.reached ? i : ''}</div><div class="l">${esc(x.label)}</div><div class="g">${x.ts ? esc(clock(x.ts)) : !x.reached && x.key === 'closed' ? 'not yet' : ''}</div></div>`;
+  }).join('')}</div>${m.regressed ? '<p class="muted" style="margin:8px 0 0;font-size:12.5px">↺ The last check after the change failed: it was retested and went red again.</p>' : ''}`;
+}
+/** A task's rows: the ticket and the branch subjects that name it (plan 013 D1); its sessions, runs and totals over all. */
+const taskRows = (row) => [row, ...(row.aliases ?? []).map((a) => S.snap.subjects.find((x) => x.project === row.project && x.subject === a)).filter(Boolean)];
+const taskSessions = (row) => { const keys = new Set(taskRows(row).map((r) => r.subject)); return S.snap.sessions.filter((x) => x.project === row.project && keys.has(x.subject) && x.relation !== 'mentioned'); };
+const taskRuns = (row) => taskRows(row).flatMap(runsOf);
+const taskTotals = (row) => taskRows(row).reduce((t, r) => ({ live: t.live + r.live, sessions: t.sessions + r.sessions.length, commits: t.commits + r.commits, alerts: t.alerts + r.alerts, active: t.active + r.active_min, tokens: t.tokens + (r.tokens_split ? r.tokens_new : r.tokens), split: t.split && r.tokens_split }), { live: 0, sessions: 0, commits: 0, alerts: 0, active: 0, tokens: 0, split: true });
+/** The newest session's headline, for a card. */
+const lastHeadline = (row) => taskSessions(row).sort((a, b) => ms(b.started) - ms(a.started))[0]?.story?.headline ?? null;
+
+/** What happened, newest first: one entry per session (its headline, what it did, the stages it reached, its last word)
+ *  and per playbook run (the stages its ledger recorded), and the outcome when nothing else closed it. */
+function progressTimeline(row) {
+  const events = row.milestones?.events ?? [];
+  const entries = [
+    ...taskSessions(row).map((x) => ({ ts: x.started, x, ms: events.filter((e) => e.session === x.id) })),
+    ...taskRuns(row).map((r) => ({ ts: r.started ?? r.updated, r, ms: events.filter((e) => e.run === r.id) })).filter((e) => e.ms.length),
+  ];
+  const tail = events.filter((e) => !e.session && !e.run);
+  if (tail.length) entries.push({ ts: tail.at(-1).ts ?? row.last, outcome: tail.at(-1) });
+  if (!entries.length) return empty('No session has worked on it yet.');
+  entries.sort((a, b) => ms(b.ts) - ms(a.ts));
+  const { items, pager } = pageOf('timeline', entries);
+  const when = (t) => new Date(ms(t)).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const dotOf = (list) => { const top = list.filter((m) => MS_LOOK[m.key]).sort((a, b) => MILESTONE_ORDER.indexOf(b.key) - MILESTONE_ORDER.indexOf(a.key))[0]; return top ? (top.key === 'regressed' || list.at(-1)?.key === 'regressed' ? 'bad' : MS_LOOK[top.key][1]) : ''; };
+  const html = items.map((e) => {
+    if (e.outcome) return `<li class="tl-item"><span class="tl-dot ${MS_LOOK.closed[1]}" aria-hidden="true">★</span><div class="tl-head"><span class="tl-when">${esc(when(e.ts))}</span></div><div class="tl-h">${esc(e.outcome.text ?? 'Closed')}</div></li>`;
+    if (e.r) return `<li class="tl-item"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">▣</span><div class="tl-head"><span class="tl-when">${esc(when(e.ts))}</span><span class="tag">playbook run</span></div><div class="tl-h">${link(href.run(e.r.id), `${pbName(e.r.playbook)} run`)} ${pill(e.r.status)}</div>${e.r.progress ? `<div class="tl-b">${esc(e.r.progress)}</div>` : ''}<div class="tl-ms">${e.ms.map(msChip).join('')}</div></li>`;
+    const x = e.x;
+    const st = sessionState(x);
+    const mark = x.live ? (st === 'busy' ? '<span class="pill busy">working now</span>' : '<span class="pill wait">waiting for you</span>') : x.ran?.checks.last === 'red' ? '<span class="pill bad">ended red</span>' : '';
+    const story = x.story ?? { headline: sesName(x), body: null, from: 'title' };
+    const said = !x.live && x.last_text ? `<blockquote class="tl-q"><span class="tl-ql">Its last message</span>${esc(cut(x.last_text, 260))}</blockquote>` : x.live && st === 'idle' && sessionAsks(x) ? `<blockquote class="tl-q"><span class="tl-ql">It asks you</span>${esc(sessionAsks(x, 260))}</blockquote>` : '';
+    return `<li class="tl-item${x.live ? ' live' : ''}"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">${x.live ? '●' : ''}</span>
+      <div class="tl-head"><span class="tl-when">${esc(when(x.started))}</span><span>${esc(dur(x.active_min))}</span>${link(href.session(x.id), sesName(x))}${mark}${x.subject !== row.subject ? `<span class="tag">${esc(x.subject)}</span>` : ''}</div>
+      <div class="tl-h">${esc(story.headline)}<span class="tl-src">${esc(STORY_FROM[story.from] ?? '')}</span></div>
+      ${story.body ? `<div class="tl-b">${esc(story.body)}</div>` : ''}
+      ${e.ms.length ? `<div class="tl-ms">${e.ms.map(msChip).join('')}</div>` : ''}
+      ${said}</li>`;
+  }).join('');
+  return `<ol class="tl">${html}</ol>${pager}`;
+}
+const MILESTONE_ORDER = ['started', 'understood', 'reproduced', 'diagnosed', 'planned', 'approved', 'implemented', 'verified', 'reviewed', 'shipped', 'closed', 'regressed'];
 
 /** One page of a list, and its pager ("11–20 of 40 ‹ ›"); the page is kept per list across live updates. */
 function pageOf(key, list, size = 10) {
@@ -284,30 +355,34 @@ setInterval(() => { if (S.connected) setLive(true); }, 1000);
 // The sessions that worked on a subject; those that only mentioned it are row.mentioned, apart.
 const sessionsOf = (row) => S.snap.sessions.filter((x) => x.project === row.project && x.subject === row.subject && x.relation !== 'mentioned');
 const runsOf = (row) => row.runs.map((id) => S.snap.runs.find((r) => r.id === id)).filter(Boolean);
-/** Board column of a subject: working, needs, active, quiet, older. */
+/** Board column of a subject (plan 013 D4, from the model's task state): working, needs, stalled (quiet, no result
+ *  yet), finished, older (history: quiet for horizonDays). A snapshot without a state falls back to activity. */
+const COLUMN_LANE = table({ running: 'working', waiting: 'needs', stalled: 'stalled', finished: 'finished', history: 'older' });
 function laneOfRow(row) {
+  if (row.state?.column) return COLUMN_LANE[row.state.column] ?? 'stalled';
   const ss = sessionsOf(row);
   if (ss.some((x) => x.status === 'busy')) return 'working';
   const run = runsOf(row).at(-1);
   if (run?.waiting || ss.some((x) => sessionState(x) === 'idle')) return 'needs';
-  if (run?.status === 'active' || run?.status === 'blocked') return 'active';
-  const m = minsSince(row.last);
-  return m < 1440 ? 'active' : m < 7 * 1440 ? 'quiet' : 'older';
+  return minsSince(row.last) < 14 * 1440 ? 'stalled' : 'older';
 }
 function rowSays(row) {
-  const ss = sessionsOf(row);
+  const ss = taskSessions(row); // the ticket's and its branch aliases' (plan 013 D1)
   const busy = ss.find((x) => x.status === 'busy');
   if (busy) return `${sesName(busy)}: ${sessionSays(busy).replace(/^Working: /, '')}`;
-  const run = runsOf(row).at(-1);
+  const run = taskRuns(row).at(-1);
   if (run && !run.legacy && !['done', 'partial', 'abandoned'].includes(run.status)) return `${pbName(run.playbook)} · ${runSays(run)}`;
   const idle = ss.find((x) => sessionState(x) === 'idle');
   if (idle) return `${sesName(idle)} waits for your reply (${dur(minsSince(idle.status_since))})`;
+  const headline = lastHeadline(row);
+  if (headline) return `Last: ${headline}`;
   const note = row.notes.at(-1);
   if (note) return `Last outcome: ${STATUS[note.result]?.[2] ?? note.result}${note.left ? `; left: ${note.left}` : ''}`;
   if (run) return `${pbName(run.playbook)} · ${runSays(run)}`;
   return `Last activity ${ago(row.last)}`;
 }
-const visibleRows = () => S.snap.subjects.filter((r) => (S.adhoc || S.details || r.kind !== 'adhoc'));
+// A branch or PR subject that names a ticket is shown inside that ticket, not as a card of its own (plan 013 D1).
+const visibleRows = () => S.snap.subjects.filter((r) => !r.alias_of && (S.adhoc || S.details || r.kind !== 'adhoc'));
 
 // --- small visuals -------------------------------------------------------------------------------------------------
 
@@ -472,13 +547,14 @@ function sessionTile(x) {
 
 function workCard(row) {
   const lane = laneOfRow(row);
-  const run = runsOf(row).at(-1);
-  return `<article class="wcard ${lane === 'needs' ? 'needs' : lane === 'working' ? 'working' : ''}">
-    <div style="display:flex;gap:8px;align-items:center">${kindChip(row.kind)}${run?.playbook ? `<span class="kind">· ${esc(pbName(run.playbook))}</span>` : ''}<span style="margin-left:auto" class="count">${esc(projName(row.project))}</span></div>
+  const run = taskRuns(row).at(-1);
+  return `<article class="wcard ${lane === 'needs' ? 'needs' : lane === 'working' ? 'working' : lane === 'finished' ? 'finished' : ''}">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${kindChip(row.kind)}${run?.playbook ? `<span class="kind">· ${esc(pbName(run.playbook))}</span>` : ''}${row.outcome && row.outcome.value !== 'open' ? outcomeBadge(row.outcome) : ''}<span style="margin-left:auto" class="count">${esc(projName(row.project))}</span></div>
     <div class="t">${link(href.ticket(row.project, row.subject), subjectTitle(row))}${row.title ? ` <span class="count tech">${esc(row.subject)}</span>` : ''}</div>
     <div class="s">${esc(rowSays(row))}</div>
+    ${progressBar(row, { mini: true })}
     ${run && !run.legacy ? miniSteps(run) : ''}
-    <div class="f">${row.live ? `<span class="badge live">${row.live} open</span>` : ''}<span>${esc(ago(row.last))}</span><span>${esc(tok(row.tokens_split ? row.tokens_new : row.tokens))} ${row.tokens_split ? 'new tokens' : 'tokens'}</span><span>${plural(row.sessions.length, 'session')}</span>${row.commits ? `<span>${plural(row.commits, 'commit')}</span>` : ''}${row.alerts ? `<span class="badge">${plural(row.alerts, 'alert')}</span>` : ''}</div>
+    ${(() => { const t = taskTotals(row); return `<div class="f">${t.live ? `<span class="badge live">${t.live} open</span>` : ''}<span>${esc(ago(row.last))}</span><span>${esc(tok(t.tokens))} ${t.split ? 'new tokens' : 'tokens'}</span><span>${plural(t.sessions, 'session')}</span>${t.commits ? `<span>${plural(t.commits, 'commit')}</span>` : ''}${t.alerts ? `<span class="badge">${plural(t.alerts, 'alert')}</span>` : ''}</div>`; })()}
   </article>`;
 }
 
@@ -589,13 +665,13 @@ function boardControls(withProject = true) {
     ${withProject ? `<select id="f-project" aria-label="Project"><option value="all">All projects</option>${projects.map((p) => `<option value="${esc(p)}"${S.project === p ? ' selected' : ''}>${esc(projName(p))}</option>`).join('')}</select>` : ''}
     <input id="f-q" placeholder="Filter by name" value="${esc(S.q)}" aria-label="Filter">
     <button class="chip${S.adhoc ? ' on' : ''}" data-toggle="adhoc">${S.adhoc ? '✓ ' : ''}Ad hoc work</button>
-    <button class="chip${S.older ? ' on' : ''}" data-toggle="older">${S.older ? '✓ ' : ''}Older than a week</button></div>`;
+    <button class="chip${S.older ? ' on' : ''}" data-toggle="older" title="Tasks quiet for ${esc(S.snap.limits?.horizonDays ?? 14)} days or more">${S.older ? '✓ ' : ''}History</button></div>`;
 }
 
 function board(rows) {
   const q = S.q.toLowerCase();
   rows = rows.filter((r) => !q || subjectTitle(r).toLowerCase().includes(q) || r.subject.toLowerCase().includes(q));
-  const COLS = [['working', 'Working', 'var(--accent)'], ['needs', 'Needs you', 'var(--warning)'], ['active', 'Active today', 'var(--s3)'], ['quiet', 'Quiet this week', 'var(--axis)'], ['older', 'Older', 'var(--surface-3)']];
+  const COLS = [['working', 'Working', 'var(--accent)'], ['needs', 'Needs you', 'var(--warning)'], ['stalled', 'Stalled · no result yet', 'var(--s4)'], ['finished', 'Finished', 'var(--good)'], ['older', 'History', 'var(--surface-3)']];
   const sortRows = (list) => list.sort((a, b) => ms(b.last) - ms(a.last));
   if (S.group === 'status') {
     const cols = COLS.filter(([k]) => k !== 'older' || S.older);
@@ -622,14 +698,16 @@ function viewAlerts() {
   const ids = [...new Set(s.alerts.map((a) => a.id))].sort();
   return `<div class="page-head"><div><h1>Alerts</h1><div class="sub">Raised from what the stores say now. A run waiting longer than ${s.limits.waitMin} min, an active run with no session for ${s.limits.staleMin} min, a context over ${Math.round(s.limits.contextShare * 100)} %; session alerts look back ${s.limits.alertLookbackHours} h.</div></div></div>
     <div class="filters">${chip('top', 'Critical and high', s.alerts.filter((a) => a.severity === 'critical' || a.severity === 'high').length)}${chip('medium', 'Medium', s.alerts.filter((a) => a.severity === 'medium').length)}${chip('low', 'Minor', s.alerts.filter((a) => a.severity === 'low').length)}${chip('all', 'All', s.alerts.length)}${tech(ids.map((id) => chip(id, id.replace('ALR-', '').toLowerCase(), s.alerts.filter((a) => a.id === id).length)).join(''))}</div>
-    ${card('Alerts', alertList(list), { hint: `${list.length} shown`, flush: true })}`;
+    ${card('Alerts', alertList(list), { hint: `${list.length} shown`, flush: true })}
+    ${(s.alerts_resolved ?? []).length ? `<div>${reveal('alerts-resolved', `${plural(s.alerts_resolved.length, 'alert')} resolved by later work`)}</div>${shown('alerts-resolved') ? card('Resolved by later work', `<div class="list">${s.alerts_resolved.map((a) => `<div class="row">${sevBadge(a.severity)}<div class="main"><div class="title">${esc(a.title)}</div><div class="meta"><span>${esc(a.subject ?? '')}</span><span class="sep">resolved: ${esc(a.resolved_by)}</span></div></div><div class="side">${esc(ago(a.since))}</div></div>`).join('')}</div>`, { flush: true }) : ''}` : ''}
+    ${(s.alerts_quality ?? []).length ? `<div>${reveal('alerts-quality', `${plural(s.alerts_quality.length, 'quality signal')} (friction, no check, unfiled): for analytics, not action`)}</div>${shown('alerts-quality') ? card('Quality signals', alertList(s.alerts_quality, 'alerts-q'), { flush: true }) : ''}` : ''}`;
 }
 
 function viewProject(id) {
   const s = S.snap;
   const p = s.projects.find((x) => x.id === id);
   if (!p) return empty(`No project ${id}.`);
-  const all = s.subjects.filter((r) => r.project === id);
+  const all = s.subjects.filter((r) => r.project === id && !r.alias_of);
   const rows = all.filter((r) => S.adhoc || S.details || r.kind !== 'adhoc');
   const lanes = all.map(laneOfRow);
   const count = (k) => lanes.filter((l) => l === k).length;
@@ -642,7 +720,7 @@ function viewProject(id) {
   const heat = `<div class="heat" style="grid-template-columns: max-content repeat(${days.length}, minmax(14px, 1fr))"><span></span>${days.map((d) => `<span class="day">${esc(d.slice(8))}</span>`).join('')}${flags.map((f) => `<span class="lbl">${esc(f.replaceAll('_', ' '))}</span>${days.map((d) => { const n = ses.filter((x) => dayOf(x.started) === d && x.flags.includes(f)).length; return `<span class="cell" style="${n ? `background:color-mix(in srgb, var(--s1) ${20 + Math.round((80 * n) / heatMax)}%, var(--surface-2))` : ''}" ${tipAttr([`${n} session(s)`, `${f.replaceAll('_', ' ')} · ${d}`])}></span>`; }).join('')}`).join('')}</div>`;
   return `
     <div><div class="crumbs">${link('#/', 'Now')} / project</div>
-    <div class="hero"><div><h1>${esc(projName(id))}</h1><div class="status-text">${count('working') ? `${pill('busy', `${count('working')} working`)}` : ''}${count('needs') ? pill('idle', `${count('needs')} need you`) : ''}${count('active') ? pill('active', `${count('active')} active today`) : ''}<span class="muted">${plural(all.length, 'subject')} · last activity ${esc(ago(p.last))}</span></div>
+    <div class="hero"><div><h1>${esc(projName(id))}</h1><div class="status-text">${count('working') ? `${pill('busy', `${count('working')} working`)}` : ''}${count('needs') ? pill('idle', `${count('needs')} need you`) : ''}${count('stalled') ? pill('partial', `${count('stalled')} stalled`) : ''}${count('finished') ? pill('done', `${count('finished')} finished`) : ''}<span class="muted">${plural(all.length, 'subject')} · last activity ${esc(ago(p.last))}</span></div>
     <div class="meta">${p.registered ? '' : 'Work whose folder matches no registered project. '}${p.repos?.length ? `Repositories: ${p.repos.map((r) => esc(r.name !== r.key ? `${r.key} · ${r.name}` : r.key)).join(', ')}. ` : ''}${p.lessons ? `${plural(p.lessons, 'lesson')} waiting for triage in the Vault inbox.` : ''} ${projBadge(id)}</div></div></div></div>
     ${boardControls(false)}
     ${board(rows)}
@@ -659,9 +737,10 @@ async function viewTicket(project, subject, runId) {
   const s = S.snap;
   const row = s.subjects.find((x) => x.project === project && x.subject === subject);
   if (!row) return empty(`No subject ${subject} in ${projName(project)}.`);
-  const runs = runsOf(row);
+  // The ticket with its branch aliases (plan 013 D1): their runs, sessions and alerts are the ticket's.
+  const runs = taskRuns(row).sort((a, b) => ms(a.started) - ms(b.started));
   const pick = runs.find((r) => r.id === (runId ?? S.pickRun)) ?? runs.at(-1);
-  const sessions = s.sessions.filter((x) => row.sessions.includes(x.id)).map((x) => ({ ...x, linkKind: pick ? (x.runs.find((l) => l.run === pick.id)?.link ?? 'subject') : 'subject' })).sort((a, b) => ms(a.started) - ms(b.started));
+  const sessions = taskSessions(row).map((x) => ({ ...x, linkKind: pick ? (x.runs.find((l) => l.run === pick.id)?.link ?? 'subject') : 'subject' })).sort((a, b) => ms(a.started) - ms(b.started));
   const run = pick ? (await detail('run', pick.id)) ?? pick : null;
   const runNo = (r) => /-(r\d+)$/.exec(r.folder)?.[1] ?? r.run ?? '';
   const tabs = runs.length > 1 ? `<div class="seg">${runs.map((r) => `<button class="${r.id === pick.id ? 'on' : ''}" data-run="${esc(r.id)}">${esc(pbName(r.playbook) || r.folder)} ${esc(runNo(r))}</button>`).join('')}</div>` : '';
@@ -679,16 +758,18 @@ async function viewTicket(project, subject, runId) {
   const mainFiles = (run?.files ?? []).filter((f) => !/^(work|evidence|subagents)\//.test(f) && !/^(ledger\.jsonl|state\.yaml)$/.test(f));
   const otherFiles = (run?.files ?? []).filter((f) => !mainFiles.includes(f));
   const mentioned = s.sessions.filter((x) => (row.mentioned ?? []).includes(x.id)).sort((a, b) => ms(b.started) - ms(a.started));
-  const alerts = s.alerts.filter((a) => a.project === project && a.subject === subject && !(row.mentioned ?? []).includes(a.session) && (S.details || a.severity !== 'low'));
+  const keys = new Set(taskRows(row).map((r) => r.subject));
+  const alerts = s.alerts.filter((a) => a.project === project && keys.has(a.subject) && !(row.mentioned ?? []).includes(a.session) && (S.details || a.severity !== 'low'));
   const keyIsTitle = row.kind !== 'ticket' || !row.title;
   const repos = run && !run.legacy && run.repos?.length ? `<div class="meta" style="margin-top:10px">${run.repos.map((r) => `<span>${esc(repoName(project, r.key))}${r.branch ? ` on <span class="mono">${esc(r.branch)}</span>` : ''}</span>`).join('<span class="sep"></span>')}</div>` : '';
   const evPage = pageOf('evidence', ev);
   return `
     <div><div class="crumbs">${link(href.project(project), projName(project))} / ${esc((KIND[row.kind] ?? KIND.ticket)[0].toLowerCase())}</div>
     <div class="hero"><div style="flex:1;min-width:0">${kindChip(row.kind)}<h1>${keyIsTitle ? esc(subjectTitle(row)) : `<span class="tkey">${esc(row.subject)}</span> ${esc(row.title)}`}</h1>
-      <div class="meta">${row.sessions.length ? `${plural(row.sessions.length, 'work session')} · ${esc(dur(row.active_min))} of agent time · ${plural(row.commits, 'commit')}` : 'no work session recorded'}${row.parent?.title ? ` · feature: ${esc(row.parent.title)}` : ''}${row.title_from === 'tracker' ? tech(' · title from the tracker') : ''}</div></div>
+      <div class="meta">${(() => { const t = taskTotals(row); return t.sessions ? `${plural(t.sessions, 'work session')} · ${esc(dur(t.active))} of agent time · ${plural(t.commits, 'commit')}` : 'no work session recorded'; })()}${row.parent?.title ? ` · feature: ${esc(row.parent.title)}` : ''}${row.title_from === 'tracker' ? tech(' · title from the tracker') : ''}</div></div>
       <div class="actions">${tabs}</div></div></div>
     ${statusCard(row, run, sessions)}
+    ${row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: `${outcomeBadge(row.outcome)}${row.bug ? ' <span class="tag">bug</span>' : ''}${row.tracker_status ? ` <span class="tag">tracker: ${esc(row.tracker_status)}</span>` : ''}` }) : ''}
     ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}
     ${run ? card(run.legacy ? 'Old-format run' : `${pbName(run.playbook)} run ${runNo(run)}`, run.legacy ? `<div class="notice">This run was written before the run contract (state.md, no ledger), so there are no phases to show. Its files are below.</div>` : `${stepper(run)}${run.progress ? `<p class="say" style="margin:16px 0 12px">${esc(run.progress)}</p>` : ''}${budget}${repos}<div style="margin-top:14px">${facts}</div>${stageGantt(run) ? `<h3 class="sub-h">Stages over time</h3>${stageGantt(run)}` : ''}`, { hint: run.legacy ? '' : `started ${clock(run.started)} · updated ${ago(run.updated)}` }) : ''}
     ${run?.waiting ? card('What it waits for from you', `<div class="list"><div class="row"><div class="main"><div class="title">${esc(run.waiting.sheet_title ?? `Your answer at ${run.waiting.gate ?? run.next}`)}</div><div class="meta"><span>gate ${esc(run.waiting.gate ?? run.next)}</span><span class="sep">waiting for ${esc(dur(minsSince(run.waiting.since)))}</span>${run.waiting.sheet_file ? `<span class="sep mono">${esc(run.waiting.sheet_file)}</span>` : ''}</div></div>${run.waiting.sheet_file ? `<button class="btn primary" data-file="${esc(run.waiting.sheet_file)}" data-runid="${esc(run.id)}">Open the sheet</button>` : pill(run.status)}</div>
@@ -696,10 +777,10 @@ async function viewTicket(project, subject, runId) {
       ${run.waiting.answer_hint ? `<div class="row"><div class="main"><b>How to answer:</b> ${esc(run.waiting.answer_hint)}</div></div>` : ''}
       ${(run.handoff?.open ?? []).map((o) => `<div class="row"><div class="main muted">Open: ${esc(o)}</div></div>`).join('')}
       ${(() => { const asking = sessions.filter((x) => x.live && sessionState(x) === 'idle' && x.linkKind !== 'subject'); return asking.map((x) => `<a class="row" href="${esc(href.session(x.id))}"><div class="main"><div class="title">Reply in ${esc(termName(x))}</div><div class="meta">${esc(sessionAsks(x, 300) || sessionSays(x))}</div></div>${pill('idle', 'answer there')}</a>`).join(''); })()}</div>`, { flush: true }) : ''}
-    ${card('What has been done', `${doneList(sessions)}
+    ${card('What happened', `${progressTimeline(row)}
       ${mentioned.length ? `<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${shown('mentioned') ? `<div class="list" style="margin-top:8px">${mentioned.map((x) => `<a class="row" href="${esc(href.session(x.id))}"><div class="main"><div class="title">“${esc(sesName(x))}”</div><div class="meta"><span>${esc(clock(x.started))}</span><span class="sep">${esc(x.relation_why ?? 'only mentioned it')}</span></div></div></a>`).join('')}</div>` : ''}</div>` : ''}
-      <div class="fold">${reveal('ticket-tech', 'technical details of each session')}${shown('ticket-tech') ? `<div style="margin-top:10px">${journal(sessions)}</div>` : ''}</div>`, { hint: run && !run.legacy ? 'newest first' : 'newest first · this work did not go through a playbook, so its steps were not recorded one by one' })}
-    ${row.notes.length ? card('Outcome notes', `<div class="list">${row.notes.slice().reverse().map((n) => `<div class="row"><div class="main"><div class="meta"><span>${esc(clock(n.ts))}</span></div>${n.left ? `<div class="say"><b>Left:</b> ${esc(n.left)}</div>` : ''}${n.wrong ? `<div class="say"><b>Went wrong:</b> ${esc(n.wrong)}</div>` : ''}${n.lesson ? `<div class="say"><b>Lesson:</b> ${esc(n.lesson)}</div>` : ''}</div>${pill(n.result)}</div>`).join('')}</div>`, { flush: true }) : ''}
+      <div class="fold">${reveal('ticket-tech', 'technical details of each session')}${shown('ticket-tech') ? `<div style="margin-top:10px">${journal(sessions)}</div>` : ''}</div>`, { hint: run && !run.legacy ? 'newest first · solid stages were recorded by the run, dashed ones inferred from a session' : 'newest first · no playbook run: the stages are inferred from what each session did (dashed)' })}
+    ${row.notes.length ? card('Outcome notes', `<div class="list">${row.notes.slice().reverse().map((n) => `<div class="row"><div class="main"><div class="meta"><span>${esc(clock(n.ts))}</span></div>${n.title ? `<div class="title">${esc(n.title)}</div>` : ''}${n.did ? `<div class="say">${esc(n.did)}</div>` : ''}${n.left ? `<div class="say"><b>Left:</b> ${esc(n.left)}</div>` : ''}${n.wrong ? `<div class="say"><b>Went wrong:</b> ${esc(n.wrong)}</div>` : ''}${n.lesson ? `<div class="say"><b>Lesson:</b> ${esc(n.lesson)}</div>` : ''}</div>${pill(n.result)}</div>`).join('')}</div>`, { flush: true }) : ''}
     ${run && ev.length ? card('Evidence', `${shown('evidence') ? `${evPage.pager}<div class="list">${evPage.items.map((e) => `<div class="row"><div class="main"><div class="say">${esc(e.claim)}</div>${tech(`<div class="meta mono">${esc(e.id)} · ${esc(e.artifact ?? '')}</div>`)}</div><div class="side">${pill(e.status)}</div></div>`).join('')}</div>` : ''}<div style="padding:10px 16px">${reveal('evidence', `${ev.length} evidence records`)}</div>`, { flush: true, hint: `${evCount('confirmed')} confirmed · ${evCount('probable')} probable · ${evCount('refuted')} refuted` }) : ''}
     ${run?.files?.length ? card('Run files', `<div class="files">${mainFiles.map(fileLink).join('')}</div>${otherFiles.length ? `${shown('files') ? `<div class="files">${otherFiles.map(fileLink).join('')}</div>` : ''}<div style="padding:0 16px 12px">${reveal('files', `${otherFiles.length} evidence and working files`)}</div>` : ''}`, { flush: true, hint: 'opens as plain text' }) : ''}`;
 }
@@ -724,12 +805,12 @@ async function viewSession(id) {
       ${(() => { const on = sessionRun(x); return on ? `<div class="meta">Works on ${link(href.run(on.run.id), on.text)}${on.link === 'probable' ? ' <span class="muted">(probable: same subject and time)</span>' : ' <span class="muted">(its tool calls wrote to this run)</span>'}</div>` : ''; })()}</div>
       <div class="actions">${ring(x.peak_context, x.context_window, 76)}${openBtn(x)}<button class="chip" data-copy="${esc(`claude --resume ${x.id}`)}" title="Copy a command that resumes this session">Copy resume command</button></div></div></div>
     ${x.live && (x.ask || x.asking?.length || x.last_text) ? card(st === 'busy' ? 'What it said last' : 'What it expects from you', askBlock(x)) : ''}
-    ${card('What this session did', `<div class="say">${esc(storyOf(x) || sessionSays(x))}</div>${x.relation === 'mentioned' ? `<p class="muted" style="margin:8px 0 0;font-size:12.5px">Filed under ${esc(x.subject)}, but it only mentioned that ticket: ${esc(x.relation_why ?? '')}.</p>` : ''}<div class="fold">${reveal(`ran-${x.id}`, 'skills, subagents and checks')}${shown(`ran-${x.id}`) ? ranChips(x.ran) : ''}</div>`)}
+    ${card('What this session did', `${x.story ? `<div class="tl-h" style="font-size:15px">${esc(x.story.headline)}<span class="tl-src">${esc(STORY_FROM[x.story.from] ?? '')}</span></div>${x.story.body ? `<div class="tl-b">${esc(x.story.body)}</div>` : ''}` : `<div class="say">${esc(storyOf(x) || sessionSays(x))}</div>`}${(() => { const evs = (row?.milestones?.events ?? []).filter((e) => e.session === x.id); return evs.length ? `<div class="tl-ms">${evs.map(msChip).join('')}</div>` : ''; })()}${!x.live && x.last_text ? `<blockquote class="tl-q"><span class="tl-ql">Its last message</span>${esc(cut(x.last_text, 400))}</blockquote>` : ''}${x.areas?.length ? `<div class="meta" style="margin-top:8px"><span>Edited in ${esc(x.areas.map((a) => `${a.path} (${a.edits})`).join(', '))}</span></div>` : ''}${x.relation === 'mentioned' ? `<p class="muted" style="margin:8px 0 0;font-size:12.5px">Filed under ${esc(x.subject)}, but it only mentioned that ticket: ${esc(x.relation_why ?? '')}.</p>` : ''}<div class="fold">${reveal(`ran-${x.id}`, 'skills, subagents and checks')}${shown(`ran-${x.id}`) ? ranChips(x.ran) : ''}</div>`)}
     ${x.live && x.activity ? card('Activity', `<div style="display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap"><div class="doing ${st === 'idle' ? 'wait' : ''}" style="flex:1;min-width:240px">${st === 'busy' ? '<span class="spin"></span>' : '⏸'}<span>${esc(sessionSays(x))}</span></div>${spark(x.activity.buckets)}</div>`) : ''}
     ${card('Tokens', `<div class="facts" style="margin-bottom:14px"><div class="fact"><b>${esc(tok(x.tokens_new))}</b>new work</div><div class="fact"><b>${esc(tok(x.tokens_by?.cache_read))}</b>context re-read</div><div class="fact"><b>${esc(tok(x.tokens_total))}</b>total recorded</div><div class="fact"><b>${pct(x.tokens_agents, x.tokens_total)} %</b>by subagents</div></div>${splitBar(x.tokens_by)}${x.tokens_by?.source === 'transcript' ? tech('<p class="muted" style="margin:10px 0 0;font-size:12px">Split read from the transcript: this session\'s digest was written before the split existed.</p>') : ''}`)}
     <div class="grid g-2">
       ${card('Subagents', agents, { flush: true, hint: plural(x.agents.length, 'subagent') })}
-      <div class="grid">${card('Playbook runs', `<div class="list">${runLinks}</div>`, { flush: true })}${card('Checks and commits', `<div class="facts" style="padding:0 0 10px"><div class="fact"><b>${checks.length - red}</b>green checks</div><div class="fact"><b>${red}</b>red checks</div><div class="fact"><b>${x.commits.length}</b>commits</div><div class="fact"><b>${x.edits}</b>file edits</div></div>${checks.length ? `${shown('checks') ? checkList : ''}${reveal('checks', `${checks.length} check commands`)}` : ''}${x.commits.length ? tech(`<div class="list" style="margin-top:10px">${x.commits.map((c) => `<div class="row"><div class="main"><span class="mono">${esc(c.sha)}</span> <span class="count">${esc(c.branch ?? '')}</span></div><div class="side">${esc(clock(c.ts))}</div></div>`).join('')}</div>`) : ''}`)}</div>
+      <div class="grid">${card('Playbook runs', `<div class="list">${runLinks}</div>`, { flush: true })}${card('Checks and commits', `<div class="facts" style="padding:0 0 10px"><div class="fact"><b>${checks.length - red}</b>green checks</div><div class="fact"><b>${red}</b>red checks</div><div class="fact"><b>${x.commits.length}</b>commits</div><div class="fact"><b>${x.edits}</b>file edits</div></div>${checks.length ? `${shown('checks') ? checkList : ''}${reveal('checks', `${checks.length} check commands`)}` : ''}${x.commits.length || x.pr_titles?.length ? `<div class="list" style="margin-top:10px">${x.commits.map((c) => `<div class="row"><div class="main">${c.subject ? `<div class="title" style="white-space:normal">${esc(c.subject)}</div>` : ''}<div class="meta">${tech(`<span class="mono">${esc(c.sha)}</span>`)}<span>${esc(c.branch ?? '')}</span></div></div><div class="side">${esc(clock(c.ts))}</div></div>`).join('')}${(x.pr_titles ?? []).map((t) => `<div class="row"><div class="main"><div class="title" style="white-space:normal">⇪ PR: ${esc(t)}</div></div></div>`).join('')}</div>` : ''}`)}</div>
     </div>
     <div class="tech">${card('Technical details', `<dl class="kv"><dt>Folder</dt><dd class="mono">${esc(x.cwd ?? '—')}</dd><dt>Models</dt><dd class="mono">${esc(x.models.join(', ') || '—')}</dd><dt>Branches</dt><dd class="mono">${esc(x.branches.join(', ') || '—')}</dd><dt>Subject from</dt><dd>${esc(x.subject_from ?? '—')}</dd><dt>Flags</dt><dd>${esc(x.flags.map((f) => f.replaceAll('_', ' ')).join(', ') || 'none')}</dd><dt>Tool errors</dt><dd>${esc(Object.entries(x.tool_errors ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none')}</dd><dt>Turns</dt><dd>${x.turns} turns · ${x.tool_calls} tool calls · ${x.compactions} compactions · ${x.interrupts} interrupts · ${x.denials} denials</dd></dl>`)}</div>`;
 }
