@@ -13,7 +13,7 @@ import { card, empty, href, kindChip, link, pageOf, pill, reveal, tech } from '.
 import { journal, statusCard } from '../ui/session.js';
 import { stageCard } from '../ui/stage.js';
 import { outcomeBadge, progressBar, progressTimeline } from '../ui/task.js';
-import { taskTokensCard } from '../ui/usage.js';
+import { ticketTabs } from '../ui/usage.js';
 import { alertList } from '../ui/work.js';
 
 export async function viewTicket(project, subject, runId) {
@@ -67,6 +67,7 @@ export async function viewTicket(project, subject, runId) {
         'work session')} · ${dur(t.active)} of agent time · ${plural(t.commits, 'commit')}` : 'no work session recorded'; })()}${row.parent?.title
           ? html` · feature: ${row.parent.title}` : ''}${row.title_from === 'tracker' ? tech(' · title from the tracker') : ''}</div></div>
       <div class="actions">${tabs}</div></div></div>
+    ${ticketTabs(row.project, row.subject, 'story')}
     ${statusCard(row, run, sessions)}
     ${stageCard(row)}
     ${row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
@@ -83,7 +84,6 @@ export async function viewTicket(project, subject, runId) {
       ${run.waiting.answer_hint ? html`<div class="row"><div class="main"><b>How to answer:</b> ${run.waiting.answer_hint}</div></div>` : ''}
       ${(run.handoff?.open ?? []).map((o) => html`<div class="row"><div class="main muted">Open: ${o}</div></div>`)}
       ${(() => { const asking = sessions.filter((x) => x.live && sessionState(x) === 'idle' && x.linkKind !== 'subject'); return asking.map((x) => html`<a class="row" href="${href.session(x.id)}"><div class="main"><div class="title">Reply in ${termName(x)}</div><div class="meta">${sessionAsks(x, 300) || sessionSays(x)}</div></div>${pill('idle', 'answer there')}</a>`); })()}</div>`, { flush: true }) : ''}
-    ${taskTokensCard(row)}
     ${card('What happened', html`${progressTimeline(row)}
       ${mentioned.length ? html`<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${
         shown('mentioned') ? html`<div class="list mt-8">${mentioned.map((x) => html`<a class="row" href="${
