@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hostOf, ciOf, prRecord, subjectFor, syncVault, due, markRun, bbRecord, listBitbucket, REMOTE_FILE } from './sync.mjs';
+import { hostOf, ciOf, prRecord, subjectFor, syncVault, due, markRun, bbRecord, listBitbucket, bbCi, ownAccount, REMOTE_FILE } from './sync.mjs';
 
 const T = { timeout: 10000 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-sync-'));
@@ -181,13 +181,15 @@ const bb = (o = {}) => ({
   created_on: '2026-11-01T10:00:00.000000+00:00', updated_on: '2026-11-02T10:00:00.000000+00:00',
   links: { html: { href: 'https://bitbucket.org/acme/legacy-fe/pull-requests/5' } }, participants: [], ...o,
 });
-/** A fake fetch: pages of PRs per repository, every request recorded. */
-function fakeFetch(pages, { status = 200 } = {}) {
+/** A fake fetch: pages of PRs per repository, build statuses per PR id, every request recorded. */
+function fakeFetch(pages, { status = 200, statuses = {} } = {}) {
   const calls = [];
   const fetchFn = async (url, init) => {
     calls.push({ url: String(url), headers: init?.headers ?? {} });
     if (status !== 200) return { ok: false, status, json: async () => ({}) };
     const u = new URL(url);
+    const st = /\/pullrequests\/(\d+)\/statuses$/.exec(u.pathname);
+    if (st) return { ok: true, status: 200, json: async () => ({ values: (statuses[st[1]] ?? []).map((state) => ({ state })) }) };
     const page = Number(u.searchParams.get('page') ?? '1');
     const values = pages[page - 1] ?? [];
     return { ok: true, status: 200, json: async () => ({ values, ...(page < pages.length ? { next: `${BASE}/acme/legacy-fe/pullrequests?page=${page + 1}` } : {}) }) };
@@ -236,4 +238,53 @@ test('syncVault: a Bitbucket project reads its PRs with the credential its proje
   assert.match(fs.readFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', REMOTE_FILE), 'utf8'), /source: bitbucket/);
   const none = await syncVault({ vault: v, fetchFn: f.fetchFn, env: {}, now: new Date() });
   assert.deepEqual(none.skipped, [{ project: 'bb', repo: 'acme/legacy-fe', reason: 'bitbucket.org: BB_U or BB_T is not set' }]);
+});
+
+test('bbCi: a PR\'s build statuses in one word: any failure or stop is red, anything running is pending, all passed is green', T, () => {
+  const s = (...states) => states.map((state) => ({ state }));
+  assert.equal(bbCi([]), 'none');
+  assert.equal(bbCi(null), 'none');
+  assert.equal(bbCi(s('SUCCESSFUL', 'SUCCESSFUL')), 'green');
+  assert.equal(bbCi(s('SUCCESSFUL', 'INPROGRESS')), 'pending');
+  assert.equal(bbCi(s('INPROGRESS', 'FAILED')), 'red');
+  assert.equal(bbCi(s('STOPPED')), 'red');
+});
+
+test('ownAccount: the author of most PRs on branches your sessions worked on; unknown when the evidence is thin or split', T, () => {
+  const pr = (account, branch) => ({ author: { account_id: account }, source: { branch: { name: branch } } });
+  const mine = new Set(['fix/LEG-1-x', 'feat/LEG-2-y', 'feat/LEG-3-z', 'main']);
+  assert.equal(ownAccount([pr('A', 'fix/LEG-1-x'), pr('A', 'feat/LEG-2-y'), pr('A', 'feat/LEG-3-z'), pr('B', 'fix/LEG-1-x'), pr('B', 'other')], mine), 'A');
+  assert.equal(ownAccount([pr('A', 'fix/LEG-1-x')], mine), null, 'one PR is not enough');
+  assert.equal(ownAccount([pr('A', 'fix/LEG-1-x'), pr('B', 'feat/LEG-2-y')], mine), null, 'a split says nothing');
+  assert.equal(ownAccount([pr('B', 'main'), pr('B', 'main'), pr('A', 'fix/LEG-1-x')], mine), null, 'a default branch is everyone\'s');
+  assert.equal(ownAccount([], new Set()), null);
+});
+
+test('syncVault (Bitbucket): only your PRs reach a ticket, a PR folder keeps its author, an open PR gets its CI; unknown account keeps all, said', T, async () => {
+  const v = vault({ projects: { bb: projBbApi }, subjects: { bb: ['LEG-1', 'LEG-2', 'pr-legacy-fe-9'] } });
+  fs.writeFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', 'logs', '2026-11-01-aaaaaaaa.yaml'), 'v: 2\nbranches: [fix/LEG-1-x, feat/LEG-2-y]\n');
+  const me = { account_id: 'A' };
+  const them = { account_id: 'B' };
+  const pages = [[
+    bb({ id: 5, author: me }),
+    bb({ id: 6, author: me, state: 'MERGED', title: 'LEG-2 x', source: { branch: { name: 'feat/LEG-2-y' } } }),
+    bb({ id: 7, author: them, title: 'LEG-1 their part', source: { branch: { name: 'fix/LEG-1-other' } } }),
+    bb({ id: 9, author: them, title: 'their change', source: { branch: { name: 'feat/theirs' } } }),
+  ]];
+  const f = fakeFetch(pages, { statuses: { 5: ['FAILED'], 9: ['SUCCESSFUL'] } });
+  const r = await syncVault({ vault: v, fetchFn: f.fetchFn, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date('2026-11-07T12:00:00Z') });
+  assert.deepEqual(r.written.map((w) => `${w.subject}:${w.prs}`).sort(), ['LEG-1:1', 'LEG-2:1', 'pr-legacy-fe-9:1']);
+  assert.deepEqual(r.notes, [], 'the account was told from the sessions\' branches');
+  const leg1 = fs.readFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', REMOTE_FILE), 'utf8');
+  assert.ok(leg1.includes('number: 5') && !leg1.includes('number: 7'), 'a teammate\'s PR on your ticket is not yours');
+  assert.match(leg1, /ci: red/);
+  assert.match(fs.readFileSync(path.join(v, 'projects', 'bb', 'tickets', 'pr-legacy-fe-9', REMOTE_FILE), 'utf8'), /ci: green/);
+  assert.ok(!f.calls.some((c) => c.url.includes('/pullrequests/6/statuses')), 'no CI read for a merged PR');
+
+  // Without branches from your sessions, the account cannot be told: every author is kept, and the sync says so.
+  const w = vault({ projects: { bb: projBbApi }, subjects: { bb: ['LEG-1'] } });
+  const r2 = await syncVault({ vault: w, fetchFn: fakeFetch(pages).fetchFn, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date() });
+  assert.deepEqual(r2.written, [{ project: 'bb', subject: 'LEG-1', prs: 2 }]);
+  assert.equal(r2.notes.length, 1);
+  assert.match(r2.notes[0].reason, /every author kept/);
 });
