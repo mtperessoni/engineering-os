@@ -241,3 +241,14 @@ test('a ticket counts the sessions and runs of its branch aliases; an alias is n
   assert.equal(t.red_checks, 1);
   assert.equal(t.outcome, 'done');
 });
+
+test('analytics per project: a project active only through a live session started before the range still has its row', T, () => {
+  const sessions = [ses({ id: 'a1', started: iso(30) }), ses({ id: 'c1', project: 'c', subject: 'C-1', live: true, started: iso(3 * 24 * 60) })];
+  const subjects = [subject({ sessions: ['a1'] }), subject({ project: 'c', subject: 'C-1', sessions: ['c1'] })];
+  const a = analyticsOf({ sessions, subjects, runs: [] }, { days: 1, now: NOW });
+  const c = a.projects.find((p) => p.key === 'c');
+  assert.ok(c, 'its task is in the range, so is the project');
+  assert.equal(c.current.sessions, 0);
+  assert.equal(c.current.tasks, 1);
+  assert.equal(c.current.tasks_open, 1);
+});

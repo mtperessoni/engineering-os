@@ -255,9 +255,10 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
     for (const r of split) byProject[r.project] = (byProject[r.project] ?? 0) + (r.tokens_new ?? 0);
     return { day: d, sessions: xs.length, tokens_new: sum(split, (r) => r.tokens_new), reread: sum(split, (r) => r.reread), active_min: sum(xs, (r) => r.active_min), by_project: byProject };
   });
-  // Each project with sessions in the range: the period's numbers and its own previous period (CKP-ANA-12).
+  // Each project with a session or a task in the range (a live session started earlier keeps its task in the range):
+  // the period's numbers and its own previous period (CKP-ANA-12).
   const of = (key) => (x) => x.project === key;
-  const projects = [...new Set(rows.map((r) => r.project))]
+  const projects = [...new Set([...rows, ...tasks].map((r) => r.project))]
     .map((key) => ({ key, current: periodKpis(rows.filter(of(key)), tasks.filter(of(key))), previous: periodKpis(prevRows.filter(of(key)), prevTasks.filter(of(key))) }))
     .sort((x, y) => y.current.tokens_new_total - x.current.tokens_new_total);
 

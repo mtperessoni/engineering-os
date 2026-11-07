@@ -15,7 +15,7 @@ import { board, boardControls } from '../ui/work.js';
 async function projectKpis(id) {
   const days = S.anaDays;
   let a;
-  try { a = await analytics(days, id); } catch (e) { return html`<div class="notice">Analytics unavailable: ${e.message}</div>`; }
+  try { a = await analytics(days, id, { stale: true }); } catch (e) { return html`<div class="notice">Analytics unavailable: ${e.message}</div>`; }
   const c = a.kpis.current, p = a.kpis.previous;
   const rate = (x) => (x == null ? '—' : `${Math.round(100 * x)} %`);
   const range = days === 1 ? 'today' : `last ${days} days`;

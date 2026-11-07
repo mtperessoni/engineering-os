@@ -168,3 +168,26 @@ test('the project page shows where its work stands; its charts are on its Analyt
   assert.match(ana, /Friction over time/);
   assert.match(ana, /re-read from cache/);
 });
+
+test('the project page says when its analytics cannot be read, and never waits on a slow read once it has had one', T, async () => {
+  const real = globalThis.fetch;
+  const analyticsAnswer = (answer) => { globalThis.fetch = async (url) => (new URL(url, 'http://127.0.0.1').pathname === '/api/analytics' ? answer() : real(url)); };
+  Object.assign(S, { snap: P, details: false, page: {}, ana: null });
+  S.anaLast.clear();
+  try {
+    S.version = 'pv0';
+    analyticsAnswer(() => ({ ok: false, status: 500, json: async () => ({ error: 'down' }) }));
+    const failed = check('project page, analytics down', await route('#/p/a'));
+    assert.match(failed, /Analytics unavailable: down/);
+    assert.ok(!failed.includes('Open the analytics of this project'));
+    globalThis.fetch = real;
+    S.version = 'pv1';
+    assert.match(String(await route('#/p/a')), /Open the analytics of this project/);
+    // A new snapshot version and a read that never ends: the page renders with the last analytics, refreshed behind it.
+    S.version = 'pv2';
+    analyticsAnswer(() => new Promise(() => {}));
+    const out = await Promise.race([route('#/p/a'), new Promise((r) => setTimeout(() => r('timed out'), 1000))]);
+    assert.notEqual(out, 'timed out');
+    assert.match(String(out), /Open the analytics of this project/);
+  } finally { globalThis.fetch = real; }
+});
