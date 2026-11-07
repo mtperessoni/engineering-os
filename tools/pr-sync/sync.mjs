@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { loadProjects } from '../which-lite.mjs';
 import { locateVault, normRemote } from '../lib/locate.mjs';
+import { parse as parseSubset } from '../lib/yaml-subset.mjs';
 import { toYaml, redactText, slug } from '../run-log/log.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -91,14 +92,61 @@ function writeAtomic(file, text) {
   fs.renameSync(tmp, file);
 }
 
+// --- Bitbucket Cloud (a project's bindings.pr_api: base, user_env, token_env) ----------------------------------------
+const BB_STATES = ['OPEN', 'MERGED', 'DECLINED', 'SUPERSEDED'];
+const BB_FIELDS = ['next', 'values.id', 'values.title', 'values.state', 'values.draft', 'values.source.branch.name', 'values.created_on',
+  'values.updated_on', 'values.links.html.href', 'values.participants.role', 'values.participants.state', 'values.participants.approved'].join(',');
+const isoOf = (t) => { const m = Date.parse(t ?? ''); return Number.isFinite(m) ? new Date(m).toISOString() : null; };
+
+/** One Bitbucket PR as the facts remote.yaml keeps. CI is `none`: a pull-request token reads no pipeline (project a's
+ *  EP-pr.md). The review: changes requested by anyone, else approved by anyone, else needed while the PR is open. */
+export function bbRecord(v, repo) {
+  const open = v.state === 'OPEN';
+  const state = open ? (v.draft ? 'draft' : 'open') : v.state === 'MERGED' ? 'merged' : 'closed';
+  const ps = Array.isArray(v.participants) ? v.participants : [];
+  const review = ps.some((p) => p?.state === 'changes_requested') ? 'changes_requested' : ps.some((p) => p?.state === 'approved' || p?.approved === true)
+    ? 'approved' : open ? 'review_required' : 'none';
+  const updated = isoOf(v.updated_on);
+  return {
+    repo, number: Number(v.id), title: cut(v.title), url: String(v.links?.html?.href ?? ''), state, ci: 'none', review,
+    branch: String(v.source?.branch?.name ?? ''), created: isoOf(v.created_on), updated,
+    merged: state === 'merged' ? updated : null, closed: state === 'closed' ? updated : null,
+  };
+}
+
+/** Every PR of a repository, newest update first, up to `pages` of 50. Basic auth from the given user and token; the
+ *  token is never put in a message. Only an https://api.bitbucket.org/ base is accepted. */
+export async function listBitbucket(repo, { base, user, token, fetchFn = fetch, pages = 10 }) {
+  if (!/^https:\/\/api\.bitbucket\.org\//.test(String(base))) throw new Error('pr_api.base must be on https://api.bitbucket.org/');
+  const q = new URLSearchParams([...BB_STATES.map((s) => ['state', s]), ['pagelen', '50'], ['sort', '-updated_on'], ['fields', BB_FIELDS]]);
+  let url = `${String(base).replace(/\/+$/, '')}/${repo}/pullrequests?${q}`;
+  const headers = { Authorization: `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`, Accept: 'application/json' };
+  const out = [];
+  for (let i = 0; url && i < pages; i++) {
+    const res = await fetchFn(url, { headers });
+    if (!res.ok) throw new Error(`Bitbucket answered ${res.status} for ${repo}`);
+    const body = await res.json();
+    out.push(...(Array.isArray(body?.values) ? body.values : []));
+    url = typeof body?.next === 'string' && body.next.startsWith('https://api.bitbucket.org/') ? body.next : null;
+  }
+  return out;
+}
+
+/** A project's pr_api binding (project.yaml), or null. */
+function prApiOf(vault, dir) {
+  try { const api = parseSubset(fs.readFileSync(path.join(vault, 'projects', dir, 'project.yaml'), 'utf8'))?.bindings?.pr_api; return api && typeof api === 'object' ? api : null; }
+  catch { return null; }
+}
+
 /**
- * Sync every registered project (or one). `run(args)` runs `gh` and returns its stdout (a fake in tests).
- * A project whose GitHub repository could not be read is kept as it was: its files would otherwise lose that
- * repository's PRs. After a full read, a remote.yaml that no PR matches any more is removed, so a PR that moved to
- * another subject folder (its ticket folder appeared) is never held by two tasks.
+ * Sync every registered project (or one). GitHub through `run(args)`, which runs `gh` and returns its stdout;
+ * Bitbucket through `fetchFn` with the credential the project's pr_api names in `env` (fakes in tests).
+ * A project whose repository could not be read is kept as it was: its files would otherwise lose that repository's
+ * PRs; a host without an adapter or a credential is skipped. After a full read, a remote.yaml that no PR matches any
+ * more is removed, so a PR that moved to another subject folder (its ticket folder appeared) is never held by two tasks.
  * Returns { written: [{project, subject, prs}], removed: ['project/subject'], skipped: [{project, repo?, reason}], unmatched }.
  */
-export function syncVault({ vault, run = ghRun, now = new Date(), project, dryRun = false }) {
+export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = process.env, now = new Date(), project, dryRun = false }) {
   const written = [];
   const removed = [];
   const skipped = [];
@@ -108,17 +156,28 @@ export function syncVault({ vault, run = ghRun, now = new Date(), project, dryRu
     const ticketsDir = path.join(vault, 'projects', p.dir, 'tickets');
     const ctx = { prefixes: p.prefixes, subjects: listDirs(ticketsDir) };
     const bySubject = new Map();
+    const sources = new Set();
     let read = 0;
     let failed = false;
     for (const r of p.repos) {
       const h = hostOf(r.remote);
       if (!h) continue;
-      if (h.host !== 'github') { skipped.push({ project: p.id, repo: h.repo, reason: `${h.host}: no adapter` }); continue; }
       let prs;
-      try { prs = JSON.parse(run(['pr', 'list', '-R', h.repo, '--author', '@me', '--state', 'all', '--limit', String(LIMIT), '--json', FIELDS])); read++; }
-      catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
-      for (const raw of Array.isArray(prs) ? prs : []) {
-        const pr = prRecord(raw, h.repo);
+      if (h.host === 'github') {
+        try { prs = JSON.parse(run(['pr', 'list', '-R', h.repo, '--author', '@me', '--state', 'all', '--limit', String(LIMIT), '--json', FIELDS])).map((x) => prRecord(x, h.repo)); }
+        catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
+      } else if (h.host === 'bitbucket.org') {
+        const api = prApiOf(vault, p.dir);
+        if (!api?.user_env || !api?.token_env) { skipped.push({ project: p.id, repo: h.repo, reason: 'bitbucket.org: no pr_api credential in project.yaml' }); continue; }
+        const user = env[api.user_env];
+        const token = env[api.token_env];
+        if (!user || !token) { skipped.push({ project: p.id, repo: h.repo, reason: `bitbucket.org: ${api.user_env} or ${api.token_env} is not set` }); continue; }
+        try { prs = (await listBitbucket(h.repo, { base: api.base ?? 'https://api.bitbucket.org/2.0/repositories', user, token, fetchFn })).map((x) => bbRecord(x, h.repo)); }
+        catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
+      } else { skipped.push({ project: p.id, repo: h.repo, reason: `${h.host}: no adapter` }); continue; }
+      read++;
+      sources.add(h.host === 'github' ? 'github' : 'bitbucket');
+      for (const pr of prs) {
         const subject = subjectFor(pr, ctx);
         if (!subject) { unmatched++; continue; }
         if (!bySubject.has(subject)) bySubject.set(subject, []);
@@ -128,7 +187,7 @@ export function syncVault({ vault, run = ghRun, now = new Date(), project, dryRu
     if (failed) { skipped.push({ project: p.id, reason: 'kept as it was: a repository could not be read' }); continue; }
     for (const [subject, prs] of bySubject) {
       prs.sort((a, b) => String(a.created).localeCompare(String(b.created)) || a.number - b.number);
-      if (!dryRun) writeAtomic(path.join(ticketsDir, subject, REMOTE_FILE), toYaml({ synced: now.toISOString(), source: 'github', prs }, { header: HEADER }));
+      if (!dryRun) writeAtomic(path.join(ticketsDir, subject, REMOTE_FILE), toYaml({ synced: now.toISOString(), source: [...sources].join(','), prs }, { header: HEADER }));
       written.push({ project: p.id, subject, prs: prs.length });
     }
     if (!read) continue;
@@ -159,20 +218,27 @@ export function markRun(vault, now = new Date()) {
   writeAtomic(lastFile(vault), JSON.stringify({ at: now.toISOString() }));
 }
 
-function main(argv) {
+async function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   if (argv.includes('--help')) { console.log('usage: sync.mjs [--project <id>] [--dry-run] [--every <min>]'); return 0; }
   const vault = locateVault({ core: CORE }).vault;
   if (!vault) { console.error('pr-sync: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
   const every = Number(opt('--every'));
   if (every > 0) {
-    // Run by the SessionStart hook, detached and silent: skip when not due; a failure goes to the Vault's error log.
+    // Run by the SessionStart hook, detached and silent: skip when not due; a repository that could not be read, or any
+    // failure, goes to the Vault's error log.
     if (!due({ vault, everyMin: every })) return 0;
-    try { markRun(vault); syncVault({ vault }); return 0; }
-    catch (e) { try { fs.appendFileSync(path.join(vault, 'local', 'pr-sync-errors.log'), `${new Date().toISOString()} ${e.message}\n`); } catch { /* nowhere to say it */ } return 1; }
+    const log = (line) => { try { fs.appendFileSync(path.join(vault, 'local', 'pr-sync-errors.log'), `${new Date().toISOString()} ${line}\n`); } catch { /* nowhere to say it */ } };
+    try {
+      markRun(vault);
+      const r = await syncVault({ vault });
+      const held = new Set(r.skipped.filter((s) => !s.repo).map((s) => s.project));
+      for (const s of r.skipped) if (held.has(s.project)) log(`${s.project}${s.repo ? ` ${s.repo}` : ''}: ${s.reason}`);
+      return 0;
+    } catch (e) { log(e.message); return 1; }
   }
   try {
-    const r = syncVault({ vault, project: opt('--project'), dryRun: argv.includes('--dry-run') });
+    const r = await syncVault({ vault, project: opt('--project'), dryRun: argv.includes('--dry-run') });
     const n = r.written.reduce((s, w) => s + w.prs, 0);
     console.log(`pr-sync: ${n} PR(s) in ${r.written.length} subject(s)${argv.includes('--dry-run') ? ' (dry run, nothing written)' : ''} · ${r.removed.length} stale file(s) removed · ${r.unmatched} unmatched · ${r.skipped.length} skipped`);
     for (const w of r.written) console.log(`  ${w.project}/${w.subject}: ${w.prs}`);
@@ -182,4 +248,4 @@ function main(argv) {
   } catch (e) { console.error(`pr-sync: ${e.message}`); return 1; }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SELF)) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SELF)) main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
