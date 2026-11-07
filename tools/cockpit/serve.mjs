@@ -15,7 +15,8 @@ import { buildSnapshot, createCache } from './model.mjs';
 import { analyticsOf } from './analytics.mjs';
 import { scanTranscriptAsync, transcriptIndex } from './transcript.mjs';
 import { sessionAudit, phaseTokens } from './audit.mjs';
-import { eosUsageOf, catalogOf } from './eos-usage.mjs';
+import { eosUsageOf, catalogOf, usageOfScan } from './eos-usage.mjs';
+import { compareGroups, taskCost } from './task-cost.mjs';
 import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
@@ -99,6 +100,15 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
   const projectsDir = model.projectsDir ?? path.join(os.homedir(), '.claude', 'projects');
   // Read one file per tick (a session can have hundreds of subagent files); a file that cannot be read is null.
   const scanOf = (id) => scanTranscriptAsync(transcriptIndex(projectsDir, scans, id).get(id), scans);
+  // A ticket's cost (CKP-ANA-13), kept per snapshot version: the comparison medians once, each ticket once, so a page
+  // that refetches on every live update costs a lookup.
+  let costs = { version: null, groups: null, map: new Map() };
+  function costOf(project, subject) {
+    if (costs.version !== version) costs = { version, groups: compareGroups(snap, model.now ?? Date.now()), map: new Map() };
+    const key = `${project}/${subject}`;
+    if (!costs.map.has(key)) costs.map.set(key, taskCost(snap, project, subject, { now: model.now ?? Date.now(), groups: costs.groups }));
+    return costs.map.get(key);
+  }
   // What of engineering-os the work used (slice 9): the range's transcripts are read one file per tick, so a first read
   // of several hundred MB does not stall the other requests, and each is kept until it changes. The view is computed
   // from what this pass read (a live session's file changes all the time: never read twice in one request).
@@ -193,25 +203,51 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       return scanOf(s.id).then((t) => (t ? json(res, { session: s.id, ...sessionAudit(t, { window: s.context_window }) })
         : json(res, { error: 'its transcript is not on disk or cannot be read (Claude Code removes old transcripts); only the run log digest remains' }, 404)));
     }
+    if (url.pathname === '/api/task-cost') {
+      // Everything one ticket cost (CKP-ANA-13), from the snapshot: its whole life, its branch aliases included.
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
+      const c = costOf(url.searchParams.get('project'), url.searchParams.get('subject'));
+      return c ? json(res, c) : json(res, { error: 'no such task' }, 404);
+    }
     if (url.pathname === '/api/task-tokens') {
-      // Where a task's tokens went (CKP-ANA-07): per session from the snapshot, per playbook phase from the transcripts
-      // of the sessions confirmed on its latest run.
+      // Why a task cost what it did (CKP-ANA-07, 13), from the transcripts of all its sessions (aliases included): new
+      // tokens by cause and the largest tool results summed over them, what of engineering-os they used, and per
+      // playbook phase from the sessions confirmed on its latest run.
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
       const project = url.searchParams.get('project'), subject = url.searchParams.get('subject');
-      const row = snap?.subjects.find((x) => x.project === project && x.subject === subject);
-      if (!row) return json(res, { error: 'no such task' }, 404);
-      const ss = snap.sessions.filter((x) => row.sessions.includes(x.id));
-      const run = row.runs.map((id) => snap.runs.find((r) => r.id === id)).filter((r) => r && !r.legacy && r.timeline?.phases?.length).sort((a, b) => Date.parse(a.started ?? '') - Date.parse(b.started ?? '')).at(-1) ?? null;
-      const linked = run ? run.sessions.filter((l) => l.link === 'confirmed').map((l) => l.id) : [];
+      const cost = costOf(project, subject);
+      if (!cost) return json(res, { error: 'no such task' }, 404);
+      const rows = cost.members.map((m) => snap.subjects.find((x) => x.project === cost.project && x.subject === m)).filter(Boolean);
+      const run = rows.flatMap((r) => r.runs).map((id) => snap.runs.find((r) => r.id === id)).filter((r) => r && !r.legacy && r.timeline?.phases?.length).sort((a, b) => Date.parse(a.started ?? '') - Date.parse(b.started ?? '')).at(-1) ?? null;
+      const linked = new Set(run ? run.sessions.filter((l) => l.link === 'confirmed').map((l) => l.id) : []);
       return (async () => {
-      const got = [];
-      for (const id of linked) { const t = await scanOf(id); if (t) got.push(t); }
-      return json(res, {
-        project, subject,
-        sessions: ss.map((x) => ({ id: x.id, title: x.title, name: x.name, started: x.started, live: x.live, tokens_new: x.tokens_new, tokens_total: x.tokens_total, reread: x.tokens_by?.cache_read ?? null, active_min: x.active_min, agents_share: x.tokens_total ? x.tokens_agents / x.tokens_total : 0, transcript: Boolean(transcriptIndex(projectsDir, scans).get(x.id)) })).sort((a, b) => (b.tokens_new ?? -1) - (a.tokens_new ?? -1)),
-        run: run ? { id: run.id, playbook: run.playbook, status: run.status } : null,
-        phases: run && got.length ? phaseTokens(got, run.timeline.phases, { closedAt: ['done', 'partial', 'abandoned'].includes(run.status) ? run.updated : null }) : [],
-        phase_coverage: { linked: linked.length, scanned: got.length },
-      });
+        if (Date.now() - catalog.at > 60000) catalog = { at: Date.now(), value: catalogOf({ core, vault }) };
+        const read = [];
+        for (const s of cost.sessions) { const t = await scanOf(s.id); if (t) read.push({ s, t }); }
+        const causes = new Map(), used = new Map(), top = [];
+        for (const { s, t } of read) {
+          // A transcript of an odd shape is skipped (counted as not read), never the whole card.
+          let au, usage;
+          try { au = sessionAudit(t, {}); usage = usageOfScan(t, { core, vault, catalog: catalog.value }); } catch (e) { process.stderr.write(`cockpit: task-tokens skipped ${s.id}: ${e.message}\n`); read.splice(read.findIndex((x) => x.s === s), 1, { s, t: null }); continue; }
+          for (const c of au.by_cause) causes.set(c.cause, (causes.get(c.cause) ?? 0) + c.tokens);
+          for (const r of au.top_results) top.push({ ...r, session: s.id });
+          for (const u of usage) { const x = used.get(u.id) ?? { id: u.id, kind: u.kind, name: u.name, uses: 0, chars: 0, sessions: 0 }; x.uses += u.uses; x.chars += u.chars; x.sessions++; used.set(u.id, x); }
+        }
+        for (let i = read.length - 1; i >= 0; i--) if (!read[i].t) read.splice(i, 1);
+        const phased = read.filter(({ s }) => linked.has(s.id)).map(({ t }) => t);
+        return json(res, {
+          project: cost.project, subject: cost.subject,
+          sessions: cost.sessions.map((x) => ({ id: x.id, title: x.title, name: x.name, started: x.started, live: x.live, tokens_new: x.tokens_new, tokens_total: x.tokens_total, reread: x.reread, active_min: x.active_min, agents_share: x.agents_share, transcript: read.some((r) => r.s.id === x.id) })).sort((a, b) => (b.tokens_new ?? -1) - (a.tokens_new ?? -1)),
+          read: { sessions: cost.sessions.length, with_transcript: read.length },
+          causes: [...causes].map(([cause, tokens]) => ({ cause, tokens })).sort((a, b) => b.tokens - a.tokens),
+          top_results: top.sort((a, b) => b.chars - a.chars).slice(0, 10),
+          eos: [...used.values()].map((x) => ({ ...x, tokens_est: Math.round(x.chars / 4) })).sort((a, b) => b.sessions - a.sessions || b.uses - a.uses),
+          run: run ? { id: run.id, playbook: run.playbook, status: run.status } : null,
+          phases: run && phased.length ? phaseTokens(phased, run.timeline.phases, { closedAt: ['done', 'partial', 'abandoned'].includes(run.status) ? run.updated : null }) : [],
+          phase_coverage: { linked: linked.size, scanned: phased.length },
+        });
       })();
     }
     if (url.pathname === '/api/session') {

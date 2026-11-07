@@ -12,7 +12,6 @@ import { S, shown } from '../state.js';
 import { card, empty, href, kpi, pageOf, reveal, tipAttr } from './parts.js';
 
 const KIND_NAME = table({ playbook: 'Playbook', rule: 'Rule', knowledge: 'Knowledge', tool: 'Core command' });
-const ID_KIND = table({ playbook: 'playbook', rule: 'rule', vault: 'knowledge', core: 'knowledge', search: 'knowledge', tool: 'tool' });
 const MARK_COLOR = table({ compaction: 'var(--critical)', skill: 'var(--s3)', agent: 'var(--s2)' });
 const loadBtn = (attr, value, label) => html`<button class="chip" data-${attr}="${value}">${label}</button>`;
 
@@ -54,27 +53,29 @@ export function auditCard(x) {
     <p class="say muted mt-12">Causes follow the transcript's order: a cache write is put on the tool results that arrived just before it, shared by their size. "≈ tokens" are characters ÷ 4.</p>`);
 }
 
-/** What of engineering-os a task's sessions used, from the Engineering OS tab's last read (null when not read). */
-function usedChips(key) {
-  const used = S.eos?.data?.by_task?.[key];
-  if (!used) return html`<p class="muted m-0">Open Analytics › Engineering OS once to read it for a range.</p>`;
-  if (!used.length) return html`<p class="muted m-0">Nothing of engineering-os beyond the rules every session loads.</p>`;
-  return html`<div class="rchips">${used.map((id) => { const [k, ...rest] = id.split(':'); return html`<span class="rc ok" title="${KIND_NAME[ID_KIND[k]] ?? k}">${rest.join(':') || id}</span>`; })}</div>`;
-}
+/** The two views of a ticket: its story and what it cost (CKP-ANA-13). */
+export const costHref = (project, subject) => `#/c/${encodeURIComponent(project)}/${encodeURIComponent(subject)}`;
+export const ticketTabs = (project, subject, on) => html`<nav class="ana-tabs mt-14" aria-label="Ticket views"><a href="${href.ticket(project, subject)}" class="${on === 'story' ? 'on' : ''}" ${on === 'story' ? html`aria-current="page"` : ''}>What happened</a><a href="${costHref(project, subject)}" class="${on === 'cost' ? 'on' : ''}" ${on === 'cost' ? html`aria-current="page"` : ''}>Cost and effort</a></nav>`;
 
-/** The task page's card (CKP-ANA-07): tokens per session, per playbook phase, and what of engineering-os it used. */
+/** Why a ticket cost what it did (CKP-ANA-07, 13), read from the transcripts of all its sessions on request: new tokens
+ *  by cause, the largest tool results, what of engineering-os the work used, and per playbook phase. */
 export function taskTokensCard(row) {
   const key = `${row.project}/${row.subject}`;
   const t = S.taskTok.get(key);
-  const head = 'Where the tokens went';
-  if (!t) return card(head, html`<p class="say">Per session, per playbook phase (from the transcripts of the sessions confirmed on its run) and what of engineering-os the work used.</p>${loadBtn('tasktok', key, 'Read the transcripts')}`);
+  const head = 'Why it cost what it did';
+  if (!t) return card(head, html`<p class="say">Read from the transcripts of every session of this ticket: what each new token came from, the largest tool results, what of engineering-os the work used, and the tokens per playbook phase. A long ticket takes a few seconds.</p>${loadBtn('tasktok', key, 'Read the transcripts')}`);
   if (t.loading) return card(head, empty('Reading the transcripts…'));
   if (t.error) return card(head, html`<div class="notice">${t.error}</div>${loadBtn('tasktok', key, 'Try again')}`);
-  const bars = hbars(t.sessions.filter((s) => s.tokens_new != null).map((s) => ({ label: `${s.title || s.name || `session ${s.id.slice(0, 8)}`}${s.live ? ' (open)' : ''}`, value: s.tokens_new, href: href.session(s.id), tip: `${dur(s.active_min)} active · ${Math.round(100 * (s.agents_share ?? 0))} % by subagents` })));
+  const total = t.causes.reduce((n, c) => n + c.tokens, 0);
+  const causes = t.causes.length ? hbars(t.causes.slice(0, 12).map((c) => ({ label: c.cause, value: c.tokens, tip: `${pct(c.tokens, total)} % of the new tokens read` }))) : empty('No transcript left to read.');
+  const top = t.top_results.length ? html`<div class="table-wrap"><table class="ana-table"><thead><tr><th>Tool</th><th>On</th><th class="num">≈ tokens</th></tr></thead><tbody>${t.top_results.map((r) => html`<tr><td>${r.tool}</td><td class="mono ws-normal break-all">${cut(r.target, 120)}</td><td class="num">${tok(r.tokens_est)}</td></tr>`)}</tbody></table></div>` : empty('No tool result.');
+  const eos = t.eos.length ? html`<div class="rchips">${t.eos.map((u) => html`<span class="rc ok" title="${`${KIND_NAME[u.kind] ?? u.kind} · ${plural(u.uses, 'use')} in ${plural(u.sessions, 'session')} · ≈ ${tok(u.tokens_est)} tokens of context`}">${u.name}</span>`)}</div>` : html`<p class="muted m-0">Nothing of engineering-os beyond the rules every session loads.</p>`;
   const phases = t.phases.length
     ? html`<div class="table-wrap"><table class="ana-table"><thead><tr><th>Phase</th><th class="num">New tokens</th><th class="num">Re-read</th><th class="num">API calls</th></tr></thead><tbody>${t.phases.map((p) => html`<tr><td>${p.title}</td><td class="num">${tok(p.new)}</td><td class="num">${tok(p.reread)}</td><td class="num">${p.messages}</td></tr>`)}</tbody></table></div>`
     : html`<p class="muted m-0">${t.run ? `No transcript of a session confirmed on its ${pbName(t.run.playbook)} run is on disk (${t.phase_coverage.scanned} of ${t.phase_coverage.linked}).` : 'No playbook run with phases: nothing to split by phase.'}</p>`;
-  return card(head, html`<div class="grid g-2"><div><h3 class="sub-h">By session</h3>${bars}</div><div><h3 class="sub-h">By playbook phase</h3>${phases}<h3 class="sub-h">Engineering OS used</h3>${usedChips(key)}</div></div>`);
+  return card(head, html`<div class="grid g-2"><div><h3 class="sub-h">New tokens by cause</h3>${causes}</div><div><h3 class="sub-h">Largest tool results</h3>${top}</div></div>
+    <div class="grid g-2 mt-14"><div><h3 class="sub-h">Engineering OS used</h3>${eos}</div><div><h3 class="sub-h">By playbook phase</h3>${phases}</div></div>
+    <p class="say muted mt-12">Read from ${t.read.with_transcript} of ${plural(t.read.sessions, 'session')} (Claude Code removes old transcripts). Causes follow the transcript's order; "≈ tokens" are characters ÷ 4.</p>`, { hint: `${tok(total)} new tokens read` });
 }
 
 /** The Analytics "Engineering OS" tab (CKP-ANA-09 to 11). `e` is GET /api/eos; `groupName` names a kind of work. */

@@ -34,6 +34,22 @@ async function onRequest(map, key, url) {
   return map.get(key);
 }
 export const sessionAudit = (id) => onRequest(S.audits, id, `/api/audit?id=${encodeURIComponent(id)}`);
+/** Everything one ticket cost (CKP-ANA-13); cached per snapshot version. Null when there is no such ticket; { error }
+ *  when the server could not answer (not kept, so the next render asks again). */
+const costs = { version: null, map: new Map() };
+export async function taskCost(project, subject) {
+  if (costs.version !== S.version) Object.assign(costs, { version: S.version, map: new Map() });
+  const key = `${project}/${subject}`;
+  if (costs.map.has(key)) return costs.map.get(key);
+  try {
+    const r = await fetch(`/api/task-cost?project=${encodeURIComponent(project)}&subject=${encodeURIComponent(subject)}`, { cache: 'no-store' });
+    if (r.status === 404) { costs.map.set(key, null); return null; }
+    const v = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+    if (!r.ok) return { error: v.error ?? `HTTP ${r.status}` };
+    costs.map.set(key, v);
+    return v;
+  } catch (e) { return { error: e.message }; }
+}
 export const taskTokens = (key) => { const i = key.indexOf('/'); return onRequest(S.taskTok, key, `/api/task-tokens?project=${encodeURIComponent(key.slice(0, i))}&subject=${encodeURIComponent(key.slice(i + 1))}`); };
 
 /** The analytics of a range, of every project or of one (CKP-ANA-12); kept per snapshot version, range and project. */

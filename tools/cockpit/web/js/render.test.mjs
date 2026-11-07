@@ -7,6 +7,7 @@ import { fixture } from '../../test/fixture.mjs';
 import { buildSnapshot } from '../../model.mjs';
 import { analyticsOf } from '../../analytics.mjs';
 import { lite } from '../../serve.mjs';
+import { taskCost } from '../../task-cost.mjs';
 import { S } from './state.js';
 import { route } from './routes.js';
 import { rail } from './views/rail.js';
@@ -29,6 +30,10 @@ const auditSample = (id) => ({
 });
 const taskSample = (snap) => ({
   sessions: snap.sessions.slice(0, 2).map((s) => ({ id: s.id, title: `${EVIL} title`, tokens_new: 1000, active_min: 5, agents_share: 0.2, live: false })),
+  read: { sessions: 2, with_transcript: 1 },
+  causes: [{ cause: `${EVIL} Read`, tokens: 600 }, { cause: 'model output', tokens: 400 }],
+  top_results: [{ tool: `${EVIL}Bash`, target: `${EVIL} npm test`, chars: 4000, tokens_est: 1000, session: snap.sessions[0].id }],
+  eos: [{ id: 'playbook:x', kind: 'playbook', name: `${EVIL} playbook`, uses: 1, chars: 40, sessions: 1, tokens_est: 10 }],
   run: { id: 'r', playbook: 'bug-resolution', status: 'done' },
   phases: [{ key: 'S1', title: `${EVIL} Intake`, new: 700, reread: 10, messages: 3 }], phase_coverage: { linked: 1, scanned: 1 },
 });
@@ -59,7 +64,8 @@ function page() {
         : u.pathname === '/api/analytics' ? analyticsOf(snap, { days: Number(u.searchParams.get('days')), now: f.opts.now, project: u.searchParams.get('project') || null })
           : u.pathname === '/api/eos' ? eosSample(snap)
             : u.pathname === '/api/audit' ? auditSample(u.searchParams.get('id'))
-              : u.pathname === '/api/task-tokens' ? taskSample(snap) : null;
+              : u.pathname === '/api/task-tokens' ? taskSample(snap)
+                : u.pathname === '/api/task-cost' ? taskCost(snap, u.searchParams.get('project'), u.searchParams.get('subject'), { now: f.opts.now }) : null;
     return { ok: Boolean(body), status: body ? 200 : 404, json: async () => body ?? { error: 'none' } };
   };
   return { f, snap, page: { version: 'v1', generated, ...rest, error: null } };
@@ -105,14 +111,18 @@ test('where the tokens went: the session audit, the task card and the Engineerin
   const subj = snap.subjects.find((r) => r.sessions.length);
   const key = `${subj.project}/${subj.subject}`;
   assert.match(String(await route(`#/s/${sid}`)), /data-audit=/, 'a button reads the transcript on request');
-  assert.match(String(await route(`#/t/${subj.project}/${subj.subject}`)), /data-tasktok=/);
+  // The ticket's two views (CKP-ANA-13): its story links to its cost and effort, which reads the transcripts on request.
+  assert.match(String(await route(`#/t/${subj.project}/${subj.subject}`)), /href="#\/c\//);
+  const cost = check('ticket cost', await route(`#/c/${subj.project}/${subj.subject}`));
+  assert.match(cost, /data-tasktok=/);
+  assert.match(cost, /Rework and friction/);
   S.audits.set(sid, auditSample(sid)); S.taskTok.set(key, taskSample(snap));
   const ses = check('session audit', await route(`#/s/${sid}`));
   assert.match(ses, /<polyline/);
   assert.match(ses, /cache rewrite|written to the cache again/);
-  check('task tokens', await route(`#/t/${subj.project}/${subj.subject}`));
+  assert.match(check('ticket cost, transcripts read', await route(`#/c/${subj.project}/${subj.subject}`)), /New tokens by cause/);
   check('engineering-os tab', await route('#/analytics/eos'));
-  check('task tokens with usage', await route(`#/t/${subj.project}/${subj.subject}`));
+  assert.match(String(await route('#/c/a/NO-SUCH')), /No subject/);
   S.audits.set(sid, { loading: true }); assert.match(String(await route(`#/s/${sid}`)), /Reading the transcript/);
   S.audits.set(sid, { error: `${EVIL} gone` }); check('audit error', await route(`#/s/${sid}`));
 });

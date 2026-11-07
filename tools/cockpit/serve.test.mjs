@@ -55,6 +55,17 @@ test('session audit and task tokens: from the transcript on request; a session w
   assert.ok(Array.isArray(tt.phases));
   assert.ok(!t.body.includes('SECRET-CMD'));
   assert.equal((await get('/api/task-tokens?project=a&subject=NOPE')).status, 404);
+  // Summed over the task's transcripts: causes add up to the new tokens read.
+  assert.deepEqual(tt.read, { sessions: 1, with_transcript: 1 });
+  assert.equal(tt.causes.reduce((n, c) => n + c.tokens, 0), 2 * 11 + 150);
+  assert.ok(Array.isArray(tt.eos));
+  // Everything the ticket cost, from the snapshot (CKP-ANA-13).
+  const c = await get('/api/task-cost?project=a&subject=ABC-1');
+  assert.equal(c.status, 200);
+  assert.equal(JSON.parse(c.body).totals.sessions, 1);
+  assert.equal(JSON.parse(c.body).rework.red_checks, 1);
+  assert.ok(!c.body.includes('SECRET-CMD'));
+  assert.equal((await get('/api/task-cost?project=a&subject=NOPE')).status, 404);
 });
 
 test('review 1: an unreadable transcript is a 404 and a request that throws is a 500; the server keeps answering', T, async () => {
@@ -62,7 +73,7 @@ test('review 1: an unreadable transcript is a 404 and a request that throws is a
   fs.mkdirSync(path.join(pd, 'C--x', 'sid-dir.jsonl'), { recursive: true }); // a folder where a transcript should be
   const snapOf = { generated: 'g', limits: {}, projects: [], alerts: [], kpis: {}, tokensByDay: [], skipped: [], runs: [],
     sessions: [{ id: 'sid-dir', checks: [], tool_errors: {}, skills: [], context_window: 1 }],
-    subjects: [{ project: 'a', subject: 'BROKEN', sessions: null, runs: [] }] };
+    subjects: [{ project: 'a', subject: 'BROKEN', sessions: [], runs: [], aliases: 5 }] }; // a store value of the wrong shape
   const bad = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, model: { projectsDir: pd }, build: () => snapOf });
   const p = await bad.start();
   const ask = (pth) => new Promise((resolve) => http.get({ host: '127.0.0.1', port: p, path: pth, headers: { Host: `127.0.0.1:${p}` } }, (res) => { let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b })); }));
