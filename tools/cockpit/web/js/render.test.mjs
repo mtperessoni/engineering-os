@@ -158,3 +158,13 @@ test('Now by topic and by state, with a pinned topic, a seen mark and the ended 
   assert.doesNotMatch(state, /class="ogroup /);
   S.nowBy = 'topic'; S.pins = new Set(); S.seenMarks = new Set();
 });
+
+test('the project page shows where its work stands; its charts are on its Analytics page', T, async () => {
+  Object.assign(S, { snap: P, version: P.version, details: true, page: {}, ana: null });
+  const proj = check('project page', await route('#/p/a'));
+  assert.ok(!proj.includes('New work per day') && !proj.includes('Friction over time'), 'no charts on the project page');
+  assert.match(proj, /href="#\/analytics\/overview\/a"/);
+  const ana = check('project analytics', await route('#/analytics/overview/a'));
+  assert.match(ana, /Friction over time/);
+  assert.match(ana, /re-read from cache/);
+});

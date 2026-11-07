@@ -1,5 +1,6 @@
 // Analytics (PRD §6.8): cost, efficiency and reasons, per session and per task.
 import { cut, dur, pct, plural, tok } from '../../../shared/format.mjs';
+import { dayOf } from '../../../shared/time.mjs';
 import { KIND, table } from '../../../shared/vocab.mjs';
 import { analytics, eosUsage } from '../api.js';
 import { eosTab } from '../ui/usage.js';
@@ -71,6 +72,20 @@ function dailyByProject(a) {
   return stackedBars(rows, series);
 }
 
+/** Friction over the range: sessions carrying each flag, by the day they started, of every project or of one. */
+const FLAGS = ['last_check_red', 'agent_error', 'denied', 'interrupted', 'compacted', 'no_check_after_edit'];
+function frictionHeat(a, project) {
+  const days = a.daily.map((d) => d.day);
+  const ses = S.snap.sessions.filter((x) => !x.eval && (!project || x.project === project));
+  const n = (f, d) => ses.filter((x) => dayOf(x.started) === d && x.flags?.includes(f)).length;
+  const max = Math.max(1, ...FLAGS.flatMap((f) => days.map((d) => n(f, d))));
+  return html`<div class="table-wrap"><div class="heat" style="grid-template-columns: max-content repeat(${days.length}, minmax(14px, 1fr))"><span></span>${
+    days.map((d) => html`<span class="day">${d.slice(8)}</span>`)}${FLAGS.map((f) => html`<span class="lbl">${f.replaceAll('_', ' ')}</span>${
+      days.map((d) => { const k = n(f, d); return html`<span class="cell" style="${k
+        ? html`background:color-mix(in srgb, var(--s1) ${20 + Math.round((80 * k) / max)}%, var(--surface-2))` : ''}" ${tipAttr([`${k} session(s)`, `${
+          f.replaceAll('_', ' ')} · ${d}`])}></span>`; })}`)}</div></div>`;
+}
+
 export async function viewAnalytics(tab = '', project = '') {
   const days = S.anaDays;
   if (project && !S.snap.projects.some((x) => x.id === project) && !S.snap.sessions.some((x) => x.project === project)) return empty(`No project ${project}.`);
@@ -135,7 +150,8 @@ export async function viewAnalytics(tab = '', project = '') {
         Math.round(100 * c.compaction_rate)} % compacted`}`)}
     </div>`;
   const daily = card(project ? 'New tokens per day' : 'New tokens per day, by project', project ? stackedBars(a.daily.map((d) => ({ label: d.day.slice(5),
-    values: { fresh: d.tokens_new } })), [{ key: 'fresh', name: 'new tokens', color: 'var(--s1)' }]) : dailyByProject(a), { hint: `${plural(c.sessions, 'session')} · ${plural(c.tasks, 'task')} · ${c.tasks_finished} finished` });
+    values: { fresh: d.tokens_new } })), [{ key: 'fresh', name: 'new tokens', color: 'var(--s1)' }]) : dailyByProject(a), { hint: `${plural(c.sessions, 'session')} · ${plural(c.tasks, 'task')} · ${c.tasks_finished} finished · plus ${
+      tok(a.daily.reduce((n, d) => n + d.reread, 0))} tokens of context re-read from cache` });
   // Why: how often each reason appears, and the new tokens of the sessions that carry it.
   const why = new Map();
   for (const s of a.sessions) for (const d of s.drivers) { const w = why.get(d.id) ?? { id: d.id, label: d.label, n: 0,
@@ -149,7 +165,8 @@ export async function viewAnalytics(tab = '', project = '') {
   const by = a.by[dim];
   const byCard = card('Compare', html`<div class="table-wrap"><table class="ana-table"><thead><tr><th>${
     dims.find(([k]) => k === dim)[1]}</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Median per session</th><th class="num">Active time</th><th class="num">Per active hour</th></tr></thead><tbody>${by.map((r) => html`<tr><td>${label(r.key)}</td><td class="num">${r.n}</td><td class="num">${tok(r.tokens_new)}</td><td class="num">${tok(r.median)}</td><td class="num">${dur(r.active_min)}</td><td class="num">${tok(r.per_hour)}</td></tr>`)}</tbody></table></div>${dim === 'model' ? html`<p class="say muted note">Tokens of different models do not cost the same: compare within a model.</p>` : ''}`, { flush: true, right: dims.map(([k, l]) => html`<button class="chip${dim === k ? ' on' : ''}" data-aby="${k}">${l}</button>`) });
-  return html`${head}${kpis}${daily}${whyCard}${byCard}`;
+  const heat = html`<div class="tech">${card('Friction over time', frictionHeat(a, project), { hint: 'sessions with each flag, by day started' })}</div>`;
+  return html`${head}${kpis}${daily}${whyCard}${heat}${byCard}`;
 }
 
 /** Projects tab (CKP-ANA-12): each project's progress, consumption, rework and efficiency, with its change against the
