@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { digestLines, subjectOf, redactText } from '../run-log/log.mjs';
+import { digestLines, subjectOf, redactText, CITED_MIN } from '../run-log/log.mjs';
+import { PROGRESS, taskState, taskMilestones, sessionMilestones, sessionStory, noteOf, aliasOf, alertLifecycle } from './progress.mjs';
 import { parse as parseSubset } from '../lib/yaml-subset.mjs';
 import { loadProjects, resolveProject } from '../which-lite.mjs';
 
@@ -349,12 +350,14 @@ export function relationOf({ subject, keys = [], branches = [], title = null }) 
   if (title && String(title).toUpperCase().includes(s)) return { relation: 'worked', why: `its title names ${subject}` };
   const other = keys.find((k) => k?.confirmed && String(k.key).toUpperCase() !== s);
   if (other) return { relation: 'mentioned', why: `it confirmed ${other.key} and only mentioned ${subject}` };
-  if ((Number(mine.weight) || 0) < 5) return { relation: 'mentioned', why: `it mentioned ${subject} in passing` };
+  if ((Number(mine.weight) || 0) < CITED_MIN) return { relation: 'mentioned', why: `it mentioned ${subject} in passing` };
   return { relation: 'mentioned', why: `it cited ${subject} but never fetched it, checked it out or named it` };
 }
 
 /** A tracker issue's title and parent from a tracker tool result (both shapes the Atlassian tools return:
- *  `{issues: {nodes: [{key, fields}]}}` and `{key, fields}`). Null when the result has no summary. */
+ *  `{issues: {nodes: [{key, fields}]}}` and `{key, fields}`), with its status, status category and issue type when the
+ *  answer has them (plan 013: a closed ticket is a confirmed outcome; a bug's red check is a reproduction). Null when
+ *  the result has no summary. */
 function trackerFromResult(text, key) {
   let j;
   try { j = JSON.parse(text); } catch { return null; }
@@ -364,7 +367,12 @@ function trackerFromResult(text, key) {
   if (typeof title !== 'string' || !title.trim()) return null;
   const parent = n.fields.parent;
   const clip = (t) => redactText(String(t).trim()).slice(0, 200);
-  return { title: clip(title), parent_key: str(parent?.key), parent_title: typeof parent?.fields?.summary === 'string' ? clip(parent.fields.summary) : null };
+  const f = n.fields;
+  const extra = {};
+  if (typeof f.status?.name === 'string') extra.status = clip(f.status.name).slice(0, 40);
+  if (typeof f.status?.statusCategory?.key === 'string') extra.category = clip(f.status.statusCategory.key).slice(0, 20);
+  if (typeof f.issuetype?.name === 'string') extra.type = clip(f.issuetype.name).slice(0, 40);
+  return { title: clip(title), parent_key: str(parent?.key), parent_title: typeof parent?.fields?.summary === 'string' ? clip(parent.fields.summary) : null, ...extra };
 }
 const KEY_IN = /\b([A-Z][A-Z0-9]+-\d+)\b/;
 
@@ -474,10 +482,11 @@ function sessionRecordBase(d, extra) {
     run_refs: arr(d.run_refs).map(String),
     // The ticket keys the run log weighed for this session (refs.keys), and the tracker titles its transcript holds.
     keys: arr(d.refs?.keys).slice(0, 8).map((k) => ({ key: str(k?.key), confirmed: Boolean(k?.confirmed), weight: num(k?.weight) })),
-    tracker: Object.fromEntries(Object.entries(objOf(d.tracker)).map(([k, v]) => [k, { title: str(v?.title), parent_key: str(v?.parent_key), parent_title: str(v?.parent_title) }])),
+    tracker: Object.fromEntries(Object.entries(objOf(d.tracker)).map(([k, v]) => [k, { title: str(v?.title), parent_key: str(v?.parent_key), parent_title: str(v?.parent_title), status: str(v?.status), category: str(v?.category), type: str(v?.type) }])),
     relation: 'worked', relation_why: null,
     asking: extra.live ? arr(d.asking).map(String) : [],
-    last_text: extra.live ? str(d.last_text) : null,
+    // Its last message: live from the transcript, ended from the digest (plan 013 D8); redacted and cut by both.
+    last_text: str(d.last_text),
     ask: extra.live && d.ask && typeof d.ask === 'object' ? { kind: str(d.ask.kind), questions: arr(d.ask.questions).map(String), options: arr(d.ask.options).map(String), summary: str(d.ask.summary) } : null,
     peak_context: num(d.peak_context),
     context_window: windowOf(arr(d.models)),
@@ -486,7 +495,9 @@ function sessionRecordBase(d, extra) {
     pushes: num(d.pushes), prs: num(d.prs),
     agents: arr(d.agents).map(objOf).map((a) => ({ type: str(a.type), desc: str(a.desc), result: str(a.result), model: str(a.model), by: str(a.by), started: isoOf(a.started ?? a.ts), ended: isoOf(a.ended), active_min: numOrNull(a.active_min), tokens: numOrNull(a.tokens), peak_context: numOrNull(a.peak_context) })),
     checks: arr(d.checks).map(objOf).map((c) => ({ kind: str(c.kind), cmd: str(c.cmd), ts: isoOf(c.ts), exit: numOrNull(c.exit), by: str(c.by) })),
-    commits: arr(d.commits).map(objOf).map((c) => ({ sha: str(c.sha), branch: str(c.branch), ts: isoOf(c.ts) })),
+    commits: arr(d.commits).map(objOf).map((c) => ({ sha: str(c.sha), branch: str(c.branch), ts: isoOf(c.ts), subject: str(c.subject) })),
+    pr_titles: arr(d.pr_titles).map(String),
+    areas: arr(d.areas).map(objOf).map((a) => ({ path: str(a.path), edits: num(a.edits) })).filter((a) => a.path),
     tool_errors: Object.fromEntries(Object.entries(objOf(d.tool_errors)).map(([k, v]) => [k, num(v)])),
     flags: arr(d.flags).map(String),
     skills: arr(d.skills).map((k) => ({ name: str(k?.name ?? k), result: str(k?.result), by: str(k?.by) })),
@@ -746,7 +757,8 @@ export function buildSnapshot(opts) {
   for (const f of digestFiles(vault)) {
     const r = cached(cache, f.file, (t) => parseFlowYaml(t));
     if (r.err) { skipped.push({ file: f.file, error: r.err }); continue; }
-    if (f.notes) { if (Array.isArray(r.value)) notes.set(`${f.project}/${f.subject}`, r.value); continue; }
+    // A `- ~` line parses to null: only map items are notes.
+    if (f.notes) { if (Array.isArray(r.value)) notes.set(`${f.project}/${f.subject}`, r.value.filter((n) => n && typeof n === 'object' && !Array.isArray(n))); continue; }
     const d = r.value;
     if (!d || typeof d !== 'object' || Array.isArray(d) || !d.session) { skipped.push({ file: f.file, error: 'no session field' }); continue; }
     try {
@@ -797,9 +809,11 @@ export function buildSnapshot(opts) {
   }
   const sessions = [...byId.values()].sort((a, b) => ms(b.last ?? b.started) - ms(a.last ?? a.started));
   for (const s of sessions) { const r = relationOf(s); s.relation = r.relation; s.relation_why = r.why; }
-  // What the tracker says about each issue key, from any transcript that fetched it (newest session wins).
+  // What the tracker says about each issue key, from any transcript that fetched it (newest session wins), dated by
+  // that session (its end, or its start while it runs, so a live session's own alerts never look resolved by it): a
+  // closed status is a dated outcome a later session can reopen.
   const trackerByKey = new Map();
-  for (const s of [...sessions].reverse()) for (const [k, v] of Object.entries(s.tracker ?? {})) if (v.title) trackerByKey.set(k.toUpperCase(), v);
+  for (const s of [...sessions].reverse()) for (const [k, v] of Object.entries(s.tracker ?? {})) if (v.title) trackerByKey.set(k.toUpperCase(), { ...v, ts: s.live ? s.started : s.last ?? s.started });
 
   // Runs, and the links between runs and sessions (CKP-COR-03).
   const runs = runDirs(vault).map((loc) => readRun(loc, { cache, phases, skipped })).filter(Boolean);
@@ -863,7 +877,42 @@ export function buildSnapshot(opts) {
     if (t?.parent_title) row.parent = { key: t.parent_key, title: t.parent_title };
   }
 
-  const alerts = alertsOf({ runs, sessions, now, pathExists });
+  // Task progress (plan 013, progress.mjs): a branch or PR subject that names a ticket of its project joins it; each
+  // task gets its state (activity, outcome, board column), its stages and each of its sessions a story.
+  const sessionById = new Map(sessions.map((s) => [s.id, s]));
+  const runById = new Map(runs.map((r) => [r.id, r]));
+  const ticketKeys = new Map();
+  for (const row of subjects.values()) if (row.kind === 'ticket') (ticketKeys.get(row.project) ?? ticketKeys.set(row.project, new Set()).get(row.project)).add(row.subject.toUpperCase());
+  for (const row of subjects.values()) {
+    row.aliases = []; row.alias_of = null;
+    const key = aliasOf(row.subject, ticketKeys.get(row.project) ?? new Set());
+    if (key) row.alias_of = [...subjects.values()].find((x) => x.project === row.project && x.kind === 'ticket' && x.subject.toUpperCase() === key)?.subject ?? null;
+  }
+  for (const row of subjects.values()) if (row.alias_of) subjects.get(`${row.project}/${row.alias_of}`)?.aliases.push(row.subject);
+  const tasks = new Map();
+  for (const row of subjects.values()) {
+    const members = [row, ...row.aliases.map((a) => subjects.get(`${row.project}/${a}`)).filter(Boolean)];
+    const ss = members.flatMap((m) => m.sessions.map((id) => sessionById.get(id))).filter(Boolean);
+    const rs = members.flatMap((m) => m.runs.map((id) => runById.get(id))).filter(Boolean);
+    const ns = members.flatMap((m) => m.notes ?? []);
+    const tracker = row.kind === 'ticket' ? trackerByKey.get(row.subject.toUpperCase()) ?? null : null;
+    const bug = rs.some((r) => r.playbook === 'bug-resolution') || /bug|defect/i.test(tracker?.type ?? '');
+    const st = taskState({ runs: rs, notes: ns, tracker, sessions: ss, now });
+    row.state = { activity: st.activity, column: st.column, last: st.last };
+    row.outcome = st.outcome;
+    row.bug = bug;
+    row.tracker_status = tracker?.status ?? null;
+    row.milestones = taskMilestones({ runs: rs, sessions: ss, outcome: st.outcome, subject: row.subject, bug });
+    tasks.set(`${row.project}/${row.subject}`, { sessions: ss, outcome: st.outcome });
+    if (row.alias_of) continue;
+    for (const s of ss) s.story = sessionStory(s, { note: noteOf(s, ns), milestones: sessionMilestones(s, row.subject, { bug }) });
+  }
+  for (const s of sessions) if (!s.story) s.story = sessionStory(s, { note: null, milestones: sessionMilestones(s, s.subject) });
+
+  // Alerts by what they still mean (plan 013 D7): quality signals and alerts a later event resolved are kept apart.
+  const raised = alertsOf({ runs, sessions, now, pathExists });
+  const life = alertLifecycle(raised, tasks);
+  const alerts = life.alerts;
   const mentionedIds = new Set(sessions.filter((s) => s.relation === 'mentioned').map((s) => s.id));
   for (const a of alerts) { if (a.session && mentionedIds.has(a.session)) continue; const row = subjects.get(`${a.project}/${a.subject}`); if (row) row.alerts++; }
 
@@ -913,13 +962,15 @@ export function buildSnapshot(opts) {
 
   return {
     generated: new Date(now).toISOString(),
-    limits: LIMITS,
+    limits: { ...LIMITS, horizonDays: PROGRESS.horizonDays },
     projects: projectRows,
     subjects: [...subjects.values()].sort((a, b) => ms(b.last) - ms(a.last)),
     sessions,
     // `dir` stays for the server's file reader; the page never receives it (serve.mjs lite and /api/run drop it).
-    runs: runs.map(({ events, ...r }) => ({ ...r, events: events.map(({ ts, kind, step, id, result, sheet, item, action, target, status, claim, session }) => ({ ts, kind, step, id, result, sheet, item, action, target, status, claim, session })) })),
+    runs: runs.map(({ events, ...r }) => ({ ...r, events: events.map(({ ts, kind, step, id, result, sheet, item, action, target, status, claim, session, milestone, summary }) => ({ ts, kind, step, id, result, sheet, item, action, target, status, claim, session, milestone, summary })) })),
     alerts,
+    alerts_quality: life.quality,
+    alerts_resolved: life.resolved,
     kpis,
     tokensByDay: [...days.values()].sort((a, b) => a.day.localeCompare(b.day) || a.project.localeCompare(b.project)),
     skipped,

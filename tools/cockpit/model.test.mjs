@@ -355,6 +355,79 @@ test('redesign: the tracker title and its parent come from the tracker calls of 
   assert.deepEqual(t['ABC-41'], { title: 'Draft row vanishes', parent_key: 'ABC-40', parent_title: 'Drafts epic' });
   assert.equal(t['ABC-42'].title.includes('hunter2secretvalue'), false, 'redacted');
   assert.equal(t['ABC-43'], undefined, 'a comment call carries no title');
+  // Plan 013: its status, status category and issue type when the answer has them.
+  const st = usageOf([call('t4', { issueIdOrKey: 'ABC-44' }), res('t4', { key: 'ABC-44', fields: { summary: 'Crash on save', status: { name: 'Closed', statusCategory: { key: 'done' } }, issuetype: { name: 'Bug' } } })]).tracker;
+  assert.deepEqual(st['ABC-44'], { title: 'Crash on save', parent_key: null, parent_title: null, status: 'Closed', category: 'done', type: 'Bug' });
+});
+
+test('task progress (plan 013): a subject row carries its state, outcome and stages; a session its story and last message', T, () => {
+  const { vault, opts } = fixture();
+  const dg = (id, subject, o = {}) => toYaml({
+    v: 2, session: id, project: 'a', subject, subject_from: o.from ?? 'ticket', started: o.started ?? iso(300), ended: o.ended ?? iso(240), tokens: 100, tokens_agents: 0,
+    branches: o.branches ?? ['fix/ABC-50-save'], checks: o.checks ?? [], commits: o.commits ?? [], pushes: o.pushes ?? 0, prs: 0, edits: 3,
+    last_text: o.last_text, pr_titles: [], areas: [{ path: 'src', edits: 3 }], refs: { keys: [{ key: 'ABC-50', weight: 9, confirmed: true }], prs: [], plans: [] },
+  }, { header: ['fixture'] });
+  write(vault, {
+    'projects/a/tickets/ABC-50/logs/2026-11-07-50000001.yaml': dg('50000001-aaaa', 'ABC-50', {
+      checks: [{ kind: 'test', cmd: 'npm test', ts: iso(290), exit: 1 }, { kind: 'test', cmd: 'npm test', ts: iso(250), exit: 0 }],
+      commits: [{ sha: 'c50', branch: 'fix/ABC-50-save', ts: iso(260), subject: 'Keep the draft on save' }], pushes: 1,
+      last_text: 'Fixed and pushed; the regression test is green.',
+    }),
+    'projects/a/tickets/ABC-50/logs/notes.yaml': `# notes\n- {ts: "${iso(239)}", result: ok, session: "50000001-aaaa", title: "Draft kept on save", did: "Reproduced, fixed, retested"}\n`,
+    'projects/a/tickets/WIP-fix-abc-50-save/logs/2026-11-07-50000002.yaml': dg('50000002-bbbb', 'WIP-fix-abc-50-save', { from: 'branch', started: iso(500), ended: iso(480) }),
+  });
+  const s = buildSnapshot(opts);
+  const row = s.subjects.find((x) => x.subject === 'ABC-50');
+  assert.equal(row.state.column, 'finished');
+  assert.deepEqual([row.outcome.value, row.outcome.from, row.outcome.confidence], ['done', 'note', 'confirmed']);
+  const reached = row.milestones.stepper.filter((x) => x.reached).map((x) => x.key);
+  for (const k of ['started', 'implemented', 'verified', 'shipped', 'closed']) assert.ok(reached.includes(k), k);
+  assert.equal(row.milestones.current, 'closed');
+  assert.deepEqual(row.aliases, ['WIP-fix-abc-50-save'], 'the branch subject naming the ticket joins it');
+  assert.equal(s.subjects.find((x) => x.subject === 'WIP-fix-abc-50-save').alias_of, 'ABC-50');
+  const ses = s.sessions.find((x) => x.id === '50000001-aaaa');
+  assert.deepEqual([ses.story.headline, ses.story.body, ses.story.from], ['Draft kept on save', 'Reproduced, fixed, retested', 'note']);
+  assert.equal(ses.last_text, 'Fixed and pushed; the regression test is green.', 'an ended session keeps its last message from the digest');
+  assert.deepEqual(ses.commits[0].subject, 'Keep the draft on save');
+  assert.deepEqual(ses.areas, [{ path: 'src', edits: 3 }]);
+  const waiting = s.subjects.find((x) => x.subject === 'ABC-1');
+  assert.equal(waiting.state.column, 'running', 'a busy session on it');
+  assert.equal(waiting.outcome.from, 'run');
+});
+
+test('review r1: a tracker close is dated by the session that read it, so later work reopens it; a null note line is dropped', T, () => {
+  const { vault, opts } = fixture();
+  const dg = (id, subject, started, ended, tracker) => toYaml({ v: 2, session: id, project: 'a', subject, subject_from: 'ticket', started, ended, tokens: 1, tokens_agents: 0, branches: [`fix/${subject}`], refs: { keys: [{ key: subject, weight: 9, confirmed: true }], prs: [], plans: [] }, ...(tracker ? { tracker } : {}) }, { header: ['fixture'] });
+  const done = (key) => ({ [key]: { title: 'Crash on save', status: 'Done', category: 'done', type: 'Bug' } });
+  write(vault, {
+    'projects/a/tickets/ABC-60/logs/2026-11-07-60000001.yaml': dg('60000001-a', 'ABC-60', iso(500), iso(450), done('ABC-60')),
+    'projects/a/tickets/ABC-60/logs/notes.yaml': '# notes\n- ~\n',
+    'projects/a/tickets/ABC-61/logs/2026-11-07-61000001.yaml': dg('61000001-a', 'ABC-61', iso(500), iso(450), done('ABC-61')),
+    'projects/a/tickets/ABC-61/logs/2026-11-07-61000002.yaml': dg('61000002-a', 'ABC-61', iso(100), iso(60)),
+  });
+  const s = buildSnapshot(opts);
+  const closed = s.subjects.find((x) => x.subject === 'ABC-60');
+  assert.deepEqual([closed.outcome.value, closed.outcome.from, closed.outcome.since], ['done', 'tracker', iso(450)]);
+  assert.equal(closed.bug, true, 'the tracker says Bug');
+  assert.deepEqual(closed.notes, [], 'a null note line is dropped');
+  assert.equal(s.subjects.find((x) => x.subject === 'ABC-61').outcome.reopened, true);
+});
+
+test('review r2: a live session that reads a closed ticket does not resolve its own alerts', T, () => {
+  const { opts } = fixture();
+  const id = 'hhhhhhhh-0000-0000-0000-000000000070';
+  const cwd = 'C:\\work\\fe';
+  const h = (o) => JSON.stringify({ sessionId: id, cwd, gitBranch: 'fix/ABC-70-follow-up', ...o });
+  write(opts.projectsDir, { [`${transcriptSlug(cwd)}/${id}.jsonl`]: [
+    h({ type: 'user', origin: { kind: 'human' }, timestamp: iso(60), message: { role: 'user', content: 'follow up on ABC-70' } }),
+    h({ type: 'assistant', timestamp: iso(58), message: { id: 'h1', content: [{ type: 'tool_use', id: 'tj', name: 'mcp__tracker__getJiraIssue', input: { issueIdOrKey: 'ABC-70' } }], usage: { output_tokens: 1 } } }),
+    h({ type: 'user', timestamp: iso(58), message: { content: [{ type: 'tool_result', tool_use_id: 'tj', content: [{ type: 'text', text: JSON.stringify({ key: 'ABC-70', fields: { summary: 'Old fix', status: { name: 'Done', statusCategory: { key: 'done' } } } }) }] }] } }),
+    h({ type: 'assistant', timestamp: iso(50), message: { id: 'h2', content: [{ type: 'text', text: 'Shall I reopen it?' }], usage: { output_tokens: 1 } } }),
+  ].join('\n') + '\n' });
+  write(opts.sessionsDir, { '700.json': JSON.stringify({ pid: 700, sessionId: id, cwd, startedAt: NOW - 61 * 60000, status: 'idle', updatedAt: NOW - 50 * 60000, statusUpdatedAt: NOW - 50 * 60000, name: 'fe-follow', kind: 'interactive' }) });
+  const s = buildSnapshot({ ...opts, isAlive: (pid) => pid === 700 || opts.isAlive(pid) });
+  assert.ok(s.alerts.some((a) => a.id === 'ALR-WAITING' && a.session === id), 'its waiting alert stays');
+  assert.ok(!s.alerts_resolved.some((a) => a.session === id));
 });
 
 test('redesign: a ticket is titled by its intake, else the tracker, else its key; sessions that only mentioned it stay apart', T, () => {
@@ -509,7 +582,10 @@ test('alerts: budget, process, stale, waiting, context, worktree, red and fricti
   assert.ok(has('ALR-WAITING', (a) => a.session === 'aaaaaaaa-0000-0000-0000-000000000001'), 'idle 50 minutes');
   assert.ok(has('ALR-CONTEXT', (a) => a.session === liveId));
   assert.ok(has('ALR-RED', (a) => a.session.startsWith('aaaaaaaa')));
-  assert.ok(has('ALR-FRICTION', (a) => a.session.startsWith('aaaaaaaa')));
+  // Plan 013 D7: friction is a quality signal, kept apart from the alerts that need the owner.
+  assert.ok(!has('ALR-FRICTION'));
+  assert.ok(s.alerts_quality.some((a) => a.id === 'ALR-FRICTION' && a.session.startsWith('aaaaaaaa')));
+  assert.ok(Array.isArray(s.alerts_resolved));
   assert.ok(!has('ALR-PROCESS'), 'the run with a running process still has a live session on its subject');
   assert.ok(!has('ALR-WORKTREE'), 'the worktree belongs to a run that is still active');
   assert.ok(!has('ALR-RED', (a) => a.session.startsWith('bbbbbbbb')), 'sessions older than the look-back raise no session alert');

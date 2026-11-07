@@ -44,8 +44,8 @@ Elsewhere (§9): §2a worktree recipe, §2b reproduction and acceptance specs, �
 
   | Kind | Required fields | Written |
   |---|---|---|
-  | `step` | `step`, `result` | after every step; a dispatch adds `agent`, `model` (with reason), `brief`, `report`, `minutes`; a loop adds `loop` (`<name> <count>/<limit>`); a deviation adds `deviation: true` and `id: E-<step>-dev-<n>` |
-  | `gate` | `id`, `result` (`pass`, `fail`, `waiting`), `evidence` | every gate evaluation (§5) |
+  | `step` | `step`, `result` | after every step; a dispatch adds `agent`, `model` (with reason), `brief`, `report`, `minutes`; a loop adds `loop` (`<name> <count>/<limit>`); a deviation adds `deviation: true` and `id: E-<step>-dev-<n>`; a step that reaches a stage no gate marks adds `milestone` and `summary` (§5, Story) |
+  | `gate` | `id`, `result` (`pass`, `fail`, `waiting`), `evidence` | every gate evaluation (§5); a `pass` or `waiting` adds `summary` (§5, Story) |
   | `answer` | `sheet`, `item`, `verbatim` | every owner answer, word for word; `sheet: X-INFO` for X-INFO answers |
   | `side_effect` | `action`, `target`, `host_id` | right after each commit, push, PR, comment, reply, resolve, re-request, description update or upload. `target` keys: `commit` `<repo>@<branch>#<change>` (fix, slice or finding id), `push` `<repo>@<branch>@<head sha>`, `pr` `<repo>@<branch>`, others `<repo>#<pr>/<thread or comment id>` |
   | `evidence` | `id`, `claim`, `status` (`confirmed`, `probable`, `unverified`, `refuted`), `artifact` | one per record; optional `kind` (`reproduction`, `check`, `read`, `capture`, `measurement`, `review`; stored as `evidence_kind`), `confidence`, `anchor` |
@@ -78,6 +78,7 @@ Applies to everything written under `<run>` and every drafted body (ticket text,
 - **Honesty**: a gate passes only when every file it cites exists under `<run>` and is not empty, and every evidence ID it cites has its `evidence` line (an ID family `E-P1.9` is met by `E-P1.9-1`; `E-<gate id>` is that gate's line, whichever gate cites it; a range `E-X..E-Y` is met when both ends are); write them first, or record `fail`. A file that does not exist is never cited: prose says so ("no design inventory: no frame linked"), and `validate` reads "no X", "X: none" and "X absent" as prose. `validate` refuses the rest.
 - **Not run**: a gate whose method cannot run here (no environment, no access) records `fail` with `not run: <reason>` and follows `on fail`, unless its predicate admits a not-run record ("the record exists with status confirmed or not run").
 - Every run ends with G-DOD and G-LEARN and is closed: read `shared/dod.md` at Finish and on any exit that ends the run.
+- **Story** (plan 013): the owner follows a task by its stages (reproduced, plan made, plan approved, fixed, retested, reviewed, shipped, done), not by step IDs. So a gate line that passes or waits carries `summary`: one plain sentence of what it established, for the owner, in English, redacted (§4a), with no evidence or step ID and at most 160 characters ("Reproduced: saving a draft drops the row; red test at the base", "Go-ahead shown: guard the null customer id, 2 files, 40 min"). The stage a gate means comes from the cockpit's gate map (`tools/cockpit/progress.mjs` `GATE_MILESTONES`); a step that reaches a stage no gate marks adds `milestone`, one key of `MILESTONES` there, and its own `summary` (the diagnosis that names the cause: `diagnosed`). The cockpit shows these lines as the task's timeline.
 
 ## 6. Progress line
 

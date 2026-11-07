@@ -11,12 +11,14 @@
 /**
  * @typedef {object} Snapshot
  * @property {string} generated
- * @property {typeof import('./model.mjs').LIMITS} limits thresholds of the alerts and states
+ * @property {typeof import('./model.mjs').LIMITS & {horizonDays: number}} limits thresholds of the alerts and states; horizonDays from progress.mjs PROGRESS
  * @property {Project[]} projects
  * @property {Subject[]} subjects newest activity first
  * @property {Session[]} sessions newest first
  * @property {Run[]} runs
- * @property {Alert[]} alerts most severe first, then oldest
+ * @property {Alert[]} alerts most severe first, then oldest; only those that still need the owner (plan 013 D7)
+ * @property {Alert[]} alerts_quality friction, no check and unfiled: quality signals, not actions
+ * @property {(Alert & {resolved_by: string})[]} alerts_resolved resolved by later work: the task closed, or a later green check
  * @property {Kpis} kpis
  * @property {TokensDay[]} tokensByDay
  * @property {{file: string, error: string}[]} skipped files that could not be read (shown with Details)
@@ -34,6 +36,8 @@
  * @property {LiteSession[]} sessions
  * @property {LiteRun[]} runs
  * @property {Alert[]} alerts
+ * @property {Snapshot['alerts_quality']} alerts_quality
+ * @property {Snapshot['alerts_resolved']} alerts_resolved
  * @property {Kpis} kpis
  * @property {TokensDay[]} tokensByDay
  * @property {Snapshot['skipped']} skipped
@@ -81,13 +85,50 @@
  * @property {string|null} next
  * @property {number} live open sessions
  * @property {number} alerts
+ * @property {string[]} aliases branch and PR subjects that name this ticket and are shown inside it (plan 013 D1)
+ * @property {string|null} alias_of the ticket this branch or PR subject belongs to; the board hides such a row
+ * @property {{activity: {value: 'running'|'waiting'|'quiet', session?: string, run?: string, since?: string|null}, column: 'running'|'waiting'|'stalled'|'finished'|'history', last: string|null}} state now, and the board column
+ * @property {Outcome} outcome how the task ended, and how sure that is
+ * @property {boolean} bug a bug-resolution run or a tracker type Bug: a red check before the first commit is a reproduction
+ * @property {string|null} tracker_status the tracker's status name when a transcript holds it
+ * @property {{events: Milestone[], stepper: {key: string, label: string, reached: boolean, ts: string|null}[], current: string|null, regressed: boolean}} milestones the stages reached, in time order, and the stepper
+ */
+
+/**
+ * A task's outcome (progress.mjs taskOutcome).
+ * @typedef {object} Outcome
+ * @property {'done'|'delivered'|'partial'|'failed'|'abandoned'|'open'|'no_result'} value
+ * @property {'confirmed'|'probable'} confidence confirmed by a run, a note or the tracker; probable from sessions
+ * @property {'run'|'note'|'tracker'|'sessions'} from
+ * @property {string|null} since
+ * @property {boolean} closed done, delivered, partial, failed or abandoned
+ * @property {boolean} success done or delivered
+ * @property {boolean} [reopened] a session worked on it after `previous`
+ * @property {Outcome} [previous]
+ * @property {string|null} [status] the tracker's status, when the tracker closed it
+ */
+
+/**
+ * One stage a task reached (progress.mjs MILESTONES): recorded by a run's ledger or inferred from a session.
+ * @typedef {object} Milestone
+ * @property {string} key started, understood, reproduced, diagnosed, planned, approved, implemented, verified, reviewed, shipped, closed, regressed
+ * @property {string} label
+ * @property {string|null} ts
+ * @property {string} text a plain sentence
+ * @property {'recorded'|'inferred'} source
+ * @property {string} [run]
+ * @property {string} [session]
+ * @property {number} [count] consecutive repeats folded into one
  */
 
 /**
  * An outcome note (run-log `note`); store data, fields may be missing.
  * @typedef {object} Note
  * @property {string} [ts]
- * @property {string} [result] ok, partial, fail
+ * @property {string} [result] ok, partial, fail, abandoned
+ * @property {string} [session] the session that wrote it
+ * @property {string} [title] the work's headline
+ * @property {string} [did] what it achieved
  * @property {string} [left]
  * @property {string} [wrong]
  * @property {string} [lesson]
@@ -123,11 +164,14 @@
  * @property {string|null} title the harness's own session title (ai-title)
  * @property {string[]} run_refs `<subject>/<run folder>` its tool calls wrote into
  * @property {{key: string|null, confirmed: boolean, weight: number}[]} keys ticket keys the run log weighed
- * @property {Object<string, {title: string|null, parent_key: string|null, parent_title: string|null}>} tracker tracker answers by issue key
+ * @property {Object<string, {title: string|null, parent_key: string|null, parent_title: string|null, status: string|null, category: string|null, type: string|null}>} tracker tracker answers by issue key
  * @property {'worked'|'mentioned'} relation
  * @property {string|null} relation_why
  * @property {string[]} asking open sessions: questions of an unanswered AskUserQuestion
- * @property {string|null} last_text open sessions: its last message, redacted and cut
+ * @property {string|null} last_text its last message, redacted and cut: live from the transcript, ended from the digest (plan 013 D8)
+ * @property {{headline: string, body: string|null, from: 'note'|'commit'|'milestones'|'title'|'facts'}} story what it did, in words (progress.mjs sessionStory)
+ * @property {string[]} pr_titles
+ * @property {{path: string, edits: number}[]} areas the folders it edited, most edits first
  * @property {Ask|null} ask open sessions: what it expects from the owner
  * @property {number} peak_context
  * @property {number} context_window
@@ -142,7 +186,7 @@
  * @property {number} prs
  * @property {Agent[]} agents
  * @property {Check[]} checks
- * @property {{sha: string|null, branch: string|null, ts: string|null}[]} commits
+ * @property {{sha: string|null, branch: string|null, ts: string|null, subject: string|null}[]} commits
  * @property {Object<string, number>} tool_errors errors per tool name
  * @property {string[]} flags run-log flags (last_check_red, agent_error, denied, …)
  * @property {{name: string|null, result: string|null, by: string|null}[]} skills
@@ -225,7 +269,7 @@
  * @property {string|null} [progress]
  * @property {{key: string, branch: string|null, base: string|null, worktree: string|null}[]} [repos]
  * @property {{open?: string[]}|null} [handoff]
- * @property {object[]} events ledger lines, reduced to ts, kind, step, id, result, sheet, item, action, target, status, claim, session
+ * @property {object[]} events ledger lines, reduced to ts, kind, step, id, result, sheet, item, action, target, status, claim, session, milestone, summary
  * @property {{pid: number|null, task_id: string|null, ts: string|null}[]} [running] processes started and not stopped
  * @property {{id: string, claim: string, status: string, artifact: string, ts: string}[]} evidence
  * @property {{action: string, target: string, ts: string}[]} [side_effects]
