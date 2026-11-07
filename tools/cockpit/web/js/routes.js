@@ -1,0 +1,28 @@
+// Routes: the first segment of the page's hash → its view; anything else is Now. A new view is one entry here and a
+// link in views/rail.js. A view returns markup (or a promise of it) and touches no DOM.
+import { table } from '../../shared/vocab.mjs';
+import { viewAlerts } from './views/alerts.js';
+import { viewAnalytics } from './views/analytics.js';
+import { viewNow } from './views/now.js';
+import { viewProject } from './views/project.js';
+import { viewSession } from './views/session.js';
+import { viewTicket } from './views/ticket.js';
+import { viewTokens } from './views/tokens.js';
+import { viewWork } from './views/work.js';
+
+export const ROUTES = table({
+  p: ([id]) => id && viewProject(id), // #/p/<project>
+  t: ([project, ...subject]) => project && viewTicket(project, subject.join('/')), // #/t/<project>/<subject>
+  r: (rest) => { const [project, subject] = rest.join('/').split('/'); return project && viewTicket(project, subject, rest.join('/')); }, // #/r/<run id>
+  s: ([id]) => id && viewSession(id), // #/s/<session>
+  work: () => viewWork(),
+  alerts: () => viewAlerts(),
+  tokens: () => viewTokens(),
+  analytics: ([tab = '']) => viewAnalytics(tab), // #/analytics[/sessions|/tasks]
+});
+
+/** The markup of the view a hash names. */
+export async function route(hash) {
+  const [head, ...rest] = (hash || '#/').slice(2).split('/').map(decodeURIComponent);
+  return (await ROUTES[head]?.(rest)) || viewNow();
+}
