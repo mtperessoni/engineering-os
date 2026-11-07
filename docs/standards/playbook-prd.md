@@ -2,6 +2,13 @@
 
 > Load this when you write, review or change a playbook PRD under `docs/prd/`, or when you change a playbook and must decide what its PRD says. Plan: [changes/008-playbook-prds/plan.md](../../changes/008-playbook-prds/plan.md).
 
+## Contents
+
+- [1. What a playbook PRD covers](#1-what-a-playbook-prd-covers)
+- [2. Layout and progressive disclosure](#2-layout-and-progressive-disclosure)
+- [3. What the site draws](#3-what-the-site-draws)
+- [4. Rules](#4-rules) · [5. Changing a playbook](#5-changing-a-playbook) · [6. The site](#6-the-site)
+
 A playbook PRD is the product view of one playbook: what it is for, who asks for it, what it must and must not do, and why each rule exists. It is written for people who review or change a playbook, not for the agent that runs it.
 
 ## v0 — target checks
@@ -48,15 +55,37 @@ docs/prd/
 - Phase files are numbered by run order (`0-start.md`, `1-reproduce.md`, …, `<n>-finish.md`), so the site lists them in order.
 - **Never loaded by a skill.** `tools/install-skill.mjs` installs only `SKILL.md`, `assets/`, `references/` and `playbooks/_shared/`; no playbook file links to `docs/prd/`.
 
-## 3. Tables the site reads
+## 3. What the site draws
 
-The site generator recognises three tables by their header row; any other table is rendered as a table.
+The site is for people only; the Markdown stays short and is what gets edited. Most pictures are derived from the tables and lists below, so they can never drift from the rules; any other table is rendered as a table.
 
-| Header | Rendered as | Use |
+| Markdown | Drawn as | Use |
 |---|---|---|
 | `\| ID \| Rule \| Why \| Implemented in \|` | rule cards, each with an anchor, collected on the all-rules page | the rules of a phase or a shared topic |
-| `\| Gate \| Type \| Passes when \| On fail \|` (more columns allowed) | gate cards with a badge: `human`, `evidence` or `check` | the gate of a phase |
-| `\| Phase \| … \| Gate \| … \|` | the flow strip; a gate cell is `G2 (human)`, several separated by `/`; a Markdown link in any cell makes the step a link | the README's flow |
+| `\| Gate \| Type \| Passes when \| On fail \| Owner choices \|` | decision cards: a diamond per type (`human`, `evidence`, `check`), pass and fail rows, the choices as chips split on ` · ` | the gate of a phase |
+| `\| Phase \| … \| Gate \| … \|` | the phase map with an icon per phase; a gate cell is `G2 (human)`, several separated by `/`; a link in any cell makes the step a link | the README |
+| `\| Case \| What happens \| Rules \|` | "if → then" cards | `cases.md` |
+| `\| The owner's ask \| Playbook \| … \|` or `\| The ask is… \| Goes to \| Why \|` | routing cards: ask → playbook | routing |
+| `\| File \| Load when … \|` | file cards | each README's file map |
+| `\| Message or sheet \| When \| The owner decides \| … \|` | a timeline of touchpoints, owner decisions marked | `artifacts.md` |
+| `\| Exit \| Trigger \| Response \|` | exit cards | the shared exits |
+| a list of `**In**:` and `**Out**:` items | an input → phase → output band | each phase's "In and out" |
+
+The site also adds, from the files themselves: an icon per playbook and phase, "Phase k of n", and on each playbook overview the number of rules, phases, owner decisions and evidence gates.
+
+### Flowcharts
+
+Behaviour that a table cannot show (an order, a decision, a loop back) is drawn from a `flow` block: one node per line, `<kind>: <title> | <detail> | <label of the arrow below>`, and an indented `<label> -> <kind>: <title> | <detail>` for a side branch of the node above it.
+
+```text
+start: A reported defect
+step: P1 Reproduce first | a test at the base
+check: Red for the reported reason? | G1 | yes
+  no -> owner: Reproduction sheet | unblock · static · stop
+end: On to P2
+```
+
+Kinds: `start`, `end`, `step`, `check` (an evidence decision), `owner` (the owner decides), `stop`, `loop` (goes back), `note`. Each README carries one flow of the whole playbook, and each phase file one flow of its own steps, under "How it runs". A flow never states a rule the rule tables do not hold; it shows their order.
 
 ## 4. Rules
 

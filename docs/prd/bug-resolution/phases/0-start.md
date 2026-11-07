@@ -11,6 +11,20 @@ Set up the run and read the ticket without touching anything: the project, the r
 - **In**: the owner's request (ticket key, URL or pasted text), the project registry, the project maps.
 - **Out**: `state.yaml`, the resolved bindings, `intake.md`, the record of each main checkout, the scope line.
 
+## How it runs
+
+```flow
+start: The owner's request | ticket key, URL or pasted text
+step: Resolve the project | from the ticket key, then the folder
+  unknown -> stop: Stop and tell the owner | the agent never picks a project
+step: Create or resume the run | an open run resumes at its next step
+step: Resolve the bindings | each with its source; defaults listed
+step: Intake | redacted; gaps get defaults; claims to check later
+  done or released -> note: Verify-only route | becomes item 0 of the sheet
+step: Record the checkouts | HEAD and changed files, read-only
+end: Scope line | goal · route M · estimate · defaults
+```
+
 ## Rules
 
 | ID | Rule | Why | Implemented in |

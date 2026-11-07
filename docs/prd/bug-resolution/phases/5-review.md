@@ -6,6 +6,17 @@
 
 A read-only reviewer reads the fix before final verification, so every review fix is verified once, together with everything else. The shared loop is [review-and-verification](../../_shared/review-and-verification.md); this page holds what the bug playbook adds.
 
+## How it runs
+
+```flow
+start: The fix at HEAD
+step: Review round | read-only reviewer with the bug inputs, at most 5 rounds
+check: Any fix needed? | | no
+  yes -> loop: Fix through P4, then one more round | over the fix diff
+  worse, or open at 5/5 -> owner: Stop and ask the owner
+end: The HEAD the last round read is recorded
+```
+
 ## Rules
 
 | ID | Rule | Why | Implemented in |

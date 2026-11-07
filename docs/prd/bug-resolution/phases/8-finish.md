@@ -6,6 +6,16 @@
 
 End every bug run the same way, whether it shipped, handed over or stopped: nothing left behind, a report with the problem, cause, fix and proof, and the definition of done checked item by item. The shared finish is [finish-and-exits](../../_shared/finish-and-exits.md); this page holds the bug playbook's own items.
 
+## How it runs
+
+```flow
+start: Ship answered, or a stop
+step: Stop processes, remove the run's trees | the fix tree stays
+step: Report and definition of done | DOD-1 to DOD-11, then hygiene
+step: Lessons | at most 3, plus playbook feedback
+end: Close the run | done · partial · abandoned
+```
+
 ## Definition of done
 
 | ID | Rule | Why | Implemented in |

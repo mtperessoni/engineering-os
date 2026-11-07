@@ -40,6 +40,27 @@ One reported defect, from the ticket to a reviewed fix the owner ships. It write
 | P7 Ship | the ship sheet; the outward actions answered | G5 (human) | [P7](phases/7-ship.md) |
 | Finish | DoD, report, lessons, closed run | G-DOD (evidence) / G-LEARN (evidence) | [Finish](phases/8-finish.md) |
 
+## Journey
+
+```flow
+start: A reported defect | ticket, QA comment, alert or regression
+step: S0 Start | project, bindings, redacted intake, scope line
+step: P1 Reproduce first | a test in a detached tree at the base
+check: Red for the reported reason? | G1 | yes
+  no -> owner: Reproduction sheet | G-REPRO: unblock · static diagnosis · stop
+step: P2 Diagnose | candidates, discriminating checks, attribution
+check: Does this project own the cause? | attribution | yes
+  another team -> owner: Handoff sheet | G-HANDOFF: the red test travels with it
+owner: Go-ahead sheet | G2: goal · fix option · estimate · criteria | go
+  stop -> end: Diagnosis report | the sheet is the analysis
+step: P4 Fix | regression test red, smallest change, green
+step: P5 Review | read-only reviewer, at most 5 rounds
+check: Everything green at the reviewed HEAD? | G4 | yes
+  no -> loop: Back to the fix | at most twice, then X-REPEAT
+owner: Ship sheet | G5: each push, PR and comment answered | answered
+end: Finish | DoD, report, lessons, closed run
+```
+
 G-REPRO fires only when no reproduction can run; G-HANDOFF only when another team owns the cause. There is no G3: the gate IDs follow the phase numbers of an earlier version ([open-questions.md](open-questions.md)).
 
 **On the main path the owner answers two sheets**: the go-ahead (G2) and the ship sheet (G5), which also carries a manual check for any criterion no UI runner could prove. Steps 7 to 15 run without asking, because invoking the playbook is the request to investigate.

@@ -11,6 +11,21 @@ Explain the red test's observation, refute every alternative with evidence, and 
 - **In**: the G1 record and its output, the context map, the conventions map.
 - **Out**: `diagnosis/hypotheses.md` (candidates, rounds, outcome), the attribution record; when another team owns it, `diagnosis/handoff.md` and the handoff sheet.
 
+## How it runs
+
+```flow
+start: The red test's observation | expected vs actual
+step: Candidate causes | at least two, each explains the actual value
+step: Discriminating checks | in rounds, cheapest first
+check: One survivor? | at most 3 rounds | yes
+  none after 3 -> stop: Stop with what each round refuted
+  open outside the layer -> note: Verdict stays probable | the deciding check becomes a choice
+step: Attribute | introduced or pre-existing · layer · repository · team
+check: Does this project own it? | | yes
+  another team -> owner: Handoff sheet | G-HANDOFF: hand over · post · reproduce · stop
+end: On to P3 Map the fixes
+```
+
 ## Rules
 
 | ID | Rule | Why | Implemented in |

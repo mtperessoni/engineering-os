@@ -8,6 +8,20 @@ Everything a run writes outside the machine reaches the team and cannot be taken
 
 ## Outward items
 
+```flow
+start: An item on the ship sheet | its body rendered and render-checked
+owner: A, B or C? | one answer per item | A
+  B -> loop: Re-render, check, show, ask again
+  C -> note: Goes to Next | never fails the gate
+check: Already done? | ledger side-effects check | no
+  yes -> note: Skip it | never repeated
+step: Act through the host route
+step: Record it, then read it back
+check: Stored text matches the approved body? | | yes
+  no -> stop: Report the difference | never fixed silently
+end: Item done
+```
+
 | ID | Rule | Why | Implemented in |
 |---|---|---|---|
 | RUN-OUT-01 | Nothing leaves the machine before the owner's answer in this session [R-OUT-01]. Reads (the PR, the diff, comments, the ticket) are not outward; every write is. | A post cannot be unseen by the team. | `_shared/outward.md` |

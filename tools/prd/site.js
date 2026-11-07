@@ -29,6 +29,17 @@
     wire(input, document.querySelector(`[data-group-filter="${sel}"]`), sel, document.querySelector(`[data-count="${sel}"]`));
   }
 
+  // Light or dark theme, remembered per browser when storage is available.
+  const toggle = document.querySelector('[data-theme-toggle]');
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      const root = document.documentElement;
+      const dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      root.dataset.theme = dark ? 'light' : 'dark';
+      try { localStorage.setItem('prd-theme', root.dataset.theme); } catch (e) { /* storage unavailable */ }
+    });
+  }
+
   // Any page with several rule or gate cards gets a filter above the first group of cards.
   const cards = document.querySelectorAll('.rule, .gate');
   const first = document.querySelector('.rules, .gates');

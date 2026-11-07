@@ -107,6 +107,59 @@ test('PRD rule references link to their page; unknown references are reported', 
   assert.deepEqual(refs, ['BUG-P1-01', 'BUG-P9-99']);
 });
 
+test('a flow block becomes a flowchart with kinds, side branches and arrow labels', T, () => {
+  const md = [
+    '```flow',
+    'start: A reported defect',
+    'step: P1 Reproduce | a red test at the base',
+    'check: Red for the reported reason? | G1 | yes',
+    '  no -> owner: Reproduction sheet | unblock · stop',
+    'owner: Go-ahead <sheet>',
+    '  C -> end: Diagnosis report',
+    'loop: back to the fix',
+    'end: Closed',
+    '```',
+  ].join('\n');
+  const { html, problems } = renderMarkdown(md);
+  assert.deepEqual(problems, []);
+  assert.match(html, /<figure class="flowchart">/);
+  assert.match(html, /class="fc-node fc-start"/);
+  assert.match(html, /class="fc-node fc-step"[\s\S]*?<strong>P1 Reproduce<\/strong>[\s\S]*?a red test at the base/);
+  assert.match(html, /class="fc-node fc-check"/);
+  assert.match(html, /class="fc-arrow"><span class="fc-alabel">yes<\/span>/);
+  assert.match(html, /class="fc-branch"><span class="fc-blabel">no<\/span><div class="fc-node fc-owner"/);
+  assert.match(html, /Go-ahead &lt;sheet&gt;/);
+  assert.match(html, /class="fc-node fc-loop"/);
+  assert.match(html, /<svg/);
+});
+
+test('a flow block reports unknown kinds and branches without a parent', T, () => {
+  const { problems } = renderMarkdown('```flow\n  no -> end: orphan\nbogus: x\n```\n');
+  assert.match(problems.join('\n'), /flow line 1: branch before any node/);
+  assert.match(problems.join('\n'), /flow line 2: unknown kind "bogus"/);
+});
+
+test('an In and Out list becomes an input-phase-output band', T, () => {
+  const { html } = renderMarkdown('# P1 Reproduce first\n\n- **In**: the ticket, the maps.\n- **Out**: a red test.\n');
+  assert.match(html, /<div class="io">/);
+  assert.match(html, /class="io-in"[\s\S]*the ticket, the maps\./);
+  assert.match(html, /class="io-core"[\s\S]*P1 Reproduce first/);
+  assert.match(html, /class="io-out"[\s\S]*a red test\./);
+});
+
+test('a cases table becomes if-then cards, and gate choices become chips', T, () => {
+  const cases = renderMarkdown('| Case | What happens | Rules |\n|---|---|---|\n| The probe fails | tried locally | BUG-P1-03 |\n').html;
+  assert.match(cases, /<article class="case">[\s\S]*class="if"[\s\S]*The probe fails[\s\S]*class="then"[\s\S]*tried locally/);
+  const gate = renderMarkdown('| Gate | Type | Passes when | On fail | Owner choices |\n|---|---|---|---|---|\n| G2 | human | answered | waits | A go · B change · C stop |\n').html;
+  assert.match(gate, /<span class="chip">A go<\/span><span class="chip">B change<\/span><span class="chip">C stop<\/span>/);
+  assert.match(gate, /Owner decides/);
+});
+
+test('phase strip steps carry an icon', T, () => {
+  const { html } = renderMarkdown('| Phase | What | Gate |\n|---|---|---|\n| P2 Diagnose | causes | none |\n');
+  assert.match(html, /<span class="step-icon"><svg/);
+});
+
 test('build writes a page per file, the rules page and the assets', T, () => {
   const src = tmp();
   const out = tmp();
@@ -129,6 +182,22 @@ test('build writes a page per file, the rules page and the assets', T, () => {
   const rules = fs.readFileSync(path.join(out, 'rules.html'), 'utf8');
   assert.match(rules, /BUG-P1-02/);
   assert.match(rules, /bug-resolution\/phases\/1-reproduce\.html#BUG-P1-02/);
+  assert.match(page, /Phase 1 of 1/);
+  const readme = fs.readFileSync(path.join(out, 'bug-resolution/README.html'), 'utf8');
+  assert.match(readme, /<div class="stats">[\s\S]*<b>2<\/b>\s*<span>rules<\/span>/);
+});
+
+test('build links references of any prefix that defines rules, and reports unknown ones of that prefix', T, () => {
+  const src = tmp();
+  const out = tmp();
+  write(src, {
+    'tt/phases/1-plan.md': '# Plan\n\n| ID | Rule | Why | Implemented in |\n|---|---|---|---|\n| TT-P1-01 | Plan first. | Cheaper. | SKILL step 1 |\n',
+    'tt/cases.md': '# Cases\n\nSee TT-P1-01 and TT-P1-09.\n',
+  });
+  const r = build({ src, out, ownerRulesText: '' });
+  assert.match(r.errors.join('\n'), /unknown rule reference TT-P1-09/);
+  const page = fs.readFileSync(path.join(out, 'tt/cases.html'), 'utf8');
+  assert.match(page, /<a class="rule-ref" href="phases\/1-plan\.html#TT-P1-01">TT-P1-01<\/a>/);
 });
 
 test('build reports duplicate IDs, incomplete rows, unknown references and broken links', T, () => {
