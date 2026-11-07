@@ -1,6 +1,6 @@
 // Alerts (PRD §7): raised from what the stores say now, most severe first.
 import fs from 'node:fs';
-import { LIMITS } from './limits.mjs';
+import { LIMITS, contextLimit } from './limits.mjs';
 import { dur } from './shared/format.mjs';
 import { minutesBetween, ms } from './shared/time.mjs';
 import { CLOSED, SEVERITY } from './shared/vocab.mjs';
@@ -31,7 +31,7 @@ export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
       const idle = minutesBetween(s.status_since, now);
       if (idle > LIMITS.waitMin && idle <= LIMITS.dormantHours * 60) add('ALR-WAITING', 'medium', `${s.name ?? s.id.slice(0, 8)} has waited for your reply for ${dur(idle)}`,{ ...where, since: new Date(ms(s.status_since)).toISOString() });
     }
-    if (s.live && s.peak_context >= LIMITS.contextShare * s.context_window) add('ALR-CONTEXT', 'medium', `Context at ${Math.round((100 * s.peak_context) / s.context_window)} % of ${s.context_window.toLocaleString('en-US')}`, { ...where, since: s.last });
+    if (s.live && s.peak_context >= contextLimit(s.context_window)) add('ALR-CONTEXT', 'medium', `Context at ${Math.round(s.peak_context / 1000)}k (${Math.round((100 * s.peak_context) / s.context_window)} % of ${s.context_window.toLocaleString('en-US')}): hand off at the next slice end`, { ...where, since: s.last });
     const recent = s.live || (now - ms(s.ended ?? s.last)) / 3600000 <= LIMITS.alertLookbackHours;
     if (!recent) continue;
     const f = new Set(s.flags);

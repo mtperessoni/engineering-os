@@ -44,6 +44,8 @@ test('drivers: each reason comes with the number behind it, and a plain session 
   const ids = (s) => sessionDrivers(s).map((d) => d.id);
   assert.deepEqual(ids(ses({ tokens: 100000, tokens_agents: 300000 })), ['agents']);
   assert.deepEqual(ids(ses({ peak_context: 700000 })), ['context']);
+  // The re-read cost grows with the context itself, not with its share of a 1M window: 250k is already large.
+  assert.deepEqual(ids(ses({ peak_context: 250000 })), ['context']);
   assert.deepEqual(ids(ses({ compactions: 2 })), ['context']);
   assert.deepEqual(ids(ses({ turns: ANALYTICS.longTurns })), ['long']);
   assert.deepEqual(ids(ses({ checks: [{ exit: 1 }, { exit: 2 }, { exit: 1 }, { exit: 0 }] })), ['rework']);

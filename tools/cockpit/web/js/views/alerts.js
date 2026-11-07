@@ -13,8 +13,8 @@ export function viewAlerts() {
   const chip = (v, label, n) => html`<button class="chip${S.sev === v ? ' on' : ''}" data-sev="${v}">${label} <span class="count">${n}</span></button>`;
   const ids = [...new Set(s.alerts.map((a) => a.id))].sort();
   return html`<div class="page-head"><div><h1>Alerts</h1><div class="sub">Raised from what the stores say now. A run waiting longer than ${
-    s.limits.waitMin} min, an active run with no session for ${s.limits.staleMin} min, a context over ${
-      Math.round(s.limits.contextShare * 100)} %; session alerts look back ${s.limits.alertLookbackHours} h.</div></div></div>
+    s.limits.waitMin} min, an active run with no session for ${s.limits.staleMin} min, a live context over ${
+      Math.round(s.limits.contextTokens / 1000)}k or ${Math.round(s.limits.contextShare * 100)} % of its window; session alerts look back ${s.limits.alertLookbackHours} h.</div></div></div>
     <div class="filters">${chip('top', 'Critical and high', s.alerts.filter((a) => a.severity === 'critical' || a.severity === 'high').length)}${
       chip('medium', 'Medium', s.alerts.filter((a) => a.severity === 'medium').length)}${chip('low', 'Minor',
         s.alerts.filter((a) => a.severity === 'low').length)}${chip('all', 'All', s.alerts.length)}${tech(ids.map((id) => chip(id, id.replace('ALR-',
