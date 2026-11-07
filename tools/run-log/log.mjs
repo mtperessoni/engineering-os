@@ -50,15 +50,26 @@ const FLAG_ORDER = ['last_check_red', 'skill_error', 'agent_error', 'agent_unfin
 // --- redaction -------------------------------------------------------------------------------------------------
 
 const SECRET_NAMED = /\b([\w-]*(?:token|secret|password|passwd|pwd|api[_-]?key|key))(["']?\s*[:=]\s*["']?)[^\s"',;]+/gi;
+// A command-line option's value (`--password x`, `--token "x"`) and `-u user:password` (curl, mysql).
+const SECRET_OPTION = /(--?(?:password|passwd|pwd|pass|token|secret|api[-_]?key|auth|bearer)\s+)("[^"]*"|'[^']*'|\S+)/gi;
+const USER_PASS = /((?:^|\s)-u\s+["']?)([^\s:"']+):([^\s"']+)/g;
 const SECRET_RUN = /[A-Za-z0-9+/_=-]{32,}/g;
 const mixed = (s) => /[a-z]/.test(s) && /[A-Z]/.test(s) && /\d/.test(s);
+// A run with three or more slashes is a path or a URL: each part is judged on its own, so a long folder path (a Windows
+// short name, AppData, a session id) stays while a key in one of its parts goes. A key may hold a slash or two.
+const secretRun = (m) => {
+  const parts = m.split('/');
+  if (parts.length < 4) return mixed(m) ? '<redacted:secret>' : m;
+  return parts.map((p) => (p.length >= 32 && mixed(p) ? '<redacted:secret>' : p)).join('/');
+};
 
 /** Secrets and personal data out of a short text (run contract §4a shapes, plus the scan's redaction). */
 export function redactText(s) {
   let t = String(s ?? '');
   for (const re of CREDENTIAL) t = t.replace(new RegExp(re.source, 'g'), '<redacted:credential>');
   t = t.replace(SECRET_NAMED, (_, name, sep) => `${name}${sep}<redacted:secret>`);
-  t = t.replace(SECRET_RUN, (m) => (mixed(m) ? '<redacted:secret>' : m));
+  t = t.replace(SECRET_OPTION, '$1<redacted:secret>').replace(USER_PASS, '$1$2:<redacted:secret>');
+  t = t.replace(SECRET_RUN, secretRun);
   return redact(t);
 }
 const short = (s, max) => { const t = redactText(String(s ?? '').replace(/\s+/g, ' ').trim()); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };

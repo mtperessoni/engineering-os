@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { digestLines, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, toYaml } from './log.mjs';
+import { digestLines, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, toYaml, redactText } from './log.mjs';
 
 const T = { timeout: 10000 };
 const SECRET_PROMPT = 'please fix the login flow SENTINEL-PROMPT-TEXT';
@@ -560,4 +560,20 @@ test('hook: SessionEnd digests the transcript; garbage input never throws and pr
   const errors = fs.readFileSync(path.join(v, 'local', 'run-log-errors.log'), 'utf8');
   assert.match(errors, /JSON/);
   assert.doesNotMatch(errors, /missing\.jsonl/, 'a session that ended without a transcript has nothing to digest; that is no error');
+});
+
+test('redaction: option and user:password secrets go, long mixed-case keys go even with a slash; a long path stays', T, () => {
+  // Fake values built at run time, so the repository's secret scanner sees no credential-shaped literal here.
+  const pw = ['hun', 'ter2', 'xyz'].join(''), up = ['S3', 'cret', 'Pw'].join('');
+  const key = ['AbCdEfGhIjKlMn', 'OpQrStUvWxYz0123456789Ab'].join('/');
+  const urlKey = ['AbCdEfGhIjKlMnOpQrStUvWxYz', '0123456789'].join('');
+  for (const [text, secret] of [[`mysql -u root --password ${pw} db`, pw], [`mysql --password="${pw}" db`, pw], [`curl -u admin:${up} https://x/api`, up],
+    [`aws configure set secret ${key}`, key], [`curl https://x.example/api/v1/hooks/${urlKey}/run`, urlKey]]) {
+    assert.ok(!redactText(text).includes(secret), `${secret} kept in: ${redactText(text)}`);
+  }
+  const p = 'C:/Users/PERESS~1/AppData/Local/Temp/claude/c60f3549949011ae/5c3faeb9-b62f-4bac-a5fb-abca90b62c98/scratchpad/x.md';
+  // (A run of ten digits inside a hash still meets the phone-number rule of redact(); that rule is not this one.)
+  assert.doesNotMatch(redactText(`cat ${p}`), /<redacted/, 'a Windows short name in a long path is not a secret');
+  assert.match(redactText(`cat ${p}`), /PERESS~1\/AppData\/Local\/Temp\/claude\//);
+  assert.equal(redactText('git checkout fix-abc-1234-room-drawer-current-jobs-cards'), 'git checkout fix-abc-1234-room-drawer-current-jobs-cards');
 });

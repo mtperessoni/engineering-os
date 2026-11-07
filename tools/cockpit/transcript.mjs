@@ -8,21 +8,11 @@ import { redactText } from '../run-log/log.mjs';
 
 const TARGET_MAX = 200;
 const clip = (s) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > TARGET_MAX ? `${t.slice(0, TARGET_MAX - 1)}…` : t; };
-// Commands, search patterns, URLs, queries and prompts can carry credentials: redacted. A file path is kept as is (the
-// run log's redaction takes a Windows short name like PERESS~1/AppData/… for a secret). Beyond the run log's patterns:
-// a password or token option's value, `-u user:pass`, `scheme://user:pass@`, and a long token that mixes upper and lower
-// case with digits (an API key; a branch name or a hex hash is single-case and stays).
-const OPTION_SECRET = /(--?(?:password|passwd|pwd|pass|token|secret|api[-_]?key|auth|bearer)(?:\s+|=))("[^"]*"|'[^']*'|\S+)/gi;
-const USER_PASS = /((?:^|\s)-u\s+)([^\s:]+):(\S+)/g;
+// Commands, search patterns, URLs, queries and prompts can carry credentials: redacted by the run log's redactText, the
+// one place those patterns live (password and token options, -u user:pass, scheme://user:pass@, long mixed-case keys).
+// A file path is kept as is; a path a command names only loses a URL's user:password.
 const URL_PASS = /(\/\/[^\s/:@]+):([^\s@/]+)@/g;
-const KEYLIKE = /[A-Za-z0-9_\-+/]{32,}={0,2}/g;
-const keyLike = (t) => /[a-z]/.test(t) && /[A-Z]/.test(t) && (t.match(/\d/g) ?? []).length >= 2;
-export function redactCommand(s) {
-  return redactText(String(s ?? ''))
-    .replace(OPTION_SECRET, '$1<redacted>').replace(USER_PASS, '$1$2:<redacted>').replace(URL_PASS, '$1:<redacted>@')
-    .replace(KEYLIKE, (t) => (keyLike(t) ? '<redacted:key>' : t));
-}
-const cut = (s) => clip(redactCommand(s));
+const cut = (s) => clip(redactText(String(s ?? '')));
 
 /** What a tool call works on, in a few words: the file, the command, the pattern, the page, the subagent or the skill. */
 function targetOf(name, input = {}) {
