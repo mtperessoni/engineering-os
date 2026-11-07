@@ -5,7 +5,7 @@
 A personal system that keeps rules, skills, playbooks, agent roles and knowledge in one canonical place. It generates the thin files Claude Code needs to use them, and loads only what each task requires.
 
 **Status (2026-11-06):** Phase 0 is built and applied up to what only the owner can do. The close-out table in [changes/001-phase-0/plan.md](changes/001-phase-0/plan.md#phase-0-close-out-2026-11-06-exit-criteria) lists every exit criterion.
-- **In use:** `/bug-resolution <ticket>` (bug v0, invoked by name only). `~/.claude/CLAUDE.md` imports the rule pack from `rules/`. Every commit to Core and the Vault passes a secret check and a client-term check.
+- **In use:** the playbooks `/bug-resolution`, `/feature-development`, `/pr-review` and `/pr-feedback` (`playbooks/`, invoked by name only; v0.3 work in [changes/002-playbooks-v0.3/plan.md](changes/002-playbooks-v0.3/plan.md)). `~/.claude/CLAUDE.md` imports the rule pack from `rules/`; [rules/index.md](rules/index.md) holds each rule's trigger and enforcement. Every commit to Core and the Vault passes a secret check and a client-term check.
 - **Plan audit:** all 8 notes are applied ([audit](changes/001-phase-0/audit.md)). The reading path keeps only our use cases, processes, decisions and evidence.
 
 ## Next step
@@ -55,4 +55,4 @@ Client and project names never appear in Core. Four kinds of content named them,
 The evaluation rounds, which also named clients, are in Vault `os-plan/evals/`. Core cites these files as plain-text Vault references, never as links.
 
 ## Language
-Every document is in English.
+Every artifact follows [R-LANG-01](rules/core.md).

@@ -2,7 +2,7 @@
 
 > Load this when someone proposes a new agent role, an orchestrator, or parallel agents.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P3, P8
+**Status:** accepted with the plan (2026-11-06) · **Date:** 2026-11-06 · **Principles:** P3, P8
 
 **Context.** Multi-agent research systems use roughly 15× the tokens of a chat. Cognition and Anthropic both report coding as a poor fit for splitting shared-context work ([archived research](../archive/research/context-engineering-and-orchestration.md)). The owner already uses subagents for review and heavy reading, with a ≤15-line return contract. Heavy orchestrated pipelines were built, measured as slow and abandoned (Vault os-plan/research/historical-pattern-analysis.md §8).
 

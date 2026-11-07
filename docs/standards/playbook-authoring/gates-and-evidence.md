@@ -44,26 +44,18 @@ Every playbook includes these; their content is defined here once and executed b
 
 | Gate | Type | Where | Pass when |
 |---|---|---|---|
-| `G-SCOPE` | human | Before the first repository edit or subagent dispatch; a read-only investigation dispatch that the request asked for does not count, but only after the owner's yes on OD-10 ([open decisions](../../roadmap/INDEX.md#open-decisions-for-the-owner)). When investigation comes first and edits no repository, `G-SCOPE` has no gate of its own: its items join the go-ahead sheet (GP-06). Omitted only by a playbook that never edits or dispatches, which says so in Roles | The owner approved: goal, non-goals, route, slices when more than one, estimate in minutes, every outward-facing action planned (each still passes only in its acting session, GT-03), and any default the agent proposes for a missing input |
+| `G-SCOPE` | human | Before the first repository edit or subagent dispatch; a read-only investigation dispatch that the request asked for does not count ([R-SCOPE-01](../../../rules/core.md)). When investigation comes first and edits no repository, `G-SCOPE` has no gate of its own: its items join the go-ahead sheet (GP-06). Omitted only by a playbook that never edits or dispatches, which says so in Roles | The owner approved: goal, non-goals, route, slices when more than one, estimate in minutes, every outward-facing action planned (each still passes only in its acting session, GT-03), and any default the agent proposes for a missing input |
 | `G-SLICE` | human | End of each slice, when the route has more than one slice | The owner said to continue (or re-scoped) after the progress line below |
-| `G-DOD` | evidence | Finish, before the report | Every `DOD-n` of the playbook has its evidence, and the run-hygiene items below hold |
+| `G-DOD` | evidence | Finish, before the report | Every `DOD-n` of the playbook has its evidence, and the run-hygiene items of `dod.md` §2 (below) hold |
 | `G-LEARN` | evidence | Finish, last step | The learning-gate procedure of [knowledge-lifecycle.md §2](../../architecture/knowledge-lifecycle.md) is recorded in the run state, including "nothing worth keeping" with its reason, and every gate failure, exception or deviation of this run is listed as a playbook-feedback candidate |
 
-**Progress line** ([R-PROG-01](../../roadmap/rules-seed.md)). In a run longer than one slice, the runtime prints this line at every gate and slice end, and writes the same values to the run state's `progress:` field:
+**Progress line** ([R-PROG-01](../../../rules/core.md)). The runtime prints this line when R-PROG-01 fires, and writes the same values to the run state's `progress:` field:
 
 `done <n>/<m> · left <what remains, one line> · ETA <min> (estimate <min>) · spend <tokens | min>`
 
 `spend` is in tokens when the harness reports usage to the session, otherwise in elapsed minutes, labelled. A transcript assertion checks the line at every gate.
 
-Run-hygiene items checked at `G-DOD` (each implements the [rule IDs](../../roadmap/rules-seed.md) named; playbooks never repeat them):
-
-| ID | Item |
-|---|---|
-| H-1 | R-OPS-01 and R-DOCK-01 hold for everything this run started: processes, containers, worktrees, temporary resources. |
-| H-2 | Every outward-facing action had the owner's approval in the session that took it, directly or through a condition stated in that session that held (GT-03, R-OUT-01). |
-| H-3 | Every claim in the report cites an evidence ID and states `confirmed` or `probable` (§6, R-EVID-01). |
-| H-4 | Every check whose result feeds a claim ran at the commit the report names (§5, EV-03). |
-| H-5 | The run state shows the final status and `next: END`. |
+The run-hygiene items checked at `G-DOD` (H-1 to H-5, each implementing the [rule IDs](../../../rules/index.md) it names) are defined once in [playbooks/_shared/dod.md §2](../../../playbooks/_shared/dod.md#2-g-dod) ([R-SSOT-01](../../../rules/core.md)); playbooks never repeat them.
 
 ## 4. Where to place gates
 
@@ -71,8 +63,8 @@ Run-hygiene items checked at `G-DOD` (each implements the [rule IDs](../../roadm
 |---|---|
 | GP-01 | Before every irreversible, costly or outward-facing action: the first edit, a dispatch, a migration, a deletion, a push, a pull request, a ticket write. |
 | GP-02 | At every phase exit. The phase's exit gate is named in the Phases table. |
-| GP-03 | Wherever the failure-mode inventory shows the baseline claiming success without checking (`evals/failure-modes.md`). |
-| GP-04 | Wherever a rule requires the owner's approval: R-SCOPE-01, R-SCOPE-02, R-SAFE-01, R-OUT-01, R-REV-01, R-DEL-02 ([definition-of-done.md §3](definition-of-done.md#3-owner-rule-map)). |
+| GP-03 | Wherever the failure-mode inventory shows the baseline claiming success without checking (`<playbook>/evals/failure-modes.md`). |
+| GP-04 | Wherever a rule requires the owner's approval: R-SCOPE-01, R-SAFE-01, R-OUT-01, R-REV-01, R-DEL-02 ([definition-of-done.md §3](definition-of-done.md#3-owner-rule-map)). |
 | GP-05 | Not after every step. A result nothing later depends on is a checkpoint. |
 | GP-06 | The happy path targets two human gates. **Go-ahead:** the diagnosis or plan as a decision sheet (GT-04), carrying the `G-SCOPE` items when no repository edit or dispatch came before it. **Ship:** the reviewed diff with `review: N/5`, then the outward actions (push, PR, ticket comment). Investigation before go-ahead commits nothing and changes no tracked file; reproduction specs run where the project's extension point puts them and are copied to the run folder as evidence ([R2-D5](../../decisions/ADR-0012-plan-decisions.md)). Each other human gate on the happy path, `G-SLICE` aside, needs a reason in the change note: owners who approve too often stop reading. |
 

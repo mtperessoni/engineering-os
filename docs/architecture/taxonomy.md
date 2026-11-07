@@ -35,7 +35,7 @@ A skill is worth building when the activity recurs (≥ 3 times) or is high-stak
 ### Rule
 A short imperative constraint that holds whenever its scope applies. Use it only when violating it causes damage or rework and the model would not do it by default.
 
-- **Fields:** ID (`R-<TOPIC>-NN`; the file each rule lives in is listed in [../roadmap/rules-seed.md](../roadmap/rules-seed.md)), one imperative sentence, `why` (≤ 1 line), scope (`global`, `project:<id>`, path glob, or task kind), override class (`never` = invariant, `project` = a default a project may replace; [project-isolation.md §5](project-isolation.md#5-when-projects-differ--the-variance-model)), enforcement (`prompt`, `hook`, `lint`, `ci`), origin (incident or decision link).
+- **Fields:** ID (`R-<TOPIC>-NN`; the file each rule lives in is listed in [../../rules/index.md](../../rules/index.md)), one imperative sentence, `why` (≤ 1 line), scope (`global`, `project:<id>`, path glob, or task kind), override class (`never` = invariant, `project` = a default a project may replace; [project-isolation.md §5](project-isolation.md#5-when-projects-differ--the-variance-model)), enforcement (`prompt`, `hook`, `lint`, `ci`), origin (incident or decision link).
 - **Must not contain:** procedures, background essays, examples longer than two lines, restatements of another rule.
 - **Examples:** `R-GIT-01` never `git stash/reset/checkout` in a shared tree (global, hook-enforced). A project rule such as "every `t()` call uses `namespace:key`" is path-scoped and team-owned.
 - **Location:** Core `rules/`; project repo rule files. A personal per-project difference is an `overrides:` entry or a method delta, never a separate rule file.

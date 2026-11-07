@@ -2,7 +2,7 @@
 
 > Load this when you question how a component earns or loses a maturity level.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P6, P10
+**Status:** accepted with the plan (2026-11-06) · **Date:** 2026-11-06 · **Principles:** P6, P10
 
 **Context.** The brief requires that a skill or playbook is never "production" because its text is complete. No public maturity model for agent components was found; eval practice favours deterministic graders, baselines with vs without the component, near-miss trigger cases and repeated runs ([archived research](../archive/research/evaluation-practices.md)).
 

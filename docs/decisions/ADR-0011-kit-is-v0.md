@@ -2,9 +2,9 @@
 
 > Load this when you decide whether to migrate, rewrite or retire an existing skill, agent or kit asset.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P2, P8, P10
+**Status:** accepted with the plan (2026-11-06); superseded in part by ADR-0012 R2-D13 (note below) · **Date:** 2026-11-06 · **Principles:** P2, P8, P10
 
-**Context.** The owner already runs a substantial kit: the global CLAUDE.md, the ai-starter-kit (constitution, docs system, PRD/TRD/ADR skills, gates script, doctor), personal skills and agents, eval tooling and ~313 memory files (Vault os-plan/research/current-kit-inventory.md). Usage is very uneven (Vault os-plan/research/historical-pattern-analysis.md §8). Thin mechanical or domain-critical assets are used daily: `create-pr` in 22 of 210 sessions, `new-ticket-worktree` in 18, the PR reviewer agent in 24, the clinical-safety reviewer in 15. The `my-*` and `speckit-*` families and the pipeline agents were used in about 0–1 sessions. Heavy pipelines were measured as slow and frozen.
+**Context.** The owner already runs a substantial kit: the global CLAUDE.md, the ai-starter-kit (constitution, docs system, PRD/TRD/ADR skills, gates script, doctor), personal skills and agents, eval tooling and ~313 memory files (Vault os-plan/research/current-kit-inventory.md). Usage is very uneven (Vault os-plan/research/historical-pattern-analysis.md §8). Thin mechanical or domain-critical assets are used daily: `create-pr` in 22 of 210 sessions, `new-ticket-worktree` in 18, the PR reviewer agent in 24, the domain-safety reviewer in 15. The `my-*` and `speckit-*` families and the pipeline agents were used in about 0–1 sessions. Heavy pipelines were measured as slow and frozen.
 
 **Decision.**
 - Assets with real usage are migrated under the new standards and start at `experimental`, with their usage as evidence.

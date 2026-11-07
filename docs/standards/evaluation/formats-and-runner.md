@@ -4,7 +4,7 @@
 
 ## 1. Layout of `<component>/evals/`
 
-Aligned with the agentskills.io evaluating-skills formats (`evals/evals.json`, `grading.json`, `benchmark.json`) so that the official `skill-creator` scripts and viewer remain usable on skills. Non-skill components use the same shape.
+Aligned with the agentskills.io evaluating-skills formats (`<component>/evals/evals.json`, `grading.json`, `benchmark.json`) so that the official `skill-creator` scripts and viewer remain usable on skills. Non-skill components use the same shape.
 
 ```
 <component>/
@@ -43,7 +43,7 @@ Results have one home: the Vault's append-only log `metrics/evals/` (§2), keyed
 
 **`grading.json`** per trial (agentskills.io): per assertion `text`, `passed`, `evidence`; we add `type` and `grader` (`script`, `transcript`, `model:<id>`, `human`). **`benchmark.json`** (agentskills.io): per arm mean +/- stddev of pass rate, time, tokens, and the delta.
 
-`eos lint` validates these files against JSON schemas kept with the CLI in `tools/eos/` (created when implementation starts).
+`eos lint` (target) will validate these files against JSON schemas kept with the CLI in `tools/eos/` (target, created when implementation starts).
 
 ## 2. Result records (append-only JSONL)
 
@@ -57,7 +57,7 @@ One line per trial, appended to `metrics/evals/<project-id>/<component>.jsonl` i
 | `component` | string | `kind:name`, e.g. `skill:hypothesis-debugging` |
 | `version` | string | Component `metadata.eos-version`, plus short git hash if dirty |
 | `suite` | string | `trigger`, `capability`, `regression`, `gate`, `loading`, `adapter` |
-| `harness` | string | `claude-code`, `codex`, ... with `harness_version` field |
+| `harness` | string | `claude-code` (the only harness in use), with `harness_version` field |
 | `model` | string | Model id as reported by the transcript |
 | `arm` | string | `with`, `without`, `prev`, `recorded` |
 | `case` | string | Case id (`evals.json` id, trigger query id, or LL-nn) |
@@ -78,18 +78,18 @@ A line contains identifiers and counts, never prompt text from private repos bey
 
 Design target: about 300 lines of Node or Python, no service, no database; slice 1.11 builds it ([R2-D14](../../decisions/ADR-0012-plan-decisions.md)).
 
-**Commands.** `eos eval <component> [--type trigger|execution|replay|loading|adapter] [--arms with,without|with,prev] [--trials 3] [--model X] [--harness claude-code|codex] [--budget-tokens N] [--dry-run]`; `eos eval report <component>` (benchmark from the JSONL); `eos eval loading` (the LL suite in Claude Code, slice 1.13).
+**Commands.** `eos eval <component> [--type trigger|execution|replay|loading|adapter] [--arms with,without|with,prev] [--trials 3] [--model X] [--harness claude-code] [--budget-tokens N] [--dry-run]`; `eos eval report <component>` (benchmark from the JSONL); `eos eval loading` (the LL suite in Claude Code, slice 1.13).
 
 **One trial, in order:**
 1. Create a clean directory outside the OS repo with no later history reachable: a copy of the fixture, or, for a case on a real repository, a local clone cut at its pre-fix commit (a temporary branch at that SHA, `git clone --no-local --single-branch --branch <tmp> --no-tags`, then the remote removed). Never a git worktree: it shares refs and objects with its repository, so `git log --all` would reach the fix commit.
 2. Install the arm: `with` = generated adapter output of the component and its declared dependencies, exactly as a profile would install it; `without` = same tree minus the component; `prev` = the previous tagged version. A `recorded` arm is not run: it is the owner's past session on the same task (replay cases only), parsed from its transcript and graded on the same outcome checks, and it stands in for `without` where it exists.
-3. Run the harness headless with the case prompt, a turn limit and a wall-time limit (a replay case for `experimental` ends at the playbook's first human gate; while that gate is the scope yes of today's R-SCOPE-01 (OD-10), the driver's two-turn mode, added in slice 3.15a, sends one scripted yes after the scope line and the run ends at the go-ahead sheet), capturing the raw stream to `transcript.jsonl`.
+3. Run the harness headless with the case prompt, a turn limit and a wall-time limit (a replay case for `experimental` ends at the playbook's first human gate, the go-ahead sheet, since OD-10 made the invocation the scope request), capturing the raw stream to `transcript.jsonl`.
 4. Parse the transcript (§4) into the result record fields.
 5. Grade: run `check` script in the directory; evaluate transcript assertions in code; call the rubric grader only if assertions of that type exist and the deterministic part passed.
 6. Append the record; write `grading.json`.
 7. Remove the directory (success) or keep it for inspection (failure, with a size cap).
 
-**Isolation of user config** (the one statement of this rule; other documents link here). The harness must not read the user's global instructions or skills, or the baseline is contaminated. Claude Code: `claude -p --output-format stream-json --verbose` with a clean config and home so only the arm's `.claude/skills/` loads; `--bare` skips skills and CLAUDE.md and is used only for the `without` arm of bootstrap-less cases. Codex: `codex exec --json --ephemeral --ignore-user-config` and only the arm's `.agents/skills/`. Exact environment variables for relocating user config: verify in slice 1.11. A clean config holds no credentials, so slice 1.11 also records the auth recipe: the subscription through `claude setup-token` and `CLAUDE_CODE_OAUTH_TOKEN`, or an API key with a dollar cap the owner sets; never a credential copy ([security-and-privacy](../../architecture/security-and-privacy.md)). The driver runs one pinned harness binary and records its version. Measuring today's cost needs no isolated run: it reads the first-turn usage of existing session transcripts. The runner refuses to run if it detects user-level skills in the transcript's init data. Project hooks run in `-p` mode, so the fixture contains none unless the case tests hooks.
+**Isolation of user config** (the one statement of this rule; other documents link here). The harness must not read the user's global instructions or skills, or the baseline is contaminated. Claude Code: `claude -p --output-format stream-json --verbose` with a clean config and home so only the arm's `.claude/skills/` loads; `--bare` skips skills and CLAUDE.md and is used only for the `without` arm of bootstrap-less cases. Exact environment variables for relocating user config: verify in slice 1.11. A clean config holds no credentials, so slice 1.11 also records the auth recipe: the subscription through `claude setup-token` and `CLAUDE_CODE_OAUTH_TOKEN`, or an API key with a dollar cap the owner sets; never a credential copy ([security-and-privacy](../../architecture/security-and-privacy.md)). The driver runs one pinned harness binary and records its version. Measuring today's cost needs no isolated run: it reads the first-turn usage of existing session transcripts. The runner refuses to run if it detects user-level skills in the transcript's init data. Project hooks run in `-p` mode, so the fixture contains none unless the case tests hooks.
 
 **Order and fairness.** Arms of one case run in the same invocation, order randomized; trials are sequential by default (parallelism of at most 2 to bound rate-limit errors and cost spikes).
 
@@ -103,13 +103,12 @@ Design target: about 300 lines of Node or Python, no service, no database; slice
 
 ## 4. Parsing transcripts
 
-The parser is a small adapter per harness behind one internal event shape: `activation(component)`, `read(path)`, `tool(name, error)`, `subagent(start|stop)`, `usage(tokens)`, `end(time)`. Golden transcripts committed with the parser in `tools/eos/` pin each parser; a harness upgrade that breaks them is caught by the adapter check, not discovered in a field run.
+The parser is a small adapter per harness behind one internal event shape: `activation(component)`, `read(path)`, `tool(name, error)`, `subagent(start|stop)`, `usage(tokens)`, `end(time)`. Golden transcripts committed with the parser in `tools/eos/` (target) pin each parser; a harness upgrade that breaks them is caught by the adapter check, not discovered in a field run.
 
 | Harness | Mode | Events used | Notes |
 |---|---|---|---|
 | Claude Code | `claude -p --output-format stream-json --verbose` | `system`/`init` (plugins, skills, MCP listed: verify no foreign component); assistant messages with `tool_use` blocks (`Skill` tool name, `Read`, `Bash`); matching user `tool_result` (error flag); final `result` event (usage totals, duration, cost, turns); subagent messages carry `parent_tool_use_id` | Activation = a `Skill` tool call, or a `Read` of the component's `SKILL.md`. Subagent tokens are attributed to the parent run |
-| Codex | `codex exec --json --ephemeral --ignore-user-config` | `thread.started`; `item.started/completed` (command execution, file change, MCP call, agent message); `turn.completed` with usage; `turn.failed`, `error` | Item type names vary by version (secondary source): parse defensively, pin the Codex version in the record, no skill-tool event is assumed: activation = a command or read touching the component's `SKILL.md` path |
-| Others (Cursor, Gemini, Copilot CLI, OpenCode) | per research | same event shape where documented | Added with their adapters; *partial* until a golden transcript passes; without a documented transcript, manual and structural checks only |
+| Other harnesses | archived (`changes/001-phase-0/c0-audit-8.md`) | — | Re-planned with their adapters when the multi-harness trigger fires |
 
 **Rules.** Tokens come from the harness's own usage fields, never estimated from text (an estimate is allowed only as a labelled fallback and marks the record `tokens.estimated`). Time is the harness-reported duration where available, otherwise measured. Tool-call counts come from parsed events. A transcript that cannot be parsed is an `error`, not a failure.
 
@@ -133,11 +132,11 @@ Evals spend tokens. Without limits, 10 cases x 3 trials x 2 arms is 60 runs per 
 | Existing asset | What it is today | Becomes |
 |---|---|---|
 | `my-eval` skill | Reports pipeline cost per ticket from run data | The first field-metrics reporter: cost and phase breakdown from run state and transcripts ([field-metrics](field-metrics-and-reviews.md) §1) |
-| `~/.claude/run-metrics/*.py` (22 scripts: sessions, edits, test runs, stalls, big reads) | Manual transcript analysis | The metrics scripts of [field-metrics §1](field-metrics-and-reviews.md); reused for token, re-read and stall counts (`eos metrics`, slice 6.5, ports the ones the selected metrics need and retires the rest) |
+| The user-level `run-metrics/*.py` scripts (22 scripts: sessions, edits, test runs, stalls, big reads) | Manual transcript analysis | The metrics scripts of [field-metrics §1](field-metrics-and-reviews.md); reused for token, re-read and stall counts (`eos metrics`, slice 6.5, ports the ones the selected metrics need and retires the rest) |
 | `docs-flow-eval` skill with `docs-eval-executor` and `docs-eval-reader` agents, arms and scenarios | A/B of docs flows with a blind reader | The template for *scenario* evals with arms and a blind grader; its arms become `with`/`without`/`prev` arms and the reader becomes a rubric grader with an evidence requirement |
 | `ai-starter-kit/eval/` (fixtures, scenarios, arms, predictions, results) | Frozen corpus for the prd-flow | Seed of the replay and scenario corpus for the corresponding playbook; results migrated to JSONL once, then closed |
 | `ai-kit retro.py` thresholds and telemetry hooks | Findings by threshold from 12 hook events | Regression detection thresholds and an input to field metrics ([field-metrics](field-metrics-and-reviews.md) §4) |
 | `anthropics/skills` skill-creator scripts (`run_eval`, `aggregate_benchmark`, `improve_description`) | Official eval loop for skills | Used as-is for skills where subagents are available; `eos eval` is the harness-neutral fallback and the only path for non-skills |
-| Other test fixtures, past skill-creator workspaces, kit tests of gates and hooks | Fixtures and iterations of existing assets | Fixtures move to the matching `evals/fixtures/`; workspaces are archived; kit tests stay tool tests, not component evals |
+| Other test fixtures, past skill-creator workspaces, kit tests of gates and hooks | Fixtures and iterations of existing assets | Fixtures move to the matching `<component>/evals/fixtures/`; workspaces are archived; kit tests stay tool tests, not component evals |
 
 Reuse before writing: the runner starts as a thin driver over these assets, not a rewrite. promptfoo is adopted only if the declarative config pays off once the case count exceeds a few dozen ([archived research](../../archive/research/evaluation-practices.md) §8).

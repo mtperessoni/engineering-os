@@ -1,8 +1,8 @@
 # Design: `feature-development`
 
-> Load this when you build, review or evaluate the feature playbook (roadmap [Phase 5](../../roadmap/phase-5-feature-development.md)), or need to know which steps it shares with the bug playbook. It is an intent page, not a playbook draft: the 258-line draft was cut on 2026-11-06 (copy in the Vault `os-plan/cut-2026-11-06/designs/feature-development/`), and Phase 5 re-derives the steps from field runs ([R2-D17](../../decisions/ADR-0012-plan-decisions.md)). Rules are cited by ID from [rules-seed.md](../../roadmap/rules-seed.md); decisions `R1-D…`, `R2-D…` are in [ADR-0012](../../decisions/ADR-0012-plan-decisions.md). Open gaps: [gaps.md](gaps.md). Project values: Vault os-plan/designs/feature-development/bindings.md.
+> Load this when you build, review or evaluate the feature playbook (roadmap [Phase 5](../../roadmap/phase-5-feature-development.md)), or need to know which steps it shares with the bug playbook. It is an intent page, not a playbook draft: the 258-line draft was cut on 2026-11-06 (copy in the Vault `os-plan/cut-2026-11-06/designs/feature-development/`), and Phase 5 re-derives the steps from field runs ([R2-D17](../../decisions/ADR-0012-plan-decisions.md)). Rules are cited by ID from [rules/index.md](../../../rules/index.md); decisions `R1-D…`, `R2-D…` are in [ADR-0012](../../decisions/ADR-0012-plan-decisions.md). Open gaps: [gaps.md](gaps.md). Project values: Vault os-plan/designs/feature-development/bindings.md.
 
-**Status: *Candidate*.** No v0 of its own: it is built after the bug playbook's v0 and v1 (R1-D1), loads the skills the bug playbook extracted, and keeps any method not yet extracted inline (R2-D12).
+**Status: *Candidate*.** A v0 exists as `playbooks/feature-development/` ([Phase 5](../../roadmap/phase-5-feature-development.md)); this page is the intent of v1, built after the bug playbook's v1 (R1-D1). v1 loads the skills the bug playbook extracted, and keeps any method not yet extracted inline (R2-D12).
 
 ## 1. Scope
 

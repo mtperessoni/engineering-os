@@ -17,7 +17,7 @@ A component needs only the columns marked yes; extra evals are waste. Every case
 
 ## 1. Static checks (layer 1, `eos lint`)
 
-Seconds, no model, run on every commit. This is the one list of lint checks ([R2-D11](../../decisions/ADR-0012-plan-decisions.md)): a row is enforced from its "Built in" slice ([roadmap](../../roadmap/INDEX.md)), a *candidate* row only once a slice builds it; v0 blocks cite rows by ID, and "lint" elsewhere names an intended check. A failing check blocks merge; a warning is listed in the monthly report. Only spec limits and the L0/L1 budgets fail, because they are paid in every session ([context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets)).
+Seconds, no model, run on every commit. **Runs today:** LC-06 and LC-07 (Core pre-commit hook) and LC-23 (Vault pre-commit and pre-push hooks); `eos lint` itself is not built, so every other row is a target. This is the one list of lint checks ([R2-D11](../../decisions/ADR-0012-plan-decisions.md)): a row is enforced from its "Built in" slice ([roadmap](../../roadmap/INDEX.md)), a *candidate* row only once a slice builds it; v0 blocks cite rows by ID, and "lint" elsewhere names an intended check. A failing check blocks merge; a warning is listed in the monthly report. Only spec limits and the L0/L1 budgets fail, because they are paid in every session ([context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets)).
 
 | ID | Check | Rule | Built in |
 |---|---|---|---|

@@ -2,7 +2,7 @@
 
 > Load this when someone wants to edit a harness file by hand or keep per-harness content.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P1, P2, P9
+**Status:** accepted with the plan (2026-11-06); only the Claude Code adapter is in use, other harnesses are archived (`changes/001-phase-0/c0-audit-8.md`) · **Date:** 2026-11-06 · **Principles:** P1, P2, P9
 
 **Context.** The inventory found the same rules restated in up to six places (global CLAUDE.md, project CLAUDE.md and AGENTS.md, kit templates, constitutions) and copied kit skills that drifted between projects (Vault os-plan/research/current-kit-inventory.md). Spec Kit generates per-harness command files from one template with a manifest.
 

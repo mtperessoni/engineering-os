@@ -4,9 +4,9 @@
 
 All numbers are **starting values**, changed only through a C0 change to this standard: trial caps after the calibration of slice 0.8b ([formats-and-runner §5](evaluation/formats-and-runner.md#5-cost-control)), bounds and the noise floor at the reviews of [field-metrics §4](evaluation/field-metrics-and-reviews.md#4-regression-detection-and-the-review-agenda) once `eos metrics` generates the monthly report (slice 6.5, [R2-D14](../decisions/ADR-0012-plan-decisions.md)).
 
-## v0 — enforced now
+## v0 — target checks
 
-Checked by `eos lint` (built rows of the one check table, [eval-types §1](evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)) and by `eos eval` (slice 1.11):
+Neither `eos lint` nor `eos eval` exists yet. These are the checks they will run (rows of the one check table, [eval-types §1](evaluation/eval-types.md#1-static-checks-layer-1-eos-lint); runner slice 1.11). Today only item 6 runs, through the commit hooks (LC-06, LC-07); until then each item is checked at review:
 1. `eos-maturity` is one of the six levels below and `eos-origin` is set (LC-01).
 2. One result record per trial, appended to the Vault's `metrics/evals/` in the schema of [formats-and-runner §2](evaluation/formats-and-runner.md#2-result-records-append-only-jsonl); an infrastructure failure is `error` (`pass: null`), never `false`.
 3. Core `evals/` holds suite definitions and aggregate summaries only, with no project or case IDs.
@@ -16,9 +16,9 @@ Checked by `eos lint` (built rows of the one check table, [eval-types §1](evalu
 
 *Candidate* until a slice builds the check: the recorded level supported by result records, and one `evals/CHANGELOG.md` line per changed case or assertion (LC-16); no personal data or machine paths in a case (LC-18).
 
-Judged: the component answers a recorded failure (no origin failure, no component); no promotion or demotion on a difference inside the noise floor (about 3 points, or one stddev); an assertion is never regenerated to get green; the owner reads 3 transcripts before `validated`.
+Judged: the component answers a recorded failure ([skill-authoring gate](skill-authoring/README.md#the-gate-no-skill-without-a-measured-gap)); no promotion or demotion on a difference inside the noise floor (about 3 points, or one stddev); [R-TEST-03](../../rules/delivery.md) applies to eval assertions; the owner reads 3 transcripts before `validated`.
 
-**MVP expectations.** A v0 component runs as `draft`, invoked by name in field runs (draft row). A playbook earns `experimental` through a replay round to its first human gate plus ≥ 3 field runs (experimental row); the synthetic scenario harness is built on evidence or for `validated` ([R2-D1](../decisions/ADR-0012-plan-decisions.md)). Wall time is a regression guard for playbooks (§5).
+**MVP expectations** are the draft and experimental rows of the maturity table below ([R2-D1](../decisions/ADR-0012-plan-decisions.md)). Wall time is a regression guard for playbooks (§5).
 
 Items marked *candidate* are not enforced; any item is promoted into v0 only on evidence (an origin failure or an eval).
 

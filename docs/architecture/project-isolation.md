@@ -22,8 +22,8 @@ Each project has `vault:projects/<id>/project.yaml` (fictional example):
 id: p1                             # opaque: never a registered term, so paths and allowlist lines name no client
 name: ACME web product
 repos:                             # one product, one or more repositories, each with a key
-  fe:  { remote: "github.com/acme/acme-web", paths: ["C:/src/acme-web", "C:/src/acme-web-*"] }   # worktrees included
-  bff: { remote: "github.com/acme/acme-bff", paths: ["C:/src/acme-bff"] }
+  fe:  { remote: "github.com/acme/acme-web" }   # resolved by remote, worktrees included; no machine path
+  bff: { remote: "github.com/acme/acme-bff" }   # legacy `paths:` globs are optional
 profiles: [core, react-frontend, graphql-client, node-backend]
 stack: [react, typescript, nx, apollo, node]
 sensitivity: confidential          # public | internal | confidential | restricted
@@ -75,7 +75,7 @@ The same skill or rule often has to behave differently from one project to the n
 | **Method delta** | A project forbids default exports; a project-specific review lens | An extension point (EP-…) in the Core component, such as "at S2.3, load the project's extension if one is declared". The project supplies only the delta | The team repository (team rules and skills), or `projects/<id>/extensions/<component>/<EP>.md`; the review lenses of `code-review` are this kind (`projects/<id>/review-lenses/`) |
 | **Exclusive method** | A release-notes procedure that only one project has | A project skill, installed only by that project's profile | The team repository, or `projects/<id>/skills/` |
 
-**Rules are invariant or default.** Every Core rule carries an override class ([taxonomy.md](taxonomy.md#rule)). An *invariant* rule (`override: never`) holds in every project, and a project may only make it stricter. A *default* rule (`override: project`) applies until a project replaces it, either in `project.yaml` `overrides:` with its reason or through the team's own rule in the project repository; the replacement wins by the precedence of [ssot.md §5](ssot.md#5-precedence-when-sources-disagree-at-runtime). The proposed class of each seed rule is in [../roadmap/rules-seed.md](../roadmap/rules-seed.md#override-class-proposed-approved-with-od-2) and is approved with OD-2.
+**Rules are invariant or default.** Every Core rule carries an override class ([taxonomy.md](taxonomy.md#rule)). An *invariant* rule (`override: never`) holds in every project, and a project may only make it stricter. A *default* rule (`override: project`) applies until a project replaces it, either in `project.yaml` `overrides:` with its reason or through the team's own rule in the project repository; the replacement wins by the precedence of [ssot.md §5](ssot.md#5-precedence-when-sources-disagree-at-runtime). The class of each rule is in [../../rules/index.md](../../rules/index.md), approved with OD-2 (ADR-0012 A-D4).
 
 **Overrides reach every session.** SessionStart prints one factual line per active `overrides:` entry (slice 1.8), so a replaced default holds outside playbooks too. An invariant rule names its non-prompt enforcement (a hook or a permission rule) in `rules/`; one without it is marked advisory. When a team rule conflicts with an invariant, the run asks the owner and may record an owner-approved exception in `project.yaml`; it never proposes a change to the team's files.
 

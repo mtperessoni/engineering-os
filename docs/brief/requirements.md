@@ -1,6 +1,6 @@
 # Requirements — distilled brief
 
-> Load this when you need to check whether the plan covers what was asked. Every requirement has an ID. The plan-phase map from each ID to a document is archived ([coverage.md](../archive/brief/coverage.md)); the roadmap's acceptance items are the contract now.
+> Load this when you need to check whether the plan covers what was asked. Every requirement has an ID. The plan-phase map from each ID to a document is archived ([coverage.md](../archive/brief/coverage.md)); the roadmap's acceptance items are the contract now. **Status: frozen** (2026-11-06); REQ-S4 and REQ-S5 are superseded (the site was archived by ADR-0012 A-D3; the evaluation ran 4 rounds).
 
 The original brief (Portuguese, ~50k chars) arrived **truncated at §17.5**. Requirements after that point are marked `INF` (inferred) and must be confirmed by the owner.
 

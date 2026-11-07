@@ -1,8 +1,8 @@
 # Design: independent code review (`code-review`)
 
-> Load this when you build, change or evaluate the `code-review` playbook, the `review-findings` skill or the `reviewer` role (roadmap [Phase 4](../../roadmap/phase-4-code-review.md)), or when another playbook calls a review. It is an intent page, not a playbook draft: the 300-line draft was cut on 2026-11-06 (copy in the Vault `os-plan/cut-2026-11-06/designs/code-review/`), and slices 4.1 and 4.2a–c re-derive the steps from field runs ([R2-D17](../../decisions/ADR-0012-plan-decisions.md)). Rules are cited by ID from [rules-seed.md](../../roadmap/rules-seed.md); decisions `R1-D…`, `R2-D…` are in [ADR-0012](../../decisions/ADR-0012-plan-decisions.md). Open gaps: [gaps.md](gaps.md). Project values: Vault os-plan/designs/code-review/bindings.md.
+> Load this when you build, change or evaluate the `code-review` playbook, the `review-findings` skill or the `reviewer` role (roadmap [Phase 4](../../roadmap/phase-4-code-review.md)), or when another playbook calls a review. It is an intent page, not a playbook draft: the 300-line draft was cut on 2026-11-06 (copy in the Vault `os-plan/cut-2026-11-06/designs/code-review/`), and slices 4.1 and 4.2a–c re-derive the steps from field runs ([R2-D17](../../decisions/ADR-0012-plan-decisions.md)). Rules are cited by ID from [rules/index.md](../../../rules/index.md); decisions `R1-D…`, `R2-D…` are in [ADR-0012](../../decisions/ADR-0012-plan-decisions.md). Open gaps: [gaps.md](gaps.md). Project values: Vault os-plan/designs/code-review/bindings.md.
 
-**Status: *Candidate*.** Review is 34 % of the owner's sessions, so the intent stays even though the steps are not maintained.
+**Status: *Candidate*.** The v0 playbooks `playbooks/pr-review/` and `playbooks/pr-feedback/` exist ([Phase 4](../../roadmap/phase-4-code-review.md)); this page keeps the intent of v1, since review is the largest share of the owner's sessions ([use-case scan](../../research/use-case-scan.md)), even though its steps are not maintained.
 
 ## 1. Scope
 
@@ -13,9 +13,9 @@ Out of scope: fixing findings (the caller's fix step), whole-codebase security a
 ## 2. Execution model (R1-D6, model b)
 
 - The **main session runs `code-review`**, whether the owner asked or another playbook reached it through `Calls:` (HO-05). It records every gate, dispatches, and does every outward step.
-- The `reviewer` subagent never loads the playbook. It loads `skill:review-findings`, the lens references and the selected project lens files, works read-only, writes under `review/` and returns per [R-AGT-02](../../roadmap/rules-seed.md).
+- The `reviewer` subagent never loads the playbook. It loads `skill:review-findings`, the lens references and the selected project lens files, works read-only, writes under `review/` and returns per [R-AGT-02](../../../rules/index.md).
 - The refuter is a **second `reviewer` spawn dispatched by the main session** (depth 1). It sees only claim, location and hunk, never the finder's reasoning, and defaults to `refuted`. Only Critical and High candidates go to it.
-- Independence by default: a fresh `reviewer` when a playbook reviews its own diff; in-session when the owner asks for a read-only review of someone else's change. A different model is proposed only if the Phase 8 comparison (trigger-gated) shows a recall gain worth about twice the cost.
+- Independence by default: a fresh `reviewer` when a playbook reviews its own diff; in-session when the owner asks for a read-only review of someone else's change. A different model is proposed only if a cross-model comparison (archived Phase 8, on trigger) shows a recall gain worth about twice the cost.
 - Phases: Scope (diff anchored at two SHAs in a detached checkout; the diff is always local, never the host's diff API), Context (intent, project facts, change map), Lens passes, Refute, Classify and rank, Review and publish.
 
 ## 3. Finding format and severity (spec of `review-findings`, slice 4.1)
@@ -35,7 +35,7 @@ Core lens cards (questions plus facts, not checklists): Correctness (including A
 
 ## 5. Host interface and traps
 
-Host procedures are host facts, kept once per host in Core `references/host-<name>.md` (Bitbucket REST, GitHub `gh`); an overlay keeps only repo slug, auth env-var names and base branches. Bodies are files rendered before any post, checked by a render gate, sent as UTF-8 bytes built by a script, and re-read after posting. Known traps the design answers: "undefined" placeholders in a posted body; shell-built JSON with literal `\n`; Bitbucket resolve with a content type and no body (400); comment list omitting `resolution`; diff endpoint 403 without read scope (hence local diff); parallel reviewers overwriting payload files (per-PR folder); a token-saving shell proxy corrupting patch output; anchors outside the diff; approving one's own PR (comment only).
+Host procedures are host facts, kept once per host in Core `playbooks/_shared/host-<pr_host>.md` (Bitbucket REST, GitHub `gh`); an overlay keeps only repo slug, auth env-var names and base branches. Bodies are files rendered before any post, checked by a render gate, sent as UTF-8 bytes built by a script, and re-read after posting. Known traps the design answers: "undefined" placeholders in a posted body; shell-built JSON with literal `\n`; Bitbucket resolve with a content type and no body (400); comment list omitting `resolution`; diff endpoint 403 without read scope (hence local diff); parallel reviewers overwriting payload files (per-PR folder); a token-saving shell proxy corrupting patch output; anchors outside the diff; approving one's own PR (comment only).
 
 Verdicts: no standing Critical or High and no blocking question → approve (or with comments); any Critical or High → request changes; a question only an outsider can answer, or reviewer equals author → comment only. A posting policy counts only when stated in the acting session's request (R2-D8). Rounds follow R-REV-01 and every review carries `review: N/5`.
 

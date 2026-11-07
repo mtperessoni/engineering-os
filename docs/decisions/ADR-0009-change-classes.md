@@ -2,7 +2,7 @@
 
 > Load this when you question who may change what, or how silent rule changes are prevented.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P7
+**Status:** accepted with the plan (2026-11-06) · **Date:** 2026-11-06 · **Principles:** P7
 
 **Context.** Agents must be able to propose improvements and record learnings, but must not silently change fundamental rules. Prompt-only rules are not enforcement; harnesses differ in hook support.
 

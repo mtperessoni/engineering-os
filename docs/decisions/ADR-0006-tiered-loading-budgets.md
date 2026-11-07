@@ -2,7 +2,7 @@
 
 > Load this when you question a loading budget, the routing table or step-scoped dependency loading.
 
-**Status:** proposed · **Date:** 2026-11-06 · **Principles:** P3, P9
+**Status:** accepted with the plan (2026-11-06) · **Date:** 2026-11-06 · **Principles:** P3, P9
 
 **Context.** Estimated always-loaded context before the user types: ~13–21k tokens across the owner's three main projects. Skill and agent listings make up 51–56% of it. One workspace layout pushes the first turn to ~67k (Vault os-plan/research/current-kit-inventory.md, Vault os-plan/research/historical-pattern-analysis.md). Superpowers' "use a skill if there is a 1% chance" rule caused over-triggering and needed later exemptions ([archived research](../archive/research/playbooks-and-workflows.md)).
 
