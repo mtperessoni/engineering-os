@@ -189,6 +189,10 @@ export function buildSnapshot(opts) {
     if (key) row.alias_of = [...subjects.values()].find((x) => x.project === row.project && x.kind === 'ticket' && x.subject.toUpperCase() === key)?.subject ?? null;
   }
   for (const row of subjects.values()) if (row.alias_of) subjects.get(`${row.project}/${row.alias_of}`)?.aliases.push(row.subject);
+  // A live session's closing note (plan 018 D1): any note stamped with its id, under whatever subject it was written
+  // (a session filed under one subject may note its work under another).
+  const stamped = [...notes.values()].flat().filter((n) => n.session);
+  for (const s of sessions) s.closed = s.live ? closingOf(s, stamped) : null;
   const tasks = new Map();
   const dirOf = new Map(subjectDirs(vault).map((d) => [`${d.project}/${d.subject}`, d.dir]));
   for (const row of subjects.values()) {
@@ -210,7 +214,6 @@ export function buildSnapshot(opts) {
     row.remote = remotes.length ? { synced: remotes.map((x) => x.synced).filter(Boolean).sort().at(-1) ?? null, prs: remotes.flatMap((x) => x.prs) } : null;
     const prOpened = ss.filter((s) => s.prs > 0).map((s) => s.last ?? s.ended ?? s.started).filter(Boolean).sort()[0] ?? null;
     const prs = row.remote?.prs ?? [];
-    for (const s of ss) if (s.live && !s.closed) s.closed = closingOf(s, ns);
     const lights = ss.map((s) => lightOf(s, { now, runs: rs, prs, dormantHours: LIMITS.dormantHours }));
     row.stage = taskStage({ outcome: st.outcome, milestones: row.milestones.events, prs, lights, prOpened });
     tasks.set(`${row.project}/${row.subject}`, { sessions: ss, outcome: st.outcome });
