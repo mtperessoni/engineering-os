@@ -38,14 +38,17 @@ export function replyBody(x, opts = {}) {
 function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null, now = Date.now() } = {}) {
   const m = continueMode(x, { running: job?.state === 'running' });
   const why = `${m.why[0].toUpperCase()}${m.why.slice(1)}`;
-  if (m.mode === 'none') return html`<p class="muted m-0">${why}.</p>${jobBody(job)}`;
+  // Review 1 #6: opened in VS Code while the cockpit continues it, two processes write one history.
+  const clash = job?.state === 'running' && x.live && x.entrypoint === 'claude-vscode'
+    ? html`<p class="reply-warn">It is also open in VS Code now: two processes are writing this session. Stop the job here, or close its VS Code tab until the job ends.</p>` : '';
+  if (m.mode === 'none') return html`<p class="muted m-0">${why}.</p>${clash}${jobBody(job)}`;
   const quick = quickAnswers(x.ask).map((a) => html`<button class="chip" data-reply-quick="${a.text}" data-reply-for="${x.id}" title="${a.title}">${a.text}</button>`);
   const second = m.mode === 'vscode' && x.open?.window && now - (windowAt.get(x.id) ?? -Infinity) < STEP_MS;
   const go = m.mode === 'here'
     ? html`<button class="chip on" data-reply-send="${x.id}" title="Resume this session in its folder with this answer; its reply shows here">▶ Continue here</button>`
-    : html`<button class="chip on" data-reply-vscode="${x.id}" data-reply-window="${x.open?.window ?? ''}" title="${second ? 'Opens the session with the answer typed in; press Enter there'
-      : x.open?.window ? 'Brings its VS Code window forward; a second click types the answer into the session' : 'Opens the session with the answer typed in; press Enter there'}">${
-        second ? '② Type it into the session' : '↗ Type it in VS Code'}</button>`;
+    : html`<button class="chip on" data-reply-vscode="${x.id}" data-reply-window="${x.open?.window ?? ''}" title="${second ? 'Copies the answer and opens the session; paste it there and press Enter'
+      : x.open?.window ? 'Brings its VS Code window forward; a second click copies the answer and opens the session' : 'Copies the answer and opens the session; paste it there and press Enter'}">${
+        second ? '② Copy and open the session' : '↗ Copy and open in VS Code'}</button>`;
   return html`<div class="rchips">${quick}</div><textarea class="reply-box" data-reply-draft="${x.id}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
     aria-label="Your answer to this session">${draft}</textarea><div class="reply-go">${go}<span class="muted fs-12">${why}</span></div>${jobBody(job)}`;
 }
@@ -104,6 +107,19 @@ function poll(jobId, session) {
   setTimeout(tick, POLL_MS);
 }
 
+/** Answer a session open in VS Code. The extension drops `prompt=` when the session's tab is already open ("Your prompt
+ *  was not applied", extension 2.1.319; plan 018 P2), so the answer goes to the clipboard first, then the link opens the
+ *  session (and fills the box when no tab held it). Plan 018 slice 2 replaces the link with its POST /api/open.
+ *  Null when there is nothing to send. */
+export async function openLive(id, text, { copy = (t) => navigator.clipboard.writeText(t), go = (u) => { location.href = u; } } = {}) {
+  const link = replyLink(id, text);
+  if (!link) return null;
+  let copied = true;
+  try { await copy(String(text).trim()); } catch { copied = false; }
+  go(link);
+  return { copied };
+}
+
 /** Remember the record a card was drawn from, so a click can redraw it without the page. */
 export const remember = (x) => { sessions.set(x.id, x); };
 
@@ -123,11 +139,11 @@ export async function replyAction(t) {
     if (d.replyVscode) {
       const id = d.replyVscode, win = vs(d.replyWindow);
       if (win && !(Date.now() - (windowAt.get(id) ?? -Infinity) < STEP_MS)) { windowAt.set(id, Date.now()); location.href = win; t.textContent = '② Type it into the session'; return; }
-      const link = replyLink(id, textOf(id));
-      if (!link) { t.textContent = 'Write an answer first'; return; }
+      const r = await openLive(id, textOf(id));
+      if (!r) { t.textContent = 'Write an answer first'; return; }
       windowAt.delete(id);
-      location.href = link;
       drafts.delete(id);
+      t.textContent = r.copied ? 'Copied: paste it in the tab and press Enter' : 'Opened; copy failed, type the answer there';
       return;
     }
     if (d.replyStop) { t.disabled = true; try { await postJson('/api/continue/stop', { id: d.replyStop }); } catch (err) { t.textContent = err.message; } return; }

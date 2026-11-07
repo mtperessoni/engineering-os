@@ -1,6 +1,7 @@
 // How the cockpit continues a session (plan 017 slice 3), shared by the page and the server. Pure, no I/O.
 //   continueMode  where an answer to this session goes: VS Code (live there), here (ended: the server resumes it), none
-//   replyLink     the extension link that opens a session with the answer typed in (it fills the box, never sends)
+//   replyLink     the extension link that opens a session with the answer typed in (it fills the box, never sends; an
+//                 already open tab drops the text, so the page copies it first: ui/reply.js openLive)
 //   quickAnswers  one-click answers to a numbered decision sheet, then "go ahead"
 // A live session is never resumed by the server: a second process on the same session writes a second history that
 // its VS Code tab never shows (plan 017 D6).
@@ -15,7 +16,7 @@ export function continueMode(s, { running = false } = {}) {
   if (!s || !safeId(s.id)) return { mode: 'none', why: 'this session has no id the CLI accepts' };
   if (running) return { mode: 'none', why: 'the cockpit is continuing it now' };
   if (s.live) {
-    return s.entrypoint === 'claude-vscode' ? { mode: 'vscode', why: 'open in VS Code: the answer is typed into its tab, you press Enter' }
+    return s.entrypoint === 'claude-vscode' ? { mode: 'vscode', why: 'open in VS Code: the answer is copied and its tab opened; paste it there and press Enter' }
       : { mode: 'none', why: 'open in a terminal: answer it there' };
   }
   if (!s.cwd) return { mode: 'none', why: 'its folder is not known' };
