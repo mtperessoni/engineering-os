@@ -64,14 +64,25 @@ export async function taskCost(project, subject) {
 }
 export const taskTokens = (key) => { const i = key.indexOf('/'); return onRequest(S.taskTok, key, `/api/task-tokens?project=${encodeURIComponent(key.slice(0, i))}&subject=${encodeURIComponent(key.slice(i + 1))}`); };
 
-/** The analytics of a range, of every project or of one (CKP-ANA-12); kept per snapshot version, range and project. */
-export async function analytics(days, project = '') {
+/** The analytics of a range, of every project or of one (CKP-ANA-12); kept per snapshot version, range and project.
+ *  With `stale`, a page that only summarises them (a project's page) gets the last read at once and the new version
+ *  is read behind it, so a slow read never holds the page; the next render shows it. */
+export async function analytics(days, project = '', { stale = false } = {}) {
   const key = `${days}:${project}`;
-  if (S.ana?.version !== S.version) S.ana = { version: S.version, data: new Map() };
+  if (S.ana?.version !== S.version) S.ana = { version: S.version, data: new Map(), reading: new Map() };
   if (S.ana.data.has(key)) return S.ana.data.get(key);
-  const r = await fetch(`/api/analytics?days=${days}${project ? `&project=${encodeURIComponent(project)}` : ''}`, { cache: 'no-store' });
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.error ?? `analytics failed (${r.status})`);
-  S.ana.data.set(key, data);
-  return data;
+  const cur = S.ana;
+  if (!cur.reading.has(key)) {
+    cur.reading.set(key, (async () => {
+      const r = await fetch(`/api/analytics?days=${days}${project ? `&project=${encodeURIComponent(project)}` : ''}`, { cache: 'no-store' });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error ?? `analytics failed (${r.status})`);
+      cur.data.set(key, data);
+      S.anaLast.set(key, data);
+      return data;
+    })().finally(() => cur.reading.delete(key)));
+  }
+  const reading = cur.reading.get(key);
+  if (stale && S.anaLast.has(key)) { reading.catch(() => {}); return S.anaLast.get(key); }
+  return reading;
 }
