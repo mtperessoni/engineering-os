@@ -8,9 +8,13 @@ Facts (shared/outward.md §3)
 - Render check of every body: {pass} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
 - Outside the project: {none | producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
-- Defaults taken and deviations since the go-ahead: {each, with the fact it rests on | none} ({label}, {evidence ID}).
+- Defaults taken and deviations since the go-ahead:
+  - {each default, with the fact it rests on} ({label}, {evidence ID});
+  - {each `deviation: true` line written since the G2 answer} ({label}, E-{step}-dev-{n});
+  - {or: none, by the deviation check of contract §7} ({label}, {its evidence ID}).
+- Outward so far: {count of side_effect lines by action, or none} ({label}, E-G5-outward).
 - Tracker: {ticket comment below | no tracker bound} ({label}, E-S3).
-- Time: {spent} of {estimate} min ({label}, {the budget check's evidence ID, contract §6}, E-G2 for the approved estimate).
+- Time: {minutes since the G2 answer} of the go-ahead estimate {min} ({label}, {the budget check's evidence ID, contract §6}, E-G2 for the approved estimate).
 - Not done, needs no answer: {item, estimate ({label}, {evidence ID})}; {next item, estimate ({label}, {evidence ID})} | none ({label}, {evidence ID}).
 
 Choices (answer by number; A yes, B yes with your edits, C no, which goes to Next; one item per repository and action; the recommended answer is marked)

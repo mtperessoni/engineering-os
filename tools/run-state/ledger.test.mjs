@@ -382,3 +382,16 @@ test('validateRun accepts status waiting-review as an open status', T, () => {
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('status: active', 'status: waiting-review'));
   assert.deepEqual(validateRun(run), []);
 });
+
+test('a deviation step carries its own id E-<step>-dev-<n>: append refuses one without it, and a gate may cite it (plan 004 §8)', T, () => {
+  assert.match(checkEntry('step', { step: 'S9', result: 'late', deviation: true }).join(), /deviation: true needs id E-<step>-dev-<n>/);
+  assert.match(checkEntry('step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-1' }).join(), /E-<step>-dev-<n>/);
+  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-dev-1' }), []);
+  assert.deepEqual(checkEntry('step', { step: 'P1.8', result: 'late', deviation: true, id: 'E-P1.8-dev-12' }), []);
+  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'ok' }), []);
+  const run = runDir();
+  assert.throws(() => append(run, 'step', { step: 'S9', result: 'late', deviation: true }), /E-<step>-dev-<n>/);
+  append(run, 'step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-dev-1' });
+  append(run, 'gate', { id: 'G5', result: 'pass', evidence: 'deviations since the go-ahead: E-S9-dev-1' });
+  assert.deepEqual(validateRun(run).filter((e) => /E-S9-dev-1/.test(e)), []);
+});

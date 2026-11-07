@@ -20,7 +20,12 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} (
 {Per repository: branch, files, the regression test (promoted path, red at the base, green at HEAD), related checks. "No fix in this run" with the reason.}
 
 ## Review and final verification
-review: {N}/5 at {sha12}; open findings by severity. Final verification at {sha12}: regression {N}/{N}, related tests, e2e of touched flows, full suite vs baseline, AC {n}/{m} (verification/ac-matrix.md). Risks and side effects from the go-ahead, each with how it was checked.
+- review: {N}/5 at {sha12}; open findings by severity ({label}, {review evidence ID}).
+- Final verification at {sha12} ({label}, E-S20):
+  - regression {N}/{N}; related tests {result}; e2e of touched flows {result} ({label}, E-S20);
+  - full suite {failures} vs {failures in the baseline} ({label}, E-S20);
+  - AC {n}/{m} confirmed ({label}, E-S20).
+- Risks and side effects from the go-ahead, each with how it was checked ({label}, {evidence ID}).
 
 ## DoD
 
@@ -36,7 +41,7 @@ review: {N}/5 at {sha12}; open findings by severity. Final verification at {sha1
 | DOD-8 | Ticket comment posted after G5, or listed in Next | E-G5, side_effect lines | |
 | DOD-9 | Every out-of-scope finding listed with an estimate | Other findings, X-SCOPE lines | |
 | DOD-10 | No commit and no tracked-file change in any repository before G2 | E-S5 and its recheck at Finish | |
-| DOD-11 | This report carries the problem, expected vs actual, affected components and risks, every fact line labelled (the label count of contract §7) | report.md | |
+| DOD-11 | This report carries the problem, expected vs actual, affected components and risks, every fact line labelled (contract §7) | report.md | |
 | H-1 to H-5 | Run hygiene (shared/dod.md §2) | E-G-DOD-H1 ... | |
 
 A run that ends at the reproduction sheet, the handoff sheet or with go-ahead item 1 C has no fix: DOD-3 to DOD-8 are "not applicable: no fix in this run", citing the gate that ended the fix path (E-G-REPRO, E-G-HANDOFF or E-G2).
@@ -45,16 +50,16 @@ A run that ends at the reproduction sheet, the handoff sheet or with go-ahead it
 {Each fact line labelled per shared/run-contract.md §7 (Labels); each probable claim says what would confirm it.}
 
 ## Defaults taken and deviations
-{Each default and each deviation from the playbook, with why and the fact it rests on ({label}, {evidence ID}).}
+{Each default, with why and the fact it rests on ({label}, {evidence ID}). Each deviation: every `deviation: true` line of the ledger, by its ID ({label}, E-{step}-dev-{n}); or "no deviation" citing the deviation check (contract §7) ({label}, {evidence ID}).}
 
 ## Side effects
-{Each outward action: answer, host id, read-back result; or "none"} ({label}, {evidence ID}).
+{Each outward action: answer, host id, read-back result; or "none"} ({label}, {evidence ID}, E-Finish-outward).
 
 ## Not done
 {Each item with an estimate and where it goes: Next, a new delivery, a handoff; X-DEP items; checks not run; each ({label}, {evidence ID}) | none ({label}, {evidence ID})}
 
 ## Time
-{Estimate (E-S6, or the approved one of E-G2), stop_at_min, spent as the last budget evidence line states it; the reason when more than 50 % off} ({label}, {budget evidence ID}).
+{The go-ahead estimate (E-G2) against the minutes since the G2 answer; the scope estimate (E-S6) against the total elapsed_min; stop_at_min; each spent value as its budget evidence line states it; the reason when more than 50 % off (contract §6, like with like)} ({label}, {budget evidence ID}).
 
 ## Next
 1. {choice: what it does; recommended, because ...}

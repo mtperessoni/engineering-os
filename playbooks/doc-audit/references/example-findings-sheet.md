@@ -92,4 +92,4 @@ Answer each item by its number and a letter: A fix as proposed · B fix with you
 1. Answer the items (for example "1A 2A 3A 4C 5D"); I fix only those, then rerun the checker. Recommended: 1A, 2A and 3A, since they change what a release run does; 4 and 5 are housekeeping.
 2. Fix every High item as proposed (1 and 2) and leave the rest open.
 3. Stop here: the sheet and the report stay in the run folder, nothing changes.
-4. Commit, for the fixes of choice 1 or 2: A) one commit per item, message in a file B) leave them uncommitted in the working tree (default when unanswered).
+4. Commit, for the fixes of choice 1 or 2: A) one commit per item, message in a file B) leave them uncommitted in the working tree (default when unanswered). Recommended: B, because the request asked for an audit and fixes, not a commit.

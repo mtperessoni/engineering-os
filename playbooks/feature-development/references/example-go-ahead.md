@@ -15,16 +15,17 @@ What makes it work, in short:
 
 Facts (no answer needed)
 - Ticket: customers filter their invoice list by status (draft, sent, paid, overdue), the choice survives a page reload, and the mobile app offers the same filter; status To do; last updated 2026-11-02 14:10; route M (confirmed, E-S0.5).
-- Impact: web `features/invoices/list/InvoiceList.tsx:31` and a new `StatusFilter.tsx`; api `invoices/query.ts:42` gains a `status` parameter; model on the filter chip group of the Payments list, the canonical list screen (conventions map "List screens"); consumers of `listInvoices`: web list, CSV export, nightly reminder job; contract `GET /invoices` + optional `status` (additive); flag `invoice-status-filter`, off by default; permission `invoices:read`, unchanged (confirmed, E-P1.8-1).
+- Impact: web `features/invoices/list/InvoiceList.tsx:31` and a new `StatusFilter.tsx`; api `invoices/query.ts:42` gains a `status` parameter; model on the filter chip group of the Payments list, the canonical list screen (conventions map "List screens"); consumers of `listInvoices`: web list, CSV export, nightly reminder job; flag `invoice-status-filter`, off by default; permission `invoices:read`, unchanged (confirmed, E-P1.8-1).
+  - Contract `GET /invoices`: today returns every invoice of the account, paged, with no status filter, `api/invoices/query.ts:42-58`; S1 adds an optional `status` (additive) (confirmed, E-P1.8-1).
 - Repositories, bases and ship order: api: origin/main (default) at 4e1a9c27d0b3, fetched now; web: origin/develop (binding) at b70d3e1f9a42, fetched now; api ships before web (confirmed, E-P1.8-2).
 - Design: D-1..D-6 from 3 frames (links in design-inventory.md), modified 2026-11-01 (confirmed, E-P1.7).
 - Proof setup: Playwright from the `e2e` binding, specs in `web/e2e/` (tracked), command `npm run e2e -- <spec>` (confirmed, E-P1.8-3).
-  - Planned, no result yet: each spec will run red at its slice's start commit before the change, then 3 of 3 headless at the final HEAD.
+  - Planned, no result yet: each spec will run red at its slice's start commit before the change, then 3 of 3 headless at the final HEAD; Playwright and `web/e2e/` as above (confirmed, E-P1.8-3).
 - Proof needs: AC-2, AC-3, AC-s2 user `QA_FINANCE_USER` (env-var name) with 12 seeded invoices in four statuses; AC-s4 user `QA_VIEWER_USER` without `invoices:read`; AC-s5 the flag off through the web test double (confirmed, E-P1.9).
 - Outside the project: the mobile app's invoice list, owner Mobile team; it needs only the additive `status` parameter, live after S1; meanwhile the ticket's mobile criterion moves to a sibling ticket (item 1); state: no repository of this project holds it (confirmed, E-P1.8-4).
 - Risks and side effects: CSV export and the reminder job call `listInvoices` with no status, checked by AC-r1 and AC-r2 (probable, E-P1.8-1: read at the base, proved in S1); an unknown status returns 400, checked by AC-s3 (probable, E-P1.8-1).
 - Other findings, not in scope: the Payments chip group has no keyboard focus ring (about 20 min, its own delivery) (confirmed, E-P1.8-5).
-- Slices (each at most about 30 files or 2 hours):
+- Slices (each within one slice of [R-DEL-01]):
   - S1 API filter: files api/invoices/query.ts, api/invoices/query.test.ts, api/openapi.yaml (hand-written, not generated); ACs AC-1, AC-r1, AC-r2, AC-s3; 45 min; unit; leaves out the UI (confirmed, E-P1.8-1)
   - S2 Web filter: files web/features/invoices/list/{InvoiceList.tsx, StatusFilter.tsx, StatusFilter.test.tsx, useInvoiceQuery.ts}, web/e2e/invoice-filter.spec.ts; ACs AC-2, AC-3, AC-s1, AC-s2, AC-s4, AC-s5, D-1..D-6; 90 min; unit and e2e; leaves out the mobile app (confirmed, E-P1.8-1)
 - Planned outward actions, decided only at the ship sheet: push and PR for api, then for web; one ticket comment (confirmed, E-S0.4: tracker and pr_host bound).

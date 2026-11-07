@@ -2,6 +2,7 @@
 // checks: mechanical checks a playbook used to describe in prose (plan 003 W2.4). Node, no dependencies; read-only.
 //   node checks.mjs render <file>...                                   exit 1 when a body would reach a host unrendered
 //   node checks.mjs files --approved <list file> (--changed <list file> | --repo <dir> --base <sha>)   exit 1 on a file outside the list
+//   node checks.mjs labels <file>... --run <run>                         exit 1 on a fact line without its label, or a label citing an ID the ledger lacks
 //   node checks.mjs budget <run>                                       prints elapsed_min; exit 1 at or past stop_at_min (X-BUDGET)
 // Exit 2 on a usage error.
 import fs from 'node:fs';
@@ -54,8 +55,101 @@ export function budget(state, now = new Date()) {
   return { elapsed_min, stop_at_min: stop, exceeded: stop !== null && elapsed_min >= stop };
 }
 
+// Labels (run contract §7): a line that states something ends with "(confirmed, E-...)" or "(probable, E-...)" whose IDs the
+// run's ledger holds. Exempt: blank lines, headings, fenced code, quoted text, table separators, choice lines (an item
+// number such as 1., 2.1, 1.* or 0.{n}, with the drafted body indented under it), and lines that only introduce sub-lines
+// (ending in ":", or a bold-only line, carrying no digit, path or state word).
+const LABEL_AT_END = /\((confirmed|probable)\s*[,;]\s*([^()]*)\)[\s.;,:*|]*$/i;
+const LABEL_ANY = /\((?:confirmed|probable)\s*[,;][^()]*\)/i;
+const CHOICE = /^(\s*)(?:[-*]\s+)?\**\d+(?:\.(?:\d+|\*|\{n\}))*[.)]?\**(?:\s|$)/;
+const STATE_WORDS = /\b(?:done|fixed|ruled out|pass(?:ed|es)?|fail(?:ed|s)?|green|red|posted|pushed|merged|committed|open|closed|blocked|ready|verified|reproduced|confirmed|refuted|met|unmet|none|nothing|clean|changed|unchanged|removed|running|stopped|approved|declined|not run)\b/i;
+const PATHISH = /[\w.-]+\/[\w.-]+|\b[\w-]+\.(?:md|mjs|js|ts|tsx|jsx|json|ya?ml|txt|cs|py|java|go|sh|html|css)\b/i;
+const SLOT_NAMES = /^\**(?:not done|ruled out)\b/i; // a slot's own name opening the line is no state ("Not done:" introduces its items)
+const factless = (s) => { const t = s.replace(/"[^"]*"/g, '""').replace(SLOT_NAMES, ''); return !/\d/.test(t) && !PATHISH.test(t) && !STATE_WORDS.test(t); };
+const ID_TOKEN = /\bE-[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]|\b(?:AC-[\w.]+|[FQA]\d+)\b/g;
+
+/** Citable IDs of a run's ledger entries: evidence ids (with their status), `E-<gate id>` of gate lines, and step ids (deviations). */
+export function ledgerIds(entries) {
+  const out = new Map();
+  for (const e of entries) {
+    if (e.kind === 'evidence' && typeof e.id === 'string') out.set(e.id, e.status);
+    else if (e.kind === 'gate' && typeof e.id === 'string') out.set(`E-${e.id}`, 'gate');
+    else if (e.kind === 'step' && typeof e.id === 'string') out.set(e.id, 'step');
+  }
+  return out;
+}
+
+function idProblems(inner, known) {
+  const toks = [...inner.matchAll(ID_TOKEN)].flatMap((m) => m[0].split(/\.\.(?=E-)/)); // a range E-X..E-Y needs both ends
+  if (!toks.length) return { errors: ['label cites no ID'], statuses: [] };
+  const errors = []; const statuses = [];
+  for (const tok of toks) {
+    if (!tok.startsWith('E-')) continue; // AC-n, F<n>, Q<n>, A<n> are sheet records, checked by their own gates
+    if (known.has(tok)) { statuses.push(known.get(tok)); continue; }
+    if ([...known.keys()].some((k) => k.startsWith(tok + '-'))) { statuses.push('family'); continue; }
+    errors.push(`${tok} is neither an evidence, gate nor step line of the ledger`);
+  }
+  return { errors, statuses };
+}
+
+// A sheet (a file with a Facts block) is checked over that block and its answer lines ("Answers (G5): ..."); the rest of a
+// sheet is items, drafted bodies and choices. A message without a Facts block is checked whole.
+const FACTS_OPEN = /^(?:#{1,6}\s+)?\**Facts\b/;
+const ANSWERS = /^\**Answers\b/;
+function sheetScope(lines) {
+  const open = lines.findIndex((l) => FACTS_OPEN.test(l.trim()));
+  if (open < 0) return null;
+  const scope = new Set();
+  let fenced = false;
+  for (let i = open + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*(```|~~~)/.test(l)) fenced = !fenced;
+    const ends = !fenced && l.trim() !== '' && (/^#{1,6}\s/.test(l) || /^\|/.test(l) || (!/^\s/.test(l) && !/^[-*+]\s/.test(l)));
+    if (ends && !(i === open + 2 && lines[open + 1].trim() === '' && !/^[#|]/.test(l) && /^#/.test(lines[open].trim()))) break;
+    if (!ends) scope.add(i); // the instruction paragraph right under a "## Facts" heading is skipped, not checked
+  }
+  lines.forEach((l, i) => { if (ANSWERS.test(l.trim())) scope.add(i); });
+  return scope;
+}
+
+/** Problems of a sheet or final message (run contract §7, Labels): [{ line, why, text }]. `known` is ledgerIds(...). */
+export function labelProblems(text, known) {
+  const out = [];
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const scope = sheetScope(lines);
+  let fenced = false; let choiceIndent = -1;
+  lines.forEach((raw, i) => {
+    const n = i + 1;
+    if (scope && !scope.has(i)) return;
+    const fail = (why) => out.push({ line: n, why, text: raw.trim().slice(0, 120) });
+    if (/^\s*(```|~~~)/.test(raw)) { fenced = !fenced; return; }
+    if (fenced || raw.trim() === '') return;
+    const indent = raw.match(/^\s*/)[0].length;
+    if (choiceIndent >= 0 && indent > choiceIndent) return; // drafted body or detail of a choice
+    const choice = raw.match(CHOICE);
+    if (choice) { choiceIndent = choice[1].length; return; }
+    choiceIndent = -1;
+    const t = raw.trim();
+    if (/^#{1,6}\s/.test(t) || /^>/.test(t) || /^<!--.*-->$/.test(t) || /^\|?[\s:|-]+\|[\s:|-]*$/.test(t)) return;
+    const body = t.replace(/^[-*+]\s+/, '');
+    const bold = body.match(/^\*\*([^*]+)\*\*$/);
+    if (bold && factless(bold[1]) && !/[.!]\s*$/.test(bold[1])) return; // a bold sentence is a headline verdict, not a heading
+    if (/:\**$/.test(body) && factless(body)) return;
+    const next = lines.slice(i + 1).find((l) => l.trim() !== '');
+    // A block header: a factless line, not a sentence, that opens bullets or choices ("Facts (no answer needed)", "Choices").
+    if (next !== undefined && (CHOICE.test(next) || /^\s*[-*+]\s/.test(next)) && factless(body) && !/[.!]\**$/.test(body)) return;
+    if (/^\|/.test(t) && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1] ?? '')) return; // a table's header row
+    const m = t.match(LABEL_AT_END);
+    if (!m) { fail(LABEL_ANY.test(t) ? 'the label is not last on the line' : 'states something with no label'); return; }
+    const { errors, statuses } = idProblems(m[2], known);
+    if (errors.length) { errors.forEach(fail); return; }
+    if (m[1].toLowerCase() === 'confirmed' && statuses.length && statuses.every((x) => x === 'probable' || x === 'unverified')) fail(`confirmed over records that are ${[...new Set(statuses)].join(', ')}`);
+  });
+  return out;
+}
+
 const listFile = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const USAGE = 'usage: checks.mjs render <file>... | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
+const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
 
 function main(argv) {
   const [cmd, ...rest] = argv;
@@ -70,6 +164,22 @@ function main(argv) {
         for (const line of p) console.log(`${path.basename(f)} ${line}`);
       }
       if (!bad) console.log(`render clean: ${rest.length} file(s)`);
+      return bad ? 1 : 0;
+    }
+    if (cmd === 'labels') {
+      const run = opt('--run');
+      const files = rest.filter((a, i) => a !== '--run' && rest[i - 1] !== '--run');
+      if (!run || !files.length) { console.error(USAGE); return 2; }
+      const lf = path.join(run, 'ledger.jsonl');
+      const entries = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)) : [];
+      const known = ledgerIds(entries);
+      let bad = 0;
+      for (const f of files) {
+        const p = labelProblems(fs.readFileSync(f, 'utf8'), known);
+        bad += p.length;
+        for (const x of p) console.log(`${path.basename(f)} line ${x.line}: ${x.why}: ${x.text}`);
+      }
+      if (!bad) console.log(`labels clean: ${files.length} file(s)`);
       return bad ? 1 : 0;
     }
     if (cmd === 'files') {

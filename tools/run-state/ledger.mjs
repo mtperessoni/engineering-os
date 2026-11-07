@@ -52,6 +52,9 @@ const REPO_KEYS = ['base', 'anchor', 'worktree'];
 // Credential shapes that must never reach the ledger (contract §4a); the caller redacts before appending.
 export const CREDENTIAL = [/\b(?:Bearer|Basic)\s+[A-Za-z0-9+/_.=-]{12,}/, /\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\/\/[^/\s:@]+:[^/\s@]+@/];
 
+// A deviation is cited by its own id, so a sheet's Defaults taken and deviations line can list it (run contract §4, §7).
+export const DEVIATION_ID = /^E-[A-Za-z0-9][A-Za-z0-9.-]*-dev-[1-9]\d*$/;
+
 function typeOk(type, v) {
   if (type === STR) return typeof v === 'string' && v.trim() !== '';
   if (type === NUM) return Number.isInteger(v) && v >= 0;
@@ -133,7 +136,7 @@ function gateHonestyErrors(run, entries) {
   const errs = [];
   const newest = new Map();
   for (const e of entries) if (e.kind === 'gate') newest.set(e.id, e); // a later fail or corrected pass supersedes
-  const ids = entries.filter((e) => e.kind === 'evidence' && typeof e.id === 'string').map((e) => e.id);
+  const ids = entries.filter((e) => (e.kind === 'evidence' || e.kind === 'step') && typeof e.id === 'string').map((e) => e.id);
   const gates = new Set(entries.filter((e) => e.kind === 'gate' && typeof e.id === 'string').map((e) => `E-${e.id}`));
   for (const e of newest.values()) {
     if (e.result !== 'pass' || typeof e.evidence !== 'string') continue;
@@ -179,6 +182,7 @@ export function checkEntry(kind, entry) {
     const key = TARGET_KEYS.find((k) => k.actions.includes(entry.action.toLowerCase()));
     if (key && !key.re.test(entry.target)) errs.push(`side_effect: ${entry.action} target must be ${key.form} (run contract §4), got ${entry.target}`);
   }
+  if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) errs.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
   if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it (run contract §4a) before appending`);
   return errs;
 }

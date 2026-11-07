@@ -5,18 +5,19 @@ Facts (no answer needed)
 - Ticket: {summary in one line}; status {status}; last updated {time}; route {S|M|L|verify-only} ({label}).
 - {Only when the done check found it} Already done: {ticket status}; {PR n merged on date as short SHA | commit short SHA}; on origin/{pr_base}: {yes|no} ({label}).
 - {Only when the request asks a question, such as how it works today} Today: {answer, each statement with file:line} ({label}). {Split into sub-lines, the parent "Today:" states no fact (the base SHA belongs on the Repositories line) and each sub-line ends with its own label.}
-- Impact: {components and files}; model on {canonical screen or helper, and its source}; consumers {list}; contracts {list}; flags and permissions {list} ({label}).
+- Impact: {components and files}; model on {canonical screen or helper, and its source}; consumers {list}; flags and permissions {list} ({label}).
+  - Contract {name}: today {what it does now, the behaviour the feature reuses or changes}, `{file:line}` ({label}). {One sub-line per touched or reused contract, each from a read of its code, for example: `GET /api/books?query=` already matches titles, `server.mjs:14-18`.}
 - Repositories, bases and ship order: {repo: origin/{pr_base} ({binding | default}) at {sha12 from rev-parse}, fetched {age}}; {producer before consumer} ({label}).
 - Design: {D-1..n from {frame links} | none linked} ({label}).
 - {Route L only} Design review (design-review.md): plan drafted in {run}/plan.md, copied to {plan_dir path | stays in the run folder} after the go-ahead; {k} boundary fields, rollout order {order}, incompatible during rollout {none | list} ({label}).
 - {Only when a documented rule changes} Rule {name}: today {...}; proposed {...} ([R-DEL-06]) ({label}).
 - Proof setup: UI runner {runner} from {the e2e binding | else the repro binding | else the runner config (default, under Defaults taken)}, specs in {folder} ({tracked | git-ignored: specs stay evidence unless item {n} says otherwise}), command {cmd} ({label}) | No UI runner bound: proof "unit + manual check" (default) ({label}).
-  - Planned, no result yet (no label): each e2e spec will run red at the slice's start commit before the change, and N of N ({n}) headless at the final HEAD.
+  - Planned, no result yet: each e2e spec will run red at the slice's start commit before the change, and N of N ({n}) headless at the final HEAD; the runner and folder this rests on ({label}, {the proof-setup evidence ID}).
 - Proof needs: {per AC group: identity by env-var name, flag state, data}; how each state is set {test double | listed identity} ({label}).
 - Outside the project: {none: {why} | producer or dependency: what the run needs, owner {team}, meanwhile {stub | handoff | wait | criterion moved out}; state {state}} ({label}).
 - Risks and side effects: {risk: how it is checked ({label})}; {next risk: how it is checked ({label})} | none ({label}).
 - Other findings, not in scope: {defect or gap, estimate, its own delivery | none} ({label}).
-- Slices (each at most about 30 files or 2 hours; each line labels its file facts, such as a generated file or a line range, from the impact map):
+- Slices (each within one slice of [R-DEL-01]; each line labels its file facts, such as a generated file or a line range, from the impact map):
   - S1 {name}: files {list, specs included}, ACs {ids}, {minutes} min, test level {unit|integration|e2e}, leaves out {list} ({label})
   - {verify-only form} S1 Verify at origin/{pr_base} {short SHA}: files none, ACs all, {minutes} min, methods {list}; no branch, no PR ({label})
 - Planned outward actions, decided only at the ship sheet: {push and PR per repository, ticket comment | ticket comment only | none} ({label}).
