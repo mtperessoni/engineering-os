@@ -11,6 +11,7 @@
 | Project repo | A team-owned codebase; the OS reads it and never forks it | same |
 | Rule / Skill / Playbook / Agent / Knowledge / Eval | The six component types | [architecture/taxonomy.md](architecture/taxonomy.md) |
 | Runbook | A team's operational document, held as project Knowledge; not a component type | [architecture/taxonomy.md](architecture/taxonomy.md#runbook-not-a-component-type) |
+| Workflow | Four senses, none a component type: the executable workflow artifact, the brief's folded category, a harness's multi-agent feature, the skill guide's steps and routes | [architecture/taxonomy.md](architecture/taxonomy.md#workflow-four-senses-none-a-component-type) |
 | Adapter | A generated harness file (bootstrap, skill install, agent file); never edited | [architecture/adapters.md](architecture/adapters.md) |
 | Profile | A bundle of components installed together for a stack | [architecture/stores-and-layout.md](architecture/stores-and-layout.md) |
 | L0–L4 | Loading tiers: bootstrap, discovery, activation, step resources, retrieval | [architecture/context-loading.md](architecture/context-loading.md) |
