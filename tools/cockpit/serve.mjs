@@ -93,7 +93,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
   const cache = createCache();
   const token = crypto.randomBytes(16).toString('hex');
   let snap = null, liteJson = '', version = '', built = 0, error = null, rest = null, generated = null;
-  let analytics = { key: null, body: '' };
+  let analytics = { key: null, bodies: new Map() };
   // Transcripts read for the audit, kept until a file changes (plan 010 slices 7 and 8).
   const scans = new Map();
   const projectsDir = model.projectsDir ?? path.join(os.homedir(), '.claude', 'projects');
@@ -170,9 +170,13 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       if (!snap) return json(res, { error }, 503);
       const n = Number.parseInt(url.searchParams.get('days') ?? '', 10);
       const days = Number.isFinite(n) && n > 0 ? Math.min(n, 90) : 7;
-      const key = `${version}:${days}`;
-      if (analytics.key !== key) analytics = { key, body: JSON.stringify(analyticsOf(snap, { days, now: model.now ?? Date.now() })) };
-      return send(res, 200, 'application/json; charset=utf-8', analytics.body);
+      // One project (CKP-ANA-12): only a project the snapshot knows; each range and project is kept for this version.
+      const project = url.searchParams.get('project') || null;
+      if (project && !snap.projects.some((p) => p.id === project) && !snap.sessions.some((s) => s.project === project)) return json(res, { error: 'no such project' }, 404);
+      if (analytics.key !== version) analytics = { key: version, bodies: new Map() };
+      const key = `${days}:${project ?? ''}`;
+      if (!analytics.bodies.has(key)) analytics.bodies.set(key, JSON.stringify(analyticsOf(snap, { days, now: model.now ?? Date.now(), project })));
+      return send(res, 200, 'application/json; charset=utf-8', analytics.bodies.get(key));
     }
     if (url.pathname === '/api/eos') {
       if (!snap) rebuild();

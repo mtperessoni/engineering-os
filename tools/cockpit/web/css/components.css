@@ -281,6 +281,8 @@ body.calm .tech { display: none !important; }
 .ana-tabs a.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 560; }
 .ana-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
 .ana-filters .muted { font-size: 12px; margin-left: 6px; }
+.ana-filters a.chip { text-decoration: none; }
+.ana-delta { font-size: 11px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
 .ana-ratio { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface-3); color: var(--ink-2); }
 .ana-ratio.out { background: var(--critical); color: #fff; }
 .ana-table td { vertical-align: top; }

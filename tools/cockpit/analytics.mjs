@@ -156,6 +156,13 @@ function periodKpis(rows, tasks) {
     tokens_per_owner_turn: owner ? fresh / owner : null,
     rework_rate: rows.length ? rows.filter((r) => r.drivers.some((d) => d.id === 'rework')).length / rows.length : null,
     friction_rate: rows.length ? rows.filter((r) => r.friction).length / rows.length : null,
+    // Progress and rework of the tasks (CKP-ANA-12): a task that went back (plan 015 backflows) or ran its playbook again.
+    tasks_open: tasks.filter((t) => t.outcome === 'open').length,
+    tasks_other: tasks.filter((t) => !FINISHED.has(t.outcome) && t.outcome !== 'open').length,
+    backflows: sum(tasks, (t) => t.backflows),
+    review_rounds: sum(tasks, (t) => t.review_rounds),
+    tasks_restarted: tasks.filter((t) => t.runs >= 2).length,
+    task_rework_rate: tasks.length ? tasks.filter((t) => t.backflows > 0 || t.runs >= 2).length / tasks.length : null,
     compaction_rate: rows.length ? rows.filter((r) => r.compactions > 0).length / rows.length : null,
     outliers: rows.filter((r) => r.outlier).length,
   };
@@ -165,8 +172,11 @@ function periodKpis(rows, tasks) {
  * Analytics over the last `days` calendar days (today included) against the period before. Sessions: every non-eval
  * session started in the range; statistics leave out live sessions and those without a token split. Tasks: every
  * subject that is not an ad hoc day, with any session in the range, counted over its whole life (owner decision 5).
+ * With `project`, everything is of that project only, its medians and outliers included (CKP-ANA-12).
  */
-export function analyticsOf(snap, { days = 7, now = Date.now() } = {}) {
+export function analyticsOf(whole, { days = 7, now = Date.now(), project = null } = {}) {
+  const mine = (r) => (r.project ?? String(r.id ?? '').split('/')[0]) === project;
+  const snap = project ? { ...whole, sessions: whole.sessions.filter(mine), subjects: whole.subjects.filter(mine), runs: whole.runs.filter(mine) } : whole;
   const from = startOfDay(now) - (days - 1) * DAY;
   const prevFrom = from - days * DAY;
   const subjects = new Map(snap.subjects.map((r) => [`${r.project}/${r.subject}`, r]));
@@ -241,16 +251,24 @@ export function analyticsOf(snap, { days = 7, now = Date.now() } = {}) {
     const d = dayOf(from + i * DAY + DAY / 2);
     const xs = rows.filter((r) => dayOf(r.started) === d);
     const split = xs.filter((r) => r.split);
-    return { day: d, sessions: xs.length, tokens_new: sum(split, (r) => r.tokens_new), reread: sum(split, (r) => r.reread), active_min: sum(xs, (r) => r.active_min) };
+    const byProject = {};
+    for (const r of split) byProject[r.project] = (byProject[r.project] ?? 0) + (r.tokens_new ?? 0);
+    return { day: d, sessions: xs.length, tokens_new: sum(split, (r) => r.tokens_new), reread: sum(split, (r) => r.reread), active_min: sum(xs, (r) => r.active_min), by_project: byProject };
   });
+  // Each project with sessions in the range: the period's numbers and its own previous period (CKP-ANA-12).
+  const of = (key) => (x) => x.project === key;
+  const projects = [...new Set(rows.map((r) => r.project))]
+    .map((key) => ({ key, current: periodKpis(rows.filter(of(key)), tasks.filter(of(key))), previous: periodKpis(prevRows.filter(of(key)), prevTasks.filter(of(key))) }))
+    .sort((x, y) => y.current.tokens_new_total - x.current.tokens_new_total);
 
   return {
-    days, from: new Date(from).toISOString(), generated: new Date(now).toISOString(), limits: ANALYTICS,
+    project, days, from: new Date(from).toISOString(), generated: new Date(now).toISOString(), limits: ANALYTICS,
     coverage: { sessions: all.length, eval: all.length - real.length, live: rows.filter((r) => r.live).length, no_split: rows.filter((r) => !r.split).length, adhoc: real.filter((s) => s.subject && subjectKind(s.subject) === 'adhoc').length, unfiled: real.filter((s) => !s.subject).length },
     kpis: { current: periodKpis(rows, tasks), previous: periodKpis(prevRows, prevTasks) },
     groups: { sessions: sessionGroups, tasks: taskGroups },
     by: { project: breakdown(rows, (r) => r.project), group: breakdown(rows, (r) => r.group), model: breakdown(rows, (r) => r.model) },
     daily,
+    projects,
     sessions: rows,
     tasks,
   };
