@@ -62,6 +62,7 @@ const CLOSED = new Set(['done', 'delivered', 'partial', 'failed', 'abandoned']);
 const SUCCESS = new Set(['done', 'delivered']);
 const RUN_TEXT = { done: 'Run finished', partial: 'Run partly done', abandoned: 'Run abandoned' };
 const CLOSED_BY = { run: 'its playbook run', note: 'its closing note', tracker: 'the tracker' };
+const OUTCOME_WORD = { done: 'Done', delivered: 'Delivered', partial: 'Partly done', failed: 'Failed', abandoned: 'Abandoned' };
 
 const ms = (t) => (t == null ? NaN : typeof t === 'number' ? t : Date.parse(t));
 const fin = (n) => Number.isFinite(n);
@@ -81,7 +82,9 @@ function outcome(value, confidence, from, since, extra = {}) {
 }
 
 /** The task's outcome, strongest source first (D2): the latest run, the latest note, the tracker, else its sessions.
- *  A session that worked on the task after a closing outcome reopens it (D3). Mentioned-only sessions count for nothing. */
+ *  A session that worked on the task after a closing outcome reopens it (D3): one started after it, or, after a partly
+ *  done outcome (work was left), one that committed more than noteSlackMin after it (plan 017 D1; the slack keeps the
+ *  commit that follows its own note). Mentioned-only sessions count for nothing. */
 export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = [], now = Date.now() }) {
   const ss = worked(sessions);
   const real = runs.filter((r) => r && !r.legacy).sort((a, b) => ms(a.started) - ms(b.started));
@@ -92,7 +95,9 @@ export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = 
   else if (note) base = outcome(NOTE_VALUE[note.result], 'confirmed', 'note', note.ts);
   else if (tracker && String(tracker.category ?? '').toLowerCase() === 'done') base = outcome('done', 'confirmed', 'tracker', tracker.ts, { status: tracker.status ?? null });
   if (base) {
-    const after = fin(ms(base.since)) && ss.some((s) => ms(s.started) > ms(base.since));
+    const at = ms(base.since), slack = PROGRESS.noteSlackMin * 60000;
+    const goesOn = (s) => base.value === 'partial' && (s.commits ?? []).some((c) => ms(c.ts) > at + slack);
+    const after = fin(at) && ss.some((s) => ms(s.started) > at || goesOn(s));
     return base.closed && after ? outcome('open', 'probable', 'sessions', null, { previous: base, reopened: true }) : base;
   }
   const lastAt = Math.max(-Infinity, ...ss.map((s) => lastOf(s, now)).filter(fin));
@@ -245,15 +250,16 @@ export function taskMilestones({ runs = [], sessions = [], outcome: out = null, 
   let events = [...fromRuns, ...fromSessions].sort(byTs);
   const firstStart = events.findIndex((m) => m.key === 'started');
   events = events.filter((m, i) => m.key !== 'started' || i === firstStart);
+  const word = out?.closed ? OUTCOME_WORD[out.value] ?? out.value : null;
   if (out?.closed && !events.some((m) => m.key === 'closed')) {
-    const word = { done: 'Done', delivered: 'Delivered', partial: 'Partly done', failed: 'Failed', abandoned: 'Abandoned' }[out.value] ?? out.value;
     const why = out.confidence === 'confirmed' ? `confirmed by ${CLOSED_BY[out.from] ?? out.from}` : 'probable: commits or a PR, but no closing note or run says it is finished';
     events.push(milestone('closed', out.since, `${word} · ${why}`, { source: out.confidence === 'confirmed' ? 'recorded' : 'inferred' }));
   }
   const reached = new Map();
   for (const m of events) if (!reached.has(m.key)) reached.set(m.key, m.ts);
   const stepper = MILESTONES.filter((m) => m.key !== 'regressed' && (reached.has(m.key) || m.key === 'closed'))
-    .map((m) => ({ key: m.key, label: m.label, reached: reached.has(m.key), ts: reached.get(m.key) ?? null }));
+    // A reached close is named by its outcome (plan 017 D3); unreached, "Done" is the goal.
+    .map((m) => ({ key: m.key, label: m.key === 'closed' && reached.has(m.key) && word ? word : m.label, reached: reached.has(m.key), ts: reached.get(m.key) ?? null }));
   const furthest = stepper.filter((x) => x.reached).at(-1);
   const tests = events.filter((m) => m.key === 'verified' || m.key === 'regressed');
   return { events, stepper, current: furthest?.key ?? null, regressed: tests.at(-1)?.key === 'regressed' };
