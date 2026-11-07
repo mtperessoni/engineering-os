@@ -46,6 +46,7 @@ Playbooks are multi-phase agent skills for the real kinds of engineering work. E
 | [`/pr-review`](playbooks/pr-review/SKILL.md) | Reviews a teammate's pull request at pinned SHAs through core and project lenses, refutes every serious finding, and drafts comments the owner posts item by item. |
 | [`/pr-feedback`](playbooks/pr-feedback/SKILL.md) | Triages the review comments on the owner's own PR, fixes real defects test-first, and answers the rest with evidence. |
 | [`/doc-audit`](playbooks/doc-audit/SKILL.md) | Audits documentation, rules and skill bundles with a mechanical checker plus judgment checks, and fixes only what the owner approves. |
+| [`/housekeeping`](playbooks/housekeeping/SKILL.md) | Maps old session transcripts and leftovers, proves each safe to delete (old, digested, not live, cited by nothing), and deletes only what the owner approves; the Vault's record of work is never a candidate. |
 
 Shared contracts (run state, outward actions, host adapters for GitHub and Bitbucket, definition of done) live in [playbooks/_shared/](playbooks/_shared/).
 
