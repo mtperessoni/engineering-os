@@ -326,6 +326,23 @@ test('review r2: a live session that reads a closed ticket does not resolve its 
   assert.ok(!s.alerts_resolved.some((a) => a.session === id));
 });
 
+test('plan 018: a live session is closed by its own note filed under another subject than the session', T, () => {
+  const { opts } = fixture();
+  const id = 'kkkkkkkk-0000-0000-0000-000000000071';
+  const cwd = 'C:\\work\\fe';
+  const h = (o) => JSON.stringify({ sessionId: id, cwd, gitBranch: 'fix/ABC-71-x', ...o });
+  write(opts.projectsDir, { [`${transcriptSlug(cwd)}/${id}.jsonl`]: [
+    h({ type: 'user', origin: { kind: 'human' }, timestamp: iso(60), message: { role: 'user', content: 'do ABC-71' } }),
+    h({ type: 'assistant', timestamp: iso(50), message: { id: 'k1', content: [{ type: 'text', text: 'Done and committed.' }], usage: { output_tokens: 1 } } }),
+  ].join('\n') + '\n' });
+  write(opts.sessionsDir, { '701.json': JSON.stringify({ pid: 701, sessionId: id, cwd, startedAt: NOW - 61 * 60000, status: 'idle', updatedAt: NOW - 50 * 60000, statusUpdatedAt: NOW - 50 * 60000, name: 'fe-71', kind: 'interactive' }) });
+  write(opts.vault, { 'projects/a/tickets/plan-018/logs/notes.yaml': `- {ts: "${iso(52)}", result: ok, session: ${id}, title: "Elsewhere"}\n` });
+  const s = buildSnapshot({ ...opts, isAlive: (pid) => pid === 701 || opts.isAlive(pid) });
+  const x = s.sessions.find((r) => r.id === id);
+  assert.notEqual(x.subject, 'plan-018', 'the fixture files the session under another subject');
+  assert.deepEqual(x.closed, { result: 'ok', ts: iso(52), title: 'Elsewhere' });
+});
+
 test('redesign: a ticket is titled by its intake, else the tracker, else its key; sessions that only mentioned it stay apart', T, () => {
   const { vault, opts } = fixture();
   const k = (key, confirmed, weight) => ({ key, confirmed, weight });
