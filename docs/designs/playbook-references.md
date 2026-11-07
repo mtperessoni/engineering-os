@@ -10,7 +10,7 @@
 
 The playbooks follow skill-creator's progressive disclosure: the description is always in context, `SKILL.md` loads when the playbook starts, and everything else loads only when a step needs it.
 
-- **S0 load** is `SKILL.md` plus `shared/run-contract.md`. Their target is the S0 load budget of [context-loading §1](../architecture/context-loading.md#1-loading-tiers-and-budgets), with the contract holding only what every run needs from S0. All five playbooks are over it today (`check.mjs` check `s0-load`), until they are split as the [playbook standard](../standards/playbook-authoring/README.md) says. `tools/install-skill.test.mjs` holds `SKILL.md` to the spec's 500 lines (LC-03).
+- **S0 load** is `SKILL.md` plus `shared/run-contract.md`. Their target is the S0 load budget of [context-loading §1](../architecture/context-loading.md#1-loading-tiers-and-budgets), with the contract holding only what every run needs from S0. The contract's other parts keep their section numbers in files read on their trigger (`workspace.md`, `sheets.md`, `knowledge.md`; plan 005 slice 4), and `check.mjs` check `contract-ref` fails a "contract §n" in a playbook or shared `.md` that names no section of the core or of a part; a citation still pointing at the core's pointer bullet (old §2 or §5 for what is now §2c or §5a) passes it and is caught by review. All five playbooks are over the budget today (`check.mjs` check `s0-load`), until they are split as the [playbook standard](../standards/playbook-authoring/README.md) says. `tools/install-skill.test.mjs` holds `SKILL.md` to the spec's 500 lines (LC-03).
 - **One pointer, one trigger.** Each reference is pointed to from the one step that needs it, with "read when ...". The file repeats the trigger in its first lines ("Read when: ..."), so a reader that lands on it knows whether it should be there.
 - **References vs assets.** `references/` is read (method, examples, host facts); `assets/` is filled by the run (sheets, briefs, record templates). A template filled in braces is an asset.
 - **One file per variant.** Host procedures are split by `pr_host`; a run reads one.
@@ -24,7 +24,10 @@ Owner: slice S3 of plan 002. Used by: all four playbooks unless the row says oth
 
 | File | Kind | Read when | Pointed from | Status |
 |---|---|---|---|---|
-| `playbooks/_shared/run-contract.md` | contract | S0 of every run | each `SKILL.md` S0 | exists |
+| `playbooks/_shared/run-contract.md` | contract (core) | S0 of every run | each `SKILL.md` S0 | exists |
+| `playbooks/_shared/workspace.md` | contract part: §2a, §2b, §2c, §3 | a step makes or reuses a worktree, writes a spec, writes the go-ahead's file list or a size-L plan, runs a bound check or starts a baseline | run-contract §9; bug step 9, feature step 10, pr-feedback S2.0, pr-review's check step | exists |
+| `playbooks/_shared/sheets.md` | contract part: §5a, §7 | before the first sheet, stop, escalation or final message, and before the first human gate | run-contract §9; each first-sheet step, bug Owner messages, `final-message.md`, `exceptions.md` | exists |
+| `playbooks/_shared/knowledge.md` | contract part: §10 | the step that maps the area, and G-LEARN | run-contract §9; bug step 7, feature step 8, pr-review step 13, `dod.md` | exists |
 | `playbooks/_shared/state.yaml` | asset | creating the run | run-contract §4 | exists |
 | `playbooks/_shared/merged-subject.md` | reference | intake finds the ticket done or the PR merged, declined or superseded | run-contract §1, §9; each intake step | exists |
 | `playbooks/_shared/estimating.md` | reference | writing an estimate (scope line, go-ahead or review sheet, `X-SCOPE`); bug, feature, pr-review, doc-audit | run-contract §1, §9; each estimate item | exists |

@@ -35,4 +35,4 @@ Open questions: <each becomes a sheet item>.
 
 Every field that crosses a repository boundary gets a row read from both sides; a consumer that would break during the rollout is a sheet item. A producer outside the project gets a row too, read from its published contract, and goes to the "Outside the project" slot (contract §7).
 
-The plan is `<run>/plan.md`, the sheet the owner answers. Its lasting copy follows the `plan_dir` binding (contract §2): copied after the go-ahead when the binding names a folder, else it stays in the run folder. Never create a `changes/` folder in a team repository. Write the plan's path to `plan:` in `state.yaml`. Route L stops at every phase end with the context handoff and continues in a fresh session.
+The plan is `<run>/plan.md`, the sheet the owner answers. Its lasting copy follows the `plan_dir` binding (contract §2c): copied after the go-ahead when the binding names a folder, else it stays in the run folder. Never create a `changes/` folder in a team repository. Write the plan's path to `plan:` in `state.yaml`. Route L stops at every phase end with the context handoff and continues in a fresh session.

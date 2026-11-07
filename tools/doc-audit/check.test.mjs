@@ -218,6 +218,30 @@ test('the S0 load is reported per playbook and warns above the cap', T, () => {
   assert.equal(of(run(root, ['playbooks'], { s0Cap: 50 }), 's0-load')[0].severity, 'warn');
 });
 
+test('every run-contract section a playbook or shared file cites is a heading of the core or of a declared part', T, () => {
+  const extra = '1. Bindings per contract §2; the worktree per Contract §2a.\n2. Sheets per contract §7, §5 and §9; a gap per `shared/run-contract.md` §8.\n3. A check per contract §2c.\n\n```\ncontract §99 in a code block is not a citation\n```\n';
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', extra),
+    'playbooks/p/assets/sheet.md': '# S\n\nLabelled per run-contract §7 and contract §11.\n',
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0. §2a and §7 are in `shared/workspace.md` and `shared/sheets.md`; `shared/dod.md` §4 is not a contract section; §12 is.\n\n## 2. Bindings\n\n## 5. Gates\n\n## 9. References\n',
+    'playbooks/_shared/workspace.md': '# W\n\nRead when a step makes a worktree.\nPart of the run contract: §2a, §2c. The core keeps §2.\n\n### 2a. Worktree\n\nSee §5.\n',
+    'playbooks/_shared/sheets.md': '# S\n\nRead when writing a sheet.\nPart of the run contract: §7.\n\n## 7. Owner messages\n\n## 8. Not declared\n',
+    'playbooks/_shared/dod.md': '# D\n\nRead at Finish. See `shared/workspace.md`.\n\n## 4. Report\n',
+    'playbooks/_shared/dup.md': '# Dup\n\nRead when testing.\nPart of the run contract: §5.\n\n## 5. Gates again\n',
+    'playbooks/_shared/state.yaml': 'plan: ~  # its copy (contract §13)\n',
+  });
+  const f = of(run(root, ['playbooks']), 'contract-ref').map((x) => `${x.file}:${x.line} ${x.message}`);
+  assert.deepEqual(f.map((x) => x.replace(/ .*/, '')).sort(), [
+    'playbooks/_shared/dup.md:4', 'playbooks/_shared/run-contract.md:3', 'playbooks/_shared/state.yaml:1', 'playbooks/_shared/workspace.md:4', 'playbooks/p/SKILL.md:20', 'playbooks/p/SKILL.md:21', 'playbooks/p/assets/sheet.md:3',
+  ].sort());
+  assert.ok(f.some((x) => /dup\.md:4 .*§5.*also a heading of run-contract\.md/.test(x)), 'a section lives in one file only');
+  assert.ok(f.some((x) => /run-contract\.md:3 .*§12/.test(x)), 'a bare section inside the contract resolves too');
+  assert.ok(f.some((x) => /workspace\.md:4 .*§2c.*declared/.test(x)), 'a declared section needs its heading');
+  assert.ok(f.some((x) => /SKILL\.md:20 .*§8/.test(x)), 'a section held by an undeclared heading does not count');
+  assert.ok(f.some((x) => /SKILL\.md:21 .*§2c/.test(x)));
+  assert.ok(f.some((x) => /sheet\.md:3 .*§11/.test(x)));
+});
+
 test('duplicated sentences across files are reported unless one occurrence links the other', T, () => {
   const s = 'Every document answers one question and is its own canonical source of truth.';
   const root = fixture({ ...RULES,

@@ -4,7 +4,7 @@ Read when: you write an estimate (the scope line, a go-ahead sheet's estimate it
 
 ## 1. Size and route
 
-The sizes S, M and L are [R-DEL-05]; inside a playbook run, where a size-L plan lives is the `plan_dir` binding (run-contract §2), and size L runs one phase per session ([R-CTX-01]). Each slice ([R-DEL-01]) ends at `G-SLICE`, and a multi-slice estimate is written per slice (§2).
+The sizes S, M and L are [R-DEL-05]; inside a playbook run, where a size-L plan lives is the `plan_dir` binding (run-contract §2c), and size L runs one phase per session ([R-CTX-01]). Each slice ([R-DEL-01]) ends at `G-SLICE`, and a multi-slice estimate is written per slice (§2).
 
 ## 2. Starting points
 
