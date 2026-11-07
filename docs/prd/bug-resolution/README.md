@@ -84,4 +84,4 @@ Needs a shell and git; uses a tracker and an end-to-end browser runner when the 
 | [metrics.md](metrics.md) | how success is measured, and which eval checks which rule |
 | [open-questions.md](open-questions.md) | known gaps and inconsistencies |
 
-The agent's text: [playbooks/bug-resolution/SKILL.md](../../../playbooks/bug-resolution/SKILL.md). The candidate v1 design: [docs/designs/bug-resolution/](../../designs/bug-resolution/README.md).
+The agent's text: [playbooks/bug-resolution/SKILL.md](../../../playbooks/bug-resolution/SKILL.md), an index whose step numbers are stable; each step's full text is in its phase file under [references/phases/](../../../playbooks/bug-resolution/references/phases/p0-start.md), so "`SKILL.md` step N" in an Implemented-in cell means step N there. The candidate v1 design: [docs/designs/bug-resolution/](../../designs/bug-resolution/README.md).
