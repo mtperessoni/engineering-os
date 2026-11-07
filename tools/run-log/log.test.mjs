@@ -1,0 +1,365 @@
+// Tests for tools/run-log/log.mjs (plan 007). Offline: synthetic transcripts and a temporary Vault, no network.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { digestLines, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck } from './log.mjs';
+
+const T = { timeout: 10000 };
+const SECRET_PROMPT = 'please fix the login flow SENTINEL-PROMPT-TEXT';
+
+let n = 0;
+const ts = (min) => new Date(Date.UTC(2026, 10, 7, 12, min)).toISOString();
+const base = (o) => ({ sessionId: 'sess-1234abcd-0000', cwd: 'C:/work/shop-app', gitBranch: 'fix/ABC-12-login', ...o });
+const human = (min, text) => base({ type: 'user', origin: { kind: 'human' }, timestamp: ts(min), message: { role: 'user', content: text } });
+const use = (min, name, input, id = `tu${++n}`) => base({ type: 'assistant', timestamp: ts(min), message: { id: `m${n}`, content: [{ type: 'tool_use', id, name, input }], usage: { input_tokens: 10, output_tokens: 5 } } });
+const result = (min, id, content, isError = false) => base({ type: 'user', timestamp: ts(min), message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: isError, content }] } });
+const meta = (min, text, src) => base({ type: 'user', isMeta: true, timestamp: ts(min), sourceToolUseID: src, message: { content: [{ type: 'text', text }] } });
+const lines = (...recs) => recs.map((r) => JSON.stringify(r));
+
+function richSession() {
+  return lines(
+    human(0, SECRET_PROMPT),
+    use(1, 'Skill', { skill: 'bug-resolution', args: 'ABC-12 secret args' }, 'sk1'),
+    result(1, 'sk1', 'Launching skill: bug-resolution'),
+    meta(1, 'Base directory for this skill: C:/skills/bug-resolution\n\n# Bug resolution v1', 'sk1'),
+    use(2, 'Skill', { skill: 'nope' }, 'sk2'),
+    result(2, 'sk2', '<tool_use_error>Unknown skill: nope</tool_use_error>', true),
+    human(3, '<command-name>/worklog</command-name><command-args></command-args>'),
+    meta(3, 'Base directory for this skill: C:/Users/x/.claude/skills/worklog\n\n# Worklog'),
+    use(4, 'Agent', { subagent_type: 'Explore', description: 'map the auth flow', prompt: 'long prompt' }, 'ag1'),
+    result(5, 'ag1', 'found it'),
+    use(6, 'Agent', { description: 'broken helper', prompt: 'x' }, 'ag2'),
+    result(6, 'ag2', 'agent failed', true),
+    use(7, 'Edit', { file_path: 'C:/work/shop-app/src/login.ts' }, 'ed1'),
+    result(7, 'ed1', 'ok'),
+    use(8, 'Bash', { command: 'npm test -- login Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123 me@example.com' }, 'b1'),
+    result(8, 'b1', 'Exit code 1\n1 failing', true),
+    use(9, 'Bash', { command: 'npx eslint src' }, 'b2'),
+    result(9, 'b2', 'clean'),
+    use(10, 'Bash', { command: 'git commit -F msg.txt' }, 'b3'),
+    result(10, 'b3', '[fix/ABC-12-login 1a2b3c4d] Fix login\n 1 file changed'),
+    use(11, 'Bash', { command: 'git push -u origin fix/ABC-12-login' }, 'b4'),
+    result(11, 'b4', 'ok'),
+    use(12, 'Bash', { command: 'rm -rf build' }, 'b5'),
+    result(12, 'b5', "The user doesn't want to proceed with this tool use.", true),
+    human(13, '[Request interrupted by user]'),
+    base({ type: 'system', subtype: 'compact_boundary', timestamp: ts(14) }),
+    use(15, 'Edit', { file_path: 'C:/work/shop-app/src/other.ts' }, 'ed2'),
+    result(15, 'ed2', 'ok'),
+    use(16, 'Bash', { command: 'npm test' }, 'b6'),
+    result(16, 'b6', 'Exit code 2\nboom', true),
+  );
+}
+
+test('digest: skills with the hash of the loaded text, a failed skill and a command skill', T, () => {
+  const d = digestLines(richSession());
+  assert.deepEqual(d.skills.map((s) => [s.name, s.via, s.result]), [['bug-resolution', 'tool', 'ok'], ['nope', 'tool', 'error'], ['worklog', 'command', 'ok']]);
+  assert.match(d.skills[0].version, /^[0-9a-f]{8}$/);
+  assert.equal(d.skills[1].version, undefined);
+  assert.ok(!JSON.stringify(d).includes('secret args'), 'skill args are not stored');
+});
+
+test('digest: subagents, checks with exit codes, commits, pushes, denials, interrupts, compactions', T, () => {
+  const d = digestLines(richSession());
+  assert.deepEqual(d.agents.map((a) => [a.type, a.desc, a.result]), [['Explore', 'map the auth flow', 'ok'], ['general-purpose', 'broken helper', 'error']]);
+  assert.deepEqual(d.checks.map((c) => [c.kind, c.exit]), [['test', 1], ['lint', 0], ['test', 2]]);
+  assert.deepEqual(d.commits, [{ sha: '1a2b3c4d', branch: 'fix/ABC-12-login', ts: ts(10) }]);
+  assert.equal(d.pushes, 1);
+  assert.equal(d.denials, 1);
+  assert.equal(d.interrupts, 1);
+  assert.equal(d.compactions, 1);
+  assert.equal(d.edits, 2);
+  assert.equal(d.owner_turns, 2);
+  assert.equal(d.started, ts(0));
+  assert.equal(d.ended, ts(16));
+  assert.equal(d.tokens > 0, true);
+});
+
+test('digest: mechanical flags', T, () => {
+  const d = digestLines(richSession());
+  for (const f of ['last_check_red', 'skill_error', 'agent_error', 'compacted', 'interrupted', 'denied', 'edits_after_last_commit']) assert.ok(d.flags.includes(f), f);
+  assert.ok(!d.flags.includes('no_check_after_edit'));
+  const clean = digestLines(lines(human(0, 'do it'), use(1, 'Edit', { file_path: 'a.ts' }, 'e'), result(1, 'e', 'ok')));
+  assert.deepEqual(clean.flags, ['no_check_after_edit', 'edits_after_last_commit']);
+});
+
+test('digest: a successful commit counts whatever its output looks like (proxied, scripted); a failed one does not', T, () => {
+  const d = digestLines(lines(
+    use(0, 'Bash', { command: 'git commit -F m.txt' }, 'c1'), result(0, 'c1', 'ok 3 files changed, 8 insertions(+)'),
+    use(1, 'Bash', { command: 'git -C repo commit -F m.txt; echo commit exit $?' }, 'c2'), result(1, 'c2', 'commit exit 0\nbba9af50 Some Author\nfix: x'),
+    use(2, 'Bash', { command: 'git commit -m x' }, 'c3'), result(2, 'c3', 'Exit code 1\nnothing to commit', true),
+    use(3, 'Bash', { command: 'git log --grep commit' }, 'c4'), result(3, 'c4', 'abc1234 commit'),
+  ));
+  assert.deepEqual(d.commits.map((c) => c.sha), [null, 'bba9af50']);
+});
+
+test('digest: checks keep full counts and only the last 30 lines; doc-only edits need no check', T, () => {
+  const recs = [];
+  for (let i = 0; i < 40; i++) recs.push(use(i, 'Bash', { command: 'npm test' }, `t${i}`), result(i, `t${i}`, i % 10 === 0 ? 'Exit code 1' : 'ok', i % 10 === 0));
+  const d = digestLines(lines(...recs));
+  assert.equal(d.checks.length, 30);
+  assert.equal(d.checks_dropped, 10);
+  assert.deepEqual(d.check_counts, { test: { green: 36, red: 4 } });
+  const docs = digestLines(lines(use(0, 'Edit', { file_path: 'docs/a.md' }, 'e'), result(0, 'e', 'ok')));
+  assert.deepEqual(docs.flags, ['edits_after_last_commit']);
+});
+
+test('review H1: a check whose exit code is hidden (pipe, later command, background) is unknown unless its output says', T, () => {
+  const d = digestLines(lines(
+    use(0, 'Bash', { command: 'node --test x > out.txt 2>&1; tail -5 out.txt' }, 'h1'), result(0, 'h1', 'ℹ tests 3\nℹ pass 2\nℹ fail 1'),
+    use(1, 'Bash', { command: 'npm test | tail -3' }, 'h2'), result(1, 'h2', 'some lines'),
+    use(2, 'Bash', { command: 'npm test > out.txt 2>&1; echo "exit=$?"' }, 'h3'), result(2, 'h3', 'exit=0'),
+    use(3, 'Bash', { command: 'npm test > out.txt 2>&1' }, 'h4'), result(3, 'h4', ''),
+    use(4, 'Bash', { command: 'npm test', run_in_background: true }, 'h5'), result(4, 'h5', 'Command running in background with ID: b1'),
+    use(5, 'Bash', { command: 'npm test', run_in_background: true }, 'h6'), result(5, 'h6', 'Command running in background with ID: b2'),
+    human(6, '<task-notification>\n<task-id>b2</task-id>\n<tool-use-id>h6</tool-use-id>\n<status>completed</status>\n<summary>Background command "x" completed (exit code 1)</summary>\n</task-notification>'),
+  ));
+  assert.deepEqual(d.checks.map((c) => c.exit), [1, null, 0, 0, null, 1]);
+  assert.deepEqual(d.check_counts, { test: { green: 2, red: 2, unknown: 2 } });
+  const echo = digestLines(lines(
+    use(0, 'Bash', { command: 'npm test 2>&1 | tail -2' }, 'e1'), result(0, 'e1', 'worker exit=1 handled\nok'),
+    use(1, 'Bash', { command: 'npm test > o.txt; echo "first exit=$?"; echo done' }, 'e2'), result(1, 'e2', 'log said exit=0 earlier\nfirst exit=2\ndone'),
+  ));
+  assert.deepEqual(echo.checks.map((c) => c.exit), [null, 2], 'review round 2: an exit=N counts only when the command echoes $?, last match on its own line');
+  assert.equal(d.owner_turns, 0, 'a task notification is not an owner turn');
+});
+
+test('review H2: a background agent takes its result from the notification or its meta file', T, () => {
+  const recs = lines(
+    use(0, 'Agent', { subagent_type: 'Explore', description: 'bg ok', run_in_background: true }, 'a1'), result(0, 'a1', 'Async agent launched successfully.'),
+    use(1, 'Agent', { description: 'bg fail', run_in_background: true }, 'a2'), result(1, 'a2', 'Async agent launched successfully.'),
+    use(2, 'Agent', { description: 'bg silent', run_in_background: true }, 'a3'), result(2, 'a3', 'Async agent launched successfully.'),
+    use(3, 'Agent', { description: 'bg lost', run_in_background: true }, 'a4'), result(3, 'a4', 'Async agent launched successfully.'),
+    human(4, '<task-notification><tool-use-id>a1</tool-use-id><status>completed</status></task-notification>'),
+    human(5, '<task-notification><tool-use-id>a2</tool-use-id><status>failed</status></task-notification>'),
+  );
+  const d = digestLines(recs, { subagents: [{ meta: { agentType: 'general-purpose', toolUseId: 'a3', finished: true }, lines: [] }] });
+  assert.deepEqual(d.agents.map((a) => a.result), ['ok', 'error', 'ok', 'launched']);
+  assert.ok(d.flags.includes('agent_error'));
+  // Round 2: a background launch with no input flag is known by its result; a stopped agent is not an error.
+  const r2 = digestLines(lines(
+    use(0, 'Agent', { description: 'no flag' }, 'b1'), result(0, 'b1', 'Async agent launched successfully. The agent is working in the background.'),
+    use(1, 'Agent', { description: 'killed', run_in_background: true }, 'b2'), result(1, 'b2', 'Async agent launched successfully.'),
+    human(2, '<task-notification><tool-use-id>b2</tool-use-id><status>killed</status></task-notification>'),
+  ));
+  assert.deepEqual(r2.agents.map((a) => a.result), ['launched', 'stopped']);
+  assert.ok(!r2.flags.includes('agent_error'));
+});
+
+test('review M3: the skill version ignores the machine path and the arguments', T, () => {
+  const body = '\n\n# Skill body\nsteps';
+  const a = digestLines(lines(use(0, 'Skill', { skill: 's' }, 's1'), meta(0, `Base directory for this skill: C:/a/s${body}\n\nARGUMENTS: one`, 's1')));
+  const b = digestLines(lines(use(0, 'Skill', { skill: 's' }, 's1'), meta(0, `Base directory for this skill: D:/wt/s${body}\n\nARGUMENTS: two`, 's1')));
+  const c = digestLines(lines(use(0, 'Skill', { skill: 's' }, 's1'), meta(0, `Base directory for this skill: C:/a/s${body} changed`, 's1')));
+  assert.equal(a.skills[0].version, b.skills[0].version);
+  assert.notEqual(a.skills[0].version, c.skills[0].version);
+});
+
+test('review L3 and L5: a denied check never ran; subagent skills are kept', T, () => {
+  const d = digestLines(lines(use(0, 'Bash', { command: 'npm test' }, 'd1'), result(0, 'd1', 'This command requires approval', true)),
+    { subagents: [{ meta: { agentType: 'Explore' }, lines: lines(use(0, 'Skill', { skill: 'write-tests' }, 'k'), result(0, 'k', 'ok')) }] });
+  assert.equal(d.checks.length, 0);
+  assert.equal(d.denials, 1);
+  assert.ok(!d.flags.includes('last_check_red'));
+  assert.deepEqual(d.skills.map((s) => [s.name, s.by]), [['write-tests', 'agent:Explore']]);
+});
+
+test('digest: no prompt text and no command output; commands redacted and truncated', T, () => {
+  const s = JSON.stringify(digestLines(richSession()));
+  assert.ok(!s.includes('SENTINEL-PROMPT-TEXT'));
+  assert.ok(!s.includes('1 failing'));
+  assert.ok(!s.includes('abcdefghijklmnopqrstuvwxyz0123'));
+  assert.ok(!s.includes('me@example.com'));
+  const long = digestLines(lines(use(0, 'Bash', { command: `npm test ${'x'.repeat(300)}` }, 'l'), result(0, 'l', 'ok')));
+  assert.ok(long.checks[0].cmd.length <= 120);
+});
+
+test('classifyCheck: runners, not mentions', T, () => {
+  assert.equal(classifyCheck('pnpm run test -- a'), 'test');
+  assert.equal(classifyCheck('rtk proxy node --test tools/x.test.mjs > out.txt'), 'test');
+  assert.equal(classifyCheck('bash scripts/gates.sh one src/a.ts'), 'test');
+  assert.equal(classifyCheck('npx tsc --noEmit'), 'typecheck');
+  assert.equal(classifyCheck('npm run build'), 'build');
+  assert.equal(classifyCheck('grep -rn jest src'), null);
+  assert.equal(classifyCheck('git log --grep test'), null);
+  assert.equal(classifyCheck('ls'), null);
+});
+
+test('digest: subagent transcripts add their checks and errors, tagged with the agent', T, () => {
+  const sub = lines(use(0, 'Bash', { command: 'npm test' }, 's1'), result(0, 's1', 'Exit code 1', true));
+  const d = digestLines(lines(human(0, 'go')), { subagents: [{ meta: { agentType: 'Explore', finished: false }, lines: sub }] });
+  assert.deepEqual(d.checks.map((c) => [c.kind, c.exit, c.by]), [['test', 1, 'agent:Explore']]);
+  assert.ok(d.flags.includes('agent_unfinished'));
+});
+
+test('subject: ticket, then PR, then plan, then branch, then adhoc', T, () => {
+  const d = digestLines(richSession());
+  assert.deepEqual(subjectOf(d, { repo: 'shop-app' }), { subject: 'ABC-12', from: 'ticket' });
+  const pr = digestLines(lines(base({ ...human(0, 'review https://github.com/acme/shop-app/pull/77 now'), gitBranch: 'main' })));
+  assert.deepEqual(subjectOf(pr, { repo: 'shop-app' }), { subject: 'pr-shop-app-77', from: 'pr' });
+  const plan = digestLines(lines(base({ ...use(0, 'Write', { file_path: 'C:/p/changes/007-run-log/plan.md' }, 'w'), gitBranch: 'main' })));
+  assert.deepEqual(subjectOf(plan, { repo: 'eos' }), { subject: 'plan-007', from: 'plan' });
+  const wip = digestLines(lines(base({ ...human(0, 'tidy up'), gitBranch: 'chore/Tidy Up_Things' })));
+  assert.deepEqual(subjectOf(wip, { repo: 'shop-app' }), { subject: 'WIP-chore-tidy-up-things', from: 'branch' });
+  const adhoc = digestLines(lines(base({ ...human(0, 'what is this'), gitBranch: 'main' })));
+  assert.deepEqual(subjectOf(adhoc, { repo: 'shop-app' }), { subject: 'adhoc-shop-app-2026-11-07', from: 'adhoc' });
+  const typed = digestLines(lines(base({ ...human(0, 'look at XYZ-9 please'), gitBranch: 'main' })));
+  assert.deepEqual(subjectOf(typed, { repo: 'r', prefixes: ['xyz'] }), { subject: 'XYZ-9', from: 'ticket' });
+  assert.equal(subjectOf(typed, { repo: 'r', prefixes: [] }).from, 'adhoc', 'a typed key with no registered prefix is not trusted');
+  const near = { refs: { keys: [{ key: 'ABC-1', weight: 0, confirmed: true }], prs: [], plans: ['007'] }, branches: ['fix/ABC-12-login'] };
+  assert.equal(subjectOf(near, { repo: 'r' }).subject, 'plan-007', 'review L1: ABC-1 is not on branch ABC-12');
+});
+
+test('subject: a key confirmed only by a command in another repository loses to the plan the session edits', T, () => {
+  const recs = lines(
+    base({ ...use(0, 'Bash', { command: 'cd /tmp/demo && git checkout -qb fix/ABC-123-demo' }, 'g'), gitBranch: 'main' }),
+    base({ ...result(0, 'g', 'ok'), gitBranch: 'main' }),
+    base({ ...use(1, 'Write', { file_path: 'C:/p/changes/007-run-log/plan.md' }, 'w'), gitBranch: 'main' }),
+  );
+  const d = digestLines(recs);
+  assert.deepEqual(subjectOf(d, { repo: 'eos', prefixes: [] }), { subject: 'plan-007', from: 'plan' });
+  assert.deepEqual(subjectOf(d, { repo: 'eos', prefixes: ['abc'] }), { subject: 'ABC-123', from: 'ticket' }, 'a registered prefix still wins');
+  const noPlan = digestLines(recs.slice(0, 2));
+  assert.deepEqual(subjectOf(noPlan, { repo: 'eos', prefixes: [] }), { subject: 'ABC-123', from: 'ticket' }, 'with no plan the confirmed key is still the best guess');
+});
+
+test('digest: eval sessions are marked', T, () => {
+  const d = digestLines(lines(base({ ...human(0, 'x'), cwd: 'C:/Users/me/AppData/Local/Temp/ai-kit-eval-1' })));
+  assert.equal(d.eval, true);
+  assert.equal(digestLines(richSession()).eval, false);
+});
+
+// --- files -------------------------------------------------------------------------------------------------
+
+const made = [];
+after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+
+function tmpVault() {
+  const v = fs.mkdtempSync(path.join(os.tmpdir(), 'runlog-vault-'));
+  made.push(v);
+  fs.mkdirSync(path.join(v, 'projects', 'shop'), { recursive: true });
+  fs.writeFileSync(path.join(v, 'projects', 'shop', 'project.yaml'), 'id: shop\nbindings:\n  tracker:\n    key_prefix: ABC\n');
+  return v;
+}
+function tmpTranscript(dir, id, recs, subagents = []) {
+  fs.mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, `${id}.jsonl`);
+  fs.writeFileSync(f, recs.join('\n') + '\n');
+  if (subagents.length) {
+    const sd = path.join(dir, id, 'subagents');
+    fs.mkdirSync(sd, { recursive: true });
+    subagents.forEach((s, i) => { fs.writeFileSync(path.join(sd, `agent-${i}.jsonl`), s.lines.join('\n')); fs.writeFileSync(path.join(sd, `agent-${i}.meta.json`), JSON.stringify(s.meta)); });
+  }
+  return f;
+}
+
+test('digestFile: writes <Vault>/metrics/logs/<project>/<subject>/<date>-<session8>.json', T, () => {
+  const v = tmpVault();
+  const f = tmpTranscript(path.join(v, 'tx'), 'sess-1234abcd-0000', richSession());
+  const { file, digest } = digestFile(f, { vault: v, source: 'backfill' });
+  assert.equal(path.relative(v, file).split(path.sep).join('/'), 'metrics/logs/shop/ABC-12/2026-11-07-sess-123.json');
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.v, 1);
+  assert.equal(saved.project, 'shop');
+  assert.equal(saved.subject, 'ABC-12');
+  assert.equal(saved.source, 'backfill');
+  assert.equal(saved.session, 'sess-1234abcd-0000');
+  assert.deepEqual(saved, JSON.parse(JSON.stringify(digest)));
+});
+
+test('digestFile: an unknown project goes to _unregistered; subagent files are read', T, () => {
+  const v = tmpVault();
+  const recs = lines(base({ ...human(0, 'hello'), gitBranch: 'main', cwd: 'C:/nowhere/tool' }));
+  const sub = { meta: { agentType: 'Explore', finished: true }, lines: lines(use(0, 'Bash', { command: 'npm test' }, 'x'), result(0, 'x', 'fine')) };
+  const f = tmpTranscript(path.join(v, 'tx'), 'sess-99', recs, [sub]);
+  const { file, digest } = digestFile(f, { vault: v });
+  assert.match(path.relative(v, file).split(path.sep).join('/'), /^metrics\/logs\/_unregistered\/adhoc-tool-2026-11-07\//);
+  assert.equal(digest.checks.length, 1);
+});
+
+test('writeDigest: idempotent, and a session that changes subject moves its file', T, () => {
+  const v = tmpVault();
+  const d = { v: 1, session: 'abcdef12-xyz', project: 'shop', subject: 'WIP-x', started: ts(0) };
+  const a = writeDigest(v, d);
+  assert.equal(writeDigest(v, d), a);
+  const b = writeDigest(v, { ...d, subject: 'ABC-1' });
+  assert.ok(!fs.existsSync(a));
+  assert.ok(fs.existsSync(b));
+  assert.equal(fs.readdirSync(path.join(v, 'metrics', 'logs', 'shop')).length, 1, 'the empty subject folder is removed');
+});
+
+test('appendNote: one redacted line per note; a bad result is refused', T, () => {
+  const v = tmpVault();
+  const fake = ['abcdEFGH1234', 'abcdEFGH1234', 'abcdEFGH12'].join(''); // built at run time: no secret-shaped literal in the file
+  const file = appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'partial', left: 'e2e not run', wrong: `token=${fake} leaked`, lesson: 'run e2e first' });
+  const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].result, 'partial');
+  assert.ok(!rows[0].wrong.includes('abcdEFGH1234'));
+  assert.throws(() => appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'great' }), /result/);
+  const out = appendNote(v, { project: '..', subject: '..', result: 'ok' });
+  assert.ok(path.resolve(out).startsWith(path.resolve(v, 'metrics', 'logs')), 'review L2: no path escapes the logs tree');
+});
+
+test('review M1: the note CLI links the harness session id', T, () => {
+  const v = tmpVault();
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--project', 'shop', '--subject', 'ABC-9', '--result', 'ok'],
+    { env: { ...process.env, EOS_VAULT: v, CLAUDE_CODE_SESSION_ID: 'sess-from-harness' }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const row = JSON.parse(fs.readFileSync(path.join(v, 'metrics', 'logs', 'shop', 'ABC-9', 'notes.jsonl'), 'utf8'));
+  assert.equal(row.session, 'sess-from-harness');
+});
+
+test('review M2 and M4: cursor marks merge, survive another writer, and match any spelling of the path', T, () => {
+  const v = tmpVault();
+  const root = path.join(v, 'claude-projects');
+  const a = tmpTranscript(path.join(root, 'C--w'), 'sess-a', richSession());
+  const b = tmpTranscript(path.join(root, 'C--w'), 'sess-b', richSession());
+  // The hook gets the path with forward slashes; catch-up lists it with the platform's separator.
+  runHook(JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: a.split(path.sep).join('/') }), { vault: v });
+  runHook(JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: b }), { vault: v });
+  const cursor = JSON.parse(fs.readFileSync(path.join(v, 'local', 'run-log-cursor.json'), 'utf8'));
+  assert.equal(Object.keys(cursor).length, 2, 'the second mark keeps the first');
+  assert.equal(catchup({ vault: v, projectsDir: root, days: 3650 }).digested, 0, 'nothing the hook digested is digested again');
+  assert.deepEqual(fs.readdirSync(path.join(v, 'local')).filter((f) => f.endsWith('.tmp')), []);
+});
+
+test('review L5: Stop is not a digest event', T, () => {
+  const v = tmpVault();
+  const f = tmpTranscript(path.join(v, 'tx'), 'sess-1234abcd-0000', richSession());
+  runHook(JSON.stringify({ hook_event_name: 'Stop', transcript_path: f }), { vault: v });
+  assert.ok(!fs.existsSync(path.join(v, 'metrics', 'logs')));
+});
+
+test('catchup: digests changed transcripts once, skips the given session, honours the limit', T, () => {
+  const v = tmpVault();
+  const root = path.join(v, 'claude-projects');
+  tmpTranscript(path.join(root, 'C--work-shop'), 'sess-a', richSession());
+  tmpTranscript(path.join(root, 'C--work-shop'), 'sess-b', richSession());
+  tmpTranscript(path.join(root, 'C--work-shop'), 'sess-live', richSession());
+  const first = catchup({ vault: v, projectsDir: root, skip: 'sess-live', days: 3650 });
+  assert.equal(first.digested, 2);
+  assert.equal(catchup({ vault: v, projectsDir: root, skip: 'sess-live', days: 3650 }).digested, 0);
+  assert.ok(fs.existsSync(path.join(v, 'local', 'run-log-cursor.json')));
+  const v2 = tmpVault();
+  assert.equal(catchup({ vault: v2, projectsDir: root, days: 3650, limit: 1 }).digested, 1);
+});
+
+test('hook: SessionEnd digests the transcript; garbage input never throws and prints nothing', T, () => {
+  const v = tmpVault();
+  const f = tmpTranscript(path.join(v, 'tx'), 'sess-1234abcd-0000', richSession());
+  const out = [];
+  const write = (s) => out.push(s);
+  assert.equal(runHook(JSON.stringify({ hook_event_name: 'SessionEnd', session_id: 'sess-1234abcd-0000', transcript_path: f }), { vault: v, write }), 0);
+  assert.ok(fs.existsSync(path.join(v, 'metrics', 'logs', 'shop', 'ABC-12', '2026-11-07-sess-123.json')));
+  const cursor = JSON.parse(fs.readFileSync(path.join(v, 'local', 'run-log-cursor.json'), 'utf8'));
+  const key = process.platform === 'win32' ? path.resolve(f).toLowerCase() : path.resolve(f);
+  assert.equal(cursor[key], fs.statSync(f).mtimeMs, 'the next catch-up does not digest it again');
+  assert.equal(runHook('not json', { vault: v, write }), 0);
+  assert.equal(runHook(JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: path.join(v, 'missing.jsonl') }), { vault: v, write }), 0);
+  assert.deepEqual(out, []);
+  assert.match(fs.readFileSync(path.join(v, 'local', 'run-log-errors.log'), 'utf8'), /missing\.jsonl|not json|JSON/);
+});
