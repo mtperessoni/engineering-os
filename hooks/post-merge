@@ -1,0 +1,7 @@
+#!/bin/sh
+# Core post-merge (a pull or merge on main): install the committed playbooks when the merge touched playbooks/.
+# ORIG_HEAD is the commit before the merge. Never fails the merge. Enabled with: git config core.hooksPath hooks
+root=$(git rev-parse --show-toplevel) || exit 0
+command -v node >/dev/null 2>&1 || { echo "post-merge: node is not on the PATH; playbooks were not installed."; exit 0; }
+node "$root/tools/hooks/install-playbooks.mjs" --repo "$root" --from ORIG_HEAD
+exit 0

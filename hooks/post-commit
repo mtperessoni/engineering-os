@@ -1,0 +1,8 @@
+#!/bin/sh
+# Core post-commit (plan: auto-install playbooks): after a commit on main that touched playbooks/, install the committed
+# playbooks into ~/.claude/skills (or $EOS_SKILLS_DIR) through tools/hooks/install-playbooks.mjs. Never fails the commit.
+# Enabled with: git config core.hooksPath hooks
+root=$(git rev-parse --show-toplevel) || exit 0
+command -v node >/dev/null 2>&1 || { echo "post-commit: node is not on the PATH; playbooks were not installed."; exit 0; }
+node "$root/tools/hooks/install-playbooks.mjs" --repo "$root" --from HEAD^
+exit 0
