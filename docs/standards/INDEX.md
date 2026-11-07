@@ -1,6 +1,6 @@
 # Standards — index
 
-> Load this when you need a standard and want to open only its entry file. Standards are change class C0: canonical, owner-approved, referenced by everything else and never restated. Each one opens with "v0 — target checks": the checks `eos lint` will run once it is built (rows of [evaluation/eval-types.md §1](evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)) and the items judged at review. Today only the commit and push hooks run checks (LC-06 client terms, LC-07 gitleaks, LC-23 the Vault project boundary), plus `tools/doc-audit/check.mjs` for documents, which the Core pre-commit runs on the staged ones ([rules/index.md](../../rules/index.md)); everything else is reference or a *candidate*, promoted only on evidence.
+> Load this when you need a standard and want to open only its entry file. Standards are change class C0: canonical, owner-approved, referenced by everything else and never restated. Each one opens with "v0 — target checks": the checks `eos lint` will run once it is built (rows of [evaluation/eval-types.md §1](evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)) and the items judged at review. Which checks run today is stated once, in [rules/index.md](../../rules/index.md); everything else is reference or a *candidate*, promoted only on evidence.
 
 | Standard | Load when you… |
 |---|---|

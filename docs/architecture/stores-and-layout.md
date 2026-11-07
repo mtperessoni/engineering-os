@@ -2,6 +2,10 @@
 
 > Load this when you need to know where a file lives, who may edit it, whether it is canonical, and how it participates in loading. For *what type* something is, see [taxonomy.md](taxonomy.md) first.
 
+## Contents
+
+[Decision: three stores](#decision-three-stores-split-by-owner-and-sharing-boundary) · [Vault remote and the project boundary](#vault-remote-and-the-project-boundary) · [Publishing Core](#publishing-core) · [Core layout](#core-layout) · [Vault layout](#vault-layout) · [The `eos` CLI](#the-eos-cli--the-one-command-list) · [Project repo contract](#project-repo-contract) · [Per-path responsibility table](#per-path-responsibility-table)
+
 ## Decision: three stores, split by owner and sharing boundary
 
 The brief's hypothesis (Engineering OS / Second Brain / Projects) is kept, but the split is by **owner and sharing boundary**, not by topic ([P2](principles.md#p2--one-owner-one-source)):

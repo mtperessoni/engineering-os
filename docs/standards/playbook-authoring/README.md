@@ -4,17 +4,22 @@
 
 ## v0 — target checks
 
-What `eos lint` will check once it is built, through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)); until then they are checked at review. Today the commit hook runs the LC-06 part of item 2 and, through `tools/doc-audit/check.mjs` on staged files, the link part of item 1 ([rules/index.md](../../../rules/index.md)):
+What `eos lint` will check once it is built, through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)); until then each is checked at review, except the rows that [rules/index.md](../../../rules/index.md) lists as running today:
 1. `Load:` targets and links resolve; references one level deep (LC-05).
 2. No project facts or confidential terms in a Core playbook (LC-06).
 3. No near-duplicate paragraph or restated rule (LC-08).
-4. The profile's L1 cap fails; other sizes warn (LC-03, LC-04).
+4. The profile's L1 cap fails; the token budgets of [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets) for the core and the S0 load warn (LC-03, LC-04).
 
 *Candidate* until a slice builds the check (LC-11..LC-15), each described in words in [definition-of-done.md](definition-of-done.md): trigger-only description, capability names, standard start and finish, report slots, closed graph, typed gates, declared dependencies, declared loops.
 
 Judged at review: an outcome objective; every applicable rule binding has its element ([§3 of the DoD file](definition-of-done.md#3-owner-rule-map)); claims worded by their evidence status.
 
-A v0 playbook may be one `SKILL.md` with its steps inline, and targets two human gates on the happy path, go-ahead and ship ([gates-and-evidence.md GP-06](gates-and-evidence.md#4-where-to-place-gates)). Phase files and every other check are reference or *candidate*, promoted into v0 only on evidence (an origin failure or an eval).
+A v0 playbook may be one `SKILL.md` with its steps inline while the core stays within its token budget, and targets two human gates on the happy path, go-ahead and ship ([gates-and-evidence.md GP-06](gates-and-evidence.md#4-where-to-place-gates)). Every other check is reference or *candidate*, promoted into v0 only on evidence (an origin failure or an eval).
+
+**When the core outgrows its budget** (LC-03 warns on the body or on the S0 load), split it, in this order, before adding anything else:
+1. A phase's steps move to `phases/<nn>-<name>.md`, loaded when the phase starts. The core keeps the objective, scope, inputs, the phase table with each exit gate, exceptions, DoD and the Start and Finish steps.
+2. Detail only some runs need (a host, a route, an example) moves to `references/`, linked from the step that needs it with its condition (BP-09).
+3. A shared file every run reads at S0 counts toward the S0 load. Split it the same way: a core every run needs, and parts read on their trigger.
 
 ## 1. Definition
 

@@ -3,12 +3,12 @@
 > Load this when you decide whether a skill should exist, or when you add, review or version one. How to word a good skill is not taught here, because models know it. Its review checklist, which maps Anthropic's authoring guide to our checks, is [best-practices.md](best-practices.md). This file holds only what is ours: the gate, where a skill lives, the keys lint checks, and versioning. Change class C0 ([governance.md](../../architecture/governance.md)).
 
 ## v0 — target checks
-`eos lint` will check these through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)) once it is built; until then they are checked at review. Today the commit hook runs the LC-06 part of item 4 and, through `tools/doc-audit/check.mjs` on staged files, the spec limits of item 2 and the checklist's mechanical rows LC-24..LC-27 ([rules/index.md](../../../rules/index.md)). Each is a failure unless the row says it warns.
+`eos lint` will check these through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)) once it is built; a row that does not run today, as listed in [rules/index.md](../../../rules/index.md), is checked at review. Each is a failure unless the row says it warns.
 1. Frontmatter, name and `eos-*` keys (LC-01).
 2. Description length (LC-02).
 3. References one level deep; every link and `Load:` target resolves (LC-05).
 4. No near-duplicate of a canonical file (LC-08); no project fact or confidential term in a Core skill (LC-06).
-5. Sizes: spec limits and the profile's L1 cap fail, and every other size warns (LC-03, LC-04).
+5. Sizes: the profile's L1 cap fails; the budgets of [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets), in tokens, warn (LC-03, LC-04).
 
 *Candidate* checks (LC-11..LC-16) are described in their rows. One item is judged at review, the gate below.
 
