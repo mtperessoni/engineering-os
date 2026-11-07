@@ -38,6 +38,25 @@ function get(p, { host = `127.0.0.1:${port}`, method = 'GET', firstChunk = false
   });
 }
 
+test('session audit and task tokens: from the transcript on request; a session without one says so', T, async () => {
+  assert.equal((await get('/api/audit?id=aaaaaaaa-1')).status, 404, 'no transcript yet');
+  assert.match((await get('/api/audit?id=aaaaaaaa-1')).body, /transcript/);
+  const msg = (id, min, cw) => JSON.stringify({ type: 'assistant', timestamp: new Date(Date.parse('2026-11-07T12:00:00Z') + min * 60000).toISOString(), message: { id, usage: { input_tokens: 1, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: cw }, content: [] } });
+  write({ 'projects/C--work-fe/aaaaaaaa-1.jsonl': [msg('m1', 1, 100), msg('m2', 2, 50)].join('\n') });
+  await new Promise((r) => setTimeout(r, 2100)); // the index looks again for a missing id after 2 s
+  const a = await get('/api/audit?id=aaaaaaaa-1');
+  assert.equal(a.status, 200);
+  assert.equal(JSON.parse(a.body).totals.new, 2 * 11 + 150);
+  assert.equal((await get('/api/audit?id=nope')).status, 404);
+  const t = await get('/api/task-tokens?project=a&subject=ABC-1');
+  assert.equal(t.status, 200);
+  const tt = JSON.parse(t.body);
+  assert.deepEqual(tt.sessions.map((s) => s.id), ['aaaaaaaa-1']);
+  assert.ok(Array.isArray(tt.phases));
+  assert.ok(!t.body.includes('SECRET-CMD'));
+  assert.equal((await get('/api/task-tokens?project=a&subject=NOPE')).status, 404);
+});
+
 test('serves the page with a self-only content policy', T, async () => {
   const r = await get('/');
   assert.equal(r.status, 200);
