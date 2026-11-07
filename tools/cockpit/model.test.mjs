@@ -240,6 +240,34 @@ test('context: an idle session says what it asks: the open question, and its las
   assert.deepEqual(s.sessions.find((x) => x.id === liveId).asking, []);
 });
 
+test('tokens: a digest with the G1 split (tokens_by + tokens_agents_by) is read as their sum, through the run log YAML', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'projects/a/tickets/ABC-11/logs/2026-11-07-11111111.yaml': toYaml({ v: 2, session: '11111111-x', project: 'a', subject: 'ABC-11', started: iso(30), ended: iso(20), tokens: 110, tokens_agents: 22,
+      tokens_by: { in: 10, out: 20, cache_read: 70, cache_write: 10 }, tokens_agents_by: { in: 1, out: 2, cache_read: 18, cache_write: 1 },
+      agents: [{ type: 'Explore', desc: 'x', result: 'ok', tokens: 22, tokens_by: { in: 1, out: 2, cache_read: 18, cache_write: 1 } }] }, { header: ['fixture'] }),
+  });
+  const s = buildSnapshot(opts).sessions.find((x) => x.id === '11111111-x');
+  assert.deepEqual(s.tokens_by, { in: 11, out: 22, cache_read: 88, cache_write: 11, source: 'digest' });
+  assert.equal(s.tokens_new, 44);
+});
+
+test('waiting run under plan 012: `sheet` is a kind whose file is sheets/<kind>.md; an exception stop has no file', T, () => {
+  const { vault, opts } = fixture();
+  const run = (sub, sheet) => ({
+    [`projects/a/tickets/${sub}/runs/bug-resolution-r1/state.yaml`]: state({ subject: sub, status: 'waiting-human', open: 'item 1 needs the tenant' }),
+    [`projects/a/tickets/${sub}/runs/bug-resolution-r1/ledger.jsonl`]: ledger([{ ts: iso(40), kind: 'gate', id: 'G2', result: 'waiting', evidence: 'x', sheet }]),
+  });
+  write(vault, { ...run('ABC-21', 'go-ahead'), ...run('ABC-22', 'X-INFO'), 'projects/a/tickets/ABC-21/runs/bug-resolution-r1/sheets/go-ahead.md': '# Go-ahead: ABC-21 thing\n\nChoices\n1. Goal. A) go\n' });
+  const s = buildSnapshot(opts);
+  const w = (sub) => s.runs.find((r) => r.subject === sub).waiting;
+  assert.equal(w('ABC-21').sheet_file, 'sheets/go-ahead.md');
+  assert.deepEqual(w('ABC-21').items, ['1. Goal. A) go']);
+  assert.equal(w('ABC-22').sheet, 'X-INFO');
+  assert.equal(w('ABC-22').sheet_file, null, 'an exception stop asks in handoff.open, not in a file');
+  assert.deepEqual(w('ABC-22').open, ['item 1 needs the tenant']);
+});
+
 test('usageOf: only writes into a run folder count as working on it; reads do not', T, () => {
   const call = (name, input) => JSON.stringify({ type: 'assistant', message: { id: name, content: [{ type: 'tool_use', id: `t-${name}`, name, input }] } });
   const P = 'C:\\v\\projects\\a\\tickets\\T-1\\runs\\bug-resolution-r1';

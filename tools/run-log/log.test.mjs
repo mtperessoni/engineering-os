@@ -246,6 +246,14 @@ test('digest: each agent carries model, times, tokens, turns and tool calls; a r
   assert.ok(!d.flags.includes('agent_error'), 'a recovered agent is not an agent error');
   assert.equal(d.tokens_agents, 3200 + 10 + 2);
   assert.deepEqual([d.turns, d.tool_calls, d.peak_context], [1, 1, 10]);
+  // Plan 010 gap G1: each total split by kind, the main session apart from its agents, each message id once.
+  assert.deepEqual(review.tokens_by, { in: 150, out: 50, cache_read: 3000, cache_write: 0 });
+  assert.deepEqual(plan.tokens_by, { in: 7, out: 3, cache_read: 0, cache_write: 0 });
+  assert.deepEqual(d.tokens_by, { in: 10, out: 5, cache_read: 0, cache_write: 0 });
+  assert.deepEqual(d.tokens_agents_by, { in: 158, out: 54, cache_read: 3000, cache_write: 0 });
+  const sum = (b) => b.in + b.out + b.cache_read + b.cache_write;
+  assert.equal(sum(d.tokens_by), d.tokens, 'the split adds up to the total');
+  assert.equal(sum(d.tokens_agents_by), d.tokens_agents);
 });
 
 test('review M2: a failed agent with no model turn after the failure stays an error', T, () => {
