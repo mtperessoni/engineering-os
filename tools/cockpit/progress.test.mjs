@@ -1,0 +1,228 @@
+// Tests for tools/cockpit/progress.mjs (plan 013 slice 1). Pure functions over snapshot records: no files, no network.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PROGRESS, MILESTONES, taskOutcome, taskActivity, taskState, runMilestones, sessionMilestones, taskMilestones, sessionStory, noteOf, aliasOf, alertLifecycle } from './progress.mjs';
+
+const T = { timeout: 5000 };
+const NOW = Date.parse('2026-11-07T15:00:00Z');
+const iso = (minAgo) => new Date(NOW - minAgo * 60000).toISOString();
+const DAY = 24 * 60;
+
+/** A session record as model.mjs builds it, with the fields progress reads. */
+function ses(o = {}) {
+  return {
+    id: o.id ?? `s-${Math.random().toString(16).slice(2, 10)}`, name: null, title: o.title ?? null,
+    live: Boolean(o.live), status: o.status ?? (o.live ? 'busy' : 'ended'), status_since: o.status_since ?? null,
+    project: 'a', subject: o.subject ?? 'ABC-1', relation: o.relation ?? 'worked',
+    started: o.started ?? iso(120), ended: o.live ? null : (o.ended ?? iso(60)), last: o.last ?? iso(60),
+    active_min: 30, checks: o.checks ?? [], commits: o.commits ?? [], pushes: o.pushes ?? 0, prs: o.prs ?? 0,
+    skills: o.skills ?? [], agents: o.agents ?? [], tracker: o.tracker ?? {},
+  };
+}
+const run = (o = {}) => ({ id: 'a/ABC-1/r1', playbook: 'bug-resolution', status: 'active', started: iso(300), updated: iso(30), legacy: false, waiting: null, events: [], ...o });
+const check = (minAgo, exit, kind = 'test') => ({ kind, ts: iso(minAgo), exit });
+const commit = (minAgo, subject) => ({ sha: `c${minAgo}`, ts: iso(minAgo), ...(subject ? { subject } : {}) });
+
+// --- outcome ----------------------------------------------------------------------------------------------------------
+
+test('outcome: the latest closed run is confirmed and wins over notes and sessions', T, () => {
+  const o = taskOutcome({ runs: [run({ status: 'done', updated: iso(10) })], notes: [{ ts: iso(20), result: 'fail' }], sessions: [ses()], now: NOW });
+  assert.deepEqual([o.value, o.confidence, o.from, o.closed, o.success], ['done', 'confirmed', 'run', true, true]);
+});
+
+test('outcome: a run note decides without a closed run; ok is done, fail is failed, abandoned is kept', T, () => {
+  const by = (result) => taskOutcome({ runs: [], notes: [{ ts: iso(20), result }], sessions: [ses({ started: iso(100), last: iso(30) })], now: NOW });
+  assert.deepEqual([by('ok').value, by('ok').from, by('ok').confidence], ['done', 'note', 'confirmed']);
+  assert.equal(by('fail').value, 'failed');
+  assert.equal(by('fail').success, false);
+  assert.equal(by('fail').closed, true);
+  assert.equal(by('partial').value, 'partial');
+  assert.equal(by('partial').success, false);
+  assert.equal(by('abandoned').value, 'abandoned');
+});
+
+test('outcome: the tracker status category done closes a task that has no run or note', T, () => {
+  const o = taskOutcome({ runs: [], notes: [], tracker: { status: 'Closed', category: 'done' }, sessions: [ses()], now: NOW });
+  assert.deepEqual([o.value, o.from, o.confidence], ['done', 'tracker', 'confirmed']);
+  const open = taskOutcome({ runs: [], notes: [], tracker: { status: 'In Progress', category: 'indeterminate' }, sessions: [ses({ last: iso(10) })], now: NOW });
+  assert.equal(open.from, 'sessions');
+});
+
+test('outcome from sessions is probable: delivered with a commit or PR, no_result after 24 h, open while live', T, () => {
+  assert.deepEqual(Object.values(pick(taskOutcome({ runs: [], notes: [], sessions: [ses({ commits: [commit(70)] })], now: NOW }))), ['delivered', 'probable', true, true]);
+  assert.equal(taskOutcome({ runs: [], notes: [], sessions: [ses({ prs: 1 })], now: NOW }).value, 'delivered');
+  assert.equal(taskOutcome({ runs: [], notes: [], sessions: [ses({ last: iso(25 * 60), started: iso(26 * 60) })], now: NOW }).value, 'no_result');
+  assert.equal(taskOutcome({ runs: [], notes: [], sessions: [ses({ last: iso(60) })], now: NOW }).value, 'open');
+  assert.equal(taskOutcome({ runs: [], notes: [], sessions: [ses({ live: true, commits: [commit(5)] })], now: NOW }).value, 'open');
+});
+const pick = (o) => ({ value: o.value, confidence: o.confidence, closed: o.closed, success: o.success });
+
+test('outcome: an open run stays open even with commits in its sessions', T, () => {
+  const o = taskOutcome({ runs: [run({ status: 'active' })], notes: [], sessions: [ses({ commits: [commit(70)] })], now: NOW });
+  assert.deepEqual([o.value, o.from, o.closed], ['open', 'run', false]);
+});
+
+test('outcome: a session that worked on the task after its outcome reopens it, keeping the earlier one', T, () => {
+  const o = taskOutcome({ runs: [], notes: [{ ts: iso(300), result: 'ok' }], sessions: [ses({ started: iso(400), last: iso(310) }), ses({ started: iso(100), last: iso(50) })], now: NOW });
+  assert.equal(o.value, 'open');
+  assert.equal(o.previous.value, 'done');
+  assert.equal(o.reopened, true);
+});
+
+test('outcome: a session that only mentioned the task neither reopens nor delivers it', T, () => {
+  const o = taskOutcome({ runs: [], notes: [{ ts: iso(300), result: 'ok' }], sessions: [ses({ started: iso(100), relation: 'mentioned', commits: [commit(90)] })], now: NOW });
+  assert.equal(o.value, 'done');
+});
+
+// --- activity and board -----------------------------------------------------------------------------------------------
+
+test('activity: running beats waiting beats quiet; an old idle session is dormant, not waiting', T, () => {
+  assert.equal(taskActivity({ sessions: [ses({ live: true, status: 'busy' }), ses({ live: true, status: 'idle', status_since: iso(40) })], runs: [], now: NOW }).value, 'running');
+  assert.equal(taskActivity({ sessions: [ses({ live: true, status: 'idle', status_since: iso(40) })], runs: [], now: NOW }).value, 'waiting');
+  assert.equal(taskActivity({ sessions: [ses({ live: true, status: 'idle', status_since: iso(13 * 60) })], runs: [], now: NOW }).value, 'quiet');
+  assert.equal(taskActivity({ sessions: [], runs: [run({ status: 'waiting-human', waiting: { gate: 'G2' } })], now: NOW }).value, 'waiting');
+  assert.equal(taskActivity({ sessions: [ses()], runs: [], now: NOW }).value, 'quiet');
+});
+
+test('board column: running, needs you, stalled, finished, and history after the horizon whatever the outcome', T, () => {
+  const col = (o) => taskState({ runs: [], notes: [], sessions: [], now: NOW, ...o }).column;
+  assert.equal(col({ sessions: [ses({ live: true })] }), 'running');
+  assert.equal(col({ sessions: [ses({ live: true, status: 'idle', status_since: iso(40) })] }), 'waiting');
+  assert.equal(col({ sessions: [ses({ last: iso(2 * DAY), started: iso(2 * DAY + 60) })] }), 'stalled');
+  assert.equal(col({ sessions: [ses({ commits: [commit(70)] })] }), 'finished');
+  assert.equal(col({ sessions: [ses({ last: iso(20 * DAY), started: iso(20 * DAY + 60) })] }), 'history');
+  assert.equal(col({ sessions: [ses({ last: iso(20 * DAY), started: iso(20 * DAY + 60), commits: [commit(20 * DAY + 10)] })] }), 'history');
+  assert.equal(PROGRESS.horizonDays, 14);
+});
+
+test('alias: a branch or PR subject naming a ticket that is a subject joins it; anything else keeps its own key', T, () => {
+  const tickets = new Set(['XYZ-5423', 'ABC-1']);
+  assert.equal(aliasOf('WIP-fix-xyz-5423-side-panel', tickets), 'XYZ-5423');
+  assert.equal(aliasOf('pr-webapp-5879', tickets), null);
+  assert.equal(aliasOf('WIP-feature-x', tickets), null);
+  assert.equal(aliasOf('XYZ-5423', tickets), null); // a ticket is never an alias
+  assert.equal(aliasOf('plan-013', tickets), null);
+});
+
+// --- milestones -------------------------------------------------------------------------------------------------------
+
+test('vocabulary: milestones are ordered and each has a plain label', T, () => {
+  const keys = MILESTONES.map((m) => m.key);
+  assert.deepEqual(keys.slice(0, 11), ['started', 'understood', 'reproduced', 'diagnosed', 'planned', 'approved', 'implemented', 'verified', 'reviewed', 'shipped', 'closed']);
+  assert.ok(MILESTONES.every((m) => m.label && m.done));
+});
+
+test('run milestones: gates map through the playbook, a waiting go-ahead is the plan, explicit fields win', T, () => {
+  const r = run({ events: [
+    { ts: iso(290), kind: 'gate', id: 'G1', result: 'pass', evidence: 'E-G1' },
+    { ts: iso(250), kind: 'gate', id: 'G2', result: 'waiting', evidence: 'E-S15', sheet: 'go-ahead' },
+    { ts: iso(200), kind: 'gate', id: 'G2', result: 'pass', evidence: 'E-G2' },
+    { ts: iso(150), kind: 'side_effect', action: 'commit', target: 'abc', host_id: 'x' },
+    { ts: iso(120), kind: 'review', round: 1, critical: 0, high: 0, medium: 1, low: 0, result: 'pass' },
+    { ts: iso(100), kind: 'gate', id: 'G4', result: 'pass', evidence: 'E-G4' },
+    { ts: iso(90), kind: 'step', step: 'S13', result: 'ok', milestone: 'diagnosed', summary: 'Null customer id from the profile API' },
+    { ts: iso(80), kind: 'gate', id: 'G9', result: 'fail', evidence: 'x' },
+  ] });
+  const ms = runMilestones(r);
+  assert.deepEqual(ms.map((m) => m.key), ['reproduced', 'planned', 'approved', 'implemented', 'reviewed', 'verified', 'diagnosed']);
+  assert.ok(ms.every((m) => m.source === 'recorded' && m.run === r.id));
+  assert.equal(ms.find((m) => m.key === 'diagnosed').text, 'Null customer id from the profile API');
+});
+
+test('run milestones: a closed run adds closed with its status', T, () => {
+  const ms = runMilestones(run({ status: 'partial', updated: iso(5), events: [] }));
+  assert.deepEqual(ms.map((m) => [m.key, m.ts]), [['closed', iso(5)]]);
+  assert.match(ms[0].text, /partly/i);
+});
+
+test('session milestones: start, red before the change, commits, green after, review, push and PR, inferred', T, () => {
+  const s = ses({ id: 's1', started: iso(200), last: iso(20),
+    checks: [check(180, 1), check(150, 1), check(100, 0), check(90, 0, 'lint')],
+    commits: [commit(120, 'Fix locale in RA breakdown'), commit(110)], pushes: 1, prs: 1,
+    skills: [{ name: 'review-pr', result: 'ok' }, { name: 'write-tests', result: 'error' }],
+    tracker: { 'ABC-1': { title: 'x' } } });
+  const ms = sessionMilestones(s, 'ABC-1', { bug: true });
+  assert.deepEqual(ms.map((m) => m.key), ['started', 'reproduced', 'implemented', 'verified', 'reviewed', 'shipped']);
+  assert.ok(ms.every((m) => m.source === 'inferred' && m.session === 's1'));
+  assert.match(ms.find((m) => m.key === 'started').text, /tracker/i);
+  assert.match(ms.find((m) => m.key === 'implemented').text, /2 commits.*Fix locale/);
+  assert.equal(ms.find((m) => m.key === 'reviewed').text, 'Pull request reviewed');
+  assert.match(ms.find((m) => m.key === 'shipped').text, /PR/);
+  // Not a bug: a red check before the commit is test-first, not a reproduction; the commit line says it.
+  const feat = sessionMilestones(s, 'ABC-1');
+  assert.ok(!feat.some((m) => m.key === 'reproduced'));
+  assert.match(feat.find((m) => m.key === 'implemented').text, /after a failing check/);
+});
+
+test('session milestones: no red before a commit is no reproduction; a red last check is a regression', T, () => {
+  const ms = sessionMilestones(ses({ checks: [check(100, 0), check(30, 1)], commits: [commit(90)] }), 'ABC-1');
+  assert.ok(!ms.some((m) => m.key === 'reproduced'));
+  assert.ok(!ms.some((m) => m.key === 'verified'));
+  assert.equal(ms.at(-1).key, 'regressed');
+});
+
+test('session milestones: a session that only mentioned the task yields nothing', T, () => {
+  assert.deepEqual(sessionMilestones(ses({ relation: 'mentioned', commits: [commit(10)] }), 'ABC-1'), []);
+});
+
+test('task milestones: merged in time order, the stepper marks the reached stages and the furthest one', T, () => {
+  const t = taskMilestones({
+    runs: [run({ events: [{ ts: iso(250), kind: 'gate', id: 'G2', result: 'pass', evidence: 'E-G2' }] })],
+    sessions: [ses({ id: 's1', started: iso(300), last: iso(200), commits: [commit(210)] })],
+    outcome: { value: 'open', closed: false }, subject: 'ABC-1',
+  });
+  assert.deepEqual(t.events.map((m) => m.key), ['started', 'approved', 'implemented']);
+  const reached = t.stepper.filter((x) => x.reached).map((x) => x.key);
+  assert.deepEqual(reached, ['started', 'approved', 'implemented']);
+  assert.equal(t.current, 'implemented');
+  assert.equal(t.stepper.at(-1).key, 'closed');
+  assert.equal(t.stepper.at(-1).reached, false);
+});
+
+// --- story --------------------------------------------------------------------------------------------------------------
+
+test('note of a session: the note written while it ran or within 10 minutes of its end', T, () => {
+  const notes = [{ ts: iso(500), result: 'ok' }, { ts: iso(55), result: 'partial', title: 'Locale fix', did: 'Fixed the date format' }];
+  assert.equal(noteOf(ses({ started: iso(120), ended: iso(60) }), notes).result, 'partial');
+  assert.equal(noteOf(ses({ started: iso(30), ended: iso(10) }), notes), null);
+});
+
+test('story: the note title and did win; else the first commit subject; else a phrase of its milestones; the title last', T, () => {
+  const ms = (keys) => keys.map((key) => ({ key }));
+  const a = sessionStory(ses({ title: 'Engineering OS slice' }), { note: { title: 'Locale fix', did: 'Fixed the date format' }, milestones: ms(['implemented']) });
+  assert.deepEqual([a.headline, a.body, a.from], ['Locale fix', 'Fixed the date format', 'note']);
+  const b = sessionStory(ses({ commits: [commit(90, 'Fix locale in RA breakdown')] }), { milestones: ms(['implemented']) });
+  assert.deepEqual([b.headline, b.from], ['Fix locale in RA breakdown', 'commit']);
+  const c = sessionStory(ses({ title: 'webapp pull request 5879' }), { milestones: ms(['started', 'reproduced', 'implemented', 'verified']) });
+  assert.equal(c.headline, 'Reproduced, implemented and retested');
+  assert.equal(c.from, 'milestones');
+  const d = sessionStory(ses({ title: 'webapp pull request 5879' }), { milestones: ms(['started']) });
+  assert.deepEqual([d.headline, d.from], ['webapp pull request 5879', 'title']);
+  const e = sessionStory(ses({ title: null }), { milestones: [] });
+  assert.deepEqual([e.headline, e.from], ['Investigation only (no edits)', 'facts']);
+  const f = sessionStory({ ...ses({ title: null }), edits: 4 }, { milestones: [] });
+  assert.equal(f.headline, '4 edits, nothing committed');
+  const g = sessionStory(ses({ title: null, skills: [{ name: 'review-pr', result: 'ok' }, { name: 'review-pr', result: 'ok' }] }), { milestones: [] });
+  assert.equal(g.headline, 'Ran review-pr');
+});
+
+// --- alerts -------------------------------------------------------------------------------------------------------------
+
+test('alerts: quality ones leave the list, resource ones stay, a closed task or a later green check resolves the rest', T, () => {
+  const alerts = [
+    { id: 'ALR-FRICTION', severity: 'low', project: 'a', subject: 'ABC-1', session: 's1', since: iso(100) },
+    { id: 'ALR-WORKTREE', severity: 'medium', project: 'a', subject: 'ABC-2', since: iso(5 * DAY) },
+    { id: 'ALR-RED', severity: 'high', project: 'a', subject: 'ABC-1', session: 's1', since: iso(100) },
+    { id: 'ALR-RED', severity: 'high', project: 'a', subject: 'ABC-3', session: 's3', since: iso(100) },
+    { id: 'ALR-AGENT', severity: 'high', project: 'a', subject: 'ABC-2', session: 's2', since: iso(100) },
+  ];
+  const tasks = new Map([
+    ['a/ABC-1', { sessions: [ses({ id: 's1', started: iso(200), last: iso(100) }), ses({ id: 's4', started: iso(80), last: iso(40), checks: [check(50, 0)] })], outcome: { closed: false } }],
+    ['a/ABC-2', { sessions: [ses({ id: 's2' })], outcome: { closed: true, since: iso(50) } }],
+    ['a/ABC-3', { sessions: [ses({ id: 's3' })], outcome: { closed: false } }],
+  ]);
+  const r = alertLifecycle(alerts, tasks);
+  assert.deepEqual(r.alerts.map((a) => `${a.id} ${a.subject}`), ['ALR-WORKTREE ABC-2', 'ALR-RED ABC-3']);
+  assert.deepEqual(r.quality.map((a) => a.id), ['ALR-FRICTION']);
+  assert.deepEqual(r.resolved.map((a) => [a.id, a.subject, a.resolved_by]), [['ALR-RED', 'ABC-1', 'a later green check'], ['ALR-AGENT', 'ABC-2', 'the task closed']]);
+});
