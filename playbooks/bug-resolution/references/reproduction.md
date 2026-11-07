@@ -36,7 +36,7 @@ Force the failure at the boundary the defect sits behind, with what the reposito
 | Server side | the repository's own fault switch (an env flag the app reads, a fake of the downstream in its integration tests), or a scripted call that triggers the failing path |
 | Only a deployed API is reachable | a scripted call with the identity from an env var; no data writes unless the environment map allows them |
 
-The record states the forced condition ("given `GET /loans` answers 500"). The reproduction is `confirmed` for "given that condition, the symptom shows"; that the real system produces the condition stays `probable` until a capture of this run shows it.
+The record states the forced condition ("given `GET /loans` answers 500"). The reproduction is `confirmed` for "given that condition, the symptom shows"; that the real system produces the condition stays `probable` until a capture of this run shows it. An input copied from the ticket's own capture of the suspected cause makes the reproduction circular for the attribution (`diagnosis.md` §3).
 
 ### 3a. Where a test that is not e2e lives
 

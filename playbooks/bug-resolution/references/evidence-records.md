@@ -8,7 +8,7 @@ Read when: step 10 writes `evidence/G1.md`; again at step 17 (§3) and step 20 (
 # G1 {ticket key or slug}
 - Method: {e2e | e2e with interception | forced API failure | scripted call | resolver test | render diff}; earlier methods not run: {method: why | none}
 - Test: evidence/repro/{file}; in the tree at {repro dir}/{file} | beside the code at {path}, untracked, because `repro` is e2e-only (`reproduction.md` §3a); command as bound: {command}; output with test names: evidence/repro/{output file}
-- Forced condition: {none | what was forced, at which boundary}
+- Forced condition: {none | what was forced, at which boundary; input from {a capture of this run | the ticket's own capture of the suspected cause: circular for the attribution, which stays probable until an independent check (`diagnosis.md` §3)}}
 - Steps: {numbered, as the test runs them}
 - Environment: {local stack at the base | entry of environment.md | default}, probe {pass at HH:MM | not run: why}
 - Build: {base SHA or deployed version}
@@ -54,8 +54,8 @@ Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: G4 fail
 | Related tests | {command} | {pass/fail counts} | {file} | {all failures in baseline | new: IDs} |
 | Lint, type check, build | {command} | {result} | {file} | {...} |
 | e2e of touched flows | {command; specs} | {result} | {file} | {...} |
-| Full suite | {command} | {counts} | {file} | {...} |
+| Full suite | {the baseline's recorded command, unchanged} | {counts} | {file} | {...} |
 | AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
 ```
 
-A check that did not run says `not run: <reason>` in Result and is listed on the ship sheet; G4 passes only when nothing is red and every `not run` is a default the sheet shows.
+A check that did not run says `not run: <reason>` in Result and is listed on the ship sheet; G4 passes only when nothing is red and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`.

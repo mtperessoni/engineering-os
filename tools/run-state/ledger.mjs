@@ -4,7 +4,7 @@
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
 //                                                                  no passing gate cites a run file that does not exist
-//                                                                  or is empty, or an evidence id no evidence line has
+//                                                                  or is empty, or an evidence id no evidence or gate line has
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
 import fs from 'node:fs';
@@ -45,7 +45,7 @@ export const TARGET_KEYS = [
 export const EVIDENCE_KINDS = ['reproduction', 'check', 'read', 'capture', 'measurement', 'review'];
 
 export const STATE_KEYS =['playbook', 'subject', 'run', 'previous', 'status', 'next', 'started', 'elapsed_min', 'stop_at_min', 'route', 'repos', 'handoff'];
-export const STATUS = ['active', 'waiting-human', 'blocked', 'done', 'partial', 'abandoned'];
+export const STATUS = ['active', 'waiting-human', 'waiting-review', 'blocked', 'done', 'partial', 'abandoned'];
 export const CLOSED = ['done', 'partial', 'abandoned']; // re-entry starts a new run after any of these (run contract §4)
 const REPO_KEYS = ['base', 'anchor', 'worktree'];
 
@@ -115,14 +115,16 @@ function runFileOf(raw) {
 }
 
 // Evidence ids a gate cites (plan 004 §7, iteration 4): each needs an evidence line of that id, or of an id in its
-// family (E-P1.9 is met by E-P1.9-1). The gate's own record id (E-<gate id>) is the gate line itself. File names
-// (E-S2.1.md) are not ids.
+// family (E-P1.9 is met by E-P1.9-1), or a gate line it names: E-<gate id> is that gate's own line and a valid citation
+// anywhere (plan 004 §8). A range E-X..E-Y is met when both ends are. File names (E-S2.1.md) are not ids.
 function citedEvidenceIds(text) {
   const out = [];
   for (const raw of String(text).split(/[\s,;()]+/)) {
-    const tok = raw.replace(/^[`'"[]+|[`'"\].:]+$/g, '');
-    if (!/^E-[A-Za-z0-9][A-Za-z0-9.-]*$/.test(tok) || /\.[a-z]{2,5}$/.test(tok)) continue;
-    out.push(tok.replace(/[.-]+$/, ''));
+    for (const part of raw.split(/\.\.(?=E-)/)) {
+      const tok = part.replace(/^[`'"[]+|[`'"\].:]+$/g, '');
+      if (!/^E-[A-Za-z0-9][A-Za-z0-9.-]*$/.test(tok) || /\.[a-z]{2,5}$/.test(tok)) continue;
+      out.push(tok.replace(/[.-]+$/, ''));
+    }
   }
   return out;
 }
@@ -132,6 +134,7 @@ function gateHonestyErrors(run, entries) {
   const newest = new Map();
   for (const e of entries) if (e.kind === 'gate') newest.set(e.id, e); // a later fail or corrected pass supersedes
   const ids = entries.filter((e) => e.kind === 'evidence' && typeof e.id === 'string').map((e) => e.id);
+  const gates = new Set(entries.filter((e) => e.kind === 'gate' && typeof e.id === 'string').map((e) => `E-${e.id}`));
   for (const e of newest.values()) {
     if (e.result !== 'pass' || typeof e.evidence !== 'string') continue;
     for (const f of citedRunFiles(e.evidence)) {
@@ -140,8 +143,8 @@ function gateHonestyErrors(run, entries) {
       else if (fs.statSync(p).isFile() && fs.statSync(p).size === 0) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which is empty; write its content or record the gate as fail`);
     }
     for (const id of citedEvidenceIds(e.evidence)) {
-      if (id === `E-${e.id}` || ids.some((x) => x === id || x.startsWith(id + '-'))) continue;
-      errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing evidence id ${id}, which no evidence line has; append it or record the gate as fail`);
+      if (gates.has(id) || ids.some((x) => x === id || x.startsWith(id + '-'))) continue;
+      errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing evidence id ${id}, which no evidence line or gate line has; append it or record the gate as fail`);
     }
   }
   return errs;

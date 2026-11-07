@@ -1,10 +1,12 @@
 # Go-ahead: {ticket key or slug} {one-line title}
 
 Facts (no answer needed)
-{Each {label} is "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7, with an ID a step of this run wrote. Every line below ends with one, "none" included; a line whose facts rest on different records gets one label per fact.}
+{Each {label} is "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7, with an ID a step of this run wrote. Every line below ends with one, "none" included, and so does every answer echo or note later written under this sheet that states a fact ("approved-files.txt written"); a line whose facts rest on different records gets one label per fact.}
 - Reproduction: {method}, evidence/repro/{file}, red {k}/{N} at {sha12}: expected {value}, actual {value}{; forced condition: what} ({label}, E-G1). {Static path: not run or not reproduced, G-REPRO answer B; every cause below stays probable until the regression test fails as predicted.}
-- Diagnosis: {root cause} ({label}, E-S13-n), confidence {low | medium | high}. Refuted: {candidate (evidence ID), ...}. Attribution: {pre-existing | introduced: {commit or change}}, {layer}, {repository} ({label}, E-S14).
-- Ticket claims checked: {claim: holds | wrong (label, evidence ID) | none}.
+- Diagnosis: {root cause}, confidence {low | medium | high} ({label}, E-S13-n).
+  - Refuted: {candidate ({label}, {evidence ID})}; {next candidate ({label}, {evidence ID})}.
+  - Attribution: {pre-existing | introduced: {commit or change}}, {layer}, {repository} ({label}, E-S14). {When the forced input came from the ticket's own capture: "input from the ticket's capture, not an independent check", and the label is probable.}
+- Ticket claims checked: {claim: holds | wrong ({label}, {evidence ID})} | none ({label}, E-S4).
 - Repositories and bases: {repo: pr_base (binding | default) at {sha12}, fetched {age}} ({label}, E-S5).
 - Fix map:
   | Fix | Cause it removes | Recommended option (item 2) | Files | Regression test (promoted path) | Min | Label |
@@ -25,5 +27,8 @@ Choices (answer by number; the recommended answer is marked)
 4. Acceptance criteria, each with its proof method: AC-1 {expected behaviour} · regression N/N ({promoted path}); AC-{n} {ticket criterion} · {method}; AC-r1 {adjacent flow} · {method}. A) as listed B) with changes
 5. {Only when a safety net is touched} Change {safety net} as described: A) yes B) no, fix without it C) stop with the diagnosis
 6. {Only on the security route} The exploit detail stays in the run folder, out of the PR and the ticket. Who else sees it: A) nobody but you B) {the people or channel you name}
+7. {Only when a candidate outside the fix's layer is open (diagnosis.md §3)} Decide {candidate} first: {the discriminating check and what it needs}. A) run it; the run returns to step 13 and reprints this sheet B) fix as below; the cause stays probable, open: {candidate}
 
 Answer like "1A 2A 3A 4A". Item 1 C (or item 0 B) ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
+
+{Written under the sheet after the answer:} Answers (G2): {item: answer as read}; stop_at_min {n} (elapsed {m} at the answer + 1.5 × {estimate}, rounded up); approved-files.txt written with {k} files ({label}, E-G2).

@@ -26,8 +26,9 @@ The owner decides from the sheet alone, so each sheet with outward items carries
 - **Render check**: pass, with its evidence ID.
 - **Blocked items** (`X-DEP`: no route, no EP-pr, no host procedure, no login): each listed with what is missing and its body file, so a blocked item is never mistaken for a missing one.
 - **Tracker**: a ticket-comment item only when a `tracker` is bound; under `kind: none` the sheet says "no tracker bound".
-- **Time**: planned vs spent so far.
-- **Not done**: what the run leaves, and where it goes.
+- **Time**: the go-ahead's estimate vs spent so far, citing the estimate's record and this sheet's own budget record (run-contract §6).
+- **Not done**: what the run leaves, and where it goes, labelled like every fact line; a template never marks it "no fact".
+- **Answer lines**: when the sheet records the owner's answers and what followed them, each line that states a fact is labelled (run-contract §7).
 - **Outside the project** (run-contract §7).
 
 ## 4. Branch-base checks

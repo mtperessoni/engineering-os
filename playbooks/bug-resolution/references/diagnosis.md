@@ -9,7 +9,7 @@ One file, complete on its own: a reader who opens only this file knows what the 
 ```markdown
 # Candidate causes: {ticket key or slug}
 
-Observed (E-G1): {the failing assertion: expected vs actual; the forced condition, if any; what the captured traffic, console or log of the run showed}. Static path: {no | yes, G-REPRO answer B: every cause stays probable}.
+Observed (E-G1): {the failing assertion: expected vs actual; the forced condition, if any, and where its input came from (a capture of this run | the ticket's own capture of the suspected cause: circular, see §3); what the captured traffic, console or log of the run showed}. Static path: {no | yes, G-REPRO answer B: every cause stays probable}.
 
 | ID | Layer and component | Candidate | Explains the observation by | Predicts |
 |---|---|---|---|---|
@@ -23,10 +23,13 @@ Observed (E-G1): {the failing assertion: expected vs actual; the forced conditio
 | H2 | {check} | refuted | E-S13-2 |
 
 ## Outcome
-Survivor: {H1 | layer <layer> (H1, H4 open inside it)}, {confirmed | probable}, because {one line}.
-Refuted: {H2 (E-S13-2), H3 (E-S13-3)}.
-Open inside the survivor: {none | H1 vs H4: the check that separates them, and who can run it}.
+Survivor: {H1 | layer {layer} (H1, H4 open inside it) | layer {layer}, open: {candidate outside it}}, because {one line} ({label}, {evidence ID}).
+Refuted: {H2 ({label}, E-S13-2)}; {H3 ({label}, E-S13-3)}.
+Open inside the survivor: {none | H1 vs H4: the check that separates them, and who can run it} ({label}, {evidence IDs}).
+Open outside the survivor: {none | H2 variant: the check that would refute it, and why it cannot run here} ({label}, {evidence IDs}).
 ```
+
+Every Outcome line ends with its label and evidence ID (contract §7); a candidate's label is the one its `evidence` line records.
 
 A candidate that does not explain the observed actual value is not written down: the red test is the fixed point every candidate must fit. Each candidate also gets one `evidence` ledger line with its final status (`refuted`, `probable` or `confirmed`; `unverified` for one still open inside the survivor).
 
@@ -42,6 +45,8 @@ A candidate that does not explain the observed actual value is not written down:
 
 - **One candidate left**: it is the survivor. `confirmed` only when the red test, or a check of this run, shows its prediction; else `probable`. On the static path it stays `probable` until the step-17 regression test fails for the predicted reason.
 - **Several open candidates in one layer and component, and the check that separates them cannot run here** (it needs another team's service, data or access): the survivor is that layer and component, written as such, with the open candidates listed inside it. Every candidate outside it is refuted with an evidence ID. That is enough for attribution, because the layer decides who fixes it; the separating check goes into the handoff. A pick forced between them sends the other team the wrong way.
+- **A verdict for one layer** needs every candidate outside that layer refuted, each part of it included (a candidate refuted in one variant and open in another is open). When the only check that would refute it cannot run here (it needs a raw response no one can capture now, another team's access), the verdict is `probable, open: <candidate>`, the candidate's `evidence` line stays `unverified`, and the go-ahead or handoff sheet offers that check as a numbered choice. Never write "not the cause" for an open candidate.
+- **A circular reproduction**: when the forced input is copied from the ticket's own capture of the suspected cause, the red test shows how the code reacts to that input, not that the base produces it. Say so in Observed and on the sheet; the attribution that rests on it stays `probable` unless an independent check (a capture of this run, a read of the producer's code or data) discriminates.
 - **Several open candidates in a component this project owns**: the fix needs one cause, so keep running rounds; the separating check can usually run here.
 - **Stop**: three rounds without a survivor stop the run with a report of what each round refuted. A fourth round would be guessing.
 

@@ -9,9 +9,11 @@ Read when: step 15 writes the first go-ahead sheet of a session. The project is 
 
 Facts (no answer needed)
 - Reproduction: e2e, evidence/repro/lar-88-servings.spec.ts, red 3/3 at 5c0ffee1d2a3: expected "4 servings", actual "1 serving" after switching to metric (confirmed, E-G1).
-- Diagnosis: the unit switch rebuilds the recipe form from its defaults instead of the current state, so `servings` returns to 1 (confirmed, E-S13-1: the test's form state before and after the switch), confidence high. Refuted: H2 api returns servings 1 in the converted recipe (E-S13-2, captured response keeps 4). Attribution: introduced by commit 7ab3e9f04c21 "unit toggle", client layer, web (probable, E-S14: history of web/src/recipe/useRecipeForm.ts, no bisect).
+- Diagnosis: the unit switch rebuilds the recipe form from its defaults instead of the current state, so `servings` returns to 1; the test's form state before and after the switch shows it; confidence high (confirmed, E-S13-1).
+  - Refuted: H2 api returns servings 1 in the converted recipe; the captured response keeps 4 (confirmed, E-S13-2).
+  - Attribution: introduced by commit 7ab3e9f04c21 "unit toggle", client layer, web; from the history of web/src/recipe/useRecipeForm.ts, no bisect (probable, E-S14).
 - Ticket claims checked: "fixed in 3.2" is wrong, no commit of LAR-88 on origin/main (confirmed, E-S13-3).
-- Repositories and bases: web: main (default: no pr_base binding for web) at 5c0ffee1d2a3, fetched 3 min ago (confirmed, E-S5). api: not touched.
+- Repositories and bases: web: main (default: no pr_base binding for web) at 5c0ffee1d2a3, fetched 3 min ago; api: not touched (confirmed, E-S5).
 - Fix map:
   | Fix | Cause it removes | Recommended option (item 2) | Files | Regression test (promoted path) | Min | Label |
   |---|---|---|---|---|---|---|
@@ -32,7 +34,7 @@ Choices (answer by number; the recommended answer is marked)
 Answer like "1A 2A 3A 4A". Item 1 C ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
 ```
 
-Items 0, 5 and 6 are absent because their conditions do not hold; the shown items keep the template's numbers, so an answer means the same thing in every run.
+Items 0, 5, 6 and 7 are absent because their conditions do not hold; the shown items keep the template's numbers, so an answer means the same thing in every run.
 
 ## Why it reads this way
 
@@ -45,7 +47,7 @@ Items 0, 5 and 6 are absent because their conditions do not hold; the shown item
 
 ## Answers and what the run records
 
-- `1A 2A 3A 4A`: four `answer` lines (sheet `go-ahead`, item, verbatim), G2 passes, `stop_at_min` = 1.5 × 90 = 135.
+- `1A 2A 3A 4A`: four `answer` lines (sheet `go-ahead`, item, verbatim), G2 passes, `stop_at_min` = the `elapsed_min` at the answer + 1.5 × 90 (contract §6). The echo "approved-files.txt written with 2 files" states a fact, so it ends with "(confirmed, E-G2)", the gate line written with the file.
 - `pode seguir com a A, mas a base do web é develop`: echoed back as "Read as 2A, and pr_base of web corrected to develop. Not settled: items 1 and 3. Item 4 taken as A, as listed." G2 waits for 1 and 3; the correction is an `answer` line and the default line changes.
 - `pode seguir, implementa e já abre o PR`: a blanket yes given after the sheet, echoed in one line ("Read as 1A 2A 3A 4A"). The "abre o PR" part is not a yes for the PR: it marks the PR item as recommended on the ship sheet, where it is still asked.
 - The same words in the request that started the run, before any sheet existed, answer nothing: the sheet is printed and the run waits. The one exception is an evaluation standing answer (`shared/run-contract.md` §5).
