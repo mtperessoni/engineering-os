@@ -42,11 +42,47 @@ export function trend(cur, prev, days) {
   return `${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)} % vs the previous ${days === 1 ? 'day' : `${days} days`}`;
 }
 
-export async function viewAnalytics(tab = '') {
+/** The link to an analytics tab, of every project or of one (CKP-ANA-12). */
+export const anaHref = (tab = '', project = '') => `#/analytics${tab ? `/${tab}` : project ? '/overview' : ''}${project ? `/${encodeURIComponent(project)}` : ''}`;
+
+/** "▲ 12 %": a small change against the previous period, the earlier value in the tooltip; empty without one. */
+export function delta(cur, prev, fmt = String) {
+  if (cur == null || prev == null || !prev) return '';
+  const d = Math.round((100 * (cur - prev)) / prev);
+  return html`<span class="ana-delta" title="${`before: ${fmt(prev)}`}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)} %</span>`;
+}
+const rate = (x) => (x == null ? '—' : `${Math.round(100 * x)} %`);
+/** "▲ 10 pp": a share's change in percentage points (20 % to 30 % is 10 points, not 50 %); empty without an earlier one. */
+function deltaPoints(cur, prev) {
+  if (cur == null || prev == null) return '';
+  const d = Math.round(100 * (cur - prev));
+  return html`<span class="ana-delta" title="${`before: ${rate(prev)}`}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)} pp</span>`;
+}
+
+/** New tokens per day stacked by project: the colour follows the project (alphabetical), never its rank; past six, Other. */
+function dailyByProject(a) {
+  const order = [...new Set(a.daily.flatMap((d) => Object.keys(d.by_project ?? {})))].sort();
+  const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)'];
+  const keyOf = (p) => (order.indexOf(p) < 6 ? p : 'other');
+  const series = [...order.slice(0, 6).map((p, i) => ({ key: p, name: projName(p), color: COLORS[i] })), ...(order.length > 6 ? [{ key: 'other', name: 'Other',
+    color: 'var(--muted)' }] : [])];
+  const rows = a.daily.map((d) => { const values = {}; for (const [p, n] of Object.entries(d.by_project ?? {})) values[keyOf(p)] = (values[keyOf(p)] ?? 0) + n;
+    return { label: d.day.slice(5), values }; });
+  return stackedBars(rows, series);
+}
+
+export async function viewAnalytics(tab = '', project = '') {
   const days = S.anaDays;
-  const a = await analytics(days);
+  if (project && !S.snap.projects.some((x) => x.id === project) && !S.snap.sessions.some((x) => x.project === project)) return empty(`No project ${project}.`);
+  const scoped = tab === 'eos' ? '' : project;
+  const a = await analytics(days, scoped);
   const c = a.kpis.current, p = a.kpis.previous;
-  const tabs = [['', 'Overview'], ['sessions', 'Sessions'], ['tasks', 'Tasks'], ['eos', 'Engineering OS']];
+  const tabs = [['', 'Overview'], ['projects', 'Projects'], ['sessions', 'Sessions'], ['tasks', 'Tasks'], ['eos', 'Engineering OS']];
+  const from = Date.parse(a.from);
+  const inRange = [...new Set(S.snap.sessions.filter((x) => !x.eval && Date.parse(x.started ?? '') >= from).map((x) => x.project))];
+  const picks = [...new Set([...inRange, ...(project ? [project] : [])])].sort((x, y) => projName(x).localeCompare(projName(y)));
+  const picker = tab === 'eos' ? '' : html`<nav class="filters ana-filters" aria-label="Project"><span class="muted">Project</span><a class="chip${project ? '' : ' on'}" href="${
+    anaHref(tab)}">All projects</a>${picks.map((id) => html`<a class="chip${project === id ? ' on' : ''}" href="${anaHref(tab, id)}">${projName(id)}</a>`)}</nav>`;
   const range = [1, 7, 14, 30].map((n) => html`<button class="chip${days === n ? ' on' : ''}" data-adays="${n}">${n === 1 ? 'Today'
     : html`${n} days`}</button>`);
   const cov = a.coverage;
@@ -54,16 +90,28 @@ export async function viewAnalytics(tab = '') {
     cov.no_split && `${cov.no_split} without a token split (their transcript is gone and the digest predates G1: in "recorded" only)`,
       cov.adhoc && `${cov.adhoc} ad hoc (no task: in sessions, not in tasks)`].filter(Boolean);
   const head = html`
-    <div class="page-head"><div><h1>Analytics</h1><div class="sub">How much the work costs in tokens and time, how efficient it was, and why. Medians, because a few sessions weigh as much as all the others. Every reason shows the number behind it.</div></div><div class="actions filters">${range}</div></div>
-    <nav class="ana-tabs" aria-label="Analytics views">${tabs.map(([k, l]) => html`<a href="#/analytics${k ? html`/${k}` : ''}" class="${tab === k ? 'on'
+    ${project ? html`<div class="crumbs">${link(anaHref(tab === 'eos' ? '' : tab), 'Analytics')} / ${link(href.project(project), 'project page')}</div>` : ''}
+    <div class="page-head"><div><h1>Analytics${project ? html` · ${projName(project)}` : ''}</h1><div class="sub">How much the work costs in tokens and time, how efficient it was, and why. Medians, because a few sessions weigh as much as all the others. Every reason shows the number behind it.${
+      project ? ' Everything here is of this project only: its medians and outliers compare it with itself.' : ''}</div></div><div class="actions filters">${range}</div></div>
+    <nav class="ana-tabs" aria-label="Analytics views">${tabs.map(([k, l]) => html`<a href="${anaHref(k, k === 'eos' ? '' : project)}" class="${tab === k ? 'on'
       : ''}" ${tab === k ? html`aria-current="page"` : ''}>${l}</a>`)}</nav>
+    ${picker}
     ${notes.length ? html`<div class="notice">Of ${plural(cov.sessions, 'session')} in this range: ${notes.join('; ')}.</div>` : ''}`;
+  if (tab === 'projects') return html`${head}${anaProjects(a, days)}`;
   if (tab === 'sessions') return html`${head}${anaSessions(a)}`;
   if (tab === 'tasks') return html`${head}${anaTasks(a)}`;
-  if (tab === 'eos') return html`${head}${eosTab(await eosUsage(days), groupName)}`;
+  if (tab === 'eos') return html`${head}${project ? html`<div class="notice">Engineering OS usage is not split by project: this tab shows every project.</div>` : ''}${
+    eosTab(await eosUsage(days), groupName)}`;
   const m = (st) => st?.median;
   const k3 = (label, value, foot) => kpi(label, value, foot);
   const kpis = html`
+    <div class="grid g-kpi">
+      ${k3('Tasks worked on', String(c.tasks), `${c.tasks_finished} finished · ${c.tasks_open} in progress · ${c.tasks_other} no result, partial or abandoned · ${
+        trend(c.tasks, p.tasks, days)}`)}
+      ${k3('Finished tasks', String(c.tasks_finished), trend(c.tasks_finished, p.tasks_finished, days))}
+      ${k3('Tasks with rework', rate(c.task_rework_rate), `${plural(c.backflows, 'move')} back · ${c.tasks_restarted} ran again · before: ${rate(p.task_rework_rate)}`)}
+      ${k3('Review rounds', String(c.review_rounds), `over the tasks of the range · before: ${p.review_rounds}`)}
+    </div>
     <div class="grid g-kpi">
       ${k3('New tokens per session', tok(m(c.tokens_new)), `median of ${c.tokens_new.n}${c.tokens_new.p90 != null ? ` · p90 ${tok(c.tokens_new.p90)}`
         : ''} · ${trend(m(c.tokens_new), m(p.tokens_new), days)}`)}
@@ -86,8 +134,8 @@ export async function viewAnalytics(tab = '') {
       ${k3('Outliers', String(c.outliers), `sessions above the p90 of their kind of work · ${c.compaction_rate == null ? '' : `${
         Math.round(100 * c.compaction_rate)} % compacted`}`)}
     </div>`;
-  const daily = card('New tokens per day', stackedBars(a.daily.map((d) => ({ label: d.day.slice(5), values: { fresh: d.tokens_new } })), [{ key: 'fresh',
-    name: 'new tokens', color: 'var(--s1)' }]), { hint: `${plural(c.sessions, 'session')} · ${plural(c.tasks, 'task')} · ${c.tasks_finished} finished` });
+  const daily = card(project ? 'New tokens per day' : 'New tokens per day, by project', project ? stackedBars(a.daily.map((d) => ({ label: d.day.slice(5),
+    values: { fresh: d.tokens_new } })), [{ key: 'fresh', name: 'new tokens', color: 'var(--s1)' }]) : dailyByProject(a), { hint: `${plural(c.sessions, 'session')} · ${plural(c.tasks, 'task')} · ${c.tasks_finished} finished` });
   // Why: how often each reason appears, and the new tokens of the sessions that carry it.
   const why = new Map();
   for (const s of a.sessions) for (const d of s.drivers) { const w = why.get(d.id) ?? { id: d.id, label: d.label, n: 0,
@@ -102,6 +150,29 @@ export async function viewAnalytics(tab = '') {
   const byCard = card('Compare', html`<div class="table-wrap"><table class="ana-table"><thead><tr><th>${
     dims.find(([k]) => k === dim)[1]}</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Median per session</th><th class="num">Active time</th><th class="num">Per active hour</th></tr></thead><tbody>${by.map((r) => html`<tr><td>${label(r.key)}</td><td class="num">${r.n}</td><td class="num">${tok(r.tokens_new)}</td><td class="num">${tok(r.median)}</td><td class="num">${dur(r.active_min)}</td><td class="num">${tok(r.per_hour)}</td></tr>`)}</tbody></table></div>${dim === 'model' ? html`<p class="say muted note">Tokens of different models do not cost the same: compare within a model.</p>` : ''}`, { flush: true, right: dims.map(([k, l]) => html`<button class="chip${dim === k ? ' on' : ''}" data-aby="${k}">${l}</button>`) });
   return html`${head}${kpis}${daily}${whyCard}${byCard}`;
+}
+
+/** Projects tab (CKP-ANA-12): each project's progress, consumption, rework and efficiency, with its change against the
+ *  previous period; a project's name opens the whole page for that project. */
+export function anaProjects(a, days) {
+  if (!a.projects.length) return empty('No session in this range.');
+  const all = a.projects.reduce((n, x) => n + x.current.tokens_new_total, 0);
+  const m = (st) => st?.median ?? null;
+  const rows = a.projects.map(({ key, current: c, previous: p }) => html`<tr>
+      <td>${link(anaHref('', key), projName(key))}<div class="sub">${link(href.project(key), 'project page')}</div></td>
+      <td class="num">${c.sessions}${delta(c.sessions, p.sessions)}</td>
+      <td class="num">${c.tasks}<div class="sub">${c.tasks_finished} finished · ${c.tasks_open} open${c.tasks_other ? ` · ${c.tasks_other} other` : ''}</div></td>
+      <td class="num">${tok(c.tokens_new_total)}${delta(c.tokens_new_total, p.tokens_new_total, tok)}<div class="sub">${pct(c.tokens_new_total, all)} % of all</div></td>
+      <td class="num">${tok(m(c.tokens_per_task))}${delta(m(c.tokens_per_task), m(p.tokens_per_task), tok)}</td>
+      <td class="num">${dur(m(c.lead_min) == null ? null : Math.round(m(c.lead_min)))}</td>
+      <td class="num">${rate(c.rework_rate)}${deltaPoints(c.rework_rate, p.rework_rate)}</td>
+      <td class="num">${rate(c.task_rework_rate)}<div class="sub">${plural(c.backflows, 'move')} back · ${c.review_rounds} reviews</div></td>
+      <td class="num">${rate(c.friction_rate)}</td>
+      <td class="num">${tok(c.per_hour)}${delta(c.per_hour, p.per_hour, tok)}</td>
+      <td class="num">${tok(c.tokens_per_commit)}</td>
+      <td class="num">${rate(c.reread_share)}</td></tr>`);
+  return card('Projects', html`<div class="table-wrap"><table class="ana-table"><thead><tr><th>Project</th><th class="num">Sessions</th><th class="num">Tasks</th><th class="num">New tokens</th><th class="num">Per finished task</th><th class="num">Lead time</th><th class="num">Sessions with rework</th><th class="num">Tasks with rework</th><th class="num">Friction</th><th class="num">Per active hour</th><th class="num">Per commit</th><th class="num">Re-read</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="say muted note">Each project with a session in this range, ranked by new tokens; ▲▼ against its previous ${days === 1 ? 'day' : `${days} days`} (the earlier value in the tooltip), in percentage points (pp) for a share. Per finished task and lead time are medians over its tasks done or committed. Tasks with rework: tasks that went back (a regression, a PR closed unmerged, changes requested, reopened) or ran their playbook again. Sessions with rework: ${a.limits.reworkRed}+ red checks before going green.</p>`, { flush: true, hint: plural(a.projects.length, 'project') });
 }
 
 export function anaSessions(a) {

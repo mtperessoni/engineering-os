@@ -113,6 +113,16 @@ test('analytics: computed on request for a bounded number of days, without check
   assert.equal(JSON.parse((await get('/api/analytics?days=abc')).body).days, 7, 'default');
 });
 
+test('analytics of one project (CKP-ANA-12): only a known project, and the whole range stays apart in the cache', T, async () => {
+  const one = JSON.parse((await get('/api/analytics?days=30&project=a')).body);
+  assert.equal(one.project, 'a');
+  assert.ok(one.sessions.every((s) => s.project === 'a'));
+  assert.equal(JSON.parse((await get('/api/analytics?days=30')).body).project, null, 'not served the scoped body');
+  const unknown = await get('/api/analytics?days=30&project=zzz');
+  assert.equal(unknown.status, 404);
+  assert.equal((await get(`/api/analytics?project=${encodeURIComponent('../a')}`)).status, 404);
+});
+
 test('loopback only, read-only', T, async () => {
   assert.equal((await get('/api/snapshot', { host: 'evil.example:80' })).status, 403);
   assert.equal((await get('/api/snapshot', { method: 'POST' })).status, 405);

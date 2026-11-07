@@ -36,12 +36,14 @@ async function onRequest(map, key, url) {
 export const sessionAudit = (id) => onRequest(S.audits, id, `/api/audit?id=${encodeURIComponent(id)}`);
 export const taskTokens = (key) => { const i = key.indexOf('/'); return onRequest(S.taskTok, key, `/api/task-tokens?project=${encodeURIComponent(key.slice(0, i))}&subject=${encodeURIComponent(key.slice(i + 1))}`); };
 
-export async function analytics(days) {
-  const key = `${S.version}:${days}`;
-  if (S.ana?.key === key) return S.ana.data;
-  const r = await fetch(`/api/analytics?days=${days}`, { cache: 'no-store' });
+/** The analytics of a range, of every project or of one (CKP-ANA-12); kept per snapshot version, range and project. */
+export async function analytics(days, project = '') {
+  const key = `${days}:${project}`;
+  if (S.ana?.version !== S.version) S.ana = { version: S.version, data: new Map() };
+  if (S.ana.data.has(key)) return S.ana.data.get(key);
+  const r = await fetch(`/api/analytics?days=${days}${project ? `&project=${encodeURIComponent(project)}` : ''}`, { cache: 'no-store' });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error ?? `analytics failed (${r.status})`);
-  S.ana = { key, data };
+  S.ana.data.set(key, data);
   return data;
 }

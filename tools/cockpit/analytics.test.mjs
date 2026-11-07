@@ -172,6 +172,56 @@ test('analytics: a task counts its moves back (plan 015 stage backflows); two or
   assert.equal(by('ABC-8').backflows, 0, 'a row without a stage counts none');
 });
 
+test('analytics per project (CKP-ANA-12): one project scopes sessions, tasks, runs and the medians they are compared with', T, () => {
+  const plain = Array.from({ length: ANALYTICS.minPeers }, (_, i) => ses({ id: `b${i}`, project: 'b', subject: 'B-1', started: iso(60 + i), tokens_by: { cache_write: 900000 } }));
+  const sessions = [...plain, ses({ id: 'a1', started: iso(30) }), ses({ id: 'a2', started: iso(40), tokens_by: { cache_write: 90000 } })];
+  const runs = [{ id: 'a/ABC-1/r1', project: 'a', subject: 'ABC-1', status: 'done', legacy: false, started: iso(50), updated: iso(20), reviews: [{}], events: [] },
+    { id: 'b/B-1/r1', project: 'b', subject: 'B-1', status: 'done', legacy: false, started: iso(50), updated: iso(20), reviews: [{}, {}, {}], events: [] }];
+  const subjects = [subject({ sessions: ['a1', 'a2'], runs: ['a/ABC-1/r1'] }), subject({ project: 'b', subject: 'B-1', sessions: plain.map((s) => s.id), runs: ['b/B-1/r1'] })];
+  const a = analyticsOf({ sessions, subjects, runs }, { days: 1, now: NOW, project: 'a' });
+  assert.equal(a.project, 'a');
+  assert.deepEqual(a.sessions.map((s) => s.id).sort(), ['a1', 'a2']);
+  assert.deepEqual(a.tasks.map((t) => t.subject), ['ABC-1']);
+  assert.equal(a.tasks[0].review_rounds, 1, 'only its own runs');
+  assert.equal(a.coverage.sessions, 2);
+  assert.deepEqual(a.by.project.map((r) => r.key), ['a']);
+  assert.deepEqual(Object.keys(a.groups.sessions), ['ticket']);
+  assert.equal(a.groups.sessions.ticket.n, 2, 'compared within the project, not with b');
+  assert.equal(analyticsOf({ sessions, subjects, runs }, { days: 1, now: NOW }).project, null);
+});
+
+test('analytics per project: each project has its progress, consumption, rework and efficiency, against its previous period', T, () => {
+  const sessions = [
+    ses({ id: 'a1', started: iso(30), checks: [{ exit: 1 }, { exit: 1 }, { exit: 1 }, { exit: 0 }] }),
+    ses({ id: 'a2', subject: 'ABC-2', started: iso(40), live: true }),
+    ses({ id: 'b1', project: 'b', subject: 'B-1', started: iso(50), tokens_by: { cache_write: 190000 } }),
+    ses({ id: 'b0', project: 'b', subject: 'B-1', started: iso(30 * 60) }),
+  ];
+  const runs = [{ id: 'a/ABC-1/r1', project: 'a', subject: 'ABC-1', status: 'done', legacy: false, started: iso(50), updated: iso(20), reviews: [{}, {}], events: [] },
+    { id: 'a/ABC-1/r2', project: 'a', subject: 'ABC-1', status: 'done', legacy: false, started: iso(45), updated: iso(20), reviews: [], events: [] }];
+  const subjects = [subject({ sessions: ['a1'], runs: ['a/ABC-1/r1', 'a/ABC-1/r2'], stage: { backflows: { count: 1, reasons: [{ kind: 'regressed' }] } } }),
+    subject({ subject: 'ABC-2', sessions: ['a2'] }), subject({ project: 'b', subject: 'B-1', sessions: ['b1', 'b0'] })];
+  const a = analyticsOf({ sessions, subjects, runs }, { days: 1, now: NOW });
+  assert.deepEqual(a.projects.map((p) => p.key), ['b', 'a'], 'ranked by new tokens');
+  const pa = a.projects.find((p) => p.key === 'a').current;
+  assert.equal(pa.sessions, 2);
+  assert.equal(pa.tasks, 2);
+  assert.equal(pa.tasks_finished, 1);
+  assert.equal(pa.tasks_open, 1);
+  assert.equal(pa.tasks_other, 0);
+  assert.equal(pa.rework_rate, 0.5, 'one of two sessions with 3+ red checks');
+  assert.equal(pa.backflows, 1);
+  assert.equal(pa.review_rounds, 2);
+  assert.equal(pa.tasks_restarted, 1);
+  assert.equal(pa.task_rework_rate, 0.5, 'a task that went back or ran again, of all tasks');
+  const pb = a.projects.find((p) => p.key === 'b');
+  assert.equal(pb.current.sessions, 1);
+  assert.equal(pb.previous.sessions, 1, 'its own previous period');
+  assert.equal(pb.current.tokens_new_total, 191010);
+  // The day series carries each project's new tokens, for a stack by project.
+  assert.deepEqual(a.daily.at(-1).by_project, { a: 2 * 10010, b: 191010 });
+});
+
 test('a ticket counts the sessions and runs of its branch aliases; an alias is not a task of its own; a session that only mentioned it is out', T, () => {
   const sessions = [
     ses({ id: 't1', subject: 'ABC-1', started: iso(60) }),

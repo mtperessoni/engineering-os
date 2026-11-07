@@ -56,7 +56,7 @@ function page() {
     const u = new URL(url, 'http://127.0.0.1');
     const body = u.pathname === '/api/session' ? snap.sessions.find((x) => x.id === u.searchParams.get('id'))
       : u.pathname === '/api/run' ? (({ dir, ...r }) => r)(snap.runs.find((x) => x.id === u.searchParams.get('id')))
-        : u.pathname === '/api/analytics' ? analyticsOf(snap, { days: Number(u.searchParams.get('days')), now: f.opts.now })
+        : u.pathname === '/api/analytics' ? analyticsOf(snap, { days: Number(u.searchParams.get('days')), now: f.opts.now, project: u.searchParams.get('project') || null })
           : u.pathname === '/api/eos' ? eosSample(snap)
             : u.pathname === '/api/audit' ? auditSample(u.searchParams.get('id'))
               : u.pathname === '/api/task-tokens' ? taskSample(snap) : null;
@@ -67,7 +67,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/compact', '#/work', '#/alerts', '#/tokens', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/compact', '#/work', '#/alerts', '#/tokens', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
