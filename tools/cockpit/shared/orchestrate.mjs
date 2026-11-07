@@ -11,7 +11,7 @@
 import { ms } from './time.mjs';
 
 /** Every light, most urgent first. A row or a group sorts by its position here. */
-export const LIGHTS = ['question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'ended'];
+export const LIGHTS = ['question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'closed', 'ended'];
 /** The lights that wait for the owner: counted in the header and the tab title. */
 export const NEEDS = new Set(['question', 'decision', 'check', 'report']);
 const RANK = new Map(LIGHTS.map((l, i) => [l, i]));
@@ -31,13 +31,17 @@ function hasResult(s, prs) {
 
 /** What a session needs now (D2). An idle session asks a question, wants a decision (its ask, or a run it is linked to
  *  waits at a gate), finished its turn with a result to check, or simply finished its turn; it is dormant past
- *  dormantHours; a need the owner marked seen is `seen`. prs: its task's PRs. */
+ *  dormantHours; a need the owner marked seen is `seen`. A session its closing note closed (`s.closed`, the model's
+ *  closingOf, plan 018) is `closed` unless it still asks the owner something (a pending AskUserQuestion, or a question
+ *  or decision in its last message: waiting for an answer is not done) or a run gate waits. prs: its task's PRs. */
 export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours = DORMANT_HOURS, seen = null } = {}) {
   if (!s?.live) return 'ended';
   if (s.status === 'busy') return 'busy';
+  const waitingRun = (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
+  const asks = s.asking?.length || s.ask?.kind === 'question' || s.ask?.kind === 'decision';
+  if (s.closed && !asks && !waitingRun) return 'closed';
   const since = ms(s.status_since);
   if (Number.isFinite(since) && now - since > dormantHours * 3600000) return 'dormant';
-  const waitingRun = (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
   const need = s.ask?.kind === 'question' || (!s.ask && s.asking?.length) ? 'question'
     : s.ask?.kind === 'decision' || waitingRun ? 'decision'
       : hasResult(s, prs) ? 'check'
@@ -98,7 +102,7 @@ export function orchestrate(snap, opts = {}) {
       groups.set(topic.key, g);
     }
     const row = { id: s.id, session: s, light, key: seenKey(s), since: s.live ? (ms(s.status_since) || null) : null, last: last || 0 };
-    (light === 'ended' ? g.ended : g.rows).push(row);
+    (light === 'ended' || light === 'closed' ? g.ended : g.rows).push(row);
     counts[light] += 1;
     if (NEEDS.has(light)) counts.needs += 1;
     if (s.live) counts.live += 1;

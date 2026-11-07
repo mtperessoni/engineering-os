@@ -239,6 +239,19 @@ test('redesign: the tracker title and its parent come from the tracker calls of 
   assert.deepEqual(st['ABC-44'], { title: 'Crash on save', parent_key: null, parent_title: null, status: 'Closed', category: 'done', type: 'Bug' });
 });
 
+test('owner_last (plan 018): the time of the owner\'s latest message, not a meta record or a task notification', T, () => {
+  const user = (ts, content, o = {}) => JSON.stringify({ type: 'user', timestamp: ts, origin: { kind: 'human' }, message: { role: 'user', content }, ...o });
+  const lines = [
+    user(iso(50), [{ type: 'text', text: 'Pode implementar' }]),
+    user(iso(40), 'a plain string prompt'),
+    user(iso(30), [{ type: 'text', text: '<task-notification><status>completed</status></task-notification>' }]),
+    user(iso(20), [{ type: 'text', text: 'caveat' }], { isMeta: true }),
+    JSON.stringify({ type: 'user', timestamp: iso(10), message: { content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }] } }),
+  ];
+  assert.equal(usageOf(lines, NOW).owner_last, iso(40));
+  assert.equal(usageOf(lines.slice(2), NOW).owner_last, null);
+});
+
 test('task progress (plan 013): a subject row carries its state, outcome and stages; a session its story and last message', T, () => {
   const { vault, opts } = fixture();
   const dg = (id, subject, o = {}) => toYaml({

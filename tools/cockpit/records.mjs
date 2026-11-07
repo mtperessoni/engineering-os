@@ -92,6 +92,8 @@ export function sessionRecord(d, extra) {
     asking: extra.live ? arr(d.asking).map(String) : [],
     // Its last message: live from the transcript, ended from the digest (plan 013 D8); redacted and cut by both.
     last_text: str(d.last_text),
+    owner_last: extra.live ? isoOf(d.owner_last) : null,
+    closed: null, // set by the model from the subject's notes (closingOf, plan 018)
     ask: extra.live && d.ask && typeof d.ask === 'object' ? { kind: str(d.ask.kind), questions: arr(d.ask.questions).map(String), options: arr(d.ask.options).map(String), summary: str(d.ask.summary) } : null,
     peak_context: num(d.peak_context),
     context_window: windowOf(arr(d.models)),

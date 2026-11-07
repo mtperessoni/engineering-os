@@ -10,7 +10,7 @@ import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { loadProjects } from '../which-lite.mjs';
 import { alertsOf } from './alerts.mjs';
 import { LIMITS } from './limits.mjs';
-import { PROGRESS, alertLifecycle, aliasOf, noteOf, sessionMilestones, sessionStory, taskMilestones, taskState } from './progress.mjs';
+import { PROGRESS, alertLifecycle, aliasOf, closingOf, noteOf, sessionMilestones, sessionStory, taskMilestones, taskState } from './progress.mjs';
 import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
 import { dayOf, ms } from './shared/time.mjs';
 import { CLOSED, WAITING } from './shared/vocab.mjs';
@@ -210,6 +210,7 @@ export function buildSnapshot(opts) {
     row.remote = remotes.length ? { synced: remotes.map((x) => x.synced).filter(Boolean).sort().at(-1) ?? null, prs: remotes.flatMap((x) => x.prs) } : null;
     const prOpened = ss.filter((s) => s.prs > 0).map((s) => s.last ?? s.ended ?? s.started).filter(Boolean).sort()[0] ?? null;
     const prs = row.remote?.prs ?? [];
+    for (const s of ss) if (s.live && !s.closed) s.closed = closingOf(s, ns);
     const lights = ss.map((s) => lightOf(s, { now, runs: rs, prs, dormantHours: LIMITS.dormantHours }));
     row.stage = taskStage({ outcome: st.outcome, milestones: row.milestones.events, prs, lights, prOpened });
     tasks.set(`${row.project}/${row.subject}`, { sessions: ss, outcome: st.outcome });

@@ -267,18 +267,36 @@ export function taskMilestones({ runs = [], sessions = [], outcome: out = null, 
 
 // --- story ------------------------------------------------------------------------------------------------------------
 
+const latest = (xs) => xs.sort((a, b) => ms(a.ts) - ms(b.ts)).at(-1) ?? null;
+/** The notes stamped with a session's id (or an 8-character prefix of it). */
+function ownNotes(s, notes) {
+  const id = String(s?.id ?? '');
+  return notesOf(notes).filter((n) => n.session && id && (String(n.session) === id || (String(n.session).length >= 8 && id.startsWith(String(n.session)))));
+}
+
 /** A session's run note: the latest that names it (`session`, the run log stamps it), else the latest without a
  *  session written while it ran or up to noteSlackMin after it ended. */
 export function noteOf(s, notes) {
-  const id = String(s?.id ?? '');
-  const latest = (xs) => xs.sort((a, b) => ms(a.ts) - ms(b.ts)).at(-1) ?? null;
   const all = notesOf(notes);
-  const mine = all.filter((n) => n.session && id && (String(n.session) === id || (String(n.session).length >= 8 && id.startsWith(String(n.session)))));
+  const mine = ownNotes(s, all);
   if (mine.length) return latest(mine);
   const from = ms(s?.started);
   const to = s?.live ? Infinity : ms(s?.ended ?? s?.last) + PROGRESS.noteSlackMin * 60000;
   if (!fin(from)) return null;
   return latest(all.filter((n) => !n.session && ms(n.ts) >= from && ms(n.ts) <= to));
+}
+
+const CLOSING = new Set(['ok', 'fail', 'abandoned']);
+
+/** The note that closed a live session (plan 018 D1): its own latest note (stamped with its id), when it says the work
+ *  ended (`ok`, `fail`, `abandoned`; a `partial` slice waits for the owner) and the owner has not written to it since
+ *  (`owner_last`, a later message reopens it). Null otherwise, and for an ended session, which is ended, not closed. */
+export function closingOf(s, notes) {
+  if (!s?.live) return null;
+  const n = latest(ownNotes(s, notes));
+  if (!n || !CLOSING.has(n.result)) return null;
+  if (ms(s.owner_last) > ms(n.ts)) return null;
+  return { result: n.result, ts: n.ts, title: n.title ?? null };
 }
 
 const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);

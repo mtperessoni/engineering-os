@@ -87,6 +87,7 @@ export const LIGHT_WORDS = table({
   busy: ['busy', '●', 'working', 'It is working now.'],
   seen: ['', '◌', 'seen', 'You marked it seen; it comes back as soon as its state changes.'],
   dormant: ['', '☾', 'asleep', 'Idle for hours; it no longer waits for you.'],
+  closed: ['', '✔', 'closed', 'Its closing note says the work ended, and you have not written to it since.'],
   ended: ['', '■', 'ended', 'It ended today.'],
 });
 /** The needs counted in Now's header: [one, many]. */

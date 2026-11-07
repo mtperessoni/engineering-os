@@ -414,7 +414,7 @@ body.calm .tech { display: none !important; }
 .opin[aria-pressed="true"] { color: var(--warning); }
 .oline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 6px; border-top: 1px solid var(--line); border-radius: 6px; }
 .oline:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.oline.seen, .oline.dormant, .oline.ended { opacity: 0.72; }
+.oline.seen, .oline.dormant, .oline.closed, .oline.ended { opacity: 0.72; }
 .oline-title { font-weight: 600; overflow-wrap: anywhere; }
 .oline-says { color: var(--ink-2); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .oline-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }

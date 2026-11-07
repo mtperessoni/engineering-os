@@ -13,6 +13,10 @@ const windowAt = new Map(); // session id → when the click brought its VS Code
 const STEP_MS = 2 * 60000;
 const POLL_MS = 1500;
 let token = null;
+let stale = false; // the server has no /api/control: it was started before plan 017 and must be restarted
+
+/** Forget the token, so the next card or POST reads it again (a restarted server has a new one). */
+export const forgetControl = () => { token = null; };
 
 const JOB_PILL = { running: 'launched', done: 'ok', failed: 'fail', stopped: 'stopped' };
 
@@ -56,12 +60,16 @@ function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ??
 /** The card, after asking the server once for the token and the jobs it holds (a reload keeps showing a job). */
 export async function replyCard(x) {
   if (!token) await loadControl();
-  return card('Continue this session', replyBody(x), { cls: 'reply' });
+  const body = stale ? html`<p class="reply-warn">This cockpit server is older than the page and cannot continue sessions: restart the cockpit (stop its node process by PID, then <span class="mono">node tools/cockpit/serve.mjs</span>).</p>`
+    : replyBody(x);
+  return card('Continue this session', body, { cls: 'reply' });
 }
 
 async function loadControl() {
   try {
     const r = await fetch('/api/control', { cache: 'no-store' });
+    stale = r.status === 404;
+    if (!r.ok) return;
     const v = await r.json();
     token = v.token;
     for (const j of v.jobs ?? []) if (!jobs.has(j.session) || j.started > jobs.get(j.session).started) jobs.set(j.session, j);
@@ -85,7 +93,7 @@ const currentSession = (id) => sessions.get(id);
 export async function postJson(path, body, retry = true) {
   if (!token) await loadControl();
   const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cockpit-Token': token ?? '' }, body: JSON.stringify(body) });
-  if (r.status === 403 && retry) { token = null; return postJson(path, body, false); }
+  if (r.status === 403 && retry) { forgetControl(); return postJson(path, body, false); }
   const v = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
   if (!r.ok) throw new Error(v.error ?? `HTTP ${r.status}`);
   return v;
