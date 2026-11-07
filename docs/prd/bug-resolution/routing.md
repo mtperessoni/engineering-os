@@ -12,8 +12,6 @@ The owner hands over a reported defect: a ticket key or tracker URL, a QA commen
 - "esse último PR quebrou os estilos, mapeie e corrija"
 - "crie testes e2e para reproduzir, depois corrija com testes"
 
-The playbook is a draft: it is reached by its command, not invoked by the model on its own (`disable-model-invocation`, set at install by `tools/install-skill.mjs`).
-
 ## Neighbours
 
 | The ask is… | Goes to | Why |

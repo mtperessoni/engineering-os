@@ -18,6 +18,8 @@ A playbook run can last hours, pause at a sheet for a day and resume in another 
 
 ## Run state and history
 
+Every run folder holds, whatever the playbook: `state.yaml` (the current status), `ledger.jsonl` (every step, gate, answer, side effect and evidence line), `report.md` and `final-message.md` (written at Finish), and the progress line and final message the owner reads ([final-message template](../../../playbooks/_shared/final-message.md)). Each playbook's `artifacts.md` lists only what it adds.
+
 | ID | Rule | Why | Implemented in |
 |---|---|---|---|
 | RUN-LIFE-06 | Each run has its own folder `runs/<project>/<subject>/<date>-<playbook>-<subject>-r<N>/` in the Vault, inside one folder per subject that holds every run of that subject; N is one more than the earlier runs of the same playbook and subject, any date. An evaluation may name its own folder. | A subject's whole history, across playbooks, is one folder listed in date order, and a rerun never overwrites an earlier one. | `_shared/run-contract.md` §4 |
