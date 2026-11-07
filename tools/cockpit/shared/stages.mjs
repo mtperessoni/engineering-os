@@ -46,7 +46,7 @@ function moveOf(stage, pr, lights) {
   if (pr?.ci === 'red') return { holder: 'you', next: 'fix_ci' };
   if (pr?.review === 'changes_requested') return { holder: 'you', next: 'answer_review' };
   if (pr?.state === 'draft') return { holder: 'you', next: 'ready' };
-  if (lights.has('report')) return { holder: 'you', next: 'check' };
+  if (lights.has('check') || lights.has('report')) return { holder: 'you', next: 'check' };
   if (pr?.ci === 'pending') return { holder: 'others', next: 'wait_ci' };
   if (pr?.review === 'approved') return { holder: 'you', next: 'merge' };
   if (stage === 'pr') return { holder: 'others', next: 'wait_review' };
@@ -57,21 +57,21 @@ function moveOf(stage, pr, lights) {
 /**
  * A task's stage. Returns { stage, confidence, since, stepper: [{key, state: done|current|todo}], pr, holder, next,
  * backflows: {count, reasons} }. holder: agent | you | others | nobody, null once closed. confidence is confirmed
- * when a closing outcome or the code host says so, probable otherwise.
+ * when a closing outcome or the code host says so, probable otherwise. prOpened: when a session of the task opened a
+ * PR (its `prs` count), the only session fact that means a PR: plan 013's `shipped` is also a plain push.
  */
-export function taskStage({ outcome = null, milestones = [], prs = [], lights = [] } = {}) {
+export function taskStage({ outcome = null, milestones = [], prs = [], lights = [], prOpened = null } = {}) {
   const ms = (Array.isArray(milestones) ? milestones : []).filter(Boolean);
   const all = (Array.isArray(prs) ? prs : []).filter(isPr);
   const live = all.filter(isLive).sort(byCreated);
   const merged = all.filter((p) => p.state === 'merged').sort((a, b) => String(a.merged ?? '').localeCompare(String(b.merged ?? '')));
-  const shipped = ms.find((m) => m.key === 'shipped');
   let stage = 'doing';
   let confidence = 'probable';
   let since = ms.find((m) => m.key === 'started')?.ts ?? null;
   if (outcome?.closed && outcome.confidence === 'confirmed') { stage = 'closed'; confidence = 'confirmed'; since = outcome.since ?? null; }
   else if (live.length) { stage = 'pr'; confidence = 'confirmed'; since = live.at(-1).created ?? null; }
   else if (merged.length) { stage = 'merged'; confidence = 'confirmed'; since = merged.at(-1).merged ?? null; }
-  else if (shipped && all.length === 0) { stage = 'pr'; since = shipped.ts ?? null; }
+  else if (prOpened && all.length === 0) { stage = 'pr'; since = prOpened; }
 
   const at = STAGES.indexOf(stage);
   const stepper = STAGES.map((key, i) => ({ key, state: stage === 'closed' || i < at ? 'done' : i === at ? 'current' : 'todo' }));

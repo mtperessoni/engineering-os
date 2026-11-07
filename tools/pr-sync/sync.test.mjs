@@ -123,15 +123,38 @@ test('syncVault: writes remote.yaml into matched subject folders only, one gh ca
   assert.ok(!fs.existsSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', REMOTE_FILE)));
 });
 
-test('syncVault: one repo failing is reported and the others still sync; dry run writes nothing; --project limits', T, () => {
+test('syncVault: a repo failing keeps the whole project as it was (no partial facts); it is reported', T, () => {
   const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
-  const gh = fakeGh({ 'acme/shop-app': [raw()] }); // shop-web is missing: the fake throws
-  const r = syncVault({ vault: v, run: gh.run, now: new Date(), dryRun: true });
-  assert.equal(r.written.length, 1);
-  assert.equal(r.skipped.length, 1);
+  const file = path.join(v, 'projects', 'gh', 'tickets', 'SHOP-12', REMOTE_FILE);
+  fs.writeFileSync(file, 'synced: "2026-11-01T00:00:00.000Z"\nprs:\n  - {repo: acme/shop-web, number: 3, state: open}\n');
+  const before = fs.readFileSync(file, 'utf8');
+  const gh = fakeGh({ 'acme/shop-app': [raw({ state: 'MERGED', mergedAt: '2026-11-03T00:00:00Z' })] }); // shop-web is missing: the fake throws
+  const r = syncVault({ vault: v, run: gh.run, now: new Date() });
+  assert.deepEqual(r.written, []);
+  assert.deepEqual(r.skipped.map((s) => s.repo ?? s.project), ['acme/shop-web', 'gh']);
   assert.match(r.skipped[0].reason, /no such repo/);
-  assert.ok(!fs.existsSync(path.join(v, 'projects', 'gh', 'tickets', 'SHOP-12', REMOTE_FILE)), 'dry run');
+  assert.match(r.skipped[1].reason, /kept as it was/);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'the open PR of the failing repo is not dropped');
+});
 
+test('syncVault: a remote.yaml no PR matches any more is removed, so a PR never sits in two tasks; dry run writes nothing', T, () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12', 'WIP-fix-shop-12-login'] } });
+  const stale = path.join(v, 'projects', 'gh', 'tickets', 'WIP-fix-shop-12-login', REMOTE_FILE);
+  fs.writeFileSync(stale, 'synced: "2026-11-01T00:00:00.000Z"\nprs:\n  - {repo: acme/shop-app, number: 7, state: open}\n');
+  const gh = fakeGh({ 'acme/shop-app': [raw()], 'acme/shop-web': [] });
+  const dry = syncVault({ vault: v, run: gh.run, now: new Date(), dryRun: true });
+  assert.deepEqual(dry.removed, ['gh/WIP-fix-shop-12-login']);
+  assert.ok(fs.existsSync(stale), 'dry run removes nothing');
+  assert.ok(!fs.existsSync(path.join(v, 'projects', 'gh', 'tickets', 'SHOP-12', REMOTE_FILE)), 'dry run writes nothing');
+  const r = syncVault({ vault: v, run: gh.run, now: new Date() });
+  assert.deepEqual(r.written.map((w) => w.subject), ['SHOP-12']);
+  assert.deepEqual(r.removed, ['gh/WIP-fix-shop-12-login']);
+  assert.ok(!fs.existsSync(stale));
+  assert.ok(gh.calls.every((a) => a[a.indexOf('--limit') + 1] === '500'), 'a long PR history is read');
+});
+
+test('syncVault: --project limits the sync to one project', T, () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
   const only = fakeGh({});
   const r2 = syncVault({ vault: v, run: only.run, now: new Date(), project: 'nope' });
   assert.equal(only.calls.length, 0);

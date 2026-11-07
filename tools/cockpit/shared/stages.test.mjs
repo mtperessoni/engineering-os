@@ -42,6 +42,8 @@ test('who holds it: a busy session is the agent; a question or decision is you; 
   assert.deepEqual([stage({ lights: ['busy', 'report'] }).holder, stage({ lights: ['busy'] }).next], ['agent', 'watch']);
   assert.deepEqual([stage({ lights: ['report', 'decision'] }).holder, stage({ lights: ['question'] }).next], ['you', 'answer']);
   assert.deepEqual([stage({ lights: ['report'] }).holder, stage({ lights: ['report'] }).next], ['you', 'check']);
+  // Plan 016's `check` light (a session that opened a PR, or whose PR is ready): the same move, check the result.
+  assert.deepEqual([stage({ lights: ['check'] }).holder, stage({ lights: ['check'] }).next], ['you', 'check']);
   // seen, dormant and ended sessions wait for nothing.
   assert.equal(stage({ lights: ['seen', 'dormant', 'ended'] }).next, 'pick_up');
 });
@@ -67,12 +69,14 @@ test('order of moves: a question beats a red CI; a red CI beats a finished turn;
   assert.equal(stage({ prs: [pr()], lights: ['report'] }).next, 'check');
 });
 
-test('PR stage from a session only (no remote facts): probable, from the shipped milestone', T, () => {
-  const r = stage({ milestones: [started, { key: 'shipped', ts: '2026-11-03T00:00:00Z' }] });
+test('PR stage from a session only (no remote facts): probable, when a session opened a PR', T, () => {
+  const r = stage({ prOpened: '2026-11-03T00:00:00Z' });
   assert.deepEqual([r.stage, r.confidence, r.since, r.pr], ['pr', 'probable', '2026-11-03T00:00:00Z', null]);
   assert.deepEqual([r.holder, r.next], ['others', 'wait_review']);
+  // A push alone is plan 013's `shipped` too, but no PR: work pushed straight to a branch stays in doing.
+  assert.equal(stage({ milestones: [started, { key: 'shipped', ts: '2026-11-03T00:00:00Z' }] }).stage, 'doing');
   // Remote facts win: every PR closed without merge sends the task back to doing.
-  const back = stage({ milestones: [started, { key: 'shipped', ts: '2026-11-03T00:00:00Z' }], prs: [pr({ state: 'closed', closed: '2026-11-04T00:00:00Z' })] });
+  const back = stage({ prOpened: '2026-11-03T00:00:00Z', prs: [pr({ state: 'closed', closed: '2026-11-04T00:00:00Z' })] });
   assert.equal(back.stage, 'doing');
 });
 

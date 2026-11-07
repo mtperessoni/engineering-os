@@ -158,3 +158,16 @@ test('analytics: breakdowns by project, group and model, and a day series', T, (
   assert.equal(a.daily.at(-1).sessions, 2);
   assert.equal(a.daily.at(-1).tokens_new, 2 * 10010);
 });
+
+test('analytics: a task counts its moves back (plan 015 stage backflows); two or more is a reason, with its kinds', T, () => {
+  const sessions = [ses({ id: 'k1', started: iso(90), last: iso(30) })];
+  const back = { count: 3, reasons: [{ kind: 'regressed', ts: iso(80) }, { kind: 'pr_closed', ts: iso(60), pr: 4 }, { kind: 'changes_requested', ts: iso(40), pr: 5 }] };
+  const subjects = [subject({ sessions: ['k1'], stage: { stage: 'pr', backflows: back } }), subject({ subject: 'ABC-9', sessions: ['k1'], stage: { stage: 'doing', backflows: { count: 1, reasons: [{ kind: 'regressed', ts: iso(70) }] } } }), subject({ subject: 'ABC-8', sessions: ['k1'] })];
+  const a = analyticsOf({ sessions, subjects, runs: [] }, { days: 1, now: NOW });
+  const by = (s) => a.tasks.find((t) => t.subject === s);
+  assert.equal(by('ABC-1').backflows, 3);
+  assert.deepEqual(by('ABC-1').drivers.find((d) => d.id === 'backflows'), { id: 'backflows', label: 'Went back', evidence: '3 moves back: tests went red after a retest, a PR was closed without merge, changes were requested on a PR' });
+  assert.equal(by('ABC-9').backflows, 1);
+  assert.ok(!by('ABC-9').drivers.some((d) => d.id === 'backflows'), 'one move back is not yet a reason');
+  assert.equal(by('ABC-8').backflows, 0, 'a row without a stage counts none');
+});

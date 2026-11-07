@@ -19,7 +19,9 @@ import { cached, createCache, filesIn, fresh, isoOf, num, str } from './sources/
 import { pidAlive, readRegistry } from './sources/registry.mjs';
 import { readRun, runDirs } from './sources/runs.mjs';
 import { findTranscript, liveDigest, transcriptFacts } from './sources/transcripts.mjs';
-import { defaultProjectOf, digestFiles, projectMeta, subjectKind } from './sources/vault.mjs';
+import { defaultProjectOf, digestFiles, projectMeta, readRemote, subjectDirs, subjectKind } from './sources/vault.mjs';
+import { lightOf } from './shared/orchestrate.mjs';
+import { taskStage } from './shared/stages.mjs';
 
 // The read model's public API; each name lives in the module that owns it (README, Files).
 export { parseFlowYaml } from '../run-log/flow-yaml.mjs';
@@ -188,6 +190,7 @@ export function buildSnapshot(opts) {
   }
   for (const row of subjects.values()) if (row.alias_of) subjects.get(`${row.project}/${row.alias_of}`)?.aliases.push(row.subject);
   const tasks = new Map();
+  const dirOf = new Map(subjectDirs(vault).map((d) => [`${d.project}/${d.subject}`, d.dir]));
   for (const row of subjects.values()) {
     const members = [row, ...row.aliases.map((a) => subjects.get(`${row.project}/${a}`)).filter(Boolean)];
     const ss = members.flatMap((m) => m.sessions.map((id) => sessionById.get(id))).filter(Boolean);
@@ -201,6 +204,12 @@ export function buildSnapshot(opts) {
     row.bug = bug;
     row.tracker_status = tracker?.status ?? null;
     row.milestones = taskMilestones({ runs: rs, sessions: ss, outcome: st.outcome, subject: row.subject, bug });
+    // Plan 015: the task's PRs from the code host (tools/pr-sync remote.yaml, its own folder and its aliases'), and its
+    // stage, who holds it and the next move, from the outcome, the milestones and what its live sessions need now.
+    const remotes = members.map((m) => (dirOf.has(`${m.project}/${m.subject}`) ? readRemote(dirOf.get(`${m.project}/${m.subject}`), cache) : null)).filter(Boolean);
+    row.remote = remotes.length ? { synced: remotes.map((x) => x.synced).filter(Boolean).sort().at(-1) ?? null, prs: remotes.flatMap((x) => x.prs) } : null;
+    const prOpened = ss.filter((s) => s.prs > 0).map((s) => s.last ?? s.ended ?? s.started).filter(Boolean).sort()[0] ?? null;
+    row.stage = taskStage({ outcome: st.outcome, milestones: row.milestones.events, prs: row.remote?.prs ?? [], lights: ss.map((s) => lightOf(s, { now, runs: rs })), prOpened });
     tasks.set(`${row.project}/${row.subject}`, { sessions: ss, outcome: st.outcome });
     if (row.alias_of) continue;
     for (const s of ss) s.story = sessionStory(s, { note: noteOf(s, ns), milestones: sessionMilestones(s, row.subject, { bug }) });

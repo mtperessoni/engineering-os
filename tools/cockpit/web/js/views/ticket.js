@@ -11,6 +11,7 @@ import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { card, empty, href, kindChip, link, pageOf, pill, reveal, tech } from '../ui/parts.js';
 import { journal, statusCard } from '../ui/session.js';
+import { stageCard } from '../ui/stage.js';
 import { outcomeBadge, progressBar, progressTimeline } from '../ui/task.js';
 import { taskTokensCard } from '../ui/usage.js';
 import { alertList } from '../ui/work.js';
@@ -67,6 +68,7 @@ export async function viewTicket(project, subject, runId) {
           ? html` · feature: ${row.parent.title}` : ''}${row.title_from === 'tracker' ? tech(' · title from the tracker') : ''}</div></div>
       <div class="actions">${tabs}</div></div></div>
     ${statusCard(row, run, sessions)}
+    ${stageCard(row)}
     ${row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
       ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
     ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}

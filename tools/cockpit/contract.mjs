@@ -92,6 +92,38 @@
  * @property {boolean} bug a bug-resolution run or a tracker type Bug: a red check before the first commit is a reproduction
  * @property {string|null} tracker_status the tracker's status name when a transcript holds it
  * @property {{events: Milestone[], stepper: {key: string, label: string, reached: boolean, ts: string|null}[], current: string|null, regressed: boolean}} milestones the stages reached, in time order, and the stepper
+ * @property {{synced: string|null, prs: PullRequest[]}|null} remote the task's PRs as the code host reported them (tools/pr-sync remote.yaml, its own folder and its aliases'); null without one
+ * @property {Stage} stage where the task is, who holds it and the next move (shared/stages.mjs taskStage, plan 015)
+ */
+
+/**
+ * A pull request of a task (tools/pr-sync, plan 015).
+ * @typedef {object} PullRequest
+ * @property {string|null} repo owner/name
+ * @property {number} number
+ * @property {string|null} title redacted and cut
+ * @property {string|null} url
+ * @property {'draft'|'open'|'merged'|'closed'} state
+ * @property {'green'|'red'|'pending'|'none'} ci
+ * @property {'approved'|'changes_requested'|'review_required'|'none'} review
+ * @property {string|null} branch
+ * @property {string|null} created
+ * @property {string|null} updated
+ * @property {string|null} merged
+ * @property {string|null} closed
+ */
+
+/**
+ * A task's stage (shared/stages.mjs taskStage, plan 015).
+ * @typedef {object} Stage
+ * @property {'doing'|'pr'|'merged'|'closed'} stage
+ * @property {'confirmed'|'probable'} confidence confirmed by a closing outcome or the code host
+ * @property {string|null} since when it entered this stage
+ * @property {{key: string, state: 'done'|'current'|'todo'}[]} stepper
+ * @property {PullRequest|null} pr the PR that speaks for the task
+ * @property {'agent'|'you'|'others'|'nobody'|null} holder whose move it is; null once closed
+ * @property {string|null} next the next move's code (NEXT_WORDS in shared/vocab.mjs)
+ * @property {{count: number, reasons: {kind: string, ts: string|null, pr?: number}[]}} backflows moves back: the rework measure
  */
 
 /**
