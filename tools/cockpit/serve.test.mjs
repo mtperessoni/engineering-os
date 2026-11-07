@@ -1,0 +1,120 @@
+// Smoke tests for tools/cockpit/serve.mjs (plan 010). Offline: a temporary Vault, an ephemeral loopback port.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { createServer } from './serve.mjs';
+
+const T = { timeout: 15000 };
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-cockpit-serve-'));
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+const write = (files) => { for (const [rel, text] of Object.entries(files)) { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); } };
+write({
+  'vault/projects/a/project.yaml': 'id: a\n',
+  'vault/projects/a/tickets/ABC-1/logs/2026-11-07-aaaaaaaa.yaml': 'v: 2\nsession: "aaaaaaaa-1"\nproject: a\nsubject: ABC-1\nstarted: "2026-11-07T12:00:00.000Z"\nended: "2026-11-07T12:30:00.000Z"\ntokens: 10\ntokens_agents: 5\nchecks:\n  - {kind: test, cmd: "node --test SECRET-CMD", ts: "2026-11-07T12:10:00.000Z", exit: 1}\nflags: []\n',
+  'vault/projects/a/tickets/ABC-1/runs/bug-resolution-r1/state.yaml': 'playbook: "bug-resolution"\nsubject: "ABC-1"\nproject: "a"\nstatus: done\nnext: END\nstarted: "2026-11-07T12:00:00Z"\nupdated: "2026-11-07T12:30:00Z"\n',
+  'vault/projects/a/tickets/ABC-1/runs/bug-resolution-r1/plan.md': '# Go-ahead sheet\n<script>alert(1)</script>\n',
+  'vault/projects/a/tickets/ABC-1/runs/bug-resolution-r1/shot.png': 'binary',
+  'sessions/.keep': '',
+  'projects/.keep': '',
+});
+
+const app = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
+const port = await app.start();
+after(() => app.stop());
+
+function get(p, { host = `127.0.0.1:${port}`, method = 'GET', firstChunk = false } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: p, method, headers: { Host: host } }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { body += c; if (firstChunk) { res.destroy(); resolve({ status: res.statusCode, headers: res.headers, body }); } });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('serves the page with a self-only content policy', T, async () => {
+  const r = await get('/');
+  assert.equal(r.status, 200);
+  assert.match(r.body, /<html/);
+  assert.match(r.headers['content-security-policy'], /default-src 'self'/);
+});
+
+test('snapshot is the light view: no check commands', T, async () => {
+  const r = await get('/api/snapshot');
+  const s = JSON.parse(r.body);
+  assert.equal(s.sessions.length, 1);
+  assert.equal(s.sessions[0].checks_red, 1);
+  assert.ok(!r.body.includes('SECRET-CMD'));
+  assert.match(s.version, /^[0-9a-f]{12}$/);
+  const d = JSON.parse((await get('/api/session?id=aaaaaaaa-1')).body);
+  assert.equal(d.checks.length, 1, 'details come per session');
+});
+
+test('loopback only, read-only', T, async () => {
+  assert.equal((await get('/api/snapshot', { host: 'evil.example:80' })).status, 403);
+  assert.equal((await get('/api/snapshot', { method: 'POST' })).status, 405);
+});
+
+test('a run file is served as plain text only when listed and textual', T, async () => {
+  const id = encodeURIComponent('a/ABC-1/bug-resolution-r1');
+  const ok = await get(`/api/file?run=${id}&path=plan.md`);
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers['content-type'], /^text\/plain/);
+  assert.equal((await get(`/api/file?run=${id}&path=shot.png`)).status, 404);
+  assert.equal((await get(`/api/file?run=${id}&path=../../../../projects/a/project.yaml`)).status, 404);
+});
+
+test('a symlink in a run folder is never listed nor served', T, async (t) => {
+  const target = path.join(root, 'secret.txt');
+  fs.writeFileSync(target, 'SECRET-OUTSIDE');
+  try { fs.symlinkSync(target, path.join(root, 'vault/projects/a/tickets/ABC-1/runs/bug-resolution-r1/notes.md')); } catch { t.skip('symlinks need privileges here'); return; }
+  app.rebuild();
+  const id = encodeURIComponent('a/ABC-1/bug-resolution-r1');
+  const r = await get(`/api/file?run=${id}&path=notes.md`);
+  assert.equal(r.status, 404);
+  assert.ok(!r.body.includes('SECRET-OUTSIDE'));
+});
+
+test('a failing snapshot says so: 503 with the reason before the first one, the reason in health and the snapshot after', T, async () => {
+  let fail = true;
+  const good = { generated: 'g', limits: {}, projects: [], subjects: [], sessions: [], runs: [], alerts: [], kpis: {}, tokensByDay: [], skipped: [] };
+  const bad = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, build: () => { if (fail) throw new Error('BOOM-REASON'); return good; } });
+  const p = await bad.start();
+  const ask = (pth) => new Promise((resolve) => http.get({ host: '127.0.0.1', port: p, path: pth, headers: { Host: `127.0.0.1:${p}` } }, (res) => { let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b })); }));
+  try {
+    const first = await ask('/api/snapshot');
+    assert.equal(first.status, 503);
+    assert.match(first.body, /BOOM-REASON/);
+    fail = false; bad.rebuild();
+    assert.equal(JSON.parse((await ask('/api/snapshot')).body).error, null);
+    fail = true; bad.rebuild();
+    const stale = JSON.parse((await ask('/api/snapshot')).body);
+    assert.match(stale.error, /BOOM-REASON/, 'the last good snapshot, marked stale with the reason');
+    assert.match((await ask('/api/health')).body, /BOOM-REASON/);
+  } finally { await bad.stop(); }
+});
+
+test('a directory junction in a run folder (no privileges needed on Windows) is never walked nor served', T, async () => {
+  const outside = path.join(root, 'outside');
+  fs.mkdirSync(outside, { recursive: true });
+  fs.writeFileSync(path.join(outside, 'leak.md'), 'SECRET-JUNCTION');
+  fs.symlinkSync(outside, path.join(root, 'vault/projects/a/tickets/ABC-1/runs/bug-resolution-r1/linked'), 'junction');
+  app.rebuild();
+  const run = JSON.parse((await get(`/api/run?id=${encodeURIComponent('a/ABC-1/bug-resolution-r1')}`)).body);
+  assert.ok(!run.files.some((f) => f.startsWith('linked')), 'not listed');
+  const r = await get(`/api/file?run=${encodeURIComponent('a/ABC-1/bug-resolution-r1')}&path=linked/leak.md`);
+  assert.equal(r.status, 404);
+  assert.ok(!r.body.includes('SECRET-JUNCTION'));
+});
+
+test('events stream opens with the current version', T, async () => {
+  const r = await get('/api/events', { firstChunk: true });
+  assert.equal(r.status, 200);
+  assert.match(r.body, /event: version\ndata: [0-9a-f]{12}/);
+});
