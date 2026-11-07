@@ -160,6 +160,64 @@ test('phase strip steps carry an icon', T, () => {
   assert.match(html, /<span class="step-icon"><svg/);
 });
 
+test('a link label with inline code keeps the code', T, () => {
+  const { html } = renderMarkdown('See [`SKILL.md`](../SKILL.md) now.');
+  assert.match(html, /<a href="\.\.\/SKILL\.html"><code>SKILL\.md<\/code><\/a>/);
+  assert.doesNotMatch(html, /undefined/);
+});
+
+test('a pipe inside a code span does not split a table cell; extra cells are a problem', T, () => {
+  const md = '| ID | Rule | Why | Implemented in |\n|---|---|---|---|\n| BUG-P1-01 | Run `a | b` now. | Because. | SKILL step 1 |\n| BUG-P1-02 | One. | Two. | Three. | Four. |\n';
+  const { rules, problems } = renderMarkdown(md);
+  assert.equal(rules[0].rule, 'Run `a | b` now.');
+  assert.equal(rules[0].impl, 'SKILL step 1');
+  assert.match(problems.join('\n'), /BUG-P1-02: 5 cells, the header has 4/);
+});
+
+test('only http, https and mailto links become hrefs; other schemes are a problem', T, () => {
+  const { html, problems } = renderMarkdown('[click](javascript:alert(1)) and [ok](https://example.com)');
+  assert.doesNotMatch(html, /javascript:/);
+  assert.match(html, /href="https:\/\/example\.com"/);
+  assert.match(problems.join('\n'), /unsafe link scheme/);
+});
+
+test('phase-map rows check every link and rule reference', T, () => {
+  const md = '# BUG-P1-01 title\n\n| Phase | What | Gate | Detail |\n|---|---|---|---|\n| P1 see BUG-P1-02 | [a](a.md) | none | [b](b.md) |\n\nLink [label BUG-P1-03](c.md).\n';
+  const { links, refs, problems } = renderMarkdown(md);
+  assert.deepEqual([...links].sort(), ['a.md', 'b.md', 'c.md']);
+  assert.deepEqual([...refs].sort(), ['BUG-P1-01', 'BUG-P1-02', 'BUG-P1-03']);
+  assert.match(problems.join('\n'), /phase row "P1 see BUG-P1-02": more than one link/);
+});
+
+test('the rules page resolves links in rule cells from the site root', T, () => {
+  const src = tmp();
+  const out = tmp();
+  write(src, {
+    'INDEX.md': '# PRDs\n',
+    'bug/README.md': '# bug\n',
+    'bug/phases/1-p.md': '# P\n\n| ID | Rule | Why | Implemented in |\n|---|---|---|---|\n| BUG-P1-01 | See [the overview](../README.md). | Why. | x |\n',
+  });
+  const r = build({ src, out, ownerRulesText: '' });
+  assert.deepEqual(r.errors, []);
+  const rules = fs.readFileSync(path.join(out, 'rules.html'), 'utf8');
+  assert.match(rules, /<td>See <a href="bug\/README\.html">the overview<\/a>\.<\/td>/);
+});
+
+test('overview counts evidence and check gates apart', T, () => {
+  const src = tmp();
+  const out = tmp();
+  write(src, {
+    'INDEX.md': '# PRDs\n',
+    'doc/README.md': '# doc\n\n> Load this when x.\n',
+    'doc/phases/1-a.md': '# A\n\n| Gate | Type | Passes when | On fail |\n|---|---|---|---|\n| G1.1 | check | x | y |\n| G2.1 | evidence | x | y |\n| G3.1 | human | x | y |\n',
+  });
+  build({ src, out, ownerRulesText: '' });
+  const readme = fs.readFileSync(path.join(out, 'doc/README.html'), 'utf8');
+  assert.match(readme, /<b>1<\/b>\s*<span>owner decisions<\/span>/);
+  assert.match(readme, /<b>1<\/b>\s*<span>evidence gates<\/span>/);
+  assert.match(readme, /<b>1<\/b>\s*<span>check gates<\/span>/);
+});
+
 test('build writes a page per file, the rules page and the assets', T, () => {
   const src = tmp();
   const out = tmp();

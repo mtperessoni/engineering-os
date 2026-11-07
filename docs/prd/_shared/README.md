@@ -29,9 +29,9 @@ end: Report and closed run | DoD, lessons, next choices
 |---|---|---|
 | A reported defect: a ticket, a QA comment, a production error, a regression after a merge | [bug-resolution](../bug-resolution/README.md) | the ask is new behaviour, a teammate's PR, or comments on the owner's own PR |
 | New or changed behaviour for a story, task or subtask | [feature-development](../feature-development/README.md) | the ticket reports a defect or a failed QA check |
-| Review a teammate's pull request | pr-review (PRD in slice 3) | the PR is the owner's own |
+| Review a teammate's pull request | [pr-review](../pr-review/README.md) | the PR is the owner's own |
 | Handle review comments on the owner's own PR | [pr-feedback](../pr-feedback/README.md) | the PR is someone else's, or the only ask is merge conflicts |
-| Audit documentation, rules or skill bundles | doc-audit (PRD in slice 3) | the subject is code or a PR |
+| Audit documentation, rules or skill bundles | [doc-audit](../doc-audit/README.md) | the subject is code or a PR |
 
 ## The common shape
 

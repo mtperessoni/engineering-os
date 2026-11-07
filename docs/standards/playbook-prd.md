@@ -13,7 +13,7 @@ A playbook PRD is the product view of one playbook: what it is for, who asks for
 
 ## v0 — target checks
 
-`node tools/prd/build.mjs --check` runs today. It exits 1 on a duplicate rule ID, an empty cell in a rule row, a PRD rule reference that resolves to no rule, or a relative link that resolves to no file. Judged at review: every element of §1 is covered or marked `none`, no rule copies SKILL wording, every rule names where it is implemented.
+`node tools/prd/build.mjs --check` runs today. It exits 1 on a duplicate rule ID, an empty cell in a rule row, a table row with more cells than its header, a PRD rule reference that resolves to no rule (in headings and link labels too), a relative link that resolves to no file, a link scheme other than http, https or mailto, or a phase-map row with more than one link. Judged at review: every element of §1 is covered or marked `none`, no rule copies SKILL wording, every rule names where it is implemented.
 
 ## 1. What a playbook PRD covers
 
@@ -63,7 +63,7 @@ The site is for people only; the Markdown stays short and is what gets edited. M
 |---|---|---|
 | `\| ID \| Rule \| Why \| Implemented in \|` | rule cards, each with an anchor, collected on the all-rules page | the rules of a phase or a shared topic |
 | `\| Gate \| Type \| Passes when \| On fail \| Owner choices \|` | decision cards: a diamond per type (`human`, `evidence`, `check`), pass and fail rows, the choices as chips split on ` · ` | the gate of a phase |
-| `\| Phase \| … \| Gate \| … \|` | the phase map with an icon per phase; a gate cell is `G2 (human)`, several separated by `/`; a link in any cell makes the step a link | the README |
+| `\| Phase \| … \| Gate \| … \|` | the phase map with an icon per phase; a gate cell is `G2 (human)`, several separated by `/`; one link per row, in any cell, makes the step a link (a second link is a `--check` error) | the README |
 | `\| Case \| What happens \| Rules \|` | "if → then" cards | `cases.md` |
 | `\| The owner's ask \| Playbook \| … \|` or `\| The ask is… \| Goes to \| Why \|` | routing cards: ask → playbook | routing |
 | `\| File \| Load when … \|` | file cards | each README's file map |

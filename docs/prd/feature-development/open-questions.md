@@ -23,4 +23,4 @@
 
 ## Overlap with `docs/designs/feature-development/`
 
-The design README is the *candidate* v1 intent page; this PRD describes the shipped 0.4.3. Read the design for intent and history, this PRD for current behaviour.
+The design README is the intent page of this playbook's v1; how design pages and PRDs relate is on [INDEX.md](../INDEX.md#playbooks).
