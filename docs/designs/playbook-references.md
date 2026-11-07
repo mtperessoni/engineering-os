@@ -10,7 +10,7 @@
 
 The playbooks follow skill-creator's progressive disclosure: the description is always in context, `SKILL.md` loads when the playbook starts, and everything else loads only when a step needs it.
 
-- **S0 load** is `SKILL.md` plus `shared/run-contract.md`. Their target is the S0 load budget of [context-loading §1](../architecture/context-loading.md#1-loading-tiers-and-budgets), with the contract holding only what every run needs from S0. All five playbooks are over it today (`check.mjs` check `s0-load`), until they are split as the [playbook standard](../standards/playbook-authoring/README.md) says. `tools/install-skill.test.mjs` also caps `SKILL.md` at 300 lines.
+- **S0 load** is `SKILL.md` plus `shared/run-contract.md`. Their target is the S0 load budget of [context-loading §1](../architecture/context-loading.md#1-loading-tiers-and-budgets), with the contract holding only what every run needs from S0. All five playbooks are over it today (`check.mjs` check `s0-load`), until they are split as the [playbook standard](../standards/playbook-authoring/README.md) says. `tools/install-skill.test.mjs` holds `SKILL.md` to the spec's 500 lines (LC-03).
 - **One pointer, one trigger.** Each reference is pointed to from the one step that needs it, with "read when ...". The file repeats the trigger in its first lines ("Read when: ..."), so a reader that lands on it knows whether it should be there.
 - **References vs assets.** `references/` is read (method, examples, host facts); `assets/` is filled by the run (sheets, briefs, record templates). A template filled in braces is an asset.
 - **One file per variant.** Host procedures are split by `pr_host`; a run reads one.
