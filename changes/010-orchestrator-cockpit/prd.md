@@ -109,8 +109,7 @@ The answer to "what is happening and where do I look next".
 |---|---|
 | CKP-PRJ-01 | A header of counts as status pills (working, need you, active today), subjects and last activity; the untriaged lesson count. |
 | CKP-PRJ-02 | The work board of CKP-WRK-01 to 03, limited to the project. |
-| CKP-PRJ-03 | New-work tokens per day over 14 days, with the context re-read from cache stated beside it. |
-| CKP-PRJ-04 | With Details: flags over time (last check red, agent error, denied, interrupted, compacted, no check after edit) as a heat grid. |
+| CKP-PRJ-03 | A summary of the project's analytics over the analytics range (CKP-ANA-12), linking to them. Its charts are on its Analytics page, not here (owner decision, 2026-11-07): new tokens per day with the context re-read from cache stated beside it, and, with Details, flags over time (last check red, agent error, denied, interrupted, compacted, no check after edit) as a heat grid, both over the chosen range, for every project or one. |
 
 ### 6.4 Subject and run
 
