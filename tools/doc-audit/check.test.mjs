@@ -1,0 +1,265 @@
+// Tests for tools/doc-audit/check.mjs (offline; every fixture is a temp folder removed after the run).
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { audit, githubSlug, CHECKS } from './check.mjs';
+
+const T = { timeout: 30000 };
+const SCRIPT = path.join(import.meta.dirname, 'check.mjs');
+const made = [];
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const fixture = (files) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-doc-audit-'));
+  made.push(root);
+  for (const [p, s] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), s); }
+  return root;
+};
+const RULES = { 'rules/core.md': 'R-ABC-01: A rule.\nR-OUT-01: Nothing outward.\n' };
+const of = (r, check) => r.findings.filter((f) => f.check === check);
+const run = (root, inputs, opts = {}) => audit({ root, inputs, terms: false, ...opts });
+
+const SKILL = (name, extra = '') => `---\nname: ${name}\ndescription: >-\n  Use when testing. Do not use when not testing.\nmetadata:\n  eos-kind: "playbook"\n  eos-version: "0.1.0"\n  eos-maturity: "draft"\n  eos-origin: "a test"\n  eos-owner: "owner"\n  eos-review-by: "2027-01-01"\n---\n\n# ${name}\n\n## S0 Scope\n\n0. Read \`shared/run-contract.md\` first.\n${extra}`;
+
+test('the GitHub slug keeps hyphens and underscores, drops punctuation and maps each space to a hyphen', T, () => {
+  assert.equal(githubSlug('v0 — enforced now'), 'v0--enforced-now');
+  assert.equal(githubSlug('5. When projects differ — the variance model'), '5-when-projects-differ--the-variance-model');
+  assert.equal(githubSlug('Parts — load when'), 'parts--load-when');
+  assert.equal(githubSlug('A `code` heading_x!'), 'a-code-heading_x');
+});
+
+test('dead relative links and anchors are found; code, URLs and repeated headings are handled', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/a.md': '# A\n\n## Two words\n\n## Two words\n\nSee [b](b.md), [gone](gone.md), [anchor](b.md#real-one), [bad](b.md#nope), [self](#two-words-1), [web](https://x.test/y.md).\n`[code](missing.md)`\n```\n[fenced](missing2.md)\n```\n',
+    'docs/b.md': '# B\n\n## Real one\n<a id="custom"></a>\n[c](a.md#custom-missing) [d](#custom)\n',
+  });
+  const r = run(root, ['docs']);
+  assert.deepEqual(of(r, 'link').map((f) => `${f.file}:${f.line}`), ['docs/a.md:7']);
+  assert.match(of(r, 'link')[0].message, /gone\.md/);
+  assert.deepEqual(of(r, 'anchor').map((f) => `${f.file}:${f.line}:${f.message.includes('nope') || f.message.includes('custom-missing')}`), ['docs/a.md:7:true', 'docs/b.md:5:true']);
+});
+
+test('cited Core paths and tool names must exist unless the line marks them planned or Vault', T, () => {
+  const root = fixture({ ...RULES,
+    'tools/real.mjs': '', 'tools/sub/helper.mjs': '',
+    'docs/a.md': [
+      '# A', '',
+      'Run `tools/real.mjs` and `node "$EOS_CORE/tools/sub/helper.mjs"`.',
+      'Run `tools/ghost.mjs`.',
+      'The `tools/later.mjs` is planned for slice 1.3.',
+      'Vault copy: `<Vault>/evals/x.md` and `docs/**` and `changes/NNN-<slug>/`.',
+      'Call `helper.mjs` and `phantom.mjs`.',
+      '```', 'node "$EOS_CORE/tools/fenced-ghost.mjs" --x', '```', '',
+    ].join('\n'),
+  });
+  const r = run(root, ['docs']);
+  assert.deepEqual(of(r, 'path').map((f) => `${f.line}:${f.message.match(/`([^`]+)`/)[1]}`), ['4:tools/ghost.mjs', '9:tools/fenced-ghost.mjs']);
+  assert.deepEqual(of(r, 'tool').map((f) => `${f.line}:${f.message.match(/`([^`]+)`/)[1]}`), ['7:phantom.mjs']);
+  const ex = fixture({ ...RULES, 'playbooks/p/references/example-sheet.md': '# E\n\nRead when.\n\nThe fictional repo has `docs/release.md` and `bake.sh`.\n' });
+  const rx = run(ex, ['playbooks']);
+  assert.equal(of(rx, 'path').length + of(rx, 'tool').length, 0, 'a filled example describes a fictional repository');
+});
+
+test('rule IDs must be defined in rules/', T, () => {
+  const root = fixture({ ...RULES, 'docs/a.md': '# A\n\nSee [R-ABC-01] and R-XYZ-09.\n' });
+  const r = run(root, ['docs']);
+  assert.deepEqual(of(r, 'rule-id').map((f) => `${f.line}:${f.message.includes('R-XYZ-09')}`), ['3:true']);
+});
+
+test('absolute machine paths are errors in rules, playbooks and standards, warnings elsewhere; URLs pass', T, () => {
+  const root = fixture({ ...RULES,
+    'playbooks/p/references/x.md': '# X\n\nRead when testing. Open C:/Users/someone/file.md now.\n',
+    'docs/standards/s.md': '# S\n\n> Load this when testing.\n\nSee /home/someone/x and https://example.test/a:/b.\n',
+    'changes/001/note.md': '# N\n\nOutput at D:\\work\\out.txt.\n',
+  });
+  const r = run(root, ['playbooks', 'docs', 'changes']);
+  assert.deepEqual(of(r, 'machine-path').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(), ['changes/001/note.md:3:warn', 'docs/standards/s.md:5:error', 'playbooks/p/references/x.md:3:error']);
+  for (const f of of(r, 'machine-path')) assert.doesNotMatch(f.message, /someone|work/, 'the path itself is never printed');
+});
+
+test('the language check flags a non-English paragraph but not quoted owner prompts', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/a.md': '# A\n\n> Load this when testing.\n\nThe owner types "faça o diagnóstico, não precisa implementar" and the run starts.\n\nEste parágrafo não está em inglês e também precisa de tradução para o time.\n\nA plain English paragraph about the configuration of the system.\n',
+  });
+  const r = run(root, ['docs']);
+  assert.deepEqual(of(r, 'language').map((f) => f.line), [7]);
+});
+
+test('the term check calls the hook script, keeps only files in scope and never prints a value', T, () => {
+  const fake = (code, lines) => `process.stderr.write(${JSON.stringify(lines.join('\n') + '\n')}); process.exit(${code});\n`;
+  const root = fixture({ ...RULES, 'docs/a.md': '# A\n\nx\ny\n', 'other/b.md': 'z\n',
+    'tools/hooks/term-check.mjs': fake(1, ['term-check: docs/a.md:3: registered name of project p1', 'term-check: other/b.md:1: registered name of project p1', 'term-check: 2 hit(s). Move the text.']) });
+  const r = audit({ root, inputs: ['docs'] });
+  assert.deepEqual(of(r, 'term').map((f) => `${f.file}:${f.line}:${f.severity}`), ['docs/a.md:3:error']);
+  assert.match(of(r, 'term')[0].message, /registered name/);
+  assert.doesNotMatch(of(r, 'term')[0].message, /p1/, 'the project id is withheld too: it can be a client name');
+  const closed = fixture({ ...RULES, 'docs/a.md': '# A\n', 'tools/hooks/term-check.mjs': fake(2, ['term-check: no term list']) });
+  const r2 = audit({ root: closed, inputs: ['docs'] });
+  assert.deepEqual(of(r2, 'term').map((f) => f.severity), ['warn']);
+  assert.match(of(r2, 'term')[0].message, /failed closed/);
+  const none = fixture({ ...RULES, 'docs/a.md': '# A\n' });
+  assert.equal(audit({ root: none, inputs: ['docs'] }).summary.term, 'skipped: no tools/hooks/term-check.mjs');
+});
+
+test('playbook frontmatter: keys, name, description, kind and harness keys; SKILL.md line cap', T, () => {
+  const bad = '---\nname: wrong\nallowed-tools: Bash\ndescription: "Does things."\nmetadata:\n  eos-version: "0.1.0"\n---\n\n# x\n' + 'line\n'.repeat(300);
+  const root = fixture({ ...RULES, 'playbooks/good/SKILL.md': SKILL('good'), 'playbooks/bad/SKILL.md': bad, 'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' });
+  const r = run(root, ['playbooks']);
+  const fm = of(r, 'frontmatter');
+  assert.ok(fm.every((f) => f.file === 'playbooks/bad/SKILL.md'), JSON.stringify(fm));
+  const msgs = fm.map((f) => f.message).join('\n');
+  for (const want of [/name .*folder/, /harness key allowed-tools/, /Use when/, /Do not use when/, /eos-kind/]) assert.match(msgs, want);
+  assert.deepEqual(of(r, 'skill-size').map((f) => f.file), ['playbooks/bad/SKILL.md']);
+});
+
+test('bundle pointers: orphans, missing files, shared files and placeholder pointers', T, () => {
+  const extra = 'Read `references/a.md` when you start. Fill `assets/sheet.md`. Read `references/missing.md` when stuck.\nBefore the first call, read `shared/host-<pr_host>.md`.\n';
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', extra),
+    'playbooks/p/references/a.md': '# A\n\nRead when you start.\n',
+    'playbooks/p/references/orphan.md': '# O\n\nRead when never.\n',
+    'playbooks/p/assets/sheet.md': '# Sheet {x}\n',
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0. Create from `shared/state.yaml`.\n',
+    'playbooks/_shared/state.yaml': 'status: active\n',
+    'playbooks/_shared/host-a.md': '# H\n\nRead before the first host call.\n',
+    'playbooks/_shared/unused.md': '# U\n\nRead when nothing.\n',
+  });
+  const r = run(root, ['playbooks']);
+  assert.deepEqual(of(r, 'pointer').map((f) => `${f.file}:${f.message.split(':')[0]}`).sort(), [
+    'playbooks/_shared/unused.md:orphan', 'playbooks/p/SKILL.md:missing', 'playbooks/p/references/orphan.md:orphan',
+  ]);
+});
+
+test('every reference opens with a read-when line and every SKILL pointer to a reference says when', T, () => {
+  const extra = 'Read `references/a.md` when you start.\nThe facts are in `references/b.md`.\n';
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', extra),
+    'playbooks/p/references/a.md': '# A\n\nRead when you start.\n',
+    'playbooks/p/references/b.md': '# B\n\nThese are facts.\n',
+    'playbooks/_shared/run-contract.md': '# C\n\nThe contract.\n',
+  });
+  const r = run(root, ['playbooks']);
+  assert.deepEqual(of(r, 'read-when').map((f) => `${f.file}:${f.line}`).sort(), ['playbooks/_shared/run-contract.md:1', 'playbooks/p/SKILL.md:20', 'playbooks/p/references/b.md:1']);
+});
+
+test('a pointer inside a numbered or labelled step takes its "when" from the step', T, () => {
+  const extra = '3. **Record** with the template in `references/a.md`.\n**S0.6 Comments.** The fields are in `references/a.md`.\nBackground lives in `references/a.md`.\n';
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', extra),
+    'playbooks/p/references/a.md': '# A\n\nRead when recording.\n',
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n',
+  });
+  assert.deepEqual(of(run(root, ['playbooks']), 'read-when').map((f) => f.line), [21]);
+});
+
+test('an allowlist suppresses an answered false positive by check, file and message text, and counts it', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/a.md': '# A\n\n> Load this when.\n\nFormats (`evals/evals.json`) and `tools/gone.mjs`.\nOn C:/x/y.\n',
+    'allow.tsv': '# check\tfile\tmessage contains\npath\tdocs/a.md\tevals/evals.json\nmachine-path\tdocs/a.md\n',
+  });
+  const r = run(root, ['docs'], { allow: path.join(root, 'allow.tsv') });
+  assert.deepEqual(of(r, 'path').map((f) => f.message.match(/`([^`]+)`/)[1]), ['tools/gone.mjs']);
+  assert.equal(of(r, 'machine-path').length, 0);
+  assert.equal(r.summary.allowed, 2);
+});
+
+test('one machine-path finding per line, however many paths it holds', T, () => {
+  const root = fixture({ ...RULES, 'docs/a.md': '# A\n\n> Load this when.\n\nFrom C:/a/b to D:/c/d.\n' });
+  assert.equal(of(run(root, ['docs']), 'machine-path').length, 1);
+});
+
+test('the S0 load is reported per playbook and warns above the cap', T, () => {
+  const extra = '1. Read `references/a.md` before step 1.\n\n## P1 Work\n\n2. Read `references/b.md` when working.\n';
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', extra),
+    'playbooks/p/references/a.md': '# A\n\nRead before step 1.\n' + 'x\n'.repeat(10),
+    'playbooks/p/references/b.md': '# B\n\nRead when working.\n' + 'x\n'.repeat(50),
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' + 'x\n'.repeat(20),
+  });
+  const skillLines = SKILL('p', extra).split('\n').length; // includes the empty string after the final newline
+  const r = run(root, ['playbooks']);
+  const s0 = of(r, 's0-load');
+  assert.equal(s0.length, 1);
+  assert.equal(s0[0].severity, 'info');
+  assert.match(s0[0].message, new RegExp(`S0 load ${skillLines - 1 + 23 + 13} lines`));
+  assert.equal(of(run(root, ['playbooks'], { s0Cap: 50 }), 's0-load')[0].severity, 'warn');
+});
+
+test('duplicated sentences across files are reported unless one occurrence links the other', T, () => {
+  const s = 'Every document answers one question and is its own canonical source of truth.';
+  const root = fixture({ ...RULES,
+    'docs/a.md': `# A\n\n> Load this when testing.\n\n${s}\n`,
+    'docs/b.md': `# B\n\n> Load this when testing.\n\n${s}\n`,
+    'docs/c.md': `# C\n\n> Load this when testing.\n\n${s} ([a](a.md))\n`,
+  });
+  const r = run(root, ['docs']);
+  assert.deepEqual(of(r, 'dup-sentence').map((f) => `${f.file}:${f.line}`), ['docs/b.md:5']);
+  assert.match(of(r, 'dup-sentence')[0].message, /docs\/a\.md:5/);
+  const ex = fixture({ ...RULES, 'playbooks/p/assets/sheet.md': `# S\n\n${s}\n`, 'playbooks/p/references/example-sheet.md': `# E\n\n${s}\n` });
+  assert.equal(of(run(ex, ['playbooks']), 'dup-sentence').length, 0, 'a filled example repeats its template by design');
+});
+
+test('ADR status lines and the decisions index agree', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/decisions/INDEX.md': '# Decisions\n\n> Load the one ADR.\n\n| ADR | Decision |\n|---|---|\n| [ADR-0001](ADR-0001-a.md) | Canonical decisions of the rounds. |\n| [ADR-0002](ADR-0002-b.md) | Something. |\n',
+    'docs/decisions/ADR-0001-a.md': '# ADR-0001\n\n> Load this when.\n\n**Status:** proposed · **Date:** 2026-01-01\n',
+    'docs/decisions/ADR-0002-b.md': '# ADR-0002\n\n> Load this when.\n\nNo status here.\n',
+    'docs/decisions/ADR-0003-c.md': '# ADR-0003\n\n> Load this when.\n\n**Status:** accepted · **Date:** 2026-01-01\n',
+  });
+  const r = run(root, ['docs']);
+  assert.deepEqual(of(r, 'adr-status').map((f) => `${f.file}:${f.severity}`).sort(), [
+    'docs/decisions/ADR-0002-b.md:error', 'docs/decisions/ADR-0003-c.md:error', 'docs/decisions/INDEX.md:warn',
+  ]);
+});
+
+test('an "enforced now" section that names a tool Core does not have is stale', T, () => {
+  const doc = '# S\n\n> Load this when testing.\n\n## v0 — enforced now\n\nChecked by `eos lint` and `tools/real.mjs`.\n\n## Later\n\nPlanned: `eos eval`.\n';
+  const root = fixture({ ...RULES, 'tools/real.mjs': '', 'docs/standards/s.md': doc });
+  const r = run(root, ['docs']);
+  assert.deepEqual(of(r, 'stale-enforced').map((f) => `${f.line}:${f.message.includes('eos lint')}`), ['7:true']);
+  fs.writeFileSync(path.join(root, 'tools', 'eos.mjs'), '');
+  assert.equal(of(run(root, ['docs']), 'stale-enforced').length, 0);
+});
+
+test('docs carry a load line, stay under the size cap and are reachable from an index', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/INDEX.md': '# Router\n\n> This is the only file you need to open first.\n\n[a](a.md)\n',
+    'docs/a.md': '# A\n\n> Load this when testing.\n' + 'x\n'.repeat(310),
+    'docs/b.md': '# B\n\nNo load line.\n',
+  });
+  const r = run(root, ['docs']);
+  assert.deepEqual(of(r, 'load-line').map((f) => f.file), ['docs/b.md']);
+  assert.deepEqual(of(r, 'doc-size').map((f) => f.file), ['docs/a.md']);
+  assert.deepEqual(of(r, 'index-orphan').map((f) => f.file), ['docs/b.md']);
+});
+
+test('the default scope is rules, docs without the archive, playbooks and README.md', T, () => {
+  const root = fixture({ ...RULES, 'README.md': '# R\n', 'docs/a.md': '# A\n\n> Load this when.\n', 'docs/archive/old.md': '# Old\n\n[x](gone.md)\n', 'changes/001/n.md': '[x](gone.md)\n', 'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' });
+  const r = run(root, undefined);
+  assert.equal(r.summary.files, 4, 'README.md, rules/core.md, docs/a.md and the shared contract');
+  assert.equal(of(r, 'link').length, 0);
+});
+
+test('the CLI writes JSONL findings plus a summary line, exits 1 on an error, and lists its checks', T, () => {
+  const root = fixture({ ...RULES, 'docs/a.md': '# A\n\n> Load this when.\n\n[x](gone.md)\n' });
+  const out = path.join(root, 'out.jsonl');
+  const r = spawnSync(process.execPath, [SCRIPT, '--root', root, '--no-terms', '--out', out, 'docs'], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  const lines = fs.readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const last = lines.pop();
+  assert.ok(last.summary, 'the last line is the summary');
+  assert.equal(last.summary.bySeverity.error, 1);
+  for (const f of lines) assert.deepEqual(Object.keys(f), ['check', 'file', 'line', 'severity', 'message']);
+  assert.match(r.stdout, /1 error/);
+  const ok = fixture({ ...RULES, 'docs/a.md': '# A\n\n> Load this when.\n' });
+  const r2 = spawnSync(process.execPath, [SCRIPT, '--root', ok, '--no-terms', 'docs'], { encoding: 'utf8' });
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.ok(JSON.parse(r2.stdout.trim().split('\n').pop()).summary);
+  const list = spawnSync(process.execPath, [SCRIPT, '--list-checks'], { encoding: 'utf8' });
+  assert.equal(list.status, 0);
+  for (const c of CHECKS) assert.match(list.stdout, new RegExp(`^${c.id}\\b`, 'm'));
+  const bad = spawnSync(process.execPath, [SCRIPT, '--root', ok, 'nope'], { encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+});

@@ -1,0 +1,2 @@
+# Doc-audit allowlist: answered false positives of tools/doc-audit/check.mjs, one per line, tab-separated:
+# check<TAB>file<TAB>text the message contains (optional). Add a row only for an item the owner answered D.
