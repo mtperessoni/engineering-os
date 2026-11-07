@@ -351,8 +351,11 @@ const isoOf = (t) => { const m = ms(t); return Number.isFinite(m) ? new Date(m).
 function sessionRecord(d, extra) {
   const tokens = num(d.tokens);
   const agentsT = num(d.tokens_agents);
+  // The digest splits the main session (tokens_by) and its agents (tokens_agents_by) apart; the page shows their sum,
+  // like the transcript reading that stands in for older digests.
+  const part = (o, k) => (o && typeof o === 'object' ? num(o[k]) : 0);
   const tb = d.tokens_by && typeof d.tokens_by === 'object'
-    ? { in: num(d.tokens_by.in), out: num(d.tokens_by.out), cache_read: num(d.tokens_by.cache_read), cache_write: num(d.tokens_by.cache_write), source: str(d.tokens_by.source) ?? 'digest' }
+    ? { ...Object.fromEntries(['in', 'out', 'cache_read', 'cache_write'].map((k) => [k, part(d.tokens_by, k) + part(d.tokens_agents_by, k)])), source: str(d.tokens_by.source) ?? 'digest' }
     : null;
   return {
     id: String(d.session ?? extra.id),
@@ -487,7 +490,7 @@ function runDirs(vault) {
 }
 
 // The sheets a playbook writes, in the order a waiting run most likely waits on them (plan 012 will fix one name each).
-const SHEETS = ['plan.md', 'repro-sheet.md', 'handoff-sheet.md', 'findings-sheet.md', 'review-sheet.md', 'plan-sheet.md', 'feedback-sheet.md', 'ship/sheet.md', 'final/sheet.md'];
+const SHEETS = ['sheets/go-ahead.md', 'plan.md', 'repro-sheet.md', 'handoff-sheet.md', 'findings-sheet.md', 'review-sheet.md', 'plan-sheet.md', 'feedback-sheet.md', 'ship/sheet.md', 'final/sheet.md'];
 const inRun = (dir, rel) => { const f = path.join(dir, ...String(rel).split('/')); return !rel.includes('..') && fs.existsSync(f) && fs.statSync(f).isFile() ? f : null; };
 
 /** The sheet a waiting run waits on: its title, numbered choices (top-level `1.` lines, after a "Choices" line when
@@ -563,7 +566,11 @@ function readRun(loc, { cache, phases, skipped }) {
   // the first sheet the run folder holds. Its numbered choices and its "Answer like …" line say what the owner owes.
   const open = arr(s.handoff?.open).map(String);
   const waiting = WAITING.has(status) ? { gate: lastGate?.result === 'waiting' ? lastGate.id : (s.next ?? null), sheet: lastGate?.result === 'waiting' ? str(lastGate.sheet) : null, since: lastGate?.result === 'waiting' ? lastGate.ts : s.updated ?? null, open } : null;
-  if (waiting) Object.assign(waiting, sheetOf(loc.dir, [waiting.sheet, ...open.flatMap((o) => [...o.matchAll(/([\w./-]+\.md)\b/g)].map((m) => m[1]))], cache));
+  // Plan 012 (RUN-ART): `sheet` is a kind whose file is sheets/<kind>.md; an exception stop (X-INFO, X-SCOPE, …) has no
+  // file and asks in handoff.open.
+  const kindFile = (k) => (!k ? null : /\.md$/.test(k) ? k : `sheets/${k}.md`);
+  if (waiting && /^X-/.test(waiting.sheet ?? '')) Object.assign(waiting, { sheet_file: null, sheet_title: null, items: [], answer_hint: null });
+  else if (waiting) Object.assign(waiting, sheetOf(loc.dir, [kindFile(waiting.sheet), ...open.flatMap((o) => [...o.matchAll(/([\w./-]+\.md)\b/g)].map((m) => m[1]))], cache));
   return {
     ...base, legacy: false,
     playbook: s.playbook ?? null, run: s.run ?? null, status, next: s.next ?? null, route: s.route ?? null,

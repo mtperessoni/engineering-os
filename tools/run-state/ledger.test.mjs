@@ -72,6 +72,18 @@ test('append adds ts and kind, writes one line per call, and keeps earlier lines
   assert.equal(got[1].host_id, 'abc123');
 });
 
+test('append stamps the harness session id, so a session links to the run it wrote (plan 010 gap G3)', T, () => {
+  const run = runDir();
+  append(run, 'step', { step: 'S1', result: 'done' }, { session: 'sess-abcdef12' });
+  append(run, 'step', { step: 'S2', result: 'done', session: 'given-by-caller' }, { session: 'sess-abcdef12' });
+  append(run, 'step', { step: 'S3', result: 'done' }, { session: '' });
+  const got = lines(run);
+  assert.equal(got[0].session, 'sess-abcdef12');
+  assert.equal(got[1].session, 'given-by-caller', 'a session the caller gives wins');
+  assert.ok(!('session' in got[2]), 'no session known: no field');
+  assert.deepEqual(checkEntry('step', got[0]).filter((e) => !/\bts\b/.test(e)), [], 'the extra field passes the kind check');
+});
+
 test('append refuses an invalid entry, a missing run folder and a ledger with a partial last line', T, () => {
   const run = runDir();
   assert.throws(() => append(run, 'gate', { id: 'G1' }), /result/);

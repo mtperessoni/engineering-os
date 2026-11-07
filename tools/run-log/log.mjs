@@ -92,6 +92,7 @@ const DIGEST_HEADER = [
   'Run log: one agent session, distilled from its transcript by Core tools/run-log/log.mjs (plan 007). Generated: do not edit.',
   'summary: the one-line roll-up; grep -r "^summary:" over a project folder lists its runs.',
   'tokens: input + output + cache read + cache write, summed over every turn. peak_context: the largest single-turn input.',
+  'tokens_by / tokens_agents_by: the same totals by kind {in, out, cache_read, cache_write}; cache_read is context re-read each turn, not new work.',
   'agents[].result: ok | error | stopped | launched | unfinished | unknown; recovered: failed, was resumed and finished.',
 ];
 const NOTES_HEADER = ['Run log notes: the closing judgment of each delivery (R-LEARN-01), appended by Core tools/run-log/log.mjs note. Do not edit.'];
@@ -252,6 +253,7 @@ function extract(lines) {
 function usageOf(lines) {
   const seen = new Set(); const models = new Set(); const stamps = [];
   let turns = 0; let calls = 0; let peak = 0; let lastWork = null;
+  const by = { in: 0, out: 0, cache_read: 0, cache_write: 0 }; // the tokens total split by kind (plan 010 gap G1)
   for (const line of lines) {
     let rec; try { rec = JSON.parse(line); } catch { continue; }
     if (rec.timestamp && !Number.isNaN(Date.parse(rec.timestamp))) stamps.push(rec.timestamp);
@@ -264,10 +266,12 @@ function usageOf(lines) {
       seen.add(m.id); turns++;
       const u = m.usage;
       peak = Math.max(peak, (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0));
+      by.in += u.input_tokens || 0; by.out += u.output_tokens || 0;
+      by.cache_read += u.cache_read_input_tokens || 0; by.cache_write += u.cache_creation_input_tokens || 0;
     }
   }
   stamps.sort();
-  return { turns, tool_calls: calls, peak_context: peak, models: [...models], started: stamps[0] ?? null, ended: stamps.at(-1) ?? null, lastWork };
+  return { turns, tool_calls: calls, peak_context: peak, models: [...models], started: stamps[0] ?? null, ended: stamps.at(-1) ?? null, lastWork, by };
 }
 
 /** The digest of one session's transcript lines (strings); subagents: [{ meta, lines }]. Pure: no I/O. */
@@ -276,6 +280,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
   const x = extract(lines);
   const flags = new Set();
   let agentTokens = 0;
+  const agentsBy = { in: 0, out: 0, cache_read: 0, cache_write: 0 };
   // Agents a subagent launched join the list, tagged with their parent; any transcript can then find its launch.
   const subs = subagents.map((sub) => ({ sub, by: sub.workflow ? `workflow:${sub.workflow}` : `agent:${sub.meta?.agentType || 'unknown'}`, y: extract(sub.lines) }));
   const byUse = new Map(x.agentByUse);
@@ -288,6 +293,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
     const use = usageOf(sub.lines);
     const scan = scanLines(sub.lines, null);
     agentTokens += scan.tokens;
+    for (const k of Object.keys(agentsBy)) agentsBy[k] += use.by[k];
     x.checks.push(...y.checks.map((c) => ({ ...c, by })));
     x.commits.push(...y.commits.map((c) => ({ ...c, by })));
     x.skills.push(...y.skills.map((k) => ({ ...k, by })));
@@ -305,7 +311,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
     if (typeof sub.meta?.finished === 'boolean') {
       if (a.result === 'launched' || a.result === 'unknown') a.result = sub.meta.finished ? 'ok' : 'unfinished';
       else if (a.result === 'error' && sub.meta.finished && a.errTs && use.lastWork > a.errTs) { a.result = 'ok'; a.recovered = true; }
-    }    Object.assign(a, { model: use.models[0] ?? null, started: use.started, ended: use.ended, active_min: scan.activeMin, tokens: scan.tokens, turns: use.turns, tool_calls: use.tool_calls, peak_context: use.peak_context });
+    }    Object.assign(a, { model: use.models[0] ?? null, started: use.started, ended: use.ended, active_min: scan.activeMin, tokens: scan.tokens, tokens_by: use.by, turns: use.turns, tool_calls: use.tool_calls, peak_context: use.peak_context });
   }
   for (const a of x.agents) delete a.errTs;
   const own = usageOf(lines);
@@ -341,6 +347,8 @@ export function digestLines(lines, { subagents = [] } = {}) {
     active_min: s.activeMin,
     tokens: s.tokens,
     tokens_agents: agentTokens,
+    tokens_by: own.by,
+    tokens_agents_by: agentsBy,
     turns: own.turns,
     tool_calls: own.tool_calls,
     peak_context: own.peak_context,

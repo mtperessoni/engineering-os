@@ -62,7 +62,8 @@ How a running session, a finished session and a playbook run are tied together:
 ```
 registry <pid>.json --sessionId--> live transcript --digestLines/subjectOf--> project + subject   (confirmed while live)
 digest <date>-<session8>.yaml ------------------------------------------------> project + subject   (confirmed)
-ledger line {session: <id>} ----------------------------------------------------> run               (confirmed, needs G3)
+ledger line {session: <id>} ----------------------------------------------------> run               (confirmed, slice 4)
+transcript tool call writing tickets/<subject>/runs/<folder> ---------------------> run               (confirmed)
 digest subject == run subject AND digest [started, ended] overlaps ledger ts ---> run               (probable, fallback)
 ```
 
@@ -187,9 +188,9 @@ Checked against the working tree and the Vault on 2026-11-07.
 | Live subject, tokens, agents, what it does now | `digestLines`, `subjectOf` of `tools/run-log/log.mjs` on the live transcript; open tool calls in the same lines | confirmed: the cockpit showed its own session "calling playwright" while it ran (2026-11-07) |
 | Finished sessions with tokens, agents, checks, commits, flags | digests v2 | confirmed (a project `a` digest of 2026-11-07) |
 | Are the token numbers real? | the API `usage` of each message, each message ID counted once (`tools/scan/usecases.mjs`) | confirmed real, but the sum misleads: over the 24 h to 2026-11-07 17:40 the main transcripts held 1,368M tokens, of which 98.3 % cache reads (the conversation re-read every turn), 1.4 % cache writes, 0.4 % output and under 0.1 % uncached input. The cockpit therefore leads with **new work** (input + output + cache write) and shows cache reads apart. |
-| Token split per session | — | **G1 gap**: the digest sums the four kinds into `tokens`. Fix in the store: `tokens_by: {in, out, cache_read, cache_write}` in `digestLines` (slice 4), blocked while plan 011 holds uncommitted edits to `log.mjs`. Until then the cockpit reads the split from the transcript of sessions of the last 14 days (`source: transcript`), and says when it has none. |
+| Token split per session | digest `tokens_by` (main session) and `tokens_agents_by` (its agents), and `agents[].tokens_by`, each `{in, out, cache_read, cache_write}` | **G1 closed** by slice 4 for digests written from then on. Older digests take the split from their transcript while it is on disk (sessions of the last 14 days, `source: transcript`); the page says when a session has none. |
 | Phases, gates, answers, side effects per run | `state.yaml`, `ledger.jsonl` | schema confirmed. **G2 gap**: no field run uses it yet; the only real run folder (one ticket of project `a`) is the legacy `state.md` layout, and every `ledger.jsonl` found is an eval output. Handled by CKP-TKT-07; closes by itself with the first field run of a v0.4 playbook. |
-| Which session worked on which run | — | **G3 gap**: `state.yaml` `session` is a counter and ledger lines carry no session id. Fix in the store: `ledger.mjs append` stamps `session` from `CLAUDE_CODE_SESSION_ID` (the variable `log.mjs note` already reads; extra fields are already kept). Until then CKP-COR-03 links as `probable`. |
+| Which session worked on which run | ledger lines' `session`, stamped by `ledger.mjs append` from `CLAUDE_CODE_SESSION_ID`; the session's own writes into the run folder | **G3 closed** by slice 4 for ledger lines written from then on; earlier runs link `confirmed` by the transcript's writes, else `probable` (CKP-COR-03). |
 | One folder per subject | `projects/<project>/tickets/<subject>/{runs,logs}` | **G4**: closed by plan 009 (`tickets/<p>/<s>/`), moving again under plan 011 (`projects/<p>/tickets/<s>/`, in progress); the cockpit reads both, the new one first. |
 | Waiting sheet or question | ledger `gate` with `result: waiting`; `state.yaml` `handoff.open` | confirmed in the schema; the sheet's name arrives with plan 012 (`sheet` on human gate lines), until then the gate only |
 | Budget and stop point | `state.yaml` `estimate_min`, `elapsed_min`, `stop_at_min` | confirmed in the schema |

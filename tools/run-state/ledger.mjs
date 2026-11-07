@@ -291,8 +291,10 @@ function requireRun(run) {
   if (!run || !fs.existsSync(run) || !fs.statSync(run).isDirectory()) throw new Error(`no run folder at ${run}`);
 }
 
-/** Append one entry; returns the written object. Throws on a refused entry or an unsafe ledger. */
-export function append(run, kind, entry) {
+/** Append one entry; returns the written object. Throws on a refused entry or an unsafe ledger. Each line carries the
+ *  harness session that wrote it (`session`, from CLAUDE_CODE_SESSION_ID unless the entry has one), so a reader can
+ *  tie a run to the sessions that worked on it (plan 010 gap G3). */
+export function append(run, kind, entry, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID } = {}) {
   requireRun(run);
   // An artifact without sha256 gets the file's own hash; the file must be there and inside the run first.
   if (kind === 'artifact' && entry && typeof entry === 'object' && !Object.hasOwn(entry, 'sha256') && typeof entry.path === 'string' && !artifactPathErrors(entry.path).length) {
@@ -319,6 +321,7 @@ export function append(run, kind, entry) {
   const { kind: given, ...fields } = entry;
   if (kind === 'evidence' && EVIDENCE_KINDS.includes(given)) fields.evidence_kind = given;
   if (kind === 'side_effect') fields.action = fields.action.toLowerCase(); // has compares actions case-insensitively
+  if (session && fields.session === undefined) fields.session = String(session);
   const obj = { ts: new Date().toISOString(), kind, ...fields };
   const line = Buffer.from(JSON.stringify(obj) + '\n', 'utf8');
   const fd = fs.openSync(file, 'a'); // one write in append mode: the line lands whole after every earlier line
