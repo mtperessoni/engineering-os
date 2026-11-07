@@ -259,7 +259,7 @@ function liveDigest(transcript, { vault, cache, now, prefixes, projectOf }) {
   for (const sub of readSubagents(transcript)) { const s = usageOf(sub.lines); for (const k of Object.keys(by)) by[k] += s.by[k]; s.run_refs.forEach((x) => refs.add(x)); }
   const d = {
     ...body, project, subject, subject_from: from, repo, source: 'live', tokens_by: { ...by, source: 'transcript' },
-    activity: { buckets: use.buckets, now: use.now }, title: use.title, last_text: use.last_text, asking: use.asking, run_refs: [...refs],
+    activity: { buckets: use.buckets, now: use.now }, title: use.title, last_text: use.last_text, asking: use.asking, ask: use.ask, run_refs: [...refs],
   };
   memo.set(transcript, { mtime: st.mtimeMs, at: now, d });
   return d;
@@ -299,7 +299,7 @@ export function usageOf(lines, now) {
           if (writesInto(c)) for (const x of JSON.stringify(c.input ?? {}).matchAll(RUN_REF)) runRefs.add(`${x[1]}/${x[2]}`);
           if (now) open.set(c.id, { tool: c.name, since: r.timestamp, input: c.name === 'AskUserQuestion' ? c.input : null });
         } else if (c?.type === 'tool_result') open.delete(c.tool_use_id);
-        else if (now && c?.type === 'text' && r.type === 'assistant' && typeof c.text === 'string' && c.text.trim()) lastText = c.text;
+        else if (now && c?.type === 'text' && r.type === 'assistant' && typeof c.text === 'string' && c.text.trim()) lastText = c.text.slice(0, 6000);
       }
     }
     const u = m.usage;
@@ -317,9 +317,51 @@ export function usageOf(lines, now) {
   const said = lastText ? redactText(lastText.replace(/\s+/g, ' ').trim()) : null;
   return {
     by, buckets, title, run_refs: [...runRefs], asking,
+    ask: now ? askOf(lastText ? redactText(lastText) : null, asking) : null,
     last_text: said ? (said.length > TEXT_MAX ? `${said.slice(0, TEXT_MAX - 1)}…` : said) : null,
     now: last ? { tool: last.tool, since: new Date(ms(last.since)).toISOString() } : null,
   };
+}
+
+/** What ran in a session, as counts a person reads: skills (ok and failed per name, first use first), subagents,
+ *  checks green and red with the last result, commits, pushes, PRs, interruptions, denied permissions, compactions. */
+export function ranOf(s) {
+  const skills = new Map();
+  for (const k of arr(s.skills)) {
+    const name = str(k?.name ?? k);
+    if (!name) continue;
+    const row = skills.get(name) ?? { name, ok: 0, error: 0 };
+    if (k?.result === 'error') row.error++; else row.ok++;
+    skills.set(name, row);
+  }
+  const agents = { ok: 0, error: 0, other: 0 };
+  for (const a of arr(s.agents)) { if (a?.result === 'ok' || a?.result === 'recovered') agents.ok++; else if (a?.result === 'error') agents.error++; else agents.other++; }
+  const checks = arr(s.checks).filter((c) => c && c.exit != null);
+  const lastCheck = checks.at(-1);
+  return {
+    skills: [...skills.values()],
+    agents,
+    checks: { green: checks.filter((c) => Number(c.exit) === 0).length, red: checks.filter((c) => Number(c.exit) !== 0).length, last: lastCheck ? (Number(lastCheck.exit) === 0 ? 'green' : 'red') : null },
+    commits: arr(s.commits).length, pushes: num(s.pushes), prs: num(s.prs), interrupts: num(s.interrupts), denials: num(s.denials), compactions: num(s.compactions),
+  };
+}
+
+/** What a session expects from the owner, from its last message (and any unanswered AskUserQuestion): `question`
+ *  (it asks something), `decision` (a numbered list of choices to answer) or `report` (it finished and reports; it
+ *  waits for the next instruction). Questions are the sentences ending in "?", options the top-level numbered lines,
+ *  the summary its first sentence. Null when there is nothing to read. */
+export function askOf(text, asking = []) {
+  const raw = String(text ?? '').replace(/\*\*|__|`/g, '').trim();
+  if (!raw && !asking.length) return null;
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const options = lines.filter((l) => /^\d+[.)]\s+\S/.test(l)).slice(0, 8).map((l) => (l.length > 200 ? `${l.slice(0, 199)}…` : l));
+  const prose = lines.filter((l) => !/^\d+[.)]\s+\S/.test(l) && !/^#+\s/.test(l) && !/^[-|]/.test(l)).join(' ');
+  const sentences = prose.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+  const cut = (x) => (x.length > 220 ? `${x.slice(0, 219)}…` : x);
+  const questions = asking.length ? asking.map(cut) : sentences.filter((x) => x.endsWith('?')).slice(-3).map(cut);
+  const summary = raw ? cut(sentences[0] ?? lines[0] ?? '') || null : null;
+  const kind = asking.length ? 'question' : options.length ? 'decision' : questions.length ? 'question' : 'report';
+  return { kind, questions, options, summary };
 }
 
 /** An ended session's facts from its transcript and its subagents' transcripts, cached by the main file's mtime:
@@ -348,7 +390,9 @@ const objOf = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const isoOf = (t) => { const m = ms(t); return Number.isFinite(m) ? new Date(m).toISOString() : null; };
 
 /** One session record for the page: digest fields, live state, totals. */
-function sessionRecord(d, extra) {
+const sessionRecord = (d, extra) => sessionRecordWithRan(d, extra);
+
+function sessionRecordBase(d, extra) {
   const tokens = num(d.tokens);
   const agentsT = num(d.tokens_agents);
   // The digest splits the main session (tokens_by) and its agents (tokens_agents_by) apart; the page shows their sum,
@@ -384,6 +428,7 @@ function sessionRecord(d, extra) {
     run_refs: arr(d.run_refs).map(String),
     asking: extra.live ? arr(d.asking).map(String) : [],
     last_text: extra.live ? str(d.last_text) : null,
+    ask: extra.live && d.ask && typeof d.ask === 'object' ? { kind: str(d.ask.kind), questions: arr(d.ask.questions).map(String), options: arr(d.ask.options).map(String), summary: str(d.ask.summary) } : null,
     peak_context: num(d.peak_context),
     context_window: windowOf(arr(d.models)),
     turns: num(d.turns), tool_calls: num(d.tool_calls), owner_turns: num(d.owner_turns),
@@ -394,12 +439,19 @@ function sessionRecord(d, extra) {
     commits: arr(d.commits).map(objOf).map((c) => ({ sha: str(c.sha), branch: str(c.branch), ts: isoOf(c.ts) })),
     tool_errors: Object.fromEntries(Object.entries(objOf(d.tool_errors)).map(([k, v]) => [k, num(v)])),
     flags: arr(d.flags).map(String),
-    skills: arr(d.skills).map((k) => str(k?.name ?? k)),
+    skills: arr(d.skills).map((k) => ({ name: str(k?.name ?? k), result: str(k?.result), by: str(k?.by) })),
     eval: Boolean(d.eval),
     runs: [],
     entrypoint: str(extra.entrypoint),
     open: null,
   };
+}
+
+/** A session record with its "what ran" summary (slice 5): the page's journal reads `ran`, the checks stay out of it. */
+function sessionRecordWithRan(d, extra) {
+  const rec = sessionRecordBase(d, extra);
+  rec.ran = ranOf(rec);
+  return rec;
 }
 
 /**
@@ -517,6 +569,35 @@ function intakeTitle(dir, cache) {
   return r.value ?? null;
 }
 
+/** A project's display name (`name` in its project.yaml) and its repositories named by their remote's last segment,
+ *  read at run time from the Vault: Core never holds these names. */
+function projectMeta(vault, p, cache) {
+  if (!p) return { name: null, repos: [] };
+  const r = cached(cache, path.join(vault, 'projects', p.dir, 'project.yaml'), (t) => parseSubset(t));
+  const name = str(r.value?.name);
+  const repos = p.repos.map((x) => ({ key: x.key, name: (String(x.remote || '').replace(/\.git$/, '').split(/[\\/]/).filter(Boolean).at(-1)) || x.key }));
+  return { name, repos };
+}
+
+/** The stage timeline of a run (slice 5): per phase, its first and last event, the steps and gates in it, and a status:
+ *  done, current, waiting (for the owner), failed (its last gate failed), blocked, skipped (passed without a step) or
+ *  upcoming. A closed run has every reached phase done. */
+function phaseSpans(lanes, marks, status, waiting) {
+  const cur = lanes.findIndex((l) => l.key === marks.at(-1)?.lane);
+  const closed = CLOSED.has(status);
+  return lanes.map((l, i) => {
+    const ms_ = marks.filter((m) => m.lane === l.key && m.ts);
+    const gates = ms_.filter((m) => m.kind === 'gate').map((m) => ({ id: m.label, result: m.result ?? null, ts: m.ts }));
+    const times = ms_.map((m) => m.ts).sort();
+    let st;
+    if (closed) st = ms_.length ? 'done' : 'skipped';
+    else if (i < cur) st = ms_.length ? 'done' : 'skipped';
+    else if (i > cur || cur < 0) st = 'upcoming';
+    else st = waiting ? 'waiting' : status === 'blocked' ? 'blocked' : gates.at(-1)?.result === 'fail' ? 'failed' : 'current';
+    return { key: l.key, title: l.title, status: st, start: times[0] ?? null, end: times.at(-1) ?? null, steps: ms_.filter((m) => m.kind === 'step').length, gates, events: ms_.length };
+  });
+}
+
 function readRun(loc, { cache, phases, skipped }) {
   const stateFile = path.join(loc.dir, 'state.yaml');
   const base = { id: `${loc.project}/${loc.subject}/${loc.folder}`, project: loc.project, subject: loc.subject, folder: loc.folder, dir: loc.dir, files: listFiles(loc.dir), sessions: [], problems: [] };
@@ -584,7 +665,7 @@ function readRun(loc, { cache, phases, skipped }) {
     evidence: events.filter((e) => e.kind === 'evidence').map((e) => ({ id: e.id, claim: e.claim, status: e.status, artifact: e.artifact, ts: e.ts })),
     side_effects: events.filter((e) => e.kind === 'side_effect').map((e) => ({ action: e.action, target: e.target, ts: e.ts })),
     reviews: events.filter((e) => e.kind === 'review').map((e) => ({ round: e.round, critical: e.critical, high: e.high, result: e.result, ts: e.ts })),
-    timeline: { lanes, marks },
+    timeline: { lanes, marks, phases: phaseSpans(lanes, marks, status, waiting) },
     waiting,
     session_ids: [...new Set(events.map((e) => e.session).filter(Boolean).map(String))],
   };
@@ -632,7 +713,7 @@ export function buildSnapshot(opts) {
     const t = findTranscript(projectsDir, rec.cwd, rec.id, cache);
     const f = t && transcriptFacts(t, cache);
     if (!f) continue;
-    rec.title = f.title; rec.run_refs = f.run_refs;
+    rec.title = f.title ?? rec.title; rec.run_refs = f.run_refs;
     if (!rec.tokens_by) { rec.tokens_by = { ...f.by, source: 'transcript' }; rec.tokens_new = newWork(f.by); }
   }
 
@@ -716,12 +797,14 @@ export function buildSnapshot(opts) {
     if (!row.last || ms(r.updated) > ms(row.last)) row.last = r.updated;
     if (r.title && row.kind !== 'plan') row.title = r.title; // the tracker's title, from the latest run's intake
   }
-  // No intake title: the harness title of the latest session on the subject says what the work is about. Not for ad
-  // hoc subjects: one holds every unnamed session of a day, so no single session speaks for it.
+  // No intake title: a session title that names the subject's key, else the oldest session's title (the one that
+  // started the work). Never simply the newest: the run log can file an unrelated session under a key it saw. Not for
+  // ad hoc subjects: one holds every unnamed session of a day, so no single session speaks for it.
   for (const row of subjects.values()) {
     if (row.title || row.kind === 'plan' || row.kind === 'adhoc') continue;
-    const latest = sessions.filter((x) => x.project === row.project && x.subject === row.subject && x.title).sort((a, b) => ms(b.started) - ms(a.started))[0];
-    if (latest) { row.title = latest.title; row.title_from = 'session'; }
+    const titled = sessions.filter((x) => x.project === row.project && x.subject === row.subject && x.title).sort((a, b) => ms(a.started) - ms(b.started));
+    const pick = titled.find((x) => x.title.toLowerCase().includes(row.subject.toLowerCase())) ?? titled[0];
+    if (pick) { row.title = pick.title; row.title_from = 'session'; }
   }
 
   const alerts = alertsOf({ runs, sessions, now, pathExists });
@@ -733,8 +816,9 @@ export function buildSnapshot(opts) {
   const projectRows = [...ids].sort().map((id) => {
     const subs = [...subjects.values()].filter((s) => s.project === id);
     const ss = sessions.filter((s) => s.project === id);
+    const meta = projectMeta(vault, projects.find((p) => p.id === id), cache);
     return {
-      id, registered: projects.some((p) => p.id === id), subjects: subs.length,
+      id, name: meta.name, repos: meta.repos, registered: projects.some((p) => p.id === id), subjects: subs.length,
       live: ss.filter((s) => s.live).length, busy: ss.filter((s) => s.status === 'busy').length,
       waiting: runs.filter((r) => r.project === id && WAITING.has(r.status)).length,
       tokens: ss.reduce((n, s) => n + s.tokens_total, 0), alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),

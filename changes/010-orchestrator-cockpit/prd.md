@@ -50,7 +50,7 @@ The agent never uses the cockpit: agents keep reading the files directly.
 | Run files | `…/runs/<playbook>-r<N>/**` | the playbook | the text files open read-only as plain text; evidence, `subagents/` and `work/` files (plan 012) fold under a button |
 | Phases | `playbooks/<playbook>/SKILL.md`: each `## S0 …`, `## P1 …`, `## Finish` heading, the numbered steps under it and the gate IDs its heading names | playbook authors | the stepper and the timeline lanes; a ledger step `S9` maps through the numbered list, `P1.7` by its prefix, a gate to the heading that names it |
 | Plans | `changes/<NNN-slug>/plan.md` first heading | plan authors | the title of a `plan-NNN` subject ("010 Orchestrator cockpit") |
-| Projects | `<Vault>/projects/<id>/project.yaml`, read by `loadProjects` in `tools/which-lite.mjs` | the owner | project ids, repositories, ticket key prefixes |
+| Projects | `<Vault>/projects/<id>/project.yaml`, read by `loadProjects` in `tools/which-lite.mjs` | the owner | project ids, ticket key prefixes; its `name` is the project's display name (the id is a badge) and each repository is named by the last segment of its remote ("fe · shop-client"). Read at run time only: Core never holds these names (the term-check hook refuses them). |
 | Lessons | `<Vault>/inbox/<project>/*.md` | runs [R-LEARN-01] | count of untriaged lessons per project |
 
 The registry and the transcript format belong to the harness and are not documented; the cockpit reads them defensively (§8, CKP-NFR-04).
@@ -97,7 +97,7 @@ The answer to "what is happening and where do I look next".
 
 | ID | Requirement |
 |---|---|
-| CKP-WRK-01 | One card per subject: kind, playbook, project, title (a plan's title from `changes/`), one sentence of where it stands, the phase mini-stepper of its latest run, open sessions, last activity, new tokens, sessions, commits, alerts. |
+| CKP-WRK-01 | One card per subject: kind (Ticket, Core plan: work on a `changes/NNN` plan of Core, Pull request, Branch work, Ad hoc; each explained on hover), playbook, project, title (a plan's title from `changes/`; a ticket's from its intake `Summary:`, else a session title naming its key, else its oldest session's), one sentence of where it stands, the phase mini-stepper of its latest run, open sessions, last activity, new tokens, sessions, commits, alerts. |
 | CKP-WRK-02 | **Group by** Status (columns Working, Needs you, Active today, Quiet this week, and Older on request), Project, Kind, Playbook, or Plan / feature (a plan subject is its own group; tickets group per project). The choice is kept per browser. |
 | CKP-WRK-03 | Filters: project, text, ad hoc work (off by default), older than a week (off by default). |
 
@@ -116,10 +116,10 @@ The answer to "what is happening and where do I look next".
 |---|---|
 | CKP-TKT-01 | A header: kind, title, status pill and one sentence ("Waiting for your answer at G2 for 13 h 05"), then sessions, agent time, new tokens, commits and last activity. One tab per run; each run also has its own address (`#/r/<run id>`). |
 | CKP-TKT-02 | The run card: a **phase stepper** (done, current, upcoming; amber when it waits for the owner, red when blocked; the gates of each phase with their result), the progress line, spent time against the estimate and the stop point, and facts: steps done, gates passed, confirmed and probable facts, refuted ideas, commits/pushes/PRs, review rounds. |
-| CKP-TKT-03 | **What it waits for**: the gate, the sheet, the waiting time and the open questions of `handoff.open`. |
-| CKP-TKT-04 | The **detailed timeline** behind a button: phases as lanes, ledger steps and gates on time, owner answers, side effects, review rounds, and the sessions on the same time axis with their subagents, each labelled `confirmed`, `probable` or same-subject per CKP-COR-03. |
-| CKP-TKT-05 | Sessions on the subject in sentences; outcome notes. |
-| CKP-TKT-06 | Evidence behind a button, with its counts by label in the card head; IDs and artifact paths only with Details. |
+| CKP-TKT-03 | **What it waits for**: the gate, the sheet, the waiting time and the open questions of `handoff.open`; without a waiting run, **what each idle session expects** (CKP-SES-02). |
+| CKP-TKT-04 | **Stages over time** in the run card: one bar per phase from its first to its last ledger event, coloured done, running, waiting for you or failed/blocked; a phase still open shows the time since its last event as a fixed tail labelled with its length, so minutes of work are not slivers next to hours of waiting; hover lists the steps and gates of that phase. (It replaced the marks-on-a-time-axis timeline, which said little: owner review of 2026-11-07.) |
+| CKP-TKT-05 | **What ran**, for every subject with or without a playbook run: the sessions per day, newest first, each with its time and active minutes, outcome, link to the run, and chips of what ran: skills (✓ or ✕, with counts), subagents (and failures), checks (green, red, last result), commits, push, PR, interruptions, denied permissions, compactions; paged by 10. Then the outcome notes. |
+| CKP-TKT-06 | Evidence behind a button and paged, with its counts by label in the card head; IDs and artifact paths only with Details. |
 | CKP-TKT-07 | Run files: the main files listed, evidence, `subagents/` and `work/` files behind a button; a text file opens as plain text in a side panel. |
 | CKP-TKT-08 | A run in the layout before the run contract (`state.md`, no ledger) says so and lists its files. |
 
@@ -128,9 +128,9 @@ The answer to "what is happening and where do I look next".
 | ID | Requirement |
 |---|---|
 | CKP-SES-01 | A header: name, status sentence, start and end or "still open", active time, owner messages, the context ring, and a copyable `claude --resume <id>` command. A live session the registry marks `entrypoint: claude-vscode` also gets **Open in VS Code** (here, on its Working now tile and on its Waiting for you row): one click opens `vscode://file/<cwd>`, which brings forward the window holding the session's folder, then `vscode://anthropic.claude-code/open?session=<id>`, which the Claude Code extension answers by revealing that session's tab. Risk: when the window that receives the second link holds no tab for the session, the extension resumes it in a new tab, a second process on the same conversation. An ended or terminal session gets no such link. The cockpit never starts, stops or messages a session. |
-| CKP-SES-02 | Live activity: what it does now and the new-work sparkline. |
-| CKP-SES-03 | Tokens: new work, context re-read, total recorded, share by subagents, and a split bar (new input, context written to cache, output, context re-read from cache) with a sentence on why totals look huge. |
-| CKP-SES-04 | Subagents with result, minutes and tokens; linked playbook runs; checks green and red, commits and file edits as counts, the check commands behind a button. |
+| CKP-SES-02 | Live activity: what it does now and the new-work sparkline; for an idle session, **what it expects from you**, read from its last message and any unanswered question: "It asks you" (its questions), "It wants your decision" (its numbered items and question), or "It finished and waits for your next instruction" (its first sentence); the whole message behind a button. |
+| CKP-SES-03 | Tokens: new work, context re-read, total recorded, share by subagents, and a split bar whose four kinds each carry what they mean (output: what the model wrote; context written to cache: new content entering the conversation, billed once at a premium; new input: input sent without the cache, near zero is normal; context re-read from cache: the conversation re-sent each turn, cheap and not new work). The Tokens page explains the same four. |
+| CKP-SES-04 | What ran (the chips of CKP-TKT-05); subagents with result, minutes and tokens, paged; linked playbook runs; checks green and red, commits and file edits as counts, the check commands behind a button and paged. |
 | CKP-SES-05 | With Details: folder, models, branches, subject source, flags, tool errors, turns, tool calls, compactions, interrupts, denials, the session ID and commit SHAs. |
 
 ### 6.6 Tokens
@@ -175,7 +175,7 @@ Thresholds (30 minutes, 80 %, 12 h asleep, 24 h look-back for session alerts) ar
 | CKP-NFR-03 | Fast: each file is parsed once per mtime and size; a changed live transcript is re-digested at most every 5 seconds, an unchanged one every minute (its activity buckets move with the clock). Measured 2026-11-07 on 376 digests: the first snapshot takes 6 to 7 s (the token split of 14 days of transcripts), later ones about 25 ms. |
 | CKP-NFR-04 | Robust: an unreadable or unknown-format file is skipped and listed with its path (shown with Details); every field read from a store is coerced to its type (counters to numbers, lists to arrays, times to valid dates or none). A snapshot that fails keeps the last good one on the page, marked stale with the reason; before the first one, the server answers 503 with it. |
 | CKP-NFR-05 | Private: no prompt of the owner and no command output reaches the page beyond what the digest already keeps (redacted, truncated); the owner's answer text and process commands stay in the ledger. Two exceptions, asked by the owner on 2026-11-07 so the page can say what each item waits for: the last assistant message and open question of a **live** session (redacted, 700 characters at most), and the choices of the sheet a run waits on. Both stay on this machine (CKP-PRIN-03). Run files open as plain text, never as HTML; a link, junction or path that leads out of the run folder is never listed nor served. |
-| CKP-NFR-06 | Accessible and modern: responsive from 360 px to wide screens; light and dark themes from CSS tokens; status shown by text and icon, not colour alone; keyboard navigation. |
+| CKP-NFR-06 | Accessible and modern: responsive from 360 px to wide screens; light and dark themes from CSS tokens; status shown by text and icon, not colour alone; keyboard navigation. Every list longer than a page is paged ("11–20 of 65 ‹ ›", 10 per page; 8 per board column, 12 per group), the page kept across live updates. |
 | CKP-NFR-07 | Tested: the read model is pure functions over a fixture Vault and fixture registry, tested offline with a per-test timeout [R-TEST-01]; the server has a smoke test on an ephemeral port. |
 
 ## 9. Does today's artifact structure satisfy this? Gap matrix

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { toYaml } from '../run-log/log.mjs';
-import { parseFlowYaml, phasesOf, laneOf, buildSnapshot, createCache, transcriptSlug, usageOf, planTitles, openLinks } from './model.mjs';
+import { parseFlowYaml, phasesOf, laneOf, buildSnapshot, createCache, transcriptSlug, usageOf, planTitles, openLinks, ranOf, askOf } from './model.mjs';
 
 const planTitlesOf = (core) => planTitles(core).map((p) => [p.num, p.title]);
 
@@ -266,6 +266,69 @@ test('waiting run under plan 012: `sheet` is a kind whose file is sheets/<kind>.
   assert.equal(w('ABC-22').sheet, 'X-INFO');
   assert.equal(w('ABC-22').sheet_file, null, 'an exception stop asks in handoff.open, not in a file');
   assert.deepEqual(w('ABC-22').open, ['item 1 needs the tenant']);
+});
+
+test('slice 5: what ran in a session, in counts a person reads', T, () => {
+  const r = ranOf({
+    skills: [{ name: 'write-tests', result: 'ok' }, { name: 'write-tests', result: 'ok' }, { name: 'create-pr', result: 'error' }, { name: 'review', result: 'ok', by: 'agent:x' }],
+    agents: [{ result: 'ok' }, { result: 'ok' }, { result: 'error' }, { result: 'launched' }],
+    checks: [{ exit: 0, ts: 't1' }, { exit: 1, ts: 't2' }, { exit: 0, ts: 't3' }],
+    commits: [{ sha: 'a1' }, { sha: 'b2' }], pushes: 1, prs: 0, interrupts: 2, denials: 1, compactions: 0,
+  });
+  assert.deepEqual(r.skills, [{ name: 'write-tests', ok: 2, error: 0 }, { name: 'create-pr', ok: 0, error: 1 }, { name: 'review', ok: 1, error: 0 }]);
+  assert.deepEqual(r.agents, { ok: 2, error: 1, other: 1 });
+  assert.deepEqual(r.checks, { green: 2, red: 1, last: 'green' });
+  assert.deepEqual([r.commits, r.pushes, r.prs, r.interrupts, r.denials, r.compactions], [2, 1, 0, 2, 1, 0]);
+});
+
+test('slice 5: what a session expects from you: a question, a decision with options, or a report', T, () => {
+  assert.deepEqual(askOf('', ['Which option, A or B?']), { kind: 'question', questions: ['Which option, A or B?'], options: [], summary: null });
+  const d = askOf('A fatia 1 está pronta. Segue a folha de decisão:\n1. Escopo: A) seguir B) parar\n2. Estimativa: 40 min\nResponda como "1A 2A". Posso seguir?', []);
+  assert.equal(d.kind, 'decision');
+  assert.deepEqual(d.options, ['1. Escopo: A) seguir B) parar', '2. Estimativa: 40 min']);
+  assert.deepEqual(d.questions, ['Posso seguir?']);
+  assert.equal(d.summary, 'A fatia 1 está pronta.');
+  const q = askOf('I ran the tests. Should I open the PR now?', []);
+  assert.equal(q.kind, 'question');
+  assert.deepEqual(q.questions, ['Should I open the PR now?']);
+  const done = askOf('All four items are fixed (commit 85ba6de). Tests are green.', []);
+  assert.deepEqual([done.kind, done.summary, done.questions], ['report', 'All four items are fixed (commit 85ba6de).', []]);
+  assert.equal(askOf(null, []), null);
+});
+
+test('slice 5: stage spans of a run: each phase from its first to its last event, with status and gates', T, () => {
+  const { opts } = fixture();
+  const r = buildSnapshot(opts).runs.find((x) => x.id === 'a/ABC-1/bug-resolution-r1');
+  assert.deepEqual(r.timeline.phases.map((p) => [p.key, p.status, p.steps, p.gates.map((g) => `${g.id}:${g.result}`).join()]), [
+    ['S0', 'done', 1, ''], ['P1', 'done', 1, 'G1.7:pass'], ['P2', 'waiting', 1, 'G2.1:waiting'], ['F', 'upcoming', 0, ''],
+  ]);
+  const p1 = r.timeline.phases[1];
+  assert.equal(p1.start, iso(80));
+  assert.equal(p1.end, iso(79));
+  assert.equal(r.timeline.phases[3].start, null, 'a phase not reached has no span');
+});
+
+test('slice 5: projects carry their real name and repos the name of their remote', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, { 'projects/a/project.yaml': 'id: a\nname: "shop (front end)"\nrepos:\n  fe:\n    remote: "https://example.invalid/acme/shop-client.git"\nbindings:\n  tracker:\n    key_prefix: ABC\n' });
+  const p = buildSnapshot({ ...opts, cache: createCache() }).projects.find((x) => x.id === 'a');
+  assert.equal(p.name, 'shop (front end)');
+  assert.deepEqual(p.repos, [{ key: 'fe', name: 'shop-client' }]);
+});
+
+test('slice 5: a ticket without intake takes the title of a session naming its key, else its oldest session', T, () => {
+  const { vault, opts } = fixture();
+  const dg = (id, subject, started, title) => digest({ session: id, subject, started, ended: started }).replace('v: 2\n', `v: 2\ntitle: "${title}"\n`);
+  write(vault, {
+    'projects/a/tickets/ABC-31/logs/2026-11-07-31000001.yaml': dg('31000001-x', 'ABC-31', iso(500), 'First look'),
+    'projects/a/tickets/ABC-31/logs/2026-11-07-31000002.yaml': dg('31000002-x', 'ABC-31', iso(300), 'ABC-31 e2e tests'),
+    'projects/a/tickets/ABC-31/logs/2026-11-07-31000003.yaml': dg('31000003-x', 'ABC-31', iso(100), 'Unrelated cockpit work'),
+    'projects/a/tickets/ABC-32/logs/2026-11-07-32000001.yaml': dg('32000001-x', 'ABC-32', iso(500), 'Oldest title'),
+    'projects/a/tickets/ABC-32/logs/2026-11-07-32000002.yaml': dg('32000002-x', 'ABC-32', iso(100), 'Newest title'),
+  });
+  const s = buildSnapshot(opts);
+  assert.equal(s.subjects.find((x) => x.subject === 'ABC-31').title, 'ABC-31 e2e tests');
+  assert.equal(s.subjects.find((x) => x.subject === 'ABC-32').title, 'Oldest title');
 });
 
 test('usageOf: only writes into a run folder count as working on it; reads do not', T, () => {
