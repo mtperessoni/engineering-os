@@ -25,14 +25,16 @@ const reg = new Map([
   ['alpha', { remote: 'allowed', sensitivity: 'confidential', related: [] }],
 ]);
 
-test('keyedId reads the four keyed roots and ignores reports and history', () => {
+test('keyedId reads the keyed roots and ignores reports and history', () => {
   assert.equal(keyedId('projects/a/x.md'), 'a'); assert.equal(keyedId('runs/b/1/x.md'), 'b');
+  assert.equal(keyedId('tickets/e/X-1/runs/bug-resolution-r1/state.yaml'), 'e', 'plan 009: tickets/<id>/ is project-keyed');
+  assert.equal(keyedId('tickets/e/X-1/logs/notes.yaml'), 'e');
   assert.equal(keyedId('archive/memory/c/x.md'), 'c'); assert.equal(keyedId('metrics/evals/d/x.json'), 'd');
   assert.equal(keyedId('metrics/reports/z/x.md'), null); assert.equal(keyedId('knowledge/x.md'), null);
 });
 
 test('clearedIds reads allowlist lines only', () => {
-  assert.deepEqual([...clearedIds('projects/*/\n!projects/a/\n!runs/b/\n# !projects/c/\n!metrics/evals/d/\n')].sort(), ['a', 'b', 'd']);
+  assert.deepEqual([...clearedIds('projects/*/\n!projects/a/\n!runs/b/\n# !projects/c/\n!metrics/evals/d/\n!tickets/e/\n')].sort(), ['a', 'b', 'd', 'e']);
 });
 
 test('an allowlist line of a cleared project passes; the same text of an uncleared project does not', () => {
@@ -115,7 +117,7 @@ test('commit: a seeded secret is rejected by gitleaks, and the evidence binaries
   stage(m1, 'projects/a/cfg.txt', `token = "${fakeToken()}"\n`);
   const r = commit(m1); assert.notEqual(r.status, 0); assert.match(r.stderr, /gitleaks found a secret/);
   git(m1, 'rm', '-q', '--cached', 'projects/a/cfg.txt'); fs.rmSync(path.join(m1, 'projects/a/cfg.txt'));
-  for (const f of ['runs/a/1/shot.png', 'runs/a/1/v.webm', 'projects/a/.auth/s.json', 'projects/a/storageState.json', 'projects/a/test-results/x.txt', 'metrics/reports/r.md', 'metrics/history/h.jsonl']) write(path.join(m1, f), 'x');
+  for (const f of ['runs/a/1/shot.png', 'runs/a/1/v.webm', 'tickets/a/X-1/runs/bug-resolution-r1/evidence/shot.png', 'tickets/a/X-1/runs/bug-resolution-r1/v.webm', 'tickets/a/X-1/logs/notes.yaml', 'projects/a/.auth/s.json', 'projects/a/storageState.json', 'projects/a/test-results/x.txt', 'metrics/reports/r.md', 'metrics/history/h.jsonl']) write(path.join(m1, f), 'x');
   const left = git(m1, 'status', '--porcelain', '--untracked-files=all').trim();
   assert.equal(left, '', `not ignored: ${left}`);
 });
@@ -141,6 +143,15 @@ test('push: when a clearance is withdrawn, the files already tracked are refused
   const p = gitr(m1, ['push', '-q', 'origin', 'main']);
   assert.notEqual(p.status, 0, 'pushed tracked files of a project that is now local-only');
   assert.match(p.stderr, /local-only project a/);
+});
+
+test('evidence binaries stay ignored under an allowlisted runs/ or tickets/ root (review M2)', T, () => {
+  const { m1 } = scratchVault({ push: false });
+  fs.appendFileSync(path.join(m1, '.gitignore'), '!runs/a/\n!tickets/a/\n');
+  for (const f of ['runs/a/1/shot.png', 'tickets/a/X-1/runs/bug-resolution-r1/evidence/shot.png']) {
+    write(path.join(m1, f), 'x');
+    assert.equal(gitr(m1, ['check-ignore', '-q', f]).status, 0, `${f} is not ignored`);
+  }
 });
 
 test('push: with remote: allowed set on the restricted fixture the pre-push still refuses its paths', T, () => {
@@ -211,9 +222,10 @@ test('both hooks fail closed without local/core.path', T, () => {
   assert.match(gitr(m1, ['push', '-q', '-u', 'origin', 'main']).stderr, /local\/core\.path/);
 });
 
-test('the proposal carries the three template files verbatim', () => {
-  const prop = read(path.join(CORE, 'changes/001-phase-0/0.1c-proposal.md')).replace(/\r\n/g, '\n');
+test('the latest approval record carries the three template files verbatim', () => {
+  // Plan 009 D3 replaced the 0.1c proposal as the record of the owner's approval of these safety-net files.
+  const prop = read(path.join(CORE, 'changes/009-subject-folders/plan.md')).replace(/\r\n/g, '\n');
   for (const n of ['gitignore', 'ignore', 'gitattributes']) {
-    assert.ok(prop.includes(read(path.join(CORE, 'tools/vault/templates', n)).replace(/\r\n/g, '\n')), `${n} differs from the proposal`);
+    assert.ok(prop.includes(read(path.join(CORE, 'tools/vault/templates', n)).replace(/\r\n/g, '\n')), `${n} differs from the approval record`);
   }
 });

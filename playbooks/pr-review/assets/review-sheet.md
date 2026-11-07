@@ -1,6 +1,6 @@
 # Review: {PR id} {one-line title}
 
-Run: {the run folder, as a name or a path: the §4 name, or the folder the evaluation request named}. review: {N}/5. Route: {first | follow-up | post-merge}. ({confirmed | probable}, E-P1.7)
+Run: {the run folder as `<subject>/runs/<playbook>-r<N>` (§4), or the folder the evaluation request named}. review: {N}/5. Route: {first | follow-up | post-merge}. ({confirmed | probable}, E-P1.7)
 
 Written in English; the owner gets a short summary in the owner's language. {Several PRs in one message: every item below carries its PR prefix, like "412/2A".}
 

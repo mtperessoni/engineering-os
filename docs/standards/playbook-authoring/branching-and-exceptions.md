@@ -29,8 +29,8 @@ Every failure mode in `<playbook>/evals/failure-modes.md` maps to a step, a gate
 The runtime runs this at `S0.1` of every playbook and again after any compaction.
 
 1. Derive the **subject key** from the request: ticket key, branch, or a slug.
-2. Look in the Vault `runs/<project-id>/<subject-key>/` for a `state.md` whose line 1 matches `# Run <run-id> · <playbook>@<version> · <subject-key>`.
-3. **None:** create `runs/<project-id>/<subject-key>/<YYYY-MM-DD>-<playbook>-<subject-key>/state.md` from [templates/run-state.md.tmpl](templates/run-state.md.tmpl); status `active`; next `S0.2`.
+2. Look in the Vault `tickets/<project-id>/<subject-key>/runs/` for a `state.md` whose line 1 matches `# Run <run-id> · <playbook>@<version> · <subject-key>`.
+3. **None:** create `tickets/<project-id>/<subject-key>/runs/<playbook>-r<N>/state.md` from [templates/run-state.md.tmpl](templates/run-state.md.tmpl); status `active`; next `S0.2`.
 4. **Found, `done` or `abandoned`:** new run with `previous: <run-id>`; do not read the old evidence (RS-02).
 5. **Found, `active`, `waiting-human` or `blocked`:** resume.
    a. Read `state.md` only.
@@ -40,7 +40,7 @@ The runtime runs this at `S0.1` of every playbook and again after any compaction
    e. Otherwise load the phase file of `next:` and enter through its `Re-entry` check, or re-run if safely repeatable.
 6. Trust the run state and git over recollection; a step done with valid evidence is never redone.
 
-One run state per (playbook, subject key); line 1 is written once (RS-01). It lives in the Vault `runs/`, never in the project repo, except the size-L plan (`changes/NNN-<slug>/`) it links (RS-03). After a context checkpoint or compaction the run state overrides the summary; the owner's new instruction wins, and one that widens scope goes through `X-SCOPE`. Rollback touches only the run's own changes (RC-01); external effects are corrected by a new approved outward action (RC-02). Every loop is declared in Recovery with a limit no looser than §10 and a counter (RC-03).
+One run state per (playbook, subject key); line 1 is written once (RS-01). It lives in the Vault `tickets/`, never in the project repo, except the size-L plan (`changes/NNN-<slug>/`) it links (RS-03). After a context checkpoint or compaction the run state overrides the summary; the owner's new instruction wins, and one that widens scope goes through `X-SCOPE`. Rollback touches only the run's own changes (RC-01); external effects are corrected by a new approved outward action (RC-02). Every loop is declared in Recovery with a limit no looser than §10 and a counter (RC-03).
 
 ## 8. Handoffs
 

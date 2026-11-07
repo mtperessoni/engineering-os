@@ -11,9 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { loadTerms, findHits, FailClosed } from '../lib/terms.mjs';
 import { parse } from '../lib/yaml-subset.mjs';
 
-const KEYED = [/^projects\/([^/]+)\//, /^runs\/([^/]+)\//, /^archive\/memory\/([^/]+)\//, /^metrics\/(?!reports\/|history\/)[^/]+\/([^/]+)\//];
+// tickets/<id>/ holds each subject's runs and logs (plan 009); runs/<id>/ stays keyed so a leftover is still checked.
+const KEYED = [/^projects\/([^/]+)\//, /^tickets\/([^/]+)\//, /^runs\/([^/]+)\//, /^archive\/memory\/([^/]+)\//, /^metrics\/(?!reports\/|history\/)[^/]+\/([^/]+)\//];
 const ALWAYS_LOCAL = [/^os-plan\//, /^local\//, /^inbox\//];
-const ALLOW_LINE = /^!\s*\/?(?:projects|runs|archive\/memory|metrics\/[^/]+)\/([^/*\s]+)\/?\s*$/;
+const ALLOW_LINE = /^!\s*\/?(?:projects|tickets|runs|archive\/memory|metrics\/[^/]+)\/([^/*\s]+)\/?\s*$/;
 const ZERO = /^0+$/;
 
 export const keyedId = (p) => { for (const re of KEYED) { const m = re.exec(p); if (m) return m[1]; } return null; };

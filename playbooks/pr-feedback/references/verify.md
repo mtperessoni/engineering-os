@@ -7,7 +7,7 @@ Read when: S1.2 lists the e2e specs the fixes touch, and S2.4 runs them.
 Look in this order and stop at the first place that has specs for the changed behaviour:
 1. Specs added or changed in the PR's own diff (`git diff --name-only <merge base with origin/<pr_base>>..<anchor>`).
 2. The folder the `repro` binding names for the repository. With no binding there is no such folder (the default `kind: none`).
-3. Earlier runs of the same ticket or PR in `<Vault>/runs/<id>/<subject>/`, under each run's `evidence/repro/`.
+3. Earlier runs of the same ticket or PR in `<Vault>/tickets/<id>/<subject>/runs/`, under each run's `evidence/repro/`.
 4. An archive folder, only when the project's conventions map names one.
 
 If none of them has a spec, the sheet says "none found" and the reply makes no e2e claim. A spec that no longer matches the changed behaviour is updated first, and the replies sheet says so.

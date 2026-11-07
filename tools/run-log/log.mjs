@@ -10,9 +10,10 @@
 //                                                                prints, never fails (SessionEnd digests, SessionStart
 //                                                                starts a detached catch-up)
 //   node log.mjs note --result ok|partial|fail [--subject S] [--project P] [--cwd D] [--left ..] [--wrong ..] [--lesson ..]
-// Output: <Vault>/metrics/logs/<project>/<subject>/<YYYY-MM-DD>-<session8>.yaml and <subject>/notes.yaml. The Vault's
-// .gitignore denies metrics/*/*/, so the logs stay machine-local. Cursor and error log: <Vault>/local/run-log-*.
-// Every digest has one `summary:` line, so `grep -r "^summary:" <Vault>/metrics/logs/<project>` lists the runs, and
+// Output: <Vault>/tickets/<project>/<subject>/logs/<YYYY-MM-DD>-<session8>.yaml and logs/notes.yaml, beside the
+// subject's runs/ (plan 009). The Vault's .gitignore denies tickets/*/, so the logs stay machine-local until the owner
+// clears the project. Cursor and error log: <Vault>/local/run-log-*.
+// Every digest has one `summary:` line, so `grep -r "^summary:" --include=*.yaml <Vault>/tickets/<project>/*/logs` lists the runs, and
 // `grep -r "" --include=notes.yaml` their outcomes; no report tool (the reader is the model or the owner).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -407,7 +408,10 @@ export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
 const git = (cwd, ...args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { return ''; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const safe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '').slice(0, 80) || '_'; // never `..`
-const logsRoot = (vault) => path.join(vault, 'metrics', 'logs');
+// Every subject's records sit in one folder, <Vault>/tickets/<project>/<subject>/ (plan 009): runs/ and logs/.
+const ticketsRoot = (vault) => path.join(vault, 'tickets');
+const logsDir = (vault, project, subject) => path.join(ticketsRoot(vault), safe(project), safe(subject), 'logs');
+const rmdirIfEmpty = (d) => { try { if (fs.readdirSync(d).length === 0) fs.rmdirSync(d); } catch { /* gone or not empty */ } };
 
 function repoName(cwd) {
   if (!cwd) return 'repo';
@@ -444,12 +448,12 @@ function readSubagents(transcript) {
 /** Write a digest to its place; a file of the same session under another subject or project is removed. */
 export function writeDigest(vault, d) {
   const s8 = String(d.session).slice(0, 8);
-  const dir = path.join(logsRoot(vault), safe(d.project), safe(d.subject));
+  const dir = logsDir(vault, d.project, d.subject);
   const file = path.join(dir, `${(d.started || new Date().toISOString()).slice(0, 10)}-${s8}.yaml`);
-  const root = logsRoot(vault);
+  const root = ticketsRoot(vault);
   for (const p of isDir(root) ? fs.readdirSync(root) : []) {
     for (const sub of isDir(path.join(root, p)) ? fs.readdirSync(path.join(root, p)) : []) {
-      const sd = path.join(root, p, sub);
+      const sd = path.join(root, p, sub, 'logs');
       if (!isDir(sd)) continue;
       for (const f of fs.readdirSync(sd)) {
         const old = path.join(sd, f);
@@ -461,7 +465,9 @@ export function writeDigest(vault, d) {
           if (same) fs.rmSync(old);
         } catch { /* not ours */ }
       }
-      if (fs.readdirSync(sd).length === 0) fs.rmdirSync(sd);
+      // An emptied logs folder goes, and its subject folder too unless it still holds runs or anything else.
+      rmdirIfEmpty(sd);
+      rmdirIfEmpty(path.dirname(sd));
     }
   }
   fs.mkdirSync(dir, { recursive: true });
@@ -493,7 +499,7 @@ export function appendNote(vault, { project, subject, result, left, wrong, lesso
   const row = { ts: now.toISOString(), result };
   if (session) row.session = String(session);
   for (const [k, v] of Object.entries({ left, wrong, lesson })) if (v) row[k] = short(v, TEXT_MAX);
-  const dir = path.join(logsRoot(vault), safe(project), safe(subject));
+  const dir = logsDir(vault, project, subject);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'notes.yaml');
   try { fs.writeFileSync(file, toYaml({}, { header: NOTES_HEADER }), { flag: 'wx' }); } catch { /* exists: another writer made it */ }

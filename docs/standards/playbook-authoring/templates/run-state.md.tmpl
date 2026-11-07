@@ -1,5 +1,5 @@
 # Run {{run-id}} · {{playbook-name}}@{{version}} · {{subject-key}}
-<!-- tmpl: Canonical source of the run-state format. eos sync generates the copy in skill:playbook-runtime assets; the runtime creates the file at Vault runs/<project-id>/<subject-key>/<YYYY-MM-DD>-<playbook>-<subject-key>/state.md and deletes tmpl comments. Line 1 is the identity: written once, never edited (RS-01). Fields below are parsed by eos lint (gate audit) and the metrics scripts (field-metrics-and-reviews.md §1); keep names and table headers exactly. No secrets, no personal data (EV-02). -->
+<!-- tmpl: Canonical source of the run-state format. eos sync generates the copy in skill:playbook-runtime assets; the runtime creates the file at Vault tickets/<project-id>/<subject-key>/runs/<playbook>-r<N>/state.md and deletes tmpl comments. Line 1 is the identity: written once, never edited (RS-01). Fields below are parsed by eos lint (gate audit) and the metrics scripts (field-metrics-and-reviews.md §1); keep names and table headers exactly. No secrets, no personal data (EV-02). -->
 
 status: active
 <!-- tmpl: active | waiting-human | blocked | done | partial | abandoned -->

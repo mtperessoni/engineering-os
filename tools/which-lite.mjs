@@ -195,7 +195,7 @@ function main(argv) {
   const v = fwd(vault);
   const out = [`id: ${project.id}`, `repo: ${repo}`];
   if (repo === '?') out.push(`candidates: ${candidates.join(', ')}`);
-  out.push(`vault: ${v}`, `scope: ${v}/projects/${project.dir}/`, `scope: ${v}/runs/${project.dir}/`);
+  out.push(`vault: ${v}`, `scope: ${v}/projects/${project.dir}/`, `scope: ${v}/tickets/${project.dir}/`);
   if (argv.includes('--locate')) {
     const loc = locateCheckouts(vault, project);
     if (loc.note) console.error(loc.note);

@@ -11,7 +11,7 @@
 | **Project (team)** | The team's architecture, conventions, ADRs and runbooks | Project repo `docs/` and the team bootstrap | L0-team + L4 search, only inside that project |
 | **Project (personal)** | Your overlay: working context, operational maps, learnings, gotchas, where credentials live (never their values) | Vault `projects/<id>/` | `context.md` at the first task; maps at the steps that need them; learnings by L4 search; only inside that project |
 | **Agent memory** | Calibration a role needs across runs, e.g. reviewer false positives already explained | Knowledge entries tagged `agent:<role>` in the scope where they were learned; the agent profile's first step searches for them | No separate store |
-| **Session state** | Plan, progress, handoffs and evidence of one delivery | Vault `runs/<project-id>/<subject>/<date>-<playbook>-<subject>-r<N>/`; only a size-L plan lives in the project's `changes/` | Only by its own run |
+| **Session state** | Plan, progress, handoffs and evidence of one delivery | Vault `tickets/<project-id>/<subject>/runs/<playbook>-r<N>/`; only a size-L plan lives in the project's `changes/` | Only by its own run |
 
 So "memory" is not a separate store ([taxonomy.md](taxonomy.md)). Persistent memory is a knowledge entry with a scope and a status; session memory is run state.
 

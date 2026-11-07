@@ -20,7 +20,7 @@ A merged PR would differ in four places: `Route: post-merge`, no verdict body, i
 
 # Review: web#41 Apply coupon codes at checkout
 
-Run: 2026-11-06-pr-review-pr-web-41-r1. review: 1/5. Route: first. (confirmed, E-P1.7)
+Run: pr-web-41/runs/pr-review-r1. review: 1/5. Route: first. (confirmed, E-P1.7)
 
 Written in English; the owner gets a short summary in the owner's language.
 

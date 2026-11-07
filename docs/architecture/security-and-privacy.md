@@ -18,7 +18,7 @@
 |---|---|---|
 | Secret scanning (gitleaks-class) pre-commit | Core and Vault | Credentials in any committed file |
 | Confidential-terms scan | Core pre-commit and `eos promote --check` | Client names, ticket keys, hostnames from every `project.yaml` |
-| Raw transcripts and evidence binaries (HAR files, traces, screenshots, videos) git-ignored | Vault `runs/` | Whole sessions, auth tokens and personal data in captured evidence reaching a commit |
+| Raw transcripts and evidence binaries (HAR files, traces, screenshots, videos) git-ignored | Vault `tickets/` | Whole sessions, auth tokens and personal data in captured evidence reaching a commit |
 | Client-derived evals in the Vault | `vault:projects/<id>/evals/` | Real tickets and PRs used as replay fixtures stay with their project |
 | Project boundary hook (LC-23) | Vault pre-commit | Client terms in shared Vault areas, which would block a later per-client split |
 | One private remote; local-only projects git-ignored and refused by a pre-push hook | Vault ([stores-and-layout](stores-and-layout.md#vault-remote-and-the-project-boundary)) | Exposure through hosting; restricted or uncleared data leaving the machine |

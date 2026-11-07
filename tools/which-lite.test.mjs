@@ -48,7 +48,8 @@ test('matches by remote and prints only the active id and scope paths', T, () =>
   const lines = r.stdout.trim().split('\n');
   assert.equal(lines[0], 'id: alpha');
   assert.ok(lines.includes(`scope: ${fwd(v)}/projects/a/`));
-  assert.ok(lines.includes(`scope: ${fwd(v)}/runs/a/`));
+  assert.ok(lines.includes(`scope: ${fwd(v)}/tickets/a/`), 'plan 009: one folder per subject under tickets/');
+  assert.ok(!lines.some((l) => l.includes('/runs/')), 'the old runs scope is gone');
   for (const leak of ['bravo', 'secretalpha', 'secretbravo', 'restricted', 'confidential', 'Alpha']) assert.ok(!r.stdout.includes(leak), `leaked ${leak}`);
 });
 

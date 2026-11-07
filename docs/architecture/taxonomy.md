@@ -69,7 +69,7 @@ A team's operational document, for example how to deploy, restore or rotate a ke
 |---|---|---|
 | Adapter | Generated harness entrypoints and config (CLAUDE.md, AGENTS.md, agent files, skill copies) | Never edited by hand; carries a `GENERATED` header with source and hash |
 | Index / catalog | Generated lists of components and knowledge with descriptions | Rebuilt by `eos index`; never a source |
-| Run state | Plan, progress, handoffs and evidence of one delivery | Lives in the Vault `runs/` (only a size-L plan lives in the project's `changes/`); archived after the delivery once learnings are extracted |
+| Run state | Plan, progress, handoffs and evidence of one delivery | Lives in the Vault `tickets/<id>/<subject>/runs/` (only a size-L plan lives in the project's `changes/`); archived after the delivery once learnings are extracted |
 | Template | A fill-in skeleton used by a component | Lives inside the component that owns it (`assets/`) |
 | Executable workflow | A harness-specific script that drives a validated playbook deterministically | In the playbook's `workflows/` folder; holds no knowledge; added only after the playbook is `validated` |
 | Tool script | Deterministic code (the `eos` CLI, scanner wrappers) | Core `tools/`; tested like code |

@@ -16,9 +16,7 @@ The final message is the same in every playbook ([run-lifecycle](../_shared/run-
 
 ## The run folder
 
-`<Vault>/runs/<project>/pr-<repo>-<n>/<date>-pr-feedback-pr-<repo>-<n>-r<N>/`
-
-Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
+The folder RUN-LIFE-06 defines, with `pr-<repo>-<n>` as the subject. Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
 
 | File | Holds | Written at |
 |---|---|---|

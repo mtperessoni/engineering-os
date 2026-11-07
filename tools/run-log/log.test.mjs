@@ -329,11 +329,11 @@ function tmpTranscript(dir, id, recs, subagents = []) {
   return f;
 }
 
-test('digestFile: writes <Vault>/metrics/logs/<project>/<subject>/<date>-<session8>.yaml with one summary line', T, () => {
+test('digestFile: writes <Vault>/tickets/<project>/<subject>/logs/<date>-<session8>.yaml with one summary line', T, () => {
   const v = tmpVault();
   const f = tmpTranscript(path.join(v, 'tx'), 'sess-1234abcd-0000', richSession());
   const { file, digest } = digestFile(f, { vault: v, source: 'backfill' });
-  assert.equal(path.relative(v, file).split(path.sep).join('/'), 'metrics/logs/shop/ABC-12/2026-11-07-sess-123.yaml');
+  assert.equal(path.relative(v, file).split(path.sep).join('/'), 'tickets/shop/ABC-12/logs/2026-11-07-sess-123.yaml');
   const text = fs.readFileSync(file, 'utf8');
   assert.equal(text, toYaml(digest, { header: text.split('\n').filter((l) => l.startsWith('# ')).map((l) => l.slice(2)), inline: ['summary'] }));
   assert.match(text, /^# Run log: /);
@@ -350,7 +350,7 @@ test('digestFile: an unknown project goes to _unregistered; subagent files are r
   const sub = { meta: { agentType: 'Explore', finished: true }, lines: lines(use(0, 'Bash', { command: 'npm test' }, 'x'), result(0, 'x', 'fine')) };
   const f = tmpTranscript(path.join(v, 'tx'), 'sess-99', recs, [sub]);
   const { file, digest } = digestFile(f, { vault: v });
-  assert.match(path.relative(v, file).split(path.sep).join('/'), /^metrics\/logs\/_unregistered\/adhoc-tool-2026-11-07\//);
+  assert.match(path.relative(v, file).split(path.sep).join('/'), /^tickets\/_unregistered\/adhoc-tool-2026-11-07\/logs\//);
   assert.equal(digest.checks.length, 1);
 });
 
@@ -377,7 +377,7 @@ test('review L4: writing a session never deletes another session whose id starts
 test('writeDigest: idempotent, and a session that changes subject moves its file', T, () => {
   const v = tmpVault();
   const d = { v: 2, session: 'abcdef12-xyz', project: 'shop', subject: 'WIP-x', started: ts(0) };
-  const old = path.join(v, 'metrics', 'logs', 'shop', 'OLD-1', '2026-11-07-abcdef12.json');
+  const old = path.join(v, 'tickets', 'shop', 'OLD-1', 'logs', '2026-11-07-abcdef12.json');
   fs.mkdirSync(path.dirname(old), { recursive: true });
   fs.writeFileSync(old, JSON.stringify({ v: 1, session: 'abcdef12-xyz' }));
   const a = writeDigest(v, d);
@@ -387,7 +387,16 @@ test('writeDigest: idempotent, and a session that changes subject moves its file
   const b = writeDigest(v, { ...d, subject: 'ABC-1' });
   assert.ok(!fs.existsSync(a));
   assert.ok(fs.existsSync(b));
-  assert.equal(fs.readdirSync(path.join(v, 'metrics', 'logs', 'shop')).length, 1, 'the empty subject folder is removed');
+  assert.deepEqual(fs.readdirSync(path.join(v, 'tickets', 'shop')), ['ABC-1'], 'the emptied subject folder is removed');
+});
+
+test('writeDigest: a subject folder that holds runs is kept when its last log moves away', T, () => {
+  const v = tmpVault();
+  const d = { v: 2, session: 'abcdef12-xyz', project: 'shop', subject: 'ABC-1', started: ts(0) };
+  writeDigest(v, d);
+  fs.mkdirSync(path.join(v, 'tickets', 'shop', 'ABC-1', 'runs', 'bug-resolution-r1'), { recursive: true });
+  writeDigest(v, { ...d, subject: 'ABC-2' });
+  assert.deepEqual(fs.readdirSync(path.join(v, 'tickets', 'shop', 'ABC-1')), ['runs'], 'only the emptied logs folder goes');
 });
 
 test('appendNote: one redacted YAML list item per note; a bad result is refused', T, () => {
@@ -405,7 +414,7 @@ test('appendNote: one redacted YAML list item per note; a bad result is refused'
   assert.ok(!text.includes('abcdEFGH1234'));
   assert.throws(() => appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'great' }), /result/);
   const out = appendNote(v, { project: '..', subject: '..', result: 'ok' });
-  assert.ok(path.resolve(out).startsWith(path.resolve(v, 'metrics', 'logs')), 'review L2: no path escapes the logs tree');
+  assert.ok(path.resolve(out).startsWith(path.resolve(v, 'tickets')), 'review L2: no path escapes the tickets tree');
 });
 
 test('review M1: the note CLI links the harness session id', T, () => {
@@ -413,7 +422,7 @@ test('review M1: the note CLI links the harness session id', T, () => {
   const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--project', 'shop', '--subject', 'ABC-9', '--result', 'ok'],
     { env: { ...process.env, EOS_VAULT: v, CLAUDE_CODE_SESSION_ID: 'sess-from-harness' }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  const text = fs.readFileSync(path.join(v, 'metrics', 'logs', 'shop', 'ABC-9', 'notes.yaml'), 'utf8');
+  const text = fs.readFileSync(path.join(v, 'tickets', 'shop', 'ABC-9', 'logs', 'notes.yaml'), 'utf8');
   assert.match(text, /session: sess-from-harness/);
 });
 
@@ -435,7 +444,7 @@ test('review L5: Stop is not a digest event', T, () => {
   const v = tmpVault();
   const f = tmpTranscript(path.join(v, 'tx'), 'sess-1234abcd-0000', richSession());
   runHook(JSON.stringify({ hook_event_name: 'Stop', transcript_path: f }), { vault: v });
-  assert.ok(!fs.existsSync(path.join(v, 'metrics', 'logs')));
+  assert.ok(!fs.existsSync(path.join(v, 'tickets')));
 });
 
 test('catchup: digests changed transcripts once, skips the given session, honours the limit', T, () => {
@@ -458,7 +467,7 @@ test('hook: SessionEnd digests the transcript; garbage input never throws and pr
   const out = [];
   const write = (s) => out.push(s);
   assert.equal(runHook(JSON.stringify({ hook_event_name: 'SessionEnd', session_id: 'sess-1234abcd-0000', transcript_path: f }), { vault: v, write }), 0);
-  assert.ok(fs.existsSync(path.join(v, 'metrics', 'logs', 'shop', 'ABC-12', '2026-11-07-sess-123.yaml')));
+  assert.ok(fs.existsSync(path.join(v, 'tickets', 'shop', 'ABC-12', 'logs', '2026-11-07-sess-123.yaml')));
   const cursor = JSON.parse(fs.readFileSync(path.join(v, 'local', 'run-log-cursor.json'), 'utf8'));
   const key = process.platform === 'win32' ? path.resolve(f).toLowerCase() : path.resolve(f);
   assert.equal(cursor[key], fs.statSync(f).mtimeMs, 'the next catch-up does not digest it again');

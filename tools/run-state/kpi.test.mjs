@@ -68,10 +68,12 @@ test('summarize gives medians and the first-gate reach rate; CLI writes jsonl an
   assert.match(r.stdout, /first-gate reach 50 %/);
 });
 
-test('the CLI finds runs in the subject layout <runs>/<project>/<subject>/<run>', T, () => {
+test('the CLI finds runs in the tickets layout <tickets>/<project>/<subject>/runs/<run>, not in logs/', T, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-kpi-')); made.push(root);
-  makeRun(path.join(root, 'a', 'x-1'), '2026-11-06-bug-resolution-x-1-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
-  makeRun(path.join(root, 'a', 'x-1'), '2026-11-08-ticket-tester-x-1-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  makeRun(path.join(root, 'a', 'x-1', 'runs'), 'bug-resolution-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  makeRun(path.join(root, 'a', 'x-1', 'runs'), 'ticket-tester-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' })]);
+  fs.mkdirSync(path.join(root, 'a', 'x-1', 'logs'));
+  fs.writeFileSync(path.join(root, 'a', 'x-1', 'logs', 'notes.yaml'), '# notes\n');
   const out = path.join(root, 'kpi.jsonl');
   const r = spawnSync(process.execPath, [SCRIPT, '--runs', root, '--out', out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
