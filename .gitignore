@@ -1,1 +1,3 @@
 local/
+# the Playwright MCP's console logs and snapshots
+.playwright-mcp/
