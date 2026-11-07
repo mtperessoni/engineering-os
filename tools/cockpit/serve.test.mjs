@@ -212,3 +212,38 @@ test('a junction or a non-page file under a page root is never served', T, async
     assert.equal((await ask('/web/notes.md')).status, 404);
   } finally { await other.stop(); }
 });
+
+// Plan 017 slice 3: the cockpit continues an ended session. Writes are POSTs from the page only: same origin, the
+// per-start token, JSON; the session must be in the snapshot (its folder is read there, never from the request).
+test('continue: a POST needs the page origin, the token and a known session; GET stays the only other verb', T, async () => {
+  const started = [];
+  const control = { start: (s, text) => { started.push([s.id, text]); return { id: 'j1', session: s.id, state: 'running' }; }, get: (id) => (id === 'j1' ? { id, state: 'running' } : null), list: () => [], stop: (id) => id === 'j1', stopAll: () => {} };
+  const other = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, control, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
+  const p2 = await other.start();
+  const req = (p, { method = 'POST', body = null, headers = {} } = {}) => new Promise((resolve, reject) => {
+    const hs = Object.fromEntries(Object.entries({ Host: `127.0.0.1:${p2}`, ...headers }).filter(([, v]) => v !== undefined));
+    const r = http.request({ host: '127.0.0.1', port: p2, path: p, method, headers: hs }, (res) => {
+      let b = ''; res.setEncoding('utf8'); res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b }));
+    });
+    r.on('error', reject); if (body != null) r.write(body); r.end();
+  });
+  try {
+    const { token } = JSON.parse((await req('/api/control', { method: 'GET' })).body);
+    assert.match(token, /^[0-9a-f]{32}$/);
+    const good = { Origin: `http://127.0.0.1:${p2}`, 'X-Cockpit-Token': token, 'Content-Type': 'application/json' };
+    const body = JSON.stringify({ session: 'aaaaaaaa-1', text: 'Siga em frente' });
+    assert.equal((await req('/api/continue', { body, headers: { ...good, Origin: 'https://evil.example' } })).status, 403, 'another origin');
+    assert.equal((await req('/api/continue', { body, headers: { ...good, Origin: undefined } })).status, 403, 'no origin');
+    assert.equal((await req('/api/continue', { body, headers: { ...good, 'X-Cockpit-Token': 'f'.repeat(32) } })).status, 403, 'wrong token');
+    assert.equal((await req('/api/continue', { body, headers: { ...good, 'Content-Type': 'text/plain' } })).status, 415, 'a form post');
+    assert.equal((await req('/api/continue', { body: JSON.stringify({ session: 'nope', text: 'x' }), headers: good })).status, 404);
+    assert.equal((await req('/api/continue', { body: 'x'.repeat(70000), headers: good })).status, 413);
+    assert.deepEqual(started, []);
+    const ok = await req('/api/continue', { body, headers: good });
+    assert.equal(ok.status, 202);
+    assert.deepEqual(started, [['aaaaaaaa-1', 'Siga em frente']]);
+    assert.equal(JSON.parse((await req('/api/continue?id=j1', { method: 'GET' })).body).state, 'running');
+    assert.equal((await req('/api/continue/stop', { body: JSON.stringify({ id: 'j1' }), headers: good })).status, 200);
+    assert.equal((await req('/api/snapshot', { body, headers: good })).status, 405, 'no other POST');
+  } finally { await other.stop(); }
+});

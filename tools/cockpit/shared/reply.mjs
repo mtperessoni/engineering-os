@@ -1,0 +1,39 @@
+// How the cockpit continues a session (plan 017 slice 3), shared by the page and the server. Pure, no I/O.
+//   continueMode  where an answer to this session goes: VS Code (live there), here (ended: the server resumes it), none
+//   replyLink     the extension link that opens a session with the answer typed in (it fills the box, never sends)
+//   quickAnswers  one-click answers to a numbered decision sheet, then "go ahead"
+// A live session is never resumed by the server: a second process on the same session writes a second history that
+// its VS Code tab never shows (plan 017 D6).
+
+export const REPLY = { maxChars: 4000, goAhead: 'Siga em frente' };
+
+/** A session id the CLI and the extension accept: no path characters. */
+export const safeId = (id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id);
+
+export function continueMode(s, { running = false } = {}) {
+  if (!s || !safeId(s.id)) return { mode: 'none', why: 'this session has no id the CLI accepts' };
+  if (running) return { mode: 'none', why: 'the cockpit is continuing it now' };
+  if (s.live) {
+    return s.entrypoint === 'claude-vscode' ? { mode: 'vscode', why: 'open in VS Code: the answer is typed into its tab, you press Enter' }
+      : { mode: 'none', why: 'open in a terminal: answer it there' };
+  }
+  if (!s.cwd) return { mode: 'none', why: 'its folder is not known' };
+  return { mode: 'here', why: 'ended: the cockpit resumes it in its folder and shows the answer here' };
+}
+
+export function replyLink(id, text) {
+  const t = String(text ?? '').trim().slice(0, REPLY.maxChars);
+  if (!safeId(id) || !t) return null;
+  return `vscode://anthropic.claude-code/open?session=${encodeURIComponent(id)}&prompt=${encodeURIComponent(t)}`;
+}
+
+export function quickAnswers(ask) {
+  const seen = new Set();
+  const out = [];
+  for (const o of ask?.options ?? []) {
+    const n = /^(\d+)[.)]\s/.exec(String(o))?.[1];
+    if (n && !seen.has(n)) { seen.add(n); out.push({ text: n, title: String(o) }); }
+  }
+  out.push({ text: REPLY.goAhead, title: 'Go ahead with the recommendations' });
+  return out;
+}
