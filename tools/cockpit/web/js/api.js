@@ -10,6 +10,18 @@ export async function detail(kind, id) {
   return v;
 }
 
+/** A session's whole last message (plan 017), kept until the session says something new (`last` changes); null when
+ *  its transcript has none or cannot be read. */
+const messages = new Map();
+export async function lastMessage(id, last) {
+  const hit = messages.get(id);
+  if (hit && hit.last === last) return hit.value;
+  let value = null;
+  try { const r = await fetch(`/api/message?id=${encodeURIComponent(id)}`, { cache: 'no-store' }); value = r.ok ? await r.json() : null; } catch { /* the snapshot text stays */ }
+  messages.set(id, { last, value });
+  return value;
+}
+
 /** What of engineering-os the work used over a range (plan 010 slice 9); cached per snapshot version and range. */
 export async function eosUsage(days) {
   const key = `${S.version}:${days}`;

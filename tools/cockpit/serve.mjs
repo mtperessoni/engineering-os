@@ -21,6 +21,7 @@ import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
 import { createControl } from './control.mjs';
+import { lastMessageOf } from './message.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
@@ -249,6 +250,13 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
           phase_coverage: { linked: linked.size, scanned: phased.length },
         });
       })();
+    }
+    if (url.pathname === '/api/message') {
+      // A session's last message, whole, from its transcript (plan 017); the snapshot keeps 700 flattened characters.
+      const s = snap?.sessions.find((x) => x.id === url.searchParams.get('id'));
+      const file = s ? transcriptIndex(projectsDir, scans, s.id).get(s.id) : null;
+      if (!file) return json(res, { error: 'no such session, or its transcript is not on disk' }, 404);
+      return lastMessageOf(file).then((m) => (m ? json(res, { session: s.id, ...m }) : json(res, { error: 'it has said nothing yet' }, 404)));
     }
     if (url.pathname === '/api/session') {
       const s = snap?.sessions.find((x) => x.id === url.searchParams.get('id'));

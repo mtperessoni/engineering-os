@@ -291,3 +291,11 @@ test('review 1: a POST rebuilds the snapshot before it trusts "live" (#3); a non
     assert.equal(builds, before + 1);
   } finally { await other.stop(); }
 });
+
+test('message: a session\'s last message, whole, read from its transcript on request', T, async () => {
+  fs.appendFileSync(path.join(root, 'projects/C--work-fe/aaaaaaaa-1.jsonl'), `\n${JSON.stringify({ type: 'assistant', timestamp: '2026-11-07T12:40:00Z', message: { content: [{ type: 'text', text: '## Ready\n\n1. Ship\n2. Wait' }] } })}\n`);
+  const m = await get('/api/message?id=aaaaaaaa-1');
+  assert.equal(m.status, 200);
+  assert.equal(JSON.parse(m.body).text, '## Ready\n\n1. Ship\n2. Wait');
+  assert.equal((await get('/api/message?id=nope')).status, 404);
+});

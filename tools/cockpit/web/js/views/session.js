@@ -1,6 +1,6 @@
 // A session: what it expects, what it did, activity, tokens, subagents, checks and commits.
 import { cut, dur, pct, plural, tok } from '../../../shared/format.mjs';
-import { detail } from '../api.js';
+import { detail, lastMessage } from '../api.js';
 import { ring, spark, splitBar } from '../charts/bars.js';
 import { clock } from '../clock.js';
 import { projName, sesName, sessionRun, sessionSays, sessionState, storyOf, subjectTitle, termName } from '../derive.js';
@@ -20,6 +20,7 @@ export async function viewSession(id) {
   const st = sessionState(x);
   remember(x);
   const reply = await replyCard(x);
+  const msg = x.live && (x.ask || x.last_text) ? await lastMessage(x.id, x.last) : null;
   const agPage = pageOf('agents', x.agents);
   const agents = x.agents.length ? html`<div class="table-wrap"><table><thead><tr><th>Subagent</th><th>Result</th><th class="num">Minutes</th><th class="num">Tokens</th></tr></thead><tbody>${agPage.items.map((a) => html`<tr><td><b>${a.type}</b><div class="sub">${a.desc ?? ''}${a.by ? tech(` · launched by ${a.by}`) : ''}</div></td><td>${pill(a.result)}</td><td class="num">${a.active_min ?? '—'}</td><td class="num">${a.tokens != null ? tok(a.tokens) : '—'}</td></tr>`)}</tbody></table></div>${agPage.pager}` : empty('No subagents.');
   const checks = x.checks ?? [];
@@ -40,7 +41,7 @@ export async function viewSession(id) {
           : html` <span class="muted">(its tool calls wrote to this run)</span>`}</div>` : ''; })()}</div>
       <div class="actions">${ring(x.peak_context, x.context_window, 76)}${openBtn(x)}<button class="chip" data-copy="${
         html`claude --resume ${x.id}`}" title="Copy a command that resumes this session">Copy resume command</button></div></div></div>
-    ${x.live && (x.ask || x.asking?.length || x.last_text) ? card(st === 'busy' ? 'What it said last' : 'What it expects from you', askBlock(x)) : ''}
+    ${x.live && (x.ask || x.asking?.length || x.last_text) ? card(st === 'busy' ? 'What it said last' : 'What it expects from you', askBlock(x, msg)) : ''}
     ${reply}
     ${card('What this session did', html`${x.story ? html`<div class="tl-h fs-15">${x.story.headline}<span class="tl-src">${
       STORY_FROM[x.story.from] ?? ''}</span></div>${x.story.body ? html`<div class="tl-b">${x.story.body}</div>` : ''}` : html`<div class="say">${
