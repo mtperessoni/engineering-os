@@ -185,12 +185,16 @@ export function analyticsOf(snap, { days = 7, now = Date.now() } = {}) {
 
   // Tasks: lifetime totals of every real subject.
   const byId = new Map(snap.sessions.filter((s) => !s.eval).map((s) => [s.id, s]));
+  const subjectsByKey = new Map(snap.subjects.map((r) => [`${r.project}/${r.subject}`, r]));
   const taskRows = [];
   for (const row of snap.subjects) {
-    if (row.kind === 'adhoc') continue;
-    const ss = row.sessions.map((id) => byId.get(id)).filter(Boolean);
+    // A branch subject that names a ticket (plan 013 D1) is part of that ticket, not a task of its own; a ticket takes its
+    // aliases' sessions and runs, as the ticket page does, minus the sessions that only mentioned it.
+    if (row.kind === 'adhoc' || row.alias_of) continue;
+    const members = [row, ...(row.aliases ?? []).map((a) => subjectsByKey.get(`${row.project}/${a}`)).filter(Boolean)];
+    const ss = [...new Set(members.flatMap((m) => m.sessions))].map((id) => byId.get(id)).filter((s) => s && s.relation !== 'mentioned');
     if (!ss.length) continue;
-    const runs = row.runs.map((id) => runsById.get(id)).filter(Boolean);
+    const runs = members.flatMap((m) => m.runs).map((id) => runsById.get(id)).filter(Boolean);
     const { outcome, from: outcomeFrom } = taskOutcome(row, runs, ss, now);
     const split = ss.every((s) => s.tokens_by);
     const first = Math.min(...ss.map((s) => ms(s.started)).filter(Number.isFinite));

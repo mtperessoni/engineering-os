@@ -171,3 +171,23 @@ test('analytics: a task counts its moves back (plan 015 stage backflows); two or
   assert.ok(!by('ABC-9').drivers.some((d) => d.id === 'backflows'), 'one move back is not yet a reason');
   assert.equal(by('ABC-8').backflows, 0, 'a row without a stage counts none');
 });
+
+test('a ticket counts the sessions and runs of its branch aliases; an alias is not a task of its own; a session that only mentioned it is out', T, () => {
+  const sessions = [
+    ses({ id: 't1', subject: 'ABC-1', started: iso(60) }),
+    ses({ id: 'b1', subject: 'WIP-fix-abc-1-drawer', subject_from: 'branch', started: iso(50), checks: [{ exit: 1 }] }),
+    { ...ses({ id: 'm1', subject: 'ABC-1', started: iso(40) }), relation: 'mentioned' },
+  ];
+  const run = { id: 'a/WIP-fix-abc-1-drawer/r1', project: 'a', subject: 'WIP-fix-abc-1-drawer', status: 'done', legacy: false, started: iso(55), updated: iso(45), reviews: [{}], events: [] };
+  const subjects = [
+    subject({ sessions: ['t1', 'm1'], aliases: ['WIP-fix-abc-1-drawer'] }),
+    subject({ subject: 'WIP-fix-abc-1-drawer', kind: 'branch', sessions: ['b1'], runs: [run.id], alias_of: 'ABC-1' }),
+  ];
+  const a = analyticsOf({ sessions, subjects, runs: [run] }, { days: 1, now: NOW });
+  assert.deepEqual(a.tasks.map((t) => t.subject), ['ABC-1']);
+  const t = a.tasks[0];
+  assert.deepEqual(t.session_ids.sort(), ['b1', 't1']);
+  assert.equal(t.runs, 1);
+  assert.equal(t.red_checks, 1);
+  assert.equal(t.outcome, 'done');
+});
