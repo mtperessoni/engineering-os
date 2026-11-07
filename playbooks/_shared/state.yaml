@@ -12,6 +12,7 @@ subject: "<subject>"              # ticket key, title slug, or pr-<repo>-<n> (co
 run: r1                           # r<N>, equal to the folder's suffix
 previous: ~                       # folder name of the earlier run of this playbook and subject with the highest r<N>, or ~
 project: "<project id>"
+layout: 2                         # run folder layout (contract §4, Layout); a run without it is checked as pre-contract
 status: active                    # active | waiting-human | waiting-review | blocked | done | partial | abandoned
 next: S0.1                        # the step a resumed session starts at; END once the run is closed (shared/dod.md)
 route: ~                          # the playbook's route (S, M, L, rest, ...) once chosen
@@ -23,7 +24,7 @@ stop_at_min: ~                    # integer: elapsed_min at the go-ahead answer 
 slice: ~                          # "<n>/<m>" on a sliced route
 session: 1
 progress: ~                       # the last progress line (contract §6), quoted
-plan: ~                           # route L: plan.md (in <run>), or its copy in plan_dir after the go-ahead (contract §2c)
+plan: ~                           # route L: work/plan.md (in <run>), or its copy in plan_dir after the go-ahead (contract §2c)
 
 repos:                            # one key per repository of the run, as in project.yaml repos
   repo_key:

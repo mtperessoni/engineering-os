@@ -1,6 +1,6 @@
 # Impact map: method and format
 
-Read when: you write `impact-map.md` (step 8), before the first search. The map is the input to the slices, the AC-r rows, the proof setup and the ship order, so a gap here becomes a surprise in Build. Keep it to what the ticket touches; it is not an architecture survey.
+Read when: you write `work/impact-map.md` (step 8), before the first search. The map is the input to the slices, the AC-r rows, the proof setup and the ship order, so a gap here becomes a surprise in Build. Keep it to what the ticket touches; it is not an architecture survey.
 
 ## What it covers, in this order
 

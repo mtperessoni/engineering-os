@@ -2,7 +2,7 @@
 
 Read when: the run picks a proof method for its acceptance items (the go-ahead sheet), or reaches its first AC verification (bug-resolution, feature-development). Replaces feature-development `references/ac-verify.md` and the AC matrix of bug-resolution `references/evidence-records.md`: both playbooks now use this one method and one matrix format.
 
-AC-V takes the approved acceptance items (feature-development `acceptance.md`; bug-resolution the ticket's expected behaviour plus the go-ahead's rows), the HEAD SHA of each repository and `<run>`, and writes `verification/ac-matrix.md`.
+AC-V takes the approved acceptance items (feature-development `work/acceptance.md`; bug-resolution the ticket's expected behaviour plus the go-ahead's rows), the HEAD SHA of each repository and `<run>`, and writes `verification/ac-matrix.md`.
 
 ## 1. Proof methods
 

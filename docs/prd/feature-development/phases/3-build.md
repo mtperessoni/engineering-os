@@ -8,7 +8,7 @@ Build one slice at a time, test first: every new spec fails at the slice's start
 
 ## In and out
 
-- **In**: the G1.9 answers, `approved-files.txt`, `acceptance.md`.
+- **In**: the G1.9 answers, `approved-files.txt`, `work/acceptance.md`.
 - **Out**: a ticket worktree per repository (per slice under plan B), the baseline, red runs at the start commit, commits, related-check output.
 
 ## How it runs

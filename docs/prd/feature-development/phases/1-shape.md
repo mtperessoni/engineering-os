@@ -9,7 +9,7 @@ Produce the three inputs of the go-ahead sheet, read-only: the design rows a rev
 ## In and out
 
 - **In**: `intake.md`, the design source, the code at the fetched base, the project's knowledge index and conventions map.
-- **Out**: `design-inventory.md` (when a design is linked), `impact-map.md`, `acceptance.md`.
+- **Out**: `work/design-inventory.md` (when a design is linked), `work/impact-map.md`, `work/acceptance.md`.
 
 ## How it runs
 

@@ -8,7 +8,7 @@ Facts (no answer needed)
 - Environment: {entry, probe result at HH:MM | not run: why} ({label}, E-S8).
 - Inputs that were defaults: {each ({label}, {evidence ID}) | none ({label}, E-G1)}.
 - Ticket: {status; claims as read, e.g. "released in 2.4": not yet checked | none} ({label}, E-S4).
-- Context map: {the symptom's path in one line}, context-map.md ({label}, E-S7).
+- Context map: {the symptom's path in one line}, work/context-map.md ({label}, E-S7).
 - Outside the project: {none: {why} | producer or dependency: what the run needs from it, owner {team}, meanwhile {what the run does}; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations, other than the inputs above: {each, with the fact it rests on ({label}, {evidence ID}) | none ({label}, E-S3)}.
 - No tracked file changed and nothing was posted: main checkouts as in evidence/E-S5.md, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).

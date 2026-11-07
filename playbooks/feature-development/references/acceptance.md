@@ -1,6 +1,6 @@
 # Acceptance rows: numbering, states and proof
 
-Read when: you write `acceptance.md` (step 9), before numbering the first row. The proof methods are the table in `shared/ac-verify.md` §1, and the e2e-first rule is its §1a.
+Read when: you write `work/acceptance.md` (step 9), before numbering the first row. The proof methods are the table in `shared/ac-verify.md` §1, and the e2e-first rule is its §1a.
 
 The rows are the contract of the delivery: the owner approves them at sheet item 4, step 12 writes their tests first, AC-V proves them, and the ship sheet reports them as n/n. A row that cannot be proven as written is fixed here, not at verification.
 
@@ -30,7 +30,7 @@ Name what the proof needs, so verification never stalls on "which user, which fl
 
 ## Design rows
 
-Each D-row of `design-inventory.md` names the AC row that proves it, or becomes a deviation item on the sheet (`references/design-inventory.md` §3).
+Each D-row of `work/design-inventory.md` names the AC row that proves it, or becomes a deviation item on the sheet (`references/design-inventory.md` §3).
 
 ## Format
 

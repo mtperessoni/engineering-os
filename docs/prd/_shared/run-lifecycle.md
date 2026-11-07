@@ -18,7 +18,7 @@ A playbook run can last hours, pause at a sheet for a day and resume in another 
 
 ## Run state and history
 
-Every run folder holds, whatever the playbook: `state.yaml` (the current status), `ledger.jsonl` (every step, gate, answer, side effect and evidence line), `report.md` and `final-message.md` (written at Finish), and the progress line and final message the owner reads ([final-message template](../../../playbooks/_shared/final-message.md)). Each playbook's `artifacts.md` lists only what it adds.
+Every run folder holds, whatever the playbook, the core files and role folders of [run-artifacts](run-artifacts.md): `state.yaml` (the current status), `ledger.jsonl` (every step, gate, answer, side effect and evidence line), `intake.md`, and `report.md` and `final-message.md` (written at Finish), with the progress line and final message the owner reads ([final-message template](../../../playbooks/_shared/final-message.md)). Each playbook's `artifacts.md` lists only what it adds (RUN-ART-11).
 
 | ID | Rule | Why | Implemented in |
 |---|---|---|---|

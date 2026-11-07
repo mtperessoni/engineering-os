@@ -2,7 +2,7 @@
 
 Read when: step 12 starts writing the candidate causes. The same file governs the rounds of step 13, the attribution and the handoff of step 14, so keep it in mind until the go-ahead or handoff sheet is printed.
 
-## 1. `diagnosis/hypotheses.md`
+## 1. `work/diagnosis/hypotheses.md`
 
 One file, complete on its own: a reader who opens only this file knows what the red test showed, every candidate, every check and every outcome. A round table that says "see below" or leaves its result in another file is the defect graders found in an otherwise right diagnosis.
 
@@ -58,7 +58,7 @@ A candidate that does not explain the observed actual value is not written down:
 
 ## 5. Another team's defect
 
-`diagnosis/handoff.md`, at most 30 lines, written for the receiving team (English, redacted per contract §4a):
+`work/diagnosis/handoff.md`, at most 30 lines, written for the receiving team (English, redacted per contract §4a):
 - the symptom and how it shows to users;
 - the reproduction: the test file (`evidence/repro/<file>`), the command that runs it, its red run (k/N, build, the failing assertion), and the forced condition when there is one; on the static path, the written test and why it could not run;
 - what was ruled out, layer by layer, with evidence IDs;

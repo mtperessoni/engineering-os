@@ -8,13 +8,13 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} (
 {Summary from intake.md. Expected vs actual, one line each.}
 
 ## Affected components
-{From context-map.md: component, path, repository.}
+{From work/context-map.md: component, path, repository.}
 
 ## Reproduction
 {Method, test file (evidence/repro/), forced condition if any, environment, build SHA, red k/N, failing assertion, evidence/G1.md; or "not reproduced" or "not run" with the reason per method and the owner's G-REPRO answer.}
 
 ## Root cause and attribution
-{Cause with its label and confidence; refuted candidates with evidence IDs. Pre-existing or introduced (commit or change), layer, repository, owning team, each labelled. Handoff: diagnosis/handoff.md and the owner's answer.}
+{Cause with its label and confidence; refuted candidates with evidence IDs. Pre-existing or introduced (commit or change), layer, repository, owning team, each labelled. Handoff: work/diagnosis/handoff.md and the owner's answer.}
 
 ## Fix and tests
 {Per repository: branch, files, the regression test (promoted path, red at the base, green at HEAD), related checks. "No fix in this run" with the reason.}

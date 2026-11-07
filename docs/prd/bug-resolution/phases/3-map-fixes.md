@@ -8,8 +8,8 @@ Turn the diagnosis into one page the owner answers in one line: the cause, the f
 
 ## In and out
 
-- **In**: the G1 record, `diagnosis/hypotheses.md`, the attribution, the bindings and defaults.
-- **Out**: `diagnosis/options.md` (the options weighed), `plan.md` (the go-ahead sheet); after the answer, the answer lines, the stop point and `approved-files.txt`.
+- **In**: the G1 record, `work/diagnosis/hypotheses.md`, the attribution, the bindings and defaults.
+- **Out**: `work/diagnosis/options.md` (the options weighed), `sheets/go-ahead.md` (the go-ahead sheet); after the answer, the answer lines, the stop point and `approved-files.txt`.
 
 ## How it runs
 

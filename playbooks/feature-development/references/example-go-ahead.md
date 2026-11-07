@@ -18,7 +18,7 @@ Facts (no answer needed)
 - Impact: web `features/invoices/list/InvoiceList.tsx:31` and a new `StatusFilter.tsx`; api `invoices/query.ts:42` gains a `status` parameter; model on the filter chip group of the Payments list, the canonical list screen (conventions map "List screens"); consumers of `listInvoices`: web list, CSV export, nightly reminder job; flag `invoice-status-filter`, off by default; permission `invoices:read`, unchanged (confirmed, E-P1.8-1).
   - Contract `GET /invoices`: today returns every invoice of the account, paged, with no status filter, `api/invoices/query.ts:42-58`; S1 adds an optional `status` (additive) (confirmed, E-P1.8-1).
 - Repositories, bases and ship order: api: origin/main (default) at 4e1a9c27d0b3, fetched now; web: origin/develop (binding) at b70d3e1f9a42, fetched now; api ships before web (confirmed, E-P1.8-2).
-- Design: D-1..D-6 from 3 frames (links in design-inventory.md), modified 2026-11-01 (confirmed, E-P1.7).
+- Design: D-1..D-6 from 3 frames (links in work/design-inventory.md), modified 2026-11-01 (confirmed, E-P1.7).
 - Proof setup: Playwright from the `e2e` binding, specs in `web/e2e/` (tracked), command `npm run e2e -- <spec>` (confirmed, E-P1.8-3).
   - Planned, no result yet: each spec will run red at its slice's start commit before the change, then 3 of 3 headless at the final HEAD; Playwright and `web/e2e/` as above (confirmed, E-P1.8-3).
 - Proof needs: AC-2, AC-3, AC-s2 user `QA_FINANCE_USER` (env-var name) with 12 seeded invoices in four statuses; AC-s4 user `QA_VIEWER_USER` without `invoices:read`; AC-s5 the flag off through the web test double (confirmed, E-P1.9).

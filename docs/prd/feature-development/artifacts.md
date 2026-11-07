@@ -15,21 +15,17 @@ The progress line (here also at every slice end) and the final message are the s
 
 ## The run folder
 
-The folder RUN-LIFE-06 defines, for the subject FEAT-RT-05 names. Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
+The folder RUN-LIFE-06 defines, for the subject FEAT-RT-05 names, laid out as [run-artifacts](../_shared/run-artifacts.md) says (core files, role folders, `work/`). What this playbook adds (RUN-ART-11):
 
 | File | Holds | Written at |
 |---|---|---|
-| `intake.md` | the redacted ticket | S0 |
-| `design-inventory.md` | the D-rows, when a design is linked | P1 |
-| `impact-map.md` | files, model, consumers, contracts, flags, tests, ship order | P1 |
-| `acceptance.md` | every row with its method, spec path, identity, flag and data | P1 |
-| `design-review.md` | route L only: every boundary field and the rollout order | P1 |
-| `plan.md` | the go-ahead sheet and its answers | P1 |
-| `approved-files.txt` | the files the slices may change | after G1.9 |
+| `sheets/go-ahead.md`, `sheets/ship.md` | the two sheet kinds, as printed | P1, P4 |
+| `ship/pr-<repo>.md`, `ship/ticket-comment.md` | every body (suffixed `-S<n>` under plan B) | P4 |
+| `work/design-inventory.md` | the D-rows, when a design is linked | P1 |
+| `work/impact-map.md` | files, model, consumers, contracts, flags, tests, ship order | P1 |
+| `work/acceptance.md` | every row with its method, spec path, identity, flag and data | P1 |
+| `work/design-review.md`, `work/plan.md` | route L only: every boundary field and the rollout order; the approved plan without answers, the file copied to `plan_dir` | P1 |
 | `evidence/` | red runs at the start commit, related checks, baseline, the full suite | P2, P3 |
-| `verification/ac-matrix.md` | every row's proof and status at HEAD, parity | P3 |
-| `subagents/review-r<n>-brief.md`, `review-r<n>.txt` | each review round | P3 |
-| `ship/sheet.md`, `ship/pr-<repo>.md`, `ship/ticket-comment.md` | the ship sheet and every body (suffixed `-S<n>` under plan B) | P4 |
 
 ## In the repositories
 
