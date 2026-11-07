@@ -33,18 +33,38 @@ export const tipAttr = (lines) => html`data-tip="${lines.filter(Boolean).join('\
 export const tech = (markup) => html`<span class="tech">${markup}</span>`;
 export const reveal = (key, label) => html`<button class="reveal" data-show="${key}" aria-expanded="${shown(key)}">${shown(key) ? '▴ Hide'
   : '▾ Show'} ${label}</button>`;
-export const openBtn = (x) => (x?.open?.session ? html`<button class="chip open-vsc" data-open-session="${x.open.session}" data-open-window="${
-  x.open.window ?? ''}" title="${html`Brings ${sesName(x)} forward in the VS Code window of ${
-    folderName(x.cwd) || 'its folder'}`}">↗ Open in VS Code</button>` : '');
+// A browser launches one vscode:// link per click (a second one is refused for want of a user gesture), and the page
+// redraws its buttons every few seconds. So the folder's window goes on the first click, the session tab on the next,
+// and which sessions are at that second step is kept here, by session link, not on the button.
+const windowOpenedAt = new Map();
+const STEP_MS = 2 * 60000; // later than this, another VS Code window may be the last active: start from the folder again
+const atSecondStep = (session, now) => now - (windowOpenedAt.get(session) ?? -Infinity) < STEP_MS;
+const SECOND = '② Open the session tab';
 
-export function openInVsCode(t) {
+export const openBtn = (x) => {
+  if (!x?.open?.session) return '';
+  const second = x.open.window && atSecondStep(x.open.session, Date.now());
+  const where = folderName(x.cwd) || 'its folder';
+  const tip = second ? html`Opens ${sesName(x)} in the VS Code window of ${where}, which the last click brought forward`
+    : x.open.window ? html`Brings the VS Code window of ${where} forward; a second click opens ${sesName(x)} in it (a browser opens one VS Code link per click)`
+      : html`Opens ${sesName(x)} in VS Code`;
+  return html`<button class="chip open-vsc" data-open-session="${x.open.session}" data-open-window="${x.open.window ?? ''}" title="${
+    tip}">${second ? SECOND : '↗ Open in VS Code'}</button>`;
+};
+
+export function openInVsCode(t, go = (u) => { location.href = u; }, now = Date.now()) {
   const vs = (u) => (/^vscode:\/\//.test(u ?? '') ? u : ''); // navigate to VS Code links only, whatever the page holds
   const openSession = vs(t.dataset.openSession), openWindow = vs(t.dataset.openWindow);
   if (!openSession) return;
-  // First click: the folder's window, then the tab. A later click sends the tab link alone, in case the browser held it.
-  if (openWindow && !t.dataset.opened) { location.href = openWindow; setTimeout(() => { location.href = openSession; }, 900); } else location.href = openSession;
-  t.dataset.opened = '1';
-  t.textContent = '↻ Open the tab again';
+  if (openWindow && !atSecondStep(openSession, now)) {
+    windowOpenedAt.set(openSession, now);
+    go(openWindow);
+    t.textContent = SECOND;
+    return;
+  }
+  windowOpenedAt.delete(openSession);
+  go(openSession);
+  t.textContent = '↗ Open in VS Code';
 }
 export const pill = (st, label) => { const [c, i, l] = STATUS[st] ?? ['', '•',
   st ?? '—']; return html`<span class="pill ${c}"><span class="i" aria-hidden="true">${i}</span>${label ?? l}</span>`; };
