@@ -29,8 +29,8 @@ Every failure mode in `<playbook>/evals/failure-modes.md` maps to a step, a gate
 The runtime runs this at `S0.1` of every playbook and again after any compaction.
 
 1. Derive the **subject key** from the request: ticket key, branch, or a slug.
-2. Look in the Vault `runs/<project-id>/` for a `state.md` whose line 1 matches `# Run <run-id> · <playbook>@<version> · <subject-key>`.
-3. **None:** create `runs/<project-id>/<YYYY-MM-DD>-<playbook>-<subject-key>/state.md` from [templates/run-state.md.tmpl](templates/run-state.md.tmpl); status `active`; next `S0.2`.
+2. Look in the Vault `runs/<project-id>/<subject-key>/` for a `state.md` whose line 1 matches `# Run <run-id> · <playbook>@<version> · <subject-key>`.
+3. **None:** create `runs/<project-id>/<subject-key>/<YYYY-MM-DD>-<playbook>-<subject-key>/state.md` from [templates/run-state.md.tmpl](templates/run-state.md.tmpl); status `active`; next `S0.2`.
 4. **Found, `done` or `abandoned`:** new run with `previous: <run-id>`; do not read the old evidence (RS-02).
 5. **Found, `active`, `waiting-human` or `blocked`:** resume.
    a. Read `state.md` only.
