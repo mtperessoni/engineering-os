@@ -1,6 +1,6 @@
 # bug-resolution
 
-> Load this when you want to know, in one page, what the bug playbook does, for whom, how its phases run and where it stops for the owner. Describes playbook version 0.4.3 (draft), working tree of 2026-11-07.
+> Load this when you want to know, in one page, what the bug playbook does, for whom, how its phases run and where it stops for the owner. The version it describes is on [INDEX.md](../INDEX.md).
 
 ## Problem
 
@@ -38,7 +38,7 @@ One reported defect, from the ticket to a reviewed fix the owner ships. It write
 | P5 Review | a read-only review, at most five rounds | none | [P5](phases/5-review.md) |
 | P6 Final verification | every check green at the reviewed HEAD | G4 (evidence) | [P6](phases/6-final-verification.md) |
 | P7 Ship | the ship sheet; the outward actions answered | G5 (human) | [P7](phases/7-ship.md) |
-| Finish | DoD, report, lessons, closed run | G-DOD (evidence) / G-LEARN (evidence) | [Finish](phases/8-finish.md) |
+| Finish | DOD-1 to DOD-11, the closing report, lessons | G-DOD (evidence) / G-LEARN (evidence) | [Finish](phases/8-finish.md) |
 
 ## Journey
 

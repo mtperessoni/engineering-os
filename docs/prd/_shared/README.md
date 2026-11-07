@@ -9,6 +9,7 @@
 - **Evidence before claims.** Every fact on a sheet ends with `confirmed` or `probable` and the ID of the evidence it rests on ([R-EVID-01]).
 - **Nothing leaves the machine without its own yes.** Each push, PR, comment, reply or verdict is its own item on a sheet ([R-OUT-01]).
 - **Every run ends the same way.** Definition of done, a report, at most three lessons and the run closed.
+- **Drafts run on command.** A playbook whose maturity is draft is installed so the model never invokes it on its own (`tools/install-skill.mjs`); the owner starts it by its command or by an ask its triggers describe.
 
 ## A run, as the owner sees it
 
@@ -27,9 +28,9 @@ end: Report and closed run | DoD, lessons, next choices
 | The owner's ask | Playbook | Not this playbook when |
 |---|---|---|
 | A reported defect: a ticket, a QA comment, a production error, a regression after a merge | [bug-resolution](../bug-resolution/README.md) | the ask is new behaviour, a teammate's PR, or comments on the owner's own PR |
-| New or changed behaviour for a story, task or subtask | feature-development (PRD in slice 2) | the ticket reports a defect or a failed QA check |
+| New or changed behaviour for a story, task or subtask | [feature-development](../feature-development/README.md) | the ticket reports a defect or a failed QA check |
 | Review a teammate's pull request | pr-review (PRD in slice 3) | the PR is the owner's own |
-| Handle review comments on the owner's own PR | pr-feedback (PRD in slice 2) | the PR is someone else's, or the only ask is merge conflicts |
+| Handle review comments on the owner's own PR | [pr-feedback](../pr-feedback/README.md) | the PR is someone else's, or the only ask is merge conflicts |
 | Audit documentation, rules or skill bundles | doc-audit (PRD in slice 3) | the subject is code or a PR |
 
 ## The common shape

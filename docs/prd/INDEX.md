@@ -12,6 +12,8 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 |---|---|
 | pick the right playbook for an ask, or see what every playbook shares | [_shared/README.md](_shared/README.md) |
 | understand the bug playbook in one page | [bug-resolution/README.md](bug-resolution/README.md) |
+| understand the feature playbook in one page | [feature-development/README.md](feature-development/README.md) |
+| understand how review comments on the owner's PR are handled | [pr-feedback/README.md](pr-feedback/README.md) |
 | know how a run starts, resumes, reports progress and budgets time | [_shared/run-lifecycle.md](_shared/run-lifecycle.md) |
 | know how gates, sheets, answers and labels work | [_shared/gates-and-sheets.md](_shared/gates-and-sheets.md) |
 | know what may leave the machine, and how private data is kept out | [_shared/outward-and-safety.md](_shared/outward-and-safety.md) |
@@ -24,8 +26,8 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 | Playbook | Version described | PRD | Status of the PRD |
 |---|---|---|---|
 | bug-resolution | 0.4.3 (draft) | [bug-resolution/README.md](bug-resolution/README.md) | pilot, slice 1 of plan 008 |
-| feature-development | 0.4.3 (draft) | not written yet | slice 2 |
-| pr-feedback | 0.4.3 (draft) | not written yet | slice 2 |
+| feature-development | 0.4.3 (draft) | [feature-development/README.md](feature-development/README.md) | written, slice 2 of plan 008 |
+| pr-feedback | 0.4.3 (draft) | [pr-feedback/README.md](pr-feedback/README.md) | written, slice 2 of plan 008 |
 | pr-review | 0.4.3 (draft) | not written yet | slice 3 |
 | doc-audit | 0.4.3 (draft) | not written yet | slice 3 |
 

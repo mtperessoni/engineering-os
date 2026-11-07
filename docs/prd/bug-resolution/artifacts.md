@@ -10,19 +10,18 @@
 | Reproduction sheet | G1 failed | unblock, accept a static diagnosis, or stop | `assets/repro-sheet.md` |
 | Handoff sheet | another team owns the cause | hand over, post the ticket comment, reproduce first, or stop | `assets/handoff-sheet.md` |
 | Go-ahead sheet | after the diagnosis | goal, fix option per fix, estimate, criteria, and the conditional items | `assets/go-ahead.md`; example `references/example-go-ahead.md` |
-| Progress line | scope line, every gate, every phase end | nothing | `_shared/run-contract.md` §6 |
 | Ship sheet | after final verification | each manual check, push, PR, ticket comment, upload | `assets/ship.md` |
-| Final message | Finish | the next step, from the report's Next | `_shared/final-message.md` |
 
-Every sheet follows [gates-and-sheets](../_shared/gates-and-sheets.md): labelled facts, then numbered choices with a recommendation.
+The progress line and the final message are the same in every playbook ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)). Every sheet follows [gates-and-sheets](../_shared/gates-and-sheets.md): labelled facts, then numbered choices with a recommendation.
 
 ## The run folder
 
 `<Vault>/runs/<project>/<ticket>/<date>-bug-resolution-<ticket>-r<N>/`
 
+Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
+
 | File | Holds | Written at |
 |---|---|---|
-| `state.yaml`, `ledger.jsonl` | current status; every step, gate, answer, side effect and evidence line | throughout |
 | `intake.md` | the redacted ticket and its gaps with defaults | S0 |
 | `context-map.md` | the symptom's path, component by component | P1 |
 | `evidence/E-S<n>.md` | bindings, checkout state, estimate, environment probe | S0, P1 |
@@ -36,7 +35,6 @@ Every sheet follows [gates-and-sheets](../_shared/gates-and-sheets.md): labelled
 | `subagents/review-r<n>-brief.md`, `review-r<n>.txt` | each review round's brief and findings | P5 |
 | `evidence/final.md`, `verification/ac-matrix.md` | the final verification and the AC matrix | P6 |
 | `ship/sheet.md`, `ship/pr-<repo>.md`, `ship/ticket-comment.md` | the ship sheet and every rendered body | P7 |
-| `report.md`, `final-message.md` | the closing report and the final message | Finish |
 
 ## In the repositories
 
