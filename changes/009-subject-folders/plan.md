@@ -1,6 +1,6 @@
 # Plan 009: one Vault folder per subject (tickets/)
 
-Status: approved by the owner on 2026-11-07 (session engineering-os-83). Size L because it merges two stores (runs and run logs), so it gets this short plan (R-DEL-05). The owner chose to run the plan and both slices in one session.
+Status: done on 2026-11-07 (session engineering-os-83); approved by the owner the same day. Size L because it merges two stores (runs and run logs), so it gets this short plan (R-DEL-05). The owner chose to run the plan and both slices in one session.
 
 ## Goal
 
@@ -108,4 +108,5 @@ test-results/
 ## Log
 
 - 2026-11-07: plan written; slice 1 started.
-- 2026-11-07: slice 1 done. 207 tests green (run-log, run-state, vault, which-lite, hooks, diet); `build.mjs --check` 0 errors. review: 1/5, with no Critical or High findings; M1 (an eval subject with only logs/ was read as a broken run) and M2 (the `runs/**` binary lines had been dropped, against D3) fixed with tests. Left as noted, not fixed: a run misplaced inside `logs/` is skipped silently; a narrow race in which two digest writers both remove an emptied subject folder; `log.mjs` names subjects without a ticket `WIP-<branch>` or `adhoc-*`, while §4 says title slug, so such work may file its runs and logs under different subject folders. Digest and ledger fields are unchanged (plan 010 asked to be told of any change).
+- 2026-11-07: slice 1 done. 207 tests green (run-log, run-state, vault, which-lite, hooks, diet); `build.mjs --check` 0 errors. review: 1/5, with no Critical or High findings; M1 (an eval subject with only logs/ was read as a broken run) and M2 (the `runs/**` binary lines had been dropped, against D3) fixed with tests. Left as noted, not fixed: a run misplaced inside `logs/` is skipped silently; a narrow race in which two digest writers both remove an emptied subject folder; `log.mjs` names subjects without a ticket `WIP-<branch>` or `adhoc-*`, while §4 says title slug, so such work may file its runs and logs under different subject folders. Digest and ledger fields are unchanged (plan 010 asked to be told of any change). Committed as c01b78c.
+- 2026-11-07: slice 2 done. The live Vault `.gitignore` and `.ignore` matched the old templates and were replaced by the new ones (Vault commit 706624b; LC-23 `--staged` clean). Moved 1 run and 380 log files into `tickets/`. Four digests had already been rewritten at the new place by hooks, so the older copies were dropped; no `notes.yaml` clashed. 389 files are now in `tickets/`, the old trees are empty and removed, and `audit --tickets` reports only the 2026-11-06 dry-run folder, which has been outside the contract since before this plan. Status: done.
