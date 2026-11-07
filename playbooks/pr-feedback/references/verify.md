@@ -1,6 +1,6 @@
 # Verifying the fixes end to end
 
-Read when: S1.2 lists the e2e specs the fixes touch, and S2.4 runs them. A unit test proves the fix in isolation. The e2e rerun proves that the behaviour the reviewer saw is now right in the running app, and that is what the reply will claim.
+Read when: S1.2 lists the e2e specs the fixes touch, and S2.4 runs them.
 
 ## Where the specs are
 

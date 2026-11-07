@@ -24,7 +24,7 @@ Choices (answer by number; with several PRs, prefix each item with its PR, "412/
 1. Goal and out of scope: answer the open threads of this PR. Not included: {out-of-scope threads, each its own delivery with an estimate}. A) go B) go with changes C) stop with the triage
 2. Estimate for fix, verify, review: {minutes, and what drives them}, one slice; the Time line holds its record. A) go B) smaller C) stop
 3. Triage per thread (answer by number and letter, "3.2B"):
-   3.1 {id}: proposed {label}. A) as proposed B) other triage, say which C) leave unanswered
+   3.1 {id}: proposed {triage}. A) as proposed B) other triage, say which C) leave unanswered
    3.2 {id}: ...
 4. Decisions inside a fix (only where more than one way is real, and for each loosened test; "4.1B"):
    4.1 F{n} ({thread ids}): {the question}. A) {option, cost in minutes and files} B) {option, cost} C) {option, cost, only when real}. Recommended: {letter}, because {one clause}.

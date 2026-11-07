@@ -52,7 +52,7 @@ A candidate that does not explain the observed actual value is not written down:
 
 ## 4. Attribution (step 14)
 
-1. **Pre-existing or introduced.** When the ticket names a change range (a PR, "after the last release"): run the reproduction test at the range's base in a detached tree. Red there: pre-existing. Green: bisect the range with the same test, at most 3 steps, and name the commit `probable`. Without a range: the introducing commit from the history of the affected lines at `origin/<pr_base>`, `probable`.
+1. **Pre-existing or introduced.** When the ticket names a change range (a PR, "after the last release"): run the reproduction test at the range's base in a detached tree. Red there: pre-existing. Green: bisect the range with the same test, at most 3 steps, and name the commit `probable`; when more than one commit remains, name the range (first..last, k commits), `probable`, and offer the next bisect step on the sheet. Without a range: the introducing commit from the history of the affected lines at `origin/<pr_base>`, `probable`.
 2. **Layer**, from the traffic the red test captured, or from the forced condition when the test forced one. Without a capture, from the code path, `probable`.
 3. **Repository and owning team** from the conventions map. A repository of the project's `related` list is read only when the attribution names it, and the read is logged ([R-PROJ-01]). A repository outside the project belongs to another team and goes in the sheet's "Outside the project" slot (contract §7).
 

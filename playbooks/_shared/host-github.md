@@ -35,7 +35,7 @@ A line marked **(verify on the first field run)** follows the gh manual and GitH
 
 ## 4. Writes
 
-Each write is one outward item with the owner's answer (`shared/outward.md`) and a `side_effect` ledger line with the returned id (run-contract §4), appended right after. After each, re-read the stored object and compare it with the rendered file: same text after normalising line endings to LF, no literal `\n`, no `undefined`, no unfilled placeholder; for an inline comment the same `path`, `line` and `side`.
+Each write is one outward item with the owner's answer (`shared/outward.md`) and a `side_effect` ledger line with the returned id (run-contract §4), appended right after. After each, re-read the stored object and compare it with the rendered file as `shared/outward.md` §5 step 4 says, and for an inline comment the stored `side` too.
 
 - **Create a PR**: first list the open PRs of the source branch (§3); one found is reused, not duplicated. The branch is pushed first, after the base check of `shared/outward.md` §4, then `gh pr create --repo <R> --base <pr_base of the repository> --head <branch> --title <rendered title> --body-file <rendered body>` (plus `--draft` when EP-pr says so) → prints the PR URL; the number is its last path part. Never without `--head` (gh would offer to push or fork) and never `--fill`. Then read the PR (§3) and print `baseRefName`, `headRefName`, `headRefOid` and the base SHA; `baseRefName` must equal `pr_base` and `headRefOid` must equal HEAD. A mismatch stops and is reported; the PR is never edited, closed or recreated on one's own.
 - **Summary comment**: `gh pr comment <n> --repo <R> --body-file <file>` → prints the comment URL ending `#issuecomment-<id>`. Re-read with `gh api repos/<R>/issues/comments/<id>`.

@@ -18,7 +18,7 @@ Every line ends with its label (contract §7).
 - Judgment pass: 5 documents read (3 with findings, 2 clean); 4 failures: 3 on items, 1 in No fix (confirmed, E-P2).
 - Defaults taken:
   - scope `docs/` read as "the docs" without the archive, because the owner named no subfolder (confirmed, E-S0);
-  - the S0 load cap left at 400 lines, because no line in the request changes it (confirmed, E-S0).
+  - the S0 load cap left at the checker's default (context-loading §1), because no line in the request changes it (confirmed, E-S0).
 
 ## Per document
 
