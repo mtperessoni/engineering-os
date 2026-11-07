@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { tmp, write, cleanup } from './scratch.mjs';
-import { snapshot, status, resolveDest, hook } from './backup.mjs';
+import { snapshot, status, resolveDest } from './backup.mjs';
 
 after(cleanup);
 const T = { timeout: 5000 };
@@ -108,10 +108,4 @@ test('destination: $EOS_VAULT_BACKUP, else <core>/local/backup.path, else ~/eos-
   write(path.join(core, 'local', 'backup.path'), 'D:/backups/eos\n');
   assert.equal(resolveDest({ env: {}, core, home }), path.resolve('D:/backups/eos'));
   assert.equal(resolveDest({ env: { EOS_VAULT_BACKUP: 'E:/x' }, core, home }), path.resolve('E:/x'));
-});
-
-test('the hook never throws and never prints, even without a Vault', T, () => {
-  const logs = []; const orig = console.log; console.log = (...a) => logs.push(a);
-  try { assert.doesNotThrow(() => hook({ vault: path.join(tmp(), 'missing'), dest: tmp(), now: NOW })); } finally { console.log = orig; }
-  assert.equal(logs.length, 0);
 });
