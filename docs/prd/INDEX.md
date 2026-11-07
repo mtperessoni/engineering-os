@@ -14,6 +14,8 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 | understand the bug playbook in one page | [bug-resolution/README.md](bug-resolution/README.md) |
 | understand the feature playbook in one page | [feature-development/README.md](feature-development/README.md) |
 | understand how review comments on the owner's PR are handled | [pr-feedback/README.md](pr-feedback/README.md) |
+| understand how a teammate's PR is reviewed | [pr-review/README.md](pr-review/README.md) |
+| understand how documentation is audited and fixed | [doc-audit/README.md](doc-audit/README.md) |
 | know how a run starts, resumes, reports progress and budgets time | [_shared/run-lifecycle.md](_shared/run-lifecycle.md) |
 | know how gates, sheets, answers and labels work | [_shared/gates-and-sheets.md](_shared/gates-and-sheets.md) |
 | know what may leave the machine, and how private data is kept out | [_shared/outward-and-safety.md](_shared/outward-and-safety.md) |
@@ -28,8 +30,10 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 | bug-resolution | 0.4.3 (draft) | [bug-resolution/README.md](bug-resolution/README.md) | pilot, slice 1 of plan 008 |
 | feature-development | 0.4.3 (draft) | [feature-development/README.md](feature-development/README.md) | written, slice 2 of plan 008 |
 | pr-feedback | 0.4.3 (draft) | [pr-feedback/README.md](pr-feedback/README.md) | written, slice 2 of plan 008 |
-| pr-review | 0.4.3 (draft) | not written yet | slice 3 |
-| doc-audit | 0.4.3 (draft) | not written yet | slice 3 |
+| pr-review | 0.4.3 (draft) | [pr-review/README.md](pr-review/README.md) | written, slice 3 of plan 008 |
+| doc-audit | 0.4.3 (draft) | [doc-audit/README.md](doc-audit/README.md) | written, slice 3 of plan 008 |
+
+The design pages under [docs/designs/](../designs/INDEX.md) are *candidate* v1 intent pages: read them for intent and history, and these PRDs for the behaviour that ships today.
 
 ## Rule IDs
 

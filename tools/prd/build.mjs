@@ -62,7 +62,9 @@ const GATE_LABEL = { human: 'Owner decides', evidence: 'Evidence gate', check: '
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
 const plain = (s) => s.replace(/`([^`]*)`/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
-const isExternal = (url) => /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('#') || url.startsWith('/');
+const hasScheme = (url) => /^[a-z][a-z0-9+.-]*:/i.test(url);
+const SAFE_SCHEME = /^(https?|mailto):/i;
+const isExternal = (url) => hasScheme(url) || url.startsWith('#') || url.startsWith('/');
 const gateType = (s) => GATE_TYPES.find((t) => s.toLowerCase().includes(t)) || 'other';
 
 export function parseOwnerRules(text) {
@@ -91,14 +93,26 @@ function ruleHref(id, ctx) {
   return `${path.posix.relative(path.posix.dirname(ctx.pageHref), target)}#${id}`;
 }
 
-function inline(text, ctx, acc) {
-  const tokens = [];
+// Rule references in text that is rendered without links (a heading, a link label, a phase-map step) are still
+// collected, so --check validates them.
+function collectRefs(text, ctx, acc) {
+  for (const m of String(text).matchAll(ctx.prdId || PRD_ID)) acc.refs.push(m[0]);
+}
+
+// `tokens` is shared with a nested call (a link label), so placeholders made by the outer call resolve.
+function inline(text, ctx, acc, tokens = []) {
   const keep = (html) => `\u0001${tokens.push(html) - 1}\u0001`;
   let s = String(text).replace(/`([^`]+)`/g, (_, c) => keep(`<code>${esc(c)}</code>`));
-  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) =>
-    keep(`<a href="${esc(linkHref(url, ctx, acc.links))}">${inline(label, { ...ctx, noRefs: true }, acc)}</a>`));
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+    if (hasScheme(url) && !SAFE_SCHEME.test(url)) {
+      acc.problems.push(`unsafe link scheme in "${url}": only http, https and mailto become links`);
+      return keep(inline(label, { ...ctx, noRefs: true }, acc, tokens));
+    }
+    return keep(`<a href="${esc(linkHref(url, ctx, acc.links))}">${inline(label, { ...ctx, noRefs: true }, acc, tokens)}</a>`);
+  });
   s = esc(s);
-  if (!ctx.noRefs) {
+  if (ctx.noRefs) collectRefs(s, ctx, acc);
+  else {
     s = s.replace(ctx.prdId || PRD_ID, (id) => {
       acc.refs.push(id);
       if (ctx.ruleIndex && ctx.ruleIndex.has(id)) return keep(`<a class="rule-ref" href="${esc(ruleHref(id, ctx))}">${id}</a>`);
@@ -111,22 +125,38 @@ function inline(text, ctx, acc) {
   });
   s = s.replace(/\*\*(?=\S)(.+?)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/(^|[\s(])\*(?=\S)([^*\n]+?)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
-  return s.replace(/\u0001(\d+)\u0001/g, (_, n) => tokens[Number(n)]);
+  const restore = (str) => str.replace(/\u0001(\d+)\u0001/g, (_, n) => restore(tokens[Number(n)]));
+  return restore(s);
 }
 
 // ---------- blocks ----------
 
+// Splits a table row on "|", except an escaped "\|" and a "|" inside a code span.
 const splitRow = (line) => {
   let s = line.trim();
   if (s.startsWith('|')) s = s.slice(1);
   if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
-  return s.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|').trim());
+  const cells = [];
+  let cur = '';
+  let code = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && s[i + 1] === '|') { cur += '|'; i++; continue; }
+    if (ch === '`') code = !code;
+    if (ch === '|' && !code) { cells.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  cells.push(cur.trim());
+  return cells;
 };
 const isTableSep = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line || '');
 const LIST_RE = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
 
 function renderTable(header, rows, ctx, acc) {
   const h = header.map((c) => plain(c).toLowerCase());
+  for (const r of rows) {
+    if (r.length > header.length) acc.problems.push(`${plain(r[0] || '') || '(row)'}: ${r.length} cells, the header has ${header.length}`);
+  }
   if (h[0] === 'id' && h[1] === 'rule' && h[2] === 'why' && (h[3] || '').startsWith('implemented')) {
     let out = '<div class="rules">';
     for (const r of rows) {
@@ -221,7 +251,10 @@ function renderTable(header, rows, ctx, acc) {
     const gi = h.indexOf('gate');
     let out = '<ol class="flow">';
     for (const r of rows) {
-      const link = r.map((c) => (c || '').match(/\[[^\]]+\]\(([^)\s]+)\)/)).find(Boolean);
+      const rowLinks = r.flatMap((c) => [...(c || '').matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)]);
+      const link = rowLinks[0];
+      if (rowLinks.length > 1) acc.problems.push(`phase row "${plain(r[0] || '')}": more than one link; only the first makes the step a link`);
+      for (const extra of rowLinks.slice(1)) linkHref(extra[1], ctx, acc.links);
       const badges = (r[gi] || '').split(/\s*[,/;]\s*/).map((g) => g.trim()).filter((g) => g && !/^(none|-|—)$/i.test(g))
         .map((g) => {
           const m = g.match(/^(.+?)\s*\(([^)]+)\)$/);
@@ -477,7 +510,7 @@ function rulesPage(all, ctxFor) {
   const groups = [...new Set(all.map((r) => r.group))];
   let rows = '';
   for (const r of all) {
-    const ctx = ctxFor('rules.html');
+    const ctx = ctxFor('rules.html', r.src);
     const acc = { rules: [], refs: [], links: [], problems: [] };
     rows += `<tr data-group="${esc(r.group)}"><td><a class="rid" href="${esc(r.href)}#${esc(r.id)}">${esc(r.id)}</a></td>`
       + `<td>${inline(r.rule, ctx, acc)}</td><td class="muted">${inline(r.why, ctx, acc)}</td>`
@@ -520,6 +553,8 @@ export function build({ src, out, ownerRulesText, repoRoot }) {
   // Any prefix that defines a rule is a PRD prefix, beside the standard's own (docs/standards/playbook-prd.md §4).
   const prefixes = new Set(['RUN', 'BUG', 'FEAT', 'REV', 'FB', 'DOC', ...[...ruleIndex.keys()].map((id) => id.split('-')[0])]);
   const prdId = new RegExp(`\\b(?:${[...prefixes].join('|')})-[A-Z0-9]+-\\d{2}\\b`, 'g');
+  // A link is resolved from the Markdown file that holds it (rel) and written relative to the page that shows it
+  // (pageHref): the same page, or rules.html for a rule shown on the all-rules page.
   const ctxFor = (pageHref, rel) => ({
     prdId,
     ownerRules,
@@ -530,10 +565,10 @@ export function build({ src, out, ownerRulesText, repoRoot }) {
       const abs = path.resolve(path.dirname(path.join(src, rel)), p);
       if (abs.startsWith(path.resolve(src) + path.sep)) {
         const target = path.relative(src, abs).split(path.sep).join('/');
-        return path.posix.relative(path.posix.dirname(rel), htmlPath(target)) || path.posix.basename(htmlPath(target));
+        return path.posix.relative(path.posix.dirname(pageHref), htmlPath(target)) || path.posix.basename(htmlPath(target));
       }
       if (!out) return p;
-      const fromDir = path.dirname(path.join(out, htmlPath(rel)));
+      const fromDir = path.dirname(path.join(out, pageHref));
       return path.relative(fromDir, abs).split(path.sep).join('/');
     },
   });
@@ -549,7 +584,7 @@ export function build({ src, out, ownerRulesText, repoRoot }) {
       if (!fs.existsSync(path.resolve(path.dirname(path.join(src, rel)), l))) errors.push(`${rel}: broken link ${l}`);
     }
     const group = rel.includes('/') ? rel.split('/')[0] : 'index';
-    for (const rule of r.rules) if (rule.id) ruleInfo.push({ ...rule, group, href: htmlPath(rel), page: `${rel.replace(/\.md$/, '')}` });
+    for (const rule of r.rules) if (rule.id) ruleInfo.push({ ...rule, group, src: rel, href: htmlPath(rel), page: `${rel.replace(/\.md$/, '')}` });
     pages.push({ rel, title: r.title || rel, html: r.html, toc: r.headings, gates: r.gates });
   }
 
@@ -569,7 +604,8 @@ export function build({ src, out, ownerRulesText, repoRoot }) {
       const stat = (n, what) => `<div class="stat"><b>${n}</b> <span>${what}</span></div>`;
       const stats = `<div class="stats">${stat(ruleInfo.filter((x) => x.group === g).length, 'rules')}`
         + (phases.length ? stat(phases.length, 'phases') : '')
-        + (gates.length ? stat(gates.filter((x) => x.type === 'human').length, 'owner decisions') + stat(gates.filter((x) => x.type !== 'human').length, 'evidence gates') : '')
+        + [['human', 'owner decisions'], ['evidence', 'evidence gates'], ['check', 'check gates']]
+          .map(([t, what]) => [gates.filter((x) => x.type === t).length, what]).filter(([n]) => n).map(([n, what]) => stat(n, what)).join('')
         + '</div>';
       p.html = p.html.replace(/<h1 id="([^"]*)">/, `<h1 id="$1"><span class="h1-icon">${icon(groupIcon(g))}</span>`);
       p.html = /<\/aside>/.test(p.html) ? p.html.replace(/<\/aside>/, `</aside>${stats}`) : p.html.replace(/<\/h1>/, `</h1>${stats}`);
@@ -590,7 +626,7 @@ export function build({ src, out, ownerRulesText, repoRoot }) {
     }
     fs.writeFileSync(path.join(out, 'rules.html'), shell({
       title: 'All rules', current: 'rules.html', nav: sidebar(all, 'rules.html'), toc: [],
-      body: rulesPage(ruleInfo, (h) => ctxFor(h, null)),
+      body: rulesPage(ruleInfo, ctxFor),
     }));
   }
   return { pages: pages.length, rules: ruleInfo.length, errors };

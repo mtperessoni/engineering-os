@@ -15,9 +15,7 @@ The progress line (here also at every slice end) and the final message are the s
 
 ## The run folder
 
-`<Vault>/tickets/<project>/<subject>/runs/feature-development-r<N>/`
-
-Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
+The folder RUN-LIFE-06 defines, for the subject FEAT-RT-05 names. Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
 
 | File | Holds | Written at |
 |---|---|---|
