@@ -1,0 +1,107 @@
+---
+name: doc-audit
+description: >-
+  Use when the owner asks to audit, check or clean up documentation, rules or skill bundles: "audit the docs", "run a doc audit on Core", "check the playbooks for orphan references and dead links", "are the rules still true?", "faz uma auditoria da documentação", "os docs estão desatualizados, revisa tudo". It runs the mechanical checker over the chosen scope (default: the whole Core), reads the flagged and process-defining documents against eleven judgment checks, and hands the owner one findings sheet; it changes a document only for the items the owner answered, each as the smallest fix, then rechecks. Do not use when the subject is a teammate's pull request or a code diff (pr-review), review comments on the owner's own PR (pr-feedback), a defect (bug-resolution) or new behaviour (feature-development).
+compatibility: "Needs a shell, git and Node; works offline; no tracker and no PR host."
+metadata:
+  eos-kind: "playbook"
+  eos-version: "0.1.0"
+  eos-maturity: "draft"
+  eos-origin: "Docs and skill-bundle audits of Core, 2026-11-06 (plan 002): 78 documents read by hand, 12 cross-cutting findings (copied facts, stale conditionals, unreachable records, IDs Core cannot resolve), 20 of 22 mechanical checks without a tool, and pointers and read-when lines checked only by reading."
+  eos-owner: "owner"
+  eos-requires: ""
+  eos-bindings: ""
+  eos-review-by: "2027-05-06"
+---
+
+# doc-audit
+
+Audit a set of documents (rules, docs, playbooks and their bundled files) and hand the owner one findings sheet: what is broken, stale, duplicated or unclear, with `file:line` evidence and a proposed smallest fix per item. Nothing is edited until the owner answers an item; then only that item is fixed and the checker runs again.
+
+**Why it is shaped this way.** The first audit of Core needed a full reading of 78 documents, and most of what it found was mechanical: dead links, a rule ID nobody defined, a fact copied into twelve places, an "enforced now" section naming a tool that does not exist, a reference file no step points to. A script finds those in seconds and never tires, so it runs first and over everything. A model's reading is expensive and catches what a script cannot (a process with no failure path, a status that contradicts the slice log, a paraphrased rule), so it is spent only on the documents the script flagged and on the ones that define a process. Docs are what every later run loads, and a wrong fix to a rule changes behaviour everywhere, so the owner decides each fix.
+
+Rules are cited by ID and never restated. "Contract §n" is a section of `shared/run-contract.md`.
+
+**Run folder** (`<run>`, contract §4): the run state as the contract defines it; `evidence/` holds `p1.jsonl` (the checker's findings), `judgment.jsonl` (the reading's findings, same shape) and `p5.jsonl` (the recheck); `findings-sheet.md` and `report.md` are the only Markdown, because they are what the owner reads.
+
+## S0 Scope and project
+
+0. Read `shared/run-contract.md` first. It defines the paths, the resolver, the run state, gates, the progress line and owner messages; the steps below add only what is specific to auditing documents.
+1. **Project.** Resolve it as contract §1 says. Auditing Core itself (the session's folder is the Core checkout) is the common case: Core is no project, so the resolver's exit 1 there is expected and is not a stop. The run id is then `core`, and `<Vault>` is the Vault location the resolver reads (its `vault:` line, else `$EOS_VAULT`, else `$EOS_CORE/local/vault.path`). Any other exit 1 or 2 stops ([R-PROJ-01]).
+2. **Run state** (contract §4): subject = a slug of the scope (`core`, `rules`, `docs`, `playbooks`, `pr-review-bundle`, ...). Resume an open run at its `next:`.
+3. **Scope.** Take it from the request, else the default:
+
+    | The owner says | Scope |
+    |---|---|
+    | nothing specific, "Core", "everything" | `rules/`, `docs/` (without `docs/archive/`), `playbooks/`, `README.md` (the checker's default) |
+    | "the docs", "the rules", "the playbooks" | that folder |
+    | a skill or playbook name | its bundle folder, with `playbooks/_shared/` for the pointer checks |
+    | a file or folder path | that path |
+    | a project's documents | the active project's repositories or `<Vault>/projects/<id>/` only; another project's needs the owner's request made in that project ([R-PROJ-01]) |
+
+    Out of scope unless named: `docs/archive/`, change records under `changes/`, generated files (fix their source instead, [R-SSOT-01]). A path outside the active project's scope lines is not audited: it goes on the scope line as out of scope with the reason.
+4. **Scope line.** Print the goal, the scope, what is out of scope, the estimate and the defaults taken as the first progress line (contract §6); read `shared/estimating.md` before writing the estimate. Starting values until field runs recalibrate them: about 1 minute per document for the mechanical triage and about 4 per document read in P2, plus the fixes the sheet estimates. The request is the owner's request for a read-only audit ([R-SCOPE-01]): P1 to P3 edit nothing, and the sheet's answers are the yes for each fix.
+
+## P1 Mechanical pass (G1.1)
+
+The checker decides what a script can decide, the same way every time, so the reading in P2 can spend its attention elsewhere.
+
+5. **Run the checker** over the scope, output to a file ([R-OPS-02]):
+    `node "$EOS_CORE/tools/doc-audit/check.mjs" --root <tree root> --out <run>/evidence/p1.jsonl <paths>`
+    Keep only its one-line summary in context and read the findings by check. `--list-checks` prints the catalogue (check, audit ID, severity, pass condition); it is the canonical list, so it is not repeated here. The term check runs inside it, covers tracked files only, and never prints a value; the sheet says it covers tracked files only. Also run the term list over the working tree's changed files (`git diff --name-only HEAD` plus `git ls-files --others --exclude-standard`, kept to the scope) with `git grep --no-index -l -i -w -F -f <the list's value column, in a temporary file removed after> -- <those files>`, which prints file names only; each file it names is a `term` error finding. The sheet and report never copy a registered term, a project id from that check, or the text of a machine path. Exit 2 is a usage error: fix the call. A term check that failed closed (stale or missing list) is an item on the sheet; never work around it.
+6. **Triage** every error and warn finding as `true`, `false positive` (an example line, a quoted placeholder, a path the checker cannot see) or `intended` (with the reason). A false positive becomes a sheet item proposing an allowlist row, never a silent skip, because the next run would report it again. Append one `evidence` ledger line `E-P1` with the counts by check and by triage label.
+    `G1.1 · check · pass: evidence/p1.jsonl ends with its summary line and every error and warn finding has a triage label · on fail: step 5 for a missing or cut file, step 6 for a label · record: E-P1, evidence/p1.jsonl`
+
+## P2 Judgment pass (G2.1)
+
+A script cannot tell whether a process says who decides, whether a status is true, or whether two documents disagree in different words. These checks need a reader, and a reader is the expensive part of the run.
+
+7. **Choose the documents**: every document with a P1 finding marked `true`, every document that defines a process (ordered steps, a gate or a cadence: each SKILL.md, a standard's procedure, a governance flow), and every document the owner named. The rest are listed on the sheet as "mechanical only". Over about 40 documents: read the process documents and those with error findings first, and list what was not reached under Not checked.
+8. **Read and judge.** Read `references/judgment-checklist.md` before the first document; it holds the eleven checks with their pass conditions, the process-clarity elements and the scoring rule. Read each chosen document in full. Each failed check is one line in `evidence/judgment.jsonl` with the checker's shape (`check` is the J-ID, plus `file`, `line`, `severity`, `message`), quoting the `file:line` that proves it; a document with no failure gets one line with check `clean`. A claim that depends on another document names both locations. With a large scope, heavy reading may go to read-only subagents, at most 2 at a time, each with at most 5 paths and the checklist, returning JSONL lines only ([R-AGT-01], [R-AGT-02]); their findings stay `probable` until you check the quoted line.
+    `G2.1 · evidence · pass: every chosen document has at least one line in evidence/judgment.jsonl, and every failure quotes a file:line that exists · on fail: step 8 for that document · record: E-P2, evidence/judgment.jsonl`
+
+## P3 Findings sheet (G3.1)
+
+The owner decides every change, and usually answers in one pass, so the sheet must stand alone: each item says what is wrong, where, what the fix is and what it touches.
+
+9. **Group findings into items**: one item per fix, not per finding (24 links to one moved file are one item). Order: High, then Medium, then Low, as the checklist's priority table defines them. For each item: the findings with their evidence, the proposed smallest fix ([R-DEL-03]) worded so it could be applied as written, the files it touches, its estimate, and its class: a change to a rule or standard shows today vs proposed ([R-DEL-06]); a safety net (guardrails, alarms, rollback switches, tenant configuration) names [R-SAFE-01]. Read `references/fix-patterns.md` before proposing the first fix: it holds the usual smallest fix per check.
+10. **Write the sheet.** Fill `assets/findings-sheet.md` into `findings-sheet.md`; `references/example-findings-sheet.md` shows a filled one, read it before the first sheet of a session. It carries the per-document table with scores, the items, "mechanical only", Not checked, and Defaults taken, and ends with numbered choices (contract §7). Print it, summarise it to the owner in the owner's language in two or three lines, set `status: waiting-human` and `next: P4`, and stop.
+    `G3.1 · human · pass: the owner answered the items, each A, B, C or D · on fail: an unanswered item stays open, is never fixed and goes to the report · record: E-G3.1, the answer lines`
+
+## P4 Fixes, answered items only
+
+11. **Fix each item answered A or B**, in sheet order, as the smallest change that closes it ([R-DEL-03]); B uses the owner's wording. Item D adds the allowlist row (check, file, message text, separated by tabs) to `tools/doc-audit/allow.tsv` in the audited tree. Item C changes nothing. Each fix appends a `step` line with the item and the files it changed.
+    - Change only what the item names ([R-SCOPE-03]); a new problem found while fixing becomes a new item on a follow-up sheet, not part of this fix.
+    - A rule or standard changes only with the today vs proposed the owner accepted ([R-DEL-06]); a safety net only on an explicit yes to that item ([R-SAFE-01]).
+    - Edit Markdown directly ([R-EDIT-01]). Never edit a generated file; fix its source ([R-SSOT-01]).
+    - In a shared tree: no stash, reset, checkout, restore or amend ([R-GIT-01]). Commit only when the owner asked for it, with the message in a file.
+    - Nothing is pushed, posted or published ([R-OUT-01]).
+    - Answered items beyond one slice (about 30 files or 2 hours, [R-DEL-01]): cut them into slices on the sheet and stop at each slice end ([R-DEL-02]).
+
+## P5 Recheck (G5.1)
+
+12. **Rerun the checker** with the same scope into `evidence/p5.jsonl`, and compare it with `p1.jsonl` by check, file and message: the findings of every fixed item are gone, and no touched file has a new error finding. Re-apply the judgment check of each fixed judgment item to the changed lines only. When the fix touched a script or its tests, run the tests of the touched files ([R-TEST-02]).
+    `G5.1 · check · pass: every fixed item's findings are absent from evidence/p5.jsonl and no touched file has a new error finding · on fail: P4 for that item, at most twice, then X-REPEAT (shared/exceptions.md) · record: E-G5.1, evidence/p5.jsonl`
+
+## Finish
+
+13. Read `shared/dod.md` and run it, with these items before H-1 to H-5:
+    - DOD-1: G1.1 passed over the whole scope.
+    - DOD-2: G2.1 passed, or the documents not reached are under Not checked.
+    - DOD-3: no file changed without an item answered A, B or D (`step` lines against `answer` lines).
+    - DOD-4: G5.1 passed for every fixed item.
+    - DOD-5: no registered term, project id from the term check, or machine path text in the sheet or the report.
+
+    `report.md`: counts by check before and after, items fixed, left open, answered C and allowlisted, the per-document scores, what was not checked, time and spend.
+
+## Progress line
+
+Contract §6, with the scope slug as subject: at the scope line, at every gate and at every slice end of P4 ([R-PROG-01]).
+
+## Exits
+
+- **Scope outside the active project**: not audited; listed on the scope line ([R-PROJ-01]).
+- **Checker cannot run** (Node missing, a crash): `X-DEP` (`shared/exceptions.md`); G1.1 records `not run`, P2 reads every document in scope, and the sheet says the mechanical pass did not run.
+- **Term list stale or missing**: a sheet item asking the owner to re-derive it; no fix is committed until the term check passes.
+- **Scope too large for one session**: P2 on the process documents and those with error findings; the rest under Not checked, with an estimate for a follow-up run.
+- **Budget or context**: `X-BUDGET` (contract §6, `shared/exceptions.md`); P4 stops even mid-item, and the report lists what was fixed and what is left ([R-DEL-02]).
