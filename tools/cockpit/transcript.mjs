@@ -7,13 +7,20 @@ import path from 'node:path';
 import { redactText } from '../run-log/log.mjs';
 
 const TARGET_MAX = 200;
-const cut = (s) => { const t = redactText(String(s ?? '').replace(/\s+/g, ' ').trim()); return t.length > TARGET_MAX ? `${t.slice(0, TARGET_MAX - 1)}…` : t; };
+const clip = (s) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > TARGET_MAX ? `${t.slice(0, TARGET_MAX - 1)}…` : t; };
+// Commands, URLs, queries and prompts can carry credentials: redacted. A file path is kept as is (the run log's
+// redaction takes a Windows short name like PERESS~1/AppData/… for a secret).
+const cut = (s) => clip(redactText(String(s ?? '')));
 
 /** What a tool call works on, in a few words: the file, the command, the pattern, the page, the subagent or the skill. */
 function targetOf(name, input = {}) {
   if (name === 'Agent' || name === 'Task') return cut(`${input.subagent_type ?? 'agent'}: ${input.description ?? ''}`);
-  if (name === 'Skill') return cut(input.skill);
-  const v = input.file_path ?? input.notebook_path ?? input.command ?? input.pattern ?? input.url ?? input.query ?? input.path ?? input.prompt;
+  if (name === 'Skill') return clip(input.skill);
+  const file = input.file_path ?? input.notebook_path;
+  if (file != null) return clip(file);
+  if (input.command != null) return cut(input.command);
+  if (input.pattern != null) return clip(input.pattern);
+  const v = input.url ?? input.query ?? input.path ?? input.prompt;
   return v == null ? '' : cut(v);
 }
 
@@ -48,7 +55,7 @@ export function scanLines(lines) {
     }
     const a = r.attachment;
     if (a?.type === 'instructions') { for (const f of Array.isArray(a.files) ? a.files : []) instructions.push({ path: String(f.path ?? '').replace(/\\/g, '/'), chars: String(f.content ?? '').length }); continue; }
-    if (a?.type === 'hook_success' || a?.type === 'hook_error') { hooks.push({ name: a.hookName ?? null, command: cut(a.command ?? ''), ok: a.type === 'hook_success', ts }); continue; }
+    if (a?.type === 'hook_success' || a?.type === 'hook_error') { hooks.push({ name: a.hookName ?? null, command: clip(a.command ?? ''), ok: a.type === 'hook_success', ts }); continue; }
     const m = r.message;
     if (!m) continue;
     if (r.type === 'user' && typeof m.content === 'string') {
@@ -60,6 +67,10 @@ export function scanLines(lines) {
       for (const c of m.content) {
         if (c?.type === 'tool_use') {
           const call = { id: c.id, name: String(c.name ?? ''), ts, target: targetOf(c.name, c.input ?? {}), chars: 0, result_ts: null };
+          if ((c.name === 'Grep' || c.name === 'Glob') && c.input?.path) call.path = clip(c.input.path); // the folder searched
+          // The paths a command names, taken before redaction (which can eat a Windows short name); a token with `=`
+          // (an option's value, where a credential would sit) is left out.
+          if (c.input?.command != null) call.paths = String(c.input.command).split(/[\s"'`;|&()<>,]+/).filter((x) => /[\\/]/.test(x) && !x.includes('=')).slice(0, 20).map(clip);
           calls.push(call);
           byId.set(c.id, call);
           if (c.name === 'Skill' && c.input?.skill) skills.push({ name: String(c.input.skill), via: 'tool', ts });

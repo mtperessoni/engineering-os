@@ -12,6 +12,7 @@ import { buildSnapshot, createCache } from './model.mjs';
 import { analyticsOf } from './analytics.mjs';
 import { scanTranscript, transcriptIndex } from './transcript.mjs';
 import { sessionAudit, phaseTokens } from './audit.mjs';
+import { eosUsageOf, catalogOf } from './eos-usage.mjs';
 import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
@@ -65,6 +66,21 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
   const scans = new Map();
   const projectsDir = model.projectsDir ?? path.join(os.homedir(), '.claude', 'projects');
   const scanOf = (id) => scanTranscript(transcriptIndex(projectsDir, scans, id).get(id), scans);
+  // What of engineering-os the work used (slice 9): the range's transcripts are read one per tick, so a first read of
+  // several hundred MB does not stall the other requests; then each is kept until it changes.
+  let eos = { key: null, body: '' };
+  let catalog = { at: 0, value: [] };
+  async function eosBody(days) {
+    const key = `${version}:${days}`;
+    if (eos.key === key) return eos.body;
+    if (Date.now() - catalog.at > 60000) catalog = { at: Date.now(), value: catalogOf({ core, vault }) };
+    const from = Date.now() - days * 86400000;
+    for (const s of snap.sessions) {
+      if (Date.parse(s.started ?? '') >= from - 86400000) { await new Promise((r) => setImmediate(r)); scanOf(s.id); }
+    }
+    eos = { key, body: JSON.stringify(eosUsageOf(snap, { days, now: model.now ?? Date.now(), core, vault, scanOf, catalog: catalog.value })) };
+    return eos.body;
+  }
   const clients = new Set();
   const publish = () => {
     const body = JSON.stringify({ ...rest, error });
@@ -118,6 +134,14 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       const key = `${version}:${days}`;
       if (analytics.key !== key) analytics = { key, body: JSON.stringify(analyticsOf(snap, { days, now: model.now ?? Date.now() })) };
       return send(res, 200, 'application/json; charset=utf-8', analytics.body);
+    }
+    if (url.pathname === '/api/eos') {
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
+      const n = Number.parseInt(url.searchParams.get('days') ?? '', 10);
+      const days = Number.isFinite(n) && n > 0 ? Math.min(n, 90) : 7;
+      eosBody(days).then((body) => send(res, 200, 'application/json; charset=utf-8', body), (e) => json(res, { error: e.message }, 500));
+      return undefined;
     }
     if (url.pathname === '/api/audit') {
       // Where one session's tokens went (CKP-ANA-08), read from its transcript while it is on disk.
