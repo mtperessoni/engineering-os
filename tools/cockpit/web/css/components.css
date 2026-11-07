@@ -395,3 +395,39 @@ body.calm .tech { display: none !important; }
 .pr-num { font-family: var(--mono); font-weight: 600; }
 .pr-title { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 .pr-pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+/* --- Now by topic (plan 016): topic groups, session lines, the compact side panel --- */
+.now-controls { margin-left: auto; align-items: center; }
+.oboard { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.oboard-done { display: flex; flex-direction: column; gap: 10px; }
+.ogroup { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ogroup.question, .ogroup.decision, .ogroup.check, .ogroup.report { border-left-color: var(--warning); }
+.ogroup.busy { border-left-color: var(--accent); }
+.ogroup.pinned { box-shadow: var(--shadow); }
+.ogroup-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ogroup-title { margin: 0; font-size: 14.5px; font-weight: 600; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.ogroup-stage { display: inline-flex; align-items: center; gap: 6px; }
+.ogroup-ended { padding-top: 2px; }
+.opin { padding: 2px 8px; }
+.opin[aria-pressed="true"] { color: var(--warning); }
+.oline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 6px; border-top: 1px solid var(--line); border-radius: 6px; }
+.oline:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.oline.seen, .oline.dormant, .oline.ended { opacity: 0.72; }
+.oline-title { font-weight: 600; overflow-wrap: anywhere; }
+.oline-says { color: var(--ink-2); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.oline-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.olight { white-space: nowrap; }
+.oline.busy .olight .i { animation: opulse 1.6s ease-in-out infinite; }
+@keyframes opulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .oline.busy .olight .i { animation: none; } }
+@media (max-width: 640px) {
+  .oline { grid-template-columns: auto minmax(0, 1fr); }
+  .oline-act { grid-column: 1 / -1; justify-content: flex-start; }
+}
+/* #/compact: Now as a narrow panel beside VS Code; no navigation rail, one column. */
+body.compact .shell { grid-template-columns: minmax(0, 1fr); }
+body.compact .rail, body.compact .menu-btn, body.compact .search { display: none; }
+.ocompact { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
+.ocompact-head h1 { margin: 0 0 4px; font-size: 18px; }
+.oboard.compact .oline { grid-template-columns: auto minmax(0, 1fr); }
+.oboard.compact .oline-act { grid-column: 1 / -1; justify-content: flex-start; }

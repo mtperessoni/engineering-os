@@ -1,0 +1,105 @@
+// Open sessions by topic (plan 016): a group per topic with its task's stage, a line per session with what it needs
+// now. Markup only: the decisions are shared/orchestrate.mjs (light, topic, order) and shared/stages.mjs (stage), the
+// words shared/vocab.mjs LIGHT_WORDS.
+import { cut, dur, plural } from '../../../shared/format.mjs';
+import { NEEDS } from '../../../shared/orchestrate.mjs';
+import { LIGHT_WORDS, NEED_COUNT } from '../../../shared/vocab.mjs';
+import { ago, minsSince } from '../clock.js';
+import { projName, sesName, sessionAsks, sessionRun, sessionSays, subjectTitle } from '../derive.js';
+import { html } from '../html.js';
+import { S, shown } from '../state.js';
+import { empty, href, kindChip, link, openBtn, reveal } from './parts.js';
+import { holderPill, nextLine, stageStepper } from './stage.js';
+
+const words = (light) => LIGHT_WORDS[light] ?? ['', '•', light, ''];
+const RUNNING = new Set(['ok', 'error', 'stopped', 'recovered']);
+
+/** What a session needs now, as a pill with its meaning on hover. */
+export function lightPill(light) {
+  const [c, i, label, help] = words(light);
+  return html`<span class="pill olight ${c}" title="${help}"><span class="i" aria-hidden="true">${i}</span>${label}</span>`;
+}
+
+/** One sentence for the line: what it asks or reports while it waits for you, else what it is doing, else its story. */
+function lineSays(row) {
+  const x = row.session;
+  if (row.light === 'ended') return x.story?.headline ?? '';
+  if (NEEDS.has(row.light) || row.light === 'seen') return sessionAsks(x) || sessionSays(x);
+  return sessionSays(x);
+}
+
+/** Seen / Unmark: a seen need leaves the count until the session's state changes (x on a focused line). */
+function seenButton(row) {
+  const seen = row.light === 'seen';
+  const tip = seen ? 'Show it as waiting again' : 'Mark as seen: it leaves the count until its state changes';
+  return html`<button class="chip" data-seen-mark="${row.key}" title="${tip}">${seen ? 'Unmark' : 'Seen'}</button>`;
+}
+
+/** A session's line: its light, its name, what it needs, for how long, its run, and its buttons. Focusable, so the
+ *  keys j/k move between lines, Enter opens it, x marks it seen and p pins its topic (main.js). */
+export function sessionLine(row, { compact = false } = {}) {
+  const x = row.session;
+  const says = cut(lineSays(row), compact ? 120 : 220);
+  const run = compact ? null : sessionRun(x);
+  const agents = (x.agents ?? []).filter((a) => !a.ended && !RUNNING.has(a.result)).length;
+  const when = row.light === 'ended' ? ago(x.ended ?? x.last) : row.since != null ? `for ${dur(minsSince(row.since))}` : '';
+  const markable = NEEDS.has(row.light) || row.light === 'seen';
+  return html`<div class="oline ${row.light}" tabindex="0" data-row="${row.id}">
+    ${lightPill(row.light)}
+    <div class="oline-main"><div class="oline-title">${link(href.session(x.id), sesName(x))}${x.name && x.title
+      ? html` <span class="count">${x.name}</span>` : ''}</div>
+      ${says ? html`<div class="oline-says">${says}</div>` : ''}
+      <div class="meta">${when ? html`<span>${when}</span>` : ''}${run ? html`<span class="sep">${run.text}</span>` : ''}${agents
+        ? html`<span class="sep">${plural(agents, 'subagent')} running</span>` : ''}</div></div>
+    <div class="oline-act">${openBtn(x)}${markable ? seenButton(row) : ''}</div>
+  </div>`;
+}
+
+/** The title of a topic: its subject's title, or the project's ad hoc work. */
+function topicTitle(g) {
+  if (g.kind === 'adhoc') return `Ad hoc · ${projName(g.project)}`;
+  const row = S.snap.subjects.find((r) => r.project === g.project && r.subject === g.subject);
+  return subjectTitle(row ?? { subject: g.subject, title: g.title });
+}
+
+/** A topic: its kind, title, project, how many of its sessions need you, its task's stage and whose move it is, a pin;
+ *  then its live sessions, and on request those that ended today. */
+export function topicGroup(g, { compact = false } = {}) {
+  const needs = g.rows.filter((r) => NEEDS.has(r.light)).length;
+  const title = topicTitle(g);
+  const endedKey = `oended-${g.key}`;
+  return html`<section class="ogroup ${g.light}${g.pinned ? ' pinned' : ''}" data-topic="${g.key}">
+    <header class="ogroup-head">
+      ${kindChip(g.kind ?? 'ticket')}
+      <h3 class="ogroup-title">${g.subject ? link(href.ticket(g.project, g.subject), title) : title}</h3>
+      ${compact ? '' : html`<span class="count">${projName(g.project)}</span>`}
+      ${needs ? html`<span class="pill wait">${plural(needs, 'needs you', 'need you')}</span>` : ''}
+      <span class="ogroup-stage">${stageStepper(g.stage, { mini: true })}${holderPill(g.stage)}</span>
+      <button class="chip opin" data-pin="${g.key}" aria-pressed="${g.pinned}" title="${g.pinned ? 'Unpin this topic' : 'Pin this topic to the top'}">${
+        g.pinned ? '★' : '☆'}</button>
+    </header>
+    ${compact || !g.stage?.next || g.stage.holder === 'agent' ? '' : nextLine(g.stage)}
+    ${g.rows.map((r) => sessionLine(r, { compact }))}
+    ${g.ended.length ? html`<div class="ogroup-ended">${reveal(endedKey, plural(g.ended.length, 'session') + ' ended today')}${shown(endedKey)
+      ? g.ended.map((r) => sessionLine(r, { compact })) : ''}</div>` : ''}
+  </section>`;
+}
+
+/** Every topic in order; topics with only ended sessions fold into one line at the end. */
+export function topicBoard(o, { compact = false } = {}) {
+  const live = o.groups.filter((g) => g.rows.length);
+  const done = o.groups.filter((g) => !g.rows.length);
+  return html`<div class="oboard${compact ? ' compact' : ''}">
+    ${live.length ? live.map((g) => topicGroup(g, { compact })) : empty('No session is open.')}
+    ${done.length ? html`<div class="oboard-done">${reveal('otoday', `${plural(done.length, 'topic')} with sessions ended today`)}${shown('otoday')
+      ? done.map((g) => topicGroup(g, { compact })) : ''}</div>` : ''}
+  </div>`;
+}
+
+/** The header line: how many sessions need you, by kind, and how many work, sleep or ended today. */
+export function orchSummary(c) {
+  const kinds = Object.keys(NEED_COUNT).filter((l) => c[l]).map((l) => plural(c[l], ...NEED_COUNT[l])).join(', ');
+  return html`<span><b>${c.needs}</b> need you${kinds ? html` <span class="muted">(${kinds})</span>` : ''}</span>
+    <span><b>${c.busy}</b> working</span>${c.seen ? html`<span><b>${c.seen}</b> seen</span>` : ''}${c.dormant
+      ? html`<span><b>${c.dormant}</b> asleep</span>` : ''}<span><b>${c.ended}</b> ended today</span>`;
+}

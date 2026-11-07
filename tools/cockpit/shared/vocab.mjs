@@ -76,3 +76,21 @@ export const PR_WORDS = table({
   green: ['ok', 'CI green'], red: ['bad', 'CI red'], pending: ['wait', 'CI running'], none: ['', 'no CI'],
   approved: ['ok', 'approved'], changes_requested: ['bad', 'changes requested'], review_required: ['wait', 'review needed'],
 });
+
+// --- orchestration (plan 016, shared/orchestrate.mjs) ------------------------------------------------------------------
+/** What a session needs now (orchestrate.mjs LIGHTS): [css class, icon, short label, what it means]. */
+export const LIGHT_WORDS = table({
+  question: ['wait', '?', 'asks you', 'It asked you a question and waits for the answer.'],
+  decision: ['wait', '⚑', 'wants your decision', 'It wants your decision, or its run waits at a gate.'],
+  check: ['wait', '◎', 'check the result', "It finished its turn with a result: a PR it opened, or its task's PR is green or approved."],
+  report: ['', '✓', 'finished its turn', 'It finished its turn and waits for your next instruction.'],
+  busy: ['busy', '●', 'working', 'It is working now.'],
+  seen: ['', '◌', 'seen', 'You marked it seen; it comes back as soon as its state changes.'],
+  dormant: ['', '☾', 'asleep', 'Idle for hours; it no longer waits for you.'],
+  ended: ['', '■', 'ended', 'It ended today.'],
+});
+/** The needs counted in Now's header: [one, many]. */
+export const NEED_COUNT = table({
+  question: ['question', 'questions'], decision: ['decision', 'decisions'],
+  check: ['result to check', 'results to check'], report: ['finished turn', 'finished turns'],
+});

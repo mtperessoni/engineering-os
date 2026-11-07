@@ -209,7 +209,9 @@ export function buildSnapshot(opts) {
     const remotes = members.map((m) => (dirOf.has(`${m.project}/${m.subject}`) ? readRemote(dirOf.get(`${m.project}/${m.subject}`), cache) : null)).filter(Boolean);
     row.remote = remotes.length ? { synced: remotes.map((x) => x.synced).filter(Boolean).sort().at(-1) ?? null, prs: remotes.flatMap((x) => x.prs) } : null;
     const prOpened = ss.filter((s) => s.prs > 0).map((s) => s.last ?? s.ended ?? s.started).filter(Boolean).sort()[0] ?? null;
-    row.stage = taskStage({ outcome: st.outcome, milestones: row.milestones.events, prs: row.remote?.prs ?? [], lights: ss.map((s) => lightOf(s, { now, runs: rs })), prOpened });
+    const prs = row.remote?.prs ?? [];
+    const lights = ss.map((s) => lightOf(s, { now, runs: rs, prs, dormantHours: LIMITS.dormantHours }));
+    row.stage = taskStage({ outcome: st.outcome, milestones: row.milestones.events, prs, lights, prOpened });
     tasks.set(`${row.project}/${row.subject}`, { sessions: ss, outcome: st.outcome });
     if (row.alias_of) continue;
     for (const s of ss) s.story = sessionStory(s, { note: noteOf(s, ns), milestones: sessionMilestones(s, row.subject, { bug }) });

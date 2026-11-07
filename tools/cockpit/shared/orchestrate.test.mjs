@@ -55,8 +55,30 @@ test('light: a seen mark holds only while the state is unchanged', T, () => {
 });
 
 test('light: the order of urgency, needs first', T, () => {
-  assert.deepEqual(LIGHTS, ['question', 'decision', 'report', 'busy', 'seen', 'dormant', 'ended']);
-  assert.deepEqual([...NEEDS], ['question', 'decision', 'report']);
+  assert.deepEqual(LIGHTS, ['question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'ended']);
+  assert.deepEqual([...NEEDS], ['question', 'decision', 'check', 'report']);
+});
+
+test('light: a finished turn is a result to check when the session opened a PR or its task PR is green or approved', T, () => {
+  const pr = (o) => ({ number: 7, state: 'open', ci: 'none', review: 'none', ...o });
+  assert.equal(lightOf({ ...ses(), prs: 1 }, { now: NOW }), 'check', 'it opened a PR');
+  assert.equal(lightOf(ses(), { now: NOW, prs: [pr({ ci: 'green' })] }), 'check', 'the task PR is green');
+  assert.equal(lightOf(ses(), { now: NOW, prs: [pr({ review: 'approved' })] }), 'check', 'the task PR is approved');
+  assert.equal(lightOf(ses(), { now: NOW, prs: [pr({ ci: 'pending' })] }), 'report', 'CI still running: nothing to check yet');
+  assert.equal(lightOf(ses(), { now: NOW, prs: [pr({ state: 'merged', ci: 'green' })] }), 'report', 'a merged PR is not a result to check');
+  assert.equal(lightOf({ ...ses({ ask: { kind: 'question', questions: ['?'], options: [] } }), prs: 1 }, { now: NOW }), 'question', 'a question still wins');
+  const s = { ...ses(), prs: 1 };
+  assert.equal(lightOf(s, { now: NOW, seen: new Set([seenKey(s)]) }), 'seen');
+});
+
+test('orchestrate: alias, stage and PRs come from the subject rows unless the caller overrides them', T, () => {
+  const rows = [
+    { project: 'a', subject: 'ABC-1', kind: 'ticket', title: 'Fix login', stage: { stage: 'pr' },
+      remote: { prs: [{ state: 'open', ci: 'green', review: 'none' }] } },
+    { project: 'a', subject: 'WIP-ABC-1-login', kind: 'branch', title: null, alias_of: 'ABC-1' },
+  ];
+  const o = orchestrate({ sessions: [ses({ project: 'a', subject: 'WIP-ABC-1-login' })], subjects: rows }, { now: NOW });
+  assert.deepEqual(o.groups.map((g) => [g.key, g.stage?.stage, g.rows[0].light]), [['a/ABC-1', 'pr', 'check']]);
 });
 
 // --- topic ------------------------------------------------------------------------------------------------------------
@@ -97,7 +119,7 @@ test('orchestrate: groups by topic, the group needing you longest first, its row
   assert.equal(g.light, 'question');
   assert.equal(g.since, at(40), 'the longest wait in the group');
   assert.equal(o.groups[2].ended.length, 0, 'a session that ended before `since` is left out');
-  assert.deepEqual(o.counts, { question: 1, decision: 1, report: 1, busy: 1, seen: 0, dormant: 0, ended: 1, needs: 3, live: 4 });
+  assert.deepEqual(o.counts, { question: 1, decision: 1, check: 0, report: 1, busy: 1, seen: 0, dormant: 0, ended: 1, needs: 3, live: 4 });
 });
 
 test('orchestrate: pinned groups come first; a group of only ended sessions comes last', T, () => {
@@ -144,4 +166,26 @@ test('newlyNeeding: the sessions that started needing you since the previous sna
   const after = orchestrate({ sessions: later, subjects }, { now: NOW });
   assert.deepEqual(newlyNeeding(before, after).map((r) => r.id), ['a'], 'b was already waiting; c is busy');
   assert.deepEqual(newlyNeeding(null, after), [], 'the first snapshot announces nothing');
+});
+
+test('words: every light has its class, icon, label and meaning in vocab.mjs', T, async () => {
+  const { LIGHT_WORDS } = await import('./vocab.mjs');
+  for (const l of LIGHTS) assert.equal(LIGHT_WORDS[l]?.length, 4, l);
+});
+
+test('review: a PR the session opened stops being a result to check once the task PRs are all merged or closed', T, () => {
+  const s = { ...ses(), prs: 1 };
+  assert.equal(lightOf(s, { now: NOW, prs: [{ state: 'merged', ci: 'green', review: 'approved' }] }), 'report');
+  assert.equal(lightOf(s, { now: NOW, prs: [{ state: 'closed', ci: 'none', review: 'none' }] }), 'report');
+  assert.equal(lightOf(s, { now: NOW, prs: [] }), 'check', 'no code host facts: its own PR count speaks');
+});
+
+test('review: newlyNeeding ignores a light that moves between needs while the session state is unchanged', T, () => {
+  const s = ses({ id: 'a', status_since: at(60) });
+  const rows = (prs) => [{ project: 'core', subject: 'plan-010', kind: 'plan', title: 'x', remote: { prs } }];
+  const green = orchestrate({ sessions: [s], subjects: rows([{ state: 'open', ci: 'green', review: 'none' }]) }, { now: NOW });
+  const pending = orchestrate({ sessions: [s], subjects: rows([{ state: 'open', ci: 'pending', review: 'none' }]) }, { now: NOW });
+  assert.equal(green.groups[0].rows[0].light, 'check');
+  assert.equal(pending.groups[0].rows[0].light, 'report');
+  assert.deepEqual(newlyNeeding(green, pending), []);
 });

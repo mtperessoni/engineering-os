@@ -1,3 +1,4 @@
+// @ts-check
 // Orchestration (plan 016): every open session, and those that ended today, grouped by topic, most urgent first.
 //
 // Pure and isomorphic: the page imports it from /shared/, the tests from disk. It reads the page snapshot's sessions,
@@ -10,18 +11,28 @@
 import { ms } from './time.mjs';
 
 /** Every light, most urgent first. A row or a group sorts by its position here. */
-export const LIGHTS = ['question', 'decision', 'report', 'busy', 'seen', 'dormant', 'ended'];
+export const LIGHTS = ['question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'ended'];
 /** The lights that wait for the owner: counted in the header and the tab title. */
-export const NEEDS = new Set(['question', 'decision', 'report']);
+export const NEEDS = new Set(['question', 'decision', 'check', 'report']);
 const RANK = new Map(LIGHTS.map((l, i) => [l, i]));
 const DORMANT_HOURS = 12; // the model's LIMITS.dormantHours; the snapshot's `limits` overrides it
 
 /** The key of a session's current state: a seen mark holds while this key is unchanged. */
 export const seenKey = (s) => `${s?.id}@${ms(s?.status_since)}`;
 
+/** A result for the owner to check: its task has an open PR whose CI is green or that is approved (the code host's
+ *  facts, plan 015 remote.yaml); or the session opened a PR (its own count, confirmed) and the code host does not say
+ *  every PR of the task is already merged or closed. Never read from message text. */
+function hasResult(s, prs) {
+  const list = Array.isArray(prs) ? prs.filter(Boolean) : [];
+  if (list.some((p) => p.state === 'open' && (p.ci === 'green' || p.review === 'approved'))) return true;
+  return s.prs > 0 && !(list.length && list.every((p) => p.state === 'merged' || p.state === 'closed'));
+}
+
 /** What a session needs now (D2). An idle session asks a question, wants a decision (its ask, or a run it is linked to
- *  waits at a gate), or finished its turn; it is dormant past dormantHours; a need the owner marked seen is `seen`. */
-export function lightOf(s, { now = Date.now(), runs = [], dormantHours = DORMANT_HOURS, seen = null } = {}) {
+ *  waits at a gate), finished its turn with a result to check, or simply finished its turn; it is dormant past
+ *  dormantHours; a need the owner marked seen is `seen`. prs: its task's PRs. */
+export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours = DORMANT_HOURS, seen = null } = {}) {
   if (!s?.live) return 'ended';
   if (s.status === 'busy') return 'busy';
   const since = ms(s.status_since);
@@ -29,7 +40,8 @@ export function lightOf(s, { now = Date.now(), runs = [], dormantHours = DORMANT
   const waitingRun = (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
   const need = s.ask?.kind === 'question' || (!s.ask && s.asking?.length) ? 'question'
     : s.ask?.kind === 'decision' || waitingRun ? 'decision'
-      : 'report';
+      : hasResult(s, prs) ? 'check'
+        : 'report';
   return seen?.has(seenKey(s)) ? 'seen' : need;
 }
 
@@ -60,19 +72,25 @@ const startOfDay = (now) => { const d = new Date(now); d.setHours(0, 0, 0, 0); r
 /** The orchestration of a snapshot (D1 to D4): groups (pinned first, then by urgency), each with its live rows, its
  *  ended rows since `since` (default: today's midnight), its most urgent light, its longest wait and its stage
  *  (stageOf(project, subject), called once per non ad hoc group); and the counts per light, of needs and of live rows.
- *  seen: Set of seenKey; pinned: Set of group keys (both the browser's own). */
+ *  seen: Set of seenKey; pinned: Set of group keys (both the browser's own). By default the alias, the stage and the
+ *  task's PRs are the subject rows' own `alias_of`, `stage` and `remote.prs` (plans 013 and 015). */
 export function orchestrate(snap, opts = {}) {
-  const { now = Date.now(), since = startOfDay(now), seen = null, pinned = new Set(), aliasOf = null, stageOf = null } = opts;
+  const rows = new Map((snap?.subjects ?? []).map((r) => [`${r.project}/${r.subject}`, r]));
+  const rowOf = (project, subject) => rows.get(`${project}/${subject}`);
+  const {
+    now = Date.now(), since = startOfDay(now), seen = null, pinned = new Set(),
+    aliasOf = (p, s) => rowOf(p, s)?.alias_of ?? null, stageOf = (p, s) => rowOf(p, s)?.stage ?? null,
+  } = opts;
   const dormantHours = opts.dormantHours ?? snap?.limits?.dormantHours ?? DORMANT_HOURS;
   const runs = snap?.runs ?? [];
-  const rows = new Map((snap?.subjects ?? []).map((r) => [`${r.project}/${r.subject}`, r]));
   const counts = Object.fromEntries([...LIGHTS.map((l) => [l, 0]), ['needs', 0], ['live', 0]]);
   const groups = new Map();
   for (const s of snap?.sessions ?? []) {
-    const light = lightOf(s, { now, runs, dormantHours, seen });
+    const topic = topicOf(s, { rows, aliasOf });
+    const prs = topic.subject ? rowOf(topic.project, topic.subject)?.remote?.prs ?? [] : [];
+    const light = lightOf(s, { now, runs, prs, dormantHours, seen });
     const last = ms(s.live ? (s.last ?? now) : (s.ended ?? s.last));
     if (light === 'ended' && !(last >= since)) continue;
-    const topic = topicOf(s, { rows, aliasOf });
     let g = groups.get(topic.key);
     if (!g) {
       const stage = topic.subject && stageOf ? (stageOf(topic.project, topic.subject) ?? null) : null;
@@ -93,11 +111,12 @@ export function orchestrate(snap, opts = {}) {
   return { groups: list, counts };
 }
 
-/** The rows that need the owner in `next` and did not in `prev`, or whose state changed since (a new question after a
- *  report). The first snapshot (`prev` null) announces nothing. */
+/** The rows that need the owner in `next` and did not in `prev`, or whose session state changed since (a new turn ended:
+ *  its status_since moved). A light that moves between needs while the state is unchanged (a PR's CI went from green
+ *  to pending) announces nothing. The first snapshot (`prev` null) announces nothing. */
 export function newlyNeeding(prev, next) {
   if (!prev) return [];
   const needing = (o) => (o?.groups ?? []).flatMap((g) => g.rows).filter((r) => NEEDS.has(r.light));
-  const before = new Set(needing(prev).map((r) => `${r.key}:${r.light}`));
-  return needing(next).filter((r) => !before.has(`${r.key}:${r.light}`));
+  const before = new Set(needing(prev).map((r) => r.key));
+  return needing(next).filter((r) => !before.has(r.key));
 }
