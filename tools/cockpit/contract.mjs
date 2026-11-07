@@ -91,7 +91,7 @@
  * @property {Outcome} outcome how the task ended, and how sure that is
  * @property {boolean} bug a bug-resolution run or a tracker type Bug: a red check before the first commit is a reproduction
  * @property {string|null} tracker_status the tracker's status name when a transcript holds it
- * @property {{events: Milestone[], stepper: {key: string, label: string, reached: boolean, ts: string|null}[], current: string|null, regressed: boolean}} milestones the stages reached, in time order, and the stepper
+ * @property {{events: Milestone[], stepper: {key: string, label: string, reached: boolean, ts: string|null, state: 'done'|'current'|'earlier'|'skipped'|'todo'}[], current: string|null, regressed: boolean}} milestones the stages reached, in time order, and the stepper (the task's whole path; current is the stage reached last in time)
  * @property {{synced: string|null, prs: PullRequest[]}|null} remote the task's PRs as the code host reported them (tools/pr-sync remote.yaml, its own folder and its aliases'); null without one
  * @property {Stage} stage where the task is, who holds it and the next move (shared/stages.mjs taskStage, plan 015)
  */
@@ -153,6 +153,7 @@
  * @property {string} [run]
  * @property {string} [session]
  * @property {number} [count] consecutive repeats folded into one
+ * @property {boolean} [approx] timed by its session's end, not when it happened (a push, a skill's stage)
  */
 
 /**

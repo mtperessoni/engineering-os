@@ -7,19 +7,28 @@ import { currentLane, pbName } from '../derive.js';
 import { html } from '../html.js';
 import { tipAttr } from '../ui/parts.js';
 
+/** The phases of a run (its playbook's SKILL.md headings): done ones green, the current one animated (blue while it
+ *  runs, amber while it waits, red when blocked), the rest hollow. */
 export function stepper(run) {
   if (!run || run.legacy || !run.timeline?.lanes?.length) return '';
   const lanes = run.timeline.lanes;
   const cur = currentLane(run);
   const idx = Math.max(0, lanes.indexOf(cur));
   const closed = ['done', 'partial', 'abandoned'].includes(run.status);
-  const state = run.waiting ? 'wait' : run.status === 'blocked' ? 'block' : '';
-  const gates = (key) => run.timeline.marks.filter((m) => m.kind === 'gate' && m.lane === key).map((m) => `${m.label} ${m.result === 'pass' ? '✓'
-    : m.result === 'fail' ? '✕' : '⏸'}`).join(' · ');
-  return html`<div class="stepper" role="list">${lanes.map((l, i) => { const cls = closed || i < idx ? 'done' : i === idx ? html`now ${state}`
-    : ''; return html`<div class="step ${cls}" role="listitem" ${tipAttr([l.title, `${
+  // The status first: `waiting` is set for a blocked run and one waiting for review too (review 1 #3).
+  const [tone, caption] = run.status === 'blocked' ? ['block', 'blocked'] : run.status === 'waiting-review' ? ['wait', 'waiting for review']
+    : run.waiting ? ['wait', 'waiting for you'] : ['run', 'in progress'];
+  // Each gate once, by its latest result (a go-ahead that waited and then passed reads "G2 ✓").
+  const gates = (key) => [...new Map(run.timeline.marks.filter((m) => m.kind === 'gate' && m.lane === key).map((m) => [m.label, m])).values()]
+    .map((m) => `${m.label} ${m.result === 'pass' ? '✓' : m.result === 'fail' ? '✕ failed' : '⏸ waiting'}`).join(' · ');
+  return html`<div class="stepper" role="list">${lanes.map((l, i) => {
+    const now = !closed && i === idx;
+    const cls = closed || i < idx ? 'done' : now ? `now ${tone}` : '';
+    return html`<div class="step ${cls}" role="listitem" ${tipAttr([l.title, now ? caption : closed || i < idx ? 'done' : 'still to do', `${
       run.timeline.marks.filter((m) => m.lane === l.key && m.kind === 'step').length} step(s) recorded`, gates(l.key)])}><span class="c">${closed || i < idx
-        ? '✓' : i + 1}</span><span class="l">${l.title}</span>${gates(l.key) ? html`<span class="g">${gates(l.key)}</span>` : ''}</div>`; })}</div>`;
+        ? '✓' : i + 1}</span><span class="l">${l.title}</span>${now ? html`<span class="st">${caption}</span>` : ''}${gates(l.key)
+          ? html`<span class="g">${gates(l.key)}</span>` : ''}</div>`;
+  })}</div>`;
 }
 
 export function miniSteps(run) {

@@ -38,25 +38,56 @@ export function msChip(m) {
       ? html` ×${m.count}` : ''}</span>`;
 }
 
-/** The task's stages as a stepper (big) or a row of dots (mini): reached, the furthest one, a regression in red. */
+/** The task's stages as a stepper (big) or a row of dots (mini): its whole path, where it is now, a regression in red. */
 export function progressBar(row, { mini = false } = {}) {
   const m = row.milestones;
   if (!m?.stepper?.length) return '';
   const steps = m.stepper;
   if (mini) {
     return html`<div class="mprog" role="img" aria-label="${html`Stages: ${steps.filter((x) => x.reached).map((x) => x.label).join(', ') || 'none yet'}`}">${
-      steps.map((x) => { const [, c] = MS_LOOK[x.key] ?? ['', '']; const now = x.key === m.current; return html`<span class="d ${x.reached ? c : ''}${now
+      // A stage reached before the work went back stays grey: the row must not read further along than now.
+      steps.map((x) => { const [, c] = MS_LOOK[x.key] ?? ['', '']; const now = x.key === m.current; return html`<span class="d ${x.reached && x.state !== 'earlier' ? c : ''}${now
         ? ' now' : ''}${now && m.regressed ? ' bad' : ''}" title="${x.label}${x.ts ? html` · ${clock(x.ts)}` : ''}"></span>`; })}<span class="l">${m.regressed
           ? 'Regressed after retest' : (steps.find((x) => x.key === m.current)?.label ?? 'Not started')}</span></div>`;
   }
-  return html`<div class="stepper mstepper" role="list">${steps.map((x) => {
-    const [i, c] = MS_LOOK[x.key] ?? ['•', ''];
-    const now = x.key === m.current;
-    const cls = x.reached ? (now ? html`now ${c}${m.regressed ? ' block' : ''}` : html`done ${c}`) : '';
-    return html`<div class="step ${cls}" role="listitem"><div class="c" aria-hidden="true">${x.reached ? i
-      : ''}</div><div class="l">${x.label}</div><div class="g">${x.ts ? clock(x.ts) : !x.reached && x.key === 'closed' ? 'not yet' : ''}</div></div>`;
-  })}</div>${m.regressed ? html`<p class="muted m-0 mt-8 fs-12-5">↺ The last check after the change failed: it was retested and went red again.</p>` : ''}`;
+  // Colour says the state (done, now, earlier, skipped, still to do); the icon says the stage. The current stage is
+  // animated while an agent works on the task or waits for you, red after a regression.
+  const tone = m.regressed ? 'block' : STEP_TONE[row.state?.activity?.value] ?? '';
+  const curLabel = steps.find((x) => x.key === m.current)?.label ?? '';
+  const stateOf = (x) => x.state ?? (x.key === m.current ? 'current' : x.reached ? 'done' : 'todo');
+  const shown = new Set();
+  // A reached close ends the path: green when it went well, amber partly done, red failed or abandoned, never animated.
+  // A close that then waits for your answer is judged by the outcome it closed with.
+  const closedWith = row.outcome?.value === 'waiting' ? row.outcome.previous ?? row.outcome : row.outcome;
+  const end = closedWith?.success ? 'done final' : closedWith?.value === 'partial' ? 'now final wait' : 'now final block';
+  const markup = steps.map((x) => {
+    const st = stateOf(x);
+    const final = st === 'current' && x.key === 'closed';
+    // A final close that went badly names itself (Partly done, Failed): no legend entry, whose colour would follow the activity.
+    if (!final) shown.add(st); else if (closedWith?.success) shown.add('done');
+    const [i] = MS_LOOK[x.key] ?? ['•'];
+    const caption = st === 'current' && !final ? STEP_CAPTION[tone] : '';
+    const tip = {
+      done: [x.label, `reached ${clock(x.ts)}`], current: [x.label, caption || 'the stage reached last', clock(x.ts)],
+      earlier: [x.label, `reached ${clock(x.ts)}, before the work went back to “${curLabel}”`],
+      skipped: [x.label, 'not recorded: the work moved past it without a record of it'], todo: [x.label, 'still to do'],
+    }[st];
+    const cls = final ? end : `${STEP_CLASS[st]}${st === 'current' && tone ? ` ${tone}` : ''}`;
+    return html`<div class="step ${cls}" role="listitem" ${tipAttr(final ? [x.label, row.outcome?.from ? `from ${OUTCOME_FROM[row.outcome.from]
+      ?? row.outcome.from}` : '', clock(x.ts)] : tip)}><div class="c" aria-hidden="true">${
+      st === 'skipped' ? '' : i}</div><div class="l">${x.label}</div>${caption ? html`<span class="st">${caption}</span>` : ''}<div class="g">${
+        st === 'skipped' ? 'not recorded' : x.ts ? clock(x.ts) : x.key === 'closed' ? 'not yet' : ''}</div></div>`;
+  });
+  const legend = LEGEND.filter(([st]) => shown.has(st)).map(([st, word]) => html`<span><i class="k ${STEP_CLASS[st]}${st === 'current' && tone
+    ? ` ${tone}` : ''}"></i>${word}</span>`);
+  return html`<div class="stepper mstepper" role="list">${markup}</div><div class="step-legend">${legend}</div>${m.regressed
+    ? html`<p class="muted m-0 mt-8 fs-12-5">↺ The last check after the change failed: it was retested and went red again.</p>` : ''}`;
 }
+const STEP_CLASS = { done: 'done', current: 'now', earlier: 'earlier', skipped: 'skipped', todo: '' };
+const STEP_TONE = { running: 'run', waiting: 'wait' };
+const STEP_CAPTION = { run: 'working now', wait: 'waiting for you', block: 'regressed', '': 'stopped here' };
+const LEGEND = [['done', 'done'], ['current', 'where it is now'], ['earlier', 'reached before the work went back'], ['skipped', 'not recorded'],
+  ['todo', 'still to do']];
 
 /** What happened, newest first: one entry per session (its headline, what it did, the stages it reached, its last word)
  *  and per playbook run (the stages its ledger recorded), and the outcome when nothing else closed it. */

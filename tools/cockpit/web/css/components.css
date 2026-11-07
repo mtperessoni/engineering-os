@@ -193,19 +193,46 @@ body.calm .tech { display: none !important; }
 .hero .meta { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
 .hero .actions { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-.stepper { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr); overflow-x: auto; padding: 6px 2px 2px; }
-.step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; position: relative; padding: 0 4px; }
-.step::before { content: ""; position: absolute; top: 13px; left: -50%; width: 100%; height: 2px; background: var(--line); z-index: 0; }
+/* Steppers (the task's Progress, a run's phases): colour says the state, never the stage. Done is green, the current
+   step blue (amber while it waits for you, red when blocked or regressed) and animated while work goes on, what is
+   left hollow and dashed; a stage reached before the work went back is a faded ring. */
+.stepper { --sd: var(--s3); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(88px, 1fr); overflow-x: auto; padding: 10px 2px 4px; }
+.step { --cur: var(--accent); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; position: relative; padding: 0 4px; }
+.step.wait { --cur: var(--warning); }
+.step.block { --cur: var(--critical); }
+.step::before { content: ""; position: absolute; top: 15px; left: -50%; width: 100%; height: 2px; z-index: 0; background: repeating-linear-gradient(90deg, var(--axis) 0 5px, transparent 5px 10px); }
 .step:first-child::before { display: none; }
-.step.done::before, .step.now::before { background: var(--s1); }
-.step .c { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--surface); border: 2px solid var(--line); color: var(--muted); z-index: 1; }
-.step.done .c { background: var(--s1); border-color: var(--s1); color: #fff; }
-.step.now .c { border-color: var(--s1); color: var(--s1); box-shadow: 0 0 0 5px var(--accent-wash); }
-.step.now.wait .c { border-color: #c98500; color: #8a5a00; box-shadow: 0 0 0 5px color-mix(in srgb, var(--warning) 25%, transparent); background: color-mix(in srgb, var(--warning) 30%, var(--surface)); }
-.step.now.block .c { border-color: var(--critical); color: var(--critical); }
-.step .l { font-size: 12px; color: var(--ink-2); line-height: 1.25; }
-.step.now .l { color: var(--ink); font-weight: 600; }
+.step.done::before, .step.skipped::before { background: var(--sd); }
+.step.now::before { background: linear-gradient(90deg, var(--sd), var(--cur)); }
+.step.now.run::before, .step.now.wait::before { background: repeating-linear-gradient(90deg, var(--cur) 0 8px, color-mix(in srgb, var(--cur) 25%, transparent) 8px 16px); background-size: 16px 100%; animation: step-flow 0.9s linear infinite; }
+.step .c { width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--surface); border: 2px dashed var(--axis); color: var(--muted); z-index: 1; transition: background 0.2s, border-color 0.2s; }
+.step.done .c { background: var(--sd); border: 2px solid var(--sd); color: #fff; }
+.step.now .c { background: var(--cur); border: 2px solid var(--cur); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--cur) 22%, transparent); }
+.step.now.wait .c { color: #2b1d00; }
+.step.now.run .c, .step.now.block .c { animation: step-ring 1.8s ease-out infinite; }
+.step.now.wait .c { animation: step-ring 2.4s ease-out infinite; }
+.step.earlier .c { background: color-mix(in srgb, var(--sd) 10%, var(--surface)); border: 2px solid color-mix(in srgb, var(--sd) 55%, transparent); color: var(--sd); }
+.step.skipped .c { width: 20px; height: 20px; margin: 6px 0; font-size: 10px; border: 2px dotted color-mix(in srgb, var(--sd) 60%, var(--axis)); }
+.step .l { font-size: 12px; color: var(--muted); line-height: 1.25; }
+.step.done .l { color: var(--ink-2); }
+.step.now .l { color: var(--ink); font-weight: 650; }
 .step .g { font-size: 10.5px; color: var(--muted); }
+.step.skipped .g { font-style: italic; }
+.step .st { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; padding: 1px 7px; border-radius: 999px; color: color-mix(in srgb, var(--cur) 70%, var(--ink)); background: color-mix(in srgb, var(--cur) 15%, transparent); }
+@keyframes step-ring { 0% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cur) 22%, transparent), 0 0 0 4px color-mix(in srgb, var(--cur) 50%, transparent); } 75%, 100% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cur) 22%, transparent), 0 0 0 14px color-mix(in srgb, var(--cur) 0%, transparent); } }
+@keyframes step-flow { from { background-position: 0 0; } to { background-position: 16px 0; } }
+.step.final::before, .step.final .c { animation: none !important; }
+.step.final .l { color: var(--ink); font-weight: 650; }
+@media (prefers-reduced-motion: reduce) { .step.now::before, .step.now .c { animation: none !important; } }
+.step-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 11.5px; color: var(--muted); }
+.step-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.step-legend .k { width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 2px dashed var(--muted); }
+.step-legend .k.done { background: var(--s3); border: 0; }
+.step-legend .k.now { background: var(--accent); border: 0; box-shadow: 0 0 0 3px var(--accent-wash); }
+.step-legend .k.now.wait { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 25%, transparent); }
+.step-legend .k.now.block { background: var(--critical); box-shadow: 0 0 0 3px color-mix(in srgb, var(--critical) 22%, transparent); }
+.step-legend .k.earlier { border: 2px solid color-mix(in srgb, var(--s3) 55%, transparent); }
+.step-legend .k.skipped { border-style: dotted; }
 
 .split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; background: var(--surface); }
 .split span { display: block; min-width: 2px; }
@@ -321,22 +348,18 @@ body.calm .tech { display: none !important; }
 .mchip { --c: var(--s1); display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 9px 4px 7px; border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--c) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
 .mchip .i { color: var(--c); font-size: 12px; }
 .mchip.inf { border-style: dashed; background: color-mix(in srgb, var(--c) 7%, var(--surface)); }
-.mchip.s1, .mprog .d.s1, .step.s1, .tl-dot.s1 { --c: var(--s1); }
-.mchip.s2, .mprog .d.s2, .step.s2, .tl-dot.s2 { --c: var(--s2); }
-.mchip.s3, .mprog .d.s3, .step.s3, .tl-dot.s3 { --c: var(--s3); }
-.mchip.s4, .mprog .d.s4, .step.s4, .tl-dot.s4 { --c: var(--s4); }
-.mchip.s5, .mprog .d.s5, .step.s5, .tl-dot.s5 { --c: var(--s5); }
-.mchip.s6, .mprog .d.s6, .step.s6, .tl-dot.s6 { --c: var(--s6); }
+.mchip.s1, .mprog .d.s1, .tl-dot.s1 { --c: var(--s1); }
+.mchip.s2, .mprog .d.s2, .tl-dot.s2 { --c: var(--s2); }
+.mchip.s3, .mprog .d.s3, .tl-dot.s3 { --c: var(--s3); }
+.mchip.s4, .mprog .d.s4, .tl-dot.s4 { --c: var(--s4); }
+.mchip.s5, .mprog .d.s5, .tl-dot.s5 { --c: var(--s5); }
+.mchip.s6, .mprog .d.s6, .tl-dot.s6 { --c: var(--s6); }
 .mchip.bad, .mprog .d.bad, .tl-dot.bad { --c: var(--critical); }
 .mprog { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .mprog .d { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-3); border: 1px solid var(--line); flex: none; }
 .mprog .d.s1, .mprog .d.s2, .mprog .d.s3, .mprog .d.s4, .mprog .d.s5, .mprog .d.s6, .mprog .d.bad { background: var(--c); border-color: var(--c); }
 .mprog .d.now { width: 14px; height: 14px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--s1)) 22%, transparent); }
 .mprog .l { font-size: 12px; color: var(--ink-2); margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mstepper .step.done .c { background: var(--c, var(--s1)); border-color: var(--c, var(--s1)); color: #fff; }
-.mstepper .step.done::before, .mstepper .step.now::before { background: var(--c, var(--s1)); }
-.mstepper .step.now .c { background: var(--c, var(--s1)); border-color: var(--c, var(--s1)); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--c, var(--s1)) 22%, transparent); }
-.mstepper .step.now.block .c { background: var(--critical); border-color: var(--critical); }
 .tl { list-style: none; margin: 0; padding: 0 0 0 22px; position: relative; }
 .tl::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
 .tl-item { position: relative; padding: 4px 0 18px 12px; }
