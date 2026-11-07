@@ -60,13 +60,20 @@ function hookedTools(files, core) {
 /** Everything engineering-os offers, read from Core and the Vault: playbooks, rules, knowledge, Core commands (the
  *  scripts that start with a shebang; tests and libraries are not commands), each command with the hook events it
  *  runs on, if any. */
-export function catalogOf({ core, vault, settings = SETTINGS(core) }) {
+export function catalogOf({ core, vault, settings = SETTINGS(core), claudeMd = path.join(os.homedir(), '.claude', 'CLAUDE.md') }) {
   const hooked = hookedTools(settings, core);
+  // The rules CLAUDE.md imports (`@<core>/rules/x.md` lines) load in every session; when it imports none of this Core's
+  // rules, every rule file counts (the import may live elsewhere).
+  let imported = new Set();
+  try { imported = new Set(fs.readFileSync(claudeMd, 'utf8').split(/\r?\n/).filter((l) => l.startsWith('@')).map((l) => relUnder(l.slice(1).trim(), core)).filter(Boolean).map((r) => r.toLowerCase())); } catch { /* no CLAUDE.md */ }
   const out = [];
   let pbs = [];
   try { pbs = fs.readdirSync(path.join(core, 'playbooks'), { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('_') && fs.existsSync(path.join(core, 'playbooks', d.name, 'SKILL.md'))).map((d) => d.name); } catch { /* none */ }
   for (const p of pbs) out.push({ kind: 'playbook', id: `playbook:${p}`, name: p });
-  for (const f of walk(path.join(core, 'rules'), (n) => n.endsWith('.md'), 0)) out.push({ kind: 'rule', id: `rule:rules/${path.basename(f).toLowerCase()}`, name: `rules/${path.basename(f)}`, chars: sizeOf(f) });
+  for (const f of walk(path.join(core, 'rules'), (n) => n.endsWith('.md'), 0)) {
+    const rel = `rules/${path.basename(f)}`;
+    out.push({ kind: 'rule', id: `rule:${rel.toLowerCase()}`, name: rel, chars: sizeOf(f), loaded: imported.size ? imported.has(rel.toLowerCase()) : true });
+  }
   const md = (n) => /\.md$/i.test(n);
   for (const f of [...walk(path.join(vault, 'projects'), md, 4), ...walk(path.join(core, 'docs'), md, 3)]) {
     const id = knowledgeId(f, { core, vault });
@@ -185,7 +192,7 @@ export function eosUsageOf(snap, { days = 7, now = Date.now(), core, vault, scan
     unused: list.filter((x) => !x.sessions && x.kind !== 'rule' && !x.hook).map(({ kind, id, name, dev_sessions }) => ({ kind, id, name, dev_sessions })),
     hooks: catalog.filter((x) => x.hook).map((x) => ({ id: x.id, name: x.name, events: x.hook })),
     // Every session loads the rules through CLAUDE.md; the transcript confirms it only from recent harness versions.
-    rules: (() => { const chars = catalog.filter((x) => x.kind === 'rule').reduce((n, x) => n + (x.chars ?? 0), 0); return { chars, tokens_est: Math.round(chars / EOS.charsPerToken), confirmed_sessions: flow.filter((f) => f.kinds.has('rule')).length, sessions: flow.length }; })(),
+    rules: (() => { const chars = catalog.filter((x) => x.kind === 'rule' && x.loaded !== false).reduce((n, x) => n + (x.chars ?? 0), 0); return { chars, tokens_est: Math.round(chars / EOS.charsPerToken), confirmed_sessions: flow.filter((f) => f.kinds.has('rule')).length, sessions: flow.length }; })(),
     compare, by_session: bySession, by_task: byTask,
   };
 }

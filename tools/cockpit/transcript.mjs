@@ -8,9 +8,21 @@ import { redactText } from '../run-log/log.mjs';
 
 const TARGET_MAX = 200;
 const clip = (s) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > TARGET_MAX ? `${t.slice(0, TARGET_MAX - 1)}…` : t; };
-// Commands, URLs, queries and prompts can carry credentials: redacted. A file path is kept as is (the run log's
-// redaction takes a Windows short name like PERESS~1/AppData/… for a secret).
-const cut = (s) => clip(redactText(String(s ?? '')));
+// Commands, search patterns, URLs, queries and prompts can carry credentials: redacted. A file path is kept as is (the
+// run log's redaction takes a Windows short name like PERESS~1/AppData/… for a secret). Beyond the run log's patterns:
+// a password or token option's value, `-u user:pass`, `scheme://user:pass@`, and a long token that mixes upper and lower
+// case with digits (an API key; a branch name or a hex hash is single-case and stays).
+const OPTION_SECRET = /(--?(?:password|passwd|pwd|pass|token|secret|api[-_]?key|auth|bearer)(?:\s+|=))("[^"]*"|'[^']*'|\S+)/gi;
+const USER_PASS = /((?:^|\s)-u\s+)([^\s:]+):(\S+)/g;
+const URL_PASS = /(\/\/[^\s/:@]+):([^\s@/]+)@/g;
+const KEYLIKE = /[A-Za-z0-9_\-+/]{32,}={0,2}/g;
+const keyLike = (t) => /[a-z]/.test(t) && /[A-Z]/.test(t) && (t.match(/\d/g) ?? []).length >= 2;
+export function redactCommand(s) {
+  return redactText(String(s ?? ''))
+    .replace(OPTION_SECRET, '$1<redacted>').replace(USER_PASS, '$1$2:<redacted>').replace(URL_PASS, '$1:<redacted>@')
+    .replace(KEYLIKE, (t) => (keyLike(t) ? '<redacted:key>' : t));
+}
+const cut = (s) => clip(redactCommand(s));
 
 /** What a tool call works on, in a few words: the file, the command, the pattern, the page, the subagent or the skill. */
 function targetOf(name, input = {}) {
@@ -19,7 +31,7 @@ function targetOf(name, input = {}) {
   const file = input.file_path ?? input.notebook_path;
   if (file != null) return clip(file);
   if (input.command != null) return cut(input.command);
-  if (input.pattern != null) return clip(input.pattern);
+  if (input.pattern != null) return cut(input.pattern);
   const v = input.url ?? input.query ?? input.path ?? input.prompt;
   return v == null ? '' : cut(v);
 }
@@ -70,7 +82,7 @@ export function scanLines(lines) {
           if ((c.name === 'Grep' || c.name === 'Glob') && c.input?.path) call.path = clip(c.input.path); // the folder searched
           // The paths a command names, taken before redaction (which can eat a Windows short name); a token with `=`
           // (an option's value, where a credential would sit) is left out.
-          if (c.input?.command != null) call.paths = String(c.input.command).split(/[\s"'`;|&()<>,]+/).filter((x) => /[\\/]/.test(x) && !x.includes('=')).slice(0, 20).map(clip);
+          if (c.input?.command != null) call.paths = String(c.input.command).split(/[\s"'`;|&()<>,]+/).filter((x) => /[\\/]/.test(x) && !x.includes('=')).slice(0, 20).map((x) => clip(x.replace(URL_PASS, '$1:<redacted>@')));
           calls.push(call);
           byId.set(c.id, call);
           if (c.name === 'Skill' && c.input?.skill) skills.push({ name: String(c.input.skill), via: 'tool', ts });
@@ -98,8 +110,6 @@ export function scanLines(lines) {
 
 const statKey = (files) => files.map((f) => { try { const s = fs.statSync(f); return `${s.mtimeMs}:${s.size}`; } catch { return 'x'; } }).join('|');
 const jsonl = (d) => { try { return fs.readdirSync(d).filter((f) => /^agent-.*\.jsonl$/.test(f)).map((f) => path.join(d, f)); } catch { return []; } };
-const linesOf = (f) => fs.readFileSync(f, 'utf8').split('\n');
-
 /** The subagent transcripts next to a session's (`<id>/subagents/agent-*.jsonl`, and workflow ones beneath). */
 function subagentFiles(file) {
   const dir = path.join(path.dirname(file), path.basename(file, '.jsonl'), 'subagents');
@@ -108,22 +118,51 @@ function subagentFiles(file) {
   return [...jsonl(dir), ...wf.flatMap(jsonl)];
 }
 
-/** A session's transcript and its subagents', scanned; cached in `cache` (a Map) until any of the files changes.
- *  Null when the transcript is gone. */
-export function scanTranscript(file, cache = new Map()) {
-  if (!file || !fs.existsSync(file)) return null;
+/** The files to read and the cache entry, or { hit } when the cache still holds them. Null when not a readable file. */
+function plan(file, cache) {
+  let st;
+  try { st = fs.statSync(file); } catch { return null; }
+  if (!st.isFile()) return null;
   const subs = subagentFiles(file);
   const key = statKey([file, ...subs]);
   const hit = cache.get(file);
-  if (hit && hit.key === key) return hit.value;
-  const agents = subs.map((f) => {
+  return hit && hit.key === key ? { hit: hit.value } : { subs, key };
+}
+function assemble(file, subs, texts) {
+  const agents = subs.map((f, i) => {
     let meta = {};
     try { meta = JSON.parse(fs.readFileSync(f.replace(/\.jsonl$/, '.meta.json'), 'utf8')); } catch { /* no meta */ }
-    return { type: meta.agentType ?? 'agent', desc: meta.description ? cut(meta.description) : null, model: meta.model ?? null, scan: scanLines(linesOf(f)) };
+    return { type: meta.agentType ?? 'agent', desc: meta.description ? cut(meta.description) : null, model: meta.model ?? null, scan: scanLines(texts[i + 1].split('\n')) };
   });
-  const value = { file, main: scanLines(linesOf(file)), agents };
-  cache.set(file, { key, value });
-  return value;
+  return { file, main: scanLines(texts[0].split('\n')), agents };
+}
+
+/** A session's transcript and its subagents', scanned; cached in `cache` (a Map) until any of the files changes.
+ *  Null when the transcript is gone or cannot be read (a folder by that name, removed while read, locked, too large):
+ *  a read never throws out of here. */
+export function scanTranscript(file, cache = new Map()) {
+  if (!file) return null;
+  try {
+    const p = plan(file, cache);
+    if (!p || p.hit) return p?.hit ?? null;
+    const value = assemble(file, p.subs, [file, ...p.subs].map((f) => fs.readFileSync(f, 'utf8')));
+    cache.set(file, { key: p.key, value });
+    return value;
+  } catch { return null; }
+}
+
+/** The same, reading one file per tick, so a session with hundreds of subagent files does not stall the server. */
+export async function scanTranscriptAsync(file, cache = new Map()) {
+  if (!file) return null;
+  try {
+    const p = plan(file, cache);
+    if (!p || p.hit) return p?.hit ?? null;
+    const texts = [];
+    for (const f of [file, ...p.subs]) { texts.push(await fs.promises.readFile(f, 'utf8')); await new Promise((r) => setImmediate(r)); }
+    const value = assemble(file, p.subs, texts);
+    cache.set(file, { key: p.key, value });
+    return value;
+  } catch { return null; }
 }
 
 /** Session id → transcript path, over every project folder under `root` (~/.claude/projects); rebuilt each minute,
