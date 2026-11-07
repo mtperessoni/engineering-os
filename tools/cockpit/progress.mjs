@@ -96,10 +96,24 @@ export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = 
   else if (tracker && String(tracker.category ?? '').toLowerCase() === 'done') base = outcome('done', 'confirmed', 'tracker', tracker.ts, { status: tracker.status ?? null });
   if (base) {
     const at = ms(base.since), slack = PROGRESS.noteSlackMin * 60000;
-    const goesOn = (s) => base.value === 'partial' && (s.commits ?? []).some((c) => ms(c.ts) > at + slack);
+    // Owner, 2026-11-07: done is when the work is finished and nothing is asked of the owner. A live session that,
+    // after the closing outcome, ended its turn asking a question or a decision waits for an answer (even asleep).
+    const asking = base.closed && fin(at) && ss.find((s) => s.live && s.status !== 'busy' && (s.asking?.length || ['question', 'decision'].includes(s.ask?.kind))
+      && ms(s.status_since ?? s.last) > at);
+    if (asking) return outcome('waiting', 'confirmed', 'sessions', asking.status_since ?? asking.last ?? null, { previous: base, session: asking.id });
+    // Work was left: a commit, or a session busy on it, well after the partial outcome means the task goes on.
+    const goesOn = (s) => base.value === 'partial' && ((s.commits ?? []).some((c) => ms(c.ts) > at + slack)
+      || (s.live && s.status === 'busy' && ms(s.status_since ?? s.last) > at + slack));
     const after = fin(at) && ss.some((s) => ms(s.started) > at || goesOn(s));
-    return base.closed && after ? outcome('open', 'probable', 'sessions', null, { previous: base, reopened: true }) : base;
+    // Reopened: what its sessions did decides again (review 1 #8), the earlier close kept as `previous`.
+    return base.closed && after ? { ...bySessions(ss, now), previous: base, reopened: true } : base;
   }
+  return bySessions(ss, now);
+}
+
+/** A task's outcome from its sessions alone: open while one is awake, delivered with a commit or PR, no result after
+ *  noResultHours of quiet, else open. */
+function bySessions(ss, now) {
   const lastAt = Math.max(-Infinity, ...ss.map((s) => lastOf(s, now)).filter(fin));
   const since = fin(lastAt) ? new Date(lastAt).toISOString() : null;
   if (ss.some((s) => awake(s, now))) return outcome('open', 'probable', 'sessions', null);

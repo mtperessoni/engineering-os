@@ -129,7 +129,8 @@
 /**
  * A task's outcome (progress.mjs taskOutcome).
  * @typedef {object} Outcome
- * @property {'done'|'delivered'|'partial'|'failed'|'abandoned'|'open'|'no_result'} value
+ * @property {'done'|'delivered'|'partial'|'failed'|'abandoned'|'open'|'no_result'|'waiting'} value waiting: closed by
+ *   a run, note or tracker, then a live session asked the owner a question or a decision (plan 017)
  * @property {'confirmed'|'probable'} confidence confirmed by a run, a note or the tracker; probable from sessions
  * @property {'run'|'note'|'tracker'|'sessions'} from
  * @property {string|null} since
@@ -137,6 +138,7 @@
  * @property {boolean} success done or delivered
  * @property {boolean} [reopened] a session worked on it after `previous`
  * @property {Outcome} [previous]
+ * @property {string} [session] for waiting: the session that asks
  * @property {string|null} [status] the tracker's status, when the tracker closed it
  */
 

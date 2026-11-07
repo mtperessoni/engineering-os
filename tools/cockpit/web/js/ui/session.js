@@ -77,7 +77,8 @@ export function statusCard(row, run, sessions) {
     cls = o?.closed ? (o.success ? 'done' : 'quiet') : 'quiet';
     head = o?.reopened ? `▶ Reopened: a session worked on it after it was marked ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'closed'}`
       : html`${icon} ${label}${o?.closed ? ' · nothing waits for you' : ''}`;
-    const why = !o ? '' : o.confidence === 'confirmed' ? `Confirmed by ${OUTCOME_FROM[o.from] ?? o.from}${o.status ? ` (${o.status})` : ''}.`
+    const why = !o ? '' : o.value === 'waiting' ? `Its closing note says ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'done'}, but its session asked you something after it: it is done only when nothing waits for you.`
+      : o.confidence === 'confirmed' ? `Confirmed by ${OUTCOME_FROM[o.from] ?? o.from}${o.status ? ` (${o.status})` : ''}.`
       : o.value === 'delivered' ? 'Probable: its sessions committed or opened a PR, but no closing note or run says it is finished.' : o.value === 'no_result'
         ? 'No commit, PR or closing note was recorded: it may be stalled or abandoned.' : '';
     body = `${why} Last activity ${ago(row.last)}.${note?.left ? ` Left: ${note.left}.` : ''}`;
