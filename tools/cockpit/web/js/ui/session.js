@@ -5,22 +5,24 @@ import { ring, spark } from '../charts/bars.js';
 import { ago, minsSince } from '../clock.js';
 import { projName, sesName, sessionAsks, sessionRun, sessionSays, sessionState, subjectTitle, termName } from '../derive.js';
 import { html } from '../html.js';
-import { S, shown } from '../state.js';
-import { empty, href, kindChip, link, openBtn, pageOf, pill, reveal, tipAttr } from './parts.js';
+import { md } from '../markdown.js';
+import { S } from '../state.js';
+import { empty, href, kindChip, link, openBtn, pageOf, pill, tipAttr } from './parts.js';
 import { OUTCOME_FROM, TASK_OUTCOME } from './task.js';
 
 /** The full "what it expects from you" block of a session: the questions, the numbered choices, or the report. */
-export function askBlock(s) {
+/** `msg` is its whole last message ({ text, ts } from /api/message), rendered as Markdown (owner, 2026-11-07); until it
+ *  arrives, the snapshot's 700 characters. Its questions stay on top; its choices are in the message itself. */
+export function askBlock(s, msg = null) {
   const a = s.ask;
-  if (!a && !s.last_text) return '';
+  const text = msg?.text ?? s.last_text;
+  if (!a && !text) return '';
   const head = !a ? 'Its last message' : a.kind === 'question' ? '❓ It asks you' : a.kind === 'decision' ? '🗳 It wants your decision'
     : '✓ It finished and waits for your next instruction';
   const qs = (a?.questions ?? []).map((q) => html`<div class="ask-q">${q}</div>`);
-  const opts = a?.options?.length ? html`<ol class="ask-opts">${a.options.map((o) => html`<li>${o.replace(/^\d+[.)]\s*/, '')}</li>`)}</ol>` : '';
-  const sum = a?.kind === 'report' && a.summary ? html`<div class="say">${a.summary}</div>` : '';
-  const full = s.last_text ? html`${shown(`msg-${s.id}`) ? html`<p class="say muted pre-wrap m-0 mt-10">${s.last_text}</p>` : ''}<div class="mt-8">${
-    reveal(`msg-${s.id}`, 'the whole message')}</div>` : '';
-  return html`<div class="askbox ${a?.kind ?? ''}"><div class="ask-h">${head}</div>${qs}${opts}${sum}${full}<div class="muted fs-12 mt-8">Answer in ${termName(s)}. Read from its transcript, credentials redacted.</div></div>`;
+  const body = text ? html`<div class="md md-msg">${md(text)}</div>` : '';
+  return html`<div class="askbox ${a?.kind ?? ''}"><div class="ask-h">${head}</div>${qs}${body}<div class="muted fs-12 mt-8">Answer in ${
+    termName(s)} or below. ${msg ? 'Its whole last message' : 'The start of its last message'}, read from its transcript, credentials redacted.</div></div>`;
 }
 
 /** "What ran" in a session, as chips: skills, subagents, checks, commits, push, PR, interruptions. */
