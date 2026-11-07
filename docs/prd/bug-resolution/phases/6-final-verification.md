@@ -6,6 +6,19 @@
 
 Prove, at the one HEAD the last review read, that the defect is gone, nothing around it broke, and every acceptance criterion holds. This answers the owner's bar, "are we 100 % green on all ACs?", with evidence instead of a reading of the diff.
 
+## How it runs
+
+```flow
+start: The HEAD the last review read
+step: Regression test N of N | headless, N at least 3
+step: Related tests, e2e of touched flows
+step: Full suite | the baseline's exact command
+step: AC matrix | AC-1, AC-r rows, parity
+check: All green at one HEAD? | G4 | yes
+  no -> loop: Back to the fix, through review | twice, then X-REPEAT
+end: On to P7 Ship
+```
+
 ## Rules
 
 | ID | Rule | Why | Implemented in |

@@ -11,6 +11,20 @@ Turn the diagnosis into one page the owner answers in one line: the cause, the f
 - **In**: the G1 record, `diagnosis/hypotheses.md`, the attribution, the bindings and defaults.
 - **Out**: `diagnosis/options.md` (the options weighed), `plan.md` (the go-ahead sheet); after the answer, the answer lines, the stop point and `approved-files.txt`.
 
+## How it runs
+
+```flow
+start: Diagnosis and attribution
+step: Weigh the fix options | turns it green? regresses? smaller?
+check: Contract or data-model change? | | no
+  yes -> stop: Report a size-L delivery | no route L here
+step: Write the go-ahead sheet | at most 30 lines: facts, then choices
+owner: The owner answers | G2 | 1A 2A 3A 4A
+  B on items 1 to 3 -> loop: Apply, reprint, ask again
+  1C -> end: Diagnosis report
+end: Stop point and approved files written
+```
+
 ## Rules
 
 | ID | Rule | Why | Implemented in |

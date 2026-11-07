@@ -11,6 +11,21 @@ Write one test that fails at the base for the reason the ticket reports, before 
 - **In**: `intake.md`, the environment map, the `repro`, `e2e` and `workspace` bindings.
 - **Out**: `context-map.md` (the symptom's path), the environment probe, the reproduction test and its red run (copied to `evidence/repro/`), the G1 record; or the reproduction sheet.
 
+## How it runs
+
+```flow
+start: Intake and the maps
+step: Context map | the symptom's path, no causes yet
+check: Environment healthy? | health probe | yes
+  no -> note: Record it not run | try the next method locally
+step: Choose the method | e2e › forced API failure › scripted call
+step: Write and run the test | detached tree at the base, the team's command
+check: Red for the reported reason? | G1 | yes
+  broken test -> loop: Fix the test, rerun once | then X-REPEAT
+  not reproduced -> owner: Reproduction sheet | G-REPRO: unblock · static · stop
+end: On to P2 Diagnose | the red test is the fixed point
+```
+
 ## Rules
 
 | ID | Rule | Why | Implemented in |

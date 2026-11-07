@@ -10,6 +10,18 @@
 - **Nothing leaves the machine without its own yes.** Each push, PR, comment, reply or verdict is its own item on a sheet ([R-OUT-01]).
 - **Every run ends the same way.** Definition of done, a report, at most three lessons and the run closed.
 
+## A run, as the owner sees it
+
+```flow
+start: The owner asks | a ticket, a PR, a scope to audit
+step: Read-only investigation | nothing tracked changes; defaults instead of questions
+owner: Go-ahead sheet | facts with evidence, then numbered choices | go
+  stop -> end: The sheet is the analysis
+step: Work, review, verify | inside the approved files, test first
+owner: Ship sheet | one item per push, PR, comment or reply | answered
+end: Report and closed run | DoD, lessons, next choices
+```
+
 ## Choosing a playbook
 
 | The owner's ask | Playbook | Not this playbook when |

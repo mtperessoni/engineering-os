@@ -11,6 +11,22 @@ Make the smallest change inside the approved files that turns the reproduction g
 - **In**: the G2 answers, `approved-files.txt`, the reproduction in the run folder, the bindings.
 - **Out**: a fix branch per repository, the baseline, the regression test red at the base and green at HEAD (`evidence/E-S17.md`), commits, the related checks' output.
 
+## How it runs
+
+```flow
+start: G2 answered
+step: Cut the fix branch | from the fetched base, clean
+step: Start the baseline | full suite at the base, in the background
+step: Promote the reproduction | to its approved tracked path
+check: Red at the base for the same reason? | | yes
+  another reason -> owner: Reopen the go-ahead
+step: The smallest change | inside the approved files
+check: Outside the file list, or budget reached? | approved-files check | no
+  yes -> owner: Reopen the go-ahead | with the delta
+step: Related checks | importers, lint, type check, build
+end: Green at HEAD | failures only those in the baseline
+```
+
 ## Rules
 
 | ID | Rule | Why | Implemented in |

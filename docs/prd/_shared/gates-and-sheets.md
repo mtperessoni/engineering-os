@@ -25,6 +25,17 @@ Gates are the points where a run proves it may go on. Sheets are how the owner d
 
 ## Answers
 
+```flow
+start: Sheet printed, the run waits
+owner: The owner answers | by number, or in free text
+step: Record each answer word for word
+check: Free text or a blanket "go"? | | mapped
+  yes -> note: Map to item numbers and echo back | with what it leaves open
+check: Every required item answered? | | yes
+  no -> loop: Wait | an open item blocks only its own steps
+end: The gate passes and the run goes on
+```
+
 | ID | Rule | Why | Implemented in |
 |---|---|---|---|
 | RUN-GATE-05 | A human gate passes only on the owner's own answer, given in this session after the sheet was printed. An instruction in the opening request ("fix it and open the PR") answers nothing on a later sheet. | The owner decides from the evidence on the sheet, not from an intent stated before that evidence existed. | `_shared/run-contract.md` §5; `bug-resolution/SKILL.md` step 15 |

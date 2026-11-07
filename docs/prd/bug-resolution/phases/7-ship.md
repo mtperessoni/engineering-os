@@ -6,6 +6,19 @@
 
 Show the owner everything needed to decide what leaves the machine, one item per repository and action, each body rendered in full. The shared rules for outward items are [outward-and-safety](../../_shared/outward-and-safety.md); this page holds what the bug playbook adds.
 
+## How it runs
+
+```flow
+start: G4 passed
+step: Re-read the ticket
+  changed -> owner: Reopen the go-ahead
+step: Render every body | PR per repository, ticket comment; render check
+owner: Ship sheet | G5: manual checks, push, PR, comment | answered
+  manual check fails -> loop: Back to the fix | nothing below runs
+step: Act on each A or B | push, then PR, then ticket comment; read each back
+end: Finish
+```
+
 ## Rules
 
 | ID | Rule | Why | Implemented in |
