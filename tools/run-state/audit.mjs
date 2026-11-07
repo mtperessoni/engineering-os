@@ -8,7 +8,7 @@
 // `artifact` line: its file exists with the recorded sha256, so a missing or changed artifact is a validate problem;
 // a `local: true` binary absent on this machine is a note instead).
 // Problems (exit 1): a folder outside the contract, validate errors, an unreadable run, and in a closed run a process
-// with no `stopped` line ([R-OPS-01]). Notes (listed, not counted): gates whose last result is fail, the running
+// with no `stopped` line ([R-OPS-01]) or, for a `layout: 2` run, a missing core file (plan 012, RUN-ART-02). Notes (listed, not counted): gates whose last result is fail, the running
 // processes of an open run, and local artifacts absent on this machine. Also listed: open runs and side effects.
 // A run found outside its subject's runs/ folder (directly under the project, or directly in the subject folder) is
 // audited as one run with that problem and never walked into; a subject's logs/ folder is not a run.
@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from '../lib/yaml-subset.mjs';
 import { validateRun, CLOSED, STATUS } from './ledger.mjs';
+import { isLayout, missingCore } from './layout.mjs';
 
 const NAME = /^(.+)-(r[1-9]\d*)$/;
 const EVAL_PROJECT = 'fixture'; // graders name <Vault>/projects/fixture/tickets/ for evaluation runs
@@ -85,6 +86,11 @@ function audit(dir, rel) {
   const status = s.status ?? null;
   const open = STATUS.includes(status) && !CLOSED.includes(status);
   const es = entries(dir);
+  // A closed layout: 2 run holds every core file (plan 012, RUN-ART-02); a pre-contract run is not held to it.
+  if (CLOSED.includes(status) && isLayout(s)) {
+    const missing = missingCore(dir);
+    if (missing.length) problems.push(`missing core files: ${missing.join(', ')} (RUN-ART-02)`);
+  }
 
   const lastGate = new Map();
   for (const e of es) if (e.kind === 'gate' && typeof e.id === 'string') lastGate.set(e.id, e.result);

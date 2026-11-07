@@ -6,7 +6,8 @@
 //                                                                  no passing gate cites a run file that does not exist
 //                                                                  or is empty, or an evidence id no evidence or gate line has;
 //                                                                  every artifact file exists with its recorded sha256
-//                                                                  (a `local: true` binary may be absent on this machine)
+//                                                                  (a `local: true` binary may be absent on this machine);
+//                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
 // `append <run> artifact` refuses a path outside the run, a missing file or a sha256 that does not match the bytes.
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
@@ -14,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
+import { CITABLE_DIRS, CITABLE_FILES, layoutErrors } from './layout.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -147,9 +149,10 @@ function evidenceKindErrors(entry) {
 // Gate honesty (plan 002-v0.3 §3): a passing gate never cites a run file that is not there. A token of the gate's
 // evidence names a run file when it starts with <run>/, when its first segment is a run folder, or when it is the bare
 // name of a known run artifact; never by extension alone. Tokens with a colon (URLs, absolute paths, <repo>:<path>),
-// globs and paths leaving the run are not run files. Only the newest line of each gate id is judged.
-const RUN_DIRS = ['evidence', 'verification', 'ship', 'review', 'repro', 'diagnosis', 'subagents'];
-const RUN_FILES = ['report.md', 'plan.md', 'intake.md', 'review-sheet.md', 'feedback-sheet.md', 'replies.md', 'handoff-sheet.md', 'state.yaml', 'ledger.jsonl', 'context-map.md', 'impact-map.md', 'acceptance.md', 'hypotheses.md', 'design-inventory.md', 'approved-files.txt', 'learning-inbox.md'];
+// globs and paths leaving the run are not run files. Only the newest line of each gate id is judged. The names are the
+// layout's (layout.mjs, plan 012), never a list of this file.
+const RUN_DIRS = CITABLE_DIRS;
+const RUN_FILES = CITABLE_FILES;
 
 // A file named only to say it is absent ("no X", "without X", "X: none", "X absent", "X missing", "absent: X") is prose, not a
 // citation (plan 004 §7 item 3). The negation must touch the token, inside its clause (split on , and ;).
@@ -372,6 +375,7 @@ export function validateRun(run) {
   const ledger = readLedger(run);
   errs.push(...ledger.errors);
   errs.push(...gateHonestyErrors(run, ledger.entries));
+  errs.push(...layoutErrors(run, state, ledger.entries)); // a layout: 2 run only (plan 012, RUN-ART-01/04/05)
   // A pinned file deleted or changed after its artifact line (plan 005 D7); only the newest line of each path counts.
   const pinned = new Map();
   for (const e of ledger.entries) if (e.kind === 'artifact' && typeof e.path === 'string') pinned.set(e.path, e);
