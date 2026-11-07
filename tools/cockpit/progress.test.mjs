@@ -159,7 +159,8 @@ test('done is done: an ok note and an idle session that only reports is finished
   const report = ses({ live: true, status: 'idle', status_since: iso(5), started: iso(200), last: iso(5), ask: { kind: 'report', questions: [], options: [], summary: 'Run encerrada.' } });
   const st = taskState({ runs: [], notes: [{ ts: iso(8), result: 'ok' }], sessions: [report], now: NOW });
   assert.deepEqual([st.outcome.value, st.activity.value, st.column], ['done', 'idle', 'finished']);
-  // The owner wrote after the note and the session replied with a report, no new note (plan 010): still done.
+  // The owner wrote after the note and the session replied with a report, no new note (plan 010): the task's outcome
+  // does not read owner_last (only the session's closed light, closingOf, does), so the task stays done.
   const after = taskState({ runs: [], notes: [{ ts: iso(30), result: 'ok' }], sessions: [{ ...report, owner_last: iso(10) }], now: NOW });
   assert.equal(after.column, 'finished');
   // A partial slice stops for the owner's yes on the next one (R-DEL-02): that waits.

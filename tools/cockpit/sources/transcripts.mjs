@@ -127,7 +127,7 @@ export function usageOf(lines, now) {
             if (t) tracker[key] = t;
           }
         }
-        else if (now && c?.type === 'text' && r.type === 'assistant' && typeof c.text === 'string' && c.text.trim()) lastText = c.text.slice(0, 6000);
+        else if (now && c?.type === 'text' && r.type === 'assistant' && typeof c.text === 'string' && c.text.trim()) lastText = c.text.length > 6000 ? `${c.text.slice(0, 3000)}\n…\n${c.text.slice(-3000)}` : c.text; // its head and its closing question
       }
     }
     const u = m.usage;
@@ -181,13 +181,21 @@ export function askOf(text, asking = []) {
   const raw = String(text ?? '').replace(/\*\*|__|`/g, '').trim();
   if (!raw && !asking.length) return null;
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const options = lines.filter((l) => /^\d+[.)]\s+\S/.test(l)).slice(0, 8).map((l) => (l.length > 200 ? `${l.slice(0, 199)}…` : l));
-  const prose = lines.filter((l) => !/^\d+[.)]\s+\S/.test(l) && !/^#+\s/.test(l) && !/^[-|]/.test(l)).join(' ');
+  const numbered = (l) => /^\d+[.)]\s+\S/.test(l);
+  const options = lines.filter(numbered).slice(0, 8).map((l) => (l.length > 200 ? `${l.slice(0, 199)}…` : l));
+  const prose = lines.filter((l) => !numbered(l) && !/^#+\s/.test(l) && !/^[-|]/.test(l)).join(' ');
   const sentences = prose.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
   const cut = (x) => (x.length > 220 ? `${x.slice(0, 219)}…` : x);
-  const questions = asking.length ? asking.map(cut) : sentences.filter((x) => x.endsWith('?')).slice(-3).map(cut);
+  const bullets = lines.filter((l) => /^-\s/.test(l) && l.endsWith('?')).map((l) => l.replace(/^-\s+/, ''));
+  const questions = asking.length ? asking.map(cut) : [...sentences.filter((x) => x.endsWith('?')), ...bullets].slice(-3).map(cut);
   const summary = raw ? cut(sentences[0] ?? lines[0] ?? '') || null : null;
-  const kind = asking.length ? 'question' : options.length ? 'decision' : questions.length ? 'question' : 'report';
+  // A numbered list is a decision when it asks, ends the message, or the prose after it requests an answer; a hand-back
+  // that lists its "Done when" items and ends in prose asks nothing (review 1 of bbb5ab8).
+  const lastOption = lines.findLastIndex(numbered);
+  const after = lastOption < 0 ? '' : lines.slice(lastOption + 1).join(' ');
+  const requests = /\b(reply|respond|answer|confirm|approve|choose|pick|tell me|responda|confirme|aprove|escolha|diga|decida)\b/i.test(after);
+  const decides = options.length && (questions.length || lastOption === lines.length - 1 || requests);
+  const kind = asking.length ? 'question' : decides ? 'decision' : questions.length ? 'question' : 'report';
   return { kind, questions, options, summary };
 }
 
