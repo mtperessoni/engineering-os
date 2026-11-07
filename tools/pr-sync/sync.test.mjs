@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hostOf, ciOf, prRecord, subjectFor, syncVault, REMOTE_FILE } from './sync.mjs';
+import { hostOf, ciOf, prRecord, subjectFor, syncVault, due, markRun, REMOTE_FILE } from './sync.mjs';
 
 const T = { timeout: 10000 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-sync-'));
@@ -159,4 +159,16 @@ test('syncVault: --project limits the sync to one project', T, () => {
   const r2 = syncVault({ vault: v, run: only.run, now: new Date(), project: 'nope' });
   assert.equal(only.calls.length, 0);
   assert.deepEqual(r2.written, []);
+});
+
+test('every: due without a mark or with a bad one, not due inside the interval, due after it; the mark is per Vault', T, () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: [] } });
+  const t0 = new Date('2026-11-07T12:00:00Z');
+  const at = (min) => new Date(t0.getTime() + min * 60000);
+  assert.equal(due({ vault: v, now: t0, everyMin: 15 }), true, 'never ran');
+  markRun(v, t0);
+  assert.equal(due({ vault: v, now: at(10), everyMin: 15 }), false);
+  assert.equal(due({ vault: v, now: at(16), everyMin: 15 }), true);
+  fs.writeFileSync(path.join(v, 'local', 'pr-sync-last.json'), 'not json');
+  assert.equal(due({ vault: v, now: at(1), everyMin: 15 }), true, 'a bad mark never blocks the sync');
 });

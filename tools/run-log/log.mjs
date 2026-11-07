@@ -29,6 +29,7 @@ import { locateVault } from '../lib/locate.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
+const PR_SYNC = path.join(CORE, 'tools', 'pr-sync', 'sync.mjs');
 const CMD_MAX = 120;
 const TEXT_MAX = 300;
 const DEFAULT_BRANCHES = new Set(['main', 'master', 'develop', 'dev', 'trunk', 'HEAD']);
@@ -637,7 +638,7 @@ function logError(vault, msg) {
 }
 
 /** The harness hook. Never throws, never writes to stdout; failures go to the error log. Returns the exit code (0). */
-export function runHook(input, { vault, write = () => {}, inline = false } = {}) {
+export function runHook(input, { vault, write = () => {}, inline = false, spawnFn = spawn } = {}) {
   void write; // the hook prints nothing: SessionStart output would enter the model's context
   try {
     const ev = JSON.parse(input);
@@ -649,8 +650,11 @@ export function runHook(input, { vault, write = () => {}, inline = false } = {})
     } else if (ev.hook_event_name === 'SessionStart') {
       if (inline) catchup({ vault, skip: ev.session_id });
       else {
-        const args = [SELF, 'catchup', ...(ev.session_id ? ['--skip', ev.session_id] : [])];
-        spawn(process.execPath, args, { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, EOS_VAULT: vault } }).unref();
+        // Detached, hidden (R-OPS-03) and silent: the catch-up of finished sessions, and the tasks' PRs from the code
+        // host (tools/pr-sync, plan 015), the latter at most once per 15 minutes.
+        const opts = { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, EOS_VAULT: vault } };
+        spawnFn(process.execPath, [SELF, 'catchup', ...(ev.session_id ? ['--skip', ev.session_id] : [])], opts).unref();
+        spawnFn(process.execPath, [PR_SYNC, '--every', '15'], opts).unref();
       }
     }
   } catch (e) { logError(vault, `hook: ${e.message}`); }
