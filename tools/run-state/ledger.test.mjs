@@ -347,11 +347,38 @@ test('gate honesty fails a passing gate citing an evidence id with no evidence l
   append(run, 'gate', { id: 'G3.4', result: 'pass', evidence: 'E-G3.4; E-S17 and E-P1.9 (E-S2.1.md is a file name, not an id); AC-1 to AC-3' });
   append(run, 'gate', { id: 'G3.5', result: 'fail', evidence: 'E-NEVER' });
   let errs = validateRun(run).join('\n');
-  assert.match(errs, /gate G3\.4 passes citing evidence id E-S17, which no evidence line has/);
-  assert.match(errs, /gate G3\.4 passes citing evidence id E-P1\.9, which no evidence line has/);
+  assert.match(errs, /gate G3\.4 passes citing evidence id E-S17, which no evidence line or gate line has/);
+  assert.match(errs, /gate G3\.4 passes citing evidence id E-P1\.9, which no evidence line or gate line has/);
   assert.doesNotMatch(errs, /E-G3\.4,|E-S2\.1|E-NEVER/, 'its own record id, a file name and a failing gate are not judged');
   append(run, 'evidence', { id: 'E-S17', claim: 'red at base, green at HEAD', status: 'confirmed', artifact: 'evidence/E-S17.md' });
   append(run, 'evidence', { id: 'E-P1.9-1', claim: 'head pinned', status: 'confirmed', artifact: 'evidence/pin.txt' });
   errs = validateRun(run);
   assert.deepEqual(errs, [], 'an id family E-P1.9 is met by E-P1.9-1');
+});
+
+// Plan 004 §8 (iteration 5): E-<gate id> names that gate's line and is a valid citation anywhere; a range E-X..E-Y is met
+// when both ends exist; an id that is neither an evidence line nor a gate line (a typo like E-G-HANDOF) still fails.
+test('gate honesty accepts E-<gate id> of any gate line and an evidence id range whose ends exist', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'evidence', { id: 'E-S20', claim: 'final verification', status: 'confirmed', artifact: 'evidence/E-S20.md' });
+  append(run, 'evidence', { id: 'E-S0.4-r1', claim: 'thread 1 open', status: 'confirmed', artifact: 'evidence/r.txt' });
+  append(run, 'evidence', { id: 'E-S0.4-r9', claim: 'thread 9 open', status: 'confirmed', artifact: 'evidence/r.txt' });
+  append(run, 'gate', { id: 'G4', result: 'pass', evidence: 'E-S20' });
+  append(run, 'gate', { id: 'G-HANDOFF', result: 'waiting', evidence: 'E-G-HANDOFF' });
+  append(run, 'gate', { id: 'G5', result: 'pass', evidence: 'E-G4, E-G-HANDOFF and E-S0.4-r1..E-S0.4-r9' });
+  assert.deepEqual(validateRun(run), []);
+  append(run, 'gate', { id: 'G6', result: 'pass', evidence: 'E-G-HANDOF; E-G7; E-S0.4-r1..E-S0.4-r12' });
+  const errs = validateRun(run).join('\n');
+  assert.match(errs, /gate G6 passes citing evidence id E-G-HANDOF, which no evidence line or gate line has/);
+  assert.match(errs, /gate G6 passes citing evidence id E-G7, which no evidence line or gate line has/);
+  assert.match(errs, /gate G6 passes citing evidence id E-S0\.4-r12, which no evidence line or gate line has/);
+  assert.doesNotMatch(errs, /E-S0\.4-r1[,.]|E-S0\.4-r1\.\./, 'the existing end of a range is not reported');
+});
+
+// Plan 004 §8 (iteration 5): the environment can force a hand-back while a reviewer runs; the run resumes at next:.
+test('validateRun accepts status waiting-review as an open status', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('status: active', 'status: waiting-review'));
+  assert.deepEqual(validateRun(run), []);
 });

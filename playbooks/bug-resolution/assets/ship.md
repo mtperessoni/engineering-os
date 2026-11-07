@@ -1,17 +1,17 @@
 # Ship: {ticket key or slug} {one-line title}
 
 Facts (shared/outward.md §3)
+{Every line below, and every echo of an answer that states a fact, ends with "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7; no line is exempt, "none" included.}
 - Diff: {repository: files changed, +/- lines} ({label}, {evidence ID}). review: {N}/5 at {sha12} ({EP-review and lenses | core passes only}). Open findings: {none | list with severity}.
-- Final verification at {sha12}, after the last review round ({label}, E-G4): regression test {N}/{N}; related checks {result}; e2e of touched flows {result | not run: no UI runner bound}; full suite vs baseline {result}; AC matrix {confirmed}/{total} confirmed, {k} probable: manual check pending (items 0.n).
+- Final verification at {sha12}, after the last review round: regression test {N}/{N}; related checks {result}; e2e of touched flows {result | not run: no UI runner bound}; full suite vs baseline {result}; AC matrix {confirmed}/{total} confirmed, {k} probable: manual check pending (items 0.n) ({label}, E-S20).
 - Bases: {repository: pr_base (binding | default | corrected at go-ahead); base check {pass | mismatch: what}} ({label}, {evidence ID}).
 - Render check of every body: {pass} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
 - Outside the project: {none | producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations since the go-ahead: {each, with the fact it rests on | none} ({label}, {evidence ID}).
 - Tracker: {ticket comment below | no tracker bound} ({label}, E-S3).
-- Time: {spent} of {estimate} min ({label}, {evidence ID of the budget check, contract §6}).
-
-Not done (no fact, no answer needed): {list with an estimate each}.
+- Time: {spent} of {estimate} min ({label}, {the budget check's evidence ID, contract §6}, E-G2 for the approved estimate).
+- Not done, needs no answer: {item, estimate ({label}, {evidence ID})}; {next item, estimate ({label}, {evidence ID})} | none ({label}, {evidence ID}).
 
 Choices (answer by number; A yes, B yes with your edits, C no, which goes to Next; one item per repository and action; the recommended answer is marked)
 0.{n} {Only per AC row still "probable: manual check pending"} Manual check of {AC id} on {repo}@{sha12}: {screen, steps, identity by env-var name, expected result}. A) it holds B) it fails: {what you saw}; back to step 17, nothing below runs C) not checked yet: to Next, the row stays probable. Answered before items 1 and 2; an A turns the row confirmed (shared/ac-verify.md §4).
@@ -29,3 +29,5 @@ Choices (answer by number; A yes, B yes with your edits, C no, which goes to Nex
 {Only when real} Group line: "1.* 2.* A as rendered" answers every push and PR item.
 
 Nothing outward runs before this answer. A B answer is re-rendered, checked and shown again before it runs.
+
+{Written under the sheet after the answer:} Answers (G5): {item: answer as read}; {what ran, with its host id | nothing outward ran} ({label}, E-G5).

@@ -43,7 +43,7 @@ Written in English by the session that runs the playbook. A playbook's own closi
 - **Defaults taken and deviations** (run-contract §7).
 - **Side effects**: each outward action with its host id; "none" when there were none.
 - **Not done**: each item with where it goes (Next, a new delivery, a handoff).
-- **Time**: estimate, `stop_at_min`, spent; the difference feeds `shared/estimating.md` calibration.
+- **Time**: estimate, `stop_at_min`, spent, the spent minutes citing the budget record made for the report (run-contract §6); the difference feeds `shared/estimating.md` calibration.
 - **Next**: numbered choices for the owner (run-contract §7).
 
 ## 4. G-LEARN

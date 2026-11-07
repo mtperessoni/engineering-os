@@ -26,17 +26,17 @@ review: {N}/5 at {sha12}; open findings by severity. Final verification at {sha1
 
 | Item | What | Evidence | Met |
 |---|---|---|---|
-| DOD-1 | A reproduction test was written before any diagnosis and ran red at the base for the reported reason; or it is recorded not run / not reproduced with the reason and the owner's answer on the reproduction sheet | E-G1 (evidence/G1.md); E-G-REPRO when G1 failed | |
+| DOD-1 | A reproduction test was written before any diagnosis and ran red at the base for the reported reason; or it is recorded not run / not reproduced with the reason and the owner's answer on the reproduction sheet | E-G1; E-G-REPRO when G1 failed | |
 | DOD-2 | Root cause and attribution stated, each labelled, and approved at G2 or G-HANDOFF | E-S13, E-S14, E-G2 or E-G-HANDOFF | |
 | DOD-3 | The reproduction, promoted to a tracked regression test, fails at the base for the reported reason and passes after the fix | E-S17 | |
 | DOD-4 | Review has no open Critical or High, and it read the HEAD that final verification checked | review lines, E-G4 | |
-| DOD-5 | Final verification at that HEAD: regression N of N, related checks, e2e of touched flows, full-suite failures all in the baseline | E-G4 (evidence/final.md) | |
-| DOD-6 | AC matrix 100 % confirmed at HEAD, counted apart: {n} by checks, {k} by the owner's manual check (G5 answer lines); a row still probable: manual check pending is counted on its own ({j}, in Next) and leaves this item not met | E-G4 (verification/ac-matrix.md), G5 answer lines | |
+| DOD-5 | Final verification at that HEAD: regression N of N, related checks, e2e of touched flows, full-suite failures all in the baseline | E-S20, E-G4 | |
+| DOD-6 | AC matrix 100 % confirmed at HEAD, counted apart: {n} by checks, {k} by the owner's manual check (G5 answer lines); a row still probable: manual check pending is counted on its own ({j}, in Next) and leaves this item not met | E-S20, E-G4, E-G5 | |
 | DOD-7 | Each PR opened after G5 on its repository's `pr_base`, or listed in Next | E-G5, side_effect lines | |
 | DOD-8 | Ticket comment posted after G5, or listed in Next | E-G5, side_effect lines | |
 | DOD-9 | Every out-of-scope finding listed with an estimate | Other findings, X-SCOPE lines | |
 | DOD-10 | No commit and no tracked-file change in any repository before G2 | E-S5 and its recheck at Finish | |
-| DOD-11 | This report carries the problem, expected vs actual, affected components and risks | report.md | |
+| DOD-11 | This report carries the problem, expected vs actual, affected components and risks, every fact line labelled (the label count of contract §7) | report.md | |
 | H-1 to H-5 | Run hygiene (shared/dod.md §2) | E-G-DOD-H1 ... | |
 
 A run that ends at the reproduction sheet, the handoff sheet or with go-ahead item 1 C has no fix: DOD-3 to DOD-8 are "not applicable: no fix in this run", citing the gate that ended the fix path (E-G-REPRO, E-G-HANDOFF or E-G2).
@@ -51,10 +51,10 @@ A run that ends at the reproduction sheet, the handoff sheet or with go-ahead it
 {Each outward action: answer, host id, read-back result; or "none"} ({label}, {evidence ID}).
 
 ## Not done
-{Each item with an estimate and where it goes: Next, a new delivery, a handoff; X-DEP items; checks not run.}
+{Each item with an estimate and where it goes: Next, a new delivery, a handoff; X-DEP items; checks not run; each ({label}, {evidence ID}) | none ({label}, {evidence ID})}
 
 ## Time
-{Estimate, stop_at_min, spent; the reason when more than 50 % off.}
+{Estimate (E-S6, or the approved one of E-G2), stop_at_min, spent as the last budget evidence line states it; the reason when more than 50 % off} ({label}, {budget evidence ID}).
 
 ## Next
 1. {choice: what it does; recommended, because ...}

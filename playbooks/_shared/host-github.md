@@ -4,7 +4,7 @@ Read when: `pr_host` is `github` and the run is about to make its first PR-host 
 
 It holds host facts only; owner, repository, base branch and route come from the project (`repos.<key>.remote`, the bindings, EP-pr). In the installed skill this file is `shared/host-github.md`; in Core it is `$EOS_CORE/playbooks/_shared/host-github.md`.
 
-A line marked **(verify on the first field run)** follows the gh manual and GitHub's public API reference but no run of a playbook has proven it on this machine yet. On its first use, record the exit code, the HTTP status when gh prints one and the response keys as evidence, and report the result as playbook feedback (G-LEARN) so the mark can be removed. Every call below carries the mark until then.
+A line marked **(verify on the first field run)** follows the gh manual and GitHub's public API reference but no run of a playbook has proven it on this machine yet. On its first use, record the exit code, the HTTP status when gh prints one and the response keys as evidence, and report the result as playbook feedback (G-LEARN) so the mark can be removed. Field runs proved the GraphQL connection reads sent with `gh api graphql --paginate --slurp -F query=@<file>` and their variables as `-F` (the thread-state query of §3, paged by `$endCursor`); they carry no mark. Every other call below carries the mark until proven, and every write keeps it.
 
 ## 1. Values
 

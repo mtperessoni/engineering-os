@@ -7,7 +7,7 @@ The project is fictional: a small storefront. Its web repository has the key `we
 After refutation, two findings stand: one is new, and one High is already raised in an open thread. One candidate was dropped.
 
 What makes it good:
-- **Labels.** Every fact line ends with its label and evidence ID, the Defaults, Outside the project, Stated condition and Run versus read lines included, and each criterion cites the line or record that shows it.
+- **Labels.** Every fact line ends with its label and evidence ID, the Run line, the Defaults, Outside the project, Verdict proposal, Stated condition and Run versus read lines included, each finding after its Suggest text, and each criterion cites the line or record that shows it.
 - **Open threads.** The High an open thread already raises is counted for the verdict and cited, not drafted again.
 - **Base drift.** Plain drift is a fact plus an update choice, not a finding.
 - **Findings.** Each finding has a failure path a teammate can reproduce.
@@ -20,7 +20,9 @@ A merged PR would differ in four places: `Route: post-merge`, no verdict body, i
 
 # Review: web#41 Apply coupon codes at checkout
 
-Run: 2026-11-06-pr-review-pr-web-41-r1. review: 1/5. Route: first. Written in English; the owner gets a short summary in the owner's language.
+Run: 2026-11-06-pr-review-pr-web-41-r1. review: 1/5. Route: first. (confirmed, E-P1.7)
+
+Written in English; the owner gets a short summary in the owner's language.
 
 Facts (no answer needed; every line ends with its label, contract §7)
 - PR: web, feat/SHOP-212-coupons into main, state open, merge base 4b7d10e9c2aa, head 9c41e07ab2d3. Head moved since the previous round: first round. Head compared with the newest existing review: unchanged. (confirmed, E-P1.9)
@@ -46,16 +48,16 @@ Facts (no answer needed; every line ends with its label, contract §7)
   - The `review` binding names no lens file, so the review ran the core passes only (confirmed, E-S0.3).
   - The host returned 403 for the user read, so your review state is taken as none (confirmed, E-P1.8).
 - Findings: Critical 0, High 2, Medium 0, Low 0; adjacent 0 (security 0); dropped after refutation 1 (by the fresh refuter 1). (confirmed, E-P3.18-counts)
-- Verdict proposal: request changes, because F1 breaks AC-3 and F2 (open thread 88130) lets a total drop below cost. It is advice and posts nothing.
+- Verdict proposal: request changes, because F1 breaks AC-3 and F2 (open thread 88130) lets a total drop below cost. It is advice and posts nothing. (confirmed, E-P3.18-counts)
 - Stated condition: "approve if it's fine". It does not hold, because F1 and F2 stand. It pre-fills the choices below; it does not answer them. (confirmed, E-P3.18-counts)
 - Render check: pass. (confirmed, E-G3.1-render)
 - Tracker: nothing the ticket needs, so no ticket comment is drafted. (confirmed, E-P1.12)
-- Time: estimate 21 min, stop at 33, spent 16 at this sheet. (confirmed, E-P3.18-time)
+- Time: estimate 21 min, stop at 33, spent 16 at this sheet. (confirmed, E-S0.6-estimate, E-P3.18-time)
 - Not done: nothing is posted until you answer; the re-review after the author's push goes to item 6. (confirmed, E-P3.18-counts)
 
 Findings (ranked; full records are the ledger's evidence lines)
-- F1 High probable by fresh `src/cart/coupons.ts:48`: a re-submitted coupon is applied a second time to the same cart. Failure path: tap Apply twice before the first response returns -> two discount lines, total below cost. Suggest: return early when the cart already holds this code, and add a test that applies the same code twice.
-- F2 High confirmed by self `src/cart/total.ts:22`, raised in open thread 88130: cited, not drafted: a negative unit price passes validation. Failure path: an item priced -5 -> the total is lowered by the line instead of rejected (test ran, F2). Suggest: as the thread asks.
+- F1 High by fresh `src/cart/coupons.ts:48`: a re-submitted coupon is applied a second time to the same cart. Failure path: tap Apply twice before the first response returns -> two discount lines, total below cost. Suggest: return early when the cart already holds this code, and add a test that applies the same code twice. (probable, F1)
+- F2 High by self `src/cart/total.ts:22`, raised in open thread 88130: cited, not drafted: a negative unit price passes validation. Failure path: an item priced -5 -> the total is lowered by the line instead of rejected (the test ran). Suggest: as the thread asks. (confirmed, F2)
 
 Adjacent observations (unchanged lines or earlier heads, never blocking; at most 3, plus every security observation)
 - none
@@ -88,4 +90,4 @@ Answer like "1.* A 2A 3A 5A 6.1". A B re-renders that body, shows it again and w
 
 ---
 
-The summary to the owner, in the owner's language (here Portuguese), with each fact labelled and the sheet's own counts: "PR 41 do web: 2 High, cupom aplicado duas vezes num toque duplo e preço negativo, já na thread 88130 (confirmed, E-P3.18-counts). Proponho request changes; sua condição 'aprova se estiver ok' não se cumpre. Nada foi postado (confirmed, E-G3.1). Responda: 1.* A 2A 3A 5A 6.1 (recomendado)."
+The summary to the owner goes in the owner's language; it is shown here in English. Each fact is labelled, the counts are the sheet's own, the Defaults line is repeated, and the item numbers are the sheet's own: "PR 41 of web: 2 High, a coupon applied twice on a double tap and a negative price, already in thread 88130 (confirmed, E-P3.18-counts). I propose request changes; your condition 'approve if it's fine' does not hold (confirmed, E-P3.18-counts). Defaults: core passes only, no lens file (confirmed, E-S0.3); your review state taken as none, the host returned 403 (confirmed, E-P1.8). Nothing was posted (confirmed, E-G3.1). Answer: 1.* A 2A 3A 5A 6.1 (recommended)."

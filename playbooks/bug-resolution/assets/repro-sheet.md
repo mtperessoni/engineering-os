@@ -1,6 +1,7 @@
 # Reproduction: {ticket key or slug} {one-line title}
 
 Facts (no answer needed)
+{Every line below, "none" included, ends with "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7.}
 - Status: {not run | not reproduced}, evidence/G1.md ({label}, E-G1).
 - Test written: evidence/repro/{file}, {method}, for {the expected behaviour it asserts}; command as bound: {command} ({label}, E-S9).
 - Methods tried, in order: {e2e: ran green | not run: why} · {forced API failure: ...} · {scripted call: ...} ({label}, E-G1).
@@ -10,7 +11,8 @@ Facts (no answer needed)
 - Context map: {the symptom's path in one line}, context-map.md ({label}, E-S7).
 - Outside the project: {none: {why} | producer or dependency: what the run needs from it, owner {team}, meanwhile {what the run does}; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations, other than the inputs above: {each, with the fact it rests on ({label}, {evidence ID}) | none ({label}, E-S3)}.
-- No tracked file changed and nothing was posted: main checkouts as in evidence/E-S5.md, rechecked for this sheet; the test is untracked in the detached tree ({label}, E-S5, recheck E-S5-{n}).
+- No tracked file changed and nothing was posted: main checkouts as in evidence/E-S5.md, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).
+- Worktrees: the test and its output are in evidence/repro/, and the detached trees this run made are removed while the run waits ({label}, E-S11-1).
 
 Choices (answer by number; the recommended answer is marked)
 1. Reproduction: A) unblock: {what is needed: the environment back, a login by env-var name, test data, a flag state}; the run executes the written test and continues at G1 B) accept a static diagnosis: the run diagnoses from the code and the ticket, every cause labelled probable until the fix's regression test fails as predicted C) stop: the run closes as partial with the written test under Next. Recommended: {letter}, because {one clause}.

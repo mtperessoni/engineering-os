@@ -12,10 +12,10 @@ Run: 2026-03-02-doc-audit-docs-plating-r1. Written in English; the owner gets a 
 
 Every line ends with its label (contract §7).
 
-- Scope: `docs/`, `skills/plating/` (9 documents). Out of scope: `docs/archive/` (not named). (confirmed, E-S0)
-- Mechanical pass: 9 files, 4 error, 6 warn, 1 info; term check ran (tracked files only); working-tree term check over 1 changed file: no hit. (confirmed, E-P1, `evidence/p1.jsonl`)
-- Triage: 9 true, 1 false positive, 0 intended. (confirmed, E-P1)
-- Judgment pass: 5 documents read (3 with findings, 2 clean); 4 failures: 3 on items, 1 in No fix. (confirmed, E-P2, `evidence/judgment.jsonl`)
+- Scope: `docs/`, `skills/plating/` (9 documents). Out of scope: `docs/archive/` (not named) (confirmed, E-S0).
+- Mechanical pass: 9 files, 4 error, 6 warn, 1 info; term check ran, tracked files only; working-tree term check over 1 changed file: no hit (confirmed, E-P1).
+- Triage: 9 true, 1 false positive, 0 intended (confirmed, E-P1).
+- Judgment pass: 5 documents read (3 with findings, 2 clean); 4 failures: 3 on items, 1 in No fix (confirmed, E-P2).
 - Defaults taken:
   - scope `docs/` read as "the docs" without the archive, because the owner named no subfolder (confirmed, E-S0);
   - the S0 load cap left at 400 lines, because no line in the request changes it (confirmed, E-S0).
@@ -40,7 +40,7 @@ Answer each item by its number and a letter: A fix as proposed · B fix with you
 
 - Findings: J-01 at docs/release.md:14, element 7 missing: step 4 says "run the smoke test, then tag" and nothing says what happens when it fails (confirmed, E-P2).
 - Why it matters: an agent following it tags a broken build, because the only written branch is the passing one.
-- Proposed fix: add to step 4: "On a failure, do not tag; open a defect with the smoke output and stop the release."
+- Proposed fix: add to step 4: "On a failure, do not tag; follow step 7." Step 7 at docs/release.md:27 is the path the document already gives for a failed build ("stop the release and open a defect"), so the fix invents nothing; had no document named a path, this would be a No-fix row for the owner.
 - Touches: docs/release.md. Estimate: 3 min.
 - Class: plain edit.
 
@@ -84,10 +84,12 @@ Answer each item by its number and a letter: A fix as proposed · B fix with you
 
 ## Not checked
 
-`docs/archive/` (out of scope). The term check covers tracked files only; `docs/release-notes-draft.md` is untracked and was checked by reading.
+- `docs/archive/`: not run: out of scope (confirmed, E-S0).
+- The term check covers tracked files only; `docs/release-notes-draft.md` is untracked and was checked by the working-tree term check and by reading (confirmed, E-P1).
 
 ## Choices
 
 1. Answer the items (for example "1A 2A 3A 4C 5D"); I fix only those, then rerun the checker. Recommended: 1A, 2A and 3A, since they change what a release run does; 4 and 5 are housekeeping.
 2. Fix every High item as proposed (1 and 2) and leave the rest open.
 3. Stop here: the sheet and the report stay in the run folder, nothing changes.
+4. Commit, for the fixes of choice 1 or 2: A) one commit per item, message in a file B) leave them uncommitted in the working tree (default when unanswered).

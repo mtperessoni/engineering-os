@@ -25,7 +25,7 @@ One object per thread:
 - `resolvable`: false for the kinds the host procedure says cannot be resolved.
 - `path` and `line` (and `side` on GitHub), at the head the comment saw.
 - `bot` and `bot_by`, set by contract §4a: from the account type the host procedure reads, or from the comment's own text when it calls itself an automated or AI review.
-- `status_post`: true for an automated comment that makes no claim about the code (`references/triage.md`, Automated reviewers).
+- `status_post`: written as `"pending"` at capture for every automated thread (`false` for a person's); triage (S1.1) sets it to true for an automated comment that makes no claim about the code, else false (`references/triage.md`, Automated reviewers), and records the change with its own `evidence` line, so the capture line never describes a file that changed after it.
 - `created`, `resolved` (from the resolution read above) and `outdated`.
 - `text`: the first comment, redacted.
 - `replies`: a list of `{id, created, bot, bot_by, text}`, in date order, redacted.

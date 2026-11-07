@@ -19,6 +19,6 @@ Read when: you propose the first fix on a findings sheet (step 9). The smallest 
 | `stale-enforced` | Mark the item *candidate* and name the slice that builds the check, or name the check that runs today | Building the tool inside the audit |
 | `load-line`, `doc-size` | Add the load line; move a large section into its own file linked from an index row | Cutting content a step reads |
 | `index-orphan` | Add the index row; when nothing needs the file, archive it | Linking it from an unrelated page |
-| J-01, J-10 | Add the missing element as one line at the step that lacks it (often the "owner says no" branch) | Rewriting the procedure |
+| J-01, J-10 | Add the missing element as one line at the step that lacks it (often the "owner says no" branch), worded only from what a document of the scope already names (cite its `file:line`); when no document names it, a No-fix row for the owner | Rewriting the procedure; inventing a failure path, owner or policy |
 | J-03, J-04 | Delete the block; keep a one-line status note when a reader needs the date | Moving the narration to another document |
 | J-05, J-11 | Propose the move or merge as its own item with the target file; the move itself is a separate delivery when it touches more than a few files | Moving content and editing it in one step |

@@ -187,6 +187,8 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     const desc = descriptionOf(text);
     assert.ok(desc.length <= 1024, `${name}: description is ${desc.length} characters, over the skill spec limit of 1024`);
     assert.match(desc, /Do not use when/, `${name}: description keeps "Do not use when"`);
+    // The Agent Skills spec forbids XML-like tags in the description (plan 004 §8 item 1): placeholders are written in words.
+    assert.doesNotMatch(desc, /<[^<>\s][^<>]*>/, `${name}: description has an XML-like tag; write the placeholder in words`);
     assert.match(text, /eos-kind: "playbook"/, `${name}: eos-kind`);
     assert.ok(text.split('\n').length <= 300, `${name}: at most 300 lines`);
     assert.ok(!/\b(Bash|PowerShell|Grep|Glob)\b|\bRead\(|\bEdit\(|mcp__/.test(text.split(/^---\s*$/m).slice(2).join('---')), `${name}: no product tool names in the body`);
