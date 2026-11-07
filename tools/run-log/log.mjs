@@ -1,0 +1,507 @@
+#!/usr/bin/env node
+// run-log: one compact JSON digest per agent session, filed by work unit (plan 007). Node >= 24, no dependencies.
+// The harness already writes every session to ~/.claude/projects/<cwd>/<session>.jsonl; this tool distils that
+// transcript (and its subagents' transcripts) instead of asking the model to log. No prompt text and no command
+// output is stored; commands are redacted and truncated.
+//   node log.mjs digest <transcript.jsonl> [--source manual]   digest one session, print the file written
+//   node log.mjs backfill [--days 3650] [--limit N] [--projects-dir <dir>]   digest every changed transcript
+//   node log.mjs catchup [--skip <session id>] [--days 7]        same, silent, bounded (run by the SessionStart hook)
+//   node log.mjs hook                                            harness hook: reads the event JSON on stdin; never
+//                                                                prints, never fails (SessionEnd digests, SessionStart
+//                                                                starts a detached catch-up)
+//   node log.mjs note --result ok|partial|fail [--subject S] [--project P] [--cwd D] [--left ..] [--wrong ..] [--lesson ..]
+// Output: <Vault>/metrics/logs/<project>/<subject>/<YYYY-MM-DD>-<session8>.json and <subject>/notes.jsonl. The Vault's
+// .gitignore denies metrics/*/*/, so the logs stay machine-local. Cursor and error log: <Vault>/local/run-log-*.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync, spawn } from 'node:child_process';
+import { scanLines, redact } from '../scan/usecases.mjs';
+import { CREDENTIAL } from '../run-state/ledger.mjs';
+import { loadProjects, resolveProject } from '../which-lite.mjs';
+import { locateVault } from '../lib/locate.mjs';
+
+const CORE = path.resolve(import.meta.dirname, '..', '..');
+const SELF = import.meta.filename;
+const CMD_MAX = 120;
+const TEXT_MAX = 300;
+const DEFAULT_BRANCHES = new Set(['main', 'master', 'develop', 'dev', 'trunk', 'HEAD']);
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
+// A call the permission layer stopped never ran: the owner said no, or it needed an approval nobody gave.
+const DENIED = /doesn't want to proceed|user rejected|permission to use .* (has been|was) denied|denied by the user|requires approval|auto mode classifier|contains simple_expansion|permission for this action was denied/i;
+const SKILL_TEXT = /^Base directory for this skill:\s*(.+)$/m;
+const RESULTS = ['ok', 'partial', 'fail'];
+const DOC_FILE = /\.(?:md|mdx|txt|rst|adoc|csv)$/i;
+const CHECKS_KEPT = 30;
+const FLAG_ORDER = ['last_check_red', 'skill_error', 'agent_error', 'agent_unfinished', 'compacted', 'interrupted', 'denied', 'no_check_after_edit', 'edits_after_last_commit'];
+
+// --- redaction -------------------------------------------------------------------------------------------------
+
+const SECRET_NAMED = /\b([\w-]*(?:token|secret|password|passwd|pwd|api[_-]?key|key))(["']?\s*[:=]\s*["']?)[^\s"',;]+/gi;
+const SECRET_RUN = /[A-Za-z0-9+/_=-]{32,}/g;
+const mixed = (s) => /[a-z]/.test(s) && /[A-Z]/.test(s) && /\d/.test(s);
+
+/** Secrets and personal data out of a short text (run contract §4a shapes, plus the scan's redaction). */
+export function redactText(s) {
+  let t = String(s ?? '');
+  for (const re of CREDENTIAL) t = t.replace(new RegExp(re.source, 'g'), '<redacted:credential>');
+  t = t.replace(SECRET_NAMED, (_, name, sep) => `${name}${sep}<redacted:secret>`);
+  t = t.replace(SECRET_RUN, (m) => (mixed(m) ? '<redacted:secret>' : m));
+  return redact(t);
+}
+const short = (s, max) => { const t = redactText(String(s ?? '').replace(/\s+/g, ' ').trim()); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
+
+// --- transcript --------------------------------------------------------------------------------------------------
+
+function segmentKind(s) {
+  if (/^(?:grep|rg|git|cat|ls|echo|sed|head|tail|find|wc)\b/.test(s)) return null;
+  if (/(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b|\bnode\s+--test\b|(?:^|[\s/])(?:jest|vitest|mocha|pytest)\b|\bplaywright\s+test\b|gates\.sh\s+(?:one|offline|test)\b/.test(s)) return 'test';
+  if (/(?:^|[\s/])eslint\b|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?lint\b|gates\.sh\s+lint/.test(s)) return 'lint';
+  if (/(?:^|[\s/])tsc\b|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:typecheck|type-check)\b/.test(s)) return 'typecheck';
+  if (/(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?build\b|\bnx\s+build\b/.test(s)) return 'build';
+  return null;
+}
+
+/** What a shell command checks, and whether its exit code is the runner's: only when the runner is the last
+ *  command (a pipe or a later command hides it). { kind, last } or null. */
+export function checkOf(cmd) {
+  const segs = String(cmd).split(/&&|\|\||;|\|/).map((s) => s.trim().replace(/^(?:rtk\s+proxy\s+|cd\s+\S+\s*$)/, '')).filter(Boolean);
+  for (let i = 0; i < segs.length; i++) {
+    const kind = segmentKind(segs[i]);
+    if (kind) return { kind, last: segs.slice(i + 1).every((s) => !s || /^cd\s/.test(s)) };
+  }
+  return null;
+}
+
+/** test | lint | typecheck | build, or null: what a shell command runs, by its runner (never by a mention). */
+export function classifyCheck(cmd) { return checkOf(cmd)?.kind ?? null; }
+
+/** A runner's verdict read from its own summary, for a command whose exit code is not the runner's; never stored. */
+function exitFromText(text, cmd) {
+  // An `exit=N` counts only when the command itself echoes the status, and then its last line-ending match.
+  if (/\$\?|\$LASTEXITCODE/.test(cmd)) {
+    const echoed = [...String(text).matchAll(/(?:^|\s)exit[=: ](-?\d+)[ \t]*$/gm)].at(-1);
+    if (echoed) return Number(echoed[1]);
+  }
+  const node = /^ℹ fail (\d+)/m.exec(text);
+  if (node) return Number(node[1]) > 0 ? 1 : 0;
+  if (/Tests?:\s+\d+ failed/.test(text)) return 1;
+  if (/Tests?:\s+\d+ passed/.test(text)) return 0;
+  return null;
+}
+
+const blocksOf = (content) => (Array.isArray(content) ? content : typeof content === 'string' ? [{ type: 'text', text: content }] : []);
+const resultText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => b.text ?? '').join('\n') : '');
+const sha8 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
+// The skill's own text: not the first line (this machine's path) and not the arguments of this call.
+const skillVersion = (text) => sha8(String(text).replace(/^[^\n]*\n/, '').replace(/\n\s*ARGUMENTS:[\s\S]*$/, '').trim());
+const isHumanTurn = (rec) => rec.type === 'user' && !rec.isMeta && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human');
+
+function extract(lines) {
+  const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, edits: 0, interrupts: 0, denials: 0, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
+  const uses = new Map();
+  let seq = 0; let lastEdit = -1; let lastAnyEdit = -1; let lastCheck = -1; let lastCommit = -1;
+  for (const line of lines) {
+    let rec; try { rec = JSON.parse(line); } catch { continue; }
+    seq++;
+    if (rec.timestamp && !Number.isNaN(Date.parse(rec.timestamp))) out.stamps.push(rec.timestamp);
+    if (!out.cwd && rec.cwd) out.cwd = rec.cwd;
+    if (rec.type === 'system' && rec.subtype === 'compact_boundary') out.compactions++;
+    const content = rec.message?.content;
+    if (rec.type === 'assistant') {
+      if (rec.message?.model) out.models.add(rec.message.model);
+      for (const b of blocksOf(content)) {
+        if (b.type !== 'tool_use') continue;
+        const inp = b.input || {};
+        const u = { name: b.name, ts: rec.timestamp };
+        uses.set(b.id, u);
+        if (b.name === 'Skill' && inp.skill) { u.skill = { name: String(inp.skill), via: 'tool', ts: rec.timestamp, result: 'unknown' }; out.skills.push(u.skill); }
+        else if ((b.name === 'Agent' || b.name === 'Task')) {
+          u.agent = { type: inp.subagent_type || 'general-purpose', desc: short(inp.description, 80), ts: rec.timestamp, result: 'unknown' };
+          u.background = inp.run_in_background === true;
+          out.agents.push(u.agent); out.agentByUse.set(b.id, u.agent);
+        }
+        else if (EDIT_TOOLS.has(b.name)) {
+          const fp = String(inp.file_path || inp.notebook_path || '');
+          out.edits++; lastAnyEdit = seq;
+          if (!DOC_FILE.test(fp)) lastEdit = seq; // a document edit needs no test run, but still needs a commit
+          const m = /(?:^|[\\/])changes[\\/](\d{3})-/.exec(fp);
+          if (m) out.plans[m[1]] = (out.plans[m[1]] || 0) + 1;
+        } else if (SHELL_TOOLS.has(b.name)) {
+          const cmd = String(inp.command || '');
+          const c = checkOf(cmd);
+          if (c) { u.check = { kind: c.kind, cmd: short(cmd, CMD_MAX), ts: rec.timestamp }; u.checkLast = c.last; u.cmdRaw = cmd; u.background = inp.run_in_background === true; }
+          if (/\bgit\s+(?:-[Cc]\s+\S+\s+)*commit\b/.test(cmd)) u.commit = true;
+          if (/\bgit\s+push\b/.test(cmd)) u.push = true;
+          if (/\bgh\s+pr\s+create\b/.test(cmd)) u.pr = true;
+        }
+      }
+    }
+    if (rec.type === 'user') {
+      let notified = false;
+      for (const b of blocksOf(content)) {
+        if (b.type === 'text' && /^\[Request interrupted/.test(b.text || '')) out.interrupts++;
+        // A background task's end: the result of a background agent, the exit code of a background check.
+        if (b.type === 'text' && (b.text || '').includes('<task-notification>')) {
+          notified = true;
+          for (const n of (b.text || '').split('</task-notification>')) {
+            const id = /<tool-use-id>([^<]+)<\/tool-use-id>/.exec(n)?.[1];
+            const status = /<status>([^<]+)<\/status>/.exec(n)?.[1];
+            const u = id && uses.get(id.trim());
+            if (!u || !status) continue;
+            if (u.agent) u.agent.result = status === 'completed' ? 'ok' : /stopped|killed/.test(status) ? 'stopped' : 'error';
+            if (u.checkRef) { const m = /exit code (-?\d+)/i.exec(n); if (m) u.checkRef.exit = Number(m[1]); else if (status !== 'completed') u.checkRef.exit = -1; }
+          }
+        }
+        if (b.type === 'text' && rec.isMeta) {
+          const m = SKILL_TEXT.exec(b.text || '');
+          if (m) {
+            const owner = rec.sourceToolUseID && uses.get(rec.sourceToolUseID)?.skill;
+            if (owner) owner.version = skillVersion(b.text);
+            else out.skills.push({ name: path.basename(m[1].trim().replace(/[\\/]+$/, '')), via: 'command', ts: rec.timestamp, result: 'ok', version: skillVersion(b.text) });
+          }
+        }
+        if (b.type !== 'tool_result') continue;
+        const u = uses.get(b.tool_use_id);
+        if (!u) continue;
+        const err = b.is_error === true;
+        const text = resultText(b.content);
+        if (err) { out.tool_errors[u.name] = (out.tool_errors[u.name] || 0) + 1; if (DENIED.test(text)) out.denials++; }
+        if (u.skill) u.skill.result = err ? 'error' : 'ok';
+        if (u.agent) {
+          // Not every background launch sets the input flag; the result text says so.
+          if (!err && /launched successfully|working in the background|running in the background/i.test(text)) u.background = true;
+          u.agent.result = err ? 'error' : u.background ? 'launched' : 'ok';
+        }
+        if (u.check && !(err && DENIED.test(text))) { // a denied check never ran
+          const m = /^Exit code (-?\d+)/.exec(text);
+          let exit;
+          if (u.background) exit = null; // its exit code comes with the task notification
+          else if (u.checkLast) exit = err ? (m ? Number(m[1]) : null) : 0;
+          else exit = exitFromText(text, u.cmdRaw);
+          u.checkRef = { ...u.check, exit };
+          out.checks.push(u.checkRef); lastCheck = seq;
+        }
+        // A commit's output depends on the proxy and the script around it; success is the signal, the SHA is a bonus.
+        if (u.commit && !err) {
+          const m = /\[([^\]\s]+)(?: \([^)]*\))? ([0-9a-f]{7,40})\]/.exec(text);
+          const bare = m ? null : /^([0-9a-f]{7,40})\b/m.exec(text);
+          out.commits.push({ sha: m ? m[2] : bare ? bare[1] : null, branch: m ? m[1] : (rec.gitBranch || null), ts: u.ts });
+          lastCommit = seq;
+        }
+        if (u.push && !err) out.pushes++;
+        if (u.pr && !err) out.prs++;
+      }
+      if (notified && isHumanTurn(rec)) out.notifTurns++;
+    }
+  }
+  out.lastEdit = lastEdit; out.lastAnyEdit = lastAnyEdit; out.lastCheck = lastCheck; out.lastCommit = lastCommit;
+  return out;
+}
+
+/** The digest of one session's transcript lines (strings); subagents: [{ meta, lines }]. Pure: no I/O. */
+export function digestLines(lines, { subagents = [] } = {}) {
+  const s = scanLines(lines, null);
+  const x = extract(lines);
+  const flags = new Set();
+  let agentTokens = 0;
+  for (const sub of subagents) {
+    const by = `agent:${sub.meta?.agentType || 'unknown'}`;
+    const y = extract(sub.lines);
+    agentTokens += scanLines(sub.lines, null).tokens;
+    x.checks.push(...y.checks.map((c) => ({ ...c, by })));
+    x.commits.push(...y.commits.map((c) => ({ ...c, by })));
+    x.skills.push(...y.skills.map((k) => ({ ...k, by })));
+    x.pushes += y.pushes; x.prs += y.prs; x.denials += y.denials;
+    for (const [k, v] of Object.entries(y.tool_errors)) x.tool_errors[k] = (x.tool_errors[k] || 0) + v;
+    if (sub.meta?.finished === false) flags.add('agent_unfinished');
+    // A background agent's tool result only says it started; its meta file says whether it finished.
+    const launched = sub.meta?.toolUseId && x.agentByUse.get(sub.meta.toolUseId);
+    if (launched && launched.result === 'launched' && typeof sub.meta.finished === 'boolean') launched.result = sub.meta.finished ? 'ok' : 'unfinished';
+  }
+  const known = x.checks.filter((c) => c.exit !== null);
+  const main = known.filter((c) => !c.by);
+  const last = (main.length ? main : known).at(-1);
+  if (last && last.exit !== 0) flags.add('last_check_red');
+  if (x.skills.some((k) => k.result === 'error')) flags.add('skill_error');
+  if (x.agents.some((a) => a.result === 'error')) flags.add('agent_error');
+  if (x.compactions) flags.add('compacted');
+  if (x.interrupts) flags.add('interrupted');
+  if (x.denials) flags.add('denied');
+  if (x.lastEdit >= 0 && x.lastCheck < x.lastEdit) flags.add('no_check_after_edit');
+  if (x.edits && x.lastCommit < x.lastAnyEdit) flags.add('edits_after_last_commit');
+  const checkCounts = {};
+  for (const c of x.checks) {
+    const k = (checkCounts[c.kind] ??= { green: 0, red: 0 });
+    const bucket = c.exit === null ? 'unknown' : c.exit === 0 ? 'green' : 'red';
+    k[bucket] = (k[bucket] || 0) + 1;
+  }
+
+  const confirmed = new Set(s.strongKeys);
+  const keys = [...new Set([...Object.keys(s.keyWeight || {}), ...confirmed])]
+    .map((key) => ({ key, weight: s.keyWeight?.[key] || 0, confirmed: confirmed.has(key) }))
+    .sort((a, b) => b.weight - a.weight || Number(b.confirmed) - Number(a.confirmed));
+  const prs = [...String(s.text).matchAll(/(?:github\.com\/[^/\s]+\/([^/\s]+)\/pull|bitbucket\.org\/[^/\s]+\/([^/\s]+)\/pull-requests)\/(\d+)/g)]
+    .map((m) => ({ repo: (m[1] || m[2]).replace(/\.git$/, ''), n: Number(m[3]) }));
+  const stamps = [...x.stamps].sort();
+  const cwd = x.cwd;
+  return {
+    started: stamps[0] ?? null,
+    ended: stamps.at(-1) ?? null,
+    active_min: s.activeMin,
+    tokens: s.tokens,
+    tokens_agents: agentTokens,
+    models: [...x.models],
+    cwd,
+    branches: s.branches,
+    eval: Boolean(cwd && /[\\/](?:temp|tmp)[\\/]/i.test(cwd)),
+    owner_turns: Math.max(0, s.ownerTurns - x.notifTurns), // a task notification is not the owner speaking
+    skills: x.skills,
+    agents: x.agents,
+    check_counts: checkCounts,
+    checks: x.checks.slice(-CHECKS_KEPT),
+    checks_dropped: Math.max(0, x.checks.length - CHECKS_KEPT),
+    commits: x.commits,
+    pushes: x.pushes,
+    prs: x.prs,
+    edits: x.edits,
+    interrupts: x.interrupts,
+    denials: x.denials,
+    compactions: x.compactions,
+    tool_errors: x.tool_errors,
+    flags: FLAG_ORDER.filter((f) => flags.has(f)),
+    refs: { keys: keys.slice(0, 8), prs: prs.slice(0, 5), plans: Object.entries(x.plans).sort((a, b) => b[1] - a[1]).map(([p]) => p) },
+  };
+}
+
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+
+/** The work unit of a digest: ticket, PR, plan, branch, then an ad-hoc bucket per repository and day. */
+export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
+  const pre = new Set(prefixes.map((p) => String(p).toLowerCase()));
+  const onBranch = (k) => { const re = new RegExp(`(?:^|[^A-Za-z0-9])${k.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}(?![0-9])`, 'i'); return (d.branches || []).some((b) => re.test(b)); };
+  const keys = d.refs?.keys || [];
+  // A registered prefix or the session's own branch makes a key strong; a key confirmed only by a command (a
+  // checkout in some other repository, a tracker call) ranks after the PR and the plan the session worked on.
+  const strong = keys.find((k) => pre.has(k.key.split('-')[0].toLowerCase()) || onBranch(k.key));
+  if (strong) return { subject: strong.key, from: 'ticket' };
+  const pr = d.refs?.prs?.[0];
+  if (pr) return { subject: `pr-${slug(pr.repo)}-${pr.n}`, from: 'pr' };
+  const plan = d.refs?.plans?.[0];
+  if (plan) return { subject: `plan-${plan}`, from: 'plan' };
+  const weak = keys.find((k) => k.confirmed);
+  if (weak) return { subject: weak.key, from: 'ticket' };
+  const branch = [...(d.branches || [])].reverse().find((b) => !DEFAULT_BRANCHES.has(b));
+  if (branch) return { subject: `WIP-${slug(branch)}`, from: 'branch' };
+  const day = (d.started || new Date().toISOString()).slice(0, 10);
+  return { subject: `adhoc-${slug(repo) || 'repo'}-${day}`, from: 'adhoc' };
+}
+
+// --- files -------------------------------------------------------------------------------------------------------
+
+const git = (cwd, ...args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+const safe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '').slice(0, 80) || '_'; // never `..`
+const logsRoot = (vault) => path.join(vault, 'metrics', 'logs');
+
+function repoName(cwd) {
+  if (!cwd) return 'repo';
+  const top = isDir(cwd) ? git(cwd, 'rev-parse', '--show-toplevel') : '';
+  return path.basename(top || cwd.replace(/[\\/]+$/, ''));
+}
+
+function prefixesOf(vault) { try { return loadProjects(vault).flatMap((p) => p.prefixes); } catch { return []; } }
+
+function projectOf(vault, cwd, hint) {
+  const dir = cwd || os.tmpdir();
+  try {
+    let r = resolveProject({ vault, cwd: dir, hint });
+    if (r.status !== 0 && hint) r = resolveProject({ vault, cwd: dir });
+    if (r.status === 0) return r.project.id;
+    return r.status === 2 ? '_ambiguous' : '_unregistered';
+  } catch { return '_unregistered'; }
+}
+
+function readSubagents(transcript) {
+  const dir = path.join(path.dirname(transcript), path.basename(transcript, '.jsonl'), 'subagents');
+  if (!isDir(dir)) return [];
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort().map((f) => {
+    let meta = {};
+    try { meta = JSON.parse(fs.readFileSync(path.join(dir, f.replace(/\.jsonl$/, '.meta.json')), 'utf8')); } catch { /* no meta */ }
+    return { meta, lines: fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean) };
+  });
+}
+
+/** Write a digest to its place; a file of the same session under another subject or project is removed. */
+export function writeDigest(vault, d) {
+  const s8 = String(d.session).slice(0, 8);
+  const dir = path.join(logsRoot(vault), safe(d.project), safe(d.subject));
+  const file = path.join(dir, `${(d.started || new Date().toISOString()).slice(0, 10)}-${s8}.json`);
+  const root = logsRoot(vault);
+  for (const p of isDir(root) ? fs.readdirSync(root) : []) {
+    for (const sub of isDir(path.join(root, p)) ? fs.readdirSync(path.join(root, p)) : []) {
+      const sd = path.join(root, p, sub);
+      if (!isDir(sd)) continue;
+      for (const f of fs.readdirSync(sd)) {
+        const old = path.join(sd, f);
+        if (old === file || !f.endsWith(`-${s8}.json`)) continue;
+        try { if (JSON.parse(fs.readFileSync(old, 'utf8')).session === d.session) fs.rmSync(old); } catch { /* not ours */ }
+      }
+      if (fs.readdirSync(sd).length === 0) fs.rmdirSync(sd);
+    }
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(d, null, 1) + '\n');
+  fs.renameSync(tmp, file);
+  return file;
+}
+
+/** Digest one transcript file and write it. */
+export function digestFile(transcript, { vault, source = 'manual', now = new Date() } = {}) {
+  const lines = fs.readFileSync(transcript, 'utf8').split('\n').filter(Boolean);
+  let session = path.basename(transcript, '.jsonl');
+  for (const l of lines.slice(0, 50)) { try { const r = JSON.parse(l); if (r.sessionId) { session = r.sessionId; break; } } catch { /* skip */ } }
+  const body = digestLines(lines, { subagents: readSubagents(transcript) });
+  const repo = repoName(body.cwd);
+  const { subject, from } = subjectOf(body, { repo, prefixes: prefixesOf(vault) });
+  const project = projectOf(vault, body.cwd, from === 'ticket' ? subject : undefined);
+  const digest = { v: 1, session, source, digested: now.toISOString(), project, subject, subject_from: from, repo, ...body };
+  if (project === 'fixture') digest.eval = true;
+  return { file: writeDigest(vault, digest), digest };
+}
+
+/** Append the model's closing note for a work unit. */
+export function appendNote(vault, { project, subject, result, left, wrong, lesson, session, now = new Date() }) {
+  if (!RESULTS.includes(result)) throw new Error(`result must be one of ${RESULTS.join(', ')}`);
+  if (!project || !subject) throw new Error('note needs a project and a subject');
+  const row = { ts: now.toISOString(), result };
+  if (session) row.session = String(session);
+  for (const [k, v] of Object.entries({ left, wrong, lesson })) if (v) row[k] = short(v, TEXT_MAX);
+  const dir = path.join(logsRoot(vault), safe(project), safe(subject));
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'notes.jsonl');
+  fs.appendFileSync(file, JSON.stringify(row) + '\n');
+  return file;
+}
+
+const cursorFile = (vault) => path.join(vault, 'local', 'run-log-cursor.json');
+// One key per transcript, whatever spelling the hook or the directory listing gives it.
+const cursorKey = (p) => { const r = path.resolve(p); return process.platform === 'win32' ? r.toLowerCase() : r; };
+
+function readCursor(vault) {
+  try { const c = JSON.parse(fs.readFileSync(cursorFile(vault), 'utf8')); return c && typeof c === 'object' ? c : {}; } catch { return {}; }
+}
+
+/** Merge marks into the cursor: re-read just before writing, keep the newest mtime per key, write by rename,
+ *  so a hook and a catch-up writing at the same time lose no mark and nobody reads a half-written file. */
+function mergeCursor(vault, marks) {
+  const cursor = readCursor(vault);
+  for (const [k, v] of Object.entries(marks)) if (!(cursor[k] >= v)) cursor[k] = v;
+  fs.mkdirSync(path.dirname(cursorFile(vault)), { recursive: true });
+  const tmp = `${cursorFile(vault)}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(cursor));
+  fs.renameSync(tmp, cursorFile(vault));
+}
+
+/** Record that a transcript was digested at its current mtime, so the next catch-up skips it. */
+function markCursor(vault, transcript) { mergeCursor(vault, { [cursorKey(transcript)]: fs.statSync(transcript).mtimeMs }); }
+
+/** Digest the transcripts changed since their last digest. */
+export function catchup({ vault, projectsDir = path.join(os.homedir(), '.claude', 'projects'), skip, days = 7, limit = 25, now = Date.now() } = {}) {
+  const cursor = readCursor(vault);
+  const since = now - days * 86400000;
+  const todo = [];
+  for (const p of isDir(projectsDir) ? fs.readdirSync(projectsDir) : []) {
+    const dir = path.join(projectsDir, p);
+    if (!isDir(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.endsWith('.jsonl') || (skip && f === `${skip}.jsonl`)) continue;
+      const file = path.join(dir, f);
+      let mtime; try { mtime = fs.statSync(file).mtimeMs; } catch { continue; }
+      if (mtime >= since && !(cursor[cursorKey(file)] >= mtime)) todo.push({ file, mtime });
+    }
+  }
+  todo.sort((a, b) => a.mtime - b.mtime);
+  let digested = 0; const errors = []; const marks = {};
+  for (const t of todo.slice(0, limit)) {
+    // A SessionEnd hook may have digested this transcript since the listing; its digest is the newer one.
+    if (readCursor(vault)[cursorKey(t.file)] >= t.mtime) continue;
+    try { digestFile(t.file, { vault, source: 'catchup' }); marks[cursorKey(t.file)] = t.mtime; digested++; } catch (e) { errors.push(`${t.file}: ${e.message}`); }
+  }
+  mergeCursor(vault, marks);
+  for (const e of errors) logError(vault, `catchup: ${e}`);
+  return { digested, pending: Math.max(0, todo.length - limit), errors };
+}
+
+function logError(vault, msg) {
+  try {
+    const f = vault ? path.join(vault, 'local', 'run-log-errors.log') : path.join(os.homedir(), '.claude', 'run-log-errors.log');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.appendFileSync(f, `${new Date().toISOString()} ${String(msg).replace(/\s+/g, ' ').slice(0, 500)}\n`);
+  } catch { /* nowhere to write: stay silent */ }
+}
+
+/** The harness hook. Never throws, never writes to stdout; failures go to the error log. Returns the exit code (0). */
+export function runHook(input, { vault, write = () => {}, inline = false } = {}) {
+  void write; // the hook prints nothing: SessionStart output would enter the model's context
+  try {
+    const ev = JSON.parse(input);
+    if (ev.hook_event_name === 'SessionEnd') {
+      if (!ev.transcript_path) throw new Error('SessionEnd without transcript_path');
+      digestFile(ev.transcript_path, { vault, source: 'hook' });
+      markCursor(vault, ev.transcript_path);
+    } else if (ev.hook_event_name === 'SessionStart') {
+      if (inline) catchup({ vault, skip: ev.session_id });
+      else {
+        const args = [SELF, 'catchup', ...(ev.session_id ? ['--skip', ev.session_id] : [])];
+        spawn(process.execPath, args, { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, EOS_VAULT: vault } }).unref();
+      }
+    }
+  } catch (e) { logError(vault, `hook: ${e.message}`); }
+  return 0;
+}
+
+// --- CLI -----------------------------------------------------------------------------------------------------------
+
+function noteSubject(vault, cwd, now) {
+  const branch = git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD');
+  const keys = [...branch.matchAll(/\b([A-Z][A-Z0-9]{1,9}-\d{1,6})\b/g)].map((m) => ({ key: m[1], weight: 0, confirmed: true }));
+  return subjectOf({ refs: { keys }, branches: branch ? [branch] : [], started: now.toISOString() }, { repo: repoName(cwd), prefixes: prefixesOf(vault) });
+}
+
+function main(argv) {
+  const [cmd, ...rest] = argv;
+  const opt = (n, d) => { const i = rest.indexOf(n); return i >= 0 ? rest[i + 1] : d; };
+  const vault = locateVault({ core: CORE }).vault;
+  if (cmd === 'hook') {
+    let input = '';
+    try { input = fs.readFileSync(0, 'utf8'); } catch { /* no stdin */ }
+    return runHook(input, { vault });
+  }
+  if (!vault) { console.error('run-log: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
+  try {
+    if (cmd === 'digest' && rest[0]) { console.log(digestFile(path.resolve(rest[0]), { vault, source: opt('--source', 'manual') }).file); return 0; }
+    if (cmd === 'catchup') { catchup({ vault, skip: opt('--skip'), days: Number(opt('--days', 7)) }); return 0; }
+    if (cmd === 'backfill') {
+      const r = catchup({ vault, days: Number(opt('--days', 3650)), limit: Number(opt('--limit', Infinity)), projectsDir: opt('--projects-dir') ?? path.join(os.homedir(), '.claude', 'projects') });
+      console.log(`run-log: ${r.digested} digested · ${r.pending} pending · ${r.errors.length} error(s)`);
+      for (const e of r.errors.slice(0, 10)) console.log(`  error: ${e}`);
+      return r.errors.length ? 1 : 0;
+    }
+    if (cmd === 'note') {
+      const now = new Date();
+      const cwd = path.resolve(opt('--cwd', process.cwd()));
+      const sub = opt('--subject') ? { subject: opt('--subject'), from: 'given' } : noteSubject(vault, cwd, now);
+      const project = opt('--project') ?? projectOf(vault, cwd, sub.from === 'ticket' || sub.from === 'given' ? sub.subject : undefined);
+      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), left: opt('--left'), wrong: opt('--wrong'), lesson: opt('--lesson'), session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, now }));
+      return 0;
+    }
+  } catch (e) { console.error(`run-log: ${e.message}`); return 1; }
+  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | note --result ok|partial|fail [--subject S] [--project P] [--left ..] [--wrong ..] [--lesson ..]');
+  return 2;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SELF)) process.exitCode = main(process.argv.slice(2));
