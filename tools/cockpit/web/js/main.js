@@ -1,4 +1,5 @@
 // Page shell: loads the snapshot, follows the live stream, routes, renders, and owns every DOM event.
+import { sessionAudit, taskTokens } from './api.js';
 import { ago } from './clock.js';
 import { subjectTitle } from './derive.js';
 import { html } from './html.js';
@@ -71,6 +72,10 @@ const ACTIONS = {
   aby: (t) => { S.anaBy = t.dataset.aby; return true; },
   asort: (t) => { S.anaSort = t.dataset.asort; S.page['ana-tasks'] = 0; return true; },
   aoutcome: (t) => { S.anaOutcome = t.dataset.aoutcome; S.page['ana-tasks'] = 0; return true; },
+  ekind: (t) => { S.eosKind = t.dataset.ekind; S.page['eos-assets'] = 0; return true; },
+  // Read on request (a long transcript takes seconds): show "Reading…", then the answer.
+  audit: (t) => { sessionAudit(t.dataset.audit).then(render); render(); },
+  tasktok: (t) => { taskTokens(t.dataset.tasktok).then(render); render(); },
   sev: (t) => { S.sev = t.dataset.sev; return true; },
   range: (t) => { S.range = Number(t.dataset.range); return true; },
   run: (t) => { location.hash = href.run(t.dataset.run); },

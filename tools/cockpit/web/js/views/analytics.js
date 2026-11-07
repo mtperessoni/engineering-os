@@ -1,7 +1,8 @@
 // Analytics (PRD §6.8): cost, efficiency and reasons, per session and per task.
 import { cut, dur, pct, plural, tok } from '../../../shared/format.mjs';
 import { KIND, table } from '../../../shared/vocab.mjs';
-import { analytics } from '../api.js';
+import { analytics, eosUsage } from '../api.js';
+import { eosTab } from '../ui/usage.js';
 import { stackedBars } from '../charts/bars.js';
 import { clock } from '../clock.js';
 import { pbName, projName, sesName, subjectTitle } from '../derive.js';
@@ -44,7 +45,7 @@ export async function viewAnalytics(tab = '') {
   const days = S.anaDays;
   const a = await analytics(days);
   const c = a.kpis.current, p = a.kpis.previous;
-  const tabs = [['', 'Overview'], ['sessions', 'Sessions'], ['tasks', 'Tasks']];
+  const tabs = [['', 'Overview'], ['sessions', 'Sessions'], ['tasks', 'Tasks'], ['eos', 'Engineering OS']];
   const range = [1, 7, 14, 30].map((n) => html`<button class="chip${days === n ? ' on' : ''}" data-adays="${n}">${n === 1 ? 'Today'
     : html`${n} days`}</button>`);
   const cov = a.coverage;
@@ -58,6 +59,7 @@ export async function viewAnalytics(tab = '') {
     ${notes.length ? html`<div class="notice">Of ${plural(cov.sessions, 'session')} in this range: ${notes.join('; ')}.</div>` : ''}`;
   if (tab === 'sessions') return html`${head}${anaSessions(a)}`;
   if (tab === 'tasks') return html`${head}${anaTasks(a)}`;
+  if (tab === 'eos') return html`${head}${eosTab(await eosUsage(days), groupName)}`;
   const m = (st) => st?.median;
   const k3 = (label, value, foot) => kpi(label, value, foot);
   const kpis = html`

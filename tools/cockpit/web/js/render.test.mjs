@@ -17,6 +17,31 @@ const EVIL = '<img src=x onerror=alert(1)>';
 // An attribute fragment (data-tip="…") escaped the same way shows as name=&quot;.
 const TWICE = /&lt;\/?(?:div|span|a|section|svg|button|p|b|i|li|ol|table|tr|td|th|details|summary|rect|path|text|line|em|small|h\d|dl|dt|dd|nav|option|article|strong|circle|g)[\s>&]|[\w-]=&quot;/;
 
+// The transcript-based answers (plan 010 slices 7-9), each with store texts carrying markup where the page prints them.
+const auditSample = (id) => ({
+  session: id, totals: { new: 5000, reread: 90000, out: 300, messages: 3, calls: 2 }, window: 1_000_000, peak: 40000,
+  curve: [{ ts: '2026-11-07T12:00:00Z', ctx: 1000 }, { ts: '2026-11-07T12:30:00Z', ctx: 40000 }],
+  marks: [{ kind: 'compaction', ts: '2026-11-07T12:10:00Z', label: `${EVIL} compacted` }, { kind: 'agent', ts: '2026-11-07T12:20:00Z', label: `${EVIL} agent` }],
+  by_cause: [{ cause: `${EVIL} Read`, tokens: 3000 }, { cause: 'model output', tokens: 300 }],
+  top_results: [{ tool: `${EVIL}tool`, target: `${EVIL} file.md`, chars: 8000, tokens_est: 2000, ts: '2026-11-07T12:05:00Z' }],
+  rewrites: [{ ts: '2026-11-07T12:25:00Z', idle_min: 12, tokens: 30000, ctx: 40000 }],
+  agents: [{ type: `${EVIL} Explore`, desc: `${EVIL} find`, new: 900, reread: 100, peak: 5000, messages: 2 }],
+});
+const taskSample = (snap) => ({
+  sessions: snap.sessions.slice(0, 2).map((s) => ({ id: s.id, title: `${EVIL} title`, tokens_new: 1000, active_min: 5, agents_share: 0.2, live: false })),
+  run: { id: 'r', playbook: 'bug-resolution', status: 'done' },
+  phases: [{ key: 'S1', title: `${EVIL} Intake`, new: 700, reread: 10, messages: 3 }], phase_coverage: { linked: 1, scanned: 1 },
+});
+const eosSample = (snap) => ({
+  days: 7, coverage: { sessions: 3, scanned: 2, no_transcript: 1, core_dev: 1 }, adoption: { sessions: 2, playbook: 1, knowledge: 1, tool: 0, any: 1 },
+  assets: [{ kind: 'playbook', id: 'playbook:x', name: `${EVIL} playbook`, sessions: 1, dev_sessions: 0, uses: 1, chars: 40, tokens_est: 10, last: '2026-11-07T12:00:00Z', hook: null },
+    { kind: 'tool', id: 'tool:t', name: `${EVIL} tool`, sessions: 0, dev_sessions: 1, uses: 0, chars: 0, tokens_est: 0, last: null, hook: [`${EVIL}End`] }],
+  unused: [{ kind: 'knowledge', id: 'vault:k', name: `${EVIL} learning`, dev_sessions: 0 }, { kind: 'playbook', id: 'playbook:y', name: 'y', dev_sessions: 1 }],
+  hooks: [{ id: 'tool:t', name: `${EVIL} tool`, events: ['SessionEnd'] }], rules: { chars: 6000, tokens_est: 1500, confirmed_sessions: 1, sessions: 2 },
+  compare: [{ what: 'playbook', group: 'ticket', with: { n: 1, median: 900, rework: 0, active_median: 3 }, without: { n: 1, median: 400, rework: null, active_median: 2 }, enough: false }],
+  by_session: {}, by_task: { [`${snap.subjects[0].project}/${snap.subjects[0].subject}`]: ['playbook:x', `vault:${EVIL}`] },
+});
+
 function page() {
   const f = fixture();
   const snap = buildSnapshot(f.opts);
@@ -31,7 +56,10 @@ function page() {
     const u = new URL(url, 'http://127.0.0.1');
     const body = u.pathname === '/api/session' ? snap.sessions.find((x) => x.id === u.searchParams.get('id'))
       : u.pathname === '/api/run' ? (({ dir, ...r }) => r)(snap.runs.find((x) => x.id === u.searchParams.get('id')))
-        : u.pathname === '/api/analytics' ? analyticsOf(snap, { days: Number(u.searchParams.get('days')), now: f.opts.now }) : null;
+        : u.pathname === '/api/analytics' ? analyticsOf(snap, { days: Number(u.searchParams.get('days')), now: f.opts.now })
+          : u.pathname === '/api/eos' ? eosSample(snap)
+            : u.pathname === '/api/audit' ? auditSample(u.searchParams.get('id'))
+              : u.pathname === '/api/task-tokens' ? taskSample(snap) : null;
     return { ok: Boolean(body), status: body ? 200 : 404, json: async () => body ?? { error: 'none' } };
   };
   return { f, snap, page: { version: 'v1', generated, ...rest, error: null } };
@@ -39,7 +67,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/work', '#/alerts', '#/tokens', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/work', '#/alerts', '#/tokens', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
@@ -68,6 +96,25 @@ test('every route renders, calm and detailed, and store text never becomes marku
     assert.ok(!String(side.options).includes(EVIL));
   }
   assert.ok(seen > 10, 'the poisoned texts reached the page, escaped');
+});
+
+test('where the tokens went: the session audit, the task card and the Engineering OS tab render loaded, loading and failed', T, async () => {
+  Object.assign(S, { snap: P, version: P.version, details: true, show: new Set(['eos-unused-knowledge', 'eos-unused-playbook', 'eos-unused-tool']), page: {}, ana: null, eos: null });
+  S.audits.clear(); S.taskTok.clear();
+  const sid = f.gId;
+  const subj = snap.subjects.find((r) => r.sessions.length);
+  const key = `${subj.project}/${subj.subject}`;
+  assert.match(String(await route(`#/s/${sid}`)), /data-audit=/, 'a button reads the transcript on request');
+  assert.match(String(await route(`#/t/${subj.project}/${subj.subject}`)), /data-tasktok=/);
+  S.audits.set(sid, auditSample(sid)); S.taskTok.set(key, taskSample(snap));
+  const ses = check('session audit', await route(`#/s/${sid}`));
+  assert.match(ses, /<polyline/);
+  assert.match(ses, /cache rewrite|written to the cache again/);
+  check('task tokens', await route(`#/t/${subj.project}/${subj.subject}`));
+  check('engineering-os tab', await route('#/analytics/eos'));
+  check('task tokens with usage', await route(`#/t/${subj.project}/${subj.subject}`));
+  S.audits.set(sid, { loading: true }); assert.match(String(await route(`#/s/${sid}`)), /Reading the transcript/);
+  S.audits.set(sid, { error: `${EVIL} gone` }); check('audit error', await route(`#/s/${sid}`));
 });
 
 test('the work board renders in every grouping', T, async () => {

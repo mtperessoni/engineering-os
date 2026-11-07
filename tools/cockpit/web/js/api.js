@@ -10,6 +10,32 @@ export async function detail(kind, id) {
   return v;
 }
 
+/** What of engineering-os the work used over a range (plan 010 slice 9); cached per snapshot version and range. */
+export async function eosUsage(days) {
+  const key = `${S.version}:${days}`;
+  if (S.eos?.key === key) return S.eos.data;
+  const r = await fetch(`/api/eos?days=${days}`, { cache: 'no-store' });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error ?? `engineering-os usage failed (${r.status})`);
+  S.eos = { key, data };
+  return data;
+}
+
+/** Read on request and kept for the page's life: a session's audit, a task's tokens (plan 010 slices 7-8). The entry
+ *  is { loading: true } while it is read and { error } when it failed, so the card can say so. */
+async function onRequest(map, key, url) {
+  if (map.has(key) && !map.get(key).error) return map.get(key);
+  map.set(key, { loading: true });
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    const v = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+    map.set(key, r.ok ? v : { error: v.error ?? `HTTP ${r.status}` });
+  } catch (e) { map.set(key, { error: e.message }); }
+  return map.get(key);
+}
+export const sessionAudit = (id) => onRequest(S.audits, id, `/api/audit?id=${encodeURIComponent(id)}`);
+export const taskTokens = (key) => { const i = key.indexOf('/'); return onRequest(S.taskTok, key, `/api/task-tokens?project=${encodeURIComponent(key.slice(0, i))}&subject=${encodeURIComponent(key.slice(i + 1))}`); };
+
 export async function analytics(days) {
   const key = `${S.version}:${days}`;
   if (S.ana?.key === key) return S.ana.data;

@@ -363,3 +363,8 @@ body.calm .tech { display: none !important; }
 .row.top { align-items: flex-start; } .title.cmd { white-space: normal; font-weight: 400; } .legend.under { padding: 8px 0 0; } .g-kpi.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .wcard-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .fs-15 { font-size: 15px; } .ws-normal { white-space: normal; }
 .activity { display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap; } .doing.wide { flex: 1; min-width: 240px; }
+
+/* --- where the tokens went, engineering-os usage (plan 010 slices 7-9) --- */
+.cc-mark { stroke-width: 1; opacity: 0.55; }
+.break-all { word-break: break-all; }
+.mx-16 { margin: 10px 16px; }

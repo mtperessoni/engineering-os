@@ -9,6 +9,7 @@ import { S, shown } from '../state.js';
 import { card, empty, href, link, openBtn, pageOf, pill, reveal, tech } from '../ui/parts.js';
 import { askBlock, ranChips } from '../ui/session.js';
 import { STORY_FROM, msChip } from '../ui/task.js';
+import { auditCard } from '../ui/usage.js';
 
 export async function viewSession(id) {
   const lite = S.snap.sessions.find((x) => x.id === id);
@@ -52,6 +53,7 @@ export async function viewSession(id) {
       tok(x.tokens_by?.cache_read)}</b>context re-read</div><div class="fact"><b>${tok(x.tokens_total)}</b>total recorded</div><div class="fact"><b>${
         pct(x.tokens_agents, x.tokens_total)} %</b>by subagents</div></div>${splitBar(x.tokens_by)}${x.tokens_by?.source === 'transcript'
           ? tech(html`<p class="muted m-0 mt-10 fs-12">Split read from the transcript: this session's digest was written before the split existed.</p>`) : ''}`)}
+    ${auditCard(x)}
     <div class="grid g-2">
       ${card('Subagents', agents, { flush: true, hint: plural(x.agents.length, 'subagent') })}
       <div class="grid">${card('Playbook runs', html`<div class="list">${runLinks}</div>`, { flush: true })}${card('Checks and commits',
