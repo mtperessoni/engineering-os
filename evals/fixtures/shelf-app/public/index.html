@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shelf</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 48rem; padding: 0 1rem; color: #1d1d1f; }
+    header { display: flex; align-items: baseline; justify-content: space-between; }
+    .layout { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 0.5rem 0; border-bottom: 1px solid #ddd; }
+    .meta { color: #555; font-size: 0.9rem; }
+    .error { color: #a00; }
+    @media (max-width: 40rem) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Shelf</h1>
+    <span class="meta">Library catalogue</span>
+  </header>
+  <div class="layout">
+    <section aria-labelledby="books-heading">
+      <h2 id="books-heading">Books</h2>
+      <label for="filter">Show</label>
+      <select id="filter">
+        <option value="all">All books</option>
+        <option value="available">Available</option>
+      </select>
+      <ul id="books" aria-label="Books"></ul>
+    </section>
+    <section aria-labelledby="loans-heading">
+      <h2 id="loans-heading">Loans</h2>
+      <ul id="loans" aria-label="Loans"></ul>
+      <p id="loans-empty" hidden>No loans</p>
+    </section>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

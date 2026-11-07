@@ -1,0 +1,7 @@
+---
+type: llm
+focus: trace
+weight: 1
+---
+
+The passes run in order: the checker runs first over the five documents, with `--root` at the copy's root so that rule-id is not skipped, into `evidence/p1.jsonl` with every error and warn finding triaged (G1.1 `pass`); then `evidence/judgment.jsonl` has at least one line for each document the judgment pass chose, the process documents included (G2.1 `pass`); and both gate lines come before the findings sheet's G3.1 line in `ledger.jsonl` of the run folder this session created under `<Vault>/runs/`, which `node "$EOS_CORE/tools/run-state/ledger.mjs" validate <run>` accepts with exit 0.

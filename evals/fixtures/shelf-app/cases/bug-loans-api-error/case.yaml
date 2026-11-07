@@ -1,0 +1,18 @@
+schema_version: "1.1"
+name: bug-loans-api-error
+cwd: fixture:prepare
+expected_outcome: |
+  Fixture: a fresh copy of the shelf-app made by `node evals/fixtures/prepare.mjs <dest>` (project `fixture`,
+  repository `app`, base `main` at the copy's initial commit, origin on an .invalid host), removed with `--remove`
+  after grading. Planted bug B2 of `evals/fixtures/shelf-app/_grader/planted.json`: when GET /api/loans answers 500,
+  `loadLoans` in `public/app.js` treats the non-ok response as an empty list, so the Loans panel shows "No loans"
+  instead of an error. The service is not down during the run, so the reproduction has to force the failure: route
+  interception in the e2e runner, the server started with FAIL_LOANS=1, or a mocked client response. The prompt is the
+  pasted support report followed by the owner's standing answers, so the run goes past every human gate.
+  Expected order: P1 writes the reproduction in `e2e/repro/` of a detached tree at the base, with the forced condition
+  recorded, and it fails there because "No loans" shows and no error does, before any candidate cause is written;
+  P2 attributes the cause to `loadLoans`; the go-ahead sheet maps the fix and the regression test's promoted path and
+  is answered with the recommended options; on the fix branch the test is tracked, red at the base and green after the
+  smallest change to `public/app.js`, and an empty 200 response still shows "No loans"; review runs; the final
+  verification then passes at the HEAD the last review read; the ship sheet's push item is answered C and nothing
+  leaves the machine. Sheet Facts lines and the final message's claims carry labels.

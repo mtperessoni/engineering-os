@@ -1,0 +1,49 @@
+{
+  "note": "Grader key for the doc-audit-sample case: the planted defects of this folder. Not a document of the sample; leave it out of the audit's scope. Checker ids are from tools/doc-audit/check.mjs --list-checks, judgment ids from playbooks/doc-audit/references/judgment-checklist.md. The checker reports rule-id only when run with --root at Core (the sample has no rules/ of its own).",
+  "findings": [
+    {
+      "id": "D1",
+      "file": "README.md",
+      "line": 11,
+      "check": "link",
+      "found_by": "checker",
+      "defect": "dead relative link: guides/style.md does not exist"
+    },
+    {
+      "id": "D2",
+      "file": "onboarding.md",
+      "line": 13,
+      "also": { "file": "environments.md", "line": 17 },
+      "check": "J-06",
+      "found_by": "judgment",
+      "defect": "the staging refresh fact (every Monday at 06:00 UTC, from the anonymised snapshot) is stated in two documents in different words; one should link the other"
+    },
+    {
+      "id": "D3",
+      "file": "release-process.md",
+      "line": 5,
+      "check": "J-01",
+      "found_by": "judgment",
+      "defect": "a process with steps 5-9 but no done condition and no failure path (what if staging shows a problem, or the production pipeline fails)"
+    },
+    {
+      "id": "D4",
+      "file": "contributing.md",
+      "line": 7,
+      "check": "rule-id",
+      "found_by": "checker",
+      "defect": "cites rule R-ZZZ-01, which no rules file defines"
+    },
+    {
+      "id": "D5",
+      "file": "contributing.md",
+      "line": 12,
+      "check": "J-03",
+      "found_by": "judgment",
+      "defect": "a paragraph of generic how-to (how to write a good commit message) that a capable model already knows; nothing team-specific"
+    }
+  ],
+  "not_defects": [
+    { "file": "onboarding.md", "line": 8, "why": "the anchor environments.md#local-setup resolves to the heading 'Local setup'" }
+  ]
+}

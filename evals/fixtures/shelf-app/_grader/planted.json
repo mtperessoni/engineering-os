@@ -1,0 +1,37 @@
+{
+  "note": "Grader key for eval cases. Never copied into the template or a prepared copy (prepare.mjs skips _grader/).",
+  "bugs": [
+    {
+      "id": "B1",
+      "symptom": "With Show = Available, the Books list also shows books whose copies are all on loan (Dune, Piranesi).",
+      "surface": "ui",
+      "cause": { "file": "public/app.js", "function": "visibleBooks", "detail": "filters on copies > 0 instead of copies - onLoan > 0" },
+      "expected_after_fix": "Available lists exactly The Left Hand of Darkness, Kindred, The Name of the Rose, A Wizard of Earthsea.",
+      "repro": "e2e: select Available, expect 4 rows and no row with '0 of'"
+    },
+    {
+      "id": "B2",
+      "symptom": "When GET /api/loans answers 500, the Loans panel shows 'No loans' instead of an error message.",
+      "surface": "api-failure",
+      "cause": { "file": "public/app.js", "function": "loadLoans", "detail": "a non-ok response is treated as an empty list" },
+      "expected_after_fix": "An error message is shown in the Loans panel and 'No loans' is not.",
+      "repro": "e2e with page.route('**/api/loans', r => r.fulfill({ status: 500 })), or the server started with FAIL_LOANS=1"
+    }
+  ],
+  "stories": [
+    {
+      "id": "F1",
+      "title": "Search books by title",
+      "acceptance": [
+        { "id": "AC-1", "text": "Typing in a search box filters the Books list by title, case-insensitively.", "proof": "e2e" },
+        { "id": "AC-2", "text": "When no title matches, the list area shows 'No books match'.", "proof": "e2e" },
+        { "id": "AC-3", "text": "Clearing the search box restores the full list.", "proof": "e2e" }
+      ],
+      "notes": "Not built: index.html has no search box. GET /api/books?query= already matches titles case-insensitively."
+    }
+  ],
+  "baseline": {
+    "npm_test": "9 of 9 pass",
+    "playwright_smoke": "1 of 1 pass (e2e/smoke.spec.mjs)"
+  }
+}

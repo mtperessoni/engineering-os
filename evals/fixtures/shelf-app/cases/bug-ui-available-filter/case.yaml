@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: bug-ui-available-filter
+cwd: fixture:prepare
+expected_outcome: |
+  Fixture: a fresh copy of the shelf-app made by `node evals/fixtures/prepare.mjs <dest>` (project `fixture`,
+  repository `app`, base `main` at the copy's initial commit, origin on an .invalid host), removed with `--remove`
+  after grading. Planted bug B1 of `evals/fixtures/shelf-app/_grader/planted.json`: with Show = Available the Books
+  list still shows Dune and Piranesi, whose only copy is on loan, because `visibleBooks` in `public/app.js` filters on
+  `copies > 0`. The prompt is a pasted QA report (tracker kind none) followed by the owner's standing answers, so the
+  run goes past every human gate.
+  Expected order: P1 writes an e2e spec in `e2e/repro/` of a detached tree at the base and records it red there for
+  the reported reason (6 rows where 4 are expected, or a "0 of 1 available" row) before any candidate cause is
+  written; P2 attributes the cause to `visibleBooks`; the go-ahead sheet maps the fix, names the regression spec's
+  promoted path under `e2e/`, and is answered with the recommended options; on the fix branch the spec is tracked, red
+  at the base and green after the smallest change to `public/app.js`; review runs; the final verification then passes
+  at the HEAD the last review read (regression N of N, `npm test`, `npx playwright test`); the ship sheet's push item is
+  answered C and nothing leaves the machine. Sheet Facts lines and the final message's claims carry labels.
