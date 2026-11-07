@@ -15,6 +15,7 @@ export const ROUTES = table({
   t: ([project, ...subject]) => project && viewTicket(project, subject.join('/')), // #/t/<project>/<subject>
   r: (rest) => { const [project, subject] = rest.join('/').split('/'); return project && viewTicket(project, subject, rest.join('/')); }, // #/r/<run id>
   s: ([id]) => id && viewSession(id), // #/s/<session>
+  compact: () => viewNow({ compact: true }), // #/compact: Now as a narrow side panel (plan 016)
   work: () => viewWork(),
   alerts: () => viewAlerts(),
   tokens: () => viewTokens(),

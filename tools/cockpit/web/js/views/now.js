@@ -1,17 +1,62 @@
-// Now: working sessions, what waits for the owner, what finished since the last look, serious alerts.
+// Now: the open sessions by topic or by state, what waits for the owner, what finished since the last look, serious alerts.
 import { cut, dur, plural, tok } from '../../../shared/format.mjs';
+import { orchestrate } from '../../../shared/orchestrate.mjs';
 import { dayOf, ms } from '../../../shared/time.mjs';
 import { ago, clock, minsSince } from '../clock.js';
 import { alertsToLook, lastSeenAt, pbName, projName, runSays, sesName, sessionAsks, sessionRun, sessionState, subjectTitle, termName } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { card, empty, href, kpi, openBtn, pageOf, pill, reveal, tech } from '../ui/parts.js';
+import { orchSummary, topicBoard } from '../ui/orchestrate.js';
 import { sessionTile } from '../ui/session.js';
 import { alertList } from '../ui/work.js';
 
-export function viewNow() {
+/** Now (plan 016): open sessions by topic (default) or by state; `compact` is the narrow side panel (#/compact).
+ *  Pins and seen marks are the browser's own (state.js). */
+export function viewNow({ compact = false } = {}) {
   const s = S.snap;
+  const o = orchestrate(s, { now: Date.now(), seen: S.seenMarks, pinned: S.pins });
+  const top = alertsToLook(s, lastSeenAt());
+  if (compact) {
+    return html`<div class="ocompact"><div class="ocompact-head"><h1>Now</h1><div class="summary-line">${orchSummary(o.counts)}</div>
+      <div class="hint">j/k move · Enter opens · x seen · p pin${top.length
+        ? html` · <a href="#/alerts">${plural(top.length, 'alert')}</a>` : ''}</div></div>
+      ${topicBoard(o, { compact: true })}</div>`;
+  }
+  const today = s.sessions.filter((x) => dayOf(x.started) === dayOf(Date.now()));
+  const newToday = today.reduce((n, x) => n + (x.tokens_new ?? 0), 0);
+  const known = today.filter((x) => x.tokens_new != null).length;
+  const byTopic = S.nowBy !== 'state';
+  const notifyOn = S.notify && globalThis.Notification?.permission === 'granted';
+  return html`
+    <div class="page-head"><div><h1>Now</h1><div class="summary-line mt-6">${orchSummary(o.counts)}
+      <span><a href="#look">${plural(top.length, 'serious alert')}</a> on open or new work</span>
+      <span><b>${tok(newToday)}</b> new tokens in sessions started today${known < today.length ? tech(html` <span class="muted">(${
+        today.length - known} sessions without a split)</span>`) : ''}</span>
+    </div></div>
+    <div class="filters now-controls"><div class="seg" role="group" aria-label="Show sessions">
+      <button class="${byTopic ? 'on' : ''}" data-nowby="topic">By topic</button>
+      <button class="${byTopic ? '' : 'on'}" data-nowby="state">By state</button></div>
+      <a class="chip" href="#/compact" target="_blank" rel="noopener" title="A narrow view to keep beside VS Code or on a second screen">Compact view ↗</a>
+      <button class="chip${notifyOn ? ' on' : ''}" data-notify title="A browser notification when a session starts needing you (this browser only)">${
+        notifyOn ? '✓ ' : ''}Notify me</button></div></div>
+    ${byTopic ? html`<div class="grid g-2 now-topics"><div>${topicBoard(o)}</div><div class="grid">${lookCard(s, top)}</div></div>` : nowByState(top)}`;
+}
+
+/** Needs a look: the alerts the rail's badge counts (derive.js alertsToLook), and today's KPIs. */
+function lookCard(s, top) {
   const k = s.kpis;
+  const minor = s.alerts.length - top.length;
+  return html`<div class="section-title" id="look"><h2>Needs a look</h2><span class="hint">serious, on open work or new since your last look</span>${minor
+    ? html`<div class="right"><a class="chip" href="#/alerts">${minor} more in Alerts</a></div>` : ''}</div>
+    ${card('', alertList(top, 'now-alerts'), { flush: true, cls: 'no-head' })}
+    <div class="grid g-kpi two">${kpi('Active time today', dur(k.active_min_today), plural(k.sessions_today, 'session'))}${kpi('Commits today',
+      String(k.commits_today))}</div>`;
+}
+
+/** The layout by state: working sessions, what waits for you, what finished since your last look. */
+function nowByState(top) {
+  const s = S.snap;
   const busy = s.sessions.filter((x) => x.status === 'busy');
   const idle = s.sessions.filter((x) => sessionState(x) === 'idle');
   const dormant = s.sessions.filter((x) => sessionState(x) === 'dormant');
@@ -19,13 +64,7 @@ export function viewNow() {
   const needs = [...waitingRuns.map((r) => ({ since: r.waiting.since ?? r.updated, r })), ...idle.map((x) => ({ since: x.status_since,
     x }))].sort((a, b) => ms(a.since) - ms(b.since));
   const lastSeen = lastSeenAt();
-  // On Now: the alerts that need a look (the rail's badge counts the same); the Alerts page keeps every one.
-  const top = alertsToLook(s, lastSeen);
-  const minor = s.alerts.length - top.length;
   const finished = s.sessions.filter((x) => !x.live && ms(x.ended ?? x.last) > lastSeen && (S.details || (x.subject && !/^adhoc-/.test(x.subject))));
-  const today = s.sessions.filter((x) => dayOf(x.started) === dayOf(Date.now()));
-  const newToday = today.reduce((n, x) => n + (x.tokens_new ?? 0), 0);
-  const known = today.filter((x) => x.tokens_new != null).length;
   const needRow = (n) => {
     if (n.r) {
       const r = n.r; const row = s.subjects.find((x) => x.project === r.project && x.subject === r.subject); const w = r.waiting;
@@ -50,13 +89,6 @@ export function viewNow() {
   };
   const NEED_MAX = 6;
   return html`
-    <div class="page-head"><div><h1>Now</h1><div class="summary-line mt-6">
-      <span><a href="#working">${plural(busy.length, 'session')}</a> working</span>
-      <span><a href="#needs">${needs.length}</a> waiting for you</span>
-      <span><a href="#look">${plural(top.length, 'serious alert')}</a> on open or new work</span>
-      <span><b>${tok(newToday)}</b> new tokens in sessions started today${known < today.length ? tech(html` <span class="muted">(${
-        today.length - known} sessions without a split)</span>`) : ''}</span>
-    </div></div></div>
     <div class="section-title" id="working"><h2>Working now</h2><span class="hint">live, refreshed every few seconds</span></div>
     ${busy.length ? html`<div class="tiles">${busy.map(sessionTile)}</div>` : html`<div class="card">${empty('No session is working right now.')}</div>`}
     <div class="grid g-2">
@@ -71,12 +103,6 @@ export function viewNow() {
         ${card('', finished.length ? html`<div class="list">${
           pageOf('finished', finished).items.map((x) => { const row = s.subjects.find((r) => r.project === x.project && r.subject === x.subject); const n = row?.notes?.at(-1); return html`<a class="row" href="${href.session(x.id)}"><div class="main"><div class="title">${subjectTitle(row ?? x)} <span class="count">· ${sesName(x)}</span></div><div class="meta"><span>${dur(x.active_min)} of work</span><span class="sep">${tok(x.tokens_new ?? x.tokens_total)} ${x.tokens_new != null ? 'new' : ''} tokens</span>${x.commits.length ? html`<span class="sep">${plural(x.commits.length, 'commit')}</span>` : ''}${tech(x.flags.map((f) => html`<span class="sep">${f.replaceAll('_', ' ')}</span>`))}</div></div><div class="side">${n ? pill(n.result) : ''}<div class="count">${ago(x.ended ?? x.last)}</div></div></a>`; })}</div>${pageOf('finished', finished).pager}` : empty('Nothing new since your last look.'), { flush: true, cls: 'no-head' })}
       </div>
-      <div class="grid">
-        <div class="section-title" id="look"><h2>Needs a look</h2><span class="hint">serious, on open work or new since your last look</span>${minor
-          ? html`<div class="right"><a class="chip" href="#/alerts">${minor} more in Alerts</a></div>` : ''}</div>
-        ${card('', alertList(top, 'now-alerts'), { flush: true, cls: 'no-head' })}
-        <div class="grid g-kpi two">${kpi('Active time today', dur(k.active_min_today), plural(k.sessions_today, 'session'))}${kpi('Commits today',
-          String(k.commits_today))}</div>
-      </div>
+      <div class="grid">${lookCard(s, top)}</div>
     </div>`;
 }

@@ -1,9 +1,11 @@
 // Page shell: loads the snapshot, follows the live stream, routes, renders, and owns every DOM event.
+import { newlyNeeding, orchestrate, seenKey } from '../../shared/orchestrate.mjs';
+import { LIGHT_WORDS } from '../../shared/vocab.mjs';
 import { sessionAudit, taskTokens } from './api.js';
 import { ago } from './clock.js';
-import { subjectTitle } from './derive.js';
+import { sesName, sessionAsks, subjectTitle } from './derive.js';
 import { html } from './html.js';
-import { S, store } from './state.js';
+import { S, readSet, saveSet, store } from './state.js';
 import { href, openInVsCode } from './ui/parts.js';
 import { route } from './routes.js';
 import { rail } from './views/rail.js';
@@ -18,6 +20,7 @@ async function load() {
       s.error ?? r.status}</div>`; return; }
     if (s.version !== S.version) { S.runs.clear(); S.sessions.clear(); }
     S.snap = s; S.version = s.version; S.loadedAt = Date.now();
+    notifyNew();
     const ae = document.activeElement;
     if ((ae && $('#main').contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) || !$('#drawer').hidden) { S.pending = true; return; }
     render();
@@ -44,6 +47,7 @@ async function render() {
   S.pending = false;
   const seq = ++renderSeq;
   document.body.classList.toggle('calm', !S.details);
+  document.body.classList.toggle('compact', (location.hash || '').startsWith('#/compact'));
   $('#details').setAttribute('aria-pressed', String(S.details));
   const side = rail(location.hash || '#/');
   $('#rail').innerHTML = side.nav;
@@ -53,9 +57,45 @@ async function render() {
   if (seq !== renderSeq) return;
   if (S.snap.error) markup = html`<div class="notice" role="status">Showing the last good snapshot (${ago(S.snap.generated)}): ${S.snap.error}</div>${markup}`;
   const y = window.scrollY;
+  const focused = document.activeElement?.closest?.('.oline')?.dataset.row;
   $('#main').innerHTML = markup;
   window.scrollTo(0, y);
+  if (focused) document.querySelector(`.oline[data-row="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   $('#tip').hidden = true;
+  showNeeds();
+}
+
+// --- keeping an eye (plan 016 D6): the count in the tab title and icon, a notification when a session starts needing
+// the owner, seen marks dropped once their session's state changed. -------------------------------------------------
+const TITLE = document.title;
+const ICON = $('link[rel="icon"]')?.href ?? '';
+const badgeIcon = (n) => `data:image/svg+xml,${encodeURIComponent([
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2a78d6"/>',
+  '<circle cx="16" cy="16" r="7" fill="none" stroke="white" stroke-width="3"/><circle cx="23" cy="9" r="9" fill="#d63a2a"/>',
+  `<text x="23" y="13.5" font-size="13" font-family="sans-serif" font-weight="700" fill="white" text-anchor="middle">${n > 9 ? '9+' : n}</text></svg>`,
+].join(''))}`;
+
+function showNeeds() {
+  const live = new Set(S.snap.sessions.filter((x) => x.live).map(seenKey));
+  const kept = [...S.seenMarks].filter((k) => live.has(k));
+  if (kept.length !== S.seenMarks.size) { S.seenMarks = new Set(kept); saveSet('cockpit.seenMarks', S.seenMarks); }
+  const n = orchestrate(S.snap, { seen: S.seenMarks }).counts.needs;
+  document.title = n ? `(${n}) ${TITLE}` : TITLE;
+  const icon = $('link[rel="icon"]');
+  if (icon) icon.href = n ? badgeIcon(n) : ICON;
+}
+
+/** A browser notification per session that started needing the owner since the last snapshot (seen marks ignored:
+ *  they hide a need from the count, they do not change the session's state). Opt-in, this browser only. */
+function notifyNew() {
+  const next = orchestrate(S.snap, {});
+  const fresh = newlyNeeding(S.orch, next);
+  S.orch = next;
+  if (!S.notify || globalThis.Notification?.permission !== 'granted') return;
+  for (const r of fresh.slice(0, 3)) {
+    const n = new Notification(`${sesName(r.session)}: ${LIGHT_WORDS[r.light]?.[2] ?? r.light}`, { body: sessionAsks(r.session, 140), tag: r.id });
+    n.onclick = () => { window.focus(); location.hash = href.session(r.id); n.close(); };
+  }
 }
 window.addEventListener('hashchange',
   () => { S.pickRun = null; S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }); });
@@ -68,6 +108,17 @@ const ACTIONS = {
   page: (t) => { const i = t.dataset.page.lastIndexOf('|'); S.page[t.dataset.page.slice(0, i)] = Number(t.dataset.page.slice(i + 1)); return true; },
   openSession: (t) => { openInVsCode(t); },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
+  nowby: (t) => { S.nowBy = t.dataset.nowby; store.set('cockpit.nowBy', S.nowBy); return true; },
+  // Re-read before writing: another tab (the compact panel) may have changed the same set since this one loaded it.
+  pin: (t) => { S.pins = readSet('cockpit.pins'); toggle(S.pins, t.dataset.pin); saveSet('cockpit.pins', S.pins); return true; },
+  seenMark: (t) => {
+    S.seenMarks = readSet('cockpit.seenMarks'); toggle(S.seenMarks, t.dataset.seenMark); saveSet('cockpit.seenMarks', S.seenMarks); return true;
+  },
+  notify: () => {
+    const on = S.notify && globalThis.Notification?.permission === 'granted';
+    if (on || !globalThis.Notification) { S.notify = false; store.set('cockpit.notify', '0'); return true; }
+    Notification.requestPermission().then((p) => { S.notify = p === 'granted'; store.set('cockpit.notify', S.notify ? '1' : '0'); render(); });
+  },
   adays: (t) => { S.anaDays = Number(t.dataset.adays); S.page = {}; return true; },
   aby: (t) => { S.anaBy = t.dataset.aby; return true; },
   asort: (t) => { S.anaSort = t.dataset.asort; S.page['ana-tasks'] = 0; return true; },
@@ -85,6 +136,7 @@ const ACTIONS = {
   copy: (t) => { navigator.clipboard?.writeText(t.dataset.copy).then(() => { t.textContent = 'Copied'; }, () => { t.textContent = t.dataset.copy; }); },
   file: (t, e) => { e.preventDefault(); openFile(t.dataset.runid, t.dataset.file); },
 };
+function toggle(set, key) { if (set.has(key)) set.delete(key); else set.add(key); }
 const ACTION_SELECTOR = Object.keys(ACTIONS).map((k) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`).join(',');
 document.addEventListener('click', (e) => {
   const t = e.target.closest(ACTION_SELECTOR);
@@ -96,6 +148,28 @@ document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { 
 document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; });
 document.addEventListener('keydown',
   (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') closeDrawer(); });
+// Keys on Now (plan 016): j/k move between session lines, Enter opens the focused one in VS Code (else its page),
+// x marks it seen, p pins its topic. Never while typing in a field.
+const LINE_KEYS = {
+  j: (line, all) => all[Math.min(all.length - 1, all.indexOf(line) + 1)]?.focus(),
+  k: (line, all) => all[Math.max(0, all.indexOf(line) - 1)]?.focus(),
+  Enter: (line) => {
+    const b = line?.querySelector('[data-open-session]');
+    if (b) openInVsCode(b); else if (line) location.hash = href.session(line.dataset.row);
+  },
+  x: (line) => line?.querySelector('[data-seen-mark]')?.click(),
+  p: (line) => line?.closest('.ogroup')?.querySelector('[data-pin]')?.click(),
+};
+document.addEventListener('keydown', (e) => {
+  const tag = e.target.tagName ?? '';
+  if (!LINE_KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(tag)) return;
+  if (e.key === 'Enter' && /^(BUTTON|A)$/.test(tag)) return; // a focused button or link keeps its own Enter
+  const all = [...document.querySelectorAll('#main .oline')];
+  const line = e.target.closest?.('.oline');
+  if (!all.length || (!line && e.key !== 'j')) return;
+  e.preventDefault();
+  if (line) LINE_KEYS[e.key](line, all); else all[0].focus();
+});
 $('#details').addEventListener('click', () => { S.details = !S.details; store.set('cockpit.details', S.details ? '1' : '0'); render(); });
 
 async function openFile(runId, rel) {
@@ -136,4 +210,11 @@ $('#theme').addEventListener('click', () => {
 });
 const savedTheme = store.get('cockpit.theme', '');
 if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+// Pins and seen marks set in another tab of the cockpit (the compact panel and the full page) show here too.
+window.addEventListener('storage', (e) => {
+  if (e.key === 'cockpit.pins') S.pins = readSet('cockpit.pins');
+  else if (e.key === 'cockpit.seenMarks') S.seenMarks = readSet('cockpit.seenMarks');
+  else return;
+  render();
+});
 load().then(connect);

@@ -67,7 +67,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/work', '#/alerts', '#/tokens', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/compact', '#/work', '#/alerts', '#/tokens', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
@@ -123,4 +123,28 @@ test('the work board renders in every grouping', T, async () => {
     S.group = group;
     check(`board by ${group}`, await route('#/work'));
   }
+});
+
+test('Now by topic and by state, with a pinned topic, a seen mark and the ended folds open (plan 016)', T, async () => {
+  const { orchestrate, seenKey } = await import('../../shared/orchestrate.mjs');
+  const live = P.sessions.filter((x) => x.live);
+  assert.ok(live.length, 'the fixture has an open session');
+  const o = orchestrate(P, {});
+  const keys = o.groups.map((g) => g.key);
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, pins: new Set([keys.at(-1)]), seenMarks: new Set([seenKey(live[0])]),
+    show: new Set(['otoday', ...keys.map((k) => `oended-${k}`)]) });
+  S.nowBy = 'topic';
+  const topic = check('now by topic', await route('#/'));
+  assert.match(topic, /class="ogroup /, 'a topic group');
+  assert.match(topic, /class="oline /, 'a session line');
+  assert.match(topic, /data-pin="[^"]+" aria-pressed="true"/, 'the pinned topic');
+  assert.match(topic, /data-nowby="state"/);
+  const compact = check('now compact', await route('#/compact'));
+  assert.match(compact, /class="oboard compact"/);
+  assert.doesNotMatch(compact, /Needs a look/, 'the side panel shows only the sessions');
+  S.nowBy = 'state';
+  const state = check('now by state', await route('#/'));
+  assert.match(state, /Working now/);
+  assert.doesNotMatch(state, /class="ogroup /);
+  S.nowBy = 'topic'; S.pins = new Set(); S.seenMarks = new Set();
 });

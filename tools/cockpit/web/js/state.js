@@ -5,7 +5,15 @@ export const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked: per-viewer convenience only */ } },
 };
 
+/** A set kept in the per-browser store as a JSON list (pins, seen marks); empty when the store is blocked or garbled. */
+export const readSet = (k) => { try { const v = JSON.parse(store.get(k, '[]')); return new Set(Array.isArray(v) ? v.map(String) : []); } catch { return new Set(); } };
+export const saveSet = (k, set) => store.set(k, JSON.stringify([...set]));
+
 export const S = {
+  // Now (plan 016): by topic or by state; the browser's pinned topics and seen marks; notifications when a session
+  // starts needing the owner; the last orchestration, to tell which sessions are new.
+  nowBy: store.get('cockpit.nowBy', 'topic'), pins: readSet('cockpit.pins'), seenMarks: readSet('cockpit.seenMarks'),
+  notify: store.get('cockpit.notify', '0') === '1', orch: null,
   snap: null, version: null, runs: new Map(), sessions: new Map(), pending: false, connected: false, loadedAt: 0,
   details: store.get('cockpit.details', '0') === '1', range: 14, sev: 'top', pickRun: null,
   group: store.get('cockpit.group', 'status'), project: 'all', q: '', adhoc: false, older: false,
