@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // ledger: the run's append-only history (run contract §4). Node, no dependencies.
 //   node ledger.mjs append <run> <kind> <json | @file | ->   validate the kind's fields, add ts, append one line
+//   node ledger.mjs append <run> --batch <@file | ->         one "<kind> <json>" per line; all validated, then one write
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
 //                                                                  no passing gate cites a run file that does not exist
@@ -297,8 +298,34 @@ function requireRun(run) {
 /** Append one entry; returns the written object. Throws on a refused entry or an unsafe ledger. Each line carries the
  *  harness session that wrote it (`session`, from CLAUDE_CODE_SESSION_ID unless the entry has one), so a reader can
  *  tie a run to the sessions that worked on it (plan 010 gap G3). */
-export function append(run, kind, entry, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID } = {}) {
+export function append(run, kind, entry, opts = {}) {
+  const [obj] = appendMany(run, [{ kind, entry }], opts);
+  return obj;
+}
+
+/** Validate every entry, then write them all in one append (plan 020): a milestone costs one call, and a refused entry
+ *  writes nothing. Each item is { kind, entry }; errors name the 1-based item number as "line N". */
+export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID } = {}) {
   requireRun(run);
+  const objs = items.map(({ kind, entry }, i) => {
+    try { return prepare(run, kind, entry, session); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); }
+  });
+  const file = path.join(run, LEDGER);
+  if (fs.existsSync(file)) {
+    const size = fs.statSync(file).size;
+    if (size > 0) {
+      const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(1);
+      fs.readSync(fd, b, 0, 1, size - 1); fs.closeSync(fd);
+      if (b[0] !== 0x0a) throw new Error(`${LEDGER} ends with a partial line; run validate and repair it before appending`);
+    }
+  }
+  const buf = Buffer.from(objs.map((o) => JSON.stringify(o) + '\n').join(''), 'utf8');
+  const fd = fs.openSync(file, 'a'); // one write in append mode: the lines land whole after every earlier line
+  try { fs.writeSync(fd, buf, 0, buf.length); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  return objs;
+}
+
+function prepare(run, kind, entry, session) {
   // An artifact without sha256 gets the file's own hash; the file must be there and inside the run first.
   if (kind === 'artifact' && entry && typeof entry === 'object' && !Object.hasOwn(entry, 'sha256') && typeof entry.path === 'string' && !artifactPathErrors(entry.path).length) {
     let a;
@@ -312,24 +339,11 @@ export function append(run, kind, entry, { session = process.env.CLAUDE_CODE_SES
     errs.push(...(a.err ? [a.err] : artifactFileErrors(run, { ...entry, local: false })));
   }
   if (errs.length) throw new Error(errs.join('; '));
-  const file = path.join(run, LEDGER);
-  if (fs.existsSync(file)) {
-    const size = fs.statSync(file).size;
-    if (size > 0) {
-      const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(1);
-      fs.readSync(fd, b, 0, 1, size - 1); fs.closeSync(fd);
-      if (b[0] !== 0x0a) throw new Error(`${LEDGER} ends with a partial line; run validate and repair it before appending`);
-    }
-  }
   const { kind: given, ...fields } = entry;
   if (kind === 'evidence' && EVIDENCE_KINDS.includes(given)) fields.evidence_kind = given;
   if (kind === 'side_effect') fields.action = fields.action.toLowerCase(); // has compares actions case-insensitively
   if (session && fields.session === undefined) fields.session = String(session);
-  const obj = { ts: new Date().toISOString(), kind, ...fields };
-  const line = Buffer.from(JSON.stringify(obj) + '\n', 'utf8');
-  const fd = fs.openSync(file, 'a'); // one write in append mode: the line lands whole after every earlier line
-  try { fs.writeSync(fd, line, 0, line.length); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  return obj;
+  return { ts: new Date().toISOString(), kind, ...fields };
 }
 
 /** Entries of a kind whose fields equal every filter (compared as strings; a side_effect action ignores case). Throws when the ledger cannot be read exactly. */
@@ -390,20 +404,43 @@ export function validateRun(run) {
     if (!closed && ledger.entries.some((e) => e.kind === 'gate' && e.id === 'G-LEARN' && e.result === 'pass')) errs.push(`${STATE}: G-LEARN passed but status is ${state.status}; Finish sets done, partial or abandoned with next: END`);
     if (closed && String(state.next) !== 'END') errs.push(`${STATE}: status ${state.status} needs next: END`);
     if (!closed && String(state.next) === 'END') errs.push(`${STATE}: next: END needs a closed status (${CLOSED.join(', ')}), got ${state.status}`);
+    // A finished run has nothing to resume (plan 020); partial and abandoned keep their handoff for the next session.
+    const resumeAt = state.handoff && typeof state.handoff === 'object' ? state.handoff.resume_at : null;
+    if (state.status === 'done' && resumeAt !== null && resumeAt !== undefined) errs.push(`${STATE}: status done keeps handoff.resume_at ${resumeAt}; Finish sets it to ~`);
   }
   return errs;
 }
 
+function readText(arg) {
+  if (arg === '-') return fs.readFileSync(0, 'utf8');
+  if (arg?.startsWith('@')) return fs.readFileSync(arg.slice(1), 'utf8');
+  return arg;
+}
+
 function readJson(arg) {
-  let text;
-  if (arg === '-') text = fs.readFileSync(0, 'utf8');
-  else if (arg?.startsWith('@')) text = fs.readFileSync(arg.slice(1), 'utf8');
-  else text = arg;
+  const text = readText(arg);
   if (text === undefined) throw new Error('missing <json>');
   try { return JSON.parse(text.replace(/^﻿/, '')); } catch (e) { throw new Error(`the entry is not valid JSON: ${e.message}`); }
 }
 
-const USAGE = 'usage: ledger.mjs append <run> <kind> <json|@file|-> | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
+/** A batch: one entry per line as `<kind> <json>`; blank lines are skipped, numbering counts entries. */
+function readBatch(arg) {
+  const text = readText(arg);
+  if (text === undefined) throw new Error('missing <@file|->');
+  const items = [];
+  for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const n = items.length + 1;
+    const m = /^(\S+)\s+(.+)$/.exec(line);
+    if (!m) throw new Error(`line ${n}: expected <kind> <json>`);
+    try { items.push({ kind: m[1], entry: JSON.parse(m[2]) }); } catch (e) { throw new Error(`line ${n}: the entry is not valid JSON: ${e.message}`); }
+  }
+  if (!items.length) throw new Error('the batch has no entries');
+  return items;
+}
+
+const USAGE = 'usage: ledger.mjs append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" per line, all or nothing) | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
 
 function main(argv) {
   const [cmd, run, ...rest] = argv;
@@ -411,6 +448,11 @@ function main(argv) {
     if (cmd === 'append') {
       const [kind, json] = rest;
       if (!run || !kind || json === undefined) { console.error(USAGE); return 2; }
+      if (kind === '--batch') {
+        const objs = appendMany(path.resolve(run), readBatch(json));
+        console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')}) at ${objs[0].ts}`);
+        return 0;
+      }
       const obj = append(path.resolve(run), kind, readJson(json));
       console.log(`appended ${kind} at ${obj.ts}`);
       return 0;

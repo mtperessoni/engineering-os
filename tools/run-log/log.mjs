@@ -110,7 +110,7 @@ export function toYaml(obj, { header = [], inline = [] } = {}) {
 const DIGEST_HEADER = [
   'Run log: one agent session, distilled from its transcript by Core tools/run-log/log.mjs (plan 007). Generated: do not edit.',
   'summary: the one-line roll-up; grep -r "^summary:" over a project folder lists its runs.',
-  'tokens: input + output + cache read + cache write, summed over every turn. peak_context: the largest single-turn input.',
+  'tokens: input + output + cache read + cache write, summed over every turn. peak_context: the largest single-turn input. base_context: the first turn input, before any work.',
   'tokens_by / tokens_agents_by: the same totals by kind {in, out, cache_read, cache_write}; cache_read is context re-read each turn, not new work.',
   'agents[].result: ok | error | stopped | launched | unfinished | unknown; recovered: failed, was resumed and finished.',
   'commits[].subject, pr_titles, last_text: the commit subject line, the PR title, the session\'s last message; redacted and cut. areas: where it edited.',
@@ -183,6 +183,16 @@ function extract(lines) {
         const u = { name: b.name, ts: rec.timestamp };
         uses.set(b.id, u);
         if (b.name === 'Skill' && inp.skill) { u.skill = { name: String(inp.skill), via: 'tool', ts: rec.timestamp, result: 'unknown' }; out.skills.push(u.skill); }
+        else if (b.name === 'Read' && (out.cwd || rec.cwd)) {
+          // A playbook the model cannot invoke is loaded by reading its SKILL.md (plan 020). Only a read from outside the
+          // session folder counts: inside it, a session reading a SKILL.md is editing that skill, not running it.
+          const fp = String(inp.file_path || '').replace(/\\/g, '/');
+          const m = /\/(?:playbooks|skills)\/([^/]+)\/SKILL\.md$/i.exec(fp);
+          const cwd = String(out.cwd || rec.cwd).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+          if (m && !fp.toLowerCase().startsWith(`${cwd}/`) && !out.skills.some((s) => s.name === m[1])) {
+            u.skill = { name: m[1], via: 'read', ts: rec.timestamp, result: 'unknown' }; out.skills.push(u.skill);
+          }
+        }
         else if ((b.name === 'Agent' || b.name === 'Task')) {
           u.agent = { type: inp.subagent_type || 'general-purpose', desc: short(inp.description, 80), ts: rec.timestamp, result: 'unknown' };
           u.background = inp.run_in_background === true;
@@ -281,7 +291,7 @@ function extract(lines) {
 /** Turns (distinct model messages), tool calls, the largest single-turn input, models and time span of a transcript. */
 function usageOf(lines) {
   const seen = new Set(); const models = new Set(); const stamps = [];
-  let turns = 0; let calls = 0; let peak = 0; let lastWork = null;
+  let turns = 0; let calls = 0; let peak = 0; let base = null; let lastWork = null;
   const by = { in: 0, out: 0, cache_read: 0, cache_write: 0 }; // the tokens total split by kind (plan 010 gap G1)
   for (const line of lines) {
     let rec; try { rec = JSON.parse(line); } catch { continue; }
@@ -294,13 +304,15 @@ function usageOf(lines) {
     if (m.usage && m.id && !seen.has(m.id)) {
       seen.add(m.id); turns++;
       const u = m.usage;
-      peak = Math.max(peak, (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0));
+      const input = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+      peak = Math.max(peak, input);
+      if (base === null) base = input; // the load before any work: system prompt, tools, listings, CLAUDE.md (plan 020)
       by.in += u.input_tokens || 0; by.out += u.output_tokens || 0;
       by.cache_read += u.cache_read_input_tokens || 0; by.cache_write += u.cache_creation_input_tokens || 0;
     }
   }
   stamps.sort();
-  return { turns, tool_calls: calls, peak_context: peak, models: [...models], started: stamps[0] ?? null, ended: stamps.at(-1) ?? null, lastWork, by };
+  return { turns, tool_calls: calls, peak_context: peak, base_context: base ?? 0, models: [...models], started: stamps[0] ?? null, ended: stamps.at(-1) ?? null, lastWork, by };
 }
 
 /** The digest of one session's transcript lines (strings); subagents: [{ meta, lines }]. Pure: no I/O. */
@@ -382,6 +394,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
     turns: own.turns,
     tool_calls: own.tool_calls,
     peak_context: own.peak_context,
+    base_context: own.base_context,
     models: [...x.models],
     cwd,
     branches: s.branches,

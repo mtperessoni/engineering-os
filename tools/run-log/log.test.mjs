@@ -594,3 +594,28 @@ test('hook: SessionStart starts the catch-up and the PR sync (every 15 min), eac
   // A spawn that throws never fails the session's start.
   assert.equal(runHook(JSON.stringify({ hook_event_name: 'SessionStart' }), { vault: v, spawnFn: () => { throw new Error('no node'); } }), 0);
 });
+
+// Plan 020 W1: a playbook the model could not invoke is loaded by reading its SKILL.md; the run log must still name it.
+test('digest: a SKILL.md read from outside the session folder counts as a skill loaded by read', T, () => {
+  const d = digestLines(lines(
+    human(0, 'use the bug playbook'),
+    use(1, 'Read', { file_path: 'C:\Projects\engineering-os\playbooks\bug-resolution\SKILL.md' }, 'r1'),
+    result(1, 'r1', '1\t---\n2\tname: bug-resolution'),
+    use(2, 'Read', { file_path: 'C:/work/shop-app/.claude/skills/write-tests/SKILL.md' }, 'r2'),
+    result(2, 'r2', 'inside the session folder: editing, not running'),
+    use(3, 'Read', { file_path: 'C:/Projects/engineering-os/playbooks/bug-resolution/SKILL.md' }, 'r3'),
+    result(3, 'r3', 'read again'),
+  ));
+  assert.deepEqual(d.skills.map((s) => [s.name, s.via, s.result]), [['bug-resolution', 'read', 'ok']]);
+});
+
+test('digest: base_context is the first turn input, the load before any work', T, () => {
+  const turn = (min, id, u) => base({ type: 'assistant', timestamp: ts(min), message: { id, content: [{ type: 'text', text: 'x' }], usage: u } });
+  const d = digestLines(lines(
+    human(0, 'go'),
+    turn(1, 'a1', { input_tokens: 3, cache_read_input_tokens: 30000, cache_creation_input_tokens: 53000, output_tokens: 9 }),
+    turn(2, 'a2', { input_tokens: 1, cache_read_input_tokens: 90000, cache_creation_input_tokens: 500, output_tokens: 9 }),
+  ));
+  assert.equal(d.base_context, 83003);
+  assert.equal(d.peak_context, 90501);
+});
