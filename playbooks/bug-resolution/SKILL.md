@@ -34,6 +34,17 @@ The owner decides at every human gate, and nothing skips one. Before G2 nothing 
 
 "Contract §n" is a section of `shared/run-contract.md`. Every bare path (`intake.md`, `evidence/`, `plan.md`, ...) is under `<run>`. Step IDs in the ledger are `S<n>` with the numbers below; evidence IDs follow contract §4 (`E-S8`, `E-S13-2`, `E-G1`). A step that writes a record (a file under `evidence/`, `intake.md`, `context-map.md`) appends its `evidence` line `E-S<n>` as it writes it; the templates cite only those IDs and gate IDs. A gate ID cited as `E-G<id>` names that gate's own line (contract §5), and the gate line's `evidence` field names the records it rests on, never its own ID. A cited evidence file holds the output the claim rests on (the fetch, the search, the command and its result): an empty file is no evidence. Every worktree this run makes (steps 9, 14, 16, 19) gets, at once, its `step` line saying `made: this run` (contract §2a step 4) and its `evidence` line with the path and SHA (`E-S9-1`, `E-S16-1`, ...), so Finish knows what it may remove.
 
+**Never** (the rule's enforcer is its `rules/index.md` row; a check named here adds to it):
+- commit, change a tracked file or write to the tracker before the G2 answer ([R-SCOPE-01]);
+- push, open a PR or comment on the ticket before that item's own answer (at G5, or at G-HANDOFF for the handoff comment) ([R-OUT-01]); transition the ticket, merge or deploy at all (this playbook's own, step 22);
+- edit unapproved files ([R-SCOPE-03] · `checks.mjs files`);
+- do what [R-GIT-01] and [R-OPS-01] forbid;
+- change a safety net without the owner's explicit yes ([R-SAFE-01]).
+
+**Done means:** G-DOD passes over DOD-1 to DOD-11 of `assets/closing.md` (step 23).
+
+**Owner supplies:** the ticket or symptom, the access the bindings name, and the answers at G2 (go-ahead), G-REPRO (only when no reproduction runs), G-HANDOFF (only when another team owns the cause) and G5 (ship).
+
 ## Bindings
 
 Bindings and their defaults are contract §2; a missing one never stops the run before the go-ahead. Where this playbook uses each:

@@ -22,6 +22,17 @@ The owner's PR has review comments, from people or from an automated reviewer, a
 
 **The human gates.** G1.1, the feedback sheet, comes after triage and before any edit. G3.1, the replies sheet, comes before anything leaves the machine. G2.1 between them is an evidence gate. A PR that is no longer open gets G0.4, the route sheet, instead of all three.
 
+**Never** (the rule's enforcer is its `rules/index.md` row; a check named here adds to it):
+- commit or change a tracked file before the G1.1 answer ([R-SCOPE-01]);
+- push, reply, resolve, update the description or re-request before that item's own answer at G3.1 ([R-OUT-01]); approve, merge or transition the ticket at all (this playbook's own, S3.4);
+- amend or rewrite history, cut a new branch or force-push (this playbook's own, S2.0, S2.2 and S3.4);
+- edit unapproved files ([R-SCOPE-03] · `checks.mjs files`);
+- fix a request to change a safety net: it is an owner question ([R-SAFE-01]).
+
+**Done means:** G-DOD passes over DOD-1 to DOD-6 at Finish.
+
+**Owner supplies:** the PR link or number, the access the host procedure names, and the answers at G1.1 (feedback sheet) and G3.1 (replies sheet), or at G0.4 for a PR that is no longer open.
+
 ## S0 Scope, project, intake
 
 **S0.1 Read `shared/run-contract.md` first**, and follow its S0 order (contract §1). The steps below only add what is specific to PR feedback. Invoking this playbook counts as the request to read and triage, and the owner's answer to the feedback sheet is the scope yes ([R-SCOPE-01]).
