@@ -576,3 +576,45 @@ test('gate honesty knows the layout folders sheets/ and work/ (RUN-ART-12)', T, 
   assert.match(errs, /gate G2 passes citing sheets\/go-ahead\.md, which does not exist/);
   assert.match(errs, /gate G2 passes citing work\/context-map\.md, which does not exist/);
 });
+
+// Plan 020 W1: one call per milestone. A batch is all or nothing, so a bad line never leaves half a milestone behind.
+test('append --batch writes every line of a batch in order, in one call', T, () => {
+  const run = runDir();
+  const batch = [
+    'step {"step":"S7","result":"context map written"}',
+    '',
+    'evidence {"id":"E-S7","claim":"map","status":"confirmed","artifact":"work/context-map.md"}',
+    'gate {"id":"G1","result":"pass","evidence":"E-S7"}',
+  ].join('\n');
+  const r = spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-'], { input: batch, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /appended 3 entries/);
+  assert.deepEqual(lines(run).map((e) => e.kind), ['step', 'evidence', 'gate']);
+  const file = path.join(run, 'b.txt');
+  fs.writeFileSync(file, 'step {"step":"S8","result":"ok"}\n');
+  assert.equal(cli('append', run, '--batch', `@${file}`).status, 0);
+  assert.equal(lines(run).length, 4);
+});
+
+test('append --batch writes nothing when one line is refused, and names that line', T, () => {
+  const run = runDir();
+  append(run, 'step', { step: 'S1', result: 'ok' });
+  const before = fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8');
+  const bad = 'step {"step":"S2","result":"ok"}\ngate {"id":"G1","result":"maybe","evidence":"E-1"}\n';
+  const r = spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-'], { input: bad, encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /line 2/);
+  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), before);
+  const r2 = spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-'], { input: 'step not json\n', encoding: 'utf8' });
+  assert.equal(r2.status, 2);
+  assert.match(r2.stderr, /line 1/);
+});
+
+test('validateRun names a done run whose handoff still points at a step; a partial run may keep one', T, () => {
+  const done = runDir();
+  fs.writeFileSync(path.join(done, 'state.yaml'), STATE.replace('status: active', 'status: done').replace('next: S0.5', 'next: END').replace('resume_at: ~', 'resume_at: S16'));
+  assert.match(validateRun(done).join('\n'), /status done keeps handoff\.resume_at S16/);
+  const partial = runDir();
+  fs.writeFileSync(path.join(partial, 'state.yaml'), STATE.replace('status: active', 'status: partial').replace('next: S0.5', 'next: END').replace('resume_at: ~', 'resume_at: S16'));
+  assert.deepEqual(validateRun(partial), []);
+});
