@@ -2,6 +2,10 @@
 
 > Load this when you place a gate, choose its type, define what evidence proves it, decide how it is enforced, or word a claim in a report. Step fields are in [writing-steps.md](writing-steps.md); what happens after a failed gate (exceptions, loops, escalation) is in [branching-and-exceptions.md](branching-and-exceptions.md). These formats are canonical; `skill:playbook-runtime` executes them ([README.md §6](README.md#6-the-runtime-protocol)).
 
+## Contents
+
+[1. Gates and checkpoints](#1-gates-and-checkpoints) · [2. Gate types](#2-gate-types) · [3. Standard gates](#3-standard-gates) · [4. Where to place gates](#4-where-to-place-gates) · [5. Evidence records](#5-evidence-records) · [6. Claims](#6-claims-confirmed-or-probable-and-how-sure) · [7. Enforcement](#7-enforcement)
+
 ## 1. Gates and checkpoints
 
 A **checkpoint** is a step's `Success` field: checked by the agent, not recorded as a gate, cheap. A **gate** is a blocking transition with a type, a pass condition and an evidence slot; its result is recorded in the run state and audited. Use a gate when something later depends on the result (a decision, a phase, the DoD, a claim in the report) or when skipping it is a known failure mode.

@@ -2,6 +2,10 @@
 
 > Load this when you build, review or evaluate the bug playbook (v0 in the [Phase 0 walking skeleton](../../roadmap/phase-0-walking-skeleton.md) slices 0.6a–0.6b, v1 and the full draft in roadmap [Phase 3](../../roadmap/phase-3-bug-resolution.md)), or need to know which step, gate or skill a bug run uses. It follows the [playbook authoring standard](../../standards/playbook-authoring/README.md) and restates none of it: run state, gate rows, evidence records, standard exceptions, decision sheets (GT-04) and progress lines are executed by `skill:playbook-runtime` at `S0.1`. The owner's rules are cited by ID from [rules/index.md](../../../rules/index.md); plan decisions `R1-D…` and `R2-D…` are in [ADR-0012](../../decisions/ADR-0012-plan-decisions.md).
 
+## Contents
+
+[1. v0 (walking skeleton)](#1-v0-walking-skeleton) · [2. Scope, non-goals, triggers, inputs, outputs](#2-scope-non-goals-triggers-inputs-outputs) · [3. Playbook draft](#3-playbook-draft) · [4. Skills required](#4-skills-required) · [5. Extension points](#5-extension-points)
+
 | File | Answers |
 |---|---|
 | README.md (this file) | v0, scope, triggers, inputs, outputs, steps, gates, exceptions, DoD, report, skills, extension points |

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Mechanical pass of the /doc-audit playbook (plan 002, slice S6). Node, no dependencies, offline.
-// Usage: node check.mjs [--root <dir>] [--out <file>] [--no-terms] [--term-check <script>] [--s0-cap <lines>]
+// Usage: node check.mjs [--root <dir>] [--out <file>] [--no-terms] [--term-check <script>] [--s0-cap <tokens>]
 //                       [--allow <tsv>] [--list-checks] [--staged] [path ...]
 //   --staged: check the staged .md files (git index of --root), never evals/fixtures/ or docs/archive/; the pre-commit mode.
 //   path: files or folders relative to --root (default: the working directory). No path: rules/, docs/
@@ -27,18 +27,18 @@ export const CHECKS = [
   { id: 'language', audit: 'M-08', severity: 'warn', pass: 'no paragraph reads as Portuguese once quoted owner text, code and URLs are removed (R-LANG-01)' },
   { id: 'term', audit: 'M-09', severity: 'error', pass: 'tools/hooks/term-check.mjs reports no registered term in a file in scope (tracked files only; value and project withheld)' },
   { id: 'frontmatter', audit: 'M-20', severity: 'error', pass: 'SKILL.md: frontmatter parses as the YAML subset, name and description first, name equals the folder, description starts "Use when" and has "Do not use when", no harness key; a playbook has metadata.eos-kind "playbook" and the eos-* keys' },
-  { id: 'skill-size', audit: 'M-12', severity: 'error', pass: 'a SKILL.md has at most 300 lines' },
+  { id: 'skill-size', audit: 'LC-03', severity: 'warn', pass: 'a SKILL.md has at most 500 lines and a body (after the frontmatter) of at most 4,000 tokens for a playbook core or 3,000 for a skill (docs/architecture/context-loading.md §1)' },
   { id: 'pointer', audit: 'skill bundle', severity: 'error', pass: 'every references/, assets/ and _shared/ file is named by a pointer, every pointer names a file, and a reference is pointed to from SKILL.md' },
   { id: 'read-when', audit: 'skill bundle', severity: 'warn', pass: 'every reference and shared .md says when to read it in its first lines, and every SKILL.md line that points to a reference says when' },
-  { id: 's0-load', audit: 'skill bundle', severity: 'info', pass: 'lines loaded at S0 (SKILL.md plus the files its S0 section names) stay at or under the cap (default 400); reported for every playbook' },
+  { id: 's0-load', audit: 'LC-03', severity: 'info', pass: 'tokens loaded at S0 (SKILL.md plus the files its S0 section names) stay at or under the cap (default 6,000, context-loading §1); reported for every playbook, warns above the cap' },
   { id: 'dup-sentence', audit: 'M-13', severity: 'warn', pass: 'no normalised sentence of 60+ characters appears in two files, unless one occurrence links the other (R-SSOT-01)' },
   { id: 'adr-status', audit: 'M-16', severity: 'error', pass: 'every ADR has a valid Status line and an index row; no index row calls a proposed ADR canonical, accepted or decided (warn)' },
   { id: 'stale-enforced', audit: 'M-15', severity: 'warn', pass: 'an "enforced now" section names no `eos <command>` while Core has no eos tool' },
   { id: 'load-line', audit: 'M-07', severity: 'warn', pass: 'every docs/ file has a "> Load ..." line in its first 5 lines' },
-  { id: 'doc-size', audit: 'M-12', severity: 'warn', pass: 'every docs/ file has at most 300 lines' },
+  { id: 'doc-size', audit: 'M-12', severity: 'warn', pass: 'every docs/ file has at most 300 lines and 5,000 tokens' },
   { id: 'index-orphan', audit: 'M-17', severity: 'warn', pass: 'every docs/ file is linked from another file in scope (run when docs/INDEX.md is in scope)' },
   { id: 'description', audit: 'LC-02, LC-24', severity: 'error', pass: 'a SKILL.md description has at most 1,024 characters and no XML-like tag (errors: spec limits); over 300 characters or in the first or second person warns' },
-  { id: 'ref-contents', audit: 'LC-25', severity: 'warn', pass: 'a reference or shared .md over 100 lines has a table of contents in its first 25 lines' },
+  { id: 'ref-contents', audit: 'LC-25', severity: 'warn', pass: 'a reference, shared, docs/ or rules/ .md over 100 lines has a table of contents in its first 25 lines' },
   { id: 'path-sep', audit: 'LC-26', severity: 'warn', pass: 'no backslash path in a skill bundle or shared file' },
   { id: 'date-bound', audit: 'LC-27', severity: 'warn', pass: 'no date-conditioned instruction in a skill bundle or shared file, outside metadata, code, example files and an "Old patterns" section' },
 ];
@@ -56,7 +56,12 @@ let HARNESS_KEYS = HARNESS_FALLBACK;
 try { ({ HARNESS_KEYS } = await import(new URL('../install-skill.mjs', import.meta.url))); } catch { /* fallback list */ }
 
 const rel = (root, abs) => path.relative(root, abs).split(path.sep).join('/');
-const countLines = (t) => (t === '' ? 0 : t.split('\n').length - (t.endsWith('\n') ? 1 : 0));
+// Token estimate: UTF-8 bytes ÷ 4, rounded up, the one estimate the budgets of context-loading §1 use.
+const tokens = (t) => Math.ceil(Buffer.byteLength(t, 'utf8') / 4);
+const fmt = (n) => n.toLocaleString('en-US');
+// Budgets (context-loading §1; changes/005 slice 8): L2 body per kind, the S0 load, and a docs/ file.
+const BODY_CAP = { playbook: 4000, skill: 3000 };
+const DOC_TOKEN_CAP = 5000; // the L4 row of context-loading §1
 const exists = (p) => { try { fs.statSync(p); return true; } catch { return false; } };
 
 export function githubSlug(heading) {
@@ -131,7 +136,7 @@ function foldBlockScalars(fmLines) {
   return out;
 }
 
-export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allow, only } = {}) {
+export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, allow, only } = {}) {
   root = path.resolve(root ?? process.cwd());
   const findings = [];
   const add = (check, file, line, severity, message) => findings.push({ check, file, line, severity, message });
@@ -240,7 +245,9 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allo
     // M-07, M-12 docs header and size.
     if (isDocs) {
       if (!d.lines.slice(0, 5).some((l) => /^>\s*(Load|Read|Open|This is the only file)/i.test(l))) add('load-line', d.rel, 1, 'warn', 'no "> Load this when ..." line in the first 5 lines');
+      const t = tokens(d.text);
       if (d.lines.length > 300) add('doc-size', d.rel, 1, 'warn', `${d.lines.length} lines, over 300; split it or move detail to a file read on demand`);
+      else if (t > DOC_TOKEN_CAP) add('doc-size', d.rel, 1, 'warn', `about ${fmt(t)} tokens, over ${fmt(DOC_TOKEN_CAP)}; split it or move detail to a file read on demand`);
     }
     // Frontmatter of other documents (M-20).
     if (d.fm[1] && path.basename(d.abs) !== 'SKILL.md') {
@@ -287,7 +294,13 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allo
         if (missing.length) add('frontmatter', s.rel, 1, 'warn', `metadata lacks ${missing.join(', ')}`);
       }
     }
-    if (s.lines.length > 300) add('skill-size', s.rel, 1, 'error', `${s.lines.length} lines, over 300; move detail to references/ read on demand`);
+    // LC-03: the spec's line limit and our token budget for the body; both warn.
+    const bodyTokens = tokens(s.lines.slice(s.fm[1] ? s.fm[1] + 1 : 0).join('\n'));
+    const cap = BODY_CAP[isPlaybook ? 'playbook' : 'skill'];
+    const over = [];
+    if (s.lines.length > 500) over.push(`${s.lines.length} lines, over 500`);
+    if (bodyTokens > cap) over.push(`body about ${fmt(bodyTokens)} tokens, over ${fmt(cap)}`);
+    if (over.length) add('skill-size', s.rel, 1, 'warn', `${over.join('; ')} (LC-03); move detail to references/ or phases/ read on demand`);
 
     // Pointers inside the bundle.
     const bundleFiles = new Set();
@@ -327,17 +340,17 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allo
       const start = s.lines.findIndex((l) => /^## S0\b/.test(l));
       if (start >= 0) {
         let end = s.lines.findIndex((l, i) => i > start && /^## /.test(l)); if (end < 0) end = s.lines.length;
-        const parts = [['SKILL.md', s.lines.length]];
+        const parts = [['SKILL.md', tokens(s.text)]];
         const seen = new Set();
         for (const l of s.lines.slice(start, end)) {
           for (const m of l.matchAll(/(?<![\w/.-])((?:references|assets)\/[\w./-]*\w|shared\/[\w.-]*\w)/g)) {
             if (seen.has(m[1])) continue; seen.add(m[1]);
             const abs = m[1].startsWith('shared/') ? (shared ? path.join(shared, m[1].slice(7)) : null) : path.join(bundle, m[1]);
-            if (abs && exists(abs)) parts.push([m[1], countLines(fs.readFileSync(abs, 'utf8').replace(/\r\n/g, '\n'))]);
+            if (abs && exists(abs)) parts.push([m[1], tokens(fs.readFileSync(abs, 'utf8').replace(/\r\n/g, '\n'))]);
           }
         }
         const total = parts.reduce((a, [, n]) => a + n, 0);
-        add('s0-load', s.rel, start + 1, total > s0Cap ? 'warn' : 'info', `S0 load ${total} lines (${parts.map(([p, n]) => `${p} ${n}`).join('; ')}), cap ${s0Cap}`);
+        add('s0-load', s.rel, start + 1, total > s0Cap ? 'warn' : 'info', `S0 load ${fmt(total)} tokens (${parts.map(([p, n]) => `${p} ${fmt(n)}`).join('; ')}), cap ${fmt(s0Cap)}`);
       }
     }
   }
@@ -399,6 +412,13 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 400, allo
   const UNIT = '(?!\\s*(?:lines?|tokens?|characters?|chars?|bytes?|words?|files?|items?|ms|seconds?|minutes?|kb|mb)\\b)';
   const DATE = new RegExp(`\\b(?:before|after|until|since|as of)\\s+(?:${YEAR}-\\d{2}(?:-\\d{2})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+(?:\\d{1,2},?\\s+)?${YEAR}\\b|${YEAR}\\b${UNIT})`, 'i');
   const BACKSLASH = /(?:^|[\s`"'(=])((?:[A-Za-z]:|\$[\w:]+|%\w+%|[\w.~-]+)(?:\\[\w.$%~-]+)+)/g;
+  // LC-25 also covers docs/ and rules/ (slice 8): agents read them whole, like references.
+  for (const d of docs.filter((x) => !inBundle(x.abs) && /^(docs|rules)\//.test(x.rel) && x.lines.length > 100)) {
+    const head = d.lines.slice(0, 25);
+    const toc = head.some((l) => /^#{1,6}\s+(?:contents|table of contents|on this page|index)\b/i.test(l))
+      || head.filter((l) => /^\s*(?:[-*]|\d+\.)\s*\[[^\]]+\]\(#[^)]+\)/.test(l)).length >= 3;
+    if (!toc) add('ref-contents', d.rel, 1, 'warn', `${d.lines.length} lines and no table of contents in the first 25 lines (LC-25)`);
+  }
   for (const d of docs.filter((x) => inBundle(x.abs))) {
     const base = path.basename(d.abs);
     const example = /^example-/.test(base);

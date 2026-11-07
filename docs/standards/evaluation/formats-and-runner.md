@@ -2,6 +2,10 @@
 
 > Load this when you create a component's `evals/` folder, write or change the runner, parse a harness transcript, set an eval cost budget, or migrate an existing eval asset. What each eval type means is in [eval-types.md](eval-types.md); maturity criteria in [../evaluation.md](../evaluation.md). Format details marked "verify in slice 1.11" were not confirmed against live harness versions ([archived research](../../archive/research/agent-skills-and-harnesses.md), gaps section).
 
+## Contents
+
+[1. Layout](#1-layout-of-componentevals) · [2. Result records](#2-result-records-append-only-jsonl) · [3. The runner](#3-the-minimal-eos-eval-runner) · [4. Parsing transcripts](#4-parsing-transcripts) · [5. Cost control](#5-cost-control) · [6. Mapping of existing assets](#6-mapping-of-existing-assets)
+
 ## 1. Layout of `<component>/evals/`
 
 Aligned with the agentskills.io evaluating-skills formats (`<component>/evals/evals.json`, `grading.json`, `benchmark.json`) so that the official `skill-creator` scripts and viewer remain usable on skills. Non-skill components use the same shape.

@@ -2,6 +2,10 @@
 
 > Load this to know what to build, in which order, how long it takes and how you know a phase is done. Open only the phase file you are executing. Decisions R1-D1…D17, R2-D1…D17, R3-D1…D8, R4-Dn and A-Dn are defined in [ADR-0012](../decisions/ADR-0012-plan-decisions.md); the open decisions OD-1…OD-14 are defined at the end of this file; terms are in the [glossary](../glossary.md).
 
+## Contents
+
+[Why this order](#why-this-order-evidence) · [Conventions](#conventions) · [Phases](#phases) · [Totals](#totals) · [Payback](#payback-estimate) · [Critical path and MVP](#critical-path-and-mvp) · [CLI commands](#cli-commands-and-the-slice-that-builds-them) · [Success criteria](#success-criteria-for-the-engineering-os) · [Risk register](#risk-register) · [Open decisions](#open-decisions-for-the-owner)
+
 ## Why this order (evidence)
 The order follows the evidence in Vault os-plan/research/historical-pattern-analysis.md §8–§9, not the brief's listing order.
 - **Walking skeleton first, value first inside it.** Heavy orchestrated pipelines were built, measured as slow and abandoned; the assets that survive are thin. The field-run clock starts in Phase 0: the first field run comes after ≈ 6.4 h of slices, ≈ 8.5 h with reviews, usually two working days (R1-D1, R2-D7; the canonical figure is the [Phase 0](phase-0-walking-skeleton.md) order line).

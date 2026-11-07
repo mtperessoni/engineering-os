@@ -104,14 +104,44 @@ test('the term check calls the hook script, keeps only files in scope and never 
 });
 
 test('playbook frontmatter: keys, name, description, kind and harness keys; SKILL.md line cap', T, () => {
-  const bad = '---\nname: wrong\nallowed-tools: Bash\ndescription: "Does things."\nmetadata:\n  eos-version: "0.1.0"\n---\n\n# x\n' + 'line\n'.repeat(300);
+  const bad = '---\nname: wrong\nallowed-tools: Bash\ndescription: "Does things."\nmetadata:\n  eos-version: "0.1.0"\n---\n\n# x\n' + 'line\n'.repeat(500);
   const root = fixture({ ...RULES, 'playbooks/good/SKILL.md': SKILL('good'), 'playbooks/bad/SKILL.md': bad, 'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' });
   const r = run(root, ['playbooks']);
   const fm = of(r, 'frontmatter');
   assert.ok(fm.every((f) => f.file === 'playbooks/bad/SKILL.md'), JSON.stringify(fm));
   const msgs = fm.map((f) => f.message).join('\n');
   for (const want of [/name .*folder/, /harness key allowed-tools/, /Use when/, /Do not use when/, /eos-kind/]) assert.match(msgs, want);
-  assert.deepEqual(of(r, 'skill-size').map((f) => f.file), ['playbooks/bad/SKILL.md']);
+  assert.deepEqual(of(r, 'skill-size').map((f) => `${f.file}:${f.severity}`), ['playbooks/bad/SKILL.md:warn']);
+  assert.match(of(r, 'skill-size')[0].message, /over 500/);
+});
+
+// Plan 005 slice 8: size budgets in tokens (bytes ÷ 4), as context-loading §1 sets them.
+test('a SKILL.md body over its token budget warns even under 500 lines: 4,000 for a playbook core, 3,000 for a skill; frontmatter is not body', T, () => {
+  const dense = (n) => `${'w'.repeat(396)}\n`.repeat(n); // 397 bytes, about 99 tokens per line
+  const skill = (name, body) => `---\nname: ${name}\ndescription: >-\n  Use when testing. Do not use when not testing.\nmetadata:\n  eos-kind: "skill"\n---\n\n# ${name}\n\n${body}`;
+  const root = fixture({ ...RULES,
+    'playbooks/big/SKILL.md': SKILL('big', dense(42)),
+    'playbooks/fit/SKILL.md': SKILL('fit', dense(36)),
+    'skills/sbig/SKILL.md': skill('sbig', dense(32)),
+    'skills/sfit/SKILL.md': skill('sfit', dense(28)),
+    'skills/fmonly/SKILL.md': skill('fmonly', '').replace('Use when testing.', `Use when ${'testing '.repeat(120)}.`) + dense(28),
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n',
+  });
+  const r = run(root, ['playbooks', 'skills']);
+  const sz = of(r, 'skill-size');
+  assert.deepEqual(sz.map((f) => `${f.file}:${f.severity}`).sort(), ['playbooks/big/SKILL.md:warn', 'skills/sbig/SKILL.md:warn']);
+  assert.match(sz.find((f) => f.file === 'playbooks/big/SKILL.md').message, /tokens, over 4,000/);
+  assert.match(sz.find((f) => f.file === 'skills/sbig/SKILL.md').message, /tokens, over 3,000/);
+});
+
+test('a docs/ file over 5,000 tokens warns even when it has few lines', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/wide.md': '# W\n\n> Load this when testing.\n\n' + `${'w'.repeat(999)}\n`.repeat(21),
+    'docs/ok.md': '# O\n\n> Load this when testing.\n\n' + `${'w'.repeat(999)}\n`.repeat(19),
+  });
+  const ds = of(run(root, ['docs']), 'doc-size');
+  assert.deepEqual(ds.map((f) => f.file), ['docs/wide.md']);
+  assert.match(ds[0].message, /tokens, over 5,000/);
 });
 
 test('bundle pointers: orphans, missing files, shared files and placeholder pointers', T, () => {
@@ -178,12 +208,13 @@ test('the S0 load is reported per playbook and warns above the cap', T, () => {
     'playbooks/p/references/b.md': '# B\n\nRead when working.\n' + 'x\n'.repeat(50),
     'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' + 'x\n'.repeat(20),
   });
-  const skillLines = SKILL('p', extra).split('\n').length; // includes the empty string after the final newline
+  const tok = (s) => Math.ceil(Buffer.byteLength(s, 'utf8') / 4);
+  const want = tok(SKILL('p', extra)) + tok('# C\n\nRead at S0.\n' + 'x\n'.repeat(20)) + tok('# A\n\nRead before step 1.\n' + 'x\n'.repeat(10));
   const r = run(root, ['playbooks']);
   const s0 = of(r, 's0-load');
   assert.equal(s0.length, 1);
   assert.equal(s0[0].severity, 'info');
-  assert.match(s0[0].message, new RegExp(`S0 load ${skillLines - 1 + 23 + 13} lines`));
+  assert.match(s0[0].message, new RegExp(`S0 load ${want.toLocaleString('en-US')} tokens .*cap 6,000`));
   assert.equal(of(run(root, ['playbooks'], { s0Cap: 50 }), 's0-load')[0].severity, 'warn');
 });
 
@@ -291,7 +322,7 @@ test('skill descriptions: over 1,024 characters or holding a tag is an error; ov
   assert.deepEqual(at('good'), []);
 });
 
-test('a reference or shared file over 100 lines needs a table of contents in its first 25 lines', T, () => {
+test('a reference, shared, docs/ or rules/ file over 100 lines needs a table of contents in its first 25 lines', T, () => {
   const root = fixture({ ...RULES,
     'playbooks/p/SKILL.md': SKILL('p', '1. Read `references/long.md` when long.\n2. Read `references/toc.md` when toc.\n3. Read `references/short.md` when short.\n'),
     'playbooks/p/references/long.md': LONG('# Long\n\nRead when long.\n\n'),
@@ -299,9 +330,12 @@ test('a reference or shared file over 100 lines needs a table of contents in its
     'playbooks/p/references/short.md': '# Short\n\nRead when short.\n',
     'playbooks/_shared/run-contract.md': LONG('# Contract\n\nRead at S0.\n\n'),
     'docs/long.md': LONG('# Doc\n\n> Load this when.\n\n'),
+    'docs/tocdoc.md': LONG('# Doc\n\n> Load this when.\n\n## Contents\n\n- [One](#one)\n\n'),
+    'docs/archive/old.md': LONG('# Old\n\n'),
+    'rules/long.md': LONG('# Rules\n\n'),
   });
-  assert.deepEqual(of(run(root, ['playbooks', 'docs']), 'ref-contents').map((f) => `${f.file}:${f.severity}`).sort(),
-    ['playbooks/_shared/run-contract.md:warn', 'playbooks/p/references/long.md:warn']);
+  assert.deepEqual(of(run(root, ['playbooks', 'docs', 'rules']), 'ref-contents').map((f) => `${f.file}:${f.severity}`).sort(),
+    ['docs/long.md:warn', 'playbooks/_shared/run-contract.md:warn', 'playbooks/p/references/long.md:warn', 'rules/long.md:warn']);
 });
 
 test('backslash paths in a skill bundle warn; regex escapes and files outside bundles do not', T, () => {

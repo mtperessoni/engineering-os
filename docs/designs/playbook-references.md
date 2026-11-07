@@ -2,16 +2,20 @@
 
 > Load this when you add, move or delete a file a playbook reads, when you write a step's pointer to one, or when `/doc-audit` reports a pointer without a file or a file without a pointer. It lists every shared and playbook-local file a run can read, with the trigger that loads it and the slice or playbook that owns it. Plan: `changes/002-playbooks-v0.3/plan.md` §3 and §5.
 
+## Contents
+
+[1. Loading rules](#1-loading-rules) · [2. Shared references](#2-shared-references-playbooks_shared-installed-as-shared) · [3. Playbook-local references](#3-playbook-local-references) · [4. Where the v0.2 run contract went](#4-where-the-v02-run-contract-went)
+
 ## 1. Loading rules
 
 The playbooks follow skill-creator's progressive disclosure: the description is always in context, `SKILL.md` loads when the playbook starts, and everything else loads only when a step needs it.
 
-- **S0 load** is `SKILL.md` plus `shared/run-contract.md`. Both stay lean: `SKILL.md` at most 300 lines (enforced by `tools/install-skill.test.mjs`), the contract only what every run needs from S0.
+- **S0 load** is `SKILL.md` plus `shared/run-contract.md`. Their target is the S0 load budget of [context-loading §1](../architecture/context-loading.md#1-loading-tiers-and-budgets), with the contract holding only what every run needs from S0. All five playbooks are over it today (`check.mjs` check `s0-load`), until they are split as the [playbook standard](../standards/playbook-authoring/README.md) says. `tools/install-skill.test.mjs` also caps `SKILL.md` at 300 lines.
 - **One pointer, one trigger.** Each reference is pointed to from the one step that needs it, with "read when ...". The file repeats the trigger in its first lines ("Read when: ..."), so a reader that lands on it knows whether it should be there.
 - **References vs assets.** `references/` is read (method, examples, host facts); `assets/` is filled by the run (sheets, briefs, record templates). A template filled in braces is an asset.
 - **One file per variant.** Host procedures are split by `pr_host`; a run reads one.
 - **Self-contained bundle.** A run never needs a file outside the installed skill: the standard (`docs/standards/playbook-authoring/`) and the designs (`docs/designs/*/`) are for authors. A playbook that names one marks it "not needed to run".
-- **Table of contents** only for a reference over 300 lines (none today).
+- **Table of contents** for a reference or shared file over 100 lines (LC-25, [eval-types §1](../standards/evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)).
 - **Parity.** Every file has a pointer and every pointer has a file. `/doc-audit` checks it mechanically (`tools/doc-audit/check.mjs`: checks `pointer` and `read-when`).
 
 ## 2. Shared references (`playbooks/_shared/`, installed as `shared/`)
