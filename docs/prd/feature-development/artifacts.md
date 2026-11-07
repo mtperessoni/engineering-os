@@ -15,7 +15,7 @@ The progress line (here also at every slice end) and the final message are the s
 
 ## The run folder
 
-`<Vault>/runs/<project>/<ticket>/<date>-feature-development-<ticket>-r<N>/`
+`<Vault>/tickets/<project>/<subject>/runs/feature-development-r<N>/`
 
 Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
 
