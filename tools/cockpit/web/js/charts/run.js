@@ -14,7 +14,7 @@ export function stepper(run) {
   const idx = Math.max(0, lanes.indexOf(cur));
   const closed = ['done', 'partial', 'abandoned'].includes(run.status);
   const state = run.waiting ? 'wait' : run.status === 'blocked' ? 'block' : '';
-  const gates = (key) => run.timeline.marks.filter((m) => m.kind === 'gate' && m.lane === key).map((m) => html`${m.label} ${m.result === 'pass' ? '✓'
+  const gates = (key) => run.timeline.marks.filter((m) => m.kind === 'gate' && m.lane === key).map((m) => `${m.label} ${m.result === 'pass' ? '✓'
     : m.result === 'fail' ? '✕' : '⏸'}`).join(' · ');
   return html`<div class="stepper" role="list">${lanes.map((l, i) => { const cls = closed || i < idx ? 'done' : i === idx ? html`now ${state}`
     : ''; return html`<div class="step ${cls}" role="listitem" ${tipAttr([l.title, `${
@@ -54,14 +54,14 @@ export function stageGantt(run) {
     const [cls, label] = PHASE_ST[p.status] ?? ['upcoming', p.status];
     const open = p.status === 'current' || p.status === 'waiting' || p.status === 'blocked';
     const inPhase = marks.filter((m) => m.lane === p.key && (m.kind === 'step' || m.kind === 'gate'));
-    const tip = [`${p.title}: ${label}`, ...inPhase.slice(0, 12).map((m) => html`${m.kind === 'gate' ? '◆' : '•'} ${m.label}${m.result ? html` ${m.result}`
-      : ''}${m.detail ? html`: ${String(m.detail).slice(0, 70)}` : ''}`), inPhase.length > 12 ? `… ${inPhase.length - 12} more` : ''];
+    const tip = [`${p.title}: ${label}`, ...inPhase.slice(0, 12).map((m) => `${m.kind === 'gate' ? '◆' : '•'} ${m.label}${m.result ? ` ${m.result}`
+      : ''}${m.detail ? `: ${String(m.detail).slice(0, 70)}` : ''}`), inPhase.length > 12 ? `… ${inPhase.length - 12} more` : ''];
     const work = p.start ? Math.max(0, Math.round((ms(p.end) - ms(p.start)) / 60000)) : null;
     const bar = p.start ? html`<span class="g-bar ${cls}" style="left:${pos(p.start)}%;width:${Math.max(1.2,
       pos(p.end) - pos(p.start))}%" ${tipAttr(tip)}></span>` : '';
     const ext = p.start && open ? html`<span class="g-ext ${cls}" style="left:${pos(p.end)}%;width:${Math.max(0, 100 - pos(p.end))}%" ${
       tipAttr([`${label} since ${clock(p.end)}`, `${dur(minsSince(p.end))} so far`])}></span>` : '';
-    const gates = p.gates.map((g) => html`${g.id} ${g.result === 'pass' ? '✓' : g.result === 'fail' ? '✕' : '⏸'}`).join(' · ');
+    const gates = p.gates.map((g) => `${g.id} ${g.result === 'pass' ? '✓' : g.result === 'fail' ? '✕' : '⏸'}`).join(' · ');
     const summary = p.start ? `${plural(p.steps, 'step')}${gates ? ` · ${gates}` : ''} · ${dur(work)}${open ? ` · ${label} ${
       dur(minsSince(p.end))}` : ''}` : label;
     return html`<div class="g-row ${cls}"><div class="g-l">${p.title}</div><div class="g-t">${bar}${ext}</div><div class="g-s">${summary}</div></div>`;

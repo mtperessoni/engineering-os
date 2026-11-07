@@ -37,7 +37,7 @@ The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page
 
 1. Read-only and local (CKP-PRIN-01, 03); no dependency and no build step (CKP-PRIN-05).
 2. One home per rule: a word or a state rule in `shared/vocab.mjs`, a number or time format in `shared/format.mjs` and `shared/time.mjs`, a threshold in `limits.mjs` (or `ANALYTICS`). Never a second copy.
-3. Markup only through `html``…``: every value is escaped unless it is markup itself; attributes in double quotes; a list renders item by item (no `.join('')`, no `+=` of markup). `raw()` only for a constant of the page.
+3. Markup only through `html``…``: every value is escaped unless it is markup itself; attributes in double quotes; a list renders item by item (no `.join('')`, no `+=` of markup; a separator between pieces of markup is `join(list, sep)` from `html.js`). Text stays a plain template string (a sentence, a tooltip line, a label joined with `' · '`): tagging text as `html`` ` and then joining or concatenating it escapes it twice. `raw()` only for a constant of the page.
 4. A view is a pure function of the snapshot and the UI state; it imports `ui/`, `charts/`, `derive.js`, `shared/`, never another view and never `main.js`. Only `main.js` touches the DOM.
 5. A decision about the data (a state, a lane, an outcome) is computed in the model or a pure shared module, with a test; the page turns it into words and markup.
 6. A component's class carries the component's name; no inline style except a computed width, position or colour.

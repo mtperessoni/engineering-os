@@ -24,6 +24,10 @@ function part(v) {
   return esc(v);
 }
 
+/** A list with a separator between its items, for html``: `${join(items, ' · ')}`. Never `.join(sep)` on markup: it
+ *  turns the pieces into text, and html`` would escape them a second time. */
+export const join = (list, sep) => list.flatMap((x, i) => (i ? [sep, x] : [x]));
+
 /** Tagged template: html`<b>${value}</b>` escapes value; nested html`` stays markup. */
 export function html(strings, ...values) {
   let out = strings[0];
