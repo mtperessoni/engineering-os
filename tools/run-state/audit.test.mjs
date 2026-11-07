@@ -38,7 +38,7 @@ test('a closed run that follows the contract has no problem', T, () => {
   makeRun(r, 'bug-resolution-r1');
   const res = auditRuns(r);
   assert.equal(res.runs.length, 1);
-  const run = byRun(res, 'p/x-1/runs/bug-resolution-r1');
+  const run = byRun(res, 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.equal(run.contract, true);
   assert.deepEqual(run.problems, []);
   assert.equal(res.problems, 0);
@@ -53,18 +53,18 @@ test('a folder outside the contract is flagged: bad name, no state.yaml, no ledg
   makeRun(r, 'bug-resolution', {}); // no -r<N>
   makeRun(r, 'feature-development-r1', {}); // name does not carry the state's playbook
   const res = auditRuns(r);
-  const o = byRun(res, 'a/2026-11-06-abc-5856');
+  const o = byRun(res, 'a/tickets/2026-11-06-abc-5856');
   assert.equal(o.contract, false);
   assert.ok(o.problems.some((p) => /outside the contract/.test(p) && /state\.yaml/.test(p) && /ledger\.jsonl/.test(p)), o.problems.join(' | '));
-  assert.equal(byRun(res, 'p/x-1/runs/bug-resolution').contract, false);
-  assert.equal(byRun(res, 'p/x-1/runs/feature-development-r1').contract, false);
+  assert.equal(byRun(res, 'p/tickets/x-1/runs/bug-resolution').contract, false);
+  assert.equal(byRun(res, 'p/tickets/x-1/runs/feature-development-r1').contract, false);
   assert.equal(res.problems, 3);
 });
 
 test('a run that fails ledger validate carries the validate errors', T, () => {
   const r = root();
   makeRun(r, 'bug-resolution-r1', { state: STATE({ route: undefined }) });
-  const run = byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1');
+  const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.ok(run.problems.some((p) => /validate: .*missing key route/.test(p)), run.problems.join(' | '));
 });
 
@@ -72,7 +72,7 @@ test('an open run is listed, not counted as a problem', T, () => {
   const r = root();
   makeRun(r, 'bug-resolution-r1', { state: STATE({ status: 'waiting-human', next: 'G1.1' }) });
   const res = auditRuns(r);
-  const run = byRun(res, 'p/x-1/runs/bug-resolution-r1');
+  const run = byRun(res, 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.equal(run.open, true);
   assert.equal(run.status, 'waiting-human');
   assert.deepEqual(run.problems, []);
@@ -87,7 +87,7 @@ test('a gate whose last result is fail is listed as a note; a fail followed by a
     L('gate', { id: 'G2', result: 'pass', evidence: 'E-G2' }),
     L('gate', { id: 'G2', result: 'fail', evidence: 'E-G2' }),
   ] });
-  const run = byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1');
+  const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.deepEqual(run.notes, ['gate G2 failed last']);
   assert.deepEqual(run.problems, []);
 });
@@ -100,7 +100,7 @@ test('a process with no stopped line is a problem, by pid or task id', T, () => 
     L('process', { pid: 34, command: 'npm test', event: 'started' }),
     L('process', { task_id: 'b7', command: 'npx playwright test', event: 'started' }),
   ] });
-  const run = byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1');
+  const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.deepEqual(run.problems.filter((p) => /process/.test(p)).sort(), ['process pid 34 (npm test) has no stopped line', 'process task b7 (npx playwright test) has no stopped line']);
 });
 
@@ -111,7 +111,7 @@ test('side effects are listed with action, target and host id, not counted as pr
     L('side_effect', { action: 'push', target: 'web@fix/x-1@abc1234', host_id: 'abc1234' }),
   ] });
   const res = auditRuns(r);
-  const run = byRun(res, 'p/x-1/runs/bug-resolution-r1');
+  const run = byRun(res, 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.deepEqual(run.side_effects, [
     { action: 'commit', target: 'web@fix/x-1#F1', host_id: 'abc1234' },
     { action: 'push', target: 'web@fix/x-1@abc1234', host_id: 'abc1234' },
@@ -125,10 +125,10 @@ test('the run folder name must be exactly <playbook>-<run> from state.yaml', T, 
   makeRun(r, '2026-11-06-bug-resolution-x-1-r1'); // the old long name
   makeRun(r, 'bug-resolution-r1', { subject: 'ABC-12', state: STATE({ subject: 'ABC-12' }) }); // a ticket key keeps its case
   const res = auditRuns(r);
-  assert.equal(byRun(res, 'p/x-1/runs/bug-resolution-r2').contract, false);
-  assert.equal(byRun(res, 'p/x-1/runs/2026-11-06-bug-resolution-x-1-r1').contract, false);
-  assert.ok(byRun(res, 'p/x-1/runs/bug-resolution-r2').problems.some((p) => /name is not bug-resolution-r1 \(state\.yaml playbook, run\)/.test(p)));
-  assert.equal(byRun(res, 'p/ABC-12/runs/bug-resolution-r1').contract, true);
+  assert.equal(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r2').contract, false);
+  assert.equal(byRun(res, 'p/tickets/x-1/runs/2026-11-06-bug-resolution-x-1-r1').contract, false);
+  assert.ok(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r2').problems.some((p) => /name is not bug-resolution-r1 \(state\.yaml playbook, run\)/.test(p)));
+  assert.equal(byRun(res, 'p/tickets/ABC-12/runs/bug-resolution-r1').contract, true);
 });
 
 test('one subject folder holds every run of the subject, whatever its playbook, beside its logs', T, () => {
@@ -140,7 +140,7 @@ test('one subject folder holds every run of the subject, whatever its playbook, 
   fs.writeFileSync(path.join(r, 'p', 'tickets', 'x-1', 'logs', 'notes.yaml'), '# notes\n');
   fs.mkdirSync(path.join(r, 'p', 'tickets', 'y-2', 'logs'), { recursive: true }); // a subject with logs and no run yet
   const res = auditRuns(r);
-  assert.deepEqual(res.runs.map((x) => x.run), ['p/x-1/runs/bug-resolution-r1', 'p/x-1/runs/ticket-tester-r1']);
+  assert.deepEqual(res.runs.map((x) => x.run), ['p/tickets/x-1/runs/bug-resolution-r1', 'p/tickets/x-1/runs/ticket-tester-r1']);
   assert.equal(res.problems, 0, res.runs.flatMap((x) => x.problems).join(' | '));
 });
 
@@ -153,14 +153,14 @@ test('only a project\'s tickets/ is walked: its knowledge, metrics and archive f
   }
   fs.writeFileSync(path.join(r, 'p', 'project.yaml'), 'id: p\n');
   const res = auditRuns(r);
-  assert.deepEqual(res.runs.map((x) => x.run), ['p/x-1/runs/bug-resolution-r1']);
+  assert.deepEqual(res.runs.map((x) => x.run), ['p/tickets/x-1/runs/bug-resolution-r1']);
   assert.equal(res.problems, 0);
 });
 
 test('the subject folder must be the subject of state.yaml', T, () => {
   const r = root();
   makeRun(r, 'bug-resolution-r1', { subject: 'z-9' });
-  const run = byRun(auditRuns(r), 'p/z-9/runs/bug-resolution-r1');
+  const run = byRun(auditRuns(r), 'p/tickets/z-9/runs/bug-resolution-r1');
   assert.equal(run.contract, false);
   assert.ok(run.problems.some((p) => /subject folder z-9 is not x-1 \(state\.yaml subject\)/.test(p)), run.problems.join(' | '));
 });
@@ -171,7 +171,7 @@ test('a run outside its subject\'s runs/ folder is one problem, and its inner fo
   fs.mkdirSync(path.join(under, 'evidence'));
   makeRun(r, 'bug-resolution-r1', { subject: 'x-1', inRuns: false }); // directly in the subject folder
   const res = auditRuns(r);
-  assert.deepEqual(res.runs.map((x) => x.run), ['p/bug-resolution-r1', 'p/x-1/bug-resolution-r1']);
+  assert.deepEqual(res.runs.map((x) => x.run), ['p/tickets/bug-resolution-r1', 'p/tickets/x-1/bug-resolution-r1']);
   for (const run of res.runs) assert.ok(run.problems.some((p) => /outside the contract: not in its subject's runs folder \(x-1\/runs\/\)/.test(p)), run.problems.join(' | '));
   assert.equal(res.problems, 2);
 });
@@ -179,7 +179,7 @@ test('a run outside its subject\'s runs/ folder is one problem, and its inner fo
 test('a null playbook, subject or run in state.yaml cannot vouch for the folder name', T, () => {
   const r = root();
   makeRun(r, 'whatever-r1', { state: STATE({ subject: '~' }) });
-  const run = byRun(auditRuns(r), 'p/x-1/runs/whatever-r1');
+  const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/whatever-r1');
   assert.equal(run.contract, false);
   assert.ok(run.problems.some((p) => /state\.yaml has no subject/.test(p)), run.problems.join(' | '));
 });
@@ -189,7 +189,7 @@ test('an evaluation run under projects/fixture/tickets/ may have any folder name
   makeRun(r, 'eval-bug-loans-arm-with', { project: 'fixture' });
   makeRun(r, 'anything', { project: 'fixture', subject: 'x-1' });
   const res = auditRuns(r);
-  assert.deepEqual(res.runs.map((x) => x.run), ['fixture/eval-bug-loans-arm-with', 'fixture/x-1/runs/anything']);
+  assert.deepEqual(res.runs.map((x) => x.run), ['fixture/tickets/eval-bug-loans-arm-with', 'fixture/tickets/x-1/runs/anything']);
   assert.ok(res.runs.every((x) => x.contract), res.runs.flatMap((x) => x.problems).join(' | '));
   const run = res.runs[0];
   assert.deepEqual(run.problems, []);
@@ -212,7 +212,7 @@ test('a stop matches its start by pid or by task id, whichever both lines carry'
     L('process', { task_id: 'c8', command: 'npm test', event: 'started' }),
     L('process', { pid: 56, task_id: 'c8', command: 'npm test', event: 'stopped' }),
   ] });
-  assert.deepEqual(byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1').problems, []);
+  assert.deepEqual(byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1').problems, []);
 });
 
 test('an open run lists its running processes and failed gates without counting them; a closed run counts the process', T, () => {
@@ -221,10 +221,10 @@ test('an open run lists its running processes and failed gates without counting 
   makeRun(r, 'bug-resolution-r1', { state: STATE({ status: 'active', next: 'S3' }), ledger });
   makeRun(r, 'bug-resolution-r1', { subject: 'y-1', state: STATE({ subject: 'y-1' }), ledger });
   const res = auditRuns(r);
-  const open = byRun(res, 'p/x-1/runs/bug-resolution-r1');
+  const open = byRun(res, 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.deepEqual(open.problems, []);
   assert.deepEqual(open.notes.sort(), ['gate G1 failed last', 'process pid 5 (npm test) has no stopped line']);
-  const closed = byRun(res, 'p/y-1/runs/bug-resolution-r1');
+  const closed = byRun(res, 'p/tickets/y-1/runs/bug-resolution-r1');
   assert.deepEqual(closed.problems, ['process pid 5 (npm test) has no stopped line']);
   assert.deepEqual(closed.notes, ['gate G1 failed last']);
   assert.equal(res.problems, 1);
@@ -233,7 +233,7 @@ test('an open run lists its running processes and failed gates without counting 
 test('state.yaml without a ledger is still validated, and an unknown status is not open', T, () => {
   const r = root();
   makeRun(r, 'bug-resolution-r1', { state: STATE({ status: 'finished', route: undefined }), ledger: null });
-  const run = byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1');
+  const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.ok(run.problems.some((p) => /validate: .*missing key route/.test(p)), run.problems.join(' | '));
   assert.equal(run.open, false);
 });
@@ -249,15 +249,15 @@ test('stray files and malformed ledger lines do not stop the audit; an unreadabl
   fs.mkdirSync(path.join(broken, 'ledger.jsonl')); // a folder where the ledger file belongs
   const res = auditRuns(r);
   assert.equal(res.runs.length, 2);
-  assert.ok(byRun(res, 'p/x-1/runs/bug-resolution-r1').problems.some((p) => /^validate: /.test(p)));
-  const b = byRun(res, 'p/y-1/runs/bug-resolution-r1');
+  assert.ok(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r1').problems.some((p) => /^validate: /.test(p)));
+  const b = byRun(res, 'p/tickets/y-1/runs/bug-resolution-r1');
   assert.ok(b.problems.some((p) => /unreadable/.test(p) && p.includes('ledger.jsonl')), b.problems.join(' | '));
 });
 
 test('a local artifact absent on this machine is a note, not a problem', T, () => {
   const r = root();
   makeRun(r, 'bug-resolution-r1', { ledger: [L('artifact', { path: 'evidence/shot.png', sha256: createHash('sha256').update('png').digest('hex'), local: true })] });
-  const run = byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1');
+  const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.deepEqual(run.problems, []);
   assert.deepEqual(run.notes, ['artifact evidence/shot.png is local and not on this machine']);
 });
@@ -268,12 +268,12 @@ test('an artifact whose file was deleted or changed after its ledger line is a p
   const run = makeRun(r, 'bug-resolution-r1', { ledger: [L('artifact', { path: 'evidence/shot.png', sha256: hash })] });
   fs.mkdirSync(path.join(run, 'evidence'));
   fs.writeFileSync(path.join(run, 'evidence', 'shot.png'), 'png');
-  assert.deepEqual(byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1').problems, []);
+  assert.deepEqual(byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1').problems, []);
   fs.writeFileSync(path.join(run, 'evidence', 'shot.png'), 'other');
-  const run2 = byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1');
+  const run2 = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.ok(run2.problems.some((p) => /^validate: .*artifact evidence\/shot\.png: sha256 differs/.test(p)), run2.problems.join(' | '));
   fs.rmSync(path.join(run, 'evidence', 'shot.png'));
-  const run3 = byRun(auditRuns(r), 'p/x-1/runs/bug-resolution-r1');
+  const run3 = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.ok(run3.problems.some((p) => /^validate: .*artifact evidence\/shot\.png: does not exist/.test(p)), run3.problems.join(' | '));
 });
 
@@ -306,7 +306,7 @@ test('CLI text names open runs, notes, problems and side effects', T, () => {
   const out = spawnSync(process.execPath, [SCRIPT, '--projects', r], { encoding: 'utf8' });
   assert.equal(out.status, 1, out.stderr);
   assert.match(out.stdout, /2 run\(s\) · 1 problem\(s\) · 1 open/);
-  assert.match(out.stdout, /p\/x-1\/runs\/bug-resolution-r1: active \(open\) · 1 side effect\(s\): commit web@fix\/x-1#F1/);
+  assert.match(out.stdout, /p\/tickets\/x-1\/runs\/bug-resolution-r1: active \(open\) · 1 side effect\(s\): commit web@fix\/x-1#F1/);
   assert.match(out.stdout, /note: gate G1 failed last/);
-  assert.match(out.stdout, /p\/x-1\/runs\/not-a-run:.*\n {2}problem: outside the contract/);
+  assert.match(out.stdout, /p\/tickets\/x-1\/runs\/not-a-run:.*\n {2}problem: outside the contract/);
 });
