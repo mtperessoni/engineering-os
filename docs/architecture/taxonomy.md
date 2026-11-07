@@ -57,6 +57,12 @@ A skill that signs the run contract ([run-contract.md](../../playbooks/_shared/r
 ### Runbook (not a component type)
 A team's operational document, for example how to deploy, restore or rotate a key. It is project Knowledge, kept in the project repo's `docs/` ([project-isolation.md](project-isolation.md)). A playbook that needs one links to it and never copies it.
 
+### Workflow (four senses, none a component type)
+- **Executable workflow:** the supporting artifact of that name ([Supporting artifacts](#supporting-artifacts-not-canonical-content)).
+- **The brief's "Workflow" category:** folded into Playbook ([ADR-0003](../decisions/ADR-0003-six-component-types.md)); the decision tree decides whether such a process is a playbook or a skill.
+- **A harness's multi-agent workflow feature:** orchestration a harness offers, used to build the OS (for example plans 001, 002 and 004) and not one of its components. Placed inside a playbook's `workflows/` folder, it is the first sense.
+- **"Workflow" in Anthropic's skill guide:** the steps and routes inside one skill or playbook (BP-03, BP-14 and BP-16 in [best-practices.md](../standards/skill-authoring/best-practices.md)).
+
 ## Supporting artifacts (not canonical content)
 
 | Artifact | What it is | Rule |
