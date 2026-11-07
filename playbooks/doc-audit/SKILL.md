@@ -24,6 +24,17 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Run folder** (`<run>`, contract §4): the run state as the contract defines it; `evidence/` holds `p1.jsonl` (the checker's findings), `judgment.jsonl` (the reading's findings, same shape) and `p5.jsonl` (the recheck); `findings-sheet.md` and `report.md` are the only Markdown, because they are what the owner reads.
 
+**Never** (the rule's enforcer is its `rules/index.md` row; a check named here adds to it):
+- change a file without an item answered A, B or D ([R-SCOPE-03] · `checks.mjs files` at DOD-3);
+- invent a part only the owner can name ([R-SCOPE-03]);
+- print, copy or quote a registered term's value (step 5; the term check inside `check.mjs`, tracked files only);
+- push, post or publish ([R-OUT-01]), or commit without the sheet's commit choice (this playbook's own, step 11);
+- edit a generated file ([R-SSOT-01]), or do what [R-GIT-01] forbids.
+
+**Done means:** G-DOD passes over DOD-1 to DOD-5 at Finish (step 13).
+
+**Owner supplies:** the scope (or the default), and the answers on the findings sheet (G3.1).
+
 ## S0 Scope and project
 
 0. Read `shared/run-contract.md` first; the steps below add only what is specific to auditing documents, and name a part of the contract kept in another file at the step that needs it.

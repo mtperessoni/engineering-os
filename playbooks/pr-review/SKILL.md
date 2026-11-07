@@ -22,6 +22,15 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Run folder** (`<run>`, contract §1 and §4): `state.yaml` and `ledger.jsonl` hold the run state; `evidence/` the review state, diff, integrity check, change map, quoted lines per finding and check output; `subagents/` the briefs and reports; `ship/` each rendered body; `review-sheet.md` and `report.md` are the only Markdown the owner reads.
 
+**Never** (the rule's enforcer is its `rules/index.md` row):
+- post, approve, request changes or dismiss before that item's own answer at G4.1; approve or merge on your own; dispatch an agent whose own instructions post ([R-OUT-01]);
+- edit a repository file ([R-SCOPE-01]), or check out the PR's branch in a shared tree ([R-GIT-01]);
+- kill a process by image name ([R-OPS-01]).
+
+**Done means:** G-DOD passes over DOD-1 to DOD-5 at Finish (step 21).
+
+**Owner supplies:** the PR links or numbers, the access the host procedure names, and the answers on the review sheet (G4.1).
+
 ## S0 Scope and project
 
 0. Read `shared/run-contract.md` first; the steps below add only what is specific to reviewing, and name a part of the contract kept in another file at the step that needs it.

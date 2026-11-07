@@ -22,6 +22,17 @@ Most owner turns in feature sessions re-establish what a plan should have settle
 
 How to read this: rules are cited by ID ([R-...]) and never restated. "Contract §n" is a section of `shared/run-contract.md`. Every other file is named at the one step that needs it; read it then, not before, so a run that stops at the go-ahead never pays for the build and ship references. A gate's `record:` file is written before its `gate` line (contract §5). A step that writes a record appends its `evidence` line as it writes it, and the sheets cite only IDs a step wrote; a cited evidence file holds the output the claim rests on (the fetch, the search, the command and its result), because an empty file is no evidence. Step IDs in the ledger and evidence IDs (contract §4) are `S0.<n>` for steps 0 to 6, `P<phase>.<n>` for steps 7 to 19 (`E-P1.8` is step 8, `E-P3.17` step 17) and `S20` at Finish; G1.9, G3.4 and G4.4 are gate IDs, not step numbers, and under plan B `-S<n>` names the slice. Design notes for authors, not needed to run: `$EOS_CORE/docs/designs/feature-development/README.md`.
 
+**Never** (the rule's enforcer is its `rules/index.md` row; a check named here adds to it):
+- commit, change a tracked file or write to the tracker before the G1.9 answer ([R-SCOPE-01]);
+- push, open a PR or comment on the ticket before that item's own answer at G4.4 ([R-OUT-01]); transition the ticket, approve, merge or deploy at all (this playbook's own, step 19);
+- edit a file outside the approved files of the slice ([R-SCOPE-03] · `checks.mjs files` before each commit);
+- do what [R-GIT-01] and [R-OPS-01] forbid;
+- touch another subject's worktree, or use a lint auto-fix flag (this playbook's own, steps 11 and 13).
+
+**Done means:** G-DOD passes over DOD-1 to DOD-5 at Finish (step 20).
+
+**Owner supplies:** the ticket or request, the access the bindings name, and the answers at G1.9 (go-ahead), G-SLICE (only when another slice follows) and G4.4 (ship).
+
 ## S0 Scope, project, intake
 
 0. Read `shared/run-contract.md` first; none of the contract is repeated here, and a part kept in another file is named at the step that needs it.
