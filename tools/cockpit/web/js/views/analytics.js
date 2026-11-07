@@ -1,0 +1,128 @@
+// Analytics (PRD §6.8): cost, efficiency and reasons, per session and per task.
+import { cut, dur, pct, plural, tok } from '../../../shared/format.mjs';
+import { KIND, table } from '../../../shared/vocab.mjs';
+import { analytics } from '../api.js';
+import { stackedBars } from '../charts/bars.js';
+import { clock } from '../clock.js';
+import { pbName, projName, sesName, subjectTitle } from '../derive.js';
+import { esc } from '../html.js';
+import { S } from '../state.js';
+import { card, empty, href, kindChip, kpi, link, pageOf, tipAttr } from '../ui/parts.js';
+
+export const ANA_DRIVERS = table({
+  agents: 'Subagents took most of the tokens: each one builds its own context.',
+  context: 'The context grew large or was compacted: every turn re-reads all of it, and a compaction writes it again.',
+  long: 'Many turns: each turn re-reads the whole conversation from the cache.',
+  rework: 'Several red checks (tests, lint, build) before going green.',
+  friction: 'Many tool errors for the calls made, denied permissions, or you stopped it.',
+  chatty: 'Many of your messages in one session: steering instead of a clear brief.',
+  no_result: 'A lot of new work with no commit, no file edit and no run.',
+  sessions: 'The task was spread over many sessions: each one rebuilds its context.',
+  retries: 'The task ran its playbook more than once.',
+  reviews: 'Several review rounds.',
+  wait: 'The task waited long for your answer.',
+});
+export const OUTCOME = table({ done: ['ok', '✓', 'done'], delivered: ['ok', '✓', 'committed'], partial: ['partial', '◐', 'partly done'], abandoned: ['', '✕', 'abandoned'], open: ['busy', '▶', 'in progress'], no_result: ['bad', '∅', 'no result'] });
+export const outcomePill = (t) => { const [c, i, l] = OUTCOME[t.outcome] ?? ['', '?', t.outcome]; return `<span class="pill ${c}" title="${esc(t.outcome_from === 'run' ? 'from its playbook run' : 'probable, from its sessions: no playbook run')}"><span class="i" aria-hidden="true">${i}</span>${esc(l)}${t.outcome_from === 'run' ? '' : ' ≈'}</span>`; };
+export const groupName = (g) => (KIND[g] ? KIND[g][0] : g === 'unfiled' ? 'Unfiled' : pbName(g));
+export const ratioTag = (r) => (r.ratio == null ? '' : `<span class="ana-ratio${r.outlier ? ' out' : ''}" title="${esc(r.outlier ? 'above the p90 of its group' : 'against the median of its group')}">×${r.ratio >= 10 ? Math.round(r.ratio) : r.ratio.toFixed(1)}</span>`);
+export const driverChips = (ds) => (ds.length ? `<div class="rchips">${ds.map((d) => `<span class="rc warn" ${tipAttr([d.label, d.evidence, ANA_DRIVERS[d.id]])}>${esc(d.label)}</span>`).join('')}</div>` : '<span class="muted">—</span>');
+
+/** "▲ 12 % vs the previous 7 days", neutral: more tokens is not always worse. */
+export function trend(cur, prev, days) {
+  if (cur == null || prev == null || !prev) return 'no earlier period to compare';
+  const d = Math.round((100 * (cur - prev)) / prev);
+  return `${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)} % vs the previous ${days === 1 ? 'day' : `${days} days`}`;
+}
+
+export async function viewAnalytics(tab = '') {
+  const days = S.anaDays;
+  const a = await analytics(days);
+  const c = a.kpis.current, p = a.kpis.previous;
+  const tabs = [['', 'Overview'], ['sessions', 'Sessions'], ['tasks', 'Tasks']];
+  const range = [1, 7, 14, 30].map((n) => `<button class="chip${days === n ? ' on' : ''}" data-adays="${n}">${n === 1 ? 'Today' : `${n} days`}</button>`).join('');
+  const cov = a.coverage;
+  const notes = [cov.eval && `${plural(cov.eval, 'eval session')} left out`, cov.live && `${cov.live} still open (in totals, not in medians)`, cov.no_split && `${cov.no_split} without a token split (their transcript is gone and the digest predates G1: in "recorded" only)`, cov.adhoc && `${cov.adhoc} ad hoc (no task: in sessions, not in tasks)`].filter(Boolean);
+  const head = `
+    <div class="page-head"><div><h1>Analytics</h1><div class="sub">How much the work costs in tokens and time, how efficient it was, and why. Medians, because a few sessions weigh as much as all the others. Every reason shows the number behind it.</div></div><div class="actions filters">${range}</div></div>
+    <nav class="ana-tabs" aria-label="Analytics views">${tabs.map(([k, l]) => `<a href="#/analytics${k ? `/${k}` : ''}" class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>
+    ${notes.length ? `<div class="notice">Of ${plural(cov.sessions, 'session')} in this range: ${esc(notes.join('; '))}.</div>` : ''}`;
+  if (tab === 'sessions') return head + anaSessions(a);
+  if (tab === 'tasks') return head + anaTasks(a);
+  const m = (st) => st?.median;
+  const k3 = (label, value, foot) => kpi(label, value, foot);
+  const kpis = `
+    <div class="grid g-kpi">
+      ${k3('New tokens per session', tok(m(c.tokens_new)), `median of ${c.tokens_new.n}${c.tokens_new.p90 != null ? ` · p90 ${tok(c.tokens_new.p90)}` : ''} · ${trend(m(c.tokens_new), m(p.tokens_new), days)}`)}
+      ${k3('New tokens per finished task', tok(m(c.tokens_per_task)), `median of ${plural(c.tokens_per_task.n, 'task')} done or committed · ${trend(m(c.tokens_per_task), m(p.tokens_per_task), days)}`)}
+      ${k3('Active time per session', dur(m(c.active_min)), `median · ${dur(c.active_total)} in all · ${trend(m(c.active_min), m(p.active_min), days)}`)}
+      ${k3('Lead time per finished task', dur(m(c.lead_min) == null ? null : Math.round(m(c.lead_min))), 'median, first session to closing')}
+    </div>
+    <div class="grid g-kpi">
+      ${k3('New tokens per active hour', tok(c.per_hour), trend(c.per_hour, p.per_hour, days))}
+      ${k3('New tokens per commit', tok(c.tokens_per_commit), trend(c.tokens_per_commit, p.tokens_per_commit, days))}
+      ${k3('New tokens per message of yours', tok(c.tokens_per_owner_turn), 'higher: the agent went further on each instruction')}
+      ${k3('Context re-read', c.reread_share == null ? '—' : `${Math.round(100 * c.reread_share)} %`, 'of all tokens: the conversation re-sent each turn')}
+    </div>
+    <div class="grid g-kpi">
+      ${k3('By subagents', c.agent_share == null ? '—' : `${Math.round(100 * c.agent_share)} %`, `of ${tok(c.tokens_total)} tokens recorded`)}
+      ${k3('Sessions with rework', c.rework_rate == null ? '—' : `${Math.round(100 * c.rework_rate)} %`, `${a.limits.reworkRed}+ red checks · before: ${p.rework_rate == null ? '—' : `${Math.round(100 * p.rework_rate)} %`}`)}
+      ${k3('Sessions with friction', c.friction_rate == null ? '—' : `${Math.round(100 * c.friction_rate)} %`, 'tool errors, denials or interrupts')}
+      ${k3('Outliers', String(c.outliers), `sessions above the p90 of their kind of work · ${c.compaction_rate == null ? '' : `${Math.round(100 * c.compaction_rate)} % compacted`}`)}
+    </div>`;
+  const daily = card('New tokens per day', stackedBars(a.daily.map((d) => ({ label: d.day.slice(5), values: { fresh: d.tokens_new } })), [{ key: 'fresh', name: 'new tokens', color: 'var(--s1)' }]), { hint: `${plural(c.sessions, 'session')} · ${plural(c.tasks, 'task')} · ${c.tasks_finished} finished` });
+  // Why: how often each reason appears, and the new tokens of the sessions that carry it.
+  const why = new Map();
+  for (const s of a.sessions) for (const d of s.drivers) { const w = why.get(d.id) ?? { id: d.id, label: d.label, n: 0, tokens: 0 }; w.n++; w.tokens += s.tokens_new ?? 0; why.set(d.id, w); }
+  const whyRows = [...why.values()].sort((x, y) => y.tokens - x.tokens);
+  const whyCard = card('Why sessions cost more', whyRows.length ? `<div class="table-wrap"><table class="ana-table"><thead><tr><th>Reason</th><th class="num">Sessions</th><th class="num">Their new tokens</th><th class="ana-help">What it means</th></tr></thead><tbody>${whyRows.map((w) => `<tr><td><b ${tipAttr([w.label, ANA_DRIVERS[w.id]])}>${esc(w.label)}</b></td><td class="num">${w.n} <span class="muted">(${pct(w.n, a.sessions.length)} %)</span></td><td class="num">${esc(tok(w.tokens))}</td><td class="sub ana-help">${esc(ANA_DRIVERS[w.id] ?? '')}</td></tr>`).join('')}</tbody></table></div><p class="say muted" style="margin:10px 16px">A session can carry several reasons. They are probable explanations from its own record (thresholds in tools/cockpit/analytics.mjs); the Sessions tab shows the numbers per session.</p>` : empty('No session in this range carries a reason.'), { flush: true });
+  const dims = [['group', 'Kind of work'], ['project', 'Project'], ['model', 'Model']];
+  const dim = dims.some(([k]) => k === S.anaBy) ? S.anaBy : 'group';
+  const label = (k) => (dim === 'group' ? groupName(k) : dim === 'project' ? projName(k) : k);
+  const by = a.by[dim];
+  const byCard = card('Compare', `<div class="table-wrap"><table class="ana-table"><thead><tr><th>${esc(dims.find(([k]) => k === dim)[1])}</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Median per session</th><th class="num">Active time</th><th class="num">Per active hour</th></tr></thead><tbody>${by.map((r) => `<tr><td>${esc(label(r.key))}</td><td class="num">${r.n}</td><td class="num">${esc(tok(r.tokens_new))}</td><td class="num">${esc(tok(r.median))}</td><td class="num">${esc(dur(r.active_min))}</td><td class="num">${esc(tok(r.per_hour))}</td></tr>`).join('')}</tbody></table></div>${dim === 'model' ? '<p class="say muted" style="margin:10px 16px">Tokens of different models do not cost the same: compare within a model.</p>' : ''}`, { flush: true, right: dims.map(([k, l]) => `<button class="chip${dim === k ? ' on' : ''}" data-aby="${k}">${esc(l)}</button>`).join('') });
+  return `${head}${kpis}${daily}${whyCard}${byCard}`;
+}
+
+export function anaSessions(a) {
+  const list = a.sessions.filter((s) => (!S.anaOutliers || s.outlier) && (!S.anaReasons || s.drivers.length));
+  const { items, pager } = pageOf('ana-sessions', list, 15);
+  const filters = `<button class="chip${S.anaOutliers ? ' on' : ''}" data-toggle="anaOutliers">Outliers only</button><button class="chip${S.anaReasons ? ' on' : ''}" data-toggle="anaReasons">With a reason</button>`;
+  const groups = Object.entries(a.groups.sessions).map(([g, st]) => `${groupName(g)}: median ${tok(st.median)}${st.p90 != null ? `, p90 ${tok(st.p90)}` : ''} (${st.n})`).join(' · ');
+  const rows = items.map((s) => {
+    const subj = S.snap.subjects.find((r) => r.project === s.project && r.subject === s.subject);
+    return `<tr>
+      <td>${link(href.session(s.id), cut(sesName(s), 70))}${s.live ? ' <span class="badge live">open</span>' : ''}<div class="sub">${esc(projName(s.project))} · ${esc(groupName(s.group))}${subj ? ` · ${link(href.ticket(s.project, s.subject), cut(subjectTitle(subj), 50))}` : ''} · ${esc(clock(s.started))}</div></td>
+      <td class="num">${esc(tok(s.tokens_new))} ${ratioTag(s)}</td>
+      <td class="num">${esc(tok(s.reread))}</td>
+      <td class="num">${esc(dur(s.active_min))}</td>
+      <td class="num">${s.turns}</td><td class="num">${s.owner_turns}</td><td class="num">${s.commits}</td>
+      <td>${driverChips(s.drivers)}</td></tr>`;
+  }).join('');
+  return card('Sessions by new tokens', list.length ? `<div class="table-wrap"><table class="ana-table"><thead><tr><th>Session</th><th class="num">New tokens</th><th class="num">Re-read</th><th class="num">Active</th><th class="num">Turns</th><th class="num">Your msgs</th><th class="num">Commits</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div>${pager}<p class="say muted" style="margin:10px 16px">×N: new tokens against the median of the same kind of work (${esc(groups || 'no group yet')}); red when above that group's p90 (only with ${a.limits.minPeers}+ sessions).</p>` : empty('No session matches.'), { flush: true, right: filters });
+}
+export const ANA_SORT = { tokens: ['New tokens', (t) => t.tokens_new ?? -1], ratio: ['Against its kind', (t) => t.ratio ?? -1], active: ['Active time', (t) => t.active_min], lead: ['Lead time', (t) => t.lead_min ?? -1], sessions: ['Sessions', (t) => t.sessions] };
+
+export function anaTasks(a) {
+  const want = S.anaOutcome;
+  const list = a.tasks.filter((t) => want === 'all' || (want === 'finished' ? ['done', 'delivered'].includes(t.outcome) : want === 'open' ? t.outcome === 'open' : !['done', 'delivered', 'open'].includes(t.outcome)));
+  const sort = ANA_SORT[S.anaSort] ? S.anaSort : 'tokens';
+  list.sort((x, y) => ANA_SORT[sort][1](y) - ANA_SORT[sort][1](x));
+  const { items, pager } = pageOf('ana-tasks', list, 15);
+  const rows = items.map((t) => `<tr>
+      <td>${link(href.ticket(t.project, t.subject), cut(t.title ?? t.subject, 70))}<div class="sub">${esc(projName(t.project))} · ${kindChip(t.kind)}${t.playbook ? ` · ${esc(pbName(t.playbook))}` : ''}${t.title ? ` · <span class="mono">${esc(t.subject)}</span>` : ''}</div></td>
+      <td>${outcomePill(t)}</td>
+      <td class="num">${t.sessions}${t.links.weak ? ` <span class="muted" title="${esc(`${t.links.weak} filed by branch name or only mentioning the task: may belong elsewhere`)}">(${t.links.weak} weak)</span>` : ''}</td>
+      <td class="num">${t.split ? esc(tok(t.tokens_new)) : `<span class="muted" title="some session has no token split">${esc(tok(t.tokens_total))} all</span>`} ${ratioTag(t)}</td>
+      <td class="num">${esc(dur(t.active_min))}</td>
+      <td class="num">${esc(dur(t.lead_min))}</td>
+      <td class="num">${t.wait_min ? esc(dur(t.wait_min)) : '—'}</td>
+      <td class="num">${t.owner_turns}</td><td class="num">${t.commits}</td>
+      <td>${driverChips(t.drivers)}</td></tr>`).join('');
+  const sortChips = Object.entries(ANA_SORT).map(([k, [l]]) => `<button class="chip${sort === k ? ' on' : ''}" data-asort="${k}">${esc(l)}</button>`).join('');
+  const outChips = [['all', 'All'], ['finished', 'Finished'], ['open', 'In progress'], ['other', 'No result, partial, abandoned']].map(([k, l]) => `<button class="chip${want === k ? ' on' : ''}" data-aoutcome="${k}">${esc(l)}</button>`).join('');
+  const groups = Object.entries(a.groups.tasks).map(([g, st]) => `${groupName(g)}: median ${tok(st.median)} (${st.n})`).join(' · ');
+  return `<div class="filters ana-filters"><span class="muted">Show</span>${outChips}<span class="muted">Sort by</span>${sortChips}</div>
+    ${card('Tasks', list.length ? `<div class="table-wrap"><table class="ana-table"><thead><tr><th>Task</th><th>Outcome</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Active</th><th class="num">Lead time</th><th class="num">Waited for you</th><th class="num">Your msgs</th><th class="num">Commits</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div>${pager}
+      <p class="say muted" style="margin:10px 16px">Every task with a session in this range, counted over its whole life. Ad hoc days are not tasks. Outcome from the playbook run when there is one; ≈ marks a probable outcome read from the sessions (a commit or PR = committed). ×N compares finished tasks with the median of the same kind (${esc(groups || 'none finished yet')}).</p>` : empty('No task matches.'), { flush: true, hint: `${plural(list.length, 'task')}` })}`;
+}

@@ -19,7 +19,7 @@ import { TEXT_FILE } from './shared/vocab.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
-const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/app.css': ['app.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'] };
+const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'] };
 // The page's files: /web/<path> and /shared/<path> mirror tools/cockpit/, so a page module's relative import of
 // ../../shared/x.mjs resolves the same in the browser and in node:test.
 const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };

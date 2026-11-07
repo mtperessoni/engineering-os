@@ -1,0 +1,143 @@
+// Page rules and sentences over the snapshot: what a session or a subject is doing, in words. No DOM.
+import { cut, dur, plural } from '../../shared/format.mjs';
+import { ms } from '../../shared/time.mjs';
+import { PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
+import { ago, minsSince, secs } from './clock.js';
+import { S } from './state.js';
+import { link } from './ui/parts.js';
+
+// A project by its real name (project.yaml `name`, read from the Vault at run time); its id is the short badge.
+export const projName = (id) => S.snap?.projects?.find((p) => p.id === id)?.name ?? (id === '_unregistered' ? 'No project' : id === '_ambiguous' ? 'Ambiguous project' : id);
+
+/** "fe · shop-client": a run's repository key with the name of its remote. */
+export const repoName = (project, key) => { const r = S.snap?.projects?.find((p) => p.id === project)?.repos?.find((x) => x.key === key); return r && r.name !== key ? `${key} · ${r.name}` : key; };
+
+// A session is named by what it works on (the harness's own /resume title), then by its terminal name.
+export const sesName = (s) => s?.title || s?.name || (s?.id ? `session ${s.id.slice(0, 8)}` : '—');
+export const termName = (s) => (s?.name ? `terminal ${s.name}` : s?.id ? `session ${s.id.slice(0, 8)}` : '');
+
+/** The run a session works on, as words: "Bug fix r1 · Diagnose" (confirmed links first). */
+export function sessionRun(s) {
+  const l = [...(s.runs ?? [])].sort((a, b) => (a.link === 'confirmed' ? -1 : 1) - (b.link === 'confirmed' ? -1 : 1))[0];
+  const r = l && S.snap.runs.find((x) => x.id === l.run);
+  if (!r) return null;
+  return { run: r, link: l.link, text: `${pbName(r.playbook) || 'run'} ${/-(r\d+)$/.exec(r.folder)?.[1] ?? ''}${currentLane(r) ? ` · ${currentLane(r).title}` : ''}` };
+}
+
+/** What an idle session wants from the owner: its open question, else the start of its last message. */
+/** What a session expects from the owner, in one line: its question, the decision it wants, or that it finished. */
+export function sessionAsks(s, n = 200) {
+  const a = s.ask;
+  if (!a) return s.asking?.length ? `Asks you: ${cut(s.asking.join(' · '), n)}` : '';
+  if (a.kind === 'question') return `Asks you: ${cut(a.questions.join(' · '), n)}`;
+  if (a.kind === 'decision') return `Wants your decision${a.options.length ? ` on ${a.options.length} items` : ''}${a.questions.length ? `: ${cut(a.questions.at(-1), n)}` : ''}`;
+  return `Finished, waiting for your next instruction${a.summary ? `: ${cut(a.summary, n)}` : ''}`;
+}
+export const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+
+/** What a session did, in one or two plain sentences: what it delivered, then how the tests ended. */
+export function storyOf(x) {
+  const r = x.ran;
+  if (!r) return '';
+  const done = [...new Set(r.skills.filter((k) => k.ok && SKILL_VERB[k.name]).map((k) => SKILL_VERB[k.name]))];
+  if (r.prs && !done.includes('PR opened')) done.push('PR opened');
+  if (r.commits) done.push(`${plural(r.commits, 'commit')}${r.pushes ? ' pushed' : ' (not pushed)'}`);
+  const failed = r.skills.filter((k) => k.error && SKILL_VERB[k.name]).map((k) => SKILL_VERB[k.name]);
+  const n = r.checks.green + r.checks.red;
+  const tests = n ? `Tests ${r.checks.last === 'red' ? 'failing' : 'passing'} at the end${r.checks.red ? ` (${r.checks.green} of ${n} runs green)` : ''}.` : '';
+  const parts = [];
+  if (done.length) parts.push(`${capital(done.join(', '))}.`);
+  if (failed.length) parts.push(`Failed: ${failed.join(', ')}.`);
+  if (r.agents.error) parts.push(`${capital(plural(r.agents.error, 'subagent'))} failed.`);
+  if (tests) parts.push(tests);
+  if (!parts.length) return x.live ? '' : 'Short session: no tests, commits or PR recorded.';
+  return parts.join(' ');
+}
+
+/** A task's rows: the ticket and the branch subjects that name it (plan 013 D1); its sessions, runs and totals over all. */
+export const taskRows = (row) => [row, ...(row.aliases ?? []).map((a) => S.snap.subjects.find((x) => x.project === row.project && x.subject === a)).filter(Boolean)];
+export const taskSessions = (row) => { const keys = new Set(taskRows(row).map((r) => r.subject)); return S.snap.sessions.filter((x) => x.project === row.project && keys.has(x.subject) && x.relation !== 'mentioned'); };
+export const taskRuns = (row) => taskRows(row).flatMap(runsOf);
+export const taskTotals = (row) => taskRows(row).reduce((t, r) => ({ live: t.live + r.live, sessions: t.sessions + r.sessions.length, commits: t.commits + r.commits, alerts: t.alerts + r.alerts, active: t.active + r.active_min, tokens: t.tokens + (r.tokens_split ? r.tokens_new : r.tokens), split: t.split && r.tokens_split }), { live: 0, sessions: 0, commits: 0, alerts: 0, active: 0, tokens: 0, split: true });
+
+/** The newest session's headline, for a card. */
+export const lastHeadline = (row) => taskSessions(row).sort((a, b) => ms(b.started) - ms(a.started))[0]?.story?.headline ?? null;
+export const pbName = (p) => PLAYBOOK[p] ?? p ?? '';
+export const toolText = (t) => { t = String(t ?? ''); return TOOL[t] ?? (t.startsWith('mcp__') ? `calling ${t.split('__')[1]}` : `using ${t}`); };
+
+export const subjectTitle = (row) => {
+  const adhoc = /^adhoc-.*?(\d{4}-\d{2}-\d{2})$/.exec(row?.subject ?? '');
+  return row?.title ?? (adhoc ? `Ad hoc work, ${adhoc[1]}` : row?.subject ?? 'unfiled work');
+};
+
+/**
+ * "Open in VS Code" for a live VS Code session (CKP-SES-01): the model's links (`open`) bring forward the window that
+ * holds the session's folder, then the session's tab. Navigation only: the cockpit never starts, steers or messages
+ * a session (PRD §10). A plain button, never inside a link, so the row link and the button stay separate controls.
+ */
+export const folderName = (cwd) => String(cwd ?? '').split(/[\\/]/).filter(Boolean).at(-1) ?? '';
+export const sessionState = (s) => (s.live ? (s.status === 'idle' && minsSince(s.status_since) > (S.snap?.limits?.dormantHours ?? 12) * 60 ? 'dormant' : s.status) : 'ended');
+
+/** One sentence for what a session is doing. */
+export function sessionSays(s) {
+  const st = sessionState(s);
+  if (st === 'busy') return s.activity?.now ? `Working: ${toolText(s.activity.now.tool)} for ${secs(s.activity.now.since)}` : 'Working: thinking';
+  if (st === 'idle') return `Finished its turn ${ago(s.status_since)}, waiting for your reply`;
+  if (st === 'dormant') return `Asleep, idle for ${dur(minsSince(s.status_since))}`;
+  return `Finished ${ago(s.ended ?? s.last)}`;
+}
+
+/** One sentence for where a run stands. */
+export function runSays(r) {
+  if (!r) return '';
+  const phase = currentLane(r)?.title;
+  if (r.legacy) return 'An old-format run (no ledger), shown as files only';
+  if (r.waiting) return `Waiting for your answer${r.waiting.sheet ? ` on ${r.waiting.sheet}` : ''} at ${r.waiting.gate ?? r.next} for ${dur(minsSince(r.waiting.since ?? r.updated))}`;
+  if (r.status === 'active') return `In progress${phase ? `: ${phase}` : ''}${r.next ? `, next step ${r.next}` : ''}`;
+  if (r.status === 'blocked') return r.next ? `Blocked at ${r.next}` : 'Blocked';
+  if (r.status === 'done') return `Done ${ago(r.updated)}`;
+  if (r.status === 'partial') return `Ended partly done ${ago(r.updated)}`;
+  return `${STATUS[r.status]?.[2] ?? r.status} ${ago(r.updated)}`;
+}
+
+export function currentLane(r) {
+  if (!r || r.legacy || !r.timeline?.lanes?.length) return null;
+  const key = r.timeline.marks.at(-1)?.lane;
+  return r.timeline.lanes.find((l) => l.key === key) ?? r.timeline.lanes[0];
+}
+
+// The sessions that worked on a subject; those that only mentioned it are row.mentioned, apart.
+export const sessionsOf = (row) => S.snap.sessions.filter((x) => x.project === row.project && x.subject === row.subject && x.relation !== 'mentioned');
+export const runsOf = (row) => row.runs.map((id) => S.snap.runs.find((r) => r.id === id)).filter(Boolean);
+
+/** Board column of a subject (plan 013 D4, from the model's task state): working, needs, stalled (quiet, no result
+ *  yet), finished, older (history: quiet for horizonDays). A snapshot without a state falls back to activity. */
+export const COLUMN_LANE = table({ running: 'working', waiting: 'needs', stalled: 'stalled', finished: 'finished', history: 'older' });
+
+export function laneOfRow(row) {
+  if (row.state?.column) return COLUMN_LANE[row.state.column] ?? 'stalled';
+  const ss = sessionsOf(row);
+  if (ss.some((x) => x.status === 'busy')) return 'working';
+  const run = runsOf(row).at(-1);
+  if (run?.waiting || ss.some((x) => sessionState(x) === 'idle')) return 'needs';
+  return minsSince(row.last) < 14 * 1440 ? 'stalled' : 'older';
+}
+
+export function rowSays(row) {
+  const ss = taskSessions(row); // the ticket's and its branch aliases' (plan 013 D1)
+  const busy = ss.find((x) => x.status === 'busy');
+  if (busy) return `${sesName(busy)}: ${sessionSays(busy).replace(/^Working: /, '')}`;
+  const run = taskRuns(row).at(-1);
+  if (run && !run.legacy && !['done', 'partial', 'abandoned'].includes(run.status)) return `${pbName(run.playbook)} · ${runSays(run)}`;
+  const idle = ss.find((x) => sessionState(x) === 'idle');
+  if (idle) return `${sesName(idle)} waits for your reply (${dur(minsSince(idle.status_since))})`;
+  const headline = lastHeadline(row);
+  if (headline) return `Last: ${headline}`;
+  const note = row.notes.at(-1);
+  if (note) return `Last outcome: ${STATUS[note.result]?.[2] ?? note.result}${note.left ? `; left: ${note.left}` : ''}`;
+  if (run) return `${pbName(run.playbook)} · ${runSays(run)}`;
+  return `Last activity ${ago(row.last)}`;
+}
+
+// A branch or PR subject that names a ticket is shown inside that ticket, not as a card of its own (plan 013 D1).
+export const visibleRows = () => S.snap.subjects.filter((r) => !r.alias_of && (S.adhoc || S.details || r.kind !== 'adhoc'));
