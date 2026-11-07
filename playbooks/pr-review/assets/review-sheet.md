@@ -46,7 +46,8 @@ Questions (at most 3)
 Drafted bodies (English; each rendered to ship/ and passed the render check)
 - C{n} inline `{path}:{line}` (ship/C{n}.md): {full text} | none: no inline comments ({why: every finding is outside the diff or cited from its thread})
 - Summary (ship/summary.md): {full text, with findings outside the diff and the questions; it cites, never repeats, a point an open thread holds, and gives the corrected cause when the thread's is wrong; with base drift, the update request as its own line; post-merge: says so, and lists the follow-ups}
-- Verdict body (ship/verdict.md): {full text; for request changes or a dismissal | none: {approve without a note | not offered}}
+- Verdict body (ship/verdict.md): {full text; for request changes | none: {approve without a note | not offered}}
+- {Only with item 3a on GitHub} Dismissal message (ship/withdraw.md): {full text}
 - Ticket comment (ship/ticket-comment.md): {at most 10 lines | none: {no tracker bound | nothing the ticket needs}}
 
 Choices (A yes, B yes with your edits, C no; recommended answer marked, with one line of why; a pre-filled item shows "A (condition)")
@@ -54,9 +55,9 @@ Choices (A yes, B yes with your edits, C no; recommended answer marked, with one
 1.* Group line: 1.1 to 1.{n} A as drafted.
 {No inline comment drafted: one line instead} 1. Not offered: no inline comments ({why}).
 2. Post the summary comment as drafted. Recommended: {A | C}, because {one clause}.
-3. Submit the verdict: {approve | request changes, with ship/verdict.md}{, withdrawing your earlier {approval | request} first}. | {Held by a declared stub, two sub-items, answer one A and the other C} 3.1 Comment only: the summary asks the blocking question about {the outside dependency}. Recommended: A, because the author declared the stub. 3.2 Request changes, with ship/verdict.md. Recommended: C, because the stub is not the author's defect. | Not offered: {post-merge | comment only | you are the author | already {state}}.
+3. Submit the verdict: {approve | request changes, with ship/verdict.md}. | {Your earlier review differs, two items} 3a Withdraw your earlier {approval | request}{, with ship/withdraw.md}. Recommended: {A | C}, because {one clause}. 3b Submit the verdict: {approve | request changes, with ship/verdict.md}; runs only after 3a ran and its read-back matched. Recommended: {A | C}, because {one clause}. | {Held by a declared stub, two sub-items, answer one A and the other C} 3.1 Comment only: the summary asks the blocking question about {the outside dependency}. Recommended: A, because the author declared the stub. 3.2 Request changes, with ship/verdict.md. Recommended: C, because the stub is not the author's defect. | Not offered: {post-merge | comment only | you are the author | already {state}}.
 4. {Only with a tracker bound and something the ticket needs} Comment on the ticket as drafted.
 5. {Only with base drift} Ask the author to update the branch from {pr_base} before merge: A keep the update line in the summary, C drop it. Recommended: {A | C}, because {one clause}.
 6. Next (not outward): {post-merge: 1 open a follow-up ticket or delivery for {A id or F id}, 2 nothing more | follow-up: 1 review again when the author pushes | 1 review again after the author updates the branch | close the run without posting}. Recommended: {number}.
 
-Answer like "1.* A 2A 3C 6.1", with these item numbers; the summary to the owner keeps them. A B re-renders that body, shows it again and waits for a new yes. A C is not posted and goes to the report's Not done. An unanswered item blocks only itself. Nothing outward runs before your answer to each item; a stated condition only pre-fills it.
+Answer like "1.* A 2A 3C 6.1" (with 3a and 3b, answer each: "3a A 3b A"), with these item numbers; the summary to the owner keeps them. A B re-renders that body, shows it again and waits for a new yes. A C is not posted and goes to the report's Not done. An unanswered item blocks only itself. Nothing outward runs before your answer to each item; a stated condition only pre-fills it.

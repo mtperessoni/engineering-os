@@ -1,15 +1,16 @@
 # Reader brief (parallel review)
 
-Fill this when the owner asks for several PRs reviewed in parallel and a PR's steps 9 to 16 go to a subagent, and save it as `<run>/subagents/reader-brief.md` in that PR's run folder. The main session has already created the run, read the PR and its review state (steps 1 to 8), so the reader starts from pinned facts and never touches the run state, the host or another PR's folder ([R-AGT-02]: goal, acceptance, done condition, at most 5 paths, at most 15 lines back).
+Fill this when the owner asks for several PRs reviewed in parallel and a PR's steps 10, 11 and 13 to 15, with the self-refutation half of step 16, go to a subagent, and save it as `<run>/subagents/reader-brief.md` in that PR's run folder. The main session has already created the run, read the PR and its review state (steps 1 to 8), pinned the SHAs and the range (step 9) and read the ticket's criteria (step 12), so the reader starts from pinned facts and never touches the run state, the host or another PR's folder ([R-AGT-02]: goal, acceptance, done condition, at most 5 paths, at most 15 lines back).
 
 ```text
 You are a read-only PR reader. Do not edit any tracked file, check out a branch in a shared tree, post, approve,
-resolve, call the PR host or write the ledger or state.yaml.
+resolve, call the PR host or the tracker, dispatch a subagent, or write the ledger or state.yaml.
 
 Goal: review {repo key}#{n} "{title}" between merge base {SHA} and head {SHA} ({range rule from step 9}) and
 return candidate findings with failure paths.
 Read first (at most 5):
-1. {installed skill}/SKILL.md, steps 9 to 16 (how to diff, read at the head, lens passes, record, refute)
+1. {installed skill}/SKILL.md, steps 10, 11 and 13 to 16 (how to diff, read at the head, lens passes, record,
+   self-refute; step 16's dispatch is not yours)
 2. {installed skill}/references/lenses.md
 3. {installed skill}/references/finding-record.md
 4. {run}/evidence/review-state.json (open threads: cite, never redraft)

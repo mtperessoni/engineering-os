@@ -1,10 +1,10 @@
 # Triage of review threads
 
-Read when: a thread does not fit one label at a glance (S1.1), an automated reviewer's claim needs refuting, the branch holds local commits that are not on the remote (S0.5), or you group threads into fixes (S1.2). Triage decides what the owner is asked on the feedback sheet. A wrong label costs either an unneeded code change or a reviewer who feels ignored.
+Read when: a thread does not fit one triage category at a glance (S1.1), an automated reviewer's claim needs refuting, the branch holds local commits that are not on the remote (S0.5), or you group threads into fixes (S1.2). Triage decides what the owner is asked on the feedback sheet. A wrong triage costs either an unneeded code change or a reviewer who feels ignored.
 
-## The labels and their tests
+## The triage categories and their tests
 
-| Label | The test | Proven by | Reply says |
+| Triage | The test | Proven by | Reply says |
 |---|---|---|---|
 | `fix-defect` | At the anchor, the comment's scenario gives wrong behaviour, and a test can show it failing | A test that is red at the anchor and green at HEAD ([R-TEST-01]) | "Fixed in <SHA>; test <name>" |
 | `fix-change` | An agreed change with no behaviour that can fail: a rename, wording, a type or constant, a doc line, removing a committed build file | Related checks, plus the diff | "Changed in <SHA>" |
@@ -13,14 +13,14 @@ Read when: a thread does not fit one label at a glance (S1.1), an automated revi
 | `out of scope` | It needs files outside the PR's diff, it is a restructuring ([R-DEL-03]), or it would grow the PR past one slice ([R-DEL-01]) | Nothing in this run | Why, and the separate delivery with its estimate |
 | `owner question` | It asks for a safety-net change (a guard, a flag, a tenant setting: [R-SAFE-01]), a product decision, or a call between reviewers that the code cannot settle | The owner's answer | The owner's decision, relayed, or a question back to the reviewer |
 
-Two labels on one thread means it holds two requests. Split it into two rows with the same thread id, suffixed `a` and `b`, and still write one reply per thread.
+Two triage categories on one thread means it holds two requests. Split it into two rows with the same thread id, suffixed `a` and `b`, and still write one reply per thread.
 
 ## Status
 
 Each row's status is its label in the sense of contract §7.
 - **`confirmed`**: this session read the code at the anchor, and, for a defect, ran or wrote the check that shows it.
 - **`probable`**: the row rests on the comment alone, on a pasted comment (PR host not readable), or on a default.
-- **A `probable` fix-defect** becomes `confirmed` only when its test is red at the anchor. If the test passes there, the thread becomes an `answer`. It is re-labelled on the replies sheet, never quietly dropped.
+- **A `probable` fix-defect** becomes `confirmed` only when its test is red at the anchor. If the test passes there, the thread becomes an `answer`. It is re-triaged on the replies sheet, never quietly dropped.
 
 ## The owner's local commits
 
@@ -31,7 +31,7 @@ When S0.5 finds commits on the PR branch's worktree that are not on the remote, 
 
 ## Calling a false positive
 
-A false positive is a claim the code refutes, so the reply carries the refutation, not an opinion. Before labelling a claim `answer`, cite at the anchor the `path:line` that refutes it (a guard, every caller, a covering test, a gating flag, or a framework guarantee and the line that relies on it). When nothing refutes it, the claim stands: it is `fix-defect` or `fix-change`, or it stays `probable` with what would settle it. "Unlikely in practice" is not a refutation.
+A false positive is a claim the code refutes, so the reply carries the refutation, not an opinion. Before triaging a claim as `answer`, cite at the anchor the `path:line` that refutes it (a guard, every caller, a covering test, a gating flag, or a framework guarantee and the line that relies on it). When nothing refutes it, the claim stands: it is `fix-defect` or `fix-change`, or it stays `probable` with what would settle it. "Unlikely in practice" is not a refutation.
 
 ## Automated reviewers
 

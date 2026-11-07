@@ -31,7 +31,7 @@ A line marked **(verify on the first field run)** follows the host's public API 
 
 ## 4. Writes
 
-Each write is one outward item with the owner's answer (`shared/outward.md`) and a `side_effect` ledger line with the returned id (run-contract §4), appended right after. After each, re-read the stored object and compare it with the rendered file: same start, no literal `\n`, no `undefined`, no unfilled placeholder; for an inline comment the same `path` and line.
+Each write is one outward item with the owner's answer (`shared/outward.md`) and a `side_effect` ledger line with the returned id (run-contract §4), appended right after. After each, re-read the stored object and compare it with the rendered file as `shared/outward.md` §5 step 4 says.
 
 - **Create a PR**: first list the open PRs of the source branch (§3); one found is reused, not duplicated. `POST <prs>` with `{"title": <rendered title>, "description": <rendered body>, "source": {"branch": {"name": <branch>}}, "destination": {"branch": {"name": <pr_base of the repository>}}, "close_source_branch": <EP-pr value>}` → 201 with `id` and `links.html.href`. Then `GET <pr>` and print destination branch, source branch, source commit and the base SHA; the destination must equal `pr_base` and the source commit must be a prefix of HEAD. A mismatch stops and is reported; the PR is never edited, declined or recreated on one's own.
 - **Summary comment**: `POST <pr>/comments` with `{"content": {"raw": <rendered body>}}`.

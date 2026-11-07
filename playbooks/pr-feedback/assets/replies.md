@@ -2,7 +2,7 @@
 
 Facts (every line ends with its label, contract §7)
 - New commits: {repository: SHA, subject} (local, not pushed) | none ({replies-only route | no fix approved}). Branch {head} on destination {pr_base} ({binding | default}). ({confirmed | probable}, E-{id})
-- PR state re-read at {time}: {open | other}. Branch check (`shared/outward.md` §4): remote head still {anchor}: {yes | no, moved to {SHA}}; local log holds only this run's commits{ and the local commits kept by item 6}: {yes | no}. (confirmed, E-S3.1)
+- PR state re-read at {time}: {open | other}. Branch check (`shared/outward.md` §4): remote head still {anchor}: {yes | no, moved to {SHA}}; local log holds only this run's commits{ and the local commits kept by feedback item 6}: {yes | no}. (confirmed, E-S3.1)
 - Tests: related checks {result vs baseline}; fix-defect and fixed-local tests {red at anchor, green at HEAD: names}; fix-change checks {result}; e2e {spec: 3/3 | flaky | none found | skipped by 7C}; full suite vs baseline {result}. review: {N}/5. Open findings: {none | list with severity}. ({confirmed | probable}, E-G2.1)
 - Render check: {pass | fail: what}. (confirmed, E-{id})
 - New since triage: {thread ids marked new | none}. {A new fix is not here: it went back to the feedback sheet as item {n}.} (confirmed, E-S3.1)

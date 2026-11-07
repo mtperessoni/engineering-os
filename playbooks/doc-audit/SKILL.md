@@ -18,7 +18,7 @@ metadata:
 
 Audit a set of documents (rules, docs, playbooks and their bundled files) and hand the owner one findings sheet: what is broken, stale, duplicated or unclear, with `file:line` evidence and a proposed smallest fix per item. Nothing is edited until the owner answers an item; then only that item is fixed and the checker runs again.
 
-**Why it is shaped this way.** The first audit of Core needed a full reading of 78 documents, and most of what it found was mechanical: dead links, a rule ID nobody defined, a fact copied into twelve places, an "enforced now" section naming a tool that does not exist, a reference file no step points to. A script finds those in seconds and never tires, so it runs first and over everything. A model's reading is expensive and catches what a script cannot (a process with no failure path, a status that contradicts the slice log, a paraphrased rule), so it is spent only on the documents the script flagged and on the ones that define a process. Docs are what every later run loads, and a wrong fix to a rule changes behaviour everywhere, so the owner decides each fix.
+The checker runs first over everything; a reading is spent only on the documents it flagged and on those that define a process; the owner decides each fix.
 
 Rules are cited by ID and never restated. "Contract §n" is a section of `shared/run-contract.md`.
 
@@ -44,8 +44,6 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 ## P1 Mechanical pass (G1.1)
 
-The checker decides what a script can decide, the same way every time, so the reading in P2 can spend its attention elsewhere.
-
 5. **Run the checker** over the scope, output to a file ([R-OPS-02]):
     `node "$EOS_CORE/tools/doc-audit/check.mjs" --root <tree root> --out <run>/evidence/p1.jsonl <paths>`
     Record the exact command line, as run, in `evidence/p1-command.txt`, which E-P1 cites. Keep only its one-line summary in context and read the findings by check. `--list-checks` prints the catalogue (check, audit ID, severity, pass condition); it is the canonical list, so it is not repeated here. The term check runs inside it, covers tracked files only, and never prints a value; the sheet says it covers tracked files only. The term list lives in `<Vault>/local/terms.txt` (its value column is what the check matches); its values are never printed, copied or quoted. When the checker reports the term check `skipped` (the audited tree has no term-check hook), the sheet records it as `not run: <the reason>` under Not checked, never as "ran" or "skipped" alone. Also run the term list over the working tree's changed files (`git diff --name-only HEAD` plus `git ls-files --others --exclude-standard`, kept to the scope) with `git grep --no-index -l -i -w -F -f <the list's value column, in a temporary file removed after> -- <those files>`, which prints file names only; each file it names is a `term` error finding. The sheet and report never copy a registered term, a project id from that check, or the text of a machine path. Exit 2 is a usage error: fix the call. A term check that failed closed (stale or missing list) is an item on the sheet; never work around it.
@@ -54,15 +52,13 @@ The checker decides what a script can decide, the same way every time, so the re
 
 ## P2 Judgment pass (G2.1)
 
-A script cannot tell whether a process says who decides, whether a status is true, or whether two documents disagree in different words. These checks need a reader, and a reader is the expensive part of the run.
-
 7. **Choose the documents**: every document with a P1 finding marked `true`, every document that defines a process (ordered steps, a gate or a cadence: each SKILL.md, a standard's procedure, a governance flow), and every document the owner named. The rest are listed on the sheet as "mechanical only". Over about 40 documents: read the process documents and those with error findings first, and list what was not reached under Not checked.
 8. **Read and judge.** Read `references/judgment-checklist.md` before the first document; it holds the eleven checks with their pass conditions, the process-clarity elements and the scoring rule. Read each chosen document in full. Each failed check is one line in `evidence/judgment.jsonl` with the checker's shape (`check` is the J-ID, plus `file`, `line`, `severity`, `message`), quoting the `file:line` that proves it; a document with no failure gets one line with check `clean`. A claim that depends on another document names both locations. With a large scope, heavy reading may go to read-only subagents, at most 2 at a time, each with at most 5 paths and the checklist, returning JSONL lines only ([R-AGT-01], [R-AGT-02]); their findings stay `probable` until you check the quoted line.
     `G2.1 · evidence · pass: every chosen document has at least one line in evidence/judgment.jsonl, and every failure quotes a file:line that exists · on fail: step 8 for that document · record: E-P2, evidence/judgment.jsonl`
 
 ## P3 Findings sheet (G3.1)
 
-The owner decides every change, and usually answers in one pass, so the sheet must stand alone: each item says what is wrong, where, what the fix is and what it touches.
+The sheet stands alone: each item says what is wrong, where, what the fix is and what it touches.
 
 9. **Group findings into items**: one item per fix, not per finding (24 links to one moved file are one item). Order: High, then Medium, then Low, as the checklist's priority table defines them. For each item: the findings with their evidence, the proposed smallest fix ([R-DEL-03]) worded so it could be applied as written, the files it touches, its estimate, and its class: a change to a rule or standard shows today vs proposed ([R-DEL-06]); a safety net (guardrails, alarms, rollback switches, tenant configuration) names [R-SAFE-01]. Read `references/fix-patterns.md` before proposing the first fix: it holds the usual smallest fix per check.
     - **Coverage.** Every failure line of `evidence/judgment.jsonl` maps to one item, or to a row of the sheet's "No fix" list that says `no fix: <reason>` (a gap only the owner can word, a finding already covered by another item). A failure on neither never reaches the owner, who decides from the sheet alone. Count before printing: failures = findings on items + No-fix rows.
@@ -72,7 +68,7 @@ The owner decides every change, and usually answers in one pass, so the sheet mu
 
 ## P4 Fixes, answered items only
 
-11. **Fix each item answered A or B**, in sheet order, as the smallest change that closes it ([R-DEL-03]); B uses the owner's wording. Item D adds the allowlist row (check, file, message text, separated by tabs) to `tools/doc-audit/allow.tsv` in the audited tree. Item C changes nothing. Each fix appends a `step` line with the item and the files it changed.
+11. **Fix each item answered A or B**, in sheet order, as the smallest change that closes it ([R-DEL-03]); B uses the owner's wording. Before the first fix, write the files of the items answered A or B, and `tools/doc-audit/allow.tsv` when an item is answered D, to `<run>/approved-files.txt` (contract §2c), as paths from the tree root. Then write `git -C <tree root> rev-parse HEAD` to `evidence/p4-head-before.txt`, and the paths already changed to `evidence/p4-dirty-before.txt`: `git -C <tree root> diff --relative --name-only HEAD` plus `git -C <tree root> ls-files --others --exclude-standard`. Item D adds the allowlist row (check, file, message text, separated by tabs) to `tools/doc-audit/allow.tsv` in the audited tree. Item C changes nothing. Each fix appends a `step` line with the item and the files it changed.
     - Change only what the item names ([R-SCOPE-03]); a new problem found while fixing becomes a new item on a follow-up sheet, not part of this fix.
     - A rule or standard changes only with the today vs proposed the owner accepted ([R-DEL-06]); a safety net only on an explicit yes to that item ([R-SAFE-01]).
     - Edit Markdown directly ([R-EDIT-01]). Never edit a generated file; fix its source ([R-SSOT-01]).
@@ -90,7 +86,7 @@ The owner decides every change, and usually answers in one pass, so the sheet mu
 13. Read `shared/dod.md` and run it, with these items before H-1 to H-5:
     - DOD-1: G1.1 passed over the whole scope.
     - DOD-2: G2.1 passed, or the documents not reached are under Not checked.
-    - DOD-3: no file changed without an item answered A, B or D (`step` lines against `answer` lines).
+    - DOD-3: no file changed without an item answered A, B or D. With no item answered A, B or D, DOD-3 is `n/a: nothing fixed`, citing E-G3.1. Otherwise write the paths that `git -C <tree root> diff --relative --name-only <the SHA in evidence/p4-head-before.txt>` and `git -C <tree root> ls-files --others --exclude-standard` list now, minus those in `evidence/p4-dirty-before.txt`, to `evidence/p4-changed.txt`, and run `node "$EOS_CORE/tools/run-state/checks.mjs" files --approved <run>/approved-files.txt --changed <run>/evidence/p4-changed.txt` into `evidence/`; DOD-3 cites that output. In a shared tree, a path outside the list that another session changed is named in the report as such, with the `git log` or status line that shows it.
     - DOD-4: G5.1 passed for every fixed item.
     - DOD-5: no registered term, project id from the term check, or machine path text in the sheet or the report.
 
