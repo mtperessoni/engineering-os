@@ -84,7 +84,7 @@ Source: [changes/001-phase-0/audit.md](../../changes/001-phase-0/audit.md) and i
 | ID | Decision | Status |
 |---|---|---|
 | A-D1 | A design's trace keeps only the owner habits it encodes. The brief-coverage mapping is retired, which supersedes the brief-mapping part of R3-D5; build slices check each habit against the built step IDs | accepted |
-| A-D2 | Generic authoring and evaluation theory leaves the reading path. Standards keep only what lint checks, the gates and our formats; the cut text is kept in Vault `os-plan/cut-2026-11-06/` | accepted |
+| A-D2 | Generic authoring and evaluation theory leaves the reading path. Standards keep only what lint checks, the gates and our formats; the cut text is kept in Vault `os-plan/cut-2026-11-06/` | accepted; amended 2026-11-07 by [changes/005 D5](../../changes/005-skill-best-practices/plan.md#2-decisions-2026-11-07): a standard may hold a review checklist that links an external authoring guide, one line per item, without restating it |
 | A-D3 | Evaluation-round records, public-tool research, the site and the coverage table are archived. Phases 7 and 8 and the Phase 9 milestones are archived plans, re-planned when their trigger fires (refines R2-D3 and R3-D1) | accepted |
 | A-D4 | OD-2 is decided: the rule pack, the override classes and the drops as written in `changes/001-phase-0/c0-0.3-rule-pack.md`, with 11 invariants advisory until a hook exists (completes R4-D4 and R4-D13) | accepted |
 | A-D5 | OD-10 and OD-12 are answered yes (roadmap "Owner's answer, 2026-11-06"); their texts are in force in `rules/core.md` R-SCOPE-01 and R-OUT-01 (closes R3-D3 and R4-D2) | accepted |
