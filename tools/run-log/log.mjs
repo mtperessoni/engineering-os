@@ -451,6 +451,7 @@ export function runHook(input, { vault, write = () => {}, inline = false } = {})
     const ev = JSON.parse(input);
     if (ev.hook_event_name === 'SessionEnd') {
       if (!ev.transcript_path) throw new Error('SessionEnd without transcript_path');
+      if (!fs.existsSync(ev.transcript_path)) return 0; // a session closed before its first message wrote nothing to digest
       digestFile(ev.transcript_path, { vault, source: 'hook' });
       markCursor(vault, ev.transcript_path);
     } else if (ev.hook_event_name === 'SessionStart') {

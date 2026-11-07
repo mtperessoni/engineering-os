@@ -361,5 +361,7 @@ test('hook: SessionEnd digests the transcript; garbage input never throws and pr
   assert.equal(runHook('not json', { vault: v, write }), 0);
   assert.equal(runHook(JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: path.join(v, 'missing.jsonl') }), { vault: v, write }), 0);
   assert.deepEqual(out, []);
-  assert.match(fs.readFileSync(path.join(v, 'local', 'run-log-errors.log'), 'utf8'), /missing\.jsonl|not json|JSON/);
+  const errors = fs.readFileSync(path.join(v, 'local', 'run-log-errors.log'), 'utf8');
+  assert.match(errors, /JSON/);
+  assert.doesNotMatch(errors, /missing\.jsonl/, 'a session that ended without a transcript has nothing to digest; that is no error');
 });
