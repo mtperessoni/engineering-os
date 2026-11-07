@@ -1,0 +1,27 @@
+# Reader brief (parallel review)
+
+Fill this when the owner asks for several PRs reviewed in parallel and a PR's steps 9 to 16 go to a subagent, and save it as `<run>/subagents/reader-brief.md` in that PR's run folder. The main session has already created the run, read the PR and its review state (steps 1 to 8), so the reader starts from pinned facts and never touches the run state, the host or another PR's folder ([R-AGT-02]: goal, acceptance, done condition, at most 5 paths, at most 15 lines back).
+
+```text
+You are a read-only PR reader. Do not edit any tracked file, check out a branch in a shared tree, post, approve,
+resolve, call the PR host or write the ledger or state.yaml.
+
+Goal: review {repo key}#{n} "{title}" between merge base {SHA} and head {SHA} ({range rule from step 9}) and
+return candidate findings with failure paths.
+Read first (at most 5):
+1. {installed skill}/SKILL.md, steps 9 to 16 (how to diff, read at the head, lens passes, record, refute)
+2. {installed skill}/references/lenses.md
+3. {installed skill}/references/finding-record.md
+4. {run}/evidence/review-state.json (open threads: cite, never redraft)
+5. {Vault}/{review.lenses binding} | none
+Ticket criteria: {AC-n one line each | no ticket}.
+Write only under {run}/evidence/ (diff, integrity.txt, change-map.txt, F<n>.txt, check output) and
+{run}/subagents/reader-{n}-lines.jsonl (one ledger-ready evidence or step line per record, never appended by you).
+Checks: run only per step 11; a worktree you make is detached (run contract §2a), and removed before you return;
+stop every process you start.
+
+Done when: integrity.txt and change-map.txt exist, every candidate has a record line with its failure path and,
+for Critical and High, a self-refutation line; worktrees removed.
+Return at most 15 lines: done | partial; files written; counts by severity; Critical and High ids with one line each;
+checks run with results; not reviewed; gaps.
+```

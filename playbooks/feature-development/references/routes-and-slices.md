@@ -1,24 +1,15 @@
-# Routes, slices and the route-L design review
+# Slices, PR plan and the route-L design review
 
-Read this when the route is M or L (step 5), and again when you write the slices on the go-ahead sheet (step 10).
-
-## Routes
-
-| Route | When | What changes in the run |
-|---|---|---|
-| S | at most 3 ACs, no design frame, no contract or data change, one slice | one slice, no G-SLICE; the sheet may be short, the gates are the same |
-| M | the default: anything that is not S or L | slices as below, G-SLICE between them |
-| L | a contract between repositories, a data model or an integration changes | the design review below, a plan in `changes/NNN-<slug>/`, one phase per session ([R-DEL-05], [R-CTX-01]) |
-
-A route chosen at S0 can still change at the go-ahead: the impact map is what shows a contract change. Say so on the sheet.
+Read when: you write the slices of the go-ahead sheet (step 10); on route L, read the design-review section before the sheet. The routes themselves are defined in SKILL.md step 6, and estimates in `shared/estimating.md`.
 
 ## Slicing
 
 - A slice is vertical: it delivers a behaviour a test can prove, not a layer. "API filter" and "web filter" are slices; "all the types" is not.
 - Size per [R-DEL-01]: about 30 files or 2 hours. Count the test files.
 - Order: producer before consumer, and each slice leaves the product working (a flag hides a half-built UI).
-- Each slice line names its files, ACs, minutes, test level and what it leaves out. The file list is what step 14 checks the diff against, so make it complete; a folder is fine when every file in it belongs to the slice.
-- The estimate is the sum of the slices plus verification and review. `stop_at_min` is 1.5 times the approved total (contract §6).
+- Each slice line names its files, ACs, minutes, test level and what it leaves out. The file list becomes `approved-files.txt`, which the diff is checked against at every commit and slice end, so make it complete; a folder is fine when every file in it belongs to the slice.
+- **Verify-only** (the work is already on the base): one slice, files none, every AC, the methods, no branch and no PR. A gap it finds is a follow-up delivery with its own go-ahead.
+- The estimate is the sum of the slices plus verification and review, written as `shared/estimating.md` says.
 
 ## PR plan A or B
 
@@ -27,9 +18,9 @@ A route chosen at S0 can still change at the go-ahead: the impact map is what sh
 
 ## Route L: design review and plan
 
-Before the go-ahead sheet, write `design-review.md` in `<run>`:
+Before the go-ahead sheet, write `design-review.md` in `<run>`; the sheet carries its summary line.
 
-```
+```markdown
 # Design review: <ticket key>
 
 | Field or event | Producer (repo, file) | Consumers (repo, file) | Change | Compatible during rollout? | How proven |
@@ -40,4 +31,4 @@ Rollout order: <producer first, flags, migrations>.
 Open questions: <each becomes a sheet item>.
 ```
 
-Every field that crosses a repository boundary gets a row read from both sides; a consumer that would break during the rollout is a sheet item. After the go-ahead, the first repository edit is the plan file `changes/NNN-<slug>/plan.md` in the producer repository, where NNN is the highest existing number there plus one ([R-DEL-05]). Write its path to `plan:` in `state.yaml`. Route L stops at every phase end with the handoff of the Context exit and continues in a fresh session.
+Every field that crosses a repository boundary gets a row read from both sides; a consumer that would break during the rollout is a sheet item. After the go-ahead, the first repository edit is the plan file `changes/NNN-<slug>/plan.md` in the producer repository, where NNN is the highest existing number there plus one ([R-DEL-05]). Write its path to `plan:` in `state.yaml`. Route L stops at every phase end with the context handoff and continues in a fresh session.

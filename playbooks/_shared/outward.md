@@ -1,0 +1,45 @@
+# Outward items
+
+Read when: you are about to render the first ship, replies or verdict item of a run, or to make the first PR-host or tracker write. Replaces run-contract v0.2 §9 (outward items) and §10 Route and Branch base; the PR-host calls themselves are in `shared/host-<pr_host>.md`.
+
+Nothing leaves the machine before the owner's answer in this session ([R-OUT-01]). Reads (PR, diff stat, comments, thread state, the ticket) are not outward items; every write is one.
+
+## 1. Items and answers
+
+- **One item per repository and per action**: a push, a PR, a ticket comment, each reply, each resolve, a re-request, a verdict, a description update. Answers: A yes, B yes with edits, C no. A C goes to Next in the report. An unanswered item blocks only itself and the items that depend on it.
+- **Group line**: a sheet may offer one explicit line ("2.* A as drafted") naming the items it covers; its answer is an answer to each. No other grouping.
+- **Several PRs on one sheet**: prefix every item with its PR (`412/3.1A`), so an answer is never ambiguous.
+- **Recommended**: mark the recommended answer of each item, with one line of why.
+
+## 2. Bodies
+
+- Every body is rendered to a file under `<run>/ship/` and shown in full on the sheet. The sheet itself is `ship/sheet.md`. File names: `pr-<repo>.md` (a PR body; plan B adds `-S<n>`), `ticket-comment.md` (`-S<n>` under plan B), `verdict.md` (a review verdict's body, needed for a request-changes and for a dismissal), `summary.md` (a summary comment), `reply-<thread>.md`, `description-<repo>.md`, `commit-<change>.txt` (a commit or merge message, always through a file, [R-GIT-01]).
+- Actions with no body render nothing: a push, a resolve, an approval without a note, an upload, and a GitHub re-request (`--add-reviewer`). A note to the reviewers is its own summary-comment item.
+- **Render check**: every body passes `node "$EOS_CORE/tools/run-state/checks.mjs" render <files>` before the sheet is shown. Exit 1 names each unfilled placeholder, `undefined`, `null`, literal `\n`, empty label or credential-shaped value with its line; it blocks the sheet until the body is rendered again and the check passes. Record the result as one `evidence` line (`kind: check`, artifact the check's output file).
+- A B answer re-renders the edited body, runs the render check, shows it, and waits for a new yes. An unseen body is never posted.
+
+## 3. What every outward sheet shows
+
+The owner decides from the sheet alone, so each sheet with outward items carries these facts:
+- **Base** of each PR: `{pr_base} ({binding | default | corrected at go-ahead})`, and the base-check result (§4).
+- **Render check**: pass, with its evidence ID.
+- **Blocked items** (`X-DEP`: no route, no EP-pr, no host procedure, no login): each listed with what is missing and its body file, so a blocked item is never mistaken for a missing one.
+- **Tracker**: a ticket-comment item only when a `tracker` is bound; under `kind: none` the sheet says "no tracker bound".
+- **Time**: planned vs spent so far.
+- **Not done**: what the run leaves, and where it goes.
+
+## 4. Branch-base checks
+
+- **New branch**: cut after a fetch from `origin/<pr_base>` of its repository, never from another branch (run-contract §2a). Before its first push: `git merge-base HEAD origin/<pr_base>` equals the recorded base SHA, and `git log origin/<pr_base>..HEAD` lists only this run's commits.
+- **Existing PR branch** (pr-feedback): after a fetch, `origin/<branch>` still equals the PR head recorded at the start (`repos.<key>.anchor`), and `git log origin/<branch>..HEAD` lists only this run's commits.
+- **Right before any push**, read the PR state: a merged PR whose host deleted the branch would be recreated by the push.
+- A mismatch stops before the push and is reported, with numbered choices (run-contract §7).
+
+## 5. Acting
+
+1. **Route.** `route: skill`: invoke that skill as EP-pr says. `route: rest`: the host procedure. No EP-pr, no host procedure for the `pr_host`, or a write the host procedure does not define: `X-DEP` (`shared/exceptions.md`); the item stops at the sheet and goes to Not done.
+2. **Before** each action, the side-effects check of run-contract §4. Exit 0 means it is already done: skip it.
+3. **Act**, through the route or the tracker binding. Credentials are only what the host procedure names (env-var names, or the CLI's own login), never a value.
+4. **After**: append its `side_effect` line at once, then re-read what the host or tracker stored and compare it with the rendered file (same text after line-ending normalisation, no literal `\n`, no `undefined`, no unfilled placeholder; for an inline comment the same path and line). A difference is reported, never fixed by an unapproved edit.
+5. **Ticket comment**: through the `tracker` binding (its skill or adapter), converted to the tracker's markup when the adapter says so; read it back. Never transition, assign or edit fields.
+6. **Never**: merge, decline, close, change a PR's base, delete a branch or deploy, unless that exact action is an item the owner answered A.
