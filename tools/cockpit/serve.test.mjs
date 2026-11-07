@@ -57,6 +57,15 @@ test('session audit and task tokens: from the transcript on request; a session w
   assert.equal((await get('/api/task-tokens?project=a&subject=NOPE')).status, 404);
 });
 
+test('engineering-os usage: over a bounded range, with its coverage', T, async () => {
+  const r = await get('/api/eos?days=30');
+  assert.equal(r.status, 200);
+  const e = JSON.parse(r.body);
+  assert.equal(e.days, 30);
+  assert.ok(e.coverage && Array.isArray(e.assets) && Array.isArray(e.unused));
+  assert.equal(JSON.parse((await get('/api/eos?days=500')).body).days, 90);
+});
+
 test('serves the page with a self-only content policy', T, async () => {
   const r = await get('/');
   assert.equal(r.status, 200);
