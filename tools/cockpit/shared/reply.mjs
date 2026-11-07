@@ -7,8 +7,9 @@
 
 export const REPLY = { maxChars: 4000, goAhead: 'Siga em frente' };
 
-/** A session id the CLI and the extension accept: no path characters. */
-export const safeId = (id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id);
+/** A session id the CLI and the extension accept: no path characters, and not starting with "-" (after `-r` the CLI
+ *  would read it as a flag). */
+export const safeId = (id) => typeof id === 'string' && /^[A-Za-z0-9][\w-]{0,63}$/.test(id);
 
 export function continueMode(s, { running = false } = {}) {
   if (!s || !safeId(s.id)) return { mode: 'none', why: 'this session has no id the CLI accepts' };

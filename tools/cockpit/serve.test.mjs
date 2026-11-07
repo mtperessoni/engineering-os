@@ -247,3 +247,26 @@ test('continue: a POST needs the page origin, the token and a known session; GET
     assert.equal((await req('/api/snapshot', { body, headers: good })).status, 405, 'no other POST');
   } finally { await other.stop(); }
 });
+
+test('review 1: a POST rebuilds the snapshot before it trusts "live" (#3); a non-object body is a 400 (#4)', T, async () => {
+  let builds = 0;
+  const { buildSnapshot } = await import('./model.mjs');
+  const control = { start: () => ({ id: 'j', state: 'running' }), get: () => null, list: () => [], stop: () => false, stopAll: () => {} };
+  const other = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, control, build: (o) => { builds += 1; return buildSnapshot(o); }, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
+  const p2 = await other.start();
+  const req = (p, method, body, headers = {}) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p2, path: p, method, headers: { Host: `127.0.0.1:${p2}`, ...headers } }, (res) => {
+      let b = ''; res.setEncoding('utf8'); res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b }));
+    });
+    r.on('error', reject); if (body != null) r.write(body); r.end();
+  });
+  try {
+    const { token } = JSON.parse((await req('/api/control', 'GET')).body);
+    const h = { Origin: `http://127.0.0.1:${p2}`, 'X-Cockpit-Token': token, 'Content-Type': 'application/json' };
+    assert.equal((await req('/api/continue', 'POST', 'null', h)).status, 400);
+    assert.equal((await req('/api/continue/stop', 'POST', '[1]', h)).status, 400);
+    const before = builds;
+    assert.equal((await req('/api/continue', 'POST', JSON.stringify({ session: 'aaaaaaaa-1', text: 'x' }), h)).status, 202);
+    assert.equal(builds, before + 1);
+  } finally { await other.stop(); }
+});

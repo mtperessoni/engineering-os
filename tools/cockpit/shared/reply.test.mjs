@@ -35,3 +35,8 @@ test('quick answers: one per numbered option (first of each number), then "go ah
   assert.equal(quickAnswers(ask)[0].title, '1. Diagnosis');
   assert.deepEqual(quickAnswers(null).map((a) => a.text), [REPLY.goAhead]);
 });
+
+test('review 1 (#5): an id that starts with "-" is no id, since after -r the CLI would read it as a flag', T, () => {
+  assert.equal(continueMode(ses({ id: '--dangerously-skip-permissions' })).mode, 'none');
+  assert.equal(replyLink('-x', 'y'), null);
+});

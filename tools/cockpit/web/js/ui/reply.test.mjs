@@ -45,3 +45,21 @@ test('browser check: the card has one wrapper per session whatever its mode, so 
   }
   assert.match(String(replyBody(ses({ live: true, open: { window: '', session: 'vscode://x' } }))), /Open in VS Code: the answer/);
 });
+
+test('review 1 (#2): after a server restart a 403 reads the new token and retries once', T, async () => {
+  const { postJson } = await import('./reply.js');
+  const calls = [];
+  let tok = 'new';
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push([url, init.headers?.['X-Cockpit-Token'] ?? null]);
+    if (url === '/api/control') return { ok: true, json: async () => ({ token: tok, jobs: [] }) };
+    const good = init.headers['X-Cockpit-Token'] === tok;
+    return { ok: good, status: good ? 202 : 403, json: async () => (good ? { id: 'j9' } : { error: 'bad token' }) };
+  };
+  try {
+    tok = 'old'; await postJson('/api/continue', {}); // the page read a token
+    tok = 'new'; // the server restarted
+    assert.equal((await postJson('/api/continue', { session: 'x' })).id, 'j9');
+    assert.deepEqual(calls.slice(-3).map((c) => c[1]), ['old', null, 'new']);
+  } finally { delete globalThis.fetch; }
+});

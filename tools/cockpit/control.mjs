@@ -25,9 +25,10 @@ export function findClaude({ env = process.env, exists = fs.existsSync, platform
   return null;
 }
 
+/** Stop a job's process and its children; true when it is gone (taskkill 128: no such process, already gone). */
 const killTree = (pid) => {
-  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-  else try { process.kill(pid, 'SIGTERM'); } catch { /* already gone */ }
+  if (process.platform === 'win32') return [0, 128].includes(spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).status);
+  try { process.kill(pid, 'SIGTERM'); return true; } catch (e) { return e.code === 'ESRCH'; }
 };
 
 /** The environment of a resumed session: the server's, minus the markers of a Claude session that started the server. */
@@ -50,11 +51,12 @@ export function createControl({ spawn = nodeSpawn, bin = undefined, exists = fs.
   function start(s, text) {
     const t = String(text ?? '').trim();
     if (!s || !safeId(s.id)) throw new Error('no such session');
+    // A job's own `claude -p` may make the session read live: name the job first.
+    if (runningOn(s.id)) throw new Error('the cockpit is already continuing this session');
     if (s.live) throw new Error('this session is open in VS Code: answer it there (the cockpit only resumes an ended session)');
     if (!t) throw new Error('the answer is empty');
     if (t.length > REPLY.maxChars) throw new Error(`the answer is longer than ${REPLY.maxChars} characters`);
     if (!s.cwd || !exists(s.cwd)) throw new Error('its folder is not on disk');
-    if (runningOn(s.id)) throw new Error('the cockpit is already continuing this session');
     const exe = bin === undefined ? findClaude({ env, exists }) : bin;
     if (!exe) throw new Error('claude was not found (set CLAUDE_BIN)');
     const job = { id: crypto.randomBytes(6).toString('hex'), session: s.id, asked: t, started: new Date(now()).toISOString(), ended: null, state: 'running', text: '', tools: 0, last_tool: null, turns: null, cost_usd: null, denials: 0, exit: null, error: null, pid: null };
@@ -100,8 +102,9 @@ export function createControl({ spawn = nodeSpawn, bin = undefined, exists = fs.
   function stop(id) {
     const j = jobs.get(id);
     if (!j || j.state !== 'running') return false;
-    j.state = 'stopped'; j.ended = new Date(now()).toISOString();
-    if (j.pid) kill(j.pid);
+    // A kill that failed leaves the job running with the reason, so its process is never forgotten while alive.
+    if (j.pid && kill(j.pid) === false) { j.error = `could not stop process ${j.pid}`; return false; }
+    j.state = 'stopped'; j.ended = new Date(now()).toISOString(); j.error = null;
     procs.delete(id);
     return true;
   }
