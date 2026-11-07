@@ -43,3 +43,36 @@ export const SKILL_VERB = table({
 });
 /** What a session is doing, from the tool it is running. */
 export const TOOL = table({ Bash: 'running a command', PowerShell: 'running a command', Read: 'reading a file', Edit: 'editing a file', Write: 'writing a file', Grep: 'searching the code', Glob: 'looking for files', Agent: 'waiting on a subagent', Task: 'waiting on a subagent', WebFetch: 'reading a web page', WebSearch: 'searching the web', Skill: 'loading a skill', Workflow: 'running a workflow' });
+
+// --- task stages (plan 015, shared/stages.mjs) -------------------------------------------------------------------------
+/** The four stages of a task's card: [label, what it means]. */
+export const STAGE_WORDS = table({
+  doing: ['Doing', 'Agents and you work on it: from the first session to a pull request.'],
+  pr: ['PR', 'A pull request is open: CI, review and changes.'],
+  merged: ['Merged', 'The pull request is merged; the task waits for its closing note.'],
+  closed: ['Closed', 'A run closed or a note recorded how it ended.'],
+});
+/** Who holds the task now: [css class, words]. */
+export const HOLDER_WORDS = table({ agent: ['busy', 'an agent is on it'], you: ['wait', 'your move'], others: ['', 'waiting on others'], nobody: ['bad', 'nobody is on it'] });
+/** The next move, in one sentence; {pr} is the PR's number. */
+export const NEXT_WORDS = table({
+  watch: 'An agent is working; nothing for you yet.',
+  answer: 'Answer the question or decision that waits for you.',
+  check: 'A session finished its turn: check what it did, then continue or close.',
+  fix_ci: 'CI is red on PR #{pr}: fix it or send an agent.',
+  answer_review: 'Changes were requested on PR #{pr}: answer them.',
+  ready: 'PR #{pr} is a draft: mark it ready for review.',
+  wait_ci: 'CI is running on PR #{pr}.',
+  merge: 'PR #{pr} is approved: merge it.',
+  wait_review: 'PR #{pr} waits for a review.',
+  close: 'Merged: close the task with a note (copy the command).',
+  pick_up: 'Nobody is on it: pick it up or close it.',
+});
+/** A move back, as one phrase. */
+export const BACKFLOW_WORDS = table({ regressed: 'tests went red after a retest', pr_closed: 'a PR was closed without merge', changes_requested: 'changes were requested on a PR', reopened: 'reopened after it was closed' });
+/** A PR's state, CI and review: [css class, words]. */
+export const PR_WORDS = table({
+  draft: ['', 'draft'], open: ['busy', 'open'], merged: ['ok', 'merged'], closed: ['', 'closed without merge'],
+  green: ['ok', 'CI green'], red: ['bad', 'CI red'], pending: ['wait', 'CI running'], none: ['', 'no CI'],
+  approved: ['ok', 'approved'], changes_requested: ['bad', 'changes requested'], review_required: ['wait', 'review needed'],
+});

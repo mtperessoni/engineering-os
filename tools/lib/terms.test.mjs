@@ -47,6 +47,16 @@ test('derive fails closed: id equal to a term, restricted but allowed, missing f
   assert.throws(() => derive({ vault: vaultWith({ a: project('a', 'x: &y 1\n') }) }), /anchors/);
 });
 
+test('derive skips the run log\'s _ buckets (no project.yaml) but still reads a _ folder that has one', T, () => {
+  const v = vaultWith({ a: project('a') });
+  fs.mkdirSync(path.join(v, 'projects', '_unregistered', 'tickets', 'plan-001', 'logs'), { recursive: true });
+  fs.mkdirSync(path.join(v, 'projects', '_ambiguous'));
+  assert.deepEqual(derive({ vault: v }).rows.map((r) => `${r.id}/${r.kind}`).sort(), ['*/selftest', 'a/key', 'a/term', 'a/term', 'a/term']);
+  // A _ folder with a registry is read and validated like any project, never skipped (here its id is refused).
+  write(path.join(v, 'projects', '_x', 'project.yaml'), project('_x'));
+  assert.throws(() => derive({ vault: v }), /projects\/_x\/project\.yaml/);
+});
+
 test('load normalises CRLF and blank lines, and fails closed when missing, stale or without selftest', T, () => {
   const v = vaultWith({ a: project('a') });
   assert.throws(() => loadTerms(v), FailClosed);

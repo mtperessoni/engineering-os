@@ -425,7 +425,7 @@ export function summaryOf(d) {
   };
 }
 
-const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 
 /** The work unit of a digest: ticket, PR, plan, branch, then an ad-hoc bucket per repository and day. */
 export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
