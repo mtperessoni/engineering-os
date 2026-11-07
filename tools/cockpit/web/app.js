@@ -3,6 +3,9 @@
 // Calm by default: technical detail (IDs, flags, commands, files, minor alerts, ad hoc work) shows on request only.
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Lookup tables keyed by store values have no prototype, so a value like "constructor" finds nothing. Defined first:
+// tables below are built when the module loads.
+const table = (o) => Object.assign(Object.create(null), o);
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked: per-viewer convenience only */ } },
@@ -12,6 +15,7 @@ const S = {
   details: store.get('cockpit.details', '0') === '1', range: 14, sev: 'top', pickRun: null,
   group: store.get('cockpit.group', 'status'), project: 'all', q: '', adhoc: false, older: false,
   show: new Set(), page: {},
+  ana: null, anaDays: 7, anaBy: 'group', anaSort: 'tokens', anaOutcome: 'all', anaOutliers: false, anaReasons: false,
 };
 
 // --- formatting and language ----------------------------------------------------------------------------------------
@@ -80,6 +84,75 @@ function ranChips(r) {
   if (r.compactions) c.push(`<span class="rc">context compacted${r.compactions > 1 ? ` ×${r.compactions}` : ''}</span>`);
   return c.length ? `<div class="rchips">${c.join('')}</div>` : '<div class="muted" style="font-size:12.5px">nothing recorded: no skill, subagent, check or commit</div>';
 }
+// Skills as what they achieved, for the ticket's story. A skill not listed here stays in the technical details.
+const SKILL_VERB = table({
+  'new-ticket-worktree': 'workspace prepared', 'write-tests': 'tests written', 'create-pr': 'PR opened', 'review-pr': 'PR reviewed',
+  'acceptance-criteria-verify': 'acceptance criteria checked', 'bug-resolution': 'bug investigated with the playbook',
+  'feature-development': 'feature built with the playbook', 'pr-feedback': 'PR feedback handled', 'pr-review': 'PR reviewed with the playbook',
+  'doc-audit': 'docs audited', 'ticket-tester': 'ticket tested',
+});
+const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+/** What a session did, in one or two plain sentences: what it delivered, then how the tests ended. */
+function storyOf(x) {
+  const r = x.ran;
+  if (!r) return '';
+  const done = [...new Set(r.skills.filter((k) => k.ok && SKILL_VERB[k.name]).map((k) => SKILL_VERB[k.name]))];
+  if (r.prs && !done.includes('PR opened')) done.push('PR opened');
+  if (r.commits) done.push(`${plural(r.commits, 'commit')}${r.pushes ? ' pushed' : ' (not pushed)'}`);
+  const failed = r.skills.filter((k) => k.error && SKILL_VERB[k.name]).map((k) => SKILL_VERB[k.name]);
+  const n = r.checks.green + r.checks.red;
+  const tests = n ? `Tests ${r.checks.last === 'red' ? 'failing' : 'passing'} at the end${r.checks.red ? ` (${r.checks.green} of ${n} runs green)` : ''}.` : '';
+  const parts = [];
+  if (done.length) parts.push(`${capital(done.join(', '))}.`);
+  if (failed.length) parts.push(`Failed: ${failed.join(', ')}.`);
+  if (r.agents.error) parts.push(`${capital(plural(r.agents.error, 'subagent'))} failed.`);
+  if (tests) parts.push(tests);
+  if (!parts.length) return x.live ? '' : 'Short session: no tests, commits or PR recorded.';
+  return parts.join(' ');
+}
+/** The ticket's status in one sentence, from the sessions that worked on it and its run: what to do next. */
+function statusCard(row, run, sessions) {
+  const busy = sessions.find((x) => x.status === 'busy');
+  const idle = sessions.filter((x) => sessionState(x) === 'idle');
+  let cls = 'quiet', head, body = '', action = '';
+  if (run?.waiting) {
+    cls = 'wait';
+    head = `⏸ Waiting for your answer: ${run.waiting.sheet_title ?? `gate ${run.waiting.gate ?? run.next}`}`;
+    body = `${run.waiting.items?.length ? `${plural(run.waiting.items.length, 'decision')} to make, ` : ''}waiting for ${dur(minsSince(run.waiting.since ?? run.updated))}. The choices are listed below.`;
+    if (run.waiting.sheet_file) action = `<button class="btn primary" data-file="${esc(run.waiting.sheet_file)}" data-runid="${esc(run.id)}">Open the sheet</button>`;
+  } else if (busy) {
+    cls = 'busy';
+    head = `● Working now: ${sesName(busy)}`;
+    body = sessionSays(busy).replace(/^Working: /, 'It is ');
+    action = openBtn(busy);
+  } else if (idle.length) {
+    const x = idle[0];
+    cls = 'wait';
+    head = `⏸ ${sesName(x)} waits for your reply`;
+    body = sessionAsks(x, 260) || `Idle for ${dur(minsSince(x.status_since))}.`;
+    action = `${openBtn(x)} ${link(href.session(x.id), 'See the message')}`;
+  } else {
+    const note = row.notes.at(-1);
+    head = run && ['done', 'partial', 'abandoned'].includes(run.status) ? `✓ ${STATUS[run.status]?.[2] ?? run.status}: nothing waits for you` : 'Nobody is working on it now · nothing waits for you';
+    body = `Last activity ${ago(row.last)}.${note ? ` Last outcome: ${STATUS[note.result]?.[2] ?? note.result}${note.left ? `; left: ${note.left}` : ''}.` : ''}`;
+  }
+  return `<section class="statusbox ${cls}"><div class="sb-main"><div class="sb-h">${esc(head)}</div><div class="sb-b">${esc(body)}</div></div>${action ? `<div class="sb-a">${action}</div>` : ''}</section>`;
+}
+/** "What has been done": one entry per session that worked on the subject, newest first, its title as the headline and
+ *  what it did in plain words. */
+function doneList(sessions) {
+  const list = sessions.slice().sort((a, b) => ms(b.started) - ms(a.started));
+  if (!list.length) return empty('No session has worked on it yet.');
+  const { items, pager } = pageOf('done', list);
+  const day = (t) => new Date(ms(t)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const rows = items.map((x) => {
+    const st = sessionState(x);
+    const mark = x.live ? (st === 'busy' ? '<span class="pill busy">working</span>' : '<span class="pill wait">waiting for you</span>') : x.ran?.checks.last === 'red' ? '<span class="dn-mark bad" title="ended with a red check">✕</span>' : '<span class="dn-mark ok" title="finished">✓</span>';
+    return `<div class="dn"><div class="dn-d">${esc(day(x.started))}</div><div class="dn-b"><div class="dn-t">${link(href.session(x.id), `“${sesName(x)}”`)} <span class="muted">${esc(dur(x.active_min))}</span> ${mark}</div><div class="dn-s">${esc(storyOf(x) || sessionSays(x))}</div>${x.live && st === 'idle' && sessionAsks(x) ? `<div class="dn-s muted">${esc(sessionAsks(x, 220))}</div>` : ''}</div></div>`;
+  }).join('');
+  return `<div class="donelist">${rows}</div>${pager}`;
+}
+
 /** One page of a list, and its pager ("11–20 of 40 ‹ ›"); the page is kept per list across live updates. */
 function pageOf(key, list, size = 10) {
   const pages = Math.max(1, Math.ceil(list.length / size));
@@ -88,8 +161,6 @@ function pageOf(key, list, size = 10) {
   const pager = list.length > size ? `<div class="pager"><span>${n * size + 1}–${Math.min(list.length, (n + 1) * size)} of ${list.length}</span><button class="chip" data-page="${esc(key)}|${n - 1}" ${n ? '' : 'disabled'} aria-label="previous page">‹</button><button class="chip" data-page="${esc(key)}|${n + 1}" ${n + 1 < pages ? '' : 'disabled'} aria-label="next page">›</button></div>` : '';
   return { items, pager };
 }
-// Lookup tables keyed by store values have no prototype, so a value like "constructor" finds nothing.
-const table = (o) => Object.assign(Object.create(null), o);
 const KIND = table({ ticket: ['Ticket', '◆'], plan: ['Core plan', '▣'], pr: ['Pull request', '⇄'], branch: ['Branch work', '⑂'], adhoc: ['Ad hoc', '◌'] });
 const KIND_HELP = table({
   ticket: 'Work on a tracker ticket (its key named the session).',
@@ -210,7 +281,8 @@ setInterval(() => { if (S.connected) setLive(true); }, 1000);
 
 // --- derived views of the snapshot -------------------------------------------------------------------------------
 
-const sessionsOf = (row) => S.snap.sessions.filter((x) => x.project === row.project && x.subject === row.subject);
+// The sessions that worked on a subject; those that only mentioned it are row.mentioned, apart.
+const sessionsOf = (row) => S.snap.sessions.filter((x) => x.project === row.project && x.subject === row.subject && x.relation !== 'mentioned');
 const runsOf = (row) => row.runs.map((id) => S.snap.runs.find((r) => r.id === id)).filter(Boolean);
 /** Board column of a subject: working, needs, active, quiet, older. */
 function laneOfRow(row) {
@@ -428,7 +500,7 @@ function alertRows(list) {
 function rail() {
   const s = S.snap;
   const route = location.hash || '#/';
-  const item = (h, ico, text, right = '') => `<a class="nav-item${route === h ? ' active' : ''}" href="${esc(h)}"><span class="nav-ico" aria-hidden="true">${ico}</span><span class="grow">${esc(text)}</span>${right}</a>`;
+  const item = (h, ico, text, right = '') => `<a class="nav-item${route === h || (h !== '#/' && route.startsWith(`${h}/`)) ? ' active' : ''}" href="${esc(h)}"><span class="nav-ico" aria-hidden="true">${ico}</span><span class="grow">${esc(text)}</span>${right}</a>`;
   const top = s.alerts.filter((a) => a.severity === 'critical' || a.severity === 'high').length;
   const needs = s.runs.filter((r) => r.waiting).length + s.sessions.filter((x) => sessionState(x) === 'idle').length;
   const projects = [...s.projects].sort((a, b) => (b.live - a.live) || (ms(b.last) - ms(a.last)) || a.id.localeCompare(b.id));
@@ -442,6 +514,7 @@ function rail() {
       ${item('#/work', '▦', 'Work board')}
       ${item('#/alerts', '⚑', 'Alerts', top ? `<span class="badge critical">${top}</span>` : '')}
       ${item('#/tokens', '▤', 'Tokens')}
+      ${item('#/analytics', '◔', 'Analytics')}
     </nav>
     <nav class="nav-group" aria-label="Projects"><h4>Projects</h4>${active.map(projItem).join('')}${quiet.length ? `<div class="tech">${quiet.map(projItem).join('')}</div>` : ''}</nav>
     <div class="rail-foot">Updated ${esc(clock(s.generated))}${s.skipped.length ? tech(` · <span title="${esc(s.skipped.map((x) => `${x.file}: ${x.error}`).join('\n'))}">${s.skipped.length} file(s) skipped</span>`) : ''}<br>Read-only · on this machine only</div>`;
@@ -528,7 +601,7 @@ function board(rows) {
     const cols = COLS.filter(([k]) => k !== 'older' || S.older);
     return `<div class="board" style="grid-template-columns:repeat(${cols.length}, minmax(250px, 1fr))">${cols.map(([k, l, c]) => { const list = sortRows(rows.filter((r) => laneOfRow(r) === k)); return `<div class="col"><div class="col-head"><span class="dot" style="background:${c}"></span>${esc(l)}<span class="count">${list.length}</span></div>${list.length ? (() => { const p = pageOf(`col-${k}`, list, 8); return `${p.items.map(workCard).join('')}${p.pager}`; })() : '<div class="empty">Nothing here</div>'}</div>`; }).join('')}</div>`;
   }
-  const keyOf = { project: (r) => projName(r.project), kind: (r) => (KIND[r.kind] ?? KIND.ticket)[0], playbook: (r) => pbName(runsOf(r).at(-1)?.playbook) || 'No playbook run', plan: (r) => (r.kind === 'plan' ? subjectTitle(r) : r.kind === 'ticket' ? `Tickets · ${projName(r.project)}` : (KIND[r.kind] ?? KIND.ticket)[0]) }[S.group];
+  const keyOf = { project: (r) => projName(r.project), kind: (r) => (KIND[r.kind] ?? KIND.ticket)[0], playbook: (r) => pbName(runsOf(r).at(-1)?.playbook) || 'No playbook run', plan: (r) => (r.kind === 'plan' ? `Core plan · ${subjectTitle(r)}` : r.kind === 'ticket' ? (r.parent?.title ? `Feature · ${r.parent.title}` : `Tickets without a feature · ${projName(r.project)}`) : (KIND[r.kind] ?? KIND.ticket)[0]) }[S.group];
   rows = rows.filter((r) => S.older || laneOfRow(r) !== 'older');
   const groups = new Map();
   for (const r of sortRows(rows)) { const k = keyOf(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
@@ -605,16 +678,17 @@ async function viewTicket(project, subject, runId) {
   const fileLink = (f) => (TEXT.test(f) ? `<a href="#" data-file="${esc(f)}" data-runid="${esc(run.id)}">${esc(f)}</a>` : `<span>${esc(f)}</span>`);
   const mainFiles = (run?.files ?? []).filter((f) => !/^(work|evidence|subagents)\//.test(f) && !/^(ledger\.jsonl|state\.yaml)$/.test(f));
   const otherFiles = (run?.files ?? []).filter((f) => !mainFiles.includes(f));
-  const statusLine = run ? runSays(run) : rowSays(row);
-  const alerts = s.alerts.filter((a) => a.project === project && a.subject === subject && (S.details || a.severity !== 'low'));
+  const mentioned = s.sessions.filter((x) => (row.mentioned ?? []).includes(x.id)).sort((a, b) => ms(b.started) - ms(a.started));
+  const alerts = s.alerts.filter((a) => a.project === project && a.subject === subject && !(row.mentioned ?? []).includes(a.session) && (S.details || a.severity !== 'low'));
+  const keyIsTitle = row.kind !== 'ticket' || !row.title;
   const repos = run && !run.legacy && run.repos?.length ? `<div class="meta" style="margin-top:10px">${run.repos.map((r) => `<span>${esc(repoName(project, r.key))}${r.branch ? ` on <span class="mono">${esc(r.branch)}</span>` : ''}</span>`).join('<span class="sep"></span>')}</div>` : '';
   const evPage = pageOf('evidence', ev);
   return `
     <div><div class="crumbs">${link(href.project(project), projName(project))} / ${esc((KIND[row.kind] ?? KIND.ticket)[0].toLowerCase())}</div>
-    <div class="hero"><div style="flex:1;min-width:0">${kindChip(row.kind)}<h1>${esc(subjectTitle(row))}</h1>
-      <div class="status-text">${pick ? pill(pick.status) : pill(laneOfRow(row) === 'working' ? 'busy' : laneOfRow(row) === 'needs' ? 'idle' : 'ended', laneOfRow(row) === 'working' ? 'working' : laneOfRow(row) === 'needs' ? 'waiting for you' : 'no open run')}<span>${esc(statusLine)}</span></div>
-      <div class="meta">${row.title ? `${esc(row.subject)} · ` : ''}${row.sessions.length ? `${plural(row.sessions.length, 'session')} · ${esc(dur(row.active_min))} of agent time · ${esc(tok(row.tokens_split ? row.tokens_new : row.tokens))} ${row.tokens_split ? 'new tokens' : 'tokens'} · ${plural(row.commits, 'commit')}` : 'no session recorded for it'} · last activity ${esc(ago(row.last))}</div></div>
+    <div class="hero"><div style="flex:1;min-width:0">${kindChip(row.kind)}<h1>${keyIsTitle ? esc(subjectTitle(row)) : `<span class="tkey">${esc(row.subject)}</span> ${esc(row.title)}`}</h1>
+      <div class="meta">${row.sessions.length ? `${plural(row.sessions.length, 'work session')} · ${esc(dur(row.active_min))} of agent time · ${plural(row.commits, 'commit')}` : 'no work session recorded'}${row.parent?.title ? ` · feature: ${esc(row.parent.title)}` : ''}${row.title_from === 'tracker' ? tech(' · title from the tracker') : ''}</div></div>
       <div class="actions">${tabs}</div></div></div>
+    ${statusCard(row, run, sessions)}
     ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}
     ${run ? card(run.legacy ? 'Old-format run' : `${pbName(run.playbook)} run ${runNo(run)}`, run.legacy ? `<div class="notice">This run was written before the run contract (state.md, no ledger), so there are no phases to show. Its files are below.</div>` : `${stepper(run)}${run.progress ? `<p class="say" style="margin:16px 0 12px">${esc(run.progress)}</p>` : ''}${budget}${repos}<div style="margin-top:14px">${facts}</div>${stageGantt(run) ? `<h3 class="sub-h">Stages over time</h3>${stageGantt(run)}` : ''}`, { hint: run.legacy ? '' : `started ${clock(run.started)} · updated ${ago(run.updated)}` }) : ''}
     ${run?.waiting ? card('What it waits for from you', `<div class="list"><div class="row"><div class="main"><div class="title">${esc(run.waiting.sheet_title ?? `Your answer at ${run.waiting.gate ?? run.next}`)}</div><div class="meta"><span>gate ${esc(run.waiting.gate ?? run.next)}</span><span class="sep">waiting for ${esc(dur(minsSince(run.waiting.since)))}</span>${run.waiting.sheet_file ? `<span class="sep mono">${esc(run.waiting.sheet_file)}</span>` : ''}</div></div>${run.waiting.sheet_file ? `<button class="btn primary" data-file="${esc(run.waiting.sheet_file)}" data-runid="${esc(run.id)}">Open the sheet</button>` : pill(run.status)}</div>
@@ -622,8 +696,9 @@ async function viewTicket(project, subject, runId) {
       ${run.waiting.answer_hint ? `<div class="row"><div class="main"><b>How to answer:</b> ${esc(run.waiting.answer_hint)}</div></div>` : ''}
       ${(run.handoff?.open ?? []).map((o) => `<div class="row"><div class="main muted">Open: ${esc(o)}</div></div>`).join('')}
       ${(() => { const asking = sessions.filter((x) => x.live && sessionState(x) === 'idle' && x.linkKind !== 'subject'); return asking.map((x) => `<a class="row" href="${esc(href.session(x.id))}"><div class="main"><div class="title">Reply in ${esc(termName(x))}</div><div class="meta">${esc(sessionAsks(x, 300) || sessionSays(x))}</div></div>${pill('idle', 'answer there')}</a>`).join(''); })()}</div>`, { flush: true }) : ''}
-    ${(() => { const idle = sessions.filter((x) => x.live && sessionState(x) === 'idle' && (x.ask || x.last_text)); return !run?.waiting && idle.length ? card('What it expects from you', idle.map((x) => `<div style="padding:4px 0 10px"><div class="meta" style="margin-bottom:6px">${link(href.session(x.id), sesName(x))} <span class="muted">· idle ${esc(dur(minsSince(x.status_since)))}</span> ${openBtn(x)}</div>${askBlock(x)}</div>`).join('')) : ''; })()}
-    ${card('What ran', journal(sessions), { hint: `${plural(sessions.length, 'session')}, newest first: skills, subagents, checks and commits of each, from the run log${run && !run.legacy ? '' : '; no playbook run recorded the steps of this work'}` })}
+    ${card('What has been done', `${doneList(sessions)}
+      ${mentioned.length ? `<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${shown('mentioned') ? `<div class="list" style="margin-top:8px">${mentioned.map((x) => `<a class="row" href="${esc(href.session(x.id))}"><div class="main"><div class="title">“${esc(sesName(x))}”</div><div class="meta"><span>${esc(clock(x.started))}</span><span class="sep">${esc(x.relation_why ?? 'only mentioned it')}</span></div></div></a>`).join('')}</div>` : ''}</div>` : ''}
+      <div class="fold">${reveal('ticket-tech', 'technical details of each session')}${shown('ticket-tech') ? `<div style="margin-top:10px">${journal(sessions)}</div>` : ''}</div>`, { hint: run && !run.legacy ? 'newest first' : 'newest first · this work did not go through a playbook, so its steps were not recorded one by one' })}
     ${row.notes.length ? card('Outcome notes', `<div class="list">${row.notes.slice().reverse().map((n) => `<div class="row"><div class="main"><div class="meta"><span>${esc(clock(n.ts))}</span></div>${n.left ? `<div class="say"><b>Left:</b> ${esc(n.left)}</div>` : ''}${n.wrong ? `<div class="say"><b>Went wrong:</b> ${esc(n.wrong)}</div>` : ''}${n.lesson ? `<div class="say"><b>Lesson:</b> ${esc(n.lesson)}</div>` : ''}</div>${pill(n.result)}</div>`).join('')}</div>`, { flush: true }) : ''}
     ${run && ev.length ? card('Evidence', `${shown('evidence') ? `${evPage.pager}<div class="list">${evPage.items.map((e) => `<div class="row"><div class="main"><div class="say">${esc(e.claim)}</div>${tech(`<div class="meta mono">${esc(e.id)} · ${esc(e.artifact ?? '')}</div>`)}</div><div class="side">${pill(e.status)}</div></div>`).join('')}</div>` : ''}<div style="padding:10px 16px">${reveal('evidence', `${ev.length} evidence records`)}</div>`, { flush: true, hint: `${evCount('confirmed')} confirmed · ${evCount('probable')} probable · ${evCount('refuted')} refuted` }) : ''}
     ${run?.files?.length ? card('Run files', `<div class="files">${mainFiles.map(fileLink).join('')}</div>${otherFiles.length ? `${shown('files') ? `<div class="files">${otherFiles.map(fileLink).join('')}</div>` : ''}<div style="padding:0 16px 12px">${reveal('files', `${otherFiles.length} evidence and working files`)}</div>` : ''}`, { flush: true, hint: 'opens as plain text' }) : ''}`;
@@ -649,7 +724,7 @@ async function viewSession(id) {
       ${(() => { const on = sessionRun(x); return on ? `<div class="meta">Works on ${link(href.run(on.run.id), on.text)}${on.link === 'probable' ? ' <span class="muted">(probable: same subject and time)</span>' : ' <span class="muted">(its tool calls wrote to this run)</span>'}</div>` : ''; })()}</div>
       <div class="actions">${ring(x.peak_context, x.context_window, 76)}${openBtn(x)}<button class="chip" data-copy="${esc(`claude --resume ${x.id}`)}" title="Copy a command that resumes this session">Copy resume command</button></div></div></div>
     ${x.live && (x.ask || x.asking?.length || x.last_text) ? card(st === 'busy' ? 'What it said last' : 'What it expects from you', askBlock(x)) : ''}
-    ${card('What ran', ranChips(x.ran), { hint: 'skills, subagents, checks and commits of this session' })}
+    ${card('What this session did', `<div class="say">${esc(storyOf(x) || sessionSays(x))}</div>${x.relation === 'mentioned' ? `<p class="muted" style="margin:8px 0 0;font-size:12.5px">Filed under ${esc(x.subject)}, but it only mentioned that ticket: ${esc(x.relation_why ?? '')}.</p>` : ''}<div class="fold">${reveal(`ran-${x.id}`, 'skills, subagents and checks')}${shown(`ran-${x.id}`) ? ranChips(x.ran) : ''}</div>`)}
     ${x.live && x.activity ? card('Activity', `<div style="display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap"><div class="doing ${st === 'idle' ? 'wait' : ''}" style="flex:1;min-width:240px">${st === 'busy' ? '<span class="spin"></span>' : '⏸'}<span>${esc(sessionSays(x))}</span></div>${spark(x.activity.buckets)}</div>`) : ''}
     ${card('Tokens', `<div class="facts" style="margin-bottom:14px"><div class="fact"><b>${esc(tok(x.tokens_new))}</b>new work</div><div class="fact"><b>${esc(tok(x.tokens_by?.cache_read))}</b>context re-read</div><div class="fact"><b>${esc(tok(x.tokens_total))}</b>total recorded</div><div class="fact"><b>${pct(x.tokens_agents, x.tokens_total)} %</b>by subagents</div></div>${splitBar(x.tokens_by)}${x.tokens_by?.source === 'transcript' ? tech('<p class="muted" style="margin:10px 0 0;font-size:12px">Split read from the transcript: this session\'s digest was written before the split existed.</p>') : ''}`)}
     <div class="grid g-2">
@@ -691,6 +766,135 @@ function viewTokens() {
     ${card('Biggest subagents', agents.length ? `<div class="table-wrap"><table><thead><tr><th>Subagent</th><th>Session</th><th class="num">Tokens (all kinds)</th></tr></thead><tbody>${agents.map((a) => `<tr><td><b>${esc(a.type)}</b><div class="sub">${esc(a.desc ?? '')}</div></td><td>${link(href.session(a.session.id), sesName(a.session))}</td><td class="num">${esc(tok(a.tokens))}</td></tr>`).join('')}</tbody></table></div>` : empty('No subagent tokens in range.'), { flush: true, hint: 'subagent totals include their cache re-reads' })}`;
 }
 
+// --- analytics (slice 6, PRD §6.8): cost, efficiency and why, per session and per task -------------------------------
+
+const ANA_DRIVERS = table({
+  agents: 'Subagents took most of the tokens: each one builds its own context.',
+  context: 'The context grew large or was compacted: every turn re-reads all of it, and a compaction writes it again.',
+  long: 'Many turns: each turn re-reads the whole conversation from the cache.',
+  rework: 'Several red checks (tests, lint, build) before going green.',
+  friction: 'Many tool errors for the calls made, denied permissions, or you stopped it.',
+  chatty: 'Many of your messages in one session: steering instead of a clear brief.',
+  no_result: 'A lot of new work with no commit, no file edit and no run.',
+  sessions: 'The task was spread over many sessions: each one rebuilds its context.',
+  retries: 'The task ran its playbook more than once.',
+  reviews: 'Several review rounds.',
+  wait: 'The task waited long for your answer.',
+});
+const OUTCOME = table({ done: ['ok', '✓', 'done'], delivered: ['ok', '✓', 'committed'], partial: ['partial', '◐', 'partly done'], abandoned: ['', '✕', 'abandoned'], open: ['busy', '▶', 'in progress'], no_result: ['bad', '∅', 'no result'] });
+const outcomePill = (t) => { const [c, i, l] = OUTCOME[t.outcome] ?? ['', '?', t.outcome]; return `<span class="pill ${c}" title="${esc(t.outcome_from === 'run' ? 'from its playbook run' : 'probable, from its sessions: no playbook run')}"><span class="i" aria-hidden="true">${i}</span>${esc(l)}${t.outcome_from === 'run' ? '' : ' ≈'}</span>`; };
+const groupName = (g) => (KIND[g] ? KIND[g][0] : g === 'unfiled' ? 'Unfiled' : pbName(g));
+const ratioTag = (r) => (r.ratio == null ? '' : `<span class="ana-ratio${r.outlier ? ' out' : ''}" title="${esc(r.outlier ? 'above the p90 of its group' : 'against the median of its group')}">×${r.ratio >= 10 ? Math.round(r.ratio) : r.ratio.toFixed(1)}</span>`);
+const driverChips = (ds) => (ds.length ? `<div class="rchips">${ds.map((d) => `<span class="rc warn" ${tipAttr([d.label, d.evidence, ANA_DRIVERS[d.id]])}>${esc(d.label)}</span>`).join('')}</div>` : '<span class="muted">—</span>');
+/** "▲ 12 % vs the previous 7 days", neutral: more tokens is not always worse. */
+function trend(cur, prev, days) {
+  if (cur == null || prev == null || !prev) return 'no earlier period to compare';
+  const d = Math.round((100 * (cur - prev)) / prev);
+  return `${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)} % vs the previous ${days === 1 ? 'day' : `${days} days`}`;
+}
+
+async function analytics(days) {
+  const key = `${S.version}:${days}`;
+  if (S.ana?.key === key) return S.ana.data;
+  const r = await fetch(`/api/analytics?days=${days}`, { cache: 'no-store' });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error ?? `analytics failed (${r.status})`);
+  S.ana = { key, data };
+  return data;
+}
+
+async function viewAnalytics(tab = '') {
+  const days = S.anaDays;
+  const a = await analytics(days);
+  const c = a.kpis.current, p = a.kpis.previous;
+  const tabs = [['', 'Overview'], ['sessions', 'Sessions'], ['tasks', 'Tasks']];
+  const range = [1, 7, 14, 30].map((n) => `<button class="chip${days === n ? ' on' : ''}" data-adays="${n}">${n === 1 ? 'Today' : `${n} days`}</button>`).join('');
+  const cov = a.coverage;
+  const notes = [cov.eval && `${plural(cov.eval, 'eval session')} left out`, cov.live && `${cov.live} still open (in totals, not in medians)`, cov.no_split && `${cov.no_split} without a token split (their transcript is gone and the digest predates G1: in "recorded" only)`, cov.adhoc && `${cov.adhoc} ad hoc (no task: in sessions, not in tasks)`].filter(Boolean);
+  const head = `
+    <div class="page-head"><div><h1>Analytics</h1><div class="sub">How much the work costs in tokens and time, how efficient it was, and why. Medians, because a few sessions weigh as much as all the others. Every reason shows the number behind it.</div></div><div class="actions filters">${range}</div></div>
+    <nav class="ana-tabs" aria-label="Analytics views">${tabs.map(([k, l]) => `<a href="#/analytics${k ? `/${k}` : ''}" class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>
+    ${notes.length ? `<div class="notice">Of ${plural(cov.sessions, 'session')} in this range: ${esc(notes.join('; '))}.</div>` : ''}`;
+  if (tab === 'sessions') return head + anaSessions(a);
+  if (tab === 'tasks') return head + anaTasks(a);
+  const m = (st) => st?.median;
+  const k3 = (label, value, foot) => kpi(label, value, foot);
+  const kpis = `
+    <div class="grid g-kpi">
+      ${k3('New tokens per session', tok(m(c.tokens_new)), `median of ${c.tokens_new.n}${c.tokens_new.p90 != null ? ` · p90 ${tok(c.tokens_new.p90)}` : ''} · ${trend(m(c.tokens_new), m(p.tokens_new), days)}`)}
+      ${k3('New tokens per finished task', tok(m(c.tokens_per_task)), `median of ${plural(c.tokens_per_task.n, 'task')} done or committed · ${trend(m(c.tokens_per_task), m(p.tokens_per_task), days)}`)}
+      ${k3('Active time per session', dur(m(c.active_min)), `median · ${dur(c.active_total)} in all · ${trend(m(c.active_min), m(p.active_min), days)}`)}
+      ${k3('Lead time per finished task', dur(m(c.lead_min) == null ? null : Math.round(m(c.lead_min))), 'median, first session to closing')}
+    </div>
+    <div class="grid g-kpi">
+      ${k3('New tokens per active hour', tok(c.per_hour), trend(c.per_hour, p.per_hour, days))}
+      ${k3('New tokens per commit', tok(c.tokens_per_commit), trend(c.tokens_per_commit, p.tokens_per_commit, days))}
+      ${k3('New tokens per message of yours', tok(c.tokens_per_owner_turn), 'higher: the agent went further on each instruction')}
+      ${k3('Context re-read', c.reread_share == null ? '—' : `${Math.round(100 * c.reread_share)} %`, 'of all tokens: the conversation re-sent each turn')}
+    </div>
+    <div class="grid g-kpi">
+      ${k3('By subagents', c.agent_share == null ? '—' : `${Math.round(100 * c.agent_share)} %`, `of ${tok(c.tokens_total)} tokens recorded`)}
+      ${k3('Sessions with rework', c.rework_rate == null ? '—' : `${Math.round(100 * c.rework_rate)} %`, `${a.limits.reworkRed}+ red checks · before: ${p.rework_rate == null ? '—' : `${Math.round(100 * p.rework_rate)} %`}`)}
+      ${k3('Sessions with friction', c.friction_rate == null ? '—' : `${Math.round(100 * c.friction_rate)} %`, 'tool errors, denials or interrupts')}
+      ${k3('Outliers', String(c.outliers), `sessions above the p90 of their kind of work · ${c.compaction_rate == null ? '' : `${Math.round(100 * c.compaction_rate)} % compacted`}`)}
+    </div>`;
+  const daily = card('New tokens per day', stackedBars(a.daily.map((d) => ({ label: d.day.slice(5), values: { fresh: d.tokens_new } })), [{ key: 'fresh', name: 'new tokens', color: 'var(--s1)' }]), { hint: `${plural(c.sessions, 'session')} · ${plural(c.tasks, 'task')} · ${c.tasks_finished} finished` });
+  // Why: how often each reason appears, and the new tokens of the sessions that carry it.
+  const why = new Map();
+  for (const s of a.sessions) for (const d of s.drivers) { const w = why.get(d.id) ?? { id: d.id, label: d.label, n: 0, tokens: 0 }; w.n++; w.tokens += s.tokens_new ?? 0; why.set(d.id, w); }
+  const whyRows = [...why.values()].sort((x, y) => y.tokens - x.tokens);
+  const whyCard = card('Why sessions cost more', whyRows.length ? `<div class="table-wrap"><table class="ana-table"><thead><tr><th>Reason</th><th class="num">Sessions</th><th class="num">Their new tokens</th><th class="ana-help">What it means</th></tr></thead><tbody>${whyRows.map((w) => `<tr><td><b ${tipAttr([w.label, ANA_DRIVERS[w.id]])}>${esc(w.label)}</b></td><td class="num">${w.n} <span class="muted">(${pct(w.n, a.sessions.length)} %)</span></td><td class="num">${esc(tok(w.tokens))}</td><td class="sub ana-help">${esc(ANA_DRIVERS[w.id] ?? '')}</td></tr>`).join('')}</tbody></table></div><p class="say muted" style="margin:10px 16px">A session can carry several reasons. They are probable explanations from its own record (thresholds in tools/cockpit/analytics.mjs); the Sessions tab shows the numbers per session.</p>` : empty('No session in this range carries a reason.'), { flush: true });
+  const dims = [['group', 'Kind of work'], ['project', 'Project'], ['model', 'Model']];
+  const dim = dims.some(([k]) => k === S.anaBy) ? S.anaBy : 'group';
+  const label = (k) => (dim === 'group' ? groupName(k) : dim === 'project' ? projName(k) : k);
+  const by = a.by[dim];
+  const byCard = card('Compare', `<div class="table-wrap"><table class="ana-table"><thead><tr><th>${esc(dims.find(([k]) => k === dim)[1])}</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Median per session</th><th class="num">Active time</th><th class="num">Per active hour</th></tr></thead><tbody>${by.map((r) => `<tr><td>${esc(label(r.key))}</td><td class="num">${r.n}</td><td class="num">${esc(tok(r.tokens_new))}</td><td class="num">${esc(tok(r.median))}</td><td class="num">${esc(dur(r.active_min))}</td><td class="num">${esc(tok(r.per_hour))}</td></tr>`).join('')}</tbody></table></div>${dim === 'model' ? '<p class="say muted" style="margin:10px 16px">Tokens of different models do not cost the same: compare within a model.</p>' : ''}`, { flush: true, right: dims.map(([k, l]) => `<button class="chip${dim === k ? ' on' : ''}" data-aby="${k}">${esc(l)}</button>`).join('') });
+  return `${head}${kpis}${daily}${whyCard}${byCard}`;
+}
+
+function anaSessions(a) {
+  const list = a.sessions.filter((s) => (!S.anaOutliers || s.outlier) && (!S.anaReasons || s.drivers.length));
+  const { items, pager } = pageOf('ana-sessions', list, 15);
+  const filters = `<button class="chip${S.anaOutliers ? ' on' : ''}" data-toggle="anaOutliers">Outliers only</button><button class="chip${S.anaReasons ? ' on' : ''}" data-toggle="anaReasons">With a reason</button>`;
+  const groups = Object.entries(a.groups.sessions).map(([g, st]) => `${groupName(g)}: median ${tok(st.median)}${st.p90 != null ? `, p90 ${tok(st.p90)}` : ''} (${st.n})`).join(' · ');
+  const rows = items.map((s) => {
+    const subj = S.snap.subjects.find((r) => r.project === s.project && r.subject === s.subject);
+    return `<tr>
+      <td>${link(href.session(s.id), cut(sesName(s), 70))}${s.live ? ' <span class="badge live">open</span>' : ''}<div class="sub">${esc(projName(s.project))} · ${esc(groupName(s.group))}${subj ? ` · ${link(href.ticket(s.project, s.subject), cut(subjectTitle(subj), 50))}` : ''} · ${esc(clock(s.started))}</div></td>
+      <td class="num">${esc(tok(s.tokens_new))} ${ratioTag(s)}</td>
+      <td class="num">${esc(tok(s.reread))}</td>
+      <td class="num">${esc(dur(s.active_min))}</td>
+      <td class="num">${s.turns}</td><td class="num">${s.owner_turns}</td><td class="num">${s.commits}</td>
+      <td>${driverChips(s.drivers)}</td></tr>`;
+  }).join('');
+  return card('Sessions by new tokens', list.length ? `<div class="table-wrap"><table class="ana-table"><thead><tr><th>Session</th><th class="num">New tokens</th><th class="num">Re-read</th><th class="num">Active</th><th class="num">Turns</th><th class="num">Your msgs</th><th class="num">Commits</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div>${pager}<p class="say muted" style="margin:10px 16px">×N: new tokens against the median of the same kind of work (${esc(groups || 'no group yet')}); red when above that group's p90 (only with ${a.limits.minPeers}+ sessions).</p>` : empty('No session matches.'), { flush: true, right: filters });
+}
+
+const ANA_SORT = { tokens: ['New tokens', (t) => t.tokens_new ?? -1], ratio: ['Against its kind', (t) => t.ratio ?? -1], active: ['Active time', (t) => t.active_min], lead: ['Lead time', (t) => t.lead_min ?? -1], sessions: ['Sessions', (t) => t.sessions] };
+function anaTasks(a) {
+  const want = S.anaOutcome;
+  const list = a.tasks.filter((t) => want === 'all' || (want === 'finished' ? ['done', 'delivered'].includes(t.outcome) : want === 'open' ? t.outcome === 'open' : !['done', 'delivered', 'open'].includes(t.outcome)));
+  const sort = ANA_SORT[S.anaSort] ? S.anaSort : 'tokens';
+  list.sort((x, y) => ANA_SORT[sort][1](y) - ANA_SORT[sort][1](x));
+  const { items, pager } = pageOf('ana-tasks', list, 15);
+  const rows = items.map((t) => `<tr>
+      <td>${link(href.ticket(t.project, t.subject), cut(t.title ?? t.subject, 70))}<div class="sub">${esc(projName(t.project))} · ${kindChip(t.kind)}${t.playbook ? ` · ${esc(pbName(t.playbook))}` : ''}${t.title ? ` · <span class="mono">${esc(t.subject)}</span>` : ''}</div></td>
+      <td>${outcomePill(t)}</td>
+      <td class="num">${t.sessions}${t.links.weak ? ` <span class="muted" title="${esc(`${t.links.weak} filed by branch name or only mentioning the task: may belong elsewhere`)}">(${t.links.weak} weak)</span>` : ''}</td>
+      <td class="num">${t.split ? esc(tok(t.tokens_new)) : `<span class="muted" title="some session has no token split">${esc(tok(t.tokens_total))} all</span>`} ${ratioTag(t)}</td>
+      <td class="num">${esc(dur(t.active_min))}</td>
+      <td class="num">${esc(dur(t.lead_min))}</td>
+      <td class="num">${t.wait_min ? esc(dur(t.wait_min)) : '—'}</td>
+      <td class="num">${t.owner_turns}</td><td class="num">${t.commits}</td>
+      <td>${driverChips(t.drivers)}</td></tr>`).join('');
+  const sortChips = Object.entries(ANA_SORT).map(([k, [l]]) => `<button class="chip${sort === k ? ' on' : ''}" data-asort="${k}">${esc(l)}</button>`).join('');
+  const outChips = [['all', 'All'], ['finished', 'Finished'], ['open', 'In progress'], ['other', 'No result, partial, abandoned']].map(([k, l]) => `<button class="chip${want === k ? ' on' : ''}" data-aoutcome="${k}">${esc(l)}</button>`).join('');
+  const groups = Object.entries(a.groups.tasks).map(([g, st]) => `${groupName(g)}: median ${tok(st.median)} (${st.n})`).join(' · ');
+  return `<div class="filters ana-filters"><span class="muted">Show</span>${outChips}<span class="muted">Sort by</span>${sortChips}</div>
+    ${card('Tasks', list.length ? `<div class="table-wrap"><table class="ana-table"><thead><tr><th>Task</th><th>Outcome</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Active</th><th class="num">Lead time</th><th class="num">Waited for you</th><th class="num">Your msgs</th><th class="num">Commits</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div>${pager}
+      <p class="say muted" style="margin:10px 16px">Every task with a session in this range, counted over its whole life. Ad hoc days are not tasks. Outcome from the playbook run when there is one; ≈ marks a probable outcome read from the sessions (a commit or PR = committed). ×N compares finished tasks with the median of the same kind (${esc(groups || 'none finished yet')}).</p>` : empty('No task matches.'), { flush: true, hint: `${plural(list.length, 'task')}` })}`;
+}
+
 // --- render and events ---------------------------------------------------------------------------------------------
 
 let renderSeq = 0;
@@ -710,6 +914,7 @@ async function render() {
     else if (parts[0] === 's' && parts[1]) html = await viewSession(parts[1]);
     else if (parts[0] === 'work') html = viewWork();
     else if (parts[0] === 'tokens') html = viewTokens();
+    else if (parts[0] === 'analytics') html = await viewAnalytics(parts[1] ?? '');
     else if (parts[0] === 'alerts') html = viewAlerts();
     else html = viewNow();
   } catch (e) { html = `<div class="notice">This view failed to render: ${esc(e.message)}</div>`; }
@@ -724,12 +929,16 @@ async function render() {
 window.addEventListener('hashchange', () => { S.pickRun = null; S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }); });
 document.addEventListener('focusout', (e) => { if (S.pending && $('#main').contains(e.target)) setTimeout(() => { if (!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '')) render(); }, 0); });
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-sev],[data-range],[data-run],[data-file],[data-copy],[data-show],[data-group],[data-toggle],[data-open-session],[data-page],#seen');
+  const t = e.target.closest('[data-sev],[data-range],[data-run],[data-file],[data-copy],[data-show],[data-group],[data-toggle],[data-open-session],[data-page],[data-adays],[data-aby],[data-asort],[data-aoutcome],#seen');
   if (t?.dataset.page) { if (t.disabled) return; const i = t.dataset.page.lastIndexOf('|'); S.page[t.dataset.page.slice(0, i)] = Number(t.dataset.page.slice(i + 1)); render(); return; }
   if (!t) return;
   if (t.dataset.openSession) { openInVsCode(t); return; }
   if (t.id === 'seen') { store.set('cockpit.lastSeen', String(Date.now())); render(); return; }
-  if (t.dataset.sev) S.sev = t.dataset.sev;
+  if (t.dataset.adays) { S.anaDays = Number(t.dataset.adays); S.page = {}; }
+  else if (t.dataset.aby) S.anaBy = t.dataset.aby;
+  else if (t.dataset.asort) { S.anaSort = t.dataset.asort; S.page['ana-tasks'] = 0; }
+  else if (t.dataset.aoutcome) { S.anaOutcome = t.dataset.aoutcome; S.page['ana-tasks'] = 0; }
+  else if (t.dataset.sev) S.sev = t.dataset.sev;
   else if (t.dataset.range) S.range = Number(t.dataset.range);
   else if (t.dataset.run) { location.hash = href.run(t.dataset.run); return; }
   else if (t.dataset.show) { if (S.show.has(t.dataset.show)) S.show.delete(t.dataset.show); else S.show.add(t.dataset.show); }

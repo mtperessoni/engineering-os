@@ -40,7 +40,8 @@ The agent never uses the cockpit: agents keep reading the files directly.
 | Ended transcripts | same path, for sessions of the last 14 days | Claude Code | the token split while the digest has none (gap G1), each message ID counted once; the session title; the run folders its tool calls wrote to |
 | Session title | the transcript's `ai-title` records (`aiTitle`, the title `/resume` shows), the latest one | Claude Code | the name a session is shown by ("Estrutura de pastas de auditoria"); the registry's terminal name (`engineering-os-77`) comes second |
 | What a live session asks | the transcript's last assistant text block and any `AskUserQuestion` call without a result | Claude Code | "It asks: …" or "It said: …" on an idle session, redacted with the run log's `redactText` and cut to 700 characters; never a prompt of the owner |
-| Ticket title | the `Summary:` line of the run's `intake.md` | the playbook at intake | the subject's title; else the latest session title on the subject (not for ad hoc subjects, which hold many sessions); plans keep their `changes/` title |
+| Ticket title | the `Summary:` line of the run's `intake.md`; else the `summary` (and `parent`) of the tracker's own answer when a session fetched the issue (`getJiraIssue` results in a transcript, either response shape) | the playbook at intake; the tracker | the ticket's title, else its key alone: a session's title says what that session did, never what the ticket is; the tracker's parent is the ticket's feature on the board; plans keep their `changes/` title |
+| Session relation to its subject | the digest's `refs.keys` (key, weight, confirmed), branches and the session title | the run log | `worked` (key confirmed by a tracker call or checkout, or named by the branch or title, or no evidence either way) or `mentioned` (cited without fetching, checking out or naming it, however often); exposed as `relation` and `relation_why` |
 | What a waiting run asks | the sheet the run waits on: `sheet` of the gate line (plan 012), else a `.md` named in `handoff.open`, else the first usual sheet in the run folder | the playbook | the sheet's heading, its numbered choices (after its "Choices" line) and its "Answer like …" line |
 | Subject folder | `<Vault>/projects/<project>/tickets/<subject>/` (plan 011); `<Vault>/tickets/<project>/<subject>/` (plan 009) is still read while a Vault holds it, the first wins | — | the folders below |
 | Session digests | `<subject folder>/logs/<date>-<session8>.yaml` | `tools/run-log/log.mjs` at SessionEnd and in the SessionStart catch-up | one finished session: summary, tokens, `tokens_agents`, `peak_context`, models, `agents[]`, checks, commits, pushes, PRs, edits, interrupts, denials, compactions, tool errors, flags, refs; `tokens_by` once G1 lands |
@@ -73,6 +74,7 @@ digest subject == run subject AND digest [started, ended] overlaps ledger ts ---
 | CKP-COR-02 | A session is shown once, by `sessionId`: from its live transcript while its registry entry is alive (a catch-up may already have digested it), from its digest otherwise. |
 | CKP-COR-03 | A session is linked to a run as `confirmed` when a ledger line carries its session id (gap G3, at least 8 characters) or when its own tool calls **wrote** into the run folder (an edit, the ledger or checks tool, a shell redirect, copy, move or create naming `tickets/<subject>/runs/<folder>`; reading the folder does not count); else as `probable` when the subject matches and the times overlap; otherwise it stays under the subject only. |
 | CKP-COR-04 | A session with no resolved project (`_unregistered`) or subject is listed under "Unfiled", never guessed into a ticket. |
+| CKP-COR-06 | A session filed under a ticket it only **mentioned** (the run log files each session under its most-cited key) counts toward nothing of that ticket: not its status, totals, alerts or "What has been done"; it is listed apart with the reason. The root cause, the run log's key choice, is a separate delivery. |
 | CKP-COR-05 | A registry entry whose process is gone is ended: shown from its digest, or from its transcript until the catch-up digests it. An entry marked busy whose transcript has not changed for an hour is shown idle (a crash, or a process ID Windows reused). |
 
 ## 6. Screens
@@ -98,7 +100,7 @@ The answer to "what is happening and where do I look next".
 | ID | Requirement |
 |---|---|
 | CKP-WRK-01 | One card per subject: kind (Ticket, Core plan: work on a `changes/NNN` plan of Core, Pull request, Branch work, Ad hoc; each explained on hover), playbook, project, title (a plan's title from `changes/`; a ticket's from its intake `Summary:`, else a session title naming its key, else its oldest session's), one sentence of where it stands, the phase mini-stepper of its latest run, open sessions, last activity, new tokens, sessions, commits, alerts. |
-| CKP-WRK-02 | **Group by** Status (columns Working, Needs you, Active today, Quiet this week, and Older on request), Project, Kind, Playbook, or Plan / feature (a plan subject is its own group; tickets group per project). The choice is kept per browser. |
+| CKP-WRK-02 | **Group by** Status (columns Working, Needs you, Active today, Quiet this week, and Older on request), Project, Kind, Playbook, or Plan / feature (a Core plan is its own group; a ticket groups under its tracker parent, its feature or epic, when a transcript holds it, else per project). The choice is kept per browser. |
 | CKP-WRK-03 | Filters: project, text, ad hoc work (off by default), older than a week (off by default). |
 
 ### 6.3 Project
@@ -114,11 +116,11 @@ The answer to "what is happening and where do I look next".
 
 | ID | Requirement |
 |---|---|
-| CKP-TKT-01 | A header: kind, title, status pill and one sentence ("Waiting for your answer at G2 for 13 h 05"), then sessions, agent time, new tokens, commits and last activity. One tab per run; each run also has its own address (`#/r/<run id>`). |
+| CKP-TKT-01 | A header: kind, the key and the ticket's title, then work sessions, agent time, commits and the feature. Below it a **status card** in one sentence, from the sessions that worked on it and its run: "⏸ Waiting for your answer: <sheet> [Open the sheet]", "● Working now: <session>", "⏸ <session> waits for your reply: <what it asks>", or "Nobody is working on it now · nothing waits for you" with the last outcome. One tab per run; each run also has its own address (`#/r/<run id>`). |
 | CKP-TKT-02 | The run card: a **phase stepper** (done, current, upcoming; amber when it waits for the owner, red when blocked; the gates of each phase with their result), the progress line, spent time against the estimate and the stop point, and facts: steps done, gates passed, confirmed and probable facts, refuted ideas, commits/pushes/PRs, review rounds. |
 | CKP-TKT-03 | **What it waits for**: the gate, the sheet, the waiting time and the open questions of `handoff.open`; without a waiting run, **what each idle session expects** (CKP-SES-02). |
 | CKP-TKT-04 | **Stages over time** in the run card: one bar per phase from its first to its last ledger event, coloured done, running, waiting for you or failed/blocked; a phase still open shows the time since its last event as a fixed tail labelled with its length, so minutes of work are not slivers next to hours of waiting; hover lists the steps and gates of that phase. (It replaced the marks-on-a-time-axis timeline, which said little: owner review of 2026-11-07.) |
-| CKP-TKT-05 | **What ran**, for every subject with or without a playbook run: the sessions per day, newest first, each with its time and active minutes, outcome, link to the run, and chips of what ran: skills (✓ or ✕, with counts), subagents (and failures), checks (green, red, last result), commits, push, PR, interruptions, denied permissions, compactions; paged by 10. Then the outcome notes. |
+| CKP-TKT-05 | **What has been done**, for every subject with or without a playbook run: one entry per session that worked on it, newest first, paged by 10: the date, the session's title as the headline, its duration and outcome (✓, ✕ when it ended on a red check, or live), and what it did in plain words: skills as achievements ("workspace prepared, tests written, PR opened"), "N commits pushed", failed skills and subagents, "Tests passing (or failing) at the end (x of y runs green)", or "Short session: no tests, commits or PR recorded". Behind two buttons: the sessions that only mentioned the ticket (CKP-COR-06) with their reason, and the technical details of each session (the chips: skills, subagents, checks, commits, push, PR, interruptions, denied permissions, compactions). Then the outcome notes. |
 | CKP-TKT-06 | Evidence behind a button and paged, with its counts by label in the card head; IDs and artifact paths only with Details. |
 | CKP-TKT-07 | Run files: the main files listed, evidence, `subagents/` and `work/` files behind a button; a text file opens as plain text in a side panel. |
 | CKP-TKT-08 | A run in the layout before the run contract (`state.md`, no ledger) says so and lists its files. |
@@ -146,6 +148,21 @@ The answer to "what is happening and where do I look next".
 ### 6.7 Alerts
 
 All alerts of §7, filtered by Critical and high (default), Medium, Minor or All; with Details, by alert ID.
+
+### 6.8 Analytics
+
+Answers three questions over 1, 7, 14 or 30 calendar days against the period before: how much the work costs in tokens and time, how efficient it was, and why a session or a task cost what it did. Computed by `tools/cockpit/analytics.mjs` from the snapshot (`GET /api/analytics?days=N`, 1 to 90); its thresholds are the `ANALYTICS` constants there. Slices 6 to 8 of the plan.
+
+| ID | Requirement |
+|---|---|
+| CKP-ANA-01 | Overview: medians (p90 from 10 members) of new tokens per session, new tokens per finished task, active time per session and lead time per finished task; new tokens per active hour, per commit and per owner message; context re-read share; subagent share; share of sessions with rework, with friction and compacted; outliers. Each with its trend against the previous period. A day series, and a comparison by kind of work, project and model. |
+| CKP-ANA-02 | Why: each session carries the reasons its own record supports, each with the number behind it (subagents, large context, long conversation, rework, friction, many owner messages, no visible result); the Overview counts each reason with the new tokens of the sessions that carry it. A reason is a probable explanation, never a verdict. |
+| CKP-ANA-03 | Sessions tab: every session of the range by new tokens, its ratio to the median of its kind of work (its playbook, else its subject kind), marked as an outlier only above that group's p90 with 10 or more members; filters for outliers and for sessions with a reason. |
+| CKP-ANA-04 | Not guessed, said: eval sessions are left out; live sessions count in totals but not in medians; sessions without a token split count only in "recorded"; ad hoc days are sessions, not tasks. The page states these counts for the range. |
+| CKP-ANA-05 | Tasks tab: every subject that is not an ad hoc day and had a session in the range, counted over its whole life (owner decision, 2026-11-07): outcome, sessions (with the weakly filed ones: by branch name, or a session that only mentioned it), new tokens and their ratio to finished tasks of the same kind, active time, lead time (first session to the closing of its run, else its last activity), time waiting for the owner (waiting gate to answer), owner messages, commits, and its reasons (many sessions, restarted runs, review rounds, long waits, and its sessions' reasons). Sorted by new tokens, ratio, active time, lead time or sessions; filtered by outcome. |
+| CKP-ANA-06 | Outcome of a task: from its latest run (done, partly done, abandoned, in progress); without a run, probable from its sessions (open while one is live, committed with a commit or PR, no result after 24 h without either). Efficiency counts only done and committed tasks. |
+| CKP-ANA-07 | (slice 7) A task's page shows where its tokens went: per session and per playbook phase. |
+| CKP-ANA-08 | (slice 8) A session's audit from its transcript, on request: the context curve with compactions, subagents and skills marked; new tokens per tool; the ten tool results that grew the context most; cache rewrites after an idle gap. Only while the transcript is on disk. |
 
 ## 7. Alerts
 
@@ -197,7 +214,7 @@ Checked against the working tree and the Vault on 2026-11-07.
 | Dangling process or worktree | ledger `process` lines; `state.yaml` `repos.*.worktree` | confirmed in the schema |
 | Outcome and lessons | `logs/notes.yaml`; `<Vault>/inbox/<project>/` | confirmed |
 | Phases of a run | `playbooks/<playbook>/SKILL.md` phase headings and numbered steps | confirmed for all five playbooks; the PRD phase pages were not enough, because bug-resolution ledgers number steps `S1`…`S23` across phases |
-| Grouping by feature | plan subjects (`plan-NNN`) and their `changes/` title | confirmed for Core work. **G6 gap**: a ticket carries no epic or feature link in any store (the intake drops tracker hierarchy), so client tickets group by project, kind or playbook only. Fix, if wanted: keep the tracker's parent key in `intake.md` and in the digest refs. |
+| Grouping by feature | plan subjects (`plan-NNN`) and their `changes/` title; a ticket's tracker parent from a transcript's tracker answer | confirmed for Core work; for tickets **G6 partly closed**: the parent is known only when a session fetched the issue and its transcript is still on disk (3 of 43 tickets on 2026-11-07). A durable fix keeps the parent key in `intake.md` and the digest refs. |
 | Core work under its own project | — | **G5 gap**: `engineering-os` is not a registered project, so its sessions show as "No project" (44 subjects on 2026-11-07). Fix, if wanted: a `projects/engineering-os/project.yaml` (an owner decision: it changes the resolver's scope lines). |
 
 No other store needs to change for this PRD; G5 and G6 are owner decisions.
@@ -211,6 +228,7 @@ Starting, stopping, steering or messaging agents from the cockpit (the Open in V
 - The owner answers "what waits for me" from the cockpit, with no agent turn spent on it, for one week of parallel work.
 - No finished session waits for the owner more than 30 minutes unnoticed (ALR-WAITING seen).
 - Every ALR-BUDGET and ALR-PROCESS of that week is seen in the cockpit before the owner finds it in a terminal.
+- For the most expensive sessions and tasks of a week, the owner names why from the Analytics page, without opening a transcript.
 
 ## 12. Open questions
 

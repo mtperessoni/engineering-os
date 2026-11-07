@@ -56,6 +56,17 @@ test('snapshot is the light view: no check commands', T, async () => {
   assert.equal(d.checks.length, 1, 'details come per session');
 });
 
+test('analytics: computed on request for a bounded number of days, without check commands', T, async () => {
+  const r = await get('/api/analytics?days=30');
+  assert.equal(r.status, 200);
+  const a = JSON.parse(r.body);
+  assert.equal(a.days, 30);
+  assert.ok(Array.isArray(a.sessions) && Array.isArray(a.tasks));
+  assert.ok(!r.body.includes('SECRET-CMD'));
+  assert.equal(JSON.parse((await get('/api/analytics?days=9999')).body).days, 90, 'capped');
+  assert.equal(JSON.parse((await get('/api/analytics?days=abc')).body).days, 7, 'default');
+});
+
 test('loopback only, read-only', T, async () => {
   assert.equal((await get('/api/snapshot', { host: 'evil.example:80' })).status, 403);
   assert.equal((await get('/api/snapshot', { method: 'POST' })).status, 405);

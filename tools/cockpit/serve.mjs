@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { buildSnapshot, createCache } from './model.mjs';
+import { analyticsOf } from './analytics.mjs';
 import { locateVault } from '../lib/locate.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -35,6 +36,7 @@ export function lite(s) {
 export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot } = {}) {
   const cache = createCache();
   let snap = null, liteJson = '', version = '', built = 0, error = null, rest = null, generated = null;
+  let analytics = { key: null, body: '' };
   const clients = new Set();
   const publish = () => {
     const body = JSON.stringify({ ...rest, error });
@@ -74,6 +76,16 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (url.pathname === '/api/snapshot') {
       if (!rest) rebuild();
       return rest ? send(res, 200, 'application/json; charset=utf-8', liteJson) : json(res, { error }, 503);
+    }
+    if (url.pathname === '/api/analytics') {
+      // Computed per request from the full snapshot, memoised per snapshot version and range (1 to 90 days, default 7).
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
+      const n = Number.parseInt(url.searchParams.get('days') ?? '', 10);
+      const days = Number.isFinite(n) && n > 0 ? Math.min(n, 90) : 7;
+      const key = `${version}:${days}`;
+      if (analytics.key !== key) analytics = { key, body: JSON.stringify(analyticsOf(snap, { days, now: model.now ?? Date.now() })) };
+      return send(res, 200, 'application/json; charset=utf-8', analytics.body);
     }
     if (url.pathname === '/api/session') {
       const s = snap?.sessions.find((x) => x.id === url.searchParams.get('id'));
