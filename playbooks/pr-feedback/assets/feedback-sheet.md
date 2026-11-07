@@ -8,7 +8,7 @@ Facts (no answer needed; every line ends with its label, contract §7, the Defau
 - Comments: {n} listed over {pages} pages, {n} deleted skipped, {n} threads resolved by deletion (listed, no reply); {n} open threads by {n} resolution reads: {n} from people, {n} bot claims, {n} bot status posts (no reply), {n} new since the previous round. Triage: {n} fix-defect, {n} fix-change, {n} fixed-local, {n} answer, {n} out of scope, {n} owner question. (confirmed, E-S0.4, E-S1.1-status)
 - Redacted at capture: {kind: count, thread ids | none}. {Only when a credential was found: thread {id} held a {kind}; rotating it is your call; no draft quotes it.} (confirmed, E-S0.4)
 - Thread table (thread · file:line · gist · triage · basis · proposed reply, then the row's one label at its end):
-  - {id} · {file:line} · {one clause} · {triage} · {code reference `path:line` or local commit SHA} · {the reply in one clause}. ({confirmed | probable}, E-S1.1-{id})
+  - {id} · {file:line} · {one clause} · {triage} · {code reference `path:line` or local commit SHA} · {the reply in one clause}{; a probable row: what would confirm it}. ({confirmed | probable}, E-S1.1-{id})
   - {Only for a loosened test in the local commits} L{n} · {file:line} · {before -> after, one clause} · loosened test ([R-TEST-03]) · {SHA} · see item 4. ({confirmed | probable}, E-S0.5)
 - Fixes: F{n} {files}, {fix-defect: test name and level | fix-change: checks | fixed-local: {SHA}, verified by {test or checks}}, {minutes}; threads {ids}. ({confirmed | probable}, {evidence IDs of the verifying runs})
 - E2E specs the fixes touch: {specs and where found | none found}. ({confirmed | probable}, E-S1.2)

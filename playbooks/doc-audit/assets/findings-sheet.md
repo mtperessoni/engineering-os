@@ -47,6 +47,6 @@ Failed judgment checks that get no item, each with why; a missing failure path, 
 1. Answer the items (for example "1A 2C 3B: <edit>"); I fix only those, then rerun the checker. Recommended: {which items, and why}.
 2. Fix every High item as proposed and leave the rest open.
 3. Stop here: the sheet and the report stay in the run folder, nothing changes.
-4. Commit, for the fixes of choice 1 or 2: A) one commit per item, message in a file B) leave them uncommitted in the working tree (default when unanswered; the report says so).
+4. Commit, for the fixes of choice 1 or 2: A) one commit per item, message in a file B) leave them uncommitted in the working tree (default when unanswered; the report says so). Recommended: {B, because nothing in your request asked for a commit and uncommitted fixes stay easy to review | A, because your request asked for a commit}.
 
 {Written under the sheet after the answer:} Answers (G3.1): {item: answer as read}; commit {A | B, or unanswered: taken as B} ({label}, E-G3.1).

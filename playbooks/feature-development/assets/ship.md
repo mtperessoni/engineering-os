@@ -13,8 +13,12 @@ Facts
 - Flags and deploy order: {flag keys and defaults}; {producer repository before consumer} ({label}).
 - Outside the project: {none | producer: what is still needed, owner, what QA must wait for; state {state}} ({label}).
 - Blocked (X-DEP): {item: what is missing, body file | none} ({label}).
-- Defaults taken and deviations since the go-ahead: {each, with the fact it rests on | none} ({label}).
-- Time: planned {minutes} min, spent {minutes} min, as the last budget check states it ({label}, E-G1.9 for the plan, {the budget check's evidence ID, contract §6}).
+- Defaults taken and deviations since the go-ahead:
+  - {each default, with the fact it rests on} ({label});
+  - {each `deviation: true` line written since the G1.9 answer} ({label}, E-{step}-dev-{n});
+  - {or: none, by the deviation check of contract §7} ({label}, {its evidence ID}).
+- Outward so far: {count of side_effect lines by action, or none} ({label}, E-G4.4-outward).
+- Time: planned {minutes} min, spent {minutes since the G1.9 answer} min, as the last budget check states it (contract §6, like with like) ({label}, E-G1.9 for the plan, {the budget check's evidence ID, contract §6}).
 - Not done (no answer needed), each with its estimate and own label: {item ({label}, {evidence ID})}; {next item ({label}, {evidence ID})} | none ({label}, {evidence ID}).
 
 Choices (one item per repository and action; A yes, B yes with your edits, C no; the recommended answer is marked)

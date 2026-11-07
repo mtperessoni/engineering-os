@@ -80,3 +80,106 @@ test('files --repo --base also sees staged, unstaged and untracked changes (revi
   assert.equal(r.status, 1);
   assert.match(r.stdout, /new\.ts/); assert.match(r.stdout, /staged\.ts/); assert.doesNotMatch(r.stdout, /a\.ts,|: a\.ts$/m);
 });
+
+// labels (plan 004 §8, final fix pass): every fact line of a sheet or final message ends with its label, citing an ID the ledger holds.
+const LEDGER_LINES = [
+  { ts: '2026-11-07T10:00:00Z', kind: 'evidence', id: 'E-S13-1', claim: 'c', status: 'confirmed', artifact: 'a' },
+  { ts: '2026-11-07T10:00:01Z', kind: 'evidence', id: 'E-S13-2', claim: 'c', status: 'unverified', artifact: 'a' },
+  { ts: '2026-11-07T10:00:02Z', kind: 'evidence', id: 'E-P1.9-1', claim: 'c', status: 'confirmed', artifact: 'a' },
+  { ts: '2026-11-07T10:00:03Z', kind: 'gate', id: 'G5', result: 'pass', evidence: 'E-S13-1' },
+  { ts: '2026-11-07T10:00:04Z', kind: 'step', step: 'S9', result: 'late', deviation: true, id: 'E-S9-dev-1' },
+];
+const known = () => ids(LEDGER_LINES);
+import { labelProblems, ledgerIds as ids } from './checks.mjs';
+
+test('labels: a labelled message passes; headings, fences, introducers, bold headings and choices are exempt', T, () => {
+  const msg = [
+    '**Bug 12: fixed and verified (confirmed, E-S13-1).**',
+    '',
+    '## Evidence',
+    '**Evidence by layer**',
+    '- Not done:',
+    '  - the books list has no error handling: about 15 min (probable, E-S13-2);',
+    '- Final verification at 14f8c26eb722 (confirmed, E-G5):',
+    '  - regression 3/3 (confirmed, E-P1.9);',
+    '- A late step (confirmed, E-S9-dev-1).',
+    '- Range (confirmed, E-S13-1..E-P1.9-1).',
+    '```',
+    'npm test',
+    '```',
+    'Choices (answer by number; the recommended answer is marked)',
+    '1. Push the branch. A) push B) edit C) not now. Recommended: A, because it is verified.',
+    '2. Ticket comment as drafted:',
+    '   The loans panel now shows an error.',
+    '3. Open a follow-up for the Low findings. Recommended.',
+  ].join('\n');
+  assert.deepEqual(labelProblems(msg, known()), []);
+});
+
+test('labels: unlabelled fact lines, mid-line labels, fact-bearing parents and bold verdicts are named by line', T, () => {
+  const msg = [
+    'Reproduced, fixed and verified; not pushed.',
+    '- Final verification at 14f8c26eb722:',
+    '- **UI (client): ruled out.**',
+    '**Service (svc, another team): most likely cause.**',
+    '- Status line (confirmed, E-S13-1). The plan is in `plan.md`.',
+    '- Not done:',
+  ].join('\n');
+  const p = labelProblems(msg, known());
+  assert.deepEqual(p.map((x) => x.line), [1, 2, 3, 4, 5]);
+  assert.match(p[0].why, /no label/);
+});
+
+test('labels: an ID the ledger lacks, a label with no ID and confirmed over a probable record fail', T, () => {
+  const p = labelProblems('- a (confirmed, E-S99).\n- b (probable, the log).\n- c (confirmed, E-S13-2).\n- d (probable, E-S13-2).\n', known());
+  assert.deepEqual(p.map((x) => x.line), [1, 2, 3]);
+  assert.match(p[0].why, /E-S99/);
+  assert.match(p[2].why, /unverified/);
+});
+
+test('labels: a line after the choices is checked again (a trailing status note needs its label)', T, () => {
+  const p = labelProblems('Choices:\n1. Post it. A) yes C) no\n2. Stop.\n\nThis is a dry run: the run stops here at G4.1, waiting-human.\n', known());
+  assert.deepEqual(p.map((x) => x.line), [5]);
+});
+
+test('CLI: labels reads the run ledger, prints failing line numbers and exits 1; clean exits 0; no --run is a usage error', T, () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'ledger.jsonl'), LEDGER_LINES.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  fs.writeFileSync(path.join(d, 'msg.md'), 'Done and verified.\n- x (confirmed, E-G5).\n');
+  let r = cli('labels', path.join(d, 'msg.md'), '--run', d);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /msg\.md line 1: /);
+  fs.writeFileSync(path.join(d, 'ok.md'), '- x (confirmed, E-G5).\n');
+  r = cli('labels', path.join(d, 'ok.md'), '--run', d);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /labels clean/);
+  assert.equal(cli('labels', path.join(d, 'ok.md')).status, 2);
+});
+
+test('labels: a sheet is checked over its Facts block and its answer lines; items, bodies and choices are not', T, () => {
+  const sheet = [
+    '# Review: PR 12',
+    'Written in English; the owner gets a short summary.',
+    '',
+    '## Facts',
+    '',
+    'Every line below ends with its label.',
+    '',
+    '- PR: open, head 1234abcd (confirmed, E-S13-1).',
+    '- Not done: none.',
+    '',
+    '## Items',
+    '- Why it matters: a reader lands on a missing page.',
+    '',
+    'Choices (A yes, C no)',
+    '1. Post it. A) B) C)',
+    '',
+    'Answers (G5): 1A; pushed abc1234.',
+  ].join('\n');
+  assert.deepEqual(labelProblems(sheet, known()).map((x) => x.line), [9, 17]);
+});
+
+test('labels: a block header opening bullets is exempt; a sentence opening them is not', T, () => {
+  const p = labelProblems('Fatos (sem resposta)\n- a (confirmed, E-S13-1).\nThe run stopped here.\n- b (confirmed, E-S13-1).\n', known());
+  assert.deepEqual(p.map((x) => x.line), [3]);
+});
