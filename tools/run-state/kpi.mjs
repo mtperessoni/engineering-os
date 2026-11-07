@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // kpi: one KPI row per run folder, from its state.yaml and ledger.jsonl only (plan 003 W1.3, §2 north-star table).
-//   node kpi.mjs --runs <Vault>/runs [--out <file.jsonl>]   every run folder below, summary printed
+//   node kpi.mjs --runs <Vault>/tickets [--out <file.jsonl>]   every run folder below (<project>/<subject>/runs/<run>), summary printed
 //   node kpi.mjs --run <run>                               one row as JSON
 // Tokens are not in the ledger; join them from the transcript usage (tools/baseline) by run folder when needed.
 import fs from 'node:fs';

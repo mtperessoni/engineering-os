@@ -16,9 +16,7 @@ The progress line and the final message are the same in every playbook ([run-lif
 
 ## The run folder
 
-`<Vault>/runs/<project>/<ticket>/<date>-bug-resolution-<ticket>-r<N>/`
-
-Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
+The folder RUN-LIFE-06 defines, with the ticket key as the subject. Besides the files every run holds ([run-lifecycle](../_shared/run-lifecycle.md#run-state-and-history)):
 
 | File | Holds | Written at |
 |---|---|---|

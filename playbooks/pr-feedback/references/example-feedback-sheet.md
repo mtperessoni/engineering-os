@@ -16,7 +16,7 @@ What makes it good:
 # Feedback sheet: pr-web-412 feat: due-date reminders for invoices
 
 Facts (no answer needed; every line ends with its label, contract §7)
-- PR: open, head `3f9c2a1d7e04`, destination `main` (binding), reviewers' verdicts: 1 changes requested, 1 automated comment review. Author: the owner, checked. Run `2026-11-06-pr-feedback-pr-web-412-r1`. (confirmed, E-S0.4)
+- PR: open, head `3f9c2a1d7e04`, destination `main` (binding), reviewers' verdicts: 1 changes requested, 1 automated comment review. Author: the owner, checked. Run `pr-web-412/runs/pr-feedback-r1`. (confirmed, E-S0.4)
 - Bindings (web): pr_host github, pr_api.ep `projects/x/extensions/EP-pr.md`, pr rest, pr_base main, workspace default (contract §2a, existing branch), tests default (`package.json` script `test`), test_cmd `npm test -- <path>`, lint_cmd default (`npm run lint`), typecheck_cmd default (`npm run typecheck`), full_suite default (`npm test`), repro default (none), tracker default (none: no ticket key in the branch), review default (core passes only). (confirmed, E-S0.3)
 - Workspace: existing worktree `../web-412`, at `a71c09e4b2f3`, 1 commit ahead and 0 behind the remote branch. Baseline: starts after your answer, only when a fix is approved. (confirmed, E-S0.5)
 - Ticket: none (no key in the branch or the title). (confirmed, E-S0.4)

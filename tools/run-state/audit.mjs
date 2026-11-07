@@ -1,27 +1,32 @@
 #!/usr/bin/env node
 // audit: one read-only pass over every run folder (plan 005 slice 3). Node, no dependencies.
-//   node audit.mjs --runs <Vault>/runs [--json]
-// Each folder <runs>/<project id>/<subject>/<folder> is checked against the run contract §4: the subject folder is
-// the subject of its state.yaml, the folder name is exactly <YYYY-MM-DD>-<playbook>-<subject>-<run> from it (runs/fixture/
-// keeps one folder per run directly under it, any name: the evaluation override), state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean (which includes every
+//   node audit.mjs --tickets <Vault>/tickets [--json]
+// Each run folder <tickets>/<project id>/<subject>/runs/<folder> is checked against the run contract §4 (plan 009):
+// the subject folder is the subject of its state.yaml, the folder name is exactly <playbook>-<run> from it (under
+// tickets/fixture/ any name and place: the evaluation override), state.yaml and ledger.jsonl are present, and `ledger.mjs validate` is clean (which includes every
 // `artifact` line: its file exists with the recorded sha256, so a missing or changed artifact is a validate problem;
 // a `local: true` binary absent on this machine is a note instead).
 // Problems (exit 1): a folder outside the contract, validate errors, an unreadable run, and in a closed run a process
 // with no `stopped` line ([R-OPS-01]). Notes (listed, not counted): gates whose last result is fail, the running
 // processes of an open run, and local artifacts absent on this machine. Also listed: open runs and side effects.
-// Exit 0 no problem · 1 at least one problem · 2 usage error or unreadable runs folder.
+// A run found outside its subject's runs/ folder (directly under the project, or directly in the subject folder) is
+// audited as one run with that problem and never walked into; a subject's logs/ folder is not a run.
+// Exit 0 no problem · 1 at least one problem · 2 usage error or unreadable tickets folder.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from '../lib/yaml-subset.mjs';
 import { validateRun, CLOSED, STATUS } from './ledger.mjs';
 
-const NAME = /^(\d{4}-\d{2}-\d{2})-(.+)-(r[1-9]\d*)$/;
-const EVAL_PROJECT = 'fixture'; // graders name <Vault>/runs/fixture/ for evaluation runs
-const FLAGS = ['--runs', '--json'];
+const NAME = /^(.+)-(r[1-9]\d*)$/;
+const EVAL_PROJECT = 'fixture'; // graders name <Vault>/tickets/fixture/ for evaluation runs
+const FLAGS = ['--tickets', '--json'];
+const RUN_FILES = ['state.yaml', 'ledger.jsonl', 'state.md'];
 
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
-const realDate = (d) => { const t = Date.parse(`${d}T00:00:00Z`); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d; };
+const subdirs = (d) => fs.readdirSync(d).sort().filter((f) => isDir(path.join(d, f)));
+const looksLikeRun = (dir) => RUN_FILES.some((f) => fs.existsSync(path.join(dir, f)));
+const field = (s, k) => (s[k] === null || s[k] === undefined ? '' : String(s[k]));
 
 function entries(run) {
   const f = path.join(run, 'ledger.jsonl');
@@ -35,33 +40,27 @@ function readState(run) {
   try { return parse(fs.readFileSync(f, 'utf8')); } catch { return null; }
 }
 
-/** Why a folder name breaks the contract's pattern, or [] when it follows it. */
+/** Why a run folder's name breaks the contract's pattern, or [] when it follows it. */
 function nameErrors(name, s, hasState) {
-  const m = NAME.exec(name);
-  if (!m) return ['name is not <YYYY-MM-DD>-<playbook>-<subject>-r<N>'];
+  if (!NAME.test(name)) return ['name is not <playbook>-r<N>'];
+  if (!hasState) return []; // "no state.yaml" is reported by the caller
   const why = [];
-  if (!realDate(m[1])) why.push(`${m[1]} is not a date`);
-  if (!hasState) return why; // "no state.yaml" is reported by the caller
-  const keys = ['playbook', 'subject', 'run'];
-  const parts = keys.map((k) => (s[k] === null || s[k] === undefined ? '' : String(s[k])));
+  const parts = ['playbook', 'run'].map((k) => field(s, k));
   // A null part cannot vouch for the name, so it is reported, never skipped.
-  keys.forEach((k, i) => { if (!parts[i]) why.push(`state.yaml has no ${k} to match the name`); });
-  if (parts.every(Boolean) && name !== `${m[1]}-${parts.join('-')}`) why.push(`name is not ${m[1]}-${parts.join('-')} (state.yaml playbook, subject, run)`);
+  ['playbook', 'run'].forEach((k, i) => { if (!parts[i]) why.push(`state.yaml has no ${k} to match the name`); });
+  if (parts.every(Boolean) && name !== parts.join('-')) why.push(`name is not ${parts.join('-')} (state.yaml playbook, run)`);
   return why;
 }
 
-/** Why a run's place breaks the contract: it sits directly under the project, or in another subject's folder. */
-function placeErrors(parts, s) {
-  const subject = s.subject === null || s.subject === undefined ? '' : String(s.subject);
-  if (parts.length === 2) return [`directly under the project, not in its subject folder ${subject || '<subject>'}/`];
-  if (subject && parts[1] !== subject) return [`subject folder ${parts[1]} is not ${subject} (state.yaml subject)`];
-  return [];
+/** Why a run's place breaks the contract: it is not in <subject>/runs/, or it is in another subject's folder. */
+function placeErrors(parts, s, hasState) {
+  const subject = field(s, 'subject');
+  const why = [];
+  if (parts.length !== 4 || parts[2] !== 'runs') why.push(`not in its subject's runs folder (${subject || '<subject>'}/runs/)`);
+  else if (subject && parts[1] !== subject) why.push(`subject folder ${parts[1]} is not ${subject} (state.yaml subject)`);
+  if (hasState && !subject) why.push('state.yaml has no subject to match the folder');
+  return why;
 }
-
-/** A direct child of a project folder that is a run in the old layout, not a subject folder: it holds run files, or its
- * name starts with a date like a run's and no folder inside it holds a state.yaml (a slug may start with a date too). */
-const looksLikeRun = (dir, name) => ['state.yaml', 'ledger.jsonl', 'state.md'].some((f) => fs.existsSync(path.join(dir, f)))
-  || (/^\d{4}-\d{2}-\d{2}-/.test(name) && !subdirs(dir).some((g) => isFile(path.join(dir, g, 'state.yaml'))));
 
 function audit(dir, rel) {
   const problems = [];
@@ -72,7 +71,7 @@ function audit(dir, rel) {
   const hasLedger = isFile(path.join(dir, 'ledger.jsonl'));
   const s = (hasState && readState(dir)) || {};
   const parts = rel.split('/');
-  const why = parts[0] === EVAL_PROJECT ? [] : [...placeErrors(parts, s), ...nameErrors(path.basename(dir), s, hasState)];
+  const why = parts[0] === EVAL_PROJECT ? [] : [...placeErrors(parts, s, hasState), ...nameErrors(path.basename(dir), s, hasState)];
   if (!hasState) why.push('no state.yaml');
   if (!hasLedger) why.push('no ledger.jsonl');
   if (fs.existsSync(path.join(dir, 'ledger.jsonl')) && !hasLedger) return { run: rel, contract: false, status: s.status ?? null, open: false, problems: [...problems, `outside the contract: ${why.join('; ')}`], notes, side_effects: [] };
@@ -120,24 +119,27 @@ function audit(dir, rel) {
   };
 }
 
-/** Audit of one run folder; rel is its path below the runs folder, with forward slashes. */
+/** Audit of one run folder; rel is its path below the tickets folder, with forward slashes. */
 export function auditRun(dir, rel) {
   try { return audit(dir, rel); } catch (e) {
     return { run: rel, contract: false, status: null, open: false, problems: [`unreadable: ${rel}: ${e.message}`], notes: [], side_effects: [] };
   }
 }
 
-const subdirs = (d) => fs.readdirSync(d).sort().filter((f) => isDir(path.join(d, f)));
-
-/** Every run folder three levels below root (<project id>/<subject>/<folder>), two under fixture/; a run left directly
- * under a project (the old layout) is audited as one run, never walked into. Symbolic links are followed. */
+/** Every run folder <project id>/<subject>/runs/<folder> below root, plus any folder holding run files directly under a
+ * project or a subject (audited as one run, never walked into). Under fixture/, a folder directly under the project
+ * that has neither runs/ nor logs/ is an evaluation's own run folder. Symbolic links are followed. */
 export function auditRuns(root) {
   const runs = [];
   for (const p of subdirs(root)) {
     for (const f of subdirs(path.join(root, p))) {
       const dir = path.join(root, p, f);
-      if (p === EVAL_PROJECT || looksLikeRun(dir, f)) { runs.push(auditRun(dir, `${p}/${f}`)); continue; }
-      for (const g of subdirs(dir)) runs.push(auditRun(path.join(dir, g), `${p}/${f}/${g}`));
+      const subjectShaped = isDir(path.join(dir, 'runs')) || isDir(path.join(dir, 'logs'));
+      if (looksLikeRun(dir) || (p === EVAL_PROJECT && !subjectShaped)) { runs.push(auditRun(dir, `${p}/${f}`)); continue; }
+      for (const g of subdirs(dir)) {
+        if (g === 'runs') for (const h of subdirs(path.join(dir, g))) runs.push(auditRun(path.join(dir, g, h), `${p}/${f}/${g}/${h}`));
+        else if (g !== 'logs' && looksLikeRun(path.join(dir, g))) runs.push(auditRun(path.join(dir, g), `${p}/${f}/${g}`));
+      }
     }
   }
   return { runs, problems: runs.reduce((n, r) => n + r.problems.length, 0) };
@@ -145,9 +147,9 @@ export function auditRuns(root) {
 
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-  const dir = opt('--runs');
-  const unknown = argv.filter((a, i) => !FLAGS.includes(a) && argv[i - 1] !== '--runs');
-  if (!dir || unknown.length) { console.error(`usage: audit.mjs --runs <Vault>/runs [--json]${unknown.length ? ` (unknown: ${unknown.join(' ')})` : ''}`); return 2; }
+  const dir = opt('--tickets');
+  const unknown = argv.filter((a, i) => !FLAGS.includes(a) && argv[i - 1] !== '--tickets');
+  if (!dir || unknown.length) { console.error(`usage: audit.mjs --tickets <Vault>/tickets [--json]${unknown.length ? ` (unknown: ${unknown.join(' ')})` : ''}`); return 2; }
   const root = path.resolve(dir);
   if (!isDir(root)) { console.error(`audit: ${root} is not a folder`); return 2; }
   let res;

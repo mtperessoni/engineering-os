@@ -6,7 +6,7 @@ Read when: you write the first findings sheet of a session (step 10). The reposi
 
 # Doc audit: docs/ and skills/plating/
 
-Run: 2026-03-02-doc-audit-docs-plating-r1. Written in English; the owner gets a short summary in the owner's language. Nothing has been changed yet: each item below is fixed only on your answer.
+Run: docs-plating/runs/doc-audit-r1. Written in English; the owner gets a short summary in the owner's language. Nothing has been changed yet: each item below is fixed only on your answer.
 
 ## Facts
 

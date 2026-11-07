@@ -6,7 +6,7 @@
 |---|---|---|
 | Core | The shareable repository: rules, skills, playbooks, agent profiles, generic knowledge, standards, evals. No client data | [architecture/stores-and-layout.md](architecture/stores-and-layout.md) |
 | Vault | The private repository with one private remote: second brain, per-project overlays, run state, eval results, metrics | same |
-| Project-keyed path | A Vault path whose folder names a project (`projects/<id>/`, `runs/<id>/`, `archive/memory/<id>/`, `metrics/<kind>/<id>/`); the only place client data may live | [architecture/stores-and-layout.md](architecture/stores-and-layout.md#vault-remote-and-the-project-boundary) |
+| Project-keyed path | A Vault path whose folder names a project (`projects/<id>/`, `tickets/<id>/`, `archive/memory/<id>/`, `metrics/<kind>/<id>/`); the only place client data may live | [architecture/stores-and-layout.md](architecture/stores-and-layout.md#vault-remote-and-the-project-boundary) |
 | Remote policy | `remote: allowed` or `local-only` per project; local-only paths are git-ignored by the Vault and never pushed | same |
 | Project repo | A team-owned codebase; the OS reads it and never forks it | same |
 | Rule / Skill / Playbook / Agent / Knowledge / Eval | The six component types | [architecture/taxonomy.md](architecture/taxonomy.md) |

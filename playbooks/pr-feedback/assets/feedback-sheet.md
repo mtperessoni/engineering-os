@@ -1,7 +1,7 @@
 # Feedback sheet: {PR id} {one-line title}
 
 Facts (no answer needed; every line ends with its label, contract §7, the Defaults, Outside the project and Planned outward actions lines and each sub-line included)
-- PR: {state}, head {anchor SHA}, destination {pr_base} ({binding | default}), reviewers' verdicts {summary, no names}. Author: {the owner, checked | default: handle unknown, because {the refusal}}. Run {run folder name}{, previous: {folder} | }. ({confirmed | probable}, E-S0.4)
+- PR: {state}, head {anchor SHA}, destination {pr_base} ({binding | default}), reviewers' verdicts {summary, no names}. Author: {the owner, checked | default: handle unknown, because {the refusal}}. Run {subject}/runs/{run folder}{, previous: {folder} | }. ({confirmed | probable}, E-S0.4)
 - Bindings ({repo key}): pr_host {value}, pr_api.ep {path | default: none, PR writes X-DEP}, pr {route | default}, pr_base {value | default}, workspace {value | default}, tests {value | default}, test_cmd {value | default}, lint_cmd {value | default}, typecheck_cmd {value | default}, full_suite {value | default}, repro {value | default}, tracker {value | default}, review {value | default}. (confirmed, E-S0.3)
 - Workspace: {existing worktree {path relative to <main>}, at {SHA}, {n} commits ahead and {n} behind the remote branch | made after your answer, only when a fix is approved}. Baseline: starts after your answer, only when a fix is approved. ({confirmed | probable}, E-S0.5)
 - Ticket: {key: acceptance items read, the ones a thread touches | none: no key or no tracker bound}. ({confirmed | probable}, E-{id})

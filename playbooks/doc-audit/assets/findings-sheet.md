@@ -1,6 +1,6 @@
 # Doc audit: {scope}
 
-Run: {run folder name}. Written in English; the owner gets a short summary in the owner's language. Nothing has been changed yet: each item below is fixed only on your answer.
+Run: {subject}/runs/{run folder}. Written in English; the owner gets a short summary in the owner's language. Nothing has been changed yet: each item below is fixed only on your answer.
 
 ## Facts
 

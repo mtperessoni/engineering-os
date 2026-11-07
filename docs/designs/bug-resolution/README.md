@@ -95,7 +95,7 @@ behaviour (feature-development), reviewing a diff (code-review) or log audits wi
 | Review findings | called `code-review` run (EP-review until Phase 4) | S5.1 |
 | Ship sheet: rendered PR bodies and ticket comment | run `ship/` | S5.3 |
 | Pull requests; ticket comment with evidence | PR host; tracker | S5.5, S5.6 |
-| Report; run state | run `report.md`; Vault `runs/` | SF.1; runtime |
+| Report; run state | run `report.md`; Vault `tickets/<id>/<subject>/runs/` | SF.1; runtime |
 
 ## 3. Playbook draft
 
