@@ -25,4 +25,4 @@ The route is a go-ahead (or review) sheet whose first item is the route choice. 
 
 ## 3. The sheet
 
-Facts first: the state as read, the merge commit or release with its date, on the base yes or no (with evidence IDs), the open threads or acceptance items still unproven, and the defaults taken. Then the numbered choices above, a recommendation, and the estimate of each. Every outward item of the chosen route still needs its own answer (`shared/outward.md`).
+Written to `<run>/sheets/route.md` (kind `route`, run-contract §4), or into the playbook's own go-ahead or review sheet when it says so. Facts first: the state as read, the merge commit or release with its date, on the base yes or no (with evidence IDs), the open threads or acceptance items still unproven, and the defaults taken. Then the numbered choices above, a recommendation, and the estimate of each. Every outward item of the chosen route still needs its own answer (`shared/outward.md`).

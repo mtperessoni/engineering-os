@@ -2,7 +2,7 @@
 
 Read when: writing a message that hands control back to the owner: the summary of a sheet, a stop, an escalation or the final message at Finish (run-contract §7, in `shared/sheets.md`: read that file first when this session has not). Every playbook writes its message from this template.
 
-Write it to `<run>/final-message.md` (a summary printed at a gate: `<run>/message-<gate id>.md`), in the owner's language, then run the label check of run-contract §7 on it and print it only at exit 0. Record the check as `E-<gate or step id>-labels`.
+Write it to `<run>/final-message.md` (a summary printed at a gate: `<run>/sheets/message-<gate id>.md`), in the owner's language, then run the label check of run-contract §7 on it and print it only at exit 0. Record the check as `E-<gate or step id>-labels`.
 
 ## Template
 

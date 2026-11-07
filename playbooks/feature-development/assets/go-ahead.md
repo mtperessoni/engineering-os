@@ -9,7 +9,7 @@ Facts (no answer needed)
   - Contract {name}: today {what it does now, the behaviour the feature reuses or changes}, `{file:line}` ({label}). {One sub-line per touched or reused contract, each from a read of its code, for example: `GET /api/books?query=` already matches titles, `server.mjs:14-18`.}
 - Repositories, bases and ship order: {repo: origin/{pr_base} ({binding | default}) at {sha12 from rev-parse}, fetched {age}}; {producer before consumer} ({label}).
 - Design: {D-1..n from {frame links} | none linked} ({label}).
-- {Route L only} Design review (design-review.md): plan drafted in {run}/plan.md, copied to {plan_dir path | stays in the run folder} after the go-ahead; {k} boundary fields, rollout order {order}, incompatible during rollout {none | list} ({label}).
+- {Route L only} Design review (work/design-review.md): plan drafted in {run}/work/plan.md, copied to {plan_dir path | stays in the run folder} after the go-ahead; {k} boundary fields, rollout order {order}, incompatible during rollout {none | list} ({label}).
 - {Only when a documented rule changes} Rule {name}: today {...}; proposed {...} ([R-DEL-06]) ({label}).
 - Proof setup: UI runner {runner} from {the e2e binding | else the repro binding | else the runner config (default, under Defaults taken)}, specs in {folder} ({tracked | git-ignored: specs stay evidence unless item {n} says otherwise}), command {cmd} ({label}) | No UI runner bound: proof "unit + manual check" (default) ({label}).
   - Planned, no result yet: each e2e spec will run red at the slice's start commit before the change, and N of N ({n}) headless at the final HEAD; the runner and folder this rests on ({label}, {the proof-setup evidence ID}).

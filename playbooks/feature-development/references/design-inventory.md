@@ -30,7 +30,7 @@ Do not list what the change does not touch; parity is about this ticket, not an 
 
 ## 3. Proof and parity
 
-- Each D-row names the AC row that proves it (a layout item usually rides on an e2e or capture row of `acceptance.md`).
+- Each D-row names the AC row that proves it (a layout item usually rides on an e2e or capture row of `work/acceptance.md`).
 - A D-row the code cannot meet, or that no row can prove, becomes a "Design deviation" item on the sheet, with the cost of following the frame.
 - **Capture** (`shared/ac-verify.md` §1): a screenshot at the frame's viewport width, placed side by side with the frame. A row is met when its element is present, in the drawn order, with the drawn copy; pixel offsets below what a reviewer would notice are not deviations, a missing element, a different order or different copy is.
 - Parity at G3.4: D-rows covered by a confirmed row or by an answered deviation, over all D-rows.

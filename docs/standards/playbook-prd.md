@@ -26,7 +26,7 @@ A playbook PRD is the product view of one playbook: what it is for, who asks for
 | 5 | Rules | What must the run do or never do, and why? | `phases/` (one file per phase) |
 | 6 | Decision points | Which gates exist, what passes each, what happens on a fail, what the owner chooses? | the phase file that holds the gate |
 | 7 | Cases and exits | What happens in each unusual situation? | `cases.md` |
-| 8 | Inputs and outputs | What does the owner see (sheets, messages) and what does the run leave behind? | `artifacts.md` |
+| 8 | Inputs and outputs | What does the owner see (sheets, messages) and what does the run leave behind? | `artifacts.md`: only the sheet kinds, `ship/` bodies, `work/` files and evidence names the playbook adds to `_shared/run-artifacts.md` (RUN-ART-11) |
 | 9 | Dependencies | Which bindings, tools and services does it need, and what happens when one is missing? | `README.md` (short), `_shared/bindings-and-workspace.md` |
 | 10 | Constraints | Safety, privacy, scope, cost | `_shared/`, cited by ID |
 | 11 | Success metrics | How do we know it works: owner turns, minutes, eval graders, field data? | `metrics.md` |

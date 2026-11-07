@@ -19,7 +19,7 @@ Read when: you write the slices of the go-ahead sheet (step 10); on route L, rea
 
 ## Route L: design review and plan
 
-Before the go-ahead sheet, write `design-review.md` in `<run>`; the sheet carries its summary line.
+Before the go-ahead sheet, write `work/design-review.md` in `<run>`; the sheet carries its summary line.
 
 ```markdown
 # Design review: <ticket key>
@@ -35,4 +35,4 @@ Open questions: <each becomes a sheet item>.
 
 Every field that crosses a repository boundary gets a row read from both sides; a consumer that would break during the rollout is a sheet item. A producer outside the project gets a row too, read from its published contract, and goes to the "Outside the project" slot (contract §7).
 
-The plan is `<run>/plan.md`, the sheet the owner answers. Its lasting copy follows the `plan_dir` binding (contract §2c): copied after the go-ahead when the binding names a folder, else it stays in the run folder. Never create a `changes/` folder in a team repository. Write the plan's path to `plan:` in `state.yaml`. Route L stops at every phase end with the context handoff and continues in a fresh session.
+The plan is `<run>/work/plan.md`: the go-ahead's goal, slices with their file lists, design review and rollout order, written as approved and without the owner's answers; the sheet the owner answers is `sheets/go-ahead.md`. Its lasting copy follows the `plan_dir` binding (contract §2c): copied after the go-ahead when the binding names a folder, else it stays in the run folder. Never create a `changes/` folder in a team repository. Write the plan's path to `plan:` in `state.yaml`. Route L stops at every phase end with the context handoff and continues in a fresh session.

@@ -9,7 +9,7 @@ Explain the red test's observation, refute every alternative with evidence, and 
 ## In and out
 
 - **In**: the G1 record and its output, the context map, the conventions map.
-- **Out**: `diagnosis/hypotheses.md` (candidates, rounds, outcome), the attribution record; when another team owns it, `diagnosis/handoff.md` and the handoff sheet.
+- **Out**: `work/diagnosis/hypotheses.md` (candidates, rounds, outcome), the attribution record; when another team owns it, `work/diagnosis/handoff.md` and the handoff sheet (`sheets/handoff.md`).
 
 ## How it runs
 
@@ -31,7 +31,7 @@ end: On to P3 Map the fixes
 | ID | Rule | Why | Implemented in |
 |---|---|---|---|
 | BUG-P2-01 | At least two candidate causes are written, each explaining the red test's observed value, in different layers when the symptom crosses layers, each with what a check will show if it is the cause. A candidate that does not explain the actual value is not written down. | The red test is the fixed point every candidate must fit; a single candidate is a conclusion, not a diagnosis. | `SKILL.md` step 12; `references/diagnosis.md` §1 |
-| BUG-P2-02 | `diagnosis/hypotheses.md` is complete on its own: the observation, every candidate, every check and every outcome, each with its label and evidence ID. | A round table that says "see below" was the defect graders found in an otherwise right diagnosis. | `references/diagnosis.md` §1 |
+| BUG-P2-02 | `work/diagnosis/hypotheses.md` is complete on its own: the observation, every candidate, every check and every outcome, each with its label and evidence ID. | A round table that says "see below" was the defect graders found in an otherwise right diagnosis. | `references/diagnosis.md` §1 |
 | BUG-P2-03 | Checks run in rounds; a check runs only when its result differs between at least two open candidates, cheapest first: a code read at the base, a variant of the reproduction, a log query, a live run. | A check every candidate predicts the same way decides nothing. | `SKILL.md` step 13; `references/diagnosis.md` §2 |
 | BUG-P2-04 | Log checks use only the log source the environment map names; with none named they are skipped, their claims stay `probable`, and no question is asked. | Environment facts were re-asked in about 28 prompts across 6 sessions (design trace); the map answers them without a question. | `references/diagnosis.md` §2 |
 | BUG-P2-05 | The ticket's claims are checked with a read (git at the base, the PR host, the map); a wrong claim is a fact on the sheet. | "Fixed in 3.2" with no commit on the base changes the owner's decision. | `SKILL.md` step 13; `references/diagnosis.md` §2 |

@@ -9,7 +9,7 @@ Write one test that fails at the base for the reason the ticket reports, before 
 ## In and out
 
 - **In**: `intake.md`, the environment map, the `repro`, `e2e` and `workspace` bindings.
-- **Out**: `context-map.md` (the symptom's path), the environment probe, the pre-flight record and its answers, the exploration notes, the attempts record, the reproduction test and its red run (copied to `evidence/repro/`), the G1 record; or the reproduction sheet.
+- **Out**: `work/context-map.md` (the symptom's path), the environment probe, the pre-flight record and its answers, the exploration notes, the attempts record, the reproduction test and its red run (copied to `evidence/repro/`), the G1 record; or the reproduction sheet.
 
 ## How it runs
 

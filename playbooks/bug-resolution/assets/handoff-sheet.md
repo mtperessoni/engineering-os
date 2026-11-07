@@ -12,7 +12,7 @@ Facts (no answer needed)
 - Defaults taken and deviations: {each default or deviation: what was taken or changed, and the fact it rests on ({label}, {evidence ID}) | none ({label}, E-S3)}.
 - Other findings, not in this handoff: {none | finding, estimate} ({label}, {evidence ID}).
 - Nothing changed in any repository and nothing posted: main checkouts as recorded in evidence/E-S5.md, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).
-- Handoff note: diagnosis/handoff.md ({n} lines), with the test and the command that runs it ({label of the E-S14 record}, E-S14).
+- Handoff note: work/diagnosis/handoff.md ({n} lines), with the test and the command that runs it ({label of the E-S14 record}, E-S14).
 - Worktrees: the tests and outputs are in evidence/repro/, and the detached trees this run made are removed while the run waits ({label}, E-S14-1).
 - Ticket comment: drafted, not posted | no tracker bound ({label}, {evidence ID}).
 
