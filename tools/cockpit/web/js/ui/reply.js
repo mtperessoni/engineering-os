@@ -1,5 +1,5 @@
 // "Continue this session" (plan 017 slice 3): answer a session from the cockpit. A live VS Code session gets the
-// answer typed into its tab (the owner presses Enter there); an ended one is resumed by the server, and its answer
+// answer copied and its tab opened (the owner pastes and presses Enter there; plan 018); an ended one is resumed by the server, and its answer
 // shows here. Where an answer goes is decided in shared/reply.mjs. This file keeps its own state (drafts, jobs, the
 // token), so a redraw of the page every few seconds loses nothing; main.js routes the card's events here.
 import { plural } from '../../../shared/format.mjs';
@@ -9,8 +9,6 @@ import { card, pill } from './parts.js';
 
 const drafts = new Map(); // session id → the text being written
 const jobs = new Map(); // session id → its latest job, as the server reports it
-const windowAt = new Map(); // session id → when the click brought its VS Code window forward
-const STEP_MS = 2 * 60000;
 const POLL_MS = 1500;
 let token = null;
 let stale = false; // the server has no /api/control: it was started before plan 017 and must be restarted
@@ -39,7 +37,7 @@ export function replyBody(x, opts = {}) {
   return html`<div class="reply-in" data-reply-card="${x.id}">${replyInner(x, opts)}</div>`;
 }
 
-function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null, now = Date.now() } = {}) {
+function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null } = {}) {
   const m = continueMode(x, { running: job?.state === 'running' });
   const why = `${m.why[0].toUpperCase()}${m.why.slice(1)}`;
   // Review 1 #6: opened in VS Code while the cockpit continues it, two processes write one history.
@@ -47,12 +45,9 @@ function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ??
     ? html`<p class="reply-warn">It is also open in VS Code now: two processes are writing this session. Stop the job here, or close its VS Code tab until the job ends.</p>` : '';
   if (m.mode === 'none') return html`<p class="muted m-0">${why}.</p>${clash}${jobBody(job)}`;
   const quick = quickAnswers(x.ask).map((a) => html`<button class="chip" data-reply-quick="${a.text}" data-reply-for="${x.id}" title="${a.title}">${a.text}</button>`);
-  const second = m.mode === 'vscode' && x.open?.window && now - (windowAt.get(x.id) ?? -Infinity) < STEP_MS;
   const go = m.mode === 'here'
     ? html`<button class="chip on" data-reply-send="${x.id}" title="Resume this session in its folder with this answer; its reply shows here">▶ Continue here</button>`
-    : html`<button class="chip on" data-reply-vscode="${x.id}" data-reply-window="${x.open?.window ?? ''}" title="${second ? 'Copies the answer and opens the session; paste it there and press Enter'
-      : x.open?.window ? 'Brings its VS Code window forward; a second click copies the answer and opens the session' : 'Copies the answer and opens the session; paste it there and press Enter'}">${
-        second ? '② Copy and open the session' : '↗ Copy and open in VS Code'}</button>`;
+    : html`<button class="chip on" data-reply-vscode="${x.id}" title="Copies the answer, brings its VS Code window forward and opens the session; paste it there and press Enter">↗ Copy and open in VS Code</button>`;
   return html`<div class="rchips">${quick}</div><textarea class="reply-box" data-reply-draft="${x.id}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
     aria-label="Your answer to this session">${draft}</textarea><div class="reply-go">${go}<span class="muted fs-12">${why}</span></div>${jobBody(job)}`;
 }
@@ -78,7 +73,6 @@ async function loadControl() {
 }
 
 const textOf = (id) => String(drafts.get(id) ?? '').trim();
-const vs = (u) => (/^vscode:\/\//.test(u ?? '') ? u : '');
 const swap = (j) => { const el = document.getElementById(`reply-job-${j.id}`); if (el) el.outerHTML = String(jobBody(j)); else redrawCard(j.session); };
 function redrawCard(id) {
   const el = document.querySelector(`[data-reply-card="${CSS.escape(id)}"]`);
@@ -115,17 +109,34 @@ function poll(jobId, session) {
   setTimeout(tick, POLL_MS);
 }
 
+/** Bring a live session's VS Code tab forward (plan 018 slice 2): the server finds the window that holds its folder and
+ *  opens the tab there (POST /api/open). A server older than the page (no such endpoint) gets the plain link, which goes
+ *  to the last active window. A refusal (no window holds its folder) is thrown, never sent to whatever window is active.
+ *  Resolves with {window} or {fallback: true}. */
+export async function openVsCode(id, { post = postJson, go = (u) => { location.href = u; } } = {}) {
+  try { return await post('/api/open', { session: id }); } catch (e) {
+    if (!/^HTTP 40[45]$/.test(String(e?.message))) throw e;
+    go(`vscode://anthropic.claude-code/open?session=${encodeURIComponent(id)}`);
+    return { fallback: true };
+  }
+}
+
 /** Answer a session open in VS Code. The extension drops `prompt=` when the session's tab is already open ("Your prompt
- *  was not applied", extension 2.1.319; plan 018 P2), so the answer goes to the clipboard first, then the link opens the
- *  session (and fills the box when no tab held it). Plan 018 slice 2 replaces the link with its POST /api/open.
+ *  was not applied", extension 2.1.319; plan 018 P2), so the answer goes to the clipboard first, then the session opens.
  *  Null when there is nothing to send. */
-export async function openLive(id, text, { copy = (t) => navigator.clipboard.writeText(t), go = (u) => { location.href = u; } } = {}) {
-  const link = replyLink(id, text);
-  if (!link) return null;
+export async function openLive(id, text, { copy = (t) => navigator.clipboard.writeText(t), open = (i) => openVsCode(i) } = {}) {
+  if (!replyLink(id, text)) return null;
   let copied = true;
   try { await copy(String(text).trim()); } catch { copied = false; }
-  go(link);
-  return { copied };
+  return { copied, ...(await open(id)) };
+}
+
+/** A click on an "Open in VS Code" button (parts.js openBtn; main.js routes data-open-session here and on Enter). */
+export async function openAction(t) {
+  const label = '↗ Open in VS Code';
+  t.disabled = true; t.textContent = 'Opening…';
+  try { await openVsCode(t.dataset.openSession); t.textContent = label; } catch (e) { t.textContent = 'Not opened'; t.title = e.message; }
+  t.disabled = false;
 }
 
 /** Remember the record a card was drawn from, so a click can redraw it without the page. */
@@ -145,11 +156,10 @@ export async function replyAction(t) {
       return;
     }
     if (d.replyVscode) {
-      const id = d.replyVscode, win = vs(d.replyWindow);
-      if (win && !(Date.now() - (windowAt.get(id) ?? -Infinity) < STEP_MS)) { windowAt.set(id, Date.now()); location.href = win; t.textContent = '② Type it into the session'; return; }
-      const r = await openLive(id, textOf(id));
+      const id = d.replyVscode;
+      let r;
+      try { r = await openLive(id, textOf(id)); } catch (e) { t.textContent = `Not opened: ${e.message}`; return; }
       if (!r) { t.textContent = 'Write an answer first'; return; }
-      windowAt.delete(id);
       drafts.delete(id);
       t.textContent = r.copied ? 'Copied: paste it in the tab and press Enter' : 'Opened; copy failed, type the answer there';
       return;

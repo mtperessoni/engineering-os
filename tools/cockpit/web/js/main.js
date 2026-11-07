@@ -6,8 +6,8 @@ import { ago } from './clock.js';
 import { sesName, sessionAsks, subjectTitle } from './derive.js';
 import { html } from './html.js';
 import { S, readSet, saveSet, store } from './state.js';
-import { href, openInVsCode } from './ui/parts.js';
-import { replyAction, replyDraft } from './ui/reply.js';
+import { href } from './ui/parts.js';
+import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { route } from './routes.js';
 import { rail } from './views/rail.js';
 
@@ -107,7 +107,7 @@ document.addEventListener('focusout',
 // An action returns true when the page must render again.
 const ACTIONS = {
   page: (t) => { const i = t.dataset.page.lastIndexOf('|'); S.page[t.dataset.page.slice(0, i)] = Number(t.dataset.page.slice(i + 1)); return true; },
-  openSession: (t) => { openInVsCode(t); },
+  openSession: (t) => { openAction(t); },
   // Continue a session (plan 017): the card redraws itself, never the page.
   replyQuick: (t) => { replyAction(t); },
   replyVscode: (t) => { replyAction(t); },
@@ -161,7 +161,7 @@ const LINE_KEYS = {
   k: (line, all) => all[Math.max(0, all.indexOf(line) - 1)]?.focus(),
   Enter: (line) => {
     const b = line?.querySelector('[data-open-session]');
-    if (b) openInVsCode(b); else if (line) location.hash = href.session(line.dataset.row);
+    if (b) openAction(b); else if (line) location.hash = href.session(line.dataset.row);
   },
   x: (line) => line?.querySelector('[data-seen-mark]')?.click(),
   p: (line) => line?.closest('.ogroup')?.querySelector('[data-pin]')?.click(),

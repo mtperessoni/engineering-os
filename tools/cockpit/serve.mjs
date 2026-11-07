@@ -21,6 +21,7 @@ import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
 import { createControl } from './control.mjs';
+import { createOpener } from './vscode.mjs';
 import { lastMessageOf } from './message.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -91,7 +92,7 @@ function readJson(req) {
   });
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, control = createControl() } = {}) {
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, control = createControl(), opener = createOpener() } = {}) {
   const cache = createCache();
   const token = crypto.randomBytes(16).toString('hex');
   let snap = null, liteJson = '', version = '', built = 0, error = null, rest = null, generated = null;
@@ -156,7 +157,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (req.method === 'POST' && (url.pathname === '/api/continue' || url.pathname === '/api/continue/stop')) return write(req, res, url.pathname);
+    if (req.method === 'POST' && (url.pathname === '/api/continue' || url.pathname === '/api/continue/stop' || url.pathname === '/api/open')) return write(req, res, url.pathname);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
     if (url.pathname === '/api/control') return json(res, { token, jobs: control.list() });
     if (url.pathname === '/api/continue') {
@@ -302,6 +303,13 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
     if (pathname === '/api/continue/stop') return control.stop(String(body.id ?? '')) ? json(res, { stopped: true }) : json(res, { error: 'no running job' }, 404);
+    // Plan 018: bring a live session's VS Code window forward and open its tab (vscode.mjs); the latest tick's snapshot
+    // is fresh enough to say which window holds it.
+    if (pathname === '/api/open') {
+      const s = snap?.sessions.find((x) => x.id === body.session);
+      if (!s) return json(res, { error: 'no such session' }, 404);
+      try { return json(res, await opener.open(s)); } catch (e) { return json(res, { error: e.message }, 409); }
+    }
     // Whether the session is live decides between resuming it and a second writer on it: read it now, not from the
     // last tick, and never from a snapshot that failed to rebuild (review 1).
     rebuild();
