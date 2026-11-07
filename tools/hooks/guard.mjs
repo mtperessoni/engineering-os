@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// guard: PreToolUse hook for Bash and PowerShell (plan 003 W5.1). Turns three advisory invariants into checks:
+//   R-GIT-01  no stash, reset, checkout, switch, restore, clean -f or commit --amend in a shared tree (a main
+//             checkout; a linked worktree made for the work is not shared)
+//   R-OPS-01  no killing processes by image name (taskkill /IM or /FI IMAGENAME, Stop-Process by name or from a
+//             Get-Process pipe, kill -Name, pkill, killall)
+//   force push (--force, -f, --force-with-lease, --mirror, a +refspec): it rewrites a branch reviewers already read
+// The command is split into segments (; && || | newline) outside quotes and tokenised with quotes, so quoted text
+// (a grep pattern, a commit message) is never judged as a command. `cd`, `Set-Location`, `Push-Location` and
+// `pushd` move the directory the next segments are judged in; a directory that cannot be resolved (a variable)
+// counts as shared. Exit 2 with the reason on stderr blocks the call; exit 0 allows it. Fails open on unreadable
+// hook input. A safety net (R-SAFE-01): wired into settings.json only with the owner's yes.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const SHELLS = ['Bash', 'PowerShell'];
+const WRAPPERS = new Set(['rtk', 'proxy', '&', 'sudo', 'command', 'exec', 'time']);
+const CD = new Set(['cd', 'set-location', 'sl', 'push-location', 'pushd', 'chdir']);
+const REWRITE = new Set(['stash', 'reset', 'checkout', 'switch', 'restore', 'clean', 'commit']);
+
+/** Split into segments outside quotes; each segment is a list of tokens with quotes removed. */
+export function segments(cmd) {
+  const out = []; let tokens = []; let cur = ''; let quote = null; let has = false;
+  const endToken = () => { if (has) tokens.push(cur); cur = ''; has = false; };
+  const endSeg = () => { endToken(); if (tokens.length) out.push(tokens); tokens = []; };
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (quote) { if (c === quote) quote = null; else { cur += c; } continue; }
+    if (c === '"' || c === "'") { quote = c; has = true; continue; }
+    if (c === ';' || c === '\n' || c === '|' || (c === '&' && cmd[i + 1] === '&')) { if (c === '&' || (c === '|' && cmd[i + 1] === '|')) i++; endSeg(); continue; }
+    if (/\s/.test(c)) { endToken(); continue; }
+    cur += c; has = true;
+  }
+  endSeg();
+  return out;
+}
+
+function git(cwd, ...args) {
+  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).trim(); } catch { return ''; }
+}
+
+/** True when dir is inside a linked worktree (its git dir differs from the common dir). */
+function isLinkedWorktree(dir) {
+  if (!dir || !fs.existsSync(dir)) return false;
+  const gd = git(dir, 'rev-parse', '--path-format=absolute', '--git-dir');
+  const cd = git(dir, 'rev-parse', '--path-format=absolute', '--git-common-dir');
+  return Boolean(gd && cd && path.resolve(gd) !== path.resolve(cd));
+}
+
+const lower = (s) => s.toLowerCase();
+const isGit = (t) => /^git(\.exe)?$/i.test(t);
+
+/** Parse `git [global options] <verb> <args>` from tokens; returns { dir, verb, args } with -C applied. */
+function parseGit(tokens, dir) {
+  let i = 1; let d = dir;
+  while (i < tokens.length && tokens[i].startsWith('-')) {
+    const t = tokens[i];
+    if (t === '-C') { const p = tokens[i + 1]; d = p === undefined || /[$%]/.test(p) ? null : path.resolve(d ?? '.', p); i += 2; continue; }
+    if (t === '-c' || t === '--git-dir' || t === '--work-tree' || t === '--namespace') { i += 2; continue; }
+    i++;
+  }
+  return { dir: d, verb: lower(tokens[i] ?? ''), args: tokens.slice(i + 1) };
+}
+
+function rewriteReason(verb, args) {
+  if (!REWRITE.has(verb)) return null;
+  if (verb === 'stash' && ['list', 'show'].includes(lower(args[0] ?? ''))) return null;
+  if (verb === 'commit' && !args.includes('--amend')) return null;
+  if (verb === 'clean' && !args.some((a) => /^-[a-z]*f/i.test(a) || a === '--force')) return null;
+  return verb === 'commit' ? 'commit --amend' : verb;
+}
+
+function forcePush(args) {
+  return args.some((a) => ['--force', '-f', '--mirror'].includes(a) || a.startsWith('--force-with-lease') || /^-[a-z]*f[a-z]*$/i.test(a) && !a.startsWith('--') || /^\+/.test(a));
+}
+
+function killByName(tokens, prev) {
+  const [head, ...rest] = tokens.map(lower);
+  if (head === 'taskkill') return rest.some((a) => a === '/im') || rest.some((a, i) => a === '/fi' && /imagename/.test(rest[i + 1] ?? ''));
+  if (head === 'stop-process' || head === 'spps') {
+    if (rest.some((a) => /^-(n|na|nam|name|processname)$/.test(a))) return true;
+    const byId = rest.some((a) => /^-(id|inputobject)$/.test(a) || /^\d+$/.test(a));
+    return !byId && Boolean(prev) && /^(get-process|gps|ps)$/.test(lower(prev[0])) && !prev.map(lower).includes('-id');
+  }
+  if (head === 'kill') return rest.some((a) => /^-(n|na|nam|name|processname)$/.test(a)) || rest.some((a) => a.startsWith('%'));
+  return head === 'pkill' || head === 'killall';
+}
+
+const MSG = {
+  force: 'Blocked by engineering-os guard: force push rewrites a branch others already read. Push new commits instead; a rewrite needs the owner\'s explicit request.',
+  kill: 'Blocked by engineering-os guard (R-OPS-01): never kill processes by image name; it stops other sessions\' processes too. Stop your own by PID (taskkill /PID <pid>, Stop-Process -Id <pid>, kill <pid>), from the run\'s process lines.',
+  rewrite: (v) => `Blocked by engineering-os guard (R-GIT-01): \`git ${v}\` in a shared tree (a main checkout, or a directory it cannot resolve) can discard or hide the owner's work. Make a worktree for the change (git worktree add <path> -b <branch> origin/<base>) and run it there, or read with git show / git diff.`,
+};
+
+/** { block, reason } for one hook input. */
+export function verdict(input) {
+  if (!SHELLS.includes(input?.tool_name)) return { block: false };
+  let dir = input.cwd ?? process.cwd();
+  let prev = null;
+  for (const seg of segments(String(input.tool_input?.command ?? ''))) {
+    let tokens = seg;
+    while (tokens.length > 1 && WRAPPERS.has(lower(tokens[0]))) tokens = tokens.slice(1);
+    if (CD.has(lower(tokens[0]))) {
+      const p = tokens.slice(1).find((t) => !t.startsWith('-'));
+      dir = p === undefined ? dir : /^~|[$%]/.test(p) ? null : path.resolve(dir ?? '.', p); // ~ inside a path is a Windows short name
+      prev = tokens; continue;
+    }
+    if (killByName(tokens, prev)) return { block: true, reason: MSG.kill };
+    if (isGit(tokens[0])) {
+      const g = parseGit(tokens, dir);
+      if (g.verb === 'push' && forcePush(g.args)) return { block: true, reason: MSG.force };
+      const v = rewriteReason(g.verb, g.args);
+      if (v && !(g.dir && isLinkedWorktree(g.dir))) return { block: true, reason: MSG.rewrite(v) };
+    }
+    prev = tokens;
+  }
+  return { block: false };
+}
+
+function main() {
+  let input;
+  try { input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { return 0; }
+  try {
+    const v = verdict(input);
+    if (v.block) { process.stderr.write(v.reason + '\n'); return 2; }
+  } catch { /* fail open */ }
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) process.exitCode = main();
