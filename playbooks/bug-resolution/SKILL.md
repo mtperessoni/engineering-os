@@ -51,7 +51,7 @@ On the owner's request in this session ("modo autônomo", "run it autonomously")
 - **The pre-flight** (step 8) also asks the high-risk defaults, in its one question, so a wrong base or identity is caught before the work, not at a sheet the owner no longer reads first.
 - **G2 passes on the standing answer** when every condition of step 15 holds: the sheet is printed as a status, and the run goes on to step 16. A condition that fails makes G2 an ordinary human gate, with the failing condition named at the top of the sheet.
 - **Unchanged**: G-PRE, G-REPRO, G-HANDOFF, G5 and every exit wait for the owner; nothing outward runs without its own answer ([R-OUT-01]). An analysis-only request, or "valide comigo antes de implementar", turns the G2 pass off.
-- **Hand-backs** mid-run are one short numbered question with the recommended option (contract §7); the answer resumes the run at its `next:`. Progress lines (contract §6) keep coming at every gate and phase end, so the owner can follow without being asked.
+- **Hand-backs** mid-run are one short numbered question with the recommended option (contract §7); the answer resumes the run at its `next:`. Progress lines (contract §6) keep coming at every human gate and phase end, so the owner can follow without being asked.
 
 The loops of steps 9 and 13 stop on lack of progress, not on a count, in both modes.
 
@@ -167,7 +167,7 @@ Labels (contract §7) reach every line of every template and sheet that states a
 
 ## Progress line
 
-Contract §6, with the ticket key (or the slug) as subject: at step 6, at every gate and at every phase end ([R-PROG-01]). Reaching `stop_at_min` is `X-BUDGET`.
+Contract §6, with the ticket key (or the slug) as subject: first at step 6, then at the points and once per message as §6 says ([R-PROG-01]). Reaching `stop_at_min` is `X-BUDGET`.
 
 ## Exits
 

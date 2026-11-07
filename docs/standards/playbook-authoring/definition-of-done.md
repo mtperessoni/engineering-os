@@ -30,7 +30,7 @@ Each rule of [rules/index.md](../../../rules/index.md) that a playbook implement
 | R-SAFE-01 | `X-SAFETY`; GE-03 | yes |
 | R-TEST-01..R-TEST-03, R-OPS-02 | Coding steps load the TDD skill; check gates per slice and once per delivery; `On fail` never edits assertions; `X-REPEAT`; SW-06 | yes |
 | R-LEARN-01 | `G-LEARN` | yes |
-| R-PROG-01 | Progress line at every gate and slice end ([gates-and-evidence.md §3](gates-and-evidence.md#3-standard-gates)) | yes |
+| R-PROG-01 | Progress line at every human gate and slice end, once per message ([gates-and-evidence.md §3](gates-and-evidence.md#3-standard-gates)) | yes |
 | R-DEL-01, R-DEL-05 | Routes; `G-SLICE`; route L | yes (route L: plan file exists) |
 | R-DEL-02 | `G-SLICE`; `X-BUDGET`; `X-SCOPE` | yes (stop at the stop point) |
 | R-DEL-04 | Steps that add a flag cite the rule | — |

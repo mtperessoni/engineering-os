@@ -103,7 +103,7 @@ Each item waits for its own answer.
 
 ## Progress line
 
-Contract §6, with the PR as subject: at the scope line, at every sheet and at every PR end ([R-PROG-01]).
+Contract §6, with the PR as subject: at the scope line and at every PR end, once per message as §6 says; a review sheet's Time line is its progress ([R-PROG-01]).
 
 ## Exits
 
