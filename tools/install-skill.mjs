@@ -1,14 +1,21 @@
 #!/usr/bin/env node
-// install-skill: copy a Core playbook (SKILL.md, assets/, references/ and the shared playbooks/_shared/ as shared/) to a target skill folder, adding the two
-// install-time frontmatter keys (design README "Install and frontmatter"): `disable-model-invocation: true`
-// and `metadata.eos-source-sha256`. Deterministic and idempotent: a second run writes no byte.
+// install-skill: copy a Core playbook (SKILL.md, assets/, references/ and the shared playbooks/_shared/ as shared/) to a target skill folder, adding the
+// install-time frontmatter keys (design README "Install and frontmatter"): `metadata.eos-source-sha256` always, and
+// `disable-model-invocation: true` unless `eos-maturity` is experimental, validated or stable (OD-6: a draft is reached
+// by its command only). When the target's SKILL.md was installed by this script (it carries eos-source-sha256), files
+// the source no longer has are removed from the managed folders (assets/, references/, shared/). The target is never
+// the source or inside it.
+// Deterministic and idempotent: a second run writes no byte.
 //   node tools/install-skill.mjs --src <core playbook dir> --target <skill folder>
+//   node tools/install-skill.mjs --check --src <core playbook dir> --target <skill folder>   exit 1 on drift, lists it
 // The source must carry no harness keys; the file still begins with `---` after the install.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
 export const HARNESS_KEYS = ['disable-model-invocation', 'allowed-tools', 'model', 'hooks', 'context', 'agent', 'user-invocable', 'argument-hint'];
+// Maturities the model may invoke; any other value (a typo included) is treated as draft.
+export const INVOCABLE = ['experimental', 'validated', 'stable'];
 
 function splitFrontmatter(text) {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
@@ -44,7 +51,9 @@ export function transformSkill(text) {
     while (at < fm.length && /^\s+\S/.test(fm[at])) at++;
     fm.splice(at, 0, entry);
   }
-  return ['---', 'disable-model-invocation: true', ...fm, '---', ...lines.slice(end + 1)].join(eol);
+  const maturity = fm.map((l) => l.match(/^\s+eos-maturity:\s*"?([a-z-]+)"?\s*$/)?.[1]).find(Boolean) ?? 'draft';
+  const head = INVOCABLE.includes(maturity) ? ['---'] : ['---', 'disable-model-invocation: true'];
+  return [...head, ...fm, '---', ...lines.slice(end + 1)].join(eol);
 }
 
 function writeIfChanged(file, buf) {
@@ -61,34 +70,88 @@ function* walk(dir, rel = '') {
   }
 }
 
-/** Install src into target; returns the list of files written (empty on an unchanged re-run).
+const MANAGED = ['assets', 'references', 'shared'];
+const slash = (p) => p.replace(/\\/g, '/');
+
+/** The installed form of a playbook: a Map of target-relative path (forward slashes) to bytes.
  *  The playbooks' sibling `_shared/` folder (the run contract) is copied byte for byte into `shared/`. */
-export function install(src, target) {
+export function expected(src) {
   const skill = path.join(src, 'SKILL.md');
   if (!fs.existsSync(skill)) throw new Error(`no SKILL.md in ${src}`);
-  const written = [];
-  if (writeIfChanged(path.join(target, 'SKILL.md'), Buffer.from(transformSkill(fs.readFileSync(skill, 'utf8')), 'utf8'))) written.push('SKILL.md');
+  const files = new Map([['SKILL.md', Buffer.from(transformSkill(fs.readFileSync(skill, 'utf8')), 'utf8')]]);
   for (const folder of ['assets', 'references']) {
     if (!fs.existsSync(path.join(src, folder))) continue;
-    for (const rel of walk(src, folder)) if (writeIfChanged(path.join(target, rel), fs.readFileSync(path.join(src, rel)))) written.push(rel.replace(/\\/g, '/'));
+    for (const rel of walk(src, folder)) files.set(slash(rel), fs.readFileSync(path.join(src, rel)));
   }
   const shared = path.join(src, '..', '_shared');
-  if (fs.existsSync(shared)) {
-    for (const rel of walk(shared)) {
-      const out = path.join('shared', rel);
-      if (writeIfChanged(path.join(target, out), fs.readFileSync(path.join(shared, rel)))) written.push(out.replace(/\\/g, '/'));
-    }
-  }
-  return written;
+  if (fs.existsSync(shared)) for (const rel of walk(shared)) files.set(slash(path.join('shared', rel)), fs.readFileSync(path.join(shared, rel)));
+  return files;
+}
+
+/** Files under the managed folders of an installed skill (forward slashes), plus SKILL.md when present. */
+function installed(target) {
+  const out = [];
+  if (fs.existsSync(path.join(target, 'SKILL.md'))) out.push('SKILL.md');
+  for (const folder of MANAGED) if (fs.existsSync(path.join(target, folder))) for (const rel of walk(target, folder)) out.push(slash(rel));
+  return out;
+}
+
+/** Differences between the source and an installed copy: missing, changed and stale target paths, each sorted. */
+export function drift(src, target) {
+  const want = expected(src);
+  const have = fs.existsSync(target) ? installed(target) : [];
+  const missing = [...want.keys()].filter((p) => !have.includes(p)).sort();
+  const changed = [...want.keys()].filter((p) => have.includes(p) && Buffer.compare(fs.readFileSync(path.join(target, p)), want.get(p)) !== 0).sort();
+  const stale = have.filter((p) => !want.has(p)).sort();
+  return { missing, changed, stale };
+}
+
+/** Install src into target; returns { written, removed } (both empty on an unchanged re-run). */
+export function install(src, target) {
+  const up = path.relative(path.resolve(src), path.resolve(target));
+  if (up === '' || !(up === '..' || up.startsWith('..' + path.sep) || path.isAbsolute(up))) throw new Error('the target must not be the source or inside it');
+  const want = expected(src);
+  const managed = installedByUs(target); // decided before writing: a fresh or hand-made target is never pruned
+  const written = [];
+  for (const [rel, buf] of want) if (writeIfChanged(path.join(target, rel), buf)) written.push(rel);
+  const removed = managed ? installed(target).filter((p) => !want.has(p)).sort() : [];
+  for (const rel of removed) fs.rmSync(path.join(target, rel));
+  if (managed) for (const folder of MANAGED) pruneEmpty(path.join(target, folder));
+  return { written, removed };
+}
+
+/** True when target/SKILL.md exists and carries the install-time eos-source-sha256 key. */
+function installedByUs(target) {
+  const file = path.join(target, 'SKILL.md');
+  if (!fs.existsSync(file)) return false;
+  try {
+    const { lines, end } = splitFrontmatter(fs.readFileSync(file, 'utf8'));
+    return lines.slice(1, end).some((l) => /^\s+eos-source-sha256:\s*"?[0-9a-f]{64}"?\s*$/.test(l));
+  } catch { return false; }
+}
+
+function pruneEmpty(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (e.isDirectory()) pruneEmpty(path.join(dir, e.name));
+  if (!fs.readdirSync(dir).length) fs.rmdirSync(dir);
 }
 
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const src = opt('--src'); const target = opt('--target');
-  if (!src || !target) { console.error('usage: install-skill.mjs --src <playbook dir> --target <skill folder>'); return 2; }
+  if (!src || !target) { console.error('usage: install-skill.mjs [--check] --src <playbook dir> --target <skill folder>'); return 2; }
   try {
-    const written = install(path.resolve(src), path.resolve(target));
-    console.log(written.length ? `installed ${written.length} file(s): ${written.join(', ')}` : 'unchanged');
+    if (argv.includes('--check')) {
+      const d = drift(path.resolve(src), path.resolve(target));
+      const lines = Object.entries(d).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${v.join(', ')}`);
+      console.log(lines.length ? lines.join('\n') : 'in sync');
+      return lines.length ? 1 : 0;
+    }
+    const { written, removed } = install(path.resolve(src), path.resolve(target));
+    const out = [];
+    if (written.length) out.push(`installed ${written.length} file(s): ${written.join(', ')}`);
+    if (removed.length) out.push(`removed ${removed.length} file(s): ${removed.join(', ')}`);
+    console.log(out.length ? out.join('; ') : 'unchanged');
     return 0;
   } catch (e) { console.error(`install-skill: ${e.message}`); return 1; }
 }

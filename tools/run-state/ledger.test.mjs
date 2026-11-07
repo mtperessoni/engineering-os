@@ -49,8 +49,8 @@ test('every kind the contract names is defined with its fields', T, () => {
 });
 
 test('checkEntry names missing fields, bad enums, a caller ts and a credential-shaped value', T, () => {
-  assert.deepEqual(checkEntry('side_effect', { action: 'pr-create', target: 'fe', host_id: 42 }), []);
-  assert.match(checkEntry('side_effect', { action: 'push', target: 'fe' }).join(), /host_id/);
+  assert.deepEqual(checkEntry('side_effect', { action: 'pr-create', target: 'fe@fix/x-1', host_id: 42 }), []);
+  assert.match(checkEntry('side_effect', { action: 'push', target: 'fe@fix/x-1@abc123' }).join(), /host_id/);
   assert.match(checkEntry('gate', { id: 'G2.8', result: 'maybe', evidence: 'E-1' }).join(), /result/);
   assert.match(checkEntry('nope', {}).join(), /unknown kind/);
   assert.match(checkEntry('step', { step: 'S1', result: 'done', ts: 'x' }).join(), /ts/);
@@ -61,7 +61,7 @@ test('checkEntry names missing fields, bad enums, a caller ts and a credential-s
 test('append adds ts and kind, writes one line per call, and keeps earlier lines', T, () => {
   const run = runDir();
   append(run, 'answer', { sheet: 'G2.8', item: 1, verbatim: 'A, but name it "x"\nsecond line' });
-  append(run, 'side_effect', { action: 'push', target: 'fe', host_id: 'abc123' });
+  append(run, 'side_effect', { action: 'push', target: 'fe@fix/x-1@abc1234', host_id: 'abc123' });
   const got = lines(run);
   assert.equal(got.length, 2);
   assert.equal(got[0].kind, 'answer');
@@ -81,12 +81,12 @@ test('append refuses an invalid entry, a missing run folder and a ledger with a 
 
 test('has finds a side effect by action and target, and fails closed on a corrupt ledger', T, () => {
   const run = runDir();
-  assert.equal(has(run, 'side_effect', { action: 'push', target: 'fe' }).length, 0, 'no ledger means nothing done');
-  append(run, 'side_effect', { action: 'push', target: 'fe', host_id: 'abc' });
-  assert.equal(has(run, 'side_effect', { action: 'push', target: 'fe' }).length, 1);
-  assert.equal(has(run, 'side_effect', { action: 'push', target: 'bff' }).length, 0);
+  assert.equal(has(run, 'side_effect', { action: 'push', target: 'fe@fix/x-1@abc1234' }).length, 0, 'no ledger means nothing done');
+  append(run, 'side_effect', { action: 'push', target: 'fe@fix/x-1@abc1234', host_id: 'abc' });
+  assert.equal(has(run, 'side_effect', { action: 'push', target: 'fe@fix/x-1@abc1234' }).length, 1);
+  assert.equal(has(run, 'side_effect', { action: 'push', target: 'bff@fix/x-1@abc1234' }).length, 0);
   fs.appendFileSync(path.join(run, 'ledger.jsonl'), 'not json\n');
-  assert.throws(() => has(run, 'side_effect', { action: 'push', target: 'bff' }), /ledger\.jsonl:2/);
+  assert.throws(() => has(run, 'side_effect', { action: 'push', target: 'bff@fix/x-1@abc1234' }), /ledger\.jsonl:2/);
 });
 
 test('validateRun accepts a good run and names the state key and the ledger line that fail', T, () => {
@@ -122,15 +122,15 @@ test('CLI: append, has exit codes, validate exit code with the line number', T, 
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
   const json = path.join(path.dirname(run), 'entry.json');
-  fs.writeFileSync(json, JSON.stringify({ action: 'pr-create', target: 'fe', host_id: 12 }));
+  fs.writeFileSync(json, JSON.stringify({ action: 'pr-create', target: 'fe@fix/x-1', host_id: 12 }));
   let r = cli('append', run, 'side_effect', `@${json}`);
   assert.equal(r.status, 0, r.stderr);
   r = cli('append', run, 'step', '{"step":"S1","result":"done"}');
   assert.equal(r.status, 0, r.stderr);
-  r = cli('has', run, '--kind', 'side_effect', '--action', 'pr-create', '--target', 'fe');
+  r = cli('has', run, '--kind', 'side_effect', '--action', 'pr-create', '--target', 'fe@fix/x-1');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /12/, 'prints the host id');
-  assert.equal(cli('has', run, '--kind', 'side_effect', '--action', 'pr-create', '--target', 'bff').status, 1);
+  assert.equal(cli('has', run, '--kind', 'side_effect', '--action', 'pr-create', '--target', 'bff@fix/x-1').status, 1);
   assert.equal(cli('append', run, 'gate', '{"id":"G1"}').status, 2);
   assert.equal(cli('validate', run).status, 0);
   fs.appendFileSync(path.join(run, 'ledger.jsonl'), '{"kind":"step"}\n');
@@ -138,4 +138,175 @@ test('CLI: append, has exit codes, validate exit code with the line number', T, 
   assert.equal(r.status, 1);
   assert.match(r.stderr, /ledger\.jsonl:3:/);
   assert.equal(cli('bogus').status, 2);
+});
+
+// Plan 003: one repository can have several commits, pushes and PRs in a run, so their target carries a key.
+test('commit, push and PR targets carry a key, so a second action on the same repository is not read as done', T, () => {
+  assert.match(checkEntry('side_effect', { action: 'push', target: 'fe', host_id: 'a1' }).join(), /target.*<repo>@<branch>@<sha>/);
+  assert.match(checkEntry('side_effect', { action: 'commit', target: 'fe', host_id: 'a1' }).join(), /target.*<repo>@<branch>#<change>/);
+  assert.match(checkEntry('side_effect', { action: 'pr-create', target: 'fe', host_id: 7 }).join(), /target.*<repo>@<branch>/);
+  assert.deepEqual(checkEntry('side_effect', { action: 'reply', target: 'fe#12/889', host_id: 3 }), [], 'thread targets keep their format');
+  const run = runDir();
+  append(run, 'side_effect', { action: 'commit', target: 'fe@fix/x-1#F1', host_id: 'c1' });
+  append(run, 'side_effect', { action: 'push', target: 'fe@fix/x-1@c1c1c1c', host_id: 'c1' });
+  assert.equal(has(run, 'side_effect', { action: 'commit', target: 'fe@fix/x-1#F2' }).length, 0, 'the second fix commit is not done');
+  assert.equal(has(run, 'side_effect', { action: 'push', target: 'fe@fix/x-1@c2c2c2c' }).length, 0, 'a push of a new head is not done');
+  assert.equal(has(run, 'side_effect', { action: 'push', target: 'fe@feat/x-1-s2@c2c2c2c' }).length, 0, 'a second slice branch is not done');
+  assert.equal(has(run, 'side_effect', { action: 'push', target: 'fe@fix/x-1@c1c1c1c' }).length, 1, 'the same push is done');
+});
+
+// Plan 003: a finished run must be closed, or the next invocation resumes it instead of starting r<N+1>.
+test('validateRun rejects a run that passed G-LEARN but is still open, and a closed run whose next is not END', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'gate', { id: 'G-LEARN', result: 'pass', evidence: 'E-G-LEARN' });
+  assert.match(validateRun(run).join(), /G-LEARN passed but status is active/);
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('status: active', 'status: done'));
+  assert.match(validateRun(run).join(), /status done needs next: END/);
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('status: active', 'status: partial').replace('next: S0.5', 'next: END'));
+  assert.deepEqual(validateRun(run), []);
+});
+
+// Plan 002-v0.3 §3: a background task of the harness has a task id, not a PID; both are recorded and stopped.
+test('process takes an integer pid or a string task_id, and refuses neither or a wrong type', T, () => {
+  assert.deepEqual(checkEntry('process', { pid: 4120, command: 'npm test', event: 'started' }), []);
+  assert.deepEqual(checkEntry('process', { task_id: 'bash_7', command: 'npm test', event: 'started' }), []);
+  assert.deepEqual(checkEntry('process', { pid: 4120, task_id: 'bash_7', command: 'npm test', event: 'stopped' }), []);
+  assert.match(checkEntry('process', { command: 'npm test', event: 'started' }).join(), /pid or task_id/);
+  assert.match(checkEntry('process', { pid: '4120', command: 'npm test', event: 'started' }).join(), /pid must be a non-negative integer/);
+  assert.match(checkEntry('process', { task_id: '', command: 'npm test', event: 'started' }).join(), /task_id must be a non-empty string/);
+  assert.match(checkEntry('process', { task_id: 'bash_7', command: 'npm test', event: 'paused' }).join(), /event/);
+  const run = runDir();
+  append(run, 'process', { task_id: 'bash_7', command: 'npm test', event: 'started' });
+  assert.equal(has(run, 'process', { task_id: 'bash_7', event: 'started' }).length, 1);
+});
+
+// Plan 002-v0.3 §3: the contract's evidence `kind` is accepted; the line keeps `kind: evidence` and stores it as evidence_kind.
+test('evidence may carry a kind from the fixed set, stored as evidence_kind; any other value is refused', T, () => {
+  const ev = { id: 'E-1', claim: 'the bug reproduces', status: 'confirmed', artifact: 'evidence/repro.txt' };
+  for (const k of ['reproduction', 'check', 'read', 'capture', 'measurement', 'review']) assert.deepEqual(checkEntry('evidence', { ...ev, kind: k }), [], k);
+  assert.deepEqual(checkEntry('evidence', { ...ev, evidence_kind: 'read' }), []);
+  assert.deepEqual(checkEntry('evidence', ev), [], 'the kind stays optional');
+  assert.match(checkEntry('evidence', { ...ev, kind: 'hunch' }).join(), /kind must be one of reproduction, check, read, capture, measurement, review/);
+  assert.match(checkEntry('evidence', { ...ev, evidence_kind: 'hunch' }).join(), /evidence_kind must be one of/);
+  assert.match(checkEntry('evidence', { ...ev, kind: 'read', evidence_kind: 'check' }).join(), /differ/);
+  assert.match(checkEntry('step', { step: 'S1', result: 'done', kind: 'read' }).join(), /kind read differs from step/, 'other kinds keep the old rule');
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'evidence', { ...ev, kind: 'reproduction' });
+  const [line] = lines(run);
+  assert.equal(line.kind, 'evidence');
+  assert.equal(line.evidence_kind, 'reproduction');
+  assert.equal(has(run, 'evidence', { evidence_kind: 'reproduction' }).length, 1);
+  fs.mkdirSync(path.join(run, 'evidence'));
+  fs.writeFileSync(path.join(run, 'evidence', 'repro.txt'), 'x');
+  assert.deepEqual(validateRun(run), []);
+  const r = cli('append', run, 'evidence', JSON.stringify({ ...ev, id: 'E-2', kind: 'capture' }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(lines(run)[1].evidence_kind, 'capture');
+});
+
+// Plan 002-v0.3 §3 (gate honesty): the pilot passed G-DOD citing a report.md that was never written.
+test('validateRun fails a passing gate whose evidence names a run file that does not exist', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.mkdirSync(path.join(run, 'evidence'));
+  fs.writeFileSync(path.join(run, 'evidence', 'E-S2.1.md'), 'x');
+  fs.writeFileSync(path.join(run, 'plan.md'), 'x');
+  append(run, 'gate', { id: 'G-DOD', result: 'pass', evidence: 'E-G-DOD: report.md DoD table; DOD-2 not applicable' });
+  append(run, 'gate', { id: 'G2.1', result: 'pass', evidence: 'evidence/E-S2.1.md, `plan.md#slices`, plan.md:12' });
+  append(run, 'gate', { id: 'G2.2', result: 'pass', evidence: 'E-S2.2; fe:src/app/foo.ts and src/app/bar.ts read; see https://x.example/a.md; C:/w/fe/README.md' });
+  append(run, 'gate', { id: 'G2.3', result: 'pass', evidence: '<run>/ship/verdict.md' });
+  append(run, 'gate', { id: 'G2.4', result: 'pass', evidence: 'evidence/missing.txt' });
+  append(run, 'gate', { id: 'G1.9', result: 'waiting', evidence: 'review-sheet.md' });
+  append(run, 'gate', { id: 'G1.7', result: 'fail', evidence: 'evidence/never.txt' });
+  const errs = validateRun(run);
+  assert.equal(errs.length, 3, errs.join('\n'));
+  assert.match(errs[0], /ledger\.jsonl:1: gate G-DOD passes citing report\.md, which does not exist under the run/);
+  assert.match(errs[1], /ledger\.jsonl:4: gate G2\.3 .*ship\/verdict\.md/);
+  assert.match(errs[2], /ledger\.jsonl:5: gate G2\.4 .*evidence\/missing\.txt/);
+  fs.writeFileSync(path.join(run, 'report.md'), 'x');
+  fs.mkdirSync(path.join(run, 'ship'));
+  fs.writeFileSync(path.join(run, 'ship', 'verdict.md'), 'x');
+  fs.writeFileSync(path.join(run, 'evidence', 'missing.txt'), 'x');
+  assert.deepEqual(validateRun(run), []);
+  assert.deepEqual(has(run, 'gate', { id: 'G-DOD' }).length, 1, 'has reads the ledger, not the files');
+});
+
+test('gate honesty ignores paths that leave the run and globs', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'gate', { id: 'G3', result: 'pass', evidence: '../other/report.md and evidence/*.png' });
+  assert.deepEqual(validateRun(run), []);
+});
+
+// Plan 003 (fix round 3): only the newest line of a gate counts, and only known run files are cited.
+test('gate honesty judges the newest line per gate id', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'report.md'), 'x');
+  append(run, 'gate', { id: 'G5', result: 'pass', evidence: 'evidence/gone.txt' });
+  append(run, 'gate', { id: 'G5', result: 'fail', evidence: 'evidence/gone.txt was never written' });
+  append(run, 'gate', { id: 'G6', result: 'pass', evidence: 'evidence/old.txt' });
+  append(run, 'gate', { id: 'G6', result: 'pass', evidence: 'report.md' });
+  append(run, 'gate', { id: 'G7', result: 'fail', evidence: 'pending' });
+  append(run, 'gate', { id: 'G7', result: 'pass', evidence: 'evidence/missing.txt' });
+  const errs = validateRun(run);
+  assert.equal(errs.length, 1, errs.join('\n'));
+  assert.match(errs[0], /ledger\.jsonl:6: gate G7 .*evidence\/missing\.txt/);
+});
+
+test('gate honesty counts a bare name only when it is a known run artifact, and run folders or <run>/ by prefix', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'gate', { id: 'G8', result: 'pass', evidence: 'README.md, CHANGELOG.md and output.log read; repo/notes.md' });
+  assert.deepEqual(validateRun(run), [], 'never by extension alone');
+  append(run, 'gate', { id: 'G9', result: 'pass', evidence: 'diagnosis/root-cause.md, <run>/notes.txt, hypotheses.md' });
+  const errs = validateRun(run).join('\n');
+  assert.match(errs, /gate G9 passes citing diagnosis\/root-cause\.md/);
+  assert.match(errs, /gate G9 passes citing notes\.txt/);
+  assert.match(errs, /gate G9 passes citing hypotheses\.md/);
+});
+
+// Plan 003 (review finding 3): the action is compared in lower case, and a commit target splits on its last '#'.
+test('side_effect targets: action in any case, a branch holding # in a commit target', T, () => {
+  assert.match(checkEntry('side_effect', { action: 'Push', target: 'fe', host_id: 'a1' }).join(), /target.*<repo>@<branch>@<sha>/);
+  assert.match(checkEntry('side_effect', { action: 'COMMIT', target: 'fe', host_id: 'a1' }).join(), /target.*<repo>@<branch>#<change>/);
+  assert.deepEqual(checkEntry('side_effect', { action: 'commit', target: 'fe@fix/#12#F1', host_id: 'c1' }), []);
+  assert.match(checkEntry('side_effect', { action: 'commit', target: 'fe@fix/#12#', host_id: 'c1' }).join(), /target/);
+});
+
+// Plan 003 (review finding 4): next: END closes a run, so it needs a closed status.
+test('validateRun rejects next: END on an open run', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('next: S0.5', 'next: END'));
+  assert.match(validateRun(run).join(), /next: END needs a closed status/);
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('next: S0.5', 'next: END').replace('status: active', 'status: abandoned'));
+  assert.deepEqual(validateRun(run), []);
+});
+
+// Plan 002-v0.3 fix round 4 (item 6): a side_effect action is stored in lower case, and has compares it case-insensitively.
+test('side_effect action is stored in lower case, and has finds it in any case', T, () => {
+  const run = runDir();
+  append(run, 'side_effect', { action: 'Push', target: 'fe@fix/x-1@abc1234', host_id: 'p1' });
+  assert.equal(lines(run)[0].action, 'push');
+  assert.equal(has(run, 'side_effect', { action: 'push', target: 'fe@fix/x-1@abc1234' }).length, 1);
+  assert.equal(has(run, 'side_effect', { action: 'PUSH', target: 'fe@fix/x-1@abc1234' }).length, 1);
+  fs.appendFileSync(path.join(run, 'ledger.jsonl'), JSON.stringify({ ts: '2026-11-06T10:00:00Z', kind: 'side_effect', action: 'Comment', target: 'fe#12/c1', host_id: 'c9' }) + '\n');
+  assert.equal(has(run, 'side_effect', { action: 'comment' }).length, 1, 'an older mixed-case line still matches');
+  assert.equal(has(run, 'side_effect', { target: 'FE@FIX/X-1@ABC1234' }).length, 0, 'other fields stay exact');
+});
+
+// Plan 002-v0.3 fix round 4 (item 8): subagents/ and approved-files.txt are run artifacts.
+test('gate honesty knows subagents/ and approved-files.txt', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'gate', { id: 'G10', result: 'pass', evidence: 'subagents/refuter-brief.md, approved-files.txt' });
+  const errs = validateRun(run).join('\n');
+  assert.match(errs, /gate G10 passes citing subagents\/refuter-brief\.md/);
+  assert.match(errs, /gate G10 passes citing approved-files\.txt/);
+  fs.mkdirSync(path.join(run, 'subagents'));
+  fs.writeFileSync(path.join(run, 'subagents', 'refuter-brief.md'), 'x');
+  fs.writeFileSync(path.join(run, 'approved-files.txt'), 'x');
+  assert.deepEqual(validateRun(run), []);
 });

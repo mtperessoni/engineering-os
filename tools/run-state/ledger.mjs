@@ -2,7 +2,8 @@
 // ledger: the run's append-only history (run contract §4). Node, no dependencies.
 //   node ledger.mjs append <run> <kind> <json | @file | ->   validate the kind's fields, add ts, append one line
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
-//   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid
+//   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
+//                                                                  no passing gate cites a run file that does not exist
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
 import fs from 'node:fs';
@@ -23,18 +24,32 @@ export const KINDS = {
   answer: { required: ['sheet', 'item', 'verbatim'], types: { sheet: STR, item: ID, verbatim: STR } },
   side_effect: { required: ['action', 'target', 'host_id'], types: { action: STR, target: STR, host_id: ID } },
   evidence: { required: ['id', 'claim', 'status', 'artifact'], types: { id: STR, claim: STR, status: STR, artifact: STR }, enums: { status: ['confirmed', 'probable', 'unverified', 'refuted'] } },
-  process: { required: ['pid', 'command', 'event'], types: { pid: NUM, command: STR, event: STR }, enums: { event: ['started', 'stopped'] } },
+  // A background process is an OS process (pid) or a harness background task (task_id); at least one names it.
+  process: { required: ['command', 'event'], anyOf: ['pid', 'task_id'], types: { pid: NUM, task_id: STR, command: STR, event: STR }, enums: { event: ['started', 'stopped'] } },
   review: { required: ['round', 'critical', 'high', 'medium', 'low', 'result'], types: { round: NUM, critical: NUM, high: NUM, medium: NUM, low: NUM, result: STR } },
   baseline: { required: ['repo', 'sha', 'file', 'failing', 'status'], types: { repo: STR, sha: STR, file: STR, failing: LIST, status: STR }, enums: { status: ['running', 'done'] } },
   learning: { required: ['candidate', 'destination'], types: { candidate: STR, destination: STR } },
 };
 
-export const STATE_KEYS = ['playbook', 'subject', 'run', 'previous', 'status', 'next', 'started', 'elapsed_min', 'stop_at_min', 'route', 'repos', 'handoff'];
+// A repository can see several commits, pushes and PRs in one run (fix rounds, plan-B slices), so their target carries
+// a key that `has` can tell apart (run contract §4). Other actions keep `<repo key>#<pr>/<thread or comment id>`.
+export const TARGET_KEYS = [
+  { actions: ['commit'], form: '<repo>@<branch>#<change>', re: /^[^@#\s]+@[^@\s]+#[^#\s]+$/ }, // the last '#' ends the branch
+  { actions: ['push'], form: '<repo>@<branch>@<sha>', re: /^[^@#\s]+@[^@#\s]+@[0-9a-f]{7,40}$/i },
+  { actions: ['pr', 'pr-create'], form: '<repo>@<branch>', re: /^[^@#\s]+@[^@#\s]+$/ },
+];
+
+// The contract's evidence `kind` (how the record was obtained). The line's own `kind` is the record kind, so the
+// value is stored as evidence_kind; append accepts either name.
+export const EVIDENCE_KINDS = ['reproduction', 'check', 'read', 'capture', 'measurement', 'review'];
+
+export const STATE_KEYS =['playbook', 'subject', 'run', 'previous', 'status', 'next', 'started', 'elapsed_min', 'stop_at_min', 'route', 'repos', 'handoff'];
 export const STATUS = ['active', 'waiting-human', 'blocked', 'done', 'partial', 'abandoned'];
+export const CLOSED = ['done', 'partial', 'abandoned']; // re-entry starts a new run after any of these (run contract §4)
 const REPO_KEYS = ['base', 'anchor', 'worktree'];
 
 // Credential shapes that must never reach the ledger (contract §4a); the caller redacts before appending.
-const CREDENTIAL = [/\b(?:Bearer|Basic)\s+[A-Za-z0-9+/_.=-]{12,}/, /\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\/\/[^/\s:@]+:[^/\s@]+@/];
+export const CREDENTIAL = [/\b(?:Bearer|Basic)\s+[A-Za-z0-9+/_.=-]{12,}/, /\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\/\/[^/\s:@]+:[^/\s@]+@/];
 
 function typeOk(type, v) {
   if (type === STR) return typeof v === 'string' && v.trim() !== '';
@@ -42,6 +57,55 @@ function typeOk(type, v) {
   if (type === ID) return (typeof v === 'string' && v.trim() !== '') || Number.isInteger(v);
   if (type === LIST) return Array.isArray(v) && v.every((x) => typeof x === 'string');
   return true;
+}
+
+function typeName(type) {
+  return type === LIST ? 'a list of strings' : type === NUM ? 'a non-negative integer' : type === ID ? 'a string or an integer' : 'a non-empty string';
+}
+
+/** An evidence entry may name its kind as `kind` (the contract's word) or `evidence_kind` (the stored field). */
+function evidenceKindErrors(entry) {
+  const errs = [];
+  const given = Object.hasOwn(entry, 'kind') && entry.kind !== 'evidence' ? entry.kind : undefined;
+  if (given !== undefined && !EVIDENCE_KINDS.includes(given)) errs.push(`evidence: kind must be one of ${EVIDENCE_KINDS.join(', ')} (or evidence), got ${given}`);
+  if (Object.hasOwn(entry, 'evidence_kind') && !EVIDENCE_KINDS.includes(entry.evidence_kind)) errs.push(`evidence: evidence_kind must be one of ${EVIDENCE_KINDS.join(', ')}`);
+  if (given !== undefined && Object.hasOwn(entry, 'evidence_kind') && given !== entry.evidence_kind) errs.push(`evidence: kind ${given} and evidence_kind ${entry.evidence_kind} differ`);
+  return errs;
+}
+
+// Gate honesty (plan 002-v0.3 §3): a passing gate never cites a run file that is not there. A token of the gate's
+// evidence names a run file when it starts with <run>/, when its first segment is a run folder, or when it is the bare
+// name of a known run artifact; never by extension alone. Tokens with a colon (URLs, absolute paths, <repo>:<path>),
+// globs and paths leaving the run are not run files. Only the newest line of each gate id is judged.
+const RUN_DIRS = ['evidence', 'verification', 'ship', 'review', 'repro', 'diagnosis', 'subagents'];
+const RUN_FILES = ['report.md', 'plan.md', 'intake.md', 'review-sheet.md', 'feedback-sheet.md', 'replies.md', 'handoff-sheet.md', 'state.yaml', 'ledger.jsonl', 'context-map.md', 'impact-map.md', 'acceptance.md', 'hypotheses.md', 'design-inventory.md', 'approved-files.txt'];
+
+function citedRunFiles(text) {
+  const out = [];
+  for (let tok of String(text).split(/[\s,;]+/)) {
+    tok = tok.replace(/^[`'"([]+|[`'")\].:]+$/g, '');
+    const inRun = tok.startsWith('<run>/');
+    tok = tok.replace(/^<run>\//, '').replace(/#.*$/, '').replace(/:\d+(?:-\d+)?$/, '');
+    if (!tok || tok.includes(':') || /[*?<>$]/.test(tok) || path.isAbsolute(tok)) continue;
+    const segs = tok.split('/').filter(Boolean);
+    if (!segs.length || segs.includes('..')) continue;
+    const named = inRun || (segs.length > 1 || tok.endsWith('/') ? RUN_DIRS.includes(segs[0]) : RUN_FILES.includes(tok));
+    if (named) out.push(segs.join('/') + (tok.endsWith('/') ? '/' : ''));
+  }
+  return out;
+}
+
+function gateHonestyErrors(run, entries) {
+  const errs = [];
+  const newest = new Map();
+  for (const e of entries) if (e.kind === 'gate') newest.set(e.id, e); // a later fail or corrected pass supersedes
+  for (const e of newest.values()) {
+    if (e.result !== 'pass' || typeof e.evidence !== 'string') continue;
+    for (const f of citedRunFiles(e.evidence)) {
+      if (!fs.existsSync(path.join(run, f))) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which does not exist under the run; write it or record the gate as fail`);
+    }
+  }
+  return errs;
 }
 
 function strings(v, out = []) {
@@ -58,11 +122,20 @@ export function checkEntry(kind, entry) {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return ['the entry must be a JSON object'];
   const errs = [];
   if (Object.hasOwn(entry, 'ts')) errs.push('ts is added by the script, never by the caller');
-  if (Object.hasOwn(entry, 'kind') && entry.kind !== kind) errs.push(`kind ${entry.kind} differs from ${kind}`);
+  if (kind === 'evidence') errs.push(...evidenceKindErrors(entry));
+  else if (Object.hasOwn(entry, 'kind') && entry.kind !== kind) errs.push(`kind ${entry.kind} differs from ${kind}`);
+  if (spec.anyOf && !spec.anyOf.some((f) => Object.hasOwn(entry, f))) errs.push(`${kind}: missing field ${spec.anyOf.join(' or ')}`);
+  for (const f of spec.anyOf ?? []) {
+    if (Object.hasOwn(entry, f) && !typeOk(spec.types[f], entry[f])) errs.push(`${kind}: field ${f} must be ${typeName(spec.types[f])}`);
+  }
   for (const f of spec.required) {
     if (!Object.hasOwn(entry, f)) { errs.push(`${kind}: missing field ${f}`); continue; }
-    if (!typeOk(spec.types[f], entry[f])) errs.push(`${kind}: field ${f} must be ${spec.types[f] === LIST ? 'a list of strings' : spec.types[f] === NUM ? 'a non-negative integer' : spec.types[f] === ID ? 'a string or an integer' : 'a non-empty string'}`);
+    if (!typeOk(spec.types[f], entry[f])) errs.push(`${kind}: field ${f} must be ${typeName(spec.types[f])}`);
     else if (spec.enums?.[f] && !spec.enums[f].includes(entry[f])) errs.push(`${kind}: field ${f} must be one of ${spec.enums[f].join(', ')}`);
+  }
+  if (kind === 'side_effect' && typeof entry.action === 'string' && typeof entry.target === 'string') {
+    const key = TARGET_KEYS.find((k) => k.actions.includes(entry.action.toLowerCase()));
+    if (key && !key.re.test(entry.target)) errs.push(`side_effect: ${entry.action} target must be ${key.form} (run contract §4), got ${entry.target}`);
   }
   if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it (run contract §4a) before appending`);
   return errs;
@@ -107,7 +180,9 @@ export function append(run, kind, entry) {
       if (b[0] !== 0x0a) throw new Error(`${LEDGER} ends with a partial line; run validate and repair it before appending`);
     }
   }
-  const { kind: _k, ...fields } = entry;
+  const { kind: given, ...fields } = entry;
+  if (kind === 'evidence' && EVIDENCE_KINDS.includes(given)) fields.evidence_kind = given;
+  if (kind === 'side_effect') fields.action = fields.action.toLowerCase(); // has compares actions case-insensitively
   const obj = { ts: new Date().toISOString(), kind, ...fields };
   const line = Buffer.from(JSON.stringify(obj) + '\n', 'utf8');
   const fd = fs.openSync(file, 'a'); // one write in append mode: the line lands whole after every earlier line
@@ -115,19 +190,21 @@ export function append(run, kind, entry) {
   return obj;
 }
 
-/** Entries of a kind whose fields equal every filter (compared as strings). Throws when the ledger cannot be read exactly. */
+/** Entries of a kind whose fields equal every filter (compared as strings; a side_effect action ignores case). Throws when the ledger cannot be read exactly. */
 export function has(run, kind, filters = {}) {
   requireRun(run);
   if (!KINDS[kind]) throw new Error(`unknown kind ${kind}`);
   const { entries, errors } = readLedger(run);
   if (errors.length) throw new Error(errors.join('; '));
-  return entries.filter((e) => e.kind === kind && Object.entries(filters).every(([k, v]) => Object.hasOwn(e, k) && String(e[k]) === String(v)));
+  const norm = (k, v) => (kind === 'side_effect' && k === 'action' ? String(v).toLowerCase() : String(v));
+  return entries.filter((e) => e.kind === kind && Object.entries(filters).every(([k, v]) => Object.hasOwn(e, k) && norm(k, e[k]) === norm(k, v)));
 }
 
 /** All errors of a run: state.yaml (subset, keys, values) and every ledger line. [] when valid. */
 export function validateRun(run) {
   requireRun(run);
   const errs = [];
+  let state;
   const sf = path.join(run, STATE);
   if (!fs.existsSync(sf)) errs.push(`${STATE}: missing`);
   else {
@@ -151,8 +228,18 @@ export function validateRun(run) {
       }
       if (Object.hasOwn(s, 'handoff') && (!s.handoff || typeof s.handoff !== 'object' || Array.isArray(s.handoff))) errs.push(`${STATE}: handoff must be a map`);
     }
+    state = s;
   }
-  errs.push(...readLedger(run).errors);
+  const ledger = readLedger(run);
+  errs.push(...ledger.errors);
+  errs.push(...gateHonestyErrors(run, ledger.entries));
+  // Finish closes the run (run contract §5): an open run after G-LEARN would be resumed instead of starting r<N+1>.
+  if (state && STATUS.includes(state.status)) {
+    const closed = CLOSED.includes(state.status);
+    if (!closed && ledger.entries.some((e) => e.kind === 'gate' && e.id === 'G-LEARN' && e.result === 'pass')) errs.push(`${STATE}: G-LEARN passed but status is ${state.status}; Finish sets done, partial or abandoned with next: END`);
+    if (closed && String(state.next) !== 'END') errs.push(`${STATE}: status ${state.status} needs next: END`);
+    if (!closed && String(state.next) === 'END') errs.push(`${STATE}: next: END needs a closed status (${CLOSED.join(', ')}), got ${state.status}`);
+  }
   return errs;
 }
 
