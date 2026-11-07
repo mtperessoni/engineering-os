@@ -1,0 +1,57 @@
+# Checks and proofs: classifying failures, writing specs, calling the API, findings
+
+Read when: §1 before P2 (step 14); §2 to §4 before P3 (step 16); §5 at the verdict (step 22). The stack-serves-HEAD rule, the health probe, the team verifier and the matrix are `shared/ac-verify.md` §2 to §4; this file adds what a tester needs.
+
+## 1. Existing checks (steps 14 and 15)
+
+- **Order** per repository: build, lint, typecheck, the full suite, the existing e2e specs that reach the touched area (traceability, step 10). One output file per check in `evidence/checks/<repo>-<check>.txt`; a reporter that prints each failing test's name and assertion (contract §1).
+- **No command** in the binding or the repository, or a check that needs a service, secret or device this machine lacks: `not run: <reason>`, an `evidence` line with status `unverified`. Never counted as green, never skipped inside the suite.
+- **Classifying a failing test**, in this order:
+  1. Rerun it alone at the subject commit up to 5 times; passing in some is `flaky k/N`.
+  2. A test the diff adds or changes is `introduced` (it has no meaningful base run).
+  3. Any other: run it in its own detached tree at the base (`shared/workspace.md` §2a); failing there too is `pre-existing`, passing there is `introduced`.
+- **`evidence/checks.md`**: one row per check (repository, command, result, counts, output file, evidence ID), then one row per failing test (name, classification, runs, evidence).
+- **A red build** is a High finding with its first error lines; the rows that need a running app are `not run: build red`.
+
+## 2. Proving a UI row (step 17)
+
+- **Can an existing test prove it?** Only when it uses the row's method (e2e for a UI-observable row) and, run in the base tree, fails on the row's assertion. Run it there now. Otherwise it is support, named in the matrix's Note, and the run writes its own spec.
+- **Writing a spec**: an untracked file in the detached tree, in the folder and style `conventions.md` gives (else the `e2e` binding's folder, else the runner config's), named `tt-<subject>-<row>.spec.<ext>`. Selectors by the project's convention (roles and labels before CSS); identities from environment variables; one assertion per row's expected result.
+- **Base stack**: the base runs need the app at the base, never the subject's stack. Reuse or make the detached tree at `repos.<key>.base` (`shared/workspace.md` §2a, the same tree §1 uses), stop the subject stack by PID first (the two would share ports), start the base stack from it as `environment.md` says with its own `process` line, record the commit it serves and pass the probe; run every base run there in one batch, stop it by PID, then start the subject stack again with a new `process` line and served-commit record.
+- **Red at the base**: copy the spec into the base tree and run it once against the base stack; it must fail on the row's assertion, not on a selector, a login or the environment. Green at the base: record "behaviour present before the change" and check that the spec asserts the expected result; the row can still be confirmed. A base that cannot run: the skipped red run is a deviation on the final sheet.
+- **Green at the subject**: N of N headless runs, N ≥ 3. Passing only sometimes is a `flaky` finding, High when the row is a criterion.
+- **Console and network**: on every run, collect console errors and failed requests (status ≥ 400 not asserted by the row) into `evidence/e2e/<row>-console.txt`; one the row does not expect is a Medium finding, even when the assertion passes.
+- **Copy** each spec with its base and subject outputs to `work/specs/` as soon as it is final.
+
+## 3. Proving an API row (step 18)
+
+- **Calls** with the bound identity, each through the public route the environment map gives, never a direct database read. Per endpoint: each criterion's success path; invalid input; a missing resource; a role without the right (the response must carry no data); the derived boundaries.
+- **Contract**: when the repository has an OpenAPI or schema file, validate each response's status and shape against it; a mismatch is a finding.
+- **Record** in `evidence/api/<row>.md`: method, path pattern, status, body shape (keys, counts), never values (contract §4a).
+- **Writes** (create, change, delete) run only on the local stack. A row that can only be proved by a write to a deployed environment: read `shared/exceptions.md`, stop as `X-SAFETY` with the exact call, and run it only on that answer.
+- **External services** the stack cannot reach: intercept the call and serve the response the ticket or the service's contract gives. The row is `confirmed` for the app's handling; the integration stays `probable`, with what would confirm it.
+
+## 4. Failures and findings (step 19)
+
+- **The test's failure** (selector, login, environment, timeout): fix the spec, rerun once with the change named; failing again, the row is `not run: X-REPEAT`. A timeout records its measured duration.
+- **The row's failure** (the assertion): a finding. Append an `evidence` line `F<n>` (claim: the row and what failed; `status: confirmed` when a run of this run showed it) and write `evidence/F<n>.md`: row, severity, steps from a fresh session, expected against actual, evidence files, the commit, flags and identity variable used.
+
+| Severity | When |
+|---|---|
+| Critical | a criterion unmet in a way that loses or exposes data, or blocks the main flow for every user |
+| High | a criterion unmet, or a derived row unmet when the ticket states its expected result; a flaky criterion; an introduced test failure; a red build |
+| Medium | a derived row unmet with no expected result in the ticket (a question); an unexpected console or network error; a criterion with no test; a test that contradicts a criterion; a criterion that contradicts the design |
+| Low | a cosmetic difference outside the design rows; a check `not run` |
+
+- **Matrix**: `verification/ac-matrix.md` as `shared/ac-verify.md` §4, at the subject commit, statuses `confirmed`, `probable`, `unmet` or `not run: <reason>`; the Note column gives the flag state and the support tests.
+
+## 5. The verdict (step 22)
+
+The first verdict whose condition holds wins; the same record always gives the same verdict.
+
+| Verdict | When |
+|---|---|
+| `FAIL` | a criterion `unmet`; a derived row `unmet` that the ticket gives an expected result for; a red build; an `introduced` failure; a High or Critical finding (a rejected High `D-n` row counts) |
+| `BLOCKED` | a criterion `not run`, for any reason (environment down, an input missing, no UI runner, `X-REPEAT`) |
+| `PASS WITH NOTES` | every criterion `confirmed` or `probable`, with any of: a `probable` criterion, a derived row `not run` or `probable`, a Medium or Low finding (a rejected Medium or Low `D-n` counts), a `pre-existing` or `flaky` failure, a check `not run` |
+| `PASS` | everything else: every row confirmed, every check green, no finding, every `D-n` row accepted |

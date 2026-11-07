@@ -22,6 +22,7 @@ The route is a go-ahead (or review) sheet whose first item is the route choice. 
 | pr-review | PR declined or superseded | 1. Review the superseding PR instead, when the host names one. 2. Stop. |
 | pr-feedback | PR merged | 1. **Replies only**: answer the open threads, no push and no code; a "fixed in" reply only for a fix already on the base. 2. **Follow-up delivery**: findings still present on `origin/<pr_base>` become a new bug-resolution or feature-development run from `origin/<pr_base>` (a new branch and PR, never a push to the merged branch). 3. **Stop**. |
 | pr-feedback | PR declined or superseded | 1. Move the open threads to the superseding PR, when the host names one. 2. Stop. |
+| ticket-tester | PR merged, or ticket done | No route sheet: the test runs at the merge (or squash) commit on the fetched base, with that commit's first parent as the base, listed under Defaults taken, because testing what shipped is the ask. |
 
 ## 3. The sheet
 

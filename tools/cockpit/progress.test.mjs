@@ -228,6 +228,15 @@ test('run milestones: a closed run adds closed with its status', T, () => {
   assert.match(ms[0].text, /partly/i);
 });
 
+test('run milestones: a ticket test marks its plan and its proven criteria (plan 019)', T, () => {
+  const ms = runMilestones(run({ playbook: 'ticket-tester', events: [
+    { ts: iso(200), kind: 'gate', id: 'G-PLAN', result: 'pass', evidence: 'E-G-PLAN' },
+    { ts: iso(150), kind: 'gate', id: 'G-BUILD', result: 'pass', evidence: 'E-G-BUILD' },
+    { ts: iso(100), kind: 'gate', id: 'G-AC', result: 'pass', evidence: 'E-G-AC' },
+  ] }));
+  assert.deepEqual(ms.map((m) => m.key), ['planned', 'verified']);
+});
+
 test('session milestones: start, red before the change, commits, green after, review, push and PR, inferred', T, () => {
   const s = ses({ id: 's1', started: iso(200), last: iso(20),
     checks: [check(180, 1), check(150, 1), check(100, 0), check(90, 0, 'lint')],

@@ -1,6 +1,6 @@
 # Open questions
 
-> Load this when you plan the ticket-tester's `SKILL.md` and want the gaps and decisions still open. Each item says where it was found; none is resolved by this PRD.
+> Load this when you change the ticket-tester playbook and want the gaps and decisions still open. Each item says where it was found; the owner's decisions of 2026-11-07 are listed after the table, and items 5, 9, 11 and 12 stay open.
 
 ## Found while writing this PRD (2026-11-07)
 
@@ -21,6 +21,20 @@
 | 13 | The tester never commits its specs (TT-P5-05). Which playbook adds them later: feature-development as a small delivery, or a lighter route? And on a teammate's PR, the PR's own branch or a branch of its own? | TT-P5-05 |
 | 14 | Writes to a shared environment stop per action as `X-SAFETY` (TT-P3-08). If a project's QA environment is meant for test data, should a project binding allow writes there without a stop, as a safety-net change the owner approves once (RUN-SAFE-06)? | TT-P3-08 |
 | 15 | Derived rows use IDs `AC-n.k`, which `playbooks/_shared/ac-verify.md` §4 does not list; TT-P3-11 claims its format. Add the ID form there when the SKILL is written. | TT-P1-03, TT-P3-11 |
+
+## Decided when the playbook was built (2026-11-07, plan 019)
+
+The owner took the recommended answer of each item ("Siga em frente e implemente"):
+- **1**: the `TT` prefix is in the standard, and ticket-tester has its rows in `docs/prd/INDEX.md` and `_shared/README.md`.
+- **2, 3**: no new binding; the build and the API are defaults on the scope line (`SKILL.md` step 3).
+- **4**: the estimate starts from the "ticket test" line of `_shared/estimating.md`, marked `probable`; `stop_at_min` is 1.5 × the estimate counted from the scope line (`SKILL.md` step 7; `_shared/run-contract.md` §6).
+- **6**: G-ASK stays a playbook-level tightening, stated at `SKILL.md` step 13; the shared rule is unchanged.
+- **7**: base runs are mandatory for every spec the tester writes and every implementer's test cited as proof.
+- **8**: a `pre-existing` failure gives at best `PASS WITH NOTES`, as the verdict table says.
+- **10**: the verdict leaves the machine only as the ticket comment.
+- **13**: the specs go to Next as a small feature-development delivery; the branch is that delivery's decision.
+- **14**: every write to a shared environment stays an `X-SAFETY` stop; no binding.
+- **15**: `AC-n.k` is listed in `_shared/ac-verify.md` §4.
 
 ## Review of this PRD (2026-11-07)
 

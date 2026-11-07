@@ -1,6 +1,6 @@
 # AC-V: proving each acceptance item at HEAD
 
-Read when: the run picks a proof method for its acceptance items (the go-ahead sheet), or reaches its first AC verification (bug-resolution, feature-development). Replaces feature-development `references/ac-verify.md` and the AC matrix of bug-resolution `references/evidence-records.md`: both playbooks now use this one method and one matrix format.
+Read when: the run picks a proof method for its acceptance items (the go-ahead sheet, or ticket-tester's test plan), or reaches its first AC verification (bug-resolution, feature-development, ticket-tester). Replaces feature-development `references/ac-verify.md` and the AC matrix of bug-resolution `references/evidence-records.md`: both playbooks now use this one method and one matrix format.
 
 AC-V takes the approved acceptance items (feature-development `work/acceptance.md`; bug-resolution the ticket's expected behaviour plus the go-ahead's rows), the HEAD SHA of each repository and `<run>`, and writes `verification/ac-matrix.md`.
 
@@ -58,7 +58,7 @@ Last review round read: <short SHA> (review <N>/5). Same as HEAD: <yes | no: the
 AC: 4/5 confirmed, 1 probable: manual check pending. Parity: 5/6 by rows, 1 by deviation.
 ```
 
-- IDs: `AC-n` the ticket's or the approved items; `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when a frame is linked; `D-<n>` a design row (feature-development).
+- IDs: `AC-n` the ticket's or the approved items; `AC-n.k` a case derived from a business rule of `AC-n` (ticket-tester: a boundary, an invalid input, a role without the right); `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when a frame is linked; `D-<n>` a design row (feature-development).
 - **The row's test reaches the state it names**: a row for a transient state (loading, an error, an empty list) cites a test that holds the app in that state and asserts it there (a delayed or forced response), never one that only renders the final state.
 - **Met** means `confirmed` at the current HEAD. Each row also gets an `evidence` ledger line with its ID, claim, status, artifact and `kind`.
 - **Manual check pending** counts as met at the final-verification gate (feature G3.4, bug G4) only when the go-ahead approved the "unit + manual check" default for that row and its unit test is green at HEAD. The ship sheet then carries one item per such row; the owner's answer is recorded as an `answer` line, and an A adds an `evidence` line (kind `check`, artifact the answer) that turns the row `confirmed`. A B (the check fails) is an unmet row: back to the fix step under the playbook's loop. Until answered, every sheet and report counts these rows apart from the confirmed ones.

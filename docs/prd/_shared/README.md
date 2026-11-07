@@ -32,6 +32,7 @@ end: Report and closed run | DoD, lessons, next choices
 | Review a teammate's pull request | [pr-review](../pr-review/README.md) | the PR is the owner's own |
 | Handle review comments on the owner's own PR | [pr-feedback](../pr-feedback/README.md) | the PR is someone else's, or the only ask is merge conflicts |
 | Audit documentation, rules or skill bundles | [doc-audit](../doc-audit/README.md) | the subject is code or a PR |
+| Test an implemented ticket: its criteria, build, tests, API and layout | [ticket-tester](../ticket-tester/README.md) | the work is to build, fix or read the code for review |
 
 ## The common shape
 
@@ -46,7 +47,7 @@ end: Report and closed run | DoD, lessons, next choices
 | Ship sheet | each outward item answered on its own | ship (human) |
 | Finish | DoD, report, lessons, close | G-DOD (evidence) / G-LEARN (evidence) |
 
-pr-review and doc-audit have no go-ahead: the request itself is the yes for a read-only run, and their sheet's answers govern only the outward items (pr-review) or the fixes (doc-audit).
+pr-review, doc-audit and ticket-tester have no go-ahead: the request itself is the yes for a read-only run, and their sheet's answers govern only the outward items (pr-review, ticket-tester) or the fixes (doc-audit).
 
 ## Files
 

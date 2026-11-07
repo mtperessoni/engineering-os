@@ -1,6 +1,6 @@
 # ticket-tester
 
-> Load this when you want to know, in one page, what the ticket-tester playbook does, for whom, how its phases run and where it stops for the owner. Describes a planned playbook (no `SKILL.md` yet), PRD written 2026-11-07 for the owner's review before the playbook is built.
+> Load this when you want to know, in one page, what the ticket-tester playbook does, for whom, how its phases run and where it stops for the owner. Describes `playbooks/ticket-tester/` 0.1.0 (draft); the PRD was written on 2026-11-07 before the playbook, which plan 019 built from it.
 
 ## Problem
 
@@ -46,7 +46,7 @@ One ticket's implementation, at a fixed commit, tested against that ticket. The 
 
 ## Dependencies
 
-Needs a shell, git and a browser runner; uses a tracker, a PR host and a design connector when the project binds them. Bindings: `tracker`, `pr_host`, `pr`, `pr_api`, `pr_base`, `workspace`, `tests`, `test_cmd`, `lint_cmd`, `typecheck_cmd`, `full_suite`, `e2e`, `design`, `ac_verify` ([_shared/bindings-and-workspace.md](../_shared/bindings-and-workspace.md)); a build command and an API route have no binding yet ([open-questions.md](open-questions.md) items 2 and 3). Project maps read: `environment.md` (how the stack starts, its health probe, identities, deployed environments) and `conventions.md` (where tests and specs live, selector conventions). A missing binding or map section is a default on the scope line, never a guess presented as fact.
+Needs a shell, git and a browser runner; uses a tracker, a PR host and a design connector when the project binds them. Bindings: `tracker`, `pr_host`, `pr`, `pr_api`, `pr_base`, `workspace`, `tests`, `test_cmd`, `lint_cmd`, `typecheck_cmd`, `full_suite`, `e2e`, `design`, `ac_verify` ([_shared/bindings-and-workspace.md](../_shared/bindings-and-workspace.md)); the build command and the API route are defaults, not bindings ([open-questions.md](open-questions.md) items 2 and 3). Project maps read: `environment.md` (how the stack starts, its health probe, identities, deployed environments) and `conventions.md` (where tests and specs live, selector conventions). A missing binding or map section is a default on the scope line, never a guess presented as fact.
 
 ## Files
 
@@ -59,4 +59,4 @@ Needs a shell, git and a browser runner; uses a tracker, a PR host and a design 
 | [metrics.md](metrics.md) | how success is measured, and which eval would check which rule |
 | [open-questions.md](open-questions.md) | known gaps and decisions still open before the playbook is built |
 
-The proof methods and the AC matrix are shared with bug-resolution and feature-development: [playbooks/_shared/ac-verify.md](../../../playbooks/_shared/ac-verify.md), summarised in [_shared/review-and-verification.md](../_shared/review-and-verification.md). The agent's text will be `playbooks/ticket-tester/SKILL.md`; every rule here says `planned` until it exists.
+The proof methods and the AC matrix are shared with bug-resolution and feature-development: [playbooks/_shared/ac-verify.md](../../../playbooks/_shared/ac-verify.md), summarised in [_shared/review-and-verification.md](../_shared/review-and-verification.md). The agent's text is `playbooks/ticket-tester/SKILL.md`, with its phase detail in `references/` and its sheets in `assets/`.
