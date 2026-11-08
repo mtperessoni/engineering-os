@@ -20,6 +20,7 @@ Read when: §1 before P2 (step 14); §2 to §4 before P3 (step 16); §5 at the v
 - **Base stack**: the base runs need the app at the base, never the subject's stack. Reuse or make the detached tree at `repos.<key>.base` (`shared/workspace.md` §2a, the same tree §1 uses), stop the subject stack by PID first (the two would share ports), start the base stack from it as `environment.md` says with its own `process` line, record the commit it serves and pass the probe; run every base run there in one batch, stop it by PID, then start the subject stack again with a new `process` line and served-commit record.
 - **Red at the base**: copy the spec into the base tree and run it once against the base stack; it must fail on the row's assertion, not on a selector, a login or the environment. Green at the base: record "behaviour present before the change" and check that the spec asserts the expected result; the row can still be confirmed. A base that cannot run: the skipped red run is a deviation on the final sheet.
 - **Green at the subject**: N of N headless runs, N ≥ 3. Passing only sometimes is a `flaky` finding, High when the row is a criterion.
+- **Flag off**: a row whose behaviour a feature flag gates runs once more on the subject stack with that flag off, set as the environment plan says (`references/test-plan.md` §5). Its result must equal the row's base run: failing on the same assertion when the base did, green when the base was. A different result is a High finding (the change leaks past its flag). The matrix's Note records the flag-off result; a flag the local stack cannot set is `flag-off: not run: <reason>` in the Note, a Low finding. API rows behind a flag do the same with their calls (§3).
 - **Console and network**: on every run, collect console errors and failed requests (status ≥ 400 not asserted by the row) into `evidence/e2e/<row>-console.txt`; one the row does not expect is a Medium finding, even when the assertion passes.
 - **Copy** each spec with its base and subject outputs to `work/specs/` as soon as it is final.
 
@@ -39,9 +40,9 @@ Read when: §1 before P2 (step 14); §2 to §4 before P3 (step 16); §5 at the v
 | Severity | When |
 |---|---|
 | Critical | a criterion unmet in a way that loses or exposes data, or blocks the main flow for every user |
-| High | a criterion unmet, or a derived row unmet when the ticket states its expected result; a flaky criterion; an introduced test failure; a red build |
-| Medium | a derived row unmet with no expected result in the ticket (a question); an unexpected console or network error; a criterion with no test; a test that contradicts a criterion; a criterion that contradicts the design |
-| Low | a cosmetic difference outside the design rows; a check `not run` |
+| High | a criterion unmet, or a derived row unmet when the ticket states its expected result; a flaky criterion; an introduced test failure; a red build; a row whose flag-off result differs from its base run |
+| Medium | a derived row unmet with no expected result in the ticket (a question); an unexpected console or network error; a criterion with no test; a test that contradicts a criterion; a criterion that contradicts the design; a diff change that implements an out-of-scope item (`references/test-plan.md` §0) |
+| Low | a cosmetic difference outside the design rows; a check `not run`; a flag-off run not run |
 
 - **Matrix**: `verification/ac-matrix.md` as `shared/ac-verify.md` §4, at the subject commit, statuses `confirmed`, `probable`, `unmet` or `not run: <reason>`; the Note column gives the flag state and the support tests.
 
