@@ -26,7 +26,7 @@ Facts
 - Outside the project: none. (confirmed, E-S0.4)
 - Render check: pass. (confirmed, E-P5.23-render)
 - Tracker: a ticket comment is drafted (item 1), rendered with the recommended 0.n answers. (confirmed, E-S0.3)
-- Nothing has left the machine. (confirmed, E-G-REPORT-outward)
+- Left the machine: nothing. (confirmed, E-G-REPORT-outward)
 - Not done: 2 specs not committed (Next 2). (confirmed, E-P3.17)
 - Time: estimate 70, stop at 105, spent 64. (confirmed, E-S0.7-estimate, E-P5.23-time)
 
@@ -40,6 +40,6 @@ Choices
 0.1 Design row D-1 (cart-full, 390, High): message wraps under the button against beside it. A) accept B) reject. Recommended: B, because the frame draws it beside the button at 390.
 0.2 Design row D-2 (cart, 1440, Low): 2 px gap difference within tokens. A) accept B) reject. Recommended: A, because it is within the tokens' tolerance.
 1. Comment on the ticket with the verdict and summary above; if your 0.n answers change it, the new body is shown first and waits for a new yes. A) yes B) yes with your edits C) no. Recommended: A, because the team reads QA results on the ticket.
-2. Start bug-resolution for F1, with its reproduction as input. A) yes B) another finding C) no. Recommended: A, because F1 breaks a stated rule.
-3. Next: 1 re-test after the fix, 2 add the 2 specs to the repository as their own delivery, 3 start a bug run for another FAIL finding, 4 close. Recommended: 1.
+2. Fix to green: F1, through a fix sheet you answer before anything changes; F1's spec becomes its regression test, then the whole ticket is re-tested at the fix HEAD against the baseline. A) yes, F1 B) yes, these instead or as well C) no. Recommended: A, because F1 breaks a stated rule and the PR branch is open.
+3. Next: 1 re-test after the next commit, 2 add the 2 specs to the repository as their own delivery, 3 start a bug run for a finding the fix did not take, 4 close. Recommended: 2 after the fix.
 ```

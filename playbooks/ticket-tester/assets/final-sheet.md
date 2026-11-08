@@ -14,14 +14,15 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Claims in the ticket or PR: {"claim": held | did not hold, why | none}. ({confirmed | probable}, E-{id})
 - Design: {frame id, modified {date}{, after the ticket's last update}; {n} D-rows: High {n}, Medium {n}, Low {n}; parity {covered}/{total} for {screens, widths} | not run: {back-end only | no design}}. ({confirmed | probable}, E-P4.20)
 - Findings: Critical {n}, High {n}, Medium {n}, Low {n}. ({confirmed}, E-P5.22-counts)
-- Specs written by this run: {n}, red at the base {n}, green at the base {n} ("present before the change"), base not run {n}; kept in work/specs/, not committed. ({confirmed}, E-{id})
+- Specs written by this run: {n}, red at the base {n}, green at the base {n} ("present before the change"), base not run {n}; kept in work/specs/, not committed{, except {n} promoted as regression tests by the fix}. ({confirmed}, E-{id})
 - Defaults taken and deviations:
   - {each default with the fact it rests on | each deviation by its E-<step>-dev-<n> | none} ({confirmed | probable}, E-{id})
 - Outside the project: {an external service served by interception, what would confirm it | none}. ({confirmed | probable}, E-{id})
 - Render check: {pass | not run: no tracker bound}. ({confirmed}, E-P5.23-render)
 - Tracker: {a ticket comment is drafted (item 1), rendered with the recommended 0.n answers | no tracker bound}. ({confirmed | probable}, E-S0.3)
-- Nothing has left the machine. ({confirmed}, E-G-REPORT-outward)
-- Not done: {the specs not committed (Next 2), FAIL findings not taken to a bug run (Next 3), rows not run with their reason | nothing}. ({confirmed | probable}, E-{id})
+- {After a fix only} Fix: round {n} of at most 2, {n} commits on {fix branch} from {anchor SHA} to {fix HEAD SHA}; each finding {F{n}: fixed, regression test {path} red at the anchor, green N/N at the fix HEAD | still failing, why}; full suite at the fix HEAD {passed}/{total}, failures outside the baseline {none | ids}; verdict before the fix {verdict}. ({confirmed}, E-G-GREEN)
+- Left the machine: {nothing | each item already answered A: what, where, its side_effect line}. ({confirmed}, E-G-REPORT-outward)
+- Not done: {the specs not committed (Next 2), FAIL findings neither fixed nor taken to a bug run (Next 3), fix commits not pushed (item 4), rows not run with their reason | nothing}. ({confirmed | probable}, E-{id})
 - Time: estimate {min}, stop at {stop_at_min}, spent {min}. ({confirmed}, E-S0.7-estimate, E-{id of this sheet's budget check})
 
 Findings (by severity; full records in evidence/F<n>.md)
@@ -33,7 +34,8 @@ Drafted body
 Choices
 0.{n} Design row D-{n} ({screen}, {viewport}, {severity}): {frame} against {implemented}. A) accept as intended (a deviation) B) reject (a finding). Recommended: {A | B}, because {one clause}.
 1. Comment on the ticket with the verdict and summary above; if your 0.n answers change it, the new body is shown first and waits for a new yes. A) yes B) yes with your edits C) no. Recommended: {A | C}, because {one clause}. | Not offered: no tracker bound.
-2. Start bug-resolution for one FAIL finding: {F{n}}, with its reproduction as input; it has its own go-ahead. A) yes B) yes, for another finding you name C) no. Recommended: {A | C}, because {one clause}. | Not offered: no FAIL finding.
-3. Next (not outward; the numbers of report.md Next): 1 re-test after the next commit, 2 add the run's specs to the repository as their own delivery, 3 start a bug run for another FAIL finding, 4 close. Recommended: {number}.
+2. Fix to green: {F{n}, … and the introduced failures}, through a fix sheet you answer before anything changes; each fix gets its regression test, then the whole ticket is re-tested at the fix HEAD against the baseline (`references/fix-to-green.md`). A) yes, those B) yes, these instead or as well: {ids you name, Medium, Low or pre-existing included} C) no. Recommended: {A | C}, because {one clause}. | Not offered: {no finding to fix | merged subject or no PR branch: Next 3}.
+3. Next (not outward; the numbers of report.md Next): 1 re-test after the next commit, 2 add the run's specs to the repository as their own delivery, 3 start a bug run for a finding P6 did not take, 4 close. Recommended: {number}.
+4. {After a fix only} Push {n} fix commits to {branch} as a fast-forward from {anchor SHA} to {fix HEAD SHA}; the remote branch is {still at the anchor | moved to {SHA}: not offered, Next 1}. A) yes B) no: they stay on {fix branch} in {tree path}. Recommended: {A, because G-GREEN passed | B, because {what is open}}. | Not offered: no fix.
 
-Answer like "0.1A 0.2B 1A 2C 3.4". Design answers are applied first and may change the verdict; a comment they change, or a B, is shown again before it is posted. Nothing is posted, transitioned, approved or committed except an item you answer A or a confirmed B.
+Answer like "0.1A 0.2B 1A 2C 3.4", after a fix "1A 4A". Design answers are applied first and may change the verdict; a comment they change, or a B, is shown again before it is posted. Nothing is posted, pushed, transitioned or approved except an item you answer A or a confirmed B; nothing is committed except the fixes of a fix sheet you answered.

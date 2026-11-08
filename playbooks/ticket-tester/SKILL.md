@@ -1,11 +1,11 @@
 ---
 name: ticket-tester
 description: >-
-  Use when the owner asks to test an implemented ticket ("testa a ABC-123", "confere o layout"): read-only, it builds, runs every check, proves each criterion by e2e or API and ends with a verdict. Do not use when building (feature-development), fixing (bug-resolution) or reviewing code (pr-review).
+  Use when the owner asks to test an implemented ticket ("testa a ABC-123"): runs every check, proves each criterion (e2e or API), gives a verdict, fixes the findings the owner picks until green. Do not use when building (feature-development), on a reported bug (bug-resolution), reviewing (pr-review).
 compatibility: "Needs a shell, git, Node and a browser runner; a tracker, a PR host and a design connector are used when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.3.0"
+  eos-version: "0.4.0"
   eos-maturity: "draft"
   eos-origin: "Built from the ticket-tester PRD of 2026-11-07 (plan 019) on the owner's bar 'are we 100 % green on all ACs?'; the demand shows inside feature sessions (e2e in 12 and AC verification in 5 of 23)."
   eos-owner: "owner"
@@ -16,24 +16,24 @@ metadata:
 
 # ticket-tester
 
-Test one ticket's implementation, at fixed commits, against that ticket: build it, run every existing check, prove each acceptance criterion by executing it, exercise its business rules at their edges, trace the project's tests to the criteria, compare the screens with the design, and hand the owner one verdict with a report. A failure becomes a finding with its reproduction; nothing is fixed. The run asks the owner only when an input cannot be defaulted (G-ASK) and at the final sheet (G-REPORT).
+Test one ticket's implementation, at fixed commits, against that ticket: build it, run every existing check, prove each acceptance criterion by executing it, exercise its business rules at their edges, trace the project's tests to the criteria, compare the screens with the design, and hand the owner one verdict with a report. A failure becomes a finding with its reproduction; nothing is fixed unless the owner picks findings at the final sheet, which opens P6 Fix to green. The run asks the owner only when an input cannot be defaulted (G-ASK), at the final sheet (G-REPORT) and at the fix sheet (G-FIX).
 
 Rules are cited by ID and never restated. "Contract §n" is a section of `shared/run-contract.md`; the other `shared/` files and this playbook's `references/` are read only when a step says so.
 
-**Run folder** (`<run>`, contract §1 and §4): the core files and the paths each step names. Evidence IDs are `E-<phase>.<step>`, `E-AC-<n>` for a row and `F<n>` for a finding. Steps append the ones the sheets cite: `E-S0.3` bindings, `E-S0.4` intake, `E-P1.10` traceability, `E-P3.16` the stack and the commit it serves, `E-P3.17` the specs written, `E-P4.20` layout, `E-P5.21` the re-read, `E-P5.22` the verdict, `E-P5.22-counts` findings by severity, `E-P5.23-render` the render check.
+**Run folder** (`<run>`, contract §1 and §4): the core files and the paths each step names. Evidence IDs are `E-<phase>.<step>`, `E-AC-<n>` for a row and `F<n>` for a finding. Steps append the ones the sheets cite: `E-S0.3` bindings, `E-S0.4` intake, `E-P1.10` traceability, `E-P3.16` the stack and the commit it serves, `E-P3.17` the specs written, `E-P4.20` layout, `E-P5.21` the re-read, `E-P5.22` the verdict, `E-P5.22-counts` findings by severity, `E-P5.23-render` the render check, `E-G-FIX` the fix sheet's answer, `E-G-GREEN` the re-test at the fix HEAD.
 
-**Never** (the run is read-only by request):
-- commit, change a tracked file or push; the specs the run writes stay untracked in a detached tree and are copied to `<run>/work/specs/` ([R-SCOPE-01], [R-GIT-01]);
-- fix the implementation, change a test to pass, or skip one in the suite ([R-SCOPE-03], [R-TEST-03]);
+**Never** (the run is read-only by request until G-FIX passes; P6 then changes only the files the fix sheet approves, on its fix branch):
+- before G-FIX, commit or change a tracked file; the specs the run writes stay untracked in a detached tree and are copied to `<run>/work/specs/` ([R-SCOPE-01], [R-GIT-01]); push, at any point, except final-sheet item 4 answered A;
+- fix the implementation outside P6, change a test to pass, or skip one in the suite ([R-SCOPE-03], [R-TEST-03]);
 - write to a deployed environment without that action's own answer, or call production (step 18);
 - comment, transition the ticket, approve, request changes, merge or deploy, except the final sheet's answered items ([R-OUT-01]);
 - kill a process by image name ([R-OPS-01]).
 
-**Done means:** G-DOD passes over DOD-1 to DOD-6 at Finish (step 25), whatever the verdict.
+**Done means:** G-DOD passes over DOD-1 to DOD-7 at Finish (step 31), whatever the verdict.
 
-**Owner supplies:** the ticket, optionally a PR, a branch or a design link; every prerequisite the readiness check (step 12) finds missing, asked once before anything runs; the answers to G-ASK and the final sheet.
+**Owner supplies:** the ticket, optionally a PR, a branch or a design link; every prerequisite the readiness check (step 12) finds missing, asked once before anything runs; the answers to G-ASK, the final sheet and, when it picks findings to fix, the fix sheet.
 
-**Asking.** Every question to the owner (G-ASK, step 16, `X-SAFETY`) goes through `AskUserQuestion` with closed options, each sheet still written for the record; a session without that tool shows the sheet's text form. An answer that picks no option is not a new instruction here: re-probe what the question is about, and still missing, ask the same question again, quoting the answer.
+**Asking.** Every question to the owner (G-ASK, step 16, `X-SAFETY`, G-FIX) goes through `AskUserQuestion` with closed options, each sheet still written for the record; a session without that tool shows the sheet's text form. An answer that picks no option is not a new instruction here: re-probe what the question is about, and still missing, ask the same question again, quoting the answer.
 
 ## S0 Start
 
@@ -86,13 +86,24 @@ Read `references/checks-and-proofs.md` §2 to §4 before step 16, and `shared/ac
 
 21. **Re-read** the ticket and each subject branch. A new commit makes every row proven before it stale (`shared/ac-verify.md` §4); a changed criterion is a fact on the sheet, with "re-test" as a choice.
 22. **Verdict.** Read `references/checks-and-proofs.md` §5 and compute it from the matrix, `evidence/checks.md`, the findings and the `D-n` rows, never by judgment. While a `D-n` row is open it is `provisional`; a partial run adds `(partial: <phases not run>)`.
-23. **Final sheet.** Read `shared/outward.md`, then fill `assets/final-sheet.md` into `sheets/final.md`; read `references/example-final-sheet.md` before the first one of a session. Its Facts carry the report's content (`assets/report.md`, Facts), the requirement sources that disagreed and the reading taken (`references/test-plan.md` §0), and on a re-test each previous finding as fixed, still failing or not re-tested (§7). With a tracker bound, render `ship/ticket-comment.md` as the recommended `0.n` answers would leave it, and run the render check (`E-P5.23-render`). The specs the run wrote go to Next as their own delivery; the run never commits them. Before printing: stop every process the run started, by PID; append `E-G-REPORT-outward`; run the label check (`E-G-REPORT-labels`); write the summary from `shared/final-message.md` to `sheets/message-G-REPORT.md`. Set `status: waiting-human`, `next: 24`, and stop.
-24. **Answers.** First the `0.n` design rows: accepted rows become deviations with the owner's answer; recompute the verdict. The sheet showed the ticket comment rendered with the recommended `0.n` answers; when the actual answers change it, render it again, run the render check, show it and wait for a new yes (`shared/outward.md` §2). Then act on item 1 as `shared/outward.md` §5 says. Item 2 answered A is an `answer` line; the bug-resolution run for that finding starts after Finish, with `evidence/F<n>.md` as its input; every other `FAIL` finding goes to Next.
-    `G-REPORT · human · pass: every D-n row accepted or rejected; every offered item answered; item 1 A, or B after its re-shown body was confirmed, ran with its side_effect line and a matching read-back; a C goes to Next · on fail: an unanswered item waits; an action that did not run is read back and reported · record: the answer lines, E-G-REPORT`
+23. **Final sheet.** Read `shared/outward.md`, then fill `assets/final-sheet.md` into `sheets/final.md`; read `references/example-final-sheet.md` before the first one of a session. Its Facts carry the report's content (`assets/report.md`, Facts), the requirement sources that disagreed and the reading taken (`references/test-plan.md` §0), and on a re-test each previous finding as fixed, still failing or not re-tested (§7). With a tracker bound, render `ship/ticket-comment.md` as the recommended `0.n` answers would leave it, and run the render check (`E-P5.23-render`). The specs the run wrote go to Next as their own delivery; the run never commits them, except those P6 promotes as regression tests. Before printing: stop every process the run started, by PID; append `E-G-REPORT-outward`; run the label check (`E-G-REPORT-labels`); write the summary from `shared/final-message.md` to `sheets/message-G-REPORT.md`. Set `status: waiting-human`, `next: 24`, and stop.
+24. **Answers.** First the `0.n` design rows: accepted rows become deviations with the owner's answer; recompute the verdict. The sheet showed the ticket comment rendered with the recommended `0.n` answers; when the actual answers change it, render it again, run the render check, show it and wait for a new yes (`shared/outward.md` §2). Then act on item 1, and on a sheet after a fix item 4 (push), as `shared/outward.md` §5 says. Item 2 answered A or B opens P6 for the findings it names; C sends every `FAIL` finding to Next. A finding P6 cannot take (`references/fix-to-green.md` §1) goes to Next as a bug-resolution run with `evidence/F<n>.md` as its input.
+    `G-REPORT · human · pass: every D-n row accepted or rejected; every offered item answered; item 1 A, or B after its re-shown body was confirmed, and item 4 A, each ran with its side_effect line and a matching read-back; a C goes to Next · on fail: an unanswered item waits; an action that did not run is read back and reported · record: the answer lines, E-G-REPORT`
+
+## P6 Fix to green (G-FIX, G-GREEN)
+
+Only after item 2 A or B; else Finish. Read `references/fix-to-green.md` before step 25; each step follows its section.
+
+25. **Fix sheet** (§2): per finding the cause, options, callers and risks, the regression test and the files; then the regression guard and `Done when:`. Fill `assets/fix-sheet.md` into `sheets/fix.md`, stop every process the run started, set `status: waiting-human`, `next: 25`, and ask (**Asking**). This sheet is the decision sheet of [R-SCOPE-01]; G-FIX is its gate (§2).
+26. **Fix tree and baseline** (§3): the PR branch, or `<branch>-green` from the anchor; the P2 run at the anchor is the baseline. A second round reuses the tree at its HEAD and skips this step (the reference's **Rounds**: at most two per run).
+27. **Regression test, then the fix** (§4), per finding ([R-TEST-01]): red before the edit, the smallest change, green, one commit.
+28. **Related checks** (§4) after the last finding.
+29. **Review**: read `shared/review-brief.md` and run its loop over the fix diff with the fix sheet's `Done when:` as the acceptance items ([R-REV-01]); a Critical or High fix goes back through steps 27 and 28.
+30. **Re-test to green** (§5), at the HEAD the last review round read: P2 in full, every row re-proved or carried, flag-off, layout, the verdict recomputed. G-GREEN is its gate (§5). Then steps 21 to 24 again for the fix HEAD (§6).
 
 ## Finish
 
-25. Copy every spec the run wrote, with its base and subject outputs, to `work/specs/`, then delete it from each tree, so `shared/workspace.md` §2a step 5 removes the tree. Then read `shared/dod.md` and follow its order. DoD items: DOD-1 every row has a result at the subject commit or `not run` with its reason; DOD-2 the subject commit and the commit the environment served are recorded and equal for every confirmed row; DOD-3 every check of step 14 has a result or `not run`, every failure classified; DOD-4 every finding has steps, expected against actual, evidence and a severity; DOD-5 a front-end surface has its `D-n` rows or P4 `not run` with the reason; DOD-6 no tracked file changed, no commit, nothing left the machine but answered items and answered `X-SAFETY` actions. `report.md` follows `assets/report.md`. The run closes `done` when every DoD item is met, whatever the verdict. The final message opens with the verdict, then criteria confirmed of total, findings by severity and design rows, then the one next step from Next.
+31. Copy every spec the run wrote, with its base and subject outputs, to `work/specs/`, then delete it from each tree, so `shared/workspace.md` §2a step 5 removes the tree; a regression test P6 committed is tracked and never deleted, and a fix tree with unpushed commits stays and is listed in the report with its branch. Then read `shared/dod.md` and follow its order. DoD items: DOD-1 every row has a result at the subject commit (after a fix, the fix HEAD) or `not run` with its reason; DOD-2 the subject commit and the commit the environment served are recorded and equal for every confirmed row; DOD-3 every check of step 14 has a result or `not run`, every failure classified; DOD-4 every finding has steps, expected against actual, evidence and a severity; DOD-5 a front-end surface has its `D-n` rows or P4 `not run` with the reason; DOD-6 before G-FIX no tracked file changed and no commit, after it only approved files on the fix branch, each commit with its `side_effect` line; nothing left the machine but answered items and answered `X-SAFETY` actions; DOD-7 a run that opened P6 has G-GREEN recorded (pass, or the round limit with what is open) and each fixed finding's regression test red at the anchor and green at the fix HEAD, or P6 ended at G-FIX C. `report.md` follows `assets/report.md`. The run closes `done` when every DoD item is met, whatever the verdict. The final message opens with the verdict, then criteria confirmed of total, findings by severity and design rows, then the one next step from Next.
 
 ## Progress line
 
@@ -100,4 +111,4 @@ Contract §6, at the points and once per message as §6 says ([R-PROG-01]).
 
 ## Exits
 
-`shared/exceptions.md`, read when one fires; here: steps 16 (environment down), 18 (a shared-environment write); `X-BUDGET` at `stop_at_min` ([R-DEL-02]); a fix the owner asks for is final-sheet item 2.
+`shared/exceptions.md`, read when one fires; here: steps 16 (environment down), 18 (a shared-environment write); `X-BUDGET` at `stop_at_min` ([R-DEL-02]); a fix the owner asks for is final-sheet item 2, made by P6; `X-REPEAT` at its loop limits (`references/fix-to-green.md` §4, §5).
