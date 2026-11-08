@@ -146,7 +146,7 @@ const ACTIONS = {
   launchPlaybook: (t) => { launchPick('playbook', t.dataset.launchPlaybook); return true; },
   launchGo: () => { launchStart().then(render); return true; },
   // Start work (plan 029): a card fills the box on Work; the same form state, so a redraw loses nothing.
-  startTask: (t) => { startPick(t.dataset.startTask, t.dataset.startCwd); render().then(() => { window.scrollTo(0, 0); $('#start-text')?.focus(); }); },
+  startTask: (t) => { startPick(t.dataset.startTask, t.dataset.startCwd); if (!location.hash.startsWith('#/work')) { location.hash = '#/work'; return; } render().then(() => { window.scrollTo(0, 0); $('#start-text')?.focus(); }); },
   startGo: () => { startGo().then(render); return true; },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
   // Re-read before writing: another tab (the compact panel) may have changed the same set since this one loaded it.

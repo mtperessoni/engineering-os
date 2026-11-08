@@ -53,3 +53,5 @@ Print one line, in the owner's language:
 > **`<playbook>`** for `<subject>`: `<why, in a few words>`.
 
 Then hand over in the same turn with the request as its argument: invoke the skill. If the harness refuses because that skill runs only from its command, read its `SKILL.md` from its installed folder (`~/.claude/skills/<playbook>/`) and follow it; `/start-work` was the owner's command for it. Its go-ahead sheet, gates and limits apply unchanged.
+
+`pr-feedback` has no go-ahead sheet: its request is the owner's yes to fix, push, reply and resolve ([R-OUT-01]). A request to start work is that yes only when the owner's own words ask to handle the comments. With only a key or a URL, as a card's Start sends it, print the line, ask the owner to send `/pr-feedback <PR>`, and stop.

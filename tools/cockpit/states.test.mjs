@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alertsOf } from './alerts.mjs';
-import { conclusionOf, sessionWaits, taskOutcome } from './progress.mjs';
+import { conclusionOf, leftOf, sessionWaits, sharedOutcome, taskOutcome, taskState } from './progress.mjs';
 import { usageOf } from './sources/transcripts.mjs';
-import { LIGHTS, REVIEW, lightOf, orchestrate } from './shared/orchestrate.mjs';
+import { LIGHTS, REVIEW, emptyTab, lightOf, orchestrate } from './shared/orchestrate.mjs';
 import { SECTION_OF, WORK_STATES, taskProblems, taskStage, workState } from './shared/stages.mjs';
 import { LIGHT_WORDS, NEXT_WORDS, WORK_STATE_WORDS } from './shared/vocab.mjs';
 
@@ -230,21 +230,70 @@ test('workState: an open PR hides neither a session that never concluded nor wor
   assert.equal(workState({ stage: 'pr', pr, holder: 'others', next: 'wait_review' }), 'working');
 });
 
-test('taskProblems: a done note after a red check concludes it; a red check after the note stays', T, () => {
-  const red = (minAgo) => ({ id: 'ALR-RED', severity: 'high', title: 'Last check was red', since: iso(minAgo) });
-  const done = { value: 'done', since: iso(30) };
-  assert.deepEqual(taskProblems({ alerts: [red(60)], outcome: done }), []);
-  assert.deepEqual(taskProblems({ alerts: [red(10)], outcome: done }).map((p) => p.id), ['ALR-RED']);
-  assert.deepEqual(taskProblems({ alerts: [red(60)], outcome: { value: 'partial', since: iso(30) } }).map((p) => p.id), ['ALR-RED']);
-  assert.deepEqual(taskProblems({ alerts: [{ id: 'ALR-PROCESS', severity: 'critical', title: 'x', since: iso(60) }], outcome: done }).map((p) => p.id), ['ALR-PROCESS'], 'only a check is answered by a note');
-});
-
 test('ALR-RED: names the command after its setup, dates the check, and says less when the record cut it', T, () => {
   const red = (checks) => alertsOf({ runs: [], now: NOW, sessions: [alertSession({ flags: ['last_check_red'], checks })] }).find((a) => a.id === 'ALR-RED');
   const a = red([{ kind: 'test', cmd: 'cd /c/x; S="C:/y z"; OUT=out && node --test a.test.mjs', exit: 1, ts: iso(40) }]);
   assert.equal(a.title, 'Last check was red: node --test a.test.mjs');
-  assert.equal(a.since, iso(40));
+  assert.equal(a.since, iso(40), 'its own time: alertLifecycle sets it against the note that closed the task');
   assert.equal(red([{ kind: 'test', cmd: 'cd /c/x; S="C:/Users/PERESS~1/AppData…', exit: 1, ts: iso(40) }]).title, 'Last check was red (test)');
   assert.match(red([{ kind: 'test', cmd: 'npm test', exit: 1, ts: iso(50) }, { kind: 'test', cmd: 'npm run later', exit: null, ts: iso(40) }]).title, /npm test$/, 'an unknown exit is not the red one');
   assert.match(red([{ kind: 'test', cmd: 'main', exit: 1, ts: iso(50) }, { kind: 'test', cmd: 'sub', exit: 2, ts: iso(40), by: 'agent:x' }]).title, /main$/, 'the session\'s own check speaks, as the flag does');
+});
+
+test('usageOf: a request\'s metadata that quotes a task notification does not end a peer\'s turn', T, () => {
+  const shape = line({ type: 'api-request-shape', timestamp: iso(9), note: 'a <task-notification> in the prompt' });
+  const u = usageOf([say(90, 'Should I go on with the fix?'), peer(10), shape, say(8, 'I answered that these edits are not mine.')], NOW);
+  assert.match(u.last_text, /Should I go on/);
+  assert.equal(u.ask.kind, 'question');
+  assert.deepEqual(u.peer_reply, { from: 'engineering-os-fb', ts: iso(10) });
+  assert.equal(u.handback_at, iso(90));
+});
+
+// Plan 029, review 1.
+test('workState: work declared left holds against an open PR, a gate too; an open PR with nothing left is working', T, () => {
+  const st = { stage: 'pr', pr: { number: 1, state: 'open' }, holder: 'others', next: 'wait_review' };
+  assert.equal(workState(st, { outcome: { value: 'partial' } }), 'pending');
+  assert.equal(workState(st, { outcome: { value: 'done', left: 'slice 2' } }), 'pending');
+  assert.equal(workState(st, { outcome: { value: 'done' } }), 'working');
+  assert.equal(workState(st, { runs: [{ waiting: { gate: 'G2' } }] }), 'asks');
+});
+
+test('leftOf: only a note that says nothing is left leaves nothing', T, () => {
+  for (const left of ['', 'nothing', 'Nothing left.', 'none', 'nada', 'n/a', '-', 'No work left', 'Nenhum', 'nothing: merged']) assert.equal(leftOf({ left }), null, left);
+  for (const left of ['Nothing pushed yet; slice 2 to do', 'None of slice 2 is built', '-slice 2', 'nada foi testado ainda']) assert.equal(leftOf({ left }), left, left);
+});
+
+test('usageOf: the owner answering a question ends a peer\'s turn', T, () => {
+  const ask = line({ type: 'assistant', timestamp: iso(49), message: { content: [{ type: 'tool_use', id: 'q1', name: 'AskUserQuestion', input: { questions: [] } }], usage: { input_tokens: 1 } } });
+  const answer = line({ type: 'user', timestamp: iso(40), message: { content: [{ type: 'tool_result', tool_use_id: 'q1', content: 'yes' }] } });
+  const u = usageOf([say(90, 'Finished.'), peer(50), ask, answer, say(30, 'Pushed and done.')], NOW);
+  assert.match(u.last_text, /Pushed and done/);
+  assert.equal(u.peer_reply, null);
+  assert.equal(u.handback_at, iso(30));
+});
+
+test('a closed task keeps a session\'s failure and its running job, on Work as on Now', T, () => {
+  assert.equal(stateOf(['problem'], closedNote()), 'problem');
+  assert.equal(stateOf(['process'], closedNote()), 'process');
+  assert.equal(stateOf([], closedNote()), 'done');
+});
+
+test('sharedOutcome: an ad hoc task\'s note speaks once every open session has said its own', T, () => {
+  const note = { value: 'partial', left: 'x' };
+  const ses = (conclusion) => ({ live: true, conclusion });
+  assert.equal(sharedOutcome({ kind: 'adhoc' }, [ses(null)], note), null);
+  assert.equal(sharedOutcome({ kind: 'adhoc' }, [ses({ value: 'done' }), ses(null)], note), null);
+  assert.equal(sharedOutcome({ kind: 'adhoc' }, [ses({ value: 'pending' })], note), note);
+  assert.equal(sharedOutcome({ kind: 'adhoc' }, [{ live: false }], note), note);
+  assert.equal(sharedOutcome({ kind: 'ticket' }, [ses(null)], note), note);
+});
+
+test('an open tab that never ran a turn is no session: it moves no task and lights nothing', T, () => {
+  const tab = { live: true, turns: 0, status: 'idle', status_since: iso(1), started: iso(1), last: iso(1), checks: [], commits: [] };
+  assert.equal(emptyTab(tab), true);
+  assert.equal(emptyTab({ ...tab, status: 'busy' }), false);
+  assert.equal(emptyTab({ ...tab, on_prompt: true }), false);
+  assert.equal(emptyTab({ ...tab, turns: 1 }), false);
+  assert.equal(emptyTab({ ...tab, live: false }), false);
+  assert.equal(taskState({ sessions: [tab], now: NOW }).moved, null);
 });

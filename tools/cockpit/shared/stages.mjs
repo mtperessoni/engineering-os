@@ -46,8 +46,10 @@ function moveOf(stage, pr, lights, outcome) {
     if (outcome?.value === 'partial' && (lights.has('waiting') || lights.has('question') || lights.has('decision'))) return { holder: 'you', next: 'answer' };
     if (pr?.ci === 'red') return { holder: 'you', next: 'fix_ci' };
     if (pr?.review === 'changes_requested') return { holder: 'you', next: 'answer_review' };
-    // Plan 029: a session that stopped with work left is your move on Work as on Now, whatever note closed the task.
+    // Plan 029: a session that failed, stopped with work left or still runs a job reads the same on Work as on Now, whatever note closed the task.
+    if (lights.has('problem')) return { holder: 'you', next: 'fix_problem' };
     if (lights.has('pending')) return { holder: 'you', next: 'finish' };
+    if (lights.has('process')) return { holder: 'others', next: 'wait_process' };
     return { holder: null, next: null };
   }
   if (lights.has('busy')) return { holder: 'agent', next: 'watch' };
@@ -109,13 +111,11 @@ const failed = (st, outcome) => outcome?.value === 'failed' && !mergedSince(st, 
 /** Alerts that say how things stand, not that something is wrong: their facts already show on the task. */
 const NOT_PROBLEMS = new Set(['ALR-CONTEXT', 'ALR-WAITING']);
 
-/** A red check the task's own done note came after: the note is the later word. */
-const answered = (a, outcome) => a.id === 'ALR-RED' && outcome?.value === 'done' && Date.parse(a.since) < Date.parse(outcome.since);
 
 /** What is wrong with a task, in words (plan 029): its alerts (`title`), and a failed outcome that no merge came after.
  *  blocking: critical or high, which makes it the task's state; a minor one only shows. */
 export function taskProblems({ alerts = [], outcome = null, stage = null } = {}) {
-  const list = (Array.isArray(alerts) ? alerts : []).filter((a) => a && !NOT_PROBLEMS.has(a.id) && !answered(a, outcome))
+  const list = (Array.isArray(alerts) ? alerts : []).filter((a) => a && !NOT_PROBLEMS.has(a.id))
     .map((a) => ({ id: a.id, severity: a.severity, text: a.title, since: a.since ?? null, blocking: a.severity === 'critical' || a.severity === 'high' }));
   if (failed(stage, outcome)) list.unshift({ id: 'failed', severity: 'high', text: `It ended failed${outcome.title ? `: ${outcome.title}` : ''}`, since: outcome.since ?? null, blocking: true });
   return list;
@@ -133,8 +133,8 @@ export function workState(st, { outcome = null, runs = [], problems = [] } = {})
   if (YOUR_MOVES.has(st?.next)) return 'asks';
   if (st?.next === 'check') return 'review';
   if (st?.next === 'wait_process') return 'process';
-  if (st?.pr && isLive(st.pr) && st.next !== 'conclude' && st.next !== 'finish') return 'working';
   if ((st?.stage !== 'closed' || outcome?.value === 'partial') && runs.some((r) => r?.waiting)) return 'asks';
+  if (st?.pr && isLive(st.pr) && st.next !== 'conclude' && st.next !== 'finish' && !workLeft(outcome)) return 'working';
   if (st?.next === 'finish' || (workLeft(outcome) && !mergedSince(st, outcome))) return 'pending';
   if (st?.next === 'conclude') return 'unconcluded';
   if (st?.stage === 'merged' || st?.stage === 'closed' || outcome?.value === 'done') return 'done';

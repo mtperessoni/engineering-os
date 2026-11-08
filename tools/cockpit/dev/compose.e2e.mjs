@@ -91,12 +91,18 @@ test('from the page into VS Code: a new session, an answer, and the way back whe
     await page.locator('#start-text').press('Enter');
     await page.waitForFunction(() => document.querySelector('#start-text')?.value === '');
     assert.equal(log.at(-1)[2], '/start-work escrevendo', 'Enter starts too');
+    await page.getByRole('button', { name: /Recent only/ }).click(); // the fixture's clock is not today's
     const start = page.locator('[data-start-task]').first();
-    if (await start.count()) {
-      const key = await start.getAttribute('data-start-task');
-      await start.click();
-      await page.waitForFunction((k) => document.querySelector('#start-text')?.value === k, key);
-    }
+    await start.waitFor();
+    const key = await start.getAttribute('data-start-task');
+    await start.click();
+    await page.waitForFunction((k) => document.querySelector('#start-text')?.value === k, key);
+    await page.goto(`${base}#/p/a`);
+    const onProject = page.locator('[data-start-task]').first();
+    await onProject.waitFor();
+    const other = await onProject.getAttribute('data-start-task');
+    await onProject.click();
+    await page.waitForFunction((k) => location.hash === '#/work' && document.querySelector('#start-text')?.value === k, other);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
   });
 
