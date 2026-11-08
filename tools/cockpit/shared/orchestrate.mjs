@@ -11,10 +11,15 @@
 // Plan 016 §Design (D1 to D7) is the rationale; this file is the single place these rules live.
 import { ms } from './time.mjs';
 
-/** Every light, most urgent first. A row or a group sorts by its position here. */
-export const LIGHTS = ['question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'closed', 'ended'];
-/** The lights that wait for the owner: counted in the header and the tab title. */
-export const NEEDS = new Set(['question', 'decision', 'check', 'report']);
+/** Every light, most urgent first. A row or a group sorts by its position here. `waiting`: stopped on a prompt in its
+ *  tab (the registry's `waiting`, plan 023). */
+export const LIGHTS = ['waiting', 'question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'closed', 'ended'];
+/** The needs to answer: the count of the rail, Now's header and the tab title (plan 023, shared/inbox.mjs). */
+export const ANSWER = new Set(['waiting', 'question', 'decision']);
+/** The needs to review: a turn finished with a result or a report; counted apart (owner, 2026-11-08: not "needs you"). */
+export const REVIEW = new Set(['check', 'report']);
+/** Every need: sorted by the longest wait, announced by a notification. */
+export const NEEDS = new Set([...ANSWER, ...REVIEW]);
 const RANK = new Map(LIGHTS.map((l, i) => [l, i]));
 const DORMANT_HOURS = 12; // the model's LIMITS.dormantHours; the snapshot's `limits` overrides it
 
@@ -39,11 +44,12 @@ export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours
   if (!s?.live) return 'ended';
   if (s.status === 'busy') return 'busy';
   const waitingRun = (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
-  const asks = s.asking?.length || s.ask?.kind === 'question' || s.ask?.kind === 'decision';
+  const asks = s.on_prompt || s.asking?.length || s.ask?.kind === 'question' || s.ask?.kind === 'decision';
   if (s.closed && !asks && !waitingRun) return 'closed';
   const since = ms(s.status_since);
   if (Number.isFinite(since) && now - since > dormantHours * 3600000) return 'dormant';
-  const need = s.ask?.kind === 'question' || (!s.ask && s.asking?.length) ? 'question'
+  const need = s.on_prompt ? 'waiting'
+    : s.ask?.kind === 'question' || (!s.ask && s.asking?.length) ? 'question'
     : s.ask?.kind === 'decision' || waitingRun ? 'decision'
       : hasResult(s, prs) ? 'check'
         : 'report';
@@ -127,12 +133,14 @@ export function orchestrate(snap, opts = {}) {
     hidden.topics = list.length - kept.length;
     list = kept;
   }
-  const counts = Object.fromEntries([...LIGHTS.map((l) => [l, 0]), ['needs', 0], ['live', 0]]);
+  const counts = Object.fromEntries([...LIGHTS.map((l) => [l, 0]), ['needs', 0], ['answer', 0], ['review', 0], ['live', 0]]);
   for (const g of list) {
     g.rows.sort(byUrgency); g.ended.sort(byUrgency);
     for (const r of [...g.rows, ...g.ended]) {
       counts[r.light] += 1;
       if (NEEDS.has(r.light)) counts.needs += 1;
+      if (ANSWER.has(r.light)) counts.answer += 1;
+      if (REVIEW.has(r.light)) counts.review += 1;
       if (r.session.live) counts.live += 1;
     }
   }

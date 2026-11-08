@@ -165,16 +165,35 @@ test('done is done: Now and the rail count only the sessions that wait for you; 
   const idle = (id, name, waits, kind) => ({ ...base, id, name, title: name, status: 'idle', status_since: at, waits,
     ask: { kind, questions: kind === 'report' ? [] : ['Posso seguir?'], options: [], summary: `${name} said` }, asking: [] });
   const snapX = { ...P, sessions: [...P.sessions.filter((x) => !x.live), idle('w-1', 'ASKS-ONE', true, 'question'), idle('d-1', 'DONE-ONE', false, 'report')] };
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set() });
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
   S.nowBy = 'state';
   const now = check('now by state, done is done', await route('#/'));
   const needs = now.slice(now.indexOf('id="needs"'), now.indexOf('Finished since you last looked'));
   assert.match(needs, /ASKS-ONE/, 'the session that asks waits for you');
   assert.doesNotMatch(needs, /DONE-ONE/, 'the one that only reported does not (its fold is closed)');
   assert.match(needs, /1 session finished its turn, nothing asked/);
-  const badge = /title="waiting for you">(\d+)</.exec(String(rail('#/').nav));
-  assert.equal(Number(badge?.[1]), snapX.runs.filter((r) => r.waiting).length + 1);
-  S.nowBy = 'topic'; S.snap = P;
+  // Plan 023: the rail's badge, Now's header and the inbox are one number (a waiting run its open session carries counts once).
+  const { inboxOf } = await import('../../shared/inbox.mjs');
+  const badge = /title="to answer">(\d+)</.exec(String(rail('#/').nav));
+  const answer = inboxOf(snapX, { seen: S.seenMarks }).counts.answer;
+  assert.ok(answer >= 1);
+  assert.equal(Number(badge?.[1]), answer, 'rail = inbox');
+  S.nowBy = 'topic';
+  const header = /<b>(\d+)<\/b> to answer/.exec(check('now by topic, done is done', await route('#/')));
+  assert.equal(Number(header?.[1]), answer, 'Now header = inbox');
+  S.snap = P;
+});
+
+test('plan 023: a session stopped on a prompt in its tab is the first thing to answer, in its own words', T, async () => {
+  const base = P.sessions.find((x) => x.live);
+  const snapX = { ...P, sessions: [...P.sessions.filter((x) => !x.live), { ...base, id: 'p-1', name: 'PROMPT-ONE', title: 'PROMPT-ONE', status: 'idle',
+    status_since: new Date(Date.now() - 60000).toISOString(), waits: true, on_prompt: true, ask: null, asking: [] }] };
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  S.nowBy = 'topic';
+  const now = check('now, a prompt waits', await route('#/'));
+  assert.match(now, /stopped on a prompt/);
+  assert.match(now, /Stopped on a prompt in its tab/);
+  S.snap = P;
 });
 
 test('the project page shows where its work stands; its charts are on its Analytics page', T, async () => {

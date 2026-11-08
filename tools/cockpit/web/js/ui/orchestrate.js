@@ -2,9 +2,9 @@
 // now. Markup only: the decisions are shared/orchestrate.mjs (light, topic, order) and shared/stages.mjs (stage), the
 // words shared/vocab.mjs LIGHT_WORDS.
 import { cut, dur, plural } from '../../../shared/format.mjs';
-import { NEEDS, isResolved } from '../../../shared/orchestrate.mjs';
+import { ANSWER, NEEDS, isResolved } from '../../../shared/orchestrate.mjs';
 import { limitsOf } from '../../../shared/topics.mjs';
-import { LIGHT_WORDS, NEED_COUNT } from '../../../shared/vocab.mjs';
+import { LIGHT_WORDS, NEED_COUNT, REVIEW_COUNT } from '../../../shared/vocab.mjs';
 import { ago, minsSince } from '../clock.js';
 import { projName, sesName, sessionAsks, sessionRun, sessionSays, subjectTitle } from '../derive.js';
 import { html } from '../html.js';
@@ -75,7 +75,7 @@ export function topicTitle(g) {
 /** A topic: its kind, title, project, how many of its sessions need you, its task's stage and whose move it is, a pin;
  *  then its live sessions, and on request those that ended today. */
 export function topicGroup(g, { compact = false } = {}) {
-  const needs = g.rows.filter((r) => NEEDS.has(r.light)).length;
+  const needs = g.rows.filter((r) => ANSWER.has(r.light)).length; // plan 023: what to answer; a finished turn is to review
   const title = topicTitle(g);
   const endedKey = `oended-${g.key}`;
   return html`<section class="ogroup ${g.light}${g.pinned ? ' pinned' : ''}" data-topic="${g.key}">
@@ -83,7 +83,7 @@ export function topicGroup(g, { compact = false } = {}) {
       ${kindChip(g.kind ?? 'ticket')}
       <h3 class="ogroup-title">${g.subject ? link(href.ticket(g.project, g.subject), title) : title}</h3>
       ${compact ? '' : html`<span class="count">${projName(g.project)}</span>`}
-      ${needs ? html`<span class="pill wait">${plural(needs, 'needs you', 'need you')}</span>` : ''}
+      ${needs ? html`<span class="pill wait">${needs} to answer</span>` : ''}
       <span class="ogroup-stage">${stageStepper(g.stage, { mini: true })}${holderPill(g.stage)}</span>
       <button class="chip opin" data-pin="${g.key}" aria-pressed="${g.pinned}" title="${g.pinned ? 'Unpin this topic' : 'Pin this topic to the top'}">${
         g.pinned ? '★' : '☆'}</button>
@@ -114,10 +114,13 @@ export function topicBoard(o, { compact = false } = {}) {
   </div>`;
 }
 
-/** The header line: how many sessions need you, by kind, and how many work, sleep or ended today. */
-export function orchSummary(c) {
-  const kinds = Object.keys(NEED_COUNT).filter((l) => c[l]).map((l) => plural(c[l], ...NEED_COUNT[l])).join(', ');
-  return html`<span><b>${c.needs}</b> need you${kinds ? html` <span class="muted">(${kinds})</span>` : ''}</span>
+/** The header line (plan 023): what there is to answer and to review, by kind, from the inbox (shared/inbox.mjs), then
+ *  how many sessions work, sleep or ended. box: inboxOf(); its orchestration's counts give the kinds. */
+export function orchSummary(box) {
+  const c = { ...box.orch.counts, gate: box.answer.filter((i) => i.kind === 'gate').length };
+  const by = (words) => Object.keys(words).filter((l) => c[l]).map((l) => plural(c[l], ...words[l])).join(', ');
+  const part = (n, label, kinds) => html`<span><b>${n}</b> ${label}${kinds ? html` <span class="muted">(${kinds})</span>` : ''}</span>`;
+  return html`${part(box.counts.answer, 'to answer', by(NEED_COUNT))}${box.counts.review ? part(box.counts.review, 'to review', by(REVIEW_COUNT)) : ''}
     <span><b>${c.busy}</b> working</span>${c.seen ? html`<span><b>${c.seen}</b> seen</span>` : ''}${c.dormant
       ? html`<span><b>${c.dormant}</b> asleep</span>` : ''}${c.closed ? html`<span><b>${c.closed}</b> closed</span>` : ''}<span><b>${
       c.ended}</b> ended ${endedWhen()}</span>`;

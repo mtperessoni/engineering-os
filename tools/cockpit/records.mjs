@@ -66,6 +66,7 @@ export function sessionRecord(d, extra) {
     live: Boolean(extra.live),
     status: extra.status ?? 'ended',
     status_since: extra.status_since ?? null,
+    on_prompt: Boolean(extra.live && extra.on_prompt), // plan 023: the registry says it stopped on a prompt in its tab
     source: extra.source ?? d.source ?? null,
     file: extra.file ?? null,
     project: str(d.project) ?? str(extra.project) ?? '_unregistered',

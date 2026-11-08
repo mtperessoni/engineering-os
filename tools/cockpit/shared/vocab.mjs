@@ -90,6 +90,7 @@ export const PR_WORDS = table({
 // --- orchestration (plan 016, shared/orchestrate.mjs) ------------------------------------------------------------------
 /** What a session needs now (orchestrate.mjs LIGHTS): [css class, icon, short label, what it means]. */
 export const LIGHT_WORDS = table({
+  waiting: ['wait', '!', 'stopped on a prompt', 'It stopped on a prompt in its tab (a permission or a question) and waits for you there.'],
   question: ['wait', '?', 'asks you', 'It asked you a question and waits for the answer.'],
   decision: ['wait', '⚑', 'wants your decision', 'It wants your decision, or its run waits at a gate.'],
   check: ['wait', '◎', 'check the result', "It finished its turn with a result: a PR it opened, or its task's PR is green or approved."],
@@ -100,8 +101,11 @@ export const LIGHT_WORDS = table({
   closed: ['', '✔', 'closed', 'Its closing note says the work ended, and you have not written to it since.'],
   ended: ['', '■', 'ended', 'It ended today.'],
 });
-/** The needs counted in Now's header: [one, many]. */
+/** What there is to answer, by kind, in Now's header (plan 023, shared/inbox.mjs): [one, many]. `gate`: a run waiting at a
+ *  gate that no open session carries. */
 export const NEED_COUNT = table({
+  waiting: ['stopped on a prompt', 'stopped on a prompt'], gate: ['run at a gate', 'runs at a gate'],
   question: ['question', 'questions'], decision: ['decision', 'decisions'],
-  check: ['result to check', 'results to check'], report: ['finished turn', 'finished turns'],
 });
+/** What there is to review, by kind, in Now's header: [one, many]. */
+export const REVIEW_COUNT = table({ check: ['result to check', 'results to check'], report: ['finished turn', 'finished turns'] });

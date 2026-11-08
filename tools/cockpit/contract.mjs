@@ -211,6 +211,7 @@
  * @property {string|null} owner_last open sessions: when the owner last wrote to it (plan 018 D2)
  * @property {{result: 'ok'|'fail'|'abandoned', ts: string, title: string|null}|null} closed open sessions: the closing note that closed it, the owner silent since (progress.mjs closingOf, plan 018 D1)
  * @property {boolean} waits open sessions: it waits for the owner now: it asks, a run of it waits at a gate, or its task stopped partly done; a plain report does not (progress.mjs sessionWaits)
+ * @property {boolean} on_prompt open sessions: the registry says `waiting`, stopped on a prompt in its tab (a permission or a question; plan 023)
  * @property {number} peak_context
  * @property {number} context_window
  * @property {number} turns

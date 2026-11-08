@@ -3,7 +3,7 @@ import { newlyNeeding, orchestrate, seenKey } from '../../shared/orchestrate.mjs
 import { LIGHT_WORDS } from '../../shared/vocab.mjs';
 import { sessionAudit, taskTokens } from './api.js';
 import { ago } from './clock.js';
-import { sesName, sessionAsks, subjectTitle } from './derive.js';
+import { nowInbox, sesName, sessionAsks, subjectTitle } from './derive.js';
 import { html } from './html.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { href } from './ui/parts.js';
@@ -80,7 +80,7 @@ function showNeeds() {
   const live = new Set(S.snap.sessions.filter((x) => x.live).map(seenKey));
   const kept = [...S.seenMarks].filter((k) => live.has(k));
   if (kept.length !== S.seenMarks.size) { S.seenMarks = new Set(kept); saveSet('cockpit.seenMarks', S.seenMarks); }
-  const n = orchestrate(S.snap, { seen: S.seenMarks }).counts.needs;
+  const n = nowInbox().counts.answer; // plan 023: the rail's badge and Now's header, the same number
   document.title = n ? `(${n}) ${TITLE}` : TITLE;
   const icon = $('link[rel="icon"]');
   if (icon) icon.href = n ? badgeIcon(n) : ICON;
