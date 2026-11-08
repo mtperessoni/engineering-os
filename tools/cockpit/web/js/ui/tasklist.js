@@ -39,7 +39,7 @@ export function saysOf(row) {
     return on ? `${sesName(on)}: ${sessionAsks(on, 160)}` : nextText(row.stage);
   }
   if (state === 'unconcluded') {
-    const idle = ss.find((x) => x.live && sessionState(x) !== 'busy' && !x.closed);
+    const idle = ss.find((x) => x.live && sessionState(x) !== 'busy' && !x.closed && sessionAsks(x, 160));
     return idle ? `${sesName(idle)}: ${sessionAsks(idle, 160)}` : `It never said whether it finished. ${rowSays(row)}`;
   }
   if (state === 'asks') {
@@ -55,7 +55,7 @@ export function saysOf(row) {
     if (row.stage?.stage === 'closed' && pr) return `Marked closed, but PR #${pr.number} is still open.`;
     return row.stage?.holder === 'agent' ? rowSays(row) : nextText(row.stage) || rowSays(row);
   }
-  const left = row.outcome?.left ?? row.notes.at(-1)?.left;
+  const left = row.outcome?.left ?? ss.find((x) => x.conclusion?.left)?.conclusion.left;
   return left && state !== 'done' ? `Left: ${left}` : rowSays(row);
 }
 
@@ -94,13 +94,14 @@ export function listControls(withProject = true) {
 }
 
 /** The rows the filters keep. "Recent only" (owner, 2026-11-08) keeps what really moved within recentHours, whatever its
- *  state; ad hoc work and history show on request, unless they are in progress. */
+ *  state, so its window and not the column decides what is history; ad hoc work and history show on request, unless they
+ *  are in progress. */
 export function wantedRows(rows) {
   const q = S.q.toLowerCase();
   const inProgress = (r) => SECTION_OF[r.work_state] === 'active';
   const from = S.recent ? Date.now() - limitsOf(S.snap).recentHours * 3600000 : null;
   return rows.filter((r) => !r.alias_of
     && (from == null || (ms(movedOf(r)) || 0) >= from)
-    && (!q || subjectTitle(r).toLowerCase().includes(q) || r.subject.toLowerCase().includes(q))
-    && (inProgress(r) || ((S.adhoc || S.details || r.kind !== 'adhoc') && (S.older || laneOfRow(r) !== 'older'))));
+    && (!q || subjectTitle(r).toLowerCase().includes(q) || [r.subject, ...(r.aliases ?? [])].some((x) => x.toLowerCase().includes(q)))
+    && (inProgress(r) || ((S.adhoc || S.details || r.kind !== 'adhoc') && (S.older || from != null || laneOfRow(r) !== 'older'))));
 }
