@@ -54,7 +54,16 @@ const errorShare = (s) => (allCalls(s) ? toolErrors(s) / allCalls(s) : 0);
 const noWork = (s) => !s.turns && !s.tokens_total;
 /** A session's tokens by local day and model, from its messages; without them (transcript gone, or started before the
  *  token days), all on the day it started and under its first model (`model: null`). */
-const usageRows = (s) => (s.usage_by_day?.length ? s.usage_by_day : s.tokens_by ? [{ day: null, model: null, new: s.tokens_new, reread: s.tokens_by.cache_read }] : []);
+const usageRows = (s) => (s.usage_by_day?.length ? s.usage_by_day : s.tokens_by ? [{ day: null, model: null, new: s.tokens_new, reread: s.tokens_by.cache_read, usd: null }] : []);
+/** A sum of costs: null when none is known, since no price is not a price of zero. */
+const knownSum = (xs, f) => (xs.some((x) => f(x) != null) ? sum(xs, f) : null);
+/** A session's estimated cost in dollars, from its messages (prices.mjs); null when none of them has a price. */
+export const costOf = (s) => knownSum(s.usage_by_day ?? [], (u) => u.usd);
+/** Its cost is missing or partial: no messages to price, or a model with no price. Counted and said, never guessed. A
+ *  session with no work cost nothing, so it is missing nothing. */
+export const noCost = (s) => !noWork(s) && (!s.usage_by_day?.length || s.usage_by_day.some((u) => u.usd == null));
+/** The cost of several sessions, or of a period. */
+export const costOfAll = (xs, f = costOf) => knownSum(xs, f);
 const hasFriction = (s) => (toolErrors(s) >= ANALYTICS.frictionErrorsMin && errorShare(s) >= ANALYTICS.frictionErrorShare) || s.denials >= ANALYTICS.frictionDenials || s.interrupts >= ANALYTICS.frictionInterrupts;
 
 /** Why a session cost what it did: the reasons its own record supports, each with its evidence. Empty for a plain one. */
@@ -103,7 +112,7 @@ function sessionRow(s, groupOf) {
   return {
     id: s.id, name: s.name, title: s.title, project: s.project, subject: s.subject, group: groupOf(s), model: s.models[0] ?? 'unknown',
     started: s.started, live: s.live, split: Boolean(by),
-    tokens_new: s.tokens_new, tokens_total: s.tokens_total, reread: by ? by.cache_read : null, out: by ? by.out : null,
+    tokens_new: s.tokens_new, tokens_total: s.tokens_total, reread: by ? by.cache_read : null, out: by ? by.out : null, cost_usd: costOf(s),
     agents_share: s.tokens_total ? s.tokens_agents / s.tokens_total : 0, active_min: s.active_min,
     turns: s.turns, tool_calls: s.tool_calls, owner_turns: s.owner_turns, commits: s.commits.length, edits: s.edits,
     peak_share: s.context_window ? s.peak_context / s.context_window : 0, compactions: s.compactions, red_checks: redChecks(s), tool_errors: toolErrors(s), friction: hasFriction(s),
@@ -136,7 +145,7 @@ function breakdown(rows, keyOf) {
     const split = xs.filter((x) => x.split && !x.live);
     const fresh = sum(xs.filter((x) => x.split), (x) => x.tokens_new);
     const active = sum(xs, (x) => x.active_min);
-    return { key, n: xs.length, tokens_new: fresh, tokens_total: sum(xs, (x) => x.tokens_total), median: stats(split.map((x) => x.tokens_new)).median, active_min: active, per_hour: active ? (fresh * 60) / active : null };
+    return { key, n: xs.length, tokens_new: fresh, cost_usd: costOfAll(xs, (x) => x.cost_usd), tokens_total: sum(xs, (x) => x.tokens_total), median: stats(split.map((x) => x.tokens_new)).median, active_min: active, per_hour: active ? (fresh * 60) / active : null };
   }).sort((a, b) => b.tokens_new - a.tokens_new);
 }
 
@@ -148,15 +157,16 @@ function byModel(rows, sessionOf) {
     const per = new Map();
     for (const u of usageRows(sessionOf.get(r.id))) {
       const key = u.model ?? r.model;
-      const x = per.get(key) ?? per.set(key, { new: 0, reread: 0 }).get(key);
+      const x = per.get(key) ?? per.set(key, { new: 0, reread: 0, usd: null }).get(key);
       x.new += u.new; x.reread += u.reread;
+      if (u.usd != null) x.usd = (x.usd ?? 0) + u.usd;
     }
     // No split at all: what was recorded still shows, under its first model.
     if (!per.size) per.set(r.model, { new: 0, reread: r.tokens_total, unsplit: true });
     for (const [key, x] of per) (m.get(key) ?? m.set(key, []).get(key)).push({ ...x, counts: r.split && !r.live });
   }
   return [...m].map(([key, xs]) => ({
-    key, n: xs.length, tokens_new: sum(xs, (x) => x.new), tokens_total: sum(xs, (x) => x.new + x.reread),
+    key, n: xs.length, tokens_new: sum(xs, (x) => x.new), cost_usd: costOfAll(xs, (x) => x.usd), tokens_total: sum(xs, (x) => x.new + x.reread),
     median: stats(xs.filter((x) => x.counts).map((x) => x.new)).median, active_min: null, per_hour: null,
   })).sort((a, b) => b.tokens_new - a.tokens_new);
 }
@@ -175,7 +185,7 @@ function periodKpis(rows, tasks) {
   const finished = tasks.filter((t) => FINISHED.has(t.outcome) && t.split);
   return {
     sessions: rows.length, tasks: tasks.length, tasks_finished: tasks.filter((t) => FINISHED.has(t.outcome)).length,
-    tokens_new: stats(done.map((r) => r.tokens_new)), tokens_new_total: fresh, tokens_total: total,
+    tokens_new: stats(done.map((r) => r.tokens_new)), tokens_new_total: fresh, tokens_total: total, cost_usd: costOfAll(rows, (r) => r.cost_usd),
     active_min: stats(rows.filter((r) => !r.live).map((r) => r.active_min)), active_total: active,
     per_hour: active ? (fresh * 60) / active : null,
     reread_share: fresh + reread ? reread / (fresh + reread) : null,
@@ -211,6 +221,8 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
   const snap = project ? { ...whole, sessions: whole.sessions.filter(mine), subjects: whole.subjects.filter(mine), runs: whole.runs.filter(mine) } : whole;
   const from = startOfDay(now) - (days - 1) * DAY;
   const prevFrom = from - days * DAY;
+  // The range holds a day under way, so the previous period stops at the same hour of its last day: equal time on each side.
+  const prevTo = now - days * DAY;
   const subjects = new Map(snap.subjects.map((r) => [`${r.project}/${r.subject}`, r]));
   const runsById = new Map(snap.runs.map((r) => [r.id, r]));
   const subjectOfSession = (s) => (s.subject ? subjects.get(`${s.project}/${s.subject}`) ?? { project: s.project, subject: s.subject, kind: subjectKind(s.subject), playbook: null } : null);
@@ -221,7 +233,7 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
   const all = snap.sessions.filter((s) => inRange(s, from, end));
   const real = all.filter((s) => !s.eval && !noWork(s));
   const rows = real.map((s) => sessionRow(s, groupOf));
-  const prevRows = snap.sessions.filter((s) => !s.eval && !noWork(s) && inRange(s, prevFrom, from)).map((s) => sessionRow(s, groupOf));
+  const prevRows = snap.sessions.filter((s) => !s.eval && !noWork(s) && inRange(s, prevFrom, prevTo)).map((s) => sessionRow(s, groupOf));
   const sessionGroups = compare(rows.filter((r) => !r.live), (r) => r.tokens_new);
   rows.sort((a, b) => (b.tokens_new ?? -1) - (a.tokens_new ?? -1) || b.tokens_total - a.tokens_total);
 
@@ -275,7 +287,7 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
   }
   const active = (t, a, b) => t._starts.some((x) => x >= a && x < b);
   const tasks = taskRows.filter((t) => active(t, from, end));
-  const prevTasks = taskRows.filter((t) => active(t, prevFrom, from));
+  const prevTasks = taskRows.filter((t) => active(t, prevFrom, prevTo));
   const taskGroups = compare(tasks.filter((t) => FINISHED.has(t.outcome)), (t) => t.tokens_new);
   tasks.sort((a, b) => (b.tokens_new ?? -1) - (a.tokens_new ?? -1) || b.tokens_total - a.tokens_total);
   for (const t of [...tasks, ...prevTasks]) delete t._starts;
@@ -310,7 +322,7 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
 
   return {
     project, days, from: new Date(from).toISOString(), generated: new Date(now).toISOString(), limits: ANALYTICS,
-    coverage: { sessions: all.length, eval: all.filter((s) => s.eval).length, empty: all.filter((s) => !s.eval && noWork(s)).length, live: rows.filter((r) => r.live).length, no_split: rows.filter((r) => !r.split).length, adhoc: real.filter((s) => s.subject && subjectKind(s.subject) === 'adhoc').length, unfiled: real.filter((s) => !s.subject).length },
+    coverage: { sessions: all.length, eval: all.filter((s) => s.eval).length, empty: all.filter((s) => !s.eval && noWork(s)).length, no_cost: real.filter(noCost).length, live: rows.filter((r) => r.live).length, no_split: rows.filter((r) => !r.split).length, adhoc: real.filter((s) => s.subject && subjectKind(s.subject) === 'adhoc').length, unfiled: real.filter((s) => !s.subject).length },
     kpis: { current: periodKpis(rows, tasks), previous: periodKpis(prevRows, prevTasks) },
     groups: { sessions: sessionGroups, tasks: taskGroups },
     by: { project: breakdown(rows, (r) => r.project), group: breakdown(rows, (r) => r.group), model: byModel(rows, new Map(real.map((s) => [s.id, s]))) },

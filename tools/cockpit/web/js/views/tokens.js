@@ -1,5 +1,5 @@
 // Tokens: new work against context re-read, per day, project, kind and session.
-import { dur, pct, tok } from '../../../shared/format.mjs';
+import { dur, pct, tok, usd } from '../../../shared/format.mjs';
 import { dayOf, lastDays } from '../../../shared/time.mjs';
 import { KIND } from '../../../shared/vocab.mjs';
 import { analytics } from '../api.js';
@@ -40,11 +40,11 @@ export async function viewTokens() {
   return html`
     <div class="page-head"><div><h1>Tokens</h1><div class="sub">Real numbers from the API's usage on every message, counted once per message. New work (input, output, context written to cache) is shown apart from the context re-read from cache on each turn.</div></div><div class="actions filters">${chip(1, 'Today')}${chip(7, '7 days')}${chip(14, '14 days')}</div></div>
     ${insightsTabs('tokens')}
-    <div class="grid g-kpi">${kpi('New work', tok(fresh), `${tok(out)} of it written by the model`)}${kpi('Context re-read', tok(reads), `${pct(reads,
+    <div class="grid g-kpi">${kpi('Estimated cost', usd(a.kpis.current.cost_usd), `at list price, not a bill${a.coverage.no_cost ? ` · ${a.coverage.no_cost} of ${a.sessions.length} sessions without a full cost` : ''}`)}${kpi('New work', tok(fresh), `${tok(out)} of it written by the model`)}${kpi('Context re-read', tok(reads), `${pct(reads,
       fresh + reads)} % of all tokens`)}${kpi('By subagents', `${pct(agentsT, total)} %`, `${tok(agentsT)} of ${tok(total)} recorded`)}${
         kpi('New work per active hour', tok(active ? (fresh * 60) / active : 0), `${dur(active)} of session time, parallel ones each counting`)}</div>
     ${card('What each kind of token means', html`<div class="tokgrid mt-0">${TOKEN_KINDS.map(([, l,
-      c, help]) => html`<div><div class="tk-h"><i style="background:${c}"></i><b>${l}</b></div><div class="tk-d">${help}</div></div>`)}</div><p class="say muted m-0 mt-12">New work = output + context written to cache + new input. The numbers are the API's own usage, counted once per message.</p>`)}
+      c, help]) => html`<div><div class="tk-h"><i style="background:${c}"></i><b>${l}</b></div><div class="tk-d">${help}</div></div>`)}</div><p class="say muted m-0 mt-12">New work = output + context written to cache + new input. The numbers are the API's own usage, counted once per message. The cost prices every kind of token, re-reads included, by each message's model; a session on a subscription is not billed this way.</p>`)}
     ${withSplit.length < ses.length ? html`<div class="notice">${
       ses.length - withSplit.length} of ${ses.length} sessions in this range have no split (their transcript is gone and the digest predates gap G1); they count only in "recorded".</div>` : ''}
     ${card('New work per day, by project', stackedBars(rows, series), { hint: `each message on the day it ran${a.earlier_new ? `, ${tok(a.earlier_new)} of it from sessions started before the range` : ''}` })}

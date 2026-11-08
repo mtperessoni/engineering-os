@@ -91,7 +91,7 @@ test('session audit and task tokens: from the transcript on request; a session w
 test('review 1: an unreadable transcript is a 404 and a request that throws is a 500; the server keeps answering', T, async () => {
   const pd = path.join(root, 'bad-projects');
   fs.mkdirSync(path.join(pd, 'C--x', 'sid-dir.jsonl'), { recursive: true }); // a folder where a transcript should be
-  const snapOf = { generated: 'g', limits: {}, projects: [], alerts: [], kpis: {}, tokensByDay: [], skipped: [], runs: [],
+  const snapOf = { generated: 'g', limits: {}, projects: [], alerts: [], kpis: {}, skipped: [], runs: [],
     sessions: [{ id: 'sid-dir', checks: [], tool_errors: {}, skills: [], context_window: 1 }],
     subjects: [{ project: 'a', subject: 'BROKEN', sessions: [], runs: [], aliases: 5 }] }; // a store value of the wrong shape
   const bad = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, model: { projectsDir: pd }, build: () => snapOf });
@@ -194,7 +194,7 @@ test('a symlink in a run folder is never listed nor served', T, async (t) => {
 
 test('a failing snapshot says so: 503 with the reason before the first one, the reason in health and the snapshot after', T, async () => {
   let fail = true;
-  const good = { generated: 'g', limits: {}, projects: [], subjects: [], sessions: [], runs: [], alerts: [], kpis: {}, tokensByDay: [], skipped: [] };
+  const good = { generated: 'g', limits: {}, projects: [], subjects: [], sessions: [], runs: [], alerts: [], kpis: {}, skipped: [] };
   const bad = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, build: () => { if (fail) throw new Error('BOOM-REASON'); return good; } });
   const p = await bad.start();
   const ask = (pth) => new Promise((resolve) => http.get({ host: '127.0.0.1', port: p, path: pth, headers: { Host: `127.0.0.1:${p}` } }, (res) => { let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b })); }));
@@ -337,7 +337,7 @@ test('message: a session\'s last message, whole, read from its transcript on req
 // The fake build puts the registry files' text in the snapshot, so a changed file changes the version.
 const registryBuild = (o) => {
   const reg = fs.readdirSync(o.sessionsDir).sort().map((f) => fs.readFileSync(path.join(o.sessionsDir, f), 'utf8'));
-  return { generated: 'g', limits: {}, projects: [], subjects: [], sessions: [], runs: [], alerts: [], kpis: {}, tokensByDay: [], skipped: [], reg };
+  return { generated: 'g', limits: {}, projects: [], subjects: [], sessions: [], runs: [], alerts: [], kpis: {}, skipped: [], reg };
 };
 // The versions an events stream announces, and a wait for one not seen before.
 function versionsOf(p) {

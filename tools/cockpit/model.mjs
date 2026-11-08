@@ -12,7 +12,7 @@ import { alertsOf } from './alerts.mjs';
 import { LIMITS } from './limits.mjs';
 import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, runInUse, sessionMilestones, sessionStory, sessionWaits, sharedOutcome, taskMilestones, taskState } from './progress.mjs';
 import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
-import { dayOf, ms } from './shared/time.mjs';
+import { ms } from './shared/time.mjs';
 import { CLOSED } from './shared/vocab.mjs';
 import { phasesOf, planTitles } from './sources/core.mjs';
 import { cached, createCache, filesIn, fresh, isoOf, num, str } from './sources/read.mjs';
@@ -349,31 +349,12 @@ export function buildSnapshot(opts) {
       id, name: meta.name, repos: meta.repos, registered: projects.some((p) => p.id === id), subjects: subs.length,
       live: ss.filter((s) => s.live).length, busy: ss.filter((s) => s.status === 'busy').length,
       waiting: runs.filter((r) => r.project === id && r.waiting).length,
-      tokens: ss.reduce((n, s) => n + s.tokens_total, 0), alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),
+      tokens: ss.reduce((n, s) => n + (s.eval ? 0 : s.tokens_total), 0), alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),
       last: subs.map((s) => s.last).filter(Boolean).sort().at(-1) ?? null,
     };
   });
 
-  // Tokens per day and project, main session against agents.
-  const since = now - LIMITS.tokenDays * 86400000;
-  const days = new Map();
-  for (const s of sessions) {
-    const t = ms(s.started);
-    if (!Number.isFinite(t) || t < since) continue;
-    const k = `${dayOf(t)}|${s.project}`;
-    const row = days.get(k) ?? { day: dayOf(t), project: s.project, main: 0, agents: 0, sessions: 0, active_min: 0 };
-    row.main += s.tokens; row.agents += s.tokens_agents; row.sessions++; row.active_min += s.active_min;
-    days.set(k, row);
-  }
-  const today = dayOf(now);
-  // Sessions started today: a session that spans days would bring all its tokens and minutes into today.
-  const todays = sessions.filter((s) => dayOf(s.started) === today);
   const kpis = {
-    sessions_today: todays.length,
-    active_min_today: todays.reduce((n, s) => n + s.active_min, 0),
-    tokens_today: todays.reduce((n, s) => n + s.tokens_total, 0),
-    tokens_agents_today: todays.reduce((n, s) => n + s.tokens_agents, 0),
-    commits_today: todays.reduce((n, s) => n + s.commits.filter((c) => dayOf(c.ts) === today).length, 0),
     live_busy: sessions.filter((s) => s.status === 'busy').length,
     live_idle: sessions.filter((s) => s.live && s.status === 'idle' && s.turns !== 0).length,
     runs_waiting: runs.filter((r) => r.waiting).length,
@@ -395,7 +376,6 @@ export function buildSnapshot(opts) {
     alerts_quality: life.quality,
     alerts_resolved: life.resolved,
     kpis,
-    tokensByDay: [...days.values()].sort((a, b) => a.day.localeCompare(b.day) || a.project.localeCompare(b.project)),
     skipped,
   };
 }

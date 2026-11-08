@@ -6,6 +6,7 @@
 // Pure but for playbookWeights and the default sizeOf, which read files; writes nothing.
 import fs from 'node:fs';
 import path from 'node:path';
+import { IDLE_CAP_MIN } from '../scan/usecases.mjs';
 import { stats } from './analytics.mjs';
 import { ms } from './shared/time.mjs';
 import { CLOSED } from './shared/vocab.mjs';
@@ -14,7 +15,7 @@ import { recordsOnly } from './transcript.mjs';
 export const PLAYBOOK_LIMITS = {
   charsPerToken: 4,
   imageTokens: 1500, // what a screenshot costs, about: a model is not billed for its base64 length
-  activeGapMin: 5, // a gap between two messages counts as active up to this long; longer is a wait
+  activeGapMin: IDLE_CAP_MIN, // a gap between two messages counts as active up to this long, as in a session; longer is a wait
   topFiles: 10,
 };
 const CLASSES = ['work', 'references', 'contract', 'skill', 'records'];

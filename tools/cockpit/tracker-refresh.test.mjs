@@ -93,7 +93,7 @@ test('the answer counts tasks and never carries them', T, () => {
 
 test('GET /api/tracker answers from files and starts the reader; the POST takes the write gate', T, async () => {
   const f = fake();
-  const snap = { generated: 'g', limits: {}, projects: [], alerts: [], kpis: {}, tokensByDay: [], skipped: [], runs: [], sessions: [], subjects: [], sources: [jira({ synced: null, state: 'not_connected', error: 'not read yet', tasks: [] })] };
+  const snap = { generated: 'g', limits: {}, projects: [], alerts: [], kpis: {}, skipped: [], runs: [], sessions: [], subjects: [], sources: [jira({ synced: null, state: 'not_connected', error: 'not read yet', tasks: [] })] };
   const app = createServer({ vault: path.join(os.tmpdir(), 'no-vault'), port: 0, everyMs: 60000, build: () => snap, tracker: createTrackerRefresh({ spawner: f.spawner }) });
   const port = await app.start();
   const ask = (p, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {

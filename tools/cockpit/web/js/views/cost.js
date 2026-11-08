@@ -1,6 +1,6 @@
 // A ticket's cost and effort (plan 010, PRD CKP-ANA-13): everything that ran and what it cost to get the ticket done,
 // over its whole life with its branch aliases. #/c/<project>/<subject>; the ticket page and this one share two tabs.
-import { cut, dur, plural, tok } from '../../../shared/format.mjs';
+import { cut, dur, plural, tok, usd } from '../../../shared/format.mjs';
 import { taskCost } from '../api.js';
 import { stackedBars } from '../charts/bars.js';
 import { clock } from '../clock.js';
@@ -30,6 +30,7 @@ export async function viewCost(project, subject) {
     ${ticketTabs(c.project, c.subject, 'cost')}`;
   if (!t.sessions) return html`${head}${empty('No work session recorded for this ticket yet.')}`;
   const kpis = html`<div class="grid g-kpi">
+      ${kpi('Estimated cost', usd(t.cost_usd), `at list price, not a bill${t.cost_missing ? ` · ${plural(t.cost_missing, 'session')} without a full cost` : ''}`)}
       ${kpi('New tokens', t.tokens_new == null ? '—' : tok(t.tokens_new), t.tokens_new == null ? 'a session has no token split' : ratio)}
       ${kpi('All tokens recorded', tok(t.tokens_total), `${t.reread == null ? 'some sessions have no token split' : `${tok(t.reread)} of it context re-read`} · ${Math.round((100 * t.agents_tokens) / Math.max(1, t.tokens_total))} % by subagents`)}
       ${kpi('Agent time', dur(t.active_min), `${plural(t.sessions, 'session')}${t.live ? ` · ${t.live} open now` : ''}${t.eval_left_out ? ` · ${plural(t.eval_left_out, 'eval session')} left out` : ''}`)}

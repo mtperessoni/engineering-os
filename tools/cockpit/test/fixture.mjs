@@ -27,7 +27,7 @@ export function digest(o) {
     v: 2, session: o.session, source: 'hook', digested: iso(1), project: o.project ?? 'a', subject: o.subject, subject_from: o.subject_from ?? 'ticket', repo: 'fe',
     summary: { subject: o.subject },
     started: o.started ?? iso(120), ended: o.ended ?? iso(90), active_min: 25, tokens: o.tokens ?? 1000, tokens_agents: o.tokens_agents ?? 500,
-    turns: 10, tool_calls: 20, peak_context: 50000, models: ['claude-opus-5-5'], cwd: 'C:\\work\\fe', branches: ['fix/x'], eval: false, owner_turns: 3,
+    turns: 10, tool_calls: 20, peak_context: 50000, models: ['claude-opus-5-5'], cwd: 'C:\\work\\fe', branches: ['fix/x'], eval: o.eval ?? false, owner_turns: 3,
     skills: [],
     agents: o.agents ?? [{ type: 'general-purpose', desc: 'Review the diff', result: 'ok', tokens: 500, active_min: 2 }],
     check_counts: { test: { green: 1, red: 0 } },

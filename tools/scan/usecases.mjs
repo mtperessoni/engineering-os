@@ -13,7 +13,7 @@ const KEY_RE = /\b([A-Z][A-Z0-9]{1,9})-(\d{1,6})\b/g;
 const KEY_DENY = new Set(['UTF', 'ISO', 'SHA', 'RFC', 'ES', 'TLS', 'HTTP', 'GMT', 'UTC', 'CVE', 'MD', 'AES', 'RSA', 'PR', 'ID',
   'WCAG', 'OD', 'LC', 'ADR', 'RD4', 'CS4', 'DG4', 'REQ', 'ADP', 'LL', 'GP', 'PB', 'SK', 'IW', 'NM', 'DS', 'SW', 'AG', 'OA', 'TS',
   'ECMA', 'IEEE', 'X', 'V', 'P', 'R', 'D', 'F', 'N', 'M', 'S', 'AC', 'DOD', 'PBD', 'B', 'CWE', 'GHSA', 'NODE', 'ERR', 'E']);
-const IDLE_CAP_MIN = 15;
+export const IDLE_CAP_MIN = 15;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 
 const KW = {

@@ -151,7 +151,7 @@ A tab of Insights (`#/insights/tokens`; plan 023 D6).
 | CKP-TOK-02 | New work per day stacked by project (colour follows the project, never its rank; past six, Other), with a table view. Each message counts on the day it ran, from its transcript; once that is gone, the session counts on the day it started. |
 | CKP-TOK-03 | Biggest sessions by new work; new work by project and by kind of work; biggest subagents (their totals, which include their cache re-reads). |
 | CKP-TOK-04 | Sessions in range without a split (transcript gone, digest before G1) are counted and said, never guessed. |
-| CKP-TOK-05 | Cost in US dollars is not shown: it needs a dated price table per model (open question 2). |
+| CKP-TOK-05 | Estimated cost in US dollars, on Tokens, on the Compare table and on a ticket's cost page: each message priced by its model and kind of token (cache writes by TTL, re-reads included) from a dated constant table (`tools/cockpit/prices.mjs`). Always said to be at list price, not a bill. A session without its messages, or on a model with no price, is counted and said, never guessed. |
 
 ### 6.7 Alerts
 
@@ -246,6 +246,6 @@ Starting, stopping, steering or messaging agents from the cockpit, except what p
 ## 12. Open questions
 
 1. Context window per model: answered for now by a constant table (§7), from measured peaks; read it from the harness if it ever records the window.
-2. Prices per model for cost in US dollars: left out (default taken); a dated constant table is a small later change once G1 gives the split in every digest.
+2. Prices per model for cost in US dollars: answered 2026-11-08, the owner asked for it (CKP-TOK-05).
 3. Telling "waits for an answer" from "done, nothing to answer" for an idle session: not done (default taken), because it would read the last message text, which the digests deliberately never keep. Plan 012's `sheet` on gate lines answers it for playbook runs.
 4. Tokens against estimate per closed run (to recalibrate the estimates, RUN-LIFE-17): not built; it needs field runs with a ledger (gap G2) to mean anything.
