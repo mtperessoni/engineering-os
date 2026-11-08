@@ -48,7 +48,7 @@ Three failed fixes for one finding: stop, question the cause, `X-REPEAT` (`share
 
 A fix is green only when the whole ticket is re-proved at the commit that would be pushed, not only the fixed rows. Run, in a new detached tree at the fix HEAD (`made: this run`), as a re-test of this run's first round (`references/test-plan.md` §7, `<prev>` = the anchor):
 - **P2 in full**: build, lint, typecheck, and the full suite with the baseline's exact command; CI has not seen these commits, so `green in CI` does not apply. A failing test outside the baseline is classified as `references/checks-and-proofs.md` §1 says, at the anchor: `introduced` there means the fix regressed it.
-- **Every row**: the fixed rows and every row a fix-diff path reaches re-proved N of N; every other row carried, run once at the fix HEAD (§7). Flag-off runs again for each gated row a fix touched.
+- **Every row**: the fixed rows re-proved N of N (their regression tests prove a previous finding), and every row whose spec, test or exercised code the fix changed re-proved as step 17 says; every other row, including one the fix reaches only through shared code, carried, run once at the fix HEAD (§7). Flag-off runs again for each gated row a fix touched.
 - **P4** for the screens whose files the fix changed.
 - **The verdict**, recomputed by `references/checks-and-proofs.md` §5; each fixed finding is `fixed`, `still failing` or `not re-tested` (§7).
 
