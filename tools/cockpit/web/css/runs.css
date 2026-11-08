@@ -8,12 +8,12 @@
 .ritem-chev { flex: none; width: 1em; color: var(--muted); }
 .ritem-main, .rline-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ritem-title, .rline-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
-.ritem-side { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px var(--sp-3); }
+.ritem-side { flex: 0 1 auto; max-width: 55%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px var(--sp-3); }
 .ritem-body { padding: 0 var(--sp-4) var(--sp-4) calc(var(--sp-4) + 1em + var(--sp-2)); min-width: 0; }
 .ritem-other { padding: var(--sp-3) var(--sp-4); }
 .rclip { display: block; overflow: hidden; }
 .rwho { margin-top: var(--sp-1); margin-bottom: var(--sp-2); }
-.steps { display: flex; gap: 3px; align-items: center; }
+.steps { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .steps span { height: 6px; width: 18px; border-radius: var(--r-xs); background: var(--surface-3); }
 .steps span.done { background: var(--s1); }
 .steps span.now { background: var(--s1); box-shadow: 0 0 0 2px var(--accent-wash); }
@@ -37,7 +37,8 @@
   .ritem-head, .rline { flex-direction: column; align-items: stretch; gap: 6px; }
   .ritem-head { padding: 0 var(--sp-4) var(--sp-3) 0; }
   .ritem-head .ritem-toggle { padding-bottom: 0; }
-  .ritem-side { justify-content: flex-start; }
+  .ritem-side { justify-content: flex-start; max-width: none; }
+  .steps em { white-space: normal; margin-left: 0; }
   .ritem-head .ritem-side { padding-left: calc(var(--sp-4) + 1em + var(--sp-2)); }
   .ritem-body { padding-left: var(--sp-4); }
   .rmarks li { flex-direction: column; gap: 0; }

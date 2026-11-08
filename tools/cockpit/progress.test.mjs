@@ -182,7 +182,8 @@ test('sessionWaits: a live, awake, idle session waits when it asks, a run of it 
   assert.equal(sessionWaits(idle({ ask: null }), { now: NOW }), false);
   assert.equal(sessionWaits(idle({ ask: null, on_prompt: true }), { now: NOW }), true, 'stopped on a prompt in its tab (plan 023)');
   const gate = run({ id: 'r9', status: 'waiting-human', waiting: { gate: 'G2' } });
-  assert.equal(sessionWaits({ ...idle({ ask: ask('report') }), runs: [{ run: 'r9' }] }, { now: NOW, runs: [gate] }), true, 'its run waits at a gate');
+  assert.equal(sessionWaits({ ...idle({ ask: ask('report') }), runs: [{ run: 'r9', link: 'confirmed' }] }, { now: NOW, runs: [gate] }), true, 'its run waits at a gate');
+  assert.equal(sessionWaits({ ...idle({ ask: ask('report') }), runs: [{ run: 'r9', link: 'probable' }] }, { now: NOW, runs: [gate] }), false, 'a guessed link is no gate of its own (plan 026)');
   assert.equal(sessionWaits(idle({ ask: ask('question'), status: 'busy' }), { now: NOW }), false, 'busy');
   assert.equal(sessionWaits(idle({ ask: ask('question'), status_since: iso(13 * 60) }), { now: NOW }), false, 'asleep');
   assert.equal(sessionWaits(ses({ ask: ask('question') }), { now: NOW }), false, 'ended');
