@@ -1,6 +1,6 @@
 # Run state: the current status of one run, nothing else (run contract §4). Copied to <run>/state.yaml at
-# creation and kept current as the run moves: ledger.mjs append writes next, progress, updated and elapsed_min
-# from the lines it appends; the other keys are rewritten by hand when they change. Every past event (steps, gates, answers, side effects,
+# creation and kept current as the run moves: ledger.mjs append writes next, progress, updated, elapsed_min
+# and handoff.do_not_redo from the ledger; the other keys are rewritten by hand in the turn they change. Every past event (steps, gates, answers, side effects,
 # evidence, processes, review rounds, baselines, learning) goes to <run>/ledger.jsonl through
 # node "$EOS_CORE/tools/run-state/ledger.mjs", never into this file.
 # Format: the strict subset of tools/lib/yaml-subset.mjs. Block maps at most three levels, two-space indent,
@@ -36,7 +36,7 @@ repos:                            # one key per repository of the run, as in pro
 
 handoff:                          # written before a context checkpoint and before any stop
   resume_at: ~                    # step ID
-  do_not_redo: []                 # step and gate IDs done with valid evidence
+  do_not_redo: []                 # step and passing gate IDs, derived from the ledger by ledger.mjs append (never next)
   decisions: []                   # one quoted line each, not to revisit
   open: []                        # open question and blocker IDs, with the sheet that asked them
   read_first: []                  # at most 5 paths
