@@ -2,7 +2,7 @@
 tags: [feature-development, fixture]
 max_turns: 250
 timeout_seconds: 7200
-allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent]
+allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent, Monitor]
 ---
 
 /feature-development Next story for Shelf, from the product board:

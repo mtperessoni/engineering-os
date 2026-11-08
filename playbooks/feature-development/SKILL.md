@@ -7,7 +7,7 @@ metadata:
   eos-kind: "skill"
   eos-version: "0.5.0"
   eos-maturity: "draft"
-  eos-origin: "v0.5: rewritten as a light skill after a pre-use audit and the owner's restated flow (plan 030, 2026-11-08), with the fixes measured on bug-resolution (plan 020) and pr-feedback (66814e2)."
+  eos-origin: "v0.5: rewritten as a light skill after a pre-use audit and the owner's restated flow (plan 031, 2026-11-08), with the fixes measured on bug-resolution (plan 020) and pr-feedback (66814e2)."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "tracker, design, workspace, pr_base, test_cmd, lint_cmd, typecheck_cmd, full_suite, e2e, pr_host, pr_api, pr"
@@ -46,7 +46,7 @@ Folder: `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r<N>/`
 - **On the command that does the work.** Append in the same shell call, never in a call of its own unless nothing else runs at that moment, because every call re-reads the whole context: `<command> > <out>; node "$EOS_CORE/tools/run-state/ledger.mjs" append <run> --batch - <<'EOF'`, then one `<kind> <json>` per line, then `EOF`. Never inline JSON on a command line.
 - **Gate lines** carry `next` (the phase to resume at, in lower case) and a `summary` of at most 160 characters for the owner: `gate {"id":"G1.9","result":"waiting","sheet":"plan","evidence":"sheets/plan.md","next":"plan","summary":"Plan shown: 2 files, 40 min"}`. A question: `gate {"id":"G-ASK","result":"waiting","sheet":"X-INFO","evidence":"questions in state handoff.open","next":"<phase>"}`, each answer an `answer` line word for word, with `"sheet":"X-INFO"`.
 - **Other lines**, their fields as `ledger.mjs` checks them: `answer {"sheet","item","verbatim"}`; `review {"round","critical","high","medium","low","result"}`; `process {"command","event":"started|stopped","pid"}`; `side_effect {"action","target","host_id"}`, with `body` for a file sent. Targets: commit `<repo>@<branch>#<AC or fix>`, push `<repo>@<branch>@<full head sha>`, PR `<repo>@<branch>`, ticket comment `<repo>#<ticket>/comment`.
-- **State.** `ledger.mjs` keeps `next`, `updated` and `elapsed_min`. By hand, only `status` (`waiting-human` at a stop, `active` after it), `estimate_min`, `stop_at_min` and `repos`. Run `ledger.mjs validate <run>` in the command of every gate.
+- **State.** `ledger.mjs` keeps `next`, `updated` and `elapsed_min`. By hand, only `status` (`waiting-human` at a stop, `active` after it), `estimate_min`, `stop_at_min`, `repos` and `handoff.open`. Run `ledger.mjs validate <run>` in the command of every gate.
 - **SHAs from git**, in the same command that uses them (`H=$(git rev-parse --short=12 HEAD)`), never typed.
 - **Output.** Test, lint and long commands write to a file ([R-OPS-02]); only the summary and the failures come back. Read them through `rtk proxy` where a command's exact output matters ([R-TOOL-01]).
 - **Waiting.** While a background task runs and no decision is pending, do what does not depend on it, then wait in the same turn with Monitor on its output file. A message that only reports progress asks nothing.
@@ -56,7 +56,7 @@ Folder: `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r<N>/`
 ## Read
 
 1. Resolve with `node "$EOS_CORE/tools/which-lite.mjs" --cwd <the session's folder> --hint <ticket key or URL> --locate`. Exit 1 or 2 stops ([R-PROJ-01]). From `project.yaml` in the printed scope take each repository's bindings. A missing one: the repository's own entry points (`package.json` scripts, `scripts/gates.sh`, README); none found goes on the plan as a question.
-2. Find `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r*/state.yaml`. An open run resumes at its `next`, after reading its `gate`, `answer` and `side_effect` lines (`grep -E`, not the whole ledger). Otherwise create `r<N+1>` from `shared/state.yaml` with `layout: 2` and `previous:` set; a side effect of an earlier run still counts.
+2. Find `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r*/state.yaml`. An open run resumes at its `next`, after reading its `gate`, `answer`, `side_effect` and `review` lines (`grep -E`, not the whole ledger): they say how far Build and Review went, so an existing branch is reused and a counted round stays counted. Otherwise create `r<N+1>` from `shared/state.yaml` with `layout: 2` and `previous:` set; a side effect of an earlier run still counts.
 3. Read the ticket through the `tracker` binding: summary, description, ACs, design links, linked items and PRs, status, last update, and **every comment in date order**. Write what matters to `intake.md`: one summary line, then the extract. No secrets or personal data: replace them with `<redacted:kind>` and drop people's names.
 4. A bug, or text that says existing behaviour is wrong: ask now whether this belongs to bug-resolution. Status done, a merged PR, or a commit naming the ticket on `origin/<pr_base>` after a fetch: ask now (verify what is there, follow up, or stop).
 
@@ -86,7 +86,9 @@ Check each finding against the code, and drop what does not hold. **At most 3 ro
 
 ## Validate
 
-Fill `assets/validate.md` into `sheets/validate.md` and print it. Append G-VALIDATE `waiting`, and stop: **the tests start only on the owner's ok**. A change asked here goes through Build and one review round over its diff, and the sheet is shown again only if the owner asks.
+Fill `assets/validate.md` into `sheets/validate.md` and print it. Append G-VALIDATE `waiting`, and stop: **the tests start only on the owner's ok**.
+
+On the ok: an `answer` line, then G-VALIDATE `pass` with `next` `tests`. A change asked first goes through Build and one review round over its diff, counted in the 3; none left, or a Critical or High in it: ask now. The sheet is shown again only if the owner asks.
 
 ## Tests
 
@@ -105,4 +107,4 @@ G4.4 passes when every item has its answer and each yes ran. A C goes under Not 
 
 ## Finish
 
-Stop every process you started, by PID, with its `process` line ([R-OPS-01]). Remove detached worktrees and keep the ticket's, which pr-feedback uses. Write the closing message: outcome, AC n/n, tests run, what left the machine, Not done and numbered next choices. Save it as `report.md` and `final-message.md`, print it, set `status: done` (`partial` when work is left, `abandoned` when the owner stopped it) and `next: END`, and run `validate`. Then do [R-LEARN-01] in one call.
+Stop every process you started, by PID, with its `process` line ([R-OPS-01]). Remove detached worktrees and keep the ticket's, which pr-feedback uses. Write the closing message: outcome, AC n/n, each plan `Done when` item, met or not, with its evidence, tests run, what left the machine, Not done and numbered next choices. Save it as `report.md` and `final-message.md`, print it, set `status: done` (`partial` when work is left, `abandoned` when the owner stopped it) and `next: END`, and run `validate`. Then do [R-LEARN-01] in one call.

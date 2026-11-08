@@ -1,6 +1,6 @@
 # Plan 031: feature-development becomes a light, autonomous skill
 
-Status: approved 2026-11-08 ("Siga em frente", on the decision sheet: 1A, 2A, 3A, 4A, 5A). Slice 1 in progress.
+Status: approved 2026-11-08 ("Siga em frente", on the decision sheet: 1A, 2A, 3A, 4A, 5A). Slices 1 and 2 committed; review done; the eval is the item left.
 Size: L (about 40 files). The design was reviewed by the owner on the decision sheet; no independent design review ran.
 
 ## Why
@@ -54,3 +54,4 @@ Auditing pr-review, ticket-tester and doc-audit (recorded as debt, one delivery 
 
 - 2026-11-08 Slice 1 committed as `5e7029d`, installed by the post-commit hook. Start load 3.3k tokens (was 15.9k), by the budget test. A replay of the skill's ledger lines on a synthetic run validated at every gate, except one sample line of the replay itself with a short SHA; that gap put the target formats on the skill. The eval is not run: the permission classifier denied a nested `claude -p` with broad tools, so it waits on the owner.
 - 2026-11-08 Slice 2: efficiency standard, budget test over every skill with the debt list, run contract 4b, label check digit defect, PRD one page, `_shared` mentions, memory and inbox.
+- 2026-11-08 Review 1/5 over the delivery: 2 High reported, 1 held. G-VALIDATE never got its `answer` and `pass`, so a lost session would resume at the sheet: fixed. The second, that the budget clock runs through the wait, was refuted by a run of `budget()`: 40 minutes before and after a 3-hour wait. Fixed with it: resume reads `review` lines, a round outside Review counts in the 3 and asks when none is left, the full suite runs again after the last product-code fix, the test subagent records its servers, the closing message repeats Done when, ticket-tester reads `sheets/plan.md`, and R-AGT-01 names the test subagent, a clause the review found missing and the sheet did not list. Left as recorded debt: six lessons of the standard are held only by review, and 7 of 9 skills are on the debt list.
