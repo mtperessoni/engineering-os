@@ -640,3 +640,57 @@ test('plan 023 slice 6: a waiting gate may carry a structured ask; a wrong one i
   bad({ ...ask, items: [{ ...ask.items[0], choices: [{ letter: 'A', text: 'x' }, { letter: 'A', text: 'y' }] }] }, /letter A repeats/);
   bad({ ...ask, items: [{ ...ask.items[0], recommended: 'C' }] }, /ask\.items\[0\]\.recommended C is not one of its letters/);
 });
+
+// State sync (a 2026-11-07 bug-resolution run: hand rewrites of state.yaml lagged the ledger by an hour, so the cockpit and a resumed session
+// read "G2 waiting, next S20" while the run was at G5): every append keeps state.yaml current from the lines it writes.
+const SYNCED = STATE.replace('started: 2026-11-06T10:00:00Z\n', 'started: 2026-11-06T10:00:00Z\nupdated: 2026-11-06T10:00:00Z\nprogress: ~\n');
+const stateOf = (run) => fs.readFileSync(path.join(run, 'state.yaml'), 'utf8');
+
+test('append writes a step line\'s next and progress, updated and elapsed_min into state.yaml, nothing else', T, () => {
+  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+  const obj = append(run, 'step', { step: 'S17', result: 'fixed', next: 'S18', progress: 'x-1 · P4 · done 4/8 · "fix" committed' });
+  const after = stateOf(run);
+  assert.match(after, /^next: "S18"$/m);
+  assert.match(after, /^progress: "x-1 · P4 · done 4\/8 · \\"fix\\" committed"$/m);
+  assert.match(after, new RegExp(`^updated: "${obj.ts}"$`, 'm'));
+  const mins = Math.floor((Date.parse(obj.ts) - Date.parse('2026-11-06T10:00:00Z')) / 60000);
+  assert.match(after, new RegExp(`^elapsed_min: ${mins}$`, 'm'));
+  const keep = (t) => t.split('\n').filter((l) => !/^(next|progress|updated|elapsed_min):/.test(l)).join('\n');
+  assert.equal(keep(after), keep(SYNCED));
+  assert.deepEqual(validateRun(run), []);
+});
+
+test('append stamps updated on any kind and takes next only from step and gate lines', T, () => {
+  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+  const ev = append(run, 'evidence', { id: 'E-1', claim: 'c', status: 'confirmed', artifact: 'intake.md', next: 'S99' });
+  assert.match(stateOf(run), /^next: S0\.5$/m);
+  assert.match(stateOf(run), new RegExp(`^updated: "${ev.ts}"$`, 'm'));
+  append(run, 'gate', { id: 'G5', result: 'waiting', evidence: 'E-1', next: 'G5', progress: 'line\nbreak' });
+  assert.match(stateOf(run), /^next: "G5"$/m);
+  assert.match(stateOf(run), /^progress: "line break"$/m);
+});
+
+test('append keeps a trailing comment on a rewritten key and never moves a closed run off next: END', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED.replace('next: S0.5\n', 'next: S0.5          # the step a resumed session starts at\n'));
+  append(run, 'step', { step: 'S1', result: 'r', next: 'S2' });
+  assert.match(stateOf(run), /^next: "S2"          # the step a resumed session starts at$/m);
+  const closed = runDir();
+  fs.writeFileSync(path.join(closed, 'state.yaml'), SYNCED.replace('status: active', 'status: done').replace('next: S0.5', 'next: END'));
+  append(closed, 'step', { step: 'G-LEARN', result: 'r', next: 'S3' });
+  assert.match(stateOf(closed), /^next: END$/m);
+  assert.deepEqual(validateRun(closed), []);
+  assert.deepEqual(fs.readdirSync(closed).filter((f) => f.endsWith('.tmp')), []);
+});
+
+test('append without a state.yaml writes no state, and a state.yaml it cannot parse is left as it was', T, () => {
+  const bare = runDir();
+  append(bare, 'step', { step: 'S1', result: 'r', next: 'S2' });
+  assert.equal(fs.existsSync(path.join(bare, 'state.yaml')), false);
+  const run = runDir(); const broken = 'playbook: [unclosed\n'; fs.writeFileSync(path.join(run, 'state.yaml'), broken);
+  const r = cli('append', run, 'step', JSON.stringify({ step: 'S1', result: 'r', next: 'S2' }));
+  assert.equal(r.status, 0);
+  assert.match(r.stderr, /state\.yaml not updated/);
+  assert.equal(stateOf(run), broken);
+  assert.equal(lines(run).length, 1);
+});

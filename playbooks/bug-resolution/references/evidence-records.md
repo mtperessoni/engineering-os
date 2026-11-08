@@ -54,7 +54,7 @@ Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: G4 fail
 | Related tests | {command} | {pass/fail counts} | {file} | {all failures in baseline | new: IDs} |
 | Lint, type check, build | {command} | {result} | {file} | {...} |
 | e2e of touched flows | {command; specs} | {result} | {file} | {...} |
-| Full suite | {the baseline's recorded command, unchanged} | {counts} | {file} | {...} |
+| Full suite | {the exact command, flags included; its failures rerun at the base with it} | {counts} | {file} | {...} |
 | AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
 ```
 
