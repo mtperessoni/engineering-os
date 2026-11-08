@@ -57,6 +57,14 @@ A walk-through on 2026-11-08 with a hidden server on port 4319 and headless scre
   - Tests: `web/js/views/now.test.mjs` (5).
   - Headless probe (`probe.mjs` in the session scratchpad) at 1440 and 390, light and dark: one title x per width, the buttons in place before and after "Answer" opens, 0 orphan separators, an 8 px gap under each heading, no horizontal scroll, no console error.
   - Sent to a1 (their files): the bare-number quick answers (`reply.js`, `shared/reply.mjs`), the alert list's orphan "·" (`ui/work.js`), and `reply.css`'s `.oline-reply` rule, now overridden in `queue.css`.
+- 2026-11-08: review 2/5, the recheck: no new Critical or High. Findings 2, 3, 4, 5, 10, 12, 13 and 14 hold. The Medium and Low left over are fixed because they touch the flow:
+  - Typing in the top search no longer loses the field when an item leaves the queue; before, the rest of the word became focus keys, and X would mark an item seen. "Left the queue" and "All clear" are two screens, so the keyboard follows either. A control with no key sends the keyboard to the title, not to `body`. The rule is `focusTarget` in `ui/focus-flow.js`.
+  - A draft of an earlier turn stays in the box with a warning, so typed text is never lost and an old answer never goes unseen to a new question (`draftTurns` in `reply.js`, plan 025's file; a1 was told).
+  - The newest gate speaks for both the question and the choices (`decisionsOf`; `gateRunOf` lost its `holds` argument).
+  - The focus mode entered from `#/compact` stays a side panel (`compactOn`). It shows a long question whole.
+  - Open, Low: `aria-live` on the place sits inside the `innerHTML` swap, so that announcement is unreliable; the title's focus does announce each new item.
+  - Found, not this delivery's: `escape-once.test.mjs` fails on any clock more than 24 h after the fixture's `NOW` (2026-11-07T15:00Z), because Now's "Recent only" uses the real clock. It fails the same on a clean copy of the last commit and passes with the clock at the fixture's time. Reported to the owner (R-TEST-03).
+  - Suite 356, 354 pass, 1 fail (the one above), 1 skipped. Headless: the walk at 1440 and 390, light and dark; `#/compact` into the focus mode keeps the rail hidden and Esc returns; a letter typed in the search stays there; no scroll; no console error.
 - 2026-11-08: review 1/5, over slices 1 to 3: 0 Critical, 2 High, 6 Medium, 5 Low.
   - High, fixed: `gateAsk` took any linked run, so a guessed link could show another run's question above the reply. It now shares `gateRunOf` (shared/reply.mjs, confirmed links only, newest first) with the reply's choices.
   - High, fixed: an item that left the queue silently became the first one, so the next click could fill another session's draft. The screen now says "This item left the queue" and waits for a move.

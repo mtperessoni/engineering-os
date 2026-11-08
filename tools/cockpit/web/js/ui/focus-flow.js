@@ -30,3 +30,18 @@ export function focusKey(e, { hash, drawerOpen }) {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName ?? '')) return null;
   return e.key.length === 1 ? e.key.toLowerCase() : e.key;
 }
+
+/** Where the keyboard goes after a redraw of the focus mode (review 2), or null to leave it: to the title on a new
+ *  screen, back to its control on the same one. A field outside the page keeps it, so what is being typed in the top
+ *  search never turns into focus keys. screen: the item's id, 'gone', 'done', or null off the mode; shown: the last one. */
+export function focusTarget({ screen, shown, onTitle, keyed, inMain, outside }) {
+  if (outside) return null;
+  if (screen !== shown) return screen ? 'title' : null;
+  if (onTitle) return 'title';
+  if (keyed) return 'keyed';
+  return screen && inMain ? 'title' : null;
+}
+
+/** The narrow side panel: #/compact, and the focus mode entered from it. */
+export const compactOn = (hash, from) => String(hash || '').startsWith('#/compact')
+  || (String(hash || '').startsWith('#/focus') && String(from || '').startsWith('#/compact'));

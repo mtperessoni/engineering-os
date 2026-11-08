@@ -51,18 +51,18 @@ export function sheetChoices(ask) {
 }
 
 /** The run whose gate speaks for a session, or null: a confirmed link only (a probable one is a guess by subject and
- *  time, review 1 of plan 023 slice 6), the newest gate first. holds: what else that run's gate must have. */
-export function gateRunOf(s, runs = [], holds = () => true) {
-  return (s?.runs ?? []).filter((l) => l?.link === 'confirmed').map((l) => runs.find((r) => r?.id === l.run && r.waiting && holds(r)))
+ *  time, review 1 of plan 023 slice 6), the newest gate first. */
+export function gateRunOf(s, runs = []) {
+  return (s?.runs ?? []).filter((l) => l?.link === 'confirmed').map((l) => runs.find((r) => r?.id === l.run && r.waiting))
     .filter(Boolean).sort((a, b) => (Date.parse(b.waiting.since ?? '') || 0) - (Date.parse(a.waiting.since ?? '') || 0))[0] ?? null;
 }
 
 /** The decisions to pick from (plan 023 slice 6): a linked run's structured ask at its waiting gate first (run
  *  contract §4), else the session's numbered prose. runs: the snapshot's runs. */
 export function decisionsOf(s, runs = []) {
-  const run = gateRunOf(s, runs, (r) => r.waiting.ask?.items?.length);
-  if (!run) return sheetChoices(s?.ask);
-  return run.waiting.ask.items.map((i) => ({ n: String(i.n), title: i.title, choices: i.choices.map((c) => ({ letter: c.letter, text: c.text })),
+  const items = gateRunOf(s, runs)?.waiting.ask?.items;
+  if (!items?.length) return sheetChoices(s?.ask);
+  return items.map((i) => ({ n: String(i.n), title: i.title, choices: i.choices.map((c) => ({ letter: c.letter, text: c.text })),
     ...(i.recommended ? { recommended: i.recommended } : {}) }));
 }
 

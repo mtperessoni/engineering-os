@@ -8,6 +8,7 @@ import { html } from '../html.js';
 import { card, pill } from './parts.js';
 
 const drafts = new Map(); // session id → the text being written
+const draftTurns = new Map(); // session id → the turn its draft was written on; a later turn keeps the text and warns (plan 026 review 2)
 const jobs = new Map(); // session id → its latest job, as the server reports it
 // session id → { since, p: { decision number: letter } } picked on its sheet (plan 023 slice 5). A pick holds for the turn
 // it was made on (status_since): a new sheet starts with none (review 1 of slice 5).
@@ -15,6 +16,7 @@ const picks = new Map();
 const decisionSets = new Map(); // session id → the decisions its card shows (shared/reply.mjs decisionsOf), set by remember
 // A session without status_since (not open) keys its picks by its last activity instead; none at all, no pick holds.
 const turnOf = (x) => x.status_since ?? x.last ?? null;
+const turnKey = (x) => String(turnOf(x) ?? '');
 const pickedOf = (x) => { const v = picks.get(x.id); return v && v.since != null && v.since === turnOf(x) ? v.p : {}; };
 const POLL_MS = 1500;
 let token = null;
@@ -63,7 +65,9 @@ function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ??
   const go = m.mode === 'here'
     ? html`<button class="chip on" data-reply-send="${x.id}" title="Resume this session in its folder with this answer; its reply shows here">▶ Continue here</button>`
     : html`<button class="btn primary" data-reply-vscode="${x.id}" title="Copies the answer, brings its VS Code window forward and opens the session; paste it there and press Enter">↗ Copy and open in VS Code</button>`;
-  return html`${sheetRows(x, picked, decisions)}<div class="rchips">${quick}</div><textarea class="reply-box" data-reply-draft="${x.id}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
+  const old = draft && draftTurns.has(x.id) && draftTurns.get(x.id) !== turnKey(x)
+    ? html`<p class="reply-warn">This draft was written for an earlier question: check it still answers this one.</p>` : '';
+  return html`${sheetRows(x, picked, decisions)}<div class="rchips">${quick}</div>${old}<textarea class="reply-box" data-reply-draft="${x.id}" data-reply-turn="${turnKey(x)}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
     aria-label="Your answer to this session">${draft}</textarea><div class="reply-go">${go}<span class="muted fs-12">${why}</span></div>${jobBody(job)}`;
 }
 
@@ -165,7 +169,7 @@ export function withPicks(draft, picks) {
 }
 
 /** The text being written in a card's box (main.js's input listener calls it). */
-export const replyDraft = (el) => { drafts.set(el.dataset.replyDraft, el.value); };
+export const replyDraft = (el) => { drafts.set(el.dataset.replyDraft, el.value); draftTurns.set(el.dataset.replyDraft, el.dataset.replyTurn ?? ''); };
 
 /** A click on a card's button (main.js's ACTIONS call it for data-reply-quick, -vscode, -send and -stop). It redraws
  *  the card itself, never the page. */
@@ -181,11 +185,13 @@ export async function replyAction(t) {
       if (p[n] === letter) delete p[n]; else p[n] = letter;
       picks.set(x.id, { since: turnOf(x), p });
       drafts.set(x.id, withPicks(drafts.get(x.id) ?? '', sheetAnswer(p)));
+      draftTurns.set(x.id, turnKey(x));
       redrawCard(x.id); // no focus to the box: a focused field defers the page's redraws, which could swallow the next click
       return;
     }
     if (d.replyQuick !== undefined) {
       drafts.set(d.replyFor, d.replyQuick);
+      draftTurns.delete(d.replyFor);
       const box = document.querySelector(`[data-reply-draft="${CSS.escape(d.replyFor)}"]`);
       if (box) { box.value = d.replyQuick; box.focus(); }
       return;

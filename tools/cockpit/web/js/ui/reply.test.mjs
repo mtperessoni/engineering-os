@@ -1,7 +1,7 @@
 // Tests for web/js/ui/reply.js (plan 017 slice 3): the "Continue this session" card. Markup only, offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { replyBody, jobBody } from './reply.js';
+import { replyBody, replyDraft, jobBody } from './reply.js';
 
 const T = { timeout: 5000 };
 const ID = '409a0d95-6650-476b-8d16-0a54b1d9c749';
@@ -130,4 +130,17 @@ test('review 1 of slice 5: a pick keeps what the owner typed after the picks; th
   const decisions = [{ n: '1', title: 'Scope', choices: [{ letter: 'A', text: 'go' }, { letter: 'B', text: 'stop' }], recommended: 'A' }];
   const m = String(replyBody(ses({ live: true, open: { session: 'x' }, ask: null }), { decisions }));
   assert.match(m, /data-reply-pick="1A"[^>]*title="go \(recommended\)">A\) go ★</);
+});
+
+test('plan 026 review 2: a draft of an earlier turn stays in the box and says so', T, () => {
+  const id = 'draft-turn-session';
+  const x = (since) => ses({ id, status_since: since });
+  assert.match(String(replyBody(x('t1'))), /data-reply-turn="t1"/);
+  replyDraft({ dataset: { replyDraft: id, replyTurn: 't1' }, value: '1A 2B' });
+  assert.doesNotMatch(String(replyBody(x('t1'))), /earlier question/, 'the same turn: no warning');
+  const next = String(replyBody(x('t2')));
+  assert.ok(next.includes('1A 2B</textarea>'), 'typed text is never thrown away');
+  assert.match(next, /earlier question/);
+  replyDraft({ dataset: { replyDraft: id, replyTurn: 't2' }, value: '1B' });
+  assert.doesNotMatch(String(replyBody(x('t2'))), /earlier question/, 'edited on the new turn: the operator has seen it');
 });

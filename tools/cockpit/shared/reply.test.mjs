@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/shared/reply.mjs (plan 017 slice 3): how the cockpit continues a session. Pure, offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REPLY, continueMode, decisionsOf, quickAnswers, replyLink, sheetAnswer, sheetChoices } from './reply.mjs';
+import { REPLY, continueMode, decisionsOf, gateRunOf, quickAnswers, replyLink, sheetAnswer, sheetChoices } from './reply.mjs';
 
 const T = { timeout: 5000 };
 const ID = '409a0d95-6650-476b-8d16-0a54b1d9c749';
@@ -81,4 +81,12 @@ test('review 1 of slice 6: only a confirmed run gives the buttons, the newest wa
   const s = { runs: [{ run: 'old', link: 'confirmed' }, { run: 'new', link: 'confirmed' }, { run: 'guess', link: 'probable' }], ask: { options: ['1. Own: A) x B) y'] } };
   assert.equal(decisionsOf(s, runs)[0].title, 'New');
   assert.equal(decisionsOf({ ...s, runs: [{ run: 'guess', link: 'probable' }] }, runs)[0].title, 'Own', 'a probable link keeps the session\'s own question');
+});
+
+test('plan 026 review 2: the newest gate speaks for both the question and the choices, never one run each', T, () => {
+  const old = { id: 'old', waiting: { since: '2026-11-07T10:00:00Z', ask: { items: [{ n: 1, title: 'Old', choices: [{ letter: 'A', text: 'a' }] }] } } };
+  const fresh = { id: 'new', waiting: { since: '2026-11-08T01:00:00Z', ask: { question: 'New question' } } };
+  const s = { runs: [{ run: 'old', link: 'confirmed' }, { run: 'new', link: 'confirmed' }], ask: { options: ['1. Own: A) x B) y'] } };
+  assert.equal(gateRunOf(s, [old, fresh]).id, 'new');
+  assert.equal(decisionsOf(s, [old, fresh])[0].title, 'Own', 'the newest gate has no structured ask: not the older run\'s choices');
 });
