@@ -37,8 +37,16 @@ export function taskCost(snap, project, subject, { now = Date.now(), groups = nu
     checks: s.checks.filter((c) => c.exit != null).length, red_checks: redOf(s), commits: s.commits.length, owner_turns: s.owner_turns,
     drivers: sessionDrivers(s),
   }));
+  // Tokens on the day each message ran (the day it started once the transcript is gone); its time, on the day it started.
   const days = new Map();
-  for (const s of sessions) { const d = dayOf(s.started); (days.get(d) ?? days.set(d, []).get(d)).push({ id: s.id, label: s.title || s.name || s.id.slice(0, 8), tokens_new: s.tokens_new ?? 0, active_min: s.active_min }); }
+  for (const s of ss) {
+    const perDay = new Map();
+    for (const u of s.usage_by_day ?? []) { const d = u.day ?? dayOf(s.started); perDay.set(d, (perDay.get(d) ?? 0) + u.new); }
+    if (!perDay.size) perDay.set(dayOf(s.started), s.tokens_new ?? 0);
+    const start = dayOf(s.started);
+    if (!perDay.has(start)) perDay.set(start, 0);
+    for (const [d, tokens] of perDay) (days.get(d) ?? days.set(d, []).get(d)).push({ id: s.id, label: s.title || s.name || s.id.slice(0, 8), tokens_new: tokens, active_min: d === start ? s.active_min : 0 });
+  }
   return {
     project: row.project, subject: row.subject, title: row.title ?? null, kind: row.kind, playbook: row.playbook ?? null,
     members: members.map((m) => m.subject),

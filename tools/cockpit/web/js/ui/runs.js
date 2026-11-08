@@ -178,7 +178,7 @@ export async function runsCard(row, runs, sessions, openId) {
     const n = prOf(r.subject);
     const joined = r.subject !== row.subject ? S.snap.subjects.find((x) => x.project === r.project && x.subject === r.subject)?.alias_how : null;
     const who = named(r);
-    return html`<li class="ritem ${open ? 'open ' : ''}${r.waiting ? 'waits' : ''}"><div class="ritem-head">
+    return html`<li class="ritem ${open ? 'open ' : ''}${r.waiting ? 'waits' : ''}" id="run-${r.id}"><div class="ritem-head">
       <button class="ritem-toggle" data-show="${toggle}" aria-expanded="${String(open)}"><span class="ritem-chev" aria-hidden="true">${open ? '▾' : '▸'}</span><span class="ritem-main"><span class="ritem-title"><b>${pbName(r.playbook) || r.folder}</b> ${runNo(r)}${n ? html` <span class="count">PR #${n}</span>` : ''}</span>${runFacts(r)}${open ? '' : runWhy(r)}</span></button>
       <div class="ritem-side">${miniSteps(r)}${runMarks(r)}</div></div>
       ${open ? html`<div class="ritem-body">${joined === 'run' ? html`<p class="hint">Probable: joined by the session that ran it.</p>` : ''}${

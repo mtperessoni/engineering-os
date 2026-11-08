@@ -4,8 +4,6 @@ import { folderName, sesName } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 
-export const projBadge = (id) => (S.snap?.projects?.find((p) => p.id === id)?.name ? html`<span class="badge" title="project id">${id}</span>` : '');
-
 /** One page of a list, and its pager ("11–20 of 40 ‹ ›"); the page is kept per list across live updates. */
 export function pageOf(key, list, size = 10) {
   const pages = Math.max(1, Math.ceil(list.length / size));

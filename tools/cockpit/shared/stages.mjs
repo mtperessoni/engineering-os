@@ -102,6 +102,20 @@ export const WORK_STATES = ['problem', 'asks', 'review', 'process', 'working', '
 /** Each state's section: whether it is in progress is what the filters and the header ask. */
 export const SECTION_OF = { problem: 'active', asks: 'active', review: 'active', process: 'active', working: 'active', pending: 'open', unconcluded: 'open', done: 'done' };
 
+/** The flow board's columns, in the order of the work (plan 032). */
+export const FLOW_COLUMNS = ['pending', 'doing', 'review', 'done'];
+
+/** Where a task is in the flow, from evidence, first match wins (plan 032 D4): an open PR; a merge; the source says done
+ *  or a close with nothing left; work on it or a source that says it started; else nobody started it. A status name
+ *  never moves a card. probable: stage `pr` came from a session that opened one, with no record from the code host. */
+export function flowColumn({ stage = null, outcome = null, category = null, worked = false } = {}) {
+  const pr = stage?.pr;
+  if ((pr && isLive(pr)) || stage?.stage === 'pr') return { column: 'review', probable: !pr };
+  const closedClean = stage?.stage === 'closed' && !workLeft(outcome) && outcome?.value !== 'failed';
+  if (pr?.state === 'merged' || stage?.stage === 'merged' || category === 'done' || closedClean) return { column: 'done', probable: false };
+  return { column: worked || category === 'doing' ? 'doing' : 'pending', probable: false };
+}
+
 const YOUR_MOVES = new Set(['answer', 'fix_ci', 'answer_review', 'ready', 'merge']);
 /** A merge later than an unfinished outcome finished the work (plan 028 D2); with no date to compare, the outcome holds. */
 const mergedSince = (st, outcome) => st?.pr?.state === 'merged' && Date.parse(st.pr.merged) > Date.parse(outcome?.since);

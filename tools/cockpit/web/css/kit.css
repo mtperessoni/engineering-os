@@ -1,0 +1,26 @@
+/* The vendored kit on the cockpit's tokens (plan 030): its theme files are not loaded, so it adds no global style and
+   follows light and dark with the page. Only the variables its dropdown and tooltip read. */
+wa-dropdown, wa-dropdown-item, wa-tooltip {
+  --wa-border-radius-m: var(--r-sm); --wa-border-radius-s: var(--r-xs); --wa-border-style: solid; --wa-border-width-s: 1px;
+  --wa-color-surface-raised: var(--surface); --wa-color-surface-border: var(--line);
+  --wa-color-text-normal: var(--ink); --wa-color-text-quiet: var(--ink-2);
+  --wa-color-neutral-fill-normal: var(--surface-3); --wa-color-neutral-on-quiet: var(--ink);
+  --wa-color-danger-fill-normal: var(--critical); --wa-color-danger-on-normal: #fff; --wa-color-danger-on-quiet: var(--critical);
+  --wa-focus-ring: 2px solid var(--accent);
+  --wa-font-family-body: var(--font); --wa-font-weight-semibold: var(--fw-medium); --wa-line-height-condensed: 1.35;
+  --wa-font-size-xs: var(--fs-xs); --wa-font-size-s: var(--fs-md); --wa-font-size-m: var(--fs-base); --wa-font-size-l: var(--fs-lg); --wa-font-size-xl: var(--fs-xl); --wa-font-size-smaller: 0.85em;
+  --wa-shadow-m: 0 4px 16px var(--ring);
+  --wa-transition-easing: ease; --wa-transition-fast: 90ms;
+}
+wa-tooltip {
+  --wa-tooltip-arrow-size: 6px; --wa-tooltip-background-color: var(--ink); --wa-tooltip-content-color: var(--surface); --wa-tooltip-border-color: transparent;
+  --wa-tooltip-border-radius: var(--r-xs); --wa-tooltip-border-style: solid; --wa-tooltip-border-width: 0; --wa-tooltip-font-size: var(--fs-sm); --wa-tooltip-line-height: 1.35;
+}
+/* Until the kit's modules load, or if they never do: a tooltip shows no bare text, and a menu's commands stay on screen
+   as plain chips, with no trigger that would open nothing. main.js answers them. */
+wa-tooltip:not(:defined) { display: none; }
+wa-dropdown:not(:defined) { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
+wa-dropdown:not(:defined) > [slot="trigger"] { display: none; }
+wa-dropdown-item:not(:defined) { padding: 3px 9px; border-radius: var(--r-sm); font-size: var(--fs-sm); background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); cursor: pointer; }
+.tk-menu { display: inline-block; }
+.tk-more { min-width: 34px; justify-content: center; font-size: var(--fs-lg); line-height: 1; }

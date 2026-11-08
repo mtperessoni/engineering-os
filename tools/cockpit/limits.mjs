@@ -17,6 +17,7 @@ export const LIMITS = {
   tokenDays: 14,
   // Recent work (owner request, 2026-11-08): the page's "Recent only" filter (shared/topics.mjs).
   recentHours: 24, // "Recent only" keeps open sessions active, and sessions ended, this recently
+  noteGraceMin: 15, // a session that stopped this soon after its own note belongs to that note's chapter (plan 030, shared/story.mjs)
 };
 
 // Context window per model id; the first match wins. PRD open question 1: a constant until the harness records it.

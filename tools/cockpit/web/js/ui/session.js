@@ -2,8 +2,8 @@
 import { dur, plural, tok } from '../../../shared/format.mjs';
 import { dayOf, ms } from '../../../shared/time.mjs';
 import { ring, spark } from '../charts/bars.js';
-import { ago, minsSince } from '../clock.js';
-import { projName, sesName, sessionAsks, sessionRun, sessionSays, sessionState, subjectTitle, termName, waitsForYou } from '../derive.js';
+import { ago } from '../clock.js';
+import { projName, sesName, sessionAsks, sessionRun, sessionSays, sessionState, subjectTitle, termName } from '../derive.js';
 import { html } from '../html.js';
 import { md } from '../markdown.js';
 import { S } from '../state.js';
@@ -49,44 +49,18 @@ export function ranChips(r) {
   return c.length ? html`<div class="rchips">${c}</div>` : html`<div class="muted fs-12-5">nothing recorded: no skill, subagent, check or commit</div>`;
 }
 
-/** The ticket's status in one sentence, from the sessions that worked on it and its run: what to do next. */
-export function statusCard(row, run, sessions) {
-  const busy = sessions.find((x) => x.status === 'busy');
-  const idle = sessions.filter((x) => sessionState(x) === 'idle' && waitsForYou(x));
-  let cls = 'quiet', head, body = '', action = '';
-  if (run?.waiting) {
-    cls = 'wait';
-    head = `⏸ Waiting for your answer: ${run.waiting.sheet_title ?? `gate ${run.waiting.gate ?? run.next}`}`;
-    body = `${run.waiting.items?.length ? `${plural(run.waiting.items.length, 'decision')} to make, ` : ''}waiting for ${
-      dur(minsSince(run.waiting.since ?? run.updated))}. The choices are listed below.`;
-    if (run.waiting.sheet_file) action = html`<button class="btn primary" data-file="${run.waiting.sheet_file}" data-runid="${run.id}">Open the sheet</button>`;
-  } else if (busy) {
-    cls = 'busy';
-    head = `● Working now: ${sesName(busy)}`;
-    body = sessionSays(busy).replace(/^Working: /, 'It is ');
-    action = openBtn(busy);
-  } else if (idle.length) {
-    const x = idle[0];
-    cls = 'wait';
-    head = `⏸ ${sesName(x)} waits for your reply`;
-    body = sessionAsks(x, 260) || `Idle for ${dur(minsSince(x.status_since))}.`;
-    action = html`${openBtn(x)} ${link(href.session(x.id), 'See the message')}`;
-  } else {
-    // Nothing runs or waits: say how it ended, and how sure that is (plan 013 D2).
-    const note = row.notes.at(-1);
-    const o = row.outcome;
-    const [, icon, label] = TASK_OUTCOME[o?.value] ?? ['', '•', 'Nobody is working on it now'];
-    cls = o?.closed ? (o.success ? 'done' : 'quiet') : 'quiet';
-    head = o?.reopened ? `▶ Reopened: a session worked on it after it was marked ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'closed'}`
-      : html`${icon} ${label}${o?.closed ? ' · nothing waits for you' : ''}`;
-    const why = !o ? '' : o.value === 'waiting' ? `Its closing note says ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'done'}, but its session asked you something after it: it is done only when nothing waits for you.`
-      : o.confidence === 'confirmed' ? `Confirmed by ${OUTCOME_FROM[o.from] ?? o.from}${o.status ? ` (${o.status})` : ''}.`
-      : o.value === 'delivered' ? 'Probable: its sessions committed or opened a PR, but no closing note or run says it is finished.' : o.value === 'no_result'
-        ? 'No commit, PR or closing note was recorded: it may be stalled or abandoned.' : '';
-    body = `${why} Last activity ${ago(row.last)}.${note?.left ? ` Left: ${note.left}.` : ''}`;
-  }
-  return html`<section class="statusbox ${cls}"><div class="sb-main"><div class="sb-h">${head}</div><div class="sb-b">${body}</div></div>${action
-    ? html`<div class="sb-a">${action}</div>` : ''}</section>`;
+/** How a task stands when nothing runs or waits: how it ended, and how sure that is (plan 013 D2). */
+export function endState(row) {
+  const o = row.outcome;
+  const [, icon, label] = TASK_OUTCOME[o?.value] ?? ['', '•', 'Nobody is working on it now'];
+  const cls = o?.closed ? (o.success ? 'done' : 'quiet') : 'quiet';
+  const head = o?.reopened ? `▶ Reopened: a session worked on it after it was marked ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'closed'}`
+    : html`${icon} ${label}${o?.closed ? ' · nothing waits for you' : ''}`;
+  const why = !o ? '' : o.value === 'waiting' ? `Its closing note says ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'done'}, but its session asked you something after it: it is done only when nothing waits for you.`
+    : o.confidence === 'confirmed' ? `Confirmed by ${OUTCOME_FROM[o.from] ?? o.from}${o.status ? ` (${o.status})` : ''}.`
+    : o.value === 'delivered' ? 'Probable: its sessions committed or opened a PR, but no closing note or run says it is finished.' : o.value === 'no_result'
+      ? 'No commit, PR or closing note was recorded: it may be stalled or abandoned.' : '';
+  return { cls, head, body: `${why} Last activity ${ago(row.last)}.`.trim() };
 }
 
 /** "What ran", per day, newest first: one block per session with its time, outcome, what it expects from you and the

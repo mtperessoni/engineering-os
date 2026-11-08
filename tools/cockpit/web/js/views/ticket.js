@@ -1,38 +1,73 @@
-// A ticket (or plan, PR, branch): its status, run, what has been done, notes, evidence and files.
-import { cut, dur, plural, sentence } from '../../../shared/format.mjs';
+// A ticket (or plan, PR, branch): its head, your move, its story, and beside them the PR, the runs and what needs a look.
+import { dur, plural } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
-import { KIND } from '../../../shared/vocab.mjs';
-import { detail } from '../api.js';
-import { ago, clock, minsSince } from '../clock.js';
-import { pbName, projName, sesName, sessionAsks, sessionSays, sessionState, sessionsOnTask, subjectTitle, waitsForYou, taskRows, taskRuns, taskSessions, taskTotals,
-  termName } from '../derive.js';
+import { KIND, SOURCE_WORDS } from '../../../shared/vocab.mjs';
+import { detail, lastMessage } from '../api.js';
+import { clock } from '../clock.js';
+import { pbName, projName, sesName, sessionsOnTask, subjectTitle, taskRows, taskRuns, taskSessions, taskTotals } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
-import { card, empty, href, kindChip, link, pill, reveal, tech } from '../ui/parts.js';
-import { runNo, runsCard } from '../ui/runs.js';
-import { journal, statusCard } from '../ui/session.js';
-import { stageCard } from '../ui/stage.js';
-import { outcomeBadge, progressBar, progressTimeline } from '../ui/task.js';
+import { moveOf, movePanel } from '../ui/move.js';
+import { arrange, orderSwitch, ticketOrder } from '../ui/order.js';
+import { card, empty, href, link, reveal, tech } from '../ui/parts.js';
+import { runMarks, runNo, runsCard } from '../ui/runs.js';
+import { journal } from '../ui/session.js';
+import { answers, criteriaCard, flowRail, lanes } from '../ui/answers.js';
+import { prCard, safeUrl, ticketMenu } from '../ui/stage.js';
+import { storyCard } from '../ui/story.js';
+import { outcomeBadge, progressBar } from '../ui/task.js';
 import { ticketTabs } from '../ui/usage.js';
-import { alertList } from '../ui/work.js';
+import { alertList, alertRows } from '../ui/work.js';
 
-/** What "your move" means here (plan 024): the shown run waiting at a gate, else the newest one that waits, with its question, sheet and how long; else
- *  the open sessions that finished their turn and what each said. */
-function moveOf(runs, sessions, runNo, shown) {
-  const r = shown?.waiting ? shown : [...runs].reverse().find((x) => x.waiting);
-  if (r) {
-    const w = r.waiting;
-    return { gate: { question: w.ask?.question ?? w.sheet_title ?? `your answer at ${w.gate ?? r.next}`, gate: w.gate ?? r.next ?? '?', run: `${pbName(r.playbook)} run ${runNo(r)}`,
-      run_id: r.id, since: w.since ? dur(minsSince(w.since)) : null, sheet_file: w.sheet_file ?? null, behind: Boolean(r.state_behind), status: r.status, above: r.id === shown?.id } };
-  }
-  const done = sessions.filter((x) => x.live && sessionState(x) === 'idle').slice(0, 3);
-  return { sessions: done.map((x) => ({ name: sesName(x), href: href.session(x.id), ago: ago(x.status_since ?? x.last), says: cut(sentence(x.ask?.summary ?? x.last_text), 200) })) };
+const URGENT = new Set(['critical', 'high']);
+
+/** One line of facts under the title: the PR, the work so far, what needs a look. */
+function factsLine(row, alerts) {
+  const t = taskTotals(row);
+  const pr = row.stage?.pr;
+  const url = safeUrl(pr?.url);
+  const urgent = alerts.filter((a) => URGENT.has(a.severity)).length;
+  return html`<div class="meta tk-facts">${pr?.number != null ? html`<span>${url ? html`<a href="${url}" target="_blank" rel="noopener noreferrer">PR #${pr.number}</a>` : html`PR #${pr.number}`}</span>` : ''}<span class="${pr?.number != null ? 'sep' : ''}">${t.sessions ? html`${plural(t.sessions,
+    'work session')} · <span title="The sum of its sessions' active time, from their transcripts">${dur(t.active)} of agent time</span> · ${plural(t.commits, 'commit')}` : 'no work session recorded'}</span>${row.parent?.title
+      ? html`<span class="sep">feature: ${row.parent.title}</span>` : ''}${row.title_from === 'tracker' ? tech(html`<span class="sep">title from the tracker</span>`) : ''}${alerts.length
+        ? html`<button class="chip tk-alert${urgent ? ' urgent' : ''}" data-jump="tk-look">${urgent ? `${urgent} urgent` : plural(alerts.length, 'alert')}</button>` : ''}</div>`;
+}
+
+/** The alerts as a count; urgent ones on screen, the rest on request. */
+function lookCard(alerts) {
+  if (!alerts.length) return '';
+  const urgent = alerts.filter((a) => URGENT.has(a.severity));
+  const rest = alerts.filter((a) => !URGENT.has(a.severity));
+  const body = html`${urgent.length ? alertRows(urgent) : ''}${rest.length ? html`<div class="tk-fold">${reveal('tk-look-rest', plural(rest.length, urgent.length ? 'more alert' : 'alert'))}${
+    shown('tk-look-rest') ? alertList(rest, 'tk-look') : ''}</div>` : ''}`;
+  return html`<div id="tk-look">${card('Needs a look', body, { flush: true, cls: 'tk-side-card' })}</div>`;
+}
+
+/** The runs in one line each; a click goes to its row in the full list under the story. */
+function runList(runs) {
+  if (!runs.length) return '';
+  return card('Playbook runs', html`<ul class="tk-runs">${[...runs].sort((a, b) => (ms(b.started) || 0) - (ms(a.started) || 0)).map((r) => html`<li><button class="tk-run" data-jump="run-${r.id}"><span class="tk-run-n">${pbName(r.playbook) || r.folder} ${runNo(r)}</span><span class="tk-run-m">${runMarks(r)}</span></button></li>`)}</ul>`, { flush: true, cls: 'tk-side-card tk-side-runs' });
+}
+
+/** A task on its project's list that nobody has worked on (plan 032): what its source says, and that. */
+function unstartedPage(project, source, task) {
+  const url = safeUrl(task.url);
+  const word = SOURCE_WORDS[source] ?? source;
+  const facts = [task.status, task.priority, task.type, task.due ? `due ${task.due}` : '', task.version, task.path].filter(Boolean);
+  return html`<div class="tk-page"><div class="tk-head"><div class="crumbs">${link(href.project(project), projName(project))} / from ${word}</div>
+    <div class="tk-title"><h1><span class="tkey">${task.id}</span> ${task.title ?? ''}</h1>${url ? html`<div class="tk-acts"><a class="btn ghost" href="${url}" target="_blank" rel="noopener noreferrer">Open in ${word}</a></div>` : ''}</div>
+    <div class="meta tk-facts">${facts.map((x) => html`<span>${x}</span>`)}</div></div>
+    ${card('The story', html`<div class="empty">Nobody has worked on it yet.</div>`, { cls: 'tk-story' })}</div>`;
 }
 
 export async function viewTicket(project, subject, runId) {
   const s = S.snap;
   const row = s.subjects.find((x) => x.project === project && x.subject === subject);
-  if (!row) return empty(`No subject ${subject} in ${projName(project)}.`);
+  if (!row) {
+    const source = s.sources?.find((x) => x.project === project);
+    const task = source?.tasks.find((t) => t.id === subject);
+    return task ? unstartedPage(project, source.source, task) : empty(`No subject ${subject} in ${projName(project)}.`);
+  }
   // The ticket with its branch aliases (plan 013 D1): their runs, sessions and alerts are the ticket's.
   const runs = taskRuns(row).sort((a, b) => (ms(a.started) || 0) - (ms(b.started) || 0));
   // The run the page speaks for: the one asked by its address, else the newest that waits for the owner, else the newest.
@@ -45,47 +80,27 @@ export async function viewTicket(project, subject, runId) {
   const keys = new Set(taskRows(row).map((r) => r.subject));
   const alerts = s.alerts.filter((a) => a.project === project && keys.has(a.subject) && !(row.mentioned ?? []).includes(a.session) && (S.details || a.severity !== 'low'));
   const keyIsTitle = row.kind !== 'ticket' || !row.title;
-  // Review 1 of slice 7: `waiting` is set for a blocked run and one waiting for review too; without Details, the waiting
-  // card says which, and the run's stepper (its caption) stays.
-  const unusual = run && !run.legacy && run.waiting ? { blocked: 'blocked', 'waiting-review': 'waiting for review' }[run.status] ?? null : null;
+  const move = moveOf({ row, run, runs, sessions, onTask });
+  const msg = move.kind === 'ask' ? await lastMessage(move.session.id, move.session.last) : null;
+  const footer = html`${mentioned.length ? html`<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${
+    shown('mentioned') ? html`<div class="list mt-8">${mentioned.map((x) => html`<a class="row" href="${
+      href.session(x.id)}"><div class="main"><div class="title">“${sesName(x)}”</div><div class="meta"><span>${
+        clock(x.started)}</span><span class="sep">${x.relation_why ?? 'only mentioned it'}</span></div></div></a>`)}</div>` : ''}</div>` : ''}
+    <div class="fold">${reveal('ticket-tech', 'technical details of each session')}${shown('ticket-tech') ? html`<div class="mt-10">${journal(sessions)}</div>` : ''}</div>`;
+  const hint = run && !run.legacy ? '' : 'no playbook run: the stages are inferred from what each session did (dashed)';
+  const order = ticketOrder();
   return html`
-    <div><div class="crumbs">${link(href.project(project), projName(project))} / ${(KIND[row.kind] ?? KIND.ticket)[0].toLowerCase()}</div>
-    <div class="hero"><div class="flex-1">${kindChip(row.kind)}<h1>${keyIsTitle ? subjectTitle(row)
-      : html`<span class="tkey">${row.subject}</span> ${row.title}`}</h1>
-      <div class="meta">${(() => { const t = taskTotals(row); return t.sessions ? html`${plural(t.sessions,
-        'work session')} · <span title="The sum of its sessions' active time, from their transcripts">${dur(t.active)} of agent time</span> · ${plural(t.commits, 'commit')}` : 'no work session recorded'; })()}${row.parent?.title
-          ? html` · feature: ${row.parent.title}` : ''}${row.title_from === 'tracker' ? tech(' · title from the tracker') : ''}</div></div></div></div>
-    ${ticketTabs(row.project, row.subject, 'story')}
-    ${statusCard(row, run, sessions.filter((x) => onTask.has(x.id)))}
-    ${run?.waiting ? card('What it waits for from you', html`<div class="list"><div class="row"><div class="main"><div class="title">${
-      run.waiting.ask?.question ?? run.waiting.sheet_title ?? html`Your answer at ${run.waiting.gate ?? run.next}`}</div><div class="meta"><span>gate ${
-        run.waiting.gate ?? run.next}</span>${unusual ? html`<span class="sep"><b>${unusual}</b></span>` : ''}<span class="sep">waiting for ${dur(minsSince(run.waiting.since))}</span>${run.waiting.sheet_file
-          ? html`<span class="sep mono">${run.waiting.sheet_file}</span>` : ''}</div></div>${run.waiting.sheet_file
-            ? html`<button class="btn primary" data-file="${run.waiting.sheet_file}" data-runid="${run.id}">Open the sheet</button>` : pill(run.status)}</div>
-      ${run.waiting.ask?.items?.length ? run.waiting.ask.items.map((i) => html`<div class="row"><div class="main"><div class="title">${i.n}. ${i.title}</div><div class="meta">${
-        i.choices.map((c, k) => html`<span class="${k ? 'sep' : ''}">${c.letter}) ${c.text}${i.recommended === c.letter ? ' ★' : ''}</span>`)}</div></div></div>`)
-        : (run.waiting.items ?? []).map((i) => html`<div class="row"><div class="main say">${i}</div></div>`)}
-      ${run.waiting.answer_hint ? html`<div class="row"><div class="main"><b>How to answer:</b> ${run.waiting.answer_hint}</div></div>` : ''}
-      ${(run.handoff?.open ?? []).map((o) => html`<div class="row"><div class="main muted">Open: ${o}</div></div>`)}
-      ${(() => { const asking = sessions.filter((x) => x.live && sessionState(x) === 'idle' && waitsForYou(x) && x.linkKind !== 'subject'); return asking.map((x) => html`<a class="row" href="${href.session(x.id)}"><div class="main"><div class="title">Reply in ${termName(x)}</div><div class="meta">${sessionAsks(x, 300) || sessionSays(x)}</div></div>${pill('idle', 'answer there')}</a>`); })()}</div>`, { flush: true }) : ''}
-    ${stageCard(row, { move: moveOf(runs, sessions, runNo, run) })}
+    <div class="tk-page"><div class="tk-head"><div class="crumbs">${link(href.project(project), projName(project))} / ${(KIND[row.kind] ?? KIND.ticket)[0].toLowerCase()}</div>
+      <div class="tk-title"><h1>${keyIsTitle ? subjectTitle(row) : html`<span class="tkey">${row.subject}</span> ${row.title}`}</h1><div class="tk-acts">${ticketMenu(row)}</div></div>
+      ${flowRail(row, s.sources)}
+      ${factsLine(row, alerts)}</div>
+    <div class="tk-tabs">${ticketTabs(row.project, row.subject, 'story')}${orderSwitch(order)}</div>
+    ${arrange(order, { summary: answers(row, s.sources), work: html`<div class="tk-grid">
+      <div class="tk-main">${movePanel(move, { row, msg })}${storyCard(row, { footer, hint, top: lanes(row) })}</div>
+      <aside class="tk-side" aria-label="About this ticket">${prCard(row)}${criteriaCard(row)}${runList(runs)}${lookCard(alerts)}</aside>
+    </div>` })}</div>
     ${S.details && row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
       ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
-    ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}
     ${await runsCard(row, runs, sessions, pick?.id)}
-    ${card('What happened', html`${progressTimeline(row)}
-      ${mentioned.length ? html`<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${
-        shown('mentioned') ? html`<div class="list mt-8">${mentioned.map((x) => html`<a class="row" href="${
-          href.session(x.id)}"><div class="main"><div class="title">“${sesName(x)}”</div><div class="meta"><span>${
-            clock(x.started)}</span><span class="sep">${x.relation_why ?? 'only mentioned it'}</span></div></div></a>`)}</div>` : ''}</div>` : ''}
-      <div class="fold">${reveal('ticket-tech', 'technical details of each session')}${shown('ticket-tech') ? html`<div class="mt-10">${
-        journal(sessions)}</div>` : ''}</div>`, { hint: run && !run.legacy
-          ? 'newest first · solid stages were recorded by the run, dashed ones inferred from a session'
-            : 'newest first · no playbook run: the stages are inferred from what each session did (dashed)' })}
-    ${row.notes.length ? card('Outcome notes', html`<div class="list">${
-      row.notes.slice().reverse().map((n) => html`<div class="row"><div class="main"><div class="meta"><span>${clock(n.ts)}</span></div>${n.title
-        ? html`<div class="title">${n.title}</div>` : ''}${n.did ? html`<div class="say">${n.did}</div>` : ''}${n.left
-          ? html`<div class="say"><b>Left:</b> ${n.left}</div>` : ''}${n.wrong ? html`<div class="say"><b>Went wrong:</b> ${n.wrong}</div>` : ''}${n.lesson
-            ? html`<div class="say"><b>Lesson:</b> ${n.lesson}</div>` : ''}</div>${pill(n.result)}</div>`)}</div>`, { flush: true }) : ''}
 `;
 }

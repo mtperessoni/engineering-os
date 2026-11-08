@@ -1,6 +1,6 @@
 # Plan 024: the cockpit says what to do, without clutter
 
-Status: slice 1 done (2026-11-08); slices 2–6 wait for the owner.
+Status: slice 1 done (2026-11-08); slice 5 done in plan 025; slices 4 and 6 absorbed by plan 030 on the ticket page; the rest of slices 2–3 waits for the owner.
 Size: L (six slices over the ticket page, the timeline, the shared CSS and a dev-only layout check). Owner request: 2026-11-08, "create a plan to improve our layout; more information for decisions, less clutter, nothing overflowing"; then "run in automatic mode and finish the run". That run covered slice 1 (defects first, R-DEL-03) and this plan. Slices 2–6 need the owner's yes.
 
 ## Why

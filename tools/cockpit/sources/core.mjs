@@ -1,6 +1,7 @@
 // What Core says: the phases of each playbook (its SKILL.md headings) and the titles of the change plans.
 import fs from 'node:fs';
 import path from 'node:path';
+import { redactText } from '../../run-log/log.mjs';
 import { num, subdirs } from './read.mjs';
 
 /** Phases per playbook from playbooks/<playbook>/SKILL.md, the file that numbers the steps: each `## S0 …`,
@@ -74,14 +75,59 @@ export function playbooksOf(core) {
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** A plan's title from its heading, up to the colon. */
+function titleOfHead(head) {
+  const text = head.replace(/^#+\s*/, '').replace(/^Plan\s+/i, '').trim();
+  const numbered = /^(\d+)\s*[:—-]\s*(.*)$/.exec(text); // "012: one artifact contract …" → "012 one artifact contract …"
+  return (numbered ? `${numbered[1]} ${numbered[2].split(':')[0]}` : text.split(':')[0]).trim();
+}
+
 /** Core plans: changes/<NNN-slug>/plan.md, titled by its first heading up to the colon. */
 export function planTitles(core) {
   return subdirs(path.join(core, 'changes')).flatMap((id) => {
     let head = '';
     try { head = fs.readFileSync(path.join(core, 'changes', id, 'plan.md'), 'utf8').split(/\r?\n/, 1)[0]; } catch { return []; }
-    const text = head.replace(/^#+\s*/, '').replace(/^Plan\s+/i, '').trim();
-    const numbered = /^(\d+)\s*[:—-]\s*(.*)$/.exec(text); // "012: one artifact contract …" → "012 one artifact contract …"
-    const title = (numbered ? `${numbered[1]} ${numbered[2].split(':')[0]}` : text.split(':')[0]).trim();
+    const title = titleOfHead(head);
     return title ? [{ id, num: id.split('-')[0], title }] : [];
   });
+}
+
+const PLAN_TITLE_MAX = 160;
+const PLAN_STATUS_MAX = 80;
+const PLAN_HEAD_LINES = 30;
+// The redaction takes a date for a phone number, and a plan's date is no personal data: only the text around it is judged.
+const redactAroundDates = (s) => s.split(/(\b\d{4}-\d{2}-\d{2}\b)/).map((part, i) => (i % 2 ? part : redactText(part))).join('');
+const tidy = (v, max) => { const t = redactAroundDates(String(v).replace(/\s+/g, ' ').trim()); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
+
+/** What a plan's status line says of its progress. No shape is enforced on those lines, so words that are not a known
+ *  start (slices done, phases done) mean it is under way, and no line says nothing: work on it decides (plan 032). */
+export function categoryOf(status, { archived = false } = {}) {
+  if (archived) return 'done';
+  const s = String(status ?? '').trim();
+  if (!s || /^(proposed|draft|approved)\b/i.test(s)) return 'todo';
+  return /^(done|closed|complete|completed|shipped|merged|superseded|abandoned|cancelled|canceled)\b/i.test(s) ? 'done' : 'doing';
+}
+
+/** The plans of a repository as its task list (plan 032): one per folder of `dirs`, its `archive/` included. Only the
+ *  title and status line leave the file, never its body. A repeated number keeps its folder in the id. */
+export function planTasks(root, dirs = ['changes']) {
+  const out = [];
+  const seen = new Set();
+  const add = (rel, folder, archived) => {
+    let lines = [];
+    try { lines = fs.readFileSync(path.join(root, rel, 'plan.md'), 'utf8').split(/\r?\n/, PLAN_HEAD_LINES); } catch { /* a folder with no plan.md is still a task */ }
+    const heading = lines.find((l) => /^#\s/.test(l));
+    const status = lines.map((l) => /^\W*status\s*\**\s*:\s*\**\s*(.+)$/i.exec(l)?.[1]).find(Boolean) ?? null;
+    const n = /^(\d+)-/.exec(folder)?.[1];
+    const id = n && !seen.has(`plan-${n}`) ? `plan-${n}` : `plan-${folder}`;
+    seen.add(id);
+    out.push({ id, title: tidy((heading && titleOfHead(heading)) || folder.replaceAll('-', ' '), PLAN_TITLE_MAX).replaceAll(' · ', ' · '), status: status ? tidy(status, PLAN_STATUS_MAX) : null,
+      category: categoryOf(status, { archived }), path: `${rel}${lines.length ? '/plan.md' : ''}` });
+  };
+  for (const dir of dirs) {
+    const base = path.join(root, dir);
+    for (const f of subdirs(base).sort()) if (f !== 'archive') add(`${dir}/${f}`, f, false);
+    for (const f of subdirs(path.join(base, 'archive')).sort()) add(`${dir}/archive/${f}`, f, true);
+  }
+  return out;
 }

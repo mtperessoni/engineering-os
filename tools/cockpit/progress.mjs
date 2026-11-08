@@ -11,6 +11,7 @@
 //   alertLifecycle which alerts still need the owner, which are only quality signals, which a later event resolved
 // Plan 013 §Design (D1 to D9) is the rationale; this file is the single place these rules live.
 import { emptyTab } from './shared/orchestrate.mjs';
+import { leftOf } from './shared/vocab.mjs';
 import { slug } from '../run-log/log.mjs';
 
 export const PROGRESS = {
@@ -88,11 +89,10 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const asksOwner = (s) => Boolean(s.on_prompt || s.asking?.length || ['question', 'decision'].includes(s.ask?.kind));
 const byTs = (a, b) => (fin(ms(a.ts)) ? ms(a.ts) : Infinity) - (fin(ms(b.ts)) ? ms(b.ts) : Infinity);
 
+export { leftOf };
+
 // --- outcome and activity ---------------------------------------------------------------------------------------------
 
-/** What a note says is left, or null when it says nothing is (plan 029). Whole wordings only: "Nothing pushed yet; slice 2 to do" is work left. */
-const NOTHING_LEFT = /^(?:(?:nothing|none|nada|nenhum|nenhuma|no work|n\/a)(?:\s+(?:left|remains|remaining|pending|pendente|else|more|to do))?\s*(?:[.!]\s*|[:—–]\s*.*)?|-+)$/i;
-export const leftOf = (n) => { const t = String(n?.left ?? '').trim(); return !t || NOTHING_LEFT.test(t) ? null : t; };
 
 /** What a note says for a task, or null while it cannot: unrelated sessions share an ad hoc task, so its note speaks only
  *  once every open session has said its own (plan 029). */
@@ -409,7 +409,7 @@ function factsLine(s) {
   const checks = (s.checks ?? []).filter((c) => typeof c.exit === 'number');
   if (checks.length) {
     const green = checks.filter((c) => c.exit === 0).length;
-    parts.push(`checks ${checks.at(-1).exit === 0 ? 'green' : 'red'} at the end (${green} of ${checks.length} green)`);
+    parts.push(`last check ${checks.at(-1).exit === 0 ? 'green' : 'red'}, ${green} of ${checks.length} green overall`);
   }
   return parts.length ? capital(parts.join(' · ')) : null;
 }

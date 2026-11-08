@@ -1,10 +1,12 @@
 // The Vault's layout: subject folders, digest files, a subject's kind, a project's name and repositories, and the
 // project a folder resolves to.
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parse as parseSubset } from '../../lib/yaml-subset.mjs';
 import { resolveProject } from '../../which-lite.mjs';
 import { parseFlowYaml } from '../../run-log/flow-yaml.mjs';
+import { planTasks } from './core.mjs';
 import { cached, filesIn, isoOf, num, str, subdirs } from './read.mjs';
 
 export function defaultProjectOf(vault, cwd, hint, cache) {
@@ -65,6 +67,34 @@ export function readRemote(dir, cache) {
     created: isoOf(p.created), updated: isoOf(p.updated), merged: isoOf(p.merged), closed: isoOf(p.closed),
   }));
   return { synced: isoOf(r.value.synced), prs };
+}
+
+const CATEGORY = new Set(['todo', 'doing', 'done']);
+const TRACKER_FILE = '_tracker.yaml';
+const trackerTask = (t) => ({ id: str(t.id), title: str(t.title), status: str(t.status), category: ONE_OF(t.category, CATEGORY, 'todo'), priority: str(t.priority), type: str(t.type),
+  due: str(t.due), version: str(t.version), parent: str(t.parent), updated: isoOf(t.updated), url: str(t.url) });
+
+/** A project's source of truth for what its tasks are (plan 032): `bindings.tasks` for plans in its repository, read
+ *  live, or the file tools/tracker-sync wrote for its `bindings.tracker`. state: ok | not_connected | failed (the list
+ *  is then the last good one) | none. A source that cannot be read says why: it never reads as "nothing to do". */
+export function taskSource(vault, p, cache) {
+  const base = { project: p.id, source: null, state: 'none', synced: null, error: null, tasks: [] };
+  const yaml = cached(cache, path.join(vault, 'projects', p.dir, 'project.yaml'), (t) => parseSubset(t)).value;
+  const bound = yaml?.bindings;
+  if (bound?.tasks?.source === 'plans') {
+    const dirs = Array.isArray(bound.tasks.dirs) ? bound.tasks.dirs : ['changes'];
+    const root = (yaml.repos?.[bound.tasks.repo]?.paths ?? []).find((x) => !x.includes('*'));
+    const found = root ? dirs.filter((d) => fs.existsSync(path.join(root, d))) : [];
+    if (!found.length) return { ...base, source: 'plans', state: 'failed', error: `no ${dirs.join(', ')} folder in repository ${bound.tasks.repo}` };
+    return { ...base, source: 'plans', state: 'ok', tasks: planTasks(root, found) };
+  }
+  const kind = bound?.tracker?.kind;
+  if (!kind || kind === 'none') return base;
+  const r = cached(cache, path.join(vault, 'projects', p.dir, 'tickets', TRACKER_FILE), (t) => parseFlowYaml(t)).value;
+  if (!r || typeof r !== 'object') return { ...base, source: kind, state: 'not_connected', error: 'not read yet' };
+  const error = str(r.error);
+  return { ...base, source: kind, state: !error ? 'ok' : /^not connected/.test(error) ? 'not_connected' : 'failed', synced: isoOf(r.synced), error,
+    tasks: (Array.isArray(r.tasks) ? r.tasks : []).filter((t) => t?.id).map(trackerTask) };
 }
 
 /** A project's display name (`name` in its project.yaml) and its repositories named by their remote's last segment,

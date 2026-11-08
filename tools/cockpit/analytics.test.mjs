@@ -23,7 +23,7 @@ function ses(o = {}) {
     turns: o.turns ?? 40, tool_calls: o.tool_calls ?? 60, owner_turns: o.owner_turns ?? 4,
     edits: o.edits ?? 3, compactions: o.compactions ?? 0, interrupts: o.interrupts ?? 0, denials: o.denials ?? 0, pushes: 0, prs: o.prs ?? 0,
     agents: o.agents ?? [], checks: o.checks ?? [], commits: o.commits ?? [{ sha: 'abc', ts: iso(61) }],
-    tool_errors: o.tool_errors ?? {}, flags: [], skills: [], eval: Boolean(o.eval), runs: o.runs ?? [],
+    tool_errors: o.tool_errors ?? {}, flags: [], skills: [], eval: Boolean(o.eval), runs: o.runs ?? [], usage_by_day: o.usage_by_day ?? [],
   };
 }
 const subject = (o = {}) => ({ project: 'a', subject: 'ABC-1', kind: 'ticket', title: 'Fix the thing', runs: [], sessions: [], playbook: null, status: null, ...o });
@@ -100,12 +100,61 @@ test('analytics: range, exclusions and coverage are counted and said, never gues
   ];
   const a = analyticsOf({ sessions, subjects: [subject({ sessions: ['in1', 'in2', 'live', 'old', 'prev'] })], runs: [] }, { days: 1, now: NOW });
   assert.equal(a.days, 1);
-  assert.deepEqual(a.coverage, { sessions: 5, eval: 1, live: 1, no_split: 1, adhoc: 1, unfiled: 0 });
+  assert.deepEqual(a.coverage, { sessions: 5, eval: 1, empty: 0, live: 1, no_split: 1, adhoc: 1, unfiled: 0 });
   // Stats leave out live sessions and those without a split; totals keep every non-eval session in range.
   assert.equal(a.kpis.current.tokens_new.n, 2);
   assert.equal(a.kpis.current.sessions, 4);
   assert.equal(a.kpis.previous.sessions, 1);
   assert.ok(!a.sessions.some((s) => s.id === 'ev'));
+});
+
+test('analytics: a session with no work (a tab opened, nothing asked) is said apart and weighs on no rate', T, () => {
+  const none = { turns: 0, tokens: 0, tokens_by: null, commits: [], checks: [] };
+  const sessions = [
+    ses({ id: 'tab', started: iso(5), live: true, ...none }),
+    ses({ id: 'quit', started: iso(5), ...none }),
+    ses({ id: 'w1', started: iso(60), checks: [{ exit: 1 }, { exit: 1 }, { exit: 1 }] }),
+  ];
+  const a = analyticsOf({ sessions, subjects: [subject({ sessions: ['w1'] })], runs: [] }, { days: 1, now: NOW });
+  assert.deepEqual(a.coverage, { sessions: 3, eval: 0, empty: 2, live: 0, no_split: 0, adhoc: 0, unfiled: 0 });
+  assert.equal(a.kpis.current.sessions, 1);
+  assert.equal(a.kpis.current.rework_rate, 1, 'one session worked, and it had rework');
+  assert.deepEqual(a.sessions.map((s) => s.id), ['w1']);
+  assert.ok(a.by.model.every((r) => r.key !== 'unknown'), 'no empty row in the comparison');
+});
+
+test('analytics: tool errors, subagents\' included, are weighed against the calls of the same streams', T, () => {
+  const heavy = { tool_errors: { Bash: 12 }, tool_calls: 60, agents: [{ type: 'Explore', tool_calls: 140 }] };
+  assert.deepEqual(sessionDrivers(ses(heavy)).map((d) => d.id), [], '12 errors in 200 calls is not friction');
+  const bad = { tool_errors: { Bash: 40 }, tool_calls: 60, agents: [{ type: 'Explore', tool_calls: 140 }] };
+  assert.match(sessionDrivers(ses(bad))[0].evidence, /40 tool errors in 200 calls \(20 %\)/);
+});
+
+test('analytics: by model and by day follow each message, and every view still adds up', T, () => {
+  const today = new Date(NOW).toLocaleDateString('sv');
+  const yesterday = new Date(NOW - 86400000).toLocaleDateString('sv');
+  const before = new Date(NOW - 3 * 86400000).toLocaleDateString('sv');
+  const u = (day, model, n, reread = 0) => ({ day, model, new: n, reread });
+  const both = ses({ id: 'both', project: 'a', started: iso(26 * 60), tokens_by: { in: 0, out: 100, cache_read: 30, cache_write: 0 }, usage_by_day: [u(yesterday, 'claude-opus-5-5', 60, 10), u(today, 'claude-opus-5-5', 30, 20), u(today, 'claude-sonnet-5-5', 10)] });
+  const older = ses({ id: 'older', project: 'b', started: iso(9 * 24 * 60), tokens_by: { in: 0, out: 7, cache_read: 0, cache_write: 0 }, usage_by_day: [u(today, 'claude-opus-5-5', 5), u('2026-10-29', 'claude-opus-5-5', 2)] });
+  const plain = ses({ id: 'plain', project: 'b', started: iso(60), tokens_by: { in: 0, out: 9, cache_read: 1, cache_write: 0 } });
+  const a = analyticsOf({ sessions: [both, older, plain], subjects: [subject({ sessions: ['both'] })], runs: [] }, { days: 7, now: NOW });
+  const day = (d) => a.daily.find((x) => x.day === d);
+  assert.equal(day(yesterday).tokens_new, 60);
+  assert.equal(day(yesterday).reread, 10);
+  assert.equal(day(today).tokens_new, 30 + 10 + 5 + 9, 'a session started earlier spends on the day it ran; one without messages stays on the day it started');
+  assert.deepEqual(day(today).by_project, { a: 40, b: 14 });
+  assert.equal(day(today).sessions, 1, 'sessions and time stay with the day each started');
+  assert.equal(day(before).tokens_new, 0);
+  assert.equal(a.earlier_new, 5, 'what the day series holds beyond the sessions of the range');
+  assert.equal(a.daily.reduce((n, d) => n + d.tokens_new, 0), a.kpis.current.tokens_new_total + a.earlier_new);
+  const model = (k) => a.by.model.find((r) => r.key === k);
+  assert.equal(model('claude-opus-5-5').tokens_new, 90 + 9, 'a session without messages counts under its first model');
+  assert.equal(model('claude-sonnet-5-5').tokens_new, 10);
+  assert.equal(model('claude-sonnet-5-5').n, 1);
+  assert.equal(model('claude-opus-5-5').tokens_total, 90 + 30 + 9 + 1);
+  assert.equal(model('claude-opus-5-5').active_min, null, 'a session\'s time cannot be split by model');
+  assert.equal(a.by.model.reduce((n, r) => n + r.tokens_new, 0), a.kpis.current.tokens_new_total);
 });
 
 test('analytics: a session is compared with the median of its group, an outlier only above a real p90', T, () => {

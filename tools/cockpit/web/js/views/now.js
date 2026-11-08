@@ -1,12 +1,15 @@
 // Now: the queue (plan 026): what to answer, to review and what works, a way into the focus mode, and the serious alerts.
 import { plural } from '../../../shared/format.mjs';
+import { playbookUsage } from '../api.js';
 import { clock } from '../clock.js';
 import { alertsToLook, lastSeenAt, nowInbox } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
-import { card } from '../ui/parts.js';
-import { inboxBoard, orchSummary } from '../ui/orchestrate.js';
+import { card, empty } from '../ui/parts.js';
+import { inboxBoard, noWork, orchSummary } from '../ui/orchestrate.js';
+import { problemsCard, problemsOf } from '../ui/problems.js';
 import { queueSteps } from '../ui/queue.js';
+import { sessionTile } from '../ui/session.js';
 import { alertList, recentChip } from '../ui/work.js';
 
 /** Now (plan 016, plan 023 slice 3, plan 026 slice 2): the queue, then the alerts; `compact` is the narrow side panel
@@ -24,6 +27,7 @@ export function viewNow({ compact = false } = {}) {
       ${inboxBoard(box, { compact: true })}</div>`;
   }
   const notifyOn = S.notify && globalThis.Notification?.permission === 'granted';
+  const usage = playbookUsage.held(); // what is held, never waited for: the queue must not hang on the transcripts
   return html`
     <div class="page-head qhead"><div class="qhead-main"><h1>Now</h1>${queueSteps(box)}
       <div class="summary-line qsub">${orchSummary(box, { counts: false })}</div></div>
@@ -32,7 +36,16 @@ export function viewNow({ compact = false } = {}) {
       <button class="chip${notifyOn ? ' on' : ''}" data-notify title="A browser notification when a session starts needing you (this browser only)">${
         notifyOn ? '✓ ' : ''}Notify me</button></div></div>
     ${recentLine(o)}
-    <div class="grid g-2 now-topics"><div>${inboxBoard(box)}</div><div class="grid now-side">${lookCard(top)}</div></div>`;
+    ${workingCards(box)}
+    <div class="grid g-2 now-topics"><div>${inboxBoard(box, { working: false })}</div><div class="grid now-side">${problemsCard(problemsOf(s, usage), { reading: !usage })}${lookCard(top)}</div></div>`;
+}
+
+/** Who is at work right now, as live cards (plan 033, owner 2026-11-08): the same list and count as the inbox's Working.
+ *  Each card is an `.oline` so the keys j, k and Enter reach it (main.js), and stays where it is while the session moves. */
+function workingCards(box) {
+  const cards = box.working.map((i) => html`<div class="otile oline" tabindex="0" data-row="${i.id}">${sessionTile(i.session)}</div>`);
+  return html`<section class="ibox iworking" id="working"><div class="section-title"><h2>Working <span class="count">${box.working.length}</span></h2><span class="hint">in the order they started</span></div>
+    ${cards.length ? html`<div class="tiles">${cards}</div>` : html`<div class="card">${empty(noWork())}</div>`}</section>`;
 }
 
 /** What "Recent only" left out, and the switch to see it (owner request, 2026-11-08). */

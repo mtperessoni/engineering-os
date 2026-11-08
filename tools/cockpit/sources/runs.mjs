@@ -81,11 +81,13 @@ function reportParts(text) {
   }
   const items = (lines = []) => lines.map((l) => plain(l.replace(/^(?:[-*]|\d+[.)])\s+/, '').replace(/\s*\(Next \d+\)/g, ''))).filter((x) => x && !/^none\b/i.test(x)).slice(0, 8);
   const matrix = (parts.facts ?? []).map((l) => /^[-*]\s+Matrix[^:]*:\s*(.+)$/.exec(l)?.[1]).find(Boolean);
+  const findingsLine = (parts.facts ?? []).map((l) => /^[-*]\s+Findings[^:]*:\s*(.+)$/.exec(l)?.[1]).find(Boolean);
   const outcome = (parts.outcome ?? []).join(' ');
   return {
     outcome: plain(outcome.replace(/^(?:done|partial|abandoned|blocked)\.\s*/i, ''), 600),
     verdict: reportVerdict(outcome),
     matrix: matrix ? plain(matrix) : null,
+    findings_line: findingsLine ? plain(findingsLine) : null,
     not_done: items(parts['not done']),
     next: items(parts.next).filter((x) => !/^close\b/i.test(x) && !/:\s*none\.?$/i.test(x)),
   };
@@ -105,12 +107,53 @@ function findingsOf(dir, cache) {
 
 const NO_REPORT = { outcome: '', verdict: null, matrix: null, not_done: [], next: [] };
 
+/** What a closed run's report says for the ticket page (plan 032), in its own words: whatever the verdict. */
+export function reportSaid(dir, status, cache) {
+  if (!CLOSED.has(status)) return null;
+  const f = inRun(dir, 'report.md') ?? inRun(dir, 'closing.md');
+  const r = f ? cached(cache, f, reportParts).value : null;
+  return r ? { outcome: r.outcome, findings: r.findings_line ?? null, not_done: r.not_done, next: r.next } : null;
+}
+
+const CRITERION = [[/^confirmed/i, 'confirmed'], [/^probable/i, 'probable'], [/^(?:not run|not_run)/i, 'not_run'], [/^(?:unmet|fail|not met)/i, 'unmet']];
+
+/** With no Kind column the id says it (playbooks/_shared/ac-verify.md): `AC-n` the ticket's, `AC-n.k` a case derived from
+ *  it, anything else (AC-r1, AC-p) an adjacent check. */
+const kindOfId = (id) => (/^AC-\d+$/i.test(id) ? 'ticket' : /^AC-\d+\./i.test(id) ? 'derived' : 'adjacent');
+
+/** A run's acceptance matrix, one row per criterion: its first table with an ID and a Status column, to its end. Columns
+ *  differ per playbook, so it is read by its header, never by position; `\|` inside a cell stays in the cell. No such table
+ *  gives []. Status: confirmed | probable | not_run | unmet | other. */
+export function parseMatrix(text) {
+  const lines = String(text).split(/\r?\n/);
+  const cells = (l) => l.split(/(?<!\\)\|/).slice(1, -1).map((x) => x.trim());
+  const at = lines.findIndex((l) => /^\|/.test(l) && cells(l).some((c) => /^id$/i.test(c)) && cells(l).some((c) => /^status$/i.test(c)));
+  if (at < 0) return [];
+  const head = cells(lines[at]).map((c) => c.toLowerCase());
+  const col = (name) => head.indexOf(name);
+  const after = lines.slice(at + 1);
+  const end = after.findIndex((l) => !/^\|/.test(l));
+  return (end < 0 ? after : after.slice(0, end)).filter((l) => /^\|\s*AC-/.test(l)).map((l) => {
+    const c = cells(l);
+    const raw = c[col('status')] ?? '';
+    const id = c[col('id')];
+    return { id, kind: col('kind') >= 0 ? String(c[col('kind')] ?? '').toLowerCase() : kindOfId(id), expected: plain(c[col('expected')] ?? '', 160),
+      status: CRITERION.find(([re]) => re.test(raw))?.[1] ?? 'other', note: plain(raw, 120) };
+  });
+}
+
+/** The criteria a run recorded: null with no matrix, [] with one this page cannot count (a free-form table). */
+export function criteriaOf(dir, cache) {
+  const f = inRun(dir, 'verification/ac-matrix.md');
+  return f ? cached(cache, f, parseMatrix).value ?? [] : null;
+}
+
 /** A closed run's verdict from its report (owner, 2026-11-08), and why it failed or stopped when it did: the report and
  *  the finding records say so; the progress line does not. `line` speaks for the run while it is closed on the page. */
 export function reportOf(dir, status, progress, cache) {
   if (!CLOSED.has(status)) return { verdict: null, why: null };
   const f = inRun(dir, 'report.md') ?? inRun(dir, 'closing.md');
-  const { verdict, ...said } = (f ? cached(cache, f, reportParts).value : null) ?? NO_REPORT;
+  const { verdict, findings_line: _line, ...said } = (f ? cached(cache, f, reportParts).value : null) ?? NO_REPORT;
   const stopped = status === 'partial' || status === 'abandoned';
   if (!stopped && !badVerdict(verdict ?? progressVerdict(progress))) return { verdict, why: null };
   const findings = findingsOf(dir, cache);
@@ -220,6 +263,8 @@ export function readRun(loc, { cache, phases, skipped }) {
     timeline: { lanes, marks, phases: phaseSpans(lanes, marks, status, waiting) },
     waiting, state_behind: stateBehind,
     ...report,
+    said: reportSaid(loc.dir, status, cache),
+    criteria: criteriaOf(loc.dir, cache),
     session_ids:[...new Set(events.map((e) => e.session).filter(Boolean).map(String))],
   };
 }

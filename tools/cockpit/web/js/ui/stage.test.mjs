@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { taskStage } from '../../../shared/stages.mjs';
-import { stageStepper, holderPill, nextLine, prList, backflowLine, closeCommand, closeButton, stageCard } from './stage.js';
+import { stageStepper, holderPill, nextLine, prList, backflowLine, closeCommand, ticketMenu, prCard } from './stage.js';
 
 const T = { timeout: 5000 };
 const EVIL = '<img src=x onerror=alert(1)>';
@@ -55,16 +55,22 @@ test('backflows: a count with its reasons, nothing when none', T, () => {
   assert.ok(out.includes('a PR was closed without merge') && out.includes('changes were requested on a PR'));
 });
 
-test('stage card: stepper, holder, next move, PRs with their sync time, close button; closed tasks have no close button', T, () => {
+test('plan 030: the PR card holds the PRs with their sync time and the moves back; the next move lives in the move panel', T, () => {
   const row = { project: 'b', subject: 'WIP-x', remote: { synced: '2026-11-07T10:00:00Z', prs: [pr({ ci: 'red' })] }, stage: st({ prs: [pr({ ci: 'red' })] }) };
-  const out = s(stageCard(row));
-  for (const w of ['Where it stands', 'class="stg"', 'your move', 'CI is red on PR #7', 'pr-list', 'data-copy=']) assert.ok(out.includes(w), w);
+  const out = s(prCard(row));
+  assert.match(out, /<h2>Pull request<\/h2>/);
+  assert.ok(out.includes('pr-list'));
   assert.match(out, /synced/);
-  const none = s(stageCard({ ...row, remote: null, stage: st() }));
-  assert.match(none, /No pull request facts/);
-  const closed = { ...row, stage: st({ outcome: { value: 'done', confidence: 'confirmed', closed: true, since: '2026-11-06T00:00:00Z' } }) };
-  assert.ok(!s(stageCard(closed)).includes('data-copy='));
-  assert.equal(s(stageCard({ project: 'b', subject: 'x' })), '', 'a row without a stage renders nothing');
+  assert.doesNotMatch(out, /your move|class="stg"/, 'not repeated here');
+  assert.match(s(prCard({ ...row, remote: null, stage: st() })), /No pull request facts/);
+  assert.equal(s(prCard({ project: 'b', subject: 'x' })), '', 'a row without a stage renders nothing');
+});
+
+test('plan 030: the thin stepper keeps the stages and the current PR state, marked for its own look', T, () => {
+  const out = s(stageStepper(st({ prs: [pr({ review: 'changes_requested' })] }), { thin: true }));
+  assert.match(out, /class="stg thin"/);
+  assert.match(out, /aria-current="step"/);
+  assert.match(out, /changes requested/);
 });
 
 test('close command: the run log note for this task, the same in PowerShell and bash; the button carries it', T, () => {
@@ -72,7 +78,12 @@ test('close command: the run log note for this task, the same in PowerShell and 
     'node tools/run-log/log.mjs note --project "b" --subject "WIP-feat-x" --result ok --title "…"');
   // Only the run log's own folder characters reach the shell: a quote, $ or ` cannot end or expand the argument.
   assert.equal(closeCommand({ project: 'o"k$(x)`y`', subject: "s'; rm -rf /" }), 'node tools/run-log/log.mjs note --project "o-k-x-y-" --subject "s-rm--rf-" --result ok --title "…"');
-  const btn = s(closeButton({ project: 'b', subject: EVIL }));
-  assert.ok(btn.includes('data-copy='), 'the page copies it on click');
-  assert.ok(!btn.includes('<img'), 'escaped in the attribute');
+  const open = { project: 'b', subject: EVIL, stage: { stage: 'pr' } };
+  const menu = s(ticketMenu(open));
+  assert.match(menu, /<wa-dropdown /);
+  assert.match(menu, /aria-label="More actions"/, 'its trigger has a name');
+  assert.ok(menu.includes('data-menu-copy="node tools/run-log/log.mjs'), 'the menu carries it');
+  assert.ok(!menu.includes('<img'), 'escaped in the attribute');
+  assert.doesNotMatch(s(ticketMenu({ ...open, stage: { stage: 'closed' } })), /Close: copy/, 'a closed task has nothing to close');
+  assert.equal((menu.match(/<wa-dropdown-item /g) ?? []).length, (menu.match(/<wa-dropdown-item [^>]*tabindex="0"/g) ?? []).length, 'if the kit never loads, each item is still reached by keyboard');
 });

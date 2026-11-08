@@ -17,22 +17,26 @@ Server side (Node ≥ 24, standard library only):
 | `analytics.mjs`, `progress.mjs`, `transcript.mjs`, `audit.mjs`, `eos-usage.mjs` | cost and reasons (`ANALYTICS`), a task's progress (plan 013), a session's audit and token use (plan 010) |
 | `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`), the write guard (`writeRefusal`) |
 | `control.mjs` | continuing an ended session (plan 017): `claude -r <id> -p` hidden in its folder, jobs in memory, stopped by PID tree |
+| `playbooks.mjs` | what each playbook cost and where (plan 033): every message of a surely linked session goes to one run by time, so a session on several runs never counts twice; served at `/api/playbooks`, kept 60 s; page `web/js/ui/playbooks.js` (`#/runs`) |
+| `hours.mjs` | new tokens hour by hour, today and yesterday (plan 033), from each message's own time, so a session across midnight splits; served at `/api/hours`, kept 60 s; page `web/js/ui/hours.js` (Insights) |
 | `sources/crons.mjs` | each project's scheduled jobs (plan 021): the `\Claude Crons\` tasks from `tools/cron/cron.mjs`, their job files and run records; served read-only at `/api/crons`, kept 30 s; page `web/js/views/crons.js` (`#/crons`) |
+| `tracker-refresh.mjs` | each tracker's list kept fresh (plan 032): `/api/tracker` answers from the files and starts `tools/tracker-sync/sync.mjs` hidden when a list is older than 15 minutes, one at a time, with a timeout, stopped with the server; `POST /api/tracker/refresh` is the board's Refresh button |
 | `vscode.mjs` | one click to a live session's tab (plan 018): the VS Code window holding its folder, from `storage.json`; `code <window>` then `code --open-url`, hidden, no shell |
 | `bridges.mjs`, `vscode-bridge/` | the cockpit inside VS Code (plan 025): `install.mjs` writes a stub extension that loads `bridge.mjs` from Core and follows its changes; each window serves `127.0.0.1` with a token and registers in `~/.claude/cockpit/bridges`; `bridges.mjs` finds a session's window and puts the text in its chat tab's box (`/api/compose`) or opens a new tab (`/api/launch`). The owner presses Enter in VS Code: the chat tab takes no outside send |
 | `../run-log/flow-yaml.mjs` | the reader of the run log's YAML, beside its writer |
 
-Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016; its "Recent only" filter and resolve marks), `inbox.mjs` (what waits for the owner, plan 023: Answer, Review, Working; the one count of the rail, Now's header, Now's default sections and the tab title; served at `/api/inbox`), `topics.mjs` (the threshold of "Recent only", from `LIMITS`; the topic key of a task's resolve mark), `stages.mjs` (a task's stage, plan 015; its state, plan 028), `reply.mjs` (where an answer to a session goes, plan 017).
+Shared by the server and the page (pure): `shared/tasks.mjs` (each project's source of truth joined to its work, plan 032), `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016; its "Recent only" filter and resolve marks), `inbox.mjs` (what waits for the owner, plan 023: Answer, Review, Working; the one count of the rail, Now's header, Now's default sections and the tab title; served at `/api/inbox`), `topics.mjs` (the threshold of "Recent only", from `LIMITS`; the topic key of a task's resolve mark), `stages.mjs` (a task's stage, plan 015; its state, plan 028), `reply.mjs` (where an answer to a session goes, plan 017).
 
 The page (`web/`, plain ES modules, no build):
 
 | File | Owns |
 |---|---|
-| `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css`, `css/queue.css`, `css/runs.css`, `css/tasklist.css` | the shell; colour and size tokens; layout; every component, then the utilities; Now's rows, its queue head and the focus mode (plan 026); the playbook runs (plan 026); the board of tasks (plan 028) |
+| `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css`, `css/queue.css`, `css/runs.css`, `css/tasklist.css`, `css/flowboard.css`, `css/ticket.css`, `css/kit.css` | the shell; colour and size tokens; layout; every component, then the utilities; Now's rows, its queue head and the focus mode (plan 026); the playbook runs (plan 026); the board of tasks (plan 028); the flow board and the head of a ticket's page (plan 032); the ticket page, and the vendored kit on the cockpit's tokens (plan 030) |
+| `vendor/webawesome@3.14.0/` | the one vendored kit (CKP-PRIN-05's exception): dropdown, dropdown item and tooltip, with their imports, license and `SHA256SUMS`, checked by `vendor.test.mjs`. Never edit these files; updating the kit is a delivery of its own |
 | `js/main.js` | the only DOM shell: loads the snapshot, follows the live stream, renders, owns every event (`ACTIONS`) |
 | `js/routes.js` | `ROUTES`: the first segment of the hash → its view |
 | `js/views/*.js` | one screen each, a pure function returning markup |
-| `js/ui/*.js`, `js/charts/*.js` | the blocks views are made of (`card`, `kpi`, `pill`, `link`, `pageOf`, `reveal`, `tipAttr`, …; `ui/taskboard.js`, the board of Work and of a project's page, and `ui/tasklist.js`, what a task says and the board's filters, plan 028; `ui/launch.js`, New session and the Start box of Work, plan 029) and the inline SVG charts |
+| `js/ui/*.js`, `js/charts/*.js` | the blocks views are made of (`card`, `kpi`, `pill`, `link`, `pageOf`, `reveal`, `tipAttr`, …; `ui/taskboard.js`, the board of Work and of a project's page, and `ui/tasklist.js`, what a task says and the board's filters, plan 028; `ui/launch.js`, New session and the Start box of Work, plan 029; `ui/move.js`, your move on a ticket, and `ui/story.js`, its story, plan 030; `ui/flowboard.js`, the board in the order of the work, and `ui/answers.js`, the head of a ticket's page: its flow rail, four answers, time axis and criteria, plan 032) and the inline SVG charts |
 | `js/derive.js`, `js/clock.js`, `js/state.js`, `js/api.js`, `js/html.js` | page rules in words, times relative to now, UI state, detail fetchers, `html```` |
 
 The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page files (never a test), so `../../shared/format.mjs` resolves the same in the browser and in `node:test`.
@@ -78,5 +82,6 @@ With a headless browser (`PLAYWRIGHT_CORE`, `CHROME_BIN`; default: the npx cache
 ```
 node --test tools/cockpit/dev/layout.e2e.mjs tools/cockpit/dev/compose.e2e.mjs   # the layout check on the fixture; the page to the bridge over a fake vscode
 node tools/cockpit/dev/layout-check.mjs --base http://127.0.0.1:4317/            # every route on real data
+node tools/cockpit/dev/ticket.e2e.mjs --ticket a/ABC-1                           # the ticket page: first screen in both orders, the order's switch, CSP, the kit's menu by keyboard and across a redraw
 node tools/cockpit/dev/live-check.mjs                                            # the real window: opens a chat tab and waits for the owner's two Enter presses
 ```

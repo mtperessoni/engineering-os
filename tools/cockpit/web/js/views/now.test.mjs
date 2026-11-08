@@ -7,6 +7,7 @@ import { lite } from '../../../serve.mjs';
 import { S } from '../state.js';
 import { route } from '../routes.js';
 import { sessionLine } from '../ui/orchestrate.js';
+import { rail } from './rail.js';
 
 const T = { timeout: 20000 };
 const f = fixture();
@@ -28,9 +29,43 @@ async function now(show = []) {
 }
 const rowsOf = (html) => html.split('class="oline ').slice(1);
 
+test('plan 033: a working session is a card at the top, with its running subagents, and the keys still reach it', T, async () => {
+  const running = { type: 'general', desc: 'Map the code', started: at, result: null, ended: null };
+  const done = { type: 'general', desc: 'Older one', started: at, result: 'ok', ended: at };
+  const sessions = snapX.sessions.map((x) => (x.id === 'BUSY-1' ? { ...x, agents: [running, done] } : x));
+  Object.assign(S, { snap: { ...snapX, sessions }, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
+  const html = String(await route('#/'));
+  const working = html.slice(html.indexOf('id="working"'), html.indexOf('id="answer"'));
+  assert.ok(html.indexOf('id="working"') > 0 && html.indexOf('id="working"') < html.indexOf('id="answer"'), 'before the queue');
+  assert.match(working, /class="tile busy"/, 'the card, moving');
+  assert.match(working, /class="otile oline" tabindex="0" data-row="BUSY-1"/, 'j, k and Enter reach it');
+  assert.match(working, /class="agent-chip"[^>]*>[\s\S]*?general · Map the code/);
+  assert.doesNotMatch(working, /Older one/, 'only what still runs');
+  assert.equal(html.split('data-row="BUSY-1"').length - 1, 1, 'once on the page');
+  assert.match(String(await route('#/compact')), /class="oline busy"|class="oline /, 'the narrow panel stays in lines');
+  assert.doesNotMatch(String(await route('#/compact')), /class="tile/);
+});
+
+test('plan 033: with nothing at work Now says so, and the step still has its section to jump to', T, async () => {
+  const quiet = { ...snapX, sessions: snapX.sessions.filter((x) => x.id !== 'BUSY-1') };
+  Object.assign(S, { snap: quiet, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
+  const html = String(await route('#/'));
+  assert.match(html, /id="working"[\s\S]*No session is working right now/);
+  assert.doesNotMatch(html, /class="tile/);
+});
+
+test('plan 033: the rail lists projects by name, whatever moves', T, () => {
+  const p = (id, name, live, last) => ({ id, name, live, last, subjects: 1, repos: [] });
+  const names = (projects) => { S.snap = { ...snapX, projects }; return [...String(rail('#/').nav).matchAll(/href="#\/p\/([^"]+)"/g)].map((m) => m[1]); };
+  const old = new Date(Date.now() - 86400000).toISOString();
+  assert.deepEqual(names([p('z', 'Zeta', 5, at), p('a', 'Alpha', 0, old), p('m', 'Mid', 1, at)]), ['a', 'm', 'z']);
+  assert.deepEqual(names([p('z', 'Zeta', 0, old), p('a', 'Alpha', 9, at), p('m', 'Mid', 0, old)]), ['a', 'm', 'z'], 'the same when others are live');
+  S.snap = snapX;
+});
+
 test('plan 026 slice 1: every row leads with a fixed state mark that names its state for screen readers', T, async () => {
   const rows = rowsOf(await now());
-  assert.ok(rows.length >= 4, 'the rows rendered');
+  assert.ok(rows.length >= 3, 'the rows rendered; a working session is a card (plan 033)');
   for (const r of rows) {
     assert.match(r, /^[^"]*" tabindex="0" data-row="[^"]+">\s*<span class="ostate [^"]*" role="img" aria-label="[^"]+" title="[^"]+">/, 'a state mark first');
     assert.doesNotMatch(r.slice(0, r.indexOf('oline-main')), /class="pill olight/, 'no pill of varying width in the first column');

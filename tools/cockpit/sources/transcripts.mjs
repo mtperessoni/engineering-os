@@ -4,8 +4,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { digestLines, redactText, subjectOf } from '../../run-log/log.mjs';
 import { LIMITS } from '../limits.mjs';
-import { ms } from '../shared/time.mjs';
+import { dayOf, ms } from '../shared/time.mjs';
 import { arr, cached, filesIn, isDir, str, subdirs } from './read.mjs';
+
+/** Several streams' tokens by day and model as one list: a session and its subagents. */
+function mergeUsage(lists) {
+  const out = new Map();
+  for (const u of lists.flat()) {
+    const k = `${u.day}|${u.model}`;
+    const row = out.get(k);
+    if (row) { row.new += u.new; row.reread += u.reread; } else out.set(k, { ...u });
+  }
+  return [...out.values()];
+}
 
 /** The folder name the harness gives a cwd under ~/.claude/projects. */
 export const transcriptSlug = (cwd) => String(cwd).replace(/[^A-Za-z0-9]/g, '-');
@@ -54,12 +65,13 @@ export function liveDigest(transcript, { vault, cache, now, prefixes, projectOf 
   const { subject, from } = subjectOf(body, { repo, prefixes });
   const project = projectOf(vault, body.cwd, from === 'ticket' ? subject : undefined, cache);
   const use = usageOf(lines, now);
-  const by = { ...use.by };
   const refs = new Set(use.run_refs);
   const tracker = { ...use.tracker };
-  for (const sub of readSubagents(transcript)) { const s = usageOf(sub.lines); for (const k of Object.keys(by)) by[k] += s.by[k]; s.run_refs.forEach((x) => refs.add(x)); Object.assign(tracker, s.tracker); }
+  const days = [use.usage_by_day];
+  for (const sub of readSubagents(transcript)) { const s = usageOf(sub.lines); days.push(s.usage_by_day); s.run_refs.forEach((x) => refs.add(x)); Object.assign(tracker, s.tracker); }
   const d = {
-    ...body, project, subject, subject_from: from, repo, source: 'live', tokens_by: { ...by, source: 'transcript' },
+    // tokens_by is the main session's, as in a digest: the agents' are in body.tokens_agents_by, and sessionRecord adds them.
+    ...body, project, subject, subject_from: from, repo, source: 'live', tokens_by: { ...use.by, source: 'transcript' }, usage_by_day: mergeUsage(days),
     activity: { buckets: use.buckets, now: use.now }, title: use.title, last_text: use.last_text, asking: use.asking, ask: use.ask, run_refs: [...refs], tracker,
     owner_last: use.owner_last, handback_at: use.handback_at, peer_reply: use.peer_reply, background: use.background, interrupted: use.interrupted,
   };
@@ -86,7 +98,8 @@ function isOwnerTurn(r) {
 
 /** What a transcript says, without its prompts: the token split, each message id counted once (the run log's rule);
  *  the harness's own session title (its latest `ai-title` record, the /resume title); the run folders its tool calls
- *  touched (`<subject>/<run folder>`, from any `tickets/<subject>/runs/<folder>` path in a tool input); and, when
+ *  touched (`<subject>/<run folder>`, from any `tickets/<subject>/runs/<folder>` path in a tool input); the new-work and
+ *  re-read tokens per local day and model (`usage_by_day`, from each message's own time and model); and, when
  *  `now` is given, new-work tokens (input + output + cache write) per 5-minute bucket over the last hour, the tool whose
  *  call has no result yet (its name only), the questions of an unanswered AskUserQuestion, and the model's last text
  *  message, redacted and cut (what it said to the owner last).
@@ -97,6 +110,7 @@ function isOwnerTurn(r) {
 export function usageOf(lines, now) {
   const by = { in: 0, out: 0, cache_read: 0, cache_write: 0 };
   const seen = new Set();
+  const perDay = new Map();
   const buckets = now ? new Array(12).fill(0) : null;
   const open = new Map();
   const runRefs = new Set();
@@ -160,6 +174,15 @@ export function usageOf(lines, now) {
     if (m.id) seen.add(m.id);
     by.in += u.input_tokens || 0; by.out += u.output_tokens || 0;
     by.cache_read += u.cache_read_input_tokens || 0; by.cache_write += u.cache_creation_input_tokens || 0;
+    const made = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_creation_input_tokens || 0);
+    const reread = u.cache_read_input_tokens || 0;
+    if (made || reread) {
+      const day = Number.isFinite(ms(r.timestamp)) ? dayOf(r.timestamp) : null;
+      const model = str(m.model);
+      const k = `${day}|${model}`;
+      const row = perDay.get(k) ?? perDay.set(k, { day, model, new: 0, reread: 0 }).get(k);
+      row.new += made; row.reread += reread;
+    }
     if (buckets) {
       const age = (now - ms(r.timestamp)) / 60000;
       if (age >= 0 && age < 60) buckets[11 - Math.floor(age / 5)] += (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_creation_input_tokens || 0);
@@ -172,7 +195,7 @@ export function usageOf(lines, now) {
   else if (peerText && !lastText) lastText = peerText;
   const said = lastText ? redactText(lastText.replace(/\s+/g, ' ').trim()) : null;
   return {
-    by, buckets, title, run_refs: [...runRefs], asking, tracker, owner_last: ownerLast,
+    by, usage_by_day: [...perDay.values()], buckets, title, run_refs: [...runRefs], asking, tracker, owner_last: ownerLast,
     handback_at: handbackAt, peer_reply: peer, interrupted, background: [...jobs.values()],
     ask: now ? askOf(lastText ? redactText(lastText) : null, asking) : null,
     last_text: said ? (said.length > TEXT_MAX ? `${said.slice(0, TEXT_MAX - 1)}…` : said) : null,
@@ -229,15 +252,16 @@ export function askOf(text, asking = []) {
 }
 
 /** An ended session's facts from its transcript and its subagents' transcripts, cached by the main file's mtime:
- *  token split, title, run folders touched. */
+ *  token split, tokens by day and model, title, run folders touched. */
 export function transcriptFacts(file, cache) {
   const r = cached(cache, file, (text) => {
     const main = usageOf(text.split('\n'));
     const by = { ...main.by };
     const refs = new Set(main.run_refs);
     const tracker = { ...main.tracker };
-    for (const sub of readSubagents(file)) { const s = usageOf(sub.lines); for (const k of Object.keys(by)) by[k] += s.by[k]; s.run_refs.forEach((x) => refs.add(x)); Object.assign(tracker, s.tracker); }
-    return { by, title: main.title, run_refs: [...refs], tracker };
+    const days = [main.usage_by_day];
+    for (const sub of readSubagents(file)) { const s = usageOf(sub.lines); for (const k of Object.keys(by)) by[k] += s.by[k]; days.push(s.usage_by_day); s.run_refs.forEach((x) => refs.add(x)); Object.assign(tracker, s.tracker); }
+    return { by, usage_by_day: mergeUsage(days), title: main.title, run_refs: [...refs], tracker };
   });
   return r.err ? null : r.value;
 }

@@ -1,0 +1,53 @@
+/* The playbooks board of #/runs (ui/playbooks.js): cards, real time against the estimate, where the context goes. */
+.pbcards { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); margin-bottom: var(--gap); }
+.pbcard { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--s1); border-radius: var(--r-md); padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); box-shadow: var(--shadow); min-width: 0; }
+.pbcard.warn { border-left-color: var(--warning); }
+.pbcard.bad { border-left-color: var(--critical); }
+.pbcard-head { display: flex; align-items: baseline; gap: var(--sp-2); justify-content: space-between; }
+.pbcard-name { font-weight: var(--fw-bold); font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.pbcard-value { font-size: var(--fs-md); color: var(--ink-2); }
+.pbcard-value b { font-size: var(--fs-2xl); font-weight: var(--fw-bold); color: var(--ink); }
+.pbstrip { display: flex; height: 10px; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-3); gap: 1px; }
+.pbstrip span { display: block; min-width: 2px; }
+.pbphase { font-size: var(--fs-sm); color: var(--ink-2); margin-top: calc(-1 * var(--sp-2)); }
+.pbfacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); color: var(--ink-2); }
+.pbfacts b { color: var(--ink); font-weight: var(--fw-medium); }
+.pbstates { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.pbsignals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-2); }
+.pbsignals li.warn { font-weight: var(--fw-medium); color: var(--ink); }
+.pbsignals li.bad { font-weight: var(--fw-medium); color: var(--critical); }
+
+.pb-legend { padding: 0 0 var(--sp-3); }
+.pbk-clock { background: color-mix(in srgb, var(--s1) 28%, var(--surface-3)); }
+.pbk-active { background: var(--s1); }
+.pbk-est { background: var(--ink); }
+.pbk-stop { background: var(--critical); }
+.pbruns { display: flex; flex-direction: column; gap: var(--sp-3); }
+/* Fixed columns: every track has one width, so its bars compare across runs. */
+.pbrun { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 240px; gap: var(--sp-3); align-items: center; }
+.pbrun-label { min-width: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
+.pbrun-task { color: var(--ink-2); }
+.pbrun-track { position: relative; height: 16px; border-radius: var(--r-xs); background: var(--surface-2); }
+.pbrun-clock, .pbrun-active { position: absolute; left: 0; border-radius: var(--r-xs); }
+.pbrun-clock { top: 0; bottom: 0; background: color-mix(in srgb, var(--s1) 28%, var(--surface-3)); }
+.pbrun-active { top: 4px; bottom: 4px; background: var(--s1); }
+.pbrun.warn .pbrun-clock { background: color-mix(in srgb, var(--warning) 40%, var(--surface-3)); }
+.pbrun.bad .pbrun-clock { background: color-mix(in srgb, var(--critical) 32%, var(--surface-3)); }
+.pbrun-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; }
+.pbrun-tick.est { background: var(--ink); }
+.pbrun-tick.stop { background: var(--critical); }
+.pbrun-facts { font-size: var(--fs-sm); color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px var(--sp-2); }
+.pbrun-facts b { color: var(--ink); font-weight: var(--fw-medium); }
+.pbrun-word { font-weight: var(--fw-medium); color: var(--ink); }
+.pbrun.bad .pbrun-word { color: var(--critical); }
+
+.pbctxs { display: flex; flex-direction: column; gap: var(--sp-3); }
+.pbctx { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }
+.pbctx-name { font-weight: var(--fw-medium); font-size: var(--fs-md); }
+.pbctx-says { color: var(--ink-2); }
+.pbnever { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-md); }
+.pbnotes { margin: var(--sp-3) 0; }
+
+@media (max-width: 820px) {
+  .pbrun { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
+}

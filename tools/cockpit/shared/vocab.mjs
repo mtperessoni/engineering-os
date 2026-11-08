@@ -55,6 +55,15 @@ export const SKILL_VERB = table({
 export const TOOL = table({ Bash: 'running a command', PowerShell: 'running a command', Read: 'reading a file', Edit: 'editing a file', Write: 'writing a file', Grep: 'searching the code', Glob: 'looking for files', Agent: 'waiting on a subagent', Task: 'waiting on a subagent', WebFetch: 'reading a web page', WebSearch: 'searching the web', Skill: 'loading a skill', Workflow: 'running a workflow' });
 
 // --- task stages (plan 015, shared/stages.mjs) -------------------------------------------------------------------------
+/** The flow board's columns (plan 032): [label, what it means]. */
+export const FLOW_WORDS = table({
+  pending: ['Pending', 'Nobody started it'],
+  doing: ['In progress', 'Work on it, no pull request yet'],
+  review: ['Code review', 'A pull request is open'],
+  done: ['Merged / Done', 'Merged, or closed with nothing left'],
+});
+/** A project's source of truth for its tasks (plan 032). */
+export const SOURCE_WORDS = table({ plans: 'Plans in the repository', jira: 'Jira', clickup: 'ClickUp' });
 /** The four stages of a task's card: [label, what it means]. */
 export const STAGE_WORDS = table({
   doing: ['Doing', 'Agents and you work on it: from the first session to a pull request.'],
@@ -126,3 +135,7 @@ export const NEED_COUNT = table({
 });
 /** What there is to review, by kind, in Now's header: [one, many]. */
 export const REVIEW_COUNT = table({ problem: ['problem', 'problems'], check: ['result to check', 'results to check'], pending: ['with work left', 'with work left'], report: ['with no conclusion', 'with no conclusion'] });
+
+/** What a note says is left, or null when it says nothing is (plan 029). Whole wordings only: "Nothing pushed yet; slice 2 to do" is work left. */
+const NOTHING_LEFT = /^(?:(?:nothing|none|nada|nenhum|nenhuma|no work|n\/a)(?:\s+(?:left|remains|remaining|pending|pendente|else|more|to do))?\s*(?:[.!]\s*|[:—–]\s*.*)?|-+)$/i;
+export const leftOf = (n) => { const t = String(n?.left ?? '').trim(); return !t || NOTHING_LEFT.test(t) ? null : t; };

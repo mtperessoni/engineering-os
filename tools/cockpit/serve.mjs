@@ -19,6 +19,8 @@ import { scanTranscriptAsync, transcriptIndex } from './transcript.mjs';
 import { sessionAudit, phaseTokens } from './audit.mjs';
 import { eosUsageOf, catalogOf, usageOfScan } from './eos-usage.mjs';
 import { compareGroups, taskCost } from './task-cost.mjs';
+import { linkedSessions, playbookUsageOf, playbookWeights } from './playbooks.mjs';
+import { hoursOf, recentSessions } from './hours.mjs';
 import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
@@ -26,6 +28,7 @@ import { createControl } from './control.mjs';
 import { createOpener } from './vscode.mjs';
 import { createBridges } from './bridges.mjs';
 import { playbooksOf } from './sources/core.mjs';
+import { createTrackerRefresh, trackerSummary } from './tracker-refresh.mjs';
 import { launchProblem, launchPrompt } from './shared/launch.mjs';
 import { lastMessageOf } from './message.mjs';
 import { cronsOf } from './sources/crons.mjs';
@@ -41,6 +44,7 @@ const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
 const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 const FILE_MAX = 512 * 1024;
 const CRONS_MS = 30000; // how long the scheduled jobs' answer is kept
+const PLAYBOOKS_MS = 60000; // how long an answer read from many transcripts (playbooks, hours) is kept
 const REGISTRY_MS = 300; // registry changes within this window share one rebuild (plan 023 slice 4)
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -54,7 +58,7 @@ const HEADERS = {
 export function lite(s) {
   return {
     ...s,
-    sessions: s.sessions.map(({ checks, tool_errors, skills, ...x }) => ({ ...x, checks_red: checks.filter((c) => c.exit && c.exit !== 0).length, checks_total: checks.length })),
+    sessions: s.sessions.map(({ checks, tool_errors, skills, usage_by_day, ...x }) => ({ ...x, checks_red: checks.filter((c) => c.exit && c.exit !== 0).length, checks_total: checks.length })),
     runs: s.runs.map(({ events, files, dir, evidence, why, ...r }) => ({ ...r, files_count: files.length, evidence_count: evidence.length, why: why ? { line: why.line } : null })),
   };
 }
@@ -106,7 +110,7 @@ function readJson(req) {
   });
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, control = createControl(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), crons = () => cronsOf() } = {}) {
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), control = createControl(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), crons = () => cronsOf() } = {}) {
   const cache = createCache();
   // Scheduled jobs (plan 021): schtasks is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
   let cronRead = { at: 0, body: null };
@@ -142,6 +146,20 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     eos = { key, body: JSON.stringify(eosUsageOf(snap, { days, now: model.now ?? Date.now(), core, vault, scanOf: (id) => read.get(id) ?? null, catalog: catalog.value })) };
     return eos.body;
   }
+  // The playbooks view: its transcripts are read one file per tick and the answer kept for PLAYBOOKS_MS, since a live
+  // session changes the version every few seconds; requests during a read share it.
+  const kept = (read) => {
+    let at = 0, body = null, reading = null;
+    return () => {
+      if (body && Date.now() - at < PLAYBOOKS_MS) return Promise.resolve(body);
+      reading ??= read().then((b) => { body = b; at = Date.now(); return b; }).finally(() => { reading = null; });
+      return reading;
+    };
+  };
+  const scansOf = async (ids) => { const read = new Map(); for (const id of ids) read.set(id, await scanOf(id)); return (id) => read.get(id) ?? null; };
+  const playbooksBody = kept(async () => JSON.stringify(playbookUsageOf(snap, { scanOf: await scansOf(linkedSessions(snap.runs)), weights: playbookWeights(core), now: model.now ?? Date.now() })));
+  // New tokens hour by hour (plan 033), kept the same way: the sessions that moved since yesterday started.
+  const hoursBody = kept(async () => { const now = model.now ?? Date.now(); return JSON.stringify(hoursOf(snap, { scanOf: await scansOf(recentSessions(snap, now).map((s) => s.id)), now })); });
   const clients = new Set();
   const publish = () => {
     const body = JSON.stringify({ ...rest, error });
@@ -173,7 +191,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (req.method === 'POST' && ['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch'].includes(url.pathname)) return write(req, res, url.pathname);
+    if (req.method === 'POST' && ['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh'].includes(url.pathname)) return write(req, res, url.pathname);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
     if (url.pathname === '/api/control') return json(res, { token, jobs: control.list() });
     // Plan 025: what a new session can start from: Core's playbooks and the VS Code windows connected now.
@@ -223,12 +241,31 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       }
       return send(res, cronRead.code, 'application/json; charset=utf-8', cronRead.body);
     }
+    // Plan 032: the lists as the files have them, and an old one starts its reader hidden; the page never waits for a tracker.
+    if (url.pathname === '/api/tracker') {
+      if (!rest) rebuild();
+      tracker.ifOld(rest?.sources ?? []);
+      return json(res, { sources: trackerSummary(rest?.sources ?? []), ...tracker.status() });
+    }
     if (url.pathname === '/api/eos') {
       if (!snap) rebuild();
       if (!snap) return json(res, { error }, 503);
       const n = Number.parseInt(url.searchParams.get('days') ?? '', 10);
       const days = Number.isFinite(n) && n > 0 ? Math.min(n, 90) : 7;
       eosBody(days).then((body) => send(res, 200, 'application/json; charset=utf-8', body), (e) => json(res, { error: e.message }, 500));
+      return undefined;
+    }
+    if (url.pathname === '/api/playbooks') {
+      // What each playbook cost and where (playbooks.mjs), from the transcripts of the sessions surely on its runs.
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
+      playbooksBody().then((body) => send(res, 200, 'application/json; charset=utf-8', body), (e) => json(res, { error: e.message }, 500));
+      return undefined;
+    }
+    if (url.pathname === '/api/hours') {
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
+      hoursBody().then((body) => send(res, 200, 'application/json; charset=utf-8', body), (e) => json(res, { error: e.message }, 500));
       return undefined;
     }
     if (url.pathname === '/api/audit') {
@@ -334,6 +371,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     let body;
     try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
+    if (pathname === '/api/tracker/refresh') return json(res, { started: tracker.refresh(), ...tracker.status() });
     if (pathname === '/api/continue/stop') return control.stop(String(body.id ?? '')) ? json(res, { stopped: true }) : json(res, { error: 'no running job' }, 404);
     // Plan 025: a new chat tab in a window with the prompt in its box; the playbook is checked against Core's list.
     if (pathname === '/api/launch') {
@@ -408,6 +446,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       clearInterval(timer); clearInterval(ping);
       unwatch(); clearTimeout(soon); soon = null;
       control.stopAll();
+      tracker.stop();
       for (const res of clients) res.end();
       clients.clear();
       server.close(() => resolve());
