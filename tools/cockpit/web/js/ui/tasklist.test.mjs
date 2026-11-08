@@ -9,9 +9,9 @@ import { buildSnapshot } from '../../../model.mjs';
 import { lite } from '../../../serve.mjs';
 import { redirectOf, route } from '../routes.js';
 import { S } from '../state.js';
-import { sesName, subjectTitle } from '../derive.js';
+import { newestRun, sesName, subjectTitle } from '../derive.js';
 import { saysOf, taskLine } from './tasklist.js';
-import { runOnCard, taskCard } from './taskboard.js';
+import { taskCard } from './taskboard.js';
 
 const T = { timeout: 20000 };
 const f = fixture();
@@ -190,8 +190,32 @@ test('review 3: a card that is not in progress names no holder; an idle session 
   assert.doesNotMatch(says, /:\s*$/, 'no name followed by nothing');
   assert.ok(says.length > 0);
   S.snap = P;
-  const newest = runOnCard([{ id: 'late', started: iso(5) }, { id: 'early', started: iso(900) }]);
+  const newest = newestRun([{ id: 'late', started: iso(5) }, { id: 'early', started: iso(900) }]);
   assert.equal(newest.id, 'late');
+}));
+
+test('review 4: Recent only keeps what really moved even if its column says history; a session with nothing to say leaves no empty name', T, () => on(async () => {
+  const base = P.subjects.find((r) => r.subject === 'ABC-31');
+  const quiet = { ...base, work_state: 'done', state: { ...base.state, column: 'history', last: iso(20 * 1440), moved: iso(60) } };
+  const page = await at('#/work', { recent: true, snap: { ...P, subjects: [quiet] } });
+  assert.ok(cardOf(page, 'ABC-31'), 'a PR merged an hour ago on a task quiet for weeks');
+  const row = P.subjects.find((r) => r.subject === 'ABC-1');
+  const idle = P.sessions.find((x) => x.subject === 'ABC-1' && x.live && x.status === 'idle');
+  S.snap = { ...P, sessions: [{ ...idle, ask: null, asking: [], on_prompt: false, waits: false, closed: null }] };
+  const says = saysOf({ ...row, sessions: [idle.id], work_state: 'unconcluded' });
+  S.snap = P;
+  assert.doesNotMatch(says, /:\s*$/);
+  assert.match(says, /never said whether it finished/);
+}));
+
+test('review 3: the text filter finds a task by its joined PR; Feature keeps apart two parents with the same title', T, () => on(async () => {
+  const found = await at('#/work', { q: 'pr-fe-90' });
+  assert.ok(cardOf(found, 'ABC-30'), 'the PR has no card of its own, so its ticket answers for it');
+  assert.equal(cards(await at('#/work', { q: 'no task has this name' })).length, 0);
+  const of = (sub, parent) => ({ ...P.subjects.find((r) => r.subject === sub), parent });
+  const snap = { ...P, subjects: [of('ABC-30', { key: 'K-1', title: 'Same name' }), of('ABC-31', { key: 'K-2', title: 'Same name' }), of('ABC-32', { key: 'K-1', title: 'Same name' })] };
+  const page = await at('#/work', { group: 'feature', snap });
+  assert.deepEqual(page.split('<h2>').slice(1).filter((x) => x.startsWith('Same name')).map((x) => /class="count">(\d+)/.exec(x)[1]).sort(), ['1', '2']);
 }));
 
 test('owner, 2026-11-08: the project\'s analytics come before its board, as before', T, () => on(async () => {

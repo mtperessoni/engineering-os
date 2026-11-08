@@ -2,10 +2,9 @@
 // asks of the operator. The rules are shared/stages.mjs workState and ui/tasklist.js; this file draws them.
 import { cut, plural, tok } from '../../../shared/format.mjs';
 import { SECTION_OF, WORK_STATES } from '../../../shared/stages.mjs';
-import { ms } from '../../../shared/time.mjs';
 import { STAGE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
 import { ago } from '../clock.js';
-import { pbName, projName, sessionsOnTask, subjectTitle, taskRuns, taskTotals } from '../derive.js';
+import { newestRun, pbName, projName, sessionsOnTask, subjectTitle, taskRuns, taskTotals } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { startButton } from './launch.js';
@@ -24,7 +23,7 @@ const COLUMNS = [
   ['open', 'Left open', 'var(--s4)', ['pending', 'unconcluded']],
   ['done', 'Done', 'var(--good)', ['done']],
 ];
-const EDGE = { problem: 'problem', asks: 'needs', review: 'needs', working: 'working', process: 'working', pending: 'open', done: 'finished' };
+const EDGE = { problem: 'problem', asks: 'needs', review: 'needs', working: 'working', process: 'working', pending: 'open', unconcluded: 'open', done: 'finished' };
 
 /** What is wrong with a task, in words: the most severe three, and how many more on its page (plan 029). */
 function problemList(row) {
@@ -41,15 +40,12 @@ function stageRow(st, active) {
     !active || st.holder === 'nobody' ? '' : holderPill(st)}</div>${active && st.holder === 'you' ? nextLine(st) : ''}`;
 }
 
-/** The run whose steps a card shows: the newest, whichever of the task's subjects holds it. */
-export const runOnCard = (runs) => [...runs].sort((a, b) => (ms(a.started) || 0) - (ms(b.started) || 0)).at(-1);
-
 /** A task's card. withProject: the board spans projects. */
 export function taskCard(row, { resolved = false, withProject = false } = {}) {
   const state = WORK_STATES.includes(row.work_state) ? row.work_state : 'unconcluded';
   const [c, icon, word, help] = WORK_STATE_WORDS[state];
   const runs = taskRuns(row);
-  const run = runOnCard(runs);
+  const run = newestRun(runs);
   const activities = [...new Set(runs.map((r) => pbName(r.playbook)).filter(Boolean))].join(', ');
   const open = sessionsOnTask(row).filter((x) => x.live && !x.closed).length;
   const t = taskTotals(row);
@@ -81,15 +77,16 @@ function resolvedFold(rows, opts) {
     reveal(key, `${rows.length} resolved`)}</div></div>${shown(key) ? html`<div class="cards">${cardsOf(key, rows, 12, { ...opts, resolved: true })}</div>` : ''}</section>`;
 }
 
-/** The tasks under the tracker's parent, as cards; a Core plan under its own heading, the rest last. */
+/** The tasks under the tracker's parent, as cards; a Core plan under its own heading, the rest last. A parent is its key
+ *  in its project: two with one title stay apart. */
 function byFeature(rows, opts) {
   const NONE = 'No feature';
-  const nameOf = (r) => r.parent?.title ?? (r.kind === 'plan' ? 'Core plans' : NONE);
+  const groupOf = (r) => (r.parent?.title ? [`${r.project}/${r.parent.key ?? r.parent.title}`, r.parent.title] : r.kind === 'plan' ? ['plans', 'Core plans'] : [NONE, NONE]);
   const groups = new Map();
-  for (const r of rows) { const k = nameOf(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  for (const r of rows) { const [k, title] = groupOf(r); if (!groups.has(k)) groups.set(k, { title, list: [] }); groups.get(k).list.push(r); }
   const order = [...groups.keys()].sort((a, b) => (a === NONE) - (b === NONE));
   if (!order.length) return empty('No work matches.');
-  return order.map((k) => html`<section class="tsection"><div class="section-title"><h2>${k} <span class="count">${groups.get(k).length}</span></h2></div><div class="cards">${cardsOf(`board-f-${k}`, groups.get(k), 12, opts)}</div></section>`);
+  return order.map((k) => html`<section class="tsection"><div class="section-title"><h2>${groups.get(k).title} <span class="count">${groups.get(k).list.length}</span></h2></div><div class="cards">${cardsOf(`board-f-${k}`, groups.get(k).list, 12, opts)}</div></section>`);
 }
 
 /** The board of the given subject rows. Under a resolve mark a task leaves it until it moves again. */
