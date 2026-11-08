@@ -38,6 +38,9 @@ export function msChip(m) {
       ? html` ×${m.count}` : ''}</span>`;
 }
 
+/** One chip per stage in an entry: a repeated one carries its count, so no label repeats (plan 024 slice 3). */
+export const mergeMs = (list) => [...list.reduce((m, x) => { const k = x.label ?? x.key, p = m.get(k); return m.set(k, p ? { ...p, ...x, count: (p.count ?? 1) + (x.count ?? 1) } : x); }, new Map()).values()];
+
 /** The task's stages as a stepper (big) or a row of dots (mini): its whole path, where it is now, a regression in red. */
 export function progressBar(row, { mini = false } = {}) {
   const m = row.milestones;
@@ -108,7 +111,7 @@ export function progressTimeline(row) {
     if (e.outcome) return html`<li class="tl-item"><span class="tl-dot ${
       MS_LOOK.closed[1]}" aria-hidden="true">★</span><div class="tl-head"><span class="tl-when">${when(e.ts)}</span></div><div class="tl-h">${
         e.outcome.text ?? 'Closed'}</div></li>`;
-    if (e.r) return html`<li class="tl-item"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">▣</span><div class="tl-head"><span class="tl-when">${when(e.ts)}</span><span class="tag">playbook run</span></div><div class="tl-h">${link(href.run(e.r.id), `${pbName(e.r.playbook)} run`)} ${pill(e.r.status)}</div>${e.r.progress ? html`<div class="tl-b">${e.r.progress}</div>` : ''}<div class="tl-ms">${e.ms.map(msChip)}</div></li>`;
+    if (e.r) return html`<li class="tl-item"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">▣</span><div class="tl-head"><span class="tl-when">${when(e.ts)}</span><span class="tag">playbook run</span></div><div class="tl-h">${link(href.run(e.r.id), `${pbName(e.r.playbook)} run`)} ${pill(e.r.status)}</div>${e.r.progress ? html`<div class="tl-b">${e.r.progress}</div>` : ''}<div class="tl-ms">${mergeMs(e.ms).map(msChip)}</div></li>`;
     const x = e.x;
     const st = sessionState(x);
     const waits = st === 'idle' && waitsForYou(x);
@@ -124,7 +127,7 @@ export function progressTimeline(row) {
         x.subject !== row.subject ? html`<span class="tag">${x.subject}</span>` : ''}</div>
       <div class="tl-h">${story.headline}<span class="tl-src">${STORY_FROM[story.from] ?? ''}</span></div>
       ${story.body ? html`<div class="tl-b">${story.body}</div>` : ''}
-      ${e.ms.length ? html`<div class="tl-ms">${e.ms.map(msChip)}</div>` : ''}
+      ${e.ms.length ? html`<div class="tl-ms">${mergeMs(e.ms).map(msChip)}</div>` : ''}
       ${said}</li>`;
   });
   return html`<ol class="tl">${markup}</ol>${pager}`;

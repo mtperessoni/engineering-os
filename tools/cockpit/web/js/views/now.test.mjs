@@ -19,7 +19,7 @@ const mk = (id, o) => ({ ...base, id, name: id, title: `Title ${id}`, status: 'i
 const snapX = { ...P, runs: P.runs.map((r) => ({ ...r, waiting: null })), sessions: [...P.sessions.filter((x) => !x.live),
   mk('ANS-Q', { waits: true, ask: { kind: 'question', questions: ['Sigo?'], options: [], summary: 'q' } }),
   mk('ANS-D', { waits: true, entrypoint: 'claude-vscode', ask: { kind: 'decision', questions: [], options: ['1. Escopo: A) seguir B) parar'], summary: 'sheet' } }),
-  mk('REV-1', { ask: { kind: 'report', questions: [], options: [], summary: 'Done one' } }),
+  mk('REV-1', { ask: { kind: 'report', questions: [], options: [], summary: 'Done one thing' } }),
   mk('BUSY-1', { status: 'busy' })] };
 
 async function now(show = []) {
@@ -77,7 +77,7 @@ test('plan 026 review 1: only a confirmed link speaks for a gate, the newest fir
 test('plan 026 review 1: a closed answer says aria-expanded="false"; a folded result keeps its whole text on hover', T, async () => {
   const html = await now();
   assert.match(html, /data-show="reply-ANS-D" aria-expanded="false"/);
-  assert.match(rowsOf(html).find((r) => r.includes('data-row="REV-1"')), /class="oline-says oline-open"[^>]*title="Done one">/);
+  assert.match(rowsOf(html).find((r) => r.includes('data-row="REV-1"')), /class="oline-says oline-open"[^>]*title="Done one thing">/);
 });
 
 test('plan 026 slice 2: Now leads with the queue: three steps with the inbox counts and one Start into the focus mode', T, async () => {
@@ -108,7 +108,7 @@ test('plan 026 slice 2: a turn to review is one folded line that says its result
   const html = await now();
   const rev = rowsOf(html).find((r) => r.includes('data-row="REV-1"'));
   assert.match(rev, /^fold report"/, 'folded');
-  assert.match(rev, /class="oline-says[^"]*"[^>]*>Done one</);
+  assert.match(rev, /class="oline-says[^"]*"[^>]*>Done one thing</);
   assert.match(rev, /data-seen-mark="REV-1@/);
 });
 

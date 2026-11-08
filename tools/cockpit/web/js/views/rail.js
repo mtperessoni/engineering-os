@@ -15,6 +15,7 @@ export function rail(route) {
   const top = alertsToLook(s, lastSeenAt()).length; // the same alerts as Now's "Needs a look"
   const needs = nowInbox().counts.answer; // plan 023: the same number as Now's header and the tab title
   const standby = topicBuckets().standby.length;
+  const waitingRuns = (s.runs ?? []).filter((r) => r.waiting).length;
   const projects = [...s.projects].sort((a, b) => (b.live - a.live) || (ms(b.last) - ms(a.last)) || a.id.localeCompare(b.id));
   const active = projects.filter((p) => p.subjects || p.live);
   const quiet = projects.filter((p) => !p.subjects && !p.live);
@@ -26,6 +27,7 @@ export function rail(route) {
     <nav class="nav-group" aria-label="Views"><h4>Views</h4>
       ${item('#/', '◉', 'Now', needs ? html`<span class="badge" title="to answer">${needs}</span>` : '')}
       ${item('#/work', '▦', 'Work', standby ? html`<span class="badge" title="topics on standby">${standby}</span>` : '')}
+      ${item('#/runs', '▣', 'Runs', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '')}
       ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
       ${item('#/insights', '◔', 'Insights')}
       ${item('#/crons', '⟳', 'Crons')}

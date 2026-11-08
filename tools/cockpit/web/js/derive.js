@@ -1,6 +1,6 @@
 // Page rules and sentences over the snapshot: what a session or a subject is doing, in words. No DOM.
 import { html } from './html.js';
-import { cut, dur, plural } from '../../shared/format.mjs';
+import { cut, dur, plural, sentence } from '../../shared/format.mjs';
 import { ms } from '../../shared/time.mjs';
 import { inboxOf } from '../../shared/inbox.mjs';
 import { orchestrate } from '../../shared/orchestrate.mjs';
@@ -49,7 +49,7 @@ export function sessionAsks(s, n = 200) {
   if (a.kind === 'question') return `Asks you: ${cut(a.questions.join(' · '), n)}`;
   if (a.kind === 'decision') return `Wants your decision${a.options.length ? ` on ${a.options.length} items` : ''}${a.questions.length ? `: ${
     cut(a.questions.at(-1), n)}` : ''}`;
-  return `${waitsForYou(s) ? 'Finished, waiting for your next instruction' : 'Finished its turn'}${a.summary ? `: ${cut(a.summary, n)}` : ''}`;
+  return `${waitsForYou(s) ? 'Finished, waiting for your next instruction' : 'Finished its turn'}${sentence(a.summary) ? `: ${cut(a.summary, n)}` : ''}`;
 }
 export const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 

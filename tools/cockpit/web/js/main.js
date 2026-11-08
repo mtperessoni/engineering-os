@@ -125,7 +125,7 @@ function notifyNew() {
   }
 }
 window.addEventListener('hashchange',
-  (e) => { if ((location.hash || '').startsWith('#/focus')) enterFocus(new URL(e.oldURL).hash); S.pickRun = null; S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); ($('#main').querySelector('h1[tabindex]') ?? $('#main')).focus({ preventScroll: true }); }); });
+  (e) => { if ((location.hash || '').startsWith('#/focus')) enterFocus(new URL(e.oldURL).hash); S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); ($('#main').querySelector('h1[tabindex]') ?? $('#main')).focus({ preventScroll: true }); }); });
 document.addEventListener('focusout',
   (e) => { if (S.pending && $('#main').contains(e.target)) setTimeout(() => { if (!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '')) render(); }, 0); });
 
@@ -179,7 +179,6 @@ const ACTIONS = {
   tasktok: (t) => { taskTokens(t.dataset.tasktok).then(render); render(); },
   sev: (t) => { S.sev = t.dataset.sev; return true; },
   range: (t) => { S.range = Number(t.dataset.range); return true; },
-  run: (t) => { location.hash = href.run(t.dataset.run); },
   show: (t) => { if (S.show.has(t.dataset.show)) S.show.delete(t.dataset.show); else S.show.add(t.dataset.show); return true; },
   group: (t) => { S.group = t.dataset.group; store.set('cockpit.group', S.group); return true; },
   toggle: (t) => { S[t.dataset.toggle] = !S[t.dataset.toggle]; return true; },

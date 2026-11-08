@@ -24,7 +24,7 @@ export const S = {
   // Recent only (owner request, 2026-11-08): on by default, on Now and the boards; topics the owner marked resolved.
   recent: store.get('cockpit.recent', '1') === '1', resolved: readMarks('cockpit.resolved'),
   snap: null, version: null, runs: new Map(), sessions: new Map(), pending: false, connected: false, loadedAt: 0,
-  details: store.get('cockpit.details', '0') === '1', range: 14, sev: 'top', pickRun: null,
+  details: store.get('cockpit.details', '0') === '1', range: 14, sev: 'top',
   group: store.get('cockpit.group', 'status'), project: 'all', q: '', adhoc: false, older: false,
   show: new Set(), page: {},
   ana: null, anaLast: new Map(), anaDays: 7, anaBy: 'group', anaSort: 'tokens', anaOutcome: 'all', anaOutliers: false, anaReasons: false,

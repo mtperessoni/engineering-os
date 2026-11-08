@@ -1,7 +1,7 @@
 // Open sessions by topic (plan 016): a group per topic with its task's stage, a line per session with what it needs
 // now. Markup only: the decisions are shared/orchestrate.mjs (light, topic, order) and shared/stages.mjs (stage), the
 // words shared/vocab.mjs LIGHT_WORDS.
-import { cut, dur, plural } from '../../../shared/format.mjs';
+import { cut, dur, plural, sentence } from '../../../shared/format.mjs';
 import { ANSWER, NEEDS, REVIEW } from '../../../shared/orchestrate.mjs';
 import { limitsOf } from '../../../shared/topics.mjs';
 import { continueMode, decisionsOf, gateRunOf } from '../../../shared/reply.mjs';
@@ -90,7 +90,7 @@ const inPlace = (row) => ANSWER.has(row.light) && row.light !== 'waiting' && con
 export function itemSays(row) {
   const x = row.session;
   if (row.light === 'decision' && x.ask?.kind !== 'decision') { const g = gateAsk(x); if (g) return g; }
-  if (REVIEW.has(row.light)) return x.ask?.summary || sessionSays(x);
+  if (REVIEW.has(row.light)) return sentence(x.ask?.summary) || sessionSays(x);
   return (sessionAsks(x, Infinity) || sessionSays(x)).replace(/^Asks you: /, ''); // the card's state word already says it asks
 }
 
@@ -120,7 +120,7 @@ export function sessionLine(row, { compact = false, primary = false, fold = fals
   // Plan 026 slice 2: a folded turn to review says its result in one line, without the "Finished…" prefix.
   // Its result opens on a click (data-show), all of it.
   const foldKey = `says-${row.id}`, open = fold && shown(foldKey);
-  const whole = fold ? x.ask?.summary || lineSays(row) : lineSays(row);
+  const whole = fold ? sentence(x.ask?.summary) || lineSays(row) : lineSays(row);
   const says = open ? whole : cut(whole, fold ? 160 : compact ? 120 : 220);
   const run = compact ? null : sessionRun(x);
   const agents = (x.agents ?? []).filter((a) => !a.ended && !RUNNING.has(a.result)).length;

@@ -92,7 +92,7 @@ function moveBlock(move) {
   if (move.gate) {
     const g = move.gate;
     // The sheet and its button are in "What it waits for from you", above: this says what and why, without a third button.
-    return html`<div class="stg-move" data-move-gate="${g.gate}"><div class="stg-move-main"><b>${g.above ? "Answer the sheet above" : html`Open the ${g.run} tab above and answer its sheet`}: ${g.question}</b><div class="meta"><span>gate ${
+    return html`<div class="stg-move" data-move-gate="${g.gate}"><div class="stg-move-main"><b>${g.above ? "Answer the sheet above" : html`Open ${g.run} below and answer its sheet`}: ${g.question}</b><div class="meta"><span>gate ${
       g.gate}</span><span class="sep">${g.run}</span>${g.since ? html`<span class="sep">waiting for ${g.since}</span>` : ''}${g.sheet_file
       ? html`<span class="sep mono">${g.sheet_file}</span>` : ''}</div>${g.behind ? html`<div class="hint">Its state file still says "${g.status}": the run's
       ledger shows this gate waiting, with no answer after it.</div>` : ''}</div></div>`;
