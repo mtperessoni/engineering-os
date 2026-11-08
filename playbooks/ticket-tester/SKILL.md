@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell, git, Node and a browser runner; a tracker, a PR host and a design connector are used when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.6.0"
+  eos-version: "0.6.1"
   eos-maturity: "draft"
   eos-origin: "Built from the ticket-tester PRD of 2026-11-07 (plan 019) on the owner's bar 'are we 100 % green on all ACs?'; the demand shows inside feature sessions (e2e in 12 and AC verification in 5 of 23)."
   eos-owner: "owner"
