@@ -1,0 +1,74 @@
+// Tests for tools/cockpit/shared/inbox.mjs (plan 023 slice 1): one definition of what waits for the owner.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { inboxOf, inboxJson } from './inbox.mjs';
+import { seenKey } from './orchestrate.mjs';
+
+const T = { timeout: 5000 };
+const NOW = Date.parse('2026-11-08T15:00:00Z');
+const at = (minAgo) => NOW - minAgo * 60000;
+const iso = (minAgo) => new Date(at(minAgo)).toISOString();
+
+function ses(o = {}) {
+  return {
+    id: o.id, name: o.name ?? `${o.id}-name`, title: o.title ?? null, live: true, status: o.status ?? 'idle', status_since: o.status_since ?? at(5),
+    project: 'core', subject: o.subject ?? 'plan-010', started: iso(60), ended: null, last: iso(1),
+    asking: o.asking ?? [], ask: o.ask ?? null, runs: o.runs ?? [], relation: 'worked', on_prompt: o.on_prompt ?? false,
+  };
+}
+const ask = (kind, text) => ({ kind, questions: kind === 'report' ? [] : [text], options: [], summary: `${kind} summary` });
+const gate = (id, o = {}) => ({ id, project: 'core', subject: 'plan-013', title: '013 Task progress', status: 'waiting-human', updated: iso(40),
+  waiting: { gate: 'G2', sheet: 'plan', since: iso(o.minAgo ?? 40), open: [], sheet_file: null, sheet_title: o.title ?? 'Go-ahead sheet', items: [], answer_hint: null } });
+const subjects = [{ project: 'core', subject: 'plan-010', kind: 'plan', title: '010 Orchestrator cockpit' }, { project: 'core', subject: 'plan-013', kind: 'plan', title: '013 Task progress' }];
+
+const snap = {
+  subjects,
+  runs: [gate('core/plan-010/r1'), gate('core/plan-013/r1', { minAgo: 90, title: 'Verdict sheet' }), { id: 'core/plan-013/r0', status: 'done', waiting: null }],
+  sessions: [
+    ses({ id: 'prompt', on_prompt: true, status_since: at(2) }),
+    ses({ id: 'asks', ask: ask('question', 'Which branch?'), status_since: at(20) }),
+    ses({ id: 'gated', runs: [{ run: 'core/plan-010/r1', link: 'confirmed' }], status_since: at(10) }),
+    ses({ id: 'done', ask: ask('report') }),
+    ses({ id: 'busy', status: 'busy' }),
+  ],
+};
+
+test('inbox: Answer holds prompts, questions, decisions and a run at a gate no open session carries; longest wait first', T, () => {
+  const box = inboxOf(snap, { now: NOW });
+  assert.deepEqual(box.answer.map((i) => i.id), ['core/plan-013/r1', 'asks', 'gated', 'prompt'], 'by the time it has waited');
+  assert.deepEqual(box.answer.map((i) => i.light), ['gate', 'question', 'decision', 'waiting']);
+  assert.ok(!box.answer.some((i) => i.id === 'core/plan-010/r1'), 'the gate its open session already carries is not counted twice');
+  assert.deepEqual(box.review.map((i) => i.id), ['done']);
+  assert.deepEqual(box.working.map((i) => i.id), ['busy']);
+  assert.deepEqual(box.counts, { answer: 4, review: 1, working: 1 });
+});
+
+test('inbox: a seen mark takes a session out of the count; its gate does not come back as a separate item', T, () => {
+  const seen = new Set([seenKey(snap.sessions[1]), seenKey(snap.sessions[2])]);
+  const box = inboxOf(snap, { now: NOW, seen });
+  assert.deepEqual(box.answer.map((i) => i.id), ['core/plan-013/r1', 'prompt']);
+  assert.equal(box.counts.answer, 2);
+});
+
+test('inbox: a gate of a topic the owner resolved (under Recent only) leaves with its topic, so a resolve lowers the count', T, () => {
+  const resolved = new Map([['core/plan-013', at(1)]]);
+  assert.ok(inboxOf(snap, { now: NOW }).answer.some((i) => i.id === 'core/plan-013/r1'));
+  const box = inboxOf(snap, { now: NOW, recentHours: 24, resolved });
+  assert.ok(!box.answer.some((i) => i.id === 'core/plan-013/r1'), 'resolved after its gate opened');
+  const later = inboxOf({ ...snap, runs: [gate('core/plan-013/r1', { minAgo: 0 })] }, { now: NOW, recentHours: 24, resolved });
+  assert.ok(later.answer.some((i) => i.id === 'core/plan-013/r1'), 'a gate that opened after the resolve mark comes back');
+});
+
+test('inbox as JSON: plain fields for a client (the API, a mod), no session record, what it asks in one line', T, () => {
+  const j = inboxJson(inboxOf(snap, { now: NOW }));
+  assert.deepEqual(j.counts, { answer: 4, review: 1, working: 1 });
+  const q = j.answer.find((i) => i.id === 'asks');
+  assert.deepEqual(Object.keys(q).sort(), ['id', 'kind', 'light', 'name', 'project', 'says', 'since', 'subject', 'title']);
+  assert.equal(q.says, 'Which branch?');
+  assert.equal(q.title, '010 Orchestrator cockpit');
+  assert.equal(q.since, iso(20));
+  const g = j.answer.find((i) => i.kind === 'gate');
+  assert.deepEqual([g.says, g.title, g.subject], ['Verdict sheet', '013 Task progress', 'plan-013']);
+  assert.equal(j.answer.find((i) => i.id === 'prompt').says, null, 'a prompt in its tab: the page words it');
+  assert.ok(!JSON.stringify(j).includes('"session":'), 'no session record leaks');
+});

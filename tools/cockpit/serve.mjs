@@ -24,6 +24,8 @@ import { createControl } from './control.mjs';
 import { createOpener } from './vscode.mjs';
 import { lastMessageOf } from './message.mjs';
 import { cronsOf } from './sources/crons.mjs';
+import { inboxOf, inboxJson } from './shared/inbox.mjs';
+import { limitsOf } from './shared/topics.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
@@ -179,6 +181,14 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (url.pathname === '/api/snapshot') {
       if (!rest) rebuild();
       return rest ? send(res, 200, 'application/json; charset=utf-8', liteJson) : json(res, { error }, 503);
+    }
+    if (url.pathname === '/api/inbox') {
+      // Plan 023: what waits for the owner, from the page's own snapshot, under "Recent only" like the page's default
+      // (`?all=1` for everything). The browser's seen and resolve marks are its own, so a page may count fewer.
+      if (!rest) rebuild();
+      if (!rest) return json(res, { error }, 503);
+      const recentHours = url.searchParams.has('all') ? null : limitsOf(rest).recentHours;
+      return json(res, { version, generated, error, ...inboxJson(inboxOf(rest, { now: model.now ?? Date.now(), recentHours })) });
     }
     if (url.pathname === '/api/analytics') {
       // Computed per request from the full snapshot, memoised per snapshot version and range (1 to 90 days, default 7).

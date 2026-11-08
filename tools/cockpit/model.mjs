@@ -100,9 +100,11 @@ export function buildSnapshot(opts) {
       try { tm = transcript ? fs.statSync(transcript).mtimeMs : null; } catch { /* gone */ }
       const quiet = e.status === 'busy' && tm != null && now - tm > LIMITS.busyQuietMin * 60000;
       const status = e.status === 'busy' && !quiet ? 'busy' : 'idle';
+      // Plan 023: the harness marks "waiting" while the session stops on a prompt in its tab (a permission or a question).
+      const onPrompt = e.status === 'waiting';
       const since = quiet ? tm : num(e.statusUpdatedAt ?? e.updatedAt) || null;
-      const extra = { ...base, live: true, status, status_since: since, source: live ? 'live' : 'digest' };
-      const rec = live ? sessionRecord({ ...live, session: id }, extra) : prev ? { ...prev, name: extra.name, live: true, status, status_since: since, ended: null, entrypoint: base.entrypoint } : sessionRecord({ session: id, cwd: base.cwd, project: projectOf(vault, base.cwd, undefined, cache) }, extra);
+      const extra = { ...base, live: true, status, status_since: since, on_prompt: onPrompt, source: live ? 'live' : 'digest' };
+      const rec = live ? sessionRecord({ ...live, session: id }, extra) : prev ? { ...prev, name: extra.name, live: true, status, status_since: since, on_prompt: onPrompt, ended: null, entrypoint: base.entrypoint } : sessionRecord({ session: id, cwd: base.cwd, project: projectOf(vault, base.cwd, undefined, cache) }, extra);
       rec.open = openLinks({ ...rec, cwd: base.cwd ?? rec.cwd });
       byId.set(rec.id, rec);
     } catch (err) { skipped.push({ file: path.join(sessionsDir, `${e.pid}.json`), error: err.message }); }

@@ -113,6 +113,18 @@ test('snapshot is the light view: no check commands', T, async () => {
   assert.equal(d.checks.length, 1, 'details come per session');
 });
 
+test('inbox (plan 023): what waits for the owner, as plain JSON for a client; read-only like the rest', T, async () => {
+  const r = await get('/api/inbox');
+  assert.equal(r.status, 200);
+  assert.match(r.headers['content-type'], /application\/json/);
+  const j = JSON.parse(r.body);
+  assert.deepEqual(Object.keys(j.counts).sort(), ['answer', 'review', 'working']);
+  assert.ok(Array.isArray(j.answer) && Array.isArray(j.review) && Array.isArray(j.working));
+  assert.match(j.version, /^[0-9a-f]{12}$/, 'the snapshot it was read from');
+  assert.ok('error' in j && j.error === null, 'a stale snapshot would say so, as /api/snapshot does');
+  assert.equal((await get('/api/inbox', { method: 'POST' })).status, 405);
+});
+
 test('analytics: computed on request for a bounded number of days, without check commands', T, async () => {
   const r = await get('/api/analytics?days=30');
   assert.equal(r.status, 200);

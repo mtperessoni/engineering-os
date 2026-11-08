@@ -75,8 +75,9 @@ const awake = (s, now) => Boolean(s.live) && (s.status === 'busy' || !fin(ms(s.s
 /** When a session last did something: now while awake; an asleep one when it went idle; an ended one when it ended. */
 const lastOf = (s, now) => (awake(s, now) ? now : s.live ? ms(s.status_since ?? s.last ?? s.started) : ms(s.last ?? s.ended ?? s.started));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-/** Its last turn asks the owner something: a pending AskUserQuestion, or a question or decision in its last message. */
-const asksOwner = (s) => Boolean(s.asking?.length || ['question', 'decision'].includes(s.ask?.kind));
+/** It asks the owner something: stopped on a prompt in its tab (plan 023), a pending AskUserQuestion, or a question or
+ *  decision in its last message. */
+const asksOwner = (s) => Boolean(s.on_prompt || s.asking?.length || ['question', 'decision'].includes(s.ask?.kind));
 const byTs = (a, b) => (fin(ms(a.ts)) ? ms(a.ts) : Infinity) - (fin(ms(b.ts)) ? ms(b.ts) : Infinity);
 
 // --- outcome and activity ---------------------------------------------------------------------------------------------

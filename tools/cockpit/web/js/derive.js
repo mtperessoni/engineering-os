@@ -2,6 +2,7 @@
 import { html } from './html.js';
 import { cut, dur, plural } from '../../shared/format.mjs';
 import { ms } from '../../shared/time.mjs';
+import { inboxOf } from '../../shared/inbox.mjs';
 import { orchestrate } from '../../shared/orchestrate.mjs';
 import { limitsOf, recentSubject, topicActivity, topicsOf } from '../../shared/topics.mjs';
 import { CLOSED, PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
@@ -42,6 +43,7 @@ export function sessionRun(s) {
 /** What an idle session wants from the owner: its open question, else the start of its last message. */
 /** What a session expects from the owner, in one line: its question, the decision it wants, or that it finished. */
 export function sessionAsks(s, n = 200) {
+  if (s.on_prompt) return 'Stopped on a prompt in its tab (a permission or a question): answer it there';
   const a = s.ask;
   if (!a) return s.asking?.length ? `Asks you: ${cut(s.asking.join(' · '), n)}` : '';
   if (a.kind === 'question') return `Asks you: ${cut(a.questions.join(' · '), n)}`;
@@ -105,6 +107,7 @@ export const waitsForYou = (s) => (typeof s.waits === 'boolean' ? s.waits : sess
 export function sessionSays(s) {
   const st = sessionState(s);
   if (st === 'busy') return s.activity?.now ? `Working: ${toolText(s.activity.now.tool)} for ${secs(s.activity.now.since)}` : 'Working: thinking';
+  if (st === 'idle' && s.on_prompt) return `Stopped on a prompt in its tab ${ago(s.status_since)}, waiting for you`;
   if (st === 'idle') return `Finished its turn ${ago(s.status_since)}${waitsForYou(s) ? ', waiting for your reply' : ', nothing asked of you'}`;
   if (st === 'dormant') return `Asleep, idle for ${dur(minsSince(s.status_since))}`;
   return `Finished ${ago(s.ended ?? s.last)}`;
@@ -170,10 +173,11 @@ export const visibleRows = () => recentRows(S.snap.subjects.filter((r) => !r.ali
 
 /** Now's orchestration (plan 016) under the "Recent only" switch: open sessions active, and sessions ended, within
  *  recentHours, and no topic the owner resolved since its last activity (shared/orchestrate.mjs isResolved). */
-export function nowOrchestration(now = Date.now()) {
-  const s = S.snap;
-  return orchestrate(s, { now, seen: S.seenMarks, pinned: S.pins, resolved: S.resolved, recentHours: S.recent ? limitsOf(s).recentHours : null });
-}
+const nowOpts = (now) => ({ now, seen: S.seenMarks, pinned: S.pins, resolved: S.resolved, recentHours: S.recent ? limitsOf(S.snap).recentHours : null });
+export const nowOrchestration = (now = Date.now()) => orchestrate(S.snap, nowOpts(now));
+
+/** The inbox (plan 023) over the same switches as Now: the one count of the rail, Now's header and the tab title. */
+export const nowInbox = (now = Date.now()) => inboxOf(S.snap, nowOpts(now));
 
 /** The Topics screen's buckets (shared/topics.mjs) with this browser's resolve marks. */
 export const topicBuckets = (now = Date.now()) => topicsOf(S.snap, { now, seen: S.seenMarks, resolved: S.resolved });

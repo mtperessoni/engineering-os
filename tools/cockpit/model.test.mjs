@@ -459,6 +459,20 @@ test('review fixes: a "busy" entry whose transcript has been quiet for an hour i
   void root;
 });
 
+test('plan 023: a registry entry "waiting" is a session stopped on a prompt in its tab; it waits for the owner', T, () => {
+  const { opts } = fixture();
+  const id = 'aaaaaaaa-0000-0000-0000-000000000001';
+  const entry = JSON.parse(fs.readFileSync(path.join(opts.sessionsDir, '200.json'), 'utf8'));
+  let s = buildSnapshot({ ...opts, cache: createCache() });
+  assert.equal(s.sessions.find((x) => x.id === id).on_prompt, false, 'idle in the registry: no prompt');
+  fs.writeFileSync(path.join(opts.sessionsDir, '200.json'), JSON.stringify({ ...entry, status: 'waiting', statusUpdatedAt: NOW - 2 * 60000 }));
+  s = buildSnapshot({ ...opts, cache: createCache() });
+  const x = s.sessions.find((y) => y.id === id);
+  assert.equal(x.status, 'idle', 'not working');
+  assert.equal(x.on_prompt, true);
+  assert.equal(x.waits, true, 'a prompt in its tab waits for the owner');
+});
+
 test('review fixes: confirmed links need the full id or an 8-character prefix; unfiled means no project or no subject', T, () => {
   const { vault, opts } = fixture();
   write(vault, {

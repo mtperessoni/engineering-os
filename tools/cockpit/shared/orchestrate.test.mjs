@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/shared/orchestrate.mjs (plan 016 slice 1). Pure functions over page-snapshot records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LIGHTS, NEEDS, lightOf, seenKey, topicOf, orchestrate, newlyNeeding } from './orchestrate.mjs';
+import { LIGHTS, NEEDS, ANSWER, REVIEW, lightOf, seenKey, topicOf, orchestrate, newlyNeeding } from './orchestrate.mjs';
 
 const T = { timeout: 5000 };
 const NOW = Date.parse('2026-11-07T15:00:00Z');
@@ -16,7 +16,7 @@ function ses(o = {}) {
     status: o.status ?? (live ? 'idle' : 'ended'), status_since: o.status_since ?? at(5),
     project: o.project ?? 'core', subject: 'subject' in o ? o.subject : 'plan-010',
     started: iso(60), ended: live ? null : (o.ended ?? iso(30)), last: o.last ?? (live ? iso(1) : iso(30)),
-    asking: o.asking ?? [], ask: o.ask ?? null, runs: o.runs ?? [], relation: 'worked',
+    asking: o.asking ?? [], ask: o.ask ?? null, runs: o.runs ?? [], relation: 'worked', on_prompt: o.on_prompt ?? false,
   };
 }
 const subjects = [
@@ -28,6 +28,23 @@ const subjects = [
 ];
 
 // --- light ------------------------------------------------------------------------------------------------------------
+
+test('plan 023: a prompt in its tab is the light "waiting", first of all; answer and review are counted apart', T, () => {
+  assert.equal(LIGHTS[0], 'waiting', 'the most urgent light');
+  assert.deepEqual([...ANSWER], ['waiting', 'question', 'decision']);
+  assert.deepEqual([...REVIEW], ['check', 'report']);
+  assert.ok([...ANSWER, ...REVIEW].every((l) => NEEDS.has(l)), 'a need of either kind is still announced');
+  assert.equal(lightOf(ses({ on_prompt: true }), { now: NOW }), 'waiting');
+  assert.equal(lightOf({ ...ses({ on_prompt: true }), closed: { result: 'ok', ts: iso(10), title: 'done' } }, { now: NOW }), 'waiting', 'a closing note does not hide a prompt');
+  assert.equal(lightOf(ses({ on_prompt: true, status: 'busy' }), { now: NOW }), 'busy');
+  assert.equal(lightOf(ses({ on_prompt: true, status_since: at(13 * 60) }), { now: NOW }), 'dormant');
+  const snap = { subjects, runs: [], sessions: [
+    ses({ id: 'p', on_prompt: true }), ses({ id: 'q', ask: { kind: 'question', questions: ['Which?'], options: [] } }),
+    ses({ id: 'r' }), ses({ id: 'c', ask: { kind: 'report', questions: [], options: [], summary: 'Done' } }), ses({ id: 'b', status: 'busy' }),
+  ] };
+  const c = orchestrate(snap, { now: NOW }).counts;
+  assert.deepEqual([c.answer, c.review, c.busy, c.needs], [2, 2, 1, 4]);
+});
 
 test('light: what an open session needs, from its ask, its question or its waiting run', T, () => {
   const o = { now: NOW, runs: [{ id: 'core/plan-010/r1', waiting: { gate: 'G1' } }] };
@@ -55,8 +72,8 @@ test('light: a seen mark holds only while the state is unchanged', T, () => {
 });
 
 test('light: the order of urgency, needs first', T, () => {
-  assert.deepEqual(LIGHTS, ['question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'closed', 'ended']);
-  assert.deepEqual([...NEEDS], ['question', 'decision', 'check', 'report']);
+  assert.deepEqual(LIGHTS, ['waiting', 'question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'closed', 'ended']);
+  assert.deepEqual([...NEEDS], ['waiting', 'question', 'decision', 'check', 'report']);
 });
 
 test('light (plan 018): a live session its closing note closed is closed, unless it works or a pending ask or gate waits', T, () => {
@@ -150,7 +167,7 @@ test('orchestrate: groups by topic, the group needing you longest first, its row
   assert.equal(g.light, 'question');
   assert.equal(g.since, at(40), 'the longest wait in the group');
   assert.equal(o.groups[2].ended.length, 0, 'a session that ended before `since` is left out');
-  assert.deepEqual(o.counts, { question: 1, decision: 1, check: 0, report: 1, busy: 1, seen: 0, dormant: 0, closed: 0, ended: 1, needs: 3, live: 4 });
+  assert.deepEqual(o.counts, { waiting: 0, question: 1, decision: 1, check: 0, report: 1, busy: 1, seen: 0, dormant: 0, closed: 0, ended: 1, needs: 3, answer: 2, review: 1, live: 4 });
 });
 
 test('orchestrate: pinned groups come first; a group of only ended sessions comes last', T, () => {

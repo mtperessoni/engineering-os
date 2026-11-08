@@ -2,7 +2,7 @@
 import { cut, dur, plural, tok } from '../../../shared/format.mjs';
 import { dayOf, ms } from '../../../shared/time.mjs';
 import { ago, clock, minsSince } from '../clock.js';
-import { alertsToLook, lastSeenAt, nowOrchestration, pbName, projName, runSays, sesName, sessionAsks, sessionRun, sessionState, subjectTitle, termName, topicBuckets, waitsForYou } from '../derive.js';
+import { alertsToLook, lastSeenAt, nowInbox, nowOrchestration, pbName, projName, runSays, sesName, sessionAsks, sessionRun, sessionState, subjectTitle, termName, topicBuckets, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { card, empty, href, kpi, openBtn, pageOf, pill, reveal, tech } from '../ui/parts.js';
@@ -14,10 +14,11 @@ import { alertList, recentChip } from '../ui/work.js';
  *  Pins and seen marks are the browser's own (state.js). */
 export function viewNow({ compact = false } = {}) {
   const s = S.snap;
-  const o = nowOrchestration();
+  const box = nowInbox();
+  const o = box.orch;
   const top = alertsToLook(s, lastSeenAt());
   if (compact) {
-    return html`<div class="ocompact"><div class="ocompact-head"><h1>Now</h1><div class="summary-line">${orchSummary(o.counts)}</div>
+    return html`<div class="ocompact"><div class="ocompact-head"><h1>Now</h1><div class="summary-line">${orchSummary(box)}</div>
       <div class="filters mt-6">${recentChip()}</div>
       <div class="hint">j/k move · Enter opens · x seen · p pin${top.length
         ? html` · <a href="#/alerts">${plural(top.length, 'alert')}</a>` : ''}</div>${recentLine(o)}</div>
@@ -29,7 +30,7 @@ export function viewNow({ compact = false } = {}) {
   const byTopic = S.nowBy !== 'state';
   const notifyOn = S.notify && globalThis.Notification?.permission === 'granted';
   return html`
-    <div class="page-head"><div><h1>Now</h1><div class="summary-line mt-6">${orchSummary(o.counts)}
+    <div class="page-head"><div><h1>Now</h1><div class="summary-line mt-6">${orchSummary(box)}
       <span><a href="#look">${plural(top.length, 'serious alert')}</a> on open or new work</span>
       <span><b>${tok(newToday)}</b> new tokens in sessions started today${known < today.length ? tech(html` <span class="muted">(${
         today.length - known} sessions without a split)</span>`) : ''}</span>

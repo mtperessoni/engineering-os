@@ -17,6 +17,7 @@ function ses(o = {}) {
     started: o.started ?? iso(120), ended: o.live ? null : (o.ended ?? iso(60)), last: o.last ?? iso(60),
     active_min: 30, checks: o.checks ?? [], commits: o.commits ?? [], pushes: o.pushes ?? 0, prs: o.prs ?? 0,
     skills: o.skills ?? [], agents: o.agents ?? [], tracker: o.tracker ?? {}, ask: o.ask ?? null, asking: o.asking ?? [],
+    on_prompt: o.on_prompt ?? false,
   };
 }
 const run = (o = {}) => ({ id: 'a/ABC-1/r1', playbook: 'bug-resolution', status: 'active', started: iso(300), updated: iso(30), legacy: false, waiting: null, events: [], ...o });
@@ -179,6 +180,7 @@ test('sessionWaits: a live, awake, idle session waits when it asks, a run of it 
   assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW, outcome: done }), false);
   assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW, outcome: partial }), true);
   assert.equal(sessionWaits(idle({ ask: null }), { now: NOW }), false);
+  assert.equal(sessionWaits(idle({ ask: null, on_prompt: true }), { now: NOW }), true, 'stopped on a prompt in its tab (plan 023)');
   const gate = run({ id: 'r9', status: 'waiting-human', waiting: { gate: 'G2' } });
   assert.equal(sessionWaits({ ...idle({ ask: ask('report') }), runs: [{ run: 'r9' }] }, { now: NOW, runs: [gate] }), true, 'its run waits at a gate');
   assert.equal(sessionWaits(idle({ ask: ask('question'), status: 'busy' }), { now: NOW }), false, 'busy');
@@ -436,6 +438,7 @@ test('waiting: an ok note followed by a live session that asks the owner is wait
     assert.deepEqual([o.value, o.closed, o.success, o.previous?.value], ['waiting', false, false, 'done'], kind);
   }
   assert.equal(by(asks('report', { asking: ['Which one?'] })).value, 'waiting', 'a pending AskUserQuestion asks too');
+  assert.equal(by(asks('report', { on_prompt: true })).value, 'waiting', 'stopped on a prompt in its tab after the note (plan 023)');
   assert.equal(by(asks('report')).value, 'done', 'a plain report after the note closes');
   assert.equal(by(asks('question', { status: 'busy' })).value, 'open', 'back at work after the note: in progress (owner, 2026-11-07)');
   assert.equal(by(asks('question', { status_since: iso(20), last: iso(20) })).value, 'done', 'asked before the note');
