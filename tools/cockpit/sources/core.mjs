@@ -60,6 +60,20 @@ export function laneOf(id, previous, phases) {
   return m ? m[1] : previous ?? 'S0';
 }
 
+/** The playbooks the owner can start (plan 025): name and the first sentence of the description in each SKILL.md's
+ *  frontmatter, folded (`>-`) or on one line. */
+export function playbooksOf(core) {
+  const root = path.join(core, 'playbooks');
+  return subdirs(root).flatMap((pb) => {
+    let text;
+    try { text = fs.readFileSync(path.join(root, pb, 'SKILL.md'), 'utf8'); } catch { return []; }
+    const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+    const name = /^name:\s*(.+)$/m.exec(head)?.[1]?.trim();
+    const desc = /^description:\s*(?:>-?\s*\r?\n\s+)?(.+)$/m.exec(head)?.[1]?.trim().replace(/^"|"$/g, '') ?? '';
+    return name ? [{ name, summary: /^.*?[.!?](?=\s|$)/.exec(desc)?.[0] ?? desc }] : [];
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** Core plans: changes/<NNN-slug>/plan.md, titled by its first heading up to the colon. */
 export function planTitles(core) {
   return subdirs(path.join(core, 'changes')).flatMap((id) => {

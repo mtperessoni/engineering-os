@@ -33,6 +33,8 @@ test('quick answers: one per numbered option (first of each number), then "go ah
   const ask = { kind: 'decision', options: ['1. Diagnosis', '2. Plan', '1. nested item', '3) Out of scope'] };
   assert.deepEqual(quickAnswers(ask).map((a) => a.text), ['1', '2', '3', REPLY.goAhead]);
   assert.equal(quickAnswers(ask)[0].title, '1. Diagnosis');
+  assert.deepEqual(quickAnswers(ask).map((a) => a.label), ['1 · Diagnosis', '2 · Plan', '3 · Out of scope', REPLY.goAhead], 'plan 025: each chip says what it means');
+  assert.ok(quickAnswers({ options: [`1. ${'x'.repeat(90)}`] })[0].label.length <= 44, 'a long option is cut');
   assert.deepEqual(quickAnswers(null).map((a) => a.text), [REPLY.goAhead]);
 });
 

@@ -20,7 +20,7 @@ test('a live VS Code session is answered by typing into its tab; a terminal one 
   const live = String(replyBody(ses({ live: true, open: { window: 'vscode://file/C:/x', session: `vscode://anthropic.claude-code/open?session=${ID}` } })));
   assert.match(live, /data-reply-vscode="409a0d95/);
   assert.doesNotMatch(live, /data-reply-window|②/, 'plan 018: one click, the server brings the window forward');
-  assert.match(live, /Copy and open in VS Code/);
+  assert.match(live, /Send to VS Code/);
   assert.doesNotMatch(live, /data-reply-send/);
   const term = String(replyBody(ses({ live: true, entrypoint: 'cli' })));
   assert.match(term, /terminal/);
@@ -63,6 +63,17 @@ test('review 1 (#2): after a server restart a 403 reads the new token and retrie
     assert.equal((await postJson('/api/continue', { session: 'x' })).id, 'j9');
     assert.deepEqual(calls.slice(-3).map((c) => c[1]), ['old', null, 'new']);
   } finally { delete globalThis.fetch; }
+});
+
+test('plan 025: the answer goes into the box of its tab; without a bridge the old copy and open still works', T, async () => {
+  const { composeLive } = await import('./reply.js');
+  const posted = [];
+  const r = await composeLive(ID, ' Siga ', { post: async (p, b) => { posted.push([p, b]); return { pasted: true }; }, legacy: async () => { throw new Error('not used'); } });
+  assert.deepEqual(posted, [['/api/compose', { session: ID, text: 'Siga' }]]);
+  assert.deepEqual(r, { composed: true, pasted: true });
+  const old = await composeLive(ID, 'x', { post: async () => { throw new Error('no connected VS Code window holds c:/x'); }, legacy: async () => ({ copied: true, window: 'W' }) });
+  assert.deepEqual(old, { composed: false, reason: 'no connected VS Code window holds c:/x', copied: true, window: 'W' });
+  assert.equal(await composeLive(ID, '  ', { post: async () => { throw new Error('not used'); }, legacy: async () => { throw new Error('not used'); } }), null);
 });
 
 test('plan 018 P2: a live tab drops prompt=, so the answer is copied first, then the session opened', T, async () => {
@@ -143,4 +154,18 @@ test('plan 026 review 2: a draft of an earlier turn stays in the box and says so
   assert.match(next, /earlier question/);
   replyDraft({ dataset: { replyDraft: id, replyTurn: 't2' }, value: '1B' });
   assert.doesNotMatch(String(replyBody(x('t2'))), /earlier question/, 'edited on the new turn: the operator has seen it');
+});
+
+test('plan 025 review 1: the page says only what it knows, and a draft goes only when the text is safe elsewhere', T, async () => {
+  const { composeOutcome } = await import('./reply.js');
+  const pasted = composeOutcome({ composed: true, pasted: true });
+  assert.equal(pasted.clear, true);
+  assert.match(pasted.text, /check its box/, 'a permission prompt can take the paste, so it says check');
+  assert.match(pasted.text, /clipboard/);
+  const held = composeOutcome({ composed: true, pasted: false, reason: 'another chat tab is in view' });
+  assert.equal(held.clear, false, 'the box keeps it');
+  assert.match(held.text, /clipboard/);
+  assert.equal(composeOutcome({ composed: false, copied: true, reason: 'r' }).clear, true);
+  const lost = composeOutcome({ composed: false, copied: false, reason: 'that window does not answer' });
+  assert.equal(lost.clear, false, 'neither placed nor copied: the typed answer stays');
 });

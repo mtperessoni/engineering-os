@@ -8,6 +8,7 @@ import { html } from './html.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { href } from './ui/parts.js';
+import { launchInput, launchPick, launchStart, launchText } from './ui/launch.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { redirectOf, route } from './routes.js';
 import { rail } from './views/rail.js';
@@ -140,6 +141,10 @@ const ACTIONS = {
   replyVscode: (t) => { replyAction(t); },
   replySend: (t) => { replyAction(t); },
   replyStop: (t) => { replyAction(t); },
+  // New session (plan 025): the form's state lives in ui/launch.js, so a redraw loses nothing.
+  launchWindow: (t) => { launchPick('window', Number(t.dataset.launchWindow)); return true; },
+  launchPlaybook: (t) => { launchPick('playbook', t.dataset.launchPlaybook); return true; },
+  launchGo: () => { launchStart().then(render); return true; },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
   // Re-read before writing: another tab (the compact panel) may have changed the same set since this one loaded it.
   seenMark: (t) => {
@@ -204,7 +209,7 @@ document.addEventListener('click', (e) => {
   if (ACTIONS[name](t, e)) render();
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; render(); } });
-document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); });
+document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.launchField) { launchInput(e.target); $('#launch-preview').textContent = launchText() || ' '; } });
 document.addEventListener('keydown',
   (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') { if (!$('#drawer').hidden) e.preventDefault(); closeDrawer(); } });
 // Keys on Now (plan 016): j/k move between session lines, Enter opens the focused one in VS Code (else its page),

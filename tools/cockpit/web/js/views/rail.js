@@ -1,4 +1,4 @@
-// The left rail: views, projects, the snapshot's age; and the search suggestions. Five views (plan 023 slice 7, D6): Now,
+// The left rail: views, projects, the snapshot's age; and the search suggestions. The views (plan 023 slice 7, D6; New session, plan 025): Now, New session,
 // Work (its board and its Topics), Alerts, Insights (Analytics and Tokens), Crons.
 import { ms } from '../../../shared/time.mjs';
 import { clock } from '../clock.js';
@@ -26,6 +26,7 @@ export function rail(route) {
     <div class="brand"><div class="brand-mark" aria-hidden="true">◎</div><div>Cockpit<small>your agents, live</small></div></div>
     <nav class="nav-group" aria-label="Views"><h4>Views</h4>
       ${item('#/', '◉', 'Now', needs ? html`<span class="badge" title="to answer">${needs}</span>` : '')}
+      ${item('#/new', '＋', 'New session')}
       ${item('#/work', '▦', 'Work', standby ? html`<span class="badge" title="topics on standby">${standby}</span>` : '')}
       ${item('#/runs', '▣', 'Runs', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '')}
       ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
@@ -35,7 +36,7 @@ export function rail(route) {
     <nav class="nav-group" aria-label="Projects"><h4>Projects</h4>${active.map(projItem)}${quiet.length ? html`<div class="tech">${
       quiet.map(projItem)}</div>` : ''}</nav>
     <div class="rail-foot">Updated ${clock(s.generated)}${s.skipped.length ? tech(html` · <span title="${
-      s.skipped.map((x) => `${x.file}: ${x.error}`).join('\n')}">${s.skipped.length} file(s) skipped</span>`) : ''}<br>Read-only · on this machine only</div>`;
+      s.skipped.map((x) => `${x.file}: ${x.error}`).join('\n')}">${s.skipped.length} file(s) skipped</span>`) : ''}<br>Writes to no store · on this machine only</div>`;
   const opts = [...s.subjects.map((x) => x.title ?? x.subject), ...s.sessions.filter((x) => x.name).map((x) => x.name)];
   const options = [...new Set(opts)].slice(0, 800).map((o) => html`<option value="${o}">`);
   return { nav, options };

@@ -90,6 +90,7 @@ Requirements: Node 24, git and [gitleaks](https://github.com/gitleaks/gitleaks) 
 git clone https://github.com/mtperessoni/engineering-os.git
 cd engineering-os
 git config core.hooksPath hooks          # enable the secret, term and document checks
+node tools/cockpit/vscode-bridge/install.mjs   # connect the cockpit to VS Code (the hooks keep it current)
 node tools/doc-audit/check.mjs --list-checks
 node --test "tools/**/*.test.mjs"        # run the offline unit tests
 ```

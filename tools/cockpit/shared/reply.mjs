@@ -18,7 +18,7 @@ export function continueMode(s, { running = false } = {}) {
   if (!s || !safeId(s.id)) return { mode: 'none', why: 'this session has no id the CLI accepts' };
   if (running) return { mode: 'none', why: 'the cockpit is continuing it now' };
   if (s.live) {
-    return s.entrypoint === 'claude-vscode' ? { mode: 'vscode', why: 'open in VS Code: the answer is copied and its tab opened; paste it there and press Enter' }
+    return s.entrypoint === 'claude-vscode' ? { mode: 'vscode', why: 'open in VS Code: the answer goes into the box of its tab; press Enter there' }
       : { mode: 'none', why: 'open in a terminal: answer it there' };
   }
   if (!s.cwd) return { mode: 'none', why: 'its folder is not known' };
@@ -78,8 +78,11 @@ export function quickAnswers(ask) {
   const out = [];
   for (const o of ask?.options ?? []) {
     const n = /^(\d+)[.)]\s/.exec(String(o))?.[1];
-    if (n && !seen.has(n)) { seen.add(n); out.push({ text: n, title: String(o) }); }
+    if (!n || seen.has(n)) continue;
+    seen.add(n);
+    const words = String(o).replace(/^\d+[.)]\s+/, '').trim();
+    out.push({ text: n, title: String(o), label: `${n} · ${words.length > 40 ? `${words.slice(0, 39)}…` : words}` });
   }
-  out.push({ text: REPLY.goAhead, title: 'Go ahead with the recommendations' });
+  out.push({ text: REPLY.goAhead, title: 'Go ahead with the recommendations', label: REPLY.goAhead });
   return out;
 }

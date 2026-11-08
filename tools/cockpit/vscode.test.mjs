@@ -201,3 +201,50 @@ test('review 1: /api/open rebuilds the snapshot before it trusts "live", and ref
     assert.match((await r.json()).error, /cannot be rebuilt/);
   } finally { await app.stop(); }
 });
+
+test('plan 025: forward brings the window of a folder to the front, and only that', T, async () => {
+  const calls = [];
+  const spawn = (exe, args) => { calls.push(args); const h = {}; setTimeout(() => h.exit?.(0), 1); return { on: (ev, fn) => { h[ev] = fn; } }; };
+  const opener = createOpener({ spawn, code: { exe: 'C', args: [], env: {} }, storagePath: 'S', readFile: () => storage(), delayMs: 0 });
+  assert.deepEqual(await opener.forward('c:/Projects/eos/sub'), { window: 'c:/Projects/eos' });
+  assert.deepEqual(calls, [['c:/Projects/eos']]);
+  await assert.rejects(opener.forward('c:/Elsewhere'), /no open VS Code window holds/);
+});
+
+test('plan 025: POST /api/compose and /api/launch pass the guard, read the session and the playbooks on the server', T, async () => {
+  const composed = [], started = [];
+  const bridges = {
+    windows: () => [{ id: 7, folders: ['c:/w'] }],
+    compose: async (s, text) => { composed.push([s.id, text]); if (text === 'bad') throw new Error('no connected VS Code window holds x'); return { pasted: true }; },
+    start: async (w, prompt) => { started.push([w, prompt]); return { opened: true }; },
+  };
+  const core = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-core-'));
+  fs.mkdirSync(path.join(core, 'playbooks', 'bug-resolution'), { recursive: true });
+  fs.writeFileSync(path.join(core, 'playbooks', 'bug-resolution', 'SKILL.md'), '---\nname: bug-resolution\ndescription: Fix a bug. More.\n---\n');
+  const app = createServer({ vault: path.join(root, 'vault'), core, port: 0, everyMs: 60000, bridges, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
+  const port = await app.start();
+  const req = (p, { method = 'POST', body = null, headers = {} } = {}) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, path: p, method, headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+      let b = ''; res.setEncoding('utf8'); res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b }));
+    });
+    r.on('error', reject); if (body != null) r.write(body); r.end();
+  });
+  try {
+    const { token } = JSON.parse((await req('/api/control', { method: 'GET' })).body);
+    const good = { Origin: `http://127.0.0.1:${port}`, 'X-Cockpit-Token': token, 'Content-Type': 'application/json' };
+    const send = (session, text) => JSON.stringify({ session, text });
+    assert.equal((await req('/api/compose', { body: send('aaaaaaaa-1', 'x'), headers: { ...good, 'X-Cockpit-Token': 'f'.repeat(32) } })).status, 403);
+    assert.equal((await req('/api/launch', { body: JSON.stringify({ window: 7, prompt: 'x' }), headers: { ...good, Origin: 'https://evil.example' } })).status, 403);
+    assert.deepEqual([composed, started], [[], []], 'nothing moves before the guard passes');
+    assert.equal((await req('/api/compose', { body: send('nope', 'x'), headers: good })).status, 404);
+    const ok = await req('/api/compose', { body: send('aaaaaaaa-1', 'Siga'), headers: good });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(JSON.parse(ok.body), { pasted: true });
+    assert.deepEqual(composed, [['aaaaaaaa-1', 'Siga']]);
+    assert.equal((await req('/api/compose', { body: send('aaaaaaaa-1', 'bad'), headers: good })).status, 409);
+    assert.deepEqual(JSON.parse((await req('/api/launch', { method: 'GET' })).body), { playbooks: [{ name: 'bug-resolution', summary: 'Fix a bug.' }], windows: [{ id: 7, folders: ['c:/w'] }] });
+    assert.equal((await req('/api/launch', { body: JSON.stringify({ window: 7, playbook: 'evil' }), headers: good })).status, 400);
+    assert.equal((await req('/api/launch', { body: JSON.stringify({ window: 7, playbook: 'bug-resolution', target: 'ABC-1', prompt: 'go' }), headers: good })).status, 200);
+    assert.deepEqual(started, [[7, '/bug-resolution ABC-1 go']]);
+  } finally { await app.stop(); }
+});

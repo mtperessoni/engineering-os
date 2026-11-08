@@ -4,8 +4,9 @@
 // Binds 127.0.0.1 only and answers only requests whose Host is the loopback (CKP-PRIN-03). Rebuilds the snapshot
 // every few seconds from the parse cache, and soon after a change in the harness's session registry folder, and pushes
 // a version event over Server-Sent Events when it changed.
-// It writes to no store. Its one act is continuing an ended session (plan 017, control.mjs): a POST from the page
-// only (same origin, the token it got at start, JSON), on a session the snapshot holds.
+// It writes to no store. Its acts are continuing an ended session (plan 017, control.mjs) and handing the owner's text to
+// a VS Code window's chat tab, which the owner sends (plan 025, bridges.mjs): a POST from the page only (same origin, the
+// token it got at start, JSON).
 // An agent that starts it runs it hidden (R-OPS-03) and stops it by PID tree (R-OPS-01): on Windows
 // `taskkill /PID <pid> /T /F`, since a kill without /T skips the shutdown that stops the jobs' claude processes.
 import http from 'node:http';
@@ -23,6 +24,9 @@ import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
 import { createControl } from './control.mjs';
 import { createOpener } from './vscode.mjs';
+import { createBridges } from './bridges.mjs';
+import { playbooksOf } from './sources/core.mjs';
+import { launchProblem, launchPrompt } from './shared/launch.mjs';
 import { lastMessageOf } from './message.mjs';
 import { cronsOf } from './sources/crons.mjs';
 import { inboxOf, inboxJson } from './shared/inbox.mjs';
@@ -98,7 +102,7 @@ function readJson(req) {
   });
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, control = createControl(), opener = createOpener(), crons = () => cronsOf() } = {}) {
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, control = createControl(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), crons = () => cronsOf() } = {}) {
   const cache = createCache();
   // Scheduled jobs (plan 021): schtasks is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
   let cronRead = { at: 0, body: null };
@@ -165,9 +169,11 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (req.method === 'POST' && (url.pathname === '/api/continue' || url.pathname === '/api/continue/stop' || url.pathname === '/api/open')) return write(req, res, url.pathname);
+    if (req.method === 'POST' && ['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch'].includes(url.pathname)) return write(req, res, url.pathname);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
     if (url.pathname === '/api/control') return json(res, { token, jobs: control.list() });
+    // Plan 025: what a new session can start from: Core's playbooks and the VS Code windows connected now.
+    if (url.pathname === '/api/launch') return json(res, { playbooks: playbooksOf(core), windows: bridges.windows() });
     if (url.pathname === '/api/continue') {
       const j = control.get(url.searchParams.get('id'));
       return j ? json(res, j) : json(res, { error: 'no such job' }, 404);
@@ -326,6 +332,20 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
     if (pathname === '/api/continue/stop') return control.stop(String(body.id ?? '')) ? json(res, { stopped: true }) : json(res, { error: 'no running job' }, 404);
+    // Plan 025: a new chat tab in a window with the prompt in its box; the playbook is checked against Core's list.
+    if (pathname === '/api/launch') {
+      const no = launchProblem(body, playbooksOf(core));
+      if (no) return json(res, { error: no }, 400);
+      try { return json(res, await bridges.start(body.window, launchPrompt(body))); } catch (e) { return json(res, { error: e.message }, 409); }
+    }
+    // Plan 025: the answer in the box of a live session's chat tab; the owner presses Enter there.
+    if (pathname === '/api/compose') {
+      rebuild();
+      if (error) return json(res, { error: `the snapshot cannot be rebuilt, so whether the session is open is unknown: ${error}` }, 503);
+      const s = snap?.sessions.find((x) => x.id === body.session);
+      if (!s) return json(res, { error: 'no such session' }, 404);
+      try { return json(res, await bridges.compose(s, body.text)); } catch (e) { return json(res, { error: e.message }, 409); }
+    }
     // Plan 018: bring a live session's VS Code window forward and open its tab (vscode.mjs). Whether it is still live is
     // read now, as for /api/continue: an ended session's tab would be resumed, not revealed.
     if (pathname === '/api/open') {

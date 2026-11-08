@@ -113,6 +113,14 @@ export function windowFor(cwd, windows) {
   return best;
 }
 
+/** Every window that holds cwd at the deepest folder: more than one means a tie. */
+export function holdersOf(cwd, windows) {
+  if (!cwd) return [];
+  const depth = (w) => Math.max(-1, ...w.folders.filter((f) => inside(f, cwd)).map((f) => norm(f).length));
+  const best = Math.max(-1, ...windows.map(depth));
+  return best < 0 ? [] : windows.filter((w) => depth(w) === best);
+}
+
 /** What to run for a session: bring its window forward, then open its tab. An error when it is not a live VS Code
  *  session (records.mjs openLinks says which are) or no open window holds its folder. */
 export function openSteps(s, windows) {
@@ -148,7 +156,22 @@ export function createOpener({ spawn = nodeSpawn, code = undefined, storagePath 
       queue = next.catch(() => {});
       return next;
     },
+    /** Bring forward the window that holds a folder, nothing else (plan 025: the bridge then fills its tab's box). */
+    forward(cwd) {
+      const next = queue.then(() => forwardOne(cwd));
+      queue = next.catch(() => {});
+      return next;
+    },
   };
+  async function forwardOne(cwd) {
+    let storage = '';
+    try { storage = readFile(storagePath); } catch { /* no window list: reported below */ }
+    const w = windowFor(cwd, vscodeWindows({ storage, readFile }));
+    if (!w) throw new Error(`no open VS Code window holds ${cwd}`);
+    if (!cli) throw new Error("VS Code's code command was not found on PATH (or set VSCODE_BIN)");
+    await run([w.target]);
+    return { window: w.target };
+  }
   async function openOne(s) {
     let storage = '';
     try { storage = readFile(storagePath); } catch { /* no window list: openSteps reports no window */ }
