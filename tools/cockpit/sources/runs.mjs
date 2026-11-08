@@ -128,7 +128,8 @@ export function readRun(loc, { cache, phases, skipped }) {
   const open = arr(s.handoff?.open).map(String);
   // Plan 024: a gate the ledger shows waiting, with no answer line after it, waits even when state.yaml lags behind (a
   // run that stopped at its ship sheet without rewriting its state); `state_behind` lets the page say so.
-  const answeredAfter = (g) => events.some((e) => e.kind === 'answer' && Date.parse(e.ts) > Date.parse(g.ts));
+  // By line position, not time: the ledger is append-only, and an answer in the same second or without a time still counts.
+  const answeredAfter = (g) => events.slice(events.lastIndexOf(g) + 1).some((e) => e.kind === 'answer');
   const ledgerWaits = lastGate?.result === 'waiting' && !CLOSED.has(status) && !answeredAfter(lastGate);
   const stateBehind = Boolean(ledgerWaits && !WAITING.has(status));
   const waiting = WAITING.has(status) || ledgerWaits ? { gate: lastGate?.result === 'waiting' ? lastGate.id : (s.next ?? null), sheet: lastGate?.result === 'waiting' ? str(lastGate.sheet) : null, since: lastGate?.result === 'waiting' ? lastGate.ts : s.updated ?? null, open } : null;

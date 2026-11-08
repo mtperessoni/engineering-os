@@ -92,7 +92,7 @@ function moveBlock(move) {
   if (move.gate) {
     const g = move.gate;
     // The sheet and its button are in "What it waits for from you", above: this says what and why, without a third button.
-    return html`<div class="stg-move" data-move-gate="${g.gate}"><div class="stg-move-main"><b>Answer the sheet above: ${g.question}</b><div class="meta"><span>gate ${
+    return html`<div class="stg-move" data-move-gate="${g.gate}"><div class="stg-move-main"><b>${g.above ? "Answer the sheet above" : html`Open the ${g.run} tab above and answer its sheet`}: ${g.question}</b><div class="meta"><span>gate ${
       g.gate}</span><span class="sep">${g.run}</span>${g.since ? html`<span class="sep">waiting for ${g.since}</span>` : ''}${g.sheet_file
       ? html`<span class="sep mono">${g.sheet_file}</span>` : ''}</div>${g.behind ? html`<div class="hint">Its state file still says "${g.status}": the run's
       ledger shows this gate waiting, with no answer after it.</div>` : ''}</div></div>`;
@@ -109,7 +109,7 @@ export function stageCard(row, { move = null } = {}) {
   if (!st) return '';
   const prs = row.remote ? html`<h3 class="sub-h">Pull requests</h3>${prList(row.remote.prs)}<p class="hint">as the code host reported them, synced ${
     ago(row.remote.synced)}</p>` : html`<p class="hint">No pull request facts for this task: <span class="mono">node tools/pr-sync/sync.mjs</span> reads them from GitHub.</p>`;
-  return card('Where it stands', html`${stageStepper(st)}<div class="stg-who">${holderPill(st)}${nextLine(st)}</div>${move?.gate && st.stage !== 'closed' ? moveBlock(move) : st.holder === 'you' ? moveBlock(move) : ''}${
+  return card('Where it stands', html`${stageStepper(st)}<div class="stg-who">${holderPill(st)}${nextLine(st)}</div>${st.stage !== 'closed' && (move?.gate || st.holder === 'you') ? moveBlock(move) : ''}${
     backflowLine(st)}${prs}`, {
     right: st.stage !== 'closed' ? closeButton(row) : '', hint: st.since ? html`in this stage since ${clock(st.since)}` : '' });
 }

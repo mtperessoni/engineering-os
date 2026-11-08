@@ -13,7 +13,7 @@ import { LIMITS } from './limits.mjs';
 import { PROGRESS, alertLifecycle, aliasOf, closingOf, noteOf, sessionMilestones, sessionStory, sessionWaits, taskMilestones, taskState } from './progress.mjs';
 import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
 import { dayOf, ms } from './shared/time.mjs';
-import { CLOSED, WAITING } from './shared/vocab.mjs';
+import { CLOSED } from './shared/vocab.mjs';
 import { phasesOf, planTitles } from './sources/core.mjs';
 import { cached, createCache, filesIn, fresh, isoOf, num, str } from './sources/read.mjs';
 import { pidAlive, readRegistry } from './sources/registry.mjs';
@@ -244,7 +244,7 @@ export function buildSnapshot(opts) {
     return {
       id, name: meta.name, repos: meta.repos, registered: projects.some((p) => p.id === id), subjects: subs.length,
       live: ss.filter((s) => s.live).length, busy: ss.filter((s) => s.status === 'busy').length,
-      waiting: runs.filter((r) => r.project === id && WAITING.has(r.status)).length,
+      waiting: runs.filter((r) => r.project === id && r.waiting).length,
       tokens: ss.reduce((n, s) => n + s.tokens_total, 0), alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),
       last: subs.map((s) => s.last).filter(Boolean).sort().at(-1) ?? null,
     };
@@ -272,8 +272,8 @@ export function buildSnapshot(opts) {
     commits_today: todays.reduce((n, s) => n + s.commits.filter((c) => dayOf(c.ts) === today).length, 0),
     live_busy: sessions.filter((s) => s.status === 'busy').length,
     live_idle: sessions.filter((s) => s.live && s.status === 'idle').length,
-    runs_waiting: runs.filter((r) => WAITING.has(r.status)).length,
-    runs_active: runs.filter((r) => r.status === 'active').length,
+    runs_waiting: runs.filter((r) => r.waiting).length,
+    runs_active: runs.filter((r) => r.status === 'active' && !r.waiting).length,
     alerts_open: alerts.length,
     alerts_critical: alerts.filter((a) => a.severity === 'critical').length,
   };
