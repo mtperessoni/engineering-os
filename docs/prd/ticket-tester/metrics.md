@@ -4,7 +4,9 @@
 
 ## Baseline
 
-None yet. The owner's sessions have not been scanned for standalone test or QA asks; the nearest data is inside feature sessions (e2e in 12 and AC verification in 5 of 23, `playbooks/feature-development/SKILL.md` `eos-origin`). A scan of the transcripts for these asks, with owner turns and wall minutes, is the first step before targets are set ([open-questions.md](open-questions.md) item 5).
+**First field run** (0.2.0, a client project's ticket spanning a front-end and its back-end-for-front-end, 2026-11-07): about 5 hours from start to the last result, of which about 2 hours of work and about 3 hours waiting on the owner (Docker found stopped at step 16, then an ambiguous answer, then a second run); 217 model calls, 43.1 M cache-read tokens, 0.6 M cache-write, 0.16 M output; one context compaction. The work split: full suite and its failure classification about 35 minutes, the e2e area suite × 4 runs about 35 minutes, intake and plan 7 minutes. Version 0.3.0 (TT-P1-12, TT-P1-13, TT-P2-06, TT-P3-05) targets, on a run like it, one owner question before P2, about 1 hour of work, about 100 calls; the next field run is measured against these numbers.
+
+Before that run, none. The owner's sessions have not been scanned for standalone test or QA asks; the nearest data is inside feature sessions (e2e in 12 and AC verification in 5 of 23, `playbooks/feature-development/SKILL.md` `eos-origin`). A scan of the transcripts for these asks, with owner turns and wall minutes, is the first step before targets are set ([open-questions.md](open-questions.md) item 5).
 
 ## Field metrics
 
