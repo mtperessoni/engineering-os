@@ -17,7 +17,8 @@ export function rail(route) {
   const projects = [...s.projects].sort((a, b) => (b.live - a.live) || (ms(b.last) - ms(a.last)) || a.id.localeCompare(b.id));
   const active = projects.filter((p) => p.subjects || p.live);
   const quiet = projects.filter((p) => !p.subjects && !p.live);
-  const projItem = (p) => item(href.project(p.id), '◧', projName(p.id), html`${projBadge(p.id)}${p.live
+  // The project's short id repeats its name to the owner: shown with Details only (plan 023 slice 2).
+  const projItem = (p) => item(href.project(p.id), '◧', projName(p.id), html`${tech(projBadge(p.id))}${p.live
     ? html`<span class="badge live" title="open sessions">${p.live}</span>` : ''}`);
   const nav = html`
     <div class="brand"><div class="brand-mark" aria-hidden="true">◎</div><div>Cockpit<small>your agents, live</small></div></div>

@@ -36,7 +36,7 @@ function lineSays(row) {
 function seenButton(row) {
   const seen = row.light === 'seen';
   const tip = seen ? 'Show it as waiting again' : 'Mark as seen: it leaves the count until its state changes';
-  return html`<button class="chip" data-seen-mark="${row.key}" title="${tip}">${seen ? 'Unmark' : 'Seen'}</button>`;
+  return html`<button class="btn ghost" data-seen-mark="${row.key}" title="${tip}">${seen ? 'Unmark' : 'Seen'}</button>`;
 }
 
 /** A session's line: its light, its name, what it needs, for how long, its run, and its buttons. Focusable, so the
@@ -51,7 +51,7 @@ export function sessionLine(row, { compact = false } = {}) {
   return html`<div class="oline ${row.light}" tabindex="0" data-row="${row.id}">
     ${lightPill(row.light)}
     <div class="oline-main"><div class="oline-title">${link(href.session(x.id), sesName(x))}${x.name && x.title
-      ? html` <span class="count">${x.name}</span>` : ''}</div>
+      ? html` <span class="count oline-term">${x.name}</span>` : ''}</div>
       ${says ? html`<div class="oline-says">${says}</div>` : ''}
       <div class="meta">${when ? html`<span>${when}</span>` : ''}${run ? html`<span class="sep">${run.text}</span>` : ''}${agents
         ? html`<span class="sep">${plural(agents, 'subagent')} running</span>` : ''}</div></div>
