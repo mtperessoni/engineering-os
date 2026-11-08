@@ -3,6 +3,7 @@
 //   replyLink     the extension link that opens a session with the answer typed in (it fills the box, never sends; an
 //                 already open tab drops the text, so the page copies it first: ui/reply.js openLive)
 //   quickAnswers  one-click answers to a numbered decision sheet, then "go ahead"
+//   sheetChoices  a sheet's lettered choices, and sheetAnswer the picks as "1A 2B" (plan 023 slice 5)
 // A live session is never resumed by the server: a second process on the same session writes a second history that
 // its VS Code tab never shows (plan 017 D6).
 
@@ -27,6 +28,30 @@ export function replyLink(id, text) {
   const t = String(text ?? '').trim().slice(0, REPLY.maxChars);
   if (!safeId(id) || !t) return null;
   return `vscode://anthropic.claude-code/open?session=${encodeURIComponent(id)}&prompt=${encodeURIComponent(t)}`;
+}
+
+/** The decisions of a numbered sheet that offer lettered choices (plan 023 slice 5), first of each number:
+ *  '1. Escopo: A) seguir B) parar' → { n: '1', title: 'Escopo', choices: [{letter:'A',text:'seguir'}, {letter:'B',text:'parar'}] }. */
+export function sheetChoices(ask) {
+  const seen = new Set();
+  const out = [];
+  for (const o of ask?.options ?? []) {
+    const m = /^(\d+)[.)]\s+(.*)$/.exec(String(o));
+    if (!m || seen.has(m[1])) continue;
+    seen.add(m[1]);
+    const parts = m[2].split(/(?:^|\s)([A-Z])\)\s*/);
+    const choices = [];
+    for (let i = 1; i + 1 < parts.length; i += 2) choices.push({ letter: parts[i], text: parts[i + 1].trim().replace(/[,;]$/, '').trim() });
+    if (choices.length) out.push({ n: m[1], title: parts[0].trim().replace(/:$/, ''), choices });
+  }
+  return out;
+}
+
+/** The answer to a sheet from its picks ({ '1': 'A', '3': 'B' }), in sheet order: "1A 3B". A decision without a pick
+ *  goes with the recommendation, so it is left out. */
+export function sheetAnswer(picks) {
+  return Object.entries(picks ?? {}).filter(([n, l]) => /^\d+$/.test(n) && /^[A-Z]$/.test(l))
+    .sort((a, b) => Number(a[0]) - Number(b[0])).map(([n, l]) => `${n}${l}`).join(' ');
 }
 
 export function quickAnswers(ask) {

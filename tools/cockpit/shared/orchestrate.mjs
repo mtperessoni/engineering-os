@@ -46,9 +46,11 @@ export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours
   if (s.status === 'busy') return 'busy';
   // Plan 023 slice 3: one rule with the model. `s.waits` (progress.mjs sessionWaits: a run in a waiting status, a slice
   // stopped partly done) is a decision to answer, like a linked run waiting at a gate.
-  const waitingRun = Boolean(s.waits) || (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
+  const linkedGate = (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
+  const waitingRun = Boolean(s.waits) || linkedGate;
   const asks = s.on_prompt || s.asking?.length || s.ask?.kind === 'question' || s.ask?.kind === 'decision';
-  if (s.closed && !asks && !waitingRun) return 'closed';
+  // Its closing note holds against the task's waits (a sibling's partial slice): only its own ask or gate reopens it.
+  if (s.closed && !asks && !linkedGate) return 'closed';
   const since = ms(s.status_since);
   if (Number.isFinite(since) && now - since > dormantHours * 3600000) return 'dormant';
   const need = s.on_prompt ? 'waiting'

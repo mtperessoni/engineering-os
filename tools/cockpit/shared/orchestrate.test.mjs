@@ -41,7 +41,8 @@ test('plan 023: a prompt in its tab is the light "waiting", first of all; answer
   // Slice 3: one rule with the model: what the model says waits (sessionWaits: a run in a waiting status, a slice stopped
   // partly done) is to answer, never a review.
   assert.equal(lightOf({ ...ses(), waits: true }, { now: NOW }), 'decision');
-  assert.equal(lightOf({ ...ses(), waits: true, closed: { result: 'partial', ts: iso(10), title: 'slice 1' } }, { now: NOW }), 'decision');
+  // Review 1 of slices 3-4: a session closed by its own note stays closed when the task waits through a sibling.
+  assert.equal(lightOf({ ...ses(), waits: true, closed: { result: 'ok', ts: iso(10), title: 'slice 1' } }, { now: NOW }), 'closed');
   const snap = { subjects, runs: [], sessions: [
     ses({ id: 'p', on_prompt: true }), ses({ id: 'q', ask: { kind: 'question', questions: ['Which?'], options: [] } }),
     ses({ id: 'r' }), ses({ id: 'c', ask: { kind: 'report', questions: [], options: [], summary: 'Done' } }), ses({ id: 'b', status: 'busy' }),

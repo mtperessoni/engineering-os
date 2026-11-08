@@ -106,3 +106,14 @@ test('owner 2026-11-07: a server older than the page (no /api/control) says to r
     assert.doesNotMatch(m, /data-reply-send/);
   } finally { delete globalThis.fetch; }
 });
+
+test('plan 023 slice 5: a sheet with lettered choices gets one button per choice, the pick shown, the box holding "1A"', T, () => {
+  const ask = { kind: 'decision', options: ['1. Escopo: A) seguir B) parar', '2. Push: A) agora B) depois'] };
+  const m = String(replyBody(ses({ live: true, ask, open: { session: 'x' } }), { picks: { 1: 'B' }, draft: '1B' }));
+  assert.match(m, /data-reply-pick="1B" data-reply-for="409a0d95[^"]*"/);
+  assert.match(m, /data-reply-pick="2A"/);
+  assert.match(m, /class="chip on"[^>]*data-reply-pick="1B"/, 'the pick is shown');
+  assert.match(m, /title="seguir"/);
+  assert.ok(m.includes('1B</textarea>'));
+  assert.doesNotMatch(String(replyBody(ses({ live: true, open: { session: 'x' } }))), /data-reply-pick/, 'no lettered choices, no pick buttons');
+});

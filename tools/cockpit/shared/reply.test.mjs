@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/shared/reply.mjs (plan 017 slice 3): how the cockpit continues a session. Pure, offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REPLY, continueMode, quickAnswers, replyLink } from './reply.mjs';
+import { REPLY, continueMode, quickAnswers, replyLink, sheetAnswer, sheetChoices } from './reply.mjs';
 
 const T = { timeout: 5000 };
 const ID = '409a0d95-6650-476b-8d16-0a54b1d9c749';
@@ -34,6 +34,24 @@ test('quick answers: one per numbered option (first of each number), then "go ah
   assert.deepEqual(quickAnswers(ask).map((a) => a.text), ['1', '2', '3', REPLY.goAhead]);
   assert.equal(quickAnswers(ask)[0].title, '1. Diagnosis');
   assert.deepEqual(quickAnswers(null).map((a) => a.text), [REPLY.goAhead]);
+});
+
+test('plan 023 slice 5: a sheet\'s lettered choices are buttons; the picks are "1A 2B", typed into the session\'s tab', T, () => {
+  const ask = { kind: 'decision', options: ['1. Escopo: A) seguir B) parar', '2. Estimativa: 40 min', '3) Push: A) agora, B) depois C) nunca', '1. repeated: A) x'] };
+  const d = sheetChoices(ask);
+  assert.deepEqual(d.map((x) => x.n), ['1', '3'], 'only numbered lines with lettered choices, first of each number');
+  assert.deepEqual(d[0].choices, [{ letter: 'A', text: 'seguir' }, { letter: 'B', text: 'parar' }]);
+  assert.deepEqual(d[1].choices.map((c) => c.text), ['agora', 'depois', 'nunca'], 'a trailing comma is not part of a choice');
+  assert.equal(d[0].title, 'Escopo');
+  assert.deepEqual(sheetChoices(null), []);
+  assert.deepEqual(sheetChoices({ options: ['1. Plan', 'A) loose'] }), []);
+  // The picks, in sheet order; a decision without a pick goes with the recommendation, so it is left out.
+  assert.equal(sheetAnswer({ 3: 'B', 1: 'A' }), '1A 3B');
+  assert.equal(sheetAnswer({ 1: 'A' }), '1A');
+  assert.equal(sheetAnswer({}), '');
+  assert.equal(sheetAnswer({ 1: 'a', 2: 'Z9', x: 'A' }), '', 'only a number and one capital letter count');
+  // The click's result: the session's tab opens with "1A 3B" typed in, never sent.
+  assert.equal(replyLink(ID, sheetAnswer({ 1: 'A', 3: 'B' })), `vscode://anthropic.claude-code/open?session=${ID}&prompt=1A%203B`);
 });
 
 test('review 1 (#5): an id that starts with "-" is no id, since after -r the CLI would read it as a flag', T, () => {

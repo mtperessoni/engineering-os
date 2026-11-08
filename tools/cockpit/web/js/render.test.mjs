@@ -187,7 +187,34 @@ test('plan 023 slice 3: Now is the inbox: each open session in one section, the 
   assert.match(answer, /class="btn primary"[^>]*>Answer</, 'one primary action: answer');
   const all = /data-seen-all="([^"]+)"/.exec(review)?.[1].split(' ') ?? [];
   assert.deepEqual(all.sort(), box.review.map((i) => i.session && `${i.session.id}@${Date.parse(i.session.status_since)}`).sort(), 'Mark all as seen carries the review keys');
-  S.nowBy = 'topic'; S.snap = P;
+  // Review 1 of slices 3-4: an answer is never hidden by a seen mark; a seen line is folded apart, with Unmark.
+  assert.doesNotMatch(answer, /data-seen-mark/, 'no Seen on a line to answer');
+  S.seenMarks = new Set([all.find((k) => k.startsWith('REV-1@'))]); S.show = new Set(['iseen']);
+  const marked = check('now inbox, one seen', await route('#/'));
+  const rev = marked.slice(marked.indexOf('id="review"'), marked.indexOf('id="working"'));
+  assert.doesNotMatch(rev, /REV-1/);
+  assert.match(marked, /1 session marked seen/);
+  assert.match(marked, /data-seen-mark="REV-1@[^"]+"[^>]*>Unmark</);
+  assert.equal(marked.split('data-row="REV-1"').length - 1, 1, 'still once');
+  S.nowBy = 'topic'; S.snap = P; S.seenMarks = new Set(); S.show = new Set();
+});
+
+test('plan 023 slice 5: a line to answer opens its reply in place: the sheet\'s picks, the box, Copy and open in VS Code', T, async () => {
+  const base = P.sessions.find((x) => x.live && x.open?.session);
+  assert.ok(base, 'the fixture has an open session VS Code can open');
+  const at = new Date(Date.now() - 5 * 60000).toISOString();
+  const x = { ...base, id: 'DEC-1', name: 'DEC-1', title: 'DEC-1', status: 'idle', status_since: at, waits: true, on_prompt: false, asking: [], runs: [], entrypoint: 'claude-vscode',
+    ask: { kind: 'decision', questions: [], options: [`1. Escopo: A) seguir B) parar ${EVIL}`], summary: 'sheet' } }; // check() asserts EVIL arrives escaped
+  const snapX = { ...P, sessions: [...P.sessions.filter((s) => !s.live), x] };
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  S.nowBy = 'inbox';
+  const closed = check('now, reply folded', await route('#/'));
+  assert.match(closed, /data-show="reply-DEC-1"/, 'a Reply here toggle');
+  assert.doesNotMatch(closed, /data-reply-pick/);
+  S.show = new Set(['reply-DEC-1']);
+  const open = check('now, reply open', await route('#/'));
+  assert.match(open, /data-reply-pick="1A" data-reply-for="DEC-1"/);
+  assert.match(open, /data-reply-vscode="DEC-1"/);  S.nowBy = 'topic'; S.snap = P; S.show = new Set();
 });
 
 test('done is done: Now and the rail count only the sessions that wait for you; one that only reported is apart', T, async () => {

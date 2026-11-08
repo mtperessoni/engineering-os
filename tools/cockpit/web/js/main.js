@@ -109,6 +109,7 @@ const ACTIONS = {
   page: (t) => { const i = t.dataset.page.lastIndexOf('|'); S.page[t.dataset.page.slice(0, i)] = Number(t.dataset.page.slice(i + 1)); return true; },
   openSession: (t) => { openAction(t); },
   // Continue a session (plan 017): the card redraws itself, never the page.
+  replyPick: (t) => { replyAction(t); },
   replyQuick: (t) => { replyAction(t); },
   replyVscode: (t) => { replyAction(t); },
   replySend: (t) => { replyAction(t); },
@@ -179,8 +180,10 @@ const LINE_KEYS = {
   j: (line, all) => all[Math.min(all.length - 1, all.indexOf(line) + 1)]?.focus(),
   k: (line, all) => all[Math.max(0, all.indexOf(line) - 1)]?.focus(),
   Enter: (line) => {
+    // A line's one primary action first (the inbox), else Open in VS Code, else its page.
+    const p = line?.querySelector('.oline-act .btn.primary');
     const b = line?.querySelector('[data-open-session]');
-    if (b) openAction(b); else if (line?.dataset.gate) line.querySelector('.btn.primary')?.click(); else if (line) location.hash = href.session(line.dataset.row);
+    if (p) p.click(); else if (b) openAction(b); else if (line) location.hash = href.session(line.dataset.row);
   },
   x: (line) => line?.querySelector('[data-seen-mark]')?.click(),
   p: (line) => line?.closest('.ogroup')?.querySelector('[data-pin]')?.click(),

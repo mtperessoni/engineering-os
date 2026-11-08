@@ -2,14 +2,16 @@
 // now. Markup only: the decisions are shared/orchestrate.mjs (light, topic, order) and shared/stages.mjs (stage), the
 // words shared/vocab.mjs LIGHT_WORDS.
 import { cut, dur, plural } from '../../../shared/format.mjs';
-import { ANSWER, NEEDS, isResolved } from '../../../shared/orchestrate.mjs';
+import { ANSWER, NEEDS, REVIEW, isResolved } from '../../../shared/orchestrate.mjs';
 import { limitsOf } from '../../../shared/topics.mjs';
+import { continueMode } from '../../../shared/reply.mjs';
 import { LIGHT_WORDS, NEED_COUNT, REVIEW_COUNT } from '../../../shared/vocab.mjs';
 import { ago, minsSince } from '../clock.js';
 import { projName, sesName, sessionAsks, sessionRun, sessionSays, subjectTitle } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { empty, href, kindChip, link, openBtn, reveal } from './parts.js';
+import { remember, replyBody } from './reply.js';
 import { holderPill, nextLine, stageStepper } from './stage.js';
 
 const words = (light) => LIGHT_WORDS[light] ?? ['', '•', light, ''];
@@ -46,7 +48,23 @@ function primaryAction(row) {
   if (row.light === 'waiting') {
     return x.open?.session ? html`<button class="btn primary" data-open-session="${x.id}" title="The prompt is in its tab: answer it there">Answer in its tab</button>` : '';
   }
-  return ANSWER.has(row.light) ? html`<a class="btn primary" href="${href.session(x.id)}" title="Read what it asks and reply">Answer</a>` : '';
+  if (!ANSWER.has(row.light)) return '';
+  // Plan 023 slice 5: a session open in VS Code is answered in place: the reply opens under the line.
+  if (inPlace(row)) {
+    const open = shown(`reply-${x.id}`);
+    return html`<button class="btn primary" data-show="reply-${x.id}" aria-expanded="${open}" title="Pick or write the answer here; it is typed into its tab, you press Enter">${open ? 'Close' : 'Answer'}</button>`;
+  }
+  return html`<a class="btn primary" href="${href.session(x.id)}" title="Read what it asks and reply">Answer</a>`;
+}
+
+/** A line answered in place: a question or decision of a session open in VS Code (shared/reply.mjs continueMode). */
+const inPlace = (row) => ANSWER.has(row.light) && row.light !== 'waiting' && continueMode(row.session).mode === 'vscode';
+
+/** The reply under a line, when open: the sheet's picks, the box, Copy and open in VS Code (ui/reply.js). */
+function inPlaceReply(row) {
+  if (!inPlace(row) || !shown(`reply-${row.session.id}`)) return '';
+  remember(row.session);
+  return html`<div class="oline-reply">${replyBody(row.session)}</div>`;
 }
 
 /** A session's line: its light, its name, what it needs, for how long, its run, and its buttons. Focusable, so the
@@ -58,7 +76,8 @@ export function sessionLine(row, { compact = false, primary = false } = {}) {
   const run = compact ? null : sessionRun(x);
   const agents = (x.agents ?? []).filter((a) => !a.ended && !RUNNING.has(a.result)).length;
   const when = row.light === 'ended' ? ago(x.ended ?? x.last) : row.light === 'closed' ? `closed ${ago(x.closed?.ts)}` : row.since != null ? `for ${dur(minsSince(row.since))}` : '';
-  const markable = NEEDS.has(row.light) || row.light === 'seen';
+  // In the inbox only a turn to review is marked seen: an answer is given, never hidden (review 1 of slices 3-4).
+  const markable = primary ? REVIEW.has(row.light) || row.light === 'seen' : NEEDS.has(row.light) || row.light === 'seen';
   return html`<div class="oline ${row.light}" tabindex="0" data-row="${row.id}">
     ${lightPill(row.light)}
     <div class="oline-main"><div class="oline-title">${link(href.session(x.id), sesName(x))}${x.name && x.title
@@ -67,6 +86,7 @@ export function sessionLine(row, { compact = false, primary = false } = {}) {
       <div class="meta">${when ? html`<span>${when}</span>` : ''}${run ? html`<span class="sep">${run.text}</span>` : ''}${agents
         ? html`<span class="sep">${plural(agents, 'subagent')} running</span>` : ''}</div></div>
     <div class="oline-act">${primary ? primaryAction(row) : ''}${primary && row.light === 'waiting' ? '' : openBtn(x)}${markable ? seenButton(row) : ''}</div>
+    ${primary ? inPlaceReply(row) : ''}
   </div>`;
 }
 
@@ -134,7 +154,7 @@ function gateLine(item, { compact = false } = {}) {
     w.items.length > 2 ? ' …' : ''}` : w.open?.[0] ?? w.answer_hint ?? '';
   const act = w.sheet_file ? html`<button class="btn primary" data-file="${w.sheet_file}" data-runid="${r.id}">Open the sheet</button>`
     : html`<a class="btn primary" href="${href.run(r.id)}">Open the run</a>`;
-  return html`<div class="oline decision" tabindex="0" data-gate="${r.id}">
+  return html`<div class="oline decision" tabindex="0" data-row="${r.id}" data-gate="${r.id}">
     ${lightPill('decision')}
     <div class="oline-main"><div class="oline-title">${link(href.run(r.id), subjectTitle(row ?? r))}${compact ? '' : html` <span class="count">${projName(r.project)}</span>`}</div>
       ${says ? html`<div class="oline-says">${cut(says, compact ? 120 : 220)}</div>` : ''}
@@ -155,7 +175,14 @@ export function inboxBoard(box, { compact = false } = {}) {
   return html`${section('answer', 'To answer', 'longest wait first', box.answer, 'Nothing waits for your answer.')}
     ${section('review', 'To review', 'finished turns: check the result, then mark seen', box.review, 'Nothing to review.',
     box.review.length ? html`<button class="btn ghost" data-seen-all="${keys}" title="Each leaves the count until its state changes">Mark all as seen</button>` : '')}
-    ${section('working', 'Working', 'latest activity first', box.working, S.recent ? 'No session moved recently.' : 'No session is working right now.')}`;
+    ${section('working', 'Working', 'latest activity first', box.working, S.recent ? 'No session moved recently.' : 'No session is working right now.')}
+    ${fold('iseen', box.seen, 'marked seen', line)}${fold('iasleep', box.asleep, 'asleep', line)}`;
+}
+
+/** Open sessions out of the counts, folded: those marked seen (Unmark brings one back) and those asleep. */
+function fold(key, items, word, line) {
+  return items.length ? html`<div class="ogroup-ended">${reveal(key, `${plural(items.length, 'session')} ${word}`)}${shown(key)
+    ? html`<div class="oboard">${items.map(line)}</div>` : ''}</div>` : '';
 }
 
 /** The header line (plan 023):what there is to answer and to review, by kind, from the inbox (shared/inbox.mjs), then
