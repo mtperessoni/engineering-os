@@ -11,6 +11,7 @@ The owner hands over a ticket whose implementation exists and asks for it to be 
 - "valida a API dessa tarefa e vê se os testes do projeto batem com os ACs"
 - "confere se o layout está igual ao Figma"
 - "QA this PR against its ticket", "/ticket-tester ABC-123"
+- "retesta a ABC-123", after a fix of the findings of an earlier run (TT-RT-06)
 
 Like the other playbooks while in draft, it is reached by its command, not invoked by the model on its own (`disable-model-invocation`, set at install by `tools/install-skill.mjs`).
 
@@ -32,5 +33,6 @@ Like the other playbooks while in draft, it is reached by its command, not invok
 | TT-RT-02 | A partial ask ("só o layout", "só a API") runs the named phase and still runs P2; the verdict carries `(partial: <phases not run>)`. | A layout or API verdict on code that does not build would mislead; the label stops a partial pass from reading as a full one. | `SKILL.md` steps 2, 22 |
 | TT-RT-03 | A ticket whose PR is already merged is tested at the merge commit on the fetched base, and the scope line says so. | QA after the merge is common, and the merge commit is what ships. | `SKILL.md` step 5; `_shared/merged-subject.md` |
 | TT-RT-05 | The run's subject is the ticket key, else a slug of the PR or branch name. | The subject names the run folder and the run log. | `SKILL.md` step 2 |
+| TT-RT-06 | An ask to test again ("retesta", "re-test") when the last closed ticket-tester run of the subject ended `FAIL` or `BLOCKED` starts a re-test of it: a new run with `previous:` set, planned as TT-P1-11 says. | After a fix the owner wants to know whether the findings are gone, at the cost of what changed, not of a whole new run. | `SKILL.md` step 2; `references/test-plan.md` §7 |
 
 An open run of the same subject resumes at its recorded next step, as RUN-LIFE-07 says for every playbook; the tester adds nothing to it.

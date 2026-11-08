@@ -26,15 +26,16 @@ Execute every row of the test plan at the subject commit and record the result: 
 | TT-P3-09 | A row that fails on a selector, a login or the environment is the test's failure: fixed and rerun once with a named change; failing again, the row is `not run: X-REPEAT` and shown on the final sheet, without stopping the run. A timeout keeps its measured duration in the record. A row that fails on its assertion is a finding: steps, expected against actual, evidence, the row it breaks and a severity. The run never changes the implementation. | The tester reports and the owner decides; a fix needs its own go-ahead in bug-resolution [R-SCOPE-01]; a recorded duration lets the owner see when a "timeout" is a slow feature. | `SKILL.md` step 19; `references/checks-and-proofs.md` §4 |
 | TT-P3-11 | Results go to the AC matrix of `playbooks/_shared/ac-verify.md` §4, one row per criterion and derived case, with status `confirmed`, `probable`, `unmet` or `not run: <reason>`, at the subject commit. | One format across playbooks lets the owner read a tester matrix like a feature or bug one. | `SKILL.md` step 19; `_shared/ac-verify.md` §4 |
 | TT-P3-12 | An external service the local stack cannot reach is served by interception with a response the ticket or the service's contract gives; the row is `confirmed` for the app's handling, and the integration itself stays `probable` with what would confirm it. | The app's behaviour can be proved without the partner, but the partner's real answer cannot (RUN-GATE-15). | `SKILL.md` step 18; `references/checks-and-proofs.md` §3 |
+| TT-P3-13 | A row whose behaviour a feature flag gates runs once more at the subject commit with the flag off, and its result must equal its base run; a different result is a High finding, and a flag the local stack cannot set is a Low finding with the reason. | A flag exists so the change can ship dark; behaviour that leaks while it is off reaches every user before anyone turns it on. The base run already exists (TT-P3-04), so the comparison costs one run. | `SKILL.md` steps 12, 17; `references/checks-and-proofs.md` §2 |
 
 ## Severity
 
 | Severity | A finding is this severity when… |
 |---|---|
 | Critical | a criterion is unmet in a way that loses or exposes data, or blocks the main flow for every user |
-| High | a criterion is unmet, or a derived row whose expected result the ticket states; a flaky criterion; an introduced test failure; a red build |
-| Medium | a derived row the ticket gives no expected result for fails (a question for the owner); an unexpected console or network error; a criterion with no test in the project; a test that contradicts a criterion |
-| Low | a cosmetic difference outside the design rows, a missing check recorded `not run` |
+| High | a criterion is unmet, or a derived row whose expected result the ticket states; a flaky criterion; an introduced test failure; a red build; a row whose flag-off result differs from its base run |
+| Medium | a derived row the ticket gives no expected result for fails (a question for the owner); an unexpected console or network error; a criterion with no test in the project; a test that contradicts a criterion; a diff change that implements an out-of-scope item |
+| Low | a cosmetic difference outside the design rows, a missing check recorded `not run`, a flag-off run not run |
 
 ## Gates
 

@@ -1,6 +1,6 @@
 # ticket-tester
 
-> Load this when you want to know, in one page, what the ticket-tester playbook does, for whom, how its phases run and where it stops for the owner. Describes `playbooks/ticket-tester/` 0.1.0 (draft); the PRD was written on 2026-11-07 before the playbook, which plan 019 built from it.
+> Load this when you want to know, in one page, what the ticket-tester playbook does, for whom, how its phases run and where it stops for the owner. Describes `playbooks/ticket-tester/` 0.2.0 (draft); the PRD was written on 2026-11-07 before the playbook, which plan 019 built from it.
 
 ## Problem
 

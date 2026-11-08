@@ -18,6 +18,11 @@
 | The ticket is pasted and no tracker is bound | the binding's default: external claims stay `probable`; the final sheet has no ticket-comment item | RUN-BIND-03, TT-P5-04 |
 | "Only test the layout" or "only the API" | the named phase plus P2; the verdict carries `(partial: …)` | TT-RT-02 |
 | A feature run of the same ticket is still open | routed to that run's final verification unless the owner asks for an independent pass | [routing.md](routing.md) Neighbours |
+| A closed feature run or a grooming state exists for the ticket | their criteria are rows too, each with its `Source`; their out-of-scope items are checked against the diff | TT-S0-08, TT-P1-10, TT-P1-04 |
+| The ticket and the approved plan state a criterion differently | the row follows the go-ahead, then the grooming, then the ticket; the final sheet lists the disagreement | TT-P1-10 |
+| The diff implements something a source put out of scope | a Medium finding with the paths | TT-P1-04 |
+| The owner asks to re-test after a fix | a re-test of the last closed run: full P2, failed and touched rows re-proved, the rest run once; each previous finding shown as fixed, still failing or not re-tested | TT-RT-06, TT-P1-11 |
+| A criterion changed since the run being re-tested | the re-test becomes a full run, said on the scope line | TT-P1-11 |
 
 ## Running
 
@@ -31,7 +36,8 @@
 | No UI runner is bound | UI-observable criteria are `not run: no UI runner`; the verdict is no better than `BLOCKED` | TT-P3-11, the verdict table in P5 |
 | An existing test proves a row but passes at the base, or is a unit test of a UI criterion | cited as supporting evidence; the run writes its own spec for the row | TT-P3-02 |
 | A third-party API the flow calls is not reachable | the response is served by interception; the row is confirmed for the app's handling, and the integration itself stays `probable` | TT-P3-12 |
-| A feature flag gates the behaviour | the flag state is part of the environment plan, a default when the ticket does not say; each row records the state it ran with | TT-P1-06 |
+| A feature flag gates the behaviour | the flag state is part of the environment plan, a default when the ticket does not say; each row records the state it ran with, and runs once more with the flag off, where it must match its base run | TT-P1-06, TT-P3-13 |
+| With the flag off, a row behaves differently from the base | a High finding: the change leaks past its flag | TT-P3-13 |
 | A new spec is green at the base | "behaviour present before the change"; the spec is checked for asserting the expected result | TT-P3-04 |
 | A spec fails on a selector or a login | the test's failure: fixed and rerun once, then the row is `not run: X-REPEAT` on the final sheet; the run goes on | TT-P3-09 |
 | A derived row fails and the ticket never stated its expected result | a Medium finding, a question for the owner; it does not fail the ticket | TT-P1-03, the severity table in P3 |
