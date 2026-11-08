@@ -148,30 +148,60 @@ test('Now by topic and by state, with a pinned topic, a seen mark and the ended 
   assert.match(topic, /class="ogroup /, 'a topic group');
   assert.match(topic, /class="oline /, 'a session line');
   assert.match(topic, /data-pin="[^"]+" aria-pressed="true"/, 'the pinned topic');
-  assert.match(topic, /data-nowby="state"/);
+  assert.match(topic, /data-nowby="inbox"/);
   const compact = check('now compact', await route('#/compact'));
   assert.match(compact, /class="oboard compact"/);
   assert.doesNotMatch(compact, /Needs a look/, 'the side panel shows only the sessions');
-  S.nowBy = 'state';
-  const state = check('now by state', await route('#/'));
-  assert.match(state, /Working now/);
-  assert.doesNotMatch(state, /class="ogroup /);
+  S.nowBy = 'inbox';
+  const inbox = check('now as the inbox', await route('#/'));
+  assert.match(inbox, /id="answer"/);
+  assert.match(inbox, /id="working"/);
+  assert.doesNotMatch(inbox, /class="ogroup /);
+  assert.match(inbox, /data-nowby="topic"/);
   S.nowBy = 'topic'; S.pins = new Set(); S.seenMarks = new Set();
+});
+
+test('plan 023 slice 3: Now is the inbox: each open session in one section, the sections are the inbox, review can be marked seen at once', T, async () => {
+  const { inboxOf } = await import('../../shared/inbox.mjs');
+  const base = P.sessions.find((x) => x.live);
+  const at = new Date(Date.now() - 5 * 60000).toISOString();
+  const mk = (id, o) => ({ ...base, id, name: id, title: id, status: 'idle', status_since: at, last: at, waits: false, ask: null, asking: [], on_prompt: false, runs: [], ...o });
+  const snapX = { ...P, runs: P.runs.map((r) => ({ ...r, waiting: null })), sessions: [...P.sessions.filter((x) => !x.live),
+    mk('ANS-Q', { waits: true, ask: { kind: 'question', questions: ['Sigo?'], options: [], summary: 'q' } }),
+    mk('ANS-P', { waits: true, on_prompt: true }),
+    mk('REV-1', { ask: { kind: 'report', questions: [], options: [], summary: 'Done one' } }),
+    mk('REV-2', { ask: { kind: 'report', questions: [], options: [], summary: 'Done two' } }),
+    mk('BUSY-1', { status: 'busy' })] };
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  S.nowBy = 'inbox';
+  const now = check('now inbox', await route('#/'));
+  const part = (id, next) => now.slice(now.indexOf(`id="${id}"`), next ? now.indexOf(`id="${next}"`) : undefined);
+  const answer = part('answer', 'review'), review = part('review', 'working'), working = part('working');
+  assert.match(answer, /ANS-Q/); assert.match(answer, /ANS-P/); assert.doesNotMatch(answer, /REV-1|BUSY-1/);
+  assert.match(review, /REV-1/); assert.match(review, /REV-2/); assert.doesNotMatch(review, /ANS-Q|BUSY-1/);
+  assert.match(working, /BUSY-1/);
+  for (const id of ['ANS-Q', 'ANS-P', 'REV-1', 'REV-2', 'BUSY-1']) assert.equal(now.split(`data-row="${id}"`).length - 1, 1, `${id} once`);
+  const box = inboxOf(snapX, { seen: S.seenMarks });
+  assert.equal((answer.match(/data-row="/g) ?? []).length, box.counts.answer, 'answer = the inbox');
+  assert.equal((review.match(/data-row="/g) ?? []).length, box.counts.review, 'review = the inbox');
+  assert.match(answer, /class="btn primary"[^>]*>Answer</, 'one primary action: answer');
+  const all = /data-seen-all="([^"]+)"/.exec(review)?.[1].split(' ') ?? [];
+  assert.deepEqual(all.sort(), box.review.map((i) => i.session && `${i.session.id}@${Date.parse(i.session.status_since)}`).sort(), 'Mark all as seen carries the review keys');
+  S.nowBy = 'topic'; S.snap = P;
 });
 
 test('done is done: Now and the rail count only the sessions that wait for you; one that only reported is apart', T, async () => {
   const base = P.sessions.find((x) => x.live);
   const at = new Date(Date.now() - 5 * 60000).toISOString();
   const idle = (id, name, waits, kind) => ({ ...base, id, name, title: name, status: 'idle', status_since: at, waits,
-    ask: { kind, questions: kind === 'report' ? [] : ['Posso seguir?'], options: [], summary: `${name} said` }, asking: [] });
+    ask: { kind, questions: kind === 'report' ? [] : ['Posso seguir?'], options: [], summary: `${name} said` }, asking: [], runs: [] }); // no linked run: a waiting one would make the model's waits true
   const snapX = { ...P, sessions: [...P.sessions.filter((x) => !x.live), idle('w-1', 'ASKS-ONE', true, 'question'), idle('d-1', 'DONE-ONE', false, 'report')] };
   Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
-  S.nowBy = 'state';
-  const now = check('now by state, done is done', await route('#/'));
-  const needs = now.slice(now.indexOf('id="needs"'), now.indexOf('Finished since you last looked'));
+  S.nowBy = 'inbox';
+  const now = check('now inbox, done is done', await route('#/'));
+  const needs = now.slice(now.indexOf('id="answer"'), now.indexOf('id="review"'));
   assert.match(needs, /ASKS-ONE/, 'the session that asks waits for you');
-  assert.doesNotMatch(needs, /DONE-ONE/, 'the one that only reported does not (its fold is closed)');
-  assert.match(needs, /1 session finished its turn, nothing asked/);
+  assert.doesNotMatch(needs, /DONE-ONE/, 'the one that only reported is to review');
   // Plan 023: the rail's badge, Now's header and the inbox are one number (a waiting run its open session carries counts once).
   const { inboxOf } = await import('../../shared/inbox.mjs');
   const badge = /title="to answer">(\d+)</.exec(String(rail('#/').nav));

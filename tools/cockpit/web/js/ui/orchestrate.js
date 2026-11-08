@@ -39,9 +39,20 @@ function seenButton(row) {
   return html`<button class="btn ghost" data-seen-mark="${row.key}" title="${tip}">${seen ? 'Unmark' : 'Seen'}</button>`;
 }
 
+/** The one primary action of a line that waits for the owner (plan 023 slice 3): a prompt is answered in its tab, a
+ *  question or decision on the session's page (its reply card). Other lights have none. */
+function primaryAction(row) {
+  const x = row.session;
+  if (row.light === 'waiting') {
+    return x.open?.session ? html`<button class="btn primary" data-open-session="${x.id}" title="The prompt is in its tab: answer it there">Answer in its tab</button>` : '';
+  }
+  return ANSWER.has(row.light) ? html`<a class="btn primary" href="${href.session(x.id)}" title="Read what it asks and reply">Answer</a>` : '';
+}
+
 /** A session's line: its light, its name, what it needs, for how long, its run, and its buttons. Focusable, so the
- *  keys j/k move between lines, Enter opens it, x marks it seen and p pins its topic (main.js). */
-export function sessionLine(row, { compact = false } = {}) {
+ *  keys j/k move between lines, Enter opens it, x marks it seen and p pins its topic (main.js). `primary`: lead with
+ *  the line's one action (the inbox). */
+export function sessionLine(row, { compact = false, primary = false } = {}) {
   const x = row.session;
   const says = cut(lineSays(row), compact ? 120 : 220);
   const run = compact ? null : sessionRun(x);
@@ -55,7 +66,7 @@ export function sessionLine(row, { compact = false } = {}) {
       ${says ? html`<div class="oline-says">${says}</div>` : ''}
       <div class="meta">${when ? html`<span>${when}</span>` : ''}${run ? html`<span class="sep">${run.text}</span>` : ''}${agents
         ? html`<span class="sep">${plural(agents, 'subagent')} running</span>` : ''}</div></div>
-    <div class="oline-act">${openBtn(x)}${markable ? seenButton(row) : ''}</div>
+    <div class="oline-act">${primary ? primaryAction(row) : ''}${primary && row.light === 'waiting' ? '' : openBtn(x)}${markable ? seenButton(row) : ''}</div>
   </div>`;
 }
 
@@ -114,7 +125,40 @@ export function topicBoard(o, { compact = false } = {}) {
   </div>`;
 }
 
-/** The header line (plan 023): what there is to answer and to review, by kind, from the inbox (shared/inbox.mjs), then
+/** A run waiting at a gate that no open session carries: its task, its sheet's first decisions, and one action: open
+ *  the sheet, or the run when it has none. */
+function gateLine(item, { compact = false } = {}) {
+  const r = item.run, w = r.waiting;
+  const row = S.snap.subjects.find((x) => x.project === r.project && x.subject === r.subject);
+  const says = w.items?.length ? `${w.sheet_title ?? w.sheet_file ?? 'Sheet'}: ${plural(w.items.length, 'decision')}: ${w.items.slice(0, 2).map((i) => cut(i, 90)).join('  ')}${
+    w.items.length > 2 ? ' …' : ''}` : w.open?.[0] ?? w.answer_hint ?? '';
+  const act = w.sheet_file ? html`<button class="btn primary" data-file="${w.sheet_file}" data-runid="${r.id}">Open the sheet</button>`
+    : html`<a class="btn primary" href="${href.run(r.id)}">Open the run</a>`;
+  return html`<div class="oline decision" tabindex="0" data-gate="${r.id}">
+    ${lightPill('decision')}
+    <div class="oline-main"><div class="oline-title">${link(href.run(r.id), subjectTitle(row ?? r))}${compact ? '' : html` <span class="count">${projName(r.project)}</span>`}</div>
+      ${says ? html`<div class="oline-says">${cut(says, compact ? 120 : 220)}</div>` : ''}
+      <div class="meta"><span>a run waits at a gate</span>${item.since != null ? html`<span class="sep">for ${dur(minsSince(item.since))}</span>` : ''}</div></div>
+    <div class="oline-act">${act}</div>
+  </div>`;
+}
+
+/** Now as the inbox (plan 023 slice 3): To answer, To review and Working, each from shared/inbox.mjs, so every open
+ *  session sits in one section and the sections are the counts. To review can be marked seen at once. */
+export function inboxBoard(box, { compact = false } = {}) {
+  const line = (i) => (i.kind === 'gate' ? gateLine(i, { compact }) : sessionLine(i, { compact, primary: true }));
+  const keys = box.review.map((i) => i.key).join(' ');
+  const section = (id, title, hint, items, none, right = '') => html`<section class="ibox" id="${id}">
+    <div class="section-title"><h2>${title} <span class="count">${items.length}</span></h2>${compact ? '' : html`<span class="hint">${hint}</span>`}${
+      right ? html`<div class="right">${right}</div>` : ''}</div>
+    <div class="oboard${compact ? ' compact' : ''}">${items.length ? items.map(line) : empty(none)}</div></section>`;
+  return html`${section('answer', 'To answer', 'longest wait first', box.answer, 'Nothing waits for your answer.')}
+    ${section('review', 'To review', 'finished turns: check the result, then mark seen', box.review, 'Nothing to review.',
+    box.review.length ? html`<button class="btn ghost" data-seen-all="${keys}" title="Each leaves the count until its state changes">Mark all as seen</button>` : '')}
+    ${section('working', 'Working', 'latest activity first', box.working, S.recent ? 'No session moved recently.' : 'No session is working right now.')}`;
+}
+
+/** The header line (plan 023):what there is to answer and to review, by kind, from the inbox (shared/inbox.mjs), then
  *  how many sessions work, sleep or ended. box: inboxOf(); its orchestration's counts give the kinds. */
 export function orchSummary(box) {
   const c = { ...box.orch.counts, gate: box.answer.filter((i) => i.kind === 'gate').length };

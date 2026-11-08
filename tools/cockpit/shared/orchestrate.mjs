@@ -39,11 +39,14 @@ function hasResult(s, prs) {
  *  waits at a gate), finished its turn with a result to check, or simply finished its turn; it is dormant past
  *  dormantHours; a need the owner marked seen is `seen`. A session its closing note closed (`s.closed`, the model's
  *  closingOf, plan 018) is `closed` unless it still asks the owner something (a pending AskUserQuestion, or a question
- *  or decision in its last message: waiting for an answer is not done) or a run gate waits. prs: its task's PRs. */
+ *  or decision in its last message: waiting for an answer is not done) or a run gate waits or the model says it waits
+ *  (`s.waits`). prs: its task's PRs. */
 export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours = DORMANT_HOURS, seen = null } = {}) {
   if (!s?.live) return 'ended';
   if (s.status === 'busy') return 'busy';
-  const waitingRun = (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
+  // Plan 023 slice 3: one rule with the model. `s.waits` (progress.mjs sessionWaits: a run in a waiting status, a slice
+  // stopped partly done) is a decision to answer, like a linked run waiting at a gate.
+  const waitingRun = Boolean(s.waits) || (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
   const asks = s.on_prompt || s.asking?.length || s.ask?.kind === 'question' || s.ask?.kind === 'decision';
   if (s.closed && !asks && !waitingRun) return 'closed';
   const since = ms(s.status_since);
