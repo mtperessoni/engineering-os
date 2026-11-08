@@ -215,7 +215,7 @@
  * @property {number} tokens_total
  * @property {TokenSplit|null} tokens_by main session and subagents summed
  * @property {number|null} tokens_new input + output + cache write; null without a split
- * @property {{day: string|null, model: string|null, new: number, reread: number}[]} usage_by_day its messages' tokens by local day and model, subagents included; empty once the transcript is gone. Server side only: not in the page snapshot
+ * @property {{day: string|null, model: string|null, new: number, reread: number}[]} usage_by_day its messages' tokens by local day and model, subagents included; empty once the transcript is gone or the session started before the token days (LIMITS.tokenDays). Server side only: not in the page snapshot
  * @property {{buckets: number[], now: {tool: string, since: string}|null}|null} activity open sessions: new-work tokens per 5 minutes over the last hour (12 buckets) and the tool running now
  * @property {string|null} title the harness's own session title (ai-title)
  * @property {string[]} run_refs `<subject>/<run folder>` its tool calls wrote into

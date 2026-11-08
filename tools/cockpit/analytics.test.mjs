@@ -108,6 +108,18 @@ test('analytics: range, exclusions and coverage are counted and said, never gues
   assert.ok(!a.sessions.some((s) => s.id === 'ev'));
 });
 
+test('analytics: a session with no work makes no task and adds no session to one', T, () => {
+  const none = { turns: 0, tokens: 0, tokens_by: null, commits: [], checks: [] };
+  const sessions = [
+    ses({ id: 'tab', started: iso(5), live: true, ...none }),
+    ses({ id: 'tab2', started: iso(5), ...none }),
+    ses({ id: 'w1', started: iso(6) }),
+  ];
+  const subjects = [subject({ subject: 'ABC-1', sessions: ['tab'] }), subject({ subject: 'ABC-2', sessions: ['tab2', 'w1'] })];
+  const a = analyticsOf({ sessions, subjects, runs: [] }, { days: 1, now: NOW });
+  assert.deepEqual(a.tasks.map((t) => [t.subject, t.sessions]), [['ABC-2', 1]]);
+});
+
 test('analytics: a session with no work (a tab opened, nothing asked) is said apart and weighs on no rate', T, () => {
   const none = { turns: 0, tokens: 0, tokens_by: null, commits: [], checks: [] };
   const sessions = [

@@ -94,6 +94,11 @@ test('digest: a successful commit counts whatever its output looks like (proxied
     use(3, 'Bash', { command: 'git log --grep commit' }, 'c4'), result(3, 'c4', 'abc1234 commit'),
   ));
   assert.deepEqual(d.commits.map((c) => c.sha), [null, 'bba9af50']);
+  // The proxy's "ok <sha>" names the new commit; a later `git log` line names the one before it.
+  const proxied = digestLines(lines(
+    use(3, 'Bash', { command: 'git commit -F m.txt; git log --oneline -2' }, 'c4'), result(3, 'c4', 'ok 6 files changed, 565 insertions(+)\nok cdd5219 Plan 015 slices\n501d514 Plan 014 slice 3'),
+  ));
+  assert.deepEqual(proxied.commits.map((c) => c.sha), ['cdd5219']);
 });
 
 test('digest: checks keep full counts and only the last 30 lines; doc-only edits need no check', T, () => {
