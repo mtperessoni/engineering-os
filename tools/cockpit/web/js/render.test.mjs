@@ -135,7 +135,7 @@ test('the work board renders in every grouping', T, async () => {
   }
 });
 
-test('Now and its side panel with a pinned topic, a seen mark and the folds open (plan 016; plan 026 D3: no topic board on Now)', T, async () => {
+test('Now and its side panel with a seen mark and the folds open (plan 016; plan 026 D3: no topic board on Now)', T, async () => {
   const { orchestrate, seenKey } = await import('../../shared/orchestrate.mjs');
   const live = P.sessions.filter((x) => x.live);
   assert.ok(live.length, 'the fixture has an open session');
@@ -143,7 +143,6 @@ test('Now and its side panel with a pinned topic, a seen mark and the folds open
   const keys = o.groups.map((g) => g.key);
   Object.assign(S, { snap: P, version: P.version, details: false, page: {}, pins: new Set([keys.at(-1)]), seenMarks: new Set([seenKey(live[0])]),
     show: new Set(['otoday', ...keys.map((k) => `oended-${k}`)]) });
-  S.nowBy = 'topic'; // an old stored choice: Now is the queue whatever it says
   const compact = check('now compact', await route('#/compact'));
   assert.match(compact, /class="oboard compact"/);
   assert.doesNotMatch(compact, /Needs a look/, 'the side panel shows only the sessions');
@@ -168,7 +167,6 @@ test('plan 023 slice 3: Now is the inbox: each open session in one section, the 
     mk('REV-2', { ask: { kind: 'report', questions: [], options: [], summary: 'Done two' } }),
     mk('BUSY-1', { status: 'busy' })] };
   Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
-  S.nowBy = 'inbox';
   const now = check('now inbox', await route('#/'));
   const part = (id, next) => now.slice(now.indexOf(`id="${id}"`), next ? now.indexOf(`id="${next}"`) : undefined);
   const answer = part('answer', 'review'), review = part('review', 'working'), working = part('working');
@@ -191,7 +189,7 @@ test('plan 023 slice 3: Now is the inbox: each open session in one section, the 
   assert.match(marked, /1 session marked seen/);
   assert.match(marked, /data-seen-mark="REV-1@[^"]+"[^>]*>Unmark</);
   assert.equal(marked.split('data-row="REV-1"').length - 1, 1, 'still once');
-  S.nowBy = 'topic'; S.snap = P; S.seenMarks = new Set(); S.show = new Set();
+  S.snap = P; S.seenMarks = new Set(); S.show = new Set();
 });
 
 test('plan 023 slice 5: a line to answer opens its reply in place: the sheet\'s picks, the box, Copy and open in VS Code', T, async () => {
@@ -202,14 +200,13 @@ test('plan 023 slice 5: a line to answer opens its reply in place: the sheet\'s 
     ask: { kind: 'decision', questions: [], options: [`1. Escopo: A) seguir B) parar ${EVIL}`], summary: 'sheet' } }; // check() asserts EVIL arrives escaped
   const snapX = { ...P, sessions: [...P.sessions.filter((s) => !s.live), x] };
   Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
-  S.nowBy = 'inbox';
   const closed = check('now, reply folded', await route('#/'));
   assert.match(closed, /data-show="reply-DEC-1"/, 'a Reply here toggle');
   assert.doesNotMatch(closed, /data-reply-pick/);
   S.show = new Set(['reply-DEC-1']);
   const open = check('now, reply open', await route('#/'));
   assert.match(open, /data-reply-pick="1A" data-reply-for="DEC-1"/);
-  assert.match(open, /data-reply-vscode="DEC-1"/);  S.nowBy = 'topic'; S.snap = P; S.show = new Set();
+  assert.match(open, /data-reply-vscode="DEC-1"/);  S.snap = P; S.show = new Set();
 });
 
 test('done is done: Now and the rail count only the sessions that wait for you; one that only reported is apart', T, async () => {
@@ -219,7 +216,6 @@ test('done is done: Now and the rail count only the sessions that wait for you; 
     ask: { kind, questions: kind === 'report' ? [] : ['Posso seguir?'], options: [], summary: `${name} said` }, asking: [], runs: [] }); // no linked run: a waiting one would make the model's waits true
   const snapX = { ...P, sessions: [...P.sessions.filter((x) => !x.live), idle('w-1', 'ASKS-ONE', true, 'question'), idle('d-1', 'DONE-ONE', false, 'report')] };
   Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
-  S.nowBy = 'inbox';
   const now = check('now inbox, done is done', await route('#/'));
   const needs = now.slice(now.indexOf('id="answer"'), now.indexOf('id="review"'));
   assert.match(needs, /ASKS-ONE/, 'the session that asks waits for you');
@@ -241,7 +237,6 @@ test('plan 023: a session stopped on a prompt in its tab is the first thing to a
   const snapX = { ...P, sessions: [...P.sessions.filter((x) => !x.live), { ...base, id: 'p-1', name: 'PROMPT-ONE', title: 'PROMPT-ONE', status: 'idle',
     status_since: new Date(Date.now() - 60000).toISOString(), waits: true, on_prompt: true, ask: null, asking: [] }] };
   Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
-  S.nowBy = 'topic';
   const now = check('now, a prompt waits', await route('#/'));
   assert.match(now, /stopped on a prompt/);
   assert.match(now, /Stopped on a prompt in its tab/);

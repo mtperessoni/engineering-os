@@ -1,6 +1,6 @@
 # Plan 026: Now as a queue, a focus mode to clear it, and one vendored UI kit
 
-Status: approved 2026-11-08; slice 1 in progress.
+Status: slices 1 to 3 done, slice 4's spike done (2026-11-08); vendoring the kit waits for the owner.
 Size: L (the Now screen, a new focus screen, a vendored component kit and its exception to CKP-PRIN-05).
 Owner request, 2026-11-08: "as a senior UX/UI designer, how can we improve the cockpit": more human-readable, playbook runs easy to see, a Now with less clutter in both views, a broken "To answer" fixed, and "a way for the operator to see and follow a flow to clear what is pending". Then: "siga em frente, faça um agent loop e me retorne todas as melhorias, funcionalidades e correções de layout".
 
@@ -57,6 +57,21 @@ A walk-through on 2026-11-08 with a hidden server on port 4319 and headless scre
   - Tests: `web/js/views/now.test.mjs` (5).
   - Headless probe (`probe.mjs` in the session scratchpad) at 1440 and 390, light and dark: one title x per width, the buttons in place before and after "Answer" opens, 0 orphan separators, an 8 px gap under each heading, no horizontal scroll, no console error.
   - Sent to a1 (their files): the bare-number quick answers (`reply.js`, `shared/reply.mjs`), the alert list's orphan "·" (`ui/work.js`), and `reply.css`'s `.oline-reply` rule, now overridden in `queue.css`.
+- 2026-11-08: review 1/5, over slices 1 to 3: 0 Critical, 2 High, 6 Medium, 5 Low.
+  - High, fixed: `gateAsk` took any linked run, so a guessed link could show another run's question above the reply. It now shares `gateRunOf` (shared/reply.mjs, confirmed links only, newest first) with the reply's choices.
+  - High, fixed: an item that left the queue silently became the first one, so the next click could fill another session's draft. The screen now says "This item left the queue" and waits for a move.
+  - Medium, fixed: the keys acted behind the open sheet and Esc also left the mode (`focusKey`, and the drawer's Esc is consumed); Skip jumped back to the first item (`data-focus-then`); re-entering from Now kept a stale place (`enterFocus`, which also remembers the way back); a skip held the id, so a session that asks something new stayed last (`skipKey`); focus fell to `body` and the place had no live region; what still waits for an answer could sit unseen behind a turn to review ("n still to answer"). The moves are now in `ui/focus-flow.js`, and a test walks the queue through them to "All clear".
+  - Low, fixed: a held key (`e.repeat`); Caps Lock; the amber step's digit in dark; the folded result's `title`; a gate's doubled numbers and its missing choices and recommendation; `jump` under reduced motion; `aria-expanded` on Answer; the stale tests of `S.nowBy`; "in full" in the PRD.
+  - Open, not fixed: (1) pins can no longer be set or cleared, because `data-pin` only rendered in `topicGroup`; `ACTIONS.pin` and the `p` key are dead. A consequence of D3, reported to the owner and to a1, who owns `topicBoard`. (2) `carried` in `shared/inbox.mjs` and `linkedGate` in `shared/orchestrate.mjs` still count a probable link, so a gate can be hidden behind a session that no longer shows its question; model rule, reported to a1. (3) `reveal` in `ui/parts.js` has the same `aria-expanded` defect; not this delivery's file.
+  - Suite 351, 350 pass, 0 fail, 1 skipped. Headless walk at 1440 and 390, light and dark: J, K, S, X, Esc; the keyboard lands on the item's title on every change; no scroll; no console error.
+- 2026-11-08: slice 4, the spike, done outside the repository: nothing vendored, CKP-PRIN-05 unchanged. Web Awesome 3.14.0 `dist-cdn`, served under the cockpit's exact CSP, on the cockpit's tokens, headless.
+  - CSP: without local icons, `connect-src` blocks the system icons (`fetch()` of `data:` URIs), confirmed. With both icon libraries local: 0 violations and 0 console errors. Serving the icons needs `.svg` in `serve.mjs` `PAGE_TYPES`.
+  - Keyboard: dropdown (Enter opens, arrows move, Esc closes and focus returns), dialog (Esc closes and focus returns), tabs (arrows move). All confirmed.
+  - Weight: 14 components are 107 files, 506 KB raw.
+  - Look: calm and modern in light and dark; the menu and the dialog are better finished than anything the cockpit has. Its badges are louder than our pills and its neutral button is near-black, so both need tuning.
+  - Not tested: an open dropdown across a real redraw. The spike's check copied the DOM with its `open` attribute, while a view's markup has none, so `main.js` would have to defer the render while a menu is open, as it does for an input.
+  - Fit today: after slices 1 to 3 no row has more than two actions and the focus mode is a page, so no screen of this plan needs a menu or a dialog. Vendoring now adds 107 files with no user.
+  - Decision: the owner's. Recommendation: do not vendor yet; adopt it at the first screen that needs a menu, dialog or select (probably plan 025's "New session" form), under D1's conditions.
 - 2026-11-08: slice 3 done.
   - `#/focus` (`views/focus.js`) shows one item at a time, to answer first, then to review (`focusOrder`), with the place in the queue, its task, run and wait, what it asks, and the reply from `ui/reply.js` opened in place.
   - Keys come from `data-key` on the screen's own buttons: J next, K back, S skip to the end, X seen and on to the next, Esc back to Now. It ends on "All clear".

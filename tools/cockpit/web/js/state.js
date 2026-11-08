@@ -14,8 +14,9 @@ export const readMarks = (k) => { try { const v = JSON.parse(store.get(k, '{}'))
 export const saveMarks = (k, map) => store.set(k, JSON.stringify(Object.fromEntries(map)));
 
 export const S = {
-  // The focus mode (plan 026 slice 3): the item on screen and the items skipped to the end, for this page only.
-  focusId: null, focusSkip: new Set(),
+  // The focus mode (plan 026 slice 3): the item on screen and its place, the items skipped to the end, the way back; for
+  // this page only.
+  focusId: null, focusAt: 0, focusSkip: new Set(), focusFrom: '#/',
   // Now (plan 016): the browser's pinned topics and seen marks; notifications when a session
   // starts needing the owner; the last orchestration, to tell which sessions are new.
   pins: readSet('cockpit.pins'), seenMarks: readSet('cockpit.seenMarks'),

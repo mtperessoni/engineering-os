@@ -59,7 +59,7 @@
 .qcount { font-size: var(--fs-xl); font-weight: var(--fw-bold); color: var(--ink); line-height: 1.2; }
 .qhint { font-size: var(--fs-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qstep.answer:not(.done) .qjump { border-color: var(--warning); background: var(--wait-wash); }
-.qstep.answer:not(.done) .qnum { background: var(--warning); color: var(--ink); }
+.qstep.answer:not(.done) .qnum { background: var(--warning); color: #0b0b0b; } /* amber stays amber in dark: its text stays dark */
 .qstep.review:not(.done) .qnum { background: var(--ink); color: var(--surface); }
 .qstep.watch .qnum { background: var(--accent-wash); color: var(--accent); }
 .qstep.done .qjump { opacity: 0.75; }
@@ -94,7 +94,11 @@
 .ftitle a { color: inherit; text-decoration: none; }
 .ftitle a:hover { color: var(--accent); }
 .fask { margin: 0; font-size: var(--fs-lg); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
-.flist { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-1); color: var(--ink-2); overflow-wrap: anywhere; }
+.flist { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); overflow-wrap: anywhere; }
+.fchoices { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; font-size: var(--fs-md); color: var(--ink-2); }
+.ftitle:focus, .fdone h1:focus { outline: none; }
+.fbehind { flex: none; }
+.fgone { border-style: dashed; }
 .fanswer { display: flex; flex-direction: column; gap: var(--sp-3); align-items: flex-start; }
 .fanswer > .reply-in { width: 100%; }
 .fanswer-more { display: flex; gap: var(--sp-2); flex-wrap: wrap; }

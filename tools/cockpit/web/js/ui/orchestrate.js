@@ -4,7 +4,7 @@
 import { cut, dur, plural } from '../../../shared/format.mjs';
 import { ANSWER, NEEDS, REVIEW, isResolved } from '../../../shared/orchestrate.mjs';
 import { limitsOf } from '../../../shared/topics.mjs';
-import { continueMode, decisionsOf } from '../../../shared/reply.mjs';
+import { continueMode, decisionsOf, gateRunOf } from '../../../shared/reply.mjs';
 import { LIGHT_WORDS, NEED_COUNT, REVIEW_COUNT } from '../../../shared/vocab.mjs';
 import { ago, minsSince } from '../clock.js';
 import { projName, sesName, sessionAsks, sessionRun, sessionSays, subjectTitle } from '../derive.js';
@@ -53,7 +53,7 @@ function lineSays(row) {
 /** What a session's waiting run asks at its gate (plan 026 slice 1): a decision that comes from the run, not from the
  *  session's last message, says the gate's question, else its sheet. Null when no linked run waits. */
 function gateAsk(x) {
-  const r = (x.runs ?? []).map((l) => S.snap.runs.find((y) => y.id === l?.run && y.waiting)).find(Boolean);
+  const r = gateRunOf(x, S.snap.runs); // the same run as the reply's choices (shared/reply.mjs)
   if (!r) return null;
   const w = r.waiting;
   const what = w.ask?.question ?? w.sheet_title ?? w.open?.[0] ?? w.answer_hint ?? 'answer its sheet';
@@ -78,7 +78,7 @@ function primaryAction(row) {
   // Plan 023 slice 5: a session open in VS Code is answered in place: the reply opens under the line.
   if (inPlace(row)) {
     const open = shown(`reply-${x.id}`);
-    return html`<button class="btn primary" data-show="reply-${x.id}" aria-expanded="${open}" title="Pick or write the answer here; it is typed into its tab, you press Enter">${open ? 'Close' : 'Answer'}</button>`;
+    return html`<button class="btn primary" data-show="reply-${x.id}" aria-expanded="${String(open)}" title="Pick or write the answer here; it is typed into its tab, you press Enter">${open ? 'Close' : 'Answer'}</button>`;
   }
   return html`<a class="btn primary" href="${href.session(x.id)}" title="Read what it asks and reply">Answer</a>`;
 }
@@ -129,7 +129,7 @@ export function sessionLine(row, { compact = false, primary = false, fold = fals
     ${stateMark(row.light)}
     <div class="oline-main"><div class="oline-title">${link(href.session(x.id), sesName(x))}${x.name && x.title
       ? html` <span class="count oline-term">${x.name}</span>` : ''}</div>
-      ${says ? html`<div class="oline-says">${says}</div>` : ''}
+      ${says ? html`<div class="oline-says"${fold ? html` title="${says}"` : ''}>${says}</div>` : ''}
       ${factList(row.light, [when, run?.text, agents ? `${plural(agents, 'subagent')} running` : ''])}</div>
     <div class="oline-act">${primary ? primaryAction(row) : ''}${primary && row.light === 'waiting' ? '' : openBtn(x)}${markable ? seenButton(row) : ''}</div>
     ${primary ? inPlaceReply(row) : ''}

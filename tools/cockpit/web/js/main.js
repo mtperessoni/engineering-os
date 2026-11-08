@@ -6,6 +6,7 @@ import { ago } from './clock.js';
 import { nowInbox, sesName, sessionAsks, subjectTitle } from './derive.js';
 import { html } from './html.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
+import { enterFocus, focusKey, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { href } from './ui/parts.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { redirectOf, route } from './routes.js';
@@ -42,6 +43,7 @@ function setLive(on, text) {
 }
 setInterval(() => { if (S.connected) setLive(true); }, 1000);
 let renderSeq = 0;
+let focusShown = null; // the focus mode's item last on screen
 
 async function render() {
   if (!S.snap) return;
@@ -62,10 +64,18 @@ async function render() {
   if (S.snap.error) markup = html`<div class="notice" role="status">Showing the last good snapshot (${ago(S.snap.generated)}): ${S.snap.error}</div>${markup}`;
   const y = window.scrollY;
   const focused = document.activeElement?.closest?.('.oline')?.dataset.row;
+  const keyed = document.activeElement?.closest?.('#main [data-key]')?.dataset.key;
+  const onTitle = Boolean(document.activeElement?.matches?.('#main h1[tabindex]'));
   $('#main').innerHTML = markup;
   // Plan 026 slice 3: the item on screen stays while it waits: a live update never swaps it under the operator's eyes.
+  // Review 1: a new item takes the keyboard to its title; a redraw of the same one keeps the focus where it was.
   const onFocus = $('#main').querySelector('[data-focus-item]');
-  if (onFocus) S.focusId = onFocus.dataset.focusItem;
+  const screen = onFocus?.dataset.focusItem ?? ($('#main').querySelector('.fgone, .fdone') ? 'none' : null);
+  if (onFocus) { S.focusId = screen; S.focusAt = Number(onFocus.dataset.focusAt) || 0; }
+  const title = () => $('#main').querySelector('h1[tabindex]')?.focus({ preventScroll: true });
+  if (screen !== focusShown) { focusShown = screen; if (screen) title(); }
+  else if (onTitle) title();
+  else if (keyed) $('#main').querySelector(`[data-key="${CSS.escape(keyed)}"]`)?.focus({ preventScroll: true });
   window.scrollTo(0, y);
   if (focused) document.querySelector(`.oline[data-row="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   $('#tip').hidden = true;
@@ -105,7 +115,7 @@ function notifyNew() {
   }
 }
 window.addEventListener('hashchange',
-  () => { S.pickRun = null; S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }); });
+  (e) => { if ((location.hash || '').startsWith('#/focus')) enterFocus(new URL(e.oldURL).hash); S.pickRun = null; S.show.clear(); S.page = {}; $('#rail').classList.remove('open'); render().then(() => { window.scrollTo(0, 0); ($('#main').querySelector('h1[tabindex]') ?? $('#main')).focus({ preventScroll: true }); }); });
 document.addEventListener('focusout',
   (e) => { if (S.pending && $('#main').contains(e.target)) setTimeout(() => { if (!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '')) render(); }, 0); });
 
@@ -167,14 +177,15 @@ const ACTIONS = {
   copy: (t) => { navigator.clipboard?.writeText(t.dataset.copy).then(() => { t.textContent = 'Copied'; }, () => { t.textContent = t.dataset.copy; }); },
   file: (t, e) => { e.preventDefault(); openFile(t.dataset.runid, t.dataset.file); },
   // Plan 026 slice 3: the focus mode moves through the queue; a skip sends the item to the end; seen leads to the next.
-  focusGo: (t) => { S.focusId = t.dataset.focusGo; window.scrollTo(0, 0); return true; },
-  focusSkip: (t) => { S.focusSkip.add(t.dataset.focusSkip); S.focusId = null; window.scrollTo(0, 0); return true; },
-  focusSeen: (t) => {
-    S.seenMarks = readSet('cockpit.seenMarks'); S.seenMarks.add(t.dataset.focusSeen); saveSet('cockpit.seenMarks', S.seenMarks);
-    S.focusId = t.dataset.focusThen || null; window.scrollTo(0, 0); return true;
+  focusGo: (t) => { goTo(t.dataset.focusGo); window.scrollTo(0, 0); return true; },
+  focusSkip: (t) => { skip(t.dataset.focusSkip, t.dataset.focusThen); window.scrollTo(0, 0); return true; },
+  focusSeen: (t) => { markSeen(t.dataset.focusSeen, t.dataset.focusThen); window.scrollTo(0, 0); return true; },
+  // Plan 026: a queue step scrolls to its section, without a route change, and the keys go on from its first line.
+  jump: (t) => {
+    const section = document.getElementById(t.dataset.jump);
+    section?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    section?.querySelector('.oline')?.focus({ preventScroll: true });
   },
-  // Plan 026: a queue step scrolls to its section, without a route change.
-  jump: (t) => { document.getElementById(t.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
 };
 function toggle(set, key) { if (set.has(key)) set.delete(key); else set.add(key); }
 const ACTION_SELECTOR = Object.keys(ACTIONS).map((k) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`).join(',');
@@ -187,7 +198,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); });
 document.addEventListener('keydown',
-  (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') closeDrawer(); });
+  (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') { if (!$('#drawer').hidden) e.preventDefault(); closeDrawer(); } });
 // Keys on Now (plan 016): j/k move between session lines, Enter opens the focused one in VS Code (else its page),
 // x marks it seen, p pins its topic. Never while typing in a field.
 const LINE_KEYS = {
@@ -204,8 +215,8 @@ const LINE_KEYS = {
 };
 // The focus mode's keys (plan 026 slice 3): each is a button or link of the screen, named by its data-key.
 document.addEventListener('keydown', (e) => {
-  if (!(location.hash || '').startsWith('#/focus') || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName ?? '')) return;
-  const b = document.querySelector(`#main [data-key="${CSS.escape(e.key)}"]`);
+  const key = focusKey(e, { hash: location.hash, drawerOpen: !$('#drawer').hidden });
+  const b = key && document.querySelector(`#main [data-key="${CSS.escape(key)}"]`);
   if (b && !b.disabled) { e.preventDefault(); b.click(); }
 });
 document.addEventListener('keydown', (e) => {
