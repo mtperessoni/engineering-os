@@ -94,7 +94,13 @@ export function sessionRecord(d, extra) {
     // Its last message: live from the transcript, ended from the digest (plan 013 D8); redacted and cut by both.
     last_text: str(d.last_text),
     owner_last: extra.live ? isoOf(d.owner_last) : null,
+    // Plan 029, live only: when it last handed back, a peer's turn after that, its open background jobs, the owner's stop.
+    handback_at: extra.live ? isoOf(d.handback_at) : null,
+    peer_reply: extra.live && d.peer_reply ? { from: str(d.peer_reply.from), ts: isoOf(d.peer_reply.ts) } : null,
+    background: extra.live ? arr(d.background).map(objOf).map((j) => ({ tool: str(j.tool), desc: str(j.desc), since: isoOf(j.since) })) : [],
+    interrupted: extra.live ? isoOf(d.interrupted) : null,
     closed: null, // set by the model from the subject's notes (closingOf, plan 018)
+    conclusion: null, // set by the model: what its own note says it concluded (conclusionOf, plan 029)
     waits: false, // set by the model: it waits for the owner now (sessionWaits)
     ask: extra.live && d.ask && typeof d.ask === 'object' ? { kind: str(d.ask.kind), questions: arr(d.ask.questions).map(String), options: arr(d.ask.options).map(String), summary: str(d.ask.summary) } : null,
     peak_context: num(d.peak_context),

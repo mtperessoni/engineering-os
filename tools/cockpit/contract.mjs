@@ -4,7 +4,7 @@
 // /** @typedef {import('../contract.mjs').Session} Session */ from any module, the page included.
 //
 // Who builds what: model.mjs buildSnapshot → Snapshot (server only); serve.mjs lite() → PageSnapshot (/api/snapshot);
-// /api/session → Session; /api/run → Run without `dir`; /api/analytics → analytics.mjs analyticsOf. Times are ISO texts
+// /api/session → Session; /api/run → Run without `dir` and `events`; /api/analytics → analytics.mjs analyticsOf. Times are ISO texts
 // unless a field says ms. Every value comes from a store and is coerced to its type (CKP-NFR-04) but never trusted as
 // markup: the page escapes it (web/js/html.js).
 
@@ -87,7 +87,12 @@
  * @property {number} alerts
  * @property {string[]} aliases branch and PR subjects that name this ticket and are shown inside it (plan 013 D1)
  * @property {string|null} alias_of the ticket this branch or PR subject belongs to; the board hides such a row
- * @property {{activity: {value: 'running'|'waiting'|'idle'|'quiet', session?: string, run?: string, since?: string|null}, column: 'running'|'waiting'|'stalled'|'finished'|'history', last: string|null}} state now, and the board column
+ * @property {'branch'|'host'|'run'|null} alias_how what joined it: its branch names the ticket; the code host says the task holds this PR (confirmed); its run's sessions work on the task (probable)
+ * @property {'problem'|'asks'|'review'|'process'|'working'|'pending'|'unconcluded'|'done'} work_state what the task is for the operator (shared/stages.mjs workState, plans 028 and 029)
+ * @property {{id: string, severity: string, text: string, since: string|null, blocking: boolean}[]} problems what is wrong with it, in words (shared/stages.mjs taskProblems, plan 029); a blocking one is its state
+ * @property {string[]} linked_sessions sessions a run of this task names and filed under another subject (plan 028): they show on the task, and count toward no total
+ * @property {string[]} linked_live those named by a run still in use (progress.mjs runInUse): they also say what happens now
+ * @property {{activity: {value: 'running'|'waiting'|'idle'|'quiet', session?: string, run?: string, since?: string|null}, column: 'running'|'waiting'|'stalled'|'finished'|'history', last: string|null, moved: string|null}} state now, and the board column; last is now while a session is awake, moved when something really happened (plan 028)
  * @property {Outcome} outcome how the task ended, and how sure that is
  * @property {boolean} bug a bug-resolution run or a tracker type Bug: a red check before the first commit is a reproduction
  * @property {string|null} tracker_status the tracker's status name when a transcript holds it
@@ -121,7 +126,7 @@
  * @property {string|null} since when it entered this stage
  * @property {{key: string, state: 'done'|'current'|'todo'}[]} stepper
  * @property {PullRequest|null} pr the PR that speaks for the task
- * @property {'agent'|'you'|'others'|'nobody'|null} holder whose move it is; null once closed
+ * @property {'agent'|'you'|'others'|'nobody'|null} holder whose move it is; null once merged or closed
  * @property {string|null} next the next move's code (NEXT_WORDS in shared/vocab.mjs)
  * @property {{count: number, reasons: {kind: string, ts: string|null, pr?: number}[]}} backflows moves back: the rework measure
  */
@@ -136,6 +141,8 @@
  * @property {string|null} since
  * @property {boolean} closed done, delivered, partial, failed or abandoned
  * @property {boolean} success done or delivered
+ * @property {string} [left] for a note: what it says is left (plan 029)
+ * @property {string} [title] for a failed note: its title (plan 029)
  * @property {boolean} [reopened] a session worked on it after `previous`
  * @property {Outcome} [previous]
  * @property {string} [session] for waiting: the session that asks
@@ -211,6 +218,11 @@
  * @property {string|null} owner_last open sessions: when the owner last wrote to it (plan 018 D2)
  * @property {{result: 'ok'|'fail'|'abandoned', ts: string, title: string|null}|null} closed open sessions: the closing note that closed it, the owner silent since (progress.mjs closingOf, plan 018 D1)
  * @property {boolean} waits open sessions: it waits for the owner now: it asks, a run of it waits at a gate, or its task stopped partly done; a plain report does not (progress.mjs sessionWaits)
+ * @property {{value: 'done'|'pending'|'failed', result: string, left: string|null, title: string|null, ts: string}|null} conclusion what its own latest note says it concluded, unless the owner wrote since; null when it never said (progress.mjs conclusionOf, plan 029)
+ * @property {string|null} handback_at open sessions: when it last spoke to the owner, a peer's turn apart (plan 029)
+ * @property {{from: string|null, ts: string}|null} peer_reply open sessions: a turn another session started, after its hand-back (plan 029)
+ * @property {{tool: string|null, desc: string|null, since: string|null}[]} background open sessions: its background jobs with no notification yet, started by its current process (plan 029)
+ * @property {string|null} interrupted open sessions: when the owner stopped it, until it speaks again (plan 029)
  * @property {boolean} on_prompt open sessions: the registry says `waiting`, stopped on a prompt in its tab (a permission or a question; plan 023)
  * @property {number} peak_context
  * @property {number} context_window
@@ -317,11 +329,13 @@
  * @property {Waiting|null} waiting
  * @property {boolean} [state_behind] plan 024: the ledger shows a gate waiting while state.yaml says otherwise (its state file lags)
  * @property {string[]} [session_ids] sessions stamped on its ledger lines
+ * @property {string|null} verdict the verdict its report.md states, once closed
+ * @property {{line: string, outcome: string, matrix: string|null, not_done: string[], next: string[], findings: {id: string, severity: string, title: string, file: string}[]}|null} why why it failed or stopped: from report.md and evidence/F*.md (sources/runs.mjs reportOf); null when it ended clean or has no report
  */
 
 /**
- * A Run in the page snapshot: without events, files and dir, with the file count.
- * @typedef {Omit<Run, 'events'|'files'|'dir'> & {files_count: number}} LiteRun
+ * A Run in the page snapshot: without events, files, dir and evidence, with their counts, and only the line of `why`.
+ * @typedef {Omit<Run, 'events'|'files'|'dir'|'evidence'|'why'> & {files_count: number, evidence_count: number, why: {line: string}|null}} LiteRun
  */
 
 /**
@@ -363,7 +377,7 @@
 
 /**
  * @typedef {object} Alert
- * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED
+ * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-STUCK, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED
  * @property {'critical'|'high'|'medium'|'low'} severity
  * @property {string} title a sentence for the owner
  * @property {string} project

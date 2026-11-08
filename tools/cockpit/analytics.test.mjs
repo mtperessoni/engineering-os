@@ -244,6 +244,19 @@ test('a ticket counts the sessions and runs of its branch aliases; an alias is n
   assert.equal(t.outcome, 'done');
 });
 
+test('plan 028: a joined PR\'s run is counted on the task and does not say its outcome, as on Work', T, () => {
+  const sessions = [ses({ id: 't1', subject: 'ABC-1', started: iso(60) })];
+  const own = { id: 'a/ABC-1/r1', project: 'a', subject: 'ABC-1', status: 'partial', legacy: false, started: iso(55), updated: iso(50), reviews: [], events: [] };
+  const pr = { id: 'a/pr-fe-1/r1', project: 'a', subject: 'pr-fe-1', status: 'done', legacy: false, started: iso(40), updated: iso(30), reviews: [], events: [] };
+  const subjects = [
+    subject({ sessions: ['t1'], runs: [own.id], aliases: ['pr-fe-1'] }),
+    subject({ subject: 'pr-fe-1', kind: 'pr', runs: [pr.id], alias_of: 'ABC-1', alias_how: 'host' }),
+  ];
+  const t = analyticsOf({ sessions, subjects, runs: [own, pr] }, { days: 1, now: NOW }).tasks[0];
+  assert.equal(t.runs, 2);
+  assert.equal(t.outcome, 'partial');
+});
+
 test('analytics per project: a project active only through a live session started before the range still has its row', T, () => {
   const sessions = [ses({ id: 'a1', started: iso(30) }), ses({ id: 'c1', project: 'c', subject: 'C-1', live: true, started: iso(3 * 24 * 60) })];
   const subjects = [subject({ sessions: ['a1'] }), subject({ project: 'c', subject: 'C-1', sessions: ['c1'] })];

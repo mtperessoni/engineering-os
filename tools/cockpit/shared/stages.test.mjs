@@ -1,8 +1,8 @@
 // Tests for tools/cockpit/shared/stages.mjs (plan 015 slice 2). Pure: outcome, milestones, lights and PR facts in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGES, currentPr, taskStage } from './stages.mjs';
-import { STAGE_WORDS, HOLDER_WORDS, NEXT_WORDS, BACKFLOW_WORDS, PR_WORDS } from './vocab.mjs';
+import { SECTION_OF, STAGES, WORK_STATES, currentPr, taskStage, workState } from './stages.mjs';
+import { STAGE_WORDS, HOLDER_WORDS, NEXT_WORDS, BACKFLOW_WORDS, PR_WORDS, WORK_STATE_WORDS } from './vocab.mjs';
 
 const T = { timeout: 5000 };
 const pr = (o = {}) => ({
@@ -38,10 +38,10 @@ test('doing: no PR, nobody on it, the owner should pick it up or close it', T, (
   assert.equal(r.pr, null);
 });
 
-test('who holds it: a busy session is the agent; a question or decision is you; a finished turn asks you to check', T, () => {
+test('who holds it: a busy session is the agent; a question or decision is you; a session that never concluded asks you to read it', T, () => {
   assert.deepEqual([stage({ lights: ['busy', 'report'] }).holder, stage({ lights: ['busy'] }).next], ['agent', 'watch']);
   assert.deepEqual([stage({ lights: ['report', 'decision'] }).holder, stage({ lights: ['question'] }).next], ['you', 'answer']);
-  assert.deepEqual([stage({ lights: ['report'] }).holder, stage({ lights: ['report'] }).next], ['you', 'check']);
+  assert.deepEqual([stage({ lights: ['report'] }).holder, stage({ lights: ['report'] }).next], ['you', 'conclude']);
   // Plan 016's `check` light (a session that opened a PR, or whose PR is ready): the same move, check the result.
   assert.deepEqual([stage({ lights: ['check'] }).holder, stage({ lights: ['check'] }).next], ['you', 'check']);
   // seen, dormant and ended sessions wait for nothing.
@@ -66,7 +66,7 @@ test('order of moves: a question beats a red CI; a red CI beats a finished turn;
   assert.equal(stage({ prs: [pr({ ci: 'red' })], lights: ['decision'] }).next, 'answer');
   assert.equal(stage({ prs: [pr({ ci: 'red' })], lights: ['report'] }).next, 'fix_ci');
   assert.equal(stage({ prs: [pr({ ci: 'red' })], lights: ['busy', 'question'] }).next, 'watch');
-  assert.equal(stage({ prs: [pr()], lights: ['report'] }).next, 'check');
+  assert.equal(stage({ prs: [pr()], lights: ['report'] }).next, 'conclude');
 });
 
 test('PR stage from a session only (no remote facts): probable, when a session opened a PR', T, () => {
@@ -80,11 +80,13 @@ test('PR stage from a session only (no remote facts): probable, when a session o
   assert.equal(back.stage, 'doing');
 });
 
-test('merged: the owner should close it with a note; an open follow-up PR keeps it in PR', T, () => {
+test('merged: delivered, it asks nothing of the owner (plan 028 D2); an open session or a follow-up PR still counts', T, () => {
   const m = pr({ state: 'merged', merged: '2026-11-05T00:00:00Z', review: 'approved' });
   const r = stage({ prs: [m] });
-  assert.deepEqual([r.stage, r.confidence, r.since, r.holder, r.next], ['merged', 'confirmed', '2026-11-05T00:00:00Z', 'you', 'close']);
+  assert.deepEqual([r.stage, r.confidence, r.since, r.holder, r.next], ['merged', 'confirmed', '2026-11-05T00:00:00Z', null, null]);
   assert.equal(steps(r), 'doing:done pr:done merged:current closed:todo');
+  assert.deepEqual([stage({ prs: [m], lights: ['report'] }).holder, stage({ prs: [m], lights: ['report'] }).next], [null, null], 'plan 029: merged needs no word from it');
+  assert.deepEqual([stage({ prs: [m], lights: ['check'] }).holder, stage({ prs: [m], lights: ['check'] }).next], ['you', 'check']);
   assert.equal(stage({ prs: [m, pr({ number: 9, created: '2026-11-06T00:00:00Z' })] }).stage, 'pr');
 });
 
@@ -96,6 +98,28 @@ test('closed: only a confirmed closing outcome; then nobody holds it and nothing
   // A probable "delivered" (commits, no note) is not closed: the stage comes from the PR.
   const delivered = { value: 'delivered', confidence: 'probable', closed: true, since: '2026-11-06T00:00:00Z' };
   assert.equal(stage({ outcome: delivered, prs: [pr({ state: 'merged', merged: '2026-11-05T00:00:00Z' })] }).stage, 'merged');
+});
+
+test('plan 028 review 3: a slice stopped partly done with its session still waiting asks for the owner\'s yes; once nobody waits it is pending', T, () => {
+  const partial = { value: 'partial', confidence: 'confirmed', closed: true, since: '2026-11-06T00:00:00Z' };
+  const of = (lights, outcome = partial) => { const r = stage({ outcome, lights }); return [r.holder, r.next, workState(r, { outcome })]; };
+  assert.deepEqual(of(['decision']), ['you', 'answer', 'asks']);
+  assert.deepEqual(of(['question']), ['you', 'answer', 'asks']);
+  assert.deepEqual(of(['pending']), ['you', 'finish', 'pending'], 'plan 029: your move on Work as on Now');
+  assert.deepEqual(of(['dormant']), [null, null, 'pending']);
+  assert.deepEqual(of([]), [null, null, 'pending']);
+  assert.deepEqual(of(['decision'], { ...partial, value: 'done' }), [null, null, 'done'], 'a task that is finished asks nothing');
+  assert.equal(workState(stage({ outcome: partial }), { outcome: partial, runs: [{ waiting: { gate: 'G1' } }] }), 'asks', 'a joined PR\'s run at a gate, on a slice stopped partly done');
+});
+
+test('plan 028: a task marked closed whose open PR needs a move says that move; a PR that waits on others asks nothing', T, () => {
+  const done = { value: 'done', confidence: 'confirmed', closed: true, since: '2026-11-06T00:00:00Z' };
+  const of = (p) => { const r = stage({ outcome: done, prs: [pr(p)] }); return [r.stage, r.holder, r.next, workState(r, { outcome: done })]; };
+  assert.deepEqual(of({ ci: 'red' }), ['closed', 'you', 'fix_ci', 'asks']);
+  assert.deepEqual(of({ ci: 'green', review: 'changes_requested' }), ['closed', 'you', 'answer_review', 'asks']);
+  assert.deepEqual(of({ ci: 'green', review: 'review_required' }), ['closed', null, null, 'working']);
+  assert.deepEqual(of({ ci: 'pending' }), ['closed', null, null, 'working']);
+  assert.deepEqual(of({ state: 'merged', ci: 'red', merged: '2026-11-05T00:00:00Z' }), ['closed', null, null, 'done'], 'a merged PR needs no move');
 });
 
 test('backflows: regressions, PRs closed without merge, changes requested, a reopened task; each with its time', T, () => {
@@ -111,10 +135,55 @@ test('backflows: regressions, PRs closed without merge, changes requested, a reo
   assert.equal(stage({}).backflows.count, 0);
 });
 
+test('plans 028 and 029: a task has one state, and each state one section', T, () => {
+  const openPr = pr({ state: 'open', ci: 'green', review: 'review_required' });
+  const merged = pr({ state: 'merged', merged: '2026-11-05T00:00:00Z', review: 'approved' });
+  const done = { value: 'done', confidence: 'confirmed', closed: true, since: '2026-11-06T00:00:00Z' };
+  const stateOf = (o, runs = []) => workState(stage(o), { outcome: o.outcome ?? open, runs });
+  // Working: an agent on it, or a PR waiting on others.
+  assert.equal(stateOf({ lights: ['busy'] }), 'working');
+  assert.equal(stateOf({ prs: [openPr] }), 'working');
+  assert.equal(stateOf({ prs: [pr({ ci: 'pending' })] }), 'working');
+  // Asks you: a question, a session stopped on a prompt in its tab (review r1), or a PR only you can move.
+  assert.equal(stateOf({ lights: ['question'] }), 'asks');
+  assert.equal(stateOf({ lights: ['waiting'] }), 'asks');
+  assert.deepEqual([stage({ lights: ['waiting'] }).holder, stage({ lights: ['waiting'] }).next], ['you', 'answer']);
+  assert.equal(stateOf({ prs: [merged] }, [{ waiting: { gate: 'G1' } }]), 'asks', 'a gate waits for the owner, as on Now, even after a merge');
+  for (const p of [pr({ ci: 'red' }), pr({ review: 'changes_requested' }), pr({ state: 'draft' }), pr({ ci: 'green', review: 'approved' })]) assert.equal(stateOf({ prs: [p] }), 'asks', JSON.stringify(p));
+  assert.equal(stateOf({}, [{ waiting: { gate: 'G1' } }]), 'asks', 'a run waiting at a gate, its session gone');
+  // A session once opened a PR and the host says nothing: no PR is known to wait on, so the outcome decides.
+  const delivered = { value: 'delivered', confidence: 'probable', closed: true };
+  assert.equal(stage({ prOpened: '2026-10-01T00:00:00Z', outcome: delivered }).next, 'wait_review', 'its stage still says PR');
+  assert.equal(stateOf({ prOpened: '2026-10-01T00:00:00Z', outcome: delivered }), 'unconcluded', 'plan 029: a push does not say it is finished');
+  assert.equal(stateOf({ prOpened: '2026-10-01T00:00:00Z' }), 'unconcluded');
+  // To review: a turn that ended with a result. No conclusion: one that never said.
+  assert.equal(stateOf({ lights: ['check'] }), 'review');
+  assert.equal(stateOf({ lights: ['report'] }), 'unconcluded');
+  // Done: merged or closed by a note with nothing left; delivered by its sessions is no conclusion (plan 029).
+  assert.equal(stateOf({ prs: [merged] }), 'done');
+  assert.equal(stateOf({ outcome: done }), 'done');
+  assert.equal(stateOf({ outcome: { value: 'delivered', confidence: 'probable', closed: true } }), 'unconcluded');
+  assert.equal(stateOf({ outcome: done }, [{ waiting: { gate: 'G1' } }]), 'done', 'closed: an old gate asks nothing');
+  // A note says done while a PR is open: the PR is a fact, the task is not over.
+  assert.equal(stateOf({ outcome: done, prs: [merged, openPr] }), 'working');
+  // Plan 029 splits what was stalled: nobody said, work left, failed.
+  assert.equal(stateOf({}), 'unconcluded');
+  assert.equal(stateOf({ outcome: { value: 'no_result', confidence: 'probable', closed: false } }), 'unconcluded');
+  assert.equal(stateOf({ outcome: { value: 'abandoned', confidence: 'confirmed', closed: true } }), 'pending', 'abandoned is not done');
+  assert.equal(stateOf({ outcome: { value: 'failed', confidence: 'confirmed', closed: true } }), 'problem', 'failed is not done');
+  // Work was left: it counts unless a merge came after it (review r1).
+  const partial = (since) => ({ value: 'partial', confidence: 'confirmed', closed: true, since });
+  assert.equal(stateOf({ prs: [merged], outcome: partial('2026-11-06T00:00:00Z') }), 'pending', 'left after the merge');
+  assert.equal(stateOf({ prs: [merged], outcome: partial('2026-11-01T00:00:00Z') }), 'done', 'left, then merged');
+  assert.equal(stateOf({ outcome: partial('2026-11-01T00:00:00Z') }), 'pending', 'no merge');
+  assert.deepEqual(['problem', 'asks', 'working', 'review', 'process', 'pending', 'unconcluded', 'done'].map((s) => SECTION_OF[s]), ['active', 'active', 'active', 'active', 'active', 'open', 'open', 'done']);
+  for (const s of WORK_STATES) assert.ok(WORK_STATE_WORDS[s], s);
+});
+
 test('words: every stage, holder, next move, backflow and PR state has its words in vocab.mjs', T, () => {
   for (const s of STAGES) assert.ok(STAGE_WORDS[s], s);
   for (const h of ['agent', 'you', 'others', 'nobody']) assert.ok(HOLDER_WORDS[h], h);
-  for (const n of ['watch', 'answer', 'fix_ci', 'answer_review', 'ready', 'check', 'wait_ci', 'merge', 'wait_review', 'close', 'pick_up']) assert.ok(NEXT_WORDS[n], n);
+  for (const n of ['watch', 'answer', 'fix_ci', 'answer_review', 'ready', 'check', 'wait_ci', 'merge', 'wait_review', 'pick_up']) assert.ok(NEXT_WORDS[n], n);
   for (const b of ['regressed', 'pr_closed', 'changes_requested', 'reopened']) assert.ok(BACKFLOW_WORDS[b], b);
   for (const k of ['draft', 'open', 'merged', 'closed', 'green', 'red', 'pending', 'approved', 'review_required']) assert.ok(PR_WORDS[k], k);
   assert.equal(NEXT_WORDS.constructor, undefined, 'no prototype');

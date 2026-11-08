@@ -66,8 +66,6 @@
 .qstep.done .qnum { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good-text); }
 .qstart { align-self: center; min-height: 40px; padding-inline: var(--sp-4); font-size: var(--fs-base); }
 .qclear { align-self: center; color: var(--good-text); font-weight: var(--fw-medium); }
-.qaside { display: block; padding: var(--sp-2) var(--sp-3); color: var(--ink-2); font-size: var(--fs-md); text-decoration: none; border: 1px dashed var(--line); border-radius: var(--r-sm); }
-.qaside:hover { color: var(--accent); border-color: var(--axis); }
 .now-side { align-content: start; }
 .ocompact .qsteps { flex-basis: 100%; }
 .ocompact .qstep { flex-basis: 6rem; }

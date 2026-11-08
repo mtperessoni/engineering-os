@@ -90,6 +90,11 @@ test('subjectFor: a ticket key in the branch or title, else pr-<repo>-<n>, else 
   assert.equal(subjectFor(prRecord(raw({ number: 9, headRefName: 'fix/SHOP-99', title: 'x' }), 'acme/shop-app'), ctx), 'pr-shop-app-9');
   assert.equal(subjectFor(prRecord(raw({ number: 3, headRefName: 'feat/Search_Box', title: 'x' }), 'acme/shop-app'), ctx), 'WIP-feat-search-box');
   assert.equal(subjectFor(prRecord(raw({ number: 4, headRefName: 'chore/other', title: 'x' }), 'acme/shop-app'), ctx), null);
+  // Plan 028: a playbook names the subject by the repository's key, the run log by its name; both are this PR.
+  const keyed = { prefixes: [], subjects: ['pr-fe-7', 'pr-shop-app-8', 'pr-fe-8'], repoKey: 'fe' };
+  assert.equal(subjectFor(prRecord(raw({ number: 7, headRefName: 'misc', title: 'x' }), 'acme/shop-app'), keyed), 'pr-fe-7');
+  assert.equal(subjectFor(prRecord(raw({ number: 8, headRefName: 'misc', title: 'x' }), 'acme/shop-app'), keyed), 'pr-shop-app-8', 'the run log\'s name first');
+  assert.equal(subjectFor(prRecord(raw({ number: 7, headRefName: 'misc', title: 'x' }), 'acme/shop-app'), { prefixes: [], subjects: ['pr-fe-7'] }), null, 'no key known: as before');
   // A key of another project's prefix is not this project's ticket; SHOP-120 is not SHOP-12.
   assert.equal(subjectFor(prRecord(raw({ number: 5, headRefName: 'fix/SHOP-120', title: 'x' }), 'acme/shop-app'), ctx), null);
 });

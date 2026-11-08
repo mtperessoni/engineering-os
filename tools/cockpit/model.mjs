@@ -10,7 +10,7 @@ import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { loadProjects } from '../which-lite.mjs';
 import { alertsOf } from './alerts.mjs';
 import { LIMITS } from './limits.mjs';
-import { PROGRESS, alertLifecycle, aliasOf, closingOf, noteOf, sessionMilestones, sessionStory, sessionWaits, taskMilestones, taskState } from './progress.mjs';
+import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, runInUse, sessionMilestones, sessionStory, sessionWaits, taskMilestones, taskState } from './progress.mjs';
 import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
 import { dayOf, ms } from './shared/time.mjs';
 import { CLOSED } from './shared/vocab.mjs';
@@ -21,7 +21,7 @@ import { readRun, runDirs } from './sources/runs.mjs';
 import { findTranscript, liveDigest, transcriptFacts } from './sources/transcripts.mjs';
 import { defaultProjectOf, digestFiles, projectMeta, readRemote, subjectDirs, subjectKind } from './sources/vault.mjs';
 import { lightOf } from './shared/orchestrate.mjs';
-import { taskStage } from './shared/stages.mjs';
+import { taskProblems, taskStage, workState } from './shared/stages.mjs';
 
 // The read model's public API; each name lives in the module that owns it (README, Files).
 export { parseFlowYaml } from '../run-log/flow-yaml.mjs';
@@ -105,6 +105,10 @@ export function buildSnapshot(opts) {
       const since = quiet ? tm : num(e.statusUpdatedAt ?? e.updatedAt) || null;
       const extra = { ...base, live: true, status, status_since: since, on_prompt: onPrompt, source: live ? 'live' : 'digest' };
       const rec = live ? sessionRecord({ ...live, session: id }, extra) : prev ? { ...prev, name: extra.name, live: true, status, status_since: since, on_prompt: onPrompt, ended: null, entrypoint: base.entrypoint } : sessionRecord({ session: id, cwd: base.cwd, project: projectOf(vault, base.cwd, undefined, cache) }, extra);
+      // Plan 029: a job started before this process is dead with the old one; a peer's turn does not restart the idle clock.
+      const from = num(e.startedAt);
+      rec.background = (rec.background ?? []).filter((j) => !from || !(ms(j.since) < from));
+      if (status === 'idle' && rec.peer_reply && rec.handback_at) rec.status_since = ms(rec.handback_at);
       rec.open = openLinks({ ...rec, cwd: base.cwd ?? rec.cwd });
       byId.set(rec.id, rec);
     } catch (err) { skipped.push({ file: path.join(sessionsDir, `${e.pid}.json`), error: err.message }); }
@@ -186,30 +190,75 @@ export function buildSnapshot(opts) {
   const ticketKeys = new Map();
   for (const row of subjects.values()) if (row.kind === 'ticket') (ticketKeys.get(row.project) ?? ticketKeys.set(row.project, new Set()).get(row.project)).add(row.subject.toUpperCase());
   for (const row of subjects.values()) {
-    row.aliases = []; row.alias_of = null;
+    row.aliases = []; row.alias_of = null; row.alias_how = null;
     const key = aliasOf(row.subject, ticketKeys.get(row.project) ?? new Set());
     if (key) row.alias_of = [...subjects.values()].find((x) => x.project === row.project && x.kind === 'ticket' && x.subject.toUpperCase() === key)?.subject ?? null;
+    if (row.alias_of) row.alias_how = 'branch';
   }
+  // Plan 028: a PR subject joins its task by a fact, never by its name. The code host says a task holds the PR
+  // (confirmed); else its run's sessions all work on one ticket or plan (probable). Otherwise it stands alone.
+  const dirOf = new Map(subjectDirs(vault).map((d) => [`${d.project}/${d.subject}`, d.dir]));
+  const reposOf = new Map();
+  const repos = (id) => reposOf.get(id) ?? reposOf.set(id, projectMeta(vault, projects.find((p) => p.id === id), cache).repos).get(id);
+  const taskOfPr = new Map();
+  for (const row of subjects.values()) {
+    if (row.kind !== 'ticket' && row.kind !== 'plan') continue;
+    const remote = dirOf.has(`${row.project}/${row.subject}`) ? readRemote(dirOf.get(`${row.project}/${row.subject}`), cache) : null;
+    for (const pr of remote?.prs ?? []) for (const name of prSubjectNames(pr, repos(row.project))) taskOfPr.set(`${row.project}/${name}`, row.subject);
+  }
+  const taskOfSession = (s) => {
+    const own = subjects.get(`${s.project}/${s.subject}`);
+    const task = own?.alias_of ? subjects.get(`${s.project}/${own.alias_of}`) : own;
+    return task && (task.kind === 'ticket' || task.kind === 'plan') && s.relation !== 'mentioned' ? task.subject : null;
+  };
+  // Decided before any is applied, so that no PR's join depends on the order of the subjects. A session of another
+  // project is a vote for no task of this one.
+  const joins = [];
+  for (const row of subjects.values()) {
+    if (row.kind !== 'pr') continue;
+    const byHost = taskOfPr.get(`${row.project}/${row.subject.toLowerCase()}`);
+    const ids = new Set(row.runs);
+    const named = sessions.filter((s) => (s.runs ?? []).some((l) => l.link === 'confirmed' && ids.has(l.run)));
+    const tasks = [...new Set(named.map((s) => (s.project === row.project ? taskOfSession(s) : null)))];
+    const byRun = ids.size && tasks.length === 1 ? tasks[0] : null;
+    if (byHost || byRun) joins.push([row, byHost ?? byRun, byHost ? 'host' : 'run']);
+  }
+  for (const [row, task, how] of joins) { row.alias_of = task; row.alias_how = how; }
   for (const row of subjects.values()) if (row.alias_of) subjects.get(`${row.project}/${row.alias_of}`)?.aliases.push(row.subject);
   // A live session's closing note (plan 018 D1): any note stamped with its id, under whatever subject it was written
   // (a session filed under one subject may note its work under another).
   const stamped = [...notes.values()].flat().filter((n) => n.session);
-  for (const s of sessions) s.closed = s.live ? closingOf(s, stamped) : null;
+  for (const s of sessions) { s.closed = s.live ? closingOf(s, stamped) : null; s.conclusion = conclusionOf(s, stamped); }
   // Whether it waits for the owner (sessionWaits): it asks or its run waits; its task's partial outcome is added below.
   for (const s of sessions) s.waits = sessionWaits(s, { runs, now });
   const tasks = new Map();
-  const dirOf = new Map(subjectDirs(vault).map((d) => [`${d.project}/${d.subject}`, d.dir]));
+  // First every task's outcome and its sessions' waits: the lights below read them, whichever task a session serves.
+  const parts = new Map();
   for (const row of subjects.values()) {
     const members = [row, ...row.aliases.map((a) => subjects.get(`${row.project}/${a}`)).filter(Boolean)];
     const ss = members.flatMap((m) => m.sessions.map((id) => sessionById.get(id))).filter(Boolean);
-    const rs = members.flatMap((m) => m.runs.map((id) => runById.get(id))).filter(Boolean);
-    const ns = members.flatMap((m) => m.notes ?? []);
+    const runsOf = (list) => list.flatMap((m) => m.runs.map((id) => runById.get(id))).filter(Boolean);
+    const notesOf = (list) => list.flatMap((m) => m.notes ?? []);
+    const rs = runsOf(members);
+    const ns = notesOf(members);
     const tracker = row.kind === 'ticket' ? trackerByKey.get(row.subject.toUpperCase()) ?? null : null;
-    const bug = rs.some((r) => r.playbook === 'bug-resolution') || /bug|defect/i.test(tracker?.type ?? '');
-    const st = taskState({ runs: rs, notes: ns, tracker, sessions: ss, now });
-    row.state = { activity: st.activity, column: st.column, last: st.last };
+    // Plan 028: a joined PR's run and notes are an activity on the task; only its own, and its branches', say its result.
+    const deciding = decidingMembers(row, members);
+    // A session a run names (a confirmed link) serves the run's task, wherever the session is filed; its tokens, commits
+    // and story stay with its own subject. While the run is in use, it also says what is happening now.
+    const namedBy = (ids) => (ids.size ? sessions.filter((s) => !ss.includes(s) && (s.runs ?? []).some((l) => l.link === 'confirmed' && ids.has(l.run))) : []);
+    const linked = namedBy(new Set(rs.filter((r) => runInUse(r, now)).map((r) => r.id)));
+    row.linked_sessions = namedBy(new Set(rs.map((r) => r.id))).map((s) => s.id);
+    row.linked_live = linked.map((s) => s.id);
+    const st = taskState({ runs: rs, notes: ns, decides: { runs: runsOf(deciding), notes: notesOf(deciding) }, tracker, sessions: ss, linked, now });
+    row.state = { activity: st.activity, column: st.column, last: st.last, moved: st.moved };
     row.outcome = st.outcome;
-    for (const s of ss) if (s.relation !== 'mentioned') s.waits ||= sessionWaits(s, { runs: rs, outcome: st.outcome, now });
+    for (const s of ss) if (s.relation !== 'mentioned') s.waits ||= sessionWaits(s, { runs: rs, now });
+    parts.set(row, { members, ss, rs, ns, tracker, linked, st });
+  }
+  for (const row of subjects.values()) {
+    const { members, ss, rs, ns, tracker, linked, st } = parts.get(row);
+    const bug = rs.some((r) => r.playbook === 'bug-resolution') || /bug|defect/i.test(tracker?.type ?? '');
     row.bug = bug;
     row.tracker_status = tracker?.status ?? null;
     row.milestones = taskMilestones({ runs: rs, sessions: ss, outcome: st.outcome, subject: row.subject, bug });
@@ -219,8 +268,21 @@ export function buildSnapshot(opts) {
     row.remote = remotes.length ? { synced: remotes.map((x) => x.synced).filter(Boolean).sort().at(-1) ?? null, prs: remotes.flatMap((x) => x.prs) } : null;
     const prOpened = ss.filter((s) => s.prs > 0).map((s) => s.last ?? s.ended ?? s.started).filter(Boolean).sort()[0] ?? null;
     const prs = row.remote?.prs ?? [];
-    const lights = ss.map((s) => lightOf(s, { now, runs: rs, prs, dormantHours: LIMITS.dormantHours }));
-    row.stage = taskStage({ outcome: st.outcome, milestones: row.milestones.events, prs, lights, prOpened });
+    // A PR's update is a move too: CI gone red lifts a resolve mark set before it.
+    const prMoved = prs.map((p) => p.updated).filter((t) => Number.isFinite(Date.parse(t))).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    if (prMoved && !(Date.parse(row.state.moved) >= Date.parse(prMoved))) row.state.moved = prMoved;
+    // A PR subject has no tracker title: the code host's, when no run's intake gave one (plan 028).
+    if (!row.title && row.kind === 'pr') {
+      const title = prs.find((p) => String(p.number) === /-(\d+)$/.exec(row.subject)?.[1])?.title;
+      if (title) { row.title = title; row.title_from = 'host'; }
+    }
+    // A linked session's `waits` may come from its own task: here, only this task's run or outcome makes it wait.
+    const lights = [...ss, ...linked.map((s) => ({ ...s, waits: sessionWaits(s, { runs: rs, now }) }))].map((s) => lightOf(s, { now, runs: rs, prs, dormantHours: LIMITS.dormantHours, processWaitMin: LIMITS.processWaitMin }));
+    // Plan 029: unrelated sessions share an ad hoc task, so while one is open a note of any of them does not speak for the task.
+    const outcomeNow = row.kind === 'adhoc' && ss.some((s) => s.live) ? null : st.outcome;
+    row.stage = taskStage({ outcome: outcomeNow, milestones: row.milestones.events, prs, lights, prOpened });
+    parts.get(row).outcomeNow = outcomeNow;
+    row.work_state = workState(row.stage, { outcome: outcomeNow, runs: rs });
     tasks.set(`${row.project}/${row.subject}`, { sessions: ss, outcome: st.outcome });
     if (row.alias_of) continue;
     for (const s of ss) s.story = sessionStory(s, { note: noteOf(s, ns), milestones: sessionMilestones(s, row.subject, { bug }) });
@@ -233,6 +295,18 @@ export function buildSnapshot(opts) {
   const alerts = life.alerts;
   const mentionedIds = new Set(sessions.filter((s) => s.relation === 'mentioned').map((s) => s.id));
   for (const a of alerts) { if (a.session && mentionedIds.has(a.session)) continue; const row = subjects.get(`${a.project}/${a.subject}`); if (row) row.alerts++; }
+  // Plan 029: what is wrong with each task, in words, over its branches and joined PRs too; a critical or high one is its state.
+  for (const row of subjects.values()) {
+    const names = new Set([row.subject, ...row.aliases]);
+    const finished = row.stage.stage === 'closed' || row.stage.stage === 'merged';
+    const joined = (a) => a.subject !== row.subject && subjects.get(`${row.project}/${a.subject}`)?.alias_how !== 'branch';
+    // What a joined PR's run left behind shows on a finished task, and does not undo it (plan 028: an activity, not its result).
+    const own = alerts.filter((a) => a.project === row.project && names.has(a.subject) && !(a.session && mentionedIds.has(a.session)))
+      .map((a) => (finished && joined(a) ? { ...a, severity: 'medium' } : a));
+    const { outcomeNow, rs } = parts.get(row);
+    row.problems = taskProblems({ alerts: own, outcome: outcomeNow, stage: row.stage });
+    row.work_state = workState(row.stage, { outcome: outcomeNow, runs: rs, problems: row.problems });
+  }
 
   // Projects: registered ones plus any project id seen in the stores.
   const lessons = (id) => filesIn(path.join(vault, 'inbox', id), /\.md$/).length;
@@ -271,7 +345,7 @@ export function buildSnapshot(opts) {
     tokens_agents_today: todays.reduce((n, s) => n + s.tokens_agents, 0),
     commits_today: todays.reduce((n, s) => n + s.commits.filter((c) => dayOf(c.ts) === today).length, 0),
     live_busy: sessions.filter((s) => s.status === 'busy').length,
-    live_idle: sessions.filter((s) => s.live && s.status === 'idle').length,
+    live_idle: sessions.filter((s) => s.live && s.status === 'idle' && s.turns !== 0).length,
     runs_waiting: runs.filter((r) => r.waiting).length,
     runs_active: runs.filter((r) => r.status === 'active' && !r.waiting).length,
     alerts_open: alerts.length,

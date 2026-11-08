@@ -31,16 +31,6 @@ export function stepper(run) {
   })}</div>`;
 }
 
-export function miniSteps(run) {
-  if (!run || run.legacy || !run.timeline?.lanes?.length) return '';
-  const lanes = run.timeline.lanes;
-  const idx = Math.max(0, lanes.indexOf(currentLane(run)));
-  const closed = ['done', 'partial', 'abandoned'].includes(run.status);
-  return html`<span class="steps" ${tipAttr([`${pbName(run.playbook)}: phase ${idx + 1} of ${lanes.length}`, lanes.map((l) => l.title).join(' → ')])}>${
-    lanes.map((l, i) => html`<span class="${closed || i < idx ? 'done' : i === idx ? 'now' : ''}"></span>`)}<em>${closed
-      ? STATUS[run.status]?.[2] ?? run.status : lanes[idx]?.title ?? ''}</em></span>`;
-}
-
 /** The stage timeline of a playbook run: one bar per phase, from its first to its last event, coloured by
  *  status; a phase still open extends to now (amber while it waits for the owner). Hover lists what ran in it. */
 export const PHASE_ST = table({ done: ['done', 'done'], current: ['current', 'running'], waiting: ['waiting', 'waiting for you'], failed: ['failed',

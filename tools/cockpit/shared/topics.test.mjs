@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isResolved, orchestrate } from './orchestrate.mjs';
-import { recentSubject, topicActivity, topicKeyOfRow, topicsOf } from './topics.mjs';
+import { topicKeyOfRow } from './topics.mjs';
 
 const T = { timeout: 5000 };
 const NOW = Date.parse('2026-11-08T15:00:00Z');
@@ -67,65 +67,7 @@ test('orchestrate recent: a topic the owner resolved is hidden until new activit
   assert.equal(orchestrate(snap, { now: NOW, resolved }).groups.length, 2, 'the full view ignores the marks');
 });
 
-// --- the Topics screen -----------------------------------------------------------------------------------------------
-
-test('topics: active now, on standby, resolved; quiet small topics fall out', T, () => {
-  const snap = { subjects, runs: [{ id: 'core/plan-2/r1', project: 'core', subject: 'plan-2' }], sessions: [
-    ses('a1', 'plan-1', 0.5, { live: true, status: 'busy' }), // active now
-    ses('b1', 'plan-2', 30), ses('b2', 'plan-2', 40), ses('b3', 'plan-2', 50), // 3 sessions, idle 30 h: standby
-    ses('c1', 'plan-3', 100), // one session 4 days ago: neither
-    ses('d1', 'adhoc-core-2026-11-08', 3, { live: true }), // idle 3 h, in the last 24 h: standby
-    ses('e1', 'plan-9', 5, { project: 'x' }), // resolved after its last activity
-  ] };
-  const resolved = new Map([['x/plan-9', NOW - 4 * H]]);
-  const t = topicsOf(snap, { now: NOW, resolved });
-  assert.deepEqual(t.active.map((g) => g.key), ['core/plan-1']);
-  assert.deepEqual(t.standby.map((g) => g.key), ['core/adhoc', 'core/plan-2'], 'latest activity first');
-  assert.deepEqual(t.resolved.map((g) => g.key), ['x/plan-9']);
-  assert.equal(t.older, 1, 'core/plan-3');
-  const p2 = t.standby.find((g) => g.key === 'core/plan-2');
-  assert.equal(p2.sessions, 3);
-  assert.equal(p2.runs, 1);
-  assert.equal(p2.many, true, 'at least standbyMinSessions');
-  assert.equal(t.resolved[0].resolvedAt, NOW - 4 * H);
-});
-
-test('topics: an idle session that asks you something is active, however long ago it asked', T, () => {
-  const snap = { subjects, runs: [], sessions: [ses('q', 'plan-2', 5, { live: true, ask: { kind: 'question', questions: ['?'], options: [] } })] };
-  const t = topicsOf(snap, { now: NOW });
-  assert.deepEqual(t.active.map((g) => g.key), ['core/plan-2']);
-});
-
-test('topics: the thresholds come from the snapshot limits when given', T, () => {
-  const snap = { subjects, runs: [], limits: { activeHours: 6 }, sessions: [ses('a', 'plan-2', 5)] };
-  assert.deepEqual(topicsOf(snap, { now: NOW }).active.map((g) => g.key), ['core/plan-2']);
-});
-
-// --- the work board, recent only -------------------------------------------------------------------------------------
-
-test('recentSubject: a subject whose topic moved in the window and is not resolved since', T, () => {
-  const o = { now: NOW, hours: 24, resolved: new Map([['core/plan-2', NOW - H]]) };
-  assert.equal(recentSubject(subjects[0], o), true, 'its own last, when its sessions say nothing');
-  assert.equal(recentSubject(subjects[2], o), false, '100 h ago');
-  assert.equal(recentSubject({ ...subjects[1], last: iso(2) }, o), false, 'resolved after its last activity');
-  assert.equal(topicKeyOfRow(subjects[3]), 'core/adhoc', 'every ad hoc subject is its project ad hoc topic');
-  assert.equal(topicKeyOfRow(subjects[0]), 'core/plan-1');
-});
-
-test('recentSubject (review): the topic activity of its sessions wins over the row own last', T, () => {
-  // The model sets a subject's `last` to the snapshot's now while a session is open on it, and a ticket worked on its
-  // branch keeps an old `last` of its own: the sessions' own activity, folded by topic, is the truth.
-  const snap = { subjects: [...subjects, { project: 'core', subject: 'WIP-plan-3-x', kind: 'branch', alias_of: 'plan-3', last: iso(1) }], runs: [], sessions: [
-    ses('o', 'plan-2', 30, { live: true }), // open but quiet for 30 h
-    ses('w', 'WIP-plan-3-x', 1), // the ticket's branch moved an hour ago
-  ] };
-  const activity = topicActivity(snap, { now: NOW });
-  const o = { now: NOW, hours: 24, activity };
-  assert.equal(recentSubject({ ...subjects[1], live: 1, last: iso(0) }, o), false, 'an open session quiet for 30 h is not recent');
-  assert.equal(recentSubject(subjects[2], o), true, 'recent work on its branch keeps the ticket');
-  assert.equal(recentSubject({ ...subjects[1], live: 0, last: iso(3) }, o), true, 'with no open session its own last (a run that moved) counts too');
-  const adhoc = { project: 'core', subject: 'adhoc-core-2026-11-01', kind: 'adhoc', last: iso(100) };
-  assert.equal(recentSubject(adhoc, { ...o, activity: new Map([['core/adhoc', NOW]]) }), false, 'an old closed ad hoc subject keeps its own time');
-  const marked = { ...o, resolved: new Map([['core/plan-3', NOW - 0.5 * H]]) };
-  assert.equal(recentSubject({ ...subjects[2], live: 1, last: iso(0) }, marked), false, 'a mark holds though the row says now');
+test('topicKeyOfRow: a subject is its own topic; every ad hoc subject is its project\'s ad hoc topic', T, () => {
+  assert.equal(topicKeyOfRow({ project: 'core', subject: 'plan-1', kind: 'plan' }), 'core/plan-1');
+  assert.equal(topicKeyOfRow({ project: 'core', subject: 'adhoc-core-2026-11-08', kind: 'adhoc' }), 'core/adhoc');
 });

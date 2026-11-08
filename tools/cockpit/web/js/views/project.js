@@ -1,14 +1,15 @@
-// A project: where its work stands (a summary of its analytics, linking to them) and its board. The charts are on
-// its Analytics page (#/insights/overview/<project>).
+// A project: a summary of its analytics, linking to them, then its board of tasks (plan 028). The charts are on its
+// Analytics page (#/insights/overview/<project>).
 import { dur, plural, tok } from '../../../shared/format.mjs';
 import { analytics } from '../api.js';
 import { anaHref, trend } from './analytics.js';
 import { ago } from '../clock.js';
-import { laneOfRow, projName, recentRows } from '../derive.js';
+import { projName } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { card, empty, kpi, link, pill, projBadge } from '../ui/parts.js';
-import { board, boardControls } from '../ui/work.js';
+import { taskBoard } from '../ui/taskboard.js';
+import { listControls, rowResolved, wantedRows } from '../ui/tasklist.js';
 
 /** The project's progress, consumption, rework and efficiency over the analytics range, with a link to the whole page
  *  for this project (CKP-ANA-12); a note when the analytics cannot be read. */
@@ -35,19 +36,18 @@ export async function viewProject(id) {
   const p = s.projects.find((x) => x.id === id);
   if (!p) return empty(`No project ${id}.`);
   const all = s.subjects.filter((r) => r.project === id && !r.alias_of);
-  const rows = recentRows(all.filter((r) => S.adhoc || S.details || r.kind !== 'adhoc'));
-  const lanes = all.map(laneOfRow);
-  const count = (k) => lanes.filter((l) => l === k).length;
+  const onBoard = wantedRows(all).filter((r) => !rowResolved(r)); // the header counts what the board shows
+  const count = (...states) => onBoard.filter((r) => states.includes(r.work_state)).length;
   return html`
     <div><div class="crumbs">${link('#/', 'Now')} / project</div>
-    <div class="hero"><div><h1>${projName(id)}</h1><div class="status-text">${count('working') ? html`${pill('busy', `${count('working')} working`)}` : ''}${
-      count('needs') ? pill('idle', `${count('needs')} need you`) : ''}${count('stalled') ? pill('partial', `${count('stalled')} stalled`) : ''}${
-        count('finished') ? pill('done', `${count('finished')} finished`) : ''}<span class="muted">${plural(all.length,
-          'subject')} · last activity ${ago(p.last)}</span></div>
+    <div class="hero"><div><h1>${projName(id)}</h1><div class="status-text">${count('problem') ? pill('fail', `${count('problem')} with a problem`) : ''}${count('working', 'process') ? html`${pill('busy', `${count('working', 'process')} working`)}` : ''}${
+      count('asks', 'review') ? pill('idle', `${count('asks', 'review')} need you`) : ''}${count('pending', 'unconcluded') ? pill('partial', `${count('pending', 'unconcluded')} left open`) : ''}${
+        count('done') ? pill('done', `${count('done')} done`) : ''}<span class="muted">${plural(all.length,
+          'task')} · last activity ${ago(p.last)}</span></div>
     <div class="meta">${p.registered ? '' : 'Work whose folder matches no registered project. '}${p.repos?.length ? html`Repositories: ${
       p.repos.map((r) => (r.name !== r.key ? `${r.key} · ${r.name}` : r.key)).join(', ')}. ` : ''}${p.lessons ? html`${plural(p.lessons,
         'lesson')} waiting for triage in the Vault inbox.` : ''} ${projBadge(id)}</div></div></div></div>
     ${await projectKpis(id)}
-    ${boardControls(false)}
-    ${board(rows)}`;
+    ${listControls(false)}
+    ${taskBoard(all)}`;
 }

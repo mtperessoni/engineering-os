@@ -74,7 +74,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/work/topics', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
@@ -128,11 +128,11 @@ test('where the tokens went: the session audit, the task card and the Engineerin
   S.audits.set(sid, { error: `${EVIL} gone` }); check('audit error', await route(`#/s/${sid}`));
 });
 
-test('the work board renders in every grouping', T, async () => {
+test('the work list renders in both groupings', T, async () => {
   Object.assign(S, { snap: P, version: P.version, details: true, older: true, adhoc: true, page: {} });
-  for (const group of ['status', 'stage', 'project', 'kind', 'playbook', 'plan']) {
+  for (const group of ['status', 'feature']) {
     S.group = group;
-    check(`board by ${group}`, await route('#/work'));
+    check(`list by ${group}`, await route('#/work'));
   }
 });
 
@@ -279,24 +279,22 @@ test('the project page says when its analytics cannot be read, and never waits o
 
 test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, Insights, Crons; old routes redirect and render the same view', T, async () => {
   const { redirectOf } = await import('./routes.js');
-  assert.equal(redirectOf('#/topics'), '#/work/topics');
+  assert.equal(redirectOf('#/topics'), '#/work');
+  assert.equal(redirectOf('#/work/topics'), '#/work');
   assert.equal(redirectOf('#/tokens'), '#/insights/tokens');
   assert.equal(redirectOf('#/analytics'), '#/insights');
   assert.equal(redirectOf('#/analytics/tasks/a%20b'), '#/insights/tasks/a%20b');
   assert.equal(redirectOf('#/work'), null);
   assert.equal(redirectOf('#/'), null);
   Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set() });
-  for (const [old, now] of [['#/topics', '#/work/topics'], ['#/tokens', '#/insights/tokens'], ['#/analytics/sessions', '#/insights/sessions']]) {
+  for (const [old, now] of [['#/topics', '#/work'], ['#/work/topics', '#/work'], ['#/tokens', '#/insights/tokens'], ['#/analytics/sessions', '#/insights/sessions']]) {
     assert.equal(String(await route(old)), String(await route(now)), `${old} renders ${now}`);
   }
   const { rail } = await import('./views/rail.js');
-  const nav = String(rail('#/work/topics').nav);
+  const nav = String(rail('#/work').nav);
   const views = [...nav.slice(0, nav.indexOf('aria-label="Projects"')).matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(views, ['#/', '#/new', '#/work', '#/runs', '#/alerts', '#/insights', '#/crons']);
-  assert.match(nav, /class="nav-item active" href="#\/work"/, 'Topics lights Work');
-  const work = String(await route('#/work/topics'));
-  assert.match(work, /href="#\/work"[^>]*>Board</);
-  assert.match(work, /aria-current="page"[^>]*>Topics</);
+  assert.match(nav, /class="nav-item active" href="#\/work"/, 'Work lights itself');
   const tokens = String(await route('#/insights/tokens'));
   assert.match(tokens, /href="#\/insights\/tokens"[^>]*aria-current="page"[^>]*>Tokens</);
   assert.doesNotMatch(String(await route('#/insights')), /href="#\/analytics/, 'no link to an old route');

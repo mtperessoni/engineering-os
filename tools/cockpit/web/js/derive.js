@@ -4,7 +4,7 @@ import { cut, dur, plural, sentence } from '../../shared/format.mjs';
 import { ms } from '../../shared/time.mjs';
 import { inboxOf } from '../../shared/inbox.mjs';
 import { orchestrate } from '../../shared/orchestrate.mjs';
-import { limitsOf, recentSubject, topicActivity, topicsOf } from '../../shared/topics.mjs';
+import { limitsOf } from '../../shared/topics.mjs';
 import { CLOSED, PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
 import { ago, minsSince, secs } from './clock.js';
 import { S, store } from './state.js';
@@ -45,11 +45,19 @@ export function sessionRun(s) {
 export function sessionAsks(s, n = 200) {
   if (s.on_prompt) return 'Stopped on a prompt in its tab (a permission or a question): answer it there';
   const a = s.ask;
+  // Plan 029: what it declared, then the facts; a question still comes first.
+  if (a?.kind !== 'question' && a?.kind !== 'decision' && !s.asking?.length) {
+    if (s.conclusion?.value === 'failed') return `Ended failed${s.conclusion.title ? `: ${cut(s.conclusion.title, n)}` : ''}`;
+    if (s.conclusion?.value === 'pending') return `Stopped with work left${s.conclusion.left ? `: ${cut(s.conclusion.left, n)}` : ''}`;
+    if (s.background?.length) return `Waiting on its background job${s.background[0].desc ? `: ${cut(s.background[0].desc, n)}` : ''}`;
+    if (s.interrupted) return `You interrupted it${sentence(a?.summary) ? `. It last said: ${cut(a.summary, n)}` : ''}`;
+  }
   if (!a) return s.asking?.length ? `Asks you: ${cut(s.asking.join(' · '), n)}` : '';
   if (a.kind === 'question') return `Asks you: ${cut(a.questions.join(' · '), n)}`;
   if (a.kind === 'decision') return `Wants your decision${a.options.length ? ` on ${a.options.length} items` : ''}${a.questions.length ? `: ${
     cut(a.questions.at(-1), n)}` : ''}`;
-  return `${waitsForYou(s) ? 'Finished, waiting for your next instruction' : 'Finished its turn'}${sentence(a.summary) ? `: ${cut(a.summary, n)}` : ''}`;
+  const finished = s.conclusion?.value === 'done' || s.closed;
+  return `${waitsForYou(s) ? 'Finished, waiting for your next instruction' : finished ? 'Finished' : 'Stopped without saying whether it finished'}${sentence(a.summary) ? `: ${cut(a.summary, n)}` : ''}`;
 }
 export const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
@@ -75,20 +83,24 @@ export function storyOf(x) {
 /** A task's rows: the ticket and the branch subjects that name it (plan 013 D1); its sessions, runs and totals over all. */
 export const taskRows = (row) => [row,
   ...(row.aliases ?? []).map((a) => S.snap.subjects.find((x) => x.project === row.project && x.subject === a)).filter(Boolean)];
-export const taskSessions = (row) => { const keys = new Set(taskRows(row).map((r) => r.subject)); return S.snap.sessions.filter((x) => x.project === row.project && keys.has(x.subject) && x.relation !== 'mentioned'); };
+// Plan 028: and the sessions a run of the task names, filed under another subject.
+export const taskSessions = (row) => { const keys = new Set(taskRows(row).map((r) => r.subject)); const linked = new Set(row.linked_sessions ?? []); return S.snap.sessions.filter((x) => linked.has(x.id) || (x.project === row.project && keys.has(x.subject) && x.relation !== 'mentioned')); };
 export const taskRuns = (row) => taskRows(row).flatMap(runsOf);
 export const taskTotals = (row) => taskRows(row).reduce((t, r) => ({ live: t.live + r.live, sessions: t.sessions + r.sessions.length,
   commits: t.commits + r.commits, alerts: t.alerts + r.alerts, active: t.active + r.active_min, tokens: t.tokens + (r.tokens_split ? r.tokens_new : r.tokens),
     split: t.split && r.tokens_split }), { live: 0, sessions: 0, commits: 0, alerts: 0, active: 0, tokens: 0, split: true });
 
 /** The newest session's headline, for a card. */
-export const lastHeadline = (row) => taskSessions(row).sort((a, b) => ms(b.started) - ms(a.started))[0]?.story?.headline ?? null;
+export const lastHeadline = (row) => sessionsOnTask(row).sort((a, b) => ms(b.started) - ms(a.started))[0]?.story?.headline ?? null;
 export const pbName = (p) => PLAYBOOK[p] ?? p ?? '';
 export const toolText = (t) => { t = String(t ?? ''); return TOOL[t] ?? (t.startsWith('mcp__') ? `calling ${t.split('__')[1]}` : `using ${t}`); };
 
 export const subjectTitle = (row) => {
-  const adhoc = /^adhoc-.*?(\d{4}-\d{2}-\d{2})$/.exec(row?.subject ?? '');
-  return row?.title ?? (adhoc ? `Ad hoc work, ${adhoc[1]}` : row?.subject ?? 'unfiled work');
+  const subject = row?.subject ?? '';
+  const adhoc = /^adhoc-.*?(\d{4}-\d{2}-\d{2})$/.exec(subject);
+  const pr = /^pr-(.+)-(\d+)$/.exec(subject);
+  const branch = /^WIP-(.+)$/.exec(subject);
+  return row?.title ?? (adhoc ? `Ad hoc work, ${adhoc[1]}` : pr ? `PR #${pr[2]} in ${pr[1]}` : branch ? `Branch ${branch[1]}` : subject || 'unfiled work');
 };
 
 /**
@@ -108,8 +120,9 @@ export function sessionSays(s) {
   const st = sessionState(s);
   if (st === 'busy') return s.activity?.now ? `Working: ${toolText(s.activity.now.tool)} for ${secs(s.activity.now.since)}` : 'Working: thinking';
   if (st === 'idle' && s.on_prompt) return `Stopped on a prompt in its tab ${ago(s.status_since)}, waiting for you`;
-  if (st === 'idle') return `Finished its turn ${ago(s.status_since)}${waitsForYou(s) ? ', waiting for your reply' : ', nothing asked of you'}`;
-  if (st === 'dormant') return `Asleep, idle for ${dur(minsSince(s.status_since))}`;
+  if (st === 'idle' && s.background?.length) return `Waiting on its background job since ${ago(s.background[0].since)}`;
+  if (st === 'idle') return `Stopped ${ago(s.status_since)}${waitsForYou(s) ? ', waiting for your reply' : s.conclusion?.value === 'done' || s.closed ? ', finished' : s.conclusion?.value === 'pending' ? ', with work left' : ', no conclusion'}`;
+  if (st === 'dormant') return `Quiet for ${dur(minsSince(s.status_since))}`;
   return `Finished ${ago(s.ended ?? s.last)}`;
 }
 
@@ -150,8 +163,15 @@ export function laneOfRow(row) {
   return minsSince(row.last) < 14 * 1440 ? 'stalled' : 'older';
 }
 
+/** The sessions on the task now: one whose run finished has moved on, though the task's page still lists it (plan 028). */
+export function sessionsOnTask(row) {
+  const live = new Set(row.linked_live ?? []);
+  const off = new Set((row.linked_sessions ?? []).filter((id) => !live.has(id)));
+  return taskSessions(row).filter((x) => !off.has(x.id));
+}
+
 export function rowSays(row) {
-  const ss = taskSessions(row); // the ticket's and its branch aliases' (plan 013 D1)
+  const ss = sessionsOnTask(row); // the ticket's and its branch aliases' (plan 013 D1)
   const busy = ss.find((x) => x.status === 'busy');
   if (busy) return `${sesName(busy)}: ${sessionSays(busy).replace(/^Working: /, '')}`;
   const run = taskRuns(row).at(-1);
@@ -166,9 +186,6 @@ export function rowSays(row) {
   return `Last activity ${ago(row.last)}`;
 }
 
-// A branch or PR subject that names a ticket is shown inside that ticket, not as a card of its own (plan 013 D1).
-export const visibleRows = () => recentRows(S.snap.subjects.filter((r) => !r.alias_of && (S.adhoc || S.details || r.kind !== 'adhoc')));
-
 // --- Recent only (owner request, 2026-11-08): on by default; off shows everything, as before. -----------------------
 
 /** Now's orchestration (plan 016) under the "Recent only" switch: open sessions active, and sessions ended, within
@@ -178,13 +195,3 @@ export const nowOrchestration = (now = Date.now()) => orchestrate(S.snap, nowOpt
 
 /** The inbox (plan 023) over the same switches as Now: the one count of the rail, Now's header and the tab title. */
 export const nowInbox = (now = Date.now()) => inboxOf(S.snap, nowOpts(now));
-
-/** The Topics screen's buckets (shared/topics.mjs) with this browser's resolve marks. */
-export const topicBuckets = (now = Date.now()) => topicsOf(S.snap, { now, seen: S.seenMarks, resolved: S.resolved });
-
-/** Board rows under the "Recent only" switch: their topic's sessions moved within recentHours, not resolved since. */
-export function recentRows(rows, now = Date.now()) {
-  if (!S.recent) return rows;
-  const o = { now, hours: limitsOf(S.snap).recentHours, resolved: S.resolved, activity: topicActivity(S.snap, { now }) };
-  return rows.filter((r) => recentSubject(r, o));
-}

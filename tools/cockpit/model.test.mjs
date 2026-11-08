@@ -146,6 +146,188 @@ test('tokens: a digest with the G1 split (tokens_by + tokens_agents_by) is read 
   assert.equal(s.tokens_new, 44);
 });
 
+test('plan 028: a session a run names works on the run\'s task, wherever the session is filed; it adds nothing to the totals', T, () => {
+  const { vault, opts } = fixture();
+  const live = 'cccccccc-0000-0000-0000-000000000003'; // busy, filed under ABC-1
+  write(vault, {
+    'projects/a/tickets/pr-fe-77/runs/pr-feedback-r1/state.yaml': state({ playbook: 'pr-feedback', subject: 'pr-fe-77', status: 'active', next: 'S2.6' }),
+    'projects/a/tickets/pr-fe-77/runs/pr-feedback-r1/ledger.jsonl': ledger([{ ts: iso(30), kind: 'step', step: 'S0.2', result: 'started', session: live }]),
+    'projects/a/tickets/pr-fe-78/runs/pr-feedback-r1/state.yaml': state({ playbook: 'pr-feedback', subject: 'pr-fe-78', status: 'active', next: 'S2.6' }),
+    'projects/a/tickets/pr-fe-78/runs/pr-feedback-r1/ledger.jsonl': ledger([{ ts: iso(30), kind: 'step', step: 'S0.2', result: 'no session on this line' }]),
+  });
+  const s = buildSnapshot(opts);
+  const row = s.subjects.find((x) => x.subject === 'pr-fe-77');
+  assert.deepEqual(row.linked_sessions, [live]);
+  assert.deepEqual([row.sessions.length, row.tokens, row.stage.holder, row.state.column], [0, 0, 'agent', 'running'], 'not "nobody", and no tokens of the other task');
+  assert.equal(s.subjects.find((x) => x.subject === 'ABC-1').sessions.includes(live), true, 'the session stays under its own subject');
+  const alone = s.subjects.find((x) => x.subject === 'pr-fe-78');
+  assert.deepEqual([alone.linked_sessions, alone.stage.holder], [[], 'nobody'], 'no session named: nobody is still the truth');
+});
+
+test('plan 028: a PR joins its task by the code host, else by the one task its run\'s session works on; else it stands alone', T, () => {
+  const { vault, opts } = fixture();
+  const live = 'cccccccc-0000-0000-0000-000000000003'; // busy, filed under ABC-1
+  const remote = (number) => toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number, title: 'x', url: '', state: 'open', ci: 'none', review: 'none', branch: 'x', created: iso(90), updated: iso(50), merged: null, closed: null }] });
+  const run = (sub, session) => ({
+    [`projects/a/tickets/${sub}/runs/pr-feedback-r1/state.yaml`]: state({ playbook: 'pr-feedback', subject: sub, status: 'active', next: 'S2.6' }),
+    [`projects/a/tickets/${sub}/runs/pr-feedback-r1/ledger.jsonl`]: ledger([{ ts: iso(30), kind: 'step', step: 'S0.2', result: 'started', ...(session ? { session } : {}) }]),
+  });
+  write(vault, {
+    'projects/a/tickets/ABC-30/remote.yaml': remote(90), // the host: PR 90 is ABC-30's, though the session is filed under ABC-1
+    'projects/a/tickets/ABC-30/logs/notes.yaml': `- {ts: "${iso(600)}", result: partial, title: "started"}\n`,
+    ...run('pr-fe-90', live),
+    ...run('pr-fe-91', live), // no host fact: its run's session is on ABC-1
+    ...run('pr-fe-92', null), // no fact at all
+    'projects/a/tickets/pr-fe-93/remote.yaml': remote(93), // the host knows it, and it is on no task
+    'projects/a/tickets/pr-fe-93/logs/notes.yaml': `- {ts: "${iso(40)}", result: ok, title: "reviewed"}\n`,
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.deepEqual([of('pr-fe-90').alias_of, of('pr-fe-90').alias_how], ['ABC-30', 'host']);
+  assert.deepEqual([of('pr-fe-91').alias_of, of('pr-fe-91').alias_how], ['ABC-1', 'run']);
+  assert.deepEqual([of('pr-fe-92').alias_of, of('pr-fe-92').alias_how], [null, null]);
+  assert.equal(of('pr-fe-93').alias_of, null);
+  assert.ok(of('ABC-30').aliases.includes('pr-fe-90'));
+  assert.ok(of('ABC-1').aliases.includes('pr-fe-91'));
+  assert.ok(of('ABC-30').linked_sessions.includes(live), 'the session shows on the task its run served');
+  assert.ok(of('ABC-1').sessions.includes(live), 'and stays on its own');
+  assert.ok(!of('ABC-30').sessions.includes(live));
+  assert.equal(of('ABC-30').stage.holder, 'agent', 'the task knows who is on it');
+  assert.equal(of('ABC-30').work_state, 'working');
+});
+
+test('plan 028 review: a joined PR\'s run is an activity: it neither closes the task nor outranks its note, and a finished run\'s session has moved on', T, () => {
+  const { vault, opts } = fixture();
+  const live = 'cccccccc-0000-0000-0000-000000000003'; // busy, filed under ABC-1
+  const remote = (number, o = {}) => toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number, title: 'x', url: '', state: 'open', ci: 'none', review: 'none', branch: 'x', created: iso(900), updated: iso(800), merged: null, closed: null, ...o }] });
+  const run = (sub, status, session) => ({
+    [`projects/a/tickets/${sub}/runs/pr-feedback-r1/state.yaml`]: state({ playbook: 'pr-feedback', subject: sub, status, next: status === 'done' ? 'END' : 'S2.6' }),
+    [`projects/a/tickets/${sub}/runs/pr-feedback-r1/ledger.jsonl`]: ledger([{ ts: iso(30), kind: 'step', step: 'S0.2', result: 'started', ...(session ? { session } : {}) }]),
+  });
+  write(vault, {
+    // The feedback run finished, and the PR's CI is red: the task is not closed.
+    'projects/a/tickets/ABC-40/remote.yaml': remote(40, { ci: 'red' }),
+    'projects/a/tickets/ABC-40/logs/notes.yaml': `- {ts: "${iso(600)}", title: "started"}\n`,
+    ...run('pr-fe-40', 'done'),
+    // A closing note, and a feedback run left open: the note stands.
+    'projects/a/tickets/ABC-41/remote.yaml': remote(41, { state: 'merged', merged: iso(800) }),
+    'projects/a/tickets/ABC-41/logs/notes.yaml': `- {ts: "${iso(100)}", result: ok, title: "done"}\n`,
+    ...run('pr-fe-41', 'active'),
+    // The run finished, and the session it names is busy elsewhere: listed on the task, not at work on it.
+    'projects/a/tickets/ABC-42/remote.yaml': remote(42, { state: 'merged', merged: iso(800) }),
+    'projects/a/tickets/ABC-42/logs/notes.yaml': `- {ts: "${iso(100)}", result: ok, title: "done"}\n`,
+    ...run('pr-fe-42', 'done', live),
+    // The same, on an open run: at work on it.
+    'projects/a/tickets/ABC-43/remote.yaml': remote(43),
+    'projects/a/tickets/ABC-43/logs/notes.yaml': `- {ts: "${iso(600)}", title: "started"}\n`,
+    ...run('pr-fe-43', 'active', live),
+    // A run left open for days names a session now busy elsewhere (review r2): the session has moved on, the note stands.
+    'projects/a/tickets/ABC-44/remote.yaml': remote(44, { state: 'merged', merged: iso(800) }),
+    'projects/a/tickets/ABC-44/logs/notes.yaml': `- {ts: "${iso(600)}", result: ok, title: "done"}\n`,
+    'projects/a/tickets/pr-fe-44/runs/pr-feedback-r1/state.yaml': state({ playbook: 'pr-feedback', subject: 'pr-fe-44', status: 'active', next: 'S2.6', updated: iso(3000) }),
+    'projects/a/tickets/pr-fe-44/runs/pr-feedback-r1/ledger.jsonl': ledger([{ ts: iso(3000), kind: 'step', step: 'S0.2', result: 'started', session: live }]),
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.deepEqual([of('ABC-40').stage.stage, of('ABC-40').stage.next, of('ABC-40').work_state], ['pr', 'fix_ci', 'asks']);
+  assert.deepEqual([of('ABC-41').outcome.value, of('ABC-41').outcome.from, of('ABC-41').work_state], ['done', 'note', 'done']);
+  assert.deepEqual([of('ABC-42').linked_sessions, of('ABC-42').linked_live, of('ABC-42').work_state], [[live], [], 'done']);
+  assert.deepEqual([of('ABC-43').linked_live, of('ABC-43').stage.holder, of('ABC-43').work_state], [[live], 'agent', 'working']);
+  assert.deepEqual([of('ABC-44').linked_sessions, of('ABC-44').linked_live, of('ABC-44').outcome.value, of('ABC-44').work_state], [[live], [], 'done', 'done']);
+  assert.equal(of('ABC-44').stage.backflows.count, 0, 'no reopening counted');
+});
+
+test('plan 028 review: a session waiting on its own task does not make the task of a run it serves ask', T, () => {
+  const { vault, opts } = fixture();
+  const idle = 'aaaaaaaa-0000-0000-0000-000000000001'; // idle, filed under ABC-1, whose run waits at a gate
+  write(vault, {
+    'projects/a/tickets/ABC-50/remote.yaml': toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number: 50, title: 'x', url: '', state: 'open', ci: 'green', review: 'none', branch: 'x', created: iso(900), updated: iso(800), merged: null, closed: null }] }),
+    'projects/a/tickets/ABC-50/logs/notes.yaml': `- {ts: "${iso(600)}", title: "started"}\n`,
+    'projects/a/tickets/pr-fe-50/runs/pr-feedback-r1/state.yaml': state({ playbook: 'pr-feedback', subject: 'pr-fe-50', status: 'active', next: 'S2.6' }),
+    'projects/a/tickets/pr-fe-50/runs/pr-feedback-r1/ledger.jsonl': ledger([{ ts: iso(30), kind: 'step', step: 'S0.2', result: 'started', session: idle }]),
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.deepEqual(of('ABC-50').linked_live, [idle]);
+  assert.notEqual(of('ABC-50').stage.next, 'answer');
+  assert.equal(of('ABC-50').work_state, 'review', 'its turn ended: there is something to check, nothing to answer');
+  assert.equal(s.sessions.find((x) => x.id === idle).waits, true, 'the session itself still waits');
+});
+
+test('plan 028 review 3: a PR\'s update is a move on its task, so it lifts a resolve mark set before it', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'projects/a/tickets/ABC-52/remote.yaml': toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number: 52, title: 'x', url: '', state: 'open', ci: 'red', review: 'none', branch: 'x', created: iso(900), updated: iso(5), merged: null, closed: null }] }),
+    'projects/a/tickets/ABC-52/logs/notes.yaml': `- {ts: "${iso(600)}", result: ok, title: "done"}\n`,
+  });
+  const row = buildSnapshot(opts).subjects.find((x) => x.subject === 'ABC-52');
+  assert.equal(Date.parse(row.state.moved), Date.parse(iso(5)));
+  assert.equal(row.stage.next, 'fix_ci');
+});
+
+test('plan 028 review 3, kept: a session that stopped a joined PR\'s slice partly done waits for the owner, so the ticket asks', T, () => {
+  const { vault, opts } = fixture();
+  const idle = 'aaaaaaaa-0000-0000-0000-000000000001';
+  write(vault, {
+    'projects/a/tickets/ABC-53/remote.yaml': toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number: 53, title: 'x', url: '', state: 'open', ci: 'green', review: 'none', branch: 'x', created: iso(900), updated: iso(800), merged: null, closed: null }] }),
+    'projects/a/tickets/ABC-53/logs/notes.yaml': `- {ts: "${iso(600)}", title: "started"}\n`,
+    'projects/a/tickets/pr-fe-53/logs/notes.yaml': `- {ts: "${iso(20)}", result: partial, title: "slice 1", left: "slice 2"}\n`,
+    'projects/a/tickets/pr-fe-53/logs/2026-11-07-a0000000.yaml': digest({ session: idle, subject: 'pr-fe-53', started: iso(100), ended: iso(25) }),
+  });
+  const s = buildSnapshot(opts);
+  const row = s.subjects.find((x) => x.subject === 'ABC-53');
+  assert.equal(s.subjects.find((x) => x.subject === 'pr-fe-53').alias_of, 'ABC-53');
+  assert.notEqual(row.outcome.value, 'partial', 'the PR\'s note does not decide the ticket\'s result');
+  assert.deepEqual([row.stage.next, row.work_state], ['answer', 'asks'], 'but its session waits for the owner\'s yes');
+});
+
+test('plan 028 review: a run the session served waits at a gate: that task asks', T, () => {
+  const { vault, opts } = fixture();
+  const idle = 'aaaaaaaa-0000-0000-0000-000000000001';
+  write(vault, {
+    'projects/a/tickets/ABC-51/remote.yaml': toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number: 51, title: 'x', url: '', state: 'open', ci: 'green', review: 'none', branch: 'x', created: iso(900), updated: iso(800), merged: null, closed: null }] }),
+    'projects/a/tickets/ABC-51/logs/notes.yaml': `- {ts: "${iso(600)}", title: "started"}\n`,
+    'projects/a/tickets/pr-fe-51/runs/pr-feedback-r1/state.yaml': state({ playbook: 'pr-feedback', subject: 'pr-fe-51', status: 'waiting-human', next: 'G1.1' }),
+    'projects/a/tickets/pr-fe-51/runs/pr-feedback-r1/ledger.jsonl': ledger([{ ts: iso(30), kind: 'step', step: 'S0.2', result: 'started', session: idle }]),
+  });
+  const s = buildSnapshot(opts);
+  assert.equal(s.subjects.find((x) => x.subject === 'ABC-51').stage.next, 'answer');
+});
+
+test('plan 028 review: a run\'s join does not depend on the order of the subjects, and a session of another project is no vote', T, () => {
+  const { vault, opts } = fixture();
+  const live = 'cccccccc-0000-0000-0000-000000000003'; // busy, filed under ABC-1
+  const lg = (...named) => ledger(named.map((session) => ({ ts: iso(30), kind: 'step', step: 'S0.2', result: 'started', session })));
+  const st = (sub) => state({ playbook: 'pr-feedback', subject: sub, status: 'active', next: 'S2.6' });
+  write(vault, {
+    'projects/a/tickets/pr-fe-50/runs/pr-feedback-r1/state.yaml': st('pr-fe-50'),
+    'projects/a/tickets/pr-fe-50/runs/pr-feedback-r1/ledger.jsonl': lg(live),
+    'projects/a/tickets/pr-fe-51/runs/pr-feedback-r1/state.yaml': st('pr-fe-51'),
+    'projects/a/tickets/pr-fe-51/runs/pr-feedback-r1/ledger.jsonl': lg(live, 'ffffffff-0000-0000-0000-000000000006'), // the second ended, filed under _unregistered
+    // Named only by a session filed under another PR that itself joins ABC-1: read before or after that join, the same.
+    'projects/a/tickets/pr-fe-49/runs/pr-feedback-r1/state.yaml': st('pr-fe-49'),
+    'projects/a/tickets/pr-fe-49/runs/pr-feedback-r1/ledger.jsonl': lg('dddddddd-0000-0000-0000-000000000004'),
+  });
+  const s = buildSnapshot(opts);
+  assert.equal(s.subjects.find((x) => x.subject === 'pr-fe-50').alias_of, 'ABC-1');
+  assert.equal(s.subjects.find((x) => x.subject === 'pr-fe-51').alias_of, null, 'another project\'s plan is not this project\'s task');
+});
+
+test('plan 028: a PR subject takes its title from the code host; a title from a run\'s intake wins', T, () => {
+  const { vault, opts } = fixture();
+  const remote = (title, number) => toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'a/fe', number, title, url: '', state: 'merged', ci: 'none', review: 'none', branch: 'x', created: iso(90), updated: iso(50), merged: iso(50), closed: null }] });
+  write(vault, {
+    'projects/a/tickets/pr-fe-80/remote.yaml': remote('Keep the draft row', 80),
+    'projects/a/tickets/pr-fe-80/logs/notes.yaml': `- {ts: "${iso(40)}", result: ok, title: "reviewed"}\n`,
+    'projects/a/tickets/pr-fe-81/remote.yaml': remote('From the host', 81),
+    'projects/a/tickets/pr-fe-81/runs/pr-feedback-r1/state.yaml': state({ playbook: 'pr-feedback', subject: 'pr-fe-81', status: 'done', next: 'END' }),
+    'projects/a/tickets/pr-fe-81/runs/pr-feedback-r1/intake.md': '# Intake\nSummary: From the intake\n',
+  });
+  const s = buildSnapshot(opts);
+  assert.equal(s.subjects.find((x) => x.subject === 'pr-fe-80').title, 'Keep the draft row');
+  assert.equal(s.subjects.find((x) => x.subject === 'pr-fe-81').title, 'From the intake');
+});
+
 test('waiting run under plan 012: `sheet` is a kind whose file is sheets/<kind>.md; an exception stop has no file', T, () => {
   const { vault, opts } = fixture();
   const run = (sub, sheet) => ({

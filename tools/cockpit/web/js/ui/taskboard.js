@@ -1,0 +1,107 @@
+// The board of Work and of a project's page (plan 028, owner 2026-11-08): one card per task, in columns that say what it
+// asks of the operator. The rules are shared/stages.mjs workState and ui/tasklist.js; this file draws them.
+import { cut, plural, tok } from '../../../shared/format.mjs';
+import { SECTION_OF, WORK_STATES } from '../../../shared/stages.mjs';
+import { ms } from '../../../shared/time.mjs';
+import { STAGE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
+import { ago } from '../clock.js';
+import { pbName, projName, sessionsOnTask, subjectTitle, taskRuns, taskTotals } from '../derive.js';
+import { html } from '../html.js';
+import { S, shown } from '../state.js';
+import { startButton } from './launch.js';
+import { resolveButton } from './orchestrate.js';
+import { empty, href, link, pageOf, reveal } from './parts.js';
+import { miniSteps } from './runs.js';
+import { holderPill, nextLine, stageStepper } from './stage.js';
+import { byUrgency, movedOf, prFact, rowResolved, saysOf, wantedRows } from './tasklist.js';
+import { topicKeyOfRow } from '../../../shared/topics.mjs';
+
+/** The columns: [key, title, colour, states]. */
+const COLUMNS = [
+  ['problem', 'Problem', 'var(--critical)', ['problem']],
+  ['needs', 'Needs you', 'var(--warning)', ['asks', 'review']],
+  ['working', 'Working', 'var(--accent)', ['working', 'process']],
+  ['open', 'Left open', 'var(--s4)', ['pending', 'unconcluded']],
+  ['done', 'Done', 'var(--good)', ['done']],
+];
+const EDGE = { problem: 'problem', asks: 'needs', review: 'needs', working: 'working', process: 'working', pending: 'open', done: 'finished' };
+
+/** What is wrong with a task, in words: the most severe three, and how many more on its page (plan 029). */
+function problemList(row) {
+  const list = row.problems ?? [];
+  if (!list.length) return '';
+  const rest = list.length - 3;
+  return html`<ul class="wcard-problems">${list.slice(0, 3).map((p) => html`<li class="${p.blocking ? 'bad' : ''}">${cut(p.text, 140)}</li>`)}${rest > 0 ? html`<li>${link(href.ticket(row.project, row.subject), `${rest} more`)}</li>` : ''}</ul>`;
+}
+
+/** The stage's dots and name, and, while the task is in progress, whose move it is; the move when it is the owner's. */
+function stageRow(st, active) {
+  if (!st) return '';
+  return html`<div class="stg-row">${stageStepper(st, { mini: true })}<span class="stg-name">${STAGE_WORDS[st.stage]?.[0] ?? ''}</span>${
+    !active || st.holder === 'nobody' ? '' : holderPill(st)}</div>${active && st.holder === 'you' ? nextLine(st) : ''}`;
+}
+
+/** The run whose steps a card shows: the newest, whichever of the task's subjects holds it. */
+export const runOnCard = (runs) => [...runs].sort((a, b) => (ms(a.started) || 0) - (ms(b.started) || 0)).at(-1);
+
+/** A task's card. withProject: the board spans projects. */
+export function taskCard(row, { resolved = false, withProject = false } = {}) {
+  const state = WORK_STATES.includes(row.work_state) ? row.work_state : 'unconcluded';
+  const [c, icon, word, help] = WORK_STATE_WORDS[state];
+  const runs = taskRuns(row);
+  const run = runOnCard(runs);
+  const activities = [...new Set(runs.map((r) => pbName(r.playbook)).filter(Boolean))].join(', ');
+  const open = sessionsOnTask(row).filter((x) => x.live && !x.closed).length;
+  const t = taskTotals(row);
+  const pr = prFact(row);
+  return html`<article class="wcard ${EDGE[state] ?? ''}">
+    <div class="wcard-head"><span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${withProject ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}</div>
+    <div class="t">${link(href.ticket(row.project, row.subject), subjectTitle(row))}${row.title ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
+    <div class="s">${cut(saysOf(row) ?? '', 200)}</div>
+    ${problemList(row)}
+    ${stageRow(row.stage, SECTION_OF[state] === 'active')}
+    ${pr ? html`<div class="wcard-pr">${pr}</div>` : ''}
+    ${run && !run.legacy ? miniSteps(run) : ''}
+    <div class="f">${open ? html`<span class="badge live">${open} open</span>` : ''}${movedOf(row) ? html`<span>${ago(movedOf(row))}</span>` : ''}<span>${tok(t.tokens)} ${
+      t.split ? 'new tokens' : 'tokens'}</span><span>${plural(t.sessions, 'session')}</span>${t.commits ? html`<span>${plural(t.commits, 'commit')}</span>` : ''}${
+        activities ? html`<span>${activities}</span>` : ''}<span class="push-right">${startButton(row, { open, cwd: sessionsOnTask(row).find((x) => x.cwd)?.cwd })}${resolveButton(topicKeyOfRow(row), resolved)}</span></div>
+  </article>`;
+}
+
+const cardsOf = (key, rows, size, opts) => {
+  const p = pageOf(key, [...rows].sort(byUrgency), size);
+  return html`${p.items.map((r) => taskCard(r, opts))}${p.pager}`;
+};
+
+/** What the operator resolved, folded, until a session works on it again. */
+function resolvedFold(rows, opts) {
+  if (!rows.length) return '';
+  const key = 'work-resolved';
+  return html`<section class="tsection" id="${key}"><div class="section-title"><h2>Resolved <span class="count">${rows.length}</span></h2><span class="hint">until a session works on them again</span><div class="right">${
+    reveal(key, `${rows.length} resolved`)}</div></div>${shown(key) ? html`<div class="cards">${cardsOf(key, rows, 12, { ...opts, resolved: true })}</div>` : ''}</section>`;
+}
+
+/** The tasks under the tracker's parent, as cards; a Core plan under its own heading, the rest last. */
+function byFeature(rows, opts) {
+  const NONE = 'No feature';
+  const nameOf = (r) => r.parent?.title ?? (r.kind === 'plan' ? 'Core plans' : NONE);
+  const groups = new Map();
+  for (const r of rows) { const k = nameOf(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const order = [...groups.keys()].sort((a, b) => (a === NONE) - (b === NONE));
+  if (!order.length) return empty('No work matches.');
+  return order.map((k) => html`<section class="tsection"><div class="section-title"><h2>${k} <span class="count">${groups.get(k).length}</span></h2></div><div class="cards">${cardsOf(`board-f-${k}`, groups.get(k), 12, opts)}</div></section>`);
+}
+
+/** The board of the given subject rows. Under a resolve mark a task leaves it until it moves again. */
+export function taskBoard(rows, { withProject = false } = {}) {
+  const opts = { withProject };
+  const wanted = wantedRows(rows);
+  const live = wanted.filter((r) => !rowResolved(r));
+  const after = resolvedFold(wanted.filter(rowResolved), opts);
+  if (S.group === 'feature') return html`${byFeature(live, opts)}${after}`;
+  return html`<div class="board">${COLUMNS.map(([key, title, colour, states]) => {
+    const list = live.filter((r) => states.includes(WORK_STATES.includes(r.work_state) ? r.work_state : 'unconcluded'));
+    return html`<div class="col"><div class="col-head"><span class="dot" style="background:${colour}"></span>${title}<span class="count">${list.length}</span></div>${
+      list.length ? cardsOf(`board-${key}`, list, 8, opts) : html`<div class="empty">Nothing here</div>`}</div>`;
+  })}</div>${after}`;
+}

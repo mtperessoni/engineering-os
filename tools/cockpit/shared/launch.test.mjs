@@ -1,9 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launchPrompt, launchProblem } from './launch.mjs';
+import { START_PLAYBOOK, launchPrompt, launchProblem, startable, windowForCwd } from './launch.mjs';
 
 const T = { timeout: 5000 };
 const PB = [{ name: 'bug-resolution' }];
+
+test('plan 029: Start is the router skill, then the owner\'s text as written', T, () => {
+  assert.equal(launchPrompt({ playbook: START_PLAYBOOK, prompt: ' ABC-12 ' }), '/start-work ABC-12');
+  assert.equal(launchPrompt({ playbook: START_PLAYBOOK, prompt: 'the login fails\non Safari' }), '/start-work the login fails\non Safari');
+  assert.equal(launchProblem({ playbook: START_PLAYBOOK, prompt: 'x' }, [{ name: START_PLAYBOOK }]), 'pick a VS Code window');
+  assert.equal(launchProblem({ window: 1, playbook: START_PLAYBOOK, prompt: 'x' }, [{ name: START_PLAYBOOK }]), null);
+});
+
+test('plan 029: a card starts a ticket, plan or PR left open or with a problem', T, () => {
+  for (const work_state of ['pending', 'unconcluded', 'problem']) assert.equal(startable({ kind: 'ticket', work_state }), true, work_state);
+  for (const work_state of ['working', 'asks', 'review', 'process', 'done', undefined]) assert.equal(startable({ kind: 'ticket', work_state }), false, String(work_state));
+  for (const kind of ['plan', 'pr']) assert.equal(startable({ kind, work_state: 'pending' }), true, kind);
+  for (const kind of ['adhoc', 'branch']) assert.equal(startable({ kind, work_state: 'pending' }), false, kind);
+  assert.equal(startable(null), false);
+});
+
+test('plan 029: the window of a folder is the deepest that holds it, whatever the slashes and case', T, () => {
+  const a = { id: 1, folders: ['C:\\work'] };
+  const b = { id: 2, folders: ['C:/work/fe/', 'D:/other'] };
+  assert.equal(windowForCwd([a, b], 'c:\\Work\\FE\\src'), b);
+  assert.equal(windowForCwd([a, b], 'C:/work/bff'), a);
+  assert.equal(windowForCwd([a, b], 'C:/workshop'), null, 'a name that only starts the same');
+  assert.equal(windowForCwd([a, b], ''), null);
+  assert.equal(windowForCwd([], 'C:/work'), null);
+});
 
 test('a playbook is its slash command, then the target, then the prompt', T, () => {
   assert.equal(launchPrompt({ playbook: 'bug-resolution', target: ' ABC-1\n', prompt: ' fix it ' }), '/bug-resolution ABC-1 fix it');

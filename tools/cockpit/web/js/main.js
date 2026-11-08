@@ -8,7 +8,7 @@ import { html } from './html.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { href } from './ui/parts.js';
-import { launchInput, launchPick, launchStart, launchText } from './ui/launch.js';
+import { launchInput, launchPick, launchStart, launchText, startGo, startPick } from './ui/launch.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { redirectOf, route } from './routes.js';
 import { rail } from './views/rail.js';
@@ -68,8 +68,8 @@ async function render() {
   const keyed = document.activeElement?.closest?.('#main [data-key]')?.dataset.key;
   const onTitle = Boolean(document.activeElement?.matches?.('#main h1[tabindex]'));
   const was = document.activeElement;
-  const inMain = Boolean(was && $('#main').contains(was));
   const showing = was?.dataset?.show; // a reveal keeps the keyboard after it opens
+  const inMain = Boolean(was && $('#main').contains(was));
   const outside = Boolean(was && was !== document.body && !inMain);
   $('#main').innerHTML = markup;
   // Plan 026 slice 3: the item on screen stays while it waits: a live update never swaps it under the operator's eyes.
@@ -83,13 +83,13 @@ async function render() {
   const control = goes === 'keyed' && $('#main').querySelector(`[data-key="${CSS.escape(keyed)}"]`);
   if (control) control.focus({ preventScroll: true });
   else if (goes && (goes === 'title' || screen)) title();
-  window.scrollTo(0, y);
   // The place is announced from outside the redrawn page, so a screen reader hears each change (review 2).
   const place = onFocus ? `${$('#main .fsection')?.textContent}, ${$('#main .fprog-n')?.textContent}` : '';
   if ($('#focus-live').textContent !== place) $('#focus-live').textContent = place;
+  window.scrollTo(0, y);
   if (focused) document.querySelector(`.oline[data-row="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-  $('#tip').hidden = true;
   if (showing) $('#main').querySelector(`[data-show="${CSS.escape(showing)}"]`)?.focus({ preventScroll: true });
+  $('#tip').hidden = true;
   showNeeds();
 }
 
@@ -145,6 +145,9 @@ const ACTIONS = {
   launchWindow: (t) => { launchPick('window', Number(t.dataset.launchWindow)); return true; },
   launchPlaybook: (t) => { launchPick('playbook', t.dataset.launchPlaybook); return true; },
   launchGo: () => { launchStart().then(render); return true; },
+  // Start work (plan 029): a card fills the box on Work; the same form state, so a redraw loses nothing.
+  startTask: (t) => { startPick(t.dataset.startTask, t.dataset.startCwd); render().then(() => { window.scrollTo(0, 0); $('#start-text')?.focus(); }); },
+  startGo: () => { startGo().then(render); return true; },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
   // Re-read before writing: another tab (the compact panel) may have changed the same set since this one loaded it.
   seenMark: (t) => {
@@ -209,9 +212,9 @@ document.addEventListener('click', (e) => {
   if (ACTIONS[name](t, e)) render();
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; render(); } });
-document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.launchField) { launchInput(e.target); $('#launch-preview').textContent = launchText() || ' '; } });
+document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.launchField) { launchInput(e.target); const preview = $('#launch-preview'); if (preview) preview.textContent = launchText() || ' '; } });
 document.addEventListener('keydown',
-  (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') { if (!$('#drawer').hidden) e.preventDefault(); closeDrawer(); } });
+  (e) => { if (e.key === 'Enter' && e.target.id === 'start-text') { e.preventDefault(); startGo().then(render); render(); } if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') { if (!$('#drawer').hidden) e.preventDefault(); closeDrawer(); } });
 // Keys on Now (plan 016): j/k move between session lines, Enter opens the focused one in VS Code (else its page),
 // x marks it seen. Never while typing in a field.
 const LINE_KEYS = {
@@ -281,11 +284,11 @@ $('#theme').addEventListener('click', () => {
 });
 const savedTheme = store.get('cockpit.theme', '');
 if (savedTheme) document.documentElement.dataset.theme = savedTheme;
-// Pins and seen marks set in another tab of the cockpit (the compact panel and the full page) show here too.
+// Seen marks set in another tab of the cockpit (the compact panel and the full page) show here too.
 window.addEventListener('storage', (e) => {
   if (e.key === 'cockpit.seenMarks') S.seenMarks = readSet('cockpit.seenMarks');
   else if (e.key === 'cockpit.resolved') S.resolved = readMarks('cockpit.resolved');
-  else if (e.key === 'cockpit.recent') S.recent = store.get('cockpit.recent', '1') === '1';
+  else if (e.key === 'cockpit.recent') { S.recent = store.get('cockpit.recent', '1') === '1'; if (S.recent) S.older = false; }
   else return;
   render();
 });

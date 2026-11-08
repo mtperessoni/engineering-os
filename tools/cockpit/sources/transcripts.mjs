@@ -61,7 +61,7 @@ export function liveDigest(transcript, { vault, cache, now, prefixes, projectOf 
   const d = {
     ...body, project, subject, subject_from: from, repo, source: 'live', tokens_by: { ...by, source: 'transcript' },
     activity: { buckets: use.buckets, now: use.now }, title: use.title, last_text: use.last_text, asking: use.asking, ask: use.ask, run_refs: [...refs], tracker,
-    owner_last: use.owner_last,
+    owner_last: use.owner_last, handback_at: use.handback_at, peer_reply: use.peer_reply, background: use.background, interrupted: use.interrupted,
   };
   memo.set(transcript, { mtime: st.mtimeMs, at: now, d });
   return d;
@@ -89,7 +89,11 @@ function isOwnerTurn(r) {
  *  touched (`<subject>/<run folder>`, from any `tickets/<subject>/runs/<folder>` path in a tool input); and, when
  *  `now` is given, new-work tokens (input + output + cache write) per 5-minute bucket over the last hour, the tool whose
  *  call has no result yet (its name only), the questions of an unanswered AskUserQuestion, and the model's last text
- *  message, redacted and cut (what it said to the owner last). */
+ *  message, redacted and cut (what it said to the owner last).
+ *  Plan 029, with `now`: a turn another session started (`origin.kind` peer; a message that arrives mid-turn writes no
+ *  such record) moves neither that last message nor `handback_at`, unless it asks the owner something; `peer_reply` says
+ *  when one came after the hand-back. `background`: the jobs started and not yet notified or stopped. `interrupted`: when
+ *  the owner stopped it, until it speaks again. */
 export function usageOf(lines, now) {
   const by = { in: 0, out: 0, cache_read: 0, cache_write: 0 };
   const seen = new Set();
@@ -101,23 +105,41 @@ export function usageOf(lines, now) {
   const asks = new Set(); // AskUserQuestion calls: their result is the owner's answer (review 1 of plan 018)
   let title = null, lastText = null, ownerLast = null;
   const owner = (ts) => { if (!(ms(ts) < ms(ownerLast))) ownerLast = ts; };
+  let handbackAt = null, peerText = null, peerTextAt = null, peer = null, inPeerTurn = false, interrupted = null;
+  const jobs = new Map(); // the tool call of each background job still running
+  const jobByTask = new Map(); // its task id -> that tool call
   for (const l of lines) {
     const human = l.includes('"human"');
-    if (!human && !l.includes('"usage"') && !l.includes('tool_') && !l.includes('"ai-title"')) continue;
+    const notice = l.includes('<task-notification>');
+    if (!human && !notice && !l.includes('"usage"') && !l.includes('tool_') && !l.includes('"ai-title"') && !l.includes('"peer"') && !l.includes('[Request interrupted')) continue;
     let r;
     try { r = JSON.parse(l); } catch { continue; }
-    if (human && isOwnerTurn(r)) owner(r.timestamp);
+    if (r.type === 'api-request-blob') continue; // a copy of a request's older messages, with no time: nothing happened
+    if (human && isOwnerTurn(r)) { owner(r.timestamp); inPeerTurn = false; peer = null; peerText = null; interrupted = null; }
+    if (r.type === 'user' && r.origin?.kind === 'peer') { inPeerTurn = true; peer = { from: str(r.origin.name), ts: r.timestamp }; peerText = null; }
+    if (r.type !== 'assistant' && notice) { inPeerTurn = false; for (const x of l.matchAll(/<tool-use-id>([^<]+)<\/tool-use-id>/g)) jobs.delete(x[1]); }
     if (r.type === 'ai-title' && typeof r.aiTitle === 'string' && r.aiTitle.trim()) { title = redactText(r.aiTitle.trim()).slice(0, 140); continue; }
     const m = r.message;
     if (!m) continue;
+    if (r.type === 'assistant') interrupted = null;
     if (Array.isArray(m.content)) {
       for (const c of m.content) {
+        if (r.type === 'user' && c?.type === 'text' && String(c.text).startsWith('[Request interrupted')) interrupted = r.timestamp;
         if (c?.type === 'tool_use') {
+          if (now && c.input?.run_in_background) jobs.set(c.id, { tool: c.name, desc: redactText(String(c.input.description ?? '')).slice(0, 120), since: r.timestamp });
+          if (now && (c.name === 'TaskStop' || c.name === 'KillShell')) jobs.delete(jobByTask.get(c.input?.task_id ?? c.input?.shell_id));
           if (writesInto(c)) for (const x of JSON.stringify(c.input ?? {}).matchAll(RUN_REF)) runRefs.add(`${x[1]}/${x[2]}`);
           if (/jira|issue/i.test(String(c.name))) { const k = KEY_IN.exec(String(c.input?.issueIdOrKey ?? c.input?.issueKey ?? c.input?.key ?? JSON.stringify(c.input ?? {}))); if (k) trackerCalls.set(c.id, k[1]); }
           if (now) open.set(c.id, { tool: c.name, since: r.timestamp, input: c.name === 'AskUserQuestion' ? c.input : null });
           if (c.name === 'AskUserQuestion') asks.add(c.id);
         } else if (c?.type === 'tool_result') {
+          const taskId = r.toolUseResult?.backgroundTaskId;
+          if (now && taskId) {
+            jobByTask.set(taskId, c.tool_use_id);
+            const call = open.get(c.tool_use_id); // moved to the background while it ran
+            if (!jobs.has(c.tool_use_id)) jobs.set(c.tool_use_id, { tool: call?.tool ?? null, desc: '', since: r.timestamp });
+          }
+          if (c.is_error) jobs.delete(c.tool_use_id);
           open.delete(c.tool_use_id);
           if (asks.has(c.tool_use_id)) owner(r.timestamp);
           const key = trackerCalls.get(c.tool_use_id);
@@ -127,7 +149,10 @@ export function usageOf(lines, now) {
             if (t) tracker[key] = t;
           }
         }
-        else if (now && c?.type === 'text' && r.type === 'assistant' && typeof c.text === 'string' && c.text.trim()) lastText = c.text.length > 6000 ? `${c.text.slice(0, 3000)}\n…\n${c.text.slice(-3000)}` : c.text; // its head and its closing question
+        else if (now && c?.type === 'text' && r.type === 'assistant' && typeof c.text === 'string' && c.text.trim()) {
+          const text = c.text.length > 6000 ? `${c.text.slice(0, 3000)}\n…\n${c.text.slice(-3000)}` : c.text; // its head and its closing question
+          if (inPeerTurn) { peerText = text; peerTextAt = r.timestamp; } else { lastText = text; handbackAt = r.timestamp; peer = null; peerText = null; }
+        }
       }
     }
     const u = m.usage;
@@ -142,9 +167,13 @@ export function usageOf(lines, now) {
   }
   const last = [...open.values()].filter((o) => o.tool && Number.isFinite(ms(o.since))).sort((a, b) => ms(b.since) - ms(a.since))[0] ?? null;
   const asking = [...open.values()].filter((o) => o.input).flatMap((o) => arr(o.input.questions).map((q) => redactText(String(q?.question ?? '')).slice(0, 300)).filter(Boolean));
+  // A peer's turn that asks the owner something is the hand-back; one with nothing before it is all there is to show.
+  if (peerText && askOf(redactText(peerText))?.kind !== 'report') { lastText = peerText; handbackAt = peerTextAt; peer = null; }
+  else if (peerText && !lastText) lastText = peerText;
   const said = lastText ? redactText(lastText.replace(/\s+/g, ' ').trim()) : null;
   return {
     by, buckets, title, run_refs: [...runRefs], asking, tracker, owner_last: ownerLast,
+    handback_at: handbackAt, peer_reply: peer, interrupted, background: [...jobs.values()],
     ask: now ? askOf(lastText ? redactText(lastText) : null, asking) : null,
     last_text: said ? (said.length > TEXT_MAX ? `${said.slice(0, TEXT_MAX - 1)}…` : said) : null,
     now: last ? { tool: last.tool, since: new Date(ms(last.since)).toISOString() } : null,

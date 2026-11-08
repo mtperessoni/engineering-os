@@ -1,7 +1,7 @@
 // Now: the queue (plan 026): what to answer, to review and what works, a way into the focus mode, and the serious alerts.
 import { plural } from '../../../shared/format.mjs';
 import { clock } from '../clock.js';
-import { alertsToLook, lastSeenAt, nowInbox, topicBuckets } from '../derive.js';
+import { alertsToLook, lastSeenAt, nowInbox } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { card } from '../ui/parts.js';
@@ -43,15 +43,13 @@ function recentLine(o) {
   return parts.length ? html`<div class="hint recent-line">Recent only: ${parts.join(' and ')} hidden · <button class="reveal" data-recent>Show everything</button></div>` : '';
 }
 
-/** Needs a look: the alerts the rail's badge counts (derive.js alertsToLook); the topics on standby as one line under
- *  them. The day's KPIs live in Insights (plan 026 slice 2: only what asks for an action stays on Now). */
+/** Needs a look: the alerts the rail's badge counts (derive.js alertsToLook). The day's KPIs live in Insights (plan 026
+ *  slice 2: only what asks for an action stays on Now). */
 function lookCard(top) {
   const minor = S.snap.alerts.length - top.length;
-  const standby = topicBuckets().standby.length;
   return html`<div class="section-title" id="look"><h2>Needs a look <span class="count">${top.length}</span></h2>
       <span class="hint">serious, on open work or new since ${clock(lastSeenAt())}</span>
       <div class="right">${top.length ? html`<button class="btn ghost" data-seen title="Alerts raised before now leave this list">Mark as seen</button>` : ''}${minor
     ? html`<a class="chip" href="#/alerts">${minor} more in Alerts</a>` : ''}</div></div>
-    ${card('', alertList(top, 'now-alerts'), { flush: true, cls: 'no-head' })}
-    ${standby ? html`<a class="qaside" href="#/work/topics"><b>${plural(standby, 'topic')}</b> on standby: quiet for a while. Review or resolve them in Work › Topics →</a>` : ''}`;
+    ${card('', alertList(top, 'now-alerts'), { flush: true, cls: 'no-head' })}`;
 }
