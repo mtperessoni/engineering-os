@@ -25,7 +25,11 @@ export function inboxOf(snap, opts = {}) {
   const answer = [...gates, ...rows.filter((r) => ANSWER.has(r.light))].sort(byWait);
   const review = rows.filter((r) => REVIEW.has(r.light)).sort(byWait);
   const working = rows.filter((r) => r.light === 'busy').sort((a, b) => b.last - a.last);
-  return { answer, review, working, counts: { answer: answer.length, review: review.length, working: working.length }, orch };
+  // Review 1 of slices 3-4: every open session has a place. What the owner marked seen, and what fell asleep, are
+  // folded apart and not counted, so a seen mark can be undone from the inbox.
+  const seen = rows.filter((r) => r.light === 'seen').sort(byWait);
+  const asleep = rows.filter((r) => r.light === 'dormant').sort(byWait);
+  return { answer, review, working, seen, asleep, counts: { answer: answer.length, review: review.length, working: working.length }, orch };
 }
 
 /** What the session asks or reports, in one line, from the model's fields; null when only the page can word it. */

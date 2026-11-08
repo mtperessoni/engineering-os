@@ -3,12 +3,13 @@
 // shows here. Where an answer goes is decided in shared/reply.mjs. This file keeps its own state (drafts, jobs, the
 // token), so a redraw of the page every few seconds loses nothing; main.js routes the card's events here.
 import { plural } from '../../../shared/format.mjs';
-import { REPLY, continueMode, quickAnswers, replyLink } from '../../../shared/reply.mjs';
+import { REPLY, continueMode, quickAnswers, replyLink, sheetAnswer, sheetChoices } from '../../../shared/reply.mjs';
 import { html } from '../html.js';
 import { card, pill } from './parts.js';
 
 const drafts = new Map(); // session id → the text being written
 const jobs = new Map(); // session id → its latest job, as the server reports it
+const picks = new Map(); // session id → { decision number: letter } picked on its sheet (plan 023 slice 5)
 const POLL_MS = 1500;
 let token = null;
 let stale = false; // the server has no /api/control: it was started before plan 017 and must be restarted
@@ -37,7 +38,13 @@ export function replyBody(x, opts = {}) {
   return html`<div class="reply-in" data-reply-card="${x.id}">${replyInner(x, opts)}</div>`;
 }
 
-function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null } = {}) {
+/** A row of letter buttons per decision of its sheet that offers lettered choices; the pick is shown. */
+function sheetRows(x, picked) {
+  return sheetChoices(x.ask).map((d) => html`<div class="rpick"><span class="rpick-n" title="${d.title}">${d.n}. ${d.title}</span>${d.choices.map((c) => html`<button class="chip${
+    picked[d.n] === c.letter ? ' on' : ''}" data-reply-pick="${d.n}${c.letter}" data-reply-for="${x.id}" title="${c.text}">${c.letter}) ${c.text}</button>`)}</div>`);
+}
+
+function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null, picks: picked = picks.get(x.id) ?? {} } = {}) {
   const m = continueMode(x, { running: job?.state === 'running' });
   const why = `${m.why[0].toUpperCase()}${m.why.slice(1)}`;
   // Review 1 #6: opened in VS Code while the cockpit continues it, two processes write one history.
@@ -48,7 +55,7 @@ function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ??
   const go = m.mode === 'here'
     ? html`<button class="chip on" data-reply-send="${x.id}" title="Resume this session in its folder with this answer; its reply shows here">▶ Continue here</button>`
     : html`<button class="btn primary" data-reply-vscode="${x.id}" title="Copies the answer, brings its VS Code window forward and opens the session; paste it there and press Enter">↗ Copy and open in VS Code</button>`;
-  return html`<div class="rchips">${quick}</div><textarea class="reply-box" data-reply-draft="${x.id}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
+  return html`${sheetRows(x, picked)}<div class="rchips">${quick}</div><textarea class="reply-box" data-reply-draft="${x.id}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
     aria-label="Your answer to this session">${draft}</textarea><div class="reply-go">${go}<span class="muted fs-12">${why}</span></div>${jobBody(job)}`;
 }
 
@@ -149,6 +156,17 @@ export const replyDraft = (el) => { drafts.set(el.dataset.replyDraft, el.value);
  *  the card itself, never the page. */
 export async function replyAction(t) {
     const d = t.dataset;
+    // A sheet's letter (plan 023 slice 5): pick it, or unpick it on a second click; the box holds the picks as "1A 2B".
+    if (d.replyPick !== undefined) {
+      const [, n, letter] = /^(\d+)([A-Z])$/.exec(d.replyPick) ?? [];
+      if (!n) return;
+      const p = { ...(picks.get(d.replyFor) ?? {}) };
+      if (p[n] === letter) delete p[n]; else p[n] = letter;
+      picks.set(d.replyFor, p); drafts.set(d.replyFor, sheetAnswer(p));
+      redrawCard(d.replyFor);
+      document.querySelector(`[data-reply-draft="${CSS.escape(d.replyFor)}"]`)?.focus();
+      return;
+    }
     if (d.replyQuick !== undefined) {
       drafts.set(d.replyFor, d.replyQuick);
       const box = document.querySelector(`[data-reply-draft="${CSS.escape(d.replyFor)}"]`);
@@ -160,7 +178,7 @@ export async function replyAction(t) {
       let r;
       try { r = await openLive(id, textOf(id)); } catch (e) { t.textContent = `Not opened: ${e.message}`; return; }
       if (!r) { t.textContent = 'Write an answer first'; return; }
-      drafts.delete(id);
+      drafts.delete(id); picks.delete(id);
       t.textContent = r.copied ? 'Copied: paste it in the tab and press Enter' : 'Opened; copy failed, type the answer there';
       return;
     }
