@@ -28,6 +28,7 @@ export function rail(route) {
       ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
       ${item('#/tokens', '▤', 'Tokens')}
       ${item('#/analytics', '◔', 'Analytics')}
+      ${item('#/crons', '⟳', 'Crons')}
     </nav>
     <nav class="nav-group" aria-label="Projects"><h4>Projects</h4>${active.map(projItem)}${quiet.length ? html`<div class="tech">${
       quiet.map(projItem)}</div>` : ''}</nav>
