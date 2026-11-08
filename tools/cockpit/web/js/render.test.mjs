@@ -73,7 +73,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/compact', '#/work', '#/alerts', '#/tokens', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/compact', '#/work', '#/topics', '#/alerts', '#/tokens', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {

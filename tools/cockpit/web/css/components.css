@@ -449,6 +449,25 @@ body.calm .tech { display: none !important; }
   .oline { grid-template-columns: auto minmax(0, 1fr); }
   .oline-act { grid-column: 1 / -1; justify-content: flex-start; }
 }
+.ores { padding: 2px 8px; }
+.ores[aria-pressed="true"] { color: var(--good); }
+
+/* --- Recent only and Topics (owner request, 2026-11-08) --- */
+.recent-line { margin: 4px 0 10px; }
+.topics-hint { display: block; padding: 10px 12px; color: var(--ink-2); text-decoration: none; border-left: 4px solid var(--warning); }
+.topics-hint:hover { color: var(--accent); }
+.topic-list { display: flex; flex-direction: column; }
+.topic-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
+.topic-row:first-child { border-top: 0; }
+.topic-row.many { border-left: 3px solid var(--warning); }
+.topic-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.topic-title { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.topic-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 640px) {
+  .topic-row { grid-template-columns: minmax(0, 1fr); }
+  .topic-side { justify-content: flex-start; }
+}
+
 /* #/compact: Now as a narrow panel beside VS Code; no navigation rail, one column. */
 body.compact .shell { grid-template-columns: minmax(0, 1fr); }
 body.compact .rail, body.compact .menu-btn, body.compact .search { display: none; }

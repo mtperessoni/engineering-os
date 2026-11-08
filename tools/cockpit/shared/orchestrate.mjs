@@ -6,6 +6,7 @@
 //   lightOf       what a session needs now, one of LIGHTS
 //   topicOf       the group a session belongs to: its subject (a branch under its ticket), or the project's ad hoc work
 //   orchestrate   the groups in order, their rows in order, and the counts for the header and the tab title
+//   isResolved    whether the owner's resolve mark on a topic still holds (no activity since)
 //   newlyNeeding  the rows that started needing the owner since the previous snapshot (for a notification)
 // Plan 016 §Design (D1 to D7) is the rationale; this file is the single place these rules live.
 import { ms } from './time.mjs';
@@ -73,21 +74,33 @@ function byUrgency(a, b) {
 
 const startOfDay = (now) => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
+/** A topic the owner marked resolved (owner request, 2026-11-08): the mark holds while the topic's latest activity is
+ *  not after it, so a topic worked on again comes back by itself. resolved: Map topic key -> epoch ms of the mark. */
+export function isResolved(resolved, key, last) {
+  const at = resolved?.get?.(key);
+  return typeof at === 'number' && Number.isFinite(at) && at >= (last || 0);
+}
+
 /** The orchestration of a snapshot (D1 to D4): groups (pinned first, then by urgency), each with its live rows, its
  *  ended rows since `since` (default: today's midnight), its most urgent light, its longest wait and its stage
  *  (stageOf(project, subject), called once per non ad hoc group); and the counts per light, of needs and of live rows.
  *  seen: Set of seenKey; pinned: Set of group keys (both the browser's own). By default the alias, the stage and the
- *  task's PRs are the subject rows' own `alias_of`, `stage` and `remote.prs` (plans 013 and 015). */
+ *  task's PRs are the subject rows' own `alias_of`, `stage` and `remote.prs` (plans 013 and 015).
+ *  Recent only (owner request, 2026-11-08): with `recentHours`, an open session quiet for longer and a session that
+ *  ended before then are left out (`since` defaults to now minus recentHours), and so is every topic `resolved` marks
+ *  (isResolved); the counts are over what is shown and `hidden` says how much was left out. */
 export function orchestrate(snap, opts = {}) {
   const rows = new Map((snap?.subjects ?? []).map((r) => [`${r.project}/${r.subject}`, r]));
   const rowOf = (project, subject) => rows.get(`${project}/${subject}`);
+  const { now = Date.now(), recentHours = null, resolved = null } = opts;
+  const recentFrom = recentHours == null ? null : now - recentHours * 3600000;
   const {
-    now = Date.now(), since = startOfDay(now), seen = null, pinned = new Set(),
+    since = recentFrom ?? startOfDay(now), seen = null, pinned = new Set(),
     aliasOf = (p, s) => rowOf(p, s)?.alias_of ?? null, stageOf = (p, s) => rowOf(p, s)?.stage ?? null,
   } = opts;
   const dormantHours = opts.dormantHours ?? snap?.limits?.dormantHours ?? DORMANT_HOURS;
   const runs = snap?.runs ?? [];
-  const counts = Object.fromEntries([...LIGHTS.map((l) => [l, 0]), ['needs', 0], ['live', 0]]);
+  const hidden = { sessions: 0, topics: 0 };
   const groups = new Map();
   for (const s of snap?.sessions ?? []) {
     const topic = topicOf(s, { rows, aliasOf });
@@ -95,6 +108,7 @@ export function orchestrate(snap, opts = {}) {
     const light = lightOf(s, { now, runs, prs, dormantHours, seen });
     const last = ms(s.live ? (s.last ?? now) : (s.ended ?? s.last));
     if (light === 'ended' && !(last >= since)) continue;
+    if (recentFrom != null && s.live && !(last >= recentFrom)) { hidden.sessions += 1; continue; }
     let g = groups.get(topic.key);
     if (!g) {
       const stage = topic.subject && stageOf ? (stageOf(topic.project, topic.subject) ?? null) : null;
@@ -103,16 +117,27 @@ export function orchestrate(snap, opts = {}) {
     }
     const row = { id: s.id, session: s, light, key: seenKey(s), since: s.live ? (ms(s.status_since) || null) : null, last: last || 0 };
     (light === 'ended' || light === 'closed' ? g.ended : g.rows).push(row);
-    counts[light] += 1;
-    if (NEEDS.has(light)) counts.needs += 1;
-    if (s.live) counts.live += 1;
     if (RANK.get(light) < RANK.get(g.light)) g.light = light;
     if (NEEDS.has(light) && row.since != null && (g.since == null || row.since < g.since)) g.since = row.since;
     if (row.last > g.last) g.last = row.last;
   }
-  for (const g of groups.values()) { g.rows.sort(byUrgency); g.ended.sort(byUrgency); }
-  const list = [...groups.values()].sort((a, b) => (b.pinned - a.pinned) || byUrgency(a, b));
-  return { groups: list, counts };
+  let list = [...groups.values()];
+  if (recentFrom != null && resolved) {
+    const kept = list.filter((g) => !isResolved(resolved, g.key, g.last));
+    hidden.topics = list.length - kept.length;
+    list = kept;
+  }
+  const counts = Object.fromEntries([...LIGHTS.map((l) => [l, 0]), ['needs', 0], ['live', 0]]);
+  for (const g of list) {
+    g.rows.sort(byUrgency); g.ended.sort(byUrgency);
+    for (const r of [...g.rows, ...g.ended]) {
+      counts[r.light] += 1;
+      if (NEEDS.has(r.light)) counts.needs += 1;
+      if (r.session.live) counts.live += 1;
+    }
+  }
+  list.sort((a, b) => (b.pinned - a.pinned) || byUrgency(a, b));
+  return { groups: list, counts, hidden };
 }
 
 /** The rows that need the owner in `next` and did not in `prev`, or whose session state changed since (a new turn ended:
