@@ -145,7 +145,9 @@ test('the real Core playbook has no harness keys, a closed frontmatter and cites
   assert.deepEqual(keys.slice(0, 2), ['name', 'description']);
   // LC-03: the spec's 500-line limit; the token budgets of context-loading §1 warn through check.mjs skill-size and s0-load.
   assert.ok(text.split('\n').length <= 500, 'at most 500 lines (LC-03); details go to references/ or phases/');
-  for (const id of ['R-SCOPE-01', 'R-OUT-01', 'R-TEST-01', 'R-REV-01', 'R-PROG-01', 'R-OPS-01', 'R-LEARN-01']) assert.match(text, new RegExp(id));
+  // Plan 020: SKILL.md is an index and a rule may be cited where it applies, in a phase file; the playbook as a whole cites it.
+  const whole = playbookText(CORE_SRC);
+  for (const id of ['R-SCOPE-01', 'R-OUT-01', 'R-TEST-01', 'R-REV-01', 'R-PROG-01', 'R-OPS-01', 'R-LEARN-01']) assert.match(whole, new RegExp(id), `the playbook cites ${id}`);
   const target = tmp();
   assert.equal(run(CORE_SRC, target).status, 0);
   const installed = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
@@ -164,6 +166,12 @@ function descriptionOf(text) {
   const body = [];
   for (const l of lines.slice(i + 1)) { if (!/^\s+\S/.test(l)) break; body.push(l.trim()); }
   return body.join(' ');
+}
+
+/** SKILL.md and every Markdown file under references/ of one playbook source, joined. */
+function playbookText(src) {
+  const md = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? md(path.join(dir, d.name)) : d.name.endsWith('.md') ? [path.join(dir, d.name)] : [])) : []);
+  return [path.join(src, 'SKILL.md'), ...md(path.join(src, 'references'))].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 }
 
 test('every Core playbook keeps the v0 contract and installs idempotently', T, () => {
@@ -195,7 +203,11 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     assert.ok(!/\b(Bash|PowerShell|Grep|Glob)\b|\bRead\(|\bEdit\(|mcp__/.test(text.split(/^---\s*$/m).slice(2).join('---')), `${name}: no product tool names in the body`);
     assert.match(text, /R-OUT-01/, `${name}: outward actions cite R-OUT-01`);
     const s0 = text.split(/^## /m).find((s) => s.startsWith('S0')) ?? '';
-    assert.match(s0, /Read `shared\/run-contract\.md` first/, `${name}: S0 tells the reader to read shared/run-contract.md first`);
+    // Either S0 reads the contract first, or (plan 020) it opens with a phase file that reads the contract by section.
+    const s0Phase = s0.match(/Read `(references\/phases\/[\w.-]+\.md)`/)?.[1];
+    const s0Reads = /Read `shared\/run-contract\.md` first/.test(s0)
+      || (s0Phase && /Read `shared\/run-contract\.md` by section/.test(fs.readFileSync(path.join(src, s0Phase), 'utf8')));
+    assert.ok(s0Reads, `${name}: S0 tells the reader to read shared/run-contract.md first, or through its first phase file by section`);
     const target = tmp();
     assert.equal(run(src, target).status, 0, `${name}: install`);
     assert.ok(fs.existsSync(path.join(target, 'shared', 'run-contract.md')), `${name}: installed with shared/run-contract.md`);
