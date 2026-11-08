@@ -7,6 +7,7 @@ import { nowInbox, sesName, sessionAsks, subjectTitle } from './derive.js';
 import { html } from './html.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
+import { trackerRefresh } from './ui/flowboard.js';
 import { href } from './ui/parts.js';
 import { launchInput, launchPick, launchStart, launchText, startGo, startPick } from './ui/launch.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
@@ -46,8 +47,14 @@ setInterval(() => { if (S.connected) setLive(true); }, 1000);
 let renderSeq = 0;
 let focusShown = null; // the focus mode's item last on screen
 
+// A redraw replaces #main and would close an open menu under the hand (plan 030): it waits until the menu closes.
+const menuOpen = () => Boolean(document.querySelector('#main wa-dropdown[open]'));
+let menuClosing = false; // from its wa-hide to its wa-after-hide: a redraw then gives the keyboard back to its trigger
+
 async function render() {
   if (!S.snap) return;
+  if (menuOpen()) { S.pending = true; return; }
+  const closing = menuClosing;
   S.pending = false;
   const seq = ++renderSeq;
   document.body.classList.toggle('calm', !S.details);
@@ -62,6 +69,7 @@ async function render() {
   let markup;
   try { markup = await route(location.hash); } catch (e) { markup = html`<div class="notice">This view failed to render: ${e.message}</div>`; }
   if (seq !== renderSeq) return;
+  if (menuOpen()) { S.pending = true; return; } // it opened while the view was being built
   if (S.snap.error) markup = html`<div class="notice" role="status">Showing the last good snapshot (${ago(S.snap.generated)}): ${S.snap.error}</div>${markup}`;
   const y = window.scrollY;
   const focused = document.activeElement?.closest?.('.oline')?.dataset.row;
@@ -71,7 +79,15 @@ async function render() {
   const showing = was?.dataset?.show; // a reveal keeps the keyboard after it opens
   const inMain = Boolean(was && $('#main').contains(was));
   const outside = Boolean(was && was !== document.body && !inMain);
+  // The panel's whole message keeps its place and the keyboard across a redraw, for the same turn only (plan 030).
+  const reading = new Map([...$('#main').querySelectorAll('.md-msg[data-msg-key]')].map((b) => [b.dataset.msgKey, b.scrollTop]));
+  const readKey = was?.matches?.('.md-msg[data-msg-key]') ? was.dataset.msgKey : null;
+  const onMenu = Boolean(was?.matches?.('.tk-more') || (closing && (!was || was === document.body || was.closest?.('wa-dropdown'))));
   $('#main').innerHTML = markup;
+  menuClosing = false; // the menu that was closing is gone, and its wa-after-hide with it
+  $('#main').querySelectorAll('.md-msg[data-msg-key]').forEach((b) => { if (reading.get(b.dataset.msgKey)) b.scrollTop = reading.get(b.dataset.msgKey); if (b.dataset.msgKey === readKey) b.focus({ preventScroll: true }); });
+  // A slotted trigger takes focus only once the kit has rendered its slot.
+  if (onMenu) Promise.resolve($('#main .tk-menu')?.updateComplete).then(() => $('#main .tk-more')?.focus({ preventScroll: true }));
   // Plan 026 slice 3: the item on screen stays while it waits: a live update never swaps it under the operator's eyes.
   // Review 1: a new item takes the keyboard to its title; a redraw of the same one keeps the focus where it was.
   const onFocus = $('#main').querySelector('[data-focus-item]');
@@ -135,6 +151,7 @@ document.addEventListener('focusout',
 const ACTIONS = {
   page: (t) => { const i = t.dataset.page.lastIndexOf('|'); S.page[t.dataset.page.slice(0, i)] = Number(t.dataset.page.slice(i + 1)); return true; },
   openSession: (t) => { openAction(t); },
+  trackerRefresh: () => { trackerRefresh({ redraw: render }); },
   // Continue a session (plan 017): the card redraws itself, never the page.
   replyPick: (t) => { replyAction(t); },
   replyQuick: (t) => { replyAction(t); },
@@ -189,6 +206,7 @@ const ACTIONS = {
   range: (t) => { S.range = Number(t.dataset.range); return true; },
   show: (t) => { if (S.show.has(t.dataset.show)) S.show.delete(t.dataset.show); else S.show.add(t.dataset.show); return true; },
   group: (t) => { S.group = t.dataset.group; store.set('cockpit.group', S.group); return true; },
+  ticketOrder: (t) => { S.ticketOrder = t.dataset.ticketOrder; store.set('cockpit.ticketOrder', S.ticketOrder); return true; },
   toggle: (t) => { S[t.dataset.toggle] = !S[t.dataset.toggle]; return true; },
   copy: (t) => { navigator.clipboard?.writeText(t.dataset.copy).then(() => { t.textContent = 'Copied'; }, () => { t.textContent = t.dataset.copy; }); },
   file: (t, e) => { e.preventDefault(); openFile(t.dataset.runid, t.dataset.file); },
@@ -211,7 +229,32 @@ document.addEventListener('click', (e) => {
   const name = Object.keys(ACTIONS).find((k) => t.dataset[k] !== undefined);
   if (ACTIONS[name](t, e)) render();
 });
-document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; render(); } });
+// The kit's menu (plan 030): a click and the keyboard both raise wa-select. `el` says the result; a failed copy shows the
+// text in the drawer, to copy by hand.
+function copyFromMenu(text, el) {
+  navigator.clipboard?.writeText(text).then(() => {
+    if (!el) return;
+    el.dataset.label ??= el.textContent;
+    el.textContent = 'Copied';
+    setTimeout(() => { el.textContent = el.dataset.label; }, 1500);
+  }, () => { $('#drawer-title').textContent = 'Copy it from here'; $('#drawer-body').textContent = text; $('#drawer').hidden = false; });
+}
+document.addEventListener('wa-select', (e) => {
+  const text = e.detail?.item?.dataset?.menuCopy;
+  if (text !== undefined) copyFromMenu(text, e.target.querySelector?.('[slot="trigger"]'));
+});
+// The kit's files missing: its items are plain chips (kit.css), so the commands answer here, to a click and to Enter.
+const bareItem = (e) => e.target.closest?.('wa-dropdown-item:not(:defined)[data-menu-copy]');
+document.addEventListener('click', (e) => { const i = bareItem(e); if (i) copyFromMenu(i.dataset.menuCopy, i); });
+document.addEventListener('keydown', (e) => { const i = e.key === 'Enter' && bareItem(e); if (i) copyFromMenu(i.dataset.menuCopy, i); });
+// The redraw the menu held back runs when it closes, from here or from the focus leaving it.
+document.addEventListener('wa-hide', (e) => { if (e.target.matches?.('wa-dropdown')) menuClosing = true; });
+document.addEventListener('wa-after-hide', (e) => {
+  if (!e.target.matches?.('wa-dropdown')) return;
+  if (S.pending) render();
+  menuClosing = false;
+});
+document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; S.repo = 'all'; render(); } if (e.target.id === 'f-repo') { S.repo = e.target.value; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.launchField) { launchInput(e.target); const preview = $('#launch-preview'); if (preview) preview.textContent = launchText() || ' '; } });
 document.addEventListener('keydown',
   (e) => { if (e.key === 'Enter' && e.target.id === 'start-text') { e.preventDefault(); startGo().then(render); render(); } if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') { if (!$('#drawer').hidden) e.preventDefault(); closeDrawer(); } });

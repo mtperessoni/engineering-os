@@ -2,11 +2,12 @@
 // asks of the operator. The rules are shared/stages.mjs workState and ui/tasklist.js; this file draws them.
 import { cut, plural, tok } from '../../../shared/format.mjs';
 import { SECTION_OF, WORK_STATES } from '../../../shared/stages.mjs';
-import { STAGE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
+import { SOURCE_WORDS, STAGE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
 import { ago } from '../clock.js';
 import { newestRun, pbName, projName, sessionsOnTask, subjectTitle, taskRuns, taskTotals } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
+import { criteriaBar } from './answers.js';
 import { startButton } from './launch.js';
 import { resolveButton } from './orchestrate.js';
 import { empty, href, link, pageOf, reveal } from './parts.js';
@@ -40,8 +41,21 @@ function stageRow(st, active) {
     !active || st.holder === 'nobody' ? '' : holderPill(st)}</div>${active && st.holder === 'you' ? nextLine(st) : ''}`;
 }
 
-/** A task's card. withProject: the board spans projects. */
-export function taskCard(row, { resolved = false, withProject = false } = {}) {
+/** What the flow board adds to a card (plan 032): the source's status beside the state, a status that disagrees with the
+ *  evidence as a sentence, work its source does not list, and the repositories it touched. */
+const flowTag = (flow) => (flow?.status ? html`<span class="ftag" title="${flow.statusFull ?? flow.status}">${flow.status}</span>` : '');
+function flowLines(flow) {
+  if (!flow) return '';
+  const m = flow.mismatch;
+  const source = SOURCE_WORDS[flow.source] ?? 'its source';
+  return html`${m ? html`<p class="wcard-says">${SOURCE_WORDS[m.source] ?? m.source} says “${m.status}”, but PR #${m.pr} is ${m.why === 'merged' ? 'merged' : 'open'}.</p>` : ''}${
+    flow.probable ? html`<div class="wcard-outside">Probable: a session opened a pull request, with no record from the code host.</div>` : ''}${
+    flow.outside ? html`<div class="wcard-outside">Not listed in ${source}.</div>` : ''}<div class="wcard-repos">${
+    flow.repos?.length ? flow.repos.map((r) => html`<span class="${r.how === 'probable' ? 'prob' : ''}" title="${r.how}">${r.name}</span>`) : html`<span>no repository recorded</span>`}</div>`;
+}
+
+/** A task's card. withProject: the board spans projects. flow: on the flow board, where the column already says the stage. */
+export function taskCard(row, { resolved = false, withProject = false, flow = null } = {}) {
   const state = WORK_STATES.includes(row.work_state) ? row.work_state : 'unconcluded';
   const [c, icon, word, help] = WORK_STATE_WORDS[state];
   const runs = taskRuns(row);
@@ -50,13 +64,15 @@ export function taskCard(row, { resolved = false, withProject = false } = {}) {
   const open = sessionsOnTask(row).filter((x) => x.live && !x.closed).length;
   const t = taskTotals(row);
   const pr = prFact(row);
-  return html`<article class="wcard ${EDGE[state] ?? ''}">
-    <div class="wcard-head"><span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${withProject ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}</div>
-    <div class="t">${link(href.ticket(row.project, row.subject), subjectTitle(row))}${row.title ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
+  return html`<article class="wcard ${EDGE[state] ?? ''}${flow?.probable ? ' fprob' : ''}">
+    <div class="wcard-head"><span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${withProject ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}${flowTag(flow)}</div>
+    <div class="t">${link(href.ticket(row.project, row.subject), row.title ?? flow?.title ?? subjectTitle(row))}${row.title || flow?.title ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
     <div class="s">${cut(saysOf(row) ?? '', 200)}</div>
+    ${flowLines(flow)}
     ${problemList(row)}
-    ${stageRow(row.stage, SECTION_OF[state] === 'active')}
+    ${flow ? (SECTION_OF[state] === 'active' && row.stage?.holder === 'you' ? nextLine(row.stage) : '') : stageRow(row.stage, SECTION_OF[state] === 'active')}
     ${pr ? html`<div class="wcard-pr">${pr}</div>` : ''}
+    ${flow ? criteriaBar(row) : ''}
     ${run && !run.legacy ? miniSteps(run) : ''}
     <div class="f">${open ? html`<span class="badge live">${open} open</span>` : ''}${movedOf(row) ? html`<span>${ago(movedOf(row))}</span>` : ''}<span>${tok(t.tokens)} ${
       t.split ? 'new tokens' : 'tokens'}</span><span>${plural(t.sessions, 'session')}</span>${t.commits ? html`<span>${plural(t.commits, 'commit')}</span>` : ''}${
@@ -70,7 +86,7 @@ const cardsOf = (key, rows, size, opts) => {
 };
 
 /** What the operator resolved, folded, until a session works on it again. */
-function resolvedFold(rows, opts) {
+export function resolvedFold(rows, opts) {
   if (!rows.length) return '';
   const key = 'work-resolved';
   return html`<section class="tsection" id="${key}"><div class="section-title"><h2>Resolved <span class="count">${rows.length}</span></h2><span class="hint">until a session works on them again</span><div class="right">${

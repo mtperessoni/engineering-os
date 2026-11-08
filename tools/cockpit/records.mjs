@@ -82,6 +82,7 @@ export function sessionRecord(d, extra) {
     active_min: num(d.active_min),
     tokens, tokens_agents: agentsT, tokens_total: tokens + agentsT,
     tokens_by: tb, tokens_new: newWork(tb),
+    usage_by_day: arr(d.usage_by_day), // from the transcript while it is on disk; empty in a digest (model.mjs fills it)
     activity: extra.live && d.activity ? d.activity : null,
     // The harness's title, the run folders it touched; for an open session also what it asked and said last.
     title: str(d.title),
@@ -108,7 +109,7 @@ export function sessionRecord(d, extra) {
     turns: num(d.turns), tool_calls: num(d.tool_calls), owner_turns: num(d.owner_turns),
     edits: num(d.edits), compactions: num(d.compactions), interrupts: num(d.interrupts), denials: num(d.denials),
     pushes: num(d.pushes), prs: num(d.prs),
-    agents: arr(d.agents).map(objOf).map((a) => ({ type: str(a.type), desc: str(a.desc), result: str(a.result), model: str(a.model), by: str(a.by), started: isoOf(a.started ?? a.ts), ended: isoOf(a.ended), active_min: numOrNull(a.active_min), tokens: numOrNull(a.tokens), peak_context: numOrNull(a.peak_context) })),
+    agents: arr(d.agents).map(objOf).map((a) => ({ type: str(a.type), desc: str(a.desc), result: str(a.result), model: str(a.model), by: str(a.by), started: isoOf(a.started ?? a.ts), ended: isoOf(a.ended), active_min: numOrNull(a.active_min), tokens: numOrNull(a.tokens), tool_calls: numOrNull(a.tool_calls), peak_context: numOrNull(a.peak_context) })),
     checks: arr(d.checks).map(objOf).map((c) => ({ kind: str(c.kind), cmd: str(c.cmd), ts: isoOf(c.ts), exit: numOrNull(c.exit), by: str(c.by) })),
     commits: arr(d.commits).map(objOf).map((c) => ({ sha: str(c.sha), branch: str(c.branch), ts: isoOf(c.ts), subject: str(c.subject) })),
     pr_titles: arr(d.pr_titles).map(String),

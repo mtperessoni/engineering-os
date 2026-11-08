@@ -2,7 +2,8 @@
 import { cut, dur, pct, plural, tok } from '../../../shared/format.mjs';
 import { dayOf } from '../../../shared/time.mjs';
 import { KIND, table } from '../../../shared/vocab.mjs';
-import { analytics, eosUsage } from '../api.js';
+import { analytics, eosUsage, tokenHours } from '../api.js';
+import { hoursCard } from '../ui/hours.js';
 import { eosTab } from '../ui/usage.js';
 import { stackedBars } from '../charts/bars.js';
 import { clock } from '../clock.js';
@@ -69,11 +70,12 @@ function deltaPoints(cur, prev) {
 }
 
 /** New tokens per day stacked by project: the colour follows the project (alphabetical), never its rank; past six, Other. */
-function dailyByProject(a) {
-  const order = [...new Set(a.daily.flatMap((d) => Object.keys(d.by_project ?? {})))].sort();
+const dayProjects = (a) => a.daily.flatMap((d) => Object.keys(d.by_project ?? {}));
+function dailyByProject(a, order) {
   const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)'];
   const keyOf = (p) => (order.indexOf(p) < 6 ? p : 'other');
-  const series = [...order.slice(0, 6).map((p, i) => ({ key: p, name: projName(p), color: COLORS[i] })), ...(order.length > 6 ? [{ key: 'other', name: 'Other',
+  const here = new Set(dayProjects(a));
+  const series = [...order.slice(0, 6).filter((p) => here.has(p)).map((p) => ({ key: p, name: projName(p), color: COLORS[order.indexOf(p)] })), ...(order.slice(6).some((p) => here.has(p)) ? [{ key: 'other', name: 'Other',
     color: 'var(--muted)' }] : [])];
   const rows = a.daily.map((d) => { const values = {}; for (const [p, n] of Object.entries(d.by_project ?? {})) values[keyOf(p)] = (values[keyOf(p)] ?? 0) + n;
     return { label: d.day.slice(5), values }; });
@@ -108,7 +110,7 @@ export async function viewAnalytics(tab = '', project = '') {
   const range = [1, 7, 14, 30].map((n) => html`<button class="chip${days === n ? ' on' : ''}" data-adays="${n}">${n === 1 ? 'Today'
     : html`${n} days`}</button>`);
   const cov = a.coverage;
-  const notes = [cov.eval && `${plural(cov.eval, 'eval session')} left out`, cov.live && `${cov.live} still open (in totals, not in medians)`,
+  const notes = [cov.eval && `${plural(cov.eval, 'eval session')} left out`, cov.empty && `${cov.empty} with no work yet left out`, cov.live && `${cov.live} still open (in totals, not in medians)`,
     cov.no_split && `${cov.no_split} without a token split (their transcript is gone and the digest predates G1: in "recorded" only)`,
       cov.adhoc && `${cov.adhoc} ad hoc (no task: in sessions, not in tasks)`].filter(Boolean);
   const head = html`
@@ -138,11 +140,11 @@ export async function viewAnalytics(tab = '', project = '') {
         : ''} · ${trend(m(c.tokens_new), m(p.tokens_new), days)}`)}
       ${k3('New tokens per finished task', tok(m(c.tokens_per_task)), `median of ${plural(c.tokens_per_task.n, 'task')} done or committed · ${
         trend(m(c.tokens_per_task), m(p.tokens_per_task), days)}`)}
-      ${k3('Active time per session', dur(m(c.active_min)), `median · ${dur(c.active_total)} in all · ${trend(m(c.active_min), m(p.active_min), days)}`)}
+      ${k3('Active time per session', dur(m(c.active_min)), `median · ${dur(c.active_total)} summed over sessions, parallel ones each counting · ${trend(m(c.active_min), m(p.active_min), days)}`)}
       ${k3('Lead time per finished task', dur(m(c.lead_min) == null ? null : Math.round(m(c.lead_min))), 'median, first session to closing')}
     </div>
     <div class="grid g-kpi">
-      ${k3('New tokens per active hour', tok(c.per_hour), trend(c.per_hour, p.per_hour, days))}
+      ${k3('New tokens per active hour', tok(c.per_hour), `per hour of session time, not of the clock · ${trend(c.per_hour, p.per_hour, days)}`)}
       ${k3('New tokens per commit', tok(c.tokens_per_commit), trend(c.tokens_per_commit, p.tokens_per_commit, days))}
       ${k3('New tokens per message of yours', tok(c.tokens_per_owner_turn), 'higher: the agent went further on each instruction')}
       ${k3('Context re-read', c.reread_share == null ? '—' : html`${Math.round(100 * c.reread_share)} %`, 'of all tokens: the conversation re-sent each turn')}
@@ -155,9 +157,13 @@ export async function viewAnalytics(tab = '', project = '') {
       ${k3('Outliers', String(c.outliers), `sessions above the p90 of their kind of work · ${c.compaction_rate == null ? '' : `${
         Math.round(100 * c.compaction_rate)} % compacted`}`)}
     </div>`;
+  // One list gives a project its colour in both token charts, so it reads the same in each.
+  const hours = await tokenHours();
+  const order = [...new Set([...dayProjects(a), ...(hours.projects ?? [])])].sort();
   const daily = card(project ? 'New tokens per day' : 'New tokens per day, by project', project ? stackedBars(a.daily.map((d) => ({ label: d.day.slice(5),
-    values: { fresh: d.tokens_new } })), [{ key: 'fresh', name: 'new tokens', color: 'var(--s1)' }]) : dailyByProject(a), { hint: `${plural(c.sessions, 'session')} · ${plural(c.tasks, 'task')} · ${c.tasks_finished} finished · plus ${
-      tok(a.daily.reduce((n, d) => n + d.reread, 0))} tokens of context re-read from cache` });
+    values: { fresh: d.tokens_new } })), [{ key: 'fresh', name: 'new tokens', color: 'var(--s1)' }]) : dailyByProject(a, order), { hint: `${plural(c.sessions, 'session')} · ${plural(c.tasks, 'task')} · ${c.tasks_finished} finished · plus ${
+      tok(a.daily.reduce((n, d) => n + d.reread, 0))} tokens of context re-read from cache · each message on the day it ran${
+        a.earlier_new ? `, ${tok(a.earlier_new)} of it from sessions started before the range` : ''}` });
   // Why: how often each reason appears, and the new tokens of the sessions that carry it.
   const why = new Map();
   for (const s of a.sessions) for (const d of s.drivers) { const w = why.get(d.id) ?? { id: d.id, label: d.label, n: 0,
@@ -170,9 +176,9 @@ export async function viewAnalytics(tab = '', project = '') {
   const label = (k) => (dim === 'group' ? groupName(k) : dim === 'project' ? projName(k) : k);
   const by = a.by[dim];
   const byCard = card('Compare', html`<div class="table-wrap"><table class="ana-table"><thead><tr><th>${
-    dims.find(([k]) => k === dim)[1]}</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Median per session</th><th class="num">Active time</th><th class="num">Per active hour</th></tr></thead><tbody>${by.map((r) => html`<tr><td>${label(r.key)}</td><td class="num">${r.n}</td><td class="num">${tok(r.tokens_new)}</td><td class="num">${tok(r.median)}</td><td class="num">${dur(r.active_min)}</td><td class="num">${tok(r.per_hour)}</td></tr>`)}</tbody></table></div>${dim === 'model' ? html`<p class="say muted note">Tokens of different models do not cost the same: compare within a model.</p>` : ''}`, { flush: true, right: dims.map(([k, l]) => html`<button class="chip${dim === k ? ' on' : ''}" data-aby="${k}">${l}</button>`) });
+    dims.find(([k]) => k === dim)[1]}</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Median per session</th><th class="num">Active time</th><th class="num">Per active hour</th></tr></thead><tbody>${by.map((r) => html`<tr><td>${label(r.key)}</td><td class="num">${r.n}</td><td class="num">${tok(r.tokens_new)}</td><td class="num">${tok(r.median)}</td><td class="num">${dur(r.active_min)}</td><td class="num">${tok(r.per_hour)}</td></tr>`)}</tbody></table></div>${dim === 'model' ? html`<p class="say muted note">Each message counts under its own model, so a session using two models is a row in each. Tokens of different models do not cost the same: compare within a model. A session's time is not split by model.</p>` : ''}`, { flush: true, right: dims.map(([k, l]) => html`<button class="chip${dim === k ? ' on' : ''}" data-aby="${k}">${l}</button>`) });
   const heat = html`<div class="tech">${card('Friction over time', frictionHeat(a, project), { hint: 'sessions with each flag, by day started' })}</div>`;
-  return html`${head}${kpis}${daily}${whyCard}${heat}${byCard}`;
+  return html`${head}${hoursCard(hours, project, order)}${kpis}${daily}${whyCard}${heat}${byCard}`;
 }
 
 /** Projects tab (CKP-ANA-12): each project's progress, consumption, rework and efficiency, with its change against the

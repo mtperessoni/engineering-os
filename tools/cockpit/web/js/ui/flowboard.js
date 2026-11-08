@@ -1,0 +1,123 @@
+// The flow board of Work and of a project's page (plan 032): each project's source of truth says what its tasks are, its
+// work says what happened, and the column says where each one is in the order of the work. The rules are shared/stages.mjs
+// flowColumn and shared/tasks.mjs; the state chip of each card is still plan 028's.
+import { plural } from '../../../shared/format.mjs';
+import { FLOW_COLUMNS, flowColumn } from '../../../shared/stages.mjs';
+import { flowItems, mismatchOf, statusWord, tasksOf } from '../../../shared/tasks.mjs';
+import { ms } from '../../../shared/time.mjs';
+import { FLOW_WORDS, SOURCE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
+import { trackerState } from '../api.js';
+import { ago } from '../clock.js';
+import { projName, rowRepos } from '../derive.js';
+import { html } from '../html.js';
+import { S, shown } from '../state.js';
+import { href, link, pageOf, reveal } from './parts.js';
+import { postJson } from './reply.js';
+import { safeUrl } from './stage.js';
+import { resolvedFold, taskBoard, taskCard } from './taskboard.js';
+import { rowResolved, wantedRows } from './tasklist.js';
+
+const NEEDS_YOU = new Set(['problem', 'asks', 'review']);
+const NO_SOURCE = 'No source of truth bound: this board shows only what sessions worked on.';
+const READING_MS = 8000;
+
+/** Where a project's tasks come from, how fresh, or what is missing. */
+function sourceText(p) {
+  const word = SOURCE_WORDS[p.source] ?? p.source;
+  const fresh = p.synced ? ` · updated ${ago(p.synced)}` : '';
+  if (p.state === 'ok') return `${word} · ${plural(p.tasks.length, 'task')}${fresh}`;
+  if (p.state === 'not_connected') return `${word} · ${String(p.error ?? 'not connected')}`;
+  return `${word} · out of date${fresh}: ${String(p.error ?? 'the last read failed')}`;
+}
+
+function sourceLine(joined, { project, withProject }) {
+  const bound = joined.filter((p) => p.source);
+  if (!bound.length) return project ? html`<div class="fsource">${NO_SOURCE}</div>` : '';
+  const trackers = bound.some((p) => p.source !== 'plans');
+  const reading = trackers && (S.trackerReading || trackerState.held()?.running);
+  return html`<div class="fsource">${bound.map((p) => html`<span class="fsource-i ${p.state}">${withProject ? html`<b>${projName(p.project)}</b> ` : ''}${sourceText(p)}</span>`)}${
+    trackers ? html`<button class="chip" data-tracker-refresh${reading ? html` disabled` : ''} title="Reads the tasks from the tracker again">${reading ? 'Reading…' : 'Refresh'}</button>` : ''}</div>`;
+}
+
+/** The Refresh button: the list arrives with the next snapshot, so the button only says it is on its way. */
+export async function trackerRefresh({ post = postJson, redraw = () => {} } = {}) {
+  S.trackerReading = true;
+  redraw();
+  try { await post('/api/tracker/refresh', {}); } catch { /* the source line keeps saying what the file says */ }
+  const done = setTimeout(() => { S.trackerReading = false; redraw(); }, READING_MS);
+  done.unref?.(); // in a test's Node process; a browser's timer is a number
+}
+
+/** A task nobody started: what its source says of it, and nothing of work that does not exist. */
+function pendingCard(i, { withProject }) {
+  const t = i.task;
+  const url = safeUrl(t.url);
+  const facts = [t.priority, t.type, t.due ? `due ${t.due}` : '', t.version].filter(Boolean);
+  return html`<article class="wcard fpending">
+    <div class="wcard-head"><span class="count mono">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}</div>
+    <div class="t">${link(href.ticket(i.project, t.id), t.title ?? t.id)}</div>
+    ${facts.length ? html`<div class="f">${facts.map((x) => html`<span>${x}</span>`)}</div>` : ''}
+    ${i.link === 'probable' ? html`<div class="s">A session only mentioned it.</div>` : ''}
+    <div class="f"><span class="frepos">no repository yet</span>${url ? html`<a class="push-right" href="${url}" target="_blank" rel="noopener noreferrer">Open in ${SOURCE_WORDS[i.source] ?? i.source}</a>` : ''}</div>
+  </article>`;
+}
+
+function itemCard(i, opts) {
+  if (!i.row || (i.column === 'pending' && i.task)) return pendingCard(i, opts); // its source's facts: no work to tell
+  return taskCard(i.row, { withProject: opts.withProject, flow: {
+    status: statusWord(i.source, i.task?.status ?? i.row.tracker_status), statusFull: i.task?.status ?? i.row.tracker_status, source: i.source, mismatch: mismatchOf(i), outside: i.outside, repos: rowRepos(i.row), probable: i.probable, title: i.task?.title,
+  } });
+}
+
+/** What needs the owner first, then by when it entered this stage: a card moves when the work moves, not while it is read. */
+const since = (i) => ms(i.row?.stage?.since) || ms(i.row?.last) || 0;
+const inFlowOrder = (a, b) => (NEEDS_YOU.has(b.row?.work_state) - NEEDS_YOU.has(a.row?.work_state))
+  || since(b) - since(a)
+  || (a.source === 'plans' && b.source === 'plans' ? String(b.task?.id).localeCompare(String(a.task?.id), undefined, { numeric: true }) : 0);
+
+/** What Pending says of a source it cannot list: never an empty column that reads as nothing to do. */
+function unread(joined, { project, withProject }) {
+  const lines = joined.filter((p) => p.state === 'not_connected' || p.state === 'failed').map((p) => html`<div class="fghost">${withProject ? html`<b>${projName(p.project)}</b> ` : ''}${sourceText(p)}.${p.tasks.length ? '' : ' Tasks nobody started cannot show until it is read.'}</div>`);
+  if (project && !joined.some((p) => p.source)) lines.push(html`<div class="fghost">${NO_SOURCE}</div>`);
+  return lines;
+}
+
+function column(key, n, items, sub, body = '', after = '', opts = {}) {
+  const [title] = FLOW_WORDS[key];
+  const p = pageOf(`flow-${key}`, items, 8);
+  return html`<div class="fcol"><div class="fcol-head"><span class="fcol-n ${key}" aria-hidden="true">${n}</span><div><div class="fcol-t">${title} <span class="count">${items.length}</span></div><div class="fcol-s">${sub}</div></div></div>${
+    body}${p.items.map((i) => itemCard(i, opts))}${p.pager}${after}</div>`;
+}
+
+export function flowBoard(rows, { withProject = false, project = null } = {}) {
+  const scope = new Set(rows);
+  const all = S.snap.subjects.filter((r) => !r.alias_of);
+  const joined = tasksOf(S.snap).filter((p) => !project || p.project === project);
+  // "Recent only" and History fold quiet work, never what its source still lists as open: that stays however old its work is.
+  const open = new Set(joined.flatMap((p) => p.tasks.filter((t) => t.category !== 'done').flatMap((t) => t.rows)));
+  const wanted = [...new Set([...wantedRows(all), ...wantedRows(all, { withOlder: true }).filter((r) => open.has(r))])];
+  const q = S.q.toLowerCase();
+  // "Recent only" speaks of work: a task nobody started is the queue, and stays.
+  const keepTask = (t) => (!S.repo || S.repo === 'all') && (!q || `${t.id} ${t.title ?? ''}`.toLowerCase().includes(q));
+  const items = flowItems(joined, wanted.filter((r) => !rowResolved(r)), { inScope: (r) => scope.has(r), keepTask }).sort(inFlowOrder);
+  const opts = { withProject, project };
+  const of = (key) => items.filter((i) => i.column === key);
+  const silent = (i) => i.source === 'plans' && i.task && !i.task.status && !i.row;
+  const nostatus = of('pending').filter(silent);
+  const fold = nostatus.length ? html`<div class="ffold">${reveal('flow-nostatus', `${plural(nostatus.length, 'plan')} with no status line`)}${shown('flow-nostatus') ? nostatus.map((i) => pendingCard(i, opts)) : ''}</div>` : '';
+  const older = rows.filter((r) => !wanted.includes(r) && flowColumn({ stage: r.stage, outcome: r.outcome }).column === 'done').length;
+  const words = {
+    pending: FLOW_WORDS.pending[1],
+    doing: `${FLOW_WORDS.doing[1]}${of('doing').some((i) => i.row?.work_state === 'unconcluded') ? ` · ${of('doing').filter((i) => i.row?.work_state === 'unconcluded').length} with ${WORK_STATE_WORDS.unconcluded[2]}` : ''}`,
+    review: FLOW_WORDS.review[1],
+    done: `${FLOW_WORDS.done[1]}${older ? ` · ${older} older under History` : ''}`,
+  };
+  const cols = FLOW_COLUMNS.map((key, n) => (key === 'pending'
+    ? column(key, n + 1, of(key).filter((i) => !silent(i)), words[key], unread(joined, opts), fold, opts)
+    : column(key, n + 1, of(key), words[key], '', '', opts)));
+  const resolved = wanted.filter((r) => scope.has(r) && rowResolved(r));
+  return html`${sourceLine(joined, opts)}<div class="fboard">${cols}</div>${resolvedFold(resolved, { withProject })}`;
+}
+
+/** The board the "Group by" control chose. */
+export const board = (rows, opts = {}) => (S.group === 'flow' ? flowBoard(rows, opts) : taskBoard(rows, opts));

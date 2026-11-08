@@ -20,6 +20,19 @@ function ses(o = {}) {
   };
 }
 
+test('a session across midnight shows on each day it spent, by its messages', T, () => {
+  const s = snap();
+  const a = s.sessions.find((x) => x.id === 's2');
+  const today = new Date(NOW).toLocaleDateString('sv');
+  const yesterday = new Date(NOW - 86400000).toLocaleDateString('sv');
+  a.usage_by_day = [{ day: yesterday, model: 'm', new: 6000, reread: 0 }, { day: today, model: 'm', new: 4000, reread: 0 }, { day: today, model: 'n', new: 10, reread: 0 }];
+  const c = taskCost(s, 'a', 'ABC-1', { now: NOW });
+  const on = (d) => c.daily.find((x) => x.day === d)?.sessions.find((x) => x.id === 's2');
+  assert.equal(on(yesterday).tokens_new, 6000);
+  assert.equal(on(today).tokens_new, 4010);
+  assert.equal(on(yesterday).active_min + on(today).active_min, 30, 'its time counts once');
+});
+
 function snap() {
   const sessions = [
     ses({ id: 's1', started: iso(3 * 24 * 60), last: iso(3 * 24 * 60 - 40), checks: [{ exit: 0 }, { exit: 1 }, { exit: 1 }], commits: [{ sha: 'aaa1111', branch: 'fix/x', ts: iso(3 * 24 * 60 - 41) }],

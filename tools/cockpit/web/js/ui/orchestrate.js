@@ -171,9 +171,13 @@ function gateLine(item, { compact = false } = {}) {
   </div>`;
 }
 
+/** What the Working section says when it is empty. */
+export const noWork = () => (S.recent ? 'No session moved recently.' : 'No session is working right now.');
+
 /** Now as the inbox (plan 023 slice 3): To answer, To review and Working, each from shared/inbox.mjs, so every open
- *  session sits in one section and the sections are the counts. To review can be marked seen at once. */
-export function inboxBoard(box, { compact = false } = {}) {
+ *  session sits in one section and the sections are the counts. To review can be marked seen at once. `working: false`:
+ *  the page draws that section itself, as cards (plan 033). */
+export function inboxBoard(box, { compact = false, working = true } = {}) {
   const line = (i) => (i.kind === 'gate' ? gateLine(i, { compact }) : sessionLine(i, { compact, primary: true }));
   const folded = (i) => sessionLine(i, { compact, primary: true, fold: true });
   const keys = box.review.map((i) => i.key).join(' ');
@@ -184,7 +188,7 @@ export function inboxBoard(box, { compact = false } = {}) {
   return html`${section('answer', 'To answer', 'longest wait first', box.answer, 'Nothing waits for your answer.')}
     ${section('review', 'To review', 'finished turns: check the result, then mark seen', box.review, 'Nothing to review.',
     box.review.length ? html`<button class="btn ghost" data-seen-all="${keys}" title="Each leaves the count until its state changes">Mark all as seen</button>` : '', folded)}
-    ${section('working', 'Working', 'latest activity first', box.working, S.recent ? 'No session moved recently.' : 'No session is working right now.')}
+    ${working ? section('working', 'Working', 'in the order they started', box.working, noWork()) : ''}
     ${fold('iseen', box.seen, 'marked seen', line)}${fold('iasleep', box.asleep, 'quiet', line)}`;
 }
 

@@ -33,6 +33,17 @@ const snap = {
   ],
 };
 
+test('plan 033: activity never moves a list: Working keeps the order sessions started, and a tie has one order', T, () => {
+  const busy = (id, started, last) => ({ ...ses({ id, status: 'busy' }), started: iso(started), last: iso(last) });
+  const order = (a, b, c) => inboxOf({ subjects, runs: [], sessions: [busy('newer', 10, a), busy('older', 50, b), busy('middle', 30, c)] }, { now: NOW }).working.map((i) => i.id);
+  assert.deepEqual(order(1, 5, 9), ['older', 'middle', 'newer']);
+  assert.deepEqual(order(9, 1, 5), ['older', 'middle', 'newer'], 'the same when another session is the latest to move');
+  const asks = (id, o = {}) => ({ ...ses({ id, ask: ask('question', 'Sigo?') }), status_since: null, ...o });
+  const ties = (list) => inboxOf({ subjects, runs: [], sessions: list }, { now: NOW }).answer.map((i) => i.id);
+  assert.deepEqual(ties([asks('b'), asks('a')]), ['a', 'b']);
+  assert.deepEqual(ties([asks('a'), asks('b', { last: iso(0) })]), ['a', 'b'], 'with no wait to compare, by id');
+});
+
 test('inbox: Answer holds prompts, questions, decisions and a run at a gate no open session carries; longest wait first', T, () => {
   const box = inboxOf(snap, { now: NOW });
   assert.deepEqual(box.answer.map((i) => i.id), ['core/plan-013/r1', 'asks', 'gated', 'prompt'], 'by the time it has waited');

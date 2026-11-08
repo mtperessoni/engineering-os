@@ -3,6 +3,24 @@
 /* A row: a state mark of fixed width, the text, and the actions in a column that never moves. */
 .oline { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) 11.5rem; gap: var(--sp-1) var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-2);
   border-top: 1px solid var(--line); border-radius: var(--r-sm); }
+/* Problems and improvements (plan 033): a number, what it is, what to do. The edge says how bad; the words say it too. */
+.probs { display: flex; flex-direction: column; }
+.prob { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-3) var(--sp-4); border-left: 3px solid var(--line); border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.prob:first-child { border-top: 0; }
+.prob:hover { background: var(--surface-2); }
+.prob.critical { border-left-color: var(--critical); }
+.prob.high { border-left-color: var(--serious); }
+.prob.medium { border-left-color: var(--warning); }
+.prob.low { border-left-color: var(--s3); }
+.prob-n { font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: 1.1; min-width: 2rem; text-align: right; }
+.prob-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.prob-what { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.prob-do, .prob-tok { font-size: var(--fs-sm); color: var(--ink-2); }
+
+/* A working session's card (plan 033): a line for the keys, a card to the eye. */
+.oline.otile { display: block; padding: 0; border: 0; background: none; border-radius: var(--r-md); min-width: 0; }
+.oline.otile > .tile { height: 100%; }
+.iworking { margin-bottom: var(--sp-5); }
 .oline-act { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 .oline-act > .btn { width: 100%; }
 .oline > .oline-reply { grid-column: 2 / -1; }

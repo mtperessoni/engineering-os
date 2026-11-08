@@ -391,6 +391,11 @@ test('closing (plan 018): a live session is closed by its own latest note, ok, f
   assert.equal(closingOf(s({ live: false }), [note(10, 'ok')]), null, 'an ended session is ended, not closed');
 });
 
+test('plan 030: the facts say the last check and the overall count, without calling a mostly red session green', T, () => {
+  const out = sessionStory(ses({ checks: [{ exit: 1 }, { exit: 1 }, { exit: 0 }] }), {});
+  assert.match(out.body, /Last check green, 1 of 3 green overall/);
+});
+
 test('story: the note title and did win; else the first commit subject; else a phrase of its milestones; the title last', T, () => {
   const ms = (keys) => keys.map((key) => ({ key }));
   const a = sessionStory(ses({ title: 'Engineering OS slice' }), { note: { title: 'Locale fix', did: 'Fixed the date format' }, milestones: ms(['implemented']) });

@@ -2,6 +2,7 @@
 import { dur, pct, tok } from '../../../shared/format.mjs';
 import { dayOf, lastDays } from '../../../shared/time.mjs';
 import { KIND } from '../../../shared/vocab.mjs';
+import { analytics } from '../api.js';
 import { TOKEN_KINDS, hbars, stackedBars } from '../charts/bars.js';
 import { projName, sesName, subjectTitle } from '../derive.js';
 import { html } from '../html.js';
@@ -9,10 +10,12 @@ import { S } from '../state.js';
 import { card, empty, href, kpi, link } from '../ui/parts.js';
 import { insightsTabs } from './analytics.js';
 
-export function viewTokens() {
+export async function viewTokens() {
   const s = S.snap;
   const days = lastDays(S.range);
-  const ses = s.sessions.filter((x) => days.includes(dayOf(x.started)));
+  // The same sessions as the other Insights tabs: no eval, none without work.
+  const ses = s.sessions.filter((x) => days.includes(dayOf(x.started)) && !x.eval && (x.turns || x.tokens_total));
+  const a = await analytics(S.range);
   const withSplit = ses.filter((x) => x.tokens_by);
   const fresh = withSplit.reduce((n, x) => n + x.tokens_new, 0);
   const reads = withSplit.reduce((n, x) => n + x.tokens_by.cache_read, 0);
@@ -24,9 +27,10 @@ export function viewTokens() {
   const order = [...new Set(s.sessions.map((x) => x.project))].sort();
   const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)'];
   const keyOf = (p) => (order.indexOf(p) < 6 ? p : 'other');
+  // Each message on the day it ran, as the server counts it: the page's sessions do not carry their messages.
+  const rows = a.daily.map((d) => { const values = {}; for (const [p, n] of Object.entries(d.by_project ?? {})) values[keyOf(p)] = (values[keyOf(p)] ?? 0) + n; return { label: d.day.slice(5), values }; });
   const series = [...order.slice(0, 6).map((p, i) => ({ key: p, name: projName(p), color: COLORS[i] })), ...(order.length > 6 ? [{ key: 'other',
-    name: 'Other', color: 'var(--muted)' }] : [])].filter((sr) => withSplit.some((x) => keyOf(x.project) === sr.key));
-  const rows = days.map((d) => { const values = {}; for (const x of withSplit.filter((y) => dayOf(y.started) === d)) values[keyOf(x.project)] = (values[keyOf(x.project)] ?? 0) + x.tokens_new; return { label: d.slice(5), values }; });
+    name: 'Other', color: 'var(--muted)' }] : [])].filter((sr) => rows.some((r) => r.values[sr.key]));
   const top = withSplit.slice().sort((a, b) => b.tokens_new - a.tokens_new).slice(0, 10).map((x) => { const row = s.subjects.find((r) => r.project === x.project && r.subject === x.subject); return { label: `${subjectTitle(row ?? x)} · ${sesName(x)}`, value: x.tokens_new, href: href.session(x.id), tip: projName(x.project) }; });
   const byProject = (() => { const m = new Map(); for (const x of withSplit) m.set(projName(x.project),
     (m.get(projName(x.project)) ?? 0) + x.tokens_new); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value })); })();
@@ -38,12 +42,12 @@ export function viewTokens() {
     ${insightsTabs('tokens')}
     <div class="grid g-kpi">${kpi('New work', tok(fresh), `${tok(out)} of it written by the model`)}${kpi('Context re-read', tok(reads), `${pct(reads,
       fresh + reads)} % of all tokens`)}${kpi('By subagents', `${pct(agentsT, total)} %`, `${tok(agentsT)} of ${tok(total)} recorded`)}${
-        kpi('New work per active hour', tok(active ? (fresh * 60) / active : 0), `${dur(active)} of agent time`)}</div>
+        kpi('New work per active hour', tok(active ? (fresh * 60) / active : 0), `${dur(active)} of session time, parallel ones each counting`)}</div>
     ${card('What each kind of token means', html`<div class="tokgrid mt-0">${TOKEN_KINDS.map(([, l,
       c, help]) => html`<div><div class="tk-h"><i style="background:${c}"></i><b>${l}</b></div><div class="tk-d">${help}</div></div>`)}</div><p class="say muted m-0 mt-12">New work = output + context written to cache + new input. The numbers are the API's own usage, counted once per message.</p>`)}
     ${withSplit.length < ses.length ? html`<div class="notice">${
       ses.length - withSplit.length} of ${ses.length} sessions in this range have no split (their transcript is gone and the digest predates gap G1); they count only in "recorded".</div>` : ''}
-    ${card('New work per day, by project', stackedBars(rows, series))}
+    ${card('New work per day, by project', stackedBars(rows, series), { hint: `each message on the day it ran${a.earlier_new ? `, ${tok(a.earlier_new)} of it from sessions started before the range` : ''}` })}
     <div class="grid g-2">${card('Biggest sessions by new work', hbars(top), { flush: true })}<div class="grid">${card('By project', hbars(byProject),
       { flush: true })}${card('By kind of work', hbars(byKind), { flush: true })}</div></div>
     ${card('Biggest subagents', agents.length

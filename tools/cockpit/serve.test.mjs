@@ -38,6 +38,26 @@ function get(p, { host = `127.0.0.1:${port}`, method = 'GET', firstChunk = false
   });
 }
 
+test('GET /api/playbooks names each playbook with a run and answers without a transcript', T, async () => {
+  const r = await get('/api/playbooks');
+  assert.equal(r.status, 200);
+  const data = JSON.parse(r.body);
+  const bug = data.playbooks.find((p) => p.name === 'bug-resolution');
+  assert.equal(bug.runs_count, 1);
+  assert.equal(bug.new, 0);
+  assert.equal(data.coverage.runs, 1);
+  assert.equal(bug.runs[0].disk_bytes > 0, true, 'its files, sized on disk');
+  assert.doesNotMatch(r.body, /"dir"/, 'never the folder on disk');
+});
+
+test('GET /api/hours answers twenty-four hours for today and yesterday, read or not', T, async () => {
+  const r = await get('/api/hours');
+  assert.equal(r.status, 200);
+  const data = JSON.parse(r.body);
+  assert.equal(data.today.hours.length, 24);
+  assert.equal(data.yesterday.hours.length, 24);
+});
+
 test('session audit and task tokens: from the transcript on request; a session without one says so', T, async () => {
   assert.equal((await get('/api/audit?id=aaaaaaaa-1')).status, 404, 'no transcript yet');
   assert.match((await get('/api/audit?id=aaaaaaaa-1')).body, /transcript/);
@@ -107,6 +127,7 @@ test('snapshot is the light view: no check commands', T, async () => {
   const s = JSON.parse(r.body);
   assert.equal(s.sessions.length, 1);
   assert.equal(s.sessions[0].checks_red, 1);
+  assert.ok(!('usage_by_day' in s.sessions[0]), 'the day and model split stays on the server: /api/analytics serves it');
   assert.ok(!r.body.includes('SECRET-CMD'));
   assert.match(s.version, /^[0-9a-f]{12}$/);
   const d = JSON.parse((await get('/api/session?id=aaaaaaaa-1')).body);

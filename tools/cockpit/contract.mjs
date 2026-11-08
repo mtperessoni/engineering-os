@@ -13,6 +13,7 @@
  * @property {string} generated
  * @property {typeof import('./model.mjs').LIMITS & {horizonDays: number}} limits thresholds of the alerts and states; horizonDays from progress.mjs PROGRESS
  * @property {Project[]} projects
+ * @property {TaskSource[]} sources each registered project's source of truth for its tasks (plan 032)
  * @property {Subject[]} subjects newest activity first
  * @property {Session[]} sessions newest first
  * @property {Run[]} runs
@@ -32,6 +33,7 @@
  * @property {string|null} error set when the latest rebuild failed: this is the last good snapshot, stale
  * @property {Snapshot['limits']} limits
  * @property {Project[]} projects
+ * @property {TaskSource[]} sources
  * @property {Subject[]} subjects
  * @property {LiteSession[]} sessions
  * @property {LiteRun[]} runs
@@ -41,6 +43,17 @@
  * @property {Kpis} kpis
  * @property {TokensDay[]} tokensByDay
  * @property {Snapshot['skipped']} skipped
+ */
+
+/**
+ * A project's source of truth for what its tasks are (sources/vault.mjs taskSource); shared/tasks.mjs joins the work onto it.
+ * @typedef {object} TaskSource
+ * @property {string} project
+ * @property {'plans'|'jira'|'clickup'|null} source `bindings.tasks`, else `bindings.tracker.kind`; null when none is bound
+ * @property {'ok'|'not_connected'|'failed'|'none'} state failed keeps the last good list
+ * @property {string|null} synced when a tracker's list was read; null for plans, read live
+ * @property {string|null} error why it is not ok
+ * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'}[]} tasks a plan adds `path`; a tracker's task adds priority, type, due, version, parent, updated and url
  */
 
 /**
@@ -202,6 +215,7 @@
  * @property {number} tokens_total
  * @property {TokenSplit|null} tokens_by main session and subagents summed
  * @property {number|null} tokens_new input + output + cache write; null without a split
+ * @property {{day: string|null, model: string|null, new: number, reread: number}[]} usage_by_day its messages' tokens by local day and model, subagents included; empty once the transcript is gone. Server side only: not in the page snapshot
  * @property {{buckets: number[], now: {tool: string, since: string}|null}|null} activity open sessions: new-work tokens per 5 minutes over the last hour (12 buckets) and the tool running now
  * @property {string|null} title the harness's own session title (ai-title)
  * @property {string[]} run_refs `<subject>/<run folder>` its tool calls wrote into
@@ -249,8 +263,8 @@
  */
 
 /**
- * A Session in the page snapshot: without checks, tool_errors and skills, with the check counts.
- * @typedef {Omit<Session, 'checks'|'tool_errors'|'skills'> & {checks_red: number, checks_total: number}} LiteSession
+ * A Session in the page snapshot: without checks, tool_errors, skills and usage_by_day, with the check counts.
+ * @typedef {Omit<Session, 'checks'|'tool_errors'|'skills'|'usage_by_day'> & {checks_red: number, checks_total: number}} LiteSession
  */
 
 /** @typedef {{in: number, out: number, cache_read: number, cache_write: number, source: string}} TokenSplit */
@@ -274,6 +288,7 @@
  * @property {string|null} ended
  * @property {number|null} active_min
  * @property {number|null} tokens
+ * @property {number|null} tool_calls
  * @property {number|null} peak_context
  */
 
@@ -329,6 +344,8 @@
  * @property {Waiting|null} waiting
  * @property {boolean} [state_behind] plan 024: the ledger shows a gate waiting while state.yaml says otherwise (its state file lags)
  * @property {string[]} [session_ids] sessions stamped on its ledger lines
+ * @property {{outcome: string, findings: string|null, not_done: string[], next: string[]}|null} [said] what its report says, in its words, once closed (plan 032)
+ * @property {{id: string, kind: string, expected: string, status: 'confirmed'|'probable'|'not_run'|'unmet'|'other', note: string}[]|null} [criteria] its acceptance matrix, one row per criterion; [] when it has a matrix in a shape that cannot be counted (plan 032)
  * @property {string|null} verdict the verdict its report.md states, once closed
  * @property {{line: string, outcome: string, matrix: string|null, not_done: string[], next: string[], findings: {id: string, severity: string, title: string, file: string}[]}|null} why why it failed or stopped: from report.md and evidence/F*.md (sources/runs.mjs reportOf); null when it ended clean or has no report
  */

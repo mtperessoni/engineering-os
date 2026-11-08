@@ -50,6 +50,36 @@ export async function cronJobs() {
   return value;
 }
 
+/** An answer read from the transcripts, slow the first time: the last one at once and a new one read behind it after 30 s,
+ *  so a live update never holds the page; { error } when the server could not answer, asked again on the next draw.
+ *  `.held()`: what is held now, or null, asking for it behind: for a page that must not wait for it. */
+function keptRead(url) {
+  let read = { at: 0, value: null };
+  let reading = null;
+  const get = async () => {
+    if (read.value && Date.now() - read.at < 30000) return read.value;
+    reading ??= (async () => {
+      let value;
+      try {
+        const r = await fetch(url, { cache: 'no-store' });
+        const v = await r.json().catch(() => ({ error: httpError(r.status) }));
+        value = r.ok ? v : { error: v.error ?? httpError(r.status) };
+      } catch (e) { value = { error: e.message }; }
+      if (!value.error) read = { at: Date.now(), value };
+      return value;
+    })().finally(() => { reading = null; });
+    return read.value ?? reading;
+  };
+  get.held = () => { get(); return read.value; };
+  return get;
+}
+/** What each playbook cost (tools/cockpit/playbooks.mjs). */
+export const playbookUsage = keptRead('/api/playbooks');
+/** New tokens hour by hour (tools/cockpit/hours.mjs). */
+export const tokenHours = keptRead('/api/hours');
+/** Whether a tracker's reader is running; reading it lets the server start one when a list is old (plan 032). */
+export const trackerState = keptRead('/api/tracker');
+
 /** What of engineering-os the work used over a range (plan 010 slice 9); cached per snapshot version and range. */
 export async function eosUsage(days) {
   const key = `${S.version}:${days}`;

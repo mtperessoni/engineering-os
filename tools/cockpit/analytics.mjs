@@ -47,7 +47,14 @@ export function stats(values) {
 
 const redChecks = (s) => s.checks.filter((c) => c.exit != null && Number(c.exit) !== 0).length;
 const toolErrors = (s) => Object.values(s.tool_errors ?? {}).reduce((n, x) => n + (Number(x) || 0), 0);
-const errorShare = (s) => (s.tool_calls ? toolErrors(s) / s.tool_calls : 0);
+// The run log's tool errors include the subagents': so do these calls, or a share could pass 100 %.
+const allCalls = (s) => s.tool_calls + sum(s.agents ?? [], (a) => a.tool_calls);
+const errorShare = (s) => (allCalls(s) ? toolErrors(s) / allCalls(s) : 0);
+/** A session with no work: a tab opened and nothing asked. It is said apart and weighs on no rate. */
+const noWork = (s) => !s.turns && !s.tokens_total;
+/** A session's tokens by local day and model, from its messages; once its transcript is gone, all on the day it started
+ *  and under its first model (`model: null`). */
+const usageRows = (s) => (s.usage_by_day?.length ? s.usage_by_day : s.tokens_by ? [{ day: null, model: null, new: s.tokens_new, reread: s.tokens_by.cache_read }] : []);
 const hasFriction = (s) => (toolErrors(s) >= ANALYTICS.frictionErrorsMin && errorShare(s) >= ANALYTICS.frictionErrorShare) || s.denials >= ANALYTICS.frictionDenials || s.interrupts >= ANALYTICS.frictionInterrupts;
 
 /** Why a session cost what it did: the reasons its own record supports, each with its evidence. Empty for a plain one. */
@@ -62,7 +69,7 @@ export function sessionDrivers(s) {
   if (s.turns >= ANALYTICS.longTurns) add('long', 'Long conversation', `${s.turns} turns; each one re-reads the whole context`);
   if (redChecks(s) >= ANALYTICS.reworkRed) add('rework', 'Rework', `${redChecks(s)} red checks of ${s.checks.filter((c) => c.exit != null).length} before going green`);
   const plural = (n, l) => `${n} ${l}${n === 1 ? '' : 's'}`;
-  if (hasFriction(s)) add('friction', 'Friction', [toolErrors(s) ? `${plural(toolErrors(s), 'tool error')} in ${s.tool_calls} calls (${pct(toolErrors(s), s.tool_calls)} %)` : null, s.interrupts ? plural(s.interrupts, 'interrupt') : null, s.denials ? plural(s.denials, 'denied permission') : null].filter(Boolean).join(', '));
+  if (hasFriction(s)) add('friction', 'Friction', [toolErrors(s) ? `${plural(toolErrors(s), 'tool error')} in ${allCalls(s)} calls (${pct(toolErrors(s), allCalls(s))} %)` : null, s.interrupts ? plural(s.interrupts, 'interrupt') : null, s.denials ? plural(s.denials, 'denied permission') : null].filter(Boolean).join(', '));
   if (s.owner_turns >= ANALYTICS.chattyOwnerTurns) add('chatty', 'Many back-and-forths', `${s.owner_turns} of your messages`);
   if (!s.live && (s.tokens_new ?? 0) >= ANALYTICS.noResultTokens && !s.commits.length && !s.edits && !s.runs.length) add('no_result', 'No visible result', `${k(s.tokens_new)} new tokens with no commit, no file edit and no run`);
   return out;
@@ -133,6 +140,27 @@ function breakdown(rows, keyOf) {
   }).sort((a, b) => b.tokens_new - a.tokens_new);
 }
 
+/** The Compare table by model: each session's tokens under the model of each message, so a session on two models (its
+ *  subagents on another, say) is a row in each. Its time cannot be split by model, so that column stays empty. */
+function byModel(rows, sessionOf) {
+  const m = new Map();
+  for (const r of rows) {
+    const per = new Map();
+    for (const u of usageRows(sessionOf.get(r.id))) {
+      const key = u.model ?? r.model;
+      const x = per.get(key) ?? per.set(key, { new: 0, reread: 0 }).get(key);
+      x.new += u.new; x.reread += u.reread;
+    }
+    // No split at all: what was recorded still shows, under its first model.
+    if (!per.size) per.set(r.model, { new: 0, reread: r.tokens_total, unsplit: true });
+    for (const [key, x] of per) (m.get(key) ?? m.set(key, []).get(key)).push({ ...x, counts: r.split && !r.live });
+  }
+  return [...m].map(([key, xs]) => ({
+    key, n: xs.length, tokens_new: sum(xs, (x) => x.new), tokens_total: sum(xs, (x) => x.new + x.reread),
+    median: stats(xs.filter((x) => x.counts).map((x) => x.new)).median, active_min: null, per_hour: null,
+  })).sort((a, b) => b.tokens_new - a.tokens_new);
+}
+
 /** The numbers of one period: totals over every session, statistics over the finished ones with a token split. */
 function periodKpis(rows, tasks) {
   const done = rows.filter((r) => !r.live && r.split);
@@ -172,7 +200,9 @@ function periodKpis(rows, tasks) {
 
 /**
  * Analytics over the last `days` calendar days (today included) against the period before. Sessions: every non-eval
- * session started in the range; statistics leave out live sessions and those without a token split. Tasks: every
+ * session with work, started in the range; statistics leave out live sessions and those without a token split. The day
+ * series alone follows each message, so it also holds what sessions started earlier spent in the range (`earlier_new`).
+ * Tasks: every
  * subject that is not an ad hoc day, with any session in the range, counted over its whole life (owner decision 5).
  * With `project`, everything is of that project only, its medians and outliers included (CKP-ANA-12).
  */
@@ -189,9 +219,9 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
   const end = now + 1;
 
   const all = snap.sessions.filter((s) => inRange(s, from, end));
-  const real = all.filter((s) => !s.eval);
+  const real = all.filter((s) => !s.eval && !noWork(s));
   const rows = real.map((s) => sessionRow(s, groupOf));
-  const prevRows = snap.sessions.filter((s) => !s.eval && inRange(s, prevFrom, from)).map((s) => sessionRow(s, groupOf));
+  const prevRows = snap.sessions.filter((s) => !s.eval && !noWork(s) && inRange(s, prevFrom, from)).map((s) => sessionRow(s, groupOf));
   const sessionGroups = compare(rows.filter((r) => !r.live), (r) => r.tokens_new);
   rows.sort((a, b) => (b.tokens_new ?? -1) - (a.tokens_new ?? -1) || b.tokens_total - a.tokens_total);
 
@@ -250,13 +280,26 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
   tasks.sort((a, b) => (b.tokens_new ?? -1) - (a.tokens_new ?? -1) || b.tokens_total - a.tokens_total);
   for (const t of [...tasks, ...prevTasks]) delete t._starts;
 
+  // Tokens go to the day each message ran; sessions and time stay with the day each session started.
+  const spent = new Map();
+  const firstDay = dayOf(from);
+  let earlierNew = 0;
+  for (const s of snap.sessions) {
+    if (s.eval || noWork(s)) continue;
+    for (const u of usageRows(s)) {
+      const d = u.day ?? dayOf(s.started);
+      if (d < firstDay) continue;
+      const row = spent.get(d) ?? spent.set(d, { new: 0, reread: 0, by_project: {} }).get(d);
+      row.new += u.new; row.reread += u.reread;
+      row.by_project[s.project] = (row.by_project[s.project] ?? 0) + u.new;
+      if (ms(s.started) < from) earlierNew += u.new;
+    }
+  }
   const daily = Array.from({ length: days }, (_, i) => {
     const d = dayOf(from + i * DAY + DAY / 2);
     const xs = rows.filter((r) => dayOf(r.started) === d);
-    const split = xs.filter((r) => r.split);
-    const byProject = {};
-    for (const r of split) byProject[r.project] = (byProject[r.project] ?? 0) + (r.tokens_new ?? 0);
-    return { day: d, sessions: xs.length, tokens_new: sum(split, (r) => r.tokens_new), reread: sum(split, (r) => r.reread), active_min: sum(xs, (r) => r.active_min), by_project: byProject };
+    const row = spent.get(d);
+    return { day: d, sessions: xs.length, tokens_new: row?.new ?? 0, reread: row?.reread ?? 0, active_min: sum(xs, (r) => r.active_min), by_project: row?.by_project ?? {} };
   });
   // Each project with a session or a task in the range (a live session started earlier keeps its task in the range):
   // the period's numbers and its own previous period (CKP-ANA-12).
@@ -267,11 +310,12 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
 
   return {
     project, days, from: new Date(from).toISOString(), generated: new Date(now).toISOString(), limits: ANALYTICS,
-    coverage: { sessions: all.length, eval: all.length - real.length, live: rows.filter((r) => r.live).length, no_split: rows.filter((r) => !r.split).length, adhoc: real.filter((s) => s.subject && subjectKind(s.subject) === 'adhoc').length, unfiled: real.filter((s) => !s.subject).length },
+    coverage: { sessions: all.length, eval: all.filter((s) => s.eval).length, empty: all.filter((s) => !s.eval && noWork(s)).length, live: rows.filter((r) => r.live).length, no_split: rows.filter((r) => !r.split).length, adhoc: real.filter((s) => s.subject && subjectKind(s.subject) === 'adhoc').length, unfiled: real.filter((s) => !s.subject).length },
     kpis: { current: periodKpis(rows, tasks), previous: periodKpis(prevRows, prevTasks) },
     groups: { sessions: sessionGroups, tasks: taskGroups },
-    by: { project: breakdown(rows, (r) => r.project), group: breakdown(rows, (r) => r.group), model: breakdown(rows, (r) => r.model) },
+    by: { project: breakdown(rows, (r) => r.project), group: breakdown(rows, (r) => r.group), model: byModel(rows, new Map(real.map((s) => [s.id, s]))) },
     daily,
+    earlier_new: earlierNew,
     projects,
     sessions: rows,
     tasks,

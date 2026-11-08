@@ -6,7 +6,7 @@ import { html } from '../html.js';
 import { S } from '../state.js';
 import { launchState, windowName } from '../ui/launch.js';
 import { card } from '../ui/parts.js';
-import { taskBoard } from '../ui/taskboard.js';
+import { board } from '../ui/flowboard.js';
 import { listControls, rowResolved, wantedRows } from '../ui/tasklist.js';
 
 /** The Start box (plan 029): the owner's text goes to a new chat tab with the router skill, and the owner presses Enter there. */
@@ -28,5 +28,5 @@ export async function viewWork({ read = launchOptions } = {}) {
   const rows = S.snap.subjects.filter((r) => !r.alias_of && (S.project === 'all' || r.project === S.project));
   const n = wantedRows(rows).filter((r) => SECTION_OF[r.work_state] === 'active' && !rowResolved(r)).length;
   return html`<div class="page-head"><div><h1>Work</h1><div class="sub">One card per ticket or plan, ${n} in progress. Open one to see its pull requests, activities and sessions.</div></div></div>
-    ${startBox(await read())}${listControls()}${taskBoard(rows, { withProject: true })}`;
+    ${startBox(await read())}${listControls()}${board(rows, { withProject: true, project: S.project === 'all' ? null : S.project })}`;
 }

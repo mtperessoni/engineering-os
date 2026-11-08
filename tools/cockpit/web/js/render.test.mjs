@@ -88,6 +88,16 @@ function check(where, out) {
   return text;
 }
 
+test('plan 032: a project is named by its repositories on every screen, never by its opaque id', T, async () => {
+  const named = { ...P, projects: P.projects.map((p) => ({ ...p, name: 'repo-name' })) };
+  Object.assign(S, { snap: named, version: P.version, details: true, show: new Set(), page: {}, ana: null });
+  assert.match(String(rail('#/').nav), /repo-name/);
+  assert.doesNotMatch(String(rail('#/').nav), /title="project id"/);
+  const page = check('#/p/a', await route('#/p/a'));
+  assert.match(page, /repo-name/);
+  assert.doesNotMatch(page, /title="project id"/);
+});
+
 test('every route renders, calm and detailed, and store text never becomes markup', T, async () => {
   let seen = 0;
   for (const details of [false, true]) {
@@ -130,7 +140,7 @@ test('where the tokens went: the session audit, the task card and the Engineerin
 
 test('the work list renders in both groupings', T, async () => {
   Object.assign(S, { snap: P, version: P.version, details: true, older: true, adhoc: true, page: {} });
-  for (const group of ['status', 'feature']) {
+  for (const group of ['flow', 'status', 'feature']) {
     S.group = group;
     check(`list by ${group}`, await route('#/work'));
   }
@@ -170,7 +180,7 @@ test('plan 023 slice 3: Now is the inbox: each open session in one section, the 
   Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
   const now = check('now inbox', await route('#/'));
   const part = (id, next) => now.slice(now.indexOf(`id="${id}"`), next ? now.indexOf(`id="${next}"`) : undefined);
-  const answer = part('answer', 'review'), review = part('review', 'working'), working = part('working');
+  const answer = part('answer', 'review'), review = part('review', 'look'), working = part('working', 'answer'); // plan 033: Working's cards lead
   assert.match(answer, /ANS-Q/); assert.match(answer, /ANS-P/); assert.doesNotMatch(answer, /REV-1|BUSY-1/);
   assert.match(review, /REV-1/); assert.match(review, /REV-2/); assert.doesNotMatch(review, /ANS-Q|BUSY-1/);
   assert.match(working, /BUSY-1/);
@@ -185,7 +195,7 @@ test('plan 023 slice 3: Now is the inbox: each open session in one section, the 
   assert.doesNotMatch(answer, /data-seen-mark/, 'no Seen on a line to answer');
   S.seenMarks = new Set([all.find((k) => k.startsWith('REV-1@'))]); S.show = new Set(['iseen']);
   const marked = check('now inbox, one seen', await route('#/'));
-  const rev = marked.slice(marked.indexOf('id="review"'), marked.indexOf('id="working"'));
+  const rev = marked.slice(marked.indexOf('id="review"'), marked.indexOf('data-show="iseen"'));
   assert.doesNotMatch(rev, /REV-1/);
   assert.match(marked, /1 session marked seen/);
   assert.match(marked, /data-seen-mark="REV-1@[^"]+"[^>]*>Unmark</);
@@ -300,12 +310,25 @@ test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, I
   assert.doesNotMatch(String(await route('#/insights')), /href="#\/analytics/, 'no link to an old route');
 });
 
+test('the ticket page has a switch for its order, and both orders hold the same blocks', T, async () => {
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null, ticketOrder: 'summary' });
+  const summary = check('summary first', await route('#/t/a/ABC-1'));
+  assert.match(summary, /data-ticket-order="story"/, 'the switch');
+  assert.ok(summary.indexOf('class="ans-grid"') < summary.indexOf('class="tk-grid"'), 'the answers lead');
+  S.ticketOrder = 'story';
+  const story = check('story first', await route('#/t/a/ABC-1'));
+  assert.ok(story.indexOf('class="tk-grid"') < story.indexOf('class="ans-grid"'), 'the move and the story lead');
+  const blocks = (out) => (out.match(/<(?:h2|section|aside|li)\b[^>]*>/g) ?? []).map((t) => t.replace(/[\d.]+/g, '#')).sort();
+  assert.deepEqual(blocks(story), blocks(summary), 'nothing is dropped, only moved');
+  S.ticketOrder = 'summary';
+});
+
 test('plan 023 slice 7: the ticket shows what it waits for right under its status, with the ask\'s choices; one progress view unless Details', T, async () => {
   Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null });
   const calm = check('ticket calm', await route('#/t/a/ABC-1'));
-  const wait = calm.indexOf('<h2>What it waits for from you</h2>');
-  assert.ok(wait > 0, 'the waiting card');
-  assert.ok(wait < calm.indexOf('<h2>What happened</h2>'), 'before the history');
+  const wait = calm.indexOf('data-move="gate"');
+  assert.ok(wait > 0, 'the waiting panel');
+  assert.ok(wait < calm.indexOf('<h2>The story</h2>'), 'before the history');
   assert.match(calm, /Go ahead with the fix\?/, 'the ask\'s question');
   assert.match(calm, /A\) the unsaved row stays ★/, 'its choices, the recommended one starred');
   assert.doesNotMatch(calm, /Stages over time/, 'the extra progress views wait for Details');
@@ -326,7 +349,7 @@ test('review 1 of slice 7: a blocked run or one waiting for review says so witho
     for (const [status, word] of [['blocked', /blocked/], ['waiting-review', /waiting for review/]]) {
       r.status = status; S.runs.clear(); // the run detail is cached until a new snapshot (api.js detail)
       const t = check(`ticket ${status}`, await route(`#/r/${encodeURIComponent(r.id)}`));
-      const wait = t.slice(t.indexOf('<h2>What it waits for from you</h2>'), t.indexOf('<h2>What happened</h2>'));
+      const wait = t.slice(t.indexOf('data-move="gate"'), t.indexOf('<h2>The story</h2>'));
       assert.match(wait, word, `${status}: said where the owner looks`);
       assert.match(t, /class="stepper"/, `${status}: the stepper shows its caption`);
     }
@@ -339,11 +362,10 @@ test('plan 024: "your move" says what to do: the sheet that waits and its button
   Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null });
   S.runs.clear();
   const t = check('ticket move', await route('#/t/a/ABC-1'));
-  const stage = t.slice(t.indexOf('<h2>Where it stands</h2>'), t.indexOf('</section>', t.indexOf('<h2>Where it stands</h2>')));
-  assert.match(stage, /class="stg-move"/, 'a concrete next move');
-  assert.match(stage, /gate G2\.1/);
-  assert.match(stage, /plan\.md/, 'the sheet it means');
-  assert.doesNotMatch(stage, /data-file=/, 'no third Open the sheet: the waiting card above has it');
+  const panel = t.slice(t.indexOf('data-move="gate"'), t.indexOf('</section>', t.indexOf('data-move="gate"')));
+  assert.match(panel, /gate G2\.1/);
+  assert.match(panel, /plan\.md/, 'the sheet it means');
+  assert.equal((t.match(/data-file="[^"]*plan\.md"/g) ?? []).length, 1, 'one Open the sheet on the page');
 });
 
 test('plan 025: New session lists the windows and the playbooks, and says when no window is connected', T, async () => {

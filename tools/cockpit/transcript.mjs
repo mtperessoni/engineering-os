@@ -33,13 +33,61 @@ function resultChars(content) {
   return content.reduce((n, b) => n + (typeof b?.text === 'string' ? b.text.length : typeof b?.source?.data === 'string' ? b.source.data.length : 0), 0);
 }
 
+/** The images of a tool result: how many, and the base64 length that resultChars counted for them. */
+function imagesOf(content) {
+  const list = Array.isArray(content) ? content.filter((b) => typeof b?.source?.data === 'string') : [];
+  return { images: list.length, image_chars: list.reduce((n, b) => n + b.source.data.length, 0) };
+}
+
+// A part that runs a run-log tool: the tool is the command, not a file another command names, and the name starts the
+// file's name (never `deploy-checks.mjs`). Also `L="node …/ledger.mjs"` and `export L=…`.
+const RECORDS = /^(?:export\s+)?(?:\w+=\S*\s+)*(?:\w+=["']?)?(?:node(?:\.exe)?\s+)?["']?(?:\S*[\\/])?(?:ledger|log|checks)\.mjs\b/;
+// A part that only sets a record up: `cd`, an assignment, a comment, an echo, or the tool through a variable.
+const SETUP = /^(?:cd\s|#|echo\b|(?:export\s+)?\w+=(?:"[^"]*"|'[^']*'|\S*)$|(?:node(?:\.exe)?\s+)?["']?\$\{?\w+\}?["']?(?:\s|$))/;
+const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\r?\n|$)/g;
+/** A shell command's commands: split on lines, `;`, `&&` and `||`, but never inside quotes, a continued line or a heredoc. */
+function shellParts(command) {
+  const src = String(command ?? '').replace(HEREDOC, '').replace(/\\\r?\n/g, ' ');
+  const parts = [];
+  let cur = '', quote = '';
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '\\' && quote !== "'") { cur += ch + (src[++i] ?? ''); continue; }
+    if (quote) { if (ch === quote) quote = ''; cur += ch; continue; }
+    if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+    const two = src.slice(i, i + 2);
+    if (two === '&&' || two === '||') { parts.push(cur); cur = ''; i++; continue; }
+    if (ch === ';' || ch === '\n') { parts.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  parts.push(cur);
+  return parts.map((x) => x.trim()).filter(Boolean);
+}
+/** Whether a whole shell command only records: every command in it runs a run-log tool or only sets it up. Editing a run's
+ *  state by `sed` or writing evidence by `cat` is not counted: it reads as work, so the count errs low. */
+export function recordsOnly(command) {
+  if (!/\b(?:ledger|log|checks)\.mjs\b/.test(String(command ?? ''))) return false;
+  const parts = shellParts(command);
+  const records = (x) => RECORDS.test(x);
+  return parts.some(records) && parts.every((x) => records(x) || SETUP.test(x));
+}
+
+/** Whether a record is the owner typing a message. */
+function ownerTyped(r) {
+  if (r.type !== 'user' || r.isMeta || !(r.origin?.kind === 'human' || r.turnOrigin === 'human')) return false;
+  const c = r.message?.content;
+  const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => (b?.type === 'text' ? b.text ?? '' : '')).join('\n') : '';
+  return Boolean(text.trim()) && !text.includes('<task-notification>') && !text.includes('<command-name>');
+}
+
 /**
- * One transcript's lines → { messages, calls, compactions, skills, instructions, hooks }, in file order.
+ * One transcript's lines → { messages, calls, compactions, skills, instructions, hooks, prompts }, in file order.
  * messages: one per API message id: ts, model, in, out, cr (cache read), cw (cache write), ctx (in + cr + cw: the
  * context sent), and `after`: the tool calls whose results arrived since the previous message (what this one read).
+ * prompts: when the owner typed: not a slash command (it is in `skills`), a task notification or a tool result.
  */
 export function scanLines(lines) {
-  const messages = [], calls = [], compactions = [], skills = [], instructions = [], hooks = [];
+  const messages = [], calls = [], compactions = [], skills = [], instructions = [], hooks = [], prompts = [];
   const seen = new Set();
   const byId = new Map();
   let pending = [];
@@ -60,6 +108,7 @@ export function scanLines(lines) {
     if (a?.type === 'hook_success' || a?.type === 'hook_error') { hooks.push({ name: a.hookName ?? null, command: clip(a.command ?? ''), ok: a.type === 'hook_success', ts }); continue; }
     const m = r.message;
     if (!m) continue;
+    if (ownerTyped(r)) prompts.push(ts);
     if (r.type === 'user' && typeof m.content === 'string') {
       const cmd = /<command-name>\/?([^<\s]+)<\/command-name>/.exec(m.content);
       if (cmd) skills.push({ name: cmd[1], via: 'command', ts });
@@ -73,12 +122,17 @@ export function scanLines(lines) {
           // The paths a command names, taken before redaction (which can eat a Windows short name); a token with `=`
           // (an option's value, where a credential would sit) is left out.
           if (c.input?.command != null) call.paths = String(c.input.command).split(/[\s"'`;|&()<>,]+/).filter((x) => /[\\/]/.test(x) && !x.includes('=')).slice(0, 20).map((x) => clip(x.replace(URL_PASS, '$1:<redacted>@')));
+          if ((c.name === 'Bash' || c.name === 'PowerShell') && c.input?.command != null) call.records_only = recordsOnly(c.input.command);
           calls.push(call);
           byId.set(c.id, call);
           if (c.name === 'Skill' && c.input?.skill) skills.push({ name: String(c.input.skill), via: 'tool', ts });
         } else if (c?.type === 'tool_result') {
           const call = byId.get(c.tool_use_id);
-          if (call) { call.chars += resultChars(c.content); call.result_ts = ts; pending.push(call); }
+          if (call) {
+            const img = imagesOf(c.content);
+            call.chars += resultChars(c.content); call.result_ts = ts; pending.push(call);
+            if (img.images) { call.images = (call.images ?? 0) + img.images; call.image_chars = (call.image_chars ?? 0) + img.image_chars; }
+          }
         }
       }
     }
@@ -95,7 +149,7 @@ export function scanLines(lines) {
     pending = [];
     compactedSince = false;
   }
-  return { messages, calls, compactions, skills, instructions, hooks };
+  return { messages, calls, compactions, skills, instructions, hooks, prompts };
 }
 
 const statKey = (files) => files.map((f) => { try { const s = fs.statSync(f); return `${s.mtimeMs}:${s.size}`; } catch { return 'x'; } }).join('|');

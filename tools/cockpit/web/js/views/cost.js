@@ -40,7 +40,7 @@ export async function viewCost(project, subject) {
       ${fact(r.compactions, 'compactions')}${fact(r.review_rounds, 'review rounds')}${fact(r.runs, 'playbook runs')}${fact(r.backflows, 'moves back')}
       ${fact(t.owner_turns, 'messages from you')}${fact(t.agents, 'subagents')}${fact(t.commits, 'commits')}${fact(t.prs, 'PRs')}</div>
     <h3 class="sub-h">Why it cost more</h3>${driverChips(c.drivers)}`);
-  // One bar per day the work ran, stacked by session (a session counts on the day it started).
+  // One bar per day the work ran, stacked by session (a session counts on each day its messages ran).
   const ids = [...new Set(c.daily.flatMap((d) => d.sessions.map((s) => s.id)))];
   const series = ids.map((id, i) => ({ key: id, name: cut(c.sessions.find((s) => s.id === id)?.title || id.slice(0, 8), 40), color: COLORS[i % COLORS.length] }));
   const days = card('New tokens per day', stackedBars(c.daily.map((d) => ({ label: d.day.slice(5), values: Object.fromEntries(d.sessions.map((s) => [s.id, s.tokens_new])) })), series), { hint: `${plural(c.daily.length, 'day')} with work` });

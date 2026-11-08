@@ -5,7 +5,7 @@ import { table } from '../../../shared/vocab.mjs';
 import { clock } from '../clock.js';
 import { pbName, sesName, sessionAsks, sessionState, taskRuns, taskSessions, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
-import { empty, href, link, pageOf, pill, tipAttr } from './parts.js';
+import { href, link, pill, tipAttr } from './parts.js';
 
 // Each stage: its icon and colour class (the series palette; red for a regression).
 export const MS_LOOK = table({
@@ -92,45 +92,48 @@ const STEP_CAPTION = { run: 'working now', wait: 'waiting for you', block: 'regr
 const LEGEND = [['done', 'done'], ['current', 'where it is now'], ['earlier', 'reached before the work went back'], ['skipped', 'not recorded'],
   ['todo', 'still to do']];
 
-/** What happened, newest first: one entry per session (its headline, what it did, the stages it reached, its last word)
- *  and per playbook run (the stages its ledger recorded), and the outcome when nothing else closed it. */
-export function progressTimeline(row) {
+/** The work behind a task: one entry per session and per playbook run (the stages its ledger recorded), and the outcome
+ *  when nothing else closed it. `end` is when the work stopped, which places it in the story (shared/story.mjs). */
+export function timelineEntries(row) {
   const events = row.milestones?.events ?? [];
   const entries = [
-    ...taskSessions(row).map((x) => ({ ts: x.started, x, ms: events.filter((e) => e.session === x.id) })),
-    ...taskRuns(row).map((r) => ({ ts: r.started ?? r.updated, r, ms: events.filter((e) => e.run === r.id) })).filter((e) => e.ms.length),
+    ...taskSessions(row).map((x) => ({ ts: x.started, end: x.last, session: x.id, subject: row.subject, x, ms: events.filter((e) => e.session === x.id) })),
+    // A run still going counts from its last update; a finished one from its start, which is the note it led to.
+    ...taskRuns(row).map((r) => ({ ts: r.started ?? r.updated, end: ['done', 'partial', 'abandoned'].includes(r.status) ? null : r.updated, r, ms: events.filter((e) => e.run === r.id) })).filter((e) => e.ms.length),
   ];
   const tail = events.filter((e) => !e.session && !e.run);
   if (tail.length) entries.push({ ts: tail.at(-1).ts ?? row.last, outcome: tail.at(-1) });
-  if (!entries.length) return empty('No session has worked on it yet.');
-  entries.sort((a, b) => ms(b.ts) - ms(a.ts));
-  const { items, pager } = pageOf('timeline', entries);
-  const when = (t) => new Date(ms(t)).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const dotOf = (list) => { const top = list.filter((m) => MS_LOOK[m.key]).sort((a, b) => MILESTONE_ORDER.indexOf(b.key) - MILESTONE_ORDER.indexOf(a.key))[0]; return top ? (top.key === 'regressed' || list.at(-1)?.key === 'regressed' ? 'bad' : MS_LOOK[top.key][1]) : ''; };
-  const markup = items.map((e) => {
-    if (e.outcome) return html`<li class="tl-item"><span class="tl-dot ${
-      MS_LOOK.closed[1]}" aria-hidden="true">★</span><div class="tl-head"><span class="tl-when">${when(e.ts)}</span></div><div class="tl-h">${
-        e.outcome.text ?? 'Closed'}</div></li>`;
-    if (e.r) return html`<li class="tl-item"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">▣</span><div class="tl-head"><span class="tl-when">${when(e.ts)}</span><span class="tag">playbook run</span></div><div class="tl-h">${link(href.run(e.r.id), `${pbName(e.r.playbook)} run`)} ${pill(e.r.status)}</div>${e.r.progress ? html`<div class="tl-b">${e.r.progress}</div>` : ''}<div class="tl-ms">${mergeMs(e.ms).map(msChip)}</div></li>`;
-    const x = e.x;
-    const st = sessionState(x);
-    const waits = st === 'idle' && waitsForYou(x);
-    const mark = x.live ? (st === 'busy' ? html`<span class="pill busy">working now</span>` : waits ? html`<span class="pill wait">waiting for you</span>`
-      : st === 'idle' ? html`<span class="pill ok">idle</span>` : html`<span class="pill">quiet</span>`)
-      : x.ran?.checks.last === 'red' ? html`<span class="pill bad">ended red</span>` : '';
-    const story = x.story ?? { headline: sesName(x), body: null, from: 'title' };
-    const said = !x.live && x.last_text ? html`<blockquote class="tl-q"><span class="tl-ql">Its last message</span>${cut(x.last_text, 260)}</blockquote>`
-      : x.live && st === 'idle' && sessionAsks(x) ? html`<blockquote class="tl-q"><span class="tl-ql">${waits ? 'It asks you' : 'Its last message'}</span>${
-        sessionAsks(x, 260)}</blockquote>` : '';
-    return html`<li class="tl-item${x.live ? ' live' : ''}"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">${x.live ? '●' : ''}</span>
-      <div class="tl-head"><span class="tl-when">${when(x.started)}</span><span>${dur(x.active_min)}</span>${link(href.session(x.id), sesName(x))}${mark}${
-        x.subject !== row.subject ? html`<span class="tag">${x.subject}</span>` : ''}</div>
-      <div class="tl-h">${story.headline}<span class="tl-src">${STORY_FROM[story.from] ?? ''}</span></div>
-      ${story.body ? html`<div class="tl-b">${story.body}</div>` : ''}
-      ${e.ms.length ? html`<div class="tl-ms">${mergeMs(e.ms).map(msChip)}</div>` : ''}
-      ${said}</li>`;
-  });
-  return html`<ol class="tl">${markup}</ol>${pager}`;
+  return entries;
+}
+
+export const whenOf = (t) => new Date(ms(t)).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dotOf = (list) => { const top = list.filter((m) => MS_LOOK[m.key]).sort((a, b) => MILESTONE_ORDER.indexOf(b.key) - MILESTONE_ORDER.indexOf(a.key))[0]; return top ? (top.key === 'regressed' || list.at(-1)?.key === 'regressed' ? 'bad' : MS_LOOK[top.key][1]) : ''; };
+
+/** One entry of the timeline: a session's headline, what it did, the stages it reached and its last word; a run's stages.
+ *  A session whose story is a note on the page (`told`, their titles) does not say it again. */
+export function timelineItem(e, { told = null } = {}) {
+  if (e.outcome) return html`<li class="tl-item"><span class="tl-dot ${
+    MS_LOOK.closed[1]}" aria-hidden="true">★</span><div class="tl-head"><span class="tl-when">${whenOf(e.ts)}</span></div><div class="tl-h">${
+      e.outcome.text ?? 'Closed'}</div></li>`;
+  if (e.r) return html`<li class="tl-item"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">▣</span><div class="tl-head"><span class="tl-when">${whenOf(e.ts)}</span><span class="tag">playbook run</span></div><div class="tl-h">${link(href.run(e.r.id), `${pbName(e.r.playbook)} run`)} ${pill(e.r.status)}</div>${e.r.progress ? html`<div class="tl-b">${e.r.progress}</div>` : ''}<div class="tl-ms">${mergeMs(e.ms).map(msChip)}</div></li>`;
+  const x = e.x;
+  const st = sessionState(x);
+  const waits = st === 'idle' && waitsForYou(x);
+  const mark = x.live ? (st === 'busy' ? html`<span class="pill busy">working now</span>` : waits ? html`<span class="pill wait">waiting for you</span>`
+    : st === 'idle' ? html`<span class="pill ok">idle</span>` : html`<span class="pill">quiet</span>`)
+    : x.ran?.checks.last === 'red' ? html`<span class="pill bad">ended red</span>` : '';
+  const story = x.story ?? { headline: sesName(x), body: null, from: 'title' };
+  const repeats = story.from === 'note' && Boolean(told?.has(story.headline));
+  const said = !x.live && x.last_text ? html`<blockquote class="tl-q"><span class="tl-ql">Its last message</span>${cut(x.last_text, 260)}</blockquote>`
+    : x.live && st === 'idle' && sessionAsks(x) ? html`<blockquote class="tl-q"><span class="tl-ql">${waits ? 'It asks you' : 'Its last message'}</span>${
+      sessionAsks(x, 260)}</blockquote>` : '';
+  return html`<li class="tl-item${x.live ? ' live' : ''}"><span class="tl-dot ${dotOf(e.ms)}" aria-hidden="true">${x.live ? '●' : ''}</span>
+    <div class="tl-head"><span class="tl-when">${whenOf(x.started)}</span><span>${dur(x.active_min)}</span>${link(href.session(x.id), sesName(x))}${mark}${
+      e.subject && x.subject !== e.subject ? html`<span class="tag">${x.subject}</span>` : ''}</div>
+    ${repeats ? '' : html`<div class="tl-h">${story.headline}<span class="tl-src">${STORY_FROM[story.from] ?? ''}</span></div>`}
+    ${story.body && !repeats ? html`<div class="tl-b">${story.body}</div>` : ''}
+    ${e.ms.length ? html`<div class="tl-ms">${mergeMs(e.ms).map(msChip)}</div>` : ''}
+    ${said}</li>`;
 }
 export const MILESTONE_ORDER = ['started', 'understood', 'reproduced', 'diagnosed', 'planned', 'approved', 'implemented', 'verified', 'reviewed', 'shipped',
   'closed', 'regressed'];

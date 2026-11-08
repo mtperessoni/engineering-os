@@ -71,7 +71,28 @@ test('snapshot: sessions from digests (both layouts) and the live registry, each
   assert.equal(old.subject, 'ABC-3');
 });
 
-test('tokens: the split comes from the digest when it has one, else from the transcript; new work = input + output + cache write', T, () => {
+test('plan 032: a plan takes its title from its own project, never from Core under another one, and each project reports its source', T, () => {
+  const { opts } = fixture();
+  const repo = path.join(opts.vault, 'repo-p2').replaceAll('\\', '/');
+  write(opts.vault, {
+    'projects/a/tickets/plan-012/logs/notes.yaml': `- {ts: "${iso(52)}", result: ok, session: x, title: "Elsewhere"}\n`,
+    'projects/p2/project.yaml': `id: p2\nrepos:\n  app: { remote: "https://example.invalid/p2/app.git", paths: ["${repo}"] }\nbindings:\n  tracker: { kind: none }\n  tasks: { source: plans, repo: app, dirs: [changes] }\n`,
+    'projects/p2/tickets/plan-012/logs/notes.yaml': `- {ts: "${iso(52)}", result: ok, session: y, title: "Own"}\n`,
+    'repo-p2/changes/012-own/plan.md': '# 012 Own title\n\nStatus: proposed\n',
+    'repo-p2/changes/013-unworked/plan.md': '# 013 Nobody started this\n',
+  });
+  const s = buildSnapshot(opts);
+  const title = (project) => s.subjects.find((x) => x.project === project && x.subject === 'plan-012')?.title;
+  assert.equal(title('a'), null, 'Core has a plan 012, and project a does not borrow its title');
+  assert.equal(title('p2'), '012 Own title');
+  assert.equal(s.subjects.find((x) => x.subject === 'plan-010').title, '010 Orchestrator cockpit', 'work no project claims still reads Core');
+  const p2 = s.sources.find((x) => x.project === 'p2');
+  assert.equal(p2.state, 'ok');
+  assert.deepEqual(p2.tasks.map((t) => [t.id, t.category]), [['plan-012', 'todo'], ['plan-013', 'todo']]);
+  assert.equal(s.sources.find((x) => x.project === 'a').state, 'none');
+});
+
+test('tokens: the split comes from the digest when it has one, else from the transcript; new work = input + output + cache write', T, ()=> {
   const { opts, liveId } = fixture();
   const s = buildSnapshot(opts);
   const by = (id) => s.sessions.find((x) => x.id.startsWith(id));
@@ -82,6 +103,61 @@ test('tokens: the split comes from the digest when it has one, else from the tra
   assert.equal(by('aaaaaaaa').tokens_by, null, 'no digest split and no transcript: unknown, never guessed');
   assert.equal(by('aaaaaaaa').tokens_new, null);
   assert.deepEqual(by(liveId).tokens_by, { in: 170000, out: 150, cache_read: 2000, cache_write: 0, source: 'transcript' });
+});
+
+test('tokens: an open session counts its subagents once, and says what each day and model spent', T, () => {
+  const { opts, liveId } = fixture();
+  const dir = fs.readdirSync(opts.projectsDir)[0];
+  const agent = { type: 'assistant', timestamp: iso(10), message: { id: 'sub1', model: 'claude-haiku-5-5', content: [{ type: 'text', text: 'x' }], usage: { input_tokens: 1, output_tokens: 2, cache_read_input_tokens: 3, cache_creation_input_tokens: 4 } } };
+  write(opts.projectsDir, { [`${dir}/${liveId}/subagents/agent-a1.jsonl`]: `${JSON.stringify(agent)}\n` });
+  const live = buildSnapshot(opts).sessions.find((x) => x.id === liveId);
+  assert.deepEqual(live.tokens_by, { in: 170001, out: 152, cache_read: 2003, cache_write: 4, source: 'transcript' });
+  assert.equal(live.tokens_new, 170157);
+  assert.equal(live.tokens_new + live.tokens_by.cache_read, live.tokens_total, 'the split adds up to what was recorded');
+  const day = new Date(NOW).toLocaleDateString('sv');
+  assert.deepEqual(live.usage_by_day, [{ day, model: 'claude-legacy-200k', new: 170150, reread: 2000 }, { day, model: 'claude-haiku-5-5', new: 7, reread: 3 }]);
+});
+
+test('tokens: an ended session takes its day and model split from its transcript; a message counts on its own day', T, () => {
+  const { opts } = fixture();
+  const ended = buildSnapshot(opts).sessions.find((x) => x.id.startsWith('bbbbbbbb'));
+  assert.deepEqual(ended.usage_by_day.map((u) => [u.model, u.new, u.reread]), [[null, 55, 900]], 'a repeated message id counts once');
+  const line = (id, ts, model, usage) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id, model, content: [], usage } });
+  const rows = usageOf([
+    line('m1', '2026-11-06T15:00:00', 'claude-opus-5-5', { output_tokens: 10, cache_read_input_tokens: 5 }),
+    line('m2', '2026-11-07T15:00:00', 'claude-opus-5-5', { output_tokens: 20 }),
+    line('m3', '2026-11-07T15:01:00', 'claude-sonnet-5-5', { input_tokens: 1, cache_creation_input_tokens: 2 }),
+    line('m4', '2026-11-07T15:02:00', '<synthetic>', { input_tokens: 0, output_tokens: 0 }),
+  ]).usage_by_day;
+  assert.deepEqual(rows, [
+    { day: '2026-11-06', model: 'claude-opus-5-5', new: 10, reread: 5 },
+    { day: '2026-11-07', model: 'claude-opus-5-5', new: 20, reread: 0 },
+    { day: '2026-11-07', model: 'claude-sonnet-5-5', new: 3, reread: 0 },
+  ]);
+});
+
+test('commits: one SHA in several sessions counts once, for the first that reported it; a row without a SHA stays', T, () => {
+  const { opts } = fixture();
+  const dg = (id, started, commits) => toYaml({ v: 2, session: id, project: 'a', subject: 'ABC-9', subject_from: 'ticket', started, ended: started, tokens: 1, tokens_agents: 0, commits }, { header: ['fixture'] });
+  const sha = 'fe0ccf0a1b2c';
+  write(opts.vault, {
+    'projects/a/tickets/ABC-9/logs/2026-11-07-11111111.yaml': dg('11111111-0000-0000-0000-000000000001', iso(300), [{ sha, ts: iso(290) }, { sha: null, ts: iso(289) }]),
+    // Started first, but it only printed the SHA later (a commit that failed, then git log).
+    'projects/a/tickets/ABC-9/logs/2026-11-07-22222222.yaml': dg('22222222-0000-0000-0000-000000000002', iso(400), [{ sha: sha.slice(0, 7), ts: iso(200) }, { sha: 'bb012a9', ts: iso(199) }]),
+  });
+  const s = buildSnapshot(opts);
+  const of = (p) => s.sessions.find((x) => x.id.startsWith(p));
+  assert.deepEqual(of('11111111').commits.map((c) => c.sha), [sha, null]);
+  assert.deepEqual(of('22222222').commits.map((c) => c.sha), ['bb012a9']);
+  assert.equal(of('22222222').ran.commits, 1, 'what ran says the same');
+  assert.equal(s.subjects.find((r) => r.subject === 'ABC-9').commits, 3);
+});
+
+test('agents keep their tool calls: the share of tool errors needs them', T, () => {
+  const { opts } = fixture();
+  const dg = toYaml({ v: 2, session: '33333333-0000-0000-0000-000000000003', project: 'a', subject: 'ABC-8', subject_from: 'ticket', started: iso(300), ended: iso(290), tokens: 1, tokens_agents: 1, agents: [{ type: 'Explore', tokens: 1, tool_calls: 7 }] }, { header: ['fixture'] });
+  write(opts.vault, { 'projects/a/tickets/ABC-8/logs/2026-11-07-33333333.yaml': dg });
+  assert.equal(buildSnapshot(opts).sessions.find((x) => x.id.startsWith('33333333')).agents[0].tool_calls, 7);
 });
 
 test('live activity: new-work tokens per 5 minutes over the last hour, and the tool running now (name only)', T, () => {

@@ -1,0 +1,99 @@
+/* The flow board (plan 032): the columns read left to right in the order of the work. */
+.fsource { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); font-size: var(--fs-sm); color: var(--ink-2); }
+.fsource-i.not_connected, .fsource-i.failed { color: var(--muted); }
+.fboard { display: grid; gap: var(--sp-3); grid-template-columns: repeat(4, minmax(240px, 1fr)); align-items: start; overflow-x: auto; padding-bottom: var(--sp-1); }
+.fcol { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; padding: var(--sp-2); border-radius: var(--r-md); background: var(--surface-2); }
+.fcol .wcard { box-shadow: none; }
+.fcol .pager { padding: 6px 0; }
+/* A chevron: the head of each column points at the next one. */
+.fcol-head { display: flex; gap: var(--sp-2); align-items: center; padding: var(--sp-2) 22px var(--sp-2) 10px; border-radius: var(--r-sm); background: var(--surface); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
+.fcol-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.fcol-n.pending { background: var(--muted); }
+.fcol-n.doing { background: var(--accent); color: #fff; }
+.fcol-n.review { background: var(--warning); color: #0b0b0b; }
+.fcol-n.done { background: var(--good); color: #fff; }
+.fcol-t { font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.fcol-s { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; }
+.fghost { padding: 10px var(--sp-3); border: 1px dashed var(--axis); border-radius: var(--r-sm); font-size: var(--fs-sm); line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
+.ffold { padding: var(--sp-1) 2px; }
+.ffold .wcard { margin-top: var(--sp-2); }
+.fpending { border-style: dashed; }
+.ftag { margin-left: auto; padding: 0 6px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-xs); background: var(--surface-3); color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; }
+.frepos { color: var(--muted); }
+.wcard-repos { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
+.wcard-repos .prob { border-bottom: 1px dashed var(--axis); }
+.wcard-says { margin: 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-xs); background: var(--wait-wash); font-size: var(--fs-sm); color: var(--ink); }
+.wcard.fprob { border-style: dashed; }
+.wcard-outside { color: var(--muted); font-size: var(--fs-xs); }
+@media (max-width: 720px) { .fboard { grid-template-columns: minmax(0, 1fr); } .fcol-head { clip-path: none; padding-right: 10px; } }
+
+/* The criteria: a bar on a card, a square each on its page. */
+.acbar { display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-sm); color: var(--ink-2); }
+.acbar-t { display: flex; flex: 1; height: 6px; overflow: hidden; border-radius: var(--r-xs); background: var(--surface-3); }
+.acbar-t i { display: block; height: 100%; }
+.acbar-t .confirmed { background: var(--good); }
+.acbar-t .probable { background: var(--warning); }
+.acbar-t .unmet { background: var(--critical); }
+.acbar-t .not_run { background: var(--muted); }
+.acgrid { display: grid; gap: 5px; }
+.acrow { display: flex; gap: var(--sp-2); align-items: flex-start; }
+.acg { flex: none; width: 40px; font-family: var(--mono); font-size: var(--fs-sm); color: var(--muted); }
+.acs { display: flex; flex-wrap: wrap; gap: 3px; }
+.ac-sq { display: inline-block; flex: none; width: 15px; height: 15px; border-radius: var(--r-xs); background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--axis); }
+.ac-sq.confirmed { background: var(--good); box-shadow: none; }
+.ac-sq.probable { background: var(--warning); box-shadow: none; }
+.ac-sq.unmet { background: var(--critical); box-shadow: none; }
+.ac-sq.not_run { background: var(--muted); box-shadow: none; }
+.ac-sq.derived { background: transparent; box-shadow: inset 0 0 0 3px var(--good); }
+.ac-sq.probable.derived { box-shadow: inset 0 0 0 3px var(--warning); }
+.aclegend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: 10px; font-size: var(--fs-sm); color: var(--ink-2); }
+.aclegend span { display: inline-flex; gap: var(--sp-1); align-items: center; }
+.aclegend .ac-sq { width: 11px; height: 11px; }
+.acfind { margin: var(--sp-3) 0 0; font-size: var(--fs-md); color: var(--ink-2); overflow-wrap: anywhere; }
+.acfind b { display: block; font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+
+/* The flow rail of a ticket's page: when it entered each column, how long it stayed. */
+.frail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--sp-2) 0 var(--sp-1); padding: 0; list-style: none; }
+.frail-i { position: relative; display: flex; flex-direction: column; gap: 1px; padding-right: var(--sp-3); min-width: 0; font-size: var(--fs-md); color: var(--muted); }
+.frail-i:not(:last-child)::after { content: ""; position: absolute; top: 10px; left: 24px; right: 0; height: 3px; background: var(--line); }
+.frail-i.past:not(:last-child)::after { background: var(--good); }
+.frail-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; margin-bottom: var(--sp-1); border-radius: 50%; background: var(--surface-3); font-size: var(--fs-xs); }
+.frail-i.past .frail-dot { background: var(--good); color: #fff; }
+.frail-i.now .frail-dot { background: var(--accent); color: #fff; box-shadow: 0 0 0 4px var(--accent-wash); }
+.frail-i.now, .frail-i.past { color: var(--ink); }
+.frail-i small { font-size: var(--fs-sm); font-weight: var(--fw-regular); line-height: 1.3; color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* The four answers. */
+.ans-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.ans { display: flex; flex-direction: column; min-width: 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
+.ans.warn { border-color: var(--warning); }
+.ans-k { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--muted); }
+.ans-v { margin: 2px 0 var(--sp-1); font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: 1.2; overflow-wrap: anywhere; }
+.ans-v small { font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--ink-2); }
+.ans-b { flex: 1; margin: 0 0 var(--sp-2); font-size: var(--fs-md); color: var(--ink-2); overflow-wrap: anywhere; }
+.ans-l { flex: 1; margin: 0 0 var(--sp-2); padding-left: var(--sp-4); font-size: var(--fs-md); color: var(--ink-2); overflow-wrap: anywhere; }
+.ans-src { font-size: var(--fs-xs); font-style: italic; color: var(--muted); }
+@media (max-width: 1100px) { .ans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ans-grid { grid-template-columns: minmax(0, 1fr); } .frail { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--sp-3); } .frail-i::after { display: none; } }
+
+/* One time axis: a lane per kind of event. */
+.lanes-wrap { margin-bottom: var(--sp-4); overflow-x: auto; }
+.lanes { display: block; width: 100%; min-width: 640px; height: auto; }
+.lanes text { font-family: var(--font); font-size: var(--fs-xs); fill: var(--ink-2); }
+.lanes .lane-l { font-size: var(--fs-sm); font-weight: var(--fw-medium); fill: var(--ink); }
+.lane-g line { stroke: var(--line); stroke-dasharray: 3 3; }
+.lane-g text { fill: var(--muted); }
+.lane-doing { fill: var(--accent-wash); stroke: var(--accent); }
+.lane-review { fill: var(--wait-wash); stroke: var(--warning); }
+.lane-s rect { fill: var(--surface-3); stroke: var(--axis); }
+.lane-s.live rect { stroke: var(--accent); stroke-width: 1.5; }
+.lane-c { fill: var(--ink); }
+.lane-r rect, .lane-n rect { fill: var(--muted); }
+.lane-r.ok rect, .lane-n.ok rect { fill: var(--good); }
+.lane-r.partial rect, .lane-n.partial rect { fill: var(--warning); }
+.lane-r.fail rect, .lane-n.fail rect, .lane-r.bad rect, .lane-n.bad rect { fill: var(--critical); }
+.lane-r.busy rect { fill: var(--accent); }
+.lane-p rect { fill: var(--surface-3); stroke: var(--axis); }
+.lane-p.open rect, .lane-p.draft rect { fill: var(--accent-wash); stroke: var(--accent); }
+.lane-p.changes rect { fill: color-mix(in srgb, var(--critical) 12%, transparent); stroke: var(--critical); }
+.lane-p.merged rect { fill: color-mix(in srgb, var(--good) 14%, transparent); stroke: var(--good); }

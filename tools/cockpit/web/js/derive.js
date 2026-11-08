@@ -4,6 +4,7 @@ import { cut, dur, plural, sentence } from '../../shared/format.mjs';
 import { ms } from '../../shared/time.mjs';
 import { inboxOf } from '../../shared/inbox.mjs';
 import { orchestrate } from '../../shared/orchestrate.mjs';
+import { repositoriesOf } from '../../shared/tasks.mjs';
 import { limitsOf } from '../../shared/topics.mjs';
 import { CLOSED, PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
 import { ago, minsSince, secs } from './clock.js';
@@ -171,6 +172,9 @@ export function sessionsOnTask(row) {
   const off = new Set((row.linked_sessions ?? []).filter((id) => !live.has(id)));
   return taskSessions(row).filter((x) => !off.has(x.id));
 }
+
+/** The repositories a task touched (plan 027 D8, shared/tasks.mjs). */
+export const rowRepos = (row) => repositoriesOf({ repos: S.snap.projects.find((p) => p.id === row.project)?.repos ?? [], id: row.subject, runs: taskRuns(row), prs: taskRows(row).flatMap((r) => r.remote?.prs ?? []), sessions: sessionsOnTask(row) });
 
 export function rowSays(row) {
   const ss = sessionsOnTask(row); // the ticket's and its branch aliases' (plan 013 D1)

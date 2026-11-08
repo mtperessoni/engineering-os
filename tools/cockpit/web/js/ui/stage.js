@@ -19,13 +19,13 @@ function prState(pr) {
 }
 
 /** The four stages, done / current / to do; `mini` is a row of dots for a card. */
-export function stageStepper(st, { mini = false } = {}) {
+export function stageStepper(st, { mini = false, thin = false } = {}) {
   if (!st?.stepper) return '';
   if (mini) {
     return html`<span class="stg-mini" role="img" aria-label="${`Stage: ${STAGE_WORDS[st.stage]?.[0] ?? st.stage}`}">${st.stepper.map((x) => html`<i class="stg-dot ${
       x.state}" title="${STAGE_WORDS[x.key]?.[0] ?? x.key}"></i>`)}</span>`;
   }
-  return html`<ol class="stg">${st.stepper.map((x) => {
+  return html`<ol class="stg${thin ? ' thin' : ''}">${st.stepper.map((x) => {
     const [label, help] = STAGE_WORDS[x.key] ?? [x.key, ''];
     const sub = x.state === 'current' && x.key === 'pr' ? prState(st.pr) : '';
     return html`<li class="stg-step ${x.state}" title="${help}"${x.state === 'current' ? html` aria-current="step"` : ''}><span class="stg-label">${
@@ -54,7 +54,7 @@ export function nextLine(st) {
     ? html` <span class="hint">(probable: from its sessions, no code host facts)</span>` : ''}</p>`;
 }
 
-const safeUrl = (u) => (/^https?:\/\//i.test(String(u ?? '')) ? String(u) : '');
+export const safeUrl = (u) => (/^https?:\/\//i.test(String(u ?? '')) ? String(u) : '');
 
 /** The task's pull requests, newest first: number (a link to the host), title, state, CI, review and times. */
 export function prList(prs) {
@@ -87,37 +87,17 @@ const q = (v) => `"${String(v ?? '').replace(/[^\w.-]+/g, '-').replace(/^\.+/, '
 export const closeCommand = ({ project, subject }) => `node tools/run-log/log.mjs note --project ${q(project)} --subject ${
   q(subject)} --result ok --title "…"`;
 
-/** The ticket page's "Where it stands" card: the stages, whose move, the next move, moves back, the PRs and, while the
- *  task is not closed, the button that copies its close command. */
-/** What to do now, in concrete words (plan 024): the sheet that waits, its gate and its button; else what each session
- *  that finished its turn said, with its link. `move` comes from the page (views/ticket.js), which knows the runs and
- *  sessions. Empty when the agent holds the task or nothing is known. */
-function moveBlock(move) {
-  if (!move) return '';
-  if (move.gate) {
-    const g = move.gate;
-    // The sheet and its button are in "What it waits for from you", above: this says what and why, without a third button.
-    return html`<div class="stg-move" data-move-gate="${g.gate}"><div class="stg-move-main"><b>${g.above ? "Answer the sheet above" : html`Open ${g.run} below and answer its sheet`}: ${g.question}</b><div class="meta"><span>gate ${
-      g.gate}</span><span class="sep">${g.run}</span>${g.since ? html`<span class="sep">waiting for ${g.since}</span>` : ''}${g.sheet_file
-      ? html`<span class="sep mono">${g.sheet_file}</span>` : ''}</div>${g.behind ? html`<div class="hint">Its state file still says "${g.status}": the run's
-      ledger shows this gate waiting, with no answer after it.</div>` : ''}</div></div>`;
-  }
-  if (move.sessions?.length) {
-    return html`<div class="stg-move">${move.sessions.map((x) => html`<div class="stg-move-main"><b><a href="${x.href}">${x.name}</a></b> finished its turn ${
-      x.ago}${x.says ? html`: <span class="say">“${x.says}”</span>` : ''}<div class="hint">Read it; then reply to continue, or close the task if it is done.</div></div>`)}</div>`;
-  }
-  return '';
-}
-
-export function stageCard(row, { move = null } = {}) {
+/** The ticket's pull requests and how often the task went back (plan 030: the stages are in the page's head, the next
+ *  move in ui/move.js). Nothing for a task with no stage. */
+export function prCard(row) {
   const st = row?.stage;
   if (!st) return '';
-  const prs = row.remote ? html`<h3 class="sub-h">Pull requests</h3>${prList(row.remote.prs)}<p class="hint">as the code host reported them, synced ${
-    ago(row.remote.synced)}</p>` : html`<p class="hint">No pull request facts for this task: <span class="mono">node tools/pr-sync/sync.mjs</span> reads them from GitHub.</p>`;
-  return card('Where it stands', html`${stageStepper(st)}<div class="stg-who">${holderPill(st)}${nextLine(st)}</div>${st.stage !== 'closed' && (move?.gate || st.holder === 'you') ? moveBlock(move) : ''}${
-    backflowLine(st)}${prs}`, {
-    right: st.stage !== 'closed' ? closeButton(row) : '', hint: st.since ? html`in this stage since ${clock(st.since)}` : '' });
+  const body = row.remote ? html`${prList(row.remote.prs)}${backflowLine(st)}<p class="hint">as the code host reported them, synced ${ago(row.remote.synced)}.${st.since ? html` In this stage since ${clock(st.since)}.` : ''}</p>`
+    : html`${backflowLine(st)}<p class="hint">No pull request facts for this task: <span class="mono">node tools/pr-sync/sync.mjs</span> reads them from GitHub.</p>`;
+  return card(row.remote?.prs?.length === 1 ? 'Pull request' : 'Pull requests', body, { cls: 'tk-pr' });
 }
 
-/** A button that copies the close command; the page's click handler reads data-copy. */
-export const closeButton = (task) => html`<button class="chip" data-copy="${closeCommand(task)}" title="Copies the command that records how this task ended; run it in a terminal in the engineering-os folder, then edit the result and title">⧉ Close: copy the command</button>`;
+/** The ticket's "..." menu (plan 030, the vendored kit): commands to copy, read by main.js from data-menu-copy on the
+ *  kit's wa-select event, the one event a click and the keyboard both raise. The cockpit itself never writes. */
+export const ticketMenu = (task) => html`<wa-dropdown class="tk-menu" placement="bottom-end"><button slot="trigger" class="chip tk-more" aria-label="More actions" title="More actions">⋯</button>${
+  task.stage && task.stage.stage !== 'closed' ? html`<wa-dropdown-item tabindex="0" data-menu-copy="${closeCommand(task)}" title="Copies the command that records how this task ended; run it in a terminal in the engineering-os folder, then edit the result and title">Close: copy the command</wa-dropdown-item>` : ''}<wa-dropdown-item tabindex="0" data-menu-copy="node tools/pr-sync/sync.mjs" title="Copies the command that reads the pull requests from the code host">Refresh PR facts: copy the command</wa-dropdown-item><wa-dropdown-item tabindex="0" data-menu-copy="${task.subject}">Copy the key</wa-dropdown-item></wa-dropdown>`;

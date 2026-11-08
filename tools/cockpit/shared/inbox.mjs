@@ -10,7 +10,8 @@ import { ANSWER, REVIEW, isResolved, orchestrate } from './orchestrate.mjs';
 import { ms } from './time.mjs';
 
 /** The inbox of a page snapshot. opts: those of orchestrate() (now, seen, resolved, recentHours). Each list is
- *  longest wait first (Working: latest activity first). Items carry the session record or the run for the page. */
+ *  longest wait first (Working: in the order they started, so activity never moves a card, plan 033), a tie by id. Items
+ *  carry the session record or the run for the page. */
 export function inboxOf(snap, opts = {}) {
   const orch = orchestrate(snap, opts);
   const rows = orch.groups.flatMap((g) => g.rows.map((r) => ({ kind: 'session', id: r.id, light: r.light, key: r.key, since: r.since, last: r.last, session: r.session, topic: g })));
@@ -21,10 +22,13 @@ export function inboxOf(snap, opts = {}) {
   const gates = (snap?.runs ?? []).filter((r) => r?.waiting && !carried.has(r.id))
     .map((r) => ({ kind: 'gate', id: r.id, light: 'gate', since: ms(r.waiting.since ?? r.updated) || null, last: 0, run: r }))
     .filter((g) => !resolvedGate(g.run, g.since));
-  const byWait = (a, b) => (a.since ?? Infinity) - (b.since ?? Infinity);
+  const byId = (a, b) => String(a.id).localeCompare(String(b.id));
+  // Two without a wait compare as NaN (Infinity - Infinity), and a sort that gets NaN has no order: compare them as equal.
+  const byWait = (a, b) => ((a.since ?? Infinity) === (b.since ?? Infinity) ? 0 : (a.since ?? Infinity) - (b.since ?? Infinity)) || byId(a, b);
+  const byStart = (a, b) => (ms(a.session.started) || 0) - (ms(b.session.started) || 0) || byId(a, b);
   const answer = [...gates, ...rows.filter((r) => ANSWER.has(r.light))].sort(byWait);
   const review = rows.filter((r) => REVIEW.has(r.light)).sort(byWait);
-  const working = rows.filter((r) => r.light === 'busy' || r.light === 'process').sort((a, b) => b.last - a.last); // process: on a background job (plan 029)
+  const working = rows.filter((r) => r.light === 'busy' || r.light === 'process').sort(byStart); // process: on a background job (plan 029)
   // Review 1 of slices 3-4: every open session has a place. What the owner marked seen, and what fell asleep, are
   // folded apart and not counted, so a seen mark can be undone from the inbox.
   const seen = rows.filter((r) => r.light === 'seen').sort(byWait);

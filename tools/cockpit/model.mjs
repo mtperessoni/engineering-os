@@ -19,7 +19,7 @@ import { cached, createCache, filesIn, fresh, isoOf, num, str } from './sources/
 import { pidAlive, readRegistry } from './sources/registry.mjs';
 import { readRun, runDirs } from './sources/runs.mjs';
 import { findTranscript, liveDigest, transcriptFacts } from './sources/transcripts.mjs';
-import { defaultProjectOf, digestFiles, projectMeta, readRemote, subjectDirs, subjectKind } from './sources/vault.mjs';
+import { defaultProjectOf, digestFiles, projectMeta, readRemote, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
 import { emptyTab, lightOf } from './shared/orchestrate.mjs';
 import { taskProblems, taskStage, workState } from './shared/stages.mjs';
 
@@ -33,6 +33,24 @@ export { createCache } from './sources/read.mjs';
 export { pidAlive } from './sources/registry.mjs';
 export { askOf, transcriptSlug, usageOf } from './sources/transcripts.mjs';
 export { subjectDirs, subjectKind } from './sources/vault.mjs';
+
+/** A commit is made once. The run log reads a SHA from a commit command's output, and a later `git log` in that command
+ *  can print another session's: each SHA stays with the first that reported it, by the time of the call. Short and
+ *  full SHAs match on their first 7 characters; a row with no SHA is a commit whose output named none, and stays. */
+function dedupeCommits(sessions) {
+  const key = (c) => (String(c.sha ?? '').length >= 7 ? String(c.sha).slice(0, 7) : null);
+  const first = new Map();
+  for (const s of sessions) for (const c of s.commits) {
+    const k = key(c);
+    if (k && (!first.has(k) || ms(c.ts) < ms(first.get(k).ts))) first.set(k, c);
+  }
+  for (const s of sessions) {
+    const kept = s.commits.filter((c) => !key(c) || first.get(key(c)) === c);
+    if (kept.length === s.commits.length) continue;
+    s.commits = kept;
+    s.ran.commits = kept.length;
+  }
+}
 
 /**
  * Build the snapshot. Options: vault, core, sessionsDir (~/.claude/sessions), projectsDir (~/.claude/projects), now (ms),
@@ -75,7 +93,7 @@ export function buildSnapshot(opts) {
     const t = findTranscript(projectsDir, rec.cwd, rec.id, cache);
     const f = t && transcriptFacts(t, cache);
     if (!f) continue;
-    rec.title = f.title ?? rec.title; rec.run_refs = f.run_refs; rec.tracker = { ...f.tracker, ...rec.tracker };
+    rec.title = f.title ?? rec.title; rec.run_refs = f.run_refs; rec.tracker = { ...f.tracker, ...rec.tracker }; rec.usage_by_day = f.usage_by_day;
     if (!rec.tokens_by) { rec.tokens_by = { ...f.by, source: 'transcript' }; rec.tokens_new = newWork(f.by); }
   }
 
@@ -114,6 +132,7 @@ export function buildSnapshot(opts) {
     } catch (err) { skipped.push({ file: path.join(sessionsDir, `${e.pid}.json`), error: err.message }); }
   }
   const sessions = [...byId.values()].sort((a, b) => ms(b.last ?? b.started) - ms(a.last ?? a.started));
+  dedupeCommits(sessions);
   for (const s of sessions) { const r = relationOf(s); s.relation = r.relation; s.relation_why = r.why; }
   // What the tracker says about each issue key, from any transcript that fetched it (newest session wins), dated by
   // that session (its end, or its start while it runs, so a live session's own alerts never look resolved by it): a
@@ -128,9 +147,10 @@ export function buildSnapshot(opts) {
     const to = CLOSED.has(run.status) ? ms(run.updated) : now;
     for (const s of sessions) {
       // The full id, or an 8-character prefix either way (digest file names use 8); a shorter value confirms nothing.
-      // Or the session's own tool calls touched this run's folder (its transcript says so).
+      // Or the session's own tool calls touched this run's folder (its transcript says so), from the run's own project:
+      // a session of another project that touched it, developing the cockpit say, worked on the record, not on the run.
       const confirmed = (run.session_ids ?? []).some((id) => id === s.id || (id.length >= 8 && s.id.startsWith(id)) || (s.id.length >= 8 && id.startsWith(s.id)))
-        || s.run_refs.includes(`${run.subject}/${run.folder}`);
+        || (s.project === run.project && s.run_refs.includes(`${run.subject}/${run.folder}`));
       const sameSubject = s.project === run.project && s.subject === run.subject;
       const sFrom = ms(s.started);
       const sTo = s.live ? now : ms(s.ended ?? s.last);
@@ -145,10 +165,19 @@ export function buildSnapshot(opts) {
   // Subjects.
   const subjects = new Map();
   const plans = fresh(cache, 'plans', () => planTitles(core));
+  const sources = fresh(cache, 'sources', () => projects.map((p) => taskSource(vault, p, cache)));
+  // A plan's number means something only inside its project: a registered project's title comes from its own plans,
+  // and only work no project claims can be one of Core's (plan 032).
+  const planTitle = (project, subject) => {
+    const n = subject.slice(5);
+    if (!projects.some((p) => p.id === project)) return plans.find((p) => p.id === n || p.id.startsWith(`${n}-`) || p.num === n)?.title ?? null;
+    const own = sources.find((s) => s.project === project);
+    return (own?.source === 'plans' ? own.tasks.find((t) => t.id === subject || t.id === `plan-${n.split('-')[0]}`)?.title : null) ?? null;
+  };
   const subjectOfKey = (project, subject) => {
     const k = `${project}/${subject}`;
     const kind = subjectKind(subject);
-    const title = kind === 'plan' ? plans.find((p) => p.id === subject.slice(5) || p.id.startsWith(`${subject.slice(5)}-`) || p.num === subject.slice(5))?.title ?? null : null;
+    const title = kind === 'plan' ? planTitle(project, subject) : null;
     if (!subjects.has(k)) subjects.set(k, { project, subject, kind, title, parent: null, runs: [], sessions: [], mentioned: [], notes: notes.get(k) ?? [], tokens: 0, tokens_agents: 0, tokens_new: 0, tokens_split: true, commits: 0, active_min: 0, last: null, status: null, playbook: null, phase: null, next: null, live: 0, alerts: 0 });
     return subjects.get(k);
   };
@@ -179,6 +208,8 @@ export function buildSnapshot(opts) {
   for (const row of subjects.values()) {
     if (row.kind !== 'ticket') continue;
     const t = trackerByKey.get(row.subject.toUpperCase());
+    const listed = sources.find((x) => x.project === row.project)?.tasks.find((x) => x.id === row.subject);
+    if (listed?.title && !row.title) { row.title = listed.title; row.title_from = 'tracker'; }
     if (t && !row.title) { row.title = t.title; row.title_from = 'tracker'; }
     if (t?.parent_title) row.parent = { key: t.parent_key, title: t.parent_title };
   }
@@ -355,6 +386,7 @@ export function buildSnapshot(opts) {
     generated: new Date(now).toISOString(),
     limits: { ...LIMITS, horizonDays: PROGRESS.horizonDays },
     projects: projectRows,
+    sources,
     subjects: [...subjects.values()].sort((a, b) => ms(b.last) - ms(a.last)),
     sessions,
     // `dir` stays for the server's file reader; the page never receives it (serve.mjs lite and /api/run drop it).

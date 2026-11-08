@@ -5,7 +5,7 @@ import { SECTION_OF, WORK_STATES } from '../../../shared/stages.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { limitsOf, topicKeyOfRow } from '../../../shared/topics.mjs';
 import { NEXT_WORDS, PR_WORDS } from '../../../shared/vocab.mjs';
-import { laneOfRow, projName, rowSays, sesName, sessionAsks, sessionState, sessionsOnTask, subjectTitle, taskRuns, waitsForYou } from '../derive.js';
+import { laneOfRow, projName, rowRepos, rowSays, sesName, sessionAsks, sessionState, sessionsOnTask, subjectTitle, taskRuns, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { link } from './parts.js';
@@ -80,12 +80,18 @@ export const rowResolved = (r) => isResolved(S.resolved, topicKeyOfRow(r), ms(mo
 /** Most urgent first, then the latest move. */
 export const byUrgency = (a, b) => (WORK_STATES.indexOf(a.work_state) - WORK_STATES.indexOf(b.work_state)) || (ms(movedOf(b)) || 0) - (ms(movedOf(a)) || 0);
 
-export function listControls(withProject = true) {
+export function listControls(withProject = true, project = null) {
   const projects = [...new Set(S.snap.subjects.map((r) => r.project))].sort();
-  const seg = (v, l) => html`<button class="${(S.group === 'feature') === (v === 'feature') ? 'on' : ''}" data-group="${v}">${l}</button>`;
-  return html`<div class="filters"><span class="count">Group by</span><div class="seg" role="group" aria-label="Group by">${seg('status', 'State')}${seg('feature', 'Feature')}</div>
+  const seg = (v, l) => html`<button class="${S.group === v ? 'on' : ''}" data-group="${v}">${l}</button>`;
+  // The repositories of what the page shows (plan 027 D8). A filter left on stays in the list, so it can be taken off.
+  const scope = project ?? (S.project === 'all' ? null : S.project);
+  const names = [...new Set(S.snap.projects.filter((p) => !scope || p.id === scope).flatMap((p) => (p.repos ?? []).map((r) => r.name)))];
+  if (S.repo && S.repo !== 'all' && !names.includes(S.repo)) names.push(S.repo);
+  return html`<div class="filters"><span class="count">Group by</span><div class="seg" role="group" aria-label="Group by">${seg('flow', 'Flow')}${seg('status', 'State')}${seg('feature', 'Feature')}</div>
     ${withProject ? html`<select id="f-project" aria-label="Project"><option value="all">All projects</option>${
       projects.map((p) => html`<option value="${p}"${S.project === p ? ' selected' : ''}>${projName(p)}</option>`)}</select>` : ''}
+    ${names.length > 1 ? html`<select id="f-repo" aria-label="Repository"><option value="all">All repositories</option>${
+      names.map((n) => html`<option value="${n}"${S.repo === n ? ' selected' : ''}>${n}</option>`)}</select>` : ''}
     <input id="f-q" placeholder="Filter by name" value="${S.q}" aria-label="Filter">
     ${recentChip()}
     <button class="chip${S.adhoc ? ' on' : ''}" data-toggle="adhoc">${S.adhoc ? '✓ ' : ''}Ad hoc work</button>
@@ -96,12 +102,13 @@ export function listControls(withProject = true) {
 /** The rows the filters keep. "Recent only" (owner, 2026-11-08) keeps what really moved within recentHours, whatever its
  *  state, so its window and not the column decides what is history; ad hoc work and history show on request, unless they
  *  are in progress. */
-export function wantedRows(rows) {
+export function wantedRows(rows, { withOlder = false } = {}) {
   const q = S.q.toLowerCase();
   const inProgress = (r) => SECTION_OF[r.work_state] === 'active';
   const from = S.recent ? Date.now() - limitsOf(S.snap).recentHours * 3600000 : null;
   return rows.filter((r) => !r.alias_of
-    && (from == null || (ms(movedOf(r)) || 0) >= from)
+    && (!S.repo || S.repo === 'all' || rowRepos(r).some((x) => x.name === S.repo))
+    && (withOlder || from == null || (ms(movedOf(r)) || 0) >= from)
     && (!q || subjectTitle(r).toLowerCase().includes(q) || [r.subject, ...(r.aliases ?? [])].some((x) => x.toLowerCase().includes(q)))
-    && (inProgress(r) || ((S.adhoc || S.details || r.kind !== 'adhoc') && (S.older || from != null || laneOfRow(r) !== 'older'))));
+    && (inProgress(r) || ((S.adhoc || S.details || r.kind !== 'adhoc') && (withOlder || S.older || from != null || laneOfRow(r) !== 'older'))));
 }

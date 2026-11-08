@@ -48,7 +48,7 @@ export const topRounded = (x, y, w, h, r) => { r = Math.min(r,
   w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; };
 
 /** Vertical stacked bars, one y axis, legend for 2+ series, table view. */
-export function stackedBars(rows, series, { height = 220, fmt = tok } = {}) {
+export function stackedBars(rows, series, { height = 220, fmt = tok, rowName = 'Day', label = 'Bar chart by day' } = {}) {
   if (!rows.length || rows.every((r) => series.every((s) => !r.values[s.key]))) return empty('No data in this range.');
   const W = 960, H = height, L = 52, B = 26, T = 10, R = 8;
   const totals = rows.map((r) => series.reduce((n, s) => n + (r.values[s.key] || 0), 0));
@@ -76,11 +76,11 @@ export function stackedBars(rows, series, { height = 220, fmt = tok } = {}) {
   });
   const legend = series.length > 1 ? html`<div class="legend">${
     series.map((s) => html`<span><i style="background:${s.color}"></i>${s.name}</span>`)}</div>` : '';
-  const table = html`<details class="table-view"><summary>Table view</summary><div class="table-wrap"><table><thead><tr><th>Day</th>${
+  const table = html`<details class="table-view"><summary>Table view</summary><div class="table-wrap"><table><thead><tr><th>${rowName}</th>${
     series.map((s) => html`<th class="num">${s.name}</th>`)}<th class="num">Total</th></tr></thead><tbody>${rows.map((r, i) => html`<tr><td>${r.label}</td>${
       series.map((s) => html`<td class="num">${
         fmt(r.values[s.key] || 0)}</td>`)}<td class="num">${fmt(totals[i])}</td></tr>`)}</tbody></table></div></details>`;
-  return html`${legend}<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart by day">${svg}</svg>${table}`;
+  return html`${legend}<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${svg}</svg>${table}`;
 }
 
 export function hbars(items, { fmt = tok } = {}) {
