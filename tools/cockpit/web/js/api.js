@@ -26,6 +26,16 @@ export async function lastMessage(id, last) {
   return value;
 }
 
+/** What a new session can start from (plan 025): Core's playbooks and the VS Code windows connected now; { error } when
+ *  the server could not answer. Read on every draw: a window can open or close at any time. */
+export async function launchOptions() {
+  try {
+    const r = await fetch('/api/launch', { cache: 'no-store' });
+    const v = await r.json().catch(() => ({ error: httpError(r.status) }));
+    return r.ok ? v : { error: v.error ?? httpError(r.status) };
+  } catch (e) { return { error: e.message }; }
+}
+
 /** The scheduled jobs (plan 021), read again after 30 s; { error } when the server could not read them. */
 let cronsRead = { at: 0, value: null };
 export async function cronJobs() {

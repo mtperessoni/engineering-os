@@ -14,10 +14,12 @@ import { OUTCOME_FROM, TASK_OUTCOME } from './task.js';
 /** `msg` is its whole last message ({ text, ts } from /api/message), rendered as Markdown (owner, 2026-11-07); until it
  *  arrives, the snapshot's 700 characters. Its questions stay on top; its choices are in the message itself. */
 export function askBlock(s, msg = null) {
-  const a = s.ask;
+  // Plan 025: while it works, what it asked or reported before is not what it waits for now.
+  const busy = s.live && s.status === 'busy';
+  const a = busy ? null : s.ask;
   const text = msg?.text ?? s.last_text;
   if (!a && !text) return '';
-  const head = !a ? 'Its last message' : a.kind === 'question' ? '❓ It asks you' : a.kind === 'decision' ? '🗳 It wants your decision'
+  const head = busy ? 'It is working; its last message' : !a ? 'Its last message' : a.kind === 'question' ? '❓ It asks you' : a.kind === 'decision' ? '🗳 It wants your decision'
     : '✓ It finished and waits for your next instruction';
   const qs = (a?.questions ?? []).map((q) => html`<div class="ask-q">${q}</div>`);
   const body = text ? html`<div class="md md-msg">${md(text)}</div>` : '';

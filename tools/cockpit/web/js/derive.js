@@ -29,7 +29,7 @@ export const repoName = (project, key) => { const r = S.snap?.projects?.find((p)
 
 // A session is named by what it works on (the harness's own /resume title), then by its terminal name.
 export const sesName = (s) => s?.title || s?.name || (s?.id ? `session ${s.id.slice(0, 8)}` : '—');
-export const termName = (s) => (s?.name ? `terminal ${s.name}` : s?.id ? `session ${s.id.slice(0, 8)}` : '');
+export const termName = (s) => (s?.name ? `${s.entrypoint === 'claude-vscode' ? 'VS Code' : 'terminal'} ${s.name}` : s?.id ? `session ${s.id.slice(0, 8)}` : '');
 
 /** The run a session works on, as words: "Bug fix r1 · Diagnose" (confirmed links first). */
 export function sessionRun(s) {

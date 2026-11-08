@@ -1,0 +1,13 @@
+/* New session (plan 025, web/js/views/new.js). Colours come from tokens.css. */
+.launch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 8px; }
+.launch-pb { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; }
+.launch-pb:hover { border-color: var(--axis); }
+.launch-pb.on { background: var(--accent-wash); border-color: var(--accent); }
+.launch-pb b { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.launch-pb span { font-size: var(--fs-sm); color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.launch-label { display: block; margin: 12px 0 4px; font-size: var(--fs-sm); color: var(--ink-2); }
+.launch-label:first-child { margin-top: 0; }
+.launch-input { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-md); }
+.launch-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.launch-prompt { margin-top: 0; }
+.launch-preview { margin: 0; padding: 8px 10px; background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; }

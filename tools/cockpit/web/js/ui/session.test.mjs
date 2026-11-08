@@ -21,3 +21,20 @@ test('without the whole message yet, the snapshot text is shown as Markdown too;
   assert.match(String(askBlock(ses({ ask: null }), null)), /<p>Short cut text…<\/p>/);
   assert.equal(String(askBlock(ses({ ask: null, last_text: null }), null)), '');
 });
+
+test('plan 025: a session at work never says it finished or asks: its last text is only its last text', T, () => {
+  const busy = String(askBlock(ses({ status: 'busy', ask: { kind: 'report', questions: [], options: [] } }), { text: 'Reading the files.' }));
+  assert.doesNotMatch(busy, /It finished/);
+  assert.match(busy, /It is working; its last message/);
+  const asking = String(askBlock(ses({ status: 'busy', ask: { kind: 'question', questions: ['Pode?'], options: [] } }), { text: 'x' }));
+  assert.doesNotMatch(asking, /It asks you|ask-q/, 'an earlier question is not a question now');
+  const idle = String(askBlock(ses({ status: 'idle', ask: { kind: 'report', questions: [], options: [] } }), { text: 'Done.' }));
+  assert.match(idle, /It finished and waits/);
+});
+
+test('plan 025: a session is named by where it runs', T, async () => {
+  const { termName } = await import('../derive.js');
+  assert.equal(termName({ id: 'abcdefgh1234', name: 'eos-a1', entrypoint: 'claude-vscode' }), 'VS Code eos-a1');
+  assert.equal(termName({ id: 'abcdefgh1234', name: 'eos-a1', entrypoint: 'cli' }), 'terminal eos-a1');
+  assert.equal(termName({ id: 'abcdefgh1234', entrypoint: 'claude-vscode' }), 'session abcdefgh');
+});

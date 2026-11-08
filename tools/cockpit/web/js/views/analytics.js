@@ -152,7 +152,7 @@ export async function viewAnalytics(tab = '', project = '') {
       ${k3('Sessions with rework', c.rework_rate == null ? '—' : html`${Math.round(100 * c.rework_rate)} %`, `${a.limits.reworkRed}+ red checks · before: ${
         p.rework_rate == null ? '—' : `${Math.round(100 * p.rework_rate)} %`}`)}
       ${k3('Sessions with friction', c.friction_rate == null ? '—' : html`${Math.round(100 * c.friction_rate)} %`, 'tool errors, denials or interrupts')}
-      ${k3('Outliers', String(c.outliers), `sessions above the p90 of their kind of work · ${c.compaction_rate == null ? '' : `${
+      ${k3('Outliers', String(c.outliers), `sessions above the p90 of their kind of work · ${c.compaction_rate == null ? '' : `${
         Math.round(100 * c.compaction_rate)} % compacted`}`)}
     </div>`;
   const daily = card(project ? 'New tokens per day' : 'New tokens per day, by project', project ? stackedBars(a.daily.map((d) => ({ label: d.day.slice(5),

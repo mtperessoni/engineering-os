@@ -1,5 +1,5 @@
 // "Continue this session" (plan 017 slice 3): answer a session from the cockpit. A live VS Code session gets the
-// answer copied and its tab opened (the owner pastes and presses Enter there; plan 018); an ended one is resumed by the server, and its answer
+// answer in the box of its tab (plan 025: the owner presses Enter there; without the bridge, copied and opened, plan 018); an ended one is resumed by the server, and its answer
 // shows here. Where an answer goes is decided in shared/reply.mjs. This file keeps its own state (drafts, jobs, the
 // token), so a redraw of the page every few seconds loses nothing; main.js routes the card's events here.
 import { plural } from '../../../shared/format.mjs';
@@ -61,10 +61,10 @@ function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ??
   const clash = job?.state === 'running' && x.live && x.entrypoint === 'claude-vscode'
     ? html`<p class="reply-warn">It is also open in VS Code now: two processes are writing this session. Stop the job here, or close its VS Code tab until the job ends.</p>` : '';
   if (m.mode === 'none') return html`<p class="muted m-0">${why}.</p>${clash}${jobBody(job)}`;
-  const quick = quickAnswers(x.ask).map((a) => html`<button class="chip" data-reply-quick="${a.text}" data-reply-for="${x.id}" title="${a.title}">${a.text}</button>`);
+  const quick = quickAnswers(x.ask).map((a) => html`<button class="chip" data-reply-quick="${a.text}" data-reply-for="${x.id}" title="${a.title}">${a.label}</button>`);
   const go = m.mode === 'here'
     ? html`<button class="chip on" data-reply-send="${x.id}" title="Resume this session in its folder with this answer; its reply shows here">▶ Continue here</button>`
-    : html`<button class="btn primary" data-reply-vscode="${x.id}" title="Copies the answer, brings its VS Code window forward and opens the session; paste it there and press Enter">↗ Copy and open in VS Code</button>`;
+    : html`<button class="btn primary" data-reply-vscode="${x.id}" title="Brings its VS Code window forward and puts the answer in the box of its tab; press Enter there">↗ Send to VS Code</button>`;
   const old = draft && draftTurns.has(x.id) && draftTurns.get(x.id) !== turnKey(x)
     ? html`<p class="reply-warn">This draft was written for an earlier question: check it still answers this one.</p>` : '';
   return html`${sheetRows(x, picked, decisions)}<div class="rchips">${quick}</div>${old}<textarea class="reply-box" data-reply-draft="${x.id}" data-reply-turn="${turnKey(x)}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
@@ -150,6 +150,28 @@ export async function openLive(id, text, { copy = (t) => navigator.clipboard.wri
   return { copied, ...(await open(id)) };
 }
 
+/** Answer a session open in VS Code (plan 025): the bridge puts the text in the box of its tab, and the owner presses
+ *  Enter there. No bridge for it (a window started before the install, no extension): the old copy and open, with the
+ *  reason. Null when there is nothing to send. */
+export async function composeLive(id, text, { post = postJson, legacy = openLive } = {}) {
+  if (!replyLink(id, text)) return null;
+  const t = String(text).trim();
+  try { return { composed: true, ...(await post('/api/compose', { session: id, text: t })) }; } catch (e) {
+    return { composed: false, reason: e.message, ...(await legacy(id, t)) };
+  }
+}
+
+/** What the page says after composeLive, and whether the draft can go. It never sees the box: a permission prompt in the
+ *  tab can take the paste, so "check". The draft stays unless the text was pasted or copied. */
+export function composeOutcome(r) {
+  if (r.composed) return r.pasted
+    ? { clear: true, text: 'Pasted, on the clipboard too: check its box and press Enter in VS Code' }
+    : { clear: false, text: 'On the clipboard: paste it in the tab and press Enter' };
+  return r.copied
+    ? { clear: true, text: 'Copied: paste it in the tab and press Enter' }
+    : { clear: false, text: 'Opened; copy failed, the answer stays here' };
+}
+
 /** A click on an "Open in VS Code" button (parts.js openBtn; main.js routes data-open-session here and on Enter). */
 export async function openAction(t) {
   const label = '↗ Open in VS Code';
@@ -199,10 +221,14 @@ export async function replyAction(t) {
     if (d.replyVscode) {
       const id = d.replyVscode;
       let r;
-      try { r = await openLive(id, textOf(id)); } catch (e) { t.textContent = `Not opened: ${e.message}`; return; }
+      t.disabled = true; t.textContent = 'Sending to VS Code…'; // a second click would paste it twice
+      try { r = await composeLive(id, textOf(id)); } catch (e) { t.disabled = false; t.textContent = `Not opened: ${e.message}`; return; }
+      t.disabled = false;
       if (!r) { t.textContent = 'Write an answer first'; return; }
-      drafts.delete(id); picks.delete(id);
-      t.textContent = r.copied ? 'Copied: paste it in the tab and press Enter' : 'Opened; copy failed, type the answer there';
+      const out = composeOutcome(r);
+      if (out.clear) { drafts.delete(id); picks.delete(id); }
+      t.textContent = out.text;
+      if (r.reason) t.title = r.reason;
       return;
     }
     if (d.replyStop) { t.disabled = true; try { await postJson('/api/continue/stop', { id: d.replyStop }); } catch (err) { t.textContent = err.message; } return; }

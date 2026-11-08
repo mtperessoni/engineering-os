@@ -5,6 +5,7 @@ import { viewAlerts } from './views/alerts.js';
 import { viewAnalytics } from './views/analytics.js';
 import { viewCost } from './views/cost.js';
 import { viewCrons } from './views/crons.js';
+import { viewNew } from './views/new.js';
 import { viewNow } from './views/now.js';
 import { viewProject } from './views/project.js';
 import { viewRuns } from './views/runs.js';
@@ -21,6 +22,7 @@ export const ROUTES = table({
   c: ([project, ...subject]) => project && viewCost(project, subject.join('/')), // #/c/<project>/<subject>: its cost and effort
   r: (rest) => { const [project, subject] = rest.join('/').split('/'); return project && viewTicket(project, subject, rest.join('/')); }, // #/r/<run id>
   s: ([id]) => id && viewSession(id), // #/s/<session>
+  new: () => viewNew(), // #/new: a new session in VS Code (plan 025)
   runs: ([playbook]) => viewRuns(playbook), // #/runs, #/runs/<playbook>: every playbook run (plan 026 slice 5)
   focus: () => viewFocus(), // #/focus: one pending item at a time (plan 026 slice 3)
   compact: () => viewNow({ compact: true }), // #/compact: Now as a narrow side panel (plan 016)

@@ -19,6 +19,7 @@ Server side (Node ≥ 24, standard library only):
 | `control.mjs` | continuing an ended session (plan 017): `claude -r <id> -p` hidden in its folder, jobs in memory, stopped by PID tree |
 | `sources/crons.mjs` | each project's scheduled jobs (plan 021): the `\Claude Crons\` tasks from `tools/cron/cron.mjs`, their job files and run records; served read-only at `/api/crons`, kept 30 s; page `web/js/views/crons.js` (`#/crons`) |
 | `vscode.mjs` | one click to a live session's tab (plan 018): the VS Code window holding its folder, from `storage.json`; `code <window>` then `code --open-url`, hidden, no shell |
+| `bridges.mjs`, `vscode-bridge/` | the cockpit inside VS Code (plan 025): `install.mjs` writes a stub extension that loads `bridge.mjs` from Core and follows its changes; each window serves `127.0.0.1` with a token and registers in `~/.claude/cockpit/bridges`; `bridges.mjs` finds a session's window and puts the text in its chat tab's box (`/api/compose`) or opens a new tab (`/api/launch`). The owner presses Enter in VS Code: the chat tab takes no outside send |
 | `../run-log/flow-yaml.mjs` | the reader of the run log's YAML, beside its writer |
 
 Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016; its "Recent only" filter and resolve marks), `inbox.mjs` (what waits for the owner, plan 023: Answer, Review, Working; the one count of the rail, Now's header, Now's default sections and the tab title; served at `/api/inbox`), `topics.mjs` (the Topics screen's buckets: active now, on standby, resolved; the boards' "Recent only" rule; thresholds in `LIMITS`), `stages.mjs` (a task's stage, plan 015), `reply.mjs` (where an answer to a session goes, plan 017).
@@ -38,7 +39,7 @@ The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page
 
 ## Rules
 
-1. Read-only and local (CKP-PRIN-01, 03), except continuing an ended session (plan 017): a POST that `writeRefusal` lets through (same origin, the start token, JSON); no dependency and no build step (CKP-PRIN-05).
+1. Read-only and local (CKP-PRIN-01, 03), except continuing an ended session (plan 017) and handing the owner's text to a VS Code chat tab, which the owner sends (plan 025, CKP-SES-06): a POST that `writeRefusal` lets through (same origin, the start token, JSON); no dependency and no build step (CKP-PRIN-05).
 2. One home per rule: a word or a state rule in `shared/vocab.mjs`, a number or time format in `shared/format.mjs` and `shared/time.mjs`, a threshold in `limits.mjs` (or `ANALYTICS`). Never a second copy.
 3. Markup only through `html``…``: every value is escaped unless it is markup itself; attributes in double quotes; a list renders item by item (no `.join('')`, no `+=` of markup; a separator between pieces of markup is `join(list, sep)` from `html.js`). Text stays a plain template string (a sentence, a tooltip line, a label joined with `' · '`): tagging text as `html`` ` and then joining or concatenating it escapes it twice. `raw()` only for a constant of the page.
 4. A view is a pure function of the snapshot and the UI state; it imports `ui/`, `charts/`, `derive.js`, `shared/`, never another view and never `main.js`. Only `main.js` touches the DOM.
@@ -71,3 +72,11 @@ node tools/cockpit/serve.mjs --port 4317     # an agent runs it hidden (R-OPS-03
 ```
 
 `web/js/render.test.mjs` renders every route over the fixture with store texts that carry markup: a failure there is a value that became markup, markup escaped twice, or a tag with two `class` attributes. Then look at the changed screen at 1440 px and 390 px, light and dark: no horizontal scroll, no console error.
+
+With a headless browser (`PLAYWRIGHT_CORE`, `CHROME_BIN`; default: the npx cache and ms-playwright), outside the unit suite:
+
+```
+node --test tools/cockpit/dev/layout.e2e.mjs tools/cockpit/dev/compose.e2e.mjs   # the layout check on the fixture; the page to the bridge over a fake vscode
+node tools/cockpit/dev/layout-check.mjs --base http://127.0.0.1:4317/            # every route on real data
+node tools/cockpit/dev/live-check.mjs                                            # the real window: opens a chat tab and waits for the owner's two Enter presses
+```

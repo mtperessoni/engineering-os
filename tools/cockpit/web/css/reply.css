@@ -9,4 +9,4 @@
 /* A sheet's lettered choices, one row per decision, and the reply opened under a Now line (plan 023 slice 5). */
 .rpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .rpick-n { font-size: var(--fs-sm); color: var(--ink-2); min-width: 7rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oline-reply { grid-column: 1 / -1; padding: 4px 0 6px; }
+.oline-reply { padding: 4px 0 6px; }

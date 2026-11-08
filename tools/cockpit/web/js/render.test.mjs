@@ -60,6 +60,7 @@ function page() {
   globalThis.fetch = async (url) => {
     const u = new URL(url, 'http://127.0.0.1');
     const body = u.pathname === '/api/session' ? snap.sessions.find((x) => x.id === u.searchParams.get('id'))
+      : u.pathname === '/api/launch' ? { playbooks: [{ name: 'bug-resolution', summary: `${EVIL} fix` }], windows: [{ id: 7, folders: [`c:/${EVIL}`] }, { id: 8, folders: ['c:/a', 'c:/b'] }] }
       : u.pathname === '/api/run' ? (({ dir, ...r }) => r)(snap.runs.find((x) => x.id === u.searchParams.get('id')))
         : u.pathname === '/api/analytics' ? analyticsOf(snap, { days: Number(u.searchParams.get('days')), now: f.opts.now, project: u.searchParams.get('project') || null })
           : u.pathname === '/api/eos' ? eosSample(snap)
@@ -73,7 +74,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/runs', '#/runs/bug-resolution', '#/focus', '#/compact', '#/work', '#/work/topics', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/work/topics', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
@@ -192,7 +193,7 @@ test('plan 023 slice 3: Now is the inbox: each open session in one section, the 
   S.snap = P; S.seenMarks = new Set(); S.show = new Set();
 });
 
-test('plan 023 slice 5: a line to answer opens its reply in place: the sheet\'s picks, the box, Copy and open in VS Code', T, async () => {
+test('plan 023 slice 5: a line to answer opens its reply in place: the sheet\'s picks, the box, Send to VS Code', T, async () => {
   const base = P.sessions.find((x) => x.live && x.open?.session);
   assert.ok(base, 'the fixture has an open session VS Code can open');
   const at = new Date(Date.now() - 5 * 60000).toISOString();
@@ -276,7 +277,7 @@ test('the project page says when its analytics cannot be read, and never waits o
   } finally { globalThis.fetch = real; }
 });
 
-test('plan 023 slice 7: the rail is Now, Work, Alerts, Insights, Crons; old routes redirect and render the same view', T, async () => {
+test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, Insights, Crons; old routes redirect and render the same view', T, async () => {
   const { redirectOf } = await import('./routes.js');
   assert.equal(redirectOf('#/topics'), '#/work/topics');
   assert.equal(redirectOf('#/tokens'), '#/insights/tokens');
@@ -291,7 +292,7 @@ test('plan 023 slice 7: the rail is Now, Work, Alerts, Insights, Crons; old rout
   const { rail } = await import('./views/rail.js');
   const nav = String(rail('#/work/topics').nav);
   const views = [...nav.slice(0, nav.indexOf('aria-label="Projects"')).matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(views, ['#/', '#/work', '#/runs', '#/alerts', '#/insights', '#/crons']);
+  assert.deepEqual(views, ['#/', '#/new', '#/work', '#/runs', '#/alerts', '#/insights', '#/crons']);
   assert.match(nav, /class="nav-item active" href="#\/work"/, 'Topics lights Work');
   const work = String(await route('#/work/topics'));
   assert.match(work, /href="#\/work"[^>]*>Board</);
@@ -345,4 +346,17 @@ test('plan 024: "your move" says what to do: the sheet that waits and its button
   assert.match(stage, /gate G2\.1/);
   assert.match(stage, /plan\.md/, 'the sheet it means');
   assert.doesNotMatch(stage, /data-file=/, 'no third Open the sheet: the waiting card above has it');
+});
+
+test('plan 025: New session lists the windows and the playbooks, and says when no window is connected', T, async () => {
+  Object.assign(S, { snap: P, version: P.version, details: false, show: new Set(), page: {} });
+  const m = check('new session', await route('#/new'));
+  assert.match(m, /data-launch-window="8"[^>]*>a \+1</);
+  assert.match(m, /data-launch-playbook="bug-resolution"/);
+  assert.match(m, /data-launch-playbook=""/, 'a plain session too');
+  assert.match(m, /data-launch-go/);
+  assert.match(String(rail('#/new').nav), /href="#\/new"/);
+  const { viewNew } = await import('./views/new.js');
+  assert.match(String(await viewNew({ read: async () => ({ playbooks: [], windows: [] }) })), /No VS Code window is connected/);
+  assert.match(String(await viewNew({ read: async () => ({ error: 'gone' }) })), /gone/);
 });

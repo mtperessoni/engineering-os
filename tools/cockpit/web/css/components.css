@@ -18,6 +18,12 @@
 .open-vsc { white-space: nowrap; }
 @media (max-width: 640px) { .open-row { flex-direction: column; } .open-act { padding: 0 16px 11px; } }
 .sep::before { content: "·"; margin-right: 10px; color: var(--muted); }
+/* In a wrapping row the separator hangs in the gap before its item, and the row clips it when the item starts a line
+   (plan 025; the pattern of .oline-facts in queue.css). */
+.meta.mt-10, .stg-move-main .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.row .meta, .jbody .meta, .oline-main .meta, .reply-job .meta, .stg-move-main .meta, .meta.mt-10 { overflow: hidden; }
+.row .meta > .sep, .jbody .meta > .sep, .oline-main .meta > .sep, .reply-job .meta > .sep, .stg-move-main .meta > .sep, .meta.mt-10 > .sep { position: relative; }
+.row .meta > .sep::before, .jbody .meta > .sep::before, .oline-main .meta > .sep::before, .reply-job .meta > .sep::before, .stg-move-main .meta > .sep::before, .meta.mt-10 > .sep::before { position: absolute; left: -8px; margin-right: 0; }
 .empty { padding: 22px 16px; color: var(--muted); text-align: center; font-size: var(--fs-md); }
 
 /* pills: status = icon + label, never colour alone */
