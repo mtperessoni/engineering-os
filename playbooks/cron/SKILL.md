@@ -1,0 +1,55 @@
+---
+name: cron
+description: >-
+  Use when the owner asks to schedule, list, pause, resume, remove or run now a recurring job of this project, such as a PR review every few hours ("/cron add", "agenda um review de PR de 3 em 3 horas"). Do not use when the ask is a one-off run, a /loop or a cloud /schedule routine.
+compatibility: "Windows Task Scheduler, Node and git; Bitbucket credentials as BITBUCKET_USER/BITBUCKET_TOKEN user variables or ~/.netrc."
+metadata:
+  eos-kind: "playbook"
+  eos-version: "0.1.0"
+  eos-maturity: "draft"
+  eos-origin: "Plan 021 (2026-11-08): the owner asked for recurring PR reviews per project (scan Bitbucket, skip PRs that are theirs or still have open comments of theirs), easy to register, visible in the cockpit, and running without Engineering OS."
+  eos-owner: "owner"
+  eos-requires: ""
+  eos-bindings: ""
+  eos-review-by: "2027-05-08"
+---
+
+# cron
+
+Register and manage the scheduled jobs of the project this session was opened in. Below, `<cron>` is `node "$EOS_CORE/tools/cron/cron.mjs"` and `<repo>` is the project's main checkout: the parent of `git rev-parse --path-format=absolute --git-common-dir`. How a start works (window re-check, lock, triage T1–T7, draft guard, records) is in Core's `changes/021-project-crons/plan.md`; read it only when the owner asks why a PR was or was not reviewed.
+
+## S0 Start
+
+Read `shared/run-contract.md` first, for its gates and outward-action rules. This playbook keeps no run folder: the job file, state and run records live in the project, and the sheet is in chat. It never posts, approves or sends anything out ([R-OUT-01]).
+
+## Manage
+
+| Owner asks | Run |
+|---|---|
+| list | `<cron> list` (every project's jobs, next start, status) |
+| check now, without reviewing | `<cron> check --repo <repo> --job <name>` (each open PR with its reason) |
+| pause, resume, remove, run now | `<cron> <action> --repo <repo> --job <name>`, the action being `pause`, `resume`, `remove` or `run-now` |
+| change a job | edit `<repo>/.claude/crons/<name>.json`, then `<cron> sync --repo <repo> --job <name>` |
+
+`remove` deletes the task only; the job file, state and run records stay until the owner asks to delete them. Each start's record is `<repo>/.claude/crons/runs/<name>/<started>.json`; the cockpit shows them at `#/crons`.
+
+## Add
+
+1. Work out each field, asking the owner only for what the project cannot tell you:
+   - `name`: lower-case letters, digits and dashes (`pr-review`).
+   - `every`, `from`, `to`, `days`: for example `3h`, `09:00`, `18:00`, `mon-fri`; `to` is included.
+   - `check`: `{ "source": "bitbucket-prs", "repo": "<workspace>/<repo>", "me": "<uuid>", "max": 3 }`. The repo comes from `git remote get-url origin`; `me` from `<cron> whoami --bitbucket <workspace>/<repo>` (add `--nickname <name>` when the token cannot read the account); it prints the uuid and where it came from, and the owner confirms it is theirs on the decision sheet. When `sync` says the task belongs to another repository, rename the job.
+   - `run`: `{ "prompt": "/<skill> {id} <its no-post flag>" }` for a skill, or `{ "agent": "<agent>", "prompt": "Review PR {id} ..." }` for an agent. `{id}` is the PR id. Add `cleanup` with the worktrees the skill creates per PR and `drafts` with the output files worth keeping, both relative to `cwd` with `{id}`.
+   - `cwd`: a worktree dedicated to the job, on a branch that has the skill or agent, so the owner's checkout is never touched. When there is none, propose the `git worktree add` command and let the owner decide.
+   - `allowedTools`: read the skill or agent and list exactly what it uses, in the harness's permission syntax: the shell command prefixes of its scripts and git, file reading, searching and writing, subagents, and the connector tools it calls. Never every shell command.
+   - `permissionMode` `acceptEdits` (`plan` for a read-only job), `maxBudgetUsd` 3, `timeoutMin` 30 (`max × timeoutMin` at most 110), `publishes` false.
+2. Show the job as the decision sheet (R-SCOPE-01): the JSON, when it starts, what each PR run may do, and "Done when:" the task is registered, `check` lists the open PRs with their reasons, `list` shows the next start.
+3. On the owner's yes: `<cron> install --repo <repo>`, write `<repo>/.claude/crons/<name>.json`, `<cron> sync --repo <repo> --job <name>`, `<cron> check --repo <repo> --job <name>`, `<cron> list`. `sync` refuses an invalid job and says why: fix the field, never the validator.
+4. Hand back the task path, the next start, the `check` output and where to watch it (`#/crons`). The first starts run in draft mode; read their records with the owner before any change of mode.
+
+## Rules
+
+- A job never approves, requests changes or merges, and posts nothing: `publishes: true` is refused until the owner changes R-OUT-01 (plan 021 D1).
+- No secret in a job file; credentials stay in the owner's user variables or `~/.netrc`.
+- Register jobs only for the repository this session was opened in (R-PROJ-01).
+- A start that found nothing to review starts no Claude; do not add a job that reviews on every start.

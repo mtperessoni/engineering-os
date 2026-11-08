@@ -17,6 +17,7 @@ Server side (Node ≥ 24, standard library only):
 | `analytics.mjs`, `progress.mjs`, `transcript.mjs`, `audit.mjs`, `eos-usage.mjs` | cost and reasons (`ANALYTICS`), a task's progress (plan 013), a session's audit and token use (plan 010) |
 | `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`), the write guard (`writeRefusal`) |
 | `control.mjs` | continuing an ended session (plan 017): `claude -r <id> -p` hidden in its folder, jobs in memory, stopped by PID tree |
+| `sources/crons.mjs` | each project's scheduled jobs (plan 021): the `\Claude Crons\` tasks from `tools/cron/cron.mjs`, their job files and run records; served read-only at `/api/crons`, kept 30 s; page `web/js/views/crons.js` (`#/crons`) |
 | `vscode.mjs` | one click to a live session's tab (plan 018): the VS Code window holding its folder, from `storage.json`; `code <window>` then `code --open-url`, hidden, no shell |
 | `../run-log/flow-yaml.mjs` | the reader of the run log's YAML, beside its writer |
 

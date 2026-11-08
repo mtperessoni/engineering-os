@@ -21,6 +21,16 @@ export const STATUS = table({
   confirmed: ['ok', '✓', 'confirmed'], probable: ['partial', '≈', 'probable'], unverified: ['', '?', 'unverified'], refuted: ['bad', '✕', 'refuted'],
   pass: ['ok', '✓', 'passed'], waiting: ['wait', '⏸', 'waiting'],
 });
+/** Why a scheduled PR review did or did not review a PR (plan 021 triage). */
+export const CRON_REASON = table({
+  T1: 'draft', T2: 'yours', T3: 'never reviewed by you: reviewed', T4: 'your comments are still open', T5: 'changed since your review: reviewed again',
+  T6: 'nothing new since your review', T7: 'failed twice on this commit', 'over max': 'over the per-run limit: next window',
+});
+/** How a scheduled job's start ended: [status for the pill, words]. */
+export const CRON_OUTCOME = table({
+  idle: ['ok', 'nothing to review'], ran: ['done', 'reviewed'], failed: ['fail', 'a review failed'], breach: ['error', 'posted in draft mode'],
+  busy: ['waiting', 'another job was running'], skipped: ['partial', 'skipped'], 'outside window': ['stopped', 'outside its window'], error: ['error', 'error'],
+});
 /** Alert severity letters for the badge. */
 export const SEV = table({ critical: 'C', high: 'H', medium: 'M', low: 'L' });
 /** Kinds of work (log.mjs subjectOf naming): [label, icon], and what each means. */

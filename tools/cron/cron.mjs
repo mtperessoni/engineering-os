@@ -118,12 +118,15 @@ const readJob = (repo, name) => {
 };
 
 /** Validates the job and creates or replaces its task. */
-export function sync({ repo, name, schtasks = schtasksSync, env = process.env, node = process.execPath, user = `${env.USERDOMAIN ?? os.hostname()}\\${env.USERNAME ?? os.userInfo().username}` }) {
+export function sync({ repo, name, schtasks = schtasksSync, env = process.env, node = process.execPath, user = `${env.USERDOMAIN ?? os.hostname()}\\${env.USERNAME ?? os.userInfo().username}`, tasks = () => list() }) {
   const job = readJob(repo, name);
   const errs = validateJob(job, { env, name });
   if (errs.length) throw new Error(`${name}: ${errs.join('; ')}`);
   const runner = path.join(cronDir(repo), 'run.mjs');
   if (!fs.existsSync(runner)) throw new Error(`no runner in ${repo}: run install first`);
+  // The task path names the repository by its folder: never replace the task of another repository with the same name.
+  const clash = tasks().find((t) => t.task === taskPath(repo, name) && t.runner && path.resolve(t.runner).toLowerCase() !== path.resolve(runner).toLowerCase());
+  if (clash) throw new Error(`${clash.task} belongs to another repository (${clash.runner}); rename the job`);
   const cwd = path.resolve(repo, job.cwd ?? '.');
   const xml = taskXml(job, { runner: path.resolve(runner), name, node, cwd, user });
   const file = path.join(os.tmpdir(), `claude-cron-${process.pid}-${name}.xml`);
@@ -138,26 +141,37 @@ export function sync({ repo, name, schtasks = schtasksSync, env = process.env, n
   return { task, cwd };
 }
 
-const csvRow = (line) => [...line.matchAll(/"((?:[^"]|"")*)"/g)].map((m) => m[1].replace(/""/g, '"'));
+// schtasks /query prints in the console's code page and the Windows language; Get-ScheduledTask gives the state's
+// English name and dates as numbers, so the list reads the same on every machine.
+const LIST_PS = "$ErrorActionPreference='Stop'; $t = @(Get-ScheduledTask -TaskPath '\\Claude Crons\\*' -ErrorAction SilentlyContinue); "
+  + "@($t | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; [pscustomobject]@{ path = $_.TaskPath; name = $_.TaskName; state = \"$($_.State)\"; "
+  + "next = $i.NextRunTime; last = $i.LastRunTime; result = $i.LastTaskResult; args = $_.Actions[0].Arguments; cwd = $_.Actions[0].WorkingDirectory } }) | ConvertTo-Json -Depth 3";
 
-/** Every task under \Claude Crons\ with its next start, status, runner and working folder. */
-export function list({ schtasks = schtasksSync } = {}) {
-  const r = schtasks(['/query', '/fo', 'csv', '/nh']);
-  if (r.status !== 0) throw new Error(`schtasks /query failed: ${(r.stderr || r.stdout).trim()}`);
-  const seen = new Set();
-  const rows = [];
-  for (const line of r.stdout.split(/\r?\n/)) {
-    const [task, next, status] = csvRow(line);
-    if (!task?.startsWith(ROOT) || seen.has(task)) continue;
-    seen.add(task);
+function psSync(script) {
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ${script}`], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
+  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+}
+
+/** A PowerShell date: `/Date(ms)/` from ConvertTo-Json, or an ISO string. Null when unset (year 1999 or earlier). */
+const psDate = (v) => {
+  const ms = /\/Date\((-?\d+)\)\//.exec(String(v ?? ''))?.[1];
+  const t = ms ? Number(ms) : Date.parse(v ?? '');
+  return Number.isFinite(t) && t > Date.UTC(2000, 0, 1) ? new Date(t).toISOString() : null;
+};
+
+/** Every task under \Claude Crons\ with its next and last start, state, runner and working folder. */
+export function list({ ps = psSync } = {}) {
+  const r = ps(LIST_PS);
+  if (r.status !== 0) throw new Error(`Get-ScheduledTask failed: ${(r.stderr || r.stdout).trim().slice(0, 300)}`);
+  const text = r.stdout.trim();
+  if (!text) return [];
+  const parsed = JSON.parse(text);
+  return (Array.isArray(parsed) ? parsed : [parsed]).map((t) => {
+    const task = `${t.path}${t.name}`;
     const [project, job] = task.slice(ROOT.length).split('\\');
-    const xml = schtasks(['/query', '/tn', task, '/xml']).stdout;
-    const args = /<Arguments>([^<]*)<\/Arguments>/.exec(xml)?.[1] ?? '';
-    const runner = [...args.matchAll(/"([^"]+)"/g)].map((m) => m[1]).find((p) => p.endsWith('run.mjs')) ?? null;
-    const cwd = /<WorkingDirectory>([^<]*)<\/WorkingDirectory>/.exec(xml)?.[1] ?? null;
-    rows.push({ task, project, job, next, status, runner, cwd });
-  }
-  return rows;
+    const runner = [...String(t.args ?? '').matchAll(/"([^"]+)"/g)].map((m) => m[1]).find((p) => p.endsWith('run.mjs')) ?? null;
+    return { task, project, job, next: psDate(t.next), last: psDate(t.last), result: t.result ?? null, status: t.state, runner, cwd: t.cwd ?? null };
+  });
 }
 
 function bitbucketGet() {
@@ -174,12 +188,16 @@ function bitbucketGet() {
 /** The owner's Bitbucket account uuid, the job's `me`: from /2.0/user, else (a token without the account scope) from
  *  the open or merged PRs of `repo` that `nickname` authored. */
 export async function whoami({ repo, nickname, http = bitbucketGet() }) {
-  try { const u = await http('https://api.bitbucket.org/2.0/user'); if (u?.uuid) return u.uuid; } catch { /* scope missing: try the PRs */ }
-  if (!nickname) throw new Error('this token cannot read the account: pass --nickname <your Bitbucket nickname>');
+  let why = '';
+  try {
+    const u = await http('https://api.bitbucket.org/2.0/user');
+    if (u?.uuid) return { uuid: u.uuid, via: `the token's account: ${u.display_name ?? '?'} (${u.nickname ?? '?'})` };
+  } catch (e) { why = e.message; /* a token without the account scope: try the PRs */ }
+  if (!nickname) throw new Error(`this token cannot read the account (${why}): pass --nickname <your Bitbucket nickname>`);
   for (const state of ['OPEN', 'MERGED']) {
-    const page = await http(`https://api.bitbucket.org/2.0/repositories/${repo}/pullrequests?state=${state}&pagelen=50&fields=values.author.uuid,values.author.nickname`);
+    const page = await http(`https://api.bitbucket.org/2.0/repositories/${repo}/pullrequests?state=${state}&pagelen=50&fields=values.id,values.author.uuid,values.author.nickname,values.author.display_name`);
     const hit = (page.values ?? []).find((p) => p.author?.nickname === nickname);
-    if (hit) return hit.author.uuid;
+    if (hit) return { uuid: hit.author.uuid, via: `the author of PR #${hit.id}: ${hit.author.display_name ?? '?'} (${nickname}); confirm it is you` };
   }
   throw new Error(`no PR of ${repo} authored by ${nickname}`);
 }
@@ -211,14 +229,14 @@ function main(argv) {
   }
   if (cmd === 'whoami') {
     if (!opt('bitbucket')) throw new Error('whoami needs --bitbucket <workspace>/<repo> [--nickname <name>]');
-    return whoami({ repo: opt('bitbucket'), nickname: opt('nickname') }).then((uuid) => { console.log(uuid); return 0; });
+    return whoami({ repo: opt('bitbucket'), nickname: opt('nickname') }).then(({ uuid, via }) => { console.log(`${uuid}\t${via}`); return 0; });
   }
   if (cmd === 'list') { for (const t of list()) console.log(`${t.task}\t${t.status}\tnext ${t.next}\t${t.cwd ?? ''}`); return 0; }
   if (ACTIONS[cmd]) { need(repo, name); console.log(`${cmd}: ${act({ action: cmd, repo, name }).task}`); return 0; }
-  console.error('usage: cron.mjs install|sync|check|list|pause|resume|remove|run-now [--repo <path>] [--job <name>]');
+  console.error('usage: cron.mjs install|sync|check|list|pause|resume|remove|run-now [--repo <path>] [--job <name>] | whoami --bitbucket <workspace>/<repo> [--nickname <name>]');
   return 2;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
+  Promise.resolve().then(() => main(process.argv.slice(2))).then((code) => { process.exitCode = code; }, (e) => { console.error(e.message); process.exitCode = 1; });
 }

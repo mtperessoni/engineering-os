@@ -23,6 +23,7 @@ import { TEXT_FILE } from './shared/vocab.mjs';
 import { createControl } from './control.mjs';
 import { createOpener } from './vscode.mjs';
 import { lastMessageOf } from './message.mjs';
+import { cronsOf } from './sources/crons.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
@@ -32,6 +33,7 @@ const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'] };
 const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
 const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 const FILE_MAX = 512 * 1024;
+const CRONS_MS = 30000; // how long the scheduled jobs' answer is kept
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
@@ -92,8 +94,10 @@ function readJson(req) {
   });
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, control = createControl(), opener = createOpener() } = {}) {
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, control = createControl(), opener = createOpener(), crons = () => cronsOf() } = {}) {
   const cache = createCache();
+  // Scheduled jobs (plan 021): schtasks is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
+  let cronRead = { at: 0, body: null };
   const token = crypto.randomBytes(16).toString('hex');
   let snap = null, liteJson = '', version = '', built = 0, error = null, rest = null, generated = null;
   let analytics = { key: null, bodies: new Map() };
@@ -189,6 +193,13 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       const key = `${days}:${project ?? ''}`;
       if (!analytics.bodies.has(key)) analytics.bodies.set(key, JSON.stringify(analyticsOf(snap, { days, now: model.now ?? Date.now(), project })));
       return send(res, 200, 'application/json; charset=utf-8', analytics.bodies.get(key));
+    }
+    if (url.pathname === '/api/crons') {
+      if (!cronRead.body || Date.now() - cronRead.at > CRONS_MS || url.searchParams.has('fresh')) {
+        // A failure is kept as long as an answer, so an open page does not start a reader on every render.
+        try { cronRead = { at: Date.now(), body: JSON.stringify({ jobs: crons() }), code: 200 }; } catch (e) { cronRead = { at: Date.now(), body: JSON.stringify({ error: `the scheduled jobs cannot be read: ${e.message}` }), code: 500 }; }
+      }
+      return send(res, cronRead.code, 'application/json; charset=utf-8', cronRead.body);
     }
     if (url.pathname === '/api/eos') {
       if (!snap) rebuild();

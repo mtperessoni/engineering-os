@@ -4,6 +4,7 @@ import { table } from '../../shared/vocab.mjs';
 import { viewAlerts } from './views/alerts.js';
 import { viewAnalytics } from './views/analytics.js';
 import { viewCost } from './views/cost.js';
+import { viewCrons } from './views/crons.js';
 import { viewNow } from './views/now.js';
 import { viewProject } from './views/project.js';
 import { viewSession } from './views/session.js';
@@ -23,6 +24,7 @@ export const ROUTES = table({
   topics: () => viewTopics(), // #/topics: active now, on standby, resolved (owner request, 2026-11-08)
   alerts: () => viewAlerts(),
   tokens: () => viewTokens(),
+  crons: () => viewCrons(), // #/crons: each project's scheduled jobs (plan 021)
   analytics: ([tab = '', project = '']) => viewAnalytics(tab === 'overview' ? '' : tab, project), // #/analytics[/overview|/projects|/sessions|/tasks|/eos[/<project>]]
 });
 

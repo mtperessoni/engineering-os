@@ -22,6 +22,20 @@ export async function lastMessage(id, last) {
   return value;
 }
 
+/** The scheduled jobs (plan 021), read again after 30 s; { error } when the server could not read them. */
+let cronsRead = { at: 0, value: null };
+export async function cronJobs() {
+  if (cronsRead.value && Date.now() - cronsRead.at < 30000) return cronsRead.value;
+  let value;
+  try {
+    const r = await fetch('/api/crons', { cache: 'no-store' });
+    const v = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+    value = r.ok ? v : { error: v.error ?? `HTTP ${r.status}` };
+  } catch (e) { value = { error: e.message }; }
+  cronsRead = { at: Date.now(), value };
+  return value;
+}
+
 /** What of engineering-os the work used over a range (plan 010 slice 9); cached per snapshot version and range. */
 export async function eosUsage(days) {
   const key = `${S.version}:${days}`;

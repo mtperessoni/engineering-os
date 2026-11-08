@@ -78,29 +78,37 @@ test('sync writes the task through schtasks /create /xml and refuses an invalid 
   fs.writeFileSync(path.join(r, '.claude', 'crons', 'review.json'), JSON.stringify(job()));
   const calls = [];
   const schtasks = (args) => { calls.push(args); return { status: 0, stdout: 'ok' }; };
-  const out = sync({ repo: r, name: 'review', schtasks, env: {} });
+  const other = { task: `\\Claude Crons\\${path.basename(r)}\\review`, runner: 'C:\\elsewhere\\same-name\\.claude\\crons\\run.mjs' };
+  assert.throws(() => sync({ repo: r, name: 'review', schtasks, env: {}, tasks: () => [other] }), /another repository/);
+  assert.equal(calls.length, 0, 'nothing replaced');
+  const out = sync({ repo: r, name: 'review', schtasks, env: {}, tasks: () => [] });
   assert.equal(out.task, `\\Claude Crons\\${path.basename(r)}\\review`);
   assert.deepEqual(calls[0].slice(0, 3), ['/create', '/tn', out.task]);
   assert.ok(calls[0].includes('/xml') && calls[0].includes('/f'));
   fs.writeFileSync(path.join(r, '.claude', 'crons', 'bad.json'), JSON.stringify(job({ every: 'x' })));
-  assert.throws(() => sync({ repo: r, name: 'bad', schtasks, env: {} }), /every/);
+  assert.throws(() => sync({ repo: r, name: 'bad', schtasks, env: {}, tasks: () => [] }), /every/);
 });
 
 test('whoami reads the account uuid from /user, else from the PRs that nickname authored', T, async () => {
-  assert.equal(await whoami({ repo: 'w/r', http: async (u) => (u.endsWith('/user') ? { uuid: '{u1}', nickname: 'me' } : assert.fail(u)) }), '{u1}');
+  assert.deepEqual(await whoami({ repo: 'w/r', http: async (u) => (u.endsWith('/user') ? { uuid: '{u1}', nickname: 'me', display_name: 'Me Myself' } : assert.fail(u)) }), { uuid: '{u1}', via: 'the token\'s account: Me Myself (me)' });
   const http = async (u) => {
     if (u.endsWith('/user')) throw new Error('Bitbucket 403 on /2.0/user');
-    if (u.includes('state=MERGED')) return { values: [{ author: { uuid: '{x}', nickname: 'other' } }, { author: { uuid: '{u2}', nickname: 'me' } }] };
+    if (u.includes('state=MERGED')) return { values: [{ id: 8, author: { uuid: '{x}', nickname: 'other' } }, { id: 9, author: { uuid: '{u2}', nickname: 'me', display_name: 'Me Myself' } }] };
     return { values: [] };
   };
-  assert.equal(await whoami({ repo: 'w/r', nickname: 'me', http }), '{u2}');
+  assert.deepEqual(await whoami({ repo: 'w/r', nickname: 'me', http }), { uuid: '{u2}', via: 'the author of PR #9: Me Myself (me); confirm it is you' });
   await assert.rejects(whoami({ repo: 'w/r', http }), /nickname/);
 });
 
-test('list keeps only Claude Crons tasks and reads their repo from the task XML', T, () => {
-  const csv = '"\\Claude Crons\\my-repo\\review","09/11/2026 12:00:00","Ready"\r\n"\\Other\\x","N/A","Ready"\r\n';
-  const xml = '<Task><Actions><Exec><Arguments>--headless "C:\\node.exe" "C:\\p\\my-repo\\.claude\\crons\\run.mjs" review</Arguments><WorkingDirectory>C:\\p\\wt</WorkingDirectory></Exec></Actions></Task>';
-  const schtasks = (args) => ({ status: 0, stdout: args.includes('/xml') ? xml : csv });
-  const rows = list({ schtasks });
-  assert.deepEqual(rows, [{ task: '\\Claude Crons\\my-repo\\review', project: 'my-repo', job: 'review', next: '09/11/2026 12:00:00', status: 'Ready', runner: 'C:\\p\\my-repo\\.claude\\crons\\run.mjs', cwd: 'C:\\p\\wt' }]);
+test('list reads the Claude Crons tasks with their state in English and their dates as ISO', T, () => {
+  const out = JSON.stringify([
+    { path: '\\Claude Crons\\my-repo\\', name: 'review', state: 'Ready', next: '/Date(1762696800000)/', last: '/Date(1762686000000)/', result: 0,
+      args: '--headless "C:\\node.exe" "C:\\p\\my-repo\\.claude\\crons\\run.mjs" review', cwd: 'C:\\p\\wt' },
+  ]);
+  const rows = list({ ps: () => ({ status: 0, stdout: out }) });
+  assert.deepEqual(rows, [{ task: '\\Claude Crons\\my-repo\\review', project: 'my-repo', job: 'review', next: new Date(1762696800000).toISOString(),
+    last: new Date(1762686000000).toISOString(), result: 0, status: 'Ready', runner: 'C:\\p\\my-repo\\.claude\\crons\\run.mjs', cwd: 'C:\\p\\wt' }]);
+  assert.deepEqual(list({ ps: () => ({ status: 0, stdout: '' }) }), [], 'no task: PowerShell prints nothing');
+  const one = JSON.parse(out)[0];
+  assert.equal(list({ ps: () => ({ status: 0, stdout: JSON.stringify(one) }) }).length, 1, 'one task: PowerShell prints an object, not a list');
 });
