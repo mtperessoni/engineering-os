@@ -31,7 +31,7 @@ export const kpi = (label, value, foot = '') => html`<div class="card kpi"><div 
 export const empty = (t) => html`<div class="empty">${t}</div>`;
 export const tipAttr = (lines) => html`data-tip="${lines.filter(Boolean).join('\n')}" tabindex="0"`;
 export const tech = (markup) => html`<span class="tech">${markup}</span>`;
-export const reveal = (key, label) => html`<button class="reveal" data-show="${key}" aria-expanded="${shown(key)}">${shown(key) ? '▴ Hide'
+export const reveal = (key, label) => html`<button class="reveal" data-show="${key}" aria-expanded="${String(shown(key))}">${shown(key) ? '▴ Hide'
   : '▾ Show'} ${label}</button>`;
 // "Open in VS Code" (plan 018 slice 2): one click. The button carries the session id only; the server brings forward the
 // window that holds the session's folder and opens its tab (tools/cockpit/vscode.mjs, POST /api/open, ui/reply.js).

@@ -3,6 +3,7 @@
 // actions the page's buttons call (ui/focus-flow.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fixture } from '../../../test/fixture.mjs';
 import { buildSnapshot } from '../../../model.mjs';
 import { lite } from '../../../serve.mjs';
@@ -29,7 +30,7 @@ const snapX = { ...P, runs: P.runs.map((r) => ({ ...r, waiting: null })), sessio
   mk('BUSY-1', 1, { status: 'busy' })] };
 
 async function focus(o = {}) {
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false,
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false,
     focusId: null, focusAt: 0, focusFrom: '#/', focusSkip: new Set(), ...o });
   return String(await route('#/focus'));
 }
@@ -48,7 +49,8 @@ test('plan 026 slice 3: #/focus opens on the longest wait, says where it is in t
   const html = await focus();
   assert.equal(current(html), 'ANS-OLD');
   assert.match(html, /1 of 3/);
-  assert.match(html, /aria-live="polite"/, 'a screen reader hears the place change');
+  assert.doesNotMatch(html, /aria-live/, 'a live region inside the redrawn page is replaced, so it does not announce');
+  assert.match(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), /id="focus-live"[^>]*aria-live="polite"/, 'the place is announced from outside it');
   assert.match(html, /data-focus-go="ANS-NEW"[^>]*data-key="j"/, 'next is the second item');
   assert.doesNotMatch(html, /BUSY-1/, 'what works is not in the queue');
   assert.match(html, /class="fask">Faço o push\?</, 'the question, without the prefix the state word already says');

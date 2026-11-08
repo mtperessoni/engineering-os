@@ -173,7 +173,7 @@ export const visibleRows = () => recentRows(S.snap.subjects.filter((r) => !r.ali
 
 /** Now's orchestration (plan 016) under the "Recent only" switch: open sessions active, and sessions ended, within
  *  recentHours, and no topic the owner resolved since its last activity (shared/orchestrate.mjs isResolved). */
-const nowOpts = (now) => ({ now, seen: S.seenMarks, pinned: S.pins, resolved: S.resolved, recentHours: S.recent ? limitsOf(S.snap).recentHours : null });
+const nowOpts = (now) => ({ now, seen: S.seenMarks, resolved: S.resolved, recentHours: S.recent ? limitsOf(S.snap).recentHours : null });
 export const nowOrchestration = (now = Date.now()) => orchestrate(S.snap, nowOpts(now));
 
 /** The inbox (plan 023) over the same switches as Now: the one count of the rail, Now's header and the tab title. */

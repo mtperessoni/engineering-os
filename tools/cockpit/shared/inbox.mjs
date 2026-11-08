@@ -9,13 +9,13 @@
 import { ANSWER, REVIEW, isResolved, orchestrate } from './orchestrate.mjs';
 import { ms } from './time.mjs';
 
-/** The inbox of a page snapshot. opts: those of orchestrate() (now, seen, pinned, resolved, recentHours). Each list is
+/** The inbox of a page snapshot. opts: those of orchestrate() (now, seen, resolved, recentHours). Each list is
  *  longest wait first (Working: latest activity first). Items carry the session record or the run for the page. */
 export function inboxOf(snap, opts = {}) {
   const orch = orchestrate(snap, opts);
   const rows = orch.groups.flatMap((g) => g.rows.map((r) => ({ kind: 'session', id: r.id, light: r.light, key: r.key, since: r.since, last: r.last, session: r.session, topic: g })));
-  // A gate is carried by an open session linked to its run whose need is already counted or marked seen.
-  const carried = new Set(rows.filter((r) => ANSWER.has(r.light) || r.light === 'seen').flatMap((r) => (r.session.runs ?? []).map((l) => l?.run)));
+  // A gate is carried by an open session surely linked to its run (a probable link is a guess, plan 026) whose need is already counted or marked seen.
+  const carried = new Set(rows.filter((r) => ANSWER.has(r.light) || r.light === 'seen').flatMap((r) => (r.session.runs ?? []).filter((l) => l?.link === 'confirmed').map((l) => l.run)));
   // Under "Recent only" a topic the owner resolved leaves with its gate, unless the gate opened after the mark (isResolved).
   const resolvedGate = (r, since) => opts.recentHours != null && isResolved(opts.resolved, `${r.project}/${r.subject}`, since);
   const gates = (snap?.runs ?? []).filter((r) => r?.waiting && !carried.has(r.id))

@@ -444,18 +444,8 @@ body.calm .tech { display: none !important; }
 /* --- Now by topic (plan 016): topic groups, session lines, the compact side panel --- */
 .now-controls { margin-left: auto; align-items: center; }
 .oboard { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.oboard-done { display: flex; flex-direction: column; gap: 10px; }
-.ogroup { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-/* Amber means "to answer" only (plan 023): a group whose most urgent need is a review keeps the neutral edge. */
-.ogroup.waiting, .ogroup.question, .ogroup.decision { border-left-color: var(--warning); }
-.ogroup.busy { border-left-color: var(--accent); }
-.ogroup.pinned { box-shadow: var(--shadow); }
-.ogroup-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.ogroup-title { margin: 0; font-size: var(--fs-base); font-weight: var(--fw-medium); flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .ogroup-stage { display: inline-flex; align-items: center; gap: 6px; }
 .ogroup-ended { padding-top: 2px; }
-.opin { padding: 2px 8px; }
-.opin[aria-pressed="true"] { color: var(--warning); }
 /* The row's grid, its state mark, facts and actions: queue.css (plan 026). */
 .oline-term { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: inline-block; vertical-align: bottom; } /* a terminal name never breaks mid-word */
 .oline:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }

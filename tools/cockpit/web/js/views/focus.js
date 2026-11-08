@@ -77,7 +77,7 @@ export function viewFocus() {
   const behind = reviewing ? box.answer : [];
   return html`<div class="focus">
     <div class="ftop">${back}<span class="fsection">${reviewing ? 'To review' : 'To answer'}</span>
-      <div class="fprog"><span class="fprog-track" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${at + 1}" aria-label="Your place in the queue"><span class="fprog-bar" style="width:${Math.round(((at + 1) / items.length) * 100)}%"></span></span><span class="fprog-n" aria-live="polite">${at + 1} of ${items.length}</span></div>
+      <div class="fprog"><span class="fprog-track" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${at + 1}" aria-label="Your place in the queue"><span class="fprog-bar" style="width:${Math.round(((at + 1) / items.length) * 100)}%"></span></span><span class="fprog-n">${at + 1} of ${items.length}</span></div>
       ${behind.length ? html`<button class="chip fbehind" data-focus-go="${behind[0].id}">${behind.length} still to answer</button>` : ''}</div>
     ${i.kind === 'gate' ? gateCard(i, at) : sessionCard(i, at)}
     <nav class="fnav" aria-label="Move through the queue">${go(prev, 'k', '← Back', 'The previous item (K)')}

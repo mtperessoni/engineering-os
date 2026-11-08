@@ -141,7 +141,7 @@ test('Now and its side panel with a seen mark and the folds open (plan 016; plan
   assert.ok(live.length, 'the fixture has an open session');
   const o = orchestrate(P, {});
   const keys = o.groups.map((g) => g.key);
-  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, pins: new Set([keys.at(-1)]), seenMarks: new Set([seenKey(live[0])]),
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, seenMarks: new Set([seenKey(live[0])]),
     show: new Set(['otoday', ...keys.map((k) => `oended-${k}`)]) });
   const compact = check('now compact', await route('#/compact'));
   assert.match(compact, /class="oboard compact"/);
@@ -152,7 +152,7 @@ test('Now and its side panel with a seen mark and the folds open (plan 016; plan
   assert.match(inbox, /class="oline /, 'a session line');
   assert.doesNotMatch(inbox, /class="ogroup /);
   assert.doesNotMatch(inbox, /data-nowby=/);
-  S.pins = new Set(); S.seenMarks = new Set();
+  S.seenMarks = new Set();
 });
 
 test('plan 023 slice 3: Now is the inbox: each open session in one section, the sections are the inbox, review can be marked seen at once', T, async () => {
@@ -166,7 +166,7 @@ test('plan 023 slice 3: Now is the inbox: each open session in one section, the 
     mk('REV-1', { ask: { kind: 'report', questions: [], options: [], summary: 'Done one' } }),
     mk('REV-2', { ask: { kind: 'report', questions: [], options: [], summary: 'Done two' } }),
     mk('BUSY-1', { status: 'busy' })] };
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
   const now = check('now inbox', await route('#/'));
   const part = (id, next) => now.slice(now.indexOf(`id="${id}"`), next ? now.indexOf(`id="${next}"`) : undefined);
   const answer = part('answer', 'review'), review = part('review', 'working'), working = part('working');
@@ -199,7 +199,7 @@ test('plan 023 slice 5: a line to answer opens its reply in place: the sheet\'s 
   const x = { ...base, id: 'DEC-1', name: 'DEC-1', title: 'DEC-1', status: 'idle', status_since: at, waits: true, on_prompt: false, asking: [], runs: [], entrypoint: 'claude-vscode',
     ask: { kind: 'decision', questions: [], options: [`1. Escopo: A) seguir B) parar ${EVIL}`], summary: 'sheet' } }; // check() asserts EVIL arrives escaped
   const snapX = { ...P, sessions: [...P.sessions.filter((s) => !s.live), x] };
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
   const closed = check('now, reply folded', await route('#/'));
   assert.match(closed, /data-show="reply-DEC-1"/, 'a Reply here toggle');
   assert.doesNotMatch(closed, /data-reply-pick/);
@@ -215,7 +215,7 @@ test('done is done: Now and the rail count only the sessions that wait for you; 
   const idle = (id, name, waits, kind) => ({ ...base, id, name, title: name, status: 'idle', status_since: at, waits,
     ask: { kind, questions: kind === 'report' ? [] : ['Posso seguir?'], options: [], summary: `${name} said` }, asking: [], runs: [] }); // no linked run: a waiting one would make the model's waits true
   const snapX = { ...P, sessions: [...P.sessions.filter((x) => !x.live), idle('w-1', 'ASKS-ONE', true, 'question'), idle('d-1', 'DONE-ONE', false, 'report')] };
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
   const now = check('now inbox, done is done', await route('#/'));
   const needs = now.slice(now.indexOf('id="answer"'), now.indexOf('id="review"'));
   assert.match(needs, /ASKS-ONE/, 'the session that asks waits for you');
@@ -236,7 +236,7 @@ test('plan 023: a session stopped on a prompt in its tab is the first thing to a
   const base = P.sessions.find((x) => x.live);
   const snapX = { ...P, sessions: [...P.sessions.filter((x) => !x.live), { ...base, id: 'p-1', name: 'PROMPT-ONE', title: 'PROMPT-ONE', status: 'idle',
     status_since: new Date(Date.now() - 60000).toISOString(), waits: true, on_prompt: true, ask: null, asking: [] }] };
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
   const now = check('now, a prompt waits', await route('#/'));
   assert.match(now, /stopped on a prompt/);
   assert.match(now, /Stopped on a prompt in its tab/);
