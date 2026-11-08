@@ -25,13 +25,39 @@ export function lightPill(light) {
   return html`<span class="pill olight ${c}" title="${help}"><span class="i" aria-hidden="true">${i}</span>${label}</span>`;
 }
 
+/** A row's state as a mark of fixed width (plan 026 slice 1): its icon, its word for screen readers and on hover. The
+ *  word itself leads the row's facts, so rows of different states keep their titles aligned. */
+function stateMark(light) {
+  const [c, i, label, help] = words(light);
+  return html`<span class="ostate ${c} ${light}" role="img" aria-label="${label}" title="${help}"><span aria-hidden="true">${i}</span></span>`;
+}
+
+/** The facts under a row, in a clipped list (plan 026 slice 1): a separator sits before each fact and the one that
+ *  starts a line falls outside the clip, so no line opens with "·". `facts`: markup or text, empty ones dropped. */
+function factList(light, facts) {
+  const [c, , label] = words(light);
+  const kept = facts.filter(Boolean);
+  return html`<div class="oline-meta"><div class="oline-facts"><span class="ostate-word ${c}">${label}</span>${kept.map((x) => html`<span>${x}</span>`)}</div></div>`;
+}
+
 /** One sentence for the line: what it asks or reports while it waits for you, else what it is doing, else its story. */
 function lineSays(row) {
   const x = row.session;
   if (row.light === 'ended') return x.story?.headline ?? '';
   if (row.light === 'closed') return x.closed?.title ?? x.story?.headline ?? '';
+  if (row.light === 'decision' && x.ask?.kind !== 'decision') { const g = gateAsk(x); if (g) return g; }
   if (NEEDS.has(row.light) || row.light === 'seen') return sessionAsks(x) || sessionSays(x);
   return sessionSays(x);
+}
+
+/** What a session's waiting run asks at its gate (plan 026 slice 1): a decision that comes from the run, not from the
+ *  session's last message, says the gate's question, else its sheet. Null when no linked run waits. */
+function gateAsk(x) {
+  const r = (x.runs ?? []).map((l) => S.snap.runs.find((y) => y.id === l?.run && y.waiting)).find(Boolean);
+  if (!r) return null;
+  const w = r.waiting;
+  const what = w.ask?.question ?? w.sheet_title ?? w.open?.[0] ?? w.answer_hint ?? 'answer its sheet';
+  return `Its run waits at ${w.gate ?? r.next ?? 'a gate'}: ${what}`;
 }
 
 /** Seen / Unmark: a seen need leaves the count until the session's state changes (x on a focused line). */
@@ -79,12 +105,11 @@ export function sessionLine(row, { compact = false, primary = false } = {}) {
   // In the inbox only a turn to review is marked seen: an answer is given, never hidden (review 1 of slices 3-4).
   const markable = primary ? REVIEW.has(row.light) || row.light === 'seen' : NEEDS.has(row.light) || row.light === 'seen';
   return html`<div class="oline ${row.light}" tabindex="0" data-row="${row.id}">
-    ${lightPill(row.light)}
+    ${stateMark(row.light)}
     <div class="oline-main"><div class="oline-title">${link(href.session(x.id), sesName(x))}${x.name && x.title
       ? html` <span class="count oline-term">${x.name}</span>` : ''}</div>
       ${says ? html`<div class="oline-says">${says}</div>` : ''}
-      <div class="meta">${when ? html`<span>${when}</span>` : ''}${run ? html`<span class="sep">${run.text}</span>` : ''}${agents
-        ? html`<span class="sep">${plural(agents, 'subagent')} running</span>` : ''}</div></div>
+      ${factList(row.light, [when, run?.text, agents ? `${plural(agents, 'subagent')} running` : ''])}</div>
     <div class="oline-act">${primary ? primaryAction(row) : ''}${primary && row.light === 'waiting' ? '' : openBtn(x)}${markable ? seenButton(row) : ''}</div>
     ${primary ? inPlaceReply(row) : ''}
   </div>`;
@@ -156,10 +181,10 @@ function gateLine(item, { compact = false } = {}) {
   const act = w.sheet_file ? html`<button class="btn primary" data-file="${w.sheet_file}" data-runid="${r.id}">Open the sheet</button>`
     : html`<a class="btn primary" href="${href.run(r.id)}">Open the run</a>`;
   return html`<div class="oline decision" tabindex="0" data-row="${r.id}" data-gate="${r.id}">
-    ${lightPill('decision')}
+    ${stateMark('decision')}
     <div class="oline-main"><div class="oline-title">${link(href.run(r.id), subjectTitle(row ?? r))}${compact ? '' : html` <span class="count">${projName(r.project)}</span>`}</div>
       ${says ? html`<div class="oline-says">${cut(says, compact ? 120 : 220)}</div>` : ''}
-      <div class="meta"><span>a run waits at a gate</span>${item.since != null ? html`<span class="sep">for ${dur(minsSince(item.since))}</span>` : ''}</div></div>
+      ${factList('decision', ['a run waits at a gate', item.since != null ? `for ${dur(minsSince(item.since))}` : ''])}</div>
     <div class="oline-act">${act}</div>
   </div>`;
 }

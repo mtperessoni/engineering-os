@@ -1,0 +1,43 @@
+/* Now as a queue (plan 026): the rows of the inbox and of a topic. Colours and sizes come from tokens.css. */
+
+/* A row: a state mark of fixed width, the text, and the actions in a column that never moves. */
+.oline { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) 11.5rem; gap: var(--sp-1) var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-2);
+  border-top: 1px solid var(--line); border-radius: var(--r-sm); }
+.oline-act { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.oline-act > .btn { width: 100%; }
+.oline > .oline-reply { grid-column: 2 / -1; }
+
+/* The state mark: one icon on its state's wash; the word is in its title, its label, and first in the facts. */
+.ostate { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2);
+  font-size: var(--fs-md); line-height: 1; }
+.ostate.wait { background: var(--wait-wash); color: #8a5d00; }
+.ostate.busy { background: var(--accent-wash); color: var(--accent); }
+.oline.busy .ostate > span { animation: opulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .oline.busy .ostate > span { animation: none; } }
+:root[data-theme="dark"] .ostate.wait { color: var(--warning); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .ostate.wait { color: var(--warning); } }
+
+/* The facts: a separator before each, clipped where a line starts, so no line opens with "·". */
+.oline-meta { overflow: hidden; margin-top: var(--sp-1); }
+.oline-facts { display: flex; flex-wrap: wrap; row-gap: 2px; margin-left: -14px; font-size: var(--fs-sm); color: var(--ink-2); }
+.oline-facts > span { position: relative; margin-left: 14px; min-width: 0; overflow-wrap: anywhere; }
+.oline-facts > span::before { content: "·"; position: absolute; left: -9px; color: var(--muted); }
+.ostate-word { font-weight: var(--fw-medium); color: var(--ink); }
+.ostate-word.busy { color: var(--accent); }
+
+/* A section of the inbox: its heading clear of its list. */
+.ibox > .section-title { margin: 0 0 var(--sp-2); }
+.ibox + .ibox { margin-top: var(--sp-5); }
+.ibox > .oboard { gap: 0; }
+.ibox > .oboard > .oline:first-child { border-top-color: var(--axis); }
+
+@media (max-width: 640px) {
+  .oline { grid-template-columns: 1.75rem minmax(0, 1fr); }
+  .oline-act { grid-column: 2 / -1; flex-direction: row; flex-wrap: wrap; }
+  .oline-act > .btn { width: auto; }
+  .oline-act > .btn.primary { min-width: 6.5rem; } /* "Answer" and "Close" take the same room: the next button stays put */
+}
+.oboard.compact .oline { grid-template-columns: 1.75rem minmax(0, 1fr); }
+.oboard.compact .oline-act { grid-column: 2 / -1; flex-direction: row; flex-wrap: wrap; }
+.oboard.compact .oline-act > .btn { width: auto; }
+.oboard.compact .oline-act > .btn.primary { min-width: 6.5rem; }
