@@ -21,7 +21,6 @@
  * @property {Alert[]} alerts_quality friction, no check and unfiled: quality signals, not actions
  * @property {(Alert & {resolved_by: string})[]} alerts_resolved resolved by later work: the task closed, or a later green check
  * @property {Kpis} kpis
- * @property {TokensDay[]} tokensByDay
  * @property {{file: string, error: string}[]} skipped files that could not be read (shown with Details)
  */
 
@@ -41,7 +40,6 @@
  * @property {Snapshot['alerts_quality']} alerts_quality
  * @property {Snapshot['alerts_resolved']} alerts_resolved
  * @property {Kpis} kpis
- * @property {TokensDay[]} tokensByDay
  * @property {Snapshot['skipped']} skipped
  */
 
@@ -215,7 +213,7 @@
  * @property {number} tokens_total
  * @property {TokenSplit|null} tokens_by main session and subagents summed
  * @property {number|null} tokens_new input + output + cache write; null without a split
- * @property {{day: string|null, model: string|null, new: number, reread: number}[]} usage_by_day its messages' tokens by local day and model, subagents included; empty once the transcript is gone or the session started before the token days (LIMITS.tokenDays). Server side only: not in the page snapshot
+ * @property {{day: string|null, model: string|null, new: number, reread: number, usd: number|null}[]} usage_by_day its messages' tokens and estimated cost at list price (prices.mjs; null for a model with no price) by local day and model, subagents included; empty once the transcript is gone or the session started before the token days (LIMITS.tokenDays). Server side only: not in the page snapshot
  * @property {{buckets: number[], now: {tool: string, since: string}|null}|null} activity open sessions: new-work tokens per 5 minutes over the last hour (12 buckets) and the tool running now
  * @property {string|null} title the harness's own session title (ai-title)
  * @property {string[]} run_refs `<subject>/<run folder>` its tool calls wrote into
@@ -406,11 +404,6 @@
 
 /**
  * @typedef {object} Kpis
- * @property {number} sessions_today sessions started today
- * @property {number} active_min_today
- * @property {number} tokens_today
- * @property {number} tokens_agents_today
- * @property {number} commits_today
  * @property {number} live_busy
  * @property {number} live_idle
  * @property {number} runs_waiting
@@ -418,7 +411,5 @@
  * @property {number} alerts_open
  * @property {number} alerts_critical
  */
-
-/** @typedef {{day: string, project: string, main: number, agents: number, sessions: number, active_min: number}} TokensDay */
 
 export {};

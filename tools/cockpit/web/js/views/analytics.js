@@ -1,5 +1,5 @@
 // Analytics (PRD §6.8): cost, efficiency and reasons, per session and per task.
-import { cut, dur, pct, plural, tok } from '../../../shared/format.mjs';
+import { cut, dur, pct, plural, tok, usd } from '../../../shared/format.mjs';
 import { dayOf } from '../../../shared/time.mjs';
 import { KIND, table } from '../../../shared/vocab.mjs';
 import { analytics, eosUsage, tokenHours } from '../api.js';
@@ -41,7 +41,7 @@ export const driverChips = (ds) => (ds.length ? html`<div class="rchips">${ds.ma
 export function trend(cur, prev, days) {
   if (cur == null || prev == null || !prev) return 'no earlier period to compare';
   const d = Math.round((100 * (cur - prev)) / prev);
-  return `${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)} % vs the previous ${days === 1 ? 'day' : `${days} days`}`;
+  return `${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)} % vs the previous ${days === 1 ? 'day' : `${days} days`}, up to this hour`;
 }
 
 /** The link to an analytics tab, of every project or of one (CKP-ANA-12). */
@@ -112,6 +112,7 @@ export async function viewAnalytics(tab = '', project = '') {
   const cov = a.coverage;
   const notes = [cov.eval && `${plural(cov.eval, 'eval session')} left out`, cov.empty && `${cov.empty} with no work yet left out`, cov.live && `${cov.live} still open (in totals, not in medians)`,
     cov.no_split && `${cov.no_split} without a token split (their transcript is gone and the digest predates G1: in "recorded" only)`,
+    cov.no_cost && `${cov.no_cost} without a full cost (older than the token days, transcript gone, or a model with no price)`,
       cov.adhoc && `${cov.adhoc} ad hoc (no task: in sessions, not in tasks)`].filter(Boolean);
   const head = html`
     ${project ? html`<div class="crumbs">${link(anaHref(tab === 'eos' ? '' : tab), 'Insights')} / ${link(href.project(project), 'project page')}</div>` : ''}
@@ -136,6 +137,7 @@ export async function viewAnalytics(tab = '', project = '') {
       ${k3('Review rounds', String(c.review_rounds), `over the tasks of the range · before: ${p.review_rounds}`)}
     </div>
     <div class="grid g-kpi">
+      ${k3('Estimated cost', usd(c.cost_usd), `all tokens, re-reads included, at list price: not a bill · ${trend(c.cost_usd, p.cost_usd, days)}`)}
       ${k3('New tokens per session', tok(m(c.tokens_new)), `median of ${c.tokens_new.n}${c.tokens_new.p90 != null ? ` · p90 ${tok(c.tokens_new.p90)}`
         : ''} · ${trend(m(c.tokens_new), m(p.tokens_new), days)}`)}
       ${k3('New tokens per finished task', tok(m(c.tokens_per_task)), `median of ${plural(c.tokens_per_task.n, 'task')} done or committed · ${
@@ -176,7 +178,7 @@ export async function viewAnalytics(tab = '', project = '') {
   const label = (k) => (dim === 'group' ? groupName(k) : dim === 'project' ? projName(k) : k);
   const by = a.by[dim];
   const byCard = card('Compare', html`<div class="table-wrap"><table class="ana-table"><thead><tr><th>${
-    dims.find(([k]) => k === dim)[1]}</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Median per session</th><th class="num">Active time</th><th class="num">Per active hour</th></tr></thead><tbody>${by.map((r) => html`<tr><td>${label(r.key)}</td><td class="num">${r.n}</td><td class="num">${tok(r.tokens_new)}</td><td class="num">${tok(r.median)}</td><td class="num">${dur(r.active_min)}</td><td class="num">${tok(r.per_hour)}</td></tr>`)}</tbody></table></div>${dim === 'model' ? html`<p class="say muted note">Each message counts under its own model, so a session using two models is a row in each. Tokens of different models do not cost the same: compare within a model. A session's time is not split by model.</p>` : ''}`, { flush: true, right: dims.map(([k, l]) => html`<button class="chip${dim === k ? ' on' : ''}" data-aby="${k}">${l}</button>`) });
+    dims.find(([k]) => k === dim)[1]}</th><th class="num">Sessions</th><th class="num">New tokens</th><th class="num">Estimated cost</th><th class="num">Median per session</th><th class="num">Active time</th><th class="num">Per active hour</th></tr></thead><tbody>${by.map((r) => html`<tr><td>${label(r.key)}</td><td class="num">${r.n}</td><td class="num">${tok(r.tokens_new)}</td><td class="num">${usd(r.cost_usd)}</td><td class="num">${tok(r.median)}</td><td class="num">${dur(r.active_min)}</td><td class="num">${tok(r.per_hour)}</td></tr>`)}</tbody></table></div>${dim === 'model' ? html`<p class="say muted note">Each message counts under its own model, so a session using two models is a row in each. Tokens of different models do not cost the same: compare within a model, or by estimated cost (at list price, not a bill). A session's time is not split by model.</p>` : ''}`, { flush: true, right: dims.map(([k, l]) => html`<button class="chip${dim === k ? ' on' : ''}" data-aby="${k}">${l}</button>`) });
   const heat = html`<div class="tech">${card('Friction over time', frictionHeat(a, project), { hint: 'sessions with each flag, by day started' })}</div>`;
   return html`${head}${hoursCard(hours, project, order)}${kpis}${daily}${whyCard}${heat}${byCard}`;
 }

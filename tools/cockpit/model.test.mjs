@@ -115,7 +115,9 @@ test('tokens: an open session counts its subagents once, and says what each day 
   assert.equal(live.tokens_new, 170157);
   assert.equal(live.tokens_new + live.tokens_by.cache_read, live.tokens_total, 'the split adds up to what was recorded');
   const day = new Date(NOW).toLocaleDateString('sv');
-  assert.deepEqual(live.usage_by_day, [{ day, model: 'claude-legacy-200k', new: 170150, reread: 2000 }, { day, model: 'claude-haiku-5-5', new: 7, reread: 3 }]);
+  assert.deepEqual(live.usage_by_day.map(({ usd, ...u }) => u), [{ day, model: 'claude-legacy-200k', new: 170150, reread: 2000 }, { day, model: 'claude-haiku-5-5', new: 7, reread: 3 }]);
+  assert.equal(live.usage_by_day[0].usd, null, 'a model with no price has no cost, never zero');
+  assert.ok(live.usage_by_day[1].usd > 0, 'the subagent\'s model has one');
 });
 
 test('tokens: an ended session takes its day and model split from its transcript; a message counts on its own day', T, () => {
@@ -129,7 +131,8 @@ test('tokens: an ended session takes its day and model split from its transcript
     line('m3', '2026-11-07T15:01:00', 'claude-sonnet-5-5', { input_tokens: 1, cache_creation_input_tokens: 2 }),
     line('m4', '2026-11-07T15:02:00', '<synthetic>', { input_tokens: 0, output_tokens: 0 }),
   ]).usage_by_day;
-  assert.deepEqual(rows, [
+  assert.ok(rows.every((r) => r.usd > 0), 'each priced model has its cost; prices.test.mjs holds the amounts');
+  assert.deepEqual(rows.map(({ usd, ...u }) => u), [
     { day: '2026-11-06', model: 'claude-opus-5-5', new: 10, reread: 5 },
     { day: '2026-11-07', model: 'claude-opus-5-5', new: 20, reread: 0 },
     { day: '2026-11-07', model: 'claude-sonnet-5-5', new: 3, reread: 0 },
@@ -842,14 +845,21 @@ test('alerts: a closed run with a process never stopped and a worktree left on d
   assert.ok(s.alerts.some((a) => a.id === 'ALR-WORKTREE' && a.subject === 'ABC-9'));
 });
 
-test('kpis and tokens by day', T, () => {
+test('kpis: what the page reads, and no second count of tokens by the day a session started', T, () => {
   const { opts } = fixture();
   const s = buildSnapshot(opts);
   assert.equal(s.kpis.live_busy, 1);
   assert.equal(s.kpis.runs_waiting, 1);
-  assert.ok(s.kpis.tokens_today >= 1500);
-  const day = s.tokensByDay.find((d) => d.day === '2026-11-07' && d.project === 'a');
-  assert.ok(day.main >= 1000 && day.agents >= 500);
+  assert.ok(!('tokens_today' in s.kpis));
+  assert.ok(!('tokensByDay' in s));
+});
+
+test('projects: an eval session adds nothing to its project\'s tokens', T, () => {
+  const { opts } = fixture();
+  const tokens = () => buildSnapshot({ ...opts, cache: createCache() }).projects.find((p) => p.id === 'a').tokens;
+  const before = tokens();
+  write(opts.vault, { 'projects/a/tickets/ABC-EV/logs/2026-11-07-e0000000.yaml': digest({ session: 'e0000000-0000-4000-8000-000000000000', subject: 'ABC-EV', eval: true, tokens: 9000, tokens_agents: 0, agents: [] }) });
+  assert.equal(tokens(), before);
 });
 
 test('cache: an unchanged file is parsed once', T, () => {

@@ -14,6 +14,7 @@ Server side (Node ≥ 24, standard library only):
 | `sources/vault.mjs`, `registry.mjs`, `runs.mjs`, `transcripts.mjs`, `core.mjs` | one store each: subject folders and digests, the live session registry, run folders, session transcripts, Core's playbook phases and plan titles |
 | `records.mjs` | the session record (`sessionRecord`), what ran in it, worked or only mentioned, the VS Code links |
 | `alerts.mjs`, `limits.mjs` | the alerts (`alertsOf`) and every threshold (`LIMITS`, `CONTEXT_WINDOW`) |
+| `prices.mjs` | the dated list prices per model, and one message's estimated cost (`messageCost`) |
 | `analytics.mjs`, `progress.mjs`, `transcript.mjs`, `audit.mjs`, `eos-usage.mjs` | cost and reasons (`ANALYTICS`), a task's progress (plan 013), a session's audit and token use (plan 010) |
 | `serve.mjs` | `127.0.0.1` server: the API, the events stream, the page's files (`pageFile`), the write guard (`writeRefusal`) |
 | `control.mjs` | continuing an ended session (plan 017): `claude -r <id> -p` hidden in its folder, jobs in memory, stopped by PID tree |

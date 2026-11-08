@@ -8,6 +8,8 @@ export const sentence = (t) => { const s = String(t ?? '').trim(); return s.spli
 export const dur = (m) => (m == null || !Number.isFinite(m) ? '—' : m < 1 ? 'under a minute' : m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${Math.floor(m / 1440)} days`);
 /** Whole percent of a in b; 0 when b is 0. */
 export const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+/** Dollars at a glance: "US$ 1.23", "US$ 2,145"; a dash when nothing is known. */
+export const usd = (n) => (n == null ? '—' : !n ? 'US$ 0' : n < 0.01 ? 'under US$ 0.01' : n < 100 ? `US$ ${n.toFixed(2)}` : `US$ ${Math.round(n).toLocaleString('en-US')}`);
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** A text cut to n characters with an ellipsis. */
 export const cut = (t, n) => { t = String(t ?? ''); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };

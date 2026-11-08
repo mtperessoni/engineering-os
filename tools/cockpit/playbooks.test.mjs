@@ -42,12 +42,12 @@ test('a probable link counts no token; a subagent of a confirmed session does', 
   assert.equal(data.coverage.sessions, 1);
 });
 
-test('new tokens and active time go to the phase running at the time, and a long gap counts five minutes', T, () => {
+test('new tokens and active time go to the phase running at the time, and a long gap counts as in a session: fifteen minutes', T, () => {
   const timeline = { phases: [{ key: 'P2', title: 'Two', start: t(30) }, { key: 'P1', title: 'One', start: t(5) }] };
   const data = model([run('x-r1', { timeline })], { s1: scan([msg(1), msg(10), msg(12), msg(30), msg(50)]) });
   const p = only(data);
   assert.deepEqual(p.phases.map((x) => [x.key, x.title, x.new]), [['_start', 'Before the first phase', 15], ['P1', 'One', 30], ['P2', 'Two', 30]]);
-  assert.equal(p.runs[0].active_min, 5 + 2 + 5 + 5, 'gaps of 9, 2, 18 and 20 minutes');
+  assert.equal(p.runs[0].active_min, 9 + 2 + 15 + 15, 'gaps of 9, 2, 18 and 20 minutes');
   assert.equal(p.phases[1].active_min, 2, 'minutes 10 to 12');
 });
 

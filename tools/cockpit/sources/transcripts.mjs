@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { digestLines, redactText, subjectOf } from '../../run-log/log.mjs';
 import { LIMITS } from '../limits.mjs';
+import { messageCost } from '../prices.mjs';
 import { dayOf, ms } from '../shared/time.mjs';
 import { arr, cached, filesIn, isDir, str, subdirs } from './read.mjs';
 
@@ -13,7 +14,7 @@ function mergeUsage(lists) {
   for (const u of lists.flat()) {
     const k = `${u.day}|${u.model}`;
     const row = out.get(k);
-    if (row) { row.new += u.new; row.reread += u.reread; } else out.set(k, { ...u });
+    if (row) { row.new += u.new; row.reread += u.reread; if (u.usd != null) row.usd = (row.usd ?? 0) + u.usd; } else out.set(k, { ...u });
   }
   return [...out.values()];
 }
@@ -180,8 +181,10 @@ export function usageOf(lines, now) {
       const day = Number.isFinite(ms(r.timestamp)) ? dayOf(r.timestamp) : null;
       const model = str(m.model);
       const k = `${day}|${model}`;
-      const row = perDay.get(k) ?? perDay.set(k, { day, model, new: 0, reread: 0 }).get(k);
+      const row = perDay.get(k) ?? perDay.set(k, { day, model, new: 0, reread: 0, usd: null }).get(k);
       row.new += made; row.reread += reread;
+      const cost = messageCost(model, u); // per message: a price can depend on its prompt, and on its cache's TTL
+      if (cost != null) row.usd = (row.usd ?? 0) + cost;
     }
     if (buckets) {
       const age = (now - ms(r.timestamp)) / 60000;

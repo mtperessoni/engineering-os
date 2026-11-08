@@ -100,12 +100,52 @@ test('analytics: range, exclusions and coverage are counted and said, never gues
   ];
   const a = analyticsOf({ sessions, subjects: [subject({ sessions: ['in1', 'in2', 'live', 'old', 'prev'] })], runs: [] }, { days: 1, now: NOW });
   assert.equal(a.days, 1);
-  assert.deepEqual(a.coverage, { sessions: 5, eval: 1, empty: 0, live: 1, no_split: 1, adhoc: 1, unfiled: 0 });
+  assert.deepEqual(a.coverage, { sessions: 5, eval: 1, empty: 0, live: 1, no_split: 1, no_cost: 4, adhoc: 1, unfiled: 0 });
   // Stats leave out live sessions and those without a split; totals keep every non-eval session in range.
   assert.equal(a.kpis.current.tokens_new.n, 2);
   assert.equal(a.kpis.current.sessions, 4);
   assert.equal(a.kpis.previous.sessions, 1);
   assert.ok(!a.sessions.some((s) => s.id === 'ev'));
+});
+
+test('analytics: the estimated cost adds up by model and by project, and says which sessions have none', T, () => {
+  const today = new Date(NOW).toLocaleDateString('sv');
+  const u = (model, n, usd) => ({ day: today, model, new: n, reread: 0, usd });
+  const two = ses({ id: 'two', started: iso(60), usage_by_day: [u('claude-opus-5-5', 100, 2), u('claude-sonnet-5-5', 10, 0.5)] });
+  const unpriced = ses({ id: 'unpriced', started: iso(60), usage_by_day: [u('claude-new', 5, null)] });
+  const gone = ses({ id: 'gone', started: iso(60) });
+  const a = analyticsOf({ sessions: [two, unpriced, gone], subjects: [subject({ sessions: ['two'] })], runs: [] }, { days: 1, now: NOW });
+  assert.equal(a.kpis.current.cost_usd, 2.5);
+  assert.equal(a.coverage.no_cost, 2, 'an unknown model and a session without its messages');
+  const model = (k) => a.by.model.find((r) => r.key === k);
+  assert.equal(model('claude-opus-5-5').cost_usd, 2);
+  assert.equal(model('claude-sonnet-5-5').cost_usd, 0.5);
+  assert.equal(model('claude-new').cost_usd, null, 'no price is not a price of zero');
+  assert.equal(a.by.project.reduce((n, r) => n + (r.cost_usd ?? 0), 0), 2.5);
+  assert.equal(a.sessions.find((s) => s.id === 'gone').cost_usd, null);
+});
+
+test('analytics: where nothing has a price, the cost is unknown at every level, never zero', T, () => {
+  const today = new Date(NOW).toLocaleDateString('sv');
+  const only = ses({ id: 'only', project: 'z', started: iso(60), usage_by_day: [{ day: today, model: 'claude-new', new: 5, reread: 0, usd: null }] });
+  const a = analyticsOf({ sessions: [only], subjects: [subject({ project: 'z', sessions: ['only'] })], runs: [] }, { days: 1, now: NOW });
+  assert.equal(a.sessions[0].cost_usd, null);
+  assert.equal(a.by.project[0].cost_usd, null);
+  assert.equal(a.kpis.current.cost_usd, null);
+  assert.equal(a.coverage.no_cost, 1);
+  const none = analyticsOf({ sessions: [], subjects: [], runs: [] }, { days: 1, now: NOW });
+  assert.equal(none.kpis.current.cost_usd, null, 'no session has no known cost either');
+});
+
+test('analytics: the previous period stops at the same point of its day, so a day under way compares fairly', T, () => {
+  const sessions = [
+    ses({ id: 'now', started: iso(60) }),
+    ses({ id: 'before-this-hour', started: iso(25 * 60) }),
+    ses({ id: 'after-this-hour', started: iso(23 * 60) }),
+  ];
+  const a = analyticsOf({ sessions, subjects: [subject({ sessions: sessions.map((s) => s.id) })], runs: [] }, { days: 1, now: NOW });
+  assert.equal(a.kpis.current.sessions, 1);
+  assert.equal(a.kpis.previous.sessions, 1, 'yesterday up to this hour, not the whole of yesterday');
 });
 
 test('analytics: a session with no work makes no task and adds no session to one', T, () => {
@@ -128,7 +168,7 @@ test('analytics: a session with no work (a tab opened, nothing asked) is said ap
     ses({ id: 'w1', started: iso(60), checks: [{ exit: 1 }, { exit: 1 }, { exit: 1 }] }),
   ];
   const a = analyticsOf({ sessions, subjects: [subject({ sessions: ['w1'] })], runs: [] }, { days: 1, now: NOW });
-  assert.deepEqual(a.coverage, { sessions: 3, eval: 0, empty: 2, live: 0, no_split: 0, adhoc: 0, unfiled: 0 });
+  assert.deepEqual(a.coverage, { sessions: 3, eval: 0, empty: 2, live: 0, no_split: 0, no_cost: 1, adhoc: 0, unfiled: 0 });
   assert.equal(a.kpis.current.sessions, 1);
   assert.equal(a.kpis.current.rework_rate, 1, 'one session worked, and it had rework');
   assert.deepEqual(a.sessions.map((s) => s.id), ['w1']);

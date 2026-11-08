@@ -25,8 +25,14 @@ test('a session across midnight shows on each day it spent, by its messages', T,
   const a = s.sessions.find((x) => x.id === 's2');
   const today = new Date(NOW).toLocaleDateString('sv');
   const yesterday = new Date(NOW - 86400000).toLocaleDateString('sv');
-  a.usage_by_day = [{ day: yesterday, model: 'm', new: 6000, reread: 0 }, { day: today, model: 'm', new: 4000, reread: 0 }, { day: today, model: 'n', new: 10, reread: 0 }];
+  a.usage_by_day = [{ day: yesterday, model: 'm', new: 6000, reread: 0, usd: 1 }, { day: today, model: 'm', new: 4000, reread: 0, usd: 0.5 }, { day: today, model: 'n', new: 10, reread: 0, usd: 0.25 }];
   const c = taskCost(s, 'a', 'ABC-1', { now: NOW });
+  assert.equal(c.totals.cost_usd, 1.75);
+  assert.equal(c.totals.cost_missing, 1, 'the other session has no messages to price, and that is said');
+  a.usage_by_day = [{ day: today, model: 'n', new: 10, reread: 0, usd: null }];
+  assert.equal(taskCost(s, 'a', 'ABC-1', { now: NOW }).totals.cost_usd, null, 'nothing priced is no cost known, not a cost of zero');
+  a.usage_by_day = []; a.turns = 0; a.tokens_total = 0; a.tokens_by = null;
+  assert.equal(taskCost(s, 'a', 'ABC-1', { now: NOW }).totals.cost_missing, 1, 'a tab opened with no work cost nothing: it is not missing a cost');
   const on = (d) => c.daily.find((x) => x.day === d)?.sessions.find((x) => x.id === 's2');
   assert.equal(on(yesterday).tokens_new, 6000);
   assert.equal(on(today).tokens_new, 4010);

@@ -2,7 +2,7 @@
 // series, over the ticket's whole life with its branch aliases (plan 013 D1), from the snapshot. The task's own numbers
 // and reasons come from analytics.mjs (one place for them); this adds the per-session, per-agent and per-day detail.
 // Pure: no file, no clock.
-import { analyticsOf, sessionDrivers } from './analytics.mjs';
+import { analyticsOf, costOfAll, noCost, sessionDrivers } from './analytics.mjs';
 
 const ms = (t) => Date.parse(t ?? '') || NaN;
 const sum = (xs, f) => xs.reduce((n, x) => n + (Number(f(x)) || 0), 0);
@@ -59,6 +59,7 @@ export function taskCost(snap, project, subject, { now = Date.now(), groups = nu
       lead_min: t?.lead_min ?? null, wait_min: t?.wait_min ?? 0, started: t?.started ?? null, last: t?.last ?? null,
       split: ss.every((s) => s.tokens_by), tokens_new: ss.every((s) => s.tokens_by) ? sum(ss, (s) => s.tokens_new) : null,
       tokens_total: sum(ss, (s) => s.tokens_total),
+      cost_usd: costOfAll(ss), cost_missing: ss.filter(noCost).length,
       reread: ss.every((s) => s.tokens_by) ? sum(ss, (s) => s.tokens_by.cache_read) : null, out: ss.every((s) => s.tokens_by) ? sum(ss, (s) => s.tokens_by.out) : null,
       agents_tokens: sum(ss, (s) => s.tokens_agents), agents: sum(ss, (s) => s.agents.length),
       owner_turns: sum(ss, (s) => s.owner_turns), commits: sum(ss, (s) => s.commits.length), prs: sum(ss, (s) => s.prs), pushes: sum(ss, (s) => s.pushes), edits: sum(ss, (s) => s.edits),
