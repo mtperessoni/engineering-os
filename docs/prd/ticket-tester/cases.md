@@ -15,6 +15,8 @@
 | A front-end ticket with no design link | G-ASK asks for the link, proposing a frame from the design source as default; "no design" records P4 `not run` | TT-P1-05, TT-P4-01 |
 | The design connector is not authorised | G-ASK asks for an export of the frame; without one, P4 is `not run` | TT-P1-05, TT-P4-02 |
 | A role the criteria need has no identity variable | G-ASK item; a credential the owner pastes is used only in the run's process environment | TT-P1-07, RUN-SAFE-05 |
+| A service the stack needs is down and only the owner can start it (its start opens a window) | readiness asks before P2, with the exact action: done and re-probe, run without it (its rows `not run`), or stop | TT-P1-12, R-OPS-03 |
+| The owner answers a question without picking an option | the run re-probes and asks the same question again, quoting the answer; it never guesses a path | TT-P1-13 |
 | The ticket is pasted and no tracker is bound | the binding's default: external claims stay `probable`; the final sheet has no ticket-comment item | RUN-BIND-03, TT-P5-04 |
 | "Only test the layout" or "only the API" | the named phase plus P2; the verdict carries `(partial: …)` | TT-RT-02 |
 | A feature run of the same ticket is still open | routed to that run's final verification unless the owner asks for an independent pass | [routing.md](routing.md) Neighbours |
@@ -29,6 +31,8 @@
 | Case | What happens | Rules |
 |---|---|---|
 | The build is red | the build error is a finding; static checks and traceability still run; verdict `FAIL` | TT-P2-05 |
+| CI is green at the subject commit | the full suite is `green in CI`; only the build, lint, typecheck and the mapped tests run here | TT-P2-06 |
+| CI is missing, red, pending or ran another commit | the full suite runs here | TT-P2-06, TT-P2-01 |
 | A test fails at the base too | `pre-existing`; reported, not attributed to the change | TT-P2-03 |
 | A test passes on rerun | `flaky k/N`; never counted as proof | TT-P2-03, TT-P3-05 |
 | The stack does not start or the probe fails | one retry with a named change, then G-ASK: unblock, a deployed environment at the same commit (read-only), or stop | TT-P3-01, RUN-EXIT-05 |
