@@ -1,0 +1,224 @@
+// Scheduled jobs that belong to each project (plan 021). Installs the self-contained runner into a repository and
+// registers each job in the Windows Task Scheduler under \Claude Crons\<project>\<job>. The job file
+// (<repo>/.claude/crons/<job>.json) is the definition; the task is derived from it by `sync`. Nothing here is needed
+// at run time: removing Core leaves every task, runner and job working.
+//
+// node tools/cron/cron.mjs install  --repo <path>                copy the runner, exclude .claude/crons/ from git
+// node tools/cron/cron.mjs sync     --repo <path> --job <name>   validate the job and (re)create its task
+// node tools/cron/cron.mjs check    --repo <path> --job <name>   triage now, print each open PR with its reason
+// node tools/cron/cron.mjs list                                   every \Claude Crons\ task with next start and status
+// node tools/cron/cron.mjs pause|resume|remove|run-now --repo <path> --job <name>
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { credentials, daysOf, everyMin, toMin, validateJob } from './runner.mjs';
+
+export { validateJob };
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = '\\Claude Crons\\';
+const EXCLUDE = '.claude/crons/';
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+const cronDir = (repo) => path.join(repo, '.claude', 'crons');
+export const taskPath = (repo, name) => `${ROOT}${path.basename(path.resolve(repo))}\\${name}`;
+
+const iso = (min) => `PT${Math.floor(min / 60) ? `${Math.floor(min / 60)}H` : ''}${min % 60 ? `${min % 60}M` : ''}` || 'PT0M';
+const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Task Scheduler XML: hidden through conhost --headless, weekly on the job's days (daily when every day), repeated
+ *  every `every` from `from` to `to` inclusive, only while the owner is logged on, with explicit settings. */
+export function taskXml(job, { runner, name, node, cwd, user, description = '' }) {
+  const days = daysOf(job.days);
+  const span = toMin(job.to) - toMin(job.from) + 1;
+  const sched = days.length === 7
+    ? '<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>'
+    : `<ScheduleByWeek><DaysOfWeek>${days.map((d) => `<${WEEKDAY[d]} />`).join('')}</DaysOfWeek><WeeksInterval>1</WeeksInterval></ScheduleByWeek>`;
+  const today = new Date();
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  return `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>${xmlEsc(description || `Claude cron ${name} (Engineering OS plan 021)`)}</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <CalendarTrigger>
+      <Repetition>
+        <Interval>${iso(everyMin(job.every))}</Interval>
+        <Duration>${iso(span)}</Duration>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+      <StartBoundary>${date}T${job.from}:00</StartBoundary>
+      <Enabled>true</Enabled>
+      ${sched}
+    </CalendarTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>${xmlEsc(user)}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <ExecutionTimeLimit>PT2H</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>conhost.exe</Command>
+      <Arguments>--headless "${xmlEsc(node)}" "${xmlEsc(runner)}" ${xmlEsc(name)}</Arguments>
+      <WorkingDirectory>${xmlEsc(cwd)}</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+`;
+}
+
+function gitSync(args, cwd) {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
+  return { status: r.status, stdout: (r.stdout ?? '').trim() };
+}
+
+function schtasksSync(args) {
+  const r = spawnSync('schtasks', args, { encoding: 'utf8', windowsHide: true });
+  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+}
+
+/** Copies the runner into <repo>/.claude/crons/run.mjs (an update overwrites it) and keeps the folder out of git. */
+export function install({ repo, git = gitSync }) {
+  const dir = cronDir(repo);
+  fs.mkdirSync(dir, { recursive: true });
+  const runner = path.join(dir, 'run.mjs');
+  fs.copyFileSync(path.join(HERE, 'runner.mjs'), runner);
+  const common = git(['rev-parse', '--git-common-dir'], repo);
+  if (common.status !== 0) throw new Error(`${repo} is not a git repository`);
+  const exclude = path.join(path.resolve(repo, common.stdout), 'info', 'exclude');
+  const text = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8') : '';
+  if (!text.split(/\r?\n/).includes(EXCLUDE)) {
+    fs.mkdirSync(path.dirname(exclude), { recursive: true });
+    fs.appendFileSync(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}# Claude crons (Engineering OS plan 021)\n${EXCLUDE}\n`);
+  }
+  return { runner };
+}
+
+const readJob = (repo, name) => {
+  const file = path.join(cronDir(repo), `${name}.json`);
+  if (!fs.existsSync(file)) throw new Error(`no job file ${file}`);
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+};
+
+/** Validates the job and creates or replaces its task. */
+export function sync({ repo, name, schtasks = schtasksSync, env = process.env, node = process.execPath, user = `${env.USERDOMAIN ?? os.hostname()}\\${env.USERNAME ?? os.userInfo().username}` }) {
+  const job = readJob(repo, name);
+  const errs = validateJob(job, { env, name });
+  if (errs.length) throw new Error(`${name}: ${errs.join('; ')}`);
+  const runner = path.join(cronDir(repo), 'run.mjs');
+  if (!fs.existsSync(runner)) throw new Error(`no runner in ${repo}: run install first`);
+  const cwd = path.resolve(repo, job.cwd ?? '.');
+  const xml = taskXml(job, { runner: path.resolve(runner), name, node, cwd, user });
+  const file = path.join(os.tmpdir(), `claude-cron-${process.pid}-${name}.xml`);
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml.replace(/\n/g, '\r\n'), 'utf16le')]));
+  const task = taskPath(repo, name);
+  try {
+    const r = schtasks(['/create', '/tn', task, '/xml', file, '/f']);
+    if (r.status !== 0) throw new Error(`schtasks /create failed: ${(r.stderr || r.stdout).trim()}`);
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+  return { task, cwd };
+}
+
+const csvRow = (line) => [...line.matchAll(/"((?:[^"]|"")*)"/g)].map((m) => m[1].replace(/""/g, '"'));
+
+/** Every task under \Claude Crons\ with its next start, status, runner and working folder. */
+export function list({ schtasks = schtasksSync } = {}) {
+  const r = schtasks(['/query', '/fo', 'csv', '/nh']);
+  if (r.status !== 0) throw new Error(`schtasks /query failed: ${(r.stderr || r.stdout).trim()}`);
+  const seen = new Set();
+  const rows = [];
+  for (const line of r.stdout.split(/\r?\n/)) {
+    const [task, next, status] = csvRow(line);
+    if (!task?.startsWith(ROOT) || seen.has(task)) continue;
+    seen.add(task);
+    const [project, job] = task.slice(ROOT.length).split('\\');
+    const xml = schtasks(['/query', '/tn', task, '/xml']).stdout;
+    const args = /<Arguments>([^<]*)<\/Arguments>/.exec(xml)?.[1] ?? '';
+    const runner = [...args.matchAll(/"([^"]+)"/g)].map((m) => m[1]).find((p) => p.endsWith('run.mjs')) ?? null;
+    const cwd = /<WorkingDirectory>([^<]*)<\/WorkingDirectory>/.exec(xml)?.[1] ?? null;
+    rows.push({ task, project, job, next, status, runner, cwd });
+  }
+  return rows;
+}
+
+function bitbucketGet() {
+  const c = credentials();
+  if (!c) throw new Error('no Bitbucket credentials (BITBUCKET_USER/BITBUCKET_TOKEN or ~/.netrc)');
+  const auth = `Basic ${Buffer.from(`${c.user}:${c.password}`).toString('base64')}`;
+  return async (url) => {
+    const r = await fetch(url, { headers: { Authorization: auth, Accept: 'application/json' } });
+    if (!r.ok) throw new Error(`Bitbucket ${r.status} on ${new URL(url).pathname}`);
+    return r.json();
+  };
+}
+
+/** The owner's Bitbucket account uuid, the job's `me`: from /2.0/user, else (a token without the account scope) from
+ *  the open or merged PRs of `repo` that `nickname` authored. */
+export async function whoami({ repo, nickname, http = bitbucketGet() }) {
+  try { const u = await http('https://api.bitbucket.org/2.0/user'); if (u?.uuid) return u.uuid; } catch { /* scope missing: try the PRs */ }
+  if (!nickname) throw new Error('this token cannot read the account: pass --nickname <your Bitbucket nickname>');
+  for (const state of ['OPEN', 'MERGED']) {
+    const page = await http(`https://api.bitbucket.org/2.0/repositories/${repo}/pullrequests?state=${state}&pagelen=50&fields=values.author.uuid,values.author.nickname`);
+    const hit = (page.values ?? []).find((p) => p.author?.nickname === nickname);
+    if (hit) return hit.author.uuid;
+  }
+  throw new Error(`no PR of ${repo} authored by ${nickname}`);
+}
+
+const ACTIONS = { pause: ['/change', '/disable'], resume: ['/change', '/enable'], remove: ['/delete', '/f'], 'run-now': ['/run'] };
+
+/** pause, resume, remove or run-now on one job's task. */
+export function act({ action, repo, name, schtasks = schtasksSync }) {
+  const [verb, ...flags] = ACTIONS[action];
+  const task = taskPath(repo, name);
+  const r = schtasks([verb, '/tn', task, ...flags]);
+  if (r.status !== 0) throw new Error(`schtasks ${verb} failed: ${(r.stderr || r.stdout).trim()}`);
+  return { task };
+}
+
+function main(argv) {
+  const opt = (k) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : undefined; };
+  const cmd = argv[0];
+  const repo = opt('repo') ? path.resolve(opt('repo')) : undefined;
+  const name = opt('job');
+  const need = (...xs) => { if (xs.some((x) => !x)) throw new Error(`${cmd} needs --repo${cmd === 'install' ? '' : ' and --job'}`); };
+  if (cmd === 'install') { need(repo); console.log(`runner: ${install({ repo }).runner}`); return 0; }
+  if (cmd === 'sync') { need(repo, name); const s = sync({ repo, name }); console.log(`task: ${s.task} (runs in ${s.cwd})`); return 0; }
+  if (cmd === 'check') {
+    need(repo, name);
+    const r = spawnSync(process.execPath, [path.join(cronDir(repo), 'run.mjs'), name, '--check-only'], { cwd: repo, encoding: 'utf8', windowsHide: true });
+    process.stdout.write(r.stdout); process.stderr.write(r.stderr);
+    return r.status ?? 1;
+  }
+  if (cmd === 'whoami') {
+    if (!opt('bitbucket')) throw new Error('whoami needs --bitbucket <workspace>/<repo> [--nickname <name>]');
+    return whoami({ repo: opt('bitbucket'), nickname: opt('nickname') }).then((uuid) => { console.log(uuid); return 0; });
+  }
+  if (cmd === 'list') { for (const t of list()) console.log(`${t.task}\t${t.status}\tnext ${t.next}\t${t.cwd ?? ''}`); return 0; }
+  if (ACTIONS[cmd]) { need(repo, name); console.log(`${cmd}: ${act({ action: cmd, repo, name }).task}`); return 0; }
+  console.error('usage: cron.mjs install|sync|check|list|pause|resume|remove|run-now [--repo <path>] [--job <name>]');
+  return 2;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
+}

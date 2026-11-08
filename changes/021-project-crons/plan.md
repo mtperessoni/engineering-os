@@ -1,7 +1,7 @@
 # Plan 021: scheduled jobs that belong to each project
 
-Status: plan written and design-reviewed (2026-11-08, review 1/5: 1 Critical, 4 High, 5 Medium folded in). Next: slice 1.
-Size: L (a runner installed into other repositories, the Windows Task Scheduler, a cockpit view, a skill, two project jobs). Owner yes: 2026-11-07, "Siga em frente", recommended answers taken for D1–D5; the triage rule (T1–T6) is the owner's. D6 and D7 wait for the owner.
+Status: slice 1 done (2026-11-08). Next: slice 2, the cockpit Crons view.
+Size: L (a runner installed into other repositories, the Windows Task Scheduler, a cockpit view, a skill, two project jobs). Owner yes: 2026-11-07, "Siga em frente", recommended answers taken for D1–D5; the triage rule (T1–T6) is the owner's. 2026-11-08: window changed by the owner (D4); "implemente e siga em frente" taken as yes to slice 1 with D6 and D7 as recommended.
 
 ## Why
 
@@ -38,7 +38,7 @@ Job file (A1 example; `allowedTools` is completed in slice 4 from the skill's re
   "permissionMode": "acceptEdits",
   "allowedTools": ["Bash(node *)", "Bash(git *)", "Bash(bash .claude/pipeline/scripts/*)", "Read", "Grep", "Glob", "Write", "Task", "mcp__atlassian-rovo__getJiraIssue"],
   "maxBudgetUsd": 3,
-  "timeoutMin": 40,
+  "timeoutMin": 30,
   "publishes": false
 }
 ```
@@ -86,7 +86,7 @@ Recommended answers taken (the owner can change any at a slice start):
 - D4. Window (owner, 2026-11-08): Monday to Friday, every 3 hours from 09:00 to 18:00 inclusive (09, 12, 15, 18), at most 3 PRs per run, one job reviewing at a time (machine-wide lock). A start with nothing to review starts no Claude (A run, step 3; owner: "se não tiver o que revisar, não revise").
 - D5. Registration by the `/cron` skill. The cockpit shows the jobs (read-only); its run now, pause and resume buttons change Task Scheduler state, which CKP-PRIN-01 does not allow, so they come only with the owner's yes to amend it (slice 2 asks); without it the view shows the `/cron` command to run instead.
 
-Waiting for the owner:
+Taken 2026-11-08 (recommended answers):
 
 - D6. Unattended runs and the rules: the runner appends one note to the system prompt: "This is an unattended scheduled job the owner registered; the job file is the owner's standing yes for this run (R-SCOPE-01); do not write a decision sheet, progress report, inbox lesson or run note; report what you could not do at the end." This is an exception to R-SCOPE-01, R-PROG-01 and R-LEARN-01 for scheduled jobs and goes into `rules/core.md` with the owner's yes (slice 1 asks), together with D1's R-OUT-01 amendment.
 - D7. T4 as the owner said it keeps a PR skipped while any comment of `me` is open, even when the author pushed fixes without resolving it; only outdated comments (the line changed) count as addressed. Recommended: keep it so, and see in the cockpit how often PRs stay skipped.
@@ -105,7 +105,7 @@ Slices 4 and 5 run in sessions opened in those repositories (R-PROJ-01).
 
 Done when (slice 1):
 
-- `node --test tools/cron/` passes offline, with a test for each of T1–T7, the lock takeover, the window re-check and the clean-up after a killed item.
+- `node --test "tools/cron/*.test.mjs"` passes offline (a folder argument fails on Windows), with a test for each of T1–T7, the lock takeover, the window re-check and the clean-up after a killed item.
 - A dry `check` against A1's real repository lists every open PR with its reason.
 - `install` + `sync` of a test job creates the task in `\Claude Crons\` with the settings above, `run-now` writes a run record without opening a window (`conhost --headless` checked), and `remove` deletes the task.
 
@@ -115,3 +115,6 @@ Done when (slice 4) also needs one real review in draft mode with zero permissio
 
 - 2026-11-07: plan written after a read-only look at A1 and A2 (asked by the owner) and the Bitbucket API.
 - 2026-11-08: design review 1/5 folded in: tool-enforced draft and no-approval guard; `allowedTools` from the skill's real commands; D6 for unattended runs under the user rules; failed items capped (T7) and ordered; outdated comments count as addressed; weekly trigger with explicit battery and time-limit settings; worktree clean-up after each item; credentials never in the task; machine-wide lock; CKP-PRIN-01 amendment made explicit (D5). Open, checked in slice 1: `conhost --headless` under an Interactive task, the `resolution` and `outdated` fields on real comments, the 18:00 repetition edge.
+- 2026-11-08: owner changed the window to every 3 hours, 09:00 to 18:00 (D4), and said "implemente e siga em frente": slice 1 built, D6 (one sentence in R-SCOPE-01) and D7 (recommended) taken.
+- 2026-11-08 slice 1: `tools/cron/runner.mjs` (runner v1) and `cron.mjs` (install, sync, check, list, pause, resume, remove, run-now), 20 tests. Confirmed live: the dry check lists A1's 4 and A2's 2 open PRs (all T2); a test job registered in `\Claude Crons\`, started by `schtasks /run`, ran `conhost` + `node` with no visible window, read the credentials from the user environment, wrote an `idle` record (task result 0), released the lock, and `remove` deleted it. Bitbucket: `resolution` appears only on resolved comments and `inline.outdated` exists; across 21 sampled inline root comments only 3 were resolved, so under T4 a PR mostly leaves the skip list when the commented lines change (D7). Comments also carry `pending` (an unpublished draft): those are no review. Draft mode denies every `post.mjs` call, the skill's `--dry-run` preview included, so slice 4 counts guard denials apart from real ones. Not checked: the 18:00 edge (the trigger is built as 09:00 + 9h01m), a real `claude -p` item (slice 4).
+- 2026-11-08 slice 1 code review 1/5 (0 Critical, 2 High, 5 Medium) fixed: no item starts that could outrun the task's 2-hour limit, and `check.max × timeoutMin` ≤ 110 min (so the example is 3 × 30); a review's state and record are written before the breach check, which may fail as `unknown`; the breach check also reads approval and request-changes and stops the run; the job is validated again at every start (`validateJob` moved into the runner), refusing `publishes: true` until D1, `bypassPermissions`, an empty `allowedTools`, a `me` without braces, unbounded budget, timeout or max, and an unsafe job name; the lock is a leftover when older than the task limit (PID reuse), an empty young lock is held, and a leftover is moved aside atomically; after a timeout kill the run ends on `exit` plus 5 s; git and claude run with `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never`; drafts are copied before the clean-up and only when written by this run; the draft guard also denies `curl -XPOST`, `--json`, `-F`, `-d@` and PowerShell web calls. Left: `node -e` with `fetch` cannot be denied without denying `node`, so the breach check is the net; an owner comment made during a run counts as a breach.
