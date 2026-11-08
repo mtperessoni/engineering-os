@@ -4,11 +4,11 @@ Read when: §1 before P2 (step 14); §2 to §4 before P3 (step 16); §5 at the v
 
 ## 1. Existing checks (steps 14 and 15)
 
-- **Order** per repository: build, lint, typecheck, the full suite, the existing e2e specs that reach the touched area (traceability, step 10). One output file per check in `evidence/checks/<repo>-<check>.txt`; a reporter that prints each failing test's name and assertion (contract §1).
+- **Order** per repository: build, lint, typecheck, the full suite, the existing e2e specs that reach the touched area (traceability, step 10). The e2e run needs only the build that serves the stack: it starts then (step 16), while lint, typecheck and the suite run in the background. One output file per check in `evidence/checks/<repo>-<check>.txt`; a reporter that prints each failing test's name and assertion (contract §1).
 - **CI at the subject commit**: the PR's build statuses, read once. Every status green (`SUCCESSFUL`, `pass`) and reported for the subject commit itself: the full suite is an `evidence` line `green in CI: <status keys>` with the status URL, `confirmed`, and the run executes locally only the tests step 10 maps; the CI's own scope is named on the scope line. No status, one red, pending or stopped, or a status for another commit: run the full suite here. Lint, typecheck and the build always run here: the build serves the stack.
 - **No command** in the binding or the repository, or a check that needs a service, secret or device this machine lacks: `not run: <reason>`, an `evidence` line with status `unverified`. Never counted as green, never skipped inside the suite.
 - **Classifying a failing test**, in this order:
-  1. Rerun it alone at the subject commit up to 5 times; passing in some is `flaky k/N`.
+  1. Rerun it alone at the subject commit up to 5 times, stopping at its third failure on the same assertion (the suite runs it already failed in count); passing in some is `flaky k/N`.
   2. A test the diff adds or changes is `introduced` (it has no meaningful base run).
   3. Any other: run every such test in one batch in its own detached tree at the base (`shared/workspace.md` §2a); failing there too is `pre-existing`, passing there is `introduced`.
 - **`evidence/checks.md`**: one row per check (repository, command, result, counts, output file, evidence ID), then one row per failing test (name, classification, runs, evidence).
