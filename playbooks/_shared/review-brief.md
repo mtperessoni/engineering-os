@@ -23,7 +23,7 @@ Inputs:
 - The combined diff: for each repository, `git -C {worktree} diff {base SHA}...HEAD` (repositories: {list}).
 - What the change must do: {the approved acceptance items file, or the go-ahead's goal}.
 - {bug-resolution: the root-cause claim with its status; the reproduction record of the gate before diagnosis; the regression test it was promoted to, with its red run at the base; the names of the tests that failed before the fix}
-- {feature-development: work/acceptance.md; verification/ac-matrix.md}
+- {feature-development: sheets/plan.md; its e2e specs are written after this review, so their absence is no finding}
 - {pr-feedback: the comment table (evidence/comments.json, the threads triaged "fix"); the fix list; the diff from the anchor {anchor SHA} to HEAD}
 - The project's review lenses, when bound: {path or "none"}.
 - At most two more paths the change depends on: {paths}.

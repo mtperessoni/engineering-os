@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from '../lib/yaml-subset.mjs';
 
-const HUMAN_GATES = /^(G2\.8|G1\.9|G1\.1|G3\.1|G4\.1|G4\.4|G5\.4|G3\.1|G-SLICE)$/;
+const HUMAN_GATES = /^(G2\.8|G1\.9|G1\.1|G3\.1|G4\.1|G4\.4|G5\.4|G3\.1|G-SLICE|G-VALIDATE|G-ASK)$/;
 
 function ledger(run) {
   const f = path.join(run, 'ledger.jsonl');
