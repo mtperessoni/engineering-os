@@ -13,7 +13,9 @@ const jobs = new Map(); // session id → its latest job, as the server reports 
 // it was made on (status_since): a new sheet starts with none (review 1 of slice 5).
 const picks = new Map();
 const decisionSets = new Map(); // session id → the decisions its card shows (shared/reply.mjs decisionsOf), set by remember
-const pickedOf = (x) => { const v = picks.get(x.id); return v && v.since === x.status_since ? v.p : {}; };
+// A session without status_since (not open) keys its picks by its last activity instead; none at all, no pick holds.
+const turnOf = (x) => x.status_since ?? x.last ?? null;
+const pickedOf = (x) => { const v = picks.get(x.id); return v && v.since != null && v.since === turnOf(x) ? v.p : {}; };
 const POLL_MS = 1500;
 let token = null;
 let stale = false; // the server has no /api/control: it was started before plan 017 and must be restarted
@@ -155,11 +157,11 @@ export async function openAction(t) {
 /** Remember the record a card was drawn from, and the decisions it shows, so a click can redraw it without the page. */
 export const remember = (x, { decisions } = {}) => { sessions.set(x.id, x); if (decisions) decisionSets.set(x.id, decisions); else decisionSets.delete(x.id); };
 
-/** The box after a pick: the picks lead, what the owner typed after them stays (review 1 of slice 5). */
-export function withPicks(draft, before, after) {
-  const d = String(draft ?? '');
-  const rest = before && d.startsWith(before) ? d.slice(before.length) : before ? ` ${d}` : d ? ` ${d}` : '';
-  return `${after}${rest.trim() ? (after ? ' ' : '') + rest.trim() : ''}`;
+/** The box after a pick: the picks lead, what the owner typed after them stays (review 1 of slice 5). Leading picks
+ *  already in the box ("1A 2B …") are the old ones and are replaced, never doubled (review 1 of slice 6). */
+export function withPicks(draft, picks) {
+  const rest = String(draft ?? '').replace(/^\s*(?:\d+[A-Z](?:\s+|$))+/, '').trim();
+  return [picks, rest].filter(Boolean).join(' ');
 }
 
 /** The text being written in a card's box (main.js's input listener calls it). */
@@ -177,8 +179,8 @@ export async function replyAction(t) {
       if (!x) return;
       const before = pickedOf(x), p = { ...before };
       if (p[n] === letter) delete p[n]; else p[n] = letter;
-      picks.set(x.id, { since: x.status_since, p });
-      drafts.set(x.id, withPicks(drafts.get(x.id) ?? '', sheetAnswer(before), sheetAnswer(p)));
+      picks.set(x.id, { since: turnOf(x), p });
+      drafts.set(x.id, withPicks(drafts.get(x.id) ?? '', sheetAnswer(p)));
       redrawCard(x.id); // no focus to the box: a focused field defers the page's redraws, which could swallow the next click
       return;
     }
@@ -204,7 +206,7 @@ export async function replyAction(t) {
       t.disabled = true; t.textContent = 'Starting…';
       try {
         const j = await postJson('/api/continue', { session: id, text });
-        jobs.set(id, j); drafts.delete(id);
+        jobs.set(id, j); drafts.delete(id); picks.delete(id);
         redrawCard(id);
         poll(j.id, id);
       } catch (err) { t.disabled = false; t.textContent = `▶ Continue here (${err.message})`; }

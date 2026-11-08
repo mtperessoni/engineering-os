@@ -260,7 +260,7 @@ export function askErrors(entry) {
     if (!Array.isArray(it.choices) || it.choices.length < 2) { errs.push(`${at}.choices needs at least 2 choices`); return; }
     const letters = new Set();
     it.choices.forEach((c, j) => {
-      if (!/^[A-Z]$/.test(c?.letter ?? '')) errs.push(`${at}.choices[${j}].letter must be one capital letter`);
+      if (typeof c?.letter !== 'string' || !/^[A-Z]$/.test(c.letter)) errs.push(`${at}.choices[${j}].letter must be one capital letter`);
       else if (letters.has(c.letter)) errs.push(`${at}.choices letter ${c.letter} repeats`); else letters.add(c.letter);
       if (!isText(c?.text)) errs.push(`${at}.choices[${j}].text must be a non-empty string`);
     });

@@ -9,6 +9,7 @@ import { S, shown } from '../state.js';
 import { card, empty, href, kindChip, link, pageOf, reveal } from '../ui/parts.js';
 import { lightPill, resolveButton, topicTitle } from '../ui/orchestrate.js';
 import { holderPill, stageStepper } from '../ui/stage.js';
+import { workTabs } from '../ui/work.js';
 
 /** One topic: kind, title, project, what it needs, its stage, its numbers and when it last moved, Resolve/Reopen. */
 function topicRow(t, { resolved = false } = {}) {
@@ -41,6 +42,7 @@ export function viewTopics() {
       it leaves Now and the boards under "Recent only" until a session works on it again.</div>
       <div class="summary-line mt-6"><span><b>${t.active.length}</b> active now</span><span><b>${t.standby.length}</b> on standby</span><span><b>${
         t.resolved.length}</b> resolved</span>${t.older ? html`<span class="muted">${plural(t.older, 'quiet topic')} with few sessions not shown</span>` : ''}</div></div></div>
+    ${workTabs('topics')}
     ${bucket('active', 'Active now', `at work, asking you, or moved in the last ${L.activeHours} h`, t.active, 'Nothing is moving right now.')}
     ${bucket('standby', 'On standby', `quiet for ${L.activeHours} h or more: moved in the last ${L.recentHours} h, or ${L.standbyMinSessions}+ sessions this week`, t.standby,
       'Nothing waits on standby.')}

@@ -69,21 +69,26 @@ export async function viewTicket(project, subject, runId) {
       <div class="actions">${tabs}</div></div></div>
     ${ticketTabs(row.project, row.subject, 'story')}
     ${statusCard(row, run, sessions)}
-    ${stageCard(row)}
-    ${row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
-      ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
-    ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}
-    ${run ? card(run.legacy ? 'Old-format run' : html`${pbName(run.playbook)} run ${runNo(run)}`, run.legacy
-      ? html`<div class="notice">This run was written before the run contract (state.md, no ledger), so there are no phases to show. Its files are below.</div>` : html`${stepper(run)}${run.progress ? html`<p class="say progress-line">${run.progress}</p>` : ''}${budget}${repos}<div class="mt-14">${facts}</div>${stageGantt(run) ? html`<h3 class="sub-h">Stages over time</h3>${stageGantt(run)}` : ''}`, { hint: run.legacy ? '' : html`started ${clock(run.started)} · updated ${ago(run.updated)}` }) : ''}
     ${run?.waiting ? card('What it waits for from you', html`<div class="list"><div class="row"><div class="main"><div class="title">${
-      run.waiting.sheet_title ?? html`Your answer at ${run.waiting.gate ?? run.next}`}</div><div class="meta"><span>gate ${
+      run.waiting.ask?.question ?? run.waiting.sheet_title ?? html`Your answer at ${run.waiting.gate ?? run.next}`}</div><div class="meta"><span>gate ${
         run.waiting.gate ?? run.next}</span><span class="sep">waiting for ${dur(minsSince(run.waiting.since))}</span>${run.waiting.sheet_file
           ? html`<span class="sep mono">${run.waiting.sheet_file}</span>` : ''}</div></div>${run.waiting.sheet_file
             ? html`<button class="btn primary" data-file="${run.waiting.sheet_file}" data-runid="${run.id}">Open the sheet</button>` : pill(run.status)}</div>
-      ${(run.waiting.items ?? []).map((i) => html`<div class="row"><div class="main say">${i}</div></div>`)}
+      ${run.waiting.ask?.items?.length ? run.waiting.ask.items.map((i) => html`<div class="row"><div class="main"><div class="title">${i.n}. ${i.title}</div><div class="meta">${
+        i.choices.map((c, k) => html`<span class="${k ? 'sep' : ''}">${c.letter}) ${c.text}${i.recommended === c.letter ? ' ★' : ''}</span>`)}</div></div></div>`)
+        : (run.waiting.items ?? []).map((i) => html`<div class="row"><div class="main say">${i}</div></div>`)}
       ${run.waiting.answer_hint ? html`<div class="row"><div class="main"><b>How to answer:</b> ${run.waiting.answer_hint}</div></div>` : ''}
       ${(run.handoff?.open ?? []).map((o) => html`<div class="row"><div class="main muted">Open: ${o}</div></div>`)}
       ${(() => { const asking = sessions.filter((x) => x.live && sessionState(x) === 'idle' && waitsForYou(x) && x.linkKind !== 'subject'); return asking.map((x) => html`<a class="row" href="${href.session(x.id)}"><div class="main"><div class="title">Reply in ${termName(x)}</div><div class="meta">${sessionAsks(x, 300) || sessionSays(x)}</div></div>${pill('idle', 'answer there')}</a>`); })()}</div>`, { flush: true }) : ''}
+    ${stageCard(row)}
+    ${S.details && row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
+      ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
+    ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}
+    ${run ? card(run.legacy ? 'Old-format run' : html`${pbName(run.playbook)} run ${runNo(run)}`, run.legacy
+      ? html`<div class="notice">This run was written before the run contract (state.md, no ledger), so there are no phases to show. Its files are below.</div>`
+      // Plan 023 slice 7: one progress view (the stage above); the run's stepper, facts and stages over time with Details.
+      : html`${run.progress ? html`<p class="say progress-line">${run.progress}</p>` : ''}${budget}${repos}${S.details ? html`<div class="mt-14">${stepper(run)}</div><div class="mt-14">${facts}</div>${
+        stageGantt(run) ? html`<h3 class="sub-h">Stages over time</h3>${stageGantt(run)}` : ''}` : ''}`, { hint: run.legacy ? '' : html`started ${clock(run.started)} · updated ${ago(run.updated)}` }) : ''}
     ${card('What happened', html`${progressTimeline(row)}
       ${mentioned.length ? html`<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${
         shown('mentioned') ? html`<div class="list mt-8">${mentioned.map((x) => html`<a class="row" href="${

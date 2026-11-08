@@ -73,7 +73,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/compact', '#/work', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/compact', '#/work', '#/work/topics', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
@@ -257,7 +257,7 @@ test('the project page shows where its work stands; its charts are on its Analyt
   Object.assign(S, { snap: P, version: P.version, details: true, page: {}, ana: null });
   const proj = check('project page', await route('#/p/a'));
   assert.ok(!proj.includes('New work per day') && !proj.includes('Friction over time'), 'no charts on the project page');
-  assert.match(proj, /href="#\/analytics\/overview\/a"/);
+  assert.match(proj, /href="#\/insights\/overview\/a"/); // plan 023 slice 7: Analytics lives in Insights
   const ana = check('project analytics', await route('#/analytics/overview/a'));
   assert.match(ana, /Friction over time/);
   assert.match(ana, /re-read from cache/);
@@ -284,4 +284,47 @@ test('the project page says when its analytics cannot be read, and never waits o
     assert.notEqual(out, 'timed out');
     assert.match(String(out), /Open the analytics of this project/);
   } finally { globalThis.fetch = real; }
+});
+
+test('plan 023 slice 7: the rail is Now, Work, Alerts, Insights, Crons; old routes redirect and render the same view', T, async () => {
+  const { redirectOf } = await import('./routes.js');
+  assert.equal(redirectOf('#/topics'), '#/work/topics');
+  assert.equal(redirectOf('#/tokens'), '#/insights/tokens');
+  assert.equal(redirectOf('#/analytics'), '#/insights');
+  assert.equal(redirectOf('#/analytics/tasks/a%20b'), '#/insights/tasks/a%20b');
+  assert.equal(redirectOf('#/work'), null);
+  assert.equal(redirectOf('#/'), null);
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set() });
+  for (const [old, now] of [['#/topics', '#/work/topics'], ['#/tokens', '#/insights/tokens'], ['#/analytics/sessions', '#/insights/sessions']]) {
+    assert.equal(String(await route(old)), String(await route(now)), `${old} renders ${now}`);
+  }
+  const { rail } = await import('./views/rail.js');
+  const nav = String(rail('#/work/topics').nav);
+  const views = [...nav.slice(0, nav.indexOf('aria-label="Projects"')).matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(views, ['#/', '#/work', '#/alerts', '#/insights', '#/crons']);
+  assert.match(nav, /class="nav-item active" href="#\/work"/, 'Topics lights Work');
+  const work = String(await route('#/work/topics'));
+  assert.match(work, /href="#\/work"[^>]*>Board</);
+  assert.match(work, /aria-current="page"[^>]*>Topics</);
+  const tokens = String(await route('#/insights/tokens'));
+  assert.match(tokens, /href="#\/insights\/tokens"[^>]*aria-current="page"[^>]*>Tokens</);
+  assert.doesNotMatch(String(await route('#/insights')), /href="#\/analytics/, 'no link to an old route');
+});
+
+test('plan 023 slice 7: the ticket shows what it waits for right under its status, with the ask\'s choices; one progress view unless Details', T, async () => {
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null });
+  const calm = check('ticket calm', await route('#/t/a/ABC-1'));
+  const wait = calm.indexOf('<h2>What it waits for from you</h2>');
+  assert.ok(wait > 0, 'the waiting card');
+  assert.ok(wait < calm.indexOf('<h2>What happened</h2>'), 'before the history');
+  assert.match(calm, /Go ahead with the fix\?/, 'the ask\'s question');
+  assert.match(calm, /A\) the unsaved row stays ★/, 'its choices, the recommended one starred');
+  assert.doesNotMatch(calm, /Stages over time/, 'the extra progress views wait for Details');
+  assert.doesNotMatch(calm, /steps done/);
+  S.details = true;
+  const full = check('ticket details', await route('#/t/a/ABC-1'));
+  assert.match(full, /steps done/);
+  S.details = false;
+  const s = check('session', await route(`#/s/${f.liveId}`));
+  if (/open-vsc/.test(s)) assert.match(s, /class="btn primary open-vsc"/, 'Open in VS Code is the session\'s primary action');
 });

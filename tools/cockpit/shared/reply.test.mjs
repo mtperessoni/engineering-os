@@ -63,12 +63,22 @@ test('plan 023 slice 6: the decisions come from a linked waiting run\'s structur
   const ask = { kind: 'decision', question: 'Go?', items: [{ n: 1, title: 'Scope', choices: [{ letter: 'A', text: 'go' }, { letter: 'B', text: 'stop' }], recommended: 'A' }] };
   const runs = [{ id: 'r1', waiting: { ask } }, { id: 'r2', waiting: null }];
   const prose = { kind: 'decision', options: ['1. Old: A) x B) y', '2. Other: A) p B) q'] };
-  const d = decisionsOf({ runs: [{ run: 'r1' }], ask: prose }, runs);
+  const d = decisionsOf({ runs: [{ run: 'r1', link: 'confirmed' }], ask: prose }, runs);
   assert.deepEqual(d, [{ n: '1', title: 'Scope', choices: [{ letter: 'A', text: 'go' }, { letter: 'B', text: 'stop' }], recommended: 'A' }]);
-  assert.deepEqual(decisionsOf({ runs: [{ run: 'r2' }], ask: prose }, runs).map((x) => x.n), ['1', '2'], 'no structured ask: the prose');
+  assert.deepEqual(decisionsOf({ runs: [{ run: 'r2', link: 'confirmed' }], ask: prose }, runs).map((x) => x.n), ['1', '2'], 'no structured ask: the prose');
   assert.deepEqual(decisionsOf(null, runs), []);
 });
 
 test('review 1 of slice 5: a letter repeated in one decision counts once', T, () => {
   assert.deepEqual(sheetChoices({ options: ['1. X: A) x B) y A) z'] })[0].choices.map((c) => c.letter), ['A', 'B']);
+});
+
+test('review 1 of slice 6: only a confirmed run gives the buttons, the newest waiting one first', T, () => {
+  const item = (t) => [{ n: 1, title: t, choices: [{ letter: 'A', text: 'a' }, { letter: 'B', text: 'b' }] }];
+  const runs = [{ id: 'old', waiting: { since: '2026-11-07T10:00:00Z', ask: { items: item('Old') } } },
+    { id: 'new', waiting: { since: '2026-11-08T01:00:00Z', ask: { items: item('New') } } },
+    { id: 'guess', waiting: { since: '2026-11-08T02:00:00Z', ask: { items: item('Guess') } } }];
+  const s = { runs: [{ run: 'old', link: 'confirmed' }, { run: 'new', link: 'confirmed' }, { run: 'guess', link: 'probable' }], ask: { options: ['1. Own: A) x B) y'] } };
+  assert.equal(decisionsOf(s, runs)[0].title, 'New');
+  assert.equal(decisionsOf({ ...s, runs: [{ run: 'guess', link: 'probable' }] }, runs)[0].title, 'Own', 'a probable link keeps the session\'s own question');
 });

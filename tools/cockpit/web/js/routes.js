@@ -20,16 +20,25 @@ export const ROUTES = table({
   r: (rest) => { const [project, subject] = rest.join('/').split('/'); return project && viewTicket(project, subject, rest.join('/')); }, // #/r/<run id>
   s: ([id]) => id && viewSession(id), // #/s/<session>
   compact: () => viewNow({ compact: true }), // #/compact: Now as a narrow side panel (plan 016)
-  work: () => viewWork(),
-  topics: () => viewTopics(), // #/topics: active now, on standby, resolved (owner request, 2026-11-08)
+  // Plan 023 slice 7 (D6): Topics is a view of Work, Tokens a tab of Insights (Analytics); the old routes redirect.
+  work: ([sub]) => (sub === 'topics' ? viewTopics() : viewWork()), // #/work, #/work/topics: active now, on standby, resolved
   alerts: () => viewAlerts(),
-  tokens: () => viewTokens(),
   crons: () => viewCrons(), // #/crons: each project's scheduled jobs (plan 021)
-  analytics: ([tab = '', project = '']) => viewAnalytics(tab === 'overview' ? '' : tab, project), // #/analytics[/overview|/projects|/sessions|/tasks|/eos[/<project>]]
+  insights: ([tab = '', project = '']) => (tab === 'tokens' ? viewTokens() : viewAnalytics(tab === 'overview' ? '' : tab, project)), // #/insights[/overview|/projects|/sessions|/tasks|/eos[/<project>]|/tokens]
 });
+
+/** Where an old route lives now (plan 023 slice 7), or null: #/topics → #/work/topics, #/tokens → #/insights/tokens,
+ *  #/analytics… → #/insights…. main.js replaces the address with it; route() renders it. */
+export function redirectOf(hash) {
+  const h = hash || '#/';
+  if (h === '#/topics' || h.startsWith('#/topics/')) return '#/work/topics';
+  if (h === '#/tokens' || h.startsWith('#/tokens/')) return '#/insights/tokens';
+  if (h === '#/analytics' || h.startsWith('#/analytics/')) return `#/insights${h.slice('#/analytics'.length)}`;
+  return null;
+}
 
 /** The markup of the view a hash names. */
 export async function route(hash) {
-  const [head, ...rest] = (hash || '#/').slice(2).split('/').map(decodeURIComponent);
+  const [head, ...rest] = (redirectOf(hash) ?? hash ?? '#/').slice(2).split('/').map(decodeURIComponent);
   return (await ROUTES[head]?.(rest)) || viewNow();
 }

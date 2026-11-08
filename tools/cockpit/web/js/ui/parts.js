@@ -19,7 +19,7 @@ export function pageOf(key, list, size = 10) {
 }
 export const kindChip = (k) => { const [l, i] = KIND[k] ?? KIND.ticket; return html`<span class="kind" title="${
   KIND_HELP[k] ?? ''}"><i aria-hidden="true">${i}</i>${l}</span>`; };
-export const href = { home: '#/', work: '#/work', tokens: '#/tokens', alerts: '#/alerts', project: (p) => `#/p/${encodeURIComponent(p)}`,
+export const href = { home: '#/', work: '#/work', tokens: '#/insights/tokens', alerts: '#/alerts', project: (p) => `#/p/${encodeURIComponent(p)}`,
   ticket: (p, s) => `#/t/${encodeURIComponent(p)}/${encodeURIComponent(s)}`, run: (id) => `#/r/${encodeURIComponent(id)}`, session: (id) => `#/s/${
     encodeURIComponent(id)}` };
 export const link = (h, text, cls = '') => html`<a href="${h}" class="${cls}">${text}</a>`;
@@ -35,10 +35,10 @@ export const reveal = (key, label) => html`<button class="reveal" data-show="${k
   : '▾ Show'} ${label}</button>`;
 // "Open in VS Code" (plan 018 slice 2): one click. The button carries the session id only; the server brings forward the
 // window that holds the session's folder and opens its tab (tools/cockpit/vscode.mjs, POST /api/open, ui/reply.js).
-export const openBtn = (x) => {
+export const openBtn = (x, { primary = false } = {}) => {
   if (!x?.open?.session) return '';
   const where = folderName(x.cwd) || 'its folder';
-  return html`<button class="btn open-vsc" data-open-session="${x.id}" title="Brings the VS Code window of ${where} forward and opens ${
+  return html`<button class="btn${primary ? ' primary' : ''} open-vsc" data-open-session="${x.id}" title="Brings the VS Code window of ${where} forward and opens ${
     sesName(x)} in it">↗ Open in VS Code</button>`;
 };
 export const pill = (st, label) => { const [c, i, l] = STATUS[st] ?? ['', '•',

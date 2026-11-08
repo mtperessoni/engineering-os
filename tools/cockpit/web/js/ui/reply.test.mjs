@@ -120,10 +120,13 @@ test('plan 023 slice 5: a sheet with lettered choices gets one button per choice
 
 test('review 1 of slice 5: a pick keeps what the owner typed after the picks; the run\'s decisions and their recommendation show', T, async () => {
   const { withPicks } = await import('./reply.js');
-  assert.equal(withPicks('', '', '1A'), '1A');
-  assert.equal(withPicks('1A cap at 30 min', '1A', '1A 2B'), '1A 2B cap at 30 min');
-  assert.equal(withPicks('cap at 30 min', '', '1A'), '1A cap at 30 min');
-  assert.equal(withPicks('1A note', '1A', ''), 'note');
+  assert.equal(withPicks('', '1A'), '1A');
+  assert.equal(withPicks('1A cap at 30 min', '1A 2B'), '1A 2B cap at 30 min');
+  assert.equal(withPicks('cap at 30 min', '1A'), '1A cap at 30 min');
+  assert.equal(withPicks('1A note', ''), 'note');
+  // Review 1 of slice 6: leading picks in the box are the old picks, replaced, never doubled.
+  assert.equal(withPicks('1A 2B', '1B'), '1B', 'an unsent draft of a past turn');
+  assert.equal(withPicks('1A', '1A'), '1A', 'typed by hand, then clicked');
   const decisions = [{ n: '1', title: 'Scope', choices: [{ letter: 'A', text: 'go' }, { letter: 'B', text: 'stop' }], recommended: 'A' }];
   const m = String(replyBody(ses({ live: true, open: { session: 'x' }, ask: null }), { decisions }));
   assert.match(m, /data-reply-pick="1A"[^>]*title="go \(recommended\)">A\) go ★</);

@@ -1,4 +1,5 @@
-// The left rail: views, projects, the snapshot's age; and the search suggestions.
+// The left rail: views, projects, the snapshot's age; and the search suggestions. Five views (plan 023 slice 7, D6): Now,
+// Work (its board and its Topics), Alerts, Insights (Analytics and Tokens), Crons.
 import { ms } from '../../../shared/time.mjs';
 import { clock } from '../clock.js';
 import { alertsToLook, lastSeenAt, nowInbox, projName, topicBuckets } from '../derive.js';
@@ -24,11 +25,9 @@ export function rail(route) {
     <div class="brand"><div class="brand-mark" aria-hidden="true">◎</div><div>Cockpit<small>your agents, live</small></div></div>
     <nav class="nav-group" aria-label="Views"><h4>Views</h4>
       ${item('#/', '◉', 'Now', needs ? html`<span class="badge" title="to answer">${needs}</span>` : '')}
-      ${item('#/topics', '◈', 'Topics', standby ? html`<span class="badge" title="topics on standby">${standby}</span>` : '')}
-      ${item('#/work', '▦', 'Work board')}
+      ${item('#/work', '▦', 'Work', standby ? html`<span class="badge" title="topics on standby">${standby}</span>` : '')}
       ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
-      ${item('#/tokens', '▤', 'Tokens')}
-      ${item('#/analytics', '◔', 'Analytics')}
+      ${item('#/insights', '◔', 'Insights')}
       ${item('#/crons', '⟳', 'Crons')}
     </nav>
     <nav class="nav-group" aria-label="Projects"><h4>Projects</h4>${active.map(projItem)}${quiet.length ? html`<div class="tech">${
