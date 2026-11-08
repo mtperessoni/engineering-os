@@ -49,6 +49,8 @@ test('from the page into VS Code: a new session, an answer, and the way back whe
   const opener = { open: async (s) => { opened.push(s.id); return { window: 'W' }; }, forward: async () => ({ window: 'W' }) };
   const core = f.opts.core;
   fs.writeFileSync(path.join(core, 'playbooks', 'bug-resolution', 'SKILL.md'), `---\nname: bug-resolution\ndescription: Fix a reported defect. More words.\n---\n${fs.readFileSync(path.join(core, 'playbooks', 'bug-resolution', 'SKILL.md'), 'utf8')}`);
+  fs.mkdirSync(path.join(core, 'playbooks', 'start-work'), { recursive: true });
+  fs.writeFileSync(path.join(core, 'playbooks', 'start-work', 'SKILL.md'), '---\nname: start-work\ndescription: Reads a request and hands over.\n---\n');
   const app = createServer({ vault: f.opts.vault, core, port: 0, everyMs: 60000, model: f.opts, bridges, opener });
   const port = await app.start();
   const { chromium } = createRequire(import.meta.url)(pw);
@@ -73,6 +75,28 @@ test('from the page into VS Code: a new session, an answer, and the way back whe
     assert.deepEqual(log, [[OPEN, undefined, '/bug-resolution ABC-1 corrija agora']]);
     assert.deepEqual(forwards, [cwd], 'its window comes forward');
     assert.equal(await page.locator('#launch-prompt').inputValue(), '', 'the form is clear for the next one');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+  });
+
+  await t.test('Start on Work (plan 029): the router skill and the text land in a new tab; a card fills the box', async () => {
+    log.length = 0; forwards.length = 0;
+    await page.goto(`${base}#/work`);
+    await page.locator('[data-launch-window].on').waitFor();
+    await page.locator('#start-text').fill('ABC-12 corrija o login');
+    await page.locator('[data-start-go]').click();
+    await page.getByText('In a new tab: press Enter in VS Code.').waitFor();
+    assert.deepEqual(log, [[OPEN, undefined, '/start-work ABC-12 corrija o login']]);
+    assert.equal(await page.locator('#start-text').inputValue(), '', 'clear for the next one');
+    await page.locator('#start-text').fill('escrevendo');
+    await page.locator('#start-text').press('Enter');
+    await page.waitForFunction(() => document.querySelector('#start-text')?.value === '');
+    assert.equal(log.at(-1)[2], '/start-work escrevendo', 'Enter starts too');
+    const start = page.locator('[data-start-task]').first();
+    if (await start.count()) {
+      const key = await start.getAttribute('data-start-task');
+      await start.click();
+      await page.waitForFunction((k) => document.querySelector('#start-text')?.value === k, key);
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
   });
 

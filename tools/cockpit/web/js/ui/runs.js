@@ -2,6 +2,7 @@
 // A ticket stacks its own; #/runs lists them all. Pure markup but for the run details an open item reads.
 import { dur, plural, tok } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
+import { PARTS, progressVerdict } from '../../../shared/verdict.mjs';
 import { detail } from '../api.js';
 import { stageGantt, stepper } from '../charts/run.js';
 import { ago, clock } from '../clock.js';
@@ -11,8 +12,6 @@ import { S, shown } from '../state.js';
 import { card, href, link, pageOf, pill, reveal, tech, tipAttr } from './parts.js';
 
 const CLOSED = new Set(['done', 'partial', 'abandoned']);
-const PARTS = /\s+[·•\uFFFD]\s+/; // the pieces of a progress line
-const VERDICT = /^(?:verdict:?\s+)?(PASS WITH NOTES|PASS|FAILED|FAIL|BLOCKED)\b/;
 const VERDICTS = { 'PASS WITH NOTES': ['partial', 'Pass with notes'], PASS: ['ok', 'Pass'], FAIL: ['bad', 'Fail'], FAILED: ['bad', 'Fail'], BLOCKED: ['bad', 'Blocked'] };
 
 /** A run's number in its task: r2. */
@@ -21,13 +20,31 @@ export const runNo = (r) => /-(r\d+)$/.exec(r.folder ?? '')?.[1] ?? r.run ?? '';
 /** Whether a run has ended. */
 export const closedRun = (run) => CLOSED.has(run?.status);
 
-/** A finished run's verdict, or null. No store holds it yet, so it is read from the progress line: a piece of it that
- *  opens with the word in capitals. "G3 PASS" (a gate on the way), "CI FAIL" (a check) and a word in prose are not one,
- *  and an abandoned run has none. The pill says where it comes from. */
+/** A finished run's verdict, or null: what its report states, else its progress line. An abandoned run has none. The
+ *  pill says where it comes from. */
 export function verdictOf(run) {
   if (run?.status !== 'done' && run?.status !== 'partial') return null;
-  const v = String(run.progress ?? '').split(PARTS).map((p) => VERDICT.exec(p.trim())?.[1]).filter(Boolean).at(-1);
+  const v = run.verdict ?? progressVerdict(run.progress);
   return v ? { cls: VERDICTS[v][0], word: VERDICTS[v][1] } : null;
+}
+
+/** Why it failed or stopped, in a line on its row (owner, 2026-11-08). The run's body has the whole of it. */
+export const runWhy = (run) => (run.why?.line ? html`<span class="rwhy">${run.why.line}</span>` : '');
+
+const SEVERITY_CLASS = { critical: 'bad', high: 'bad', medium: 'partial' };
+
+/** Why it failed or stopped, from its report: the outcome, the matrix, the findings worst first (each opens its record),
+ *  what is not done and the next step. */
+function whyBox(run) {
+  const w = run.why;
+  if (!w?.outcome && !w?.findings?.length && !w?.not_done?.length) return '';
+  const failed = verdictOf(run)?.cls === 'bad';
+  const list = (label, tag, items) => (items?.length ? html`<div class="rwhy-label">${label}</div>${tag === 'ol'
+    ? html`<ol class="rwhy-list">${items.map((x) => html`<li>${x}</li>`)}</ol>` : html`<ul class="rwhy-list">${items.map((x) => html`<li>${x}</li>`)}</ul>`}` : '');
+  return html`<div class="rwhy-box${failed ? ' bad' : ''}"><h3 class="sub-h">${failed ? 'Why it failed' : 'Why it stopped'}</h3>${w.outcome ? html`<p class="say">${w.outcome}</p>` : ''}${
+    w.matrix ? html`<p class="hint">Criteria: ${w.matrix}</p>` : ''}${
+    w.findings?.length ? html`<div class="rwhy-label">Findings</div><ul class="rwhy-list rwhy-findings">${w.findings.map((x) => html`<li><span class="pill ${SEVERITY_CLASS[x.severity.toLowerCase()] ?? ''}">${x.severity}</span> <a href="#" data-file="${x.file}" data-runid="${run.id}">${x.id}: ${x.title}</a></li>`)}</ul>` : ''}${
+    list('Not done', 'ul', w.not_done)}${list('Next', 'ol', w.next)}</div>`;
 }
 
 /** The progress line without what the row already says: the task, its state, and "spend" (one time measure, plan 024). */
@@ -65,7 +82,7 @@ export function runMarks(run) {
   const v = verdictOf(run);
   const blocked = run.status === 'blocked' || run.status === 'waiting-review';
   return html`${run.waiting && !blocked ? html`<span class="pill wait"><span class="i" aria-hidden="true">⏸</span>waits at ${run.waiting.gate ?? run.next ?? 'a gate'}</span>` : pill(run.legacy ? 'legacy' : run.status)}${
-    v ? html` <span class="pill ${v.cls}" title="The verdict in its progress line">${v.word}</span>` : ''}`;
+    v ? html` <span class="pill ${v.cls}" title="The verdict in its report or progress line">${v.word}</span>` : ''}`;
 }
 
 /** The row's facts: when, what it spent, what it cost. */
@@ -121,7 +138,7 @@ function runBody(run, project) {
   const evPage = pageOf(key('evidence'), ev);
   return html`${says ? html`<p class="say progress-line">${says}${run.state_behind
       ? html` <span class="hint">(from its state file, which is behind its ledger: the run is at gate ${run.waiting?.gate ?? '?'})</span>` : ''}</p>` : ''}
-    ${budget}${repos}${phasesOn ? html`<div class="mt-14">${stepper(run)}</div>` : ''}
+    ${whyBox(run)}${budget}${repos}${phasesOn ? html`<div class="mt-14">${stepper(run)}</div>` : ''}
     <div class="rmore">${S.details || (unusual && !stages) ? '' : reveal(key('stages'), unusual ? 'stages over time' : stages ? 'phases and stages over time' : 'phases')}${
       marks.length && !S.details ? reveal(key('did'), `what it did: ${plural(stepsN, 'step')}, ${plural(gatesN, 'gate')}`) : ''}${
       ev.length ? reveal(key('evidence'), plural(ev.length, 'evidence record')) : ''}${
@@ -162,7 +179,7 @@ export async function runsCard(row, runs, sessions, openId) {
     const joined = r.subject !== row.subject ? S.snap.subjects.find((x) => x.project === r.project && x.subject === r.subject)?.alias_how : null;
     const who = named(r);
     return html`<li class="ritem ${open ? 'open ' : ''}${r.waiting ? 'waits' : ''}"><div class="ritem-head">
-      <button class="ritem-toggle" data-show="${toggle}" aria-expanded="${String(open)}"><span class="ritem-chev" aria-hidden="true">${open ? '▾' : '▸'}</span><span class="ritem-main"><span class="ritem-title"><b>${pbName(r.playbook) || r.folder}</b> ${runNo(r)}${n ? html` <span class="count">PR #${n}</span>` : ''}</span>${runFacts(r)}</span></button>
+      <button class="ritem-toggle" data-show="${toggle}" aria-expanded="${String(open)}"><span class="ritem-chev" aria-hidden="true">${open ? '▾' : '▸'}</span><span class="ritem-main"><span class="ritem-title"><b>${pbName(r.playbook) || r.folder}</b> ${runNo(r)}${n ? html` <span class="count">PR #${n}</span>` : ''}</span>${runFacts(r)}${open ? '' : runWhy(r)}</span></button>
       <div class="ritem-side">${miniSteps(r)}${runMarks(r)}</div></div>
       ${open ? html`<div class="ritem-body">${joined === 'run' ? html`<p class="hint">Probable: joined by the session that ran it.</p>` : ''}${
         who.some((x) => sure(x, r)) ? whoLine('Ran by', who.filter((x) => sure(x, r))) : ''}${who.some((x) => !sure(x, r)) ? whoLine('Probably ran by', who.filter((x) => !sure(x, r))) : ''}${runBody(full, row.project)}</div>` : ''}</li>`;

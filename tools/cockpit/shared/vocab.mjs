@@ -14,7 +14,7 @@ export const TEXT_FILE = /\.(?:md|txt|yaml|yml|json|jsonl|log|csv|cjs|mjs|js|ts|
 
 /** Every status a session, run, note, check, evidence or gate can have: [css class, icon, words]. */
 export const STATUS = table({
-  busy: ['busy', '●', 'working'], idle: ['wait', '⏸', 'waiting for your reply'], dormant: ['', '☾', 'asleep'], ended: ['', '■', 'finished'],
+  busy: ['busy', '●', 'working'], idle: ['wait', '⏸', 'waiting for your reply'], dormant: ['', '☾', 'quiet'], ended: ['', '■', 'finished'],
   active: ['busy', '▶', 'in progress'], 'waiting-human': ['wait', '⏸', 'waiting for your answer'], 'waiting-review': ['wait', '⏸', 'waiting for a review'],
   blocked: ['bad', '⛔', 'blocked'], done: ['ok', '✓', 'done'], partial: ['partial', '◐', 'partly done'], abandoned: ['', '✕', 'abandoned'], legacy: ['', '▤', 'old-format run'],
   ok: ['ok', '✓', 'ok'], fail: ['bad', '✕', 'failed'], error: ['bad', '✕', 'error'], unfinished: ['partial', '◐', 'unfinished'], launched: ['busy', '●', 'running'], recovered: ['ok', '↻', 'recovered'], stopped: ['', '■', 'stopped'], unknown: ['', '?', 'unknown'],
@@ -59,7 +59,7 @@ export const TOOL = table({ Bash: 'running a command', PowerShell: 'running a co
 export const STAGE_WORDS = table({
   doing: ['Doing', 'Agents and you work on it: from the first session to a pull request.'],
   pr: ['PR', 'A pull request is open: CI, review and changes.'],
-  merged: ['Merged', 'The pull request is merged; the task waits for its closing note.'],
+  merged: ['Merged', 'The pull request is merged. A closing note is optional.'],
   closed: ['Closed', 'A run closed or a note recorded how it ended.'],
 });
 /** Who holds the task now: [css class, words]. */
@@ -68,15 +68,29 @@ export const HOLDER_WORDS = table({ agent: ['busy', 'an agent is on it'], you: [
 export const NEXT_WORDS = table({
   watch: 'An agent is working; nothing for you yet.',
   answer: 'Answer the question or decision that waits for you.',
-  check: 'A session finished its turn: check what it did, then continue or close.',
+  check: 'A session finished its turn with a result: check what it did, then continue or close.',
+  conclude: 'A session stopped without saying whether it finished: read it, then continue or close.',
+  finish: 'A session stopped with work left: continue it or close it.',
+  wait_process: 'A session waits on its background job.',
+  fix_problem: 'Something went wrong: see what, then fix it or send an agent.',
   fix_ci: 'CI is red on PR #{pr}: fix it or send an agent.',
   answer_review: 'Changes were requested on PR #{pr}: answer them.',
   ready: 'PR #{pr} is a draft: mark it ready for review.',
   wait_ci: 'CI is running on PR #{pr}.',
   merge: 'PR #{pr} is approved: merge it.',
   wait_review: 'PR #{pr} waits for a review.',
-  close: 'Merged: close the task with a note (copy the command).',
   pick_up: 'Nobody is on it: pick it up or close it.',
+});
+/** What a task is for the operator (plan 028, shared/stages.mjs workState): [css class, icon, word, what it means]. */
+export const WORK_STATE_WORDS = table({
+  asks: ['wait', '?', 'asks you', 'Only you can move it: a question, a decision, red CI, requested changes or a merge.'],
+  working: ['busy', '●', 'working', 'An agent is on it, or its pull request waits on CI or a reviewer.'],
+  review: ['wait', '◎', 'to review', 'A session finished its turn: read what it did, then continue or close.'],
+  problem: ['bad', '!', 'problem', 'Something is wrong: a failed outcome, a red check, a job with no news, a process left running.'],
+  process: ['busy', '◷', 'on a job', 'A session waits on its own background job.'],
+  pending: ['partial', '◐', 'work left', 'It stopped and said work is left: continue it or resolve it.'],
+  unconcluded: ['', '?', 'no conclusion', 'It never said whether it finished: read it, then continue or close it.'],
+  done: ['ok', '✓', 'done', 'Merged, or closed by a run or a note with nothing left.'],
 });
 /** A move back, as one phrase. */
 export const BACKFLOW_WORDS = table({ regressed: 'tests went red after a retest', pr_closed: 'a PR was closed without merge', changes_requested: 'changes were requested on a PR', reopened: 'reopened after it was closed' });
@@ -93,12 +107,15 @@ export const LIGHT_WORDS = table({
   waiting: ['wait', '!', 'stopped on a prompt', 'It stopped on a prompt in its tab (a permission or a question) and waits for you there.'],
   question: ['wait', '?', 'asks you', 'It asked you a question and waits for the answer.'],
   decision: ['wait', '⚑', 'wants your decision', 'It wants your decision, or its run waits at a gate.'],
+  problem: ['bad', '!', 'problem', 'Its note says it failed, or its background job gave no news for too long.'],
   check: ['wait', '◎', 'check the result', "It finished its turn with a result: a PR it opened, or its task's PR is green or approved."],
-  report: ['', '✓', 'finished its turn', 'It finished its turn and waits for your next instruction.'],
+  pending: ['partial', '◐', 'work left', 'Its note says work is left: continue it or close it.'],
+  report: ['', '?', 'no conclusion', 'It stopped and never said whether it finished: read it, then continue or close it.'],
   busy: ['busy', '●', 'working', 'It is working now.'],
+  process: ['busy', '◷', 'on a job', 'It waits on its own background job, which reports back when it ends.'],
   seen: ['', '◌', 'seen', 'You marked it seen; it comes back as soon as its state changes.'],
-  dormant: ['', '☾', 'asleep', 'Idle for hours; it no longer waits for you.'],
-  closed: ['', '✔', 'closed', 'Its closing note says the work ended, and you have not written to it since.'],
+  dormant: ['', '☾', 'quiet', 'Idle for hours without a conclusion; it no longer counts as waiting for you.'],
+  closed: ['', '✔', 'closed', 'Its closing note says the work ended with nothing left, and you have not written to it since.'],
   ended: ['', '■', 'ended', 'It ended today.'],
 });
 /** What there is to answer, by kind, in Now's header (plan 023, shared/inbox.mjs): [one, many]. `gate`: a run waiting at a
@@ -108,4 +125,4 @@ export const NEED_COUNT = table({
   question: ['question', 'questions'], decision: ['decision', 'decisions'],
 });
 /** What there is to review, by kind, in Now's header: [one, many]. */
-export const REVIEW_COUNT = table({ check: ['result to check', 'results to check'], report: ['finished turn', 'finished turns'] });
+export const REVIEW_COUNT = table({ problem: ['problem', 'problems'], check: ['result to check', 'results to check'], pending: ['with work left', 'with work left'], report: ['with no conclusion', 'with no conclusion'] });

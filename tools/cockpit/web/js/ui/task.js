@@ -116,7 +116,7 @@ export function progressTimeline(row) {
     const st = sessionState(x);
     const waits = st === 'idle' && waitsForYou(x);
     const mark = x.live ? (st === 'busy' ? html`<span class="pill busy">working now</span>` : waits ? html`<span class="pill wait">waiting for you</span>`
-      : st === 'idle' ? html`<span class="pill ok">finished its turn</span>` : html`<span class="pill">asleep</span>`)
+      : st === 'idle' ? html`<span class="pill ok">idle</span>` : html`<span class="pill">quiet</span>`)
       : x.ran?.checks.last === 'red' ? html`<span class="pill bad">ended red</span>` : '';
     const story = x.story ?? { headline: sesName(x), body: null, from: 'title' };
     const said = !x.live && x.last_text ? html`<blockquote class="tl-q"><span class="tl-ql">Its last message</span>${cut(x.last_text, 260)}</blockquote>`

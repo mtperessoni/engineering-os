@@ -185,7 +185,7 @@ export function inboxBoard(box, { compact = false } = {}) {
     ${section('review', 'To review', 'finished turns: check the result, then mark seen', box.review, 'Nothing to review.',
     box.review.length ? html`<button class="btn ghost" data-seen-all="${keys}" title="Each leaves the count until its state changes">Mark all as seen</button>` : '', folded)}
     ${section('working', 'Working', 'latest activity first', box.working, S.recent ? 'No session moved recently.' : 'No session is working right now.')}
-    ${fold('iseen', box.seen, 'marked seen', line)}${fold('iasleep', box.asleep, 'asleep', line)}`;
+    ${fold('iseen', box.seen, 'marked seen', line)}${fold('iasleep', box.asleep, 'quiet', line)}`;
 }
 
 /** Open sessions out of the counts, folded: those marked seen (Unmark brings one back) and those asleep. */
@@ -203,6 +203,6 @@ export function orchSummary(box, { counts = true } = {}) {
   // Plan 026 slice 2: under the queue's steps, only what is out of them (seen, asleep, closed, ended).
   return html`${counts ? html`${part(box.counts.answer, 'to answer', by(NEED_COUNT))}${box.counts.review ? part(box.counts.review, 'to review', by(REVIEW_COUNT)) : ''}
     <span><b>${c.busy}</b> working</span>` : ''}${c.seen ? html`<span><b>${c.seen}</b> seen</span>` : ''}${c.dormant
-      ? html`<span><b>${c.dormant}</b> asleep</span>` : ''}${c.closed ? html`<span><b>${c.closed}</b> closed</span>` : ''}<span><b>${
+      ? html`<span><b>${c.dormant}</b> quiet</span>` : ''}${c.closed ? html`<span><b>${c.closed}</b> closed</span>` : ''}<span><b>${
       c.ended}</b> ended ${endedWhen()}</span>`;
 }

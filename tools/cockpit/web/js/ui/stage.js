@@ -40,12 +40,17 @@ export function holderPill(st) {
   return html`<span class="pill holder ${c}">${w}</span>`;
 }
 
-/** The next move in one sentence, with the PR's number; a stage only the sessions suggest says so. */
-export function nextLine(st) {
+/** The next move in words, with the PR's number. */
+export function nextText(st) {
   if (!st?.next) return '';
   const n = st.pr?.number;
-  const text = (NEXT_WORDS[st.next] ?? st.next).replace(/PR #\{pr\}/g, n != null ? `PR #${n}` : 'its PR');
-  return html`<p class="stg-next">${text}${st.confidence === 'probable' && st.stage !== 'doing'
+  return (NEXT_WORDS[st.next] ?? st.next).replace(/PR #\{pr\}/g, n != null ? `PR #${n}` : 'its PR');
+}
+
+/** The next move in one sentence; a stage only the sessions suggest says so. */
+export function nextLine(st) {
+  if (!st?.next) return '';
+  return html`<p class="stg-next">${nextText(st)}${st.confidence === 'probable' && st.stage !== 'doing'
     ? html` <span class="hint">(probable: from its sessions, no code host facts)</span>` : ''}</p>`;
 }
 

@@ -49,14 +49,18 @@ const HEADERS = {
   'Cache-Control': 'no-store',
 };
 
-/** The page's snapshot: sessions without their check commands, runs without raw events; details come per item. */
+/** The page's snapshot: sessions without their check commands, runs without raw events, evidence or their report's
+ *  detail (the line that says why stays on the row); details come per item. */
 export function lite(s) {
   return {
     ...s,
     sessions: s.sessions.map(({ checks, tool_errors, skills, ...x }) => ({ ...x, checks_red: checks.filter((c) => c.exit && c.exit !== 0).length, checks_total: checks.length })),
-    runs: s.runs.map(({ events, files, dir, ...r }) => ({ ...r, files_count: files.length })),
+    runs: s.runs.map(({ events, files, dir, evidence, why, ...r }) => ({ ...r, files_count: files.length, evidence_count: evidence.length, why: why ? { line: why.line } : null })),
   };
 }
+
+/** An opened run for the page: all but its folder on disk and the raw ledger lines, which the page does not read. */
+export const runDetail = ({ dir, events, ...r }) => r;
 
 /** A page file asked as /web/<path> or /shared/<path>: a page type, not a test, no `..`, its real path inside its root
  *  (no link or junction leads out). Null for anything else. */
@@ -295,8 +299,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (url.pathname === '/api/run') {
       const r = snap?.runs.find((x) => x.id === url.searchParams.get('id'));
       if (!r) return json(res, { error: 'no such run' }, 404);
-      const { dir, ...rest } = r;
-      return json(res, rest);
+      return json(res, runDetail(r));
     }
     if (url.pathname === '/api/file') {
       // Only a text file the snapshot listed for that run, read as text (CKP-NFR-05).

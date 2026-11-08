@@ -24,7 +24,7 @@ export function inboxOf(snap, opts = {}) {
   const byWait = (a, b) => (a.since ?? Infinity) - (b.since ?? Infinity);
   const answer = [...gates, ...rows.filter((r) => ANSWER.has(r.light))].sort(byWait);
   const review = rows.filter((r) => REVIEW.has(r.light)).sort(byWait);
-  const working = rows.filter((r) => r.light === 'busy').sort((a, b) => b.last - a.last);
+  const working = rows.filter((r) => r.light === 'busy' || r.light === 'process').sort((a, b) => b.last - a.last); // process: on a background job (plan 029)
   // Review 1 of slices 3-4: every open session has a place. What the owner marked seen, and what fell asleep, are
   // folded apart and not counted, so a seen mark can be undone from the inbox.
   const seen = rows.filter((r) => r.light === 'seen').sort(byWait);

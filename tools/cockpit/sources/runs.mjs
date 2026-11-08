@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseSubset } from '../../lib/yaml-subset.mjs';
+import { cut } from '../shared/format.mjs';
+import { badVerdict, progressVerdict, reportVerdict } from '../shared/verdict.mjs';
 import { CLOSED, WAITING } from '../shared/vocab.mjs';
 import { laneOf } from './core.mjs';
 import { FILES_MAX, arr, cached, str, subdirs } from './read.mjs';
@@ -59,6 +61,65 @@ export function intakeTitle(dir, cache) {
   return r.value ?? null;
 }
 
+const EVIDENCE_LABEL = /\s*\((?:confirmed|probable)(?:,[^)]*)?\)/g;
+const plain = (s, n = 400) => cut(String(s).replace(EVIDENCE_LABEL, '').trim(), n);
+const SEVERITY = ['critical', 'high', 'medium', 'low'];
+const severityRank = (x) => { const i = SEVERITY.indexOf(x.severity.toLowerCase()); return i < 0 ? SEVERITY.length : i; };
+const numberOf = (x) => Number(x.id.slice(1));
+
+/** A closed run's report, by section: its outcome, its matrix line, what is not done and what comes next. A ticket test
+ *  has "## Outcome"; a closing report (bug-resolution) has "Outcome: ..." above its first heading. */
+function reportParts(text) {
+  const parts = {};
+  let cur = null;
+  for (const l of text.split(/\r?\n/)) {
+    const h = /^##\s+(.+?)\s*$/.exec(l);
+    const above = cur ? null : /^Outcome:\s*(.+)$/.exec(l.trim());
+    if (h) cur = parts[h[1].toLowerCase()] = [];
+    else if (above) parts.outcome = [above[1]];
+    else if (cur && l.trim()) cur.push(l.trim());
+  }
+  const items = (lines = []) => lines.map((l) => plain(l.replace(/^(?:[-*]|\d+[.)])\s+/, '').replace(/\s*\(Next \d+\)/g, ''))).filter((x) => x && !/^none\b/i.test(x)).slice(0, 8);
+  const matrix = (parts.facts ?? []).map((l) => /^[-*]\s+Matrix[^:]*:\s*(.+)$/.exec(l)?.[1]).find(Boolean);
+  const outcome = (parts.outcome ?? []).join(' ');
+  return {
+    outcome: plain(outcome.replace(/^(?:done|partial|abandoned|blocked)\.\s*/i, ''), 600),
+    verdict: reportVerdict(outcome),
+    matrix: matrix ? plain(matrix) : null,
+    not_done: items(parts['not done']),
+    next: items(parts.next).filter((x) => !/^close\b/i.test(x) && !/:\s*none\.?$/i.test(x)),
+  };
+}
+
+/** The open findings, the worst first. A record names its finding in its first heading, "# F1 (High): what is wrong"; one
+ *  whose "Status:" says closed or fixed is no reason any more. Read from the folder: a run's file listing has a cap. */
+function findingsOf(dir, cache) {
+  let names = [];
+  try { names = fs.readdirSync(path.join(dir, 'evidence'), { withFileTypes: true }).filter((e) => e.isFile() && /^F\d+\.md$/.test(e.name)).map((e) => e.name); } catch { /* no records */ }
+  return names.map((name) => {
+    const file = `evidence/${name}`;
+    const r = cached(cache, inRun(dir, file), (text) => (/^\s*[-*]?\s*Status:\s*(?:closed|fixed|resolved)\b/im.test(text) ? null : /^#\s+(F\d+)\s*\(([^)]+)\):\s*(.+)$/m.exec(text)?.slice(1, 4) ?? null));
+    return r.value ? { id: r.value[0], severity: r.value[1], title: plain(r.value[2], 200), file } : null;
+  }).filter(Boolean).sort((a, b) => severityRank(a) - severityRank(b) || numberOf(a) - numberOf(b));
+}
+
+const NO_REPORT = { outcome: '', verdict: null, matrix: null, not_done: [], next: [] };
+
+/** A closed run's verdict from its report (owner, 2026-11-08), and why it failed or stopped when it did: the report and
+ *  the finding records say so; the progress line does not. `line` speaks for the run while it is closed on the page. */
+export function reportOf(dir, status, progress, cache) {
+  if (!CLOSED.has(status)) return { verdict: null, why: null };
+  const f = inRun(dir, 'report.md') ?? inRun(dir, 'closing.md');
+  const { verdict, ...said } = (f ? cached(cache, f, reportParts).value : null) ?? NO_REPORT;
+  const stopped = status === 'partial' || status === 'abandoned';
+  if (!stopped && !badVerdict(verdict ?? progressVerdict(progress))) return { verdict, why: null };
+  const findings = findingsOf(dir, cache);
+  if (!said.outcome && !findings.length && !said.not_done.length) return { verdict, why: null };
+  const worst = findings[0] ? `${findings[0].id} (${findings[0].severity}): ${findings[0].title}${findings.length > 1 ? ` (+${findings.length - 1} more)` : ''}` : '';
+  const line = cut((stopped ? said.outcome || worst : worst || said.outcome) || said.not_done[0], 240);
+  return { verdict, why: { line, ...said, findings } };
+}
+
 /** The stage timeline of a run: per phase, its first and last event, the steps and gates in it, and a status:
  *  done, current, waiting (for the owner), failed (its last gate failed), blocked, skipped (passed without a step) or
  *  upcoming. A closed run has every reached phase done. */
@@ -83,7 +144,7 @@ export function readRun(loc, { cache, phases, skipped }) {
   const base = { id: `${loc.project}/${loc.subject}/${loc.folder}`, project: loc.project, subject: loc.subject, folder: loc.folder, dir: loc.dir, files: listFiles(loc.dir), sessions: [], problems: [] };
   if (!fs.existsSync(stateFile)) {
     const playbook = /(bug-resolution|feature-development|pr-review|pr-feedback|doc-audit|ticket-tester)/.exec(loc.folder)?.[1] ?? null;
-    return { ...base, legacy: true, playbook, status: 'legacy', title: intakeTitle(loc.dir, cache), events: [], evidence: [], timeline: { lanes: [], marks: [] }, waiting: null };
+    return { ...base, legacy: true, playbook, status: 'legacy', title: intakeTitle(loc.dir, cache), events: [], evidence: [], timeline: { lanes: [], marks: [] }, waiting: null, verdict: null, why: null };
   }
   const st = cached(cache, stateFile, (t) => parseSubset(t));
   if (st.err) { skipped.push({ file: stateFile, error: st.err }); return null; }
@@ -140,8 +201,11 @@ export function readRun(loc, { cache, phases, skipped }) {
   if (waiting) waiting.ask = lastGate?.result === 'waiting' && lastGate.ask && !askErrors(lastGate).length ? askOf(lastGate.ask) : null;
   if (waiting && /^X-/.test(waiting.sheet ?? '')) Object.assign(waiting, { sheet_file: null, sheet_title: null, items: [], answer_hint: null });
   else if (waiting) Object.assign(waiting, sheetOf(loc.dir, [kindFile(waiting.sheet), ...open.flatMap((o) => [...o.matchAll(/([\w./-]+\.md)\b/g)].map((m) => m[1]))], cache));
+  const report = reportOf(loc.dir, status, s.progress, cache);
   return {
     ...base, legacy: false,
+    // The file route serves only what is listed, and a finding opens its record, past the listing's cap too.
+    files: [...new Set([...base.files, ...(report.why?.findings ?? []).map((x) => x.file)])],
     playbook: s.playbook ?? null, run: s.run ?? null, status, next: s.next ?? null, route: s.route ?? null,
     title: intakeTitle(loc.dir, cache),
     started: s.started ?? events[0]?.ts ?? null, updated: s.updated ?? events.at(-1)?.ts ?? null,
@@ -155,6 +219,7 @@ export function readRun(loc, { cache, phases, skipped }) {
     reviews: events.filter((e) => e.kind === 'review').map((e) => ({ round: e.round, critical: e.critical, high: e.high, result: e.result, ts: e.ts })),
     timeline: { lanes, marks, phases: phaseSpans(lanes, marks, status, waiting) },
     waiting, state_behind: stateBehind,
-    session_ids: [...new Set(events.map((e) => e.session).filter(Boolean).map(String))],
+    ...report,
+    session_ids:[...new Set(events.map((e) => e.session).filter(Boolean).map(String))],
   };
 }

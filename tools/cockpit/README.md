@@ -22,17 +22,17 @@ Server side (Node ≥ 24, standard library only):
 | `bridges.mjs`, `vscode-bridge/` | the cockpit inside VS Code (plan 025): `install.mjs` writes a stub extension that loads `bridge.mjs` from Core and follows its changes; each window serves `127.0.0.1` with a token and registers in `~/.claude/cockpit/bridges`; `bridges.mjs` finds a session's window and puts the text in its chat tab's box (`/api/compose`) or opens a new tab (`/api/launch`). The owner presses Enter in VS Code: the chat tab takes no outside send |
 | `../run-log/flow-yaml.mjs` | the reader of the run log's YAML, beside its writer |
 
-Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016; its "Recent only" filter and resolve marks), `inbox.mjs` (what waits for the owner, plan 023: Answer, Review, Working; the one count of the rail, Now's header, Now's default sections and the tab title; served at `/api/inbox`), `topics.mjs` (the Topics screen's buckets: active now, on standby, resolved; the boards' "Recent only" rule; thresholds in `LIMITS`), `stages.mjs` (a task's stage, plan 015), `reply.mjs` (where an answer to a session goes, plan 017).
+Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016; its "Recent only" filter and resolve marks), `inbox.mjs` (what waits for the owner, plan 023: Answer, Review, Working; the one count of the rail, Now's header, Now's default sections and the tab title; served at `/api/inbox`), `topics.mjs` (the threshold of "Recent only", from `LIMITS`; the topic key of a task's resolve mark), `stages.mjs` (a task's stage, plan 015; its state, plan 028), `reply.mjs` (where an answer to a session goes, plan 017).
 
 The page (`web/`, plain ES modules, no build):
 
 | File | Owns |
 |---|---|
-| `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css`, `css/queue.css`, `css/runs.css` | the shell; colour and size tokens; layout; every component, then the utilities; Now's rows, its queue head and the focus mode (plan 026); the playbook runs (plan 026) |
+| `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css`, `css/queue.css`, `css/runs.css`, `css/tasklist.css` | the shell; colour and size tokens; layout; every component, then the utilities; Now's rows, its queue head and the focus mode (plan 026); the playbook runs (plan 026); the board of tasks (plan 028) |
 | `js/main.js` | the only DOM shell: loads the snapshot, follows the live stream, renders, owns every event (`ACTIONS`) |
 | `js/routes.js` | `ROUTES`: the first segment of the hash → its view |
 | `js/views/*.js` | one screen each, a pure function returning markup |
-| `js/ui/*.js`, `js/charts/*.js` | the blocks views are made of (`card`, `kpi`, `pill`, `link`, `pageOf`, `reveal`, `tipAttr`, …) and the inline SVG charts |
+| `js/ui/*.js`, `js/charts/*.js` | the blocks views are made of (`card`, `kpi`, `pill`, `link`, `pageOf`, `reveal`, `tipAttr`, …; `ui/taskboard.js`, the board of Work and of a project's page, and `ui/tasklist.js`, what a task says and the board's filters, plan 028; `ui/launch.js`, New session and the Start box of Work, plan 029) and the inline SVG charts |
 | `js/derive.js`, `js/clock.js`, `js/state.js`, `js/api.js`, `js/html.js` | page rules in words, times relative to now, UI state, detail fetchers, `html```` |
 
 The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page files (never a test), so `../../shared/format.mjs` resolves the same in the browser and in `node:test`.

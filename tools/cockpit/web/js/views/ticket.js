@@ -4,7 +4,7 @@ import { ms } from '../../../shared/time.mjs';
 import { KIND } from '../../../shared/vocab.mjs';
 import { detail } from '../api.js';
 import { ago, clock, minsSince } from '../clock.js';
-import { pbName, projName, sesName, sessionAsks, sessionSays, sessionState, subjectTitle, waitsForYou, taskRows, taskRuns, taskSessions, taskTotals,
+import { pbName, projName, sesName, sessionAsks, sessionSays, sessionState, sessionsOnTask, subjectTitle, waitsForYou, taskRows, taskRuns, taskSessions, taskTotals,
   termName } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
@@ -39,6 +39,7 @@ export async function viewTicket(project, subject, runId) {
   const pick = runs.find((r) => r.id === runId) ?? [...runs].reverse().find((r) => r.waiting) ?? runs.at(-1);
   const sessions = taskSessions(row).map((x) => ({ ...x, linkKind: pick ? (x.runs.find((l) => l.run === pick.id)?.link ?? 'subject')
     : 'subject' })).sort((a, b) => ms(a.started) - ms(b.started));
+  const onTask = new Set(sessionsOnTask(row).map((x) => x.id));
   const run = pick ? (await detail('run', pick.id)) ?? pick : null;
   const mentioned = s.sessions.filter((x) => (row.mentioned ?? []).includes(x.id)).sort((a, b) => ms(b.started) - ms(a.started));
   const keys = new Set(taskRows(row).map((r) => r.subject));
@@ -55,7 +56,7 @@ export async function viewTicket(project, subject, runId) {
         'work session')} · <span title="The sum of its sessions' active time, from their transcripts">${dur(t.active)} of agent time</span> · ${plural(t.commits, 'commit')}` : 'no work session recorded'; })()}${row.parent?.title
           ? html` · feature: ${row.parent.title}` : ''}${row.title_from === 'tracker' ? tech(' · title from the tracker') : ''}</div></div></div></div>
     ${ticketTabs(row.project, row.subject, 'story')}
-    ${statusCard(row, run, sessions)}
+    ${statusCard(row, run, sessions.filter((x) => onTask.has(x.id)))}
     ${run?.waiting ? card('What it waits for from you', html`<div class="list"><div class="row"><div class="main"><div class="title">${
       run.waiting.ask?.question ?? run.waiting.sheet_title ?? html`Your answer at ${run.waiting.gate ?? run.next}`}</div><div class="meta"><span>gate ${
         run.waiting.gate ?? run.next}</span>${unusual ? html`<span class="sep"><b>${unusual}</b></span>` : ''}<span class="sep">waiting for ${dur(minsSince(run.waiting.since))}</span>${run.waiting.sheet_file

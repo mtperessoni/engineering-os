@@ -65,7 +65,7 @@ export function prRecord(p, repo) {
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
 
 /** The existing subject folder a PR belongs to, by the run log's own names (log.mjs subjectOf), or null. */
-export function subjectFor(pr, { prefixes = [], subjects = [] }) {
+export function subjectFor(pr, { prefixes = [], subjects = [], repoKey = null }) {
   const byLower = new Map(subjects.map((s) => [s.toLowerCase(), s]));
   for (const text of [pr.branch, pr.title]) {
     for (const p of prefixes) {
@@ -77,6 +77,8 @@ export function subjectFor(pr, { prefixes = [], subjects = [] }) {
   }
   const name = pr.repo.split('/').at(-1);
   return byLower.get(`pr-${slug(name)}-${pr.number}`.toLowerCase())
+    // A playbook names the subject by the repository's key (plan 028), the run log by its name.
+    ?? (repoKey ? byLower.get(`pr-${slug(repoKey)}-${pr.number}`.toLowerCase()) : undefined)
     ?? (pr.branch ? byLower.get(`wip-${slug(pr.branch)}`) : undefined)
     ?? null;
 }
@@ -231,7 +233,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         prs = [];
         for (const x of raws) {
           const pr = bbRecord(x, h.repo);
-          const subject = subjectFor(pr, ctx);
+          const subject = subjectFor(pr, { ...ctx, repoKey: r.key });
           if (subject && me && !/^pr-/i.test(subject) && x.author?.account_id !== me) continue;
           if (subject && (pr.state === 'open' || pr.state === 'draft')) {
             try {
@@ -245,7 +247,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       read++;
       sources.add(h.host === 'github' ? 'github' : 'bitbucket');
       for (const pr of prs) {
-        const subject = subjectFor(pr, ctx);
+        const subject = subjectFor(pr, { ...ctx, repoKey: r.key });
         if (!subject) { unmatched++; continue; }
         if (!bySubject.has(subject)) bySubject.set(subject, []);
         bySubject.get(subject).push(pr);

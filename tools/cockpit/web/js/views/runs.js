@@ -6,7 +6,7 @@ import { pbName, projName, subjectTitle } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { card, empty, href, pageOf } from '../ui/parts.js';
-import { closedRun, miniSteps, runFacts, runMarks, runNo } from '../ui/runs.js';
+import { closedRun, miniSteps, runFacts, runMarks, runNo, runWhy } from '../ui/runs.js';
 
 const finished = (r) => r.legacy || closedRun(r);
 const SECTIONS = [
@@ -18,7 +18,7 @@ const SECTIONS = [
 function line(r) {
   const row = S.snap.subjects.find((x) => x.project === r.project && x.subject === r.subject);
   return html`<a class="rline" href="${href.run(r.id)}"><span class="rline-main"><span class="rline-title"><b>${pbName(r.playbook) || r.folder}</b> ${runNo(r)}<span class="rline-task">${
-    subjectTitle(row ?? { subject: r.subject })}</span><span class="count">${projName(r.project)}</span></span>${runFacts(r)}</span><span class="ritem-side">${miniSteps(r, { inLink: true })}${runMarks(r)}</span></a>`;
+    subjectTitle(row ?? { subject: r.subject })}</span><span class="count">${projName(r.project)}</span></span>${runFacts(r)}${runWhy(r)}</span><span class="ritem-side">${miniSteps(r, { inLink: true })}${runMarks(r)}</span></a>`;
 }
 
 export function viewRuns(playbook) {

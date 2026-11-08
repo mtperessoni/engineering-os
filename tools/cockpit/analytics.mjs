@@ -4,6 +4,7 @@
 // guessed (CKP-ANA-04).
 import { subjectKind } from './model.mjs';
 import { contextLimit } from './limits.mjs';
+import { decidingMembers } from './progress.mjs';
 import { BACKFLOW_WORDS } from './shared/vocab.mjs';
 
 // Thresholds: changed by an edit here, never by a settings screen. A reason is a probable explanation, not a verdict.
@@ -206,10 +207,11 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
     const ss = [...new Set(members.flatMap((m) => m.sessions))].map((id) => byId.get(id)).filter((s) => s && s.relation !== 'mentioned');
     if (!ss.length) continue;
     const runs = members.flatMap((m) => m.runs).map((id) => runsById.get(id)).filter(Boolean);
-    const { outcome, from: outcomeFrom } = taskOutcome(row, runs, ss, now);
+    const ownRuns = decidingMembers(row, members).flatMap((m) => m.runs).map((id) => runsById.get(id)).filter(Boolean);
+    const { outcome, from: outcomeFrom } = taskOutcome(row, ownRuns, ss, now);
     const split = ss.every((s) => s.tokens_by);
     const first = Math.min(...ss.map((s) => ms(s.started)).filter(Number.isFinite));
-    const closedRun = outcomeFrom === 'run' && outcome !== 'open' ? runs.filter((r) => !r.legacy).sort((a, b) => ms(a.started) - ms(b.started)).at(-1) : null;
+    const closedRun = outcomeFrom === 'run' && outcome !== 'open' ? ownRuns.filter((r) => !r.legacy).sort((a, b) => ms(a.started) - ms(b.started)).at(-1) : null;
     const lastAct = closedRun ? ms(closedRun.updated) : Math.max(...ss.map((s) => (s.live ? now : ms(s.last ?? s.started))).filter(Number.isFinite));
     const drivers = new Map();
     for (const s of ss) for (const d of sessionDrivers(s)) drivers.set(d.id, { id: d.id, label: d.label, sessions: (drivers.get(d.id)?.sessions ?? 0) + 1 });

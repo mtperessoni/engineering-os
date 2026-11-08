@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/progress.mjs (plan 013 slice 1). Pure functions over snapshot records: no files, no network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PROGRESS, MILESTONES, taskOutcome, taskActivity, taskState, sessionWaits, runMilestones, sessionMilestones, taskMilestones, sessionStory, noteOf, closingOf, aliasOf, alertLifecycle } from './progress.mjs';
+import { PROGRESS, MILESTONES, taskOutcome, taskActivity, taskState, sessionWaits, runMilestones, sessionMilestones, taskMilestones, sessionStory, noteOf, closingOf, aliasOf, prSubjectNames, alertLifecycle } from './progress.mjs';
 
 const T = { timeout: 5000 };
 const NOW = Date.parse('2026-11-07T15:00:00Z');
@@ -164,12 +164,12 @@ test('done is done: an ok note and an idle session that only reports is finished
   // does not read owner_last (only the session's closed light, closingOf, does), so the task stays done.
   const after = taskState({ runs: [], notes: [{ ts: iso(30), result: 'ok' }], sessions: [{ ...report, owner_last: iso(10) }], now: NOW });
   assert.equal(after.column, 'finished');
-  // A partial slice stops for the owner's yes on the next one (R-DEL-02): that waits.
+  // Plan 029: a task's partial note no longer makes a session wait: its own note says, conclusionOf, and its light is pending.
   const partial = taskState({ runs: [], notes: [{ ts: iso(8), result: 'partial' }], sessions: [report], now: NOW });
-  assert.deepEqual([partial.activity.value, partial.column], ['waiting', 'waiting']);
+  assert.deepEqual([partial.activity.value, partial.column], ['idle', 'finished']);
 });
 
-test('sessionWaits: a live, awake, idle session waits when it asks, a run of it waits at a gate, or its task stopped partly done', T, () => {
+test('sessionWaits: a live, awake, idle session waits when it asks or a run of it waits at a gate', T, () => {
   const idle = (o = {}) => ses({ live: true, status: 'idle', status_since: iso(5), last: iso(5), ...o });
   const ask = (kind) => ({ kind, questions: kind === 'report' ? [] : ['Sigo?'], options: [], summary: 'x' });
   const done = { value: 'done', closed: true }, partial = { value: 'partial', closed: true };
@@ -178,7 +178,7 @@ test('sessionWaits: a live, awake, idle session waits when it asks, a run of it 
   assert.equal(sessionWaits(idle({ ask: ask('report'), asking: ['Which one?'] }), { now: NOW }), true, 'a pending AskUserQuestion');
   assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW }), false);
   assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW, outcome: done }), false);
-  assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW, outcome: partial }), true);
+  assert.equal(sessionWaits(idle({ ask: ask('report') }), { now: NOW, outcome: partial }), false, 'plan 029: its own note says, not the task');
   assert.equal(sessionWaits(idle({ ask: null }), { now: NOW }), false);
   assert.equal(sessionWaits(idle({ ask: null, on_prompt: true }), { now: NOW }), true, 'stopped on a prompt in its tab (plan 023)');
   const gate = run({ id: 'r9', status: 'waiting-human', waiting: { gate: 'G2' } });
@@ -198,6 +198,11 @@ test('alias: a branch or PR subject naming a ticket that is a subject joins it; 
   assert.equal(aliasOf('plan-013', tickets), null);
   // review r1: a PR subject's repo name can spell a key (pr-shop-client-42 holds CLIENT-42); PRs are never aliases.
   assert.equal(aliasOf('pr-shop-client-42', new Set(['CLIENT-42'])), null);
+  // Plan 028: a PR joins a task by a fact, never by its name. Its names as a subject: the repository's name and its key.
+  const repos = [{ key: 'fe', name: 'shop-client' }, { key: 'bff', name: 'Graph_QL' }];
+  assert.deepEqual(prSubjectNames({ repo: 'acme/shop-client', number: 42 }, repos), ['pr-shop-client-42', 'pr-fe-42']);
+  assert.deepEqual(prSubjectNames({ repo: 'acme/graph_ql', number: 7 }, repos), ['pr-graph-ql-7', 'pr-bff-7']);
+  assert.deepEqual(prSubjectNames({ repo: 'acme/other', number: 1 }, repos), ['pr-other-1'], 'an unregistered repository has its name only');
 });
 
 // --- milestones -------------------------------------------------------------------------------------------------------
@@ -456,6 +461,12 @@ test('review 1 #8: a reopened task whose sessions all ended falls back to what t
   assert.deepEqual([o.value, o.confidence, o.reopened, o.previous.value], ['delivered', 'probable', true, 'partial']);
   const live = taskOutcome({ runs: [], notes: [{ ts: iso(301), result: 'partial' }], sessions: [{ ...s, live: true, status: 'busy', ended: null }], now: NOW });
   assert.deepEqual([live.value, live.reopened], ['open', true]);
+});
+
+test('plan 028 D7: a session busy since before its closing note leaves the task closed: it writes that note while busy', T, () => {
+  const s = ses({ live: true, status: 'busy', status_since: iso(70), started: iso(200), last: iso(1) });
+  const o = taskOutcome({ runs: [], notes: [{ ts: iso(60), result: 'ok' }], sessions: [s], now: NOW });
+  assert.deepEqual([o.value, o.closed, o.reopened], ['done', true, undefined]);
 });
 
 test('a partial note followed by a session busy on the task reopens it (plan 018 read "closed" while slice 2 ran)', T, () => {

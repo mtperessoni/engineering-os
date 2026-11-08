@@ -10,6 +10,7 @@
 //   sessionStory   one headline and one line per session, from its note, its commits or its milestones
 //   alertLifecycle which alerts still need the owner, which are only quality signals, which a later event resolved
 // Plan 013 §Design (D1 to D9) is the rationale; this file is the single place these rules live.
+import { slug } from '../run-log/log.mjs';
 
 export const PROGRESS = {
   horizonDays: 14, // a quiet task with no activity for this long is history, whatever its outcome
@@ -59,6 +60,12 @@ export const SKILL_MILESTONES = {
 
 const CLOSED_RUN = new Set(['done', 'partial', 'abandoned']);
 const WAITING_RUN = new Set(['waiting-human', 'blocked', 'waiting-review']);
+/** A run still in use speaks for the sessions it names (plan 028): not closed, and waiting for the owner or touched within
+ *  dormantHours. After a run closes or is left for days, the sessions it names have moved on. */
+export const runInUse = (r, now = Date.now()) => !CLOSED_RUN.has(r?.status)
+  && (WAITING_RUN.has(r?.status) || Boolean(r?.waiting) || now - ms(r?.updated ?? r?.started) <= PROGRESS.dormantHours * 3600000);
+/** The members of a task that say its outcome (plan 028): the row and its branches. A PR joined by a fact is an activity. */
+export const decidingMembers = (row, members) => members.filter((m) => m === row || (m.alias_how !== 'host' && m.alias_how !== 'run'));
 const NOTE_VALUE = { ok: 'done', partial: 'partial', fail: 'failed', abandoned: 'abandoned' };
 const CLOSED = new Set(['done', 'delivered', 'partial', 'failed', 'abandoned']);
 const SUCCESS = new Set(['done', 'delivered']);
@@ -82,6 +89,9 @@ const byTs = (a, b) => (fin(ms(a.ts)) ? ms(a.ts) : Infinity) - (fin(ms(b.ts)) ? 
 
 // --- outcome and activity ---------------------------------------------------------------------------------------------
 
+/** What a note says is left, or null: "nothing", in any wording that starts so, leaves nothing (plan 029). */
+export const leftOf = (n) => { const t = String(n?.left ?? '').trim(); return !t || /^(?:nothing|none|nada|n\/a|-)(?:\b|$)/i.test(t) ? null : t; };
+
 function outcome(value, confidence, from, since, extra = {}) {
   return { value, confidence, from, since: since ?? null, closed: CLOSED.has(value), success: SUCCESS.has(value), ...extra };
 }
@@ -89,28 +99,30 @@ function outcome(value, confidence, from, since, extra = {}) {
 /** The task's outcome, strongest source first (D2): the latest run, the latest note, the tracker, else its sessions.
  *  A session that worked on the task after a closing outcome reopens it (D3): one started after it, or, after a partly
  *  done outcome (work was left), one that committed more than noteSlackMin after it (plan 017 D1; the slack keeps the
- *  commit that follows its own note). Mentioned-only sessions count for nothing. */
-export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = [], now = Date.now() }) {
+ *  commit that follows its own note). Mentioned-only sessions count for nothing. linked (plan 028): sessions a run in use
+ *  names and filed elsewhere can reopen it only by working or asking now; their commits and past are their own task's. */
+export function taskOutcome({ runs = [], notes = [], tracker = null, sessions = [], linked = [], now = Date.now() }) {
   const ss = worked(sessions);
+  const on = worked(linked);
   const real = runs.filter((r) => r && !r.legacy).sort((a, b) => ms(a.started) - ms(b.started));
   const run = real.at(-1);
   const note = notesOf(notes).filter((n) => NOTE_VALUE[n.result]).sort((a, b) => ms(a.ts) - ms(b.ts)).at(-1);
   let base = null;
   if (run) base = CLOSED_RUN.has(run.status) ? outcome(run.status, 'confirmed', 'run', run.updated) : outcome('open', 'confirmed', 'run', run.updated);
-  else if (note) base = outcome(NOTE_VALUE[note.result], 'confirmed', 'note', note.ts);
+  else if (note) base = outcome(NOTE_VALUE[note.result], 'confirmed', 'note', note.ts, { ...(leftOf(note) ? { left: leftOf(note) } : {}), ...(note.result === 'fail' && note.title ? { title: note.title } : {}) });
   else if (tracker && String(tracker.category ?? '').toLowerCase() === 'done') base = outcome('done', 'confirmed', 'tracker', tracker.ts, { status: tracker.status ?? null });
   if (base) {
     const at = ms(base.since), slack = PROGRESS.noteSlackMin * 60000;
     // Owner, 2026-11-07: done is when the work is finished and nothing is asked of the owner. A live session that,
     // after the closing outcome, ended its turn asking a question or a decision waits for an answer (even asleep).
-    const asking = base.closed && fin(at) && ss.find((s) => s.live && s.status !== 'busy' && asksOwner(s) && ms(s.status_since ?? s.last) > at);
+    const asking = base.closed && fin(at) && [...ss, ...on].find((s) => s.live && s.status !== 'busy' && asksOwner(s) && ms(s.status_since ?? s.last) > at);
     if (asking) return outcome('waiting', 'confirmed', 'sessions', asking.status_since ?? asking.last ?? null, { previous: base, session: asking.id });
     // Work was left: a commit, or a session busy on it, well after the partial outcome means the task goes on.
     // The task goes on: a session back at work after the close (busy since a turn that began after it; owner,
     // 2026-11-07: "in progress", not done), or, when work was left (partial), a commit well after it.
-    const goesOn = (s) => (s.live && s.status === 'busy' && ms(s.status_since ?? s.last) > at)
-      || (base.value === 'partial' && (s.commits ?? []).some((c) => ms(c.ts) > at + slack));
-    const after = fin(at) && ss.some((s) => ms(s.started) > at || goesOn(s));
+    const back = (s) => s.live && s.status === 'busy' && ms(s.status_since ?? s.last) > at;
+    const goesOn = (s) => back(s) || (base.value === 'partial' && (s.commits ?? []).some((c) => ms(c.ts) > at + slack));
+    const after = fin(at) && (ss.some((s) => ms(s.started) > at || goesOn(s)) || on.some(back));
     // Reopened: what its sessions did decides again (review 1 #8), the earlier close kept as `previous`.
     return base.closed && after ? { ...bySessions(ss, now), previous: base, reopened: true } : base;
   }
@@ -129,14 +141,13 @@ function bySessions(ss, now) {
 }
 
 /** Whether a live session waits for the owner now (owner, 2026-11-07: "if it is defined as done, it is done"): idle,
- *  awake (not asleep past dormantHours), and it asks something, a run it is linked to waits at a gate, or its task's
- *  outcome is partly done (a slice stopped for the owner's yes, R-DEL-02). A session that finished its turn with a
- *  plain report waits for nothing: its tab is merely still open. outcome: its task's (taskOutcome), when known. */
-export function sessionWaits(s, { runs = [], outcome = null, now = Date.now() } = {}) {
+ *  awake (not asleep past dormantHours), and it asks something or a run it is linked to waits at a gate. A session that
+ *  finished its turn with a plain report waits for nothing: its tab is merely still open. A task's partly done outcome
+ *  no longer makes every session on it wait (plan 029): each session's own note says, conclusionOf. */
+export function sessionWaits(s, { runs = [], now = Date.now() } = {}) {
   if (!s?.live || s.status !== 'idle' || !awake(s, now)) return false;
   if (asksOwner(s)) return true;
-  if ((s.runs ?? []).some((l) => l?.link === 'confirmed' && runs.some((r) => r && r.id === l.run && (WAITING_RUN.has(r.status) || r.waiting)))) return true; // a guessed link lists the gate on its own (plan 026)
-  return outcome?.value === 'partial';
+  return (s.runs ?? []).some((l) => l?.link === 'confirmed' && runs.some((r) => r && r.id === l.run && (WAITING_RUN.has(r.status) || r.waiting))); // a guessed link lists the gate on its own (plan 026)
 }
 
 /** What is happening now: running (a busy session, or an active run with a live session), waiting for the owner (a
@@ -159,22 +170,27 @@ export function taskActivity({ sessions = [], runs = [], outcome = null, now = D
 }
 
 /** Activity, outcome, last activity and the board column (D4). An idle session that asks nothing leaves the column to
- *  the outcome: finished when closed, else stalled. */
-export function taskState({ runs = [], notes = [], tracker = null, sessions = [], now = Date.now() }) {
-  const out = taskOutcome({ runs, notes, tracker, sessions, now });
-  const activity = taskActivity({ sessions, runs, outcome: out, now });
-  const times = [
-    ...worked(sessions).map((s) => lastOf(s, now)),
+ *  the outcome: finished when closed, else stalled. Plan 028: linked, the sessions a run in use names and filed elsewhere,
+ *  count for what is happening now, not for the last activity (for the outcome, see taskOutcome); decides, the runs and notes that say the
+ *  outcome, leaves out those of a joined PR, an activity on the task and not its result. moved: when something really
+ *  happened, where `last` says now while a session is awake. */
+export function taskState({ runs = [], notes = [], decides = { runs, notes }, tracker = null, sessions = [], linked = [], now = Date.now() }) {
+  const out = taskOutcome({ runs: decides.runs, notes: decides.notes, tracker, sessions, linked, now });
+  const activity = taskActivity({ sessions: [...sessions, ...linked], runs, outcome: out, now });
+  const others = [
     ...runs.filter(Boolean).map((r) => ms(r.updated ?? r.started)),
     ...notesOf(notes).map((n) => ms(n.ts)),
-  ].filter(fin);
-  const last = times.length ? Math.max(...times) : NaN;
+  ];
+  const latest = (times) => { const t = times.filter(fin); return t.length ? Math.max(...t) : NaN; };
+  const iso = (t) => (fin(t) ? new Date(t).toISOString() : null);
+  const last = latest([...worked(sessions).map((s) => lastOf(s, now)), ...others]);
+  const moved = latest([...worked([...sessions, ...linked]).map((s) => ms(s.last ?? s.status_since ?? s.ended ?? s.started)), ...others]);
   let column;
   if (activity.value === 'running') column = 'running';
   else if (activity.value === 'waiting' || out.value === 'waiting') column = 'waiting';
   else if (!fin(last) || now - last > PROGRESS.horizonDays * 86400000) column = 'history';
   else column = out.closed ? 'finished' : 'stalled';
-  return { activity, outcome: out, last: fin(last) ? new Date(last).toISOString() : null, column };
+  return { activity, outcome: out, last: iso(last), moved: iso(moved), column };
 }
 
 /** The ticket a branch subject belongs to: a tracker key in its name that is itself a subject (D1). A PR subject never
@@ -184,6 +200,13 @@ export function aliasOf(subject, tickets) {
   if (!/^WIP-/.test(s)) return null;
   for (const m of s.toUpperCase().matchAll(/[A-Z][A-Z0-9]+-\d+/g)) if (tickets.has(m[0])) return m[0];
   return null;
+}
+
+/** A PR's names as a subject (plan 028): the run log's, by the repository's name, and a playbook's, by its key. */
+export function prSubjectNames(pr, repos = []) {
+  const name = slug(String(pr?.repo ?? '').split('/').at(-1));
+  const keys = repos.filter((r) => slug(r.name) === name).map((r) => slug(r.key));
+  return [...new Set([name, ...keys])].map((n) => `pr-${n}-${pr?.number}`);
 }
 
 // --- milestones -------------------------------------------------------------------------------------------------------
@@ -355,6 +378,17 @@ export function closingOf(s, notes) {
   if (!n || !CLOSING.has(n.result)) return null;
   if (ms(s.owner_last) > ms(n.ts)) return null;
   return { result: n.result, ts: n.ts, title: n.title ?? null };
+}
+
+/** Whether a session finished what it was for (plan 029, owner: only what was declared counts): its own latest note,
+ *  unless the owner wrote to it since. done: `ok` with nothing left. pending: `ok` with work left, `partial` or
+ *  `abandoned`. failed: `fail`. Null when it never said. */
+export function conclusionOf(s, notes) {
+  const n = latest(ownNotes(s, notes));
+  if (!n || !['ok', 'partial', 'abandoned', 'fail'].includes(n.result) || ms(s?.owner_last) > ms(n.ts)) return null;
+  const left = leftOf(n);
+  const value = n.result === 'fail' ? 'failed' : n.result === 'ok' && !left ? 'done' : 'pending';
+  return { value, result: n.result, left, title: n.title ?? null, ts: n.ts };
 }
 
 const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);

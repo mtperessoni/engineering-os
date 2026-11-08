@@ -1,14 +1,23 @@
 // Alerts (PRD §7): raised from what the stores say now, most severe first.
 import fs from 'node:fs';
 import { LIMITS, contextLimit } from './limits.mjs';
-import { dur } from './shared/format.mjs';
+import { cut, dur } from './shared/format.mjs';
 import { minutesBetween, ms } from './shared/time.mjs';
 import { CLOSED, SEVERITY } from './shared/vocab.mjs';
+
+/** A check's command after the setup in front of it (cd, variables); null when the record cut it inside that setup. */
+const SETUP = /^\s*(?:(?:cd|Set-Location)\s+(?:"[^"]*"|'[^']*'|[^\s;&]+)|\$?\w+=(?:"[^"]*"|'[^']*'|[^\s;&"']*))\s*(?:;|&&|\n)\s*/i;
+function commandOf(cmd) {
+  let c = String(cmd ?? '');
+  for (let m = SETUP.exec(c); m; m = SETUP.exec(c)) c = c.slice(m[0].length);
+  return !c.trim() || /^\s*(?:(?:cd|Set-Location)\s|\$?\w+=)/i.test(c) ? null : c;
+}
 
 export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
   const out = [];
   const add = (id, severity, title, o) => out.push({ id, severity, title, ...o });
-  const liveOn = (r) => sessions.some((s) => s.live && s.project === r.project && s.subject === r.subject);
+  // A session on a run: filed under its subject, or named by it wherever it is filed (plan 029: a joined PR's run has its session elsewhere).
+  const liveOn = (r) => sessions.some((s) => s.live && ((s.project === r.project && s.subject === r.subject) || (s.runs ?? []).some((l) => l?.run === r.id && l.link === 'confirmed')));
   for (const r of runs) {
     if (r.legacy) continue;
     const where = { project: r.project, subject: r.subject, run: r.id };
@@ -31,11 +40,21 @@ export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
       const idle = minutesBetween(s.status_since, now);
       if (idle > LIMITS.waitMin && idle <= LIMITS.dormantHours * 60) add('ALR-WAITING', 'medium', `${s.name ?? s.id.slice(0, 8)} has waited for your reply for ${dur(idle)}`,{ ...where, since: new Date(ms(s.status_since)).toISOString() });
     }
+    // Plan 029: a job that never reported back. While the session is busy, it is on it.
+    if (s.live && s.status === 'idle') for (const j of s.background ?? []) {
+      const quiet = minutesBetween(j.since, now);
+      if (quiet > LIMITS.processWaitMin) add('ALR-STUCK', 'high', `No news for ${dur(quiet)} from its background job${j.desc ? `: ${j.desc}` : ''}`, { ...where, since: j.since });
+    }
     if (s.live && s.peak_context >= contextLimit(s.context_window)) add('ALR-CONTEXT', 'medium', `Context at ${Math.round(s.peak_context / 1000)}k (${Math.round((100 * s.peak_context) / s.context_window)} % of ${s.context_window.toLocaleString('en-US')}): hand off at the next slice end`, { ...where, since: s.last });
     const recent = s.live || (now - ms(s.ended ?? s.last)) / 3600000 <= LIMITS.alertLookbackHours;
     if (!recent) continue;
     const f = new Set(s.flags);
-    if (f.has('last_check_red')) add('ALR-RED', 'high', 'Last check was red', { ...where, since: s.last });
+    if (f.has('last_check_red')) {
+      const known = (s.checks ?? []).filter((c) => c.exit != null);
+      const red = known.filter((c) => !c.by).at(-1) ?? known.at(-1); // the one the flag read (run-log)
+      const cmd = commandOf(red?.cmd);
+      add('ALR-RED', 'high', `Last check was red${cmd ? `: ${cut(cmd, 90)}` : red?.kind ? ` (${red.kind})` : ''}`, { ...where, since: red?.ts ?? s.last });
+    }
     const badAgents = s.agents.filter((a) => a.result === 'error' || (!s.live && a.result === 'unfinished'));
     if (badAgents.length || (!s.live && f.has('agent_unfinished'))) add('ALR-AGENT', 'high', `Agent failed or unfinished: ${badAgents.map((a) => a.desc).join('; ') || 'see session'}`, { ...where, since: s.last });
     // Edits after the last check or commit are normal in a session still working.

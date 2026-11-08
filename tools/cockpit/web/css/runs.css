@@ -24,6 +24,14 @@
 .rmarks li.rm-gate { font-weight: var(--fw-medium); }
 .rmarks-t { flex: none; min-width: 7.5rem; color: var(--muted); font-weight: var(--fw-regular); }
 .rmarks .muted { font-weight: var(--fw-regular); }
+.rwhy { display: block; color: var(--ink-2); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.rwhy-box { margin: var(--sp-3) 0; padding-left: var(--sp-3); border-left: 3px solid var(--warning); overflow-wrap: anywhere; min-width: 0; }
+.rwhy-box.bad { border-left-color: var(--critical); }
+.rwhy-box .sub-h { margin-top: 0; }
+.rwhy-label { margin-top: var(--sp-2); color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.rwhy-list { margin: 2px 0 0; padding-left: 1.25em; }
+.rwhy-findings { list-style: none; padding-left: 0; }
+.rwhy-findings li { padding: 2px 0; }
 .rfilters { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-3) 0; }
 .rfilters .chip { text-decoration: none; }
 .rlist { display: flex; flex-direction: column; }

@@ -32,7 +32,7 @@ const subjects = [
 test('plan 023: a prompt in its tab is the light "waiting", first of all; answer and review are counted apart', T, () => {
   assert.equal(LIGHTS[0], 'waiting', 'the most urgent light');
   assert.deepEqual([...ANSWER], ['waiting', 'question', 'decision']);
-  assert.deepEqual([...REVIEW], ['check', 'report']);
+  assert.deepEqual([...REVIEW], ['problem', 'check', 'pending', 'report']);
   assert.ok([...ANSWER, ...REVIEW].every((l) => NEEDS.has(l)), 'a need of either kind is still announced');
   assert.equal(lightOf(ses({ on_prompt: true }), { now: NOW }), 'waiting');
   assert.equal(lightOf({ ...ses({ on_prompt: true }), closed: { result: 'ok', ts: iso(10), title: 'done' } }, { now: NOW }), 'waiting', 'a closing note does not hide a prompt');
@@ -77,8 +77,8 @@ test('light: a seen mark holds only while the state is unchanged', T, () => {
 });
 
 test('light: the order of urgency, needs first', T, () => {
-  assert.deepEqual(LIGHTS, ['waiting', 'question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'closed', 'ended']);
-  assert.deepEqual([...NEEDS], ['waiting', 'question', 'decision', 'check', 'report']);
+  assert.deepEqual(LIGHTS, ['waiting', 'question', 'decision', 'problem', 'check', 'pending', 'report', 'busy', 'process', 'seen', 'dormant', 'closed', 'ended']);
+  assert.deepEqual([...NEEDS], ['waiting', 'question', 'decision', 'problem', 'check', 'pending', 'report']);
 });
 
 test('light (plan 018): a live session its closing note closed is closed, unless it works or a pending ask or gate waits', T, () => {
@@ -172,7 +172,7 @@ test('orchestrate: groups by topic, the group needing you longest first, its row
   assert.equal(g.light, 'question');
   assert.equal(g.since, at(40), 'the longest wait in the group');
   assert.equal(o.groups[2].ended.length, 0, 'a session that ended before `since` is left out');
-  assert.deepEqual(o.counts, { waiting: 0, question: 1, decision: 1, check: 0, report: 1, busy: 1, seen: 0, dormant: 0, closed: 0, ended: 1, needs: 3, answer: 2, review: 1, live: 4 });
+  assert.deepEqual(o.counts, { waiting: 0, question: 1, decision: 1, problem: 0, check: 0, pending: 0, report: 1, busy: 1, process: 0, seen: 0, dormant: 0, closed: 0, ended: 1, needs: 3, answer: 2, review: 1, live: 4 });
 });
 
 test('orchestrate: groups go by urgency; a group of only ended sessions comes last', T, () => {

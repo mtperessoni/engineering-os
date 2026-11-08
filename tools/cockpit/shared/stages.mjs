@@ -38,26 +38,40 @@ function backflowsOf({ outcome, milestones, prs }) {
 
 /** The next move and who makes it, most urgent first: the agent at work; a question or decision for you; a PR that
  *  needs you (red CI, changes requested, still a draft); a finished turn to check; a PR waiting on others (CI running,
- *  review), or approved for you to merge; a merged task to close; else nobody is on it. */
+ *  review), or approved for you to merge; a merged task asks nothing (plan 028 D2: its note is optional); else nobody
+ *  is on it. A closed task asks only what its open PR needs from you, a red CI or requested changes (plan 028 D6), or
+ *  your yes on a slice stopped partly done while its session still waits (R-DEL-02). */
 function moveOf(stage, pr, lights, outcome) {
-  if (stage === 'closed') return { holder: null, next: null };
+  if (stage === 'closed') {
+    if (outcome?.value === 'partial' && (lights.has('waiting') || lights.has('question') || lights.has('decision'))) return { holder: 'you', next: 'answer' };
+    if (pr?.ci === 'red') return { holder: 'you', next: 'fix_ci' };
+    if (pr?.review === 'changes_requested') return { holder: 'you', next: 'answer_review' };
+    // Plan 029: a session that stopped with work left is your move on Work as on Now, whatever note closed the task.
+    if (lights.has('pending')) return { holder: 'you', next: 'finish' };
+    return { holder: null, next: null };
+  }
   if (lights.has('busy')) return { holder: 'agent', next: 'watch' };
   // A waiting outcome (plan 017) holds even when the asking session is asleep and its light says dormant.
-  if (lights.has('question') || lights.has('decision') || outcome?.value === 'waiting') return { holder: 'you', next: 'answer' };
+  if (lights.has('waiting') || lights.has('question') || lights.has('decision') || outcome?.value === 'waiting') return { holder: 'you', next: 'answer' };
   if (pr?.ci === 'red') return { holder: 'you', next: 'fix_ci' };
   if (pr?.review === 'changes_requested') return { holder: 'you', next: 'answer_review' };
   if (pr?.state === 'draft') return { holder: 'you', next: 'ready' };
-  if (lights.has('check') || lights.has('report')) return { holder: 'you', next: 'check' };
+  // Plan 029: a problem; a result to check; a background job; then what its sessions said, or did not. A merged task needs no word.
+  if (lights.has('problem')) return { holder: 'you', next: 'fix_problem' };
+  if (lights.has('check')) return { holder: 'you', next: 'check' };
+  if (lights.has('process')) return { holder: 'others', next: 'wait_process' };
+  if (stage !== 'merged' && lights.has('pending')) return { holder: 'you', next: 'finish' };
+  if (stage !== 'merged' && lights.has('report')) return { holder: 'you', next: 'conclude' };
   if (pr?.ci === 'pending') return { holder: 'others', next: 'wait_ci' };
   if (pr?.review === 'approved') return { holder: 'you', next: 'merge' };
   if (stage === 'pr') return { holder: 'others', next: 'wait_review' };
-  if (stage === 'merged') return { holder: 'you', next: 'close' };
+  if (stage === 'merged') return { holder: null, next: null };
   return { holder: 'nobody', next: 'pick_up' };
 }
 
 /**
  * A task's stage. Returns { stage, confidence, since, stepper: [{key, state: done|current|todo}], pr, holder, next,
- * backflows: {count, reasons} }. holder: agent | you | others | nobody, null once closed. confidence is confirmed
+ * backflows: {count, reasons} }. holder: agent | you | others | nobody, null once merged or closed (moveOf says when a closed task still asks). confidence is confirmed
  * when a closing outcome or the code host says so, probable otherwise. prOpened: when a session of the task opened a
  * PR (its `prs` count), the only session fact that means a PR: plan 013's `shipped` is also a plain push.
  */
@@ -77,6 +91,52 @@ export function taskStage({ outcome = null, milestones = [], prs = [], lights = 
   const at = STAGES.indexOf(stage);
   const stepper = STAGES.map((key, i) => ({ key, state: stage === 'closed' || i < at ? 'done' : i === at ? 'current' : 'todo' }));
   const pr = currentPr(all);
-  const move = moveOf(stage, stage === 'pr' && pr && isLive(pr) ? pr : null, new Set((Array.isArray(lights) ? lights : []).filter((l) => typeof l === 'string')), outcome);
+  const move = moveOf(stage, (stage === 'pr' || stage === 'closed') && pr && isLive(pr) ? pr : null, new Set((Array.isArray(lights) ? lights : []).filter((l) => typeof l === 'string')), outcome);
   return { stage, confidence, since, stepper, pr, ...move, backflows: backflowsOf({ outcome, milestones: ms, prs: all }) };
+}
+
+/** What a task is for the operator (plan 028), most urgent first; the page words them (WORK_STATE_WORDS in vocab.mjs). */
+export const WORK_STATES = ['problem', 'asks', 'review', 'process', 'working', 'pending', 'unconcluded', 'done'];
+/** Each state's section: whether it is in progress is what the filters and the header ask. */
+export const SECTION_OF = { problem: 'active', asks: 'active', review: 'active', process: 'active', working: 'active', pending: 'open', unconcluded: 'open', done: 'done' };
+
+const YOUR_MOVES = new Set(['answer', 'fix_ci', 'answer_review', 'ready', 'merge']);
+/** A merge later than an unfinished outcome finished the work (plan 028 D2); with no date to compare, the outcome holds. */
+const mergedSince = (st, outcome) => st?.pr?.state === 'merged' && Date.parse(st.pr.merged) > Date.parse(outcome?.since);
+const workLeft = (o) => o?.value === 'partial' || o?.value === 'abandoned' || (o?.value === 'done' && Boolean(o.left));
+const failed = (st, outcome) => outcome?.value === 'failed' && !mergedSince(st, outcome);
+
+/** Alerts that say how things stand, not that something is wrong: their facts already show on the task. */
+const NOT_PROBLEMS = new Set(['ALR-CONTEXT', 'ALR-WAITING']);
+
+/** A red check the task's own done note came after: the note is the later word. */
+const answered = (a, outcome) => a.id === 'ALR-RED' && outcome?.value === 'done' && Date.parse(a.since) < Date.parse(outcome.since);
+
+/** What is wrong with a task, in words (plan 029): its alerts (`title`), and a failed outcome that no merge came after.
+ *  blocking: critical or high, which makes it the task's state; a minor one only shows. */
+export function taskProblems({ alerts = [], outcome = null, stage = null } = {}) {
+  const list = (Array.isArray(alerts) ? alerts : []).filter((a) => a && !NOT_PROBLEMS.has(a.id) && !answered(a, outcome))
+    .map((a) => ({ id: a.id, severity: a.severity, text: a.title, since: a.since ?? null, blocking: a.severity === 'critical' || a.severity === 'high' }));
+  if (failed(stage, outcome)) list.unshift({ id: 'failed', severity: 'high', text: `It ended failed${outcome.title ? `: ${outcome.title}` : ''}`, since: outcome.since ?? null, blocking: true });
+  return list;
+}
+
+/** A task's state from its stage (taskStage), its outcome, its runs and its problems (plan 029). An agent at work: working.
+ *  A problem. A move only the owner can make: asks; a result to check: review; a background job: process. Then the facts: a
+ *  PR the code host says is open is work in progress unless a session stopped there, with work left or without a word (a stage that only a session's PR count suggests
+ *  waits on nobody); a run at a gate asks, unless the task is closed for good (a partly done slice is not). Then what was
+ *  declared: work left is pending, unless a merge came after it; merged or closed with nothing left is done. Anything else
+ *  never said: a plain push or a quiet session is unconcluded, not done. */
+export function workState(st, { outcome = null, runs = [], problems = [] } = {}) {
+  if (st?.holder === 'agent') return 'working';
+  if (st?.next === 'fix_problem' || failed(st, outcome) || (Array.isArray(problems) && problems.some((p) => p?.blocking))) return 'problem';
+  if (YOUR_MOVES.has(st?.next)) return 'asks';
+  if (st?.next === 'check') return 'review';
+  if (st?.next === 'wait_process') return 'process';
+  if (st?.pr && isLive(st.pr) && st.next !== 'conclude' && st.next !== 'finish') return 'working';
+  if ((st?.stage !== 'closed' || outcome?.value === 'partial') && runs.some((r) => r?.waiting)) return 'asks';
+  if (st?.next === 'finish' || (workLeft(outcome) && !mergedSince(st, outcome))) return 'pending';
+  if (st?.next === 'conclude') return 'unconcluded';
+  if (st?.stage === 'merged' || st?.stage === 'closed' || outcome?.value === 'done') return 'done';
+  return 'unconcluded';
 }

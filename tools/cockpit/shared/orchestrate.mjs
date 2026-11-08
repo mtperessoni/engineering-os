@@ -12,16 +12,19 @@
 import { ms } from './time.mjs';
 
 /** Every light, most urgent first. A row or a group sorts by its position here. `waiting`: stopped on a prompt in its
- *  tab (the registry's `waiting`, plan 023). */
-export const LIGHTS = ['waiting', 'question', 'decision', 'check', 'report', 'busy', 'seen', 'dormant', 'closed', 'ended'];
+ *  tab (the registry's `waiting`, plan 023). Plan 029: `problem` (its note says it failed, or a background job gave no news
+ *  for processWaitMin), `pending` (its note says work is left), `process` (a background job is running), and `report` now
+ *  means it never said whether it finished. */
+export const LIGHTS = ['waiting', 'question', 'decision', 'problem', 'check', 'pending', 'report', 'busy', 'process', 'seen', 'dormant', 'closed', 'ended'];
 /** The needs to answer: the count of the rail, Now's header and the tab title (plan 023, shared/inbox.mjs). */
 export const ANSWER = new Set(['waiting', 'question', 'decision']);
-/** The needs to review: a turn finished with a result or a report; counted apart (owner, 2026-11-08: not "needs you"). */
-export const REVIEW = new Set(['check', 'report']);
+/** The needs to review: a problem, a turn finished with a result, work left, or no conclusion; counted apart (owner, 2026-11-08: not "needs you"). */
+export const REVIEW = new Set(['problem', 'check', 'pending', 'report']);
 /** Every need: sorted by the longest wait, announced by a notification. */
 export const NEEDS = new Set([...ANSWER, ...REVIEW]);
 const RANK = new Map(LIGHTS.map((l, i) => [l, i]));
 const DORMANT_HOURS = 12; // the model's LIMITS.dormantHours; the snapshot's `limits` overrides it
+const PROCESS_WAIT_MIN = 120; // the model's LIMITS.processWaitMin; likewise
 
 /** The key of a session's current state: a seen mark holds while this key is unchanged. */
 export const seenKey = (s) => `${s?.id}@${ms(s?.status_since)}`;
@@ -40,8 +43,10 @@ function hasResult(s, prs) {
  *  dormantHours; a need the owner marked seen is `seen`. A session its closing note closed (`s.closed`, the model's
  *  closingOf, plan 018) is `closed` unless it still asks the owner something (a pending AskUserQuestion, or a question
  *  or decision in its last message: waiting for an answer is not done) or a run gate waits or the model says it waits
- *  (`s.waits`). prs: its task's PRs. */
-export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours = DORMANT_HOURS, seen = null } = {}) {
+ *  (`s.waits`). Plan 029: what it asks comes first; a note that says it failed is a problem and one that says work is left
+ *  is pending, never closed; an open background job is a wait, then a problem. An interrupted session has no result to
+ *  check. prs: its task's PRs. */
+export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours = DORMANT_HOURS, processWaitMin = PROCESS_WAIT_MIN, seen = null } = {}) {
   if (!s?.live) return 'ended';
   if (s.status === 'busy') return 'busy';
   // Plan 023 slice 3: one rule with the model. `s.waits` (progress.mjs sessionWaits: a run in a waiting status, a slice
@@ -49,16 +54,24 @@ export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours
   const linkedGate = (s.runs ?? []).some((l) => l?.link === 'confirmed' && runs.some((r) => r?.id === l.run && r.waiting)); // a probable link is a guess (plan 026)
   const waitingRun = Boolean(s.waits) || linkedGate;
   const asks = s.on_prompt || s.asking?.length || s.ask?.kind === 'question' || s.ask?.kind === 'decision';
-  // Its closing note holds against the task's waits (a sibling's partial slice): only its own ask or gate reopens it.
-  if (s.closed && !asks && !linkedGate) return 'closed';
+  const marked = (need) => (seen?.has(seenKey(s)) ? 'seen' : need);
+  const said = s.conclusion?.value;
+  if (!asks && !linkedGate) {
+    if (said === 'failed') return marked('problem');
+    // Its closing note holds against the task's waits (a sibling's partial slice): only its own ask or gate reopens it.
+    if (said === 'done' || (s.closed && said !== 'pending')) return 'closed';
+  }
+  const jobs = Array.isArray(s.background) ? s.background : [];
+  if (!asks && !waitingRun && jobs.length) return jobs.some((j) => now - ms(j?.since) > processWaitMin * 60000) ? marked('problem') : 'process';
   const since = ms(s.status_since);
   if (Number.isFinite(since) && now - since > dormantHours * 3600000) return 'dormant';
   const need = s.on_prompt ? 'waiting'
     : s.ask?.kind === 'question' || (!s.ask && s.asking?.length) ? 'question'
     : s.ask?.kind === 'decision' || waitingRun ? 'decision'
-      : hasResult(s, prs) ? 'check'
-        : 'report';
-  return seen?.has(seenKey(s)) ? 'seen' : need;
+      : said === 'pending' ? 'pending'
+        : !s.interrupted && hasResult(s, prs) ? 'check'
+          : 'report';
+  return marked(need);
 }
 
 const isAdhoc = (subject, row) => !subject || row?.kind === 'adhoc' || /^adhoc-/.test(subject);
@@ -110,13 +123,15 @@ export function orchestrate(snap, opts = {}) {
     aliasOf = (p, s) => rowOf(p, s)?.alias_of ?? null, stageOf = (p, s) => rowOf(p, s)?.stage ?? null,
   } = opts;
   const dormantHours = opts.dormantHours ?? snap?.limits?.dormantHours ?? DORMANT_HOURS;
+  const processWaitMin = opts.processWaitMin ?? snap?.limits?.processWaitMin ?? PROCESS_WAIT_MIN;
   const runs = snap?.runs ?? [];
   const hidden = { sessions: 0, topics: 0 };
   const groups = new Map();
   for (const s of snap?.sessions ?? []) {
+    if (s.live && s.turns === 0 && s.status !== 'busy' && !s.on_prompt) continue; // an open tab that never ran a turn (plan 029)
     const topic = topicOf(s, { rows, aliasOf });
     const prs = topic.subject ? rowOf(topic.project, topic.subject)?.remote?.prs ?? [] : [];
-    const light = lightOf(s, { now, runs, prs, dormantHours, seen });
+    const light = lightOf(s, { now, runs, prs, dormantHours, processWaitMin, seen });
     const last = ms(s.live ? (s.last ?? now) : (s.ended ?? s.last));
     if (light === 'ended' && !(last >= since)) continue;
     if (recentFrom != null && s.live && !(last >= recentFrom)) { hidden.sessions += 1; continue; }
