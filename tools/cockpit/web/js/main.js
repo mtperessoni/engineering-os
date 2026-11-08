@@ -279,7 +279,7 @@ const savedTheme = store.get('cockpit.theme', '');
 if (savedTheme) document.documentElement.dataset.theme = savedTheme;
 // Pins and seen marks set in another tab of the cockpit (the compact panel and the full page) show here too.
 window.addEventListener('storage', (e) => {
-  else if (e.key === 'cockpit.seenMarks') S.seenMarks = readSet('cockpit.seenMarks');
+  if (e.key === 'cockpit.seenMarks') S.seenMarks = readSet('cockpit.seenMarks');
   else if (e.key === 'cockpit.resolved') S.resolved = readMarks('cockpit.resolved');
   else if (e.key === 'cockpit.recent') S.recent = store.get('cockpit.recent', '1') === '1';
   else return;
