@@ -125,7 +125,7 @@ details.table-view summary { cursor: pointer; color: var(--muted); }
   .menu-btn { display: grid; }
   .topbar { padding: 10px 16px; }
   main { padding: 16px 16px 48px; }
-  .live #live-text { display: none; }
+  #live #live-text { display: none; }
   .hbar { grid-template-columns: minmax(0, 120px) minmax(0, 1fr) 60px; padding: 5px 12px; }
   .row { padding: 10px 12px; flex-wrap: wrap; }
   .row .side { text-align: left; }
@@ -226,7 +226,7 @@ body.calm .tech { display: none !important; }
 .step.now .l { color: var(--ink); font-weight: var(--fw-bold); }
 .step .g { font-size: var(--fs-xs); color: var(--muted); }
 .step.skipped .g { font-style: italic; }
-.step .st { font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; padding: 1px 7px; border-radius: var(--r-pill); color: color-mix(in srgb, var(--cur) 70%, var(--ink)); background: color-mix(in srgb, var(--cur) 15%, transparent); }
+.step .st { font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; padding: 1px 7px; border-radius: var(--r-pill); color: color-mix(in srgb, var(--cur) 70%, var(--ink)); background: color-mix(in srgb, var(--cur) 15%, transparent); }
 @keyframes step-ring { 0% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cur) 22%, transparent), 0 0 0 4px color-mix(in srgb, var(--cur) 50%, transparent); } 75%, 100% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cur) 22%, transparent), 0 0 0 14px color-mix(in srgb, var(--cur) 0%, transparent); } }
 @keyframes step-flow { from { background-position: 0 0; } to { background-position: 16px 0; } }
 .step.final::before, .step.final .c { animation: none !important; }
@@ -245,7 +245,7 @@ body.calm .tech { display: none !important; }
 .split { display: flex; height: 14px; border-radius: var(--r-sm); overflow: hidden; gap: 2px; background: var(--surface); }
 .split span { display: block; min-width: 2px; }
 .facts { display: flex; flex-wrap: wrap; gap: 8px; }
-.fact { background: var(--surface-2); border-radius: var(--r-sm); padding: 8px 12px; font-size: var(--fs-sm); color: var(--ink-2); }
+.fact { background: var(--surface-2); border-radius: var(--r-sm); padding: 8px 12px; white-space: nowrap; font-size: var(--fs-sm); color: var(--ink-2); }
 .fact b { display: block; color: var(--ink); font-size: var(--fs-xl); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
 .reveal { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--axis); background: transparent; color: var(--ink-2); border-radius: var(--r-sm); padding: 6px 12px; font-size: var(--fs-sm); cursor: pointer; }
 .reveal:hover { color: var(--ink); border-style: solid; }
@@ -364,7 +364,7 @@ body.calm .tech { display: none !important; }
 .statusbox.done { border-left-color: var(--good); background: color-mix(in srgb, var(--good) 6%, var(--surface)); }
 .pill.oc.prob { border-style: dashed; background: transparent; }
 .tag { display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: var(--fw-medium); padding: 1px 7px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
-.mchip { --c: var(--s1); display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1; padding: 4px 9px 4px 7px; border-radius: var(--r-pill); color: var(--ink); background: color-mix(in srgb, var(--c) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.mchip { --c: var(--s1); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; max-width: 100%; font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1; padding: 4px 9px 4px 7px; border-radius: var(--r-pill); color: var(--ink); background: color-mix(in srgb, var(--c) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
 .mchip .i { color: var(--c); font-size: var(--fs-sm); }
 .mchip.inf { border-style: dashed; background: color-mix(in srgb, var(--c) 7%, var(--surface)); }
 .mchip.s1, .mprog .d.s1, .tl-dot.s1 { --c: var(--s1); }
@@ -500,3 +500,7 @@ body.compact .rail, body.compact .menu-btn, body.compact .search { display: none
 .ocompact-head h1 { margin: 0 0 4px; font-size: var(--fs-xl); }
 .oboard.compact .oline { grid-template-columns: auto minmax(0, 1fr); }
 .oboard.compact .oline-act { grid-column: 1 / -1; justify-content: flex-start; }
+/* What to do now, under "your move" (plan 024, ui/stage.js moveBlock). */
+.stg-move { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-left: 3px solid var(--warning); border-radius: var(--r-sm); background: var(--surface-2); }
+.stg-move-main { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
+.stg-move-main + .stg-move-main { padding-top: var(--sp-2); border-top: 1px dashed var(--line); }

@@ -84,12 +84,33 @@ export const closeCommand = ({ project, subject }) => `node tools/run-log/log.mj
 
 /** The ticket page's "Where it stands" card: the stages, whose move, the next move, moves back, the PRs and, while the
  *  task is not closed, the button that copies its close command. */
-export function stageCard(row) {
+/** What to do now, in concrete words (plan 024): the sheet that waits, its gate and its button; else what each session
+ *  that finished its turn said, with its link. `move` comes from the page (views/ticket.js), which knows the runs and
+ *  sessions. Empty when the agent holds the task or nothing is known. */
+function moveBlock(move) {
+  if (!move) return '';
+  if (move.gate) {
+    const g = move.gate;
+    // The sheet and its button are in "What it waits for from you", above: this says what and why, without a third button.
+    return html`<div class="stg-move" data-move-gate="${g.gate}"><div class="stg-move-main"><b>Answer the sheet above: ${g.question}</b><div class="meta"><span>gate ${
+      g.gate}</span><span class="sep">${g.run}</span>${g.since ? html`<span class="sep">waiting for ${g.since}</span>` : ''}${g.sheet_file
+      ? html`<span class="sep mono">${g.sheet_file}</span>` : ''}</div>${g.behind ? html`<div class="hint">Its state file still says "${g.status}": the run's
+      ledger shows this gate waiting, with no answer after it.</div>` : ''}</div></div>`;
+  }
+  if (move.sessions?.length) {
+    return html`<div class="stg-move">${move.sessions.map((x) => html`<div class="stg-move-main"><b><a href="${x.href}">${x.name}</a></b> finished its turn ${
+      x.ago}${x.says ? html`: <span class="say">“${x.says}”</span>` : ''}<div class="hint">Read it; then reply to continue, or close the task if it is done.</div></div>`)}</div>`;
+  }
+  return '';
+}
+
+export function stageCard(row, { move = null } = {}) {
   const st = row?.stage;
   if (!st) return '';
   const prs = row.remote ? html`<h3 class="sub-h">Pull requests</h3>${prList(row.remote.prs)}<p class="hint">as the code host reported them, synced ${
     ago(row.remote.synced)}</p>` : html`<p class="hint">No pull request facts for this task: <span class="mono">node tools/pr-sync/sync.mjs</span> reads them from GitHub.</p>`;
-  return card('Where it stands', html`${stageStepper(st)}<div class="stg-who">${holderPill(st)}${nextLine(st)}</div>${backflowLine(st)}${prs}`, {
+  return card('Where it stands', html`${stageStepper(st)}<div class="stg-who">${holderPill(st)}${nextLine(st)}</div>${move?.gate && st.stage !== 'closed' ? moveBlock(move) : st.holder === 'you' ? moveBlock(move) : ''}${
+    backflowLine(st)}${prs}`, {
     right: st.stage !== 'closed' ? closeButton(row) : '', hint: st.since ? html`in this stage since ${clock(st.since)}` : '' });
 }
 

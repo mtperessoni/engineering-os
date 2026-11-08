@@ -345,3 +345,14 @@ test('review 1 of slice 7: a blocked run or one waiting for review says so witho
     assert.doesNotMatch(check('ticket waiting', await route(`#/r/${encodeURIComponent(r.id)}`)), /class="stepper"/, 'a plain gate keeps one progress view');
   } finally { r.status = was; S.runs.clear(); }
 });
+
+test('plan 024: "your move" says what to do: the sheet that waits and its button, or what each finished session said', T, async () => {
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null });
+  S.runs.clear();
+  const t = check('ticket move', await route('#/t/a/ABC-1'));
+  const stage = t.slice(t.indexOf('<h2>Where it stands</h2>'), t.indexOf('</section>', t.indexOf('<h2>Where it stands</h2>')));
+  assert.match(stage, /class="stg-move"/, 'a concrete next move');
+  assert.match(stage, /gate G2\.1/);
+  assert.match(stage, /plan\.md/, 'the sheet it means');
+  assert.doesNotMatch(stage, /data-file=/, 'no third Open the sheet: the waiting card above has it');
+});

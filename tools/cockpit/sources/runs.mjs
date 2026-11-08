@@ -126,7 +126,12 @@ export function readRun(loc, { cache, phases, skipped }) {
   // `sheet` on a human gate line comes with plan 012 (RUN-ART); absent, the sheet is the file handoff.open names, or
   // the first sheet the run folder holds. Its numbered choices and its "Answer like …" line say what the owner owes.
   const open = arr(s.handoff?.open).map(String);
-  const waiting = WAITING.has(status) ? { gate: lastGate?.result === 'waiting' ? lastGate.id : (s.next ?? null), sheet: lastGate?.result === 'waiting' ? str(lastGate.sheet) : null, since: lastGate?.result === 'waiting' ? lastGate.ts : s.updated ?? null, open } : null;
+  // Plan 024: a gate the ledger shows waiting, with no answer line after it, waits even when state.yaml lags behind (a
+  // run that stopped at its ship sheet without rewriting its state); `state_behind` lets the page say so.
+  const answeredAfter = (g) => events.some((e) => e.kind === 'answer' && Date.parse(e.ts) > Date.parse(g.ts));
+  const ledgerWaits = lastGate?.result === 'waiting' && !CLOSED.has(status) && !answeredAfter(lastGate);
+  const stateBehind = Boolean(ledgerWaits && !WAITING.has(status));
+  const waiting = WAITING.has(status) || ledgerWaits ? { gate: lastGate?.result === 'waiting' ? lastGate.id : (s.next ?? null), sheet: lastGate?.result === 'waiting' ? str(lastGate.sheet) : null, since: lastGate?.result === 'waiting' ? lastGate.ts : s.updated ?? null, open } : null;
   // Plan 012 (RUN-ART): `sheet` is a kind whose file is sheets/<kind>.md; an exception stop (X-INFO, X-SCOPE, …) has no
   // file and asks in handoff.open.
   const kindFile = (k) => (!k ? null : /\.md$/.test(k) ? k : `sheets/${k}.md`);
@@ -148,7 +153,7 @@ export function readRun(loc, { cache, phases, skipped }) {
     side_effects: events.filter((e) => e.kind === 'side_effect').map((e) => ({ action: e.action, target: e.target, ts: e.ts })),
     reviews: events.filter((e) => e.kind === 'review').map((e) => ({ round: e.round, critical: e.critical, high: e.high, result: e.result, ts: e.ts })),
     timeline: { lanes, marks, phases: phaseSpans(lanes, marks, status, waiting) },
-    waiting,
+    waiting, state_behind: stateBehind,
     session_ids: [...new Set(events.map((e) => e.session).filter(Boolean).map(String))],
   };
 }

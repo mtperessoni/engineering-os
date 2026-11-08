@@ -649,3 +649,21 @@ test('plan 015: a task carries its PRs from remote.yaml and its stage, holder an
   assert.ok(['doing', 'pr', 'merged', 'closed'].includes(row('ABC-1').stage.stage));
   assert.equal(row('ABC-2').remote, null);
 });
+
+test('plan 024: a gate waiting in the ledger is waiting even when state.yaml lags behind it; an answer line ends it', T, () => {
+  const { opts, vault } = fixture();
+  const dir = path.join(vault, 'tickets', 'a', 'ABC-2', 'runs', 'feature-development-r1');
+  const add = (e) => fs.appendFileSync(path.join(dir, 'ledger.jsonl'), `${JSON.stringify(e)}\n`);
+  fs.mkdirSync(path.join(dir, 'sheets'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'sheets', 'ship.md'), '# Ship: ABC-2\n\nChoices\n1. Push: A) now B) later\n');
+  add({ ts: iso(100), kind: 'gate', id: 'G5', result: 'waiting', evidence: 'E-1', sheet: 'ship', summary: 'Ship sheet shown' });
+  add({ ts: iso(90), kind: 'step', step: 'S23-cleanup', result: 'cleaned up' });
+  let r = buildSnapshot(opts).runs.find((x) => x.id === 'a/ABC-2/feature-development-r1');
+  assert.equal(r.status, 'active', 'state.yaml still says active');
+  assert.equal(r.waiting?.gate, 'G5', 'the ledger\'s waiting gate wins');
+  assert.equal(r.waiting.sheet_file, 'sheets/ship.md');
+  assert.equal(r.state_behind, true, 'the page can say its state file is behind its ledger');
+  add({ ts: iso(80), kind: 'answer', sheet: 'ship', item: 1, verbatim: '1A' });
+  r = buildSnapshot({ ...opts, cache: undefined }).runs.find((x) => x.id === 'a/ABC-2/feature-development-r1');
+  assert.equal(r.waiting, null, 'answered: nothing waits');
+});

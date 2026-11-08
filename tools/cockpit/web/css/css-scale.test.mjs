@@ -55,3 +55,14 @@ test('muted and secondary text keep 4.5:1 on every surface, light and dark', T, 
     }
   }
 });
+
+test('plan 024: a page-chrome style never targets a generic state class that content also carries (.live)', T, () => {
+  // The top bar's indicator was styled as `.live`; a timeline item of a live session carries `live` too and turned into
+  // a squeezed pill (its text one letter per line on a phone). Chrome is styled by its id.
+  for (const f of SHEETS) {
+    const css = fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const sel of css.matchAll(/(^|[},])\s*([^{}@]+)\{/g)) {
+      for (const part of sel[2].split(',')) assert.doesNotMatch(part.trim(), /^\.live\b/, `${f}: "${part.trim()}" styles every element with the class live`);
+    }
+  }
+});
