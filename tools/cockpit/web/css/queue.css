@@ -77,3 +77,35 @@
 .oline.fold .oline-says { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oline.fold .oline-act { flex-direction: row; }
 .oline.fold .oline-act > .btn { width: auto; flex: 1 1 auto; }
+
+/* --- The focus mode (plan 026 slice 3): one item at a time --- */
+.focus { max-width: 46rem; margin: 0 auto; display: flex; flex-direction: column; gap: var(--sp-4); }
+.ftop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.fsection { font-weight: var(--fw-medium); }
+.fprog { flex: 1 1 12rem; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.fprog-track { flex: 1; height: 6px; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; }
+.fprog-bar { display: block; height: 100%; background: var(--accent); border-radius: var(--r-pill); }
+.fprog-n { font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; }
+.fcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-4); }
+.fcard.waiting, .fcard.question, .fcard.decision { border-top: 3px solid var(--warning); }
+.fhead { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
+.fhead-main { min-width: 0; }
+.ftitle { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.ftitle a { color: inherit; text-decoration: none; }
+.ftitle a:hover { color: var(--accent); }
+.fask { margin: 0; font-size: var(--fs-lg); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.flist { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-1); color: var(--ink-2); overflow-wrap: anywhere; }
+.fanswer { display: flex; flex-direction: column; gap: var(--sp-3); align-items: flex-start; }
+.fanswer > .reply-in { width: 100%; }
+.fanswer-more { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.fnav { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.fnav-mid { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.fkeys { text-align: center; }
+.fdone { text-align: center; padding-block: var(--sp-6); display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+.fdone h1 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-bold); }
+.fdone p { margin: 0; color: var(--ink-2); }
+.fdone-mark { display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: var(--r-pill); font-size: var(--fs-2xl); background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good-text); }
+@media (max-width: 640px) {
+  .fcard { padding: var(--sp-4); }
+  .fnav-mid { order: 3; flex-basis: 100%; justify-content: center; }
+}
