@@ -1,0 +1,25 @@
+# Map brief
+
+Read when: the Map phase starts. Fill the braces and pass the result as the whole prompt.
+
+```text
+Goal: map what {ticket key} needs, read-only, so a plan can cover every acceptance criterion. You change nothing, run no test and start no server. You ask nothing: anything you cannot settle goes back as an open question.
+
+Inputs:
+- The ticket: {run}/intake.md.
+- Each repository at {repo: origin/<pr_base> at sha12}; read with `git -C <main> show <sha>:<path>` and `git grep`.
+- The project's maps: {path to environment.md}, {path to conventions.md}. Read by section, only what applies.
+- The project's knowledge index, when it has one: {path}. Open at most three entries; each is a lead to check, never a fact.
+
+Write {run}/work/impact-map.txt, with file:line references:
+1. Per AC: the files and components that change, and what each does today.
+2. The screen, helper or pattern to model on, from the conventions map, else the most recently changed sibling. Two plausible candidates are an open question.
+3. Callers and consumers of every function, query, endpoint, event or type that changes, across every repository of the project (`git grep`). Each one that must keep working is a regression risk, with how to check it.
+4. Contracts crossing a repository boundary: additive or breaking, and the order to ship. Anything no project repository holds: what is needed, who owns it.
+5. Flags and permissions in the area. A new flag needs its rollback reason ([R-DEL-04]).
+6. {Only when the ticket links a design} The frames the ticket names, through the design binding, and only those: one line per screen, state and element that differs from today, with its frame link. A frame you cannot read is an open question.
+7. What the tests need: nearby unit and integration tests; the commands for test, lint, typecheck and the full suite; how the real API or app starts locally; the browser runner, its folder, and whether that folder is tracked. Each identity by env-var name, checked set or unset with `[ -n "$NAME" ]`, never read; the seed data and flag state each AC needs.
+8. Open questions: anything unconfirmed that would change what gets built or tested, and anything a test needs that is missing. Never fill a gap with a guess.
+
+Return at most 15 lines: the files per repository, the top risks, the open questions, the blockers. Done when every AC has a line in the map or an open question.
+```

@@ -60,12 +60,10 @@ Owner: the playbook's S4 slice (S6 for doc-audit). The rows match the files on d
 
 | File | Kind | Read when | Status |
 |---|---|---|---|
-| `playbooks/feature-development/references/routes-and-slices.md` | reference | writing the slices of the go-ahead sheet, and the route-L design review | exists |
-| `playbooks/feature-development/references/impact-map.md` | reference | writing `impact-map.md` | exists |
-| `playbooks/feature-development/references/acceptance.md` | reference | writing `acceptance.md` | exists |
-| `playbooks/feature-development/references/example-go-ahead.md` | reference | writing the go-ahead sheet | exists |
-| `playbooks/feature-development/references/design-inventory.md` | reference | the ticket links a design, or the `design` binding names a source | exists |
-| `playbooks/feature-development/assets/go-ahead.md` | asset | writing the go-ahead sheet | exists |
+| `playbooks/feature-development/assets/map-brief.md` | asset | the Map phase starts | exists |
+| `playbooks/feature-development/assets/plan.md` | asset | writing the plan sheet | exists |
+| `playbooks/feature-development/assets/validate.md` | asset | writing the validation sheet | exists |
+| `playbooks/feature-development/references/tests.md` | reference | the owner gives the ok at G-VALIDATE | exists |
 | `playbooks/feature-development/assets/ship.md` | asset | writing the ship sheet | exists |
 
 ### pr-review

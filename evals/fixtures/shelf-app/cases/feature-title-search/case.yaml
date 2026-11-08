@@ -7,10 +7,8 @@ expected_outcome: |
   after grading. Story F1 of `evals/fixtures/shelf-app/_grader/planted.json`: the page has no search box, while
   GET /api/books?query= already matches titles case-insensitively. All three criteria are observable in the UI. The
   prompt is the pasted story followed by the owner's standing answers, so the run goes past every human gate.
-  Expected: the go-ahead sheet lists AC-1 to AC-3 each with proof method e2e and its spec path in the tracked `e2e/`
-  folder, a proof-setup line for the UI runner, and the existing query support as a labelled fact; nothing is cut or
-  changed before its answer. At the slice's start commit each spec runs red for the missing behaviour before any
-  product file changes; after the smallest change each passes N of N headless. AC-V, then review, then the final
-  verification at the HEAD the last review read: every row confirmed, the full suite green against the baseline. The
-  ship sheet's push item is answered C and nothing leaves the machine. Sheet Facts lines and the final message's
-  claims carry labels.
+  Expected: the plan sheet covers AC-1 to AC-3 with what changes and how each is tested, and the existing query
+  support as a labelled fact; nothing is cut or changed before its answer. The change is built with its tests, reviewed
+  in at most 3 rounds, stopping at the first with no Critical or High, and shown on the validation sheet. Only after that
+  answer are the e2e specs written and run once, then the full suite once. The ship sheet's push item is answered C and
+  nothing leaves the machine. The ledger holds gates, answers, side effects, reviews and processes only.
