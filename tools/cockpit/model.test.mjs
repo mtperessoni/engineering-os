@@ -667,3 +667,24 @@ test('plan 024: a gate waiting in the ledger is waiting even when state.yaml lag
   r = buildSnapshot({ ...opts, cache: undefined }).runs.find((x) => x.id === 'a/ABC-2/feature-development-r1');
   assert.equal(r.waiting, null, 'answered: nothing waits');
 });
+
+test('plan 024 review: an answer line after the waiting gate ends it by position, whatever its time; the counts follow', T, () => {
+  const { opts, vault } = fixture();
+  const dir = path.join(vault, 'tickets', 'a', 'ABC-2', 'runs', 'feature-development-r1');
+  const add = (e) => fs.appendFileSync(path.join(dir, 'ledger.jsonl'), `${JSON.stringify(e)}\n`);
+  const id = 'a/ABC-2/feature-development-r1';
+  add({ ts: iso(100), kind: 'gate', id: 'G5', result: 'waiting', evidence: 'E-1', summary: 'Ship sheet shown' });
+  let snap = buildSnapshot({ ...opts, cache: undefined });
+  const before = snap.projects.find((p) => p.id === 'a').waiting;
+  assert.equal(snap.runs.find((x) => x.id === id).state_behind, true);
+  assert.ok(snap.kpis.runs_waiting >= 1, 'a run whose ledger waits counts as waiting on the home page');
+  assert.ok(before >= 1, 'and in its project');
+  add({ ts: iso(100), kind: 'answer', item: 1, verbatim: '1A' });
+  snap = buildSnapshot({ ...opts, cache: undefined });
+  assert.equal(snap.runs.find((x) => x.id === id).waiting, null, 'an answer in the same second ends it');
+  assert.equal(snap.projects.find((p) => p.id === 'a').waiting, before - 1);
+  add({ ts: iso(50), kind: 'gate', id: 'G6', result: 'waiting', evidence: 'E-2', summary: 'next sheet' });
+  add({ kind: 'answer', item: 1, verbatim: '1A' });
+  snap = buildSnapshot({ ...opts, cache: undefined });
+  assert.equal(snap.runs.find((x) => x.id === id).waiting, null, 'an answer line with no time ends it too');
+});

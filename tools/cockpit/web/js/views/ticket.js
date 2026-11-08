@@ -16,14 +16,14 @@ import { outcomeBadge, progressBar, progressTimeline } from '../ui/task.js';
 import { ticketTabs } from '../ui/usage.js';
 import { alertList } from '../ui/work.js';
 
-/** What "your move" means here (plan 024): the newest run waiting at a gate, with its question, sheet and how long; else
+/** What "your move" means here (plan 024): the shown run waiting at a gate, else the newest one that waits, with its question, sheet and how long; else
  *  the open sessions that finished their turn and what each said. */
-function moveOf(runs, sessions, runNo) {
-  const r = [...runs].reverse().find((x) => x.waiting);
+function moveOf(runs, sessions, runNo, shown) {
+  const r = shown?.waiting ? shown : [...runs].reverse().find((x) => x.waiting);
   if (r) {
     const w = r.waiting;
     return { gate: { question: w.ask?.question ?? w.sheet_title ?? `your answer at ${w.gate ?? r.next}`, gate: w.gate ?? r.next ?? '?', run: `${pbName(r.playbook)} run ${runNo(r)}`,
-      run_id: r.id, since: w.since ? dur(minsSince(w.since)) : null, sheet_file: w.sheet_file ?? null, behind: Boolean(r.state_behind), status: r.status } };
+      run_id: r.id, since: w.since ? dur(minsSince(w.since)) : null, sheet_file: w.sheet_file ?? null, behind: Boolean(r.state_behind), status: r.status, above: r.id === shown?.id } };
   }
   const done = sessions.filter((x) => x.live && sessionState(x) === 'idle').slice(0, 3);
   return { sessions: done.map((x) => ({ name: sesName(x), href: href.session(x.id), ago: ago(x.status_since ?? x.last), says: cut(x.ask?.summary ?? x.last_text ?? '', 200) })) };
@@ -96,7 +96,7 @@ export async function viewTicket(project, subject, runId) {
       ${run.waiting.answer_hint ? html`<div class="row"><div class="main"><b>How to answer:</b> ${run.waiting.answer_hint}</div></div>` : ''}
       ${(run.handoff?.open ?? []).map((o) => html`<div class="row"><div class="main muted">Open: ${o}</div></div>`)}
       ${(() => { const asking = sessions.filter((x) => x.live && sessionState(x) === 'idle' && waitsForYou(x) && x.linkKind !== 'subject'); return asking.map((x) => html`<a class="row" href="${href.session(x.id)}"><div class="main"><div class="title">Reply in ${termName(x)}</div><div class="meta">${sessionAsks(x, 300) || sessionSays(x)}</div></div>${pill('idle', 'answer there')}</a>`); })()}</div>`, { flush: true }) : ''}
-    ${stageCard(row, { move: moveOf(runs, sessions, runNo) })}
+    ${stageCard(row, { move: moveOf(runs, sessions, runNo, run) })}
     ${S.details && row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
       ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
     ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}
