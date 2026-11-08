@@ -62,6 +62,40 @@ test('plan 026 slice 1: a session whose run waits at a gate says what the gate a
   assert.doesNotMatch(row, /Finished, waiting/);
 });
 
+test('plan 026 slice 2: Now leads with the queue: three steps with the inbox counts and one Start into the focus mode', T, async () => {
+  const { inboxOf } = await import('../../../shared/inbox.mjs');
+  const html = await now();
+  const box = inboxOf(snapX, {});
+  const steps = /<ol class="qsteps"[^>]*>([\s\S]*?)<\/ol>/.exec(html)?.[1] ?? '';
+  const n = [...steps.matchAll(/class="qcount">(\d+)</g)].map((m) => Number(m[1]));
+  assert.deepEqual(n, [box.counts.answer, box.counts.review, box.counts.working], 'answer, review, working');
+  assert.match(html, /<a class="btn primary qstart" href="#\/focus"/, 'one way into the flow');
+  assert.ok(html.indexOf('class="qsteps"') < html.indexOf('id="answer"'), 'the steps come before the lists');
+});
+
+test('plan 026 slice 2: Now has no topic board and no toggle; the right column holds the alerts, not the KPIs', T, async () => {
+  S.nowBy = 'topic';
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  const html = String(await route('#/'));
+  assert.doesNotMatch(html, /data-nowby=/);
+  assert.doesNotMatch(html, /class="ogroup /, 'no topic group on Now (D3)');
+  assert.match(html, /id="answer"/);
+  assert.match(html, /Needs a look/);
+  assert.doesNotMatch(html, /Active time today|Commits today|new tokens in sessions/);
+  const compact = String(await route('#/compact'));
+  assert.match(compact, /id="answer"/, 'the side panel is the queue too');
+  assert.doesNotMatch(compact, /class="ogroup /);
+  S.nowBy = 'inbox';
+});
+
+test('plan 026 slice 2: a turn to review is one folded line that says its result, without the "Finished" prefix', T, async () => {
+  const html = await now();
+  const rev = rowsOf(html).find((r) => r.includes('data-row="REV-1"'));
+  assert.match(rev, /^fold report"/, 'folded');
+  assert.match(rev, /class="oline-says">Done one</);
+  assert.match(rev, /data-seen-mark="REV-1@/);
+});
+
 test('plan 026 slice 1: the actions stack with the primary first, and the open reply keeps them in place', T, async () => {
   const closed = rowsOf(await now()).find((r) => r.includes('data-row="ANS-D"'));
   const act = (r) => r.slice(r.indexOf('class="oline-act"'), r.indexOf('</div>', r.indexOf('class="oline-act"')));

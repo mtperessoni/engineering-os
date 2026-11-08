@@ -135,7 +135,7 @@ test('the work board renders in every grouping', T, async () => {
   }
 });
 
-test('Now by topic and by state, with a pinned topic, a seen mark and the ended folds open (plan 016)', T, async () => {
+test('Now and its side panel with a pinned topic, a seen mark and the folds open (plan 016; plan 026 D3: no topic board on Now)', T, async () => {
   const { orchestrate, seenKey } = await import('../../shared/orchestrate.mjs');
   const live = P.sessions.filter((x) => x.live);
   assert.ok(live.length, 'the fixture has an open session');
@@ -143,22 +143,17 @@ test('Now by topic and by state, with a pinned topic, a seen mark and the ended 
   const keys = o.groups.map((g) => g.key);
   Object.assign(S, { snap: P, version: P.version, details: false, page: {}, pins: new Set([keys.at(-1)]), seenMarks: new Set([seenKey(live[0])]),
     show: new Set(['otoday', ...keys.map((k) => `oended-${k}`)]) });
-  S.nowBy = 'topic';
-  const topic = check('now by topic', await route('#/'));
-  assert.match(topic, /class="ogroup /, 'a topic group');
-  assert.match(topic, /class="oline /, 'a session line');
-  assert.match(topic, /data-pin="[^"]+" aria-pressed="true"/, 'the pinned topic');
-  assert.match(topic, /data-nowby="inbox"/);
+  S.nowBy = 'topic'; // an old stored choice: Now is the queue whatever it says
   const compact = check('now compact', await route('#/compact'));
   assert.match(compact, /class="oboard compact"/);
   assert.doesNotMatch(compact, /Needs a look/, 'the side panel shows only the sessions');
-  S.nowBy = 'inbox';
   const inbox = check('now as the inbox', await route('#/'));
   assert.match(inbox, /id="answer"/);
   assert.match(inbox, /id="working"/);
+  assert.match(inbox, /class="oline /, 'a session line');
   assert.doesNotMatch(inbox, /class="ogroup /);
-  assert.match(inbox, /data-nowby="topic"/);
-  S.nowBy = 'topic'; S.pins = new Set(); S.seenMarks = new Set();
+  assert.doesNotMatch(inbox, /data-nowby=/);
+  S.pins = new Set(); S.seenMarks = new Set();
 });
 
 test('plan 023 slice 3: Now is the inbox: each open session in one section, the sections are the inbox, review can be marked seen at once', T, async () => {
@@ -235,8 +230,8 @@ test('done is done: Now and the rail count only the sessions that wait for you; 
   const answer = inboxOf(snapX, { seen: S.seenMarks }).counts.answer;
   assert.ok(answer >= 1);
   assert.equal(Number(badge?.[1]), answer, 'rail = inbox');
-  S.nowBy = 'topic';
-  const header = /<b>(\d+)<\/b> to answer/.exec(check('now by topic, done is done', await route('#/')));
+  // Plan 026 slice 2: the header is the queue's first step.
+  const header = /<span class="qcount">(\d+)<\/span> to answer/.exec(check('now, done is done', await route('#/')));
   assert.equal(Number(header?.[1]), answer, 'Now header = inbox');
   S.snap = P;
 });

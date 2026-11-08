@@ -29,7 +29,7 @@ export function lightPill(light) {
  *  word itself leads the row's facts, so rows of different states keep their titles aligned. */
 function stateMark(light) {
   const [c, i, label, help] = words(light);
-  return html`<span class="ostate ${c} ${light}" role="img" aria-label="${label}" title="${help}"><span aria-hidden="true">${i}</span></span>`;
+  return html`<span class="ostate ${c === light ? c : `${c} ${light}`}" role="img" aria-label="${label}" title="${help}"><span aria-hidden="true">${i}</span></span>`;
 }
 
 /** The facts under a row, in a clipped list (plan 026 slice 1): a separator sits before each fact and the one that
@@ -96,15 +96,16 @@ function inPlaceReply(row) {
 /** A session's line: its light, its name, what it needs, for how long, its run, and its buttons. Focusable, so the
  *  keys j/k move between lines, Enter opens it, x marks it seen and p pins its topic (main.js). `primary`: lead with
  *  the line's one action (the inbox). */
-export function sessionLine(row, { compact = false, primary = false } = {}) {
+export function sessionLine(row, { compact = false, primary = false, fold = false } = {}) {
   const x = row.session;
-  const says = cut(lineSays(row), compact ? 120 : 220);
+  // Plan 026 slice 2: a folded turn to review says its result in one line, without the "Finished…" prefix.
+  const says = cut(fold ? x.ask?.summary || lineSays(row) : lineSays(row), fold ? 160 : compact ? 120 : 220);
   const run = compact ? null : sessionRun(x);
   const agents = (x.agents ?? []).filter((a) => !a.ended && !RUNNING.has(a.result)).length;
   const when = row.light === 'ended' ? ago(x.ended ?? x.last) : row.light === 'closed' ? `closed ${ago(x.closed?.ts)}` : row.since != null ? `for ${dur(minsSince(row.since))}` : '';
   // In the inbox only a turn to review is marked seen: an answer is given, never hidden (review 1 of slices 3-4).
   const markable = primary ? REVIEW.has(row.light) || row.light === 'seen' : NEEDS.has(row.light) || row.light === 'seen';
-  return html`<div class="oline ${row.light}" tabindex="0" data-row="${row.id}">
+  return html`<div class="oline ${fold ? 'fold ' : ''}${row.light}" tabindex="0" data-row="${row.id}">
     ${stateMark(row.light)}
     <div class="oline-main"><div class="oline-title">${link(href.session(x.id), sesName(x))}${x.name && x.title
       ? html` <span class="count oline-term">${x.name}</span>` : ''}</div>
@@ -193,14 +194,15 @@ function gateLine(item, { compact = false } = {}) {
  *  session sits in one section and the sections are the counts. To review can be marked seen at once. */
 export function inboxBoard(box, { compact = false } = {}) {
   const line = (i) => (i.kind === 'gate' ? gateLine(i, { compact }) : sessionLine(i, { compact, primary: true }));
+  const folded = (i) => sessionLine(i, { compact, primary: true, fold: true });
   const keys = box.review.map((i) => i.key).join(' ');
-  const section = (id, title, hint, items, none, right = '') => html`<section class="ibox" id="${id}">
+  const section = (id, title, hint, items, none, right = '', draw = line) => html`<section class="ibox" id="${id}">
     <div class="section-title"><h2>${title} <span class="count">${items.length}</span></h2>${compact ? '' : html`<span class="hint">${hint}</span>`}${
       right ? html`<div class="right">${right}</div>` : ''}</div>
-    <div class="oboard${compact ? ' compact' : ''}">${items.length ? items.map(line) : empty(none)}</div></section>`;
+    <div class="oboard${compact ? ' compact' : ''}">${items.length ? items.map(draw) : empty(none)}</div></section>`;
   return html`${section('answer', 'To answer', 'longest wait first', box.answer, 'Nothing waits for your answer.')}
     ${section('review', 'To review', 'finished turns: check the result, then mark seen', box.review, 'Nothing to review.',
-    box.review.length ? html`<button class="btn ghost" data-seen-all="${keys}" title="Each leaves the count until its state changes">Mark all as seen</button>` : '')}
+    box.review.length ? html`<button class="btn ghost" data-seen-all="${keys}" title="Each leaves the count until its state changes">Mark all as seen</button>` : '', folded)}
     ${section('working', 'Working', 'latest activity first', box.working, S.recent ? 'No session moved recently.' : 'No session is working right now.')}
     ${fold('iseen', box.seen, 'marked seen', line)}${fold('iasleep', box.asleep, 'asleep', line)}`;
 }
@@ -213,12 +215,13 @@ function fold(key, items, word, line) {
 
 /** The header line (plan 023):what there is to answer and to review, by kind, from the inbox (shared/inbox.mjs), then
  *  how many sessions work, sleep or ended. box: inboxOf(); its orchestration's counts give the kinds. */
-export function orchSummary(box) {
+export function orchSummary(box, { counts = true } = {}) {
   const c = { ...box.orch.counts, gate: box.answer.filter((i) => i.kind === 'gate').length };
   const by = (words) => Object.keys(words).filter((l) => c[l]).map((l) => plural(c[l], ...words[l])).join(', ');
   const part = (n, label, kinds) => html`<span><b>${n}</b> ${label}${kinds ? html` <span class="muted">(${kinds})</span>` : ''}</span>`;
-  return html`${part(box.counts.answer, 'to answer', by(NEED_COUNT))}${box.counts.review ? part(box.counts.review, 'to review', by(REVIEW_COUNT)) : ''}
-    <span><b>${c.busy}</b> working</span>${c.seen ? html`<span><b>${c.seen}</b> seen</span>` : ''}${c.dormant
+  // Plan 026 slice 2: under the queue's steps, only what is out of them (seen, asleep, closed, ended).
+  return html`${counts ? html`${part(box.counts.answer, 'to answer', by(NEED_COUNT))}${box.counts.review ? part(box.counts.review, 'to review', by(REVIEW_COUNT)) : ''}
+    <span><b>${c.busy}</b> working</span>` : ''}${c.seen ? html`<span><b>${c.seen}</b> seen</span>` : ''}${c.dormant
       ? html`<span><b>${c.dormant}</b> asleep</span>` : ''}${c.closed ? html`<span><b>${c.closed}</b> closed</span>` : ''}<span><b>${
       c.ended}</b> ended ${endedWhen()}</span>`;
 }

@@ -41,3 +41,39 @@
 .oboard.compact .oline-act { grid-column: 2 / -1; flex-direction: row; flex-wrap: wrap; }
 .oboard.compact .oline-act > .btn { width: auto; }
 .oboard.compact .oline-act > .btn.primary { min-width: 6.5rem; }
+
+/* --- The queue's head (plan 026 slice 2): three steps, then one way into the focus mode --- */
+.qhead { align-items: flex-start; }
+.qhead-main { flex: 1 1 36rem; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.qsub { font-size: var(--fs-md); }
+.qbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-3); }
+.qsteps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); flex: 1 1 30rem; min-width: 0; counter-reset: none; }
+.qstep { flex: 1 1 10rem; min-width: 0; }
+.qjump { width: 100%; height: 100%; display: flex; align-items: flex-start; gap: var(--sp-2); text-align: left; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line);
+  border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.qjump:hover { border-color: var(--axis); background: var(--surface-2); }
+.qjump:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qnum { flex: none; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: var(--r-pill); background: var(--surface-3); color: var(--ink-2);
+  font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.qtext { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-md); color: var(--ink-2); }
+.qcount { font-size: var(--fs-xl); font-weight: var(--fw-bold); color: var(--ink); line-height: 1.2; }
+.qhint { font-size: var(--fs-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qstep.answer:not(.done) .qjump { border-color: var(--warning); background: var(--wait-wash); }
+.qstep.answer:not(.done) .qnum { background: var(--warning); color: var(--ink); }
+.qstep.review:not(.done) .qnum { background: var(--ink); color: var(--surface); }
+.qstep.watch .qnum { background: var(--accent-wash); color: var(--accent); }
+.qstep.done .qjump { opacity: 0.75; }
+.qstep.done .qnum { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good-text); }
+.qstart { align-self: center; min-height: 40px; padding-inline: var(--sp-4); font-size: var(--fs-base); }
+.qclear { align-self: center; color: var(--good-text); font-weight: var(--fw-medium); }
+.qaside { display: block; padding: var(--sp-2) var(--sp-3); color: var(--ink-2); font-size: var(--fs-md); text-decoration: none; border: 1px dashed var(--line); border-radius: var(--r-sm); }
+.qaside:hover { color: var(--accent); border-color: var(--axis); }
+.now-side { align-content: start; }
+.ocompact .qsteps { flex-basis: 100%; }
+.ocompact .qstep { flex-basis: 6rem; }
+
+/* A turn to review, folded: one line of result, the actions side by side. */
+.oline.fold { padding-block: var(--sp-2); align-items: center; }
+.oline.fold .oline-says { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oline.fold .oline-act { flex-direction: row; }
+.oline.fold .oline-act > .btn { width: auto; flex: 1 1 auto; }

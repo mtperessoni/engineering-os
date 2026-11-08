@@ -16,7 +16,7 @@ export const saveMarks = (k, map) => store.set(k, JSON.stringify(Object.fromEntr
 export const S = {
   // Now (plan 016): by topic or by state; the browser's pinned topics and seen marks; notifications when a session
   // starts needing the owner; the last orchestration, to tell which sessions are new.
-  nowBy: store.get('cockpit.nowBy', 'inbox'), pins: readSet('cockpit.pins'), seenMarks: readSet('cockpit.seenMarks'),
+  pins: readSet('cockpit.pins'), seenMarks: readSet('cockpit.seenMarks'),
   notify: store.get('cockpit.notify', '0') === '1', orch: null,
   // Recent only (owner request, 2026-11-08): on by default, on Now and the boards; topics the owner marked resolved.
   recent: store.get('cockpit.recent', '1') === '1', resolved: readMarks('cockpit.resolved'),
