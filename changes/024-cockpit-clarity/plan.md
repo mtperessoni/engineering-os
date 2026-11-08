@@ -46,3 +46,7 @@ The checks run headless with `npx playwright-core` and the installed headless sh
 ## Log
 
 - 2026-11-08: slice 1 done in the owner's automatic run; suite 417 pass, 0 fail, 1 skipped; all routes without horizontal scroll or console error; layout lint clean except two false positives (two-line `.fact` labels, the sticky rail shorter than the page).
+- 2026-11-08: review 1/5 (3678ee5): 2 High (an answer after the gate was matched by time, so the same second, a missing
+  time or a skewed clock kept the run waiting) and 2 Medium (home and project counts read only the state file; "your
+  move" pointed at a sheet that was not shown) fixed in 35e69a3 with a test; 1 Low (a move on a closed task) fixed.
+  Suite 419 pass, 0 fail, 1 skipped.
