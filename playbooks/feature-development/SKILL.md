@@ -56,7 +56,7 @@ Folder: `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r<N>/`
 ## Read
 
 1. Resolve with `node "$EOS_CORE/tools/which-lite.mjs" --cwd <the session's folder> --hint <ticket key or URL> --locate`. Exit 1 or 2 stops ([R-PROJ-01]). From `project.yaml` in the printed scope take each repository's bindings. A missing one: the repository's own entry points (`package.json` scripts, `scripts/gates.sh`, README); none found goes on the plan as a question.
-2. Find `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r*/state.yaml`. An open run resumes at its `next`, after reading its `gate`, `answer`, `side_effect` and `review` lines (`grep -E`, not the whole ledger): they say how far Build and Review went, so an existing branch is reused and a counted round stays counted. Otherwise create `r<N+1>` from `shared/state.yaml` with `layout: 2` and `previous:` set; a side effect of an earlier run still counts.
+2. Find `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r*/state.yaml`. An open run resumes at its `next`, after reading its `gate`, `answer`, `side_effect`, `review` and `process` lines (`grep -E`, not the whole ledger): they say how far Build and Review went, so an existing branch is reused and a counted round stays counted, and a server still open is stopped by its PID first. Otherwise create `r<N+1>` from `shared/state.yaml` with `layout: 2` and `previous:` set; a side effect of an earlier run still counts.
 3. Read the ticket through the `tracker` binding: summary, description, ACs, design links, linked items and PRs, status, last update, and **every comment in date order**. Write what matters to `intake.md`: one summary line, then the extract. No secrets or personal data: replace them with `<redacted:kind>` and drop people's names.
 4. A bug, or text that says existing behaviour is wrong: ask now whether this belongs to bug-resolution. Status done, a merged PR, or a commit naming the ticket on `origin/<pr_base>` after a fetch: ask now (verify what is there, follow up, or stop).
 
@@ -88,7 +88,7 @@ Check each finding against the code, and drop what does not hold. **At most 3 ro
 
 Fill `assets/validate.md` into `sheets/validate.md` and print it. Append G-VALIDATE `waiting`, and stop: **the tests start only on the owner's ok**.
 
-On the ok: an `answer` line, then G-VALIDATE `pass` with `next` `tests`. A change asked first goes through Build and one review round over its diff, counted in the 3; none left, or a Critical or High in it: ask now. The sheet is shown again only if the owner asks.
+On the ok: an `answer` line, then G-VALIDATE `pass` with `next` `tests` and `evidence` `sheets/validate.md`. A change asked first goes through Build and one review round over its diff, counted in the 3; G-VALIDATE passes when that round comes back clean, as the answer asked for the tests after the change; none left, or a Critical or High in it: ask now. The sheet is shown again only if the owner asks.
 
 ## Tests
 

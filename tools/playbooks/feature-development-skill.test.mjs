@@ -54,8 +54,21 @@ test('the ok at validation is recorded, so a lost session resumes at the tests a
 
 test('a resumed run reads its review lines, so it reuses the branch and keeps the round count', T, () => {
   const read2 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
-  assert.match(read2, /`review` lines/);
+  assert.match(read2, /`review` and `process` lines/);
   assert.match(read2, /existing branch/);
+  assert.match(read2, /server still open is stopped/);
+});
+
+test('a change asked at validation has a way out: its clean round is what passes the gate', T, () => {
+  const validate = skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests'));
+  assert.match(validate, /G-VALIDATE passes when that round comes back clean/);
+  assert.match(validate, /`evidence` `sheets\/validate\.md`/);
+});
+
+test('the pid reaches the ledger: the heredoc that records a server is unquoted', T, () => {
+  const t = read('references/tests.md');
+  assert.match(t, /P=\$!/);
+  assert.match(t, /--batch - <<EOF`[^\n]*"pid":\$P/);
 });
 
 test('review rounds outside Review count in the 3, and a run with none left asks', T, () => {
