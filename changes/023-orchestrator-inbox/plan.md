@@ -1,6 +1,6 @@
 # Plan 023: the cockpit as the orchestrator's inbox
 
-Status: slices 1–7 done (2026-11-08) in one session (the owner overrode D7: "implemente tudo e me retorne ele pronto"), except slice 6's contract text in `playbooks/_shared/run-contract.md`, written and held uncommitted by D5 (a live run); waits for the owner.
+Status: done (2026-11-08). Slices 1–7 in one session (the owner overrode D7: "implemente tudo e me retorne ele pronto"); slice 6's contract text committed on the owner's word ("commite tudo e finalize"), after D5 had held it.
 Size: L (seven slices across the cockpit, the harness's registry, and later the playbooks' run contract). Owner yes: 2026-11-08, "Sim, pode seguir" on the decision sheet for this plan and slice 1; finished turns go to Review, not to "needs you"; harness integration "as you judge fit, without many hooks and without rigidity: things must be connected and the operator must operate from the cockpit".
 
 ## Why
