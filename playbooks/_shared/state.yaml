@@ -1,5 +1,6 @@
 # Run state: the current status of one run, nothing else (run contract §4). Copied to <run>/state.yaml at
-# creation and rewritten in place as the run moves; every past event (steps, gates, answers, side effects,
+# creation and kept current as the run moves: ledger.mjs append writes next, progress, updated and elapsed_min
+# from the lines it appends; the other keys are rewritten by hand when they change. Every past event (steps, gates, answers, side effects,
 # evidence, processes, review rounds, baselines, learning) goes to <run>/ledger.jsonl through
 # node "$EOS_CORE/tools/run-state/ledger.mjs", never into this file.
 # Format: the strict subset of tools/lib/yaml-subset.mjs. Block maps at most three levels, two-space indent,
@@ -14,12 +15,12 @@ previous: ~                       # folder name of the earlier run of this playb
 project: "<project id>"
 layout: 2                         # run folder layout (contract §4, Layout); a run without it is checked as pre-contract
 status: active                    # active | waiting-human | waiting-review | blocked | done | partial | abandoned
-next: S0.1                        # the step a resumed session starts at; END once the run is closed (shared/dod.md)
+next: S0.1                        # the step a resumed session starts at, from the last step or gate line's next; END once closed (shared/dod.md)
 route: ~                          # the playbook's route (S, M, L, rest, ...) once chosen
 started: "<ISO 8601>"
 updated: "<ISO 8601>"
 estimate_min: ~                   # the approved estimate
-elapsed_min: 0                    # minutes since started (contract §6)
+elapsed_min: 0                    # minutes since started, at the last append (contract §6)
 stop_at_min: ~                    # integer: elapsed_min at the go-ahead answer + 1.5 x its estimate, rounded up (contract §6)
 slice: ~                          # "<n>/<m>" on a sliced route
 session: 1

@@ -357,7 +357,51 @@ export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSI
   const buf = Buffer.from(objs.map((o) => JSON.stringify(o) + '\n').join(''), 'utf8');
   const fd = fs.openSync(file, 'a'); // one write in append mode: the lines land whole after every earlier line
   try { fs.writeSync(fd, buf, 0, buf.length); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  const synced = syncState(run, objs);
+  if (synced.error) process.stderr.write(`ledger: appended, but state.yaml not updated: ${synced.error}\n`);
   return objs;
+}
+
+const STATE_FROM_LINE = ['next', 'progress']; // taken from a step or gate line that carries them (run contract §4)
+const quoted = (v) => `"${String(v).replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+/** Keep state.yaml current from the lines just appended, so it never lags the ledger (a 2026-11-07 run: hand rewrites stopped
+ *  an hour before the run did, and the cockpit showed a gate already passed). Every append stamps `updated` and
+ *  `elapsed_min`; the last step or gate line's `next` and `progress` replace the state's. Only top-level keys the file
+ *  already has are rewritten, each on its own line; the rest stays byte for byte. No state.yaml: nothing to do. A file
+ *  that does not parse, before or after, is left as it was and the error returned: the ledger line is already written. */
+export function syncState(run, objs) {
+  const file = path.join(run, STATE);
+  if (!objs.length || !fs.existsSync(file)) return { changed: false };
+  let tmp = null;
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    const state = parse(text);
+    const ts = objs.at(-1).ts;
+    const set = { updated: quoted(ts) };
+    const started = Date.parse(String(state.started));
+    if (!Number.isNaN(started)) set.elapsed_min = String(Math.max(0, Math.floor((Date.parse(ts) - started) / 60000)));
+    for (const o of objs) {
+      if (o.kind !== 'step' && o.kind !== 'gate') continue;
+      for (const k of STATE_FROM_LINE) if (typeof o[k] === 'string' && o[k].trim()) set[k] = quoted(o[k].trim());
+    }
+    if (CLOSED.includes(state.status)) delete set.next; // a closed run keeps next: END (shared/dod.md)
+    let out = text;
+    // The key's value is replaced; a trailing comment after it (the template's) is kept.
+    for (const [k, v] of Object.entries(set)) {
+      out = out.replace(new RegExp(`^${k}:[ \\t]*("(?:[^"\\\\\\r\\n]|\\\\.)*"|'(?:[^'\\r\\n]|'')*'|[^#\\r\\n]*?)([ \\t]+#[^\\r\\n]*)?(?=\\r?$)`, 'm'),
+        (_m, _val, comment) => `${k}: ${v}${comment ?? ''}`);
+    }
+    if (out === text) return { changed: false };
+    parse(out);
+    tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, out);
+    fs.renameSync(tmp, file);
+    return { changed: true };
+  } catch (e) {
+    if (tmp) try { fs.rmSync(tmp, { force: true }); } catch { /* a stray tmp file is what validate would then report */ }
+    return { changed: false, error: e.message };
+  }
 }
 
 function prepare(run, kind, entry, session) {
