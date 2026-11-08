@@ -1,6 +1,10 @@
 // Detail fetchers: a session, a run, the analytics of a range; cached per snapshot version.
 import { S } from './state.js';
 
+/** A failed answer in words (plan 023 slice 2): a 404 from a known route means the running server predates this page. */
+export const httpError = (status) => (status === 404 ? 'The cockpit server is older than this page: restart it (node tools/cockpit/serve.mjs) to see this.'
+  : `The cockpit server answered ${status}; reload the page, and restart the server if it stays.`);
+
 export async function detail(kind, id) {
   const m = kind === 'run' ? S.runs : S.sessions;
   if (m.has(id)) return m.get(id);
@@ -29,8 +33,8 @@ export async function cronJobs() {
   let value;
   try {
     const r = await fetch('/api/crons', { cache: 'no-store' });
-    const v = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-    value = r.ok ? v : { error: v.error ?? `HTTP ${r.status}` };
+    const v = await r.json().catch(() => ({ error: httpError(r.status) }));
+    value = r.ok ? v : { error: v.error ?? httpError(r.status) };
   } catch (e) { value = { error: e.message }; }
   cronsRead = { at: Date.now(), value };
   return value;
@@ -54,8 +58,8 @@ async function onRequest(map, key, url) {
   map.set(key, { loading: true });
   try {
     const r = await fetch(url, { cache: 'no-store' });
-    const v = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-    map.set(key, r.ok ? v : { error: v.error ?? `HTTP ${r.status}` });
+    const v = await r.json().catch(() => ({ error: httpError(r.status) }));
+    map.set(key, r.ok ? v : { error: v.error ?? httpError(r.status) });
   } catch (e) { map.set(key, { error: e.message }); }
   return map.get(key);
 }
@@ -70,8 +74,8 @@ export async function taskCost(project, subject) {
   try {
     const r = await fetch(`/api/task-cost?project=${encodeURIComponent(project)}&subject=${encodeURIComponent(subject)}`, { cache: 'no-store' });
     if (r.status === 404) { costs.map.set(key, null); return null; }
-    const v = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-    if (!r.ok) return { error: v.error ?? `HTTP ${r.status}` };
+    const v = await r.json().catch(() => ({ error: httpError(r.status) }));
+    if (!r.ok) return { error: v.error ?? httpError(r.status) };
     costs.map.set(key, v);
     return v;
   } catch (e) { return { error: e.message }; }

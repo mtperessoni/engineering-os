@@ -47,7 +47,7 @@ function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ??
   const quick = quickAnswers(x.ask).map((a) => html`<button class="chip" data-reply-quick="${a.text}" data-reply-for="${x.id}" title="${a.title}">${a.text}</button>`);
   const go = m.mode === 'here'
     ? html`<button class="chip on" data-reply-send="${x.id}" title="Resume this session in its folder with this answer; its reply shows here">▶ Continue here</button>`
-    : html`<button class="chip on" data-reply-vscode="${x.id}" title="Copies the answer, brings its VS Code window forward and opens the session; paste it there and press Enter">↗ Copy and open in VS Code</button>`;
+    : html`<button class="btn primary" data-reply-vscode="${x.id}" title="Copies the answer, brings its VS Code window forward and opens the session; paste it there and press Enter">↗ Copy and open in VS Code</button>`;
   return html`<div class="rchips">${quick}</div><textarea class="reply-box" data-reply-draft="${x.id}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
     aria-label="Your answer to this session">${draft}</textarea><div class="reply-go">${go}<span class="muted fs-12">${why}</span></div>${jobBody(job)}`;
 }

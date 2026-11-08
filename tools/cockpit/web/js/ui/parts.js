@@ -38,9 +38,9 @@ export const reveal = (key, label) => html`<button class="reveal" data-show="${k
 export const openBtn = (x) => {
   if (!x?.open?.session) return '';
   const where = folderName(x.cwd) || 'its folder';
-  return html`<button class="chip open-vsc" data-open-session="${x.id}" title="Brings the VS Code window of ${where} forward and opens ${
+  return html`<button class="btn open-vsc" data-open-session="${x.id}" title="Brings the VS Code window of ${where} forward and opens ${
     sesName(x)} in it">↗ Open in VS Code</button>`;
 };
 export const pill = (st, label) => { const [c, i, l] = STATUS[st] ?? ['', '•',
   st ?? '—']; return html`<span class="pill ${c}"><span class="i" aria-hidden="true">${i}</span>${label ?? l}</span>`; };
-export const sevBadge = (s) => html`<span class="sev ${s}" title="${s}" aria-label="${s}">${SEV[s] ?? '?'}</span>`;
+export const sevBadge = (s) => html`<span class="sev ${s}" title="${s} severity" aria-label="${s} severity">${SEV[s] ?? '?'}</span>`;

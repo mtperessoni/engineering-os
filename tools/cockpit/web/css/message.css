@@ -1,24 +1,24 @@
 /* An agent's message rendered from Markdown (plan 017, web/js/markdown.js). Colours come from tokens.css. */
-.md { font-size: 13.5px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
-.md-msg { margin-top: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; max-height: 70vh; overflow: auto; }
+.md { font-size: var(--fs-md); line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+.md-msg { margin-top: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); max-height: 70vh; overflow: auto; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md p { margin: 0 0 10px; }
-.md-h { font-weight: 700; color: var(--ink); margin: 14px 0 6px; line-height: 1.3; }
-.md-h1, .md-h2 { font-size: 15.5px; }
-.md-h3 { font-size: 14.5px; }
-.md-h4, .md-h5, .md-h6 { font-size: 13.5px; color: var(--ink-2); }
+.md-h { font-weight: var(--fw-bold); color: var(--ink); margin: 14px 0 6px; line-height: 1.3; }
+.md-h1, .md-h2 { font-size: var(--fs-lg); }
+.md-h3 { font-size: var(--fs-base); }
+.md-h4, .md-h5, .md-h6 { font-size: var(--fs-md); color: var(--ink-2); }
 .md ul, .md ol { margin: 0 0 10px; padding-left: 22px; }
 .md li { margin: 3px 0; }
 .md li > ul, .md li > ol { margin: 4px 0 0; }
-.md code { font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
-.md-code { margin: 0 0 10px; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; overflow-x: auto; }
+.md code { font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: var(--fs-sm); background: var(--surface-2); padding: 1px 5px; border-radius: var(--r-xs); }
+.md-code { margin: 0 0 10px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-sm); overflow-x: auto; }
 .md-code code { background: none; padding: 0; white-space: pre; }
 .md blockquote { margin: 0 0 10px; padding: 6px 12px; border-left: 3px solid var(--line); color: var(--ink-2); }
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .md .table-wrap { margin: 0 0 10px; overflow-x: auto; }
-.md-table { border-collapse: collapse; font-size: 12.5px; min-width: 50%; }
+.md-table { border-collapse: collapse; font-size: var(--fs-sm); min-width: 50%; }
 .md-table th, .md-table td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
-.md-table th { background: var(--surface-2); font-weight: 600; }
+.md-table th { background: var(--surface-2); font-weight: var(--fw-medium); }
 .md a { color: var(--accent); }
 .md-ref { color: var(--ink-2); text-decoration: underline dotted; text-underline-offset: 3px; }
