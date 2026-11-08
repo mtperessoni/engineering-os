@@ -315,6 +315,7 @@
  * @property {{round: number, critical: number, high: number, result: string, ts: string}[]} [reviews]
  * @property {{lanes: {key: string, title: string}[], marks: Mark[], phases?: Phase[]}} timeline
  * @property {Waiting|null} waiting
+ * @property {boolean} [state_behind] plan 024: the ledger shows a gate waiting while state.yaml says otherwise (its state file lags)
  * @property {string[]} [session_ids] sessions stamped on its ledger lines
  */
 

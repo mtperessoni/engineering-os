@@ -1,5 +1,5 @@
 // A ticket (or plan, PR, branch): its status, run, what has been done, notes, evidence and files.
-import { dur, plural } from '../../../shared/format.mjs';
+import { cut, dur, plural } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { KIND } from '../../../shared/vocab.mjs';
 import { detail } from '../api.js';
@@ -15,6 +15,19 @@ import { stageCard } from '../ui/stage.js';
 import { outcomeBadge, progressBar, progressTimeline } from '../ui/task.js';
 import { ticketTabs } from '../ui/usage.js';
 import { alertList } from '../ui/work.js';
+
+/** What "your move" means here (plan 024): the newest run waiting at a gate, with its question, sheet and how long; else
+ *  the open sessions that finished their turn and what each said. */
+function moveOf(runs, sessions, runNo) {
+  const r = [...runs].reverse().find((x) => x.waiting);
+  if (r) {
+    const w = r.waiting;
+    return { gate: { question: w.ask?.question ?? w.sheet_title ?? `your answer at ${w.gate ?? r.next}`, gate: w.gate ?? r.next ?? '?', run: `${pbName(r.playbook)} run ${runNo(r)}`,
+      run_id: r.id, since: w.since ? dur(minsSince(w.since)) : null, sheet_file: w.sheet_file ?? null, behind: Boolean(r.state_behind), status: r.status } };
+  }
+  const done = sessions.filter((x) => x.live && sessionState(x) === 'idle').slice(0, 3);
+  return { sessions: done.map((x) => ({ name: sesName(x), href: href.session(x.id), ago: ago(x.status_since ?? x.last), says: cut(x.ask?.summary ?? x.last_text ?? '', 200) })) };
+}
 
 export async function viewTicket(project, subject, runId) {
   const s = S.snap;
@@ -83,14 +96,15 @@ export async function viewTicket(project, subject, runId) {
       ${run.waiting.answer_hint ? html`<div class="row"><div class="main"><b>How to answer:</b> ${run.waiting.answer_hint}</div></div>` : ''}
       ${(run.handoff?.open ?? []).map((o) => html`<div class="row"><div class="main muted">Open: ${o}</div></div>`)}
       ${(() => { const asking = sessions.filter((x) => x.live && sessionState(x) === 'idle' && waitsForYou(x) && x.linkKind !== 'subject'); return asking.map((x) => html`<a class="row" href="${href.session(x.id)}"><div class="main"><div class="title">Reply in ${termName(x)}</div><div class="meta">${sessionAsks(x, 300) || sessionSays(x)}</div></div>${pill('idle', 'answer there')}</a>`); })()}</div>`, { flush: true }) : ''}
-    ${stageCard(row)}
+    ${stageCard(row, { move: moveOf(runs, sessions, runNo) })}
     ${S.details && row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
       ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
     ${alerts.length ? card('Needs a look', alertList(alerts), { flush: true }) : ''}
     ${run ? card(run.legacy ? 'Old-format run' : html`${pbName(run.playbook)} run ${runNo(run)}`, run.legacy
       ? html`<div class="notice">This run was written before the run contract (state.md, no ledger), so there are no phases to show. Its files are below.</div>`
       // Plan 023 slice 7: one progress view (the stage above); the run's stepper, facts and stages over time with Details.
-      : html`${run.progress ? html`<p class="say progress-line">${run.progress}</p>` : ''}${budget}${repos}${S.details || unusual ? html`<div class="mt-14">${stepper(run)}</div>` : ''}${S.details ? html`<div class="mt-14">${facts}</div>${
+      : html`${run.progress ? html`<p class="say progress-line">${run.progress}${run.state_behind
+        ? html` <span class="hint">(from its state file, which is behind its ledger: the run is at gate ${run.waiting?.gate ?? '?'})</span>` : ''}</p>` : ''}${budget}${repos}${S.details || unusual ? html`<div class="mt-14">${stepper(run)}</div>` : ''}${S.details ? html`<div class="mt-14">${facts}</div>${
         stageGantt(run) ? html`<h3 class="sub-h">Stages over time</h3>${stageGantt(run)}` : ''}` : ''}`, { hint: run.legacy ? '' : html`started ${clock(run.started)} · updated ${ago(run.updated)}` }) : ''}
     ${card('What happened', html`${progressTimeline(row)}
       ${mentioned.length ? html`<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${
