@@ -63,6 +63,9 @@ async function render() {
   const y = window.scrollY;
   const focused = document.activeElement?.closest?.('.oline')?.dataset.row;
   $('#main').innerHTML = markup;
+  // Plan 026 slice 3: the item on screen stays while it waits: a live update never swaps it under the operator's eyes.
+  const onFocus = $('#main').querySelector('[data-focus-item]');
+  if (onFocus) S.focusId = onFocus.dataset.focusItem;
   window.scrollTo(0, y);
   if (focused) document.querySelector(`.oline[data-row="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   $('#tip').hidden = true;
@@ -163,6 +166,13 @@ const ACTIONS = {
   toggle: (t) => { S[t.dataset.toggle] = !S[t.dataset.toggle]; return true; },
   copy: (t) => { navigator.clipboard?.writeText(t.dataset.copy).then(() => { t.textContent = 'Copied'; }, () => { t.textContent = t.dataset.copy; }); },
   file: (t, e) => { e.preventDefault(); openFile(t.dataset.runid, t.dataset.file); },
+  // Plan 026 slice 3: the focus mode moves through the queue; a skip sends the item to the end; seen leads to the next.
+  focusGo: (t) => { S.focusId = t.dataset.focusGo; window.scrollTo(0, 0); return true; },
+  focusSkip: (t) => { S.focusSkip.add(t.dataset.focusSkip); S.focusId = null; window.scrollTo(0, 0); return true; },
+  focusSeen: (t) => {
+    S.seenMarks = readSet('cockpit.seenMarks'); S.seenMarks.add(t.dataset.focusSeen); saveSet('cockpit.seenMarks', S.seenMarks);
+    S.focusId = t.dataset.focusThen || null; window.scrollTo(0, 0); return true;
+  },
   // Plan 026: a queue step scrolls to its section, without a route change.
   jump: (t) => { document.getElementById(t.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
 };
@@ -192,6 +202,12 @@ const LINE_KEYS = {
   x: (line) => line?.querySelector('[data-seen-mark]')?.click(),
   p: (line) => line?.closest('.ogroup')?.querySelector('[data-pin]')?.click(),
 };
+// The focus mode's keys (plan 026 slice 3): each is a button or link of the screen, named by its data-key.
+document.addEventListener('keydown', (e) => {
+  if (!(location.hash || '').startsWith('#/focus') || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName ?? '')) return;
+  const b = document.querySelector(`#main [data-key="${CSS.escape(e.key)}"]`);
+  if (b && !b.disabled) { e.preventDefault(); b.click(); }
+});
 document.addEventListener('keydown', (e) => {
   const tag = e.target.tagName ?? '';
   if (!LINE_KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(tag)) return;

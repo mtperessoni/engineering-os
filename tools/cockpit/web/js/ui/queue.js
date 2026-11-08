@@ -4,6 +4,13 @@ import { plural } from '../../../shared/format.mjs';
 import { NEED_COUNT, REVIEW_COUNT } from '../../../shared/vocab.mjs';
 import { html } from '../html.js';
 
+/** The focus mode's order (plan 026 slice 3): to answer, then to review, each longest wait first as the inbox has them;
+ *  what was skipped goes to the end, in the order it stands. */
+export function focusOrder(box, skipped) {
+  const all = [...box.answer, ...box.review];
+  return [...all.filter((i) => !skipped.has(i.id)), ...all.filter((i) => skipped.has(i.id))];
+}
+
 /** The kinds behind a count, in words ("3 questions, 2 decisions"), from the inbox's orchestration counts. */
 export function kindsOf(box, words) {
   const c = { ...box.orch.counts, gate: box.answer.filter((i) => i.kind === 'gate').length };

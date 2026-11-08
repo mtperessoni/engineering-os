@@ -57,6 +57,12 @@ A walk-through on 2026-11-08 with a hidden server on port 4319 and headless scre
   - Tests: `web/js/views/now.test.mjs` (5).
   - Headless probe (`probe.mjs` in the session scratchpad) at 1440 and 390, light and dark: one title x per width, the buttons in place before and after "Answer" opens, 0 orphan separators, an 8 px gap under each heading, no horizontal scroll, no console error.
   - Sent to a1 (their files): the bare-number quick answers (`reply.js`, `shared/reply.mjs`), the alert list's orphan "·" (`ui/work.js`), and `reply.css`'s `.oline-reply` rule, now overridden in `queue.css`.
+- 2026-11-08: slice 3 done.
+  - `#/focus` (`views/focus.js`) shows one item at a time, to answer first, then to review (`focusOrder`), with the place in the queue, its task, run and wait, what it asks, and the reply from `ui/reply.js` opened in place.
+  - Keys come from `data-key` on the screen's own buttons: J next, K back, S skip to the end, X seen and on to the next, Esc back to Now. It ends on "All clear".
+  - The item on screen is pinned after each render, so a live update never swaps it; an item that left the queue falls back to the first.
+  - Tests: `focus.test.mjs` 5; `#/focus` is in render.test's HASHES.
+  - Headless walk of the real queue at 1440 and 390, light and dark: J, K, S, X (18 to 17 items), Esc; no horizontal scroll; no console error.
 - 2026-11-08: slice 2 done.
   - Now opens with the queue: three steps (`ui/queue.js` `queueSteps`) showing to answer, to review and working, each with its kinds. A step jumps to its section (`data-jump`) and shows ✓ when empty. "▶ Clear the queue · n items" leads into `#/focus`; with nothing left it says "All clear".
   - Under the steps, only what is out of them: seen, asleep, closed, ended (`orchSummary(box, { counts: false })`).

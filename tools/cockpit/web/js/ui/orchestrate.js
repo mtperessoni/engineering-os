@@ -27,14 +27,14 @@ export function lightPill(light) {
 
 /** A row's state as a mark of fixed width (plan 026 slice 1): its icon, its word for screen readers and on hover. The
  *  word itself leads the row's facts, so rows of different states keep their titles aligned. */
-function stateMark(light) {
+export function stateMark(light) {
   const [c, i, label, help] = words(light);
   return html`<span class="ostate ${c === light ? c : `${c} ${light}`}" role="img" aria-label="${label}" title="${help}"><span aria-hidden="true">${i}</span></span>`;
 }
 
 /** The facts under a row, in a clipped list (plan 026 slice 1): a separator sits before each fact and the one that
  *  starts a line falls outside the clip, so no line opens with "·". `facts`: markup or text, empty ones dropped. */
-function factList(light, facts) {
+export function factList(light, facts) {
   const [c, , label] = words(light);
   const kept = facts.filter(Boolean);
   return html`<div class="oline-meta"><div class="oline-facts"><span class="ostate-word ${c}">${label}</span>${kept.map((x) => html`<span>${x}</span>`)}</div></div>`;
@@ -85,6 +85,26 @@ function primaryAction(row) {
 
 /** A line answered in place: a question or decision of a session open in VS Code (shared/reply.mjs continueMode). */
 const inPlace = (row) => ANSWER.has(row.light) && row.light !== 'waiting' && continueMode(row.session).mode === 'vscode';
+
+/** What an item of the focus mode asks, whole (plan 026 slice 3): the gate's question for a decision from its run, else
+ *  the session's own words, else its result. */
+export function itemSays(row) {
+  const x = row.session;
+  if (row.light === 'decision' && x.ask?.kind !== 'decision') { const g = gateAsk(x); if (g) return g; }
+  if (REVIEW.has(row.light)) return x.ask?.summary || sessionSays(x);
+  return (sessionAsks(x, 1000) || sessionSays(x)).replace(/^Asks you: /, ''); // the card's state word already says it asks
+}
+
+/** How the focus mode answers an item (plan 026 slice 3): the reply itself where it is answered in place (its button
+ *  opens VS Code), a prompt's button (it opens its tab), else the row's primary action and Open in VS Code. */
+export function answerPanel(row) {
+  if (inPlace(row)) {
+    remember(row.session, { decisions: decisionsOf(row.session, S.snap.runs) });
+    return replyBody(row.session);
+  }
+  if (row.light === 'waiting') return primaryAction(row);
+  return html`<div class="fanswer-more">${primaryAction(row)}${openBtn(row.session)}</div>`;
+}
 
 /** The reply under a line, when open: the sheet's picks, the box, Copy and open in VS Code (ui/reply.js). */
 function inPlaceReply(row) {
