@@ -57,6 +57,14 @@ A walk-through on 2026-11-08 with a hidden server on port 4319 and headless scre
   - Tests: `web/js/views/now.test.mjs` (5).
   - Headless probe (`probe.mjs` in the session scratchpad) at 1440 and 390, light and dark: one title x per width, the buttons in place before and after "Answer" opens, 0 orphan separators, an 8 px gap under each heading, no horizontal scroll, no console error.
   - Sent to a1 (their files): the bare-number quick answers (`reply.js`, `shared/reply.mjs`), the alert list's orphan "·" (`ui/work.js`), and `reply.css`'s `.oline-reply` rule, now overridden in `queue.css`.
+- 2026-11-08: slice 2 done.
+  - Now opens with the queue: three steps (`ui/queue.js` `queueSteps`) showing to answer, to review and working, each with its kinds. A step jumps to its section (`data-jump`) and shows ✓ when empty. "▶ Clear the queue · n items" leads into `#/focus`; with nothing left it says "All clear".
+  - Under the steps, only what is out of them: seen, asleep, closed, ended (`orchSummary(box, { counts: false })`).
+  - To review folds to one line per turn with its result, without the "Finished…" prefix; its actions sit side by side.
+  - The right column is "Needs a look" plus one line for the topics on standby. The day's KPIs and the token count left Now; they are in Insights.
+  - D3: the Inbox/By topic switch and `S.nowBy` are gone. `#/compact` is the queue too. `topicBoard` no longer has a caller; a1 owns it and was told.
+  - Tests: `now.test.mjs` 8; render.test's two Now tests follow D3.
+  - Suite: 340, 339 pass, 0 fail, 1 skipped. Probe at 1440 and 390, light and dark: aligned, stable, 0 orphans, no scroll, no console error.
 - 2026-11-08: research on the kit, by a subagent from the npm 3.14.0 tarball and the docs:
   - Web Awesome 3.14.0 (2026-09-24), MIT, releasing every 1 to 4 weeks. Dialog, dropdown, tooltip, tabs, badge, tag, button, card, details, progress bar, relative time and callout are free. Shoelace is sunset (2.20.1, 2025-03-11).
   - Self-hosted from `dist-cdn/`, with no build, no eval and no inline script. 8 components are 72 files, about 353 KB raw and 96 KB gzipped.

@@ -118,7 +118,6 @@ const ACTIONS = {
   replySend: (t) => { replyAction(t); },
   replyStop: (t) => { replyAction(t); },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
-  nowby: (t) => { S.nowBy = t.dataset.nowby; store.set('cockpit.nowBy', S.nowBy); return true; },
   // Re-read before writing: another tab (the compact panel) may have changed the same set since this one loaded it.
   pin: (t) => { S.pins = readSet('cockpit.pins'); toggle(S.pins, t.dataset.pin); saveSet('cockpit.pins', S.pins); return true; },
   seenMark: (t) => {
@@ -164,6 +163,8 @@ const ACTIONS = {
   toggle: (t) => { S[t.dataset.toggle] = !S[t.dataset.toggle]; return true; },
   copy: (t) => { navigator.clipboard?.writeText(t.dataset.copy).then(() => { t.textContent = 'Copied'; }, () => { t.textContent = t.dataset.copy; }); },
   file: (t, e) => { e.preventDefault(); openFile(t.dataset.runid, t.dataset.file); },
+  // Plan 026: a queue step scrolls to its section, without a route change.
+  jump: (t) => { document.getElementById(t.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
 };
 function toggle(set, key) { if (set.has(key)) set.delete(key); else set.add(key); }
 const ACTION_SELECTOR = Object.keys(ACTIONS).map((k) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`).join(',');
