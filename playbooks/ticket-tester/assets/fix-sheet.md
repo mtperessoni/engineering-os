@@ -20,7 +20,7 @@ Fixes (one block per finding, in the order they are fixed)
   - Regression test: {the run's spec | the failing test | a new unit test} promoted to {path}; red at the anchor: {E-AC-{n} | runs at step 27}.
   - Files: {paths}. Callers and risks: {caller, flow, covered by {row | test} | probable: read only | none outside the flow}. Minutes: {n}.
 
-Regression guard (step 30): at the fix HEAD, build, lint, typecheck and the full suite with the baseline's command; every row re-proved or carried; flag-off for the gated rows a fix touches; layout for the screens it changes; the verdict recomputed. At most two fix rounds, then the final sheet with what is open.
+Regression guard (step 30): at the fix HEAD, build, lint, typecheck and, in each repository the fix changed, the full suite with the baseline's command; every row re-proved or carried; flag-off for the gated rows a fix touches; layout for the screens it changes; the verdict recomputed. At most two fix rounds, then the final sheet with what is open.
 
 Done when:
 1. {each fixed row confirmed N/N at the fix HEAD, by its regression test}.
