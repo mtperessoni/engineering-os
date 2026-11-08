@@ -93,6 +93,35 @@ test('keeps the newest snapshots and never deletes a folder it did not make', T,
   assert.deepEqual(left, ['20200101T000000Z', '20261110T183000Z', '20261111T183000Z', 'notes']);
 });
 
+test('links a file unchanged since the newest snapshot instead of copying it, and copies a changed one (plan 022)', T, () => {
+  const vault = fixtureVault(); const dest = tmp();
+  const r1 = snapshot({ vault, dest, now: NOW });
+  write(path.join(vault, 'promotion-queue.md'), 'queue, changed\n');
+  const r2 = snapshot({ vault, dest, now: NOW + 24 * H });
+  const ino = (stamp, rel) => fs.statSync(path.join(dest, stamp, ...rel.split('/'))).ino;
+  const same = 'projects/a/tickets/ABC-1/runs/r1/ledger.jsonl';
+  assert.equal(ino(r1.stamp, same), ino(r2.stamp, same));
+  assert.notEqual(ino(r1.stamp, 'promotion-queue.md'), ino(r2.stamp, 'promotion-queue.md'));
+  assert.equal(fs.readFileSync(path.join(dest, r2.stamp, 'promotion-queue.md'), 'utf8'), 'queue, changed\n');
+  assert.equal(r1.linked, 0);
+  assert.equal(r2.linked, r2.files - 1);
+  assert.equal(fs.readFileSync(path.join(dest, r1.stamp, 'promotion-queue.md'), 'utf8'), 'queue\n');
+  // Rotating the older snapshot away leaves the newer one whole.
+  snapshot({ vault, dest, now: NOW + 48 * H, keep: 1 });
+  assert.equal(fs.readFileSync(path.join(dest, '20261109T183000Z', ...same.split('/')), 'utf8'), '{"kind":"step"}\n');
+});
+
+test('copies instead of linking when the previous copy no longer matches its manifest, even at the same size', T, () => {
+  const vault = fixtureVault(); const dest = tmp();
+  const r1 = snapshot({ vault, dest, now: NOW });
+  const old = path.join(dest, r1.stamp, 'promotion-queue.md');
+  fs.writeFileSync(old, 'QUEUE\n'); // same size, other bytes: a damaged copy must not be linked again
+  const r2 = snapshot({ vault, dest, now: NOW + 24 * H });
+  const fresh = path.join(dest, r2.stamp, 'promotion-queue.md');
+  assert.notEqual(fs.statSync(old).ino, fs.statSync(fresh).ino);
+  assert.equal(fs.readFileSync(fresh, 'utf8'), 'queue\n');
+});
+
 test('status reports the newest snapshot, or none', T, () => {
   const dest = tmp();
   assert.equal(status({ dest }).latest, null);

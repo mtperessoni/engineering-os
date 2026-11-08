@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell and Node; works offline; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.1.0"
+  eos-version: "0.2.0"
   eos-maturity: "draft"
   eos-origin: "Data-management check of the cockpit, 2026-11-07: 2.6 GB of transcripts in one month, all older than 14 days already digested, cleanupPeriodDays at 180, 58 eval folders left in ~/.claude/projects, and Vault ticket data with no remote and no backup."
   eos-owner: "owner"
@@ -34,6 +34,8 @@ These are never on the sheet as something to delete, whatever their age or size:
 - Harness memory and settings: `~/.claude/projects/*/memory/`, `~/.claude/settings*.json`, `~/.claude/skills/`, `~/.claude/CLAUDE.md`.
 - Anything belonging to a live session: a transcript whose session is in `~/.claude/sessions/<pid>.json` with a live PID.
 
+Compressing in place (C7) is not a deletion: every reader gets the same bytes, so the record of work and the backups may be compressed. They are still never deleted or moved.
+
 ## Candidates and the proof each needs
 
 | # | Candidate | Safe only when | What the owner loses |
@@ -44,6 +46,7 @@ These are never on the sheet as something to delete, whatever their age or size:
 | C4 | Leftover eval and scratch folders in `%TEMP%` (`ai-kit-eval-*`, old session scratchpads under `%TEMP%/claude/`) | older than 7 days, and no live process uses them | nothing |
 | C5 | The harness's own retention, `cleanupPeriodDays` in `~/.claude/settings.json` | proposed as a setting change, never a deletion: the value is at least the retention above | as C1, from then on, automatically |
 | C6 | Vault leftovers that serve no record: eval workspaces and snapshots under `metrics/evals/<suite>/<folder>/`, and `*.tmp` files left by a dead process | older than 30 days (a `.tmp`: older than 1 day and its writer's PID not alive), **and** cited by nothing: a search of Core (`changes/`, `docs/`, `playbooks/`) and of the Vault for the folder's path or name finds no hit | the raw eval output; the plan's own write-up keeps the result |
+| C7 | Cold files compressed in place (Windows LZX, plan 022): transcripts and file history, closed run folders, `metrics/evals/`, backup snapshots; `node "$EOS_CORE/tools/housekeeping/compress.mjs"` chooses them | older than 7 days and at least 64 KB; a run folder only when closed, never its `state.yaml` or `ledger.jsonl`; the tool proves each file's sha256 unchanged | nothing: same bytes for every reader, `/resume` included; `compact /u <file>` undoes it |
 
 A C6 folder that some file cites is not a deletion: it goes under **Other** with the citing files, and the owner decides. C6 items are listed one folder per line, apart from the other items, under the heading **Inside the Vault**.
 
@@ -51,7 +54,7 @@ A digest missing for an old transcript is never a deletion: the sheet proposes `
 
 ## Steps
 
-1. **Map (read-only).** Resolve the Vault. For each candidate class, list the exact files or folders that meet its conditions, with count, total size and oldest date. For C1 to C3, compute the digest check against `<Vault>/local/run-log-cursor.json` (key: the absolute path, lower-cased on Windows; digested when the mark is at least the file's mtime) and the live check against `~/.claude/sessions/*.json`. Save the list in the session scratchpad as `housekeeping-map.json`; it is what step 4 deletes from. Long scans write to a file (R-OPS-02); a scan of `%TEMP%` is bounded by depth and stopped by PID if it runs long (R-OPS-01).
+1. **Map (read-only).** Resolve the Vault. For each candidate class, list the exact files or folders that meet its conditions, with count, total size and oldest date. For C1 to C3, compute the digest check against `<Vault>/local/run-log-cursor.json` (key: the absolute path, lower-cased on Windows; digested when the mark is at least the file's mtime) and the live check against `~/.claude/sessions/*.json`. Save the list in the session scratchpad as `housekeeping-map.json`; it is what step 4 deletes from. For C7, run `node "$EOS_CORE/tools/housekeeping/compress.mjs" scan --out <scratchpad>/compress-map.json`; its per-class sizes go on the sheet with the expected gain (about 7× for transcripts, 16× for test output). Long scans write to a file (R-OPS-02); a scan of `%TEMP%` is bounded by depth and stopped by PID if it runs long (R-OPS-01).
 2. **Backup and Vault health.** Make a snapshot with `node "$EOS_CORE/tools/vault/backup.mjs" run`: this run is the only thing that backs up the Vault (no hook or schedule does, by the owner's choice). Then report: the snapshot made (files, size, destination) and how many are kept, whether the destination is on the Vault's own disk, the size of the Vault and of `projects/`, and the last lines of `local/run-log-errors.log`. This is information for the owner, not a cleanup item. A failed snapshot stops the run before step 4.
 3. **Sheet.** Show the owner one numbered sheet in chat:
    - one item per candidate class that has anything: what, count, size, oldest, the proof (age, digested, not live) and what is lost;
@@ -59,7 +62,7 @@ A digest missing for an old transcript is never a deletion: the sheet proposes `
    - **Inside the Vault** (C6), one folder per line;
    - **Other**, then **Protected (not touched)** with the Vault's size and health.
    - "Answer per item: yes, no, or a different retention (e.g. `1 yes, 2 no, 5 = 21 days`)." Deletion is permanent; the sheet says so.
-4. **Clean.** Only the items answered yes ([R-SCOPE-01]). Delete from the saved map, never from a fresh glob. Right before each deletion, check the entry again: still meets its age, still digested, still not live, still cited by nothing, and its path is under the candidate's root and, inside the Vault, matched by C6 and not by the protected list. Skip and report any entry that fails. A setting change edits only `cleanupPeriodDays`.
+4. **Clean.** Only the items answered yes ([R-SCOPE-01]). Delete from the saved map, never from a fresh glob. Right before each deletion, check the entry again: still meets its age, still digested, still not live, still cited by nothing, and its path is under the candidate's root and, inside the Vault, matched by C6 and not by the protected list. Skip and report any entry that fails. A setting change edits only `cleanupPeriodDays`. C7 runs after the deletions: `node "$EOS_CORE/tools/housekeeping/compress.mjs" apply --map <scratchpad>/compress-map.json` (it skips files deleted or changed since the scan, and stops if a file's bytes change).
 5. **Report.** Per item: deleted count, freed size, skipped entries with the reason. Then the end-of-run duties ([R-LEARN-01]) with subject `housekeeping`.
 
 ## Never
