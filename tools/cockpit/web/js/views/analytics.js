@@ -44,7 +44,15 @@ export function trend(cur, prev, days) {
 }
 
 /** The link to an analytics tab, of every project or of one (CKP-ANA-12). */
-export const anaHref = (tab = '', project = '') => `#/analytics${tab ? `/${tab}` : project ? '/overview' : ''}${project ? `/${encodeURIComponent(project)}` : ''}`;
+export const anaHref = (tab = '', project = '') => `#/insights${tab ? `/${tab}` : project ? '/overview' : ''}${project ? `/${encodeURIComponent(project)}` : ''}`;
+
+/** The tabs of Insights (plan 023 slice 7, D6): Analytics' views and Tokens, one screen. A tab keeps the project, except
+ *  Engineering OS and Tokens, which have none. */
+export function insightsTabs(tab, project = '') {
+  const tabs = [['', 'Overview'], ['projects', 'Projects'], ['sessions', 'Sessions'], ['tasks', 'Tasks'], ['eos', 'Engineering OS'], ['tokens', 'Tokens']];
+  return html`<nav class="ana-tabs" aria-label="Insights views">${tabs.map(([k, l]) => html`<a href="${anaHref(k, k === 'eos' || k === 'tokens' ? '' : project)}" class="${
+    tab === k ? 'on' : ''}" ${tab === k ? html`aria-current="page"` : ''}>${l}</a>`)}</nav>`;
+}
 
 /** "▲ 12 %": a small change against the previous period, the earlier value in the tooltip; empty without one. */
 export function delta(cur, prev, fmt = String) {
@@ -92,7 +100,6 @@ export async function viewAnalytics(tab = '', project = '') {
   const scoped = tab === 'eos' ? '' : project;
   const a = await analytics(days, scoped);
   const c = a.kpis.current, p = a.kpis.previous;
-  const tabs = [['', 'Overview'], ['projects', 'Projects'], ['sessions', 'Sessions'], ['tasks', 'Tasks'], ['eos', 'Engineering OS']];
   const from = Date.parse(a.from);
   const inRange = [...new Set(S.snap.sessions.filter((x) => !x.eval && Date.parse(x.started ?? '') >= from).map((x) => x.project))];
   const picks = [...new Set([...inRange, ...(project ? [project] : [])])].sort((x, y) => projName(x).localeCompare(projName(y)));
@@ -105,11 +112,10 @@ export async function viewAnalytics(tab = '', project = '') {
     cov.no_split && `${cov.no_split} without a token split (their transcript is gone and the digest predates G1: in "recorded" only)`,
       cov.adhoc && `${cov.adhoc} ad hoc (no task: in sessions, not in tasks)`].filter(Boolean);
   const head = html`
-    ${project ? html`<div class="crumbs">${link(anaHref(tab === 'eos' ? '' : tab), 'Analytics')} / ${link(href.project(project), 'project page')}</div>` : ''}
-    <div class="page-head"><div><h1>Analytics${project ? html` · ${projName(project)}` : ''}</h1><div class="sub">How much the work costs in tokens and time, how efficient it was, and why. Medians, because a few sessions weigh as much as all the others. Every reason shows the number behind it.${
+    ${project ? html`<div class="crumbs">${link(anaHref(tab === 'eos' ? '' : tab), 'Insights')} / ${link(href.project(project), 'project page')}</div>` : ''}
+    <div class="page-head"><div><h1>Insights${project ? html` · ${projName(project)}` : ''}</h1><div class="sub">How much the work costs in tokens and time, how efficient it was, and why. Medians, because a few sessions weigh as much as all the others. Every reason shows the number behind it.${
       project ? ' Everything here is of this project only: its medians and outliers compare it with itself.' : ''}</div></div><div class="actions filters">${range}</div></div>
-    <nav class="ana-tabs" aria-label="Analytics views">${tabs.map(([k, l]) => html`<a href="${anaHref(k, k === 'eos' ? '' : project)}" class="${tab === k ? 'on'
-      : ''}" ${tab === k ? html`aria-current="page"` : ''}>${l}</a>`)}</nav>
+    ${insightsTabs(tab, project)}
     ${picker}
     ${notes.length ? html`<div class="notice">Of ${plural(cov.sessions, 'session')} in this range: ${notes.join('; ')}.</div>` : ''}`;
   if (tab === 'projects') return html`${head}${anaProjects(a, days)}`;

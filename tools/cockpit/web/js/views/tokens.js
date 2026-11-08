@@ -7,6 +7,7 @@ import { projName, sesName, subjectTitle } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { card, empty, href, kpi, link } from '../ui/parts.js';
+import { insightsTabs } from './analytics.js';
 
 export function viewTokens() {
   const s = S.snap;
@@ -34,6 +35,7 @@ export function viewTokens() {
   const chip = (n, l) => html`<button class="chip${S.range === n ? ' on' : ''}" data-range="${n}">${l}</button>`;
   return html`
     <div class="page-head"><div><h1>Tokens</h1><div class="sub">Real numbers from the API's usage on every message, counted once per message. New work (input, output, context written to cache) is shown apart from the context re-read from cache on each turn.</div></div><div class="actions filters">${chip(1, 'Today')}${chip(7, '7 days')}${chip(14, '14 days')}</div></div>
+    ${insightsTabs('tokens')}
     <div class="grid g-kpi">${kpi('New work', tok(fresh), `${tok(out)} of it written by the model`)}${kpi('Context re-read', tok(reads), `${pct(reads,
       fresh + reads)} % of all tokens`)}${kpi('By subagents', `${pct(agentsT, total)} %`, `${tok(agentsT)} of ${tok(total)} recorded`)}${
         kpi('New work per active hour', tok(active ? (fresh * 60) / active : 0), `${dur(active)} of agent time`)}</div>

@@ -53,6 +53,12 @@ export function alertRows(list) {
 }
 
 /** The "Recent only" switch (owner request, 2026-11-08), on Now and the boards: on by default, kept per browser. */
+/** The two views of Work (plan 023 slice 7, D6): the board, and its tasks grouped as Topics. */
+export function workTabs(current) {
+  const tab = (k, h, l) => html`<a href="${h}" class="${current === k ? 'on' : ''}" ${current === k ? html`aria-current="page"` : ''}>${l}</a>`;
+  return html`<nav class="ana-tabs" aria-label="Work views">${tab('board', '#/work', 'Board')}${tab('topics', '#/work/topics', 'Topics')}</nav>`;
+}
+
 export function recentChip() {
   const h = limitsOf(S.snap).recentHours;
   const tip = S.recent ? `Showing work active in the last ${h} h; topics you resolved are hidden. Click for everything.`

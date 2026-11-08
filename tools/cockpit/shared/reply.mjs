@@ -53,7 +53,9 @@ export function sheetChoices(ask) {
 /** The decisions to pick from (plan 023 slice 6): a linked run's structured ask at its waiting gate first (run
  *  contract §4), else the session's numbered prose. runs: the snapshot's runs. */
 export function decisionsOf(s, runs = []) {
-  const run = (s?.runs ?? []).map((l) => runs.find((r) => r?.id === l?.run && r.waiting?.ask?.items?.length)).find(Boolean);
+  // Review 1 of slice 6: a confirmed link only (a probable one is a guess by subject and time), the newest gate first.
+  const run = (s?.runs ?? []).filter((l) => l?.link === 'confirmed').map((l) => runs.find((r) => r?.id === l.run && r.waiting?.ask?.items?.length))
+    .filter(Boolean).sort((a, b) => (Date.parse(b.waiting.since ?? '') || 0) - (Date.parse(a.waiting.since ?? '') || 0))[0];
   if (!run) return sheetChoices(s?.ask);
   return run.waiting.ask.items.map((i) => ({ n: String(i.n), title: i.title, choices: i.choices.map((c) => ({ letter: c.letter, text: c.text })),
     ...(i.recommended ? { recommended: i.recommended } : {}) }));

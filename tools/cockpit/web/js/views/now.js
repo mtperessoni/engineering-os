@@ -58,7 +58,7 @@ function lookCard(s, top) {
   const k = s.kpis;
   const minor = s.alerts.length - top.length;
   const standby = topicBuckets().standby.length;
-  return html`${standby ? html`<a class="card topics-hint" href="#/topics"><b>${plural(standby, 'topic')}</b> on standby: quiet for a while, worth a look or a resolve →</a>` : ''}
+  return html`${standby ? html`<a class="card topics-hint" href="#/work/topics"><b>${plural(standby, 'topic')}</b> on standby: quiet for a while, worth a look or a resolve →</a>` : ''}
     <div class="section-title" id="look"><h2>Needs a look</h2><span class="hint">serious, on open work or new since ${clock(lastSeenAt())}</span>
       <div class="right">${top.length ? html`<button class="btn ghost" data-seen title="Alerts raised before now leave this list">Mark as seen</button>` : ''}${minor
     ? html`<a class="chip" href="#/alerts">${minor} more in Alerts</a>` : ''}</div></div>

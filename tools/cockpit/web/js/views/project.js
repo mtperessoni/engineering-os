@@ -1,5 +1,5 @@
 // A project: where its work stands (a summary of its analytics, linking to them) and its board. The charts are on
-// its Analytics page (#/analytics/overview/<project>).
+// its Analytics page (#/insights/overview/<project>).
 import { dur, plural, tok } from '../../../shared/format.mjs';
 import { analytics } from '../api.js';
 import { anaHref, trend } from './analytics.js';

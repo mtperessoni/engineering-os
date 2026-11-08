@@ -8,7 +8,7 @@ import { html } from './html.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { href } from './ui/parts.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
-import { route } from './routes.js';
+import { redirectOf, route } from './routes.js';
 import { rail } from './views/rail.js';
 
 const $ = (s) => document.querySelector(s);
@@ -50,6 +50,9 @@ async function render() {
   document.body.classList.toggle('calm', !S.details);
   document.body.classList.toggle('compact', (location.hash || '').startsWith('#/compact'));
   $('#details').setAttribute('aria-pressed', String(S.details));
+  // Plan 023 slice 7: an old route's address becomes the new one, without a history entry.
+  const moved = redirectOf(location.hash);
+  if (moved) history.replaceState(null, '', moved);
   const side = rail(location.hash || '#/');
   $('#rail').innerHTML = side.nav;
   $('#q-list').innerHTML = html`${side.options}`;

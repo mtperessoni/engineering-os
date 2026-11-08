@@ -79,7 +79,7 @@ digest subject == run subject AND digest [started, ended] overlaps ledger ts ---
 
 ## 6. Screens
 
-One page: a left rail (Now, Work board, Alerts, Tokens, then the projects with their open sessions) and a top bar (search by ticket, plan title or session name; the **Details** switch of CKP-PRIN-06; the live indicator; light and dark). Every screen updates live (CKP-NFR-02) and keeps the "Show …" buttons the owner opened across updates.
+One page: a left rail (Now, Work, Alerts, Insights, Crons, then the projects with their open sessions; plan 023 D6: Topics is a view of Work at `#/work/topics`, Tokens a tab of Insights at `#/insights/tokens`, Analytics is Insights at `#/insights`, and the old addresses `#/topics`, `#/tokens` and `#/analytics…` redirect) and a top bar (search by ticket, plan title or session name; the **Details** switch of CKP-PRIN-06; the live indicator; light and dark). Every screen updates live (CKP-NFR-02) and keeps the "Show …" buttons the owner opened across updates.
 
 Words the screens use: a **subject** is the unit of work (a ticket, a plan, a pull request, branch work or ad hoc work, by the run log's subject naming); a **run** is one playbook run of a subject; a **session** is one Claude Code session.
 
@@ -90,6 +90,7 @@ The answer to "what is happening and where do I look next".
 | ID | Requirement |
 |---|---|
 | CKP-NOW-01 | A summary line: sessions working, items waiting for the owner, serious alerts, new tokens today. Each part jumps to its section. |
+| CKP-NOW-06 | The inbox (plan 023, the default view; "By topic" one click away): **To answer** (a prompt in its tab, a question, a decision, a run at a gate no open session carries), **To review** (a finished turn, a result to check; "Mark all as seen"), **Working**, from `shared/inbox.mjs`, the same counts as the rail's badge, the header and the tab title. Every open session sits in one section; those marked seen and those asleep fold apart, with Unmark. Each line has one primary action: Answer (the reply opens under the line for a session open in VS Code: one button per lettered choice of its sheet, the run's structured `ask` first, the box, Copy and open in VS Code; the owner presses Enter in the tab), Answer in its tab (a prompt), Open the sheet (a gate). It replaced the layout by state of CKP-NOW-02 to 04. |
 | CKP-NOW-02 | **Working now**: one tile per busy session with its name, the subject (kind and title) and project, a sentence of what it does now ("Working: running a command for 40 s", from the open tool call; "thinking" when none), a context ring (peak context against the model window), a sparkline of new-work tokens per 5 minutes over the last hour, active time, new tokens, and its running subagents as chips. |
 | CKP-NOW-03 | **Waiting for you**, longest wait first: runs at a sheet ("answer needed": the gate, the sheet once plan 012 records it, the first open question) and live sessions idle after their turn ("reply needed"). Six shown, the rest behind a button; sessions idle for more than 12 h are "asleep" and behind their own button. |
 | CKP-NOW-04 | **Finished since you last looked**, with the outcome note, time of work, new tokens and commits, and **Mark as seen** (the last look is kept per browser). Ad hoc work shows only with Details. |
@@ -102,6 +103,7 @@ The answer to "what is happening and where do I look next".
 | CKP-WRK-01 | One card per subject: kind (Ticket, Core plan: work on a `changes/NNN` plan of Core, Pull request, Branch work, Ad hoc; each explained on hover), playbook, project, title (a plan's title from `changes/`; a ticket's from its intake `Summary:`, else a session title naming its key, else its oldest session's), one sentence of where it stands, the phase mini-stepper of its latest run, open sessions, last activity, new tokens, sessions, commits, alerts. |
 | CKP-WRK-02 | **Group by** Status (columns Working, Needs you, Active today, Quiet this week, and Older on request), Project, Kind, Playbook, or Plan / feature (a Core plan is its own group; a ticket groups under its tracker parent, its feature or epic, when a transcript holds it, else per project). The choice is kept per browser. |
 | CKP-WRK-03 | Filters: project, text, ad hoc work (off by default), older than a week (off by default). |
+| CKP-WRK-04 | Two views under Work (plan 023 D6): the **Board** (`#/work`) and **Topics** (`#/work/topics`: active now, on standby, resolved). The rail's Work item carries the standby count. |
 
 ### 6.3 Project
 
@@ -117,7 +119,7 @@ The answer to "what is happening and where do I look next".
 |---|---|
 | CKP-TKT-01 | A header: kind, the key and the ticket's title, then work sessions, agent time, commits and the feature. Below it a **status card** in one sentence, from the sessions that worked on it and its run: "⏸ Waiting for your answer: <sheet> [Open the sheet]", "● Working now: <session>", "⏸ <session> waits for your reply: <what it asks>", or "Nobody is working on it now · nothing waits for you" with the last outcome. One tab per run; each run also has its own address (`#/r/<run id>`). |
 | CKP-TKT-02 | The run card: a **phase stepper** (done, current, upcoming; amber when it waits for the owner, red when blocked; the gates of each phase with their result), the progress line, spent time against the estimate and the stop point, and facts: steps done, gates passed, confirmed and probable facts, refuted ideas, commits/pushes/PRs, review rounds. |
-| CKP-TKT-03 | **What it waits for**: the gate, the sheet, the waiting time and the open questions of `handoff.open`; without a waiting run, **what each idle session expects** (CKP-SES-02). |
+| CKP-TKT-03 | **What it waits for**, right under the status card (plan 023 slice 7: the banner and the choices together): the gate's `ask` question and its decisions with their lettered choices (★ the recommended one) when the run wrote one, else the sheet's numbered items; the gate, the sheet, the waiting time and the open questions of `handoff.open`; without a waiting run, **what each idle session expects** (CKP-SES-02). One progress view by default, the task's stage: the run card's phase stepper, facts and Stages over time (CKP-TKT-02, 04) and the Progress card show with Details. |
 | CKP-TKT-04 | **Stages over time** in the run card: one bar per phase from its first to its last ledger event, coloured done, running, waiting for you or failed/blocked; a phase still open shows the time since its last event as a fixed tail labelled with its length, so minutes of work are not slivers next to hours of waiting; hover lists the steps and gates of that phase. (It replaced the marks-on-a-time-axis timeline, which said little: owner review of 2026-11-07.) |
 | CKP-TKT-05 | **What has been done**, for every subject with or without a playbook run: one entry per session that worked on it, newest first, paged by 10: the date, the session's title as the headline, its duration and outcome (✓, ✕ when it ended on a red check, or live), and what it did in plain words: skills as achievements ("workspace prepared, tests written, PR opened"), "N commits pushed", failed skills and subagents, "Tests passing (or failing) at the end (x of y runs green)", or "Short session: no tests, commits or PR recorded". Behind two buttons: the sessions that only mentioned the ticket (CKP-COR-06) with their reason, and the technical details of each session (the chips: skills, subagents, checks, commits, push, PR, interruptions, denied permissions, compactions). Then the outcome notes. |
 | CKP-TKT-06 | Evidence behind a button and paged, with its counts by label in the card head; IDs and artifact paths only with Details. |
@@ -136,6 +138,8 @@ The answer to "what is happening and where do I look next".
 
 ### 6.6 Tokens
 
+A tab of Insights (`#/insights/tokens`; plan 023 D6).
+
 | ID | Requirement |
 |---|---|
 | CKP-TOK-01 | Today, 7 or 14 days: new work (and the part the model wrote), context re-read with its share of all tokens, share by subagents, new work per active hour. |
@@ -150,7 +154,7 @@ All alerts of §7, filtered by Critical and high (default), Medium, Minor or All
 
 ### 6.8 Analytics
 
-Answers three questions over 1, 7, 14 or 30 calendar days against the period before: how much the work costs in tokens and time, how efficient it was, and why a session or a task cost what it did. Computed by `tools/cockpit/analytics.mjs` from the snapshot (`GET /api/analytics?days=N`, 1 to 90); its thresholds are the `ANALYTICS` constants there. Slices 6 to 8 of the plan.
+The Insights screen (`#/insights[/projects|/sessions|/tasks|/eos|/overview/<project>]`, plan 023 D6), with Tokens (§6.6) as its last tab. Answers three questions over 1, 7, 14 or 30 calendar days against the period before: how much the work costs in tokens and time, how efficient it was, and why a session or a task cost what it did. Computed by `tools/cockpit/analytics.mjs` from the snapshot (`GET /api/analytics?days=N`, 1 to 90); its thresholds are the `ANALYTICS` constants there. Slices 6 to 8 of the plan.
 
 | ID | Requirement |
 |---|---|
