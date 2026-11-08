@@ -328,3 +328,20 @@ test('plan 023 slice 7: the ticket shows what it waits for right under its statu
   const s = check('session', await route(`#/s/${f.liveId}`));
   if (/open-vsc/.test(s)) assert.match(s, /class="btn primary open-vsc"/, 'Open in VS Code is the session\'s primary action');
 });
+
+test('review 1 of slice 7: a blocked run or one waiting for review says so without Details', T, async () => {
+  const r = snap.runs.find((x) => x.waiting);
+  const was = r.status;
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null });
+  try {
+    for (const [status, word] of [['blocked', /blocked/], ['waiting-review', /waiting for review/]]) {
+      r.status = status; S.runs.clear(); // the run detail is cached until a new snapshot (api.js detail)
+      const t = check(`ticket ${status}`, await route(`#/r/${encodeURIComponent(r.id)}`));
+      const wait = t.slice(t.indexOf('<h2>What it waits for from you</h2>'), t.indexOf('<h2>What happened</h2>'));
+      assert.match(wait, word, `${status}: said where the owner looks`);
+      assert.match(t, /class="stepper"/, `${status}: the stepper shows its caption`);
+    }
+    r.status = 'waiting-human'; S.runs.clear();
+    assert.doesNotMatch(check('ticket waiting', await route(`#/r/${encodeURIComponent(r.id)}`)), /class="stepper"/, 'a plain gate keeps one progress view');
+  } finally { r.status = was; S.runs.clear(); }
+});
