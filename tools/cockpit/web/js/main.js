@@ -121,7 +121,13 @@ const ACTIONS = {
     S.seenMarks = readSet('cockpit.seenMarks'); toggle(S.seenMarks, t.dataset.seenMark); saveSet('cockpit.seenMarks', S.seenMarks); return true;
   },
   // Recent only and resolved topics (owner request, 2026-11-08): a resolve mark is the time it was set (topics.mjs).
-  recent: () => { S.recent = !S.recent; store.set('cockpit.recent', S.recent ? '1' : '0'); S.page = {}; return true; },
+  // History (tasks quiet for horizonDays) and Recent only exclude each other: turning one on turns the other off.
+  recent: () => { S.recent = !S.recent; store.set('cockpit.recent', S.recent ? '1' : '0'); if (S.recent) S.older = false; S.page = {}; return true; },
+  history: () => {
+    S.older = !S.older;
+    if (S.older && S.recent) { S.recent = false; store.set('cockpit.recent', '0'); }
+    S.page = {}; return true;
+  },
   resolve: (t) => {
     S.resolved = readMarks('cockpit.resolved');
     // A button shows Reopen only while its mark holds; an outdated mark is replaced by a fresh one.

@@ -71,8 +71,8 @@ export function boardControls(withProject = true) {
     <input id="f-q" placeholder="Filter by name" value="${S.q}" aria-label="Filter">
     ${recentChip()}
     <button class="chip${S.adhoc ? ' on' : ''}" data-toggle="adhoc">${S.adhoc ? '✓ ' : ''}Ad hoc work</button>
-    <button class="chip${S.older ? ' on' : ''}" data-toggle="older" title="Tasks quiet for ${S.snap.limits?.horizonDays ?? 14} days or more">${S.older ? '✓ '
-      : ''}History</button></div>`;
+    <button class="chip${S.older ? ' on' : ''}" data-history title="Tasks quiet for ${S.snap.limits?.horizonDays ?? 14} days or more${
+      S.recent && !S.older ? '; turns Recent only off to show them' : ''}">${S.older ? '✓ ' : ''}History</button></div>`;
 }
 
 export function board(rows) {
