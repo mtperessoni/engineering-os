@@ -4,6 +4,7 @@
 //                 already open tab drops the text, so the page copies it first: ui/reply.js openLive)
 //   quickAnswers  one-click answers to a numbered decision sheet, then "go ahead"
 //   sheetChoices  a sheet's lettered choices, and sheetAnswer the picks as "1A 2B" (plan 023 slice 5)
+//   decisionsOf   the choices to show: a linked run's structured ask first, else sheetChoices (slice 6)
 // A live session is never resumed by the server: a second process on the same session writes a second history that
 // its VS Code tab never shows (plan 017 D6).
 
@@ -41,10 +42,21 @@ export function sheetChoices(ask) {
     seen.add(m[1]);
     const parts = m[2].split(/(?:^|\s)([A-Z])\)\s*/);
     const choices = [];
-    for (let i = 1; i + 1 < parts.length; i += 2) choices.push({ letter: parts[i], text: parts[i + 1].trim().replace(/[,;]$/, '').trim() });
+    for (let i = 1; i + 1 < parts.length; i += 2) {
+      if (!choices.some((c) => c.letter === parts[i])) choices.push({ letter: parts[i], text: parts[i + 1].trim().replace(/[,;]$/, '').trim() });
+    }
     if (choices.length) out.push({ n: m[1], title: parts[0].trim().replace(/:$/, ''), choices });
   }
   return out;
+}
+
+/** The decisions to pick from (plan 023 slice 6): a linked run's structured ask at its waiting gate first (run
+ *  contract §4), else the session's numbered prose. runs: the snapshot's runs. */
+export function decisionsOf(s, runs = []) {
+  const run = (s?.runs ?? []).map((l) => runs.find((r) => r?.id === l?.run && r.waiting?.ask?.items?.length)).find(Boolean);
+  if (!run) return sheetChoices(s?.ask);
+  return run.waiting.ask.items.map((i) => ({ n: String(i.n), title: i.title, choices: i.choices.map((c) => ({ letter: c.letter, text: c.text })),
+    ...(i.recommended ? { recommended: i.recommended } : {}) }));
 }
 
 /** The answer to a sheet from its picks ({ '1': 'A', '3': 'B' }), in sheet order: "1A 3B". A decision without a pick

@@ -63,4 +63,4 @@ The folder itself, its re-entry and its state and ledger are [run-lifecycle](run
 | The owner | `sheets/`, `report.md`, `final-message.md` | each decision, then the outcome |
 | `ledger.mjs validate` | the root entries of a `layout: 2` run, every cited run file | RUN-ART-01, RUN-GATE-02 |
 | `audit.mjs` | the core files of a closed `layout: 2` run | RUN-ART-02 |
-| The cockpit | the core files, `intake.md`'s first line, the waiting gate's `sheet`, `ship/` through `side_effect` `body`, `work/` as a tree | Needs you, the ticket page, the timeline |
+| The cockpit | the core files, `intake.md`'s first line, the waiting gate's `sheet` and `ask`, `ship/` through `side_effect` `body`, `work/` as a tree | Needs you, the ticket page, the timeline |

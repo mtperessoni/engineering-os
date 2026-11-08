@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/shared/reply.mjs (plan 017 slice 3): how the cockpit continues a session. Pure, offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REPLY, continueMode, quickAnswers, replyLink, sheetAnswer, sheetChoices } from './reply.mjs';
+import { REPLY, continueMode, decisionsOf, quickAnswers, replyLink, sheetAnswer, sheetChoices } from './reply.mjs';
 
 const T = { timeout: 5000 };
 const ID = '409a0d95-6650-476b-8d16-0a54b1d9c749';
@@ -57,4 +57,18 @@ test('plan 023 slice 5: a sheet\'s lettered choices are buttons; the picks are "
 test('review 1 (#5): an id that starts with "-" is no id, since after -r the CLI would read it as a flag', T, () => {
   assert.equal(continueMode(ses({ id: '--dangerously-skip-permissions' })).mode, 'none');
   assert.equal(replyLink('-x', 'y'), null);
+});
+
+test('plan 023 slice 6: the decisions come from a linked waiting run\'s structured ask before the session\'s prose', T, () => {
+  const ask = { kind: 'decision', question: 'Go?', items: [{ n: 1, title: 'Scope', choices: [{ letter: 'A', text: 'go' }, { letter: 'B', text: 'stop' }], recommended: 'A' }] };
+  const runs = [{ id: 'r1', waiting: { ask } }, { id: 'r2', waiting: null }];
+  const prose = { kind: 'decision', options: ['1. Old: A) x B) y', '2. Other: A) p B) q'] };
+  const d = decisionsOf({ runs: [{ run: 'r1' }], ask: prose }, runs);
+  assert.deepEqual(d, [{ n: '1', title: 'Scope', choices: [{ letter: 'A', text: 'go' }, { letter: 'B', text: 'stop' }], recommended: 'A' }]);
+  assert.deepEqual(decisionsOf({ runs: [{ run: 'r2' }], ask: prose }, runs).map((x) => x.n), ['1', '2'], 'no structured ask: the prose');
+  assert.deepEqual(decisionsOf(null, runs), []);
+});
+
+test('review 1 of slice 5: a letter repeated in one decision counts once', T, () => {
+  assert.deepEqual(sheetChoices({ options: ['1. X: A) x B) y A) z'] })[0].choices.map((c) => c.letter), ['A', 'B']);
 });

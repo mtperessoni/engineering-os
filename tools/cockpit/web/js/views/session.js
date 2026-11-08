@@ -10,6 +10,7 @@ import { card, empty, href, link, openBtn, pageOf, pill, reveal, tech } from '..
 import { remember, replyCard } from '../ui/reply.js';
 import { askBlock, ranChips } from '../ui/session.js';
 import { STORY_FROM, msChip } from '../ui/task.js';
+import { decisionsOf } from '../../../shared/reply.mjs';
 import { auditCard } from '../ui/usage.js';
 
 export async function viewSession(id) {
@@ -18,7 +19,7 @@ export async function viewSession(id) {
   const x = { ...lite, ...((await detail('session', id)) ?? {}) };
   const row = S.snap.subjects.find((r) => r.project === x.project && r.subject === x.subject);
   const st = sessionState(x);
-  remember(x);
+  remember(x, { decisions: decisionsOf(x, S.snap.runs) }); // plan 023 slice 6: a run's structured ask first
   const reply = await replyCard(x);
   const msg = x.live && (x.ask || x.last_text) ? await lastMessage(x.id, x.last) : null;
   const agPage = pageOf('agents', x.agents);

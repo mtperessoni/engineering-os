@@ -9,7 +9,11 @@ import { card, pill } from './parts.js';
 
 const drafts = new Map(); // session id → the text being written
 const jobs = new Map(); // session id → its latest job, as the server reports it
-const picks = new Map(); // session id → { decision number: letter } picked on its sheet (plan 023 slice 5)
+// session id → { since, p: { decision number: letter } } picked on its sheet (plan 023 slice 5). A pick holds for the turn
+// it was made on (status_since): a new sheet starts with none (review 1 of slice 5).
+const picks = new Map();
+const decisionSets = new Map(); // session id → the decisions its card shows (shared/reply.mjs decisionsOf), set by remember
+const pickedOf = (x) => { const v = picks.get(x.id); return v && v.since === x.status_since ? v.p : {}; };
 const POLL_MS = 1500;
 let token = null;
 let stale = false; // the server has no /api/control: it was started before plan 017 and must be restarted
@@ -39,12 +43,14 @@ export function replyBody(x, opts = {}) {
 }
 
 /** A row of letter buttons per decision of its sheet that offers lettered choices; the pick is shown. */
-function sheetRows(x, picked) {
-  return sheetChoices(x.ask).map((d) => html`<div class="rpick"><span class="rpick-n" title="${d.title}">${d.n}. ${d.title}</span>${d.choices.map((c) => html`<button class="chip${
-    picked[d.n] === c.letter ? ' on' : ''}" data-reply-pick="${d.n}${c.letter}" data-reply-for="${x.id}" title="${c.text}">${c.letter}) ${c.text}</button>`)}</div>`);
+function sheetRows(x, picked, decisions) {
+  return decisions.map((d) => html`<div class="rpick"><span class="rpick-n" title="${d.title}">${d.n}. ${d.title}</span>${d.choices.map((c) => html`<button class="chip${
+    picked[d.n] === c.letter ? ' on' : ''}" data-reply-pick="${d.n}${c.letter}" data-reply-for="${x.id}" title="${c.text}${d.recommended === c.letter ? ' (recommended)' : ''}">${
+    c.letter}) ${c.text}${d.recommended === c.letter ? ' ★' : ''}</button>`)}</div>`);
 }
 
-function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null, picks: picked = picks.get(x.id) ?? {} } = {}) {
+function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null, picks: picked = pickedOf(x),
+  decisions = decisionSets.get(x.id) ?? sheetChoices(x.ask) } = {}) {
   const m = continueMode(x, { running: job?.state === 'running' });
   const why = `${m.why[0].toUpperCase()}${m.why.slice(1)}`;
   // Review 1 #6: opened in VS Code while the cockpit continues it, two processes write one history.
@@ -55,7 +61,7 @@ function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ??
   const go = m.mode === 'here'
     ? html`<button class="chip on" data-reply-send="${x.id}" title="Resume this session in its folder with this answer; its reply shows here">▶ Continue here</button>`
     : html`<button class="btn primary" data-reply-vscode="${x.id}" title="Copies the answer, brings its VS Code window forward and opens the session; paste it there and press Enter">↗ Copy and open in VS Code</button>`;
-  return html`${sheetRows(x, picked)}<div class="rchips">${quick}</div><textarea class="reply-box" data-reply-draft="${x.id}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
+  return html`${sheetRows(x, picked, decisions)}<div class="rchips">${quick}</div><textarea class="reply-box" data-reply-draft="${x.id}" rows="3" maxlength="${REPLY.maxChars}" placeholder="Your answer"
     aria-label="Your answer to this session">${draft}</textarea><div class="reply-go">${go}<span class="muted fs-12">${why}</span></div>${jobBody(job)}`;
 }
 
@@ -146,8 +152,15 @@ export async function openAction(t) {
   t.disabled = false;
 }
 
-/** Remember the record a card was drawn from, so a click can redraw it without the page. */
-export const remember = (x) => { sessions.set(x.id, x); };
+/** Remember the record a card was drawn from, and the decisions it shows, so a click can redraw it without the page. */
+export const remember = (x, { decisions } = {}) => { sessions.set(x.id, x); if (decisions) decisionSets.set(x.id, decisions); else decisionSets.delete(x.id); };
+
+/** The box after a pick: the picks lead, what the owner typed after them stays (review 1 of slice 5). */
+export function withPicks(draft, before, after) {
+  const d = String(draft ?? '');
+  const rest = before && d.startsWith(before) ? d.slice(before.length) : before ? ` ${d}` : d ? ` ${d}` : '';
+  return `${after}${rest.trim() ? (after ? ' ' : '') + rest.trim() : ''}`;
+}
 
 /** The text being written in a card's box (main.js's input listener calls it). */
 export const replyDraft = (el) => { drafts.set(el.dataset.replyDraft, el.value); };
@@ -160,11 +173,13 @@ export async function replyAction(t) {
     if (d.replyPick !== undefined) {
       const [, n, letter] = /^(\d+)([A-Z])$/.exec(d.replyPick) ?? [];
       if (!n) return;
-      const p = { ...(picks.get(d.replyFor) ?? {}) };
+      const x = currentSession(d.replyFor);
+      if (!x) return;
+      const before = pickedOf(x), p = { ...before };
       if (p[n] === letter) delete p[n]; else p[n] = letter;
-      picks.set(d.replyFor, p); drafts.set(d.replyFor, sheetAnswer(p));
-      redrawCard(d.replyFor);
-      document.querySelector(`[data-reply-draft="${CSS.escape(d.replyFor)}"]`)?.focus();
+      picks.set(x.id, { since: x.status_since, p });
+      drafts.set(x.id, withPicks(drafts.get(x.id) ?? '', sheetAnswer(before), sheetAnswer(p)));
+      redrawCard(x.id); // no focus to the box: a focused field defers the page's redraws, which could swallow the next click
       return;
     }
     if (d.replyQuick !== undefined) {
