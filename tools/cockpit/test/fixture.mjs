@@ -68,7 +68,9 @@ export function fixture() {
       { ts: iso(79), kind: 'gate', id: 'G1.7', result: 'pass', evidence: 'E-P1.3' },
       { ts: iso(78), kind: 'evidence', id: 'E-P1.3', claim: 'red test', status: 'confirmed', artifact: 'evidence/G1.md' },
       { ts: iso(50), kind: 'step', step: 'P2.4', result: 'diagnosed' },
-      { ts: iso(45), kind: 'gate', id: 'G2.1', result: 'waiting', evidence: 'plan.md' },
+      { ts: iso(45), kind: 'gate', id: 'G2.1', result: 'waiting', evidence: 'plan.md', ask: { kind: 'decision', question: 'Go ahead with the fix?', items: [
+        { n: 1, title: 'Goal', choices: [{ letter: 'A', text: 'the unsaved row stays' }, { letter: 'B', text: 'drop it' }], recommended: 'A' },
+        { n: 2, title: 'Fix option', choices: [{ letter: 'A', text: 'drop the extra dependency' }, { letter: 'B', text: 'add a guard' }] }] } },
     ]),
     'projects/a/tickets/ABC-1/runs/bug-resolution-r1/evidence/G1.md': '# G1\nred\n',
     'projects/a/tickets/ABC-1/runs/bug-resolution-r1/plan.md': '# Go-ahead: ABC-1 Draft row disappears\n\nFacts (no answer needed)\n- 1. not an item: a fact\n\nChoices (answer by number; the recommended answer is marked)\n1. Goal: the unsaved row stays. A) go (recommended)\n2. Fix option: A) drop the extra dependency B) add a guard\n   detail line, not an item\n\nAnswer like "1A 2A". Item 2 left unanswered is taken as A.\n',

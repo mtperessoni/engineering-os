@@ -235,6 +235,40 @@ function strings(v, out = []) {
   return out;
 }
 
+const ASK_KINDS = ['decision', 'question', 'approval'];
+const isText = (v) => typeof v === 'string' && v.trim() !== '';
+
+/** Errors of a waiting gate's structured ask (plan 023 slice 6; run contract §4, the `gate` row): what the owner owes,
+ *  so the cockpit shows buttons instead of parsing the sheet's prose. Optional: a sheet alone stays valid. */
+export function askErrors(entry) {
+  if (!Object.hasOwn(entry, 'ask')) return [];
+  if (entry.result !== 'waiting') return ['gate: ask only on a waiting gate'];
+  const a = entry.ask;
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return ['gate: ask must be an object'];
+  const errs = [];
+  if (!ASK_KINDS.includes(a.kind)) errs.push(`gate: ask.kind must be one of ${ASK_KINDS.join(', ')}`);
+  if (!isText(a.question)) errs.push('gate: ask.question must be a non-empty string');
+  if (!Object.hasOwn(a, 'items')) return errs;
+  if (!Array.isArray(a.items)) return [...errs, 'gate: ask.items must be a list'];
+  const ns = new Set();
+  a.items.forEach((it, i) => {
+    const at = `gate: ask.items[${i}]`;
+    if (!it || typeof it !== 'object') { errs.push(`${at} must be an object`); return; }
+    if (!Number.isInteger(it.n) || it.n < 1) errs.push(`${at}.n must be a positive integer`);
+    else if (ns.has(it.n)) errs.push(`${at}.n ${it.n} repeats`); else ns.add(it.n);
+    if (!isText(it.title)) errs.push(`${at}.title must be a non-empty string`);
+    if (!Array.isArray(it.choices) || it.choices.length < 2) { errs.push(`${at}.choices needs at least 2 choices`); return; }
+    const letters = new Set();
+    it.choices.forEach((c, j) => {
+      if (!/^[A-Z]$/.test(c?.letter ?? '')) errs.push(`${at}.choices[${j}].letter must be one capital letter`);
+      else if (letters.has(c.letter)) errs.push(`${at}.choices letter ${c.letter} repeats`); else letters.add(c.letter);
+      if (!isText(c?.text)) errs.push(`${at}.choices[${j}].text must be a non-empty string`);
+    });
+    if (Object.hasOwn(it, 'recommended') && !letters.has(it.recommended)) errs.push(`${at}.recommended ${it.recommended} is not one of its letters`);
+  });
+  return errs;
+}
+
 /** Errors of one entry (without ts and kind) for a kind; [] when valid. */
 export function checkEntry(kind, entry) {
   const spec = KINDS[kind];
@@ -265,6 +299,7 @@ export function checkEntry(kind, entry) {
       errs.push(`artifact: local: true is only for files the Vault ignores (${LOCAL_EXT.map((e) => `.${e}`).join(', ') || `none: ${IGNORE_TEMPLATE} unreadable`}), got ${entry.path}`);
     }
   }
+  if (kind === 'gate') errs.push(...askErrors(entry));
   if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) errs.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
   if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it (run contract §4a) before appending`);
   return errs;

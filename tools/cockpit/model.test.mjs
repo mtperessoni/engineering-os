@@ -418,6 +418,15 @@ test('correlation: a session whose tool calls wrote into a run folder is confirm
   assert.equal(links[liveId], 'probable', 'same subject and time only');
 });
 
+test('plan 023 slice 6: an ask the contract refuses is dropped; the prose sheet still answers', T, () => {
+  const { opts, vault } = fixture();
+  const f = path.join(vault, 'projects', 'a', 'tickets', 'ABC-1', 'runs', 'bug-resolution-r1', 'ledger.jsonl');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('"kind":"decision"', '"kind":"vote"'));
+  const r = buildSnapshot(opts).runs.find((x) => x.id === 'a/ABC-1/bug-resolution-r1');
+  assert.equal(r.waiting.ask, null);
+  assert.equal(r.waiting.items.length, 2);
+});
+
 test('waiting run: the sheet it waits on, its numbered choices and the answer format; the ticket title from the intake', T, () => {
   const { opts } = fixture();
   const s = buildSnapshot(opts);
@@ -426,6 +435,9 @@ test('waiting run: the sheet it waits on, its numbered choices and the answer fo
   assert.equal(r.waiting.sheet_title, 'Go-ahead: ABC-1 Draft row disappears');
   assert.deepEqual(r.waiting.items, ['1. Goal: the unsaved row stays. A) go (recommended)', '2. Fix option: A) drop the extra dependency B) add a guard']);
   assert.equal(r.waiting.answer_hint, 'Answer like "1A 2A". Item 2 left unanswered is taken as A.');
+  // Plan 023 slice 6: the gate's structured ask, read before the prose (run contract §4, the gate row).
+  assert.equal(r.waiting.ask.question, 'Go ahead with the fix?');
+  assert.deepEqual(r.waiting.ask.items.map((i) => [i.n, i.recommended ?? null, i.choices.map((c) => c.letter).join('')]), [[1, 'A', 'AB'], [2, null, 'AB']]);
   assert.equal(r.title, 'Unsaved draft row disappears');
   assert.equal(s.subjects.find((x) => x.subject === 'ABC-1').title, 'Unsaved draft row disappears');
 });

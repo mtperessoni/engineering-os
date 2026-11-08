@@ -4,7 +4,7 @@
 import { cut, dur, plural } from '../../../shared/format.mjs';
 import { ANSWER, NEEDS, REVIEW, isResolved } from '../../../shared/orchestrate.mjs';
 import { limitsOf } from '../../../shared/topics.mjs';
-import { continueMode } from '../../../shared/reply.mjs';
+import { continueMode, decisionsOf } from '../../../shared/reply.mjs';
 import { LIGHT_WORDS, NEED_COUNT, REVIEW_COUNT } from '../../../shared/vocab.mjs';
 import { ago, minsSince } from '../clock.js';
 import { projName, sesName, sessionAsks, sessionRun, sessionSays, subjectTitle } from '../derive.js';
@@ -63,7 +63,7 @@ const inPlace = (row) => ANSWER.has(row.light) && row.light !== 'waiting' && con
 /** The reply under a line, when open: the sheet's picks, the box, Copy and open in VS Code (ui/reply.js). */
 function inPlaceReply(row) {
   if (!inPlace(row) || !shown(`reply-${row.session.id}`)) return '';
-  remember(row.session);
+  remember(row.session, { decisions: decisionsOf(row.session, S.snap.runs) });
   return html`<div class="oline-reply">${replyBody(row.session)}</div>`;
 }
 
@@ -150,7 +150,8 @@ export function topicBoard(o, { compact = false } = {}) {
 function gateLine(item, { compact = false } = {}) {
   const r = item.run, w = r.waiting;
   const row = S.snap.subjects.find((x) => x.project === r.project && x.subject === r.subject);
-  const says = w.items?.length ? `${w.sheet_title ?? w.sheet_file ?? 'Sheet'}: ${plural(w.items.length, 'decision')}: ${w.items.slice(0, 2).map((i) => cut(i, 90)).join('  ')}${
+  // Plan 023 slice 6: the gate's structured ask before the sheet's prose.
+  const says = w.ask ? `${w.ask.question}${w.ask.items?.length ? ` (${plural(w.ask.items.length, 'decision')})` : ''}` : w.items?.length ? `${w.sheet_title ?? w.sheet_file ?? 'Sheet'}: ${plural(w.items.length, 'decision')}: ${w.items.slice(0, 2).map((i) => cut(i, 90)).join('  ')}${
     w.items.length > 2 ? ' …' : ''}` : w.open?.[0] ?? w.answer_hint ?? '';
   const act = w.sheet_file ? html`<button class="btn primary" data-file="${w.sheet_file}" data-runid="${r.id}">Open the sheet</button>`
     : html`<a class="btn primary" href="${href.run(r.id)}">Open the run</a>`;

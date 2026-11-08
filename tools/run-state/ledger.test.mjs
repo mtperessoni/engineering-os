@@ -618,3 +618,25 @@ test('validateRun names a done run whose handoff still points at a step; a parti
   fs.writeFileSync(path.join(partial, 'state.yaml'), STATE.replace('status: active', 'status: partial').replace('next: S0.5', 'next: END').replace('resume_at: ~', 'resume_at: S16'));
   assert.deepEqual(validateRun(partial), []);
 });
+
+test('plan 023 slice 6: a waiting gate may carry a structured ask; a wrong one is refused, the prose stays valid without it', T, () => {
+  const gate = (ask, result = 'waiting') => ({ id: 'G-GO', result, evidence: 'E-1', sheet: 'go-ahead', ...(ask === undefined ? {} : { ask }) });
+  const ask = { kind: 'decision', question: 'Go ahead with the plan?', items: [
+    { n: 1, title: 'Scope', choices: [{ letter: 'A', text: 'as planned' }, { letter: 'B', text: 'stop' }], recommended: 'A' },
+    { n: 2, title: 'Push', choices: [{ letter: 'A', text: 'now' }, { letter: 'B', text: 'later' }, { letter: 'C', text: 'never' }] }] };
+  assert.deepEqual(checkEntry('gate', gate(undefined)), [], 'no ask: the prose sheet alone, as before');
+  assert.deepEqual(checkEntry('gate', gate(ask)), []);
+  assert.deepEqual(checkEntry('gate', gate({ kind: 'question', question: 'Which repo?' })), [], 'a question needs no items');
+  const bad = (a, re, result) => assert.ok(checkEntry('gate', gate(a, result)).some((e) => re.test(e)), `${JSON.stringify(a)} → ${re}`);
+  bad(ask, /ask only on a waiting gate/, 'pass');
+  bad('go', /ask must be an object/);
+  bad({ kind: 'vote', question: 'x' }, /ask\.kind must be one of decision, question, approval/);
+  bad({ kind: 'decision', question: ' ' }, /ask\.question must be a non-empty string/);
+  bad({ ...ask, items: {} }, /ask\.items must be a list/);
+  bad({ ...ask, items: [{ n: 0, title: 'x', choices: ask.items[0].choices }] }, /ask\.items\[0\]\.n must be a positive integer/);
+  bad({ ...ask, items: [ask.items[0], { ...ask.items[1], n: 1 }] }, /ask\.items\[1\]\.n 1 repeats/);
+  bad({ ...ask, items: [{ ...ask.items[0], choices: [{ letter: 'A', text: 'only' }] }] }, /ask\.items\[0\]\.choices needs at least 2/);
+  bad({ ...ask, items: [{ ...ask.items[0], choices: [{ letter: 'a', text: 'x' }, { letter: 'B', text: 'y' }] }] }, /ask\.items\[0\]\.choices\[0\]\.letter must be one capital letter/);
+  bad({ ...ask, items: [{ ...ask.items[0], choices: [{ letter: 'A', text: 'x' }, { letter: 'A', text: 'y' }] }] }, /letter A repeats/);
+  bad({ ...ask, items: [{ ...ask.items[0], recommended: 'C' }] }, /ask\.items\[0\]\.recommended C is not one of its letters/);
+});
