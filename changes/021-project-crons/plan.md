@@ -1,0 +1,117 @@
+# Plan 021: scheduled jobs that belong to each project
+
+Status: plan written and design-reviewed (2026-11-08, review 1/5: 1 Critical, 4 High, 5 Medium folded in). Next: slice 1.
+Size: L (a runner installed into other repositories, the Windows Task Scheduler, a cockpit view, a skill, two project jobs). Owner yes: 2026-11-07, "Siga em frente", recommended answers taken for D1–D5; the triage rule (T1–T6) is the owner's. D6 and D7 wait for the owner.
+
+## Why
+
+The owner wants recurring Claude runs per repository, for example: every 3 hours from 09:00 to 18:00, scan Bitbucket and review the team's open PRs, with a review skill in project a's repository A1 and an agent reviewer in its repository A2. Project a's names, paths and accounts are in its Vault, `extensions/crons/jobs.md`. The jobs must belong to the project and keep running without Engineering OS; they must be easy to register and visible in the cockpit.
+
+What exists today (checked 2026-11-07, confirmed unless marked):
+
+- No scheduling in Core. Claude Code's `CronCreate` and `/loop` are session-only and expire after 7 days; `/schedule` runs in the cloud on a GitHub clone, without the local repositories, the Vault or local MCP servers. A job that survives the session needs the Windows Task Scheduler.
+- `claude -p` takes `--permission-mode`, `--allowedTools`, `--disallowedTools`, `--max-budget-usd`, `--agent` and `--append-system-prompt`; a user-invoked skill (`/review-pr`, even with `disable-model-invocation`) expands in `-p`. The cockpit already runs `claude -p --output-format stream-json --verbose` hidden and stops it by PID tree, and `findClaude` resolves the executable without a shell (`tools/cockpit/control.mjs`).
+- A1's review skill: committed on `dev` and feature branches, not on the main checkout's current branch. It takes one PR id, posts a summary and inline comments without asking, has `--no-post`, reads `BITBUCKET_USER`/`BITBUCKET_TOKEN` or `~/.netrc`, runs `bash .claude/pipeline/scripts/scope.sh`, creates the worktree `<out>/head`, dispatches subagents and may call the Atlassian MCP. It has no way to list PRs.
+- A1's personal reviewer agent lives only in A1 (in `.git/info/exclude`), hard-codes A1's repository and stack, and approves PRs. A2 has no skill or agent.
+- Bitbucket API, read with the owner's token: `GET /pullrequests?state=OPEN` gives `draft`, `author.nickname` and `uuid`, `source.commit.hash` and `participants[].state` (`approved`, `changes_requested`); lists are paginated. The comment list has no `resolution`; one comment's `GET` returns it, and an unresolved inline comment returns none (probable: confirm against a resolved one in slice 1). On 2026-11-07 all 4 open A1 PRs and both open A2 PRs were the owner's, so a run that day would review nothing.
+
+## Design
+
+The job is the project's; Engineering OS installs it and shows it.
+
+| Where | What |
+|---|---|
+| Project, git-excluded (`.git/info/exclude`) | `.claude/crons/<job>.json`, the definition; `.claude/crons/run.mjs`, a self-contained runner (Node standard library only, no import from Core, version stamp in its first line); `.claude/crons/state/<job>.json`, per PR the reviewed head and the attempts; `.claude/crons/runs/<job>/<started>.json`, one record per run, with a copy of the run's drafts |
+| Windows Task Scheduler | one task per job, `\Claude Crons\<project>\<job>`: `conhost.exe --headless node.exe <repo>\.claude\crons\run.mjs <job>`, working folder the job's `cwd`, Interactive token (only while the owner is logged on; S4U is the fallback if `conhost --headless` shows a window). Trigger `ScheduleByWeek` with the job's `DaysOfWeek`, start `from`, repetition `every` for `to − from + 1 min`. Settings written explicitly: `MultipleInstances=IgnoreNew`, `StartWhenAvailable=true`, `DisallowStartIfOnBatteries=false`, `StopIfGoingOnBatteries=false`, `ExecutionTimeLimit=PT2H` |
+| Core | `tools/cron/`: the runner's source, the installer and registrar (`install`, `sync`, `list`, `pause`, `resume`, `remove`, `run-now`); the `/cron` skill to register by conversation; a Crons view in the cockpit |
+
+Removing Core leaves every task, runner and job working. The Task Scheduler is where a job is registered; the job file is its definition; `sync` derives the task from the file and `list` reads both and reports drift. The registrar refuses a job whose arguments or file hold a secret: the runner and its children read Bitbucket credentials as the owner's other tools do (user environment variables `BITBUCKET_USER`/`BITBUCKET_TOKEN`, else `~/.netrc`), never from the task.
+
+Job file (A1 example; `allowedTools` is completed in slice 4 from the skill's real commands):
+
+```json
+{
+  "every": "3h", "from": "09:00", "to": "18:00", "days": "mon-fri",
+  "cwd": "<A1's dedicated review worktree>",
+  "check": { "source": "bitbucket-prs", "repo": "<workspace>/<A1>", "me": "<the owner's account uuid>", "max": 3 },
+  "run": { "prompt": "/review-pr {id} --no-post", "cleanup": [".pipeline/review-pr/{id}/head"] },
+  "permissionMode": "acceptEdits",
+  "allowedTools": ["Bash(node *)", "Bash(git *)", "Bash(bash .claude/pipeline/scripts/*)", "Read", "Grep", "Glob", "Write", "Task", "mcp__atlassian-rovo__getJiraIssue"],
+  "maxBudgetUsd": 3,
+  "timeoutMin": 40,
+  "publishes": false
+}
+```
+
+`run` takes `prompt` (a skill call) or `agent` plus `prompt` (`claude -p --agent <agent>`). `{id}` is the PR id from the check. `cwd` is a dedicated worktree on the branch that has the skill, so the owner's checkout stays untouched (project a already has one such worktree per repository: probable, checked in slice 4); before the first item the runner fast-forwards it (`git fetch` then `git merge --ff-only`) and skips the run with a reason when it cannot.
+
+### A run
+
+1. Re-check the window and the day: a start the Task Scheduler made up after wake or logon (`StartWhenAvailable`) outside them exits at once.
+2. Take the machine-wide lock `~/.claude/crons/lock` (PID and start time; a lock whose PID is gone is taken over), so two jobs never review at the same time, and the owner's interactive session shares the subscription with one job at most.
+3. `check`. With nothing to do, write the run record and exit without starting Claude: an idle run costs nothing.
+4. For each item, oldest `updated_on` first, up to `max`: `claude -p` hidden in `cwd` with the job's flags, `--output-format stream-json --verbose`, the job's guard (Safety) and the unattended note (D6); a per-item timeout kills the process tree (R-OPS-01). Record session id, exit, turns, cost, denials and the PR's head commit; copy the item's drafts into the run record.
+5. After each item, whatever its outcome: remove each `cleanup` worktree that still exists and run `git worktree prune` (a killed review never ran its own clean-up).
+6. State: a success stores the reviewed head. A failure adds one attempt for (PR, head); after 2 failed attempts on the same head the PR is skipped with T7 until its head changes.
+7. Write the run record.
+
+### Triage of `bitbucket-prs` (the owner's rule)
+
+`me` is the account uuid (a nickname can change). Lists are read page by page. For each open PR of `repo`:
+
+- T1. Skip a draft.
+- T2. Skip a PR whose author is `me`.
+- T3. No earlier review by `me` (no root comment by `me`, no `approved` participant `me`, no state entry): review it.
+- T4. A root inline comment by `me` that is still open (not deleted, no `resolution`, not `inline.outdated`): skip; the author has not addressed the review yet. A comment on a line the author has since changed is outdated and counts as addressed.
+- T5. Everything addressed and the head differs from the reviewed one (state; without a state entry, the head is newer than `me`'s last root comment or approval): review it again.
+- T6. Otherwise skip.
+- T7. Skip a PR whose current head already failed twice (A run, step 6).
+
+Replies never count; root comments by `me`, whether a job or the owner wrote them, do. The record lists every PR with its reason (T1–T7) so the cockpit can show why a PR was or was not reviewed. Resolution needs one `GET` per root comment of `me`; only PRs that pass T1–T3 pay that.
+
+### Safety
+
+- Never approve, request changes or merge, and post only when `publishes: true`. Enforced by tools, not by prompt text: the runner always passes `--disallowedTools` for Bitbucket approve, request-changes and merge calls, and in draft mode also for the posting commands (`post.mjs` without `--dry-run`, any `curl` to the API). Deny rules win over the owner's user allow rules. After each item in draft mode the runner reads the PR's comments again and marks the run `breach` if a comment by `me` appeared during it.
+- `publishes: true` lets a job post comments. R-OUT-01 asks for the owner's request in the session; a job file the owner set to `publishes: true` would stand for that request. That changes R-OUT-01's text and is made only with the owner's explicit yes (D1).
+- Headless runs load the owner's user CLAUDE.md, rules, hooks and settings. Without D6, R-SCOPE-01 would make a run stop at a decision sheet before review-pr's subagents.
+- Every process hidden (R-OPS-03), stopped by PID tree on timeout (R-OPS-01), and no worktree left behind (A run, step 5); `maxBudgetUsd` and `timeoutMin` cap an item, `ExecutionTimeLimit` the whole run.
+
+## Decisions
+
+Recommended answers taken (the owner can change any at a slice start):
+
+- D1. Post or draft: start with `publishes: false` for a few days, read the drafts in the cockpit, then turn on posting per job after the R-OUT-01 amendment is approved.
+- D2. Approval: never by a job, enforced by `--disallowedTools`.
+- D3. A2's reviewer: an agent adapted from A1's personal reviewer (repository, stack facts, no approval), kept personal in A2; the alternative is porting A1's review skill.
+- D4. Window (owner, 2026-11-08): Monday to Friday, every 3 hours from 09:00 to 18:00 inclusive (09, 12, 15, 18), at most 3 PRs per run, one job reviewing at a time (machine-wide lock). A start with nothing to review starts no Claude (A run, step 3; owner: "se não tiver o que revisar, não revise").
+- D5. Registration by the `/cron` skill. The cockpit shows the jobs (read-only); its run now, pause and resume buttons change Task Scheduler state, which CKP-PRIN-01 does not allow, so they come only with the owner's yes to amend it (slice 2 asks); without it the view shows the `/cron` command to run instead.
+
+Waiting for the owner:
+
+- D6. Unattended runs and the rules: the runner appends one note to the system prompt: "This is an unattended scheduled job the owner registered; the job file is the owner's standing yes for this run (R-SCOPE-01); do not write a decision sheet, progress report, inbox lesson or run note; report what you could not do at the end." This is an exception to R-SCOPE-01, R-PROG-01 and R-LEARN-01 for scheduled jobs and goes into `rules/core.md` with the owner's yes (slice 1 asks), together with D1's R-OUT-01 amendment.
+- D7. T4 as the owner said it keeps a PR skipped while any comment of `me` is open, even when the author pushed fixes without resolving it; only outdated comments (the line changed) count as addressed. Recommended: keep it so, and see in the cockpit how often PRs stay skipped.
+
+## Slices
+
+| # | Slice | Session | Estimate |
+|---|---|---|---|
+| 1 | `tools/cron/`: runner (window re-check, lock, check, run, clean-up, state, records, guard), `bitbucket-prs` with T1–T7, registrar (Task Scheduler XML), installer; tests with fake `spawn`, fake `schtasks` and fake HTTP; D6 and the R-OUT-01 text to the owner | Core | 120 min |
+| 2 | Cockpit Crons view: jobs by project, next start, last run, items with their T-reason, drafts, link to each session; buttons only after the CKP-PRIN-01 answer | Core | 90 min |
+| 3 | `/cron` skill: add, list, pause, resume, remove, by conversation in any project | Core | 45 min |
+| 4 | A1 job with its review skill: worktree checked, `allowedTools` built from the skill's commands, first real windows in draft mode | A1 | 60 min |
+| 5 | A2's reviewer agent and the A2 job | A2 | 60 min |
+
+Slices 4 and 5 run in sessions opened in those repositories (R-PROJ-01).
+
+Done when (slice 1):
+
+- `node --test tools/cron/` passes offline, with a test for each of T1–T7, the lock takeover, the window re-check and the clean-up after a killed item.
+- A dry `check` against A1's real repository lists every open PR with its reason.
+- `install` + `sync` of a test job creates the task in `\Claude Crons\` with the settings above, `run-now` writes a run record without opening a window (`conhost --headless` checked), and `remove` deletes the task.
+
+Done when (slice 4) also needs one real review in draft mode with zero permission denials and no `breach`.
+
+## Log
+
+- 2026-11-07: plan written after a read-only look at A1 and A2 (asked by the owner) and the Bitbucket API.
+- 2026-11-08: design review 1/5 folded in: tool-enforced draft and no-approval guard; `allowedTools` from the skill's real commands; D6 for unattended runs under the user rules; failed items capped (T7) and ordered; outdated comments count as addressed; weekly trigger with explicit battery and time-limit settings; worktree clean-up after each item; credentials never in the task; machine-wide lock; CKP-PRIN-01 amendment made explicit (D5). Open, checked in slice 1: `conhost --headless` under an Interactive task, the `resolution` and `outdated` fields on real comments, the 18:00 repetition edge.
