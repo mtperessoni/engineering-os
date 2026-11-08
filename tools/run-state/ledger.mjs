@@ -300,6 +300,7 @@ export function checkEntry(kind, entry) {
     }
   }
   if (kind === 'gate') errs.push(...askErrors(entry));
+  if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'back') && typeof entry.back !== 'boolean') errs.push(`${kind}: back must be true or false`);
   if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) errs.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
   if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it (run contract §4a) before appending`);
   return errs;
@@ -363,7 +364,26 @@ export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSI
 }
 
 const STATE_FROM_LINE = ['next', 'progress']; // taken from a step or gate line that carries them (run contract §4)
-const quoted = (v) => `"${String(v).replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+/** What a resumed session must not redo, from the ledger alone (state.yaml handoff.do_not_redo): every step and every
+ *  gate whose newest line passes, in first-appearance order. Only a line with `back: true` (a playbook's "back to step
+ *  N") on an id seen before starts a new pass: what ran after that id's earlier line is to be done again. A gate going
+ *  from waiting to pass, a step logged in two lines, or a `loop` count (repro 9/9: attempts within one step) cuts nothing. */
+function doneIds(entries) {
+  let order = [];
+  const gate = new Map();
+  for (const e of entries) {
+    const id = e.kind === 'step' ? e.step : e.kind === 'gate' ? e.id : null;
+    if (typeof id !== 'string' || !id) continue;
+    const at = order.indexOf(id);
+    if (at >= 0 && e.back === true) order = order.slice(0, at);
+    if (!order.includes(id)) order.push(id);
+    if (e.kind === 'gate') gate.set(id, e.result);
+  }
+  return order.filter((id) => !gate.has(id) || gate.get(id) === 'pass');
+}
+const flowItem = (id) => (/^[A-Za-z][A-Za-z0-9._-]*$/.test(id) && !/^(true|false|null)$/.test(id) ? id : quoted(id));
+const quoted = (v) => `"${String(v).replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /** Keep state.yaml current from the lines just appended, so it never lags the ledger (a 2026-11-07 run: hand rewrites stopped
  *  an hour before the run did, and the cockpit showed a gate already passed). Every append stamps `updated` and
@@ -379,14 +399,18 @@ export function syncState(run, objs) {
     const state = parse(text);
     const ts = objs.at(-1).ts;
     const set = { updated: quoted(ts) };
+    let next = String(state.next ?? '');
     const started = Date.parse(String(state.started));
     if (!Number.isNaN(started)) set.elapsed_min = String(Math.max(0, Math.floor((Date.parse(ts) - started) / 60000)));
     for (const o of objs) {
       if (o.kind !== 'step' && o.kind !== 'gate') continue;
       for (const k of STATE_FROM_LINE) if (typeof o[k] === 'string' && o[k].trim()) set[k] = quoted(o[k].trim());
+      if (typeof o.next === 'string' && o.next.trim()) next = o.next.trim();
     }
-    if (CLOSED.includes(state.status)) delete set.next; // a closed run keeps next: END (shared/dod.md)
-    let out = text;
+    if (CLOSED.includes(state.status)) { delete set.next; next = String(state.next ?? ''); } // a closed run keeps next: END (shared/dod.md)
+    const done = doneIds(readLedger(run).entries).filter((id) => id !== next);
+    let out = text.replace(/^( {2}do_not_redo:)[ \t]*(\[(?:"(?:[^"\\\r\n]|\\.)*"|[^\]"\r\n])*\]|~)?([ \t]+#[^\r\n]*)?(?=\r?$)/m,
+      (_m, key, _val, comment) => `${key} [${done.map(flowItem).join(', ')}]${comment ?? ''}`);
     // The key's value is replaced; a trailing comment after it (the template's) is kept.
     for (const [k, v] of Object.entries(set)) {
       out = out.replace(new RegExp(`^${k}:[ \\t]*("(?:[^"\\\\\\r\\n]|\\\\.)*"|'(?:[^'\\r\\n]|'')*'|[^#\\r\\n]*?)([ \\t]+#[^\\r\\n]*)?(?=\\r?$)`, 'm'),
@@ -436,6 +460,72 @@ export function has(run, kind, filters = {}) {
 }
 
 /** All errors of a run: state.yaml (subset, keys, values) and every ledger line. [] when valid. */
+// Records: what happened, as opposed to sheets, which ask or plan (a sheet may name a file not written yet).
+const RECORD_DIRS = ['evidence', 'verification'];
+const RECORD_FILES = ['report.md', 'final-message.md'];
+// A clause (a table cell, or a part between , and ;) about a file not written: "Not run: x", "Left: write x", "x (skipped)".
+const NOT_DONE = /\bnot run\b|\bnot yet\b|\bto write\b|\bwill (?:be )?writ\w*|\(skipped\)|^\s*(?:[-*]\s*)?left\s*:/i;
+
+function mdFiles(dir, rel = '') {
+  let out = [];
+  for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+    const r = rel ? `${rel}/${d.name}` : d.name;
+    if (d.isDirectory()) out = out.concat(mdFiles(path.join(dir, d.name), r));
+    else if (d.isFile() && d.name.endsWith('.md')) out.push(r);
+  }
+  return out;
+}
+
+/** Complete and current artifacts (run contract §4): every run file an evidence line or a record cites exists and is
+ *  not empty, and an open run's state.yaml is not older than its newest ledger line. */
+function completenessErrors(run, state, entries) {
+  const errs = [];
+  const pinned = new Map();
+  for (const e of entries) if (e.kind === 'artifact' && typeof e.path === 'string') pinned.set(e.path, e); // the newest wins
+  const local = new Set([...pinned.values()].filter((e) => e.local === true).map((e) => e.path));
+  const problem = (f) => {
+    if (/[^/.]\.\.[^/.]/.test(path.posix.basename(f))) return null; // a range (run-1..3.txt) names several files, not one
+    if (/[{}'…]/.test(f)) return null; // a brace list, a possessive or an ellipsis is prose, not one file name
+    const p = path.join(run, f);
+    if (!fs.existsSync(p)) return local.has(f) ? null : 'does not exist under the run';
+    return fs.statSync(p).isFile() && fs.statSync(p).size === 0 ? 'is empty' : null;
+  };
+  const newest = new Map();
+  for (const e of entries) if (e.kind === 'evidence' && typeof e.id === 'string') newest.set(e.id, e);
+  for (const e of newest.values()) {
+    if (typeof e.artifact !== 'string') continue;
+    for (const f of citedRunFiles(e.artifact)) {
+      const why = problem(f);
+      if (why) errs.push(`${LEDGER}:${e.line}: evidence ${e.id} cites ${f}, which ${why}; write it or correct the line`);
+    }
+  }
+  const records = [
+    ...RECORD_DIRS.filter((d) => fs.existsSync(path.join(run, d))).flatMap((d) => mdFiles(path.join(run, d), d)),
+    ...RECORD_FILES.filter((f) => fs.existsSync(path.join(run, f))),
+  ];
+  for (const rel of records) {
+    fs.readFileSync(path.join(run, rel), 'utf8').split(/\r?\n/).forEach((text, i) => {
+      // Judged per clause, so "pending" in one table cell never hides the file another cell cites. A bare name
+      // (report.md, plan.md) in a record is prose about it, often before Finish writes it; a path is a citation.
+      // In a cell, the comma clauses after a not-done one continue its list ("Left: write a.md, b.md"); a ; ends it.
+      const clauses = text.split(/[|;]/).flatMap((seg) => {
+        const parts = seg.split(','); const at = parts.findIndex((c) => NOT_DONE.test(c));
+        return at < 0 ? parts : parts.slice(0, at);
+      });
+      for (const f of new Set(clauses.flatMap((c) => citedRunFiles(c)).filter((x) => x.includes('/')))) {
+        const why = problem(f);
+        if (why) errs.push(`${rel}:${i + 1}: cites ${f}, which ${why}; write it or correct the record`);
+      }
+    });
+  }
+  const updated = Date.parse(String(state?.updated ?? ''));
+  const last = entries.reduce((m, e) => Math.max(m, Date.parse(e.ts) || 0), 0);
+  if (state && STATUS.includes(state.status) && !CLOSED.includes(state.status) && !Number.isNaN(updated) && last > updated) {
+    errs.push(`${STATE}: updated ${state.updated} is older than the newest ledger line (${new Date(last).toISOString()}); append with next and progress, or rewrite it`);
+  }
+  return errs;
+}
+
 export function validateRun(run) {
   requireRun(run);
   const errs = [];
@@ -468,6 +558,7 @@ export function validateRun(run) {
   const ledger = readLedger(run);
   errs.push(...ledger.errors);
   errs.push(...gateHonestyErrors(run, ledger.entries));
+  errs.push(...completenessErrors(run, state, ledger.entries));
   errs.push(...layoutErrors(run, state, ledger.entries)); // a layout: 2 run only (plan 012, RUN-ART-01/04/05)
   // A pinned file deleted or changed after its artifact line (plan 005 D7); only the newest line of each path counts.
   const pinned = new Map();

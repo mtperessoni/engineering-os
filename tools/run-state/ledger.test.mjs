@@ -364,6 +364,7 @@ test('gate honesty fails a passing gate citing an evidence id with no evidence l
   assert.match(errs, /gate G3\.4 passes citing evidence id E-S17, which no evidence line or gate line has/);
   assert.match(errs, /gate G3\.4 passes citing evidence id E-P1\.9, which no evidence line or gate line has/);
   assert.doesNotMatch(errs, /E-G3\.4,|E-S2\.1|E-NEVER/, 'its own record id, a file name and a failing gate are not judged');
+  write(run, 'evidence/E-S17.md', 'red 1/1 at base, green 3/3 at HEAD'); write(run, 'evidence/pin.txt', 'abc123');
   append(run, 'evidence', { id: 'E-S17', claim: 'red at base, green at HEAD', status: 'confirmed', artifact: 'evidence/E-S17.md' });
   append(run, 'evidence', { id: 'E-P1.9-1', claim: 'head pinned', status: 'confirmed', artifact: 'evidence/pin.txt' });
   errs = validateRun(run);
@@ -375,6 +376,7 @@ test('gate honesty fails a passing gate citing an evidence id with no evidence l
 test('gate honesty accepts E-<gate id> of any gate line and an evidence id range whose ends exist', T, () => {
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  write(run, 'evidence/E-S20.md', 'all green at HEAD'); write(run, 'evidence/r.txt', 'threads 1 to 9 open');
   append(run, 'evidence', { id: 'E-S20', claim: 'final verification', status: 'confirmed', artifact: 'evidence/E-S20.md' });
   append(run, 'evidence', { id: 'E-S0.4-r1', claim: 'thread 1 open', status: 'confirmed', artifact: 'evidence/r.txt' });
   append(run, 'evidence', { id: 'E-S0.4-r9', claim: 'thread 9 open', status: 'confirmed', artifact: 'evidence/r.txt' });
@@ -693,4 +695,72 @@ test('append without a state.yaml writes no state, and a state.yaml it cannot pa
   assert.match(r.stderr, /state\.yaml not updated/);
   assert.equal(stateOf(run), broken);
   assert.equal(lines(run).length, 1);
+});
+
+// Complete and current artifacts (run contract §4): a 2026-11-07 run passed validate while evidence/final.md cited a
+// verification/ac-matrix.md that was never written, and its state and handoff lagged the ledger by an hour.
+const write = (run, rel, text) => { fs.mkdirSync(path.dirname(path.join(run, rel)), { recursive: true }); fs.writeFileSync(path.join(run, rel), text); };
+
+test('validateRun reports an evidence line whose artifact is missing or empty', T, () => {
+  const run = runDir(); write(run, 'state.yaml', STATE);
+  write(run, 'evidence/empty.md', '');
+  append(run, 'evidence', { id: 'E-1', claim: 'c', status: 'confirmed', artifact: 'evidence/gone.md' });
+  append(run, 'evidence', { id: 'E-2', claim: 'c', status: 'confirmed', artifact: 'evidence/empty.md' });
+  const errs = validateRun(run).join('\n');
+  assert.match(errs, /evidence E-1 cites evidence\/gone\.md, which does not exist/);
+  assert.match(errs, /evidence E-2 cites evidence\/empty\.md, which is empty/);
+});
+
+test('validateRun reports a run file a record cites that does not exist; a sheet or a negated citation is not a record', T, () => {
+  const run = runDir(); write(run, 'state.yaml', STATE);
+  write(run, 'evidence/final.md', '| AC matrix | verification/ac-matrix.md | 3/3 confirmed |\n- e2e: no verification/e2e.md\n- regression: evidence/r.txt, runs evidence/run-1..3.txt and evidence/run-{1,2}.txt\n- Not run: verification/visual.md\n- Left: write verification/later.md, verification/later2.md; see report.md\n');
+  write(run, 'evidence/r.txt', 'green 3/3');
+  write(run, 'sheets/go-ahead.md', 'The matrix will be in verification/later.md.\n');
+  append(run, 'evidence', { id: 'E-S20', claim: 'c', status: 'confirmed', artifact: 'evidence/final.md' });
+  const errs = validateRun(run);
+  assert.deepEqual(errs, ['evidence/final.md:1: cites verification/ac-matrix.md, which does not exist under the run; write it or correct the record']);
+});
+
+test('validateRun reports an open run whose state.yaml is older than its newest ledger line; a closed run is not checked', T, () => {
+  const run = runDir(); write(run, 'state.yaml', SYNCED);
+  fs.appendFileSync(path.join(run, 'ledger.jsonl'), JSON.stringify({ ts: '2026-11-06T11:00:00.000Z', kind: 'step', step: 'S1', result: 'r' }) + '\n');
+  assert.match(validateRun(run).join('\n'), /state\.yaml: updated 2026-11-06T10:00:00Z is older than the newest ledger line \(2026-11-06T11:00:00\.000Z\)/);
+  write(run, 'state.yaml', SYNCED.replace('status: active', 'status: done').replace('next: S0.5', 'next: END'));
+  assert.deepEqual(validateRun(run), []);
+});
+
+test('append derives handoff.do_not_redo from the ledger: steps and passing gates, never the step next names', T, () => {
+  const run = runDir();
+  write(run, 'state.yaml', SYNCED.replace('handoff:\n  resume_at: ~\n', 'handoff:\n  resume_at: ~\n  do_not_redo: [S1]          # step and gate IDs done\n'));
+  append(run, 'step', { step: 'S1', result: 'r', next: 'S2' });
+  write(run, 'evidence/E-1.md', 'probe green');
+  append(run, 'evidence', { id: 'E-1', claim: 'c', status: 'confirmed', artifact: 'evidence/E-1.md' });
+  append(run, 'gate', { id: 'G-PRE', result: 'pass', evidence: 'E-1' });
+  append(run, 'gate', { id: 'G2', result: 'waiting', evidence: 'E-1' });
+  append(run, 'step', { step: 'S2', result: 'partial', next: 'S2' });
+  append(run, 'step', { step: 'S3, odd', result: 'r', next: 'S4' });
+  assert.match(stateOf(run), /^ {2}do_not_redo: \[S1, G-PRE, S2, "S3, odd"\]          # step and gate IDs done$/m);
+  append(run, 'gate', { id: 'G2', result: 'pass', evidence: 'E-1', next: 'S4' });
+  append(run, 'step', { step: 'S2', result: 'done', next: 'S4' });
+  assert.match(stateOf(run), /^ {2}do_not_redo: \[S1, G-PRE, G2, S2, "S3, odd"\]/m, 'waiting to pass and a step logged twice cut nothing');
+  append(run, 'step', { step: 'S1', result: 'attempt 2', loop: 'repro 2/9', next: 'S4' });
+  assert.match(stateOf(run), /^ {2}do_not_redo: \[S1, G-PRE, G2, S2, "S3, odd"\]/m, 'a loop count is attempts within a step, not a way back');
+  append(run, 'step', { step: 'S2', result: 'back to S2 after a failed gate', back: true, loop: 'fix 1/2', next: 'S3, odd' });
+  assert.match(stateOf(run), /^ {2}do_not_redo: \[S1, G-PRE, G2, S2\]/m, 'a loop back to S2 makes what ran after it to do again; G2, first seen before S2, stays');
+  append(run, 'step', { step: '31', result: 'r', next: 'S\tx' });
+  assert.match(stateOf(run), /^ {2}do_not_redo: \[S1, G-PRE, G2, S2, "31"\]/m, 'a numeric id is quoted, a control character in next does not stop the sync');
+  append(run, 'step', { step: 'a]b', result: 'r', next: 'S9' });
+  append(run, 'step', { step: 'S9x', result: 'r', next: 'S9' });
+  assert.match(stateOf(run), /^ {2}do_not_redo: \[S1, G-PRE, G2, S2, "31", "a\]b", S9x\]/m, 'a quoted id holding ] still lets the list update');
+  assert.deepEqual(validateRun(run).filter((e) => !/does not exist|is empty/.test(e)), []);
+  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'r', loop: 'repro 9/9' }), [], 'the contract\'s loop form stays valid');
+  assert.match(checkEntry('step', { step: 'S2', result: 'r', back: 'yes' }).join(), /back must be true or false/);
+});
+
+test('a record line with "pending", "skipped" or "left" in another cell still cites its file', T, () => {
+  const run = runDir(); write(run, 'state.yaml', STATE);
+  write(run, 'evidence/final.md', '| AC matrix | verification/ac-matrix.md | 3/4 confirmed, 1 probable: manual check pending |\n| Full suite | evidence/suite.txt | 700 passed, 1 skipped |\n- the left panel: evidence/panel.png\n- e2e: not run (no env); regression: evidence/r2.txt green\n');
+  append(run, 'evidence', { id: 'E-S20', claim: 'c', status: 'confirmed', artifact: 'evidence/final.md' });
+  const errs = validateRun(run).join('\n');
+  for (const f of ['verification/ac-matrix.md', 'evidence/suite.txt', 'evidence/panel.png', 'evidence/r2.txt']) assert.match(errs, new RegExp(`cites ${f.replace('.', '\\.')}, which does not exist`));
 });
