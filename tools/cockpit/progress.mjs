@@ -135,7 +135,7 @@ function bySessions(ss, now) {
 export function sessionWaits(s, { runs = [], outcome = null, now = Date.now() } = {}) {
   if (!s?.live || s.status !== 'idle' || !awake(s, now)) return false;
   if (asksOwner(s)) return true;
-  if ((s.runs ?? []).some((l) => runs.some((r) => r && r.id === l?.run && (WAITING_RUN.has(r.status) || r.waiting)))) return true;
+  if ((s.runs ?? []).some((l) => l?.link === 'confirmed' && runs.some((r) => r && r.id === l.run && (WAITING_RUN.has(r.status) || r.waiting)))) return true; // a guessed link lists the gate on its own (plan 026)
   return outcome?.value === 'partial';
 }
 

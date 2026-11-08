@@ -11,23 +11,29 @@ import { S, shown } from '../state.js';
 import { card, href, link, pageOf, pill, reveal, tech, tipAttr } from './parts.js';
 
 const CLOSED = new Set(['done', 'partial', 'abandoned']);
+const PARTS = /\s+[·•\uFFFD]\s+/; // the pieces of a progress line
+const VERDICT = /^(?:verdict:?\s+)?(PASS WITH NOTES|PASS|FAILED|FAIL|BLOCKED)\b/;
 const VERDICTS = { 'PASS WITH NOTES': ['partial', 'Pass with notes'], PASS: ['ok', 'Pass'], FAIL: ['bad', 'Fail'], FAILED: ['bad', 'Fail'], BLOCKED: ['bad', 'Blocked'] };
 
 /** A run's number in its task: r2. */
 export const runNo = (r) => /-(r\d+)$/.exec(r.folder ?? '')?.[1] ?? r.run ?? '';
 
-/** A closed run's verdict, or null. No store holds it yet, so it is read from the progress line, in capitals only: a
- *  word in prose ("left layout, verdict") is not one. The pill says where it comes from. */
+/** Whether a run has ended. */
+export const closedRun = (run) => CLOSED.has(run?.status);
+
+/** A finished run's verdict, or null. No store holds it yet, so it is read from the progress line: a piece of it that
+ *  opens with the word in capitals. "G3 PASS" (a gate on the way), "CI FAIL" (a check) and a word in prose are not one,
+ *  and an abandoned run has none. The pill says where it comes from. */
 export function verdictOf(run) {
-  if (!CLOSED.has(run?.status)) return null;
-  const v = /\b(PASS WITH NOTES|PASS|FAILED|FAIL|BLOCKED)\b/.exec(run.progress ?? '')?.[1];
+  if (run?.status !== 'done' && run?.status !== 'partial') return null;
+  const v = String(run.progress ?? '').split(PARTS).map((p) => VERDICT.exec(p.trim())?.[1]).filter(Boolean).at(-1);
   return v ? { cls: VERDICTS[v][0], word: VERDICTS[v][1] } : null;
 }
 
 /** The progress line without what the row already says: the task, its state, and "spend" (one time measure, plan 024). */
 export function progressSays(run) {
   const self = new Set([run.subject, `${run.subject} ${run.run ?? ''}`.trim(), run.status]);
-  return String(run.progress ?? '').split(/\s+[·•\uFFFD]\s+/).map((p) => p.trim().replace(/\s*\(estimate [^)]*\)$/, ''))
+  return String(run.progress ?? '').split(PARTS).map((p) => p.trim().replace(/\s*\(estimate [^)]*\)$/, ''))
     .filter((p) => p && !self.has(p) && !/^spend\b/i.test(p)).join(' · ');
 }
 
@@ -43,13 +49,14 @@ function runTokens(run) {
   return ids.size ? S.snap.sessions.filter((x) => ids.has(x.id)).reduce((n, x) => n + (x.tokens_new ?? 0), 0) : 0;
 }
 
-/** Its phases in small. */
-export function miniSteps(run) {
+/** Its phases in small. Inside a link (inLink) it takes no tab stop of its own. */
+export function miniSteps(run, { inLink = false } = {}) {
   if (!run || run.legacy || !run.timeline?.lanes?.length) return '';
   const lanes = run.timeline.lanes;
   const idx = Math.max(0, lanes.indexOf(currentLane(run)));
   const closed = CLOSED.has(run.status);
-  return html`<span class="steps" ${tipAttr([`${pbName(run.playbook)}: phase ${idx + 1} of ${lanes.length}`, lanes.map((l) => l.title).join(' → ')])}>${
+  const tip = [`${pbName(run.playbook)}: phase ${idx + 1} of ${lanes.length}`, lanes.map((l) => l.title).join(' → ')];
+  return html`<span class="steps" role="img" aria-label="${pbName(run.playbook)}: phase ${idx + 1} of ${lanes.length}, ${lanes[idx]?.title ?? ''}" ${inLink ? html`data-tip="${tip.join('\n')}"` : tipAttr(tip)}>${
     lanes.map((l, i) => html`<span class="${closed || i < idx ? 'done' : i === idx ? 'now' : ''}"></span>`)}${closed ? '' : html`<em>${lanes[idx]?.title ?? ''}</em>`}</span>`;
 }
 
@@ -115,8 +122,8 @@ function runBody(run, project) {
   return html`${says ? html`<p class="say progress-line">${says}${run.state_behind
       ? html` <span class="hint">(from its state file, which is behind its ledger: the run is at gate ${run.waiting?.gate ?? '?'})</span>` : ''}</p>` : ''}
     ${budget}${repos}${phasesOn ? html`<div class="mt-14">${stepper(run)}</div>` : ''}
-    <div class="rmore">${S.details ? '' : reveal(key('stages'), stages ? 'phases and stages over time' : 'phases')}${
-      marks.length ? reveal(key('did'), `what it did: ${plural(stepsN, 'step')}, ${plural(gatesN, 'gate')}`) : ''}${
+    <div class="rmore">${S.details || (unusual && !stages) ? '' : reveal(key('stages'), unusual ? 'stages over time' : stages ? 'phases and stages over time' : 'phases')}${
+      marks.length && !S.details ? reveal(key('did'), `what it did: ${plural(stepsN, 'step')}, ${plural(gatesN, 'gate')}`) : ''}${
       ev.length ? reveal(key('evidence'), plural(ev.length, 'evidence record')) : ''}${
       run.files?.length ? reveal(key('files'), plural(run.files.length, 'file')) : ''}</div>
     ${stages && (S.details || shown(key('stages'))) ? html`<h3 class="sub-h">Stages over time</h3>${stages}` : ''}
@@ -136,26 +143,31 @@ function sessionLink(x, row) {
   return html`<span>${link(href.session(x.id), sesName(x))}${own ? '' : html` <span class="hint">filed under ${where}</span>`}</span>`;
 }
 
-/** A task's runs, newest first: each one line, opening in place. `openId` opens by itself, and a click turns any of them
- *  either way. Then the sessions outside any run, as "Other work". */
+/** A task's runs, newest first: each one line, opening in place. `openId` opens by itself and a click turns any of them
+ *  either way; the choice is kept per run and per direction, so what the operator opened or closed holds when `openId`
+ *  moves to another run. Then the sessions outside any run, as "Other work". */
 export async function runsCard(row, runs, sessions, openId) {
   if (!runs.length) return '';
   const named = (r) => sessions.filter((x) => (x.runs ?? []).some((l) => l.run === r.id));
+  const sure = (x, r) => (x.runs ?? []).some((l) => l.run === r.id && l.link === 'confirmed');
+  const whoLine = (label, list) => html`<span class="rclip rwho"><span class="oline-facts"><span>${label}</span>${list.map((x) => sessionLink(x, row))}</span></span>`;
   const inRun = new Set(runs.flatMap((r) => named(r).map((x) => x.id)));
   const other = sessions.filter((x) => !inRun.has(x.id));
-  const items = await Promise.all([...runs].sort((a, b) => ms(b.started) - ms(a.started)).map(async (r) => {
-    const open = (r.id === openId) !== shown(`run-${r.id}`);
+  const items = await Promise.all([...runs].sort((a, b) => (ms(b.started) || 0) - (ms(a.started) || 0)).map(async (r) => {
+    const auto = r.id === openId;
+    const toggle = `run-${auto ? 'close' : 'open'}-${r.id}`;
+    const open = auto !== shown(toggle);
     const full = open ? (await detail('run', r.id)) ?? r : r;
     const n = prOf(r.subject);
     const joined = r.subject !== row.subject ? S.snap.subjects.find((x) => x.project === r.project && x.subject === r.subject)?.alias_how : null;
     const who = named(r);
     return html`<li class="ritem ${open ? 'open ' : ''}${r.waiting ? 'waits' : ''}"><div class="ritem-head">
-      <button class="ritem-toggle" data-show="run-${r.id}" aria-expanded="${String(open)}"><span class="ritem-chev" aria-hidden="true">${open ? '▾' : '▸'}</span><span class="ritem-main"><span class="ritem-title"><b>${pbName(r.playbook) || r.folder}</b> ${runNo(r)}${n ? html` <span class="count">PR #${n}</span>` : ''}</span>${runFacts(r)}</span></button>
+      <button class="ritem-toggle" data-show="${toggle}" aria-expanded="${String(open)}"><span class="ritem-chev" aria-hidden="true">${open ? '▾' : '▸'}</span><span class="ritem-main"><span class="ritem-title"><b>${pbName(r.playbook) || r.folder}</b> ${runNo(r)}${n ? html` <span class="count">PR #${n}</span>` : ''}</span>${runFacts(r)}</span></button>
       <div class="ritem-side">${miniSteps(r)}${runMarks(r)}</div></div>
       ${open ? html`<div class="ritem-body">${joined === 'run' ? html`<p class="hint">Probable: joined by the session that ran it.</p>` : ''}${
-        who.length ? html`<span class="rclip rwho"><span class="oline-facts"><span>Ran by</span>${who.map((x) => sessionLink(x, row))}</span></span>` : ''}${runBody(full, row.project)}</div>` : ''}</li>`;
+        who.some((x) => sure(x, r)) ? whoLine('Ran by', who.filter((x) => sure(x, r))) : ''}${who.some((x) => !sure(x, r)) ? whoLine('Probably ran by', who.filter((x) => !sure(x, r))) : ''}${runBody(full, row.project)}</div>` : ''}</li>`;
   }));
-  const rest = other.length ? html`<li class="ritem other"><div class="ritem-other"><b>Other work</b> <span class="count">${plural(other.length, 'session')}</span><span class="rclip rwho"><span class="oline-facts">${
+  const rest = other.length ? html`<li class="ritem other"><div class="ritem-other"><b>Other work</b> <span class="count">${plural(other.length, 'session')}${other.length > 5 ? ', the latest 5' : ''}</span><span class="rclip rwho"><span class="oline-facts">${
     other.slice(-5).reverse().map((x) => sessionLink(x, row))}</span></span></div></li>` : '';
   return card('Playbook runs', html`<ol class="rstack">${items}${rest}</ol>`, { flush: true, hint: 'newest first; each opens in place' });
 }

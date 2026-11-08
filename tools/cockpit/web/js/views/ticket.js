@@ -34,7 +34,7 @@ export async function viewTicket(project, subject, runId) {
   const row = s.subjects.find((x) => x.project === project && x.subject === subject);
   if (!row) return empty(`No subject ${subject} in ${projName(project)}.`);
   // The ticket with its branch aliases (plan 013 D1): their runs, sessions and alerts are the ticket's.
-  const runs = taskRuns(row).sort((a, b) => ms(a.started) - ms(b.started));
+  const runs = taskRuns(row).sort((a, b) => (ms(a.started) || 0) - (ms(b.started) || 0));
   // The run the page speaks for: the one asked by its address, else the newest that waits for the owner, else the newest.
   const pick = runs.find((r) => r.id === runId) ?? [...runs].reverse().find((r) => r.waiting) ?? runs.at(-1);
   const sessions = taskSessions(row).map((x) => ({ ...x, linkKind: pick ? (x.runs.find((l) => l.run === pick.id)?.link ?? 'subject')

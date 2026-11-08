@@ -8,7 +8,7 @@ import { lite } from '../../../serve.mjs';
 import { S } from '../state.js';
 import { route } from '../routes.js';
 import { rail } from './rail.js';
-import { progressSays, runNo, verdictOf } from '../ui/runs.js';
+import { progressSays, runNo, runsCard, verdictOf } from '../ui/runs.js';
 import { mergeMs } from '../ui/task.js';
 import { sentence } from '../../../shared/format.mjs';
 import { sessionAsks } from '../derive.js';
@@ -47,9 +47,9 @@ test('a ticket stacks its runs newest first with no tabs, and only the newest op
 });
 
 test('a run opens alone and closes on its own, in place, whatever the newest does', T, async () => {
-  load(THREE, [`run-${THREE[0].id}`]);
+  load(THREE, [`run-open-${THREE[0].id}`]);
   assert.deepEqual(open(await ticket()), [['r3', 'true'], ['r2', 'false'], ['r1', 'true']]);
-  load(THREE, [`run-${THREE[2].id}`]);
+  load(THREE, [`run-close-${THREE[2].id}`]);
   assert.deepEqual(open(await ticket()), [['r3', 'false'], ['r2', 'false'], ['r1', 'false']], 'the one open by default closes too');
 });
 
@@ -165,4 +165,65 @@ test('a last word shorter than a sentence is no result', T, () => {
   const says = sessionAsks({ waits: true, live: true, status: 'idle', ask: { kind: 'report', questions: [], options: [], summary: 'Sim.' } });
   assert.doesNotMatch(says, /Sim\./);
   assert.match(says, /^Finished/);
+});
+
+test('review 3: what the operator chose holds when the run the page speaks for changes', T, async () => {
+  const waits = { ...THREE[0], status: 'waiting-human', waiting: { gate: 'G5', since: '2026-11-01T10:30:00Z' } };
+  load([waits, THREE[1]]);
+  assert.deepEqual(open(await ticket()), [['r2', 'false'], ['r1', 'true']]);
+  const toOpen = /data-show="(run-[^"]*-r2)"/.exec(await ticket())[1];
+  load([THREE[0], THREE[1]], [toOpen]);
+  assert.deepEqual(open(await ticket()), [['r2', 'true'], ['r1', 'false']], 'r1 was answered: the r2 being read stays open');
+  load([THREE[0], THREE[1]]);
+  const toClose = /data-show="(run-[^"]*-r2)"/.exec(await ticket())[1];
+  load(THREE, [toClose]);
+  assert.deepEqual(open(await ticket()), [['r3', 'true'], ['r2', 'false'], ['r1', 'false']], 'r2 was closed: a newer run does not reopen it');
+});
+
+test('review 3: a gate passed on the way or a failed check is no verdict, and an abandoned run has none', T, () => {
+  assert.equal(verdictOf({ status: 'abandoned', progress: 'ABC · verdict PASS · stopped' }), null);
+  assert.equal(verdictOf({ status: 'partial', progress: 'ABC · G3 PASS · stopped' }), null);
+  assert.equal(verdictOf({ status: 'done', progress: 'ABC · G5 PASS · CI FAIL' }), null);
+  assert.equal(verdictOf({ status: 'done', progress: 'ABC · verdict: PASS' }).word, 'Pass');
+  assert.equal(verdictOf({ status: 'done', progress: 'ABC · verdict FAIL · re-test opened as r3' }).word, 'Fail');
+});
+
+test('review 3: a guessed link says probably, and no run line nests a second tab stop', T, async () => {
+  load([THREE[1]]);
+  const row = S.snap.subjects.find((x) => x.subject === base.subject && x.project === base.project);
+  const sure = { id: 's-sure', subject: base.subject, title: 'Sure one', runs: [{ run: THREE[1].id, link: 'confirmed' }] };
+  const guess = { id: 's-guess', subject: base.subject, title: 'Guessed one', runs: [{ run: THREE[1].id, link: 'probable' }] };
+  const body = text(String(await runsCard(row, [THREE[1]], [sure, guess], THREE[1].id)));
+  assert.match(body, /Ran by Sure one/);
+  assert.match(body, /Probably ran by Guessed one/);
+  assert.doesNotMatch(body, /Other work/);
+  load([{ ...THREE[2], timeline: full.timeline }]);
+  const line = /<a class="rline"[\s\S]*?<\/a>/.exec(String(await route('#/runs')))[0];
+  assert.doesNotMatch(line, /tabindex/);
+  assert.match(line, /class="steps" role="img" aria-label="[^"]*phase \d+ of \d+/);
+});
+
+test('review 3: a run not started sorts last, and one of unknown status is not called finished', T, async () => {
+  const none = mk(2, { started: null, progress: null });
+  load([THREE[0], none, mk(3, { progress: null })]);
+  assert.deepEqual(open(await ticket()).map(([n]) => n), ['r3', 'r1', 'r2']);
+  load([mk(1, { status: 'unknown', progress: null })]);
+  const html = String(await route('#/runs'));
+  assert.deepEqual([...html.matchAll(/<h2>([^<]+)/g)].map((m) => m[1]).slice(0, 1), ['Running']);
+});
+
+test('review 3: what is on screen has no "Show" button, and Other work says it names the latest five', T, async () => {
+  load([THREE[2]]);
+  S.details = true;
+  const detailed = await ticket();
+  assert.doesNotMatch(detailed, /data-show="did-/);
+  S.details = false;
+  load([{ ...THREE[2], status: 'blocked', waiting: { gate: 'G2', since: '2026-11-01T10:30:00Z' } }]);
+  const blocked = text(await ticket());
+  assert.match(blocked, /Show stages over time/);
+  assert.doesNotMatch(blocked, /Show phases/);
+  load([THREE[1]]);
+  const row = S.snap.subjects.find((x) => x.subject === base.subject && x.project === base.project);
+  const many = Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, subject: base.subject, title: `S ${i}`, runs: [] }));
+  assert.match(text(String(await runsCard(row, [THREE[1]], many, THREE[1].id))), /Other work 7 sessions, the latest 5/);
 });

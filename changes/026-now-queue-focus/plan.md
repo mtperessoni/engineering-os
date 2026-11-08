@@ -57,6 +57,13 @@ A walk-through on 2026-11-08 with a hidden server on port 4319 and headless scre
   - Tests: `web/js/views/now.test.mjs` (5).
   - Headless probe (`probe.mjs` in the session scratchpad) at 1440 and 390, light and dark: one title x per width, the buttons in place before and after "Answer" opens, 0 orphan separators, an 8 px gap under each heading, no horizontal scroll, no console error.
   - Sent to a1 (their files): the bare-number quick answers (`reply.js`, `shared/reply.mjs`), the alert list's orphan "·" (`ui/work.js`), and `reply.css`'s `.oline-reply` rule, now overridden in `queue.css`.
+- 2026-11-08: review 3/5, over `9aaf807..4d96e29`: 0 Critical, 0 High, 5 Medium, 7 Low (all by reading; each one fixed got a failing test or a look first).
+  - A session with a guessed link to a waiting run still counted as an answer with no question, and raised the counts: `sessionWaits` now takes confirmed links only.
+  - A run's open or closed state inverted when the run the page speaks for changed, shutting the one being read: the choice is now kept per run and per direction (`run-open-`, `run-close-`).
+  - A green "Pass" came from "G3 PASS" or "CI FAIL" and on abandoned runs: a verdict is now a piece of the progress line that opens with the word, and only on done or partial. Real lines keep theirs.
+  - "Ran by" stated a guess as fact: guesses now read "Probably ran by". The phases inside a `#/runs` link no longer take a tab stop and carry an `aria-label`.
+  - Low, fixed: a run not started sorts last; unknown status is not "Finished"; `.ritem-side` and `.steps` can shrink and wrap; a reveal whose content is forced on is gone; "Other work" says it names the latest 5.
+  - Low, not fixed here: `miniSteps` and `.steps` have a second copy at `4d96e29`. Plan 028 (engineering-os-14) removes the other copies in its working tree, not yet committed.
 - 2026-11-08: slice 5 done, runs as a timeline: plan 025 slice 3 and plan 024 slices 2 to 4, taken over from a1 at the owner's request ("implemente tudo"). Plan 028's Activities card is merged into it, agreed with engineering-os-14.
   - The ticket stacks its runs newest first with no tabs (`ui/runs.js`); each line says its playbook, state, verdict, phases, time and new tokens, and opens alone, in place. `#/runs` (`views/runs.js`) lists every run by what it needs; a filter by playbook is a link.
   - Plan 024: one "spent" on the page, with "spend" taken out of the progress line (slice 2). A repeated stage is one chip with its count, and an open run holds its steps, gates, answers and files (slice 3). The waiting card already led with the structured ask; a last word shorter than a sentence ("Sim.") is no longer shown (slice 4).
