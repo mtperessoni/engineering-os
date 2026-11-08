@@ -51,3 +51,6 @@ Standing rules from the owner: the skill runs as autonomously as it can, and whe
 Auditing pr-review, ticket-tester and doc-audit (recorded as debt, one delivery each); the harness base context (plan 020 phase 3); pushing.
 
 ## Log
+
+- 2026-11-08 Slice 1 committed as `5e7029d`, installed by the post-commit hook. Start load 3.3k tokens (was 15.9k), by the budget test. A replay of the skill's ledger lines on a synthetic run validated at every gate, except one sample line of the replay itself with a short SHA; that gap put the target formats on the skill. The eval is not run: the permission classifier denied a nested `claude -p` with broad tools, so it waits on the owner.
+- 2026-11-08 Slice 2: efficiency standard, budget test over every skill with the debt list, run contract 4b, label check digit defect, PRD one page, `_shared` mentions, memory and inbox.

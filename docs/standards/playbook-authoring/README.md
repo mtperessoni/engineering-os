@@ -54,6 +54,7 @@ Every playbook needs the same run-time mechanics: create or resume run state, re
 
 | Part | Load when |
 |---|---|
+| [efficiency.md](efficiency.md) | You write, change or audit a playbook or skill, or one runs slow, spends too many tokens or stops the owner too often |
 | [writing-steps.md](writing-steps.md) | You write or rewrite a step or a `Load:` line |
 | [gates-and-evidence.md](gates-and-evidence.md) | You place a gate, define evidence or word a claim |
 | [branching-and-exceptions.md](branching-and-exceptions.md) | You add an exception, route, resume path, handoff, escalation or loop limit, or a run left the happy path |

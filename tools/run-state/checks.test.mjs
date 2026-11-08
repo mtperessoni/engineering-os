@@ -137,6 +137,12 @@ test('labels: an ID the ledger lacks, a label with no ID and confirmed over a pr
   assert.match(p[2].why, /unverified/);
 });
 
+test('labels: a rule citation states no fact, so a line that only introduces sub-lines stays exempt', T, () => {
+  const msg = 'Facts\n- Slices (each within one slice of [R-DEL-01]):\n  - S1 x, 10 min (probable, E-S13-2)\n';
+  assert.deepEqual(labelProblems(msg, known()), []);
+  assert.equal(labelProblems('Facts\n- Slices of [R-DEL-01] take 30 min:\n', known()).length, 1, 'a digit outside the citation is still a fact');
+});
+
 test('labels: a line after the choices is checked again (a trailing status note needs its label)', T, () => {
   const p = labelProblems('Choices:\n1. Post it. A) yes C) no\n2. Stop.\n\nThis is a dry run: the run stops here at G4.1, waiting-human.\n', known());
   assert.deepEqual(p.map((x) => x.line), [5]);

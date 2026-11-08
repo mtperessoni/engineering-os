@@ -1,8 +1,8 @@
 # AC-V: proving each acceptance item at HEAD
 
-Read when: the run picks a proof method for its acceptance items (the go-ahead sheet, or ticket-tester's test plan), or reaches its first AC verification (bug-resolution, feature-development, ticket-tester). Replaces feature-development `references/ac-verify.md` and the AC matrix of bug-resolution `references/evidence-records.md`: both playbooks now use this one method and one matrix format.
+Read when: the run picks a proof method for its acceptance items (the go-ahead sheet, or ticket-tester's test plan), or reaches its first AC verification (bug-resolution, ticket-tester). Replaces the AC matrix of bug-resolution `references/evidence-records.md`: this is the one method and matrix format.
 
-AC-V takes the approved acceptance items (feature-development `work/acceptance.md`; bug-resolution the ticket's expected behaviour plus the go-ahead's rows), the HEAD SHA of each repository and `<run>`, and writes `verification/ac-matrix.md`.
+AC-V takes the approved acceptance items (bug-resolution: the ticket's expected behaviour plus the go-ahead's rows), the HEAD SHA of each repository and `<run>`, and writes `verification/ac-matrix.md`.
 
 ## 1. Proof methods
 
@@ -22,7 +22,7 @@ Choose the method when the item is written, not at verification: the go-ahead sh
 
 A criterion a user can observe in the UI is proved where the user sees it, because a unit test can pass while the screen still shows the old behaviour.
 - **Method**: every UI-observable item gets `e2e` (a unit or integration test may be added beside it); items not observable in the UI keep `unit` or `integration`. A weaker method for a UI-observable item is a deviation on the sheet, with its reason.
-- **Red first**: the spec is written before the change and run at the base, where it must fail on the assertion for the missing behaviour, not on a selector, a login or the environment. The go-ahead sheet shows each item's method and spec path. The red run is recorded where the spec is written (run-contract §2b): a bug's reproduction at G1, before the go-ahead; a feature's acceptance spec at the slice's start commit after the go-ahead, before the change (feature-development step 12). A spec that passes at the base proves nothing about the change: rewrite it, or record that the behaviour already exists as a fact for the sheet.
+- **Red first**: the spec is written before the change and run at the base, where it must fail on the assertion for the missing behaviour, not on a selector, a login or the environment. The go-ahead sheet shows each item's method and spec path. The red run is recorded where the spec is written (run-contract §2b): a bug's reproduction at G1, before the go-ahead. A spec that passes at the base proves nothing about the change: rewrite it, or record that the behaviour already exists as a fact for the sheet.
 - **Green last**: after the change and its review, the spec passes in N of N headless runs at HEAD (N at least 3; a bug uses its reproduction's N).
 - **No UI runner bound** (run-contract §2b): say so on the sheet as a default, "proof: unit + manual check"; never drop to unit silently. At AC-V such an item gets status `probable: manual check pending` once its unit test is green at HEAD, and its Note says what the owner checks (screen, steps, identity by env-var name, expected result). The owner's check is asked on the ship sheet (§4), because only the owner can make it and the run must not wait for it before then.
 - **Bug variant**: AC-1, the ticket's expected behaviour, is proved by the reproduction turned regression test (`regression N/N`); AC-r rows prove the adjacent flows the fix touches, with `e2e` when they are UI-observable.
@@ -58,10 +58,10 @@ Last review round read: <short SHA> (review <N>/5). Same as HEAD: <yes | no: the
 AC: 4/5 confirmed, 1 probable: manual check pending. Parity: 5/6 by rows, 1 by deviation.
 ```
 
-- IDs: `AC-n` the ticket's or the approved items; `AC-n.k` a case derived from a business rule of `AC-n` (ticket-tester: a boundary, an invalid input, a role without the right); `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when a frame is linked; `D-<n>` a design row (feature-development).
+- IDs: `AC-n` the ticket's or the approved items; `AC-n.k` a case derived from a business rule of `AC-n` (ticket-tester: a boundary, an invalid input, a role without the right); `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when a frame is linked; `D-<n>` a design row.
 - **The row's test reaches the state it names**: a row for a transient state (loading, an error, an empty list) cites a test that holds the app in that state and asserts it there (a delayed or forced response), never one that only renders the final state.
 - **Met** means `confirmed` at the current HEAD. Each row also gets an `evidence` ledger line with its ID, claim, status, artifact and `kind`.
-- **Manual check pending** counts as met at the final-verification gate (feature G3.4, bug G4) only when the go-ahead approved the "unit + manual check" default for that row and its unit test is green at HEAD. The ship sheet then carries one item per such row; the owner's answer is recorded as an `answer` line, and an A adds an `evidence` line (kind `check`, artifact the answer) that turns the row `confirmed`. A B (the check fails) is an unmet row: back to the fix step under the playbook's loop. Until answered, every sheet and report counts these rows apart from the confirmed ones.
+- **Manual check pending** counts as met at the final-verification gate (bug G4) only when the go-ahead approved the "unit + manual check" default for that row and its unit test is green at HEAD. The ship sheet then carries one item per such row; the owner's answer is recorded as an `answer` line, and an A adds an `evidence` line (kind `check`, artifact the answer) that turns the row `confirmed`. A B (the check fails) is an unmet row: back to the fix step under the playbook's loop. Until answered, every sheet and report counts these rows apart from the confirmed ones.
 - A HEAD that moves after a row was proven makes that row stale: rerun it, or only the touched rows when the diff since the proof clearly cannot reach the others (say which).
 
 ## 5. When the AC gate fails twice

@@ -17,7 +17,6 @@ The route is a go-ahead (or review) sheet whose first item is the route choice. 
 | Playbook | Subject found | Choices on the sheet |
 |---|---|---|
 | bug-resolution | Ticket done or released, bug still reported | 1. **Verify only**: reproduce at `origin/<pr_base>` head, read-only; reproduced continues as a new delivery that cites the earlier fix; not reproduced ends with the evidence. 2. **Fix again** directly (when the reproduction is already in hand). 3. **Stop**: report the facts. |
-| feature-development | Story merged or done | 1. **Verify only**: one slice with no file changes, AC-V (`shared/ac-verify.md`) at `origin/<pr_base>` head, no branch, no PR. 2. **Follow-up delivery** for the gaps verification found, from `origin/<pr_base>`. 3. **Stop**. |
 | pr-review | PR merged | A **post-merge review**: the same passes over merge base to merge commit, with no verdict item (the host takes none after a merge); findings become follow-up items (a summary comment, a ticket, or a new delivery), each its own outward item. Choices: 1. post-merge review, 2. stop. |
 | pr-review | PR declined or superseded | 1. Review the superseding PR instead, when the host names one. 2. Stop. |
 | pr-feedback | PR merged | 1. **Replies only**: answer the open threads, no push and no code; a "fixed in" reply only for a fix already on the base. 2. **Follow-up delivery**: findings still present on `origin/<pr_base>` become a new bug-resolution or feature-development run from `origin/<pr_base>` (a new branch and PR, never a push to the merged branch). 3. **Stop**. |

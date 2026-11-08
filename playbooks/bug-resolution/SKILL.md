@@ -37,11 +37,7 @@ The owner decides at every human gate, and nothing skips one; in autonomous mode
 
 ## Run records
 
-Every call re-reads the whole context, so a call that only records costs as much as one that works. The ledger keeps every line contract §4 asks for, in the order of the run; what changes is how lines get there:
-- **On the command that finishes the step.** Append a step's lines in the same shell call as the command that completes it, right after it: `<command> > <out>; node "$EOS_CORE/tools/run-state/ledger.mjs" append <run> --batch - <<'EOF'` then one `<kind> <json>` per line, then `EOF`. Several lines of one moment go in one `--batch` (all or nothing). A call of its own only when nothing else runs at that moment (an answer, a gate on a record already written).
-- **Never inline JSON** on a command line: shell quoting breaks it, and a broken append forces lines written late. Use the quoted heredoc above, or `@file`.
-- **SHAs from git.** Every SHA in a path, a record or a sheet comes from git in the same command (`H=$(git rev-parse --short=12 HEAD)`), never typed from memory.
-- **Waiting.** While a background task (a suite, a dev server) runs and no owner decision is pending, do the work that does not depend on it, then wait for it in the same turn (Monitor on its output until it ends). A turn that ends on a status line reads as a hand-back.
+Contract §4b: ledger lines ride on the command that finishes their step, never inline JSON, SHAs from git, and background work is waited on in the same turn. Read it at step 2.
 
 **Never** (the rule's enforcer is its `rules/index.md` row; a check named here adds to it):
 - commit, change a tracked file or write to the tracker before the G2 answer ([R-SCOPE-01]);
