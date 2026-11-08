@@ -11,11 +11,11 @@ What was asked is more than the ticket's text. Read each source that exists, as 
 | Source | Where | What it gives |
 |---|---|---|
 | `ticket` | the tracker, else the pasted text (step 4) | criteria, business rules, design links |
-| `plan` | the last closed feature-development run of this subject: `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r<N>/`, its `work/acceptance.md` and the out-of-scope item of `sheets/go-ahead.md` | the acceptance items the owner approved, what was left out |
+| `plan` | the last closed feature-development run of this subject: `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r<N>/`, its `sheets/plan.md` | the acceptance items the owner approved, what was left out |
 | `grooming` | the my-* workflow state, `~/.claude/my-workflow/<workspace>/<subject>/skills/grooming.md`, else under `_closed/<subject>/` (`<workspace>` as that workflow's protocol defines it) | criteria with their IDs, Scope Out, open pendencies |
 | `doc` | each document the ticket links: a Confluence page through the tracker connector, a PRD, TRD or ADR file read at the subject commit | rules and criteria stated there |
 
-- **Disagreement**: when two sources state a criterion differently, the row follows the latest decision the owner approved, in this order: `plan` (the go-ahead), then `grooming`, then `ticket`; a `doc` never overrides those three. The row's Note keeps the other wording, and the final sheet's Facts list each disagreement with the reading taken. A disagreement that leaves no observable reading is a G-ASK question.
+- **Disagreement**: when two sources state a criterion differently, the row follows the latest decision the owner approved, in this order: `plan` (as answered), then `grooming`, then `ticket`; a `doc` never overrides those three. The row's Note keeps the other wording, and the final sheet's Facts list each disagreement with the reading taken. A disagreement that leaves no observable reading is a G-ASK question.
 - **Criteria found outside the ticket** (an approved item or a grooming criterion the ticket lacks) are rows too, with their `Source`.
 - **Out of scope**: each item a `plan` or `grooming` source puts out of scope is checked at traceability (§3).
 - **Open pendencies** of the grooming state are facts on the final sheet; one that decides a row's expected result makes that row `probable: reading`.

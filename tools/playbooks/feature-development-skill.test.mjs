@@ -41,7 +41,51 @@ test('the phases keep the owner\'s order, with three stops', T, () => {
   const order = ['Read', 'Map', 'Plan', 'Build', 'Review', 'Validate', 'Tests', 'Ship', 'Finish'].map((p) => skill().indexOf(`## ${p}`));
   assert.ok(order.every((n) => n > 0), `a phase heading is missing: ${order}`);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  for (const gate of ['G1.9', 'G-VALIDATE', 'G4.4']) assert.ok(skill().includes(gate), gate);
+  const phase = (name, next) => skill().slice(skill().indexOf(`## ${name}`), skill().indexOf(`## ${next}`));
+  for (const [name, next, gate] of [['Plan', 'Build', 'G1.9'], ['Validate', 'Tests', 'G-VALIDATE'], ['Ship', 'Finish', 'G4.4']]) {
+    assert.match(phase(name, next), new RegExp(`${gate.replace('.', '\\.')} \`waiting\`[^.]*\\bstop\\b`), `${name} waits at ${gate} and stops`);
+  }
+});
+
+test('the ok at validation is recorded, so a lost session resumes at the tests and not at the sheet', T, () => {
+  const validate = skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests'));
+  assert.match(validate, /On the ok: an `answer` line, then G-VALIDATE `pass` with `next` `tests`/);
+});
+
+test('a resumed run reads its review lines, so it reuses the branch and keeps the round count', T, () => {
+  const read2 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
+  assert.match(read2, /`review` lines/);
+  assert.match(read2, /existing branch/);
+});
+
+test('review rounds outside Review count in the 3, and a run with none left asks', T, () => {
+  const validate = skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests'));
+  assert.match(validate, /counted in the 3/);
+  assert.match(validate, /ask now/);
+  assert.match(read('references/tests.md'), /counted in the 3; none left, or a Critical or High in it: ask now/);
+});
+
+test('a fix to product code in the test phase gets the full suite again, so "clean" is true of what ships', T, () => {
+  assert.match(read('references/tests.md'), /last fix that changed product code/);
+});
+
+test('the test subagent is told how to record its servers, and the rule allows it', T, () => {
+  const t = read('references/tests.md');
+  assert.match(t, /process \{"command":[^}]*"event":"started","pid":/);
+  assert.match(t, /"event":"stopped"/);
+  assert.match(rule('delivery.md', 'R-AGT-01'), /feature-development/);
+});
+
+test('the closing message repeats each Done when item as met or not', T, () => {
+  const finish = skill().slice(skill().indexOf('## Finish'));
+  assert.match(finish, /`Done when` item, met or not, with its evidence/);
+});
+
+test('ticket-tester reads the plan this skill writes, not the files it no longer writes', T, () => {
+  const plan = fs.readFileSync(path.join(CORE, 'playbooks', 'ticket-tester', 'references', 'test-plan.md'), 'utf8');
+  const row = plan.split(/\r?\n/).find((l) => l.startsWith('| `plan` |')) ?? '';
+  assert.match(row, /sheets\/plan\.md/);
+  assert.doesNotMatch(plan, /work\/acceptance\.md|sheets\/go-ahead\.md/);
 });
 
 test('it runs on its own and asks when in doubt, never assuming', T, () => {

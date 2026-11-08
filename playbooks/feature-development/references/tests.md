@@ -17,7 +17,9 @@ Goal: prove each acceptance criterion of {ticket key} end to end at {repo}@{sha1
 
 Inputs: {run}/sheets/plan.md (the criteria and how each is tested), the worktree {path}, how the stack starts: {from the map}.
 
-- Backend: start the real API from this worktree, never mocks, with a `process` line for its PID. Exercise each criterion's endpoint over HTTP, keeping the script and output in {run}/evidence/, then run the repository's whole API test suite against it.
+Every server you start is recorded in the command that starts it, and again in the one that stops it: `node "$EOS_CORE/tools/run-state/ledger.mjs" append {run} --batch - <<'EOF'`, then `process {"command":"<the command>","event":"started","pid":<its pid>}`, then `EOF`; on stopping, the same line with `"event":"stopped"`.
+
+- Backend: start the real API from this worktree, never mocks. Exercise each criterion's endpoint over HTTP, keeping the script and output in {run}/evidence/, then run the repository's whole API test suite against it.
 - UI: write Playwright specs in {folder}, one per flow, reaching the exact state each criterion names (a loading state needs a held request, an error needs a forced one). Read the page by its text snapshot before any screenshot ([R-CTX-01]).
 - Design items, only when the plan lists them: one screenshot at the frame's width per screen, kept in {run}/evidence/, and say which items are present, in order, with the drawn copy.
 - A flow that has both runs both.
@@ -37,9 +39,9 @@ A failure: rerun only the failed test files at the base SHA in a temporary detac
 
 ## 4. A fix in this phase
 
-Make the smallest fix, with a failing test first for a logic defect ([R-TEST-01]). Then rerun only what it can reach: the related tests and the spec or suite file that failed. Run the full suite again only when the fix changes code other projects import.
+Make the smallest fix, with a failing test first for a logic defect ([R-TEST-01]). Then rerun only what it can reach: the related tests and the spec or suite file that failed. After the last fix that changed product code, run `full_suite` once more as in section 3, so its result is true of what ships; a fix to a spec alone does not need it.
 
-It goes back to review only when it touches auth, permissions or data writes, or exceeds 150 changed lines outside tests: one round over the fix diff, counted in the 3. Nothing else returns to review, and the phase does not restart.
+It goes back to review only when it touches auth, permissions or data writes, or exceeds 150 changed lines outside tests: one round over the fix diff, counted in the 3; none left, or a Critical or High in it: ask now. Nothing else returns to review, and the phase does not restart.
 
 The same failure twice, or a defect the fix would have to go outside the plan for: ask now ([R-TEST-03]).
 

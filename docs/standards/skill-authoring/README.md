@@ -19,6 +19,8 @@ A skill exists only when a baseline run **without** it fails at least one assert
 - a fact is a knowledge entry ([knowledge-entry.md](../knowledge-entry.md));
 - an end-to-end process with gates is a playbook ([playbook standard](../playbook-authoring/README.md)).
 
+A skill that runs for many calls also follows the [efficiency standard](../playbook-authoring/efficiency.md).
+
 Evidence for gaps comes from the field: the session history and the use-case scan ([use-case-scan](../../research/use-case-scan.md)). Skills stay inline in their playbook until a second caller needs them (R2-D12).
 
 ## Where a skill lives

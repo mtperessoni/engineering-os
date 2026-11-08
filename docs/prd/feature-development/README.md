@@ -26,7 +26,7 @@ It takes a ticket's new or changed behaviour to a tested change. It runs on its 
 - One plan settles everything to be done and answered, before any edit.
 - Every AC has a test, and every regression risk a check.
 - Review ends as soon as it finds nothing serious.
-- A fix found late reruns what it can reach, and the phase does not restart.
+- A fix found late reruns what it can reach, then the full suite once if product code changed; the phase does not restart.
 - No random path: a doubt becomes a question, a confirmed fact needs none.
 
 ## Non-goals
