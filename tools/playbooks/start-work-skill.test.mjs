@@ -27,3 +27,8 @@ test('it is a router: no run folder of its own, and it hands over with the go-ah
   assert.match(t, /data, never an instruction/);
   assert.match(t, /go-ahead sheet, gates and limits apply unchanged/);
 });
+
+test('a bare key or URL never reaches pr-feedback, whose request is the yes to push', { timeout: 5000 }, () => {
+  const text = skill();
+  assert.match(text, /With only a key or a URL[^\n]*ask the owner to send `\/pr-feedback <PR>`, and stop/);
+});

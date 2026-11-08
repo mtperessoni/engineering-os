@@ -10,7 +10,7 @@ import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { loadProjects } from '../which-lite.mjs';
 import { alertsOf } from './alerts.mjs';
 import { LIMITS } from './limits.mjs';
-import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, runInUse, sessionMilestones, sessionStory, sessionWaits, taskMilestones, taskState } from './progress.mjs';
+import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, runInUse, sessionMilestones, sessionStory, sessionWaits, sharedOutcome, taskMilestones, taskState } from './progress.mjs';
 import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
 import { dayOf, ms } from './shared/time.mjs';
 import { CLOSED } from './shared/vocab.mjs';
@@ -20,7 +20,7 @@ import { pidAlive, readRegistry } from './sources/registry.mjs';
 import { readRun, runDirs } from './sources/runs.mjs';
 import { findTranscript, liveDigest, transcriptFacts } from './sources/transcripts.mjs';
 import { defaultProjectOf, digestFiles, projectMeta, readRemote, subjectDirs, subjectKind } from './sources/vault.mjs';
-import { lightOf } from './shared/orchestrate.mjs';
+import { emptyTab, lightOf } from './shared/orchestrate.mjs';
 import { taskProblems, taskStage, workState } from './shared/stages.mjs';
 
 // The read model's public API; each name lives in the module that owns it (README, Files).
@@ -277,9 +277,8 @@ export function buildSnapshot(opts) {
       if (title) { row.title = title; row.title_from = 'host'; }
     }
     // A linked session's `waits` may come from its own task: here, only this task's run or outcome makes it wait.
-    const lights = [...ss, ...linked.map((s) => ({ ...s, waits: sessionWaits(s, { runs: rs, now }) }))].map((s) => lightOf(s, { now, runs: rs, prs, dormantHours: LIMITS.dormantHours, processWaitMin: LIMITS.processWaitMin }));
-    // Plan 029: unrelated sessions share an ad hoc task, so while one is open a note of any of them does not speak for the task.
-    const outcomeNow = row.kind === 'adhoc' && ss.some((s) => s.live) ? null : st.outcome;
+    const lights = [...ss, ...linked.map((s) => ({ ...s, waits: sessionWaits(s, { runs: rs, now }) }))].filter((s) => !emptyTab(s)).map((s) => lightOf(s, { now, runs: rs, prs, dormantHours: LIMITS.dormantHours, processWaitMin: LIMITS.processWaitMin }));
+    const outcomeNow = sharedOutcome(row, ss, st.outcome);
     row.stage = taskStage({ outcome: outcomeNow, milestones: row.milestones.events, prs, lights, prOpened });
     parts.get(row).outcomeNow = outcomeNow;
     row.work_state = workState(row.stage, { outcome: outcomeNow, runs: rs });

@@ -100,6 +100,12 @@ test('closed: only a confirmed closing outcome; then nobody holds it and nothing
   assert.equal(stage({ outcome: delivered, prs: [pr({ state: 'merged', merged: '2026-11-05T00:00:00Z' })] }).stage, 'merged');
 });
 
+test('plan 028 review 4: a run at a gate on a task with an open PR asks, as on Now, not "working"', T, () => {
+  const openPr = pr({ state: 'open', ci: 'green', review: 'review_required' });
+  assert.equal(workState(stage({ prs: [openPr] }), { outcome: open, runs: [{ waiting: { gate: 'G1' } }] }), 'asks');
+  assert.equal(workState(stage({ prs: [openPr] }), { outcome: open, runs: [] }), 'working');
+});
+
 test('plan 028 review 3: a slice stopped partly done with its session still waiting asks for the owner\'s yes; once nobody waits it is pending', T, () => {
   const partial = { value: 'partial', confidence: 'confirmed', closed: true, since: '2026-11-06T00:00:00Z' };
   const of = (lights, outcome = partial) => { const r = stage({ outcome, lights }); return [r.holder, r.next, workState(r, { outcome })]; };

@@ -117,7 +117,7 @@ export function usageOf(lines, now) {
     if (r.type === 'api-request-blob') continue; // a copy of a request's older messages, with no time: nothing happened
     if (human && isOwnerTurn(r)) { owner(r.timestamp); inPeerTurn = false; peer = null; peerText = null; interrupted = null; }
     if (r.type === 'user' && r.origin?.kind === 'peer') { inPeerTurn = true; peer = { from: str(r.origin.name), ts: r.timestamp }; peerText = null; }
-    if (r.type !== 'assistant' && notice) { inPeerTurn = false; for (const x of l.matchAll(/<tool-use-id>([^<]+)<\/tool-use-id>/g)) jobs.delete(x[1]); }
+    if (r.type !== 'assistant' && notice) { if (r.type === 'user') inPeerTurn = false; for (const x of l.matchAll(/<tool-use-id>([^<]+)<\/tool-use-id>/g)) jobs.delete(x[1]); }
     if (r.type === 'ai-title' && typeof r.aiTitle === 'string' && r.aiTitle.trim()) { title = redactText(r.aiTitle.trim()).slice(0, 140); continue; }
     const m = r.message;
     if (!m) continue;
@@ -141,7 +141,7 @@ export function usageOf(lines, now) {
           }
           if (c.is_error) jobs.delete(c.tool_use_id);
           open.delete(c.tool_use_id);
-          if (asks.has(c.tool_use_id)) owner(r.timestamp);
+          if (asks.has(c.tool_use_id)) { owner(r.timestamp); inPeerTurn = false; peer = null; peerText = null; }
           const key = trackerCalls.get(c.tool_use_id);
           if (key) {
             const text = typeof c.content === 'string' ? c.content : arr(c.content).map((b) => b?.text ?? '').join('\n');

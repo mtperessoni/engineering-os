@@ -10,6 +10,7 @@
 //   sessionStory   one headline and one line per session, from its note, its commits or its milestones
 //   alertLifecycle which alerts still need the owner, which are only quality signals, which a later event resolved
 // Plan 013 §Design (D1 to D9) is the rationale; this file is the single place these rules live.
+import { emptyTab } from './shared/orchestrate.mjs';
 import { slug } from '../run-log/log.mjs';
 
 export const PROGRESS = {
@@ -89,8 +90,13 @@ const byTs = (a, b) => (fin(ms(a.ts)) ? ms(a.ts) : Infinity) - (fin(ms(b.ts)) ? 
 
 // --- outcome and activity ---------------------------------------------------------------------------------------------
 
-/** What a note says is left, or null: "nothing", in any wording that starts so, leaves nothing (plan 029). */
-export const leftOf = (n) => { const t = String(n?.left ?? '').trim(); return !t || /^(?:nothing|none|nada|n\/a|-)(?:\b|$)/i.test(t) ? null : t; };
+/** What a note says is left, or null when it says nothing is (plan 029). Whole wordings only: "Nothing pushed yet; slice 2 to do" is work left. */
+const NOTHING_LEFT = /^(?:(?:nothing|none|nada|nenhum|nenhuma|no work|n\/a)(?:\s+(?:left|remains|remaining|pending|pendente|else|more|to do))?\s*(?:[.!]\s*|[:—–]\s*.*)?|-+)$/i;
+export const leftOf = (n) => { const t = String(n?.left ?? '').trim(); return !t || NOTHING_LEFT.test(t) ? null : t; };
+
+/** What a note says for a task, or null while it cannot: unrelated sessions share an ad hoc task, so its note speaks only
+ *  once every open session has said its own (plan 029). */
+export const sharedOutcome = (row, sessions, outcome) => (row.kind === 'adhoc' && sessions.some((s) => s.live && !s.conclusion && !emptyTab(s)) ? null : outcome);
 
 function outcome(value, confidence, from, since, extra = {}) {
   return { value, confidence, from, since: since ?? null, closed: CLOSED.has(value), success: SUCCESS.has(value), ...extra };
@@ -184,7 +190,7 @@ export function taskState({ runs = [], notes = [], decides = { runs, notes }, tr
   const latest = (times) => { const t = times.filter(fin); return t.length ? Math.max(...t) : NaN; };
   const iso = (t) => (fin(t) ? new Date(t).toISOString() : null);
   const last = latest([...worked(sessions).map((s) => lastOf(s, now)), ...others]);
-  const moved = latest([...worked([...sessions, ...linked]).map((s) => ms(s.last ?? s.status_since ?? s.ended ?? s.started)), ...others]);
+  const moved = latest([...worked([...sessions, ...linked]).filter((s) => !emptyTab(s)).map((s) => ms(s.last ?? s.status_since ?? s.ended ?? s.started)), ...others]);
   let column;
   if (activity.value === 'running') column = 'running';
   else if (activity.value === 'waiting' || out.value === 'waiting') column = 'waiting';

@@ -46,6 +46,9 @@ function hasResult(s, prs) {
  *  (`s.waits`). Plan 029: what it asks comes first; a note that says it failed is a problem and one that says work is left
  *  is pending, never closed; an open background job is a wait, then a problem. An interrupted session has no result to
  *  check. prs: its task's PRs. */
+/** An open tab that never ran a turn: no session yet, so it lights nothing and moves no task (plan 029). */
+export const emptyTab = (s) => Boolean(s?.live) && s.turns === 0 && s.status !== 'busy' && !s.on_prompt;
+
 export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours = DORMANT_HOURS, processWaitMin = PROCESS_WAIT_MIN, seen = null } = {}) {
   if (!s?.live) return 'ended';
   if (s.status === 'busy') return 'busy';
@@ -128,7 +131,7 @@ export function orchestrate(snap, opts = {}) {
   const hidden = { sessions: 0, topics: 0 };
   const groups = new Map();
   for (const s of snap?.sessions ?? []) {
-    if (s.live && s.turns === 0 && s.status !== 'busy' && !s.on_prompt) continue; // an open tab that never ran a turn (plan 029)
+    if (emptyTab(s)) continue;
     const topic = topicOf(s, { rows, aliasOf });
     const prs = topic.subject ? rowOf(topic.project, topic.subject)?.remote?.prs ?? [] : [];
     const light = lightOf(s, { now, runs, prs, dormantHours, processWaitMin, seen });
