@@ -120,6 +120,11 @@ const ACTIONS = {
   seenMark: (t) => {
     S.seenMarks = readSet('cockpit.seenMarks'); toggle(S.seenMarks, t.dataset.seenMark); saveSet('cockpit.seenMarks', S.seenMarks); return true;
   },
+  // Mark all as seen (plan 023 slice 3): every line To review leaves the count until its state changes.
+  seenAll: (t) => {
+    S.seenMarks = readSet('cockpit.seenMarks'); for (const k of t.dataset.seenAll.split(' ').filter(Boolean)) S.seenMarks.add(k);
+    saveSet('cockpit.seenMarks', S.seenMarks); return true;
+  },
   // Recent only and resolved topics (owner request, 2026-11-08): a resolve mark is the time it was set (topics.mjs).
   // History (tasks quiet for horizonDays) and Recent only exclude each other: turning one on turns the other off.
   recent: () => { S.recent = !S.recent; store.set('cockpit.recent', S.recent ? '1' : '0'); if (S.recent) S.older = false; S.page = {}; return true; },
@@ -175,7 +180,7 @@ const LINE_KEYS = {
   k: (line, all) => all[Math.max(0, all.indexOf(line) - 1)]?.focus(),
   Enter: (line) => {
     const b = line?.querySelector('[data-open-session]');
-    if (b) openAction(b); else if (line) location.hash = href.session(line.dataset.row);
+    if (b) openAction(b); else if (line?.dataset.gate) line.querySelector('.btn.primary')?.click(); else if (line) location.hash = href.session(line.dataset.row);
   },
   x: (line) => line?.querySelector('[data-seen-mark]')?.click(),
   p: (line) => line?.closest('.ogroup')?.querySelector('[data-pin]')?.click(),

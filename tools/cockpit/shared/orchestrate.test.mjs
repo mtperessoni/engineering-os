@@ -38,6 +38,10 @@ test('plan 023: a prompt in its tab is the light "waiting", first of all; answer
   assert.equal(lightOf({ ...ses({ on_prompt: true }), closed: { result: 'ok', ts: iso(10), title: 'done' } }, { now: NOW }), 'waiting', 'a closing note does not hide a prompt');
   assert.equal(lightOf(ses({ on_prompt: true, status: 'busy' }), { now: NOW }), 'busy');
   assert.equal(lightOf(ses({ on_prompt: true, status_since: at(13 * 60) }), { now: NOW }), 'dormant');
+  // Slice 3: one rule with the model: what the model says waits (sessionWaits: a run in a waiting status, a slice stopped
+  // partly done) is to answer, never a review.
+  assert.equal(lightOf({ ...ses(), waits: true }, { now: NOW }), 'decision');
+  assert.equal(lightOf({ ...ses(), waits: true, closed: { result: 'partial', ts: iso(10), title: 'slice 1' } }, { now: NOW }), 'decision');
   const snap = { subjects, runs: [], sessions: [
     ses({ id: 'p', on_prompt: true }), ses({ id: 'q', ask: { kind: 'question', questions: ['Which?'], options: [] } }),
     ses({ id: 'r' }), ses({ id: 'c', ask: { kind: 'report', questions: [], options: [], summary: 'Done' } }), ses({ id: 'b', status: 'busy' }),
