@@ -8,8 +8,11 @@ import { html } from '../html.js';
  *  what was skipped goes to the end, in the order it stands. */
 export function focusOrder(box, skipped) {
   const all = [...box.answer, ...box.review];
-  return [...all.filter((i) => !skipped.has(i.id)), ...all.filter((i) => skipped.has(i.id))];
+  return [...all.filter((i) => !skipped.has(skipKey(i))), ...all.filter((i) => skipped.has(skipKey(i)))];
 }
+
+/** What a skip remembers: the item in its current state, so one that asks something new comes back to its place. */
+export const skipKey = (i) => i.key ?? i.id;
 
 /** The kinds behind a count, in words ("3 questions, 2 decisions"), from the inbox's orchestration counts. */
 export function kindsOf(box, words) {

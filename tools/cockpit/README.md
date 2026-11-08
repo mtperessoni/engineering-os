@@ -27,7 +27,7 @@ The page (`web/`, plain ES modules, no build):
 
 | File | Owns |
 |---|---|
-| `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css` | the shell; colour and size tokens; layout; every component, then the utilities |
+| `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css`, `css/queue.css` | the shell; colour and size tokens; layout; every component, then the utilities; Now's rows, its queue head and the focus mode (plan 026) |
 | `js/main.js` | the only DOM shell: loads the snapshot, follows the live stream, renders, owns every event (`ACTIONS`) |
 | `js/routes.js` | `ROUTES`: the first segment of the hash → its view |
 | `js/views/*.js` | one screen each, a pure function returning markup |

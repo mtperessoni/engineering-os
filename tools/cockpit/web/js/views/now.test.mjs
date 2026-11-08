@@ -23,7 +23,6 @@ const snapX = { ...P, runs: P.runs.map((r) => ({ ...r, waiting: null })), sessio
 
 async function now(show = []) {
   Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(show), recent: false });
-  S.nowBy = 'inbox';
   return String(await route('#/'));
 }
 const rowsOf = (html) => html.split('class="oline ').slice(1);
@@ -55,11 +54,29 @@ test('plan 026 slice 1: a session whose run waits at a gate says what the gate a
   const run = { ...P.runs[0], id: 'RUN-G5', waiting: { gate: 'G5', since: at, ask: { question: 'Push, open the PR and comment on the ticket?', items: [] } } };
   const s = mk('GATE-S', { ask: { kind: 'report', questions: [], options: [], summary: 'ABC-12 is fully up to date now' }, runs: [{ run: 'RUN-G5', link: 'confirmed' }] });
   Object.assign(S, { snap: { ...snapX, runs: [...snapX.runs, run], sessions: [...snapX.sessions, s] }, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
-  S.nowBy = 'inbox';
   const row = rowsOf(String(await route('#/'))).find((r) => r.includes('data-row="GATE-S"'));
   assert.ok(row, 'the session is in the inbox');
   assert.match(row, /class="oline-says">Its run waits at G5: Push, open the PR and comment on the ticket\?</);
   assert.doesNotMatch(row, /Finished, waiting/);
+});
+
+test('plan 026 review 1: only a confirmed link speaks for a gate, the newest first; a guessed link never shows another run\'s question', T, async () => {
+  const gate = (id, m, q) => ({ ...P.runs[0], id, waiting: { gate: id, since: new Date(Date.now() - m * 60000).toISOString(), ask: { question: q, items: [] } } });
+  const runs = [...snapX.runs, gate('OLD-G', 90, 'Old question?'), gate('NEW-G', 10, 'New question?'), gate('GUESS-G', 5, 'Guessed question?')];
+  const report = { kind: 'report', questions: [], options: [], summary: 'Its own words' };
+  const both = mk('S-BOTH', { ask: report, runs: [{ run: 'OLD-G', link: 'confirmed' }, { run: 'NEW-G', link: 'confirmed' }] });
+  const guess = mk('S-GUESS', { ask: report, runs: [{ run: 'GUESS-G', link: 'probable' }] });
+  Object.assign(S, { snap: { ...snapX, runs, sessions: [...snapX.sessions, both, guess] }, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  const rows = rowsOf(String(await route('#/')));
+  const row = (id) => rows.find((r) => r.includes(`data-row="${id}"`));
+  assert.match(row('S-BOTH'), /Its run waits at NEW-G: New question\?/);
+  assert.doesNotMatch(row('S-GUESS'), /Guessed question/);
+});
+
+test('plan 026 review 1: a closed answer says aria-expanded="false"; a folded result keeps its whole text on hover', T, async () => {
+  const html = await now();
+  assert.match(html, /data-show="reply-ANS-D" aria-expanded="false"/);
+  assert.match(rowsOf(html).find((r) => r.includes('data-row="REV-1"')), /class="oline-says" title="Done one">Done one</);
 });
 
 test('plan 026 slice 2: Now leads with the queue: three steps with the inbox counts and one Start into the focus mode', T, async () => {
@@ -74,7 +91,6 @@ test('plan 026 slice 2: Now leads with the queue: three steps with the inbox cou
 });
 
 test('plan 026 slice 2: Now has no topic board and no toggle; the right column holds the alerts, not the KPIs', T, async () => {
-  S.nowBy = 'topic';
   Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
   const html = String(await route('#/'));
   assert.doesNotMatch(html, /data-nowby=/);
@@ -85,14 +101,13 @@ test('plan 026 slice 2: Now has no topic board and no toggle; the right column h
   const compact = String(await route('#/compact'));
   assert.match(compact, /id="answer"/, 'the side panel is the queue too');
   assert.doesNotMatch(compact, /class="ogroup /);
-  S.nowBy = 'inbox';
 });
 
 test('plan 026 slice 2: a turn to review is one folded line that says its result, without the "Finished" prefix', T, async () => {
   const html = await now();
   const rev = rowsOf(html).find((r) => r.includes('data-row="REV-1"'));
   assert.match(rev, /^fold report"/, 'folded');
-  assert.match(rev, /class="oline-says">Done one</);
+  assert.match(rev, /class="oline-says"[^>]*>Done one</);
   assert.match(rev, /data-seen-mark="REV-1@/);
 });
 
