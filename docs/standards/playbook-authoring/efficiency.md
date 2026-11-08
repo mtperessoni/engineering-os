@@ -1,0 +1,49 @@
+# Efficiency of a skill or playbook
+
+> Load this when you write, change or audit a skill or playbook, or when one runs slow, spends too many tokens, or stops the owner too often. Each lesson was paid for on a run or found by an audit; the budgets themselves are in [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets).
+
+**The cost model.** Every call re-reads the whole context. On the first bug-resolution field run, 98.9 % of its 41.2M tokens were re-read context: 162 calls at 252k on average (plan 020). So a run's cost is its calls times what it keeps in context, and each lesson below cuts one of the two.
+
+## What it keeps in context
+
+| ID | Lesson | What it cost | Held by |
+|---|---|---|---|
+| EFF-01 | `SKILL.md` is an index with a "Read on entry" column; a phase's file is read when the phase starts | bug-resolution read 15.4k tokens at the start, 5.2k after; feature-development 15.9k, 3.4k after | `tools/playbooks/budget.test.mjs` |
+| EFF-02 | Noisy work runs in one subagent that returns 15 lines: mapping, reproduction loops, writing and chasing e2e specs | The reproduction loop in the main thread cost about 15 % of a run (probable) | Review of the skill |
+| EFF-03 | Command output goes to a file; only the summary and the failures come back | A test run's output would stay in context and be re-read on every later call | [R-OPS-02] |
+| EFF-04 | Read only what a step needs from a ticket or host; a later check of the ticket reads its status and last update, never the whole of it | Audit of feature-development, not measured | Review of the skill |
+| EFF-05 | Give a tool's field and target formats where the step uses them | Found by a replay: a refused append means a retry at full context | Replay of the ledger lines |
+
+## What it calls
+
+| ID | Lesson | What it cost | Held by |
+|---|---|---|---|
+| EFF-06 | Records ride on the command that does the work (`--batch`, a quoted heredoc), never in a call of their own, never as inline JSON | 30 calls that only recorded: about 22 % of a run; inline JSON broke quoting and forced late lines | [Run contract §4b](../../../playbooks/_shared/run-contract.md) |
+| EFF-07 | Every SHA comes from git in the same command, never typed | A typed SHA named the wrong folder, and the first full suite never ran | Run contract §4b |
+| EFF-08 | Prove once, at the end. Never run the same proof before and after review when the commit has not moved | A two-PR pr-feedback run: fixes done at minute 24 of 54; e2e, suite and review changed one line afterwards | Review of the skill |
+| EFF-09 | The full suite runs once, detached, with no dev server or e2e beside it, and only its failures rerun at the base | A whole-suite baseline overlapped the e2e (23 min); a saturated machine failed a server (10 min); two baselines died with the session | [Workspace §3](../../../playbooks/_shared/workspace.md) |
+| EFF-10 | A late fix reruns what it can reach, and returns to review only when it touches auth, permissions or data writes, or is large. No rule may send a run from verification back to review and back again | The loop was found in feature-development before its first run: every failure would repeat review, proof and suite | Review of the skill |
+| EFF-11 | Review stops at the first round with no Critical or High, under a low limit; a cosmetic fix asks for no new round | A chain of cosmetic rounds delays the ship sheet | [R-REV-01] |
+| EFF-12 | Count what one row costs before requiring proof per row | The old feature template's own example had 10 acceptance rows and 6 design rows for one ticket, each with its records; not measured | Review of the skill |
+
+## How it treats the owner
+
+| ID | Lesson | What it cost | Held by |
+|---|---|---|---|
+| EFF-13 | Run on its own between its stops. When something blocks or is in doubt, ask at once instead of taking a random path; never assume what is not confirmed; what a command or file shows needs no question | The owner's instruction, 2026-11-08 | `SKILL.md` of feature-development |
+| EFF-14 | Check what only the owner can give before a long step starts, by name and never by value | Without it, an approved plan stalls at the first browser run | Pre-flight in bug-resolution; Map in feature-development |
+| EFF-15 | Wait for background work in the same turn. A message that only reports progress asks nothing | A turn ended while a suite ran: 2 extra owner turns, about 6 idle minutes | Run contract §4b |
+| EFF-16 | An answer is applied and the run goes on; no reprint for a new yes, no stop for a file the change needs | Audit of feature-development: each B cost a whole sheet and a turn | Review of the skill |
+
+## How it is built
+
+| ID | Lesson | What it cost | Held by |
+|---|---|---|---|
+| EFF-17 | A template and its example pass the checks they are held to | The label check failed on every go-ahead's own Slices line | `tools/run-state/checks.test.mjs` |
+| EFF-18 | A rule every run needs lives in the shared contract, not in one playbook's text | The fixes of plan 020 reached only bug-resolution; the next playbook audited had none of them | Run contract §4b |
+| EFF-19 | Prefer the smallest record that does the job: a skill that needs none keeps none | A pr-feedback run took 54 min and 44.5M tokens with nothing posted | [Taxonomy](../../architecture/taxonomy.md) |
+| EFF-20 | Audit a skill against this page before its first use, and measure it with an eval | feature-development carried every cost above into its first version | The debt list below |
+
+## The debt
+
+`tools/playbooks/budget.test.mjs` fails on a skill that declares no reads and is not on its debt list, and on a listed skill that passes its size ceiling, so nothing grows unnoticed. On the list today: `pr-review`, `ticket-tester`, `doc-audit`, `housekeeping`, `cron`, `pr-feedback` and `start-work`. The first three are the largest and have not had this audit; each is its own delivery.

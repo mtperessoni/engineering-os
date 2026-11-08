@@ -65,7 +65,7 @@ const CHOICE = /^(\s*)(?:[-*]\s+)?\**\d+(?:\.(?:\d+|\*|\{n\}))*[.)]?\**(?:\s|$)/
 const STATE_WORDS = /\b(?:done|fixed|ruled out|pass(?:ed|es)?|fail(?:ed|s)?|green|red|posted|pushed|merged|committed|open|closed|blocked|ready|verified|reproduced|confirmed|refuted|met|unmet|none|nothing|clean|changed|unchanged|removed|running|stopped|approved|declined|not run)\b/i;
 const PATHISH = /[\w.-]+\/[\w.-]+|\b[\w-]+\.(?:md|mjs|js|ts|tsx|jsx|json|ya?ml|txt|cs|py|java|go|sh|html|css)\b/i;
 const SLOT_NAMES = /^\**(?:not done|ruled out)\b/i; // a slot's own name opening the line is no state ("Not done:" introduces its items)
-const factless = (s) => { const t = s.replace(/"[^"]*"/g, '""').replace(SLOT_NAMES, ''); return !/\d/.test(t) && !PATHISH.test(t) && !STATE_WORDS.test(t); };
+const factless = (s) => { const t = s.replace(/"[^"]*"/g, '""').replace(/\[R-[A-Z]+-\d+\]/g, '').replace(SLOT_NAMES, ''); return !/\d/.test(t) && !PATHISH.test(t) && !STATE_WORDS.test(t); };
 const ID_TOKEN = /\bE-[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]|\b(?:AC-[\w.]+|[FQA]\d+)\b/g;
 
 /** Citable IDs of a run's ledger entries: evidence ids (with their status), `E-<gate id>` of gate lines, and step ids (deviations). */

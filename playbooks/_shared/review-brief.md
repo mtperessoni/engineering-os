@@ -1,6 +1,6 @@
 # Review step and default review brief
 
-Read when: the run reaches its review step (bug-resolution, feature-development, pr-feedback). Replaces run-contract v0.2 §7 and the review briefs of bug-resolution and feature-development (`references/review-brief.md`). pr-review is itself the review and does not use this file.
+Read when: the run reaches its review step (bug-resolution, feature-development, pr-feedback). Replaces run-contract v0.2 §7 and the review briefs of bug-resolution and feature-development (`references/review-brief.md`). pr-review is itself the review and does not use this file. feature-development uses only the brief in §2; its rounds are its own.
 
 ## 1. The review loop
 

@@ -4,7 +4,7 @@ Read at S0 of every playbook, before its step 1. It holds only what every run ne
 
 ## Contents
 
-Here: §1 Paths and project resolution (S0 order, the proxy) · §2 Bindings and their defaults · §4 Run state (ledger kinds, evidence IDs, §4a redaction) · §5 Gates · §6 Progress line (spend, estimate, `stop_at_min`) · Before the first sheet · §8 Missing information · §9 References read on demand.
+Here: §1 Paths and project resolution (S0 order, the proxy) · §2 Bindings and their defaults · §4 Run state (ledger kinds, evidence IDs, §4a redaction, §4b run records) · §5 Gates · §6 Progress line (spend, estimate, `stop_at_min`) · Before the first sheet · §8 Missing information · §9 References read on demand.
 Elsewhere (§9): §2a worktree recipe, §2b reproduction and acceptance specs, §2c approved files, plan location and checks, §3 Baseline (`shared/workspace.md`) · §5a standing answers and the outward count, §7 Owner messages: choices, Defaults taken, labels and the label check, counts, Outside the project (`shared/sheets.md`) · §10 Knowledge (`shared/knowledge.md`).
 
 ## 1. Paths and project resolution
@@ -14,7 +14,7 @@ Elsewhere (§9): §2a worktree recipe, §2b reproduction and acceptance specs, �
   `node "$EOS_CORE/tools/which-lite.mjs" --cwd <the session's folder> --hint <the first PR URL or ticket key in the owner's prompt> --locate`
   (no `--hint` when the prompt has neither). It matches the hint, then the folder's git remotes, then the repositories below the folder (a workspace root, a `*-worktrees` folder), and prints the active project only: `id:`; `vault:` (this is `<Vault>`); the `scope:` lines, inside which all work stays ([R-PROJ-01]); `repo: <key>`; and `checkout.<key>: <path>`, the main checkout (`<main>`) of each repository found. When it prints no `checkout.<key>` line (no `roots.yaml`, or no match), a step that needs `<main>` uses the folder the resolver ran in when that folder is the repository's checkout; otherwise that step stops as an `X-INFO` default listed on the sheet. `repo: ?` with `candidates:` is never a stop before the go-ahead: take the repository the ticket or PR implies, else the first candidate, and list it under Defaults taken. Exit 1 (`inbox/unregistered`) or 2 (ambiguous, or an unreadable registry): stop and tell the owner; never pick a project yourself, because a ticket read with another project's maps gives a confident, wrong answer.
 - Project files are `<Vault>/projects/<id>/...`: `project.yaml`, the maps (`environment.md`, `conventions.md`), `extensions/<playbook>/`.
-- `<run>` is this run's folder (§4, Layout); every artifact named by a bare path (`intake.md`, `sheets/`, `evidence/`, `verification/`, `ship/`, `subagents/`, `work/`, `report.md`, `state.yaml`, `ledger.jsonl`) lives there. Before the go-ahead nothing tracked changes in a repository: a reproduction spec is an ignored or untracked file of the detached tree (§2b), and a size-L plan is `<run>/work/plan.md` (its location in a repository is the `plan_dir` binding, §2). After it, the approved files may add the promoted reproduction, a feature's acceptance specs (§2b) and the plan's copy in `plan_dir` when that binding is set (§2).
+- `<run>` is this run's folder (§4, Layout); every artifact named by a bare path (`intake.md`, `sheets/`, `evidence/`, `verification/`, `ship/`, `subagents/`, `work/`, `report.md`, `state.yaml`, `ledger.jsonl`) lives there. Before the go-ahead nothing tracked changes in a repository: a reproduction spec is an ignored or untracked file of the detached tree (§2b), and a size-L plan is `<run>/work/plan.md` (its location in a repository is the `plan_dir` binding, §2). After it, the approved files may add the promoted reproduction (§2b) and the plan's copy in `plan_dir` when that binding is set (§2).
 - **Command output through the proxy**: a fact, SHA, count, diff or failure message that a gate, sheet or report takes from a command's output is read through the token proxy's passthrough (`rtk proxy <command>`, [R-TOOL-01]), whose output is the command's own; a compacted view once showed a merge tip's second parent as the base. A red run's reason comes from a reporter that prints each test's name and failing assertion (a list or spec reporter, never a dot or summary reporter). When the passthrough itself prints filter warnings around the output, send the command's output to a file ([R-OPS-02]) and read the fact from that file, never from the console, so no warning line reaches a sheet or a count.
 - **S0 order**: resolve; run state (§4: create or resume); bindings (§2); intake (the playbook's own, redacted per §4a), and when it finds the ticket done or the PR merged, declined or superseded, read `shared/merged-subject.md` next; then the **scope line**, the first progress line (§6) with goal, route, estimate (`shared/estimating.md`) and defaults taken. The scope line follows intake because all three depend on what intake found; a playbook whose estimate depends on a later step (pr-feedback: triage) prints the first progress line here and the scope line after that step.
 
@@ -79,6 +79,14 @@ Applies to everything written under `<run>` and every drafted body (ticket text,
 - Then the project's shapes in `<Vault>/projects/<id>/extensions/<playbook>/redaction.md`, when it exists.
 - Raw tracker or PR-host responses are never saved: save the redacted extract and record counts per kind (never values) in the capture's `evidence` line.
 
+### 4b. Run records
+
+Every call re-reads the whole context, so a call that only records costs as much as one that works. The ledger keeps every line §4 asks for, in the order of the run; what changes is how lines get there:
+- **On the command that finishes the step.** Append a step's lines in the same shell call as the command that completes it, right after it: `<command> > <out>; node "$EOS_CORE/tools/run-state/ledger.mjs" append <run> --batch - <<'EOF'` then one `<kind> <json>` per line, then `EOF`. Several lines of one moment go in one `--batch` (all or nothing). A call of its own only when nothing else runs at that moment (an answer, a gate on a record already written).
+- **Never inline JSON** on a command line: shell quoting breaks it, and a broken append forces lines written late. Use the quoted heredoc above, or `@file`.
+- **SHAs from git.** Every SHA in a path, a record or a sheet comes from git in the same command (`H=$(git rev-parse --short=12 HEAD)`), never typed from memory.
+- **Waiting.** While a background task (a suite, a dev server) runs and no owner decision is pending, do the work that does not depend on it, then wait for it in the same turn (Monitor on its output until it ends). A message that only reports progress says so in its first line and asks nothing: one that reads like a hand-back makes the owner answer it, a turn the run did not need.
+
 ## 5. Gates
 
 `G<id> · <check | evidence | human> · pass: <predicate over evidence and the run state> · on fail: <step, exit or Finish> · record: <evidence ID and file>`
@@ -120,8 +128,8 @@ Each opens with "Read when: ..."; read it when that fires, not before.
 | `shared/host-<pr_host>.md` and the project's EP-pr (`<Vault>/` + `pr_api.ep`) | before the run's first PR-host call, reads included |
 | `shared/outward.md` | before rendering the first ship, replies or verdict item, or the first PR-host or tracker write |
 | `shared/exceptions.md` | an exit fires (X-INFO, X-DEP, X-SCOPE, X-REPEAT, X-BUDGET, X-ENV, X-BLOCKED, X-SAFETY), or a loop hits its limit |
-| `shared/review-brief.md` | the review step (bug-resolution, feature-development, pr-feedback) |
-| `shared/ac-verify.md` | choosing the proof methods for the go-ahead or a test plan, and the first AC verification (bug-resolution, feature-development, ticket-tester) |
+| `shared/review-brief.md` | the review step (bug-resolution) |
+| `shared/ac-verify.md` | choosing the proof methods for the go-ahead or a test plan, and the first AC verification (bug-resolution, ticket-tester) |
 | `shared/dod.md` | Finish, or an exit that ends the run |
 | `shared/final-message.md` | writing a message that hands control back: a sheet's summary, a stop, the final message (§7) |
 | `shared/sheets.md` (§5a, §7) | before the first sheet, stop, escalation or final message, and before the first human gate |

@@ -31,7 +31,7 @@ Then choose the **store** (see [stores-and-layout.md](stores-and-layout.md)):
 | Eval | Definitions colocated in `<component>/evals/`; cross-cutting suites in Core `evals/`. **Results have one home:** Vault `projects/<id>/metrics/evals/`, or `metrics/evals/core/` for Core's synthetic cases (append-only); Core keeps aggregates without project or case IDs. See [../standards/evaluation.md](../standards/evaluation.md) | Case changes logged in `evals/CHANGELOG.md`, never silently regenerated | Client data in Core (client-derived cases live in Vault `projects/<id>/evals/`) |
 
 ### Skill
-The method for one kind of activity (tree item 4), in the Agent Skills format ([ADR-0004](../decisions/ADR-0004-playbooks-as-agent-skills.md)). It signs no run contract: it opens no run folder, records no gates and decides nothing outside its activity. Its location, versioning and limits are in the table above.
+The method for one kind of activity (tree item 4), in the Agent Skills format ([ADR-0004](../decisions/ADR-0004-playbooks-as-agent-skills.md)). It signs no run contract: it opens no run folder, records no gates and decides nothing outside its activity. One exception, `feature-development`, keeps a small run record of gates and answers because its work can span sessions, and still signs no contract. Its location, versioning and limits are in the table above.
 
 A skill is worth building when the activity recurs (≥ 3 times) or is high-stakes and evals show the model's default is measurably worse without it. An agent is worth it only for independence, isolation of heavy reading, parallel independent work, restricted permissions or a different model. Agents never run a playbook that dispatches (R1-D6).
 
@@ -50,7 +50,7 @@ A skill that signs the run contract ([run-contract.md](../../playbooks/_shared/r
 
 - **In SRE terms:** it works at the task level, the level SRE calls a runbook, and adds human decision gates; it is not a response-level incident playbook. In this OS, "runbook" keeps the narrower meaning of the card below.
 - **Must not contain:** a skill's method details, project facts, harness-specific tool names in the core text (capability names only).
-- **Examples:** `bug-resolution`, `feature-development`, `code-review`, `security-audit`.
+- **Examples:** `bug-resolution`, `code-review`, `security-audit`.
 - **Location:** Core `playbooks/`. A project variant extends a core playbook through bindings and extension points, never by copying it ([project-isolation.md §5](project-isolation.md#5-when-projects-differ--the-variance-model)).
 - **Versioning:** as Skill; maturity gated by scenario evals and field runs.
 

@@ -42,7 +42,7 @@ Playbooks are multi-phase agent skills for the real kinds of engineering work. E
 | Playbook | What it does |
 |---|---|
 | [`/bug-resolution`](playbooks/bug-resolution/SKILL.md) | Reproduces a reported defect with a failing test first (e2e or a forced API failure), diagnoses from it, and stops for a go-ahead before any fix and before any push, PR or ticket comment. |
-| [`/feature-development`](playbooks/feature-development/SKILL.md) | Plans read-only, stops at a go-ahead sheet, builds test-first in slices with an e2e spec for every UI criterion, and proves every acceptance criterion at the final commit. |
+| [`/feature-development`](playbooks/feature-development/SKILL.md) | A light skill: reads the ticket and its comments, stops at a complete plan, builds with tests, reviews up to 3 rounds, waits for the owner's ok, runs every test and ships on the owner's answer. It asks on any doubt. |
 | [`/pr-review`](playbooks/pr-review/SKILL.md) | Reviews a teammate's pull request at pinned SHAs through core and project lenses, refutes every serious finding, and drafts comments the owner posts item by item. |
 | [`/pr-feedback`](playbooks/pr-feedback/SKILL.md) | A light skill: decides per review comment on the owner's own PR whether it makes sense, fixes or answers it with evidence, then pushes, replies and resolves. |
 | [`/doc-audit`](playbooks/doc-audit/SKILL.md) | Audits documentation, rules and skill bundles with a mechanical checker plus judgment checks, and fixes only what the owner approves. |

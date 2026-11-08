@@ -1,6 +1,6 @@
 # P0 Start (steps 0 to 6)
 
-Read at step 0. The run rules of `SKILL.md` (Run records, Never) hold in every phase.
+Read at step 0. The run records of contract §4b and the Never list of `SKILL.md` hold in every phase.
 
 ## Bindings
 
@@ -21,7 +21,7 @@ The project maps are read only at the steps that name them: `environment.md` (st
 
 ## Steps
 
-0. Read `shared/run-contract.md` by section, each when it first applies: §1 now, §4 at step 2, §2 at step 3, §5, §6 and "Before the first sheet" at step 6, every other section at the step that cites it. The steps only say where each part of the contract applies, and name a part kept in another file at the step that needs it.
+0. Read `shared/run-contract.md` by section, each when it first applies: §1 now, §4 and §4b at step 2, §2 at step 3, §5, §6 and "Before the first sheet" at step 6, every other section at the step that cites it. The steps only say where each part of the contract applies, and name a part kept in another file at the step that needs it.
 1. **Project** per contract §1, with `--hint` set to the ticket key or tracker URL of the request. Exit 1 or 2 stops ([R-PROJ-01]); `repo: ?` takes the repository the ticket implies, as a default.
 2. **Run state** per contract §4 (create or resume). Subject: the ticket key, else a slug of the symptom. A resumed run continues at its `next:`; the ledger and git win over recollection.
 3. **Bindings** per contract §2 for each repository the resolver or the ticket names, into `evidence/E-S3.md`: each binding with its source (binding or default) and each default taken.

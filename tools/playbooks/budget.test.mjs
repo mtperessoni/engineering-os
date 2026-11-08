@@ -61,13 +61,56 @@ const budgeted = fs.readdirSync(PLAYBOOKS, { withFileTypes: true })
   .filter((d) => d.isDirectory() && !d.name.startsWith('_') && fs.existsSync(path.join(PLAYBOOKS, d.name, 'SKILL.md')) && phaseTable(d.name))
   .map((d) => d.name);
 
-test('bug-resolution declares its reads per phase', T, () => {
+const FIRST_GATE = /\b(G2|G1\.9)\b/;
+
+// Debt, from the audit of plan 031: these do not declare their reads per phase yet. Each may not pass its ceiling in bytes
+// (its size then, rounded up to 500), so it cannot grow unnoticed; a playbook here leaves when it gets a phase table or is
+// audited. See docs/standards/playbook-authoring/efficiency.md.
+const DEBT = { cron: 5500, 'doc-audit': 18500, housekeeping: 9000, 'pr-feedback': 8500, 'pr-review': 29000, 'start-work': 4000, 'ticket-tester': 24000 };
+
+/** Why a skill breaks the load rule: it declares its reads, or it is on the debt list and under its ceiling. */
+function loadProblem(name, { declaresReads, bytes }, debt = DEBT) {
+  if (declaresReads) return null;
+  if (!Object.hasOwn(debt, name)) return `${name}: no "Read on entry" table in SKILL.md, and not on the debt list`;
+  return bytes > debt[name] ? `${name}: ${bytes} bytes, over its ceiling of ${debt[name]}` : null;
+}
+
+const allSkills = fs.readdirSync(PLAYBOOKS, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && !d.name.startsWith('_') && fs.existsSync(path.join(PLAYBOOKS, d.name, 'SKILL.md')))
+  .map((d) => d.name);
+
+test('a skill with no declared reads fails, and a debt ceiling holds', T, () => {
+  assert.match(loadProblem('new-skill', { declaresReads: false, bytes: 100 }), /not on the debt list/);
+  assert.match(loadProblem('old', { declaresReads: false, bytes: 200 }, { old: 100 }), /over its ceiling/);
+  assert.equal(loadProblem('old', { declaresReads: false, bytes: 100 }, { old: 100 }), null);
+  assert.equal(loadProblem('new-skill', { declaresReads: true, bytes: 900000 }), null);
+});
+
+test('every skill under playbooks/ declares its reads or stays under its debt ceiling', T, () => {
+  const problems = allSkills.map((name) => loadProblem(name, { declaresReads: Boolean(phaseTable(name)), bytes: Buffer.byteLength(fs.readFileSync(path.join(PLAYBOOKS, name, 'SKILL.md'))) })).filter(Boolean);
+  assert.deepEqual(problems, []);
+});
+
+test('the debt list names only skills that still owe it', T, () => {
+  for (const name of Object.keys(DEBT)) {
+    assert.ok(allSkills.includes(name), `${name}: no such skill`);
+    assert.equal(phaseTable(name), null, `${name} now declares its reads: take it off the list`);
+  }
+});
+
+test('bug-resolution and feature-development declare their reads per phase', T, () => {
   assert.ok(budgeted.includes('bug-resolution'));
+  assert.ok(budgeted.includes('feature-development'));
+});
+
+test('the run contract carries the run-record rules every playbook inherits', T, () => {
+  const contract = fs.readFileSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md'), 'utf8');
+  for (const part of [/### 4b\. Run records/, /--batch/, /Monitor/, /rev-parse/]) assert.match(contract, part);
 });
 
 for (const pb of budgeted) {
   const rows = phaseTable(pb);
-  const firstGate = rows.findIndex((r) => /\bG2\b/.test(r.gate));
+  const firstGate = rows.findIndex((r) => FIRST_GATE.test(r.gate));
 
   test(`${pb}: every read the phase table names exists, sections included`, T, () => {
     for (const r of rows.flatMap((x) => x.reads)) assert.doesNotThrow(() => textOf(pb, r.rel, r.section), `${r.rel} §${r.section ?? ''}`);
@@ -88,8 +131,9 @@ for (const pb of budgeted) {
     assert.ok(start <= 6000, `start load ${start} tokens`);
   });
 
-  test(`${pb}: load before the first owner gate is at most 10k tokens`, { ...T, todo: 'plan 020: run-contract.md and sheets.md alone are ~9k tokens; shrinking them is the W2.1 split in _shared/' }, () => {
-    assert.ok(firstGate >= 0, 'no row names G2');
+  // bug-resolution stays on the contract, whose run-contract.md and sheets.md alone are ~9k tokens (plan 020, the W2.1 split in _shared/).
+  test(`${pb}: load before the first owner gate is at most 10k tokens`, { ...T, todo: pb === 'bug-resolution' ? 'plan 020: run-contract.md and sheets.md alone are ~9k tokens' : undefined }, () => {
+    assert.ok(firstGate >= 0, 'no row names the first owner gate');
     const pre = tokens(load(pb, rows.slice(0, firstGate + 1).flatMap((r) => r.reads)));
     assert.ok(pre <= 10000, `pre-gate load ${pre} tokens`);
   });
@@ -99,7 +143,7 @@ for (const pb of budgeted) {
 test('loads, for the record', T, (t) => {
   for (const pb of budgeted) {
     const rows = phaseTable(pb);
-    const firstGate = rows.findIndex((r) => /\bG2\b/.test(r.gate));
+    const firstGate = rows.findIndex((r) => FIRST_GATE.test(r.gate));
     t.diagnostic(`${pb}: start ${tokens(load(pb, rows.flatMap((r) => r.reads).filter((r) => r.start)))} tokens, pre-gate ${tokens(load(pb, rows.slice(0, firstGate + 1).flatMap((r) => r.reads)))} tokens`);
   }
 });
