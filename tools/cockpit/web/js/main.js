@@ -6,7 +6,7 @@ import { ago } from './clock.js';
 import { nowInbox, sesName, sessionAsks, subjectTitle } from './derive.js';
 import { html } from './html.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
-import { enterFocus, focusKey, goTo, markSeen, skip } from './ui/focus-flow.js';
+import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { href } from './ui/parts.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { redirectOf, route } from './routes.js';
@@ -50,7 +50,7 @@ async function render() {
   S.pending = false;
   const seq = ++renderSeq;
   document.body.classList.toggle('calm', !S.details);
-  document.body.classList.toggle('compact', (location.hash || '').startsWith('#/compact'));
+  document.body.classList.toggle('compact', compactOn(location.hash, S.focusFrom));
   $('#details').setAttribute('aria-pressed', String(S.details));
   // Plan 023 slice 7: an old route's address becomes the new one, without a history entry.
   const moved = redirectOf(location.hash);
@@ -66,16 +66,21 @@ async function render() {
   const focused = document.activeElement?.closest?.('.oline')?.dataset.row;
   const keyed = document.activeElement?.closest?.('#main [data-key]')?.dataset.key;
   const onTitle = Boolean(document.activeElement?.matches?.('#main h1[tabindex]'));
+  const was = document.activeElement;
+  const inMain = Boolean(was && $('#main').contains(was));
+  const outside = Boolean(was && was !== document.body && !inMain);
   $('#main').innerHTML = markup;
   // Plan 026 slice 3: the item on screen stays while it waits: a live update never swaps it under the operator's eyes.
   // Review 1: a new item takes the keyboard to its title; a redraw of the same one keeps the focus where it was.
   const onFocus = $('#main').querySelector('[data-focus-item]');
-  const screen = onFocus?.dataset.focusItem ?? ($('#main').querySelector('.fgone, .fdone') ? 'none' : null);
+  const screen = onFocus?.dataset.focusItem ?? ($('#main').querySelector('.fgone') ? 'gone' : $('#main').querySelector('.fdone') ? 'done' : null);
   if (onFocus) { S.focusId = screen; S.focusAt = Number(onFocus.dataset.focusAt) || 0; }
   const title = () => $('#main').querySelector('h1[tabindex]')?.focus({ preventScroll: true });
-  if (screen !== focusShown) { focusShown = screen; if (screen) title(); }
-  else if (onTitle) title();
-  else if (keyed) $('#main').querySelector(`[data-key="${CSS.escape(keyed)}"]`)?.focus({ preventScroll: true });
+  const goes = focusTarget({ screen, shown: focusShown, onTitle, keyed, inMain, outside });
+  focusShown = screen;
+  const control = goes === 'keyed' && $('#main').querySelector(`[data-key="${CSS.escape(keyed)}"]`);
+  if (control) control.focus({ preventScroll: true });
+  else if (goes && (goes === 'title' || screen)) title();
   window.scrollTo(0, y);
   if (focused) document.querySelector(`.oline[data-row="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   $('#tip').hidden = true;

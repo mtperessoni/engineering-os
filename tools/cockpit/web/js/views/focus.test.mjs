@@ -9,7 +9,8 @@ import { lite } from '../../../serve.mjs';
 import { S } from '../state.js';
 import { route } from '../routes.js';
 import { focusOrder } from '../ui/queue.js';
-import { enterFocus, focusKey, goTo, markSeen, skip } from '../ui/focus-flow.js';
+import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from '../ui/focus-flow.js';
+import { itemSays } from '../ui/orchestrate.js';
 
 const T = { timeout: 20000 };
 // The browser's store, so seen marks survive between steps as they do on the page.
@@ -141,4 +142,30 @@ test('plan 026 review 1: a run at a gate shows its decisions once numbered, with
   assert.match(html, /A\) Fix only ★/);
   assert.match(html, /B\) Refactor/);
   assert.doesNotMatch(html, /Refactor ★/);
+});
+
+test('plan 026 review 2: the keyboard goes to the title on a new screen, stays on its control, and never leaves a field outside the page', T, () => {
+  const at = (o) => focusTarget({ screen: 'a', shown: 'a', onTitle: false, keyed: null, inMain: false, outside: false, ...o });
+  assert.equal(at({ shown: 'b' }), 'title', 'another item');
+  assert.equal(at({ screen: 'gone', shown: 'done' }), 'title', 'All clear and "left the queue" are different screens');
+  assert.equal(at({ screen: null, shown: 'a' }), null, 'off the focus mode');
+  assert.equal(at({ onTitle: true }), 'title');
+  assert.equal(at({ keyed: 'k', inMain: true }), 'keyed');
+  assert.equal(at({ inMain: true }), 'title', 'a control with no key would drop the focus to body');
+  assert.equal(at({ screen: null, shown: null, inMain: true }), null, 'other pages keep their own rule');
+  assert.equal(at({}), null, 'nothing was focused: nothing to do');
+  assert.equal(at({ shown: 'b', outside: true }), null, 'typing in the top search: the letters must not become focus keys');
+});
+
+test('plan 026 review 2: the focus mode entered from the side panel stays a side panel', T, () => {
+  assert.equal(compactOn('#/compact', '#/'), true);
+  assert.equal(compactOn('#/focus', '#/compact'), true);
+  assert.equal(compactOn('#/focus', '#/'), false);
+  assert.equal(compactOn('#/runs', '#/compact'), false);
+});
+
+test('plan 026 review 2: the focus mode shows a long question whole', T, () => {
+  const long = `${'word '.repeat(400)}end?`;
+  const says = itemSays({ light: 'question', session: { ask: { kind: 'question', questions: [long], options: [] } } });
+  assert.ok(says.includes('end?'), 'nothing is cut: the operator answers from this text');
 });

@@ -92,7 +92,7 @@ export function itemSays(row) {
   const x = row.session;
   if (row.light === 'decision' && x.ask?.kind !== 'decision') { const g = gateAsk(x); if (g) return g; }
   if (REVIEW.has(row.light)) return x.ask?.summary || sessionSays(x);
-  return (sessionAsks(x, 1000) || sessionSays(x)).replace(/^Asks you: /, ''); // the card's state word already says it asks
+  return (sessionAsks(x, Infinity) || sessionSays(x)).replace(/^Asks you: /, ''); // the card's state word already says it asks
 }
 
 /** How the focus mode answers an item (plan 026 slice 3): the reply itself where it is answered in place (its button
