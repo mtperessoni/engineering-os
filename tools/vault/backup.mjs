@@ -10,6 +10,8 @@
 // ~/eos-vault-backups; never inside the Vault. Each snapshot is <dest>/<YYYYMMDDTHHMMSSZ>/ with the files at their Vault
 // paths and manifest.json (path, size, sha256 per file). It is written as .<stamp>.partial and renamed when complete.
 // Rotation keeps the newest --keep snapshots and removes only folders this tool made (stamp name and manifest.json).
+// Incremental (plan 022): a file unchanged since the newest snapshot is a hard link to its copy there, so --keep
+// snapshots cost about one plus the changes. Never edit a file inside a snapshot: its links share the bytes.
 // Restore: copy the snapshot's files back to the same paths in the Vault; check them against manifest.json.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -81,16 +83,29 @@ export function snapshot({ vault, dest, now = Date.now(), keep = 14, minHours = 
 
   const part = path.join(dest, `.${stamp}.partial`);
   fs.rmSync(part, { recursive: true, force: true });
+  // Incremental (plan 022): a file whose size and sha256 match the newest snapshot's manifest is hard-linked to that
+  // snapshot's copy instead of written again. Snapshots are never edited, so the shared copy is safe; rotation removes
+  // a link, never the other snapshots' data. A link that fails falls back to a copy.
+  let prev = new Map();
+  if (newest) {
+    try { prev = new Map(JSON.parse(fs.readFileSync(path.join(dest, newest, 'manifest.json'), 'utf8')).files.map((f) => [f.path, f])); } catch { /* no usable manifest: copy all */ }
+  }
   const files = [];
-  let bytes = 0;
+  let bytes = 0; let linked = 0;
   for (const rel of selectFiles(vault)) {
     const buf = fs.readFileSync(path.join(vault, ...rel.split('/')));
+    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
     const to = path.join(part, ...rel.split('/'));
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, buf);
+    const p = prev.get(rel);
+    const from = p && p.size === buf.length && p.sha256 === sha256 ? path.join(dest, newest, ...rel.split('/')) : null;
+    let isLink = false;
+    // The previous copy is hashed before it is shared: a damaged copy is never linked into a new snapshot.
+    if (from) { try { if (crypto.createHash('sha256').update(fs.readFileSync(from)).digest('hex') === sha256) { fs.linkSync(from, to); isLink = true; } } catch { /* copy below */ } }
+    if (!isLink) fs.writeFileSync(to, buf, { flag: 'wx' }); // never through an existing link into an older snapshot
     if (fs.statSync(to).size !== buf.length) throw new Error(`short write: ${rel}`);
-    files.push({ path: rel, size: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') });
-    bytes += buf.length;
+    files.push({ path: rel, size: buf.length, sha256 });
+    bytes += buf.length; if (isLink) linked += 1;
   }
   fs.writeFileSync(path.join(part, 'manifest.json'), JSON.stringify({ tool: 'eos-vault-backup', version: 1, created: new Date(now).toISOString(), vault, bytes, files }, null, 1));
   fs.renameSync(part, path.join(dest, stamp));
@@ -102,7 +117,7 @@ export function snapshot({ vault, dest, now = Date.now(), keep = 14, minHours = 
     const m = PARTIAL.exec(n);
     if (m && m[1] !== stamp && now - msOf(m[1]) > 24 * H) { fs.rmSync(path.join(dest, n), { recursive: true, force: true }); removed.push(n); }
   }
-  return { status: 'made', stamp, files: files.length, bytes, removed };
+  return { status: 'made', stamp, files: files.length, bytes, linked, removed };
 }
 
 /** The newest snapshot (stamp, files, bytes) and how many there are. */
@@ -129,7 +144,7 @@ function main(argv) {
   }
   if (cmd === 'run') {
     const r = snapshot({ vault, dest, keep: Number(opt('--keep', 14)), minHours: Number(opt('--min-hours', 0)) });
-    console.log(r.status === 'made' ? `made ${r.stamp}: ${r.files} files, ${mb(r.bytes)} in ${dest}; removed ${r.removed.length}` : `fresh: newest ${r.stamp} is under --min-hours`);
+    console.log(r.status === 'made' ? `made ${r.stamp}: ${r.files} files, ${mb(r.bytes)} in ${dest} (${r.linked} unchanged, linked to the previous snapshot); removed ${r.removed.length}` : `fresh: newest ${r.stamp} is under --min-hours`);
     return 0;
   }
   console.error('usage: backup.mjs run [--dest <dir>] [--keep N] [--min-hours H] | status [--dest <dir>]');
