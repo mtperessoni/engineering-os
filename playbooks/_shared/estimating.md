@@ -19,7 +19,7 @@ Medians of active minutes per session from the owner's history (project A, 30 da
 
 A **small change in one repository or a local environment** (one or two product files, offline tests, no team review backlog, such as a fixture app) is not one of these sessions; start it from its own minutes instead of the median: bug 15, feature 20, documentation fixes 10 (starting values from the fixture runs of 2026-11-06, 8 to 17 minutes end to end), plus the items below.
 
-A **ticket test** (ticket-tester) has no median yet: start from 10 for intake and the test plan, plus 15 for the build and existing checks (or the suite's last known duration), plus the items below, and mark the estimate `probable`. With no go-ahead, its `stop_at_min` counts from the scope line (run-contract §6). A **re-test** of an earlier ticket test starts from 5 for intake and the plan, plus the same build and checks, plus the e2e items only for the rows it re-proves.
+A **ticket test** (ticket-tester) has no median yet: start from 10 for intake and the test plan, plus 15 for the build and existing checks (10 when CI is green at the subject commit, else the suite's last known duration), plus the items below, and mark the estimate `probable`. With no go-ahead, its `stop_at_min` counts from the scope line (run-contract §6). A **re-test** of an earlier ticket test starts from 5 for intake and the plan, plus the same build and checks, plus the e2e items only for the rows it re-proves.
 
 Add, per item that applies (starting values, not yet measured; §3 recalibrates them):
 - a second repository: +50 % of the base;

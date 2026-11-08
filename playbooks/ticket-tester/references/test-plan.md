@@ -58,6 +58,15 @@ Front-end surface only. The frame the ticket links wins; the `design` binding na
 - **Identities**: one environment-variable name per role the rows need (RUN-SAFE-05); a credential the owner pastes lives only in the run's process environment and is never written. A role with no variable is a G-ASK question.
 - **Data**: the project's seeds or fixtures; data a row creates is created on the local stack.
 
+## 5a. Readiness (step 12)
+
+Every input the run needs from the machine or the owner is found here, before P2, so the owner is asked once and early instead of when a step trips on it.
+
+- **What to probe**, for each method the plan uses, read-only and in one batch: each service the stack needs as `environment.md` lists it (its engine or daemon answers, e.g. `docker info`, and its port: free for a server the run starts, listening for one it reuses); free memory against what the build and suite need together; each identity variable set (presence only, never its value); the design frame readable (§4); each flag settable as §5 plans; a VPN or host the deployed environment needs, when the plan uses one.
+- **Ready**: the probe passes; an `evidence` line per prerequisite under `E-P1.12-ready`.
+- **The run makes it ready itself** only when that starts no window and changes nothing tracked or shared (a hidden server process, [R-OPS-03]); else **only the owner can**: a desktop app or service whose start opens a window, a credential, a VPN, an export.
+- **The question**, one per missing prerequisite, in `assets/plan-sheet.md`'s readiness form: what is missing, the probe's output, the owner's exact action, and the rows that need it. Options: A) done, re-probe (default) · B) run without it: those rows `not run: <prerequisite>`, the verdict capped as P5 says · C) stop. "Take every default" re-probes too; a prerequisite still missing is asked again, never skipped.
+
 ## 6. The file
 
 ```markdown
@@ -75,6 +84,7 @@ Sources: <ticket; plan <run>; grooming <path>; doc <link> | none beyond the tick
 Traceability gaps: <row without test | test contradicting row | out-of-scope item implemented>, each a finding.
 Design: <frame link, modified time | not run: back-end only | no design (answer)>.
 Environment: <local stack at SHA; flags; identities by variable name; data>.
+Readiness: <each prerequisite: ready | missing, the owner's action, the rows it blocks>.
 Questions for G-ASK: <none | each with its default>.
 ```
 
