@@ -4,7 +4,7 @@ import { dur, plural, tok } from '../../../shared/format.mjs';
 import { analytics } from '../api.js';
 import { anaHref, trend } from './analytics.js';
 import { ago } from '../clock.js';
-import { laneOfRow, projName } from '../derive.js';
+import { laneOfRow, projName, recentRows } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { card, empty, kpi, link, pill, projBadge } from '../ui/parts.js';
@@ -35,7 +35,7 @@ export async function viewProject(id) {
   const p = s.projects.find((x) => x.id === id);
   if (!p) return empty(`No project ${id}.`);
   const all = s.subjects.filter((r) => r.project === id && !r.alias_of);
-  const rows = all.filter((r) => S.adhoc || S.details || r.kind !== 'adhoc');
+  const rows = recentRows(all.filter((r) => S.adhoc || S.details || r.kind !== 'adhoc'));
   const lanes = all.map(laneOfRow);
   const count = (k) => lanes.filter((l) => l === k).length;
   return html`

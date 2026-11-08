@@ -9,6 +9,7 @@ import { viewProject } from './views/project.js';
 import { viewSession } from './views/session.js';
 import { viewTicket } from './views/ticket.js';
 import { viewTokens } from './views/tokens.js';
+import { viewTopics } from './views/topics.js';
 import { viewWork } from './views/work.js';
 
 export const ROUTES = table({
@@ -19,6 +20,7 @@ export const ROUTES = table({
   s: ([id]) => id && viewSession(id), // #/s/<session>
   compact: () => viewNow({ compact: true }), // #/compact: Now as a narrow side panel (plan 016)
   work: () => viewWork(),
+  topics: () => viewTopics(), // #/topics: active now, on standby, resolved (owner request, 2026-11-08)
   alerts: () => viewAlerts(),
   tokens: () => viewTokens(),
   analytics: ([tab = '', project = '']) => viewAnalytics(tab === 'overview' ? '' : tab, project), // #/analytics[/overview|/projects|/sessions|/tasks|/eos[/<project>]]

@@ -2,6 +2,7 @@
 import { plural, tok } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { STAGES } from '../../../shared/stages.mjs';
+import { limitsOf } from '../../../shared/topics.mjs';
 import { KIND, STAGE_WORDS } from '../../../shared/vocab.mjs';
 import { miniSteps } from '../charts/run.js';
 import { ago } from '../clock.js';
@@ -51,6 +52,14 @@ export function alertRows(list) {
   })}</div>`;
 }
 
+/** The "Recent only" switch (owner request, 2026-11-08), on Now and the boards: on by default, kept per browser. */
+export function recentChip() {
+  const h = limitsOf(S.snap).recentHours;
+  const tip = S.recent ? `Showing work active in the last ${h} h; topics you resolved are hidden. Click for everything.`
+    : `Showing everything. Click to keep only work active in the last ${h} h, without the topics you resolved.`;
+  return html`<button class="chip${S.recent ? ' on' : ''}" data-recent aria-pressed="${String(S.recent)}" title="${tip}">${S.recent ? '✓ ' : ''}Recent only</button>`;
+}
+
 export function boardControls(withProject = true) {
   const s = S.snap;
   const groups = [['status', 'Status'], ['stage', 'Stage'], ['project', 'Project'], ['kind', 'Kind'], ['playbook', 'Playbook'], ['plan', 'Plan / feature']];
@@ -60,6 +69,7 @@ export function boardControls(withProject = true) {
     ${withProject ? html`<select id="f-project" aria-label="Project"><option value="all">All projects</option>${
       projects.map((p) => html`<option value="${p}"${S.project === p ? ' selected' : ''}>${projName(p)}</option>`)}</select>` : ''}
     <input id="f-q" placeholder="Filter by name" value="${S.q}" aria-label="Filter">
+    ${recentChip()}
     <button class="chip${S.adhoc ? ' on' : ''}" data-toggle="adhoc">${S.adhoc ? '✓ ' : ''}Ad hoc work</button>
     <button class="chip${S.older ? ' on' : ''}" data-toggle="older" title="Tasks quiet for ${S.snap.limits?.horizonDays ?? 14} days or more">${S.older ? '✓ '
       : ''}History</button></div>`;

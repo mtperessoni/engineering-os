@@ -2,7 +2,8 @@
 // now. Markup only: the decisions are shared/orchestrate.mjs (light, topic, order) and shared/stages.mjs (stage), the
 // words shared/vocab.mjs LIGHT_WORDS.
 import { cut, dur, plural } from '../../../shared/format.mjs';
-import { NEEDS } from '../../../shared/orchestrate.mjs';
+import { NEEDS, isResolved } from '../../../shared/orchestrate.mjs';
+import { limitsOf } from '../../../shared/topics.mjs';
 import { LIGHT_WORDS, NEED_COUNT } from '../../../shared/vocab.mjs';
 import { ago, minsSince } from '../clock.js';
 import { projName, sesName, sessionAsks, sessionRun, sessionSays, subjectTitle } from '../derive.js';
@@ -12,6 +13,8 @@ import { empty, href, kindChip, link, openBtn, reveal } from './parts.js';
 import { holderPill, nextLine, stageStepper } from './stage.js';
 
 const words = (light) => LIGHT_WORDS[light] ?? ['', '•', light, ''];
+/** The window of ended sessions: today, or the last recentHours under "Recent only" (shared/orchestrate.mjs). */
+const endedWhen = () => (S.recent ? `in the last ${limitsOf(S.snap).recentHours} h` : 'today');
 const RUNNING = new Set(['ok', 'error', 'stopped', 'recovered']);
 
 /** What a session needs now, as a pill with its meaning on hover. */
@@ -59,11 +62,11 @@ export function sessionLine(row, { compact = false } = {}) {
 /** The folded rows of a topic (plan 018): closed by their note, ended today, or both. */
 function foldWord(rows) {
   const closed = rows.some((r) => r.light === 'closed'), ended = rows.some((r) => r.light === 'ended');
-  return closed && ended ? ' closed or ended today' : closed ? ' closed' : ' ended today';
+  return closed && ended ? ` closed or ended ${endedWhen()}` : closed ? ' closed' : ` ended ${endedWhen()}`;
 }
 
 /** The title of a topic: its subject's title, or the project's ad hoc work. */
-function topicTitle(g) {
+export function topicTitle(g) {
   if (g.kind === 'adhoc') return `Ad hoc · ${projName(g.project)}`;
   const row = S.snap.subjects.find((r) => r.project === g.project && r.subject === g.subject);
   return subjectTitle(row ?? { subject: g.subject, title: g.title });
@@ -84,6 +87,7 @@ export function topicGroup(g, { compact = false } = {}) {
       <span class="ogroup-stage">${stageStepper(g.stage, { mini: true })}${holderPill(g.stage)}</span>
       <button class="chip opin" data-pin="${g.key}" aria-pressed="${g.pinned}" title="${g.pinned ? 'Unpin this topic' : 'Pin this topic to the top'}">${
         g.pinned ? '★' : '☆'}</button>
+      ${compact ? '' : resolveButton(g.key, isResolved(S.resolved, g.key, g.last))}
     </header>
     ${compact || !g.stage?.next || g.stage.holder === 'agent' ? '' : nextLine(g.stage)}
     ${g.rows.map((r) => sessionLine(r, { compact }))}
@@ -92,13 +96,20 @@ export function topicGroup(g, { compact = false } = {}) {
   </section>`;
 }
 
+/** Resolve / Reopen a topic (owner request, 2026-11-08): resolved, it leaves the recent views until a session works on
+ *  it again. `resolved`: its mark still holds (shared/orchestrate.mjs isResolved); an outdated mark offers Resolve. */
+export function resolveButton(key, resolved) {
+  const tip = resolved ? 'Clear the resolved mark' : 'Mark resolved: it leaves the recent views until a session works on it again';
+  return html`<button class="chip ores" data-resolve="${key}" aria-pressed="${String(resolved)}" title="${tip}">${resolved ? 'Reopen' : '✓ Resolve'}</button>`;
+}
+
 /** Every topic in order; topics with only ended sessions fold into one line at the end. */
 export function topicBoard(o, { compact = false } = {}) {
   const live = o.groups.filter((g) => g.rows.length);
   const done = o.groups.filter((g) => !g.rows.length);
   return html`<div class="oboard${compact ? ' compact' : ''}">
-    ${live.length ? live.map((g) => topicGroup(g, { compact })) : empty('No session is open.')}
-    ${done.length ? html`<div class="oboard-done">${reveal('otoday', `${plural(done.length, 'topic')} closed or ended today`)}${shown('otoday')
+    ${live.length ? live.map((g) => topicGroup(g, { compact })) : empty(S.recent ? 'No open session moved recently.' : 'No session is open.')}
+    ${done.length ? html`<div class="oboard-done">${reveal('otoday', `${plural(done.length, 'topic')} closed or ended ${endedWhen()}`)}${shown('otoday')
       ? done.map((g) => topicGroup(g, { compact })) : ''}</div>` : ''}
   </div>`;
 }
@@ -109,5 +120,5 @@ export function orchSummary(c) {
   return html`<span><b>${c.needs}</b> need you${kinds ? html` <span class="muted">(${kinds})</span>` : ''}</span>
     <span><b>${c.busy}</b> working</span>${c.seen ? html`<span><b>${c.seen}</b> seen</span>` : ''}${c.dormant
       ? html`<span><b>${c.dormant}</b> asleep</span>` : ''}${c.closed ? html`<span><b>${c.closed}</b> closed</span>` : ''}<span><b>${
-      c.ended}</b> ended today</span>`;
+      c.ended}</b> ended ${endedWhen()}</span>`;
 }

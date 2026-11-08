@@ -5,7 +5,7 @@ import { sessionAudit, taskTokens } from './api.js';
 import { ago } from './clock.js';
 import { sesName, sessionAsks, subjectTitle } from './derive.js';
 import { html } from './html.js';
-import { S, readSet, saveSet, store } from './state.js';
+import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { href } from './ui/parts.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { route } from './routes.js';
@@ -120,6 +120,14 @@ const ACTIONS = {
   seenMark: (t) => {
     S.seenMarks = readSet('cockpit.seenMarks'); toggle(S.seenMarks, t.dataset.seenMark); saveSet('cockpit.seenMarks', S.seenMarks); return true;
   },
+  // Recent only and resolved topics (owner request, 2026-11-08): a resolve mark is the time it was set (topics.mjs).
+  recent: () => { S.recent = !S.recent; store.set('cockpit.recent', S.recent ? '1' : '0'); S.page = {}; return true; },
+  resolve: (t) => {
+    S.resolved = readMarks('cockpit.resolved');
+    // A button shows Reopen only while its mark holds; an outdated mark is replaced by a fresh one.
+    if (t.getAttribute('aria-pressed') === 'true') S.resolved.delete(t.dataset.resolve); else S.resolved.set(t.dataset.resolve, Date.now());
+    saveMarks('cockpit.resolved', S.resolved); return true;
+  },
   notify: () => {
     const on = S.notify && globalThis.Notification?.permission === 'granted';
     if (on || !globalThis.Notification) { S.notify = false; store.set('cockpit.notify', '0'); return true; }
@@ -220,6 +228,8 @@ if (savedTheme) document.documentElement.dataset.theme = savedTheme;
 window.addEventListener('storage', (e) => {
   if (e.key === 'cockpit.pins') S.pins = readSet('cockpit.pins');
   else if (e.key === 'cockpit.seenMarks') S.seenMarks = readSet('cockpit.seenMarks');
+  else if (e.key === 'cockpit.resolved') S.resolved = readMarks('cockpit.resolved');
+  else if (e.key === 'cockpit.recent') S.recent = store.get('cockpit.recent', '1') === '1';
   else return;
   render();
 });

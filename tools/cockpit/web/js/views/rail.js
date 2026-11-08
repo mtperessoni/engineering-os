@@ -1,7 +1,7 @@
 // The left rail: views, projects, the snapshot's age; and the search suggestions.
 import { ms } from '../../../shared/time.mjs';
 import { clock } from '../clock.js';
-import { alertsToLook, lastSeenAt, projName, sessionState, waitsForYou } from '../derive.js';
+import { alertsToLook, lastSeenAt, projName, sessionState, topicBuckets, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { href, projBadge, tech } from '../ui/parts.js';
@@ -13,6 +13,7 @@ export function rail(route) {
     : ''}" href="${h}"><span class="nav-ico" aria-hidden="true">${ico}</span><span class="grow">${text}</span>${right}</a>`;
   const top = alertsToLook(s, lastSeenAt()).length; // the same alerts as Now's "Needs a look"
   const needs = s.runs.filter((r) => r.waiting).length + s.sessions.filter((x) => sessionState(x) === 'idle' && waitsForYou(x)).length;
+  const standby = topicBuckets().standby.length;
   const projects = [...s.projects].sort((a, b) => (b.live - a.live) || (ms(b.last) - ms(a.last)) || a.id.localeCompare(b.id));
   const active = projects.filter((p) => p.subjects || p.live);
   const quiet = projects.filter((p) => !p.subjects && !p.live);
@@ -22,6 +23,7 @@ export function rail(route) {
     <div class="brand"><div class="brand-mark" aria-hidden="true">◎</div><div>Cockpit<small>your agents, live</small></div></div>
     <nav class="nav-group" aria-label="Views"><h4>Views</h4>
       ${item('#/', '◉', 'Now', needs ? html`<span class="badge" title="waiting for you">${needs}</span>` : '')}
+      ${item('#/topics', '◈', 'Topics', standby ? html`<span class="badge" title="topics on standby">${standby}</span>` : '')}
       ${item('#/work', '▦', 'Work board')}
       ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
       ${item('#/tokens', '▤', 'Tokens')}

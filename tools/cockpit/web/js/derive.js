@@ -2,6 +2,8 @@
 import { html } from './html.js';
 import { cut, dur, plural } from '../../shared/format.mjs';
 import { ms } from '../../shared/time.mjs';
+import { orchestrate } from '../../shared/orchestrate.mjs';
+import { limitsOf, recentSubject, topicActivity, topicsOf } from '../../shared/topics.mjs';
 import { CLOSED, PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
 import { ago, minsSince, secs } from './clock.js';
 import { S, store } from './state.js';
@@ -162,4 +164,23 @@ export function rowSays(row) {
 }
 
 // A branch or PR subject that names a ticket is shown inside that ticket, not as a card of its own (plan 013 D1).
-export const visibleRows = () => S.snap.subjects.filter((r) => !r.alias_of && (S.adhoc || S.details || r.kind !== 'adhoc'));
+export const visibleRows = () => recentRows(S.snap.subjects.filter((r) => !r.alias_of && (S.adhoc || S.details || r.kind !== 'adhoc')));
+
+// --- Recent only (owner request, 2026-11-08): on by default; off shows everything, as before. -----------------------
+
+/** Now's orchestration (plan 016) under the "Recent only" switch: open sessions active, and sessions ended, within
+ *  recentHours, and no topic the owner resolved since its last activity (shared/orchestrate.mjs isResolved). */
+export function nowOrchestration(now = Date.now()) {
+  const s = S.snap;
+  return orchestrate(s, { now, seen: S.seenMarks, pinned: S.pins, resolved: S.resolved, recentHours: S.recent ? limitsOf(s).recentHours : null });
+}
+
+/** The Topics screen's buckets (shared/topics.mjs) with this browser's resolve marks. */
+export const topicBuckets = (now = Date.now()) => topicsOf(S.snap, { now, seen: S.seenMarks, resolved: S.resolved });
+
+/** Board rows under the "Recent only" switch: their topic's sessions moved within recentHours, not resolved since. */
+export function recentRows(rows, now = Date.now()) {
+  if (!S.recent) return rows;
+  const o = { now, hours: limitsOf(S.snap).recentHours, resolved: S.resolved, activity: topicActivity(S.snap, { now }) };
+  return rows.filter((r) => recentSubject(r, o));
+}

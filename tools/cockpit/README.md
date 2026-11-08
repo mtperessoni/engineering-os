@@ -20,7 +20,7 @@ Server side (Node ≥ 24, standard library only):
 | `vscode.mjs` | one click to a live session's tab (plan 018): the VS Code window holding its folder, from `storage.json`; `code <window>` then `code --open-url`, hidden, no shell |
 | `../run-log/flow-yaml.mjs` | the reader of the run log's YAML, beside its writer |
 
-Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016), `stages.mjs` (a task's stage, plan 015), `reply.mjs` (where an answer to a session goes, plan 017).
+Shared by the server and the page (pure): `shared/time.mjs`, `format.mjs`, `vocab.mjs` (every word and state rule), `orchestrate.mjs` (open sessions by topic, plan 016; its "Recent only" filter and resolve marks), `topics.mjs` (the Topics screen's buckets: active now, on standby, resolved; the boards' "Recent only" rule; thresholds in `LIMITS`), `stages.mjs` (a task's stage, plan 015), `reply.mjs` (where an answer to a session goes, plan 017).
 
 The page (`web/`, plain ES modules, no build):
 

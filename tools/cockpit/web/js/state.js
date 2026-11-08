@@ -8,12 +8,18 @@ export const store = {
 /** A set kept in the per-browser store as a JSON list (pins, seen marks); empty when the store is blocked or garbled. */
 export const readSet = (k) => { try { const v = JSON.parse(store.get(k, '[]')); return new Set(Array.isArray(v) ? v.map(String) : []); } catch { return new Set(); } };
 export const saveSet = (k, set) => store.set(k, JSON.stringify([...set]));
+/** A map kept in the per-browser store as a JSON object of epoch ms (resolved marks); empty when blocked or garbled. */
+export const readMarks = (k) => { try { const v = JSON.parse(store.get(k, '{}')); return new Map(v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.entries(v).filter(([, t]) => Number.isFinite(t)) : []); } catch { return new Map(); } };
+export const saveMarks = (k, map) => store.set(k, JSON.stringify(Object.fromEntries(map)));
 
 export const S = {
   // Now (plan 016): by topic or by state; the browser's pinned topics and seen marks; notifications when a session
   // starts needing the owner; the last orchestration, to tell which sessions are new.
   nowBy: store.get('cockpit.nowBy', 'topic'), pins: readSet('cockpit.pins'), seenMarks: readSet('cockpit.seenMarks'),
   notify: store.get('cockpit.notify', '0') === '1', orch: null,
+  // Recent only (owner request, 2026-11-08): on by default, on Now and the boards; topics the owner marked resolved.
+  recent: store.get('cockpit.recent', '1') === '1', resolved: readMarks('cockpit.resolved'),
   snap: null, version: null, runs: new Map(), sessions: new Map(), pending: false, connected: false, loadedAt: 0,
   details: store.get('cockpit.details', '0') === '1', range: 14, sev: 'top', pickRun: null,
   group: store.get('cockpit.group', 'status'), project: 'all', q: '', adhoc: false, older: false,
