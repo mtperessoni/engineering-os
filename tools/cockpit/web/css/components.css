@@ -456,22 +456,14 @@ body.calm .tech { display: none !important; }
 .ogroup-ended { padding-top: 2px; }
 .opin { padding: 2px 8px; }
 .opin[aria-pressed="true"] { color: var(--warning); }
-/* The actions sit in a column of fixed width, aligned left, so "Open in VS Code" keeps its place with or without "Seen". */
-.oline { display: grid; grid-template-columns: auto minmax(0, 1fr) 13rem; gap: 10px; align-items: start; padding: 8px 6px; border-top: 1px solid var(--line); border-radius: var(--r-sm); }
+/* The row's grid, its state mark, facts and actions: queue.css (plan 026). */
 .oline-term { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: inline-block; vertical-align: bottom; } /* a terminal name never breaks mid-word */
 .oline:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .oline.seen, .oline.dormant, .oline.closed, .oline.ended { opacity: 0.72; }
 .oline-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .oline-says { color: var(--ink-2); font-size: var(--fs-md); margin-top: 2px; overflow-wrap: anywhere; }
-.oline-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-start; }
 .olight { white-space: nowrap; }
-.oline.busy .olight .i { animation: opulse 1.6s ease-in-out infinite; }
 @keyframes opulse { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .oline.busy .olight .i { animation: none; } }
-@media (max-width: 640px) {
-  .oline { grid-template-columns: auto minmax(0, 1fr); }
-  .oline-act { grid-column: 1 / -1; justify-content: flex-start; }
-}
 .ores { padding: 2px 8px; }
 .ores[aria-pressed="true"] { color: var(--good); }
 
@@ -498,8 +490,6 @@ body.compact .shell { grid-template-columns: minmax(0, 1fr); }
 body.compact .rail, body.compact .menu-btn, body.compact .search { display: none; }
 .ocompact { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
 .ocompact-head h1 { margin: 0 0 4px; font-size: var(--fs-xl); }
-.oboard.compact .oline { grid-template-columns: auto minmax(0, 1fr); }
-.oboard.compact .oline-act { grid-column: 1 / -1; justify-content: flex-start; }
 /* What to do now, under "your move" (plan 024, ui/stage.js moveBlock). */
 .stg-move { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-left: 3px solid var(--warning); border-radius: var(--r-sm); background: var(--surface-2); }
 .stg-move-main { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }

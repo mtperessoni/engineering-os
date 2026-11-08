@@ -1,0 +1,72 @@
+// Plan 026: Now as a queue. The rows' anatomy (slice 1). Offline, over the fixture snapshot.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fixture } from '../../../test/fixture.mjs';
+import { buildSnapshot } from '../../../model.mjs';
+import { lite } from '../../../serve.mjs';
+import { S } from '../state.js';
+import { route } from '../routes.js';
+
+const T = { timeout: 20000 };
+const f = fixture();
+const snap = buildSnapshot(f.opts);
+const { generated, ...rest } = lite(snap);
+const P = { version: 'v1', generated, ...rest, error: null };
+const base = P.sessions.find((x) => x.live && x.open?.session) ?? P.sessions.find((x) => x.live);
+const at = new Date(Date.now() - 5 * 60000).toISOString();
+const mk = (id, o) => ({ ...base, id, name: id, title: `Title ${id}`, status: 'idle', status_since: at, last: at, waits: false, ask: null, asking: [], on_prompt: false, runs: [], ...o });
+const snapX = { ...P, runs: P.runs.map((r) => ({ ...r, waiting: null })), sessions: [...P.sessions.filter((x) => !x.live),
+  mk('ANS-Q', { waits: true, ask: { kind: 'question', questions: ['Sigo?'], options: [], summary: 'q' } }),
+  mk('ANS-D', { waits: true, entrypoint: 'claude-vscode', ask: { kind: 'decision', questions: [], options: ['1. Escopo: A) seguir B) parar'], summary: 'sheet' } }),
+  mk('REV-1', { ask: { kind: 'report', questions: [], options: [], summary: 'Done one' } }),
+  mk('BUSY-1', { status: 'busy' })] };
+
+async function now(show = []) {
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(show), recent: false });
+  S.nowBy = 'inbox';
+  return String(await route('#/'));
+}
+const rowsOf = (html) => html.split('class="oline ').slice(1);
+
+test('plan 026 slice 1: every row leads with a fixed state mark that names its state for screen readers', T, async () => {
+  const rows = rowsOf(await now());
+  assert.ok(rows.length >= 4, 'the rows rendered');
+  for (const r of rows) {
+    assert.match(r, /^[^"]*" tabindex="0" data-row="[^"]+">\s*<span class="ostate [^"]*" role="img" aria-label="[^"]+" title="[^"]+">/, 'a state mark first');
+    assert.doesNotMatch(r.slice(0, r.indexOf('oline-main')), /class="pill olight/, 'no pill of varying width in the first column');
+  }
+});
+
+test('plan 026 slice 1: the facts under a row never start a line with a separator', T, async () => {
+  for (const r of rowsOf(await now())) {
+    const main = r.slice(r.indexOf('oline-main'), r.indexOf('oline-act'));
+    assert.doesNotMatch(main, /class="sep"/, 'no leading-dot separator');
+    assert.match(main, /<div class="oline-meta"><div class="oline-facts">/, 'the facts sit in a clipped list');
+  }
+});
+
+test('plan 026 slice 1: the state word stays visible, first in the facts', T, async () => {
+  const html = await now();
+  const q = rowsOf(html).find((r) => r.includes('data-row="ANS-Q"'));
+  assert.match(q, /<div class="oline-facts"><span class="ostate-word [^"]*">asks you<\/span>/);
+});
+
+test('plan 026 slice 1: a session whose run waits at a gate says what the gate asks, not its last "Finished" line', T, async () => {
+  const run = { ...P.runs[0], id: 'RUN-G5', waiting: { gate: 'G5', since: at, ask: { question: 'Push, open the PR and comment on the ticket?', items: [] } } };
+  const s = mk('GATE-S', { ask: { kind: 'report', questions: [], options: [], summary: 'ABC-12 is fully up to date now' }, runs: [{ run: 'RUN-G5', link: 'confirmed' }] });
+  Object.assign(S, { snap: { ...snapX, runs: [...snapX.runs, run], sessions: [...snapX.sessions, s] }, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  S.nowBy = 'inbox';
+  const row = rowsOf(String(await route('#/'))).find((r) => r.includes('data-row="GATE-S"'));
+  assert.ok(row, 'the session is in the inbox');
+  assert.match(row, /class="oline-says">Its run waits at G5: Push, open the PR and comment on the ticket\?</);
+  assert.doesNotMatch(row, /Finished, waiting/);
+});
+
+test('plan 026 slice 1: the actions stack with the primary first, and the open reply keeps them in place', T, async () => {
+  const closed = rowsOf(await now()).find((r) => r.includes('data-row="ANS-D"'));
+  const act = (r) => r.slice(r.indexOf('class="oline-act"'), r.indexOf('</div>', r.indexOf('class="oline-act"')));
+  assert.match(act(closed), /^class="oline-act">\s*<button class="btn primary"/, 'primary first');
+  const open = rowsOf(await now(['reply-ANS-D'])).find((r) => r.includes('data-row="ANS-D"'));
+  assert.match(open, /class="oline-reply"/, 'the reply opened under the row');
+  assert.equal((act(open).match(/<(?:a|button) /g) ?? []).length, (act(closed).match(/<(?:a|button) /g) ?? []).length, 'same buttons open or closed');
+});
