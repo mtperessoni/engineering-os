@@ -1,6 +1,6 @@
 # Test plan: rows, derived cases, traceability, design and environment
 
-Read when: §0 at intake (step 4); the rest when P1 starts (step 8); §7 only on a re-test. It holds the format of `<run>/work/test-plan.md` and how each part is filled. The proof methods themselves are `shared/ac-verify.md` §1.
+Read when: §0 at intake (step 4); the rest when P1 starts (step 8); §7 only on a re-test and at step 30. It holds the format of `<run>/work/test-plan.md` and how each part is filled. The proof methods themselves are `shared/ac-verify.md` §1.
 
 The plan is written before anything runs, so each method is chosen before any result is seen, and the owner can read on one page what will be tested.
 
@@ -88,15 +88,15 @@ Readiness: <each prerequisite: ready | missing, the owner's action, the rows it 
 Questions for G-ASK: <none | each with its default>.
 ```
 
-## 7. Re-test plan (step 2 made the run a re-test)
+## 7. Re-test plan (step 2 made the run a re-test, or step 30 re-tests a fix)
 
-A re-test reuses the previous run instead of planning from nothing. Its inputs are the previous run's `work/test-plan.md`, `verification/ac-matrix.md`, `work/specs/`, `work/layout/d-rows.md`, its findings and its anchor per repository (`<prev>`).
+A re-test reuses the previous run instead of planning from nothing. Its inputs are the previous run's `work/test-plan.md`, `verification/ac-matrix.md`, `work/specs/`, `work/layout/d-rows.md`, its findings and its anchor per repository (`<prev>`). **After a fix** (step 30) the previous run is this run's own first round and `<prev>` its anchor: intake is not re-read, the regression tests promoted by the fix stand in for the specs they came from, and the rest of this section applies as written, the full suite included (`references/fix-to-green.md` §5).
 
 - **Still the same ask?** Intake and §0 run in full. A criterion added, removed or reworded since the previous run, or a new source, makes the re-test a full run, said on the scope line; the previous specs may still be reused as support.
 - **P2** runs in full: the commit is new.
 - **Rows to re-prove** in full (step 17's N runs; a base run only for a spec written or changed now, or when the base moved): every row not `confirmed` in the previous matrix, and every row whose spec, supporting test or called endpoint reaches a path in `git diff --name-only <prev>...<head>`, with the derived rows of each.
 - **Carried rows** (every other row): run once at the subject commit with the previous spec or calls, so every result stays at this commit (DOD-2); a carried row that fails there becomes a row to re-prove.
-- **Specs**: copy the previous `work/specs/` into the detached tree before step 17; a spec changed now is copied back to this run's `work/specs/` (step 25).
+- **Specs**: copy the previous `work/specs/` into the detached tree before step 17; a spec changed now is copied back to this run's `work/specs/` (step 31).
 - **P4**: the `D-n` rows the owner rejected or left open, and the screens whose files changed since `<prev>`; an accepted row stays accepted while its screen's files are unchanged.
 - **Previous findings**: each `F<n>` of the previous run is `fixed` (its row now confirmed), `still failing` (its row unmet, the new finding names the old one) or `not re-tested` (with the reason), in the final sheet's Facts.
 - The plan file says `Re-test of:` with the previous run, and each row's Note says `re-prove` or `carried`.

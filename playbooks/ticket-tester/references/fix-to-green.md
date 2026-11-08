@@ -1,0 +1,61 @@
+# Fix to green (P6, steps 25 to 30)
+
+Read when: the owner answers final-sheet item 2 with A or B (step 24), before step 25. It holds the fix sheet's rules, where the fix is made, the regression test, and the re-test that proves the fix broke nothing.
+
+The run stays read-only until G-FIX passes. From then on it changes only the files the fix sheet approves, on a fix branch of the subject, and nothing leaves the machine but the items the owner answers on the final sheet that follows ([R-OUT-01]).
+
+**Rounds.** One round is one pass of steps 25 to 30. A G-GREEN fail, or item 2 answered A or B on a sheet after a fix, starts the next round at step 25 with the delta, on the same fix tree at its HEAD (step 26 is skipped). At most two rounds per run; once the second has run, item 2 is not offered again and what is open goes to Next.
+
+## 1. What can be fixed here
+
+- **Offered by default** (item 2 A): every finding that makes the verdict `FAIL` (an `unmet` criterion or derived row with an expected result, a red build, an `introduced` failure, a High or Critical finding, a rejected High `D-n` row).
+- **Offered on request** (item 2 B, named by the owner): a Medium or Low finding, a rejected Medium or Low `D-n` row, a `flaky` row, a `pre-existing` failure. A pre-existing failure is outside the ticket ([R-SCOPE-03]): the fix sheet shows it as its own item, recommended C unless it blocks a row.
+- **Never here**, each to Next as a bug-resolution run with `evidence/F<n>.md` as its input: a merged subject or one with no PR branch (there is no branch to fix); a fix that needs a contract or data-model change, a store boundary or a repository outside the subject ([R-DEL-05], size L); a cause owned by another team.
+
+## 2. The fix sheet (step 25)
+
+Fill `assets/fix-sheet.md` into `sheets/fix.md`, at most 30 lines. Before writing it, per finding:
+- **Cause.** Read the code at the anchor (`git show`, `git grep`) from the finding's record: the row, the failing assertion, the console and network capture. Name the line or rule that produces the actual result. A cause read but not yet exercised is `probable`; the red regression test of step 27 makes it `confirmed`.
+- **Options.** One to three, each with what turns the row green and what it can regress; recommend the smallest.
+- **Callers before risks.** For every function, component, hook, type, style or endpoint the recommended option changes, list its callers at the anchor (`git grep` of the symbol and its imports) in `work/fix/options.md`, each with the flow it belongs to and the row or test that covers it. A caller no row or test covers is a risk on the sheet, with how the re-test checks it (a new derived row, an e2e spec, or `probable: read only`).
+- **Regression test.** The run's own spec that proves the row (`work/specs/`), promoted into the tracked suite at its approved path (`shared/workspace.md` §2b, "after the go-ahead"); for a check failure, the failing test itself; for a rule with no UI, a unit or integration test that forces the same failure. Its path is an approved file.
+- **Files**, per repository, and the minutes.
+
+The sheet also names the **regression guard** (§5), its estimate, and `Done when:` (the items of [R-SCOPE-01]). The answer is recorded verbatim; a blanket "go" is A with every recommended option.
+
+`G-FIX · human · pass: item 1 A, or B with its changes applied, reprinted and answered A; one option per finding; every offered item answered · on fail: item 1 C ends P6, the findings go to Next, and Finish runs · record: E-G-FIX, sheets/fix.md, the answer lines`
+
+On pass: write `approved-files.txt` (contract §2c), write `fix_estimate_min` and move `stop_at_min` to `elapsed_min` + 1.5 × that estimate.
+
+## 3. The fix tree (step 26)
+
+- **Branch.** Per repository with an approved file: the existing-PR-branch case of `shared/workspace.md` §2a only when that branch is checked out in no worktree and, when it exists locally, sits at the anchor; else a local branch `<branch>-green` made at the anchor (`worktree add -b <branch>-green <path> <anchor>`), so the owner's checkout and unpushed commits are never touched. A `<branch>-green` that already exists (an earlier run) is never reused: name this one `<branch>-green-r<N>`. Path: §2a's subject path with `-green` appended, never an existing folder. The first commit's parent is the anchor; `git status --porcelain` prints nothing before the first edit. Record `repos.<key>.fix_branch` and the tree's `made: this run` line.
+- **Baseline.** The P2 run at the anchor is the baseline (contract §3, reused): the full suite's failing IDs from `evidence/checks.md`, or `green in CI` with its status keys. Record the exact full-suite command of step 14, flags included: step 30 reruns that same command. When the anchor's full suite was `green in CI`, start the local full suite at the anchor now, in the background, in the P2 detached tree with every run spec deleted from it first (copied to `work/specs/` already), with its `baseline running` and `process` lines (`shared/workspace.md` §3 step 5), so a local-only failure is known before it is blamed on the fix. Step 28 and G-GREEN wait for that baseline's `done` line.
+
+## 4. Regression test, then the fix (steps 27 and 28)
+
+Per finding, in the sheet's order ([R-TEST-01]):
+1. Promote the regression test to its approved path in the fix tree and run it red there before any product edit, failing on the row's assertion. The P3 base and subject runs hold for an unchanged spec at the same anchor; a spec changed in its promotion runs red again into `evidence/fix/F<n>-red.txt`. A red for another reason reopens the fix sheet with the delta.
+2. The smallest change inside the approved files; the test green at the fix HEAD.
+3. Before each commit, the approved-files check (contract §2c); a file outside it, a safety net ([R-SAFE-01]) or `stop_at_min` reopens the fix sheet with the delta ([R-SCOPE-03], [R-DEL-02]). Test edits follow [R-TEST-03].
+4. One commit per finding, message through a file in the conventions map's format ([R-GIT-01]), its `side_effect` line appended in the same shell call with the SHA git printed. Record red and green in `evidence/fix/F<n>.md`.
+
+Step 28, after the last finding: the tests that import the touched files, `lint_cmd` and `typecheck_cmd` on the changed files and the build, output to `evidence/fix/` ([R-TEST-02], [R-OPS-02], [R-TOOL-01]). Every failure must be in the baseline, or it is fixed here.
+
+Three failed fixes for one finding: stop, question the cause, `X-REPEAT` (`shared/exceptions.md` §3); the finding stays open and the others go on.
+
+## 5. The regression guard: re-test at the fix HEAD (step 30)
+
+A fix is green only when the whole ticket is re-proved at the commit that would be pushed, not only the fixed rows. Run, in a new detached tree at the fix HEAD (`made: this run`), as a re-test of this run's first round (`references/test-plan.md` §7, `<prev>` = the anchor):
+- **P2 in full**: build, lint, typecheck, and the full suite with the baseline's exact command; CI has not seen these commits, so `green in CI` does not apply. A failing test outside the baseline is classified as `references/checks-and-proofs.md` §1 says, at the anchor: `introduced` there means the fix regressed it.
+- **Every row**: the fixed rows and every row a fix-diff path reaches re-proved N of N; every other row carried, run once at the fix HEAD (§7). Flag-off runs again for each gated row a fix touched.
+- **P4** for the screens whose files the fix changed.
+- **The verdict**, recomputed by `references/checks-and-proofs.md` §5; each fixed finding is `fixed`, `still failing` or `not re-tested` (§7).
+
+`G-GREEN · evidence · pass: every finding the fix sheet took is fixed; no new finding; every full-suite failure at the fix HEAD in the baseline; every row confirmed at the fix HEAD or not run as a default the final sheet shows; one HEAD for all of it, the one the last review round read · on fail: the next round (**Rounds**): step 25 with the delta, a new finding shown and needing its A at G-FIX; after the second round, X-REPEAT and the final sheet with what is still open · record: E-G-GREEN, evidence/fix/green.md, verification/ac-matrix.md`
+
+On pass, or at the round limit: steps 21 to 24 again, the final sheet for the fix HEAD (§6).
+
+## 6. The final sheet after a fix
+
+The same template, filled for the fix HEAD: the verdict after the fix, the subject's anchor and the fix HEAD, the fix commits, the baseline comparison, and each fixed finding with its regression test. Item 2 is offered again only for a finding still open and only while the second round has not run (**Rounds**). Item 1 on the first sheet, when it was posted, is offered again as a follow-up comment with the verdict after the fix; the sheet's outward line counts what has already left. Item 4, **push**: push the fix commits to the PR branch as a fast-forward from the anchor (`git push origin <fix_branch>:<branch>`), after the branch-base check of `shared/outward.md` §4 shows the remote branch still at the anchor; a remote that moved stops the item, said on the sheet, and a re-test of the new head is Next 1. The ticket comment is rendered for the verdict after the fix. Nothing is pushed or posted except an item answered A ([R-OUT-01]).
