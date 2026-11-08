@@ -59,6 +59,9 @@ export async function viewTicket(project, subject, runId) {
   const repos = run && !run.legacy && run.repos?.length ? html`<div class="meta mt-10">${run.repos.map((r) => html`<span>${repoName(project, r.key)}${r.branch
     ? html` on <span class="mono">${r.branch}</span>` : ''}</span>`).flatMap((m, i) => (i ? [html`<span class="sep"></span>`, m] : [m]))}</div>` : '';
   const evPage = pageOf('evidence', ev);
+  // Review 1 of slice 7: `waiting` is set for a blocked run and one waiting for review too; without Details, the waiting
+  // card says which, and the run's stepper (its caption) stays.
+  const unusual = run && !run.legacy && run.waiting ? { blocked: 'blocked', 'waiting-review': 'waiting for review' }[run.status] ?? null : null;
   return html`
     <div><div class="crumbs">${link(href.project(project), projName(project))} / ${(KIND[row.kind] ?? KIND.ticket)[0].toLowerCase()}</div>
     <div class="hero"><div class="flex-1">${kindChip(row.kind)}<h1>${keyIsTitle ? subjectTitle(row)
@@ -71,7 +74,7 @@ export async function viewTicket(project, subject, runId) {
     ${statusCard(row, run, sessions)}
     ${run?.waiting ? card('What it waits for from you', html`<div class="list"><div class="row"><div class="main"><div class="title">${
       run.waiting.ask?.question ?? run.waiting.sheet_title ?? html`Your answer at ${run.waiting.gate ?? run.next}`}</div><div class="meta"><span>gate ${
-        run.waiting.gate ?? run.next}</span><span class="sep">waiting for ${dur(minsSince(run.waiting.since))}</span>${run.waiting.sheet_file
+        run.waiting.gate ?? run.next}</span>${unusual ? html`<span class="sep"><b>${unusual}</b></span>` : ''}<span class="sep">waiting for ${dur(minsSince(run.waiting.since))}</span>${run.waiting.sheet_file
           ? html`<span class="sep mono">${run.waiting.sheet_file}</span>` : ''}</div></div>${run.waiting.sheet_file
             ? html`<button class="btn primary" data-file="${run.waiting.sheet_file}" data-runid="${run.id}">Open the sheet</button>` : pill(run.status)}</div>
       ${run.waiting.ask?.items?.length ? run.waiting.ask.items.map((i) => html`<div class="row"><div class="main"><div class="title">${i.n}. ${i.title}</div><div class="meta">${
@@ -87,7 +90,7 @@ export async function viewTicket(project, subject, runId) {
     ${run ? card(run.legacy ? 'Old-format run' : html`${pbName(run.playbook)} run ${runNo(run)}`, run.legacy
       ? html`<div class="notice">This run was written before the run contract (state.md, no ledger), so there are no phases to show. Its files are below.</div>`
       // Plan 023 slice 7: one progress view (the stage above); the run's stepper, facts and stages over time with Details.
-      : html`${run.progress ? html`<p class="say progress-line">${run.progress}</p>` : ''}${budget}${repos}${S.details ? html`<div class="mt-14">${stepper(run)}</div><div class="mt-14">${facts}</div>${
+      : html`${run.progress ? html`<p class="say progress-line">${run.progress}</p>` : ''}${budget}${repos}${S.details || unusual ? html`<div class="mt-14">${stepper(run)}</div>` : ''}${S.details ? html`<div class="mt-14">${facts}</div>${
         stageGantt(run) ? html`<h3 class="sub-h">Stages over time</h3>${stageGantt(run)}` : ''}` : ''}`, { hint: run.legacy ? '' : html`started ${clock(run.started)} · updated ${ago(run.updated)}` }) : ''}
     ${card('What happened', html`${progressTimeline(row)}
       ${mentioned.length ? html`<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${
