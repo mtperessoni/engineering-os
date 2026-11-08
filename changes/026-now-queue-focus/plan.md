@@ -1,6 +1,6 @@
 # Plan 026: Now as a queue, a focus mode to clear it, and one vendored UI kit
 
-Status: slices 1 to 3 done, slice 4's spike done (2026-11-08); vendoring the kit waits for the owner.
+Status: slices 1 to 3 and 5 done, slice 4 closed by D4 (2026-11-08: the spike is done; the kit is not vendored now).
 Size: L (the Now screen, a new focus screen, a vendored component kit and its exception to CKP-PRIN-05).
 Owner request, 2026-11-08: "as a senior UX/UI designer, how can we improve the cockpit": more human-readable, playbook runs easy to see, a Now with less clutter in both views, a broken "To answer" fixed, and "a way for the operator to see and follow a flow to clear what is pending". Then: "siga em frente, faça um agent loop e me retorne todas as melhorias, funcionalidades e correções de layout".
 
@@ -57,6 +57,13 @@ A walk-through on 2026-11-08 with a hidden server on port 4319 and headless scre
   - Tests: `web/js/views/now.test.mjs` (5).
   - Headless probe (`probe.mjs` in the session scratchpad) at 1440 and 390, light and dark: one title x per width, the buttons in place before and after "Answer" opens, 0 orphan separators, an 8 px gap under each heading, no horizontal scroll, no console error.
   - Sent to a1 (their files): the bare-number quick answers (`reply.js`, `shared/reply.mjs`), the alert list's orphan "·" (`ui/work.js`), and `reply.css`'s `.oline-reply` rule, now overridden in `queue.css`.
+- 2026-11-08: slice 5 done, runs as a timeline: plan 025 slice 3 and plan 024 slices 2 to 4, taken over from a1 at the owner's request ("implemente tudo"). Plan 028's Activities card is merged into it, agreed with engineering-os-14.
+  - The ticket stacks its runs newest first with no tabs (`ui/runs.js`); each line says its playbook, state, verdict, phases, time and new tokens, and opens alone, in place. `#/runs` (`views/runs.js`) lists every run by what it needs; a filter by playbook is a link.
+  - Plan 024: one "spent" on the page, with "spend" taken out of the progress line (slice 2). A repeated stage is one chip with its count, and an open run holds its steps, gates, answers and files (slice 3). The waiting card already led with the structured ask; a last word shorter than a sentence ("Sim.") is no longer shown (slice 4).
+  - Deviation from plan 025's text: a closed-by-default line shows its phases in small; the full gate stepper comes with a click or Details, because plan 023 slice 7 keeps one progress view by default and its test holds. Blocked and waiting-review runs show it at once.
+  - Cost is new tokens, not money: no store holds a run's cost. The verdict is read from the progress line, probable until a store holds it. "spent" comes from the state file and can include time waiting on the owner (15 h 40 against an estimate of 1 h 15 on one real run), so its title says so.
+  - Tests: `views/runs.test.mjs` 15. Headless on real data at 1440 and 390, light and dark: 3 runs stacked, Enter opens only that run and the keyboard stays on it, its reveals open, 7 lines on `#/runs`, the filter, a line opens its run; no scroll; no console error. `dev/layout-check.mjs` (a1): 0 findings, including the "Seen" overflow it had reported on folded rows.
+- 2026-11-08: fixed `e98a984`: `819535a` left `else if` first in main.js's storage listener, so the page stayed on "Loading the snapshot…" for everyone until a1 caught it. No unit test imports main.js, and that commit went in without a browser check. `syntax.test.mjs` now parses every page module, and each commit since is checked in a clean checkout in a browser.
 - 2026-11-08: the owner, on the open items: "Sim, implemente tudo e me retorne pronto". a1 passed on the items it held. Done:
   - D4: the kit is not vendored now; it comes at the first screen that needs a menu, dialog or select, under D1's conditions. CKP-PRIN-05 is unchanged.
   - D5: pins are removed, with `topicBoard`, `topicGroup`, `ACTIONS.pin`, the `p` key and their CSS. Plan 028 owns how tasks are listed.

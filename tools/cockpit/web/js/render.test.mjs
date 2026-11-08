@@ -73,7 +73,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/focus', '#/compact', '#/work', '#/work/topics', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/runs', '#/runs/bug-resolution', '#/focus', '#/compact', '#/work', '#/work/topics', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
@@ -291,7 +291,7 @@ test('plan 023 slice 7: the rail is Now, Work, Alerts, Insights, Crons; old rout
   const { rail } = await import('./views/rail.js');
   const nav = String(rail('#/work/topics').nav);
   const views = [...nav.slice(0, nav.indexOf('aria-label="Projects"')).matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(views, ['#/', '#/work', '#/alerts', '#/insights', '#/crons']);
+  assert.deepEqual(views, ['#/', '#/work', '#/runs', '#/alerts', '#/insights', '#/crons']);
   assert.match(nav, /class="nav-item active" href="#\/work"/, 'Topics lights Work');
   const work = String(await route('#/work/topics'));
   assert.match(work, /href="#\/work"[^>]*>Board</);
