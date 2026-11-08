@@ -2,7 +2,8 @@
 // cockpit server (plan 010): a local live view of sessions, runs, tokens and alerts. Node >= 24, no deps.
 //   node tools/cockpit/serve.mjs [--port 4317] [--vault <dir>]
 // Binds 127.0.0.1 only and answers only requests whose Host is the loopback (CKP-PRIN-03). Rebuilds the snapshot
-// every few seconds from the parse cache and pushes a version event over Server-Sent Events when it changed.
+// every few seconds from the parse cache, and soon after a change in the harness's session registry folder, and pushes
+// a version event over Server-Sent Events when it changed.
 // It writes to no store. Its one act is continuing an ended session (plan 017, control.mjs): a POST from the page
 // only (same origin, the token it got at start, JSON), on a session the snapshot holds.
 // An agent that starts it runs it hidden (R-OPS-03) and stops it by PID tree (R-OPS-01): on Windows
@@ -36,6 +37,7 @@ const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
 const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 const FILE_MAX = 512 * 1024;
 const CRONS_MS = 30000; // how long the scheduled jobs' answer is kept
+const REGISTRY_MS = 300; // registry changes within this window share one rebuild (plan 023 slice 4)
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
@@ -353,17 +355,35 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
 
   let timer = null;
   let ping = null;
+  // Live signal (plan 023 slice 4, D2: the registry before any hook): the harness rewrites a session's
+  // `<pid>.json` when its status turns idle, busy or waiting, so a change in that folder rebuilds at once instead of at
+  // the next tick. Changes within REGISTRY_MS share one rebuild; the first one is never pushed back by later ones, so a
+  // busy folder still rebuilds every REGISTRY_MS. A folder that cannot be watched leaves the timer alone.
+  const sessionsDir = model.sessionsDir ?? path.join(os.homedir(), '.claude', 'sessions');
+  let watcher = null;
+  let soon = null;
+  const unwatch = () => { try { watcher?.close(); } catch { /* already closed */ } watcher = null; };
+  function watchRegistry() {
+    try {
+      watcher = fs.watch(sessionsDir, { persistent: false }, () => {
+        if (!soon) soon = setTimeout(() => { soon = null; rebuild(); }, REGISTRY_MS);
+      });
+      watcher.on('error', unwatch); // the folder removed, or the platform gave up: the timer goes on
+    } catch { watcher = null; } // missing folder or no watch on this platform: timer only
+  }
   return {
     server,
     rebuild,
     start: () => new Promise((resolve) => {
       rebuild();
       timer = setInterval(rebuild, everyMs);
+      watchRegistry();
       ping = setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);
       server.listen(port, '127.0.0.1', () => resolve(server.address().port));
     }),
     stop: () => new Promise((resolve) => {
       clearInterval(timer); clearInterval(ping);
+      unwatch(); clearTimeout(soon); soon = null;
       control.stopAll();
       for (const res of clients) res.end();
       clients.clear();

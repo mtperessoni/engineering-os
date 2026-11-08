@@ -311,3 +311,59 @@ test('message: a session\'s last message, whole, read from its transcript on req
   assert.equal(JSON.parse(m.body).text, '## Ready\n\n1. Ship\n2. Wait');
   assert.equal((await get('/api/message?id=nope')).status, 404);
 });
+
+// Plan 023 slice 4: a change in the harness's registry folder pushes a new snapshot at once, not at the next tick.
+// The fake build puts the registry files' text in the snapshot, so a changed file changes the version.
+const registryBuild = (o) => {
+  const reg = fs.readdirSync(o.sessionsDir).sort().map((f) => fs.readFileSync(path.join(o.sessionsDir, f), 'utf8'));
+  return { generated: 'g', limits: {}, projects: [], subjects: [], sessions: [], runs: [], alerts: [], kpis: {}, tokensByDay: [], skipped: [], reg };
+};
+// The versions an events stream announces, and a wait for one not seen before.
+function versionsOf(p) {
+  const seen = [];
+  const waiters = new Set();
+  const req = http.get({ host: '127.0.0.1', port: p, path: '/api/events', headers: { Host: `127.0.0.1:${p}` } }, (res) => {
+    res.setEncoding('utf8');
+    res.on('data', (c) => {
+      for (const m of c.matchAll(/event: version\ndata: ([0-9a-f]*)/g)) seen.push(m[1]);
+      for (const w of waiters) w();
+    });
+  });
+  req.on('error', () => {});
+  const next = (ms) => new Promise((resolve, reject) => {
+    const before = seen.length;
+    const done = () => { if (seen.length > before && !seen.slice(0, before).includes(seen.at(-1))) { clearTimeout(t); waiters.delete(done); resolve(seen.at(-1)); } };
+    const t = setTimeout(() => { waiters.delete(done); reject(new Error(`no new version within ${ms} ms (seen ${seen.join(', ')})`)); }, ms);
+    waiters.add(done);
+  });
+  return { seen, next, close: () => req.destroy() };
+}
+
+test('live signal: a registry file written or changed yields a new version on the events stream within 2 s', T, async () => {
+  const dir = fs.mkdtempSync(path.join(root, 'live-sessions-'));
+  const live = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, build: registryBuild, model: { sessionsDir: dir, projectsDir: path.join(root, 'projects') } });
+  const p = await live.start();
+  const ev = versionsOf(p);
+  try {
+    await new Promise((r) => setTimeout(r, 200)); // the stream's opening version
+    assert.equal(ev.seen.length, 1);
+    const reg = (status) => JSON.stringify({ pid: 4242, sessionId: 'live-1', status, updatedAt: Date.now() });
+    let wait = ev.next(2000);
+    fs.writeFileSync(path.join(dir, '4242.json'), reg('idle'));
+    await wait;
+    wait = ev.next(2000);
+    fs.writeFileSync(path.join(dir, '4242.json'), reg('busy'));
+    await wait;
+    assert.equal(new Set(ev.seen).size, 3, 'opening, written, changed');
+  } finally { ev.close(); await live.stop(); }
+});
+
+test('live signal: a missing registry folder still starts the server, on the timer only', T, async () => {
+  const live = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, model: { sessionsDir: path.join(root, 'no-such-sessions'), projectsDir: path.join(root, 'projects') } });
+  const p = await live.start();
+  try {
+    const h = await new Promise((resolve) => http.get({ host: '127.0.0.1', port: p, path: '/api/health', headers: { Host: `127.0.0.1:${p}` } }, (res) => { let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b })); }));
+    assert.equal(h.status, 200);
+    assert.equal(JSON.parse(h.body).error, null);
+  } finally { await live.stop(); }
+});
