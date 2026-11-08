@@ -198,7 +198,9 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     assert.match(desc, /Do not use when/, `${name}: description keeps "Do not use when"`);
     // The Agent Skills spec forbids XML-like tags in the description (plan 004 §8 item 1): placeholders are written in words.
     assert.doesNotMatch(desc, /<[^<>\s][^<>]*>/, `${name}: description has an XML-like tag; write the placeholder in words`);
-    assert.match(text, /eos-kind: "playbook"/, `${name}: eos-kind`);
+    // A skill signs no run contract (docs/architecture/taxonomy.md); it is named here so no playbook slips out by changing its kind.
+    const isSkill = ['pr-feedback'].includes(name);
+    assert.match(text, isSkill ? /eos-kind: "skill"/ : /eos-kind: "playbook"/, `${name}: eos-kind`);
     assert.ok(text.split('\n').length <= 300, `${name}: at most 300 lines`);
     assert.ok(!/\b(Bash|PowerShell|Grep|Glob)\b|\bRead\(|\bEdit\(|mcp__/.test(text.split(/^---\s*$/m).slice(2).join('---')), `${name}: no product tool names in the body`);
     assert.match(text, /R-OUT-01/, `${name}: outward actions cite R-OUT-01`);
@@ -207,7 +209,7 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     const s0Phase = s0.match(/Read `(references\/phases\/[\w.-]+\.md)`/)?.[1];
     const s0Reads = /Read `shared\/run-contract\.md` first/.test(s0)
       || (s0Phase && /Read `shared\/run-contract\.md` by section/.test(fs.readFileSync(path.join(src, s0Phase), 'utf8')));
-    assert.ok(s0Reads, `${name}: S0 tells the reader to read shared/run-contract.md first, or through its first phase file by section`);
+    if (!isSkill) assert.ok(s0Reads, `${name}: S0 tells the reader to read shared/run-contract.md first, or through its first phase file by section`);
     const target = tmp();
     assert.equal(run(src, target).status, 0, `${name}: install`);
     assert.ok(fs.existsSync(path.join(target, 'shared', 'run-contract.md')), `${name}: installed with shared/run-contract.md`);

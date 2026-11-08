@@ -1,87 +1,41 @@
 # pr-feedback
 
-> Load this when you want to know, in one page, what the PR-feedback playbook does, for whom, how its phases run and where it stops for the owner. The version it describes is on [INDEX.md](../INDEX.md).
+> Load this when you want to know what the PR-feedback skill does, why it is a skill and how it is judged. The version it describes is on [INDEX.md](../INDEX.md).
 
 ## Problem
 
-Review comments on the owner's own PRs took 12 of 106 sessions in 30 days (11 %), with a median of 4 owner turns and 28 active minutes, 15.3 hours in total, and no playbook before this one. The comments come from people and from automated reviewers, mixed with bot status posts; some are real defects, some misread the code, some ask for work that belongs elsewhere. Handled ad hoc, real defects got fixed without a test, false positives got code changes, bots got answered, and replies went out before the owner read them.
+Review comments on the owner's own PRs took 12 of 106 sessions in 30 days (11 %). The playbook up to v0.4.3 handled them with a run folder, a ledger, two owner sheets and a fixed verification stack. Its audited field run on 2026-11-08 covered two PRs and 18 threads: 54 minutes and 44.5M tokens, with nothing pushed or posted when the owner stopped it. The fixes themselves were done at minute 24. The other 30 minutes went to e2e, the full suite and the review, which changed one line of code. Direct requests did the same kind of job for 1.4M to 25.7M tokens, shipped.
 
 ## What it does
 
-The owner's PR has review comments and the owner wants them handled: real defects fixed with a failing test first, misreadings and false positives answered with evidence, bigger asks parked as their own deliveries, and nothing posted that the owner has not read. Reading and triage are read-only; every choice goes on one sheet the owner answers in a line; each push, reply and resolve is its own yes.
+One quick task: read each comment, decide whether it makes sense, fix it or answer it with evidence, then push, reply and resolve. The request is the authorization; `--draft` stops before any edit or outward action. The owner sees the closing table at the permission prompt of the first outward call, so no extra sheet or turn is needed.
 
 ## Goals
 
-- Every open thread ends with a posted reply, a Next entry or the owner's "no".
-- A defect is fixed only with a test red at the PR head and green after the fix.
-- A false positive is answered with the code line that refutes it, never with a code change.
-- The owner's own unpushed fixes are verified, not redone.
-- The PR's history stays intact: new commits on the PR branch, no amend, no rebase, no force-push.
+- Every open thread ends answered and resolved, or listed for the owner.
+- A defect is fixed with a test seen red first.
+- A false positive is answered with what refutes it, never with a code change.
+- The owner's unpushed fixes are not redone.
+- The PR's history stays intact: new commits, no amend, no rebase, no force-push.
+- Verification is proportional to the change: e2e is the exception, and the full suite runs only when a change breaks a test.
 
 ## Non-goals
 
 - Someone else's PR (pr-review), a ticket's defect or new behaviour (bug-resolution, feature-development), merge conflicts as the only ask.
-- Work outside one slice: parked as its own delivery with an estimate.
 - Approving, merging, transitioning the ticket, force-pushing.
+- Run records: metrics come from the session transcripts through `tools/run-log`.
 
-## Flow
+## Why a skill
 
-| Phase | What it produces | Gate | Detail |
-|---|---|---|---|
-| S0 Start | project, run state, bindings, PR state, every comment, code read at the PR head | G0.4 (human) | [S0](phases/0-start.md) |
-| S1 Triage | one category per thread, the fixes and their proofs | none | [Triage](phases/1-triage.md) |
-| S1 Feedback sheet | the sheet the owner answers before any edit | G1.1 (human) | [Sheet](phases/2-feedback-sheet.md) |
-| S2 Fix | tests first, the fixes, new commits on the PR branch | none | [Fix](phases/3-fix.md) |
-| S2 Verify and review | related checks, e2e 3 in a row, review of the fix diff | G2.1 (evidence) | [Verify](phases/4-verify-and-review.md) |
-| S3 Replies | one draft per thread and the replies sheet | G3.1 (human) | [Replies](phases/5-replies.md) |
-| S3 Outward | push, replies, resolves, description, re-request | none | [Outward](phases/6-outward.md) |
-| Finish | DOD-1 to DOD-6; every open thread accounted for | G-DOD (evidence) / G-LEARN (evidence) | [Finish](phases/7-finish.md) |
+The [taxonomy](../../architecture/taxonomy.md) defines a skill as a method that opens no run folder and records no gates, which is what this task needs. It stays under `playbooks/pr-feedback/` so that the install hook and the cockpit keep finding it without changes.
 
-G0.4 appears only when the PR is no longer open; it then replaces the other human gates.
+## How it is judged
 
-## Journey
-
-```flow
-start: Comments on the owner's PR | one PR or several, people or bots
-step: S0 Start | PR state first, then every comment of every kind
-check: Still open and the owner's? | | yes
-  merged or closed -> owner: Route sheet | G0.4: replies only · follow-up delivery · stop
-  someone else's -> stop: Suggest pr-review
-step: S1 Triage | read the cited code at the PR head; one category per thread
-owner: Feedback sheet | G1.1: goal · estimate · triage per thread · decisions | go
-  no fix approved -> note: Straight to the replies | no worktree, no baseline
-step: S2 Fix | test red at the PR head first; new commits, no amend
-check: Tests, e2e 3/3, review clean? | G2.1 | yes
-  no -> loop: Back to the fix | at most twice, then X-REPEAT
-owner: Replies sheet | G3.1: push · each reply · each resolve · description · re-request | answered
-step: Outward, in order | push, replies, resolves, description, re-request
-end: Finish | every thread answered, parked or declined
-```
-
-## Triage categories
-
-| Category | When | Proven by |
-|---|---|---|
-| `fix-defect` | wrong behaviour a test can show | a test red at the PR head, green at HEAD |
-| `fix-change` | an agreed change with nothing to fail (rename, wording, a committed build file) | related checks and the diff |
-| `fixed-local` | the owner's unpushed commits already do it | verification, never redone |
-| `answer` | a question, a misreading, a disagreement the code settles, a false positive | a code reference at the PR head |
-| `out of scope` | outside the PR's diff, a restructuring, or past one slice | nothing in this run; its own delivery |
-| `owner question` | a safety-net change, a product call, a disagreement the code cannot settle | the owner's answer |
-
-## Dependencies
-
-Needs a shell, git, the PR host access the host procedure names, and browser automation for e2e reruns. Bindings: `pr_host`, `pr_api`, `pr`, `pr_base`, `workspace`, `tests`, `test_cmd`, `lint_cmd`, `typecheck_cmd`, `full_suite`, `repro`, `tracker`, `review` ([_shared/bindings-and-workspace.md](../_shared/bindings-and-workspace.md)). Host calls follow `_shared/host-github.md` or `_shared/host-bitbucket.md`.
-
-## Files
-
-| File | Load when you want to know… |
+| Case | Target (per session, from `tools/run-log`) |
 |---|---|
-| [routing.md](routing.md) | own-PR comments against teammates' PRs, and the several-PR and second-round entries |
-| [phases/](phases/0-start.md) | the rules of one phase, with its gate |
-| [cases.md](cases.md) | what happens in an unusual situation (a bot status post, a loosened test, a merged PR, …) |
-| [artifacts.md](artifacts.md) | the feedback and replies sheets, and the comment capture and drafts a run keeps |
-| [metrics.md](metrics.md) | how success is measured, and what evaluated it |
-| [open-questions.md](open-questions.md) | known gaps and inconsistencies |
+| Up to 5 threads | at most 2M tokens and 5 minutes |
+| About 18 threads on two PRs | at most 10M tokens and 15 minutes |
+
+These targets are projections until the first field run. Scenario cases are in the project's Vault, under `evals/pr-feedback/`.
 
 The agent's text: [playbooks/pr-feedback/SKILL.md](../../../playbooks/pr-feedback/SKILL.md).

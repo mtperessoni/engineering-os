@@ -115,6 +115,16 @@ test('playbook frontmatter: keys, name, description, kind and harness keys; SKIL
   assert.match(of(r, 'skill-size')[0].message, /over 500/);
 });
 
+test('a light skill may live under playbooks/; any other kind is still an error', T, () => {
+  const root = fixture({ ...RULES,
+    'playbooks/lean/SKILL.md': SKILL('lean').replace('eos-kind: "playbook"', 'eos-kind: "skill"'),
+    'playbooks/odd/SKILL.md': SKILL('odd').replace('eos-kind: "playbook"', 'eos-kind: "runbook"'),
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' });
+  const fm = of(run(root, ['playbooks']), 'frontmatter');
+  assert.deepEqual(fm.map((f) => f.file), ['playbooks/odd/SKILL.md'], JSON.stringify(fm));
+  assert.match(fm[0].message, /eos-kind/);
+});
+
 // Plan 005 slice 8: size budgets in tokens (bytes ÷ 4), as context-loading §1 sets them.
 test('a SKILL.md body over its token budget warns even under 500 lines: 4,000 for a playbook core, 3,000 for a skill; frontmatter is not body', T, () => {
   const dense = (n) => `${'w'.repeat(396)}\n`.repeat(n); // 397 bytes, about 99 tokens per line

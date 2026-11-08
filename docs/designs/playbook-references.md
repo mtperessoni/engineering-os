@@ -81,14 +81,7 @@ Owner: the playbook's S4 slice (S6 for doc-audit). The rows match the files on d
 
 ### pr-feedback
 
-| File | Kind | Read when | Status |
-|---|---|---|---|
-| `playbooks/pr-feedback/references/comments-capture.md` | reference | capturing the comments (may share the PR-state read) | exists |
-| `playbooks/pr-feedback/references/triage.md` | reference | a thread fits no label at a glance, and grouping threads into fixes | exists |
-| `playbooks/pr-feedback/references/verify.md` | reference | listing the specs the fixes touch, and running them | exists |
-| `playbooks/pr-feedback/references/example-feedback-sheet.md` | reference | writing the feedback sheet | exists |
-| `playbooks/pr-feedback/assets/feedback-sheet.md` | asset | writing the feedback sheet | exists |
-| `playbooks/pr-feedback/assets/replies.md` | asset | writing the replies sheet | exists |
+None since v0.5: it is a one-file skill. Its only read beyond `SKILL.md` is the PR host file in `playbooks/_shared/`.
 
 ### doc-audit
 
