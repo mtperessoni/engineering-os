@@ -68,6 +68,7 @@ async function render() {
   const onTitle = Boolean(document.activeElement?.matches?.('#main h1[tabindex]'));
   const was = document.activeElement;
   const inMain = Boolean(was && $('#main').contains(was));
+  const showing = was?.dataset?.show; // a reveal keeps the keyboard after it opens
   const outside = Boolean(was && was !== document.body && !inMain);
   $('#main').innerHTML = markup;
   // Plan 026 slice 3: the item on screen stays while it waits: a live update never swaps it under the operator's eyes.
@@ -82,8 +83,12 @@ async function render() {
   if (control) control.focus({ preventScroll: true });
   else if (goes && (goes === 'title' || screen)) title();
   window.scrollTo(0, y);
+  // The place is announced from outside the redrawn page, so a screen reader hears each change (review 2).
+  const place = onFocus ? `${$('#main .fsection')?.textContent}, ${$('#main .fprog-n')?.textContent}` : '';
+  if ($('#focus-live').textContent !== place) $('#focus-live').textContent = place;
   if (focused) document.querySelector(`.oline[data-row="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   $('#tip').hidden = true;
+  if (showing) $('#main').querySelector(`[data-show="${CSS.escape(showing)}"]`)?.focus({ preventScroll: true });
   showNeeds();
 }
 
@@ -137,7 +142,6 @@ const ACTIONS = {
   replyStop: (t) => { replyAction(t); },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
   // Re-read before writing: another tab (the compact panel) may have changed the same set since this one loaded it.
-  pin: (t) => { S.pins = readSet('cockpit.pins'); toggle(S.pins, t.dataset.pin); saveSet('cockpit.pins', S.pins); return true; },
   seenMark: (t) => {
     S.seenMarks = readSet('cockpit.seenMarks'); toggle(S.seenMarks, t.dataset.seenMark); saveSet('cockpit.seenMarks', S.seenMarks); return true;
   },
@@ -205,7 +209,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.t
 document.addEventListener('keydown',
   (e) => { if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') { if (!$('#drawer').hidden) e.preventDefault(); closeDrawer(); } });
 // Keys on Now (plan 016): j/k move between session lines, Enter opens the focused one in VS Code (else its page),
-// x marks it seen, p pins its topic. Never while typing in a field.
+// x marks it seen. Never while typing in a field.
 const LINE_KEYS = {
   j: (line, all) => all[Math.min(all.length - 1, all.indexOf(line) + 1)]?.focus(),
   k: (line, all) => all[Math.max(0, all.indexOf(line) - 1)]?.focus(),
@@ -216,7 +220,6 @@ const LINE_KEYS = {
     if (p) p.click(); else if (b) openAction(b); else if (line) location.hash = href.session(line.dataset.row);
   },
   x: (line) => line?.querySelector('[data-seen-mark]')?.click(),
-  p: (line) => line?.closest('.ogroup')?.querySelector('[data-pin]')?.click(),
 };
 // The focus mode's keys (plan 026 slice 3): each is a button or link of the screen, named by its data-key.
 document.addEventListener('keydown', (e) => {
@@ -276,7 +279,6 @@ const savedTheme = store.get('cockpit.theme', '');
 if (savedTheme) document.documentElement.dataset.theme = savedTheme;
 // Pins and seen marks set in another tab of the cockpit (the compact panel and the full page) show here too.
 window.addEventListener('storage', (e) => {
-  if (e.key === 'cockpit.pins') S.pins = readSet('cockpit.pins');
   else if (e.key === 'cockpit.seenMarks') S.seenMarks = readSet('cockpit.seenMarks');
   else if (e.key === 'cockpit.resolved') S.resolved = readMarks('cockpit.resolved');
   else if (e.key === 'cockpit.recent') S.recent = store.get('cockpit.recent', '1') === '1';

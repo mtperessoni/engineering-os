@@ -175,14 +175,14 @@ test('orchestrate: groups by topic, the group needing you longest first, its row
   assert.deepEqual(o.counts, { waiting: 0, question: 1, decision: 1, check: 0, report: 1, busy: 1, seen: 0, dormant: 0, closed: 0, ended: 1, needs: 3, answer: 2, review: 1, live: 4 });
 });
 
-test('orchestrate: pinned groups come first; a group of only ended sessions comes last', T, () => {
+test('orchestrate: groups go by urgency; a group of only ended sessions comes last', T, () => {
   const sessions = [
     ses({ id: 'q', subject: 'plan-010', ask: { kind: 'question', questions: ['?'], options: [] } }),
     ses({ id: 'b', subject: 'plan-013', status: 'busy' }),
     ses({ id: 'e', project: 'a', subject: 'ABC-1', live: false, last: iso(5) }),
   ];
-  const o = orchestrate({ sessions, subjects, runs: [] }, { now: NOW, since: at(600), pinned: new Set(['core/plan-013']) });
-  assert.deepEqual(o.groups.map((g) => [g.key, g.pinned]), [['core/plan-013', true], ['core/plan-010', false], ['a/ABC-1', false]]);
+  const o = orchestrate({ sessions, subjects, runs: [] }, { now: NOW, since: at(600) });
+  assert.deepEqual(o.groups.map((g) => g.key), ['core/plan-010', 'core/plan-013', 'a/ABC-1']);
   assert.equal(o.groups[2].light, 'ended');
 });
 
@@ -241,4 +241,12 @@ test('review: newlyNeeding ignores a light that moves between needs while the se
   assert.equal(green.groups[0].rows[0].light, 'check');
   assert.equal(pending.groups[0].rows[0].light, 'report');
   assert.deepEqual(newlyNeeding(green, pending), []);
+});
+
+test('light (plan 026): only a confirmed link makes a run\'s gate this session\'s decision; a probable one is a guess', T, () => {
+  const o = { now: NOW, runs: [{ id: 'core/plan-010/r1', waiting: { gate: 'G1' } }] };
+  assert.equal(lightOf(ses({ runs: [{ run: 'core/plan-010/r1', link: 'confirmed' }] }), o), 'decision');
+  assert.notEqual(lightOf(ses({ runs: [{ run: 'core/plan-010/r1', link: 'probable' }] }), o), 'decision');
+  const closed = { ts: iso(5), result: 'ok' };
+  assert.equal(lightOf({ ...ses({ runs: [{ run: 'core/plan-010/r1', link: 'probable' }] }), closed }, o), 'closed', 'a guessed gate does not reopen what its note closed');
 });

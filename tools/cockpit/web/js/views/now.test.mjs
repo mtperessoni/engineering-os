@@ -6,6 +6,7 @@ import { buildSnapshot } from '../../../model.mjs';
 import { lite } from '../../../serve.mjs';
 import { S } from '../state.js';
 import { route } from '../routes.js';
+import { sessionLine } from '../ui/orchestrate.js';
 
 const T = { timeout: 20000 };
 const f = fixture();
@@ -22,7 +23,7 @@ const snapX = { ...P, runs: P.runs.map((r) => ({ ...r, waiting: null })), sessio
   mk('BUSY-1', { status: 'busy' })] };
 
 async function now(show = []) {
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(show), recent: false });
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(show), recent: false });
   return String(await route('#/'));
 }
 const rowsOf = (html) => html.split('class="oline ').slice(1);
@@ -53,7 +54,7 @@ test('plan 026 slice 1: the state word stays visible, first in the facts', T, as
 test('plan 026 slice 1: a session whose run waits at a gate says what the gate asks, not its last "Finished" line', T, async () => {
   const run = { ...P.runs[0], id: 'RUN-G5', waiting: { gate: 'G5', since: at, ask: { question: 'Push, open the PR and comment on the ticket?', items: [] } } };
   const s = mk('GATE-S', { ask: { kind: 'report', questions: [], options: [], summary: 'ABC-12 is fully up to date now' }, runs: [{ run: 'RUN-G5', link: 'confirmed' }] });
-  Object.assign(S, { snap: { ...snapX, runs: [...snapX.runs, run], sessions: [...snapX.sessions, s] }, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  Object.assign(S, { snap: { ...snapX, runs: [...snapX.runs, run], sessions: [...snapX.sessions, s] }, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
   const row = rowsOf(String(await route('#/'))).find((r) => r.includes('data-row="GATE-S"'));
   assert.ok(row, 'the session is in the inbox');
   assert.match(row, /class="oline-says">Its run waits at G5: Push, open the PR and comment on the ticket\?</);
@@ -66,7 +67,7 @@ test('plan 026 review 1: only a confirmed link speaks for a gate, the newest fir
   const report = { kind: 'report', questions: [], options: [], summary: 'Its own words' };
   const both = mk('S-BOTH', { ask: report, runs: [{ run: 'OLD-G', link: 'confirmed' }, { run: 'NEW-G', link: 'confirmed' }] });
   const guess = mk('S-GUESS', { ask: report, runs: [{ run: 'GUESS-G', link: 'probable' }] });
-  Object.assign(S, { snap: { ...snapX, runs, sessions: [...snapX.sessions, both, guess] }, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  Object.assign(S, { snap: { ...snapX, runs, sessions: [...snapX.sessions, both, guess] }, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
   const rows = rowsOf(String(await route('#/')));
   const row = (id) => rows.find((r) => r.includes(`data-row="${id}"`));
   assert.match(row('S-BOTH'), /Its run waits at NEW-G: New question\?/);
@@ -76,7 +77,7 @@ test('plan 026 review 1: only a confirmed link speaks for a gate, the newest fir
 test('plan 026 review 1: a closed answer says aria-expanded="false"; a folded result keeps its whole text on hover', T, async () => {
   const html = await now();
   assert.match(html, /data-show="reply-ANS-D" aria-expanded="false"/);
-  assert.match(rowsOf(html).find((r) => r.includes('data-row="REV-1"')), /class="oline-says" title="Done one">Done one</);
+  assert.match(rowsOf(html).find((r) => r.includes('data-row="REV-1"')), /class="oline-says oline-open"[^>]*title="Done one">/);
 });
 
 test('plan 026 slice 2: Now leads with the queue: three steps with the inbox counts and one Start into the focus mode', T, async () => {
@@ -91,7 +92,7 @@ test('plan 026 slice 2: Now leads with the queue: three steps with the inbox cou
 });
 
 test('plan 026 slice 2: Now has no topic board and no toggle; the right column holds the alerts, not the KPIs', T, async () => {
-  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, pins: new Set(), seenMarks: new Set(), show: new Set(), recent: false });
+  Object.assign(S, { snap: snapX, version: P.version, details: false, page: {}, seenMarks: new Set(), show: new Set(), recent: false });
   const html = String(await route('#/'));
   assert.doesNotMatch(html, /data-nowby=/);
   assert.doesNotMatch(html, /class="ogroup /, 'no topic group on Now (D3)');
@@ -107,7 +108,7 @@ test('plan 026 slice 2: a turn to review is one folded line that says its result
   const html = await now();
   const rev = rowsOf(html).find((r) => r.includes('data-row="REV-1"'));
   assert.match(rev, /^fold report"/, 'folded');
-  assert.match(rev, /class="oline-says"[^>]*>Done one</);
+  assert.match(rev, /class="oline-says[^"]*"[^>]*>Done one</);
   assert.match(rev, /data-seen-mark="REV-1@/);
 });
 
@@ -118,4 +119,20 @@ test('plan 026 slice 1: the actions stack with the primary first, and the open r
   const open = rowsOf(await now(['reply-ANS-D'])).find((r) => r.includes('data-row="ANS-D"'));
   assert.match(open, /class="oline-reply"/, 'the reply opened under the row');
   assert.equal((act(open).match(/<(?:a|button) /g) ?? []).length, (act(closed).match(/<(?:a|button) /g) ?? []).length, 'same buttons open or closed');
+});
+
+test('plan 026: a folded turn to review opens on a click, alone, and says it is a button', T, async () => {
+  const long = `${'result '.repeat(60)}the end.`;
+  await now();
+  const row = { id: 'S-FOLD', light: 'report', session: mk('S-FOLD', { ask: { kind: 'report', questions: [], options: [], summary: long } }) };
+  const closed = String(sessionLine(row, { primary: true, fold: true }));
+  assert.match(closed, /<button class="oline-says oline-open" data-show="says-S-FOLD" aria-expanded="false"/);
+  assert.doesNotMatch(closed.replace(/title="[^"]*"/g, ''), /the end\./, 'closed: one line');
+  S.show.add('says-S-FOLD');
+  const open = String(sessionLine(row, { primary: true, fold: true }));
+  assert.match(open, /aria-expanded="true"/);
+  assert.match(open, /the end\./, 'open: all of it');
+  assert.match(open, /^<div class="oline fold open /, 'its row unfolds');
+  S.show.delete('says-S-FOLD');
+  assert.doesNotMatch(String(sessionLine(row, { primary: true })), /data-show="says-/, 'only a folded row opens');
 });

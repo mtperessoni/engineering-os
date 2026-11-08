@@ -57,6 +57,12 @@ A walk-through on 2026-11-08 with a hidden server on port 4319 and headless scre
   - Tests: `web/js/views/now.test.mjs` (5).
   - Headless probe (`probe.mjs` in the session scratchpad) at 1440 and 390, light and dark: one title x per width, the buttons in place before and after "Answer" opens, 0 orphan separators, an 8 px gap under each heading, no horizontal scroll, no console error.
   - Sent to a1 (their files): the bare-number quick answers (`reply.js`, `shared/reply.mjs`), the alert list's orphan "·" (`ui/work.js`), and `reply.css`'s `.oline-reply` rule, now overridden in `queue.css`.
+- 2026-11-08: the owner, on the open items: "Sim, implemente tudo e me retorne pronto". a1 passed on the items it held. Done:
+  - D4: the kit is not vendored now; it comes at the first screen that needs a menu, dialog or select, under D1's conditions. CKP-PRIN-05 is unchanged.
+  - D5: pins are removed, with `topicBoard`, `topicGroup`, `ACTIONS.pin`, the `p` key and their CSS. Plan 028 owns how tasks are listed.
+  - A turn to review opens on a click, all of it, and the keyboard stays on the button. The focus mode's place is announced from `#focus-live`, outside the redrawn page.
+  - `carried` and `linkedGate` count confirmed links only, so a gate that only a guess points at stays an item of its own.
+  - `reveal` says `aria-expanded="false"`. `escape-once.test.mjs` turns "Recent only" off, so it no longer depends on the date.
 - 2026-11-08: review 2/5, the recheck: no new Critical or High. Findings 2, 3, 4, 5, 10, 12, 13 and 14 hold. The Medium and Low left over are fixed because they touch the flow:
   - Typing in the top search no longer loses the field when an item leaves the queue; before, the rest of the word became focus keys, and X would mark an item seen. "Left the queue" and "All clear" are two screens, so the keyboard follows either. A control with no key sends the keyboard to the title, not to `body`. The rule is `focusTarget` in `ui/focus-flow.js`.
   - A draft of an earlier turn stays in the box with a warning, so typed text is never lost and an old answer never goes unseen to a new question (`draftTurns` in `reply.js`, plan 025's file; a1 was told).

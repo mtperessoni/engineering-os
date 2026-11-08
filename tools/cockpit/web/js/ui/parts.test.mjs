@@ -3,7 +3,8 @@
 // so the markup holds no vscode:// link and no step to remember across redraws.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openBtn } from './parts.js';
+import { openBtn, reveal } from './parts.js';
+import { S } from '../state.js';
 
 const T = { timeout: 5000 };
 const ses = (id, o = {}) => ({ id, name: `t-${id}`, cwd: `c:\\work\\${id}`,
@@ -21,4 +22,12 @@ test('a live VS Code session gets one button that carries its id and says which 
 test('no button for a session VS Code cannot open (ended, or started in a terminal)', T, () => {
   assert.equal(openBtn(ses('a7', { open: null })), '');
   assert.equal(openBtn(null), '');
+});
+
+test('plan 026: a closed reveal says aria-expanded="false", not an empty attribute', T, () => {
+  S.show = new Set();
+  assert.match(String(reveal('k-closed', 'more')), /aria-expanded="false"/);
+  S.show.add('k-closed');
+  assert.match(String(reveal('k-closed', 'more')), /aria-expanded="true"/);
+  S.show = new Set();
 });

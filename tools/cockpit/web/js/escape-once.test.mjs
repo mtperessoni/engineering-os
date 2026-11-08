@@ -34,7 +34,7 @@ test('separated lists of store text are escaped once', T, async () => {
   ses.tool_errors = { [TEXT]: 3, Bash: 1 };
   for (const p of snap.projects) p.repos = [{ key: TEXT, name: `${TEXT}-remote` }, { key: TEXT, name: TEXT }];
   const { generated, ...rest } = lite(snap);
-  Object.assign(S, { snap: { version: 'v1', generated, ...rest, error: null }, version: 'v1', details: true, show: new Set(), page: {} });
+  Object.assign(S, { snap: { version: 'v1', generated, ...rest, error: null }, version: 'v1', details: true, recent: false, show: new Set(), page: {} }); // the fixture's clock is fixed: Now's "Recent only" would hide its sessions a day later
   S.sessions.clear();
   S.sessions.set(ses.id, ses);
   const outs = { stepper: stepper(run), gantt: stageGantt(run), session: await route(`#/s/${ses.id}`), project: await route('#/p/a'), now: await route('#/') };

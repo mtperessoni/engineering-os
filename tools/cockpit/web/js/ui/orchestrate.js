@@ -2,7 +2,7 @@
 // now. Markup only: the decisions are shared/orchestrate.mjs (light, topic, order) and shared/stages.mjs (stage), the
 // words shared/vocab.mjs LIGHT_WORDS.
 import { cut, dur, plural } from '../../../shared/format.mjs';
-import { ANSWER, NEEDS, REVIEW, isResolved } from '../../../shared/orchestrate.mjs';
+import { ANSWER, NEEDS, REVIEW } from '../../../shared/orchestrate.mjs';
 import { limitsOf } from '../../../shared/topics.mjs';
 import { continueMode, decisionsOf, gateRunOf } from '../../../shared/reply.mjs';
 import { LIGHT_WORDS, NEED_COUNT, REVIEW_COUNT } from '../../../shared/vocab.mjs';
@@ -10,9 +10,8 @@ import { ago, minsSince } from '../clock.js';
 import { projName, sesName, sessionAsks, sessionRun, sessionSays, subjectTitle } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
-import { empty, href, kindChip, link, openBtn, reveal } from './parts.js';
+import { empty, href, link, openBtn, reveal } from './parts.js';
 import { remember, replyBody } from './reply.js';
-import { holderPill, nextLine, stageStepper } from './stage.js';
 
 const words = (light) => LIGHT_WORDS[light] ?? ['', '•', light, ''];
 /** The window of ended sessions: today, or the last recentHours under "Recent only" (shared/orchestrate.mjs). */
@@ -114,32 +113,29 @@ function inPlaceReply(row) {
 }
 
 /** A session's line: its light, its name, what it needs, for how long, its run, and its buttons. Focusable, so the
- *  keys j/k move between lines, Enter opens it, x marks it seen and p pins its topic (main.js). `primary`: lead with
+ *  keys j/k move between lines, Enter opens it, x marks it seen (main.js). `primary`: lead with
  *  the line's one action (the inbox). */
 export function sessionLine(row, { compact = false, primary = false, fold = false } = {}) {
   const x = row.session;
   // Plan 026 slice 2: a folded turn to review says its result in one line, without the "Finished…" prefix.
-  const says = cut(fold ? x.ask?.summary || lineSays(row) : lineSays(row), fold ? 160 : compact ? 120 : 220);
+  // Its result opens on a click (data-show), all of it.
+  const foldKey = `says-${row.id}`, open = fold && shown(foldKey);
+  const whole = fold ? x.ask?.summary || lineSays(row) : lineSays(row);
+  const says = open ? whole : cut(whole, fold ? 160 : compact ? 120 : 220);
   const run = compact ? null : sessionRun(x);
   const agents = (x.agents ?? []).filter((a) => !a.ended && !RUNNING.has(a.result)).length;
   const when = row.light === 'ended' ? ago(x.ended ?? x.last) : row.light === 'closed' ? `closed ${ago(x.closed?.ts)}` : row.since != null ? `for ${dur(minsSince(row.since))}` : '';
   // In the inbox only a turn to review is marked seen: an answer is given, never hidden (review 1 of slices 3-4).
   const markable = primary ? REVIEW.has(row.light) || row.light === 'seen' : NEEDS.has(row.light) || row.light === 'seen';
-  return html`<div class="oline ${fold ? 'fold ' : ''}${row.light}" tabindex="0" data-row="${row.id}">
+  return html`<div class="oline ${fold ? `fold ${open ? 'open ' : ''}` : ''}${row.light}" tabindex="0" data-row="${row.id}">
     ${stateMark(row.light)}
     <div class="oline-main"><div class="oline-title">${link(href.session(x.id), sesName(x))}${x.name && x.title
       ? html` <span class="count oline-term">${x.name}</span>` : ''}</div>
-      ${says ? html`<div class="oline-says"${fold ? html` title="${says}"` : ''}>${says}</div>` : ''}
+      ${!says ? '' : fold ? html`<button class="oline-says oline-open" data-show="${foldKey}" aria-expanded="${String(open)}" title="${whole}">${says}</button>` : html`<div class="oline-says">${says}</div>`}
       ${factList(row.light, [when, run?.text, agents ? `${plural(agents, 'subagent')} running` : ''])}</div>
     <div class="oline-act">${primary ? primaryAction(row) : ''}${primary && row.light === 'waiting' ? '' : openBtn(x)}${markable ? seenButton(row) : ''}</div>
     ${primary ? inPlaceReply(row) : ''}
   </div>`;
-}
-
-/** The folded rows of a topic (plan 018): closed by their note, ended today, or both. */
-function foldWord(rows) {
-  const closed = rows.some((r) => r.light === 'closed'), ended = rows.some((r) => r.light === 'ended');
-  return closed && ended ? ` closed or ended ${endedWhen()}` : closed ? ' closed' : ` ended ${endedWhen()}`;
 }
 
 /** The title of a topic: its subject's title, or the project's ad hoc work. */
@@ -149,46 +145,11 @@ export function topicTitle(g) {
   return subjectTitle(row ?? { subject: g.subject, title: g.title });
 }
 
-/** A topic: its kind, title, project, how many of its sessions need you, its task's stage and whose move it is, a pin;
- *  then its live sessions, and on request those that ended today. */
-export function topicGroup(g, { compact = false } = {}) {
-  const needs = g.rows.filter((r) => ANSWER.has(r.light)).length; // plan 023: what to answer; a finished turn is to review
-  const title = topicTitle(g);
-  const endedKey = `oended-${g.key}`;
-  return html`<section class="ogroup ${g.light}${g.pinned ? ' pinned' : ''}" data-topic="${g.key}">
-    <header class="ogroup-head">
-      ${kindChip(g.kind ?? 'ticket')}
-      <h3 class="ogroup-title">${g.subject ? link(href.ticket(g.project, g.subject), title) : title}</h3>
-      ${compact ? '' : html`<span class="count">${projName(g.project)}</span>`}
-      ${needs ? html`<span class="pill wait">${needs} to answer</span>` : ''}
-      <span class="ogroup-stage">${stageStepper(g.stage, { mini: true })}${holderPill(g.stage)}</span>
-      <button class="chip opin" data-pin="${g.key}" aria-pressed="${g.pinned}" title="${g.pinned ? 'Unpin this topic' : 'Pin this topic to the top'}">${
-        g.pinned ? '★' : '☆'}</button>
-      ${compact ? '' : resolveButton(g.key, isResolved(S.resolved, g.key, g.last))}
-    </header>
-    ${compact || !g.stage?.next || g.stage.holder === 'agent' ? '' : nextLine(g.stage)}
-    ${g.rows.map((r) => sessionLine(r, { compact }))}
-    ${g.ended.length ? html`<div class="ogroup-ended">${reveal(endedKey, plural(g.ended.length, 'session') + foldWord(g.ended))}${shown(endedKey)
-      ? g.ended.map((r) => sessionLine(r, { compact })) : ''}</div>` : ''}
-  </section>`;
-}
-
 /** Resolve / Reopen a topic (owner request, 2026-11-08): resolved, it leaves the recent views until a session works on
  *  it again. `resolved`: its mark still holds (shared/orchestrate.mjs isResolved); an outdated mark offers Resolve. */
 export function resolveButton(key, resolved) {
   const tip = resolved ? 'Clear the resolved mark' : 'Mark resolved: it leaves the recent views until a session works on it again';
   return html`<button class="chip ores" data-resolve="${key}" aria-pressed="${String(resolved)}" title="${tip}">${resolved ? 'Reopen' : '✓ Resolve'}</button>`;
-}
-
-/** Every topic in order; topics with only ended sessions fold into one line at the end. */
-export function topicBoard(o, { compact = false } = {}) {
-  const live = o.groups.filter((g) => g.rows.length);
-  const done = o.groups.filter((g) => !g.rows.length);
-  return html`<div class="oboard${compact ? ' compact' : ''}">
-    ${live.length ? live.map((g) => topicGroup(g, { compact })) : empty(S.recent ? 'No open session moved recently.' : 'No session is open.')}
-    ${done.length ? html`<div class="oboard-done">${reveal('otoday', `${plural(done.length, 'topic')} closed or ended ${endedWhen()}`)}${shown('otoday')
-      ? done.map((g) => topicGroup(g, { compact })) : ''}</div>` : ''}
-  </div>`;
 }
 
 /** A run waiting at a gate that no open session carries: its task, its sheet's first decisions, and one action: open

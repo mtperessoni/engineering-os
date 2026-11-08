@@ -2,7 +2,7 @@
 // Orchestration (plan 016): every open session, and those that ended today, grouped by topic, most urgent first.
 //
 // Pure and isomorphic: the page imports it from /shared/, the tests from disk. It reads the page snapshot's sessions,
-// subjects and runs, and the browser's own pins and seen marks passed in; it computes, the page words and draws.
+// subjects and runs, and the browser's own seen marks passed in; it computes, the page words and draws.
 //   lightOf       what a session needs now, one of LIGHTS
 //   topicOf       the group a session belongs to: its subject (a branch under its ticket), or the project's ad hoc work
 //   orchestrate   the groups in order, their rows in order, and the counts for the header and the tab title
@@ -46,7 +46,7 @@ export function lightOf(s, { now = Date.now(), runs = [], prs = [], dormantHours
   if (s.status === 'busy') return 'busy';
   // Plan 023 slice 3: one rule with the model. `s.waits` (progress.mjs sessionWaits: a run in a waiting status, a slice
   // stopped partly done) is a decision to answer, like a linked run waiting at a gate.
-  const linkedGate = (s.runs ?? []).some((l) => runs.some((r) => r?.id === l?.run && r.waiting));
+  const linkedGate = (s.runs ?? []).some((l) => l?.link === 'confirmed' && runs.some((r) => r?.id === l.run && r.waiting)); // a probable link is a guess (plan 026)
   const waitingRun = Boolean(s.waits) || linkedGate;
   const asks = s.on_prompt || s.asking?.length || s.ask?.kind === 'question' || s.ask?.kind === 'decision';
   // Its closing note holds against the task's waits (a sibling's partial slice): only its own ask or gate reopens it.
@@ -92,10 +92,10 @@ export function isResolved(resolved, key, last) {
   return typeof at === 'number' && Number.isFinite(at) && at >= (last || 0);
 }
 
-/** The orchestration of a snapshot (D1 to D4): groups (pinned first, then by urgency), each with its live rows, its
+/** The orchestration of a snapshot (D1 to D4): groups by urgency, each with its live rows, its
  *  ended rows since `since` (default: today's midnight), its most urgent light, its longest wait and its stage
  *  (stageOf(project, subject), called once per non ad hoc group); and the counts per light, of needs and of live rows.
- *  seen: Set of seenKey; pinned: Set of group keys (both the browser's own). By default the alias, the stage and the
+ *  seen: Set of seenKey (the browser's own). By default the alias, the stage and the
  *  task's PRs are the subject rows' own `alias_of`, `stage` and `remote.prs` (plans 013 and 015).
  *  Recent only (owner request, 2026-11-08): with `recentHours`, an open session quiet for longer and a session that
  *  ended before then are left out (`since` defaults to now minus recentHours), and so is every topic `resolved` marks
@@ -106,7 +106,7 @@ export function orchestrate(snap, opts = {}) {
   const { now = Date.now(), recentHours = null, resolved = null } = opts;
   const recentFrom = recentHours == null ? null : now - recentHours * 3600000;
   const {
-    since = recentFrom ?? startOfDay(now), seen = null, pinned = new Set(),
+    since = recentFrom ?? startOfDay(now), seen = null,
     aliasOf = (p, s) => rowOf(p, s)?.alias_of ?? null, stageOf = (p, s) => rowOf(p, s)?.stage ?? null,
   } = opts;
   const dormantHours = opts.dormantHours ?? snap?.limits?.dormantHours ?? DORMANT_HOURS;
@@ -123,7 +123,7 @@ export function orchestrate(snap, opts = {}) {
     let g = groups.get(topic.key);
     if (!g) {
       const stage = topic.subject && stageOf ? (stageOf(topic.project, topic.subject) ?? null) : null;
-      g = { ...topic, pinned: pinned.has(topic.key), stage, light: 'ended', since: null, last: 0, rows: [], ended: [] };
+      g = { ...topic, stage, light: 'ended', since: null, last: 0, rows: [], ended: [] };
       groups.set(topic.key, g);
     }
     const row = { id: s.id, session: s, light, key: seenKey(s), since: s.live ? (ms(s.status_since) || null) : null, last: last || 0 };
@@ -149,7 +149,7 @@ export function orchestrate(snap, opts = {}) {
       if (r.session.live) counts.live += 1;
     }
   }
-  list.sort((a, b) => (b.pinned - a.pinned) || byUrgency(a, b));
+  list.sort(byUrgency);
   return { groups: list, counts, hidden };
 }
 

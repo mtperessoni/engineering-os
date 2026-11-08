@@ -72,3 +72,8 @@ test('inbox as JSON: plain fields for a client (the API, a mod), no session reco
   assert.equal(j.answer.find((i) => i.id === 'prompt').says, null, 'a prompt in its tab: the page words it');
   assert.ok(!JSON.stringify(j).includes('"session":'), 'no session record leaks');
 });
+
+test('inbox (plan 026): a gate only a guessed link points at stays an item of its own, so its question is never hidden', T, () => {
+  const box = inboxOf({ ...snap, sessions: [ses({ id: 'guess', status_since: at(10), runs: [{ run: 'core/plan-010/r1', link: 'probable' }] })] }, { now: NOW });
+  assert.ok(box.answer.some((i) => i.kind === 'gate' && i.id === 'core/plan-010/r1'));
+});
