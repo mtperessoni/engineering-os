@@ -15,8 +15,9 @@ Facts (no answer needed; every line ends with its label, contract §7)
 Questions (at most five; each has a default the run takes on "take every default")
 1. {Only when the ticket has no criteria, always first} The ticket states no acceptance criteria. Default: A. A) derive criteria from the description, as defaults marked `probable: reading` B) stop.
 {n}. {Question: the missing input, and why the run cannot default it}. Default: {the proposed value}. A) default B) {alternative} C) your value.
+{n}. {Readiness, one per missing prerequisite, before the other questions} {Prerequisite} is not ready: {probe output in one line}. It blocks {rows}. Your action: {exact action, e.g. "open Docker Desktop and wait until it says running"}. Default: A. A) done, re-probe B) run without it: {rows} become `not run: {prerequisite}` C) stop.
 
 {n+1}. Take every default above and run. Recommended: {take every default | answer {question number} first}, because {one clause}.
 {n+2}. Stop: the run ends `BLOCKED` with this plan as its report.
 
-Answer like "1A 2C <value> 3A", or "{n+1}" to take every default. The run executes nothing until you answer; it changes nothing tracked either way.
+Answer like "1A 2C <value> 3A", or "{n+1}" to take every default. The run executes nothing until you answer; it changes nothing tracked either way. The questions are asked through `AskUserQuestion`, one per question with its options (SKILL.md **Asking**); this file is the record.
