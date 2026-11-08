@@ -272,7 +272,7 @@ function extract(lines) {
         // Its subject line is a git fact kept for the story (plan 013 D8); the rest of the output is not.
         if (u.commit && !err) {
           const m = /\[([^\]\s]+)(?: \([^)]*\))? ([0-9a-f]{7,40})\][ \t]*([^\r\n]*)/.exec(text);
-          const bare = m ? null : /^([0-9a-f]{7,40})\b/m.exec(text);
+          const bare = m ? null : /^(?:ok\s+)?([0-9a-f]{7,40})\b/m.exec(text); // "ok <sha>" is the proxy's; a later git log line is an older commit
           const c = { sha: m ? m[2] : bare ? bare[1] : null, branch: m ? m[1] : (rec.gitBranch || null), ts: u.ts };
           if (m && m[3].trim()) c.subject = short(m[3], 100);
           out.commits.push(c);

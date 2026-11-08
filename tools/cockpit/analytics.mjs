@@ -52,8 +52,8 @@ const allCalls = (s) => s.tool_calls + sum(s.agents ?? [], (a) => a.tool_calls);
 const errorShare = (s) => (allCalls(s) ? toolErrors(s) / allCalls(s) : 0);
 /** A session with no work: a tab opened and nothing asked. It is said apart and weighs on no rate. */
 const noWork = (s) => !s.turns && !s.tokens_total;
-/** A session's tokens by local day and model, from its messages; once its transcript is gone, all on the day it started
- *  and under its first model (`model: null`). */
+/** A session's tokens by local day and model, from its messages; without them (transcript gone, or started before the
+ *  token days), all on the day it started and under its first model (`model: null`). */
 const usageRows = (s) => (s.usage_by_day?.length ? s.usage_by_day : s.tokens_by ? [{ day: null, model: null, new: s.tokens_new, reread: s.tokens_by.cache_read }] : []);
 const hasFriction = (s) => (toolErrors(s) >= ANALYTICS.frictionErrorsMin && errorShare(s) >= ANALYTICS.frictionErrorShare) || s.denials >= ANALYTICS.frictionDenials || s.interrupts >= ANALYTICS.frictionInterrupts;
 
@@ -234,7 +234,7 @@ export function analyticsOf(whole, { days = 7, now = Date.now(), project = null 
     // aliases' sessions and runs, as the ticket page does, minus the sessions that only mentioned it.
     if (row.kind === 'adhoc' || row.alias_of) continue;
     const members = [row, ...(row.aliases ?? []).map((a) => subjectsByKey.get(`${row.project}/${a}`)).filter(Boolean)];
-    const ss = [...new Set(members.flatMap((m) => m.sessions))].map((id) => byId.get(id)).filter((s) => s && s.relation !== 'mentioned');
+    const ss = [...new Set(members.flatMap((m) => m.sessions))].map((id) => byId.get(id)).filter((s) => s && s.relation !== 'mentioned' && !noWork(s));
     if (!ss.length) continue;
     const runs = members.flatMap((m) => m.runs).map((id) => runsById.get(id)).filter(Boolean);
     const ownRuns = decidingMembers(row, members).flatMap((m) => m.runs).map((id) => runsById.get(id)).filter(Boolean);
