@@ -26,7 +26,7 @@ export const CHECKS = [
   { id: 'machine-path', audit: 'M-10', severity: 'error', pass: 'no absolute machine path (drive letter, /home/<user>, /Users/<user>); error in rules/, playbooks/, docs/standards/, warn elsewhere' },
   { id: 'language', audit: 'M-08', severity: 'warn', pass: 'no paragraph reads as Portuguese once quoted owner text, code and URLs are removed (R-LANG-01)' },
   { id: 'term', audit: 'M-09', severity: 'error', pass: 'tools/hooks/term-check.mjs reports no registered term in a file in scope (tracked files only; value and project withheld)' },
-  { id: 'frontmatter', audit: 'M-20', severity: 'error', pass: 'SKILL.md: frontmatter parses as the YAML subset, name and description first, name equals the folder, description starts "Use when" and has "Do not use when", no harness key; a playbook has metadata.eos-kind "playbook" and the eos-* keys' },
+  { id: 'frontmatter', audit: 'M-20', severity: 'error', pass: 'SKILL.md: frontmatter parses as the YAML subset, name and description first, name equals the folder, description starts "Use when" and has "Do not use when", no harness key; a file under playbooks/ has metadata.eos-kind "playbook" or "skill" and the eos-* keys' },
   { id: 'skill-size', audit: 'LC-03', severity: 'warn', pass: 'a SKILL.md has at most 500 lines and a body (after the frontmatter) of at most 4,000 tokens for a playbook core or 3,000 for a skill (docs/architecture/context-loading.md §1)' },
   { id: 'pointer', audit: 'skill bundle', severity: 'error', pass: 'every references/, assets/ and _shared/ file is named by a pointer, every pointer names a file, and a reference is pointed to from SKILL.md' },
   { id: 'read-when', audit: 'skill bundle', severity: 'warn', pass: 'every reference and shared .md says when to read it in its first lines, and every SKILL.md line that points to a reference says when' },
@@ -290,7 +290,7 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
       if (/\b(?:I|you|we)\s+(?:can|will|should|could|may)\b|\b(?:I|you|we)['’]ll\b/i.test(unquoted)) add('description', s.rel, 1, 'warn', 'description is not in the third person ("I can", "you can")');
       if (isPlaybook) {
         const meta = fm.metadata && typeof fm.metadata === 'object' ? fm.metadata : {};
-        if (meta['eos-kind'] !== 'playbook') add('frontmatter', s.rel, 1, 'error', 'metadata.eos-kind is not "playbook"');
+        if (!['playbook', 'skill'].includes(meta['eos-kind'])) add('frontmatter', s.rel, 1, 'error', 'metadata.eos-kind is not "playbook" or "skill"');
         const missing = ['eos-version', 'eos-maturity', 'eos-origin', 'eos-owner', 'eos-review-by'].filter((k) => !(k in meta));
         if (missing.length) add('frontmatter', s.rel, 1, 'warn', `metadata lacks ${missing.join(', ')}`);
       }
