@@ -7,6 +7,7 @@
 .row:hover { background: var(--surface-2); }
 .row .main { flex: 1; min-width: 0; }
 .row .title { font-weight: var(--fw-medium); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.row .title.cmd, .row .title.ws-normal { display: block; -webkit-line-clamp: unset; } /* commands, commit and PR titles show in full */
 .row .meta { font-size: var(--fs-sm); color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; }
 .row .side { text-align: right; font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; }
 /* a row with an "Open in VS Code" button beside its link: the wrapper carries the row border */
@@ -404,7 +405,7 @@ body.calm .tech { display: none !important; }
 .progress-line { margin: 16px 0 12px; }
 .sw-s1 { background: var(--s1); } .sw-s3 { background: var(--s3); } .sw-warning { background: var(--warning); } .sw-critical { background: var(--critical); } .sw-ink2 { background: var(--ink-2); }
 .row.top { align-items: flex-start; } .title.cmd { white-space: normal; font-weight: var(--fw-regular); } .legend.under { padding: 8px 0 0; } .g-kpi.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.wcard-head { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; min-width: 0; }
+.wcard-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .wcard-head .push-right { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the project stays on the kind's line */ .fs-15 { font-size: var(--fs-lg); } .ws-normal { white-space: normal; }
 .activity { display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap; } .doing.wide { flex: 1; min-width: 240px; }
 
@@ -457,7 +458,7 @@ body.calm .tech { display: none !important; }
 .opin[aria-pressed="true"] { color: var(--warning); }
 /* The actions sit in a column of fixed width, aligned left, so "Open in VS Code" keeps its place with or without "Seen". */
 .oline { display: grid; grid-template-columns: auto minmax(0, 1fr) 13rem; gap: 10px; align-items: start; padding: 8px 6px; border-top: 1px solid var(--line); border-radius: var(--r-sm); }
-.oline-term { white-space: nowrap; } /* a terminal name never breaks mid-word */
+.oline-term { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: inline-block; vertical-align: bottom; } /* a terminal name never breaks mid-word */
 .oline:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .oline.seen, .oline.dormant, .oline.closed, .oline.ended { opacity: 0.72; }
 .oline-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
