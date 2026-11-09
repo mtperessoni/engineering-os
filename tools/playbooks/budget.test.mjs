@@ -61,16 +61,16 @@ const budgeted = fs.readdirSync(PLAYBOOKS, { withFileTypes: true })
   .filter((d) => d.isDirectory() && !d.name.startsWith('_') && fs.existsSync(path.join(PLAYBOOKS, d.name, 'SKILL.md')) && phaseTable(d.name))
   .map((d) => d.name);
 
-const FIRST_GATE = /\b(G2|G1\.9|G-ASK)\b/;
-// Over the 10k before the first gate, on the contract's weight alone (plan 020, the W2.1 split in _shared/).
-const OVER_PRE_GATE = new Set(['bug-resolution', 'ticket-tester']);
+const FIRST_GATE = /\b(G2|G1\.9|G-ASK|G3\.1)\b/;
+// Over the 10k before the first gate, on the contract's weight alone (plan 020, the W2.1 split in _shared/); pr-review and
+// doc-audit also reach their first gate only with the whole review or audit written.
+const OVER_PRE_GATE = new Set(['bug-resolution', 'ticket-tester', 'pr-review', 'doc-audit']);
 /** The rows read before the first owner gate; a light skill with no such gate reads all of them. */
 const preGateRows = (rows) => { const i = rows.findIndex((r) => FIRST_GATE.test(r.gate)); return i < 0 ? rows : rows.slice(0, i + 1); };
 
-// Debt, from the audit of plan 031: these do not declare their reads per phase yet. Each may not pass its ceiling in bytes
-// (its size then, rounded up to 500), so it cannot grow unnoticed; a playbook here leaves when it gets a phase table or is
-// audited. See docs/standards/playbook-authoring/efficiency.md.
-const DEBT = { cron: 5500, 'doc-audit': 18500, housekeeping: 9000, 'pr-review': 29000, 'start-work': 4000 };
+// Debt: a skill that does not declare its reads per phase yet, with a ceiling in bytes so it cannot grow unnoticed. Empty
+// since plan 034; a new skill declares its reads from its first version. See docs/standards/playbook-authoring/efficiency.md.
+const DEBT = {};
 
 /** Why a skill breaks the load rule: it declares its reads, or it is on the debt list and under its ceiling. */
 function loadProblem(name, { declaresReads, bytes }, debt = DEBT) {
@@ -102,8 +102,9 @@ test('the debt list names only skills that still owe it', T, () => {
   }
 });
 
-test('the skills that have run or are rewritten declare their reads per phase', T, () => {
-  for (const name of ['bug-resolution', 'feature-development', 'pr-feedback', 'ticket-tester']) assert.ok(budgeted.includes(name), name);
+test('every skill declares its reads per phase, and the debt list is empty', T, () => {
+  assert.deepEqual(Object.keys(DEBT), []);
+  assert.deepEqual(allSkills.filter((name) => !budgeted.includes(name)), []);
 });
 
 test('the run contract carries the run-record rules every playbook inherits', T, () => {

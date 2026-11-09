@@ -1,6 +1,6 @@
 # Plan 034: our skills spend less for the same result
 
-Status: slice 1 in the tree. Size L: more than one slice. Owner yes: 2026-11-08, "Implemente as melhorias em todas as skills ... Melhore os processos se necessário", limited to the skills and processes inside this repository.
+Status: slice 1 committed (fe84b34); slice 2 in the tree. Size L: more than one slice. Owner yes: 2026-11-08, "Implemente as melhorias em todas as skills ... Melhore os processos se necessário", limited to the skills and processes inside this repository.
 
 ## Why
 
@@ -59,4 +59,6 @@ What it found (probable unless marked; a call's class comes from its command):
 - 2026-11-08, review 1/5: nine High and four Medium fixed. A subagent's ledger lines go in a file, the main thread keeps the run's clock while it waits, the re-test no longer overwrites the baseline.
 - 2026-11-08, review 2/5: three High and one Medium fixed. After a fix the verdict and G-GREEN read the checks at the fix HEAD; the base batch rewrites the matrix G-AC reads; an appended lines file is renamed, so no line goes in twice.
 - 2026-11-08, review 3/5: one High and four Medium fixed. A failure in the re-test keeps its class, so an introduced failure left open still reads FAIL; a refused batch keeps its file; a second round copies the first's records before it writes.
-- 2026-11-08, review 4/5: no Critical or High; the four cases of a failure left open read FAIL or PASS WITH NOTES as their records say. Two Mediums that could change a verdict fixed: every failing check has a classified row. Slice 1 ends here, not measured on a real run; slice 2 waits for the owner.
+- 2026-11-08, review 4/5: no Critical or High; the four cases of a failure left open read FAIL or PASS WITH NOTES as their records say. Two Mediums that could change a verdict fixed: every failing check has a classified row. Slice 1 ends here, not measured on a real run.
+- 2026-11-09, slice 2, owner's go. A defect of fe84b34 found while starting it: the cockpit draws a run's lanes from the `## S0`/`## P<n>` headings and numbered lines of SKILL.md, and the new ticket-tester index had kept only S0, with every test green. Its headings are back, and `tools/playbooks/split-skills.test.mjs` holds each step of a split skill in the lane it had. `pr-review` and `doc-audit` split the same way, moved by script and checked line by line; `housekeeping` and `cron` read only contract §5. Debt list empty.
+- 2026-11-09, slice 2 review 1/5: no Critical or High. Three Medium fixed: after a compaction a run reads `SKILL.md` again, a run resumed at any step finds the file that holds it, and a parallel reader is told where the redaction rule is. Left, Low: a resolver exit at step 1 stops with only contract §1 read; `docs/designs/playbook-references.md` has no phase-file rows, which is older than this plan; `check.mjs`'s `s0-load` counts only what SKILL.md's S0 names.

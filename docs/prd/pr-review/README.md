@@ -82,4 +82,4 @@ Needs a shell, git and Node; PR-host reads through the host procedure the `pr_ho
 | [metrics.md](metrics.md) | the review baseline and the eval iterations behind each version |
 | [open-questions.md](open-questions.md) | known gaps and inconsistencies |
 
-The agent's text: [playbooks/pr-review/SKILL.md](../../../playbooks/pr-review/SKILL.md). The candidate v1 design: [docs/designs/code-review/](../../designs/code-review/README.md).
+The agent's text: [playbooks/pr-review/SKILL.md](../../../playbooks/pr-review/SKILL.md), an index whose step numbers are stable; each step's full text is in its phase file under [references/phases/](../../../playbooks/pr-review/references/phases/s0-start.md), so "`SKILL.md` step N" in an Implemented-in cell means step N there. The candidate v1 design: [docs/designs/code-review/](../../designs/code-review/README.md).

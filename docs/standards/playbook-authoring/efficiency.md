@@ -49,7 +49,9 @@
 
 ## The debt
 
-`tools/playbooks/budget.test.mjs` fails on a skill that declares no reads and is not on its debt list, and on a listed skill that passes its size ceiling, so nothing grows unnoticed. On the list today: `pr-review`, `doc-audit`, `housekeeping`, `cron` and `start-work` (plan 034, slice 2).
+`tools/playbooks/budget.test.mjs` fails on a skill that declares no reads and is not on its debt list, and on a listed skill that passes its size ceiling, so nothing grows unnoticed. The list is empty since plan 034, and a new skill declares its reads from its first version.
+
+A skill split into phase files keeps its `## S0` and `## P<n>` headings and a numbered line per step in `SKILL.md`: the cockpit draws a run's lanes from them (`tools/cockpit/sources/core.mjs`), and `tools/playbooks/split-skills.test.mjs` holds each step in its lane.
 
 ## Auditing a skill
 
