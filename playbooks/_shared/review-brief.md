@@ -4,8 +4,9 @@ Read when: the run reaches its review step (bug-resolution, feature-development,
 
 ## 1. The review loop
 
-- **One read-only reviewer subagent** ([R-AGT-01], [R-AGT-02], [R-AGT-03]) over the combined diff of every repository of the run (base SHA to HEAD each) and the approved acceptance items. It reads and reports; it never edits, runs a write to a remote, posts or approves.
+- **One read-only reviewer subagent** ([R-AGT-01], [R-AGT-02], [R-AGT-03]), of type `eos-reviewer` (`general-purpose` where that type is not installed), over the combined diff of every repository of the run (base SHA to HEAD each) and the approved acceptance items. It reads and reports; it never edits, runs a write to a remote, posts or approves.
 - **The brief**: the project's `extensions/<playbook>/EP-review.md` when it exists (it replaces §2 below, never §1); else §2, filled. Save the filled brief to `<run>/subagents/review-r<round>-brief.md` before the dispatch. The subagent returns its lines in its final message; the session writes them to `<run>/subagents/review-r<round>.txt` (a subagent's own Markdown report write can be refused by the harness).
+- **A round with checks not completed is not finished**: a new reviewer takes those checks in the same round, before its `review` line ([R-AGT-02]).
 - **Findings stay `probable`** until this session checks each one against the code. A finding that does not hold is dropped with one line of why.
 - **Critical and High** are fixed under the playbook's fix step, then rechecked against the fix diff only. **Medium and Low** ride along when cheap, else go to Not done.
 - **Lows stop**: a Low found on the fix of a Low is not fixed in this run; it goes to Not done, so a chain of cosmetic rounds never delays the ship sheet.

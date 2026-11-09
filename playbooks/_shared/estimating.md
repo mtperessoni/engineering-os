@@ -25,6 +25,7 @@ Add, per item that applies (starting values, not yet measured; §3 recalibrates 
 - a second repository: +50 % of the base;
 - an e2e reproduction or e2e proof: +20 minutes for the first spec, +5 per extra one;
 - design parity with frames: +15;
+- a full suite that will run: the suite's last known duration, else +20 (bug-resolution: none for a small fix);
 - a refuter or reviewer subagent round: +10 each;
 - a detailed review the owner asked for over a large diff: about 1 minute per 10 changed files above 30;
 - a verify-only route: half the base, no fix time.

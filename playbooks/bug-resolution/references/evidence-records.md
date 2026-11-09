@@ -47,14 +47,14 @@ One `evidence` line, `kind: check`. A promoted test that no longer fails at the 
 
 ```markdown
 # Final verification at {repo}@{sha12}[, {repo}@{sha12}]
-Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: G4 fails}
+Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: the commits since need no review under G4's rule, because {why}; else G4 fails}
 | Check | Command | Result | Output | vs baseline |
 |---|---|---|---|---|
 | Regression test | {command} | {N}/{N} green | {file} | n/a |
 | Related tests | {command} | {pass/fail counts} | {file} | {all failures in baseline | new: IDs} |
 | Lint, type check, build | {command} | {result} | {file} | {...} |
 | e2e of touched flows | {command; specs} | {result} | {file} | {...} |
-| Full suite | {the exact command, flags included; its failures rerun at the base with it} | {counts} | {file} | {...} |
+| Full suite | {the exact command, flags included; its failures rerun at the base with it | not run: small fix, with the file count} | {counts} | {file} | {...} |
 | AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
 ```
 

@@ -12,8 +12,11 @@ A single session running a playbook, loading skills per step, is the default for
 | **Isolation of noisy reading** | Research, transcript analysis, large log or repo exploration | Thousands of tokens of reading return as ≤15 lines plus files; the parent context stays lean. |
 | **True parallelism** | Several independent research questions; reviews of several PRs; independent slices in separate worktrees (≤2 at once) | No shared files or decisions between the units; each result is checkable alone. |
 | **Restricted permissions** | Security review with read-only tools; scanners without network | Least privilege for untrusted or risky work. |
+| **Long phase** | A reproduction loop, an e2e spec being written | Only past about 10 calls or 20k of output, against the cold start of [EFF-24](../standards/playbook-authoring/efficiency.md). |
 
 Not justified: splitting instructions (use skills), adding a persona, sequential steps that fit one context, parallel edits to the same files.
+
+**Delegation is not the cure for a long context by itself.** Replaying three full bug runs through their ship sheet (ranges for a cold-start penalty of 0 to 30 %): moving fix and verification to general-purpose subagents gave −4 to +11 % tokens and −2 to +8 % cost; with restricted types and a ceiling, −27 to −22 % tokens and −14 to −9 % cost. Compacting at 200k gave −25 % tokens, −3 % cost and no change in wall time. Model waits were 16 to 33 % of a run's time, so neither buys much speed; that comes from what the run waits for ([EFF-26](../standards/playbook-authoring/efficiency.md)). Bug-resolution therefore keeps its fix and verification in the main thread until a live comparison says otherwise.
 
 ## 3. MVP roster
 | Agent | Purpose | Model tier | Tools | Loads |
@@ -22,6 +25,8 @@ Not justified: splitting instructions (use skills), adding a persona, sequential
 | `reviewer` | Independent review of a diff through the lenses it is given; returns findings. The main session runs the `code-review` playbook, dispatches the reviewer, and dispatches the refutation pass separately | deep (or a different vendor) | read, shell (read-only), git | `review-findings` skill + the lens references named in the brief |
 | `verifier` *(added when a playbook step needs it)* | Acceptance-criteria and UI verification with evidence | balanced | read, browser, shell | `ac-verification`, `e2e-reproduction` |
 | `security-reviewer` *(added in the security phase)* | Security lens and scanner runs, read-only | deep | read, scanners | security skills ([../designs/INDEX.md](../designs/INDEX.md)) |
+
+Installed today: [`eos-executor`](../../agents/eos-executor.md) (a noisy phase from a brief) and [`eos-reviewer`](../../agents/eos-reviewer.md) (read-only review, which is the `reviewer` role above). Their short tool lists are the point ([EFF-24](../standards/playbook-authoring/efficiency.md)). A step that needs what they lack (a skill, a connector) runs it in the main thread and hands over the result.
 
 Usage decides what survives (Vault os-plan/research/historical-pattern-analysis.md §8): the PR reviewer (52 dispatches in 24 sessions) and the restricted project's domain-safety reviewer (25 in 15) become the `reviewer` role with project lenses; `finding-validator` becomes the refutation step of `review-findings`; the `my-*` and pipeline agents (≈0–1 sessions each in 210) are retired, not migrated. Project-specific variants are project overlays, never new roles.
 
@@ -43,10 +48,10 @@ metadata:                   # same eos-* keys as skills (strings)
 ```
 A `draft` agent profile follows R2-D9 ([../decisions/ADR-0012-plan-decisions.md](../decisions/ADR-0012-plan-decisions.md)): it is emitted with a description that starts "Draft — spawn only when a step names it", and no routing line or playbook step that runs unattended names it.
 
-Body (≤ 60 lines): role, input contract, return contract, stop condition, and the agent-memory line ("first search the active scopes for entries tagged `agent:reviewer`"). No domain knowledge: that lives in the skills it loads. The adapter emits `.claude/agents/*.md` ([adapters.md](adapters.md)).
+Body (≤ 60 lines): role, input contract, return contract, stop condition, and the agent-memory line ("first search the active scopes for entries tagged `agent:reviewer`"). No domain knowledge: that lives in the skills it loads. The adapter emits `.claude/agents/*.md` ([adapters.md](adapters.md)). Until a second harness needs that adapter, `agents/eos-*.md` carry the harness's own fields (`tools`, `maxTurns`) plus `eos-version`, and `tools/hooks/install-playbooks.mjs` copies the committed files beside the skills folder.
 
 ## 5. Handoff contract
-Every spawn follows R-AGT-01…03 ([../../rules/index.md](../../rules/index.md)) and adds the **budget**. Anything larger than the return goes to a file in the run folder.
+Every spawn follows R-AGT-01…03 ([../../rules/index.md](../../rules/index.md)) and adds the **budget**. Anything larger than the return goes to a file in the run folder. A subagent past its call ceiling (R-AGT-02) hands over through a state file; the procedure is in the [run contract §4b](../../playbooks/_shared/run-contract.md).
 
 ## 6. State, traceability and loops
 - **State through files only.** Subagents read the run folder and write their own result files; they never write shared knowledge; the parent integrates and runs the learning gate.

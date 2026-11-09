@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { syncPlaybooks } from './install-playbooks.mjs';
+import { syncPlaybooks, syncAgents } from './install-playbooks.mjs';
 import { transformSkill } from '../install-skill.mjs';
 
 const T = { timeout: 30000 };
@@ -91,6 +91,39 @@ test('never overwrites a skill folder this tool did not install', T, () => {
   assert.deepEqual(res.installed, []);
   assert.deepEqual(res.foreign, ['demo']);
   assert.match(fs.readFileSync(path.join(skills, 'demo', 'SKILL.md'), 'utf8'), /Hand-made/);
+});
+
+const AGENT = (body) => `---\nname: eos-demo\ndescription: Demo.\ntools: Read\neos-version: "0.1.0"\n---\n\n${body}\n`;
+
+test('installs the committed agent types beside the skills folder, as they are', T, () => {
+  const r = repo(); const home = tmp();
+  write(path.join(r, 'agents', 'eos-demo.md'), AGENT('Committed.'));
+  git(r, 'add', '-A'); git(r, 'commit', '-q', '-m', 'agent');
+  write(path.join(r, 'agents', 'eos-demo.md'), AGENT('Half-edited, not committed.'));
+  assert.deepEqual(syncAgents({ repo: r, agents: path.join(home, 'agents') }).installed, ['eos-demo']);
+  assert.equal(fs.readFileSync(path.join(home, 'agents', 'eos-demo.md'), 'utf8'), AGENT('Committed.'));
+  assert.deepEqual(syncAgents({ repo: r, agents: path.join(home, 'agents') }).installed, [], 'a second run writes nothing');
+});
+
+test('a failed agent install leaves the playbook install done and the hook at exit 0', T, () => {
+  const r = repo(); const home = tmp();
+  write(path.join(r, 'agents', 'eos-demo.md'), AGENT('Committed.'));
+  git(r, 'add', '-A'); git(r, 'commit', '-q', '-m', 'agent');
+  write(path.join(home, 'agents'), 'a file where the folder should be');
+  const out = spawnSync(process.execPath, [path.join(CORE, 'tools', 'hooks', 'install-playbooks.mjs'), '--repo', r, '--skills', path.join(home, 'skills')], { encoding: 'utf8', windowsHide: true });
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /installed playbook demo/);
+  assert.match(out.stdout, /agent type install failed/);
+});
+
+test('an agent file this tool did not install is never touched', T, () => {
+  const r = repo(); const home = tmp();
+  write(path.join(r, 'agents', 'eos-demo.md'), AGENT('Committed.'));
+  git(r, 'add', '-A'); git(r, 'commit', '-q', '-m', 'agent');
+  write(path.join(home, 'agents', 'eos-demo.md'), '---\nname: eos-demo\n---\n\nMine.\n');
+  const res = syncAgents({ repo: r, agents: path.join(home, 'agents') });
+  assert.deepEqual(res.foreign, ['eos-demo']);
+  assert.match(fs.readFileSync(path.join(home, 'agents', 'eos-demo.md'), 'utf8'), /Mine\./);
 });
 
 test('the post-commit hook installs after a real commit on main, into EOS_SKILLS_DIR', T, () => {

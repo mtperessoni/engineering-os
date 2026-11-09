@@ -684,6 +684,22 @@ test('append writes the active clock: elapsed_min skips the break before a resum
   assert.match(stateOf(run), /^elapsed_min: 10$/m);
 });
 
+test('a gate line without progress is appended and warned about, so the cockpit is not left blind', T, () => {
+  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+  const script = path.join(import.meta.dirname, 'ledger.mjs');
+  const entry = (extra) => JSON.stringify({ id: 'G1', result: 'pass', evidence: 'E-1', next: 'S12', ...extra });
+  const bare = spawnSync(process.execPath, [script, 'append', run, 'gate', entry({})], { encoding: 'utf8', windowsHide: true });
+  assert.equal(bare.status, 0, bare.stderr);
+  assert.match(bare.stderr, /gate G1 has no progress/);
+  const full = spawnSync(process.execPath, [script, 'append', run, 'gate', entry({ progress: 'x-1 · P1 · done 1/8' })], { encoding: 'utf8', windowsHide: true });
+  assert.equal(full.status, 0, full.stderr);
+  assert.doesNotMatch(full.stderr, /no progress/);
+  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim().split('\n').length, 2);
+  const batch = spawnSync(process.execPath, [script, 'append', run, '--batch', '-'], { encoding: 'utf8', windowsHide: true, input: `gate ${entry({})}\nstep ${JSON.stringify({ step: 'S12', result: 'started', next: 'S13', progress: 'x-1 · P2 · done 2/8' })}\n` });
+  assert.equal(batch.status, 0, batch.stderr);
+  assert.doesNotMatch(batch.stderr, /no progress/, 'a later line of the batch carries it');
+});
+
 test('append writes a step line\'s next and progress, updated and elapsed_min into state.yaml, nothing else', T, () => {
   const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
   const obj = append(run, 'step', { step: 'S17', result: 'fixed', next: 'S18', progress: 'x-1 · P4 · done 4/8 · "fix" committed' });
