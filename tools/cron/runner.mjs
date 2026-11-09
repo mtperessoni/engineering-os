@@ -206,13 +206,25 @@ function childEnv() {
   return env;
 }
 
+/** The fields a stream-json `result` event gives. The final message is kept on success too: a scheduled job that stops
+ *  on a blocker ends with it as its last message (R-ASK-01), and without it the record would only say `ran`. */
+export function resultOf(e) {
+  return {
+    turns: e.num_turns ?? null,
+    cost: e.total_cost_usd ?? null,
+    denials: (e.permission_denials ?? []).map((d) => `${d.tool_name}${d.tool_input?.command ? `(${d.tool_input.command})` : ''}`),
+    error: e.is_error ? String(e.result || e.subtype || 'error').slice(0, 500) : null,
+    final: typeof e.result === 'string' && e.result.trim() ? e.result.trim().slice(-500) : null,
+  };
+}
+
 /** Runs claude hidden, prompt on stdin, and reads its stream-json; kills the process tree on timeout (R-OPS-01). A
  *  grandchild that survives the kill may hold the pipes open, so after a kill the run ends on 'exit' plus a grace. */
 export function runClaude({ args, cwd, input, timeoutMs }) {
   const exe = findClaude();
   if (!exe) return Promise.resolve({ exit: null, error: 'claude was not found (set CLAUDE_BIN)', denials: [] });
   return new Promise((resolve) => {
-    const out = { exit: null, session: null, turns: null, cost: null, denials: [], error: null, timedOut: false };
+    const out = { exit: null, session: null, turns: null, cost: null, denials: [], error: null, final: null, timedOut: false };
     const p = spawn(exe, args, { cwd, windowsHide: true, env: childEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
     p.stdout.setEncoding('utf8');
     p.stderr.setEncoding('utf8');
@@ -227,9 +239,9 @@ export function runClaude({ args, cwd, input, timeoutMs }) {
       let e; try { e = JSON.parse(l); } catch { return; }
       if (e.session_id) out.session = e.session_id;
       if (e.type === 'result') {
-        out.turns = e.num_turns ?? null; out.cost = e.total_cost_usd ?? null;
-        out.denials = (e.permission_denials ?? []).map((d) => `${d.tool_name}${d.tool_input?.command ? `(${d.tool_input.command})` : ''}`);
-        if (e.is_error) out.error = String(e.result || e.subtype || 'error').slice(0, 500);
+        const r = resultOf(e);
+        Object.assign(out, { turns: r.turns, cost: r.cost, denials: r.denials, final: r.final });
+        if (r.error) out.error = r.error;
       }
     };
     p.stdout.on('data', (d) => { buf += d; const lines = buf.split('\n'); buf = lines.pop(); lines.forEach(onLine); });
@@ -349,7 +361,7 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, git =
         ? { reviewed: item.head, at: now().toISOString() }
         : { ...prev, failed: { head: item.head, attempts: prev.failed?.head === item.head ? prev.failed.attempts + 1 : 1 } };
       writeJson(stateFile, state);
-      const entry = { id: item.id, head: item.head, session: res.session ?? null, exit: res.exit, timedOut: !!res.timedOut, turns: res.turns ?? null, cost: res.cost ?? null, denials: res.denials ?? [], error: res.error ?? null, breach: false, drafts: [] };
+      const entry = { id: item.id, head: item.head, session: res.session ?? null, exit: res.exit, timedOut: !!res.timedOut, turns: res.turns ?? null, cost: res.cost ?? null, denials: res.denials ?? [], error: res.error ?? null, final: res.final ?? null, breach: false, drafts: [] };
       rec.items.push(entry);
       for (const rel of job.run.drafts ?? []) {
         const src = path.resolve(cwd, fill(rel, item));

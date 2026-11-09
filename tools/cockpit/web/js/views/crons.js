@@ -6,6 +6,8 @@ import { html } from '../html.js';
 import { card, href, link, pill } from '../ui/parts.js';
 
 const usd = (n) => `$${(Number(n) || 0).toFixed(2)}`;
+// A job that stopped on a blocker ends its session with it (R-ASK-01), so the last line is what the owner needs.
+const lastLine = (s) => String(s).trim().split(/\r?\n/).filter((l) => l.trim()).pop()?.slice(0, 200) ?? '';
 const outcome = (o) => { const [st, words] = CRON_OUTCOME[o] ?? ['unknown', o ?? 'unknown']; return pill(st, words); };
 
 function lastRun(r) {
@@ -16,7 +18,7 @@ function lastRun(r) {
     const i = items.get(p.id);
     const side = i ? html`${i.session ? link(href.session(i.session), 'session') : ''} ${usd(i.cost)}${i.timedOut ? ' · timed out' : ''}${
       i.breach === true ? ' · posted in draft mode' : i.breach === 'unknown' ? ' · draft check failed' : ''}${i.denials?.length ? ` · ${i.denials.length} denied` : ''}${
-      i.drafts?.length ? ` · drafts in .claude/crons/${i.drafts[0].split(/[\\/]/).slice(0, -1).join('/')}` : ''}${i.error ? ` · ${i.error}` : ''}` : '';
+      i.drafts?.length ? ` · drafts in .claude/crons/${i.drafts[0].split(/[\\/]/).slice(0, -1).join('/')}` : ''}${i.error ? ` · ${i.error}` : i.final ? ` · ${lastLine(i.final)}` : ''}` : '';
     return html`<div class="row"><div class="main"><div class="title">#${p.id} ${p.title ?? ''}</div><div class="meta"><span>${
       CRON_REASON[p.reason] ?? p.reason}</span></div></div><div class="side">${side}</div></div>`;
   };
