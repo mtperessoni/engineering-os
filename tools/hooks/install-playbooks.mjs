@@ -3,9 +3,10 @@
 // COMMITTED tree (never the working tree, which may hold another session's half-done edit) into the skills folder, through
 // install-skill.mjs. Per playbook it checks drift first and writes nothing when the copy is in sync, so a hand install
 // running at the same time finds nothing to change. A skill folder this tool did not install (no eos-source-sha256) is
-// never touched. Reports on stdout only and always exits 0: the commit already happened, so a failed install only warns.
+// never touched. The agent types of agents/ go to the `agents` folder beside the skills folder. Reports on stdout only
+// and always exits 0: the commit already happened, so a failed install only warns.
 //   node tools/hooks/install-playbooks.mjs [--from <rev>] [--repo <dir>] [--skills <dir>]
-//   --from: skip when no file under playbooks/ changed between <rev> and HEAD (a rev that does not resolve installs all)
+//   --from: skip when no file under playbooks/ (agents/ for the types) changed between <rev> and HEAD (a rev that does not resolve installs all)
 //   --skills: default $EOS_SKILLS_DIR, else ~/.claude/skills
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,6 +17,7 @@ import { drift, install } from '../install-skill.mjs';
 const BRANCH = 'main';
 const ROOT = 'playbooks';
 const SHARED = '_shared';
+const AGENTS = 'agents';
 
 function git(repo, ...args) {
   return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000, windowsHide: true }).trim();
@@ -68,15 +70,41 @@ export function syncPlaybooks({ repo, skills, from }) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+/** The agent types of agents/ at HEAD, copied as they are into the agents folder (a file there without `eos-version` is
+ *  not ours and stays). { skipped } or { installed: [names], foreign: [names] }. Same guards as syncPlaybooks. */
+export function syncAgents({ repo, agents, from }) {
+  if (!ok(repo, 'symbolic-ref', '--quiet', 'HEAD')) return { skipped: 'detached HEAD' };
+  if (git(repo, 'symbolic-ref', '--short', 'HEAD') !== BRANCH) return { skipped: 'not main' };
+  if (from && ok(repo, 'rev-parse', '--verify', '--quiet', `${from}^{commit}`) && ok(repo, 'diff', '--quiet', from, 'HEAD', '--', AGENTS)) return { skipped: 'no agent changed' };
+  const files = git(repo, 'ls-tree', '-r', '--name-only', 'HEAD', '--', `${AGENTS}/`).split('\n').filter((f) => /^agents\/eos-[^/]+\.md$/.test(f));
+  const installed = []; const foreignNames = [];
+  for (const file of files) {
+    const name = path.basename(file, '.md'); const target = path.join(agents, `${name}.md`);
+    const text = execFileSync('git', ['show', `HEAD:${file}`], { cwd: repo, encoding: 'utf8', timeout: 15000, windowsHide: true });
+    const have = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+    if (have === text) continue;
+    if (have !== null && !/^eos-version:/m.test(have)) { foreignNames.push(name); continue; }
+    fs.mkdirSync(agents, { recursive: true });
+    fs.writeFileSync(target, text);
+    installed.push(name);
+  }
+  return { installed, foreign: foreignNames };
+}
+
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   try {
     const repo = path.resolve(opt('--repo') ?? git(process.cwd(), 'rev-parse', '--show-toplevel'));
     const skills = path.resolve(opt('--skills') ?? process.env.EOS_SKILLS_DIR ?? path.join(os.homedir(), '.claude', 'skills'));
     const res = syncPlaybooks({ repo, skills, from: opt('--from') });
-    if (res.skipped) return 0;
-    for (const x of res.installed) console.log(`engineering-os: installed playbook ${x.name} into ${skills} (${x.written.length} written, ${x.removed.length} removed)`);
-    for (const n of res.foreign) console.log(`engineering-os: skipped playbook ${n}: ${path.join(skills, n)} was not installed by install-skill`);
+    for (const x of res.installed ?? []) console.log(`engineering-os: installed playbook ${x.name} into ${skills} (${x.written.length} written, ${x.removed.length} removed)`);
+    for (const n of res.foreign ?? []) console.log(`engineering-os: skipped playbook ${n}: ${path.join(skills, n)} was not installed by install-skill`);
+    try {
+      const agents = path.join(path.dirname(skills), AGENTS);
+      const types = syncAgents({ repo, agents, from: opt('--from') });
+      for (const n of types.installed ?? []) console.log(`engineering-os: installed agent type ${n} into ${agents}`);
+      for (const n of types.foreign ?? []) console.log(`engineering-os: skipped agent type ${n}: ${path.join(agents, n)}.md was not installed by this tool`);
+    } catch (e) { console.log(`engineering-os: agent type install failed, the commit stands: ${e.message.split('\n')[0]}`); }
   } catch (e) { console.log(`engineering-os: playbook install failed, the commit stands: ${e.message.split('\n')[0]}`); }
   return 0;
 }

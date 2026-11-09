@@ -23,7 +23,7 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} (
 - review: {N}/5 at {sha12}; open findings by severity ({label}, {review evidence ID}).
 - Final verification at {sha12} ({label}, E-S20):
   - regression {N}/{N}; related tests {result}; e2e of touched flows {result} ({label}, E-S20);
-  - full suite {failures} vs {failures in the baseline} ({label}, E-S20);
+  - full suite {failures} vs {failures in the baseline | not run: small fix} ({label}, E-S20);
   - AC {n}/{m} confirmed ({label}, E-S20).
 - Risks and side effects from the go-ahead, each with how it was checked ({label}, {evidence ID}).
 
@@ -34,8 +34,8 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} (
 | DOD-1 | A reproduction test was written before any diagnosis and ran red at the base for the reported reason; or it is recorded not run / not reproduced with the reason and the owner's answer on the reproduction sheet | E-G1; E-G-REPRO when G1 failed | |
 | DOD-2 | Root cause and attribution stated, each labelled, and approved at G2 or G-HANDOFF | E-S13, E-S14, E-G2 or E-G-HANDOFF | |
 | DOD-3 | The reproduction, promoted to a tracked regression test, fails at the base for the reported reason and passes after the fix | E-S17 | |
-| DOD-4 | Review has no open Critical or High, and it read the HEAD that final verification checked | review lines, E-G4 | |
-| DOD-5 | Final verification at that HEAD: regression N of N, related checks, e2e of touched flows, full-suite failures all in the baseline | E-S20, E-G4 | |
+| DOD-4 | Review has no open Critical or High, and it read the HEAD that final verification checked, or a commit before it with only changes G4 lets go unreviewed | review lines, E-G4 | |
+| DOD-5 | Final verification at that HEAD: regression N of N, related checks, e2e of touched flows, full-suite failures all in the baseline, or the suite `not run: small fix` as shown on the ship sheet | E-S20, E-G4 | |
 | DOD-6 | AC matrix 100 % confirmed at HEAD, counted apart: {n} by checks, {k} by the owner's manual check (G5 answer lines); a row still probable: manual check pending is counted on its own ({j}, in Next) and leaves this item not met | E-S20, E-G4, E-G5 | |
 | DOD-7 | Each PR opened after G5 on its repository's `pr_base`, or listed in Next | E-G5, side_effect lines | |
 | DOD-8 | Ticket comment posted after G5, or listed in Next | E-G5, side_effect lines | |

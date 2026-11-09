@@ -16,7 +16,7 @@ One reported defect, from the ticket to a reviewed fix the owner ships. It write
 - The cause is attributed with evidence: layer, repository, owning team, introduced or pre-existing.
 - The owner approves the fix map (cause, options, files, regression test, minutes) before any tracked file changes.
 - The reproduction becomes the regression test: red at the base, green N of N at HEAD.
-- Every acceptance criterion is proved at the HEAD the last review read.
+- Every acceptance criterion is proved at the HEAD that ships.
 - Another team's defect leaves with a handoff and a test they can run.
 
 ## Non-goals

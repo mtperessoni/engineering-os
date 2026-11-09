@@ -4,24 +4,25 @@ Rendered by the main thread into `subagents/investigate-brief.md` and passed as 
 
 **Goal.** Reproduce the reported defect of {subject} with a test that fails at the base for the reported reason, then diagnose and attribute it. You are the investigation subagent of a bug-resolution run: you run steps 9, 10 and 12 to 14 as written in the phase files below, and nothing else.
 
-**Read** (at most 5 paths):
+**Read** (at most 5 paths), now:
 1. `{run}` (the run folder: `intake.md`, `work/context-map.md`, `evidence/E-S3.md`, `evidence/E-S8.md`, `evidence/E-S8-preflight.md` and the pre-flight answers are your inputs)
 2. `{skill}/references/phases/p1-reproduce.md` (steps 9 and 10)
-3. `{skill}/references/phases/p2-diagnose.md` (steps 12 to 14)
-4. `{skill}/references/reproduction.md`
+3. `{skill}/references/reproduction.md`
+Read when step 12 starts, and not before:
+4. `{skill}/references/phases/p2-diagnose.md` (steps 12 to 14)
 5. `{skill}/references/diagnosis.md`
 The files these name at a step (`references/evidence-records.md`, `shared/workspace.md`, contract sections) are read when that step starts.
 
-**Settled inputs:** base `origin/{pr_base}` in `{repos}`; environment {environment}; identity env-var names {identities} (checked set, never read); defaults {defaults}. Do not re-ask any of them.
+**Settled inputs:** base `origin/{pr_base}` in `{repos}`; {the detached tree, when the main thread made it}; state of an earlier subagent {`subagents/investigate-state-<k>.md`, when one handed over: do not redo what it lists}; environment {environment}; identity env-var names {identities} (checked set, never read); defaults {defaults}. Do not re-ask any of them.
 
 **Acceptance items.**
 1. `evidence/G1.md` has every field filled, with status red (k/N) or `not run` / `not reproduced` and why; the test and its run output are in `evidence/repro/`; one line per attempt in `evidence/repro/attempts.md`.
 2. When red: `work/diagnosis/hypotheses.md` holds at least two candidates and each round's outcome with its evidence ID; the attribution of step 14 (pre-existing or introduced, layer, repository, owning team), each with an evidence ID.
 3. Every record named in items 1 and 2 exists and holds the output the claim rests on.
 
-**Never.** Write `ledger.jsonl` or `state.yaml`; change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return ([R-OPS-01], every process hidden per [R-OPS-03]); read a credential's value.
+**Never.** Write `ledger.jsonl` or `state.yaml`; change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden per [R-OPS-03]); read a credential's value.
 
-**Done when** items 1 to 3 hold, or a stop of the phase files fires (no method runs; the same failure twice after a named change; two stalled diagnosis rounds; a missing credential or identity).
+**Done when** items 1 to 3 hold, or a stop of the phase files fires (no method runs; the same failure twice after a named change; two stalled diagnosis rounds; a missing credential or identity), or you pass about 60 calls: write the next `subagents/investigate-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
 
 **Return** into `subagents/investigate-report.md`, at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - G1: status, k/N, the failing assertion in one line;

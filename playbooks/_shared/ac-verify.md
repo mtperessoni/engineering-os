@@ -44,7 +44,7 @@ A criterion a user can observe in the UI is proved where the user sees it, becau
 
 ```markdown
 # AC matrix: <subject> at <repo>@<HEAD short SHA>[, <repo>@<short SHA>]
-Last review round read: <short SHA> (review <N>/5). Same as HEAD: <yes | no: the gate fails>   (final verification only)
+Last review round read: <short SHA> (review <N>/5). Same as HEAD: <yes | no: <the playbook's rule that lets the commits since go unreviewed>; none applies: the gate fails>   (final verification only)
 
 | ID | Expected | Method | Evidence | Status | D-rows | Note |
 |---|---|---|---|---|---|---|
@@ -61,7 +61,7 @@ AC: 4/5 confirmed, 1 probable: manual check pending. Parity: 5/6 by rows, 1 by d
 - IDs: `AC-n` the ticket's or the approved items; `AC-n.k` a case derived from a business rule of `AC-n` (ticket-tester: a boundary, an invalid input, a role without the right); `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when a frame is linked; `D-<n>` a design row.
 - **The row's test reaches the state it names**: a row for a transient state (loading, an error, an empty list) cites a test that holds the app in that state and asserts it there (a delayed or forced response), never one that only renders the final state.
 - **Met** means `confirmed` at the current HEAD. Each row also gets an `evidence` ledger line with its ID, claim, status, artifact and `kind`.
-- **Manual check pending** counts as met at the final-verification gate (bug G4) only when the go-ahead approved the "unit + manual check" default for that row and its unit test is green at HEAD. The ship sheet then carries one item per such row; the owner's answer is recorded as an `answer` line, and an A adds an `evidence` line (kind `check`, artifact the answer) that turns the row `confirmed`. A B (the check fails) is an unmet row: back to the fix step under the playbook's loop. Until answered, every sheet and report counts these rows apart from the confirmed ones.
+- **Manual check pending** counts as met at the final-verification gate (bug G4) only when the go-ahead approved the "unit + manual check" default for that row and its unit test is green at HEAD, or when that playbook's verification step sends the row there. The ship sheet then carries one item per such row; the owner's answer is recorded as an `answer` line, and an A adds an `evidence` line (kind `check`, artifact the answer) that turns the row `confirmed`. A B (the check fails) is an unmet row: back to the fix step under the playbook's loop. Until answered, every sheet and report counts these rows apart from the confirmed ones.
 - A HEAD that moves after a row was proven makes that row stale: rerun it, or only the touched rows when the diff since the proof clearly cannot reach the others (say which).
 
 ## 5. When the AC gate fails twice

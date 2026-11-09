@@ -360,6 +360,9 @@ export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSI
   try { fs.writeSync(fd, buf, 0, buf.length); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   const synced = syncState(run, objs);
   if (synced.error) process.stderr.write(`ledger: appended, but state.yaml not updated: ${synced.error}\n`);
+  // A warning, never a refusal: a retry at full context costs more than the line it would fix (run contract §6).
+  // A later line of the same batch that carries one counts, because the newest line is what state.yaml shows.
+  for (const [i, o] of objs.entries()) if (o.kind === 'gate' && !objs.slice(i).some((x) => x.progress)) process.stderr.write(`ledger: gate ${o.id} has no progress line; the cockpit shows the last one (run contract §6)\n`);
   return objs;
 }
 
