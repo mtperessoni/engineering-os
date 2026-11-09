@@ -26,7 +26,7 @@ The files these name at a step (`shared/workspace.md`, `references/layout.md`, `
 
 **Ledger and progress.** Where a step or a reference says to append a line (`step`, `evidence`, `process`, `baseline`), add it to `subagents/{name}-lines.txt`, one `<kind> <json>` per line, with the fields of contract §4's table, for the main thread to append: one `evidence` line per record and per row. As each step ends, and the moment you start a process or make a tree, add a line to `subagents/{name}-progress.txt` (the step; the pid and command; the path and SHA).
 
-**Done when** items 1 to 6 hold, or step 16 or 18 stops (`X-ENV`, `X-SAFETY`), or the main thread tells you to stop: then stop your processes and return the stop as a gap, with its exact action and options.
+**Done when** items 1 to 6 hold, or step 16, 18 or 19 stops (`X-ENV`, `X-BLOCKED`, `X-SAFETY`), or the main thread tells you to stop: then stop your processes and return the stop as a gap, with its exact action and options.
 
 **Return** into `subagents/{name}-report.md`, or the next report the main thread names, at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - checks: each as green, failing or not run, with the failures by class;

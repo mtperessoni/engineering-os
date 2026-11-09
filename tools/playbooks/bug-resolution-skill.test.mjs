@@ -68,7 +68,7 @@ test('a small fix skips the full suite as a default the ship sheet shows', T, ()
 test('a file that fails to load in the full run is run alone, without a hunt for the cause', T, () => {
   assert.match(shared('workspace.md'), /fails to load/);
   assert.match(shared('workspace.md'), /no hunt for its cause/i);
-  assert.match(shared('workspace.md'), /importing no touched file/);
+  assert.match(shared('workspace.md'), /reaching no touched file through its imports, direct or not/);
 });
 
 test('a fix made at verification returns to review only under the stated test', T, () => {
@@ -117,8 +117,86 @@ test('waits wake the main thread only when it has something to do', T, () => {
   assert.match(c, /every 4 minutes/);
 });
 
+test('a blocker is asked at once, in any phase', T, () => {
+  assert.match(read('rules', 'core.md'), /^R-ASK-01: /m);
+  const x = shared('exceptions.md');
+  const row = (id) => x.split(/\r?\n/).find((l) => l.startsWith(`| \`${id}\``)) ?? '';
+  assert.match(row('X-BLOCKED'), /rejected/);
+  assert.match(row('X-BLOCKED'), /Ask at once/);
+  assert.doesNotMatch(row('X-ENV'), /the login fails/);
+  assert.match(shared('ac-verify.md'), /A rejected login is `X-BLOCKED`/);
+});
+
+test('a rejected credential stops the reproduction instead of spending attempts', T, () => {
+  const r = bug('references', 'reproduction.md');
+  assert.match(r, /a credential the app rejects/i);
+  assert.match(r, /never a broken test/i);
+  assert.match(bug('references', 'phases', 'p1-reproduce.md'), /missing or rejected credential or identity is a new G-PRE item/);
+  assert.match(bug('assets', 'investigate-brief.md'), /a missing or rejected credential or identity/);
+});
+
+test('no loop runs on without asking', T, () => {
+  assert.match(bug('references', 'reproduction.md'), /A second method past its ceiling stops the loop/);
+  const c = shared('run-contract.md');
+  assert.match(c, /At most 2 hand-overs/);
+  assert.match(c, /two wakes with no new line/);
+  assert.match(shared('exceptions.md'), /Subagent hand-overs at the call ceiling \| 2/);
+});
+
+test('a return cut by the turn limit is recognised, and only types with a limit are held to it', T, () => {
+  assert.match(shared('run-contract.md'), /a type with a turn limit \(`agents\/eos-\*\.md`\) ends its report with a closing line/);
+  assert.match(read('agents', 'eos-executor.md'), /The last line is exactly `report: done`/);
+  assert.match(bug('assets', 'investigate-brief.md'), /the last line, exactly `report: done`/);
+  assert.match(bug('references', 'phases', 'p1-reproduce.md'), /no closing `report: done`/);
+  assert.match(shared('review-brief.md'), /A hand-back from `eos-reviewer` without its `review: done` line was cut/);
+  assert.match(read('agents', 'eos-reviewer.md'), /The last line is `review: done, <n> findings`, whatever format the brief uses/);
+  assert.match(shared('run-contract.md'), /from the brief when the type is read-only/);
+});
+
+test('the decision that rejected counts says it was changed', T, () => {
+  assert.match(read('docs', 'decisions', 'ADR-0014-autonomous-bug-runs.md'), /superseded in part for the reproduction loop/);
+  assert.doesNotMatch(bug('references', 'autonomous.md'), /steps 9 and 13 stop on lack of progress/);
+});
+
+test('a 401 or 403 after the login is not a rejected credential', T, () => {
+  const r = bug('references', 'reproduction.md');
+  assert.match(r, /the login step itself, with a fresh session/);
+  assert.match(r, /A 401 or 403 after the login is not this/);
+});
+
+test('a blocker comes first, and every reader of the exits gives one answer', T, () => {
+  const p1 = bug('references', 'phases', 'p1-reproduce.md');
+  assert.ok(p1.indexOf('closed or not') < p1.indexOf('a report that starts with `ceiling`'), 'the blocker branch runs first');
+  assert.match(shared('run-contract.md'), /before anything else but a blocker the report names/);
+  assert.match(shared('ac-verify.md'), /a missing variable is `X-BLOCKED`/);
+  assert.doesNotMatch(shared('exceptions.md'), /the tracker, a login, an egress entry/);
+  assert.match(read('playbooks', 'ticket-tester', 'references', 'checks-and-proofs.md'), /A credential the app rejects is `X-BLOCKED`/);
+  assert.match(read('playbooks', 'ticket-tester', 'assets', 'prove-brief.md'), /`X-BLOCKED`/);
+  assert.match(bug('SKILL.md'), /X-ENV, X-BLOCKED\)/);
+  assert.match(read('rules', 'core.md'), /A scheduled job has nobody to ask/);
+  assert.match(read('rules', 'index.md'), /19 defaults[\s\S]*27 pack/);
+});
+
+test('no step still treats a rejected login as a test to fix', T, () => {
+  const tt = read('playbooks', 'ticket-tester', 'references', 'phases', 'p2-p4-prove.md');
+  assert.match(tt, /A rejected login is `X-BLOCKED` and is not retried/);
+  assert.match(tt, /A credential the app rejects stops as in step 16/);
+  assert.doesNotMatch(tt, /A row failing on a selector, a login or the environment/);
+  assert.doesNotMatch(bug('references', 'phases', 'p1-reproduce.md'), /A failure on a selector, a login, a timeout/);
+});
+
+test('the reproduction sheet can say a method ran past its ceiling, and an answer restarts the count', T, () => {
+  const s = bug('assets', 'repro-sheet.md');
+  assert.match(s, /ran past its ceiling/);
+  assert.match(s, /with a new count of attempts/);
+});
+
+test('a quiet subagent is asked about, and the owner decides whether it stops', T, () => {
+  assert.match(shared('run-contract.md'), /no answer by the next wake, tell the owner, with the choice to wait or to stop it/);
+});
+
 test('the skill says which version holds these rules', T, () => {
-  assert.match(bug('SKILL.md'), /eos-version: "0\.7\.0"/);
+  assert.match(bug('SKILL.md'), /eos-version: "0\.8\.0"/);
 });
 
 test('the architecture says when delegation pays, and the lessons carry the numbers', T, () => {

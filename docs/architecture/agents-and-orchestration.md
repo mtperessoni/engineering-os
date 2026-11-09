@@ -51,7 +51,7 @@ A `draft` agent profile follows R2-D9 ([../decisions/ADR-0012-plan-decisions.md]
 Body (≤ 60 lines): role, input contract, return contract, stop condition, and the agent-memory line ("first search the active scopes for entries tagged `agent:reviewer`"). No domain knowledge: that lives in the skills it loads. The adapter emits `.claude/agents/*.md` ([adapters.md](adapters.md)). Until a second harness needs that adapter, `agents/eos-*.md` carry the harness's own fields (`tools`, `maxTurns`) plus `eos-version`, and `tools/hooks/install-playbooks.mjs` copies the committed files beside the skills folder.
 
 ## 5. Handoff contract
-Every spawn follows R-AGT-01…03 ([../../rules/index.md](../../rules/index.md)) and adds the **budget**. Anything larger than the return goes to a file in the run folder. A subagent past its call ceiling (R-AGT-02) hands over through a state file; the procedure is in the [run contract §4b](../../playbooks/_shared/run-contract.md).
+Every spawn follows R-AGT-01…03 ([../../rules/index.md](../../rules/index.md)) and adds the **budget**. Anything larger than the return goes to a file in the run folder. A subagent past its call ceiling (R-AGT-02) hands over through a state file; the procedure, its limit and how a return cut by `maxTurns` is recognised are in the [run contract §4b](../../playbooks/_shared/run-contract.md).
 
 ## 6. State, traceability and loops
 - **State through files only.** Subagents read the run folder and write their own result files; they never write shared knowledge; the parent integrates and runs the learning gate.

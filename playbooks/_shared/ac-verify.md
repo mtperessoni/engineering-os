@@ -30,8 +30,8 @@ A criterion a user can observe in the UI is proved where the user sees it, becau
 ## 2. Before the first item
 
 - **The stack serves HEAD.** Run the local stack from the worktree at HEAD, as the project's environment map says, and record the SHA it serves (a version endpoint, a build stamp, or `git rev-parse HEAD` of the tree it started from). A browser run against a server started from another tree proves nothing about this change. Every server started gets a `process` line, and is stopped by PID or task id when AC-V ends ([R-OPS-01]).
-- **One health probe**: the environment map's probe, or a page load and one login. A failure is `X-ENV` (`shared/exceptions.md`), not a failing item.
-- **Identities** come from env-var names; a missing variable is `X-INFO`, never a typed value.
+- **One health probe**: the environment map's probe, or a page load and one login. A failure is `X-ENV` (`shared/exceptions.md`), not a failing item. A rejected login is `X-BLOCKED`.
+- **Identities** come from env-var names; a missing variable is `X-BLOCKED`, never a typed value.
 
 ## 3. Running the proofs
 

@@ -105,6 +105,37 @@ test('installs the committed agent types beside the skills folder, as they are',
   assert.deepEqual(syncAgents({ repo: r, agents: path.join(home, 'agents') }).installed, [], 'a second run writes nothing');
 });
 
+test('a retired agent type is removed; one this tool did not install stays', T, () => {
+  const r = repo(); const home = tmp(); const dir = path.join(home, 'agents');
+  write(path.join(r, 'agents', 'eos-demo.md'), AGENT('Committed.'));
+  write(path.join(r, 'agents', 'eos-gone.md'), AGENT('Retired soon.'));
+  git(r, 'add', '-A'); git(r, 'commit', '-q', '-m', 'agents');
+  syncAgents({ repo: r, agents: dir });
+  write(path.join(dir, 'eos-mine.md'), '---\nname: eos-mine\n---\n\nMine.\n');
+  git(r, 'rm', '-q', path.join('agents', 'eos-gone.md')); git(r, 'commit', '-q', '-m', 'retire');
+  assert.deepEqual(syncAgents({ repo: r, agents: dir }).removed, ['eos-gone']);
+  assert.equal(fs.existsSync(path.join(dir, 'eos-gone.md')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'eos-mine.md')), true);
+  assert.equal(fs.existsSync(path.join(dir, 'eos-demo.md')), true);
+});
+
+test('removal skips a folder and a file that only mentions the key below its frontmatter', T, () => {
+  const r = repo(); const home = tmp(); const dir = path.join(home, 'agents');
+  write(path.join(r, 'agents', 'eos-demo.md'), AGENT('Committed.'));
+  git(r, 'add', '-A'); git(r, 'commit', '-q', '-m', 'agent');
+  fs.mkdirSync(path.join(dir, 'eos-folder.md'), { recursive: true });
+  write(path.join(dir, 'eos-notes.md'), '---\nname: eos-notes\n---\n\neos-version: is a key I am reading about.\n');
+  assert.deepEqual(syncAgents({ repo: r, agents: dir }).removed, []);
+  assert.equal(fs.existsSync(path.join(dir, 'eos-notes.md')), true);
+});
+
+test('a repository with no agent types removes nothing', T, () => {
+  const r = repo(); const home = tmp(); const dir = path.join(home, 'agents');
+  write(path.join(dir, 'eos-demo.md'), AGENT('Installed from Core.'));
+  assert.deepEqual(syncAgents({ repo: r, agents: dir }).removed, []);
+  assert.equal(fs.existsSync(path.join(dir, 'eos-demo.md')), true);
+});
+
 test('a failed agent install leaves the playbook install done and the hook at exit 0', T, () => {
   const r = repo(); const home = tmp();
   write(path.join(r, 'agents', 'eos-demo.md'), AGENT('Committed.'));

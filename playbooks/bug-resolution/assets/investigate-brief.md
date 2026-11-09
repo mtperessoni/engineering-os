@@ -22,7 +22,7 @@ The files these name at a step (`references/evidence-records.md`, `shared/worksp
 
 **Never.** Write `ledger.jsonl` or `state.yaml`; change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden per [R-OPS-03]); read a credential's value.
 
-**Done when** items 1 to 3 hold, or a stop of the phase files fires (no method runs; the same failure twice after a named change; two stalled diagnosis rounds; a missing credential or identity), or you pass about 60 calls: write the next `subagents/investigate-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
+**Done when** items 1 to 3 hold, or a stop of the phase files fires (no method runs; a second method past its ceiling; the same failure twice after a named change; two stalled diagnosis rounds; a missing or rejected credential or identity, which you return at once), or you pass about 60 calls: write the next `subagents/investigate-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
 
 **Return** into `subagents/investigate-report.md`, at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - G1: status, k/N, the failing assertion in one line;
@@ -30,4 +30,5 @@ The files these name at a step (`references/evidence-records.md`, `shared/worksp
 - cause and attribution, with the candidates refuted;
 - worktrees made (path, SHA) and processes started and stopped;
 - records written, in the order written, each `<evidence id>: <path>`;
-- gaps: each missing input (a credential or identity becomes a G-PRE item), each check that could not run.
+- gaps: each missing or rejected input (a credential or identity becomes a G-PRE item), each check that could not run;
+- the last line, exactly `report: done`.
