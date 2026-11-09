@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
-import { CREDENTIAL } from './ledger.mjs';
+import { CREDENTIAL, activeMinutes, readLedger } from './ledger.mjs';
 
 const LABEL = /^\s*(?:[-*]\s+)?\*{0,2}[A-Za-z][\w /()-]{0,40}:\*{0,2}\s*$/;
 const NOTHING = /^\s*(?:null|undefined|None|NaN|~)\s*$/;
@@ -46,11 +46,11 @@ export function outsideList(changed, approved) {
   return changed.map((p) => p.replace(/\\/g, '/')).filter((p) => !res.some((re) => re.test(p)));
 }
 
-/** Elapsed minutes since `started` and whether `stop_at_min` is reached (run contract §6, X-BUDGET). */
-export function budget(state, now = new Date()) {
+/** Minutes on the run's clock and whether `stop_at_min` is reached (run contract §6, X-BUDGET). */
+export function budget(state, now = new Date(), { entries = [], session } = {}) {
   const started = Date.parse(String(state.started));
   if (Number.isNaN(started)) throw new Error('state.yaml: started is not a timestamp');
-  const elapsed_min = Math.max(0, Math.floor((now.getTime() - started) / 60000));
+  const elapsed_min = activeMinutes(entries, state.started, now.getTime(), session);
   const stop = Number.isFinite(state.stop_at_min) ? state.stop_at_min : null;
   return { elapsed_min, stop_at_min: stop, exceeded: stop !== null && elapsed_min >= stop };
 }
@@ -200,7 +200,7 @@ function main(argv) {
     if (cmd === 'budget') {
       const run = rest[0];
       if (!run) { console.error(USAGE); return 2; }
-      const b = budget(parse(fs.readFileSync(path.join(run, 'state.yaml'), 'utf8')));
+      const b = budget(parse(fs.readFileSync(path.join(run, 'state.yaml'), 'utf8')), new Date(), { entries: readLedger(run).entries, session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID });
       console.log(`elapsed_min ${b.elapsed_min} · stop_at_min ${b.stop_at_min ?? '~'}${b.exceeded ? ' · X-BUDGET: stop and report' : ''}`);
       return b.exceeded ? 1 : 0;
     }

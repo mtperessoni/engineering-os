@@ -20,7 +20,7 @@ route: ~                          # the playbook's route (S, M, L, rest, ...) on
 started: "<ISO 8601>"
 updated: "<ISO 8601>"
 estimate_min: ~                   # the approved estimate
-elapsed_min: 0                    # minutes since started, at the last append (contract §6)
+elapsed_min: 0                    # minutes on the run's clock, at the last append (contract §6)
 stop_at_min: ~                    # integer: elapsed_min at the go-ahead answer + 1.5 x its estimate, rounded up (contract §6)
 slice: ~                          # "<n>/<m>" on a sliced route
 session: 1

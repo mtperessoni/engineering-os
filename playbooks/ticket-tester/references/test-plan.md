@@ -89,9 +89,15 @@ Readiness: <each prerequisite: ready | missing, the owner's action, the rows it 
 Questions for G-ASK: <none | each with its default>.
 ```
 
-## 7. Re-test plan (step 2 made the run a re-test, or step 30 re-tests a fix)
+## 7. Re-test plan (step 2 made the run a re-test or a continuation, or step 30 re-tests a fix)
 
 A re-test reuses the previous run instead of planning from nothing. Its inputs are the previous run's `work/test-plan.md`, `verification/ac-matrix.md`, `work/specs/`, `work/layout/d-rows.md`, its findings and its anchor per repository (`<prev>`). **After a fix** (step 30) the previous run is this run's own proof at the anchor and `<prev>` that anchor: intake is not re-read, the regression tests promoted by the fix stand in for the specs they came from, and the rest of this section applies as written, the full suite included (`references/fix-to-green.md` §5).
+
+**A continuation** (the last closed run ended `partial` or `abandoned`) follows this section wherever the playbook says re-test. That run may have stopped anywhere, so two things differ:
+- **What it never wrote is absent, not an error.** No matrix: every row is to re-prove. No `work/test-plan.md`: §0 to §6 plan from nothing. Specs not yet copied to `work/specs/` come from its tree (`repos.<key>.worktree`) when the tree still exists; a row whose spec is gone is to re-prove. That tree is then removed at Finish as `shared/workspace.md` §2a step 5 says for this run's own, or stays and is listed in the report when it holds other work.
+- **At the same commit nothing confirmed runs twice.** When `<head>` equals `<prev>` and the base has not moved, a check or a row it recorded `confirmed` at that commit is reused, not run: an `evidence` line `reused: <previous run> <its result>, same commit`, citing a copy of its record under `work/previous/` (not `evidence/`: the copy's own citations point at that run's files). Everything else runs: what it did not finish, every row of a finding, and every row **Still the same ask?** finds changed. The stack starts only if that needs it. At a new commit the bullets below apply as written.
+
+At any commit, **Still the same ask?** and **Previous findings** apply, and its answers do not carry over (run contract §4): a `D-n` row it accepted is asked again.
 
 - **Still the same ask?** Intake and §0 run in full. A criterion added, removed or reworded since the previous run, or a new source, makes the re-test a full run, said on the scope line; the previous specs may still be reused as support.
 - **P2**, with the bound commands (never the previous run's scripts): build, lint and typecheck as `references/checks-and-proofs.md` §1 scopes them, since the commit is new. The unit suites run only the tests step 10 maps for `git diff --name-only <prev>...<head>` (added, changed or importing a changed file) when three things hold: the previous run recorded a full-suite result (run, reused or `green in CI`) at the same base; the base has not moved; and that diff touches no test or build configuration (a jest, TypeScript, lint or bundler config, `package.json`, a lockfile). The full suite is then an `evidence` line `reused: <previous run> <its result>, base unchanged`. Otherwise the full suite runs as step 14 says. After a fix (step 30) P2 follows `references/fix-to-green.md` §5: the full suite in each repository the fix changed.
