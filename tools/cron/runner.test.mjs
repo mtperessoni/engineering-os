@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inWindow, decide, scanPrs, claudeArgs, takeLock, runJob, GUARD, UNATTENDED } from './runner.mjs';
+import { inWindow, decide, scanPrs, claudeArgs, takeLock, runJob, resultOf, GUARD, UNATTENDED } from './runner.mjs';
 
 const T = { timeout: 10000 };
 const ME = '{me}';
@@ -177,6 +177,23 @@ test('a killed item still gets its worktree removed, counts an attempt, and the 
   await runJob(deps);
   const third = await runJob({ ...deps, runClaude: async () => assert.fail('retried a head that failed twice') });
   assert.equal(third.prs[0].reason, 'T7');
+});
+
+test('the session\'s final message is kept whether or not it errored, so a job that stopped on a blocker says why', T, () => {
+  const ok = resultOf({ type: 'result', is_error: false, num_turns: 3, total_cost_usd: 0.2, result: 'Read the PR.\n\nBlocked: BITBUCKET_TOKEN is not set.' });
+  assert.equal(ok.error, null);
+  assert.match(ok.final, /Blocked: BITBUCKET_TOKEN is not set\.$/);
+  assert.equal(ok.turns, 3);
+  assert.ok(resultOf({ type: 'result', result: 'x'.repeat(2000) }).final.length <= 500, 'the end of a long message, cut');
+  assert.equal(resultOf({ type: 'result', is_error: true, subtype: 'error_max_turns' }).error, 'error_max_turns');
+});
+
+test('an item records the final message the run returned', T, async () => {
+  const s = setup();
+  const { http } = fakeBitbucket([bbPr(2)]);
+  const runClaude = async () => ({ exit: 0, session: 's1', denials: [], final: 'Blocked: the worktree skill is missing.' });
+  const rec = await runJob({ jobDir: s.dir, name: 'review', now: monday, http, git: s.git, runClaude, lockFile: s.lockFile });
+  assert.equal(rec.items[0].final, 'Blocked: the worktree skill is missing.');
 });
 
 test('a success stores the reviewed head, and a comment by me during a draft run is a breach', T, async () => {

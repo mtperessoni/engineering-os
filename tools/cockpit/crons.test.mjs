@@ -65,6 +65,16 @@ test('the Crons page renders jobs, an empty list and an error, and store text ne
   assert.match(out[2], /&lt;img/);
 });
 
+test('an item with no error shows the last line of its final message, so a blocked job says why', T, async () => {
+  const { viewCrons } = await import('./web/js/views/crons.js');
+  const [j] = cronsOf({ tasks });
+  j.last.items[0].error = null;
+  j.last.items[0].final = 'Reviewed nothing.\n\nBlocked: <BITBUCKET_TOKEN> is not set.\n';
+  const out = String(await viewCrons({ read: async () => ({ jobs: [j] }) }));
+  assert.match(out, /Blocked: &lt;BITBUCKET_TOKEN&gt; is not set\./);
+  assert.doesNotMatch(out, /Reviewed nothing/, 'only the last line');
+});
+
 test('GET /api/crons answers from the injected reader, and an error comes back as JSON', T, async () => {
   let calls = 0;
   const ok = createServer({ vault: root, port: 0, everyMs: 60000, crons: () => { calls += 1; return cronsOf({ tasks }); }, model: { sessionsDir: root, projectsDir: root } });
