@@ -61,12 +61,16 @@ const budgeted = fs.readdirSync(PLAYBOOKS, { withFileTypes: true })
   .filter((d) => d.isDirectory() && !d.name.startsWith('_') && fs.existsSync(path.join(PLAYBOOKS, d.name, 'SKILL.md')) && phaseTable(d.name))
   .map((d) => d.name);
 
-const FIRST_GATE = /\b(G2|G1\.9)\b/;
+const FIRST_GATE = /\b(G2|G1\.9|G-ASK)\b/;
+// Over the 10k before the first gate, on the contract's weight alone (plan 020, the W2.1 split in _shared/).
+const OVER_PRE_GATE = new Set(['bug-resolution', 'ticket-tester']);
+/** The rows read before the first owner gate; a light skill with no such gate reads all of them. */
+const preGateRows = (rows) => { const i = rows.findIndex((r) => FIRST_GATE.test(r.gate)); return i < 0 ? rows : rows.slice(0, i + 1); };
 
 // Debt, from the audit of plan 031: these do not declare their reads per phase yet. Each may not pass its ceiling in bytes
 // (its size then, rounded up to 500), so it cannot grow unnoticed; a playbook here leaves when it gets a phase table or is
 // audited. See docs/standards/playbook-authoring/efficiency.md.
-const DEBT = { cron: 5500, 'doc-audit': 18500, housekeeping: 9000, 'pr-feedback': 8500, 'pr-review': 29000, 'start-work': 4000, 'ticket-tester': 24000 };
+const DEBT = { cron: 5500, 'doc-audit': 18500, housekeeping: 9000, 'pr-review': 29000, 'start-work': 4000 };
 
 /** Why a skill breaks the load rule: it declares its reads, or it is on the debt list and under its ceiling. */
 function loadProblem(name, { declaresReads, bytes }, debt = DEBT) {
@@ -98,9 +102,8 @@ test('the debt list names only skills that still owe it', T, () => {
   }
 });
 
-test('bug-resolution and feature-development declare their reads per phase', T, () => {
-  assert.ok(budgeted.includes('bug-resolution'));
-  assert.ok(budgeted.includes('feature-development'));
+test('the skills that have run or are rewritten declare their reads per phase', T, () => {
+  for (const name of ['bug-resolution', 'feature-development', 'pr-feedback', 'ticket-tester']) assert.ok(budgeted.includes(name), name);
 });
 
 test('the run contract carries the run-record rules every playbook inherits', T, () => {
@@ -110,7 +113,6 @@ test('the run contract carries the run-record rules every playbook inherits', T,
 
 for (const pb of budgeted) {
   const rows = phaseTable(pb);
-  const firstGate = rows.findIndex((r) => FIRST_GATE.test(r.gate));
 
   test(`${pb}: every read the phase table names exists, sections included`, T, () => {
     for (const r of rows.flatMap((x) => x.reads)) assert.doesNotThrow(() => textOf(pb, r.rel, r.section), `${r.rel} §${r.section ?? ''}`);
@@ -131,10 +133,8 @@ for (const pb of budgeted) {
     assert.ok(start <= 6000, `start load ${start} tokens`);
   });
 
-  // bug-resolution stays on the contract, whose run-contract.md and sheets.md alone are ~9k tokens (plan 020, the W2.1 split in _shared/).
-  test(`${pb}: load before the first owner gate is at most 10k tokens`, { ...T, todo: pb === 'bug-resolution' ? 'plan 020: run-contract.md and sheets.md alone are ~9k tokens' : undefined }, () => {
-    assert.ok(firstGate >= 0, 'no row names the first owner gate');
-    const pre = tokens(load(pb, rows.slice(0, firstGate + 1).flatMap((r) => r.reads)));
+  test(`${pb}: load before the first owner gate is at most 10k tokens`, { ...T, todo: OVER_PRE_GATE.has(pb) ? 'plan 020: run-contract.md alone is ~8k tokens' : undefined }, () => {
+    const pre = tokens(load(pb, preGateRows(rows).flatMap((r) => r.reads)));
     assert.ok(pre <= 10000, `pre-gate load ${pre} tokens`);
   });
 }
@@ -143,7 +143,6 @@ for (const pb of budgeted) {
 test('loads, for the record', T, (t) => {
   for (const pb of budgeted) {
     const rows = phaseTable(pb);
-    const firstGate = rows.findIndex((r) => FIRST_GATE.test(r.gate));
-    t.diagnostic(`${pb}: start ${tokens(load(pb, rows.flatMap((r) => r.reads).filter((r) => r.start)))} tokens, pre-gate ${tokens(load(pb, rows.slice(0, firstGate + 1).flatMap((r) => r.reads)))} tokens`);
+    t.diagnostic(`${pb}: start ${tokens(load(pb, rows.flatMap((r) => r.reads).filter((r) => r.start)))} tokens, pre-gate ${tokens(load(pb, preGateRows(rows).flatMap((r) => r.reads)))} tokens`);
   }
 });

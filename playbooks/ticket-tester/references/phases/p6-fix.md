@@ -1,0 +1,19 @@
+# P6 Fix to green (steps 25 to 30; G-FIX, G-GREEN)
+
+Only after item 2 A or B; else Finish. Read `references/fix-to-green.md` before step 25; each step follows its section. A fix after a long proof is the costliest place to work in the main thread, so the main thread only shows the sheet, decides and records. The work runs in subagents, one at a time:
+
+| Steps | Who | Brief |
+|---|---|---|
+| 25, reading the code | Fix subagent, read-only | `assets/fix-brief.md`, part A |
+| 26 to 28 | The same subagent, continued after G-FIX | `assets/fix-brief.md`, part B |
+| 29 | One read-only reviewer | `shared/review-brief.md` |
+| 30 | A new proof subagent | `assets/prove-brief.md`, re-test form |
+
+Contract §4b says how the threads work: lines file, progress file, the wait, the budget, an answer that continues a subagent. Each returns at most 15 lines into `subagents/` and asks the owner nothing. When one returns, the main thread appends its lines file as §4b says, each commit's `side_effect` line in it with the SHA from git, and rewrites `repos.<key>.fix_branch`. A round's brief, reports, lines and progress are named `fix-r<n>-*` and, at step 30, `prove-r<n>-*`, so an earlier round's stay.
+
+25. **Fix sheet** (§2). From `work/fix/options.md` and the subagent's report, fill `assets/fix-sheet.md` into `sheets/fix.md`: per finding the cause, options, callers and risks, the regression test and the files; then the regression guard and `Done when:`. Stop every process the run started, set `status: waiting-human`, `next: 25`, and ask (**Asking** in `SKILL.md`). This sheet is the decision sheet of [R-SCOPE-01]; G-FIX is its gate (§2).
+26. **Fix tree and baseline** (§3): the PR branch, or `<branch>-green` from the anchor; the P2 run at the anchor is the baseline. A second round reuses the tree at its HEAD and skips this step (the reference's **Rounds**: at most two per run).
+27. **Regression test, then the fix** (§4), per finding ([R-TEST-01]): red before the edit, the smallest change, green, one commit.
+28. **Related checks** (§4) after the last finding.
+29. **Review**: read `shared/review-brief.md` and run its loop over the fix diff with the fix sheet's `Done when:` as the acceptance items ([R-REV-01]); a Critical or High fix goes back to the fix subagent through steps 27 and 28.
+30. **Re-test to green** (§5), at the HEAD the last review round read: P2 (the full suite in each repository the fix changed), every row re-proved or carried, flag-off, layout, the verdict recomputed. G-GREEN is its gate (§5). Then steps 21 to 24 again for the fix HEAD (§6).

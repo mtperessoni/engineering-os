@@ -13,6 +13,9 @@
 | EFF-03 | Command output goes to a file; only the summary and the failures come back | A test run's output would stay in context and be re-read on every later call | [R-OPS-02] |
 | EFF-04 | Read only what a step needs from a ticket or host; a later check of the ticket reads its status and last update, never the whole of it | Audit of feature-development, not measured | Review of the skill |
 | EFF-05 | Give a tool's field and target formats where the step uses them | Found by a replay: a refused append means a retry at full context | Replay of the ledger lines |
+| EFF-21 | A command prints its own summary, so nothing reads its output back | Reading a run's own evidence back took 12 % to 21 % of the tokens of four audited ticket-tester stretches (plan 034; by command pattern, probable) | [Run contract §4b](../../../playbooks/_shared/run-contract.md) |
+| EFF-22 | Late work never lands on a long context: a fix, a continuation or a re-test runs in a subagent or a fresh session | A continuation begun at 212k and a fix begun at 301k: an estimated 44 % and 70 % of their cost was that excess (plan 034) | Run contract §4b; `ticket-tester` P6 |
+| EFF-23 | Before trimming documents, classify the calls: find what the tokens pay for | Proofs were 17 % to 26 % of a test run's tokens and playbook documents about 10 %; reading, evidence and sheets around them were the rest (plan 034, probable) | Audit method, below |
 
 ## What it calls
 
@@ -46,4 +49,8 @@
 
 ## The debt
 
-`tools/playbooks/budget.test.mjs` fails on a skill that declares no reads and is not on its debt list, and on a listed skill that passes its size ceiling, so nothing grows unnoticed. On the list today: `pr-review`, `ticket-tester`, `doc-audit`, `housekeeping`, `cron`, `pr-feedback` and `start-work`. The first three are the largest and have not had this audit; each is its own delivery.
+`tools/playbooks/budget.test.mjs` fails on a skill that declares no reads and is not on its debt list, and on a listed skill that passes its size ceiling, so nothing grows unnoticed. On the list today: `pr-review`, `doc-audit`, `housekeeping`, `cron` and `start-work` (plan 034, slice 2).
+
+## Auditing a skill
+
+Measure from the transcripts of its real runs, not from a run's stored window: a run that never closed absorbs later sessions, and one whose state went stale loses its end. Keep to the session that ran the skill, between its start and its hand-back, and check the skill's version at that time. Then give every call one class (proof, reading, evidence read-back, sheets, records, edits): only that says what a cut would save.
