@@ -5,7 +5,7 @@ description: >-
 compatibility: "Windows Task Scheduler, Node and git; Bitbucket credentials as BITBUCKET_USER/BITBUCKET_TOKEN user variables or ~/.netrc."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.1.1"
+  eos-version: "0.1.2"
   eos-maturity: "draft"
   eos-origin: "Plan 021 (2026-11-08): the owner asked for recurring PR reviews per project (scan Bitbucket, skip PRs that are theirs or still have open comments of theirs), easy to register, visible in the cockpit, and running without Engineering OS."
   eos-owner: "owner"
@@ -49,11 +49,11 @@ Read `shared/run-contract.md` first, only its §5, for its gates and outward-act
    - `permissionMode` `acceptEdits` (`plan` for a read-only job), `maxBudgetUsd` 3, `timeoutMin` 30 (`max × timeoutMin` at most 110), `publishes` false.
 2. Show the job as the decision sheet (R-SCOPE-01): the JSON, when it starts, what each PR run may do, and "Done when:" the task is registered, `check` lists the open PRs with their reasons, `list` shows the next start.
 3. On the owner's yes: `<cron> install --repo <repo>`, write `<repo>/.claude/crons/<name>.json`, `<cron> sync --repo <repo> --job <name>`, `<cron> check --repo <repo> --job <name>`, `<cron> list`. `sync` refuses an invalid job and says why: fix the field, never the validator.
-4. Hand back the task path, the next start, the `check` output and where to watch it (`#/crons`). The first starts run in draft mode; read their records with the owner before any change of mode.
+4. Hand back the task path, the next start, the `check` output and where to watch it (`#/crons`). The first starts run in draft mode; read their records with the owner before any change of mode. The runner also allows the `rtk …` rewrite of each shell rule, so list commands as you would type them.
 
 ## Rules
 
-- A job never approves, requests changes or merges, and posts nothing: `publishes: true` is refused until the owner changes R-OUT-01 (plan 021 D1).
+- A job never approves, requests changes or merges. It posts comments only when the owner sets `publishes: true` on the decision sheet ([R-OUT-01], plan 021 D1): then drop the skill's no-post flag from `run.prompt` and allow its post script; a job that names `drafts` counts as reviewed only when it wrote one.
 - No secret in a job file; credentials stay in the owner's user variables or `~/.netrc`.
 - Register jobs only for the repository this session was opened in (R-PROJ-01).
 - A start that found nothing to review starts no Claude; do not add a job that reviews on every start.

@@ -115,6 +115,16 @@ test('draft mode denies posting and every mode denies approval; the prompt is no
   assert.equal(posting[posting.indexOf('--agent') + 1], 'rev');
 });
 
+test('every Bash rule also matches the rtk rewrite of its command, in allow and deny alike', T, () => {
+  const args = claudeArgs(job({ allowedTools: ['Read', 'Bash(git fetch *)', 'Bash(rtk git log *)'] }), { id: 7 });
+  const allow = args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'));
+  assert.deepEqual(allow, ['Read', 'Bash(git fetch *)', 'Bash(rtk git fetch *)', 'Bash(rtk git log *)']);
+  const deny = args.slice(args.indexOf('--disallowedTools') + 1);
+  assert.ok(deny.includes('Bash(curl *-X POST*)') && deny.includes('Bash(rtk curl *-X POST*)'));
+  assert.ok(!deny.includes('Bash(rtk *approve*)'), 'a rule that starts with * already matches the rewrite');
+  assert.ok(!deny.some((d) => d.startsWith('PowerShell(rtk')), 'the rtk hook rewrites Bash only');
+});
+
 // --- lock ---------------------------------------------------------------------------------------------------------
 test('the lock is refused while its holder lives and taken over when it is gone', T, () => {
   const file = path.join(scratch(), 'lock');
@@ -232,6 +242,40 @@ test('an approval by me during a draft run is a breach and stops the remaining i
   assert.equal(ran, 1, 'the second PR is not started after a breach');
   assert.equal(rec.items[0].breach, true);
   assert.equal(rec.outcome, 'breach');
+});
+
+test('a posting job may comment as me, but an approval is still a breach', T, async () => {
+  const s = setup({ publishes: true });
+  let ran = false;
+  const fake = fakeBitbucket([bbPr(2)]);
+  const http = async (url) => (ran && /pullrequests\/2\/comments\?/.test(url) ? { values: [{ id: 9, user: { uuid: ME } }] } : fake.http(url));
+  const rec = await runJob({ jobDir: s.dir, name: 'review', now: monday, http, git: s.git, runClaude: async () => { ran = true; return { exit: 0, denials: [] }; }, lockFile: s.lockFile });
+  assert.equal(rec.items[0].breach, false);
+  assert.equal(rec.outcome, 'ran');
+  const s2 = setup({ publishes: true });
+  let ran2 = false;
+  const fake2 = fakeBitbucket([bbPr(2)]);
+  const http2 = async (url) => (ran2 && /pullrequests\/2\?/.test(url) ? { participants: [{ user: { uuid: ME }, approved: true }] } : fake2.http(url));
+  const rec2 = await runJob({ jobDir: s2.dir, name: 'review', now: monday, http: http2, git: s2.git, runClaude: async () => { ran2 = true; return { exit: 0, denials: [] }; }, lockFile: s2.lockFile });
+  assert.equal(rec2.outcome, 'breach');
+});
+
+test('a run that exits 0 without writing any of its drafts failed: the head is retried, not marked reviewed', T, async () => {
+  const cwd = scratch();
+  const s = setup({ cwd, run: { prompt: '/review {id}', drafts: ['.out/{id}/aggregate.json'] } });
+  const { http } = fakeBitbucket([bbPr(2)]);
+  const deps = { jobDir: s.dir, name: 'review', now: monday, http, git: s.git, lockFile: s.lockFile };
+  const blocked = await runJob({ ...deps, runClaude: async () => ({ exit: 0, denials: ['Bash(rtk git fetch origin)'] }) });
+  assert.equal(blocked.outcome, 'failed');
+  assert.match(blocked.items[0].error, /no draft/);
+  let state = JSON.parse(fs.readFileSync(path.join(s.dir, 'state', 'review.json'), 'utf8'));
+  assert.deepEqual([state['2'].reviewed, state['2'].failed.attempts], [undefined, 1]);
+  const draft = path.join(cwd, '.out', '2', 'aggregate.json');
+  const done = await runJob({ ...deps, runClaude: async () => { fs.mkdirSync(path.dirname(draft), { recursive: true }); fs.writeFileSync(draft, '{}'); const t = new Date('2026-11-09T12:30:00'); fs.utimesSync(draft, t, t); return { exit: 0, denials: [] }; } });
+  assert.equal(done.outcome, 'ran');
+  assert.equal(done.items[0].drafts.length, 1);
+  state = JSON.parse(fs.readFileSync(path.join(s.dir, 'state', 'review.json'), 'utf8'));
+  assert.equal(state['2'].reviewed, 'h2');
 });
 
 test('no item starts when it could not end before the task limit', T, async () => {

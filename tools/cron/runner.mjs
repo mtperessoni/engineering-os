@@ -15,7 +15,7 @@ const API = 'https://api.bitbucket.org/2.0';
 const MAX_ATTEMPTS = 2;
 
 /** Denied in every headless run: a job never approves, requests changes or merges. `draft` is added unless the job
- *  sets `publishes: true` (plan 021 D1, D2). Deny rules win over the owner's allow rules. */
+ *  sets `publishes: true` (plan 021 D1, D2). Deny rules win over the owner's allow rules; claudeArgs adds rtk twins. */
 export const GUARD = {
   always: ['Bash(*approve*)', 'Bash(*request-changes*)', 'Bash(*/merge*)'],
   draft: ['Bash(*post.mjs*)', 'Bash(curl *-X POST*)', 'Bash(curl *-XPOST*)', 'Bash(curl *--request POST*)', 'Bash(curl *-X PUT*)', 'Bash(curl *--data*)',
@@ -60,11 +60,11 @@ const RUN_BUDGET_MIN = 110;
 const MODES = ['default', 'acceptEdits', 'plan', 'dontAsk'];
 
 /** The reasons a job cannot be registered or started; empty when it can. A secret never goes into a job or its task.
- *  Posting (`publishes: true`) waits for the owner's R-OUT-01 change (plan 021 D1). */
+ *  `publishes: true` is the owner's standing request to post comments (R-OUT-01, plan 021 D1); approval stays denied. */
 export function validateJob(job, { env = process.env, name } = {}) {
   const errs = [];
   if (name !== undefined && !/^[a-z0-9][a-z0-9-]{0,40}$/.test(name)) errs.push('name must be lower-case letters, digits and dashes');
-  if (job.publishes) errs.push('publishes: true waits for the owner\'s R-OUT-01 change (plan 021 D1); jobs run in draft mode');
+  if (job.publishes !== undefined && typeof job.publishes !== 'boolean') errs.push('publishes must be true or false');
   if (!MODES.includes(job.permissionMode ?? 'default')) errs.push(`permissionMode must be one of ${MODES.join(', ')}`);
   if (!Array.isArray(job.allowedTools) || !job.allowedTools.length) errs.push('allowedTools must list the tools the run needs');
   const budget = job.maxBudgetUsd ?? 3, timeout = job.timeoutMin ?? 30, max = job.check?.max ?? 3;
@@ -166,16 +166,23 @@ export async function scanPrs({ check, http, state }) {
 // --- claude -----------------------------------------------------------------------------------------------------------
 const fill = (s, item) => String(s).replaceAll('{id}', String(item.id));
 
+/** The owner's rtk hook rewrites `git fetch …` as `rtk git fetch …` before the permission check, so each Bash rule
+ *  also gets its rtk twin; a rule that starts with `*` already matches both. */
+const withRtk = (rules) => rules.flatMap((r) => {
+  const m = /^Bash\((.*)\)$/.exec(r);
+  return m && !m[1].startsWith('*') && !m[1].startsWith('rtk ') ? [r, `Bash(rtk ${m[1]})`] : [r];
+});
+
 /** The arguments of one headless run; the prompt goes on stdin, never on the command line. Variadic lists last. */
 export function claudeArgs(job, item) {
-  const deny = [...GUARD.always, ...(job.publishes ? [] : GUARD.draft), ...(job.disallowedTools ?? [])];
+  const deny = withRtk([...GUARD.always, ...(job.publishes ? [] : GUARD.draft), ...(job.disallowedTools ?? [])]);
   return [
     '-p', '--output-format', 'stream-json', '--verbose',
     '--permission-mode', job.permissionMode ?? 'default',
     '--max-budget-usd', String(job.maxBudgetUsd ?? 3),
     '--append-system-prompt', UNATTENDED,
     ...(job.run?.agent ? ['--agent', job.run.agent] : []),
-    '--allowedTools', ...(job.allowedTools ?? []),
+    '--allowedTools', ...withRtk(job.allowedTools ?? []),
     '--disallowedTools', ...deny,
   ];
 }
@@ -354,15 +361,7 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, git =
       const itemStart = now();
       const res = await run({ args: claudeArgs(job, item), cwd, input: fill(job.run.prompt, item), timeoutMs: timeout });
       const key = String(item.id);
-      // The review is paid for: its state and record are written before anything that can fail.
-      const ok = res.exit === 0 && !res.timedOut && !res.error;
-      const prev = state[key] ?? {};
-      state[key] = ok
-        ? { reviewed: item.head, at: now().toISOString() }
-        : { ...prev, failed: { head: item.head, attempts: prev.failed?.head === item.head ? prev.failed.attempts + 1 : 1 } };
-      writeJson(stateFile, state);
-      const entry = { id: item.id, head: item.head, session: res.session ?? null, exit: res.exit, timedOut: !!res.timedOut, turns: res.turns ?? null, cost: res.cost ?? null, denials: res.denials ?? [], error: res.error ?? null, final: res.final ?? null, breach: false, drafts: [] };
-      rec.items.push(entry);
+      const drafts = [];
       for (const rel of job.run.drafts ?? []) {
         const src = path.resolve(cwd, fill(rel, item));
         try {
@@ -370,22 +369,34 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, git =
           const dst = path.join(runDir, stamp(started), key, path.basename(src));
           fs.mkdirSync(path.dirname(dst), { recursive: true });
           fs.copyFileSync(src, dst);
-          entry.drafts.push(path.relative(jobDir, dst));
+          drafts.push(path.relative(jobDir, dst));
         } catch { /* no draft */ }
       }
+      // A session can exit 0 having been denied every step: a job that names drafts reviewed only when it wrote one.
+      const noDraft = res.exit === 0 && !res.error && (job.run.drafts ?? []).length > 0 && !drafts.length;
+      const error = res.error ?? (noDraft ? 'no draft written: the review did not finish' : null);
+      // The review is paid for: its state and record are written before anything that can fail.
+      const ok = res.exit === 0 && !res.timedOut && !error;
+      const prev = state[key] ?? {};
+      state[key] = ok
+        ? { reviewed: item.head, at: now().toISOString() }
+        : { ...prev, failed: { head: item.head, attempts: prev.failed?.head === item.head ? prev.failed.attempts + 1 : 1 } };
+      writeJson(stateFile, state);
+      const entry = { id: item.id, head: item.head, session: res.session ?? null, exit: res.exit, timedOut: !!res.timedOut, turns: res.turns ?? null, cost: res.cost ?? null, denials: res.denials ?? [], error, final: res.final ?? null, breach: false, drafts };
+      rec.items.push(entry);
       for (const rel of job.run.cleanup ?? []) {
         const wt = path.resolve(cwd, fill(rel, item));
         if (fs.existsSync(wt)) git(['worktree', 'remove', '--force', wt], cwd);
       }
       git(['worktree', 'prune'], cwd);
-      // Draft mode: nothing by `me` may have appeared on the PR, neither a comment nor an approval.
+      // No approval or request for changes by `me` may have appeared; in draft mode, no comment either.
       try {
-        const after = await myComments(http, job.check.repo, item.id, job.check.me);
+        const posted = job.publishes ? false : (await myComments(http, job.check.repo, item.id, job.check.me)).some((c) => !item.mineIds.includes(c.id));
         const pr = await http(`${API}/repositories/${job.check.repo}/pullrequests/${item.id}?fields=participants.user.uuid,participants.approved,participants.state`);
         const acted = (pr.participants ?? []).some((x) => x.user?.uuid === job.check.me && (x.approved || x.state === 'changes_requested'));
-        entry.breach = after.some((c) => !item.mineIds.includes(c.id)) || (acted && !item.actedBefore);
+        entry.breach = posted || (acted && !item.actedBefore);
       } catch (e) { entry.breach = 'unknown'; entry.error = entry.error ?? `breach check: ${String(e?.message ?? e).slice(0, 200)}`; }
-      if (entry.breach === true) { rec.reason = `stopped after #${item.id}: something was posted or approved in draft mode`; break; }
+      if (entry.breach === true) { rec.reason = `stopped after #${item.id}: ${job.publishes ? 'approved or requested changes' : 'something was posted or approved in draft mode'}`; break; }
     }
     rec.outcome = rec.items.some((i) => i.breach === true) ? 'breach' : rec.items.some((i) => i.error || i.timedOut || i.exit !== 0) ? 'failed' : 'ran';
     return finish();

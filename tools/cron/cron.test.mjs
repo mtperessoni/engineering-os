@@ -42,9 +42,10 @@ test('a job holding a secret, a bad window or an unknown source is refused', T, 
   assert.ok(validateJob(job({ check: { source: 'github' } })).some((e) => /source/.test(e)));
 });
 
-test('a job that could post, skip permissions, outrun the task limit or match nobody is refused', T, () => {
+test('a job that skips permissions, outruns the task limit or matches nobody is refused; posting is the owner\'s choice (R-OUT-01)', T, () => {
   const bad = (over, re) => assert.ok(validateJob(job(over)).some((e) => re.test(e)), `${JSON.stringify(over)} → ${re}`);
-  bad({ publishes: true }, /publishes/);
+  assert.deepEqual(validateJob(job({ publishes: true })), []);
+  bad({ publishes: 'yes' }, /publishes/);
   bad({ permissionMode: 'bypassPermissions' }, /permissionMode/);
   bad({ timeoutMin: 60, check: { source: 'bitbucket-prs', repo: 'w/r', me: '{me}', max: 3 } }, /2-hour/);
   bad({ maxBudgetUsd: 50 }, /maxBudgetUsd/);
