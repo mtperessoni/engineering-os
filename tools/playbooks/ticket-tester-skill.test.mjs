@@ -1,0 +1,121 @@
+// Tests for playbooks/ticket-tester and the run rules it shares (plan 034): the index keeps every step, the noisy work
+// leaves the main thread through briefs that keep the ledger in one writer, and the cost rules stay written. Offline.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const T = { timeout: 5000 };
+const CORE = path.resolve(import.meta.dirname, '..', '..');
+const SKILL = path.join(CORE, 'playbooks', 'ticket-tester');
+const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
+const phaseFiles = () => fs.readdirSync(path.join(SKILL, 'references', 'phases')).map((f) => read(SKILL, 'references', 'phases', f));
+
+test('every step from 0 to 31 is written once, in a phase file', T, () => {
+  const steps = phaseFiles().flatMap((t) => [...t.matchAll(/^(\d+)\. \*\*/gm)].map((m) => Number(m[1])));
+  assert.deepEqual([...steps].sort((a, b) => a - b), Array.from({ length: 32 }, (_, i) => i));
+});
+
+test('SKILL.md is an index: it names each step and holds none of their text', T, () => {
+  const skill = read(SKILL, 'SKILL.md');
+  assert.match(skill, /\|\s*Read on entry\s*\|/);
+  assert.equal([...skill.matchAll(/^\d+\. \*\*/gm)].length, 0);
+  assert.ok(skill.length < 14000, `${skill.length} characters`);
+});
+
+for (const brief of ['plan-brief.md', 'prove-brief.md', 'fix-brief.md']) {
+  test(`${brief} is a whole brief and leaves the ledger to the main thread`, T, () => {
+    const text = read(SKILL, 'assets', brief);
+    for (const part of [/\*\*Goal\.\*\*/, /\*\*Read\*\* \(at most 5 paths\)/, /\*\*Acceptance items\.\*\*/, /\*\*Never\.\*\*/, /\*\*Done when\*\*/, /\*\*Return\*\*.*at most 15 lines/]) assert.match(text, part);
+    assert.match(text, /Write `ledger\.jsonl` or `state\.yaml`/);
+    assert.match(text, /ask the owner/);
+  });
+}
+
+test('the plan, the proof and the fix run in subagents, and the rule allows it', T, () => {
+  const all = phaseFiles().join('\n');
+  for (const brief of ['assets/plan-brief.md', 'assets/prove-brief.md', 'assets/fix-brief.md']) assert.ok(all.includes(brief), brief);
+  const rule = read(CORE, 'rules', 'delivery.md').split(/\r?\n/).find((l) => l.startsWith('R-AGT-01:'));
+  assert.match(rule, /one subagent at a time/);
+});
+
+test('the proof asks for less machine time and proves the same rows', T, () => {
+  const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
+  assert.match(proofs, /base runs come last, once the subject's runs of steps 17 and 18 and the captures of step 20 are done/i, 'the subject stack is not gone while a later step needs it');
+  assert.match(proofs, /N of N/, 'the repeated proof of a written spec stays');
+  assert.match(proofs, /whole repository when the diff touches root configuration/, 'a scoped check cannot pass a root config change unseen');
+  const fix = read(SKILL, 'references', 'fix-to-green.md');
+  assert.match(fix, /in a new detached tree at the fix HEAD/, 'a tree stays at the anchor, so a regression never reads as pre-existing');
+  assert.match(fix, /A fix is green only when the whole ticket is re-proved/, 'the guard after a fix stays');
+});
+
+test('a re-test keeps the proof at the anchor and the baseline it compares against', T, () => {
+  assert.match(read(SKILL, 'references', 'fix-to-green.md'), /evidence\/fix\/round-<n>\/green\.md/);
+  assert.match(read(SKILL, 'assets', 'prove-brief.md'), /evidence\/fix\/round-<n>\//);
+});
+
+test('after a fix the verdict and G-GREEN read the checks at the fix HEAD, so a red check never reads as PASS', T, () => {
+  const fix = read(SKILL, 'references', 'fix-to-green.md');
+  assert.match(fix, /evidence\/fix\/round-<n>\/checks\.md/);
+  assert.match(fix, /G-GREEN · evidence · pass:[^\n]*build, lint and typecheck green or each failure in the baseline/);
+  assert.match(read(SKILL, 'references', 'phases', 'p5-verdict.md'), /evidence\/fix\/round-<n>\/checks\.md/);
+  assert.match(read(SKILL, 'assets', 'prove-brief.md'), /evidence\/fix\/round-<n>\/green\.md/);
+});
+
+test('a failure in the re-test keeps its class, so an introduced failure left open still reads FAIL', T, () => {
+  const fix = read(SKILL, 'references', 'fix-to-green.md');
+  assert.match(fix, /Every failure row[^\n]*carries a class[^\n]*copied from `evidence\/checks\.md`/);
+  assert.match(fix, /A baseline `flaky` row stays listed/);
+  assert.match(fix, /each failure of that run gets a row in `evidence\/checks\.md`/, 'a local-only failure has a class to copy');
+  assert.match(read(SKILL, 'references', 'checks-and-proofs.md'), /one row per failure of any check/, 'a lint or typecheck failure has a class to copy');
+  assert.match(read(SKILL, 'assets', 'prove-brief.md'), /one per failure of any check/);
+  const brief = read(SKILL, 'assets', 'prove-brief.md');
+  assert.match(brief, /with its class/);
+  assert.match(brief, /item 6 replaces item 1/);
+  assert.match(brief, /subagents\/\{name\}-lines\.txt/);
+  assert.match(brief, /subagents\/\{name\}-report\.md/);
+  assert.doesNotMatch(brief, /subagents\/prove-(lines|report|progress)/);
+});
+
+test('a fact after a fix cites the gate of the fix HEAD', T, () => {
+  for (const file of ['final-sheet.md', 'report.md']) assert.match(read(SKILL, 'assets', file), /after a fix,? E-G-GREEN/i, file);
+});
+
+test('the matrix G-AC reads holds the base runs', T, () => {
+  assert.match(read(SKILL, 'references', 'phases', 'p2-p4-prove.md'), /Then the base batch[^\n]*rewrite the matrix whole[^\n]*G-AC reads that matrix/);
+  assert.match(read(SKILL, 'assets', 'prove-brief.md'), /after the base batch/);
+});
+
+test('no ledger line is appended twice, and none is left behind', T, () => {
+  const contract = read(CORE, 'playbooks', '_shared', 'run-contract.md');
+  assert.match(contract, /<name>-lines\.appended-<k>\.txt/);
+  assert.match(contract, /A resumed run appends any `<name>-lines\.txt` left/);
+  assert.match(contract, /--batch @<run>\/subagents\//, 'a batch path resolves against the working directory');
+  assert.match(contract, /only on exit 0/, 'a refused batch keeps its file');
+  assert.match(contract, /subagents\/<name>-id\.txt/);
+  assert.match(contract, /E-<step>-dev-<n>/);
+  const fix = read(SKILL, 'assets', 'fix-brief.md');
+  assert.match(fix, /subagents\/fix-r<n>-lines\.txt/);
+  assert.match(fix, /subagents\/fix-r<n>-report-a\.md/);
+  assert.match(read(SKILL, 'assets', 'plan-brief.md'), /subagents\/plan-progress\.txt/);
+  for (const phase of ['p1-plan.md', 'p2-p4-prove.md']) assert.match(read(SKILL, 'references', 'phases', phase), /--batch @<run>\/subagents\//, phase);
+});
+
+test('a subagent hands its ledger lines over in a file, so its report stays short and the main thread invents none', T, () => {
+  for (const brief of ['plan-brief.md', 'prove-brief.md', 'fix-brief.md']) assert.match(read(SKILL, 'assets', brief), /subagents\/[\w{}<>-]+-lines\.txt/, brief);
+  const contract = read(CORE, 'playbooks', '_shared', 'run-contract.md');
+  assert.match(contract, /While a subagent runs/);
+  assert.match(contract, /A subagent that is gone/);
+});
+
+test('the run contract carries the cost rules every playbook inherits', T, () => {
+  const contract = read(CORE, 'playbooks', '_shared', 'run-contract.md');
+  const section = contract.slice(contract.indexOf('### 4b. Run records'), contract.indexOf('## 5. Gates'));
+  for (const part of [/Output read once/, /Documents read once/, /Noisy work leaves the main thread/, /A fresh session/]) assert.match(section, part);
+  assert.match(read(CORE, 'playbooks', '_shared', 'workspace.md'), /One stack per commit/);
+});
+
+test('the lessons of this audit stay written', T, () => {
+  const page = read(CORE, 'docs', 'standards', 'playbook-authoring', 'efficiency.md');
+  for (const id of ['EFF-21', 'EFF-22', 'EFF-23']) assert.match(page, new RegExp(`\\| ${id} \\|`));
+});

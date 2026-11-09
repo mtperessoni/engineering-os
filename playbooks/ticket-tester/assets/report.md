@@ -7,8 +7,8 @@
 
 ## Facts
 - Subject commits, the base, and the environment with the commit it served. ({confirmed}, E-{id})
-- Matrix counts: criteria and derived rows by status. ({confirmed}, E-G-AC)
-- Checks with each failure's classification, and what was `not run` with its reason. ({confirmed}, E-G-BUILD)
+- Matrix counts: criteria and derived rows by status. ({confirmed}, E-G-AC; after a fix, E-G-GREEN)
+- Checks with each failure's classification, and what was `not run` with its reason. ({confirmed}, E-G-BUILD; after a fix, E-G-GREEN)
 - Findings by severity, each with its row and reproduction (evidence/F<n>.md). ({confirmed | probable}, F{n})
 - Design rows with the owner's answers, parity covered over total. ({confirmed}, E-{id})
 - Traceability gaps. ({confirmed | probable}, E-P1.10)
@@ -16,7 +16,7 @@
 - {After a fix only} Fix to green: the fix sheet's answer, the fix branch and its commits, each fixed finding with its regression test (red at the anchor, green at the fix HEAD), the full suite at the fix HEAD against the baseline, the verdict before and after, the push answer. ({confirmed}, E-G-FIX, E-G-GREEN)
 
 ## DoD
-{The table of shared/dod.md §2: DOD-1 to DOD-7 of SKILL.md step 31, then H-1 to H-5.}
+{The table of shared/dod.md §2: DOD-1 to DOD-7 of `references/phases/finish.md`, then H-1 to H-5.}
 
 ## Claims, Defaults taken and deviations, Side effects, Not done, Time
 {As shared/dod.md §3 says.}
