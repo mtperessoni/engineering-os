@@ -24,11 +24,10 @@ Facts
 - Defaults taken and deviations:
   - Build is the package.json build script; no build binding. (confirmed, E-S0.3)
 - Outside the project: none. (confirmed, E-S0.4)
-- Render check: pass. (confirmed, E-P5.23-render)
 - Tracker: a ticket comment is drafted (item 1), rendered with the recommended 0.n answers. (confirmed, E-S0.3)
-- Left the machine: nothing. (confirmed, E-G-REPORT-outward)
+- Left the machine: nothing. (confirmed, E-G-REPORT-snap)
 - Not done: 2 specs not committed (Next 2). (confirmed, E-P3.17)
-- Time: estimate 70, stop at 105, spent 64. (confirmed, E-S0.7-estimate, E-P5.23-time)
+- Time: estimate 70, stop at 105, spent 64. (confirmed, E-S0.7-estimate, E-G-REPORT-snap)
 
 Findings
 - F1 High AC-3.2: POST /cart/items with quantity 11 returns 201 and stores 11. Steps: as SHOP_BUYER, empty cart, one call with quantity 11. Expected 422 with the limit message (ticket, rule 2), actual 201. (confirmed, F1)

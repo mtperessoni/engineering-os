@@ -5,16 +5,16 @@ Facts (shared/outward.md §3)
 - Diff: {repository: files changed, +/- lines} ({label}, {evidence ID}). review: {N}/5 at {sha12} ({EP-review and lenses | core passes only}). Open findings: {none | list with severity}.
 - Final verification at {sha12}, after the last review round{; commits since it, unreviewed under G4's rule: sha12 and what each changes}: regression test {N}/{N}; related checks {result}; e2e of touched flows {result | not run: no UI runner bound}; full suite vs baseline {result | not run: small fix (item 0.s)}; AC matrix {confirmed}/{total} confirmed, {k} probable: manual check pending (items 0.n) ({label}, E-S20).
 - Bases: {repository: pr_base (binding | default | corrected at go-ahead); base check {pass | mismatch: what}} ({label}, {evidence ID}).
-- Render check of every body: {pass} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
+- Side effects: {each caller or consumer outside the reproduced flow that the go-ahead listed (`work/diagnosis/options.md`), and how HEAD exercised it: test, e2e flow or read; or "not exercised: why"} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
 - Outside the project: {none | producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations since the go-ahead:
   - {each default, with the fact it rests on} ({label}, {evidence ID});
   - {each `deviation: true` line written since the G2 answer} ({label}, E-{step}-dev-{n});
   - {or: none, by the deviation check of contract §7} ({label}, {its evidence ID}).
-- Outward so far: {count of side_effect lines by action, or none} ({label}, E-G5-outward).
+- Outward so far: {count of side_effect lines by action, or none} ({label}, E-G5-snap).
 - Tracker: {ticket comment below | no tracker bound} ({label}, E-S3).
-- Time: {minutes since the G2 answer} of the go-ahead estimate {min} ({label}, {the budget check's evidence ID, contract §6}, E-G2 for the approved estimate).
+- Time: {minutes since the G2 answer} of the go-ahead estimate {min} ({label}, E-G5-snap, E-G2 for the approved estimate).
 - Not done, needs no answer: {item, estimate ({label}, {evidence ID})}; {next item, estimate ({label}, {evidence ID})} | none ({label}, {evidence ID}).
 
 Choices (answer by number; A yes, B yes with your edits, C no, which goes to Next; one item per repository and action; the recommended answer is marked)

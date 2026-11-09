@@ -18,6 +18,7 @@
 | EFF-23 | Before trimming documents, classify the calls: find what the tokens pay for | Proofs were 17 % to 26 % of a test run's tokens and playbook documents about 10 %; reading, evidence and sheets around them were the rest (plan 034, probable) | Audit method, below |
 | EFF-24 | A subagent gets a restricted type, and a ceiling past which a new one continues from a file | Of 427 measured subagents, the 19 % over 200k held 56 % of 1.72B tokens; first turn 10k and 15k on `eos-reviewer` and `eos-executor` in Core, and on a client repository about 25k on a read-only type against 62k on `general-purpose`; an editing subagent reads a median 57k over 11 calls before its first edit or test; replayed delegation without these saved nothing (−4 to +11 % tokens) | [Run contract §4b](../../../playbooks/_shared/run-contract.md); [R-AGT-02]; `tools/playbooks/bug-resolution-skill.test.mjs` |
 | EFF-25 | A subagent's cache lasts 5 minutes: it never waits longer than that between calls, and long waits belong to the main thread, whose cache lasts an hour | 24 of 30 subagent gaps over 5 minutes missed the cache (about 2 % of subagent cost) | Run contract §4b |
+| EFF-28 | Write the story once: the sheet or `report.md` holds it, and a message points to it instead of restating defaults, not done and claims | A bug run told the same facts in go-ahead, ship, report, final message, PR body and ticket comment (plan 036) | `tools/playbooks/lean-records.test.mjs` |
 | EFF-26 | Before tuning context, split the wall clock by what the run waits for | On three bug runs, tests took 36 to 78 % of the time and the model 16 to 33 %, yet a good spec run takes about 2 minutes: the time went to writing specs blind, hunting data, cold servers and a suite that found nothing. Compacting at 200k changed no wall time | `bug-resolution` P1, P5, P6; `tools/playbooks/bug-resolution-skill.test.mjs` |
 
 ## What it calls
@@ -30,6 +31,7 @@
 | EFF-09 | The full suite runs once at the HEAD that ships, detached, with no dev server or e2e beside it, and only its failures rerun at the base | A whole-suite baseline overlapped the e2e (23 min); a saturated machine failed a server (10 min); two baselines died with the session | [Workspace §3](../../../playbooks/_shared/workspace.md) |
 | EFF-10 | A late fix reruns what it can reach, and returns to review only when it touches auth, permissions or data writes, or is large. No rule may send a run from verification back to review and back again | The loop was found in feature-development before its first run: every failure would repeat review, proof and suite | Review of the skill |
 | EFF-11 | Review stops at the first round with no Critical or High, under a low limit; a cosmetic fix asks for no new round | A chain of cosmetic rounds delays the ship sheet | [R-REV-01] |
+| EFF-27 | Record only what the ledger and state lack: one `E-<gate>-snap` per sheet carries the time and the outward count; a deterministic check (labels, render) gates the printing and records nothing | About 20 of 70 evidence lines of one bug run were stamps, each with its own file; ledger calls and run documents were 16 % and 19 % of four runs (plan 036, probable) | `tools/playbooks/lean-records.test.mjs` |
 | EFF-12 | Count what one row costs before requiring proof per row | The old feature template's own example had 10 acceptance rows and 6 design rows for one ticket, each with its records; not measured | Review of the skill |
 
 ## How it treats the owner
@@ -49,6 +51,7 @@
 | EFF-18 | A rule every run needs lives in the shared contract, not in one playbook's text | The fixes of plan 020 reached only bug-resolution; the next playbook audited had none of them | Run contract §4b |
 | EFF-19 | Prefer the smallest record that does the job: a skill that needs none keeps none | A pr-feedback run took 54 min and 44.5M tokens with nothing posted | [Taxonomy](../../architecture/taxonomy.md) |
 | EFF-20 | Audit a skill against this page before its first use, and measure it with an eval | feature-development carried every cost above into its first version | The debt list below |
+| EFF-29 | An audit ends in a rule only after it checks this table and replays the effect on the transcripts; a new rule brings a measured gain of about 10 % or takes room from another | The first proposals of one audit were already EFF-22, EFF-24 and EFF-25, and their replay gave 2 % to 9 %; the run contract grew 20 % in one day while tokens per bug stayed above the 19.2M baseline (plan 036) | the contract's byte ceiling in `tools/playbooks/budget.test.mjs` |
 
 ## The debt
 
@@ -58,4 +61,4 @@ A skill split into phase files keeps its `## S0` and `## P<n>` headings and a nu
 
 ## Auditing a skill
 
-Measure from the transcripts of its real runs, not from a run's stored window: a run that never closed absorbs later sessions, and one whose state went stale loses its end. Keep to the session that ran the skill, between its start and its hand-back, and check the skill's version at that time. Then give every call one class (proof, reading, evidence read-back, sheets, records, edits): only that says what a cut would save.
+Measure from the transcripts of its real runs, not from a run's stored window: a run that never closed absorbs later sessions, and one whose state went stale loses its end. Keep to the session that ran the skill, between its start and its hand-back, and check the skill's version at that time. Then give every call one class (proof, reading, evidence read-back, sheets, records, edits): only that says what a cut would save. `changes/036-lean-run-records/measure.mjs` does it per session, cost included. Count cost, not tokens: re-reads are 95 % of the tokens but about 30 % of the cost, beside output (hidden thinking most of it) and cache writes. Before proposing a change, find its row above and replay it on the same transcripts (EFF-29).
