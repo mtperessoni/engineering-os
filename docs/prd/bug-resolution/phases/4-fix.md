@@ -16,7 +16,7 @@ Make the smallest change inside the approved files that turns the reproduction g
 ```flow
 start: G2 answered
 step: Cut the fix branch | from the fetched base, clean
-step: Start the baseline | full suite at the base, in the background
+step: Start the baseline | related checks at the base, before the first edit
 step: Promote the reproduction | to its approved tracked path
 check: Red at the base for the same reason? | | yes
   another reason -> owner: Reopen the go-ahead

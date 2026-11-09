@@ -28,7 +28,7 @@ Every run ends the same way, whether it shipped or stopped early: nothing left r
 | `X-REPEAT` | a check fails the same way twice, or a loop hits its limit | stop retrying; offer waive, defer, re-plan or stop |
 | `X-BUDGET` | the stop point is reached, or the context nears its limit | stop and report; for context, write the handoff and continue in a fresh session |
 | `X-ENV` | the environment is down | record the check `not run`, continue on the static path, offer the rerun later |
-| `X-BLOCKED` | progress needs an action outside the session's permissions | record what, from whom, since when; run independent steps |
+| `X-BLOCKED` | progress needs an action outside the session's permissions, a credential missing or rejected included | ask at once, saying what, from whom, since when; run independent steps |
 | `X-SAFETY` | the next action would touch a safety net, rewrite history or act outward without an answer | stop and ask with the exact command and its effect |
 
 | ID | Rule | Why | Implemented in |

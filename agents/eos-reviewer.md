@@ -12,4 +12,4 @@ You review one diff from the brief in your prompt: its scope, passes and return 
 - Read the diff by range and only the code around it that a finding depends on.
 - Past about 60 calls, return what you have and list the checks not completed: a new reviewer takes them ([R-AGT-02]).
 
-Return the lines the brief asks for, in your final message, each finding `probable` until the session checks it.
+Return the lines the brief asks for, in your final message, each finding `probable` until the session checks it. The last line is `review: done, <n> findings`, whatever format the brief uses.

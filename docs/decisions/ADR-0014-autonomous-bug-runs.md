@@ -2,7 +2,7 @@
 
 > Load this when you question why a bug run may pass its go-ahead without the owner's answer, or why its loops stop on lack of progress instead of a count.
 
-**Status:** accepted (2026-11-07) · **Date:** 2026-11-07 · **Scope:** bug-resolution only, as a pilot
+**Status:** accepted (2026-11-07); superseded in part (note below) · **Date:** 2026-11-07 · **Scope:** bug-resolution only, as a pilot
 
 **Context.** The owner wants to start a bug run and leave it running, stepping in only to clarify: a blocker, a problem, or a question only the owner can answer. Before this decision, bug-resolution stopped at every go-ahead (G2) even when the sheet held no real choice, and an instruction in the opening request answered nothing ([R-SCOPE-01](../../rules/core.md), RUN-GATE-05). Its loops stopped on counts: a broken reproduction test was fixed and rerun once, and the diagnosis stopped after three rounds. Exploring a screen with a browser tool to build the reproduction routinely takes more than two attempts, and a round that refutes two candidates is progress. Owner inputs (credentials, role, tenant, base branch) surfaced only at G2 as defaults, so a wrong default could only be caught there.
 
@@ -19,3 +19,5 @@
 - Raise the counts (5 rounds, 3 reruns): rejected; a count stops a run that is progressing and lets a stuck one spin.
 
 **Consequences.** On the main path of an autonomous run the owner answers the pre-flight question (only when an input is missing) and the ship sheet. A wrong default the owner would have caught at G2 is now caught by the pre-flight; the high-risk defaults (base, environment, identity, tenant, repository) are asked there or stop the auto-pass. Other playbooks keep the old behaviour until this pilot has evidence. A fixture eval for the mode is a later delivery.
+
+**Note (2026-11-09): superseded in part for the reproduction loop.** Progress alone proved too weak a stop: two audited runs took nine attempts, each with a changed failure, and reached red at 27 and 46 minutes. The loop now also has a ceiling of 5 attempts or 15 minutes per method ([reproduction.md §4](../../playbooks/bug-resolution/references/reproduction.md)). This is not the raised count rejected above, because reaching it does not end the run: it changes the approach, and a second method past its ceiling goes to G-REPRO, where the owner decides. The diagnosis rounds still stop on progress alone.

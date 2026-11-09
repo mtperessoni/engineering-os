@@ -14,6 +14,7 @@ Never imported. The always-loaded files are `core.md` and `delivery.md`, one lin
 |---|---|---|---|---|---|---|
 | R-SCOPE-01 | always | invariant | pack | advisory (the go-ahead sheet of each playbook enforces it for that playbook only) | global instructions, "Scope and slicing"; text changed by OD-10; absorbed R-SCOPE-02 on 2026-11-06; autonomous-mode clause on 2026-11-07 ([ADR-0014](../docs/decisions/ADR-0014-autonomous-bug-runs.md)) | CR01 |
 | R-SCOPE-03 | always | default | pack | advisory | memory feedback | - |
+| R-ASK-01 | always | default | pack | advisory | memory feedback | - |
 | R-EVID-01 | always | invariant | generic | advisory | P6; history | - |
 | R-OUT-01 | always | invariant | generic | partial: user-level `ask` rules for git push, the Bitbucket API and six Jira write tools; the `gh`, ClickUp, Confluence and Drive-share entries are proposed in `changes/002-playbooks-v0.3/settings-proposal.md` | global instructions, "Editing"; text changed by OD-12 | - |
 | R-GIT-01 | always | invariant | pack | advisory; `deny` rules proposed in `changes/002-playbooks-v0.3/settings-proposal.md` | global instructions, "Executing" | CR13 |
@@ -71,4 +72,4 @@ R-TEST-04: merged into R-OPS-02 on 2026-11-06 (output to a file, only failures a
 
 ## Counts
 
-15 core rules, 13 delivery rules, 4 rules loaded on their trigger, 2 merged IDs. 14 invariants (R-SCOPE-01, R-EVID-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-02, R-OPS-03, R-SAFE-01, R-SSOT-01, R-PROJ-01, R-ACCT-01, R-TEST-03, R-DEL-02, R-REV-01), 18 defaults. 6 generic (R-SSOT-01, R-PROJ-01, R-EVID-01, R-SAFE-01, R-OUT-01, R-LEARN-01), 26 pack. Three invariants have a partial non-prompt enforcement (R-OUT-01, R-OPS-03, R-ACCT-01); the other eleven are advisory, which OD-2 accepted.
+16 core rules, 13 delivery rules, 4 rules loaded on their trigger, 2 merged IDs. 14 invariants (R-SCOPE-01, R-EVID-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-02, R-OPS-03, R-SAFE-01, R-SSOT-01, R-PROJ-01, R-ACCT-01, R-TEST-03, R-DEL-02, R-REV-01), 19 defaults. 6 generic (R-SSOT-01, R-PROJ-01, R-EVID-01, R-SAFE-01, R-OUT-01, R-LEARN-01), 27 pack. Three invariants have a partial non-prompt enforcement (R-OUT-01, R-OPS-03, R-ACCT-01); the other eleven are advisory, which OD-2 accepted.

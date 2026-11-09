@@ -35,7 +35,7 @@ Read when: §1 before P2 (step 14); §2 to §4 before P3 (step 16); §5 at the v
 
 ## 4. Failures and findings (step 19)
 
-- **The test's failure** (selector, login, environment, timeout): fix the spec, rerun once with the change named; failing again, the row is `not run: X-REPEAT`. A timeout records its measured duration.
+- **The test's failure** (selector, a login form the spec cannot drive, environment, timeout): fix the spec, rerun once with the change named; failing again, the row is `not run: X-REPEAT`. A timeout records its measured duration. A credential the app rejects is `X-BLOCKED`, not this.
 - **The row's failure** (the assertion): a finding. It gets an `evidence` line `F<n>` (claim: the row and what failed; `status: confirmed` when a run of this run showed it), which the proof subagent gives in its report, and `evidence/F<n>.md`: row, severity, steps from a fresh session, expected against actual, evidence files, the commit, flags and identity variable used.
 
 | Severity | When |

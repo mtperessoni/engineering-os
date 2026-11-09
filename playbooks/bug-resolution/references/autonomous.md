@@ -8,4 +8,4 @@ On the owner's request in this session ("modo autônomo", "run it autonomously")
 - **Unchanged**: G-PRE, G-REPRO, G-HANDOFF, G5 and every exit wait for the owner; nothing outward runs without its own answer ([R-OUT-01]). An analysis-only request, or "valide comigo antes de implementar", turns the G2 pass off.
 - **Hand-backs** mid-run are one short numbered question with the recommended option (contract §7); the answer resumes the run at its `next:`. Progress lines (contract §6) keep coming at every human gate and phase end, so the owner can follow without being asked.
 
-The loops of steps 9 and 13 stop on lack of progress, not on a count, in both modes.
+In both modes, the loop of step 9 stops on lack of progress or at its ceiling (`references/reproduction.md` §4), and that of step 13 on lack of progress, not on a count.

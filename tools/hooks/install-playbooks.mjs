@@ -70,8 +70,11 @@ export function syncPlaybooks({ repo, skills, from }) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+/** True when the agent file's frontmatter carries `eos-version`, the mark of a file this tool installed. */
+const ourAgent = (text) => /^eos-version:/m.test(text.split(/\r?\n---/)[0]);
+
 /** The agent types of agents/ at HEAD, copied as they are into the agents folder (a file there without `eos-version` is
- *  not ours and stays). { skipped } or { installed: [names], foreign: [names] }. Same guards as syncPlaybooks. */
+ *  not ours and stays). { skipped } or { installed: [names], removed: [names], foreign: [names] }. Same guards as syncPlaybooks. */
 export function syncAgents({ repo, agents, from }) {
   if (!ok(repo, 'symbolic-ref', '--quiet', 'HEAD')) return { skipped: 'detached HEAD' };
   if (git(repo, 'symbolic-ref', '--short', 'HEAD') !== BRANCH) return { skipped: 'not main' };
@@ -83,12 +86,23 @@ export function syncAgents({ repo, agents, from }) {
     const text = execFileSync('git', ['show', `HEAD:${file}`], { cwd: repo, encoding: 'utf8', timeout: 15000, windowsHide: true });
     const have = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
     if (have === text) continue;
-    if (have !== null && !/^eos-version:/m.test(have)) { foreignNames.push(name); continue; }
+    if (have !== null && !ourAgent(have)) { foreignNames.push(name); continue; }
     fs.mkdirSync(agents, { recursive: true });
     fs.writeFileSync(target, text);
     installed.push(name);
   }
-  return { installed, foreign: foreignNames };
+  // A retired type goes too, but a repository with no types at all says nothing about what is installed.
+  const removed = [];
+  if (files.length && fs.existsSync(agents)) {
+    const kept = new Set(files.map((f) => path.basename(f)));
+    for (const f of fs.readdirSync(agents)) {
+      const target = path.join(agents, f);
+      if (!/^eos-[^/]+\.md$/.test(f) || kept.has(f) || !fs.statSync(target).isFile() || !ourAgent(fs.readFileSync(target, 'utf8'))) continue;
+      fs.rmSync(target);
+      removed.push(path.basename(f, '.md'));
+    }
+  }
+  return { installed, removed, foreign: foreignNames };
 }
 
 function main(argv) {
@@ -103,6 +117,7 @@ function main(argv) {
       const agents = path.join(path.dirname(skills), AGENTS);
       const types = syncAgents({ repo, agents, from: opt('--from') });
       for (const n of types.installed ?? []) console.log(`engineering-os: installed agent type ${n} into ${agents}`);
+      for (const n of types.removed ?? []) console.log(`engineering-os: removed retired agent type ${n} from ${agents}`);
       for (const n of types.foreign ?? []) console.log(`engineering-os: skipped agent type ${n}: ${path.join(agents, n)}.md was not installed by this tool`);
     } catch (e) { console.log(`engineering-os: agent type install failed, the commit stands: ${e.message.split('\n')[0]}`); }
   } catch (e) { console.log(`engineering-os: playbook install failed, the commit stands: ${e.message.split('\n')[0]}`); }

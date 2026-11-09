@@ -67,7 +67,7 @@ G-REPRO fires only when no reproduction can run; G-HANDOFF only when another tea
 
 **On the main path the owner answers two sheets**: the go-ahead (G2) and the ship sheet (G5), which also carries a manual check for any criterion no UI runner could prove. Steps 7 to 15 run without asking, because invoking the playbook is the request to investigate; the one exception is the pre-flight question (G-PRE), asked once and only when an input the owner alone can give is missing.
 
-**Autonomous mode** ([ADR-0014](../../decisions/ADR-0014-autonomous-bug-runs.md)): when the owner asks for it ("modo autônomo"), the go-ahead passes on that request whenever none of its stop conditions holds ([BUG-P3-12](phases/3-map-fixes.md)), and the owner answers only the pre-flight question and the ship sheet. Every blocker still hands back: no reproduction, another team's defect, a stuck loop, the budget. The reproduction and diagnosis loops stop on lack of progress, not on a count, in both modes.
+**Autonomous mode** ([ADR-0014](../../decisions/ADR-0014-autonomous-bug-runs.md)): when the owner asks for it ("modo autônomo"), the go-ahead passes on that request whenever none of its stop conditions holds ([BUG-P3-12](phases/3-map-fixes.md)), and the owner answers only the pre-flight question and the ship sheet. Every blocker still hands back: no reproduction, another team's defect, a stuck loop, the budget. In both modes, the reproduction loop stops on lack of progress or at its ceiling (BUG-P1-18), and the diagnosis loop on lack of progress, not on a count.
 
 ## Dependencies
 
