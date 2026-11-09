@@ -47,6 +47,7 @@ Playbooks are multi-phase agent skills for the real kinds of engineering work. E
 | [`/pr-feedback`](playbooks/pr-feedback/SKILL.md) | A light skill: decides per review comment on the owner's own PR whether it makes sense, fixes or answers it with evidence, then pushes, replies and resolves. |
 | [`/doc-audit`](playbooks/doc-audit/SKILL.md) | Audits documentation, rules and skill bundles with a mechanical checker plus judgment checks, and fixes only what the owner approves. |
 | [`/ticket-tester`](playbooks/ticket-tester/SKILL.md) | Tests an implemented ticket read-only: builds it, runs every check, proves each acceptance criterion by e2e or API calls, compares the screens with the design, and ends with a verdict the owner can post on the ticket. |
+| [`/alert-resolution`](playbooks/alert-resolution/SKILL.md) | The entry point for cockpit alerts and what sessions leave behind: scans them, solves what has proof (stops orphans, records dead processes, removes worktrees on a yes), investigates what no process covers, and hands one short list. |
 | [`/housekeeping`](playbooks/housekeeping/SKILL.md) | Maps old session transcripts and leftovers, proves each safe to delete (old, digested, not live, cited by nothing), and deletes only what the owner approves; the Vault's record of work is never a candidate. |
 
 Shared contracts (run state, outward actions, host adapters for GitHub and Bitbucket, definition of done) live in [playbooks/_shared/](playbooks/_shared/).
