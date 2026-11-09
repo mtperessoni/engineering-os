@@ -12,6 +12,9 @@
 //                                                                starts a detached catch-up)
 //   node log.mjs note --result ok|partial|fail|abandoned [--subject S] [--project P] [--cwd D] [--title ..] [--did ..]
 //                     [--left ..] [--wrong ..] [--lesson ..]
+//   node log.mjs brief <subject> [--project P] [--cwd D]         the subject's history in at most 20 lines, for a new
+//                                                                session; nothing when the Vault has none; writes nothing
+//                     [--section happened|problems|decisions|criteria|runs|sessions] [--full]   one part in full, or all
 // Output: <Vault>/projects/<project>/tickets/<subject>/logs/<YYYY-MM-DD>-<session8>.yaml and logs/notes.yaml, beside
 // the subject's runs/ (plans 009, 011). The Vault's .gitignore denies projects/*/tickets/, even for a cleared project, so
 // the logs stay machine-local. Cursor and error log: <Vault>/local/run-log-*.
@@ -74,7 +77,7 @@ export function redactText(s) {
   t = t.replace(SECRET_RUN, secretRun);
   return redact(t);
 }
-const short = (s, max) => { const t = redactText(String(s ?? '').replace(/\s+/g, ' ').trim()); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
+export const short = (s, max) => { const t = redactText(String(s ?? '').replace(/\s+/g, ' ').trim()); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
 
 // --- YAML out (write-only: the readers are people, the model and grep) ------------------------------------------------
 
@@ -485,10 +488,10 @@ export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
 
 const git = (cwd, ...args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { return ''; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
-const safe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '').slice(0, 80) || '_'; // never `..`
+export const safe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '').slice(0, 80) || '_'; // never `..`
 // Every subject's records sit in one folder inside its project, <Vault>/projects/<project>/tickets/<subject>/
 // (plans 009 and 011): runs/ and logs/.
-const ticketsDir = (vault, project) => path.join(vault, 'projects', safe(project), 'tickets');
+export const ticketsDir = (vault, project) => path.join(vault, 'projects', safe(project), 'tickets');
 const logsDir = (vault, project, subject) => path.join(ticketsDir(vault, project), safe(subject), 'logs');
 const rmdirIfEmpty = (d) => { try { if (fs.readdirSync(d).length === 0) fs.rmdirSync(d); } catch { /* gone or not empty */ } };
 
@@ -703,6 +706,24 @@ function main(argv) {
       for (const e of r.errors.slice(0, 10)) console.log(`  error: ${e}`);
       return r.errors.length ? 1 : 0;
     }
+    const subject = cmd === 'brief' ? rest.find((x, i) => !x.startsWith('--') && !['--project', '--cwd', '--section'].includes(rest[i - 1])) : null;
+    if (subject) {
+      // The active project only (R-PROJ-01): the folder decides, never the subject's prefix; `--project` is an explicit ask.
+      // Loaded here so that only this command pulls in the cockpit's stage rules, never the session hook.
+      import('./story.mjs').then(({ SECTIONS, subjectBrief, subjectFull, subjectSection }) => {
+        const section = opt('--section');
+        if (rest.includes('--section') && !SECTIONS.includes(section)) {
+          console.error(`run-log: --section takes one of ${SECTIONS.join(', ')}`);
+          process.exitCode = 2;
+          return;
+        }
+        const project = opt('--project') ?? projectOf(vault, path.resolve(opt('--cwd') ?? process.cwd()));
+        if (project.startsWith('_')) return;
+        const lines = rest.includes('--full') ? subjectFull(vault, project, subject) : section ? subjectSection(vault, project, subject, section) : subjectBrief(vault, project, subject);
+        if (lines.length) console.log(lines.join('\n'));
+      }).catch((e) => { console.error(`run-log: ${e.message}`); process.exitCode = 1; });
+      return 0;
+    }
     if (cmd === 'note') {
       const now = new Date();
       const cwd = path.resolve(opt('--cwd', process.cwd()));
@@ -712,7 +733,7 @@ function main(argv) {
       return 0;
     }
   } catch (e) { console.error(`run-log: ${e.message}`); return 1; }
-  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--lesson ..]');
+  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--lesson ..]');
   return 2;
 }
 

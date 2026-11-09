@@ -24,7 +24,7 @@ Never imported. The always-loaded files are `core.md` and `delivery.md`, one lin
 | R-TEST-01 | always | default | pack | advisory | global instructions, "Tests" | CR14 |
 | R-SSOT-01 | always | invariant | generic | advisory | P2 | - |
 | R-PROJ-01 | always | invariant | generic | advisory: no path-scoped Read or Edit permission rule was found in the user settings on 2026-11-06 (project settings not checked); the resolver's exit 1 or 2 stops a playbook at S0 | P5 | - |
-| R-LEARN-01 | step: delivery or playbook run end | default | generic | advisory (G-LEARN in playbooks) | knowledge-lifecycle §2; absorbed the bootstrap "Learning gate" paragraph on 2026-11-06; the run note (`tools/run-log`, plan 007) added 2026-11-07, beside the session digest the SessionEnd hook writes | - |
+| R-LEARN-01 | step: delivery or playbook run end; a session's hand-back after a commit, PR or post on a subject | default | generic | advisory (G-LEARN in playbooks) | knowledge-lifecycle §2; absorbed the bootstrap "Learning gate" paragraph on 2026-11-06; the run note (`tools/run-log`, plan 007) added 2026-11-07, beside the session digest the SessionEnd hook writes; extended to any session that changes a subject by plan 035, 2026-11-09 | - |
 | R-PROG-01 | always | default | pack | advisory | history: "what is left?" pings | CR10 (partly) |
 
 ## delivery.md
