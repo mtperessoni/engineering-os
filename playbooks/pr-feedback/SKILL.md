@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs shell, git and the PR host access that shared/host-<pr_host>.md names."
 metadata:
   eos-kind: "skill"
-  eos-version: "0.5.0"
+  eos-version: "0.5.1"
   eos-maturity: "draft"
   eos-origin: "v0.5: rewritten as a skill after the audit of a two-PR run on 2026-11-08 (54 min, 44.5M tokens, nothing posted)."
   eos-owner: "owner"
@@ -65,16 +65,16 @@ Verify in proportion:
 | Logic | Red test, then related tests, lint and typecheck |
 | Logic that may affect a real flow | The above, plus e2e when its conditions hold |
 
-- **E2e is the exception.** Run it only when all three hold, and state why: the fix changes the behaviour of a real user flow; a unit test cannot cover the risk (FE and BFF together, cache, permissions, routing); and a spec for that flow exists. One pass, repeated only to check a failure for flakiness. One attempt to bring the environment up: if it fails, report "not verified" and move on. A skipped test is not verified.
-- **Suite only when a change breaks a test.** No preventive suite and no preventive baseline. When a related test turns red because of the change, fix it and run the affected project's suite. Run `full_suite` only if the break reaches other projects.
+- **E2e is the exception.** Run it only when all three hold, saying why: the fix changes the behaviour of a real user flow; a unit test cannot cover the risk (FE and BFF together, cache, permissions, routing); and a spec for that flow exists. One pass, repeated only to check a failure for flakiness. One attempt to bring the environment up: failing, report "not verified" and move on. A skipped test is not verified.
+- **Suite only when a change breaks a test.** No preventive suite or baseline. When a related test turns red because of the change, fix it and run the affected project's suite. Run `full_suite` only if the break reaches other projects.
 - **A failure that may predate the change:** run that test once at the PR head in a temporary detached worktree, then remove it. Not yours: report it, never fix or skip it. The same failure twice: stop and report it as a gap ([R-TEST-03]).
-- **Review** ([R-REV-01]): reread your own diff once. Add one read-only subagent over the diff only when the fixes touch auth, permissions or data writes, or exceed 150 changed lines outside tests. Fix Critical and High; list the rest.
+- **Review** ([R-REV-01]): reread your own diff once. Add one `eos-reviewer` (or `general-purpose`) subagent over the diff only when the fixes touch auth, permissions or data writes, or exceed 150 changed lines outside tests. Fix Critical and High; list the rest.
 
 ## 4. Ship
 
 Skip this section under `--draft`. Print the closing table in the same response as the first outward call, so the owner sees it at the permission prompt. A denied call stops that PR's outward steps. Per PR:
 
-1. Re-read the PR state, the remote head and the comments. Remote head moved, or PR no longer open: stop and report. A new comment that needs a fix waits for the next round.
+1. Re-read the PR state, the remote head and the comments. Remote head moved or PR no longer open: stop and report. A new comment that needs a fix waits for the next round.
 2. Push with no force: `git -C <worktree> push origin HEAD:refs/heads/<source>`. Confirm the SHA with `git ls-remote`.
 3. Put every reply in one `replies.json`, in English ([R-LANG-01]). In one shell call per PR, build each body with `JSON.stringify` into a file, then post it, and resolve that thread after its reply. Write the host URL literally in each `curl`, so the owner's permission rule still asks, once, for the whole batch. GitHub goes through `gh` as its host file says. "Fixed in <SHA>" only for a SHA on the remote. Leave `out of scope` and `owner question` threads unresolved.
 4. Read back each thread's state and report any mismatch. A non-2xx response stops the batch: no blind retry.

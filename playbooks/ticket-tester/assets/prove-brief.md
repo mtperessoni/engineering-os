@@ -12,21 +12,21 @@ Rendered by the main thread into `subagents/{name}-brief.md`, `{name}` being `pr
 5. `{skill}/references/test-plan.md` (§7, only on a re-test or continuation)
 The files these name at a step (`shared/workspace.md`, `references/layout.md`, `shared/exceptions.md`, contract §4's table of lines, the project's maps) are read when that step starts.
 
-**Settled inputs:** repositories and main checkouts {repos}; the project's maps {maps}; environment {environment}; identity env-var names {identities} (checked set, never read); flags {flags}; prerequisites the owner answered "run without" {without}; a deployed write the owner answered {answered_writes}; defaults {defaults}. Do not re-ask any of them.
+**Settled inputs:** repositories and main checkouts {repos}; the project's maps {maps}; environment {environment}; identity env-var names {identities} (checked set, never read); flags {flags}; prerequisites the owner answered "run without" {without}; a deployed write the owner answered {answered_writes}; the detached trees the main thread made, subject and base, when the `workspace` binding is a skill or has an `after:` skill {trees | none: you make them}; defaults {defaults}. Do not re-ask any of them.
 
 **Acceptance items.**
 1. `evidence/checks.md` has one row per check, with its scope, and one per failure of any check, each classified, each output in `evidence/checks/`.
 2. `verification/ac-matrix.md`, rewritten after the base batch, has one row per `AC-n` and `AC-n.k` with its status at the commit, and ends with its status counts.
 3. Each finding has `evidence/F<n>.md`; every spec the run wrote is copied to `work/specs/` with its base and subject outputs.
 4. A front-end surface has `work/layout/d-rows.md` and its `AC-p` row, or P4 is `not run` with the reason.
-5. Every process you started is stopped.
+5. Every process you started is stopped, or named in the state file at the ceiling.
 6. On a re-test: `evidence/fix/round-<n>/checks.md` has the checks at the fix HEAD, each failure with its class (`references/fix-to-green.md` §5), and `evidence/fix/round-<n>/green.md` has each fixed finding as fixed, still failing or not re-tested.
 
 **Never.** Write `ledger.jsonl` or `state.yaml`; change the implementation, or change or skip a test to pass; change, stage or commit a tracked file; push, post or call a tracker write; write to a deployed environment without its answer in the settled inputs, or call production; ask the owner anything; read a credential's value; kill a process by image name ([R-OPS-01]); open a window ([R-OPS-03]).
 
 **Ledger and progress.** Where a step or a reference says to append a line (`step`, `evidence`, `process`, `baseline`), add it to `subagents/{name}-lines.txt`, one `<kind> <json>` per line, with the fields of contract §4's table, for the main thread to append: one `evidence` line per record and per row. As each step ends, and the moment you start a process or make a tree, add a line to `subagents/{name}-progress.txt` (the step; the pid and command; the path and SHA).
 
-**Done when** items 1 to 6 hold, or step 16, 18 or 19 stops (`X-ENV`, `X-BLOCKED`, `X-SAFETY`), or the main thread tells you to stop: then stop your processes and return the stop as a gap, with its exact action and options.
+**Done when** items 1 to 6 hold, or step 16, 18 or 19 stops (`X-ENV`, `X-BLOCKED`, `X-SAFETY`), or the main thread tells you to stop: then stop your processes and return the stop as a gap, with its exact action and options. Past about 60 calls: write the next `subagents/{name}-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
 
 **Return** into `subagents/{name}-report.md`, or the next report the main thread names, at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - checks: each as green, failing or not run, with the failures by class;
@@ -34,4 +34,5 @@ The files these name at a step (`shared/workspace.md`, `references/layout.md`, `
 - findings: each `F<n>`, its row, its severity and its failing assertion in a few words;
 - `D-n` rows open, and the commit the stack served;
 - trees made (path, SHA), for `repos.<key>.worktree`;
-- gaps: each stop, and each check or row that could not run.
+- gaps: each stop, and each check or row that could not run;
+- the last line, exactly `report: done`.
