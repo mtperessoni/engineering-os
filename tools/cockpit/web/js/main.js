@@ -51,6 +51,13 @@ let focusShown = null; // the focus mode's item last on screen
 const menuOpen = () => Boolean(document.querySelector('#main wa-dropdown[open]'));
 let menuClosing = false; // from its wa-hide to its wa-after-hide: a redraw then gives the keyboard back to its trigger
 
+// An answer read behind the page landed: draw it, or leave it for later while the owner types or reads a file.
+S.redraw = () => {
+  const ae = document.activeElement;
+  if ((ae && $('#main').contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) || !$('#drawer').hidden) { S.pending = true; return; }
+  render();
+};
+
 async function render() {
   if (!S.snap) return;
   if (menuOpen()) { S.pending = true; return; }
@@ -206,7 +213,8 @@ const ACTIONS = {
   range: (t) => { S.range = Number(t.dataset.range); return true; },
   show: (t) => { if (S.show.has(t.dataset.show)) S.show.delete(t.dataset.show); else S.show.add(t.dataset.show); return true; },
   group: (t) => { S.group = t.dataset.group; store.set('cockpit.group', S.group); return true; },
-  ticketOrder: (t) => { S.ticketOrder = t.dataset.ticketOrder; store.set('cockpit.ticketOrder', S.ticketOrder); return true; },
+  pipeResult: (t) => { S.pipeResult = t.dataset.pipeResult; S.page.pipelines = 0; return true; },
+  pipeProject: (t) => { S.pipeProject = t.dataset.pipeProject; S.pipeResult = 'all'; S.page.pipelines = 0; return true; },
   toggle: (t) => { S[t.dataset.toggle] = !S[t.dataset.toggle]; return true; },
   copy: (t) => { navigator.clipboard?.writeText(t.dataset.copy).then(() => { t.textContent = 'Copied'; }, () => { t.textContent = t.dataset.copy; }); },
   file: (t, e) => { e.preventDefault(); openFile(t.dataset.runid, t.dataset.file); },

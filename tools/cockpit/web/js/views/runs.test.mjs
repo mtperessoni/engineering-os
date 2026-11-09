@@ -1,5 +1,5 @@
-// Runs as a timeline (plan 026 slice 5, for plan 025 slice 3 and plan 024 slices 2 to 4): stacked on the ticket, and
-// #/runs across projects. Offline, over the fixture.
+// Runs as a timeline (plan 026 slice 5, for plan 025 slice 3 and plan 024 slices 2 to 4): stacked on the ticket, and as
+// pipelines across projects (#/pipelines). Offline, over the fixture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from '../../../test/fixture.mjs';
@@ -125,30 +125,72 @@ test('the address of a run opens that run', T, async () => {
   assert.deepEqual(open(html).find(([n]) => n === 'r1'), ['r1', 'true']);
 });
 
-test('#/runs lists every run by what it needs, links each to its ticket, and filters by playbook', T, async () => {
-  const waits = { ...THREE[0], status: 'waiting-human', waiting: { gate: 'G5', since: '2026-11-01T10:30:00Z' } };
+test('#/pipelines lists every run newest first with its result, and filters by playbook and by result', T, async () => {
+  const waits = { ...THREE[0], started: '2026-11-08T10:00:00Z', status: 'waiting-human', waiting: { gate: 'G5', since: '2026-11-08T10:30:00Z' } };
   const other = mk(4, { subject: 'ABC-99', playbook: 'ticket-tester', id: `${base.project}/ABC-99/ticket-tester-r4`, folder: 'ticket-tester-r4' });
   load([waits, THREE[1], THREE[2], other]);
-  const html = String(await route('#/runs'));
-  for (const r of S.snap.runs) assert.ok(html.includes(`#/r/${encodeURIComponent(r.id)}`), `lists ${r.id}`);
-  const headings = [...html.matchAll(/<h2>([^<]+)/g)].map((m) => m[1]);
-  assert.deepEqual(headings.slice(0, 3), ['Waiting for you', 'Running', 'Finished']);
-  assert.ok(html.indexOf(encodeURIComponent(waits.id)) < html.indexOf(encodeURIComponent(THREE[1].id)), 'what waits first');
-  assert.match(html, /href="#\/runs\/ticket-tester"/, 'a filter is a plain link');
-  const only = String(await route('#/runs/ticket-tester'));
-  assert.ok(only.includes(encodeURIComponent(other.id)));
-  assert.ok(!only.includes(encodeURIComponent(THREE[1].id)));
-  assert.match(only, /href="#\/runs\/ticket-tester"[^>]*aria-current="true"/);
+  Object.assign(S, { pipeResult: 'all', pipeProject: 'all' });
+  const html = String(await route('#/pipelines'));
+  for (const r of S.snap.runs) assert.ok(html.includes(`data-show="pipe-${r.id}"`), `lists ${r.id}`);
+  assert.ok(html.indexOf(`data-show="pipe-${waits.id}"`) < html.indexOf(`data-show="pipe-${THREE[1].id}"`), 'newest first');
+  assert.match(html, /Waiting for you/);
+  assert.match(html, /href="#\/pipelines\/ticket-tester"/, 'a filter by playbook is a plain link');
+  const only = String(await route('#/pipelines/ticket-tester'));
+  assert.ok(only.includes(`data-show="pipe-${other.id}"`));
+  assert.ok(!only.includes(`data-show="pipe-${THREE[1].id}"`));
+  assert.match(only, /href="#\/pipelines\/ticket-tester"[^>]*aria-current="true"/);
+  S.pipeResult = 'waiting';
+  const waiting = String(await route('#/pipelines'));
+  assert.ok(waiting.includes(`data-show="pipe-${waits.id}"`));
+  assert.ok(!waiting.includes(`data-show="pipe-${THREE[1].id}"`));
+  S.pipeResult = 'all';
 });
 
-test('#/runs says so when there are none, and the rail shows what waits', T, async () => {
+test('a pipeline opens in place on which session ran it, its phases and what it recorded', T, async () => {
+  const failed = THREE[0]; // done, verdict FAIL
+  load([failed], [`pipe-${failed.id}`]);
+  const ran = (id, link) => ({ id, project: base.project, subject: base.subject, title: id, runs: [{ run: failed.id, link }] });
+  S.snap = { ...S.snap, sessions: [...S.snap.sessions, ran('s-sure', 'confirmed'), ran('s-guess', 'probable')] };
+  Object.assign(S, { pipeResult: 'all', pipeProject: 'all' });
+  const html = String(await route('#/pipelines'));
+  assert.match(html, /aria-expanded="true"/);
+  assert.match(html, /Failed/);
+  assert.match(html, /href="#\/s\/s-sure"/);
+  assert.match(html, /class="pipe-ses prob"[^>]*title="Probably/, 'a guessed session says probably');
+  assert.match(html, /class="pipe-phases"/);
+  assert.doesNotMatch(html.split('class="pipe-phases"')[1].split('</ol>')[0], /\d\.\d/, 'a phase\'s time in whole minutes');
+  assert.match(html, /Open the ticket/);
+  const row = html.split('<li class="pipe-i ').find((x) => x.includes('class="pipe-body"')).split('class="pipe-body"')[0];
+  assert.equal((row.match(/<(a|button)\b/g) ?? []).length, 1, 'no second tab stop nested in its line');
+});
+
+test('a square of a run on another page goes to that page: every square lands somewhere', T, async () => {
+  const many = Array.from({ length: 17 }, (_, i) => mk(i + 10, { id: `${base.project}/${base.subject}/bug-resolution-r${i + 10}`, started: `2026-11-${String(i + 1).padStart(2, '0')}T10:00:00Z` }));
+  load(many);
+  S.snap = { ...S.snap, runs: many };
+  Object.assign(S, { pipeResult: 'all', pipeProject: 'all' });
+  const strip = String(await route('#/pipelines')).split('class="pipe-strip"')[1].split('</ol>')[0];
+  assert.equal((strip.match(/data-jump="pipe-/g) ?? []).length, 15, 'on this page: a jump');
+  assert.equal((strip.match(/data-page="pipelines\|1"/g) ?? []).length, 2, 'on the next: its page');
+});
+
+test('a blocked run is not counted as waiting for you', T, () => {
+  const blocked = { ...THREE[0], status: 'blocked', waiting: { gate: 'G2', since: '2026-11-01T10:30:00Z' } };
+  load([blocked]);
+  S.snap = { ...S.snap, runs: [blocked] };
+  assert.doesNotMatch(String(rail('#/pipelines').nav), /title="runs waiting for you"/);
+});
+
+test('#/pipelines and #/runs say so when there are none, and the rail shows what waits on Pipelines', T, async () => {
   const waits = { ...THREE[0], status: 'waiting-human', waiting: { gate: 'G5', since: '2026-11-01T10:30:00Z' } };
   load([waits]);
   S.snap = { ...S.snap, runs: [waits] };
-  const nav = String(rail('#/runs').nav);
-  assert.match(nav, /class="nav-item active" href="#\/runs"/);
-  assert.match(nav, /href="#\/runs"[\s\S]*?class="badge"[^>]*>1</);
+  const nav = String(rail('#/pipelines').nav);
+  assert.match(nav, /class="nav-item active" href="#\/pipelines"/);
+  assert.match(nav, /href="#\/pipelines"[\s\S]*?class="badge"[^>]*>1</);
+  assert.doesNotMatch(nav, /href="#\/runs"[^]*?class="badge"[^>]*>1<[^]*?Alerts/, 'one place for it');
   S.snap = { ...S.snap, runs: [] };
+  assert.match(String(await route('#/pipelines')), /No playbook has run/);
   assert.match(String(await route('#/runs')), /No playbook has run/);
 });
 
@@ -188,7 +230,7 @@ test('review 3: a gate passed on the way or a failed check is no verdict, and an
   assert.equal(verdictOf({ status: 'done', progress: 'ABC · verdict FAIL · re-test opened as r3' }).word, 'Fail');
 });
 
-test('review 3: a guessed link says probably, and no run line nests a second tab stop', T, async () => {
+test('review 3: a guessed link says probably', T, async () => {
   load([THREE[1]]);
   const row = S.snap.subjects.find((x) => x.subject === base.subject && x.project === base.project);
   const sure = { id: 's-sure', subject: base.subject, title: 'Sure one', runs: [{ run: THREE[1].id, link: 'confirmed' }] };
@@ -197,10 +239,6 @@ test('review 3: a guessed link says probably, and no run line nests a second tab
   assert.match(body, /Ran by Sure one/);
   assert.match(body, /Probably ran by Guessed one/);
   assert.doesNotMatch(body, /Other work/);
-  load([{ ...THREE[2], timeline: full.timeline }]);
-  const line = /<a class="rline"[\s\S]*?<\/a>/.exec(String(await route('#/runs')))[0];
-  assert.doesNotMatch(line, /tabindex/);
-  assert.match(line, /class="steps" role="img" aria-label="[^"]*phase \d+ of \d+/);
 });
 
 test('review 3: a run not started sorts last, and one of unknown status is not called finished', T, async () => {
@@ -208,8 +246,8 @@ test('review 3: a run not started sorts last, and one of unknown status is not c
   load([THREE[0], none, mk(3, { progress: null })]);
   assert.deepEqual(open(await ticket()).map(([n]) => n), ['r3', 'r1', 'r2']);
   load([mk(1, { status: 'unknown', progress: null })]);
-  const html = String(await route('#/runs'));
-  assert.deepEqual([...html.matchAll(/<h2>([^<]+)/g)].map((m) => m[1]).slice(0, 1), ['Running']);
+  Object.assign(S, { pipeResult: 'all', pipeProject: 'all' });
+  assert.doesNotMatch(String(await route('#/pipelines')), /Success/);
 });
 
 test('review 3: what is on screen has no "Show" button, and Other work says it names the latest five', T, async () => {

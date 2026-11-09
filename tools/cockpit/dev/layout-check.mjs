@@ -112,7 +112,7 @@ export function routesOf(s) {
   const live = s.sessions?.find((x) => x.live) ?? s.sessions?.[0];
   const project = s.projects?.find((p) => p.subjects)?.id;
   const ticket = s.subjects?.find((x) => x.project === run?.project && x.subject === run?.subject) ?? s.subjects?.[0];
-  return ['#/', '#/new', '#/focus', '#/compact', '#/work', '#/alerts', '#/insights', '#/insights/tokens', '#/crons', '#/runs',
+  return ['#/', '#/new', '#/focus', '#/compact', '#/work', '#/alerts', '#/insights', '#/insights/tokens', '#/crons', '#/pipelines', '#/runs',
     ...(project ? [`#/p/${project}`] : []), ...(ticket ? [`#/t/${ticket.project}/${ticket.subject}`] : []), ...(run ? [`#/r/${run.id}`] : []), ...(live ? [`#/s/${live.id}`] : [])];
 }
 

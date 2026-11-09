@@ -21,6 +21,7 @@ import { eosUsageOf, catalogOf, usageOfScan } from './eos-usage.mjs';
 import { compareGroups, taskCost } from './task-cost.mjs';
 import { linkedSessions, playbookUsageOf, playbookWeights } from './playbooks.mjs';
 import { hoursOf, recentSessions } from './hours.mjs';
+import { consumersOf, consumerSessions, skillCatalog, ticketFlowOf } from './consumers.mjs';
 import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
@@ -160,6 +161,21 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
   const playbooksBody = kept(async () => JSON.stringify(playbookUsageOf(snap, { scanOf: await scansOf(linkedSessions(snap.runs)), weights: playbookWeights(core), now: model.now ?? Date.now() })));
   // New tokens hour by hour (plan 033), kept the same way: the sessions that moved since yesterday started.
   const hoursBody = kept(async () => { const now = model.now ?? Date.now(); return JSON.stringify(hoursOf(snap, { scanOf: await scansOf(recentSessions(snap, now).map((s) => s.id)), now })); });
+  // What ran and what consumes (consumers.mjs), kept the same way: per range and project, and per ticket.
+  const keptBy = (read) => { const map = new Map(); return (key) => { if (!map.has(key)) map.set(key, kept(() => read(key))); return map.get(key)(); }; };
+  const namesOnDisk = () => skillCatalog({ core, cwds: snap.sessions.map((s) => s.cwd) });
+  const consumersBody = keptBy(async (key) => {
+    const { days, project } = JSON.parse(key);
+    const now = model.now ?? Date.now();
+    return JSON.stringify(consumersOf(snap, { scanOf: await scansOf(consumerSessions(snap, { days, project, now }).map((s) => s.id)), catalog: namesOnDisk(), days, project, now }));
+  });
+  const ticketFlowBody = keptBy(async (key) => {
+    const { project, subject } = JSON.parse(key);
+    const cost = costOf(project, subject);
+    const rows = cost.members.map((m) => snap.subjects.find((x) => x.project === cost.project && x.subject === m)).filter(Boolean);
+    const ids = new Set([...cost.sessions.map((x) => x.id), ...rows.flatMap((r) => r.linked_sessions ?? [])]);
+    return JSON.stringify(ticketFlowOf({ sessions: snap.sessions.filter((s) => ids.has(s.id) && !s.eval), runs: rows.flatMap((r) => r.runs).map((id) => snap.runs.find((r) => r.id === id)).filter(Boolean), allRuns: snap.runs, scanOf: await scansOf([...ids]), catalog: namesOnDisk(), now: model.now ?? Date.now() }));
+  });
   const clients = new Set();
   const publish = () => {
     const body = JSON.stringify({ ...rest, error });
@@ -266,6 +282,26 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       if (!snap) rebuild();
       if (!snap) return json(res, { error }, 503);
       hoursBody().then((body) => send(res, 200, 'application/json; charset=utf-8', body), (e) => json(res, { error: e.message }, 500));
+      return undefined;
+    }
+    if (url.pathname === '/api/consumers') {
+      // What consumes most, by skill or playbook and by subagent type, over a range (1 to 90 days, default 7) and a project.
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
+      const n = Number.parseInt(url.searchParams.get('days') ?? '', 10);
+      const days = Number.isFinite(n) && n > 0 ? Math.min(n, 90) : 7;
+      const project = url.searchParams.get('project') || null;
+      if (project && !snap.projects.some((p) => p.id === project) && !snap.sessions.some((s) => s.project === project)) return json(res, { error: 'no such project' }, 404);
+      consumersBody(JSON.stringify({ days, project })).then((body) => send(res, 200, 'application/json; charset=utf-8', body), (e) => json(res, { error: e.message }, 500));
+      return undefined;
+    }
+    if (url.pathname === '/api/ticket-flow') {
+      // One ticket in time: a lane per session, its aliases' and the sessions its runs name included, and what ran.
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
+      const project = url.searchParams.get('project'), subject = url.searchParams.get('subject');
+      if (!costOf(project, subject)) return json(res, { error: 'no such task' }, 404);
+      ticketFlowBody(JSON.stringify({ project, subject })).then((body) => send(res, 200, 'application/json; charset=utf-8', body), (e) => json(res, { error: e.message }, 500));
       return undefined;
     }
     if (url.pathname === '/api/audit') {

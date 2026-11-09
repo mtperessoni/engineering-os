@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // The ticket page in a real browser (plan 030). Dev only, not part of the unit suite, over a running server:
 //   node tools/cockpit/dev/ticket.e2e.mjs --base http://127.0.0.1:4317/ --ticket a/ABC-1 [--shots <dir>]
-// Checks at 1440 x 900 and 390 x 844, light and dark, in both page orders: on the first screen (desktop), the four answers
-// in Summary first and the story in Story first; the whole message is in the panel; no console error or CSP violation. The
-// order's switch: Enter, a click, the keyboard after the redraw, a reload. Then the kit's menu: Enter opens it, it survives a
+// Checks at 1440 x 900 and 390 x 844, light and dark: on the first screen (desktop), the type, the tags and the four columns;
+// the whole message is in the panel; no console error or CSP violation. Then the kit's menu: Enter opens it, it survives a
 // redraw, Esc closes it and gives the keyboard back, an arrow and Enter copy, and the redraw held back runs. Exit 1 on any failure.
 import { launch } from './layout-check.mjs';
 
@@ -18,11 +17,10 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 const browser = await launch();
 if (!browser) { console.error('no headless browser on this machine'); process.exit(2); }
 try {
-  for (const [w, h, scheme, order] of [[1440, 900], [390, 844]].flatMap(([w, h]) => ['light', 'dark'].flatMap((c) => ['summary', 'story'].map((o) => [w, h, c, o])))) {
+  for (const [w, h, scheme] of [[1440, 900], [390, 844]].flatMap(([w, h]) => ['light', 'dark'].map((c) => [w, h, c]))) {
     {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme });
       const page = await ctx.newPage();
-      await page.addInitScript((o) => localStorage.setItem('cockpit.ticketOrder', o), order);
       const errors = [];
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       page.on('pageerror', (e) => errors.push(String(e)));
@@ -30,42 +28,21 @@ try {
       await page.waitForSelector('.tk-story', { timeout: 60000 });
       await page.waitForFunction(() => customElements.get('wa-dropdown') && customElements.get('wa-tooltip'), null, { timeout: 15000 });
       const m = await page.evaluate(() => {
-        const top = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; };
         const de = document.documentElement;
-        const cards = document.querySelector('.ans-grid')?.getBoundingClientRect();
-        return { story: top('.tk-story'), cards: cards ? Math.round(cards.bottom + scrollY) : null, height: de.scrollHeight, sideways: de.scrollWidth - de.clientWidth, msg: document.querySelector('.move .md-msg')?.scrollHeight ?? 0, primary: document.querySelectorAll('#main .tk-main .btn.primary').length };
+        const cards = document.querySelector('.ov-grid')?.getBoundingClientRect();
+        return { type: Boolean(document.querySelector('.tk-head .wtype')), tags: document.querySelectorAll('.tk-head .stag').length, cards: cards ? Math.round(cards.bottom + scrollY) : null, height: de.scrollHeight, sideways: de.scrollWidth - de.clientWidth, msg: document.querySelector('.move .md-msg')?.scrollHeight ?? 0, primary: document.querySelectorAll('#main .tk-main .btn.primary').length };
       });
-      const tag = `${w} ${scheme} ${order} first`;
-      if (w === 1440 && order === 'story') check(m.story !== null && m.story < h, `${tag}: the story starts at ${m.story}px, inside ${h}px`);
-      if (w === 1440 && order === 'summary') check(m.cards !== null && m.cards < h, `${tag}: the four answers end at ${m.cards}px, inside ${h}px`);
+      const tag = `${w} ${scheme}`;
+      check(m.type && m.tags > 0, `${tag}: the head has its type and ${m.tags} tags`);
+      if (w === 1440) check(m.cards !== null && m.cards < h, `${tag}: the four columns end at ${m.cards}px, inside ${h}px`);
       check(m.sideways <= 0, `${tag}: no sideways scroll (${m.sideways})`);
       check(m.primary <= 1, `${tag}: ${m.primary} primary action in the main column`);
       check(!errors.length, `${tag}: no console error or CSP violation${errors.length ? `: ${errors[0]}` : ''}`);
       console.log(`     page ${m.height}px, message box ${m.msg}px of content`);
-      if (shots) await page.screenshot({ path: `${shots}/ticket-${w}-${scheme}-${order}.png`, fullPage: true });
+      if (shots) await page.screenshot({ path: `${shots}/ticket-${w}-${scheme}.png`, fullPage: true });
       await ctx.close();
     }
   }
-
-  // The switch: Enter changes the order and keeps the keyboard, and the choice survives a reload.
-  const sw = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const swp = await sw.newPage();
-  await swp.goto(url);
-  await swp.waitForSelector('.tk-order', { timeout: 60000 });
-  const leads = () => swp.evaluate(() => { const a = document.querySelector('.ans-grid'), g = document.querySelector('.tk-grid'); return a.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING ? 'summary' : 'story'; });
-  check(await leads() === 'summary', 'switch: the summary comes first by default');
-  await swp.focus('[data-ticket-order="story"]');
-  await swp.keyboard.press('Enter');
-  await swp.waitForTimeout(300);
-  check(await leads() === 'story', 'switch: Enter puts the story first');
-  check(await swp.evaluate(() => document.activeElement?.dataset?.ticketOrder === 'story'), 'switch: the keyboard stays on it after the redraw');
-  await swp.reload();
-  await swp.waitForSelector('.tk-order', { timeout: 60000 });
-  check(await leads() === 'story', 'switch: the choice survives a reload');
-  await swp.click('[data-ticket-order="summary"]');
-  await swp.waitForTimeout(300);
-  check(await leads() === 'summary', 'switch: a click puts the summary back');
-  await sw.close();
 
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();

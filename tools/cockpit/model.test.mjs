@@ -679,6 +679,20 @@ test('correlation: a session whose tool calls wrote into a run folder is confirm
   assert.equal(links[liveId], 'probable', 'same subject and time only');
 });
 
+test('correlation: a session of another project that touched a run folder did not run it', T, () => {
+  const { opts, gId } = fixture();
+  const s = buildSnapshot({ ...opts, projectOf: () => 'cockpit-dev' });
+  const g = s.sessions.find((x) => x.id === gId);
+  assert.equal(g.project, 'cockpit-dev');
+  assert.ok(g.run_refs.includes('ABC-1/bug-resolution-r1'), 'its tool calls did touch the folder');
+  const r = s.runs.find((x) => x.id === 'a/ABC-1/bug-resolution-r1');
+  assert.ok(!r.sessions.some((l) => l.id === gId), 'so the run does not name it');
+  assert.deepEqual(g.runs, []);
+  // A session no project claims may be the one that ran it: what it wrote still confirms.
+  const open = buildSnapshot({ ...fixture().opts, projectOf: () => '_unregistered' });
+  assert.equal(open.runs.find((x) => x.id === 'a/ABC-1/bug-resolution-r1').sessions.find((l) => l.id === gId)?.link, 'confirmed');
+});
+
 test('plan 023 slice 6: an ask the contract refuses is dropped; the prose sheet still answers', T, () => {
   const { opts, vault } = fixture();
   const f = path.join(vault, 'projects', 'a', 'tickets', 'ABC-1', 'runs', 'bug-resolution-r1', 'ledger.jsonl');
@@ -898,6 +912,16 @@ test('open links: the snapshot carries the registry entrypoint and the links of 
   assert.equal(by('aaaaaaaa').entrypoint, 'cli');
   assert.equal(by('aaaaaaaa').open, null);
   assert.equal(by('bbbbbbbb').open, null, 'a session known from its digest only has no link');
+});
+
+test('a PR carries what its host says happened on it; a task with no tracker read has no type', T, () => {
+  const f = fixture();
+  const pr = (o) => ({ repo: 'a/fe', number: 12, title: 'ABC-3 fix', url: 'https://example.invalid/a/fe/pull/12', state: 'open', ci: 'green', review: 'none', branch: 'fix/ABC-3', created: iso(600), updated: iso(500), merged: null, closed: null, ...o });
+  fs.writeFileSync(path.join(f.vault, 'tickets', 'a', 'ABC-3', 'remote.yaml'), toYaml({ synced: iso(10), source: 'github', prs: [pr({ events: [{ kind: 'comment', at: iso(550), by: 'dev' }] }), pr({ number: 13 })] }, { header: ['remote'] }));
+  const r3 = buildSnapshot(f.opts).subjects.find((x) => x.subject === 'ABC-3');
+  assert.deepEqual(r3.remote.prs.find((p) => p.number === 12).events, [{ kind: 'comment', at: iso(550), by: 'dev', sha: null }]);
+  assert.ok(!r3.remote.prs.find((p) => p.number === 13).events?.length, 'not read yet: nothing invented');
+  assert.equal(r3.tracker_type, null);
 });
 
 test('plan 015: a task carries its PRs from remote.yaml and its stage, holder and next move', T, () => {

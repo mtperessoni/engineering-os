@@ -2,7 +2,8 @@
 import { cut, dur, pct, plural, tok, usd } from '../../../shared/format.mjs';
 import { dayOf } from '../../../shared/time.mjs';
 import { KIND, table } from '../../../shared/vocab.mjs';
-import { analytics, eosUsage, tokenHours } from '../api.js';
+import { analytics, consumers, eosUsage, tokenHours } from '../api.js';
+import { consumersTab } from '../ui/consumers.js';
 import { hoursCard } from '../ui/hours.js';
 import { eosTab } from '../ui/usage.js';
 import { stackedBars } from '../charts/bars.js';
@@ -50,7 +51,7 @@ export const anaHref = (tab = '', project = '') => `#/insights${tab ? `/${tab}` 
 /** The tabs of Insights (plan 023 slice 7, D6): Analytics' views and Tokens, one screen. A tab keeps the project, except
  *  Engineering OS and Tokens, which have none. */
 export function insightsTabs(tab, project = '') {
-  const tabs = [['', 'Overview'], ['projects', 'Projects'], ['sessions', 'Sessions'], ['tasks', 'Tasks'], ['eos', 'Engineering OS'], ['tokens', 'Tokens']];
+  const tabs = [['', 'Overview'], ['projects', 'Projects'], ['sessions', 'Sessions'], ['tasks', 'Tasks'], ['skills', 'Skills & agents'], ['eos', 'Engineering OS'], ['tokens', 'Tokens']];
   return html`<nav class="ana-tabs" aria-label="Insights views">${tabs.map(([k, l]) => html`<a href="${anaHref(k, k === 'eos' || k === 'tokens' ? '' : project)}" class="${
     tab === k ? 'on' : ''}" ${tab === k ? html`aria-current="page"` : ''}>${l}</a>`)}</nav>`;
 }
@@ -124,6 +125,7 @@ export async function viewAnalytics(tab = '', project = '') {
   if (tab === 'projects') return html`${head}${anaProjects(a, days)}`;
   if (tab === 'sessions') return html`${head}${anaSessions(a)}`;
   if (tab === 'tasks') return html`${head}${anaTasks(a)}`;
+  if (tab === 'skills') return html`${head}${consumersTab(consumers(days, project), project)}`;
   if (tab === 'eos') return html`${head}${project ? html`<div class="notice">Engineering OS usage is not split by project: this tab shows every project.</div>` : ''}${
     eosTab(await eosUsage(days), groupName)}`;
   const m = (st) => st?.median;

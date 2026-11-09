@@ -24,9 +24,13 @@ export const REMOTE_FILE = 'remote.yaml';
 const TITLE_MAX = 80;
 const LIMIT = 500;
 const FIELDS = 'number,title,url,state,isDraft,headRefName,createdAt,updatedAt,mergedAt,closedAt,reviewDecision,statusCheckRollup';
+const HISTORY_FIELDS = 'reviews,comments,commits';
+const HISTORY_MAX = 60; // a PR's newest events kept
+const HISTORY_READS = 30; // settled PRs whose history one sync reads; the rest come next time
 const HEADER = [
   'Pull requests of this task, as the code host reports them; written by Core tools/pr-sync/sync.mjs (plan 015). Generated: do not edit.',
   'state: draft | open | merged | closed. ci: green | red | pending | none. review: approved | changes_requested | review_required | none.',
+  'events: what happened on it, oldest first: kind (commit | push | comment | reviewed | approved | changes_requested), at, by; never what anyone wrote.',
 ];
 
 /** The host of a repository remote: { host: 'github', repo: 'owner/name', name } for GitHub, else the host's own name. */
@@ -60,6 +64,44 @@ export function prRecord(p, repo) {
     review: p.reviewDecision ? String(p.reviewDecision).toLowerCase() : 'none', branch: String(p.headRefName ?? ''),
     created: p.createdAt ?? null, updated: p.updatedAt ?? null, merged: p.mergedAt ?? null, closed: p.closedAt ?? null,
   };
+}
+
+const isoOf = (t) => { const m = Date.parse(t ?? ''); return Number.isFinite(m) ? new Date(m).toISOString() : null; };
+
+/** Events with a time, oldest first, the newest HISTORY_MAX: who did what and when, never what they wrote. */
+const eventList = (list) => list.filter((e) => e.at).sort((a, b) => a.at.localeCompare(b.at)).slice(-HISTORY_MAX);
+const eventOf = (kind, at, by, sha) => ({ kind, at: isoOf(at), by: cut(by), ...(sha ? { sha: String(sha).slice(0, 9) } : {}) });
+
+const GH_REVIEW = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes_requested', COMMENTED: 'reviewed' };
+
+/** A PR's history from `gh pr view --json reviews,comments,commits`. */
+export function ghEvents(d) {
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  return eventList([
+    ...arr(d?.reviews).filter((r) => GH_REVIEW[r?.state]).map((r) => eventOf(GH_REVIEW[r.state], r.submittedAt, r.author?.login)),
+    ...arr(d?.comments).map((c) => eventOf('comment', c?.createdAt, c?.author?.login)),
+    // A commit's own date, not when it reached the host: GitHub's list says nothing of pushes.
+    ...arr(d?.commits).map((c) => eventOf('commit', c?.committedDate, c?.authors?.[0]?.name ?? c?.authors?.[0]?.login, c?.oid)),
+  ]);
+}
+
+/** A PR's history from Bitbucket's activity: an update counts as a push only when it changes the head commit. */
+export function bbEvents(values) {
+  const list = Array.isArray(values) ? values : [];
+  const out = [];
+  let head = null;
+  const updates = list.filter((v) => v?.update).sort((a, b) => String(a.update.date).localeCompare(String(b.update.date)));
+  for (const { update: u } of updates) {
+    const hash = u.source?.commit?.hash ?? null;
+    if (head && hash && hash !== head) out.push(eventOf('push', u.date, u.author?.display_name, hash));
+    head = hash ?? head;
+  }
+  for (const v of list) {
+    if (v?.approval) out.push(eventOf('approved', v.approval.date, v.approval.user?.display_name));
+    else if (v?.changes_requested) out.push(eventOf('changes_requested', v.changes_requested.date, v.changes_requested.user?.display_name));
+    else if (v?.comment) out.push(eventOf('comment', v.comment.created_on, v.comment.user?.display_name));
+  }
+  return eventList(out);
 }
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
@@ -100,7 +142,6 @@ const BB_STATES = ['OPEN', 'MERGED', 'DECLINED', 'SUPERSEDED'];
 const BB_FIELDS = ['next', 'values.id', 'values.title', 'values.state', 'values.draft', 'values.source.branch.name', 'values.created_on',
   'values.updated_on', 'values.links.html.href', 'values.participants.role', 'values.participants.state', 'values.participants.approved',
   'values.author.account_id'].join(',');
-const isoOf = (t) => { const m = Date.parse(t ?? ''); return Number.isFinite(m) ? new Date(m).toISOString() : null; };
 const basicAuth = (user, token) => ({ Authorization: `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`, Accept: 'application/json' });
 // Branches everyone pushes to say nothing about who you are.
 const SHARED_BRANCHES = new Set(['main', 'master', 'develop', 'dev', 'trunk', 'staging', 'HEAD']);
@@ -181,6 +222,49 @@ export async function listBitbucket(repo, { base, user, token, fetchFn = fetch, 
   return out;
 }
 
+/** One Bitbucket PR's activity, newest first, up to `pages` of 50. A refusal throws: the caller keeps what it had. */
+async function bbActivity(repo, number, { base, user, token, fetchFn, pages = 3 }) {
+  let url = `${String(base).replace(/\/+$/, '')}/${repo}/pullrequests/${number}/activity?pagelen=50`;
+  const out = [];
+  for (let i = 0; url && i < pages; i++) {
+    const res = await fetchFn(url, { headers: basicAuth(user, token) });
+    if (!res.ok) throw new Error(`Bitbucket answered ${res.status} for ${repo} #${number}`);
+    const body = await res.json();
+    out.push(...(Array.isArray(body?.values) ? body.values : []));
+    url = typeof body?.next === 'string' && body.next.startsWith('https://api.bitbucket.org/') ? body.next : null;
+  }
+  return out;
+}
+
+/** The PRs a subject's file already holds, by repo and number; nothing when it has none or cannot be read. */
+function heldPrs(file) {
+  try {
+    const prs = parseFlowYaml(fs.readFileSync(file, 'utf8'))?.prs;
+    return new Map((Array.isArray(prs) ? prs : []).map((p) => [`${p.repo}#${p.number}`, p]));
+  } catch { return new Map(); }
+}
+
+/** Puts each PR's `events`. An open PR is read every time: approvals need not touch its update time. A settled one once:
+ *  after that only if the host says it changed, and HISTORY_READS per sync, so the first sync of a long list stays short.
+ *  A read that fails costs only that history: the PR keeps what the file had, and the sync goes on. */
+async function withHistory(prs, file, readers, budget) {
+  const held = heldPrs(file);
+  for (const pr of prs) {
+    const read = readers.get(pr.repo);
+    const old = held.get(`${pr.repo}#${pr.number}`);
+    const had = Array.isArray(old?.events) ? old.events : null;
+    if (had) pr.events = had;
+    if (!read) continue;
+    const settled = pr.state === 'merged' || pr.state === 'closed';
+    // Written when GitHub's commits were called pushes: read once more, to say it right.
+    const misnamed = read.noPushes && had?.some((e) => e?.kind === 'push');
+    if (settled && had && !misnamed && old.updated === pr.updated) continue;
+    if (settled && budget.left <= 0) continue;
+    if (settled) budget.left--;
+    try { pr.events = await read(pr.number); } catch { /* it keeps what it had */ }
+  }
+}
+
 /** A project's pr_api binding (project.yaml), or null. */
 function prApiOf(vault, dir) {
   try { const api = parseSubset(fs.readFileSync(path.join(vault, 'projects', dir, 'project.yaml'), 'utf8'))?.bindings?.pr_api; return api && typeof api === 'object' ? api : null; }
@@ -201,12 +285,14 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
   const skipped = [];
   const notes = [];
   let unmatched = 0;
+  const budget = { left: HISTORY_READS };
   for (const p of loadProjects(vault)) {
     if (project && project !== p.id && project !== p.dir) continue;
     const ticketsDir = path.join(vault, 'projects', p.dir, 'tickets');
     const ctx = { prefixes: p.prefixes, subjects: listDirs(ticketsDir) };
     const bySubject = new Map();
     const sources = new Set();
+    const readers = new Map(); // repo → how to read one PR's history
     let read = 0;
     let failed = false;
     for (const r of p.repos) {
@@ -216,6 +302,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       if (h.host === 'github') {
         try { prs = JSON.parse(run(['pr', 'list', '-R', h.repo, '--author', '@me', '--state', 'all', '--limit', String(LIMIT), '--json', FIELDS])).map((x) => prRecord(x, h.repo)); }
         catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
+        readers.set(h.repo, Object.assign((n) => ghEvents(JSON.parse(run(['pr', 'view', String(n), '-R', h.repo, '--json', HISTORY_FIELDS]))), { noPushes: true }));
       } else if (h.host === 'bitbucket.org') {
         const api = prApiOf(vault, p.dir);
         if (!api?.user_env || !api?.token_env) { skipped.push({ project: p.id, repo: h.repo, reason: 'bitbucket.org: no pr_api credential in project.yaml' }); continue; }
@@ -228,6 +315,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
         // No author filter in the API: keep your PRs on a ticket or branch task (a teammate's PR on the same ticket is
         // not your move); a pr-<repo>-<n> folder is that PR whoever wrote it (a review).
+        readers.set(h.repo, async (n) => bbEvents(await bbActivity(h.repo, n, { base, user, token, fetchFn })));
         const me = ownAccount(raws, ownBranches(vault, p.dir));
         if (!me) notes.push({ project: p.id, repo: h.repo, reason: 'bitbucket.org: your account could not be told from your sessions\' branches; every author kept' });
         prs = [];
@@ -256,7 +344,11 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
     if (failed) { skipped.push({ project: p.id, reason: 'kept as it was: a repository could not be read' }); continue; }
     for (const [subject, prs] of bySubject) {
       prs.sort((a, b) => String(a.created).localeCompare(String(b.created)) || a.number - b.number);
-      if (!dryRun) writeAtomic(path.join(ticketsDir, subject, REMOTE_FILE), toYaml({ synced: now.toISOString(), source: [...sources].join(','), prs }, { header: HEADER }));
+      const file = path.join(ticketsDir, subject, REMOTE_FILE);
+      if (!dryRun) {
+        await withHistory(prs, file, readers, budget);
+        writeAtomic(file, toYaml({ synced: now.toISOString(), source: [...sources].join(','), prs }, { header: HEADER }));
+      }
       written.push({ project: p.id, subject, prs: prs.length });
     }
     if (!read) continue;

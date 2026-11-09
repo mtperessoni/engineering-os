@@ -25,11 +25,13 @@ export const S = {
   recent: store.get('cockpit.recent', '1') === '1', resolved: readMarks('cockpit.resolved'),
   snap: null, version: null, runs: new Map(), sessions: new Map(), pending: false, connected: false, loadedAt: 0,
   details: store.get('cockpit.details', '0') === '1', range: 14, sev: 'top',
-  ticketOrder: store.get('cockpit.ticketOrder', 'summary'), group: store.get('cockpit.group', 'flow'), project: 'all', repo: 'all', q: '', adhoc: false, older: false,
+  pipeResult: 'all', pipeProject: 'all', group: store.get('cockpit.group', 'flow'), project: 'all', repo: 'all', q: '', adhoc: false, older: false,
   show: new Set(), page: {},
   ana: null, anaLast: new Map(), anaDays: 7, anaBy: 'group', anaSort: 'tokens', anaOutcome: 'all', anaOutliers: false, anaReasons: false,
   // Where the tokens went (plan 010 slices 7-9): read on request, kept for the page's life.
   audits: new Map(), taskTok: new Map(), eos: null, eosKind: 'all',
+  // Set by main.js: draws again when an answer read behind the page lands (api.js).
+  redraw: null,
 };
 
 /** A "show more" switch kept across live re-renders. */

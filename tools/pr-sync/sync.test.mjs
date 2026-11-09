@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hostOf, ciOf, prRecord, subjectFor, syncVault, due, markRun, bbRecord, listBitbucket, bbCi, ownAccount, REMOTE_FILE } from './sync.mjs';
+import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
+import { hostOf, ciOf, prRecord, subjectFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, REMOTE_FILE } from './sync.mjs';
 
 const T = { timeout: 10000 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-sync-'));
@@ -108,11 +109,13 @@ test('syncVault: writes remote.yaml into matched subject folders only, one gh ca
   const now = new Date('2026-11-07T12:00:00Z');
   const r = await syncVault({ vault: v, run: gh.run, now });
 
-  assert.equal(gh.calls.length, 2, 'Bitbucket is not called');
-  for (const args of gh.calls) {
+  const lists = gh.calls.filter((a) => a[1] === 'list');
+  assert.equal(lists.length, 2, 'one list per GitHub repo; Bitbucket is not called');
+  for (const args of lists) {
     assert.deepEqual(args.slice(0, 2), ['pr', 'list']);
     for (const flag of ['--author', '@me', '--state', 'all', '--json']) assert.ok(args.includes(flag), flag);
   }
+  assert.ok(gh.calls.filter((a) => a[1] === 'view').every((a) => a.includes('reviews,comments,commits')), 'a PR\'s history is read on its own: the list stays light');
   assert.deepEqual(r.written.map((w) => `${w.project}/${w.subject}:${w.prs}`).sort(), ['gh/SHOP-12:2', 'gh/pr-shop-web-2:1']);
   assert.equal(r.unmatched, 1);
   assert.deepEqual(r.skipped, [{ project: 'bb', repo: 'acme/legacy-fe', reason: 'bitbucket.org: no pr_api credential in project.yaml' }]);
@@ -155,7 +158,7 @@ test('syncVault: a remote.yaml no PR matches any more is removed, so a PR never 
   assert.deepEqual(r.written.map((w) => w.subject), ['SHOP-12']);
   assert.deepEqual(r.removed, ['gh/WIP-fix-shop-12-login']);
   assert.ok(!fs.existsSync(stale));
-  assert.ok(gh.calls.every((a) => a[a.indexOf('--limit') + 1] === '500'), 'a long PR history is read');
+  assert.ok(gh.calls.filter((a) => a[1] === 'list').every((a) => a[a.indexOf('--limit') + 1] === '500'), 'a long list of PRs is read');
 });
 
 test('syncVault: --project limits the sync to one project', T, async () => {
@@ -243,6 +246,115 @@ test('syncVault: a Bitbucket project reads its PRs with the credential its proje
   assert.match(fs.readFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', REMOTE_FILE), 'utf8'), /source: bitbucket/);
   const none = await syncVault({ vault: v, fetchFn: f.fetchFn, env: {}, now: new Date() });
   assert.deepEqual(none.skipped, [{ project: 'bb', repo: 'acme/legacy-fe', reason: 'bitbucket.org: BB_U or BB_T is not set' }]);
+});
+
+test('ghEvents: reviews, comments and commits in time order; who did it, never what they wrote', T, () => {
+  const out = ghEvents({
+    reviews: [{ author: { login: 'ana' }, state: 'CHANGES_REQUESTED', submittedAt: '2026-11-03T00:00:00Z', body: 'SECRET TEXT' }, { author: { login: 'bo' }, state: 'APPROVED', submittedAt: '2026-11-05T00:00:00Z' }, { author: { login: 'cy' }, state: 'COMMENTED', submittedAt: '2026-11-04T00:00:00Z' }, { state: 'PENDING', submittedAt: null }],
+    comments: [{ author: { login: 'cy' }, createdAt: '2026-11-02T00:00:00Z', body: 'SECRET TEXT' }],
+    commits: [{ oid: 'abcdef1234567', committedDate: '2026-11-01T00:00:00Z', authors: [{ name: 'Me' }] }],
+  });
+  assert.deepEqual(out, [
+    { kind: 'commit', at: '2026-11-01T00:00:00.000Z', by: 'Me', sha: 'abcdef123' },
+    { kind: 'comment', at: '2026-11-02T00:00:00.000Z', by: 'cy' },
+    { kind: 'changes_requested', at: '2026-11-03T00:00:00.000Z', by: 'ana' },
+    { kind: 'reviewed', at: '2026-11-04T00:00:00.000Z', by: 'cy' },
+    { kind: 'approved', at: '2026-11-05T00:00:00.000Z', by: 'bo' },
+  ]);
+  assert.ok(!JSON.stringify(out).includes('SECRET'));
+  assert.deepEqual(ghEvents([]), []);
+  assert.deepEqual(ghEvents(null), []);
+});
+
+test('bbEvents: approvals, requested changes, comments; a push only when the commit changes, in time order', T, () => {
+  const out = bbEvents([
+    { update: { date: '2026-11-04T00:00:00+00:00', author: { display_name: 'Me' }, source: { commit: { hash: 'bbbbbbbbbbbb' } } } },
+    { approval: { date: '2026-11-05T00:00:00+00:00', user: { display_name: 'Bo' } } },
+    { changes_requested: { date: '2026-11-03T00:00:00+00:00', user: { display_name: 'Ana' } } },
+    { comment: { created_on: '2026-11-02T12:00:00+00:00', user: { display_name: 'Cy' }, content: { raw: 'SECRET TEXT' } } },
+    { update: { date: '2026-11-02T00:00:00+00:00', author: { display_name: 'Me' }, source: { commit: { hash: 'aaaaaaaaaaaa' } }, title: 'renamed' } },
+    { update: { date: '2026-11-01T00:00:00+00:00', author: { display_name: 'Me' }, source: { commit: { hash: 'aaaaaaaaaaaa' } } } },
+    { something_new: { date: '2026-11-01T00:00:00+00:00' } },
+  ]);
+  assert.deepEqual(out, [
+    { kind: 'comment', at: '2026-11-02T12:00:00.000Z', by: 'Cy' },
+    { kind: 'changes_requested', at: '2026-11-03T00:00:00.000Z', by: 'Ana' },
+    { kind: 'push', at: '2026-11-04T00:00:00.000Z', by: 'Me', sha: 'bbbbbbbbb' },
+    { kind: 'approved', at: '2026-11-05T00:00:00.000Z', by: 'Bo' },
+  ]);
+  assert.ok(!JSON.stringify(out).includes('SECRET'));
+  assert.deepEqual(bbEvents(undefined), []);
+});
+
+test('a PR\'s events keep the newest when there are too many, and survive the file', T, () => {
+  const many = ghEvents({ comments: Array.from({ length: 90 }, (_, i) => ({ author: { login: `u${i}` }, createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString() })) });
+  assert.equal(many.length, 60);
+  assert.equal(many.at(-1).by, 'u89');
+});
+
+test('syncVault: an open PR reads its history each time, a settled one once; a failed read keeps what the file had', T, async () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
+  const merged = raw({ number: 8, state: 'MERGED', mergedAt: '2026-11-04T00:00:00Z', createdAt: '2026-10-20T00:00:00Z', headRefName: 'SHOP-12-part-1' });
+  const views = [];
+  let fail = false;
+  const run = (args) => {
+    if (args[1] === 'list') return JSON.stringify(args.includes('acme/shop-app') ? [raw(), merged] : []);
+    views.push(args[2]);
+    if (fail) throw new Error('gh failed');
+    return JSON.stringify({ reviews: [{ author: { login: 'ana' }, state: 'APPROVED', submittedAt: '2026-11-03T00:00:00Z' }] });
+  };
+  const read = () => parseFlowYaml(fs.readFileSync(path.join(v, 'projects', 'gh', 'tickets', 'SHOP-12', REMOTE_FILE), 'utf8')).prs;
+  await syncVault({ vault: v, run, now: new Date() });
+  assert.deepEqual(views.sort(), ['7', '8']);
+  assert.deepEqual(read().map((p) => p.events), [[{ kind: 'approved', at: '2026-11-03T00:00:00.000Z', by: 'ana' }], [{ kind: 'approved', at: '2026-11-03T00:00:00.000Z', by: 'ana' }]], 'the events come back from the file');
+
+  views.length = 0;
+  await syncVault({ vault: v, run, now: new Date() });
+  assert.deepEqual(views, ['7'], 'nothing changed on the merged PR: no second read');
+
+  // A file from when GitHub's commits were written as pushes: its settled PRs are read once more, to say it right.
+  const file = path.join(v, 'projects', 'gh', 'tickets', 'SHOP-12', REMOTE_FILE);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('approved', 'push'));
+  views.length = 0;
+  await syncVault({ vault: v, run, now: new Date() });
+  assert.deepEqual(views.sort(), ['7', '8'], 'a GitHub history that says push is read again');
+  assert.deepEqual(read().find((p) => p.number === 8).events.map((e) => e.kind), ['approved']);
+
+  fail = true;
+  const r = await syncVault({ vault: v, run, now: new Date() });
+  assert.deepEqual(r.skipped, [], 'a failed history read does not fail the sync');
+  assert.equal(read().find((p) => p.number === 7).events.length, 1, 'it keeps what it had');
+});
+
+test('syncVault: a settled PR\'s history is read a few per sync, so the first sync of a long list stays short', T, async () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
+  const old = Array.from({ length: 35 }, (_, i) => raw({ number: 100 + i, state: 'MERGED', mergedAt: '2026-11-04T00:00:00Z', headRefName: 'SHOP-12-x' }));
+  const views = [];
+  const run = (args) => { if (args[1] === 'list') return JSON.stringify(args.includes('acme/shop-app') ? old : []); views.push(args[2]); return '{}'; };
+  await syncVault({ vault: v, run, now: new Date() });
+  assert.equal(views.length, 30);
+  views.length = 0;
+  await syncVault({ vault: v, run, now: new Date() });
+  assert.equal(views.length, 5, 'the rest come next time');
+});
+
+test('syncVault (Bitbucket): an open PR\'s activity comes with the credential, and a refusal costs only its history', T, async () => {
+  const v = vault({ projects: { bb: projBbApi }, subjects: { bb: ['LEG-1'] } });
+  const pages = [[bb({ id: 5 })]];
+  const f = fakeFetch(pages);
+  const inner = f.fetchFn;
+  const activity = async (url, init) => {
+    if (!/\/pullrequests\/5\/activity/.test(String(url))) return inner(url, init);
+    assert.match(String(init?.headers?.Authorization ?? ''), /^Basic /);
+    return { ok: true, status: 200, json: async () => ({ values: [{ approval: { date: '2026-11-05T00:00:00+00:00', user: { display_name: 'Bo' } } }] }) };
+  };
+  await syncVault({ vault: v, fetchFn: activity, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date() });
+  const read = () => parseFlowYaml(fs.readFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', REMOTE_FILE), 'utf8')).prs[0];
+  assert.deepEqual(read().events, [{ kind: 'approved', at: '2026-11-05T00:00:00.000Z', by: 'Bo' }]);
+  const refused = async (url, init) => (/\/activity/.test(String(url)) ? { ok: false, status: 403, json: async () => ({}) } : inner(url, init));
+  const r = await syncVault({ vault: v, fetchFn: refused, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date() });
+  assert.deepEqual(r.skipped, []);
+  assert.equal(read().events.length, 1);
 });
 
 test('bbCi: a PR\'s build statuses in one word: any failure or stop is red, anything running is pending, all passed is green', T, () => {

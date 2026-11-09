@@ -44,12 +44,34 @@ export const KIND_HELP = table({
 });
 /** Playbooks by their folder name, as the owner names them. */
 export const PLAYBOOK = table({ 'bug-resolution': 'Bug fix', 'feature-development': 'Feature', 'pr-feedback': 'PR feedback', 'pr-review': 'PR review', 'doc-audit': 'Doc audit', 'ticket-tester': 'Ticket test' });
+/** Where a skill or a subagent comes from (consumers.mjs): [word, what it means]. */
+export const ORIGIN = table({
+  ours: ['ours', 'A playbook of engineering-os.'],
+  project: ['project', "From the repository's own .claude folder."],
+  personal: ['personal', 'From your ~/.claude folder.'],
+  plugin: ['plugin', 'From an installed plugin.'],
+  'built-in': ['built-in', 'Comes with Claude Code.'],
+  other: ['other', 'No file on disk says where it comes from: built into Claude Code, or from a folder that is gone.'],
+});
 /** Skills as what they achieved, for a ticket's story. A skill not listed here stays in the technical details. */
 export const SKILL_VERB = table({
   'new-ticket-worktree': 'workspace prepared', 'write-tests': 'tests written', 'create-pr': 'PR opened', 'review-pr': 'PR reviewed',
   'acceptance-criteria-verify': 'acceptance criteria checked', 'bug-resolution': 'bug investigated with the playbook',
   'feature-development': 'feature built with the playbook', 'pr-feedback': 'PR feedback handled', 'pr-review': 'PR reviewed with the playbook',
   'doc-audit': 'docs audited', 'ticket-tester': 'ticket tested',
+});
+/** A playbook run as a pipeline (shared/pipeline.mjs): [css class, icon, word, what it means]. */
+export const PIPELINE_WORDS = table({
+  waiting: ['wait', '⏸', 'Waiting for you', 'It stopped at a gate and waits for your answer.'],
+  failed: ['bad', '✕', 'Failed', 'Its verdict is a failure, or it is blocked.'],
+  stalled: ['partial', '◷', 'Stalled', 'It says it is in progress, but no session has worked on it for a while.'],
+  running: ['busy', '▶', 'Running', 'Its state says in progress, and it was updated recently.'],
+  partial: ['partial', '◐', 'Partly done', 'It stopped with work left.'],
+  notes: ['partial', '✓', 'Passed with notes', 'Its verdict is a pass, with something left to look at.'],
+  success: ['ok', '✓', 'Success', 'It ended with nothing wrong recorded.'],
+  abandoned: ['', '✕', 'Abandoned', 'It was given up.'],
+  unknown: ['', '?', 'Status unknown', 'Its state file says nothing this page can read.'],
+  legacy: ['', '▤', 'Old format', 'Written before the run contract: it has no phases to show.'],
 });
 /** What a session is doing, from the tool it is running. */
 export const TOOL = table({ Bash: 'running a command', PowerShell: 'running a command', Read: 'reading a file', Edit: 'editing a file', Write: 'writing a file', Grep: 'searching the code', Glob: 'looking for files', Agent: 'waiting on a subagent', Task: 'waiting on a subagent', WebFetch: 'reading a web page', WebSearch: 'searching the web', Skill: 'loading a skill', Workflow: 'running a workflow' });

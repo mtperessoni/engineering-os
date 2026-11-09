@@ -149,8 +149,9 @@ export function buildSnapshot(opts) {
       // The full id, or an 8-character prefix either way (digest file names use 8); a shorter value confirms nothing.
       // Or the session's own tool calls touched this run's folder (its transcript says so), from the run's own project:
       // a session of another project that touched it, developing the cockpit say, worked on the record, not on the run.
+      // A session no project claims (_unregistered, _ambiguous) may be the one that ran it.
       const confirmed = (run.session_ids ?? []).some((id) => id === s.id || (id.length >= 8 && s.id.startsWith(id)) || (s.id.length >= 8 && id.startsWith(s.id)))
-        || (s.project === run.project && s.run_refs.includes(`${run.subject}/${run.folder}`));
+        || ((s.project === run.project || String(s.project ?? '').startsWith('_')) && s.run_refs.includes(`${run.subject}/${run.folder}`));
       const sameSubject = s.project === run.project && s.subject === run.subject;
       const sFrom = ms(s.started);
       const sTo = s.live ? now : ms(s.ended ?? s.last);
@@ -292,6 +293,7 @@ export function buildSnapshot(opts) {
     const bug = rs.some((r) => r.playbook === 'bug-resolution') || /bug|defect/i.test(tracker?.type ?? '');
     row.bug = bug;
     row.tracker_status = tracker?.status ?? null;
+    row.tracker_type = tracker?.type ?? null;
     row.milestones = taskMilestones({ runs: rs, sessions: ss, outcome: st.outcome, subject: row.subject, bug });
     // Plan 015: the task's PRs from the code host (tools/pr-sync remote.yaml, its own folder and its aliases'), and its
     // stage, who holds it and the next move, from the outcome, the milestones and what its live sessions need now.
