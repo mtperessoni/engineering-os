@@ -1,3 +1,5 @@
 local/
 # the Playwright MCP's console logs and snapshots
 .playwright-mcp/
+# what a headless Chromium writes in the folder it runs from
+debug.log

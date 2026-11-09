@@ -165,6 +165,9 @@ test('bundle pointers: orphans, missing files, shared files and placeholder poin
     'playbooks/_shared/state.yaml': 'status: active\n',
     'playbooks/_shared/host-a.md': '# H\n\nRead before the first host call.\n',
     'playbooks/_shared/unused.md': '# U\n\nRead when nothing.\n',
+    // Chromium's noise, written where it runs: no one's document, so no orphan.
+    'playbooks/_shared/debug.log': '[1109/111645.336:ERROR:registration_protocol_win.cc(108)] CreateFile\n',
+    'playbooks/p/references/debug.log': '[1109/111645.336:ERROR:registration_protocol_win.cc(108)] CreateFile\n',
   });
   const r = run(root, ['playbooks']);
   assert.deepEqual(of(r, 'pointer').map((f) => `${f.file}:${f.message.split(':')[0]}`).sort(), [

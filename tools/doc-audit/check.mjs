@@ -73,11 +73,13 @@ export function githubSlug(heading) {
     .replace(/ /g, '-');
 }
 
+const CHROMIUM_LOG = 'debug.log'; // written where a headless Chromium runs, git-ignored: no one's document
+
 function walk(abs, out, root, explicitArchive) {
   const st = fs.statSync(abs);
   if (st.isFile()) { out.add(abs); return; }
   for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
-    if (e.name === '.git' || e.name === 'node_modules') continue;
+    if (e.name === '.git' || e.name === 'node_modules' || e.name === CHROMIUM_LOG) continue;
     const p = path.join(abs, e.name);
     if (e.isDirectory()) {
       if (!explicitArchive && rel(root, p) === 'docs/archive') continue;
@@ -359,7 +361,7 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
   // Shared files.
   for (const sd of sharedDirs) {
     if (!exists(sd)) continue;
-    const sharedFiles = fs.readdirSync(sd).filter((f) => fs.statSync(path.join(sd, f)).isFile());
+    const sharedFiles = fs.readdirSync(sd).filter((f) => f !== CHROMIUM_LOG && fs.statSync(path.join(sd, f)).isFile());
     const ptrs = sharedPointers.get(sd) ?? [];
     for (const f of sharedFiles) {
       const text = fs.readFileSync(path.join(sd, f), 'utf8');
