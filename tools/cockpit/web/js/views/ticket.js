@@ -1,18 +1,21 @@
-// A ticket (or plan, PR, branch): its head, your move, its story, and beside them the PR, the runs and what needs a look.
-import { dur, plural } from '../../../shared/format.mjs';
+// A ticket (or plan, PR, branch): its type, state and status tags; what happened, where it stands, what ran and what is left;
+// your move, its pull request's history and its story, and beside them the PR, the criteria and what needs a look.
+import { plural } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { KIND, SOURCE_WORDS } from '../../../shared/vocab.mjs';
-import { detail, lastMessage } from '../api.js';
+import { detail, lastMessage, ticketFlow } from '../api.js';
 import { clock } from '../clock.js';
-import { pbName, projName, sesName, sessionsOnTask, subjectTitle, taskRows, taskRuns, taskSessions, taskTotals } from '../derive.js';
+import { projName, sesName, sessionsOnTask, subjectTitle, taskRows, taskRuns, taskSessions } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { moveOf, movePanel } from '../ui/move.js';
-import { arrange, orderSwitch, ticketOrder } from '../ui/order.js';
+import { overview, statePill, statusRow, typeTag } from '../ui/overview.js';
 import { card, empty, href, link, reveal, tech } from '../ui/parts.js';
-import { runMarks, runNo, runsCard } from '../ui/runs.js';
+import { prStoryCard } from '../ui/prstory.js';
+import { runsCard } from '../ui/runs.js';
 import { journal } from '../ui/session.js';
-import { answers, criteriaCard, flowRail, lanes } from '../ui/answers.js';
+import { criteriaCard, lanes, notesOf } from '../ui/answers.js';
+import { flowCard } from '../ui/flow.js';
 import { prCard, safeUrl, ticketMenu } from '../ui/stage.js';
 import { storyCard } from '../ui/story.js';
 import { outcomeBadge, progressBar } from '../ui/task.js';
@@ -21,16 +24,12 @@ import { alertList, alertRows } from '../ui/work.js';
 
 const URGENT = new Set(['critical', 'high']);
 
-/** One line of facts under the title: the PR, the work so far, what needs a look. */
+/** What else the head says, only when there is something: its feature and the alerts. */
 function factsLine(row, alerts) {
-  const t = taskTotals(row);
-  const pr = row.stage?.pr;
-  const url = safeUrl(pr?.url);
   const urgent = alerts.filter((a) => URGENT.has(a.severity)).length;
-  return html`<div class="meta tk-facts">${pr?.number != null ? html`<span>${url ? html`<a href="${url}" target="_blank" rel="noopener noreferrer">PR #${pr.number}</a>` : html`PR #${pr.number}`}</span>` : ''}<span class="${pr?.number != null ? 'sep' : ''}">${t.sessions ? html`${plural(t.sessions,
-    'work session')} · <span title="The sum of its sessions' active time, from their transcripts">${dur(t.active)} of agent time</span> · ${plural(t.commits, 'commit')}` : 'no work session recorded'}</span>${row.parent?.title
-      ? html`<span class="sep">feature: ${row.parent.title}</span>` : ''}${row.title_from === 'tracker' ? tech(html`<span class="sep">title from the tracker</span>`) : ''}${alerts.length
-        ? html`<button class="chip tk-alert${urgent ? ' urgent' : ''}" data-jump="tk-look">${urgent ? `${urgent} urgent` : plural(alerts.length, 'alert')}</button>` : ''}</div>`;
+  if (!row.parent?.title && !alerts.length && row.title_from !== 'tracker') return '';
+  return html`<div class="meta tk-facts">${row.parent?.title ? html`<span>feature: ${row.parent.title}</span>` : ''}${row.title_from === 'tracker' ? tech(html`<span class="${row.parent?.title ? 'sep' : ''}">title from the tracker</span>`) : ''}${alerts.length
+    ? html`<button class="chip tk-alert${urgent ? ' urgent' : ''}" data-jump="tk-look">${urgent ? `${urgent} urgent` : plural(alerts.length, 'alert')}</button>` : ''}</div>`;
 }
 
 /** The alerts as a count; urgent ones on screen, the rest on request. */
@@ -41,12 +40,6 @@ function lookCard(alerts) {
   const body = html`${urgent.length ? alertRows(urgent) : ''}${rest.length ? html`<div class="tk-fold">${reveal('tk-look-rest', plural(rest.length, urgent.length ? 'more alert' : 'alert'))}${
     shown('tk-look-rest') ? alertList(rest, 'tk-look') : ''}</div>` : ''}`;
   return html`<div id="tk-look">${card('Needs a look', body, { flush: true, cls: 'tk-side-card' })}</div>`;
-}
-
-/** The runs in one line each; a click goes to its row in the full list under the story. */
-function runList(runs) {
-  if (!runs.length) return '';
-  return card('Playbook runs', html`<ul class="tk-runs">${[...runs].sort((a, b) => (ms(b.started) || 0) - (ms(a.started) || 0)).map((r) => html`<li><button class="tk-run" data-jump="run-${r.id}"><span class="tk-run-n">${pbName(r.playbook) || r.folder} ${runNo(r)}</span><span class="tk-run-m">${runMarks(r)}</span></button></li>`)}</ul>`, { flush: true, cls: 'tk-side-card tk-side-runs' });
 }
 
 /** A task on its project's list that nobody has worked on (plan 032): what its source says, and that. */
@@ -88,19 +81,23 @@ export async function viewTicket(project, subject, runId) {
         clock(x.started)}</span><span class="sep">${x.relation_why ?? 'only mentioned it'}</span></div></div></a>`)}</div>` : ''}</div>` : ''}
     <div class="fold">${reveal('ticket-tech', 'technical details of each session')}${shown('ticket-tech') ? html`<div class="mt-10">${journal(sessions)}</div>` : ''}</div>`;
   const hint = run && !run.legacy ? '' : 'no playbook run: the stages are inferred from what each session did (dashed)';
-  const order = ticketOrder();
+  const flow = ticketFlow(project, subject);
+  // With their findings: what the status tags count as problems comes from each run's report.
+  const fullRuns = await Promise.all(runs.map((r) => detail('run', r.id).then((v) => v ?? r, () => r)));
   return html`
     <div class="tk-page"><div class="tk-head"><div class="crumbs">${link(href.project(project), projName(project))} / ${(KIND[row.kind] ?? KIND.ticket)[0].toLowerCase()}</div>
-      <div class="tk-title"><h1>${keyIsTitle ? subjectTitle(row) : html`<span class="tkey">${row.subject}</span> ${row.title}`}</h1><div class="tk-acts">${ticketMenu(row)}</div></div>
-      ${flowRail(row, s.sources)}
+      <div class="tk-title"><h1>${typeTag(row, runs, s.sources)} ${keyIsTitle ? subjectTitle(row) : html`<span class="tkey">${row.subject}</span> ${row.title}`}</h1><div class="tk-acts">${statePill(row)}${ticketMenu(row)}</div></div>
+      ${statusRow(row, fullRuns)}
       ${factsLine(row, alerts)}</div>
-    <div class="tk-tabs">${ticketTabs(row.project, row.subject, 'story')}${orderSwitch(order)}</div>
-    ${arrange(order, { summary: answers(row, s.sources), work: html`<div class="tk-grid">
-      <div class="tk-main">${movePanel(move, { row, msg })}${storyCard(row, { footer, hint, top: lanes(row) })}</div>
-      <aside class="tk-side" aria-label="About this ticket">${prCard(row)}${criteriaCard(row)}${runList(runs)}${lookCard(alerts)}</aside>
-    </div>` })}</div>
+    <div class="tk-tabs">${ticketTabs(row.project, row.subject, 'story')}</div>
+    ${overview(row, { sources: s.sources, flow, runs })}
+    <div class="tk-grid">
+      <div class="tk-main">${movePanel(move, { row, msg })}${prStoryCard(row, { runs: fullRuns, sessions, notes: notesOf(row) })}${storyCard(row, { footer, hint, top: lanes(row) })}</div>
+      <aside class="tk-side" aria-label="About this ticket">${prCard(row)}${criteriaCard(row)}${lookCard(alerts)}</aside>
+    </div></div>
     ${S.details && row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
       ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
-    ${await runsCard(row, runs, sessions, pick?.id)}
+    ${flowCard(flow)}
+    ${await runsCard(row, runs, sessions, pick?.id, flow)}
 `;
 }

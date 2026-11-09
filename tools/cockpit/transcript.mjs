@@ -106,6 +106,8 @@ export function scanLines(lines) {
     const a = r.attachment;
     if (a?.type === 'instructions') { for (const f of Array.isArray(a.files) ? a.files : []) instructions.push({ path: String(f.path ?? '').replace(/\\/g, '/'), chars: String(f.content ?? '').length }); continue; }
     if (a?.type === 'hook_success' || a?.type === 'hook_error') { hooks.push({ name: a.hookName ?? null, command: clip(a.command ?? ''), ok: a.type === 'hook_success', ts }); continue; }
+    // What the owner types while the model works arrives queued; a peer session's message comes the same way, and is not theirs.
+    if (a?.type === 'queued_command' && a.commandMode === 'prompt' && a.origin?.kind === 'human') { prompts.push(ts); continue; }
     const m = r.message;
     if (!m) continue;
     if (ownerTyped(r)) prompts.push(ts);

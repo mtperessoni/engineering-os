@@ -1,4 +1,4 @@
-// The story card of the ticket page (plan 030): notes as chapters, the work folded under them, a strip for the shape.
+// The story card of the ticket page (plan 030): notes as chapters, what they left and the work folded under them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../state.js';
@@ -20,8 +20,12 @@ test('notes are chapters, newest first, with Left and Went wrong labelled apart;
   const out = s(storyCard(r));
   assert.match(out, /<h2>The story<\/h2>/);
   assert.ok(out.indexOf('Second test') < out.indexOf('did: First test'), 'newest first');
-  assert.match(out, /<b>Left<\/b> the proofs/);
-  assert.match(out, /<b>Went wrong<\/b> the stack was down/);
+  assert.match(out, /Show what was left, what went wrong/);
+  assert.doesNotMatch(out, /the proofs/, 'what it left is one click away');
+  S.show.add('ch-2026-01-02T00:00:00Z:more');
+  const more = s(storyCard(r));
+  assert.match(more, /<b>Left<\/b> the proofs/);
+  assert.match(more, /<b>Went wrong<\/b> the stack was down/);
   assert.match(out, /Show 1 session/);
   assert.doesNotMatch(out, /did s1/, 'folded by default');
   S.show.add('ch-2026-01-02T00:00:00Z');
@@ -50,60 +54,55 @@ test('a session that moved past its note does not tell that note again in the la
   assert.equal((out.match(/did: The fix/g) ?? []).length, 1, 'what it did appears once');
 });
 
-test('two notes at the same moment are two chapters, each with its own fold and jump', T, () => {
+test('two notes at the same moment are two chapters, each with its own fold', T, () => {
   const at = '2026-01-04T00:00:00Z';
-  const r = row([note(at, 'One', 'ok'), note(at, 'Two', 'fail')]);
+  const r = row([note(at, 'One', 'ok', { left: 'a' }), note(at, 'Two', 'fail', { left: 'b' })]);
   setup(r);
   const out = s(storyCard(r));
   assert.equal((out.match(new RegExp(`id="ch-${at}"`, 'g')) ?? []).length, 1);
   assert.equal((out.match(new RegExp(`id="ch-${at}-1"`, 'g')) ?? []).length, 1);
-  assert.match(out, new RegExp(`data-jump="ch-${at}-1"`));
+  assert.match(out, new RegExp(`data-show="ch-${at}-1:more"`));
 });
 
-test('the strip shows each chapter left to right, one mark per result, each jumps to its chapter', T, () => {
-  const r = row([note('2026-01-02T00:00:00Z', 'One', 'fail'), note('2026-01-03T00:00:00Z', 'Two', 'partial'), note('2026-01-04T00:00:00Z', 'Three', 'ok')]);
+test('the story opens on its chapters: nothing above them, the time axis one click away', T, () => {
+  const r = row([note('2026-01-02T00:00:00Z', 'One', 'fail')]);
   setup(r);
-  const out = s(storyCard(r));
-  const strip = out.slice(out.indexOf('class="strip"'), out.indexOf('</ol>'));
-  assert.ok(strip.indexOf('One') < strip.indexOf('Two') && strip.indexOf('Two') < strip.indexOf('Three'), 'oldest to newest');
-  assert.match(strip, /strip-i fail/);
-  assert.match(strip, /strip-i partial/);
-  assert.match(strip, /strip-i ok/);
-  assert.match(strip, /data-jump="ch-2026-01-04T00:00:00Z"/);
-  assert.match(out, /id="ch-2026-01-04T00:00:00Z"/);
+  const out = s(storyCard(r, { top: 'THE AXIS' }));
+  assert.doesNotMatch(out, /class="strip"/);
+  assert.doesNotMatch(out, /THE AXIS/);
+  assert.match(out, /Show all of it on a time axis/);
+  assert.ok(out.indexOf('class="tl story"') < out.indexOf('story-axis'), 'under the chapters');
+  S.show.add('story-axis');
+  assert.match(s(storyCard(r, { top: 'THE AXIS' })), /THE AXIS/);
 });
 
-test('work after the last note gets its own fold, and its mark at the end of the strip', T, () => {
+test('a chapter with nothing behind it has no fold to open', T, () => {
+  const r = row([note('2026-01-02T00:00:00Z', 'One', 'ok')]);
+  setup(r);
+  assert.doesNotMatch(s(storyCard(r)), /class="ch-fold"/);
+});
+
+test('work after the last note gets its own fold', T, () => {
   const r = row([note('2026-01-02T00:00:00Z', 'One', 'ok')]);
   setup(r, [ses('s1', '2026-01-05T00:00:00Z')]);
   const out = s(storyCard(r));
   assert.match(out, /Since the last note/);
-  assert.match(out, /data-jump="ch-now"/);
+  assert.match(out, /id="ch-now"/);
   assert.doesNotMatch(out, /did s1/);
 });
 
-test('a ticket with no note shows its timeline open, with no strip and no empty chapter', T, () => {
+test('a ticket with no note shows its timeline open, with no empty chapter', T, () => {
   const r = row([]);
   setup(r, [ses('s1', '2026-01-05T00:00:00Z')]);
   const out = s(storyCard(r));
   assert.match(out, /did s1/);
-  assert.doesNotMatch(out, /class="strip"/);
   assert.doesNotMatch(out, /Since the last note/);
-});
-
-test('more than eight chapters: the strip keeps the latest and says how many came before', T, () => {
-  const r = row(Array.from({ length: 11 }, (_, i) => note(`2026-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`, `N${i}`, 'ok')));
-  setup(r);
-  const out = s(storyCard(r));
-  const strip = out.slice(out.indexOf('class="strip"'), out.indexOf('</ol>'));
-  assert.match(strip, /\+3 earlier/);
-  assert.doesNotMatch(strip, />N0</);
-  assert.match(strip, /N10/);
 });
 
 test('store text cannot become markup', T, () => {
   const evil = '<img src=x onerror=alert(1)>';
   const r = row([note('2026-01-02T00:00:00Z', evil, 'ok', { left: evil, wrong: evil, lesson: evil })]);
   setup(r);
+  S.show.add('ch-2026-01-02T00:00:00Z:more');
   assert.doesNotMatch(s(storyCard(r)), /<img/);
 });

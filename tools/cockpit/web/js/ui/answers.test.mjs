@@ -1,5 +1,5 @@
-// Plan 032 slice 3: the ticket page answers four questions first, shows everything on one time axis and one square per
-// criterion, and draws no empty block. Offline, over the fixture snapshot.
+// The ticket page opens on what happened, where it stands, what ran and what is left; everything on one time axis is a click
+// away; one square per criterion; no empty block. Offline, over the fixture snapshot.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -63,34 +63,62 @@ const at = async (hash, o = {}) => {
   Date.now = () => NOW;
   try { return String(await route(hash)); } finally { Date.now = realNow; }
 };
-const tile = (page, name) => page.split('class="ans"').find((p) => p.includes(`class="ans-k">${name}`)) ?? assert.fail(`no tile ${name}`);
+const tile = (page, name) => page.split('class="ov-col').find((p) => p.includes(`class="ov-k">${name}<`)) ?? assert.fail(`no tile ${name}`);
+const tags = (page) => Object.fromEntries([...page.split('class="stags"')[1].split('</ol>')[0].matchAll(/class="stag ([a-z]+)[^"]*" data-tag="([a-z]+)"/g)].map((m) => [m[2], m[1]]));
 
-test('the four answers come first: where it stands, asked, implemented, pending, each naming its source', T, async () => {
+test('the overview comes first: what happened, now, what ran, pending and next', T, async () => {
   const page = await at('#/t/a/ABC-50');
-  const order = ['Where it stands', 'Asked', 'Implemented', 'Pending'].map((n) => page.indexOf(`class="ans-k">${n}`));
+  const order = ['What happened', 'Now', 'What ran', 'Pending and next'].map((n) => page.indexOf(`class="ov-k">${n}`));
   assert.ok(order.every((x) => x > 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(order[3] < page.indexOf('class="move'), 'above your move and the story');
-  assert.match(tile(page, 'Where it stands'), /PASS WITH NOTES/);
-  assert.match(tile(page, 'Where it stands'), /changes requested/);
-  assert.match(tile(page, 'Asked'), /2<small> of 3 ticket criteria confirmed/);
-  assert.match(tile(page, 'Asked'), /1 probable/);
-  assert.match(tile(page, 'Implemented'), /Fixed F1 and proved it/);
-  const pending = tile(page, 'Pending');
+  assert.match(tile(page, 'Now'), /Code review/);
+  assert.match(tile(page, 'Now'), /<b>2 of 3<\/b> ticket criteria confirmed/);
+  assert.match(tile(page, 'Now'), /1 probable/);
+  assert.match(tile(page, 'What happened'), /Fixed F1 and proved it/);
+  assert.match(tile(page, 'What ran'), /Ticket test r1/);
+  const pending = tile(page, 'Pending and next');
   for (const item of ['Push both branches', '5 Low findings', 'commit the specs', 'changes requested on PR #5879']) assert.match(pending, new RegExp(item));
-  for (const name of ['Where it stands', 'Asked', 'Implemented', 'Pending']) assert.match(tile(page, name), /class="ans-src"/);
+  assert.match(pending, /class="ov-src"/, 'it names where that comes from');
 });
 
-test('a flow rail says when it entered each column and how long it stayed', T, async () => {
+test('the head says its type and its status in tags, in the order of the work', T, async () => {
   const page = await at('#/t/a/ABC-50');
-  const rail = page.split('class="frail"')[1].split('</ol>')[0];
-  for (const name of ['Pending', 'In progress', 'Code review', 'Merged / Done']) assert.match(rail, new RegExp(name));
-  assert.match(rail, /frail-i now[^]*Code review/);
-  assert.match(rail, /not yet/);
+  const head = page.split('class="tk-tabs"')[0];
+  assert.match(head, /class="wtype unknown"[^>]*>Type not recorded</, 'nothing says bug or feature: it says so');
+  const t = tags(head);
+  assert.deepEqual(Object.keys(t), ['reproduced', 'diagnosed', 'plan', 'dev', 'review', 'problems', 'test', 'pr', 'ci', 'host', 'end'].filter((k) => k in t), 'the order of the work');
+  assert.equal(t.host, 'bad', 'changes requested on it');
+  assert.ok(head.indexOf('</h1>') < head.indexOf('class="stags"'), 'under the title');
+});
+
+test('a stage only a session suggests says probable in words, in the tags and in what happened', T, async () => {
+  const page = await at('#/t/a/ABC-51');
+  assert.ok(/class="ovj-i [^"]*inf"/.test(page), 'the fixture has an inferred stage');
+  const inferred = page.split('class="ovj-i ').find((p) => /^[^"]*inf"/.test(p)).split('</li>')[0];
+  assert.match(inferred, /probable/);
+  const tagged = [...page.split('class="stags"')[1].split('</ol>')[0].matchAll(/<li class="stag [a-z]+ prob".*?<\/li>/g)];
+  for (const [t] of tagged) assert.match(t.replace(/data-tip="[^"]*"/, ''), /probable/);
+});
+
+test('the pull request\'s history: its events on one axis and in a list, newest first, each from where it was recorded', T, async () => {
+  const page = await at('#/t/a/ABC-50');
+  const prs = page.split('class="prs"')[1].split('</article>')[0];
+  assert.match(prs, /#5879/);
+  assert.match(prs, /changes requested/);
+  for (const lane of ['Code host', 'Runs', 'Reviews and notes']) assert.match(prs, new RegExp(`class="prs-name">${lane}<`));
+  assert.doesNotMatch(prs, /class="prs-name">Commits</, 'no commit, no lane');
+  assert.match(prs, /data-jump="run-a\/ABC-50\/ticket-tester-r1"/, 'a run jumps to its row');
+  assert.match(prs, /arrive with the next PR sync/, 'no history read yet: it says so');
+  const feed = prs.split('class="prs-feed"')[1];
+  assert.ok(feed.indexOf('Re-test') < feed.indexOf('First test'), 'newest first');
+  assert.ok(!prs.includes('<img src=x'));
+  assert.doesNotMatch(await at('#/t/a/ABC-51'), /class="prs"/, 'no pull request, no card');
 });
 
 test('everything on one time axis: one lane per kind of event, and only the lanes with data', T, async () => {
-  const page = await at('#/t/a/ABC-50');
+  assert.doesNotMatch(await at('#/t/a/ABC-50'), /<svg class="lanes"/, 'one click away');
+  const page = await at('#/t/a/ABC-50', { show: new Set(['story-axis']) });
   assert.match(page, /<svg class="lanes"/);
   for (const lane of ['Flow', 'Test runs', 'Pull request', 'Notes']) assert.match(page, new RegExp(`lane-l[^>]*>${lane}<`));
   assert.match(page, /#5879/);
@@ -117,36 +145,35 @@ test('a task with commits only draws no empty block, and says "not recorded" whe
   const page = await at('#/t/a/ABC-51');
   assert.doesNotMatch(page, /class="acgrid"/);
   assert.doesNotMatch(page, /Findings/);
-  assert.match(tile(page, 'Asked'), /not recorded/i);
-  assert.match(tile(page, 'Implemented'), /Add the thing/);
-  assert.match(tile(page, 'Pending'), /not recorded/i);
+  assert.match(tile(page, 'Now'), /not recorded/i);
+  assert.match(tile(page, 'What happened'), /Add the thing/);
+  assert.match(tile(page, 'Pending and next'), /not recorded/i);
 });
 
 test('a note that says nothing is left is no "1 thing left"', T, async () => {
-  const pending = tile(await at('#/t/a/ABC-52'), 'Pending');
+  const pending = tile(await at('#/t/a/ABC-52'), 'Pending and next');
   assert.match(pending, /Nothing left/);
-  assert.doesNotMatch(pending, /<small> things? left/);
+  assert.doesNotMatch(pending, /class="ov-count"/);
 });
 
 test('a report\'s open items do not outlive a newer note', T, async () => {
-  const pending = tile(await at('#/t/a/ABC-53'), 'Pending');
+  const pending = tile(await at('#/t/a/ABC-53'), 'Pending and next');
   assert.doesNotMatch(pending, /Old item/);
 });
 
 test('a status nobody counts is named, never "none left open"', T, async () => {
-  const asked = tile(await at('#/t/a/ABC-54'), 'Asked');
-  assert.match(asked, /0<small> of 2 ticket criteria confirmed/);
+  const asked = tile(await at('#/t/a/ABC-54'), 'Now');
+  assert.match(asked, /<b>0 of 2<\/b> ticket criteria confirmed/);
   assert.match(asked, /2 with another status/);
   assert.doesNotMatch(asked, /None left open/);
 });
 
 test('a matrix this page cannot count says so, and does not read as no matrix', T, async () => {
-  const asked = tile(await at('#/t/a/ABC-55'), 'Asked');
+  const asked = tile(await at('#/t/a/ABC-55'), 'Now');
   assert.match(asked, /cannot count/);
-  assert.doesNotMatch(asked, /No run recorded/);
+  assert.doesNotMatch(asked, /not recorded/);
 });
 
 test('a row that only mentions it is in the same column as on the board', T, async () => {
-  const rail = (await at('#/t/a/ABC-56')).split('class="frail"')[1].split('</ol>')[0];
-  assert.match(rail, /frail-i now[^]*?Pending/);
+  assert.match(tile(await at('#/t/a/ABC-56'), 'Now'), /class="ov-state"><b>Pending/);
 });

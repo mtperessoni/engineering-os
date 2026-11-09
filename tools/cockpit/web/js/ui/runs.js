@@ -9,6 +9,7 @@ import { ago, clock } from '../clock.js';
 import { currentLane, pbName, repoName, sesName } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
+import { runFlow } from './flow.js';
 import { card, href, link, pageOf, pill, reveal, tech, tipAttr } from './parts.js';
 
 const CLOSED = new Set(['done', 'partial', 'abandoned']);
@@ -103,7 +104,7 @@ function didList(run) {
 }
 
 /** An open run: where it stands at once; its stages, steps, evidence and files one click away. */
-function runBody(run, project) {
+export function runBody(run, project) {
   const ev = run?.evidence ?? [];
   const evCount = (st) => ev.filter((e) => e.status === st).length;
   const marks = run?.timeline?.marks ?? [];
@@ -162,8 +163,9 @@ function sessionLink(x, row) {
 
 /** A task's runs, newest first: each one line, opening in place. `openId` opens by itself and a click turns any of them
  *  either way; the choice is kept per run and per direction, so what the operator opened or closed holds when `openId`
- *  moves to another run. Then the sessions outside any run, as "Other work". */
-export async function runsCard(row, runs, sessions, openId) {
+ *  moves to another run. `flow`: the ticket's flow, which each open run draws for itself. Then the sessions outside any
+ *  run, as "Other work". */
+export async function runsCard(row, runs, sessions, openId, flow = null) {
   if (!runs.length) return '';
   const named = (r) => sessions.filter((x) => (x.runs ?? []).some((l) => l.run === r.id));
   const sure = (x, r) => (x.runs ?? []).some((l) => l.run === r.id && l.link === 'confirmed');
@@ -182,7 +184,7 @@ export async function runsCard(row, runs, sessions, openId) {
       <button class="ritem-toggle" data-show="${toggle}" aria-expanded="${String(open)}"><span class="ritem-chev" aria-hidden="true">${open ? '▾' : '▸'}</span><span class="ritem-main"><span class="ritem-title"><b>${pbName(r.playbook) || r.folder}</b> ${runNo(r)}${n ? html` <span class="count">PR #${n}</span>` : ''}</span>${runFacts(r)}${open ? '' : runWhy(r)}</span></button>
       <div class="ritem-side">${miniSteps(r)}${runMarks(r)}</div></div>
       ${open ? html`<div class="ritem-body">${joined === 'run' ? html`<p class="hint">Probable: joined by the session that ran it.</p>` : ''}${
-        who.some((x) => sure(x, r)) ? whoLine('Ran by', who.filter((x) => sure(x, r))) : ''}${who.some((x) => !sure(x, r)) ? whoLine('Probably ran by', who.filter((x) => !sure(x, r))) : ''}${runBody(full, row.project)}</div>` : ''}</li>`;
+        who.some((x) => sure(x, r)) ? whoLine('Ran by', who.filter((x) => sure(x, r))) : ''}${who.some((x) => !sure(x, r)) ? whoLine('Probably ran by', who.filter((x) => !sure(x, r))) : ''}${runFlow(flow, r.id)}${runBody(full, row.project)}</div>` : ''}</li>`;
   }));
   const rest = other.length ? html`<li class="ritem other"><div class="ritem-other"><b>Other work</b> <span class="count">${plural(other.length, 'session')}${other.length > 5 ? ', the latest 5' : ''}</span><span class="rclip rwho"><span class="oline-facts">${
     other.slice(-5).reverse().map((x) => sessionLink(x, row))}</span></span></div></li>` : '';

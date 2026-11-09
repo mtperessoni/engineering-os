@@ -80,6 +80,34 @@ export const tokenHours = keptRead('/api/hours');
 /** Whether a tracker's reader is running; reading it lets the server start one when a list is old (plan 032). */
 export const trackerState = keptRead('/api/tracker');
 
+/** An answer the page never waits for: what is held now, or { loading: true }, and a read behind it at most every 30 s;
+ *  the page draws again when the answer changed. { error } when the server could not answer. */
+const heldAnswers = new Map();
+function heldRead(url) {
+  const held = heldAnswers.get(url) ?? { at: 0, value: null, text: '', reading: false };
+  heldAnswers.set(url, held);
+  if (!held.reading && Date.now() - held.at > 30000) {
+    held.reading = true;
+    (async () => {
+      let value;
+      try {
+        const r = await fetch(url, { cache: 'no-store' });
+        const v = await r.json().catch(() => ({ error: httpError(r.status) }));
+        value = r.ok ? v : { error: v.error ?? httpError(r.status) };
+      } catch (e) { value = { error: e.message }; }
+      const { generated, ...same } = value;
+      const text = JSON.stringify(same);
+      held.at = Date.now(); held.reading = false;
+      if (text !== held.text) { held.value = value; held.text = text; S.redraw?.(); }
+    })();
+  }
+  return held.value ?? { loading: true };
+}
+/** What ran on a ticket, in time (tools/cockpit/consumers.mjs). */
+export const ticketFlow = (project, subject) => heldRead(`/api/ticket-flow?project=${encodeURIComponent(project)}&subject=${encodeURIComponent(subject)}`);
+/** What consumes most over a range, of every project or of one (tools/cockpit/consumers.mjs). */
+export const consumers = (days, project = '') => heldRead(`/api/consumers?days=${days}${project ? `&project=${encodeURIComponent(project)}` : ''}`);
+
 /** What of engineering-os the work used over a range (plan 010 slice 9); cached per snapshot version and range. */
 export async function eosUsage(days) {
   const key = `${S.version}:${days}`;

@@ -6,6 +6,7 @@ import { viewAnalytics } from './views/analytics.js';
 import { viewCost } from './views/cost.js';
 import { viewCrons } from './views/crons.js';
 import { viewNew } from './views/new.js';
+import { viewPipelines } from './views/pipelines.js';
 import { viewRuns } from './views/runs.js';
 import { viewNow } from './views/now.js';
 import { viewProject } from './views/project.js';
@@ -27,7 +28,8 @@ export const ROUTES = table({
   work: () => viewWork(), // #/work: every task, one line each
   alerts: () => viewAlerts(),
   new: () => viewNew(), // #/new: a new session in VS Code (plan 025)
-  runs: ([playbook]) => viewRuns(playbook), // #/runs, #/runs/<playbook>: every playbook run (plan 026 slice 5)
+  pipelines: ([playbook]) => viewPipelines(playbook), // #/pipelines, #/pipelines/<playbook>: every playbook run, did it succeed
+  runs: ([playbook]) => viewRuns(playbook), // #/runs, #/runs/<playbook>: what each playbook costs and where
   crons: () => viewCrons(), // #/crons: each project's scheduled jobs (plan 021)
   insights: ([tab = '', project = '']) => (tab === 'tokens' ? viewTokens() : viewAnalytics(tab === 'overview' ? '' : tab, project)), // #/insights[/overview|/projects|/sessions|/tasks|/eos[/<project>]|/tokens]
 });

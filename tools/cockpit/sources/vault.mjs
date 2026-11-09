@@ -65,6 +65,8 @@ export function readRemote(dir, cache) {
     repo: str(p.repo), number: num(p.number), title: str(p.title), url: str(p.url), state: p.state,
     ci: ONE_OF(p.ci, CI, 'none'), review: ONE_OF(p.review, REVIEW, 'none'), branch: str(p.branch),
     created: isoOf(p.created), updated: isoOf(p.updated), merged: isoOf(p.merged), closed: isoOf(p.closed),
+    // Absent means the sync has not read its history yet; an empty list, that it read and found nothing.
+    ...(Array.isArray(p.events) ? { events: p.events.filter((e) => e && typeof e === 'object').map((e) => ({ kind: str(e.kind), at: isoOf(e.at), by: str(e.by), sha: str(e.sha) })) } : {}),
   }));
   return { synced: isoOf(r.value.synced), prs };
 }

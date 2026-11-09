@@ -1,5 +1,6 @@
 // The left rail: views, projects, the snapshot's age; and the search suggestions. The views (plan 023 slice 7, D6; New session, plan 025): Now, New session,
 // Work (its board and its Topics), Alerts, Insights (Analytics and Tokens), Crons.
+import { pipelineResult } from '../../../shared/pipeline.mjs';
 import { clock } from '../clock.js';
 import { alertsToLook, lastSeenAt, nowInbox, projName } from '../derive.js';
 import { html } from '../html.js';
@@ -13,7 +14,7 @@ export function rail(route) {
     : ''}" href="${h}"><span class="nav-ico" aria-hidden="true">${ico}</span><span class="grow">${text}</span>${right}</a>`;
   const top = alertsToLook(s, lastSeenAt()).length; // the same alerts as Now's "Needs a look"
   const needs = nowInbox().counts.answer; // plan 023: the same number as Now's header and the tab title
-  const waitingRuns = (s.runs ?? []).filter((r) => r.waiting).length;
+  const waitingRuns = (s.runs ?? []).filter((r) => pipelineResult(r) === 'waiting').length;
   // By name, so a project never moves under the pointer when a session opens or works (plan 033).
   const projects = [...s.projects].sort((a, b) => projName(a.id).localeCompare(projName(b.id)) || a.id.localeCompare(b.id));
   // A project is named by its repositories; its opaque id says nothing to the owner (plan 032).
@@ -24,7 +25,8 @@ export function rail(route) {
       ${item('#/', '◉', 'Now', needs ? html`<span class="badge" title="to answer">${needs}</span>` : '')}
       ${item('#/new', '＋', 'New session')}
       ${item('#/work', '▦', 'Work')}
-      ${item('#/runs', '▣', 'Playbooks', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '')}
+      ${item('#/pipelines', '⇶', 'Pipelines', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '')}
+      ${item('#/runs', '▣', 'Playbooks')}
       ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
       ${item('#/insights', '◔', 'Insights')}
       ${item('#/crons', '⟳', 'Crons')}

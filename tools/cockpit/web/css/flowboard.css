@@ -52,29 +52,7 @@
 .acfind { margin: var(--sp-3) 0 0; font-size: var(--fs-md); color: var(--ink-2); overflow-wrap: anywhere; }
 .acfind b { display: block; font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 
-/* The flow rail of a ticket's page: when it entered each column, how long it stayed. */
-.frail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--sp-2) 0 var(--sp-1); padding: 0; list-style: none; }
-.frail-i { position: relative; display: flex; flex-direction: column; gap: 1px; padding-right: var(--sp-3); min-width: 0; font-size: var(--fs-md); color: var(--muted); }
-.frail-i:not(:last-child)::after { content: ""; position: absolute; top: 10px; left: 24px; right: 0; height: 3px; background: var(--line); }
-.frail-i.past:not(:last-child)::after { background: var(--good); }
-.frail-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; margin-bottom: var(--sp-1); border-radius: 50%; background: var(--surface-3); font-size: var(--fs-xs); }
-.frail-i.past .frail-dot { background: var(--good); color: #fff; }
-.frail-i.now .frail-dot { background: var(--accent); color: #fff; box-shadow: 0 0 0 4px var(--accent-wash); }
-.frail-i.now, .frail-i.past { color: var(--ink); }
-.frail-i small { font-size: var(--fs-sm); font-weight: var(--fw-regular); line-height: 1.3; color: var(--ink-2); overflow-wrap: anywhere; }
 
-/* The four answers. */
-.ans-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
-.ans { display: flex; flex-direction: column; min-width: 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); }
-.ans.warn { border-color: var(--warning); }
-.ans-k { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--muted); }
-.ans-v { margin: 2px 0 var(--sp-1); font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: 1.2; overflow-wrap: anywhere; }
-.ans-v small { font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--ink-2); }
-.ans-b { flex: 1; margin: 0 0 var(--sp-2); font-size: var(--fs-md); color: var(--ink-2); overflow-wrap: anywhere; }
-.ans-l { flex: 1; margin: 0 0 var(--sp-2); padding-left: var(--sp-4); font-size: var(--fs-md); color: var(--ink-2); overflow-wrap: anywhere; }
-.ans-src { font-size: var(--fs-xs); font-style: italic; color: var(--muted); }
-@media (max-width: 1100px) { .ans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .ans-grid { grid-template-columns: minmax(0, 1fr); } .frail { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--sp-3); } .frail-i::after { display: none; } }
 
 /* One time axis: a lane per kind of event. */
 .lanes-wrap { margin-bottom: var(--sp-4); overflow-x: auto; }

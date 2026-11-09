@@ -47,6 +47,34 @@ const eosSample = (snap) => ({
   by_session: {}, by_task: { [`${snap.subjects[0].project}/${snap.subjects[0].subject}`]: ['playbook:x', `vault:${EVIL}`] },
 });
 
+// What ran and what consumes (consumers.mjs), with store texts carrying markup wherever the page prints a name.
+const usedSample = () => ({
+  owners: [
+    { key: 'none', kind: 'none', name: '', origin: null, uses: 0, nested: 0, main: 700, agents: 900, new: 1600, sessions: 2, by_agent: [{ type: `${EVIL} agent`, new: 900 }], top: [{ id: 'gone', new: 1600 }] },
+    { key: 'playbook:bug-resolution', kind: 'playbook', name: 'bug-resolution', origin: 'ours', uses: 1, nested: 0, main: 500, agents: 0, new: 500, sessions: 1, by_agent: [], top: [{ id: 'gone', new: 500 }] },
+    { key: `skill:${EVIL}`, kind: 'skill', name: `${EVIL} skill`, origin: 'project', uses: 2, nested: 0, main: 300, agents: 0, new: 300, sessions: 1, by_agent: [], top: [] },
+    { key: 'skill:nested', kind: 'skill', name: 'nested', origin: 'other', uses: 0, nested: 1, main: 0, agents: 0, new: 0, sessions: 1, by_agent: [], top: [] },
+  ],
+  agents: [{ type: `${EVIL} agent`, origin: 'other', runs: 1, new: 900, sessions: 1, top: [{ desc: `${EVIL} job`, session: 'gone', new: 900 }] }],
+  mcp: [{ server: `${EVIL} mcp`, uses: 3, sessions: 1, tokens_est: 40 }],
+  totals: { new: 2400, main: 1500, agents: 900 },
+});
+const flowSample = (snap) => {
+  const at = Date.parse('2026-11-07T12:00:00Z');
+  const seg = (key, kind, name, origin, run, a, b) => ({ key, kind, name, origin, run, from: at + a * 60000, to: at + b * 60000, new: 100, calls: 2 });
+  const { totals, ...used } = usedSample();
+  return {
+    generated: 'x', totals, used, read: { sessions: 2, with_transcript: 1 },
+    lanes: [
+      { id: snap.sessions[0].id, started: '2026-11-07T12:00:00Z', new: 400, segments: [seg('none', 'none', '', null, null, 0, 5), seg('playbook:bug-resolution', 'playbook', 'bug-resolution', 'ours', 'a/ABC-1/bug-resolution-r1', 6, 60), seg(`skill:${EVIL}`, 'skill', `${EVIL} skill`, 'project', 'a/ABC-1/bug-resolution-r1', 300, 340)],
+        agents: Array.from({ length: 10 }, (_, i) => ({ type: `${EVIL} agent`, origin: 'other', desc: `${EVIL} job`, model: null, owner: 'none', run: i ? null : 'a/ABC-1/bug-resolution-r1', from: at + (10 + i) * 60000, to: at + (12 + i) * 60000, new: 90 - i, calls: 3, skills: [`${EVIL} nested`] })),
+        marks: [{ kind: 'gate', t: at + 20 * 60000, label: `${EVIL} G-1`, result: 'fail', run: 'a/ABC-1/bug-resolution-r1' }, { kind: 'commit', t: at + 30 * 60000, label: `abc ${EVIL}` }, { kind: 'compaction', t: at + 310 * 60000, label: 'context compacted' }] },
+      { id: 'gone', started: '2026-11-07T13:00:00Z', missing: true, new: 0, segments: [], agents: [], marks: [] },
+    ],
+  };
+};
+const consumersSample = () => ({ generated: 'x', days: 7, project: null, from: 'x', ...usedSample(), flows: [{ from: 'none', to: 'main', new: 700 }, { from: 'none', to: `${EVIL} agent`, new: 900 }, { from: 'playbook:bug-resolution', to: 'main', new: 500 }, { from: `skill:${EVIL}`, to: 'main', new: 300 }], by_project: [{ project: 'a', new: 2000 }, { project: 'b', new: 400 }], coverage: { sessions: 3, read: 2, missing: 1 } });
+
 function page() {
   const f = fixture();
   const snap = buildSnapshot(f.opts);
@@ -64,6 +92,8 @@ function page() {
       : u.pathname === '/api/run' ? (({ dir, ...r }) => r)(snap.runs.find((x) => x.id === u.searchParams.get('id')))
         : u.pathname === '/api/analytics' ? analyticsOf(snap, { days: Number(u.searchParams.get('days')), now: f.opts.now, project: u.searchParams.get('project') || null })
           : u.pathname === '/api/eos' ? eosSample(snap)
+            : u.pathname === '/api/ticket-flow' ? flowSample(snap)
+            : u.pathname === '/api/consumers' ? consumersSample()
             : u.pathname === '/api/audit' ? auditSample(u.searchParams.get('id'))
               : u.pathname === '/api/task-tokens' ? taskSample(snap)
                 : u.pathname === '/api/task-cost' ? taskCost(snap, u.searchParams.get('project'), u.searchParams.get('subject'), { now: f.opts.now }) : null;
@@ -74,7 +104,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/pipelines', '#/pipelines/bug-resolution', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/skills', '#/insights/skills/a', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
@@ -113,6 +143,70 @@ test('every route renders, calm and detailed, and store text never becomes marku
     assert.ok(!String(side.options).includes(EVIL));
   }
   assert.ok(seen > 10, 'the poisoned texts reached the page, escaped');
+});
+
+test('what ran: the ticket shows it reading, then all of it, and an open run its own part', T, async () => {
+  const opened = 'run-open-a/ABC-1/bug-resolution-r1';
+  Object.assign(S, { snap: P, version: P.version, details: false, show: new Set([opened]), page: {}, redraw: null });
+  await route('#/t/a/ABC-2'); // nothing held yet for this one: it starts reading
+  let drawn = false;
+  S.redraw = () => { drawn = true; };
+  const first = String(await route('#/t/a/ABC-3'));
+  assert.match(first, /Reading the transcripts/);
+  for (let i = 0; i < 20 && !drawn; i++) await new Promise((r) => setImmediate(r));
+  S.redraw = null;
+  assert.ok(drawn, 'the page draws again when the answer lands');
+  const text = check('the flow', await route('#/t/a/ABC-3'));
+  assert.match(text, /How it ran/);
+  assert.match(text, /class="frows"/, 'a row per session by default');
+  assert.ok(!text.includes('class="flow"'), 'its chart is a click away');
+  const laneKey = /data-show="(flow-lane-[^"]+)"/.exec(text)[1];
+  S.show.add(laneKey);
+  const lane = check('a lane', await route('#/t/a/ABC-3'));
+  assert.match(lane, /class="frow-lane"/, 'a session opens its lane in place');
+  assert.match(lane, /and 2 smaller subagents/, 'a lane draws its costliest subagents and counts the rest');
+  S.show.delete(laneKey);
+  S.show.add('flow-one-clock');
+  const clock = check('one clock', await route('#/t/a/ABC-3'));
+  assert.ok(!clock.includes('class="frows"'));
+  assert.match(clock, /flow-tick/, 'one clock has one axis, with its times');
+  S.show.delete('flow-one-clock');
+  assert.match(text, /beyond our playbooks: 2 skills, 1 subagent, 1 MCP server/);
+  assert.match(text, /its transcript is gone/);
+  assert.match(text, /Subagents/);
+  assert.match(text, /MCP servers/);
+});
+
+test('what consumes most: loading, failed and with no token say so; the tab shows both rankings and the flow', T, async () => {
+  const { consumersTab } = await import('./ui/consumers.js');
+  Object.assign(S, { snap: P, version: P.version, details: false, show: new Set(['cons-o-none', 'cons-a-' + `${EVIL} agent`]), page: {} });
+  assert.match(String(consumersTab({ loading: true })), /Reading the transcripts/);
+  assert.match(String(consumersTab({ error: `${EVIL} broke` })), /&lt;img/);
+  assert.match(String(consumersTab({ ...consumersSample(), totals: { new: 0, main: 0, agents: 0 } })), /No token recorded/);
+  const text = check('consumers', consumersTab(consumersSample()));
+  assert.match(text, /67 % of 2.4K new tokens ran outside any skill or playbook/i);
+  assert.match(text, /38 % went to subagents/);
+  assert.match(text, /costliest named one is Bug fix/);
+  assert.match(text, /By subagent type/);
+  assert.match(text, /How the tokens flow/);
+  assert.match(text, /By project/);
+  assert.match(text, /1 session of 3 left no transcript/);
+  assert.ok(!check('one project', consumersTab(consumersSample(), 'a')).includes('By project'), 'narrowed to a project, no split by project');
+});
+
+test('a run shows only its part of the flow, with the marks of its time', T, async () => {
+  const { ofRun, runFlow } = await import('./ui/flow.js');
+  Object.assign(S, { snap: P, version: P.version, details: false, show: new Set(), page: {} });
+  const flow = flowSample(snap);
+  const own = ofRun(flow, 'a/ABC-1/bug-resolution-r1');
+  assert.equal(own.lanes.length, 1, 'the lane with no block of this run is left out');
+  assert.equal(own.lanes[0].segments.length, 2);
+  assert.equal(own.lanes[0].agents.length, 1);
+  assert.deepEqual(own.lanes[0].marks.map((m) => m.kind), ['gate', 'commit', 'compaction'], 'its gate, and what happened inside its span');
+  assert.equal(ofRun(flow, 'another').lanes.length, 0);
+  assert.equal(String(runFlow(flow, 'another')), '');
+  assert.equal(String(runFlow({ loading: true }, 'x')), '');
+  assert.match(check('run flow', runFlow(flow, 'a/ABC-1/bug-resolution-r1')), /How this run flowed/);
 });
 
 test('where the tokens went: the session audit, the task card and the Engineering OS tab render loaded, loading and failed', T, async () => {
@@ -303,24 +397,19 @@ test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, I
   const { rail } = await import('./views/rail.js');
   const nav = String(rail('#/work').nav);
   const views = [...nav.slice(0, nav.indexOf('aria-label="Projects"')).matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(views, ['#/', '#/new', '#/work', '#/runs', '#/alerts', '#/insights', '#/crons']);
+  assert.deepEqual(views, ['#/', '#/new', '#/work', '#/pipelines', '#/runs', '#/alerts', '#/insights', '#/crons']);
   assert.match(nav, /class="nav-item active" href="#\/work"/, 'Work lights itself');
   const tokens = String(await route('#/insights/tokens'));
   assert.match(tokens, /href="#\/insights\/tokens"[^>]*aria-current="page"[^>]*>Tokens</);
   assert.doesNotMatch(String(await route('#/insights')), /href="#\/analytics/, 'no link to an old route');
 });
 
-test('the ticket page has a switch for its order, and both orders hold the same blocks', T, async () => {
-  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null, ticketOrder: 'summary' });
-  const summary = check('summary first', await route('#/t/a/ABC-1'));
-  assert.match(summary, /data-ticket-order="story"/, 'the switch');
-  assert.ok(summary.indexOf('class="ans-grid"') < summary.indexOf('class="tk-grid"'), 'the answers lead');
-  S.ticketOrder = 'story';
-  const story = check('story first', await route('#/t/a/ABC-1'));
-  assert.ok(story.indexOf('class="tk-grid"') < story.indexOf('class="ans-grid"'), 'the move and the story lead');
-  const blocks = (out) => (out.match(/<(?:h2|section|aside|li)\b[^>]*>/g) ?? []).map((t) => t.replace(/[\d.]+/g, '#')).sort();
-  assert.deepEqual(blocks(story), blocks(summary), 'nothing is dropped, only moved');
-  S.ticketOrder = 'summary';
+test('the ticket page leads with its head, then the overview, then the move and the story', T, async () => {
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null });
+  const page = check('ticket', await route('#/t/a/ABC-1'));
+  assert.ok(page.indexOf('class="stags"') < page.indexOf('class="ov-grid"'), 'the tags in the head');
+  assert.ok(page.indexOf('class="ov-grid"') < page.indexOf('class="tk-grid"'), 'the overview first');
+  assert.doesNotMatch(page, /data-ticket-order/, 'one order: no switch');
 });
 
 test('plan 023 slice 7: the ticket shows what it waits for right under its status, with the ask\'s choices; one progress view unless Details', T, async () => {

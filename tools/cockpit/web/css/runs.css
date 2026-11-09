@@ -6,8 +6,8 @@
 .ritem-toggle { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-3) var(--sp-4); border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .ritem-toggle:hover .ritem-title b { text-decoration: underline; text-underline-offset: 2px; }
 .ritem-chev { flex: none; width: 1em; color: var(--muted); }
-.ritem-main, .rline-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ritem-title, .rline-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
+.ritem-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ritem-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
 .ritem-side { flex: 0 1 auto; max-width: 55%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px var(--sp-3); }
 .ritem-body { padding: 0 var(--sp-4) var(--sp-4) calc(var(--sp-4) + 1em + var(--sp-2)); min-width: 0; }
 .ritem-other { padding: var(--sp-3) var(--sp-4); }
@@ -35,14 +35,9 @@
 .rfilters { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-3) 0; }
 .rfilters .chip { text-decoration: none; }
 .rlist { display: flex; flex-direction: column; }
-.rline { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); color: inherit; text-decoration: none; min-width: 0; }
-.rline + .rline { border-top: 1px solid var(--line); }
-.rline:hover { background: var(--surface-2); }
-.rline:hover .rline-title b { text-decoration: underline; text-underline-offset: 2px; }
-.rline-task { color: var(--ink-2); overflow-wrap: anywhere; min-width: 0; }
 
 @media (max-width: 700px) {
-  .ritem-head, .rline { flex-direction: column; align-items: stretch; gap: 6px; }
+  .ritem-head { flex-direction: column; align-items: stretch; gap: 6px; }
   .ritem-head { padding: 0 var(--sp-4) var(--sp-3) 0; }
   .ritem-head .ritem-toggle { padding-bottom: 0; }
   .ritem-side { justify-content: flex-start; max-width: none; }

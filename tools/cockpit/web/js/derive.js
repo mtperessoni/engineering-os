@@ -87,6 +87,8 @@ export const taskRows = (row) => [row,
 // Plan 028: and the sessions a run of the task names, filed under another subject.
 export const taskSessions = (row) => { const keys = new Set(taskRows(row).map((r) => r.subject)); const linked = new Set(row.linked_sessions ?? []); return S.snap.sessions.filter((x) => linked.has(x.id) || (x.project === row.project && keys.has(x.subject) && x.relation !== 'mentioned')); };
 export const taskRuns = (row) => taskRows(row).flatMap(runsOf);
+/** The runs that say they are in progress with nobody on them (alerts.mjs says what that means). */
+export const staleRunIds = () => new Set((S.snap.alerts ?? []).filter((a) => a.id === 'ALR-STALE').map((a) => a.run));
 /** The run that speaks for a task: the newest, whichever of its subjects holds it. */
 export const newestRun = (runs) => [...runs].sort((a, b) => (ms(a.started) || 0) - (ms(b.started) || 0)).at(-1);
 export const taskTotals = (row) => taskRows(row).reduce((t, r) => ({ live: t.live + r.live, sessions: t.sessions + r.sessions.length,

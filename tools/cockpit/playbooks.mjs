@@ -40,7 +40,7 @@ export function isRecording(call) {
 }
 
 /** A tool result's size in tokens: its text by characters, each image at what a model pays for it. */
-const resultTokens = (c) => Math.round(((c.chars ?? 0) - (c.image_chars ?? 0)) / PLAYBOOK_LIMITS.charsPerToken) + (c.images ?? 0) * PLAYBOOK_LIMITS.imageTokens;
+export const resultTokens = (c) => Math.round(((c.chars ?? 0) - (c.image_chars ?? 0)) / PLAYBOOK_LIMITS.charsPerToken) + (c.images ?? 0) * PLAYBOOK_LIMITS.imageTokens;
 
 /** What a tool result brought into the context: the playbook's files, the run's own records, or the work itself. */
 export function artifactClass(call) {

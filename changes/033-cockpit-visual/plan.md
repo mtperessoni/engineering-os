@@ -22,11 +22,13 @@ Status: approved 2026-11-08. The owner asked for the session cards back and for 
 | D6 | The rail's "Runs" is now "Playbooks"; the route stays `#/runs` | The page is about playbooks now |
 | D7 | Playbook cards by name, runs newest first; only the heaviest files are a ranking | The owner noticed lists moving on their own |
 | D8 | No playbook or run artifact is changed | Each skill's audit is its own delivery (`docs/standards/playbook-authoring/efficiency.md`), and other sessions are editing `playbooks/` |
-| D9 | Nothing is committed or pushed | No request to; the tree is shared with sessions in progress (R-OUT-01) |
+| D9 | This session commits and pushes nothing | No request to; the tree is shared with sessions in progress (R-OUT-01). Another session committed the plan's code with plan 030: see the log |
 
 ## 3. Log
 
-**2026-11-08, all three slices built, not committed.** The working cards went missing in commit `b3b2963` (plan 023 slice 3), which replaced the "By state" layout; neither the plan nor the commit mentions removing them. Live check at 18:2x: 3 cards against 3 working sessions in `/api/inbox`; 60 s with 0 moves in cards, rows, rail or problems; hours today sum to the day's total (21,534,001 both ways); no horizontal scroll or console error at 1440 and 390 px, light and dark. No running subagent was on a card during the check.
+**2026-11-08, committed by another session.** The plan's code is on `main` in `07d13db`, joint with plan 030 because the plans share files, not pushed. That session reports the owner's approval. The pre-commit term check refused the client repository's name, so the hours, playbooks and problems tests now say `client-app`; the plan's tests pass over that commit (61 of 61).
+
+**2026-11-08, all three slices built.** The working cards went missing in commit `b3b2963` (plan 023 slice 3), which replaced the "By state" layout; neither the plan nor the commit mentions removing them. Live check at 18:2x: 3 cards against 3 working sessions in `/api/inbox`; 60 s with 0 moves in cards, rows, rail or problems; hours today sum to the day's total (21,534,001 both ways); no horizontal scroll or console error at 1440 and 390 px, light and dark. No running subagent was on a card during the check.
 
 **Reviews.** Round 1 (fresh agent): no Critical, six High, all wrong numbers: a skill loaded before its run was lost, a run with no transcript entered the median as 0, the median took the lower middle, naming `ledger.mjs` counted as recording, the problem words counted something other than their number, the filtered page filtered the overall top ten. Round 2 (same agent): the recording fix had gone too far. Splitting on `;` inside quotes dropped 154 of 157 calls, so a third High. Round 3: the reviewer's probes rerun, plus the tests from the real shapes; no Critical or High left. `review: 3/5`.
 
