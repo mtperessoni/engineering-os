@@ -7,6 +7,7 @@
 // comment or person. It never creates a subject folder. The Vault's .gitignore denies projects/*/tickets/, so the file
 // stays on this machine. A read that fails keeps the last list and records why; a list is never partial.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { loadProjects } from '../which-lite.mjs';
@@ -18,6 +19,8 @@ import { redactText, toYaml } from '../run-log/log.mjs';
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
 export const TRACKER_FILE = '_tracker.yaml';
+// Outside every repository and the Vault. Read at each run, so a changed token needs no restart.
+const SECRETS_FILE = path.join(os.homedir(), '.config', 'engineering-os', 'secrets.env');
 const TITLE_MAX = 160;
 const WORD_MAX = 60;
 const REASON_MAX = 200;
@@ -35,6 +38,20 @@ const cut = (v, max) => {
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 };
 const isoOf = (t) => { const m = Date.parse(t ?? ''); return Number.isFinite(m) ? new Date(m).toISOString() : null; };
+
+/** `env` with the KEY=value lines of the secrets file under it: a variable that is set wins, and no file changes nothing. */
+export function withSecrets(env, file = SECRETS_FILE) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return { ...env }; throw e; }
+  const out = {};
+  for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    const value = m?.[2].replace(/^(["'])(.*)\1$/, '$2');
+    if (value) out[m[1]] = value;
+  }
+  for (const [k, v] of Object.entries(env)) if (v || !(k in out)) out[k] = v;
+  return out;
+}
 
 function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -120,7 +137,7 @@ function jiraNotConnected(t, egress, env) {
   const baseRefused = t.base ? jiraBaseRefusal(t.base) : null;
   if (baseRefused) return `bindings.tracker base ${baseRefused}`;
   const missing = [t.user_env, t.token_env].filter((n) => !env[n]);
-  return missing.length ? `set ${missing.join(' and ')} (a cockpit started before they were set needs a restart)` : null;
+  return missing.length ? `set ${missing.join(' and ')} in ${SECRETS_FILE}` : null;
 }
 
 // --- ClickUp (bindings.tracker: team, token_env) ----------------------------------------------------------------------
@@ -176,7 +193,7 @@ export async function readClickup({ team, token, fetchFn = fetch, pages = PAGES 
 function clickupNotConnected(t, egress, env) {
   if (!(Array.isArray(egress) && egress.includes(CLICKUP_EGRESS))) return `project.yaml egress does not allow ${CLICKUP_EGRESS}`;
   if (!t.team || !t.token_env) return 'bindings.tracker needs team and token_env';
-  return env[t.token_env] ? null : `set ${t.token_env} (a cockpit started before it was set needs a restart)`;
+  return env[t.token_env] ? null : `set ${t.token_env} in ${SECRETS_FILE}`;
 }
 
 const ADAPTERS = {
@@ -247,7 +264,7 @@ async function main(argv) {
   if (!vault) { console.error('tracker-sync: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
   const dryRun = argv.includes('--dry-run');
   try {
-    const r = await syncVault({ vault, project: opt('--project'), dryRun });
+    const r = await syncVault({ vault, env: withSecrets(process.env), project: opt('--project'), dryRun });
     console.log(`tracker-sync: ${r.written.reduce((s, w) => s + w.tasks, 0)} task(s) in ${r.written.length} project(s)${dryRun ? ' (dry run, nothing written)' : ''} · ${r.failed.length} failed · ${r.skipped.length} skipped`);
     for (const w of r.written) console.log(`  ${w.project}: ${w.tasks}`);
     for (const f of r.failed) console.log(`  failed ${f.project}: ${f.reason}`);

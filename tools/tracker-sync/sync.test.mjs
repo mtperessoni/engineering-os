@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TRACKER_FILE, clickupRecord, jiraBaseRefusal, readClickup, readJira, syncVault, taskRecord } from './sync.mjs';
+import { TRACKER_FILE, clickupRecord, jiraBaseRefusal, readClickup, readJira, syncVault, taskRecord, withSecrets } from './sync.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { subjectDirs } from '../cockpit/sources/vault.mjs';
 
@@ -211,6 +211,34 @@ test('syncVault: a network failure never writes the credential', T, async () => 
   assert.ok(!fs.readFileSync(fileOf(v), 'utf8').includes(ENV.J_TOKEN));
 });
 
+const secretsFile = (text) => { const f = path.join(tmp, `secrets-${++vaults}.env`); fs.writeFileSync(f, text); return f; };
+
+test('withSecrets: reads KEY=value lines, skipping comments, blanks, a BOM and quotes', T, () => {
+  const f = secretsFile('﻿# a comment\r\n\r\nJ_USER=me@acme.test\r\nJ_TOKEN = "abc=def"\nnot a line\nEMPTY=\n');
+  const env = withSecrets({}, f);
+  assert.equal(env.J_USER, 'me@acme.test');
+  assert.equal(env.J_TOKEN, 'abc=def');
+  assert.equal(env.EMPTY, undefined);
+  assert.equal(Object.keys(env).length, 2);
+});
+
+test('withSecrets: a variable that is set wins over the file, an empty one does not, and no file changes nothing', T, () => {
+  const f = secretsFile('J_USER=file-user\nJ_TOKEN=file-token\n');
+  assert.deepEqual(withSecrets({ J_TOKEN: 'var-token', J_USER: '' }, f), { J_USER: 'file-user', J_TOKEN: 'var-token' });
+  assert.deepEqual(withSecrets({ OTHER: '1' }, path.join(tmp, 'no-such-file.env')), { OTHER: '1' });
+});
+
+test('syncVault: the credential in the secrets file reaches Jira, and never a failure message', T, async () => {
+  const env = withSecrets({}, secretsFile('J_USER=me@acme.test\nJ_TOKEN=file-token-value\n'));
+  const v = vault({ shop: jiraYaml() });
+  const good = fakeJira();
+  assert.equal((await syncVault({ vault: v, fetchFn: good.fetchFn, env, now: NOW })).written[0].tasks, 1);
+  assert.equal(good.calls[0].opts.headers.Authorization, `Basic ${Buffer.from('me@acme.test:file-token-value').toString('base64')}`);
+  const r = await syncVault({ vault: v, fetchFn: async () => { throw new Error('refused file-token-value'); }, env, now: LATER });
+  assert.doesNotMatch(r.failed[0].reason, /file-token-value/);
+  assert.doesNotMatch(fs.readFileSync(path.join(v, 'projects', 'shop', 'tickets', TRACKER_FILE), 'utf8'), /file-token-value/);
+});
+
 test('syncVault: a missing variable is "not connected", calls nothing and keeps the list', T, async () => {
   const v = vault({ shop: jiraYaml() });
   await syncVault({ vault: v, env: ENV, fetchFn: fakeJira().fetchFn, now: NOW });
@@ -220,7 +248,7 @@ test('syncVault: a missing variable is "not connected", calls nothing and keeps 
   assert.match(r.failed[0].reason, /not connected.*J_TOKEN/);
   const y = readBack(v);
   assert.match(y.error, /not connected.*J_TOKEN/);
-  assert.match(y.error, /restart/); // a cockpit started before the variable was set does not see it
+  assert.match(y.error, /secrets\.env/); // says where it goes; the file is read at each run, so no restart is asked for
   assert.equal(y.tasks[0].id, 'SHOP-12');
 });
 
