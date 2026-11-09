@@ -385,6 +385,40 @@ function doneIds(entries) {
 const flowItem = (id) => (/^[A-Za-z][A-Za-z0-9._-]*$/.test(id) && !/^(true|false|null)$/.test(id) ? id : quoted(id));
 const quoted = (v) => `"${String(v).replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
+/** Silence longer than this is a break whoever writes next: a resumed session may keep its id. No gap between two ledger
+ *  lines of the 63 eval runs passed 9 minutes (2026-11-08), so two hours leaves room for a long check. */
+const LONG_SILENCE_MS = 2 * 60 * 60000;
+
+/** The run's clock (run contract §6): minutes from `started` to `end`, less the time nobody could work on the run: the gap
+ *  after a `waiting` gate line, the gap before a session new to the run takes over, and any silence past two hours. Without
+ *  this a run resumed the next day was over budget at its first check. `session` is the session asking, for the stretch
+ *  from the last line to `end`. A shorter silence counts as work, so a long check spends budget; two sessions taking turns
+ *  are no break, so the clock keeps running for them. */
+export function activeMinutes(entries, started, end, session) {
+  const startedAt = Date.parse(String(started));
+  const endAt = typeof end === 'number' ? end : Date.parse(String(end));
+  const seen = new Set();
+  let lastSession = null;
+  const paused = (line, gap, nextSession) => (line.kind === 'gate' && line.result === 'waiting')
+    || gap > LONG_SILENCE_MS
+    || Boolean(lastSession && nextSession && !seen.has(nextSession));
+  let idle = 0;
+  let prev = null;
+  let prevAt = startedAt;
+  for (const e of entries) {
+    const at = Date.parse(e.ts);
+    if (Number.isNaN(at)) continue;
+    const gap = Math.max(0, at - prevAt);
+    if (prev && paused(prev, gap, e.session)) idle += gap;
+    prev = e;
+    prevAt = Math.max(prevAt, at);
+    if (e.session) { seen.add(e.session); lastSession = e.session; }
+  }
+  const tail = Math.max(0, endAt - prevAt);
+  if (prev && paused(prev, tail, session)) idle += tail;
+  return Math.max(0, Math.floor((endAt - startedAt - idle) / 60000));
+}
+
 /** Keep state.yaml current from the lines just appended, so it never lags the ledger (a 2026-11-07 run: hand rewrites stopped
  *  an hour before the run did, and the cockpit showed a gate already passed). Every append stamps `updated` and
  *  `elapsed_min`; the last step or gate line's `next` and `progress` replace the state's. Only top-level keys the file
@@ -400,15 +434,16 @@ export function syncState(run, objs) {
     const ts = objs.at(-1).ts;
     const set = { updated: quoted(ts) };
     let next = String(state.next ?? '');
+    const { entries } = readLedger(run);
     const started = Date.parse(String(state.started));
-    if (!Number.isNaN(started)) set.elapsed_min = String(Math.max(0, Math.floor((Date.parse(ts) - started) / 60000)));
+    if (!Number.isNaN(started)) set.elapsed_min = String(activeMinutes(entries, state.started, ts));
     for (const o of objs) {
       if (o.kind !== 'step' && o.kind !== 'gate') continue;
       for (const k of STATE_FROM_LINE) if (typeof o[k] === 'string' && o[k].trim()) set[k] = quoted(o[k].trim());
       if (typeof o.next === 'string' && o.next.trim()) next = o.next.trim();
     }
     if (CLOSED.includes(state.status)) { delete set.next; next = String(state.next ?? ''); } // a closed run keeps next: END (shared/dod.md)
-    const done = doneIds(readLedger(run).entries).filter((id) => id !== next);
+    const done = doneIds(entries).filter((id) => id !== next);
     let out = text.replace(/^( {2}do_not_redo:)[ \t]*(\[(?:"(?:[^"\\\r\n]|\\.)*"|[^\]"\r\n])*\]|~)?([ \t]+#[^\r\n]*)?(?=\r?$)/m,
       (_m, key, _val, comment) => `${key} [${done.map(flowItem).join(', ')}]${comment ?? ''}`);
     // The key's value is replaced; a trailing comment after it (the template's) is kept.

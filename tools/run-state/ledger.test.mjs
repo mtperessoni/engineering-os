@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { KINDS, checkEntry, append, has, validateRun } from './ledger.mjs';
+import { KINDS, checkEntry, append, has, validateRun, activeMinutes } from './ledger.mjs';
 
 const T = { timeout: 20000 };
 const SCRIPT = path.join(import.meta.dirname, 'ledger.mjs');
@@ -643,10 +643,46 @@ test('plan 023 slice 6: a waiting gate may carry a structured ask; a wrong one i
   bad({ ...ask, items: [{ ...ask.items[0], recommended: 'C' }] }, /ask\.items\[0\]\.recommended C is not one of its letters/);
 });
 
+test('activeMinutes: the clock skips a wait on the owner and the break between two sessions, and nothing else', T, () => {
+  const S = '2026-11-06T10:00:00Z';
+  const stamp = (m) => new Date(Date.parse(S) + m * 60000).toISOString();
+  const at = (m, o = {}) => ({ ts: stamp(m), kind: 'step', session: 'a', ...o });
+  const wait = { kind: 'gate', id: 'G1', result: 'waiting' };
+  assert.equal(activeMinutes([], S, stamp(45)), 45, 'no lines: all of it counts');
+  assert.equal(activeMinutes([at(10), at(30)], S, stamp(30)), 30, 'one session: all of it counts');
+  assert.equal(activeMinutes([at(10), at(20), at(1460, { session: 'b' }), at(1470, { session: 'b' })], S, stamp(1470)), 30, 'a session break does not count');
+  assert.equal(activeMinutes([at(10, wait), at(500, { kind: 'answer' }), at(510)], S, stamp(510)), 20, 'a wait on the owner does not count');
+  assert.equal(activeMinutes([at(10)], S, stamp(2000), 'b'), 10, 'a new session checking before its first line');
+  assert.equal(activeMinutes([at(10, wait)], S, stamp(2000), 'a'), 10, 'still waiting');
+  assert.equal(activeMinutes([at(10)], S, stamp(100), 'a'), 100, 'a long check in one session still spends budget');
+  assert.equal(activeMinutes([at(10)], S, stamp(130), 'a'), 130, 'two hours of silence is still work');
+  assert.equal(activeMinutes([at(10)], S, stamp(131), 'a'), 10, 'past two hours it is a break, even under the same session id (a resume may keep it)');
+  assert.equal(activeMinutes([at(10), at(1450), at(1460)], S, stamp(1460)), 20, 'the same, between two lines');
+  assert.equal(activeMinutes([at(10, { session: undefined }), at(60, { session: 'b' })], S, stamp(60)), 60, 'a line with no session is never a break');
+  assert.equal(activeMinutes([at(10), at(15, { session: undefined }), at(35, { session: 'b' })], S, stamp(35)), 15, 'a line with no session does not hide the break around it');
+  assert.equal(activeMinutes([at(10), at(40, { session: 'b' }), at(70), at(100, { session: 'b' })], S, stamp(100)), 70, 'only a session new to the run is a break: two sessions taking turns keep the clock running');
+  assert.equal(activeMinutes([at(30), at(10, { session: 'b' })], S, stamp(30)), 30, 'time running backwards never adds to the clock');
+});
+
 // State sync (a 2026-11-07 bug-resolution run: hand rewrites of state.yaml lagged the ledger by an hour, so the cockpit and a resumed session
 // read "G2 waiting, next S20" while the run was at G5): every append keeps state.yaml current from the lines it writes.
 const SYNCED = STATE.replace('started: 2026-11-06T10:00:00Z\n', 'started: 2026-11-06T10:00:00Z\nupdated: 2026-11-06T10:00:00Z\nprogress: ~\n');
 const stateOf = (run) => fs.readFileSync(path.join(run, 'state.yaml'), 'utf8');
+
+test('a previous run\'s record copied under work/ passes validate, though its citations point at files of that run', T, () => {
+  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+  fs.mkdirSync(path.join(run, 'work', 'previous'), { recursive: true });
+  fs.writeFileSync(path.join(run, 'work', 'previous', 'checks.md'), 'Build green: see evidence/checks/build.txt\n');
+  append(run, 'evidence', { id: 'E-P2.14', claim: 'reused: ticket-tester-r1 green, same commit', status: 'confirmed', artifact: 'work/previous/checks.md' }, { session: 'a' });
+  assert.deepEqual(validateRun(run), []);
+});
+
+test('append writes the active clock: elapsed_min skips the break before a resumed session', T, () => {
+  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+  fs.writeFileSync(path.join(run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-11-06T10:10:00Z', kind: 'step', step: 'S1', result: 'done', session: 'first' })}\n`);
+  append(run, 'step', { step: 'S2', result: 'done' }, { session: 'second' });
+  assert.match(stateOf(run), /^elapsed_min: 10$/m);
+});
 
 test('append writes a step line\'s next and progress, updated and elapsed_min into state.yaml, nothing else', T, () => {
   const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);

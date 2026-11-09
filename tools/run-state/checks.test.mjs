@@ -43,6 +43,15 @@ test('budget: elapsed minutes from started, and X-BUDGET at or past stop_at_min'
   assert.deepEqual(budget({ started: '2026-11-06T10:00:00Z', stop_at_min: null }, now), { elapsed_min: 90, stop_at_min: null, exceeded: false });
 });
 
+test('budget: a session resumed a day later is not over budget for the time nobody worked', T, () => {
+  const state = { started: '2026-11-06T10:00:00Z', stop_at_min: 60 };
+  const entries = [{ ts: '2026-11-06T10:30:00Z', kind: 'step', session: 'first' }];
+  const nextDay = new Date('2026-11-07T10:00:00Z');
+  assert.deepEqual(budget(state, nextDay, { entries, session: 'second' }), { elapsed_min: 30, stop_at_min: 60, exceeded: false });
+  assert.equal(budget(state, nextDay, { entries, session: 'first' }).exceeded, false, 'a resume that keeps the session id is no different');
+  assert.equal(budget(state, new Date('2026-11-06T11:30:00Z'), { entries, session: 'first' }).exceeded, true, 'a long check in the same session still spends budget');
+});
+
 test('CLI: render exits 1 with the problems, files reads a list file, budget reads state.yaml', T, () => {
   const d = tmp();
   fs.writeFileSync(path.join(d, 'body.md'), 'Fixed in {sha}.\n');
@@ -60,6 +69,11 @@ test('CLI: render exits 1 with the problems, files reads a list file, budget rea
   r = cli('budget', d);
   assert.equal(r.status, 1, 'X-BUDGET exits 1');
   assert.match(r.stdout, /X-BUDGET/);
+  fs.writeFileSync(path.join(d, 'state.yaml'), 'started: 2026-11-06T10:00:00Z\nstop_at_min: 30\n');
+  fs.writeFileSync(path.join(d, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-11-06T10:10:00Z', kind: 'gate', id: 'G1', result: 'waiting', evidence: 'x' })}\n`);
+  r = cli('budget', d);
+  assert.equal(r.status, 0, 'the CLI reads the ledger: a run waiting on the owner stops its clock');
+  assert.match(r.stdout, /elapsed_min 10 /);
   assert.equal(cli('bogus').status, 2);
 });
 

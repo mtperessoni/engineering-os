@@ -25,6 +25,7 @@
 | The diff implements something a source put out of scope | a Medium finding with the paths | TT-P1-04 |
 | The owner asks to re-test after a fix | a re-test of the last closed run: full P2, failed and touched rows re-proved, the rest run once; each previous finding shown as fixed, still failing or not re-tested | TT-RT-06, TT-P1-11 |
 | A criterion changed since the run being re-tested | the re-test becomes a full run, said on the scope line | TT-P1-11 |
+| The last run stopped `partial` or `abandoned` and the owner asks to test again | a new run continues it: at the same commit only what it did not finish runs; the owner's answers are asked again | TT-RT-07 |
 
 ## Running
 
