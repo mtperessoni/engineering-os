@@ -47,7 +47,7 @@ export const GATE_MILESTONES = {
   'pr-review': { 'G3.1': 'reviewed', 'G4.1': 'shipped' },
   'pr-feedback': { 'G1.1': 'approved', 'G2.1': 'verified', 'G3.1': 'shipped' },
   'doc-audit': { 'G3.1': 'approved', 'G5.1': 'verified' },
-  'ticket-tester': { 'G-PLAN': 'planned', 'G-AC': 'verified' },
+  'ticket-tester': { 'G-PLAN': 'planned', 'G-AC': 'verified', 'G-GREEN': 'verified' },
 };
 
 /** What a skill that ended well achieved, as a stage and a plain sentence. A skill not listed is no stage, except a

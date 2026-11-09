@@ -306,7 +306,7 @@ export function checkEntry(kind, entry) {
   return errs;
 }
 
-function readLedger(run) {
+export function readLedger(run) {
   const file = path.join(run, LEDGER);
   if (!fs.existsSync(file)) return { file, text: '', entries: [], errors: [] };
   const text = fs.readFileSync(file, 'utf8');
