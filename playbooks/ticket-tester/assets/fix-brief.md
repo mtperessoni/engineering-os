@@ -18,14 +18,15 @@ The files these name at a step (contract §4's table of lines, the project's map
 2. Part B: each finding's regression test ran red before the edit and green after it, with its record in `evidence/fix/F<n>.md`, and one commit per finding, the message through a file.
 3. Part B: the related checks of step 28 are in `evidence/fix/`, and every failure there is in the baseline.
 
-**Never.** Write `ledger.jsonl` or `state.yaml`; change a file in part A; change a file outside `approved-files.txt`, a safety net ([R-SAFE-01]), or loosen a test ([R-TEST-03]) in part B; `stash`, `reset`, `restore` or `commit --amend` ([R-GIT-01]); push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return ([R-OPS-01], every process hidden per [R-OPS-03]); read a credential's value.
+**Never.** Write `ledger.jsonl` or `state.yaml`; change a file in part A; change a file outside `approved-files.txt`, a safety net ([R-SAFE-01]), or loosen a test ([R-TEST-03]) in part B; `stash`, `reset`, `restore` or `commit --amend` ([R-GIT-01]); push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden per [R-OPS-03]); read a credential's value.
 
 **Ledger and progress.** Where a step or a reference says to append a line (`step`, `evidence`, `process`, `baseline`, `side_effect`), add it to `subagents/fix-r<n>-lines.txt`, one `<kind> <json>` per line, with the fields of contract §4's table and each SHA from git, for the main thread to append. As each step ends, and the moment you start a process or make a tree, add a line to `subagents/fix-r<n>-progress.txt` (the step; the pid and command; the path and SHA).
 
-**Done when** the part's items hold, or a stop of `references/fix-to-green.md` §4 fires (a file outside the list, a red for another reason, three failed fixes for one finding), or the main thread tells you to stop: return it as a gap with the delta.
+**Done when** the part's items hold, or a stop of `references/fix-to-green.md` §4 fires (a file outside the list, a red for another reason, three failed fixes for one finding), or the main thread tells you to stop: return it as a gap with the delta. Past about 60 calls: write the next `subagents/fix-r<n>-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
 
 **Return** into `subagents/fix-r<n>-report-a.md` or `subagents/fix-r<n>-report-b.md`, or the next report the main thread names, at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - per finding: the cause and the recommended option (part A); red, green and the commit SHA from git (part B);
 - risks: each caller no row or test covers, with how the re-test checks it;
 - fix branch and tree path, and the fix HEAD from git, for `repos.<key>.fix_branch`;
-- gaps.
+- gaps;
+- the last line, exactly `report: done`.

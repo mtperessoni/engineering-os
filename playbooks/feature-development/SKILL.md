@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs shell, git and a tracker connector; browser automation for a flow with a UI; a design connector only when the design binding names one."
 metadata:
   eos-kind: "skill"
-  eos-version: "0.5.0"
+  eos-version: "0.6.0"
   eos-maturity: "draft"
   eos-origin: "v0.5: rewritten as a light skill after a pre-use audit and the owner's restated flow (plan 031, 2026-11-08), with the fixes measured on bug-resolution (plan 020) and pr-feedback (66814e2)."
   eos-owner: "owner"
@@ -62,7 +62,7 @@ Folder: `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r<N>/`
 
 ## Map
 
-Read only, at `origin/<pr_base>`, with `git show` and `git grep`; no checkout and no test or server run. Fill `assets/map-brief.md`, save it to `subagents/`, and dispatch one read-only subagent ([R-AGT-01], [R-AGT-02]). Its 15 lines go to `subagents/map.txt`; open the map file by range only for what the plan needs. Do it yourself only when the ticket names at most 3 files in one repository.
+Read only, at `origin/<pr_base>`, with `git show` and `git grep`; no checkout and no test or server run. Fill `assets/map-brief.md`, save it to `subagents/`, and dispatch one read-only subagent of type `eos-executor` (`general-purpose` where that type is not installed, or when the ticket links a design, whose frames it reads through a connector) ([R-AGT-01], [R-AGT-02]). Its 15 lines go to `subagents/map.txt`. After any blocker it names, a report that starts with `ceiling`, or has no closing `report: done`, goes to a new subagent with the same brief, the last `subagents/map-state-<k>.md` and the answer file `map-2.txt`, at most 2 hand-overs, then ask. Open the map file by range only for what the plan needs. Do it yourself only when the ticket names at most 3 files in one repository.
 
 ## Plan
 
@@ -80,7 +80,7 @@ On the answer: an `answer` line per item, then `estimate_min`, and `stop_at_min`
 
 ## Review
 
-One read-only subagent over the combined diff, with the brief in section 2 of `shared/review-brief.md` and `sheets/plan.md` as what the change must do. Save the brief to `subagents/review-r<n>-brief.md`, its lines to `subagents/review-r<n>.txt`, and append a `review` line. Say `review: <n>/3`.
+One read-only subagent of type `eos-reviewer` (`general-purpose` where that type is not installed) over the combined diff, with the brief in section 2 of `shared/review-brief.md` and `sheets/plan.md` as what the change must do. Save the brief to `subagents/review-r<n>-brief.md`, its lines to `subagents/review-r<n>.txt`, and append a `review` line. A hand-back from that type without its `review: done` line was cut, and one that lists checks not completed is unfinished: a new reviewer takes the checks left, in the same round. Say `review: <n>/3`.
 
 Check each finding against the code, and drop what does not hold. **At most 3 rounds; stop at the first round with no Critical or High** ([R-REV-01]). A Critical or High is fixed under Build, and the next round reads only the fix diff. A Medium or Low is fixed once when cheap and asks for no new round; the rest go on the validation sheet. A Critical or High still open after round 3: show it on the validation sheet and ask.
 

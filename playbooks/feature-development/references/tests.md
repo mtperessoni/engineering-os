@@ -10,7 +10,9 @@ The specs are written here, after the code and its review, so they have **no red
 
 ## 2. E2e
 
-Hand this to one test subagent ([R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks is asked now, by you.
+Hand this to one test subagent of type `eos-executor` (`general-purpose` where that type is not installed) ([R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks is asked now, by you, and the answer continues the same subagent.
+
+When it returns, a credential named as missing or rejected comes first: ask now. Then a report that starts with `ceiling`, or has no closing `report: done`, goes to a new subagent with the same brief, the state file when there is one (else the specs and outputs on disk) and the next answer file (`tests-2.txt`): at most 2 hand-overs, then ask now.
 
 ```text
 Goal: prove each acceptance criterion of {ticket key} end to end at {repo}@{sha12}. Edit only spec files and the helpers they need; report any product defect, never fix it.
@@ -20,13 +22,18 @@ Inputs: {run}/sheets/plan.md (the criteria and how each is tested), the worktree
 Every server you start is recorded in the command that starts it, and again in the one that stops it: start it in the background, `P=$!`, then `node "$EOS_CORE/tools/run-state/ledger.mjs" append {run} --batch - <<EOF`, unquoted so the pid expands, then `process {"command":"<the command>","event":"started","pid":$P}`, then `EOF`; on stopping, the same line with `"event":"stopped"`.
 
 - Backend: start the real API from this worktree, never mocks. Exercise each criterion's endpoint over HTTP, keeping the script and output in {run}/evidence/, then run the repository's whole API test suite against it.
-- UI: write Playwright specs in {folder}, one per flow, reaching the exact state each criterion names (a loading state needs a held request, an error needs a forced one). Read the page by its text snapshot before any screenshot ([R-CTX-01]).
+- UI: write Playwright specs in {folder}, one per flow, reaching the exact state each criterion names (a loading state needs a held request, an error needs a forced one). Read the page by its text snapshot before any screenshot ([R-CTX-01]). Before a flow's first spec, explore it with a short discovery spec: reach the screen, print its text snapshot and the requests it makes, learn the selectors, then write the spec. Headless is how the browser runs, never a reason to skip this. A discovery spec proves nothing and is not kept.
+- Data a flow needs comes from the seeds or this stack's API; when neither gives it, return a gap and never hunt for a record.
 - Design items, only when the plan lists them: one screenshot at the frame's width per screen, kept in {run}/evidence/, and say which items are present, in order, with the drawn copy.
 - A flow that has both runs both.
 
-One pass, every spec in one command, headless, with a reporter that prints each test's name and failure (`--reporter=list`). A failure: read it and say whether it is the product, the spec or the environment. Repeat only that spec, in one command (`--repeat-each=3`), to tell a flaky result from a real one; an intermittent pass does not count as proved. One attempt to fix the environment with a named change; still down is a gap, never "not verified".
+One pass, every spec in one command, headless, with a reporter that prints each test's name and failure (`--reporter=list`). A failure: read it and say whether it is the product, the spec or the environment. Repeat only that spec, in one command (`--repeat-each=3`), to tell a flaky result from a real one; an intermittent pass does not count as proved. One attempt to fix the environment with a named change; still down is a gap, never "not verified". At most 5 attempts or 15 minutes per spec, the stack's start not counted; past that the spec is a gap with its last failure. The same failure twice after a named change is a gap at once ([R-TEST-03]).
 
-Stop every server by PID before you return. Return at most 15 lines: per criterion, the method, the result and its file; the specs added; the defects; the gaps.
+A credential that is missing, or that the login step itself, with a fresh session, rejects: stop and return it at once as a gap, spending no attempts. A 401 or 403 after the login is not this: it may be the defect.
+
+Past about 60 calls, stop at the next safe point, write what is done, what is left and every server still up with its PID to {run}/subagents/tests-state-<k>.md (k from 1), start your report with `ceiling` and return: a new subagent continues from that file.
+
+Stop every server by PID before you return, except one that file hands over. Return at most 15 lines: per criterion, the method, the result and its file; the specs added; the defects; the gaps; the last line, exactly `report: done`.
 ```
 
 Commit the specs, unless the folder is git-ignored or the team's conventions forbid it: then copy them with their output to `evidence/` and say so on the ship sheet.

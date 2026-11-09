@@ -4,9 +4,9 @@ Read when step 14 starts. Running checks, writing specs, chasing failures and re
 
 ## Proof subagent (steps 14 to 20)
 
-Render `assets/prove-brief.md` into `subagents/prove-brief.md` and dispatch one subagent with it, in the background ([R-AGT-01], [R-AGT-02]). Contract §4b says how the two threads work: its lines file, its progress file, the wait, the budget. It writes the records these steps name and returns at most 15 lines into `subagents/prove-report.md`. It asks the owner nothing, and stops every process it started before it returns.
+Render `assets/prove-brief.md` into `subagents/prove-brief.md` and dispatch one subagent of type `eos-executor` (`general-purpose` where that type is not installed, or when `ac_verify` is a team skill or P4 reads the frame through a `design` connector, because that type has neither) with it, in the background ([R-AGT-01], [R-AGT-02]). When the `workspace` binding is a skill or has an `after:` skill, the main thread makes the detached trees first and the brief names them. Contract §4b says how the two threads work: its lines file, its progress file, the wait, the budget. It writes the records these steps name and returns at most 15 lines into `subagents/prove-report.md`. It asks the owner nothing, and stops every process it started before it returns, except one its state file names at the ceiling.
 
-When it returns, the main thread reads `subagents/prove-report.md`, then in one call:
+A report that starts with `ceiling`, or has no closing `report: done`, goes to the next subagent as contract §4b says, and only the last report goes on below. A gap that names a call its tools cannot make (a PR host's status behind a connector): the main thread runs it, writes the output to `evidence/` and continues the subagent. When it returns, the main thread reads `subagents/prove-report.md`, then in one call:
 - `ledger.mjs append <run> --batch @<run>/subagents/prove-lines.txt`, then the rename contract §4b says: the `step` lines of steps 14 to 20 with the dispatch fields (contract §4), each tree as `made: this run` with its `evidence` line, one `process` line `started` and `stopped` per process with its pid, one `evidence` line per record and per row, with each finding `F<n>`'s row and severity;
 - the gate lines `G-BUILD` and `G-AC` on those records;
 - the `state.yaml` rewrite of `repos.<key>.worktree`.
