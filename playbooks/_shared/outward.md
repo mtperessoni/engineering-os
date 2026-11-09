@@ -16,7 +16,7 @@ Nothing leaves the machine before the owner's answer in this session ([R-OUT-01]
 
 - Every body is rendered to a file under `<run>/ship/` and shown in full on the playbook's sheet (`sheets/<kind>.md`); `ship/` holds only what leaves the machine, as sent, and the `side_effect` line of an action that sent a file names it in `body` (run-contract §4). File names: `pr-<repo>.md` (a PR body; plan B adds `-S<n>`), `ticket-comment.md` (`-S<n>` under plan B), `verdict.md` (a request-changes body), `withdraw.md` (a dismissal message), `summary.md` (a summary comment), `reply-<thread>.md`, `description-<repo>.md`, `commit-<change>.txt` (a commit or merge message, always through a file, [R-GIT-01]).
 - Actions with no body render nothing: a push, a resolve, an approval without a note, an upload, and a GitHub re-request (`--add-reviewer`). A note to the reviewers is its own summary-comment item.
-- **Render check**: every body passes `node "$EOS_CORE/tools/run-state/checks.mjs" render <files>` before the sheet is shown. Exit 1 names each unfilled placeholder, `undefined`, `null`, literal `\n`, empty label or credential-shaped value with its line; it blocks the sheet until the body is rendered again and the check passes. Record the result as one `evidence` line (`kind: check`, artifact the check's output file).
+- **Render check**: every body passes `node "$EOS_CORE/tools/run-state/checks.mjs" render <files>` before the sheet is shown. Exit 1 names each unfilled placeholder, `undefined`, `null`, literal `\n`, empty label or credential-shaped value with its line; it blocks the sheet until the body is rendered again and the check passes. It records nothing: it can be rerun at any time (EFF-27).
 - A B answer re-renders the edited body, runs the render check, shows it, and waits for a new yes. An unseen body is never posted.
 
 ## 3. What every outward sheet shows
@@ -26,8 +26,8 @@ The owner decides from the sheet alone, so each sheet with outward items carries
 - **Render check**: pass, with its evidence ID.
 - **Blocked items** (`X-DEP`: no route, no EP-pr, no host procedure, no login): each listed with what is missing and its body file, so a blocked item is never mistaken for a missing one.
 - **Tracker**: a ticket-comment item only when a `tracker` is bound; under `kind: none` the sheet says "no tracker bound".
-- **Time**: the go-ahead's estimate vs the minutes spent since the go-ahead answer (run-contract §6, like with like), citing the estimate's record and this sheet's own budget record.
-- **Outward count**: what has left the machine so far, from this gate's `E-<gate id>-outward` line (run-contract §5a).
+- **Time**: the go-ahead's estimate vs the minutes spent since the go-ahead answer (run-contract §6, like with like), citing the estimate's record and this gate's snapshot `E-<gate id>-snap` (run-contract §6).
+- **Outward count**: what has left the machine so far, from the same snapshot.
 - **Not done**: what the run leaves, and where it goes, labelled like every fact line; a template never marks it "no fact".
 - **Answer lines**: when the sheet records the owner's answers and what followed them, each line that states a fact is labelled (run-contract §7).
 - **Outside the project** (run-contract §7).

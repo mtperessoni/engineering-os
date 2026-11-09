@@ -53,13 +53,13 @@ A run that ends at the reproduction sheet, the handoff sheet or with go-ahead it
 {Each default, with why and the fact it rests on ({label}, {evidence ID}). Each deviation: every `deviation: true` line of the ledger, by its ID ({label}, E-{step}-dev-{n}); or "no deviation" citing the deviation check (contract §7) ({label}, {evidence ID}).}
 
 ## Side effects
-{Each outward action: answer, host id, read-back result; or "none"} ({label}, {evidence ID}, E-Finish-outward).
+{Each outward action: answer, host id, read-back result; or "none"} ({label}, {evidence ID}, E-Finish-snap).
 
 ## Not done
 {Each item with an estimate and where it goes: Next, a new delivery, a handoff; X-DEP items; checks not run; each ({label}, {evidence ID}) | none ({label}, {evidence ID})}
 
 ## Time
-{The go-ahead estimate (E-G2) against the minutes since the G2 answer; the scope estimate (E-S6) against the total elapsed_min; stop_at_min; each spent value as its budget evidence line states it; the reason when more than 50 % off (contract §6, like with like)} ({label}, {budget evidence ID}).
+{The go-ahead estimate (E-G2) against the minutes since the G2 answer; the scope estimate (E-S6) against the total elapsed_min; stop_at_min; each spent value as the snapshot states it; the reason when more than 50 % off (contract §6, like with like)} ({label}, E-Finish-snap).
 
 ## Next
 1. {choice: what it does; recommended, because ...}

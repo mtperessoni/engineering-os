@@ -11,7 +11,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Not fixable here, to Next as a bug run: {F{n}: {merged subject | contract change | other repository | other team} | none}. ({confirmed | probable}, E-{id})
 - Defaults taken and deviations:
   - {each default with the fact it rests on | none} ({confirmed | probable}, E-{id})
-- Time: spent {min} of the run; this fix {min}; the run now stops at {stop_at_min}. ({confirmed}, E-{id})
+- Time: spent {min} of the run; this fix {min}; the run now stops at {stop_at_min}. ({confirmed}, E-G-FIX-snap)
 
 Fixes (one block per finding, in the order they are fixed)
 - F{n} {severity} {row}: {what fails, one line}.

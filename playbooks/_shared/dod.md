@@ -6,7 +6,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 
 1. **Stop** every process the run started: each `process` line without a later `stopped`, by its PID or task id ([R-OPS-01]), then append its `stopped` line.
 2. **Remove** the worktrees a `step` line marks `made: this run` (run-contract §2a step 5), except a tree the playbook keeps (a fix tree with unpushed work, which the report lists).
-3. Write `report.md` (§3), then append the **G-DOD** line (§2).
+3. Append `E-Finish-snap` (run-contract §6), the one Finish snapshot that `report.md`, the close and the final message cite; write `report.md` (§3), then append the **G-DOD** line (§2).
 4. **G-LEARN** (§4).
 5. **Close** the run (§5).
 6. **Sync the Vault**, only when `project.yaml` says `remote: allowed`: `node "$EOS_CORE/tools/vault-sync.mjs" --vault <Vault> --paths <run> --message-file <run>/work/sync-message.txt --push`. A local-only project keeps its run on this machine. A refused sync is reported, never forced.
@@ -43,7 +43,7 @@ Written in English by the session that runs the playbook. A playbook's own closi
 - **Defaults taken and deviations**: every default, and every `deviation: true` line of the ledger by its ID, or "none" citing the deviation check (run-contract §7).
 - **Side effects**: each outward action with its host id; "none" when there were none.
 - **Not done**: each item with where it goes (Next, a new delivery, a handoff).
-- **Time**: estimate, `stop_at_min`, spent, the spent minutes citing the budget record made for the report (run-contract §6); the go-ahead estimate against the minutes since the go-ahead answer, the scope estimate against the total (run-contract §6, like with like); the difference feeds `shared/estimating.md` calibration.
+- **Time**: estimate, `stop_at_min`, spent, the spent minutes citing `E-Finish-snap` (run-contract §6); the go-ahead estimate against the minutes since the go-ahead answer, the scope estimate against the total (run-contract §6, like with like); the difference feeds `shared/estimating.md` calibration.
 - **Next**: numbered choices for the owner (run-contract §7).
 
 ## 4. G-LEARN
@@ -61,4 +61,4 @@ Right after G-LEARN, and on every exit that ends the run: set `status:`, set `ne
 - `partial`: a DoD item is unmet, or an exit fired (`X-DEP`, `X-BUDGET`, a handoff, and the rest of `shared/exceptions.md`).
 - `abandoned`: the owner stopped it.
 
-Then append `E-Finish-outward` (run-contract §5a, Outward count), write the final message from `shared/final-message.md` (outcome, the claims that matter, each with its label and every count as the sheet or report states it, and the numbered choices of `report.md` Next, which end it), run the label check on it (run-contract §7) and print it.
+Then write the final message from `shared/final-message.md` (outcome, the claims that matter, each with its label and every count as the sheet or report states it, a pointer to `report.md`, and the numbered choices of `report.md` Next, which end it; its time cites `E-Finish-snap`), run the label check on it (run-contract §7) and print it.

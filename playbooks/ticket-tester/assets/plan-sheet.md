@@ -10,7 +10,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Plan: work/test-plan.md, printed below the questions in short. ({confirmed}, E-{id})
 - Defaults taken and deviations:
   - {each default, the fact it rests on} ({confirmed | probable}, E-{id})
-- Time: {min} spent of the {min} estimate; the run stops at {stop_at_min}. ({confirmed}, E-S0.7-estimate, E-P1.13-time)
+- Time: {min} spent of the {min} estimate; the run stops at {stop_at_min}. ({confirmed}, E-S0.7-estimate, E-G-ASK-snap)
 
 Questions (at most five; each has a default the run takes on "take every default")
 1. {Only when the ticket has no criteria, always first} The ticket states no acceptance criteria. Default: A. A) derive criteria from the description, as defaults marked `probable: reading` B) stop.
