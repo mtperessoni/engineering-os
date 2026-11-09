@@ -68,4 +68,4 @@ Needs a shell, git and Node; works offline; no tracker and no PR host. No bindin
 | [metrics.md](metrics.md) | the planted-defect eval and its seven graders |
 | [open-questions.md](open-questions.md) | known gaps and inconsistencies |
 
-The agent's text: [playbooks/doc-audit/SKILL.md](../../../playbooks/doc-audit/SKILL.md).
+The agent's text: [playbooks/doc-audit/SKILL.md](../../../playbooks/doc-audit/SKILL.md), an index whose step numbers are stable; each step's full text is in its phase file under [references/phases/](../../../playbooks/doc-audit/references/phases/s0-start.md), so "`SKILL.md` step N" in an Implemented-in cell means step N there.

@@ -5,7 +5,7 @@ description: >-
 compatibility: "Windows Task Scheduler, Node and git; Bitbucket credentials as BITBUCKET_USER/BITBUCKET_TOKEN user variables or ~/.netrc."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.1.0"
+  eos-version: "0.1.1"
   eos-maturity: "draft"
   eos-origin: "Plan 021 (2026-11-08): the owner asked for recurring PR reviews per project (scan Bitbucket, skip PRs that are theirs or still have open comments of theirs), easy to register, visible in the cockpit, and running without Engineering OS."
   eos-owner: "owner"
@@ -18,9 +18,13 @@ metadata:
 
 Register and manage the scheduled jobs of the project this session was opened in. Below, `<cron>` is `node "$EOS_CORE/tools/cron/cron.mjs"` and `<repo>` is the project's main checkout: the parent of `git rev-parse --path-format=absolute --git-common-dir`. How a start works (window re-check, lock, triage T1–T7, draft guard, records) is in Core's `changes/021-project-crons/plan.md`; read it only when the owner asks why a PR was or was not reviewed.
 
+| Phase | What it produces | Gate | Read on entry |
+|---|---|---|---|
+| All | the job on its decision sheet, the registered task | the owner's yes on the sheet | `shared/run-contract.md §5` (start) |
+
 ## S0 Start
 
-Read `shared/run-contract.md` first, for its gates and outward-action rules. This playbook keeps no run folder: the job file, state and run records live in the project, and the sheet is in chat. It never posts, approves or sends anything out ([R-OUT-01]).
+Read `shared/run-contract.md` first, only its §5, for its gates and outward-action rule. This playbook keeps no run folder: the job file, state and run records live in the project, and the sheet is in chat. It never posts, approves or sends anything out ([R-OUT-01]).
 
 ## Manage
 

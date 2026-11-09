@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell, git, Node and a browser runner; a tracker, a PR host and a design connector are used when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.8.0"
+  eos-version: "0.8.1"
   eos-maturity: "draft"
   eos-origin: "Built from the ticket-tester PRD of 2026-11-07 (plan 019) on the owner's bar 'are we 100 % green on all ACs?'; the demand shows inside feature sessions (e2e in 12 and AC verification in 5 of 23). Plan 034, 2026-11-08: this file became an index with one file per phase, and the plan, the proof and the fix moved into subagents, after an audit found the proofs were a quarter of a run's tokens and the rest was reading and writing around them at 200k to 290k per call."
   eos-owner: "owner"
@@ -50,19 +50,75 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 ## S0 Start
 
-Read `references/phases/s0-start.md`; it says which contract section to read at which step. Steps: 0 contract; 1 project; 2 the request; 3 run state and bindings.
+Read `references/phases/s0-start.md` when any of steps 0 to 3 is next; it says which contract section to read at which step. Read `references/phases/p1-plan.md` when any of steps 4 to 13 is next.
 
-## The other phases
+0. Contract
+1. Project
+2. The request
+3. Run state and bindings
+4. Intake
+5. Subject commits
+6. Surface
+7. Scope line
 
-**P1** (`references/phases/p1-plan.md`): 4 intake; 5 subject commits; 6 surface; 7 scope line; 8 rows; 9 derived rows; 10 traceability; 11 design reference; 12 environment and identities; 13 gate.
+## P1 Test plan (G-PLAN, G-ASK)
 
-**P2 to P4** (`references/phases/p2-p4-prove.md`): 14 run the checks; 15 classify every failure; 16 stack; 17 UI rows; 18 API rows; 19 results and findings; 20 compare with the design.
+The same file as steps 4 to 7.
 
-**P5** (`references/phases/p5-verdict.md`): 21 re-read; 22 verdict; 23 final sheet; 24 answers.
+8. Rows
+9. Derived rows
+10. Traceability
+11. Design reference
+12. Environment and identities
+13. Gate
 
-**P6** (`references/phases/p6-fix.md`): 25 fix sheet; 26 fix tree and baseline; 27 regression test, then the fix; 28 related checks; 29 review; 30 re-test to green.
+## P2 Build and existing checks (G-BUILD)
 
-**Finish** (`references/phases/finish.md`): 31.
+Read `references/phases/p2-p4-prove.md` when any of steps 14 to 20 is next.
+
+14. Run the checks
+15. Classify every failure
+
+## P3 Prove the criteria (G-AC)
+
+The same file as P2.
+
+16. Stack
+17. UI rows
+18. API rows
+19. Results and findings
+
+## P4 Layout
+
+The same file as P2.
+
+20. Compare with the design
+
+## P5 Verdict and final sheet (G-REPORT)
+
+Read `references/phases/p5-verdict.md` when any of steps 21 to 24 is next.
+
+21. Re-read
+22. Verdict
+23. Final sheet
+24. Answers
+
+## P6 Fix to green (G-FIX, G-GREEN)
+
+Read `references/phases/p6-fix.md` when any of steps 25 to 30 is next.
+
+25. Fix sheet
+26. Fix tree and baseline
+27. Regression test, then the fix
+28. Related checks
+29. Review
+30. Re-test to green
+
+## Finish
+
+Read `references/phases/finish.md` when the run closes.
+
+31. Cleanup, report, lessons, closed state
 
 ## Progress line
 

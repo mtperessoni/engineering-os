@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell and Node; works offline; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.2.0"
+  eos-version: "0.2.1"
   eos-maturity: "draft"
   eos-origin: "Data-management check of the cockpit, 2026-11-07: 2.6 GB of transcripts in one month, all older than 14 days already digested, cleanupPeriodDays at 180, 58 eval folders left in ~/.claude/projects, and Vault ticket data with no remote and no backup."
   eos-owner: "owner"
@@ -20,9 +20,13 @@ Map local data that has stopped mattering, prove each candidate is safe to delet
 
 Rules are cited by ID and never restated.
 
+| Phase | What it produces | Gate | Read on entry |
+|---|---|---|---|
+| All | the map, the backup, the cleanup sheet, the answered deletions | the owner's answer per item | `shared/run-contract.md §5` (start) |
+
 ## S0 Start
 
-Read `shared/run-contract.md` first, for its gates and outward-action rules. This playbook keeps no run folder: its map lives in the session scratchpad and its sheet in chat, so the contract's run state does not apply. It works on this machine only and never sends anything out ([R-OUT-01]).
+Read `shared/run-contract.md` first, only its §5, for its gates and outward-action rule. This playbook keeps no run folder: its map lives in the session scratchpad and its sheet in chat, so the contract's run state does not apply. It works on this machine only and never sends anything out ([R-OUT-01]).
 
 ## Protected: never a candidate
 

@@ -9,7 +9,7 @@ resolve, call the PR host or the tracker, dispatch a subagent, or write the ledg
 Goal: review {repo key}#{n} "{title}" between merge base {SHA} and head {SHA} ({range rule from step 9}) and
 return candidate findings with failure paths.
 Read first (at most 5):
-1. {installed skill}/SKILL.md, steps 10, 11 and 13 to 16 (how to diff, read at the head, lens passes, record,
+1. {installed skill}/references/phases/p1-p3-find-refute.md, steps 10, 11 and 13 to 16 (how to diff, read at the head, lens passes, record,
    self-refute; step 16's dispatch is not yours)
 2. {installed skill}/references/lenses.md
 3. {installed skill}/references/finding-record.md
@@ -18,6 +18,7 @@ Read first (at most 5):
 Ticket criteria: {AC-n one line each | no ticket}.
 Write only under {run}/evidence/ (diff, integrity.txt, change-map.txt, F<n>.txt, check output) and
 {run}/subagents/reader-{n}-lines.jsonl (one ledger-ready evidence or step line per record, never appended by you).
+Redact what you quote or write as {installed skill}/shared/run-contract.md §4a says.
 Checks: run only per step 11; a worktree you make is detached (run contract §2a), and removed before you return;
 stop every process you start.
 
