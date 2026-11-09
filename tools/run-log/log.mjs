@@ -37,6 +37,7 @@ const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 // A call the permission layer stopped never ran: the owner said no, or it needed an approval nobody gave.
 const DENIED = /doesn't want to proceed|user rejected|permission to use .* (has been|was) denied|denied by the user|requires approval|auto mode classifier|contains simple_expansion|permission for this action was denied/i;
+const NEVER_STARTED = /concurrent subagent limit|agent type .* not found|refusing to use .* worktree/i;
 const SKILL_TEXT = /^Base directory for this skill:\s*(.+)$/m;
 const RESULTS = ['ok', 'partial', 'fail', 'abandoned'];
 const DOC_FILE = /\.(?:md|mdx|txt|rst|adoc|csv)$/i;
@@ -112,7 +113,7 @@ const DIGEST_HEADER = [
   'summary: the one-line roll-up; grep -r "^summary:" over a project folder lists its runs.',
   'tokens: input + output + cache read + cache write, summed over every turn. peak_context: the largest single-turn input. base_context: the first turn input, before any work.',
   'tokens_by / tokens_agents_by: the same totals by kind {in, out, cache_read, cache_write}; cache_read is context re-read each turn, not new work.',
-  'agents[].result: ok | error | stopped | launched | unfinished | unknown; recovered: failed, was resumed and finished.',
+  'agents[].result: ok | error | refused | stopped | launched | unfinished | unknown; refused: never started; recovered: failed, was resumed and finished.',
   'commits[].subject, pr_titles, last_text: the commit subject line, the PR title, the session\'s last message; redacted and cut. areas: where it edited.',
 ];
 const NOTES_HEADER = ['Run log notes: the closing judgment of each delivery (R-LEARN-01), appended by Core tools/run-log/log.mjs note. Do not edit.'];
@@ -256,7 +257,8 @@ function extract(lines) {
         if (u.agent) {
           // Not every background launch sets the input flag; the result text says so.
           if (!err && /launched successfully|working in the background|running in the background/i.test(text)) u.background = true;
-          u.agent.result = err ? 'error' : u.background ? 'launched' : 'ok';
+          // A launch the harness or the owner refused never ran, so it is no failed agent (ALR-AGENT); any other error stays one.
+          u.agent.result = err ? (DENIED.test(text) || NEVER_STARTED.test(text) ? 'refused' : 'error') : u.background ? 'launched' : 'ok';
           if (err) u.agent.errTs = rec.timestamp;
         }
         if (u.check && !(err && DENIED.test(text))) { // a denied check never ran

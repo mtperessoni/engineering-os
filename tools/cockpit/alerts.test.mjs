@@ -24,3 +24,23 @@ test('ALR-CONTEXT: a 200k window keeps its 80 % point, and an ended session neve
   assert.equal(ctx({ peak_context: 170_000, context_window: 200_000 }).length, 1);
   assert.deepEqual(ctx({ peak_context: 900_000, live: false }), []);
 });
+
+const run = (o) => ({ id: 'a/ABC-1/bug-resolution-r1', project: 'a', subject: 'ABC-1', status: 'active', updated: '2026-11-07T20:00:00Z', running: [], problems: [], repos: [], ...o });
+const stale = (session, o) => alertsOf({ runs: [run(o)], sessions: session ? [ses(session)] : [], now: NOW, pathExists: () => false }).filter((a) => a.id === 'ALR-STALE');
+const SINCE_2H = '2026-11-07T20:00:00Z';
+
+test('ALR-STALE: an open tab that finished its turn hours ago does not hide an abandoned run', T, () => {
+  assert.equal(stale({ status: 'idle', status_since: SINCE_2H, waits: false }).length, 1);
+});
+
+test('ALR-STALE: a working session, a session just idle, or one waiting for the owner still holds the run', T, () => {
+  assert.deepEqual(stale({ status: 'busy', status_since: SINCE_2H }), []);
+  assert.deepEqual(stale({ status: 'idle', status_since: '2026-11-07T21:50:00Z', waits: false }), []);
+  assert.deepEqual(stale({ status: 'idle', status_since: SINCE_2H, waits: true }), []);
+  assert.deepEqual(stale({ status: 'idle', status_since: SINCE_2H }), [], 'a record without `waits`: idle waits');
+  assert.deepEqual(stale({ status: 'idle', status_since: SINCE_2H, waits: false, background: [{ desc: 'suite' }] }), [], 'a job still running is work');
+});
+
+test('ALR-STALE: with no session at all it still raises', T, () => {
+  assert.equal(stale(null).length, 1);
+});
