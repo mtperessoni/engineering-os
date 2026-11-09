@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+// account-guard: PreToolUse hook that enforces R-ACCT-01, each work context uses only its own accounts.
+// The map is user-level, ~/.claude/account-map.json (EOS_ACCOUNT_MAP overrides it), and never tracked: it names real
+// addresses, so a tracked copy would be the leak it prevents.
+//   { "contexts": { "<name>": { "remotes": ["host/org/"], "paths": ["C:/dir/"], "gitEmail": "...",
+//                               "claudeAccount": "...", "mcpServers": ["server"] } },
+//     "forbiddenEverywhere": ["..."], "claudeAccountMode": "warn" | "deny" }
+// It blocks (exit 2, reason on stderr; the reason never repeats a forbidden address):
+//   git commit   under an identity that is not the context's (config, -c, --author, GIT_*_EMAIL), with a forbidden
+//                address in the command text, the message file or the added lines, or with a message file it cannot
+//                judge (one the command neither names as readable nor writes itself)
+//   git config   setting user.email to an identity that is not the context's
+//   git push     to a remote of another context, or when an unpushed commit carries another context's identity or a
+//                forbidden address
+//   mcp__*       a mapped server used outside its context, reads included; a forbidden address sent to any server
+//   Write, Edit, NotebookEdit   a forbidden address in the new text
+//   gh, curl, wget and web cmdlets   a forbidden address anywhere in the command
+// A Claude login that is not the context's warns (systemMessage) or blocks, by claudeAccountMode, on commit, push and
+// mapped MCP calls. Reads and searches stay free, and removing an address is never blocked. No map means no opinion,
+// and unreadable input fails open. Known limits: a command hidden in quotes (bash -c "...") or a directory held in a
+// variable is not judged; the hook runs before the command, so `git add x && git commit` in one call shows no staged
+// diff and the push check catches it; merge, cherry-pick, rebase and aliases are judged only at push; a git call that
+// times out judges nothing. The git identity comes from the git config, which holds outside Claude too. A safety net
+// (R-SAFE-01).
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { segments, parseGit, WRAPPERS, CD } from './guard.mjs';
+
+const SHELLS = new Set(['Bash', 'PowerShell']);
+const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
+const OUTWARD = /\b(?:gh|curl|wget|invoke-restmethod|invoke-webrequest|irm|iwr)\b/i;
+const GIT_BINARY = /(?:^|[\\/])git(?:\.exe)?$/i;
+const SHELL_PREFIX = /^(?:then|do|else|\{)$/i;
+const lower = (s) => String(s ?? '').toLowerCase();
+const OK = { block: false };
+
+function git(cwd, ...args) {
+  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000, maxBuffer: 1 << 27, windowsHide: true }); } catch { return ''; }
+}
+
+const slashes = (p) => lower(p).split('\\').join('/');
+const samePath = (a, b) => Boolean(a && b) && slashes(path.resolve(a)) === slashes(path.resolve(b));
+
+/** The context a remote URL text belongs to; `host:org/` (SSH) counts as `host/org/`. Null when none matches. */
+function contextOfUrls(urls, map) {
+  const text = lower(urls).replace(/:/g, '/');
+  for (const [name, c] of Object.entries(map.contexts ?? {})) if ((c.remotes ?? []).some((r) => text.includes(lower(r)))) return name;
+  return null;
+}
+
+/** The context of a directory: by any of its remotes first, then by a path prefix. Null when none matches. */
+export function contextOf(dir, map) {
+  if (!dir) return null;
+  const byRemote = contextOfUrls(git(dir, 'config', '--get-regexp', '^remote\\..*\\.url$'), map);
+  if (byRemote) return byRemote;
+  const here = `${slashes(dir)}/`;
+  for (const [name, c] of Object.entries(map.contexts ?? {})) if ((c.paths ?? []).some((p) => here.startsWith(slashes(p)))) return name;
+  return null;
+}
+
+const forbiddenIn = (text, map) => (map.forbiddenEverywhere ?? []).some((f) => lower(text).includes(lower(f)));
+const addedLines = (diff) => diff.split('\n').filter((l) => l.startsWith('+')).join('\n');
+
+/** A real address unless the map forbids it, so that a reason never repeats a forbidden one. */
+const shown = (address, name, map) => (forbiddenIn(address, map) ? `the login of context "${name}"` : address);
+
+const MSG = {
+  identity: (name, want, map) => `Blocked by account-guard (R-ACCT-01): this repository belongs to context "${name}", whose git identity is ${shown(want, name, map)}. Fix the identity (the ~/.gitconfig includes), never override it for one commit.`,
+  commitText: 'Blocked by account-guard (R-ACCT-01): the commit message or the added lines contain an address the account map forbids. Remove it; refer to the person by name or role.',
+  messageFile: 'Blocked by account-guard (R-ACCT-01): the commit message file cannot be read here, so its text cannot be judged. Write it first, or in this same command, and name it by a literal path.',
+  pushRemote: (name, there) => `Blocked by account-guard (R-ACCT-01): this repository belongs to context "${name}", and this push goes to a remote of context "${there}". Never send one context's commits to another's remote.`,
+  pushIdentity: (name, email) => `Blocked by account-guard (R-ACCT-01): an unpushed commit in this "${name}" repository was made as ${email}, an identity of another context. In a worktree, rewrite the unpushed commits with: git rebase --exec "git commit --amend --no-edit --reset-author" <base>`,
+  pushForbidden: 'Blocked by account-guard (R-ACCT-01): an unpushed commit carries an address the account map forbids, as its author, in its message or in its added lines. In a worktree, rewrite the unpushed commits with: git rebase --exec "git commit --amend --no-edit --reset-author" <base>; an address in the content or the message needs a new commit series without it.',
+  server: (server, owner, here) => `Blocked by account-guard (R-ACCT-01): MCP server "${server}" is logged in with the account of context "${owner}", and this session's directory is ${here ? `in context "${here}"` : 'in no mapped context'}. Open the session in a "${owner}" repository; never use it from here.`,
+  text: 'Blocked by account-guard (R-ACCT-01): this would write or send an address the account map forbids. Remove it; refer to the person by name or role.',
+  login: (name, want, map) => `R-ACCT-01: this Claude login is not the one of context "${name}" (expected ${shown(want, name, map)}). Open this workspace under the right profile (CLAUDE_CONFIG_DIR).`,
+};
+
+/** The verdict on the Claude login for an account-bearing action in a context. */
+function loginVerdict(name, map, account) {
+  const want = map.contexts?.[name]?.claudeAccount;
+  if (!want || !account || lower(want) === lower(account)) return OK;
+  const message = MSG.login(name, want, map);
+  return map.claudeAccountMode === 'deny' ? { block: true, reason: `Blocked by account-guard: ${message}` } : { block: false, warn: message };
+}
+
+/** The identities a commit command would use: config or -c, then --author and the environment overrides. */
+function identities(tokens, g, raw) {
+  const out = [];
+  let override = null;
+  for (let i = 1; i < tokens.length - 1; i++) {
+    if (lower(tokens[i]) === g.verb) break;
+    if (tokens[i] !== '-c') continue;
+    const [key, ...value] = tokens[i + 1].split('=');
+    if (lower(key) === 'user.email') override = value.join('=');
+    if (lower(key) === 'author.email' || lower(key) === 'committer.email') out.push(value.join('='));
+  }
+  out.push(override ?? git(g.dir, 'config', 'user.email').trim());
+  g.args.forEach((a, i) => {
+    const value = a.startsWith('--author=') ? a.slice('--author='.length) : a === '--author' ? g.args[i + 1] : null;
+    if (value) out.push(/<([^>]+)>/.exec(value)?.[1] ?? value);
+  });
+  for (const m of raw.matchAll(/GIT_(?:AUTHOR|COMMITTER)_EMAIL\s*=\s*['"]?([^\s'";]+)/gi)) out.push(m[1]);
+  return out.filter(Boolean);
+}
+
+/** The text of the message file, and whether it cannot be judged: unreadable, and not written by this same command. */
+function messageFile(args, dir, raw) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    const p = a === '-F' || a === '--file' ? args[i + 1] : a.startsWith('--file=') ? a.slice('--file='.length) : /^-F./.test(a) ? a.slice(2) : null;
+    if (!p) continue;
+    if (p === '-') return { text: '', unjudged: !raw.includes('<<') };
+    try {
+      if (!dir || /[$%]/.test(p)) throw new Error('unresolved');
+      return { text: fs.readFileSync(path.resolve(dir, p), 'utf8'), unjudged: false };
+    } catch {
+      return { text: '', unjudged: raw.split(path.basename(p)).length <= 2 };
+    }
+  }
+  return { text: '', unjudged: false };
+}
+
+function commitVerdict(tokens, g, raw, name, map, account) {
+  if (name) {
+    const want = map.contexts[name].gitEmail;
+    if (want && identities(tokens, g, raw).some((e) => lower(e) !== lower(want))) return { block: true, reason: MSG.identity(name, want, map) };
+  }
+  const all = g.args.some((a) => a === '--all' || /^-[a-z]*a[a-z]*$/i.test(a));
+  const diff = g.dir ? (all && git(g.dir, 'diff', 'HEAD', '-U0')) || git(g.dir, 'diff', '--cached', '-U0') : '';
+  const message = messageFile(g.args, g.dir, raw);
+  if (forbiddenIn(`${raw}\n${message.text}\n${addedLines(diff)}`, map)) return { block: true, reason: MSG.commitText };
+  if (message.unjudged) return { block: true, reason: MSG.messageFile };
+  return name ? loginVerdict(name, map, account) : OK;
+}
+
+/** The revisions a push sends: the named local branches, every branch with --all, else HEAD. */
+function pushRevisions(args) {
+  if (args.includes('--all')) return ['--branches'];
+  const named = args.filter((a) => !a.startsWith('-')).slice(1).map((a) => a.split(':')[0]).filter(Boolean);
+  return named.length ? named : ['HEAD'];
+}
+
+function pushVerdict(g, name, map, account) {
+  if (!g.dir) return OK;
+  const destination = g.args.find((a) => !a.startsWith('-'));
+  if (name && destination) {
+    const there = contextOfUrls(/[:/@]/.test(destination) ? destination : git(g.dir, 'config', `remote.${destination}.url`), map);
+    if (there && there !== name) return { block: true, reason: MSG.pushRemote(name, there) };
+  }
+  const revs = pushRevisions(g.args);
+  const emails = new Set(git(g.dir, 'log', ...revs, '--not', '--remotes', '--format=%ae%n%ce').split('\n').map(lower).filter(Boolean));
+  const others = new Set();
+  for (const [n, c] of Object.entries(map.contexts ?? {})) if (n !== name) for (const e of [c.gitEmail, c.claudeAccount]) if (e) others.add(lower(e));
+  if (name) for (const e of [map.contexts[name].gitEmail, map.contexts[name].claudeAccount]) if (e) others.delete(lower(e));
+  for (const e of emails) {
+    if (forbiddenIn(e, map)) return { block: true, reason: MSG.pushForbidden };
+    if (name && others.has(e)) return { block: true, reason: MSG.pushIdentity(name, e) };
+  }
+  const messages = git(g.dir, 'log', ...revs, '--not', '--remotes', '--format=%B');
+  const patches = git(g.dir, 'log', ...revs, '--not', '--remotes', '-p', '-U0', '--format=');
+  if (forbiddenIn(`${messages}\n${addedLines(patches)}`, map)) return { block: true, reason: MSG.pushForbidden };
+  return name ? loginVerdict(name, map, account) : OK;
+}
+
+/** Git Bash paths and a leading ~ become paths Node can resolve; a ~ inside a path is a Windows short name. */
+function nativePath(token) {
+  if (/^\/[a-z]\//i.test(token)) return `${token[1]}:/${token.slice(3)}`;
+  if (/^~[/\\]/.test(token)) return path.join(os.homedir(), token.slice(2));
+  if (/^\/tmp\//.test(token)) return path.join(os.tmpdir(), token.slice(5));
+  return token;
+}
+
+/** The verdict on `git config user.email <value>`; reading it, or another key, is free. */
+function configVerdict(g, map) {
+  const [key, value] = g.args.filter((a) => !a.startsWith('-'));
+  if (lower(key) !== 'user.email' || !value) return OK;
+  const name = contextOf(g.dir, map);
+  const want = name && map.contexts[name].gitEmail;
+  return want && lower(value) !== lower(want) ? { block: true, reason: MSG.identity(name, want, map) } : OK;
+}
+
+function shellVerdict(input, map, account) {
+  const raw = String(input.tool_input?.command ?? '').replace(/(?:\\|`)\r?\n/g, ' ');
+  if (OUTWARD.test(raw) && forbiddenIn(raw, map)) return { block: true, reason: MSG.text };
+  let dir = input.cwd ?? process.cwd();
+  let warned = OK;
+  for (const seg of segments(raw)) {
+    let tokens = seg.map((t) => nativePath(t.replace(/^(?:\$\(|\(|\{)+(?=.)/, '')));
+    while (tokens.length > 1 && (WRAPPERS.has(lower(tokens[0])) || SHELL_PREFIX.test(tokens[0]) || /^[A-Za-z_]\w*=/.test(tokens[0]))) tokens = tokens.slice(1);
+    if (CD.has(lower(tokens[0]))) {
+      const p = tokens.slice(1).find((t) => !t.startsWith('-'));
+      dir = p === undefined ? dir : /[$%]/.test(p) ? null : path.resolve(dir ?? '.', p);
+      continue;
+    }
+    // Anywhere in the segment: `if ($?) { git ... }`, `timeout 30 git ...`, `true & git ...`, a full path to git.
+    for (let i = 0; i < tokens.length; i++) {
+      if (!GIT_BINARY.test(tokens[i])) continue;
+      const call = tokens.slice(i);
+      const g = parseGit(call, dir);
+      let v = OK;
+      if (g.verb === 'config') v = configVerdict(g, map);
+      if (g.verb === 'commit') v = commitVerdict(call, g, raw, contextOf(g.dir, map), map, account);
+      if (g.verb === 'push') v = pushVerdict(g, contextOf(g.dir, map), map, account);
+      if (v.block) return v;
+      if (v.warn) warned = v;
+    }
+  }
+  return warned;
+}
+
+/** { block, reason } or { block: false, warn } for one hook input. */
+export function verdict(input, { map, account, mapFile }) {
+  const tool = String(input?.tool_name ?? '');
+  const cwd = input?.cwd ?? process.cwd();
+  if (SHELLS.has(tool)) return shellVerdict(input, map, account);
+  const text = () => JSON.stringify(input.tool_input ?? {});
+  if (FILE_TOOLS.has(tool)) {
+    const { file_path, notebook_path, content, new_string, new_source } = input.tool_input ?? {};
+    if (samePath(file_path ?? notebook_path, mapFile)) return OK;
+    return forbiddenIn(`${content ?? ''}\n${new_string ?? ''}\n${new_source ?? ''}`, map) ? { block: true, reason: MSG.text } : OK;
+  }
+  if (!tool.startsWith('mcp__')) return OK;
+  const server = tool.slice('mcp__'.length).split('__')[0];
+  const owner = Object.entries(map.contexts ?? {}).find(([, c]) => (c.mcpServers ?? []).includes(server))?.[0];
+  const here = owner ? contextOf(cwd, map) : null;
+  if (owner && owner !== here) return { block: true, reason: MSG.server(server, owner, here) };
+  if (forbiddenIn(text(), map)) return { block: true, reason: MSG.text };
+  return owner ? loginVerdict(owner, map, account) : OK;
+}
+
+/** The address of the Claude login this session runs under. */
+function claudeAccount() {
+  const dir = process.env.CLAUDE_CONFIG_DIR;
+  const file = dir ? path.join(dir, '.claude.json') : path.join(os.homedir(), '.claude.json');
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')).oauthAccount?.emailAddress ?? null; } catch { return null; }
+}
+
+function main() {
+  const mapFile = process.env.EOS_ACCOUNT_MAP || path.join(os.homedir(), '.claude', 'account-map.json');
+  if (!fs.existsSync(mapFile)) return 0;
+  let input;
+  let map;
+  try { input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { return 0; }
+  try { map = JSON.parse(fs.readFileSync(mapFile, 'utf8')); } catch {
+    process.stdout.write(`${JSON.stringify({ systemMessage: 'R-ACCT-01: the account map cannot be read, so account-guard is not protecting this session.' })}\n`);
+    return 0;
+  }
+  try {
+    const v = verdict(input, { map, account: claudeAccount(), mapFile });
+    if (v.block) { process.stderr.write(`${v.reason}\n`); return 2; }
+    if (v.warn) process.stdout.write(`${JSON.stringify({ systemMessage: v.warn })}\n`);
+  } catch { /* fail open */ }
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) process.exitCode = main();

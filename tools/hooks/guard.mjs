@@ -15,8 +15,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const SHELLS = ['Bash', 'PowerShell'];
-const WRAPPERS = new Set(['rtk', 'proxy', '&', 'sudo', 'command', 'exec', 'time']);
-const CD = new Set(['cd', 'set-location', 'sl', 'push-location', 'pushd', 'chdir']);
+export const WRAPPERS = new Set(['rtk', 'proxy', '&', 'sudo', 'command', 'exec', 'time']);
+export const CD = new Set(['cd', 'set-location', 'sl', 'push-location', 'pushd', 'chdir']);
 const REWRITE = new Set(['stash', 'reset', 'checkout', 'switch', 'restore', 'clean', 'commit']);
 
 /** Split into segments outside quotes; each segment is a list of tokens with quotes removed. */
@@ -52,7 +52,7 @@ const lower = (s) => s.toLowerCase();
 const isGit = (t) => /^git(\.exe)?$/i.test(t);
 
 /** Parse `git [global options] <verb> <args>` from tokens; returns { dir, verb, args } with -C applied. */
-function parseGit(tokens, dir) {
+export function parseGit(tokens, dir) {
   let i = 1; let d = dir;
   while (i < tokens.length && tokens[i].startsWith('-')) {
     const t = tokens[i];
