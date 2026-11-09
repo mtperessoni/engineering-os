@@ -126,6 +126,29 @@ test('review 1: a cache write shared out by size never gives a cause negative to
   assert.equal(a.by_cause.reduce((n, c) => n + c.tokens, 0), a.totals.new);
 });
 
+test('a tool call the transcript writes twice under one id is one call, with its result and its skill once', T, () => {
+  const use = { type: 'tool_use', id: 'tu-1', name: 'Read', input: { file_path: 'C:/x/run-contract.md' } };
+  const skill = { type: 'tool_use', id: 'tu-2', name: 'Skill', input: { skill: 'bug-resolution' } };
+  // The copy carries no timestamp, as real transcripts write it (plan 036).
+  const copy = JSON.stringify({ type: 'assistant', message: { id: 'm1', model: 'claude-opus-5-5', usage: usage({}), content: [use, skill] } });
+  const resultCopy = JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu-1', content: 'x'.repeat(400) }] } });
+  const s = scanLines([asst('m1', 0, {}, [use, skill]), result(1, 'tu-1', 'x'.repeat(400)), copy, resultCopy, asst('m2', 2, {})]);
+  assert.equal(s.calls.length, 2);
+  assert.equal(s.calls[0].chars, 400);
+  assert.equal(s.calls[0].result_ts, at(1));
+  assert.equal(s.skills.length, 1);
+  assert.deepEqual(s.messages[1].after, ['tu-1']);
+  // Review 1: a first result with no timestamp still counts once, the copy first keeps the later timestamp, and calls
+  // without an id are each their own.
+  const noTs = scanLines([copy, asst('m1', 0, {}, [use, skill]), resultCopy, resultCopy, asst('m2', 2, {})]);
+  assert.equal(noTs.calls.length, 2);
+  assert.equal(noTs.calls[0].ts, at(0));
+  assert.equal(noTs.calls[0].chars, 400);
+  assert.deepEqual(noTs.messages[1].after, ['tu-1']);
+  const bare = { type: 'tool_use', name: 'Bash', input: { command: 'ls' } };
+  assert.equal(scanLines([asst('b1', 0, {}, [bare]), asst('b2', 1, {}, [bare])]).calls.length, 2);
+});
+
 test('review 1: a transcript that cannot be read (a folder by that name, gone, too large) is null, never a throw; the async reader agrees', T, async () => {
   const root = tmp();
   fs.mkdirSync(path.join(root, 'C--x', 'dir-1.jsonl'), { recursive: true });

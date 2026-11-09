@@ -89,6 +89,7 @@ function ownerTyped(r) {
 export function scanLines(lines) {
   const messages = [], calls = [], compactions = [], skills = [], instructions = [], hooks = [], prompts = [];
   const seen = new Set();
+  const answered = new Set(); // tool_use ids whose result was counted
   const byId = new Map();
   let pending = [];
   let compactedSince = false;
@@ -118,6 +119,9 @@ export function scanLines(lines) {
     }
     if (Array.isArray(m.content)) {
       for (const c of m.content) {
+        // A transcript can write the same tool_use again under its id (the copy has no timestamp): count it once, with
+        // the timestamp of whichever line has one.
+        if (c?.type === 'tool_use' && c.id != null && byId.has(c.id)) { const first = byId.get(c.id); if (!first.ts && ts) first.ts = ts; continue; }
         if (c?.type === 'tool_use') {
           const call = { id: c.id, name: String(c.name ?? ''), ts, target: targetOf(c.name, c.input ?? {}), chars: 0, result_ts: null };
           if ((c.name === 'Grep' || c.name === 'Glob') && c.input?.path) call.path = clip(c.input.path); // the folder searched
@@ -130,7 +134,9 @@ export function scanLines(lines) {
           if (c.name === 'Skill' && c.input?.skill) skills.push({ name: String(c.input.skill), via: 'tool', ts });
         } else if (c?.type === 'tool_result') {
           const call = byId.get(c.tool_use_id);
-          if (call) {
+          // Its result is written again with it, also without a timestamp: the first one counts.
+          if (call && !answered.has(c.tool_use_id)) {
+            answered.add(c.tool_use_id);
             const img = imagesOf(c.content);
             call.chars += resultChars(c.content); call.result_ts = ts; pending.push(call);
             if (img.images) { call.images = (call.images ?? 0) + img.images; call.image_chars = (call.image_chars ?? 0) + img.image_chars; }
