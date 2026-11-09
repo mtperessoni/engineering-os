@@ -17,7 +17,10 @@ export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
   const out = [];
   const add = (id, severity, title, o) => out.push({ id, severity, title, ...o });
   // A session on a run: filed under its subject, or named by it wherever it is filed (plan 029: a joined PR's run has its session elsewhere).
-  const liveOn = (r) => sessions.some((s) => s.live && ((s.project === r.project && s.subject === r.subject) || (s.runs ?? []).some((l) => l?.run === r.id && l.link === 'confirmed')));
+  const isOn = (s, r) => s.live && ((s.project === r.project && s.subject === r.subject) || (s.runs ?? []).some((l) => l?.run === r.id && l.link === 'confirmed'));
+  const liveOn = (r) => sessions.some((s) => isOn(s, r));
+  // An open tab that finished its turn long ago, waits for nobody and runs no job holds no work: it must not hide an abandoned run.
+  const heldBy = (r) => sessions.some((s) => isOn(s, r) && !(s.status === 'idle' && s.waits === false && !(s.background ?? []).length && minutesBetween(s.status_since, now) > LIMITS.staleMin));
   for (const r of runs) {
     if (r.legacy) continue;
     const where = { project: r.project, subject: r.subject, run: r.id };
@@ -28,7 +31,7 @@ export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
     }
     if (r.running.length && (closed || !liveOn(r))) add('ALR-PROCESS', 'critical', `${r.running.length} process(es) started and never stopped: ${r.running.map((p) => p.pid ?? p.task_id).join(', ')}`, { ...where, since: r.running[0].ts });
     if (r.problems.length) add('ALR-LEDGER', 'critical', `Run record problem: ${r.problems[0]}${r.problems.length > 1 ? ` (+${r.problems.length - 1})` : ''}`, { ...where, since: r.updated });
-    if (r.status === 'active' && !liveOn(r) && minutesBetween(r.updated, now) > LIMITS.staleMin) add('ALR-STALE', 'high', `In progress, but no session has worked on it for ${dur(minutesBetween(r.updated, now))}`, { ...where, since: r.updated });
+    if (r.status === 'active' && !heldBy(r) && minutesBetween(r.updated, now) > LIMITS.staleMin) add('ALR-STALE', 'high', `In progress, but no session has worked on it for ${dur(minutesBetween(r.updated, now))}`, { ...where, since: r.updated });
     if (r.waiting && minutesBetween(r.waiting.since ?? r.updated, now) > LIMITS.waitMin) add('ALR-WAITING', 'medium', `Waiting for your answer at ${r.waiting.gate ?? r.next} for ${dur(minutesBetween(r.waiting.since ?? r.updated, now))}`, { ...where, since: r.waiting.since ?? r.updated });
     if (closed) for (const repo of r.repos) if (repo.worktree && pathExists(repo.worktree)) add('ALR-WORKTREE', 'medium', `Worktree left on disk: ${repo.worktree}`, { ...where, since: r.updated });
   }

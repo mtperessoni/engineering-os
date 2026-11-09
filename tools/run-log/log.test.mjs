@@ -300,6 +300,28 @@ test('review M2: a failed agent with no model turn after the failure stays an er
   assert.ok(d.flags.includes('agent_error'));
 });
 
+test('an agent refused at launch never ran: it is not an agent error', T, () => {
+  const refusals = [
+    'The server-side auto mode classifier gave no verdict for Agent: another call in this response was changed.',
+    'Concurrent subagent limit reached. You can run 20 subagents at once. Do not retry.',
+    'Permission for this action was denied by the Claude Code auto mode classifier.',
+    "Agent type 'triage-case-writer' not found. Available agents: a, b",
+    "The user doesn't want to proceed with this tool use. The tool use was rejected.",
+    'Refusing to use c:\\repo\\.claude\\worktrees\\agent-1 as an isolated worktree.',
+  ];
+  for (const text of refusals) {
+    const d = digestLines(lines(use(1, 'Agent', { description: 'review' }, 'r1'), result(1, 'r1', text, true)));
+    assert.equal(d.agents[0].result, 'refused', text);
+    assert.ok(!d.flags.includes('agent_error'), text);
+  }
+});
+
+test('an agent that fails for any other reason stays an error', T, () => {
+  const d = digestLines(lines(use(1, 'Agent', { description: 'review' }, 'r1'), result(1, 'r1', 'API Error: 500 upstream', true)));
+  assert.equal(d.agents[0].result, 'error');
+  assert.ok(d.flags.includes('agent_error'));
+});
+
 test('digest: subagent transcripts add their checks and errors, tagged with the agent', T, () => {
   const sub = lines(use(0, 'Bash', { command: 'npm test' }, 's1'), result(0, 's1', 'Exit code 1', true));
   const d = digestLines(lines(human(0, 'go')), { subagents: [{ meta: { agentType: 'Explore', finished: false }, lines: sub }] });

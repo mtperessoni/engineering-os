@@ -185,8 +185,8 @@ The Insights screen (`#/insights[/projects|/sessions|/tasks|/eos|/overview/<proj
 | ALR-PROCESS | critical | a ledger `process` line `started` has no `stopped` line with the same PID or task ID, and the run is closed or has no live session [R-OPS-01] | ledger |
 | ALR-LEDGER | critical | a ledger line is not JSON, or an `evidence` line cites a run file that does not exist | run folder |
 | ALR-RED | high | the last check of a session is red (`last_check_red`) | digest, live digest |
-| ALR-AGENT | high | an agent ended in `error` or `unfinished` and was not recovered | digest, live digest |
-| ALR-STALE | high | a run is `active` with no live session on its subject and `updated` older than 30 minutes | `state.yaml`, registry |
+| ALR-AGENT | high | an agent ended in `error` or `unfinished` and was not recovered; one refused at launch (`refused`) never ran and does not count | digest, live digest |
+| ALR-STALE | high | a run is `active` with no session holding it and `updated` older than 30 minutes; a live session that finished its turn over 30 minutes ago and waits for nobody holds nothing | `state.yaml`, registry |
 | ALR-WAITING | medium | a run or session has waited for the owner longer than 30 minutes | `state.yaml`, registry |
 | ALR-CONTEXT | medium | a live session's peak context passes 200k tokens or 80 % of its model's window, whichever comes first (`limits.mjs` `contextLimit`; R-CTX-01 hand-off point) | live digest |
 | ALR-WORKTREE | medium | a closed run still names a `worktree` path that exists on disk | `state.yaml` |

@@ -279,7 +279,7 @@
  * @typedef {object} Agent
  * @property {string|null} type
  * @property {string|null} desc
- * @property {string|null} result ok, error, unfinished, stopped, recovered, …
+ * @property {string|null} result ok, error, refused, unfinished, stopped, recovered, …
  * @property {string|null} model
  * @property {string|null} by
  * @property {string|null} started
