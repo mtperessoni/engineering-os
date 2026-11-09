@@ -38,6 +38,12 @@ test('it loads in steps and asks for no more than the short fields of a ticket',
   assert.match(t, /never open a run file/i);
 });
 
+test('plain text has no subject to look for: a real run searched files, a plan and git before it asked', T, () => {
+  const t = skill();
+  assert.match(t, /Plain text has no subject: skip steps 2 and 3, and do not go looking for one/);
+  assert.match(t, /no file search, no plan, no git/);
+});
+
 test('it agrees with the owner unless the request already says what to do', T, () => {
   const t = skill();
   assert.match(t, /Then stop and wait/);
