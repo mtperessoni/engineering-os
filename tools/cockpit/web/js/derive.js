@@ -25,6 +25,13 @@ export function alertsToLook(s, lastSeen) {
 export const projName = (id) => S.snap?.projects?.find((p) => p.id === id)?.name ?? (id === '_unregistered' ? 'No project' : id === '_ambiguous'
   ? 'Ambiguous project' : id);
 
+// A project's address is its main repository's folder (owner, 2026-11-09: no address says a/b/c); the id stays in the
+// Vault and the run ids. An address by the id, from before, still resolves.
+export const projSlug = (id) => S.snap?.projects?.find((p) => p.id === id)?.slug ?? id;
+export const projOfSlug = (seg) => S.snap?.projects?.find((p) => p.slug === seg)?.id ?? seg;
+/** A run id with its project segment as the address names it, either way. */
+export const runAddr = (id, to = projSlug) => { const [p, ...rest] = String(id).split('/'); return rest.length ? [to(p), ...rest].join('/') : String(id); };
+
 /** "fe · shop-client": a run's repository key with the name of its remote. */
 export const repoName = (project, key) => { const r = S.snap?.projects?.find((p) => p.id === project)?.repos?.find((x) => x.key === key); return r && r.name !== key ? `${key} · ${r.name}` : key; };
 

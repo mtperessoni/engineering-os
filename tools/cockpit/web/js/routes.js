@@ -1,6 +1,7 @@
 // Routes: the first segment of the page's hash → its view; anything else is Now. A new view is one entry here and a
 // link in views/rail.js. A view returns markup (or a promise of it) and touches no DOM.
 import { table } from '../../shared/vocab.mjs';
+import { projOfSlug as id, projSlug, runAddr } from './derive.js';
 import { viewAlerts } from './views/alerts.js';
 import { viewAnalytics } from './views/analytics.js';
 import { viewCost } from './views/cost.js';
@@ -16,11 +17,12 @@ import { viewTicket } from './views/ticket.js';
 import { viewTokens } from './views/tokens.js';
 import { viewWork } from './views/work.js';
 
+// A project segment is its folder name (derive.js projSlug), or its id from an older address.
 export const ROUTES = table({
-  p: ([id]) => id && viewProject(id), // #/p/<project>
-  t: ([project, ...subject]) => project && viewTicket(project, subject.join('/')), // #/t/<project>/<subject>
-  c: ([project, ...subject]) => project && viewCost(project, subject.join('/')), // #/c/<project>/<subject>: its cost and effort
-  r: (rest) => { const [project, subject] = rest.join('/').split('/'); return project && viewTicket(project, subject, rest.join('/')); }, // #/r/<run id>
+  p: ([project]) => project && viewProject(id(project)), // #/p/<project>
+  t: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/')), // #/t/<project>/<subject>
+  c: ([project, ...subject]) => project && viewCost(id(project), subject.join('/')), // #/c/<project>/<subject>: its cost and effort
+  r: (rest) => { const run = runAddr(rest.join('/'), id); const [project, subject] = run.split('/'); return project && viewTicket(project, subject, run); }, // #/r/<project>/<subject>/<run folder>
   s: ([id]) => id && viewSession(id), // #/s/<session>
   focus: () => viewFocus(), // #/focus: one pending item at a time (plan 026 slice 3)
   compact: () => viewNow({ compact: true }), // #/compact: Now as a narrow side panel (plan 016)
@@ -31,7 +33,7 @@ export const ROUTES = table({
   pipelines: ([playbook]) => viewPipelines(playbook), // #/pipelines, #/pipelines/<playbook>: every playbook run, did it succeed
   runs: ([playbook]) => viewRuns(playbook), // #/runs, #/runs/<playbook>: what each playbook costs and where
   crons: () => viewCrons(), // #/crons: each project's scheduled jobs (plan 021)
-  insights: ([tab = '', project = '']) => (tab === 'tokens' ? viewTokens() : viewAnalytics(tab === 'overview' ? '' : tab, project)), // #/insights[/overview|/projects|/sessions|/tasks|/eos[/<project>]|/tokens]
+  insights: ([tab = '', project = '']) => (tab === 'tokens' ? viewTokens() : viewAnalytics(tab === 'overview' ? '' : tab, project && id(project))), // #/insights[/overview|/projects|/sessions|/tasks|/eos[/<project>]|/tokens]
 });
 
 /** Where an old route lives now (plan 023 slice 7), or null: #/topics and #/work/topics → #/work, #/tokens → #/insights/tokens,
@@ -41,7 +43,17 @@ export function redirectOf(hash) {
   if (h === '#/topics' || h.startsWith('#/topics/') || h === '#/work/topics') return '#/work';
   if (h === '#/tokens' || h.startsWith('#/tokens/')) return '#/insights/tokens';
   if (h === '#/analytics' || h.startsWith('#/analytics/')) return `#/insights${h.slice('#/analytics'.length)}`;
-  return null;
+  return byFolder(h);
+}
+
+/** An address by a project's id, from before (owner, 2026-11-09), as the one by its folder; null when it already is. */
+function byFolder(h) {
+  const parts = h.slice(2).split('/');
+  const at = { p: 1, t: 1, c: 1, r: 1, insights: 2 }[parts[0]];
+  if (!at || parts[at] === undefined) return null;
+  const seg = decodeURIComponent(parts[at]);
+  const now = parts[0] === 'r' ? runAddr(seg, projSlug) : projSlug(seg);
+  return now === seg ? null : `#/${[...parts.slice(0, at), encodeURIComponent(now), ...parts.slice(at + 1)].join('/')}`;
 }
 
 /** The markup of the view a hash names. */

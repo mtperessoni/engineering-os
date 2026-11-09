@@ -484,6 +484,21 @@ test('slice 5: projects carry their real name and repos the name of their remote
   assert.deepEqual(p.repos, [{ key: 'fe', name: 'shop-client' }]);
 });
 
+test('owner, 2026-11-09: a project is addressed by the folder of its main repository, never by its letter', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'projects/a/project.yaml': 'id: a\nrepos:\n  fe: { remote: "https://example.invalid/acme/shop-client.git", paths: ["C:/src/shop-*", "C:/src/shop-client"] }\n  bff: { remote: "https://example.invalid/acme/bff.git", paths: ["C:/src/bff"] }\n',
+    'projects/b/project.yaml': 'id: b\nrepos:\n  fe: { remote: "https://example.invalid/acme/site.git", paths: ["D:/work/site/"] }\n',
+    'projects/d/project.yaml': 'id: d\nrepos:\n  fe: { remote: "https://example.invalid/acme/site2.git", paths: [\'E:\\old\\site\'] }\n',
+    'projects/c/project.yaml': 'id: c\nrepos:\n  app: { remote: "https://example.invalid/acme/c.git" }\n',
+  });
+  const snap = buildSnapshot({ ...opts, cache: createCache() });
+  const slug = (id) => snap.projects.find((x) => x.id === id)?.slug;
+  assert.equal(slug('a'), 'shop-client', 'the first folder that is not a pattern');
+  assert.equal([slug('b'), slug('d')].join(), 'b,d', 'two projects on one folder name keep their ids');
+  assert.equal(slug('c'), 'c', 'no folder: the id');
+});
+
 test('redesign: a session worked on its subject, or only mentioned it', T, () => {
   const k = (key, confirmed, weight = 10) => ({ key, confirmed, weight });
   assert.deepEqual(relationOf({ subject: 'ABC-1', keys: [k('ABC-1', true)], branches: [], title: null }), { relation: 'worked', why: 'its tracker call or checkout confirmed ABC-1' });
