@@ -57,12 +57,12 @@ The redactor's false positive on Windows paths (a safety net, R-SAFE-01; already
 
 - [x] On real subjects, a blind reader given only `brief` answers: where it stands, which stages ran, which problems, what is left, what was decided; answers checked against the records. Met for subjects with runs, on the brief as it stood before review 1; for a subject with sessions only it says "cannot tell" on problems, what is left and decisions, which the extended note addresses from now on and cannot recover for the past.
 - [x] The brief of TICKET-A names its PR and open PR run, drops ceremony lines and dates its `Left`; never over 20 lines, held by tests. At most 19 lines over all 138 ticket and PR subjects.
-- [ ] `/start-work <key>` stops at a menu after loading at most about 2.5k tokens (skill, brief, short ticket fields), held by a size test on the skill and the brief's 20-line test; a request with an intent hands over in one line. The size and wording are held by tests; not yet run in a real session, which needs a fresh one.
+- [ ] `/start-work <key>` stops at a menu after loading at most about 2.5k tokens (skill, brief, short ticket fields), held by a size test on the skill and the brief's 20-line test; a request with an intent hands over in one line. The size and wording are held by tests. In a fresh hidden session, `/start-work the cockpit` ran as a command and stopped at a numbered menu of four, the first recommended with its reason, on about 3.1k tokens: over the budget because plain text sent it searching for a subject, which the skill now forbids (not re-run). A bare key needs a client project's window (R-PROJ-01) and has not run.
 - [x] Every playbook is in the route table and every row exists, held by a test both ways; the suite shows no new failure against its baseline. Baseline 1342 tests with 1 failure; on an export of the commit, 1346 tests with that same failure.
 
 ## Left
 
-- `/start-work` has not run in a real session; it needs a fresh one (the third item of Done when).
+- `/start-work <key>` on a real ticket has not run; it needs that project's window (the third item of Done when).
 - A stray `debug.log` in `playbooks/_shared/` is copied into installed skills by `install-skill.mjs`: not this plan's file, and the writer is unknown.
 - Installed playbooks other than `start-work` keep their copy of the contract until reinstalled; the bootstrap History line reaches them meanwhile, as it does `feature-development` and `pr-feedback`, which do not read the contract's S0.
 
