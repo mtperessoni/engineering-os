@@ -8,7 +8,7 @@ import { hoursCard } from '../ui/hours.js';
 import { eosTab } from '../ui/usage.js';
 import { stackedBars } from '../charts/bars.js';
 import { clock } from '../clock.js';
-import { pbName, projName, sesName, subjectTitle } from '../derive.js';
+import { pbName, projName, projSlug, sesName, subjectTitle } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { card, empty, href, kindChip, kpi, link, pageOf, tipAttr } from '../ui/parts.js';
@@ -46,7 +46,7 @@ export function trend(cur, prev, days) {
 }
 
 /** The link to an analytics tab, of every project or of one (CKP-ANA-12). */
-export const anaHref = (tab = '', project = '') => `#/insights${tab ? `/${tab}` : project ? '/overview' : ''}${project ? `/${encodeURIComponent(project)}` : ''}`;
+export const anaHref = (tab = '', project = '') => `#/insights${tab ? `/${tab}` : project ? '/overview' : ''}${project ? `/${encodeURIComponent(projSlug(project))}` : ''}`;
 
 /** The tabs of Insights (plan 023 slice 7, D6): Analytics' views and Tokens, one screen. A tab keeps the project, except
  *  Engineering OS and Tokens, which have none. */

@@ -49,8 +49,12 @@ function questionOf(x) {
   return sessionAsks(x, 240).replace(/^Asks you: /, '') || sessionSays(x);
 }
 
-const eyebrow = (verb, waited, who) => html`<div class="move-top"><span class="move-tag">Your move</span><span class="move-verb">${verb}</span>${
+// `who` is the session that waits, as a chip (owner, 2026-11-09: its name must stand out); a run's name stays small print.
+const eyebrow = (verb, waited, who, chip = null) => html`<div class="move-top"><span class="move-tag">Your move</span>${chip ?? ''}<span class="move-verb">${verb}</span>${
   waited ? html`<span class="sep">waiting ${waited}</span>` : ''}${who ? html`<span class="sep">${who}</span>` : ''}</div>`;
+
+/** The session that waits for the owner, named so it stands out; it opens that session. */
+const whoChip = (x) => html`<a class="move-who" href="${href.session(x.id)}" title="${termName(x) || 'Open this session'}">⏸ ${sesName(x)}</a>`;
 
 const working = (list) => list.map((x) => html`<p class="move-hint">● <a href="${href.session(x.id)}">${sesName(x)}</a> is working.</p>`);
 
@@ -85,7 +89,7 @@ function gatePanel({ run, here, replying, asking, others, busy }) {
     ? html`<ul class="move-items">${w.ask.items.map((i) => html`<li><b>${i.n}. ${i.title}</b><div class="meta">${i.choices.map((c, k) => html`<span class="${k ? 'sep' : ''}">${c.letter}) ${c.text}${i.recommended === c.letter ? ' ★' : ''}</span>`)}</div></li>`)}</ul>`
     : w.items?.length ? html`<ul class="move-items">${w.items.map((i) => html`<li class="say">${i}</li>`)}</ul>` : '';
   return html`<section class="move wait" aria-label="Your move" data-move="gate" data-move-gate="${w.gate ?? run.next ?? ''}">
-    ${eyebrow('answer the sheet', w.since ? dur(minsSince(w.since)) : null, name)}
+    ${eyebrow('answer the sheet', w.since ? dur(minsSince(w.since)) : null, name, replying ? whoChip(replying) : asking.length === 1 ? whoChip(asking[0]) : null)}
     <div class="move-head"><h2 class="move-q">${w.ask?.question ?? w.sheet_title ?? `Your answer at ${w.gate ?? run.next}`}</h2><div class="move-acts">${sheet}${elsewhere}${here && !w.sheet_file ? pill(run.status) : ''}</div></div>
     <div class="meta move-facts"><span>gate ${w.gate ?? run.next ?? '?'}</span>${unusual ? html`<span class="sep"><b>${unusual}</b></span>` : ''}${w.sheet_file ? html`<span class="sep mono">${w.sheet_file}</span>` : ''}</div>
     ${run.state_behind ? html`<p class="hint">Its state file still says "${run.status}": the run's ledger shows this gate waiting, with no answer after it.</p>` : ''}
@@ -93,7 +97,7 @@ function gatePanel({ run, here, replying, asking, others, busy }) {
     ${here && w.answer_hint ? html`<p class="move-hint"><b>How to answer:</b> ${w.answer_hint}</p>` : ''}
     ${here ? (run.handoff?.open ?? []).map((o) => html`<p class="muted m-0">Open: ${o}</p>`) : ''}
     ${replying ? html`<div class="move-reply"><p class="move-hint">Your reply goes to <a href="${href.session(replying.id)}">${sesName(replying)}</a>: ${sessionAsks(replying, 160) || sessionSays(replying)}</p>${replyBody(replying)}</div>` : ''}
-    ${asking.map((x) => html`<p class="move-hint"><a href="${href.session(x.id)}">Reply in ${termName(x)}</a>: ${sessionAsks(x, 200) || sessionSays(x)}</p>`)}
+    ${asking.map((x) => html`<p class="move-hint">${replying || asking.length > 1 ? html`${whoChip(x)} ` : ''}<a href="${href.session(x.id)}">Reply in ${termName(x)}</a>: ${sessionAsks(x, 200) || sessionSays(x)}</p>`)}
     ${working(busy)}
     ${foldOthers(others)}
   </section>`;
@@ -105,7 +109,7 @@ function askPanel({ session: x, others, busy }, msg) {
   const text = msg?.text ?? x.last_text;
   if (!x.on_prompt) remember(x, { decisions: decisionsOf(x, S.snap.runs) });
   return html`<section class="move wait" aria-label="Your move" data-move="ask">
-    ${eyebrow(x.on_prompt ? 'answer in its tab' : x.ask?.kind === 'decision' ? 'decide' : 'answer', x.status_since ? dur(minsSince(x.status_since)) : null, html`<a href="${href.session(x.id)}">${sesName(x)}</a>`)}
+    ${eyebrow(x.on_prompt ? 'answer in its tab' : x.ask?.kind === 'decision' ? 'decide' : 'answer', x.status_since ? dur(minsSince(x.status_since)) : null, null, whoChip(x))}
     <div class="move-head"><h2 class="move-q">${q}</h2><div class="move-acts">${openBtn(x, { primary: Boolean(x.on_prompt) })}</div></div>
     ${text ? html`<div class="md md-msg" tabindex="0" aria-label="Its last message" data-msg-key="${x.id}|${x.last ?? ''}">${md(text)}</div>${msg ? '' : html`<p class="hint">The start of its last message; the whole text comes from its transcript.</p>`}` : ''}
     ${x.on_prompt ? '' : html`<div class="move-reply">${replyBody(x)}</div>`}

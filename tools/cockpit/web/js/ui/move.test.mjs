@@ -129,10 +129,28 @@ test('review 1: the reply at a gate goes only to a session that surely ran it, a
   const out = s(movePanel(moveOf({ row: row(), run, runs: [run], sessions: [sure], onTask: new Set() }), { row: row() }));
   assert.match(out, /data-reply-card="sure"/);
   assert.match(out, /Your reply goes to <a href="#\/s\/sure">sure<\/a>/);
+  assert.match(out.match(/<div class="move-top">.*?<\/div>/s)[0], /class="move-who" href="#\/s\/sure"[^>]*>⏸ sure</, 'and it is named on top');
   const maybe = linked(asks('maybe'), run, 'probable');
   const other = s(movePanel(moveOf({ row: row(), run, runs: [run], sessions: [maybe], onTask: new Set() }), { row: row() }));
   assert.doesNotMatch(other, /data-reply-card/, 'a guess never gets the box');
   assert.match(other, /Reply in/, 'it is named, to open by hand');
+});
+
+test('owner, 2026-11-09: the session that waits for the answer is named in a chip on top, not in the small print', T, () => {
+  setup();
+  const x = asks('s1', 'Sigo?');
+  x.title = 'ABC-9 bug fix';
+  const ask = s(movePanel(moveOf({ row: row(), sessions: [x], onTask: new Set(['s1']) }), { row: row() }));
+  const top = ask.match(/<div class="move-top">.*?<\/div>/s)?.[0] ?? '';
+  assert.match(top, /<a class="move-who" href="#\/s\/s1" title="[^"]*">⏸ ABC-9 bug fix<\/a>/, 'the chip names it in the eyebrow');
+  assert.doesNotMatch(top, /class="sep"><a/, 'not as a grey separator');
+  const run = gateRun();
+  const gate = s(movePanel(moveOf({ row: row(), run, runs: [run], sessions: [linked(asks('one'), run, 'confirmed'), linked(asks('two'), run, 'confirmed')], onTask: new Set() }), { row: row() }));
+  assert.equal(countOf(gate, /class="move-who"/g), 2, 'two sessions wait at a gate: each line gets its chip');
+  assert.doesNotMatch(gate.match(/<div class="move-top">.*?<\/div>/s)[0], /move-who/, 'which of them is a guess: none on top');
+  const one = s(movePanel(moveOf({ row: row(), run, runs: [run], sessions: [linked(asks('maybe'), run, 'probable')], onTask: new Set() }), { row: row() }));
+  assert.match(one.match(/<div class="move-top">.*?<\/div>/s)[0], /class="move-who" href="#\/s\/maybe"/, 'one session waits at the gate: named on top');
+  assert.equal(countOf(one, /class="move-who"/g), 1, 'once');
 });
 
 test('recheck of review 1: two sessions surely on the run: no box, both named, the sheet leads', T, () => {

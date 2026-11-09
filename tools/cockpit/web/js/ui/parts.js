@@ -1,6 +1,6 @@
 // Small building blocks of every view: links, cards, KPIs, pills, badges, pager, reveal buttons, tooltips.
 import { KIND, KIND_HELP, SEV, STATUS } from '../../../shared/vocab.mjs';
-import { folderName, sesName } from '../derive.js';
+import { folderName, projSlug, runAddr, sesName } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 
@@ -17,8 +17,8 @@ export function pageOf(key, list, size = 10) {
 }
 export const kindChip = (k) => { const [l, i] = KIND[k] ?? KIND.ticket; return html`<span class="kind" title="${
   KIND_HELP[k] ?? ''}"><i aria-hidden="true">${i}</i>${l}</span>`; };
-export const href = { home: '#/', work: '#/work', tokens: '#/insights/tokens', alerts: '#/alerts', project: (p) => `#/p/${encodeURIComponent(p)}`,
-  ticket: (p, s) => `#/t/${encodeURIComponent(p)}/${encodeURIComponent(s)}`, run: (id) => `#/r/${encodeURIComponent(id)}`, session: (id) => `#/s/${
+export const href = { home: '#/', work: '#/work', tokens: '#/insights/tokens', alerts: '#/alerts', project: (p) => `#/p/${encodeURIComponent(projSlug(p))}`,
+  ticket: (p, s) => `#/t/${encodeURIComponent(projSlug(p))}/${encodeURIComponent(s)}`, run: (id) => `#/r/${encodeURIComponent(runAddr(id))}`, session: (id) => `#/s/${
     encodeURIComponent(id)}` };
 export const link = (h, text, cls = '') => html`<a href="${h}" class="${cls}">${text}</a>`;
 export const card = (title, body, { hint = '', right = '', flush = false,

@@ -102,9 +102,20 @@ export function taskSource(vault, p, cache) {
 /** A project's display name (`name` in its project.yaml) and its repositories named by their remote's last segment,
  *  read at run time from the Vault: Core never holds these names. */
 export function projectMeta(vault, p, cache) {
-  if (!p) return { name: null, repos: [] };
+  if (!p) return { name: null, repos: [], folder: null };
   const r = cached(cache, path.join(vault, 'projects', p.dir, 'project.yaml'), (t) => parseSubset(t));
   const name = str(r.value?.name);
   const repos = p.repos.map((x) => ({ key: x.key, name: (String(x.remote || '').replace(/\.git$/, '').split(/[\\/]/).filter(Boolean).at(-1)) || x.key }));
-  return { name, repos };
+  return { name, repos, folder: folderOf(p) };
+}
+
+/** The folder name of a project's main repository: the last segment of its first path that is not a pattern. The
+ *  cockpit addresses a project by it (owner, 2026-11-09); the id stays in the Vault's paths and the run ids. */
+function folderOf(p) {
+  for (const r of p.repos ?? []) {
+    const at = (r.paths ?? []).find((x) => typeof x === 'string' && !x.includes('*'));
+    const seg = at?.split(/[\\/]/).filter(Boolean).at(-1);
+    if (seg) return seg;
+  }
+  return null;
 }

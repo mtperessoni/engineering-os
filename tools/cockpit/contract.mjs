@@ -57,6 +57,7 @@
 /**
  * @typedef {object} Project
  * @property {string} id the Vault project id; `_unregistered` and `_ambiguous` for work no project claims
+ * @property {string} slug its address in the cockpit's routes: its main repository's folder name, else the id
  * @property {string|null} name its project.yaml `name`, read at run time
  * @property {{key: string, name: string}[]} repos repository key and its remote's last segment
  * @property {boolean} registered

@@ -79,7 +79,7 @@ test('plans as a source: a plan nobody started is Pending under its own title, w
   const page = await at('#/p/p2');
   const pending = column(page, 'Pending');
   assert.match(pending, /013 Nobody started/);
-  assert.match(pending, /#\/t\/p2\/plan-013/, 'it opens');
+  assert.match(pending, /#\/t\/repo-p2\/plan-013/, 'it opens, addressed by its repository folder');
   assert.match(column(page, 'In progress'), /012 Worked on/);
   assert.match(column(page, 'Merged / Done'), /014 Finished/);
   assert.ok(!page.includes('<img src=x'), 'a plan title never becomes markup');

@@ -343,12 +343,16 @@ export function buildSnapshot(opts) {
   // Projects: registered ones plus any project id seen in the stores.
   const lessons = (id) => filesIn(path.join(vault, 'inbox', id), /\.md$/).length;
   const ids = new Set([...projects.map((p) => p.id), ...[...subjects.values()].map((s) => s.project), ...sessions.map((s) => s.project)]);
+  // A project's address is its main repository's folder; one two projects share, or that is another project's id, stays the id.
+  const metas = new Map([...ids].map((id) => [id, projectMeta(vault, projects.find((p) => p.id === id), cache)]));
+  const folders = [...metas.values()].map((m) => m.folder).filter(Boolean);
+  const slugOf = (id) => { const f = metas.get(id).folder; return f && folders.filter((x) => x === f).length === 1 && (f === id || !ids.has(f)) ? f : id; };
   const projectRows = [...ids].sort().map((id) => {
     const subs = [...subjects.values()].filter((s) => s.project === id);
     const ss = sessions.filter((s) => s.project === id);
-    const meta = projectMeta(vault, projects.find((p) => p.id === id), cache);
+    const meta = metas.get(id);
     return {
-      id, name: meta.name, repos: meta.repos, registered: projects.some((p) => p.id === id), subjects: subs.length,
+      id, slug: slugOf(id), name: meta.name, repos: meta.repos, registered: projects.some((p) => p.id === id), subjects: subs.length,
       live: ss.filter((s) => s.live).length, busy: ss.filter((s) => s.status === 'busy').length,
       waiting: runs.filter((r) => r.project === id && r.waiting).length,
       tokens: ss.reduce((n, s) => n + (s.eval ? 0 : s.tokens_total), 0), alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),

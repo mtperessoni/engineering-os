@@ -6,7 +6,7 @@ import { ms } from '../../../shared/time.mjs';
 import { table } from '../../../shared/vocab.mjs';
 import { hbars, niceMax } from '../charts/bars.js';
 import { ago, clock } from '../clock.js';
-import { pbName } from '../derive.js';
+import { pbName, projSlug } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { card, empty, href, kpi, pageOf, reveal, tipAttr } from './parts.js';
@@ -54,7 +54,7 @@ export function auditCard(x) {
 }
 
 /** The two views of a ticket: its story and what it cost (CKP-ANA-13). */
-export const costHref = (project, subject) => `#/c/${encodeURIComponent(project)}/${encodeURIComponent(subject)}`;
+export const costHref = (project, subject) => `#/c/${encodeURIComponent(projSlug(project))}/${encodeURIComponent(subject)}`;
 export const ticketTabs = (project, subject, on) => html`<nav class="ana-tabs mt-14" aria-label="Ticket views"><a href="${href.ticket(project, subject)}" class="${on === 'story' ? 'on' : ''}" ${on === 'story' ? html`aria-current="page"` : ''}>What happened</a><a href="${costHref(project, subject)}" class="${on === 'cost' ? 'on' : ''}" ${on === 'cost' ? html`aria-current="page"` : ''}>Cost and effort</a></nav>`;
 
 /** Why a ticket cost what it did (CKP-ANA-07, 13), read from the transcripts of all its sessions on request: new tokens
