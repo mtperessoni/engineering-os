@@ -166,7 +166,9 @@ test('owner, 2026-11-08: the project\'s page is a board of cards, under its anal
   assert.match(card, /PR #90 open/);
   assert.match(card, /PR feedback/);
   assert.match(card, /1 open/);
-  assert.match(card, /stg-mini/, 'the stage dots');
+  assert.match(card, /class="dmini"/, 'the seven dots of its delivery pipeline (plan 037)');
+  assert.equal((card.match(/class="dm /g) ?? []).length, 7);
+  assert.match(card, /class="stg-name">Pull request</, 'the station it is at');
   assert.match(card, /data-resolve="a\/ABC-30"/);
   const resolved = await at('#/p/a', { resolved: new Map([['a/ABC-30', NOW + 1000]]) });
   assert.doesNotMatch(resolved.split('class="col"')[1], /ABC-30/, 'resolved: it leaves the board');

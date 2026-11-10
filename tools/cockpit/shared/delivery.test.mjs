@@ -123,6 +123,8 @@ test('changes requested and red CI send it back from the pull request; a merge i
   const merged = of({ milestones: { events: [ev('implemented', D(1))] }, stage: { stage: 'merged', holder: null, next: null, pr: { number: 9, state: 'merged', merged: D(8) }, backflows: { count: 0, reasons: [] } } });
   assert.equal(at(merged), 'done');
   assert.equal(st(merged, 'done').state, 'passed');
+  assert.equal(st(merged, 'done').passedAt, D(8), 'when it passed: the clock of the Health tab');
+  assert.equal(st(back, 'pr').passedAt, null, 'a failed station has not passed');
   assert.equal(merged.holder, null);
 });
 

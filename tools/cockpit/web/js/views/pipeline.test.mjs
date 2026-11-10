@@ -88,3 +88,13 @@ test('the rail: Pipeline with what waits for you; the playbook runs are a tab of
   assert.match(runs, /href="#\/playbook-runs"[^>]*aria-current="page"[^>]*>Runs</);
   assert.match(await at('#/runs'), /href="#\/runs"[^>]*aria-current="page"[^>]*>Cost</);
 });
+
+test('Health: time at each station by type, returns by gate, the age of the work in progress, done per week', T, async () => {
+  const page = await at('#/pipeline/health');
+  assert.match(page, /href="#\/pipeline\/health"[^>]*aria-current="page"/);
+  for (const h of ['Time at each station', 'Returns by gate', 'Work in progress by age', 'Done per week']) assert.match(page, new RegExp(`<h2>${h}</h2>`));
+  const gates = page.split('<h2>Returns by gate</h2>')[1].split('</section>')[0];
+  assert.match(gates, /class="lbl">Review<\/div>[^]*?class="val">1</, 'the review that left a High open');
+  assert.match(page, /<svg class="chart"[^>]*aria-label="Tickets done per week/);
+  assert.match(page, /Table view/, 'each chart has its table');
+});
