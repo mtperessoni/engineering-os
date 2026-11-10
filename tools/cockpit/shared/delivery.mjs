@@ -53,7 +53,9 @@ function gatesOf({ runs, events, stage }) {
   }
   for (const m of events) {
     if (m.key === 'regressed') gates.push({ station: 'test', ts: m.ts, ok: false, word: 'Red after a retest' });
-    if (m.key === 'verified') gates.push({ station: 'test', ts: m.ts, ok: true, word: 'Checks green', probable: m.source !== 'recorded', weak: true });
+    // A retest the run recorded at its gate is a fact and closes a return; one a session suggests stays weak, so a
+    // session's green never outweighs a failed gate. Retests folded into one milestone count from the last (`ts_end`).
+    if (m.key === 'verified') gates.push({ station: 'test', ts: m.ts_end ?? m.ts, ok: true, word: 'Checks green', probable: m.source !== 'recorded', weak: m.source !== 'recorded' });
   }
   for (const b of stage?.backflows?.reasons ?? []) {
     if (b.kind === 'changes_requested') gates.push({ station: 'pr', ts: b.ts, ok: false, word: `Changes requested on #${b.pr}` });

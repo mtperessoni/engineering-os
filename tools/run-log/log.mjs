@@ -132,10 +132,59 @@ function segmentKind(s) {
   return null;
 }
 
+const HEREDOC = /<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g;
+// A shell handed a quoted command runs it: `bash -lc "…"`, `powershell -ExecutionPolicy Bypass -Command '…'`, `cmd /c "…"`.
+const WRAPPER = /(?:(?:^|[\s/;|&(])(?:ba|z|da)?sh(?:\.exe)?(?:\s+-\w+)*\s+-\w*c|\b(?:pwsh|powershell)(?:\.exe)?(?:\s+-\w+(?:\s+[^\s;|&-]\S*)?)*?\s+-c(?:ommand)?|\bcmd(?:\.exe)?\s+\/[ck])\s*$/i;
+const COMMAND_POSITION = /(?:^|[;|&(\n])\s*$/;
+
+/** The command as the shell runs it: heredoc bodies and quoted strings are data (a note, a ledger line, a regex), so a
+ *  runner named inside them is a mention. Without this, a record saying "tsc clean" counted as a type check. What a
+ *  shell still runs from quotes stays: a wrapper's quoted command, a quoted executable, a `$(…)` inside double quotes.
+ *  One pass over the text, so a long line of unterminated quotes costs linear time. A `#` comment is dropped and an
+ *  apostrophe never closed ends at its line, so a "don't" in a script's comment does not hide the commands after it. */
+function commandText(cmd) {
+  const s = String(cmd).replace(HEREDOC, ':$3');
+  let out = '';
+  for (let i = 0; i < s.length; ) {
+    const q = s[i];
+    if (q === '#' && (i === 0 || /\s/.test(s[i - 1]))) { const nl = s.indexOf('\n', i); i = nl < 0 ? s.length : nl; continue; }
+    if (q !== '"' && q !== "'") { out += q; i++; continue; }
+    let j = i + 1;
+    let next;
+    if (q === "'") {
+      j = s.indexOf("'", j);
+      if (j >= 0) next = j + 1;
+      else { j = s.indexOf('\n', i); if (j < 0) j = s.length; next = j; }
+    } else {
+      for (; j < s.length && s[j] !== '"'; j++) if (s[j] === '\\') j++;
+      next = j + 1;
+    }
+    const body = s.slice(i + 1, Math.min(j, s.length));
+    i = next;
+    const tail = out.slice(-200);
+    if (WRAPPER.test(tail)) out += ` ; ${commandText(q === '"' ? body.replace(/\\(.)/g, '$1') : body)} ; `;
+    else if (/^\S+$/.test(body) && COMMAND_POSITION.test(tail)) out += body;
+    else out += q === '"' ? `''${substitutions(body)}` : "''";
+  }
+  return out;
+}
+
+// The command around a quoted `$( )` runs after it and owns the exit code: the trailing `:` keeps the runner from `last`.
+function substitutions(body) {
+  let out = '';
+  for (let k = body.indexOf('$('); k >= 0; k = body.indexOf('$(', k)) {
+    let depth = 1, e = k + 2;
+    for (; e < body.length && depth; e++) depth += body[e] === '(' ? 1 : body[e] === ')' ? -1 : 0;
+    out += ` ; ${commandText(body.slice(k + 2, depth ? e : e - 1))} ; : ; `;
+    k = e;
+  }
+  return out;
+}
+
 /** What a shell command checks, and whether its exit code is the runner's: only when the runner is the last
  *  command (a pipe or a later command hides it). { kind, last } or null. */
 export function checkOf(cmd) {
-  const segs = String(cmd).split(/&&|\|\||;|\|/).map((s) => s.trim().replace(/^(?:rtk\s+proxy\s+|cd\s+\S+\s*$)/, '')).filter(Boolean);
+  const segs = commandText(cmd).split(/&&|\|\||;|\||\n/).map((s) => s.trim().replace(/^(?:rtk\s+proxy\s+|cd\s+\S+\s*$)/, '')).filter(Boolean);
   for (let i = 0; i < segs.length; i++) {
     const kind = segmentKind(segs[i]);
     if (kind) return { kind, last: segs.slice(i + 1).every((s) => !s || /^cd\s/.test(s)) };
