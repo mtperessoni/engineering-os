@@ -643,6 +643,20 @@ test('plan 023 slice 6: a waiting gate may carry a structured ask; a wrong one i
   bad({ ...ask, items: [{ ...ask.items[0], recommended: 'C' }] }, /ask\.items\[0\]\.recommended C is not one of its letters/);
 });
 
+test('activeMinutes: a gap that ends at the owner\'s answer is a wait, even when the stop was not a waiting gate', T, () => {
+  // A bug-resolution run, 2026-11-10: a stop to ask written as a step put the owner's 47 min on the run's clock (248 of 227).
+  const S = '2026-11-06T10:00:00Z';
+  const stamp = (m) => new Date(Date.parse(S) + m * 60000).toISOString();
+  const at = (m, o = {}) => ({ ts: stamp(m), kind: 'step', session: 'a', ...o });
+  assert.equal(activeMinutes([at(10), at(57, { kind: 'answer' }), at(60)], S, stamp(60)), 13, 'the 47 min before the answer do not count');
+  assert.equal(activeMinutes([at(10), at(57, { kind: 'answer' })], S, stamp(57)), 10, 'the answer as the last line');
+  assert.equal(activeMinutes([at(10), at(57)], S, stamp(57)), 57, 'without an answer the gap is still work');
+  // Review of this fix: a standing answer and a revoke are written without a wait, so the time before them is work.
+  assert.equal(activeMinutes([at(10), at(22, { kind: 'answer', standing: true })], S, stamp(22)), 22, 'a standing answer waited on nobody');
+  assert.equal(activeMinutes([at(30, { kind: 'answer', standing: true, item: 'mode' })], S, stamp(30)), 30, 'the autonomous mode line after P0 work');
+  assert.equal(activeMinutes([at(10), at(31, { kind: 'answer', sheet: 'autonomous', item: 'revoked' })], S, stamp(31)), 31, 'a revoke comes mid-work');
+});
+
 test('activeMinutes: the clock skips a wait on the owner and the break between two sessions, and nothing else', T, () => {
   const S = '2026-11-06T10:00:00Z';
   const stamp = (m) => new Date(Date.parse(S) + m * 60000).toISOString();
