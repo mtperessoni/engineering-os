@@ -13,6 +13,7 @@ import { resolveButton } from './orchestrate.js';
 import { empty, href, link, pageOf, reveal } from './parts.js';
 import { miniSteps } from './runs.js';
 import { holderPill, nextLine, stageStepper } from './stage.js';
+import { miniTrack, returnsWord, stationName } from './track.js';
 import { byUrgency, movedOf, prFact, rowResolved, saysOf, wantedRows } from './tasklist.js';
 import { topicKeyOfRow } from '../../../shared/topics.mjs';
 
@@ -39,6 +40,16 @@ function stageRow(st, active) {
   if (!st) return '';
   return html`<div class="stg-row">${stageStepper(st, { mini: true })}<span class="stg-name">${STAGE_WORDS[st.stage]?.[0] ?? ''}</span>${
     !active || st.holder === 'nobody' ? '' : holderPill(st)}</div>${active && st.holder === 'you' ? nextLine(st) : ''}`;
+}
+
+/** Its delivery pipeline on a card (plan 037): the seven dots, the station, who holds it while active, its returns. */
+function deliveryRow(row, active, { holder = true } = {}) {
+  const d = row.delivery;
+  if (!d) return holder ? stageRow(row.stage, active) : '';
+  const st = { ...row.stage, holder: d.holder, next: d.next };
+  return html`<div class="stg-row">${miniTrack(d)}<span class="stg-name">${stationName(d.at)}</span>${
+    !holder || !active || !d.holder || d.holder === 'nobody' ? '' : holderPill(st)}${d.returned ? html`<span class="dtag rw sm${d.open ? ' open' : ''}" title="${returnsWord(d)}">↺ ${d.returned}</span>` : ''}</div>${
+    holder && active && d.holder === 'you' ? nextLine(st) : ''}`;
 }
 
 /** What the flow board adds to a card (plan 032): the source's status beside the state, a status that disagrees with the
@@ -70,7 +81,7 @@ export function taskCard(row, { resolved = false, withProject = false, flow = nu
     <div class="s">${cut(saysOf(row) ?? '', 200)}</div>
     ${flowLines(flow)}
     ${problemList(row)}
-    ${flow ? (SECTION_OF[state] === 'active' && row.stage?.holder === 'you' ? nextLine(row.stage) : '') : stageRow(row.stage, SECTION_OF[state] === 'active')}
+    ${flow ? html`${deliveryRow(row, false, { holder: false })}${SECTION_OF[state] === 'active' && row.stage?.holder === 'you' ? nextLine(row.stage) : ''}` : deliveryRow(row, SECTION_OF[state] === 'active')}
     ${pr ? html`<div class="wcard-pr">${pr}</div>` : ''}
     ${flow ? criteriaBar(row) : ''}
     ${run && !run.legacy ? miniSteps(run) : ''}

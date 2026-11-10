@@ -3,14 +3,16 @@
 // station (a column never reorders by itself), with an age bar that turns red when the stay is long. Lines: one ticket a line
 // with its seven dots. Active work by default; Done keeps the last 7 days. Over row.delivery (shared/delivery.mjs).
 import { STATIONS } from '../../../shared/delivery.mjs';
-import { plural } from '../../../shared/format.mjs';
+import { healthOf } from '../../../shared/delivery-health.mjs';
+import { dur, plural } from '../../../shared/format.mjs';
 import { SECTION_OF } from '../../../shared/stages.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { projName, subjectTitle } from '../derive.js';
+import { hbars, stackedBars } from '../charts/bars.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { span } from '../ui/answers.js';
-import { empty, href } from '../ui/parts.js';
+import { card, empty, href } from '../ui/parts.js';
 import { holderOf, miniTrack, stationName } from '../ui/track.js';
 
 const WEEK = 7 * 24 * 3600000;
@@ -87,7 +89,38 @@ function lines(rows, now, multi) {
   })}</div>`;
 }
 
-export function viewPipeline(tab = '', { health = null } = {}) {
+const TYPE_SERIES = [{ key: 'bug', name: 'Bug', color: 'var(--s1)' }, { key: 'feature', name: 'Feature', color: 'var(--s2)' }, { key: 'other', name: 'Other', color: 'var(--s3)' }];
+/** Age bands: one hue, lighter to darker as the work gets older. */
+const AGE_SERIES = [['day', 'under a day', 35], ['days3', '1 to 3 days', 60], ['week', '3 to 7 days', 82], ['older', 'over a week', 100]]
+  .map(([key, name, p]) => ({ key, name, color: p === 100 ? 'var(--s4)' : `color-mix(in srgb, var(--s4) ${p}%, var(--surface))` }));
+const whole = (v) => (Number.isInteger(v) ? String(v) : '');
+const dateOf = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+/** Time at each station: two thin bars a row, bug and feature, the median and how many stays it rests on. */
+function stationTimes(stations) {
+  const rows = stations.filter((s) => s.bug || s.feature);
+  if (!rows.length) return empty('No ticket has passed two stations yet.');
+  const max = Math.max(...rows.flatMap((s) => [s.bug?.median ?? 0, s.feature?.median ?? 0]), 1);
+  const bar = (v, t) => (v ? html`<div class="hst-b"><i class="${t.key}" style="width:${Math.max(1, (78 * v.median) / max).toFixed(1)}%" data-tip="${t.name}: median ${dur(v.median * 60)} over ${plural(v.n, 'ticket')}"></i><span>${dur(v.median * 60)} <small>· ${v.n}</small></span></div>` : html`<div class="hst-b none">—</div>`);
+  return html`<div class="legend"><span><i style="background:var(--s1)"></i>Bug</span><span><i style="background:var(--s2)"></i>Feature</span></div>
+    <div class="hst">${rows.map((s) => html`<div class="hst-r"><span class="hst-n">${stationName(s.key)}</span><div>${bar(s.bug, TYPE_SERIES[0])}${bar(s.feature, TYPE_SERIES[1])}</div></div>`)}</div>
+    <p class="say muted mt-10">From the station passed before it to its own pass; a stay not finished yet counts nowhere. The small number: how many tickets it rests on.</p>`;
+}
+
+function health(list, now) {
+  const h = healthOf(list, now);
+  const gates = h.returns.map((g) => ({ label: stationName(g.from), value: g.count, tip: `${plural(g.tickets, 'ticket')} sent back${g.open ? `, ${g.open} still open` : ''}` }));
+  const wipRows = h.wip.map((w) => ({ label: stationName(w.key), values: w.bands }));
+  const weekRows = h.weeks.map((w) => ({ label: dateOf(w.end), values: w.values }));
+  return html`<div class="grid g-2">
+    ${card('Time at each station', stationTimes(h.stations))}
+    ${card('Returns by gate', h.returns.some((g) => g.count) ? html`${hbars(gates, { fmt: String })}<p class="say muted mt-10">Each time a failed gate sent the work back to Build: a review round with Critical or High open, a failed test, changes requested or red CI.</p>` : empty('No gate has sent work back.'))}
+  </div>
+    ${card('Work in progress by age', stackedBars(wipRows, AGE_SERIES, { height: 180, fmt: whole, rowName: 'Station', label: 'Tickets not done, by station and by how long they have been there' }))}
+    ${card('Done per week', stackedBars(weekRows, TYPE_SERIES, { height: 180, fmt: whole, rowName: 'Week to', label: 'Tickets done per week, the last eight weeks, by type' }))}`;
+}
+
+export function viewPipeline(tab = '') {
   const now = Date.now();
   const { all, scoped, rows, yours } = rowsOf(now);
   const projects = [...new Set(all.map((r) => r.project))];
@@ -103,7 +136,11 @@ export function viewPipeline(tab = '', { health = null } = {}) {
   const back = rows.filter((r) => r.delivery.open).length;
   const going = rows.filter((r) => r.delivery.at !== 'done').length;
   const head = html`<div class="hero"><div class="flex-1"><h1>Pipeline</h1><div class="meta">${plural(going, 'ticket')} on the way · ${yours} waiting for you${back ? ` · ${back} back from a gate` : ''} · ${rows.length - going} done in 7 days · the same seven stations for every ticket, whatever playbook ran</div></div></div>`;
-  if (tab === 'health') return html`${head}${tabs}${health ?? ''}`;
+  if (tab === 'health') {
+    const list = all.filter((r) => (S.dlProject === 'all' || r.project === S.dlProject) && (S.dlType === 'all' || r.delivery.type === S.dlType));
+    const hf = html`<div class="dl-filters"><div class="rfilters" role="group" aria-label="Type">${TYPES.map(([v, w]) => chip('dlType', v, w))}</div>${many ? html`<div class="rfilters" role="group" aria-label="Project">${chip('dlProject', 'all', 'All projects')}${projects.map((p) => chip('dlProject', p, projName(p)))}</div>` : ''}</div>`;
+    return html`${head}${tabs}${hf}${list.length ? health(list, now) : empty('No ticket matches these filters.')}`;
+  }
   const body = !scoped.length && !all.length ? empty('No ticket yet.') : !rows.length ? empty('No ticket matches these filters.') : tab === 'lines' ? lines(rows, now, multi) : board(rows, now, multi);
   return html`${head}${tabs}${filters}${body}`;
 }

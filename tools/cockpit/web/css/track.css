@@ -188,3 +188,14 @@
 .dtl-keys span { display: inline-flex; align-items: center; gap: 5px; }
 .dtl-k { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--good); }
 .dtl-k.return { background: var(--serious); } .dtl-k.fail { background: var(--critical); } .dtl-k.inf { background: var(--surface); box-shadow: inset 0 0 0 2px var(--good); }
+
+/* Pipeline Health: time at each station, two thin bars a row. */
+.hst { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); }
+.hst-r { display: grid; grid-template-columns: 96px 1fr; gap: var(--sp-3); align-items: center; }
+.hst-n { font-size: var(--fs-sm); color: var(--ink-2); }
+.hst-b { display: flex; align-items: center; gap: var(--sp-2); height: 14px; font-size: var(--fs-xs); color: var(--ink-2); }
+.hst-b + .hst-b { margin-top: 3px; }
+.hst-b i { display: block; height: 8px; border-radius: 0 var(--r-xs) var(--r-xs) 0; }
+.hst-b i.bug { background: var(--s1); } .hst-b i.feature { background: var(--s2); }
+.hst-b.none { color: var(--muted); }
+.hst-b small { color: var(--muted); font-size: var(--fs-xs); }

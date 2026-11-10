@@ -274,7 +274,7 @@ export function deliveryOf({ kind = 'ticket', bug = false, trackerType = null, m
     else if (s.passed) state = s.notes ? 'notes' : 'passed';
     else if (i < atIx) state = 'skipped';
     else state = 'todo';
-    return { key: k, state, signal: s.signal, probable: s.probable, events: folded(s.events.sort(byTs)) };
+    return { key: k, state, signal: s.signal, probable: s.probable, passedAt: s.passed ? s.passTs : null, events: folded(s.events.sort(byTs)) };
   });
 
   return {

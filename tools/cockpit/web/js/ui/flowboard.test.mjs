@@ -66,6 +66,15 @@ test('the columns read in the order of the work, numbered, on Work and on a proj
   }
 });
 
+test('a card on the flow board carries the seven dots of its delivery pipeline and its station (plan 037)', T, async () => {
+  const page = await at('#/work');
+  const cards = page.split('<article class="wcard ').slice(1).filter((c) => c.includes('class="dmini"'));
+  assert.ok(cards.length, 'cards with their pipeline');
+  for (const c of cards) assert.equal((c.split('class="dmini"')[1].split('</span>')[0].match(/class="dm /g) ?? []).length >= 6, true);
+  assert.match(cards[0], /class="stg-name">[A-Z]/);
+  assert.doesNotMatch(cards.join(''), /class="pill holder/, 'the flow board names no holder on a card');
+});
+
 test('Flow, State and Feature are one control, and Flow is its own choice: State still draws today\'s board', T, async () => {
   const page = await at('#/p/p2');
   assert.match(page, /<button class="on" data-group="flow">Flow<\/button>/);
