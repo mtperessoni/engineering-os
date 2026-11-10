@@ -41,7 +41,7 @@ export async function viewProject(id) {
   return html`
     <div><div class="crumbs">${link('#/', 'Now')} / project</div>
     <div class="hero"><div><h1>${projName(id)}</h1><div class="status-text">${count('problem') ? pill('fail', `${count('problem')} with a problem`) : ''}${count('working', 'process') ? html`${pill('busy', `${count('working', 'process')} working`)}` : ''}${
-      count('asks', 'review') ? pill('idle', `${count('asks', 'review')} need you`) : ''}${count('pending', 'unconcluded') ? pill('partial', `${count('pending', 'unconcluded')} left open`) : ''}${
+      count('asks', 'review', 'pr_feedback') ? pill('idle', `${count('asks', 'review', 'pr_feedback')} need you`) : ''}${count('pr_waiting') ? pill('prwait', `${count('pr_waiting')} PR waiting`) : ''}${count('pending', 'unconcluded') ? pill('partial', `${count('pending', 'unconcluded')} left open`) : ''}${
         count('done') ? pill('done', `${count('done')} done`) : ''}<span class="muted">${plural(all.length,
           'task')} · last activity ${ago(p.last)}</span></div>
     <div class="meta">${p.registered ? '' : 'Work whose folder matches no registered project. '}${p.repos?.length ? html`Repositories: ${

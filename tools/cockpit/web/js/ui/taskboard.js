@@ -12,6 +12,7 @@ import { startButton } from './launch.js';
 import { resolveButton } from './orchestrate.js';
 import { empty, href, link, pageOf, reveal } from './parts.js';
 import { miniSteps } from './runs.js';
+import { sessionChip } from './sessions.js';
 import { holderPill, nextLine, stageStepper } from './stage.js';
 import { miniTrack, returnsWord, stationName } from './track.js';
 import { byUrgency, movedOf, prFact, rowResolved, saysOf, wantedRows } from './tasklist.js';
@@ -20,12 +21,13 @@ import { topicKeyOfRow } from '../../../shared/topics.mjs';
 /** The columns: [key, title, colour, states]. */
 const COLUMNS = [
   ['problem', 'Problem', 'var(--critical)', ['problem']],
-  ['needs', 'Needs you', 'var(--warning)', ['asks', 'review']],
+  ['needs', 'Needs you', 'var(--warning)', ['asks', 'pr_feedback', 'review']],
   ['working', 'Working', 'var(--accent)', ['working', 'process']],
+  ['prwait', 'PR waiting', 'var(--s5)', ['pr_waiting']],
   ['open', 'Left open', 'var(--s4)', ['pending', 'unconcluded']],
   ['done', 'Done', 'var(--good)', ['done']],
 ];
-const EDGE = { problem: 'problem', asks: 'needs', review: 'needs', working: 'working', process: 'working', pending: 'open', unconcluded: 'open', done: 'finished' };
+const EDGE = { problem: 'problem', asks: 'needs', pr_feedback: 'needs', review: 'needs', working: 'working', process: 'working', pr_waiting: 'prwait', pending: 'open', unconcluded: 'open', done: 'finished' };
 
 /** What is wrong with a task, in words: the most severe three, and how many more on its page (plan 029). */
 function problemList(row) {
@@ -85,6 +87,7 @@ export function taskCard(row, { resolved = false, withProject = false, flow = nu
     ${pr ? html`<div class="wcard-pr">${pr}</div>` : ''}
     ${flow ? criteriaBar(row) : ''}
     ${run && !run.legacy ? miniSteps(run) : ''}
+    ${sessionChip(row, sessionsOnTask(row))}
     <div class="f">${open ? html`<span class="badge live">${open} open</span>` : ''}${movedOf(row) ? html`<span>${ago(movedOf(row))}</span>` : ''}<span>${tok(t.tokens)} ${
       t.split ? 'new tokens' : 'tokens'}</span><span>${plural(t.sessions, 'session')}</span>${t.commits ? html`<span>${plural(t.commits, 'commit')}</span>` : ''}${
         activities ? html`<span>${activities}</span>` : ''}<span class="push-right">${startButton(row, { open, cwd: sessionsOnTask(row).find((x) => x.cwd)?.cwd })}${resolveButton(topicKeyOfRow(row), resolved)}</span></div>

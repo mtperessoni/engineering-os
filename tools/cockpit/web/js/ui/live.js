@@ -186,7 +186,7 @@ export function liveMount() {
   const el = streamEl();
   if (!el) { stopPoll(); return; }
   const id = el.dataset.lvStream;
-  store.set(LAST_KEY, id);
+  if (location.hash.startsWith('#/live')) store.set(LAST_KEY, id); // a ticket's Chat tab never picks what #/live opens (plan 041)
   if (follow.get(id) ?? true) el.scrollTop = el.scrollHeight; else el.scrollTop = tops.get(id) ?? 0;
   poll(id);
 }

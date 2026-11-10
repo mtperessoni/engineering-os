@@ -36,6 +36,20 @@ function backflowsOf({ outcome, milestones, prs }) {
   return { count: reasons.length, reasons };
 }
 
+const FEEDBACK = new Set(['comment', 'reviewed', 'changes_requested']);
+const PUSHED = new Set(['commit', 'push']);
+// A bot: "x[bot]", "... Bot", a GitHub app ("app/x"), or GitHub Actions, whose gh login carries no suffix.
+const isBot = (by) => /\[bot\]$|(^|[\s-])bot$|^app\/|^github-actions$/i.test(String(by ?? '').trim());
+/** A PR's comments still to address (plan 041, probable): its newest event among comments, pushes and approvals is a
+ *  comment or a review, by someone who is neither a bot nor an author of its commits. */
+export function commentsToAddress(pr) {
+  const list = (Array.isArray(pr?.events) ? pr.events : []).filter((e) => e?.at);
+  const authors = new Set(list.filter((e) => PUSHED.has(e.kind)).map((e) => String(e.by ?? '').toLowerCase()).filter(Boolean));
+  const last = list.filter((e) => PUSHED.has(e.kind) || e.kind === 'approved' || (FEEDBACK.has(e.kind) && !isBot(e.by) && !authors.has(String(e.by ?? '').toLowerCase())))
+    .sort((a, b) => String(a.at).localeCompare(String(b.at))).at(-1);
+  return Boolean(last && FEEDBACK.has(last.kind));
+}
+
 /** The next move and who makes it, most urgent first: the agent at work; a question or decision for you; a PR that
  *  needs you (red CI, changes requested, still a draft); a finished turn to check; a PR waiting on others (CI running,
  *  review), or approved for you to merge; a merged task asks nothing (plan 028 D2: its note is optional); else nobody
@@ -46,6 +60,7 @@ function moveOf(stage, pr, lights, outcome) {
     if (outcome?.value === 'partial' && (lights.has('waiting') || lights.has('question') || lights.has('decision'))) return { holder: 'you', next: 'answer' };
     if (pr?.ci === 'red') return { holder: 'you', next: 'fix_ci' };
     if (pr?.review === 'changes_requested') return { holder: 'you', next: 'answer_review' };
+    if (commentsToAddress(pr)) return { holder: 'you', next: 'address_comments' };
     // Plan 029: a session that failed, stopped with work left or still runs a job reads the same on Work as on Now, whatever note closed the task.
     if (lights.has('problem')) return { holder: 'you', next: 'fix_problem' };
     if (lights.has('pending')) return { holder: 'you', next: 'finish' };
@@ -57,6 +72,7 @@ function moveOf(stage, pr, lights, outcome) {
   if (lights.has('waiting') || lights.has('question') || lights.has('decision') || outcome?.value === 'waiting') return { holder: 'you', next: 'answer' };
   if (pr?.ci === 'red') return { holder: 'you', next: 'fix_ci' };
   if (pr?.review === 'changes_requested') return { holder: 'you', next: 'answer_review' };
+  if (commentsToAddress(pr)) return { holder: 'you', next: 'address_comments' };
   if (pr?.state === 'draft') return { holder: 'you', next: 'ready' };
   // Plan 029: a problem; a result to check; a background job; then what its sessions said, or did not. A merged task needs no word.
   if (lights.has('problem')) return { holder: 'you', next: 'fix_problem' };
@@ -98,9 +114,9 @@ export function taskStage({ outcome = null, milestones = [], prs = [], lights = 
 }
 
 /** What a task is for the operator (plan 028), most urgent first; the page words them (WORK_STATE_WORDS in vocab.mjs). */
-export const WORK_STATES = ['problem', 'asks', 'review', 'process', 'working', 'pending', 'unconcluded', 'done'];
+export const WORK_STATES = ['problem', 'asks', 'pr_feedback', 'review', 'process', 'working', 'pr_waiting', 'pending', 'unconcluded', 'done'];
 /** Each state's section: whether it is in progress is what the filters and the header ask. */
-export const SECTION_OF = { problem: 'active', asks: 'active', review: 'active', process: 'active', working: 'active', pending: 'open', unconcluded: 'open', done: 'done' };
+export const SECTION_OF = { problem: 'active', asks: 'active', pr_feedback: 'active', pr_waiting: 'active', review: 'active', process: 'active', working: 'active', pending: 'open', unconcluded: 'open', done: 'done' };
 
 /** The flow board's columns, in the order of the work (plan 032). */
 export const FLOW_COLUMNS = ['pending', 'doing', 'review', 'done'];
@@ -116,7 +132,9 @@ export function flowColumn({ stage = null, outcome = null, category = null, work
   return { column: worked || category === 'doing' ? 'doing' : 'pending', probable: false };
 }
 
-const YOUR_MOVES = new Set(['answer', 'fix_ci', 'answer_review', 'ready', 'merge']);
+const YOUR_MOVES = new Set(['answer', 'ready', 'merge']);
+/** What a PR asks to be addressed (plan 041): red CI, requested changes, new comments. */
+const PR_FEEDBACK = new Set(['fix_ci', 'answer_review', 'address_comments']);
 /** A merge later than an unfinished outcome finished the work (plan 028 D2); with no date to compare, the outcome holds. */
 const mergedSince = (st, outcome) => st?.pr?.state === 'merged' && Date.parse(st.pr.merged) > Date.parse(outcome?.since);
 const workLeft = (o) => o?.value === 'partial' || o?.value === 'abandoned' || (o?.value === 'done' && Boolean(o.left));
@@ -136,19 +154,20 @@ export function taskProblems({ alerts = [], outcome = null, stage = null } = {})
 }
 
 /** A task's state from its stage (taskStage), its outcome, its runs and its problems (plan 029). An agent at work: working.
- *  A problem. A move only the owner can make: asks; a result to check: review; a background job: process. Then the facts: a
- *  PR the code host says is open is work in progress unless a session stopped there, with work left or without a word (a stage that only a session's PR count suggests
+ *  A problem. What its open PR asks to address (red CI, requested changes, comments): pr_feedback (plan 041). A move only the owner can make: asks; a result to check: review; a background job: process. Then the facts: a
+ *  PR the code host says is open waits on CI or a reviewer (pr_waiting, plan 041) unless a session stopped there, with work left or without a word (a stage that only a session's PR count suggests
  *  waits on nobody); a run at a gate asks, unless the task is closed for good (a partly done slice is not). Then what was
  *  declared: work left is pending, unless a merge came after it; merged or closed with nothing left is done. Anything else
  *  never said: a plain push or a quiet session is unconcluded, not done. */
 export function workState(st, { outcome = null, runs = [], problems = [] } = {}) {
   if (st?.holder === 'agent') return 'working';
   if (st?.next === 'fix_problem' || failed(st, outcome) || (Array.isArray(problems) && problems.some((p) => p?.blocking))) return 'problem';
+  if (PR_FEEDBACK.has(st?.next)) return 'pr_feedback';
   if (YOUR_MOVES.has(st?.next)) return 'asks';
   if (st?.next === 'check') return 'review';
   if (st?.next === 'wait_process') return 'process';
   if ((st?.stage !== 'closed' || outcome?.value === 'partial') && runs.some((r) => r?.waiting)) return 'asks';
-  if (st?.pr && isLive(st.pr) && st.next !== 'conclude' && st.next !== 'finish' && !workLeft(outcome)) return 'working';
+  if (st?.pr && isLive(st.pr) && st.next !== 'conclude' && st.next !== 'finish' && !workLeft(outcome)) return 'pr_waiting';
   if (st?.next === 'finish' || (workLeft(outcome) && !mergedSince(st, outcome))) return 'pending';
   if (st?.next === 'conclude') return 'unconcluded';
   if (st?.stage === 'merged' || st?.stage === 'closed' || outcome?.value === 'done') return 'done';

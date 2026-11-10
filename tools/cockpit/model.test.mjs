@@ -308,7 +308,7 @@ test('plan 028 review: a joined PR\'s run is an activity: it neither closes the 
   });
   const s = buildSnapshot(opts);
   const of = (sub) => s.subjects.find((x) => x.subject === sub);
-  assert.deepEqual([of('ABC-40').stage.stage, of('ABC-40').stage.next, of('ABC-40').work_state], ['pr', 'fix_ci', 'asks']);
+  assert.deepEqual([of('ABC-40').stage.stage, of('ABC-40').stage.next, of('ABC-40').work_state], ['pr', 'fix_ci', 'pr_feedback']);
   assert.deepEqual([of('ABC-41').outcome.value, of('ABC-41').outcome.from, of('ABC-41').work_state], ['done', 'note', 'done']);
   assert.deepEqual([of('ABC-42').linked_sessions, of('ABC-42').linked_live, of('ABC-42').work_state], [[live], [], 'done']);
   assert.deepEqual([of('ABC-43').linked_live, of('ABC-43').stage.holder, of('ABC-43').work_state], [[live], 'agent', 'working']);

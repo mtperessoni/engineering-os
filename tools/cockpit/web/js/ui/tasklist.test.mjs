@@ -63,7 +63,7 @@ test('owner, 2026-11-08: Work is the board too: every task on a card, in the col
   assert.match(page, /class="board"/);
   assert.doesNotMatch(page, /class="oline /, 'cards, not lines');
   assert.match(page, /id="f-project"/, 'Work spans projects: it keeps the filter');
-  assert.deepEqual(page.split('class="col"').slice(1).map((c) => />([^<]+)<span class="count">/.exec(c)[1]), ['Problem', 'Needs you', 'Working', 'Left open', 'Done']);
+  assert.deepEqual(page.split('class="col"').slice(1).map((c) => />([^<]+)<span class="count">/.exec(c)[1]), ['Problem', 'Needs you', 'Working', 'PR waiting', 'Left open', 'Done']);
   assert.doesNotMatch(page, /ana-tabs/, 'no Topics tab');
   assert.doesNotMatch(page, /nobody is on it/i, 'the board states what is true, not who is missing');
   assert.match(page, /Title of 93/, 'a PR with no ticket is a task of its own, under the host\'s title');
@@ -151,14 +151,14 @@ test('owner, 2026-11-08: the project\'s page is a board of cards, under its anal
   assert.doesNotMatch(page, /class="oline /, 'cards, not lines');
   assert.doesNotMatch(page, /id="f-project"/, 'no project filter inside a project');
   const columns = page.split('class="col"').slice(1);
-  assert.deepEqual(columns.map((c) => />([^<]+)<span class="count">/.exec(c)[1]), ['Problem', 'Needs you', 'Working', 'Left open', 'Done']);
+  assert.deepEqual(columns.map((c) => />([^<]+)<span class="count">/.exec(c)[1]), ['Problem', 'Needs you', 'Working', 'PR waiting', 'Left open', 'Done']);
   const column = (i) => columns[i];
   const shown = (i) => Number(/<span class="count">(\d+)<\/span>/.exec(columns[i])[1]);
   const pillSays = (word) => Number(new RegExp(`(\\d+) ${word}`).exec(page.split('class="board"')[0])?.[1] ?? 0);
-  assert.deepEqual([pillSays('with a problem'), pillSays('need you'), pillSays('working'), pillSays('left open'), pillSays('done')], [shown(0), shown(1), shown(2), shown(3), shown(4)], 'the header counts what the board shows');
+  assert.deepEqual([pillSays('with a problem'), pillSays('need you'), pillSays('working'), pillSays('PR waiting'), pillSays('left open'), pillSays('done')], [shown(0), shown(1), shown(2), shown(3), shown(4), shown(5)], 'the header counts what the board shows');
   assert.doesNotMatch(page, /class="kind"/, 'the state heads a card, not the playbook');
   assert.match(column(2), /ABC-30/, 'an open PR with an agent on it: Working');
-  assert.match(column(4), /ABC-31/, 'merged: Done');
+  assert.match(column(5), /ABC-31/, 'merged: Done');
   assert.doesNotMatch(page, /pr-fe-90/, 'a PR on a ticket has no card of its own');
   assert.doesNotMatch(page, /nobody is on it|Nobody/, 'the board states what is true, not who is missing');
   const card = column(2).split('<article class="wcard ').find((x) => x.includes('ABC-30'));

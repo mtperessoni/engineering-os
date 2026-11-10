@@ -224,3 +224,36 @@ test('review 1: the message box says whose turn it shows, so a redraw keeps its 
   const out = s(movePanel(moveOf({ row: row(), sessions: [asks('s1')], onTask: new Set(['s1']) }), { row: row() }));
   assert.ok(out.includes(`data-msg-key="s1|${now}"`));
 });
+
+// Owner, 2026-11-10: a session that closed with pipeline work left still holds the move, read from its transcript.
+const station = (key, state) => ({ key, state, signal: '' });
+const leftRow = (more = {}) => row({ stage: { stage: 'doing', holder: 'nobody', next: 'pick_up', stepper: [] }, work_state: 'problem',
+  problems: [{ id: 'ALR-STALE', severity: 'high', text: 'In progress, but no session has worked on it for 15 h 56' }],
+  delivery: { at: 'pr', holder: 'nobody', next: 'pick_up', stations: [station('understand', 'passed'), station('build', 'passed'), station('pr', 'idle'), station('done', 'todo')], returns: [] }, ...more });
+const closed = (id, more = {}) => ses(id, { live: false, status: 'ended', last_text: 'O e2e continua travado na porta 3000. 1. Você libera a porta 3000. 2. Sigo sem o e2e.', ...more });
+
+test('owner, 2026-11-10: a closed session with work left: what is left, the problem, its last message and a box that resumes it', T, () => {
+  setup();
+  const r = leftRow();
+  const move = moveOf({ row: r, sessions: [closed('s1')], onTask: new Set(['s1']) });
+  assert.equal(move.kind, 'resume');
+  assert.equal(move.session.id, 's1');
+  const out = s(movePanel(move, { row: r, msg: { text: '**Decisão sua**\n\n1. Você libera a porta 3000.' } }));
+  assert.match(out, /data-move="resume"/);
+  assert.match(out, /class="move wait"/, 'it is the owner’s turn, in the strong colour');
+  assert.match(out, /session closed/i);
+  assert.match(out, /Pull request, Done/, 'the stations still to pass');
+  assert.match(out, /no session has worked on it for 15 h 56/, 'the problem in words');
+  assert.match(out, /<strong>Decisão sua<\/strong>|<b>Decisão sua<\/b>/, 'its whole last message, as Markdown');
+  assert.match(out, /data-reply-card="s1"/, 'answered here: the reply resumes it');
+  assert.match(out, /Close: copy the command/, 'the other way out is named');
+});
+
+test('owner, 2026-11-10: no closed session on the task, a live one, or nothing left: no resume panel', T, () => {
+  setup();
+  assert.notEqual(moveOf({ row: leftRow(), sessions: [], onTask: new Set() }).kind, 'resume');
+  assert.notEqual(moveOf({ row: leftRow(), sessions: [closed('s1')], onTask: new Set() }).kind, 'resume', 'a session off the task');
+  assert.notEqual(moveOf({ row: leftRow(), sessions: [closed('s1'), ses('s2')], onTask: new Set(['s1', 's2']) }).kind, 'resume', 'a live one is answered as before');
+  const done = leftRow({ stage: { stage: 'closed', holder: null, stepper: [] }, outcome: { value: 'done', closed: true, success: true }, delivery: { at: 'done', holder: null, stations: [station('done', 'passed')], returns: [] } });
+  assert.notEqual(moveOf({ row: done, sessions: [closed('s1')], onTask: new Set(['s1']) }).kind, 'resume');
+});

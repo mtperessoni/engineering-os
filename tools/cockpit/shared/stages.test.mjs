@@ -103,7 +103,7 @@ test('closed: only a confirmed closing outcome; then nobody holds it and nothing
 test('plan 028 review 4: a run at a gate on a task with an open PR asks, as on Now, not "working"', T, () => {
   const openPr = pr({ state: 'open', ci: 'green', review: 'review_required' });
   assert.equal(workState(stage({ prs: [openPr] }), { outcome: open, runs: [{ waiting: { gate: 'G1' } }] }), 'asks');
-  assert.equal(workState(stage({ prs: [openPr] }), { outcome: open, runs: [] }), 'working');
+  assert.equal(workState(stage({ prs: [openPr] }), { outcome: open, runs: [] }), 'pr_waiting', 'plan 041');
 });
 
 test('plan 028 review 3: a slice stopped partly done with its session still waiting asks for the owner\'s yes; once nobody waits it is pending', T, () => {
@@ -121,10 +121,10 @@ test('plan 028 review 3: a slice stopped partly done with its session still wait
 test('plan 028: a task marked closed whose open PR needs a move says that move; a PR that waits on others asks nothing', T, () => {
   const done = { value: 'done', confidence: 'confirmed', closed: true, since: '2026-11-06T00:00:00Z' };
   const of = (p) => { const r = stage({ outcome: done, prs: [pr(p)] }); return [r.stage, r.holder, r.next, workState(r, { outcome: done })]; };
-  assert.deepEqual(of({ ci: 'red' }), ['closed', 'you', 'fix_ci', 'asks']);
-  assert.deepEqual(of({ ci: 'green', review: 'changes_requested' }), ['closed', 'you', 'answer_review', 'asks']);
-  assert.deepEqual(of({ ci: 'green', review: 'review_required' }), ['closed', null, null, 'working']);
-  assert.deepEqual(of({ ci: 'pending' }), ['closed', null, null, 'working']);
+  assert.deepEqual(of({ ci: 'red' }), ['closed', 'you', 'fix_ci', 'pr_feedback']);
+  assert.deepEqual(of({ ci: 'green', review: 'changes_requested' }), ['closed', 'you', 'answer_review', 'pr_feedback']);
+  assert.deepEqual(of({ ci: 'green', review: 'review_required' }), ['closed', null, null, 'pr_waiting']);
+  assert.deepEqual(of({ ci: 'pending' }), ['closed', null, null, 'pr_waiting']);
   assert.deepEqual(of({ state: 'merged', ci: 'red', merged: '2026-11-05T00:00:00Z' }), ['closed', null, null, 'done'], 'a merged PR needs no move');
 });
 
@@ -146,16 +146,17 @@ test('plans 028 and 029: a task has one state, and each state one section', T, (
   const merged = pr({ state: 'merged', merged: '2026-11-05T00:00:00Z', review: 'approved' });
   const done = { value: 'done', confidence: 'confirmed', closed: true, since: '2026-11-06T00:00:00Z' };
   const stateOf = (o, runs = []) => workState(stage(o), { outcome: o.outcome ?? open, runs });
-  // Working: an agent on it, or a PR waiting on others.
+  // Working: an agent on it; a PR waiting on others is PR waiting (plan 041).
   assert.equal(stateOf({ lights: ['busy'] }), 'working');
-  assert.equal(stateOf({ prs: [openPr] }), 'working');
-  assert.equal(stateOf({ prs: [pr({ ci: 'pending' })] }), 'working');
+  assert.equal(stateOf({ prs: [openPr] }), 'pr_waiting');
+  assert.equal(stateOf({ prs: [pr({ ci: 'pending' })] }), 'pr_waiting');
   // Asks you: a question, a session stopped on a prompt in its tab (review r1), or a PR only you can move.
   assert.equal(stateOf({ lights: ['question'] }), 'asks');
   assert.equal(stateOf({ lights: ['waiting'] }), 'asks');
   assert.deepEqual([stage({ lights: ['waiting'] }).holder, stage({ lights: ['waiting'] }).next], ['you', 'answer']);
   assert.equal(stateOf({ prs: [merged] }, [{ waiting: { gate: 'G1' } }]), 'asks', 'a gate waits for the owner, as on Now, even after a merge');
-  for (const p of [pr({ ci: 'red' }), pr({ review: 'changes_requested' }), pr({ state: 'draft' }), pr({ ci: 'green', review: 'approved' })]) assert.equal(stateOf({ prs: [p] }), 'asks', JSON.stringify(p));
+  for (const p of [pr({ state: 'draft' }), pr({ ci: 'green', review: 'approved' })]) assert.equal(stateOf({ prs: [p] }), 'asks', JSON.stringify(p));
+  for (const p of [pr({ ci: 'red' }), pr({ review: 'changes_requested' })]) assert.equal(stateOf({ prs: [p] }), 'pr_feedback', JSON.stringify(p));
   assert.equal(stateOf({}, [{ waiting: { gate: 'G1' } }]), 'asks', 'a run waiting at a gate, its session gone');
   // A session once opened a PR and the host says nothing: no PR is known to wait on, so the outcome decides.
   const delivered = { value: 'delivered', confidence: 'probable', closed: true };
@@ -171,7 +172,7 @@ test('plans 028 and 029: a task has one state, and each state one section', T, (
   assert.equal(stateOf({ outcome: { value: 'delivered', confidence: 'probable', closed: true } }), 'unconcluded');
   assert.equal(stateOf({ outcome: done }, [{ waiting: { gate: 'G1' } }]), 'done', 'closed: an old gate asks nothing');
   // A note says done while a PR is open: the PR is a fact, the task is not over.
-  assert.equal(stateOf({ outcome: done, prs: [merged, openPr] }), 'working');
+  assert.equal(stateOf({ outcome: done, prs: [merged, openPr] }), 'pr_waiting');
   // Plan 029 splits what was stalled: nobody said, work left, failed.
   assert.equal(stateOf({}), 'unconcluded');
   assert.equal(stateOf({ outcome: { value: 'no_result', confidence: 'probable', closed: false } }), 'unconcluded');

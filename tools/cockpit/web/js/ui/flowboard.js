@@ -17,7 +17,7 @@ import { safeUrl } from './stage.js';
 import { resolvedFold, taskBoard, taskCard } from './taskboard.js';
 import { rowResolved, wantedRows } from './tasklist.js';
 
-const NEEDS_YOU = new Set(['problem', 'asks', 'review']);
+const NEEDS_YOU = new Set(['problem', 'asks', 'pr_feedback', 'review']);
 const NO_SOURCE = 'No source of truth bound: this board shows only what sessions worked on.';
 const READING_MS = 8000;
 

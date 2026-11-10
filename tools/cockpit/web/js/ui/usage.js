@@ -54,10 +54,10 @@ export function auditCard(x) {
 }
 
 /** The views of a ticket (plan 037 slice 4, CKP-ANA-13): its overview, its stations on a clock, its pull request (only when its
- *  pipeline has one), its criteria and what it cost. Each its own address: #/t, #/tl, #/pr, #/ac, #/c. */
+ *  pipeline has one), its sessions as a chat and what it cost. Each its own address: #/t, #/ch, #/tl, #/pr, #/c. */
 const tabHref = (prefix) => (project, subject) => `#/${prefix}/${encodeURIComponent(projSlug(project))}/${encodeURIComponent(subject)}`;
 export const costHref = tabHref('c');
-const TICKET_TABS = [['story', 't', 'Overview'], ['timeline', 'tl', 'Timeline'], ['pr', 'pr', 'Pull request'], ['criteria', 'ac', 'Criteria'], ['cost', 'c', 'Cost and effort']];
+const TICKET_TABS = [['story', 't', 'Overview'], ['chat', 'ch', 'Chat'], ['timeline', 'tl', 'Timeline'], ['pr', 'pr', 'Pull request'], ['cost', 'c', 'Cost and effort']];
 export const ticketTabs = (project, subject, on) => {
   const row = S.snap?.subjects?.find((x) => x.project === project && x.subject === subject);
   const hasPr = row?.delivery?.stations?.some((x) => x.key === 'pr') ?? true;

@@ -51,6 +51,10 @@ export function saysOf(row) {
     const idle = ss.find((x) => x.live && sessionState(x) === 'idle' && sessionAsks(x, 160));
     return idle ? `${sesName(idle)}: ${sessionAsks(idle, 160)}` : nextText(row.stage);
   }
+  if (state === 'pr_feedback' || state === 'pr_waiting') { // plan 041: what its PR asks, or what it waits on
+    if (state === 'pr_waiting' && row.stage?.stage === 'closed' && pr) return `Marked closed, but PR #${pr.number} is still open.`;
+    return nextText(row.stage) || rowSays(row);
+  }
   if (state === 'working') {
     if (row.stage?.stage === 'closed' && pr) return `Marked closed, but PR #${pr.number} is still open.`;
     return row.stage?.holder === 'agent' ? rowSays(row) : nextText(row.stage) || rowSays(row);
