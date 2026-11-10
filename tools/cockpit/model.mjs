@@ -22,6 +22,7 @@ import { findTranscript, liveDigest, transcriptFacts } from './sources/transcrip
 import { defaultProjectOf, digestFiles, projectMeta, readRemote, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
 import { emptyTab, lightOf } from './shared/orchestrate.mjs';
 import { taskProblems, taskStage, workState } from './shared/stages.mjs';
+import { deliveryOf } from './shared/delivery.mjs';
 
 // The read model's public API; each name lives in the module that owns it (README, Files).
 export { parseFlowYaml } from '../run-log/flow-yaml.mjs';
@@ -338,6 +339,8 @@ export function buildSnapshot(opts) {
     const { outcomeNow, rs } = parts.get(row);
     row.problems = taskProblems({ alerts: own, outcome: outcomeNow, stage: row.stage });
     row.work_state = workState(row.stage, { outcome: outcomeNow, runs: rs, problems: row.problems });
+    // Plan 037: its delivery pipeline, one answer for where it stands, who holds it and how often it went back.
+    row.delivery = deliveryOf({ kind: row.kind, bug: row.bug, trackerType: row.tracker_type, milestones: row.milestones, runs: rs, stage: row.stage, commits: row.commits ?? 0 });
   }
 
   // Projects: registered ones plus any project id seen in the stores.
