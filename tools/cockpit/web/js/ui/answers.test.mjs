@@ -64,41 +64,59 @@ const at = async (hash, o = {}) => {
   try { return String(await route(hash)); } finally { Date.now = realNow; }
 };
 const tile = (page, name) => page.split('class="ov-col').find((p) => p.includes(`class="ov-k">${name}<`)) ?? assert.fail(`no tile ${name}`);
-const tags = (page) => Object.fromEntries([...page.split('class="stags"')[1].split('</ol>')[0].matchAll(/class="stag ([a-z]+)[^"]*" data-tag="([a-z]+)"/g)].map((m) => [m[2], m[1]]));
+const tags = (page) => Object.fromEntries([...page.split('class="dtags"')[1].split('</div>')[0].matchAll(/class="dtag ([a-z ]+)" data-tag="([a-z]+)"/g)].map((m) => [m[2], m[1]]));
+const stations = (page) => Object.fromEntries([...page.split('class="dtrack"')[1].split('</ol>')[0].matchAll(/<li class="dst ([a-z]+)[^"]*"><button class="dst-b" data-station="[^"|]+\|([a-z]+)"/g)].map((m) => [m[2], m[1]]));
 
-test('the overview comes first: what happened, now, what ran, pending and next', T, async () => {
+test('the pipeline comes first, then what it did, what ran, pending and next', T, async () => {
   const page = await at('#/t/a/ABC-50');
-  const order = ['What happened', 'Now', 'What ran', 'Pending and next'].map((n) => page.indexOf(`class="ov-k">${n}`));
+  assert.ok(page.indexOf('class="dtrack"') < page.indexOf('class="ov-grid"'), 'the track above the columns');
+  const order = ['Done so far', 'What ran', 'Pending and next'].map((n) => page.indexOf(`class="ov-k">${n}`));
   assert.ok(order.every((x) => x > 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
-  assert.ok(order[3] < page.indexOf('class="move'), 'above your move and the story');
-  assert.match(tile(page, 'Now'), /Code review/);
-  assert.match(tile(page, 'Now'), /<b>2 of 3<\/b> ticket criteria confirmed/);
-  assert.match(tile(page, 'Now'), /1 probable/);
-  assert.match(tile(page, 'What happened'), /Fixed F1 and proved it/);
+  assert.ok(order[2] < page.indexOf('class="move'), 'above your move and the story');
+  assert.doesNotMatch(page, /class="ov-k">What happened</, 'the event list is gone: a station opens its own');
+  assert.match(tile(page, 'Done so far'), /<b>2 of 3<\/b> ticket criteria confirmed/);
+  assert.match(tile(page, 'Done so far'), /1 probable/);
+  assert.match(tile(page, 'Done so far'), /Fixed F1 and proved it/);
   assert.match(tile(page, 'What ran'), /Ticket test r1/);
   const pending = tile(page, 'Pending and next');
   for (const item of ['Push both branches', '5 Low findings', 'commit the specs', 'changes requested on PR #5879']) assert.match(pending, new RegExp(item));
   assert.match(pending, /class="ov-src"/, 'it names where that comes from');
 });
 
-test('the head says its type and its status in tags, in the order of the work', T, async () => {
+test('the track: changes requested on the PR send the ticket back to Build, with an arc and the station failed', T, async () => {
+  const page = await at('#/t/a/ABC-50');
+  const st = stations(page);
+  assert.deepEqual(Object.keys(st), ['understand', 'plan', 'build', 'review', 'test', 'pr', 'done']);
+  assert.equal(st.pr, 'failed');
+  assert.equal(st.build, 'wait', 'back at Build, and the answer is yours');
+  assert.match(page, /class="darc open"/);
+  assert.match(page, /↺ the PR sent it back ×1 · open/);
+  const track = page.split('class="dtrack"')[1];
+  assert.match(track, /Waits for you: answer the review at <b>Build<\/b>/);
+  assert.doesNotMatch(track, /class="dst-drawer"/, 'no station open until a click');
+  const opened = await at('#/t/a/ABC-50', { station: 'a/ABC-50|pr' });
+  assert.match(opened.split('class="dst-drawer"')[1], /Changes requested on #5879 · back to Build/);
+});
+
+test('the head says its type and the three tags: where it is, who holds it, how often it went back', T, async () => {
   const page = await at('#/t/a/ABC-50');
   const head = page.split('class="tk-tabs"')[0];
   assert.match(head, /class="wtype unknown"[^>]*>Type not recorded</, 'nothing says bug or feature: it says so');
   const t = tags(head);
-  assert.deepEqual(Object.keys(t), ['reproduced', 'diagnosed', 'plan', 'dev', 'review', 'problems', 'test', 'pr', 'ci', 'host', 'end'].filter((k) => k in t), 'the order of the work');
-  assert.equal(t.host, 'bad', 'changes requested on it');
-  assert.ok(head.indexOf('</h1>') < head.indexOf('class="stags"'), 'under the title');
+  assert.deepEqual(Object.keys(t), ['station', 'holder', 'returns']);
+  assert.equal(t.holder, 'wait');
+  assert.equal(t.returns, 'rw open');
+  assert.ok(head.indexOf('</h1>') < head.indexOf('class="dtags"'), 'under the title');
+  assert.doesNotMatch(head, /class="stags"/, 'no status row');
+  assert.doesNotMatch(head, /class="pill tk-state/, 'one answer for its state: the tags, no second pill');
 });
 
-test('a stage only a session suggests says probable in words, in the tags and in what happened', T, async () => {
+test('a station only a session suggests says probable in words', T, async () => {
   const page = await at('#/t/a/ABC-51');
-  assert.ok(/class="ovj-i [^"]*inf"/.test(page), 'the fixture has an inferred stage');
-  const inferred = page.split('class="ovj-i ').find((p) => /^[^"]*inf"/.test(p)).split('</li>')[0];
-  assert.match(inferred, /probable/);
-  const tagged = [...page.split('class="stags"')[1].split('</ol>')[0].matchAll(/<li class="stag [a-z]+ prob".*?<\/li>/g)];
-  for (const [t] of tagged) assert.match(t.replace(/data-tip="[^"]*"/, ''), /probable/);
+  const probable = [...page.split('class="dtrack"')[1].split('</ol>')[0].matchAll(/<li class="dst [a-z]+ prob[^"]*">.*?<\/li>/g)];
+  assert.ok(probable.length, 'the fixture has a probable station');
+  for (const [li] of probable) assert.match(li, /· probable</);
 });
 
 test('the pull request\'s history: its events on one axis and in a list, newest first, each from where it was recorded', T, async () => {
@@ -145,8 +163,8 @@ test('a task with commits only draws no empty block, and says "not recorded" whe
   const page = await at('#/t/a/ABC-51');
   assert.doesNotMatch(page, /class="acgrid"/);
   assert.doesNotMatch(page, /Findings/);
-  assert.match(tile(page, 'Now'), /not recorded/i);
-  assert.match(tile(page, 'What happened'), /Add the thing/);
+  assert.match(tile(page, 'Done so far'), /not recorded/i);
+  assert.match(tile(page, 'Done so far'), /Add the thing/);
   assert.match(tile(page, 'Pending and next'), /not recorded/i);
 });
 
@@ -162,18 +180,20 @@ test('a report\'s open items do not outlive a newer note', T, async () => {
 });
 
 test('a status nobody counts is named, never "none left open"', T, async () => {
-  const asked = tile(await at('#/t/a/ABC-54'), 'Now');
+  const asked = tile(await at('#/t/a/ABC-54'), 'Done so far');
   assert.match(asked, /<b>0 of 2<\/b> ticket criteria confirmed/);
   assert.match(asked, /2 with another status/);
   assert.doesNotMatch(asked, /None left open/);
 });
 
 test('a matrix this page cannot count says so, and does not read as no matrix', T, async () => {
-  const asked = tile(await at('#/t/a/ABC-55'), 'Now');
+  const asked = tile(await at('#/t/a/ABC-55'), 'Done so far');
   assert.match(asked, /cannot count/);
   assert.doesNotMatch(asked, /not recorded/);
 });
 
-test('a row that only mentions it is in the same column as on the board', T, async () => {
-  assert.match(tile(await at('#/t/a/ABC-56'), 'Now'), /class="ov-state"><b>Pending/);
+test('a row that only mentions it is no work: its pipeline has not left Understand and nobody holds it', T, async () => {
+  const head = (await at('#/t/a/ABC-56')).split('class="tk-tabs"')[0];
+  assert.match(head, /data-tag="station"[^>]*><span class="dtag-i" aria-hidden="true">●<\/span>Understand/);
+  assert.equal(tags(head).holder, 'idle');
 });

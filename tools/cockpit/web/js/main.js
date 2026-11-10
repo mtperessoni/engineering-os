@@ -212,6 +212,7 @@ const ACTIONS = {
   sev: (t) => { S.sev = t.dataset.sev; return true; },
   range: (t) => { S.range = Number(t.dataset.range); return true; },
   show: (t) => { if (S.show.has(t.dataset.show)) S.show.delete(t.dataset.show); else S.show.add(t.dataset.show); return true; },
+  station: (t) => { S.station = S.station === t.dataset.station ? null : t.dataset.station; return true; },
   group: (t) => { S.group = t.dataset.group; store.set('cockpit.group', S.group); return true; },
   pipeResult: (t) => { S.pipeResult = t.dataset.pipeResult; S.page.pipelines = 0; return true; },
   pipeProject: (t) => { S.pipeProject = t.dataset.pipeProject; S.pipeResult = 'all'; S.page.pipelines = 0; return true; },

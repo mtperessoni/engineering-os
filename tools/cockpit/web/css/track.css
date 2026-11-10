@@ -1,0 +1,113 @@
+/* The delivery pipeline (plan 037, ui/track.js): the three tags, the track and its returns, the seven dots of a card. */
+
+/* The three tags: where it is, who holds it, how often it went back. */
+.dtags { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0 var(--sp-1); }
+.dtag { --c: var(--axis); display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--ink); font-size: var(--fs-md); font-weight: var(--fw-medium); white-space: nowrap; }
+.dtag small { font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--ink-2); }
+.dtag-i { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--c); color: #fff; font-size: var(--fs-xs); line-height: 1; }
+.dtag.st { --c: var(--ink-2); }
+.dtag.st.done, .dtag.done { --c: var(--good); }
+.dtag.now { --c: var(--accent); }
+.dtag.wait { --c: var(--warning); }
+.dtag.wait .dtag-i { color: var(--ink); }
+.dtag.others { --c: var(--s4); }
+.dtag.idle { --c: var(--axis); }
+.dtag.idle .dtag-i { color: var(--ink); }
+.dtag.bad { --c: var(--critical); }
+.dtag.rw { --c: var(--serious); padding-left: 12px; color: var(--ink); }
+.dtag.rw.open { box-shadow: inset 0 0 0 1.5px var(--critical); }
+.dtag.sm { padding: 1px 8px; font-size: var(--fs-sm); }
+
+/* The track. */
+.dtrack { display: grid; gap: var(--sp-3); margin: var(--sp-3) 0; padding: var(--sp-4) var(--sp-4) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); min-width: 0; }
+.dst-list { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 22px 0 0; list-style: none; }
+.dst { --c: var(--axis); position: relative; min-width: 0; }
+.dst::before { content: ""; position: absolute; top: 39px; left: -50%; width: 100%; height: 4px; background: var(--surface-3); }
+.dst:first-child::before { display: none; }
+.dst.r-on::before { background: var(--good); }
+.dst.r-redo::before { background: repeating-linear-gradient(90deg, var(--good) 0 6px, transparent 6px 10px); }
+.dst-b { position: relative; z-index: 1; display: grid; justify-items: center; gap: 3px; width: 100%; padding: 0 4px 4px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.dst-b:hover .dst-n { transform: scale(1.08); }
+.dst-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dst.open .dst-b { background: var(--surface-2); }
+.dst-n { display: grid; place-items: center; width: 36px; height: 36px; border: 2.5px solid var(--c); border-radius: 50%; background: var(--surface); color: #fff; font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1; transition: transform 0.15s; }
+.dst.passed { --c: var(--good); } .dst.passed .dst-n { background: var(--good); }
+.dst.notes { --c: var(--warning); } .dst.notes .dst-n { background: var(--good); box-shadow: 0 0 0 3px var(--wait-wash); }
+.dst.now { --c: var(--accent); } .dst.now .dst-n { background: var(--accent); box-shadow: 0 0 0 6px var(--accent-wash); }
+.dst.wait { --c: var(--warning); } .dst.wait .dst-n { background: var(--warning); color: var(--ink); box-shadow: 0 0 0 6px var(--wait-wash); }
+.dst.others { --c: var(--s4); } .dst.others .dst-n { color: var(--s4); box-shadow: 0 0 0 6px color-mix(in srgb, var(--s4) 16%, transparent); }
+.dst.idle { --c: var(--ink-2); } .dst.idle .dst-n { color: var(--ink-2); }
+.dst.failed { --c: var(--critical); } .dst.failed .dst-n { background: var(--critical); box-shadow: 0 0 0 6px color-mix(in srgb, var(--critical) 14%, transparent); }
+.dst.redo { --c: var(--good); } .dst.redo .dst-n { border-style: dashed; color: var(--good); }
+.dst.todo .dst-n { color: var(--muted); }
+.dst.skipped .dst-n { border-style: dotted; color: var(--muted); }
+.dst.prob .dst-n { border-style: dashed; }
+@media (prefers-reduced-motion: no-preference) {
+  .dst.now .dst-n, .dst.wait .dst-n { animation: dst-pulse 2.4s ease-out infinite; }
+}
+@keyframes dst-pulse { 0%, 100% { outline: 0 solid transparent; } 50% { outline: 3px solid color-mix(in srgb, var(--c) 30%, transparent); outline-offset: 5px; } }
+.dst-name { margin-top: 3px; font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.dst.todo .dst-name, .dst.skipped .dst-name { color: var(--muted); font-weight: var(--fw-medium); }
+.dst-sig { max-width: 18ch; min-height: 2.6em; font-size: var(--fs-sm); line-height: 1.3; color: var(--ink-2); overflow-wrap: anywhere; }
+.dst.failed .dst-sig { color: var(--critical); font-weight: var(--fw-medium); }
+.dst.todo .dst-sig, .dst.skipped .dst-sig { color: var(--muted); }
+.dst-here { position: absolute; top: -21px; left: 50%; transform: translateX(-50%); padding: 1px 6px; border-radius: var(--r-xs); background: var(--c); color: #fff; font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.dst.wait .dst-here { color: var(--ink); }
+.dst.idle .dst-here, .dst.others .dst-here { background: var(--surface-3); color: var(--ink); }
+
+/* The returns: an arc from the station that sent the work back to Build. */
+.darcs { position: relative; margin-top: calc(-1 * var(--sp-2)); }
+.darc { position: absolute; top: 0; border: 2px solid var(--serious); border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); }
+.darc::before { content: ""; position: absolute; top: -8px; left: -7px; border: 6px solid transparent; border-bottom: 9px solid var(--serious); }
+.darc.open { border-color: var(--critical); border-style: dashed; }
+.darc.open::before { border-bottom-color: var(--critical); }
+.darc-l { position: absolute; transform: translateX(-50%); padding: 0 6px; background: var(--surface); color: var(--ink-2); font-size: var(--fs-xs); font-weight: var(--fw-medium); white-space: nowrap; }
+.darc-l.open { color: var(--critical); }
+
+/* Where it is, in one line. */
+.dnow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-base); }
+.dnow b { font-weight: var(--fw-bold); }
+.dnow .sep { color: var(--ink-2); }
+.dnow-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--axis); }
+.dnow-dot.now { background: var(--accent); } .dnow-dot.wait { background: var(--warning); } .dnow-dot.bad { background: var(--critical); }
+.dnow-dot.done { background: var(--good); } .dnow-dot.others { background: var(--s4); }
+.dnow-hint { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); }
+
+/* What happened at the station a click opened. */
+.dst-drawer { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.dst-dh { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+.dst-dh small { flex-basis: 100%; font-size: var(--fs-xs); color: var(--muted); }
+.dev { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.dev-i { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-md); }
+.dev-i small { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dev-k { text-align: center; color: var(--good); }
+.dev-i.return .dev-k, .dev-i.return .dev-w { color: var(--serious); font-weight: var(--fw-medium); }
+.dev-i.fail .dev-k, .dev-i.fail .dev-w { color: var(--critical); }
+.dev-i.info .dev-k { color: var(--muted); }
+.dev-i.inf .dev-w { color: var(--ink-2); }
+.dst-note { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+
+/* The seven dots of a card. */
+.dmini { display: inline-flex; align-items: center; gap: 4px; }
+.dm { position: relative; display: block; width: 10px; height: 10px; border: 2px solid var(--axis); border-radius: 50%; background: var(--surface); }
+.dm.passed, .dm.notes { border-color: var(--good); background: var(--good); }
+.dm.now { border-color: var(--accent); background: var(--accent); }
+.dm.wait { border-color: var(--warning); background: var(--warning); }
+.dm.others { border-color: var(--s4); }
+.dm.idle { border-color: var(--ink-2); }
+.dm.failed { border-color: var(--critical); background: var(--critical); }
+.dm.redo { border: 2px dashed var(--good); }
+.dm.skipped { border-style: dotted; }
+
+/* Narrow: the stations stack, each with its signal beside it; the arcs give way to a line on Build. */
+@media (max-width: 720px) {
+  .dst-list { grid-template-columns: 1fr; gap: 4px; padding-top: 0; }
+  .dst::before { top: -50%; left: 17px; width: 4px; height: 100%; }
+  .dst-b { grid-template-columns: 36px minmax(0, 1fr); justify-items: start; column-gap: var(--sp-3); text-align: left; }
+  .dst-n { grid-row: span 2; }
+  .dst-name { margin: 0; }
+  .dst-sig { min-height: 0; max-width: none; }
+  .dst-here { display: none; }
+  .darcs { display: none; }
+  .dnow-hint { display: none; }
+}

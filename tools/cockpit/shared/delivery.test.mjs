@@ -51,6 +51,13 @@ test('a later station reached makes an unrecorded earlier one skipped, never pas
   assert.equal(st(d, 'review').state, 'now', 'an agent works at the current station');
 });
 
+test('a PR, a review or a test means code exists, with no implemented milestone recorded', T, () => {
+  const d = of({ stage: { stage: 'pr', holder: 'others', next: 'wait_review', pr: { number: 3, state: 'open', ci: 'green', review: 'review_required', created: D(2) }, backflows: { count: 0, reasons: [] } } });
+  assert.equal(st(d, 'build').state, 'passed');
+  assert.equal(st(d, 'build').signal, 'Implemented');
+  assert.equal(at(d), 'pr');
+});
+
 test('a review round with a High open sends it back to Build; a clean round closes the return and keeps its count', T, () => {
   const events = [ev('implemented', D(1))];
   const open = of({ milestones: { events }, runs: [{ id: 'r', started: D(0), reviews: [round(1, D(2), 2)] }] });
@@ -134,6 +141,20 @@ test('a criteria matrix that is missing or in another shape counts nothing and b
     const d = of({ runs: [{ id: 't', playbook: 'feature-development', started: D(1), updated: D(2), verdict: 'PASS', criteria }] });
     assert.equal(st(d, 'test').signal, 'Passed');
   }
+});
+
+test('a feature whose run recorded criteria in another shape still has its requirements', T, () => {
+  const d = of({ runs: [{ id: 'f', playbook: 'feature-development', started: D(1), criteria: { rows: 3 } }] });
+  assert.equal(st(d, 'understand').state, 'passed');
+  assert.equal(st(d, 'understand').signal, 'Requirements clear');
+});
+
+test('the same event repeated in a row at a station folds into one with its count', T, () => {
+  const d = of({ milestones: { events: [ev('implemented', D(1)), ev('verified', D(2), 'inferred'), ev('verified', D(3), 'inferred'), ev('verified', D(4), 'inferred')] } });
+  const events = st(d, 'test').events;
+  assert.equal(events.length, 1);
+  assert.equal(events[0].count, 3);
+  assert.equal(events[0].ts, D(4), 'when it last happened');
 });
 
 test('each station keeps its own events, a return among them', T, () => {

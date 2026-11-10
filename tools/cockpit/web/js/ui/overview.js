@@ -1,20 +1,18 @@
-// The top of a ticket's page: its type, state and status tags in the head, then what happened, where it stands now, what
-// ran and what is left. Pure markup; the decisions are shared/ticket-status.mjs and ui/answers.js.
+// The top of a ticket's page: its type and state in the head (the pipeline's tags are ui/track.js), then what it has done so
+// far, what ran and what is left. Pure markup; the decisions are shared/delivery.mjs, shared/ticket-status.mjs and ui/answers.js.
 import { cut, dur, plural, tok } from '../../../shared/format.mjs';
 import { pipelineResult } from '../../../shared/pipeline.mjs';
 import { statusWord } from '../../../shared/tasks.mjs';
-import { journeyOf, statusTags, workType } from '../../../shared/ticket-status.mjs';
+import { workType } from '../../../shared/ticket-status.mjs';
 import { ms } from '../../../shared/time.mjs';
-import { FLOW_WORDS, PIPELINE_WORDS, SOURCE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
+import { PIPELINE_WORDS, SOURCE_WORDS } from '../../../shared/vocab.mjs';
 import { pbName, rowRepos, staleRunIds, taskRuns, taskSessions, taskTotals } from '../derive.js';
 import { html } from '../html.js';
-import { askedOf, columnOf, counts, criteriaOfRow, listed, notesOf, pendingOf, span } from './answers.js';
+import { askedOf, counts, criteriaOfRow, listed, notesOf, pendingOf } from './answers.js';
 import { ownerName } from './flow.js';
 import { runNo } from './runs.js';
-import { nextText, safeUrl } from './stage.js';
-import { MS_LOOK, whenOf } from './task.js';
+import { nextText } from './stage.js';
 
-const TAG_ICON = { done: '✓', now: '●', warn: '!', bad: '✕', todo: '○' };
 const CRITERIA = [['confirmed', 'var(--good)'], ['probable', 'var(--warning)'], ['unmet', 'var(--critical)'], ['not_run', 'var(--axis)'], ['other', 'var(--muted)']];
 const SHARE_COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)'];
 
@@ -24,32 +22,11 @@ export function typeTag(row, runs, sources) {
   return html`<span class="wtype ${t.key}" title="From ${t.from}">${t.word}</span>`;
 }
 
-function tagItem(t, row) {
-  const url = t.key === 'pr' ? safeUrl(row.stage?.pr?.url) : '';
-  const said = [t.tip, t.ts ? whenOf(t.ts) : '', t.probable ? 'probable: from what its sessions did, no run recorded it' : ''].filter(Boolean).join('\n');
-  const body = html`<span class="stag-i" aria-hidden="true">${TAG_ICON[t.state]}</span>${t.word}${t.probable ? ' · probable' : ''}`;
-  return html`<li class="stag ${t.state}${t.probable ? ' prob' : ''}" data-tag="${t.key}"${said ? html` data-tip="${said}"` : ''}>${url ? html`<a href="${url}" target="_blank" rel="noopener noreferrer">${body}</a>` : body}</li>`;
-}
-
-/** The status tags in the order of the work. `runs`: with their findings, when the page has them. */
-export const statusRow = (row, runs) => html`<ol class="stags" aria-label="Status of this ticket">${statusTags({ kind: row.kind, bug: row.bug, milestones: row.milestones, runs, stage: row.stage, workState: row.work_state }).map((t) => tagItem(t, row))}</ol>`;
-
-/** Its state in one pill, and how long it has been in that column. */
-export function statePill(row) {
-  const [cls, icon, word] = WORK_STATE_WORDS[row.work_state] ?? ['', '•', row.work_state ?? ''];
-  return html`<span class="pill tk-state ${cls}" title="${WORK_STATE_WORDS[row.work_state]?.[3] ?? ''}"><span class="i" aria-hidden="true">${icon}</span>${word}</span>`;
-}
-
-function happened(row) {
-  const { items, earlier } = journeyOf(row.milestones?.events);
+/** What its last note says it achieved, else its first commits. */
+function saidOf(row) {
   const did = notesOf(row).filter((n) => n.did).at(-1)?.did;
   const commits = [...new Set(taskSessions(row).flatMap((x) => x.commits ?? []).map((c) => c.subject).filter(Boolean))];
-  const said = did ? [cut(did, 130)] : commits.slice(0, 2).map((s) => cut(s, 80));
-  const list = items.length ? html`<ol class="ovj">${earlier ? html`<li class="ovj-more">+${earlier} earlier</li>` : ''}${items.map((m) => {
-    const [icon, c] = MS_LOOK[m.key] ?? ['•', ''];
-    return html`<li class="ovj-i ${c}${m.source === 'inferred' ? ' inf' : ''}" data-tip="${m.text ?? m.label ?? m.key}"><span class="ovj-dot" aria-hidden="true">${icon}</span><b>${m.label ?? m.key}${m.count > 1 ? ` ×${m.count}` : ''}</b><small>${m.source === 'inferred' ? 'probable · ' : ''}${whenOf(m.ts)}</small></li>`;
-  })}</ol>` : html`<p class="ov-none">Nothing recorded yet.</p>`;
-  return html`${list}${said.map((s) => html`<p class="ov-said">${s}</p>`)}`;
+  return did ? [cut(did, 130)] : commits.slice(0, 2).map((s) => cut(s, 80));
 }
 
 /** The criteria as a ring: what is confirmed at a glance, in the words of the matrix. */
@@ -75,17 +52,16 @@ function askedBlock(row) {
   return html`<div class="ov-ask"><svg class="ov-ring" viewBox="0 0 36 36" role="img" aria-label="${c.confirmed ?? 0} of ${n} ticket criteria confirmed"><circle cx="18" cy="18" r="${R}" fill="none" stroke="var(--surface-3)" stroke-width="4"></circle>${arcs}</svg><div><b>${c.confirmed ?? 0} of ${n}</b> ticket criteria confirmed<small>${rest || 'None left open'}${derived ? ` · ${plural(derived, 'more criterion', 'more criteria')} derived by the run` : ''}</small></div></div>`;
 }
 
-function nowBlock(row, sources) {
-  const column = columnOf(row, sources);
+/** Done so far: the criteria, what its note says it achieved, where the tracker has it, and what it took. */
+function doneBlock(row, sources) {
   const t = taskTotals(row);
   const repos = rowRepos(row).length;
-  const since = ms(row.stage?.since);
   const { task, source } = listed(row, sources);
   const tracker = task?.status ? `${statusWord(source, task.status)} in ${SOURCE_WORDS[source] ?? 'its source'}` : row.tracker_status ? `${row.tracker_status}, as a session last saw it` : '';
   const facts = [[t.sessions, 'sessions', `${plural(t.sessions, 'work session')}`], [dur(t.active), 'of agent time', "The sum of its sessions' active time, from their transcripts"], [t.commits, t.commits === 1 ? 'commit' : 'commits', `${plural(t.commits, 'commit')}${repos ? ` in ${plural(repos, 'repository', 'repositories')}` : ''}`]];
-  return html`<div class="ov-state"><b>${FLOW_WORDS[column][0]}</b>${since ? html`<small>for ${span(since, Date.now())}</small>` : ''}</div>
-    ${tracker ? html`<p class="ov-track">${tracker}</p>` : ''}
-    ${askedBlock(row)}
+  return html`${askedBlock(row)}
+    ${saidOf(row).map((s) => html`<p class="ov-said">${s}</p>`)}
+    ${tracker ? html`<p class="ov-track">Tracker: ${tracker}</p>` : ''}
     <div class="ov-facts">${facts.map(([v, l, tip]) => html`<span title="${tip}"><b>${v}</b>${l}</span>`)}</div>`;
 }
 
@@ -129,8 +105,8 @@ function pendingBlock(row, sources) {
 
 const col = (name, body, cls = '') => html`<section class="ov-col ${cls}"><h2 class="ov-k">${name}</h2>${body}</section>`;
 
-/** What the owner opens a ticket for, in four columns. `flow`: what ran (ticket-flow), read behind the page. */
+/** What the owner opens a ticket for, under its pipeline, in three columns. `flow`: what ran (ticket-flow), read behind the page. */
 export function overview(row, { sources, flow, runs }) {
   const left = pendingOf(row, sources).items.length;
-  return html`<div class="ov-grid">${col('What happened', happened(row))}${col('Now', nowBlock(row, sources))}${col('What ran', ranBlock(runs, flow))}${col('Pending and next', pendingBlock(row, sources), left ? 'warn' : '')}</div>`;
+  return html`<div class="ov-grid">${col('Done so far', doneBlock(row, sources))}${col('What ran', ranBlock(runs, flow))}${col('Pending and next', pendingBlock(row, sources), left ? 'warn' : '')}</div>`;
 }
