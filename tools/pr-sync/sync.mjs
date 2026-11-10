@@ -81,7 +81,8 @@ export function ghEvents(d) {
     ...arr(d?.reviews).filter((r) => GH_REVIEW[r?.state]).map((r) => eventOf(GH_REVIEW[r.state], r.submittedAt, r.author?.login)),
     ...arr(d?.comments).map((c) => eventOf('comment', c?.createdAt, c?.author?.login)),
     // A commit's own date, not when it reached the host: GitHub's list says nothing of pushes.
-    ...arr(d?.commits).map((c) => eventOf('commit', c?.committedDate, c?.authors?.[0]?.name ?? c?.authors?.[0]?.login, c?.oid)),
+    // By login first, as its comments and reviews are: the author's own replies are then known as theirs (plan 041).
+    ...arr(d?.commits).map((c) => eventOf('commit', c?.committedDate, c?.authors?.[0]?.login || c?.authors?.[0]?.name, c?.oid)),
   ]);
 }
 

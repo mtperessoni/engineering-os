@@ -2,6 +2,7 @@
 // link in views/rail.js. A view returns markup (or a promise of it) and touches no DOM.
 import { table } from '../../shared/vocab.mjs';
 import { projOfSlug as id, projSlug, runAddr } from './derive.js';
+import { chatArgs } from './ui/chat.js';
 import { viewAlerts } from './views/alerts.js';
 import { viewAnalytics } from './views/analytics.js';
 import { viewCost } from './views/cost.js';
@@ -25,7 +26,7 @@ export const ROUTES = table({
   t: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/')), // #/t/<project>/<subject>
   tl: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/'), null, 'timeline'), // #/tl/<project>/<subject>: its stations on a clock
   pr: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/'), null, 'pr'), // #/pr/<project>/<subject>: its pull request
-  ac: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/'), null, 'criteria'), // #/ac/<project>/<subject>: its criteria
+  ch: ([project, ...rest]) => { const a = chatArgs(rest); return project && viewTicket(id(project), a.subject, null, 'chat', a.session); }, // #/ch/<project>/<subject>[/~<session>]: its sessions as a chat (plan 041)
   c: ([project, ...subject]) => project && viewCost(id(project), subject.join('/')), // #/c/<project>/<subject>: its cost and effort
   r: (rest) => { const run = runAddr(rest.join('/'), id); const [project, subject] = run.split('/'); return project && viewTicket(project, subject, run); }, // #/r/<project>/<subject>/<run folder>
   s: ([id]) => id && viewSession(id), // #/s/<session>
@@ -49,6 +50,8 @@ export function redirectOf(hash) {
   const h = hash || '#/';
   if (h === '#/topics' || h.startsWith('#/topics/') || h === '#/work/topics') return '#/work';
   if (h === '#/tokens' || h.startsWith('#/tokens/')) return '#/insights/tokens';
+  // Plan 041: the criteria are on the Overview; the Criteria tab is gone.
+  if (h.startsWith('#/ac/')) return `#/t/${h.slice('#/ac/'.length)}`;
   if (h === '#/analytics' || h.startsWith('#/analytics/')) return `#/insights${h.slice('#/analytics'.length)}`;
   // Plan 037: the playbook runs are Playbooks' Runs tab; #/pipeline is the delivery pipeline.
   if (h === '#/pipelines' || h.startsWith('#/pipelines/')) return `#/playbook-runs${h.slice('#/pipelines'.length)}`;
@@ -58,7 +61,7 @@ export function redirectOf(hash) {
 /** An address by a project's id, from before (owner, 2026-11-09), as the one by its folder; null when it already is. */
 function byFolder(h) {
   const parts = h.slice(2).split('/');
-  const at = { p: 1, t: 1, tl: 1, pr: 1, ac: 1, c: 1, r: 1, insights: 2 }[parts[0]];
+  const at = { p: 1, t: 1, tl: 1, pr: 1, ch: 1, c: 1, r: 1, insights: 2 }[parts[0]];
   if (!at || parts[at] === undefined) return null;
   const seg = decodeURIComponent(parts[at]);
   const now = parts[0] === 'r' ? runAddr(seg, projSlug) : projSlug(seg);

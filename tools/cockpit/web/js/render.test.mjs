@@ -104,7 +104,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/pipeline', '#/pipeline/lines', '#/pipeline/health', '#/pipelines', '#/pipelines/bug-resolution', '#/playbook-runs', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/skills', '#/insights/skills/a', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/pipeline', '#/pipeline/lines', '#/pipeline/health', '#/pipelines', '#/pipelines/bug-resolution', '#/playbook-runs', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/skills', '#/insights/skills/a', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2', '#/ch/a/ABC-1', '#/ac/a/ABC-1',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {

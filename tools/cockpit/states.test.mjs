@@ -175,10 +175,12 @@ test('workState: problems, and an agent at work comes first', T, () => {
 });
 
 test('states: each has its words and section; stalled is gone', T, () => {
-  assert.deepEqual(WORK_STATES, ['problem', 'asks', 'review', 'process', 'working', 'pending', 'unconcluded', 'done']);
+  assert.deepEqual(WORK_STATES, ['problem', 'asks', 'pr_feedback', 'review', 'process', 'working', 'pr_waiting', 'pending', 'unconcluded', 'done']);
   for (const s of WORK_STATES) { assert.ok(WORK_STATE_WORDS[s], s); assert.ok(SECTION_OF[s], s); }
   assert.equal(WORK_STATE_WORDS.stalled, undefined);
-  for (const n of ['conclude', 'finish', 'wait_process', 'fix_problem']) assert.ok(NEXT_WORDS[n], n);
+  for (const n of ['conclude', 'finish', 'wait_process', 'fix_problem', 'address_comments']) assert.ok(NEXT_WORDS[n], n);
+  assert.equal(SECTION_OF.pr_feedback, 'active');
+  assert.equal(SECTION_OF.pr_waiting, 'active');
   assert.equal(SECTION_OF.process, 'active');
   assert.equal(SECTION_OF.problem, 'active');
   assert.equal(SECTION_OF.pending, 'open');
@@ -227,7 +229,7 @@ test('workState: an open PR hides neither a session that never concluded nor wor
   const pr = { number: 1, state: 'open' };
   assert.equal(workState({ stage: 'pr', pr, holder: 'you', next: 'conclude' }), 'unconcluded');
   assert.equal(workState({ stage: 'pr', pr, holder: 'you', next: 'finish' }), 'pending');
-  assert.equal(workState({ stage: 'pr', pr, holder: 'others', next: 'wait_review' }), 'working');
+  assert.equal(workState({ stage: 'pr', pr, holder: 'others', next: 'wait_review' }), 'pr_waiting');
 });
 
 test('ALR-RED: names the command after its setup, dates the check, and says less when the record cut it', T, () => {
@@ -250,11 +252,11 @@ test('usageOf: a request\'s metadata that quotes a task notification does not en
 });
 
 // Plan 029, review 1.
-test('workState: work declared left holds against an open PR, a gate too; an open PR with nothing left is working', T, () => {
+test('workState: work declared left holds against an open PR, a gate too; an open PR with nothing left waits on its PR', T, () => {
   const st = { stage: 'pr', pr: { number: 1, state: 'open' }, holder: 'others', next: 'wait_review' };
   assert.equal(workState(st, { outcome: { value: 'partial' } }), 'pending');
   assert.equal(workState(st, { outcome: { value: 'done', left: 'slice 2' } }), 'pending');
-  assert.equal(workState(st, { outcome: { value: 'done' } }), 'working');
+  assert.equal(workState(st, { outcome: { value: 'done' } }), 'pr_waiting');
   assert.equal(workState(st, { runs: [{ waiting: { gate: 'G2' } }] }), 'asks');
 });
 
@@ -296,4 +298,35 @@ test('an open tab that never ran a turn is no session: it moves no task and ligh
   assert.equal(emptyTab({ ...tab, turns: 1 }), false);
   assert.equal(emptyTab({ ...tab, live: false }), false);
   assert.equal(taskState({ sessions: [tab], now: NOW }).moved, null);
+});
+
+// Plan 041 (owner, 2026-11-10): working is only an agent at work; an open PR waits, or has feedback to address.
+const openPr = (o = {}) => ({ number: 7, state: 'open', ci: 'none', review: 'none', created: iso(300), ...o });
+const ev = (kind, minAgo, by) => ({ kind, at: iso(minAgo), by, sha: null });
+const prState = (pr, lights = []) => { const st = taskStage({ prs: [pr], lights }); return [st.next, workState(st)]; };
+
+test('plan 041: an open PR waiting on CI or a reviewer is PR waiting, not working', T, () => {
+  assert.deepEqual(prState(openPr()), ['wait_review', 'pr_waiting']);
+  assert.deepEqual(prState(openPr({ ci: 'pending' })), ['wait_ci', 'pr_waiting']);
+  assert.deepEqual(prState(openPr(), ['busy']), ['watch', 'working'], 'an agent at work on it is working');
+  assert.deepEqual(prState(openPr({ review: 'approved' })), ['merge', 'asks'], 'approved: the merge is yours');
+});
+
+test('plan 041: red CI, requested changes and new comments are PR feedback', T, () => {
+  assert.deepEqual(prState(openPr({ ci: 'red' })), ['fix_ci', 'pr_feedback']);
+  assert.deepEqual(prState(openPr({ review: 'changes_requested' })), ['answer_review', 'pr_feedback']);
+  const commented = openPr({ events: [ev('commit', 200, 'Ana Dev'), ev('comment', 100, 'reviewer1')] });
+  assert.deepEqual(prState(commented), ['address_comments', 'pr_feedback']);
+  assert.deepEqual(prState(openPr({ events: [ev('commit', 200, 'Ana Dev'), ev('reviewed', 100, 'reviewer1')] })), ['address_comments', 'pr_feedback'], 'a review with comments');
+  assert.deepEqual(prState(commented, ['busy']), ['watch', 'working'], 'an agent addressing them is working');
+});
+
+test('plan 041: comments answered by a later push, by its own authors or by a bot, or approved since, ask nothing', T, () => {
+  assert.equal(prState(openPr({ events: [ev('comment', 200, 'reviewer1'), ev('push', 100, 'Ana Dev')] }))[1], 'pr_waiting', 'a push after it');
+  assert.equal(prState(openPr({ events: [ev('commit', 200, 'Ana Dev'), ev('comment', 100, 'Ana Dev')] }))[1], 'pr_waiting', 'its author replying');
+  assert.equal(prState(openPr({ events: [ev('commit', 200, 'Ana Dev'), ev('comment', 100, 'sonarcloud[bot]')] }))[1], 'pr_waiting', 'a bot');
+  assert.equal(prState(openPr({ events: [ev('commit', 200, 'Ana Dev'), ev('comment', 100, 'Bitbucket Pipelines Bot')] }))[1], 'pr_waiting', 'a bot by name');
+  for (const bot of ['github-actions', 'app/dependabot']) assert.equal(prState(openPr({ events: [ev('commit', 200, 'Ana Dev'), ev('comment', 100, bot)] }))[1], 'pr_waiting', `found live: ${bot} is a GitHub app`);
+  assert.equal(prState(openPr({ events: [ev('commit', 200, 'Ana Dev'), ev('comment', 100, 'reviewer1'), ev('approved', 50, 'reviewer1')] }))[1], 'pr_waiting', 'approved since');
+  assert.equal(prState(openPr({ events: [] }))[1], 'pr_waiting');
 });

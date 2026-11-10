@@ -1,6 +1,6 @@
 // A ticket (or plan, PR, branch): its type and the delivery pipeline's tags, then a tab (plan 037 slice 4). Overview: its track, what it
 // did, what ran and what is left, your move and its runs. Timeline: its stations on one clock and its story. Pull request: its PR and
-// that PR's history. Criteria: the matrix.
+// that PR's history. Chat: its sessions, the key one's conversation live (plan 041).
 import { plural } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { KIND, SOURCE_WORDS } from '../../../shared/vocab.mjs';
@@ -15,6 +15,8 @@ import { deliveryTags, deliveryTrack, stationTimeline } from '../ui/track.js';
 import { card, empty, href, link, reveal, tech } from '../ui/parts.js';
 import { prStoryCard } from '../ui/prstory.js';
 import { runsCard } from '../ui/runs.js';
+import { chatTab } from '../ui/chat.js';
+import { sessionsCard } from '../ui/sessions.js';
 import { journal } from '../ui/session.js';
 import { criteriaCard, lanes, notesOf } from '../ui/answers.js';
 import { flowCard } from '../ui/flow.js';
@@ -55,7 +57,7 @@ function unstartedPage(project, source, task) {
     ${card('The story', html`<div class="empty">Nobody has worked on it yet.</div>`, { cls: 'tk-story' })}</div>`;
 }
 
-export async function viewTicket(project, subject, runId, tab = 'story') {
+export async function viewTicket(project, subject, runId, tab = 'story', chatId = '') {
   const s = S.snap;
   const row = s.subjects.find((x) => x.project === project && x.subject === subject);
   if (!row) {
@@ -82,7 +84,7 @@ export async function viewTicket(project, subject, runId, tab = 'story') {
     <div class="tk-tabs">${ticketTabs(row.project, row.subject, tab)}</div>`;
   const page = (body) => html`<div class="tk-page">${head}${body}</div>`;
   const flow = ticketFlow(project, subject);
-  if (tab === 'criteria') return page(criteriaCard(row) || card('Acceptance criteria', empty('No run recorded a criteria matrix.')));
+  if (tab === 'chat') return page(chatTab(row, sessions, sessions.filter((x) => onTask.has(x.id)), chatId));
   if (tab === 'pr') {
     // With their findings: what the PR's history counts as problems comes from each run's report.
     const fullRuns = await Promise.all(runs.map((r) => detail('run', r.id).then((v) => v ?? r, () => r)));
@@ -104,13 +106,14 @@ export async function viewTicket(project, subject, runId, tab = 'story') {
       ${flowCard(flow)}`);
   }
   const move = moveOf({ row, run, runs, sessions, onTask });
-  const msg = move.kind === 'ask' ? await lastMessage(move.session.id, move.session.last) : null;
+  const msg = move.kind === 'ask' || move.kind === 'resume' ? await lastMessage(move.session.id, move.session.last) : null;
   const look = lookCard(alerts);
   return page(html`${deliveryTrack(row)}
     ${overview(row, { sources: s.sources, flow, runs })}
     <div class="tk-grid">
       <div class="tk-main">${movePanel(move, { row, msg })}</div>
-      <aside class="tk-side" aria-label="About this ticket">${prCard(row)}${look}</aside>
+      <aside class="tk-side" aria-label="About this ticket">${sessionsCard(row, sessions, sessions.filter((x) => onTask.has(x.id)))}${prCard(row)}${look}</aside>
     </div>
+    ${criteriaCard(row)}
     ${await runsCard(row, runs, sessions, pick?.id, flow)}`);
 }

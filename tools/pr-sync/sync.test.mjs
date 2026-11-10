@@ -262,6 +262,8 @@ test('ghEvents: reviews, comments and commits in time order; who did it, never w
     { kind: 'approved', at: '2026-11-05T00:00:00.000Z', by: 'bo' },
   ]);
   assert.ok(!JSON.stringify(out).includes('SECRET'));
+  // Plan 041 review 1: a commit's author by the login its comments carry, so the author's own replies are not feedback.
+  assert.equal(ghEvents({ commits: [{ oid: 'abc', committedDate: '2026-11-01T00:00:00Z', authors: [{ name: 'Ana Dev', login: 'ana' }] }] })[0].by, 'ana');
   assert.deepEqual(ghEvents([]), []);
   assert.deepEqual(ghEvents(null), []);
 });

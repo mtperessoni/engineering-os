@@ -19,7 +19,7 @@ export const STATUS = table({
   blocked: ['bad', '⛔', 'blocked'], done: ['ok', '✓', 'done'], partial: ['partial', '◐', 'partly done'], abandoned: ['', '✕', 'abandoned'], legacy: ['', '▤', 'old-format run'],
   ok: ['ok', '✓', 'ok'], fail: ['bad', '✕', 'failed'], error: ['bad', '✕', 'error'], unfinished: ['partial', '◐', 'unfinished'], launched: ['busy', '●', 'running'], recovered: ['ok', '↻', 'recovered'], refused: ['', '⊘', 'never started'], stopped: ['', '■', 'stopped'], unknown: ['', '?', 'unknown'],
   confirmed: ['ok', '✓', 'confirmed'], probable: ['partial', '≈', 'probable'], unverified: ['', '?', 'unverified'], refuted: ['bad', '✕', 'refuted'],
-  pass: ['ok', '✓', 'passed'], waiting: ['wait', '⏸', 'waiting'],
+  pass: ['ok', '✓', 'passed'], waiting: ['wait', '⏸', 'waiting'], prwait: ['prwait', '⋯', 'PR waiting'],
 });
 /** Why a scheduled PR review did or did not review a PR (plan 021 triage). */
 export const CRON_REASON = table({
@@ -108,7 +108,7 @@ export const DELIVERY_HOLDER_WORDS = table({
 /** The owner's next move in a few words, for a tag (NEXT_WORDS says it in full). */
 export const NEXT_SHORT = table({
   answer: 'answer', check: 'check its result', conclude: 'read and close', finish: 'continue or close', fix_problem: 'fix a problem',
-  fix_ci: 'fix CI', answer_review: 'answer the review', ready: 'mark the PR ready', merge: 'merge', pick_up: 'pick it up',
+  fix_ci: 'fix CI', answer_review: 'answer the review', address_comments: 'address the comments', ready: 'mark the PR ready', merge: 'merge', pick_up: 'pick it up',
 });
 /** A return to Build, by the station that sent it back. */
 export const RETURN_WORDS = table({ review: 'review sent it back', test: 'test sent it back', pr: 'the PR sent it back' });
@@ -135,16 +135,19 @@ export const NEXT_WORDS = table({
   fix_problem: 'Something went wrong: see what, then fix it or send an agent.',
   fix_ci: 'CI is red on PR #{pr}: fix it or send an agent.',
   answer_review: 'Changes were requested on PR #{pr}: answer them.',
+  address_comments: 'PR #{pr} has new comments: address them, or continue its session from the Chat tab.',
   ready: 'PR #{pr} is a draft: mark it ready for review.',
   wait_ci: 'CI is running on PR #{pr}.',
   merge: 'PR #{pr} is approved: merge it.',
   wait_review: 'PR #{pr} waits for a review.',
-  pick_up: 'Nobody is on it: pick it up or close it.',
+  pick_up: 'No session is on it: resume the last one or close it.',
 });
 /** What a task is for the operator (plan 028, shared/stages.mjs workState): [css class, icon, word, what it means]. */
 export const WORK_STATE_WORDS = table({
   asks: ['wait', '?', 'asks you', 'Only you can move it: a question, a decision, red CI, requested changes or a merge.'],
-  working: ['busy', '●', 'working', 'An agent is on it, or its pull request waits on CI or a reviewer.'],
+  pr_feedback: ['wait', '✎', 'PR feedback', 'Its pull request has something to address: new comments, requested changes or red CI.'],
+  working: ['busy', '●', 'working', 'An agent or a process of the cockpit is running on it now.'],
+  pr_waiting: ['prwait', '⋯', 'PR waiting', 'Its pull request is open and waits on CI or a reviewer; nothing to address.'],
   review: ['wait', '◎', 'to review', 'A session finished its turn: read what it did, then continue or close.'],
   problem: ['bad', '!', 'problem', 'Something is wrong: a failed outcome, a red check, a job with no news, a process left running.'],
   process: ['busy', '◷', 'on a job', 'A session waits on its own background job.'],

@@ -2,7 +2,26 @@
 .tk-page { display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
 .tk-page > .ana-tabs { margin: 0; }
 .tk-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1); border-bottom: 1px solid var(--line); }
-.tk-tabs > .ana-tabs { margin: 0; border-bottom: 0; }
+/* Plan 041: the bar draws the line, so a tab's -1px overlap would only overflow and show a vertical scroll bar. */
+.tk-tabs > .ana-tabs { margin: 0; border-bottom: 0; overflow-y: hidden; }
+.tk-tabs > .ana-tabs a { margin-bottom: 0; }
+
+/* The Chat tab (plan 041): the Live tab's layout under the ticket's head. */
+.tk-chat { height: calc(100dvh - 300px); min-height: 520px; }
+.tk-chat .lv-title { margin: 0; font-size: var(--fs-lg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-chat-ses .tile-head .ses-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); }
+.tk-chat-ses:not(.key) .ses-name { font-weight: var(--fw-medium); color: var(--ink-2); }
+.tk-chat-ses.key { border-left: 3px solid var(--accent); }
+.tk-chat-ses .ses-word.busy { color: var(--accent); }
+.tk-chat-ses .ses-word.wait, .tk-chat-ses .ses-word.waiting { color: var(--warning); font-weight: var(--fw-medium); }
+@media (max-width: 820px) {
+  /* A phone keeps the sessions as a strip above the conversation, so another one stays a tap away. */
+  .tk-chat { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100dvh - 200px); min-height: 440px; }
+  .lv-page.has-convo.tk-chat .lv-list { display: block; overflow-x: auto; overflow-y: hidden; padding: 0 0 var(--sp-1); }
+  .tk-chat .lv-group-list { flex-direction: row; align-items: stretch; }
+  .tk-chat .lv-group-list h4 { display: none; }
+  .tk-chat .lv-card { flex: 0 0 220px; }
+}
 .tk-head { display: grid; gap: var(--sp-1); min-width: 0; }
 .tk-title { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: flex-start; justify-content: space-between; }
 .tk-title h1 { flex: 1 1 20rem; min-width: 0; margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-bold); letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }

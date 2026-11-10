@@ -14,8 +14,12 @@ import { remember, replyBody } from './reply.js';
 import { runNo } from './runs.js';
 import { endState } from './session.js';
 import { nextText } from './stage.js';
+import { stationName } from './track.js';
 
 const latest = (list) => [...list].sort((a, b) => ms(b.status_since ?? b.last) - ms(a.status_since ?? a.last));
+const PASSED = new Set(['passed', 'notes', 'skipped']);
+/** The pipeline's stations still to pass, by name. */
+const leftOf = (d) => (d?.stations ?? []).filter((x) => !PASSED.has(x.state)).map((x) => stationName(x.key));
 
 /** What the owner's move is. `sessions` are the page's; `onTask` holds the ids of those that work on this task: a session
  *  that only touched it never holds the move. */
@@ -40,6 +44,11 @@ export function moveOf({ row, run = null, runs = [], sessions = [], onTask = new
   if (asking.length) return { kind: 'ask', session: asking[0], others: idle.filter((x) => x !== asking[0]), busy };
   const yours = Boolean(st && st.holder === 'you' && st.next);
   if (busy.length) return { kind: 'busy', session: busy[0], next: yours ? nextText(st) : '' };
+  // Owner, 2026-11-10: nobody holds it, no session on it is open and its pipeline has stations left: the newest session on
+  // it closed with work left. Its last message is read from its transcript when the page draws it; the reply resumes it.
+  const left = leftOf(row.delivery);
+  const ended = latest(mine.filter((x) => !x.live));
+  if (st?.holder === 'nobody' && left.length && ended.length && !mine.some((x) => x.live)) return { kind: 'resume', session: ended[0], left };
   if (yours) return { kind: 'next', text: nextText(st), probable: st.confidence === 'probable' && st.stage !== 'doing', others: idle };
   return { kind: 'quiet' };
 }
@@ -119,10 +128,25 @@ function askPanel({ session: x, others, busy }, msg) {
   </section>`;
 }
 
+/** A session that closed with pipeline work left: what is left and what went wrong, its last message, and a reply that
+ *  resumes it; or close it from the menu. */
+function resumePanel({ session: x, left }, row, msg) {
+  const text = msg?.text ?? x.last_text;
+  remember(x, { decisions: decisionsOf(x, S.snap.runs) });
+  return html`<section class="move wait" aria-label="Your move" data-move="resume">
+    ${eyebrow('resume or close', null, html`session closed ${ago(x.status_since ?? x.last)}`, whoChip(x))}
+    <div class="move-head"><h2 class="move-q">The session closed with work left: ${left.join(', ')}</h2><div class="move-acts">${openBtn(x)}</div></div>
+    ${(row.problems ?? []).map((p) => html`<p class="move-hint"><b>Problem:</b> ${p.text}</p>`)}
+    ${text ? html`<div class="md md-msg" tabindex="0" aria-label="Its last message" data-msg-key="${x.id}|${x.last ?? ''}">${md(text)}</div>${msg ? '' : html`<p class="hint">The start of its last message; the whole text comes from its transcript.</p>`}` : ''}
+    <div class="move-reply"><p class="move-hint">Your reply resumes it where it stopped. Nothing left to do? <b>⋯ › Close: copy the command</b>.</p>${replyBody(x)}</div>
+  </section>`;
+}
+
 /** The panel. `msg` is the asking session's whole last message when the page has it, else its 700 snapshot characters. */
 export function movePanel(move, { row, msg = null } = {}) {
   if (move.kind === 'gate') return gatePanel(move);
   if (move.kind === 'ask') return askPanel(move, msg);
+  if (move.kind === 'resume') return resumePanel(move, row, msg);
   if (move.kind === 'next') {
     const { head, body } = endState(row);
     return html`<section class="move wait" aria-label="Your move" data-move="next">${eyebrow('check', null, null)}<div class="move-head"><h2 class="move-q">${move.text}${

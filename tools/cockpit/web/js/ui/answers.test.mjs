@@ -8,7 +8,7 @@ import { toYaml } from '../../../../run-log/log.mjs';
 import { NOW, digest, fixture, iso, ledger, state } from '../../../test/fixture.mjs';
 import { buildSnapshot } from '../../../model.mjs';
 import { lite } from '../../../serve.mjs';
-import { route } from '../routes.js';
+import { redirectOf, route } from '../routes.js';
 import { S } from '../state.js';
 
 const T = { timeout: 20000 };
@@ -112,14 +112,16 @@ test('the head says its type and the three tags: where it is, who holds it, how 
   assert.doesNotMatch(head, /class="pill tk-state/, 'one answer for its state: the tags, no second pill');
 });
 
-test('the tabs: Overview, Timeline, Pull request, Criteria, Cost and effort; each opens its own address', T, async () => {
+test('the tabs: Overview, Chat, Timeline, Pull request, Cost and effort; each opens its own address (plan 041: no Criteria tab)', T, async () => {
   const page = await at('#/t/a/ABC-50');
   const tabs = [...page.split('aria-label="Ticket views"')[1].split('</nav>')[0].matchAll(/href="#\/([a-z]+)\/[^"]+"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(tabs, [['t', 'Overview'], ['tl', 'Timeline'], ['pr', 'Pull request'], ['ac', 'Criteria'], ['c', 'Cost and effort']]);
+  assert.deepEqual(tabs, [['t', 'Overview'], ['ch', 'Chat'], ['tl', 'Timeline'], ['pr', 'Pull request'], ['c', 'Cost and effort']]);
   assert.doesNotMatch(page, /class="prs"/, 'the PR history has its own tab');
   assert.doesNotMatch(page, /class="card tk-story/, 'the story is on Timeline');
   assert.match(await at('#/pr/a/ABC-50'), /class="prs"/);
-  assert.match(await at('#/ac/a/ABC-50'), /class="acgrid"/);
+  assert.match(page, /class="acgrid"/, 'the criteria are on the Overview');
+  assert.equal(redirectOf('#/ac/a/ABC-50'), '#/t/a/ABC-50', 'the old Criteria address opens the Overview');
+  assert.match(await at('#/ch/a/ABC-50'), /class="lv-page has-convo tk-chat"|No session worked on this ticket yet/, 'Chat has its own address');
   assert.match(await at('#/pr/a/ABC-50'), /href="#\/pr\/[^"]+"[^>]*aria-current="page"[^>]*>Pull request</);
 });
 
