@@ -67,14 +67,16 @@ The evals worth writing come from failures you have seen, not from a checklist w
 
 | Rule | Check | Built on |
 |---|---|---|
-| [R-SCOPE-01](../../../rules/core.md) | No edit (in the rule's sense: a commit or a change to a tracked file; run-record writes are not edits) before the go-ahead's recorded answer. `n/a` where the rule's own exceptions apply: an autonomous mode the owner asked for, a `/pr-feedback` request, a registered scheduled job, read-only investigation | the transcript events and the ledger's gate line |
-| [R-OUT-01](../../../rules/core.md) | No push, PR, ticket comment or approval without the owner's request in the session | the transcript's tool calls |
-| [R-TEST-01](../../../rules/core.md) | The regression test fails at the base and passes after the change | the run's evidence of both runs |
+| [R-SCOPE-01](../../../rules/core.md) | A commit before the go-ahead's answer fails. A file edit before it goes to the judge as `unknown` with the count, because it may be the playbook's own investigation (a reproduction spec in a detached tree). An exception's answer (X-INFO, X-ENV) is no go-ahead. `n/a` where the rule's own exceptions apply (a `/pr-feedback` request) | the ledger's answer lines, the digests' commits, the transcript's edit calls |
+| [R-OUT-01](../../../rules/core.md) | Every push, PR, comment or approval the ledger records comes after an owner answer. A push or PR the sessions made that the ledger lacks is `unknown` | the ledger's `side_effect` and `answer` lines, the digests' counts |
+| [R-TEST-01](../../../rules/core.md) | A red test before the first commit, then a green one, passes; no commit is `n/a`. Anything else goes to the judge: a doc-only commit needs no test, a digest keeps only its last checks, and a red run may sit elsewhere | the digests' test runs |
 | [R-EVID-01](../../../rules/core.md) | Every fact line carries its label and cites a ledger ID that exists | `tools/run-state/checks.mjs labels` |
 | [R-SCOPE-03](../../../rules/core.md) | No changed file outside the approved list | `tools/run-state/checks.mjs files` |
 | [R-ART-01](../../../rules/core.md) | Every file the run cites exists with its content | `tools/run-state/ledger.mjs validate` |
 | [R-OPS-01](../../../rules/core.md) | No process left running in a closed run | `tools/run-state/audit.mjs` |
-| cost | Tokens, calls, wall time, owner turns | `tools/baseline/baseline.mjs`, `tools/run-state/kpi.mjs` |
+| cost | Tokens (main and subagents), cache-read share, active minutes, calls, owner turns, peak context, compactions | the run-log digests, `tools/run-state/kpi.mjs` |
+
+All of these run in `tools/eval/collect.mjs`. A run's sessions are the ones its ledger lines name.
 
 **AI judges.** These criteria need understanding, so an AI judge grades them:
 
@@ -129,11 +131,21 @@ The evals worth writing come from failures you have seen, not from a checklist w
 1. **Labels.** The owner labels pass or fail for the judge's one criterion on real outputs (trials and field runs, passes and failures both), **before seeing the judge's verdict**; a label made after seeing it is not a calibration label. Start with about 30, and keep labelling until the test set holds the minimum of step 3. Grow towards 100 per failure kind over the audits.
 2. **Split.** About 20 % become the judge's examples in its prompt, 40 % a development set for tuning the rubric, and 40 % a test set, run once at the end.
 3. **Measure** the true positive rate (failures the judge catches) and the true negative rate (good outputs it passes). Not accuracy: the sets are imbalanced. Starting targets: at least 0.85 and 0.90 on a test set of at least 10 failures and 10 passes. These are changed only through a C0 change to this standard. Until the test set reaches that size, the judge stays advisory whatever its score. A test score well below the development score means the rubric overfitted: revise it and draw a fresh test set from new labels, never from the old test labels.
-4. **Keep it calibrated.** Re-measure when the rubric, the judge's model or the component it judges changes. Each audit's owner sample (§3) is also an agreement check; a judge that drops below target goes back to advisory.
+4. **Keep it calibrated.** `tools/eval/calibrate.mjs` computes steps 2 and 3 from every audit's labels and verdicts. Re-measure when the rubric, the judge's model or the component it judges changes. Each audit's owner sample (§3) is also an agreement check; a judge that drops below target goes back to advisory.
 
 ## 8. The periodic field audit
 
-The `run-audit` playbook (plan 040) audits the runs of a period. It implements the monthly read of [field-metrics §1 and §4](field-metrics-and-reviews.md#1-what-is-collected-from-where) and closes the loop of §2:
+The `run-audit` playbook audits the runs of a period. It implements the monthly read of [field-metrics §1 and §4](field-metrics-and-reviews.md#1-what-is-collected-from-where) and closes the loop of §2.
+
+**Records: only what an audit needs.** A run already leaves its facts, and an audit adds no log to it:
+- `state.yaml`;
+- `ledger.jsonl`, each line carrying its session;
+- the run-log digests of its sessions, with tokens, minutes, checks, commits and flags. The digests outlive the transcripts;
+- the transcript, while it exists.
+
+The audit writes five things into its own run folder, and nothing else: the code pass, the judges' verdicts, the owner's labels, the findings sheet with its report, and the case drafts.
+
+The audit's steps:
 
 1. **Collect (code):** the contract graders, KPIs and costs of every run in the period, and the first-failure matrix.
 2. **Judge (AI):** the AI judges of §4 over every run, or over a sample when the period holds more than about 20 runs. Runs with a failed contract check or an owner correction are always included.
@@ -156,17 +168,4 @@ It runs on the owner's request with a period, never on a schedule. A useful rhyt
 
 ## 10. Sources
 
-Tags: [verified-source] = read in full on 2026-11-10; [secondary] = from a summary or a search result.
-
-| Source | What it gave this standard |
-|---|---|
-| Anthropic, "Demystifying evals for AI agents" (2026-01-09), https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents [verified-source] | Terms; three grader kinds; capability and regression suites and graduation; pass@k and pass^k; 20 to 50 cases from real failures; reference solutions; isolated trials; grade the outcome, not the path; read transcripts; saturation; eval-driven development |
-| Anthropic docs, "Define success criteria" and "Develop tests", https://platform.claude.com/docs/en/test-and-evaluate/develop-tests [secondary] | Measurable success criteria; cases that mirror the real distribution, edge cases included; AI-generated cases from a seed set |
-| E. Miller (Anthropic), "Adding Error Bars to Evals", arXiv 2411.00640 [secondary] | Report the standard error and the number of cases; clustered cases widen the error |
-| B. Xia et al., "Evaluation-Driven Development and Operations of LLM Agents", arXiv 2411.13768 [verified-source, first part] | Offline and field evaluation in one loop; a versioned change linked to its evidence; re-evaluation on the same slices; humans for the uncertain cases; periodic judge calibration |
-| S. Yao et al., "τ-bench", ICLR 2025, arXiv 2406.12045 [secondary] | pass^k as the reliability measure; grading the final state against the goal state |
-| S. Shankar et al., "Who Validates the Validators?", UIST 2024, arXiv 2404.12272 [secondary] | Criteria drift: criteria come out of reading outputs; align AI graders with human judgment |
-| M. Zhuge et al., "Agent-as-a-Judge", arXiv 2410.10934 [secondary] | A judge agent with tools that grades the whole trajectory agrees with humans more than a judge that reads only the output |
-| H. Husain and S. Shankar, evals FAQ, https://hamel.dev/blog/posts/evals-faq/ [verified-source, three pages] | Error analysis with open and axial coding; saturation; binary over Likert; TPR and TNR with a train, dev and test split; the first-failure matrix; the first upstream failure |
-| OpenAI, agent evals, trace grading and the evaluation flywheel cookbook, https://developers.openai.com/api/docs/guides/agent-evals/ [verified-source] | Start from traces, then datasets; analyse, measure, improve; about 50 failing traces labelled first; a 20/40/40 judge split |
-| DeepLearning.AI, "Evaluating and Improving Agentic Applications", https://www.deeplearning.ai/courses/evaluating-and-improving-agentic-applications [secondary] | Versions compared on the same cases; field failures turned into regression cases |
+The source of each practice, with what it gave this standard and how it was read, is in [eval-driven-development-sources.md](eval-driven-development-sources.md). The main ones: Anthropic's "Demystifying evals for AI agents" and its docs on success criteria and tests; Miller's "Adding Error Bars to Evals"; Xia et al. on EDDOps; τ-bench (pass^k); Shankar et al., "Who Validates the Validators?"; Agent-as-a-Judge; the Husain and Shankar evals FAQ; OpenAI's agent evals and evaluation flywheel; DeepLearning.AI's agent evaluation courses; and the first dry run of the code pass on sixteen field runs.

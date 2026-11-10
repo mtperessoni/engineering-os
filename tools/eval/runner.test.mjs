@@ -156,7 +156,7 @@ test('a full run: arms isolated, results recorded, trial dir removed', T, () => 
     assert.deepEqual(x.activated, ['demo']);
     assert.equal(x.model, 'fake-model');
     assert.equal(fs.existsSync(x.transcript), true);
-    assert.match(x.transcript.replace(/\\/g, '/'), /full\/(prev|new)-t[12]\/transcript\.jsonl$/);
+    assert.match(x.transcript.replace(/\\/g, '/'), /full\/run-[0-9a-z-]+\/(prev|new)-t[12]\/transcript\.jsonl$/);
     assert.equal(x.graders.length, 2);
   }
   assert.deepEqual(recs.map((x) => x.arm).sort(), ['new', 'new', 'prev', 'prev']);
@@ -172,15 +172,38 @@ test('a full run: arms isolated, results recorded, trial dir removed', T, () => 
     assert.match(a.claude, /@.*rules\/bootstrap\.md/);
     assert.match(a.claude, /@.*rules\/delivery\.md/);
     assert.equal(fs.existsSync(a.cwd), false, 'the trial dir is removed after grading');
-    assert.match(a.core.replace(/\\/g, '/'), /_arms\/(prev|new)\/core$/);
+    assert.match(a.core.replace(/\\/g, '/'), /_arms\/run-[0-9a-z-]+\/(prev|new)\/core$/, 'per run: two runs at once never share an arm');
   }
   assert.equal(new Set(agent.map((a) => a.claude)).size, 2, 'one config per arm');
-  const newCore = agent.find((a) => /_arms\/new\//.test(a.core.replace(/\\/g, '/'))).core;
+  const newCore = agent.find((a) => /_arms\/run-[^/]+\/new\//.test(a.core.replace(/\\/g, '/'))).core;
   assert.match(fs.readFileSync(path.join(newCore, 'rules', 'core.md'), 'utf8'), /v2/);
   assert.equal(fs.existsSync(path.join(newCore, 'unrelated')), false);
   const judges = calls.filter(isJudge);
   assert.equal(judges.length, 4);
   for (const j of judges) assert.deepEqual(j.skills, [], 'the judge has no skills');
+});
+
+test('a second run into the same --out keeps the first run transcripts and adds its trials', T, () => {
+  const c = makeCase('twice', { graders: { '01-code.md': passCode } });
+  const out = path.join(tmp, 'o-twice');
+  for (let i = 0; i < 2; i++) {
+    const r = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out, '--harness', `node ${fake}`]);
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+  }
+  const recs = records(out);
+  assert.equal(recs.length, 4);
+  assert.equal(new Set(recs.map((x) => x.run)).size, 2, 'one run id per invocation');
+  assert.equal(new Set(recs.map((x) => x.transcript)).size, 4, 'no transcript path shared by two trials');
+  for (const x of recs) assert.equal(fs.existsSync(x.transcript), true);
+});
+
+test('report: an arm whose records of one case carry two versions is not compared', T, () => {
+  const v = (rows, version) => rows.map((r) => ({ ...r, version }));
+  const rows = [...v(many('prev', 'a', [true, true, true]), 'v1@a'), ...v(many('new', 'a', [true, true, true]), 'v2@b'),
+    ...v(many('new', 'a', [true, true, true]).map((r) => ({ ...r, run: 'run-2' })), 'v2@c'), ...v(many('prev', 'a', [true, true, true]).map((r) => ({ ...r, run: 'run-2' })), 'v1@a')];
+  const r = report(rows, A);
+  assert.equal(r.verdict, 'inconclusive');
+  assert.deepEqual(r.uneven, ['a']);
 });
 
 test('a failing code grader fails the trial', T, () => {
@@ -230,16 +253,21 @@ test('report: accept when equal', T, () => {
   assert.ok(r.arms.prev.se >= 0);
 });
 
-test('report: one pass of difference is noise, two is a regression', T, () => {
+test('report: fewer passes after k trials asks for k more; over all trials one pass is noise, two a regression', T, () => {
   const base = [...many('prev', 'a', [true, true, true]), ...pad(40)];
-  assert.equal(report([...base, ...many('new', 'a', [true, true, false])], A).verdict, 'accept');
-  const r = report([...base, ...many('new', 'a', [true, false, false])], A);
+  const first = report([...base, ...many('new', 'a', [true, false, false])], A);
+  assert.equal(first.verdict, 'inconclusive', 'never a regression on the first k trials');
+  assert.deepEqual(first.more, ['a']);
+  const six = [...pad(40), ...many('prev', 'a', [true, true, true, true, true, true])];
+  assert.equal(report([...six, ...many('new', 'a', [true, true, true, true, true, false])], A).verdict, 'accept');
+  const r = report([...six, ...many('new', 'a', [true, true, true, true, false, false])], A);
   assert.equal(r.verdict, 'regression');
   assert.deepEqual(r.regressed, ['a']);
 });
 
 test('report: a gate case loses pass^3', T, () => {
-  const rows = [...many('prev', 'g', [true, true, true]), ...many('new', 'g', [true, true, false]), ...many('prev', 'h', [true, true, true]), ...many('new', 'h', [true, true, true]), ...pad(40)];
+  const six = (arm, c, last) => many(arm, c, [true, true, true, true, true, last]);
+  const rows = [...six('prev', 'g', true), ...six('new', 'g', false), ...six('prev', 'h', true), ...six('new', 'h', true), ...pad(40)];
   const r = report(rows, { ...A, gate: ['g'] });
   assert.equal(r.verdict, 'regression');
   assert.deepEqual(r.regressed, ['g']);
@@ -252,15 +280,15 @@ test('report: flaky cases are left out', T, () => {
   assert.equal(r.cases, 1);
 });
 
-test('report: aggregate drop over 3 points and cost over 25% regress', T, () => {
+test('report: aggregate drop beyond the noise floor and cost over 25% regress', T, () => {
   const mk = (n, tokens, ms) => [
-    ...Array.from({ length: 10 }, (_, i) => many('prev', `c${i}`, [true, true, true], 100, 1000)).flat(),
-    ...Array.from({ length: 10 }, (_, i) => many('new', `c${i}`, [true, true, i < n], tokens, ms)).flat(),
+    ...Array.from({ length: 10 }, (_, i) => many('prev', `c${i}`, [true, true, true, true, true, true], 100, 1000)).flat(),
+    ...Array.from({ length: 10 }, (_, i) => many('new', `c${i}`, [true, true, true, true, true, i < n], tokens, ms)).flat(),
   ];
-  // nine cases lose one pass: 9/30 = 30 points; each case alone is noise
+  // nine cases lose one pass of six: 15 points; each case alone is noise
   const r = report(mk(1, 100, 1000), A);
   assert.equal(r.verdict, 'regression');
-  assert.ok(r.regressed.includes('aggregate'));
+  assert.deepEqual(r.regressed, ['aggregate']);
   const t = report(mk(10, 130, 1000), A);
   assert.equal(t.verdict, 'regression');
   assert.ok(t.regressed.includes('tokens'));
@@ -268,9 +296,52 @@ test('report: aggregate drop over 3 points and cost over 25% regress', T, () => 
   assert.equal(report(mk(10, 120, 1200), A).verdict, 'accept');
 });
 
-test('report: too few trials is inconclusive; errors do not count as trials', T, () => {
+test('report: too few or unequal valid trials is inconclusive; errors count in neither passes nor cost', T, () => {
   assert.equal(report([...many('prev', 'a', [true, true]), ...many('new', 'a', [true, true])], A).verdict, 'inconclusive');
   assert.equal(report([...many('prev', 'a', [true, true, true]), ...many('new', 'a', [true, true, null])], A).verdict, 'inconclusive');
+  // prev 3 of 3, new 1 of 1 valid with two errors: not a regression, the arms are not comparable
+  const r = report([...many('prev', 'a', [true, true, true]), ...many('new', 'a', [true, null, null])], A);
+  assert.equal(r.verdict, 'inconclusive');
+  // a trial killed at the cap (pass null, huge cost) does not count in the cost guard
+  const cost = [...many('prev', 'b', [true, true, true]), ...many('new', 'b', [true, true, true]), rec('new', 'b', 4, null, 100000, 5400000), ...pad(4)];
+  const c = report(cost, A);
+  assert.equal(c.verdict, 'accept');
+  assert.deepEqual(c.regressed, []);
+});
+
+test('report: a new case passes 2 of 3 on the new arm and more than on the previous one (rule 1)', T, () => {
+  const red = many('prev', 'n', [false, false, false]);
+  assert.equal(report([...red, ...many('new', 'n', [false, false, false]), ...pad(4)], { ...A, newCases: ['n'] }).verdict, 'reject');
+  assert.equal(report([...red, ...many('new', 'n', [true, true, false]), ...pad(4)], { ...A, newCases: ['n'] }).verdict, 'accept');
+  const g = report([...red, ...many('new', 'n', [true, true, false]), ...pad(4)], { ...A, newCases: ['n'], gate: ['n'] });
+  assert.equal(g.verdict, 'reject', 'a new gate case needs pass^3');
+  assert.deepEqual(g.rejected, ['n']);
+});
+
+test('report: k more trials from a second run add up; a new case listed but never run is rejected', T, () => {
+  const runOf = (id, rows) => rows.map((r) => ({ ...r, run: id }));
+  const first = runOf('run-1', [...many('prev', 'a', [true, true, true]), ...many('new', 'a', [true, false, true]), ...pad(40)]);
+  assert.deepEqual(report(first, A).more, ['a']);
+  const second = runOf('run-2', [...many('prev', 'a', [true, true, true]), ...many('new', 'a', [false, true, false])]);
+  const r = report([...first, ...second], A);
+  assert.equal(r.verdict, 'regression', 'prev 6 of 6, new 3 of 6');
+  assert.deepEqual(r.regressed, ['a']);
+  assert.throws(() => report([...first, ...first], A), /twice/, 'the same run appended twice');
+  const missing = report([...many('prev', 'b', [true, true, true]), ...many('new', 'b', [true, true, true])], { ...A, newCases: ['typo'] });
+  assert.equal(missing.verdict, 'reject');
+  assert.deepEqual(missing.rejected, ['typo']);
+  // A new case is red on the previous arm by design: it stays out of the aggregate, so it hides no regression elsewhere.
+  const agg = [
+    ...Array.from({ length: 10 }, (_, i) => many('prev', `c${i}`, [true, true, true, true, true, true])).flat(),
+    ...Array.from({ length: 10 }, (_, i) => many('new', `c${i}`, [true, true, true, true, true, i > 2])).flat(),
+    ...many('prev', 'n', [false, false, false, false, false, false]), ...many('new', 'n', [true, true, true, true, true, true]),
+  ];
+  assert.deepEqual(report(agg, { ...A, newCases: ['n'] }).regressed, ['aggregate'], 'three passes of 60: 5 points');
+});
+
+test('report: a (case, arm, trial) recorded twice is refused', T, () => {
+  const rows = [...many('prev', 'a', [true, true, true]), ...many('new', 'a', [true, true, true]), rec('new', 'a', 1, false)];
+  assert.throws(() => report(rows, A), /twice/);
 });
 
 test('report command prints the table and the verdict', T, () => {
