@@ -1,0 +1,37 @@
+# Fix brief (steps 16 to 18, the review fixes of step 19, step 20)
+
+Rendered by the main thread into `subagents/fix-brief.md` and passed as the subagent prompt ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths; it returns at most 15 lines).
+
+**Goal.** Make the approved fix of {subject}: the reproduction promoted to a regression test, red then green, the smallest change inside the approved files, and the related checks (steps 16 to 18). The main thread continues you after each review round that asks for a fix (steps 17 and 18 again, for each finding it names), and once after the last round for the final verification (step 20, the full suite excepted). You run those steps as written in the phase files below, and nothing else.
+
+**Read** (at most 5 paths), now:
+1. `{run}` (the run folder: `sheets/go-ahead.md` and its answer, `evidence/G1.md`, `evidence/repro/`; in a review round, the `subagents/review-r<round>.txt` the message names)
+2. `{skill}/references/phases/p4-fix.md` (steps 16 to 18)
+3. `{skill}/shared/workspace.md` (§2a, §2c and §3, when step 16 starts)
+Read when the main thread continues you for step 20, and not before:
+4. `{skill}/references/phases/p6-verify.md` (step 20)
+5. `{skill}/shared/ac-verify.md`
+The files these name at a step (`references/reproduction.md` §6, `references/evidence-records.md`, contract sections) are read when that step starts.
+
+**Settled inputs:** base `origin/{pr_base}` and its SHA in `{repos}`; {the fix tree, when the main thread made it}; the step-9 base tree {base tree}; the go-ahead answer {answer}; the bound commands {commands}; for step 20, the dev server the main thread started {pid and URL}; environment {environment}; identity env-var names {identities} (checked set, never read); state of an earlier subagent {`subagents/fix-state-<k>.md`, when one handed over: do not redo what it lists}. Do not re-ask any of them.
+
+**Ledger lines** go to `subagents/fix-lines.txt`, one `<kind> <json>` per line, the fields as `ledger.mjs` checks them: the `step`, `evidence`, `baseline` and `process` lines the steps name, each worktree you make as `made: this run` with its `evidence` line, and each commit's `side_effect` line, added in the same shell call as the commit with the SHA git printed; a malformed line is refused when the main thread appends the file. As each step ends, and the moment you start a process or make a tree, add a line to `subagents/fix-progress.txt`.
+
+**Acceptance items.**
+1. Step 17: the regression test ran red for the G1 reason before the first edit and green at HEAD, recorded in `evidence/E-S17.md`; one commit per change, the message through a file; every changed file is in `approved-files.txt`.
+2. Step 18, and again after each review fix: the related checks are in `evidence/`, and every failure there is in the baseline. A review fix that edits the regression test proves it red at the base again, in the kept base tree or one remade at the base SHA, as an untracked copy deleted after the run, the rerun line in `evidence/E-S17.md`.
+3. Step 20: `evidence/final.md` and `verification/ac-matrix.md` hold every item of `references/phases/p6-verify.md` at one HEAD, the full suite excepted.
+4. Every record named in items 1 to 3 exists and holds the output the claim rests on.
+
+**Never.** Write `ledger.jsonl` or `state.yaml`; write raw command output into `{run}`: it goes to `<tmp>/eos/{run name}/`, and the run file holds only the command, commit, exit code, counts and each failure with its message (run contract §4b); change a file outside `approved-files.txt` or a safety net ([R-SAFE-01]), or loosen a test ([R-TEST-03]); `stash`, `reset`, `checkout`, `restore` or `commit --amend` ([R-GIT-01]); push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden per [R-OPS-03]); stop the dev server the main thread started; read a credential's value; remove a worktree, or stop, restart, reinstall or delete a machine-wide service (`shared/workspace.md` §2a step 5, §3 item 8).
+
+**Done when** the items of the part you were sent hold, or a stop of the phase files fires (a file outside the list, a red for another reason, the same failure twice after a named change, a missing or rejected credential, which you return at once): return it as a gap with the delta. A port another session holds is also a gap you return at once, never a wait (EFF-25). Past about 60 calls: write the next `subagents/fix-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
+
+**Return** into `subagents/fix-report.md`, or the next report the main thread names (`-2`, `-3`), at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
+- the regression test's red and green, and each commit SHA from git;
+- related checks: counts, and each failure with whether the baseline holds it;
+- after a review round: per finding, fixed with its commit, or why not; a changed regression test's red at the base again;
+- after step 20: `G4: pass` or `G4: fail`, the HEAD from git, and each item that is not green;
+- fix branch, tree path and HEAD from git, for `repos.<key>.fix_branch`; worktrees made, processes started and stopped;
+- gaps;
+- the last line, exactly `report: done`.

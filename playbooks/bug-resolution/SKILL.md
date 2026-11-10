@@ -5,9 +5,9 @@ description: >-
 compatibility: "Needs shell and git; a tracker connector and end-to-end browser tooling when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.8.0"
+  eos-version: "0.9.0"
   eos-maturity: "draft"
-  eos-origin: "Plan 004, 2026-11-06: the owner's bug loop made explicit as reproduction first (a red test at the base before any cause is named), then diagnosis, a map of fixes, the fix, review, and a final all-green verification. Plan 020, 2026-11-07: this file became an index with one file per phase, the reproduction and diagnosis moved into one subagent, and ledger lines ride on the command that finishes their step, after a field run spent 41M tokens mostly re-reading its own context. 2026-11-09: an attempt ceiling, exploring before writing, interception for missing data, a warm stack, no full suite for a small fix and restricted agent types, after three audited runs spent most of their time writing specs blind, hunting data and waiting for a suite that found nothing. Earlier: pilot iteration 1 of plan 002."
+  eos-origin: "Plan 004, 2026-11-06: the owner's bug loop made explicit as reproduction first (a red test at the base before any cause is named), then diagnosis, a map of fixes, the fix, review, and a final all-green verification. Plan 020, 2026-11-07: this file became an index with one file per phase, the reproduction and diagnosis moved into one subagent, and ledger lines ride on the command that finishes their step, after a field run spent 41M tokens mostly re-reading its own context. 2026-11-09: an attempt ceiling, exploring before writing, interception for missing data, a warm stack, no full suite for a small fix and restricted agent types, after three audited runs spent most of their time writing specs blind, hunting data and waiting for a suite that found nothing. 2026-11-10: the fix, its review fixes and the final checks moved into one fix subagent on the balanced tier, with the investigation kept deep, after the runs of 2026-11-09 spent most of their cost on Opus re-reading 250k to 330k of main context in those phases (a pilot, EFF-34). Earlier: pilot iteration 1 of plan 002."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "tracker, pr_host, pr_api, pr, pr_base, repro, e2e, workspace, tests, test_cmd, lint_cmd, typecheck_cmd, full_suite, ac_verify, review"
@@ -25,9 +25,9 @@ One reported defect, from the ticket to a reviewed fix the owner ships. The orde
 | P1 Reproduce first | the pre-flight of owner inputs; a test in the `repro` folder that fails at the base for the reported reason, written by the investigation subagent | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `assets/investigate-brief.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
 | P2 Diagnose | candidates from the red test's evidence, discriminating checks, attribution (same subagent) | G-HANDOFF human, only when another team owns the cause | none: the main thread reads the subagent's report and records |
 | P3 Map the fixes | the go-ahead sheet: cause, callers and risks, fix options, files, the regression test, estimate | G2 human (autonomous mode: the standing answer, when its conditions hold) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1` |
-| P4 Fix | the reproduction promoted to a regression test, red then green; the smallest change; related checks | none | read at entry: `references/phases/p4-fix.md`, `shared/workspace.md` |
-| P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
-| P6 Final verification | after the last review fix: every check green at HEAD | G4 evidence | read at entry: `references/phases/p6-verify.md`, `shared/ac-verify.md` |
+| P4 Fix | the reproduction promoted to a regression test, red then green; the smallest change; related checks, written by the fix subagent | none | read at entry: `references/phases/p4-fix.md` (its first section; the subagent reads the steps), `assets/fix-brief.md`; `shared/workspace.md` only when the main thread makes the fix tree |
+| P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence; each fix by the same subagent, continued | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
+| P6 Final verification | after the last review fix: every check green at HEAD (same subagent; the full suite is the main thread's) | G4 evidence | read at entry: `references/phases/p6-verify.md` (the subagent reads `shared/ac-verify.md`) |
 | P7 Ship | the ship sheet and the outward items the owner answers | G5 human | read at entry: `references/phases/p7-ship.md`, `assets/ship.md`, `assets/ticket-comment.md`, `shared/outward.md` |
 | Finish | cleanup, report, lessons, closed state | G-DOD, G-LEARN | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/closing.md` |
 
@@ -84,7 +84,7 @@ Read `references/phases/p2-diagnose.md` when step 12 starts; its steps run in th
 
 ## P4 Fix
 
-Read `references/phases/p4-fix.md` when step 16 starts.
+Read `references/phases/p4-fix.md` when step 16 starts. Steps 16 to 18, the review fixes of step 19 and step 20 run in one fix subagent briefed from `assets/fix-brief.md` and continued between rounds; the main thread dispatches, appends its lines, runs the review and the full suite, and decides G4.
 
 16. **Fix branch**, approved files and the baseline.
 17. **Regression test, then the fix**.
