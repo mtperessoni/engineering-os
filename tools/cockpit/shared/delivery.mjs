@@ -26,8 +26,9 @@ const REVIEW = { approved: 'approved', changes_requested: 'changes requested', r
 /** What the ticket asked, counted: a matrix with no ticket row counts all it has. */
 function criteria(/** @type {any} */ rows) {
   if (!Array.isArray(rows)) return '';
-  const ticket = rows.filter((r) => r.kind === 'ticket');
-  const asked = ticket.length ? ticket : rows;
+  const all = rows.filter(Boolean);
+  const ticket = all.filter((r) => r.kind === 'ticket');
+  const asked = ticket.length ? ticket : all;
   return asked.length ? `${asked.filter((r) => r.status === 'confirmed').length}/${asked.length} criteria` : '';
 }
 
@@ -35,12 +36,15 @@ function severity(/** @type {any} */ v) {
   return [v.critical ? `${v.critical} Critical` : '', v.high ? `${v.high} High` : ''].filter(Boolean).join(', ');
 }
 
+/** A run's review rounds, each with a time (its own, else its run's): a list with no empty slot. */
+const roundsOf = (/** @type {any} */ r) => (Array.isArray(r.reviews) ? r.reviews.filter(Boolean).map((v) => ({ ...v, ts: v.ts ?? r.updated ?? null })) : []);
+
 /** The gates in time order: { station, ts, ok, blocked?, word, probable? }. */
 function gatesOf({ runs, events, stage }) {
   /** @type {any[]} */
   const gates = [];
   for (const r of runs) {
-    for (const v of r.reviews ?? []) gates.push({ station: 'review', ts: v.ts ?? r.updated ?? null, ok: weight(v) === 0, word: weight(v) ? `Round ${v.round ?? '?'}: ${severity(v)}` : `Round ${v.round ?? '?'}: clean` });
+    for (const v of roundsOf(r)) gates.push({ station: 'review', ts: v.ts ?? r.updated ?? null, ok: weight(v) === 0, word: weight(v) ? `Round ${v.round ?? '?'}: ${severity(v)}` : `Round ${v.round ?? '?'}: clean` });
     const v = verdictOf(r);
     if (!v) continue;
     const c = criteria(r.criteria);
@@ -57,6 +61,10 @@ function gatesOf({ runs, events, stage }) {
   }
   const pr = stage?.pr;
   if (live(pr) && pr.ci === 'red') gates.push({ station: 'pr', ts: pr.updated ?? pr.created ?? null, ok: false, word: `CI red on #${pr.number}` });
+  // A PR open and not failing, or merged, passes the gate: it closes the return of a PR closed before it. Silent: the PR's
+  // own events say it.
+  if (live(pr) && pr.ci !== 'red' && pr.review !== 'changes_requested') gates.push({ station: 'pr', ts: pr.updated ?? pr.created ?? null, ok: true, silent: true, word: `#${pr.number} open` });
+  if (pr?.state === 'merged') gates.push({ station: 'pr', ts: pr.merged ?? pr.updated ?? null, ok: true, silent: true, word: `#${pr.number} merged` });
   return gates.sort(byTs);
 }
 
@@ -91,7 +99,8 @@ function returnsOf(/** @type {any[]} */ gates) {
  * @param {{kind?: string, bug?: boolean, trackerType?: string|null, milestones?: any, runs?: any[], stage?: any, commits?: number}} input
  * @returns {{type: string, stations: any[], at: string, holder: string|null, next: string|null, pr: number|null, since: string|null, returns: any[], returned: number, open: number}}
  */
-export function deliveryOf({ kind = 'ticket', bug = false, trackerType = null, milestones = null, runs = [], stage = null, commits = 0 } = {}) {
+export function deliveryOf({ kind = 'ticket', bug = false, trackerType = null, milestones = null, runs: given = [], stage = null, commits = 0 } = {}) {
+  const runs = Array.isArray(given) ? given.filter(Boolean) : [];
   const type = workType({ kind, bug, trackerType, runs }).key;
   const keys = STATIONS.filter((k) => k !== 'pr' || !NO_PR.has(kind));
   const events = (milestones?.events ?? []).filter((/** @type {any} */ m) => m && Number.isFinite(stamp(m.ts))).sort(byTs);
@@ -157,7 +166,7 @@ export function deliveryOf({ kind = 'ticket', bug = false, trackerType = null, m
   // Review: its rounds, the newest says what is open; without rounds, a review a session suggests.
   {
     const s = S.review, rounds = gates.filter((g) => g.station === 'review');
-    const all = ordered.flatMap((r) => r.reviews ?? []).sort(byTs);
+    const all = ordered.flatMap(roundsOf).sort(byTs);
     if (all.length) {
       const last = all.at(-1);
       s.failed = weight(last) > 0;
@@ -209,9 +218,14 @@ export function deliveryOf({ kind = 'ticket', bug = false, trackerType = null, m
     else if (closed && (NO_PR.has(kind) || !pr)) { s.passed = true; s.signal = 'Closed'; s.passTs = stage?.since ?? null; }
     else s.signal = NO_PR.has(kind) ? 'Not closed' : 'Not merged';
     if (s.passed && s.passTs) log('done', { ts: s.passTs, word: s.signal, kind: 'pass' });
+    // A gate that failed after it was done reopens the work (a regression after the merge); else done closes every return.
+    const doneTs = stamp(s.passTs);
+    if (s.passed && Number.isFinite(doneTs) && gates.some((g) => !g.ok && !g.blocked && !g.weak && stamp(g.ts) > doneTs)) { s.passed = false; s.signal = 'Reopened'; }
+    else if (s.passed) for (const x of returns) x.open = false;
   }
   // Gates into their station's events: a failed one is a return to Build.
   for (const g of gates) {
+    if (g.silent) continue;
     if (g.weak) { log(g.station, { ts: g.ts, word: g.word, kind: 'pass', probable: g.probable }); continue; }
     log(g.station, { ts: g.ts, word: g.ok ? g.word : g.blocked ? g.word : `${g.word} · back to Build`, kind: g.ok ? 'pass' : g.blocked ? 'fail' : 'return' });
   }

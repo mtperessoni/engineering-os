@@ -165,3 +165,41 @@ test('each station keeps its own events, a return among them', T, () => {
   assert.deepEqual(words, [['return', 'Round 1: 1 High · back to Build']]);
   assert.ok(st(d, 'build').events.length >= 1);
 });
+
+test('review 1: a new PR open and passing closes the return of a PR closed before it; a merge closes it too', T, () => {
+  const backflows = { count: 1, reasons: [{ kind: 'pr_closed', ts: D(2), pr: 1 }] };
+  const again = of({ milestones: { events: [ev('implemented', D(1))] }, stage: { stage: 'pr', holder: 'you', next: 'merge', pr: { number: 2, state: 'open', ci: 'green', review: 'approved', created: D(3), updated: D(4) }, backflows } });
+  assert.equal(at(again), 'pr');
+  assert.deepEqual(again.returns.map((r) => [r.from, r.count, r.open]), [['pr', 1, false]]);
+  assert.deepEqual(st(again, 'pr').events.map((e) => e.word), ['#1 closed without merge · back to Build', '#2 opened'], 'the passing gate adds no event of its own');
+  const merged = of({ milestones: { events: [ev('implemented', D(1))] }, stage: { stage: 'merged', holder: null, next: null, pr: { number: 2, state: 'merged', created: D(3), merged: D(5) }, backflows } });
+  assert.equal(at(merged), 'done');
+  assert.equal(merged.open, 0, 'done carries no open return');
+});
+
+test('review 1: a regression after the merge reopens the work; a return left open before the merge closes with it', T, () => {
+  const pr = { number: 3, state: 'merged', created: D(2), merged: D(4) };
+  const red = of({ milestones: { events: [ev('implemented', D(1)), ev('regressed', D(6))] }, stage: { stage: 'merged', holder: null, next: null, pr, backflows: { count: 0, reasons: [] } } });
+  assert.equal(at(red), 'build');
+  assert.equal(st(red, 'test').state, 'failed');
+  assert.equal(st(red, 'done').state, 'todo');
+  assert.equal(red.open, 1);
+  const before = of({ milestones: { events: [ev('implemented', D(1)), ev('regressed', D(3))] }, stage: { stage: 'merged', holder: null, next: null, pr, backflows: { count: 0, reasons: [] } } });
+  assert.equal(at(before), 'done');
+  assert.equal(before.open, 0);
+  assert.equal(before.returned, 1, 'the return still counts');
+});
+
+test('review 1: a round with no time of its own takes its run\'s, so the newest round speaks', T, () => {
+  const runs = [{ id: 'a', started: D(1), updated: D(2), reviews: [round(1, D(2), 1)] }, { id: 'b', started: D(4), updated: D(6), reviews: [{ round: 2, high: 0, critical: 0 }] }];
+  const d = of({ milestones: { events: [ev('implemented', D(0)), ev('implemented', D(3))] }, runs });
+  assert.equal(st(d, 'review').state, 'passed');
+  assert.equal(st(d, 'review').signal, '2 rounds · 0 open');
+});
+
+test('review 1: odd shapes break nothing: runs null, reviews an object, a null round or criterion', T, () => {
+  for (const runs of [null, [null], [{ id: 'x', started: D(1), reviews: { round: 1 } }], [{ id: 'y', started: D(1), reviews: [null] }], [{ id: 'z', started: D(1), updated: D(2), verdict: 'PASS', criteria: [null, { kind: 'ticket', status: 'confirmed' }] }]]) {
+    assert.doesNotThrow(() => of({ runs }), JSON.stringify(runs));
+  }
+  assert.equal(st(of({ runs: [{ id: 'z', started: D(1), updated: D(2), verdict: 'PASS', criteria: [null, { kind: 'ticket', status: 'confirmed' }] }] }), 'test').signal, 'Passed · 1/1 criteria');
+});
