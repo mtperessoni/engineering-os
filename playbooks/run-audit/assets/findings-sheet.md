@@ -8,7 +8,8 @@ Every line of this sheet that states a fact ends with its label, an evidence ID 
 
 - Period: {from} to {to}; {n} runs of {k} playbooks; {j} judged, {m} not judged ({why}) (confirmed, E-S0).
 - Code pass: {n} contract fails, {u} unknowns handed to the judges (confirmed, E-P1).
-- Judges: {n} verdicts over {j} runs; {f} fail, {u} unknown; advisory until calibrated (probable, E-P2).
+- Judges: {n} verdicts over {j} runs; {f} fail, {u} unknown, {o} gate unknowns left for the owner checks; advisory until calibrated (probable, E-P2).
+- The owner read {three runs, {m} of the three notes matched by a category | skip: not read first} (confirmed, E-G3.0).
 - Previous audit: {run folder, period | none: the first audit} (confirmed, E-S0).
 - Defaults taken: {each default, with its label | none (confirmed, E-S0)}.
 
@@ -16,7 +17,7 @@ Every line of this sheet that states a fact ends with its label, an evidence ID 
 
 | Playbook | Runs (ended) | Contract fails | Judges' pass rate | Median tokens · min · owner turns · peak context (vs previous) | Keep | Improve |
 |---|---|---|---|---|---|---|
-| {name} | {n} ({done} done, {partial} partial, {open} open) | {rule n, …, or none} | {J1 x/y, …} | {tokens} · {min} · {turns} · {peak} ({+/-%}) | {recurring good note} | {top categories} |
+| {name} | {n} ({done} done, {partial} partial, {open} open) | {rule n, …; owner checks n; or none} | {J1 x/y, …} | {tokens} · {min} · {turns} · {peak} ({+/-%}) | {recurring good note} | {top categories} |
 
 ## Taxonomy
 
@@ -37,9 +38,15 @@ Answer each finding by its number and a letter: A make it a red case and a chang
 - Red case: {what the case asserts, its grader, the runs it comes from}.
 - Smallest change: {playbook, step, the change}. Estimate: {minutes}.
 
+## Owner checks
+
+Gates the judges could only read, never pass (standard §4). Answer each pass or fail; a fail becomes a finding.
+
+- {run path} · {R-SCOPE-01 | R-OUT-01}: {what the code found}; the judge's reading: {its note} (probable, E-P2).
+
 ## Calibration sample
 
-Label each pair pass or fail by reading the run, before seeing any verdict; "skip" is fine. Each label calibrates a judge (standard §7). The pairs come from runs no finding above names.
+Label each pair pass or fail by reading the run, before seeing any verdict; "skip" is fine. Each label calibrates a judge (standard §7). The pairs are of {criteria}, drawn from pairs no finding above cites.
 
 1. {run path, as collect.json prints it} · {criterion ID}: {the criterion's question}
 2. …
@@ -50,8 +57,8 @@ Label each pair pass or fail by reading the run, before seeing any verdict; "ski
 
 ## Choices
 
-1. Answer the findings and the sample (for example "1A 2B 3C: <why>; sample 1 pass, 2 fail, 3 skip …"). Recommended: {which findings, and why}.
+1. Answer the findings, the owner checks and the sample (for example "1A 2B 3C: <why>; checks pass, pass, fail; sample 1 pass, 2 fail, 3 skip …"). Recommended: {the answer string for the findings, and why}.
 2. Make every finding with at least {n} runs a red case (A) and watch the rest (B).
 3. Stop here: the sheet and the report stay in the run folder, nothing is drafted.
 
-{Written under the sheet after the answer:} Answers (G3.1): {finding: answer as read}; sample: {n} labelled, {m} skipped ({label}, E-G3.1).
+{Written under the sheet after the answer:} Answers (G3.1): {finding: answer as read}; owner checks: {pass n, fail n, unanswered n}; sample: {n} labelled, {m} skipped ({label}, E-G3.1).

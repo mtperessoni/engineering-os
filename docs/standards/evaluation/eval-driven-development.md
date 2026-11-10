@@ -107,49 +107,49 @@ All of these run in `tools/eval/collect.mjs`. A run's sessions are the ones its 
 
 **Suites.** Capability, regression and held-out (§1). A suite is frozen only from cases that pass^3 on the current version; the others stay capability cases. The held-out cases are drawn at random from the frozen ones at that moment.
 
-**Every change runs** the new cases, plus the regression suite and the held-out set of the changed component and of its `eos-requires` dependents (the "affected evals" of [formats-and-runner §5](formats-and-runner.md#5-cost-control)). It runs them on two arms, the previous version and the new one, with the same model and harness and the arms' order randomised. Isolation follows [formats-and-runner §3](formats-and-runner.md#3-the-minimal-eos-eval-runner). Trials and pass^3 for gate cases follow [../evaluation.md](../evaluation.md).
+**Every change runs** the new cases, plus the regression suite and the held-out set of the changed component and of its `eos-requires` dependents (the "affected evals" of [formats-and-runner §5](formats-and-runner.md#5-cost-control)). It runs them on two arms, the previous version and the new one, same model and harness, order randomised, isolated as [formats-and-runner §3](formats-and-runner.md#3-the-minimal-eos-eval-runner) says.
 
 **Accept the change only when all of these hold:**
 1. Each new case passes in at least 2 of 3 trials on the new arm and in more trials than on the previous arm in the same round (pass^3 for a gate case).
-2. No regression or held-out case regresses. A case with fewer passes on the new arm runs k more trials on both arms, added to the first k, never replacing them. It is a regression when the new arm has at least 2 fewer passes over all trials, or when a gate case loses pass^3. One pass of difference is noise. A case marked `flaky` stays out of the gate ([formats-and-runner §2](formats-and-runner.md#2-result-records-append-only-jsonl)).
-3. The aggregate pass rate is not lower beyond the noise floor of [../evaluation.md](../evaluation.md).
-4. Tokens and wall time stay within the guards of [../evaluation.md](../evaluation.md).
+2. No regression or held-out case regresses. A case whose new arm passes less often gets a one-sided Fisher exact test at 2.5 %, split over its looks (k, 2k, 3k trials) and over the cases by Tarone's method, so stable cases do not dilute it. Below the level it is a regression; above it, k more trials on both arms, added, never replacing, up to 3k; at 3k it is noise. A gate case gets the same test. A `flaky` case stays out ([formats-and-runner §2](formats-and-runner.md#2-result-records-append-only-jsonl)). After an error, both arms keep the shorter arm's count of first valid trials.
+3. Once no case waits for more trials, the mean of the case rates is not lower beyond the larger of 3 points (the noise floor of [../evaluation.md](../evaluation.md)) and 1.96 binomial standard errors of the difference.
+4. Tokens per trial are not above +25 % beyond noise over all cases (1.96 standard errors); one case over it is only reported (k trials cannot estimate its spread). Wall time likewise, for playbooks only; slower time passes with an aggregate gain beyond its floor ([../evaluation.md](../evaluation.md) §5).
 
-**Report** each round as a per-case table plus the mean with its standard error, the number of cases and the number of trials. A single headline number hides which case moved.
+A capped trial is a fail with its cost; only blocking graders decide a trial ([formats-and-runner §3](formats-and-runner.md#3-the-minimal-eos-eval-runner), Built runner).
+
+**What the gate can see** (simulated: 10 cases at 0.95, k = 3, up to 9 trials): a no-op blocked about 2 %; every case 30 % lower caught 87 % (44 % from 0.8), one broken case 97 %, one case at 0.5 or all 10 % lower 19 % to 29 %. Those need more cases or trials, never a looser test.
+
+**Report** each round per case, with the mean and its standard error.
 
 **Never:**
-- run a round on the new version alone: every round runs both arms over the affected suites. Plan 004's last two iterations ran all ten cases on the new version only, with no previous arm, so no round showed what each change itself moved;
+- run a round on the new version alone: every round runs both arms over the affected suites, or no round shows what the change moved (plan 004);
 - loosen an assertion or edit an expected outcome to get green ([R-TEST-03](../../../rules/delivery.md)). A grader change is a change of its own: logged in the component's `evals/CHANGELOG.md` (planned with LC-16), and both arms re-graded with it;
 - read a held-out case or its transcript while tuning. A held-out failure is reported by case ID alone. To read it, move the case into the regression suite and draw a replacement from fresh cases.
 
-**Broken case or broken agent.** A case at 0 % over many trials usually has a broken task or grader: check both before changing the component. A failure should look fair when its transcript is read (held-out cases aside, above).
+**Broken case or broken agent.** A case at 0 % over many trials usually has a broken task or grader: check both before changing the component.
 
-**Saturation.** A suite at 100 % only guards against regressions. New capability cases come from the latest audit's categories, harder than the ones that saturated.
+**Saturation.** A suite at 100 % only guards against regressions; new, harder capability cases come from the latest audit's categories.
 
 ## 7. Calibrating an AI judge
 
 1. **Labels.** The owner labels pass or fail for the judge's one criterion on real outputs (trials and field runs, passes and failures both), **before seeing the judge's verdict**; a label made after seeing it is not a calibration label. Start with about 30, and keep labelling until the test set holds the minimum of step 3. Grow towards 100 per failure kind over the audits.
-2. **Split.** About 20 % become the judge's examples in its prompt, 40 % a development set for tuning the rubric, and 40 % a test set, run once at the end.
-3. **Measure** the true positive rate (failures the judge catches) and the true negative rate (good outputs it passes). Not accuracy: the sets are imbalanced. Starting targets: at least 0.85 and 0.90 on a test set of at least 10 failures and 10 passes. These are changed only through a C0 change to this standard. Until the test set reaches that size, the judge stays advisory whatever its score. A test score well below the development score means the rubric overfitted: revise it and draw a fresh test set from new labels, never from the old test labels.
+2. **Split.** About 20 % become the judge's examples in its prompt, 40 % a development set for tuning the rubric, and 40 % a test set, run once at the end. The split hashes the pair and never moves; a label records its rubric version, a version tests on its own labels only, and older test labels join the development set. Only `calibrate.mjs --final`, once per rubric version, reads the test set and can mark a judge blocking. Over-drawn strata carry weights.
+3. **Measure** the true positive rate (failures the judge catches) and the true negative rate (good outputs it passes). Not accuracy: the sets are imbalanced. Starting targets: at least 0.85 and 0.90 on a test set of at least 10 failures and 10 passes. These are changed only through a C0 change to this standard. Until the test set reaches that size, the judge stays advisory whatever its score. A test score well below the development score means the rubric overfitted: revise it, and test it on new labels.
 4. **Keep it calibrated.** `tools/eval/calibrate.mjs` computes steps 2 and 3 from every audit's labels and verdicts. Re-measure when the rubric, the judge's model or the component it judges changes. Each audit's owner sample (§3) is also an agreement check; a judge that drops below target goes back to advisory.
 
 ## 8. The periodic field audit
 
 The `run-audit` playbook audits the runs of a period. It implements the monthly read of [field-metrics §1 and §4](field-metrics-and-reviews.md#1-what-is-collected-from-where) and closes the loop of §2.
 
-**Records: only what an audit needs.** A run already leaves its facts, and an audit adds no log to it:
-- `state.yaml`;
-- `ledger.jsonl`, each line carrying its session;
-- the run-log digests of its sessions, with tokens, minutes, checks, commits and flags. The digests outlive the transcripts;
-- the transcript, while it exists.
+**Records: only what an audit needs.** A run already leaves its facts, and an audit adds no log to it: `state.yaml`, `ledger.jsonl` (each line carrying its session), the run-log digests of its sessions (tokens, minutes, checks, commits, flags; they outlive the transcripts), and the transcript while it exists.
 
 The audit writes five things into its own run folder, and nothing else: the code pass, the judges' verdicts, the owner's labels, the findings sheet with its report, and the case drafts.
 
 The audit's steps:
 
-1. **Collect (code):** the contract graders, KPIs and costs of every run in the period, and the first-failure matrix.
+1. **Collect (code):** the contract graders, KPIs and costs of every run whose span overlaps the period, and the first-failure matrix. A session two runs share is costed inside each run's window, or marked and kept out of the medians.
 2. **Judge (AI):** the AI judges of §4 over every run, or over a sample when the period holds more than about 20 runs. Runs with a failed contract check or an owner correction are always included.
-3. **Analyse (AI, the owner's check):** error analysis (§3) and the comparison with the previous audit's taxonomy and counts.
+3. **Analyse (AI, the owner's check):** the owner reads three runs before any code is shown (§3, Who codes); then error analysis (§3) and the comparison with the previous audit's taxonomy and counts. A gate's `unknown` goes to the owner (§4).
 4. **Findings sheet (the owner's gate):** each finding with its count, its evidence and a proposed case and change. The owner picks which findings enter the loop.
 5. **Hand-off:** each finding picked becomes a red case (§2, step 3) and a change proposal. Nothing in a playbook changes inside the audit.
 
@@ -162,8 +162,7 @@ It runs on the owner's request with a period, never on a schedule. A useful rhyt
 - One-sided sets: each behaviour needs cases where it must happen and near-misses where it must not.
 - Shared state between trials (a worktree, git history, a warm server): failures become correlated and scores inflated.
 - Exact step-sequence checks that fail valid paths.
-- An uncalibrated AI judge that decides a gate; a judge with no `unknown` answer.
-- Tuning on the cases you report: keep the held-out set.
+- An uncalibrated AI judge that decides a gate; a judge with no `unknown` answer; a gate never simulated on a change that does nothing.
 - Optimising the pass rate itself: a suite at 70 % that finds real failures is worth more than one at 100 % that finds none.
 
 ## 10. Sources

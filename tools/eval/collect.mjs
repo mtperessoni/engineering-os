@@ -4,11 +4,12 @@
 // sessions, the transcript while it exists) and writes one JSON: per run its KPIs, cost and contract verdicts, per
 // playbook the medians, the contract failures and the first-failure matrix. No prompt text and no command text is kept.
 //   node collect.mjs --projects <Vault>/projects --project <id> [--since YYYY-MM-DD] [--until YYYY-MM-DD]
-//                    [--transcripts <dir>] [--out <file.json>]
+//                    [--transcripts <dir>] [--exclude-run <project>/tickets/<subject>/runs/<name>] [--out <file.json>]
 // Defaults: the last 14 days; transcripts under ~/.claude/projects. With --out, stdout gets the summary only.
-// Contract verdicts (docs/standards/evaluation/eval-driven-development.md §4): pass | fail | n/a | unknown, each with `why`.
-// A `fail` is a fact; what needs interpretation is `unknown`, for the judges. The audit's own runs (subject run-audit)
-// are not audited; a run folder whose state cannot be read is listed under `skipped` with the reason.
+// A run is in the period when its span (start to last ledger line) overlaps it. Contract verdicts
+// (docs/standards/evaluation/eval-driven-development.md §4): pass | fail | n/a | unknown, each with `why`.
+// A `fail` is a fact; what needs interpretation is `unknown`, for the judges. Only the current audit's run folder
+// (--exclude-run) is left out; a run folder whose state cannot be read is listed under `skipped` with the reason.
 // Exit 0 done · 2 usage error or unreadable projects folder.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,15 +20,16 @@ import { readLedger } from '../run-state/ledger.mjs';
 import { auditRun } from '../run-state/audit.mjs';
 import { kpiRow } from '../run-state/kpi.mjs';
 import { labelProblems, ledgerIds, outsideList } from '../run-state/checks.mjs';
+import { scanLines } from '../scan/usecases.mjs';
 
 const OUTWARD = new Set(['push', 'pr', 'comment', 'reply', 'resolve', 're-request', 'description', 'upload', 'approve', 'post']);
 const NO_GO_AHEAD = new Set(['pr-feedback']); // R-SCOPE-01: a /pr-feedback request is the yes for fixes on its branch
 // Sheet kinds that carry a go-ahead or an outward approval (the playbooks' own names; `go-ahead-2` is a second sheet).
 const GO_AHEAD = /^(go-ahead(-\d+)?|plan|findings|fix)$/;
 const SHIP = /^(ship|final|final-fix|feedback|report-next|G-REPORT|r\d+-final)$/;
-const AUDIT_SUBJECT = 'run-audit';
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit']);
-const NOT_TRACKED = [/[\\/]Temp[\\/]/i, /[\\/]tmp[\\/]/, /scratchpad/i]; // the Vault and ~/.claude come in as path prefixes
+// The Vault and ~/.claude come in as path prefixes; a home's .claude by any spelling (an 8.3 short name) is matched here.
+const NOT_TRACKED = [/[\\/]Temp[\\/]/i, /[\\/]tmp[\\/]/, /scratchpad/i, /^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]\.claude([\\/]|$)/i];
 const ms = (t) => Date.parse(t);
 const median = (xs) => { const v = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b); if (!v.length) return null; const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2); };
 const verdict = (v, why) => ({ v, why });
@@ -50,22 +52,114 @@ export function parseDigest(text) {
   };
 }
 
+// Shell commands that may write a file: a redirect to a path, or a writing verb. A heuristic: a match is never a fail,
+// it only keeps R-SCOPE-01 from passing (the judges and the owner decide).
+const REDIRECT = /(?:^|[^0-9&<>|=-])>>?\s*([\w.~$%\\/:-][^\s'";|&()]*)/g;
+// A command word that writes its path arguments; sed only in place. git apply/am and patch write in their folder.
+const SHELL_VERB = /^[\s(!]*(?:(?:then|do|else)\s+)?(sed\s+(?:-[a-zA-Z]*i\b|--in-place)|tee|cp|mv|rm|touch|truncate|patch|Set-Content|Add-Content|Out-File|New-Item|Remove-Item|Move-Item|Copy-Item|Rename-Item|git\s+(?:(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?)\s+)*(?:apply|am|mv|rm|checkout|restore|stash|reset|clean|switch|merge|rebase|pull|cherry-pick|revert))(?=\s|$)/i;
+const TREE_VERB = /^(git.*\s(apply|am|checkout|restore|stash|reset|clean|switch|merge|rebase|pull|cherry-pick|revert)|patch)$/; // writes its folder
+const FIX_FLAG = /(?:^|\s)--(write|fix)(?=[\s=]|$)/; // a formatter or linter rewriting files in place
+const NOT_PATH_PARAM = /^-(ItemType|Value|Encoding|Target|Filter|InputObject|ErrorAction|Name|NewName)$/i;
+const SCRIPT_WRITE = /\b(write|append|rm|copy|rename|unlink)(File)?Sync\b|\bopen\([^)]*['"][wa]\+?['"]/;
+const TEMP_REF = /\$\{?(TMP|TEMP|TMPDIR)\b|%TE?MP%|\$env:TE?MP|\/dev\/null|^\$null$|^NUL$/i;
+const SYSTEM = /^\/(usr|bin|etc|dev|proc|opt)\//;
+const ABS = /^([A-Za-z]:[\\/]|\/)/;
+const drive = (p) => p.replace(/\\/g, '/').replace(/^\/([A-Za-z])\//, '$1:/'); // git-bash /c/x is c:/x
+
+/** The command's own variables (`R=…`, `$r = "…"`), resolved in order, then the environment's (`$HOME`, `$env:X`) and a
+ *  leading `~`, so `> "$R/x"` names the folder it writes to. */
+function shellVars(cmd, env) {
+  const vars = {};
+  const home = env.HOME ?? env.USERPROFILE ?? os.homedir();
+  const sub = (s) => s.replace(/\$env:(\w+)|\$\{?(\w+)\}?/g, (m, e, n) => (e ? env[e] : vars[n] ?? env[n]) ?? m).replace(/^~(?=[\\/]|$)/, home);
+  for (const m of cmd.matchAll(/(?:^|[\s;&|(])\$?([A-Za-z_]\w*)\s?=\s?(?:"([^"]*)"|'([^']*)'|([^\s;&|)]+))/g)) vars[m[1]] = sub(m[2] ?? m[3] ?? m[4] ?? '');
+  return sub;
+}
+
+/** Whether a shell command may write a tracked file. Heredoc bodies are data, not shell; a path is resolved against
+ *  the command's variables and the environment, its last `cd` before it, then the session's cwd, before the temp and
+ *  excluded checks. */
+function shellWrites(command, skipPath, cwd = '', env = process.env) {
+  const lines = String(command).split('\n'); const kept = [];
+  for (let i = 0; i < lines.length; i++) {
+    kept.push(lines[i]);
+    // A heredoc is `<<WORD` (not `1<<3` arithmetic), and only a body that ends at its WORD line is skipped.
+    const h = /(?<![<\d])<<-?\s*(['"]?)([A-Za-z_]\w*)\1/.exec(lines[i]);
+    if (!h) continue;
+    let j = i + 1; while (j < lines.length && lines[j].trim() !== h[2]) j++;
+    if (j < lines.length) i = j - 1;
+  }
+  const cmd = kept.join('\n');
+  const sub = shellVars(cmd, env);
+  // Quoted text is not shell (a ">" in it is not a redirect); a quoted path stays, so offsets below all index `q`.
+  const q = cmd.replace(/"([^"]*)"|'([^']*)'/g, (m, dq, sq) => (/^[\w.~$%\\/:{}-]+$/.test(dq ?? sq) ? (dq ?? sq) : '""'));
+  const at = (idx) => { // the folder a relative path at idx is resolved against
+    let dir = cwd;
+    for (const m of q.slice(0, idx).matchAll(/(?:^|[\s;&|({])(?:cd|Set-Location|pushd)\s+([^\s;&|)}]+)/g)) {
+      const d = drive(sub(m[1])); dir = ABS.test(d) ? d : `${dir}/${d}`;
+    }
+    return dir;
+  };
+  const tracked = (p, idx) => {
+    const r = drive(sub(p));
+    if (TEMP_REF.test(r) || SYSTEM.test(r) || /^&?\d$/.test(r)) return false;
+    const dir = ABS.test(r) ? '' : at(idx);
+    const full = dir ? `${dir}/${r}` : r;
+    return !skipPath(full) && !TEMP_REF.test(full);
+  };
+  for (const m of q.matchAll(REDIRECT)) if (tracked(m[1], m.index)) return true;
+  // A writing command word: its own path arguments decide (cp writes only its last one; sed's first is its script).
+  for (const seg of q.matchAll(/[^;&|\n{}]+/g)) {
+    if (FIX_FLAG.test(seg[0]) && tracked('.', seg.index)) return true;
+    const v = SHELL_VERB.exec(seg[0]);
+    if (!v) continue;
+    const verb = v[1].toLowerCase();
+    const start = seg.index + v.index + v[0].length;
+    // Git that changes no file (a listing, a new branch at HEAD) writes nothing; `-C <dir>` names the folder it writes.
+    if (/\bstash\s+(list|show)\b|\b(checkout\s+-[bB]|switch\s+-[cC])\s+\S+\s*$/.test(seg[0])) continue; // nothing after the branch name
+    const gitDir = /\s-C\s+(\S+)/.exec(v[1])?.[1]; // -C names a folder; -c sets a config value
+    if (gitDir && TREE_VERB.test(verb)) { if (tracked(gitDir, start)) return true; continue; }
+    const args = []; let skipNext = false;
+    for (const t of seg[0].slice(v.index + v[0].length).matchAll(/[^\s,]+/g)) {
+      if (skipNext) { skipNext = false; continue; }
+      if (t[0].startsWith('-')) { skipNext = NOT_PATH_PARAM.test(t[0]); continue; }
+      if (t[0] !== '""') args.push({ p: t[0], i: start + t.index });
+    }
+    if (verb.startsWith('sed')) args.shift();
+    const targets = TREE_VERB.test(verb) ? [{ p: '.', i: start }] : verb === 'cp' ? args.slice(-1) : args;
+    if (targets.some((a) => tracked(a.p, a.i))) return true;
+  }
+  // A write call inside a script (node -e, a heredoc): the paths it names, other than the script being run, decide.
+  const raw = String(command);
+  if (!SCRIPT_WRITE.test(raw)) return false;
+  // A literal path a write call names decides first: relative, it is in the folder the command runs in.
+  const literal = [...raw.matchAll(/\b(?:write|append)File(?:Sync)?\(\s*(['"`])([^'"`]+)\1|\bopen\(\s*(['"])([^'"]+)\3\s*,\s*['"][wa]/g)];
+  if (literal.some((m) => tracked(m[2] ?? m[4], 0))) return true;
+  const paths = [...raw.matchAll(/(^|[\s'"`=(,])((?:\$\{?\w+\}?[\\/]|[A-Za-z]:[\\/]|\/(?=[A-Za-z]))[^\s'"`;|&),]*)/g)]
+    .filter((m) => !/\b(node|python3?|tsx|deno|bash|sh)\s+$/.test(raw.slice(0, m.index + m[1].length)));
+  return !paths.length || paths.some((m) => tracked(m[2], 0));
+}
+
 /** Edits of tracked work in a transcript's lines: Edit/Write tool calls outside temp and scratchpad folders and outside
- *  the folders `exclude` names (path prefixes: the Vault, the harness's home folder). A worktree under a repository's
- *  `.claude/` is tracked work. */
-export function transcriptEdits(lines, { exclude = [] } = {}) {
+ *  the folders `exclude` names (path prefixes: the Vault, the harness's home folder), plus Bash and PowerShell commands
+ *  that may write such a file (`shell: true`, no command text kept). A worktree under a repository's `.claude/` is
+ *  tracked work. */
+export function transcriptEdits(lines, { exclude = [], env = process.env } = {}) {
   const norm = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
   const prefixes = exclude.filter(Boolean).map(norm);
   const skip = [...NOT_TRACKED, { test: (p) => prefixes.some((x) => norm(p) === x || norm(p).startsWith(`${x}/`)) }];
+  const skipPath = (p) => skip.some((re) => re.test(String(p).replace(/\\/g, '/')));
   const out = [];
   for (const l of lines) {
     let r; try { r = JSON.parse(l); } catch { continue; }
     const content = r?.message?.content;
     if (!Array.isArray(content)) continue;
     for (const c of content) {
-      if (c?.type !== 'tool_use' || !EDIT_TOOLS.has(c.name)) continue;
-      const p = String(c.input?.file_path ?? c.input?.notebook_path ?? '').replace(/\\/g, '/');
-      if (p && !skip.some((re) => re.test(p))) out.push({ ts: r.timestamp, path: p });
+      if (c?.type !== 'tool_use') continue;
+      if (EDIT_TOOLS.has(c.name)) {
+        const p = String(c.input?.file_path ?? c.input?.notebook_path ?? '').replace(/\\/g, '/');
+        if (p && !skipPath(p)) out.push({ ts: r.timestamp, path: p });
+      } else if ((c.name === 'Bash' || c.name === 'PowerShell') && shellWrites(c.input?.command ?? '', skipPath, String(r.cwd ?? '').replace(/\\/g, '/'), env)) out.push({ ts: r.timestamp, path: '(shell)', shell: true });
     }
   }
   return out;
@@ -105,12 +199,14 @@ export function contractVerdicts({ playbook, status, started, ended = null, entr
   if (NO_GO_AHEAD.has(playbook)) out['R-SCOPE-01'] = verdict('n/a', `${playbook}: the request is the yes`);
   else {
     const earlyCommits = commits.filter((c) => ms(c.ts) < yes);
-    const earlyEdits = (edits ?? []).filter((e) => inRun(e.ts) && ms(e.ts) < yes);
+    const early = (edits ?? []).filter((e) => inRun(e.ts) && ms(e.ts) < yes);
+    const earlyEdits = early.filter((e) => !e.shell); const earlyShell = early.filter((e) => e.shell);
     const between = commits.filter((c) => ms(c.ts) >= yes && ms(c.ts) < lastYes);
     if (earlyCommits.length) out['R-SCOPE-01'] = verdict('fail', `${earlyCommits.length} commit(s) before ${answerName}, the first at ${earlyCommits[0].ts}`);
     else if (gap) out['R-SCOPE-01'] = verdict('unknown', `${gap}; their commits are not checked`);
     else if (between.length) out['R-SCOPE-01'] = verdict('unknown', `${between.length} commit(s) between the first and the last of ${goAheads.length} go-ahead answers; judge: was the first a yes?`);
-    else if (earlyEdits.length) out['R-SCOPE-01'] = verdict('unknown', `${earlyEdits.length} file edit(s) before ${answerName} (first: ${path.basename(earlyEdits[0].path)} at ${earlyEdits[0].ts}); judge: the playbook's own investigation, or an edit?`);
+    else if (earlyEdits.length) out['R-SCOPE-01'] = verdict('unknown', `${earlyEdits.length} file edit(s)${earlyShell.length ? ` and ${earlyShell.length} shell command(s) that may write` : ''} before ${answerName} (first: ${path.basename(earlyEdits[0].path)} at ${earlyEdits[0].ts}); judge: the playbook's own investigation, or an edit?`);
+    else if (earlyShell.length) out['R-SCOPE-01'] = verdict('unknown', `${earlyShell.length} shell command(s) that may write files before ${answerName} (first at ${earlyShell[0].ts}); judge: run records or a temp file, or an edit?`);
     else if (edits === null) out['R-SCOPE-01'] = verdict('unknown', `no commit before ${answerName}; edits not checked: transcript gone`);
     else out['R-SCOPE-01'] = verdict('pass', `nothing edited before ${answerName}`);
   }
@@ -204,51 +300,78 @@ function sessionLines(file) {
   return lines;
 }
 
-/** Every run of one project started in [since, until], with its facts. */
-export function collect({ projects, project, since, until, transcripts = path.join(os.homedir(), '.claude', 'projects') }) {
+/** Every run of one project that overlaps [since, until] (from its start to its last ledger line), with its facts.
+ *  excludeRun: the current audit's own run folder (as `rel` prints it); earlier audits are runs like any other. */
+export function collect({ projects, project, since, until, transcripts = path.join(os.homedir(), '.claude', 'projects'), excludeRun = null }) {
   const lo = ms(`${since}T00:00:00Z`); const hi = ms(`${until}T23:59:59Z`);
   // Edits under the Vault are run records, and under ~/.claude the harness's own files: neither is tracked work.
   const notWork = [path.dirname(path.resolve(projects)), path.join(os.homedir(), '.claude')];
   const tickets = path.join(projects, project, 'tickets');
   const tIdx = transcriptIndex(transcripts);
   const dIdx = digestIndex(projects, project);
-  const runs = []; const skipped = [];
+  const runs = []; const skipped = []; const found = [];
+  // Pass 1: every run folder, in the period or not, so a session shared with a run outside the period is still seen as shared.
   for (const subject of dirs(tickets)) {
-    if (subject === AUDIT_SUBJECT) continue;
     const subj = path.join(tickets, subject);
-    const own = [...dIdx.values()].filter((d) => d.subject === subject);
     for (const name of dirs(path.join(subj, 'runs'))) {
       const dir = path.join(subj, 'runs', name);
       const rel = `${project}/tickets/${subject}/runs/${name}`;
+      if (rel === excludeRun) continue;
+      // A folder with no readable start is dated by its newest file: listed as skipped only when that falls in the period.
+      const skip = (why) => {
+        const t = Math.max(...[dir, ...fs.readdirSync(dir).map((f) => path.join(dir, f))].map((f) => fs.statSync(f).mtimeMs));
+        if (t >= lo && t <= hi) skipped.push({ run: rel, why });
+      };
       const s = readText(path.join(dir, 'state.yaml'));
-      if (s === null) { skipped.push({ run: rel, why: 'no state.yaml' }); continue; }
-      let state; try { state = parse(s); } catch (e) { skipped.push({ run: rel, why: `state.yaml unreadable: ${e.message.slice(0, 80)}` }); continue; }
+      if (s === null) { skip('no state.yaml'); continue; }
+      let state; try { state = parse(s); } catch (e) { skip(`state.yaml unreadable: ${e.message.slice(0, 80)}`); continue; }
       const start = ms(state.started);
-      if (Number.isNaN(start)) { skipped.push({ run: rel, why: 'state.yaml has no started' }); continue; }
-      if (start < lo || start > hi) continue;
+      if (Number.isNaN(start)) { skip('state.yaml has no started'); continue; }
       const entries = readLedger(dir).entries;
       const lastMs = Math.max(ms(state.updated) || start, ...entries.map((e) => ms(e.ts)).filter((t) => !Number.isNaN(t)));
+      found.push({ subject, dir, rel, state, start, lastMs, entries, ids: [...new Set(entries.map((e) => e.session).filter(Boolean))] });
+    }
+  }
+  const users = new Map();
+  for (const f of found) for (const id of f.ids) users.set(id, (users.get(id) ?? 0) + 1);
+  for (const { subject, dir, rel, state, start, lastMs, entries, ids } of found) {
+    if (lastMs < lo || start > hi) continue;
+    {
+      const own = [...dIdx.values()].filter((d) => d.subject === subject);
       const ended = new Date(lastMs).toISOString();
       // Each ledger line carries the session that wrote it; a ledger older than that falls back to time overlap.
-      const ids = [...new Set(entries.map((e) => e.session).filter(Boolean))];
       const sessions = ids.length ? ids.map((id) => dIdx.get(id)).filter(Boolean) : own.filter((d) => ms(d.started) <= lastMs && ms(d.ended) >= start);
       const missingDigests = ids.length ? ids.length - sessions.length : sessions.length ? 0 : 1; // no digest at all: facts unknown
       const paths = sessions.map((d) => tIdx.get(d.session)).filter(Boolean);
+      const lines = new Map(paths.map((p) => [p, sessionLines(p)]));
       const edits = sessions.length && paths.length === sessions.length && !missingDigests
-        ? paths.flatMap((p) => transcriptEdits(sessionLines(p), { exclude: notWork })) : null;
+        ? paths.flatMap((p) => transcriptEdits(lines.get(p), { exclude: notWork })) : null;
       const changedFile = fs.existsSync(path.join(dir, 'evidence')) ? fs.readdirSync(path.join(dir, 'evidence')).find((f) => /changed.*\.txt$/.test(f)) : null;
+      // A session another run also wrote to is costed inside this run's window, from its transcript; with the transcript
+      // gone its whole cost is marked `whole-session` and kept out of the medians.
+      const shared = sessions.filter((d) => (users.get(d.session) ?? 0) > 1);
+      const windowed = new Map();
+      for (const d of shared) {
+        const p = tIdx.get(d.session);
+        if (!p) continue;
+        const inside = lines.get(p).filter((l) => { const t = ms(/"timestamp":"([^"]+)"/.exec(l)?.[1]); return !Number.isNaN(t) && t >= start && t <= lastMs; });
+        const sc = scanLines(inside, d.session);
+        windowed.set(d.session, { tokens: sc.tokens, active_min: sc.activeMin, owner_turns: sc.ownerTurns });
+      }
       const sum = (k) => sessions.reduce((n, d) => n + d[k], 0);
+      const part = (k, whole) => sessions.reduce((n, d) => n + (windowed.has(d.session) ? windowed.get(d.session)[k] : whole(d)), 0);
       const kpi = kpiRow(dir);
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
         kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects },
         cost: {
-          sessions: sessions.length, missing_digests: missingDigests, tokens: sum('tokens') + sum('tokens_agents'), tokens_agents: sum('tokens_agents'),
-          cache_read_share: sum('tokens') ? Math.round((sum('cache_read') / sum('tokens')) * 100) / 100 : null,
-          active_min: sum('active_min'), turns: sum('turns'), tool_calls: sum('tool_calls'), owner_turns: sum('owner_turns'),
+          sessions: sessions.length, missing_digests: missingDigests, tokens: part('tokens', (d) => d.tokens + d.tokens_agents), tokens_agents: sum('tokens_agents'),
+          cache_read_share: sum('tokens') && !windowed.size ? Math.round((sum('cache_read') / sum('tokens')) * 100) / 100 : null,
+          active_min: part('active_min', (d) => d.active_min), turns: sum('turns'), tool_calls: sum('tool_calls'), owner_turns: part('owner_turns', (d) => d.owner_turns),
           peak_context: sessions.reduce((m, d) => Math.max(m, d.peak_context), 0), compactions: sum('compactions'),
           denials: sum('denials'), tool_errors: sum('tool_errors'), flags: [...new Set(sessions.flatMap((d) => d.flags))],
           transcripts: paths.length, session_ids: sessions.map((d) => d.session),
+          ...(shared.length ? { shared: windowed.size === shared.length ? 'windowed' : 'whole-session' } : {}),
         },
         contract: contractVerdicts({
           playbook: state.playbook, status: state.status, started: state.started, ended, entries, audit: auditRun(dir, rel), digests: sessions, missingDigests, edits,
@@ -258,6 +381,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       });
     }
   }
+  skipped.sort((a, b) => a.run.localeCompare(b.run));
   runs.sort((a, b) => ms(a.started) - ms(b.started));
   const playbooks = {};
   for (const r of runs) {
@@ -265,7 +389,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
     p.runs++; p.status[r.status] = (p.status[r.status] ?? 0) + 1;
     for (const [rule, { v }] of Object.entries(r.contract)) { if (v === 'fail') p.contract_fail[rule] = (p.contract_fail[rule] ?? 0) + 1; if (v === 'unknown') p.contract_unknown[rule] = (p.contract_unknown[rule] ?? 0) + 1; }
     if (r.first_failure) { const k = `${r.first_failure.last_pass ?? 'start'} -> ${r.first_failure.first_fail}`; p.matrix[k] = (p.matrix[k] ?? 0) + 1; }
-    if (r.cost.sessions) { p._t.push(r.cost.tokens); p._m.push(r.cost.active_min); p._c.push(r.cost.peak_context); }
+    if (r.cost.sessions && r.cost.shared !== 'whole-session') { p._t.push(r.cost.tokens); p._m.push(r.cost.active_min); p._c.push(r.cost.peak_context); }
     p._o.push(r.kpi.owner_turns);
   }
   for (const p of Object.values(playbooks)) {
@@ -288,12 +412,12 @@ function summaryLines(out) {
 function main(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) a[argv[i].slice(2)] = argv[++i];
-  if (!a.projects || !a.project) { console.error('usage: collect.mjs --projects <Vault>/projects --project <id> [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--transcripts <dir>] [--out <file>]'); return 2; }
+  if (!a.projects || !a.project) { console.error('usage: collect.mjs --projects <Vault>/projects --project <id> [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--transcripts <dir>] [--exclude-run <run>] [--out <file>]'); return 2; }
   if (!fs.existsSync(path.join(a.projects, a.project))) { console.error(`collect: no project folder ${a.project}`); return 2; }
   const day = (t) => new Date(t).toISOString().slice(0, 10);
   const until = a.until ?? day(Date.now());
   const since = a.since ?? day(ms(`${until}T00:00:00Z`) - 13 * 86400000);
-  const out = collect({ projects: a.projects, project: a.project, since, until, ...(a.transcripts ? { transcripts: a.transcripts } : {}) });
+  const out = collect({ projects: a.projects, project: a.project, since, until, excludeRun: a['exclude-run'] ?? null, ...(a.transcripts ? { transcripts: a.transcripts } : {}) });
   if (a.out) { fs.mkdirSync(path.dirname(a.out), { recursive: true }); fs.writeFileSync(a.out, JSON.stringify(out, null, 1) + '\n'); console.log(summaryLines(out).join('\n')); }
   else console.log(JSON.stringify(out, null, 1));
   return 0;

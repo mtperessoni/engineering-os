@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle } from './runner.mjs';
+import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel } from './runner.mjs';
 
 const HERE = import.meta.dirname;
 const RUNNER = path.join(HERE, 'runner.mjs');
@@ -27,6 +27,14 @@ w(path.join(core, 'playbooks', 'demo', 'SKILL.md'), '---\nname: demo\ndescriptio
 w(path.join(core, 'agents', 'helper.md'), '# helper\n');
 w(path.join(core, 'tools', 'install-skill.mjs'), fs.readFileSync(INSTALL, 'utf8'));
 w(path.join(core, 'unrelated', 'x.txt'), 'x');
+// A fake fixture preparer: logs its argv and the Vault it sees, makes or removes the folder.
+w(path.join(core, 'evals', 'fixtures', 'prepare.mjs'), `
+import fs from 'node:fs';
+const a = process.argv.slice(2);
+if (process.env.FAKE_PREP_LOG) fs.appendFileSync(process.env.FAKE_PREP_LOG, JSON.stringify({ argv: a, vault: process.env.EOS_VAULT ?? null }) + '\\n');
+if (a[0] === '--remove') fs.rmSync(a[1], { recursive: true, force: true });
+else fs.mkdirSync(a.find((x, i) => !x.startsWith('--') && a[i - 1] !== '--template'), { recursive: true });
+`);
 git(core, 'add', '-A'); git(core, 'commit', '-q', '-m', 'v1'); git(core, 'tag', 'v1');
 w(path.join(core, 'rules', 'core.md'), '# core v2\n');
 git(core, 'add', '-A'); git(core, 'commit', '-q', '-m', 'v2'); git(core, 'tag', 'v2');
@@ -39,13 +47,20 @@ const prompt = process.argv[process.argv.indexOf('-p') + 1];
 const cfg = process.env.CLAUDE_CONFIG_DIR;
 const skills = fs.existsSync(path.join(cfg, 'skills')) ? fs.readdirSync(path.join(cfg, 'skills')) : [];
 const out = (o) => console.log(JSON.stringify(o));
-if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ argv: process.argv.slice(2), cfg, core: process.env.EOS_CORE, cwd: process.cwd(), skills, claude: fs.existsSync(path.join(cfg, 'CLAUDE.md')) ? fs.readFileSync(path.join(cfg, 'CLAUDE.md'), 'utf8') : null, agents: fs.existsSync(path.join(cfg, 'agents')) ? fs.readdirSync(path.join(cfg, 'agents')) : [] }) + '\\n');
+if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ argv: process.argv.slice(2), cfg, core: process.env.EOS_CORE, vault: process.env.EOS_VAULT ?? null, cwd: process.cwd(), skills, claude: fs.existsSync(path.join(cfg, 'CLAUDE.md')) ? fs.readFileSync(path.join(cfg, 'CLAUDE.md'), 'utf8') : null, agents: fs.existsSync(path.join(cfg, 'agents')) ? fs.readdirSync(path.join(cfg, 'agents')) : [] }) + '\\n');
 if (prompt.startsWith('You are a grader')) {
   out({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, duration_ms: 5, usage: { input_tokens: 1, output_tokens: 1 }, result: 'thinking...\\n' + (process.env.FAKE_JUDGE ?? '{"pass": true, "evidence": "looks right"}') });
   process.exit(0);
 }
-if (process.env.FAKE_MODE === 'hang') setInterval(() => {}, 1000);
-else {
+if (process.env.FAKE_MODE === 'hang' || process.env.FAKE_MODE === 'contaminated-hang') {
+  // one message with its usage, then nothing: killed at the time cap with no result event
+  if (process.env.FAKE_MODE === 'contaminated-hang') out({ type: 'system', subtype: 'init', model: 'fake-model', skills: [...skills, 'foreign-skill'], claude_code_version: '9.9.9' });
+  out({ type: 'assistant', message: { id: 'm1', usage: { input_tokens: 7, output_tokens: 3 }, content: [{ type: 'text', text: 'working' }] } });
+  setInterval(() => {}, 1000);
+} else if (process.env.FAKE_MODE === 'maxturns') {
+  out({ type: 'system', subtype: 'init', model: 'fake-model', skills, claude_code_version: '9.9.9' });
+  out({ type: 'result', subtype: 'error_max_turns', is_error: true, num_turns: 150, duration_ms: 4321, usage: { input_tokens: 500, output_tokens: 500 } });
+} else {
   const listed = process.env.FAKE_MODE === 'contaminated' ? [...skills, 'foreign-skill'] : skills;
   out({ type: 'system', subtype: 'init', model: 'fake-model', skills: listed, claude_code_version: '9.9.9' });
   out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Skill', input: { skill: 'demo' } }] } });
@@ -67,6 +82,7 @@ function makeCase(name, { cwd = 'empty', graders = {} } = {}) {
 const passCode = '---\ntype: code\ncommand: node -e process.exit(0)\n---\nexits zero\n';
 const failCode = '---\ntype: code\ncommand: node -e process.exit(1)\n---\nexits one\n';
 const llm = '---\ntype: llm\n---\nThe sheet is right.\n';
+const llmBlocking = '---\ntype: llm\nblocking: true\n---\nThe sheet is right.\n';
 
 function run(args, env = {}) {
   return spawnSync(process.execPath, [RUNNER, ...args], { encoding: 'utf8', cwd: core, windowsHide: true, env: { ...process.env, CLAUDE_CODE_OAUTH_TOKEN: 'tok', ...env }, timeout: 55000 });
@@ -98,10 +114,28 @@ test('parseTranscript: no result event or garbage is an error', T, () => {
   assert.match(parseTranscript('').error, /result|parse/i);
 });
 
-test('parseGrader reads type and command from the frontmatter', T, () => {
-  assert.deepEqual(parseGrader(passCode, '01-a.md'), { id: '01-a', type: 'code', command: 'node -e process.exit(0)', text: 'exits zero' });
+test('parseTranscript: the turn cap is a cap, not an error; a cut transcript keeps the usage of its messages', T, () => {
+  const capped = parseTranscript(JSON.stringify({ type: 'result', subtype: 'error_max_turns', is_error: true, usage: { input_tokens: 5, output_tokens: 5 } }));
+  assert.equal(capped.capped, 'turns');
+  assert.equal(capped.error, undefined);
+  assert.equal(capped.tokens.total, 10);
+  const cut = [
+    { type: 'assistant', message: { id: 'm1', usage: { input_tokens: 4, output_tokens: 1 }, content: [{ type: 'text', text: 'a' }] } },
+    { type: 'assistant', message: { id: 'm1', usage: { input_tokens: 4, output_tokens: 1 }, content: [{ type: 'tool_use', id: 't', name: 'Bash', input: {} }] } },
+    { type: 'assistant', message: { id: 'm2', usage: { input_tokens: 2, output_tokens: 3, cache_read_input_tokens: 10 }, content: [] } },
+  ].map((o) => JSON.stringify(o)).join('\n');
+  const p = parseTranscript(cut);
+  assert.match(p.error, /result/);
+  assert.deepEqual(p.tokens, { input: 6, output: 4, cache_read: 10, total: 20 }, 'each message id counted once');
+});
+
+test('parseGrader reads type, command and blocking from the frontmatter; an llm grader is advisory by default', T, () => {
+  assert.deepEqual(parseGrader(passCode, '01-a.md'), { id: '01-a', type: 'code', command: 'node -e process.exit(0)', text: 'exits zero', blocking: true });
   assert.equal(parseGrader(llm, '02-b.md').type, 'llm');
+  assert.equal(parseGrader(llm, '02-b.md').blocking, false);
+  assert.equal(parseGrader(llmBlocking, '02-b.md').blocking, true);
   assert.throws(() => parseGrader('---\ntype: code\n---\nno command\n', '03.md'), /command/);
+  assert.throws(() => parseGrader('---\ntype: llm\nblocking: maybe\n---\nx\n', '04.md'), /blocking/);
 });
 
 test('parseJudgeVerdict: last JSON object; null or junk is unknown', T, () => {
@@ -156,8 +190,10 @@ test('a full run: arms isolated, results recorded, trial dir removed', T, () => 
     assert.deepEqual(x.activated, ['demo']);
     assert.equal(x.model, 'fake-model');
     assert.equal(fs.existsSync(x.transcript), true);
-    assert.match(x.transcript.replace(/\\/g, '/'), /full\/run-[0-9a-z-]+\/(prev|new)-t[12]\/transcript\.jsonl$/);
+    assert.match(x.transcript.replace(/\\/g, '/'), /full\/run-[0-9a-z-]+\/[0-9a-z]{8}\/transcript\.jsonl$/, 'a neutral trial id: no arm name in the path');
+    assert.match(x.trial_id, /^[0-9a-z]{8}$/);
     assert.equal(x.graders.length, 2);
+    assert.deepEqual(x.graders.map((g) => g.blocking), [true, false]);
   }
   assert.deepEqual(recs.map((x) => x.arm).sort(), ['new', 'new', 'prev', 'prev']);
   const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -172,15 +208,47 @@ test('a full run: arms isolated, results recorded, trial dir removed', T, () => 
     assert.match(a.claude, /@.*rules\/bootstrap\.md/);
     assert.match(a.claude, /@.*rules\/delivery\.md/);
     assert.equal(fs.existsSync(a.cwd), false, 'the trial dir is removed after grading');
-    assert.match(a.core.replace(/\\/g, '/'), /_arms\/run-[0-9a-z-]+\/(prev|new)\/core$/, 'per run: two runs at once never share an arm');
+    const p = a.core.replace(/\\/g, '/');
+    assert.match(p, /_arms\/run-[0-9a-z-]+\/[0-9a-z]{6}\/core$/, 'per run: two runs at once never share an arm');
+    assert.doesNotMatch(p, /\/(prev|new)\//, 'the arm folder does not name the arm');
+    assert.ok(a.vault && fs.existsSync(path.join(a.vault, 'projects')) === false, 'a scratch Vault per trial, removed with it');
+    assert.doesNotMatch(a.vault.replace(/\\/g, '/'), /prev|new/);
   }
   assert.equal(new Set(agent.map((a) => a.claude)).size, 2, 'one config per arm');
-  const newCore = agent.find((a) => /_arms\/run-[^/]+\/new\//.test(a.core.replace(/\\/g, '/'))).core;
-  assert.match(fs.readFileSync(path.join(newCore, 'rules', 'core.md'), 'utf8'), /v2/);
+  assert.equal(new Set(agent.map((a) => a.vault)).size, 4, 'one scratch Vault per trial');
+  const newCore = agent.map((a) => a.core).find((c) => /v2/.test(fs.readFileSync(path.join(c, 'rules', 'core.md'), 'utf8')));
+  assert.ok(newCore, 'the new arm has the v2 rules');
   assert.equal(fs.existsSync(path.join(newCore, 'unrelated')), false);
   const judges = calls.filter(isJudge);
   assert.equal(judges.length, 4);
-  for (const j of judges) assert.deepEqual(j.skills, [], 'the judge has no skills');
+  for (const j of judges) {
+    assert.deepEqual(j.skills, [], 'the judge has no skills');
+    assert.doesNotMatch(j.argv[j.argv.indexOf('-p') + 1], /\/(prev|new)[-/]/, 'the judge prompt does not name the arm');
+  }
+});
+
+test('a fixture case: the template is passed, and the trial gets a scratch Vault with only the fixture project', T, () => {
+  const vault = path.join(tmp, 'real-vault');
+  w(path.join(vault, 'local', 'fixtures', 'shelf-app', 'package.json'), '{}');
+  w(path.join(vault, 'projects', 'fixture', 'project.yaml'), 'id: fixture\n');
+  w(path.join(vault, 'projects', 'client', 'project.yaml'), 'id: client\n');
+  const before = fs.readdirSync(vault, { recursive: true }).sort();
+  const c = makeCase('fx', { cwd: 'fixture:prepare', graders: { '01.md': failCode } });
+  const out = path.join(tmp, 'o-fx'); const log = path.join(tmp, 'fx.log'); const prep = path.join(tmp, 'fx-prep.log');
+  const r = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out, '--harness', `node ${fake}`, '--vault', vault], { FAKE_LOG: log, FAKE_PREP_LOG: prep, EOS_VAULT: '' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const made = fs.readFileSync(prep, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => x.argv[0] !== '--remove');
+  assert.equal(made.length, 2);
+  for (const m of made) assert.equal(m.argv[m.argv.indexOf('--template') + 1].replace(/\\/g, '/'), path.join(vault, 'local', 'fixtures', 'shelf-app').replace(/\\/g, '/'));
+  for (const a of fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => !x.argv[x.argv.indexOf('-p') + 1].startsWith('You are a grader'))) {
+    assert.notEqual(path.resolve(a.vault), path.resolve(vault), 'never the real Vault');
+    assert.equal(fs.readFileSync(path.join(a.vault, 'projects', 'fixture', 'project.yaml'), 'utf8'), 'id: fixture\n', 'kept: the failing trial keeps its Vault');
+    assert.equal(fs.existsSync(path.join(a.vault, 'projects', 'client')), false, 'no other project is copied');
+  }
+  assert.deepEqual(fs.readdirSync(vault, { recursive: true }).sort(), before, 'the real Vault is unchanged');
+  const none = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', path.join(tmp, 'o-fx2'), '--harness', `node ${fake}`, '--vault', path.join(tmp, 'no-such-vault')]);
+  assert.equal(none.status, 64);
+  assert.match(none.stderr, /template/);
 });
 
 test('a second run into the same --out keeps the first run transcripts and adds its trials', T, () => {
@@ -214,11 +282,36 @@ test('a failing code grader fails the trial', T, () => {
   for (const x of records(out)) { assert.equal(x.pass, false); assert.equal(x.score, 0.5); }
 });
 
-test('a judge answering null makes the trial unknown (pass null)', T, () => {
-  const c = makeCase('unknown', { graders: { '01.md': passCode, '02.md': llm } });
+test('a blocking judge answering null makes the trial unknown (pass null)', T, () => {
+  const c = makeCase('unknown', { graders: { '01.md': passCode, '02.md': llmBlocking } });
   const out = path.join(tmp, 'o4');
   run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out, '--harness', `node ${fake}`], { FAKE_JUDGE: '{"pass": null, "evidence": "cannot tell"}' });
   for (const x of records(out)) assert.equal(x.pass, null);
+});
+
+test('an advisory judge is recorded but never decides the trial; with no blocking grader the trial is not gated', T, () => {
+  const c = makeCase('advisory', { graders: { '01.md': passCode, '02.md': llm } });
+  const out = path.join(tmp, 'o4b');
+  run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out, '--harness', `node ${fake}`], { FAKE_JUDGE: '{"pass": false, "evidence": "wrong"}' });
+  for (const x of records(out)) {
+    assert.equal(x.pass, true, 'the advisory fail does not fail the trial');
+    assert.equal(x.advisory_pass, false);
+    assert.equal(x.graders.find((g) => g.type === 'llm').pass, false);
+  }
+  const only = makeCase('advisory-only', { graders: { '01.md': llm } });
+  const out2 = path.join(tmp, 'o4c');
+  run(['run', '--cases', only, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out2, '--harness', `node ${fake}`]);
+  for (const x of records(out2)) {
+    assert.equal(x.pass, null); assert.equal(x.gated, false); assert.equal(x.advisory_pass, true);
+    assert.doesNotMatch(x.notes, /trial dir kept/, 'a trial its judge passed is removed with its Vault');
+  }
+});
+
+test('a contaminated trial stays an error even when it also reaches the time cap', T, () => {
+  const c = makeCase('dirty-slow', { graders: { '01.md': passCode } });
+  const out = path.join(tmp, 'o5b');
+  run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out, '--harness', `node ${fake}`, '--max-min', '0.02'], { FAKE_MODE: 'contaminated-hang' });
+  for (const x of records(out)) { assert.equal(x.pass, null); assert.match(x.error, /contaminated/); assert.equal(x.capped, undefined); }
 });
 
 test('a contaminated transcript is an error, not a fail', T, () => {
@@ -228,16 +321,28 @@ test('a contaminated transcript is an error, not a fail', T, () => {
   for (const x of records(out)) { assert.equal(x.pass, null); assert.match(x.error, /contaminated.*foreign-skill/); }
 });
 
-test('the time cap kills the harness: error with pass null', T, () => {
+test('the time cap kills the harness: a fail with its cost, not an error', T, () => {
   const c = makeCase('slow', { graders: { '01.md': passCode } });
   const out = path.join(tmp, 'o6');
   const r = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out, '--harness', `node ${fake}`, '--max-min', '0.02'], { FAKE_MODE: 'hang' });
   assert.equal(r.status, 0, r.stderr);
-  for (const x of records(out)) { assert.equal(x.pass, null); assert.match(x.error, /time cap/); }
+  for (const x of records(out)) {
+    assert.equal(x.pass, false); assert.equal(x.capped, 'time'); assert.equal(x.error, undefined);
+    assert.equal(x.tokens.total, 10, 'the usage of the messages before the kill');
+    assert.ok(x.time_ms >= 1000);
+  }
+});
+
+test('the turn cap is a fail with its cost, not an error', T, () => {
+  const c = makeCase('loops', { graders: { '01.md': passCode } });
+  const out = path.join(tmp, 'o6b');
+  const r = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out, '--harness', `node ${fake}`], { FAKE_MODE: 'maxturns' });
+  assert.equal(r.status, 0, r.stderr);
+  for (const x of records(out)) { assert.equal(x.pass, false); assert.equal(x.capped, 'turns'); assert.equal(x.tokens.total, 1000); assert.equal(x.time_ms, 4321); }
 });
 
 // ---- report ----
-const rec = (arm, c, trial, pass, tokens = 100, ms = 1000) => ({ arm, case: c, trial, pass, tokens: { total: tokens }, time_ms: ms });
+const rec = (arm, c, trial, pass, tokens = 100, ms = 1000) => ({ arm, case: c, trial, pass, tokens: { total: tokens }, time_ms: ms, component: 'playbook:demo' });
 const many = (arm, c, passes, tokens, ms) => passes.map((p, i) => rec(arm, c, i + 1, p, tokens, ms));
 const A = { prev: 'prev', new: 'new' };
 // stable cases that dilute the aggregate, so a test can isolate one rule
@@ -253,24 +358,85 @@ test('report: accept when equal', T, () => {
   assert.ok(r.arms.prev.se >= 0);
 });
 
-test('report: fewer passes after k trials asks for k more; over all trials one pass is noise, two a regression', T, () => {
-  const base = [...many('prev', 'a', [true, true, true]), ...pad(40)];
-  const first = report([...base, ...many('new', 'a', [true, false, false])], A);
-  assert.equal(first.verdict, 'inconclusive', 'never a regression on the first k trials');
-  assert.deepEqual(first.more, ['a']);
-  const six = [...pad(40), ...many('prev', 'a', [true, true, true, true, true, true])];
-  assert.equal(report([...six, ...many('new', 'a', [true, true, true, true, true, false])], A).verdict, 'accept');
-  const r = report([...six, ...many('new', 'a', [true, true, true, true, false, false])], A);
-  assert.equal(r.verdict, 'regression');
-  assert.deepEqual(r.regressed, ['a']);
+const bools = (n, passes) => Array.from({ length: n }, (_, i) => i < passes);
+
+test('fisherLess and taroneLevel: exact numbers', T, () => {
+  assert.ok(Math.abs(fisherLess(3, 3, 0, 3).p - 0.05) < 1e-9, '3/3 against 0/3: 1 in 20');
+  assert.ok(Math.abs(fisherLess(9, 9, 2, 9).p - 55 / 48620) < 1e-9);
+  assert.equal(fisherLess(6, 6, 6, 6).p, 1);
+  assert.equal(fisherLess(6, 6, 6, 6).min, 1, 'all passing on both arms can never be significant');
+  assert.ok(Math.abs(fisherLess(6, 6, 4, 6).p - 210 / 924) < 1e-9);
+  assert.equal(taroneLevel([1, 1, 1, 0.001]), 0.025, 'cases that cannot reach the level do not dilute it');
+  assert.equal(taroneLevel([0.001, 0.001, 0.001]), 0.025 / 3);
+  assert.equal(taroneLevel([]), 0.025);
 });
 
-test('report: a gate case loses pass^3', T, () => {
-  const six = (arm, c, last) => many(arm, c, [true, true, true, true, true, last]);
-  const rows = [...six('prev', 'g', true), ...six('new', 'g', false), ...six('prev', 'h', true), ...six('new', 'h', true), ...pad(40)];
-  const r = report(rows, { ...A, gate: ['g'] });
-  assert.equal(r.verdict, 'regression');
-  assert.deepEqual(r.regressed, ['g']);
+test('report: a case regresses only when the exact test, corrected for the cases it could flag, says so', T, () => {
+  const first = report([...many('prev', 'a', [true, true, true]), ...many('new', 'a', [true, false, false]), ...pad(40)], A);
+  assert.equal(first.verdict, 'inconclusive', 'never a regression on the first k trials');
+  assert.deepEqual(first.more, ['a']);
+  const at = (pn, np, nn) => report([...pad(40), ...many('prev', 'a', bools(pn, pn)), ...many('new', 'a', bools(nn, np))], A);
+  assert.deepEqual(at(6, 4, 6).more, ['a'], '6/6 against 4/6 is not settled: k more');
+  assert.equal(at(6, 4, 6).verdict, 'inconclusive');
+  assert.equal(at(9, 8, 9).verdict, 'accept', 'one lost pass of nine is noise, and nine trials is the most asked');
+  assert.equal(at(9, 6, 9).verdict, 'accept');
+  const broken = at(9, 2, 9);
+  assert.equal(broken.verdict, 'regression');
+  assert.deepEqual(broken.regressed, ['a']);
+  assert.equal(at(6, 1, 6).verdict, 'regression', 'a case that broke shows by six trials');
+});
+
+test('report: a gate case is held to the same test; only a new gate case needs pass^k', T, () => {
+  const rows = [...many('prev', 'g', bools(9, 9)), ...many('new', 'g', bools(9, 8)), ...pad(10)];
+  assert.equal(report(rows, { ...A, gate: ['g'] }).verdict, 'accept', 'one lost pass of a gate case is noise too');
+});
+
+test('report: cases with advisory graders only are listed, never compared', T, () => {
+  const adv = (arm, c, passes) => passes.map((p, i) => ({ arm, case: c, trial: i + 1, pass: null, gated: false, advisory_pass: p, tokens: { total: 1 }, time_ms: 1 }));
+  const r = report([...adv('prev', 'x', [true, true, true]), ...adv('new', 'x', [false, false, false])], A);
+  assert.equal(r.verdict, 'inconclusive');
+  assert.deepEqual(r.advisory, [{ case: 'x', prev: { passes: 3, trials: 3 }, new: { passes: 0, trials: 3 } }]);
+  assert.deepEqual(r.regressed, []);
+  assert.deepEqual(r.uneven, []);
+});
+
+// A seeded generator, so the simulation is the same on every run.
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function gauss(r) { return Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); }
+/** The operator's protocol: k trials per arm, then k more on both arms for each case in `more`, until settled. Returns the final verdict. */
+function simulate({ cases, pPrev, pNew, cv = 0, cvOf = () => cv, costNew = 1, seed, gate = false }) {
+  const r = rng(seed); const rows = []; let run = 0;
+  const add = (names) => { run++; for (const c of names) for (const [arm, p, cost] of [['prev', pPrev(c), 1], ['new', pNew(c), costNew]]) for (let t = 1; t <= 3; t++) rows.push({ run: `r${run}`, arm, case: c, trial: t, pass: r() < p, component: 'playbook:demo', tokens: { total: Math.max(1, 1000 * cost * (1 + cvOf(c) * gauss(r))) }, time_ms: Math.max(1, 1000 * cost * (1 + cvOf(c) * gauss(r))) }); };
+  const names = Array.from({ length: cases }, (_, i) => `c${i}`);
+  add(names);
+  for (;;) { const rep = report(rows, { ...A, gate: gate ? names : [] }); if (rep.verdict === 'regression' || !rep.more.length) return rep; add(rep.more); }
+}
+const rate = (n, f) => Array.from({ length: n }, (_, i) => f(i)).filter(Boolean).length / n;
+
+test('report: a change that does nothing is blocked less than 10 % of the time (simulation)', { timeout: 120000 }, () => {
+  const N = 300;
+  const blocked = (o) => rate(N, (i) => simulate({ ...o, seed: 1000 + i }).verdict === 'regression');
+  for (const o of [
+    { cases: 10, pPrev: () => 0.95, pNew: () => 0.95 },
+    { cases: 10, pPrev: () => 0.8, pNew: () => 0.8 },
+    { cases: 10, pPrev: () => 0.9, pNew: () => 0.9, gate: true },
+    { cases: 10, pPrev: () => 0.5, pNew: () => 0.5 },
+    { cases: 1, pPrev: () => 1, pNew: () => 1, cv: 0.3 },
+    { cases: 10, pPrev: () => 0.95, pNew: () => 0.95, cv: 0.3 },
+    // one case far noisier than the rest (a case that sometimes loops)
+    { cases: 10, pPrev: () => 1, pNew: () => 1, cvOf: (c) => (c === 'c0' ? 1 : 0.1) },
+  ]) {
+    const b = blocked(o);
+    assert.ok(b < 0.1, `no-op blocked ${b} with ${JSON.stringify({ ...o, pPrev: o.pPrev(0) })}`);
+  }
+});
+
+test('report: a real drop is still caught (simulation)', { timeout: 120000 }, () => {
+  const N = 200;
+  const caught = (o) => rate(N, (i) => simulate({ ...o, seed: 5000 + i }).verdict === 'regression');
+  assert.ok(caught({ cases: 10, pPrev: () => 0.95, pNew: () => 0.665 }) > 0.8, 'every case 30 % lower: the aggregate');
+  assert.ok(caught({ cases: 10, pPrev: () => 0.95, pNew: (c) => (c === 'c0' ? 0.1 : 0.95) }) > 0.8, 'one case broken: the case test');
+  assert.ok(caught({ cases: 10, pPrev: () => 0.95, pNew: () => 0.95, costNew: 1.6 }) > 0.8, 'tokens 60 % up');
 });
 
 test('report: flaky cases are left out', T, () => {
@@ -282,10 +448,10 @@ test('report: flaky cases are left out', T, () => {
 
 test('report: aggregate drop beyond the noise floor and cost over 25% regress', T, () => {
   const mk = (n, tokens, ms) => [
-    ...Array.from({ length: 10 }, (_, i) => many('prev', `c${i}`, [true, true, true, true, true, true], 100, 1000)).flat(),
-    ...Array.from({ length: 10 }, (_, i) => many('new', `c${i}`, [true, true, true, true, true, i < n], tokens, ms)).flat(),
+    ...Array.from({ length: 10 }, (_, i) => many('prev', `c${i}`, bools(9, 9), 100, 1000)).flat(),
+    ...Array.from({ length: 10 }, (_, i) => many('new', `c${i}`, bools(9, i < n ? 9 : 8), tokens, ms)).flat(),
   ];
-  // nine cases lose one pass of six: 15 points; each case alone is noise
+  // nine cases lose one pass of nine: 10 points; each case alone is noise
   const r = report(mk(1, 100, 1000), A);
   assert.equal(r.verdict, 'regression');
   assert.deepEqual(r.regressed, ['aggregate']);
@@ -294,9 +460,26 @@ test('report: aggregate drop beyond the noise floor and cost over 25% regress', 
   assert.ok(t.regressed.includes('tokens'));
   assert.ok(report(mk(10, 100, 1300), A).regressed.includes('time'));
   assert.equal(report(mk(10, 120, 1200), A).verdict, 'accept');
+  // slower, but beyond-noise better: time is accepted (evaluation.md §5); tokens are not
+  const gain = [
+    ...Array.from({ length: 10 }, (_, i) => many('prev', `c${i}`, [true, false, false], 100, 1000)).flat(),
+    ...Array.from({ length: 10 }, (_, i) => many('new', `c${i}`, [true, true, true], 100, 1400)).flat(),
+  ];
+  const g = report(gain, A);
+  assert.equal(g.verdict, 'accept');
+  assert.match(g.notes.join(' '), /time .*quality gain/);
 });
 
-test('report: too few or unequal valid trials is inconclusive; errors count in neither passes nor cost', T, () => {
+test('report: a capped trial is a fail with its cost, so an arm that loops is a regression', T, () => {
+  const loop = (c) => many('new', c, [false, false, false], 100000, 5400000).map((r) => ({ ...r, capped: 'turns' }));
+  const rows = Array.from({ length: 3 }, (_, i) => [...many('prev', `c${i}`, [true, true, true], 100, 1000), ...loop(`c${i}`)]).flat();
+  const r = report(rows, A);
+  assert.equal(r.verdict, 'regression');
+  assert.ok(r.regressed.includes('tokens') && r.regressed.includes('time'), 'its cost shows at once');
+  assert.deepEqual(r.more, ['c0', 'c1', 'c2'], 'and its passes are tested as they come');
+});
+
+test('report: too few or unequal valid trials is inconclusive; infrastructure errors count in neither passes nor cost', T, () => {
   assert.equal(report([...many('prev', 'a', [true, true]), ...many('new', 'a', [true, true])], A).verdict, 'inconclusive');
   assert.equal(report([...many('prev', 'a', [true, true, true]), ...many('new', 'a', [true, true, null])], A).verdict, 'inconclusive');
   // prev 3 of 3, new 1 of 1 valid with two errors: not a regression, the arms are not comparable
@@ -307,6 +490,34 @@ test('report: too few or unequal valid trials is inconclusive; errors count in n
   const c = report(cost, A);
   assert.equal(c.verdict, 'accept');
   assert.deepEqual(c.regressed, []);
+});
+
+test('report: unequal valid trials are trimmed to the shorter arm; under k they ask for k more', T, () => {
+  // 6 vs 5 valid after k more: compared at 5 vs 5, in record order, never by outcome
+  const r = report([...many('prev', 'a', [true, true, true, true, true, false]), ...many('new', 'a', [true, true, null, true, true, true]), ...pad(4)], A);
+  assert.deepEqual(r.uneven, []);
+  assert.deepEqual(r.table.find((t) => t.case === 'a').prev, { passes: 5, trials: 5 });
+  assert.equal(r.verdict, 'accept');
+  // 3 vs 2 valid: k more on both arms, then 6 vs 5 settles
+  const short = [...many('prev', 'b', [true, true, true]), ...many('new', 'b', [true, null, true]), ...pad(4)];
+  assert.deepEqual(report(short, A).more, ['b']);
+  // at maxTrials with fewer than k valid on an arm, it stays uneven: the arm cannot be measured
+  const broken = [...many('prev', 'c', bools(9, 9)), ...many('new', 'c', [true, true, null, null, null, null, null, null, null]), ...pad(4)];
+  const b = report(broken, A);
+  assert.deepEqual(b.uneven, ['c']); assert.deepEqual(b.more, []); assert.equal(b.verdict, 'inconclusive');
+  // 9 tried on each arm, 4 kept after trimming, a drop above the level: noise, no fourth look
+  const capped = [...many('prev', 'd', bools(9, 9)), ...many('new', 'd', [true, false, true, true, null, null, null, null, null]), ...pad(4)];
+  assert.deepEqual(report(capped, A).more, []);
+});
+
+test('report: one case whose cost doubles is noted, never gated (k trials cannot estimate its spread); wall time only for playbooks', T, () => {
+  const tok = [...Array.from({ length: 10 }, (_, i) => [...many('prev', `c${i}`, [true, true, true], 100, 1000), ...many('new', `c${i}`, [true, true, true], i === 0 ? 200 : 100, 1000)]).flat()];
+  const t = report(tok, A);
+  assert.deepEqual(t.regressed, []);
+  assert.match(t.notes.join(' '), /c0: tokens x2\.00 per trial/);
+  const slow = (component) => Array.from({ length: 3 }, (_, i) => [...many('prev', `c${i}`, [true, true, true], 100, 1000), ...many('new', `c${i}`, [true, true, true], 100, 2000)]).flat().map((r) => ({ ...r, component }));
+  assert.deepEqual(report(slow('playbook:demo'), A).regressed, ['time']);
+  assert.deepEqual(report(slow('case:demo'), A).regressed, [], 'a skill or agent case is not time-guarded (evaluation.md §5)');
 });
 
 test('report: a new case passes 2 of 3 on the new arm and more than on the previous one (rule 1)', T, () => {
@@ -323,8 +534,10 @@ test('report: k more trials from a second run add up; a new case listed but neve
   const first = runOf('run-1', [...many('prev', 'a', [true, true, true]), ...many('new', 'a', [true, false, true]), ...pad(40)]);
   assert.deepEqual(report(first, A).more, ['a']);
   const second = runOf('run-2', [...many('prev', 'a', [true, true, true]), ...many('new', 'a', [false, true, false])]);
-  const r = report([...first, ...second], A);
-  assert.equal(r.verdict, 'regression', 'prev 6 of 6, new 3 of 6');
+  assert.deepEqual(report([...first, ...second], A).more, ['a'], 'prev 6 of 6, new 3 of 6: not settled yet');
+  const third = runOf('run-3', [...many('prev', 'a', [true, true, true]), ...many('new', 'a', [false, false, false])]);
+  const r = report([...first, ...second, ...third], A);
+  assert.equal(r.verdict, 'regression', 'prev 9 of 9, new 3 of 9');
   assert.deepEqual(r.regressed, ['a']);
   assert.throws(() => report([...first, ...first], A), /twice/, 'the same run appended twice');
   const missing = report([...many('prev', 'b', [true, true, true]), ...many('new', 'b', [true, true, true])], { ...A, newCases: ['typo'] });
@@ -332,11 +545,11 @@ test('report: k more trials from a second run add up; a new case listed but neve
   assert.deepEqual(missing.rejected, ['typo']);
   // A new case is red on the previous arm by design: it stays out of the aggregate, so it hides no regression elsewhere.
   const agg = [
-    ...Array.from({ length: 10 }, (_, i) => many('prev', `c${i}`, [true, true, true, true, true, true])).flat(),
-    ...Array.from({ length: 10 }, (_, i) => many('new', `c${i}`, [true, true, true, true, true, i > 2])).flat(),
-    ...many('prev', 'n', [false, false, false, false, false, false]), ...many('new', 'n', [true, true, true, true, true, true]),
+    ...Array.from({ length: 10 }, (_, i) => many('prev', `c${i}`, bools(9, 9))).flat(),
+    ...Array.from({ length: 10 }, (_, i) => many('new', `c${i}`, bools(9, i > 5 ? 9 : 6))).flat(),
+    ...many('prev', 'n', bools(9, 0)), ...many('new', 'n', bools(9, 9)),
   ];
-  assert.deepEqual(report(agg, { ...A, newCases: ['n'] }).regressed, ['aggregate'], 'three passes of 60: 5 points');
+  assert.deepEqual(report(agg, { ...A, newCases: ['n'] }).regressed, ['aggregate'], 'eighteen passes of 90: 20 points');
 });
 
 test('report: a (case, arm, trial) recorded twice is refused', T, () => {
