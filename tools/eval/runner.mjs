@@ -3,8 +3,8 @@
 // each trial and compares the arms. Node, no dependencies. Format: docs/standards/evaluation/formats-and-runner.md.
 //   node tools/eval/runner.mjs run --cases <case dir>... --arms prev=<git ref>,new=<git ref> --trials 3 --out <dir>
 //        [--harness <cmd>] [--max-min 90] [--max-turns 150] [--repo <Core repo>] [--allow-skills a,b] [--dry-run]
-//   node tools/eval/runner.mjs report --results <file> --prev <arm> --new <arm> [--gate a,b] [--flaky a,b]
-// Exit: run 0 done, 3 no auth, 64 usage; report 0 accept, 1 regression, 2 inconclusive.
+//   node tools/eval/runner.mjs report --results <file> --prev <arm> --new <arm> [--gate a,b] [--flaky a,b] [--new-cases a,b] [--k 3]
+// Exit: run 0 done, 3 no auth, 64 usage; report 0 accept, 1 regression or reject, 2 inconclusive, 64 usage or results recorded twice.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -118,37 +118,60 @@ export function parseTranscript(text) {
 
 const sum = (a) => a.reduce((s, x) => s + x, 0);
 
-/** Compare two arms over a list of result records. Pure. */
-export function report(rows, { prev, new: next, gate = [], flaky = [] }) {
-  const valid = (arm, c) => rows.filter((r) => r.arm === arm && r.case === c && r.pass !== null && r.pass !== undefined).sort((a, b) => a.trial - b.trial);
+/** Compare two arms over a list of result records, by standard eval-driven-development.md §6. Pure.
+ *  Per case: the arms need the same number of valid trials (pass not null), at least k; a case with fewer passes on the
+ *  new arm after only k trials needs k more on both arms (`more`: rerun `run` into the same --out, whose new run id adds
+ *  its trials); over all its trials it regresses at 2 fewer passes,
+ *  or a gate case losing pass^k. A new case (rule 1) passes at least 2 of 3 on the new arm and more than on the previous
+ *  one, pass^k for a gate case. The aggregate regresses beyond the noise floor (3 points or one standard error of the
+ *  difference); tokens and wall time per valid trial at +25 %. Verdict: regression, reject, inconclusive or accept. */
+export function report(rows, { prev, new: next, gate = [], flaky = [], newCases = [], k = 3 }) {
+  const seen = new Set();
+  for (const r of rows) {
+    // A second run into the same --out adds its k trials (rule 2's "k more"); the same run appended twice is refused.
+    const key = `${r.run ?? ''}|${r.arm}|${r.case}|${r.trial}`;
+    if (seen.has(key)) throw new Error(`${r.case} trial ${r.trial} of arm ${r.arm}${r.run ? ` in ${r.run}` : ''} is recorded twice`);
+    seen.add(key);
+  }
+  const ok = (r) => r.pass !== null && r.pass !== undefined;
+  const valid = (arm, c) => rows.filter((r) => r.arm === arm && r.case === c && ok(r)).sort((a, b) => a.trial - b.trial);
   const names = [...new Set(rows.filter((r) => r.arm === prev || r.arm === next).map((r) => r.case))].filter((c) => !flaky.includes(c)).sort();
-  const table = []; const regressed = [];
-  let few = false;
+  const table = []; const regressed = []; const more = []; const uneven = [];
+  const rejected = newCases.filter((c) => !names.includes(c)); // listed but never run: rule 1 is not met
+  const all = (l) => l.length > 0 && l.every((r) => r.pass);
   for (const c of names) {
     const p = valid(prev, c); const n = valid(next, c);
-    if (!p.length || !n.length) { few = true; continue; }
+    const versions = (l) => new Set(l.map((r) => r.version)).size;
+    if (p.length < k || n.length < k || p.length !== n.length || versions(p) > 1 || versions(n) > 1) { uneven.push(c); continue; }
     const row = { case: c, prev: { passes: p.filter((r) => r.pass).length, trials: p.length }, new: { passes: n.filter((r) => r.pass).length, trials: n.length } };
     table.push(row);
-    if (p.length < 3 || n.length < 3) few = true;
-    const p3 = (l) => l.length >= 3 && l.slice(0, 3).every((r) => r.pass);
-    if (row.prev.passes - row.new.passes >= 2) regressed.push(c);
-    else if (gate.includes(c) && p3(p) && !p3(n)) regressed.push(c);
+    if (newCases.includes(c)) {
+      const met = gate.includes(c) ? all(n) : row.new.passes * 3 >= row.new.trials * 2;
+      if (!met || row.new.passes <= row.prev.passes) rejected.push(c);
+      continue;
+    }
+    if (row.new.passes >= row.prev.passes) continue;
+    if (p.length < 2 * k) { more.push(c); continue; }
+    if (row.prev.passes - row.new.passes >= 2 || (gate.includes(c) && all(p) && !all(n))) regressed.push(c);
   }
   const arm = (name, key) => {
-    const rates = table.map((r) => r[key].passes / r[key].trials);
+    // New cases are red on the previous arm by design: they stay out of the aggregate (rule 3), so they hide no regression.
+    const rates = table.filter((r) => !newCases.includes(r.case)).map((r) => r[key].passes / r[key].trials);
     const mean = rates.length ? sum(rates) / rates.length : 0;
     const sd = rates.length > 1 ? Math.sqrt(sum(rates.map((x) => (x - mean) ** 2)) / (rates.length - 1)) : 0;
-    const mine = rows.filter((r) => r.arm === name && table.some((t) => t.case === r.case));
-    return { name, mean, se: rates.length ? sd / Math.sqrt(rates.length) : 0, trials: mine.length, tokens: sum(mine.map((r) => r.tokens?.total ?? 0)), time_ms: sum(mine.map((r) => r.time_ms ?? 0)), tokens_per_trial: mine.length ? sum(mine.map((r) => r.tokens?.total ?? 0)) / mine.length : 0, time_per_trial: mine.length ? sum(mine.map((r) => r.time_ms ?? 0)) / mine.length : 0 };
+    const mine = rows.filter((r) => r.arm === name && ok(r) && table.some((t) => t.case === r.case));
+    const tokens = sum(mine.map((r) => r.tokens?.total ?? 0)); const time = sum(mine.map((r) => r.time_ms ?? 0));
+    return { name, mean, se: rates.length ? sd / Math.sqrt(rates.length) : 0, trials: mine.length, tokens, time_ms: time, tokens_per_trial: mine.length ? tokens / mine.length : 0, time_per_trial: mine.length ? time / mine.length : 0 };
   };
   const arms = { prev: arm(prev, 'prev'), new: arm(next, 'new') };
+  const settled = table.length && !more.length && !uneven.length;
+  if (settled && arms.prev.mean - arms.new.mean > Math.max(0.03, Math.hypot(arms.prev.se, arms.new.se)) + 1e-9) regressed.push('aggregate');
   if (table.length) {
-    if (arms.prev.mean - arms.new.mean > 0.03 + 1e-9) regressed.push('aggregate');
     if (arms.prev.tokens_per_trial > 0 && arms.new.tokens_per_trial > arms.prev.tokens_per_trial * 1.25 + 1e-9) regressed.push('tokens');
     if (arms.prev.time_per_trial > 0 && arms.new.time_per_trial > arms.prev.time_per_trial * 1.25 + 1e-9) regressed.push('time');
   }
-  const verdict = regressed.length ? 'regression' : (!table.length || few) ? 'inconclusive' : 'accept';
-  return { verdict, regressed, cases: table.length, trials: arms.prev.trials + arms.new.trials, table, arms };
+  const verdict = regressed.length ? 'regression' : rejected.length ? 'reject' : !settled ? 'inconclusive' : 'accept';
+  return { verdict, regressed, rejected, more, uneven, cases: table.length, trials: arms.prev.trials + arms.new.trials, table, arms };
 }
 
 function formatReport(r, names) {
@@ -160,6 +183,9 @@ function formatReport(r, names) {
     lines.push(`${a.name}: mean pass rate ${pct(a.mean)} (se ${pct(a.se)}), tokens ${a.tokens}, wall time ${(a.time_ms / 60000).toFixed(1)} min`);
   }
   lines.push(`cases: ${r.cases}, trials: ${r.trials}`);
+  if (r.more.length) lines.push(`run k more trials on both arms: ${r.more.join(', ')}`);
+  if (r.uneven.length) lines.push(`not compared (fewer than k or unequal valid trials, or two versions in one arm): ${r.uneven.join(', ')}`);
+  if (r.rejected.length) lines.push(`new cases short of rule 1: ${r.rejected.join(', ')}`);
   lines.push(`verdict: ${r.verdict}${r.regressed.length ? ` (${r.regressed.join(', ')})` : ''}`);
   return lines.join('\n');
 }
@@ -307,10 +333,11 @@ async function grade(c, ctx, { trialDir, transcript, judgeCfg, judgeDir }) {
 
 async function runTrial(c, arm, k, ctx) {
   const started = new Date().toISOString();
-  const caseDir = path.join(ctx.out, c.name); const tdir = path.join(caseDir, `${arm.name}-t${k}`);
+  // Under the run id: a second run into the same --out (k more trials) never overwrites the first run's transcripts.
+  const caseDir = path.join(ctx.out, c.name); const tdir = path.join(caseDir, ctx.run, `${arm.name}-t${k}`);
   fs.mkdirSync(tdir, { recursive: true });
   const transcript = path.join(tdir, 'transcript.jsonl');
-  const trialDir = path.join(ctx.work, `${c.name}-${arm.name}-t${k}`);
+  const trialDir = path.join(ctx.work, `${c.name}-${ctx.run}-${arm.name}-t${k}`);
   const record = { schema: 1, date: started, run: ctx.run, component: c.component, version: `${arm.ref}@${arm.sha}`, suite: c.suite, harness: 'claude-code', harness_version: '', model: '', arm: arm.name, case: c.name, trial: k, pass: null, score: 0, tokens: { input: 0, output: 0, cache_read: 0, total: 0 }, time_ms: 0, tool_calls: { total: 0, errors: 0, rereads: 0 }, activated: [], files_read: 0, transcript, notes: '' };
   let keep = true;
   try {
@@ -373,9 +400,9 @@ async function cmdRun(argv) {
   const out = path.resolve(o.out);
   const cases = o.cases.map((d) => readCase(path.resolve(d)));
   for (const a of arms) a.sha = git(repo, 'rev-parse', '--short', a.ref);
-  const runId = `run-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}`;
+  const runId = `run-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 17)}-${Math.random().toString(36).slice(2, 6)}`;
   const plan = cases.map((c) => ({ c, order: shuffle(arms) }));
-  const armRoot = (a) => path.join(out, '_arms', a.name);
+  const armRoot = (a) => path.join(out, '_arms', runId, a.name);
   if (dry) {
     console.log(`dry-run: ${cases.length * arms.length * trials} trial(s) planned (${cases.length} case(s) x ${arms.length} arm(s) x ${trials} trial(s)), at most ${CONCURRENCY} in parallel, ${maxMin} min and ${maxTurns} turns each; nothing is spawned`);
     for (const { c, order } of plan) for (let k = 1; k <= trials; k++) for (const a of order) console.log(`trial: ${c.name} ${a.name} t${k} (ref ${a.ref}@${a.sha}) cwd ${c.cwd} graders ${c.graders.length}`);
@@ -402,12 +429,13 @@ async function cmdRun(argv) {
 
 function cmdReport(argv) {
   const o = opts(argv);
-  if (!o.results || !o.prev || !o.new) { console.error('usage: runner.mjs report --results <file> --prev <arm> --new <arm> [--gate a,b] [--flaky a,b]'); return 64; }
+  if (!o.results || !o.prev || !o.new) { console.error('usage: runner.mjs report --results <file> --prev <arm> --new <arm> [--gate a,b] [--flaky a,b] [--new-cases a,b] [--k 3]'); return 64; }
   const list = (s) => (s ?? '').split(',').filter(Boolean);
   const rows = fs.readFileSync(o.results, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
-  const r = report(rows, { prev: o.prev, new: o.new, gate: list(o.gate), flaky: list(o.flaky) });
+  let r;
+  try { r = report(rows, { prev: o.prev, new: o.new, gate: list(o.gate), flaky: list(o.flaky), newCases: list(o['new-cases']), k: o.k ? Number(o.k) : 3 }); } catch (e) { console.error(`runner: ${e.message}`); return 64; }
   console.log(formatReport(r, { prev: o.prev, new: o.new }));
-  return r.verdict === 'accept' ? 0 : r.verdict === 'regression' ? 1 : 2;
+  return r.verdict === 'accept' ? 0 : r.verdict === 'inconclusive' ? 2 : 1;
 }
 
 async function main(argv) {

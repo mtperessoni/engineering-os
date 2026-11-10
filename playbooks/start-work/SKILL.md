@@ -56,6 +56,7 @@ The first line that fits; a ticket's type is a hint, and its text decides when t
 | A ticket already implemented, to prove against its criteria | `ticket-tester` |
 | New or changed behaviour: a story, a task, a feature | `feature-development` |
 | Documentation, rules or skills to audit | `doc-audit` |
+| How the playbook runs of a period went | `run-audit` |
 | Cockpit alerts, or what sessions left behind | `alert-resolution` |
 | Disk, old transcripts, a cleanup of this machine | `housekeeping` |
 | A recurring job to schedule, pause or remove | `cron` |
