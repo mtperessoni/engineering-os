@@ -21,6 +21,15 @@ const STATE = {
   vscode: ['active', 'in VS Code'], stopped: ['stopped', 'stopped'], ended: ['ended', 'finished'], failed: ['fail', 'failed'],
 };
 
+/** Other views of a driven session's panel (the Live tab's header and composer): data-drive-view names one, and every
+ *  redraw of the session draws it with its function. */
+export const driveViews = new Map();
+/** Called with a session id whenever the page learns its job anew (the Live tab follows its state). */
+export const driveListeners = new Set();
+const told = (id) => { for (const f of driveListeners) f(id); };
+/** [pill state, words] of a job's state. */
+export const driveState = (j) => STATE[j?.state] ?? ['unknown', j?.state ?? 'unknown'];
+
 /** The jobs the page knows (tests and loadDrive set them). */
 export function setDriveJobs(list) { jobs.clear(); for (const j of list ?? []) jobs.set(j.id, j); }
 export function driveJob(id) { return jobs.get(id) ?? null; }
@@ -46,14 +55,31 @@ function box(j, label) {
   return html`<textarea class="reply-box" data-drive-draft="${j.id}" rows="2" maxlength="${REPLY.maxChars}" placeholder="${label}" aria-label="${label}">${drafts.get(j.id) ?? ''}</textarea>`;
 }
 
+/** What a driven session does now, in one line. */
+export function driveNow(j) {
+  const [, word] = driveState(j);
+  return j.state === 'working' ? `${word}${j.tools ? ` · ${plural(j.tools, 'tool call')}${j.last_tool ? `, last ${j.last_tool}` : ''}` : ''}${j.queued ? ` · ${plural(j.queued, 'message')} queued` : ''}` : word;
+}
+
 /** The panel of a driven session. x: its session record in the snapshot, when there is one (live or not). */
 export function driveBody(j, x = null) {
   if (x) records.set(j.id, x);
-  const [st, word] = STATE[j.state] ?? ['unknown', j.state];
-  const live = Boolean(x?.live);
-  const now = j.state === 'working' ? `${word}${j.tools ? ` · ${plural(j.tools, 'tool call')}${j.last_tool ? `, last ${j.last_tool}` : ''}` : ''}${j.queued ? ` · ${plural(j.queued, 'message')} queued` : ''}` : word;
-  const head = html`<div class="meta">${pill(st, now)}${j.cost_usd != null ? html`<span class="sep">${money(j.cost_usd)}</span>` : ''}<span class="sep" title="${j.cwd}">${folderName(j.cwd)}</span>${
+  const [st] = driveState(j);
+  const now = driveNow(j);
+  const head = html`<div class="meta">${pill(st, now)}${j.cost_usd != null ? html`<span class="sep">${money(j.cost_usd)}</span>` : ''}<span class="sep" title="${j.cwd}">${folderName(j.cwd)}</span><a class="sep" href="#/live/${encodeURIComponent(j.id)}">Follow live</a>${
     x ? '' : html`<a class="sep" href="${href.session(j.id)}">Open its page</a>`}</div>`;
+  return html`<div class="drive" data-drive-card="${j.id}">${head}${steps(j)}${driveDockBody(j, x)}</div>`;
+}
+
+/** The Live tab's composer: the panel's warnings and controls alone. */
+export function driveDock(j, x = null) {
+  if (x) records.set(j.id, x);
+  return html`<div class="drive lv-dock-in" data-drive-card="${j.id}" data-drive-view="dock">${driveDockBody(j, x)}</div>`;
+}
+driveViews.set('dock', driveDock);
+
+function driveDockBody(j, x) {
+  const live = Boolean(x?.live);
   const warn = [
     j.denials ? html`<p class="reply-warn">${j.denials === 1 ? '1 tool call was denied' : `${j.denials} tool calls were denied`}: a session run from here cannot ask for permission yet; take it over in VS Code to approve.</p>` : '',
     j.error ? html`<p class="reply-warn">${j.error}</p>` : '',
@@ -72,7 +98,7 @@ export function driveBody(j, x = null) {
   } else {
     controls = html`${box(j, 'Your message to take it back')}<div class="reply-go"><button class="btn primary" data-drive-handback="${j.id}" title="Resume this session here, steered from the cockpit">▶ Hand back to the cockpit</button><span class="muted fs-12" role="status" data-drive-status="${j.id}"></span></div>`;
   }
-  return html`<div class="drive" data-drive-card="${j.id}">${head}${steps(j)}${warn}${controls}</div>`;
+  return html`${warn}${controls}`;
 }
 
 /** The message being written (main.js's input listener calls it). */
@@ -94,7 +120,7 @@ function redraw(id) {
       }
       continue;
     }
-    el.outerHTML = String(driveBody(j, records.get(id) ?? null));
+    el.outerHTML = String((driveViews.get(el.dataset.driveView) ?? driveBody)(j, records.get(id) ?? null));
   }
 }
 const status = (id, text) => { const el = document.querySelector(`[data-drive-status="${CSS.escape(id)}"]`); if (el) el.textContent = text; };
@@ -106,13 +132,13 @@ function poll(id) {
     try {
       const r = await fetch(`/api/drive?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       if (r.status === 404) { jobs.delete(id); polling.delete(id); return; } // a restarted server no longer drives it
-      if (r.ok) { const j = await r.json(); jobs.set(id, j); redraw(id); if (!BUSY.has(j.state)) { polling.delete(id); return; } }
+      if (r.ok) { const j = await r.json(); jobs.set(id, j); redraw(id); told(id); if (!BUSY.has(j.state)) { polling.delete(id); return; } }
     } catch { /* the next tick tries again */ }
     setTimeout(tick, POLL_MS);
   };
   setTimeout(tick, POLL_MS);
 }
-const took = (j) => { jobs.set(j.id, j); redraw(j.id); if (BUSY.has(j.state)) poll(j.id); };
+const took = (j) => { jobs.set(j.id, j); redraw(j.id); told(j.id); if (BUSY.has(j.state)) poll(j.id); };
 
 /** The jobs the server holds (each snapshot load calls it; a failure keeps what the page had). */
 export async function loadDrive() {

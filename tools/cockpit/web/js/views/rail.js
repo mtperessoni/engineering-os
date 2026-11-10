@@ -1,12 +1,21 @@
 // The left rail: views, projects, the snapshot's age; and the search suggestions. The views (plan 023 slice 7, D6; New session, plan 025): Now, New session,
-// Work (its board and its Topics), Alerts, Insights (Analytics and Tokens), Crons.
+// Live (plan 038), Work (its board and its Topics), Alerts, Insights (Analytics and Tokens), Crons.
 import { pipelineResult } from '../../../shared/pipeline.mjs';
 import { SECTION_OF } from '../../../shared/stages.mjs';
 import { clock } from '../clock.js';
 import { alertsToLook, lastSeenAt, nowInbox, projName } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
+import { driveJobs } from '../ui/drive.js';
 import { href, tech } from '../ui/parts.js';
+
+// Live: the driven sessions that wait for the owner; a dot while one works and none waits.
+function liveBadge() {
+  const jobs = driveJobs();
+  const waiting = jobs.filter((j) => j.state === 'idle').length;
+  if (waiting) return html`<span class="badge" title="driven sessions waiting for you">${waiting}</span>`;
+  return jobs.some((j) => j.state === 'working') ? html`<span class="badge live" title="a driven session is working">●</span>` : '';
+}
 
 /** The rail for the current route, and the search suggestions (option elements). */
 export function rail(route) {
@@ -28,6 +37,7 @@ export function rail(route) {
     <nav class="nav-group" aria-label="Views"><h4>Views</h4>
       ${item('#/', '◉', 'Now', needs ? html`<span class="badge" title="to answer">${needs}</span>` : '')}
       ${item('#/new', '＋', 'New session')}
+      ${item('#/live', '◍', 'Live', liveBadge())}
       ${item('#/work', '▦', 'Work')}
       ${item('#/pipeline', '⇶', 'Pipeline', yours ? html`<span class="badge" title="tickets waiting for you">${yours}</span>` : '')}
       ${item('#/runs', '▣', 'Playbooks', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '', '#/playbook-runs')}

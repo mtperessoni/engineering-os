@@ -6,6 +6,7 @@ import { clock } from '../clock.js';
 import { projName, sesName, sessionRun, sessionSays, sessionState, storyOf, subjectTitle, termName } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
+import { driveJob } from '../ui/drive.js';
 import { card, empty, href, link, openBtn, pageOf, pill, reveal, tech } from '../ui/parts.js';
 import { remember, replyCard } from '../ui/reply.js';
 import { askBlock, ranChips } from '../ui/session.js';
@@ -40,7 +41,7 @@ export async function viewSession(id) {
       ${(() => { const on = sessionRun(x); return on ? html`<div class="meta">Works on ${link(href.run(on.run.id), on.text)}${on.link === 'probable'
         ? html` <span class="muted">(probable: same subject and time)</span>`
           : html` <span class="muted">(its tool calls wrote to this run)</span>`}</div>` : ''; })()}</div>
-      <div class="actions">${ring(x.peak_context, x.context_window, 76)}${openBtn(x, { primary: true })}<button class="btn ghost" data-copy="${
+      <div class="actions">${ring(x.peak_context, x.context_window, 76)}${openBtn(x, { primary: true })}${x.live || driveJob(x.id) ? html`<a class="btn ghost" href="#/live/${encodeURIComponent(x.id)}" title="Follow its conversation as it is written">◍ Follow live</a>` : ''}<button class="btn ghost" data-copy="${
         html`claude --resume ${x.id}`}" title="Copy a command that resumes this session">Copy resume command</button></div></div></div>
     ${x.live && (x.ask || x.asking?.length || x.last_text) ? card(st === 'busy' ? 'What it said last' : 'What it expects from you', askBlock(x, msg)) : ''}
     ${reply}
