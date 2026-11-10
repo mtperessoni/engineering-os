@@ -403,9 +403,11 @@ export function activeMinutes(entries, started, end, session) {
   const endAt = typeof end === 'number' ? end : Date.parse(String(end));
   const seen = new Set();
   let lastSession = null;
-  const paused = (line, gap, nextSession) => (line.kind === 'gate' && line.result === 'waiting')
-    || gap > LONG_SILENCE_MS
-    || Boolean(lastSession && nextSession && !seen.has(nextSession));
+  // Before the first line there is no line to have waited on: only a long silence is a break (a run stopped in its
+  // first phase and resumed the next day).
+  const paused = (line, gap, nextSession) => (line ? (line.kind === 'gate' && line.result === 'waiting')
+    || Boolean(lastSession && nextSession && !seen.has(nextSession)) : false)
+    || gap > LONG_SILENCE_MS;
   let idle = 0;
   let prev = null;
   let prevAt = startedAt;
@@ -413,13 +415,13 @@ export function activeMinutes(entries, started, end, session) {
     const at = Date.parse(e.ts);
     if (Number.isNaN(at)) continue;
     const gap = Math.max(0, at - prevAt);
-    if (prev && paused(prev, gap, e.session)) idle += gap;
+    if (paused(prev, gap, e.session)) idle += gap;
     prev = e;
     prevAt = Math.max(prevAt, at);
     if (e.session) { seen.add(e.session); lastSession = e.session; }
   }
   const tail = Math.max(0, endAt - prevAt);
-  if (prev && paused(prev, tail, session)) idle += tail;
+  if (paused(prev, tail, session)) idle += tail;
   return Math.max(0, Math.floor((endAt - startedAt - idle) / 60000));
 }
 

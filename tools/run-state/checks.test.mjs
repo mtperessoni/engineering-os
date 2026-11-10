@@ -65,7 +65,8 @@ test('CLI: render exits 1 with the problems, files reads a list file, budget rea
   r = cli('files', '--approved', path.join(d, 'approved.txt'), '--changed', path.join(d, 'changed.txt'));
   assert.equal(r.status, 1);
   assert.match(r.stdout, /outside the approved list: src\/c\.ts/);
-  fs.writeFileSync(path.join(d, 'state.yaml'), 'started: 2026-11-06T10:00:00Z\nstop_at_min: 1\n');
+  // Started 30 minutes ago with no line: work (past two hours it would be a break, ledger.mjs activeMinutes).
+  fs.writeFileSync(path.join(d, 'state.yaml'), `started: "${new Date(Date.now() - 30 * 60000).toISOString()}"\nstop_at_min: 1\n`);
   r = cli('budget', d);
   assert.equal(r.status, 1, 'X-BUDGET exits 1');
   assert.match(r.stdout, /X-BUDGET/);

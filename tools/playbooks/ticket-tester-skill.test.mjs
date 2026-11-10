@@ -89,11 +89,12 @@ test('the matrix G-AC reads holds the base runs', T, () => {
 test('no ledger line is appended twice, and none is left behind', T, () => {
   const contract = read(CORE, 'playbooks', '_shared', 'run-contract.md');
   assert.match(contract, /<name>-lines\.appended-<k>\.txt/);
-  assert.match(contract, /A resumed run appends any `<name>-lines\.txt` left/);
+  const resume = read(CORE, 'playbooks', '_shared', 'resume.md');
+  assert.match(resume, /First append any `subagents\/<name>-lines\.txt` left/);
   assert.match(contract, /--batch @<run>\/subagents\//, 'a batch path resolves against the working directory');
   assert.match(contract, /only on exit 0/, 'a refused batch keeps its file');
   assert.match(contract, /subagents\/<name>-id\.txt/);
-  assert.match(contract, /E-<step>-dev-<n>/);
+  assert.match(resume, /E-<step>-dev-<n>/);
   const fix = read(SKILL, 'assets', 'fix-brief.md');
   assert.match(fix, /subagents\/fix-r<n>-lines\.txt/);
   assert.match(fix, /subagents\/fix-r<n>-report-a\.md/);

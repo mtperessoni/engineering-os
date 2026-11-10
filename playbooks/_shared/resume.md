@@ -1,0 +1,31 @@
+# Resume: pick a run up in a new session
+
+Read when: the start finds an open run of this playbook and subject, or the previous run closed `partial` or `abandoned`. A fresh run never reads it.
+Pointed to by the Re-entry rule of `shared/run-contract.md`, which holds the rest of the contract.
+
+A session can end at any moment, so nothing waits for a handoff written at the end: what the run left is its ledger, its files at their layout paths and git. Read only what they point to, by range; never the whole run folder or ledger. The run state and git win over recollection.
+
+## 1. Where it stands, in one shell call
+
+- `state.yaml`: `status`, `next`, `repos`, `handoff`.
+- `grep -E '"kind":"(gate|answer|side_effect|review|process)"' <run>/ledger.jsonl`, plus `step` where the playbook keeps step lines.
+- For each `repos.<key>` whose `worktree` and `base` are set (skip a `~`): `git -C <worktree> status --short` and `git -C <worktree> log --oneline <base>..HEAD`.
+- `ls <run>/sheets <run>/subagents`.
+
+## 2. What it means
+
+- **Resume point.** `next` when it names a step or phase of this playbook. When it does not (a run stopped before its first line kept the template's value), the files say it: the last phase whose file exists (`intake.md`, a subagent's report, a sheet) is done, and the run resumes at the phase after it.
+- **A gate waiting.** Print its sheet as recorded and wait; rewrite it only when the ticket or the code moved since it was written. Never write a second sheet over an unanswered one.
+- **Commits and changes on a branch this run created.** A `side_effect` commit is done, and `git log` must show it. A recorded commit git lacks, or a commit there that neither this run's ledger nor a `previous:` run's has: ask now ([R-ASK-01]). Uncommitted changes there are this run's work in progress: keep them, rerun the test of the criterion they belong to, and go on from what it shows. Never discard them.
+- **A tree the run did not create** (a PR's head, the owner's checkout, a shared tree): its commits and changes belong to their author, and the playbook's own rule says what to do with them.
+- **A subagent.** A brief with no report, or a report with no closing line (`report: done`, `review: done`), was cut. First append any `subagents/<name>-lines.txt` left (§4, Noisy work) and read its `-progress.txt` to stop or reuse what it names. Continue it by its `-id.txt` when the harness can; when the session that dispatched it ended, a new subagent takes the same brief, its report, its progress file, the answer and the next report's name, and a playbook with step lines appends a `step` line with `deviation: true` and the id `E-<step>-dev-<n>`. A review round with no `review` line was never counted: it runs again as the same round.
+- **A process** with a `started` line and no `stopped` one: stop it by its PID only when that PID is alive and still runs the recorded `command` (its command line shows it; a PID can be reused overnight); otherwise append its `stopped` line ([R-OPS-01]).
+- **A standing answer** recorded in another session counts only where the playbook does not limit it to its own session.
+
+## 3. Say it, then go on
+
+The first progress line says `resumed at <phase>`, what is reused and what runs again, each with its label ([R-EVID-01]). Then continue the phase.
+
+## 4. A previous run closed partial or abandoned
+
+It hands over its record, never its authority: read its `handoff` and, when it wrote one, the Not done of its `report.md`; its `side_effect` lines count, so before an action is repeated `has` runs on its ledger too and, following `previous:` while each run closed the same way, on theirs; its `handoff.decisions` go under Defaults taken and answer no gate of this run; its results stand only as the playbook's own continuation rule says, else they run again.

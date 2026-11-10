@@ -148,14 +148,20 @@ function storyOf(vault, project, subject) {
 
 // --- what the records say ----------------------------------------------------------------------------------------------
 
-/** What a run did to the repository, from its own side-effect lines. */
-function runEffects(r) {
-  const count = (re) => r.entries.filter((e) => e.kind === 'side_effect' && re.test(String(e.action))).length;
-  const commits = count(/commit/i);
-  const pushes = count(/push/i);
-  if (!commits && !pushes) return '';
-  return ` (${plural(commits, 'commit')}, ${pushes ? plural(pushes, 'push', 'pushes') : 'no push'})`;
+const NAMED = 6;
+/** What a run did to the repository, from its own side-effect lines. `named` adds what the commits cover (the `#AC1`
+ *  or `#F2` their targets end with), each once, so a resumed session sees how far Build went. */
+function runEffects(r, { named = false } = {}) {
+  const lines = (re) => r.entries.filter((e) => e.kind === 'side_effect' && re.test(String(e.action)));
+  const commits = lines(/commit/i);
+  const pushes = lines(/push/i).length;
+  if (!commits.length && !pushes) return '';
+  const ids = named ? [...new Set(commits.map((e) => /#([A-Za-z0-9][\w.-]{0,19})$/.exec(String(e.target ?? ''))?.[1]).filter(Boolean))] : [];
+  const more = ids.length > NAMED ? `, +${ids.length - NAMED} more` : '';
+  const what = ids.length ? `: ${ids.slice(0, NAMED).join(', ')}${more};` : ',';
+  return `${plural(commits.length, 'commit')}${what} ${pushes ? plural(pushes, 'push', 'pushes') : 'no push'}`;
 }
+const effectsOf = (r) => { const e = runEffects(r); return e ? ` (${e})` : ''; };
 
 /** What the runs established, oldest first: each gate's last line (a gate that waited and then passed is one fact), and
  *  the steps that reached a stage no gate marks. `all` keeps the closing gates and the gates with no summary. */
@@ -296,7 +302,9 @@ export function subjectBrief(vault, project, subject, { now = Date.now() } = {})
     const resume = headline.state?.handoff?.resume_at;
     const idle = idleOf(headline, now);
     const stage = [isOpen(headline) ? nextOf(headline) : '', resume ? `resume at ${short(resume, 20)}` : '', idle].filter(Boolean).map((s) => ` · ${s}`).join('');
-    head.push(withDay(`${subject} · ${statusOf(headline)}${stage}`, ' · updated ', String(headline.state?.updated ?? '').slice(0, 10)));
+    // What it committed goes after the stage, so a long line loses it before `next` and `resume at`.
+    const did = runEffects(headline, { named: true });
+    head.push(withDay(`${subject} · ${statusOf(headline)}${stage}${did ? ` · ${did}` : ''}`, ' · updated ', String(headline.state?.updated ?? '').slice(0, 10)));
     if (headline.state?.progress) {
       const at = headline.entries.findLastIndex((e) => e.progress);
       const since = at < 0 ? 0 : headline.entries.slice(at + 1).filter((e) => e.kind === 'step' || e.kind === 'side_effect').length;
@@ -312,7 +320,7 @@ export function subjectBrief(vault, project, subject, { now = Date.now() } = {})
   if (tasks.length) head.push(clip(`Task: ${tasks.join(', ')} (the code host lists this PR); its own brief tells the rest`));
 
   const shownRuns = runs.slice(-RUN_ROWS);
-  let runsLine = runs.length > 1 ? [clip(`Runs${older('older', runs.length - shownRuns.length)}: ${shownRuns.map((r) => `${statusOf(r)}${runEffects(r)}`).join(', ')}`)] : [];
+  let runsLine = runs.length > 1 ? [clip(`Runs${older('older', runs.length - shownRuns.length)}: ${shownRuns.map((r) => `${statusOf(r)}${effectsOf(r)}`).join(', ')}`)] : [];
 
   let sessions = [];
   if (digests.length) {
@@ -422,7 +430,7 @@ const SECTION_LINES = {
       ...c.rows.filter((x) => x.status !== 'confirmed').map((x) => wide(`- ${x.id} ${x.status}: ${x.expected}`))];
   },
   runs: ({ runs, own }) => runs.map((r) => {
-    const facts = [statusOf(r) + runEffects(r), r.state && isOpen(r) ? nextOf(r) : ''];
+    const facts = [statusOf(r) + effectsOf(r), r.state && isOpen(r) ? nextOf(r) : ''];
     const report = path.join(r.run, 'report.md');
     if (fs.existsSync(report)) facts.push(path.relative(own, report).replace(/\\/g, '/'));
     return `${stamp(r.state?.updated)}${clip(facts.filter(Boolean).join(' · '), SECTION_WIDTH)}`;
