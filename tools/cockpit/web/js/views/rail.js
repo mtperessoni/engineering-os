@@ -1,6 +1,7 @@
 // The left rail: views, projects, the snapshot's age; and the search suggestions. The views (plan 023 slice 7, D6; New session, plan 025): Now, New session,
 // Work (its board and its Topics), Alerts, Insights (Analytics and Tokens), Crons.
 import { pipelineResult } from '../../../shared/pipeline.mjs';
+import { SECTION_OF } from '../../../shared/stages.mjs';
 import { clock } from '../clock.js';
 import { alertsToLook, lastSeenAt, nowInbox, projName } from '../derive.js';
 import { html } from '../html.js';
@@ -10,11 +11,14 @@ import { href, tech } from '../ui/parts.js';
 /** The rail for the current route, and the search suggestions (option elements). */
 export function rail(route) {
   const s = S.snap;
-  const item = (h, ico, text, right = '') => html`<a class="nav-item${route === h || (h !== '#/' && route.startsWith(`${h}/`)) ? ' active'
+  const on = (h) => route === h || (h !== '#/' && route.startsWith(`${h}/`));
+  const item = (h, ico, text, right = '', also = '') => html`<a class="nav-item${on(h) || (also && on(also)) ? ' active'
     : ''}" href="${h}"><span class="nav-ico" aria-hidden="true">${ico}</span><span class="grow">${text}</span>${right}</a>`;
   const top = alertsToLook(s, lastSeenAt()).length; // the same alerts as Now's "Needs a look"
   const needs = nowInbox().counts.answer; // plan 023: the same number as Now's header and the tab title
   const waitingRuns = (s.runs ?? []).filter((r) => pipelineResult(r) === 'waiting').length;
+  // Plan 037: the tickets whose pipeline waits for the owner, as #/pipeline's "Waits for you" counts them.
+  const yours = (s.subjects ?? []).filter((r) => !r.alias_of && r.delivery?.holder === 'you' && r.delivery.at !== 'done' && SECTION_OF[r.work_state] === 'active').length;
   // By name, so a project never moves under the pointer when a session opens or works (plan 033).
   const projects = [...s.projects].sort((a, b) => projName(a.id).localeCompare(projName(b.id)) || a.id.localeCompare(b.id));
   // A project is named by its repositories; its opaque id says nothing to the owner (plan 032).
@@ -25,8 +29,8 @@ export function rail(route) {
       ${item('#/', '◉', 'Now', needs ? html`<span class="badge" title="to answer">${needs}</span>` : '')}
       ${item('#/new', '＋', 'New session')}
       ${item('#/work', '▦', 'Work')}
-      ${item('#/pipelines', '⇶', 'Pipelines', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '')}
-      ${item('#/runs', '▣', 'Playbooks')}
+      ${item('#/pipeline', '⇶', 'Pipeline', yours ? html`<span class="badge" title="tickets waiting for you">${yours}</span>` : '')}
+      ${item('#/runs', '▣', 'Playbooks', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '', '#/playbook-runs')}
       ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
       ${item('#/insights', '◔', 'Insights')}
       ${item('#/crons', '⟳', 'Crons')}
