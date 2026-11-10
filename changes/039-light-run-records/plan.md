@@ -1,6 +1,6 @@
 # Plan 039: light run records
 
-Status: done, 2026-11-10 (Done when 3 partly met, see the log). Size L: Core rules and tools, then a one-off cleanup of the Vault. Two slices. Owner yes: 2026-11-10, "Siga em frente, implemente o plano de ponta a ponta. Pode manter os artefatos que geram valor, lixos que ficam de runs podem e devem ser excluidos."
+Status: done, 2026-11-10. Size L: Core rules and tools, then a one-off cleanup of the Vault. Two slices. Owner yes: 2026-11-10, "Siga em frente, implemente o plano de ponta a ponta. Pode manter os artefatos que geram valor, lixos que ficam de runs podem e devem ser excluidos."
 
 ## Why
 
@@ -46,3 +46,4 @@ The project's worktree `.env` copy (a session in that repository), duplicate fil
 | 2026-11-10 | Plan written; slice 1 started. |
 | 2026-11-10 | Slice 1 done. Review 1/5: one High (a pruned merged run failed `validate`: C9 now keeps the core files, `sheets/`, `ship/` and pins, and `validate` skips gate citations on a pruned run) and four Mediums (apply rechecks the action, a draft goes only beside a later version, the contract scopes "no record is deleted" to an open run, prune marks first), all fixed and rechecked with no new Critical or High. A dry run on a Vault copy then found two misses, fixed with tests: a sibling path (`work/fix/options.md`) counted as citing its folder, and a trace's screenshots counted as images of value. |
 | 2026-11-10 | Slice 2 done. Snapshot `20261110T124352Z` (`metrics/evals` is not in it, by the backup's design), then `apply`: 807 entries, 270.8 MB; 3 runs of merged tickets pruned. The Vault went from 320 MB to 57 MB; `validate` on all 15 runs: 0 new errors (2 before, 2 after); the 4 open runs (2 bug-resolution, 2 pr-feedback) unchanged (file fingerprints). Left above 40 MB: 25 MB in those open runs (pruned once they close) and 15 MB of git-ignored eval fixtures in `local/fixtures`, outside this plan. The two pr-feedback runs have been `active` since 2026-11-08 with no session: alert-resolution's stale-run case. |
+| 2026-11-10 | The owner asked to clean the open runs too and the fixture's `node_modules`. With no session of the project live, a one-off script ran the raw class only (cited output reduced, uncited deleted; small files kept for a run that resumes) on the 4 open runs: 24.1 MB. `local/fixtures/shelf-app/node_modules` deleted (15 MB, `npm install` brings it back). The Vault is 19 MB; `validate` on all 15 runs: 0 new errors. Done when 3 met. |
