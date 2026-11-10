@@ -84,6 +84,35 @@ export const FLOW_WORDS = table({
   review: ['Code review', 'A pull request is open'],
   done: ['Merged / Done', 'Merged, or closed with nothing left'],
 });
+// --- the delivery pipeline (plan 037, shared/delivery.mjs) -------------------------------------------------------------
+/** Its stations: [name, what lights it]. */
+export const STATION_WORDS = table({
+  understand: ['Understand', 'A bug: reproduced and its cause found. A feature: requirements clear and criteria written. Other work: started.'],
+  plan: ['Plan', 'A plan approved; a plan only made is probable. None on small work is skipped.'],
+  build: ['Build', 'The code: its commits. Every return lands here.'],
+  review: ['Review', 'The review rounds; a round that leaves a Critical or High open sends it back to Build.'],
+  test: ['Test', 'The test verdict and the criteria it proved; a failure or a regression sends it back to Build.'],
+  pr: ['Pull request', 'The PR on the code host, its CI and its approval; red CI, changes requested or a close without merge send it back to Build.'],
+  done: ['Done', 'Merged; work with no pull request, closed by its note.'],
+});
+/** A station's state: [icon, words]. */
+export const STATION_STATE_WORDS = table({
+  passed: ['✓', 'Passed'], notes: ['!', 'Passed with notes'], now: ['●', 'An agent works here'], wait: ['⏸', 'Waits for you here'],
+  others: ['◷', 'Waits on CI or a reviewer here'], idle: ['○', 'Here, nobody on it'], failed: ['✕', 'Its gate failed'],
+  redo: ['↺', 'Passed before a return: must pass again'], todo: ['', 'Not reached'], skipped: ['–', 'Passed over: nothing recorded'],
+});
+/** Who holds the work, for the pipeline's tags: [css class, icon, words] (HOLDER_WORDS is the stage pill's). */
+export const DELIVERY_HOLDER_WORDS = table({
+  you: ['wait', '⏸', 'Waits for you'], agent: ['now', '●', 'Agent works'], others: ['others', '◷', 'Waits on others'], nobody: ['idle', '○', 'Nobody on it'],
+});
+/** The owner's next move in a few words, for a tag (NEXT_WORDS says it in full). */
+export const NEXT_SHORT = table({
+  answer: 'answer', check: 'check its result', conclude: 'read and close', finish: 'continue or close', fix_problem: 'fix a problem',
+  fix_ci: 'fix CI', answer_review: 'answer the review', ready: 'mark the PR ready', merge: 'merge', pick_up: 'pick it up',
+});
+/** A return to Build, by the station that sent it back. */
+export const RETURN_WORDS = table({ review: 'review sent it back', test: 'test sent it back', pr: 'the PR sent it back' });
+
 /** A project's source of truth for its tasks (plan 032). */
 export const SOURCE_WORDS = table({ plans: 'Plans in the repository', jira: 'Jira', clickup: 'ClickUp' });
 /** The four stages of a task's card: [label, what it means]. */

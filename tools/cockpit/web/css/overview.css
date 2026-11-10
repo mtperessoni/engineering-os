@@ -6,50 +6,16 @@
 .wtype.feature { color: #fff; background: var(--accent); }
 .wtype.other { color: var(--ink); background: var(--surface-3); }
 .wtype.unknown { color: var(--muted); border: 1px dashed var(--axis); font-weight: var(--fw-regular); }
-.tk-state { flex: none; padding: 4px 12px 4px 10px; font-size: var(--fs-md); font-weight: var(--fw-medium); }
 
-/* The status tags: the work in order. */
-.stags { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-1); margin: var(--sp-2) 0 var(--sp-1); padding: 0; list-style: none; }
-.stag { --c: var(--axis); position: relative; display: inline-flex; font-size: var(--fs-md); font-weight: var(--fw-medium); white-space: nowrap; }
-.stag > a { display: inline-flex; align-items: center; gap: 5px; }
-.stag { align-items: center; gap: 5px; padding: 3px 10px 3px 6px; border: 1px solid transparent; border-radius: var(--r-pill); color: var(--ink); background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
-.stag a { color: inherit; text-decoration: none; }
-.stag a:hover { text-decoration: underline; }
-.stag-i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--c); color: #fff; font-size: var(--fs-xs); line-height: 1; }
-.stag.done { --c: var(--good); }
-.stag.now { --c: var(--accent); }
-.stag.warn { --c: var(--warning); }
-.stag.warn .stag-i { color: var(--ink); }
-.stag.bad { --c: var(--critical); }
-.stag.todo { color: var(--muted); background: none; border: 1px dashed var(--axis); font-weight: var(--fw-regular); }
-.stag.todo .stag-i { background: none; color: var(--muted); }
-/* A stage only a session suggests: the same colour, dashed. */
-.stag.prob { border: 1px dashed var(--c); }
-
-/* The four columns. */
-.ov-grid { display: grid; grid-template-columns: 1.15fr 1fr 1.15fr 1.1fr; gap: var(--sp-3); }
+/* The three columns. */
+.ov-grid { display: grid; grid-template-columns: 1fr 1.15fr 1.1fr; gap: var(--sp-3); }
 .ov-col { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; padding: var(--sp-3) 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); overflow-wrap: anywhere; }
 .ov-col.warn { border-top: 3px solid var(--warning); }
 .ov-k { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--muted); }
 .ov-none { margin: 0; font-size: var(--fs-md); color: var(--muted); }
 .ov-said { margin: 0; padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-2); }
 
-/* What happened: a small spine of stages. */
-.ovj { position: relative; display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
-.ovj-more { padding-left: 26px; font-size: var(--fs-xs); color: var(--muted); }
-.ovj-i { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: var(--fs-md); }
-.ovj-i b { min-width: 0; overflow: hidden; font-weight: var(--fw-medium); text-overflow: ellipsis; white-space: nowrap; }
-.ovj-i small { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
-.ovj-i:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 18px; bottom: -5px; width: 2px; background: var(--line); }
-.ovj-dot { --c: var(--axis); position: relative; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: #fff; font-size: var(--fs-xs); }
-.ovj-i.s1 .ovj-dot { --c: var(--s1); } .ovj-i.s2 .ovj-dot { --c: var(--s2); } .ovj-i.s3 .ovj-dot { --c: var(--s3); }
-.ovj-i.s4 .ovj-dot { --c: var(--s4); } .ovj-i.s5 .ovj-dot { --c: var(--s5); } .ovj-i.s6 .ovj-dot { --c: var(--s6); } .ovj-i.bad .ovj-dot { --c: var(--critical); }
-/* Inferred from a session: hollow, as on the old stepper. */
-.ovj-i.inf .ovj-dot { background: var(--surface); color: var(--c); box-shadow: inset 0 0 0 1.5px var(--c); }
-
-/* Now. */
-.ov-state b { display: block; font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: 1.2; }
-.ov-state small { font-size: var(--fs-sm); color: var(--ink-2); }
+/* Done so far. */
 .ov-track { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .ov-ask { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: var(--sp-2); font-size: var(--fs-md); }
 .ov-ask b { font-weight: var(--fw-bold); }
@@ -88,8 +54,8 @@
 .ov-next { margin: auto 0 0; padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--ink); }
 .ov-src { font-size: var(--fs-xs); font-style: italic; color: var(--muted); }
 
-@media (max-width: 1180px) { .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .ov-grid { grid-template-columns: minmax(0, 1fr); } .stag { white-space: normal; } }
+@media (max-width: 960px) { .ov-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .dtag { white-space: normal; } }
 
 /* How it ran: a row per session. */
 .frows { display: grid; margin-bottom: var(--sp-4); border-top: 1px solid var(--line); }

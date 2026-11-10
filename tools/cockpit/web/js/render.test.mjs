@@ -404,10 +404,11 @@ test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, I
   assert.doesNotMatch(String(await route('#/insights')), /href="#\/analytics/, 'no link to an old route');
 });
 
-test('the ticket page leads with its head, then the overview, then the move and the story', T, async () => {
+test('the ticket page leads with its head, its pipeline, then the overview, then the move and the story', T, async () => {
   Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set(), pickRun: null });
   const page = check('ticket', await route('#/t/a/ABC-1'));
-  assert.ok(page.indexOf('class="stags"') < page.indexOf('class="ov-grid"'), 'the tags in the head');
+  assert.ok(page.indexOf('class="dtags"') < page.indexOf('class="dtrack"'), 'the tags in the head, then the track');
+  assert.ok(page.indexOf('class="dtrack"') < page.indexOf('class="ov-grid"'), 'the track above the columns');
   assert.ok(page.indexOf('class="ov-grid"') < page.indexOf('class="tk-grid"'), 'the overview first');
   assert.doesNotMatch(page, /data-ticket-order/, 'one order: no switch');
 });

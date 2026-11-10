@@ -60,6 +60,18 @@ function gatesOf({ runs, events, stage }) {
   return gates.sort(byTs);
 }
 
+/** The same event repeated in a row folds into one, with its count and when it last happened. */
+function folded(/** @type {any[]} */ events) {
+  /** @type {any[]} */
+  const out = [];
+  for (const e of events) {
+    const last = out.at(-1);
+    if (last && last.word === e.word && last.kind === e.kind && Boolean(last.probable) === Boolean(e.probable)) out[out.length - 1] = { ...e, count: last.count + 1 };
+    else out.push({ ...e, count: 1 });
+  }
+  return out;
+}
+
 /** Each station that sent the work back: { from, to, count, open, why: [{ts, word}] }. A failed gate is a return; a
  *  passed one closes it. A blocked test and a weak signal (a session's retest) open none. */
 function returnsOf(/** @type {any[]} */ gates) {
@@ -107,7 +119,8 @@ export function deliveryOf({ kind = 'ticket', bug = false, trackerType = null, m
       for (const m of [...rep, ...dia]) log('understand', { ts: m.ts, word: m.label ?? m.key, kind: 'pass', probable: m.source !== 'recorded' });
     } else if (type === 'feature') {
       const und = hits('understood');
-      const run = ordered.find((r) => Array.isArray(r.criteria) && r.criteria.length);
+      // A matrix in a shape this page cannot count still says the requirements were written.
+      const run = ordered.find((r) => (Array.isArray(r.criteria) ? r.criteria.length : Boolean(r.criteria)));
       const c = run ? criteria(run.criteria).replace(/^\d+\//, '') : '';
       s.passed = und.length > 0 || Boolean(run);
       s.signal = s.passed ? `Requirements clear${c ? ` · ${c}` : ''}` : 'No requirements recorded';
@@ -131,11 +144,12 @@ export function deliveryOf({ kind = 'ticket', bug = false, trackerType = null, m
     s.passTs = latest(ok.length ? ok : made);
     for (const m of [...made, ...ok]) log('plan', { ts: m.ts, word: m.label ?? m.key, kind: 'pass', probable: m.source !== 'recorded' });
   }
-  // Build: implemented, with its commits; a commit is a fact.
+  // Build: implemented, with its commits; a commit is a fact. A PR, a review round or a test verdict means code exists too.
   const built = hits('implemented');
   {
     const s = S.build;
-    s.passed = built.length > 0 || commits > 0;
+    const later = Boolean(pr) || gates.some((g) => !g.weak);
+    s.passed = built.length > 0 || commits > 0 || later;
     s.signal = commits ? plural(commits, 'commit') : s.passed ? 'Implemented' : 'No code yet';
     s.passTs = latest(built);
     for (const m of built) log('build', { ts: m.ts, word: m.label ?? m.key, kind: 'pass' });
@@ -260,7 +274,7 @@ export function deliveryOf({ kind = 'ticket', bug = false, trackerType = null, m
     else if (s.passed) state = s.notes ? 'notes' : 'passed';
     else if (i < atIx) state = 'skipped';
     else state = 'todo';
-    return { key: k, state, signal: s.signal, probable: s.probable, events: s.events.sort(byTs) };
+    return { key: k, state, signal: s.signal, probable: s.probable, events: folded(s.events.sort(byTs)) };
   });
 
   return {

@@ -1,4 +1,4 @@
-// A ticket (or plan, PR, branch): its type, state and status tags; what happened, where it stands, what ran and what is left;
+// A ticket (or plan, PR, branch): its type, state and the delivery pipeline's tags; its track (plan 037); what it did, what ran and what is left;
 // your move, its pull request's history and its story, and beside them the PR, the criteria and what needs a look.
 import { plural } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
@@ -9,7 +9,8 @@ import { projName, sesName, sessionsOnTask, subjectTitle, taskRows, taskRuns, ta
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { moveOf, movePanel } from '../ui/move.js';
-import { overview, statePill, statusRow, typeTag } from '../ui/overview.js';
+import { overview, typeTag } from '../ui/overview.js';
+import { deliveryTags, deliveryTrack } from '../ui/track.js';
 import { card, empty, href, link, reveal, tech } from '../ui/parts.js';
 import { prStoryCard } from '../ui/prstory.js';
 import { runsCard } from '../ui/runs.js';
@@ -86,10 +87,11 @@ export async function viewTicket(project, subject, runId) {
   const fullRuns = await Promise.all(runs.map((r) => detail('run', r.id).then((v) => v ?? r, () => r)));
   return html`
     <div class="tk-page"><div class="tk-head"><div class="crumbs">${link(href.project(project), projName(project))} / ${(KIND[row.kind] ?? KIND.ticket)[0].toLowerCase()}</div>
-      <div class="tk-title"><h1>${typeTag(row, runs, s.sources)} ${keyIsTitle ? subjectTitle(row) : html`<span class="tkey">${row.subject}</span> ${row.title}`}</h1><div class="tk-acts">${statePill(row)}${ticketMenu(row)}</div></div>
-      ${statusRow(row, fullRuns)}
+      <div class="tk-title"><h1>${typeTag(row, runs, s.sources)} ${keyIsTitle ? subjectTitle(row) : html`<span class="tkey">${row.subject}</span> ${row.title}`}</h1><div class="tk-acts">${ticketMenu(row)}</div></div>
+      ${deliveryTags(row)}
       ${factsLine(row, alerts)}</div>
     <div class="tk-tabs">${ticketTabs(row.project, row.subject, 'story')}</div>
+    ${deliveryTrack(row)}
     ${overview(row, { sources: s.sources, flow, runs })}
     <div class="tk-grid">
       <div class="tk-main">${movePanel(move, { row, msg })}${prStoryCard(row, { runs: fullRuns, sessions, notes: notesOf(row) })}${storyCard(row, { footer, hint, top: lanes(row) })}</div>

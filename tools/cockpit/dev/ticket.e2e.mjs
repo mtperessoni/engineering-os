@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The ticket page in a real browser (plan 030). Dev only, not part of the unit suite, over a running server:
 //   node tools/cockpit/dev/ticket.e2e.mjs --base http://127.0.0.1:4317/ --ticket a/ABC-1 [--shots <dir>]
-// Checks at 1440 x 900 and 390 x 844, light and dark: on the first screen (desktop), the type, the tags and the four columns;
+// Checks at 1440 x 900 and 390 x 844, light and dark: on the first screen (desktop), the type, the three tags and the pipeline
+// track (plan 037); a click on a station opens what happened there;
 // the whole message is in the panel; no console error or CSP violation. Then the kit's menu: Enter opens it, it survives a
 // redraw, Esc closes it and gives the keyboard back, an arrow and Enter copy, and the redraw held back runs. Exit 1 on any failure.
 import { launch } from './layout-check.mjs';
@@ -29,12 +30,14 @@ try {
       await page.waitForFunction(() => customElements.get('wa-dropdown') && customElements.get('wa-tooltip'), null, { timeout: 15000 });
       const m = await page.evaluate(() => {
         const de = document.documentElement;
-        const cards = document.querySelector('.ov-grid')?.getBoundingClientRect();
-        return { type: Boolean(document.querySelector('.tk-head .wtype')), tags: document.querySelectorAll('.tk-head .stag').length, cards: cards ? Math.round(cards.bottom + scrollY) : null, height: de.scrollHeight, sideways: de.scrollWidth - de.clientWidth, msg: document.querySelector('.move .md-msg')?.scrollHeight ?? 0, primary: document.querySelectorAll('#main .tk-main .btn.primary').length };
+        const cards = document.querySelector('.dtrack')?.getBoundingClientRect();
+        return { type: Boolean(document.querySelector('.tk-head .wtype')), tags: document.querySelectorAll('.tk-head .dtag').length, cards: cards ? Math.round(cards.bottom + scrollY) : null, height: de.scrollHeight, sideways: de.scrollWidth - de.clientWidth, msg: document.querySelector('.move .md-msg')?.scrollHeight ?? 0, primary: document.querySelectorAll('#main .tk-main .btn.primary').length };
       });
       const tag = `${w} ${scheme}`;
-      check(m.type && m.tags > 0, `${tag}: the head has its type and ${m.tags} tags`);
-      if (w === 1440) check(m.cards !== null && m.cards < h, `${tag}: the four columns end at ${m.cards}px, inside ${h}px`);
+      check(m.type && m.tags >= 2, `${tag}: the head has its type and ${m.tags} tags`);
+      if (w === 1440) check(m.cards !== null && m.cards < h, `${tag}: the track ends at ${m.cards}px, inside ${h}px`);
+      await page.click('.dst.at .dst-b');
+      check(await page.locator('.dst-drawer').count() === 1, `${tag}: a click on the current station opens what happened there`);
       check(m.sideways <= 0, `${tag}: no sideways scroll (${m.sideways})`);
       check(m.primary <= 1, `${tag}: ${m.primary} primary action in the main column`);
       check(!errors.length, `${tag}: no console error or CSP violation${errors.length ? `: ${errors[0]}` : ''}`);
