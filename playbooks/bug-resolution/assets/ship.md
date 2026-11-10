@@ -2,10 +2,12 @@
 
 Facts (shared/outward.md §3)
 {Every line below, and every echo of an answer that states a fact, ends with "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7; no line is exempt, "none" included.}
+- **Safe to ship:** {yes | no}: {why, in one line: the reproduction green at HEAD, the callers checked, what is still probable} ({label}, E-S20).
+- **ACs:** {confirmed}/{total} confirmed; probable: {each row and what would confirm it | none} ({label}, E-S20).
+- **Side effects checked:** {each caller or consumer outside the reproduced flow that the go-ahead listed (`work/diagnosis/options.md`), and how HEAD exercised it: test, e2e flow or read}; not checked: {each, and why | nothing} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Diff: {repository: files changed, +/- lines} ({label}, {evidence ID}). review: {N}/5 at {sha12} ({EP-review and lenses | core passes only}). Open findings: {none | list with severity}.
-- Final verification at {sha12}, after the last review round{; commits since it, unreviewed under G4's rule: sha12 and what each changes}: regression test {N}/{N}; related checks {result}; e2e of touched flows {result | not run: no UI runner bound}; full suite vs baseline {result | not run: small fix (item 0.s)}; AC matrix {confirmed}/{total} confirmed, {k} probable: manual check pending (items 0.n) ({label}, E-S20).
+- Final verification at {sha12}, after the last review round{; commits since it, unreviewed under G4's rule: sha12 and what each changes}: regression test {N}/{N}; related checks {result}; e2e of touched flows {result | not run: no UI runner bound}; full suite vs baseline {result | not run: small fix (item 0.s)}; manual checks pending: {items 0.n | none} ({label}, E-S20).
 - Bases: {repository: pr_base (binding | default | corrected at go-ahead); base check {pass | mismatch: what}} ({label}, {evidence ID}).
-- Side effects: {each caller or consumer outside the reproduced flow that the go-ahead listed (`work/diagnosis/options.md`), and how HEAD exercised it: test, e2e flow or read; or "not exercised: why"} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
 - Outside the project: {none | producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations since the go-ahead:
@@ -33,6 +35,6 @@ Choices (answer by number; A yes, B yes with your edits, C no, which goes to Nex
 4.{n} {Only when real} Upload {media file} to {ticket | PR}. A) B) C)
 {Only when real} Group line: "1.* 2.* A as rendered" answers every push and PR item.
 
-Nothing outward runs before this answer. A B answer is re-rendered, checked and shown again before it runs.
+Nothing outward runs before this answer, except push and PR items the go-ahead's answer asked for (`shared/sheets.md` §5a): then this sheet opens with "Running push and PR as you asked at the go-ahead; reply to stop" and those items are marked as running. A B answer is re-rendered, checked and shown again before it runs.
 
 {Written under the sheet after the answer:} Answers (G5): {item: answer as read}; {what ran, with its host id | nothing outward ran} ({label}, E-G5).

@@ -1,0 +1,89 @@
+// Audit of the 2026-11-09 runs: worktrees outlive a run, shared resources are left alone, and the owner is not asked
+// twice (a PR asked at the go-ahead, a branch moved on the host, a validation with no choice). Offline, read-only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const T = { timeout: 10000 };
+const CORE = path.resolve(import.meta.dirname, '..', '..');
+const P = path.join(CORE, 'playbooks');
+const read = (...rel) => fs.readFileSync(path.join(P, ...rel), 'utf8');
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.md') ? [path.join(dir, e.name)] : []));
+const section = (text, from, to) => text.slice(text.indexOf(from), to ? text.indexOf(to) : undefined);
+
+test('no playbook but the cleanup one tells a run to remove a worktree', T, () => {
+  const removal = [/remove the worktrees this run made/i, /remove detached worktrees/i, /then remove it\b/i, /remove it at the end/i, /remove any worktree/i, /remove each detached tree/i, /removes the tree/i, /removed at Finish/i];
+  const files = walk(P).filter((f) => !/[\\/](alert-resolution|housekeeping)[\\/]/.test(f));
+  for (const f of files) for (const re of removal) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), re, `${path.relative(CORE, f)}: ${re}`);
+  assert.match(read('_shared', 'workspace.md'), /no run, phase or subagent removes one/);
+  assert.match(read('_shared', 'dod.md'), /none is removed/);
+  assert.match(read('alert-resolution', 'references', 'worktrees.md'), /done and merged/);
+});
+
+test('shared resources are started, never stopped, and a held port is waited for', T, () => {
+  const ws = read('_shared', 'workspace.md');
+  assert.match(ws, /start one that is down and leave it up, listed in the report \(H-1\); never stop, restart, reinstall or delete one/);
+  assert.match(ws, /at most 20 minutes\), then ask with the stop form of `shared\/exceptions\.md`/);
+  const tests = read('feature-development', 'references', 'tests.md');
+  assert.match(tests, /never stop, restart, reinstall or delete/);
+  // A subagent's cache lasts 5 minutes (EFF-25): it returns a held port at once, the main session waits.
+  assert.match(tests, /return at once with it as a gap/);
+  assert.match(tests, /A port it names as held: wait in the same turn/);
+});
+
+test('review 1 fixes: standing PR is session-scoped, trees kept everywhere, validation conditional', T, () => {
+  assert.match(read('_shared', 'sheets.md'), /`sheet: go-ahead` or `plan`, `item: outward`[^\n]*It holds only in the session that recorded it/);
+  const fd = read('feature-development', 'SKILL.md');
+  assert.match(fd, /only in the session that recorded it/);
+  assert.match(fd, /G-VALIDATE human when it holds a choice/);
+  assert.match(fd, /When G-VALIDATE passes, read and follow/);
+  assert.match(fd, /new merge base becomes the recorded base/);
+  assert.match(read('_shared', 'outward.md'), /new merge base with `origin\/<pr_base>` becomes the recorded base/);
+  assert.doesNotMatch(read('_shared', 'outward.md'), /add 15 minutes/);
+  assert.match(read('feature-development', 'assets', 'ship.md'), /Nothing runs before your answer, except push and PR/);
+  assert.match(read('feature-development', 'assets', 'validate.md'), /Nothing to choose: the tests start now/);
+  assert.match(read('pr-review', 'assets', 'reader-brief.md'), /never remove a worktree/);
+  assert.doesNotMatch(read('pr-review', 'assets', 'reader-brief.md'), /worktrees removed/);
+  assert.doesNotMatch(read('bug-resolution', 'references', 'example-go-ahead.md'), /where it is still asked/);
+  assert.match(read('alert-resolution', 'references', 'worktrees.md'), /git branch -r --merged origin\/<pr_base>/);
+});
+
+test('a PR asked at the go-ahead is not asked again at ship', T, () => {
+  assert.match(read('_shared', 'sheets.md'), /\*\*Push and PR asked at the go-ahead\*\*/);
+  assert.match(read('bug-resolution', 'references', 'phases', 'p7-ship.md'), /asked for in the go-ahead's answer runs as `shared\/sheets\.md` §5a says/);
+  assert.match(section(read('feature-development', 'SKILL.md'), '## Ship', '## Finish'), /asked in words for the PR/);
+});
+
+test('a branch moved on the host is merged and verified, not asked about', T, () => {
+  assert.match(read('_shared', 'outward.md'), /\*\*A branch that moved on the host\*\*[^\n]*no new question/);
+});
+
+test('ship sheets and final messages open with the verdict the owner asks for', T, () => {
+  for (const f of [['bug-resolution', 'assets', 'ship.md'], ['feature-development', 'assets', 'ship.md'], ['_shared', 'final-message.md']]) {
+    const t = read(...f);
+    assert.match(t, /\*\*Safe to ship:\*\*/, f.join('/'));
+    assert.match(t, /\*\*Side effects checked:\*\*/, f.join('/'));
+  }
+});
+
+test('feature-development: validation stops only on a choice, and the map reads what the plan would otherwise guess', T, () => {
+  const s = read('feature-development', 'SKILL.md');
+  assert.match(section(s, '## Validate', '## Tests'), /no open choice/);
+  assert.match(section(s, '## Read', '## Map'), /subtasks/);
+  assert.match(section(s, '## Read', '## Map'), /figma\.com/);
+  assert.match(read('feature-development', 'assets', 'map-brief.md'), /never assumed/);
+  assert.match(section(s, '## Plan', '## Build'), /every delivery/);
+  assert.match(read('feature-development', 'references', 'tests.md'), /90 s per test/);
+});
+
+test('the contract reuses a ticket already read, and a progress message says no reply is needed', T, () => {
+  const c = read('_shared', 'run-contract.md');
+  assert.match(c, /not read whole again/);
+  assert.match(c, /no reply needed/);
+});
+
+test('bug-resolution: the estimate counts the e2e reruns a UI change brings, and the brief shows a valid process line', T, () => {
+  assert.match(read('_shared', 'estimating.md'), /one e2e rerun round per UI change/);
+  assert.match(read('bug-resolution', 'assets', 'investigate-brief.md'), /process \{"command":/);
+});

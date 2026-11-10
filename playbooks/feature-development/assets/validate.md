@@ -10,10 +10,12 @@ Read when: the Validate phase starts. Fill it into `sheets/validate.md`, in the 
 **Not done:** {item, estimate | none} ({label})
 **Time:** {spent} min of the {estimate} min estimate ({label})
 
-**The tests I will run on your ok:**
+**The tests I will run {on your ok | now}:**
 - Unit and integration: {command}
 - E2e: {API or Playwright, the flows, identity and data}
 - Full suite: {command}
 
-Choices:
+{With no open choice: "Nothing to choose: the tests start now; reply to stop." in place of the choices below.}
+
+Choices (only when the sheet holds a choice: {what to settle}):
 1. A) start the tests (recommended) B) change something first: say what C) stop here

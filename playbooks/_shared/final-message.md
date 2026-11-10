@@ -11,7 +11,10 @@ The message is a summary, not a second copy: the sheet or `report.md` holds the 
 ```markdown
 {Headline: subject, outcome or gate reached, and what left the machine, in one sentence} ({confirmed | probable}, {E-id}, E-{gate id}-snap)
 
-- {Only the claims the owner decides on: the reproduction or proof, the cause, the change, the verification; at most five} ({confirmed | probable}, {E-id})
+- {At a ship sheet or a Finish with a change} **Safe to ship:** {yes | no}: {why, in one line} ({confirmed | probable}, {E-id})
+- {Same} **ACs:** {n}/{n} confirmed; probable: {rows | none} ({confirmed | probable}, {E-id})
+- {Same} **Side effects checked:** {what was checked and how}; not checked: {what | nothing} ({confirmed | probable}, {E-id})
+- {Only the other claims the owner decides on: the reproduction or proof, the cause, the change; at most three} ({confirmed | probable}, {E-id})
 - {Pointer to the sheet or report.md, and to each drafted body with its state and size: "drafted in ship/ticket-comment.md, 11 lines, not posted"} ({confirmed}, {E-id})
 - {Only when a deviation was taken since the last sheet: each one} ({confirmed}, E-{step}-dev-{n})
 - Time: {minutes since the go-ahead answer} of the go-ahead estimate {min}; {total elapsed_min} in all against the scope estimate {min} ({confirmed}, E-{gate id}-snap, {E-id of each estimate})
@@ -24,6 +27,7 @@ Choices (answer by number; the sheet's numbers; the recommended answer is marked
 ## Rules
 
 - **Headline**: the first line states the outcome (`done`, `partial`, `abandoned`, or the gate the run waits at) and what left the machine, from the newest snapshot (run-contract §5a, §6). It ends with its label like any fact line.
+- **Verdict first**: at a ship sheet and at a Finish that changed code, the three verdict lines come right after the headline, so "is it safe, are the ACs met, what can it break" is answered before the owner asks (on 2026-11-09 those questions cost about eight owner turns).
 - **Item numbers**: a message that relays a sheet keeps the sheet's numbers (`2A`, `3C`, `6.1`); a message at Finish uses the numbers of `report.md` Next.
 - **Choices end it**: nothing follows the last choice. A dry-run or stop note, the recommended answer string and any pointer go above the choices, each with its label when it states something.
 - **Numbered lines are choices**: a fact is written as a bullet, never on a numbered line, because the label check reads a numbered line as a choice.

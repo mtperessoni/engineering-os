@@ -20,11 +20,11 @@ Continue from: {the last reader-{n}-state file, on a hand-over | none}.
 Write only under {run}/evidence/ (diff, integrity.txt, change-map.txt, F<n>.txt, check output) and
 {run}/subagents/reader-{n}-lines.jsonl (one ledger-ready evidence or step line per record, never appended by you).
 Redact what you quote or write as {installed skill}/shared/run-contract.md §4a says.
-Checks: run only per step 11; a worktree you make is detached (run contract §2a), and removed before you return;
+Checks: run only per step 11; a worktree you make is detached (run contract §2a) and kept: never remove a worktree;
 stop every process you start; at the ceiling, name each one still held in the state file instead.
 
 Done when: integrity.txt and change-map.txt exist, every candidate has a record line with its failure path and,
-for Critical and High, a self-refutation line; worktrees removed.
+for Critical and High, a self-refutation line; each worktree you made is reported with its path and SHA.
 Past about 60 calls, stop at the next safe point, write what is left to {run}/subagents/reader-{n}-state-<k>.md (k from
 1), start your report with `ceiling` and return: a new reader continues from that file.
 Return at most 15 lines: done | partial; files written; counts by severity; Critical and High ids with one line each;
