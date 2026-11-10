@@ -29,11 +29,12 @@ test('idle: waiting for a message; take over in VS Code is offered, interrupt is
   assert.doesNotMatch(m, /data-drive-interrupt=/);
 });
 
-test('in VS Code: answered there while its tab is open; hand back once it is closed', T, () => {
+test('in VS Code: taken back while its tab is open (plan 041 slice 5: the cockpit closes it); hand back once it is closed', T, () => {
   const open = String(driveBody(job({ state: 'vscode' }), ses({ live: true, entrypoint: 'claude-vscode' })));
   assert.match(open, /in VS Code/);
-  assert.doesNotMatch(open, /data-drive-handback=/);
-  assert.match(open, /close its tab/);
+  assert.doesNotMatch(open, /data-drive-handback=/, 'never two writers');
+  assert.match(open, /data-drive-takeback=/);
+  assert.match(open, /closes its tab in VS Code/);
   const closed = String(driveBody(job({ state: 'vscode' }), ses({ live: false })));
   assert.match(closed, /data-drive-handback="409a0d95/);
 });
@@ -63,4 +64,17 @@ test('Now shows a driven session until it has been over for 30 minutes', T, () =
   assert.equal(driveShown(job({ state: 'ended', ended: '2026-11-10T11:40:00Z' }), now), true);
   assert.equal(driveShown(job({ state: 'stopped', ended: '2026-11-10T11:00:00Z' }), now), false);
   assert.equal(driveShown(job({ state: 'vscode', ended: '2026-11-10T08:00:00Z' }), now), true, 'in VS Code stays: it may come back');
+});
+
+// Plan 041 slice 5, review 1 #5 and #2: a session handed to VS Code is taken back from the panel; never mid-turn.
+test('a driven session now open in VS Code: take control here; refused while it works or waits on a prompt', T, () => {
+  const inVsc = { id: ID, live: true, status: 'idle', entrypoint: 'claude-vscode', cwd: 'C:\\Projects\\eos' };
+  const m = String(driveBody(job({ state: 'vscode' }), inVsc));
+  assert.match(m, /data-drive-takeback="409a0d95[^"]*"(?! disabled)/);
+  assert.match(m, /data-drive-draft=/);
+  assert.match(String(driveBody(job({ state: 'vscode' }), { ...inVsc, status: 'busy' })), /data-drive-takeback="[^"]+" disabled/);
+  const prompt = String(driveBody(job({ state: 'vscode' }), { ...inVsc, on_prompt: true }));
+  assert.match(prompt, /data-drive-takeback="[^"]+" disabled/);
+  assert.match(prompt, /waits on a prompt/);
+  assert.doesNotMatch(String(driveBody(job({ state: 'vscode' }), { ...inVsc, entrypoint: 'cli' })), /data-drive-takeback/, 'a terminal has no tab to close');
 });

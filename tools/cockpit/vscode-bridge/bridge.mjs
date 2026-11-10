@@ -3,6 +3,7 @@
 // ~/.claude/cockpit/bridges/<pid>.json, so the cockpit server finds the window that holds a session's folder.
 //   POST /new      a new chat tab with the prompt in its box
 //   POST /compose  a session's chat tab forward, with the text in its box
+//   POST /release  a session's chat tab closed, so the cockpit can take the session (plan 041)
 //   GET  /health
 // The owner presses Enter in VS Code: the chat tab takes no outside "send" (extension 2.1.319), and what is sent is
 // what the owner saw. Its open command fills the box of a tab it creates and drops the prompt on a tab already open, so
@@ -23,6 +24,7 @@ const REVEALED_MS = 300; // a tab already open comes forward
 const LOADING_MS = 2500; // a tab just created loads its webview
 const FOCUS_MS = 150; // the box takes focus before the paste
 const ACTIVE_STEP_MS = 100, ACTIVE_TRIES = 30; // the open command returns before its tab is active
+const SETTLE_MS = 800; // /release: a tab the open command makes shows in the tab list late
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const bridgesDir = (home = os.homedir()) => path.join(home, '.claude', 'cockpit', 'bridges');
@@ -72,6 +74,29 @@ export function createHandler({ vscode, pid = process.pid, sleep = (ms) => new P
         if (!chatActive(vscode)) return held(opened, 'the focus moved away from its chat tab');
         await vscode.commands.executeCommand(PASTE);
         return { status: 200, body: { pasted: true, opened } };
+      });
+    }
+    // Plan 041 slice 5: the cockpit takes the session, so its chat tab closes and the extension ends its process. The open
+    // command brings that session's tab forward (or opens one, closed as well); only an active chat tab is ever closed.
+    if (method === 'POST' && route === '/release') {
+      if (!UUID.test(String(body.session ?? ''))) return err(400, 'session must be a UUID');
+      return inTurn(async () => {
+        const before = chatTabs(vscode);
+        // Review 1 #1: nothing names which tab holds which session, and the open command returns before its tab is
+        // active, so with another chat tab the active one could be another session's: closing it would be wrong.
+        if (before > 1) return err(409, `${before} Claude tabs are open in that window: close the others, or close its tab yourself and resume it here`);
+        await vscode.commands.executeCommand(OPEN, body.session);
+        for (let i = 0; i < ACTIVE_TRIES && !chatActive(vscode); i += 1) await sleep(ACTIVE_STEP_MS);
+        // Review 1 recheck: the tab list follows the open command late; a chat tab already active may be another
+        // session's while the session's own new tab is still coming. Let it settle before counting.
+        await sleep(SETTLE_MS);
+        // A new tab means its tab was not here, so the window's one chat tab is another session's: close nothing. With no
+        // new tab, the one chat tab is the session's own, the only one the open command could have brought forward.
+        if (chatTabs(vscode) > before) return err(409, 'its tab is not open in that window (a new tab for it opened there: close it), so nothing was closed');
+        const tab = vscode.window.tabGroups.activeTabGroup?.activeTab;
+        if (!isChat(tab)) return err(409, 'its chat tab did not come forward, so nothing was closed');
+        await vscode.window.tabGroups.close(tab);
+        return { status: 200, body: { closed: true } };
       });
     }
     return err(404, 'no such route');

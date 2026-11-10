@@ -213,6 +213,28 @@ test('hand back: a session the cockpit never drove can be taken in too, from its
   const j = d.handback({ id: ID, cwd: CWD, live: false }, 'continue');
   assert.equal(j.state, 'working');
   assert.deepEqual(f.calls[0].args.slice(0, 2), ['-r', ID]);
+  assert.ok(!f.calls[0].args.includes('--permission-mode'), 'no mode known: the CLI default');
+});
+
+// Plan 041 slice 5, review 1 #4: what a resume would refuse is asked before the cockpit closes a VS Code tab.
+test('check: the message, its folder, its account and claude, with nothing started', T, () => {
+  const { d, f } = drive({ account: (cwd) => (cwd === 'C:\\Projects\\other' ? 'this folder belongs to another Claude login' : null) });
+  assert.doesNotThrow(() => d.check({ id: ID, cwd: CWD }, 'go'));
+  assert.throws(() => d.check({ id: ID, cwd: CWD }, '  '), /empty/);
+  assert.throws(() => d.check({ id: ID, cwd: 'C:\\Projects\\other' }, 'go'), /another Claude login/);
+  assert.throws(() => d.check({ id: '../x', cwd: CWD }, 'go'), /no such session/);
+  assert.equal(f.calls.length, 0, 'nothing ran');
+});
+
+// Plan 041 slice 5: a session taken from VS Code keeps the permission mode it had there, from an allowed list only.
+test('hand back: the session keeps its permission mode; one that skips prompts is never passed on', T, async () => {
+  const { d, f } = drive();
+  d.handback({ id: ID, cwd: CWD, live: false }, 'continue', { mode: 'auto' });
+  const a = f.calls[0].args;
+  assert.equal(a[a.indexOf('--permission-mode') + 1], 'auto');
+  d.stop(ID);
+  d.handback({ id: ID, cwd: CWD, live: false }, 'again', { mode: 'bypassPermissions' });
+  assert.ok(!f.calls[1].args.includes('--permission-mode'));
 });
 
 test('review 1 #1: after a take over, hand back waits until its VS Code tab was seen and closed, or a grace period', T, async () => {

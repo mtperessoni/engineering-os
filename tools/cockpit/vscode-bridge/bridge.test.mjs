@@ -118,3 +118,56 @@ test('review 1: two requests take turns, so one never pastes into the tab of the
   assert.deepEqual(log.map((x) => x[0]), [OPEN, 'clipboard', FOCUS, PASTE, OPEN, 'clipboard', FOCUS, PASTE]);
   assert.deepEqual(log[4], [OPEN, other]);
 });
+
+// Plan 041 slice 5: the cockpit takes a session, so the bridge closes its chat tab (the extension then ends its process).
+const closer = (fake) => { const closed = []; fake.vscode.window.tabGroups.close = async (t) => { closed.push(t); fake.log.push(['close']); return true; }; return closed; };
+
+test('release brings the session\'s chat tab forward and closes that tab, nothing else', T, async () => {
+  const fake = fakeVscode({ tabs: 1 });
+  const closed = closer(fake);
+  const r = await createHandler({ vscode: fake.vscode, pid: 7, sleep: noWait })('POST', '/release', { session: ID });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { closed: true });
+  assert.deepEqual(fake.log, [[OPEN, ID], ['close']]);
+  assert.match(closed[0].input.viewType, /claudeVSCodePanel/, 'the chat tab');
+});
+
+test('release: its tab not in the window (the open command made one) closes nothing; a tab that never comes forward is left alone', T, async () => {
+  // Review 1 #1: the window's one chat tab is then another session's, and may still be the active one.
+  const opens = fakeVscode({ tabs: 1, opensTab: true, reveals: false });
+  const shut = closer(opens);
+  const a = await createHandler({ vscode: opens.vscode, pid: 7, sleep: noWait })('POST', '/release', { session: ID });
+  assert.equal(a.status, 409);
+  assert.match(a.body.error, /not open in that window/);
+  assert.deepEqual(shut, [], 'the other session\'s tab is never closed');
+  const never = fakeVscode({ tabs: 1, reveals: false });
+  const closed = closer(never);
+  const b = await createHandler({ vscode: never.vscode, pid: 7, sleep: noWait })('POST', '/release', { session: ID });
+  assert.equal(b.status, 409);
+  assert.match(b.body.error, /did not come forward/);
+  assert.deepEqual(closed, [], 'another editor is never closed');
+  assert.equal((await createHandler({ vscode: never.vscode, pid: 7 })('POST', '/release', { session: 'x' })).status, 400);
+});
+
+test('recheck: a tab the open command makes late (another session\'s tab active) is waited for: nothing is closed', T, async () => {
+  const fake = fakeVscode({ tabs: 1 });
+  const closed = closer(fake);
+  // The window's one chat tab is B's, active right after the open command; A's tab comes only after a moment.
+  let pending = false;
+  const run = fake.vscode.commands.executeCommand;
+  fake.vscode.commands.executeCommand = async (...a) => { await run(...a); if (a[0] === OPEN) pending = true; };
+  const sleep = async () => { if (pending) { pending = false; fake.vscode.window.tabGroups.activeTabGroup.tabs.push({ input: { viewType: 'mainThreadWebview-claudeVSCodePanel' } }); } };
+  const r = await createHandler({ vscode: fake.vscode, pid: 7, sleep })('POST', '/release', { session: ID });
+  assert.equal(r.status, 409);
+  assert.deepEqual(closed, [], 'B\'s tab is never closed');
+});
+
+test('review 1: with another chat tab in the window, the active one may be another session: nothing is closed', T, async () => {
+  const fake = fakeVscode({ tabs: 2 });
+  const closed = closer(fake);
+  const r = await createHandler({ vscode: fake.vscode, pid: 7, sleep: noWait })('POST', '/release', { session: ID });
+  assert.equal(r.status, 409);
+  assert.match(r.body.error, /2 Claude tabs are open/);
+  assert.deepEqual(closed, []);
+  assert.deepEqual(fake.log, [], 'not even brought forward');
+});

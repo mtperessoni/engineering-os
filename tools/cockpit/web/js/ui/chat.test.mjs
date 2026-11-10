@@ -30,16 +30,23 @@ test('the Chat tab lists only the task\'s sessions, opens its key one, the key o
   assert.match(s(chatTab(row, [], [])), /No session worked on this ticket yet/);
 });
 
-test('the composer follows the one-writer rule: open in VS Code fills its box there; closed resumes it here; driven is the drive panel', T, () => {
+test('the composer: open in VS Code, the cockpit takes it; closed resumes it here; driven is the drive panel', T, () => {
   setup();
   const vsc = ses('v', { live: true, status: 'idle', waits: true, open: { session: 'vscode://x' }, entrypoint: 'claude-vscode', ask: { kind: 'question', questions: ['Go?'], options: [], summary: 'Go?' } });
   const inVsc = s(chatTab(row, [vsc], [vsc]));
-  assert.match(inVsc, /data-reply-card="v"/, 'its reply card fills the box of its VS Code tab');
-  assert.match(inVsc, /data-open-session="v"/);
+  // Plan 041 slice 5 (owner, 2026-11-10): the cockpit takes the session and answers it here, never through VS Code's box.
+  assert.match(inVsc, /data-drive-takeback="v"/, 'take control here');
+  assert.match(inVsc, /data-drive-draft="v"/, 'with the message that starts its next turn');
+  assert.match(inVsc, /data-drive-card="v" data-drive-view="dock"/, 'the drive panel replaces it once taken');
+  assert.doesNotMatch(inVsc, /data-reply-card/, 'no paste into VS Code');
   assert.doesNotMatch(inVsc, /data-drive-handback/, 'never two writers');
+  assert.match(inVsc, /closes its tab in VS Code/i, 'says what happens there');
   const busy = s(chatTab(row, [ses('b', { live: true, status: 'busy', entrypoint: 'claude-vscode' })], []));
-  assert.match(busy, /read only/i);
-  assert.doesNotMatch(busy, /data-reply-card|data-drive-handback/);
+  assert.match(busy, /data-drive-takeback="b" disabled/, 'never mid-turn');
+  assert.match(busy, /working in VS Code/i);
+  const term = s(chatTab(row, [ses('t', { live: true, status: 'idle', entrypoint: 'cli' })], []));
+  assert.match(term, /read only/i, 'a terminal session has no tab to close');
+  assert.doesNotMatch(term, /data-drive-takeback|data-drive-handback/);
   const closed = s(chatTab(row, [ses('c')], []));
   assert.match(closed, /data-drive-handback="c"/, 'a closed one is resumed from here');
   assert.match(closed, /data-drive-draft="c"/);
