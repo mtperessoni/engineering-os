@@ -1,16 +1,15 @@
 // The ticket's Chat tab (plan 041 D3): the Live tab's layout over the task's own sessions. The side lists them, newest
 // first, the key one in bold; the conversation is the picked one's (the key one by default), read from Claude's own
 // transcript (ui/live.js, /api/live). One writer at a time: a session the cockpit drives answers through the drive
-// panel; one open in VS Code is followed read only, its reply card filling the box of its tab there; a closed one is
-// resumed from here by a hand back (plan 038).
+// panel; one open in VS Code is taken by the cockpit, its tab there closing first (plan 041 slice 5, takeback.mjs); a
+// closed one is resumed from here by a hand back (plan 038); a terminal session is followed read only.
 import { ms } from '../../../shared/time.mjs';
 import { ago } from '../clock.js';
-import { folderName, sesName, waitsForYou } from '../derive.js';
+import { folderName, sesName } from '../derive.js';
 import { html } from '../html.js';
-import { driveDock, driveJob, driveNow, driveState } from './drive.js';
+import { driveDock, driveJob, driveNow, driveState, driveTakeDock } from './drive.js';
 import { liveStream } from './live.js';
 import { empty, href, openBtn, pill } from './parts.js';
-import { replyBody } from './reply.js';
 import { chatHref, keySession, sessionWord } from './sessions.js';
 
 /** The address after #/ch/<project>/: the subject (it may hold slashes), then ~<session> when one is named. */
@@ -36,11 +35,9 @@ function sideItem(row, x, { on, key }) {
 function dock(x) {
   const j = driveJob(x.id);
   if (j) return html`${driveDock(j, x)}<p class="muted fs-12 lv-hint">Ctrl+Enter to send</p>`;
-  if (x.live) {
-    const busy = x.status === 'busy';
-    const note = html`<p class="muted lv-ro">Followed read only: it is open ${where(x)}${busy ? ' and working' : ''}. One writer at a time${x.open?.session ? ': answer it there' : ''}.</p>`;
-    return html`${note}${!busy && waitsForYou(x) && x.open?.session ? replyBody(x) : ''}${openBtn(x) ? html`<div class="reply-go">${openBtn(x)}</div>` : ''}`;
-  }
+  // Open in VS Code: the cockpit takes it (plan 041 slice 5, owner 2026-11-10), its tab there closing first: one writer.
+  if (x.live && x.entrypoint === 'claude-vscode') return driveTakeDock(x);
+  if (x.live) return html`<p class="muted lv-ro">Followed read only: it is open ${where(x)}${x.status === 'busy' ? ' and working' : ''}, with no tab the cockpit can close. Answer it there.</p>${openBtn(x) ? html`<div class="reply-go">${openBtn(x)}</div>` : ''}`;
   // Closed: nobody writes to it, so the cockpit may resume it (drive.mjs handback), keeping its whole history.
   return html`<p class="muted lv-ro">Closed ${ago(x.last)}. Write to resume it here, steered from the cockpit.</p>${driveDock({ id: x.id, cwd: x.cwd, state: 'ended' }, x)}`;
 }

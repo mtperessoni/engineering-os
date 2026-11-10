@@ -7,7 +7,8 @@
 .tk-tabs > .ana-tabs a { margin-bottom: 0; }
 
 /* The Chat tab (plan 041): the Live tab's layout under the ticket's head. */
-.tk-chat { height: calc(100dvh - 300px); min-height: 520px; }
+/* Owner, 2026-11-10: a bigger chat. Nearly the screen's height (the ticket's head scrolls above it), a narrower side. */
+.tk-chat { grid-template-columns: 260px minmax(0, 1fr); height: calc(100dvh - 120px); min-height: 640px; }
 .tk-chat .lv-title { margin: 0; font-size: var(--fs-lg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tk-chat-ses .tile-head .ses-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); }
 .tk-chat-ses:not(.key) .ses-name { font-weight: var(--fw-medium); color: var(--ink-2); }

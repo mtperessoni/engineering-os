@@ -320,7 +320,8 @@ test('drive: start in a connected folder, send, interrupt, stop, take over into 
   let busy = false, observed = 0, continuing = false;
   const control = { start: () => ({ id: 'j9', state: 'running' }), get: () => null, list: () => [], stop: () => false, stopAll: () => {}, running: (id) => id === 'aaaaaaaa-1' && continuing };
   const opener = { open: async () => ({}), forward: async () => ({}), resume: async (s) => { did.push(['resume', s.id, s.cwd, s.live]); return { window: 'c:/Projects/x' }; } };
-  const bridges = { windows: () => [{ id: 7, folders: ['C:\\Projects\\x'] }], compose: async () => ({}), start: async () => ({}) };
+  const bridges = { windows: () => [{ id: 7, folders: ['C:\\Projects\\x'] }], compose: async () => ({}), start: async () => ({}), release: async () => { released += 1; return { closed: true }; } };
+  let released = 0;
   const other = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, drive, control, opener, bridges, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
   const p2 = await other.start();
   const req = (p, { method = 'POST', body = null, headers = {} } = {}) => new Promise((resolve, reject) => {
@@ -352,6 +353,12 @@ test('drive: start in a connected folder, send, interrupt, stop, take over into 
     assert.equal((await post('/api/drive/handback', { session: 'aaaaaaaa-1', text: 'back' })).status, 202);
     assert.deepEqual(did.at(-1), ['handback', 'aaaaaaaa-1', 'back']);
     assert.ok(observed > 0, 'each rebuild shows the drive the snapshot\'s sessions');
+    // Plan 041 slice 5: take a session from VS Code; one that is not open there is refused before its tab is touched.
+    assert.equal((await post('/api/drive/takeback', { session: 'nope', text: 'x' })).status, 404);
+    const tb = await post('/api/drive/takeback', { session: 'aaaaaaaa-1', text: 'go' });
+    assert.equal(tb.status, 409);
+    assert.match(tb.body.error, /not open any more/);
+    assert.equal(released, 0, 'its VS Code tab untouched');
     // Review 1 #3: plan 017's continue and a hand back never run two processes on one session.
     continuing = true;
     assert.match((await post('/api/drive/handback', { session: 'aaaaaaaa-1', text: 'back' })).body.error, /already continuing/);

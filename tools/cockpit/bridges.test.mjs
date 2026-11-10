@@ -110,3 +110,16 @@ test('review 1: two windows holding the same folder are refused: the wrong one w
   await deeper.bridges.compose({ ...live, cwd: 'c:/Projects/a/sub/x' }, 'y');
   assert.match(deeper.calls[0].url, /:22\//, 'the deepest folder still decides');
 });
+
+// Plan 041 slice 5: the cockpit takes a session, so the window that holds it closes its chat tab, never coming forward.
+test('release asks the window of the session folder to close its tab, without bringing the window forward', T, async () => {
+  const { bridges, calls, forwards } = setup();
+  await bridges.release(live);
+  assert.deepEqual(calls, [{ url: 'http://127.0.0.1:11/release', token: 'ta', body: { session: ID } }]);
+  assert.deepEqual(forwards, [], 'no window steals the focus');
+  await assert.rejects(bridges.release({ ...live, live: false }), /not open in VS Code/);
+  await assert.rejects(bridges.release({ ...live, cwd: 'c:/Other' }), /no connected VS Code window holds/);
+  const two = setup([{ pid: 1, port: 11, token: 'ta', folders: ['c:/Projects/a'] }, { pid: 3, port: 33, token: 'tc', folders: ['c:/Projects/a'] }]);
+  await assert.rejects(two.bridges.release(live), /2 VS Code windows hold/);
+  assert.deepEqual(two.calls, []);
+});

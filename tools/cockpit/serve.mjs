@@ -36,6 +36,7 @@ import { launchProblem, launchPrompt } from './shared/launch.mjs';
 import { lastMessageOf } from './message.mjs';
 import { readLive } from './live.mjs';
 import { safeId } from './shared/reply.mjs';
+import { permissionModeOf, takeback } from './takeback.mjs';
 import { cronsOf } from './sources/crons.mjs';
 import { inboxOf, inboxJson } from './shared/inbox.mjs';
 import { limitsOf } from './shared/topics.mjs';
@@ -48,7 +49,7 @@ const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'] };
 const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
 const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 const FILE_MAX = 512 * 1024;
-const DRIVE_POSTS = new Set(['/api/drive/start', '/api/drive/send', '/api/drive/interrupt', '/api/drive/stop', '/api/drive/takeover', '/api/drive/handback']);
+const DRIVE_POSTS = new Set(['/api/drive/start', '/api/drive/send', '/api/drive/interrupt', '/api/drive/stop', '/api/drive/takeover', '/api/drive/handback', '/api/drive/takeback']);
 const CRONS_MS = 30000; // how long the scheduled jobs' answer is kept
 const PLAYBOOKS_MS = 60000; // how long an answer read from many transcripts (playbooks, hours) is kept
 const REGISTRY_MS = 300; // registry changes within this window share one rebuild (plan 023 slice 4)
@@ -466,6 +467,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
 
   // Plan 038: drive a session. A new one starts in a folder that a connected VS Code window holds (where a take over
   // lands), spelt as the window spells it; a hand back reads the session from a snapshot rebuilt now, like /api/continue.
+  const taking = new Set(); // plan 041 slice 5: the sessions being taken from VS Code now, one request each (takeback.mjs)
   async function driveWrite(res, pathname, body) {
     const id = String(body.id ?? '');
     const refuse = (e, code = 409) => json(res, { error: e.message }, code);
@@ -489,12 +491,25 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
         return json(res, { job: j, error: e.message, link: `vscode://anthropic.claude-code/open?session=${encodeURIComponent(j.id)}` });
       }
     }
+    // Plan 041 slice 5: a resumed session keeps the permission mode its transcript last recorded (allowed ones only).
+    const modeOf = (sid) => (safeId(sid) ? permissionModeOf(transcriptIndex(projectsDir, scans, sid).get(sid)) : null);
+    if (pathname === '/api/drive/takeback') {
+      // Take a session open in VS Code: its tab closes through the bridge, then the drive resumes it (takeback.mjs).
+      const sid = String(body.session ?? '');
+      if (control.running?.(sid)) return json(res, { error: 'the cockpit is already continuing this session' }, 409);
+      rebuild();
+      if (error) return json(res, { error: `the snapshot cannot be rebuilt, so whether the session is open is unknown: ${error}` }, 503);
+      const read = (x) => { rebuild(); return error ? null : snap?.sessions.find((y) => y.id === x) ?? null; };
+      const r = await takeback({ id: sid, text: body.text, mode: modeOf(sid), read, check: (s, t) => drive.check(s, t), release: (s) => bridges.release(s),
+        handback: (s, t, o) => drive.handback(s, t, o), taking, stepMs: 1000 });
+      return r.job ? json(res, r.job, 202) : json(res, { error: r.error }, r.status);
+    }
     rebuild();
     if (error) return json(res, { error: `the snapshot cannot be rebuilt, so whether the session is open is unknown: ${error}` }, 503);
     const s = snap?.sessions.find((x) => x.id === body.session);
     if (!s) return json(res, { error: 'no such session' }, 404);
     if (control.running?.(s.id)) return json(res, { error: 'the cockpit is already continuing this session' }, 409);
-    try { return json(res, drive.handback(s, body.text), 202); } catch (e) { return refuse(e); }
+    try { return json(res, drive.handback(s, body.text, { mode: modeOf(s.id) }), 202); } catch (e) { return refuse(e); }
   }
 
   // A request that throws answers 500 with the reason; it never takes the server down.

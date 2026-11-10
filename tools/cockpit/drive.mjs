@@ -11,6 +11,7 @@ import path from 'node:path';
 import { contextOf } from '../hooks/account-guard.mjs';
 import { childEnv, findClaude, killTree } from './control.mjs';
 import { REPLY, safeId } from './shared/reply.mjs';
+import { MODES } from './takeback.mjs';
 
 const STEPS = 12; // the last steps a card shows
 const STEP_CHARS = 300;
@@ -177,8 +178,9 @@ export function createDrive({ spawn = nodeSpawn, bin = undefined, exists = fs.ex
       });
     },
     /** Take a session back into the cockpit (it may be one the cockpit never drove): resume it with -r and this text.
-     *  s: the snapshot's session record, read just now. Refused while any process has it open. */
-    handback(s, text) {
+     *  s: the snapshot's session record, read just now. Refused while any process has it open. mode: the permission mode
+     *  it had (takeback.mjs permissionModeOf), passed on only from the allowed list (plan 041 slice 5). */
+    handback(s, text, { mode = null } = {}) {
       if (!s || !safeId(s.id)) throw new Error('no such session');
       const t = textOf(text);
       if (procs.has(s.id)) throw new Error('the cockpit is still running this session');
@@ -193,8 +195,15 @@ export function createDrive({ spawn = nodeSpawn, bin = undefined, exists = fs.ex
       job.cwd = s.cwd;
       const exe = claude(job.cwd);
       jobs.set(s.id, job);
-      run(job, exe, ['-r', s.id, '-p', ...STREAM], t);
+      run(job, exe, ['-r', s.id, '-p', ...STREAM, ...(MODES.has(mode) ? ['--permission-mode', mode] : [])], t);
       return view(job);
+    },
+    /** What a hand back would refuse (the message, its folder, its account, claude), asked before the cockpit closes a
+     *  VS Code tab to take the session (plan 041 slice 5, review 1 #4). Starts nothing. */
+    check(s, text) {
+      if (!s || !safeId(s.id)) throw new Error('no such session');
+      textOf(text);
+      claude(s.cwd);
     },
     /** The server's snapshot after each rebuild: a session handed to VS Code is marked once its tab shows live. */
     observe(sessions) {

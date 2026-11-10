@@ -32,11 +32,13 @@ export function createBridges({ dir = bridgesDir(), alive = pidAlive, fetchFn = 
     } catch { return false; }
   }
 
-  async function call(b, route, body, cwd) {
+  async function call(b, route, body, cwd, { front = true } = {}) {
     // Before the window comes forward: while the browser has the focus, the page can still copy the text.
     if (!await answers(b)) throw new Error('that VS Code window does not answer: reload it');
-    try { await forward(cwd); } catch { /* the text still goes to its box, on the clipboard too */ }
-    if (gapMs) await new Promise((r) => setTimeout(r, gapMs));
+    if (front) {
+      try { await forward(cwd); } catch { /* the text still goes to its box, on the clipboard too */ }
+      if (gapMs) await new Promise((r) => setTimeout(r, gapMs));
+    }
     const r = await fetchFn(`http://127.0.0.1:${b.port}${route}`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-bridge-token': b.token }, body: JSON.stringify(body), signal: AbortSignal.timeout(CALL_MS),
     });
@@ -45,18 +47,30 @@ export function createBridges({ dir = bridgesDir(), alive = pidAlive, fetchFn = 
     return v;
   }
 
+  /** The one connected window that holds a live VS Code session's folder; it rejects otherwise. */
+  function holderOf(s) {
+    if (!s?.live || s.entrypoint !== 'claude-vscode') throw new Error('this session is not open in VS Code');
+    const held = holdersOf(s.cwd, read());
+    if (!held.length) throw new Error(`no connected VS Code window holds ${s.cwd}`);
+    // Nothing says which of them has the tab, and the other one would open a second tab on a live session.
+    if (held.length > 1) throw new Error(`${held.length} VS Code windows hold ${s.cwd}: close one`);
+    return held[0];
+  }
+
   return {
     /** The connected windows, without their tokens. */
     windows: () => read().map((b) => ({ id: b.pid, folders: b.folders })),
     /** The text in the box of a live VS Code session's chat tab. */
     compose(s, text) {
-      if (!s?.live || s.entrypoint !== 'claude-vscode') return Promise.reject(new Error('this session is not open in VS Code'));
-      const list = read();
-      const held = holdersOf(s.cwd, list);
-      if (!held.length) return Promise.reject(new Error(`no connected VS Code window holds ${s.cwd}`));
-      // Nothing says which of them has the tab, and the other one would open a second tab on a live session.
-      if (held.length > 1) return Promise.reject(new Error(`${held.length} VS Code windows hold ${s.cwd}: close one`));
-      return call(held[0], '/compose', { session: s.id, text }, s.cwd);
+      let b;
+      try { b = holderOf(s); } catch (e) { return Promise.reject(e); }
+      return call(b, '/compose', { session: s.id, text }, s.cwd);
+    },
+    /** Plan 041 slice 5: close a live VS Code session's chat tab, so the cockpit can take it; the window stays behind. */
+    release(s) {
+      let b;
+      try { b = holderOf(s); } catch (e) { return Promise.reject(e); }
+      return call(b, '/release', { session: s.id }, s.cwd, { front: false });
     },
     /** A new chat tab in a window, with the prompt in its box. */
     start(windowId, prompt) {

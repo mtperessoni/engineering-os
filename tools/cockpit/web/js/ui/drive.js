@@ -93,12 +93,29 @@ function driveDockBody(j, x) {
       <button class="chip" data-drive-stop="${j.id}" title="Stop the claude process the cockpit started">■ Stop</button><span class="muted fs-12" role="status" data-drive-status="${j.id}"></span></div>`;
   } else if (j.state === 'handing') {
     controls = html`<p class="muted m-0">Ending its turn here, then opening it in VS Code…</p>`;
+  } else if (live && x.entrypoint === 'claude-vscode') {
+    controls = takeControls(x); // plan 041 slice 5 (review 1 #5): open in VS Code again, the cockpit takes it back
   } else if (live) {
-    controls = html`<p class="muted m-0">${j.state === 'vscode' ? 'It is in VS Code: answer it there.' : 'It is open somewhere else.'} To bring it back here, close its tab first: one writer at a time.</p>`;
+    controls = html`<p class="muted m-0">It is open somewhere else. To bring it back here, close it there first: one writer at a time.</p>`;
   } else {
     controls = html`${box(j, 'Your message to take it back')}<div class="reply-go"><button class="btn primary" data-drive-handback="${j.id}" title="Resume this session here, steered from the cockpit">▶ Hand back to the cockpit</button><span class="muted fs-12" role="status" data-drive-status="${j.id}"></span></div>`;
   }
   return html`${warn}${controls}`;
+}
+
+/** Plan 041 slice 5: a session open in VS Code, taken by the cockpit: its tab there closes, then it resumes here with the
+ *  message (takeback.mjs). Never mid-turn. Once taken, the drive panel replaces this one (its card and view). */
+export function driveTakeDock(x) {
+  records.set(x.id, x);
+  return html`<div class="drive lv-dock-in" data-drive-card="${x.id}" data-drive-view="dock">${takeControls(x)}</div>`;
+}
+
+/** Take control of a session open in VS Code: a box and the button, refused mid-turn (at work, or on a prompt: review 1 #2). */
+function takeControls(x) {
+  const wait = x.status === 'busy' ? 'It is working in VS Code: take control once its turn ends, or interrupt it there.'
+    : x.on_prompt ? 'It waits on a prompt in VS Code: answer it there first, then take control.' : '';
+  return html`${wait ? html`<p class="muted m-0">${wait}</p>` : box({ id: x.id }, 'Your message: the cockpit takes the session and sends it')}<div class="reply-go"><button class="btn primary" data-drive-takeback="${x.id}"${wait ? html` disabled` : ''} title="Closes its tab in VS Code, then resumes it here, steered from the cockpit">▶ Take control here</button><span class="muted fs-12" role="status" data-drive-status="${x.id}"></span></div>
+    <p class="muted fs-12 m-0">Take control closes its tab in VS Code and runs it from here, in the permission mode it had there. Take over in VS Code gives it back.</p>`;
 }
 
 /** The message being written (main.js's input listener calls it). */
@@ -161,16 +178,17 @@ export async function driveStart(body, { post = postJson } = {}) {
 /** A click on a panel's button (main.js's ACTIONS route data-drive-*). It redraws the panel, never the page. */
 export async function driveAction(t, { post = postJson, go = (u) => { location.href = u; } } = {}) {
   const d = t.dataset;
-  const id = d.driveSend ?? d.driveInterrupt ?? d.driveStop ?? d.driveTakeover ?? d.driveHandback;
+  const id = d.driveSend ?? d.driveInterrupt ?? d.driveStop ?? d.driveTakeover ?? d.driveHandback ?? d.driveTakeback;
   if (!id) return;
   const text = String(drafts.get(id) ?? '').trim();
-  if ((d.driveSend || d.driveHandback) && !text) { status(id, 'Write a message first'); return; }
+  if ((d.driveSend || d.driveHandback || d.driveTakeback) && !text) { status(id, 'Write a message first'); return; }
   t.disabled = true;
   try {
     if (d.driveSend) { took(await post('/api/drive/send', { id, text })); drafts.delete(id); redraw(id); }
     else if (d.driveInterrupt) took(await post('/api/drive/interrupt', { id }));
     else if (d.driveStop) { await post('/api/drive/stop', { id }); poll(id); }
     else if (d.driveHandback) { took(await post('/api/drive/handback', { session: id, text })); drafts.delete(id); redraw(id); }
+    else if (d.driveTakeback) { status(id, 'Closing its tab in VS Code…'); took(await post('/api/drive/takeback', { session: id, text })); drafts.delete(id); redraw(id); }
     else {
       status(id, 'Handing over to VS Code…');
       const r = await post('/api/drive/takeover', { id });

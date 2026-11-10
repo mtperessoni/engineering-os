@@ -175,6 +175,7 @@ const ACTIONS = {
   driveStop: (t) => { driveAction(t); },
   driveTakeover: (t) => { driveAction(t); },
   driveHandback: (t) => { driveAction(t); liveJump(); },
+  driveTakeback: (t) => { driveAction(t); liveJump(); }, // plan 041 slice 5: the cockpit takes a session open in VS Code
   // The Live tab: a tool group opened or closed, and the pill back to the bottom; the stream redraws itself.
   lvGroup: (t) => { liveToggle(t); },
   lvJump: () => { liveJump(); },
@@ -288,7 +289,7 @@ document.addEventListener('scroll', (e) => { if (e.target?.dataset?.lvStream) li
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !e.target.dataset?.driveDraft) return;
   e.preventDefault();
-  e.target.closest('[data-drive-card]')?.querySelector('[data-drive-send], [data-drive-handback]')?.click();
+  e.target.closest('[data-drive-card]')?.querySelector('[data-drive-send], [data-drive-handback], [data-drive-takeback]')?.click();
 });
 document.addEventListener('keydown',
   (e) => { if (e.key === 'Enter' && e.target.id === 'start-text') { e.preventDefault(); startGo().then(render); render(); } if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') { if (!$('#drawer').hidden) e.preventDefault(); closeDrawer(); } });
