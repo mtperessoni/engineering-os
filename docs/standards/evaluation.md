@@ -45,6 +45,7 @@ For playbooks only, wall time is a **regression guard**: a version more than 25%
 
 | Part | Load when |
 |---|---|
+| [evaluation/eval-driven-development.md](evaluation/eval-driven-development.md) | Changing a component and showing it improved without a regression; auditing the runs of a period; writing or calibrating a grader, code or AI |
 | [evaluation/eval-types.md](evaluation/eval-types.md) | Choosing which evals a component needs; reading or changing a lint check (LC rows) |
 | [evaluation/formats-and-runner.md](evaluation/formats-and-runner.md) | Creating a component's `evals/` folder; writing `eos eval`; running a replay or reading field runs; setting a cost budget |
 | [evaluation/field-metrics-and-reviews.md](evaluation/field-metrics-and-reviews.md) | Setting up metric collection; the monthly report; proposing a deprecation |
