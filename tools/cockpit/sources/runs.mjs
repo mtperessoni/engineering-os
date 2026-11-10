@@ -258,7 +258,10 @@ export function readRun(loc, { cache, phases, skipped }) {
     repos: Object.entries(s.repos ?? {}).map(([key, r]) => ({ key, branch: r?.branch ?? null, base: r?.base ?? null, worktree: r?.worktree ?? null })),
     handoff: s.handoff ?? null,
     events, problems, running: running.map((p) => ({ pid: p.pid ?? null, task_id: p.task_id ?? null, ts: p.ts ?? null })),
-    evidence: events.filter((e) => e.kind === 'evidence').map((e) => ({ id: e.id, claim: e.claim, status: e.status, artifact: e.artifact, ts: e.ts })),
+    // One row per id: a later line of the same id (a correction) replaces the earlier one, in the place the id first took.
+    // A line without a string id stays its own row.
+    evidence: [...events.filter((e) => e.kind === 'evidence').reduce((m, e, i) => m.set(typeof e.id === 'string' ? e.id : i,
+      { id: e.id, claim: e.claim, status: e.status, artifact: e.artifact, ts: e.ts }), new Map()).values()],
     side_effects: events.filter((e) => e.kind === 'side_effect').map((e) => ({ action: e.action, target: e.target, ts: e.ts })),
     reviews: events.filter((e) => e.kind === 'review').map((e) => ({ round: e.round, critical: e.critical, high: e.high, result: e.result, ts: e.ts })),
     timeline: { lanes, marks, phases: phaseSpans(lanes, marks, status, waiting) },

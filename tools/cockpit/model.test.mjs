@@ -407,6 +407,26 @@ test('plan 028: a PR subject takes its title from the code host; a title from a 
   assert.equal(s.subjects.find((x) => x.subject === 'pr-fe-81').title, 'From the intake');
 });
 
+test('runs: a corrected evidence id shows once, as its last line says', T, () => {
+  // A bug-resolution run, 2026-11-10: an evidence id was appended again as refuted, and the run page still counted the first line as a confirmed fact.
+  const { vault, opts } = fixture();
+  const dir = 'projects/a/tickets/ABC-31/runs/bug-resolution-r1';
+  write(vault, {
+    [`${dir}/state.yaml`]: state({ subject: 'ABC-31', status: 'active' }),
+    [`${dir}/evidence/a.md`]: 'a\n', [`${dir}/evidence/b.md`]: 'b\n',
+    [`${dir}/ledger.jsonl`]: ledger([
+      { ts: iso(30), kind: 'evidence', id: 'E-1', claim: 'TEST changed', status: 'confirmed', artifact: 'evidence/a.md' },
+      { ts: iso(31), kind: 'evidence', id: 'E-2', claim: 'other', status: 'confirmed', artifact: 'evidence/b.md' },
+      { ts: iso(40), kind: 'evidence', id: 'E-1', claim: 'correction: TEST did not change', status: 'refuted', artifact: 'evidence/b.md' },
+      { ts: iso(41), kind: 'evidence', claim: 'no id one', status: 'probable', artifact: 'evidence/a.md' },
+      { ts: iso(42), kind: 'evidence', claim: 'no id two', status: 'probable', artifact: 'evidence/a.md' },
+    ]),
+  });
+  const r = buildSnapshot(opts).runs.find((x) => x.subject === 'ABC-31');
+  assert.deepEqual(r.evidence.map((e) => [e.id, e.status, e.claim]), [['E-1', 'refuted', 'correction: TEST did not change'], ['E-2', 'confirmed', 'other'],
+    [undefined, 'probable', 'no id one'], [undefined, 'probable', 'no id two']], 'a line without an id stays its own row');
+});
+
 test('waiting run under plan 012: `sheet` is a kind whose file is sheets/<kind>.md; an exception stop has no file', T, () => {
   const { vault, opts } = fixture();
   const run = (sub, sheet) => ({

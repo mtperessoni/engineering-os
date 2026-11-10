@@ -392,12 +392,15 @@ const quoted = (v) => `"${String(v).replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\
 /** Silence longer than this is a break whoever writes next: a resumed session may keep its id. No gap between two ledger
  *  lines of the 63 eval runs passed 9 minutes (2026-11-08), so two hours leaves room for a long check. */
 const LONG_SILENCE_MS = 2 * 60 * 60000;
+const ownerReplied = (e) => e.kind === 'answer' && e.standing !== true && e.item !== 'revoked';
 
 /** The run's clock (run contract §6): minutes from `started` to `end`, less the time nobody could work on the run: the gap
  *  after a `waiting` gate line, the gap before a session new to the run takes over, and any silence past two hours. Without
  *  this a run resumed the next day was over budget at its first check. `session` is the session asking, for the stretch
  *  from the last line to `end`. A shorter silence counts as work, so a long check spends budget; two sessions taking turns
- *  are no break, so the clock keeps running for them. */
+ *  are no break, so the clock keeps running for them. The gap that ends at the owner's answer is a wait too, even when the
+ *  stop to ask was not written as a waiting gate (a bug-resolution run, 2026-11-10: 47 min of the owner's reply counted as work);
+ *  a standing answer and a revoke are written without a wait, so the time before them still counts. */
 export function activeMinutes(entries, started, end, session) {
   const startedAt = Date.parse(String(started));
   const endAt = typeof end === 'number' ? end : Date.parse(String(end));
@@ -415,7 +418,7 @@ export function activeMinutes(entries, started, end, session) {
     const at = Date.parse(e.ts);
     if (Number.isNaN(at)) continue;
     const gap = Math.max(0, at - prevAt);
-    if (paused(prev, gap, e.session)) idle += gap;
+    if (paused(prev, gap, e.session) || ownerReplied(e)) idle += gap;
     prev = e;
     prevAt = Math.max(prevAt, at);
     if (e.session) { seen.add(e.session); lastSession = e.session; }
