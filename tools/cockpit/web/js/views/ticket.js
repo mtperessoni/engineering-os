@@ -1,5 +1,6 @@
-// A ticket (or plan, PR, branch): its type, state and the delivery pipeline's tags; its track (plan 037); what it did, what ran and what is left;
-// your move, its pull request's history and its story, and beside them the PR, the criteria and what needs a look.
+// A ticket (or plan, PR, branch): its type and the delivery pipeline's tags, then a tab (plan 037 slice 4). Overview: its track, what it
+// did, what ran and what is left, your move and its runs. Timeline: its stations on one clock and its story. Pull request: its PR and
+// that PR's history. Criteria: the matrix.
 import { plural } from '../../../shared/format.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { KIND, SOURCE_WORDS } from '../../../shared/vocab.mjs';
@@ -10,7 +11,7 @@ import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { moveOf, movePanel } from '../ui/move.js';
 import { overview, typeTag } from '../ui/overview.js';
-import { deliveryTags, deliveryTrack } from '../ui/track.js';
+import { deliveryTags, deliveryTrack, stationTimeline } from '../ui/track.js';
 import { card, empty, href, link, reveal, tech } from '../ui/parts.js';
 import { prStoryCard } from '../ui/prstory.js';
 import { runsCard } from '../ui/runs.js';
@@ -54,7 +55,7 @@ function unstartedPage(project, source, task) {
     ${card('The story', html`<div class="empty">Nobody has worked on it yet.</div>`, { cls: 'tk-story' })}</div>`;
 }
 
-export async function viewTicket(project, subject, runId) {
+export async function viewTicket(project, subject, runId, tab = 'story') {
   const s = S.snap;
   const row = s.subjects.find((x) => x.project === project && x.subject === subject);
   if (!row) {
@@ -74,32 +75,42 @@ export async function viewTicket(project, subject, runId) {
   const keys = new Set(taskRows(row).map((r) => r.subject));
   const alerts = s.alerts.filter((a) => a.project === project && keys.has(a.subject) && !(row.mentioned ?? []).includes(a.session) && (S.details || a.severity !== 'low'));
   const keyIsTitle = row.kind !== 'ticket' || !row.title;
-  const move = moveOf({ row, run, runs, sessions, onTask });
-  const msg = move.kind === 'ask' ? await lastMessage(move.session.id, move.session.last) : null;
-  const footer = html`${mentioned.length ? html`<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${
-    shown('mentioned') ? html`<div class="list mt-8">${mentioned.map((x) => html`<a class="row" href="${
-      href.session(x.id)}"><div class="main"><div class="title">“${sesName(x)}”</div><div class="meta"><span>${
-        clock(x.started)}</span><span class="sep">${x.relation_why ?? 'only mentioned it'}</span></div></div></a>`)}</div>` : ''}</div>` : ''}
-    <div class="fold">${reveal('ticket-tech', 'technical details of each session')}${shown('ticket-tech') ? html`<div class="mt-10">${journal(sessions)}</div>` : ''}</div>`;
-  const hint = run && !run.legacy ? '' : 'no playbook run: the stages are inferred from what each session did (dashed)';
-  const flow = ticketFlow(project, subject);
-  // With their findings: what the status tags count as problems comes from each run's report.
-  const fullRuns = await Promise.all(runs.map((r) => detail('run', r.id).then((v) => v ?? r, () => r)));
-  return html`
-    <div class="tk-page"><div class="tk-head"><div class="crumbs">${link(href.project(project), projName(project))} / ${(KIND[row.kind] ?? KIND.ticket)[0].toLowerCase()}</div>
+  const head = html`<div class="tk-head"><div class="crumbs">${link(href.project(project), projName(project))} / ${(KIND[row.kind] ?? KIND.ticket)[0].toLowerCase()}</div>
       <div class="tk-title"><h1>${typeTag(row, runs, s.sources)} ${keyIsTitle ? subjectTitle(row) : html`<span class="tkey">${row.subject}</span> ${row.title}`}</h1><div class="tk-acts">${ticketMenu(row)}</div></div>
       ${deliveryTags(row)}
       ${factsLine(row, alerts)}</div>
-    <div class="tk-tabs">${ticketTabs(row.project, row.subject, 'story')}</div>
-    ${deliveryTrack(row)}
+    <div class="tk-tabs">${ticketTabs(row.project, row.subject, tab)}</div>`;
+  const page = (body) => html`<div class="tk-page">${head}${body}</div>`;
+  const flow = ticketFlow(project, subject);
+  if (tab === 'criteria') return page(criteriaCard(row) || card('Acceptance criteria', empty('No run recorded a criteria matrix.')));
+  if (tab === 'pr') {
+    // With their findings: what the PR's history counts as problems comes from each run's report.
+    const fullRuns = await Promise.all(runs.map((r) => detail('run', r.id).then((v) => v ?? r, () => r)));
+    const story = prStoryCard(row, { runs: fullRuns, sessions, notes: notesOf(row) });
+    const pr = prCard(row);
+    return page(story || pr ? html`<div class="tk-grid"><div class="tk-main">${story || card('Its history', empty('No pull request history recorded.'))}</div><aside class="tk-side" aria-label="The pull request">${pr}</aside></div>` : card('Pull request', empty('No pull request yet.')));
+  }
+  if (tab === 'timeline') {
+    const footer = html`${mentioned.length ? html`<div class="fold">${reveal('mentioned', `${plural(mentioned.length, 'other session')} only mentioned this ticket`)}${
+      shown('mentioned') ? html`<div class="list mt-8">${mentioned.map((x) => html`<a class="row" href="${
+        href.session(x.id)}"><div class="main"><div class="title">“${sesName(x)}”</div><div class="meta"><span>${
+          clock(x.started)}</span><span class="sep">${x.relation_why ?? 'only mentioned it'}</span></div></div></a>`)}</div>` : ''}</div>` : ''}
+      <div class="fold">${reveal('ticket-tech', 'technical details of each session')}${shown('ticket-tech') ? html`<div class="mt-10">${journal(sessions)}</div>` : ''}</div>`;
+    const hint = run && !run.legacy ? '' : 'no playbook run: the stages are inferred from what each session did (dashed)';
+    return page(html`${card('Stations over time', stationTimeline(row, runs), { cls: 'tk-tl' })}
+      ${storyCard(row, { footer, hint, top: lanes(row) })}
+      ${S.details && row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
+        ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
+      ${flowCard(flow)}`);
+  }
+  const move = moveOf({ row, run, runs, sessions, onTask });
+  const msg = move.kind === 'ask' ? await lastMessage(move.session.id, move.session.last) : null;
+  const look = lookCard(alerts);
+  return page(html`${deliveryTrack(row)}
     ${overview(row, { sources: s.sources, flow, runs })}
     <div class="tk-grid">
-      <div class="tk-main">${movePanel(move, { row, msg })}${prStoryCard(row, { runs: fullRuns, sessions, notes: notesOf(row) })}${storyCard(row, { footer, hint, top: lanes(row) })}</div>
-      <aside class="tk-side" aria-label="About this ticket">${prCard(row)}${criteriaCard(row)}${lookCard(alerts)}</aside>
-    </div></div>
-    ${S.details && row.milestones?.stepper?.length ? card('Progress', progressBar(row), { right: html`${outcomeBadge(row.outcome)}${row.bug
-      ? html` <span class="tag">bug</span>` : ''}${row.tracker_status ? html` <span class="tag">tracker: ${row.tracker_status}</span>` : ''}` }) : ''}
-    ${flowCard(flow)}
-    ${await runsCard(row, runs, sessions, pick?.id, flow)}
-`;
+      <div class="tk-main">${movePanel(move, { row, msg })}</div>
+      <aside class="tk-side" aria-label="About this ticket">${prCard(row)}${look}</aside>
+    </div>
+    ${await runsCard(row, runs, sessions, pick?.id, flow)}`);
 }

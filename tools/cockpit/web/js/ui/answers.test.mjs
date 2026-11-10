@@ -112,6 +112,27 @@ test('the head says its type and the three tags: where it is, who holds it, how 
   assert.doesNotMatch(head, /class="pill tk-state/, 'one answer for its state: the tags, no second pill');
 });
 
+test('the tabs: Overview, Timeline, Pull request, Criteria, Cost and effort; each opens its own address', T, async () => {
+  const page = await at('#/t/a/ABC-50');
+  const tabs = [...page.split('aria-label="Ticket views"')[1].split('</nav>')[0].matchAll(/href="#\/([a-z]+)\/[^"]+"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(tabs, [['t', 'Overview'], ['tl', 'Timeline'], ['pr', 'Pull request'], ['ac', 'Criteria'], ['c', 'Cost and effort']]);
+  assert.doesNotMatch(page, /class="prs"/, 'the PR history has its own tab');
+  assert.doesNotMatch(page, /class="card tk-story/, 'the story is on Timeline');
+  assert.match(await at('#/pr/a/ABC-50'), /class="prs"/);
+  assert.match(await at('#/ac/a/ABC-50'), /class="acgrid"/);
+  assert.match(await at('#/pr/a/ABC-50'), /href="#\/pr\/[^"]+"[^>]*aria-current="page"[^>]*>Pull request</);
+});
+
+test('Timeline: a row per station on one clock, each event a dot, each return an arrow down to Build', T, async () => {
+  const page = await at('#/tl/a/ABC-50');
+  const svg = page.split('<svg class="dtl"')[1]?.split('</svg>')[0] ?? assert.fail('no station timeline');
+  const rows = [...svg.matchAll(/class="dtl-name(?: at)?"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(rows, ['Understand', 'Plan', 'Build', 'Review', 'Test', 'Pull request', 'Done']);
+  assert.match(svg, /class="dtl-back"/, 'changes requested on the PR: an arrow back to Build');
+  assert.match(svg, /class="dtl-now [a-z]+"/, 'where it is now, up to now');
+  assert.match(page, /class="card tk-story/, 'the story is here');
+});
+
 test('a station only a session suggests says probable in words', T, async () => {
   const page = await at('#/t/a/ABC-51');
   const probable = [...page.split('class="dtrack"')[1].split('</ol>')[0].matchAll(/<li class="dst [a-z]+ prob[^"]*">.*?<\/li>/g)];
@@ -120,7 +141,7 @@ test('a station only a session suggests says probable in words', T, async () => 
 });
 
 test('the pull request\'s history: its events on one axis and in a list, newest first, each from where it was recorded', T, async () => {
-  const page = await at('#/t/a/ABC-50');
+  const page = await at('#/pr/a/ABC-50');
   const prs = page.split('class="prs"')[1].split('</article>')[0];
   assert.match(prs, /#5879/);
   assert.match(prs, /changes requested/);
@@ -131,12 +152,12 @@ test('the pull request\'s history: its events on one axis and in a list, newest 
   const feed = prs.split('class="prs-feed"')[1];
   assert.ok(feed.indexOf('Re-test') < feed.indexOf('First test'), 'newest first');
   assert.ok(!prs.includes('<img src=x'));
-  assert.doesNotMatch(await at('#/t/a/ABC-51'), /class="prs"/, 'no pull request, no card');
+  assert.doesNotMatch(await at('#/pr/a/ABC-51'), /class="prs"/, 'no pull request, no card');
 });
 
 test('everything on one time axis: one lane per kind of event, and only the lanes with data', T, async () => {
-  assert.doesNotMatch(await at('#/t/a/ABC-50'), /<svg class="lanes"/, 'one click away');
-  const page = await at('#/t/a/ABC-50', { show: new Set(['story-axis']) });
+  assert.doesNotMatch(await at('#/tl/a/ABC-50'), /<svg class="lanes"/, 'one click away');
+  const page = await at('#/tl/a/ABC-50', { show: new Set(['story-axis']) });
   assert.match(page, /<svg class="lanes"/);
   for (const lane of ['Flow', 'Test runs', 'Pull request', 'Notes']) assert.match(page, new RegExp(`lane-l[^>]*>${lane}<`));
   assert.match(page, /#5879/);
@@ -144,7 +165,7 @@ test('everything on one time axis: one lane per kind of event, and only the lane
 });
 
 test('one square per criterion, by group, with a legend; store text never becomes markup', T, async () => {
-  const page = await at('#/t/a/ABC-50');
+  const page = await at('#/ac/a/ABC-50');
   const squares = page.split('class="acgrid"')[1].split('class="aclegend"')[0];
   assert.equal((squares.match(/class="ac-sq /g) ?? []).length, 4);
   assert.match(squares, /AC-1/);
@@ -154,15 +175,16 @@ test('one square per criterion, by group, with a legend; store text never become
 });
 
 test('the report\'s own words on findings show; a card shows its criteria bar', T, async () => {
-  const page = await at('#/t/a/ABC-50');
+  const page = await at('#/ac/a/ABC-50');
   assert.match(page, /F1 fixed; open: 5 Low/);
   assert.match(await at('#/p/a'), /2\/3 criteria/);
 });
 
 test('a task with commits only draws no empty block, and says "not recorded" where nothing was', T, async () => {
   const page = await at('#/t/a/ABC-51');
-  assert.doesNotMatch(page, /class="acgrid"/);
-  assert.doesNotMatch(page, /Findings/);
+  const criteria = await at('#/ac/a/ABC-51');
+  assert.doesNotMatch(criteria, /class="acgrid"/);
+  assert.doesNotMatch(criteria, /Findings/);
   assert.match(tile(page, 'Done so far'), /not recorded/i);
   assert.match(tile(page, 'Done so far'), /Add the thing/);
   assert.match(tile(page, 'Pending and next'), /not recorded/i);

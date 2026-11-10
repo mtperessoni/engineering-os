@@ -53,9 +53,17 @@ export function auditCard(x) {
     <p class="say muted mt-12">Causes follow the transcript's order: a cache write is put on the tool results that arrived just before it, shared by their size. "≈ tokens" are characters ÷ 4.</p>`);
 }
 
-/** The two views of a ticket: its story and what it cost (CKP-ANA-13). */
-export const costHref = (project, subject) => `#/c/${encodeURIComponent(projSlug(project))}/${encodeURIComponent(subject)}`;
-export const ticketTabs = (project, subject, on) => html`<nav class="ana-tabs mt-14" aria-label="Ticket views"><a href="${href.ticket(project, subject)}" class="${on === 'story' ? 'on' : ''}" ${on === 'story' ? html`aria-current="page"` : ''}>Overview</a><a href="${costHref(project, subject)}" class="${on === 'cost' ? 'on' : ''}" ${on === 'cost' ? html`aria-current="page"` : ''}>Cost and effort</a></nav>`;
+/** The views of a ticket (plan 037 slice 4, CKP-ANA-13): its overview, its stations on a clock, its pull request (only when its
+ *  pipeline has one), its criteria and what it cost. Each its own address: #/t, #/tl, #/pr, #/ac, #/c. */
+const tabHref = (prefix) => (project, subject) => `#/${prefix}/${encodeURIComponent(projSlug(project))}/${encodeURIComponent(subject)}`;
+export const costHref = tabHref('c');
+const TICKET_TABS = [['story', 't', 'Overview'], ['timeline', 'tl', 'Timeline'], ['pr', 'pr', 'Pull request'], ['criteria', 'ac', 'Criteria'], ['cost', 'c', 'Cost and effort']];
+export const ticketTabs = (project, subject, on) => {
+  const row = S.snap?.subjects?.find((x) => x.project === project && x.subject === subject);
+  const hasPr = row?.delivery?.stations?.some((x) => x.key === 'pr') ?? true;
+  const tabs = TICKET_TABS.filter(([k]) => k !== 'pr' || hasPr || on === 'pr');
+  return html`<nav class="ana-tabs mt-14" aria-label="Ticket views">${tabs.map(([k, prefix, word]) => html`<a href="${tabHref(prefix)(project, subject)}" class="${on === k ? 'on' : ''}"${on === k ? html` aria-current="page"` : ''}>${word}</a>`)}</nav>`;
+};
 
 /** Why a ticket cost what it did (CKP-ANA-07, 13), read from the transcripts of all its sessions on request: new tokens
  *  by cause, the largest tool results, what of engineering-os the work used, and per playbook phase. */

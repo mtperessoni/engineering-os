@@ -22,6 +22,9 @@ import { viewWork } from './views/work.js';
 export const ROUTES = table({
   p: ([project]) => project && viewProject(id(project)), // #/p/<project>
   t: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/')), // #/t/<project>/<subject>
+  tl: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/'), null, 'timeline'), // #/tl/<project>/<subject>: its stations on a clock
+  pr: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/'), null, 'pr'), // #/pr/<project>/<subject>: its pull request
+  ac: ([project, ...subject]) => project && viewTicket(id(project), subject.join('/'), null, 'criteria'), // #/ac/<project>/<subject>: its criteria
   c: ([project, ...subject]) => project && viewCost(id(project), subject.join('/')), // #/c/<project>/<subject>: its cost and effort
   r: (rest) => { const run = runAddr(rest.join('/'), id); const [project, subject] = run.split('/'); return project && viewTicket(project, subject, run); }, // #/r/<project>/<subject>/<run folder>
   s: ([id]) => id && viewSession(id), // #/s/<session>
@@ -53,7 +56,7 @@ export function redirectOf(hash) {
 /** An address by a project's id, from before (owner, 2026-11-09), as the one by its folder; null when it already is. */
 function byFolder(h) {
   const parts = h.slice(2).split('/');
-  const at = { p: 1, t: 1, c: 1, r: 1, insights: 2 }[parts[0]];
+  const at = { p: 1, t: 1, tl: 1, pr: 1, ac: 1, c: 1, r: 1, insights: 2 }[parts[0]];
   if (!at || parts[at] === undefined) return null;
   const seg = decodeURIComponent(parts[at]);
   const now = parts[0] === 'r' ? runAddr(seg, projSlug) : projSlug(seg);
