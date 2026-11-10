@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell and Node; reads the Vault and the session transcripts of this machine; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.1.0"
+  eos-version: "0.2.0"
   eos-maturity: "draft"
   eos-origin: "Plan 040 (2026-11-10): sixteen field runs in the Vault read by nobody as a set; plan 004's eval rounds ran the new version only; the monthly read of field-metrics §1 never ran."
   eos-owner: "owner"
@@ -33,7 +33,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 - read another project's runs unless the owner named it ([R-PROJ-01]), or copy a project's keys, terms or text into Core;
 - push, post or publish ([R-OUT-01]).
 
-**Done means:** G-DOD passes over DOD-1 to DOD-4 at Finish (step 9). **Owner supplies:** the period (default: since the previous audit, else 14 days), the project when the session is not in it, and the answers on the findings sheet (G3.1).
+**Done means:** G-DOD passes over DOD-1 to DOD-4 at Finish (step 9). **Owner supplies:** the period (default: since the previous audit, else 14 days), the project when the session is not in it, a line on each of three runs read before the codes (G3.0), and the answers on the findings sheet (G3.1).
 
 Each phase's steps are in a phase file, read when the phase starts; the last column is what the main thread reads on entry.
 
@@ -42,7 +42,7 @@ Each phase's steps are in a phase file, read when the phase starts; the last col
 | S0 Period and project | the project, run state, the period, the scope line | none | read at entry: `references/phases/s0-start.md` (start), `shared/run-contract.md §1` (start), `shared/run-contract.md §4` |
 | P1 Collect | contract verdicts, KPIs, cost, first failures | G1.1 check | read at entry: `references/phases/p1-collect.md` |
 | P2 Judge | one verdict per run and criterion, with evidence | G2.1 evidence | read at entry: `references/phases/p2-judge.md` |
-| P3 Findings sheet | the scorecard, the taxonomy, the findings | G3.1 human | read at entry: `references/phases/p3-sheet.md`, `shared/sheets.md §7`, `assets/findings-sheet.md` |
+| P3 Findings sheet | the owner's first read, the scorecard, the taxonomy, the findings, the owner checks, the blind sample | G3.0 human, G3.1 human | read at entry: `references/phases/p3-sheet.md`, `shared/sheets.md §7`, `assets/findings-sheet.md` |
 | Finish | the case drafts, the labels, the report, the closed run | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md`, `shared/final-message.md` |
 
 ## S0 Period and project
@@ -67,11 +67,11 @@ Read `references/phases/p2-judge.md` when step 5 is next.
 5. Choose the runs to judge
 6. Dispatch the judges (each reads `references/judge-rubric.md`; the main thread does not)
 
-## P3 Findings sheet (G3.1)
+## P3 Findings sheet (G3.0, G3.1)
 
 Read `references/phases/p3-sheet.md` when step 7 is next.
 
-7. Error analysis
+7. Error analysis (the owner reads three runs first, G3.0)
 8. Write the sheet
 
 ## Finish
