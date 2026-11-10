@@ -10,3 +10,12 @@
 .rpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .rpick-n { font-size: var(--fs-sm); color: var(--ink-2); min-width: 7rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oline-reply { padding: 4px 0 6px; }
+
+/* A session the cockpit drives (plan 038, web/js/ui/drive.js): its last steps and its controls, on the reply card and in
+   Now's "Driven from here". */
+.drive-steps { list-style: none; margin: 8px 0 0; padding: 6px 10px; background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.45; }
+.drive-steps li { overflow-wrap: anywhere; padding: 1px 0; }
+.drive-steps .drive-you { color: var(--ink); font-weight: var(--fw-medium); }
+.drive-steps .drive-tool, .drive-steps .drive-interrupted { color: var(--muted); }
+.drive-card { min-width: 0; padding: var(--sp-4); }
+.drive-title { font-weight: var(--fw-bold); color: var(--ink); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

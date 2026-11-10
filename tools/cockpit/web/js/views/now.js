@@ -5,6 +5,7 @@ import { clock } from '../clock.js';
 import { alertsToLook, lastSeenAt, nowInbox } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
+import { driveBody, driveJobs, driveShown } from '../ui/drive.js';
 import { card, empty } from '../ui/parts.js';
 import { inboxBoard, noWork, orchSummary } from '../ui/orchestrate.js';
 import { problemsCard, problemsOf } from '../ui/problems.js';
@@ -36,6 +37,7 @@ export function viewNow({ compact = false } = {}) {
       <button class="chip${notifyOn ? ' on' : ''}" data-notify title="A browser notification when a session starts needing you (this browser only)">${
         notifyOn ? '✓ ' : ''}Notify me</button></div></div>
     ${recentLine(o)}
+    ${drivenCards(s)}
     ${workingCards(box)}
     <div class="grid g-2 now-topics"><div>${inboxBoard(box, { working: false })}</div><div class="grid now-side">${problemsCard(problemsOf(s, usage), { reading: !usage })}${lookCard(top)}</div></div>`;
 }
@@ -46,6 +48,16 @@ function workingCards(box) {
   const cards = box.working.map((i) => html`<div class="otile oline" tabindex="0" data-row="${i.id}">${sessionTile(i.session)}</div>`);
   return html`<section class="ibox iworking" id="working"><div class="section-title"><h2>Working <span class="count">${box.working.length}</span></h2><span class="hint">in the order they started</span></div>
     ${cards.length ? html`<div class="tiles">${cards}</div>` : html`<div class="card">${empty(noWork())}</div>`}</section>`;
+}
+
+/** The sessions the cockpit drives (plan 038): each with its live steps and its controls, in the order they started.
+ *  Nothing when there is none, so Now looks as before. */
+function drivenCards(s) {
+  const list = driveJobs().filter((j) => driveShown(j));
+  if (!list.length) return '';
+  const name = (j) => s?.sessions?.find((x) => x.id === j.id);
+  return html`<section class="ibox idriven" id="driven"><div class="section-title"><h2>Driven from here <span class="count">${list.length}</span></h2><span class="hint">sessions the cockpit runs; take one over in VS Code when you need to</span></div>
+    <div class="tiles">${list.map((j) => html`<div class="card drive-card"><div class="drive-title" title="${j.title}">${j.title || 'A session taken back'}</div>${driveBody(j, name(j) ?? null)}</div>`)}</div></section>`;
 }
 
 /** What "Recent only" left out, and the switch to see it (owner request, 2026-11-08). */

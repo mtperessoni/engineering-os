@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { findCode, parseJsonc, fileUriPath, vscodeWindows, windowFor, openSteps, createOpener, storagePathFor } from './vscode.mjs';
+import { findCode, parseJsonc, fileUriPath, vscodeWindows, windowFor, openSteps, resumeSteps, createOpener, storagePathFor } from './vscode.mjs';
 import { createServer } from './serve.mjs';
 
 const T = { timeout: 15000 };
@@ -102,6 +102,20 @@ test('the steps: bring its window forward, then open the session tab; refused fo
   assert.match(openSteps(live({ live: false }), ws).error, /not open in VS Code/);
   assert.match(openSteps(live({ entrypoint: 'cli' }), ws).error, /not open in VS Code/);
   assert.match(openSteps(live({ cwd: 'D:\\nowhere' }), ws).error, /no open VS Code window holds D:\\nowhere/);
+});
+
+test('plan 038: a take over opens an ended session in the window of its folder, which resumes it; never a live one', T, async () => {
+  const ws = vscodeWindows({ storage: storage(), readFile });
+  const ended = { id: 'aaaaaaaa-1111', cwd: 'C:\\Projects\\eos', live: false, entrypoint: 'sdk-cli' };
+  assert.deepEqual(resumeSteps(ended, ws), { window: 'c:/Projects/eos', steps: [['c:/Projects/eos'], ['--open-url', 'vscode://anthropic.claude-code/open?session=aaaaaaaa-1111']] });
+  assert.match(resumeSteps({ ...ended, live: true }, ws).error, /still open/);
+  assert.match(resumeSteps({ ...ended, id: '../x' }, ws).error, /no such session/);
+  assert.match(resumeSteps({ ...ended, cwd: 'D:\\nowhere' }, ws).error, /no open VS Code window holds D:\\nowhere/);
+  const calls = [];
+  const spawn = (exe, args) => { calls.push(args); const h = {}; setTimeout(() => h.exit?.(0), 1); return { on: (ev, fn) => { h[ev] = fn; } }; };
+  const opener = createOpener({ spawn, code: { exe: 'C', args: [], env: {} }, storagePath: 'S', readFile: () => storage(), delayMs: 0 });
+  assert.deepEqual(await opener.resume(ended), { window: 'c:/Projects/eos' });
+  assert.deepEqual(calls, [['c:/Projects/eos'], ['--open-url', 'vscode://anthropic.claude-code/open?session=aaaaaaaa-1111']]);
 });
 
 test('the opener: runs each step hidden through the CLI, one after the other, and reports the window', T, async () => {

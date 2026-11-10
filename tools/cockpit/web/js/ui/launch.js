@@ -1,17 +1,47 @@
 // The New session form's state (plan 025): it outlives a redraw of the page, like the reply card's drafts.
 import { START_PLAYBOOK, launchPrompt, startable, windowForCwd } from '../../../shared/launch.mjs';
 import { html } from '../html.js';
+import { driveStart } from './drive.js';
 import { postJson } from './reply.js';
 
 const OPENING = 'Opening…';
-const st = { window: null, playbook: '', target: '', prompt: '', result: null, start: '', startCwd: null, startResult: null };
+const STARTING = 'Starting…';
+const st = { window: null, folder: null, windows: [], playbook: '', target: '', prompt: '', result: null, start: '', startCwd: null, startResult: null };
 
 /** The form's state for these windows: a window that left is unpicked; the only one is picked; a card's window is picked
  *  once (plan 029), and the owner's own choice holds after that. */
 export function launchState(windows) {
-  if (st.startCwd) { const w = windowForCwd(windows, st.startCwd); if (w) st.window = w.id; st.startCwd = null; }
+  st.windows = windows;
+  if (st.startCwd) {
+    const w = windowForCwd(windows, st.startCwd);
+    // The folder of the card's last session too (plan 038): the deepest of the window's that holds it.
+    const key = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    if (w) { st.window = w.id; st.folder = w.folders.filter((f) => `${key(st.startCwd)}/`.startsWith(`${key(f)}/`)).sort((a, b) => b.length - a.length)[0] ?? st.folder; }
+    st.startCwd = null;
+  }
   if (!windows.some((w) => w.id === st.window)) st.window = windows.length === 1 ? windows[0].id : null;
   return st;
+}
+
+/** Plan 038: the folder Run here starts in, one of the picked window's (the only one, or the owner's pick); null when
+ *  the owner has to pick. A take over opens the session in that window. */
+export function runFolder(windows) {
+  const w = windows.find((x) => x.id === st.window) ?? (windows.length === 1 ? windows[0] : null);
+  if (!w) return null;
+  if (w.folders.length === 1) return w.folders[0];
+  return w.folders.includes(st.folder) ? st.folder : null;
+}
+
+/** Plan 038: run the session here, driven by the cockpit; the form keeps its text when it fails. */
+export async function launchRun({ start = driveStart } = {}) {
+  if (st.result === STARTING) return; // a second click would start a second session
+  const cwd = runFolder(st.windows);
+  if (!cwd) { st.result = 'Pick a folder to run it in.'; return; }
+  st.result = STARTING;
+  try {
+    await start({ cwd, playbook: st.playbook, target: st.target, prompt: st.prompt });
+    Object.assign(st, { target: '', prompt: '', result: 'Running here: follow it in Now, under Driven from here.' });
+  } catch (e) { st.result = `Not started: ${e.message}`; }
 }
 
 /** A card's Start, for a task that is left open or has a problem and that no session is on (plan 029). It fills the box on
@@ -33,6 +63,19 @@ export async function startGo({ post = postJson } = {}) {
     await post('/api/launch', { window: st.window, playbook: START_PLAYBOOK, prompt: st.start });
     Object.assign(st, { start: '', startResult: 'In a new tab: press Enter in VS Code. The work shows here as soon as it starts.' });
   } catch (e) { st.startResult = `Not opened: ${e.message}`; }
+}
+
+/** Plan 038: Start work run here, driven by the cockpit, with the router skill; a failure keeps the text. */
+export async function startRun({ start = driveStart } = {}) {
+  if (st.startResult === STARTING) return;
+  if (!st.start.trim()) { st.startResult = 'Write a ticket, a URL or what to do.'; return; }
+  const cwd = runFolder(st.windows);
+  if (!cwd) { st.startResult = 'Pick the window and the folder to run it in.'; return; }
+  st.startResult = STARTING;
+  try {
+    await start({ cwd, playbook: START_PLAYBOOK, prompt: st.start });
+    Object.assign(st, { start: '', startResult: 'Running here: follow it in Now, under Driven from here.' });
+  } catch (e) { st.startResult = `Not started: ${e.message}`; }
 }
 
 /** A window's name: its first folder, and how many more it holds. */

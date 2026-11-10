@@ -11,11 +11,24 @@ import { REPLY, safeId } from './shared/reply.mjs';
 const KEEP = 20; // finished jobs kept for the page
 const TAIL = 2000; // characters of stderr kept for a failure
 
-/** The claude executable without a shell: CLAUDE_BIN, a claude(.exe) on PATH, or the native exe behind the npm .cmd
- *  shim (Node refuses to run a .cmd without a shell, and a shell would parse the arguments). Null when none is found. */
-export function findClaude({ env = process.env, exists = fs.existsSync, platform = process.platform } = {}) {
+/** The claude executable without a shell: CLAUDE_BIN, the newest one the VS Code extension bundles (plan 038: the CLI on
+ *  PATH can be far older), a claude(.exe) on PATH, or the native exe behind the npm .cmd shim (Node refuses to run a .cmd
+ *  without a shell, and a shell would parse the arguments). Null when none is found. */
+export function findClaude({ env = process.env, exists = fs.existsSync, platform = process.platform, readdir = fs.readdirSync } = {}) {
   if (env.CLAUDE_BIN) return env.CLAUDE_BIN;
   const p = platform === 'win32' ? path.win32 : path.posix;
+  const home = env.USERPROFILE ?? env.HOME;
+  if (home) {
+    const ext = p.join(home, '.vscode', 'extensions');
+    let names = [];
+    try { names = readdir(ext); } catch { /* no VS Code here */ }
+    const version = (n) => /^anthropic\.claude-code-(\d+)\.(\d+)\.(\d+)/.exec(n)?.slice(1).map(Number) ?? null;
+    const newest = names.filter(version).sort((a, b) => { const x = version(a), y = version(b); return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; });
+    for (const n of newest) {
+      const exe = p.join(ext, n, 'resources', 'native-binary', platform === 'win32' ? 'claude.exe' : 'claude');
+      if (exists(exe)) return exe;
+    }
+  }
   for (const dir of String(env.PATH ?? env.Path ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean)) {
     if (platform !== 'win32') { if (exists(p.join(dir, 'claude'))) return p.join(dir, 'claude'); continue; }
     if (exists(p.join(dir, 'claude.exe'))) return p.join(dir, 'claude.exe');
@@ -26,13 +39,13 @@ export function findClaude({ env = process.env, exists = fs.existsSync, platform
 }
 
 /** Stop a job's process and its children; true when it is gone (taskkill 128: no such process, already gone). */
-const killTree = (pid) => {
+export const killTree = (pid) => {
   if (process.platform === 'win32') return [0, 128].includes(spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).status);
   try { process.kill(pid, 'SIGTERM'); return true; } catch (e) { return e.code === 'ESRCH'; }
 };
 
 /** The environment of a resumed session: the server's, minus the markers of a Claude session that started the server. */
-function childEnv(env) {
+export function childEnv(env) {
   const out = { ...env };
   for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT']) delete out[k];
   return out;

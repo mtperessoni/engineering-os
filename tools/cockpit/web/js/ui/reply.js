@@ -5,6 +5,7 @@
 import { plural } from '../../../shared/format.mjs';
 import { REPLY, continueMode, quickAnswers, replyLink, sheetAnswer, sheetChoices } from '../../../shared/reply.mjs';
 import { html } from '../html.js';
+import { driveBody, driveJob } from './drive.js';
 import { card, pill } from './parts.js';
 
 const drafts = new Map(); // session id → the text being written
@@ -53,7 +54,15 @@ function sheetRows(x, picked, decisions) {
     c.letter}) ${c.text}${d.recommended === c.letter ? ' ★' : ''}</button>`)}</div>`);
 }
 
-function replyInner(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null, picks: picked = pickedOf(x),
+/** Plan 038: a session the cockpit drives answers through its drive panel; once taken over into a live VS Code tab, the
+ *  panel says so above the usual card, which answers it there. */
+function replyInner(x, opts = {}) {
+  const dj = driveJob(x.id);
+  if (!dj) return replyPlain(x, opts);
+  return dj.state === 'vscode' && x.live ? html`${driveBody(dj, x)}${replyPlain(x, opts)}` : driveBody(dj, x);
+}
+
+function replyPlain(x, { draft = drafts.get(x.id) ?? '', job = jobs.get(x.id) ?? null, picks: picked = pickedOf(x),
   decisions = decisionSets.get(x.id) ?? sheetChoices(x.ask) } = {}) {
   const m = continueMode(x, { running: job?.state === 'running' });
   const why = `${m.why[0].toUpperCase()}${m.why.slice(1)}`;
