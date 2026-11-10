@@ -816,3 +816,14 @@ test('a record line with "pending", "skipped" or "left" in another cell still ci
   const errs = validateRun(run).join('\n');
   for (const f of ['verification/ac-matrix.md', 'evidence/suite.txt', 'evidence/panel.png', 'evidence/r2.txt']) assert.match(errs, new RegExp(`cites ${f.replace('.', '\\.')}, which does not exist`));
 });
+
+// Plan 039: a run reduced after its ticket merged (state `pruned`) no longer holds the files its evidence cites.
+test('validateRun skips the cited-file checks of evidence and gates on a pruned run', T, () => {
+  const run = runDir(); write(run, 'state.yaml', STATE);
+  append(run, 'evidence', { id: 'E-1', claim: 'c', status: 'confirmed', artifact: 'evidence/gone.md' });
+  append(run, 'gate', { id: 'G3', result: 'pass', evidence: 'E-1, evidence/review/round-1.md' });
+  assert.match(validateRun(run).join('\n'), /evidence E-1 cites evidence\/gone\.md, which does not exist/);
+  assert.match(validateRun(run).join('\n'), /gate G3 passes citing evidence\/review\/round-1\.md, which does not exist/);
+  write(run, 'state.yaml', `${stateOf(run).trimEnd()}\npruned: "2026-11-10"\n`);
+  assert.doesNotMatch(validateRun(run).join('\n'), /does not exist/);
+});

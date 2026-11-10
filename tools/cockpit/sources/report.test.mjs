@@ -84,3 +84,14 @@ test('other wording of the same sections', T, () => {
   assert.deepEqual(second.next, ['Re-test.']);
   assert.equal(second.line, 'The layout check.', 'an outcome that says only the status: what is left speaks');
 });
+
+// Plan 039: a run reduced after its ticket merged keeps state, ledger, report and the AC matrix; its other evidence is
+// gone on purpose, so the cockpit raises no missing-evidence problem for it. An unreduced run still does.
+test('a pruned run raises no problem for the evidence it no longer keeps', T, () => {
+  const ledger = `${JSON.stringify({ ts: '2026-11-09T10:00:00Z', kind: 'evidence', id: 'E-S1', claim: 'c', status: 'confirmed', artifact: 'evidence/E-S1.md' })}\n`;
+  const pruned = run({ 'state.yaml': 'playbook: "bug-resolution"\nstatus: done\npruned: "2026-11-10"\n', 'ledger.jsonl': ledger, 'report.md': '## Outcome\ndone.\n' });
+  const kept = run({ 'state.yaml': 'playbook: "bug-resolution"\nstatus: done\n', 'ledger.jsonl': ledger, 'report.md': '## Outcome\ndone.\n' });
+  const of = (dir) => readRun({ dir, project: 'a', subject: 'ABC-1', folder: path.basename(dir) }, { cache: cache(), phases: {}, skipped: [] });
+  assert.deepEqual(of(pruned).problems, []);
+  assert.deepEqual(of(kept).problems, ['evidence E-S1 cites evidence/E-S1.md, which does not exist']);
+});

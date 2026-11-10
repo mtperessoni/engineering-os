@@ -646,3 +646,20 @@ test('digest: base_context is the first turn input, the load before any work', T
   assert.equal(d.base_context, 83003);
   assert.equal(d.peak_context, 90501);
 });
+
+// Plan 039: a rename that fails (EPERM on Windows when two sessions write at once) must not leave its .tmp behind.
+test('a digest whose rename fails leaves no .tmp file behind', () => {
+  const v = tmpVault();
+  const dir = path.join(v, 'projects', 'shop', 'tickets', 'T-9', 'logs');
+  fs.mkdirSync(path.join(dir, '2026-11-10-deadbeef.yaml', 'held'), { recursive: true });
+  assert.throws(() => writeDigest(v, { v: 2, session: 'deadbeef-x', project: 'shop', subject: 'T-9', started: '2026-11-10T00:00:00Z' }));
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp')), []);
+});
+
+test('a cursor whose rename fails leaves no .tmp file behind', () => {
+  const v = tmpVault();
+  fs.mkdirSync(path.join(v, 'local', 'run-log-cursor.json', 'held'), { recursive: true });
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'runlog-projects-'));
+  assert.throws(() => catchup({ vault: v, projectsDir: empty }));
+  assert.deepEqual(fs.readdirSync(path.join(v, 'local')).filter((f) => f.endsWith('.tmp')), []);
+});
