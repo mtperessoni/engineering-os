@@ -94,6 +94,23 @@ test('a blocked test fails its station without a return; a regression after a pa
   assert.deepEqual(red.returns.map((r) => [r.from, r.open]), [['test', true]]);
 });
 
+test('a retest the run recorded closes a return a session inferred; a retest only inferred does not', T, () => {
+  const recorded = of({ milestones: { events: [ev('implemented', D(1)), ev('regressed', D(3), 'inferred'), ev('verified', D(4))] } });
+  assert.notEqual(at(recorded), 'build');
+  assert.deepEqual(recorded.returns.map((r) => [r.from, r.open]), [['test', false]]);
+  assert.equal(st(recorded, 'test').state, 'passed');
+  const inferredOnly = of({ milestones: { events: [ev('implemented', D(1)), ev('regressed', D(3), 'inferred'), ev('verified', D(4), 'inferred')] } });
+  assert.equal(at(inferredOnly), 'build');
+  assert.deepEqual(inferredOnly.returns.map((r) => [r.from, r.open]), [['test', true]]);
+});
+
+test('two recorded retests folded into one milestone close a return opened between them', T, () => {
+  const folded = { ...ev('verified', D(3)), count: 2, ts_end: D(5) };
+  const d = of({ milestones: { events: [ev('implemented', D(1)), folded, ev('regressed', D(4), 'inferred')] } });
+  assert.notEqual(at(d), 'build');
+  assert.deepEqual(d.returns.map((r) => [r.from, r.open]), [['test', false]]);
+});
+
 test('a new test run reproducing the bug again is no return: only a failed gate is', T, () => {
   const events = ['reproduced', 'diagnosed', 'implemented', 'reproduced', 'verified', 'reproduced', 'verified'].map((k, i) => ev(k, D(i + 1)));
   const d = of({ bug: true, milestones: { events } });

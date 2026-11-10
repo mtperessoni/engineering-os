@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { digestLines, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, toYaml, redactText } from './log.mjs';
+import { digestLines, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText } from './log.mjs';
 
 const T = { timeout: 10000 };
 const SECRET_PROMPT = 'please fix the login flow SENTINEL-PROMPT-TEXT';
@@ -217,6 +217,46 @@ test('classifyCheck: runners, not mentions', T, () => {
   assert.equal(classifyCheck('grep -rn jest src'), null);
   assert.equal(classifyCheck('git log --grep test'), null);
   assert.equal(classifyCheck('ls'), null);
+});
+
+test('classifyCheck: a runner named inside a heredoc body or a quoted string is a mention, not a check', T, () => {
+  assert.equal(classifyCheck("cat >> notes.md <<'EOF'\n| e2e | npm start; npx playwright test a.spec.ts | green |\n| types | tsc --noEmit | clean |\nEOF"), null);
+  assert.equal(classifyCheck('node ledger.mjs append run --batch - <<EOF\nstep {"result":"jest 12/12, tsc clean"}\nEOF\nnode ledger.mjs validate run'), null);
+  assert.equal(classifyCheck('sed -n 1,40p jest.config.ts | grep -nE "moduleDirectories|jest|roots"'), null);
+  assert.equal(classifyCheck('echo "run npx vitest next" > todo.txt'), null);
+  assert.equal(classifyCheck("\"HEAD=abc cmd: npx playwright test x.spec.ts\" | Out-File log.txt; npx playwright test x.spec.ts *>> log.txt"), 'test');
+  assert.equal(classifyCheck("cat > a.txt <<'EOF'\nnothing\nEOF\nnpx jest src/a.test.ts"), 'test');
+  assert.equal(classifyCheck('bash -c "npm test -- a"'), 'test');
+  assert.equal(classifyCheck("powershell -NoProfile -Command 'npx tsc --noEmit'"), 'typecheck');
+});
+
+test('classifyCheck: quotes spanning lines stay data; what a shell still runs from quotes or a heredoc line is a check', T, () => {
+  assert.equal(classifyCheck('git commit -m "fix the list\n\nnpm test passes"'), null);
+  assert.equal(classifyCheck("@'\n| types | tsc --noEmit |\n'@ | Out-File notes.md"), null);
+  assert.equal(classifyCheck('node -e "\nconst s = \'npx jest\';\nconsole.log(s)\n"'), null);
+  assert.equal(classifyCheck('git add a ; "staged; next run tsc" | Out-File n.txt'), null);
+  assert.equal(classifyCheck("cat > a.txt <<'EOF' && npx jest a.test.ts\nbody\nEOF"), 'test');
+  assert.equal(classifyCheck('out="$(npx tsc --noEmit)"'), 'typecheck');
+  assert.equal(classifyCheck('& "node_modules/.bin/jest" a.test.ts'), 'test');
+  assert.equal(classifyCheck('powershell -NoProfile -ExecutionPolicy Bypass -Command "npx jest a"'), 'test');
+  assert.equal(classifyCheck('cmd /c "npx jest a"'), 'test');
+  assert.equal(classifyCheck('bash -lc "npm test"'), 'test');
+  assert.equal(classifyCheck('bash -l -c "npm test"'), 'test');
+  assert.equal(classifyCheck('bash -c "echo \\"hi\\" && npm test"'), 'test');
+  assert.equal(classifyCheck("sh -c 'echo \"x\"; npx vitest run'"), 'test');
+  assert.equal(classifyCheck("# don't rerun the baseline\nnpx jest a.test.ts"), 'test');
+  assert.equal(classifyCheck("echo it's slow\nnpx tsc --noEmit"), 'typecheck');
+  assert.equal(classifyCheck('./run.sh -c "npm test"'), null);
+});
+
+test('checkOf: a runner inside a quoted $( ) never owns the exit code', T, () => {
+  assert.deepEqual(checkOf('echo "$(npx jest a)"'), { kind: 'test', last: false });
+});
+
+test('classifyCheck: a long line of unterminated quotes is scanned in linear time', T, () => {
+  const t0 = Date.now();
+  assert.equal(classifyCheck('echo ' + '"a\\'.repeat(15000)), null);
+  assert.ok(Date.now() - t0 < 200, `took ${Date.now() - t0} ms`);
 });
 
 test('toYaml: block keys, one flow line per list item, quoted only when a plain scalar could mislead', T, () => {
