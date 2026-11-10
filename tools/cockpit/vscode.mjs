@@ -131,6 +131,17 @@ export function openSteps(s, windows) {
   return { window: w.target, steps: [[w.target], ['--open-url', link]] };
 }
 
+/** Plan 038, a take over: an ended session (the cockpit's own process has just let go) opened in the window that holds
+ *  its folder, where the extension's `/open?session=` resumes it. Never a live one: that would be a second writer. */
+export function resumeSteps(s, windows) {
+  const id = String(s?.id ?? '');
+  if (!/^[0-9a-f-]{8,}$/i.test(id)) return { error: 'no such session' };
+  if (s.live) return { error: 'this session is still open somewhere: close it first' };
+  const w = windowFor(s.cwd, windows);
+  if (!w) return { error: `no open VS Code window holds ${s.cwd}` };
+  return { window: w.target, steps: [[w.target], ['--open-url', `vscode://anthropic.claude-code/open?session=${encodeURIComponent(id)}`]] };
+}
+
 /** Where VS Code keeps its window list: %APPDATA% on Windows, Application Support on macOS, the XDG config elsewhere. */
 export function storagePathFor({ platform = process.platform, env = process.env, home = os.homedir() } = {}) {
   const base = platform === 'win32' ? env.APPDATA ?? path.join(home, 'AppData', 'Roaming')
@@ -156,6 +167,12 @@ export function createOpener({ spawn = nodeSpawn, code = undefined, storagePath 
       queue = next.catch(() => {});
       return next;
     },
+    /** Plan 038: open an ended session's tab in the window of its folder, which resumes it there. */
+    resume(s) {
+      const next = queue.then(() => openOne(s, resumeSteps));
+      queue = next.catch(() => {});
+      return next;
+    },
     /** Bring forward the window that holds a folder, nothing else (plan 025: the bridge then fills its tab's box). */
     forward(cwd) {
       const next = queue.then(() => forwardOne(cwd));
@@ -172,10 +189,10 @@ export function createOpener({ spawn = nodeSpawn, code = undefined, storagePath 
     await run([w.target]);
     return { window: w.target };
   }
-  async function openOne(s) {
+  async function openOne(s, stepsOf = openSteps) {
     let storage = '';
-    try { storage = readFile(storagePath); } catch { /* no window list: openSteps reports no window */ }
-    const plan = openSteps(s, vscodeWindows({ storage, readFile }));
+    try { storage = readFile(storagePath); } catch { /* no window list: the steps report no window */ }
+    const plan = stepsOf(s, vscodeWindows({ storage, readFile }));
     if (plan.error) throw new Error(plan.error);
     if (!cli) throw new Error("VS Code's code command was not found on PATH (or set VSCODE_BIN)");
     for (const [i, args] of plan.steps.entries()) {

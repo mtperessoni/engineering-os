@@ -5,8 +5,9 @@
 // every few seconds from the parse cache, and soon after a change in the harness's session registry folder, and pushes
 // a version event over Server-Sent Events when it changed.
 // It writes to no store. Its acts are continuing an ended session (plan 017, control.mjs) and handing the owner's text to
-// a VS Code window's chat tab, which the owner sends (plan 025, bridges.mjs): a POST from the page only (same origin, the
-// token it got at start, JSON).
+// a VS Code window's chat tab, which the owner sends (plan 025, bridges.mjs), and driving a session: start, message,
+// interrupt, stop, take over in VS Code, hand back (plan 038, drive.mjs). Each is a POST from the page only (same origin,
+// the token it got at start, JSON).
 // An agent that starts it runs it hidden (R-OPS-03) and stops it by PID tree (R-OPS-01): on Windows
 // `taskkill /PID <pid> /T /F`, since a kill without /T skips the shutdown that stops the jobs' claude processes.
 import http from 'node:http';
@@ -26,6 +27,7 @@ import os from 'node:os';
 import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
 import { createControl } from './control.mjs';
+import { createDrive } from './drive.mjs';
 import { createOpener } from './vscode.mjs';
 import { createBridges } from './bridges.mjs';
 import { playbooksOf } from './sources/core.mjs';
@@ -44,6 +46,7 @@ const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'] };
 const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
 const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 const FILE_MAX = 512 * 1024;
+const DRIVE_POSTS = new Set(['/api/drive/start', '/api/drive/send', '/api/drive/interrupt', '/api/drive/stop', '/api/drive/takeover', '/api/drive/handback']);
 const CRONS_MS = 30000; // how long the scheduled jobs' answer is kept
 const PLAYBOOKS_MS = 60000; // how long an answer read from many transcripts (playbooks, hours) is kept
 const REGISTRY_MS = 300; // registry changes within this window share one rebuild (plan 023 slice 4)
@@ -111,7 +114,7 @@ function readJson(req) {
   });
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), control = createControl(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), crons = () => cronsOf() } = {}) {
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), control = createControl(), drive = createDrive(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), crons = () => cronsOf() } = {}) {
   const cache = createCache();
   // Scheduled jobs (plan 021): schtasks is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
   let cronRead = { at: 0, body: null };
@@ -192,6 +195,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       ({ generated, ...rest } = lite(snap));
       built = Date.now();
       error = null;
+      drive.observe?.(snap.sessions); // plan 038: a session handed to VS Code is seen there before it can come back
     } catch (e) {
       // The page keeps the last good snapshot, marked stale with the reason; before the first one, 503 with it.
       error = `snapshot failed at ${new Date().toISOString()}: ${e.message}`;
@@ -207,9 +211,15 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (req.method === 'POST' && ['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh'].includes(url.pathname)) return write(req, res, url.pathname);
+    if (req.method === 'POST' && (['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh'].includes(url.pathname) || DRIVE_POSTS.has(url.pathname))) return write(req, res, url.pathname);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
     if (url.pathname === '/api/control') return json(res, { token, jobs: control.list() });
+    // Plan 038: the sessions the cockpit drives, all of them or one.
+    if (url.pathname === '/api/drive') {
+      if (!url.searchParams.has('id')) return json(res, { jobs: drive.list() });
+      const j = drive.get(url.searchParams.get('id'));
+      return j ? json(res, j) : json(res, { error: 'no such driven session' }, 404);
+    }
     // Plan 025: what a new session can start from: Core's playbooks and the VS Code windows connected now.
     if (url.pathname === '/api/launch') return json(res, { playbooks: playbooksOf(core), windows: bridges.windows() });
     if (url.pathname === '/api/continue') {
@@ -409,6 +419,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
     if (pathname === '/api/tracker/refresh') return json(res, { started: tracker.refresh(), ...tracker.status() });
     if (pathname === '/api/continue/stop') return control.stop(String(body.id ?? '')) ? json(res, { stopped: true }) : json(res, { error: 'no running job' }, 404);
+    if (DRIVE_POSTS.has(pathname)) return driveWrite(res, pathname, body);
     // Plan 025: a new chat tab in a window with the prompt in its box; the playbook is checked against Core's list.
     if (pathname === '/api/launch') {
       const no = launchProblem(body, playbooksOf(core));
@@ -438,7 +449,41 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (error) return json(res, { error: `the snapshot cannot be rebuilt, so whether the session is open is unknown: ${error}` }, 503);
     const s = snap?.sessions.find((x) => x.id === body.session);
     if (!s) return json(res, { error: 'no such session' }, 404);
+    if (drive.running?.(s.id)) return json(res, { error: 'the cockpit drives this session: send it a message on its panel' }, 409);
     try { return json(res, control.start(s, body.text), 202); } catch (e) { return json(res, { error: e.message }, 409); }
+  }
+
+  // Plan 038: drive a session. A new one starts in a folder that a connected VS Code window holds (where a take over
+  // lands), spelt as the window spells it; a hand back reads the session from a snapshot rebuilt now, like /api/continue.
+  async function driveWrite(res, pathname, body) {
+    const id = String(body.id ?? '');
+    const refuse = (e, code = 409) => json(res, { error: e.message }, code);
+    if (pathname === '/api/drive/start') {
+      const key = (p) => String(p ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+      const cwd = bridges.windows().flatMap((w) => w.folders).find((f) => key(f) === key(body.cwd));
+      if (!cwd) return json(res, { error: 'pick a folder that a connected VS Code window holds' }, 400);
+      if (body.playbook && !playbooksOf(core).some((p) => p.name === body.playbook)) return json(res, { error: `no playbook named ${body.playbook}` }, 400);
+      try { return json(res, drive.start({ cwd, prompt: launchPrompt(body) }), 202); } catch (e) { return refuse(e); }
+    }
+    if (pathname === '/api/drive/send') { try { return json(res, drive.send(id, body.text)); } catch (e) { return refuse(e); } }
+    if (pathname === '/api/drive/interrupt') { try { return json(res, drive.interrupt(id)); } catch (e) { return refuse(e); } }
+    if (pathname === '/api/drive/stop') return drive.stop(id) ? json(res, { stopped: true }) : json(res, { error: 'nothing of the cockpit runs on this session' }, 404);
+    if (pathname === '/api/drive/takeover') {
+      let j;
+      try { j = await drive.takeover(id); } catch (e) { return refuse(e); }
+      // Stopped meanwhile, or a process that could not be stopped: nothing opens in VS Code (review 1 #5).
+      if (j.state !== 'vscode') return json(res, { job: j });
+      // The process has let go: the extension's tab resumes the session. A failure leaves the link for the page.
+      try { return json(res, { job: j, ...(await opener.resume({ id: j.id, cwd: j.cwd, live: false })) }); } catch (e) {
+        return json(res, { job: j, error: e.message, link: `vscode://anthropic.claude-code/open?session=${encodeURIComponent(j.id)}` });
+      }
+    }
+    rebuild();
+    if (error) return json(res, { error: `the snapshot cannot be rebuilt, so whether the session is open is unknown: ${error}` }, 503);
+    const s = snap?.sessions.find((x) => x.id === body.session);
+    if (!s) return json(res, { error: 'no such session' }, 404);
+    if (control.running?.(s.id)) return json(res, { error: 'the cockpit is already continuing this session' }, 409);
+    try { return json(res, drive.handback(s, body.text), 202); } catch (e) { return refuse(e); }
   }
 
   // A request that throws answers 500 with the reason; it never takes the server down.
@@ -482,6 +527,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       clearInterval(timer); clearInterval(ping);
       unwatch(); clearTimeout(soon); soon = null;
       control.stopAll();
+      drive.stopAll();
       tracker.stop();
       for (const res of clients) res.end();
       clients.clear();

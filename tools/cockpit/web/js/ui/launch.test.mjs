@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launchInput, launchPick, launchStart, launchState, launchText, windowName } from './launch.js';
+import { launchInput, launchPick, launchRun, launchStart, launchState, launchText, runFolder, startPick, startRun, windowName } from './launch.js';
 
 const T = { timeout: 5000 };
 
@@ -30,6 +30,42 @@ test('start posts the form and clears the text; a refusal keeps it and says why'
   assert.deepEqual(posted, [['/api/launch', { window: 5, playbook: 'bug-resolution', target: 'ABC-1', prompt: 'go' }]]);
   assert.equal(launchText(), '/bug-resolution', 'the playbook stays for the next one');
   assert.match(launchState([{ id: 5, folders: [] }]).result, /press Enter in VS Code/);
+});
+
+test('plan 038: Run here starts the session in the folder picked (the only one by default) and clears the text', T, async () => {
+  const ws = [{ id: 8, folders: ['C:\\a\\shop', 'C:\\a\\svc'] }];
+  assert.equal(launchState(ws).window, 8);
+  assert.equal(runFolder(ws), null, 'two folders: none picked yet');
+  launchPick('playbook', '');
+  launchInput({ dataset: { launchField: 'target' }, value: '' });
+  launchInput({ dataset: { launchField: 'prompt' }, value: 'fix it' });
+  const posted = [];
+  const start = async (b) => { posted.push(b); return { id: 'x', state: 'working' }; };
+  await launchRun({ start });
+  assert.deepEqual(posted, [], 'no folder: nothing starts');
+  assert.match(launchState(ws).result, /Pick a folder/);
+  launchPick('folder', 'C:\\a\\svc');
+  assert.equal(runFolder(ws), 'C:\\a\\svc');
+  await launchRun({ start });
+  assert.deepEqual(posted, [{ cwd: 'C:\\a\\svc', playbook: '', target: '', prompt: 'fix it' }]);
+  assert.equal(launchText(), '');
+  assert.match(launchState(ws).result, /Running here/);
+  assert.equal(runFolder([{ id: 9, folders: ['C:\\only'] }]), 'C:\\only', 'one folder: it');
+  await launchRun({ start: async () => { throw new Error('R-ACCT-01: another login'); } });
+  assert.match(launchState(ws).result, /Not started: R-ACCT-01/);
+});
+
+test('plan 038: Work\'s Start runs the router playbook here, in the folder of the card\'s last session', T, async () => {
+  const ws = [{ id: 4, folders: ['C:\\p\\one', 'C:\\p\\two'] }];
+  startPick('ABC-7', 'C:\\p\\two\\src');
+  launchState(ws);
+  assert.equal(runFolder(ws), 'C:\\p\\two');
+  const posted = [];
+  await startRun({ start: async (b) => { posted.push(b); return { id: 'x' }; } });
+  assert.deepEqual(posted, [{ cwd: 'C:\\p\\two', playbook: 'start-work', prompt: 'ABC-7' }]);
+  assert.match(launchState(ws).startResult, /Running here/);
+  await startRun({ start: async () => ({}) });
+  assert.match(launchState(ws).startResult, /Write a ticket/, 'the box was cleared');
 });
 
 test('review 1: a second click while it opens opens no second tab', T, async () => {

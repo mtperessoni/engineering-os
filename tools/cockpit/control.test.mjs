@@ -103,6 +103,17 @@ test('findClaude: the native exe behind the npm shim, never the .cmd (no shell n
   assert.equal(findClaude({ env: { PATH: 'C:\\none' }, exists, platform: 'win32' }), null);
 });
 
+test('plan 038: the newest claude.exe the VS Code extension bundles comes before PATH; CLAUDE_BIN before both', T, () => {
+  const ext = 'C:\\Users\\u\\.vscode\\extensions';
+  const native = (v) => `${ext}\\anthropic.claude-code-${v}-win32-x64\\resources\\native-binary\\claude.exe`;
+  const has = new Set([native('2.1.99'), native('2.1.322'), 'C:\\npm\\claude.exe']);
+  const readdir = (d) => (d === ext ? ['anthropic.claude-code-2.1.99-win32-x64', 'anthropic.claude-code-2.1.322-win32-x64', 'anthropic.claude-code-2.1.400-win32-x64', 'other.ext-9.9.9'] : []);
+  const env = { USERPROFILE: 'C:\\Users\\u', PATH: 'C:\\npm' };
+  assert.equal(findClaude({ env, exists: (p) => has.has(p), platform: 'win32', readdir }), native('2.1.322'), '2.1.400 has no binary: the newest that has one');
+  assert.equal(findClaude({ env: { ...env, CLAUDE_BIN: 'D:\\c.exe' }, exists: () => true, platform: 'win32', readdir }), 'D:\\c.exe');
+  assert.equal(findClaude({ env, exists: (p) => p === 'C:\\npm\\claude.exe', platform: 'win32', readdir: () => { throw new Error('ENOENT'); } }), 'C:\\npm\\claude.exe', 'no extensions folder: PATH');
+});
+
 test('review 1: a flag-shaped id is refused (#5); a running job is named before "live" (#6); a failed kill keeps the job (#7)', T, () => {
   const f = fakeSpawn();
   let ok = false;

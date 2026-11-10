@@ -302,6 +302,75 @@ test('continue: a POST needs the page origin, the token and a known session; GET
   } finally { await other.stop(); }
 });
 
+// Plan 038: the cockpit drives a session. Same guard as every write; the folder must be one a connected VS Code window
+// holds (where a take over lands), the session for a hand back comes from the snapshot.
+test('drive: start in a connected folder, send, interrupt, stop, take over into VS Code, hand back from the snapshot', T, async () => {
+  const did = [];
+  const job = (o = {}) => ({ id: 'bbbbbbbb-2', cwd: 'C:\\Projects\\x', state: 'working', steps: [], ...o });
+  const drive = {
+    start: (a) => { did.push(['start', a.cwd, a.prompt]); return job(); },
+    send: (id, t) => { did.push(['send', id, t]); return job(); },
+    interrupt: (id) => { did.push(['interrupt', id]); return job(); },
+    stop: (id) => { did.push(['stop', id]); return id === 'bbbbbbbb-2'; },
+    takeover: async (id) => { did.push(['takeover', id]); if (id !== 'bbbbbbbb-2') throw new Error('the cockpit is not driving this session'); return job({ state: 'vscode' }); },
+    handback: (s, t) => { did.push(['handback', s.id, t]); return job(); },
+    get: (id) => (id === 'bbbbbbbb-2' ? job() : null), list: () => [job()], stopAll: () => { did.push(['stopAll']); },
+    running: (id) => id === 'aaaaaaaa-1' && busy, observe: (ss) => { observed = ss.length; },
+  };
+  let busy = false, observed = 0, continuing = false;
+  const control = { start: () => ({ id: 'j9', state: 'running' }), get: () => null, list: () => [], stop: () => false, stopAll: () => {}, running: (id) => id === 'aaaaaaaa-1' && continuing };
+  const opener = { open: async () => ({}), forward: async () => ({}), resume: async (s) => { did.push(['resume', s.id, s.cwd, s.live]); return { window: 'c:/Projects/x' }; } };
+  const bridges = { windows: () => [{ id: 7, folders: ['C:\\Projects\\x'] }], compose: async () => ({}), start: async () => ({}) };
+  const other = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, drive, control, opener, bridges, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
+  const p2 = await other.start();
+  const req = (p, { method = 'POST', body = null, headers = {} } = {}) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p2, path: p, method, headers: { Host: `127.0.0.1:${p2}`, ...headers } }, (res) => {
+      let b = ''; res.setEncoding('utf8'); res.on('data', (c) => { b += c; });
+      res.on('end', () => { let v = null; try { v = JSON.parse(b); } catch { v = b; } resolve({ status: res.statusCode, body: v }); });
+    });
+    r.on('error', reject); if (body != null) r.write(JSON.stringify(body)); r.end();
+  });
+  try {
+    const { token } = (await req('/api/control', { method: 'GET' })).body;
+    const good = { Origin: `http://127.0.0.1:${p2}`, 'X-Cockpit-Token': token, 'Content-Type': 'application/json' };
+    const post = (p, body, headers = good) => req(p, { body, headers });
+    assert.equal((await post('/api/drive/start', { cwd: 'C:\\Projects\\x', prompt: 'go' }, { ...good, 'X-Cockpit-Token': 'f'.repeat(32) })).status, 403, 'the write guard');
+    assert.equal((await post('/api/drive/start', { cwd: 'D:\\elsewhere', prompt: 'go' })).status, 400, 'a folder no window holds');
+    assert.equal((await post('/api/drive/start', { cwd: 'C:\\Projects\\x', playbook: 'no-such-playbook', prompt: 'go' })).status, 400);
+    assert.equal((await post('/api/drive/start', { cwd: 'c:/projects/x/', target: 'ABC-1', prompt: 'go' })).status, 202, 'the same folder, spelt another way');
+    assert.deepEqual(did.at(-1), ['start', 'C:\\Projects\\x', 'ABC-1 go'], 'the window\'s own spelling, and the prompt as New session builds it');
+    assert.equal((await post('/api/drive/send', { id: 'bbbbbbbb-2', text: 'more' })).status, 200);
+    assert.equal((await post('/api/drive/interrupt', { id: 'bbbbbbbb-2' })).status, 200);
+    assert.equal((await post('/api/drive/stop', { id: 'nope' })).status, 404);
+    assert.equal((await post('/api/drive/stop', { id: 'bbbbbbbb-2' })).status, 200);
+    const t = await post('/api/drive/takeover', { id: 'bbbbbbbb-2' });
+    assert.equal(t.status, 200);
+    assert.equal(t.body.window, 'c:/Projects/x');
+    assert.deepEqual(did.at(-1), ['resume', 'bbbbbbbb-2', 'C:\\Projects\\x', false], 'opened once the process let go');
+    assert.equal((await post('/api/drive/takeover', { id: 'nope' })).status, 409);
+    assert.equal((await post('/api/drive/handback', { session: 'nope', text: 'x' })).status, 404);
+    assert.equal((await post('/api/drive/handback', { session: 'aaaaaaaa-1', text: 'back' })).status, 202);
+    assert.deepEqual(did.at(-1), ['handback', 'aaaaaaaa-1', 'back']);
+    assert.ok(observed > 0, 'each rebuild shows the drive the snapshot\'s sessions');
+    // Review 1 #3: plan 017's continue and a hand back never run two processes on one session.
+    continuing = true;
+    assert.match((await post('/api/drive/handback', { session: 'aaaaaaaa-1', text: 'back' })).body.error, /already continuing/);
+    continuing = false; busy = true;
+    assert.match((await post('/api/continue', { session: 'aaaaaaaa-1', text: 'x' })).body.error, /drives this session/);
+    busy = false;
+    // Review 1 #5: a take over that ended stopped opens nothing in VS Code.
+    drive.takeover = async () => job({ state: 'stopped' });
+    const n = did.length;
+    const stopped = await post('/api/drive/takeover', { id: 'bbbbbbbb-2' });
+    assert.equal(stopped.body.job.state, 'stopped');
+    assert.equal(did.slice(n).some((x) => x[0] === 'resume'), false);
+    const list = await req('/api/drive', { method: 'GET' });
+    assert.equal(list.body.jobs[0].id, 'bbbbbbbb-2');
+    assert.equal((await req('/api/drive?id=bbbbbbbb-2', { method: 'GET' })).body.state, 'working');
+  } finally { await other.stop(); }
+  assert.deepEqual(did.at(-1), ['stopAll'], 'the server stops its driven sessions when it stops');
+});
+
 test('review 1: a POST rebuilds the snapshot before it trusts "live" (#3); a non-object body is a 400 (#4)', T, async () => {
   let builds = 0;
   const { buildSnapshot } = await import('./model.mjs');
