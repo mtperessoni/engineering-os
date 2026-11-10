@@ -1,5 +1,5 @@
 // @ts-check
-// A playbook run as a pipeline (#/pipelines, a PR's story): its result in one word, its phases as nodes. Pure; the words are
+// A playbook run as a pipeline (#/playbook-runs, a PR's story): its result in one word, its phases as nodes. Pure; the words are
 // PIPELINE_WORDS in vocab.mjs. `stale` is the ALR-STALE rule's answer, from alerts.mjs: one home for what "nobody works on
 // it" means.
 import { badVerdict, progressVerdict } from './verdict.mjs';

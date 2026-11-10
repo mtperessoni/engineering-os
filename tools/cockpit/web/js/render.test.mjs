@@ -104,7 +104,7 @@ function page() {
 
 const { f, snap, page: P } = page();
 const run = snap.runs.find((r) => r.waiting);
-const HASHES = ['#/', '#/pipelines', '#/pipelines/bug-resolution', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/skills', '#/insights/skills/a', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
+const HASHES = ['#/', '#/pipeline', '#/pipeline/lines', '#/pipeline/health', '#/pipelines', '#/pipelines/bug-resolution', '#/playbook-runs', '#/runs', '#/runs/bug-resolution', '#/new', '#/focus', '#/compact', '#/work', '#/insights', '#/insights/tokens', '#/insights/sessions', '#/insights/skills', '#/insights/skills/a', '#/insights/overview/a', '#/topics', '#/alerts', '#/tokens', '#/crons', '#/analytics', '#/analytics/sessions', '#/analytics/tasks', '#/analytics/eos', '#/analytics/projects', '#/analytics/overview/a', '#/analytics/tasks/a', '#/p/a', '#/t/a/ABC-1', '#/t/a/ABC-2',
   `#/r/${encodeURIComponent(run.id)}`, `#/s/${f.liveId}`, `#/s/${f.gId}`, '#/nothing-here'];
 
 function check(where, out) {
@@ -397,7 +397,7 @@ test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, I
   const { rail } = await import('./views/rail.js');
   const nav = String(rail('#/work').nav);
   const views = [...nav.slice(0, nav.indexOf('aria-label="Projects"')).matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(views, ['#/', '#/new', '#/work', '#/pipelines', '#/runs', '#/alerts', '#/insights', '#/crons']);
+  assert.deepEqual(views, ['#/', '#/new', '#/work', '#/pipeline', '#/runs', '#/alerts', '#/insights', '#/crons']);
   assert.match(nav, /class="nav-item active" href="#\/work"/, 'Work lights itself');
   const tokens = String(await route('#/insights/tokens'));
   assert.match(tokens, /href="#\/insights\/tokens"[^>]*aria-current="page"[^>]*>Tokens</);

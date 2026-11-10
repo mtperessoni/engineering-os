@@ -7,6 +7,7 @@ import { viewAnalytics } from './views/analytics.js';
 import { viewCost } from './views/cost.js';
 import { viewCrons } from './views/crons.js';
 import { viewNew } from './views/new.js';
+import { viewPipeline } from './views/pipeline.js';
 import { viewPipelines } from './views/pipelines.js';
 import { viewRuns } from './views/runs.js';
 import { viewNow } from './views/now.js';
@@ -30,7 +31,8 @@ export const ROUTES = table({
   work: () => viewWork(), // #/work: every task, one line each
   alerts: () => viewAlerts(),
   new: () => viewNew(), // #/new: a new session in VS Code (plan 025)
-  pipelines: ([playbook]) => viewPipelines(playbook), // #/pipelines, #/pipelines/<playbook>: every playbook run, did it succeed
+  pipeline: ([tab = '']) => viewPipeline(tab), // #/pipeline[/lines|/health]: every ticket on the delivery pipeline (plan 037)
+  'playbook-runs': ([playbook]) => viewPipelines(playbook), // #/playbook-runs[/<playbook>]: every playbook run, did it succeed (Playbooks' Runs tab)
   runs: ([playbook]) => viewRuns(playbook), // #/runs, #/runs/<playbook>: what each playbook costs and where
   crons: () => viewCrons(), // #/crons: each project's scheduled jobs (plan 021)
   insights: ([tab = '', project = '']) => (tab === 'tokens' ? viewTokens() : viewAnalytics(tab === 'overview' ? '' : tab, project && id(project))), // #/insights[/overview|/projects|/sessions|/tasks|/eos[/<project>]|/tokens]
@@ -43,6 +45,8 @@ export function redirectOf(hash) {
   if (h === '#/topics' || h.startsWith('#/topics/') || h === '#/work/topics') return '#/work';
   if (h === '#/tokens' || h.startsWith('#/tokens/')) return '#/insights/tokens';
   if (h === '#/analytics' || h.startsWith('#/analytics/')) return `#/insights${h.slice('#/analytics'.length)}`;
+  // Plan 037: the playbook runs are Playbooks' Runs tab; #/pipeline is the delivery pipeline.
+  if (h === '#/pipelines' || h.startsWith('#/pipelines/')) return `#/playbook-runs${h.slice('#/pipelines'.length)}`;
   return byFolder(h);
 }
 

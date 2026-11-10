@@ -29,6 +29,8 @@ export const S = {
   show: new Set(), page: {},
   // Plan 037: the pipeline station a click opened, as '<project>/<subject>|<station>'; one at a time.
   station: null,
+  // Plan 037: #/pipeline's filters: which work (active, open, all), type, who holds it, project.
+  dlScope: 'active', dlType: 'all', dlHolder: 'all', dlProject: 'all',
   ana: null, anaLast: new Map(), anaDays: 7, anaBy: 'group', anaSort: 'tokens', anaOutcome: 'all', anaOutliers: false, anaReasons: false,
   // Where the tokens went (plan 010 slices 7-9): read on request, kept for the page's life.
   audits: new Map(), taskTok: new Map(), eos: null, eosKind: 'all',

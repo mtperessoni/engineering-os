@@ -1,4 +1,4 @@
-// A playbook run as a pipeline (#/pipelines): its result, its phases as nodes, opening in place on what failed, in which
+// A playbook run as a pipeline (#/playbook-runs, Playbooks' Runs tab): its result, its phases as nodes, opening in place on what failed, in which
 // phase and which sessions ran it. Pure markup but for the run details an open row reads; the rules are shared/pipeline.mjs.
 import { dur, plural } from '../../../shared/format.mjs';
 import { phaseNodes, pipelineResult } from '../../../shared/pipeline.mjs';
@@ -74,3 +74,6 @@ export async function pipeList(list) {
 }
 
 export { strip as pipeStrip };
+
+/** Playbooks' two tabs (plan 037): its runs, did they succeed; what each playbook costs. */
+export const playbookTabs = (on) => html`<nav class="ana-tabs" aria-label="Playbook views">${[['runs', '#/playbook-runs', 'Runs'], ['cost', '#/runs', 'Cost']].map(([k, to, w]) => html`<a href="${to}" class="${on === k ? 'on' : ''}"${on === k ? html` aria-current="page"` : ''}>${w}</a>`)}</nav>`;

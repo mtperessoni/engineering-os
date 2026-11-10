@@ -1,5 +1,5 @@
 // Runs as a timeline (plan 026 slice 5, for plan 025 slice 3 and plan 024 slices 2 to 4): stacked on the ticket, and as
-// pipelines across projects (#/pipelines). Offline, over the fixture.
+// pipelines across projects (#/playbook-runs, Playbooks' Runs tab). Offline, over the fixture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from '../../../test/fixture.mjs';
@@ -134,11 +134,11 @@ test('#/pipelines lists every run newest first with its result, and filters by p
   for (const r of S.snap.runs) assert.ok(html.includes(`data-show="pipe-${r.id}"`), `lists ${r.id}`);
   assert.ok(html.indexOf(`data-show="pipe-${waits.id}"`) < html.indexOf(`data-show="pipe-${THREE[1].id}"`), 'newest first');
   assert.match(html, /Waiting for you/);
-  assert.match(html, /href="#\/pipelines\/ticket-tester"/, 'a filter by playbook is a plain link');
+  assert.match(html, /href="#\/playbook-runs\/ticket-tester"/, 'a filter by playbook is a plain link');
   const only = String(await route('#/pipelines/ticket-tester'));
   assert.ok(only.includes(`data-show="pipe-${other.id}"`));
   assert.ok(!only.includes(`data-show="pipe-${THREE[1].id}"`));
-  assert.match(only, /href="#\/pipelines\/ticket-tester"[^>]*aria-current="true"/);
+  assert.match(only, /href="#\/playbook-runs\/ticket-tester"[^>]*aria-current="true"/);
   S.pipeResult = 'waiting';
   const waiting = String(await route('#/pipelines'));
   assert.ok(waiting.includes(`data-show="pipe-${waits.id}"`));
@@ -181,16 +181,16 @@ test('a blocked run is not counted as waiting for you', T, () => {
   assert.doesNotMatch(String(rail('#/pipelines').nav), /title="runs waiting for you"/);
 });
 
-test('#/pipelines and #/runs say so when there are none, and the rail shows what waits on Pipelines', T, async () => {
+test('#/playbook-runs and #/runs say so when there are none, and the rail shows the runs that wait on Playbooks', T, async () => {
   const waits = { ...THREE[0], status: 'waiting-human', waiting: { gate: 'G5', since: '2026-11-01T10:30:00Z' } };
   load([waits]);
   S.snap = { ...S.snap, runs: [waits] };
-  const nav = String(rail('#/pipelines').nav);
-  assert.match(nav, /class="nav-item active" href="#\/pipelines"/);
-  assert.match(nav, /href="#\/pipelines"[\s\S]*?class="badge"[^>]*>1</);
-  assert.doesNotMatch(nav, /href="#\/runs"[^]*?class="badge"[^>]*>1<[^]*?Alerts/, 'one place for it');
+  const nav = String(rail('#/playbook-runs').nav);
+  assert.match(nav, /class="nav-item active" href="#\/runs"/, 'its Runs tab lights Playbooks');
+  assert.match(nav, /href="#\/runs"[^>]*>[^]*?class="badge" title="runs waiting for you">1</);
+  assert.doesNotMatch(nav, /href="#\/pipeline"[^>]*>[^]*?title="runs waiting for you"[^]*?href="#\/runs"/, 'one place for it');
   S.snap = { ...S.snap, runs: [] };
-  assert.match(String(await route('#/pipelines')), /No playbook has run/);
+  assert.match(String(await route('#/playbook-runs')), /No playbook has run/);
   assert.match(String(await route('#/runs')), /No playbook has run/);
 });
 
