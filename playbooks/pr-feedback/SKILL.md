@@ -34,7 +34,7 @@ Read each review comment, decide whether it makes sense, fix it or answer it, an
 2. Read `shared/host-<pr_host>.md` for endpoints, paging and traps. Its lines on a script per call, `<run>`, evidence and `side_effect` do not apply here.
 3. One read script (`node -e`, reads only) prints the PR state, head SHA, branches and, per open thread, its id, `path:line`, whether it is a bot, and the text. Read each root's resolution as the host file says. Print no raw responses.
 4. PR merged or declined: list the open threads and ask; never push.
-5. Find the source branch's worktree (`git worktree list`). With none, fetch and add one, and remove it at the end. Read `git log origin/<source>..HEAD` and `git status --short`: local commits are the owner's work; uncommitted files are never touched or staged.
+5. Find the source branch's worktree (`git worktree list`). With none, fetch and add one (kept until the merge). Read `git log origin/<source>..HEAD` and `git status --short`: local commits are the owner's work; uncommitted files are never touched or staged.
 
 ## 2. Decide
 
@@ -67,7 +67,7 @@ Verify in proportion:
 
 - **E2e is the exception.** Run it only when all three hold, saying why: the fix changes the behaviour of a real user flow; a unit test cannot cover the risk (FE and BFF together, cache, permissions, routing); and a spec for that flow exists. One pass, repeated only to check a failure for flakiness. One attempt to bring the environment up: failing, report "not verified" and move on. A skipped test is not verified.
 - **Suite only when a change breaks a test.** No preventive suite or baseline. When a related test turns red because of the change, fix it and run the affected project's suite. Run `full_suite` only if the break reaches other projects.
-- **A failure that may predate the change:** run that test once at the PR head in a temporary detached worktree, then remove it. Not yours: report it, never fix or skip it. The same failure twice: stop and report it as a gap ([R-TEST-03]).
+- **A failure that may predate the change:** run that test once at the PR head in a detached worktree, kept for reuse. Not yours: report it, never fix or skip it. The same failure twice: stop and report it as a gap ([R-TEST-03]).
 - **Review** ([R-REV-01]): reread your own diff once. Add one `eos-reviewer` (or `general-purpose`) subagent over the diff only when the fixes touch auth, permissions or data writes, or exceed 150 changed lines outside tests; no `review: done` line means cut: rerun it. Fix Critical and High; list the rest.
 
 ## 4. Ship
@@ -88,6 +88,6 @@ End with:
 - anything not verified;
 - numbered owner questions, each with a recommendation.
 
-Then do [R-LEARN-01] in one call. Remove any worktree you added and stop any process you started ([R-OPS-01]).
+Then do [R-LEARN-01] in one call. Stop any process you started ([R-OPS-01]); list any worktree you added.
 
 Several PRs run in this session, one after the other, with one closing table that prefixes each thread with its PR; a problem in one does not block the other.

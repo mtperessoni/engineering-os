@@ -24,6 +24,7 @@ A **ticket test** (ticket-tester) has no median yet: start from 10 for intake an
 Add, per item that applies (starting values, not yet measured; §3 recalibrates them):
 - a second repository: +50 % of the base;
 - an e2e reproduction or e2e proof: +20 minutes for the first spec, +5 per extra one;
+- one e2e rerun round per UI change the fix makes: +10 each (on 2026-11-09 the reruns a layout fix forced put two bug runs at 2.2 and 3.6 times their estimate);
 - design parity with frames: +15;
 - a full suite that will run: the suite's last known duration, else +20 (bug-resolution: none for a small fix);
 - a refuter or reviewer subagent round: +10 each;

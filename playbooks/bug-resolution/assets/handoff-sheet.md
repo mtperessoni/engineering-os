@@ -13,7 +13,7 @@ Facts (no answer needed)
 - Other findings, not in this handoff: {none | finding, estimate} ({label}, {evidence ID}).
 - Nothing changed in any repository and nothing posted: main checkouts as recorded in evidence/E-S5.md, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).
 - Handoff note: work/diagnosis/handoff.md ({n} lines), with the test and the command that runs it ({label of the E-S14 record}, E-S14).
-- Worktrees: the tests and outputs are in evidence/repro/, and the detached trees this run made are removed while the run waits ({label}, E-S14-1).
+- Worktrees: the tests and outputs are in evidence/repro/ and out of the trees; the detached trees this run made stay until the ticket is merged ({label}, E-S14-1).
 - Ticket comment: drafted, not posted | no tracker bound ({label}, {evidence ID}).
 
 {Only with a tracker} Ticket comment for choice 1B, as rendered in ship/ticket-comment.md (at most 15 lines, not posted):

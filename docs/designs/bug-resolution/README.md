@@ -238,7 +238,7 @@ Slices: `G-SLICE` only when the go-ahead or an X5 delta approves more than one s
 | S5.5 Push and open the PRs · outward | One PR per approved repository → the PR host reports base = that repository's `pr_base` and head = HEAD | binding:pr_base, binding:pr_host | Needs: PR host. Only items approved at G5.4; EP-pr | E-S5.5 (external) | default · re-entry: an open PR for the branch exists → reuse |
 | S5.6 Post the comment and evidence · outward | Comment and media on the ticket → the tracker returns the comment URL | none | Needs: tracker. Upload media (EP-media), post the approved text, delete local media after the upload is confirmed | E-S5.6 (external) | default · re-entry: a comment carrying the run ID exists → skip |
 
-Finish: `G-DOD`, `SF.1`, `G-LEARN` as in the template. Before `G-DOD`, every process the run started (dev server, browser, suite) is stopped by PID and the throwaway worktrees are removed by EP-workspace's recipe ([R-OPS-01](../../../rules/index.md), H-1).
+Finish: `G-DOD`, `SF.1`, `G-LEARN` as in the template. Before `G-DOD`, every process the run started (dev server, browser, suite) is stopped by PID, and the worktrees are listed and kept until the ticket is merged, when `alert-resolution` removes them ([R-OPS-01](../../../rules/index.md), H-1).
 
 ### 3.6 Exceptions, recovery, DoD, report
 

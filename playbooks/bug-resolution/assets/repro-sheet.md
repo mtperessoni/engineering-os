@@ -12,7 +12,7 @@ Facts (no answer needed)
 - Outside the project: {none: {why} | producer or dependency: what the run needs from it, owner {team}, meanwhile {what the run does}; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations, other than the inputs above: {each, with the fact it rests on ({label}, {evidence ID}) | none ({label}, E-S3)}.
 - No tracked file changed and nothing was posted: main checkouts as in evidence/E-S5.md, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).
-- Worktrees: the test and its output are in evidence/repro/, and the detached trees this run made are removed while the run waits ({label}, E-S11-1).
+- Worktrees: the test and its output are in evidence/repro/ and out of the tree; the detached trees this run made stay until the ticket is merged ({label}, E-S11-1).
 
 Choices (answer by number; the recommended answer is marked)
 1. Reproduction: A) unblock: {what is needed: the environment back, a login by env-var name, test data, a flag state, a hint on the path to the symptom}; the run executes the written test, with a new count of attempts, and continues at G1 B) accept a static diagnosis: the run diagnoses from the code and the ticket, every cause labelled probable until the fix's regression test fails as predicted C) stop: the run closes as partial with the written test under Next. Recommended: {letter}, because {one clause}.

@@ -5,7 +5,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 ## 1. Order
 
 1. **Stop** every process the run started: each `process` line without a later `stopped`, by its PID or task id ([R-OPS-01]), then append its `stopped` line.
-2. **Remove** the worktrees a `step` line marks `made: this run` (run-contract §2a step 5), except a tree the playbook keeps (a fix tree with unpushed work, which the report lists).
+2. **List** in the report the worktrees a `step` line marks `made: this run`, with path and branch or SHA; none is removed (run-contract §2a step 5: the owner's cleanup does that once the ticket is merged).
 3. Append `E-Finish-snap` (run-contract §6), the one Finish snapshot that `report.md`, the close and the final message cite; write `report.md` (§3), then append the **G-DOD** line (§2).
 4. **G-LEARN** (§4).
 5. **Close** the run (§5).
@@ -17,7 +17,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 
 | ID | Run-hygiene item |
 |---|---|
-| H-1 | Everything this run started is stopped or removed: processes, containers, worktrees, temporary files ([R-OPS-01], [R-DOCK-01]). What stays is listed in the report with why. |
+| H-1 | Everything this run started is stopped or removed: processes, containers, temporary files ([R-OPS-01], [R-DOCK-01]); its worktrees stay and are listed (§1 step 2). What else stays is listed in the report with why. |
 | H-2 | Every outward action had the owner's answer in the session that took it ([R-OUT-01]): each `side_effect` line of an outward action (push, PR, comment, reply, resolve, re-request, description, upload, verdict) has an `answer` line for its item; a commit cites the go-ahead answer. |
 | H-3 | Every fact line of the report and the final message carries its label (the final message passes the label check of run-contract §7 when it is written, §5), and every count they state equals its sheet's (run-contract §7, Labels). |
 | H-4 | Every check whose result feeds a claim ran at the commit the report names; evidence older than a later commit that touched its files was rerun. |
@@ -29,7 +29,7 @@ The DoD table in `report.md`, one row per item, the playbook's DOD-n first, then
 | Item | What | Evidence | Met |
 |---|---|---|---|
 | DOD-1 | <the item, as the playbook words it> | E-<id> (<file>) | yes / no: <why> |
-| H-1 | Nothing left running | E-G-DOD-H1 | yes |
+| H-1 | Nothing left running; worktrees listed | E-G-DOD-H1 | yes |
 ```
 
 The gate passes only when `report.md` exists (run-contract §5, Honesty): write the report, then append the gate line.

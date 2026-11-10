@@ -13,14 +13,16 @@ Read when step 12 starts, and not before:
 5. `{skill}/references/diagnosis.md`
 The files these name at a step (`references/evidence-records.md`, `shared/workspace.md`, contract sections) are read when that step starts.
 
-**Settled inputs:** base `origin/{pr_base}` in `{repos}`; {the detached tree, when the main thread made it}; state of an earlier subagent {`subagents/investigate-state-<k>.md`, when one handed over: do not redo what it lists}; environment {environment}; identity env-var names {identities} (checked set, never read); defaults {defaults}. Do not re-ask any of them.
+**Settled inputs:** base `origin/{pr_base}` in `{repos}`; {the detached tree, when the main thread made it}; state of an earlier subagent {`subagents/investigate-state-<k>.md`, when one handed over: do not redo what it lists}; environment {environment}; identity env-var names {identities} (checked set, never read); the properties or tenants you may use and where that list comes from {the login's own access, such as `CurrentUser.access.properties`, never a list-everything query}; defaults {defaults}. Do not re-ask any of them, and never change a tenant, property or shard header this brief does not name.
+
+**Ledger lines** go to `subagents/investigate-lines.txt`, one `<kind> <json>` per line, the fields as `ledger.mjs` checks them, for example `process {"command":"npx playwright test e2e/repro","event":"started","pid":12345}` and the same line with `"event":"stopped"`; a malformed line is refused when the main thread appends the file.
 
 **Acceptance items.**
 1. `evidence/G1.md` has every field filled, with status red (k/N) or `not run` / `not reproduced` and why; the test and its run output are in `evidence/repro/`; one line per attempt in `evidence/repro/attempts.md`.
 2. When red: `work/diagnosis/hypotheses.md` holds at least two candidates and each round's outcome with its evidence ID; the attribution of step 14 (pre-existing or introduced, layer, repository, owning team), each with an evidence ID.
 3. Every record named in items 1 and 2 exists and holds the output the claim rests on.
 
-**Never.** Write `ledger.jsonl` or `state.yaml`; change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden per [R-OPS-03]); read a credential's value.
+**Never.** Write `ledger.jsonl` or `state.yaml`; change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden per [R-OPS-03]); read a credential's value; remove a worktree, or stop, restart, reinstall or delete a machine-wide service (`shared/workspace.md` §2a step 5, §3 item 8).
 
 **Done when** items 1 to 3 hold, or a stop of the phase files fires (no method runs; a second method past its ceiling; the same failure twice after a named change; two stalled diagnosis rounds; a missing or rejected credential or identity, which you return at once), or you pass about 60 calls: write the next `subagents/investigate-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
 
