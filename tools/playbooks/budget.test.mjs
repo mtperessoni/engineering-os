@@ -114,7 +114,7 @@ test('the run contract carries the run-record rules every playbook inherits', T,
 
 // Every run reads the contract whole. It grew 20 % in one day of audits while tokens per bug did not fall (plan 036): a
 // new rule brings a measured gain and takes room from another (EFF-29). Lower this ceiling when the contract shrinks.
-const CONTRACT_CEILING = 35_744;
+const CONTRACT_CEILING = 34_984;
 test('the run contract stays under its ceiling in bytes', T, () => {
   const bytes = fs.statSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md')).size;
   assert.ok(bytes <= CONTRACT_CEILING, `run-contract.md is ${bytes} bytes, over its ceiling of ${CONTRACT_CEILING}: take a rule out or measure the one you add (EFF-29)`);

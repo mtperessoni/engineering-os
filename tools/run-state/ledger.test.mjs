@@ -662,6 +662,9 @@ test('activeMinutes: the clock skips a wait on the owner and the break between t
   assert.equal(activeMinutes([at(10), at(15, { session: undefined }), at(35, { session: 'b' })], S, stamp(35)), 15, 'a line with no session does not hide the break around it');
   assert.equal(activeMinutes([at(10), at(40, { session: 'b' }), at(70), at(100, { session: 'b' })], S, stamp(100)), 70, 'only a session new to the run is a break: two sessions taking turns keep the clock running');
   assert.equal(activeMinutes([at(30), at(10, { session: 'b' })], S, stamp(30)), 30, 'time running backwards never adds to the clock');
+  assert.equal(activeMinutes([at(1460), at(1470)], S, stamp(1470)), 10, 'a run stopped before its first line and resumed the next day: the night is a break');
+  assert.equal(activeMinutes([], S, stamp(1460), 'b'), 0, 'the same, checked before the first line');
+  assert.equal(activeMinutes([at(120)], S, stamp(130)), 130, 'up to two hours before the first line is still work');
 });
 
 // State sync (a 2026-11-07 bug-resolution run: hand rewrites of state.yaml lagged the ledger by an hour, so the cockpit and a resumed session
@@ -701,16 +704,20 @@ test('a gate line without progress is appended and warned about, so the cockpit 
 });
 
 test('append writes a step line\'s next and progress, updated and elapsed_min into state.yaml, nothing else', T, () => {
-  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+  // Started 30 minutes ago: a start further back than two hours with no line since is a break (activeMinutes).
+  const started = new Date(Date.now() - 30 * 60000).toISOString();
+  const before = SYNCED.replace('started: 2026-11-06T10:00:00Z', `started: "${started}"`);
+  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), before);
   const obj = append(run, 'step', { step: 'S17', result: 'fixed', next: 'S18', progress: 'x-1 · P4 · done 4/8 · "fix" committed' });
   const after = stateOf(run);
   assert.match(after, /^next: "S18"$/m);
   assert.match(after, /^progress: "x-1 · P4 · done 4\/8 · \\"fix\\" committed"$/m);
   assert.match(after, new RegExp(`^updated: "${obj.ts}"$`, 'm'));
-  const mins = Math.floor((Date.parse(obj.ts) - Date.parse('2026-11-06T10:00:00Z')) / 60000);
+  const mins = Math.floor((Date.parse(obj.ts) - Date.parse(started)) / 60000);
+  assert.ok(mins >= 29, 'the half hour since the start counts as work');
   assert.match(after, new RegExp(`^elapsed_min: ${mins}$`, 'm'));
   const keep = (t) => t.split('\n').filter((l) => !/^(next|progress|updated|elapsed_min):/.test(l)).join('\n');
-  assert.equal(keep(after), keep(SYNCED));
+  assert.equal(keep(after), keep(before));
   assert.deepEqual(validateRun(run), []);
 });
 

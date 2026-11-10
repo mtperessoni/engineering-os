@@ -54,9 +54,12 @@ test('the ok at validation is recorded, so a lost session resumes at the tests a
 
 test('a resumed run reads its review lines, so it reuses the branch and keeps the round count', T, () => {
   const read2 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
-  assert.match(read2, /`review` and `process` lines/);
+  assert.match(read2, /An open run resumes as `shared\/resume\.md` says/, 'the resume procedure is loaded only when a run is open');
   assert.match(read2, /existing branch/);
-  assert.match(read2, /server still open is stopped/);
+  const resume = fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'resume.md'), 'utf8');
+  assert.match(resume, /gate\|answer\|side_effect\|review\|process/, 'the ledger lines a resume reads, by grep');
+  assert.match(resume, /stop it by its PID/, 'a server still open is stopped');
+  assert.match(resume, /git -C <worktree> status --short/, 'work left uncommitted is seen');
 });
 
 test('a change asked at validation has a way out: its clean round is what passes the gate', T, () => {

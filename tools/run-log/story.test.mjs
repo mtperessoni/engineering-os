@@ -37,6 +37,28 @@ const briefState = (status, next, updated, extra = '') => `playbook: ticket-test
 const gateLine = (m, id, result, summary) => ({ ts: BRIEF_MIN(m), kind: 'gate', id, result, evidence: 'x', ...(summary ? { summary } : {}) });
 const finding = (m, id, claim, status = 'confirmed') => ({ ts: BRIEF_MIN(m), kind: 'evidence', id, claim, status, artifact: `evidence/${id}.md` });
 
+test('brief: a lone run says what it committed and to what, so a resumed session sees how far Build went', T, () => {
+  const v = tmpVault();
+  briefRun(v, 'ABC-7', 'feature-development-r1', briefState('active', 'build', BRIEF_MIN(30)).replace('ticket-tester', 'feature-development'), [
+    gateLine(10, 'G1.9', 'pass', 'Plan approved'),
+    { ts: BRIEF_MIN(20), kind: 'side_effect', action: 'commit', target: 'shop@feat/ABC-7#AC1', host_id: 'local' },
+    { ts: BRIEF_MIN(25), kind: 'side_effect', action: 'commit', target: 'shop@feat/ABC-7#AC1', host_id: 'local' },
+    { ts: BRIEF_MIN(28), kind: 'side_effect', action: 'commit', target: 'shop@feat/ABC-7#F2', host_id: 'local' },
+  ]);
+  const head = subjectBrief(v, 'shop', 'ABC-7')[0];
+  assert.match(head, /feature-development-r1 active · next build · idle \d+ d · 3 commits: AC1, F2; no push · updated /, 'the head line counts the commits and names what they cover, each once, after next');
+});
+
+test('brief: a long head line loses the commits before next, and many commits stay one clause', T, () => {
+  const v = tmpVault();
+  const commits = Array.from({ length: 9 }, (_, i) => ({ ts: BRIEF_MIN(20 + i), kind: 'side_effect', action: 'commit', target: `shop@b#AC-criterion-${String(i).padStart(6, '0')}`, host_id: 'x' }));
+  briefRun(v, 'ABC-8', 'feature-development-r1', briefState('active', 'build', BRIEF_MIN(30), 'handoff:\n  resume_at: "build AC7"\n').replace('ticket-tester', 'feature-development'), commits);
+  const head = subjectBrief(v, 'shop', 'ABC-8', { now: Date.parse(BRIEF_MIN(40)) })[0];
+  assert.ok(head.length <= 160, head);
+  assert.match(head, /· next build · resume at build AC7 · 9 commits: /, 'next and resume at come first');
+  assert.doesNotMatch(head, /\(\+\d+ more\)/, 'no nested parentheses');
+});
+
 test('brief: a subject the Vault does not know prints nothing, and a path never leaves the tickets folder', T, () => {
   const v = tmpVault();
   assert.deepEqual(subjectBrief(v, 'shop', 'ABC-404'), []);
@@ -61,7 +83,7 @@ test('brief: stage, what happened, problems with their fix state, decisions, wha
   appendNote(v, { project: 'shop', subject: 'ABC-1', result: 'partial', left: 'answer the final sheet', wrong: 'e2e login expired once' });
   const out = subjectBrief(v, 'shop', 'ABC-1', { now: Date.parse(BRIEF_MIN(60)) });
   const text = out.join('\n');
-  assert.match(out[0], /^ABC-1 · ticket-tester-r2 waiting-human · next 24 · updated 2026-11-06$/);
+  assert.match(out[0], /^ABC-1 · ticket-tester-r2 waiting-human · next 24 · 1 commit: F2; no push · updated 2026-11-06$/);
   assert.match(text, /Progress: ABC-1 · P5 · done 5\/6/);
   assert.match(text, /Build and checks green/);
   assert.doesNotMatch(text, /Build still running/, 'a gate that passed later shows only its last line');
@@ -184,7 +206,7 @@ test('story: a ticket names its PR as the host reports it, and tells the PR run\
   ]);
   const text = subjectBrief(v, 'shop', 'ABC-1', NOW).join('\n');
   assert.match(text, /^PRs: #42 open, CI green, changes requested$/m);
-  assert.match(text, /^ABC-1 · pr-shop-client-42\/pr-feedback-r1 active · next S2\.6/m, 'the newest open run heads the brief, wherever it lives');
+  assert.match(text, /^ABC-1 · pr-shop-client-42\/pr-feedback-r1 active · next S2\.6 · 1 commit: F3; no push/m, 'the newest open run heads the brief, wherever it lives');
   assert.match(text, /\[pr-shop-client-42\] Plan approved: every item/, 'its events join the story, marked');
   assert.match(text, /pr-feedback-r1 active \(1 commit, no push\)/, 'what a run did to the repository is in its line');
 });
