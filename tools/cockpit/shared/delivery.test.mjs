@@ -1,0 +1,144 @@
+// A ticket's delivery pipeline (plan 037): seven fixed stations, where it is, who holds it, and each return a failed gate made.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { STATIONS, deliveryOf } from './delivery.mjs';
+
+const T = { timeout: 5000 };
+const ev = (key, ts, source = 'recorded') => ({ key, ts, source, label: key });
+const at = (d) => d.at;
+const st = (d, key) => d.stations.find((s) => s.key === key);
+const of = (o) => deliveryOf({ kind: 'ticket', milestones: { events: [] }, runs: [], stage: { stage: 'doing', holder: 'nobody', next: 'pick_up', pr: null, backflows: { count: 0, reasons: [] } }, ...o });
+const round = (n, ts, high = 0, critical = 0) => ({ round: n, ts, high, critical });
+const D = (h) => `2026-01-01T${String(h).padStart(2, '0')}:00:00Z`;
+
+test('seven stations for a ticket, six for a plan or ad hoc work (no pull request)', T, () => {
+  assert.deepEqual(STATIONS, ['understand', 'plan', 'build', 'review', 'test', 'pr', 'done']);
+  assert.deepEqual(of({}).stations.map((s) => s.key), STATIONS);
+  assert.deepEqual(of({ kind: 'plan' }).stations.map((s) => s.key), ['understand', 'plan', 'build', 'review', 'test', 'done']);
+  assert.deepEqual(of({ kind: 'adhoc' }).stations.map((s) => s.key), ['understand', 'plan', 'build', 'review', 'test', 'done']);
+});
+
+test('nothing recorded: at Understand, nobody holds it, no return', T, () => {
+  const d = of({});
+  assert.equal(at(d), 'understand');
+  assert.equal(d.holder, 'nobody');
+  assert.equal(st(d, 'understand').state, 'idle');
+  assert.equal(st(d, 'done').state, 'todo');
+  assert.deepEqual(d.returns, []);
+});
+
+test('Understand: a bug needs its reproduction and its cause; a feature its requirements or criteria', T, () => {
+  const half = of({ bug: true, milestones: { events: [ev('reproduced', D(1))] } });
+  assert.equal(at(half), 'understand');
+  assert.equal(st(half, 'understand').signal, 'Reproduced · no cause yet');
+  const bug = of({ bug: true, milestones: { events: [ev('reproduced', D(1)), ev('diagnosed', D(2))] } });
+  assert.equal(st(bug, 'understand').state, 'passed');
+  assert.equal(st(bug, 'understand').signal, 'Reproduced · cause found');
+  assert.equal(at(bug), 'plan');
+  const feature = of({ runs: [{ id: 'f', playbook: 'feature-development', started: D(1), criteria: [{ kind: 'ticket', status: 'confirmed' }, { kind: 'ticket', status: 'unmet' }] }] });
+  assert.equal(st(feature, 'understand').state, 'passed');
+  assert.equal(st(feature, 'understand').signal, 'Requirements clear · 2 criteria');
+  const inferred = of({ bug: true, milestones: { events: [ev('reproduced', D(1), 'inferred'), ev('diagnosed', D(2), 'inferred')] } });
+  assert.equal(st(inferred, 'understand').probable, true, 'only a session suggests it');
+});
+
+test('a later station reached makes an unrecorded earlier one skipped, never passed', T, () => {
+  const d = of({ milestones: { events: [ev('implemented', D(3))] }, commits: 4, stage: { stage: 'doing', holder: 'agent', next: 'watch', pr: null, backflows: { count: 0, reasons: [] } } });
+  assert.equal(at(d), 'review');
+  assert.equal(st(d, 'build').signal, '4 commits');
+  assert.equal(st(d, 'plan').state, 'skipped');
+  assert.equal(st(d, 'plan').signal, 'No plan');
+  assert.equal(st(d, 'review').state, 'now', 'an agent works at the current station');
+});
+
+test('a review round with a High open sends it back to Build; a clean round closes the return and keeps its count', T, () => {
+  const events = [ev('implemented', D(1))];
+  const open = of({ milestones: { events }, runs: [{ id: 'r', started: D(0), reviews: [round(1, D(2), 2)] }] });
+  assert.equal(at(open), 'build');
+  assert.equal(st(open, 'review').state, 'failed');
+  assert.deepEqual(open.returns.map((r) => [r.from, r.to, r.count, r.open]), [['review', 'build', 1, true]]);
+  const closed = of({ milestones: { events: [...events, ev('implemented', D(3))] }, runs: [{ id: 'r', started: D(0), reviews: [round(1, D(2), 2), round(2, D(4))] }] });
+  assert.equal(at(closed), 'test');
+  assert.equal(st(closed, 'review').state, 'passed');
+  assert.equal(st(closed, 'review').signal, '2 rounds · 0 open');
+  assert.deepEqual(closed.returns.map((r) => [r.from, r.count, r.open]), [['review', 1, false]]);
+});
+
+test('a failed test sends it back; Review must pass again only once commits came after its last round', T, () => {
+  const runs = [{ id: 'r', started: D(0), reviews: [round(1, D(2))] }, { id: 't', started: D(3), updated: D(4), verdict: 'FAIL', criteria: [{ kind: 'ticket', status: 'confirmed' }, { kind: 'ticket', status: 'unmet' }] }];
+  const fresh = of({ milestones: { events: [ev('implemented', D(1))] }, runs });
+  assert.equal(at(fresh), 'build');
+  assert.equal(st(fresh, 'test').state, 'failed');
+  assert.equal(st(fresh, 'test').signal, 'Failed · 1/2 criteria');
+  assert.equal(st(fresh, 'review').state, 'passed', 'no fix yet: the review still speaks');
+  const fixing = of({ milestones: { events: [ev('implemented', D(1)), ev('implemented', D(5))] }, runs });
+  assert.equal(st(fixing, 'review').state, 'redo');
+});
+
+test('a blocked test fails its station without a return; a regression after a pass reopens Test', T, () => {
+  const blocked = of({ milestones: { events: [ev('implemented', D(1))] }, runs: [{ id: 't', started: D(2), updated: D(3), verdict: 'BLOCKED' }] });
+  assert.equal(at(blocked), 'test');
+  assert.equal(st(blocked, 'test').state, 'failed');
+  assert.equal(st(blocked, 'test').signal, 'Blocked');
+  assert.deepEqual(blocked.returns, []);
+  const red = of({ milestones: { events: [ev('implemented', D(1)), ev('regressed', D(5))] }, runs: [{ id: 't', started: D(2), updated: D(3), verdict: 'PASS' }] });
+  assert.equal(at(red), 'build');
+  assert.equal(st(red, 'test').signal, 'Red after a retest');
+  assert.deepEqual(red.returns.map((r) => [r.from, r.open]), [['test', true]]);
+});
+
+test('a new test run reproducing the bug again is no return: only a failed gate is', T, () => {
+  const events = ['reproduced', 'diagnosed', 'implemented', 'reproduced', 'verified', 'reproduced', 'verified'].map((k, i) => ev(k, D(i + 1)));
+  const d = of({ bug: true, milestones: { events } });
+  assert.deepEqual(d.returns, []);
+});
+
+test('a PR open and approved waits for your merge, even when a closing note says the work is done', T, () => {
+  const pr = { number: 7, state: 'open', ci: 'green', review: 'approved', created: D(6) };
+  const runs = [{ id: 't', started: D(4), updated: D(5), verdict: 'PASS' }];
+  const d = of({ milestones: { events: [ev('implemented', D(1))] }, runs, stage: { stage: 'closed', holder: null, next: null, pr, backflows: { count: 0, reasons: [] } } });
+  assert.equal(at(d), 'pr');
+  assert.equal(d.holder, 'you');
+  assert.equal(d.next, 'merge');
+  assert.equal(st(d, 'pr').state, 'wait');
+  assert.equal(st(d, 'pr').signal, '#7 · CI green · approved');
+  assert.equal(st(d, 'done').state, 'todo');
+  assert.equal(st(d, 'done').signal, 'Not merged');
+  assert.equal(d.since, D(6));
+});
+
+test('changes requested and red CI send it back from the pull request; a merge is Done', T, () => {
+  const pr = { number: 9, state: 'open', ci: 'red', review: 'changes_requested', created: D(2), updated: D(4) };
+  const back = of({ milestones: { events: [ev('implemented', D(1))] }, stage: { stage: 'pr', holder: 'you', next: 'fix_ci', pr, backflows: { count: 1, reasons: [{ kind: 'changes_requested', ts: D(3), pr: 9 }] } } });
+  assert.equal(at(back), 'build');
+  assert.equal(st(back, 'pr').state, 'failed');
+  assert.deepEqual(back.returns.map((r) => [r.from, r.count, r.open]), [['pr', 2, true]]);
+  const merged = of({ milestones: { events: [ev('implemented', D(1))] }, stage: { stage: 'merged', holder: null, next: null, pr: { number: 9, state: 'merged', merged: D(8) }, backflows: { count: 0, reasons: [] } } });
+  assert.equal(at(merged), 'done');
+  assert.equal(st(merged, 'done').state, 'passed');
+  assert.equal(merged.holder, null);
+});
+
+test('a push with no PR synced makes the pull request probable; a plan closes without one', T, () => {
+  const pushed = of({ milestones: { events: [ev('implemented', D(1)), ev('shipped', D(2), 'inferred')] } });
+  assert.equal(at(pushed), 'pr');
+  assert.equal(st(pushed, 'pr').probable, true);
+  assert.equal(st(pushed, 'pr').signal, 'Pushed · no PR synced');
+  const plan = of({ kind: 'plan', milestones: { events: [ev('started', D(0)), ev('implemented', D(1))] }, stage: { stage: 'closed', holder: null, next: null, pr: null, backflows: { count: 0, reasons: [] } } });
+  assert.equal(at(plan), 'done');
+  assert.equal(st(plan, 'done').signal, 'Closed');
+});
+
+test('a criteria matrix that is missing or in another shape counts nothing and breaks nothing', T, () => {
+  for (const criteria of [null, { rows: 3 }, 'x']) {
+    const d = of({ runs: [{ id: 't', playbook: 'feature-development', started: D(1), updated: D(2), verdict: 'PASS', criteria }] });
+    assert.equal(st(d, 'test').signal, 'Passed');
+  }
+});
+
+test('each station keeps its own events, a return among them', T, () => {
+  const d = of({ milestones: { events: [ev('implemented', D(1))] }, runs: [{ id: 'r', started: D(0), reviews: [round(1, D(2), 1)] }] });
+  const words = st(d, 'review').events.map((e) => [e.kind, e.word]);
+  assert.deepEqual(words, [['return', 'Round 1: 1 High · back to Build']]);
+  assert.ok(st(d, 'build').events.length >= 1);
+});

@@ -20,7 +20,8 @@ const latest = (list) => [...list].sort((a, b) => ms(b.status_since ?? b.last) -
 /** What the owner's move is. `sessions` are the page's; `onTask` holds the ids of those that work on this task: a session
  *  that only touched it never holds the move. */
 export function moveOf({ row, run = null, runs = [], sessions = [], onTask = new Set() }) {
-  const st = row.stage;
+  // Plan 037: who holds it is the delivery pipeline's answer, so a closing note does not finish a ticket whose PR still waits.
+  const st = row.delivery && row.stage ? { ...row.stage, holder: row.delivery.holder, next: row.delivery.next } : row.stage;
   const mine = sessions.filter((x) => onTask.has(x.id));
   const idle = latest(mine.filter((x) => x.live && sessionState(x) === 'idle'));
   const busy = mine.filter((x) => x.status === 'busy');
