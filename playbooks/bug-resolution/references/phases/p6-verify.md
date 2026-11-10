@@ -2,7 +2,7 @@
 
 Read when P6 starts, at step 20, after the last review round has reported.
 
-20. **Final verification** at HEAD after the last review round has reported (step 19); read `shared/ac-verify.md` when this step starts. Output to `evidence/final-<repo>-<sha12>/`, the `<sha12>` taken from `git rev-parse --short=12 HEAD` in the same command that makes the folder (never typed), recorded in `evidence/final.md` (`references/evidence-records.md` §4) with its `evidence` line `E-S20`:
+20. **Final verification** at HEAD after the last review round has reported (step 19); read `shared/ac-verify.md` when this step starts. Summaries to `evidence/final-<repo>-<sha12>/`, raw output to `<tmp>/eos/<run>/` (contract §4b), the `<sha12>` taken from `git rev-parse --short=12 HEAD` in the same command that makes the folder (never typed), recorded in `evidence/final.md` (`references/evidence-records.md` §4) with its `evidence` line `E-S20`:
     - the regression test N of N green, headless (`references/reproduction.md` §6);
     - the related tests of step 18 again;
     - the e2e specs of the flows the diff touches, through the `e2e` binding (none bound: "not run: no UI runner bound", a default on the ship sheet);

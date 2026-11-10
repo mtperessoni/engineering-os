@@ -554,9 +554,7 @@ export function writeDigest(vault, d) {
     }
   }
   fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, toYaml(d, { header: DIGEST_HEADER, inline: ['summary'] }));
-  fs.renameSync(tmp, file);
+  renameInto(file, `${file}.${process.pid}.tmp`, toYaml(d, { header: DIGEST_HEADER, inline: ['summary'] }));
   return file;
 }
 
@@ -612,9 +610,14 @@ function mergeCursor(vault, marks) {
   const cursor = readCursor(vault);
   for (const [k, v] of Object.entries(marks)) if (!(cursor[k] >= v)) cursor[k] = v;
   fs.mkdirSync(path.dirname(cursorFile(vault)), { recursive: true });
-  const tmp = `${cursorFile(vault)}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(cursor));
-  fs.renameSync(tmp, cursorFile(vault));
+  renameInto(cursorFile(vault), `${cursorFile(vault)}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`, JSON.stringify(cursor));
+}
+
+/** Write through a temporary file and rename it over `file`. A failed rename (EPERM on Windows while another session
+ *  holds the file) removes the temporary file before it rethrows: 20 of them had piled up in the Vault (plan 039). */
+function renameInto(file, tmp, text) {
+  fs.writeFileSync(tmp, text);
+  try { fs.renameSync(tmp, file); } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* nothing more to do */ } throw e; }
 }
 
 /** Record that a transcript was digested at its current mtime, so the next catch-up skips it. */

@@ -134,7 +134,8 @@ const listDirs = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }
 function writeAtomic(file, text) {
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, file);
+  // A failed rename (EPERM on Windows while another process holds the file) leaves no .tmp behind (plan 039).
+  try { fs.renameSync(tmp, file); } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* nothing more to do */ } throw e; }
 }
 
 // --- Bitbucket Cloud (a project's bindings.pr_api: base, user_env, token_env) ----------------------------------------

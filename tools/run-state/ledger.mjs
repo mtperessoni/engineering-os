@@ -203,8 +203,9 @@ function citedEvidenceIds(text) {
   return out;
 }
 
-function gateHonestyErrors(run, entries) {
+function gateHonestyErrors(run, entries, state) {
   const errs = [];
+  const pruned = Boolean(state?.pruned); // a pruned run (plan 039) no longer holds the evidence its gates cite
   const newest = new Map();
   for (const e of entries) if (e.kind === 'gate') newest.set(e.id, e); // a later fail or corrected pass supersedes
   const ids = entries.filter((e) => (e.kind === 'evidence' || e.kind === 'step') && typeof e.id === 'string').map((e) => e.id);
@@ -215,7 +216,7 @@ function gateHonestyErrors(run, entries) {
   const gates = new Set(entries.filter((e) => e.kind === 'gate' && typeof e.id === 'string').map((e) => `E-${e.id}`));
   for (const e of newest.values()) {
     if (e.result !== 'pass' || typeof e.evidence !== 'string') continue;
-    for (const f of citedRunFiles(e.evidence)) {
+    if (!pruned) for (const f of citedRunFiles(e.evidence)) {
       const p = path.join(run, f);
       if (!fs.existsSync(p)) { if (!localAbsentOk(f)) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which does not exist under the run; write it or record the gate as fail`); }
       else if (fs.statSync(p).isFile() && fs.statSync(p).size === 0) errs.push(`${LEDGER}:${e.line}: gate ${e.id} passes citing ${f}, which is empty; write its content or record the gate as fail`);
@@ -518,6 +519,8 @@ function mdFiles(dir, rel = '') {
  *  not empty, and an open run's state.yaml is not older than its newest ledger line. */
 function completenessErrors(run, state, entries) {
   const errs = [];
+  // A run reduced after its ticket merged (`pruned`, plan 039) keeps state, ledger, report and AC matrix only.
+  if (state?.pruned) return errs;
   const pinned = new Map();
   for (const e of entries) if (e.kind === 'artifact' && typeof e.path === 'string') pinned.set(e.path, e); // the newest wins
   const local = new Set([...pinned.values()].filter((e) => e.local === true).map((e) => e.path));
@@ -595,7 +598,7 @@ export function validateRun(run) {
   }
   const ledger = readLedger(run);
   errs.push(...ledger.errors);
-  errs.push(...gateHonestyErrors(run, ledger.entries));
+  errs.push(...gateHonestyErrors(run, ledger.entries, state));
   errs.push(...completenessErrors(run, state, ledger.entries));
   errs.push(...layoutErrors(run, state, ledger.entries)); // a layout: 2 run only (plan 012, RUN-ART-01/04/05)
   // A pinned file deleted or changed after its artifact line (plan 005 D7); only the newest line of each path counts.

@@ -9,7 +9,7 @@ eos-version: "0.1.0"
 You run one phase of a playbook from the brief in your prompt: its goal, acceptance items, done condition and paths are the whole task.
 
 - Read the files the brief names, each once, when the step that needs them starts.
-- Command output goes to a file; only its counts and failures come back.
+- Command output goes to a file in `<tmp>/eos/<run name>/`, never in the run folder; only its counts and failures come back, and they are what a run file holds.
 - Past about 60 calls, stop at the next safe point: write what is done, what is left and every process and tree you started to the state file the brief names, start your report with the word `ceiling`, and return. A new agent continues from that file; this is the ceiling of [R-AGT-02], not a failure.
 - Never remove a worktree, or stop, restart, reinstall or delete what other sessions share (a container such as `redis`, the main checkout's `node_modules`, a dev server you did not start): a broken or held one comes back as a gap with its PID. Worktrees outlive the run; the owner's cleanup removes them after the merge.
 - Never push, post, approve or ask the owner: anything that needs a decision, or a tool you lack (a skill, a connector), comes back as a gap that says exactly what to run.

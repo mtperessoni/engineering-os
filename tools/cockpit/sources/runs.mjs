@@ -201,7 +201,8 @@ export function readRun(loc, { cache, phases, skipped }) {
   if (lg.err) skipped.push({ file: ledgerFile, error: lg.err });
   const events = (lg.value?.ev ?? []).filter((e) => e && typeof e === 'object');
   const problems = [...(lg.value?.bad ?? [])];
-  for (const e of events) if (e.kind === 'evidence' && e.artifact && !/^[a-z]+:/i.test(e.artifact) && !fs.existsSync(path.join(loc.dir, ...String(e.artifact).split('/')))) problems.push(`evidence ${e.id} cites ${e.artifact}, which does not exist`);
+  // A run reduced after its ticket merged (plan 039) keeps only state, ledger, report and AC matrix, on purpose.
+  if (!s.pruned) for (const e of events) if (e.kind === 'evidence' && e.artifact && !/^[a-z]+:/i.test(e.artifact) && !fs.existsSync(path.join(loc.dir, ...String(e.artifact).split('/')))) problems.push(`evidence ${e.id} cites ${e.artifact}, which does not exist`);
 
   const ph = phases[s.playbook] ?? null;
   const lanes = ph ? ph.lanes.map((l) => ({ ...l })) : [];

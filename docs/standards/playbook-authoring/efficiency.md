@@ -54,6 +54,7 @@
 | EFF-18 | A rule every run needs lives in the shared contract, not in one playbook's text | The fixes of plan 020 reached only bug-resolution; the next playbook audited had none of them | Run contract §4b |
 | EFF-19 | Prefer the smallest record that does the job: a skill that needs none keeps none | A pr-feedback run took 54 min and 44.5M tokens with nothing posted | [Taxonomy](../../architecture/taxonomy.md) |
 | EFF-20 | Audit a skill against this page before its first use, and measure it with an eval | feature-development carried every cost above into its first version | The debt list below |
+| EFF-33 | Store what holds value, never raw output: a run keeps each command's summary, its raw output and traces live in a temporary folder, and a merged ticket's runs keep only state, ledger, report and AC matrix | Raw output was 93 % of eight runs' bytes and 217 of the 228 MB of one project's tickets; of about 1,200 reads of run files, none by a later ticket session touched raw output (plan 039) | Run contract §4b; `housekeeping` C8 to C10, `tools/housekeeping/prune.mjs` |
 | EFF-29 | An audit ends in a rule only after it checks this table and replays the effect on the transcripts; a new rule brings a measured gain of about 10 % or takes room from another | The first proposals of one audit were already EFF-22, EFF-24 and EFF-25, and their replay gave 2 % to 9 %; the run contract grew 20 % in one day while tokens per bug stayed above the 19.2M baseline (plan 036) | the contract's byte ceiling in `tools/playbooks/budget.test.mjs` |
 
 ## The debt

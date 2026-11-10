@@ -1,0 +1,199 @@
+// prune: run and eval leftovers out of the Vault (plan 039). Offline, on a temporary Vault.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { scan, apply, summarize } from './prune.mjs';
+import { layoutErrors, missingCore } from '../run-state/layout.mjs';
+
+const T = { timeout: 10000 };
+const DAY = 86400000;
+const NOW = Date.parse('2026-11-10T12:00:00Z');
+const OLD = new Date(NOW - 5 * DAY);
+
+function vault() {
+  const v = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-'));
+  process.on('exit', () => fs.rmSync(v, { recursive: true, force: true }));
+  return v;
+}
+function put(root, rel, text, mtime = OLD) {
+  const f = path.join(root, ...rel.split('/'));
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, text);
+  fs.utimesSync(f, mtime, mtime);
+  return f;
+}
+const big = (label) => `${label}\n${'    at Object.<anonymous> (node_modules/x.js:1:1)\n'.repeat(800)}FAIL src/a.test.ts\nTests:       1 failed, 9 passed, 10 total\n`;
+const ev = (o) => JSON.stringify({ ts: '2026-11-05T10:00:00Z', kind: 'evidence', claim: 'c', status: 'confirmed', ...o });
+const run = (v, subject, folder, status, ledger = []) => {
+  const dir = `projects/a/tickets/${subject}/runs/${folder}`;
+  put(v, `${dir}/state.yaml`, `playbook: "bug-resolution"\nstatus: ${status}\nhandoff:\n  open: []\n`);
+  put(v, `${dir}/ledger.jsonl`, ledger.map((l) => `${l}\n`).join(''));
+  return dir;
+};
+const remote = (v, subject, states) => put(v, `projects/a/tickets/${subject}/remote.yaml`,
+  `synced: "2026-11-10T00:00:00Z"\nsource: bitbucket\nprs:\n${states.map((s, i) => `  - {repo: o/fe, number: ${i + 1}, state: ${s}}\n`).join('')}`);
+const exists = (v, rel) => fs.existsSync(path.join(v, ...rel.split('/')));
+const read = (v, rel) => fs.readFileSync(path.join(v, ...rel.split('/')), 'utf8');
+const byPath = (map) => Object.fromEntries(map.items.map((i) => [i.path, i]));
+
+test('a closed run: cited raw output is reduced in place, uncited raw and scratch go, value stays', T, () => {
+  const v = vault();
+  const d = run(v, 'ABC-1', 'bug-resolution-r1', 'done', [
+    ev({ id: 'E-S20', artifact: 'evidence/final/full-suite.txt' }),
+    JSON.stringify({ ts: '2026-11-05T10:00:00Z', kind: 'artifact', path: 'evidence/pinned.txt', sha256: 'x' }),
+  ]);
+  remote(v, 'ABC-1', ['open']);
+  put(v, `${d}/evidence/final/full-suite.txt`, big('suite'));
+  put(v, `${d}/work/tsc-head.txt`, big('tsc'));
+  put(v, `${d}/evidence/pinned.txt`, big('pinned'));
+  put(v, `${d}/work/g2-gate.json`, '{"id":"G2"}');
+  put(v, `${d}/work/handoff-sheet-v1.md`, '# draft');
+  put(v, `${d}/work/handoff-sheet-v2.md`, '# final');
+  put(v, `${d}/work/message-G-HANDOFF-v1.md`, '# the only copy');
+  put(v, `${d}/work/empty.txt`, '');
+  for (const keep of ['work/context-map.md', 'work/diagnosis/hypotheses.md', 'evidence/repro/a.spec.ts', 'evidence/F1.md', 'subagents/review-r1.txt', 'report.md', 'sheets/ship.md']) put(v, `${d}/${keep}`, big(keep));
+  const map = scan({ vault: v, now: NOW });
+  const items = byPath(map);
+  assert.equal(items[`${d}/evidence/final/full-suite.txt`].action, 'reduce');
+  assert.equal(items[`${d}/work/tsc-head.txt`].action, 'delete');
+  assert.equal(items[`${d}/work/g2-gate.json`].action, 'delete');
+  assert.equal(items[`${d}/work/handoff-sheet-v1.md`].action, 'delete', 'a draft a later version supersedes');
+  assert.equal(items[`${d}/work/handoff-sheet-v2.md`], undefined, 'the latest version stays');
+  assert.equal(items[`${d}/work/message-G-HANDOFF-v1.md`], undefined, 'a draft with no later version is the only copy');
+  assert.equal(items[`${d}/work/empty.txt`].action, 'delete');
+  assert.equal(items[`${d}/evidence/pinned.txt`], undefined, 'a file pinned by sha256 is never rewritten');
+  for (const keep of ['work/context-map.md', 'work/diagnosis/hypotheses.md', 'evidence/repro/a.spec.ts', 'evidence/F1.md', 'subagents/review-r1.txt', 'report.md', 'sheets/ship.md']) assert.equal(items[`${d}/${keep}`], undefined, keep);
+  const r = apply({ map, vault: v, today: '2026-11-10' });
+  assert.equal(r.skipped.length, 0);
+  put(v, `${d}/evidence/final/full-suite.txt`, `${read(v, `${d}/evidence/final/full-suite.txt`)}${'x'.repeat(21000)}`);
+  assert.equal(byPath(scan({ vault: v, now: NOW }))[`${d}/evidence/final/full-suite.txt`], undefined, 'a reduced file is not reduced again');
+  const reduced = read(v, `${d}/evidence/final/full-suite.txt`);
+  assert.match(reduced, /^pruned 2026-11-10 \(plan 039\)/);
+  assert.match(reduced, /FAIL src\/a\.test\.ts/);
+  assert.match(reduced, /Tests: {7}1 failed/);
+  assert.doesNotMatch(reduced, /node_modules\/x\.js/);
+  assert.ok(!exists(v, `${d}/work/tsc-head.txt`) && !exists(v, `${d}/work/g2-gate.json`) && !exists(v, `${d}/work/empty.txt`));
+  assert.ok(exists(v, `${d}/work/context-map.md`) && exists(v, `${d}/evidence/pinned.txt`));
+});
+
+test('a browser trace a record does not cite is deleted; a cited one stays', T, () => {
+  const v = vault();
+  // A bare name cites too (the check is conservative), so the cited trace has its own name.
+  // A sibling path (work/fix/options.md) does not cite its folder; a folder named as one (work/fix/held/) does.
+  const d = run(v, 'ABC-9', 'ticket-tester-r1', 'done', [ev({ id: 'E-1', artifact: 'evidence/kept/login.trace' }), ev({ id: 'E-2', artifact: 'work/fix/options.md' }), ev({ id: 'E-3', claim: 'see work/fix/held/ for the trace' })]);
+  put(v, `${d}/work/fix/options.md`, '# options');
+  put(v, `${d}/work/fix/held/held.trace`, 'x');
+  put(v, `${d}/work/fix/trace08/0-trace.trace`, 'x');
+  put(v, `${d}/work/fix/trace08/0-trace.network`, 'x');
+  put(v, `${d}/work/fix/trace08/resources/76e458fb952f1376886024325958d4d1c37ddeb6`, 'x');
+  put(v, `${d}/work/fix/trace08/resources/page@1-17.jpeg`, 'x'); // a trace's screenshot is the trace, not an image of value
+  put(v, `${d}/evidence/panel.png`, 'x');
+  put(v, `${d}/evidence/kept/login.trace`, 'x');
+  const got = scan({ vault: v, now: NOW }).items.filter((i) => i.class === 'raw').map((i) => `${i.action} ${i.path.slice(d.length + 1)}`).sort();
+  assert.deepEqual(got, ['delete work/fix/trace08/0-trace.network', 'delete work/fix/trace08/0-trace.trace', 'delete work/fix/trace08/resources/76e458fb952f1376886024325958d4d1c37ddeb6', 'delete work/fix/trace08/resources/page@1-17.jpeg']);
+});
+
+test('an open run is never touched', T, () => {
+  const v = vault();
+  const d = run(v, 'ABC-2', 'bug-resolution-r1', 'waiting-human');
+  put(v, `${d}/work/tsc-head.txt`, big('tsc'));
+  assert.deepEqual(scan({ vault: v, now: NOW }).items, []);
+});
+
+test('a merged ticket keeps its core files, sheets, ship bodies and pins, still passes the layout check, and is marked pruned', T, () => {
+  const v = vault();
+  const d = run(v, 'ABC-3', 'bug-resolution-r1', 'done', [
+    ev({ id: 'E-1', artifact: 'evidence/E-1.md' }),
+    JSON.stringify({ ts: '2026-11-05T10:00:00Z', kind: 'gate', id: 'G2', result: 'waiting', sheet: 'go-ahead' }),
+    JSON.stringify({ ts: '2026-11-05T10:00:00Z', kind: 'side_effect', action: 'pr', target: 'o/fe#1', host_id: '1', body: 'ship/pr-body.md' }),
+    JSON.stringify({ ts: '2026-11-05T10:00:00Z', kind: 'artifact', path: 'evidence/pinned.txt', sha256: 'x' }),
+  ]);
+  const t = run(v, 'ABC-3', 'ticket-tester-r1', 'done');
+  remote(v, 'ABC-3', ['merged', 'closed']);
+  const kept = ['report.md', 'intake.md', 'final-message.md', 'verification/ac-matrix.md', 'sheets/go-ahead.md', 'ship/pr-body.md', 'evidence/pinned.txt'];
+  for (const f of [...kept, 'evidence/E-1.md', 'work/context-map.md', 'subagents/map.txt', 'verification/rows.md']) put(v, `${d}/${f}`, `# ${f}`);
+  put(v, `${t}/report.md`, '# verdict');
+  const map = scan({ vault: v, now: NOW });
+  assert.ok(map.items.every((i) => i.class === 'merged'));
+  apply({ map, vault: v, today: '2026-11-10' });
+  for (const f of ['state.yaml', 'ledger.jsonl', ...kept]) assert.ok(exists(v, `${d}/${f}`), f);
+  for (const f of ['evidence/E-1.md', 'work', 'subagents', 'verification/rows.md']) assert.ok(!exists(v, `${d}/${f}`), f);
+  assert.match(read(v, `${d}/state.yaml`), /^pruned: "2026-11-10"$/m);
+  assert.match(read(v, `${t}/state.yaml`), /^pruned: "2026-11-10"$/m);
+  const entries = read(v, `${d}/ledger.jsonl`).trim().split('\n').map((l, i) => ({ ...JSON.parse(l), line: i + 1 }));
+  assert.deepEqual(layoutErrors(path.join(v, d), { layout: 2 }, entries), [], 'the waiting sheet and the ship body are still there');
+  assert.deepEqual(missingCore(path.join(v, d)), []);
+  assert.deepEqual(scan({ vault: v, now: NOW }).items, [], 'a pruned run is not listed again');
+});
+
+test('a ticket is not merged while a PR is open, none is merged, or one of its runs is open', T, () => {
+  const v = vault();
+  run(v, 'ABC-4', 'bug-resolution-r1', 'done'); remote(v, 'ABC-4', ['merged', 'open']);
+  run(v, 'ABC-5', 'bug-resolution-r1', 'done'); remote(v, 'ABC-5', ['closed']);
+  run(v, 'ABC-6', 'bug-resolution-r1', 'done'); run(v, 'ABC-6', 'bug-resolution-r2', 'active'); remote(v, 'ABC-6', ['merged']);
+  run(v, 'ABC-7', 'bug-resolution-r1', 'done');
+  for (const s of ['ABC-4', 'ABC-5', 'ABC-6', 'ABC-7']) put(v, `projects/a/tickets/${s}/runs/bug-resolution-r1/report.md`, '# r');
+  assert.deepEqual(scan({ vault: v, now: NOW }).items.filter((i) => i.class === 'merged'), []);
+});
+
+test('an eval workspace with a benchmark and nothing new for 3 days loses its viewer and outputs only', T, () => {
+  const v = vault();
+  const w = 'metrics/evals/skill-creator/v03-workspace/iteration-2';
+  put(v, `${w}/benchmark.json`, '{}');
+  put(v, `${w}/review.html`, '<html>');
+  put(v, `${w}/case-a/with_skill/grading.json`, '{}');
+  put(v, `${w}/case-a/with_skill/outputs/run/evidence/suite.txt`, big('suite'));
+  put(v, `${w}/case-a/eval_metadata.json`, '{}');
+  const fresh = 'metrics/evals/skill-creator/v05-workspace/iteration-1';
+  put(v, `${fresh}/benchmark.json`, '{}');
+  put(v, `${fresh}/review.html`, '<html>', new Date(NOW - DAY));
+  const map = scan({ vault: v, now: NOW });
+  assert.deepEqual(map.items.filter((i) => i.class === 'evals').map((i) => i.path).sort(), [`${w}/case-a/with_skill/outputs`, `${w}/review.html`]);
+  apply({ map, vault: v, today: '2026-11-10' });
+  assert.ok(exists(v, `${w}/benchmark.json`) && exists(v, `${w}/case-a/with_skill/grading.json`) && exists(v, `${w}/case-a/eval_metadata.json`));
+  assert.ok(!exists(v, `${w}/review.html`) && !exists(v, `${w}/case-a/with_skill/outputs`) && exists(v, `${fresh}/review.html`));
+});
+
+test('a .tmp older than a day whose writer is gone is listed; a live writer\'s is not', T, () => {
+  const v = vault();
+  put(v, 'local/run-log-cursor.json.999999.ab12cd34.tmp', 'x');
+  put(v, `local/run-log-cursor.json.${process.pid}.ab12cd34.tmp`, 'x');
+  put(v, 'local/fresh.json.999998.tmp', 'x', new Date(NOW - 3600000));
+  assert.deepEqual(scan({ vault: v, now: NOW }).items.filter((i) => i.class === 'tmp').map((i) => i.path), ['local/run-log-cursor.json.999999.ab12cd34.tmp']);
+});
+
+test('apply skips an entry that changed since the scan', T, () => {
+  const v = vault();
+  const d = run(v, 'ABC-8', 'bug-resolution-r1', 'done');
+  put(v, `${d}/work/tsc.txt`, big('tsc'));
+  const map = scan({ vault: v, now: NOW });
+  put(v, `${d}/work/tsc.txt`, big('tsc changed'), new Date(NOW));
+  const r = apply({ map, vault: v, today: '2026-11-10' });
+  assert.equal(r.skipped.length, 1);
+  assert.ok(exists(v, `${d}/work/tsc.txt`));
+});
+
+test('apply skips an entry whose action changed since the scan, and a reduced .json still parses', T, () => {
+  const v = vault();
+  const d = run(v, 'ABC-10', 'bug-resolution-r1', 'done', [ev({ id: 'E-2', artifact: 'evidence/e2e/full.json' })]);
+  put(v, `${d}/work/lint.txt`, big('lint'));
+  put(v, `${d}/evidence/e2e/full.json`, JSON.stringify({ suites: big('e2e').split('\n') }, null, 2));
+  const map = scan({ vault: v, now: NOW });
+  assert.equal(byPath(map)[`${d}/work/lint.txt`].action, 'delete');
+  put(v, `${d}/report.md`, 'see work/lint.txt'); // now cited: a delete became a reduce
+  const r = apply({ map, vault: v, today: '2026-11-10' });
+  assert.deepEqual(r.skipped.map((s) => s.path), [`${d}/work/lint.txt`]);
+  assert.ok(exists(v, `${d}/work/lint.txt`));
+  const j = JSON.parse(read(v, `${d}/evidence/e2e/full.json`));
+  assert.match(j.pruned, /^pruned 2026-11-10 \(plan 039\)/);
+  assert.ok(j.lines.some((l) => /Tests: +1 failed/.test(l)));
+});
+
+test('summarize keeps failures, errors and counts, capped, and drops the stack noise', T, () => {
+  const s = summarize(big('x'), { size: 99999, today: '2026-11-10' });
+  assert.ok(Buffer.byteLength(s) <= 20 * 1024);
+  assert.match(s, /FAIL src\/a\.test\.ts/);
+  assert.doesNotMatch(s, /node_modules/);
+});

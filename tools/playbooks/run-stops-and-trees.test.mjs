@@ -87,3 +87,21 @@ test('bug-resolution: the estimate counts the e2e reruns a UI change brings, and
   assert.match(read('_shared', 'estimating.md'), /one e2e rerun round per UI change/);
   assert.match(read('bug-resolution', 'assets', 'investigate-brief.md'), /process \{"command":/);
 });
+
+// Plan 039: raw output never lands in a run; leftovers go through housekeeping C8 to C10.
+test('raw output stays out of the run, and housekeeping prunes the leftovers', T, () => {
+  assert.match(read('_shared', 'run-contract.md'), /\*\*Raw output stays out of the run\.\*\* A command writes its raw output to `<tmp>\/eos\/<run>\/`/);
+  assert.match(read('_shared', 'workspace.md'), /its raw output to `<tmp>\/eos\/<run>\/` \(run contract §4b\)/);
+  assert.match(read('bug-resolution', 'references', 'phases', 'p6-verify.md'), /raw output to `<tmp>\/eos\/<run>\/`/);
+  assert.match(read('feature-development', 'SKILL.md'), /`<tmp>\/eos\/<run name>\/` \(\[R-OPS-02\]\), never in `<run>`/);
+  const tests = read('feature-development', 'references', 'tests.md');
+  assert.match(tests, /raw output and browser traces go to `<tmp>\/eos\/<run name>\/`, never into the run/);
+  assert.match(tests, /raw output to `<tmp>\/eos\/<run name>\/` and its summary/);
+  for (const [pb, f] of [['bug-resolution', 'investigate-brief.md'], ['ticket-tester', 'prove-brief.md'], ['ticket-tester', 'fix-brief.md']]) {
+    assert.match(read(pb, 'assets', f), /\*\*Never\.\*\* Write `ledger\.jsonl` or `state\.yaml`; write raw command output[^;]* into `\{run\}`: it goes to `<tmp>\/eos\/\{run name\}\/`/, f);
+  }
+  const hk = read('housekeeping', 'SKILL.md');
+  for (const c of ['C8', 'C9', 'C10']) assert.match(hk, new RegExp(`^\| ${c} \|`, 'm'), c);
+  assert.match(hk, /prune\.mjs" scan --out <scratchpad>\/prune-map\.json/);
+  assert.match(hk, /prune\.mjs" apply --map <scratchpad>\/prune-map\.json/);
+});

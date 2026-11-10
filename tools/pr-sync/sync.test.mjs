@@ -405,3 +405,11 @@ test('syncVault (Bitbucket): only your PRs reach a ticket, a PR folder keeps its
   assert.equal(r2.notes.length, 1);
   assert.match(r2.notes[0].reason, /every author kept/);
 });
+
+// Plan 039: a rename that fails must not leave its .tmp behind.
+test('markRun whose rename fails leaves no .tmp file behind', () => {
+  const v = fs.mkdtempSync(path.join(tmp, 'held-'));
+  fs.mkdirSync(path.join(v, 'local', 'pr-sync-last.json', 'held'), { recursive: true });
+  assert.throws(() => markRun(v));
+  assert.deepEqual(fs.readdirSync(path.join(v, 'local')).filter((f) => f.endsWith('.tmp')), []);
+});
