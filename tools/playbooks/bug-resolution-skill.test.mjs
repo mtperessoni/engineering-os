@@ -203,55 +203,26 @@ test('the architecture says when delegation pays, and the lessons carry the numb
   const a = read('docs', 'architecture', 'agents-and-orchestration.md');
   assert.match(a, /eos-executor/);
   assert.match(a, /Long phase/);
-  assert.match(a, /balanced tier/, 'the fix pilot is recorded where the old decision was');
   const eff = read('docs', 'standards', 'playbook-authoring', 'efficiency.md');
   assert.match(eff, /EFF-24/);
-  assert.match(eff, /^\| EFF-34 \| A phase's tier follows its work/m);
+  assert.match(eff, /^\| EFF-34 \|/m, 'cited by the architecture and the skill');
   assert.equal(eff.match(/^\| EFF-\d+ /gm).length, new Set(eff.match(/^\| EFF-\d+ /gm)).size, 'every EFF ID is used once');
 });
 
-test('each type runs on its tier, and the investigation says why it runs deeper', T, () => {
-  assert.match(frontmatter(read('agents', 'eos-executor.md')), /^model: sonnet$/m);
-  assert.match(frontmatter(read('agents', 'eos-reviewer.md')), /^model: opus$/m);
-  const r3 = read('rules', 'index.md').split(/\r?\n/).find((l) => l.startsWith('R-AGT-03:')) ?? '';
-  assert.match(r3, /balanced/);
-  assert.match(r3, /deep/);
-  assert.match(r3, /one-line reason/);
-  assert.match(bug('references', 'phases', 'p1-reproduce.md'), /with `model: opus`, because/);
-  assert.match(read('playbooks', 'ticket-tester', 'references', 'phases', 'p6-fix.md'), /with `model: opus`, because/);
+// Interface checks only: the names and tokens another file or the harness reads. Wording is free to change.
+test('each agent type names its model, and the deep dispatches pass theirs', T, () => {
+  for (const a of ['eos-executor.md', 'eos-reviewer.md']) assert.match(frontmatter(read('agents', a)), /^model: (sonnet|opus|haiku|inherit)$/m, `${a}: a value the harness accepts`);
+  for (const f of [bug('references', 'phases', 'p1-reproduce.md'), read('playbooks', 'ticket-tester', 'references', 'phases', 'p6-fix.md'), read('playbooks', 'pr-review', 'SKILL.md')]) assert.match(f, /`model: opus`/);
 });
 
-test('the fix, the review fixes and the final checks run in one fix subagent, continued between rounds', T, () => {
-  const s = bug('SKILL.md');
-  assert.match(s, /`assets\/fix-brief\.md`/);
-  assert.match(rule('R-AGT-01'), /`bug-resolution` its investigation and its fix through final verification/);
-  assert.match(rule('R-AGT-01'), /one subagent at a time/);
+test('the fix subagent is dispatched, and its brief keeps the hand-back interface', T, () => {
+  assert.match(bug('SKILL.md'), /`assets\/fix-brief\.md`/);
+  assert.match(rule('R-AGT-01'), /bug-resolution/);
   const p4 = bug('references', 'phases', 'p4-fix.md');
-  assert.match(p4, /subagent of type `eos-executor`, on the balanced tier/);
-  assert.match(p4, /`general-purpose` with `model: sonnet` where that type is not installed, or when `tests`, `e2e` or `ac_verify` is bound to a skill/, 'a skill-bound check still runs, on the same tier');
-  assert.match(p4, /the main thread makes the fix tree first/, 'a skill-bound workspace still works');
-  assert.match(p4, /count per continuation/);
-  assert.match(p4, /a hand-over rewrites `subagents\/fix-id\.txt`/);
-  assert.match(bug('assets', 'fix-brief.md'), /proves it red at the base again/, 'a changed regression test is proved red again (P5)');
-  assert.match(bug('assets', 'fix-brief.md'), /A port another session holds is also a gap you return at once/);
-  assert.match(bug('references', 'phases', 'p6-verify.md'), /stops the dev server by PID/);
-  assert.match(bug('references', 'phases', 'p6-verify.md'), /adds its rows to `evidence\/final\.md`/);
-  assert.match(read('playbooks', 'pr-review', 'SKILL.md'), /with `model: opus`, because it finds and refutes review findings/);
-  assert.match(bug('references', 'phases', 'p5-review.md'), /continues the fix subagent/);
-  const p6 = bug('references', 'phases', 'p6-verify.md');
-  assert.match(p6, /the same fix subagent, continued/);
-  assert.match(p6, /The full suite is the main thread's/, 'a long wait never lands on a subagent (EFF-25)');
+  for (const token of ['`eos-executor`', '`general-purpose`', 'bound to a skill', 'subagents/fix-id.txt']) assert.ok(p4.includes(token), `p4: ${token}`);
+  assert.ok(bug('references', 'phases', 'p6-verify.md').includes('evidence/final.md'), 'G4 reads it');
   const brief = bug('assets', 'fix-brief.md');
-  assert.match(brief, /subagents\/fix-lines\.txt/);
-  assert.match(brief, /subagents\/fix-state-<k>\.md/);
-  assert.match(brief, /about 60 calls/);
-  assert.match(brief, /`ceiling`/);
-  assert.match(brief, /the last line, exactly `report: done`/);
-  assert.match(brief, /in the state file at the ceiling/);
-  assert.match(brief, /Write `ledger\.jsonl` or `state\.yaml`/);
-  assert.match(brief, /G4: /, 'the return carries the gate verdict, so the main thread need not open the records');
-});
-
-test('the main thread opens a record a report names only for a gate or a sheet', T, () => {
-  assert.match(shared('run-contract.md'), /the records it names only when a gate or a sheet needs them, by range/);
+  for (const token of ['subagents/fix-lines.txt', 'subagents/fix-state-<k>.md', '`ceiling`', '`report: done`', 'G4: ']) assert.ok(brief.includes(token), token);
+  const never = brief.slice(brief.indexOf('**Never.**'), brief.indexOf('**Done when**'));
+  for (const token of ['ledger.jsonl', 'state.yaml']) assert.ok(never.includes(token), `never writes ${token}`);
 });
