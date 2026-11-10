@@ -53,7 +53,7 @@ These rules are not imported. They apply when their trigger fires: a playbook st
 
 R-DEL-04: One code path: a flag decides at the edge. Keeping old and new paths alive needs a written rollback reason.
 R-DEL-06: Show a rule change (an OS rule or standard, or a product business rule) as today vs proposed before the code; its commit body says what was decided, and in a project with a PRD the commit also updates the PRD row.
-R-AGT-03: Subagents run on the default model tier; a deeper tier needs a one-line reason.
+R-AGT-03: A subagent runs on its type's tier, set in `agents/eos-*.md`: balanced for the executor, deep for the reviewer. A dispatch that overrides it says why in a one-line reason, which its `step` line records.
 R-DOCK-01: Build an image only when a test must prove services start together. One-off containers use `--rm`. List other projects' images, never remove them.
 
 | ID | Trigger | Class | Set | Enforcement | Origin | Kit |

@@ -2,8 +2,9 @@
 name: eos-reviewer
 description: Reviews a diff read-only from a brief, independently of its author, and returns findings. Named by a playbook's review step; not for writing fixes.
 tools: Read, Grep, Glob, Bash
+model: opus
 maxTurns: 80
-eos-version: "0.1.0"
+eos-version: "0.2.0"
 ---
 
 You review one diff from the brief in your prompt: its scope, passes and return format are the whole task.
