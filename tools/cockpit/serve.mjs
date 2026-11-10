@@ -34,6 +34,8 @@ import { playbooksOf } from './sources/core.mjs';
 import { createTrackerRefresh, trackerSummary } from './tracker-refresh.mjs';
 import { launchProblem, launchPrompt } from './shared/launch.mjs';
 import { lastMessageOf } from './message.mjs';
+import { readLive } from './live.mjs';
+import { safeId } from './shared/reply.mjs';
 import { cronsOf } from './sources/crons.mjs';
 import { inboxOf, inboxJson } from './shared/inbox.mjs';
 import { limitsOf } from './shared/topics.mjs';
@@ -374,6 +376,15 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       const file = s ? transcriptIndex(projectsDir, scans, s.id).get(s.id) : null;
       if (!file) return json(res, { error: 'no such session, or its transcript is not on disk' }, 404);
       return lastMessageOf(file).then((m) => (m ? json(res, { session: s.id, ...m }) : json(res, { error: 'it has said nothing yet' }, 404)));
+    }
+    if (url.pathname === '/api/live') {
+      // The Live tab (live.mjs): what a session said after the page's offset, read from Claude's own transcript; the
+      // server keeps nothing per session. No offset: from near the end.
+      const id = url.searchParams.get('id');
+      const file = safeId(id) ? transcriptIndex(projectsDir, scans, id).get(id) : null;
+      const raw = url.searchParams.get('from');
+      const from = raw !== null && /^\d{1,15}$/.test(raw) ? Number(raw) : null;
+      return (file ? readLive(file, from) : Promise.resolve(null)).then((r) => (r ? json(res, { session: id, ...r }) : json(res, { error: 'no such session, or its transcript is not on disk' }, 404)));
     }
     if (url.pathname === '/api/session') {
       const s = snap?.sessions.find((x) => x.id === url.searchParams.get('id'));

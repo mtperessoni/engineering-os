@@ -9,7 +9,8 @@ import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { trackerRefresh } from './ui/flowboard.js';
 import { href } from './ui/parts.js';
-import { driveAction, driveDraft, loadDrive } from './ui/drive.js';
+import { driveAction, driveDraft, driveListeners, loadDrive } from './ui/drive.js';
+import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from './ui/live.js';
 import { launchInput, launchPick, launchRun, launchStart, launchText, startGo, startPick, startRun } from './ui/launch.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { redirectOf, route } from './routes.js';
@@ -116,6 +117,7 @@ async function render() {
   if (showing) $('#main').querySelector(`[data-show="${CSS.escape(showing)}"]`)?.focus({ preventScroll: true });
   $('#tip').hidden = true;
   showNeeds();
+  liveMount(); // the Live tab's stream takes its feed and scroll back, and only it is polled
 }
 
 // --- keeping an eye (plan 016 D6): the count in the tab title and icon, a notification when a session starts needing
@@ -168,11 +170,14 @@ const ACTIONS = {
   replySend: (t) => { replyAction(t); },
   replyStop: (t) => { replyAction(t); },
   // Drive a session (plan 038): the panel redraws itself, never the page.
-  driveSend: (t) => { driveAction(t); },
+  driveSend: (t) => { driveAction(t); liveJump(); },
   driveInterrupt: (t) => { driveAction(t); },
   driveStop: (t) => { driveAction(t); },
   driveTakeover: (t) => { driveAction(t); },
-  driveHandback: (t) => { driveAction(t); },
+  driveHandback: (t) => { driveAction(t); liveJump(); },
+  // The Live tab: a tool group opened or closed, and the pill back to the bottom; the stream redraws itself.
+  lvGroup: (t) => { liveToggle(t); },
+  lvJump: () => { liveJump(); },
   launchFolder: (t) => { launchPick('folder', t.dataset.launchFolder); return true; },
   launchRun: () => { launchRun().then(render); return true; },
   // New session (plan 025): the form's state lives in ui/launch.js, so a redraw loses nothing.
@@ -277,6 +282,14 @@ document.addEventListener('wa-after-hide', (e) => {
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; S.repo = 'all'; render(); } if (e.target.id === 'f-repo') { S.repo = e.target.value; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.driveDraft) driveDraft(e.target);if (e.target.dataset?.launchField) { launchInput(e.target); const preview = $('#launch-preview'); if (preview) preview.textContent = launchText() || ' '; } });
+driveListeners.add(liveDriveChanged);
+document.addEventListener('scroll', (e) => { if (e.target?.dataset?.lvStream) liveScrolled(e.target); }, true);
+// Ctrl+Enter in a drive panel's box sends it (Enter stays a new line).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !e.target.dataset?.driveDraft) return;
+  e.preventDefault();
+  e.target.closest('[data-drive-card]')?.querySelector('[data-drive-send], [data-drive-handback]')?.click();
+});
 document.addEventListener('keydown',
   (e) => { if (e.key === 'Enter' && e.target.id === 'start-text') { e.preventDefault(); startGo().then(render); render(); } if (e.key === 'Enter' && e.target.id === 'f-q') { e.preventDefault(); S.q = e.target.value; e.target.blur(); render(); } if (e.key === 'Escape') { if (!$('#drawer').hidden) e.preventDefault(); closeDrawer(); } });
 // Keys on Now (plan 016): j/k move between session lines, Enter opens the focused one in VS Code (else its page),

@@ -32,15 +32,19 @@ export function runFolder(windows) {
   return w.folders.includes(st.folder) ? st.folder : null;
 }
 
+// A session just run here opens in the Live tab, to be followed as it works.
+const followLive = (id) => { if (globalThis.location) globalThis.location.hash = `#/live/${encodeURIComponent(id)}`; };
+
 /** Plan 038: run the session here, driven by the cockpit; the form keeps its text when it fails. */
-export async function launchRun({ start = driveStart } = {}) {
+export async function launchRun({ start = driveStart, go = followLive } = {}) {
   if (st.result === STARTING) return; // a second click would start a second session
   const cwd = runFolder(st.windows);
   if (!cwd) { st.result = 'Pick a folder to run it in.'; return; }
   st.result = STARTING;
   try {
-    await start({ cwd, playbook: st.playbook, target: st.target, prompt: st.prompt });
-    Object.assign(st, { target: '', prompt: '', result: 'Running here: follow it in Now, under Driven from here.' });
+    const j = await start({ cwd, playbook: st.playbook, target: st.target, prompt: st.prompt });
+    Object.assign(st, { target: '', prompt: '', result: 'Running here: follow it in Live.' });
+    if (j?.id) go(j.id);
   } catch (e) { st.result = `Not started: ${e.message}`; }
 }
 
@@ -66,15 +70,16 @@ export async function startGo({ post = postJson } = {}) {
 }
 
 /** Plan 038: Start work run here, driven by the cockpit, with the router skill; a failure keeps the text. */
-export async function startRun({ start = driveStart } = {}) {
+export async function startRun({ start = driveStart, go = followLive } = {}) {
   if (st.startResult === STARTING) return;
   if (!st.start.trim()) { st.startResult = 'Write a ticket, a URL or what to do.'; return; }
   const cwd = runFolder(st.windows);
   if (!cwd) { st.startResult = 'Pick the window and the folder to run it in.'; return; }
   st.startResult = STARTING;
   try {
-    await start({ cwd, playbook: START_PLAYBOOK, prompt: st.start });
-    Object.assign(st, { start: '', startResult: 'Running here: follow it in Now, under Driven from here.' });
+    const j = await start({ cwd, playbook: START_PLAYBOOK, prompt: st.start });
+    Object.assign(st, { start: '', startResult: 'Running here: follow it in Live.' });
+    if (j?.id) go(j.id);
   } catch (e) { st.startResult = `Not started: ${e.message}`; }
 }
 

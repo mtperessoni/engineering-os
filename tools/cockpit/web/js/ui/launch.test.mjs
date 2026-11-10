@@ -61,7 +61,9 @@ test('plan 038: Work\'s Start runs the router playbook here, in the folder of th
   launchState(ws);
   assert.equal(runFolder(ws), 'C:\\p\\two');
   const posted = [];
-  await startRun({ start: async (b) => { posted.push(b); return { id: 'x' }; } });
+  const went = [];
+  await startRun({ start: async (b) => { posted.push(b); return { id: 'x' }; }, go: (id) => went.push(id) });
+  assert.deepEqual(went, ['x'], 'the session just run opens in Live');
   assert.deepEqual(posted, [{ cwd: 'C:\\p\\two', playbook: 'start-work', prompt: 'ABC-7' }]);
   assert.match(launchState(ws).startResult, /Running here/);
   await startRun({ start: async () => ({}) });

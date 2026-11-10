@@ -397,7 +397,7 @@ test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, I
   const { rail } = await import('./views/rail.js');
   const nav = String(rail('#/work').nav);
   const views = [...nav.slice(0, nav.indexOf('aria-label="Projects"')).matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(views, ['#/', '#/new', '#/work', '#/pipeline', '#/runs', '#/alerts', '#/insights', '#/crons']);
+  assert.deepEqual(views, ['#/', '#/new', '#/live', '#/work', '#/pipeline', '#/runs', '#/alerts', '#/insights', '#/crons']);
   assert.match(nav, /class="nav-item active" href="#\/work"/, 'Work lights itself');
   const tokens = String(await route('#/insights/tokens'));
   assert.match(tokens, /href="#\/insights\/tokens"[^>]*aria-current="page"[^>]*>Tokens</);
@@ -470,4 +470,30 @@ test('plan 025: New session lists the windows and the playbooks, and says when n
   const { viewNew } = await import('./views/new.js');
   assert.match(String(await viewNew({ read: async () => ({ playbooks: [], windows: [] }) })), /No VS Code window is connected/);
   assert.match(String(await viewNew({ read: async () => ({ error: 'gone' }) })), /gone/);
+});
+
+test('plan 038: Live lists the driven sessions and the other live ones, and shows the picked one as a chat with its composer', T, async () => {
+  const { setDriveJobs } = await import('./ui/drive.js');
+  const ID = '5a1e0000-0000-4000-8000-000000000001';
+  const other = P.sessions.find((s) => s.live);
+  Object.assign(S, { snap: P, version: P.version, details: false, page: {}, show: new Set() });
+  setDriveJobs([{ id: ID, cwd: 'C:\Projects\eos', title: EVIL, state: 'working', started: '2026-11-10T10:00:00Z', steps: [], tools: 3, last_tool: 'Bash', cost_usd: 0.2, denials: 0, queued: 1, error: null }]);
+  const m = String(await route(`#/live/${ID}`));
+  assert.match(m, /lv-page has-convo/);
+  assert.match(m, /Driven from here/);
+  assert.match(m, new RegExp(`data-lv-stream="${ID}"`));
+  assert.match(m, /data-drive-view="head"/);
+  assert.match(m, /data-drive-view="dock"/);
+  assert.match(m, new RegExp(`data-drive-send="${ID}"`));
+  assert.match(m, /US\$ 0\.20 · 3 tools · 1 queued/);
+  assert.doesNotMatch(m, /<img/);
+  assert.doesNotMatch(m, TWICE);
+  if (other) {
+    const ro = String(await route(`#/live/${other.id}`));
+    assert.match(ro, /Followed read only/);
+    assert.doesNotMatch(ro, /data-drive-send/);
+  }
+  setDriveJobs([]);
+  assert.match(String(await route('#/live/nope')), /not running or driven any more/);
+  setDriveJobs([]);
 });

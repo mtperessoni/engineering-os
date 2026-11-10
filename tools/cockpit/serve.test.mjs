@@ -402,6 +402,19 @@ test('message: a session\'s last message, whole, read from its transcript on req
   assert.equal((await get('/api/message?id=nope')).status, 404);
 });
 
+test('live: what a session said after an offset, read from its transcript; the next read from there is empty', T, async () => {
+  const file = path.join(root, 'projects/C--work-fe/aaaaaaaa-1.jsonl');
+  fs.appendFileSync(file, `${JSON.stringify({ type: 'assistant', uuid: 'lv1', message: { content: [{ type: 'text', text: 'Live hello' }] } })}\n`);
+  const a = JSON.parse((await get('/api/live?id=aaaaaaaa-1&from=0')).body);
+  assert.ok(a.items.some((i) => i.kind === 'text' && i.text === 'Live hello'));
+  assert.equal(a.next, fs.statSync(file).size);
+  const b = JSON.parse((await get(`/api/live?id=aaaaaaaa-1&from=${a.next}`)).body);
+  assert.deepEqual([b.items.length, b.next], [0, a.next]);
+  assert.ok(JSON.parse((await get('/api/live?id=aaaaaaaa-1')).body).items.length > 0, 'no offset: from near the end');
+  assert.equal((await get('/api/live?id=nope')).status, 404);
+  assert.equal((await get('/api/live?id=..%2F..%2Fx')).status, 404);
+});
+
 // Plan 023 slice 4: a change in the harness's registry folder pushes a new snapshot at once, not at the next tick.
 // The fake build puts the registry files' text in the snapshot, so a changed file changes the version.
 const registryBuild = (o) => {
