@@ -151,23 +151,23 @@ test('what ran: the ticket shows it reading, then all of it, and an open run its
   await route('#/t/a/ABC-2'); // nothing held yet for this one: it starts reading
   let drawn = false;
   S.redraw = () => { drawn = true; };
-  const first = String(await route('#/t/a/ABC-3'));
+  const first = String(await route('#/tl/a/ABC-3'));
   assert.match(first, /Reading the transcripts/);
   for (let i = 0; i < 20 && !drawn; i++) await new Promise((r) => setImmediate(r));
   S.redraw = null;
   assert.ok(drawn, 'the page draws again when the answer lands');
-  const text = check('the flow', await route('#/t/a/ABC-3'));
+  const text = check('the flow', await route('#/tl/a/ABC-3'));
   assert.match(text, /How it ran/);
   assert.match(text, /class="frows"/, 'a row per session by default');
   assert.ok(!text.includes('class="flow"'), 'its chart is a click away');
   const laneKey = /data-show="(flow-lane-[^"]+)"/.exec(text)[1];
   S.show.add(laneKey);
-  const lane = check('a lane', await route('#/t/a/ABC-3'));
+  const lane = check('a lane', await route('#/tl/a/ABC-3'));
   assert.match(lane, /class="frow-lane"/, 'a session opens its lane in place');
   assert.match(lane, /and 2 smaller subagents/, 'a lane draws its costliest subagents and counts the rest');
   S.show.delete(laneKey);
   S.show.add('flow-one-clock');
-  const clock = check('one clock', await route('#/t/a/ABC-3'));
+  const clock = check('one clock', await route('#/tl/a/ABC-3'));
   assert.ok(!clock.includes('class="frows"'));
   assert.match(clock, /flow-tick/, 'one clock has one axis, with its times');
   S.show.delete('flow-one-clock');
@@ -418,7 +418,8 @@ test('plan 023 slice 7: the ticket shows what it waits for right under its statu
   const calm = check('ticket calm', await route('#/t/a/ABC-1'));
   const wait = calm.indexOf('data-move="gate"');
   assert.ok(wait > 0, 'the waiting panel');
-  assert.ok(wait < calm.indexOf('<h2>The story</h2>'), 'before the history');
+  assert.ok(wait < calm.indexOf('<h2>Playbook runs</h2>'), 'before the runs');
+  assert.ok(!calm.includes('<h2>The story</h2>'), 'the history is its Timeline tab');
   assert.match(calm, /Go ahead with the fix\?/, 'the ask\'s question');
   assert.match(calm, /A\) the unsaved row stays ★/, 'its choices, the recommended one starred');
   assert.doesNotMatch(calm, /Stages over time/, 'the extra progress views wait for Details');
@@ -439,7 +440,7 @@ test('review 1 of slice 7: a blocked run or one waiting for review says so witho
     for (const [status, word] of [['blocked', /blocked/], ['waiting-review', /waiting for review/]]) {
       r.status = status; S.runs.clear(); // the run detail is cached until a new snapshot (api.js detail)
       const t = check(`ticket ${status}`, await route(`#/r/${encodeURIComponent(r.id)}`));
-      const wait = t.slice(t.indexOf('data-move="gate"'), t.indexOf('<h2>The story</h2>'));
+      const wait = t.slice(t.indexOf('data-move="gate"'), t.indexOf('<h2>Playbook runs</h2>'));
       assert.match(wait, word, `${status}: said where the owner looks`);
       assert.match(t, /class="stepper"/, `${status}: the stepper shows its caption`);
     }

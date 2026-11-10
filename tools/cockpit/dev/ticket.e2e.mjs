@@ -26,7 +26,7 @@ try {
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       page.on('pageerror', (e) => errors.push(String(e)));
       await page.goto(url);
-      await page.waitForSelector('.tk-story', { timeout: 60000 });
+      await page.waitForSelector('.dtrack', { timeout: 60000 });
       await page.waitForFunction(() => customElements.get('wa-dropdown') && customElements.get('wa-tooltip'), null, { timeout: 15000 });
       const m = await page.evaluate(() => {
         const de = document.documentElement;
@@ -39,10 +39,15 @@ try {
       await page.click('.dst.at .dst-b');
       check(await page.locator('.dst-drawer').count() === 1, `${tag}: a click on the current station opens what happened there`);
       check(m.sideways <= 0, `${tag}: no sideways scroll (${m.sideways})`);
+      if (shots) await page.screenshot({ path: `${shots}/ticket-${w}-${scheme}.png`, fullPage: true });
+      await page.click('nav[aria-label="Ticket views"] a[href^="#/tl/"]');
+      await page.waitForSelector('svg.dtl', { timeout: 15000 });
+      const tl = await page.evaluate(() => ({ rows: document.querySelectorAll('svg.dtl .dtl-name:not(.sm)').length, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      check(tl.rows >= 6 && tl.sideways <= 0, `${tag}: Timeline draws ${tl.rows} station rows, no sideways scroll (${tl.sideways})`);
+      if (shots) await page.screenshot({ path: `${shots}/ticket-tl-${w}-${scheme}.png`, fullPage: true });
       check(m.primary <= 1, `${tag}: ${m.primary} primary action in the main column`);
       check(!errors.length, `${tag}: no console error or CSP violation${errors.length ? `: ${errors[0]}` : ''}`);
       console.log(`     page ${m.height}px, message box ${m.msg}px of content`);
-      if (shots) await page.screenshot({ path: `${shots}/ticket-${w}-${scheme}.png`, fullPage: true });
       await ctx.close();
     }
   }
@@ -84,7 +89,7 @@ try {
   const plain = await bare.newPage();
   await plain.route('**/web/vendor/**', (r) => r.abort());
   await plain.goto(url);
-  await plain.waitForSelector('.tk-story', { timeout: 60000 });
+  await plain.waitForSelector('.dtrack', { timeout: 60000 });
   check(await plain.evaluate(() => !customElements.get('wa-dropdown')), 'no kit: it really did not load');
   const items = plain.locator('wa-dropdown-item');
   check(await items.count() > 0 && await items.first().isVisible(), 'no kit: the commands stay on screen');
