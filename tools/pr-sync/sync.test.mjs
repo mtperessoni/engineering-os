@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
-import { hostOf, ciOf, prRecord, subjectFor, placeFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, roleOf, REMOTE_FILE } from './sync.mjs';
+import { hostOf, ciOf, prRecord, subjectFor, placeFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, roleOf, REMOTE_FILE, REVIEWS_FILE, bbAwaitsMe } from './sync.mjs';
 
 const T = { timeout: 10000 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-sync-'));
@@ -37,6 +37,7 @@ function fakeGh(table) {
   const run = (args) => {
     calls.push(args);
     const repo = args[args.indexOf('-R') + 1];
+    if (args.includes('--search')) return JSON.stringify(table.__reviews?.[repo] ?? []); // plan 048: PRs that ask your review
     if (!(repo in table)) throw new Error(`no such repo ${repo}`);
     return JSON.stringify(table[repo]);
   };
@@ -118,8 +119,8 @@ test('syncVault: writes remote.yaml into matched subject folders only, one gh ca
   const now = new Date('2026-11-07T12:00:00Z');
   const r = await syncVault({ vault: v, run: gh.run, now });
 
-  const lists = gh.calls.filter((a) => a[1] === 'list');
-  assert.equal(lists.length, 2, 'one list per GitHub repo; Bitbucket is not called');
+  const lists = gh.calls.filter((a) => a[1] === 'list' && a.includes('--author'));
+  assert.equal(lists.length, 2, 'one list of yours per GitHub repo; Bitbucket is not called');
   for (const args of lists) {
     assert.deepEqual(args.slice(0, 2), ['pr', 'list']);
     for (const flag of ['--author', '@me', '--state', 'all', '--json']) assert.ok(args.includes(flag), flag);
@@ -443,12 +444,13 @@ test('plan 043 roleOf: author when yours, else committer, else reviewer (a revie
 });
 
 /** A fake `gh` for plan 043: your account, each repo's list, each PR's facts and history; a missing answer throws. */
-function fakeGh43({ user, lists = {}, prs = {}, history = {} }) {
+function fakeGh43({ user, lists = {}, prs = {}, history = {}, reviews = {} }) {
   const calls = [];
   const run = (args) => {
     calls.push(args);
     if (args[0] === 'api' && args[1] === 'user') { if (!user) throw new Error('gh: not signed in'); return JSON.stringify(user); }
     const repo = args[args.indexOf('-R') + 1];
+    if (args.includes('--search')) { if (reviews[repo] instanceof Error) throw reviews[repo]; return JSON.stringify(reviews[repo] ?? []); }
     if (args[1] === 'list') return JSON.stringify(lists[repo] ?? []);
     const key = `${repo}#${args[2]}`;
     const json = args[args.indexOf('--json') + 1];
@@ -543,4 +545,78 @@ test('markRun whose rename fails leaves no .tmp file behind', () => {
   fs.mkdirSync(path.join(v, 'local', 'pr-sync-last.json', 'held'), { recursive: true });
   assert.throws(() => markRun(v));
   assert.deepEqual(fs.readdirSync(path.join(v, 'local')).filter((f) => f.endsWith('.tmp')), []);
+});
+
+// --- Plan 048 D8: the PRs that wait for your review ---------------------------------------------------------------------
+const reviewsOf = (v, project) => parseFlowYaml(fs.readFileSync(path.join(v, 'projects', project, 'tickets', REVIEWS_FILE), 'utf8'));
+
+test('plan 048 bbAwaitsMe: open, not a draft, someone else\'s, and you a reviewer who has not answered', T, () => {
+  const you = (o = {}) => ({ role: 'REVIEWER', user: { account_id: 'A' }, approved: false, state: null, ...o });
+  const pr = (o = {}) => bb({ author: { account_id: 'B' }, participants: [you()], ...o });
+  assert.equal(bbAwaitsMe(pr(), 'A'), true);
+  assert.equal(bbAwaitsMe(pr({ participants: [you({ approved: true, state: 'approved' })] }), 'A'), false, 'approved');
+  assert.equal(bbAwaitsMe(pr({ participants: [you({ state: 'changes_requested' })] }), 'A'), false, 'answered');
+  assert.equal(bbAwaitsMe(pr({ participants: [you({ role: 'PARTICIPANT' })] }), 'A'), false, 'a comment, not a review asked');
+  assert.equal(bbAwaitsMe(pr({ state: 'MERGED' }), 'A'), false);
+  assert.equal(bbAwaitsMe(pr({ draft: true }), 'A'), false);
+  assert.equal(bbAwaitsMe(pr({ author: { account_id: 'A' } }), 'A'), false, 'your own PR');
+  assert.equal(bbAwaitsMe(pr(), null), false, 'your account unknown: nothing is told');
+});
+
+test('plan 048 syncVault (GitHub): the open PRs that ask your review go to the project\'s reviews file, yours left out', T, async () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
+  const ana = { login: 'ana-dev', name: 'Ana Souza' };
+  const gh = fakeGh43({
+    user: { login: 'me-dev', name: 'Me Person' },
+    lists: { 'acme/shop-app': [raw({ author: { login: 'me-dev' } })] },
+    history: { 'acme/shop-app#7': {} },
+    reviews: { 'acme/shop-app': [raw({ number: 50, author: ana, headRefName: 'feat/SHOP-30-x', title: 'Their change', url: 'https://github.com/acme/shop-app/pull/50' }), raw({ number: 51, author: { login: 'me-dev' } })] },
+  });
+  const r = await syncVault({ vault: v, run: gh.run, now: new Date('2026-11-07T12:00:00Z') });
+  const search = gh.calls.find((a) => a.includes('--search'));
+  for (const flag of ['pr', 'list', '--search', 'review-requested:@me', '--state', 'open', '--json']) assert.ok(search.includes(flag), flag);
+  const y = reviewsOf(v, 'gh');
+  assert.equal(y.synced, '2026-11-07T12:00:00.000Z');
+  assert.deepEqual(y.prs.map((p) => [p.repo, p.number, p.author, p.mine, p.branch]), [['acme/shop-app', 50, 'Ana Souza', false, 'feat/SHOP-30-x']]);
+  assert.deepEqual(r.reviews, [{ project: 'gh', prs: 1 }]);
+  assert.ok(!r.written.some((w) => w.subject === REVIEWS_FILE), 'the reviews file is no subject');
+});
+
+test('plan 048 syncVault: a review search that fails keeps the file as it was and says so; a dry run writes none', T, async () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
+  const file = path.join(v, 'projects', 'gh', 'tickets', REVIEWS_FILE);
+  fs.writeFileSync(file, 'synced: "2026-11-01T00:00:00.000Z"\nsource: github\nprs: []\n');
+  const gh = fakeGh43({ user: { login: 'me-dev' }, lists: {}, reviews: { 'acme/shop-app': new Error('gh: search failed') } });
+  const r = await syncVault({ vault: v, run: gh.run, now: new Date('2026-11-07T12:00:00Z') });
+  assert.equal(reviewsOf(v, 'gh').synced, '2026-11-01T00:00:00.000Z', 'kept');
+  assert.ok(r.notes.some((n) => /review/i.test(n.reason)));
+  const w = vault({ projects: { gh: projGh }, subjects: { gh: [] } });
+  await syncVault({ vault: w, run: fakeGh43({ user: { login: 'me-dev' } }).run, now: new Date(), dryRun: true });
+  assert.ok(!fs.existsSync(path.join(w, 'projects', 'gh', 'tickets', REVIEWS_FILE)));
+});
+
+test('plan 048 syncVault (Bitbucket): a teammate\'s open PR that waits for your review is written; your account unknown writes none', T, async () => {
+  const v = vault({ projects: { bb: projBbApi }, subjects: { bb: ['LEG-1', 'LEG-2'] } });
+  fs.writeFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', 'logs', '2026-11-01-aaaaaaaa.yaml'), 'v: 2\nbranches: [fix/LEG-1-x, feat/LEG-2-y]\n');
+  const me = { account_id: 'A', display_name: 'Me' };
+  const them = { account_id: 'B', display_name: 'Ana Souza' };
+  const asked = [{ role: 'REVIEWER', user: { account_id: 'A' }, approved: false, state: null }];
+  const pages = [[
+    bb({ id: 5, author: me }),
+    bb({ id: 6, author: me, title: 'LEG-2 x', source: { branch: { name: 'feat/LEG-2-y' } } }),
+    bb({ id: 7, author: them, title: 'LEG-9 their part', source: { branch: { name: 'feat/LEG-9-theirs' } }, participants: asked }),
+    bb({ id: 8, author: them, participants: [{ ...asked[0], approved: true, state: 'approved' }] }),
+  ]];
+  const r = await syncVault({ vault: v, fetchFn: fakeFetch(pages).fetchFn, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date('2026-11-07T12:00:00Z') });
+  assert.deepEqual(reviewsOf(v, 'bb').prs.map((p) => [p.number, p.author, p.mine]), [[7, 'Ana Souza', false]]);
+  assert.deepEqual(r.reviews, [{ project: 'bb', prs: 1 }]);
+  const u = vault({ projects: { bb: projBbApi }, subjects: { bb: ['LEG-1'] } });
+  await syncVault({ vault: u, fetchFn: fakeFetch(pages).fetchFn, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date() });
+  assert.ok(!fs.existsSync(path.join(u, 'projects', 'bb', 'tickets', REVIEWS_FILE)), 'nobody known to review for');
+});
+
+test('plan 048 listBitbucket: the fields name each participant\'s account, so a review asked of you can be told', T, async () => {
+  const f = fakeFetch([[bb()]]);
+  await listBitbucket('acme/legacy-fe', { base: BASE, user: 'u', token: 't', fetchFn: f.fetchFn });
+  assert.ok(new URL(f.calls[0].url).searchParams.get('fields').includes('values.participants.user.account_id'));
 });

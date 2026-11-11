@@ -84,8 +84,8 @@ export function readLinkMark(dir, cache) {
 
 /** A task's pull requests as the code host reported them (<subject folder>/remote.yaml, tools/pr-sync, plan 015):
  *  { synced, prs }, each PR coerced; an entry with an unknown state is dropped. null without a readable file. */
-export function readRemote(dir, cache) {
-  const r = cached(cache, path.join(dir, 'remote.yaml'), (t) => parseFlowYaml(t));
+export function readRemote(dir, cache, file = 'remote.yaml') {
+  const r = cached(cache, path.join(dir, file), (t) => parseFlowYaml(t));
   if (!r.value || typeof r.value !== 'object' || !Array.isArray(r.value.prs)) return null;
   const prs = r.value.prs.filter((p) => p && typeof p === 'object' && PR_STATES.has(p.state) && Number.isFinite(Number(p.number))).map((p) => ({
     repo: str(p.repo), number: num(p.number), title: str(p.title), url: str(p.url), state: p.state,
@@ -97,6 +97,13 @@ export function readRemote(dir, cache) {
     ...(Array.isArray(p.events) ? { events: p.events.filter((e) => e && typeof e === 'object').map((e) => ({ kind: str(e.kind), at: isoOf(e.at), by: str(e.by), sha: str(e.sha) })) } : {}),
   }));
   return { synced: isoOf(r.value.synced), prs };
+}
+
+/** Plan 048 D8: the open PRs by others that wait for your review (tools/pr-sync `_reviews.yaml`, beside the subject
+ *  folders): { synced, prs }, open ones only, each as readRemote coerces a PR; null when the file is missing or unreadable. */
+export function readReviews(vault, dir, cache) {
+  const r = readRemote(path.join(vault, 'projects', dir, 'tickets'), cache, '_reviews.yaml');
+  return r ? { synced: r.synced, prs: r.prs.filter((p) => p.state === 'open') } : null;
 }
 
 const CATEGORY = new Set(['todo', 'doing', 'done']);

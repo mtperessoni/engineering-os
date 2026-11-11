@@ -14,6 +14,7 @@
  * @property {typeof import('./model.mjs').LIMITS & {horizonDays: number, doneDays: number}} limits thresholds of the alerts and states; horizonDays and doneDays from shared/settle.mjs BOARD
  * @property {Project[]} projects
  * @property {TaskSource[]} sources each registered project's source of truth for its tasks (plan 032)
+ * @property {{project: string, synced: string|null, prs: (PullRequest & {subject: string, ticket: string|null})[]}[]} reviews per project whose list tools/pr-sync read (`_reviews.yaml`): others' open PRs that wait for the owner's review, each with the pr-<repo>-<n> subject a review is filed under and the ticket its branch, else title, names (plan 048 D8); no entry means not read
  * @property {Subject[]} subjects newest activity first
  * @property {Session[]} sessions newest first
  * @property {Run[]} runs
@@ -33,6 +34,7 @@
  * @property {Snapshot['limits']} limits
  * @property {Project[]} projects
  * @property {TaskSource[]} sources
+ * @property {Snapshot['reviews']} reviews
  * @property {Subject[]} subjects
  * @property {LiteSession[]} sessions
  * @property {LiteRun[]} runs

@@ -119,3 +119,14 @@ test('plan 044 D10: a card\'s dialog is Start work for one task, by that name, o
   const b = String(startButton({ project: 'p', subject: 'ABC-5', kind: 'ticket', work_state: 'unconcluded' }));
   assert.match(b, /title="Start work on ABC-5: /);
 });
+
+test('plan 048 D8: a PR that waits for your review starts pr-review on its PR, by its own title and link', T, async () => {
+  const PR = 'https://github.com/acme/shop-web/pull/80';
+  const withReview = { ...snap, reviews: [{ project: 'p', synced: null, prs: [{ repo: 'acme/shop-web', number: 80, title: 'Their change', url: PR, subject: 'pr-shop-web-80' }] }] };
+  const opts = { ...options, playbooks: [...options.playbooks, { name: 'pr-review', summary: 'reviews a PR' }] };
+  await openStart({ key: 'p|pr-shop-web-80' }, { read: async () => opts, snap: withReview });
+  assert.equal(dialogState().playbook, 'pr-review');
+  assert.equal(dialogState().title, 'Their change');
+  assert.equal(dialogText(), `/pr-review ${PR}`);
+  dialogClose();
+});

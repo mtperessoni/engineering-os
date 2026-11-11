@@ -1169,3 +1169,18 @@ test('plan 048 D2: the owner\'s link on a subtask wins over its parent', T, () =
   const of = (sub) => buildSnapshot(opts).subjects.find((x) => x.subject === sub);
   assert.deepEqual([of('ABC-51').alias_of, of('ABC-51').alias_how], ['ABC-3', 'mark']);
 });
+
+test('plan 048 D8: the snapshot carries each project\'s PRs that wait for your review, open only, with their subject and ticket', T, () => {
+  const { vault, opts } = fixture();
+  const pr = (o) => ({ repo: 'acme/fe', number: 81, title: 'Their change', url: 'https://github.com/acme/fe/pull/81', state: 'open', ci: 'none', review: 'review_required', branch: 'feat/ABC-30-x', created: iso(300), updated: iso(200), merged: null, closed: null, author: 'Ana Souza', mine: false, ...o });
+  write(vault, {
+    'projects/a/project.yaml': 'id: a\nrepos:\n  fe:\n    remote: "https://example.invalid/a/fe.git"\nbindings:\n  tracker:\n    kind: jira\n    key_prefix: ABC\n',
+    'projects/a/tickets/_reviews.yaml': toYaml({ synced: iso(5), source: 'github', prs: [pr({}), pr({ number: 82, state: 'merged' }), pr({ number: 83, branch: 'chore/x', title: 'no key' })] }),
+  });
+  const s = buildSnapshot(opts);
+  const a = s.reviews.find((x) => x.project === 'a');
+  assert.equal(a.synced, iso(5));
+  assert.deepEqual(a.prs.map((p) => [p.number, p.subject, p.ticket, p.author]), [[81, 'pr-fe-81', 'ABC-30', 'Ana Souza'], [83, 'pr-fe-83', null, 'Ana Souza']], 'a settled one is dropped');
+  assert.equal(s.subjects.some((x) => x.subject === '_reviews.yaml'), false, 'the file is no subject');
+  assert.equal(s.reviews.some((x) => x.project === 'b'), false, 'no file: not read, no entry');
+});

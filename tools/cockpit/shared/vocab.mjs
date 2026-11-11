@@ -89,6 +89,7 @@ export const LANE_WORDS = table({
   todo: ['To do', 'Waiting to start, as its source says'],
   doing: ['In progress', 'Under way, as its source says'],
   review: ['Code review', 'Your PR is open, or its source says it waits for a review'],
+  waiting: ['Waiting review', 'Others\' pull requests that ask for your review'],
   done: ['Done', 'Finished, as its source says, or merged'],
 });
 // --- the delivery pipeline (plan 037, shared/delivery.mjs) -------------------------------------------------------------
