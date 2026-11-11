@@ -160,3 +160,22 @@ test('plan 044 slice 3: a ticket move that is new since the last snapshot is ann
   const next = box([ticket('ABC-7', { next: 'address_comments' }), ticket('ABC-8', { next: 'fix_ci' })]);
   assert.deepEqual(newMoves(after, next).map((m) => m.id), ['move:core/ABC-7'], 'a new move on the same ticket is new');
 });
+
+test('plan 044 review 3: a move a session carried and let go is not announced again; one that left and came back is', T, () => {
+  const carrier = ses({ id: 'rev', subject: 'ABC-7', status: 'idle', ask: ask('report') });
+  const box = (sessions, subs = [ticket('ABC-7')]) => inboxOf({ subjects: [...subjects, ...subs], runs: [], sessions }, { now: NOW });
+  const open = box([]);
+  const carried = box([carrier]);
+  assert.deepEqual(carried.answer.filter((i) => i.kind === 'move'), [], 'its session carries it');
+  assert.deepEqual(newMoves(carried, box([])), [], 'its session went to sleep: the same move, already in sight');
+  assert.deepEqual(newMoves(box([], []), open).map((m) => m.id), ['move:core/ABC-7'], 'a move that was gone and came back is new');
+});
+
+test('plan 044 review 4: carried, then gone, then back is announced; carried and released is not', T, () => {
+  const carrier = ses({ id: 'rev', subject: 'ABC-7', status: 'idle', ask: ask('report') });
+  const box = (sessions, subs = [ticket('ABC-7')]) => inboxOf({ subjects: [...subjects, ...subs], runs: [], sessions }, { now: NOW });
+  const carried = box([carrier]);
+  const gone = box([], []);
+  assert.deepEqual(newMoves(carried, gone), []);
+  assert.deepEqual(newMoves(gone, box([])).map((m) => m.id), ['move:core/ABC-7'], 'it left the board and came back: news');
+});

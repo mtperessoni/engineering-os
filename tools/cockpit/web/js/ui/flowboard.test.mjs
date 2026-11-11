@@ -205,3 +205,11 @@ test('plan 044: a source that is not connected says so in words; the configurati
   assert.doesNotMatch(shown, /project\.yaml egress/, 'a configuration error is no sentence for the owner');
   assert.match(page, /title="not connected: project\.yaml egress does not allow tracker:clickup-api"/, 'the detail stays a hover away');
 });
+
+test('plan 044 D10: the board card\'s play is Start work for that task, by that name', T, async () => {
+  const pending = column(await at('#/p/p3'), 'Pending');
+  const play = /<button class="fplay"[^>]*>/.exec(pending)?.[0];
+  assert.ok(play, 'a pending tracker task has its play');
+  assert.match(play, /aria-label="Start work on [^"]+"/);
+  assert.match(play, /title="Start work: pick a playbook, its folder and a prompt"/);
+});

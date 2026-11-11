@@ -61,7 +61,7 @@ function pendingCard(i, { withProject }) {
   const facts = [t.priority, t.type, t.due ? `due ${t.due}` : '', t.version].filter(Boolean);
   const drag = i.column === 'pending' ? html` draggable="true" data-drag-task="${key}" title="Drag into In progress to start it"` : '';
   return html`<article class="wcard fpending"${drag}>
-    <div class="wcard-head"><button class="fplay" data-task-start="${key}" aria-label="Start ${t.id}" title="Start: pick a playbook and a prompt">▶</button><span class="count mono">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}${i.owner ? ownerChip(i.owner, i.row) : ''}</div>
+    <div class="wcard-head"><button class="fplay" data-task-start="${key}" aria-label="Start work on ${t.id}" title="Start work: pick a playbook, its folder and a prompt">▶</button><span class="count mono">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}${i.owner ? ownerChip(i.owner, i.row) : ''}</div>
     <div class="t">${link(href.ticket(i.project, t.id), t.title ?? t.id)}</div>
     ${facts.length ? html`<div class="f">${facts.map((x) => html`<span>${x}</span>`)}</div>` : ''}
     ${i.link === 'probable' ? html`<div class="s">A session only mentioned it.</div>` : ''}

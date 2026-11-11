@@ -52,7 +52,7 @@ export async function launchRun({ start = driveStart, go = followLive } = {}) {
  *  dialog (ui/startdialog.js), which asks the playbook and the prompt. cwd: the folder its last session worked in. */
 export function startButton(row, { open = 0, cwd = '' } = {}) {
   if (open || !startable(row)) return '';
-  return html`<button class="btn ghost" data-task-start="${row.project}|${row.subject}" data-task-cwd="${cwd}" title="Start ${row.subject}: pick a playbook and a prompt">▶ Start</button>`;
+  return html`<button class="btn ghost" data-task-start="${row.project}|${row.subject}" data-task-cwd="${cwd}" title="Start work on ${row.subject}: pick a playbook, its folder and a prompt">▶ Start</button>`;
 }
 
 /** The box takes this task; its session's window is picked at the next draw. */

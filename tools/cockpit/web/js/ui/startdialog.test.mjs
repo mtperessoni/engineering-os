@@ -110,3 +110,12 @@ test('review 1: closed while it starts, a card reopens that start, never a secon
   assert.equal(dialogState().id, 'ABC-5', 'a slower answer for an earlier click is dropped');
   assert.equal(dialogStatus(), '');
 });
+
+test('plan 044 D10: a card\'s dialog is Start work for one task, by that name, on the card and in the dialog', T, async () => {
+  await openStart({ key: 'p|ABC-9' }, { read, snap });
+  assert.match(String(startDialog()), /<span class="sdlg-kind">Start work<\/span>/);
+  dialogClose();
+  const { startButton } = await import('./launch.js');
+  const b = String(startButton({ project: 'p', subject: 'ABC-5', kind: 'ticket', work_state: 'unconcluded' }));
+  assert.match(b, /title="Start work on ABC-5: /);
+});

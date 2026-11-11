@@ -32,11 +32,11 @@ function sessionCard(i, at) {
 
 /** A line's own number from its sheet, and the line without it (plan 044: "1. 3 Post …" showed two numbers). A sheet
  *  writes it "3." or "3)"; a bare "2 PRs to review" is a title (D11). A structured item carries it in n, and a title that
- *  repeats it shows it once. */
+ *  repeats it as "3." shows it once; a bare "3 files" stays the title (review 3). */
 const NUMBERED = /^(\d+)[.)]\s+/;
 const numbered = (line, own = null) => {
   const s = String(line ?? '');
-  if (own != null) { const m = /^(\d+)[.)]?\s+/.exec(s); return { n: String(own), text: m && m[1] === String(own) ? s.slice(m[0].length) : s }; }
+  if (own != null) { const m = NUMBERED.exec(s); return { n: String(own), text: m && m[1] === String(own) ? s.slice(m[0].length) : s }; }
   const m = NUMBERED.exec(s);
   return m ? { n: m[1], text: s.slice(m[0].length) } : { n: null, text: s };
 };
