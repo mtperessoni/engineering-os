@@ -23,7 +23,7 @@ const SELF = import.meta.filename;
 export const REMOTE_FILE = 'remote.yaml';
 const TITLE_MAX = 80;
 const LIMIT = 500;
-const FIELDS = 'number,title,url,state,isDraft,headRefName,createdAt,updatedAt,mergedAt,closedAt,reviewDecision,statusCheckRollup';
+const FIELDS = 'number,title,url,state,isDraft,headRefName,createdAt,updatedAt,mergedAt,closedAt,reviewDecision,statusCheckRollup,author';
 const HISTORY_FIELDS = 'reviews,comments,commits';
 const HISTORY_MAX = 60; // a PR's newest events kept
 const HISTORY_READS = 30; // settled PRs whose history one sync reads; the rest come next time
@@ -31,6 +31,7 @@ const HEADER = [
   'Pull requests of this task, as the code host reports them; written by Core tools/pr-sync/sync.mjs (plan 015). Generated: do not edit.',
   'state: draft | open | merged | closed. ci: green | red | pending | none. review: approved | changes_requested | review_required | none.',
   'events: what happened on it, oldest first: kind (commit | push | comment | reviewed | approved | changes_requested), at, by; never what anyone wrote.',
+  'author: who opened it, by display name. mine: true | false | null (your account not known). role: author | committer | reviewer | null (plan 043).',
 ];
 
 /** The host of a repository remote: { host: 'github', repo: 'owner/name', name } for GitHub, else the host's own name. */
@@ -56,14 +57,32 @@ export function ciOf(rollup) {
 
 const cut = (s) => { const t = redactText(String(s ?? '').replace(/\s+/g, ' ').trim()); return t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 1)}…` : t; };
 
-/** One PR of `gh pr list --json` as the facts remote.yaml keeps. */
-export function prRecord(p, repo) {
+const lower = (s) => String(s ?? '').trim().toLowerCase();
+
+/** One PR of `gh pr list --json` as the facts remote.yaml keeps. `me`: your GitHub account ({login}), or null when it
+ *  could not be read, and then whether it is yours is not told (plan 043). */
+export function prRecord(p, repo, me = null) {
   const state = p.state === 'MERGED' ? 'merged' : p.state === 'CLOSED' ? 'closed' : p.isDraft ? 'draft' : 'open';
   return {
     repo, number: Number(p.number), title: cut(p.title), url: String(p.url ?? ''), state, ci: ciOf(p.statusCheckRollup),
     review: p.reviewDecision ? String(p.reviewDecision).toLowerCase() : 'none', branch: String(p.headRefName ?? ''),
     created: p.createdAt ?? null, updated: p.updatedAt ?? null, merged: p.mergedAt ?? null, closed: p.closedAt ?? null,
+    author: cut(p.author?.name || p.author?.login) || null,
+    mine: me?.login && p.author?.login ? lower(p.author.login) === lower(me.login) : null,
   };
+}
+
+const COMMITTED = new Set(['commit', 'push']);
+const REVIEWED = new Set(['reviewed', 'approved', 'changes_requested', 'comment']);
+
+/** Your part in a PR (plan 043): its author when it is yours; else a committer when a commit or push is yours, else a
+ *  reviewer when a review or comment is; else null. `names`: your names on that host, lower case. A review run only in
+ *  a session leaves no trace on the host, so it is null here and the cockpit tells it from the session. */
+export function roleOf(pr, names) {
+  if (pr?.mine === true) return 'author';
+  if (!names?.size) return null;
+  const by = (set) => (pr?.events ?? []).some((e) => set.has(e?.kind) && names.has(lower(e?.by)));
+  return by(COMMITTED) ? 'committer' : by(REVIEWED) ? 'reviewer' : null;
 }
 
 const isoOf = (t) => { const m = Date.parse(t ?? ''); return Number.isFinite(m) ? new Date(m).toISOString() : null; };
@@ -143,7 +162,7 @@ function writeAtomic(file, text) {
 const BB_STATES = ['OPEN', 'MERGED', 'DECLINED', 'SUPERSEDED'];
 const BB_FIELDS = ['next', 'values.id', 'values.title', 'values.state', 'values.draft', 'values.source.branch.name', 'values.created_on',
   'values.updated_on', 'values.links.html.href', 'values.participants.role', 'values.participants.state', 'values.participants.approved',
-  'values.author.account_id'].join(',');
+  'values.author.account_id', 'values.author.display_name'].join(',');
 const basicAuth = (user, token) => ({ Authorization: `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`, Accept: 'application/json' });
 // Branches everyone pushes to say nothing about who you are.
 const SHARED_BRANCHES = new Set(['main', 'master', 'develop', 'dev', 'trunk', 'staging', 'HEAD']);
@@ -191,8 +210,9 @@ function ownBranches(vault, dir) {
 }
 
 /** One Bitbucket PR as the facts remote.yaml keeps; its CI is `none` here and filled from its build statuses by the
- *  sync for an open PR. The review: changes requested by anyone, else approved by anyone, else needed while open. */
-export function bbRecord(v, repo) {
+ *  sync for an open PR. The review: changes requested by anyone, else approved by anyone, else needed while open.
+ *  `me`: your account id (ownAccount), or null, and then whether it is yours is not told (plan 043). */
+export function bbRecord(v, repo, me = null) {
   const open = v.state === 'OPEN';
   const state = open ? (v.draft ? 'draft' : 'open') : v.state === 'MERGED' ? 'merged' : 'closed';
   const ps = Array.isArray(v.participants) ? v.participants : [];
@@ -203,6 +223,7 @@ export function bbRecord(v, repo) {
     repo, number: Number(v.id), title: cut(v.title), url: String(v.links?.html?.href ?? ''), state, ci: 'none', review,
     branch: String(v.source?.branch?.name ?? ''), created: isoOf(v.created_on), updated,
     merged: state === 'merged' ? updated : null, closed: state === 'closed' ? updated : null,
+    author: cut(v.author?.display_name) || null, mine: me ? v.author?.account_id === me : null,
   };
 }
 
@@ -236,6 +257,19 @@ async function bbActivity(repo, number, { base, user, token, fetchFn, pages = 3 
     url = typeof body?.next === 'string' && body.next.startsWith('https://api.bitbucket.org/') ? body.next : null;
   }
   return out;
+}
+
+/** The pr-<repo>-<n> folders of one repository, by its name or its key (plan 028): [[subject, n]], the name's folder
+ *  first, as subjectFor picks it (plan 043). */
+export function reviewFolders(subjects, repoNames) {
+  const order = repoNames.filter(Boolean).map((x) => slug(x).toLowerCase());
+  const out = [];
+  for (const s of subjects) {
+    const m = /^pr-(.+)-(\d+)$/i.exec(s);
+    const rank = m ? order.indexOf(m[1].toLowerCase()) : -1;
+    if (rank >= 0) out.push([s, Number(m[2]), rank]);
+  }
+  return out.sort((a, b) => a[2] - b[2]).map(([s, n]) => [s, n]);
 }
 
 /** The PRs a subject's file already holds, by repo and number; nothing when it has none or cannot be read. */
@@ -288,6 +322,11 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
   const notes = [];
   let unmatched = 0;
   const budget = { left: HISTORY_READS };
+  let ghMe; // your GitHub account, read once per sync; null when gh cannot say (plan 043)
+  const ghAccount = () => {
+    if (ghMe === undefined) { try { ghMe = JSON.parse(run(['api', 'user'])); if (!ghMe?.login) ghMe = null; } catch { ghMe = null; } }
+    return ghMe;
+  };
   for (const p of loadProjects(vault)) {
     if (project && project !== p.id && project !== p.dir) continue;
     const ticketsDir = path.join(vault, 'projects', p.dir, 'tickets');
@@ -295,6 +334,8 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
     const bySubject = new Map();
     const sources = new Set();
     const readers = new Map(); // repo → how to read one PR's history
+    const names = new Map(); // repo → your names on its host, lower case (plan 043)
+    const placed = []; // [subject, pr]: a PR read for its own pr-<repo>-<n> folder
     let read = 0;
     let failed = false;
     for (const r of p.repos) {
@@ -305,6 +346,26 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         try { prs = JSON.parse(run(['pr', 'list', '-R', h.repo, '--author', '@me', '--state', 'all', '--limit', String(LIMIT), '--json', FIELDS])).map((x) => prRecord(x, h.repo)); }
         catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
         readers.set(h.repo, Object.assign((n) => ghEvents(JSON.parse(run(['pr', 'view', String(n), '-R', h.repo, '--json', HISTORY_FIELDS]))), { noPushes: true }));
+        // Plan 043: the list is yours (--author @me) whoever gh says you are. A pr-<repo>-<n> folder the list lacks is
+        // someone else's PR you worked on (a review): it is read on its own, unless it is settled and already held.
+        const me = ghAccount();
+        names.set(h.repo, new Set([me?.login, me?.name].filter(Boolean).map(lower)));
+        for (const pr of prs) pr.mine = true;
+        const listed = new Set(prs.map((x) => x.number));
+        for (const [subject, n] of reviewFolders(ctx.subjects, [h.name, r.key])) {
+          // One folder per PR, and one repository per folder: a PR is never held by two tasks.
+          if (listed.has(n) || placed.some(([s, x]) => s === subject || (x.repo === h.repo && x.number === n))) continue;
+          const old = heldPrs(path.join(ticketsDir, subject, REMOTE_FILE)).get(`${h.repo}#${n}`);
+          if (old && (old.state === 'merged' || old.state === 'closed') && typeof old.mine === 'boolean') { placed.push([subject, { ...old }]); continue; }
+          // The history's budget holds these reads too, so the first sync of many review folders stays short.
+          if (budget.left <= 0) { if (old) placed.push([subject, { ...old }]); continue; }
+          budget.left--;
+          try { placed.push([subject, prRecord(JSON.parse(run(['pr', 'view', String(n), '-R', h.repo, '--json', FIELDS])), h.repo, me)]); }
+          catch (e) {
+            if (old) placed.push([subject, { ...old }]);
+            notes.push({ project: p.id, repo: h.repo, reason: `PR #${n} could not be read: ${String(e.message ?? e).split('\n')[0].slice(0, 120)}` });
+          }
+        }
       } else if (h.host === 'bitbucket.org') {
         const api = prApiOf(vault, p.dir);
         if (!api?.user_env || !api?.token_env) { skipped.push({ project: p.id, repo: h.repo, reason: 'bitbucket.org: no pr_api credential in project.yaml' }); continue; }
@@ -320,9 +381,10 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         readers.set(h.repo, async (n) => bbEvents(await bbActivity(h.repo, n, { base, user, token, fetchFn })));
         const me = ownAccount(raws, ownBranches(vault, p.dir));
         if (!me) notes.push({ project: p.id, repo: h.repo, reason: 'bitbucket.org: your account could not be told from your sessions\' branches; every author kept' });
+        names.set(h.repo, new Set(me ? raws.filter((x) => x?.author?.account_id === me).map((x) => lower(x.author.display_name)).filter(Boolean) : []));
         prs = [];
         for (const x of raws) {
-          const pr = bbRecord(x, h.repo);
+          const pr = bbRecord(x, h.repo, me);
           const subject = subjectFor(pr, { ...ctx, repoKey: r.key });
           if (subject && me && !/^pr-/i.test(subject) && x.author?.account_id !== me) continue;
           if (subject && (pr.state === 'open' || pr.state === 'draft')) {
@@ -344,11 +406,21 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       }
     }
     if (failed) { skipped.push({ project: p.id, reason: 'kept as it was: a repository could not be read' }); continue; }
+    for (const [subject, pr] of placed) {
+      if (!bySubject.has(subject)) bySubject.set(subject, []);
+      bySubject.get(subject).push(pr);
+    }
     for (const [subject, prs] of bySubject) {
       prs.sort((a, b) => String(a.created).localeCompare(String(b.created)) || a.number - b.number);
       const file = path.join(ticketsDir, subject, REMOTE_FILE);
       if (!dryRun) {
         await withHistory(prs, file, readers, budget);
+        // Your part, from the history just read; when your names are not known this time, the part already held stays.
+        const held = heldPrs(file);
+        for (const pr of prs) {
+          const mine = names.get(pr.repo);
+          pr.role = roleOf(pr, mine) ?? (mine?.size ? null : held.get(`${pr.repo}#${pr.number}`)?.role ?? null);
+        }
         writeAtomic(file, toYaml({ synced: now.toISOString(), source: [...sources].join(','), prs }, { header: HEADER }));
       }
       written.push({ project: p.id, subject, prs: prs.length });

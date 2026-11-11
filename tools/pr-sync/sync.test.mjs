@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
-import { hostOf, ciOf, prRecord, subjectFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, REMOTE_FILE } from './sync.mjs';
+import { hostOf, ciOf, prRecord, subjectFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, roleOf, REMOTE_FILE } from './sync.mjs';
 
 const T = { timeout: 10000 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-sync-'));
@@ -69,7 +69,7 @@ test('prRecord: state, review and CI in plain words; the title redacted and cut'
   assert.deepEqual(r, {
     repo: 'acme/shop-app', number: 7, title: 'SHOP-12 fix login', url: 'https://github.com/acme/shop-app/pull/7',
     state: 'open', ci: 'green', review: 'review_required', branch: 'fix/SHOP-12-login',
-    created: '2026-11-01T10:00:00Z', updated: '2026-11-02T10:00:00Z', merged: null, closed: null,
+    created: '2026-11-01T10:00:00Z', updated: '2026-11-02T10:00:00Z', merged: null, closed: null, author: null, mine: null,
   });
   assert.equal(prRecord(raw({ isDraft: true }), 'a/b').state, 'draft');
   assert.equal(prRecord(raw({ state: 'MERGED', mergedAt: '2026-11-03T00:00:00Z' }), 'a/b').state, 'merged');
@@ -210,6 +210,7 @@ test('bbRecord: states, draft, review from the participants, merge and close tim
   assert.deepEqual(r, {
     repo: 'acme/legacy-fe', number: 5, title: 'LEG-1 fix', url: 'https://bitbucket.org/acme/legacy-fe/pull-requests/5', state: 'open', ci: 'none',
     review: 'review_required', branch: 'fix/LEG-1-x', created: '2026-11-01T10:00:00.000Z', updated: '2026-11-02T10:00:00.000Z', merged: null, closed: null,
+    author: null, mine: null,
   });
   assert.equal(bbRecord(bb({ draft: true }), 'a/b').state, 'draft');
   const merged = bbRecord(bb({ state: 'MERGED' }), 'a/b');
@@ -301,6 +302,7 @@ test('syncVault: an open PR reads its history each time, a settled one once; a f
   let fail = false;
   const run = (args) => {
     if (args[1] === 'list') return JSON.stringify(args.includes('acme/shop-app') ? [raw(), merged] : []);
+    if (args[0] === 'api') throw new Error('gh: not signed in'); // your account (plan 043): not a PR read
     views.push(args[2]);
     if (fail) throw new Error('gh failed');
     return JSON.stringify({ reviews: [{ author: { login: 'ana' }, state: 'APPROVED', submittedAt: '2026-11-03T00:00:00Z' }] });
@@ -332,7 +334,7 @@ test('syncVault: a settled PR\'s history is read a few per sync, so the first sy
   const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
   const old = Array.from({ length: 35 }, (_, i) => raw({ number: 100 + i, state: 'MERGED', mergedAt: '2026-11-04T00:00:00Z', headRefName: 'SHOP-12-x' }));
   const views = [];
-  const run = (args) => { if (args[1] === 'list') return JSON.stringify(args.includes('acme/shop-app') ? old : []); views.push(args[2]); return '{}'; };
+  const run = (args) => { if (args[1] === 'list') return JSON.stringify(args.includes('acme/shop-app') ? old : []); if (args[0] === 'api') return '{}'; views.push(args[2]); return '{}'; };
   await syncVault({ vault: v, run, now: new Date() });
   assert.equal(views.length, 30);
   views.length = 0;
@@ -406,6 +408,124 @@ test('syncVault (Bitbucket): only your PRs reach a ticket, a PR folder keeps its
   assert.deepEqual(r2.written, [{ project: 'bb', subject: 'LEG-1', prs: 2 }]);
   assert.equal(r2.notes.length, 1);
   assert.match(r2.notes[0].reason, /every author kept/);
+});
+
+// --- Plan 043: whose PR it is ------------------------------------------------------------------------------------------
+const remoteOf = (v, project, subject) => parseFlowYaml(fs.readFileSync(path.join(v, 'projects', project, 'tickets', subject, REMOTE_FILE), 'utf8')).prs;
+
+test('plan 043 prRecord: the author by display name, else login; mine only when your account is known', T, () => {
+  const ana = { login: 'ana-dev', name: 'Ana Souza' };
+  assert.deepEqual([prRecord(raw({ author: ana }), 'a/b', { login: 'me-dev' })].map((r) => [r.author, r.mine]), [['Ana Souza', false]]);
+  assert.deepEqual([prRecord(raw({ author: { login: 'Me-Dev', name: '' } }), 'a/b', { login: 'me-dev' })].map((r) => [r.author, r.mine]), [['Me-Dev', true]]);
+  assert.equal(prRecord(raw({ author: ana }), 'a/b').mine, null, 'no account known: not told');
+  assert.equal(prRecord(raw({ author: { login: 'x', name: `token=${'Ab1'.repeat(12)}` } }), 'a/b').author.includes('Ab1Ab1'), false, 'redacted like a title');
+});
+
+test('plan 043 roleOf: author when yours, else committer, else reviewer (a review or a comment), else null', T, () => {
+  const me = new Set(['me-dev', 'me person']);
+  const ev = (kind, by) => ({ kind, at: '2026-11-01T00:00:00.000Z', by });
+  assert.equal(roleOf({ mine: true, events: [] }, me), 'author');
+  assert.equal(roleOf({ mine: false, events: [ev('reviewed', 'Me-Dev'), ev('commit', 'Me Person')] }, me), 'committer');
+  assert.equal(roleOf({ mine: false, events: [ev('push', 'me person')] }, me), 'committer');
+  assert.equal(roleOf({ mine: false, events: [ev('commit', 'ana-dev'), ev('approved', 'me-dev')] }, me), 'reviewer');
+  assert.equal(roleOf({ mine: false, events: [ev('comment', 'me-dev')] }, me), 'reviewer');
+  assert.equal(roleOf({ mine: false, events: [ev('comment', 'ana-dev')] }, me), null, 'a review run only in a session leaves no trace on the host');
+  assert.equal(roleOf({ mine: null, events: [ev('comment', 'me-dev')] }, new Set()), null, 'no account known');
+});
+
+/** A fake `gh` for plan 043: your account, each repo's list, each PR's facts and history; a missing answer throws. */
+function fakeGh43({ user, lists = {}, prs = {}, history = {} }) {
+  const calls = [];
+  const run = (args) => {
+    calls.push(args);
+    if (args[0] === 'api' && args[1] === 'user') { if (!user) throw new Error('gh: not signed in'); return JSON.stringify(user); }
+    const repo = args[args.indexOf('-R') + 1];
+    if (args[1] === 'list') return JSON.stringify(lists[repo] ?? []);
+    const key = `${repo}#${args[2]}`;
+    const json = args[args.indexOf('--json') + 1];
+    const table = json.includes('reviews') ? history : prs;
+    if (!(key in table)) throw new Error(`no PR ${key}`);
+    return JSON.stringify(table[key]);
+  };
+  return { run, calls };
+}
+
+test('plan 043 syncVault (GitHub): a pr-<repo>-<n> folder of someone else\'s PR is read, with its author and your part', T, async () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12', 'pr-shop-app-40', 'pr-shop-app-41'] } });
+  const gh = fakeGh43({
+    user: { login: 'me-dev', name: 'Me Person' },
+    lists: { 'acme/shop-app': [raw({ author: { login: 'me-dev', name: 'Me Person' } })] },
+    prs: { 'acme/shop-app#40': raw({ number: 40, author: { login: 'ana-dev', name: 'Ana Souza' }, headRefName: 'feat/x', title: 'x', url: 'https://github.com/acme/shop-app/pull/40' }) },
+    history: { 'acme/shop-app#40': { reviews: [{ state: 'COMMENTED', submittedAt: '2026-11-03T00:00:00Z', author: { login: 'me-dev' } }] }, 'acme/shop-app#7': {} },
+  });
+  const r = await syncVault({ vault: v, run: gh.run, now: new Date('2026-11-07T12:00:00Z') });
+  assert.ok(!r.skipped.some((s) => s.project === 'gh' && !s.repo), 'a PR that cannot be read does not hold the project');
+  assert.deepEqual(r.notes.map((n) => n.reason), ['PR #41 could not be read: no PR acme/shop-app#41']);
+  const [own] = remoteOf(v, 'gh', 'SHOP-12');
+  assert.deepEqual([own.author, own.mine, own.role], ['Me Person', true, 'author']);
+  const [theirs] = remoteOf(v, 'gh', 'pr-shop-app-40');
+  assert.deepEqual([theirs.number, theirs.author, theirs.mine, theirs.role], [40, 'Ana Souza', false, 'reviewer']);
+  assert.ok(!fs.existsSync(path.join(v, 'projects', 'gh', 'tickets', 'pr-shop-app-41', REMOTE_FILE)), 'nothing invented for a PR not read');
+  assert.ok(gh.calls.some((a) => a[1] === 'view' && a[2] === '40' && a.at(-1).includes('author')), 'the PR\'s own facts, author included');
+
+  // Settled and already held with its author: not read again. Your account unknown: your own list is still yours.
+  const merged = fakeGh43({
+    lists: { 'acme/shop-app': [raw({ author: { login: 'me-dev' } })] },
+    history: { 'acme/shop-app#7': {} },
+  });
+  const file = path.join(v, 'projects', 'gh', 'tickets', 'pr-shop-app-40', REMOTE_FILE);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('state: open', 'state: merged'));
+  const r2 = await syncVault({ vault: v, run: merged.run, now: new Date('2026-11-08T12:00:00Z') });
+  assert.ok(!merged.calls.some((a) => a[1] === 'view' && a[2] === '40'), 'a settled review PR is kept as held');
+  assert.deepEqual(r2.written.map((w) => w.subject).sort(), ['SHOP-12', 'pr-shop-app-40']);
+  const [kept] = remoteOf(v, 'gh', 'pr-shop-app-40');
+  assert.deepEqual([kept.author, kept.mine, kept.state, kept.role], ['Ana Souza', false, 'merged', 'reviewer'], 'your part as held when your account is not known');
+  assert.equal(remoteOf(v, 'gh', 'SHOP-12')[0].mine, true, 'gh --author @me: yours even when gh api user fails');
+
+  // An open one that cannot be read keeps what the file had, and says so.
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('state: merged', 'state: open'));
+  const r3 = await syncVault({ vault: v, run: merged.run, now: new Date('2026-11-09T12:00:00Z') });
+  assert.equal(remoteOf(v, 'gh', 'pr-shop-app-40')[0].author, 'Ana Souza');
+  assert.ok(r3.notes.some((n) => /^PR #40 could not be read/.test(n.reason)));
+});
+
+test('plan 043 syncVault (GitHub): review reads share the history budget; a PR with two folders goes to one', T, async () => {
+  const many = Array.from({ length: 34 }, (_, i) => `pr-shop-app-${200 + i}`);
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: [...many, 'pr-app-200'] } });
+  const facts = [];
+  const run = (args) => {
+    if (args[0] === 'api') return JSON.stringify({ login: 'me-dev' });
+    if (args[1] === 'list') return '[]';
+    if (!args.at(-1).includes('reviews')) facts.push(args[2]);
+    return JSON.stringify(args.at(-1).includes('reviews') ? {} : raw({ number: Number(args[2]), author: { login: 'ana-dev' }, headRefName: 'x', title: 'x' }));
+  };
+  const r = await syncVault({ vault: v, run, now: new Date() });
+  assert.ok(facts.length <= 30, `at most the budget: ${facts.length}`);
+  assert.equal(new Set(facts).size, facts.length, 'each PR read once');
+  assert.ok(r.written.some((w) => w.subject === 'pr-shop-app-200') && !r.written.some((w) => w.subject === 'pr-app-200'), 'the name\'s folder, not the key\'s');
+});
+
+test('plan 043 syncVault (Bitbucket): each PR keeps its author\'s display name, mine when your account is known', T, async () => {
+  const v = vault({ projects: { bb: projBbApi }, subjects: { bb: ['LEG-1', 'LEG-2', 'pr-legacy-fe-9'] } });
+  fs.writeFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', 'logs', '2026-11-01-aaaaaaaa.yaml'), 'v: 2\nbranches: [fix/LEG-1-x, feat/LEG-2-y]\n');
+  const me = { account_id: 'A', display_name: 'Me Person' };
+  const them = { account_id: 'B', display_name: 'Bea Lima' };
+  const pages = [[
+    bb({ id: 5, author: me }),
+    bb({ id: 6, author: me, state: 'MERGED', title: 'LEG-2 x', source: { branch: { name: 'feat/LEG-2-y' } } }),
+    bb({ id: 9, author: them, title: 'their change', source: { branch: { name: 'feat/theirs' } } }),
+  ]];
+  const f = fakeFetch(pages);
+  await syncVault({ vault: v, fetchFn: f.fetchFn, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date('2026-11-07T12:00:00Z') });
+  assert.match(new URL(f.calls[0].url).searchParams.get('fields'), /values\.author\.display_name/, 'the author\'s name is asked for');
+  const [own] = remoteOf(v, 'bb', 'LEG-1');
+  assert.deepEqual([own.author, own.mine, own.role], ['Me Person', true, 'author']);
+  const [theirs] = remoteOf(v, 'bb', 'pr-legacy-fe-9');
+  assert.deepEqual([theirs.author, theirs.mine, theirs.role], ['Bea Lima', false, null]);
+
+  const w = vault({ projects: { bb: projBbApi }, subjects: { bb: ['pr-legacy-fe-9'] } });
+  await syncVault({ vault: w, fetchFn: fakeFetch(pages).fetchFn, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date() });
+  assert.deepEqual(remoteOf(w, 'bb', 'pr-legacy-fe-9').map((p) => [p.author, p.mine, p.role]), [['Bea Lima', null, null]], 'account unknown: not told');
 });
 
 // Plan 039: a rename that fails must not leave its .tmp behind.
