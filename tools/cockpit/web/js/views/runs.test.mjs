@@ -7,7 +7,7 @@ import { buildSnapshot } from '../../../model.mjs';
 import { lite } from '../../../serve.mjs';
 import { S } from '../state.js';
 import { route } from '../routes.js';
-import { rail } from './rail.js';
+import { rail, sectionTabs } from './rail.js';
 import { progressSays, runNo, runsCard, verdictOf } from '../ui/runs.js';
 import { mergeMs } from '../ui/task.js';
 import { sentence } from '../../../shared/format.mjs';
@@ -186,9 +186,12 @@ test('#/playbook-runs and #/runs say so when there are none, and the rail shows 
   load([waits]);
   S.snap = { ...S.snap, runs: [waits] };
   const nav = String(rail('#/playbook-runs').nav);
-  assert.match(nav, /class="nav-item active" href="#\/playbook-runs"/, 'its Runs tab lights Playbooks, where it links (plan 044)');
-  assert.match(nav, /href="#\/playbook-runs"[^>]*>[^]*?class="badge" title="runs waiting for you">1</);
-  assert.doesNotMatch(nav, /href="#\/pipeline"[^>]*>[^]*?title="runs waiting for you"[^]*?href="#\/playbook-runs"/, 'one place for it');
+  // Plan 044 slice 3: Playbooks is a tab of Insights; the section and the tab carry its badge, nothing else does.
+  const tabs = String(sectionTabs('#/playbook-runs'));
+  assert.match(tabs, /href="#\/playbook-runs" class="on"/, 'its Runs tab lights Playbooks, where it links (plan 044)');
+  assert.match(tabs, /href="#\/playbook-runs"[^>]*>Playbooks <span class="badge" title="runs waiting for you">1</);
+  assert.match(nav, /class="nav-item active" href="#\/insights"[^]*?title="runs waiting for you">1</);
+  assert.equal((nav.match(/runs waiting for you/g) ?? []).length, 1, 'one place for it in the rail');
   S.snap = { ...S.snap, runs: [] };
   assert.match(String(await route('#/playbook-runs')), /No playbook has run/);
   assert.match(String(await route('#/runs')), /No playbook has run/);

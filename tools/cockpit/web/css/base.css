@@ -27,6 +27,8 @@ button { font: inherit; color: inherit; }
 .nav-item.active { background: var(--accent-wash); color: var(--ink); font-weight: var(--fw-medium); }
 .nav-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-ico { width: 18px; text-align: center; opacity: 0.85; }
+.nav-item .badge + .badge { margin-left: -6px; } /* a section with two badges (Inbox: to answer, alerts) keeps them together */
+.rail-start { display: flex; margin: 0 8px; } /* plan 044 slice 3: one way to start work, on every screen */
 .count { font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
 .badge { display: inline-flex; align-items: center; gap: 4px; min-width: 20px; justify-content: center; padding: 1px 7px; border-radius: var(--r-pill); font-size: var(--fs-sm); font-weight: var(--fw-medium); background: var(--surface-3); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .badge.critical { background: var(--critical); color: #fff; }

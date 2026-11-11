@@ -20,7 +20,7 @@ export const S = {
   // Now (plan 016): the browser's seen marks; notifications when a session
   // starts needing the owner; the last orchestration, to tell which sessions are new.
   seenMarks: readSet('cockpit.seenMarks'),
-  notify: store.get('cockpit.notify', '0') === '1', orch: null,
+  notify: store.get('cockpit.notify', '0') === '1', orch: null, moveBox: null,
   // Recent only (owner request, 2026-11-08): on by default, on Now and the boards; topics the owner marked resolved.
   recent: store.get('cockpit.recent', '1') === '1', resolved: readMarks('cockpit.resolved'),
   snap: null, version: null, runs: new Map(), sessions: new Map(), pending: false, connected: false, loadedAt: 0,

@@ -83,8 +83,8 @@ export function viewLive(id = '') {
     <aside class="lv-list" aria-label="Sessions">
       ${group('Driven from here', list.driven, true, 'Nothing runs from here.')}
       ${group('Live in VS Code · read only', list.others, false, 'No other session is open.')}
-      ${none ? html`<p class="muted fs-12"><a class="btn primary" href="#/new">New session</a> Start one with Run here.</p>` : ''}
+      ${none ? html`<p class="muted fs-12"><a class="btn primary" href="#/new">Start work</a> Start one with Run here.</p>` : ''}
     </aside>
-    ${pick ? conversation(pick) : html`<div class="lv-convo"><div class="empty">${none ? 'Nothing is running. Start one from New session (Run here).' : 'Pick a session to follow it live.'}</div></div>`}
+    ${pick ? conversation(pick) : html`<div class="lv-convo"><div class="empty">${none ? 'Nothing is running. Start one from Start work (Run here).' : 'Pick a session to follow it live.'}</div></div>`}
   </div>`;
 }

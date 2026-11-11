@@ -7,7 +7,7 @@ import { lite } from '../../../serve.mjs';
 import { S } from '../state.js';
 import { route } from '../routes.js';
 import { sessionLine } from '../ui/orchestrate.js';
-import { rail } from './rail.js';
+import { rail, sectionTabs } from './rail.js';
 
 const T = { timeout: 20000 };
 const f = fixture();
@@ -54,9 +54,9 @@ test('plan 033: with nothing at work Now says so, and the step still has its sec
   assert.doesNotMatch(html, /class="tile/);
 });
 
-test('plan 033: the rail lists projects by name, whatever moves', T, () => {
+test('plan 033: the projects are listed by name, whatever moves (in the tabs of Work since plan 044 slice 3)', T, () => {
   const p = (id, name, live, last) => ({ id, name, live, last, subjects: 1, repos: [] });
-  const names = (projects) => { S.snap = { ...snapX, projects }; return [...String(rail('#/').nav).matchAll(/href="#\/p\/([^"]+)"/g)].map((m) => m[1]); };
+  const names = (projects) => { S.snap = { ...snapX, projects }; return [...String(sectionTabs('#/work')).matchAll(/href="#\/p\/([^"]+)"/g)].map((m) => m[1]); };
   const old = new Date(Date.now() - 86400000).toISOString();
   assert.deepEqual(names([p('z', 'Zeta', 5, at), p('a', 'Alpha', 0, old), p('m', 'Mid', 1, at)]), ['a', 'm', 'z']);
   assert.deepEqual(names([p('z', 'Zeta', 0, old), p('a', 'Alpha', 9, at), p('m', 'Mid', 0, old)]), ['a', 'm', 'z'], 'the same when others are live');

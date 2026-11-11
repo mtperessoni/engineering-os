@@ -1,17 +1,30 @@
-// New session (plan 025, #/new): pick a VS Code window, a playbook or none, a target and a prompt. Run here (plan 038)
-// starts the session in one of the window's folders, driven by the cockpit; Open in VS Code puts the text in the box of a
-// new chat tab in that window, and the owner presses Enter there. The form's state is in ui/launch.js.
+// Start work (plan 044 slice 3, D10, #/new; New session of plan 025): the one place to start work. One window picker,
+// then the short box (plan 029: a session reads the text with the router skill and says which playbook fits), or a
+// playbook, a target and a prompt. Run here (plan 038) starts the session in one of the window's folders, driven by the
+// cockpit; Open in VS Code puts the text in the box of a new chat tab in that window, and the owner presses Enter there.
+// The form's state is in ui/launch.js. A card's ▶ Start opens its own dialog for that task (ui/startdialog.js).
 import { launchOptions } from '../api.js';
 import { html } from '../html.js';
 import { launchState, launchText, runFolder, windowName } from '../ui/launch.js';
 import { card } from '../ui/parts.js';
 
-const head = html`<div class="page-head"><div><h1 tabindex="-1">New session</h1><div class="sub">Run it here and follow it in Now, or open it in a VS Code chat tab. A session run here can be taken over in VS Code at any time between turns.</div></div></div>`;
+const head = html`<div class="page-head"><div><h1 tabindex="-1">Start work</h1><div class="sub">Say what to do and a session picks the playbook, or pick one yourself. Run it here and follow it in Live, or open it in a VS Code chat tab; a session run here can be taken over in VS Code at any time between turns.</div></div></div>`;
 const base = (p) => String(p).split(/[\\/]/).filter(Boolean).at(-1) ?? p;
 
+/** The short box (plan 029): the owner's text goes to a session with the router skill, in the window picked above. */
+function quickBox(st, folder) {
+  return card('Say what to do', html`<div class="start-box">
+      <input id="start-text" class="launch-input" data-key="start-text" data-launch-field="start" value="${st.start}" placeholder="Ticket, PR URL or what to do" aria-label="Ticket, PR URL or what to do" autocomplete="off">
+      <button class="btn primary" data-start-run="1" title="${folder ? `Runs in ${folder}, driven from the cockpit; follow it in Live` : 'Pick the window and the folder first'}">▶ Run here</button>
+      <button class="btn ghost" data-start-go="1" title="A new chat tab with the text in its box; press Enter there">↗ In VS Code</button>
+    </div>
+    <div class="start-note" role="status">${st.startResult ?? 'A session reads it, says which playbook fits and why, and follows that playbook. Tickets nobody started show on the board once the tracker is connected.'}</div>`);
+}
+
 export async function viewNew({ read = launchOptions } = {}) {
-  const data = await read();
-  if (data?.error) return html`${head}${card('New session', html`<div class="sub">${data.error}</div>`)}`;
+  let data;
+  try { data = await read(); } catch (e) { data = { error: e.message }; }
+  if (data?.error) return html`${head}${card('Where', html`<div class="sub">The VS Code windows could not be read: ${data.error}</div>`)}`;
   const windows = data?.windows ?? [];
   if (!windows.length) {
     return html`${head}${card('Where', html`<div class="sub">No VS Code window is connected. Open VS Code: its Engineering OS cockpit extension connects by itself. Without it, run node tools/cockpit/vscode-bridge/install.mjs.</div>`)}`;
@@ -28,7 +41,8 @@ export async function viewNew({ read = launchOptions } = {}) {
     p.name ? `/${p.name}` : 'No playbook'}</b><span>${p.summary}</span></button>`);
   return html`${head}
     ${card('Where', html`<div class="filters">${where}</div>${folders}`)}
-    ${card('Playbook', html`<div class="launch-grid">${playbooks}</div>`)}
+    ${quickBox(st, folder)}
+    ${card('Or pick a playbook', html`<div class="launch-grid">${playbooks}</div>`)}
     ${card('What to do', html`<label class="launch-label" for="launch-target">Ticket, PR or plan</label>
       <input id="launch-target" class="launch-input" data-launch-field="target" value="${st.target}" placeholder="ABC-1234" autocomplete="off">
       <label class="launch-label" for="launch-prompt">Your prompt</label>

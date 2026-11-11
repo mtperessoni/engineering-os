@@ -30,14 +30,21 @@ function sessionCard(i, at) {
   </article>`;
 }
 
-/** A line's own number from its sheet, and the line without it (plan 044: "1. 3 Post …" showed two numbers). */
-const NUMBERED = /^(\d+)[.)]?\s+/;
-const numbered = (line) => { const m = NUMBERED.exec(String(line ?? '')); return m ? { n: m[1], text: String(line).slice(m[0].length) } : { n: null, text: String(line ?? '') }; };
+/** A line's own number from its sheet, and the line without it (plan 044: "1. 3 Post …" showed two numbers). A sheet
+ *  writes it "3." or "3)"; a bare "2 PRs to review" is a title (D11). A structured item carries it in n, and a title that
+ *  repeats it shows it once. */
+const NUMBERED = /^(\d+)[.)]\s+/;
+const numbered = (line, own = null) => {
+  const s = String(line ?? '');
+  if (own != null) { const m = /^(\d+)[.)]?\s+/.exec(s); return { n: String(own), text: m && m[1] === String(own) ? s.slice(m[0].length) : s }; }
+  const m = NUMBERED.exec(s);
+  return m ? { n: m[1], text: s.slice(m[0].length) } : { n: null, text: s };
+};
 
 /** One decision of a gate: its title and its choices, the recommended one marked. The list item keeps the sheet's own
  *  number, so the owner answers "3" for what the sheet calls 3. */
 export function decisionItem(d) {
-  const { n, text } = numbered(typeof d === 'string' ? d : d.title);
+  const { n, text } = typeof d === 'string' ? numbered(d) : numbered(d.title, d.n ?? null);
   const open = (body) => (n ? html`<li value="${n}">${body}</li>` : html`<li>${body}</li>`);
   if (typeof d === 'string') return open(text);
   return open(html`${text}${d.choices?.length ? html`<div class="fchoices">${d.choices.map((c) => html`<span>${c.letter}) ${c.text}${d.recommended === c.letter ? ' ★' : ''}</span>`)}</div>` : ''}`);

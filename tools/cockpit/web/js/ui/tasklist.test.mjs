@@ -64,7 +64,8 @@ test('owner, 2026-11-08: Work is the board too: every task on a card, in the col
   assert.doesNotMatch(page, /class="oline /, 'cards, not lines');
   assert.match(page, /id="f-project"/, 'Work spans projects: it keeps the filter');
   assert.deepEqual(page.split('class="col"').slice(1).map((c) => />([^<]+)<span class="count">/.exec(c)[1]), ['Problem', 'Needs you', 'Working', 'PR waiting', 'Left open', 'Done']);
-  assert.doesNotMatch(page, /ana-tabs/, 'no Topics tab');
+  assert.doesNotMatch(page, />Topics</, 'no Topics tab');
+  assert.equal((page.match(/class="ana-tabs/g) ?? []).length, 1, 'only the tabs of its section (plan 044 slice 3)');
   assert.doesNotMatch(page, /nobody is on it/i, 'the board states what is true, not who is missing');
   assert.match(page, /Title of 93/, 'a PR with no ticket is a task of its own, under the host\'s title');
   assert.match(page, /PR #94 in fe/, 'no title anywhere: words, not a folder name');
@@ -258,19 +259,21 @@ test('titles read as words; old Topics addresses land on Work', T, () => {
   assert.equal(redirectOf('#/work/topics'), '#/work');
 });
 
-test('plan 029: Work starts with its box, on the connected windows, and says when none is', T, () => on(async () => {
+test('plan 029, moved by plan 044 D10: the start box is on Start work, on the connected windows, and says when none is; Work links to it', T, () => on(async () => {
   const real = globalThis.fetch;
   try {
     globalThis.fetch = windows;
-    const page = await at('#/work');
+    const page = await at('#/new');
     assert.match(page, /id="start-text"/);
     assert.match(page, /data-start-go/);
     assert.match(page, /data-launch-window="7"[^>]*>fe</, 'the window, by its folder');
-    assert.ok(page.indexOf('id="start-text"') < page.indexOf('class="board"'), 'above the board');
+    const work = await at('#/work');
+    assert.doesNotMatch(work, /id="start-text"/);
+    assert.ok(work.indexOf('href="#/new"') > 0 && work.indexOf('href="#/new"') < work.indexOf('class="board"'), 'Start work, above the board');
     globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ playbooks: [], windows: [] }) });
-    assert.match(await at('#/work'), /No VS Code window is connected/);
+    assert.match(await at('#/new'), /No VS Code window is connected/);
     globalThis.fetch = async () => { throw new Error('offline'); };
-    assert.match(await at('#/work'), /could not be read: offline/);
+    assert.match(await at('#/new'), /could not be read: offline/);
   } finally { globalThis.fetch = real; }
 }));
 

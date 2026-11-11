@@ -10,7 +10,7 @@ import { lite } from '../../serve.mjs';
 import { taskCost } from '../../task-cost.mjs';
 import { S } from './state.js';
 import { route } from './routes.js';
-import { rail } from './views/rail.js';
+import { rail, sectionTabs } from './views/rail.js';
 
 const T = { timeout: 20000 };
 const EVIL = '<img src=x onerror=alert(1)>';
@@ -121,7 +121,9 @@ function check(where, out) {
 test('plan 032: a project is named by its repositories on every screen, never by its opaque id', T, async () => {
   const named = { ...P, projects: P.projects.map((p) => ({ ...p, name: 'repo-name' })) };
   Object.assign(S, { snap: named, version: P.version, details: true, show: new Set(), page: {}, ana: null });
-  assert.match(String(rail('#/').nav), /repo-name/);
+  // Plan 044 slice 3: the projects left the rail for Work's tabs.
+  assert.match(String(sectionTabs('#/work')), /repo-name/);
+  assert.doesNotMatch(String(sectionTabs('#/work')), /title="project id"/);
   assert.doesNotMatch(String(rail('#/').nav), /title="project id"/);
   const page = check('#/p/a', await route('#/p/a'));
   assert.match(page, /repo-name/);
@@ -396,8 +398,8 @@ test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, I
   }
   const { rail } = await import('./views/rail.js');
   const nav = String(rail('#/work').nav);
-  const views = [...nav.slice(0, nav.indexOf('aria-label="Projects"')).matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(views, ['#/', '#/new', '#/live', '#/work', '#/pipeline', '#/playbook-runs', '#/alerts', '#/insights', '#/crons']); // plan 044: Playbooks opens on its Runs tab
+  const views = [...nav.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(views, ['#/', '#/work', '#/live', '#/insights'], 'plan 044 slice 3: four sections; their views are tabs (sections.js)');
   assert.match(nav, /class="nav-item active" href="#\/work"/, 'Work lights itself');
   const tokens = String(await route('#/insights/tokens'));
   assert.match(tokens, /href="#\/insights\/tokens"[^>]*aria-current="page"[^>]*>Tokens</);

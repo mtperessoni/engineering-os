@@ -58,6 +58,14 @@ export function inboxOf(snap, opts = {}) {
   return { answer, review, working, seen, asleep, counts: { answer: answer.length, review: review.length, working: working.length }, orch };
 }
 
+/** Plan 044 slice 3: the ticket moves of `next` that `prev` did not have, by their key (a new next move on the same ticket
+ *  is new), for a browser notification like a session's. The first snapshot (`prev` null) announces nothing. */
+export function newMoves(prev, next) {
+  if (!prev) return [];
+  const before = new Set(prev.answer.filter((i) => i.kind === 'move').map((i) => i.key));
+  return next.answer.filter((i) => i.kind === 'move' && !before.has(i.key));
+}
+
 /** What the session asks or reports, in one line, from the model's fields; null when only the page can word it. */
 function saysOf(s) {
   if (s.asking?.length) return s.asking[0];

@@ -1,10 +1,11 @@
-// The left rail: views, projects, the snapshot's age; and the search suggestions. The views (plan 023 slice 7, D6; New session, plan 025): Now, New session,
-// Live (plan 038), Work (its board and its Topics), Alerts, Insights (Analytics and Tokens), Crons.
+// The left rail: the four sections (plan 044 slice 3, D9: Inbox, Work, Sessions, Insights, sections.js), one Start
+// work button (D10), the snapshot's age; the tabs of a section on top of its views; and the search suggestions.
 import { pipelineResult } from '../../../shared/pipeline.mjs';
 import { SECTION_OF } from '../../../shared/stages.mjs';
 import { clock } from '../clock.js';
 import { alertsToLook, lastSeenAt, nowInbox, projName } from '../derive.js';
 import { html } from '../html.js';
+import { SECTIONS, sectionOf } from '../sections.js';
 import { S } from '../state.js';
 import { driveJobs } from '../ui/drive.js';
 import { href, tech } from '../ui/parts.js';
@@ -17,38 +18,65 @@ function liveBadge() {
   return jobs.some((j) => j.state === 'working') ? html`<span class="badge live" title="a driven session is working">●</span>` : '';
 }
 
-/** The rail for the current route, and the search suggestions (option elements). */
-export function rail(route) {
+/** The badge of each view, by its address: a section shows the badges of its views, so none is lost (D9). */
+function badges() {
   const s = S.snap;
-  const on = (h) => route === h || (h !== '#/' && route.startsWith(`${h}/`));
-  const item = (h, ico, text, right = '', also = '') => html`<a class="nav-item${on(h) || (also && on(also)) ? ' active'
-    : ''}" href="${h}"><span class="nav-ico" aria-hidden="true">${ico}</span><span class="grow">${text}</span>${right}</a>`;
   const top = alertsToLook(s, lastSeenAt()).length; // the same alerts as Now's "Needs a look"
   const needs = nowInbox().counts.answer; // plan 023: the same number as Now's header and the tab title
   const waitingRuns = (s.runs ?? []).filter((r) => pipelineResult(r) === 'waiting').length;
   // Plan 037: the tickets whose pipeline waits for the owner, as #/pipeline's "Waits for you" counts them.
   const yours = (s.subjects ?? []).filter((r) => !r.alias_of && r.delivery?.holder === 'you' && r.delivery.at !== 'done' && SECTION_OF[r.work_state] === 'active').length;
-  // By name, so a project never moves under the pointer when a session opens or works (plan 033).
-  const projects = [...s.projects].sort((a, b) => projName(a.id).localeCompare(projName(b.id)) || a.id.localeCompare(b.id));
-  // A project is named by its repositories; its opaque id says nothing to the owner (plan 032).
-  const projItem = (p) => item(href.project(p.id), '◧', projName(p.id), p.live ? html`<span class="badge live" title="open sessions">${p.live}</span>` : '');
+  return {
+    '#/': needs ? html`<span class="badge" title="to answer">${needs}</span>` : '',
+    '#/alerts': top ? html`<span class="badge critical" title="alerts to look at">${top}</span>` : '',
+    '#/pipeline': yours ? html`<span class="badge" title="tickets waiting for you">${yours}</span>` : '',
+    '#/live': liveBadge(),
+    '#/playbook-runs': waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '',
+  };
+}
+
+// By name, so a project never moves under the pointer when a session opens or works (plan 033).
+const byName = (list) => [...list].sort((a, b) => projName(a.id).localeCompare(projName(b.id)) || a.id.localeCompare(b.id));
+
+/** The rail for the current route, and the search suggestions (option elements). */
+export function rail(route) {
+  const s = S.snap;
+  const at = sectionOf(route).section;
+  const b = badges();
+  const item = (x) => html`<a class="nav-item${x === at ? ' active' : ''}" href="${x.home}"${x === at ? html` aria-current="true"` : ''}><span class="nav-ico" aria-hidden="true">${
+    x.ico}</span><span class="grow">${x.label}</span>${x.tabs.map((t) => b[t.to] ?? '')}</a>`;
   const nav = html`
     <div class="brand"><div class="brand-mark" aria-hidden="true">◎</div><div>Cockpit<small>your agents, live</small></div></div>
-    <nav class="nav-group" aria-label="Views"><h4>Views</h4>
-      ${item('#/', '◉', 'Now', needs ? html`<span class="badge" title="to answer">${needs}</span>` : '')}
-      ${item('#/new', '＋', 'New session')}
-      ${item('#/live', '◍', 'Live', liveBadge())}
-      ${item('#/work', '▦', 'Work')}
-      ${item('#/pipeline', '⇶', 'Pipeline', yours ? html`<span class="badge" title="tickets waiting for you">${yours}</span>` : '')}
-      ${item('#/playbook-runs', '▣', 'Playbooks', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '', '#/runs')}
-      ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
-      ${item('#/insights', '◔', 'Insights')}
-      ${item('#/crons', '⟳', 'Crons')}
-    </nav>
-    <nav class="nav-group" aria-label="Projects"><h4>Projects</h4>${projects.map((p) => (p.subjects || p.live ? projItem(p) : html`<div class="tech">${projItem(p)}</div>`))}</nav>
+    <a class="btn primary rail-start" href="#/new">＋ Start work</a>
+    <nav class="nav-group" aria-label="Sections">${SECTIONS.map(item)}</nav>
     <div class="rail-foot">Updated ${clock(s.generated)}${s.skipped.length ? tech(html` · <span title="${
       s.skipped.map((x) => `${x.file}: ${x.error}`).join('\n')}">${s.skipped.length} file(s) skipped</span>`) : ''}<br>Reads your work; changes only what you start or mark here · on this machine only</div>`;
   const opts = [...s.subjects.map((x) => x.title ?? x.subject), ...s.sessions.filter((x) => x.name).map((x) => x.name)];
   const options = [...new Set(opts)].slice(0, 800).map((o) => html`<option value="${o}">`);
   return { nav, options };
+}
+
+/** The tabs of the section an address sits in, on top of its view; '' on a detail page, in Focus and in the compact
+ *  panel. Work's tabs end with the projects, each with its open sessions, as the rail listed them (D2). */
+export function sectionTabs(route) {
+  const { section, tab, strip, head } = sectionOf(route);
+  if (!strip) return '';
+  const b = badges();
+  // The tab is the page itself only at its own address; on a tab of its view (#/runs, #/insights/tokens, #/live/<id>) it
+  // is the current one of the section, not the page (review 3).
+  const here = String(route || '#/') === '#' ? '#/' : String(route || '#/');
+  const link = (to, label, on, badge = '') => html`<a href="${to}" class="${on ? 'on' : ''}"${on ? html` aria-current="${here === to ? 'page' : 'true'}"` : ''}>${label}${badge ? html` ${badge}` : ''}</a>`;
+  const tabs = section.tabs.map((t) => link(t.to, t.label, t === tab, b[t.to] ?? ''));
+  let projects = '';
+  if (section.label === 'Work') {
+    const current = head === 'p' ? `#/p/${String(route).split('/')[2] ?? ''}` : null; // the address after redirectOf: by folder
+    const one = (p) => {
+      const to = href.project(p.id);
+      const a = link(to, projName(p.id), to === current, p.live ? html`<span class="badge live" title="open sessions">${p.live}</span>` : '');
+      return p.subjects || p.live ? a : html`<span class="tech">${a}</span>`;
+    };
+    // A group of its own, so a screen reader hears "Projects" and not more tabs of Work (review 3).
+    projects = html`<span class="section-projects" role="group" aria-label="Projects"><span class="section-sub" aria-hidden="true">Projects</span>${byName(S.snap.projects).map(one)}</span>`;
+  }
+  return html`<nav class="ana-tabs section-tabs" aria-label="${section.label}">${tabs}${projects}</nav>`;
 }

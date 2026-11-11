@@ -8,7 +8,7 @@ import { buildSnapshot } from '../../model.mjs';
 import { lite } from '../../serve.mjs';
 import { S } from './state.js';
 import { route } from './routes.js';
-import { rail } from './views/rail.js';
+import { rail, sectionTabs } from './views/rail.js';
 import { tipAttr } from './ui/parts.js';
 import { decisionItem } from './views/focus.js';
 
@@ -23,8 +23,8 @@ test('the rail says what the cockpit really does, and Playbooks opens on its run
   const nav = String(rail('#/').nav);
   assert.doesNotMatch(nav, /Writes to no store/, 'it starts and drives sessions: "writes to no store" is not true');
   assert.match(nav, /on this machine only/);
-  assert.match(nav, /class="nav-item[^"]*" href="#\/playbook-runs"/, 'Playbooks links to its Runs tab, the first tab');
-  assert.match(String(rail('#/runs').nav), /class="nav-item active" href="#\/playbook-runs"/, 'its Cost tab still lights Playbooks');
+  assert.match(String(sectionTabs('#/insights')), /href="#\/playbook-runs"[^>]*>Playbooks/, 'Playbooks links to its Runs tab, the first tab');
+  assert.match(String(sectionTabs('#/runs')), /href="#\/playbook-runs" class="on"/, 'its Cost tab still lights Playbooks');
 });
 
 test('Work\'s heading counts the cards of its In progress column, and shows no plan number', T, async () => {
@@ -52,7 +52,8 @@ test('the page has a skip link to its content, first in the body', T, () => {
 });
 
 test('Focus keeps a decision\'s own number from its sheet, never a second one', T, () => {
-  const li = String(decisionItem({ title: '3 Post the ticket comment', choices: [{ letter: 'A', text: 'allow and post' }, { letter: 'C', text: 'no comment' }], recommended: 'A' }));
+  // A structured ask carries its number in n (sources/runs.mjs askOf); a title that repeats it shows it once (D11).
+  const li = String(decisionItem({ n: 3, title: '3 Post the ticket comment', choices: [{ letter: 'A', text: 'allow and post' }, { letter: 'C', text: 'no comment' }], recommended: 'A' }));
   assert.match(li, /^<li value="3">Post the ticket comment/);
   assert.match(String(decisionItem({ title: 'Pick a name' })), /^<li>Pick a name/, 'a title with no number keeps the list\'s');
   assert.match(String(decisionItem('2. Ship it')), /^<li value="2">Ship it/);
@@ -141,4 +142,103 @@ test('review 2: a PR closed without merging is no "not merged yet"; the segments
   const bar = String(splitBar({ out: 10, cache_write: 20, in: 1, cache_read: 300 }));
   assert.doesNotMatch(bar, /<div class="split" role="img"/, 'a role=img parent hides its named children');
   assert.match(bar, /<div class="split" role="group" aria-label="Token split"/);
+});
+
+// Plan 044 slice 3 (D9): four sections over the views; (D10) one way to start work; (D11) a bare number is a title.
+const navItems = (nav, label) => {
+  const at = nav.indexOf(`aria-label="${label}"`);
+  return at < 0 ? [] : [...nav.slice(at, nav.indexOf('</nav>', at)).matchAll(/class="nav-item([^"]*)" href="([^"]+)"/g)].map((m) => ({ on: m[1].includes('active'), to: m[2] }));
+};
+const strip = (page) => /<nav class="ana-tabs section-tabs" aria-label="([^"]+)">([\s\S]*?)<\/nav>/.exec(String(page));
+
+test('slice 3: the rail is four sections, each lit by its views and its detail pages; projects leave it; Start work is one button', T, () => {
+  reset();
+  const nav = String(rail('#/').nav);
+  assert.deepEqual(navItems(nav, 'Sections').map((x) => x.to), ['#/', '#/work', '#/live', '#/insights']);
+  assert.doesNotMatch(nav, /aria-label="Projects"/, 'the projects are a filter of Work');
+  assert.equal((nav.match(/href="#\/new"/g) ?? []).length, 1, 'one Start work in the rail');
+  assert.match(nav, /class="btn primary rail-start" href="#\/new"/);
+  const lit = (h) => navItems(String(rail(h).nav), 'Sections').find((x) => x.on)?.to;
+  for (const [h, to] of [['#/', '#/'], ['#/focus', '#/'], ['#/alerts', '#/'], ['#/work', '#/work'], ['#/pipeline/health', '#/work'], [`#/p/${P.projects[0].id}`, '#/work'],
+    ['#/t/a/ABC-1', '#/work'], ['#/live', '#/live'], ['#/new', '#/live'], ['#/s/abc', '#/live'], ['#/insights/tokens', '#/insights'], ['#/playbook-runs', '#/insights'],
+    ['#/runs', '#/insights'], ['#/crons', '#/insights']]) assert.equal(lit(h), to, `${h} lights ${to}`);
+});
+
+test('slice 3: a section shows its views as tabs, with their badges; a detail page and Focus show none; every address still renders its view', T, async () => {
+  reset();
+  Object.assign(S, { group: 'flow', project: 'all', repo: 'all', q: '', recent: false, resolved: new Map() });
+  // * the page itself (aria-current="page"), ^ the tab of the page's view (aria-current="true", review 3).
+  const tabs = (m) => [...m[2].matchAll(/<a href="([^"]+)"[^>]*?(?:aria-current="(page|true)")?>/g)].map((x) => `${x[1]}${x[2] === 'page' ? '*' : x[2] === 'true' ? '^' : ''}`);
+  const inbox = strip(await route('#/alerts'));
+  assert.equal(inbox?.[1], 'Inbox');
+  assert.deepEqual(tabs(inbox), ['#/', '#/focus', '#/alerts*']);
+  const work = strip(await route('#/pipeline'));
+  assert.deepEqual(tabs(work).slice(0, 2), ['#/work', '#/pipeline*']);
+  const { href } = await import('./ui/parts.js');
+  assert.match(work[2], /<span class="section-projects" role="group" aria-label="Projects">/, 'the projects are named as a group (review 3)');
+  for (const p of P.projects) {
+    const at = work[2].indexOf(`<a href="${href.project(p.id)}"`);
+    assert.ok(at >= 0, `${p.id}: its link`);
+    const a = work[2].slice(at, work[2].indexOf('</a>', at));
+    if (p.live) assert.ok(a.includes(`<span class="badge live" title="open sessions">${p.live}</span>`), `${p.id}: its open sessions`);
+  }
+  assert.ok(P.projects.some((p) => p.live), 'the fixture has a project with open sessions');
+  assert.deepEqual(tabs(strip(await route('#/new'))), ['#/live', '#/new*']);
+  assert.deepEqual(tabs(strip(await route('#/runs'))), ['#/insights', '#/playbook-runs^', '#/crons'], 'Playbooks\' Cost tab is Playbooks, not the page itself');
+  assert.deepEqual(tabs(strip(await route('#/playbook-runs'))), ['#/insights', '#/playbook-runs*', '#/crons']);
+  assert.equal(strip(await route('#/p/'))?.[1], 'Inbox', 'an address with no project renders Now, under its tabs (review 3)');
+  assert.equal(String(sectionTabs('#/t/a/ABC-1')), '', 'a ticket has its own tabs');
+  assert.equal(String(sectionTabs(`#/s/${P.sessions[0].id}`)), '', 'a session too');
+  assert.equal(strip(await route('#/focus')), null, 'Focus is one thing at a time');
+  const railNav = String(rail('#/').nav);
+  const need = /href="#\/"[^>]*>[\s\S]*?<span class="badge" title="to answer">(\d+)</.exec(railNav)?.[1];
+  const nowTab = /href="#\/"[^>]*>Now <span class="badge" title="to answer">(\d+)</.exec(strip(await route('#/'))?.[2] ?? '')?.[1];
+  assert.ok(need, 'the fixture has something to answer');
+  assert.equal(nowTab, need, 'the Now tab and the Inbox section say the same number');
+  const now = String(await route('#/'));
+  // Insights asks the server for its analytics: the served crawl renders it; here its tabs say where it sits.
+  assert.match(String(sectionTabs('#/insights/tokens')), /href="#\/insights" class="on" aria-current="true">Analytics/, 'the tab of the view, not the page: Tokens is the page (review 3)');
+  for (const h of ['#/focus', '#/alerts', '#/work', '#/pipeline', '#/live', '#/new', '#/playbook-runs', '#/runs', '#/crons']) {
+    assert.notEqual(String(await route(h)), now, `${h} renders its own view`);
+  }
+});
+
+test('slice 3: one way to start work: Start work holds the short box and the playbooks under one window picker; Work links to it', T, async () => {
+  reset();
+  Object.assign(S, { group: 'flow', project: 'all', repo: 'all', q: '', recent: false, resolved: new Map() });
+  const { viewNew } = await import('./views/new.js');
+  const page = String(await viewNew({ read: async () => ({ playbooks: [{ name: 'bug-resolution', summary: 'fix a bug' }], windows: [{ id: 7, folders: ['C:/work/fe'] }] }) }));
+  assert.match(page, /<h1 tabindex="-1">Start work<\/h1>/);
+  assert.equal((page.match(/data-launch-window="7"/g) ?? []).length, 1, 'one window picker for both');
+  assert.ok(page.indexOf('id="start-text"') > 0 && page.indexOf('id="start-text"') < page.indexOf('data-launch-playbook="bug-resolution"'), 'the short box, then the playbooks');
+  assert.match(page, /data-start-run="1"/);
+  const { viewWork } = await import('./views/work.js');
+  const work = String(await viewWork());
+  assert.doesNotMatch(work, /id="start-text"/, 'Work has no second start box');
+  assert.ok(work.indexOf('href="#/new"') > 0 && work.indexOf('href="#/new"') < work.indexOf('class="filters"'), 'Start work, in the heading above the board');
+});
+
+test('D11: a Focus decision keeps its number only when written as one', T, () => {
+  assert.match(String(decisionItem({ title: '2 PRs to review' })), /^<li>2 PRs to review/, 'a count is part of the title');
+  assert.match(String(decisionItem({ title: '3) Post it' })), /^<li value="3">Post it/);
+  assert.match(String(decisionItem('4. Ship it')), /^<li value="4">Ship it/);
+});
+
+test('D11: a structured decision shows its own n, once', T, () => {
+  assert.match(String(decisionItem({ n: 5, title: 'Merge the PR' })), /^<li value="5">Merge the PR/);
+  assert.match(String(decisionItem({ n: 5, title: '5. Merge the PR' })), /^<li value="5">Merge the PR/, 'never "5 5."');
+});
+
+test('review 3: Start work has one name: Live and Send an agent call it so', T, async () => {
+  reset();
+  const { viewLive } = await import('./views/live.js');
+  S.snap = { ...P, sessions: P.sessions.map((s) => ({ ...s, live: false })) };
+  const empty = String(viewLive());
+  S.snap = P;
+  assert.doesNotMatch(empty, /New session/);
+  assert.match(empty, /href="#\/new">Start work</);
+  const { alertRows } = await import('./ui/work.js');
+  const rows = String(alertRows([{ id: 'ALR-RED', severity: 'high', title: 'red', project: P.projects[0].id, subject: 'ABC-1', since: new Date(NOW).toISOString() }]));
+  assert.doesNotMatch(rows, /New session/);
+  assert.match(rows, /title="Start work with \/alert-resolution/);
 });
