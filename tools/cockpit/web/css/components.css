@@ -449,3 +449,21 @@ body.compact .rail, body.compact .menu-btn, body.compact .search { display: none
 .open-row.stack { flex-direction: column; }
 .open-row.stack > .row .title { white-space: normal; overflow-wrap: anywhere; }
 .open-row.stack .open-act { padding: 0 16px 11px 16px; }
+/* Plan 049: the Agents tab, the fleet on one screen. A row: the pick, who and on what, its state and signals, its actions. */
+.agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.agent { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.agent.needs { border-left: 3px solid var(--warning); }
+.agent.signal { border-left: 3px solid var(--serious); }
+.agent.working { border-left: 3px solid var(--accent); }
+.agent.ended { opacity: 0.7; }
+.agent-name { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.agent-what { font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+.agent-state { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.agent-act { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.agent-pick { width: 16px; height: 16px; }
+.tag.warn { color: var(--ink); background: var(--wait-wash); border-color: transparent; }
+.agents-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+@media (max-width: 640px) {
+  .agent { grid-template-columns: 20px minmax(0, 1fr); }
+  .agent-state, .agent-act { grid-column: 2; justify-content: flex-start; }
+}

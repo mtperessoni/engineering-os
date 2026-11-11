@@ -154,7 +154,7 @@ const strip = (page) => /<nav class="ana-tabs section-tabs" aria-label="([^"]+)"
 test('slice 3: the rail is four sections, each lit by its views and its detail pages; projects leave it; Start work is one button', T, () => {
   reset();
   const nav = String(rail('#/').nav);
-  assert.deepEqual(navItems(nav, 'Sections').map((x) => x.to), ['#/', '#/work', '#/live', '#/insights']);
+  assert.deepEqual(navItems(nav, 'Sections').map((x) => x.to), ['#/', '#/work', '#/agents', '#/insights']);
   // Plan 047 D11 (owner, 2026-11-11): the projects are back in the rail, under the sections; Work's tabs keep them too.
   assert.match(nav, /<nav class="nav-group" aria-label="Projects"><h4>Projects<\/h4>/);
   assert.ok(nav.indexOf('aria-label="Projects"') > nav.indexOf('aria-label="Sections"'), 'under the sections');
@@ -162,7 +162,7 @@ test('slice 3: the rail is four sections, each lit by its views and its detail p
   assert.match(nav, /class="btn primary rail-start" href="#\/new"/);
   const lit = (h) => navItems(String(rail(h).nav), 'Sections').find((x) => x.on)?.to;
   for (const [h, to] of [['#/', '#/'], ['#/focus', '#/'], ['#/alerts', '#/'], ['#/work', '#/work'], ['#/pipeline/health', '#/work'], [`#/p/${P.projects[0].id}`, '#/work'],
-    ['#/t/a/ABC-1', '#/work'], ['#/live', '#/live'], ['#/new', '#/live'], ['#/s/abc', '#/live'], ['#/insights/tokens', '#/insights'], ['#/playbook-runs', '#/insights'],
+    ['#/t/a/ABC-1', '#/work'], ['#/live', '#/agents'], ['#/agents', '#/agents'], ['#/new', '#/agents'], ['#/s/abc', '#/agents'], ['#/insights/tokens', '#/insights'], ['#/playbook-runs', '#/insights'],
     ['#/runs', '#/insights'], ['#/crons', '#/insights']]) assert.equal(lit(h), to, `${h} lights ${to}`);
 });
 
@@ -185,7 +185,7 @@ test('slice 3: a section shows its views as tabs, with their badges; a detail pa
     if (p.live) assert.ok(a.includes(`<span class="badge live" title="open sessions">${p.live}</span>`), `${p.id}: its open sessions`);
   }
   assert.ok(P.projects.some((p) => p.live), 'the fixture has a project with open sessions');
-  assert.deepEqual(tabs(strip(await route('#/new'))), ['#/live', '#/new*']);
+  assert.deepEqual(tabs(strip(await route('#/new'))), ['#/agents', '#/live', '#/new*']);
   assert.deepEqual(tabs(strip(await route('#/runs'))), ['#/insights', '#/playbook-runs^', '#/crons'], 'Playbooks\' Cost tab is Playbooks, not the page itself');
   assert.deepEqual(tabs(strip(await route('#/playbook-runs'))), ['#/insights', '#/playbook-runs*', '#/crons']);
   assert.equal(strip(await route('#/p/'))?.[1], 'Inbox', 'an address with no project renders Now, under its tabs (review 3)');
@@ -263,4 +263,16 @@ test('plan 047 D12: a ticket page\'s Needs a look stacks each alert over its act
   const other = String(alertRows(P.alerts.filter((a) => a.subject === 'ABC-1' && a.severity === 'high')));
   assert.match(other, /class="open-row"/);
   assert.match(other, /<span class="sep">ABC-1<\/span>/);
+});
+
+// Plan 049 slice 1: the Agents tab leads Sessions.
+test('plan 049: Sessions opens on Agents, the fleet on one screen; its tabs are Agents, Live, Start work', T, async () => {
+  reset();
+  const nav = String(rail('#/agents').nav);
+  assert.match(nav, /class="nav-item active" href="#\/agents"/, 'the Sessions section opens on Agents');
+  const tabsOf = (m) => [...(m?.[2] ?? '').matchAll(/<a href="([^"]+)"/g)].map((x) => x[1]);
+  const page = String(await route('#/agents'));
+  assert.deepEqual(tabsOf(strip(page)), ['#/agents', '#/live', '#/new']);
+  assert.match(page, /<h1 tabindex="-1">Agents<\/h1>/);
+  assert.match(String(rail(`#/live/${P.sessions[0].id}`).nav), /class="nav-item active" href="#\/agents"/, 'Live is in the same section');
 });
