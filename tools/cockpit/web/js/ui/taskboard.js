@@ -7,6 +7,7 @@ import { ago } from '../clock.js';
 import { newestRun, pbName, projName, sessionsOnTask, subjectTitle, taskRuns, taskTotals } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
+import { ownerChip, ownerOfRow } from './ownership.js';
 import { criteriaBar } from './answers.js';
 import { startButton } from './launch.js';
 import { resolveButton } from './orchestrate.js';
@@ -78,7 +79,7 @@ export function taskCard(row, { resolved = false, withProject = false, flow = nu
   const t = taskTotals(row);
   const pr = prFact(row);
   return html`<article class="wcard ${EDGE[state] ?? ''}${flow?.probable ? ' fprob' : ''}">
-    <div class="wcard-head"><span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${withProject ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}${flowTag(flow)}</div>
+    <div class="wcard-head"><span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${withProject ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}${flowTag(flow)}${ownerChip(flow?.owner ?? ownerOfRow(S.snap, row), row)}</div>
     <div class="t">${link(href.ticket(row.project, row.subject), row.title ?? flow?.title ?? subjectTitle(row))}${row.title || flow?.title ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
     <div class="s">${cut(saysOf(row) ?? '', 200)}</div>
     ${flowLines(flow)}

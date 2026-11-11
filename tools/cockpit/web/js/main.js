@@ -9,6 +9,7 @@ import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { trackerRefresh } from './ui/flowboard.js';
 import { tfClear, tfMore, tfOpen, tfPick, tfSaved } from './ui/taskfilters.js';
+import { ownerClear, ownerMark, ownerMine, ownerPick, ownerRole } from './ui/ownership.js';
 import { href } from './ui/parts.js';
 import { driveAction, driveDraft, driveListeners, loadDrive } from './ui/drive.js';
 import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from './ui/live.js';
@@ -202,6 +203,12 @@ const ACTIONS = {
   tfClear: (t) => { tfClear(t.dataset.tfProject); S.page = {}; return true; },
   tfOpen: (t) => { tfOpen(t.dataset.tfProject); return true; },
   tfMore: (t) => { tfMore(t.dataset.tfProject, t.dataset.tfKey); return true; },
+  // Whose work (plan 043): one group for the whole board; a mark goes to the task's Vault folder and shows on the next snapshot.
+  ownerPick: (t) => { ownerPick(t.dataset.ownerPick); S.page = {}; return true; },
+  ownerRole: (t) => { ownerRole(t.dataset.ownerRole); S.page = {}; return true; },
+  ownerMine: () => { ownerMine(); S.page = {}; return true; },
+  ownerClear: () => { ownerClear(); S.page = {}; return true; },
+  ownerMark: (t) => { ownerMark(t.dataset.ownerProject, t.dataset.ownerSubject, t.dataset.ownerMark).then(load, render); return true; },
   startGo: () => { startGo().then(render); return true; },
   startRun: () => { startRun().then(render); return true; },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },

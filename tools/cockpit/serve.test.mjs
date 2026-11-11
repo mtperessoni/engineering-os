@@ -289,6 +289,10 @@ test('continue: a POST needs the page origin, the token and a known session; GET
     assert.equal((await req('/api/continue', { body, headers: { ...good, Origin: 'https://evil.example' } })).status, 403, 'another origin');
     assert.equal((await req('/api/continue', { body, headers: { ...good, Origin: undefined } })).status, 403, 'no origin');
     assert.equal((await req('/api/continue', { body, headers: { ...good, 'X-Cockpit-Token': 'f'.repeat(32) } })).status, 403, 'wrong token');
+    // Plan 043: the owner's mark of whose work a task is goes behind the same token, and only into a known task folder.
+    const mark = JSON.stringify({ project: 'a', subject: 'NOPE-404', who: 'you' });
+    assert.equal((await req('/api/owner', { body: mark, headers: { ...good, 'X-Cockpit-Token': 'f'.repeat(32) } })).status, 403, 'a mark with a wrong token');
+    assert.equal((await req('/api/owner', { body: mark, headers: good })).status, 404, 'a mark for no task folder');
     assert.equal((await req('/api/continue', { body, headers: { ...good, 'Content-Type': 'text/plain' } })).status, 415, 'a form post');
     assert.equal((await req('/api/continue', { body: JSON.stringify({ session: 'nope', text: 'x' }), headers: good })).status, 404);
     assert.equal((await req('/api/continue', { body: 'x'.repeat(70000), headers: good })).status, 413);

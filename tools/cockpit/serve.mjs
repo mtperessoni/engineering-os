@@ -33,6 +33,7 @@ import { createBridges } from './bridges.mjs';
 import { playbooksOf } from './sources/core.mjs';
 import { createTrackerRefresh, trackerSummary } from './tracker-refresh.mjs';
 import { createPrRefresh } from './pr-refresh.mjs';
+import { writeOwnerMark } from './owner-mark.mjs';
 import { launchProblem, launchPrompt } from './shared/launch.mjs';
 import { lastMessageOf } from './message.mjs';
 import { readLive } from './live.mjs';
@@ -217,7 +218,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (req.method === 'POST' && (['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh'].includes(url.pathname) || DRIVE_POSTS.has(url.pathname))) return write(req, res, url.pathname);
+    if (req.method === 'POST' && (['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh', '/api/owner'].includes(url.pathname) || DRIVE_POSTS.has(url.pathname))) return write(req, res, url.pathname);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
     if (url.pathname === '/api/control') return json(res, { token, jobs: control.list() });
     // Plan 038: the sessions the cockpit drives, all of them or one.
@@ -433,6 +434,8 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
     if (pathname === '/api/tracker/refresh') return json(res, { started: tracker.refresh(), ...tracker.status() });
+    // Plan 043: whose work a task is, as the owner marks it; the snapshot is rebuilt so the page's next load shows it.
+    if (pathname === '/api/owner') { const r = writeOwnerMark({ vault, body }); if (!r.ok) return json(res, { error: r.error }, r.code); rebuild(); return json(res, r); }
     if (pathname === '/api/continue/stop') return control.stop(String(body.id ?? '')) ? json(res, { stopped: true }) : json(res, { error: 'no running job' }, 404);
     if (DRIVE_POSTS.has(pathname)) return driveWrite(res, pathname, body);
     // Plan 025: a new chat tab in a window with the prompt in its box; the playbook is checked against Core's list.

@@ -16,6 +16,7 @@ import { postJson } from './reply.js';
 import { safeUrl } from './stage.js';
 import { resolvedFold, taskBoard, taskCard } from './taskboard.js';
 import { filterBar, passItem, passRow } from './taskfilters.js';
+import { ownerBar, ownerChip, ownerKeeps, ownerOfItem, ownerOfRow } from './ownership.js';
 import { rowResolved, wantedRows } from './tasklist.js';
 
 const NEEDS_YOU = new Set(['problem', 'asks', 'pr_feedback', 'review']);
@@ -59,7 +60,7 @@ function pendingCard(i, { withProject }) {
   const facts = [t.priority, t.type, t.due ? `due ${t.due}` : '', t.version].filter(Boolean);
   const drag = i.column === 'pending' ? html` draggable="true" data-drag-task="${key}" title="Drag into In progress to start it"` : '';
   return html`<article class="wcard fpending"${drag}>
-    <div class="wcard-head"><button class="fplay" data-task-start="${key}" aria-label="Start ${t.id}" title="Start: pick a playbook and a prompt">▶</button><span class="count mono">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}</div>
+    <div class="wcard-head"><button class="fplay" data-task-start="${key}" aria-label="Start ${t.id}" title="Start: pick a playbook and a prompt">▶</button><span class="count mono">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}${i.owner ? ownerChip(i.owner, i.row) : ''}</div>
     <div class="t">${link(href.ticket(i.project, t.id), t.title ?? t.id)}</div>
     ${facts.length ? html`<div class="f">${facts.map((x) => html`<span>${x}</span>`)}</div>` : ''}
     ${i.link === 'probable' ? html`<div class="s">A session only mentioned it.</div>` : ''}
@@ -70,7 +71,7 @@ function pendingCard(i, { withProject }) {
 function itemCard(i, opts) {
   if (!i.row || (i.column === 'pending' && i.task)) return pendingCard(i, opts); // its source's facts: no work to tell
   return taskCard(i.row, { withProject: opts.withProject, flow: {
-    status: statusWord(i.source, i.task?.status ?? i.row.tracker_status), statusFull: i.task?.status ?? i.row.tracker_status, source: i.source, mismatch: mismatchOf(i), outside: i.outside, repos: rowRepos(i.row), probable: i.probable, title: i.task?.title,
+    status: statusWord(i.source, i.task?.status ?? i.row.tracker_status), statusFull: i.task?.status ?? i.row.tracker_status, source: i.source, mismatch: mismatchOf(i), outside: i.outside, repos: rowRepos(i.row), probable: i.probable, title: i.task?.title, owner: i.owner,
   } });
 }
 
@@ -112,7 +113,10 @@ export function flowBoard(rows, { withProject = false, project = null } = {}) {
   // "Recent only" speaks of work: a task nobody started is the queue, and stays.
   const keepTask = (t) => (!S.repo || S.repo === 'all') && (!q || `${t.id} ${t.title ?? ''}`.toLowerCase().includes(q));
   // Each project's filters narrow its own cards only (shared/filters.mjs itemPasses).
-  const items = flowItems(joined, wanted.filter((r) => !rowResolved(r)), { inScope: (r) => scope.has(r), keepTask }).filter((i) => passItem(i, joined)).sort(inFlowOrder);
+  const listed = flowItems(joined, wanted.filter((r) => !rowResolved(r)), { inScope: (r) => scope.has(r), keepTask }).filter((i) => passItem(i, joined));
+  // Whose work each card is (plan 043): the Responsible and Role group counts every card the project filters keep.
+  for (const i of listed) i.owner = ownerOfItem(S.snap, i);
+  const items = listed.filter((i) => ownerKeeps(i.owner)).sort(inFlowOrder);
   const opts = { withProject, project };
   const of = (key) => items.filter((i) => i.column === key);
   const silent = (i) => i.source === 'plans' && i.task && !i.task.status && !i.row;
@@ -129,7 +133,7 @@ export function flowBoard(rows, { withProject = false, project = null } = {}) {
     ? column(key, n + 1, of(key).filter((i) => !silent(i)), words[key], unread(joined, opts), fold, opts)
     : column(key, n + 1, of(key), words[key], '', '', opts)));
   const resolved = wanted.filter((r) => scope.has(r) && rowResolved(r));
-  return html`${sourceLine(joined, opts)}${filterBar(joined, { withProject })}<div class="fboard">${cols}</div>${resolvedFold(resolved, { withProject })}`;
+  return html`${sourceLine(joined, opts)}${filterBar(joined, { withProject })}${ownerBar(listed.map((i) => i.owner))}<div class="fboard">${cols}</div>${resolvedFold(resolved, { withProject })}`;
 }
 
 /** The board the "Group by" control chose. */
@@ -137,5 +141,6 @@ export function board(rows, opts = {}) {
   if (S.group === 'flow') return flowBoard(rows, opts);
   // Grouped by state, the same filters: a row stays by the task its project's source lists for it.
   const joined = tasksOf(S.snap).filter((p) => !opts.project || p.project === opts.project);
-  return html`${filterBar(joined, { withProject: opts.withProject })}${taskBoard(rows.filter((r) => passRow(r, joined)), opts)}`;
+  const kept = rows.filter((r) => passRow(r, joined));
+  return html`${filterBar(joined, { withProject: opts.withProject })}${ownerBar(kept.map((r) => ownerOfRow(S.snap, r)))}${taskBoard(kept.filter((r) => ownerKeeps(ownerOfRow(S.snap, r))), opts)}`;
 }
