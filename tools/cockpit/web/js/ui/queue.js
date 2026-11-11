@@ -16,7 +16,7 @@ export const skipKey = (i) => i.key ?? i.id;
 
 /** The kinds behind a count, in words ("3 questions, 2 decisions"), from the inbox's orchestration counts. */
 export function kindsOf(box, words) {
-  const c = { ...box.orch.counts, gate: box.answer.filter((i) => i.kind === 'gate').length };
+  const c = { ...box.orch.counts, gate: box.answer.filter((i) => i.kind === 'gate').length, move: box.answer.filter((i) => i.kind === 'move').length };
   return Object.keys(words).filter((l) => c[l]).map((l) => plural(c[l], ...words[l])).join(', ');
 }
 

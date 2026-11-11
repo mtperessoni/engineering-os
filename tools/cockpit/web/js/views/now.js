@@ -6,12 +6,12 @@ import { alertsToLook, lastSeenAt, nowInbox } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { driveBody, driveJobs, driveShown } from '../ui/drive.js';
-import { card, empty } from '../ui/parts.js';
+import { empty } from '../ui/parts.js';
 import { inboxBoard, noWork, orchSummary } from '../ui/orchestrate.js';
 import { problemsCard, problemsOf } from '../ui/problems.js';
 import { queueSteps } from '../ui/queue.js';
 import { sessionTile } from '../ui/session.js';
-import { alertList, recentChip } from '../ui/work.js';
+import { recentChip } from '../ui/work.js';
 
 /** Now (plan 016, plan 023 slice 3, plan 026 slice 2): the queue, then the alerts; `compact` is the narrow side panel
  *  (#/compact). By topic left Now for Work › Topics (plan 026 D3). Pins and seen marks are the browser's own (state.js). */
@@ -68,13 +68,14 @@ function recentLine(o) {
   return parts.length ? html`<div class="hint recent-line">Recent only: ${parts.join(' and ')} hidden · <button class="reveal" data-recent>Show everything</button></div>` : '';
 }
 
-/** Needs a look: the alerts the rail's badge counts (derive.js alertsToLook). The day's KPIs live in Insights (plan 026
- *  slice 2: only what asks for an action stays on Now). */
+/** Needs a look: how many alerts the rail's badge counts (derive.js alertsToLook), and the mark that clears it. The day's
+ *  KPIs live in Insights (plan 026 slice 2: only what asks for an action stays on Now). Each of these alerts is critical
+ *  or high, so Problems and improvements already shows it by what to do: no second list of the same alerts (plan 044). */
 function lookCard(top) {
   const minor = S.snap.alerts.length - top.length;
   return html`<div class="section-title" id="look"><h2>Needs a look <span class="count">${top.length}</span></h2>
       <span class="hint">serious, on open work or new since ${clock(lastSeenAt())}</span>
-      <div class="right">${top.length ? html`<button class="btn ghost" data-seen title="Alerts raised before now leave this list">Mark as seen</button>` : ''}${minor
+      <div class="right">${top.length ? html`<button class="btn ghost" data-seen title="Alerts raised before now leave this count and the rail's badge">Mark as seen</button>` : ''}${minor
     ? html`<a class="chip" href="#/alerts">${minor} more in Alerts</a>` : ''}</div></div>
-    ${card('', alertList(top, 'now-alerts'), { flush: true, cls: 'no-head' })}`;
+    ${top.length ? html`<p class="hint look-note">Each is in Problems and improvements, by what to do; <a href="#/alerts">Alerts</a> lists them one by one.</p>` : ''}`;
 }

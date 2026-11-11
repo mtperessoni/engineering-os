@@ -88,3 +88,64 @@ test('inbox (plan 026): a gate only a guessed link points at stays an item of it
   const box = inboxOf({ ...snap, sessions: [ses({ id: 'guess', status_since: at(10), runs: [{ run: 'core/plan-010/r1', link: 'probable' }] })] }, { now: NOW });
   assert.ok(box.answer.some((i) => i.kind === 'gate' && i.id === 'core/plan-010/r1'));
 });
+
+// Plan 044 slice 2: one rule for "needs you". A ticket whose delivery waits for the owner (Pipeline's "Waits for you")
+// is in To answer too, unless a session or a gate of the inbox already carries it.
+const ticket = (subject, o = {}) => ({ project: 'core', subject, kind: 'ticket', title: `${subject} title`, work_state: o.state ?? 'pr_waiting',
+  delivery: { at: 'pr', holder: o.holder ?? 'you', next: o.next ?? 'merge', pr: 5110, since: iso(o.minAgo ?? 30) }, ...o.extra });
+const moves = (subs, sessions = [], runs = [], opts = {}) => inboxOf({ subjects: [...subjects, ...subs], runs, sessions }, { now: NOW, ...opts }).answer.filter((i) => i.kind === 'move');
+
+test('plan 044: a ticket whose move is the owner\'s is to answer, with its next move', T, () => {
+  const [m] = moves([ticket('ABC-7')]);
+  assert.ok(m, 'the PR to merge reaches Now');
+  assert.equal(m.id, 'move:core/ABC-7');
+  assert.equal(m.next, 'merge');
+  assert.equal(m.row.subject, 'ABC-7');
+  assert.equal(m.since, at(30));
+  assert.equal(inboxOf({ subjects: [ticket('ABC-7')], runs: [], sessions: [] }, { now: NOW }).counts.answer, 1, 'and it counts');
+});
+
+test('plan 044: a ticket another holder has, a done one, an alias, or one a session or gate carries is not counted twice', T, () => {
+  assert.deepEqual(moves([ticket('ABC-8', { holder: 'others' })]), []);
+  assert.deepEqual(moves([ticket('ABC-9', { state: 'done' })]), []);
+  assert.deepEqual(moves([ticket('ABC-10', { extra: { alias_of: 'core/ABC-7' } })]), []);
+  assert.deepEqual(moves([{ ...ticket('ABC-11'), delivery: { ...ticket('ABC-11').delivery, at: 'done' } }]), []);
+  assert.deepEqual(moves([ticket('ABC-12')], [ses({ id: 'on-it', subject: 'ABC-12', ask: ask('question', 'Merge now?') })]), [], 'its session asks already');
+  assert.deepEqual(moves([ticket('ABC-13')], [ses({ id: 'busy-on-it', subject: 'ABC-13', status: 'busy' })]), [], 'its session is at work');
+  assert.deepEqual(moves([ticket('plan-013')], [], [gate('core/plan-013/r1')]), [], 'its gate is to answer already');
+});
+
+test('plan 044: a ticket move the owner resolved leaves under "Recent only"', T, () => {
+  const resolved = new Map([['core/ABC-14', NOW]]);
+  assert.deepEqual(moves([ticket('ABC-14')], [], [], { recentHours: 24, resolved }), []);
+  assert.equal(moves([ticket('ABC-14')], [], [], { resolved }).length, 1, 'without "Recent only" it stays');
+});
+
+test('plan 044: the API names a ticket move', T, () => {
+  const j = inboxJson(inboxOf({ subjects: [ticket('ABC-15')], runs: [], sessions: [] }, { now: NOW }));
+  assert.deepEqual(j.answer[0], { kind: 'move', id: 'move:core/ABC-15', light: 'move', name: null, project: 'core', subject: 'ABC-15', title: 'ABC-15 title', says: 'merge', since: iso(30) });
+});
+
+test('review 2 of plan 044: a session or a gate on an alias of the ticket, or linked to its run, carries its move', T, () => {
+  const alias = { project: 'core', subject: 'WIP-ABC-20-login', kind: 'branch', alias_of: 'ABC-20' };
+  const onAlias = ses({ id: 's-alias', subject: 'WIP-ABC-20-login', ask: ask('question', 'Merge it?') });
+  const box = inboxOf({ subjects: [...subjects, ticket('ABC-20'), alias], runs: [], sessions: [onAlias] }, { now: NOW });
+  assert.equal(box.answer.filter((i) => i.kind === 'move').length, 0, 'its session asks already, under the branch');
+  assert.equal(box.counts.answer, 1);
+  const aliasRun = { ...gate('core/pr-fe-9/r1'), subject: 'pr-fe-9' };
+  assert.deepEqual(moves([ticket('ABC-21'), { project: 'core', subject: 'pr-fe-9', alias_of: 'ABC-21' }], [], [aliasRun]), [], 'a gate on its PR folder');
+  const linked = ses({ id: 's-linked', subject: 'plan-010', status: 'busy', runs: [{ run: 'core/ABC-22/r1', link: 'confirmed' }] });
+  assert.deepEqual(moves([ticket('ABC-22')], [linked]), [], 'a session filed elsewhere but surely on its run');
+});
+
+test('review 2 of plan 044: under "Recent only" a ticket quiet for longer leaves, like its sessions', T, () => {
+  const quiet = ticket('ABC-23', { extra: { last: iso(48 * 60) } });
+  assert.deepEqual(moves([quiet], [], [], { recentHours: 24 }), []);
+  assert.equal(moves([ticket('ABC-24', { extra: { last: iso(60) } })], [], [], { recentHours: 24 }).length, 1, 'recent: it stays');
+  assert.equal(moves([quiet]).length, 1, 'without "Recent only" it stays');
+});
+
+test('review 2 recheck: "Recent only" reads when the task really moved, as the boards do: a PR that changed an hour ago stays', T, () => {
+  const prMoved = ticket('ABC-25', { extra: { last: iso(48 * 60), state: { moved: iso(60) } } });
+  assert.equal(moves([prMoved], [], [], { recentHours: 24 }).length, 1, 'its PR moved: Pipeline and Work keep it, so Now does');
+});

@@ -17,6 +17,7 @@ const WORDS = {
   'ALR-AGENT': ['Sessions with a subagent that failed', 'Read what it left and rerun what is missing.'],
   'ALR-CONTEXT': ['Open sessions with a large context', 'Run /compact or start a fresh session at the next stop: every turn re-reads all of it.'],
   'ALR-WORKTREE': ['Runs with worktrees left on disk', 'Remove the ones no run needs.'],
+  'ALR-CRON': ['Scheduled jobs whose last run failed', 'Open Crons, read the reason, then fix the access or the job.'],
 };
 const ORDER = Object.keys(WORDS);
 const SEVERITY = ['critical', 'high', 'medium', 'low'];
@@ -40,7 +41,7 @@ function fromAlerts(snap) {
       kind: 'problem', id, severity: SEVERITY.find((s) => list.some((a) => a.severity === s)) ?? 'medium', count: cases || list.length,
       what: WORDS[id]?.[0] ?? list[0].title, action: WORDS[id]?.[1] ?? 'Open it to see what it needs.',
       tokens: known.length ? known.reduce((n, x) => n + (x.tokens_new ?? 0), 0) : null, tokens_word: 'new tokens',
-      href: cases === 1 ? (sessions.length ? href.session(sessions[0]) : href.run(runs[0])) : href.alerts,
+      href: id === 'ALR-CRON' ? href.crons : cases === 1 ? (sessions.length ? href.session(sessions[0]) : href.run(runs[0])) : href.alerts,
     };
   }).sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity) || ((ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99)) || a.id.localeCompare(b.id));
 }

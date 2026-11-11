@@ -3,8 +3,9 @@ import { newlyNeeding, orchestrate, seenKey } from '../../shared/orchestrate.mjs
 import { LIGHT_WORDS } from '../../shared/vocab.mjs';
 import { sessionAudit, taskTokens } from './api.js';
 import { ago } from './clock.js';
-import { nowInbox, sesName, sessionAsks, subjectTitle } from './derive.js';
+import { nowInbox, sesName, sessionAsks } from './derive.js';
 import { html } from './html.js';
+import { jumpTarget } from './search.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { trackerRefresh } from './ui/flowboard.js';
@@ -13,7 +14,7 @@ import { ownerClear, ownerMark, ownerMine, ownerPick, ownerRole } from './ui/own
 import { href } from './ui/parts.js';
 import { driveAction, driveDraft, driveListeners, loadDrive } from './ui/drive.js';
 import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from './ui/live.js';
-import { launchInput, launchPick, launchRun, launchStart, launchText, startGo, startRun } from './ui/launch.js';
+import { alertPick, launchInput, launchPick, launchRun, launchStart, launchText, startGo, startRun } from './ui/launch.js';
 import { dialogClose, dialogInput, dialogPick, dialogRun, dialogState, dialogStatus, dialogText, dialogVscode, openStart, startDialog } from './ui/startdialog.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { redirectOf, route } from './routes.js';
@@ -188,6 +189,8 @@ const ACTIONS = {
   launchWindow: (t) => { launchPick('window', Number(t.dataset.launchWindow)); return true; },
   launchPlaybook: (t) => { launchPick('playbook', t.dataset.launchPlaybook); return true; },
   launchGo: () => { launchStart().then(render); return true; },
+  // Plan 044: an alert's Send an agent fills New session; the owner picks the window and starts it there.
+  sendAgent: (t) => { alertPick(t.dataset.sendAgent); location.hash = '#/new'; },
   // A card's play (owner, 2026-11-11): the start dialog asks the playbook and the prompt; it redraws itself, never the page.
   taskStart: (t) => { showStart(t.dataset.taskStart, t.dataset.taskCwd || null); },
   dlgPlaybook: (t) => { dialogPick('playbook', t.dataset.dlgPlaybook); drawDialog(); },
@@ -412,21 +415,26 @@ const showTip = (el, x, y) => { const [first,
   ...rest] = el.dataset.tip.split('\n'); tip.replaceChildren(); const b = document.createElement('strong'); b.textContent = first; tip.append(b); if (rest.length) tip.append(document.createTextNode(`\n${rest.join('\n')}`)); tip.hidden = false; const r = tip.getBoundingClientRect(); tip.style.left = `${Math.max(8, Math.min(window.innerWidth - r.width - 8, x + 14))}px`; tip.style.top = `${Math.max(8, y - r.height - 10)}px`; };
 document.addEventListener('pointermove', (e) => { const el = e.target.closest?.('[data-tip]'); if (el) showTip(el, e.clientX,
   e.clientY); else tip.hidden = true; });
+// Plan 044: a focused element's tooltip is also its description, so a screen reader says it; a mark already named by
+// its tooltip needs no second reading, and the description leaves with the focus (review 1).
 document.addEventListener('focusin', (e) => { const el = e.target.closest?.('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); showTip(el,
-  r.left + r.width / 2, r.top); } });
+  r.left + r.width / 2, r.top); if (!el.hasAttribute('aria-label')) el.setAttribute('aria-describedby', 'tip'); } });
+document.addEventListener('focusout', (e) => { const el = e.target.closest?.('[data-tip]'); if (el?.getAttribute('aria-describedby') === 'tip') el.removeAttribute('aria-describedby'); });
+// Plan 044, review 1: the skip link moves the focus to the content. As a hash it would reach the router and open Now.
+document.querySelector('.skip-link')?.addEventListener('click', (e) => { e.preventDefault(); $('#main').focus(); });
 
 $('#search').addEventListener('submit', (e) => {
   e.preventDefault();
-  const q = $('#q').value.trim().toLowerCase();
+  const box = $('#q');
+  const q = box.value.trim();
   if (!q || !S.snap) return;
-  const subj = S.snap.subjects.find((x) => (x.title ?? '').toLowerCase() === q || x.subject.toLowerCase() === q || `${x.project}/${x.subject}`.toLowerCase() === q);
-  const ses = S.snap.sessions.find((x) => (x.name ?? '').toLowerCase() === q || x.id.startsWith(q));
-  const part = S.snap.subjects.find((x) => subjectTitle(x).toLowerCase().includes(q) || x.subject.toLowerCase().includes(q));
-  if (subj) location.hash = href.ticket(subj.project, subj.subject);
-  else if (ses) location.hash = href.session(ses.id);
-  else if (part) location.hash = href.ticket(part.project, part.subject);
-  $('#q').value = '';
+  const to = jumpTarget(S.snap, q);
+  // Plan 044: nothing found says so, and the query stays to be corrected.
+  if (!to) { box.setCustomValidity(`Nothing matches "${q}": try a ticket key, part of a title or a session name.`); box.reportValidity(); return; }
+  location.hash = to;
+  box.value = '';
 });
+$('#q').addEventListener('input', () => $('#q').setCustomValidity(''));
 $('#menu').addEventListener('click', () => $('#rail').classList.toggle('open'));
 
 $('#theme').addEventListener('click', () => {

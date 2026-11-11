@@ -151,6 +151,8 @@ body.calm .tech { display: none !important; }
 .section-title { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 -6px; flex-wrap: wrap; }
 .section-title h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); letter-spacing: -0.01em; }
 .section-title .hint { color: var(--muted); font-size: var(--fs-sm); }
+.look-note { margin: 0 0 var(--sp-3); color: var(--muted); font-size: var(--fs-sm); } /* Now's Needs a look, plan 044 */
+.look-note a { color: var(--accent); }
 .section-title .right { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 
 .tiles { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }

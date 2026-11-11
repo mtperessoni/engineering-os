@@ -12,6 +12,7 @@ import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { empty, href, link, openBtn, reveal } from './parts.js';
 import { remember, replyBody } from './reply.js';
+import { nextText } from './stage.js';
 
 const words = (light) => LIGHT_WORDS[light] ?? ['', '•', light, ''];
 /** The window of ended sessions: today, or the last recentHours under "Recent only" (shared/orchestrate.mjs). */
@@ -171,6 +172,23 @@ function gateLine(item, { compact = false } = {}) {
   </div>`;
 }
 
+/** A ticket's next move in a sentence (plan 044): "PR #5110 is approved: merge it." */
+export const moveSays = (item) => nextText({ next: item.next, pr: { number: item.row?.delivery?.pr ?? null } }) || 'Your move on this ticket.';
+
+/** A ticket whose next move is the owner's and that no session or gate carries (plan 044, shared/inbox.mjs): what to do,
+ *  and one action: open the ticket. */
+function moveLine(item, { compact = false } = {}) {
+  const x = item.row;
+  const to = href.ticket(x.project, x.subject);
+  return html`<div class="oline decision" tabindex="0" data-row="${item.id}">
+    ${stateMark('decision')}
+    <div class="oline-main"><div class="oline-title">${link(to, subjectTitle(x))}${compact ? '' : html` <span class="count">${projName(x.project)}</span>`}</div>
+      <div class="oline-says">${moveSays(item)}</div>
+      ${factList('decision', ['your move on the ticket', item.since != null ? `for ${dur(minsSince(item.since))}` : ''])}</div>
+    <div class="oline-act"><a class="btn primary" href="${to}">Open the ticket</a></div>
+  </div>`;
+}
+
 /** What the Working section says when it is empty. */
 export const noWork = () => (S.recent ? 'No session moved recently.' : 'No session is working right now.');
 
@@ -178,7 +196,7 @@ export const noWork = () => (S.recent ? 'No session moved recently.' : 'No sessi
  *  session sits in one section and the sections are the counts. To review can be marked seen at once. `working: false`:
  *  the page draws that section itself, as cards (plan 033). */
 export function inboxBoard(box, { compact = false, working = true } = {}) {
-  const line = (i) => (i.kind === 'gate' ? gateLine(i, { compact }) : sessionLine(i, { compact, primary: true }));
+  const line = (i) => (i.kind === 'gate' ? gateLine(i, { compact }) : i.kind === 'move' ? moveLine(i, { compact }) : sessionLine(i, { compact, primary: true }));
   const folded = (i) => sessionLine(i, { compact, primary: true, fold: true });
   const keys = box.review.map((i) => i.key).join(' ');
   const section = (id, title, hint, items, none, right = '', draw = line) => html`<section class="ibox" id="${id}">
@@ -201,7 +219,7 @@ function fold(key, items, word, line) {
 /** The header line (plan 023):what there is to answer and to review, by kind, from the inbox (shared/inbox.mjs), then
  *  how many sessions work, sleep or ended. box: inboxOf(); its orchestration's counts give the kinds. */
 export function orchSummary(box, { counts = true } = {}) {
-  const c = { ...box.orch.counts, gate: box.answer.filter((i) => i.kind === 'gate').length };
+  const c = { ...box.orch.counts, gate: box.answer.filter((i) => i.kind === 'gate').length, move: box.answer.filter((i) => i.kind === 'move').length };
   const by = (words) => Object.keys(words).filter((l) => c[l]).map((l) => plural(c[l], ...words[l])).join(', ');
   const part = (n, label, kinds) => html`<span><b>${n}</b> ${label}${kinds ? html` <span class="muted">(${kinds})</span>` : ''}</span>`;
   // Plan 026 slice 2: under the queue's steps, only what is out of them (seen, asleep, closed, ended).

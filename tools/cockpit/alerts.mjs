@@ -13,7 +13,11 @@ function commandOf(cmd) {
   return !c.trim() || /^\s*(?:(?:cd|Set-Location)\s|\$?\w+=)/i.test(c) ? null : c;
 }
 
-export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
+/** A scheduled job's run outcomes that ask for the owner (shared/vocab.mjs CRON_OUTCOME): it could not run, a review
+ *  failed, or a comment was posted outside draft mode (breach; the runner exits 1 on it, tools/cron). */
+const CRON_FAILED = new Set(['error', 'failed', 'breach']);
+
+export function alertsOf({ runs, sessions, crons = [], now, pathExists = fs.existsSync }) {
   const out = [];
   const add = (id, severity, title, o) => out.push({ id, severity, title, ...o });
   // A session on a run: filed under its subject, or named by it wherever it is filed (plan 029: a joined PR's run has its session elsewhere).
@@ -65,6 +69,13 @@ export function alertsOf({ runs, sessions, now, pathExists = fs.existsSync }) {
     const fr = ['denied', 'interrupted', 'compacted'].filter((x) => f.has(x));
     if (fr.length) add('ALR-FRICTION', 'low', `Friction: ${fr.join(', ')}`, { ...where, since: s.last });
     if ((String(s.project).startsWith('_') || !s.subject) && s.edits > 0) add('ALR-UNFILED', 'low', s.subject ? 'Edited files with no project' : 'Edited files with no subject', { ...where, since: s.last });
+  }
+  // Plan 044 D4: a scheduled job whose newest run failed, while that run is within the look-back.
+  for (const c of crons) {
+    const end = ms(c.last?.ended ?? c.last?.started);
+    // A record with no readable date says nothing about now, and must never break the snapshot (review 1).
+    if (!CRON_FAILED.has(c.last?.outcome) || !Number.isFinite(end) || !end || (now - end) / 3600000 > LIMITS.alertLookbackHours) continue;
+    add('ALR-CRON', 'high', `Scheduled job ${c.job} failed${c.last.reason ? `: ${cut(String(c.last.reason), 90)}` : ''}`, { project: c.project, subject: null, job: c.job, since: new Date(end).toISOString() });
   }
   return out.sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity) || ms(a.since) - ms(b.since));
 }

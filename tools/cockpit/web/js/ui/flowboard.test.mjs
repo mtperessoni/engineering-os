@@ -196,3 +196,12 @@ test('owner, 2026-11-11: a project\'s filters come from its tracker file, and a 
   assert.match(await at('#/work', { group: 'state' }), /Filters ·/, 'the board by state has the same filters');
   tfReset();
 });
+
+test('plan 044: a source that is not connected says so in words; the configuration detail is in its tooltip and its steps', T, async () => {
+  const snap = { ...P, sources: P.sources.map((s) => (s.project === 'p4' ? { ...s, error: 'not connected: project.yaml egress does not allow tracker:clickup-api' } : s)) };
+  const page = await at('#/p/p4', { snap });
+  const shown = page.replace(/title="[^"]*"/g, '');
+  assert.match(column(page, 'Pending'), /ClickUp · not connected/);
+  assert.doesNotMatch(shown, /project\.yaml egress/, 'a configuration error is no sentence for the owner');
+  assert.match(page, /title="not connected: project\.yaml egress does not allow tracker:clickup-api"/, 'the detail stays a hover away');
+});

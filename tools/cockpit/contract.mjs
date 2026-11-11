@@ -411,13 +411,14 @@
 
 /**
  * @typedef {object} Alert
- * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-STUCK, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED
+ * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-STUCK, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED, ALR-CRON
  * @property {'critical'|'high'|'medium'|'low'} severity
  * @property {string} title a sentence for the owner
  * @property {string} project
  * @property {string|null} subject
  * @property {string} [run]
  * @property {string} [session]
+ * @property {string} [job] ALR-CRON: the scheduled job whose newest run failed (plan 044)
  * @property {string|null} since
  */
 

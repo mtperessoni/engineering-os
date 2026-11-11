@@ -100,3 +100,9 @@ test('words from an alert are escaped', T, () => {
   const h = String(problemsCard(problemsOf(snap([alert('ALR-NEW', 'high', 's1', { title: '<img src=x onerror=alert(1)>' })]))));
   assert.doesNotMatch(h, /<img/);
 });
+
+test('plan 044: a failed scheduled job is a problem that opens Crons', T, () => {
+  const [p] = problemsOf(snap([{ id: 'ALR-CRON', severity: 'high', project: 'a', job: 'pr-review', title: 'Scheduled job pr-review failed' }]));
+  assert.equal(p.href, '#/crons');
+  assert.match(p.what, /Scheduled jobs/);
+});

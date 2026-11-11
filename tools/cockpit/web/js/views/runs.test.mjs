@@ -186,9 +186,9 @@ test('#/playbook-runs and #/runs say so when there are none, and the rail shows 
   load([waits]);
   S.snap = { ...S.snap, runs: [waits] };
   const nav = String(rail('#/playbook-runs').nav);
-  assert.match(nav, /class="nav-item active" href="#\/runs"/, 'its Runs tab lights Playbooks');
-  assert.match(nav, /href="#\/runs"[^>]*>[^]*?class="badge" title="runs waiting for you">1</);
-  assert.doesNotMatch(nav, /href="#\/pipeline"[^>]*>[^]*?title="runs waiting for you"[^]*?href="#\/runs"/, 'one place for it');
+  assert.match(nav, /class="nav-item active" href="#\/playbook-runs"/, 'its Runs tab lights Playbooks, where it links (plan 044)');
+  assert.match(nav, /href="#\/playbook-runs"[^>]*>[^]*?class="badge" title="runs waiting for you">1</);
+  assert.doesNotMatch(nav, /href="#\/pipeline"[^>]*>[^]*?title="runs waiting for you"[^]*?href="#\/playbook-runs"/, 'one place for it');
   S.snap = { ...S.snap, runs: [] };
   assert.match(String(await route('#/playbook-runs')), /No playbook has run/);
   assert.match(String(await route('#/runs')), /No playbook has run/);

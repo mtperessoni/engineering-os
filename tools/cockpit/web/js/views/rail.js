@@ -40,14 +40,14 @@ export function rail(route) {
       ${item('#/live', '◍', 'Live', liveBadge())}
       ${item('#/work', '▦', 'Work')}
       ${item('#/pipeline', '⇶', 'Pipeline', yours ? html`<span class="badge" title="tickets waiting for you">${yours}</span>` : '')}
-      ${item('#/runs', '▣', 'Playbooks', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '', '#/playbook-runs')}
+      ${item('#/playbook-runs', '▣', 'Playbooks', waitingRuns ? html`<span class="badge" title="runs waiting for you">${waitingRuns}</span>` : '', '#/runs')}
       ${item('#/alerts', '⚑', 'Alerts', top ? html`<span class="badge critical">${top}</span>` : '')}
       ${item('#/insights', '◔', 'Insights')}
       ${item('#/crons', '⟳', 'Crons')}
     </nav>
     <nav class="nav-group" aria-label="Projects"><h4>Projects</h4>${projects.map((p) => (p.subjects || p.live ? projItem(p) : html`<div class="tech">${projItem(p)}</div>`))}</nav>
     <div class="rail-foot">Updated ${clock(s.generated)}${s.skipped.length ? tech(html` · <span title="${
-      s.skipped.map((x) => `${x.file}: ${x.error}`).join('\n')}">${s.skipped.length} file(s) skipped</span>`) : ''}<br>Writes to no store · on this machine only</div>`;
+      s.skipped.map((x) => `${x.file}: ${x.error}`).join('\n')}">${s.skipped.length} file(s) skipped</span>`) : ''}<br>Reads your work; changes only what you start or mark here · on this machine only</div>`;
   const opts = [...s.subjects.map((x) => x.title ?? x.subject), ...s.sessions.filter((x) => x.name).map((x) => x.name)];
   const options = [...new Set(opts)].slice(0, 800).map((o) => html`<option value="${o}">`);
   return { nav, options };
