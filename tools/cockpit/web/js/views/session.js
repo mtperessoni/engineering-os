@@ -3,7 +3,7 @@ import { cut, dur, pct, plural, tok } from '../../../shared/format.mjs';
 import { detail, lastMessage } from '../api.js';
 import { ring, spark, splitBar } from '../charts/bars.js';
 import { clock } from '../clock.js';
-import { projName, sesName, sessionRun, sessionSays, sessionState, storyOf, subjectTitle, termName } from '../derive.js';
+import { projName, sesLabel, sessionRun, sessionSays, sessionState, storyOf, subjectTitle, termName } from '../derive.js';
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { driveJob } from '../ui/drive.js';
@@ -35,7 +35,7 @@ export async function viewSession(id) {
   return html`
     <div><div class="crumbs">${link(href.project(x.project), projName(x.project))} / ${x.subject ? link(href.ticket(x.project, x.subject),
       subjectTitle(row ?? x)) : 'unfiled'} / session</div>
-    <div class="hero"><div class="flex-1"><span class="kind">Session</span><h1>${sesName(x)}</h1><div class="status-text">${pill(st)}<span>${sessionSays(x)}</span></div>
+    <div class="hero"><div class="flex-1"><span class="kind">Session</span><h1>${sesLabel(x)}</h1><div class="status-text">${pill(st)}<span>${sessionSays(x)}</span></div>
       <div class="meta">${termName(x)} · ${clock(x.started)} → ${x.live ? 'still open' : (clock(x.ended ?? x.last))} · ${dur(x.active_min)} active · ${
         plural(x.owner_turns, 'message')} from you${tech(html` · <span class="mono">${x.id}</span>`)}</div>
       ${(() => { const on = sessionRun(x); return on ? html`<div class="meta">Works on ${link(href.run(on.run.id), on.text)}${on.link === 'probable'

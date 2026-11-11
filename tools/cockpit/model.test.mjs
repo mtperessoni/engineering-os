@@ -202,6 +202,16 @@ test('context: a session is titled by the harness (its latest ai-title), never b
   assert.equal(s.sessions.find((x) => x.id.startsWith('aaaaaaaa')).title, null, 'no transcript: no title');
 });
 
+test('context: a session named by /rename or the session-title hook (custom-title) keeps that name over any ai-title', T, () => {
+  const { opts, gId } = fixture();
+  const file = path.join(opts.projectsDir, transcriptSlug('C:\\work\\fe'), `${gId}.jsonl`);
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  lines.splice(1, 0, JSON.stringify({ type: 'custom-title', customTitle: 'ABC-1: Fix the draft row', sessionId: gId }));
+  fs.writeFileSync(file, lines.join('\n'));
+  const s = buildSnapshot(opts);
+  assert.equal(s.sessions.find((x) => x.id === gId).title, 'ABC-1: Fix the draft row', 'a later ai-title never wins over the name');
+});
+
 test('context: an idle session says what it asks: the open question, and its last message, redacted and cut', T, () => {
   const { opts, gId, liveId } = fixture();
   const s = buildSnapshot(opts);

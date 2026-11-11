@@ -98,7 +98,8 @@ function isOwnerTurn(r) {
 }
 
 /** What a transcript says, without its prompts: the token split, each message id counted once (the run log's rule);
- *  the harness's own session title (its latest `ai-title` record, the /resume title); the run folders its tool calls
+ *  the session's /resume title (its latest `custom-title`, from /rename or the session-title hook, else its latest
+ *  `ai-title`); the run folders its tool calls
  *  touched (`<subject>/<run folder>`, from any `tickets/<subject>/runs/<folder>` path in a tool input); the new-work and
  *  re-read tokens per local day and model (`usage_by_day`, from each message's own time and model); and, when
  *  `now` is given, new-work tokens (input + output + cache write) per 5-minute bucket over the last hour, the tool whose
@@ -118,7 +119,7 @@ export function usageOf(lines, now) {
   const tracker = {}; // issue key -> {title, parent_key, parent_title}, from the tracker calls' results
   const trackerCalls = new Map();
   const asks = new Set(); // AskUserQuestion calls: their result is the owner's answer (review 1 of plan 018)
-  let title = null, lastText = null, ownerLast = null;
+  let title = null, named = false, lastText = null, ownerLast = null;
   const owner = (ts) => { if (!(ms(ts) < ms(ownerLast))) ownerLast = ts; };
   let handbackAt = null, peerText = null, peerTextAt = null, peer = null, inPeerTurn = false, interrupted = null;
   const jobs = new Map(); // the tool call of each background job still running
@@ -126,14 +127,16 @@ export function usageOf(lines, now) {
   for (const l of lines) {
     const human = l.includes('"human"');
     const notice = l.includes('<task-notification>');
-    if (!human && !notice && !l.includes('"usage"') && !l.includes('tool_') && !l.includes('"ai-title"') && !l.includes('"peer"') && !l.includes('[Request interrupted')) continue;
+    if (!human && !notice && !l.includes('"usage"') && !l.includes('tool_') && !l.includes('-title"') && !l.includes('"peer"') && !l.includes('[Request interrupted')) continue;
     let r;
     try { r = JSON.parse(l); } catch { continue; }
     if (r.type === 'api-request-blob') continue; // a copy of a request's older messages, with no time: nothing happened
     if (human && isOwnerTurn(r)) { owner(r.timestamp); inPeerTurn = false; peer = null; peerText = null; interrupted = null; }
     if (r.type === 'user' && r.origin?.kind === 'peer') { inPeerTurn = true; peer = { from: str(r.origin.name), ts: r.timestamp }; peerText = null; }
     if (r.type !== 'assistant' && notice) { if (r.type === 'user') inPeerTurn = false; for (const x of l.matchAll(/<tool-use-id>([^<]+)<\/tool-use-id>/g)) jobs.delete(x[1]); }
-    if (r.type === 'ai-title' && typeof r.aiTitle === 'string' && r.aiTitle.trim()) { title = redactText(r.aiTitle.trim()).slice(0, 140); continue; }
+    // A name given by /rename or the session-title hook (custom-title) is the session's name, as /resume shows it.
+    if (r.type === 'custom-title' && typeof r.customTitle === 'string' && r.customTitle.trim()) { title = redactText(r.customTitle.trim()).slice(0, 140); named = true; continue; }
+    if (r.type === 'ai-title' && typeof r.aiTitle === 'string' && r.aiTitle.trim()) { if (!named) title = redactText(r.aiTitle.trim()).slice(0, 140); continue; }
     const m = r.message;
     if (!m) continue;
     if (r.type === 'assistant') interrupted = null;
