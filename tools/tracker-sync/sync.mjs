@@ -31,6 +31,7 @@ const HEADER = [
   'Tasks assigned to the account of this project\'s tracker token; written by Core tools/tracker-sync/sync.mjs (plan 027). Generated: do not edit.',
   'category: todo | doing | done, from the tracker\'s status category. synced: when this list was read. error, failed_at: why and when the latest read failed; the list is then the last good one.',
   'facets: what these tasks can be filtered by, read from this tracker (each task\'s facets holds its values). filters: the tracker\'s saved filters or views, as the ids of these tasks in each. filter_error: a field list, filter or view that could not be read.',
+  'cited: tickets of this tracker that the sessions worked on and this list lacks, read one by one (plan 043). assignee: me | other | none, or null when it could not be read; owner: the other assignee\'s display name, never an e-mail; read: the last try.',
 ];
 
 const cut = (v, max) => {
@@ -404,12 +405,94 @@ async function readClickupProject(t, env, fetchFn) {
   return { tasks: r.tasks, facets: declareFacets(r.tasks, r.fields, t.facets), filters: r.filters, error: r.error };
 }
 
+// --- the tickets the sessions cite (plan 043) -------------------------------------------------------------------------
+const CITED_READS = 40; // per project and sync: a settled ticket already held is not read again, the rest come next time
+const JIRA_KEY = /^([A-Za-z][A-Za-z0-9_]*)-(\d+)$/;
+const CLICKUP_OWN = /^CU-([0-9a-z]+)$/i;
+const ownIdOf = (url) => { const m = /^https:\/\/app\.clickup\.com\/t\/([0-9a-z]+)$/i.exec(String(url ?? '')); return m ? `CU-${m[1]}` : null; };
+
+/** The ticket folders, from every project, of this tracker's keys that its list (`own`) lacks: a Jira key of one of the
+ *  prefixes; for ClickUp a custom id of one of the prefixes, or a task's own id (CU-<id>) from this project's folders
+ *  only (`home`): an own id names no company, so another project's could be another company's task. Each once. */
+export function citedIds(subjects, { kind, prefixes = [], own = new Set(), home = null }) {
+  const pre = new Set(prefixes.map((x) => String(x).toLowerCase()));
+  const out = new Map();
+  for (const s of subjects) {
+    const m = JIRA_KEY.exec(s);
+    const cu = kind === 'clickup' && CLICKUP_OWN.test(s) && (!home || home.has(s));
+    const id = cu ? `CU-${CLICKUP_OWN.exec(s)[1]}` : m && pre.has(m[1].toLowerCase()) ? s.toUpperCase() : null;
+    if (id && !own.has(id.toUpperCase()) && !out.has(id.toUpperCase())) out.set(id.toUpperCase(), id);
+  }
+  return [...out.values()];
+}
+
+/** A cited ticket as the file keeps it: whose it is (me, other or none) and the other person's display name only. */
+const citedRecord = ({ id, title, status, category, url }, assignee, owner) => ({ id, title, status, category, assignee, owner: assignee === 'other' ? cut(owner, WORD_MAX) : null, url });
+
+/** Reads each Jira key on its own (a missing key fails a JQL list whole): null for one that cannot be read. */
+async function readJiraCited(t, env, fetchFn, ids) {
+  const jira = jiraClient({ base: t.base ?? t.site, user: env[t.user_env], token: env[t.token_env], fetchFn, pages: PAGES });
+  const me = (await jira.get('/rest/api/3/myself'))?.accountId;
+  if (!me) throw new Error('Jira answered without the token\'s account');
+  const out = new Map();
+  for (const id of ids) {
+    try {
+      const x = await jira.get(`/rest/api/3/issue/${encodeURIComponent(id)}?fields=summary,status,assignee`);
+      const a = x?.fields?.assignee;
+      out.set(id, citedRecord({ ...taskRecord(x, { site: t.site }), id }, !a ? 'none' : a.accountId === me ? 'me' : 'other', a?.displayName));
+    } catch { out.set(id, null); }
+  }
+  return out;
+}
+
+async function readClickupCited(t, env, fetchFn, ids) {
+  const get = async (url) => {
+    const res = await fetchFn(url, { headers: { Authorization: env[t.token_env], Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`ClickUp answered ${res.status}`);
+    return res.json();
+  };
+  const me = (await get(`${CLICKUP_API}/user`))?.user?.id;
+  if (me === undefined || me === null) throw new Error('ClickUp answered without the token\'s user');
+  const out = new Map();
+  for (const id of ids) {
+    const own = CLICKUP_OWN.exec(id);
+    const url = own ? `${CLICKUP_API}/task/${own[1]}` : `${CLICKUP_API}/task/${encodeURIComponent(id)}?custom_task_ids=true&team_id=${encodeURIComponent(t.team)}`;
+    try {
+      const x = await get(url);
+      // A task of another workspace is another company's: never kept under this one.
+      if (x?.team_id !== undefined && x?.team_id !== null && String(x.team_id) !== String(t.team)) { out.set(id, null); continue; }
+      const people = Array.isArray(x?.assignees) ? x.assignees : [];
+      const assignee = !people.length ? 'none' : people.some((p) => String(p?.id) === String(me)) ? 'me' : 'other';
+      out.set(id, citedRecord({ ...clickupRecord(x), id }, assignee, people[0]?.username));
+    } catch { out.set(id, null); }
+  }
+  return out;
+}
+
 /** Each adapter's read gives { tasks, facets: [{key, label}], filters: [{name, ids}], error }: the same shape for every
- *  tracker, so the cockpit draws a project's filters from its file and knows no tracker. */
+ *  tracker, so the cockpit draws a project's filters from its file and knows no tracker. `cite` reads cited tickets by id. */
 const ADAPTERS = {
-  jira: { notConnected: jiraNotConnected, read: readJiraProject },
-  clickup: { notConnected: clickupNotConnected, read: readClickupProject },
+  jira: { notConnected: jiraNotConnected, read: readJiraProject, cite: readJiraCited },
+  clickup: { notConnected: clickupNotConnected, read: readClickupProject, cite: readClickupCited },
 };
+
+/** The cited tickets to keep. A settled one held from the last file stays as it was; the others are read within the
+ *  budget, never read first, then the longest unread (`read`: the last try), so one that cannot be read never holds
+ *  the budget. One that cannot be read keeps what the file had, or stays as an id with no assignee, so its turn moves
+ *  on. When the identity cannot be proved, the held list stays as it was. Never fails the list. */
+async function citedOf(adapter, t, env, fetchFn, ids, held, now) {
+  const heldOf = (id) => held.get(id.toUpperCase());
+  const open = ids.filter((id) => !(heldOf(id)?.category === 'done' && heldOf(id)?.assignee));
+  const ask = [...open].sort((x, y) => String(heldOf(x)?.read ?? '').localeCompare(String(heldOf(y)?.read ?? ''))).slice(0, CITED_READS);
+  let read = null;
+  try { if (ask.length) read = await adapter.cite(t, env, fetchFn, ask); } catch { /* the identity could not be proved: keep what was held */ }
+  const at = now.toISOString();
+  return ids.map((id) => {
+    if (!read?.has(id)) return heldOf(id) ?? null;
+    const r = read.get(id);
+    return r ? { ...r, read: at } : { ...(heldOf(id) ?? { id, title: null, status: null, category: null, assignee: null, owner: null, url: null }), read: at };
+  }).filter(Boolean);
+}
 
 // --- the sync ---------------------------------------------------------------------------------------------------------
 
@@ -424,8 +507,8 @@ function reasonOf(e, secrets) {
 function lastOf(file) {
   try {
     const y = parseFlowYaml(fs.readFileSync(file, 'utf8'));
-    return { tasks: Array.isArray(y?.tasks) ? y.tasks : [], synced: y?.synced ?? null, facets: Array.isArray(y?.facets) ? y.facets : [], filters: Array.isArray(y?.filters) ? y.filters : [] };
-  } catch { return { tasks: [], synced: null, facets: [], filters: [] }; }
+    return { tasks: Array.isArray(y?.tasks) ? y.tasks : [], synced: y?.synced ?? null, facets: Array.isArray(y?.facets) ? y.facets : [], filters: Array.isArray(y?.filters) ? y.filters : [], cited: Array.isArray(y?.cited) ? y.cited : [] };
+  } catch { return { tasks: [], synced: null, facets: [], filters: [], cited: [] }; }
 }
 
 // --- one company's key, one company's projects (owner, 2026-11-11; R-ACCT-01) ------------------------------------------
@@ -482,6 +565,9 @@ export async function syncVault({ vault, fetchFn = fetch, env = process.env, now
     id: p.id, name: yaml.name ?? p.id, context: contextOfProject(p, accounts),
     keys: [yaml.bindings.tracker.user_env, yaml.bindings.tracker.token_env].filter(Boolean).map(String),
   })), accounts);
+  // Every project's ticket folders: a session filed under another project still cites this tracker's key (plan 043).
+  const subjectsOf = (p) => { try { return fs.readdirSync(path.join(vault, 'projects', p.dir, 'tickets'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return []; } };
+  const subjects = all.flatMap(({ p }) => subjectsOf(p));
   for (const { p, yaml } of all) {
     if (project && project !== p.id && project !== p.dir) continue;
     const t = yaml?.bindings?.tracker;
@@ -493,20 +579,25 @@ export async function syncVault({ vault, fetchFn = fetch, env = process.env, now
     const fail = (reason) => {
       failed.push({ project: p.id, reason });
       const last = lastOf(file);
-      save({ synced: last.synced, failed_at: now.toISOString(), error: reason, facets: last.facets, filters: last.filters, filter_error: null, tasks: last.tasks });
+      save({ synced: last.synced, failed_at: now.toISOString(), error: reason, facets: last.facets, filters: last.filters, filter_error: null, tasks: last.tasks, cited: last.cited });
     };
     // A shared key's last list may be another company's tasks: it is dropped, never kept as "the last good one".
     const clash = clashes.get(p.id);
     if (clash) {
       failed.push({ project: p.id, reason: `not connected: ${clash}` });
-      save({ synced: null, failed_at: now.toISOString(), error: `not connected: ${clash}`, facets: [], filters: [], filter_error: null, tasks: [] });
+      save({ synced: null, failed_at: now.toISOString(), error: `not connected: ${clash}`, facets: [], filters: [], filter_error: null, tasks: [], cited: [] });
       continue;
     }
     const blocked = adapter.notConnected(t, yaml.egress, env);
     if (blocked) { fail(`not connected: ${blocked}`); continue; }
     try {
       const r = await adapter.read(t, env, fetchFn);
-      save({ synced: now.toISOString(), failed_at: null, error: null, facets: r.facets, filters: r.filters, filter_error: r.error ? reasonOf({ message: r.error }, [env[t.token_env], env[t.user_env]]) : null, tasks: r.tasks });
+      // A ClickUp task on the list goes by its custom id: its own id, in its link, is the same task.
+      const own = new Set(r.tasks.flatMap((x) => [String(x.id), ownIdOf(x.url)].filter(Boolean).map((k) => k.toUpperCase())));
+      const ids = citedIds(subjects, { kind: t.kind, prefixes: [...p.prefixes, ...(t.key ? [t.key] : [])], own, home: new Set(subjectsOf(p)) });
+      const held = new Map(lastOf(file).cited.map((c) => [String(c.id).toUpperCase(), c]));
+      const cited = await citedOf(adapter, t, env, fetchFn, ids, held, now);
+      save({ synced: now.toISOString(), failed_at: null, error: null, facets: r.facets, filters: r.filters, filter_error: r.error ? reasonOf({ message: r.error }, [env[t.token_env], env[t.user_env]]) : null, tasks: r.tasks, cited });
       written.push({ project: p.id, tasks: r.tasks.length });
     } catch (e) { fail(reasonOf(e, [env[t.token_env], env[t.user_env]])); }
   }
