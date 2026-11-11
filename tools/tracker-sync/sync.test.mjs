@@ -73,7 +73,35 @@ test('taskRecord keeps only the named facts: no description, comment or person',
   assert.deepEqual(r, {
     id: 'SHOP-12', title: 'Fix SHOP-12', status: 'Dev In-Progress', category: 'doing', priority: 'Medium', type: 'Bug',
     due: null, version: '3.32.0', parent: 'SHOP-1', updated: '2026-11-06T14:58:06.460Z', url: `${SITE}/browse/SHOP-12`,
+    subtask: false, parent_title: 'The parent epic text', parent_status: null, parent_category: null, subtasks: [],
   });
+});
+
+test('plan 048 D5: a story keeps its subtasks\' keys only, so the board can count the ones not on the owner\'s list', T, async () => {
+  const subs = [{ key: 'SHOP-6', fields: { summary: 'SUBTASK-TEXT-MUST-NOT-LEAK', status: { name: 'Done' } } }, { key: 'SHOP-8' }, { nokey: true }];
+  const r = taskRecord(issue('SHOP-5', { subtasks: subs }), { site: SITE });
+  assert.deepEqual(r.subtasks, ['SHOP-6', 'SHOP-8']);
+  assert.ok(!JSON.stringify(r).includes('SUBTASK-TEXT-MUST-NOT-LEAK'));
+  const f = fakeJira();
+  await readJira({ base: SITE, site: SITE, ...CRED, fetchFn: f.fetchFn });
+  assert.match(decodeURIComponent(f.searches()[0].url), /subtasks/, 'the search asks for the field');
+});
+
+test('plan 048 D3: a subtask keeps that it is one, and its parent\'s title, status and category; nothing else of the parent', T, () => {
+  const parent = { key: 'SHOP-5', fields: { summary: 'The story', status: { name: 'Waiting PR Review', statusCategory: { key: 'indeterminate' } }, issuetype: { name: 'Story', subtask: false }, description: 'PARENT-MUST-NOT-LEAK' } };
+  const r = taskRecord(issue('SHOP-6', { issuetype: { name: 'FE Task', subtask: true }, parent }), { site: SITE });
+  assert.equal(r.subtask, true);
+  assert.equal(r.parent, 'SHOP-5');
+  assert.equal(r.parent_title, 'The story');
+  assert.equal(r.parent_status, 'Waiting PR Review');
+  assert.equal(r.parent_category, 'doing');
+  assert.ok(!JSON.stringify(r).includes('PARENT-MUST-NOT-LEAK'));
+  const story = taskRecord(issue('SHOP-5', { issuetype: { name: 'Story', subtask: false } }), { site: SITE });
+  assert.equal(story.subtask, false);
+  const none = taskRecord(issue('SHOP-7', { parent: undefined }), { site: SITE });
+  assert.deepEqual([none.parent, none.parent_title, none.parent_status, none.parent_category], [null, null, null, null]);
+  const secret = taskRecord(issue('SHOP-6', { parent: { key: 'SHOP-5', fields: { summary: 'leak password=hunter2 here' } } }), { site: SITE });
+  assert.ok(!secret.parent_title.includes('hunter2'));
 });
 
 test('taskRecord: the status category, never the status name, says todo, doing or done', T, () => {
@@ -160,7 +188,10 @@ test('syncVault writes the project\'s list, which reads back, holds no private f
   const r = await syncVault({ vault: v, env: ENV, fetchFn: fakeJira().fetchFn, now: NOW });
   assert.deepEqual(r, { written: [{ project: 'shop', tasks: 1 }], failed: [], skipped: [] });
   const text = fs.readFileSync(fileOf(v), 'utf8');
-  for (const never of ['MUST-NOT-LEAK', 'person@acme.test', 'secret release note', 'The parent epic text', ENV.J_TOKEN, ENV.J_USER]) assert.ok(!text.includes(never), never);
+  for (const never of ['MUST-NOT-LEAK', 'person@acme.test', 'secret release note', ENV.J_TOKEN, ENV.J_USER]) assert.ok(!text.includes(never), never);
+  // Plan 048 D3: the parent's summary is kept as its title, like a task's own, and only there.
+  assert.equal(text.split('The parent epic text').length - 1, 1);
+  assert.ok(text.includes('parent_title: "The parent epic text"'));
   const y = parseFlowYaml(text);
   assert.equal(y.project, 'shop');
   assert.equal(y.source, 'jira');

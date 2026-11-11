@@ -31,7 +31,7 @@ const files = {
   'repo-p2/changes/014-done/plan.md': '# 014 Finished\n\nStatus: done on 2026-11-01\n',
   'repo-p2/changes/015-silent/plan.md': '# 015 No status line\n',
   'projects/p3/project.yaml': 'id: p3\nname: "shop-web + shop-api"\nrepos:\n  fe: { remote: "https://example.invalid/acme/shop-web.git" }\n  bff: { remote: "https://example.invalid/acme/shop-api.git" }\nbindings:\n  tracker: { kind: jira, key: SHOP }\n',
-  'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\nfacets:\n  - {key: fixVersions, label: "Fix versions"}\nfilters:\n  - {name: "Only SHOP-2", ids: [SHOP-2]}\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1", facets: {fixVersions: ["3.32.0"]}}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-3, title: "Waits for its review", status: "Waiting PR Review", category: doing, url: "https://acme.atlassian.net/browse/SHOP-3", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-4, title: "Reviewed and closed", status: "Code Review Done", category: done, url: "https://acme.atlassian.net/browse/SHOP-4", facets: {fixVersions: ["3.33.0"]}}\ncited:\n  - {id: SHOP-9, title: "Closed there", status: "Done", category: done, assignee: me, read: "${iso(10)}"}\n`,
+  'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\nfacets:\n  - {key: fixVersions, label: "Fix versions"}\nfilters:\n  - {name: "Only SHOP-2", ids: [SHOP-2]}\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1", facets: {fixVersions: ["3.32.0"]}}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-3, title: "Waits for its review", status: "Waiting PR Review", category: doing, url: "https://acme.atlassian.net/browse/SHOP-3", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-4, title: "Reviewed and closed", status: "Code Review Done", category: done, url: "https://acme.atlassian.net/browse/SHOP-4", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-20, title: "The story", status: "In Progress", category: doing, type: Story, url: "https://acme.atlassian.net/browse/SHOP-20", subtask: false, subtasks: [SHOP-21, SHOP-22]}\n  - {id: SHOP-21, title: "Its front end part", status: "Dev In-Progress", category: doing, type: "FE Task", url: "https://acme.atlassian.net/browse/SHOP-21", subtask: true, parent: SHOP-20, parent_title: "The story"}\n  - {id: SHOP-40, title: "A story of others' subtasks", status: "To Do", category: todo, type: Story, subtask: false, subtasks: [SHOP-41, SHOP-42]}\n  - {id: SHOP-31, title: "My part of theirs", status: "To Do", category: todo, type: "FE Task", url: "https://acme.atlassian.net/browse/SHOP-31", subtask: true, parent: SHOP-30, parent_title: "Their story", parent_status: "In Progress", parent_category: doing}\ncited:\n  - {id: SHOP-9, title: "Closed there", status: "Done", category: done, assignee: me, read: "${iso(10)}"}\n`,
   'projects/p3/tickets/SHOP-2/remote.yaml': remote(70),
   'projects/p3/tickets/SHOP-2/logs/notes.yaml': `- {ts: "${iso(40)}", result: partial, title: "Started"}\n`,
   // Plan 047: a PR whose branch names no ticket, worked on: Jira does not list it, so Tickets counts it on one line.
@@ -43,6 +43,9 @@ const files = {
   'projects/p3/tickets/SHOP-11/remote.yaml': remote(72, { branch: 'feat/SHOP-11-help' }), // an open PR: active work
   // Plan 047 D2: a ticket Jira no longer lists (its sync cited it), done there, with work of ours: Done, by Jira's word.
   'projects/p3/tickets/SHOP-9/logs/notes.yaml': `- {ts: "${iso(35)}", result: partial, title: "Half way", left: "more"}\n`,
+  // Plan 048: a session that ran on a subtask, filed under it.
+  'projects/p3/tickets/SHOP-21/logs/notes.yaml': `- {ts: "${iso(36)}", result: partial, title: "Front end half", left: "more"}\n`,
+  'projects/p3/tickets/SHOP-21/logs/2026-11-07-21000001.yaml': toYaml({ v: 2, session: '21000001-sub', project: 'p3', subject: 'SHOP-21', subject_from: 'ticket', started: iso(600), ended: iso(450), tokens: 1, tokens_agents: 0, branches: ['feat/SHOP-21'], refs: { keys: [{ key: 'SHOP-21', weight: 9, confirmed: true }], prs: [], plans: [] } }, { header: ['fixture'] }),
   'projects/p4/project.yaml': 'id: p4\nname: "unread-repo"\nrepos: {}\nbindings:\n  tracker: { kind: clickup }\n',
 };
 for (const [rel, text] of Object.entries(files)) {
@@ -145,19 +148,19 @@ test('a tracker as a source: its task links out, keeps its status and its column
   assert.match(pending, /High/);
   // Plan 048 D7: an open PR puts the ticket in Code review whatever Jira's category; the mismatch stays the card's sentence.
   const review = column(page, 'Code review');
-  assert.match(review, /SHOP-2/);
-  assert.doesNotMatch(pending, /SHOP-2/);
-  assert.doesNotMatch(column(page, 'In progress'), /SHOP-2/);
+  assert.match(review, /SHOP-2\b/);
+  assert.doesNotMatch(pending, /SHOP-2\b/);
+  assert.doesNotMatch(column(page, 'In progress'), /SHOP-2\b/);
   assert.match(review, /Jira says .*Tarefas pendentes.*PR #70 is open/);
   assert.match(review, /asks you|working|problem|to review|no conclusion|work left/, 'the state chip stays on the card');
 });
 
 test('plan 048 D7: a ticket whose tracker status names a review sits in Code review with no PR known; done stays Done', T, async () => {
   const page = await at('#/p/p3');
-  assert.match(column(page, 'Code review'), /SHOP-3/);
-  assert.doesNotMatch(column(page, 'In progress'), /SHOP-3/);
-  assert.match(column(page, 'Done'), /SHOP-4/, 'a done category wins over a status that names a review');
-  assert.doesNotMatch(column(page, 'Code review'), /SHOP-4/);
+  assert.match(column(page, 'Code review'), /SHOP-3\b/);
+  assert.doesNotMatch(column(page, 'In progress'), /SHOP-3\b/);
+  assert.match(column(page, 'Done'), /SHOP-4\b/, 'a done category wins over a status that names a review');
+  assert.doesNotMatch(column(page, 'Code review'), /SHOP-4\b/);
 });
 
 test('each project says where its tasks come from, and an unread source is never an empty list that looks true', T, async () => {
@@ -181,7 +184,7 @@ test('a task shows its repositories, "no repository yet" when no work touched it
   assert.match(column(page, 'To do'), /no repository yet/);
   assert.match(page, /id="f-repo"/);
   const one = await at('#/p/p3', { repo: 'shop-web' });
-  assert.match(one, /SHOP-2/);
+  assert.match(one, /SHOP-2\b/);
   assert.doesNotMatch(column(one, 'To do'), /Not started/);
   const other = await at('#/p/p3', { repo: 'shop-api' });
   assert.doesNotMatch(other, /Has a PR/);
@@ -192,7 +195,7 @@ test('a task nobody started opens a page of its own, saying so', T, async () => 
   const page = await at('#/t/p3/SHOP-1');
   assert.match(page, /Not started/);
   assert.match(page, /Nobody has worked on it yet/);
-  assert.match(page, /https:\/\/acme\.atlassian\.net\/browse\/SHOP-1/);
+  assert.match(page, /https:\/\/acme\.atlassian\.net\/browse\/SHOP-1\b/);
   assert.match(await at('#/t/p2/plan-013'), /changes\/013-proposed\/plan\.md/);
   assert.match(await at('#/t/p3/NOPE-1'), /No subject NOPE-1/);
 });
@@ -208,14 +211,14 @@ test('owner, 2026-11-11: a project\'s filters come from its tracker file, and a 
   assert.match(before, /Jira · <b>shop-web \+ shop-api<\/b>/, 'plan 047 D5: its fields, inside the one Filters panel');
   assert.match(before, /Fix versions/);
   assert.match(before, /Saved in Jira/);
-  assert.match(column(before, 'To do'), /SHOP-1/);
+  assert.match(column(before, 'To do'), /SHOP-1\b/);
   const plans = (p) => (p.match(/plan-01\d/g) ?? []).length;
   tfPick('p3', 'fixVersions', '3.33.0');
   const after = await at('#/work');
   assert.match(after, /data-filters="1"[^>]*>⚲ Filters \(2\)/, 'plan 047 D5: the button counts the pick, and Recent only off, while the panel is closed');
   assert.match(after, /data-filters-clear="1"/);
-  assert.doesNotMatch(column(after, 'To do'), /SHOP-1/, 'the other version is gone');
-  assert.match(column(after, 'Code review'), /SHOP-2/, 'the picked version stays, wherever its card is');
+  assert.doesNotMatch(column(after, 'To do'), /SHOP-1\b/, 'the other version is gone');
+  assert.match(column(after, 'Code review'), /SHOP-2\b/, 'the picked version stays, wherever its card is');
   assert.ok(plans(before) > 0, 'the plans project has cards on the board');
   assert.equal(plans(after), plans(before), 'another project\'s cards all stay');
   assert.match(await at('#/work', { view: 'sessions', filtersOpen: true }), /Jira · <b>/, 'Sessions has the same filters');
@@ -288,4 +291,35 @@ test('plan 047: active work a tracker does not list for you says so in those wor
   const row = P.subjects.find((r) => r.subject === 'SHOP-11');
   assert.match(String(taskCard(row, { flow: { outside: true, source: 'jira' } })), /Not on your list in Jira\./);
   assert.match(String(taskCard(row, { flow: { outside: true, source: 'plans' } })), /Not listed in Plans in the repository\./);
+});
+
+const cardOf = (page, key) => page.split('<article').find((c) => c.includes(`class="wkey">${key}<`));
+
+test('plan 048 D1, D5: a story is one card listing its subtasks; a subtask has no card; a story the list lacks has one', T, async () => {
+  const page = await at('#/p/p3');
+  assert.equal(cardOf(page, 'SHOP-21'), undefined, 'the subtask folds into its story');
+  const story = cardOf(page, 'SHOP-20');
+  assert.ok(story, 'the story has its card');
+  assert.match(story, /class="wcard-subs"/);
+  assert.match(story, /SHOP-21[^]*Dev In-Progress/);
+  assert.match(story, /1 more not on your list/, 'SHOP-22 is not the owner\'s open task');
+  const made = cardOf(page, 'SHOP-30');
+  assert.ok(made, 'the story assigned to someone else is made from its subtask');
+  assert.match(made, /Their story/);
+  assert.match(made, /SHOP-31/);
+  assert.match(column(page, 'In progress'), /class="wkey">SHOP-30</, 'its own status, as its subtask read it');
+  assert.doesNotMatch(cardOf(page, 'SHOP-40'), /wcard-subs/, 'review: a story none of whose subtasks are yours lists none');
+});
+
+test('plan 048 D6: the story\'s page lists its subtasks, each with its status and the sessions that ran on it', T, async () => {
+  const page = await at('#/t/p3/SHOP-20');
+  assert.match(page, /class="tk-subs"/);
+  const subs = page.split('class="tk-subs"')[1];
+  assert.match(subs, /SHOP-21/);
+  assert.match(subs, /Dev In-Progress/);
+  assert.match(subs, /#\/s\/21000001-sub/, 'the session that ran on the subtask, linked');
+  assert.match(subs, /1 more not on your list/);
+  const theirs = await at('#/t/p3/SHOP-30');
+  assert.match(theirs, /class="tk-subs"/);
+  assert.match(theirs, /SHOP-31/);
 });

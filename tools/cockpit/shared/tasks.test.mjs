@@ -163,3 +163,39 @@ test('review 1: only a whole status that says nobody started counts; a stage tha
   for (const status of [' backlog ', 'TRIAGE', 'Selected for Development', 'Ready for Dev'])
     assert.equal(col({ category: 'doing', status }), status.includes('Dev') ? 'doing' : 'pending', status);
 });
+
+// Plan 048 D1, D4, D5: a subtask folds into its story; a story the list lacks is made from its subtasks' parent facts.
+test('plan 048: a listed subtask folds into its story, which lists it and counts the subtasks not on the owner\'s list', T, () => {
+  const sub = (id, parent, o = {}) => task(id, { subtask: true, parent, url: `https://acme.atlassian.net/browse/${id}`, facets: { fixVersions: ['3.33.0'] }, ...o });
+  const tasks = [
+    task('SHOP-50', { status: 'Waiting PR Review', category: 'doing', subtask_keys: ['SHOP-51', 'SHOP-52', 'SHOP-53'] }),
+    sub('SHOP-51', 'SHOP-50', { status: 'In Progress', category: 'doing' }),
+    sub('SHOP-52', 'SHOP-50'),
+    sub('SHOP-61', 'SHOP-60', { parent_title: 'Someone else\'s story', parent_status: 'In Progress', parent_category: 'doing' }),
+    task('SHOP-70', { parent: 'SHOP-9', subtask: false }),
+  ];
+  const subjects = [row('j', 'SHOP-50', { aliases: ['SHOP-51'] }), row('j', 'SHOP-51', { alias_of: 'SHOP-50' })];
+  const [p] = tasksOf({ sources: [source('j', 'jira', tasks)], subjects });
+  assert.deepEqual(p.tasks.map((t) => t.id), ['SHOP-50', 'SHOP-60', 'SHOP-70'], 'no subtask is a task of its own; a story under an epic stays');
+  const story = p.tasks[0];
+  assert.equal(story.row.subject, 'SHOP-50');
+  assert.deepEqual(story.subtasks.map((s) => [s.id, s.status, s.category]), [['SHOP-51', 'In Progress', 'doing'], ['SHOP-52', null, 'todo']]);
+  assert.equal(story.others, 1, 'SHOP-53 is not on the owner\'s list');
+  const made = p.tasks[1];
+  assert.deepEqual([made.title, made.status, made.category, made.from_subtasks], ['Someone else\'s story', 'In Progress', 'doing', true]);
+  assert.equal(made.url, 'https://acme.atlassian.net/browse/SHOP-60');
+  assert.deepEqual(made.facets, { fixVersions: ['3.33.0'] }, 'its subtasks\' facets, so a filter keeps it with them');
+  assert.equal(made.others, null, 'its other subtasks are not known');
+  assert.deepEqual(made.subtasks.map((s) => s.id), ['SHOP-61']);
+  assert.equal(p.tasks[2].subtasks, undefined);
+});
+
+test('plan 048 review: a story whose subtasks are none of the owner\'s lists none, whatever keys its tracker names', T, () => {
+  const [p] = tasksOf({ sources: [source('j', 'jira', [task('SHOP-90', { subtask_keys: ['SHOP-91', 'SHOP-92'] })])], subjects: [] });
+  assert.equal(p.tasks[0].subtasks, undefined);
+});
+
+test('plan 048: a subtask with no parent stays a task of its own', T, () => {
+  const [p] = tasksOf({ sources: [source('j', 'jira', [task('SHOP-81', { subtask: true, parent: null })])], subjects: [] });
+  assert.deepEqual(p.tasks.map((t) => t.id), ['SHOP-81']);
+});

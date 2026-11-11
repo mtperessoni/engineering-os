@@ -2,6 +2,7 @@
 // did, what ran and what is left, your move and its runs. Timeline: its stations on one clock and its story. Pull request: its PR and
 // that PR's history. Chat: its sessions, the key one's conversation live (plan 041).
 import { plural } from '../../../shared/format.mjs';
+import { foldSubtasks, tasksOf } from '../../../shared/tasks.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { KIND, SOURCE_WORDS } from '../../../shared/vocab.mjs';
 import { detail, lastMessage, ticketFlow } from '../api.js';
@@ -47,6 +48,21 @@ function lookCard(alerts, here) {
   return html`<div id="tk-look">${card('Needs a look', body, { flush: true, cls: 'tk-side-card' })}</div>`;
 }
 
+/** A story's subtasks (plan 048 D6): each with its status and the sessions that ran on it, filed under its own key. */
+function subtasksCard(project, subject) {
+  const task = tasksOf(S.snap).find((p) => p.project === project)?.tasks.find((t) => t.id === subject);
+  if (!task?.subtasks?.length) return '';
+  const ran = (id) => S.snap.sessions.filter((x) => x.project === project && x.subject === id).sort((a, b) => ms(b.started) - ms(a.started));
+  const body = html`<div class="tk-subs"><div class="list">${task.subtasks.map((st) => {
+    const url = safeUrl(st.url);
+    const ss = ran(st.id);
+    return html`<div class="row"><div class="main"><div class="title"><span class="tkey">${st.id}</span> ${st.title ?? ''}</div><div class="meta">${st.status ? html`<span class="tag">${st.status}</span>` : ''}${
+      ss.length ? ss.map((x) => html`<a class="sep" href="${href.session(x.id)}">“${sesName(x)}”</a>`) : html`<span class="sep">no session yet</span>`}${
+      url ? html`<a class="sep" href="${url}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}</div></div></div>`;
+  })}</div>${task.others ? html`<div class="meta tk-subs-more">${task.others} more not on your list</div>` : ''}</div>`;
+  return card('Subtasks', body, { flush: true, cls: 'tk-side-card' });
+}
+
 /** A task on its project's list that nobody has worked on (plan 032): what its source says, and that. */
 function unstartedPage(project, source, task) {
   const url = safeUrl(task.url);
@@ -55,7 +71,7 @@ function unstartedPage(project, source, task) {
   return html`<div class="tk-page"><div class="tk-head"><div class="crumbs">${link(href.project(project), projName(project))} / from ${word}</div>
     <div class="tk-title"><h1><span class="tkey">${task.id}</span> ${task.title ?? ''}</h1>${url ? html`<div class="tk-acts"><a class="btn ghost" href="${url}" target="_blank" rel="noopener noreferrer">Open in ${word}</a></div>` : ''}</div>
     <div class="meta tk-facts">${facts.map((x) => html`<span>${x}</span>`)}</div></div>
-    ${card('The story', html`<div class="empty">Nobody has worked on it yet.</div>`, { cls: 'tk-story' })}</div>`;
+    ${card('The story', html`<div class="empty">Nobody has worked on it yet.</div>`, { cls: 'tk-story' })}${subtasksCard(project, task.id)}</div>`;
 }
 
 export async function viewTicket(project, subject, runId, tab = 'story', chatId = '') {
@@ -63,7 +79,8 @@ export async function viewTicket(project, subject, runId, tab = 'story', chatId 
   const row = s.subjects.find((x) => x.project === project && x.subject === subject);
   if (!row) {
     const source = s.sources?.find((x) => x.project === project);
-    const task = source?.tasks.find((t) => t.id === subject);
+    // Plan 048 D4: a story the list lacks is made from its subtasks, so the folded list is asked.
+    const task = source ? foldSubtasks(source.tasks).find((t) => t.id === subject) : null;
     return task ? unstartedPage(project, source.source, task) : empty(`No subject ${subject} in ${projName(project)}.`);
   }
   // The ticket with its branch aliases (plan 013 D1): their runs, sessions and alerts are the ticket's.
@@ -113,7 +130,7 @@ export async function viewTicket(project, subject, runId, tab = 'story', chatId 
     ${overview(row, { sources: s.sources, flow, runs })}
     <div class="tk-grid">
       <div class="tk-main">${movePanel(move, { row, msg })}</div>
-      <aside class="tk-side" aria-label="About this ticket">${sessionsCard(row, sessions, sessions.filter((x) => onTask.has(x.id)))}${prCard(row)}${look}${linkedCard(row)}</aside>
+      <aside class="tk-side" aria-label="About this ticket">${sessionsCard(row, sessions, sessions.filter((x) => onTask.has(x.id)))}${subtasksCard(project, subject)}${prCard(row)}${look}${linkedCard(row)}</aside>
     </div>
     ${criteriaCard(row)}
     ${await runsCard(row, runs, sessions, pick?.id, flow)}`);

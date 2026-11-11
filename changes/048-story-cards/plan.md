@@ -45,3 +45,5 @@ Out of scope: writing to Jira or the code host; folding stories into epics; Clic
 ## Log
 
 - 2026-11-11: proposal, owner's yes, two points added (columns, width).
+- Slice 1 done (dfe1ea1), tests red first: Code review column, `main` without a cap. Plan 047's tests that put a ticket with an open PR in To do now put it in Code review, by the owner's new rule.
+- Slice 2 done, tests red first. The sync's existing assertion that the parent's summary never reaches the file is narrowed, not dropped: it may appear once, as `parent_title` (D3, the owner's sheet). On the real Vault (project `a`, after one tracker sync): 38 listed tasks fold into 34 cards, no subtask keeps a card, 3 stories assigned to others get a card from their subtask, "more not on your list" counts right. A bug found there and fixed with a test: the tracker's subtask keys and the folded subtasks shared the name `subtasks`; the keys are now `subtask_keys`. No subtask has a session yet, so the session join is proven by tests only. The Subtasks card sits on the story's page beside Sessions (`sessions.js` untouched: engineering-os-16's).

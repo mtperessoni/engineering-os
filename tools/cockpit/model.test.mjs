@@ -1122,3 +1122,50 @@ test('plan 047 D6: the owner\'s link joins a subject to a ticket, makes the tick
   assert.ok(!of('ABC-30').aliases.includes('pr-fe-90'));
   assert.deepEqual([of('wip-chore').alias_of, of('ABC-88')?.kind], ['ABC-88', 'ticket'], 'a ticket no session filed is made');
 });
+
+test('plan 048 D1, D2, D4: a subtask joins its story, a PR naming the subtask resolves to the story, a story the list lacks is made', T, async () => {
+  const { vault, opts } = fixture();
+  const remote = (number, branch) => toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number, title: 'x', url: '', state: 'open', ci: 'none', review: 'none', branch, created: iso(90), updated: iso(50), merged: null, closed: null }] });
+  const note = `- {ts: "${iso(40)}", result: partial, title: "worked", left: "more"}\n`;
+  const dg = (id, subject) => toYaml({ v: 2, session: id, project: 'a', subject, subject_from: 'ticket', started: iso(600), ended: iso(450), tokens: 1, tokens_agents: 0, branches: [`fix/${subject}`], refs: { keys: [{ key: subject, weight: 9, confirmed: true }], prs: [], plans: [] } }, { header: ['fixture'] });
+  write(vault, {
+    'projects/a/project.yaml': 'id: a\nrepos:\n  fe:\n    remote: "https://example.invalid/a/fe.git"\nbindings:\n  tracker:\n    kind: jira\n    key_prefix: ABC\n',
+    'projects/a/tickets/_tracker.yaml': `project: a\nsource: jira\nsynced: "${iso(5)}"\nerror: null\ntasks:\n`
+      + '  - {id: ABC-50, title: "The story", status: "Waiting PR Review", category: doing, type: "Story", subtask: false, parent: ABC-9, subtasks: [ABC-51, ABC-52]}\n'
+      + '  - {id: ABC-51, title: "Front end part", status: "In Progress", category: doing, type: "FE Task", subtask: true, parent: ABC-50, parent_title: "The story"}\n'
+      + '  - {id: ABC-61, title: "My part of theirs", status: "To Do", category: todo, type: "FE Task", subtask: true, parent: ABC-60, parent_title: "Someone else\'s story", parent_status: "In Progress", parent_category: doing}\n'
+      + '  - {id: ABC-70, title: "A story under its epic", status: "To Do", category: todo, type: "Story", subtask: false, parent: ABC-9, parent_title: "The epic"}\n',
+    'projects/a/tickets/ABC-51/logs/2026-11-07-51000001.yaml': dg('51000001-a', 'ABC-51'),
+    'projects/a/tickets/ABC-51/logs/notes.yaml': note,
+    'projects/a/tickets/ABC-61/logs/notes.yaml': note,
+    'projects/a/tickets/ABC-70/logs/notes.yaml': note,
+    'projects/a/tickets/pr-fe-98/remote.yaml': remote(98, 'feat/ABC-51-front'),
+    'projects/a/tickets/pr-fe-98/logs/notes.yaml': note,
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.deepEqual([of('ABC-51').alias_of, of('ABC-51').alias_how], ['ABC-50', 'parent'], 'the subtask is the story\'s');
+  assert.equal(of('ABC-50')?.kind, 'ticket', 'the story has its subject, made when no session filed it');
+  assert.equal(of('pr-fe-98').alias_of, 'ABC-50', 'a PR whose branch names the subtask resolves to the story');
+  assert.ok(of('ABC-50').aliases.includes('ABC-51') && of('ABC-50').aliases.includes('pr-fe-98'));
+  assert.deepEqual([of('ABC-60')?.title, of('ABC-60')?.tracker_status, of('ABC-60')?.tracker_category], ['Someone else\'s story', 'In Progress', 'doing'], 'the story the list lacks, from its subtask\'s facts');
+  assert.equal(of('ABC-61').alias_of, 'ABC-60');
+  assert.equal(of('ABC-70').alias_of, null, 'a story does not fold into its epic');
+  assert.equal(s.sessions.find((x) => x.id === '51000001-a')?.subject, 'ABC-51', 'the record stays where it ran (D2)');
+  const { S } = await import('./web/js/state.js');
+  const { taskSessions } = await import('./web/js/derive.js');
+  S.snap = s;
+  assert.ok(taskSessions(of('ABC-50')).some((x) => x.id === '51000001-a'), 'the story\'s page lists the subtask\'s session');
+});
+
+test('plan 048 D2: the owner\'s link on a subtask wins over its parent', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'projects/a/project.yaml': 'id: a\nrepos: {}\nbindings:\n  tracker:\n    kind: jira\n    key_prefix: ABC\n',
+    'projects/a/tickets/_tracker.yaml': `project: a\nsource: jira\nsynced: "${iso(5)}"\nerror: null\ntasks:\n  - {id: ABC-51, title: "Sub", status: "To Do", category: todo, subtask: true, parent: ABC-50, parent_title: "Story"}\n`,
+    'projects/a/tickets/ABC-51/logs/notes.yaml': `- {ts: "${iso(40)}", result: partial, title: "worked", left: "more"}\n`,
+    'projects/a/tickets/ABC-51/link.yaml': 'ticket: ABC-3\nat: "2026-11-11T12:00:00.000Z"\n',
+  });
+  const of = (sub) => buildSnapshot(opts).subjects.find((x) => x.subject === sub);
+  assert.deepEqual([of('ABC-51').alias_of, of('ABC-51').alias_how], ['ABC-3', 'mark']);
+});

@@ -231,6 +231,22 @@ export function buildSnapshot(opts) {
     if (!mark || mark.ticket.toUpperCase() === row.subject.toUpperCase()) continue;
     linkedTo.set(row, (sameKey(row.project, mark.ticket) ?? subjectOfKey(row.project, mark.ticket)).subject);
   }
+  // Plan 048 D1, D4: a subtask the owner's list holds belongs to its story (the parent its tracker names, with its facts);
+  // the story's subject is made when no session filed it, and it takes its title and status from those facts.
+  const storyOf = new Map();
+  for (const src of sources) {
+    if (!src.source || src.source === 'plans') continue;
+    for (const t of src.tasks) {
+      if (!t.subtask || !t.parent || t.parent.toUpperCase() === t.id.toUpperCase()) continue;
+      storyOf.set(`${src.project}/${t.id.toUpperCase()}`, { key: t.parent, title: t.parent_title, status: t.parent_status, category: t.parent_category, ts: src.synced });
+    }
+  }
+  const storyFacts = new Map([...storyOf].map(([k, f]) => [`${k.split('/')[0]}/${f.key.toUpperCase()}`, f]));
+  const subtaskStory = new Map();
+  for (const row of [...subjects.values()]) {
+    const story = row.kind === 'ticket' ? storyOf.get(`${row.project}/${row.subject.toUpperCase()}`) : null;
+    if (story) subtaskStory.set(row, (sameKey(row.project, story.key) ?? subjectOfKey(row.project, story.key)).subject);
+  }
   // A ticket's title: its intake (above), else what the tracker said when a session fetched it, else none (the page
   // shows the key). A session's own title says what that session did, never what the ticket is. The tracker's parent
   // (the epic or feature) groups tickets on the board.
@@ -240,6 +256,8 @@ export function buildSnapshot(opts) {
     const listed = sources.find((x) => x.project === row.project)?.tasks.find((x) => x.id === row.subject);
     if (listed?.title && !row.title) { row.title = listed.title; row.title_from = 'tracker'; }
     if (t && !row.title) { row.title = t.title; row.title_from = 'tracker'; }
+    const story = storyFacts.get(`${row.project}/${row.subject.toUpperCase()}`);
+    if (story?.title && !row.title) { row.title = story.title; row.title_from = 'tracker'; }
     if (t?.parent_title) row.parent = { key: t.parent_key, title: t.parent_title };
   }
 
@@ -255,6 +273,7 @@ export function buildSnapshot(opts) {
     const named = key ?? prTicket.get(row) ?? null;
     if (named) row.alias_of = [...subjects.values()].find((x) => x.project === row.project && x.kind === 'ticket' && x.subject.toUpperCase() === named)?.subject ?? null;
     if (row.alias_of) row.alias_how = 'branch';
+    if (subtaskStory.has(row)) { row.alias_of = subtaskStory.get(row); row.alias_how = 'parent'; }
   }
   // Plan 028: a PR subject joins its task by a fact, never by its name. The code host says a task holds the PR
   // (confirmed); else its run's sessions all work on one ticket or plan (probable). Otherwise it stands alone.
@@ -286,6 +305,10 @@ export function buildSnapshot(opts) {
   for (const [row, task, how] of joins) { row.alias_of = task; row.alias_how = how; }
   // The owner's link wins over every join above; a ticket that is itself linked elsewhere never chains.
   for (const [row, task] of linkedTo) { if (!linkedTo.has(subjects.get(`${row.project}/${task}`))) { row.alias_of = task; row.alias_how = 'mark'; } }
+  // Plan 048 D2: what joins a subtask joins its story, one step, decided before any is applied.
+  const viaStory = [...subjects.values()].map((row) => [row, row.alias_of ? subjects.get(`${row.project}/${row.alias_of}`) : null])
+    .filter(([row, to]) => row.alias_how !== 'parent' && to?.alias_how === 'parent');
+  for (const [row, to] of viaStory) row.alias_of = to.alias_of;
   // Decided before any is undone, so the result does not depend on the order of the subjects.
   const chained = [...subjects.values()].filter((row) => row.alias_of && subjects.get(`${row.project}/${row.alias_of}`)?.alias_of);
   for (const row of chained) { row.alias_of = null; row.alias_how = null; }
@@ -317,6 +340,8 @@ export function buildSnapshot(opts) {
     for (const t of src.tasks) readByKey.set(`${src.project}/${String(t.id).toUpperCase()}`, { title: t.title, status: t.status, category: t.category, ts: src.synced });
     for (const c of src.cited ?? []) if (c.status) readByKey.set(`${src.project}/${c.id.toUpperCase()}`, { title: c.title, status: c.status, category: c.category, ts: c.read ?? src.synced });
   }
+  // Plan 048 D4: a story the list lacks, as its subtasks' read of it.
+  for (const [k, f] of storyFacts) if (f.status && !readByKey.has(k)) readByKey.set(k, { title: f.title, status: f.status, category: f.category, ts: f.ts });
   const trackerOf = (row) => {
     const fetched = trackerByKey.get(row.subject.toUpperCase()) ?? null;
     const read = readByKey.get(`${row.project}/${row.subject.toUpperCase()}`);

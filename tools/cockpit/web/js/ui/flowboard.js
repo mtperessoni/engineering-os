@@ -15,7 +15,7 @@ import { S, shown } from '../state.js';
 import { href, link, pageOf, reveal } from './parts.js';
 import { postJson } from './reply.js';
 import { safeUrl } from './stage.js';
-import { resolvedFold, taskBoard, taskCard } from './taskboard.js';
+import { resolvedFold, subtasksLine, taskBoard, taskCard } from './taskboard.js';
 import { passItem, passRow } from './taskfilters.js';
 import { ownerChip, ownerKeeps, ownerOfItem, ownerOfRow } from './ownership.js';
 import { filterPanel, rowResolved, wantedRows } from './tasklist.js';
@@ -66,6 +66,7 @@ function pendingCard(i, { withProject }) {
     <div class="t">${link(href.ticket(i.project, t.id), t.title ?? t.id)}</div>
     ${facts.length ? html`<div class="f">${facts.map((x) => html`<span>${x}</span>`)}</div>` : ''}
     ${i.link === 'probable' ? html`<div class="s">A session only mentioned it.</div>` : ''}
+    ${subtasksLine(t.subtasks, t.others)}
     <div class="f"><span class="frepos">no repository yet</span>${url ? html`<a class="push-right" href="${url}" target="_blank" rel="noopener noreferrer">Open in ${SOURCE_WORDS[i.source] ?? i.source}</a>` : ''}</div>
   </article>`;
 }
@@ -74,6 +75,7 @@ function itemCard(i, opts) {
   if (!i.row || (i.column === 'pending' && i.task)) return pendingCard(i, opts); // its source's facts: no work to tell
   return taskCard(i.row, { withProject: opts.withProject, flow: {
     status: statusWord(i.source, i.task?.status ?? i.row.tracker_status), statusFull: i.task?.status ?? i.row.tracker_status, source: i.source, mismatch: mismatchOf(i), outside: i.outside, repos: rowRepos(i.row), probable: i.probable, title: i.task?.title, owner: i.owner,
+    subtasks: i.task?.subtasks, others: i.task?.others,
   } });
 }
 
