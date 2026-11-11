@@ -20,7 +20,8 @@ import { cached, createCache, filesIn, fresh, isoOf, num, str } from './sources/
 import { pidAlive, readRegistry } from './sources/registry.mjs';
 import { readRun, runDirs } from './sources/runs.mjs';
 import { findTranscript, liveDigest, transcriptFacts } from './sources/transcripts.mjs';
-import { defaultProjectOf, digestFiles, projectMeta, readRemote, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
+import { defaultProjectOf, digestFiles, projectMeta, readOwnerMark, readRemote, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
+import { reviewedIn } from './shared/ownership.mjs';
 import { emptyTab, lightOf } from './shared/orchestrate.mjs';
 import { taskProblems, taskStage, workState } from './shared/stages.mjs';
 import { deliveryOf } from './shared/delivery.mjs';
@@ -301,6 +302,10 @@ export function buildSnapshot(opts) {
     // stage, who holds it and the next move, from the outcome, the milestones and what its live sessions need now.
     const remotes = members.map((m) => (dirOf.has(`${m.project}/${m.subject}`) ? readRemote(dirOf.get(`${m.project}/${m.subject}`), cache) : null)).filter(Boolean);
     row.remote = remotes.length ? { synced: remotes.map((x) => x.synced).filter(Boolean).sort().at(-1) ?? null, prs: remotes.flatMap((x) => x.prs) } : null;
+    // Plan 043: whose work it is needs what only the server holds: a review skill in its sessions, and the owner's mark.
+    row.reviewed = reviewedIn({ sessions: ss, runs: rs });
+    row.markable = dirOf.has(`${row.project}/${row.subject}`);
+    row.owner_mark = row.markable ? readOwnerMark(dirOf.get(`${row.project}/${row.subject}`), cache) : null;
     const prOpened = ss.filter((s) => s.prs > 0).map((s) => s.last ?? s.ended ?? s.started).filter(Boolean).sort()[0] ?? null;
     const prs = row.remote?.prs ?? [];
     // A PR's update is a move too: CI gone red lifts a resolve mark set before it.

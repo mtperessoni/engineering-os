@@ -58,6 +58,7 @@
  * @property {{key: string, label: string}[]} facets what its tasks can be filtered by, read from its own tracker; each task's `facets` holds its values (shared/filters.mjs)
  * @property {{name: string, ids: string[]}[]} filters its tracker's saved filters or views, as the ids of its tasks in each
  * @property {string|null} filter_error a field list, filter or view its tracker could not give
+ * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'|null, assignee: 'me'|'other'|'none'|null, owner: string|null, url: string|null}[]} cited tickets of its tracker the sessions worked on that the owner's list lacks, with whose they are; assignee null when it could not be read (tools/tracker-sync, plan 043)
  */
 
 /**
@@ -119,6 +120,9 @@
  * @property {{events: Milestone[], stepper: {key: string, label: string, reached: boolean, ts: string|null, state: 'done'|'current'|'earlier'|'skipped'|'todo'}[], current: string|null, regressed: boolean}} milestones the stages reached, in time order, and the stepper (the task's whole path; current is the stage reached last in time)
  * @property {{synced: string|null, prs: PullRequest[]}|null} remote the task's PRs as the code host reported them (tools/pr-sync remote.yaml, its own folder and its aliases'); null without one
  * @property {Stage} stage where the task is, who holds it and the next move (shared/stages.mjs taskStage, plan 015)
+ * @property {boolean} markable it has its own Vault folder, where the owner's mark of whose work it is goes (plan 043)
+ * @property {boolean} reviewed a session of it ran a review skill, or a run of it the pr-review playbook (shared/ownership.mjs reviewedIn, plan 043)
+ * @property {{who: 'you'|'local'|'other'|'unassigned', role: 'owner'|'reviewer'|'support'|null, name: string|null, at: string|null}|null} owner_mark whose work the owner marked it as (<subject folder>/owner.yaml); it wins over every source (plan 043 D6)
  */
 
 /**
@@ -136,6 +140,9 @@
  * @property {string|null} updated
  * @property {string|null} merged
  * @property {string|null} closed
+ * @property {string|null} author who opened it, by display name (plan 043)
+ * @property {boolean|null} mine whether it is the owner's; null when the sync could not tell
+ * @property {'author'|'committer'|'reviewer'|null} role the owner's part in it, from its history
  * @property {{kind: string|null, at: string|null, by: string|null, sha: string|null}[]} [events] what happened on it, oldest first: commit, push, comment, reviewed, approved, changes_requested; absent until the sync read it
  */
 

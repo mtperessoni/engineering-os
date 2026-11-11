@@ -108,3 +108,22 @@ body.dragging .fcol[data-drop] { outline: 2px dashed var(--accent); outline-offs
 .tflabel { min-width: 120px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--ink-2); }
 .tfnote { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 720px) { .tflabel { min-width: 0; flex-basis: 100%; } }
+
+/* Whose work each card is (plan 043): a chip on the card that opens a menu to mark it, and one board-wide group. */
+.fowner { display: inline-block; max-width: 22ch; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid transparent; border-radius: var(--r-xs); font-size: var(--fs-xs); vertical-align: middle; }
+.fowner.you { background: var(--accent-wash); color: var(--accent); }
+.fowner.local { background: var(--surface-3); color: var(--ink-2); }
+.fowner.other { border-color: var(--line); background: var(--surface); color: var(--ink); }
+.fowner.unassigned { border: 1px dashed var(--line); color: var(--muted); }
+.fowner.marked::after { content: " ✎"; }
+.fowner-menu { position: relative; flex: none; }
+.ftag + .fowner-menu, .ftag + .fowner { margin-left: var(--sp-1); }
+.fowner-menu > summary { list-style: none; cursor: pointer; }
+.fowner-menu > summary::-webkit-details-marker { display: none; }
+.fowner-menu > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--r-xs); }
+.fowner-opts { position: absolute; z-index: 5; right: 0; top: calc(100% + 4px); display: grid; gap: var(--sp-1); min-width: 190px; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
+.fowner-opts .chip { justify-content: flex-start; text-align: left; }
+.tfbar.owners .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.tfbar.owners .tflabel { min-width: 0; margin-right: var(--sp-1); }
+.tfbar.owners .tflabel + .chip { margin-left: 0; }
+.tfbar.owners .chip + .tflabel { margin-left: var(--sp-3); }

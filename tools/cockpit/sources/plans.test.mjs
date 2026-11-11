@@ -121,7 +121,7 @@ test('source: a tracker never read, or none bound, says so', T, () => {
   assert.deepEqual(a.tasks, []);
   assert.ok(a.error);
   const none = project('n', 'id: n\nrepos: {}\nbindings:\n  tracker: { kind: none }\n');
-  assert.deepEqual(taskSource(none.vault, none.p, createCache()), { project: 'n', source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null });
+  assert.deepEqual(taskSource(none.vault, none.p, createCache()), { project: 'n', source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null, cited: [] });
 });
 
 test('source: a tracker names where it reads and its keys; one not connected carries the steps, from key names only', T, () => {

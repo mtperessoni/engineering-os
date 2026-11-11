@@ -56,6 +56,18 @@ const PR_STATES = new Set(['draft', 'open', 'merged', 'closed']);
 const ONE_OF = (v, set, d) => (set.has(v) ? v : d);
 const CI = new Set(['green', 'red', 'pending', 'none']);
 const REVIEW = new Set(['approved', 'changes_requested', 'review_required', 'none']);
+const PR_ROLES = new Set(['author', 'committer', 'reviewer']);
+export const OWNER_FILE = 'owner.yaml';
+const MARK_WHO = new Set(['you', 'local', 'other', 'unassigned']);
+const MARK_ROLE = new Set(['owner', 'reviewer', 'support']);
+
+/** The owner's own mark of whose work a task is (<subject folder>/owner.yaml, written by the cockpit, plan 043 D6):
+ *  { who, role, name, at }, or null without a readable one. */
+export function readOwnerMark(dir, cache) {
+  const r = cached(cache, path.join(dir, OWNER_FILE), (t) => parseFlowYaml(t)).value;
+  if (!r || typeof r !== 'object' || !MARK_WHO.has(r.who)) return null;
+  return { who: r.who, role: ONE_OF(r.role, MARK_ROLE, null), name: str(r.name), at: isoOf(r.at) };
+}
 
 /** A task's pull requests as the code host reported them (<subject folder>/remote.yaml, tools/pr-sync, plan 015):
  *  { synced, prs }, each PR coerced; an entry with an unknown state is dropped. null without a readable file. */
@@ -66,6 +78,8 @@ export function readRemote(dir, cache) {
     repo: str(p.repo), number: num(p.number), title: str(p.title), url: str(p.url), state: p.state,
     ci: ONE_OF(p.ci, CI, 'none'), review: ONE_OF(p.review, REVIEW, 'none'), branch: str(p.branch),
     created: isoOf(p.created), updated: isoOf(p.updated), merged: isoOf(p.merged), closed: isoOf(p.closed),
+    // Whose PR it is and your part in it (plan 043): null when the sync could not tell.
+    author: str(p.author), mine: typeof p.mine === 'boolean' ? p.mine : null, role: ONE_OF(p.role, PR_ROLES, null),
     // Absent means the sync has not read its history yet; an empty list, that it read and found nothing.
     ...(Array.isArray(p.events) ? { events: p.events.filter((e) => e && typeof e === 'object').map((e) => ({ kind: str(e.kind), at: isoOf(e.at), by: str(e.by), sha: str(e.sha) })) } : {}),
   }));
@@ -80,11 +94,18 @@ const facetsOf = (f) => (f && typeof f === 'object' && !Array.isArray(f) ? Objec
 const trackerTask = (t) => ({ id: str(t.id), title: str(t.title), status: str(t.status), category: ONE_OF(t.category, CATEGORY, 'todo'), priority: str(t.priority), type: str(t.type),
   due: str(t.due), version: str(t.version), parent: str(t.parent), updated: isoOf(t.updated), url: str(t.url), facets: facetsOf(t.facets) });
 
+const ASSIGNEE = new Set(['me', 'other', 'none']);
+/** The tickets the sessions cite that the owner's list lacks, with whose they are (tools/tracker-sync, plan 043). */
+const citedOf = (list) => (Array.isArray(list) ? list : []).filter((c) => str(c?.id)).map((c) => ({
+  id: str(c.id), title: str(c.title), status: str(c.status), category: ONE_OF(c.category, CATEGORY, null),
+  assignee: ONE_OF(c.assignee, ASSIGNEE, null), owner: str(c.owner), url: str(c.url),
+}));
+
 /** A project's source of truth for what its tasks are (plan 032): `bindings.tasks` for plans in its repository, read
  *  live, or the file tools/tracker-sync wrote for its `bindings.tracker`. state: ok | not_connected | failed (the list
  *  is then the last good one) | none. A source that cannot be read says why: it never reads as "nothing to do". */
 export function taskSource(vault, p, cache, { secrets = secretNames(cache) } = {}) {
-  const base = { project: p.id, source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null };
+  const base = { project: p.id, source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null, cited: [] };
   const yaml = cached(cache, path.join(vault, 'projects', p.dir, 'project.yaml'), (t) => parseSubset(t)).value;
   const bound = yaml?.bindings;
   if (bound?.tasks?.source === 'plans') {
@@ -107,7 +128,7 @@ export function taskSource(vault, p, cache, { secrets = secretNames(cache) } = {
   const facets = (Array.isArray(r.facets) ? r.facets : []).filter((f) => str(f?.key)).map((f) => ({ key: str(f.key), label: str(f.label) ?? str(f.key) }));
   const filters = (Array.isArray(r.filters) ? r.filters : []).filter((f) => str(f?.name)).map((f) => ({ name: str(f.name), ids: strings(f.ids) }));
   return { ...bind, state, synced: isoOf(r.synced), error, steps: state === 'not_connected' ? guide(error) : [], facets, filters, filter_error: str(r.filter_error),
-    tasks: (Array.isArray(r.tasks) ? r.tasks : []).filter((t) => t?.id).map(trackerTask) };
+    tasks: (Array.isArray(r.tasks) ? r.tasks : []).filter((t) => t?.id).map(trackerTask), cited: citedOf(r.cited) };
 }
 
 const SECRETS_FILE = path.join(os.homedir(), '.config', 'engineering-os', 'secrets.env');
