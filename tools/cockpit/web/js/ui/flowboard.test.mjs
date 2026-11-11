@@ -130,7 +130,7 @@ test('"Recent only", the default, keeps the queue: a task nobody started is no o
 test('a task its source lists as open stays under "Recent only" however old its work, and shows once', T, async () => {
   const page = await at('#/p/p2', { recent: true });
   assert.match(column(page, 'In progress'), /016 Quiet for days/);
-  assert.equal(page.split('016 Quiet for days').length - 1, 1);
+  assert.equal(page.split('>016 Quiet for days<').length - 1, 1, 'one card: its text once (its title tooltip repeats it)');
   assert.doesNotMatch(column(page, 'Done'), /017 Done long ago/, 'finished and quiet: that one folds');
 });
 
@@ -293,6 +293,26 @@ test('plan 047: active work a tracker does not list for you says so in those wor
   const row = P.subjects.find((r) => r.subject === 'SHOP-11');
   assert.match(String(taskCard(row, { flow: { outside: true, source: 'jira' } })), /Not on your list in Jira\./);
   assert.match(String(taskCard(row, { flow: { outside: true, source: 'plans' } })), /Not listed in Plans in the repository\./);
+});
+
+test('owner, 2026-11-11: a card names its repositories as tags in its head, and its cut-short title and summary read in full', T, async () => {
+  await at('#/work');
+  const row = P.subjects.find((r) => r.subject === 'SHOP-11');
+  const out = String(taskCard({ ...row, title: 'A long title' }, { flow: { repos: [{ name: 'shop-web', how: 'recorded' }, { name: 'shop-api', how: 'probable' }] } }));
+  const head = out.split('class="wcard-head"')[1].split('</div>')[0];
+  assert.match(head, /<span class="wrepo" title="Repository: shop-web">shop-web<\/span>/);
+  assert.match(head, /<span class="wrepo probable" title="Repository: shop-api \(probable\)">shop-api<\/span>/);
+  assert.doesNotMatch(out, /wcard-repos/, 'no repository line in the body');
+  assert.match(out, /<div class="t" title="A long title">/);
+  assert.match(out, /<div class="s" title="[^"]+">/, 'the summary, cut at three lines, reads in full in its tooltip');
+  const none = String(taskCard(row, { flow: { repos: [] } }));
+  assert.doesNotMatch(none, /class="wrepo|no repository recorded/, 'no repository, no tag');
+  const p3 = await at('#/p/p3');
+  assert.match(column(p3, 'To do'), /<div class="t" title="[^"]+"><a /, 'a task nobody started has its title tooltip too');
+  assert.doesNotMatch(p3, /<div class="t">/);
+  const same = String(taskCard({ ...row, project: 'p2' }, { withProject: true, flow: { repos: [{ name: 'plans-repo', how: 'recorded' }] } }));
+  assert.doesNotMatch(same, /class="wcard-project"/, 'a repository named as its project says the name once');
+  assert.match(String(taskCard({ ...row, project: 'p2' }, { withProject: true, flow: { repos: [] } })), /class="wcard-project">plans-repo</);
 });
 
 const cardOf = (page, key) => page.split('<article').find((c) => c.includes(`class="wkey">${key}<`));

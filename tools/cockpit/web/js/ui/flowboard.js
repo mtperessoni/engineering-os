@@ -63,7 +63,7 @@ function pendingCard(i, { withProject }) {
   const drag = i.column === 'pending' ? html` draggable="true" data-drag-task="${key}" title="Drag into In progress to start it"` : '';
   return html`<article class="wcard fpending"${drag}>
     <div class="wcard-head"><button class="fplay" data-task-start="${key}" aria-label="Start work on ${t.id}" title="Start work: pick a playbook, its folder and a prompt">▶</button><span class="wkey">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}${i.owner ? ownerChip(i.owner, i.row) : ''}</div>
-    <div class="t">${link(href.ticket(i.project, t.id), t.title ?? t.id)}</div>
+    <div class="t" title="${t.title ?? t.id}">${link(href.ticket(i.project, t.id), t.title ?? t.id)}</div>
     ${facts.length ? html`<div class="f">${facts.map((x) => html`<span>${x}</span>`)}</div>` : ''}
     ${i.link === 'probable' ? html`<div class="s">A session only mentioned it.</div>` : ''}
     ${subtasksLine(t.subtasks, t.others)}
@@ -127,7 +127,7 @@ function reviewCard({ project, pr }, { withProject }) {
   const title = pr.title ?? `PR #${pr.number}`;
   return html`<article class="wcard freview">
     <div class="wcard-head"><button class="fplay" data-task-start="${project}|${pr.subject}" aria-label="Review PR #${pr.number}" title="Start a review: pr-review on this pull request">▶</button>${pr.ticket ? html`<span class="wkey">${pr.ticket}</span>` : ''}<span class="ftag" title="Pull request #${pr.number}">PR #${pr.number}</span>${withProject ? html`<span class="wcard-project">${projName(project)}</span>` : ''}</div>
-    <div class="t">${url ? html`<a href="${url}" target="_blank" rel="noopener noreferrer">${title}</a>` : title}</div>
+    <div class="t" title="${title}">${url ? html`<a href="${url}" target="_blank" rel="noopener noreferrer">${title}</a>` : title}</div>
     <div class="f"><span>${pr.author ?? 'someone'}</span><span>${repo}</span>${pr.created ? html`<span>opened ${ago(pr.created)}</span>` : ''}${pr.ci && pr.ci !== 'none' ? html`<span>CI ${pr.ci}</span>` : ''}</div>
   </article>`;
 }
