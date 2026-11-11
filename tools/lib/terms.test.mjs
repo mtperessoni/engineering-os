@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { derive } from '../terms-derive.mjs';
-import { loadTerms, FailClosed, findHits } from './terms.mjs';
+import { loadTerms, FailClosed, findHits, maskTerms } from './terms.mjs';
 
 const T = { timeout: 20000 };
 const CHECK = path.resolve(import.meta.dirname, '../hooks/term-check.mjs');
@@ -39,8 +39,26 @@ test('derive writes term, key and selftest rows with project ids', T, () => {
   assert.match(text, /^a\tkey\tZRB$/m);
 });
 
-test('derive fails closed: id equal to a term, restricted but allowed, missing file, parser error', T, () => {
-  assert.throws(() => derive({ vault: vaultWith({ zorblat: project('zorblat') }) }), /registered term/);
+test('plan 045: a confidential project named after its client registers its id and the id\'s variable form as terms', T, () => {
+  const v = vaultWith({ 'zorblat-web': project('zorblat-web'), engineering: project('engineering').replace('confidential\n', 'internal\n').replace('zorblat, zorblat-web, qx', '').replace('key: ZRB', 'key: ENG') });
+  const rows = derive({ vault: v }).rows;
+  const own = rows.filter((r) => r.id === 'zorblat-web' && r.kind === 'term').map((r) => r.value);
+  assert.ok(own.includes('zorblat-web') && own.includes('zorblat_web'), own.join());
+  assert.ok(!rows.some((r) => r.value === 'engineering'), 'an internal project\'s id is no term');
+  // Found inside a variable name, where a short word would not be (LONG).
+  const t = loadTerms(v);
+  assert.ok(findHits('x.md', 'set ZORBLAT_WEB_JIRA_TOKEN first', t).length > 0);
+});
+
+test('derive fails closed: an id that is another project\'s term, a short id naming a term, restricted but allowed, missing file, parser error', T, () => {
+  assert.throws(() => derive({ vault: vaultWith({ a: project('a'), zorblat: project('zorblat').replace('zorblat, zorblat-web, qx', 'other-client') }) }), /another project/);
+  assert.throws(() => derive({ vault: vaultWith({ qx: project('qx') }) }), /at least 6/);
+  // Review: an id inside another project's term, or another's term inside the id's variable form, is refused too;
+  // a term both projects register (a shared org name) is no overlap.
+  const other = (id, terms) => project(id).replace('zorblat, zorblat-web, qx', terms).replace('key: ZRB', 'key: OTH');
+  assert.throws(() => derive({ vault: vaultWith({ 'acme-web': other('acme-web', 'acmeco'), b: other('b', 'acme-web-bff') }) }), /overlaps/);
+  assert.throws(() => derive({ vault: vaultWith({ 'acme-web-store': other('acme-web-store', 'acmeco'), b: other('b', 'web_store') }) }), /overlaps/);
+  assert.doesNotThrow(() => derive({ vault: vaultWith({ 'acme-web': other('acme-web', 'acme, acmeco'), b: other('b', 'acme') }) }));
   assert.throws(() => derive({ vault: vaultWith({ a: project('a').replace('confidential\n', 'restricted\n').replace('local-only', 'allowed') }) }), /restricted/);
   const v = vaultWith({ a: project('a') }); fs.mkdirSync(path.join(v, 'projects', 'b'));
   assert.throws(() => derive({ vault: v }), /project\.yaml/);
@@ -103,7 +121,7 @@ test('term check over a repository: rejects without printing the term, passes cl
   write(path.join(r, 'leak.md'), 'line one\nwe use ZorblatWeb here\n'); git(r, 'add', '.');
   const res = check(r, v);
   assert.equal(res.status, 1);
-  assert.match(res.stderr, /leak\.md:2: registered term of project a/);
+  assert.match(res.stderr, /leak\.md:2: registered term$/m);
   assert.ok(!/zorblat/i.test(res.stderr + res.stdout), 'the term itself is never printed');
   git(r, 'rm', '-q', '--cached', 'leak.md');
   const f = path.join(v, 'local', 'terms.txt');
@@ -113,6 +131,19 @@ test('term check over a repository: rejects without printing the term, passes cl
   const p = check(r, v);
   assert.equal(p.status, 1, p.stderr);
   assert.match(p.stderr, /selftest/);
+});
+
+test('plan 045 review: the message check reads # lines too (git -F keeps them); the mask hides overlapping values whole', T, () => {
+  const v = vaultWith({ a: project('a').replace('zorblat, zorblat-web, qx', 'zorblat, blatcorp, qx') }); derive({ vault: v });
+  const f = path.join(tmp(), 'msg.txt'); fs.writeFileSync(f, 'Ship the notes\n\n# zorblat rollout\n');
+  const r = spawnSync(process.execPath, [CHECK, '--repo', repo(), '--vault', v, '--message', f], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr); assert.match(r.stderr, /commit message:3: registered term/); assert.ok(!/zorblat/i.test(r.stderr));
+  fs.writeFileSync(f, 'Ship the notes\n# ------------------------ >8 ------------------------\ndiff: zorblat\n');
+  const v2 = spawnSync(process.execPath, [CHECK, '--repo', repo(), '--vault', v, '--message', f], { encoding: 'utf8' });
+  assert.equal(v2.status, 0, 'the diff below the scissors line never enters the commit');
+  const t = loadTerms(v);
+  assert.equal(maskTerms('docs/zorblatcorp-x.md', t), 'docs/***-x.md');
+  assert.equal(maskTerms('aqx and qx', t), 'aqx and ***', 'a short value is masked only as a whole word');
 });
 
 test('term check leaves no temporary folder behind, also when it rejects', T, () => {
@@ -134,5 +165,5 @@ test('term check fails closed without the list, and rejects a store-level Vault 
   git(v, 'init', '-q'); write(path.join(v, 'knowledge', 'note.md'), 'ticket ZRB-7 taught us\n'); git(v, 'add', 'knowledge');
   const res = check(v, v);
   assert.equal(res.status, 1);
-  assert.match(res.stderr, /knowledge\/note\.md:1: registered key of project a/);
+  assert.match(res.stderr, /knowledge\/note\.md:1: registered key$/m);
 });

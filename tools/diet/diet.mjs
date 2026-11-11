@@ -10,7 +10,8 @@ import { spawnSync } from 'node:child_process';
 import { diskSkills, firstTurnMedians } from '../baseline/baseline.mjs';
 import { scanUsage } from './usage.mjs';
 import { diskInventory, sampleFirstTurns } from './inventory.mjs';
-import { decide, project, PROJECTS } from './plan.mjs';
+import { decide, project } from './plan.mjs';
+import { workProjects } from '../lib/projects.mjs';
 import { renderProposal } from './proposal.mjs';
 import { memoryFacts } from './harness-check.mjs';
 import { loadTerms, findHits } from '../lib/terms.mjs';
@@ -20,7 +21,7 @@ export const loadEnv = (args = {}) => {
   const core = args.core || CORE; const eos = parse(fs.readFileSync(path.join(core, 'eos.yaml'), 'utf8'));
   const vault = args.vault || eos.vault_path; const home = args.home || path.join(os.homedir(), '.claude');
   const projects = {};
-  for (const id of ['a', 'b', 'c']) projects[id] = parse(fs.readFileSync(path.join(vault, 'projects', id, 'project.yaml'), 'utf8'));
+  for (const id of workProjects(vault)) projects[id] = parse(fs.readFileSync(path.join(vault, 'projects', id, 'project.yaml'), 'utf8'));
   return { core, eos, vault, home, claudeProjects: args.transcripts || path.join(home, 'projects'), claudeJson: args.claudeJson || path.join(os.homedir(), '.claude.json'), projects };
 };
 export const groupsOf = (env) => {
@@ -40,6 +41,7 @@ export async function gather(env, { n = 10 } = {}) {
   const inv = diskInventory(env.home, env.claudeJson);
   const cache = new Map();
   const resolve = (cwds) => { const k = cwds.join('|'); if (!cache.has(k)) cache.set(k, diskSkills(env.home, cwds)); return cache.get(k); };
+  const PROJECTS = Object.keys(env.projects);
   const worktrees = {}; const memory = {}; const samples = {};
   for (const id of PROJECTS) {
     const wr = readJson(path.join(env.vault, 'projects', id, 'worktree-removal.json'), { rows: [], eligibleNames: [] });
@@ -79,10 +81,10 @@ async function main() {
     const core = renderProposal(ctx, { detail: false });
     // Fail closed: the Core copy is checked against the term list before it is written.
     const terms = loadTerms(env.vault); const hits = findHits('changes/001-phase-0/0.7-proposal.md', core, terms);
-    if (hits.length) throw new Error(`Core proposal holds ${hits.length} registered term row(s) (${hits.map((h) => h.id + ':' + h.kind).join(', ')}); not written`);
+    if (hits.length) throw new Error(`Core proposal holds ${hits.length} registered term row(s) (${hits.map((h) => h.kind).join(', ')}); not written`);
     const target = path.join(env.core, 'changes', '001-phase-0', '0.7-proposal.md');
     fs.writeFileSync(target, core);
-    for (const id of PROJECTS) { const p = ctx.projection[id]; console.log(`${id}: before ${p.before}, after ${p.after}, difference ${p.difference}`); }
+    for (const [id, p] of Object.entries(ctx.projection)) { console.log(`${id}: before ${p.before}, after ${p.after}, difference ${p.difference}`); }
     console.log('wrote ' + target);
   }
 }

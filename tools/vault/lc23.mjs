@@ -3,12 +3,12 @@
 //        node tools/vault/lc23.mjs --vault <path> --pre-push <remote>   (reads git's pre-push lines on stdin)
 //        node tools/vault/lc23.mjs --vault <path> --rev <rev>            (every commit reachable from <rev>)
 // Exit 0 clean · 1 boundary broken · 2 failed closed (no list, stale list, self-test, git error).
-// Prints file, line, kind and project id; never a value.
+// Prints file (registered values masked), line and kind; never a value or a project id, which may be a term (plan 045).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadTerms, findHits, FailClosed } from '../lib/terms.mjs';
+import { loadTerms, findHits, FailClosed, maskTerms } from '../lib/terms.mjs';
 import { parse } from '../lib/yaml-subset.mjs';
 
 // projects/<id>/ holds the project's tickets, metrics and archived memory (plan 011); the older roots tickets/<id>/,
@@ -174,11 +174,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const stdin = mode === 'pre-push' ? fs.readFileSync(0, 'utf8') : '';
     const hits = run({ vault, mode, remote: arg('--pre-push'), stdin, rev: arg('--rev') });
+    let terms = null; try { terms = loadTerms(vault); } catch { /* run() already failed closed without the list */ }
+    const masked = (f) => (terms ? maskTerms(f, terms) : f.replace(/^projects\/[^/]+\//, 'projects/***/'));
     for (const h of hits) {
-      const where = h.line ? `${h.file}:${h.line}` : h.file; const c = h.commit ? ` (commit ${h.commit})` : '';
+      const file = masked(h.file); const where = h.line ? `${file}:${h.line}` : file; const c = h.commit ? ` (commit ${h.commit})` : '';
       if (h.kind === 'local-only-path') say(`${where}${c}: tracked path that stays on this machine`);
-      else if (h.kind === 'local-only-project') say(`${where}${c}: tracked file of local-only project ${h.ids}`);
-      else say(`${where}${c}: registered ${h.kind} of project ${h.ids} outside its paths`);
+      else if (h.kind === 'local-only-project') say(`${where}${c}: tracked file of a local-only project`);
+      else say(`${where}${c}: registered ${h.kind} outside its project's paths`);
     }
     if (hits.length) { say(`${hits.length} hit(s). Move the text to its project's keyed paths; a local-only project is never tracked.`); process.exit(1); }
   } catch (e) {

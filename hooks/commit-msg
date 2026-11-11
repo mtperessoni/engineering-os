@@ -1,0 +1,12 @@
+#!/bin/sh
+# Core commit-msg (plan 045): the registered-term check on the commit message, so a client name never reaches the
+# history through a message. Fails closed. Enabled with: git config core.hooksPath hooks
+root=$(git rev-parse --show-toplevel) || exit 1
+if ! command -v node >/dev/null 2>&1; then
+  echo "commit-msg: node is not on the PATH (Node 24 is required)." >&2
+  exit 1
+fi
+node "$root/tools/hooks/term-check.mjs" --repo "$root" --message "$1" || {
+  echo "commit-msg: the commit message names a registered value (the lines above); nothing was committed." >&2
+  exit 1
+}

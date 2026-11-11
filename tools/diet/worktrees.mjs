@@ -128,8 +128,7 @@ async function main() {
   // Repositories per project: paths come from project.yaml (the first path of each repo entry); bases from bindings.pr_base.
   const baseOf = (p, key) => { const b = p.bindings?.pr_base; return typeof b === 'object' ? b?.[key] : b; };
   const all = [];
-  for (const id of ['a', 'b', 'c']) {
-    const p = env.projects[id]; const repos = [];
+  for (const [id, p] of Object.entries(env.projects)) { const repos = [];
     for (const [key, r] of Object.entries(p.repos || {})) {
       const main = (r.paths || []).find((x) => !x.endsWith('*')); if (!main) continue;
       const bb = baseOf(p, key);

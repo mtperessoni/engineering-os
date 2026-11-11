@@ -1,6 +1,6 @@
 # Plan 045: one way to configure a project, each company kept apart
 
-Status: slice 1 in progress; slice 2 waits for its own yes (design review below). Owner's yes, 2026-11-11: "siga em frente com seu plano e implemente tudo o que você acha que é recomendado". Client names stay out of this file (term check): the projects are called by their opaque ids here, and the names the owner chose are in each project's Vault folder.
+Status: slice 1 done; slice 2 built, its renames wait for the projects' sessions to close. Owner's yes, 2026-11-11: "siga em frente com seu plano e implemente tudo o que você acha que é recomendado". Client names stay out of this file (term check): the projects are called by their opaque ids here, and the names the owner chose are in each project's Vault folder.
 
 ## Why
 
@@ -23,7 +23,7 @@ Engineering OS must be reusable on any machine and for clients of different comp
 ## Slices
 
 1. Configuration, credentials and guide (this delivery): D1 to D4; `tools/cron` reads the job's project credentials through D3; the account context and project-named variables in each Vault `project.yaml` and the secrets file; the guide `docs/guides/configure-projects.md`, linked from the docs router and the README.
-2. Names (D5): re-scoped after the design review, its own sheet and yes.
+2. Names (D5), owner's yes 2026-11-11 ("implemente o slice 2 também"): a confidential or restricted id of 6 or more characters is a term of its own project, with its variable form; an id that is another project's term is refused. The term check also reads staged paths and, through a new `hooks/commit-msg`, the commit message; the hooks and LC-23 print no project id. `tools/diet` and `tools/baseline` read the work projects from the registry (`tools/lib/projects.mjs`). `tools/vault/rename-project.mjs` renames a project: it refuses while a live session works in the project's folders, holds the Vault lock, never rewrites a run. Then each work project is renamed to its repository name.
 
 Out of scope: moving the account map into the Vault (it holds addresses); the Claude profile per context (memory `account-separation`); the cockpit (plan 046).
 
@@ -55,3 +55,11 @@ Findings that shape slice 2, each probable until checked:
   - The guide was followed by a subagent reading only it: 4 checks behaved as its table says, and 4 gaps were fixed (`--project` compares all projects, the name's words count, flags documented, MCP matching explained).
   - Full suite: 1856 tests, 1850 pass; 1 timing failure in an untouched cockpit test, which passes alone; 4 todo, all known.
   - Left for the owner: project b's ClickUp has no server in its context; two configured MCP servers are in no context.
+- 2026-11-11, slice 2 built (owner's yes):
+  - Terms: a confidential or restricted id of 6 or more characters, with its `_` form, is a term of its own project. An id that is, holds or sits inside another project's term is refused.
+  - Hooks: term-check also reads staged paths, and a new `hooks/commit-msg` reads the message. term-check and LC-23 print no project id and mask paths (`maskTerms`).
+  - diet and baseline read the work projects from the registry. The new `tools/vault/rename-project.mjs` has 5 tests.
+  - Project b was renamed (97 files, no run). Projects a (227 files) and c (16 files) pass the dry run and wait for their live sessions to close; then the read rule in the a repository's local settings follows.
+  - Review: round 1 found 1 High (the message check skipped # lines, which `-F` keeps) and 5 Medium. All were fixed, along with the cheap Lows. Round 2 found no Critical or High.
+  - Lows left, each in the safe direction or rare: `relatedRewrite` reads only a one-line flow list; `projects/<id>.` before a full stop is not rewritten; the legacy-root check also refuses `metrics/reports|history/<id>`; the rollback test fails before another project's registry is written; the commit-message check ignores the allowlist and reads `# On branch` in editor commits.
+  - Tests: 124 of the touched tools pass. Full suite: 1887 tests, 1880 pass; 2 failures are not this slice's (plan 047's ClickUp key test, then uncommitted; the known cockpit timing test).

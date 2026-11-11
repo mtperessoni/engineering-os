@@ -19,7 +19,7 @@ So "memory" is not a separate store ([taxonomy.md](taxonomy.md)). Persistent mem
 Each project has `vault:projects/<id>/project.yaml` (fictional example):
 
 ```yaml
-id: p1                             # opaque: never a registered term, so paths and allowlist lines name no client
+id: acme-web                       # the repository name; a confidential id is a term of its own project (plan 045)
 name: ACME web product
 account: acme                      # its context in the user-level account map, or none (fictional repositories); plan 045
 repos:                             # one product, one or more repositories, each with a key
