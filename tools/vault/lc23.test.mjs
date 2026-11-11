@@ -80,7 +80,7 @@ test('local-only is computed: remote, restricted, or no allowlist line each keep
 // ---- hooks in scratch Vaults -----------------------------------------------------------------------------------
 test('commit: a seeded term, ticket key or entry id outside its project is rejected, and no value is printed', T, () => {
   const { m1 } = scratchVault({ push: false });
-  for (const [text, re] of [['the AlphacoWeb rollout\n', /registered term of project a/], ['see ALP-12 for details\n', /registered key of project a/], ['follows alp-entry-one\n', /registered entry of project a/]]) {
+  for (const [text, re] of [['the AlphacoWeb rollout\n', /registered term outside its project's paths/], ['see ALP-12 for details\n', /registered key outside its project's paths/], ['follows alp-entry-one\n', /registered entry outside its project's paths/]]) {
     stage(m1, 'knowledge/n.md', text);
     const r = commit(m1); assert.notEqual(r.status, 0, 'accepted'); assert.match(r.stderr, re); noValues(r.stderr);
     git(m1, 'rm', '-q', '--cached', 'knowledge/n.md');
@@ -94,19 +94,20 @@ test('commit: own paths pass, a shared org name passes in B and C only, a relate
   stage(m1, 'projects/e/notes.md', 'echoco works with alphaco\n'); // e lists a as related, both cleared
   const ok = commit(m1); assert.equal(ok.status, 0, ok.stderr);
   stage(m1, 'projects/a/more.md', 'sharedorg\n'); // a does not register sharedorg
-  const bad = commit(m1); assert.notEqual(bad.status, 0); assert.match(bad.stderr, /registered term of project b\/c/); noValues(bad.stderr);
+  const bad = commit(m1); assert.notEqual(bad.status, 0); assert.match(bad.stderr, /registered term outside its project's paths/); noValues(bad.stderr);
 });
 
 test('commit: a restricted fixture term inside an allowed project that lists it as related is rejected', T, () => {
   const { m1 } = scratchVault({ push: false });
   stage(m1, 'projects/d/notes.md', 'zorblat appears here\n'); // d lists r as related, r is local-only
-  const r = commit(m1); assert.notEqual(r.status, 0); assert.match(r.stderr, /registered term of project r/); noValues(r.stderr);
+  const r = commit(m1); assert.notEqual(r.status, 0); assert.match(r.stderr, /registered term outside its project's paths/); noValues(r.stderr);
+  assert.match(r.stderr, /projects\/d\/notes\.md/, 'a path with no registered value prints as is');
 });
 
 test('commit: a tracked file of a local-only project is rejected even without a term', T, () => {
   const { m1 } = scratchVault({ push: false });
   stage(m1, 'projects/r/n.md', 'plain text\n', true);
-  const r = commit(m1); assert.notEqual(r.status, 0); assert.match(r.stderr, /tracked file of local-only project r/);
+  const r = commit(m1); assert.notEqual(r.status, 0); assert.match(r.stderr, /tracked file of a local-only project/);
   git(m1, 'rm', '-q', '--cached', 'projects/r/n.md');
   stage(m1, 'os-plan/p.md', 'plain text\n', true);
   const o = commit(m1); assert.notEqual(o.status, 0); assert.match(o.stderr, /stays on this machine/);
@@ -142,7 +143,7 @@ test('push: when a clearance is withdrawn, the files already tracked are refused
   const c = gitr(m1, ['commit', '-q', '--no-verify', '-m', 'unrelated']); assert.equal(c.status, 0, c.stderr);
   const p = gitr(m1, ['push', '-q', 'origin', 'main']);
   assert.notEqual(p.status, 0, 'pushed tracked files of a project that is now local-only');
-  assert.match(p.stderr, /local-only project a/);
+  assert.match(p.stderr, /tracked file of a local-only project/);
 });
 
 test('evidence binaries stay ignored under an allowlisted runs/ or tickets/ root (review M2)', T, () => {
@@ -176,7 +177,7 @@ test('push: with remote: allowed set on the restricted fixture the pre-push stil
   git(m1, 'add', '.gitignore');
   const c = gitr(m1, ['commit', '-q', '--no-verify', '-m', 'r']); assert.equal(c.status, 0, c.stderr);
   const p = gitr(m1, ['push', '-q', 'origin', 'main']); assert.notEqual(p.status, 0);
-  assert.match(p.stderr, /local-only project r/);
+  assert.match(p.stderr, /tracked file of a local-only project/);
 });
 
 test('push: the first push covers the whole history, a leak removed later still blocks it', T, () => {

@@ -4,18 +4,19 @@
 // are measured and reported, never planned. Node >= 24, no dependencies.
 import { median, entityTokens } from './inventory.mjs';
 
-export const PROJECTS = ['a', 'b', 'c'];
-const ANYWHERE = [...PROJECTS, 'other']; // `temp` (synthetic evaluation sessions) is not use
 export const HOLD_DAYS = 30; // a skill or agent edited within this many days is held for the owner, not planned
 
 const usedAs = (rows, kinds, name) => rows.filter((r) => kinds.includes(r.kind) && r.name === name);
-function usageOf(rows, kinds, match) {
-  const per = Object.fromEntries(ANYWHERE.map((g) => [g, 0])); let last = null; let temp = 0;
+// The projects are the keys of `samples` (the registry's work projects, plan 045); `temp` (synthetic evaluation
+// sessions) is not use, `other` (any other project) is.
+function usageOf(rows, kinds, match, ids) {
+  const anywhere = [...ids, 'other'];
+  const per = Object.fromEntries(anywhere.map((g) => [g, 0])); let last = null; let temp = 0;
   for (const r of rows) {
     if (!kinds.includes(r.kind) || !match(r.name)) continue;
     for (const [g, v] of Object.entries(r.byGroup)) { if (g === 'temp') { temp += v.count; continue; } per[g] = (per[g] || 0) + v.count; if (v.last && (!last || v.last > last)) last = v.last; }
   }
-  const total = ANYWHERE.reduce((n, g) => n + (per[g] || 0), 0);
+  const total = anywhere.reduce((n, g) => n + (per[g] || 0), 0);
   return { total, per, last, temp };
 }
 
@@ -24,18 +25,18 @@ export const classOfServer = (key, userMcp) => userMcp.includes(key) ? 'user' : 
 
 /** `ages` maps a personal skill or agent name to the days since its file changed (for the hold rule). */
 export function decide({ inv, usage, samples, ages = {} }) {
-  const rows = usage.rows;
-  const skills = inv.personalSkills.map((name) => ({ name, ...usageOf(rows, SKILL_KINDS, (n) => n === name), ageDays: ages[`skill:${name}`] ?? null }));
-  const agents = inv.agents.map((a) => ({ name: a.name, file: a.file, ...usageOf(rows, ['agent'], (n) => n === a.name), ageDays: ages[`agent:${a.name}`] ?? null }));
+  const rows = usage.rows; const PROJECTS = Object.keys(samples);
+  const skills = inv.personalSkills.map((name) => ({ name, ...usageOf(rows, SKILL_KINDS, (n) => n === name, PROJECTS), ageDays: ages[`skill:${name}`] ?? null }));
+  const agents = inv.agents.map((a) => ({ name: a.name, file: a.file, ...usageOf(rows, ['agent'], (n) => n === a.name, PROJECTS), ageDays: ages[`agent:${a.name}`] ?? null }));
   const plugins = [...new Set([...Object.keys(inv.enabledPlugins), ...inv.installedPlugins])].map((id) => {
     const name = id.split('@')[0];
-    return { id, name, enabled: inv.enabledPlugins[id] !== false && inv.enabledPlugins[id] !== undefined, ...usageOf(rows, SKILL_KINDS, (n) => n.startsWith(`${name}:`)) };
+    return { id, name, enabled: inv.enabledPlugins[id] !== false && inv.enabledPlugins[id] !== undefined, ...usageOf(rows, SKILL_KINDS, (n) => n.startsWith(`${name}:`), PROJECTS) };
   });
   const serverKeys = new Set(); const label = {};
   for (const id of PROJECTS) for (const s of samples[id] || []) for (const sv of s.parts.servers) { serverKeys.add(sv.key); label[sv.key] = sv.label; }
   for (const k of inv.userMcp) serverKeys.add(k);
   const mcp = [...serverKeys].sort().map((key) => {
-    const u = usageOf(rows, ['mcp'], (n) => n === key);
+    const u = usageOf(rows, ['mcp'], (n) => n === key, PROJECTS);
     const perProject = Object.fromEntries(PROJECTS.map((id) => {
       const ss = samples[id] || [];
       const loaded = ss.filter((s) => s.parts.servers.some((sv) => sv.key === key) || (s.parts.deferredByKey[key] || 0) > 0).length;

@@ -1,9 +1,8 @@
 // Renders the 0.7 proposal (slice 0.7). Pure: data in, markdown out. Two versions from the same data: the Core one names
 // project letters only (team-owned names and paths are masked), the Vault one carries the real names. Nothing is applied.
 // Node >= 24, no dependencies.
-import { PROJECTS, HOLD_DAYS } from './plan.mjs';
+import { HOLD_DAYS } from './plan.mjs';
 
-const L = (id) => id.toUpperCase();
 const row = (cells) => `| ${cells.join(' | ')} |`;
 const table = (head, rows) => [row(head), `|${head.map(() => '---').join('|')}|`, ...rows.map(row)].join('\n');
 const code = (s) => `\`${s}\``;
@@ -14,12 +13,14 @@ const fmt = (n) => Number(n).toLocaleString('en-US');
 /** Mask team-owned names for the Core version. */
 function masker(detail, d) {
   const teamMcp = d.mcp.filter((m) => m.cls === 'project').map((m) => m.key);
-  return (name) => (detail ? name : (teamMcp.includes(name) ? `<${L('team')} server ${teamMcp.indexOf(name) + 1}>` : name));
+  return (name) => (detail ? name : (teamMcp.includes(name) ? `<TEAM server ${teamMcp.indexOf(name) + 1}>` : name));
 }
 
 export function renderProposal(ctx, { detail = false } = {}) {
   const { date, evidence, inv, decision: d, projection, medians, memory, worktrees, facts, backupDir, repos, ignoredLocal } = ctx;
   const mk = masker(detail, d);
+  // The projects are the keys of the data; both copies label them by letter (A, B, C...), never by id (plan 045).
+  const PROJECTS = Object.keys(projection); const L = (id) => String.fromCharCode(65 + PROJECTS.indexOf(id));
   const total = PROJECTS.reduce((n, id) => n + (evidence.sessions[id] || 0), 0);
   const out = [];
   out.push(`# 0.7 listing, MCP and memory-index diet: proposal (NOT applied)${detail ? ' (Vault detail: real names)' : ''}`, '',
@@ -31,7 +32,7 @@ export function renderProposal(ctx, { detail = false } = {}) {
 
   out.push('## 2. Disable list', '', '### 2a. User level (every project)', '',
     `**\`skillOverrides\` in \`%USERPROFILE%\\.claude\\settings.json\`** (value \`off\`: hidden from the model and from \`/name\`; \`"user-invocable-only"\` is the softer alternative that keeps \`/name\`). Today the file has no \`skillOverrides\`.`, '');
-  out.push(decision2(d.skills, d.user.skills, 'skill'), '');
+  out.push(decision2(d.skills, d.user.skills, 'skill', PROJECTS), '');
   if (d.user.skillsHeld.length) out.push(`Held (changed in the last ${HOLD_DAYS} days, no use yet): ${list(d.user.skillsHeld)}. Your call: add them to the list, or keep.`, '');
   out.push('```json', `"skillOverrides": ${obj(d.user.skills)}`, '```', '',
     `**Personal agents moved to a disabled folder** (\`%USERPROFILE%\\.claude\\agents-disabled\\\`, not scanned by the harness). Never used: ${list(d.user.agents)}.${d.user.agentsHeld.length ? ` Held: ${list(d.user.agentsHeld)}.` : ''} Agents in use are kept: ${list(d.agents.filter((a) => a.total > 0).map((a) => a.name))}.`, '',
@@ -48,8 +49,8 @@ export function renderProposal(ctx, { detail = false } = {}) {
 
   out.push('### 2c. MCP servers: use and cost', '',
     'How a server is switched off per project without touching a tracked file: in a session opened in that project run `/mcp` and disable it, or set `disabledMcpServers` under that project\'s entry in `%USERPROFILE%\\.claude.json` with no Claude session open (the file also holds account tokens: it is never copied, and the restore below does not rewrite it; re-enable in `/mcp`). The name format of a connector entry is confirmed by the first `/mcp` toggle (spike, 2 min). Today every project entry there has an empty `disabledMcpServers`.', '',
-    table(['Server', 'Kind', 'Uses A / B / C', 'Last use', 'First-turn tokens A / B / C (median)', 'Plan'],
-      d.mcp.map((m) => [code(mk(m.key)), m.cls, `${m.per.a} / ${m.per.b} / ${m.per.c}`, m.last || 'never', PROJECTS.map((id) => (m.perProject[id].loaded ? m.perProject[id].tokens : '-')).join(' / '),
+    table(['Server', 'Kind', `Uses ${PROJECTS.map(L).join(' / ')}`, 'Last use', `First-turn tokens ${PROJECTS.map(L).join(' / ')} (median)`, 'Plan'],
+      d.mcp.map((m) => [code(mk(m.key)), m.cls, PROJECTS.map((id) => m.per[id] || 0).join(' / '), m.last || 'never', PROJECTS.map((id) => (m.perProject[id].loaded ? m.perProject[id].tokens : '-')).join(' / '),
         m.cls === 'project' ? 'team-owned: reported, never edited' : PROJECTS.map((id) => (d.local[id].mcp.includes(m.key) ? `off in ${L(id)}` : null)).filter(Boolean).join(', ') || 'keep'])), '');
 
   out.push('## 3. Measured and not edited: team-owned and harness entries', '',
@@ -97,7 +98,7 @@ export function renderProposal(ctx, { detail = false } = {}) {
   return out.join('\n');
 }
 
-function decision2(all, off, kind) {
-  const rows = all.map((s) => [code(s.name), s.total, s.per.a + ' / ' + s.per.b + ' / ' + s.per.c, s.last || 'never', s.ageDays === null ? '-' : s.ageDays, off.includes(s.name) ? 'off' : s.total === 0 ? 'held' : 'keep (used)']);
-  return table([kind === 'skill' ? 'Personal skill' : 'Entry', 'Uses', 'A / B / C', 'Last use', 'File changed (days ago)', 'Plan'], rows);
+function decision2(all, off, kind, ids) {
+  const rows = all.map((s) => [code(s.name), s.total, ids.map((id) => s.per[id] || 0).join(' / '), s.last || 'never', s.ageDays === null ? '-' : s.ageDays, off.includes(s.name) ? 'off' : s.total === 0 ? 'held' : 'keep (used)']);
+  return table([kind === 'skill' ? 'Personal skill' : 'Entry', 'Uses', ids.map((_, i) => String.fromCharCode(65 + i)).join(' / '), 'Last use', 'File changed (days ago)', 'Plan'], rows);
 }

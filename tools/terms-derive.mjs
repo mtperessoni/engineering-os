@@ -1,12 +1,14 @@
 // Writes the Vault's machine-local term list, local/terms.txt, from every projects/<id>/project.yaml
 // (plan 0.0 D4-D6). Rows: <id>\t<kind>\t<value>, kinds term | key | entry | selftest. LF, no header.
 // Usage: node tools/terms-derive.mjs [--vault <path>]   (default: vault_path in Core's eos.yaml)
-// Fails closed on any registry it cannot read exactly. Never prints a value.
+// Fails closed on any registry it cannot read exactly. Never prints a value other than a project's own folder name,
+// which since plan 045 may be a term: its messages stay in the owner's terminal.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parse } from './lib/yaml-subset.mjs';
+import { LONG, occurs } from './lib/terms.mjs';
 
 const SENSITIVITY = ['public', 'internal', 'confidential', 'restricted'];
 const REMOTE = ['allowed', 'local-only'];
@@ -15,7 +17,7 @@ const ID_RE = /^[a-z][a-z0-9-]{0,15}$/;
 function validate(id, o) {
   const where = `projects/${id}/project.yaml`;
   if (o.id !== id) throw new Error(`${where}: id "${o.id}" does not match its folder`);
-  if (!ID_RE.test(id)) throw new Error(`${where}: id must be short, lowercase and opaque`);
+  if (!ID_RE.test(id)) throw new Error(`${where}: id must be at most 16 lowercase letters, digits and dashes, starting with a letter`);
   if (!SENSITIVITY.includes(o.sensitivity)) throw new Error(`${where}: sensitivity must be one of ${SENSITIVITY.join(', ')}`);
   if (!REMOTE.includes(o.remote)) throw new Error(`${where}: remote must be one of ${REMOTE.join(', ')}`);
   if (o.sensitivity === 'restricted' && o.remote !== 'local-only') throw new Error(`${where}: a restricted project must be remote: local-only`);
@@ -56,11 +58,32 @@ export function derive({ vault, write = true }) {
     validate(id, o);
     return o;
   });
-  const terms = new Set(regs.flatMap((o) => o.confidential_terms.map((t) => t.toLowerCase())));
-  for (const id of ids) if (terms.has(id)) throw new Error(`project id "${id}" is a registered term; ids must be opaque (plan 0.0 D3)`);
+  // Plan 045: a project is named after its repository, so a confidential id may be a client name. Such an id is a term
+  // of its own project, with its variable form (acme-web -> acme_web), and must be LONG enough to match inside a
+  // variable name. An id of LONG or more characters names itself; a shorter one stays opaque and is never a term.
+  const named = (o) => ['confidential', 'restricted'].includes(o.sensitivity) && o.id.length >= LONG;
+  const forms = (o) => (named(o) ? [o.id, o.id.replace(/-/g, '_')] : []);
+  const ownTerms = (o) => new Set([...o.confidential_terms.map((t) => t.trim().toLowerCase()), ...forms(o)]);
+  for (const o of regs) {
+    if (o.id.length < LONG && o.confidential_terms.some((t) => t.trim().toLowerCase() === o.id)) throw new Error(`projects/${o.id}/project.yaml: an id that names a term needs at least ${LONG} characters`);
+    // An id is never another project's term, and no form of it holds, or sits inside, a term the project does not
+    // register itself: either way its own files would match another project's term (LC-23) and the reverse.
+    const mine = ownTerms(o);
+    for (const p of regs) {
+      if (p === o) continue;
+      if (p.confidential_terms.some((t) => t.trim().toLowerCase() === o.id)) throw new Error(`projects/${o.id}/project.yaml: the id is a registered term of another project`);
+      for (const t of ownTerms(p)) {
+        if (mine.has(t)) continue;
+        if (forms(o).some((f) => occurs(f, t) || occurs(t, f))) throw new Error(`projects/${o.id}/project.yaml: the id overlaps a registered term of another project; register that term here too, or choose another id`);
+      }
+    }
+  }
   const rows = [];
   for (const o of regs) {
-    for (const t of o.confidential_terms) rows.push({ id: o.id, kind: 'term', value: t.trim() });
+    const own = new Set();
+    const term = (v) => { if (!own.has(v.toLowerCase())) { own.add(v.toLowerCase()); rows.push({ id: o.id, kind: 'term', value: v }); } };
+    for (const t of o.confidential_terms) term(t.trim());
+    if (['confidential', 'restricted'].includes(o.sensitivity) && o.id.length >= LONG) { term(o.id); term(o.id.replace(/-/g, '_')); }
     for (const k of trackerKeys(o)) rows.push({ id: o.id, kind: 'key', value: k });
     for (const e of entryIds(path.join(dir, o.id, 'learnings'))) rows.push({ id: o.id, kind: 'entry', value: e });
   }

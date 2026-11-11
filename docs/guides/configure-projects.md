@@ -27,11 +27,11 @@ Each fact lives in one of them. `project.yaml` names its context and its variabl
 
 ## 2. Register the project
 
-1. Choose its id: short, lower-case letters, digits and dashes, at most 16 characters. Today the id must not be one of the project's confidential terms (`tools/terms-derive.mjs` refuses it), so that no path or allowlist line names the client.
+1. Choose its id: the name you call the project by, usually its main repository's name, in lower-case letters, digits and dashes, at most 16 characters (`acme-web`). For a confidential or restricted project the id is a client name, so `tools/terms-derive.mjs` registers it, and its variable form (`acme_web`), as terms of that project: they never reach Core, a commit message or a tracked path. Such an id needs at least 6 characters, so it is also found inside a variable name (`ACME_WEB_JIRA_TOKEN`), and must not overlap another project's term. Avoid a generic word (`frontend`): it would become a term too, and every commit that mentions it would be refused. To rename an existing project, close its sessions and run `node tools/vault/rename-project.mjs --from <id> --to <new-id> --dry-run`, then without `--dry-run`.
 2. Create `projects/<id>/project.yaml` in the Vault. The Acme web product, a front end and a BFF:
 
 ```yaml
-id: p7
+id: acme-web
 name: "Acme web (front end + BFF)"
 account: acme                     # its context in the account map (step 3); none only for fictional repositories
 repos:
@@ -50,7 +50,7 @@ bindings:
 
 3. Fill the rest of `bindings` (PR base branches, test, lint and type-check commands per repository) as [project-isolation.md §2](../architecture/project-isolation.md#2-project-registry) and §5 describe. `sensitivity`, `confidential_terms`, `remote` and `egress` are safety fields: they change only with the owner's yes (R-SAFE-01).
 4. Refresh the term list the commit hooks read: `node tools/terms-derive.mjs`.
-5. Check that a checkout resolves to the project: `node tools/which-lite.mjs --cwd <work>/acme/web` prints `id: p7`.
+5. Check that a checkout resolves to the project: `node tools/which-lite.mjs --cwd <work>/acme/web` prints `id: acme-web`.
 
 ## 3. Map the company's accounts
 

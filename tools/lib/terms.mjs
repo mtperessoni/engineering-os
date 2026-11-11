@@ -75,6 +75,27 @@ function matches(lower, v) {
   return false;
 }
 
+/** Whether `value` occurs in `text` as the matcher counts it (a whole word, or anywhere when LONG). */
+export const occurs = (text, value) => matches(String(text).toLowerCase(), String(value).toLowerCase());
+
+/** `text` with every span the matcher counts replaced by ***; overlapping spans merge, so no part of a value shows. */
+export function maskTerms(text, terms) {
+  const s = String(text); const lower = s.toLowerCase(); const spans = [];
+  for (const r of terms.rows) {
+    const v = r.value.toLowerCase(); if (!v) continue;
+    for (let i = lower.indexOf(v); i !== -1; i = lower.indexOf(v, i + 1)) {
+      const before = lower[i - 1]; const after = lower[i + v.length];
+      if (v.length >= LONG || ((!before || !WORD.test(before)) && (!after || !WORD.test(after)))) spans.push([i, i + v.length]);
+    }
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [a, b] of spans) { const last = merged.at(-1); if (last && a <= last[1]) last[1] = Math.max(last[1], b); else merged.push([a, b]); }
+  let out = ''; let at = 0;
+  for (const [a, b] of merged) { out += s.slice(at, a) + '***'; at = b; }
+  return out + s.slice(at);
+}
+
 /** Rows whose value occurs in `text` (word pass, or substring pass for long values), minus allowlisted ones. */
 export function findHits(file, text, terms) {
   const lower = String(text).toLowerCase(); const out = []; const seen = new Set();

@@ -37,7 +37,7 @@ function setup() {
     'id: a\nname: "Fixture"\nsensitivity: confidential\nconfidential_terms: [zorblat]\nremote: local-only\nrelated: []\nbindings:\n  tracker: { kind: jira, key: ZRB }\noverrides: {}\n');
   execFileSync(process.execPath, [path.join(CORE, 'tools', 'terms-derive.mjs'), '--vault', vault]);
   const core = tmp();
-  for (const rel of ['hooks/pre-commit', '.gitleaks.toml', 'tools/hooks/term-check.mjs', 'tools/lib/terms.mjs', 'tools/lib/yaml-subset.mjs', 'tools/terms-derive.mjs', 'tools/hooks/vault-pre-commit',
+  for (const rel of ['hooks/pre-commit', 'hooks/commit-msg', '.gitleaks.toml', 'tools/hooks/term-check.mjs', 'tools/lib/terms.mjs', 'tools/lib/yaml-subset.mjs', 'tools/terms-derive.mjs', 'tools/hooks/vault-pre-commit',
     'tools/doc-audit/check.mjs', 'tools/rules/map-check.mjs']) {
     write(path.join(core, rel), fs.readFileSync(path.join(CORE, rel)));
   }
@@ -64,11 +64,27 @@ test('Core and Vault: a clean commit passes, a seeded secret and a registered te
     const s = commit(repo, env); assert.notEqual(s.status, 0, 'secret accepted'); assert.match(s.stderr, /gitleaks found a secret/);
     git(repo, 'rm', '-q', '--cached', 'cfg.txt'); fs.rmSync(path.join(repo, 'cfg.txt'));
     write(path.join(repo, 'notes.md'), 'the ZorblatWeb rollout of ZRB-9\n'); git(repo, 'add', 'notes.md');
-    const t = commit(repo, env); assert.notEqual(t.status, 0, 'term accepted'); assert.match(t.stderr, /registered (term|key) of project a/);
+    const t = commit(repo, env); assert.notEqual(t.status, 0, 'term accepted'); assert.match(t.stderr, /registered (term|key)/);
+    assert.doesNotMatch(t.stderr, /of project a\b/, 'no project id printed: an id may be a term (plan 045)');
     assert.ok(!/zorblat/i.test(t.stderr), 'term printed');
     git(repo, 'rm', '-q', '--cached', 'notes.md');
   }
   assert.equal(git(vault, 'remote', '-v').trim(), '', 'the Vault has no remote');
+});
+
+test('Core: a term in a staged file\'s path or in the commit message is rejected, and never printed (plan 045)', { ...T, skip: GL ? false : 'gitleaks not found' }, () => {
+  const { core } = setup();
+  const env = envWith(GL);
+  git(core, 'add', '.');
+  assert.equal(commit(core, env).status, 0);
+  write(path.join(core, 'docs', 'zorblat-notes.md'), 'clean text\n'); git(core, 'add', 'docs/zorblat-notes.md');
+  const p = commit(core, env); assert.notEqual(p.status, 0, 'a term in a path accepted'); assert.match(p.stderr, /registered term/);
+  assert.ok(!/zorblat/i.test(p.stderr), 'term printed');
+  git(core, 'rm', '-q', '--cached', 'docs/zorblat-notes.md');
+  write(path.join(core, 'docs', 'notes.md'), 'clean text\n'); git(core, 'add', 'docs/notes.md');
+  const m = commit(core, env, 'Ship the Zorblat rollout'); assert.notEqual(m.status, 0, 'a term in the message accepted'); assert.match(m.stderr, /commit message/);
+  assert.ok(!/zorblat/i.test(m.stderr), 'term printed');
+  assert.equal(commit(core, env, 'Ship the notes').status, 0);
 });
 
 test('Core: a staged Markdown file with a dead link is rejected by the document check; a fixed one passes', { ...T, skip: GL ? false : 'gitleaks not found' }, () => {

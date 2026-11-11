@@ -20,7 +20,8 @@ const must = (vault, args, what) => {
 };
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-function takeLock(vault) {
+/** The Vault's writer lock (also taken by tools/vault/rename-project.mjs). Returns its release function. */
+export function takeLock(vault) {
   const gitDir = path.resolve(vault, must(vault, ['rev-parse', '--git-dir'], 'git rev-parse').trim());
   const f = path.join(gitDir, 'eos-sync.lock');
   for (let attempt = 0; attempt < 2; attempt++) {
