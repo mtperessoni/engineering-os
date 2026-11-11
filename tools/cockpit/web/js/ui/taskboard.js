@@ -61,13 +61,21 @@ function deliveryRow(row, active, { holder = true } = {}) {
 const flowTag = (flow) => (flow?.status ? html`<span class="ftag" title="${SOURCE_WORDS[flow.source] ?? 'Its source'} says: ${flow.statusFull ?? flow.status}">${flow.source && flow.source !== 'plans' ? html`<span class="ftag-src">${SOURCE_WORDS[flow.source] ?? flow.source}</span> ` : ''}${flow.status}</span>` : '');
 /** The card's key, in every mode (plan 047 D10): a ticket's or a plan's own, a PR's number; none for other work. */
 export const cardKey = (row) => (row.kind === 'ticket' || row.kind === 'plan' ? row.subject : row.kind === 'pr' ? `PR #${/-(\d+)$/.exec(row.subject)?.[1] ?? row.subject}` : null);
+/** A story's subtasks on its card (plan 048 D5): each the owner's open one with its status, and how many more its tracker
+ *  names that the owner's list lacks (someone else's, or finished). */
+export function subtasksLine(subs, others = null) {
+  if (!subs?.length) return '';
+  return html`<div class="wcard-subs"><span class="wcard-subs-h">${plural(subs.length, 'subtask')}</span>${subs.map((s) => html`<span class="wcard-sub ${s.category}" title="${s.title ?? s.id}"><b>${s.id}</b> ${s.status ?? ''}</span>`)}${
+    others ? html`<span class="wcard-sub-more">${others} more not on your list</span>` : ''}</div>`;
+}
+
 function flowLines(flow) {
   if (!flow) return '';
   const m = flow.mismatch;
   const source = SOURCE_WORDS[flow.source] ?? 'its source';
   return html`${m ? html`<p class="wcard-says">${SOURCE_WORDS[m.source] ?? m.source} says “${m.status}”, but PR #${m.pr} is ${m.why === 'merged' ? 'merged' : 'open'}.</p>` : ''}${
     flow.probable ? html`<div class="wcard-outside">Probable: a session opened a pull request, with no record from the code host.</div>` : ''}${
-    flow.outside ? html`<div class="wcard-outside">${flow.source && flow.source !== 'plans' ? `Not on your list in ${source}.` : `Not listed in ${source}.`}</div>` : ''}<div class="wcard-repos">${
+    flow.outside ? html`<div class="wcard-outside">${flow.source && flow.source !== 'plans' ? `Not on your list in ${source}.` : `Not listed in ${source}.`}</div>` : ''}${subtasksLine(flow.subtasks, flow.others)}<div class="wcard-repos">${
     flow.repos?.length ? flow.repos.map((r) => html`<span class="${r.how === 'probable' ? 'repo-prob' : ''}" title="${r.how}">${r.name}</span>`) : html`<span>no repository recorded</span>`}</div>`;
 }
 

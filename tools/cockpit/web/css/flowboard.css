@@ -25,7 +25,15 @@
 .wcard-says { margin: 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-xs); background: var(--wait-wash); font-size: var(--fs-sm); color: var(--ink); }
 .wcard.fprob { border-style: dashed; }
 .wcard-outside { color: var(--muted); font-size: var(--fs-xs); }
-/* Plan 047: the Tickets view has three columns, its source's categories; the work it does not list is one line above. */
+/* Plan 048 D5: a story's subtasks on its card, each edged by its category. */
+.wcard-subs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--ink-2); }
+.wcard-subs-h, .wcard-sub-more { color: var(--muted); }
+.wcard-sub { max-width: 100%; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-left: 3px solid var(--muted); border-radius: var(--r-xs); background: var(--surface-3); }
+.wcard-sub.doing { border-left-color: var(--accent); }
+.wcard-sub.done { border-left-color: var(--good); }
+.wcard-sub b { font-family: var(--mono); font-weight: var(--fw-bold); }
+.tk-subs-more { padding: var(--sp-2) var(--sp-3); }
+/* Plan 047: the Tickets view's columns are its source's categories (plan 048: and Code review); the work it does not list is one line above. */
 .fboard.tickets { grid-template-columns: repeat(4, minmax(240px, 1fr)); }
 .fcol-more { padding: var(--sp-1) 2px; font-size: var(--fs-xs); color: var(--muted); }
 .foutside { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--axis); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--ink-2); }

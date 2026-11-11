@@ -8,6 +8,49 @@ export const TASK_KEY = /^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
 
 const keysOf = (r) => [r.subject, ...(r.aliases ?? [])].map((k) => String(k).toUpperCase());
 
+/** A subtask's facts as its story's card lists them. */
+const subtaskOf = (t) => ({ id: t.id, title: t.title ?? null, status: t.status ?? null, category: t.category ?? 'todo', url: t.url ?? null });
+/** The facets of a story made from its subtasks: theirs, merged, so a filter that keeps them keeps it. */
+function mergedFacets(list) {
+  const out = {};
+  for (const t of list) for (const [k, v] of Object.entries(t.facets ?? {})) out[k] = [...new Set([...(out[k] ?? []), ...v])];
+  return out;
+}
+
+/** Plan 048 D1, D4, D5: a tracker's subtask folds into its parent, the story the owner delivers. The story lists its
+ *  subtasks and counts the ones its own read names that the owner's list lacks (`others`; null when not known). A story
+ *  the list lacks (assigned to someone else) is made from its subtasks' parent facts, where its first subtask stood. */
+export function foldSubtasks(list) {
+  const byId = new Map(list.map((t) => [String(t.id).toUpperCase(), t]));
+  const folds = new Map();
+  for (const t of list) {
+    const parent = t.subtask && t.parent ? String(t.parent).toUpperCase() : null;
+    if (parent && parent !== String(t.id).toUpperCase()) (folds.get(parent) ?? folds.set(parent, []).get(parent)).push(t);
+  }
+  if (!folds.size) return list;
+  const out = [];
+  const made = new Set();
+  for (const t of list) {
+    const parent = t.subtask && t.parent ? String(t.parent).toUpperCase() : null;
+    if (parent && folds.has(parent)) {
+      if (byId.has(parent) || made.has(parent)) continue;
+      made.add(parent);
+      const subs = folds.get(parent);
+      const facts = subs.find((s) => s.parent_title || s.parent_status) ?? t;
+      out.push({ id: t.parent, title: facts.parent_title ?? null, status: facts.parent_status ?? null, category: facts.parent_category ?? 'todo', priority: null, type: null,
+        due: null, version: null, parent: null, url: t.url ? String(t.url).replace(/[^/]+$/, encodeURIComponent(t.parent)) : null, facets: mergedFacets(subs),
+        subtask: false, from_subtasks: true, subtasks: subs.map(subtaskOf), others: null });
+      continue;
+    }
+    const subs = folds.get(String(t.id).toUpperCase());
+    if (!subs) { out.push(t); continue; }
+    const mine = new Set(subs.map((s) => String(s.id).toUpperCase()));
+    const known = Array.isArray(t.subtask_keys) ? t.subtask_keys : null;
+    out.push({ ...t, subtasks: subs.map(subtaskOf), others: known ? known.filter((k) => !mine.has(String(k).toUpperCase())).length : null });
+  }
+  return out;
+}
+
 /** Per project: its source's state and tasks, each with the rows that work on it (`row` is the one that speaks for it,
  *  its own project's first), and `outside`: active work of the project its source does not list. A tracker's list holds
  *  open tasks only, so finished work is not "outside", and an unread list has no outside at all. */
@@ -15,7 +58,7 @@ export function tasksOf(snap) {
   const rows = (snap.subjects ?? []).filter((r) => !r.alias_of);
   return (snap.sources ?? []).map((src) => {
     const own = rows.filter((r) => r.project === src.project);
-    const tasks = src.tasks.map((t) => {
+    const tasks = foldSubtasks(src.tasks).map((t) => {
       const key = String(t.id).toUpperCase();
       // A ticket key names one ticket everywhere; a plan's number means something only inside its project.
       const pool = /^plan-/i.test(t.id) ? own : rows;

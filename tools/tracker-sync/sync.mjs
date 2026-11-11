@@ -52,7 +52,7 @@ function writeAtomic(file, text) {
 
 // --- Jira Cloud (bindings.tracker: site, base?, key?, user_env, token_env) ---------------------------------------------
 const JIRA_EGRESS = 'tracker:jira-api';
-const JIRA_FIELDS = ['summary', 'status', 'priority', 'issuetype', 'duedate', 'fixVersions', 'parent', 'updated'];
+const JIRA_FIELDS = ['summary', 'status', 'priority', 'issuetype', 'duedate', 'fixVersions', 'parent', 'subtasks', 'updated'];
 const JIRA_CATEGORY = { new: 'todo', indeterminate: 'doing', done: 'done' };
 const JIRA_SITE = /^[a-z0-9-]+\.atlassian\.net$/i;
 const JIRA_GATEWAY = /^\/ex\/jira\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/i;
@@ -127,6 +127,13 @@ export function taskRecord(issue, { site, facetFields = null }) {
     category: JIRA_CATEGORY[f.status?.statusCategory?.key] ?? 'todo', priority: cut(f.priority?.name, WORD_MAX),
     type: cut(f.issuetype?.name, WORD_MAX), due: f.duedate ?? null, version: versions.length ? cut(versions.join(', '), WORD_MAX) : null,
     parent: f.parent?.key ?? null, updated: isoOf(f.updated), url: `${String(site).replace(/\/+$/, '')}/browse/${issue?.key}`,
+    // Plan 048 D3: a subtask folds into its parent's card; the parent's facts come with the field, so a parent assigned
+    // to someone else (not in the list) still has a title, a status and a column.
+    subtask: f.issuetype?.subtask === true, parent_title: cut(f.parent?.fields?.summary, TITLE_MAX) ?? null,
+    parent_status: cut(f.parent?.fields?.status?.name, WORD_MAX) ?? null,
+    parent_category: f.parent?.fields?.status?.statusCategory ? JIRA_CATEGORY[f.parent.fields.status.statusCategory.key] ?? 'todo' : null,
+    // Plan 048 D5: a story's subtasks by key only, so the board counts the ones not on the owner's list.
+    subtasks: (Array.isArray(f.subtasks) ? f.subtasks : []).map((s) => s?.key).filter((k) => typeof k === 'string' && k).map(String),
   };
   if (facetFields) {
     const facets = {};

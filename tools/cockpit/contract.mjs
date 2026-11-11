@@ -51,7 +51,7 @@
  * @property {'ok'|'not_connected'|'failed'|'none'} state failed keeps the last good list
  * @property {string|null} synced when a tracker's list was read; null for plans, read live
  * @property {string|null} error why it is not ok
- * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'}[]} tasks a plan adds `path`; a tracker's task adds priority, type, due, version, parent, updated and url
+ * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'}[]} tasks a plan adds `path`; a tracker's task adds priority, type, due, version, parent, updated and url; a Jira task adds subtask, parent_title, parent_status, parent_category and subtask_keys (the file's `subtasks`), which shared/tasks.mjs foldSubtasks folds into the story (plan 048)
  * @property {string|null} where a tracker's address (its Jira site's host, its ClickUp workspace), so the owner sees which company's source it is
  * @property {string[]} keys the credential keys its binding names in the secrets file; never a value
  * @property {{done: boolean, text: string}[]} steps what is left to connect it, while it is not connected (shared/connect.mjs)
@@ -106,7 +106,7 @@
  * @property {number} alerts
  * @property {string[]} aliases branch and PR subjects that name this ticket and are shown inside it (plan 013 D1)
  * @property {string|null} alias_of the ticket this branch or PR subject belongs to; the board hides such a row
- * @property {'branch'|'host'|'run'|null} alias_how what joined it: its branch names the ticket; the code host says the task holds this PR (confirmed); its run's sessions work on the task (probable)
+ * @property {'branch'|'host'|'run'|'mark'|'parent'|null} alias_how what joined it: its branch names the ticket; the code host says the task holds this PR (confirmed); its run's sessions work on the task (probable); the owner's link (plan 047 D6); a subtask's story (plan 048 D2), and what joins the subtask joins the story
  * @property {'problem'|'asks'|'pr_feedback'|'review'|'process'|'working'|'pr_waiting'|'pending'|'unconcluded'|'done'} work_state what the task is for the operator (shared/stages.mjs workState, plans 028, 029 and 041)
  * @property {{type: string, stations: {key: 'understand'|'plan'|'build'|'review'|'test'|'pr'|'done', state: 'passed'|'notes'|'now'|'wait'|'others'|'idle'|'failed'|'redo'|'todo'|'skipped', signal: string, probable: boolean, passedAt: string|null, events: {ts: string|null, word: string, kind: 'pass'|'fail'|'return'|'info', probable?: boolean}[]}[], at: string, holder: 'you'|'agent'|'others'|'nobody'|null, next: string|null, pr: number|null, since: string|null, returns: {from: string, to: string, count: number, open: boolean, why: {ts: string|null, word: string}[]}[], returned: number, open: number}} delivery its delivery pipeline (shared/delivery.mjs, plan 037): seven fixed stations, where it is, who holds it, each return a failed gate made
  * @property {{id: string, severity: string, text: string, since: string|null, blocking: boolean}[]} problems what is wrong with it, in words (shared/stages.mjs taskProblems, plan 029); a blocking one is its state
