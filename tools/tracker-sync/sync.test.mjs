@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TRACKER_FILE, clickupRecord, jiraBaseRefusal, jiraFacetFields, readClickup, readClickupAll, readJira, syncVault, taskRecord, withSecrets } from './sync.mjs';
+import { TRACKER_FILE, citedIds, clickupRecord, jiraBaseRefusal, jiraFacetFields, readClickup, readClickupAll, readJira, syncVault, taskRecord, withSecrets } from './sync.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { subjectDirs } from '../cockpit/sources/vault.mjs';
 
@@ -645,4 +645,133 @@ test('isolation: each project\'s file holds its own source\'s facets and filters
   assert.deepEqual(c.filters.map((x) => x.name), ['ClickUp only']);
   for (const call of jira.calls) assert.doesNotMatch(String(call.opts?.headers?.Authorization), /pk_sekret/);
   for (const call of cu.calls) assert.equal(call.opts.headers.Authorization, CU_ENV.CU_TOKEN);
+});
+
+// --- Plan 043: the tickets the sessions cite that the owner's list lacks, with whose they are ---------------------------
+const tickets = (v, id, names) => { for (const n of names) fs.mkdirSync(path.join(v, 'projects', id, 'tickets', n, 'logs'), { recursive: true }); };
+
+test('plan 043 citedIds: ticket folders of this tracker\'s keys that the list lacks, from every project', T, () => {
+  const subjects = ['SHOP-12', 'SHOP-30', 'shop-31', 'pr-shop-app-9', 'plan-043', 'OTHER-5', 'SHOP-30', 'WIP-x', 'adhoc-a-2026-11-01'];
+  assert.deepEqual(citedIds(subjects, { kind: 'jira', prefixes: ['shop'], own: new Set(['SHOP-12']) }), ['SHOP-30', 'SHOP-31']);
+  assert.deepEqual(citedIds(['CU-86abc', 'CAM-01', 'LEG-1', 'adhoc-x', 'CU-zz!'], { kind: 'clickup', prefixes: ['cam'], own: new Set() }), ['CU-86abc', 'CAM-01']);
+  assert.deepEqual(citedIds(subjects, { kind: 'jira', prefixes: [], own: new Set() }), [], 'no key known: nothing is guessed');
+});
+
+test('plan 043 syncVault (Jira): each cited ticket says whose it is, by name; a settled one is not read again', T, async () => {
+  const v = vault({ shop: jiraYaml(), core: 'id: core\nname: "Core"\nrepos: {}\n' });
+  tickets(v, 'shop', ['SHOP-12', 'SHOP-30', 'SHOP-32', 'SHOP-33', 'SHOP-34', 'plan-001']);
+  tickets(v, 'core', ['SHOP-31']);
+  const done = { name: 'Done', statusCategory: { key: 'done' } };
+  const table = {
+    'SHOP-30': issue('SHOP-30', { status: done, assignee: { accountId: 'acc-2', displayName: 'Ana Souza', emailAddress: 'ana@acme.test' } }),
+    'SHOP-31': issue('SHOP-31', { assignee: { accountId: 'acc-3', displayName: 'Bea Lima' } }),
+    'SHOP-32': issue('SHOP-32', { status: done, assignee: { accountId: 'acc-1', displayName: 'Me Person' } }),
+    'SHOP-33': issue('SHOP-33', { assignee: null }),
+  };
+  const make = () => {
+    const base = fakeJira();
+    const reads = [];
+    const fetchFn = async (url, opts) => {
+      const m = /\/rest\/api\/3\/issue\/([^/?]+)$/.exec(new URL(url).pathname);
+      if (!m) return base.fetchFn(url, opts);
+      reads.push(m[1]);
+      const body = table[m[1]];
+      return { ok: Boolean(body), status: body ? 200 : 404, json: async () => body ?? {} };
+    };
+    return { fetchFn, reads };
+  };
+  const first = make();
+  await syncVault({ vault: v, env: ENV, fetchFn: first.fetchFn, now: NOW });
+  const y = readBack(v);
+  const byId = Object.fromEntries((y.cited ?? []).map((c) => [c.id, c]));
+  assert.deepEqual(Object.keys(byId).sort(), ['SHOP-30', 'SHOP-31', 'SHOP-32', 'SHOP-33', 'SHOP-34'], 'on the list: not cited');
+  assert.deepEqual([byId['SHOP-34'].assignee, byId['SHOP-34'].owner, byId['SHOP-34'].title], [null, null, null], 'unreadable: an id that says nothing, so its turn moves on');
+  assert.equal(byId['SHOP-30'].read, NOW.toISOString());
+  assert.deepEqual([byId['SHOP-30'].assignee, byId['SHOP-30'].owner, byId['SHOP-30'].category], ['other', 'Ana Souza', 'done']);
+  assert.deepEqual([byId['SHOP-31'].assignee, byId['SHOP-31'].owner], ['other', 'Bea Lima'], 'a folder another project holds');
+  assert.deepEqual([byId['SHOP-32'].assignee, byId['SHOP-32'].owner], ['me', null], 'yours in Done stays yours');
+  assert.deepEqual([byId['SHOP-33'].assignee, byId['SHOP-33'].owner], ['none', null]);
+  assert.equal(byId['SHOP-30'].url, `${SITE}/browse/SHOP-30`);
+  const text = fs.readFileSync(fileOf(v), 'utf8');
+  for (const never of ['ana@acme.test', 'DESCRIPTION-MUST-NOT-LEAK', 'COMMENT-MUST-NOT-LEAK', 'PERSON-MUST-NOT-LEAK']) assert.ok(!text.includes(never), never);
+  assert.ok(first.reads.every((k) => /^SHOP-3\d$/.test(k)), 'only cited keys are read');
+
+  const again = make();
+  await syncVault({ vault: v, env: ENV, fetchFn: again.fetchFn, now: LATER });
+  assert.deepEqual(again.reads.sort(), ['SHOP-31', 'SHOP-33', 'SHOP-34'], 'a settled ticket is kept as held');
+  assert.equal(readBack(v).cited.find((c) => c.id === 'SHOP-30').owner, 'Ana Souza');
+});
+
+test('plan 043 syncVault (ClickUp): a cited task by its own id or its custom id, mine when one of its assignees is me', T, async () => {
+  const v = vault({ cu: cuYaml({ tracker: '{ kind: clickup, team: 123, token_env: CU_TOKEN, key_prefix: CAM }' }) });
+  tickets(v, 'cu', ['CU-86abc1', 'CU-b2', 'CAM-01']);
+  const base = fakeClickup();
+  const asked = [];
+  const fetchFn = async (url, opts) => {
+    const u = new URL(url);
+    const m = /^\/api\/v2\/task\/([^/]+)$/.exec(u.pathname);
+    if (!m) return base.fetchFn(url, opts);
+    asked.push(`${m[1]}${u.search}`);
+    const tasks = {
+      b2: cuTask('b2', { assignees: [{ id: 5, username: 'Ana Souza', email: 'ana@acme.test' }] }),
+      'CAM-01': cuTask('c3', { custom_id: 'CAM-01', status: { status: 'complete', type: 'closed' }, assignees: [{ id: 5, username: 'Ana Souza' }, { id: 77, username: 'Me' }] }),
+    };
+    const body = tasks[m[1]];
+    return { ok: Boolean(body), status: body ? 200 : 404, json: async () => body ?? {} };
+  };
+  await syncVault({ vault: v, env: CU_ENV, fetchFn, now: NOW });
+  const byId = Object.fromEntries((readBack(v, 'cu').cited ?? []).map((c) => [c.id, c]));
+  assert.deepEqual(Object.keys(byId).sort(), ['CAM-01', 'CU-b2'], 'the task on the list is not cited');
+  assert.deepEqual([byId['CU-b2'].assignee, byId['CU-b2'].owner], ['other', 'Ana Souza']);
+  assert.deepEqual([byId['CAM-01'].assignee, byId['CAM-01'].category], ['me', 'done']);
+  assert.ok(asked.includes('CAM-01?custom_task_ids=true&team_id=123') && asked.includes('b2'), asked.join(' '));
+  assert.ok(!fs.readFileSync(fileOf(v, 'cu'), 'utf8').includes('ana@acme.test'));
+});
+
+test('plan 043 cited reads: at most 40 a sync, the never read and longest unread first; a failed identity keeps the held list', T, async () => {
+  const v = vault({ shop: jiraYaml() });
+  const keys = Array.from({ length: 45 }, (_, i) => `SHOP-${100 + i}`);
+  tickets(v, 'shop', keys);
+  let reads = [];
+  let myselfOk = true;
+  const base = fakeJira();
+  const fetchFn = async (url, opts) => {
+    const p = new URL(url).pathname;
+    if (p.endsWith('/rest/api/3/myself') && !myselfOk) return { ok: false, status: 401, json: async () => ({}) };
+    const m = /\/rest\/api\/3\/issue\/([^/?]+)$/.exec(p);
+    if (!m) return base.fetchFn(url, opts);
+    reads.push(m[1]);
+    return { ok: true, status: 200, json: async () => issue(m[1], { assignee: { accountId: 'acc-2', displayName: 'Ana Souza' } }) };
+  };
+  await syncVault({ vault: v, env: ENV, fetchFn, now: NOW });
+  assert.equal(reads.length, 40, 'the budget');
+  const first = new Set(reads);
+  reads = [];
+  await syncVault({ vault: v, env: ENV, fetchFn, now: LATER });
+  const left = keys.filter((k) => !first.has(k));
+  assert.deepEqual(reads.slice(0, left.length).sort(), left.sort(), 'the five never read come first');
+  assert.equal(readBack(v).cited.length, 45);
+
+  myselfOk = false;
+  reads = [];
+  await syncVault({ vault: v, env: ENV, fetchFn, now: new Date('2026-11-08T14:00:00Z') });
+  assert.equal(readBack(v).cited.length, 45, 'the held list stays');
+});
+
+test('plan 043 ClickUp: an own id only from this project\'s folders; a task of another workspace is never kept', T, async () => {
+  assert.deepEqual(citedIds(['CU-aa', 'CU-bb'], { kind: 'clickup', prefixes: [], home: new Set(['CU-aa']) }), ['CU-aa']);
+  const v = vault({ cu: cuYaml(), other: cuYaml({ id: 'other', tracker: '{ kind: clickup, team: 999, token_env: CU_OTHER }' }) });
+  tickets(v, 'cu', ['CU-x1', 'CU-86abc1']);
+  tickets(v, 'other', ['CU-y2']);
+  const base = fakeClickup();
+  const asked = [];
+  const fetchFn = async (url, opts) => {
+    const m = /^\/api\/v2\/task\/([^/]+)$/.exec(new URL(url).pathname);
+    if (!m) return base.fetchFn(url, opts);
+    asked.push(m[1]);
+    return { ok: true, status: 200, json: async () => cuTask(m[1], { team_id: '555', assignees: [{ id: 5, username: 'Ana Souza' }] }) };
+  };
+  await syncVault({ vault: v, env: CU_ENV, fetchFn, now: NOW, project: 'cu' });
+  assert.deepEqual(asked, ['x1'], 'another project\'s own id is not read; the listed task (86abc1) is not cited');
+  assert.deepEqual(readBack(v, 'cu').cited.map((c) => [c.id, c.assignee]), [['CU-x1', null]], 'workspace 555 is not 123: nothing of it kept');
 });
