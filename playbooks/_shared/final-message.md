@@ -17,6 +17,7 @@ The message is a summary, not a second copy: the sheet or `report.md` holds the 
 - {Only the other claims the owner decides on: the reproduction or proof, the cause, the change; at most three} ({confirmed | probable}, {E-id})
 - {Pointer to the sheet or report.md, and to each drafted body with its state and size: "drafted in ship/ticket-comment.md, 11 lines, not posted"} ({confirmed}, {E-id})
 - {Only when a deviation was taken since the last sheet: each one} ({confirmed}, E-{step}-dev-{n})
+- {Hyper mode only, `shared/hyper.md` §2} **Assumed decisions:** {sheet item: option taken, because …; or none} ({confirmed}, E-{gate id}-snap)
 - Time: {minutes since the go-ahead answer} of the go-ahead estimate {min}; {total elapsed_min} in all against the scope estimate {min} ({confirmed}, E-{gate id}-snap, {E-id of each estimate})
 
 Choices (answer by number; the sheet's numbers; the recommended answer is marked):

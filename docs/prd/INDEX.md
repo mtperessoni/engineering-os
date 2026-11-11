@@ -30,7 +30,7 @@ The rendered site has one layout for every PRD, a flow strip per playbook, rule 
 
 | Playbook | Version described | PRD | Status of the PRD |
 |---|---|---|---|
-| bug-resolution | 0.5.0 (draft) | [bug-resolution/README.md](bug-resolution/README.md) | pilot, slice 1 of plan 008; autonomous mode on 2026-11-07 (ADR-0014) |
+| bug-resolution | 0.5.0 (draft) | [bug-resolution/README.md](bug-resolution/README.md) | pilot, slice 1 of plan 008; autonomous mode on 2026-11-07 (ADR-0014), hyper mode on 2026-11-10 (ADR-0015) |
 | feature-development | 0.5.0 (draft, a skill) | [feature-development/README.md](feature-development/README.md) | one page since v0.5: a skill with a small run record, plan 031 |
 | pr-feedback | 0.5.0 (draft, a skill) | [pr-feedback/README.md](pr-feedback/README.md) | one page since v0.5: a skill keeps no run, gates or phases |
 | pr-review | 0.4.3 (draft) | [pr-review/README.md](pr-review/README.md) | written, slice 3 of plan 008 |

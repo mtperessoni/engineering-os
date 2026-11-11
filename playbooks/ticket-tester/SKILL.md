@@ -40,6 +40,8 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 - comment, transition the ticket, approve, request changes, merge or deploy, except the final sheet's answered items ([R-OUT-01]);
 - kill a process by image name ([R-OPS-01]).
 
+**Hyper mode** (`shared/hyper.md`, read at S0 when the request asks for it): its gates pass as that file's §5 says.
+
 **Done means:** G-DOD passes over DOD-1 to DOD-7 at Finish (step 31), whatever the verdict.
 
 **Owner supplies:** the ticket, optionally a PR, a branch or a design link; every prerequisite the readiness check (step 12) finds missing, asked once before anything runs; the answers to G-ASK, the final sheet and, when it picks findings to fix, the fix sheet.

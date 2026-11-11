@@ -40,8 +40,8 @@
 | Case | What happens | Rules |
 |---|---|---|
 | The fix changes a contract between repositories or a data model | stop before the choices; reported as a size-L delivery | BUG-P3-06 |
-| The owner asked for autonomous mode and the go-ahead has no real choice | printed as a status; the recommended answers stand; the fix starts | BUG-P3-12 |
-| The owner asked for autonomous mode, but the cause is only probable or a high-risk default is unsettled | the go-ahead names the failing condition and waits for the owner | BUG-P3-12 |
+| The owner asked for hyper mode and no stop of the go-ahead holds | printed as a status; the recommended answers stand, a real choice marked assumed; the fix starts | BUG-P3-12 |
+| The owner asked for hyper mode, but a high-risk default is unsettled, a safety net or the security route is on the sheet, or the budget would pass | the go-ahead names the stop and waits for the owner | BUG-P3-12 |
 | Security defect (secret, personal data, authorization bypass, injection) | exploit detail stays in the run folder; go-ahead item 6 names who sees it; bodies name the area, fix and test only | BUG-P3-05, BUG-P7-06 |
 | The owner already said "fix it and open the PR" in the request | the sheets are still printed and asked; the PR item is marked recommended | RUN-GATE-05, RUN-OUT-04 |
 | A fix needs a file outside the approved list, another repository, or reaches the stop point | reopens the go-ahead with the delta | BUG-P4-08, RUN-LIFE-16 |

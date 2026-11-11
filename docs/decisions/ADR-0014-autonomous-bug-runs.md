@@ -2,7 +2,7 @@
 
 > Load this when you question why a bug run may pass its go-ahead without the owner's answer, or why its loops stop on lack of progress instead of a count.
 
-**Status:** accepted (2026-11-07); superseded in part (note below) · **Date:** 2026-11-07 · **Scope:** bug-resolution only, as a pilot
+**Status:** accepted (2026-11-07); superseded in part (note below); the mode itself superseded by [ADR-0015](ADR-0015-hyper-mode.md) on 2026-11-10 · **Date:** 2026-11-07 · **Scope:** bug-resolution only, as a pilot
 
 **Context.** The owner wants to start a bug run and leave it running, stepping in only to clarify: a blocker, a problem, or a question only the owner can answer. Before this decision, bug-resolution stopped at every go-ahead (G2) even when the sheet held no real choice, and an instruction in the opening request answered nothing ([R-SCOPE-01](../../rules/core.md), RUN-GATE-05). Its loops stopped on counts: a broken reproduction test was fixed and rerun once, and the diagnosis stopped after three rounds. Exploring a screen with a browser tool to build the reproduction routinely takes more than two attempts, and a round that refutes two candidates is progress. Owner inputs (credentials, role, tenant, base branch) surfaced only at G2 as defaults, so a wrong default could only be caught there.
 
@@ -22,4 +22,4 @@
 
 **Note (2026-11-09): superseded in part for the reproduction loop.** Progress alone proved too weak a stop: two audited runs took nine attempts, each with a changed failure, and reached red at 27 and 46 minutes. The loop now also has a ceiling of 5 attempts or 15 minutes per method ([reproduction.md §4](../../playbooks/bug-resolution/references/reproduction.md)). This is not the raised count rejected above, because reaching it does not end the run: it changes the approach, and a second method past its ceiling goes to G-REPRO, where the owner decides. The diagnosis rounds still stop on progress alone.
 
-**Note (2026-11-10): generalised by [ADR-0015](ADR-0015-hyper-mode.md).** `--hyper` is an autonomous mode for every delivery playbook. It passes every non-outward gate, not only G2, and it pushes and opens the PR at ship, which reverses this ADR's rejected alternative for that mode only. This pilot stays unchanged until slice 2 of plan 042 settles whether "modo autônomo" becomes an alias of `--hyper`.
+**Note (2026-11-10): generalised by [ADR-0015](ADR-0015-hyper-mode.md).** `--hyper` is an autonomous mode for every delivery playbook. It passes every non-outward gate, not only G2, and it pushes and opens the PR at ship, which reverses this ADR's rejected alternative for that mode only. On the owner's answer of 2026-11-10, "modo autônomo" is now an alias of `--hyper`, and `references/autonomous.md` is gone. Still in force here: the pre-flight, the progress stops of the loops and the reproduction ceiling.
