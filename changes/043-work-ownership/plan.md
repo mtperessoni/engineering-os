@@ -1,0 +1,43 @@
+# Plan 043: whose work each card is
+
+Status: slice 1 built; slices 2 and 3 wait for engineering-os-95's commit. Owner yes: 2026-11-11, "Move forward with your plan … committed and pushed", on the decision sheet of this session. Size L: three slices. The owner's review of the sheet, over four rounds, is the design review.
+
+## Why
+
+The owner works on tasks that are not theirs: code reviews run from Claude Code with no ticket, and tickets assigned to someone else. The Work board mixes them with the owner's own tasks. The owner wants each card to say whose work it is, and to filter by that.
+
+## Decisions
+
+- D1. Whose work a card is comes from its source of truth whenever one answers: the assignee of a ticket (Jira, ClickUp), the author of a PR (GitHub, Bitbucket), each compared with the owner's own identity in that source. Session signals (a review skill, the owner's commits) count only when no source answers.
+- D2. Four groups in the Responsible filter: **You** (the source says it is yours), **Local** (no source to ask: a plan, an ad hoc session, a branch with no ticket or PR; yours by default), each **other person** by name, and **Unassigned in source** (the ticket exists, nobody is on it). "Mine" selects You and Local.
+- D3. A Role per card: **owner**, **reviewer** (someone else's PR the owner reviewed), **support** (someone else's work the owner committed to).
+- D4. The display name of a ticket's assignee and of a PR's author is recorded, in its own field, in the machine-local `tickets/` of the Vault (git-ignored). This narrows the old "no person reaches the file" rule of the syncs: e-mails, descriptions, comments, reporters and watchers stay out, and their tests stay. Owner yes: 2026-11-11.
+- D5. One person with different names in different sources: names that match ignoring case are one entry; an alias map waits until it is needed.
+- D6. A manual mark on the card wins over every source. It is kept in the Vault, in `tickets/<subject>/`.
+- D7 (slice 1). `remote.yaml` gets, per PR, `author` (display name, else login), `mine` (true, false, or null when the owner's account could not be told) and `role` (`author`, `committer`, `reviewer` or null), all from the sync's own reads. On GitHub the owner is `gh api user`; on Bitbucket, the account `ownAccount` tells from the sessions' branches. GitHub also reads the PRs of `pr-<repo>-<n>` folders that the owner's list lacks (the reviews), as Bitbucket already keeps them. A settled one already held with its author is not read again.
+
+## Slices
+
+1. PR origin (`tools/pr-sync`): D7. No cockpit change: the cockpit's reader ignores the new fields until slice 3.
+2. Ticket origin (`tools/tracker-sync`): the tickets the sessions cite that are not on the owner's list are read by key, and the file records their assignee's display name and `assignee: me | other | none`, so a ticket of the owner's that went to Done stays the owner's.
+3. Cockpit: the classification (manual mark, then source, then session signals, then Local), a chip on each card ("Ana Souza · reviewer", "Local · plan 043"), the Responsible and Role filters as one board-wide group next to the per-project Filters group, and the manual mark.
+
+Out of scope: writing to any source; sources other than GitHub, Bitbucket, Jira, ClickUp and plans (they fall to session signals); screens other than the Work board.
+
+## Done when
+
+1. A review run by hand with no ticket shows the PR's author and the reviewer role, read from the code host (slice 1: fake-host tests; slice 3: the served cockpit).
+2. A ticket of someone else's shows its assignee, and a ticket of the owner's in Done stays You (slice 2, Jira and ClickUp tests).
+3. A local plan session with no source is Local and in "Mine"; a ticket with no assignee is Unassigned in source, not in "Mine" (slice 3 tests).
+4. The Responsible filter lists the people of the cards on screen with counts, combines with Role and survives a reload; the slices' tests pass, and the syncs still write no e-mail, ticket text or comment.
+
+## Coordination
+
+- engineering-os-95 owns, uncommitted, `tools/tracker-sync/*` and the cockpit files slice 3 needs (`shared/{tasks,filters,stages}.mjs`, `web/js/ui/{flowboard,taskfilters}.js`, `main.js`, `index.html`, `contract.mjs`, `sources/vault.mjs`). Slices 2 and 3 wait for its commit; filters.mjs and taskfilters.js change only after asking it.
+- engineering-os-ac does not touch `tools/pr-sync`, but its new `pr-refresh.mjs` runs `sync.mjs --every 15`: that flag keeps working.
+
+## Log
+
+- 2026-11-11: read-only investigation, four rounds of owner answers, owner yes. Peers 95 and ac answered with their files.
+- 2026-11-11, slice 1 built: `tools/pr-sync` writes `author`, `mine` and `role` per PR, and reads GitHub review folders the owner's list lacks. Tests: `tools/pr-sync/sync.test.mjs` 27/27 (4 new tests went red first; 3 old ones were updated for the new record fields and for the fake `gh` answering `api user`, with no assertion loosened); `tools/run-log/log.test.mjs` 47/47. Real sync on this machine (confirmed): 53 PRs on task folders are the owner's (`author`); 22 in review folders are someone else's with role `reviewer`; 4 in review folders are the owner's; every one has an author. The full suite runs once, at the plan's end.
+- 2026-11-11, review 1/5 (independent, read-only): 0 Critical, 0 High, 1 Medium, 4 Low. Fixed: review reads count against the history budget (Medium); a held PR is reused only when `mine` is known; one folder per PR, the name's folder first; the two untested paths got tests. Left: a PR that can never be read is noted at every sync (Low, expected).
