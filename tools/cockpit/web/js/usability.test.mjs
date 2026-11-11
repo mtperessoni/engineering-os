@@ -29,7 +29,7 @@ test('the rail says what the cockpit really does, and Playbooks opens on its run
 
 test('Work\'s heading counts the cards of its In progress column, and shows no plan number', T, async () => {
   reset();
-  Object.assign(S, { group: 'flow', project: 'all', repo: 'all', q: '', recent: false, resolved: new Map() });
+  Object.assign(S, { view: 'tickets', filtersOpen: false, group: 'status', project: 'all', repo: 'all', q: '', recent: false, resolved: new Map() });
   const page = String(await route('#/work'));
   const heading = Number(/(\d+) in progress\. Open one/.exec(text(page))?.[1]);
   const column = Number(/class="fcol-t">In progress <span class="count">(\d+)</.exec(page)?.[1]);
@@ -96,7 +96,7 @@ test('slice 2: Now shows each alert once: grouped in Problems; Needs a look keep
 
 test('slice 2: a project\'s heading says how many tasks are on its board and how many in History, adding up to all', T, async () => {
   reset();
-  Object.assign(S, { recent: true, resolved: new Map(), q: '', repo: 'all', group: 'flow' });
+  Object.assign(S, { recent: true, resolved: new Map(), q: '', repo: 'all', view: 'tickets', filtersOpen: false, group: 'status' });
   const id = P.projects.find((p) => P.subjects.some((r) => r.project === p.id))?.id;
   const out = text(await route(`#/p/${id}`));
   const m = /(\d+) tasks? with work on the board(?: · (\d+) in History)? · last activity/.exec(out); // tracker tasks nobody started are on the board too, with no work
@@ -155,7 +155,9 @@ test('slice 3: the rail is four sections, each lit by its views and its detail p
   reset();
   const nav = String(rail('#/').nav);
   assert.deepEqual(navItems(nav, 'Sections').map((x) => x.to), ['#/', '#/work', '#/live', '#/insights']);
-  assert.doesNotMatch(nav, /aria-label="Projects"/, 'the projects are a filter of Work');
+  // Plan 047 D11 (owner, 2026-11-11): the projects are back in the rail, under the sections; Work's tabs keep them too.
+  assert.match(nav, /<nav class="nav-group" aria-label="Projects"><h4>Projects<\/h4>/);
+  assert.ok(nav.indexOf('aria-label="Projects"') > nav.indexOf('aria-label="Sections"'), 'under the sections');
   assert.equal((nav.match(/href="#\/new"/g) ?? []).length, 1, 'one Start work in the rail');
   assert.match(nav, /class="btn primary rail-start" href="#\/new"/);
   const lit = (h) => navItems(String(rail(h).nav), 'Sections').find((x) => x.on)?.to;
@@ -215,7 +217,7 @@ test('slice 3: one way to start work: Start work holds the short box and the pla
   const { viewWork } = await import('./views/work.js');
   const work = String(await viewWork());
   assert.doesNotMatch(work, /id="start-text"/, 'Work has no second start box');
-  assert.ok(work.indexOf('href="#/new"') > 0 && work.indexOf('href="#/new"') < work.indexOf('class="filters"'), 'Start work, in the heading above the board');
+  assert.ok(work.indexOf('href="#/new"') > 0 && work.indexOf('href="#/new"') < work.indexOf('class="filters wctl"'), 'Start work, in the heading above the board');
 });
 
 test('D11: a Focus decision keeps its number only when written as one', T, () => {
@@ -242,4 +244,23 @@ test('review 3: Start work has one name: Live and Send an agent call it so', T, 
   const rows = String(alertRows([{ id: 'ALR-RED', severity: 'high', title: 'red', project: P.projects[0].id, subject: 'ABC-1', since: new Date(NOW).toISOString() }]));
   assert.doesNotMatch(rows, /New session/);
   assert.match(rows, /title="Start work with \/alert-resolution/);
+});
+
+test('plan 047 D12: a ticket page\'s Needs a look stacks each alert over its action, and does not repeat the page\'s project and ticket', T, async () => {
+  reset();
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}), text: async () => '' });
+  let page;
+  try { page = String(await route('#/t/a/ABC-1')); } finally { globalThis.fetch = real; }
+  const look = page.slice(page.indexOf('id="tk-look"'));
+  assert.ok(look.length < page.length, 'the ticket has an urgent alert');
+  assert.match(look, /class="open-row stack"/, 'the action goes under the text, so the side card never squeezes it');
+  const first = look.slice(0, look.indexOf('</a>'));
+  assert.doesNotMatch(first, /<span class="sep">ABC-1<\/span>/, 'the ticket is the page itself');
+  assert.doesNotMatch(first, /<div class="meta"><span>[^<]+<\/span>/, 'and so is its project');
+  // Elsewhere (Now, Alerts) the row keeps its project and subject, side by side.
+  const { alertRows } = await import('./ui/work.js');
+  const other = String(alertRows(P.alerts.filter((a) => a.subject === 'ABC-1' && a.severity === 'high')));
+  assert.match(other, /class="open-row"/);
+  assert.match(other, /<span class="sep">ABC-1<\/span>/);
 });

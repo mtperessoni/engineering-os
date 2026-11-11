@@ -8,6 +8,7 @@ import { resolveProject } from '../../which-lite.mjs';
 import { parseFlowYaml } from '../../run-log/flow-yaml.mjs';
 import { connectSteps, sourceWhere } from '../shared/connect.mjs';
 import { planTasks } from './core.mjs';
+import { TASK_KEY } from '../shared/tasks.mjs';
 import { cached, filesIn, isoOf, num, str, subdirs } from './read.mjs';
 
 export function defaultProjectOf(vault, cwd, hint, cache) {
@@ -69,6 +70,18 @@ export function readOwnerMark(dir, cache) {
   return { who: r.who, role: ONE_OF(r.role, MARK_ROLE, null), name: str(r.name), at: isoOf(r.at) };
 }
 
+export const LINK_FILE = 'link.yaml';
+/** A ticket's key, or a plan's number: what a link may name (plan 047 D6). */
+export const LINK_KEY = { test: (key) => TASK_KEY.test(key) || /^plan-\d+$/.test(key) };
+/** The owner's link of a subject to a ticket (<subject folder>/link.yaml, written by the cockpit, plan 047 D6): { ticket,
+ *  at }, a ticket key in capitals or a plan's number, or null without a readable one. It wins over every automatic join. */
+export function readLinkMark(dir, cache) {
+  const r = cached(cache, path.join(dir, LINK_FILE), (t) => parseFlowYaml(t)).value;
+  const key = typeof r?.ticket === 'string' ? r.ticket.trim() : '';
+  if (!LINK_KEY.test(key)) return null;
+  return { ticket: /^plan-/i.test(key) ? key.toLowerCase() : key.toUpperCase(), at: isoOf(r.at) };
+}
+
 /** A task's pull requests as the code host reported them (<subject folder>/remote.yaml, tools/pr-sync, plan 015):
  *  { synced, prs }, each PR coerced; an entry with an unknown state is dropped. null without a readable file. */
 export function readRemote(dir, cache) {
@@ -98,7 +111,7 @@ const ASSIGNEE = new Set(['me', 'other', 'none']);
 /** The tickets the sessions cite that the owner's list lacks, with whose they are (tools/tracker-sync, plan 043). */
 const citedOf = (list) => (Array.isArray(list) ? list : []).filter((c) => str(c?.id)).map((c) => ({
   id: str(c.id), title: str(c.title), status: str(c.status), category: ONE_OF(c.category, CATEGORY, null),
-  assignee: ONE_OF(c.assignee, ASSIGNEE, null), owner: str(c.owner), url: str(c.url),
+  assignee: ONE_OF(c.assignee, ASSIGNEE, null), owner: str(c.owner), url: str(c.url), read: isoOf(c.read),
 }));
 
 /** A project's source of truth for what its tasks are (plan 032): `bindings.tasks` for plans in its repository, read

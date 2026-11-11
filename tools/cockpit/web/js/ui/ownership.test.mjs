@@ -38,7 +38,7 @@ let P = snap();
 
 const realNow = Date.now;
 const at = async (hash, o = {}) => {
-  Object.assign(S, { snap: P, version: 'v1', details: false, page: {}, show: new Set(), q: '', adhoc: false, older: false, group: 'flow', project: 'all', repo: 'all', resolved: new Map(), recent: false, ...o });
+  Object.assign(S, { snap: P, version: 'v1', details: false, page: {}, show: new Set(), q: '', adhoc: false, older: false, view: 'tickets', filtersOpen: false, group: 'status', project: 'all', repo: 'all', resolved: new Map(), recent: false, ...o });
   Date.now = () => NOW;
   try { return String(await route(hash)); } finally { Date.now = realNow; }
 };
@@ -51,7 +51,8 @@ test('each card says whose work it is: your list, the tracker\'s answer, the cod
   const page = await at('#/work');
   assert.equal(chipOf(card(page, 'SHOP-1')), 'You');
   assert.equal(chipOf(card(page, 'SHOP-30')), 'Ana Souza · support');
-  assert.equal(chipOf(card(page, 'pr-shop-web-40')), 'Bea Lima · reviewer');
+  // Plan 047 D3: a PR on no ticket is the Sessions view's card.
+  assert.equal(chipOf(card(await at('#/work', { view: 'sessions' }), 'pr-shop-web-40')), 'Bea Lima · reviewer');
   assert.equal(chipOf(card(page, 'plan-001')), 'Local');
   assert.ok(!page.includes(EVIL), 'a name from a source is escaped');
   assert.match(card(page, 'SHOP-30'), /title="From Jira"/);
@@ -59,11 +60,12 @@ test('each card says whose work it is: your list, the tracker\'s answer, the cod
 
 test('the Responsible group lists the people on the board with counts; Mine is You and Local', T, async () => {
   ownerReset();
-  const page = await at('#/work');
-  const bar = page.split('class="tfbar owners"')[1]?.split('class="fboard"')[0] ?? '';
+  // Plan 047 D5: the group sits in the Filters panel; Sessions, where the PR has its card, counts every person.
+  const page = await at('#/work', { filtersOpen: true, view: 'sessions' });
+  const bar = page.split('class="tfbar owners"')[1] ?? '';
   assert.match(bar, /data-owner-pick="other:ana souza"[^>]*>Ana Souza <span class="muted">1</);
   assert.match(bar, /data-owner-pick="other:bea lima"[^>]*>Bea Lima <span class="muted">1</);
-  assert.match(bar, /data-owner-mine="1"/);
+  assert.match(page.split('class="fpanel"')[0], /data-owner-mine="1"/, 'Mine sits on the row of controls (plan 047 D5)');
   assert.match(bar, /data-owner-role="reviewer"/);
 
   ownerPick('other:ana souza');
@@ -75,7 +77,7 @@ test('the Responsible group lists the people on the board with counts; Mine is Y
   assert.ok(card(only, 'SHOP-1') && card(only, 'plan-001') && !card(only, 'SHOP-30') && !card(only, 'pr-shop-web-40'), 'Mine');
   ownerReset();
   ownerRole('reviewer');
-  only = await at('#/work');
+  only = await at('#/work', { view: 'sessions' });
   assert.ok(card(only, 'pr-shop-web-40') && !card(only, 'SHOP-30'), 'the reviews');
   ownerReset();
 });

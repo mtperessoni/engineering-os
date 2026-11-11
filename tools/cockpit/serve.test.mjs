@@ -293,6 +293,10 @@ test('continue: a POST needs the page origin, the token and a known session; GET
     const mark = JSON.stringify({ project: 'a', subject: 'NOPE-404', who: 'you' });
     assert.equal((await req('/api/owner', { body: mark, headers: { ...good, 'X-Cockpit-Token': 'f'.repeat(32) } })).status, 403, 'a mark with a wrong token');
     assert.equal((await req('/api/owner', { body: mark, headers: good })).status, 404, 'a mark for no task folder');
+    // Plan 047 D6: the owner's link of a subject to a ticket, the same way.
+    const linkBody = JSON.stringify({ project: 'a', subject: 'NOPE-404', ticket: 'ABC-1' });
+    assert.equal((await req('/api/link', { body: linkBody, headers: { ...good, 'X-Cockpit-Token': 'f'.repeat(32) } })).status, 403, 'a link with a wrong token');
+    assert.equal((await req('/api/link', { body: linkBody, headers: good })).status, 404, 'a link for no task folder');
     assert.equal((await req('/api/continue', { body, headers: { ...good, 'Content-Type': 'text/plain' } })).status, 415, 'a form post');
     assert.equal((await req('/api/continue', { body: JSON.stringify({ session: 'nope', text: 'x' }), headers: good })).status, 404);
     assert.equal((await req('/api/continue', { body: 'x'.repeat(70000), headers: good })).status, 413);

@@ -6,22 +6,24 @@ import { html } from '../html.js';
 import { S } from '../state.js';
 import { empty, href, pageOf, sevBadge, tech } from './parts.js';
 
-export function alertList(all, key = 'alerts') {
+export function alertList(all, key = 'alerts', opts = {}) {
   const { items: list, pager } = pageOf(key, all);
-  return html`${alertRows(list)}${pager}`;
+  return html`${alertRows(list, opts)}${pager}`;
 }
 
-export function alertRows(list) {
+/** The alerts as rows, each with its action. here: the page's own task (plan 047 D12): the rows sit in a narrow side card,
+ *  so each action goes under its text, and the project and the subject the page already says are left out. */
+export function alertRows(list, { here = null } = {}) {
   if (!list.length) return empty('Nothing needs a look.');
   const ses = new Map(S.snap.sessions.map((x) => [x.id, x]));
   return html`<div class="list">${list.map((a) => {
     const target = a.job ? href.crons : a.run ? href.run(a.run) : a.session ? href.session(a.session) : a.subject ? href.ticket(a.project, a.subject) : href.project(a.project);
-    const row = html`<a class="row" href="${target}">${sevBadge(a.severity)}<div class="main"><div class="title">${a.title}</div><div class="meta"><span>${
-      projName(a.project)}</span>${a.subject ? html`<span class="sep">${a.subject}</span>` : ''}${a.session ? html`<span class="sep">${
+    const row = html`<a class="row" href="${target}">${sevBadge(a.severity)}<div class="main"><div class="title">${a.title}</div><div class="meta">${here && a.project === here.project ? '' : html`<span>${
+      projName(a.project)}</span>`}${a.subject && !(here && a.project === here.project && (here.keys ?? [here.subject]).includes(a.subject)) ? html`<span class="sep">${a.subject}</span>` : ''}${a.session ? html`<span class="sep">${
         sesName(ses.get(a.session) ?? { id: a.session })}</span>` : ''}${
           tech(html`<span class="sep mono">${a.id}</span>`)}</div></div><div class="side">${ago(a.since)}</div></a>`;
     // Plan 044: an alert says what to do, and one click hands it to an agent (Start work, /alert-resolution, filled in).
-    return html`<div class="open-row">${row}<div class="open-act"><button class="btn ghost" data-send-agent="${alertPrompt(a)}" title="Start work with /alert-resolution and this alert; you start it">Send an agent</button></div></div>`;
+    return html`<div class="open-row${here ? ' stack' : ''}">${row}<div class="open-act"><button class="btn ghost" data-send-agent="${alertPrompt(a)}" title="Start work with /alert-resolution and this alert; you start it">Send an agent</button></div></div>`;
   })}</div>`;
 }
 

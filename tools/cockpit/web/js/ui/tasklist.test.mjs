@@ -48,7 +48,7 @@ const { generated, ...rest } = lite(snap);
 const P = { version: 'v1', generated, ...rest, error: null };
 
 async function at(hash, o = {}) {
-  Object.assign(S, { snap: P, version: 'v1', details: false, page: {}, show: new Set(), q: '', adhoc: false, older: false, group: 'status', project: 'all', resolved: new Map(), recent: false, ...o }); // "Recent only" has its own tests (recent.test.mjs)
+  Object.assign(S, { snap: P, version: 'v1', details: false, page: {}, show: new Set(), q: '', adhoc: false, older: false, view: 'sessions', filtersOpen: false, group: 'status', project: 'all', resolved: new Map(), recent: false, ...o }); // "Recent only" has its own tests (recent.test.mjs)
   return String(await route(hash));
 }
 const realNow = Date.now;
@@ -134,7 +134,7 @@ test('review: the header counts what the board shows: a resolved task out, a fil
 }));
 
 test('Feature groups the cards by the tracker\'s parent, each with its state; the filter narrows the board', T, () => on(async () => {
-  const page = await at('#/work', { group: 'feature' });
+  const page = await at('#/work', { group: 'feature', filtersOpen: true });
   assert.match(page, /data-group="feature"/);
   assert.match(page, /No feature/);
   assert.match(page, /class="wcard /);
@@ -217,7 +217,7 @@ test('review 3: the text filter finds a task by its joined PR; Feature keeps apa
   assert.equal(cards(await at('#/work', { q: 'no task has this name' })).length, 0);
   const of = (sub, parent) => ({ ...P.subjects.find((r) => r.subject === sub), parent });
   const snap = { ...P, subjects: [of('ABC-30', { key: 'K-1', title: 'Same name' }), of('ABC-31', { key: 'K-2', title: 'Same name' }), of('ABC-32', { key: 'K-1', title: 'Same name' })] };
-  const page = await at('#/work', { group: 'feature', snap });
+  const page = await at('#/work', { group: 'feature', filtersOpen: true, snap });
   assert.deepEqual(page.split('<h2>').slice(1).filter((x) => x.startsWith('Same name')).map((x) => /class="count">(\d+)/.exec(x)[1]).sort(), ['1', '2']);
 }));
 

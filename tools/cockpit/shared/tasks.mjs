@@ -2,6 +2,10 @@
 // happened on them. Pure, for the board and the tests. A task with no work is on the list with no row.
 import { flowColumn, SECTION_OF } from './stages.mjs';
 
+/** A task's key in a tracker: ABC-12, or a ClickUp id with no custom id (CU-86c1abcde). Words (cockpit-redesign) and
+ *  a PR's subject (pr-fe-93) are not one (plan 047). */
+export const TASK_KEY = /^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]*\d[A-Za-z0-9]*$/;
+
 const keysOf = (r) => [r.subject, ...(r.aliases ?? [])].map((k) => String(k).toUpperCase());
 
 /** Per project: its source's state and tasks, each with the rows that work on it (`row` is the one that speaks for it,

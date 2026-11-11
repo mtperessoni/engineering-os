@@ -84,6 +84,12 @@ export const FLOW_WORDS = table({
   review: ['Code review', 'A pull request is open'],
   done: ['Merged / Done', 'Merged, or closed with nothing left'],
 });
+/** Work's Tickets view (plan 047 D2): its columns are the source's own categories, [title, what it holds]. */
+export const LANE_WORDS = table({
+  todo: ['To do', 'Waiting to start, as its source says'],
+  doing: ['In progress', 'Under way, as its source says'],
+  done: ['Done', 'Finished, as its source says, or merged'],
+});
 // --- the delivery pipeline (plan 037, shared/delivery.mjs) -------------------------------------------------------------
 /** Its stations: [name, what lights it]. */
 export const STATION_WORDS = table({

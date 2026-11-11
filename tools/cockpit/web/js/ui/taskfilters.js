@@ -62,7 +62,7 @@ function chip(project, key, value, count, on) {
 }
 
 /** One project's group: its button with the count of picks, the picks as removable chips, and its panel when open. */
-function group(p, { withProject }) {
+function group(p, { withProject, inline = false }) {
   const options = facetOptions(p);
   const saved = p.filters ?? [];
   if (!options.length && !saved.length) return '';
@@ -74,7 +74,8 @@ function group(p, { withProject }) {
     ...Object.entries(sel.facets).flatMap(([key, vs]) => vs.map((v) => html`<button class="chip on" data-tf-pick="1" data-tf-project="${p.project}" data-tf-key="${key}" data-tf-value="${v}" title="Remove this filter">${label(key)}: ${word(v)} ✕</button>`)),
     ...sel.saved.map((name) => html`<button class="chip on" data-tf-saved="1" data-tf-project="${p.project}" data-tf-name="${name}" title="Remove this filter">${name} ✕</button>`),
   ];
-  const isOpen = open.has(p.project);
+  // Plan 047 D5: inside Work's Filters panel the project's fields show at once, under its name.
+  const isOpen = inline || open.has(p.project);
   const panel = !isOpen ? '' : html`<div class="tfpanel">${options.map((o) => {
     const all = more.has(`${p.project}|${o.key}`);
     const shown = all ? o.values : o.values.slice(0, SHOWN);
@@ -82,12 +83,16 @@ function group(p, { withProject }) {
       o.values.length > SHOWN ? html`<button class="chip ghost" data-tf-more="1" data-tf-project="${p.project}" data-tf-key="${o.key}">${all ? 'Fewer' : `${o.values.length - SHOWN} more`}</button>` : ''}</div>`;
   })}${saved.length ? html`<div class="tfgroup"><span class="tflabel">Saved in ${src}</span>${saved.map((f) => html`<button class="chip${sel.saved.includes(f.name) ? ' on' : ''}" data-tf-saved="1" data-tf-project="${p.project}" data-tf-name="${f.name}" aria-pressed="${sel.saved.includes(f.name) ? 'true' : 'false'}">${f.name} <span class="muted">${f.ids.length}</span></button>`)}</div>` : ''}${
     p.filter_error ? html`<div class="tfnote">Not read from ${src}: ${p.filter_error}</div>` : ''}</div>`;
+  if (inline) return html`<div class="tfproj"><div class="filters"><span class="tflabel">${src}${withProject ? html` · <b>${projName(p.project)}</b>` : ''}</span>${n ? html`<button class="chip ghost" data-tf-clear="1" data-tf-project="${p.project}">Clear</button>` : ''}</div>${panel}</div>`;
   return html`<div class="tfproj"><div class="filters"><button class="chip${n ? ' on' : ''}" data-tf-open="1" data-tf-project="${p.project}" aria-expanded="${isOpen ? 'true' : 'false'}" title="What ${src} says these tasks can be filtered by">⚲ Filters${withProject ? html` · <b>${projName(p.project)}</b>` : ''}${n ? ` (${n})` : ''}</button>${active}${
     n ? html`<button class="chip ghost" data-tf-clear="1" data-tf-project="${p.project}">Clear</button>` : ''}</div>${panel}</div>`;
 }
 
 /** The filter bar of a board: one group per project whose tracker gave facets or saved filters, in the board's scope. */
-export function filterBar(joined, { withProject = false } = {}) {
-  const groups = joined.filter((p) => p.state === 'ok' || p.tasks?.length).map((p) => group(p, { withProject })).filter((g) => String(g));
+export function filterBar(joined, { withProject = false, inline = false } = {}) {
+  const groups = joined.filter((p) => p.state === 'ok' || p.tasks?.length).map((p) => group(p, { withProject, inline })).filter((g) => String(g));
   return groups.length ? html`<div class="tfbar">${groups}</div>` : '';
 }
+
+/** How many tracker picks are on over these projects (plan 047 D5: the Filters button's count). */
+export const picksCount = (joined) => joined.reduce((n, p) => n + activeCount(cleanSelection(p, picks[p.project])), 0);

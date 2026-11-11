@@ -38,6 +38,19 @@ function badges() {
 // By name, so a project never moves under the pointer when a session opens or works (plan 033).
 const byName = (list) => [...list].sort((a, b) => projName(a.id).localeCompare(projName(b.id)) || a.id.localeCompare(b.id));
 
+/** The projects under the sections (plan 047 D11, the owner's ask; ba3103b had moved them to Work's tabs only): by name,
+ *  each with its open sessions; one with no work and no session is technical detail. Work's tabs keep them too. */
+function projectsGroup(route) {
+  const current = sectionOf(route).head === 'p' ? `#/p/${String(route).split('/')[2] ?? ''}` : null;
+  const one = (p) => {
+    const to = href.project(p.id);
+    const a = html`<a class="nav-item${to === current ? ' active' : ''}" href="${to}"${to === current ? html` aria-current="page"` : ''}><span class="nav-ico" aria-hidden="true">◧</span><span class="grow">${
+      projName(p.id)}</span>${p.live ? html`<span class="badge live" title="open sessions">${p.live}</span>` : ''}</a>`;
+    return p.subjects || p.live ? a : html`<div class="tech">${a}</div>`;
+  };
+  return html`<nav class="nav-group" aria-label="Projects"><h4>Projects</h4>${byName(S.snap.projects).map(one)}</nav>`;
+}
+
 /** The rail for the current route, and the search suggestions (option elements). */
 export function rail(route) {
   const s = S.snap;
@@ -49,6 +62,7 @@ export function rail(route) {
     <div class="brand"><div class="brand-mark" aria-hidden="true">◎</div><div>Cockpit<small>your agents, live</small></div></div>
     <a class="btn primary rail-start" href="#/new">＋ Start work</a>
     <nav class="nav-group" aria-label="Sections">${SECTIONS.map(item)}</nav>
+    ${projectsGroup(route)}
     <div class="rail-foot">Updated ${clock(s.generated)}${s.skipped.length ? tech(html` · <span title="${
       s.skipped.map((x) => `${x.file}: ${x.error}`).join('\n')}">${s.skipped.length} file(s) skipped</span>`) : ''}<br>Reads your work; changes only what you start or mark here · on this machine only</div>`;
   const opts = [...s.subjects.map((x) => x.title ?? x.subject), ...s.sessions.filter((x) => x.name).map((x) => x.name)];

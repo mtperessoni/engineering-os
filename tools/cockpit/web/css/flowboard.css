@@ -8,7 +8,7 @@
 /* A chevron: the head of each column points at the next one. */
 .fcol-head { display: flex; gap: var(--sp-2); align-items: center; padding: var(--sp-2) 22px var(--sp-2) 10px; border-radius: var(--r-sm); background: var(--surface); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
 .fcol-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
-.fcol-n.pending { background: var(--muted); }
+.fcol-n.pending, .fcol-n.todo { background: var(--muted); }
 .fcol-n.doing { background: var(--accent); color: #fff; }
 .fcol-n.review { background: var(--warning); color: #0b0b0b; }
 .fcol-n.done { background: var(--good); color: #fff; }
@@ -21,11 +21,26 @@
 .ftag { margin-left: auto; padding: 0 6px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-xs); background: var(--surface-3); color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; }
 .frepos { color: var(--muted); }
 .wcard-repos { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
-.wcard-repos .prob { border-bottom: 1px dashed var(--axis); }
+.wcard-repos .repo-prob { border-bottom: 1px dashed var(--axis); } /* plan 047: .prob is queue.css's problem row */
 .wcard-says { margin: 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-xs); background: var(--wait-wash); font-size: var(--fs-sm); color: var(--ink); }
 .wcard.fprob { border-style: dashed; }
 .wcard-outside { color: var(--muted); font-size: var(--fs-xs); }
-@media (max-width: 720px) { .fboard { grid-template-columns: minmax(0, 1fr); } .fcol-head { clip-path: none; padding-right: 10px; } }
+/* Plan 047: the Tickets view has three columns, its source's categories; the work it does not list is one line above. */
+.fboard.tickets { grid-template-columns: repeat(3, minmax(260px, 1fr)); }
+.fcol-more { padding: var(--sp-1) 2px; font-size: var(--fs-xs); color: var(--muted); }
+.foutside { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--axis); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--ink-2); }
+.foutside-needs { color: var(--ink); font-weight: var(--fw-medium); }
+.foutside .chip { margin-left: auto; }
+.wkey { flex: none; padding: 0 6px; border-radius: var(--r-xs); background: var(--surface-3); font-family: var(--mono); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--ink); white-space: nowrap; }
+.ftag-src { color: var(--muted); }
+/* Work's one row of controls and its Filters panel (D5). */
+.wctl { margin-bottom: var(--sp-3); }
+.wctl .wview button { font-weight: var(--fw-medium); }
+.fpanel { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.fpanel .tfbar { margin: 0; }
+.fpanel > .filters .tflabel { min-width: 0; }
+.fpanel > .filters .tflabel + * { margin-left: 0; }
+@media (max-width: 720px) { .fboard, .fboard.tickets { grid-template-columns: minmax(0, 1fr); } .fcol-head { clip-path: none; padding-right: 10px; } }
 
 /* The criteria: a bar on a card, a square each on its page. */
 .acbar { display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-sm); color: var(--ink-2); }
@@ -128,3 +143,7 @@ body.dragging .fcol[data-drop] { outline: 2px dashed var(--accent); outline-offs
 .tfbar.owners .tflabel { min-width: 0; margin-right: var(--sp-1); }
 .tfbar.owners .tflabel + .chip { margin-left: 0; }
 .tfbar.owners .chip + .tflabel { margin-left: var(--sp-3); }
+/* Plan 047 D6: the owner's link of work to a ticket, small in the card's footer; it never widens the card. */
+.wcard .link-pick { max-width: 170px; min-width: 0; padding: 2px 6px; border-radius: var(--r-sm); border: 1px dashed var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-sm); }
+.wcard .link-pick:hover, .wcard .link-pick:focus-visible { border-style: solid; color: var(--ink); }
+.link-card .link-pick { max-width: 100%; width: 100%; padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-md); }

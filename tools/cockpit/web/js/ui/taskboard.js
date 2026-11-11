@@ -8,6 +8,7 @@ import { newestRun, pbName, projName, sessionsOnTask, subjectTitle, taskRuns, ta
 import { html } from '../html.js';
 import { S, shown } from '../state.js';
 import { ownerChip, ownerOfRow } from './ownership.js';
+import { linkChip } from './linking.js';
 import { criteriaBar } from './answers.js';
 import { startButton } from './launch.js';
 import { resolveButton } from './orchestrate.js';
@@ -57,15 +58,17 @@ function deliveryRow(row, active, { holder = true } = {}) {
 
 /** What the flow board adds to a card (plan 032): the source's status beside the state, a status that disagrees with the
  *  evidence as a sentence, work its source does not list, and the repositories it touched. */
-const flowTag = (flow) => (flow?.status ? html`<span class="ftag" title="${flow.statusFull ?? flow.status}">${flow.status}</span>` : '');
+const flowTag = (flow) => (flow?.status ? html`<span class="ftag" title="${SOURCE_WORDS[flow.source] ?? 'Its source'} says: ${flow.statusFull ?? flow.status}">${flow.source && flow.source !== 'plans' ? html`<span class="ftag-src">${SOURCE_WORDS[flow.source] ?? flow.source}</span> ` : ''}${flow.status}</span>` : '');
+/** The card's key, in every mode (plan 047 D10): a ticket's or a plan's own, a PR's number; none for other work. */
+export const cardKey = (row) => (row.kind === 'ticket' || row.kind === 'plan' ? row.subject : row.kind === 'pr' ? `PR #${/-(\d+)$/.exec(row.subject)?.[1] ?? row.subject}` : null);
 function flowLines(flow) {
   if (!flow) return '';
   const m = flow.mismatch;
   const source = SOURCE_WORDS[flow.source] ?? 'its source';
   return html`${m ? html`<p class="wcard-says">${SOURCE_WORDS[m.source] ?? m.source} says “${m.status}”, but PR #${m.pr} is ${m.why === 'merged' ? 'merged' : 'open'}.</p>` : ''}${
     flow.probable ? html`<div class="wcard-outside">Probable: a session opened a pull request, with no record from the code host.</div>` : ''}${
-    flow.outside ? html`<div class="wcard-outside">Not listed in ${source}.</div>` : ''}<div class="wcard-repos">${
-    flow.repos?.length ? flow.repos.map((r) => html`<span class="${r.how === 'probable' ? 'prob' : ''}" title="${r.how}">${r.name}</span>`) : html`<span>no repository recorded</span>`}</div>`;
+    flow.outside ? html`<div class="wcard-outside">${flow.source && flow.source !== 'plans' ? `Not on your list in ${source}.` : `Not listed in ${source}.`}</div>` : ''}<div class="wcard-repos">${
+    flow.repos?.length ? flow.repos.map((r) => html`<span class="${r.how === 'probable' ? 'repo-prob' : ''}" title="${r.how}">${r.name}</span>`) : html`<span>no repository recorded</span>`}</div>`;
 }
 
 /** A task's card. withProject: the board spans projects. flow: on the flow board, where the column already says the stage. */
@@ -79,8 +82,8 @@ export function taskCard(row, { resolved = false, withProject = false, flow = nu
   const t = taskTotals(row);
   const pr = prFact(row);
   return html`<article class="wcard ${EDGE[state] ?? ''}${flow?.probable ? ' fprob' : ''}">
-    <div class="wcard-head"><span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${withProject ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}${flowTag(flow)}${ownerChip(flow?.owner ?? ownerOfRow(S.snap, row), row)}</div>
-    <div class="t">${link(href.ticket(row.project, row.subject), row.title ?? flow?.title ?? subjectTitle(row))}${row.title || flow?.title ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
+    <div class="wcard-head">${cardKey(row) ? html`<span class="wkey">${cardKey(row)}</span>` : ''}<span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${withProject ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}${flowTag(flow)}${ownerChip(flow?.owner ?? ownerOfRow(S.snap, row), row)}</div>
+    <div class="t">${link(href.ticket(row.project, row.subject), row.title ?? flow?.title ?? subjectTitle(row))}${!cardKey(row) && (row.title || flow?.title) ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
     <div class="s">${cut(saysOf(row) ?? '', 200)}</div>
     ${flowLines(flow)}
     ${problemList(row)}
@@ -91,7 +94,7 @@ export function taskCard(row, { resolved = false, withProject = false, flow = nu
     ${sessionChip(row, sessionsOnTask(row))}
     <div class="f">${open ? html`<span class="badge live">${open} open</span>` : ''}${movedOf(row) ? html`<span>${ago(movedOf(row))}</span>` : ''}<span>${tok(t.tokens)} ${
       t.split ? 'new tokens' : 'tokens'}</span><span>${plural(t.sessions, 'session')}</span>${t.commits ? html`<span>${plural(t.commits, 'commit')}</span>` : ''}${
-        activities ? html`<span>${activities}</span>` : ''}<span class="push-right">${startButton(row, { open, cwd: sessionsOnTask(row).find((x) => x.cwd)?.cwd })}${resolveButton(topicKeyOfRow(row), resolved)}</span></div>
+        activities ? html`<span>${activities}</span>` : ''}${flow ? '' : linkChip(row)}<span class="push-right">${startButton(row, { open, cwd: sessionsOnTask(row).find((x) => x.cwd)?.cwd })}${resolveButton(topicKeyOfRow(row), resolved)}</span></div>
   </article>`;
 }
 

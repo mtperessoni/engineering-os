@@ -1,11 +1,12 @@
-// The flow board of Work and of a project's page (plan 032): each project's source of truth says what its tasks are, its
-// work says what happened, and the column says where each one is in the order of the work. The rules are shared/stages.mjs
-// flowColumn and shared/tasks.mjs; the state chip of each card is still plan 028's.
+// Work's two views, on Work and a project's page (plan 047). Tickets: each project's source of truth says what its tasks
+// are (plan 032), its work says what happened, and the column is the source's own category. Sessions: the board grouped by
+// state, as before (taskboard.js). The rules are shared/stages.mjs flowColumn and shared/tasks.mjs; the state chip of each
+// card is still plan 028's.
 import { plural } from '../../../shared/format.mjs';
-import { FLOW_COLUMNS, SECTION_OF, flowColumn } from '../../../shared/stages.mjs';
-import { flowItems, mismatchOf, statusWord, tasksOf } from '../../../shared/tasks.mjs';
+import { SECTION_OF, flowColumn } from '../../../shared/stages.mjs';
+import { TASK_KEY, flowItems, mismatchOf, statusWord, tasksOf } from '../../../shared/tasks.mjs';
 import { ms } from '../../../shared/time.mjs';
-import { FLOW_WORDS, SOURCE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
+import { LANE_WORDS, SOURCE_WORDS } from '../../../shared/vocab.mjs';
 import { trackerState } from '../api.js';
 import { ago } from '../clock.js';
 import { projName, rowRepos } from '../derive.js';
@@ -15,9 +16,9 @@ import { href, link, pageOf, reveal } from './parts.js';
 import { postJson } from './reply.js';
 import { safeUrl } from './stage.js';
 import { resolvedFold, taskBoard, taskCard } from './taskboard.js';
-import { filterBar, passItem, passRow } from './taskfilters.js';
-import { ownerBar, ownerChip, ownerKeeps, ownerOfItem, ownerOfRow } from './ownership.js';
-import { rowResolved, wantedRows } from './tasklist.js';
+import { passItem, passRow } from './taskfilters.js';
+import { ownerChip, ownerKeeps, ownerOfItem, ownerOfRow } from './ownership.js';
+import { filterPanel, rowResolved, wantedRows } from './tasklist.js';
 
 const NEEDS_YOU = new Set(['problem', 'asks', 'pr_feedback', 'review']);
 const NO_SOURCE = 'No source of truth bound: this board shows only what sessions worked on.';
@@ -61,7 +62,7 @@ function pendingCard(i, { withProject }) {
   const facts = [t.priority, t.type, t.due ? `due ${t.due}` : '', t.version].filter(Boolean);
   const drag = i.column === 'pending' ? html` draggable="true" data-drag-task="${key}" title="Drag into In progress to start it"` : '';
   return html`<article class="wcard fpending"${drag}>
-    <div class="wcard-head"><button class="fplay" data-task-start="${key}" aria-label="Start work on ${t.id}" title="Start work: pick a playbook, its folder and a prompt">▶</button><span class="count mono">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}${i.owner ? ownerChip(i.owner, i.row) : ''}</div>
+    <div class="wcard-head"><button class="fplay" data-task-start="${key}" aria-label="Start work on ${t.id}" title="Start work: pick a playbook, its folder and a prompt">▶</button><span class="wkey">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}${i.owner ? ownerChip(i.owner, i.row) : ''}</div>
     <div class="t">${link(href.ticket(i.project, t.id), t.title ?? t.id)}</div>
     ${facts.length ? html`<div class="f">${facts.map((x) => html`<span>${x}</span>`)}</div>` : ''}
     ${i.link === 'probable' ? html`<div class="s">A session only mentioned it.</div>` : ''}
@@ -95,15 +96,37 @@ function unread(joined, { project, withProject }) {
   return lines;
 }
 
-function column(key, n, items, sub, body = '', after = '', opts = {}) {
-  const [title] = FLOW_WORDS[key];
-  const p = pageOf(`flow-${key}`, items, 8);
-  // In progress takes a pending card dropped on it: main.js opens the start dialog for it.
+/** A column of the Tickets view (plan 047 D2), by the source's own category. To do takes a pending card's drag into In
+ *  progress: main.js opens the start dialog for it. */
+function column(key, n, items, body = '', after = '', opts = {}) {
+  const [title, sub] = LANE_WORDS[key];
+  const p = pageOf(`lane-${key}`, items, 8);
   return html`<div class="fcol"${key === 'doing' ? html` data-drop="doing"` : ''}><div class="fcol-head"><span class="fcol-n ${key}" aria-hidden="true">${n}</span><div><div class="fcol-t">${title} <span class="count">${items.length}</span></div><div class="fcol-s">${sub}</div></div></div>${
     body}${p.items.map((i) => itemCard(i, opts))}${p.pager}${after}</div>`;
 }
 
-/** The cards the flow board shows, before paging: one place, so a count beside the board counts the same cards. */
+const LANES = ['todo', 'doing', 'done'];
+const tracked = (source) => Boolean(source) && source !== 'plans';
+const FROM_FLOW = { pending: 'todo', doing: 'doing', review: 'doing', done: 'done' };
+/** The column of a card in the Tickets view (D2): a tracker's own category (its list's, else the newest read of the
+ *  ticket); a plan's status line is not kept current, so a plan, and a tracker's ticket with no category, sit where its
+ *  work stands. */
+export function laneOf(i) {
+  const category = tracked(i.source) ? i.task?.category ?? i.row?.tracker_category ?? null : null;
+  return LANES.includes(category) ? category : FROM_FLOW[i.column] ?? 'todo';
+}
+
+/** Whether a card belongs to the Tickets view (D3): a task its source lists, a ticket (a plan) of a source that was
+ *  read, or any work of a project whose source was not read, so nothing goes missing for want of a list. */
+function inTickets(i, joined) {
+  if (i.task) return true;
+  const p = joined.find((x) => x.project === i.project);
+  if (!p?.source || !(p.state === 'ok' || p.tasks.length)) return true;
+  // A tracker's ticket is named by its key (<prefix>-<n>); a subject a session named in words is not one of them.
+  return p.source === 'plans' ? i.row?.kind === 'plan' : i.row?.kind === 'ticket' && TASK_KEY.test(i.row.subject);
+}
+
+/** The cards the board shows, before paging: one place, so a count beside the board counts the same cards. */
 function flowItemsOf(rows, { project = null } = {}) {
   const scope = new Set(rows);
   const all = S.snap.subjects.filter((r) => !r.alias_of);
@@ -119,44 +142,57 @@ function flowItemsOf(rows, { project = null } = {}) {
   // Whose work each card is (plan 043): the Responsible and Role group counts every card the project filters keep.
   for (const i of listed) i.owner = ownerOfItem(S.snap, i);
   const items = listed.filter((i) => ownerKeeps(i.owner)).sort(inFlowOrder);
-  return { scope, joined, wanted, listed, items };
+  // Plan 047 D3: what the sessions did that the source does not list leaves the Tickets view, counted on one line.
+  const kept = items.filter((i) => inTickets(i, joined));
+  const outside = items.filter((i) => !inTickets(i, joined));
+  return { scope, joined, wanted, listed, items, kept, outside };
 }
 
-/** How many cards the board shows in progress (plan 044): the In progress column grouped by flow, the active tasks grouped
- *  by state; Work's heading states this number, so it never disagrees with the column under it. */
+/** The line that says, per project, how much work its source does not list, and opens Sessions (D3). */
+function outsideLine(outside, joined, { withProject }) {
+  const by = new Map();
+  for (const i of outside) (by.get(i.project) ?? by.set(i.project, []).get(i.project)).push(i);
+  if (!by.size) return '';
+  const parts = [...by].map(([project, list]) => {
+    const source = SOURCE_WORDS[joined.find((x) => x.project === project)?.source] ?? 'its source';
+    const needs = list.filter((i) => NEEDS_YOU.has(i.row?.work_state)).length;
+    return html`<span class="foutside-i">${withProject ? html`<b>${projName(project)}</b> ` : ''}${plural(list.length, 'topic')} from sessions that ${source} does not list${
+      needs ? html` · <span class="foutside-needs">${needs} ${needs === 1 ? 'needs' : 'need'} you</span>` : ''}</span>`;
+  });
+  return html`<div class="foutside">${parts}<button class="chip" data-view="sessions" title="The sessions' own board, every topic by its state">Show in Sessions</button></div>`;
+}
+
+/** How many cards the board shows in progress (plan 044): the Tickets view's In progress column, or the active topics of
+ *  Sessions; Work's heading states this number, so it never disagrees with the column under it. */
 export function inProgressCount(rows, opts = {}) {
-  if (S.group === 'flow') return flowItemsOf(rows, opts).items.filter((i) => i.column === 'doing').length;
+  if (S.view !== 'sessions') return flowItemsOf(rows, opts).kept.filter((i) => laneOf(i) === 'doing').length;
   const joined = tasksOf(S.snap).filter((p) => !opts.project || p.project === opts.project);
   const kept = rows.filter((r) => passRow(r, joined) && ownerKeeps(ownerOfRow(S.snap, r)));
   return wantedRows(kept).filter((r) => SECTION_OF[r.work_state] === 'active' && !rowResolved(r)).length;
 }
 
-export function flowBoard(rows, { withProject = false, project = null } = {}) {
-  const { scope, joined, wanted, listed, items } = flowItemsOf(rows, { project });
+/** Tickets (plan 047 D1 to D3): each project's tasks as its source lists them, with what the sessions say of each. */
+export function ticketsBoard(rows, { withProject = false, project = null } = {}) {
+  const { scope, joined, wanted, listed, kept, outside } = flowItemsOf(rows, { project });
   const opts = { withProject, project };
-  const of = (key) => items.filter((i) => i.column === key);
+  const of = (key) => kept.filter((i) => laneOf(i) === key);
   const silent = (i) => i.source === 'plans' && i.task && !i.task.status && !i.row;
-  const nostatus = of('pending').filter(silent);
+  const nostatus = of('todo').filter(silent);
   const fold = nostatus.length ? html`<div class="ffold">${reveal('flow-nostatus', `${plural(nostatus.length, 'plan')} with no status line`)}${shown('flow-nostatus') ? nostatus.map((i) => pendingCard(i, opts)) : ''}</div>` : '';
   const older = rows.filter((r) => !wanted.includes(r) && flowColumn({ stage: r.stage, outcome: r.outcome }).column === 'done').length;
-  const words = {
-    pending: FLOW_WORDS.pending[1],
-    doing: `${FLOW_WORDS.doing[1]}${of('doing').some((i) => i.row?.work_state === 'unconcluded') ? ` · ${of('doing').filter((i) => i.row?.work_state === 'unconcluded').length} with ${WORK_STATE_WORDS.unconcluded[2]}` : ''}`,
-    review: FLOW_WORDS.review[1],
-    done: `${FLOW_WORDS.done[1]}${older ? ` · ${older} older under History` : ''}`,
-  };
-  const cols = FLOW_COLUMNS.map((key, n) => (key === 'pending'
-    ? column(key, n + 1, of(key).filter((i) => !silent(i)), words[key], unread(joined, opts), fold, opts)
-    : column(key, n + 1, of(key), words[key], '', '', opts)));
+  const cols = LANES.map((key, n) => (key === 'todo'
+    ? column(key, n + 1, of(key).filter((i) => !silent(i)), unread(joined, opts), fold, opts)
+    : column(key, n + 1, of(key), '', key === 'done' && older ? html`<div class="fcol-more">${older} older under History</div>` : '', opts)));
   const resolved = wanted.filter((r) => scope.has(r) && rowResolved(r));
-  return html`${sourceLine(joined, opts)}${filterBar(joined, { withProject })}${ownerBar(listed.map((i) => i.owner))}<div class="fboard">${cols}</div>${resolvedFold(resolved, { withProject })}`;
+  // The Responsible counts are those of the cards this view can show (D3).
+  return html`${filterPanel(joined, listed.filter((i) => inTickets(i, joined)).map((i) => i.owner), opts)}${sourceLine(joined, opts)}${outsideLine(outside, joined, opts)}<div class="fboard tickets">${cols}</div>${resolvedFold(resolved, { withProject })}`;
 }
 
-/** The board the "Group by" control chose. */
+/** The view Work's switch chose (D1): Tickets, or Sessions, the board grouped by state (or by feature) as before. */
 export function board(rows, opts = {}) {
-  if (S.group === 'flow') return flowBoard(rows, opts);
-  // Grouped by state, the same filters: a row stays by the task its project's source lists for it.
+  if (S.view !== 'sessions') return ticketsBoard(rows, opts);
+  // The same filters: a row stays by the task its project's source lists for it.
   const joined = tasksOf(S.snap).filter((p) => !opts.project || p.project === opts.project);
   const kept = rows.filter((r) => passRow(r, joined));
-  return html`${filterBar(joined, { withProject: opts.withProject })}${ownerBar(kept.map((r) => ownerOfRow(S.snap, r)))}${taskBoard(kept.filter((r) => ownerKeeps(ownerOfRow(S.snap, r))), opts)}`;
+  return html`${filterPanel(joined, kept.map((r) => ownerOfRow(S.snap, r)), opts)}${taskBoard(kept.filter((r) => ownerKeeps(ownerOfRow(S.snap, r))), opts)}`;
 }

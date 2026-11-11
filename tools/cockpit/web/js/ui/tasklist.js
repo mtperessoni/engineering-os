@@ -12,6 +12,11 @@ import { S } from '../state.js';
 import { link } from './parts.js';
 import { nextText } from './stage.js';
 import { recentChip } from './work.js';
+import { MINE } from '../../../shared/ownership.mjs';
+import { tasksOf } from '../../../shared/tasks.mjs';
+import { ownerAlert, ownerBar, ownerSelection } from './ownership.js';
+import { linkAlert } from './linking.js';
+import { filterBar, picksCount } from './taskfilters.js';
 
 /** One line from plain values, with no snapshot lookup (plan 027 draws its tasks with it). word: [css class, icon,
  *  label, help]; key: the tracker's key beside the title; facts: strings or markup, empty ones dropped; side: its action. */
@@ -85,23 +90,47 @@ export const rowResolved = (r) => isResolved(S.resolved, topicKeyOfRow(r), ms(mo
 /** Most urgent first, then the latest move. */
 export const byUrgency = (a, b) => (WORK_STATES.indexOf(a.work_state) - WORK_STATES.indexOf(b.work_state)) || (ms(movedOf(b)) || 0) - (ms(movedOf(a)) || 0);
 
+/** The filters left off their default (plan 047 D5): the Filters button's count. Recent only is on by default. */
+export function filtersOn(project = null) {
+  const scope = project ?? (S.project === 'all' ? null : S.project);
+  const joined = tasksOf(S.snap).filter((p) => !scope || p.project === scope);
+  const owners = ownerSelection();
+  return (S.repo && S.repo !== 'all' ? 1 : 0) + (S.adhoc ? 1 : 0) + (S.older ? 1 : 0) + (S.recent ? 0 : 1) + (S.view === 'sessions' && S.group === 'feature' ? 1 : 0)
+    + owners.who.length + owners.role.length + picksCount(joined);
+}
+
+/** Work's one row of controls (plan 047 D5): the view, the project, the name, Mine, and the Filters button. */
 export function listControls(withProject = true, project = null) {
   const projects = [...new Set(S.snap.subjects.map((r) => r.project))].sort();
-  const seg = (v, l) => html`<button class="${S.group === v ? 'on' : ''}" data-group="${v}">${l}</button>`;
+  const view = (v, l, tip) => html`<button class="${(S.view === 'sessions') === (v === 'sessions') ? 'on' : ''}" data-view="${v}" aria-pressed="${(S.view === 'sessions') === (v === 'sessions') ? 'true' : 'false'}" title="${tip}">${l}</button>`;
+  const n = filtersOn(project);
+  const mine = MINE.every((k) => ownerSelection().who.includes(k)) && ownerSelection().who.length === MINE.length;
+  return html`<div class="filters wctl"><div class="seg wview" role="group" aria-label="View">${view('tickets', 'Tickets', 'Each task as its source lists it, with what the sessions say of it')}${view('sessions', 'Sessions', 'Every topic the sessions worked on, by its state')}</div>
+    ${withProject ? html`<select id="f-project" aria-label="Project"><option value="all">All projects</option>${
+      projects.map((p) => html`<option value="${p}"${S.project === p ? ' selected' : ''}>${projName(p)}</option>`)}</select>` : ''}
+    <input id="f-q" placeholder="Filter by name" value="${S.q}" aria-label="Filter">
+    <button class="chip${mine ? ' on' : ''}" data-owner-mine="1" aria-pressed="${mine ? 'true' : 'false'}" title="You and Local: what the source says is yours, and what no source can tell">Mine</button>
+    <button class="chip${n ? ' on' : ''}" data-filters="1" aria-expanded="${S.filtersOpen ? 'true' : 'false'}" title="Repository, history, whose work and the tracker's own fields">⚲ Filters${n ? ` (${n})` : ''}</button>${
+      n ? html`<button class="chip ghost" data-filters-clear="1">Clear filters</button>` : ''}</div>${ownerAlert()}${linkAlert()}`;
+}
+
+/** The Filters panel (D5), under the row when open: what to show, the Sessions view's grouping, whose work, and each
+ *  project's tracker fields. owners: those of the cards on screen, for the counts. */
+export function filterPanel(joined, owners, { withProject = false, project = null } = {}) {
+  if (!S.filtersOpen) return '';
+  const seg = (v, l) => html`<button class="${S.group === v || (v === 'status' && S.group !== 'feature') ? 'on' : ''}" data-group="${v}">${l}</button>`;
   // The repositories of what the page shows (plan 027 D8). A filter left on stays in the list, so it can be taken off.
   const scope = project ?? (S.project === 'all' ? null : S.project);
   const names = [...new Set(S.snap.projects.filter((p) => !scope || p.id === scope).flatMap((p) => (p.repos ?? []).map((r) => r.name)))];
   if (S.repo && S.repo !== 'all' && !names.includes(S.repo)) names.push(S.repo);
-  return html`<div class="filters"><span class="count">Group by</span><div class="seg" role="group" aria-label="Group by">${seg('flow', 'Flow')}${seg('status', 'State')}${seg('feature', 'Feature')}</div>
-    ${withProject ? html`<select id="f-project" aria-label="Project"><option value="all">All projects</option>${
-      projects.map((p) => html`<option value="${p}"${S.project === p ? ' selected' : ''}>${projName(p)}</option>`)}</select>` : ''}
-    ${names.length > 1 ? html`<select id="f-repo" aria-label="Repository"><option value="all">All repositories</option>${
-      names.map((n) => html`<option value="${n}"${S.repo === n ? ' selected' : ''}>${n}</option>`)}</select>` : ''}
-    <input id="f-q" placeholder="Filter by name" value="${S.q}" aria-label="Filter">
-    ${recentChip()}
+  return html`<div class="fpanel" role="region" aria-label="Filters"><div class="filters"><span class="tflabel">Show</span>${recentChip()}
     <button class="chip${S.adhoc ? ' on' : ''}" data-toggle="adhoc">${S.adhoc ? '✓ ' : ''}Ad hoc work</button>
     <button class="chip${S.older ? ' on' : ''}" data-history title="Tasks quiet for ${S.snap.limits?.horizonDays ?? BOARD.horizonDays} days or more, done ones for ${S.snap.limits?.doneDays ?? BOARD.doneDays}${
-      S.recent && !S.older ? '; turns Recent only off to show them' : ''}">${S.older ? '✓ ' : ''}History</button></div>`;
+      S.recent && !S.older ? '; turns Recent only off to show them' : ''}">${S.older ? '✓ ' : ''}History</button>
+    ${names.length > 1 ? html`<select id="f-repo" aria-label="Repository"><option value="all">All repositories</option>${
+      names.map((x) => html`<option value="${x}"${S.repo === x ? ' selected' : ''}>${x}</option>`)}</select>` : ''}
+    ${S.view === 'sessions' ? html`<span class="tflabel">Group by</span><div class="seg" role="group" aria-label="Group by">${seg('status', 'State')}${seg('feature', 'Feature')}</div>` : ''}</div>
+    ${ownerBar(owners)}${filterBar(joined, { withProject, inline: true })}</div>`;
 }
 
 /** The rows the filters keep. "Recent only" (owner, 2026-11-08) keeps what really moved within recentHours, whatever its

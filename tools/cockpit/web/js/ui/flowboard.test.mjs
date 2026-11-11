@@ -11,7 +11,8 @@ import { lite } from '../../../serve.mjs';
 import { route } from '../routes.js';
 import { S } from '../state.js';
 import { trackerRefresh } from './flowboard.js';
-import { tfOpen, tfPick, tfReset } from './taskfilters.js';
+import { taskCard } from './taskboard.js';
+import { tfPick, tfReset } from './taskfilters.js';
 
 const T = { timeout: 20000 };
 const f = fixture();
@@ -30,9 +31,18 @@ const files = {
   'repo-p2/changes/014-done/plan.md': '# 014 Finished\n\nStatus: done on 2026-11-01\n',
   'repo-p2/changes/015-silent/plan.md': '# 015 No status line\n',
   'projects/p3/project.yaml': 'id: p3\nname: "shop-web + shop-api"\nrepos:\n  fe: { remote: "https://example.invalid/acme/shop-web.git" }\n  bff: { remote: "https://example.invalid/acme/shop-api.git" }\nbindings:\n  tracker: { kind: jira, key: SHOP }\n',
-  'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\nfacets:\n  - {key: fixVersions, label: "Fix versions"}\nfilters:\n  - {name: "Only SHOP-2", ids: [SHOP-2]}\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1", facets: {fixVersions: ["3.32.0"]}}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2", facets: {fixVersions: ["3.33.0"]}}\n`,
+  'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\nfacets:\n  - {key: fixVersions, label: "Fix versions"}\nfilters:\n  - {name: "Only SHOP-2", ids: [SHOP-2]}\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1", facets: {fixVersions: ["3.32.0"]}}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2", facets: {fixVersions: ["3.33.0"]}}\ncited:\n  - {id: SHOP-9, title: "Closed there", status: "Done", category: done, assignee: me, read: "${iso(10)}"}\n`,
   'projects/p3/tickets/SHOP-2/remote.yaml': remote(70),
   'projects/p3/tickets/SHOP-2/logs/notes.yaml': `- {ts: "${iso(40)}", result: partial, title: "Started"}\n`,
+  // Plan 047: a PR whose branch names no ticket, worked on: Jira does not list it, so Tickets counts it on one line.
+  'projects/p3/tickets/pr-shop-web-71/remote.yaml': remote(71, { branch: 'chore/bump-deps' }),
+  'projects/p3/tickets/pr-shop-web-71/logs/notes.yaml': `- {ts: "${iso(30)}", result: partial, title: "Reviewed", left: "answer the comments"}\n`,
+  // Plan 047: a subject a session named in words is no Jira ticket; a ticket with work Jira lists for someone else is one.
+  'projects/p3/tickets/run-audit/logs/notes.yaml': `- {ts: "${iso(33)}", result: partial, title: "Audit", left: "more"}\n`,
+  'projects/p3/tickets/SHOP-11/logs/notes.yaml': `- {ts: "${iso(34)}", result: partial, title: "Helping", left: "more"}\n`,
+  'projects/p3/tickets/SHOP-11/remote.yaml': remote(72, { branch: 'feat/SHOP-11-help' }), // an open PR: active work
+  // Plan 047 D2: a ticket Jira no longer lists (its sync cited it), done there, with work of ours: Done, by Jira's word.
+  'projects/p3/tickets/SHOP-9/logs/notes.yaml': `- {ts: "${iso(35)}", result: partial, title: "Half way", left: "more"}\n`,
   'projects/p4/project.yaml': 'id: p4\nname: "unread-repo"\nrepos: {}\nbindings:\n  tracker: { kind: clickup }\n',
 };
 for (const [rel, text] of Object.entries(files)) {
@@ -45,7 +55,7 @@ const P = { version: 'v1', generated, ...rest, error: null };
 
 const realNow = Date.now;
 const at = async (hash, o = {}) => {
-  Object.assign(S, { snap: P, version: 'v1', details: false, page: {}, show: new Set(), q: '', adhoc: false, older: false, group: 'flow', project: 'all', repo: 'all', resolved: new Map(), recent: false, ...o });
+  Object.assign(S, { snap: P, version: 'v1', details: false, page: {}, show: new Set(), q: '', adhoc: false, older: false, view: 'tickets', group: 'status', filtersOpen: false, project: 'all', repo: 'all', resolved: new Map(), recent: false, ...o });
   Date.now = () => NOW;
   try { return String(await route(hash)); } finally { Date.now = realNow; }
 };
@@ -56,7 +66,8 @@ const column = (page, name) => {
   assert.ok(hit, `no column ${name}`);
   return hit;
 };
-const FLOW = ['Pending', 'In progress', 'Code review', 'Merged / Done'];
+// Plan 047 D2: the Tickets view's columns are the source's own categories.
+const FLOW = ['To do', 'In progress', 'Done'];
 
 test('the columns read in the order of the work, numbered, on Work and on a project\'s page', T, async () => {
   for (const hash of ['#/work', '#/p/p2', '#/p/p3']) {
@@ -76,22 +87,24 @@ test('a card on the flow board carries the seven dots of its delivery pipeline a
   assert.doesNotMatch(cards.join(''), /class="pill holder/, 'the flow board names no holder on a card');
 });
 
-test('Flow, State and Feature are one control, and Flow is its own choice: State still draws today\'s board', T, async () => {
+test('plan 047 D1: Tickets and Sessions are one switch, Tickets first; Sessions draws the board by state, Feature in its filters', T, async () => {
   const page = await at('#/p/p2');
-  assert.match(page, /<button class="on" data-group="flow">Flow<\/button>/);
-  assert.match(page, /data-group="status">State</);
-  const state = await at('#/p/p2', { group: 'status' });
+  assert.match(page, /<button class="on" data-view="tickets" aria-pressed="true"[^>]*>Tickets<\/button>/);
+  assert.match(page, /data-view="sessions" aria-pressed="false"[^>]*>Sessions</);
+  assert.doesNotMatch(page, /data-group=/, 'no grouping on the Tickets view');
+  assert.match(await at('#/p/p2', { view: 'sessions', filtersOpen: true }), /data-group="feature">Feature</);
+  const state = await at('#/p/p2', { view: 'sessions' });
   assert.doesNotMatch(state, /class="fcol"/);
   assert.match(state, /class="col-head"/);
 });
 
 test('plans as a source: a plan nobody started is Pending under its own title, worked on is In progress, done is last', T, async () => {
   const page = await at('#/p/p2');
-  const pending = column(page, 'Pending');
+  const pending = column(page, 'To do');
   assert.match(pending, /013 Nobody started/);
   assert.match(pending, /#\/t\/repo-p2\/plan-013/, 'it opens, addressed by its repository folder');
   assert.match(column(page, 'In progress'), /012 Worked on/);
-  assert.match(column(page, 'Merged / Done'), /014 Finished/);
+  assert.match(column(page, 'Done'), /014 Finished/);
   assert.ok(!page.includes('<img src=x'), 'a plan title never becomes markup');
 });
 
@@ -106,32 +119,34 @@ test('a tracker\'s board has a Refresh button, which posts and says it is readin
 });
 
 test('"Recent only", the default, keeps the queue: a task nobody started is no old work', T, async () => {
-  assert.match(column(await at('#/p/p2', { recent: true }), 'Pending'), /013 Nobody started/);
+  assert.match(column(await at('#/p/p2', { recent: true }), 'To do'), /013 Nobody started/);
 });
 
 test('a task its source lists as open stays under "Recent only" however old its work, and shows once', T, async () => {
   const page = await at('#/p/p2', { recent: true });
   assert.match(column(page, 'In progress'), /016 Quiet for days/);
   assert.equal(page.split('016 Quiet for days').length - 1, 1);
-  assert.doesNotMatch(column(page, 'Merged / Done'), /017 Done long ago/, 'finished and quiet: that one folds');
+  assert.doesNotMatch(column(page, 'Done'), /017 Done long ago/, 'finished and quiet: that one folds');
 });
 
 test('a plan with no status line and no work folds apart: nobody can say it is to do', T, async () => {
   const page = await at('#/p/p2');
-  assert.doesNotMatch(column(page, 'Pending'), /015 No status line/);
-  assert.match(column(page, 'Pending'), /1 plan with no status line/);
+  assert.doesNotMatch(column(page, 'To do'), /015 No status line/);
+  assert.match(column(page, 'To do'), /1 plan with no status line/);
   const open = await at('#/p/p2', { show: new Set(['flow-nostatus']) });
-  assert.match(column(open, 'Pending'), /015 No status line/);
+  assert.match(column(open, 'To do'), /015 No status line/);
 });
 
-test('a tracker as a source: its task links out, keeps its status, and a PR puts it in code review with a sentence', T, async () => {
+test('a tracker as a source: its task links out, keeps its status and its column; a PR open while it says to do is a sentence on its card', T, async () => {
   const page = await at('#/p/p3');
-  const pending = column(page, 'Pending');
+  const pending = column(page, 'To do');
   assert.match(pending, /Not started/);
   assert.match(pending, /To Do/);
   assert.match(pending, /High/);
-  const review = column(page, 'Code review');
+  // Plan 047 D2: the column is Jira's category (to do), the PR is the card's sentence (it was Code review before).
+  const review = column(page, 'To do');
   assert.match(review, /SHOP-2/);
+  assert.doesNotMatch(column(page, 'In progress'), /SHOP-2/);
   assert.match(review, /Jira says .*Tarefas pendentes.*PR #70 is open/);
   assert.match(review, /asks you|working|problem|to review|no conclusion|work left/, 'the state chip stays on the card');
 });
@@ -143,25 +158,25 @@ test('each project says where its tasks come from, and an unread source is never
   assert.match(tracker, /updated/);
   const unread = await at('#/p/p4');
   assert.match(unread, /ClickUp/);
-  assert.match(column(unread, 'Pending'), /not connected|not read yet/i);
-  assert.doesNotMatch(column(unread, 'Pending'), /Nothing/);
+  assert.match(column(unread, 'To do'), /not connected|not read yet/i);
+  assert.doesNotMatch(column(unread, 'To do'), /Nothing/);
   // Owner, 2026-11-11: an unread source guides the owner, step by step, to connect it with keys of its own.
-  assert.match(column(unread, 'Pending'), /<ol class="fsteps"/);
-  assert.match(column(unread, 'Pending'), /team: &lt;workspace id&gt;.*secrets\.env.*tracker:clickup-api.*Refresh/s);
+  assert.match(column(unread, 'To do'), /<ol class="fsteps"/);
+  assert.match(column(unread, 'To do'), /team: &lt;workspace id&gt;.*secrets\.env.*tracker:clickup-api.*Refresh/s);
   assert.match(await at('#/p/a'), /No source of truth/, 'a project with none says so');
 });
 
 test('a task shows its repositories, "no repository yet" when no work touched it, and the board filters by repository', T, async () => {
-  const page = await at('#/p/p3');
-  assert.match(column(page, 'Code review'), /shop-web/);
-  assert.match(column(page, 'Pending'), /no repository yet/);
+  const page = await at('#/p/p3', { filtersOpen: true }); // plan 047 D5: the repository is in the Filters panel
+  assert.match(column(page, 'To do'), /shop-web/);
+  assert.match(column(page, 'To do'), /no repository yet/);
   assert.match(page, /id="f-repo"/);
   const one = await at('#/p/p3', { repo: 'shop-web' });
   assert.match(one, /SHOP-2/);
-  assert.doesNotMatch(column(one, 'Pending'), /Not started/);
+  assert.doesNotMatch(column(one, 'To do'), /Not started/);
   const other = await at('#/p/p3', { repo: 'shop-api' });
   assert.doesNotMatch(other, /Has a PR/);
-  assert.doesNotMatch(await at('#/p/p2'), /id="f-repo"/, 'one repository: nothing to filter');
+  assert.doesNotMatch(await at('#/p/p2', { filtersOpen: true }), /id="f-repo"/, 'one repository: nothing to filter');
 });
 
 test('a task nobody started opens a page of its own, saying so', T, async () => {
@@ -174,26 +189,27 @@ test('a task nobody started opens a page of its own, saying so', T, async () => 
 });
 
 test('the filter by name also finds a task with no work', T, async () => {
-  assert.match(column(await at('#/p/p3', { q: 'not started' }), 'Pending'), /Not started/);
-  assert.doesNotMatch(column(await at('#/p/p3', { q: 'zzz' }), 'Pending'), /Not started/);
+  assert.match(column(await at('#/p/p3', { q: 'not started' }), 'To do'), /Not started/);
+  assert.doesNotMatch(column(await at('#/p/p3', { q: 'zzz' }), 'To do'), /Not started/);
 });
 
 test('owner, 2026-11-11: a project\'s filters come from its tracker file, and a pick hides its own cards only', T, async () => {
   tfReset();
-  tfOpen('p3');
-  const before = await at('#/work');
-  assert.match(before, /Filters · <b>shop-web \+ shop-api<\/b>/);
+  const before = await at('#/work', { filtersOpen: true });
+  assert.match(before, /Jira · <b>shop-web \+ shop-api<\/b>/, 'plan 047 D5: its fields, inside the one Filters panel');
   assert.match(before, /Fix versions/);
   assert.match(before, /Saved in Jira/);
-  assert.match(column(before, 'Pending'), /SHOP-1/);
+  assert.match(column(before, 'To do'), /SHOP-1/);
   const plans = (p) => (p.match(/plan-01\d/g) ?? []).length;
   tfPick('p3', 'fixVersions', '3.33.0');
   const after = await at('#/work');
-  assert.doesNotMatch(column(after, 'Pending'), /SHOP-1/, 'the other version is gone');
-  assert.match(column(after, 'Code review'), /SHOP-2/, 'the picked version stays, wherever its card is');
+  assert.match(after, /data-filters="1"[^>]*>⚲ Filters \(2\)/, 'plan 047 D5: the button counts the pick, and Recent only off, while the panel is closed');
+  assert.match(after, /data-filters-clear="1"/);
+  assert.doesNotMatch(column(after, 'To do'), /SHOP-1/, 'the other version is gone');
+  assert.match(column(after, 'To do'), /SHOP-2/, 'the picked version stays, wherever its card is');
   assert.ok(plans(before) > 0, 'the plans project has cards on the board');
   assert.equal(plans(after), plans(before), 'another project\'s cards all stay');
-  assert.match(await at('#/work', { group: 'state' }), /Filters ·/, 'the board by state has the same filters');
+  assert.match(await at('#/work', { view: 'sessions', filtersOpen: true }), /Jira · <b>/, 'Sessions has the same filters');
   tfReset();
 });
 
@@ -201,15 +217,66 @@ test('plan 044: a source that is not connected says so in words; the configurati
   const snap = { ...P, sources: P.sources.map((s) => (s.project === 'p4' ? { ...s, error: 'not connected: project.yaml egress does not allow tracker:clickup-api' } : s)) };
   const page = await at('#/p/p4', { snap });
   const shown = page.replace(/title="[^"]*"/g, '');
-  assert.match(column(page, 'Pending'), /ClickUp · not connected/);
+  assert.match(column(page, 'To do'), /ClickUp · not connected/);
   assert.doesNotMatch(shown, /project\.yaml egress/, 'a configuration error is no sentence for the owner');
   assert.match(page, /title="not connected: project\.yaml egress does not allow tracker:clickup-api"/, 'the detail stays a hover away');
 });
 
 test('plan 044 D10: the board card\'s play is Start work for that task, by that name', T, async () => {
-  const pending = column(await at('#/p/p3'), 'Pending');
+  const pending = column(await at('#/p/p3'), 'To do');
   const play = /<button class="fplay"[^>]*>/.exec(pending)?.[0];
   assert.ok(play, 'a pending tracker task has its play');
   assert.match(play, /aria-label="Start work on [^"]+"/);
   assert.match(play, /title="Start work: pick a playbook, its folder and a prompt"/);
+});
+
+test('plan 047 D3: Tickets shows no card for work Jira does not list; one line counts it, says what needs you, and opens Sessions', T, async () => {
+  const tickets = await at('#/p/p3');
+  assert.doesNotMatch(tickets, /Title of 71/, 'the PR on no ticket has no card');
+  assert.match(tickets, /class="foutside"/);
+  assert.match(tickets, /2 topics from sessions that Jira does not list/, 'the PR, and run-audit, which is no ticket key');
+  assert.doesNotMatch(tickets, /class="wkey">run-audit</);
+  assert.match(tickets, /class="wkey">SHOP-11</, 'a ticket key Jira does not list for you is still a ticket');
+  assert.match(tickets, /<button class="chip" data-view="sessions"[^>]*>Show in Sessions<\/button>/);
+  const sessions = await at('#/p/p3', { view: 'sessions' });
+  assert.match(sessions, /Title of 71/, 'Sessions shows it, by its state');
+  assert.doesNotMatch(sessions, /class="foutside"/);
+  assert.doesNotMatch(await at('#/p/p4'), /class="foutside"/, 'a source not read hides nothing');
+});
+
+test('plan 047 D2: a ticket Jira no longer lists sits in the column of the newest read of it, here Done', T, async () => {
+  const page = await at('#/p/p3');
+  assert.match(column(page, 'Done'), /SHOP-9/);
+  assert.doesNotMatch(column(page, 'In progress'), /SHOP-9/, 'our work is half way, Jira says done: the column is Jira\'s');
+});
+
+test('plan 047 D10: a card shows its ticket key or plan number as a fixed tag, never a hidden technical detail', T, async () => {
+  const page = await at('#/p/p3');
+  assert.match(page, /<span class="wkey">SHOP-2<\/span>/);
+  assert.match(page, /<span class="wkey">SHOP-1<\/span>/, 'a task nobody started too');
+  assert.doesNotMatch(page, /class="count tech">SHOP-2</);
+  assert.match(await at('#/p/p2'), /<span class="wkey">plan-012<\/span>/);
+  assert.match(page, /<span class="ftag-src">Jira<\/span> Tarefas pendentes/, 'the status says whose word it is');
+});
+
+test('plan 047 D5: one row of controls; the rest waits in the Filters panel, which opens on request', T, async () => {
+  const page = await at('#/work');
+  const row = page.split('class="filters wctl"')[1]?.split('</div>').slice(0, 2).join('</div>') ?? '';
+  assert.match(row, /data-view="tickets"/);
+  assert.match(page, /id="f-project"/);
+  assert.match(page, /id="f-q"/);
+  assert.match(page, /data-owner-mine="1"[^>]*>Mine</);
+  assert.match(page, /data-filters="1" aria-expanded="false"[^>]*>⚲ Filters/);
+  for (const hidden of [/data-history/, /data-toggle="adhoc"/, /data-recent/, /Responsible/]) assert.doesNotMatch(page, hidden, `${hidden} waits in the panel`);
+  const open = await at('#/work', { filtersOpen: true });
+  for (const shown of [/data-history/, /data-toggle="adhoc"/, /data-recent/, /Responsible/, /class="fpanel"/]) assert.match(open, shown);
+  assert.equal((open.match(/data-owner-mine="1"/g) ?? []).length, 1, 'Mine shows once');
+  assert.match(await at('#/work', { recent: true, older: true }), /⚲ Filters \(1\)/, 'Recent only is the default; History counts');
+});
+
+test('plan 047: active work a tracker does not list for you says so in those words; a plan says it is not listed', T, async () => {
+  await at('#/work');
+  const row = P.subjects.find((r) => r.subject === 'SHOP-11');
+  assert.match(String(taskCard(row, { flow: { outside: true, source: 'jira' } })), /Not on your list in Jira\./);
+  assert.match(String(taskCard(row, { flow: { outside: true, source: 'plans' } })), /Not listed in Plans in the repository\./);
 });

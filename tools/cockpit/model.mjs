@@ -12,7 +12,7 @@ import { alertsOf } from './alerts.mjs';
 import { lastCronRuns } from './sources/crons.mjs';
 import { LIMITS } from './limits.mjs';
 import { BOARD } from './shared/settle.mjs';
-import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, runInUse, sessionMilestones, sessionStory, sessionWaits, sharedOutcome, taskMilestones, taskState } from './progress.mjs';
+import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, prTicketKey, runInUse, sessionMilestones, sessionStory, sessionWaits, sharedOutcome, taskMilestones, taskState } from './progress.mjs';
 import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
 import { ms } from './shared/time.mjs';
 import { CLOSED } from './shared/vocab.mjs';
@@ -21,7 +21,7 @@ import { cached, createCache, filesIn, fresh, isoOf, num, str } from './sources/
 import { pidAlive, readRegistry } from './sources/registry.mjs';
 import { readRun, runDirs } from './sources/runs.mjs';
 import { findTranscript, liveDigest, transcriptFacts } from './sources/transcripts.mjs';
-import { defaultProjectOf, digestFiles, projectMeta, readOwnerMark, readRemote, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
+import { defaultProjectOf, digestFiles, projectMeta, readLinkMark, readOwnerMark, readRemote, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
 import { reviewedIn } from './shared/ownership.mjs';
 import { emptyTab, lightOf } from './shared/orchestrate.mjs';
 import { taskProblems, taskStage, workState } from './shared/stages.mjs';
@@ -207,6 +207,30 @@ export function buildSnapshot(opts) {
     if (!row.last || ms(r.updated) > ms(row.last)) row.last = r.updated;
     if (r.title && row.kind !== 'plan') row.title = r.title; // the tracker's title, from the latest run's intake
   }
+  // Plan 047 D7: a PR subject whose branch, else title, names a ticket of its project's tracker joins that ticket; a
+  // ticket no session filed is made here, so the PR shows under it. A host or run join below still wins.
+  const dirOf = new Map(subjectDirs(vault).map((d) => [`${d.project}/${d.subject}`, d.dir]));
+  const prTicket = new Map();
+  for (const row of [...subjects.values()]) {
+    if (row.kind !== 'pr' || !dirOf.has(`${row.project}/${row.subject}`)) continue;
+    const prefixes = projects.find((p) => p.id === row.project)?.prefixes ?? [];
+    if (!prefixes.length) continue;
+    const prs = readRemote(dirOf.get(`${row.project}/${row.subject}`), cache)?.prs ?? [];
+    const n = /-(\d+)$/.exec(row.subject)?.[1];
+    const key = prTicketKey(prs.find((p) => String(p.number) === n) ?? prs[0], prefixes);
+    if (!key) continue;
+    prTicket.set(row, key);
+    subjectOfKey(row.project, [...subjects.values()].find((x) => x.project === row.project && x.kind === 'ticket' && x.subject.toUpperCase() === key)?.subject ?? key);
+  }
+  // Plan 047 D6: the owner's link (link.yaml) names the ticket a subject belongs to; a ticket no session filed is made.
+  const sameKey = (project, key) => [...subjects.values()].find((x) => x.project === project && (x.kind === 'ticket' || x.kind === 'plan') && x.subject.toUpperCase() === key.toUpperCase());
+  const linkedTo = new Map();
+  for (const row of [...subjects.values()]) {
+    const k = `${row.project}/${row.subject}`;
+    const mark = dirOf.has(k) ? readLinkMark(dirOf.get(k), cache) : null;
+    if (!mark || mark.ticket.toUpperCase() === row.subject.toUpperCase()) continue;
+    linkedTo.set(row, (sameKey(row.project, mark.ticket) ?? subjectOfKey(row.project, mark.ticket)).subject);
+  }
   // A ticket's title: its intake (above), else what the tracker said when a session fetched it, else none (the page
   // shows the key). A session's own title says what that session did, never what the ticket is. The tracker's parent
   // (the epic or feature) groups tickets on the board.
@@ -228,12 +252,12 @@ export function buildSnapshot(opts) {
   for (const row of subjects.values()) {
     row.aliases = []; row.alias_of = null; row.alias_how = null;
     const key = aliasOf(row.subject, ticketKeys.get(row.project) ?? new Set());
-    if (key) row.alias_of = [...subjects.values()].find((x) => x.project === row.project && x.kind === 'ticket' && x.subject.toUpperCase() === key)?.subject ?? null;
+    const named = key ?? prTicket.get(row) ?? null;
+    if (named) row.alias_of = [...subjects.values()].find((x) => x.project === row.project && x.kind === 'ticket' && x.subject.toUpperCase() === named)?.subject ?? null;
     if (row.alias_of) row.alias_how = 'branch';
   }
   // Plan 028: a PR subject joins its task by a fact, never by its name. The code host says a task holds the PR
   // (confirmed); else its run's sessions all work on one ticket or plan (probable). Otherwise it stands alone.
-  const dirOf = new Map(subjectDirs(vault).map((d) => [`${d.project}/${d.subject}`, d.dir]));
   const reposOf = new Map();
   const repos = (id) => reposOf.get(id) ?? reposOf.set(id, projectMeta(vault, projects.find((p) => p.id === id), cache).repos).get(id);
   const taskOfPr = new Map();
@@ -260,24 +284,57 @@ export function buildSnapshot(opts) {
     if (byHost || byRun) joins.push([row, byHost ?? byRun, byHost ? 'host' : 'run']);
   }
   for (const [row, task, how] of joins) { row.alias_of = task; row.alias_how = how; }
+  // The owner's link wins over every join above; a ticket that is itself linked elsewhere never chains.
+  for (const [row, task] of linkedTo) { if (!linkedTo.has(subjects.get(`${row.project}/${task}`))) { row.alias_of = task; row.alias_how = 'mark'; } }
+  // Decided before any is undone, so the result does not depend on the order of the subjects.
+  const chained = [...subjects.values()].filter((row) => row.alias_of && subjects.get(`${row.project}/${row.alias_of}`)?.alias_of);
+  for (const row of chained) { row.alias_of = null; row.alias_how = null; }
   for (const row of subjects.values()) if (row.alias_of) subjects.get(`${row.project}/${row.alias_of}`)?.aliases.push(row.subject);
   // A live session's closing note (plan 018 D1): any note stamped with its id, under whatever subject it was written
   // (a session filed under one subject may note its work under another).
   const stamped = [...notes.values()].flat().filter((n) => n.session);
   for (const s of sessions) { s.closed = s.live ? closingOf(s, stamped) : null; s.conclusion = conclusionOf(s, stamped); }
+  // Plan 047 D8: a session counts on every subject of its project where it wrote a closing note stamped with its id; its
+  // tokens, commits and story stay with the subject it is filed under.
+  const sessionOfStamp = (id) => sessions.find((s) => s.id === id || (String(id).length >= 8 && s.id.startsWith(id)));
+  for (const [k, list] of notes) {
+    const row = subjects.get(k);
+    if (!row) continue;
+    for (const n of list) {
+      const s = n?.session ? sessionOfStamp(n.session) : null;
+      if (!s || s.project !== row.project || row.sessions.includes(s.id)) continue;
+      row.sessions.push(s.id);
+      row.mentioned = row.mentioned.filter((x) => x !== s.id);
+    }
+  }
   // Whether it waits for the owner (sessionWaits): it asks or its run waits; its task's partial outcome is added below.
   for (const s of sessions) s.waits = sessionWaits(s, { runs, now });
+  // Plan 047 D9: what the tracker sync read of each ticket (its list at `synced`, a cited ticket at its own `read`); a
+  // ticket's status is the newest of that and a session's own fetch, whatever only the fetch knows (its type) kept.
+  const readByKey = new Map();
+  for (const src of sources) {
+    if (!src.source || src.source === 'plans') continue;
+    for (const t of src.tasks) readByKey.set(`${src.project}/${String(t.id).toUpperCase()}`, { title: t.title, status: t.status, category: t.category, ts: src.synced });
+    for (const c of src.cited ?? []) if (c.status) readByKey.set(`${src.project}/${c.id.toUpperCase()}`, { title: c.title, status: c.status, category: c.category, ts: c.read ?? src.synced });
+  }
+  const trackerOf = (row) => {
+    const fetched = trackerByKey.get(row.subject.toUpperCase()) ?? null;
+    const read = readByKey.get(`${row.project}/${row.subject.toUpperCase()}`);
+    if (!read?.status || !Number.isFinite(ms(read.ts)) || (fetched && ms(fetched.ts) > ms(read.ts))) return fetched;
+    return { ...fetched, ...Object.fromEntries(Object.entries(read).filter(([, v]) => v != null)) };
+  };
   const tasks = new Map();
   // First every task's outcome and its sessions' waits: the lights below read them, whichever task a session serves.
   const parts = new Map();
   for (const row of subjects.values()) {
     const members = [row, ...row.aliases.map((a) => subjects.get(`${row.project}/${a}`)).filter(Boolean)];
-    const ss = members.flatMap((m) => m.sessions.map((id) => sessionById.get(id))).filter(Boolean);
+    // Once each: a session filed under one member may also count on another by its stamped note (plan 047 D8).
+    const ss = [...new Set(members.flatMap((m) => m.sessions.map((id) => sessionById.get(id))))].filter(Boolean);
     const runsOf = (list) => list.flatMap((m) => m.runs.map((id) => runById.get(id))).filter(Boolean);
     const notesOf = (list) => list.flatMap((m) => m.notes ?? []);
     const rs = runsOf(members);
     const ns = notesOf(members);
-    const tracker = row.kind === 'ticket' ? trackerByKey.get(row.subject.toUpperCase()) ?? null : null;
+    const tracker = row.kind === 'ticket' ? trackerOf(row) : null;
     // Plan 028: a joined PR's run and notes are an activity on the task; only its own, and its branches', say its result.
     const deciding = decidingMembers(row, members);
     // A session a run names (a confirmed link) serves the run's task, wherever the session is filed; its tokens, commits
@@ -298,6 +355,7 @@ export function buildSnapshot(opts) {
     row.bug = bug;
     row.tracker_status = tracker?.status ?? null;
     row.tracker_type = tracker?.type ?? null;
+    row.tracker_category = tracker?.category ?? null; // plan 047: the Tickets view's column for a ticket its list no longer holds
     row.milestones = taskMilestones({ runs: rs, sessions: ss, outcome: st.outcome, subject: row.subject, bug });
     // Plan 015: the task's PRs from the code host (tools/pr-sync remote.yaml, its own folder and its aliases'), and its
     // stage, who holds it and the next move, from the outcome, the milestones and what its live sessions need now.
@@ -325,7 +383,8 @@ export function buildSnapshot(opts) {
     row.work_state = workState(row.stage, { outcome: outcomeNow, runs: rs });
     tasks.set(`${row.project}/${row.subject}`, { sessions: ss, outcome: st.outcome });
     if (row.alias_of) continue;
-    for (const s of ss) s.story = sessionStory(s, { note: noteOf(s, ns), milestones: sessionMilestones(s, row.subject, { bug }) });
+    const home = new Set([row.subject, ...row.aliases]);
+    for (const s of ss) if (home.has(s.subject)) s.story = sessionStory(s, { note: noteOf(s, ns), milestones: sessionMilestones(s, row.subject, { bug }) });
   }
   for (const s of sessions) if (!s.story) s.story = sessionStory(s, { note: null, milestones: sessionMilestones(s, s.subject) });
 

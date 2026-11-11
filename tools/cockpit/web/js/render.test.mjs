@@ -398,7 +398,8 @@ test('plan 023 slice 7: the rail is Now, New session (plan 025), Work, Alerts, I
   }
   const { rail } = await import('./views/rail.js');
   const nav = String(rail('#/work').nav);
-  const views = [...nav.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
+  // Plan 047 D11: the projects follow the sections in the rail, in their own group.
+  const views = [...nav.split('aria-label="Projects"')[0].matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(views, ['#/', '#/work', '#/live', '#/insights'], 'plan 044 slice 3: four sections; their views are tabs (sections.js)');
   assert.match(nav, /class="nav-item active" href="#\/work"/, 'Work lights itself');
   const tokens = String(await route('#/insights/tokens'));

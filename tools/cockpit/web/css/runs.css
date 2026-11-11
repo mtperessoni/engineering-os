@@ -46,3 +46,5 @@
   .ritem-body { padding-left: var(--sp-4); }
   .rmarks li { flex-direction: column; gap: 0; }
 }
+/* Plan 047 D12: the time bar after a run's lists keeps clear of their last line (its marks reach 4px above the track). */
+.rwhy + .budget, .rwhy-box + .budget { margin-top: var(--sp-4); }

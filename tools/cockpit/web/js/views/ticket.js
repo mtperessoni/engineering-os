@@ -25,6 +25,7 @@ import { storyCard } from '../ui/story.js';
 import { outcomeBadge, progressBar } from '../ui/task.js';
 import { ticketTabs } from '../ui/usage.js';
 import { alertList, alertRows } from '../ui/work.js';
+import { linkedCard } from '../ui/linking.js';
 
 const URGENT = new Set(['critical', 'high']);
 
@@ -37,12 +38,12 @@ function factsLine(row, alerts) {
 }
 
 /** The alerts as a count; urgent ones on screen, the rest on request. */
-function lookCard(alerts) {
+function lookCard(alerts, here) {
   if (!alerts.length) return '';
   const urgent = alerts.filter((a) => URGENT.has(a.severity));
   const rest = alerts.filter((a) => !URGENT.has(a.severity));
-  const body = html`${urgent.length ? alertRows(urgent) : ''}${rest.length ? html`<div class="tk-fold">${reveal('tk-look-rest', plural(rest.length, urgent.length ? 'more alert' : 'alert'))}${
-    shown('tk-look-rest') ? alertList(rest, 'tk-look') : ''}</div>` : ''}`;
+  const body = html`${urgent.length ? alertRows(urgent, { here }) : ''}${rest.length ? html`<div class="tk-fold">${reveal('tk-look-rest', plural(rest.length, urgent.length ? 'more alert' : 'alert'))}${
+    shown('tk-look-rest') ? alertList(rest, 'tk-look', { here }) : ''}</div>` : ''}`;
   return html`<div id="tk-look">${card('Needs a look', body, { flush: true, cls: 'tk-side-card' })}</div>`;
 }
 
@@ -107,12 +108,12 @@ export async function viewTicket(project, subject, runId, tab = 'story', chatId 
   }
   const move = moveOf({ row, run, runs, sessions, onTask });
   const msg = move.kind === 'ask' || move.kind === 'resume' ? await lastMessage(move.session.id, move.session.last) : null;
-  const look = lookCard(alerts);
+  const look = lookCard(alerts, { project, subject, keys: [...keys] });
   return page(html`${deliveryTrack(row)}
     ${overview(row, { sources: s.sources, flow, runs })}
     <div class="tk-grid">
       <div class="tk-main">${movePanel(move, { row, msg })}</div>
-      <aside class="tk-side" aria-label="About this ticket">${sessionsCard(row, sessions, sessions.filter((x) => onTask.has(x.id)))}${prCard(row)}${look}</aside>
+      <aside class="tk-side" aria-label="About this ticket">${sessionsCard(row, sessions, sessions.filter((x) => onTask.has(x.id)))}${prCard(row)}${look}${linkedCard(row)}</aside>
     </div>
     ${criteriaCard(row)}
     ${await runsCard(row, runs, sessions, pick?.id, flow)}`);

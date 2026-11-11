@@ -445,3 +445,7 @@ body.compact .rail, body.compact .menu-btn, body.compact .search { display: none
 .ocompact { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
 .ocompact-head h1 { margin: 0 0 4px; font-size: var(--fs-xl); }
 /* What to do now, under "your move" (plan 024, ui/stage.js moveBlock). */
+/* Plan 047 D12: in a narrow side card each alert's action goes under its text, which wraps, so nothing is squeezed. */
+.open-row.stack { flex-direction: column; }
+.open-row.stack > .row .title { white-space: normal; overflow-wrap: anywhere; }
+.open-row.stack .open-act { padding: 0 16px 11px 16px; }

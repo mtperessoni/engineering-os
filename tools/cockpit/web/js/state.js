@@ -25,7 +25,9 @@ export const S = {
   recent: store.get('cockpit.recent', '1') === '1', resolved: readMarks('cockpit.resolved'),
   snap: null, version: null, runs: new Map(), sessions: new Map(), pending: false, connected: false, loadedAt: 0,
   details: store.get('cockpit.details', '0') === '1', range: 14, sev: 'top',
-  pipeResult: 'all', pipeProject: 'all', group: store.get('cockpit.group', 'flow'), project: 'all', repo: 'all', q: '', adhoc: false, older: false,
+  pipeResult: 'all', pipeProject: 'all', group: store.get('cockpit.group', 'status'), project: 'all', repo: 'all', q: '', adhoc: false, older: false,
+  // Plan 047: Work's view (tickets | sessions), kept per browser, and whether its Filters panel is open.
+  view: store.get('cockpit.workview', 'tickets') === 'sessions' ? 'sessions' : 'tickets', filtersOpen: false,
   show: new Set(), page: {},
   // Plan 037: the pipeline station a click opened, as '<project>/<subject>|<station>'; one at a time.
   station: null,

@@ -86,7 +86,7 @@ export function ownerChip(o, row = null) {
 }
 
 /** The board-wide group: Mine, each Responsible with its count, each Role, and Clear. Built from the cards on screen. */
-export function ownerBar(owners) {
+export function ownerBar(owners, { mine: withMine = false } = {}) {
   if (!owners.length) return '';
   const opts = ownerOptions(owners).map((o) => (o.key === 'unassigned' && owners.find((x) => x.who === 'unassigned')?.source
     ? { ...o, label: ownerWords({ who: 'unassigned', source: owners.find((x) => x.who === 'unassigned').source }) } : o));
@@ -96,11 +96,14 @@ export function ownerBar(owners) {
   const mine = MINE.every((k) => sel.who.includes(k)) && sel.who.length === MINE.length;
   const on = sel.who.length + sel.role.length;
   const press = (v) => (v ? 'true' : 'false');
-  return html`<div class="tfbar owners" role="group" aria-label="Whose work"><div class="filters"><span class="tflabel">Responsible</span><button class="chip${mine ? ' on' : ''}" data-owner-mine="1" aria-pressed="${press(mine)}" title="You and Local: what the source says is yours, and what no source can tell">Mine <span class="muted">${owners.filter((o) => MINE.includes(o.who)).length}</span></button>${
+  return html`<div class="tfbar owners" role="group" aria-label="Whose work"><div class="filters"><span class="tflabel">Responsible</span>${withMine ? html`<button class="chip${mine ? ' on' : ''}" data-owner-mine="1" aria-pressed="${press(mine)}" title="You and Local: what the source says is yours, and what no source can tell">Mine <span class="muted">${owners.filter((o) => MINE.includes(o.who)).length}</span></button>` : ''}${
     opts.map((o) => html`<button class="chip${sel.who.includes(o.key) ? ' on' : ''}" data-owner-pick="${o.key}" aria-pressed="${press(sel.who.includes(o.key))}">${o.label} <span class="muted">${o.count}</span></button>`)}<span class="tflabel">Role</span>${
     roles.map(({ r, n }) => html`<button class="chip${sel.role.includes(r) ? ' on' : ''}" data-owner-role="${r}" aria-pressed="${press(sel.role.includes(r))}">${ROLE_WORDS[r]} <span class="muted">${n}</span></button>`)}${
-    on ? html`<button class="chip ghost" data-owner-clear="1">Clear</button>` : ''}</div>${markError ? html`<div class="tfnote" role="alert">${markError}</div>` : ''}</div>`;
+    on ? html`<button class="chip ghost" data-owner-clear="1">Clear</button>` : ''}</div></div>`;
 }
+
+/** A mark the server refused, said where it shows with the panel closed: under Work's row of controls (plan 047 D5). */
+export const ownerAlert = () => (markError ? html`<div class="tfnote" role="alert">${markError}</div>` : '');
 
 /** Whether an owner stays under the owner's picks. */
 export const ownerKeeps = (o) => ownerPasses(o, sel);

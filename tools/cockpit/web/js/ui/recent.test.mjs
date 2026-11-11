@@ -25,7 +25,7 @@ const { generated, ...rest } = lite(buildSnapshot(f.opts));
 const P = { version: 'v1', generated, ...rest, error: null };
 const realNow = Date.now;
 const on = async (fn) => { Date.now = () => NOW; try { return await fn(); } finally { Date.now = realNow; } };
-const set = (o = {}) => Object.assign(S, { snap: P, version: 'v1', details: false, page: {}, show: new Set(), q: '', adhoc: false, older: false, group: 'status', project: 'all', resolved: new Map(), recent: true, ...o });
+const set = (o = {}) => Object.assign(S, { snap: P, version: 'v1', details: false, page: {}, show: new Set(), q: '', adhoc: false, older: false, view: 'sessions', filtersOpen: true, group: 'status', project: 'all', resolved: new Map(), recent: true, ...o });
 const at = async (hash, o) => { set(o); return String(await route(hash)); };
 const names = (o) => { set(o); return wantedRows(P.subjects).map((r) => r.subject); };
 
