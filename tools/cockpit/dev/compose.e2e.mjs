@@ -69,10 +69,10 @@ test('from the page into VS Code: a new session, an answer, and the way back whe
     assert.equal(await page.locator('[data-launch-window].on').innerText(), 'fe');
     await page.locator('#launch-target').fill('ABC-1');
     await page.locator('#launch-prompt').fill('corrija agora');
-    assert.equal(await page.locator('#launch-preview').innerText(), '/bug-resolution ABC-1 corrija agora');
+    assert.equal(await page.locator('#launch-preview').innerText(), '/bug-resolution ABC-1 - corrija agora');
     await page.locator('[data-launch-go]').click();
     await page.getByText('In a new tab: press Enter in VS Code.').waitFor();
-    assert.deepEqual(log, [[OPEN, undefined, '/bug-resolution ABC-1 corrija agora']]);
+    assert.deepEqual(log, [[OPEN, undefined, '/bug-resolution ABC-1 - corrija agora']]);
     assert.deepEqual(forwards, [cwd], 'its window comes forward');
     assert.equal(await page.locator('#launch-prompt').inputValue(), '', 'the form is clear for the next one');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
@@ -92,17 +92,20 @@ test('from the page into VS Code: a new session, an answer, and the way back whe
     await page.waitForFunction(() => document.querySelector('#start-text')?.value === '');
     assert.equal(log.at(-1)[2], '/start-work escrevendo', 'Enter starts too');
     await page.getByRole('button', { name: /Recent only/ }).click(); // the fixture's clock is not today's
-    const start = page.locator('[data-start-task]').first();
+    // A card's Start opens the start dialog with that task (owner, 2026-11-11), on Work and on a project's page alike.
+    const start = page.locator('[data-task-start]').first();
     await start.waitFor();
-    const key = await start.getAttribute('data-start-task');
+    const key = (await start.getAttribute('data-task-start')).split('|').slice(1).join('|');
     await start.click();
-    await page.waitForFunction((k) => document.querySelector('#start-text')?.value === k, key);
+    await page.waitForFunction((k) => document.querySelector('#start-dialog[open] #sdlg-preview')?.textContent.includes(k), key);
+    await page.keyboard.press('Escape');
     await page.goto(`${base}#/p/a`);
-    const onProject = page.locator('[data-start-task]').first();
+    const onProject = page.locator('[data-task-start]').first();
     await onProject.waitFor();
-    const other = await onProject.getAttribute('data-start-task');
+    const other = (await onProject.getAttribute('data-task-start')).split('|').slice(1).join('|');
     await onProject.click();
-    await page.waitForFunction((k) => location.hash === '#/work' && document.querySelector('#start-text')?.value === k, other);
+    await page.waitForFunction((k) => location.hash === '#/p/a' && document.querySelector('#start-dialog[open] #sdlg-preview')?.textContent.includes(k), other);
+    await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
   });
 

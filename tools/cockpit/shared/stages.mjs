@@ -118,13 +118,20 @@ export const WORK_STATES = ['problem', 'asks', 'pr_feedback', 'review', 'process
 /** Each state's section: whether it is in progress is what the filters and the header ask. */
 export const SECTION_OF = { problem: 'active', asks: 'active', pr_feedback: 'active', pr_waiting: 'active', review: 'active', process: 'active', working: 'active', pending: 'open', unconcluded: 'open', done: 'done' };
 
+/** A tracker status that says nobody started the task, in English or Portuguese: the whole status, so "Pending Review" or
+ *  "Open PR", a stage of the work, is not one. */
+export const NOT_STARTED = /^\s*(triage|triagem|backlog|pending|pendente|pendentes|tarefas pendentes|to ?do|a fazer|open|aberto|aberta|new|novo|nova)\s*$/iu;
+
 /** The flow board's columns, in the order of the work (plan 032). */
 export const FLOW_COLUMNS = ['pending', 'doing', 'review', 'done'];
 
 /** Where a task is in the flow, from evidence, first match wins (plan 032 D4): an open PR; a merge; the source says done
- *  or a close with nothing left; work on it or a source that says it started; else nobody started it. A status name
- *  never moves a card. probable: stage `pr` came from a session that opened one, with no record from the code host. */
-export function flowColumn({ stage = null, outcome = null, category = null, worked = false } = {}) {
+ *  or a close with nothing left; work on it or a source that says it started; else nobody started it. One status name
+ *  counts: one that says nobody started (triage, pending, backlog, to do: NOT_STARTED) keeps a card with no work in
+ *  Pending, whatever category its tracker's workflow put it in (owner, 2026-11-11). probable: stage `pr` came from a
+ *  session that opened one, with no record from the code host. */
+export function flowColumn({ stage = null, outcome = null, category = null, status = null, worked = false } = {}) {
+  if (category === 'doing' && NOT_STARTED.test(String(status ?? ''))) category = 'todo';
   const pr = stage?.pr;
   if ((pr && isLive(pr)) || stage?.stage === 'pr') return { column: 'review', probable: !pr };
   const closedClean = stage?.stage === 'closed' && !workLeft(outcome) && outcome?.value !== 'failed';

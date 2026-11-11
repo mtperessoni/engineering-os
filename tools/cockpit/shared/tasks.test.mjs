@@ -145,3 +145,21 @@ test('repositories: first match wins; only the project\'s own count, so a sessio
   assert.deepEqual(repositoriesOf({ repos: REPOS, id: 'SHOP-1', runs: [], prs: [{ repo: 'acme/elsewhere' }], sessions: [{ repo: 'engineering-os', branches: ['SHOP-1'] }] }), []);
   assert.deepEqual(repositoriesOf({ repos: [], id: 'X', runs: [], prs: [], sessions: [] }), []);
 });
+
+test('a status that says nobody started (triage, pending, backlog, to do) stays pending, whatever its category says (owner, 2026-11-11)', T, () => {
+  for (const status of ['Triage', 'Triagem', 'Backlog', 'Pending', 'Tarefas pendentes', 'Pendente', 'To Do', 'A fazer', 'Open', 'Aberto', 'New'])
+    assert.equal(col({ category: 'doing', status }), 'pending', status);
+  for (const status of ['Dev In-Progress', 'Em andamento', 'Waiting PR Review', 'In Progress'])
+    assert.equal(col({ category: 'doing', status }), 'doing', status);
+  assert.equal(col({ category: 'doing', status: 'Backlog', worked: true }), 'doing', 'work on it moves it, as before');
+  assert.equal(col({ category: 'done', status: 'Backlog' }), 'done');
+  const joined = [{ project: 'j', source: 'jira', state: 'ok', tasks: [{ id: 'J-1', title: 'x', status: 'Triage', category: 'doing', rows: [] }], outside: [] }];
+  assert.equal(flowItems(joined, [])[0].column, 'pending');
+});
+
+test('review 1: only a whole status that says nobody started counts; a stage that starts with such a word does not', T, () => {
+  for (const status of ['Pending Review', 'Pending Deploy', 'Code Review - Pending', 'Pendente de aprovação', 'PR Opened', 'Open PR', 'New feature dev', 'To Document', 'Reopened'])
+    assert.equal(col({ category: 'doing', status }), 'doing', status);
+  for (const status of [' backlog ', 'TRIAGE', 'Selected for Development', 'Ready for Dev'])
+    assert.equal(col({ category: 'doing', status }), status.includes('Dev') ? 'doing' : 'pending', status);
+});

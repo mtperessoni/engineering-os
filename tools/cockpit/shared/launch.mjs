@@ -32,11 +32,51 @@ export function windowForCwd(windows, cwd) {
   return best;
 }
 
-/** @param {{playbook?: string, target?: string, prompt?: string}} a */
+/** "/<playbook> <target> - <prompt>" (owner, 2026-11-11): the dash only when both a target and a prompt are there.
+ *  @param {{playbook?: string, target?: string, prompt?: string}} a */
 export function launchPrompt({ playbook, target, prompt }) {
   const text = String(prompt ?? '').trim();
-  if (!playbook) return [oneLine(target), text].filter(Boolean).join(' ');
-  return [`/${playbook}`, oneLine(target), text].filter(Boolean).join(' ');
+  const where = oneLine(target);
+  return [playbook ? `/${playbook}` : '', where, where && text ? `- ${text}` : text].filter(Boolean).join(' ');
+}
+
+/** The playbooks that take a ticket, after the router (START_PLAYBOOK) that picks one of them. */
+const TICKET_PLAYBOOKS = ['bug-resolution', 'feature-development', 'ticket-tester'];
+
+/** A card's choice of playbook: the router, those that take a ticket, then the rest (`more`), each with its summary.
+ *  @param {{name: string, summary?: string}[]} playbooks */
+export function playbookChoices(playbooks) {
+  const rank = (/** @type {string} */ n) => (n === START_PLAYBOOK ? 0 : TICKET_PLAYBOOKS.includes(n) ? 1 + TICKET_PLAYBOOKS.indexOf(n) : 99);
+  return [...(playbooks ?? [])].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
+    .map((p) => ({ name: p.name, summary: p.summary ?? '', more: rank(p.name) === 99 }));
+}
+
+const lastSegment = (/** @type {string} */ f) => folderKey(f).split('/').filter(Boolean).at(-1) ?? '';
+const escapeRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The folders of the connected VS Code windows a task can start in, best first: the one its last session worked in
+ * (`last`), a worktree named after the ticket (`ticket`), its project's repositories (`repo`); `others` are the rest.
+ * `pick` is the one to preselect, or null when the owner has to choose (two repositories and no better sign).
+ * @param {{id: number, folders: string[]}[]} windows
+ * @param {{id: string, repos: string[], cwd?: string|null}} task
+ */
+export function folderChoices(windows, { id, repos, cwd = null }) {
+  const ticket = new RegExp(`(^|[^a-z0-9])${escapeRe(String(id ?? '').toLowerCase())}($|[^a-z0-9])`);
+  const names = new Set((repos ?? []).map((r) => String(r).toLowerCase()));
+  const last = cwd ? windowForCwd(windows, cwd) : null;
+  const lastFolder = last ? last.folders.filter((f) => `${folderKey(cwd)}/`.startsWith(`${folderKey(f)}/`)).sort((a, b) => b.length - a.length)[0] : null;
+  const ORDER = { last: 0, ticket: 1, repo: 2 };
+  /** @type {{folder: string, window: number, why: 'last'|'ticket'|'repo'|null}[]} */
+  const all = (windows ?? []).flatMap((w) => w.folders.map((folder) => {
+    const seg = lastSegment(folder);
+    const why = folder === lastFolder ? 'last' : id && ticket.test(seg) ? 'ticket' : names.has(seg) ? 'repo' : null;
+    return { folder, window: w.id, why };
+  }));
+  const choices = all.filter((c) => c.why).sort((a, b) => ORDER[a.why ?? 'repo'] - ORDER[b.why ?? 'repo']);
+  const of = (/** @type {string} */ why) => choices.filter((c) => c.why === why);
+  const pick = of('last')[0] ?? (of('ticket').length === 1 ? of('ticket')[0] : null) ?? (!of('ticket').length && of('repo').length === 1 ? of('repo')[0] : null);
+  return { choices, others: all.filter((c) => !c.why), pick: pick?.folder ?? null };
 }
 
 /** Why this cannot start, in words, or null.

@@ -21,7 +21,8 @@ export function tasksOf(snap) {
     });
     const listed = new Set(tasks.flatMap((t) => t.rows));
     const outside = src.state === 'ok' ? own.filter((r) => !listed.has(r) && SECTION_OF[r.work_state] === 'active') : [];
-    return { project: src.project, source: src.source, state: src.state, synced: src.synced, error: src.error, tasks, outside };
+    return { project: src.project, source: src.source, state: src.state, synced: src.synced, error: src.error, where: src.where ?? null, keys: src.keys ?? [], steps: src.steps ?? [],
+      facets: src.facets ?? [], filters: src.filters ?? [], filter_error: src.filter_error ?? null, tasks, outside };
   });
 }
 
@@ -35,13 +36,13 @@ export const workedOn = (r) => Boolean(r && (r.sessions?.length || r.runs?.lengt
 export function flowItems(joined, wanted, { inScope = () => true, keepTask = () => true } = {}) {
   const items = [];
   const claimed = new Set();
-  const place = (row, category) => flowColumn({ stage: row?.stage ?? null, outcome: row?.outcome ?? null, category, worked: workedOn(row) });
+  const place = (row, task) => flowColumn({ stage: row?.stage ?? null, outcome: row?.outcome ?? null, category: task?.category ?? null, status: task?.status ?? null, worked: workedOn(row) });
   for (const p of joined) {
     for (const t of p.tasks) {
       for (const r of t.rows) claimed.add(r);
       const row = t.rows.find((r) => wanted.includes(r)) ?? null;
       if (t.rows.length ? !row : !keepTask(t)) continue;
-      items.push({ key: `${p.project}/${t.id}`, project: p.project, source: p.source, task: t, row, link: t.link, outside: false, ...place(row, t.category) });
+      items.push({ key: `${p.project}/${t.id}`, project: p.project, source: p.source, task: t, row, link: t.link, outside: false, ...place(row, t) });
     }
   }
   for (const r of wanted) {

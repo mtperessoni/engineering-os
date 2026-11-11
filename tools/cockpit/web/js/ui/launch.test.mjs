@@ -21,9 +21,9 @@ test('start posts the form and clears the text; a refusal keeps it and says why'
   launchPick('playbook', 'bug-resolution');
   launchInput({ dataset: { launchField: 'target' }, value: 'ABC-1' });
   launchInput({ dataset: { launchField: 'prompt' }, value: 'go' });
-  assert.equal(launchText(), '/bug-resolution ABC-1 go');
+  assert.equal(launchText(), '/bug-resolution ABC-1 - go');
   await launchStart({ post: async () => { throw new Error('that VS Code window is no longer connected'); } });
-  assert.equal(launchText(), '/bug-resolution ABC-1 go');
+  assert.equal(launchText(), '/bug-resolution ABC-1 - go');
   assert.match(launchState([{ id: 5, folders: [] }]).result, /Not opened: that VS Code window/);
   const posted = [];
   await launchStart({ post: async (p, b) => { posted.push([p, b]); return {}; } });

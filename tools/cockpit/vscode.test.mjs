@@ -259,6 +259,6 @@ test('plan 025: POST /api/compose and /api/launch pass the guard, read the sessi
     assert.deepEqual(JSON.parse((await req('/api/launch', { method: 'GET' })).body), { playbooks: [{ name: 'bug-resolution', summary: 'Fix a bug.' }], windows: [{ id: 7, folders: ['c:/w'] }] });
     assert.equal((await req('/api/launch', { body: JSON.stringify({ window: 7, playbook: 'evil' }), headers: good })).status, 400);
     assert.equal((await req('/api/launch', { body: JSON.stringify({ window: 7, playbook: 'bug-resolution', target: 'ABC-1', prompt: 'go' }), headers: good })).status, 200);
-    assert.deepEqual(started, [[7, '/bug-resolution ABC-1 go']]);
+    assert.deepEqual(started, [[7, '/bug-resolution ABC-1 - go']]);
   } finally { await app.stop(); }
 });

@@ -121,5 +121,16 @@ test('source: a tracker never read, or none bound, says so', T, () => {
   assert.deepEqual(a.tasks, []);
   assert.ok(a.error);
   const none = project('n', 'id: n\nrepos: {}\nbindings:\n  tracker: { kind: none }\n');
-  assert.deepEqual(taskSource(none.vault, none.p, createCache()), { project: 'n', source: null, state: 'none', synced: null, error: null, tasks: [] });
+  assert.deepEqual(taskSource(none.vault, none.p, createCache()), { project: 'n', source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null });
+});
+
+test('source: a tracker names where it reads and its keys; one not connected carries the steps, from key names only', T, () => {
+  const yaml = 'id: j\nrepos: {}\negress: [model]\nbindings:\n  tracker: { kind: jira, key: SHOP, site: "https://acme.atlassian.net", user_env: J_USER, token_env: J_TOKEN }\n';
+  const blocked = project('j', yaml, { 'projects/j/tickets/_tracker.yaml': 'project: j\nsource: jira\nsynced: null\nfailed_at: "2026-11-08T12:00:00.000Z"\nerror: "not connected: project.yaml egress does not allow tracker:jira-api"\ntasks: []\n' });
+  const b = taskSource(blocked.vault, blocked.p, createCache(), { secrets: new Set(['J_USER', 'J_TOKEN']) });
+  assert.equal(b.where, 'acme.atlassian.net');
+  assert.deepEqual(b.keys, ['J_USER', 'J_TOKEN']);
+  assert.deepEqual(b.steps.map((s) => s.done), [true, true, false, false]);
+  const ok = project('j', yaml, { 'projects/j/tickets/_tracker.yaml': 'project: j\nsource: jira\nsynced: "2026-11-08T12:00:00.000Z"\nfailed_at: null\nerror: null\ntasks: []\n' });
+  assert.deepEqual(taskSource(ok.vault, ok.p, createCache(), { secrets: new Set() }).steps, [], 'a connected source needs no guide');
 });

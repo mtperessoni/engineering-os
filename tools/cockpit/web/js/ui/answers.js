@@ -27,7 +27,7 @@ export function listed(row, sources = []) {
   return { task: null, source: own?.source ?? null };
 }
 /** The same column as its card on the board. */
-export const columnOf = (row, sources) => flowColumn({ stage: row.stage, outcome: row.outcome, category: listed(row, sources).task?.category ?? null, worked: workedOn(row) }).column;
+export const columnOf = (row, sources) => { const { task } = listed(row, sources); return flowColumn({ stage: row.stage, outcome: row.outcome, category: task?.category ?? null, status: task?.status ?? null, worked: workedOn(row) }).column; };
 
 export const counts = (rows) => rows.reduce((m, r) => ({ ...m, [r.status]: (m[r.status] ?? 0) + 1 }), {});
 export const criteriaOfRow = (row) => newestRun(taskRuns(row).filter((r) => r.criteria?.length))?.criteria ?? null;

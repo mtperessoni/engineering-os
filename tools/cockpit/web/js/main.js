@@ -8,10 +8,12 @@ import { html } from './html.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { trackerRefresh } from './ui/flowboard.js';
+import { tfClear, tfMore, tfOpen, tfPick, tfSaved } from './ui/taskfilters.js';
 import { href } from './ui/parts.js';
 import { driveAction, driveDraft, driveListeners, loadDrive } from './ui/drive.js';
 import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from './ui/live.js';
-import { launchInput, launchPick, launchRun, launchStart, launchText, startGo, startPick, startRun } from './ui/launch.js';
+import { launchInput, launchPick, launchRun, launchStart, launchText, startGo, startRun } from './ui/launch.js';
+import { dialogClose, dialogInput, dialogPick, dialogRun, dialogState, dialogStatus, dialogText, dialogVscode, openStart, startDialog } from './ui/startdialog.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
 import { redirectOf, route } from './routes.js';
 import { rail } from './views/rail.js';
@@ -63,7 +65,7 @@ S.redraw = () => {
 
 async function render() {
   if (!S.snap) return;
-  if (menuOpen()) { S.pending = true; return; }
+  if (menuOpen() || S.dragging) { S.pending = true; return; } // a redraw would drop the card under the hand
   const closing = menuClosing;
   S.pending = false;
   const seq = ++renderSeq;
@@ -185,8 +187,21 @@ const ACTIONS = {
   launchWindow: (t) => { launchPick('window', Number(t.dataset.launchWindow)); return true; },
   launchPlaybook: (t) => { launchPick('playbook', t.dataset.launchPlaybook); return true; },
   launchGo: () => { launchStart().then(render); return true; },
-  // Start work (plan 029): a card fills the box on Work; the same form state, so a redraw loses nothing.
-  startTask: (t) => { startPick(t.dataset.startTask, t.dataset.startCwd); if (!location.hash.startsWith('#/work')) { location.hash = '#/work'; return; } render().then(() => { window.scrollTo(0, 0); $('#start-text')?.focus(); }); },
+  // A card's play (owner, 2026-11-11): the start dialog asks the playbook and the prompt; it redraws itself, never the page.
+  taskStart: (t) => { showStart(t.dataset.taskStart, t.dataset.taskCwd || null); },
+  dlgPlaybook: (t) => { dialogPick('playbook', t.dataset.dlgPlaybook); drawDialog(); },
+  dlgFolder: (t) => { dialogPick('folder', t.dataset.dlgFolder); drawDialog(); },
+  dlgMore: () => { dialogPick('more'); drawDialog(); },
+  dlgOthers: () => { dialogPick('others'); drawDialog(); },
+  dlgRun: () => { const p = dialogRun(); drawDialog(); p.then(() => { drawDialog(); render(); }); },
+  dlgVscode: () => { const p = dialogVscode(); drawDialog(); p.then(() => { drawDialog(); render(); }); },
+  dlgClose: () => { dialogClose(); drawDialog(); },
+  // Each project's filters (owner, 2026-11-11): its own facets and saved filters; a pick narrows its cards only.
+  tfPick: (t) => { tfPick(t.dataset.tfProject, t.dataset.tfKey, t.dataset.tfValue); S.page = {}; return true; },
+  tfSaved: (t) => { tfSaved(t.dataset.tfProject, t.dataset.tfName); S.page = {}; return true; },
+  tfClear: (t) => { tfClear(t.dataset.tfProject); S.page = {}; return true; },
+  tfOpen: (t) => { tfOpen(t.dataset.tfProject); return true; },
+  tfMore: (t) => { tfMore(t.dataset.tfProject, t.dataset.tfKey); return true; },
   startGo: () => { startGo().then(render); return true; },
   startRun: () => { startRun().then(render); return true; },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
@@ -282,7 +297,7 @@ document.addEventListener('wa-after-hide', (e) => {
   menuClosing = false;
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; S.repo = 'all'; render(); } if (e.target.id === 'f-repo') { S.repo = e.target.value; render(); } });
-document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.driveDraft) driveDraft(e.target);if (e.target.dataset?.launchField) { launchInput(e.target); const preview = $('#launch-preview'); if (preview) preview.textContent = launchText() || ' '; } });
+document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.driveDraft) driveDraft(e.target); if (e.target.dataset?.dlgPrompt) { dialogInput(e.target.value); $('#sdlg-preview').textContent = dialogText(); } if (e.target.dataset?.launchField) { launchInput(e.target); const preview = $('#launch-preview'); if (preview) preview.textContent = launchText() || ' '; } });
 driveListeners.add(liveDriveChanged);
 document.addEventListener('scroll', (e) => { if (e.target?.dataset?.lvStream) liveScrolled(e.target); }, true);
 // Ctrl+Enter in a drive panel's box sends it (Enter stays a new line).
@@ -332,6 +347,58 @@ async function openFile(runId, rel) {
   $('#drawer-body').textContent = await r.text(); // plain text, never HTML (CKP-NFR-05)
 }
 function closeDrawer() { $('#drawer').hidden = true; if (S.pending) render(); }
+
+// The start dialog (owner, 2026-11-11): a card's play, or a drag of a pending card into In progress, opens it.
+const dlg = $('#start-dialog');
+// A redraw gives the keyboard back to the control that had it; the status line is never rebuilt, so it is announced.
+const DLG_KEYS = ['dlgPlaybook', 'dlgFolder', 'dlgMore', 'dlgOthers', 'dlgRun', 'dlgVscode', 'dlgClose', 'dlgPrompt'];
+function drawDialog() {
+  const ae = document.activeElement;
+  const had = dlg.contains(ae) ? DLG_KEYS.find((k) => ae.dataset?.[k] !== undefined) : null;
+  const value = had ? ae.dataset[had] : null;
+  $('#sdlg-body').innerHTML = String(startDialog()); // the html tag escapes every value (html.js)
+  $('#sdlg-status').textContent = dialogStatus();
+  if (had) [...dlg.querySelectorAll(`[data-${had.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`)].find((el) => el.dataset[had] === value)?.focus();
+  if (dialogState().open && !dlg.open) dlg.showModal(); // a start under way that the owner closed shows its result
+  if (!dialogState().open && dlg.open) dlg.close();
+}
+async function showStart(key, cwd = null) {
+  if (!key) return;
+  await openStart({ key, cwd });
+  drawDialog();
+  $('#sdlg-prompt')?.focus();
+}
+dlg.addEventListener('close', () => { dialogClose(); $('#sdlg-body').innerHTML = ''; $('#sdlg-status').textContent = ''; });
+document.addEventListener('dragstart', (e) => {
+  const card = e.target.closest?.('[data-drag-task]');
+  if (!card) return;
+  e.dataTransfer.setData('text/plain', card.dataset.dragTask);
+  e.dataTransfer.effectAllowed = 'move';
+  S.dragging = true;
+  document.body.classList.add('dragging');
+});
+document.addEventListener('dragend', () => {
+  S.dragging = false;
+  document.body.classList.remove('dragging');
+  for (const z of document.querySelectorAll('.drop-on')) z.classList.remove('drop-on');
+  if (S.pending) render();
+});
+document.addEventListener('dragover', (e) => {
+  const zone = S.dragging && e.target.closest?.('[data-drop]');
+  if (!zone) return;
+  e.preventDefault();
+  zone.classList.add('drop-on');
+});
+document.addEventListener('dragleave', (e) => {
+  const zone = e.target.closest?.('[data-drop]');
+  if (zone && !zone.contains(e.relatedTarget)) zone.classList.remove('drop-on');
+});
+document.addEventListener('drop', (e) => {
+  const zone = e.target.closest?.('[data-drop]');
+  if (!zone) return;
+  e.preventDefault();
+  showStart(e.dataTransfer.getData('text/plain'));
+});
 $('#drawer-close').addEventListener('click', closeDrawer);
 const tip = $('#tip');
 const showTip = (el, x, y) => { const [first,
