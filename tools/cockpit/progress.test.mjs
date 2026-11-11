@@ -151,7 +151,8 @@ test('board column: running, needs you, stalled, finished, and history after the
   assert.equal(col({ sessions: [ses({ commits: [commit(70)] })] }), 'finished');
   assert.equal(col({ sessions: [ses({ last: iso(20 * DAY), started: iso(20 * DAY + 60) })] }), 'history');
   assert.equal(col({ sessions: [ses({ last: iso(20 * DAY), started: iso(20 * DAY + 60), commits: [commit(20 * DAY + 10)] })] }), 'history');
-  assert.equal(PROGRESS.horizonDays, 14);
+  assert.equal(PROGRESS.horizonDays, 4); // owner, 2026-11-11: shared/settle.mjs BOARD
+  assert.equal(col({ sessions: [ses({ last: iso(5 * DAY), started: iso(5 * DAY + 60) })] }), 'history');
 });
 
 // Owner, 2026-11-07: "if it is defined as done, it is done". Plans 010 and 012 sat in "waiting for you" with an ok note

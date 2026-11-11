@@ -1,11 +1,12 @@
 // What a task says to the operator (plan 028): its sentence, its PR, its last move, its resolve mark, the filters of the
 // board (ui/taskboard.js), and one line from plain values. The rules are shared/stages.mjs workState, the words shared/vocab.mjs.
 import { isResolved } from '../../../shared/orchestrate.mjs';
+import { BOARD, settled } from '../../../shared/settle.mjs';
 import { SECTION_OF, WORK_STATES } from '../../../shared/stages.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { limitsOf, topicKeyOfRow } from '../../../shared/topics.mjs';
 import { NEXT_WORDS, PR_WORDS } from '../../../shared/vocab.mjs';
-import { laneOfRow, projName, rowRepos, rowSays, sesName, sessionAsks, sessionState, sessionsOnTask, subjectTitle, taskRuns, waitsForYou } from '../derive.js';
+import { projName, rowRepos, rowSays, sesName, sessionAsks, sessionState, sessionsOnTask, subjectTitle, taskRuns, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { link } from './parts.js';
@@ -99,20 +100,24 @@ export function listControls(withProject = true, project = null) {
     <input id="f-q" placeholder="Filter by name" value="${S.q}" aria-label="Filter">
     ${recentChip()}
     <button class="chip${S.adhoc ? ' on' : ''}" data-toggle="adhoc">${S.adhoc ? '✓ ' : ''}Ad hoc work</button>
-    <button class="chip${S.older ? ' on' : ''}" data-history title="Tasks quiet for ${S.snap.limits?.horizonDays ?? 14} days or more${
+    <button class="chip${S.older ? ' on' : ''}" data-history title="Tasks quiet for ${S.snap.limits?.horizonDays ?? BOARD.horizonDays} days or more, done ones for ${S.snap.limits?.doneDays ?? BOARD.doneDays}${
       S.recent && !S.older ? '; turns Recent only off to show them' : ''}">${S.older ? '✓ ' : ''}History</button></div>`;
 }
 
 /** The rows the filters keep. "Recent only" (owner, 2026-11-08) keeps what really moved within recentHours, whatever its
- *  state, so its window and not the column decides what is history; ad hoc work and history show on request, unless they
- *  are in progress. */
+ *  state, so its window and not the column decides what is history; ad hoc work shows on request, unless it is in
+ *  progress. History shows what has left the board (shared/settle.mjs, owner 2026-11-11): quiet for horizonDays, done
+ *  and quiet for doneDays; an agent at work and an open PR never leave. */
 export function wantedRows(rows, { withOlder = false } = {}) {
   const q = S.q.toLowerCase();
+  const now = Date.now();
   const inProgress = (r) => SECTION_OF[r.work_state] === 'active';
-  const from = S.recent ? Date.now() - limitsOf(S.snap).recentHours * 3600000 : null;
+  const from = S.recent ? now - limitsOf(S.snap).recentHours * 3600000 : null;
+  const cut = { now, horizonDays: S.snap.limits?.horizonDays, doneDays: S.snap.limits?.doneDays };
   return rows.filter((r) => !r.alias_of
     && (!S.repo || S.repo === 'all' || rowRepos(r).some((x) => x.name === S.repo))
     && (withOlder || from == null || (ms(movedOf(r)) || 0) >= from)
     && (!q || subjectTitle(r).toLowerCase().includes(q) || [r.subject, ...(r.aliases ?? [])].some((x) => x.toLowerCase().includes(q)))
-    && (inProgress(r) || ((S.adhoc || S.details || r.kind !== 'adhoc') && (withOlder || S.older || from != null || laneOfRow(r) !== 'older'))));
+    && (inProgress(r) || S.adhoc || S.details || r.kind !== 'adhoc')
+    && (withOlder || S.older || !settled({ workState: r.work_state, pr: r.stage?.pr, moved: movedOf(r), since: r.stage?.since }, cut)));
 }

@@ -11,7 +11,7 @@
 /**
  * @typedef {object} Snapshot
  * @property {string} generated
- * @property {typeof import('./model.mjs').LIMITS & {horizonDays: number}} limits thresholds of the alerts and states; horizonDays from progress.mjs PROGRESS
+ * @property {typeof import('./model.mjs').LIMITS & {horizonDays: number, doneDays: number}} limits thresholds of the alerts and states; horizonDays and doneDays from shared/settle.mjs BOARD
  * @property {Project[]} projects
  * @property {TaskSource[]} sources each registered project's source of truth for its tasks (plan 032)
  * @property {Subject[]} subjects newest activity first

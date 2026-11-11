@@ -4,6 +4,7 @@ import { cut, dur, plural, sentence } from '../../shared/format.mjs';
 import { ms } from '../../shared/time.mjs';
 import { inboxOf } from '../../shared/inbox.mjs';
 import { orchestrate } from '../../shared/orchestrate.mjs';
+import { BOARD } from '../../shared/settle.mjs';
 import { repositoriesOf } from '../../shared/tasks.mjs';
 import { limitsOf } from '../../shared/topics.mjs';
 import { CLOSED, PLAYBOOK, SKILL_VERB, STATUS, TOOL, table } from '../../shared/vocab.mjs';
@@ -188,7 +189,7 @@ export function laneOfRow(row) {
   if (ss.some((x) => x.status === 'busy')) return 'working';
   const run = runsOf(row).at(-1);
   if (run?.waiting || ss.some((x) => sessionState(x) === 'idle' && waitsForYou(x))) return 'needs';
-  return minsSince(row.last) < 14 * 1440 ? 'stalled' : 'older';
+  return minsSince(row.last) < BOARD.horizonDays * 1440 ? 'stalled' : 'older';
 }
 
 /** The sessions on the task now: one whose run finished has moved on, though the task's page still lists it (plan 028). */
