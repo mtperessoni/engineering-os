@@ -16,6 +16,8 @@ metadata:
 
 # alert-resolution
 
+This playbook ignores `--hyper` (`shared/hyper.md` §1): it stops processes and removes worktrees, so each answer stays the owner's. Say so in one line and run as usual.
+
 The entry point for what the cockpit raises and what a session leaves behind. A scan works out every proof; each kind of problem has its own process, read only when that problem is present. A problem no process covers is solved by your own reasoning, under the same limits.
 
 Rules are cited by ID and never restated. A run costs one scan, the processes it needs and one list: never read a process file for a route the scan did not print.

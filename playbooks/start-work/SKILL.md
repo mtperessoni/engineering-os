@@ -41,8 +41,9 @@ In the owner's language, at most eight lines: the subject and its tracker status
 A numbered menu of at most four options, the first the recommended one with its reason: the open run to resume (its own playbook), the playbooks that fit, "see more", "stop here". Then stop and wait.
 
 - **See more**: `brief <subject> --section <name>` for the one part asked (`happened`, `problems`, `decisions`, `criteria`, `runs`, `sessions`), then the menu again. A named file only when asked.
+- **Hyper mode** (`--hyper`, `shared/hyper.md`): no menu; take option 1 and hand over with the flag.
 - A request that **already says what to do** ("ABC-1 fix the login") needs no menu: print one line naming the playbook and why, and hand over.
-- No request starts `pr-feedback` by itself: it pushes and posts, and "fix the comments" asks for neither. It always goes through the menu, whose option says it will fix, push, reply and resolve; choosing that is its request. `/pr-feedback` is the direct way.
+- No request starts `pr-feedback` by itself: it pushes and posts, and "fix the comments" asks for neither. It always goes through the menu (under `--hyper` it may be option 1), whose option says it will fix, push, reply and resolve; choosing that is its request. `/pr-feedback` is the direct way.
 
 ## 4. Choose
 

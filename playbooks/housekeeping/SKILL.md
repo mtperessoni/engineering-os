@@ -16,6 +16,8 @@ metadata:
 
 # housekeeping
 
+This playbook ignores `--hyper` (`shared/hyper.md` §1): it deletes files, so every item waits for the owner. Say so in one line and run as usual.
+
 Map local data that has stopped mattering, prove each candidate is safe to delete, and hand the owner one cleanup sheet. Nothing is deleted until the owner answers an item. The status of real work lives in the Vault: its record of work is never a candidate; only leftovers in it that serve no record can be (C6, C8 to C10).
 
 Rules are cited by ID and never restated.

@@ -35,6 +35,8 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Done means:** G-DOD passes over DOD-1 to DOD-4 at Finish (step 9). **Owner supplies:** the period (default: since the previous audit, else 14 days), the project when the session is not in it, a line on each of three runs read before the codes (G3.0), and the answers on the findings sheet (G3.1).
 
+**Hyper mode** (`shared/hyper.md`, read at S0 when the request asks for it): its gates pass as that file's §5 says.
+
 Each phase's steps are in a phase file, read when the phase starts; the last column is what the main thread reads on entry.
 
 | Phase | What it produces | Gate | Read on entry |

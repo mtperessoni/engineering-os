@@ -24,14 +24,18 @@ One reported defect, from the ticket to a reviewed fix the owner ships. The orde
 | P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md §1` (start), `shared/run-contract.md`, `shared/estimating.md` |
 | P1 Reproduce first | the pre-flight of owner inputs; a test in the `repro` folder that fails at the base for the reported reason, written by the investigation subagent | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `assets/investigate-brief.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
 | P2 Diagnose | candidates from the red test's evidence, discriminating checks, attribution (same subagent) | G-HANDOFF human, only when another team owns the cause | none: the main thread reads the subagent's report and records |
-| P3 Map the fixes | the go-ahead sheet: cause, callers and risks, fix options, files, the regression test, estimate | G2 human (autonomous mode: the standing answer, when its conditions hold) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1` |
+| P3 Map the fixes | the go-ahead sheet: cause, callers and risks, fix options, files, the regression test, estimate | G2 human (hyper mode: the standing answer, unless a stop of step 15 holds) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1` |
 | P4 Fix | the reproduction promoted to a regression test, red then green; the smallest change; related checks, written by the fix subagent | none | read at entry: `references/phases/p4-fix.md` (its first section; the subagent reads the steps), `assets/fix-brief.md`; `shared/workspace.md` only when the main thread makes the fix tree |
 | P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence; each fix by the same subagent, continued | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
 | P6 Final verification | after the last review fix: every check green at HEAD (same subagent; the full suite is the main thread's) | G4 evidence | read at entry: `references/phases/p6-verify.md` (the subagent reads `shared/ac-verify.md`) |
 | P7 Ship | the ship sheet and the outward items the owner answers | G5 human | read at entry: `references/phases/p7-ship.md`, `assets/ship.md`, `assets/ticket-comment.md`, `shared/outward.md` |
 | Finish | cleanup, report, lessons, closed state | G-DOD, G-LEARN | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/closing.md` |
 
-The owner decides at every human gate, and nothing skips one; in autonomous mode the owner's request answers G2, and only when its conditions hold (read `references/autonomous.md` at step 6 when the request asks for it). Before G2 nothing tracked changes in any repository ([R-SCOPE-01]): the reproduction test is an untracked or ignored file of a detached tree. Every outward action waits for its own answer ([R-OUT-01]). Rules are cited by ID, never restated.
+The owner decides at every human gate, and nothing skips one, except under hyper mode.
+
+**Hyper mode** (`shared/hyper.md`, read at step 6 when the request asks for it): its gates pass as that file's §5 says.
+
+Before G2 nothing tracked changes in any repository ([R-SCOPE-01]): the reproduction test is an untracked or ignored file of a detached tree. Every outward action waits for its own answer ([R-OUT-01]), except the push and draft PR of hyper mode. Rules are cited by ID, never restated.
 
 "Contract §n" is a section of `shared/run-contract.md`. Every bare path (`intake.md`, `evidence/`, `sheets/go-ahead.md`, `work/`, ...) is under `<run>`, laid out as contract §4 (Layout) says. Step IDs in the ledger are `S<n>` with the numbers below; evidence IDs follow contract §4 (`E-S8`, `E-S13-2`, `E-G1`). A step that writes a record (a file under `evidence/`, `intake.md`, `work/context-map.md`) appends its `evidence` line `E-S<n>` with it; the templates cite only those IDs and gate IDs. A gate ID cited as `E-G<id>` names that gate's own line (contract §5), and the gate line's `evidence` field names the records it rests on, never its own ID. A cited evidence file holds the output the claim rests on (the fetch, the search, the command and its result): an empty file is no evidence. Every worktree this run makes (steps 9, 14, 16, 19) gets, at once, its `step` line saying `made: this run` (contract §2a step 4) and its `evidence` line with the path and SHA (`E-S9-1`, `E-S16-1`, ...), so Finish can list it, kept until the merge; a worktree the subagent made gets them when it returns.
 
@@ -48,7 +52,7 @@ Contract §4b: ledger lines ride on the command that finishes their step, never 
 
 **Done means:** G-DOD passes over DOD-1 to DOD-11 of `assets/closing.md` (step 23).
 
-**Owner supplies:** the ticket or symptom, the access the bindings name, and the answers at G-PRE (only when an input is missing), G2 (go-ahead; in autonomous mode only when one of its conditions fails), G-REPRO (only when no reproduction runs), G-HANDOFF (only when another team owns the cause) and G5 (ship).
+**Owner supplies:** the ticket or symptom, the access the bindings name, and the answers at G-PRE (only when an input is missing), G2 (go-ahead; in hyper mode only when a stop of step 15 holds), G-REPRO (only when no reproduction runs), G-HANDOFF (only when another team owns the cause) and G5 (ship).
 
 ## S0 Start
 

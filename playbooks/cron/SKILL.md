@@ -16,6 +16,8 @@ metadata:
 
 # cron
 
+This playbook ignores `--hyper` (`shared/hyper.md` §1): a job runs without the owner, so its sheet waits for the owner. Say so in one line and run as usual.
+
 Register and manage the scheduled jobs of the project this session was opened in. Below, `<cron>` is `node "$EOS_CORE/tools/cron/cron.mjs"` and `<repo>` is the project's main checkout: the parent of `git rev-parse --path-format=absolute --git-common-dir`. How a start works (window re-check, lock, triage T1–T7, draft guard, records) is in Core's `changes/021-project-crons/plan.md`; read it only when the owner asks why a PR was or was not reviewed.
 
 | Phase | What it produces | Gate | Read on entry |

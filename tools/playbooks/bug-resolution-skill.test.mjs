@@ -155,7 +155,7 @@ test('a return cut by the turn limit is recognised, and only types with a limit 
 
 test('the decision that rejected counts says it was changed', T, () => {
   assert.match(read('docs', 'decisions', 'ADR-0014-autonomous-bug-runs.md'), /superseded in part for the reproduction loop/);
-  assert.doesNotMatch(bug('references', 'autonomous.md'), /steps 9 and 13 stop on lack of progress/);
+  assert.doesNotMatch(read('playbooks', '_shared', 'hyper.md'), /steps 9 and 13 stop on lack of progress/);
 });
 
 test('a 401 or 403 after the login is not a rejected credential', T, () => {

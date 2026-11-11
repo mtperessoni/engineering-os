@@ -16,6 +16,8 @@ metadata:
 
 # pr-review
 
+This playbook ignores `--hyper` (`shared/hyper.md` §1): it posts a judgment on another person's work, so the review sheet waits for the owner. Say so in one line and run as usual.
+
 Review one or more teammates' PRs and hand the owner one review sheet per PR: what the change does, what is wrong with it (each serious claim attacked once by you and once by a fresh reader), a verdict proposal and the exact comments that would be posted. Nothing reaches the PR host until the owner answers each item. The sheet stands alone and ends with choices the owner answers by number.
 
 Rules are cited by ID and never restated. "Contract §n" is a section of `shared/run-contract.md`; the other `shared/` files are read only when a step says so.

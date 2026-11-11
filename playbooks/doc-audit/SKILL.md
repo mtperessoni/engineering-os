@@ -35,6 +35,8 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Owner supplies:** the scope (or the default), and the answers on the findings sheet (G3.1).
 
+**Hyper mode** (`shared/hyper.md`, read at S0 when the request asks for it): its gates pass as that file's §5 says.
+
 Each phase's steps are in a phase file, read when the phase starts and not before; the last column is what the main thread reads on entry.
 
 | Phase | What it produces | Gate | Read on entry |
