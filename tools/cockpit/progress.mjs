@@ -13,9 +13,10 @@
 import { emptyTab } from './shared/orchestrate.mjs';
 import { leftOf } from './shared/vocab.mjs';
 import { slug } from '../run-log/log.mjs';
+import { BOARD } from './shared/settle.mjs';
 
 export const PROGRESS = {
-  horizonDays: 14, // a quiet task with no activity for this long is history, whatever its outcome
+  horizonDays: BOARD.horizonDays, // a quiet task with no activity for this long is history, whatever its outcome
   noResultHours: 24, // a task whose sessions ended this long ago without a commit or PR has no result
   dormantHours: 12, // a live idle session older than this no longer waits for the owner
   noteSlackMin: 10, // a note written up to this long after a session ended belongs to it

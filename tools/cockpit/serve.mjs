@@ -32,6 +32,7 @@ import { createOpener } from './vscode.mjs';
 import { createBridges } from './bridges.mjs';
 import { playbooksOf } from './sources/core.mjs';
 import { createTrackerRefresh, trackerSummary } from './tracker-refresh.mjs';
+import { createPrRefresh } from './pr-refresh.mjs';
 import { launchProblem, launchPrompt } from './shared/launch.mjs';
 import { lastMessageOf } from './message.mjs';
 import { readLive } from './live.mjs';
@@ -117,7 +118,7 @@ function readJson(req) {
   });
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), control = createControl(), drive = createDrive(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), crons = () => cronsOf() } = {}) {
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), prs = createPrRefresh({ vault }), control = createControl(), drive = createDrive(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), crons = () => cronsOf() } = {}) {
   const cache = createCache();
   // Scheduled jobs (plan 021): schtasks is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
   let cronRead = { at: 0, body: null };
@@ -199,6 +200,8 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       built = Date.now();
       error = null;
       drive.observe?.(snap.sessions); // plan 038: a session handed to VS Code is seen there before it can come back
+      // Owner, 2026-11-11: a PR merged while no session started reaches Done while the page is open (pr-refresh.mjs).
+      if (clients.size && snap.projects?.length) prs.tick();
     } catch (e) {
       // The page keeps the last good snapshot, marked stale with the reason; before the first one, 503 with it.
       error = `snapshot failed at ${new Date().toISOString()}: ${e.message}`;
@@ -555,6 +558,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       control.stopAll();
       drive.stopAll();
       tracker.stop();
+      prs.stop();
       for (const res of clients) res.end();
       clients.clear();
       server.close(() => resolve());

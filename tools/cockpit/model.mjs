@@ -10,6 +10,7 @@ import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { loadProjects } from '../which-lite.mjs';
 import { alertsOf } from './alerts.mjs';
 import { LIMITS } from './limits.mjs';
+import { BOARD } from './shared/settle.mjs';
 import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, runInUse, sessionMilestones, sessionStory, sessionWaits, sharedOutcome, taskMilestones, taskState } from './progress.mjs';
 import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
 import { ms } from './shared/time.mjs';
@@ -374,7 +375,7 @@ export function buildSnapshot(opts) {
 
   return {
     generated: new Date(now).toISOString(),
-    limits: { ...LIMITS, horizonDays: PROGRESS.horizonDays },
+    limits: { ...LIMITS, horizonDays: PROGRESS.horizonDays, doneDays: BOARD.doneDays },
     projects: projectRows,
     sources,
     subjects: [...subjects.values()].sort((a, b) => ms(b.last) - ms(a.last)),
