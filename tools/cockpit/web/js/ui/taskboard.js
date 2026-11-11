@@ -57,7 +57,7 @@ function deliveryRow(row, active, { holder = true } = {}) {
 }
 
 /** What the flow board adds to a card (plan 032): the source's status beside the state, a status that disagrees with the
- *  evidence as a sentence, work its source does not list, and the repositories it touched. */
+ *  evidence as a sentence, work its source does not list, and its subtasks; its repositories are tags in its head. */
 const flowTag = (flow) => (flow?.status ? html`<span class="ftag" title="${SOURCE_WORDS[flow.source] ?? 'Its source'} says: ${flow.statusFull ?? flow.status}">${flow.source && flow.source !== 'plans' ? html`<span class="ftag-src">${SOURCE_WORDS[flow.source] ?? flow.source}</span> ` : ''}${flow.status}</span>` : '');
 /** The card's key, in every mode (plan 047 D10): a ticket's or a plan's own, a PR's number; none for other work. */
 export const cardKey = (row) => (row.kind === 'ticket' || row.kind === 'plan' ? row.subject : row.kind === 'pr' ? `PR #${/-(\d+)$/.exec(row.subject)?.[1] ?? row.subject}` : null);
@@ -75,9 +75,14 @@ function flowLines(flow) {
   const source = SOURCE_WORDS[flow.source] ?? 'its source';
   return html`${m ? html`<p class="wcard-says">${SOURCE_WORDS[m.source] ?? m.source} says “${m.status}”, but PR #${m.pr} is ${m.why === 'merged' ? 'merged' : 'open'}.</p>` : ''}${
     flow.probable ? html`<div class="wcard-outside">Probable: a session opened a pull request, with no record from the code host.</div>` : ''}${
-    flow.outside ? html`<div class="wcard-outside">${flow.source && flow.source !== 'plans' ? `Not on your list in ${source}.` : `Not listed in ${source}.`}</div>` : ''}${subtasksLine(flow.subtasks, flow.others)}<div class="wcard-repos">${
-    flow.repos?.length ? flow.repos.map((r) => html`<span class="${r.how === 'probable' ? 'repo-prob' : ''}" title="${r.how}">${r.name}</span>`) : html`<span>no repository recorded</span>`}</div>`;
+    flow.outside ? html`<div class="wcard-outside">${flow.source && flow.source !== 'plans' ? `Not on your list in ${source}.` : `Not listed in ${source}.`}</div>` : ''}${subtasksLine(flow.subtasks, flow.others)}`;
 }
+/** The repositories a task touched, as small tags in its head (owner, 2026-11-11); none recorded, no tag. */
+const repoTags = (flow) => (flow?.repos ?? []).map((r) => (r.how === 'probable'
+  ? html`<span class="wrepo probable" title="Repository: ${r.name} (probable)">${r.name}</span>`
+  : html`<span class="wrepo" title="Repository: ${r.name}">${r.name}</span>`));
+/** A tooltip with the whole text, for a line the card cuts short. */
+const fullTitle = (text) => (text ? html` title="${text}"` : '');
 
 /** A task's card. withProject: the board spans projects. flow: on the flow board, where the column already says the stage. */
 export function taskCard(row, { resolved = false, withProject = false, flow = null } = {}) {
@@ -89,10 +94,12 @@ export function taskCard(row, { resolved = false, withProject = false, flow = nu
   const open = sessionsOnTask(row).filter((x) => x.live && !x.closed).length;
   const t = taskTotals(row);
   const pr = prFact(row);
+  const title = row.title ?? flow?.title ?? subjectTitle(row);
+  const says = saysOf(row) ?? '';
   return html`<article class="wcard ${EDGE[state] ?? ''}${flow?.probable ? ' fprob' : ''}">
-    <div class="wcard-head">${cardKey(row) ? html`<span class="wkey">${cardKey(row)}</span>` : ''}<span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${withProject ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}${flowTag(flow)}${ownerChip(flow?.owner ?? ownerOfRow(S.snap, row), row)}</div>
-    <div class="t">${link(href.ticket(row.project, row.subject), row.title ?? flow?.title ?? subjectTitle(row))}${!cardKey(row) && (row.title || flow?.title) ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
-    <div class="s">${cut(saysOf(row) ?? '', 200)}</div>
+    <div class="wcard-head">${cardKey(row) ? html`<span class="wkey">${cardKey(row)}</span>` : ''}<span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${repoTags(flow)}${withProject && !flow?.repos?.some((r) => r.name === projName(row.project)) ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}${flowTag(flow)}${ownerChip(flow?.owner ?? ownerOfRow(S.snap, row), row)}</div>
+    <div class="t"${fullTitle(title)}>${link(href.ticket(row.project, row.subject), title)}${!cardKey(row) && (row.title || flow?.title) ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
+    <div class="s"${fullTitle(says)}>${cut(says, 200)}</div>
     ${flowLines(flow)}
     ${problemList(row)}
     ${flow ? html`${deliveryRow(row, false, { holder: false })}${SECTION_OF[state] === 'active' && row.stage?.holder === 'you' ? nextLine(row.stage) : ''}` : deliveryRow(row, SECTION_OF[state] === 'active')}

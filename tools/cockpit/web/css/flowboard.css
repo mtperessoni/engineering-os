@@ -20,8 +20,9 @@
 .fpending { border-style: dashed; }
 .ftag { margin-left: auto; padding: 0 6px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-xs); background: var(--surface-3); color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; }
 .frepos { color: var(--muted); }
-.wcard-repos { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
-.wcard-repos .repo-prob { border-bottom: 1px dashed var(--axis); } /* plan 047: .prob is queue.css's problem row */
+/* A repository the task touched: a small tag in the card's head (owner, 2026-11-11); dashed when only probable. */
+.wrepo { max-width: 100%; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line); border-radius: var(--r-xs); font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
+.wrepo.probable { border-style: dashed; }
 .wcard-says { margin: 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-xs); background: var(--wait-wash); font-size: var(--fs-sm); color: var(--ink); }
 .wcard.fprob { border-style: dashed; }
 .wcard-outside { color: var(--muted); font-size: var(--fs-xs); }
@@ -135,13 +136,13 @@ body.dragging .fcol[data-drop] { outline: 2px dashed var(--accent); outline-offs
 @media (max-width: 720px) { .tflabel { min-width: 0; flex-basis: 100%; } }
 
 /* Whose work each card is (plan 043): a chip on the card that opens a menu to mark it, and one board-wide group. */
-.fowner { display: inline-block; max-width: 22ch; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid transparent; border-radius: var(--r-xs); font-size: var(--fs-xs); vertical-align: middle; }
+.fowner { display: inline-block; max-width: 100%; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid transparent; border-radius: var(--r-xs); font-size: var(--fs-xs); vertical-align: middle; }
 .fowner.you { background: var(--accent-wash); color: var(--accent); }
 .fowner.local { background: var(--surface-3); color: var(--ink-2); }
 .fowner.other { border-color: var(--line); background: var(--surface); color: var(--ink); }
 .fowner.unassigned { border: 1px dashed var(--line); color: var(--muted); }
 .fowner.marked::after { content: " ✎"; }
-.fowner-menu { position: relative; flex: none; }
+.fowner-menu { position: relative; flex: 0 1 auto; min-width: 0; max-width: 100%; } /* review: it shrinks, so a long name is cut, never spilled */
 .ftag + .fowner-menu, .ftag + .fowner { margin-left: var(--sp-1); }
 .fowner-menu > summary { list-style: none; cursor: pointer; }
 .fowner-menu > summary::-webkit-details-marker { display: none; }
