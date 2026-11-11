@@ -339,7 +339,7 @@ test('drive: start in a connected folder, send, interrupt, stop, take over into 
     assert.equal((await post('/api/drive/start', { cwd: 'D:\\elsewhere', prompt: 'go' })).status, 400, 'a folder no window holds');
     assert.equal((await post('/api/drive/start', { cwd: 'C:\\Projects\\x', playbook: 'no-such-playbook', prompt: 'go' })).status, 400);
     assert.equal((await post('/api/drive/start', { cwd: 'c:/projects/x/', target: 'ABC-1', prompt: 'go' })).status, 202, 'the same folder, spelt another way');
-    assert.deepEqual(did.at(-1), ['start', 'C:\\Projects\\x', 'ABC-1 go'], 'the window\'s own spelling, and the prompt as New session builds it');
+    assert.deepEqual(did.at(-1), ['start', 'C:\\Projects\\x', 'ABC-1 - go'], 'the window\'s own spelling, and the prompt as New session builds it');
     assert.equal((await post('/api/drive/send', { id: 'bbbbbbbb-2', text: 'more' })).status, 200);
     assert.equal((await post('/api/drive/interrupt', { id: 'bbbbbbbb-2' })).status, 200);
     assert.equal((await post('/api/drive/stop', { id: 'nope' })).status, 404);

@@ -30,6 +30,7 @@ const TIMEOUT_MS = 20000;
 const HEADER = [
   'Tasks assigned to the account of this project\'s tracker token; written by Core tools/tracker-sync/sync.mjs (plan 027). Generated: do not edit.',
   'category: todo | doing | done, from the tracker\'s status category. synced: when this list was read. error, failed_at: why and when the latest read failed; the list is then the last good one.',
+  'facets: what these tasks can be filtered by, read from this tracker (each task\'s facets holds its values). filters: the tracker\'s saved filters or views, as the ids of these tasks in each. filter_error: a field list, filter or view that could not be read.',
 ];
 
 const cut = (v, max) => {
@@ -67,16 +68,83 @@ const JIRA_CATEGORY = { new: 'todo', indeterminate: 'doing', done: 'done' };
 const JIRA_SITE = /^[a-z0-9-]+\.atlassian\.net$/i;
 const JIRA_GATEWAY = /^\/ex\/jira\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/?$/i;
 
-/** One Jira issue as the facts the file keeps. Fields are named one by one, so nothing private passes by accident. */
-export function taskRecord(issue, { site }) {
+// --- Facets (owner, 2026-11-11): what a project's tasks can be filtered by, read from its own tracker, never hard-coded
+// per company. A facet is a field whose values are names the tracker's admin made (a version, a sprint, an option, a
+// label), never a person, a date or free text; only those are asked for and kept, value by value.
+const FACET_VALUES = 20;
+const FACET_MAX = 40;
+const SAVED_MAX = 15;
+/** ClickUp views that list no tasks: never asked for their tasks. */
+const NOT_TASK_VIEWS = new Set(['doc', 'conversation', 'chat', 'form', 'embed', 'whiteboard', 'activity', 'dashboard', 'mind_map']);
+const JIRA_SPRINT = 'com.pyxis.greenhopper.jira:gh-sprint';
+const JIRA_LABELS = 'com.atlassian.jira.plugin.system.customfieldtypes:labels';
+/** The system fields that are facets, in the board's order: the fix version first (the owner's main filter). */
+const JIRA_SYSTEM = [['fixVersions', 'Fix versions'], ['status', 'Status'], ['issuetype', 'Type'], ['priority', 'Priority'], ['labels', 'Labels'], ['components', 'Components'], ['versions', 'Affects versions'], ['parent', 'Parent']];
+
+/** The names a facet field holds: a version's or a sprint's name, an option's value (a cascade's child after it), a
+ *  label, a parent's key. Anything else (a person, a number, a text) gives nothing. */
+function facetValues(raw) {
+  const one = (x) => {
+    if (typeof x === 'string') return x;
+    if (!x || typeof x !== 'object') return null;
+    if (typeof x.value === 'string') return x.child?.value ? `${x.value} / ${x.child.value}` : x.value;
+    if (typeof x.name === 'string' && !('emailAddress' in x) && !('accountId' in x)) return x.name;
+    if (typeof x.key === 'string' && x.fields !== undefined) return x.key; // a parent issue
+    return null;
+  };
+  const list = (Array.isArray(raw) ? raw : [raw]).map(one).map((v) => cut(v, WORD_MAX)).filter(Boolean);
+  return [...new Set(list)].slice(0, FACET_VALUES);
+}
+
+/** The facet fields of a Jira site, from its field list (`/rest/api/3/field`): the system ones, the sprint, and every
+ *  custom select, multi-select, cascade, version or labels field. [{key, label}]: the fix version first, then the sprint.
+ *  A field the project picks (`facets:`, by key or label) is kept past the cap, so a large site cannot crowd it out. */
+export function jiraFacetFields(catalog, picked = []) {
+  const named = new Map((Array.isArray(catalog) ? catalog : []).map((f) => [f?.id, f]));
+  const system = JIRA_SYSTEM.map(([key, label]) => ({ key, label: cut(named.get(key)?.name, WORD_MAX) ?? label }));
+  const custom = (Array.isArray(catalog) ? catalog : []).filter((f) => {
+    const s = f?.schema ?? {};
+    if (!f?.custom || !/^customfield_\d+$/.test(String(f.id))) return false;
+    if (s.custom === JIRA_SPRINT || s.custom === JIRA_LABELS) return true;
+    if (['option', 'option-with-child', 'version'].includes(s.type)) return true;
+    return s.type === 'array' && ['option', 'version', 'component'].includes(s.items);
+  }).map((f) => ({ key: String(f.id), label: cut(f.name, WORD_MAX) ?? String(f.id), sprint: f.schema.custom === JIRA_SPRINT }));
+  const sprints = custom.filter((f) => f.sprint);
+  const wants = new Set((Array.isArray(picked) ? picked : []).map((p) => String(p).toLowerCase()));
+  const isPicked = (f) => wants.has(f.key.toLowerCase()) || wants.has(f.label.toLowerCase());
+  const rest = custom.filter((f) => !f.sprint).sort((a, b) => (isPicked(b) - isPicked(a)) || a.label.localeCompare(b.label));
+  return [system[0], ...sprints, ...system.slice(1), ...rest].slice(0, FACET_MAX + 1).map(({ key, label }) => ({ key, label }));
+}
+
+/** The facets a project declares: those its tasks hold a value of, or the ones its binding picks (`facets:` by label or
+ *  key, in that order). Each task keeps only the declared ones. */
+export function declareFacets(tasks, fields, picked) {
+  const used = fields.filter((f) => tasks.some((t) => t.facets?.[f.key]?.length));
+  const chosen = Array.isArray(picked) && picked.length
+    ? picked.map((p) => used.find((f) => f.key === String(p) || f.label.toLowerCase() === String(p).toLowerCase())).filter(Boolean)
+    : used;
+  const keys = new Set(chosen.map((f) => f.key));
+  for (const t of tasks) if (t.facets) t.facets = Object.fromEntries(Object.entries(t.facets).filter(([k, v]) => keys.has(k) && v.length));
+  return [...new Map(chosen.map((f) => [f.key, f])).values()];
+}
+
+/** One Jira issue as the facts the file keeps. Fields are named one by one, so nothing private passes by accident.
+ *  With `facetFields`, its facets too: each field's values as names (facetValues). */
+export function taskRecord(issue, { site, facetFields = null }) {
   const f = issue?.fields ?? {};
   const versions = (Array.isArray(f.fixVersions) ? f.fixVersions : []).map((v) => v?.name).filter(Boolean);
-  return {
+  const record = {
     id: String(issue?.key ?? ''), title: cut(f.summary, TITLE_MAX) ?? '', status: cut(f.status?.name, WORD_MAX),
     category: JIRA_CATEGORY[f.status?.statusCategory?.key] ?? 'todo', priority: cut(f.priority?.name, WORD_MAX),
     type: cut(f.issuetype?.name, WORD_MAX), due: f.duedate ?? null, version: versions.length ? cut(versions.join(', '), WORD_MAX) : null,
     parent: f.parent?.key ?? null, updated: isoOf(f.updated), url: `${String(site).replace(/\/+$/, '')}/browse/${issue?.key}`,
   };
+  if (facetFields) {
+    const facets = {};
+    for (const { key } of facetFields) { const v = facetValues(key === 'parent' ? f.parent?.key : f[key]); if (v.length) facets[key] = v; }
+    record.facets = facets;
+  }
+  return record;
 }
 
 /** Why this address may not receive the credential, or null. Only https on an Atlassian site, or on Atlassian's gateway
@@ -95,35 +163,77 @@ export function jiraBaseRefusal(base) {
  * authenticate with an empty 200, which must never read as "no tasks". isLast is reported unreliable and some tokens
  * return a page again, so the list ends only on a missing token, and a repeat fails instead of looping or going short.
  */
-export async function readJira({ base, site, key, user, token, fetchFn = fetch, pages = PAGES }) {
-  if (key !== undefined && key !== null && !/^[A-Za-z][A-Za-z0-9_]*$/.test(String(key))) throw new Error('the tracker key is not a Jira project key');
+/** A Jira client on one base: `get` a path, and `search` every page of a query, failing rather than going short. */
+function jiraClient({ base, user, token, fetchFn, pages }) {
   const root = String(base).replace(/\/+$/, '');
   const headers = { Authorization: `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`, Accept: 'application/json' };
-  const get = async (url) => {
-    const res = await fetchFn(url, { headers, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const get = async (p) => {
+    const res = await fetchFn(`${root}${p}`, { headers, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`Jira answered ${res.status}`);
     return res.json();
   };
-  await get(`${root}/rest/api/3/myself`);
-  const jql = `${key ? `project = "${key}" AND ` : ''}assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`;
-  const seen = new Set();
-  const tokens = new Set();
-  const out = [];
-  let next = null;
-  for (let i = 0; i < pages; i++) {
-    const q = new URLSearchParams({ jql, fields: JIRA_FIELDS.join(','), maxResults: String(PAGE_SIZE) });
-    if (next) q.set('nextPageToken', next);
-    const body = await get(`${root}/rest/api/3/search/jql?${q}`);
-    if (!Array.isArray(body?.issues)) throw new Error('Jira answered without a list of issues');
-    const fresh = body.issues.filter((x) => !seen.has(x?.key));
-    if (body.issues.length && !fresh.length) throw new Error('Jira repeated a page');
-    for (const x of fresh) { seen.add(x.key); out.push(taskRecord(x, { site })); }
-    next = body.nextPageToken;
-    if (!next) return out;
-    if (tokens.has(next)) throw new Error('Jira repeated a page token');
-    tokens.add(next);
+  const search = async (jql, fields) => {
+    const seen = new Set();
+    const tokens = new Set();
+    const out = [];
+    let next = null;
+    for (let i = 0; i < pages; i++) {
+      const q = new URLSearchParams({ jql, fields: fields.join(','), maxResults: String(PAGE_SIZE) });
+      if (next) q.set('nextPageToken', next);
+      const body = await get(`/rest/api/3/search/jql?${q}`);
+      if (!Array.isArray(body?.issues)) throw new Error('Jira answered without a list of issues');
+      const fresh = body.issues.filter((x) => !seen.has(x?.key));
+      if (body.issues.length && !fresh.length) throw new Error('Jira repeated a page');
+      for (const x of fresh) { seen.add(x.key); out.push(x); }
+      next = body.nextPageToken;
+      if (!next) return out;
+      if (tokens.has(next)) throw new Error('Jira repeated a page token');
+      tokens.add(next);
+    }
+    throw new Error(`more than ${pages * PAGE_SIZE} tasks: the list would be partial`);
+  };
+  return { get, search };
+}
+
+/** The owner's open tasks, as a JQL clause: the base of the list and of every saved filter run on it. */
+const ownOpen = (key) => `${key ? `project = "${key}" AND ` : ''}assignee = currentUser() AND statusCategory != Done`;
+
+export async function readJira({ base, site, key, user, token, fetchFn = fetch, pages = PAGES, facetFields = null }) {
+  if (key !== undefined && key !== null && !/^[A-Za-z][A-Za-z0-9_]*$/.test(String(key))) throw new Error('the tracker key is not a Jira project key');
+  const jira = jiraClient({ base, user, token, fetchFn, pages });
+  await jira.get('/rest/api/3/myself');
+  const fields = [...new Set([...JIRA_FIELDS, ...(facetFields ?? []).map((f) => f.key)])];
+  return (await jira.search(`${ownOpen(key)} ORDER BY updated DESC`, fields)).map((x) => taskRecord(x, { site, facetFields }));
+}
+
+/**
+ * The saved filters a company already works with, as the owner's open tasks each one holds: the quick filters of the
+ * project's board (`board:`), else the token account's favourite filters. Each runs as "<the owner's open tasks> AND
+ * (<its query>)", so it only narrows the list; its query is not kept, only its name and the ids. A filter that fails is
+ * dropped and said in `error`; the list of tasks never depends on one.
+ */
+export async function readJiraFilters({ base, key, board, user, token, fetchFn = fetch, pages = PAGES, own }) {
+  const jira = jiraClient({ base, user, token, fetchFn, pages });
+  const errors = [];
+  let saved = [];
+  try {
+    const body = board !== undefined && board !== null
+      ? (await jira.get(`/rest/agile/1.0/board/${board}/quickfilter?maxResults=50`))?.values
+      : await jira.get('/rest/api/3/filter/favourite');
+    if (!Array.isArray(body)) throw new Error('Jira answered without a list of filters');
+    saved = body.filter((f) => f?.name && f?.jql).slice(0, SAVED_MAX);
+  } catch (e) { errors.push(`${board ? 'board quick filters' : 'favourite filters'}: ${e.message}`); }
+  const mine = new Set(own);
+  const filters = [];
+  for (const f of saved) {
+    const jql = String(f.jql).replace(/\border\s+by\b[\s\S]*$/i, '').trim();
+    if (!jql) continue;
+    try {
+      const keys = (await jira.search(`${ownOpen(key)} AND (${jql})`, ['summary'])).map((x) => String(x.key)).filter((k) => mine.has(k));
+      filters.push({ name: cut(f.name, WORD_MAX), ids: keys });
+    } catch (e) { errors.push(`${cut(f.name, WORD_MAX)}: ${e.message}`); }
   }
-  throw new Error(`more than ${pages * PAGE_SIZE} tasks: the list would be partial`);
+  return { filters, error: errors.length ? cut(errors.join('; '), REASON_MAX) : null };
 }
 
 /** Why the project cannot be read as it stands, or null. Checked before any credential is touched or call made. */
@@ -136,6 +246,7 @@ function jiraNotConnected(t, egress, env) {
   if (!JIRA_SITE.test(new URL(String(t.site)).hostname)) return 'bindings.tracker site must be an Atlassian site';
   const baseRefused = t.base ? jiraBaseRefusal(t.base) : null;
   if (baseRefused) return `bindings.tracker base ${baseRefused}`;
+  if (t.board !== undefined && t.board !== null && !/^\d+$/.test(String(t.board))) return 'bindings.tracker board must be a Jira board number';
   const missing = [t.user_env, t.token_env].filter((n) => !env[n]);
   return missing.length ? `set ${missing.join(' and ')} in ${SECRETS_FILE}` : null;
 }
@@ -150,15 +261,48 @@ const dayOf = (msText) => { const m = Number(msText); return msText && Number.is
 
 /** One ClickUp task as the facts the file keeps, named one by one. Its id is its custom id when it has one, else CU-<id>,
  *  the shape the project's branches carry (plan 027 D5). */
-export function clickupRecord(task) {
+export function clickupRecord(task, { facets = false } = {}) {
   const url = String(task?.url ?? '');
   const updated = Number(task?.date_updated);
-  return {
+  const record = {
     id: String(task?.custom_id ?? `CU-${task?.id ?? ''}`), title: cut(task?.name, TITLE_MAX) ?? '', status: cut(task?.status?.status, WORD_MAX),
     category: CLICKUP_CATEGORY[task?.status?.type] ?? 'todo', priority: cut(task?.priority?.priority, WORD_MAX),
     type: null, due: dayOf(task?.due_date), version: null,
     parent: task?.parent ? `CU-${task.parent}` : null, updated: Number.isFinite(updated) && updated > 0 ? new Date(updated).toISOString() : null, url: CLICKUP_LINK.test(url) ? url : null,
   };
+  if (facets) record.facets = clickupFacets(task);
+  return record;
+}
+
+/** The ClickUp facets the code knows by name; a custom field's is its own name (`cf:<id>`). */
+const CLICKUP_FIXED = [['list', 'List'], ['folder', 'Folder'], ['tags', 'Tags'], ['status', 'Status'], ['priority', 'Priority']];
+
+/** A task's facets: its list, its folder (none when the list sits in no folder), its tags, its status and priority, and
+ *  each drop-down or labels custom field, named by the field's own options. A person, a text or a number gives nothing. */
+function clickupFacets(task) {
+  const out = {};
+  const put = (k, v) => { const list = facetValues(v); if (list.length) out[k] = list; };
+  put('list', task?.list?.name);
+  if (task?.folder && !task.folder.hidden) put('folder', task.folder.name);
+  put('tags', (Array.isArray(task?.tags) ? task.tags : []).map((x) => x?.name));
+  put('status', task?.status?.status);
+  put('priority', task?.priority?.priority);
+  for (const f of Array.isArray(task?.custom_fields) ? task.custom_fields : []) {
+    const options = Array.isArray(f?.type_config?.options) ? f.type_config.options : [];
+    const option = (v) => options.find((o) => o?.id === v || (o?.orderindex !== undefined && String(o.orderindex) === String(v)));
+    if (f?.type === 'drop_down' && f.value !== undefined && f.value !== null) put(`cf:${f.id}`, option(f.value)?.name);
+    if (f?.type === 'labels' && Array.isArray(f.value)) put(`cf:${f.id}`, f.value.map((v) => option(v)?.label ?? option(v)?.name));
+  }
+  return out;
+}
+
+/** The facet fields a list of raw ClickUp tasks holds: the fixed ones, then each option field by its name. */
+function clickupFacetFields(raw) {
+  const custom = new Map();
+  for (const t of raw) for (const f of Array.isArray(t?.custom_fields) ? t.custom_fields : []) {
+    if (['drop_down', 'labels'].includes(f?.type) && f.id && !custom.has(`cf:${f.id}`)) custom.set(`cf:${f.id}`, cut(f.name, WORD_MAX) ?? String(f.id));
+  }
+  return [...CLICKUP_FIXED.map(([key, label]) => ({ key, label })), ...[...custom].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label))].slice(0, FACET_MAX);
 }
 
 /**
@@ -166,7 +310,16 @@ export function clickupRecord(task) {
  * that identity, so an unauthenticated empty answer cannot read as "no tasks". A repeated page or a list longer than the
  * pages allowed fails instead of going short.
  */
-export async function readClickup({ team, token, fetchFn = fetch, pages = PAGES }) {
+export async function readClickup(opts) {
+  return (await readClickupAll(opts)).tasks;
+}
+
+/**
+ * The owner's open tasks, and with `facets` what they can be filtered by, and with `views` the workspace's views, each
+ * kept as the ids of the owner's tasks in it (a view that fails is dropped and said in `error`).
+ * @returns {Promise<{tasks: object[], fields: {key: string, label: string}[], filters: {name: string, ids: string[]}[], error: string|null}>}
+ */
+export async function readClickupAll({ team, token, fetchFn = fetch, pages = PAGES, facets = false, views = false }) {
   if (!/^\d+$/.test(String(team))) throw new Error('the tracker team is not a ClickUp workspace id');
   const get = async (url) => {
     const res = await fetchFn(url, { headers: { Authorization: token, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -177,17 +330,50 @@ export async function readClickup({ team, token, fetchFn = fetch, pages = PAGES 
   if (me === undefined || me === null) throw new Error('ClickUp answered without the token\'s user');
   const seen = new Set();
   const out = [];
-  for (let page = 0; page < pages; page++) {
+  const raw = [];
+  const idOf = new Map(); // ClickUp's own id → the id the board shows
+  let done = false;
+  for (let page = 0; page < pages && !done; page++) {
     const q = new URLSearchParams({ page: String(page), subtasks: 'true', include_closed: 'false' });
     q.append('assignees[]', String(me));
     const body = await get(`${CLICKUP_API}/team/${team}/task?${q}`);
     if (!Array.isArray(body?.tasks)) throw new Error('ClickUp answered without a list of tasks');
     const fresh = body.tasks.filter((x) => !seen.has(x?.id));
     if (body.tasks.length && !fresh.length) throw new Error('ClickUp repeated a page');
-    for (const x of fresh) { seen.add(x.id); const r = clickupRecord(x); if (r.category !== 'done') out.push(r); }
-    if (!body.tasks.length || body.last_page === true || body.tasks.length < PAGE_SIZE) return out;
+    for (const x of fresh) {
+      seen.add(x.id);
+      const r = clickupRecord(x, { facets });
+      if (r.category !== 'done') { out.push(r); raw.push(x); idOf.set(String(x.id), r.id); }
+    }
+    done = !body.tasks.length || body.last_page === true || body.tasks.length < PAGE_SIZE;
   }
-  throw new Error(`more than ${pages * PAGE_SIZE} tasks: the list would be partial`);
+  if (!done) throw new Error(`more than ${pages * PAGE_SIZE} tasks: the list would be partial`);
+  const filters = [];
+  const errors = [];
+  if (views) {
+    let list = [];
+    try {
+      const body = await get(`${CLICKUP_API}/team/${team}/view`);
+      if (!Array.isArray(body?.views)) throw new Error('ClickUp answered without a list of views');
+      list = body.views.filter((v) => v?.name && /^[\w-]+$/.test(String(v.id)) && !NOT_TASK_VIEWS.has(String(v.type))).slice(0, SAVED_MAX);
+    } catch (e) { errors.push(`views: ${e.message}`); }
+    for (const v of list) {
+      try {
+        const ids = new Set();
+        let end = false;
+        for (let page = 0; page < pages && !end; page++) {
+          const body = await get(`${CLICKUP_API}/view/${v.id}/task?page=${page}`);
+          if (!Array.isArray(body?.tasks)) throw new Error('ClickUp answered without a list of tasks');
+          for (const x of body.tasks) if (idOf.has(String(x?.id))) ids.add(idOf.get(String(x.id)));
+          end = !body.tasks.length || body.last_page !== false;
+        }
+        // A view holds everyone's tasks: one cut short would hide the owner's tasks on its later pages when picked.
+        if (!end) throw new Error(`more than ${pages} pages`);
+        filters.push({ name: cut(v.name, WORD_MAX), ids: [...ids] });
+      } catch (e) { errors.push(`${cut(v.name, WORD_MAX)}: ${e.message}`); }
+    }
+  }
+  return { tasks: out, fields: facets ? clickupFacetFields(raw) : [], filters, error: errors.length ? cut(errors.join('; '), REASON_MAX) : null };
 }
 
 function clickupNotConnected(t, egress, env) {
@@ -196,15 +382,33 @@ function clickupNotConnected(t, egress, env) {
   return env[t.token_env] ? null : `set ${t.token_env} in ${SECRETS_FILE}`;
 }
 
+/** A Jira project: its site's facet fields (a failure leaves the system ones), its tasks, and its saved filters. */
+async function readJiraProject(t, env, fetchFn) {
+  const base = t.base ?? t.site;
+  const cred = { user: env[t.user_env], token: env[t.token_env] };
+  const errors = [];
+  let fields = jiraFacetFields([]);
+  try {
+    const catalog = await jiraClient({ base, ...cred, fetchFn, pages: PAGES }).get('/rest/api/3/field');
+    if (!Array.isArray(catalog)) throw new Error('Jira answered without a list of fields');
+    fields = jiraFacetFields(catalog, t.facets);
+  } catch (e) { errors.push(`fields: ${e.message}`); }
+  const tasks = await readJira({ base, site: t.site, key: t.key, ...cred, fetchFn, facetFields: fields });
+  const facets = declareFacets(tasks, fields, t.facets);
+  const saved = await readJiraFilters({ base, key: t.key, board: t.board, ...cred, fetchFn, own: tasks.map((x) => x.id) });
+  return { tasks, facets, filters: saved.filters, error: [...errors, saved.error].filter(Boolean).join('; ') || null };
+}
+
+async function readClickupProject(t, env, fetchFn) {
+  const r = await readClickupAll({ team: t.team, token: env[t.token_env], fetchFn, facets: true, views: true });
+  return { tasks: r.tasks, facets: declareFacets(r.tasks, r.fields, t.facets), filters: r.filters, error: r.error };
+}
+
+/** Each adapter's read gives { tasks, facets: [{key, label}], filters: [{name, ids}], error }: the same shape for every
+ *  tracker, so the cockpit draws a project's filters from its file and knows no tracker. */
 const ADAPTERS = {
-  jira: {
-    notConnected: jiraNotConnected,
-    read: (t, env, fetchFn) => readJira({ base: t.base ?? t.site, site: t.site, key: t.key, user: env[t.user_env], token: env[t.token_env], fetchFn }),
-  },
-  clickup: {
-    notConnected: clickupNotConnected,
-    read: (t, env, fetchFn) => readClickup({ team: t.team, token: env[t.token_env], fetchFn }),
-  },
+  jira: { notConnected: jiraNotConnected, read: readJiraProject },
+  clickup: { notConnected: clickupNotConnected, read: readClickupProject },
 };
 
 // --- the sync ---------------------------------------------------------------------------------------------------------
@@ -220,21 +424,66 @@ function reasonOf(e, secrets) {
 function lastOf(file) {
   try {
     const y = parseFlowYaml(fs.readFileSync(file, 'utf8'));
-    return { tasks: Array.isArray(y?.tasks) ? y.tasks : [], synced: y?.synced ?? null };
-  } catch { return { tasks: [], synced: null }; }
+    return { tasks: Array.isArray(y?.tasks) ? y.tasks : [], synced: y?.synced ?? null, facets: Array.isArray(y?.facets) ? y.facets : [], filters: Array.isArray(y?.filters) ? y.filters : [] };
+  } catch { return { tasks: [], synced: null, facets: [], filters: [] }; }
+}
+
+// --- one company's key, one company's projects (owner, 2026-11-11; R-ACCT-01) ------------------------------------------
+
+const ACCOUNT_MAP = process.env.EOS_ACCOUNT_MAP || path.join(os.homedir(), '.claude', 'account-map.json');
+
+/** The user-level account map, or {} when there is none: then no two projects count as one company. */
+export function readAccounts(file = ACCOUNT_MAP) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+}
+
+const slashes = (s) => String(s ?? '').toLowerCase().replace(/\\/g, '/').replace(/:/g, '/');
+
+/** The work context of a project in the account map: by its repositories' remotes, then by their paths; null if none. */
+export function contextOfProject(p, accounts) {
+  const remotes = (p.repos ?? []).map((r) => slashes(r.remote)).filter(Boolean);
+  const paths = (p.repos ?? []).flatMap((r) => r.paths ?? []).map((x) => `${slashes(x)}/`);
+  for (const [name, c] of Object.entries(accounts?.contexts ?? {})) {
+    if ((c.remotes ?? []).some((r) => remotes.some((x) => x.includes(slashes(r))))) return name;
+  }
+  for (const [name, c] of Object.entries(accounts?.contexts ?? {})) {
+    if ((c.paths ?? []).some((r) => paths.some((x) => x.startsWith(slashes(r))))) return name;
+  }
+  return null;
+}
+
+/** Why each project may not use its tracker credential: a key another project names too, unless both are of one known
+ *  work context. A company's token then never reads, or is shown as, another company's tasks. Map of project id → reason. */
+export function credentialClashes(entries, accounts) {
+  const byKey = new Map();
+  for (const e of entries) for (const k of e.keys) byKey.set(k, [...(byKey.get(k) ?? []), e]);
+  const out = new Map();
+  for (const e of entries) {
+    const shared = e.keys.filter((k) => byKey.get(k).some((o) => o !== e && (!e.context || o.context !== e.context)));
+    if (!shared.length) continue;
+    const others = [...new Set(shared.flatMap((k) => byKey.get(k)).filter((o) => o !== e).map((o) => `"${o.name}"`))];
+    out.set(e.id, `${shared.join(', ')} ${shared.length > 1 ? 'are' : 'is'} also bound by project ${others.join(', ')} of another work context, or of one the account map does not name: give each company its own key in the secrets file`);
+  }
+  return out;
 }
 
 /**
  * Sync every registered project (or one) through `fetchFn`, with the credential the project's binding names in `env`.
+ * `accounts`: the account map whose work contexts may share a key; none by default, so any shared key is refused.
  * Returns { written: [{project, tasks}], failed: [{project, reason}], skipped: [{project, reason}] }.
  */
-export async function syncVault({ vault, fetchFn = fetch, env = process.env, now = new Date(), project, dryRun = false }) {
+export async function syncVault({ vault, fetchFn = fetch, env = process.env, now = new Date(), project, dryRun = false, accounts = {} }) {
   const written = [];
   const failed = [];
   const skipped = [];
-  for (const p of loadProjects(vault)) {
+  const all = loadProjects(vault).map((p) => ({ p, yaml: parseSubset(fs.readFileSync(path.join(vault, 'projects', p.dir, 'project.yaml'), 'utf8')) }));
+  // Every project counts here, also when one is asked for: the clash is between two bindings, whichever runs.
+  const clashes = credentialClashes(all.filter(({ yaml }) => ADAPTERS[yaml?.bindings?.tracker?.kind]).map(({ p, yaml }) => ({
+    id: p.id, name: yaml.name ?? p.id, context: contextOfProject(p, accounts),
+    keys: [yaml.bindings.tracker.user_env, yaml.bindings.tracker.token_env].filter(Boolean).map(String),
+  })), accounts);
+  for (const { p, yaml } of all) {
     if (project && project !== p.id && project !== p.dir) continue;
-    const yaml = parseSubset(fs.readFileSync(path.join(vault, 'projects', p.dir, 'project.yaml'), 'utf8'));
     const t = yaml?.bindings?.tracker;
     if (!t?.kind || t.kind === 'none') continue;
     const adapter = ADAPTERS[t.kind];
@@ -244,14 +493,21 @@ export async function syncVault({ vault, fetchFn = fetch, env = process.env, now
     const fail = (reason) => {
       failed.push({ project: p.id, reason });
       const last = lastOf(file);
-      save({ synced: last.synced, failed_at: now.toISOString(), error: reason, tasks: last.tasks });
+      save({ synced: last.synced, failed_at: now.toISOString(), error: reason, facets: last.facets, filters: last.filters, filter_error: null, tasks: last.tasks });
     };
+    // A shared key's last list may be another company's tasks: it is dropped, never kept as "the last good one".
+    const clash = clashes.get(p.id);
+    if (clash) {
+      failed.push({ project: p.id, reason: `not connected: ${clash}` });
+      save({ synced: null, failed_at: now.toISOString(), error: `not connected: ${clash}`, facets: [], filters: [], filter_error: null, tasks: [] });
+      continue;
+    }
     const blocked = adapter.notConnected(t, yaml.egress, env);
     if (blocked) { fail(`not connected: ${blocked}`); continue; }
     try {
-      const tasks = await adapter.read(t, env, fetchFn);
-      save({ synced: now.toISOString(), failed_at: null, error: null, tasks });
-      written.push({ project: p.id, tasks: tasks.length });
+      const r = await adapter.read(t, env, fetchFn);
+      save({ synced: now.toISOString(), failed_at: null, error: null, facets: r.facets, filters: r.filters, filter_error: r.error ? reasonOf({ message: r.error }, [env[t.token_env], env[t.user_env]]) : null, tasks: r.tasks });
+      written.push({ project: p.id, tasks: r.tasks.length });
     } catch (e) { fail(reasonOf(e, [env[t.token_env], env[t.user_env]])); }
   }
   return { written, failed, skipped };
@@ -264,7 +520,7 @@ async function main(argv) {
   if (!vault) { console.error('tracker-sync: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
   const dryRun = argv.includes('--dry-run');
   try {
-    const r = await syncVault({ vault, env: withSecrets(process.env), project: opt('--project'), dryRun });
+    const r = await syncVault({ vault, env: withSecrets(process.env), project: opt('--project'), dryRun, accounts: readAccounts() });
     console.log(`tracker-sync: ${r.written.reduce((s, w) => s + w.tasks, 0)} task(s) in ${r.written.length} project(s)${dryRun ? ' (dry run, nothing written)' : ''} · ${r.failed.length} failed · ${r.skipped.length} skipped`);
     for (const w of r.written) console.log(`  ${w.project}: ${w.tasks}`);
     for (const f of r.failed) console.log(`  failed ${f.project}: ${f.reason}`);

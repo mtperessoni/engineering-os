@@ -291,8 +291,8 @@ test('plan 029: a card says what is wrong in words, never a count, and offers St
   assert.match(saysOf({ ...row, problems }), /Something went wrong/);
   const quiet = { ...row, problems: [], subject: 'ABC-99', project: 'none', sessions: [], aliases: [], work_state: 'unconcluded', kind: 'ticket' };
   const start = String(taskCard(quiet));
-  assert.match(start, /data-start-task="ABC-99"/);
-  assert.doesNotMatch(String(taskCard({ ...quiet, work_state: 'done' })), /data-start-task/);
+  assert.match(start, /data-task-start="none\|ABC-99"/);
+  assert.doesNotMatch(String(taskCard({ ...quiet, work_state: 'done' })), /data-task-start/);
   assert.match(saysOf(quiet), /never said whether it finished/);
   assert.match(saysOf({ ...quiet, work_state: 'pending', outcome: { left: 'slice 2' } }), /Left: slice 2/);
 }));

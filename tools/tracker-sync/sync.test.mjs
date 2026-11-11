@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TRACKER_FILE, clickupRecord, jiraBaseRefusal, readClickup, readJira, syncVault, taskRecord, withSecrets } from './sync.mjs';
+import { TRACKER_FILE, clickupRecord, jiraBaseRefusal, jiraFacetFields, readClickup, readClickupAll, readJira, syncVault, taskRecord, withSecrets } from './sync.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { subjectDirs } from '../cockpit/sources/vault.mjs';
 
@@ -37,13 +37,16 @@ const issue = (key, over = {}) => ({
 });
 
 /** A fake Jira: `pages` keyed by the page token ('' is the first), or `search`/`myself` overrides. Records every call. */
-function fakeJira({ pages = { '': { issues: [issue('SHOP-12')] } }, myself = { status: 200, body: { accountId: 'acc-1' } }, search } = {}) {
+function fakeJira({ pages = { '': { issues: [issue('SHOP-12')] } }, myself = { status: 200, body: { accountId: 'acc-1' } }, search, fields = [], favourites = [], quick = null } = {}) {
   const calls = [];
   const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
   const fetchFn = async (url, opts) => {
     calls.push({ url: String(url), opts });
     const u = new URL(url);
     if (u.pathname.endsWith('/rest/api/3/myself')) return answer(myself.status, myself.body);
+    if (u.pathname.endsWith('/rest/api/3/field')) return answer(200, fields);
+    if (u.pathname.endsWith('/rest/api/3/filter/favourite')) return Array.isArray(favourites) ? answer(200, favourites) : answer(favourites.status, {});
+    if (/\/rest\/agile\/1\.0\/board\/\d+\/quickfilter$/.test(u.pathname)) return quick ? answer(200, { values: quick, isLast: true }) : answer(404, {});
     if (search) return search(u);
     const page = pages[u.searchParams.get('nextPageToken') ?? ''];
     return page ? answer(200, page) : answer(400, { errorMessages: ['bad token'] });
@@ -289,9 +292,11 @@ test('syncVault: no tracker is left alone, a kind with no adapter is named, and 
 });
 
 test('syncVault: --project reads that one, and a dry run reads but writes nothing', T, async () => {
-  const v = vault({ shop: jiraYaml(), other: jiraYaml({ id: 'other' }) });
+  // Each project its own key: a shared one across unmapped projects is refused (the credential tests below).
+  const own = `{ kind: jira, key: SHOP, site: "${SITE}", user_env: O_USER, token_env: O_TOKEN }`;
+  const v = vault({ shop: jiraYaml(), other: jiraYaml({ id: 'other', tracker: own }) });
   const f = fakeJira();
-  const r = await syncVault({ vault: v, env: ENV, fetchFn: f.fetchFn, now: NOW, project: 'other', dryRun: true });
+  const r = await syncVault({ vault: v, env: { ...ENV, O_USER: 'o@acme.test', O_TOKEN: 'other-token' }, fetchFn: f.fetchFn, now: NOW, project: 'other', dryRun: true });
   assert.deepEqual(r.written, [{ project: 'other', tasks: 1 }]);
   assert.ok(!fs.existsSync(fileOf(v, 'other')));
   assert.ok(!fs.existsSync(fileOf(v, 'shop')));
@@ -318,13 +323,21 @@ const cuTask = (id, over = {}) => ({
   description: 'DESCRIPTION-MUST-NOT-LEAK', text_content: 'DESCRIPTION-MUST-NOT-LEAK', assignees: [{ username: 'PERSON-MUST-NOT-LEAK', email: 'person@acme.test' }], creator: { username: 'PERSON-MUST-NOT-LEAK' }, watchers: [{ username: 'PERSON-MUST-NOT-LEAK' }],
   ...over,
 });
-function fakeClickup({ pages = [{ tasks: [cuTask('86abc1')] }], user = { status: 200, body: { user: { id: 77, username: 'PERSON-MUST-NOT-LEAK' } } } } = {}) {
+function fakeClickup({ pages = [{ tasks: [cuTask('86abc1')] }], user = { status: 200, body: { user: { id: 77, username: 'PERSON-MUST-NOT-LEAK' } } }, views = [], viewTasks = {} } = {}) {
   const calls = [];
   const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
   const fetchFn = async (url, opts) => {
     calls.push({ url: String(url), opts });
     const u = new URL(url);
     if (u.pathname === '/api/v2/user') return answer(user.status, user.body);
+    if (/^\/api\/v2\/team\/\d+\/view$/.test(u.pathname)) return answer(200, { views });
+    const view = /^\/api\/v2\/view\/([^/]+)\/task$/.exec(u.pathname)?.[1];
+    if (view && viewTasks[view]?.pages) {
+      const n = Number(u.searchParams.get('page'));
+      const all = viewTasks[view].pages;
+      return answer(200, { tasks: (all[n] ?? []).map((id) => ({ id })), last_page: n >= all.length - 1 });
+    }
+    if (view) return viewTasks[view] ? answer(200, { tasks: viewTasks[view].map((id) => ({ id })), last_page: true }) : answer(500, {});
     return answer(200, pages[Number(u.searchParams.get('page'))] ?? { tasks: [] });
   };
   return { fetchFn, calls };
@@ -412,4 +425,224 @@ test('syncVault over ClickUp: no egress, no team or no credential calls nothing 
   const bad = await syncVault({ vault: v, env: CU_ENV, now: NOW, fetchFn: async () => { throw new Error(`boom ${CU_ENV.CU_TOKEN}`); } });
   assert.doesNotMatch(bad.failed[0].reason, /pk_sekret/);
   assert.doesNotMatch(fs.readFileSync(fileOf(v, 'cu'), 'utf8'), /pk_sekret/);
+});
+
+// Two companies, one machine (owner, 2026-11-11): a credential key is one company's. Contexts come from the user-level
+// account map (R-ACCT-01), matched on each project's repository remotes.
+const ACCOUNTS = { contexts: { acme: { remotes: ['example.invalid/acme/'] }, other: { remotes: ['example.invalid/other/'] } } };
+const inContext = (org, id) => jiraYaml({ id }).replace('name: "Shop"', `name: "${id}"`).replace('repos: {}', `repos:\n  app: { remote: "https://example.invalid/${org}/${id}.git" }`);
+
+test('syncVault: a credential key bound by projects of two work contexts reads neither, and says which key and why', T, async () => {
+  const v = vault({ shop: inContext('acme', 'shop'), crm: inContext('other', 'crm') });
+  const f = fakeJira();
+  const r = await syncVault({ vault: v, env: ENV, fetchFn: f.fetchFn, now: NOW, accounts: ACCOUNTS });
+  assert.equal(f.calls.length, 0, 'no credential leaves for either project');
+  assert.deepEqual(r.failed.map((x) => x.project).sort(), ['crm', 'shop']);
+  for (const x of r.failed) assert.match(x.reason, /^not connected: J_USER, J_TOKEN (is|are) also bound by .* another work context/);
+  assert.match(readBack(v, 'shop').error, /crm/);
+});
+
+test('syncVault: the clash holds when only one project is asked for, and with no account map it is refused too', T, async () => {
+  const v = vault({ shop: inContext('acme', 'shop'), crm: inContext('other', 'crm') });
+  const one = await syncVault({ vault: v, env: ENV, fetchFn: fakeJira().fetchFn, now: NOW, accounts: ACCOUNTS, project: 'shop' });
+  assert.match(one.failed[0].reason, /also bound by/);
+  const unmapped = await syncVault({ vault: vault({ shop: jiraYaml(), crm: jiraYaml({ id: 'crm' }) }), env: ENV, fetchFn: fakeJira().fetchFn, now: NOW });
+  assert.equal(unmapped.failed.length, 2, 'a work context nobody mapped is never assumed to be the same');
+});
+
+test('syncVault: projects of one work context may share a key', T, async () => {
+  const v = vault({ shop: inContext('acme', 'shop'), crm: inContext('acme', 'crm') });
+  const r = await syncVault({ vault: v, env: ENV, fetchFn: fakeJira().fetchFn, now: NOW, accounts: ACCOUNTS });
+  assert.deepEqual(r.failed, []);
+  assert.equal(r.written.length, 2);
+});
+
+test('review 1: a clash empties the list a shared key read before, so another company\'s tasks never stay on the board', T, async () => {
+  const v = vault({ shop: inContext('acme', 'shop') });
+  await syncVault({ vault: v, env: ENV, fetchFn: fakeJira().fetchFn, now: NOW, accounts: ACCOUNTS });
+  assert.equal(readBack(v, 'shop').tasks.length, 1);
+  fs.mkdirSync(path.join(v, 'projects', 'crm'), { recursive: true });
+  fs.writeFileSync(path.join(v, 'projects', 'crm', 'project.yaml'), inContext('other', 'crm'));
+  await syncVault({ vault: v, env: ENV, fetchFn: fakeJira().fetchFn, now: LATER, accounts: ACCOUNTS });
+  assert.deepEqual(readBack(v, 'shop').tasks, []);
+  assert.equal(readBack(v, 'shop').synced, null, 'no list is from that key any more');
+});
+
+// --- Filters (owner, 2026-11-11): each tracker says what its tasks can be filtered by; nothing is hard-coded per company.
+const FIELDS = [
+  { id: 'fixVersions', name: 'Fix versions', custom: false, schema: { type: 'array', items: 'version', system: 'fixVersions' } },
+  { id: 'customfield_10020', name: 'Sprint', custom: true, schema: { type: 'array', items: 'json', custom: 'com.pyxis.greenhopper.jira:gh-sprint' } },
+  { id: 'customfield_10100', name: 'Team', custom: true, schema: { type: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:select' } },
+  { id: 'customfield_10101', name: 'Areas', custom: true, schema: { type: 'array', items: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:multiselect' } },
+  { id: 'customfield_10102', name: 'Reviewer', custom: true, schema: { type: 'user', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:userpicker' } },
+  { id: 'customfield_10103', name: 'Notes', custom: true, schema: { type: 'string', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:textarea' } },
+  { id: 'customfield_10104', name: 'Client', custom: true, schema: { type: 'option-with-child', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:cascadingselect' } },
+  { id: 'customfield_10105', name: 'Tags', custom: true, schema: { type: 'array', items: 'string', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:labels' } },
+  { id: 'customfield_10106', name: 'Unused select', custom: true, schema: { type: 'option', custom: 'com.atlassian.jira.plugin.system.customfieldtypes:select' } },
+];
+const RICH = {
+  customfield_10020: [{ name: 'Sprint 5', state: 'active', goal: 'GOAL-MUST-NOT-LEAK' }], customfield_10100: { value: 'Core' },
+  customfield_10101: [{ value: 'Billing' }, { value: 'Auth' }], customfield_10102: { displayName: 'PERSON-MUST-NOT-LEAK' },
+  customfield_10103: 'NOTE-MUST-NOT-LEAK', customfield_10104: { value: 'Acme', child: { value: 'EU' } }, customfield_10105: ['urgent'], labels: ['ui'],
+};
+
+test('Jira: the site\'s fields say what can be filtered (versions, sprints, options, labels), never a person or free text', T, async () => {
+  const ff = jiraFacetFields(FIELDS);
+  const keys = ff.map((f) => f.key);
+  for (const k of ['fixVersions', 'customfield_10020', 'customfield_10100', 'customfield_10101', 'customfield_10104', 'customfield_10105', 'status', 'issuetype', 'priority', 'labels', 'components', 'parent']) assert.ok(keys.includes(k), k);
+  for (const k of ['customfield_10102', 'customfield_10103']) assert.ok(!keys.includes(k), k);
+  assert.equal(ff[0].key, 'fixVersions', 'the fix version first');
+  const r = taskRecord(issue('SHOP-12', RICH), { site: SITE, facetFields: ff });
+  assert.deepEqual(r.facets.fixVersions, ['3.32.0']);
+  assert.deepEqual(r.facets.customfield_10020, ['Sprint 5']);
+  assert.deepEqual(r.facets.customfield_10100, ['Core']);
+  assert.deepEqual(r.facets.customfield_10101, ['Billing', 'Auth']);
+  assert.deepEqual(r.facets.customfield_10104, ['Acme / EU']);
+  assert.deepEqual(r.facets.customfield_10105, ['urgent']);
+  assert.deepEqual(r.facets.labels, ['ui']);
+  assert.deepEqual(r.facets.status, ['Dev In-Progress']);
+  assert.deepEqual(r.facets.parent, ['SHOP-1']);
+  assert.doesNotMatch(JSON.stringify(r), /MUST-NOT-LEAK/);
+  assert.equal(taskRecord(issue('SHOP-12'), { site: SITE }).facets, undefined, 'no fields asked, no facets');
+  const f = fakeJira();
+  await readJira({ base: SITE, site: SITE, key: 'SHOP', ...CRED, fetchFn: f.fetchFn, facetFields: ff });
+  const asked = new URL(f.searches()[0].url).searchParams.get('fields').split(',');
+  assert.ok(asked.includes('customfield_10100') && asked.includes('fixVersions') && asked.includes('labels'));
+  assert.ok(!asked.includes('customfield_10102') && !asked.includes('customfield_10103'), 'a field it would not keep is not asked for');
+});
+
+test('syncVault over Jira: the file declares the facets its tasks use, Fix versions first; the project may pick and order them', T, async () => {
+  const pages = { '': { issues: [issue('SHOP-12', { customfield_10100: { value: 'Core' } }), issue('SHOP-13', { fixVersions: [{ name: '3.33.0' }] })] } };
+  const v = vault({ shop: jiraYaml() });
+  await syncVault({ vault: v, env: ENV, fetchFn: fakeJira({ pages, fields: FIELDS }).fetchFn, now: NOW });
+  const y = readBack(v);
+  assert.equal(y.facets[0].key, 'fixVersions');
+  assert.equal(y.facets[0].label, 'Fix versions');
+  const keys = y.facets.map((x) => x.key);
+  assert.ok(keys.includes('customfield_10100'));
+  assert.ok(!keys.includes('customfield_10106'), 'a field no task of the owner uses is no filter');
+  assert.ok(!keys.includes('customfield_10102'));
+  assert.deepEqual(y.tasks.find((t) => t.id === 'SHOP-13').facets.fixVersions, ['3.33.0']);
+  assert.deepEqual(y.filters, []);
+  const picked = vault({ shop: jiraYaml({ tracker: `{ kind: jira, key: SHOP, site: "${SITE}", user_env: J_USER, token_env: J_TOKEN, facets: [Team, fixVersions] }` }) });
+  await syncVault({ vault: picked, env: ENV, fetchFn: fakeJira({ pages, fields: FIELDS }).fetchFn, now: NOW });
+  assert.deepEqual(readBack(picked).facets.map((x) => x.key), ['customfield_10100', 'fixVersions'], 'by label or key, in that order');
+});
+
+test('Jira saved filters: the account\'s favourites, each run with the owner\'s open tasks; a broken one is dropped and said', T, async () => {
+  const sent = [];
+  const search = (u) => {
+    const jql = u.searchParams.get('jql');
+    sent.push(jql);
+    const ok = (issues) => ({ ok: true, status: 200, json: async () => ({ issues }) });
+    if (jql.includes('labels = ui')) return { ok: false, status: 400, json: async () => ({}) };
+    if (jql.includes('(issuetype = Bug)')) return ok([issue('SHOP-12')]);
+    return ok([issue('SHOP-12'), issue('SHOP-13')]);
+  };
+  const favourites = [{ id: '1', name: 'My bugs', jql: 'issuetype = Bug ORDER BY created DESC' }, { id: '2', name: 'UI', jql: 'labels = ui' }];
+  const v = vault({ shop: jiraYaml() });
+  const f = fakeJira({ search, favourites });
+  await syncVault({ vault: v, env: ENV, fetchFn: f.fetchFn, now: NOW });
+  const y = readBack(v);
+  assert.equal(y.tasks.length, 2, 'the list stands whatever a filter does');
+  assert.deepEqual(y.filters, [{ name: 'My bugs', ids: ['SHOP-12'] }]);
+  assert.match(y.filter_error, /UI/);
+  const bug = sent.find((j) => j.includes('(issuetype = Bug)'));
+  assert.match(bug, /assignee = currentUser\(\)/, 'a saved filter only narrows the owner\'s own open tasks');
+  assert.doesNotMatch(bug, /ORDER BY created/);
+  assert.ok(!JSON.stringify(y).includes('issuetype = Bug'), 'the query itself is not kept');
+});
+
+test('Jira saved filters: with a board, its quick filters; a board that is not a number is refused before any call', T, async () => {
+  const v = vault({ shop: jiraYaml({ tracker: `{ kind: jira, key: SHOP, site: "${SITE}", user_env: J_USER, token_env: J_TOKEN, board: 7 }` }) });
+  const f = fakeJira({ quick: [{ id: 1, name: 'Only mine', jql: 'issuetype = Bug' }] });
+  await syncVault({ vault: v, env: ENV, fetchFn: f.fetchFn, now: NOW });
+  assert.ok(f.calls.some((c) => c.url.includes('/rest/agile/1.0/board/7/quickfilter')));
+  assert.ok(!f.calls.some((c) => c.url.includes('/filter/favourite')));
+  assert.deepEqual(readBack(v).filters.map((x) => x.name), ['Only mine']);
+  const bad = vault({ shop: jiraYaml({ tracker: `{ kind: jira, key: SHOP, site: "${SITE}", user_env: J_USER, token_env: J_TOKEN, board: "7/../x" }` }) });
+  const g = fakeJira();
+  const r = await syncVault({ vault: bad, env: ENV, fetchFn: g.fetchFn, now: NOW });
+  assert.match(r.failed[0].reason, /board/);
+  assert.equal(g.calls.length, 0);
+});
+
+const CU_FIELDS = [
+  { id: 'cf1', name: 'Squad', type: 'drop_down', type_config: { options: [{ id: 'o1', name: 'Alpha', orderindex: 0 }, { id: 'o2', name: 'Beta', orderindex: 1 }] }, value: 1 },
+  { id: 'cf2', name: 'Areas', type: 'labels', type_config: { options: [{ id: 'l1', label: 'Agenda' }, { id: 'l2', label: 'Pagamento' }] }, value: ['l2'] },
+  { id: 'cf3', name: 'Notes', type: 'text', value: 'NOTE-MUST-NOT-LEAK' },
+  { id: 'cf4', name: 'Owner', type: 'users', value: [{ username: 'PERSON-MUST-NOT-LEAK' }] },
+  { id: 'cf5', name: 'Phase', type: 'drop_down', type_config: { options: [{ id: 'o9', name: 'Gamma', orderindex: 0 }] }, value: 'o9' },
+];
+
+test('ClickUp: a task says its list, folder, tags and option fields, the options naming the value; never a person or text', T, () => {
+  const t = cuTask('86abc1', { list: { id: '1', name: 'Sprint 12' }, folder: { name: 'Produto', hidden: false }, tags: [{ name: 'front' }], custom_fields: CU_FIELDS });
+  const r = clickupRecord(t, { facets: true });
+  assert.deepEqual(r.facets.list, ['Sprint 12']);
+  assert.deepEqual(r.facets.folder, ['Produto']);
+  assert.deepEqual(r.facets.tags, ['front']);
+  assert.deepEqual(r.facets['cf:cf1'], ['Beta']);
+  assert.deepEqual(r.facets['cf:cf2'], ['Pagamento']);
+  assert.deepEqual(r.facets['cf:cf5'], ['Gamma']);
+  assert.deepEqual(r.facets.status, ['em progresso']);
+  assert.ok(!('cf:cf3' in r.facets) && !('cf:cf4' in r.facets));
+  assert.doesNotMatch(JSON.stringify(r), /MUST-NOT-LEAK/);
+  assert.equal(clickupRecord(cuTask('x', { folder: { name: 'hidden', hidden: true } }), { facets: true }).facets.folder, undefined, 'a list with no folder');
+});
+
+test('syncVault over ClickUp: the facets its tasks use, and the workspace views kept as the ids of the owner\'s tasks in them', T, async () => {
+  const pages = [{ tasks: [cuTask('a1', { list: { name: 'L1' }, custom_fields: CU_FIELDS }), cuTask('a2', { list: { name: 'L2' }, custom_id: 'AG-2' })] }];
+  const v = vault({ cu: cuYaml() });
+  await syncVault({ vault: v, env: CU_ENV, fetchFn: fakeClickup({ pages, views: [{ id: 'v1', name: 'Sprint board' }, { id: 'v2', name: 'Broken' }], viewTasks: { v1: ['a2', 'zz'] } }).fetchFn, now: NOW });
+  const y = readBack(v, 'cu');
+  const keys = y.facets.map((x) => x.key);
+  assert.ok(keys.includes('list') && keys.includes('cf:cf1'));
+  assert.equal(y.facets.find((x) => x.key === 'cf:cf1').label, 'Squad');
+  assert.deepEqual(y.filters, [{ name: 'Sprint board', ids: ['AG-2'] }], 'only the owner\'s tasks, by the id the board shows');
+  assert.match(y.filter_error, /Broken/);
+});
+
+test('ClickUp views: one longer than the pages allowed is dropped and said, never kept short; a doc, chat or form view is not asked', T, async () => {
+  const pages = [{ tasks: [cuTask('a1'), cuTask('a2')] }];
+  const views = [{ id: 'v1', name: 'Busy', type: 'list' }, { id: 'v2', name: 'Notes', type: 'doc' }, { id: 'v3', name: 'Talk', type: 'conversation' }, { id: 'v4', name: 'Intake', type: 'form' }, { id: 'v5', name: 'Short', type: 'board' }];
+  const f = fakeClickup({ pages, views, viewTasks: { v1: { pages: [['zz'], ['a1'], ['a2']] }, v5: { pages: [['a1'], ['a2']] } } });
+  const r = await readClickupAll({ team: 123, token: CU_ENV.CU_TOKEN, fetchFn: f.fetchFn, pages: 2, views: true });
+  assert.deepEqual(r.filters, [{ name: 'Short', ids: ['CU-a1', 'CU-a2'] }]);
+  assert.match(r.error, /Busy/, 'a view cut short would hide the owner\'s tasks on its later pages');
+  assert.ok(!f.calls.some((c) => /\/view\/v[234]\//.test(c.url)), 'not a view of tasks');
+});
+
+test('a filter error is redacted like any failure: a token in it never reaches the file', T, async () => {
+  const v = vault({ cu: cuYaml() });
+  const f = fakeClickup({ views: [{ id: 'v1', name: 'Leaky' }] });
+  const fetchFn = async (url, opts) => (/\/view\/v1\//.test(String(url)) ? Promise.reject(new Error(`Unexpected token in JSON "${CU_ENV.CU_TOKEN}"`)) : f.fetchFn(url, opts));
+  await syncVault({ vault: v, env: CU_ENV, fetchFn, now: NOW });
+  const y = readBack(v, 'cu');
+  assert.match(y.filter_error, /Leaky/);
+  assert.ok(!JSON.stringify(y).includes(CU_ENV.CU_TOKEN));
+});
+
+test('Jira: a field the project picks is asked for even when the site has more custom fields than the cap', T, () => {
+  const many = Array.from({ length: 60 }, (_, i) => ({ id: `customfield_${20000 + i}`, name: `A${String(i).padStart(2, '0')}`, custom: true, schema: { type: 'option' } }));
+  const late = { id: 'customfield_29999', name: 'Zz Squad', custom: true, schema: { type: 'option' } };
+  assert.ok(!jiraFacetFields([...many, late]).some((f) => f.key === 'customfield_29999'), 'the cap holds');
+  const ff = jiraFacetFields([...many, late], ['zz squad']);
+  assert.ok(ff.some((f) => f.key === 'customfield_29999'), 'picked by label');
+  assert.ok(jiraFacetFields([...many, late], ['customfield_29999']).some((f) => f.key === 'customfield_29999'), 'picked by key');
+});
+
+test('isolation: each project\'s file holds its own source\'s facets and filters, read with its own key', T, async () => {
+  const v = vault({ shop: jiraYaml(), cu: cuYaml() });
+  const jira = fakeJira({ fields: FIELDS, favourites: [{ id: '1', name: 'Jira only', jql: 'issuetype = Bug' }] });
+  const cu = fakeClickup({ pages: [{ tasks: [cuTask('a1', { list: { name: 'L1' } })] }], views: [{ id: 'v1', name: 'ClickUp only' }], viewTasks: { v1: ['a1'] } });
+  const fetchFn = (url, opts) => (String(url).startsWith('https://api.clickup.com/') ? cu.fetchFn(url, opts) : jira.fetchFn(url, opts));
+  await syncVault({ vault: v, env: { ...ENV, ...CU_ENV }, fetchFn, now: NOW });
+  const shop = readBack(v, 'shop');
+  const c = readBack(v, 'cu');
+  assert.ok(shop.facets.some((x) => x.key === 'fixVersions') && !shop.facets.some((x) => x.key === 'list'));
+  assert.ok(c.facets.some((x) => x.key === 'list') && !c.facets.some((x) => x.key === 'fixVersions'));
+  assert.deepEqual(shop.filters.map((x) => x.name), ['Jira only']);
+  assert.deepEqual(c.filters.map((x) => x.name), ['ClickUp only']);
+  for (const call of jira.calls) assert.doesNotMatch(String(call.opts?.headers?.Authorization), /pk_sekret/);
+  for (const call of cu.calls) assert.equal(call.opts.headers.Authorization, CU_ENV.CU_TOKEN);
 });

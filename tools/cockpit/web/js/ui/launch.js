@@ -48,11 +48,11 @@ export async function launchRun({ start = driveStart, go = followLive } = {}) {
   } catch (e) { st.result = `Not started: ${e.message}`; }
 }
 
-/** A card's Start, for a task that is left open or has a problem and that no session is on (plan 029). It fills the box on
- *  Work; the owner reads it, picks the window, and starts. cwd: the folder its last session worked in. */
+/** A card's Start, for a task that is left open or has a problem and that no session is on (plan 029). It opens the start
+ *  dialog (ui/startdialog.js), which asks the playbook and the prompt. cwd: the folder its last session worked in. */
 export function startButton(row, { open = 0, cwd = '' } = {}) {
   if (open || !startable(row)) return '';
-  return html`<button class="btn ghost" data-start-task="${row.subject}" data-start-cwd="${cwd}" title="Fill the Start box with ${row.subject}">▶ Start</button>`;
+  return html`<button class="btn ghost" data-task-start="${row.project}|${row.subject}" data-task-cwd="${cwd}" title="Start ${row.subject}: pick a playbook and a prompt">▶ Start</button>`;
 }
 
 /** The box takes this task; its session's window is picked at the next draw. */

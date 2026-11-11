@@ -11,6 +11,7 @@ import { lite } from '../../../serve.mjs';
 import { route } from '../routes.js';
 import { S } from '../state.js';
 import { trackerRefresh } from './flowboard.js';
+import { tfOpen, tfPick, tfReset } from './taskfilters.js';
 
 const T = { timeout: 20000 };
 const f = fixture();
@@ -29,7 +30,7 @@ const files = {
   'repo-p2/changes/014-done/plan.md': '# 014 Finished\n\nStatus: done on 2026-11-01\n',
   'repo-p2/changes/015-silent/plan.md': '# 015 No status line\n',
   'projects/p3/project.yaml': 'id: p3\nname: "shop-web + shop-api"\nrepos:\n  fe: { remote: "https://example.invalid/acme/shop-web.git" }\n  bff: { remote: "https://example.invalid/acme/shop-api.git" }\nbindings:\n  tracker: { kind: jira, key: SHOP }\n',
-  'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1"}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2"}\n`,
+  'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\nfacets:\n  - {key: fixVersions, label: "Fix versions"}\nfilters:\n  - {name: "Only SHOP-2", ids: [SHOP-2]}\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1", facets: {fixVersions: ["3.32.0"]}}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2", facets: {fixVersions: ["3.33.0"]}}\n`,
   'projects/p3/tickets/SHOP-2/remote.yaml': remote(70),
   'projects/p3/tickets/SHOP-2/logs/notes.yaml': `- {ts: "${iso(40)}", result: partial, title: "Started"}\n`,
   'projects/p4/project.yaml': 'id: p4\nname: "unread-repo"\nrepos: {}\nbindings:\n  tracker: { kind: clickup }\n',
@@ -144,6 +145,9 @@ test('each project says where its tasks come from, and an unread source is never
   assert.match(unread, /ClickUp/);
   assert.match(column(unread, 'Pending'), /not connected|not read yet/i);
   assert.doesNotMatch(column(unread, 'Pending'), /Nothing/);
+  // Owner, 2026-11-11: an unread source guides the owner, step by step, to connect it with keys of its own.
+  assert.match(column(unread, 'Pending'), /<ol class="fsteps"/);
+  assert.match(column(unread, 'Pending'), /team: &lt;workspace id&gt;.*secrets\.env.*tracker:clickup-api.*Refresh/s);
   assert.match(await at('#/p/a'), /No source of truth/, 'a project with none says so');
 });
 
@@ -172,4 +176,23 @@ test('a task nobody started opens a page of its own, saying so', T, async () => 
 test('the filter by name also finds a task with no work', T, async () => {
   assert.match(column(await at('#/p/p3', { q: 'not started' }), 'Pending'), /Not started/);
   assert.doesNotMatch(column(await at('#/p/p3', { q: 'zzz' }), 'Pending'), /Not started/);
+});
+
+test('owner, 2026-11-11: a project\'s filters come from its tracker file, and a pick hides its own cards only', T, async () => {
+  tfReset();
+  tfOpen('p3');
+  const before = await at('#/work');
+  assert.match(before, /Filters · <b>shop-web \+ shop-api<\/b>/);
+  assert.match(before, /Fix versions/);
+  assert.match(before, /Saved in Jira/);
+  assert.match(column(before, 'Pending'), /SHOP-1/);
+  const plans = (p) => (p.match(/plan-01\d/g) ?? []).length;
+  tfPick('p3', 'fixVersions', '3.33.0');
+  const after = await at('#/work');
+  assert.doesNotMatch(column(after, 'Pending'), /SHOP-1/, 'the other version is gone');
+  assert.match(column(after, 'Code review'), /SHOP-2/, 'the picked version stays, wherever its card is');
+  assert.ok(plans(before) > 0, 'the plans project has cards on the board');
+  assert.equal(plans(after), plans(before), 'another project\'s cards all stay');
+  assert.match(await at('#/work', { group: 'state' }), /Filters ·/, 'the board by state has the same filters');
+  tfReset();
 });

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { parse as parseSubset } from '../../lib/yaml-subset.mjs';
 import { resolveProject } from '../../which-lite.mjs';
 import { parseFlowYaml } from '../../run-log/flow-yaml.mjs';
+import { connectSteps, sourceWhere } from '../shared/connect.mjs';
 import { planTasks } from './core.mjs';
 import { cached, filesIn, isoOf, num, str, subdirs } from './read.mjs';
 
@@ -73,14 +74,17 @@ export function readRemote(dir, cache) {
 
 const CATEGORY = new Set(['todo', 'doing', 'done']);
 const TRACKER_FILE = '_tracker.yaml';
+const strings = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+/** A task's facets as the file wrote them: each key a list of names (shared/filters.mjs). */
+const facetsOf = (f) => (f && typeof f === 'object' && !Array.isArray(f) ? Object.fromEntries(Object.entries(f).map(([k, v]) => [k, strings(v)]).filter(([, v]) => v.length)) : {});
 const trackerTask = (t) => ({ id: str(t.id), title: str(t.title), status: str(t.status), category: ONE_OF(t.category, CATEGORY, 'todo'), priority: str(t.priority), type: str(t.type),
-  due: str(t.due), version: str(t.version), parent: str(t.parent), updated: isoOf(t.updated), url: str(t.url) });
+  due: str(t.due), version: str(t.version), parent: str(t.parent), updated: isoOf(t.updated), url: str(t.url), facets: facetsOf(t.facets) });
 
 /** A project's source of truth for what its tasks are (plan 032): `bindings.tasks` for plans in its repository, read
  *  live, or the file tools/tracker-sync wrote for its `bindings.tracker`. state: ok | not_connected | failed (the list
  *  is then the last good one) | none. A source that cannot be read says why: it never reads as "nothing to do". */
-export function taskSource(vault, p, cache) {
-  const base = { project: p.id, source: null, state: 'none', synced: null, error: null, tasks: [] };
+export function taskSource(vault, p, cache, { secrets = secretNames(cache) } = {}) {
+  const base = { project: p.id, source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null };
   const yaml = cached(cache, path.join(vault, 'projects', p.dir, 'project.yaml'), (t) => parseSubset(t)).value;
   const bound = yaml?.bindings;
   if (bound?.tasks?.source === 'plans') {
@@ -92,11 +96,25 @@ export function taskSource(vault, p, cache) {
   }
   const kind = bound?.tracker?.kind;
   if (!kind || kind === 'none') return base;
+  // Which source and which keys, always; the steps to connect it while it is not (shared/connect.mjs).
+  const guide = (error) => connectSteps({ tracker: bound.tracker, egress: yaml.egress, secrets, dir: p.dir, error });
+  const bind = { ...base, source: kind, ...sourceWhere(bound.tracker) };
   const r = cached(cache, path.join(vault, 'projects', p.dir, 'tickets', TRACKER_FILE), (t) => parseFlowYaml(t)).value;
-  if (!r || typeof r !== 'object') return { ...base, source: kind, state: 'not_connected', error: 'not read yet' };
+  if (!r || typeof r !== 'object') return { ...bind, state: 'not_connected', error: 'not read yet', steps: guide(null) };
   const error = str(r.error);
-  return { ...base, source: kind, state: !error ? 'ok' : /^not connected/.test(error) ? 'not_connected' : 'failed', synced: isoOf(r.synced), error,
+  const state = !error ? 'ok' : /^not connected/.test(error) ? 'not_connected' : 'failed';
+  // What its tasks can be filtered by and its saved filters, as its own tracker said (tools/tracker-sync).
+  const facets = (Array.isArray(r.facets) ? r.facets : []).filter((f) => str(f?.key)).map((f) => ({ key: str(f.key), label: str(f.label) ?? str(f.key) }));
+  const filters = (Array.isArray(r.filters) ? r.filters : []).filter((f) => str(f?.name)).map((f) => ({ name: str(f.name), ids: strings(f.ids) }));
+  return { ...bind, state, synced: isoOf(r.synced), error, steps: state === 'not_connected' ? guide(error) : [], facets, filters, filter_error: str(r.filter_error),
     tasks: (Array.isArray(r.tasks) ? r.tasks : []).filter((t) => t?.id).map(trackerTask) };
+}
+
+const SECRETS_FILE = path.join(os.homedir(), '.config', 'engineering-os', 'secrets.env');
+/** The key names the secrets file gives a value, so a guide can say which step is done. Values are never kept. */
+function secretNames(cache) {
+  const names = cached(cache, SECRETS_FILE, (text) => new Set(text.split(/\r?\n/).map((l) => /^\s*([A-Za-z_]\w*)\s*=\s*\S/.exec(l)?.[1]).filter(Boolean))).value;
+  return new Set([...(names ?? []), ...Object.keys(process.env)]);
 }
 
 /** A project's display name (`name` in its project.yaml) and its repositories named by their remote's last segment,

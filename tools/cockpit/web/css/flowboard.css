@@ -75,3 +75,36 @@
 .lane-p.open rect, .lane-p.draft rect { fill: var(--accent-wash); stroke: var(--accent); }
 .lane-p.changes rect { fill: color-mix(in srgb, var(--critical) 12%, transparent); stroke: var(--critical); }
 .lane-p.merged rect { fill: color-mix(in srgb, var(--good) 14%, transparent); stroke: var(--good); }
+
+/* Start a task from its card (owner, 2026-11-11): its play, a drag into In progress, the dialog that asks the playbook. */
+.fplay { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--accent); font-size: var(--fs-xs); cursor: pointer; }
+.fplay:hover, .fplay:focus-visible { background: var(--accent); color: #fff; border-color: transparent; }
+.fpending[draggable="true"] { cursor: grab; }
+body.dragging .fcol[data-drop] { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.fcol.drop-on { background: var(--accent-wash); }
+.fsteps { margin: var(--sp-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--sp-1); }
+.fsteps li { display: flex; gap: var(--sp-1); }
+.fsteps li.done { color: var(--muted); }
+.sdlg { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); }
+.sdlg::backdrop { background: rgb(0 0 0 / 45%); }
+.sdlg-form { display: grid; gap: var(--sp-3); padding: var(--sp-3); }
+.sdlg-head h2 { margin: var(--sp-1) 0; font-size: var(--fs-md); font-weight: var(--fw-bold); line-height: 1.35; overflow-wrap: anywhere; }
+.sdlg-head a { font-size: var(--fs-sm); }
+.sdlg fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-1); }
+.sdlg legend, .sdlg-label { margin-bottom: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.sdlg-note { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.sdlg textarea { resize: vertical; min-height: 80px; }
+.sdlg-preview { padding: var(--sp-2); border-radius: var(--r-xs); background: var(--surface-2); font-size: var(--fs-xs); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sdlg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+.sdlg-actions .sdlg-note { margin-right: auto; }
+.sdlg-status { padding: 0 var(--sp-3) var(--sp-3); }
+.sdlg-status:empty { display: none; }
+
+/* Each project's filters (owner, 2026-11-11): what its tracker says it can be filtered by; picks narrow its cards only. */
+.tfbar { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.tfproj { display: grid; gap: var(--sp-2); }
+.tfpanel { display: grid; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.tfgroup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.tflabel { min-width: 120px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--ink-2); }
+.tfnote { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 720px) { .tflabel { min-width: 0; flex-basis: 100%; } }
