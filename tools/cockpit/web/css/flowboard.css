@@ -26,7 +26,7 @@
 .wcard.fprob { border-style: dashed; }
 .wcard-outside { color: var(--muted); font-size: var(--fs-xs); }
 /* Plan 047: the Tickets view has three columns, its source's categories; the work it does not list is one line above. */
-.fboard.tickets { grid-template-columns: repeat(3, minmax(260px, 1fr)); }
+.fboard.tickets { grid-template-columns: repeat(4, minmax(240px, 1fr)); }
 .fcol-more { padding: var(--sp-1) 2px; font-size: var(--fs-xs); color: var(--muted); }
 .foutside { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--axis); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--ink-2); }
 .foutside-needs { color: var(--ink); font-weight: var(--fw-medium); }
