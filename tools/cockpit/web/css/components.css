@@ -337,6 +337,8 @@ body.calm .tech { display: none !important; }
 /* --- task progress (plan 013): outcome pill, stage chips and dots, the stage stepper, the timeline --- */
 .pill.oc.prob { border-style: dashed; background: transparent; }
 .tag { display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: var(--fw-medium); padding: 1px 7px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+/* The code a session works on, first in its name (derive.js sesLabel). */
+.tag.ses-code { font-family: var(--mono); background: var(--accent-wash); color: var(--accent); border-color: transparent; margin-right: 2px; vertical-align: 0.1em; white-space: nowrap; }
 .mchip { --c: var(--s1); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; max-width: 100%; font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1; padding: 4px 9px 4px 7px; border-radius: var(--r-pill); color: var(--ink); background: color-mix(in srgb, var(--c) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
 .mchip .i { color: var(--c); font-size: var(--fs-sm); }
 .mchip.inf { border-style: dashed; background: color-mix(in srgb, var(--c) 7%, var(--surface)); }

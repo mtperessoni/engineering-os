@@ -2,7 +2,7 @@
 // ticket page, newest first, the key one in bold, so the operator finds it in Claude Code. Each opens in the ticket's Chat tab.
 import { ms } from '../../../shared/time.mjs';
 import { ago } from '../clock.js';
-import { projSlug, sesName, sessionState, waitsForYou } from '../derive.js';
+import { projSlug, sesLabel, sesName, sessionState, waitsForYou } from '../derive.js';
 import { html } from '../html.js';
 import { driveJob } from './drive.js';
 import { card } from './parts.js';
@@ -55,7 +55,7 @@ export function sessionsCard(row, sessions, onTask = sessions) {
   return card('Sessions', html`<ol class="ses-list">${list.map((x) => {
     const [c, word] = sessionWord(x);
     const on = x.id === key?.id;
-    const name = on ? html`<b class="ses-name">${sesName(x)}</b>` : html`<span class="ses-name">${sesName(x)}</span>`;
+    const name = on ? html`<b class="ses-name">${sesLabel(x)}</b>` : html`<span class="ses-name">${sesLabel(x)}</span>`;
     return html`<li class="ses-row${on ? ' key' : ''} ${c}" data-ses-row="${x.id}"><span class="ses-dot ${c}" aria-hidden="true"></span>
       <a class="ses-main" href="${chatHref(row.project, row.subject, x.id)}" title="Open its conversation in the Chat tab">${name}<span class="ses-facts"><span class="ses-word">${word}</span><span>${ago(x.last)}</span>${
         where(x) ? html`<span>${where(x)}</span>` : ''}<span class="mono">${x.id.slice(0, 8)}</span></span></a>${vscBtn(x)}</li>`;

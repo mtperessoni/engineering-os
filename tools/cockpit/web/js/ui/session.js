@@ -3,7 +3,7 @@ import { dur, plural, tok } from '../../../shared/format.mjs';
 import { dayOf, ms } from '../../../shared/time.mjs';
 import { ring, spark } from '../charts/bars.js';
 import { ago } from '../clock.js';
-import { projName, sesName, sessionAsks, sessionRun, sessionSays, sessionState, subjectTitle, termName } from '../derive.js';
+import { projName, sesLabel, sessionAsks, sessionRun, sessionSays, sessionState, subjectTitle, termName } from '../derive.js';
 import { html } from '../html.js';
 import { md } from '../markdown.js';
 import { S } from '../state.js';
@@ -83,7 +83,7 @@ export function journal(sessions) {
       ? html`<span class="pill link-probable">probably this run</span>` : '';
     markup.push(html`<div class="jitem"><div class="jtime">${hm(x.started)}–${x.live ? 'now' : (hm(x.ended ?? x.last))}<span>${
       dur(x.active_min)} active</span></div>
-      <div class="jbody"><div class="title">${link(href.session(x.id), sesName(x))} ${outcome} ${linkTag}</div>
+      <div class="jbody"><div class="title">${link(href.session(x.id), sesLabel(x))} ${outcome} ${linkTag}</div>
       <div class="meta"><span>${termName(x)}</span><span class="sep">${tok(x.tokens_new ?? x.tokens_total)} ${x.tokens_new != null ? 'new'
         : ''} tokens</span>${openBtn(x) ? html`<span class="sep">${openBtn(x)}</span>` : ''}</div>
       ${ranChips(x.ran)}
@@ -99,7 +99,7 @@ export function sessionTile(x) {
   const onRun = sessionRun(x);
   const asks = st !== 'busy' ? sessionAsks(x, 220) : '';
   return html`<section class="tile ${st === 'busy' ? 'busy' : ''}">
-    <div class="tile-head"><div class="who"><div class="name">${link(href.session(x.id), sesName(x))}</div><div class="what">${termName(x)} · ${
+    <div class="tile-head"><div class="who"><div class="name">${link(href.session(x.id), sesLabel(x))}</div><div class="what">${termName(x)} · ${
       projName(x.project)}</div><div class="what">${x.subject ? html`${kindChip(row?.kind ?? 'ticket')} ${link(href.ticket(x.project, x.subject),
         subjectTitle(row ?? x))}` : html`<span class="muted">no subject yet</span>`}</div>${onRun ? html`<div class="what">${link(href.run(onRun.run.id),
           `▸ ${onRun.text}`)}${onRun.link === 'probable' ? html` <span class="muted">(probable)</span>` : ''}</div>` : ''}</div>${ring(x.peak_context,

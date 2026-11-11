@@ -32,11 +32,27 @@ export const projOfSlug = (seg) => S.snap?.projects?.find((p) => p.slug === seg)
 /** A run id with its project segment as the address names it, either way. */
 export const runAddr = (id, to = projSlug) => { const [p, ...rest] = String(id).split('/'); return rest.length ? [to(p), ...rest].join('/') : String(id); };
 
-/** "fe · shop-client": a run's repository key with the name of its remote. */
+/** "fe · abc-client": a run's repository key with the name of its remote. */
 export const repoName = (project, key) => { const r = S.snap?.projects?.find((p) => p.id === project)?.repos?.find((x) => x.key === key); return r && r.name !== key ? `${key} · ${r.name}` : key; };
 
 // A session is named by what it works on (the harness's own /resume title), then by its terminal name.
 export const sesName = (s) => s?.title || s?.name || (s?.id ? `session ${s.id.slice(0, 8)}` : '—');
+// The code a session works on, read first (tools/hooks/session-title.mjs names a session "ABC-1: …"): the one its
+// name starts with, else its ticket, plan or PR subject; never a branch or ad hoc bucket.
+const CODED = /^([A-Z][A-Z0-9]{1,9}-\d{1,6}|plan-\d{3}|pr-[a-z0-9-]+-\d+)(?::\s*(.*))?$/;
+const CODE_FROM = new Set(['ticket', 'plan', 'pr']);
+/** @returns {{code: string|null, text: string}} */
+export function sesParts(s) {
+  const name = sesName(s);
+  const m = CODED.exec(name);
+  if (m) return { code: m[1], text: (m[2] ?? '').trim() };
+  return { code: CODE_FROM.has(s?.subject_from) && s?.subject ? s.subject : null, text: name };
+}
+/** A session's name as markup: its code as a tag, then its words. */
+export function sesLabel(s) {
+  const { code, text } = sesParts(s);
+  return code ? html`<span class="tag ses-code">${code}</span>${text ? ` ${text}` : ''}` : text;
+}
 export const termName = (s) => (s?.name ? `${s.entrypoint === 'claude-vscode' ? 'VS Code' : 'terminal'} ${s.name}` : s?.id ? `session ${s.id.slice(0, 8)}` : '');
 
 /** The run a session works on, as words: "Bug fix r1 · Diagnose" (confirmed links first). */
