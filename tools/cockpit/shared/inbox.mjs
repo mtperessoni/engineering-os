@@ -43,11 +43,15 @@ export function inboxOf(snap, opts = {}) {
   // Under "Recent only" a ticket that has not moved for longer leaves, by the boards' own rule (movedOf: a PR's change
   // counts, an open tab does not; review 2).
   const recent = (x) => { const t = ms(movedOf(x)); return opts.recentHours == null || !Number.isFinite(t) || (opts.now ?? Date.now()) - t <= opts.recentHours * 3600000; };
-  const moves = (snap?.subjects ?? []).filter((x) => !x.alias_of && x.delivery?.holder === 'you' && x.delivery.at !== 'done' && SECTION_OF[x.work_state] === 'active'
-    && !carriedTask.has(`${x.project}/${x.subject}`) && recent(x))
-    .map((x) => ({ kind: 'move', id: `move:${x.project}/${x.subject}`, key: `move:${x.project}/${x.subject}:${x.delivery.next ?? ''}`, light: 'move', next: x.delivery.next ?? null,
+  const wanted = (snap?.subjects ?? []).filter((x) => !x.alias_of && x.delivery?.holder === 'you' && x.delivery.at !== 'done' && SECTION_OF[x.work_state] === 'active' && recent(x));
+  const moveKey = (x) => `move:${x.project}/${x.subject}:${x.delivery.next ?? ''}`;
+  const isCarried = (x) => carriedTask.has(`${x.project}/${x.subject}`);
+  const moves = wanted.filter((x) => !isCarried(x))
+    .map((x) => ({ kind: 'move', id: `move:${x.project}/${x.subject}`, key: moveKey(x), light: 'move', next: x.delivery.next ?? null,
       since: ms(x.delivery.since) || null, last: 0, row: x }))
     .filter((m) => !resolvedGate(m.row, m.since));
+  // The moves a session or gate carries now: already in sight, so one released later is not news (review 3, newMoves).
+  const heldMoves = wanted.filter(isCarried).map(moveKey);
   const answer = [...gates, ...moves, ...rows.filter((r) => ANSWER.has(r.light))].sort(byWait);
   const review = rows.filter((r) => REVIEW.has(r.light)).sort(byWait);
   const working = rows.filter((r) => r.light === 'busy' || r.light === 'process').sort(byStart); // process: on a background job (plan 029)
@@ -55,14 +59,15 @@ export function inboxOf(snap, opts = {}) {
   // folded apart and not counted, so a seen mark can be undone from the inbox.
   const seen = rows.filter((r) => r.light === 'seen').sort(byWait);
   const asleep = rows.filter((r) => r.light === 'dormant').sort(byWait);
-  return { answer, review, working, seen, asleep, counts: { answer: answer.length, review: review.length, working: working.length }, orch };
+  return { answer, review, working, seen, asleep, heldMoves, counts: { answer: answer.length, review: review.length, working: working.length }, orch };
 }
 
 /** Plan 044 slice 3: the ticket moves of `next` that `prev` did not have, by their key (a new next move on the same ticket
- *  is new), for a browser notification like a session's. The first snapshot (`prev` null) announces nothing. */
+ *  is new), for a browser notification like a session's. A move a session carried in `prev` was in sight already, so
+ *  its release is no news (review 3). The first snapshot (`prev` null) announces nothing. */
 export function newMoves(prev, next) {
   if (!prev) return [];
-  const before = new Set(prev.answer.filter((i) => i.kind === 'move').map((i) => i.key));
+  const before = new Set([...prev.answer.filter((i) => i.kind === 'move').map((i) => i.key), ...(prev.heldMoves ?? [])]);
   return next.answer.filter((i) => i.kind === 'move' && !before.has(i.key));
 }
 

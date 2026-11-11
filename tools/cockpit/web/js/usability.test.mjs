@@ -53,7 +53,7 @@ test('the page has a skip link to its content, first in the body', T, () => {
 
 test('Focus keeps a decision\'s own number from its sheet, never a second one', T, () => {
   // A structured ask carries its number in n (sources/runs.mjs askOf); a title that repeats it shows it once (D11).
-  const li = String(decisionItem({ n: 3, title: '3 Post the ticket comment', choices: [{ letter: 'A', text: 'allow and post' }, { letter: 'C', text: 'no comment' }], recommended: 'A' }));
+  const li = String(decisionItem({ n: 3, title: '3. Post the ticket comment', choices: [{ letter: 'A', text: 'allow and post' }, { letter: 'C', text: 'no comment' }], recommended: 'A' }));
   assert.match(li, /^<li value="3">Post the ticket comment/);
   assert.match(String(decisionItem({ title: 'Pick a name' })), /^<li>Pick a name/, 'a title with no number keeps the list\'s');
   assert.match(String(decisionItem('2. Ship it')), /^<li value="2">Ship it/);
@@ -227,6 +227,7 @@ test('D11: a Focus decision keeps its number only when written as one', T, () =>
 test('D11: a structured decision shows its own n, once', T, () => {
   assert.match(String(decisionItem({ n: 5, title: 'Merge the PR' })), /^<li value="5">Merge the PR/);
   assert.match(String(decisionItem({ n: 5, title: '5. Merge the PR' })), /^<li value="5">Merge the PR/, 'never "5 5."');
+  assert.match(String(decisionItem({ n: 3, title: '3 files to review' })), /^<li value="3">3 files to review/, 'a bare count is the title, even with n (review 3)');
 });
 
 test('review 3: Start work has one name: Live and Send an agent call it so', T, async () => {

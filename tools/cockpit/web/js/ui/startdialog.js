@@ -131,7 +131,7 @@ export function startDialog() {
   const facts = [st.source ? SOURCE_WORDS[st.source] ?? st.source : '', st.status ?? ''].filter(Boolean).join(' · ');
   return html`<form method="dialog" class="sdlg-form">
     <header class="sdlg-head">
-      <div><span class="count mono">${st.id}</span>${facts ? html` <span class="muted fs-12">${facts}</span>` : ''}</div>
+      <div><span class="sdlg-kind">Start work</span> <span class="count mono">${st.id}</span>${facts ? html` <span class="muted fs-12">${facts}</span>` : ''}</div>
       <h2 id="sdlg-title">${st.title}</h2>
       ${st.url ? html`<a href="${st.url}" target="_blank" rel="noopener noreferrer">Open in ${SOURCE_WORDS[st.source ?? ''] ?? 'its source'}</a>` : ''}
     </header>

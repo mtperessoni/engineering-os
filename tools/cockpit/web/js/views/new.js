@@ -8,7 +8,7 @@ import { html } from '../html.js';
 import { launchState, launchText, runFolder, windowName } from '../ui/launch.js';
 import { card } from '../ui/parts.js';
 
-const head = html`<div class="page-head"><div><h1 tabindex="-1">Start work</h1><div class="sub">Say what to do and a session picks the playbook, or pick one yourself. Run it here and follow it in Live, or open it in a VS Code chat tab; a session run here can be taken over in VS Code at any time between turns.</div></div></div>`;
+const head = html`<div class="page-head"><div><h1 tabindex="-1">Start work</h1><div class="sub">Say what to do and a session picks the playbook, or pick one yourself. Run it here and follow it in Live, or open it in a VS Code chat tab; a session run here can be taken over in VS Code at any time between turns. To start one task of the board in its own folder, use ▶ Start on its card.</div></div></div>`;
 const base = (p) => String(p).split(/[\\/]/).filter(Boolean).at(-1) ?? p;
 
 /** The short box (plan 029): the owner's text goes to a session with the router skill, in the window picked above. */

@@ -90,6 +90,7 @@ body.dragging .fcol[data-drop] { outline: 2px dashed var(--accent); outline-offs
 .sdlg-form { display: grid; gap: var(--sp-3); padding: var(--sp-3); }
 .sdlg-head h2 { margin: var(--sp-1) 0; font-size: var(--fs-md); font-weight: var(--fw-bold); line-height: 1.35; overflow-wrap: anywhere; }
 .sdlg-head a { font-size: var(--fs-sm); }
+.sdlg-kind { font-size: var(--fs-xs); font-weight: var(--fw-medium); text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); } /* plan 044 D10: Start work, for one task */
 .sdlg fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-1); }
 .sdlg legend, .sdlg-label { margin-bottom: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .sdlg-note { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
