@@ -12,6 +12,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { loadProjects } from '../which-lite.mjs';
 import { locateVault } from '../lib/locate.mjs';
+import { SECRETS_FILE, withSecrets } from '../lib/secrets.mjs';
 import { parse as parseSubset } from '../lib/yaml-subset.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { redactText, toYaml } from '../run-log/log.mjs';
@@ -20,7 +21,6 @@ const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
 export const TRACKER_FILE = '_tracker.yaml';
 // Outside every repository and the Vault. Read at each run, so a changed token needs no restart.
-const SECRETS_FILE = path.join(os.homedir(), '.config', 'engineering-os', 'secrets.env');
 const TITLE_MAX = 160;
 const WORD_MAX = 60;
 const REASON_MAX = 200;
@@ -41,19 +41,7 @@ const cut = (v, max) => {
 };
 const isoOf = (t) => { const m = Date.parse(t ?? ''); return Number.isFinite(m) ? new Date(m).toISOString() : null; };
 
-/** `env` with the KEY=value lines of the secrets file under it: a variable that is set wins, and no file changes nothing. */
-export function withSecrets(env, file = SECRETS_FILE) {
-  let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return { ...env }; throw e; }
-  const out = {};
-  for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    const value = m?.[2].replace(/^(["'])(.*)\1$/, '$2');
-    if (value) out[m[1]] = value;
-  }
-  for (const [k, v] of Object.entries(env)) if (v || !(k in out)) out[k] = v;
-  return out;
-}
+export { withSecrets }; // its tests and callers import it from here
 
 function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -13,6 +13,7 @@
 | know what my current kit is and costs | Vault os-plan/research/current-kit-inventory.md (not in Core) |
 | find the evidence behind a decision | [research/INDEX.md](research/INDEX.md) |
 | decide where something goes | [architecture/taxonomy.md](architecture/taxonomy.md) |
+| set up a project on a machine: its repositories, account context and credentials | [guides/configure-projects.md](guides/configure-projects.md) |
 | make a rule or skill behave differently in one project | [architecture/project-isolation.md §5](architecture/project-isolation.md#5-when-projects-differ--the-variance-model) |
 | know how the Vault is backed up and what may leave the machine | [architecture/stores-and-layout.md](architecture/stores-and-layout.md#vault-remote-and-the-project-boundary) |
 | know how an agent finds knowledge cheaply | [architecture/context-loading.md §3](architecture/context-loading.md#3-selection-protocol-part-of-the-l0-bootstrap) |

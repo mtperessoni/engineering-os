@@ -174,9 +174,10 @@ export function list({ ps = psSync } = {}) {
   });
 }
 
-function bitbucketGet() {
-  const c = credentials();
-  if (!c) throw new Error('no Bitbucket credentials (BITBUCKET_USER/BITBUCKET_TOKEN or ~/.netrc)');
+/** names: the project's credential variables (plan 045 D3), as the job's check.user_env and check.token_env name them. */
+function bitbucketGet(names = null) {
+  const c = credentials({ names });
+  if (!c) throw new Error(`no Bitbucket credentials: ${names ? `set ${names.user} and ${names.token}` : 'BITBUCKET_USER/BITBUCKET_TOKEN or ~/.netrc'}`);
   const auth = `Basic ${Buffer.from(`${c.user}:${c.password}`).toString('base64')}`;
   return async (url) => {
     const r = await fetch(url, { headers: { Authorization: auth, Accept: 'application/json' } });
@@ -187,7 +188,7 @@ function bitbucketGet() {
 
 /** The owner's Bitbucket account uuid, the job's `me`: from /2.0/user, else (a token without the account scope) from
  *  the open or merged PRs of `repo` that `nickname` authored. */
-export async function whoami({ repo, nickname, http = bitbucketGet() }) {
+export async function whoami({ repo, nickname, names = null, http = bitbucketGet(names) }) {
   let why = '';
   try {
     const u = await http('https://api.bitbucket.org/2.0/user');
@@ -200,6 +201,13 @@ export async function whoami({ repo, nickname, http = bitbucketGet() }) {
     if (hit) return { uuid: hit.author.uuid, via: `the author of PR #${hit.id}: ${hit.author.display_name ?? '?'} (${nickname}); confirm it is you` };
   }
   throw new Error(`no PR of ${repo} authored by ${nickname}`);
+}
+
+/** The credential variables whoami reads: both named, or neither (then the generic ones). One alone would fall back
+ *  to another company's login, so it is refused. */
+export function namesFrom(user, token) {
+  if (Boolean(user) !== Boolean(token)) throw new Error('whoami: name both --user-env and --token-env, or neither');
+  return user ? { user, token } : null;
 }
 
 const ACTIONS = { pause: ['/change', '/disable'], resume: ['/change', '/enable'], remove: ['/delete', '/f'], 'run-now': ['/run'] };
@@ -228,12 +236,13 @@ function main(argv) {
     return r.status ?? 1;
   }
   if (cmd === 'whoami') {
-    if (!opt('bitbucket')) throw new Error('whoami needs --bitbucket <workspace>/<repo> [--nickname <name>]');
-    return whoami({ repo: opt('bitbucket'), nickname: opt('nickname') }).then(({ uuid, via }) => { console.log(`${uuid}\t${via}`); return 0; });
+    if (!opt('bitbucket')) throw new Error('whoami needs --bitbucket <workspace>/<repo> [--nickname <name>] [--user-env <VAR> --token-env <VAR>]');
+    const names = namesFrom(opt('user-env'), opt('token-env'));
+    return whoami({ repo: opt('bitbucket'), nickname: opt('nickname'), names }).then(({ uuid, via }) => { console.log(`${uuid}\t${via}`); return 0; });
   }
   if (cmd === 'list') { for (const t of list()) console.log(`${t.task}\t${t.status}\tnext ${t.next}\t${t.cwd ?? ''}`); return 0; }
   if (ACTIONS[cmd]) { need(repo, name); console.log(`${cmd}: ${act({ action: cmd, repo, name }).task}`); return 0; }
-  console.error('usage: cron.mjs install|sync|check|list|pause|resume|remove|run-now [--repo <path>] [--job <name>] | whoami --bitbucket <workspace>/<repo> [--nickname <name>]');
+  console.error('usage: cron.mjs install|sync|check|list|pause|resume|remove|run-now [--repo <path>] [--job <name>] | whoami --bitbucket <workspace>/<repo> [--nickname <name>] [--user-env <VAR> --token-env <VAR>]');
   return 2;
 }
 

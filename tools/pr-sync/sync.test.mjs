@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
-import { hostOf, ciOf, prRecord, subjectFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, roleOf, REMOTE_FILE } from './sync.mjs';
+import { hostOf, ciOf, prRecord, subjectFor, placeFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, roleOf, REMOTE_FILE } from './sync.mjs';
 
 const T = { timeout: 10000 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-sync-'));
@@ -80,6 +80,15 @@ test('prRecord: state, review and CI in plain words; the title redacted and cut'
   const secret = prRecord(raw({ title: `rotate token=${'Ab1'.repeat(12)} ${'x'.repeat(200)}` }), 'a/b').title;
   assert.ok(!secret.includes('Ab1Ab1'), 'secret redacted');
   assert.ok(secret.length <= 80, 'title cut');
+});
+
+test("placeFor: a teammate's PR on a ticket folder goes to its own review folder, else nowhere; yours stays on the ticket", T, () => {
+  const ctx = { prefixes: ['shop'], subjects: ['SHOP-12', 'pr-shop-app-5'] };
+  const pr = (number) => prRecord(raw({ number, headRefName: 'fix/SHOP-12-x', title: 'x' }), 'acme/shop-app');
+  assert.equal(placeFor(pr(5), ctx, { mine: false }), 'pr-shop-app-5', 'reviewed under its own folder');
+  assert.equal(placeFor(pr(6), ctx, { mine: false }), null, "a teammate's PR on the same ticket is not your move");
+  assert.equal(placeFor(pr(5), ctx, { mine: true }), 'SHOP-12');
+  assert.equal(placeFor(pr(5), ctx, { mine: null }), 'SHOP-12', 'your account unknown: every author kept, as before');
 });
 
 test('subjectFor: a ticket key in the branch or title, else pr-<repo>-<n>, else WIP-<branch>; only existing folders', T, async () => {
