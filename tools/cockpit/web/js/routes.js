@@ -16,6 +16,7 @@ import { viewProject } from './views/project.js';
 import { viewSession } from './views/session.js';
 import { viewFocus } from './views/focus.js';
 import { viewLive } from './views/live.js';
+import { viewAgents } from './views/agents.js';
 import { viewTicket } from './views/ticket.js';
 import { viewTokens } from './views/tokens.js';
 import { viewWork } from './views/work.js';
@@ -39,6 +40,7 @@ export const ROUTES = table({
   alerts: () => viewAlerts(),
   new: () => viewNew(), // #/new: a new session in VS Code (plan 025)
   live: ([id]) => viewLive(id ?? ''), // #/live[/<session>]: follow a session as a chat while it works (plan 038)
+  agents: () => viewAgents(), // #/agents: every agent on one screen (plan 049)
   pipeline: ([tab = '']) => viewPipeline(tab), // #/pipeline[/lines|/health]: every ticket on the delivery pipeline (plan 037)
   'playbook-runs': ([playbook]) => viewPipelines(playbook), // #/playbook-runs[/<playbook>]: every playbook run, did it succeed (Playbooks' Runs tab)
   runs: ([playbook]) => viewRuns(playbook), // #/runs, #/runs/<playbook>: what each playbook costs and where

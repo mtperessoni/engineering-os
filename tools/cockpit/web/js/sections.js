@@ -13,8 +13,9 @@ export const SECTIONS = [
   // A project's page is Work filtered to it: its tabs stay on top, with the project lit (D2: projects as a filter).
   { label: 'Work', ico: '▦', home: '#/work', details: ['t', 'tl', 'pr', 'ch', 'c', 'r'], strip: ['p'], tabs: [
     { to: '#/work', label: 'Board', heads: ['work'] }, { to: '#/pipeline', label: 'Pipeline', heads: ['pipeline'] }] },
-  { label: 'Sessions', ico: '◍', home: '#/live', details: ['s'], tabs: [
-    { to: '#/live', label: 'Live', heads: ['live'] }, { to: '#/new', label: 'Start work', heads: ['new'] }] },
+  // Plan 049: Sessions opens on Agents, the whole fleet; Live follows one of them.
+  { label: 'Sessions', ico: '◍', home: '#/agents', details: ['s'], tabs: [
+    { to: '#/agents', label: 'Agents', heads: ['agents'] }, { to: '#/live', label: 'Live', heads: ['live'] }, { to: '#/new', label: 'Start work', heads: ['new'] }] },
   { label: 'Insights', ico: '◔', home: '#/insights', details: [], tabs: [
     { to: '#/insights', label: 'Analytics', heads: ['insights'] }, { to: '#/playbook-runs', label: 'Playbooks', heads: ['playbook-runs', 'runs'] },
     { to: '#/crons', label: 'Crons', heads: ['crons'] }] },

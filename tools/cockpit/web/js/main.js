@@ -14,11 +14,13 @@ import { selections, tfClear, tfMore, tfOpen, tfPick, tfSaved } from './ui/taskf
 import { ownerClear, ownerMark, ownerMine, ownerPick, ownerRole } from './ui/ownership.js';
 import { linkMark } from './ui/linking.js';
 import { href } from './ui/parts.js';
-import { driveAction, driveDraft, driveListeners, loadDrive } from './ui/drive.js';
+import { driveAction, driveDraft, driveJob, driveJobs, driveListeners, loadDrive } from './ui/drive.js';
+import { agentRows, agentsBulk, bulkReach, bulkTargets, pickAgent, setAgentFilter, setAgentsNote } from './ui/agents.js';
+import { plural } from '../../shared/format.mjs';
 import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from './ui/live.js';
 import { alertPick, launchInput, launchPick, launchRun, launchStart, launchText, startGo, startRun } from './ui/launch.js';
 import { dialogClose, dialogInput, dialogPick, dialogRun, dialogState, dialogStatus, dialogText, dialogVscode, openStart, startDialog } from './ui/startdialog.js';
-import { openAction, replyAction, replyDraft } from './ui/reply.js';
+import { openAction, postJson, replyAction, replyDraft } from './ui/reply.js';
 import { moveSays } from './ui/orchestrate.js';
 import { redirectOf, route } from './routes.js';
 import { rail } from './views/rail.js';
@@ -189,6 +191,20 @@ const ACTIONS = {
   driveTakeover: (t) => { driveAction(t); },
   driveHandback: (t) => { driveAction(t); liveJump(); },
   driveTakeback: (t) => { driveAction(t); liveJump(); }, // plan 041 slice 5: the cockpit takes a session open in VS Code
+  // Plan 049: the Agents tab: a filter, a pick, and one action on every picked agent driven here, after a confirm.
+  agentFilter: (t) => { setAgentFilter(t.dataset.agentFilter); return true; },
+  agentPick: (t) => { pickAgent(t.dataset.agentPick); return true; },
+  agentsBulk: (t) => {
+    const kind = t.dataset.agentsBulk;
+    const rows = bulkTargets(agentRows({ jobs: driveJobs(), sessions: S.snap.sessions ?? [], alerts: S.snap.alerts ?? [] }));
+    const reach = bulkReach(kind, rows); // the count the dialog states is the count the action reaches (review 1)
+    if (!reach.length || !window.confirm(`${kind === 'stop' ? 'Stop' : 'Interrupt'} ${plural(reach.length, 'agent')} driven here?`)) return false;
+    setAgentsNote(kind === 'stop' ? 'Stopping…' : 'Interrupting…');
+    agentsBulk(kind, rows, { post: postJson })
+      .then((r) => { setAgentsNote(`${r.done} done${r.failed.length ? `; not done, still picked: ${r.failed.map((x) => x.error).join('; ')}` : ''}`); })
+      .then(loadDrive).then(render);
+    return true;
+  },
   // The Live tab: a tool group opened or closed, and the pill back to the bottom; the stream redraws itself.
   lvGroup: (t) => { liveToggle(t); },
   lvJump: () => { liveJump(); },
@@ -328,6 +344,15 @@ document.addEventListener('wa-after-hide', (e) => {
 document.addEventListener('change', (e) => { if (e.target.dataset?.linkSubject && e.target.value) { linkMark(e.target.dataset.linkProject, e.target.dataset.linkSubject, e.target.value).then(load, render); return; } if (e.target.id === 'f-project') { S.project = e.target.value; S.repo = 'all'; render(); } if (e.target.id === 'f-repo') { S.repo = e.target.value; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.driveDraft) driveDraft(e.target); if (e.target.dataset?.dlgPrompt) { dialogInput(e.target.value); $('#sdlg-preview').textContent = dialogText(); } if (e.target.dataset?.launchField) { launchInput(e.target); const preview = $('#launch-preview'); if (preview) preview.textContent = launchText() || ' '; } });
 driveListeners.add(liveDriveChanged);
+// Plan 049: the Agents tab redraws when a driven agent changes state (a stop, an interrupt, a turn that ended), not on
+// every poll, so a pick or the keyboard keeps its place.
+const agentStates = new Map();
+driveListeners.add((id) => {
+  const st = driveJob(id)?.state;
+  if (agentStates.get(id) === st) return;
+  agentStates.set(id, st);
+  if ((location.hash || '').startsWith('#/agents')) S.redraw();
+});
 document.addEventListener('scroll', (e) => { if (e.target?.dataset?.lvStream) liveScrolled(e.target); }, true);
 // Ctrl+Enter in a drive panel's box sends it (Enter stays a new line).
 document.addEventListener('keydown', (e) => {
