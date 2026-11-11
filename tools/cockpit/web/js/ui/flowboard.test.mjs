@@ -30,7 +30,7 @@ const files = {
   'repo-p2/changes/013-proposed/plan.md': `# 013 Nobody started ${EVIL}\n\nStatus: proposed\n`,
   'repo-p2/changes/014-done/plan.md': '# 014 Finished\n\nStatus: done on 2026-11-01\n',
   'repo-p2/changes/015-silent/plan.md': '# 015 No status line\n',
-  'projects/p3/project.yaml': 'id: p3\nname: "shop-web + shop-api"\nrepos:\n  fe: { remote: "https://example.invalid/acme/shop-web.git" }\n  bff: { remote: "https://example.invalid/acme/shop-api.git" }\nbindings:\n  tracker: { kind: jira, key: SHOP }\n',
+  'projects/p3/project.yaml': 'id: p3\nname: "shop-web + shop-api"\nrepos:\n  fe: { remote: "https://example.invalid/acme/shop-web.git" }\n  bff: { remote: "https://example.invalid/acme/shop-api.git" }\nbindings:\n  tracker: { kind: jira, key: SHOP, key_prefix: SHOP }\n',
   'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\nfacets:\n  - {key: fixVersions, label: "Fix versions"}\nfilters:\n  - {name: "Only SHOP-2", ids: [SHOP-2]}\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1", facets: {fixVersions: ["3.32.0"]}}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-3, title: "Waits for its review", status: "Waiting PR Review", category: doing, url: "https://acme.atlassian.net/browse/SHOP-3", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-4, title: "Reviewed and closed", status: "Code Review Done", category: done, url: "https://acme.atlassian.net/browse/SHOP-4", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-20, title: "The story", status: "In Progress", category: doing, type: Story, url: "https://acme.atlassian.net/browse/SHOP-20", subtask: false, subtasks: [SHOP-21, SHOP-22]}\n  - {id: SHOP-21, title: "Its front end part", status: "Dev In-Progress", category: doing, type: "FE Task", url: "https://acme.atlassian.net/browse/SHOP-21", subtask: true, parent: SHOP-20, parent_title: "The story"}\n  - {id: SHOP-40, title: "A story of others' subtasks", status: "To Do", category: todo, type: Story, subtask: false, subtasks: [SHOP-41, SHOP-42]}\n  - {id: SHOP-31, title: "My part of theirs", status: "To Do", category: todo, type: "FE Task", url: "https://acme.atlassian.net/browse/SHOP-31", subtask: true, parent: SHOP-30, parent_title: "Their story", parent_status: "In Progress", parent_category: doing}\ncited:\n  - {id: SHOP-9, title: "Closed there", status: "Done", category: done, assignee: me, read: "${iso(10)}"}\n`,
   'projects/p3/tickets/SHOP-2/remote.yaml': remote(70),
   'projects/p3/tickets/SHOP-2/logs/notes.yaml': `- {ts: "${iso(40)}", result: partial, title: "Started"}\n`,
@@ -43,6 +43,8 @@ const files = {
   'projects/p3/tickets/SHOP-11/remote.yaml': remote(72, { branch: 'feat/SHOP-11-help' }), // an open PR: active work
   // Plan 047 D2: a ticket Jira no longer lists (its sync cited it), done there, with work of ours: Done, by Jira's word.
   'projects/p3/tickets/SHOP-9/logs/notes.yaml': `- {ts: "${iso(35)}", result: partial, title: "Half way", left: "more"}\n`,
+  // Plan 048 D8: a teammate's PR that waits for the owner's review.
+  'projects/p3/tickets/_reviews.yaml': toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/shop-web', number: 80, title: `Their change ${EVIL}`, url: 'https://github.com/acme/shop-web/pull/80', state: 'open', ci: 'green', review: 'review_required', branch: 'feat/SHOP-30-theirs', created: iso(300), updated: iso(200), merged: null, closed: null, author: 'Ana Souza', mine: false }] }),
   // Plan 048: a session that ran on a subtask, filed under it.
   'projects/p3/tickets/SHOP-21/logs/notes.yaml': `- {ts: "${iso(36)}", result: partial, title: "Front end half", left: "more"}\n`,
   'projects/p3/tickets/SHOP-21/logs/2026-11-07-21000001.yaml': toYaml({ v: 2, session: '21000001-sub', project: 'p3', subject: 'SHOP-21', subject_from: 'ticket', started: iso(600), ended: iso(450), tokens: 1, tokens_agents: 0, branches: ['feat/SHOP-21'], refs: { keys: [{ key: 'SHOP-21', weight: 9, confirmed: true }], prs: [], plans: [] } }, { header: ['fixture'] }),
@@ -69,8 +71,8 @@ const column = (page, name) => {
   assert.ok(hit, `no column ${name}`);
   return hit;
 };
-// Plan 047 D2: the Tickets view's columns are the source's own categories; plan 048 D7 adds Code review.
-const FLOW = ['To do', 'In progress', 'Code review', 'Done'];
+// Plan 047 D2: the Tickets view's columns are the source's own categories; plan 048 D7 adds Code review and Waiting review.
+const FLOW = ['To do', 'In progress', 'Code review', 'Waiting review', 'Done'];
 
 test('the columns read in the order of the work, numbered, on Work and on a project\'s page', T, async () => {
   for (const hash of ['#/work', '#/p/p2', '#/p/p3']) {
@@ -322,4 +324,20 @@ test('plan 048 D6: the story\'s page lists its subtasks, each with its status an
   const theirs = await at('#/t/p3/SHOP-30');
   assert.match(theirs, /class="tk-subs"/);
   assert.match(theirs, /SHOP-31/);
+});
+
+test('plan 048 D7, D8: Waiting review holds the PRs that ask your review, each opening its PR and starting its review', T, async () => {
+  const page = await at('#/p/p3');
+  const waiting = column(page, 'Waiting review');
+  assert.match(waiting, /Their change/);
+  assert.ok(!waiting.includes('<img src=x'), 'a PR title never becomes markup');
+  assert.match(waiting, /Ana Souza/);
+  assert.match(waiting, /shop-web/);
+  assert.match(waiting, /class="wkey">SHOP-30</, 'the ticket its branch names');
+  assert.match(waiting, /href="https:\/\/github\.com\/acme\/shop-web\/pull\/80"/);
+  assert.match(waiting, /data-task-start="p3\|pr-shop-web-80"/);
+  assert.match(waiting, /class="count">1</);
+  assert.doesNotMatch(column(await at('#/p/p3', { q: 'zzz' }), 'Waiting review'), /Their change/, 'the filter by name narrows it');
+  assert.match(column(await at('#/p/p2'), 'Waiting review'), /not read yet/i, 'no list read: never an empty column that reads as nothing');
+  assert.match(column(await at('#/work'), 'Waiting review'), /Their change/, 'Work spans the projects');
 });

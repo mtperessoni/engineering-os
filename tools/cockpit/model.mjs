@@ -21,7 +21,7 @@ import { cached, createCache, filesIn, fresh, isoOf, num, str } from './sources/
 import { pidAlive, readRegistry } from './sources/registry.mjs';
 import { readRun, runDirs } from './sources/runs.mjs';
 import { findTranscript, liveDigest, transcriptFacts } from './sources/transcripts.mjs';
-import { defaultProjectOf, digestFiles, projectMeta, readLinkMark, readOwnerMark, readRemote, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
+import { defaultProjectOf, digestFiles, projectMeta, readLinkMark, readOwnerMark, readRemote, readReviews, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
 import { reviewedIn } from './shared/ownership.mjs';
 import { emptyTab, lightOf } from './shared/orchestrate.mjs';
 import { taskProblems, taskStage, workState } from './shared/stages.mjs';
@@ -171,6 +171,14 @@ export function buildSnapshot(opts) {
   const subjects = new Map();
   const plans = fresh(cache, 'plans', () => planTitles(core));
   const sources = fresh(cache, 'sources', () => projects.map((p) => taskSource(vault, p, cache)));
+  // Plan 048 D8: the PRs that wait for the owner's review, each with the subject a review of it is filed under
+  // (pr-<repo>-<n>, as tools/pr-sync names a review folder) and the ticket its branch, else title, names.
+  const reviews = projects.flatMap((p) => {
+    const r = readReviews(vault, p.dir, cache);
+    if (!r) return [];
+    const prs = r.prs.map((pr) => ({ ...pr, subject: `pr-${String(pr.repo ?? '').split('/').at(-1).toLowerCase()}-${pr.number}`, ticket: prTicketKey(pr, p.prefixes ?? []) ?? null }));
+    return [{ project: p.id, synced: r.synced, prs }];
+  });
   // A plan's number means something only inside its project: a registered project's title comes from its own plans,
   // and only work no project claims can be one of Core's (plan 032).
   const planTitle = (project, subject) => {
@@ -470,6 +478,7 @@ export function buildSnapshot(opts) {
     limits: { ...LIMITS, horizonDays: PROGRESS.horizonDays, doneDays: BOARD.doneDays },
     projects: projectRows,
     sources,
+    reviews,
     subjects: [...subjects.values()].sort((a, b) => ms(b.last) - ms(a.last)),
     sessions,
     // `dir` stays for the server's file reader; the page never receives it (serve.mjs lite and /api/run drop it).

@@ -22,6 +22,12 @@ import { toYaml, redactText, slug } from '../run-log/log.mjs';
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
 export const REMOTE_FILE = 'remote.yaml';
+/** Plan 048 D8: the open PRs of others that wait for your review, per project, beside its subject folders. */
+export const REVIEWS_FILE = '_reviews.yaml';
+const REVIEWS_HEADER = [
+  'Open pull requests by others that ask for your review and that you have not answered; written by Core tools/pr-sync/sync.mjs (plan 048). Generated: do not edit.',
+  'Each PR as in remote.yaml, without its history. An empty list is a true empty list; no file means not read.',
+];
 const TITLE_MAX = 80;
 const LIMIT = 500;
 const FIELDS = 'number,title,url,state,isDraft,headRefName,createdAt,updatedAt,mergedAt,closedAt,reviewDecision,statusCheckRollup,author';
@@ -173,7 +179,7 @@ function writeAtomic(file, text) {
 const BB_STATES = ['OPEN', 'MERGED', 'DECLINED', 'SUPERSEDED'];
 const BB_FIELDS = ['next', 'values.id', 'values.title', 'values.state', 'values.draft', 'values.source.branch.name', 'values.created_on',
   'values.updated_on', 'values.links.html.href', 'values.participants.role', 'values.participants.state', 'values.participants.approved',
-  'values.author.account_id', 'values.author.display_name'].join(',');
+  'values.author.account_id', 'values.author.display_name', 'values.participants.user.account_id'].join(',');
 const basicAuth = (user, token) => ({ Authorization: `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`, Accept: 'application/json' });
 // Branches everyone pushes to say nothing about who you are.
 const SHARED_BRANCHES = new Set(['main', 'master', 'develop', 'dev', 'trunk', 'staging', 'HEAD']);
@@ -218,6 +224,13 @@ function ownBranches(vault, dir) {
     }
   }
   return out;
+}
+
+/** Whether a Bitbucket PR waits for your review (plan 048 D8): open and not a draft, someone else's, and you one of its
+ *  reviewers who has neither approved nor answered. `me`: your account id (ownAccount); unknown tells nothing. */
+export function bbAwaitsMe(v, me) {
+  if (!me || v?.state !== 'OPEN' || v.draft || v.author?.account_id === me) return false;
+  return (Array.isArray(v.participants) ? v.participants : []).some((p) => p?.role === 'REVIEWER' && p.user?.account_id === me && !p.approved && !p.state);
 }
 
 /** One Bitbucket PR as the facts remote.yaml keeps; its CI is `none` here and filled from its build statuses by the
@@ -331,6 +344,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
   const removed = [];
   const skipped = [];
   const notes = [];
+  const reviewed = []; // plan 048: [{project, prs}] per reviews file written
   let unmatched = 0;
   const budget = { left: HISTORY_READS };
   let ghMe; // your GitHub account, read once per sync; null when gh cannot say (plan 043)
@@ -347,6 +361,8 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
     const readers = new Map(); // repo → how to read one PR's history
     const names = new Map(); // repo → your names on its host, lower case (plan 043)
     const placed = []; // [subject, pr]: a PR read for its own pr-<repo>-<n> folder
+    const reviews = []; // plan 048 D8: others' open PRs that wait for your review
+    let reviewsKnown = true; // false when a repository's review list could not be read or your account is unknown
     let read = 0;
     let failed = false;
     for (const r of p.repos) {
@@ -363,6 +379,11 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         const me = ghAccount();
         names.set(h.repo, new Set([me?.login, me?.name].filter(Boolean).map(lower)));
         for (const pr of prs) pr.mine = true;
+        // Plan 048 D8: GitHub says which open PRs ask your review; one of yours is never among them.
+        try {
+          const asked = JSON.parse(run(['pr', 'list', '-R', h.repo, '--search', 'review-requested:@me', '--state', 'open', '--limit', String(LIMIT), '--json', FIELDS]));
+          for (const x of asked) { const pr = prRecord(x, h.repo, me); if (pr.mine !== true && pr.state === 'open') reviews.push({ ...pr, mine: false }); }
+        } catch (e) { reviewsKnown = false; notes.push({ project: p.id, repo: h.repo, reason: `the PRs that ask your review could not be read: ${String(e.message ?? e).split('\n')[0].slice(0, 120)}` }); }
         const listed = new Set(prs.map((x) => x.number));
         for (const [subject, n] of reviewFolders(ctx.subjects, [h.name, r.key])) {
           // One folder per PR, and one repository per folder: a PR is never held by two tasks.
@@ -394,6 +415,9 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         const me = ownAccount(raws, ownBranches(vault, p.dir));
         if (!me) notes.push({ project: p.id, repo: h.repo, reason: 'bitbucket.org: your account could not be told from your sessions\' branches; every author kept' });
         names.set(h.repo, new Set(me ? raws.filter((x) => x?.author?.account_id === me).map((x) => lower(x.author.display_name)).filter(Boolean) : []));
+        // Plan 048 D8: with no account to review for, nothing can be said to wait for you.
+        if (!me) reviewsKnown = false;
+        for (const x of raws) if (bbAwaitsMe(x, me)) reviews.push(bbRecord(x, h.repo, me));
         prs = [];
         for (const x of raws) {
           const pr = bbRecord(x, h.repo, me);
@@ -420,6 +444,11 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       }
     }
     if (failed) { skipped.push({ project: p.id, reason: 'kept as it was: a repository could not be read' }); continue; }
+    if (read && reviewsKnown) {
+      reviews.sort((a, b) => String(a.created).localeCompare(String(b.created)) || a.number - b.number);
+      if (!dryRun) { fs.mkdirSync(ticketsDir, { recursive: true }); writeAtomic(path.join(ticketsDir, REVIEWS_FILE), toYaml({ synced: now.toISOString(), source: [...sources].join(','), prs: reviews }, { header: REVIEWS_HEADER })); }
+      reviewed.push({ project: p.id, prs: reviews.length });
+    }
     for (const [subject, pr] of placed) {
       if (!bySubject.has(subject)) bySubject.set(subject, []);
       bySubject.get(subject).push(pr);
@@ -447,7 +476,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       removed.push(`${p.id}/${subject}`);
     }
   }
-  return { written, removed, skipped, notes, unmatched };
+  return { written, removed, skipped, notes, unmatched, reviews: reviewed };
 }
 
 // --- every N minutes (the SessionStart hook) -----------------------------------------------------------------------
@@ -491,6 +520,7 @@ async function main(argv) {
     const n = r.written.reduce((s, w) => s + w.prs, 0);
     console.log(`pr-sync: ${n} PR(s) in ${r.written.length} subject(s)${argv.includes('--dry-run') ? ' (dry run, nothing written)' : ''} · ${r.removed.length} stale file(s) removed · ${r.unmatched} unmatched · ${r.skipped.length} skipped`);
     for (const w of r.written) console.log(`  ${w.project}/${w.subject}: ${w.prs}`);
+    for (const x of r.reviews) console.log(`  ${x.project}: ${x.prs} PR(s) wait for your review`);
     for (const x of r.removed) console.log(`  removed ${x}: no PR matches it any more`);
     for (const s of r.skipped) console.log(`  skipped ${s.project}${s.repo ? ` ${s.repo}` : ''}: ${s.reason}`);
     for (const x of r.notes) console.log(`  note ${x.project} ${x.repo}: ${x.reason}`);

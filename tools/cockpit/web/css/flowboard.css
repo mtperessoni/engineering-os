@@ -34,7 +34,8 @@
 .wcard-sub b { font-family: var(--mono); font-weight: var(--fw-bold); }
 .tk-subs-more { padding: var(--sp-2) var(--sp-3); }
 /* Plan 047: the Tickets view's columns are its source's categories (plan 048: and Code review); the work it does not list is one line above. */
-.fboard.tickets { grid-template-columns: repeat(4, minmax(240px, 1fr)); }
+.fboard.tickets { grid-template-columns: repeat(5, minmax(220px, 1fr)); }
+.fcol-n.waiting { background: var(--ink-2); color: var(--bg); }
 .fcol-more { padding: var(--sp-1) 2px; font-size: var(--fs-xs); color: var(--muted); }
 .foutside { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--axis); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--ink-2); }
 .foutside-needs { color: var(--ink); font-weight: var(--fw-medium); }

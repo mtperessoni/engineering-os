@@ -103,11 +103,36 @@ function unread(joined, { project, withProject }) {
 function column(key, n, items, body = '', after = '', opts = {}) {
   const [title, sub] = LANE_WORDS[key];
   const p = pageOf(`lane-${key}`, items, 8);
+  const card = opts.card ?? itemCard;
   return html`<div class="fcol"${key === 'doing' ? html` data-drop="doing"` : ''}><div class="fcol-head"><span class="fcol-n ${key}" aria-hidden="true">${n}</span><div><div class="fcol-t">${title} <span class="count">${items.length}</span></div><div class="fcol-s">${sub}</div></div></div>${
-    body}${p.items.map((i) => itemCard(i, opts))}${p.pager}${after}</div>`;
+    body}${p.items.map((i) => card(i, opts))}${p.pager}${after}</div>`;
 }
 
-const LANES = ['todo', 'doing', 'review', 'done'];
+/** Plan 048 D8: the PRs by others that wait for the owner's review (tools/pr-sync `_reviews.yaml`), oldest first, the
+ *  filter by name applied; `read` is false when no project in scope has had its list read. */
+function reviewItems({ project = null } = {}) {
+  const lists = (S.snap.reviews ?? []).filter((r) => !project || r.project === project);
+  const q = S.q.toLowerCase();
+  const items = lists.flatMap((r) => r.prs.map((pr) => ({ project: r.project, pr })))
+    .filter((i) => !q || `${i.pr.title ?? ''} ${i.pr.author ?? ''} ${i.pr.ticket ?? ''} ${i.pr.repo ?? ''}`.toLowerCase().includes(q))
+    .sort((a, b) => (ms(a.pr.created) || 0) - (ms(b.pr.created) || 0));
+  return { read: lists.length > 0, items };
+}
+
+/** A PR that waits for the owner's review: its ticket, who asked, where, since when; it opens the PR, and its play starts
+ *  pr-review on it (ui/startdialog.js). */
+function reviewCard({ project, pr }, { withProject }) {
+  const url = safeUrl(pr.url);
+  const repo = String(pr.repo ?? '').split('/').at(-1);
+  const title = pr.title ?? `PR #${pr.number}`;
+  return html`<article class="wcard freview">
+    <div class="wcard-head"><button class="fplay" data-task-start="${project}|${pr.subject}" aria-label="Review PR #${pr.number}" title="Start a review: pr-review on this pull request">▶</button>${pr.ticket ? html`<span class="wkey">${pr.ticket}</span>` : ''}<span class="ftag" title="Pull request #${pr.number}">PR #${pr.number}</span>${withProject ? html`<span class="wcard-project">${projName(project)}</span>` : ''}</div>
+    <div class="t">${url ? html`<a href="${url}" target="_blank" rel="noopener noreferrer">${title}</a>` : title}</div>
+    <div class="f"><span>${pr.author ?? 'someone'}</span><span>${repo}</span>${pr.created ? html`<span>opened ${ago(pr.created)}</span>` : ''}${pr.ci && pr.ci !== 'none' ? html`<span>CI ${pr.ci}</span>` : ''}</div>
+  </article>`;
+}
+
+const LANES = ['todo', 'doing', 'review', 'waiting', 'done'];
 const CATEGORIES = new Set(['todo', 'doing', 'done']);
 const tracked = (source) => Boolean(source) && source !== 'plans';
 const FROM_FLOW = { pending: 'todo', doing: 'doing', review: 'review', done: 'done' };
@@ -187,9 +212,12 @@ export function ticketsBoard(rows, { withProject = false, project = null } = {})
   const nostatus = of('todo').filter(silent);
   const fold = nostatus.length ? html`<div class="ffold">${reveal('flow-nostatus', `${plural(nostatus.length, 'plan')} with no status line`)}${shown('flow-nostatus') ? nostatus.map((i) => pendingCard(i, opts)) : ''}</div>` : '';
   const older = rows.filter((r) => !wanted.includes(r) && flowColumn({ stage: r.stage, outcome: r.outcome }).column === 'done').length;
+  const reviews = reviewItems(opts);
+  const notRead = html`<div class="fghost">Not read yet: the PR sync lists the pull requests that ask for your review.</div>`;
   const cols = LANES.map((key, n) => (key === 'todo'
     ? column(key, n + 1, of(key).filter((i) => !silent(i)), unread(joined, opts), fold, opts)
-    : column(key, n + 1, of(key), '', key === 'done' && older ? html`<div class="fcol-more">${older} older under History</div>` : '', opts)));
+    : key === 'waiting' ? column(key, n + 1, reviews.items, reviews.read ? '' : notRead, '', { ...opts, card: reviewCard })
+      : column(key, n + 1, of(key), '', key === 'done' && older ? html`<div class="fcol-more">${older} older under History</div>` : '', opts)));
   const resolved = wanted.filter((r) => scope.has(r) && rowResolved(r));
   // The Responsible counts are those of the cards this view can show (D3).
   return html`${filterPanel(joined, listed.filter((i) => inTickets(i, joined)).map((i) => i.owner), opts)}${sourceLine(joined, opts)}${outsideLine(outside, joined, opts)}<div class="fboard tickets">${cols}</div>${resolvedFold(resolved, { withProject })}`;

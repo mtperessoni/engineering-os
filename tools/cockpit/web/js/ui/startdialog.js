@@ -5,6 +5,8 @@
 // tab there. Nothing is written to the tracker: the card moves when the work does. Its state outlives a redraw; only
 // main.js touches the DOM.
 import { START_PLAYBOOK, folderChoices, launchPrompt, playbookChoices, windowForCwd } from '../../../shared/launch.mjs';
+
+const REVIEW_PLAYBOOK = 'pr-review';
 import { SOURCE_WORDS } from '../../../shared/vocab.mjs';
 import { launchOptions } from '../api.js';
 import { html } from '../html.js';
@@ -54,14 +56,16 @@ export async function openStart({ key, cwd = null }, { read = launchOptions, sna
   const src = snap?.sources?.find((s) => s.project === project);
   const task = src?.tasks?.find((t) => t.id === id);
   const row = snap?.subjects?.find((r) => r.project === project && r.subject === id);
+  // Plan 048 D8: a PR that waits for your review is started by pr-review on its PR.
+  const review = snap?.reviews?.find((x) => x.project === project)?.prs.find((p) => p.subject === id) ?? null;
   const o = await read();
   if (seq !== opened || busy) return;
   const windows = o?.windows ?? [];
   const repos = (snap?.projects?.find((p) => p.id === project)?.repos ?? []).map((r) => r.name);
   const folders = folderChoices(windows, { id, repos, cwd });
   Object.assign(st, {
-    open: true, project, id, title: task?.title ?? row?.title ?? id, url: safeUrl(task?.url), source: src?.source ?? null, status: task?.status ?? null,
-    playbook: START_PLAYBOOK, prompt: '', folder: folders.pick, more: false, others: false, result: null,
+    open: true, project, id, title: task?.title ?? row?.title ?? review?.title ?? id, url: safeUrl(task?.url ?? review?.url), source: src?.source ?? null, status: task?.status ?? null,
+    playbook: review && (o?.playbooks ?? []).some((p) => p.name === REVIEW_PLAYBOOK) ? REVIEW_PLAYBOOK : START_PLAYBOOK, prompt: '', folder: folders.pick, more: Boolean(review), others: false, result: null,
     windows, playbooks: playbookChoices(o?.playbooks ?? []), error: o?.error ?? null, folders,
   });
 }
