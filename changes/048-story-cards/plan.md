@@ -1,6 +1,6 @@
 # Plan 048: a story is one card; reviews and the full width
 
-Status: in progress. Owner's yes, 2026-11-11: "Perfeito, vamos seguir em frente" on this session's decision sheet (subtasks fold into their story), with two points added in the same message: Tickets gets Code review and Waiting review columns, and `main` loses its 1480 px cap; everything committed on main, no PR. Size L: three slices. The owner's review of the proposal is the design review. It builds on plan 047 (Tickets and Sessions).
+Status: done 2026-11-11 (dfe1ea1, 81b719c, 95781dc, 3cce42d; committed on main, not pushed by this session). Owner's yes, 2026-11-11: "Perfeito, vamos seguir em frente" on this session's decision sheet (subtasks fold into their story), with two points added in the same message: Tickets gets Code review and Waiting review columns, and `main` loses its 1480 px cap; everything committed on main, no PR. Size L: three slices. The owner's review of the proposal is the design review. It builds on plan 047 (Tickets and Sessions).
 
 ## Why
 
