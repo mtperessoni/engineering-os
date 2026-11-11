@@ -6,6 +6,7 @@ import { subjectKind } from './model.mjs';
 import { contextLimit } from './limits.mjs';
 import { decidingMembers } from './progress.mjs';
 import { BACKFLOW_WORDS } from './shared/vocab.mjs';
+import { ownerReplied } from '../run-state/ledger.mjs';
 
 // Thresholds: changed by an edit here, never by a settings screen. A reason is a probable explanation, not a verdict.
 export const ANALYTICS = {
@@ -100,7 +101,8 @@ export function waitMinutes(events, end) {
   let total = 0, since = null;
   for (const e of events ?? []) {
     if (e.kind === 'gate' && e.result === 'waiting') { if (since == null) since = ms(e.ts); continue; }
-    if (since != null && (e.kind === 'answer' || e.kind === 'gate') && Number.isFinite(ms(e.ts))) { total += ms(e.ts) - since; since = null; }
+    // The owner's own answer ends the wait; a standing one (hyper mode, plan 042) or a revoke does not.
+    if (since != null && (ownerReplied(e) || e.kind === 'gate') && Number.isFinite(ms(e.ts))) { total += ms(e.ts) - since; since = null; }
   }
   if (since != null && Number.isFinite(since)) total += Math.max(0, ms(end) - since);
   return Math.round(total / 60000);

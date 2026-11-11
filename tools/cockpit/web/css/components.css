@@ -36,6 +36,7 @@
 .pill.ok { color: var(--good-text); background: color-mix(in srgb, var(--good) 14%, transparent); border-color: transparent; }
 .pill.partial { color: var(--ink); background: color-mix(in srgb, var(--serious) 24%, transparent); border-color: transparent; }
 .pill.prwait { color: var(--ink); background: color-mix(in srgb, var(--s5) 20%, transparent); border-color: transparent; }
+.pill.hyper { color: var(--accent); background: transparent; border-color: var(--accent); }
 .pill.link-confirmed { color: var(--good-text); }
 .pill.link-probable { border-style: dashed; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: var(--r-sm); font-size: var(--fs-sm); background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); cursor: pointer; }

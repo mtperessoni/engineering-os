@@ -288,6 +288,12 @@ export function checkEntry(kind, entry) {
     if (!typeOk(spec.types[f], entry[f])) errs.push(`${kind}: field ${f} must be ${typeName(spec.types[f])}`);
     else if (spec.enums?.[f] && !spec.enums[f].includes(entry[f])) errs.push(`${kind}: field ${f} must be one of ${spec.enums[f].join(', ')}`);
   }
+  // Hyper mode (playbooks/_shared/hyper.md §2): what the mode answers is standing, so no reader takes it for the owner's reply.
+  if (kind === 'answer') {
+    if (entry.sheet === 'hyper' && entry.item === 'mode' && entry.standing !== true) errs.push('answer: a hyper mode line must have standing: true');
+    if (entry.assumed === true && entry.standing !== true) errs.push('answer: assumed: true needs standing: true (only the mode assumes)');
+    if (entry.assumed === true && !(typeof entry.option === 'string' && entry.option.trim())) errs.push('answer: assumed: true needs the option taken, as option');
+  }
   if (kind === 'side_effect' && typeof entry.action === 'string' && typeof entry.target === 'string') {
     const key = TARGET_KEYS.find((k) => k.actions.includes(entry.action.toLowerCase()));
     if (key && !key.re.test(entry.target)) errs.push(`side_effect: ${entry.action} target must be ${key.form} (run contract §4), got ${entry.target}`);
@@ -392,7 +398,7 @@ const quoted = (v) => `"${String(v).replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\
 /** Silence longer than this is a break whoever writes next: a resumed session may keep its id. No gap between two ledger
  *  lines of the 63 eval runs passed 9 minutes (2026-11-08), so two hours leaves room for a long check. */
 const LONG_SILENCE_MS = 2 * 60 * 60000;
-const ownerReplied = (e) => e.kind === 'answer' && e.standing !== true && e.item !== 'revoked';
+export const ownerReplied = (e) => e.kind === 'answer' && e.standing !== true && e.item !== 'revoked';
 
 /** The run's clock (run contract §6): minutes from `started` to `end`, less the time nobody could work on the run: the gap
  *  after a `waiting` gate line, the gap before a session new to the run takes over, and any silence past two hours. Without

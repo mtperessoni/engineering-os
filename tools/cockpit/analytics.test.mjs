@@ -88,6 +88,16 @@ test('wait time: from each waiting gate to the next answer, or to now while it s
   assert.equal(waitMinutes([], NOW), 0);
 });
 
+test('wait time: an answer hyper mode wrote (standing) or a revoke does not end the owner\'s wait (plan 042)', T, () => {
+  const events = [
+    { kind: 'gate', id: 'G5', result: 'waiting', ts: iso(120) },
+    { kind: 'answer', standing: true, ts: iso(119) },
+    { kind: 'answer', item: 'revoked', ts: iso(100) },
+    { kind: 'answer', ts: iso(60) },
+  ];
+  assert.equal(waitMinutes(events, NOW), 60, 'the wait runs to the owner\'s own answer');
+});
+
 test('analytics: range, exclusions and coverage are counted and said, never guessed', T, () => {
   const sessions = [
     ses({ id: 'in1', started: iso(60) }),
