@@ -58,7 +58,7 @@
  * @property {{key: string, label: string}[]} facets what its tasks can be filtered by, read from its own tracker; each task's `facets` holds its values (shared/filters.mjs)
  * @property {{name: string, ids: string[]}[]} filters its tracker's saved filters or views, as the ids of its tasks in each
  * @property {string|null} filter_error a field list, filter or view its tracker could not give
- * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'|null, assignee: 'me'|'other'|'none'|null, owner: string|null, url: string|null}[]} cited tickets of its tracker the sessions worked on that the owner's list lacks, with whose they are; assignee null when it could not be read (tools/tracker-sync, plan 043)
+ * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'|null, assignee: 'me'|'other'|'none'|null, owner: string|null, url: string|null, read: string|null}[]} cited tickets of its tracker the sessions worked on that the owner's list lacks, with whose they are; assignee null when it could not be read (tools/tracker-sync, plan 043)
  */
 
 /**
@@ -116,6 +116,7 @@
  * @property {Outcome} outcome how the task ended, and how sure that is
  * @property {boolean} bug a bug-resolution run or a tracker type Bug: a red check before the first commit is a reproduction
  * @property {string|null} tracker_status the tracker's status name when a transcript holds it
+ * @property {'todo'|'doing'|'done'|null} tracker_category the tracker's status category, from the newest of a session's fetch and the tracker sync's read (plan 047 D9); the Tickets view's column for a ticket its list no longer holds
  * @property {string|null} tracker_type the tracker's issue type when a transcript holds it: what says Feature or Task (shared/ticket-status.mjs)
  * @property {{events: Milestone[], stepper: {key: string, label: string, reached: boolean, ts: string|null, state: 'done'|'current'|'earlier'|'skipped'|'todo'}[], current: string|null, regressed: boolean}} milestones the stages reached, in time order, and the stepper (the task's whole path; current is the stage reached last in time)
  * @property {{synced: string|null, prs: PullRequest[]}|null} remote the task's PRs as the code host reported them (tools/pr-sync remote.yaml, its own folder and its aliases'); null without one

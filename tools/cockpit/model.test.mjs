@@ -1025,3 +1025,100 @@ test('plan 024 review: an answer line after the waiting gate ends it by position
   snap = buildSnapshot({ ...opts, cache: undefined });
   assert.equal(snap.runs.find((x) => x.id === id).waiting, null, 'an answer line with no time ends it too');
 });
+
+test('plan 047 D7: a PR whose branch, else title, names a ticket of its project joins it, and makes the ticket when it has none', T, () => {
+  const { vault, opts } = fixture();
+  const remote = (number, branch, title = 'x') => toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number, title, url: '', state: 'open', ci: 'none', review: 'none', branch, created: iso(90), updated: iso(50), merged: null, closed: null }] });
+  const note = `- {ts: "${iso(40)}", result: ok, title: "reviewed"}\n`;
+  write(vault, {
+    'projects/a/tickets/pr-fe-95/remote.yaml': remote(95, 'feat/ABC-1-draft-fix'),
+    'projects/a/tickets/pr-fe-95/logs/notes.yaml': note,
+    'projects/a/tickets/pr-fe-96/remote.yaml': remote(96, 'chore/cleanup', 'fix: abc-77 keep the filter'),
+    'projects/a/tickets/pr-fe-96/logs/notes.yaml': note,
+    'projects/a/tickets/pr-fe-97/remote.yaml': remote(97, 'feat/XYZ-5-other'),
+    'projects/a/tickets/pr-fe-97/logs/notes.yaml': note,
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.deepEqual([of('pr-fe-95').alias_of, of('pr-fe-95').alias_how], ['ABC-1', 'branch'], 'the branch names ABC-1');
+  assert.ok(of('ABC-1').aliases.includes('pr-fe-95'));
+  assert.deepEqual([of('pr-fe-96').alias_of, of('ABC-77')?.kind], ['ABC-77', 'ticket'], 'the title names a ticket no one filed: the PR makes it');
+  assert.ok(of('ABC-77').aliases.includes('pr-fe-96'));
+  assert.equal(of('pr-fe-97').alias_of, null, 'another tracker\'s key is not this project\'s ticket');
+});
+
+test('plan 047 D8: a session counts on each subject where it wrote a closing note stamped with its id, its tokens stay home', T, async () => {
+  const { vault, opts } = fixture();
+  const b = 'bbbbbbbb-0000-0000-0000-000000000002'; // ended, filed under ABC-3
+  write(vault, {
+    'projects/a/tickets/pr-fe-93/remote.yaml': toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number: 93, title: 'x', url: '', state: 'open', ci: 'none', review: 'none', branch: 'x', created: iso(90), updated: iso(50), merged: null, closed: null }] }),
+    'projects/a/tickets/pr-fe-93/logs/notes.yaml': `- {ts: "${iso(1450)}", result: ok, session: "${b}", title: "reviewed"}\n`,
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.ok(of('pr-fe-93').sessions.includes(b), 'the review counts where its note is');
+  assert.ok(of('ABC-3').sessions.includes(b), 'and stays where it was filed');
+  assert.equal(of('pr-fe-93').tokens, 0, 'its tokens are counted once, at home');
+  assert.equal(s.sessions.find((x) => x.id === b).subject, 'ABC-3');
+  const { S } = await import('./web/js/state.js');
+  const { taskSessions } = await import('./web/js/derive.js');
+  S.snap = s;
+  assert.ok(taskSessions(of('pr-fe-93')).some((x) => x.id === b), 'and its page lists it');
+});
+
+test('plan 047 D8: a session filed under a ticket that notes on a PR joined to that ticket counts once on it', T, async () => {
+  const { vault, opts } = fixture();
+  const b = 'bbbbbbbb-0000-0000-0000-000000000002'; // ended, filed under ABC-3
+  write(vault, {
+    'projects/a/project.yaml': 'id: a\nrepos:\n  fe:\n    remote: "https://example.invalid/a/fe.git"\nbindings:\n  tracker:\n    kind: jira\n    key_prefix: ABC\n',
+    'projects/a/tickets/pr-fe-94/remote.yaml': toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'a/fe', number: 94, title: 'x', url: '', state: 'open', ci: 'none', review: 'none', branch: 'fix/ABC-3', created: iso(90), updated: iso(50), merged: null, closed: null }] }),
+    'projects/a/tickets/pr-fe-94/logs/notes.yaml': `- {ts: "${iso(1450)}", result: ok, session: "${b}", title: "reviewed"}\n`,
+  });
+  const snap = buildSnapshot(opts);
+  const of = (sub) => snap.subjects.find((x) => x.subject === sub);
+  assert.equal(of('pr-fe-94').alias_of, 'ABC-3');
+  const { S } = await import('./web/js/state.js');
+  const { taskSessions, taskTotals } = await import('./web/js/derive.js');
+  S.snap = snap;
+  assert.equal(taskSessions(of('ABC-3')).filter((x) => x.id === b).length, 1);
+  assert.equal(taskTotals(of('ABC-3')).sessions, new Set([...of('ABC-3').sessions, ...of('pr-fe-94').sessions]).size, 'the card counts it once');
+});
+
+test('plan 047 D9: a ticket\'s tracker status is the newest of a session\'s fetch and the tracker sync\'s read', T, () => {
+  const { vault, opts } = fixture();
+  const dg = (id, subject, ended, tracker) => toYaml({ v: 2, session: id, project: 'a', subject, subject_from: 'ticket', started: iso(600), ended, tokens: 1, tokens_agents: 0, branches: [`fix/${subject}`], refs: { keys: [{ key: subject, weight: 9, confirmed: true }], prs: [], plans: [] }, tracker }, { header: ['fixture'] });
+  const t = (key, status, category) => ({ [key]: { title: `Ticket ${key}`, status, category, type: 'Story' } });
+  write(vault, {
+    'projects/a/project.yaml': 'id: a\nrepos:\n  fe:\n    remote: "https://example.invalid/a/fe.git"\nbindings:\n  tracker:\n    kind: jira\n    key_prefix: ABC\n',
+    'projects/a/tickets/_tracker.yaml': `project: a\nsource: jira\nsynced: "${iso(5)}"\nerror: null\ntasks:\n  - {id: ABC-63, title: "Listed", status: "In Progress", category: doing}\ncited:\n  - {id: ABC-61, title: "Cited", status: "Concluído", category: done, assignee: me, read: "${iso(10)}"}\n  - {id: ABC-62, title: "Cited old", status: "To Do", category: todo, assignee: me, read: "${iso(400)}"}\n`,
+    'projects/a/tickets/ABC-61/logs/2026-11-07-61000001.yaml': dg('61000001-a', 'ABC-61', iso(450), t('ABC-61', 'Tarefas pendentes', 'todo')),
+    'projects/a/tickets/ABC-62/logs/2026-11-07-62000001.yaml': dg('62000001-a', 'ABC-62', iso(20), t('ABC-62', 'In Review', 'doing')),
+    'projects/a/tickets/ABC-63/logs/2026-11-07-63000001.yaml': dg('63000001-a', 'ABC-63', iso(450), t('ABC-63', 'To Do', 'todo')),
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.deepEqual([of('ABC-61').tracker_status, of('ABC-61').outcome.value], ['Concluído', 'done'], 'the sync read it after the session: done');
+  assert.equal(of('ABC-62').tracker_status, 'In Review', 'the session read it after the sync');
+  assert.equal(of('ABC-63').tracker_status, 'In Progress', 'the listed task, read at the sync');
+  assert.equal(of('ABC-63').tracker_type, 'Story', 'what only the session read stays');
+});
+
+test('plan 047 D6: the owner\'s link joins a subject to a ticket, makes the ticket if none, and wins over the code host', T, () => {
+  const { vault, opts } = fixture();
+  const remote = (number) => toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number, title: 'x', url: '', state: 'open', ci: 'none', review: 'none', branch: 'feat/ABC-1-x', created: iso(90), updated: iso(50), merged: null, closed: null }] });
+  const note = `- {ts: "${iso(40)}", result: ok, title: "reviewed"}\n`;
+  write(vault, {
+    'projects/a/tickets/ABC-30/remote.yaml': remote(90), // the host says PR 90 is ABC-30's
+    'projects/a/tickets/ABC-30/logs/notes.yaml': note,
+    'projects/a/tickets/pr-fe-90/logs/notes.yaml': note,
+    'projects/a/tickets/pr-fe-90/link.yaml': 'ticket: ABC-3\nat: "2026-11-11T12:00:00.000Z"\n',
+    'projects/a/tickets/wip-chore/logs/notes.yaml': note,
+    'projects/a/tickets/wip-chore/link.yaml': 'ticket: ABC-88\nat: "2026-11-11T12:00:00.000Z"\n',
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.deepEqual([of('pr-fe-90').alias_of, of('pr-fe-90').alias_how], ['ABC-3', 'mark'], 'the owner\'s word over the host\'s');
+  assert.ok(of('ABC-3').aliases.includes('pr-fe-90'));
+  assert.ok(!of('ABC-30').aliases.includes('pr-fe-90'));
+  assert.deepEqual([of('wip-chore').alias_of, of('ABC-88')?.kind], ['ABC-88', 'ticket'], 'a ticket no session filed is made');
+});

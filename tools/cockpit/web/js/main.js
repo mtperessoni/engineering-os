@@ -10,8 +10,9 @@ import { jumpTarget } from './search.js';
 import { S, readMarks, readSet, saveMarks, saveSet, store } from './state.js';
 import { compactOn, enterFocus, focusKey, focusTarget, goTo, markSeen, skip } from './ui/focus-flow.js';
 import { trackerRefresh } from './ui/flowboard.js';
-import { tfClear, tfMore, tfOpen, tfPick, tfSaved } from './ui/taskfilters.js';
+import { selections, tfClear, tfMore, tfOpen, tfPick, tfSaved } from './ui/taskfilters.js';
 import { ownerClear, ownerMark, ownerMine, ownerPick, ownerRole } from './ui/ownership.js';
+import { linkMark } from './ui/linking.js';
 import { href } from './ui/parts.js';
 import { driveAction, driveDraft, driveListeners, loadDrive } from './ui/drive.js';
 import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from './ui/live.js';
@@ -220,6 +221,7 @@ const ACTIONS = {
   ownerMine: () => { ownerMine(); S.page = {}; return true; },
   ownerClear: () => { ownerClear(); S.page = {}; return true; },
   ownerMark: (t) => { ownerMark(t.dataset.ownerProject, t.dataset.ownerSubject, t.dataset.ownerMark).then(load, render); return true; },
+  linkClear: (t) => { linkMark(t.dataset.linkProject, t.dataset.linkClear, 'clear').then(load, render); return true; },
   startGo: () => { startGo().then(render); return true; },
   startRun: () => { startRun().then(render); return true; },
   seen: () => { store.set('cockpit.lastSeen', String(Date.now())); return true; },
@@ -265,6 +267,15 @@ const ACTIONS = {
   station: (t) => { S.station = S.station === t.dataset.station ? null : t.dataset.station; return true; },
   dl: (t) => { const [k, v] = t.dataset.dl.split(':'); if (['dlScope', 'dlType', 'dlHolder', 'dlProject'].includes(k)) S[k] = v; return true; },
   group: (t) => { S.group = t.dataset.group; store.set('cockpit.group', S.group); return true; },
+  // Plan 047: Work's two views and its one Filters panel; Clear filters puts every filter back to its default.
+  view: (t) => { S.view = t.dataset.view === 'sessions' ? 'sessions' : 'tickets'; store.set('cockpit.workview', S.view); S.page = {}; window.scrollTo(0, 0); return true; },
+  filters: () => { S.filtersOpen = !S.filtersOpen; return true; },
+  filtersClear: () => {
+    Object.assign(S, { repo: 'all', adhoc: false, older: false, recent: true, group: 'status', page: {} });
+    store.set('cockpit.recent', '1'); store.set('cockpit.group', 'status'); ownerClear();
+    for (const p of Object.keys(selections())) tfClear(p);
+    return true;
+  },
   pipeResult: (t) => { S.pipeResult = t.dataset.pipeResult; S.page.pipelines = 0; return true; },
   pipeProject: (t) => { S.pipeProject = t.dataset.pipeProject; S.pipeResult = 'all'; S.page.pipelines = 0; return true; },
   toggle: (t) => { S[t.dataset.toggle] = !S[t.dataset.toggle]; return true; },
@@ -314,7 +325,7 @@ document.addEventListener('wa-after-hide', (e) => {
   if (S.pending) render();
   menuClosing = false;
 });
-document.addEventListener('change', (e) => { if (e.target.id === 'f-project') { S.project = e.target.value; S.repo = 'all'; render(); } if (e.target.id === 'f-repo') { S.repo = e.target.value; render(); } });
+document.addEventListener('change', (e) => { if (e.target.dataset?.linkSubject && e.target.value) { linkMark(e.target.dataset.linkProject, e.target.dataset.linkSubject, e.target.value).then(load, render); return; } if (e.target.id === 'f-project') { S.project = e.target.value; S.repo = 'all'; render(); } if (e.target.id === 'f-repo') { S.repo = e.target.value; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'f-q') S.q = e.target.value; if (e.target.dataset?.replyDraft) replyDraft(e.target); if (e.target.dataset?.driveDraft) driveDraft(e.target); if (e.target.dataset?.dlgPrompt) { dialogInput(e.target.value); $('#sdlg-preview').textContent = dialogText(); } if (e.target.dataset?.launchField) { launchInput(e.target); const preview = $('#launch-preview'); if (preview) preview.textContent = launchText() || ' '; } });
 driveListeners.add(liveDriveChanged);
 document.addEventListener('scroll', (e) => { if (e.target?.dataset?.lvStream) liveScrolled(e.target); }, true);

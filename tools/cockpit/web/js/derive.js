@@ -109,15 +109,18 @@ export function storyOf(x) {
 export const taskRows = (row) => [row,
   ...(row.aliases ?? []).map((a) => S.snap.subjects.find((x) => x.project === row.project && x.subject === a)).filter(Boolean)];
 // Plan 028: and the sessions a run of the task names, filed under another subject.
-export const taskSessions = (row) => { const keys = new Set(taskRows(row).map((r) => r.subject)); const linked = new Set(row.linked_sessions ?? []); return S.snap.sessions.filter((x) => linked.has(x.id) || (x.project === row.project && keys.has(x.subject) && x.relation !== 'mentioned')); };
+// Plan 047 D8: and the sessions that count on one of its rows by a note stamped there.
+export const taskSessions = (row) => { const rows = taskRows(row); const keys = new Set(rows.map((r) => r.subject)); const counted = new Set(rows.flatMap((r) => r.sessions ?? [])); const linked = new Set(row.linked_sessions ?? []); return S.snap.sessions.filter((x) => linked.has(x.id) || (x.project === row.project && (keys.has(x.subject) || counted.has(x.id)) && x.relation !== 'mentioned')); };
 export const taskRuns = (row) => taskRows(row).flatMap(runsOf);
 /** The runs that say they are in progress with nobody on them (alerts.mjs says what that means). */
 export const staleRunIds = () => new Set((S.snap.alerts ?? []).filter((a) => a.id === 'ALR-STALE').map((a) => a.run));
 /** The run that speaks for a task: the newest, whichever of its subjects holds it. */
 export const newestRun = (runs) => [...runs].sort((a, b) => (ms(a.started) || 0) - (ms(b.started) || 0)).at(-1);
-export const taskTotals = (row) => taskRows(row).reduce((t, r) => ({ live: t.live + r.live, sessions: t.sessions + r.sessions.length,
+export const taskTotals = (row) => ({ ...taskRows(row).reduce((t, r) => ({ live: t.live + r.live,
   commits: t.commits + r.commits, alerts: t.alerts + r.alerts, active: t.active + r.active_min, tokens: t.tokens + (r.tokens_split ? r.tokens_new : r.tokens),
-    split: t.split && r.tokens_split }), { live: 0, sessions: 0, commits: 0, alerts: 0, active: 0, tokens: 0, split: true });
+    split: t.split && r.tokens_split }), { live: 0, commits: 0, alerts: 0, active: 0, tokens: 0, split: true }),
+  // A session counts once, though it may be on two of the task's rows (plan 047 D8).
+  sessions: new Set(taskRows(row).flatMap((r) => r.sessions)).size });
 
 /** The newest session's headline, for a card. */
 export const lastHeadline = (row) => sessionsOnTask(row).sort((a, b) => ms(b.started) - ms(a.started))[0]?.story?.headline ?? null;

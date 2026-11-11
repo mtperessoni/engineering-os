@@ -209,6 +209,19 @@ export function aliasOf(subject, tickets) {
   return null;
 }
 
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+/** The ticket a PR names (plan 047 D7): `<prefix>-<n>` in its branch, else its title, by one of its project's tracker
+ *  prefixes, upper case; or null. The same match as tools/pr-sync `subjectFor`. */
+export function prTicketKey(pr, prefixes = []) {
+  for (const text of [pr?.branch, pr?.title]) {
+    for (const p of prefixes) {
+      const m = new RegExp(`(?:^|[^A-Za-z0-9])(${escRe(String(p))}-\\d+)(?![0-9])`, 'i').exec(String(text ?? ''));
+      if (m) return m[1].toUpperCase();
+    }
+  }
+  return null;
+}
+
 /** A PR's names as a subject (plan 028): the run log's, by the repository's name, and a playbook's, by its key. */
 export function prSubjectNames(pr, repos = []) {
   const name = slug(String(pr?.repo ?? '').split('/').at(-1));
