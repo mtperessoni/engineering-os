@@ -36,6 +36,7 @@ test('sessionChip: every card names its key session, its state and a way to its 
   const out = s(sessionChip(row, [ses('a1', { last: at(5) }), ses('a2', { live: true, status: 'busy', open: { session: 'vscode://x' } })]));
   assert.match(out, /class="wcard-ses busy"/);
   assert.match(out, /Title a2/);
+  assert.match(out, /class="ses-link"[^>]*title="Title a2\. Open its conversation/, 'a name cut short still reads in full in its tooltip');
   assert.match(out, /working/);
   assert.match(out, new RegExp(chatHref('a', 'T-1', 'a2').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(out, /data-open-session="a2"/, 'open in VS Code while it is open');

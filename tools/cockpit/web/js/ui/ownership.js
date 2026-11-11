@@ -77,7 +77,9 @@ const whyOf = (o) => (o.from === 'tracker' ? `From ${SOURCE_WORDS[o.source] ?? '
 
 /** The chip on a card, with the menu that marks it by hand when the card has work (a row). */
 export function ownerChip(o, row = null) {
-  const chip = html`<span class="fowner ${o.who}${o.from === 'mark' ? ' marked' : ''}" title="${whyOf(o)}">${ownerWords(o)}</span>`;
+  // The chip can be cut short on a narrow card: its tooltip carries the whole words, then where they came from.
+  const why = whyOf(o);
+  const chip = html`<span class="fowner ${o.who}${o.from === 'mark' ? ' marked' : ''}" title="${ownerWords(o)}${why ? `. ${why}` : ''}">${ownerWords(o)}</span>`;
   if (!row?.markable) return chip;
   const opt = (value, words) => html`<button class="chip" data-owner-mark="${value}" data-owner-project="${row.project}" data-owner-subject="${row.subject}">${words}</button>`;
   return html`<details class="fowner-menu"><summary aria-label="Whose work: ${ownerWords(o)}. Change it">${chip}</summary><div class="fowner-opts">${
