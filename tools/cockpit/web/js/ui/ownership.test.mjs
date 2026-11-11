@@ -55,7 +55,8 @@ test('each card says whose work it is: your list, the tracker\'s answer, the cod
   assert.equal(chipOf(card(await at('#/work', { view: 'sessions' }), 'pr-shop-web-40')), 'Bea Lima · reviewer');
   assert.equal(chipOf(card(page, 'plan-001')), 'Local');
   assert.ok(!page.includes(EVIL), 'a name from a source is escaped');
-  assert.match(card(page, 'SHOP-30'), /title="From Jira"/);
+  // A chip cut short still reads in full: its tooltip carries the whole words, then where they came from.
+  assert.match(card(page, 'SHOP-30'), /class="fowner [^"]*" title="Ana Souza · support\. From Jira"/);
 });
 
 test('the Responsible group lists the people on the board with counts; Mine is You and Local', T, async () => {

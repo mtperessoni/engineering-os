@@ -43,7 +43,7 @@ export function sessionChip(row, sessions) {
   const x = keySession(sessions);
   if (!x) return '';
   const [c, word] = sessionWord(x);
-  return html`<div class="wcard-ses ${c}"><span class="ses-dot ${c}" aria-hidden="true"></span><a class="ses-link" href="${chatHref(row.project, row.subject, x.id)}" title="Open its conversation in the ticket's Chat tab">${
+  return html`<div class="wcard-ses ${c}"><span class="ses-dot ${c}" aria-hidden="true"></span><a class="ses-link" href="${chatHref(row.project, row.subject, x.id)}" title="${sesName(x)}. Open its conversation in the ticket's Chat tab">${
     sesName(x)}</a><span class="ses-word">${word}</span><span class="ses-ago">${ago(x.last)}</span>${vscBtn(x)}</div>`;
 }
 
