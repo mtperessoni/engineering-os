@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { #live.on .dot { animation: none !important; } }
 
 main:focus { outline: none; }
-main { padding: 24px 28px 64px; display: flex; flex-direction: column; gap: 22px; max-width: 1480px; width: 100%; }
+main { padding: 24px 28px 64px; display: flex; flex-direction: column; gap: 22px; width: 100%; min-width: 0; }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .page-head h1 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-bold); letter-spacing: -0.02em; }
 .page-head .sub { color: var(--ink-2); margin-top: 4px; }

@@ -31,7 +31,7 @@ const files = {
   'repo-p2/changes/014-done/plan.md': '# 014 Finished\n\nStatus: done on 2026-11-01\n',
   'repo-p2/changes/015-silent/plan.md': '# 015 No status line\n',
   'projects/p3/project.yaml': 'id: p3\nname: "shop-web + shop-api"\nrepos:\n  fe: { remote: "https://example.invalid/acme/shop-web.git" }\n  bff: { remote: "https://example.invalid/acme/shop-api.git" }\nbindings:\n  tracker: { kind: jira, key: SHOP }\n',
-  'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\nfacets:\n  - {key: fixVersions, label: "Fix versions"}\nfilters:\n  - {name: "Only SHOP-2", ids: [SHOP-2]}\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1", facets: {fixVersions: ["3.32.0"]}}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2", facets: {fixVersions: ["3.33.0"]}}\ncited:\n  - {id: SHOP-9, title: "Closed there", status: "Done", category: done, assignee: me, read: "${iso(10)}"}\n`,
+  'projects/p3/tickets/_tracker.yaml': `project: p3\nsource: jira\nsynced: "${iso(5)}"\nfailed_at: null\nerror: null\nfacets:\n  - {key: fixVersions, label: "Fix versions"}\nfilters:\n  - {name: "Only SHOP-2", ids: [SHOP-2]}\ntasks:\n  - {id: SHOP-1, title: "Not started", status: "To Do", category: todo, priority: High, url: "https://acme.atlassian.net/browse/SHOP-1", facets: {fixVersions: ["3.32.0"]}}\n  - {id: SHOP-2, title: "Has a PR", status: "Tarefas pendentes", category: todo, url: "https://acme.atlassian.net/browse/SHOP-2", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-3, title: "Waits for its review", status: "Waiting PR Review", category: doing, url: "https://acme.atlassian.net/browse/SHOP-3", facets: {fixVersions: ["3.33.0"]}}\n  - {id: SHOP-4, title: "Reviewed and closed", status: "Code Review Done", category: done, url: "https://acme.atlassian.net/browse/SHOP-4", facets: {fixVersions: ["3.33.0"]}}\ncited:\n  - {id: SHOP-9, title: "Closed there", status: "Done", category: done, assignee: me, read: "${iso(10)}"}\n`,
   'projects/p3/tickets/SHOP-2/remote.yaml': remote(70),
   'projects/p3/tickets/SHOP-2/logs/notes.yaml': `- {ts: "${iso(40)}", result: partial, title: "Started"}\n`,
   // Plan 047: a PR whose branch names no ticket, worked on: Jira does not list it, so Tickets counts it on one line.
@@ -66,8 +66,8 @@ const column = (page, name) => {
   assert.ok(hit, `no column ${name}`);
   return hit;
 };
-// Plan 047 D2: the Tickets view's columns are the source's own categories.
-const FLOW = ['To do', 'In progress', 'Done'];
+// Plan 047 D2: the Tickets view's columns are the source's own categories; plan 048 D7 adds Code review.
+const FLOW = ['To do', 'In progress', 'Code review', 'Done'];
 
 test('the columns read in the order of the work, numbered, on Work and on a project\'s page', T, async () => {
   for (const hash of ['#/work', '#/p/p2', '#/p/p3']) {
@@ -143,12 +143,21 @@ test('a tracker as a source: its task links out, keeps its status and its column
   assert.match(pending, /Not started/);
   assert.match(pending, /To Do/);
   assert.match(pending, /High/);
-  // Plan 047 D2: the column is Jira's category (to do), the PR is the card's sentence (it was Code review before).
-  const review = column(page, 'To do');
+  // Plan 048 D7: an open PR puts the ticket in Code review whatever Jira's category; the mismatch stays the card's sentence.
+  const review = column(page, 'Code review');
   assert.match(review, /SHOP-2/);
+  assert.doesNotMatch(pending, /SHOP-2/);
   assert.doesNotMatch(column(page, 'In progress'), /SHOP-2/);
   assert.match(review, /Jira says .*Tarefas pendentes.*PR #70 is open/);
   assert.match(review, /asks you|working|problem|to review|no conclusion|work left/, 'the state chip stays on the card');
+});
+
+test('plan 048 D7: a ticket whose tracker status names a review sits in Code review with no PR known; done stays Done', T, async () => {
+  const page = await at('#/p/p3');
+  assert.match(column(page, 'Code review'), /SHOP-3/);
+  assert.doesNotMatch(column(page, 'In progress'), /SHOP-3/);
+  assert.match(column(page, 'Done'), /SHOP-4/, 'a done category wins over a status that names a review');
+  assert.doesNotMatch(column(page, 'Code review'), /SHOP-4/);
 });
 
 test('each project says where its tasks come from, and an unread source is never an empty list that looks true', T, async () => {
@@ -168,7 +177,7 @@ test('each project says where its tasks come from, and an unread source is never
 
 test('a task shows its repositories, "no repository yet" when no work touched it, and the board filters by repository', T, async () => {
   const page = await at('#/p/p3', { filtersOpen: true }); // plan 047 D5: the repository is in the Filters panel
-  assert.match(column(page, 'To do'), /shop-web/);
+  assert.match(column(page, 'Code review'), /shop-web/, 'SHOP-2, its PR open (plan 048 D7)');
   assert.match(column(page, 'To do'), /no repository yet/);
   assert.match(page, /id="f-repo"/);
   const one = await at('#/p/p3', { repo: 'shop-web' });
@@ -206,7 +215,7 @@ test('owner, 2026-11-11: a project\'s filters come from its tracker file, and a 
   assert.match(after, /data-filters="1"[^>]*>⚲ Filters \(2\)/, 'plan 047 D5: the button counts the pick, and Recent only off, while the panel is closed');
   assert.match(after, /data-filters-clear="1"/);
   assert.doesNotMatch(column(after, 'To do'), /SHOP-1/, 'the other version is gone');
-  assert.match(column(after, 'To do'), /SHOP-2/, 'the picked version stays, wherever its card is');
+  assert.match(column(after, 'Code review'), /SHOP-2/, 'the picked version stays, wherever its card is');
   assert.ok(plans(before) > 0, 'the plans project has cards on the board');
   assert.equal(plans(after), plans(before), 'another project\'s cards all stay');
   assert.match(await at('#/work', { view: 'sessions', filtersOpen: true }), /Jira · <b>/, 'Sessions has the same filters');
