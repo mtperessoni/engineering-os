@@ -620,3 +620,13 @@ test('plan 048 listBitbucket: the fields name each participant\'s account, so a 
   await listBitbucket('acme/legacy-fe', { base: BASE, user: 'u', token: 't', fetchFn: f.fetchFn });
   assert.ok(new URL(f.calls[0].url).searchParams.get('fields').includes('values.participants.user.account_id'));
 });
+
+test('plan 048 review: a project with a repository skipped (no credential) keeps its reviews file as it was', T, async () => {
+  const mixed = 'id: mx\nname: "Mx"\nrepos:\n  app: { remote: "github.com/acme/shop-app" }\n  fe: { remote: "bitbucket.org/acme/legacy-fe" }\nbindings:\n  tracker: { kind: jira, key_prefix: SHOP }\n';
+  const v = vault({ projects: { mx: mixed }, subjects: { mx: ['SHOP-12'] } });
+  const gh = fakeGh43({ user: { login: 'me-dev' }, lists: { 'acme/shop-app': [] }, reviews: { 'acme/shop-app': [] } });
+  const r = await syncVault({ vault: v, run: gh.run, env: {}, now: new Date('2026-11-07T12:00:00Z') });
+  assert.ok(r.skipped.some((s) => s.project === 'mx' && s.repo === 'acme/legacy-fe'), 'the Bitbucket repository is skipped');
+  assert.ok(!fs.existsSync(path.join(v, 'projects', 'mx', 'tickets', REVIEWS_FILE)), 'not a true empty list: a repository was not read');
+  assert.deepEqual(r.reviews, []);
+});

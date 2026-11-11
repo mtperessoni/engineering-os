@@ -63,3 +63,10 @@ test('a pick of a facet, value or saved filter the project\'s source no longer h
   assert.equal(activeCount(cleanSelection(jira, { facets: { fixVersions: ['3.32.0', NONE] }, saved: ['My bugs'] })), 3);
   assert.deepEqual(cleanSelection(jira, { facets: { issuetype: [NONE] } }).facets, {}, '"none" once every task has a value is a stale pick too');
 });
+
+test('plan 048 review: a saved filter that names a subtask keeps the story card the subtask folded into', T, () => {
+  const story = { id: 'ABC-10', facets: {}, subtasks: [{ id: 'ABC-12' }] };
+  const filters = [{ name: 'Sprint', ids: ['ABC-12'] }];
+  assert.equal(taskMatches(story, { facets: {}, saved: ['Sprint'] }, filters), true);
+  assert.equal(taskMatches({ id: 'ABC-11', facets: {} }, { facets: {}, saved: ['Sprint'] }, filters), false);
+});

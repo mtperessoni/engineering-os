@@ -6,6 +6,8 @@
 // main.js touches the DOM.
 import { START_PLAYBOOK, folderChoices, launchPrompt, playbookChoices, windowForCwd } from '../../../shared/launch.mjs';
 
+import { foldSubtasks } from '../../../shared/tasks.mjs';
+
 const REVIEW_PLAYBOOK = 'pr-review';
 import { SOURCE_WORDS } from '../../../shared/vocab.mjs';
 import { launchOptions } from '../api.js';
@@ -54,7 +56,8 @@ export async function openStart({ key, cwd = null }, { read = launchOptions, sna
   const project = key.slice(0, i);
   const id = key.slice(i + 1);
   const src = snap?.sources?.find((s) => s.project === project);
-  const task = src?.tasks?.find((t) => t.id === id);
+  // Plan 048: a story made from its subtasks is on the folded list only.
+  const task = foldSubtasks(src?.tasks ?? []).find((t) => t.id === id);
   const row = snap?.subjects?.find((r) => r.project === project && r.subject === id);
   // Plan 048 D8: a PR that waits for your review is started by pr-review on its PR.
   const review = snap?.reviews?.find((x) => x.project === project)?.prs.find((p) => p.subject === id) ?? null;

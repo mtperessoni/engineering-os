@@ -130,3 +130,11 @@ test('plan 048 D8: a PR that waits for your review starts pr-review on its PR, b
   assert.equal(dialogText(), `/pr-review ${PR}`);
   dialogClose();
 });
+
+test('plan 048 review: a story made from its subtasks starts by its own title and link, not its bare key', T, async () => {
+  const made = { ...snap, sources: [{ project: 'p', source: 'jira', tasks: [{ id: 'ABC-12', title: 'Sub', subtask: true, parent: 'ABC-10', parent_title: 'Their story', url: 'https://acme.atlassian.net/browse/ABC-12' }] }] };
+  await openStart({ key: 'p|ABC-10' }, { read, snap: made });
+  assert.equal(dialogState().title, 'Their story');
+  assert.equal(dialogText(), '/start-work https://acme.atlassian.net/browse/ABC-10');
+  dialogClose();
+});

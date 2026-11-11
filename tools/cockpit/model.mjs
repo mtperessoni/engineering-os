@@ -250,9 +250,14 @@ export function buildSnapshot(opts) {
     }
   }
   const storyFacts = new Map([...storyOf].map(([k, f]) => [`${k.split('/')[0]}/${f.key.toUpperCase()}`, f]));
+  // A ticket key names one ticket everywhere (shared/tasks.mjs tasksOf): work on a subtask filed in another project
+  // joins the story there too, its own project's list first.
+  const storyByKey = new Map([...storyOf].map(([k, f]) => [k.slice(k.indexOf('/') + 1), f]));
+  const storyFactsByKey = new Map([...storyOf.values()].map((f) => [f.key.toUpperCase(), f]));
   const subtaskStory = new Map();
   for (const row of [...subjects.values()]) {
-    const story = row.kind === 'ticket' ? storyOf.get(`${row.project}/${row.subject.toUpperCase()}`) : null;
+    const key = row.subject.toUpperCase();
+    const story = row.kind === 'ticket' ? storyOf.get(`${row.project}/${key}`) ?? storyByKey.get(key) : null;
     if (story) subtaskStory.set(row, (sameKey(row.project, story.key) ?? subjectOfKey(row.project, story.key)).subject);
   }
   // A ticket's title: its intake (above), else what the tracker said when a session fetched it, else none (the page
@@ -264,7 +269,7 @@ export function buildSnapshot(opts) {
     const listed = sources.find((x) => x.project === row.project)?.tasks.find((x) => x.id === row.subject);
     if (listed?.title && !row.title) { row.title = listed.title; row.title_from = 'tracker'; }
     if (t && !row.title) { row.title = t.title; row.title_from = 'tracker'; }
-    const story = storyFacts.get(`${row.project}/${row.subject.toUpperCase()}`);
+    const story = storyFacts.get(`${row.project}/${row.subject.toUpperCase()}`) ?? storyFactsByKey.get(row.subject.toUpperCase());
     if (story?.title && !row.title) { row.title = story.title; row.title_from = 'tracker'; }
     if (t?.parent_title) row.parent = { key: t.parent_key, title: t.parent_title };
   }

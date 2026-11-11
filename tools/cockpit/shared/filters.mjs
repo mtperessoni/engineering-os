@@ -69,7 +69,9 @@ export function taskMatches(task, sel, filters = []) {
     if (!picked.some((p) => (p === NONE ? !vs.length : vs.includes(p)))) return false;
   }
   const saved = sel?.saved ?? [];
-  if (saved.length && !filters.some((f) => saved.includes(f.name) && f.ids.includes(task.id))) return false;
+  // Plan 048: a story holds its folded subtasks, so a saved filter that names one of them keeps the story.
+  const ids = [task.id, ...(task.subtasks ?? []).map((s) => s.id)];
+  if (saved.length && !filters.some((f) => saved.includes(f.name) && ids.some((id) => f.ids.includes(id)))) return false;
   return true;
 }
 
