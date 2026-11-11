@@ -1,6 +1,6 @@
 # Plan 049: run the agents from the cockpit
 
-Status: slice 1 in progress. Owner yes: 2026-11-11, "Analise o que ficou pendente, pode seguir em frente, fazer o commit e o push", on the proposal of plan 044's session (four slices, four questions, the recommended option of each). Size L: four slices, each stopped and reported at its end (R-DEL-02). The owner's review of the proposal is the design review.
+Status: slice 1 done (d2eb025, pushed); slices 2 to 4 wait for the owner's yes. Owner yes: 2026-11-11, "Analise o que ficou pendente, pode seguir em frente, fazer o commit e o push", on the proposal of plan 044's session (four slices, four questions, the recommended option of each). Size L: four slices, each stopped and reported at its end (R-DEL-02). The owner's review of the proposal is the design review.
 
 ## Why
 
@@ -40,3 +40,4 @@ Out of scope: a server-held queue; auto-stop; pushing outside the owner's reques
 - 2026-11-11, slice 1 built: `ui/agents.js` (rows, summary, filters, picks, bulk reach and action), `views/agents.js`, `#/agents` (`routes.js`), Sessions opens on Agents (`sections.js`), `main.js` ACTIONS agentFilter, agentPick, agentsBulk (after a confirm) and a redraw when a driven agent changes state. Red run recorded before the code (the module and the route missing).
 - 2026-11-11, review 1/5 (independent, read-only): 0 Critical, 1 High, 3 Medium, 4 Low. Fixed with tests red first. High: a driven session handed to VS Code (handing, vscode) showed as driven here, with a Stop that fails, and hid its VS Code row. Medium: a job ended long ago hid a live session; a pick or a filter lost the keyboard on redraw; no test rendered the view. Low: the confirm counted agents an interrupt does not reach; a failed pick was dropped; a status region per row; D1's text. Recheck: all confirmed. Left, Low: a single row's Stop that fails is written but not announced to a screen reader.
 - 2026-11-11, suite: 1056 tests, 1054 pass, 1 fail (the known `message.test.mjs` timing test, not this plan's), 1 skipped. Served over the real Vault, every route at 1440 and 390 px with `#/agents` added: 60 of 60, no console error, no sideways scroll; Agents shows the real fleet (15 agents: 2 wait for you, 9 with a signal, 1 working).
+- 2026-11-11, slice 1 committed (d2eb025) and pushed to the private origin; the push also carried the commits other sessions had on main (047, 048, 045 slice 2, card tooltips), and they were told. Slice 2 waits for the owner's yes and, since it touches the board, for engineering-os-5e.
