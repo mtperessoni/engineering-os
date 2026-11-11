@@ -44,3 +44,22 @@ test('ALR-STALE: a working session, a session just idle, or one waiting for the 
 test('ALR-STALE: with no session at all it still raises', T, () => {
   assert.equal(stale(null).length, 1);
 });
+
+// Plan 044 D4: a failed scheduled job is an alert while its newest run is recent; it links to Crons through its job.
+const cron = (last) => alertsOf({ runs: [], sessions: [], crons: [{ project: 'a', job: 'pr-review', last }], now: NOW, pathExists: () => false }).filter((a) => a.id === 'ALR-CRON');
+test('ALR-CRON: a scheduled job whose newest run failed in the look-back is a high alert with its reason', T, () => {
+  const [a] = cron({ outcome: 'error', ended: '2026-11-07T21:00:00Z', reason: 'Bitbucket 403 on /2.0/repositories/w/r/commit/c5aae99' });
+  assert.ok(a);
+  assert.equal(a.severity, 'high');
+  assert.equal(a.job, 'pr-review');
+  assert.equal(a.project, 'a');
+  assert.match(a.title, /pr-review.*Bitbucket 403/);
+  assert.equal(cron({ outcome: 'failed', started: '2026-11-07T21:00:00Z' }).length, 1, 'a review that failed counts too');
+  assert.deepEqual(cron({ outcome: 'ran', ended: '2026-11-07T21:00:00Z' }), [], 'a run that worked');
+  assert.deepEqual(cron({ outcome: 'error', ended: '2026-11-05T21:00:00Z' }), [], 'older than the look-back');
+});
+
+test('review 1 of plan 044: a run that posted outside draft mode (breach) is a failure; a record with a bad date raises nothing and breaks nothing', T, () => {
+  assert.equal(cron({ outcome: 'breach', ended: '2026-11-07T21:00:00Z' }).length, 1, 'the runner exits 1 on a breach');
+  assert.deepEqual(cron({ outcome: 'error', ended: 'yesterday' }), [], 'a date that is no date: no alert, and no RangeError for the whole snapshot');
+});

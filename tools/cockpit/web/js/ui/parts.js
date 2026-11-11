@@ -17,7 +17,7 @@ export function pageOf(key, list, size = 10) {
 }
 export const kindChip = (k) => { const [l, i] = KIND[k] ?? KIND.ticket; return html`<span class="kind" title="${
   KIND_HELP[k] ?? ''}"><i aria-hidden="true">${i}</i>${l}</span>`; };
-export const href = { home: '#/', work: '#/work', tokens: '#/insights/tokens', alerts: '#/alerts', project: (p) => `#/p/${encodeURIComponent(projSlug(p))}`,
+export const href = { home: '#/', work: '#/work', tokens: '#/insights/tokens', alerts: '#/alerts', crons: '#/crons', project: (p) => `#/p/${encodeURIComponent(projSlug(p))}`,
   ticket: (p, s) => `#/t/${encodeURIComponent(projSlug(p))}/${encodeURIComponent(s)}`, run: (id) => `#/r/${encodeURIComponent(runAddr(id))}`, session: (id) => `#/s/${
     encodeURIComponent(id)}` };
 export const link = (h, text, cls = '') => html`<a href="${h}" class="${cls}">${text}</a>`;
@@ -27,7 +27,12 @@ export const card = (title, body, { hint = '', right = '', flush = false,
 export const kpi = (label, value, foot = '') => html`<div class="card kpi"><div class="label">${label}</div><div class="value">${value}</div>${foot
   ? html`<div class="foot">${foot}</div>` : ''}</div>`;
 export const empty = (t) => html`<div class="empty">${t}</div>`;
-export const tipAttr = (lines) => html`data-tip="${lines.filter(Boolean).join('\n')}" tabindex="0"`;
+/** A tooltip, reached by keyboard too. `named`: a mark with no text of its own (a chart's bar, ring or segment) also takes
+ *  the tooltip as its accessible name (plan 044); an element with visible text keeps its own. */
+export const tipAttr = (lines, { named = false } = {}) => {
+  const tip = lines.filter(Boolean);
+  return named ? html`data-tip="${tip.join('\n')}" tabindex="0" role="img" aria-label="${tip.join('. ')}"` : html`data-tip="${tip.join('\n')}" tabindex="0"`;
+};
 export const tech = (markup) => html`<span class="tech">${markup}</span>`;
 export const reveal = (key, label) => html`<button class="reveal" data-show="${key}" aria-expanded="${String(shown(key))}">${shown(key) ? '▴ Hide'
   : '▾ Show'} ${label}</button>`;

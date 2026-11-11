@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { cronsOf } from './sources/crons.mjs';
+import { cronsOf, lastCronRuns } from './sources/crons.mjs';
 import { CRON_OUTCOME, CRON_REASON } from './shared/vocab.mjs';
 import { createServer } from './serve.mjs';
 
@@ -100,4 +100,13 @@ test('GET /api/crons answers from the injected reader, and an error comes back a
     assert.equal((await get(p2, '/api/crons')).status, 500);
     assert.equal(fails, 1, 'a failure is kept too, so an open page does not start a reader on every render');
   } finally { ok.stop(); bad.stop(); }
+});
+
+// Plan 044 D4: the newest run of each job, from the registered repositories' own folders, never from the Task Scheduler.
+test('lastCronRuns: the newest run record of each job of each registered repository, once per folder', T, () => {
+  const repo = path.join(root, 'repo');
+  const projects = [{ id: 'p1', repos: [{ key: 'fe', paths: [repo] }, { key: 'again', paths: [repo] }] }, { id: 'p2', repos: [{ key: 'x', paths: [path.join(root, 'none')] }] }];
+  const got = lastCronRuns(projects);
+  assert.equal(got.length, 1, 'one job, read once although two repositories name the same folder; a folder with no crons gives nothing');
+  assert.deepEqual([got[0].project, got[0].job, got[0].last.outcome], ['p1', 'review', 'ran'], 'the newest dated record wins; a broken file is skipped');
 });

@@ -15,13 +15,18 @@ export function alertRows(list) {
   if (!list.length) return empty('Nothing needs a look.');
   const ses = new Map(S.snap.sessions.map((x) => [x.id, x]));
   return html`<div class="list">${list.map((a) => {
-    const target = a.run ? href.run(a.run) : a.session ? href.session(a.session) : a.subject ? href.ticket(a.project, a.subject) : href.project(a.project);
-    return html`<a class="row" href="${target}">${sevBadge(a.severity)}<div class="main"><div class="title">${a.title}</div><div class="meta"><span>${
+    const target = a.job ? href.crons : a.run ? href.run(a.run) : a.session ? href.session(a.session) : a.subject ? href.ticket(a.project, a.subject) : href.project(a.project);
+    const row = html`<a class="row" href="${target}">${sevBadge(a.severity)}<div class="main"><div class="title">${a.title}</div><div class="meta"><span>${
       projName(a.project)}</span>${a.subject ? html`<span class="sep">${a.subject}</span>` : ''}${a.session ? html`<span class="sep">${
         sesName(ses.get(a.session) ?? { id: a.session })}</span>` : ''}${
           tech(html`<span class="sep mono">${a.id}</span>`)}</div></div><div class="side">${ago(a.since)}</div></a>`;
+    // Plan 044: an alert says what to do, and one click hands it to an agent (New session, /alert-resolution, filled in).
+    return html`<div class="open-row">${row}<div class="open-act"><button class="btn ghost" data-send-agent="${alertPrompt(a)}" title="New session with /alert-resolution and this alert; you start it">Send an agent</button></div></div>`;
   })}</div>`;
 }
+
+/** What an agent sent for an alert is told: which alert, on what, and what the cockpit says of it. */
+export const alertPrompt = (a) => `Resolve ${a.id} on ${[projName(a.project), a.subject, a.run ?? a.session ?? a.job].filter(Boolean).join(' · ')}: ${a.title}`;
 
 /** The "Recent only" switch (owner request, 2026-11-08), on Now and the boards: on by default, kept per browser. */
 export function recentChip() {

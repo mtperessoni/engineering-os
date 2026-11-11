@@ -83,7 +83,7 @@ test('the rail: Pipeline with what waits for you; the playbook runs are a tab of
   assert.match(nav, /class="nav-item active" href="#\/pipeline"[^]*?title="tickets waiting for you">1</);
   assert.equal(redirectOf('#/pipelines'), '#/playbook-runs');
   assert.equal(redirectOf('#/pipelines/ticket-tester'), '#/playbook-runs/ticket-tester');
-  assert.match(String(rail('#/playbook-runs').nav), /class="nav-item active" href="#\/runs"/, 'Playbooks lights itself on its Runs tab');
+  assert.match(String(rail('#/playbook-runs').nav), /class="nav-item active" href="#\/playbook-runs"/, 'Playbooks lights itself on its Runs tab, where it links (plan 044)');
   const runs = await at('#/playbook-runs');
   assert.match(runs, /href="#\/playbook-runs"[^>]*aria-current="page"[^>]*>Runs</);
   assert.match(await at('#/runs'), /href="#\/runs"[^>]*aria-current="page"[^>]*>Cost</);

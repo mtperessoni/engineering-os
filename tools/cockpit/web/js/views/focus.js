@@ -5,7 +5,7 @@ import { minsSince } from '../clock.js';
 import { nowInbox, projName, sesName, sessionRun, subjectTitle } from '../derive.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
-import { answerPanel, factList, itemSays, stateMark, topicTitle } from '../ui/orchestrate.js';
+import { answerPanel, factList, itemSays, moveSays, stateMark, topicTitle } from '../ui/orchestrate.js';
 import { href, link } from '../ui/parts.js';
 import { focusOrder, skipKey } from '../ui/queue.js';
 
@@ -30,11 +30,17 @@ function sessionCard(i, at) {
   </article>`;
 }
 
-/** One decision of a gate: its title and its choices, the recommended one marked. A sheet without structure gives only
- *  its numbered line, whose number the list already shows. */
-function decisionItem(d) {
-  if (typeof d === 'string') return html`<li>${d.replace(/^\d+[.)]\s+/, '')}</li>`;
-  return html`<li>${d.title}${d.choices?.length ? html`<div class="fchoices">${d.choices.map((c) => html`<span>${c.letter}) ${c.text}${d.recommended === c.letter ? ' ★' : ''}</span>`)}</div>` : ''}</li>`;
+/** A line's own number from its sheet, and the line without it (plan 044: "1. 3 Post …" showed two numbers). */
+const NUMBERED = /^(\d+)[.)]?\s+/;
+const numbered = (line) => { const m = NUMBERED.exec(String(line ?? '')); return m ? { n: m[1], text: String(line).slice(m[0].length) } : { n: null, text: String(line ?? '') }; };
+
+/** One decision of a gate: its title and its choices, the recommended one marked. The list item keeps the sheet's own
+ *  number, so the owner answers "3" for what the sheet calls 3. */
+export function decisionItem(d) {
+  const { n, text } = numbered(typeof d === 'string' ? d : d.title);
+  const open = (body) => (n ? html`<li value="${n}">${body}</li>` : html`<li>${body}</li>`);
+  if (typeof d === 'string') return open(text);
+  return open(html`${text}${d.choices?.length ? html`<div class="fchoices">${d.choices.map((c) => html`<span>${c.letter}) ${c.text}${d.recommended === c.letter ? ' ★' : ''}</span>`)}</div>` : ''}`);
 }
 
 /** A run at a gate that no open session carries: its question and decisions, and its sheet. */
@@ -49,6 +55,17 @@ function gateCard(i, at) {
     <p class="fask">${w.ask?.question ?? w.sheet_title ?? w.open?.[0] ?? w.answer_hint ?? 'Answer its sheet.'}</p>
     ${decisions.length ? html`<ol class="flist">${decisions.map(decisionItem)}</ol>` : ''}
     <div class="fanswer">${act}</div>
+  </article>`;
+}
+
+/** A ticket whose next move is the owner's (plan 044): what to do, and the ticket to do it from. */
+function moveCard(i, at) {
+  const x = i.row;
+  const to = href.ticket(x.project, x.subject);
+  return html`<article class="fcard decision" data-focus-item="${i.id}" data-focus-at="${at}">
+    ${cardHead('decision', link(to, subjectTitle(x)), [projName(x.project), 'your move on the ticket', waited(i)])}
+    <p class="fask">${moveSays(i)}</p>
+    <div class="fanswer"><a class="btn primary" href="${to}">Open the ticket</a></div>
   </article>`;
 }
 
@@ -79,7 +96,7 @@ export function viewFocus() {
     <div class="ftop">${back}<span class="fsection">${reviewing ? 'To review' : 'To answer'}</span>
       <div class="fprog"><span class="fprog-track" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${at + 1}" aria-label="Your place in the queue"><span class="fprog-bar" style="width:${Math.round(((at + 1) / items.length) * 100)}%"></span></span><span class="fprog-n">${at + 1} of ${items.length}</span></div>
       ${behind.length ? html`<button class="chip fbehind" data-focus-go="${behind[0].id}">${behind.length} still to answer</button>` : ''}</div>
-    ${i.kind === 'gate' ? gateCard(i, at) : sessionCard(i, at)}
+    ${i.kind === 'gate' ? gateCard(i, at) : i.kind === 'move' ? moveCard(i, at) : sessionCard(i, at)}
     <nav class="fnav" aria-label="Move through the queue">${go(prev, 'k', '← Back', 'The previous item (K)')}
       <span class="fnav-mid"><button class="btn ghost" data-focus-skip="${skipKey(i)}" data-focus-then="${next?.id ?? ''}" data-key="s" title="Later: it goes to the end of the queue (S)">Skip for now</button>${seen}</span>
       ${go(next, 'j', 'Next →', 'The next item (J)')}</nav>

@@ -210,9 +210,9 @@ test('a status nobody counts is named, never "none left open"', T, async () => {
   assert.doesNotMatch(asked, /None left open/);
 });
 
-test('a matrix this page cannot count says so, and does not read as no matrix', T, async () => {
+test('a matrix this page cannot count points to the run report in plain words (plan 044), and does not read as no matrix', T, async () => {
   const asked = tile(await at('#/t/a/ABC-55'), 'Done so far');
-  assert.match(asked, /cannot count/);
+  assert.match(asked, /acceptance criteria are in the run(&#39;|&#x27;|')s report/);
   assert.doesNotMatch(asked, /not recorded/);
 });
 

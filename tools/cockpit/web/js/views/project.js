@@ -42,8 +42,8 @@ export async function viewProject(id) {
     <div><div class="crumbs">${link('#/', 'Now')} / project</div>
     <div class="hero"><div><h1>${projName(id)}</h1><div class="status-text">${count('problem') ? pill('fail', `${count('problem')} with a problem`) : ''}${count('working', 'process') ? html`${pill('busy', `${count('working', 'process')} working`)}` : ''}${
       count('asks', 'review', 'pr_feedback') ? pill('idle', `${count('asks', 'review', 'pr_feedback')} need you`) : ''}${count('pr_waiting') ? pill('prwait', `${count('pr_waiting')} PR waiting`) : ''}${count('pending', 'unconcluded') ? pill('partial', `${count('pending', 'unconcluded')} left open`) : ''}${
-        count('done') ? pill('done', `${count('done')} done`) : ''}<span class="muted">${plural(all.length,
-          'task')} · last activity ${ago(p.last)}</span></div>
+        count('done') ? pill('done', `${count('done')} done`) : ''}<span class="muted">${plural(onBoard.length,
+          'task')} with work on the board${all.length > onBoard.length ? ` · ${all.length - onBoard.length} in History` : ''} · last activity ${ago(p.last)}</span></div>
     <div class="meta">${p.registered ? '' : 'Work whose folder matches no registered project. '}${p.repos?.length ? html`Repositories: ${
       p.repos.map((r) => (r.name !== r.key ? `${r.key} · ${r.name}` : r.key)).join(', ')}. ` : ''}${p.lessons ? html`${plural(p.lessons,
         'lesson')} waiting for triage in the Vault inbox.` : ''}</div></div></div></div>

@@ -34,7 +34,7 @@ function askedBlock(row) {
   const rows = criteriaOfRow(row);
   if (!rows) {
     const shaped = taskRuns(row).some((r) => r.criteria);
-    return html`<p class="ov-none">${shaped ? 'A run recorded a matrix in a shape this page cannot count. Its report has it.' : 'Acceptance criteria not recorded.'}</p>`;
+    return html`<p class="ov-none">${shaped ? 'The acceptance criteria are in the run\'s report.' : 'Acceptance criteria not recorded.'}</p>`;
   }
   const asked = askedOf(rows);
   const c = counts(asked);

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { loadProjects } from '../which-lite.mjs';
 import { alertsOf } from './alerts.mjs';
+import { lastCronRuns } from './sources/crons.mjs';
 import { LIMITS } from './limits.mjs';
 import { BOARD } from './shared/settle.mjs';
 import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, runInUse, sessionMilestones, sessionStory, sessionWaits, sharedOutcome, taskMilestones, taskState } from './progress.mjs';
@@ -329,7 +330,9 @@ export function buildSnapshot(opts) {
   for (const s of sessions) if (!s.story) s.story = sessionStory(s, { note: null, milestones: sessionMilestones(s, s.subject) });
 
   // Alerts by what they still mean (plan 013 D7): quality signals and alerts a later event resolved are kept apart.
-  const raised = alertsOf({ runs, sessions, now, pathExists });
+  // Plan 044 D4: the scheduled jobs' newest runs, from the repositories' own folders, read at most once a minute.
+  const crons = fresh(cache, 'crons', () => lastCronRuns(projects));
+  const raised = alertsOf({ runs, sessions, crons, now, pathExists });
   const life = alertLifecycle(raised, tasks);
   const alerts = life.alerts;
   const mentionedIds = new Set(sessions.filter((s) => s.relation === 'mentioned').map((s) => s.id));

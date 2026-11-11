@@ -1,13 +1,12 @@
 // @ts-check
 // Work: start a task, and every task on a card, in the columns that say what it asks of the operator (plans 028 and 029).
-import { SECTION_OF } from '../../../shared/stages.mjs';
 import { launchOptions } from '../api.js';
 import { html } from '../html.js';
 import { S } from '../state.js';
 import { launchState, runFolder, windowName } from '../ui/launch.js';
 import { card } from '../ui/parts.js';
-import { board } from '../ui/flowboard.js';
-import { listControls, rowResolved, wantedRows } from '../ui/tasklist.js';
+import { board, inProgressCount } from '../ui/flowboard.js';
+import { listControls } from '../ui/tasklist.js';
 
 /** The Start box (plan 029): the owner's text goes to a session with the router skill. Run here (plan 038) runs it from
  *  the cockpit, in one of the picked window's folders; In VS Code puts it in a new chat tab, and the owner presses Enter. */
@@ -29,12 +28,13 @@ function startBox(data) {
       <button class="btn ghost" data-start-go="1" title="A new chat tab with the text in its box; press Enter there">↗ In VS Code</button>
     </div>
     ${where}
-    <div class="start-note" role="status">${st.startResult ?? 'A session reads it, says which playbook fits and why, and follows that playbook. Tickets nobody started show here once the tracker is connected (plan 027).'}</div>`);
+    <div class="start-note" role="status">${st.startResult ?? 'A session reads it, says which playbook fits and why, and follows that playbook. Tickets nobody started show on the board once the tracker is connected.'}</div>`);
 }
 
 export async function viewWork({ read = launchOptions } = {}) {
   const rows = S.snap.subjects.filter((r) => !r.alias_of && (S.project === 'all' || r.project === S.project));
-  const n = wantedRows(rows).filter((r) => SECTION_OF[r.work_state] === 'active' && !rowResolved(r)).length;
+  // Plan 044: the board's own count, so the heading and the In progress column never show two numbers.
+  const n = inProgressCount(rows, { project: S.project === 'all' ? null : S.project });
   return html`<div class="page-head"><div><h1>Work</h1><div class="sub">One card per ticket or plan, ${n} in progress. Open one to see its pull requests, activities and sessions.</div></div></div>
     ${startBox(await read())}${listControls()}${board(rows, { withProject: true, project: S.project === 'all' ? null : S.project })}`;
 }

@@ -53,9 +53,14 @@ export function ranChips(r) {
 export function endState(row) {
   const o = row.outcome;
   const [, icon, label] = TASK_OUTCOME[o?.value] ?? ['', '•', 'Nobody is working on it now'];
-  const cls = o?.closed ? (o.success ? 'done' : 'quiet') : 'quiet';
+  // Plan 044: the work can be done while its PR is still open; then the delivery, not the closing note, says what is left.
+  const d = row.delivery;
+  // At the Pull request station the PR is live; one closed without merging sends the ticket back to Build (review 2).
+  const prOpen = o?.closed && d?.pr != null && d.at === 'pr';
+  const cls = prOpen ? 'quiet' : o?.closed ? (o.success ? 'done' : 'quiet') : 'quiet';
+  const left = prOpen ? ` · PR #${d.pr} is not merged yet: ${d.holder === 'you' ? 'your move' : 'it waits on others'}` : o?.closed ? ' · nothing waits for you' : '';
   const head = o?.reopened ? `▶ Reopened: a session worked on it after it was marked ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'closed'}`
-    : html`${icon} ${label}${o?.closed ? ' · nothing waits for you' : ''}`;
+    : html`${icon} ${label}${left}`;
   const why = !o ? '' : o.value === 'waiting' ? `Its closing note says ${TASK_OUTCOME[o.previous?.value]?.[2]?.toLowerCase() ?? 'done'}, but its session asked you something after it: it is done only when nothing waits for you.`
     : o.confidence === 'confirmed' ? `Confirmed by ${OUTCOME_FROM[o.from] ?? o.from}${o.status ? ` (${o.status})` : ''}.`
     : o.value === 'delivered' ? 'Probable: its sessions committed or opened a PR, but no closing note or run says it is finished.' : o.value === 'no_result'

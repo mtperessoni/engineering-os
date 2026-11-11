@@ -2,7 +2,7 @@
 // work says what happened, and the column says where each one is in the order of the work. The rules are shared/stages.mjs
 // flowColumn and shared/tasks.mjs; the state chip of each card is still plan 028's.
 import { plural } from '../../../shared/format.mjs';
-import { FLOW_COLUMNS, flowColumn } from '../../../shared/stages.mjs';
+import { FLOW_COLUMNS, SECTION_OF, flowColumn } from '../../../shared/stages.mjs';
 import { flowItems, mismatchOf, statusWord, tasksOf } from '../../../shared/tasks.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { FLOW_WORDS, SOURCE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
@@ -29,7 +29,8 @@ function sourceText(p) {
   const word = [SOURCE_WORDS[p.source] ?? p.source, p.where, p.keys?.length ? `${p.keys.length > 1 ? 'keys' : 'key'} ${p.keys.join(', ')}` : ''].filter(Boolean).join(' · ');
   const fresh = p.synced ? ` · updated ${ago(p.synced)}` : '';
   if (p.state === 'ok') return `${word} · ${plural(p.tasks.length, 'task')}${fresh}`;
-  if (p.state === 'not_connected') return `${word} · ${String(p.error ?? 'not connected')}`;
+  // Plan 044: the configuration detail ("project.yaml egress …") is the tooltip's and the steps'; the line says it in words.
+  if (p.state === 'not_connected') return `${word} · ${p.error === 'not read yet' ? 'not read yet' : 'not connected'}`;
   return `${word} · out of date${fresh}: ${String(p.error ?? 'the last read failed')}`;
 }
 
@@ -38,7 +39,7 @@ function sourceLine(joined, { project, withProject }) {
   if (!bound.length) return project ? html`<div class="fsource">${NO_SOURCE}</div>` : '';
   const trackers = bound.some((p) => p.source !== 'plans');
   const reading = trackers && (S.trackerReading || trackerState.held()?.running);
-  return html`<div class="fsource">${bound.map((p) => html`<span class="fsource-i ${p.state}">${withProject ? html`<b>${projName(p.project)}</b> ` : ''}${sourceText(p)}</span>`)}${
+  return html`<div class="fsource">${bound.map((p) => html`<span class="fsource-i ${p.state}"${p.error ? html` title="${p.error}"` : ''}>${withProject ? html`<b>${projName(p.project)}</b> ` : ''}${sourceText(p)}</span>`)}${
     trackers ? html`<button class="chip" data-tracker-refresh${reading ? html` disabled` : ''} title="Reads the tasks from the tracker again">${reading ? 'Reading…' : 'Refresh'}</button>` : ''}</div>`;
 }
 
@@ -89,7 +90,7 @@ function connectGuide(p) {
 
 /** What Pending says of a source it cannot list: never an empty column that reads as nothing to do. */
 function unread(joined, { project, withProject }) {
-  const lines = joined.filter((p) => p.state === 'not_connected' || p.state === 'failed').map((p) => html`<div class="fghost">${withProject ? html`<b>${projName(p.project)}</b> ` : ''}${sourceText(p)}.${p.tasks.length ? '' : ' Tasks nobody started cannot show until it is read.'}${connectGuide(p)}</div>`);
+  const lines = joined.filter((p) => p.state === 'not_connected' || p.state === 'failed').map((p) => html`<div class="fghost"${p.error ? html` title="${p.error}"` : ''}>${withProject ? html`<b>${projName(p.project)}</b> ` : ''}${sourceText(p)}.${p.tasks.length ? '' : ' Tasks nobody started cannot show until it is read.'}${connectGuide(p)}</div>`);
   if (project && !joined.some((p) => p.source)) lines.push(html`<div class="fghost">${NO_SOURCE}</div>`);
   return lines;
 }
@@ -102,7 +103,8 @@ function column(key, n, items, sub, body = '', after = '', opts = {}) {
     body}${p.items.map((i) => itemCard(i, opts))}${p.pager}${after}</div>`;
 }
 
-export function flowBoard(rows, { withProject = false, project = null } = {}) {
+/** The cards the flow board shows, before paging: one place, so a count beside the board counts the same cards. */
+function flowItemsOf(rows, { project = null } = {}) {
   const scope = new Set(rows);
   const all = S.snap.subjects.filter((r) => !r.alias_of);
   const joined = tasksOf(S.snap).filter((p) => !project || p.project === project);
@@ -117,6 +119,20 @@ export function flowBoard(rows, { withProject = false, project = null } = {}) {
   // Whose work each card is (plan 043): the Responsible and Role group counts every card the project filters keep.
   for (const i of listed) i.owner = ownerOfItem(S.snap, i);
   const items = listed.filter((i) => ownerKeeps(i.owner)).sort(inFlowOrder);
+  return { scope, joined, wanted, listed, items };
+}
+
+/** How many cards the board shows in progress (plan 044): the In progress column grouped by flow, the active tasks grouped
+ *  by state; Work's heading states this number, so it never disagrees with the column under it. */
+export function inProgressCount(rows, opts = {}) {
+  if (S.group === 'flow') return flowItemsOf(rows, opts).items.filter((i) => i.column === 'doing').length;
+  const joined = tasksOf(S.snap).filter((p) => !opts.project || p.project === opts.project);
+  const kept = rows.filter((r) => passRow(r, joined) && ownerKeeps(ownerOfRow(S.snap, r)));
+  return wantedRows(kept).filter((r) => SECTION_OF[r.work_state] === 'active' && !rowResolved(r)).length;
+}
+
+export function flowBoard(rows, { withProject = false, project = null } = {}) {
+  const { scope, joined, wanted, listed, items } = flowItemsOf(rows, { project });
   const opts = { withProject, project };
   const of = (key) => items.filter((i) => i.column === key);
   const silent = (i) => i.source === 'plans' && i.task && !i.task.status && !i.row;

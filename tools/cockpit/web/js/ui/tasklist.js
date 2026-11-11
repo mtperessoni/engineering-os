@@ -2,7 +2,7 @@
 // board (ui/taskboard.js), and one line from plain values. The rules are shared/stages.mjs workState, the words shared/vocab.mjs.
 import { isResolved } from '../../../shared/orchestrate.mjs';
 import { BOARD, settled } from '../../../shared/settle.mjs';
-import { SECTION_OF, WORK_STATES } from '../../../shared/stages.mjs';
+import { SECTION_OF, WORK_STATES, movedOf } from '../../../shared/stages.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { limitsOf, topicKeyOfRow } from '../../../shared/topics.mjs';
 import { NEXT_WORDS, PR_WORDS } from '../../../shared/vocab.mjs';
@@ -76,8 +76,8 @@ export function prFact(row) {
   return `${words.filter(Boolean).join(', ')}${more > 0 ? ` (+${more})` : ''}`;
 }
 
-/** When something really happened on the task (progress.mjs taskState): an open tab is not a move. */
-export const movedOf = (row) => row.state?.moved ?? row.last;
+// When something really happened on the task: one rule, in shared/stages.mjs (plan 044: Now's moves read it too).
+export { movedOf };
 
 /** The operator's resolve mark holds: nothing moved on the task since. Ad hoc rows share one mark, each by its own moves. */
 export const rowResolved = (r) => isResolved(S.resolved, topicKeyOfRow(r), ms(movedOf(r)) || 0);

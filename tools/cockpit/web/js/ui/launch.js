@@ -91,6 +91,8 @@ export function windowName(w) {
 
 export const launchText = () => launchPrompt(st);
 export const launchPick = (field, value) => { st[field] = value; st.result = null; };
+/** An alert's "Send an agent" (plan 044): New session with /alert-resolution and the alert as its prompt; the owner starts it. */
+export const alertPick = (prompt) => { Object.assign(st, { playbook: 'alert-resolution', target: '', prompt: String(prompt ?? ''), result: null }); };
 export const launchInput = (el) => { st[el.dataset.launchField] = el.value; };
 
 /** Open the tab; the form keeps its text when it fails, and clears it when the text is in the box. */

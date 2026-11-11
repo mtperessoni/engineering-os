@@ -116,6 +116,10 @@ export function taskStage({ outcome = null, milestones = [], prs = [], lights = 
 /** What a task is for the operator (plan 028), most urgent first; the page words them (WORK_STATE_WORDS in vocab.mjs). */
 export const WORK_STATES = ['problem', 'asks', 'pr_feedback', 'review', 'process', 'working', 'pr_waiting', 'pending', 'unconcluded', 'done'];
 /** Each state's section: whether it is in progress is what the filters and the header ask. */
+/** When something really happened on a task (progress.mjs taskState): an open tab is not a move. The boards' and Now's
+ *  "Recent only" read it (ui/tasklist.js, shared/inbox.mjs; plan 044). */
+export const movedOf = (row) => row.state?.moved ?? row.last;
+
 export const SECTION_OF = { problem: 'active', asks: 'active', pr_feedback: 'active', pr_waiting: 'active', review: 'active', process: 'active', working: 'active', pending: 'open', unconcluded: 'open', done: 'done' };
 
 /** A tracker status that says nobody started the task, in English or Portuguese: the whole status, so "Pending Review" or

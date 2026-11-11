@@ -185,7 +185,7 @@ export const LIGHT_WORDS = table({
  *  gate that no open session carries. */
 export const NEED_COUNT = table({
   waiting: ['stopped on a prompt', 'stopped on a prompt'], gate: ['run at a gate', 'runs at a gate'],
-  question: ['question', 'questions'], decision: ['decision', 'decisions'],
+  question: ['question', 'questions'], decision: ['decision', 'decisions'], move: ['ticket move', 'ticket moves'],
 });
 /** What there is to review, by kind, in Now's header: [one, many]. */
 export const REVIEW_COUNT = table({ problem: ['problem', 'problems'], check: ['result to check', 'results to check'], pending: ['with work left', 'with work left'], report: ['with no conclusion', 'with no conclusion'] });

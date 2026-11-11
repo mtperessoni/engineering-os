@@ -7,6 +7,32 @@ import { list as listTasks } from '../../cron/cron.mjs';
 
 const RUNS = 10; // run records summarised per job
 
+/** The newest run record of every job in each registered repository (plan 044 D4): files only, never the Task Scheduler,
+ *  so the alerts can read it on every rebuild. One entry per job that has a readable newest record: { project, job, last }. */
+export function lastCronRuns(projects, { read = (f) => fs.readFileSync(f, 'utf8'), dir = (d) => fs.readdirSync(d) } = {}) {
+  const out = [];
+  const seen = new Set();
+  for (const p of projects ?? []) for (const r of p.repos ?? []) for (const repo of r.paths ?? []) {
+    const runs = path.join(repo, '.claude', 'crons', 'runs');
+    let jobs = [];
+    try { jobs = dir(runs); } catch { continue; } // no scheduled job in this repository
+    for (const job of jobs) {
+      const key = `${path.resolve(repo).toLowerCase()}|${job}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      let files = [];
+      try { files = dir(path.join(runs, job)).filter((f) => /^\d{4}-.*\.json$/.test(f)).sort(); } catch { continue; }
+      for (const f of files.reverse()) {
+        let last = null;
+        try { last = JSON.parse(read(path.join(runs, job, f))); } catch { continue; } // a broken record: the one before it
+        out.push({ project: p.id, job, last });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 /** One entry per task: schedule, check, posting mode, the newest run in full and a summary of the recent ones. */
 export function cronsOf({ tasks = listTasks(), read = (f) => fs.readFileSync(f, 'utf8'), dir = (d) => fs.readdirSync(d) } = {}) {
   const json = (f) => { try { return JSON.parse(read(f)); } catch { return null; } };
