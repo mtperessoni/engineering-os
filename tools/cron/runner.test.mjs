@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inWindow, decide, scanPrs, claudeArgs, takeLock, runJob, resultOf, GUARD, UNATTENDED } from './runner.mjs';
+import { inWindow, decide, scanPrs, claudeArgs, takeLock, runJob, resultOf, credentials, validateJob, GUARD, UNATTENDED } from './runner.mjs';
 
 const T = { timeout: 10000 };
 const ME = '{me}';
@@ -14,6 +14,44 @@ const job = (over = {}) => ({
   check: { source: 'bitbucket-prs', repo: 'w/r', me: ME, max: 3 },
   run: { prompt: '/review {id} --no-post', cleanup: ['.out/{id}/head'] },
   permissionMode: 'acceptEdits', allowedTools: ['Read'], maxBudgetUsd: 3, timeoutMin: 30, publishes: false, ...over,
+});
+
+// --- credentials (plan 045 D3) ---------------------------------------------------------------------------------
+
+test('a job that names its project\'s variables reads only those, from the environment or the secrets file', T, () => {
+  const d = scratch();
+  const secrets = path.join(d, 'secrets.env');
+  fs.writeFileSync(secrets, '# local\nACME_BITBUCKET_TOKEN="file-token"\nOTHER=x\n');
+  const netrc = path.join(d, '.netrc');
+  fs.writeFileSync(netrc, 'machine api.bitbucket.org login shared password shared-pass\n');
+  const names = { user: 'ACME_BITBUCKET_USER', token: 'ACME_BITBUCKET_TOKEN' };
+  const env = { ACME_BITBUCKET_USER: 'acme-user', BITBUCKET_USER: 'globex-user', BITBUCKET_TOKEN: 'globex-token' };
+  assert.deepEqual(credentials({ env, netrc, secrets, names }), { user: 'acme-user', password: 'file-token' });
+  // Named but unset: no fallback to the generic variables or ~/.netrc, which another company's job may share.
+  assert.equal(credentials({ env: { BITBUCKET_USER: 'u', BITBUCKET_TOKEN: 't' }, netrc, secrets: path.join(d, 'none.env'), names }), null);
+  // A job file from before plan 045 names nothing: the generic variables, then ~/.netrc, as before.
+  assert.deepEqual(credentials({ env: { BITBUCKET_USER: 'u', BITBUCKET_TOKEN: 't' }, netrc, secrets }), { user: 'u', password: 't' });
+  assert.deepEqual(credentials({ env: {}, netrc, secrets }), { user: 'shared', password: 'shared-pass' });
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('a job may name its credential variables, never hold their values', T, () => {
+  const named = (over) => job({ check: { source: 'bitbucket-prs', repo: 'w/r', me: ME, max: 3, user_env: 'ACME_BITBUCKET_USER', token_env: 'ACME_BITBUCKET_TOKEN', ...over } });
+  assert.deepEqual(validateJob(named({})), []);
+  assert.ok(validateJob(named({ token_env: 'not a name!' })).some((e) => /token_env/.test(e)));
+  assert.ok(validateJob(named({ user_env: undefined })).some((e) => /both/.test(e)));
+  const leaked = { ...named({}), run: { prompt: 'review with acme-token-value-1' } };
+  assert.ok(validateJob(leaked, { env: { ACME_BITBUCKET_TOKEN: 'acme-token-value-1' } }).some((e) => /secret value/.test(e)));
+  // A value pasted where a name goes, and any other *_env key, are judged too (review 1).
+  assert.ok(validateJob(named({ token_env: 'pasted-value-here' })).some((e) => /token_env/.test(e)));
+  assert.ok(validateJob(named({ password_env: 'hunter2-not-a-name' })).some((e) => /password_env/.test(e)));
+  // The named token kept in the secrets file, where the guide puts it, is caught in the prompt too.
+  const d = scratch();
+  const secrets = path.join(d, 'secrets.env');
+  fs.writeFileSync(secrets, 'ACME_BITBUCKET_TOKEN=file-token-value-2\n');
+  const pasted = { ...named({}), run: { prompt: 'review with file-token-value-2' } };
+  assert.ok(validateJob(pasted, { env: {}, secrets }).some((e) => /secret value/.test(e)));
+  fs.rmSync(d, { recursive: true, force: true });
 });
 
 // --- window ---------------------------------------------------------------------------------------------------

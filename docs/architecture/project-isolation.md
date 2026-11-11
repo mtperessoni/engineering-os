@@ -21,6 +21,7 @@ Each project has `vault:projects/<id>/project.yaml` (fictional example):
 ```yaml
 id: p1                             # opaque: never a registered term, so paths and allowlist lines name no client
 name: ACME web product
+account: acme                      # its context in the user-level account map, or none (fictional repositories); plan 045
 repos:                             # one product, one or more repositories, each with a key
   fe:  { remote: "github.com/acme/acme-web" }   # resolved by remote, worktrees included; no machine path
   bff: { remote: "github.com/acme/acme-bff" }   # legacy `paths:` globs are optional
@@ -30,18 +31,18 @@ sensitivity: confidential          # public | internal | confidential | restrict
 confidential_terms: [acme, acme-web]   # scanned before anything leaves the project
 remote: allowed                    # allowed | local-only; restricted is always local-only (stores-and-layout, Vault remote)
 related: [acme-admin]              # another product: reads allowed without asking, still logged; never edits
-egress: [model, "mcp:tracker"]     # external destinations this project accepts (security-and-privacy §1)
+egress: [model, "mcp:atlassian"]   # external destinations this project accepts (security-and-privacy §1); mcp:<tool> names a server of its account context
 team_docs: ["docs/", "CLAUDE.md", ".claude/rules/"]
 bindings:                          # parameters components read at the step that needs them (§5)
   pr_base: { fe: main, bff: release }   # a binding may be keyed by repository
   pr_host: github
-  tracker: { kind: jira, key: ACME }
+  tracker: { kind: jira, key: ACME, user_env: ACME_JIRA_USER, token_env: ACME_JIRA_TOKEN }   # variable names only; values in the secrets file
   test_cmd: { fe: "npx jest <path>", bff: "npm test -- <path>" }
 overrides:                         # default rules this project replaces, each with its reason (§5)
   R-LANG-01: "the team writes its docs in Portuguese; artifacts in this repository follow the team"
 ```
 
-A project is a **product**: one or more repositories delivered together, such as a front end and its BFF, which share one run, one review over the combined diff and one overlay. An agent edits only the repositories of the active project; `related` grants reads of another product, never edits.
+A project is a **product**: one or more repositories delivered together, such as a front end and its BFF, which share one run, one review over the combined diff and one overlay. An agent edits only the repositories of the active project; `related` grants reads of another product, never edits. How to set a project up on a machine, with its account context and credentials, step by step: [configure-projects.md](../guides/configure-projects.md).
 
 `eos which` resolves the **repository being edited** to a project ID, not the IDE workspace. It matches the normalised remote URL and the git common directory first and the path globs second, and a repository that matches nothing is unregistered: its writes go to the git-ignored `inbox/unregistered/` ([stores-and-layout](stores-and-layout.md#vault-remote-and-the-project-boundary) rule 3). In the history, nearly all sessions that edited one client repository were opened from a multi-root workspace whose first folder was another project. They loaded that project's instructions and memory: about 67.6k first-turn tokens (Vault os-plan/research/historical-pattern-analysis.md §5). A hook cannot unload what the harness already loaded. So the SessionStart hook prints `Active project: <id>` for the session's folder and its scope directories, and warns when the workspace holds other registered projects. The hook cannot know which file a task will edit, so the edit-time check is the bootstrap's project rule: when a task would edit a repository of another project, the agent edits nothing there and asks to reopen the session in the right repository (LL-09). Unregistered directories run with global and personal scope only.
 

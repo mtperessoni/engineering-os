@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { taskXml, taskPath, validateJob, install, sync, list, whoami } from './cron.mjs';
+import { taskXml, taskPath, validateJob, install, sync, list, whoami, namesFrom } from './cron.mjs';
 
 const T = { timeout: 10000 };
 const job = (over = {}) => ({
@@ -99,6 +99,13 @@ test('whoami reads the account uuid from /user, else from the PRs that nickname 
   };
   assert.deepEqual(await whoami({ repo: 'w/r', nickname: 'me', http }), { uuid: '{u2}', via: 'the author of PR #9: Me Myself (me); confirm it is you' });
   await assert.rejects(whoami({ repo: 'w/r', http }), /nickname/);
+});
+
+test('whoami names both credential variables or neither: one alone would fall back to another company login', T, () => {
+  assert.deepEqual(namesFrom('ACME_BITBUCKET_USER', 'ACME_BITBUCKET_TOKEN'), { user: 'ACME_BITBUCKET_USER', token: 'ACME_BITBUCKET_TOKEN' });
+  assert.equal(namesFrom(undefined, undefined), null);
+  assert.throws(() => namesFrom('ACME_BITBUCKET_USER', undefined), /both/);
+  assert.throws(() => namesFrom(undefined, 'ACME_BITBUCKET_TOKEN'), /both/);
 });
 
 test('list reads the Claude Crons tasks with their state in English and their dates as ISO', T, () => {

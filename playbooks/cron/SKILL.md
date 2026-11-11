@@ -2,10 +2,10 @@
 name: cron
 description: >-
   Use when the owner asks to schedule, list, pause, resume, remove or run now a recurring job of this project, such as a PR review every few hours ("/cron add", "agenda um review de PR de 3 em 3 horas"). Do not use when the ask is a one-off run, a /loop or a cloud /schedule routine.
-compatibility: "Windows Task Scheduler, Node and git; Bitbucket credentials as BITBUCKET_USER/BITBUCKET_TOKEN user variables or ~/.netrc."
+compatibility: "Windows Task Scheduler, Node and git; the project's Bitbucket credentials, by the variable names its project.yaml gives, as user variables or in the Engineering OS secrets file."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.1.2"
+  eos-version: "0.1.3"
   eos-maturity: "draft"
   eos-origin: "Plan 021 (2026-11-08): the owner asked for recurring PR reviews per project (scan Bitbucket, skip PRs that are theirs or still have open comments of theirs), easy to register, visible in the cockpit, and running without Engineering OS."
   eos-owner: "owner"
@@ -44,7 +44,7 @@ Read `shared/run-contract.md` first, only its §5, for its gates and outward-act
 1. Work out each field, asking the owner only for what the project cannot tell you:
    - `name`: lower-case letters, digits and dashes (`pr-review`).
    - `every`, `from`, `to`, `days`: for example `3h`, `09:00`, `18:00`, `mon-fri`; `to` is included.
-   - `check`: `{ "source": "bitbucket-prs", "repo": "<workspace>/<repo>", "me": "<uuid>", "max": 3 }`. The repo comes from `git remote get-url origin`; `me` from `<cron> whoami --bitbucket <workspace>/<repo>` (add `--nickname <name>` when the token cannot read the account); it prints the uuid and where it came from, and the owner confirms it is theirs on the decision sheet. When `sync` says the task belongs to another repository, rename the job.
+   - `check`: `{ "source": "bitbucket-prs", "repo": "<workspace>/<repo>", "me": "<uuid>", "max": 3, "user_env": "<VAR>", "token_env": "<VAR>" }`. The repo comes from `git remote get-url origin`; `user_env` and `token_env` are the variable names of the project's `bindings.pr_api` in its Vault `project.yaml` (Core `docs/guides/configure-projects.md`), so the job never uses another company's login; `me` from `<cron> whoami --bitbucket <workspace>/<repo> --user-env <VAR> --token-env <VAR>` (add `--nickname <name>` when the token cannot read the account); it prints the uuid and where it came from, and the owner confirms it is theirs on the decision sheet. When `sync` says the task belongs to another repository, rename the job.
    - `run`: `{ "prompt": "/<skill> {id} <its no-post flag>" }` for a skill, or `{ "agent": "<agent>", "prompt": "Review PR {id} ..." }` for an agent. `{id}` is the PR id. Add `cleanup` with the worktrees the skill creates per PR and `drafts` with the output files worth keeping, both relative to `cwd` with `{id}`.
    - `cwd`: a worktree dedicated to the job, on a branch that has the skill or agent, so the owner's checkout is never touched. When there is none, propose the `git worktree add` command and let the owner decide.
    - `allowedTools`: read the skill or agent and list exactly what it uses, in the harness's permission syntax: the shell command prefixes of its scripts and git, file reading, searching and writing, subagents, and the connector tools it calls. Never every shell command.
@@ -56,6 +56,6 @@ Read `shared/run-contract.md` first, only its §5, for its gates and outward-act
 ## Rules
 
 - A job never approves, requests changes or merges. It posts comments only when the owner sets `publishes: true` on the decision sheet ([R-OUT-01], plan 021 D1): then drop the skill's no-post flag from `run.prompt` and allow its post script; a job that names `drafts` counts as reviewed only when it wrote one.
-- No secret in a job file; credentials stay in the owner's user variables or `~/.netrc`.
+- No secret in a job file: it names the project's credential variables, whose values stay in the owner's user variables or the secrets file. A job that names none falls back to `BITBUCKET_USER`/`BITBUCKET_TOKEN` or `~/.netrc`, shared by every project: add the two names when you change such a job.
 - Register jobs only for the repository this session was opened in (R-PROJ-01).
 - A start that found nothing to review starts no Claude; do not add a job that reviews on every start.

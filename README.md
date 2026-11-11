@@ -96,7 +96,7 @@ node tools/doc-audit/check.mjs --list-checks
 node --test "tools/**/*.test.mjs"        # run the offline unit tests
 ```
 
-Then import the rule pack from your user-level `CLAUDE.md` (one `@` import per file in [rules/](rules/)), point the resolver at your Vault through the git-ignored `local/vault.path` or the `EOS_VAULT` variable, and invoke a playbook by name in Claude Code, for example `/bug-resolution ABC-123`.
+Then import the rule pack from your user-level `CLAUDE.md` (one `@` import per file in [rules/](rules/)), point the resolver at your Vault through the git-ignored `local/vault.path` or the `EOS_VAULT` variable, register each project with its account context and credentials ([docs/guides/configure-projects.md](docs/guides/configure-projects.md), checked by `node tools/config-check.mjs`), and invoke a playbook by name in Claude Code, for example `/bug-resolution ABC-123`.
 
 ## Repository layout
 

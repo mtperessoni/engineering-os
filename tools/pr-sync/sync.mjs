@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { loadProjects } from '../which-lite.mjs';
 import { locateVault, normRemote } from '../lib/locate.mjs';
+import { withSecrets } from '../lib/secrets.mjs';
 import { parse as parseSubset } from '../lib/yaml-subset.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { toYaml, redactText, slug } from '../run-log/log.mjs';
@@ -143,6 +144,16 @@ export function subjectFor(pr, { prefixes = [], subjects = [], repoKey = null })
     ?? (repoKey ? byLower.get(`pr-${slug(repoKey)}-${pr.number}`.toLowerCase()) : undefined)
     ?? (pr.branch ? byLower.get(`wip-${slug(pr.branch)}`) : undefined)
     ?? null;
+}
+
+/** Where a PR read from a host with no author filter goes. Yours (or an unknown author: `mine` null) takes its
+ *  subject. A teammate's PR on one of your ticket or branch folders is not your move, so it goes only to its own
+ *  review folder, pr-<repo>-<n>, when a review created one; else nowhere. */
+export function placeFor(pr, ctx, { mine }) {
+  const subject = subjectFor(pr, ctx);
+  if (!subject || mine !== false || /^pr-/i.test(subject)) return subject;
+  const review = subjectFor(pr, { ...ctx, prefixes: [] });
+  return review && /^pr-/i.test(review) ? review : null;
 }
 
 function ghRun(args) {
@@ -342,6 +353,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       const h = hostOf(r.remote);
       if (!h) continue;
       let prs;
+      const chosen = new Map(); // a PR's folder when the reading loop decided it (placeFor)
       if (h.host === 'github') {
         try { prs = JSON.parse(run(['pr', 'list', '-R', h.repo, '--author', '@me', '--state', 'all', '--limit', String(LIMIT), '--json', FIELDS])).map((x) => prRecord(x, h.repo)); }
         catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
@@ -385,8 +397,10 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         prs = [];
         for (const x of raws) {
           const pr = bbRecord(x, h.repo, me);
-          const subject = subjectFor(pr, { ...ctx, repoKey: r.key });
-          if (subject && me && !/^pr-/i.test(subject) && x.author?.account_id !== me) continue;
+          const ctxR = { ...ctx, repoKey: r.key };
+          const subject = placeFor(pr, ctxR, { mine: me ? x.author?.account_id === me : null });
+          if (subjectFor(pr, ctxR) && !subject) continue;
+          chosen.set(pr, subject);
           if (subject && (pr.state === 'open' || pr.state === 'draft')) {
             try {
               const res = await fetchFn(`${String(base).replace(/\/+$/, '')}/${h.repo}/pullrequests/${pr.number}/statuses?pagelen=50&fields=values.state`, { headers: basicAuth(user, token) });
@@ -399,7 +413,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       read++;
       sources.add(h.host === 'github' ? 'github' : 'bitbucket');
       for (const pr of prs) {
-        const subject = subjectFor(pr, { ...ctx, repoKey: r.key });
+        const subject = chosen.has(pr) ? chosen.get(pr) : subjectFor(pr, { ...ctx, repoKey: r.key });
         if (!subject) { unmatched++; continue; }
         if (!bySubject.has(subject)) bySubject.set(subject, []);
         bySubject.get(subject).push(pr);
@@ -466,14 +480,14 @@ async function main(argv) {
     const log = (line) => { try { fs.appendFileSync(path.join(vault, 'local', 'pr-sync-errors.log'), `${new Date().toISOString()} ${line}\n`); } catch { /* nowhere to say it */ } };
     try {
       markRun(vault);
-      const r = await syncVault({ vault });
+      const r = await syncVault({ vault, env: withSecrets(process.env) });
       const held = new Set(r.skipped.filter((s) => !s.repo).map((s) => s.project));
       for (const s of r.skipped) if (held.has(s.project)) log(`${s.project}${s.repo ? ` ${s.repo}` : ''}: ${s.reason}`);
       return 0;
     } catch (e) { log(e.message); return 1; }
   }
   try {
-    const r = await syncVault({ vault, project: opt('--project'), dryRun: argv.includes('--dry-run') });
+    const r = await syncVault({ vault, env: withSecrets(process.env), project: opt('--project'), dryRun: argv.includes('--dry-run') });
     const n = r.written.reduce((s, w) => s + w.prs, 0);
     console.log(`pr-sync: ${n} PR(s) in ${r.written.length} subject(s)${argv.includes('--dry-run') ? ' (dry run, nothing written)' : ''} · ${r.removed.length} stale file(s) removed · ${r.unmatched} unmatched · ${r.skipped.length} skipped`);
     for (const w of r.written) console.log(`  ${w.project}/${w.subject}: ${w.prs}`);

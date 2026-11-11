@@ -61,7 +61,7 @@ const MODES = ['default', 'acceptEdits', 'plan', 'dontAsk'];
 
 /** The reasons a job cannot be registered or started; empty when it can. A secret never goes into a job or its task.
  *  `publishes: true` is the owner's standing request to post comments (R-OUT-01, plan 021 D1); approval stays denied. */
-export function validateJob(job, { env = process.env, name } = {}) {
+export function validateJob(job, { env = process.env, name, secrets = SECRETS } = {}) {
   const errs = [];
   if (name !== undefined && !/^[a-z0-9][a-z0-9-]{0,40}$/.test(name)) errs.push('name must be lower-case letters, digits and dashes');
   if (job.publishes !== undefined && typeof job.publishes !== 'boolean') errs.push('publishes must be true or false');
@@ -80,10 +80,16 @@ export function validateJob(job, { env = process.env, name } = {}) {
   if (!SOURCES.includes(job.check?.source)) errs.push(`check.source must be one of ${SOURCES.join(', ')}`);
   else if (!job.check.repo || !job.check.me) errs.push('check needs repo (<workspace>/<repo>) and me (your account uuid)');
   if (typeof job.run?.prompt !== 'string' || !job.run.prompt.trim()) errs.push('run.prompt is required');
-  const token = env.BITBUCKET_TOKEN && env.BITBUCKET_TOKEN.length >= 8 ? env.BITBUCKET_TOKEN : null;
+  // The job may name its project's credential variables (plan 045 D3), the names its project.yaml gives; never a value.
+  const names = credentialNames(job.check);
+  if (Boolean(job.check?.user_env) !== Boolean(job.check?.token_env)) errs.push('check: name both user_env and token_env, or neither');
+  // The named token wherever it is kept (the environment or the secrets file), so a pasted value is caught too.
+  const tokens = [env.BITBUCKET_TOKEN, names && secretOf(names.token, env, secrets)].filter((t) => t && t.length >= 8);
   const walk = (v, key) => {
-    if (key && /token|password|secret|api.?key|credential/i.test(key)) errs.push(`holds a secret: ${key}`);
-    if (typeof v === 'string' && (/\b(ATBB|ATATT)[A-Za-z0-9_-]{10,}/.test(v) || (token && v.includes(token)))) errs.push(`holds a secret value${key ? ` in ${key}` : ''}`);
+    // A *_env key holds a variable's name, in capitals: anything else may be a value pasted in its place.
+    if (key && /_env$/.test(key) && v !== undefined && !VAR_NAME.test(String(v))) errs.push(`${key} must be the name of a variable in capitals, like ACME_BITBUCKET_TOKEN`);
+    if (key && !/_env$/.test(key) && /token|password|secret|api.?key|credential/i.test(key)) errs.push(`holds a secret: ${key}`);
+    if (typeof v === 'string' && (/\b(ATBB|ATATT)[A-Za-z0-9_-]{10,}/.test(v) || tokens.some((t) => v.includes(t)))) errs.push(`holds a secret value${key ? ` in ${key}` : ''}`);
     if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, Array.isArray(v) ? key : k);
   };
   walk(job, '');
@@ -299,8 +305,36 @@ function gitSync(args, cwd) {
 }
 
 // --- Bitbucket --------------------------------------------------------------------------------------------------------
-/** Bitbucket credentials as the owner's other tools read them: BITBUCKET_USER/BITBUCKET_TOKEN, else ~/.netrc. */
-export function credentials({ env = process.env, netrc = path.join(os.homedir(), '.netrc') } = {}) {
+const VAR_NAME = /^[A-Z][A-Z0-9_]*$/;
+// Engineering OS's local secrets file (Core tools/lib/secrets.mjs); read here too, as this runner imports nothing.
+const SECRETS = path.join(os.homedir(), '.config', 'engineering-os', 'secrets.env');
+
+/** The credential variables a job names (check.user_env and check.token_env), or null when it names none. */
+export function credentialNames(check) {
+  return check?.user_env && check?.token_env ? { user: String(check.user_env), token: String(check.token_env) } : null;
+}
+
+/** One variable: set in the environment, else a KEY=value line of the secrets file; null when neither has it. */
+function secretOf(name, env, file) {
+  if (env[name]) return env[name];
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (m?.[1] === name) return m[2].replace(/^(["'])(.*)\1$/, '$2') || null;
+  }
+  return null;
+}
+
+/** Bitbucket credentials. A job that names its project's variables (plan 045 D3) gets those or none: never the
+ *  generic ones, which another company's job may share. A job file from before names nothing, and gets
+ *  BITBUCKET_USER/BITBUCKET_TOKEN, else ~/.netrc, as the owner's other tools read them. */
+export function credentials({ env = process.env, netrc = path.join(os.homedir(), '.netrc'), secrets = SECRETS, names = null } = {}) {
+  if (names) {
+    const user = secretOf(names.user, env, secrets);
+    const password = secretOf(names.token, env, secrets);
+    return user && password ? { user, password } : null;
+  }
   if (env.BITBUCKET_USER && env.BITBUCKET_TOKEN) return { user: env.BITBUCKET_USER, password: env.BITBUCKET_TOKEN };
   let text = '';
   try { text = fs.readFileSync(netrc, 'utf8'); } catch { return null; }
@@ -316,9 +350,11 @@ export function credentials({ env = process.env, netrc = path.join(os.homedir(),
   return m?.user && m?.password ? m : null;
 }
 
-function bitbucketHttp() {
-  const c = credentials();
-  if (!c) throw new Error('no Bitbucket credentials (BITBUCKET_USER/BITBUCKET_TOKEN or ~/.netrc)');
+const missing = (names) => (names ? `set ${names.user} and ${names.token} (the job's check.user_env and check.token_env) as user variables or in ${SECRETS}` : 'BITBUCKET_USER/BITBUCKET_TOKEN or ~/.netrc');
+
+function bitbucketHttp(names = null) {
+  const c = credentials({ names });
+  if (!c) throw new Error(`no Bitbucket credentials: ${missing(names)}`);
   const auth = `Basic ${Buffer.from(`${c.user}:${c.password}`).toString('base64')}`;
   return async (url) => {
     const r = await fetch(url, { headers: { Authorization: auth, Accept: 'application/json' } });
@@ -415,12 +451,13 @@ async function main(argv) {
   const jobDir = path.dirname(fileURLToPath(import.meta.url));
   if (argv.includes('--check-only')) {
     const job = JSON.parse(fs.readFileSync(path.join(jobDir, `${name}.json`), 'utf8'));
-    const { prs } = await scanPrs({ check: job.check, http: bitbucketHttp(), state: readJson(path.join(jobDir, 'state', `${name}.json`), {}) });
+    const { prs } = await scanPrs({ check: job.check, http: bitbucketHttp(credentialNames(job.check)), state: readJson(path.join(jobDir, 'state', `${name}.json`), {}) });
     for (const p of prs) console.log(`${p.id}\t${p.reason}\t${p.review ? 'review' : 'skip'}\t${p.title ?? ''}`);
     return 0;
   }
   let http;
-  try { http = bitbucketHttp(); } catch (e) { http = async () => { throw e; }; }
+  // The job's own variables when it names them; an unreadable job file is runJob's to report.
+  try { http = bitbucketHttp(credentialNames(readJson(path.join(jobDir, `${name}.json`), {}).check)); } catch (e) { http = async () => { throw e; }; }
   const rec = await runJob({ jobDir, name, http });
   console.log(`${rec.outcome}${rec.reason ? `: ${rec.reason}` : ''}`);
   return ['error', 'failed', 'breach'].includes(rec.outcome) ? 1 : 0;
