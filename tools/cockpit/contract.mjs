@@ -345,6 +345,8 @@
  * @property {{lanes: {key: string, title: string}[], marks: Mark[], phases?: Phase[]}} timeline
  * @property {Waiting|null} waiting
  * @property {boolean} [state_behind] plan 024: the ledger shows a gate waiting while state.yaml says otherwise (its state file lags)
+ * @property {'hyper'|null} [mode] plan 042: the run passes its gates on its own (`--hyper`), until a revoke
+ * @property {{sheet: string, item: string|number, option: string|null, ts: string|null}[]} [assumed] plan 042: the choices the mode took for the owner
  * @property {string[]} [session_ids] sessions stamped on its ledger lines
  * @property {{outcome: string, findings: string|null, not_done: string[], next: string[]}|null} [said] what its report says, in its words, once closed (plan 032)
  * @property {{id: string, kind: string, expected: string, status: 'confirmed'|'probable'|'not_run'|'unmet'|'other', note: string}[]|null} [criteria] its acceptance matrix, one row per criterion; [] when it has a matrix in a shape that cannot be counted (plan 032)

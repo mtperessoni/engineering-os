@@ -8,7 +8,7 @@ import { CLOSED, WAITING } from '../shared/vocab.mjs';
 import { laneOf } from './core.mjs';
 import { FILES_MAX, arr, cached, str, subdirs } from './read.mjs';
 import { subjectDirs } from './vault.mjs';
-import { askErrors } from '../../run-state/ledger.mjs';
+import { askErrors, ownerReplied } from '../../run-state/ledger.mjs';
 
 /** A valid ask, reduced to the fields the cockpit shows. */
 const askOf = (a) => ({ kind: a.kind, question: a.question.trim(), items: (a.items ?? []).map((i) => ({ n: i.n, title: i.title.trim(),
@@ -182,6 +182,26 @@ export function phaseSpans(lanes, marks, status, waiting) {
   });
 }
 
+/** Hyper mode (plan 042, playbooks/_shared/hyper.md §2): on while its last mode line (the pilot's `autonomous` too) has no
+ *  revoke after it; the assumed decisions stay listed after a revoke, because they were taken. */
+export function modeOf(events) {
+  let mode = null; const assumed = [];
+  for (const e of events) {
+    if (e?.kind !== 'answer') continue;
+    if ((e.sheet === 'hyper' || e.sheet === 'autonomous') && e.item === 'mode') mode = 'hyper';
+    else if ((e.sheet === 'hyper' || e.sheet === 'autonomous') && e.item === 'revoked') mode = null;
+    else if (e.assumed === true) assumed.push({ sheet: e.sheet, item: e.item, option: e.option ?? null, ts: e.ts ?? null });
+  }
+  return { mode, assumed };
+}
+
+/** The timeline's words for an answer: a standing one written while the mode is on is the mode's, never the owner's;
+ *  any other (a PR asked for at the go-ahead, an evaluation's answers) holds the owner's own words. */
+export function answerLabel(e, inMode) {
+  if (e.standing !== true || !inMode) return `your answer: ${e.sheet} item ${e.item}`;
+  return `hyper: ${e.sheet} item ${e.item}${e.assumed === true ? `, assumed ${e.option ?? ''}`.trimEnd() : ''}`;
+}
+
 export function readRun(loc, { cache, phases, skipped }) {
   const stateFile = path.join(loc.dir, 'state.yaml');
   const base = { id: `${loc.project}/${loc.subject}/${loc.folder}`, project: loc.project, subject: loc.subject, folder: loc.folder, dir: loc.dir, files: listFiles(loc.dir), sessions: [], problems: [] };
@@ -208,11 +228,13 @@ export function readRun(loc, { cache, phases, skipped }) {
   const lanes = ph ? ph.lanes.map((l) => ({ ...l })) : [];
   const marks = [];
   let lane = lanes[0]?.key;
+  let inMode = false;
   for (const e of events) {
+    if (e.kind === 'answer' && (e.sheet === 'hyper' || e.sheet === 'autonomous')) inMode = e.item === 'mode' ? true : e.item === 'revoked' ? false : inMode;
     if (e.kind === 'step') { lane = laneOf(e.step, lane, ph); marks.push({ ts: e.ts, kind: 'step', lane, label: e.step, detail: e.result }); }
     else if (e.kind === 'gate') { lane = laneOf(e.id, lane, ph); marks.push({ ts: e.ts, kind: 'gate', lane, label: e.id, result: e.result, detail: e.evidence }); }
     // The owner's own words and process commands stay in the ledger (CKP-NFR-05); the page gets what and when.
-    else if (e.kind === 'answer') marks.push({ ts: e.ts, kind: 'answer', lane, label: `your answer: ${e.sheet} item ${e.item}` });
+    else if (e.kind === 'answer') marks.push({ ts: e.ts, kind: 'answer', lane, label: answerLabel(e, inMode) });
     else if (e.kind === 'side_effect') marks.push({ ts: e.ts, kind: 'side_effect', lane, label: e.action, detail: e.target });
     else if (e.kind === 'review') marks.push({ ts: e.ts, kind: 'review', lane, label: `review r${e.round}`, result: e.result, detail: `C${e.critical} H${e.high} M${e.medium} L${e.low}` });
     else if (e.kind === 'process') marks.push({ ts: e.ts, kind: 'process', lane, label: `process ${e.event} (${e.pid ?? e.task_id})` });
@@ -234,7 +256,8 @@ export function readRun(loc, { cache, phases, skipped }) {
   // Plan 024: a gate the ledger shows waiting, with no answer line after it, waits even when state.yaml lags behind (a
   // run that stopped at its ship sheet without rewriting its state); `state_behind` lets the page say so.
   // By line position, not time: the ledger is append-only, and an answer in the same second or without a time still counts.
-  const answeredAfter = (g) => events.slice(events.lastIndexOf(g) + 1).some((e) => e.kind === 'answer');
+  // Only the owner's own answer ends a wait: a standing one (hyper mode, plan 042) or a revoke does not.
+  const answeredAfter = (g) => events.slice(events.lastIndexOf(g) + 1).some(ownerReplied);
   const ledgerWaits = lastGate?.result === 'waiting' && !CLOSED.has(status) && !answeredAfter(lastGate);
   const stateBehind = Boolean(ledgerWaits && !WAITING.has(status));
   const waiting = WAITING.has(status) || ledgerWaits ? { gate: lastGate?.result === 'waiting' ? lastGate.id : (s.next ?? null), sheet: lastGate?.result === 'waiting' ? str(lastGate.sheet) : null, since: lastGate?.result === 'waiting' ? lastGate.ts : s.updated ?? null, open } : null;
@@ -266,6 +289,7 @@ export function readRun(loc, { cache, phases, skipped }) {
     reviews: events.filter((e) => e.kind === 'review').map((e) => ({ round: e.round, critical: e.critical, high: e.high, result: e.result, ts: e.ts })),
     timeline: { lanes, marks, phases: phaseSpans(lanes, marks, status, waiting) },
     waiting, state_behind: stateBehind,
+    ...modeOf(events),
     ...report,
     said: reportSaid(loc.dir, status, cache),
     criteria: criteriaOf(loc.dir, cache),

@@ -83,7 +83,15 @@ export function runMarks(run) {
   const v = verdictOf(run);
   const blocked = run.status === 'blocked' || run.status === 'waiting-review';
   return html`${run.waiting && !blocked ? html`<span class="pill wait"><span class="i" aria-hidden="true">⏸</span>waits at ${run.waiting.gate ?? run.next ?? 'a gate'}</span>` : pill(run.legacy ? 'legacy' : run.status)}${
-    v ? html` <span class="pill ${v.cls}" title="The verdict in its report or progress line">${v.word}</span>` : ''}`;
+    v ? html` <span class="pill ${v.cls}" title="The verdict in its report or progress line">${v.word}</span>` : ''}${
+    run.mode === 'hyper' ? html` <span class="pill hyper" title="Hyper mode: it passes its gates on the recommended option and lists what it assumed (a run of the earlier autonomous pilot: its go-ahead only)">hyper</span>` : ''}`;
+}
+
+/** What hyper mode chose for the owner (plan 042): each one is the owner's to read, and to undo in the PR. */
+function assumedBox(run) {
+  const list = run.assumed ?? [];
+  return list.length ? html`<div class="rwhy"><div class="rwhy-label">Assumed for you</div><ul class="rwhy-list">${
+    list.map((x) => html`<li>${x.sheet} item ${x.item}${x.option ? html`: <b>${x.option}</b>` : ''}${x.ts ? html` <span class="muted">${clock(x.ts)}</span>` : ''}</li>`)}</ul></div>` : '';
 }
 
 /** The row's facts: when, what it spent, what it cost. */
@@ -139,7 +147,7 @@ export function runBody(run, project) {
   const evPage = pageOf(key('evidence'), ev);
   return html`${says ? html`<p class="say progress-line">${says}${run.state_behind
       ? html` <span class="hint">(from its state file, which is behind its ledger: the run is at gate ${run.waiting?.gate ?? '?'})</span>` : ''}</p>` : ''}
-    ${whyBox(run)}${budget}${repos}${phasesOn ? html`<div class="mt-14">${stepper(run)}</div>` : ''}
+    ${whyBox(run)}${assumedBox(run)}${budget}${repos}${phasesOn ? html`<div class="mt-14">${stepper(run)}</div>` : ''}
     <div class="rmore">${S.details || (unusual && !stages) ? '' : reveal(key('stages'), unusual ? 'stages over time' : stages ? 'phases and stages over time' : 'phases')}${
       marks.length && !S.details ? reveal(key('did'), `what it did: ${plural(stepsN, 'step')}, ${plural(gatesN, 'gate')}`) : ''}${
       ev.length ? reveal(key('evidence'), plural(ev.length, 'evidence record')) : ''}${

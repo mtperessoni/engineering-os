@@ -30,13 +30,21 @@ The owner wants to start a piece of work with `--hyper`, from start-work or from
 
 Out of scope: housekeeping, cron, alert-resolution, pr-review; crossing a slice or delivery; safety nets (R-SAFE-01); approving, requesting changes and merging; outward actions other than the push and the PR.
 
-## Open questions
+## Open questions (answered 2026-11-10, with the yes to slices 2 and 3)
 
-- a. pr-feedback under `--hyper` fixes and pushes; its replies and resolutions wait, as the owner's answer on outward actions says. Confirm that this is the intended behaviour for pr-feedback. Needed before slice 2.
-- b. Does "modo autônomo" become an alias of `--hyper`, with bug-resolution's `references/autonomous.md` absorbed, or does the pilot stay as its own narrower mode? Recommended: alias, so there is one mode. Needed before slice 2.
-- c. Under `--hyper`, is the PR opened as a draft, or ready for review? Recommended: draft, because a reviewer should not be pinged before the owner has read the assumed decisions. Until it is answered, `shared/hyper.md` opens a draft, the safer of the two. Needed before slice 2.
+- a. pr-feedback under `--hyper`: it fixes and pushes; replies, resolutions and the description update wait. Answer: yes.
+- b. "modo autônomo": an alias of `--hyper`, with bug-resolution's `references/autonomous.md` absorbed. Answer: alias.
+- c. The PR under `--hyper`: a draft. Answer: draft.
 
-Until slice 2, no playbook names its gates for the mode, so `--hyper` is announced as ignored and changes no run (`shared/hyper.md` §1).
+## Slice 2 decisions
+
+- D5. What the mode does at each playbook's gates lives in `shared/hyper.md` §5, and each `SKILL.md` points to it in one line. This was first a line per playbook. The review and the size budgets (EFF-29) moved it, because start-work had 14 tokens left and feature-development 7. bug-resolution's stop list stays at its step 15.
+- D6. The PR opens as a draft through each host file's draft option (GitHub `--draft`; Bitbucket `"draft": true`, probable until first run). The final message gets an **Assumed decisions** slot, and so do the two ship sheets.
+
+## Slice 3 decisions
+
+- D7. `ledger.mjs` refuses a hyper mode line that is not standing, an `assumed: true` line that is not standing, and an assumed line with no `option`.
+- D8. The cockpit reads `mode` and `assumed` from the answer lines (`modeOf` in `sources/runs.mjs`; a pilot `autonomous` mode line counts). It shows a "hyper" pill on the run row and an "Assumed for you" box in the run body. It labels a standing answer "hyper: …", never "your answer".
 
 ## Done when (slice 1)
 
@@ -49,3 +57,22 @@ Until slice 2, no playbook names its gates for the mode, so `--hyper` is announc
 - 2026-11-10: read-only investigation, four owner answers, decision sheet, owner yes. Peer sessions engineering-os-ee (plan 041) and engineering-os-88 (plan 040) confirmed that they have no overlap.
 - 2026-11-10, slice 1 built: ADR-0015, `playbooks/_shared/hyper.md`, the clauses of R-SCOPE-01, R-ASK-01 and R-OUT-01, GT-03, `sheets.md` §5a, the rules and ADR indexes, a note on ADR-0014. `ledger.mjs validate` accepts `sheet: hyper` and `assumed: true` answer lines on a scratch run (confirmed). Tests: 312 in tools/playbooks, doc-audit and run-state; 307 pass, 1 fail, 4 todo, before and after the review fixes. The failure is budget.test's run-contract byte ceiling: run-contract.md is 35465 bytes at HEAD 98fd230, untouched by this plan, so it is not this plan's failure. Doc-audit check on the 9 changed files: 0 findings.
 - 2026-11-10, review 1/5 (independent, read-only): 2 High, 5 Medium, 3 Low. High: (1) the mode could record a standing A on an outward item other than push and PR, such as ticket-tester's report comment, which §5a would then post; (2) the text no longer told an assumable choice from a decision only the owner can give. Fixed: outward items get no answer line from the mode; decisions only the owner can give are defined and stop. Also fixed: a passing mention asks for nothing; the mode is ignored until each playbook names its gates in slice 2; a playbook with no ship gate pushes nothing; an assumed decision is not a deviation; a draft PR until question c is answered; ADR-0015 records that it reverses ADR-0014's rejected alternative for hyper only, and the precedence when both modes are asked for; R-OUT-01 and R-ASK-01 point to `hyper.md`; a later slice needs the mode asked again. Left: the 1.5× budget stop is measured against an estimate the mode approves itself (Low, accepted: the estimate is printed on the plan sheet).
+- 2026-11-10: slice 1 committed as b2b4415. The owner answered a to c with the recommended options and said yes to slices 2 and 3 ("finalize o que ficou pendente e commite"). Peers cleared run-audit (plan 040) and the cockpit files (plan 041).
+- 2026-11-10, slice 2 built: hyper-mode.test.mjs first (7 red), then hyper.md, the eleven SKILL.md files, bug-resolution's phases, assets and example, `references/autonomous.md` removed, ADR-0014 status, the bug-resolution PRD. Review 1/5 (independent, read-only): 1 High, 6 Medium, 5 Low. High: G-VALIDATE passed with a Critical or High left, so push and PR would run after an unfinished review. Fixed, with the Mediums:
+  - G-ASK stops on a blocker;
+  - start-work may pick pr-feedback as option 1, and its closing table carries the list;
+  - ticket-tester's item 4 push to another author's PR and its design rows wait;
+  - run-audit never answers C (a label);
+  - the Assumed decisions slots;
+  - RUN-GATE-07.
+  Also fixed, the Lows: draft options in the host files, `sheet: autonomous` in Read when, bug-resolution's outward line, feature-development's Never line, and wording the shortening had changed. The per-playbook text moved to hyper.md §5 (D5).
+- 2026-11-10, slice 3 built: hyper-records.test.mjs, sources/mode.test.mjs and a runs view test first (red), then `ledger.mjs` checkEntry, `modeOf` and `answerLabel` in `sources/runs.mjs`, the contract's `mode` and `assumed`, the pill and box in `web/js/ui/runs.js`, `.pill.hyper`. Full suite at the slice 2 tree: 1725 tests, 1719 pass, 1 fail (the run-contract ceiling, at HEAD 98fd230 too), 4 todo.
+- 2026-11-10, review: slice 2 recheck and slice 3 review in one pass (independent, read-only).
+  - Slice 2: the High is fixed and nothing new is Critical or High. One Medium, fixed: "a gate not named here" now reads "a human gate"; an evidence gate is never passed by the mode.
+  - Slice 3: 2 Medium and 2 Low, all fixed with tests first:
+    - a standing answer reads "hyper" only while a mode line is on, so the owner's §5a PR words stay "your answer";
+    - `answeredAfter` (runs.mjs) and `waitMinutes` (analytics.mjs) count only the owner's reply, through `ownerReplied`, now exported from ledger.mjs;
+    - the pill's tooltip names the pilot's narrower pass;
+    - readRun is tested end to end.
+  - Final full suite: 1729 tests, 1722 pass, 2 fail, 1 skipped, 4 todo. The fails are the run-contract ceiling (HEAD 98fd230) and "a huge message is cut before it is redacted" (tools/cockpit/message.test.mjs, a timing test plan 041 also logged; it passes when rerun alone, 4/4). Neither is this plan's.
+  - Not done: the cockpit at port 4317 still serves the committed code until it restarts; it is the owner's process.

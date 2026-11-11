@@ -265,3 +265,13 @@ test('review 3: what is on screen has no "Show" button, and Other work says it n
   const many = Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, subject: base.subject, title: `S ${i}`, runs: [] }));
   assert.match(text(String(await runsCard(row, [THREE[1]], many, THREE[1].id))), /Other work 7 sessions, the latest 5/);
 });
+
+test('a hyper run says so on its row and lists what it assumed for the owner (plan 042)', T, async () => {
+  const hyper = mk(3, { status: 'active', mode: 'hyper', assumed: [{ sheet: 'plan', item: 3, option: 'B', ts: '2026-11-03T10:05:00Z' }] });
+  load([THREE[0], THREE[1], hyper], [`run-${hyper.id}`]);
+  const items = (await ticket()).split('class="ritem ').slice(1);
+  const row = items.find((i) => i.includes('bug-resolution-r3'));
+  assert.match(row, /class="pill hyper"/);
+  assert.match(text(row), /Assumed for you plan item 3: B/);
+  assert.doesNotMatch(items.find((i) => i.includes('bug-resolution-r2')), /pill hyper|Assumed for you/, 'an ordinary run shows neither');
+});
