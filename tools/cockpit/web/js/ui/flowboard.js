@@ -137,14 +137,17 @@ const CATEGORIES = new Set(['todo', 'doing', 'done']);
 const tracked = (source) => Boolean(source) && source !== 'plans';
 const FROM_FLOW = { pending: 'todo', doing: 'doing', review: 'review', done: 'done' };
 /** A tracker status that says the ticket waits for its code review ("Waiting PR Review", "Code Review", "Em revisão"). */
-const REVIEW_STATUS = /review|revis[aã]o/i;
+const REVIEW_STATUS = /(?<![\p{L}])(review|revis[aã]o)(?![\p{L}])/iu;
+/** A status that says the review is over ("Review done", "Revisão concluída"). */
+const REVIEW_OVER = /\b(done|finished|complete[d]?|conclu[ií]d[ao]|feit[ao]|aprovad[ao]|approved)\b/iu;
 /** The column of a card in the Tickets view (D2): a tracker's own category (its list's, else the newest read of the
  *  ticket); a plan's status line is not kept current, so a plan, and a tracker's ticket with no category, sit where its
  *  work stands. Plan 048 D7: short of done, an open PR of the work or a status that names a review is Code review. */
 export function laneOf(i) {
   const category = tracked(i.source) ? i.task?.category ?? i.row?.tracker_category ?? null : null;
   const status = tracked(i.source) ? i.task?.status ?? i.row?.tracker_status ?? '' : '';
-  if (category !== 'done' && (i.column === 'review' || REVIEW_STATUS.test(String(status)))) return 'review';
+  const waitsReview = REVIEW_STATUS.test(String(status)) && !REVIEW_OVER.test(String(status));
+  if (category !== 'done' && (i.column === 'review' || waitsReview)) return 'review';
   return CATEGORIES.has(category) ? category : FROM_FLOW[i.column] ?? 'todo';
 }
 

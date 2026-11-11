@@ -444,6 +444,8 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       }
     }
     if (failed) { skipped.push({ project: p.id, reason: 'kept as it was: a repository could not be read' }); continue; }
+    // A repository skipped (no credential, no adapter) leaves the list incomplete: the file stays as it was.
+    if (skipped.some((s) => s.project === p.id)) reviewsKnown = false;
     if (read && reviewsKnown) {
       reviews.sort((a, b) => String(a.created).localeCompare(String(b.created)) || a.number - b.number);
       if (!dryRun) { fs.mkdirSync(ticketsDir, { recursive: true }); writeAtomic(path.join(ticketsDir, REVIEWS_FILE), toYaml({ synced: now.toISOString(), source: [...sources].join(','), prs: reviews }, { header: REVIEWS_HEADER })); }

@@ -1184,3 +1184,19 @@ test('plan 048 D8: the snapshot carries each project\'s PRs that wait for your r
   assert.equal(s.subjects.some((x) => x.subject === '_reviews.yaml'), false, 'the file is no subject');
   assert.equal(s.reviews.some((x) => x.project === 'b'), false, 'no file: not read, no entry');
 });
+
+test('plan 048 review: work on a subtask filed in another project joins the story, and the story\'s card claims it', T, async () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'projects/a/project.yaml': 'id: a\nrepos: {}\nbindings:\n  tracker:\n    kind: jira\n    key_prefix: ABC\n',
+    'projects/a/tickets/_tracker.yaml': `project: a\nsource: jira\nsynced: "${iso(5)}"\nerror: null\ntasks:\n  - {id: ABC-12, title: "Sub", status: "To Do", category: todo, subtask: true, parent: ABC-10, parent_title: "Their story", parent_status: "In Progress", parent_category: doing}\n`,
+    'projects/b/project.yaml': 'id: b\nrepos: {}\nbindings:\n  tracker:\n    kind: none\n',
+    'projects/b/tickets/ABC-12/logs/notes.yaml': `- {ts: "${iso(40)}", result: partial, title: "worked", left: "more"}\n`,
+  });
+  const s = buildSnapshot(opts);
+  const row = s.subjects.find((x) => x.project === 'b' && x.subject === 'ABC-12');
+  assert.deepEqual([row.alias_of, row.alias_how], ['ABC-10', 'parent']);
+  const { tasksOf } = await import('./shared/tasks.mjs');
+  const story = tasksOf(s).find((p) => p.project === 'a').tasks.find((t) => t.id === 'ABC-10');
+  assert.ok(story.rows.some((r) => r.project === 'b'), 'the story card holds the work done from the other project');
+});

@@ -10,7 +10,7 @@ import { buildSnapshot } from '../../../model.mjs';
 import { lite } from '../../../serve.mjs';
 import { route } from '../routes.js';
 import { S } from '../state.js';
-import { trackerRefresh } from './flowboard.js';
+import { laneOf, trackerRefresh } from './flowboard.js';
 import { taskCard } from './taskboard.js';
 import { tfPick, tfReset } from './taskfilters.js';
 
@@ -340,4 +340,10 @@ test('plan 048 D7, D8: Waiting review holds the PRs that ask your review, each o
   assert.doesNotMatch(column(await at('#/p/p3', { q: 'zzz' }), 'Waiting review'), /Their change/, 'the filter by name narrows it');
   assert.match(column(await at('#/p/p2'), 'Waiting review'), /not read yet/i, 'no list read: never an empty column that reads as nothing');
   assert.match(column(await at('#/work'), 'Waiting review'), /Their change/, 'Work spans the projects');
+});
+
+test('plan 048 review: only a status that waits for a review is Code review; a preview, or a review done, is not', T, () => {
+  const lane = (status) => laneOf({ source: 'jira', task: { category: 'doing', status }, column: 'doing' });
+  for (const s of ['Waiting PR Review', 'Code Review', 'In Review', 'Em revisão', 'Revisão de código']) assert.equal(lane(s), 'review', s);
+  for (const s of ['In Preview', 'Deployed to Preview', 'Reviewed', 'Review done', 'Revisão concluída']) assert.equal(lane(s), 'doing', s);
 });
