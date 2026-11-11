@@ -19,6 +19,8 @@ import { viewLive } from './views/live.js';
 import { viewTicket } from './views/ticket.js';
 import { viewTokens } from './views/tokens.js';
 import { viewWork } from './views/work.js';
+import { sectionTabs } from './views/rail.js';
+import { html } from './html.js';
 
 // A project segment is its folder name (derive.js projSlug), or its id from an older address.
 export const ROUTES = table({
@@ -68,8 +70,11 @@ function byFolder(h) {
   return now === seg ? null : `#/${[...parts.slice(0, at), encodeURIComponent(now), ...parts.slice(at + 1)].join('/')}`;
 }
 
-/** The markup of the view a hash names. */
+/** The markup of the view a hash names, under the tabs of its section (plan 044 slice 3, views/rail.js sectionTabs). */
 export async function route(hash) {
-  const [head, ...rest] = (redirectOf(hash) ?? hash ?? '#/').slice(2).split('/').map(decodeURIComponent);
-  return (await ROUTES[head]?.(rest)) || viewNow();
+  const h = redirectOf(hash) ?? hash ?? '#/';
+  const [head, ...rest] = h.slice(2).split('/').map(decodeURIComponent);
+  const view = (await ROUTES[head]?.(rest)) || viewNow();
+  const tabs = sectionTabs(h);
+  return tabs ? html`${tabs}${view}` : view;
 }

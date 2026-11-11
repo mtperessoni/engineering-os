@@ -20,8 +20,8 @@ export function alertRows(list) {
       projName(a.project)}</span>${a.subject ? html`<span class="sep">${a.subject}</span>` : ''}${a.session ? html`<span class="sep">${
         sesName(ses.get(a.session) ?? { id: a.session })}</span>` : ''}${
           tech(html`<span class="sep mono">${a.id}</span>`)}</div></div><div class="side">${ago(a.since)}</div></a>`;
-    // Plan 044: an alert says what to do, and one click hands it to an agent (New session, /alert-resolution, filled in).
-    return html`<div class="open-row">${row}<div class="open-act"><button class="btn ghost" data-send-agent="${alertPrompt(a)}" title="New session with /alert-resolution and this alert; you start it">Send an agent</button></div></div>`;
+    // Plan 044: an alert says what to do, and one click hands it to an agent (Start work, /alert-resolution, filled in).
+    return html`<div class="open-row">${row}<div class="open-act"><button class="btn ghost" data-send-agent="${alertPrompt(a)}" title="Start work with /alert-resolution and this alert; you start it">Send an agent</button></div></div>`;
   })}</div>`;
 }
 

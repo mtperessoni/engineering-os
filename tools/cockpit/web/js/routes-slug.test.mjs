@@ -45,7 +45,8 @@ test('links name the folder, never the letter', T, async () => {
 test('the folder opens the project, the ticket, its cost and its run; no link on them says /a/', T, async () => {
   for (const hash of ['#/p/shop-client', '#/t/shop-client/ABC-1', '#/r/shop-client%2FABC-1%2Fbug-resolution-r1']) {
     const page = await at(hash);
-    assert.doesNotMatch(page, /No subject|No project/, hash);
+    // Plan 044 slice 3: Work's tabs list every project, the pseudo-project "No project" too; the page itself must resolve.
+    assert.doesNotMatch(page.replace(/<nav class="ana-tabs section-tabs"[\s\S]*?<\/nav>/, ''), /No subject|No project/, hash);
     assert.doesNotMatch(page, /href="#\/[ptcr]\/a(\/|%2F|")/, `${hash}: a link with the letter`);
   }
   assert.match(await at('#/t/shop-client/ABC-1'), /ABC-1/);

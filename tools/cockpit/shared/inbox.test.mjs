@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/shared/inbox.mjs (plan 023 slice 1): one definition of what waits for the owner.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inboxOf, inboxJson } from './inbox.mjs';
+import { inboxOf, inboxJson, newMoves } from './inbox.mjs';
 import { seenKey } from './orchestrate.mjs';
 
 const T = { timeout: 5000 };
@@ -148,4 +148,15 @@ test('review 2 of plan 044: under "Recent only" a ticket quiet for longer leaves
 test('review 2 recheck: "Recent only" reads when the task really moved, as the boards do: a PR that changed an hour ago stays', T, () => {
   const prMoved = ticket('ABC-25', { extra: { last: iso(48 * 60), state: { moved: iso(60) } } });
   assert.equal(moves([prMoved], [], [], { recentHours: 24 }).length, 1, 'its PR moved: Pipeline and Work keep it, so Now does');
+});
+
+test('plan 044 slice 3: a ticket move that is new since the last snapshot is announced once; the first snapshot announces nothing', T, () => {
+  const box = (subs) => inboxOf({ subjects: [...subjects, ...subs], runs: [], sessions: [] }, { now: NOW });
+  const before = box([ticket('ABC-7')]);
+  assert.deepEqual(newMoves(null, before), [], 'the page just opened: nothing is new');
+  const after = box([ticket('ABC-7'), ticket('ABC-8', { next: 'fix_ci' })]);
+  assert.deepEqual(newMoves(before, after).map((m) => m.id), ['move:core/ABC-8']);
+  assert.deepEqual(newMoves(after, after), [], 'the same moves announce nothing');
+  const next = box([ticket('ABC-7', { next: 'address_comments' }), ticket('ABC-8', { next: 'fix_ci' })]);
+  assert.deepEqual(newMoves(after, next).map((m) => m.id), ['move:core/ABC-7'], 'a new move on the same ticket is new');
 });

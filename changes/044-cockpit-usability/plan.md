@@ -1,6 +1,6 @@
 # Plan 044: a cockpit you can manage at a glance
 
-Status: slices 1 and 2 committed (932f8aa, local, not pushed); slice 3 waits for its own yes. Owner yes: 2026-11-11, "finalize seu trabalho e siga em frente", on the decision sheet of this session, after "Implemente todas as correções e me retorne o código pronto". The owner did not answer the sheet's three questions: **assumed** the recommended option of each (below, D1 to D3); the owner can revert any of them. Size L: three slices. The owner's review of the sheet is the design review.
+Status: slices 1 and 2 committed (932f8aa, local, not pushed); slice 3 in progress. Owner yes for slice 3 and the gaps: 2026-11-11, "implemente o que ficou faltando e siga em frente". Owner yes: 2026-11-11, "finalize seu trabalho e siga em frente", on the decision sheet of this session, after "Implemente todas as correções e me retorne o código pronto". The owner did not answer the sheet's three questions: **assumed** the recommended option of each (below, D1 to D3); the owner can revert any of them. Size L: three slices. The owner's review of the sheet is the design review.
 
 ## Why
 
@@ -16,6 +16,9 @@ A read-only usability audit (2026-11-11) loaded every route of the served cockpi
 - D6 (slice 2). "Needs you" is one list: Now's To answer takes a third kind, a ticket move (`shared/inbox.mjs`): a ticket whose delivery waits for the owner (merge, mark ready, fix CI, address comments), when no session or gate of the inbox already carries it. The rail's count, the tab title and Focus follow.
 - D7 (slice 2). Each alert once on Now: Problems and improvements groups every critical or high alert by what to do; Needs a look keeps its count and Mark as seen, not a second list.
 - D8. Slices 1 and 2 are one commit: their edits interleave in the same files (`views/focus.js`, `ui/orchestrate.js`, `web/js/usability.test.mjs`).
+- D9 (slice 3). The four sections are a level above the views, not new pages: the rail lists Inbox, Work, Sessions and Insights, each with the badges of the views it holds; a section's own views show as tabs on top of them (`routes.js` `SECTIONS`); a detail page (a ticket, a session, a run) lights the section it belongs to. Every address keeps rendering its view, so no route needs a redirect. The project links leave the rail for Work's tabs, with their live badges.
+- D10 (slice 3). One way to start work: New session becomes Start work (`#/new`), with the short box (a session picks the playbook) and the playbook form under one window picker. Work's Start box becomes a link to it, and the rail has a Start work button. A card's ▶ Start keeps its dialog, which starts that task with the same playbooks (plan 042): open question, should it open Start work instead?
+- D11. A Focus decision title keeps its own number only when it is written as one (`3.` or `3)`): "2 PRs to review" is a title (review 1, Low).
 
 ## Slices
 
@@ -32,7 +35,11 @@ Out of scope: answering in Focus (D3); rewriting playbook descriptions (D5); tra
 3. One review round with no Critical or High finding left open.
 4. Each slice committed locally; no push.
 
+Slice 3 sheet (2026-11-11, estimate 120 minutes): D9, D10, D11, plus a ticket move raises a browser notification like a session, and a red run recorded for `search.js` by breaking it on a copy. Done when: (1) each change has a test red first and the suite is green against 1006 at 4874c69; (2) the served crawl at 1440 and 390 px has no console error and no sideways scroll, and every route of the audit still renders its view; (3) one review round with no Critical or High open; (4) committed locally, no push.
+
 ## Coordination
+
+- engineering-os-48 and engineering-os-8d hold none of slice 3's files (2026-11-11); keep main.js's owner* ACTIONS (plan 043).
 
 - engineering-os-8b (plan 043 slice 3) committed fe790ae and freed `contract.mjs`, `flowboard.js` and `taskboard.js` (2026-11-11).
 
@@ -47,4 +54,6 @@ Out of scope: answering in Focus (D3); rewriting playbook descriptions (D5); tra
 - 2026-11-11, full suite after slice 2: 1002 tests, 1000 pass, 1 fail, 1 skipped. The failure is "review: a huge message is cut before it is redacted" (`message.test.mjs`, a timing test, no file of this plan): it passes alone (4/4), and plan 043's log names it as failing on the base copy too.
 - 2026-11-11, full suite after review 2's fixes: 1005 tests, 1004 pass, 0 fail, 1 skipped (symlinks, not this plan's). Every route served again at 1440 and 390 px: 58 of 58 with no console error and no sideways scroll.
 - 2026-11-11, recheck of review 2's fixes: all confirmed; one new Medium, fixed with a test, red first: a ticket move's "Recent only" read `last` (an open tab counts) instead of the boards' `movedOf` (`state.moved`), so `movedOf` moved to `shared/stages.mjs` and the inbox reads it. Full suite: 1006 tests, 1005 pass, 0 fail, 1 skipped. Served again: 8 Send an agent buttons on Alerts, 0 alert rows inside Needs a look, ALR-CRON in Problems, 0 console errors, 0 writes attempted.
+- 2026-11-11, slice 3 built (D9 to D11): `web/js/sections.js` (the four sections, `sectionOf`), `views/rail.js` (four section items with their views' badges, one Start work button, `sectionTabs` on top of each view, Work's projects with their live badges), `routes.js` (the tabs over the view), `views/new.js` (Start work: one window picker, the short box, the playbooks), `views/work.js` (a Start work link instead of the box), `views/focus.js` (D11), `shared/inbox.mjs` `newMoves` and `main.js` (a ticket move is notified). Red runs recorded for each new test before its code (6 failing, the inbox file not loading); `search.js` proven red on a copy that restores the behaviour before this plan (3 of 4 fail; the fourth, nothing matches, held before too). Moved, not loosened: the rail assertions of plans 023, 029, 032, 033 and 037 now read the section tabs, where those items went.
+- 2026-11-11, review 3/5 (slice 3, independent, read-only): 0 Critical, 0 High, 0 Medium, 9 Low. Fixed with tests red first: a section tab said `aria-current="page"` away from its own address (now "true"); the projects in Work's tabs had no group name; `#/p/` and `#/t/` showed Now under Work's tabs; Live and Send an agent still said New session; Work's tabs scrolled projects out of sight (they wrap now); two tests were too weak (each project and its live badge, a Focus number). Left, as Low: a ticket move a session carried for a while and let go is notified again; a structured item whose title repeats its own n bare ("3 files") loses that number from the title. Process slip: the README rows were edited by a script, not directly (R-EDIT-01); the text was checked after.
 - 2026-11-11, slices 1 and 2 committed locally as 932f8aa (D8). Not pushed. Gaps: a ticket move raises no browser notification; no red run recorded for `search.js` and the heading test; review 1's bare-number Low is open.

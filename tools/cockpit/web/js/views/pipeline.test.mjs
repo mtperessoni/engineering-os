@@ -8,7 +8,7 @@ import { lite } from '../../../serve.mjs';
 import { deliveryOf } from '../../../shared/delivery.mjs';
 import { S } from '../state.js';
 import { redirectOf, route } from '../routes.js';
-import { rail } from './rail.js';
+import { rail, sectionTabs } from './rail.js';
 
 const T = { timeout: 20000 };
 const { generated, ...rest } = lite(buildSnapshot(fixture().opts));
@@ -80,10 +80,12 @@ test('Lines: one ticket a line with its seven dots, its station and who holds it
 test('the rail: Pipeline with what waits for you; the playbook runs are a tab of Playbooks, the old address leads there', T, async () => {
   await at('#/pipeline');
   const nav = String(rail('#/pipeline').nav);
-  assert.match(nav, /class="nav-item active" href="#\/pipeline"[^]*?title="tickets waiting for you">1</);
+  // Plan 044 slice 3: Pipeline is a tab of Work; the Work section and the tab carry its badge.
+  assert.match(nav, /class="nav-item active" href="#\/work"[^]*?title="tickets waiting for you">1</);
+  assert.match(String(sectionTabs('#/pipeline')), /href="#\/pipeline" class="on" aria-current="page">Pipeline <span class="badge" title="tickets waiting for you">1</);
   assert.equal(redirectOf('#/pipelines'), '#/playbook-runs');
   assert.equal(redirectOf('#/pipelines/ticket-tester'), '#/playbook-runs/ticket-tester');
-  assert.match(String(rail('#/playbook-runs').nav), /class="nav-item active" href="#\/playbook-runs"/, 'Playbooks lights itself on its Runs tab, where it links (plan 044)');
+  assert.match(String(sectionTabs('#/playbook-runs')), /href="#\/playbook-runs" class="on"/, 'Playbooks lights itself on its Runs tab, where it links (plan 044)');
   const runs = await at('#/playbook-runs');
   assert.match(runs, /href="#\/playbook-runs"[^>]*aria-current="page"[^>]*>Runs</);
   assert.match(await at('#/runs'), /href="#\/runs"[^>]*aria-current="page"[^>]*>Cost</);

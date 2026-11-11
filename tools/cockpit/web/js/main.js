@@ -1,5 +1,6 @@
 // Page shell: loads the snapshot, follows the live stream, routes, renders, and owns every DOM event.
-import { newlyNeeding, orchestrate, seenKey } from '../../shared/orchestrate.mjs';
+import { inboxOf, newMoves } from '../../shared/inbox.mjs';
+import { newlyNeeding, seenKey } from '../../shared/orchestrate.mjs';
 import { LIGHT_WORDS } from '../../shared/vocab.mjs';
 import { sessionAudit, taskTokens } from './api.js';
 import { ago } from './clock.js';
@@ -17,6 +18,7 @@ import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from 
 import { alertPick, launchInput, launchPick, launchRun, launchStart, launchText, startGo, startRun } from './ui/launch.js';
 import { dialogClose, dialogInput, dialogPick, dialogRun, dialogState, dialogStatus, dialogText, dialogVscode, openStart, startDialog } from './ui/startdialog.js';
 import { openAction, replyAction, replyDraft } from './ui/reply.js';
+import { moveSays } from './ui/orchestrate.js';
 import { redirectOf, route } from './routes.js';
 import { rail } from './views/rail.js';
 
@@ -147,13 +149,19 @@ function showNeeds() {
 /** A browser notification per session that started needing the owner since the last snapshot (seen marks ignored:
  *  they hide a need from the count, they do not change the session's state). Opt-in, this browser only. */
 function notifyNew() {
-  const next = orchestrate(S.snap, {});
-  const fresh = newlyNeeding(S.orch, next);
-  S.orch = next;
+  // Plan 044 slice 3: the inbox's own orchestrate(), so a ticket move is announced like a session (shared/inbox.mjs).
+  const box = inboxOf(S.snap, {});
+  const fresh = newlyNeeding(S.orch, box.orch);
+  const moved = newMoves(S.moveBox, box);
+  S.orch = box.orch; S.moveBox = box;
   if (!S.notify || globalThis.Notification?.permission !== 'granted') return;
   for (const r of fresh.slice(0, 3)) {
     const n = new Notification(`${sesName(r.session)}: ${LIGHT_WORDS[r.light]?.[2] ?? r.light}`, { body: sessionAsks(r.session, 140), tag: r.id });
     n.onclick = () => { window.focus(); location.hash = href.session(r.id); n.close(); };
+  }
+  for (const m of moved.slice(0, Math.max(0, 3 - fresh.length))) {
+    const n = new Notification(`${m.row.subject}: your move`, { body: moveSays(m), tag: m.id });
+    n.onclick = () => { window.focus(); location.hash = href.ticket(m.row.project, m.row.subject); n.close(); };
   }
 }
 window.addEventListener('hashchange',

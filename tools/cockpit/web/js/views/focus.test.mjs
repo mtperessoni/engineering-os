@@ -140,7 +140,7 @@ test('plan 026 review 1: a run at a gate shows its decisions once numbered, with
   const run = { ...P.runs[0], id: 'RUN-G', updated: ago(90), waiting: { gate: 'G2', since: ago(90), sheet_file: 'plan.md', ask: { question: 'Go ahead?', items: [{ n: 1, title: 'Scope', recommended: 'A', choices: [{ letter: 'A', text: 'Fix only' }, { letter: 'B', text: 'Refactor' }] }] } } };
   const html = await focus({ snap: { ...snapX, runs: [...snapX.runs, run] } });
   assert.equal(current(html), 'RUN-G');
-  assert.match(html, /<li>Scope/, 'the list numbers it, not the text');
+  assert.match(html, /<li value="1">Scope/, 'the list numbers it, not the text: once, by its own n (plan 044 D11)');
   assert.match(html, /A\) Fix only ★/);
   assert.match(html, /B\) Refactor/);
   assert.doesNotMatch(html, /Refactor ★/);
