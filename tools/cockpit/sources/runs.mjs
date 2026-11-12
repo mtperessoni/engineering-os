@@ -242,11 +242,11 @@ export function readRun(loc, { cache, phases, skipped }) {
   // Lanes the PRD does not name (a playbook without a PRD, or an unexpected prefix) are added in order of use.
   for (const m of marks) if (m.lane && !lanes.some((l) => l.key === m.lane)) lanes.push({ key: m.lane, title: m.lane });
 
-  // Processes started and not stopped (R-OPS-01).
+  // Processes started and not stopped (R-OPS-01); `kept` closes one too (plan 050, a machine-wide service).
   let running = [];
   for (const e of events.filter((x) => x.kind === 'process')) {
     const same = (p) => (e.pid !== undefined && p.pid === e.pid) || (e.task_id !== undefined && p.task_id === e.task_id);
-    if (e.event === 'started') running.push(e); else if (e.event === 'stopped') running = running.filter((p) => !same(p));
+    if (e.event === 'started') running.push(e); else if (e.event === 'stopped' || e.event === 'kept') running = running.filter((p) => !same(p));
   }
   const lastGate = [...events].reverse().find((e) => e.kind === 'gate');
   const status = String(s.status ?? 'unknown');

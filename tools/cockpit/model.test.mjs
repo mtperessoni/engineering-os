@@ -904,6 +904,16 @@ test('alerts: a closed run with a process never stopped and a worktree left on d
   assert.ok(s.alerts.some((a) => a.id === 'ALR-WORKTREE' && a.subject === 'ABC-9'));
 });
 
+test('alerts: a machine-wide service the run kept on purpose is not left running (plan 050)', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'tickets/a/ABC-10/runs/bug-resolution-r1/state.yaml': state({ subject: 'ABC-10', status: 'done', next: 'END' }),
+    'tickets/a/ABC-10/runs/bug-resolution-r1/ledger.jsonl': ledger([{ ts: iso(30), kind: 'process', pid: 78, command: 'Docker Desktop', event: 'started' }, { ts: iso(20), kind: 'process', pid: 78, command: 'Docker Desktop', event: 'kept', reason: 'machine-wide' }]),
+  });
+  const s = buildSnapshot(opts);
+  assert.ok(!s.alerts.some((a) => a.id === 'ALR-PROCESS' && a.subject === 'ABC-10'));
+});
+
 test('kpis: what the page reads, and no second count of tokens by the day a session started', T, () => {
   const { opts } = fixture();
   const s = buildSnapshot(opts);

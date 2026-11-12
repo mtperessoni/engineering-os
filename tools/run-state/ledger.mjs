@@ -33,7 +33,7 @@ export const KINDS = {
   side_effect: { required: ['action', 'target', 'host_id'], types: { action: STR, target: STR, host_id: ID } },
   evidence: { required: ['id', 'claim', 'status', 'artifact'], types: { id: STR, claim: STR, status: STR, artifact: STR }, enums: { status: ['confirmed', 'probable', 'unverified', 'refuted'] } },
   // A background process is an OS process (pid) or a harness background task (task_id); at least one names it.
-  process: { required: ['command', 'event'], anyOf: ['pid', 'task_id'], types: { pid: NUM, task_id: STR, command: STR, event: STR }, enums: { event: ['started', 'stopped'] } },
+  process: { required: ['command', 'event'], anyOf: ['pid', 'task_id'], types: { pid: NUM, task_id: STR, command: STR, event: STR }, enums: { event: ['started', 'stopped', 'kept'] } },
   review: { required: ['round', 'critical', 'high', 'medium', 'low', 'result'], types: { round: NUM, critical: NUM, high: NUM, medium: NUM, low: NUM, result: STR } },
   baseline: { required: ['repo', 'sha', 'file', 'failing', 'status'], types: { repo: STR, sha: STR, file: STR, failing: LIST, status: STR }, enums: { status: ['running', 'done'] } },
   learning: { required: ['candidate', 'destination'], types: { candidate: STR, destination: STR } },

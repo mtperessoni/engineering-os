@@ -104,6 +104,27 @@ test('a process with no stopped line is a problem, by pid or task id', T, () => 
   assert.deepEqual(run.problems.filter((p) => /process/.test(p)).sort(), ['process pid 34 (npm test) has no stopped line', 'process task b7 (npx playwright test) has no stopped line']);
 });
 
+test('a machine-wide service the run keeps on purpose is not an orphan (plan 050)', T, () => {
+  const r = root();
+  makeRun(r, 'feature-development-r1', { state: STATE({ playbook: 'feature-development' }), ledger: [
+    L('process', { pid: 29, command: 'Docker Desktop.exe', event: 'started' }),
+    L('process', { pid: 29, command: 'Docker Desktop.exe', event: 'kept', reason: 'machine-wide service the playbook may not stop' }),
+  ] });
+  const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/feature-development-r1');
+  assert.deepEqual(run.problems, []);
+});
+
+test('a large text file in a run is a note, never a problem (RUN-ART-15)', T, () => {
+  const r = root();
+  const dir = makeRun(r, 'bug-resolution-r1');
+  fs.mkdirSync(path.join(dir, 'evidence'));
+  fs.writeFileSync(path.join(dir, 'evidence', 'raw.txt'), 'x'.repeat(70 * 1024));
+  fs.writeFileSync(path.join(dir, 'evidence', 'shot.png'), Buffer.alloc(200 * 1024));
+  const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
+  assert.deepEqual(run.problems, []);
+  assert.deepEqual(run.notes.filter((n) => /KB/.test(n)), ['evidence/raw.txt is 70 KB of text: keep the summary, raw output stays in <tmp> (RUN-ART-15)']);
+});
+
 test('side effects are listed with action, target and host id, not counted as problems', T, () => {
   const r = root();
   makeRun(r, 'bug-resolution-r1', { ledger: [
@@ -321,6 +342,7 @@ test('a closed layout run without a core file is a problem; an open one or a pre
   const res = auditRuns(r);
   const c = byRun(res, 'p/tickets/x-1/runs/bug-resolution-r1');
   assert.ok(c.problems.some((p) => p === 'missing core files: report.md, final-message.md (RUN-ART-02)'), c.problems.join(' | '));
+  assert.ok(!c.problems.some((p) => p.includes('a closed run holds every core file')), 'reported once, not again through validate');
   assert.deepEqual(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r2').problems, []);
   assert.deepEqual(byRun(res, 'p/tickets/x-1/runs/bug-resolution-r3').problems, []);
 });

@@ -284,7 +284,7 @@ function ledgerProcesses(run) {
     let o; try { o = JSON.parse(line); } catch { continue; }
     if (o.kind !== 'process') continue;
     const key = o.pid ?? o.task_id;
-    if (o.event === 'started') open.set(key, o); else if (o.event === 'stopped') open.delete(key);
+    if (o.event === 'started') open.set(key, o); else if (o.event === 'stopped' || o.event === 'kept') open.delete(key); // kept: plan 050
   }
   return [...open.values()];
 }

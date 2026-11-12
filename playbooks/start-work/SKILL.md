@@ -67,4 +67,4 @@ A run still open for this subject is resumed by its own playbook.
 
 ## 5. Hand over
 
-Print one line: **`<playbook>`** for `<subject>`: `<why>`. Invoke the skill in the same turn, with the request as its argument. If the harness refuses because it runs only from its command, read its `SKILL.md` from `~/.claude/skills/<playbook>/` and follow it; `/start-work` was the owner's command for it. Its go-ahead sheet, gates and limits apply unchanged.
+Print one line: **`<playbook>`** for `<subject>`: `<why>`. A draft runs only from its command (ADR-0012 R2-D9): print `/<playbook> <the request>` ready to copy and stop; calling the skill fails (6 runs on 2026-11-10/11). Otherwise invoke the skill in the same turn, with the request. Its go-ahead sheet, gates and limits apply unchanged.

@@ -37,6 +37,7 @@ A criterion a user can observe in the UI is proved where the user sees it, becau
 
 - **Order**: unit items first (fast, no stack), then integration, then e2e and regression runs, then captures. An item proven by an existing test runs that test with `test_cmd` at HEAD.
 - **Browser runs**: the first run of a new spec may be headed, to check it drives the right screen; reruns are headless unless the owner asked to watch. Where a spec lives before and after the go-ahead is run-contract §2b; at verification it is the promoted, tracked test at HEAD.
+- **Proxy flows**: an item proved only through another flow than the one the ticket describes (another screen, a stubbed call, a create instead of the reported archive) is `probable`, its row naming the proxy and what would confirm it; it is never closed as `confirmed` (run-audit r2, C4).
 - **Intermittent results**: rerun up to 5 times and record k/N. An item that passes only sometimes is not `confirmed`; it goes back to the fix step with the failing runs as evidence.
 - **Team skill** (`ac_verify` bound): prepare the inputs its adapter names, invoke it, and map its verdicts with the adapter's table. A verdict reached by reading code is `probable`; the item becomes `confirmed` only through a check this run executed at HEAD.
 
