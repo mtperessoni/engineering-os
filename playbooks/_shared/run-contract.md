@@ -60,7 +60,7 @@ Elsewhere (§9): §2a worktree recipe, §2b reproduction and acceptance specs, �
   | `answer` | `sheet`, `item`, `verbatim` | every owner answer, word for word; `sheet` is the sheet's kind, `X-INFO` for X-INFO answers |
   | `side_effect` | `action`, `target`, `host_id` | right after each commit, push, PR, comment, reply, resolve, re-request, description update or upload; an action that sent a file adds `body: ship/<file>`. `target` keys: `commit` `<repo>@<branch>#<change>` (fix, slice or finding id), `push` `<repo>@<branch>@<head sha>`, `pr` `<repo>@<branch>`, others `<repo>#<pr>/<thread or comment id>` |
   | `evidence` | `id`, `claim`, `status` (`confirmed`, `probable`, `unverified`, `refuted`), `artifact` | one per record; optional `kind` (`reproduction`, `check`, `read`, `capture`, `measurement`, `review`; stored as `evidence_kind`), `confidence`, `anchor` |
-  | `process` | `command`, `event` (`started`, `stopped`), and `pid` (OS process) or `task_id` (harness background task) | every background process ([R-OPS-01]) |
+  | `process` | `command`, `event` (`started`, `stopped`, `kept`), and `pid` (OS) or `task_id` (harness background task) | every background process ([R-OPS-01]) |
   | `review` | `round`, `critical`, `high`, `medium`, `low`, `result` | every review round |
   | `baseline` | `repo`, `sha`, `file`, `failing` (a list), `status` (`running`, `done`) | §3 |
   | `learning` | `candidate`, `destination` | G-LEARN (`shared/dod.md`) |

@@ -103,6 +103,14 @@ test('the shared state.yaml template writes the layout marker this module checks
   assert.equal(Number(m[1]), LAYOUT_VERSION);
 });
 
+test('a closed layout run that lacks a core file is a layout error; an open one is not (plan 050)', T, () => {
+  const run = runDir();
+  for (const f of ['state.yaml', 'ledger.jsonl', 'intake.md', 'report.md']) touch(run, f);
+  assert.deepEqual(layoutErrors(run, { layout: 2, status: 'active' }, []), []);
+  assert.deepEqual(layoutErrors(run, { layout: 2, status: 'done' }, []), ['final-message.md: a closed run holds every core file; write it before setting the status (RUN-ART-02)']);
+  assert.deepEqual(layoutErrors(run, { status: 'done' }, []), [], 'a pre-contract run is not held to it');
+});
+
 test('missingCore lists the core files a run lacks (RUN-ART-02)', T, () => {
   const run = runDir();
   touch(run, 'state.yaml'); touch(run, 'ledger.jsonl'); touch(run, 'report.md');

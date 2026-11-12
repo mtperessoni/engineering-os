@@ -20,6 +20,7 @@ import { validateRun, CLOSED, STATUS } from './ledger.mjs';
 import { isLayout, missingCore } from './layout.mjs';
 
 const NAME = /^(.+)-(r[1-9]\d*)$/;
+const LARGE_TEXT_KB = 64; // RUN-ART-15
 const EVAL_PROJECT = 'fixture'; // graders name <Vault>/projects/fixture/tickets/ for evaluation runs
 const FLAGS = ['--projects', '--json'];
 const RUN_FILES = ['state.yaml', 'ledger.jsonl', 'state.md'];
@@ -81,7 +82,8 @@ function audit(dir, rel) {
   const contract = why.length === 0;
   if (!contract) problems.push(`outside the contract: ${why.join('; ')}`);
   // validate reads state.yaml and the ledger; with no state.yaml its errors would only repeat the line above.
-  if (hasState) for (const e of validateRun(dir)) if (!(e.startsWith('ledger.jsonl') && !hasLedger)) problems.push(`validate: ${e}`);
+  // A missing core file of a closed run is reported once, as "missing core files" below (plan 050 review).
+  if (hasState) for (const e of validateRun(dir)) if (!(e.startsWith('ledger.jsonl') && !hasLedger) && !e.includes('a closed run holds every core file')) problems.push(`validate: ${e}`);
 
   const status = s.status ?? null;
   const open = STATUS.includes(status) && !CLOSED.includes(status);
@@ -109,7 +111,14 @@ function audit(dir, rel) {
     if (e.kind !== 'process' || (e.pid === undefined && e.task_id === undefined)) continue;
     const same = (p) => (e.pid !== undefined && p.pid === e.pid) || (e.task_id !== undefined && p.task_id === e.task_id);
     if (e.event === 'started') running.push(e);
-    else if (e.event === 'stopped') running = running.filter((p) => !same(p));
+    else if (e.event === 'stopped' || e.event === 'kept') running = running.filter((p) => !same(p));
+  }
+  // RUN-ART-15: raw output belongs in <tmp>; a large text file is named for the author, never counted as a problem.
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? walk(path.join(d, x.name)) : [path.join(d, x.name)]));
+  for (const f of walk(dir)) {
+    if (!/\.(txt|log|out)$/i.test(f)) continue;
+    const kb = Math.round(fs.statSync(f).size / 1024);
+    if (kb > LARGE_TEXT_KB) notes.push(`${path.relative(dir, f).split(path.sep).join('/')} is ${kb} KB of text: keep the summary, raw output stays in <tmp> (RUN-ART-15)`);
   }
   for (const p of running) {
     const line = `process ${p.pid !== undefined ? `pid ${p.pid}` : `task ${p.task_id}`} (${p.command}) has no stopped line`;

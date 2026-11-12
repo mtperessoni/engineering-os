@@ -186,6 +186,7 @@ test('process takes an integer pid or a string task_id, and refuses neither or a
   assert.deepEqual(checkEntry('process', { pid: 4120, command: 'npm test', event: 'started' }), []);
   assert.deepEqual(checkEntry('process', { task_id: 'bash_7', command: 'npm test', event: 'started' }), []);
   assert.deepEqual(checkEntry('process', { pid: 4120, task_id: 'bash_7', command: 'npm test', event: 'stopped' }), []);
+  assert.deepEqual(checkEntry('process', { pid: 29, command: 'Docker Desktop.exe', event: 'kept', reason: 'machine-wide service' }), [], 'plan 050: a kept service');
   assert.match(checkEntry('process', { command: 'npm test', event: 'started' }).join(), /pid or task_id/);
   assert.match(checkEntry('process', { pid: '4120', command: 'npm test', event: 'started' }).join(), /pid must be a non-negative integer/);
   assert.match(checkEntry('process', { task_id: '', command: 'npm test', event: 'started' }).join(), /task_id must be a non-empty string/);

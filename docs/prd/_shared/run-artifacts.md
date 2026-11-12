@@ -49,6 +49,16 @@ The folder itself, its re-entry and its state and ledger are [run-lifecycle](run
 | RUN-ART-10 | Everything else a playbook writes lives under `work/`, in any layout the playbook chooses: context and impact maps, hypotheses, options, a size-L plan (`work/plan.md`, the file copied to `plan_dir`, never a sheet), test plans, design rows, spec copies, JSON written for `ledger.mjs append` unless it is kept as evidence, host-call scripts, the Vault sync message. Tools treat `work/<path>` as a run file and nothing more; the cockpit shows it as a file tree. | Playbooks really differ in how they work; the contract fixes only what someone else reads. A plan copied into a team repository must never carry the owner's answers. | `_shared/run-contract.md` §4 (Layout); `_shared/workspace.md` (Plan location); each playbook's `SKILL.md` |
 | RUN-ART-11 | A playbook's `artifacts.md` lists only what it adds: its sheet kinds, its `ship/` files, its `work/` files and the evidence it names. It never lists the core or role entries again. | Each fact is written once ([R-SSOT-01]); the core and role entries are here. | each playbook's `artifacts.md` |
 
+## Audit record
+
+What every run leaves so that an audit (`run-audit`, `tools/eval/collect.mjs`) can tell what happened, what proved it and what to improve, whatever the playbook, light or full. A playbook may record more; it never records less. A record that only restates another is not asked for (plan 036).
+
+| ID | Rule | Why | Implemented in |
+|---|---|---|---|
+| RUN-ART-13 | The ledger holds at least: one `step` line at the end of each phase (`step` the phase name, `result`, a one-line `summary`; `back: true`, `deviation: true` with its ID, or `loop` when they happen); one `evidence` line per acceptance item proved, with ID `AC-<n>` and the file that proves it; and the lines run-contract §4 asks for each gate, answer, side effect, review round and process. A sheet or message line about an AC cites its `AC-<n>`. | Without phase lines an audit cannot see the first failure, a step taken back, a deviation or the time per phase; without one evidence line per AC it cannot check a `confirmed`. On 2026-11-11 the three feature-development runs held none of either, against 20 to 35 step and 19 to 58 evidence lines in bug-resolution (run-audit r2). | `_shared/run-contract.md` §4; each playbook's run-records section |
+| RUN-ART-14 | `report.md` is the run's audit record, in English, with the sections of `_shared/dod.md` §3, including a phase timeline (minutes per phase, from the step lines) and the rework seen (review rounds, steps taken back, deviations, failed gates). `final-message.md` is the short message to the owner that points to it; neither is a copy of the other. | The owner reads the message; the audit and the next session read the report. A copied file gives both readers the wrong document. | `_shared/dod.md` §3; `_shared/final-message.md` |
+| RUN-ART-15 | What stays out of a run: raw command output (a run file holds the command, exit code, counts and failures; run-contract §4b), and exploratory files no record cites (probe specs and screenshots superseded by the final one), which stay in `<tmp>/eos/<run>/`. A text file over 64 KB in a run is listed by `audit.mjs` as a note, never a problem. | Raw output and probes made runs heavy (328 KB and 75 KB text files, 1.1 MB of uncited screenshots in run-audit r2) without proving anything a summary does not. A note keeps the rule light: the author decides. | `_shared/run-contract.md` §4b; `tools/run-state/audit.mjs` |
+
 ## One source for tools
 
 | ID | Rule | Why | Implemented in |
@@ -62,5 +72,6 @@ The folder itself, its re-entry and its state and ledger are [run-lifecycle](run
 | A resuming session | `state.yaml`, then `ledger.jsonl` | where to go on (RUN-LIFE-07) |
 | The owner | `sheets/`, `report.md`, `final-message.md` | each decision, then the outcome |
 | `ledger.mjs validate` | the root entries of a `layout: 2` run, every cited run file | RUN-ART-01, RUN-GATE-02 |
-| `audit.mjs` | the core files of a closed `layout: 2` run | RUN-ART-02 |
+| `audit.mjs` | the core files of a closed `layout: 2` run; text files over 64 KB, as notes | RUN-ART-02, RUN-ART-15 |
+| `run-audit` (`collect.mjs`, the judges) | the step, evidence and review lines, `report.md` | RUN-ART-13, RUN-ART-14 |
 | The cockpit | the core files, `intake.md`'s first line, the waiting gate's `sheet` and `ask`, `ship/` through `side_effect` `body`, `work/` as a tree | Needs you, the ticket page, the timeline |
