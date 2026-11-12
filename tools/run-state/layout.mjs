@@ -14,7 +14,7 @@ export const LEGACY_DIRS = ['review', 'repro', 'diagnosis'];
 export const LEGACY_FILES = ['plan.md', 'review-sheet.md', 'feedback-sheet.md', 'replies.md', 'handoff-sheet.md', 'context-map.md', 'impact-map.md', 'acceptance.md', 'hypotheses.md', 'design-inventory.md'];
 
 const EXCEPTION = /^X-[A-Z]+$/;
-const CLOSED_STATUS = ['done', 'partial', 'abandoned']; // as ledger.mjs CLOSED; kept here because ledger.mjs imports this module
+export const CLOSED = ['done', 'partial', 'abandoned']; // re-entry starts a new run after any of these (run contract §4); ledger.mjs re-exports it
 const KIND = /^[a-z0-9][a-z0-9.-]*$/i;
 
 export const isLayout = (state) => Number(state?.layout) === LAYOUT_VERSION;
@@ -45,7 +45,7 @@ export function layoutErrors(run, state, entries) {
     if (!ok) errs.push(`${name}${dir ? '/' : ''}: not a core file or role entry; move it under ${WORK_DIR}/ (RUN-ART-01)`);
   }
   // Plan 050: a closed run holds every core file, so the final message is written before the status (shared/dod.md §5).
-  if (CLOSED_STATUS.includes(state?.status)) for (const f of missingCore(run)) errs.push(`${f}: a closed run holds every core file; write it before setting the status (RUN-ART-02)`);
+  if (CLOSED.includes(state?.status)) for (const f of missingCore(run)) errs.push(`${f}: a closed run holds every core file; write it before setting the status (RUN-ART-02)`);
   for (const e of entries) {
     if (e.kind === 'gate' && e.result === 'waiting') {
       if (e.sheet === undefined) { errs.push(`ledger.jsonl:${e.line}: gate ${e.id} waits with no sheet; add sheet: <kind> (RUN-ART-04)`); continue; }

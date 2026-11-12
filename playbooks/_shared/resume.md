@@ -14,7 +14,7 @@ A session can end at any moment, so nothing waits for a handoff written at the e
 
 ## 2. What it means
 
-- **A run another session may still hold.** The last ledger line is under 10 minutes old and carries another session's ID: ask the owner before taking it over, because two sessions on one run repeat its work (run-audit r2: a duplicate API proof, about 20 % of a run's tokens).
+- **A run another session may still hold.** The last ledger line is under 10 minutes old and carries another session's ID: ask the owner before taking it over, because two sessions on one run repeat its work (run-audit r2: a duplicate API proof, about 20 % of a run's tokens). With nobody to ask (`--hyper`, a scheduled job), leave the run and stop with that fact as the blocker ([R-ASK-01]).
 - **Resume point.** `next` when it names a step or phase of this playbook. When it does not (a run stopped before its first line kept the template's value), the files say it: the last phase whose file exists (`intake.md`, a subagent's report, a sheet) is done, and the run resumes at the phase after it.
 - **A gate waiting.** Print its sheet as recorded and wait; rewrite it only when the ticket or the code moved since it was written. Never write a second sheet over an unanswered one.
 - **Commits and changes on a branch this run created.** A `side_effect` commit is done, and `git log` must show it. A recorded commit git lacks, or a commit there that neither this run's ledger nor a `previous:` run's has: ask now ([R-ASK-01]). Uncommitted changes there are this run's work in progress: keep them, rerun the test of the criterion they belong to, and go on from what it shows. Never discard them.

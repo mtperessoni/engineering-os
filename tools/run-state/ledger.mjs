@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
-import { CITABLE_DIRS, CITABLE_FILES, layoutErrors } from './layout.mjs';
+import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -116,7 +116,7 @@ export const EVIDENCE_KINDS = ['reproduction', 'check', 'read', 'capture', 'meas
 
 export const STATE_KEYS =['playbook', 'subject', 'run', 'previous', 'status', 'next', 'started', 'elapsed_min', 'stop_at_min', 'route', 'repos', 'handoff'];
 export const STATUS = ['active', 'waiting-human', 'waiting-review', 'blocked', 'done', 'partial', 'abandoned'];
-export const CLOSED = ['done', 'partial', 'abandoned']; // re-entry starts a new run after any of these (run contract §4)
+export { CLOSED }; // the one list is in layout.mjs (R-SSOT-01)
 const REPO_KEYS = ['base', 'anchor', 'worktree'];
 
 // Credential shapes that must never reach the ledger (contract §4a); the caller redacts before appending.

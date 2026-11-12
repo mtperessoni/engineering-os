@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from '../lib/yaml-subset.mjs';
 import { validateRun, CLOSED, STATUS } from './ledger.mjs';
-import { isLayout, missingCore } from './layout.mjs';
+import { CORE_FILES, isLayout, missingCore } from './layout.mjs';
 
 const NAME = /^(.+)-(r[1-9]\d*)$/;
 const LARGE_TEXT_KB = 64; // RUN-ART-15
@@ -116,7 +116,8 @@ function audit(dir, rel) {
   // RUN-ART-15: raw output belongs in <tmp>; a large text file is named for the author, never counted as a problem.
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? walk(path.join(d, x.name)) : [path.join(d, x.name)]));
   for (const f of walk(dir)) {
-    if (!/\.(txt|log|out)$/i.test(f)) continue;
+    // Raw output of any text kind (a Playwright JSON or HTML report included); the core files are the record itself.
+    if (!/\.(txt|log|out|json|html|md)$/i.test(f) || CORE_FILES.includes(path.relative(dir, f))) continue;
     const kb = Math.round(fs.statSync(f).size / 1024);
     if (kb > LARGE_TEXT_KB) notes.push(`${path.relative(dir, f).split(path.sep).join('/')} is ${kb} KB of text: keep the summary, raw output stays in <tmp> (RUN-ART-15)`);
   }

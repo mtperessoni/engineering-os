@@ -4,7 +4,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CORE_FILES, ROLE_DIRS, ROLE_FILES, WORK_DIR, LAYOUT_VERSION, isLayout, sheetPath, layoutErrors, missingCore } from './layout.mjs';
+import { CORE_FILES, ROLE_DIRS, ROLE_FILES, WORK_DIR, LAYOUT_VERSION, CLOSED, isLayout, sheetPath, layoutErrors, missingCore } from './layout.mjs';
+import { CLOSED as LEDGER_CLOSED } from './ledger.mjs';
+
+test('the closed statuses are one list, kept in layout.mjs and re-exported by ledger.mjs (R-SSOT-01)', { timeout: 10_000 }, () => {
+  assert.deepEqual(CLOSED, ['done', 'partial', 'abandoned']);
+  assert.equal(LEDGER_CLOSED, CLOSED);
+});
 
 const T = { timeout: 20000 };
 const PRD = path.resolve(import.meta.dirname, '..', '..', 'docs', 'prd', '_shared', 'run-artifacts.md');
