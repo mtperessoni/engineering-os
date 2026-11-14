@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs shell and git; a tracker connector and end-to-end browser tooling when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.9.0"
+  eos-version: "0.10.0"
   eos-maturity: "draft"
   eos-origin: "Plan 004, 2026-11-06: the owner's bug loop made explicit as reproduction first (a red test at the base before any cause is named), then diagnosis, a map of fixes, the fix, review, and a final all-green verification. Plan 020, 2026-11-07: this file became an index with one file per phase, the reproduction and diagnosis moved into one subagent, and ledger lines ride on the command that finishes their step, after a field run spent 41M tokens mostly re-reading its own context. 2026-11-09: an attempt ceiling, exploring before writing, interception for missing data, a warm stack, no full suite for a small fix and restricted agent types, after three audited runs spent most of their time writing specs blind, hunting data and waiting for a suite that found nothing. 2026-11-10: the fix, its review fixes and the final checks moved into one fix subagent on the balanced tier, with the investigation kept deep, after the runs of 2026-11-09 spent most of their cost on Opus re-reading 250k to 330k of main context in those phases (a pilot, EFF-34). Earlier: pilot iteration 1 of plan 002."
   eos-owner: "owner"
@@ -37,7 +37,7 @@ Load a phase's files with one call, in the same call as the phase's first comman
 
 **Hyper mode** (`shared/hyper.md`, read at step 6 when the request asks for it): its gates pass as that file's §5 says.
 
-Before G2 nothing tracked changes in any repository ([R-SCOPE-01]): the reproduction test is an untracked or ignored file of a detached tree. Every outward action waits for its own answer ([R-OUT-01]), except the push and draft PR of hyper mode. Rules are cited by ID, never restated.
+Before G2 nothing tracked changes in any repository ([R-SCOPE-01]): the reproduction test is an untracked or ignored file of a detached tree. Every outward action waits for its own answer ([R-OUT-01]), except the push and PR of hyper mode. Rules are cited by ID, never restated.
 
 "Contract §n" is a section of `shared/run-contract.md`. Every bare path (`intake.md`, `evidence/`, `sheets/go-ahead.md`, `work/`, ...) is under `<run>`, laid out as contract §4 (Layout) says. Step IDs in the ledger are `S<n>` with the numbers below; evidence IDs follow contract §4 (`E-S8`, `E-S13-2`, `E-G1`). A step that writes a record (a file under `evidence/`, `intake.md`, `work/context-map.md`) appends its `evidence` line `E-S<n>` with it; the templates cite only those IDs and gate IDs. A gate ID cited as `E-G<id>` names that gate's own line (contract §5), and the gate line's `evidence` field names the records it rests on, never its own ID. A cited evidence file holds the output the claim rests on (the fetch, the search, the command and its result): an empty file is no evidence. Every worktree this run makes (steps 9, 14, 16, 19) gets, at once, its `step` line saying `made: this run` (contract §2a step 4) and its `evidence` line with the path and SHA (`E-S9-1`, `E-S16-1`, ...), so Finish can list it, kept until the merge; a worktree the subagent made gets them when it returns.
 
