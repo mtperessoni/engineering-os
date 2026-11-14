@@ -188,6 +188,9 @@ test('R-EVID-01 checks the final message labels against the ledger ids', T, () =
   const bad = contractVerdicts({ ...base, entries: entries(), edits: [], finalMessage: 'Fixed the null guard (confirmed, E-P9.9).\n' });
   assert.equal(bad['R-EVID-01'].v, 'fail');
   assert.equal(contractVerdicts({ ...base, entries: entries(), edits: [] })['R-EVID-01'].v, 'n/a');
+  const ent = [...entries(), { ts: '2026-11-02T10:05:00Z', kind: 'evidence', id: 'E-S14-1', claim: 'c', status: 'confirmed', artifact: 'a', evidence_kind: 'check' }];
+  const none = contractVerdicts({ ...base, entries: ent, edits: [], finalMessage: '- Deviation: none (confirmed, E-S14-1).\n' });
+  assert.equal(none['R-EVID-01'].v, 'pass', 'an absence citing a check record passes: the kinds reach labelProblems');
 });
 
 test('review round 1: subagent test exits, the run window, missing digests, sheet kinds, no test run', T, () => {
@@ -426,7 +429,8 @@ test('collect: each run has cost.usd and kpi.phase_min; an unpriced run is left 
     assert.equal(by['T-3'].cost.usd, null);
     assert.deepEqual(by['T-1'].kpi.phase_min, { ...ZERO_BR, intake: 10, repro: 5, owner_wait: 30, idle: 140 });
     assert.equal(out.playbooks['bug-resolution'].median_cost_usd, 7, 'median of 6 and 8; the unpriced run is left out');
-    assert.match(summaryLines(out)[1], /median 1200 tokens, \$7\.00, 90 min/);
+    assert.match(summaryLines(out)[1], /median 1200 tokens, \$7\.00 \(2 of 3 priced\), 90 min/);
+    assert.match(summaryLines({ ...out, playbooks: { x: { ...out.playbooks['bug-resolution'], runs: 2, priced: 2 } } })[1], /\$7\.00, 90 min/, 'all priced: unchanged');
     assert.equal(by['T-1'].cost.tokens, 1200, 'existing fields keep their names');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

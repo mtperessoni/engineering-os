@@ -89,7 +89,8 @@ export function ledgerKinds(entries) {
 
 // A line that states an absence ("Deviation: none") must cite a snapshot (E-...-snap) or a record of kind check or
 // measurement; a read record cannot show that nothing happened (shared/sheets.md §5a, plan 051).
-const ABSENCE = /\b(?:deviations?|x-dep|blocked|side[- ]effects?|outward)\b[^.()\n]*?\bnone\b/i;
+// Only the field form counts ("Deviation: none", "**Blocked (X-DEP):** none"); prose holding "not blocked" or "none of" does not.
+const ABSENCE = /^[-*+\d.\s]*\**\s*(?:deviations?|x-dep|blocked|side[- ]effects?|outward)\b[^:\n]{0,40}:\**\s*none\b/i;
 const ABSENCE_KINDS = ['check', 'measurement'];
 
 function idProblems(inner, known) {
@@ -157,8 +158,13 @@ export function labelProblems(text, known, kinds = new Map()) {
     const { errors, statuses } = idProblems(m[2], known);
     if (errors.length) { errors.forEach(fail); return; }
     if (ABSENCE.test(t.slice(0, m.index))) {
+      // Reported only when it cites an evidence line of the ledger that is no check or measurement; a label with no ID, an
+      // unknown ID, a snapshot, a gate or a step is left to the other rules.
       const cited = [...m[2].matchAll(ID_TOKEN)].map((x) => x[0]).filter((x) => x.startsWith('E-'));
-      if (!cited.some((x) => /-snap$/.test(x) || ABSENCE_KINDS.includes(kinds.get(x)))) fail(`an absence ("none") cites a snapshot or a check or measurement record, not ${[...new Set(cited.map((x) => (kinds.get(x) ?? 'a record of no kind')))].join(', ')}`);
+      const isEvidence = (x) => known.has(x) && !['gate', 'step'].includes(known.get(x));
+      const shows = (x) => /-snap$/.test(x) || ABSENCE_KINDS.includes(kinds.get(x)) || (known.has(x) && !isEvidence(x));
+      const read = cited.filter(isEvidence);
+      if (read.length && !cited.some(shows)) fail(`an absence ("none") cites a snapshot or a check or measurement record, not ${[...new Set(read.map((x) => (kinds.get(x) ?? 'a record of no kind')))].join(', ')}`);
     }
     if (m[1].toLowerCase() === 'confirmed' && statuses.length && statuses.every((x) => x === 'probable' || x === 'unverified')) fail(`confirmed over records that are ${[...new Set(statuses)].join(', ')}`);
   });
@@ -168,18 +174,25 @@ export function labelProblems(text, known, kinds = new Map()) {
 // g4 (plan 051 design 2.1): is the reproduction of G1 shown green at HEAD in the final-verification record? Substance, not
 // form: only that link is read, from any line of evidence/final.md (a table row or prose) that names the test.
 const readIf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : null);
-const SPEC_FILE = /[\w@.\/-]+\.(?:spec|test)\.[cm]?[jt]sx?\b/gi;
+// Common test file shapes: x.spec.*, x.test.*, x.cy.*, test_x.py, x_test.py, x_test.go, XTest.java, XTests.cs, x.feature.
+const SPEC_FILE = /[\w@.\/-]+\.(?:spec|test|cy)\.\w+|[\w@.\/-]*test_[\w.-]*\.py\b|[\w@.\/-]+_test\.(?:py|go)\b|[\w@.\/-]*\w+Tests?\.(?:java|cs)\b|[\w@.\/-]+\.feature\b/gi;
 const baseName = (p) => p.replace(/\\/g, '/').split('/').pop().toLowerCase();
 const findLine = (text, re) => text.split('\n').find((l) => re.test(l.replace(/\*/g, '')));
 // What a line says about the result at HEAD: words about the base, the baseline or an earlier run do not count.
 const BASEWORD = '(?:base|baseline|before the fix|without the fix|earlier|previous(?:ly)?)';
 const RED = /\b(?:red|fail(?:ed|s|ing|ure|ures)?|timed out|timeouts?)\b/i;
 const GREEN = /\b(?:green|pass(?:ed|es|ing)?)\b/i;
-function resultAtHead(line) {
-  const s = line
+const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The test's own file names come out first (a name can hold "fail" or "pass"); any red word left makes the line red even
+// beside a green word, and k/N green|passed with k < N is red.
+function resultAtHead(line, names = []) {
+  let s0 = line.replace(SPEC_FILE, ' ');
+  for (const n of names) if (n) s0 = s0.replace(new RegExp(escRe(n), 'gi'), ' ');
+  const s = s0
     .replace(/\b(?:0|no|zero|without)\s+(?:fail\w*|red)\b|\bnot\s+(?:red|failing)\b/gi, '')
     .replace(new RegExp(`\\b(?:red|fail\\w*|timed out)\\b[^|;,.)]*\\b${BASEWORD}\\b|\\b${BASEWORD}\\b[^|;,.)]*\\b(?:red|fail\\w*|timed out)\\b`, 'gi'), '');
-  return { red: RED.test(s), green: GREEN.test(s) };
+  const short = [...s.matchAll(/\b(\d+)\s*\/\s*(\d+)\s*(?:runs?\s+)?(?:green|pass(?:ed|es|ing)?)\b/gi)].some((m) => Number(m[1]) < Number(m[2]));
+  return { red: RED.test(s) || short, green: GREEN.test(s) };
 }
 
 /** { problems, note }: problems is one string per problem; note says why a clean check had nothing to look at. */
@@ -194,14 +207,15 @@ export function g4Check(run) {
   const addNames = (text) => { for (const tok of text.match(SPEC_FILE) ?? []) { const b = baseName(tok); names.add(b); names.add(b.replace(/\.repro(?=\.)/, '')); } };
   const test = findLine(g1, /^\s*[-*]?\s*Test\s*:/i);
   if (test) addNames(test.replace(/^\s*[-*]?\s*Test\s*:/i, '').split(/;\s*command\b|\bcommand as bound\b/i)[0]);
-  const s17 = readIf(path.join(run, 'evidence', 'E-S17.md'));
+  if (!names.size) return { problems: [], note: 'no test file name in G1.md' }; // a scripted reproduction has no file to find
+  const s17 =readIf(path.join(run, 'evidence', 'E-S17.md'));
   for (const l of (s17 ?? '').split('\n')) if (/promot/i.test(l)) addNames(/->|→/.test(l) ? l.split(/->|→/).slice(1).join(' ') : l);
   const list = [...names].filter(Boolean).join(', ');
   const naming = fin.split('\n').filter((l) => [...names].some((n) => n && l.toLowerCase().includes(n)));
   if (!naming.length) return { problems: [`final.md does not show the reproduction of G1 (${list}) at HEAD; add its result`] };
   const problems = [];
-  for (const l of naming) if (resultAtHead(l).red && !resultAtHead(l).green) problems.push(`final.md: the reproduction of G1 reads red at HEAD: ${l.trim().slice(0, 160)}`);
-  if (!problems.length && !naming.some((l) => resultAtHead(l).green)) problems.push(`final.md names the reproduction of G1 (${list}) but its result at HEAD is not stated (green or passed)`);
+  for (const l of naming) if (resultAtHead(l, [...names]).red) problems.push(`final.md: the reproduction of G1 reads red at HEAD: ${l.trim().slice(0, 160)}`);
+  if (!problems.length && !naming.some((l) => resultAtHead(l, [...names]).green)) problems.push(`final.md names the reproduction of G1 (${list}) but its result at HEAD is not stated (green or passed)`);
   return { problems };
 }
 
