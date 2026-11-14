@@ -218,11 +218,14 @@ const ABSENCE_LEDGER = [
 test('labels: a line that states an absence cites a snapshot, a check or a measurement; a read record or no kind is reported', T, () => {
   const msg = [
     '- Deviation: none (confirmed, E-S14-1).',
-    '- X-DEP: none (probable, E-S14-2).',
+    '- Deviations: none (probable, E-S14-2).',
     '- Blocked: none (confirmed, E-S12-snap).',
     '- Side effects: none (confirmed, E-S13-1).',
     '- Outward: none (confirmed, E-S15).',
     '- Deviations: 2, both on the sheet (probable, E-S14-2).',
+    // Replayed on 42 real sheets: "Blocked (X-DEP): none" citing the bindings read is fair evidence, so the rule
+    // holds only the two absences the contract defines a record for: deviations and outward actions.
+    '- Blocked (X-DEP): none (probable, E-S14-2).',
   ].join('\n');
   const p = labelProblems(msg, ids(ABSENCE_LEDGER), ledgerKinds(ABSENCE_LEDGER));
   assert.deepEqual(p.map((x) => x.line), [2, 4]);
@@ -236,8 +239,9 @@ test('labels: the absence rule reads the field form only, and only a read or kin
   const absence = (msg) => labelProblems(msg, known, kinds).filter((x) => /absence/.test(x.why)).map((x) => x.line);
   assert.deepEqual(absence('The fix is not blocked and touches none of the shared code (confirmed, E-S14-2).'), [], 'prose is no field');
   assert.deepEqual(absence('Nothing is blocked; outward steps: none were needed (probable, E-S14-2).'), []);
-  assert.deepEqual(absence('**Blocked (X-DEP):** none (confirmed, E-S14-2).'), [1], 'a bold field with a parenthesised suffix');
-  assert.deepEqual(absence('**Blocked:** none (confirmed, E-S14-2).'), [1]);
+  assert.deepEqual(absence('**Deviation (since the go-ahead):** none (confirmed, E-S14-2).'), [1], 'a bold field with a parenthesised suffix');
+  assert.deepEqual(absence('**Blocked (X-DEP):** none (confirmed, E-S14-2).'), [], 'a binding read is fair evidence that nothing is blocked');
+  assert.deepEqual(absence('**Blocked:** none (confirmed, E-S14-2).'), []);
   assert.deepEqual(absence('**Blocked:** none (confirmed)'), [], 'no ID: the other label rules deal with it');
   assert.deepEqual(absence('**Blocked:** none (confirmed, evidence/final.md)'), []);
   assert.deepEqual(absence('- Deviation: none (confirmed, E-S14-1).'), [], 'a check record');

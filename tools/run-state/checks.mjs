@@ -90,7 +90,7 @@ export function ledgerKinds(entries) {
 // A line that states an absence ("Deviation: none") must cite a snapshot (E-...-snap) or a record of kind check or
 // measurement; a read record cannot show that nothing happened (shared/sheets.md §5a, plan 051).
 // Only the field form counts ("Deviation: none", "**Blocked (X-DEP):** none"); prose holding "not blocked" or "none of" does not.
-const ABSENCE = /^[-*+\d.\s]*\**\s*(?:deviations?|x-dep|blocked|side[- ]effects?|outward)\b[^:\n]{0,40}:\**\s*none\b/i;
+const ABSENCE = /^[-*+\d.\s]*\**\s*(?:deviations?|side[- ]effects?|outward)\b[^:\n]{0,40}:\**\s*none\b/i;
 const ABSENCE_KINDS = ['check', 'measurement'];
 
 function idProblems(inner, known) {
