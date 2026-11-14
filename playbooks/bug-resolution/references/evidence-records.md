@@ -58,4 +58,4 @@ Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: the com
 | AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
 ```
 
-A check that did not run says `not run: <reason>` in Result and is listed on the ship sheet; G4 passes only when nothing is red and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`.
+A check that did not run says `not run: <reason>` in Result and is listed on the ship sheet; G4 passes only when nothing is red and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`. A spec written at step 20 is a check, never the regression test; `checks.mjs g4` reads this record and the Regression test row must name the test of `G1.md` or `E-S17.md`.
