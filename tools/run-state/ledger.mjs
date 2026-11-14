@@ -2,6 +2,7 @@
 // ledger: the run's append-only history (run contract §4). Node, no dependencies.
 //   node ledger.mjs append <run> <kind> <json | @file | ->   validate the kind's fields, add ts, append one line
 //   node ledger.mjs append <run> --batch <@file | ->         one "<kind> <json>" per line; all validated, then one write
+//   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs labels` first (ids of the lines being appended count), or nothing is appended, exit 1
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
 //                                                                  no passing gate cites a run file that does not exist
@@ -10,6 +11,7 @@
 //                                                                  (a `local: true` binary may be absent on this machine);
 //                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
 // `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`.
+// A successful `append` also prints `validate: ...` and `budget: ...` on stdout and still exits 0 (plan 051): a re-append would duplicate written lines.
 // `append <run> artifact` refuses a path outside the run, a missing file or a sha256 that does not match the bytes.
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
@@ -18,7 +20,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { g4Problems } from './checks.mjs';
+import { g4Problems, budget, labelProblems, ledgerIds, ledgerKinds } from './checks.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -359,13 +361,37 @@ function g4Refusal(run, objs) {
   if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4); fix the record, or add repro_open to the gate line and put that item on the ship sheet', ...problems.map((p) => `  ${p}`)].join('\n'));
 }
 
+/** The label check of `checks.mjs labels` on each file, against the ledger plus the lines about to be written (a sheet may cite the snapshot of its own append). */
+function labelFailures(run, objs, files) {
+  if (!files.length) return [];
+  const entries = [...readLedger(run).entries, ...objs];
+  const known = ledgerIds(entries); const kinds = ledgerKinds(entries);
+  return files.flatMap((f) => labelProblems(fs.readFileSync(f, 'utf8'), known, kinds).map((x) => `${path.basename(f)} line ${x.line}: ${x.why}: ${x.text}`));
+}
+
+/** The books an append keeps (run contract §4, §6): the validate result and the budget line, as stdout lines, never an exit code. */
+export function booksLines(run) {
+  const out = [];
+  let errs;
+  try { errs = validateRun(run); } catch (e) { errs = [`validate could not run: ${e.message}`]; } // the lines are written: never turn that into a failing exit
+  out.push(errs.length ? `validate: ${errs.length} problem(s)` : 'validate: valid', ...errs);
+  try {
+    const state = parse(fs.readFileSync(path.join(run, STATE), 'utf8'));
+    const b = budget(state, new Date(), { entries: readLedger(run).entries, session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID });
+    out.push(`budget: elapsed_min ${b.elapsed_min} · stop_at_min ${b.stop_at_min ?? '~'}${b.exceeded ? ' · over the stop (X-BUDGET)' : ''}`);
+  } catch (e) { out.push(`budget: not available (${e.message})`); }
+  return out;
+}
+
 /** Validate every entry, then write them all in one append (plan 020): a milestone costs one call, and a refused entry
  *  writes nothing. Each item is { kind, entry }; errors name the 1-based item number as "line N". */
-export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID } = {}) {
+export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, check = [] } = {}) {
   requireRun(run);
   const objs = items.map(({ kind, entry }, i) => {
     try { return prepare(run, kind, entry, session); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); }
   });
+  const bad = labelFailures(run, objs, check);
+  if (bad.length) throw Object.assign(new Error(`label check failed, nothing appended: ${bad.length} line(s)`), { labelLines: bad });
   g4Refusal(run, objs);
   const file = path.join(run, LEDGER);
   if (fs.existsSync(file)) {
@@ -676,21 +702,25 @@ function readBatch(arg) {
   return items;
 }
 
-const USAGE = 'usage: ledger.mjs append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" per line, all or nothing) | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
+const USAGE = 'usage: ledger.mjs append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" per line, all or nothing) [--check <file>]... | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
 
 function main(argv) {
-  const [cmd, run, ...rest] = argv;
+  const [cmd, run, ...all] = argv;
+  const check = []; const rest = [];
+  for (let i = 0; i < all.length; i++) { if (cmd === 'append' && all[i] === '--check' && all[i + 1] !== undefined) check.push(path.resolve(all[++i])); else rest.push(all[i]); }
   try {
     if (cmd === 'append') {
       const [kind, json] = rest;
       if (!run || !kind || json === undefined) { console.error(USAGE); return 2; }
       if (kind === '--batch') {
-        const objs = appendMany(path.resolve(run), readBatch(json));
+        const objs = appendMany(path.resolve(run), readBatch(json), { check });
         console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')}) at ${objs[0].ts}`);
+        for (const l of booksLines(path.resolve(run))) console.log(l);
         return 0;
       }
-      const obj = append(path.resolve(run), kind, readJson(json));
+      const obj = append(path.resolve(run), kind, readJson(json), { check });
       console.log(`appended ${kind} at ${obj.ts}`);
+      for (const l of booksLines(path.resolve(run))) console.log(l);
       return 0;
     }
     if (cmd === 'has') {
@@ -715,7 +745,10 @@ function main(argv) {
     }
     console.error(USAGE);
     return 2;
-  } catch (e) { console.error(`ledger: ${e.message}`); return 2; }
+  } catch (e) {
+    if (e.labelLines) { for (const l of e.labelLines) console.log(l); console.error(`ledger: ${e.message}`); return 1; }
+    console.error(`ledger: ${e.message}`); return 2;
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) process.exitCode = main(process.argv.slice(2));

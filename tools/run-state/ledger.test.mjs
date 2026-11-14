@@ -897,3 +897,70 @@ test('append accepts the G4 pass of a record that shows G1 green, and other gate
   assert.equal(batchCli(g4Run(STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester'), RED_FINAL), G4_BATCH).status, 0, 'another playbook');
   assert.equal(batchCli(runDir(), 'gate {"id":"G4","result":"pass","evidence":"E-S1"}').status, 0, 'no state.yaml');
 });
+
+// Plan 051 slice 3: append keeps the books it used to leave to calls of their own.
+const EV = 'evidence {"id":"E-S1","claim":"a read","status":"confirmed","artifact":"evidence/E-S1.md"}\n';
+const run3 = (state = STATE) => g4Run(state, { 'evidence/E-S1.md': 'a read\n' });
+const checkCli = (run, file, ...more) => spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-', '--check', file, ...more], { input: EV, encoding: 'utf8' });
+
+test('append prints a validate line and a budget line, and exits 0 (plan 051)', T, () => {
+  const run = run3();
+  const r = batchCli(run, EV);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /^appended 1 entries \(evidence\)/m);
+  assert.match(r.stdout, /^validate: valid$/m);
+  assert.match(r.stdout, /^budget: elapsed_min \d+ · stop_at_min ~$/m);
+  const one = cli('append', run, 'step', '{"step":"S2","result":"ok"}');
+  assert.equal(one.status, 0);
+  assert.match(one.stdout, /^appended step at /m);
+  assert.match(one.stdout, /^validate: valid$/m);
+  assert.match(one.stdout, /^budget: elapsed_min \d+ · stop_at_min ~$/m);
+});
+
+test('append exits 0 with the validate problems printed when the lines were written, so a retry never duplicates them (plan 051)', T, () => {
+  const run = run3();
+  const r = batchCli(run, EV.replace('E-S1.md', 'missing.md'));
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /^validate: [1-9]\d* problem\(s\)$/m);
+  assert.match(r.stdout, /ledger\.jsonl:1: evidence E-S1 cites evidence\/missing\.md, which does not exist under the run/);
+  assert.equal(lines(run).length, 1);
+});
+
+test('the budget line says when the stop is reached, still with exit 0 (plan 051)', T, () => {
+  const run = run3(STATE.replace('stop_at_min: ~', 'stop_at_min: 0'));
+  const r = batchCli(run, EV);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /^budget: elapsed_min \d+ · stop_at_min 0 · over the stop \(X-BUDGET\)$/m);
+});
+
+test('a refused append prints no validate or budget line (plan 051)', T, () => {
+  const run = run3();
+  const r = batchCli(run, 'evidence {"id":"E-S1"}\n');
+  assert.equal(r.status, 2);
+  assert.doesNotMatch(r.stdout, /validate:|budget:/);
+});
+
+test('append --check on a file with an unlabelled fact line appends nothing and exits 1 (plan 051)', T, () => {
+  const run = run3();
+  const f = path.join(path.dirname(run), 'sheet.md');
+  fs.writeFileSync(f, '# Sheet\n\nThe fix is pushed to origin.\n');
+  const r = checkCli(run, f);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /sheet\.md line 3: .*The fix is pushed to origin\./);
+  assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false);
+});
+
+test('append --check on a clean file appends, and a label may cite a line of the same append; two files, one bad, append nothing (plan 051)', T, () => {
+  const run = run3();
+  const dir = path.dirname(run);
+  const good = path.join(dir, 'good.md'); const bad = path.join(dir, 'bad.md');
+  fs.writeFileSync(good, '# Sheet\n\nThe read is on file (confirmed, E-S1).\n');
+  fs.writeFileSync(bad, '# Sheet\n\nThe fix is pushed to origin.\n');
+  const both = checkCli(run, good, '--check', bad);
+  assert.equal(both.status, 1);
+  assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false);
+  const r = checkCli(run, good);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /^validate: valid$/m);
+  assert.equal(lines(run).length, 1);
+});
