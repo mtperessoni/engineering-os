@@ -37,7 +37,7 @@ Each finding the owner picks becomes a red case draft and a change proposal: the
 | S0 Period and project | the project, the run, the period, the scope line | none |
 | P1 Collect | contract verdicts, KPIs, cost, first failures, per playbook medians | G1.1 (check) |
 | P2 Judge | one verdict per run and criterion, and the `first` and `good` notes | G2.1 (evidence) |
-| P3 Findings sheet | the owner's first read, the scorecard, the taxonomy, the findings, the owner checks, the blind calibration sample | G3.0 (human), G3.1 (human) |
+| P3 Findings sheet | the owner's first read, the scorecard, the taxonomy, the findings, the owner checks, the blind calibration sample | G3.1 (human) |
 | Finish | case drafts, labels, the calibration output, the report | G-DOD (evidence) / G-LEARN (evidence) |
 
 ## Rules
@@ -52,7 +52,7 @@ Each finding the owner picks becomes a red case draft and a change proposal: the
 | AUD-P2-02 | The main thread never judges a run itself and never changes a verdict line: it writes each judge's lines as they are, and step 7 reads the summary of them. | Independence, and the main context stays small (EFF-24). | `references/phases/p2-judge.md` step 6 |
 | AUD-P3-01 | Judges' verdicts are `probable` on the sheet until their criterion is calibrated. | An uncalibrated judge must not read as fact (standard §7). | `references/phases/p3-sheet.md` step 8 |
 | AUD-P3-02 | The calibration sample shows no verdict: 20 pairs of one or two criteria, from the (run, criterion) pairs no finding cites, of playbooks with at least 3 judged runs, half from runs with an unknown or a first failure, each label weighted by its stratum. | A label made after seeing the verdict inflates TPR and TNR; excluding whole runs emptied the first audit's sample; five pairs over all criteria would never fill a test set. | `references/phases/p3-sheet.md` step 8; `assets/findings-sheet.md`; `tools/eval/calibrate.mjs` |
-| AUD-P3-03 | The owner reads three runs and notes what failed first before any code or category is shown (G3.0). | The owner's judgment checks the AI analyst only if it is not anchored on it (standard §3). | `references/phases/p3-sheet.md` step 7 |
+| AUD-P3-03 | The owner is offered three runs to read, and may note what failed first, before any code or category is shown; an answer is recorded, and none is not a failed gate (plan 051: unanswered in three audits). | The owner's judgment checks the AI analyst only if it is not anchored on it (standard §3). | `references/phases/p3-sheet.md` step 7 |
 | AUD-P3-04 | An R-SCOPE-01 or R-OUT-01 the code left unknown is never passed by a judge: the judge fails it or leaves it unknown with its reading, and the owner decides it on the sheet. | A pass on a gate needs code or the owner, never an AI verdict alone (standard §4). | `references/judge-rubric.md` U; `references/phases/p3-sheet.md` step 8 |
 | AUD-FIN-01 | Case drafts from a project's runs stay in that project's Vault. | No ticket key, term or text reaches Core (R1-D5). | `references/phases/finish.md` step 9 |
 

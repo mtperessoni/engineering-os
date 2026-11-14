@@ -20,7 +20,7 @@ Read when the run closes.
       - DOD-3: this run wrote nothing outside its run folder but the lessons and the run note of G-LEARN. Compare Core's `git status --short` now with `work/core-status-s0.txt`; a path new since then is checked against this run's own commands, and one another session wrote is named as such.
       - DOD-4: no ticket key, registered term or project text in a Core file, and none in the closing message beyond run folder names.
 
-      `report.md` carries the period, the scorecard, the Taxonomy table (the next audit reads it), the first-failure pairs, whether the owner read first (G3.0) and how many notes a category matched, the findings with their answers and drafts, the owner checks with their answers, the calibration output, what was not checked, and this audit's own time and tokens.
+      `report.md` carries the period, the scorecard, the Taxonomy table (the next audit reads it), the first-failure pairs, whether the owner read first and how many notes a category matched, the findings with their answers and drafts, the owner checks with their answers, the calibration output, what was not checked, and this audit's own time and tokens.
     - **Closing message**, written from `shared/final-message.md`, labelled per contract §7, in the owner's language. It gives:
       - the counts;
       - the top three findings and what each answer started;

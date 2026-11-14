@@ -9,7 +9,7 @@ Every line of this sheet that states a fact ends with its label, an evidence ID 
 - Period: {from} to {to}; {n} runs of {k} playbooks; {j} judged, {m} not judged ({why}) (confirmed, E-S0).
 - Code pass: {n} contract fails, {u} unknowns handed to the judges (confirmed, E-P1).
 - Judges: {n} verdicts over {j} runs; {f} fail, {u} unknown, {o} gate unknowns left for the owner checks; advisory until calibrated (probable, E-P2).
-- The owner read {three runs, {m} of the three notes matched by a category | skip: not read first} (confirmed, E-G3.0).
+- The owner read {three runs, {m} of the three notes matched by a category | skip: not read first} (confirmed, E-P3).
 - Previous audit: {run folder, period | none: the first audit} (confirmed, E-S0).
 - Defaults taken: {each default, with its label | none (confirmed, E-S0)}.
 

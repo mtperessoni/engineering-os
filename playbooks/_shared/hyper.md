@@ -63,6 +63,6 @@ Every pass takes the recommended option and records it as §2 says; a human gate
 - **pr-feedback**: the fixes and the push (Ship step 2) run. Steps 3 to 5 (replies, resolutions, the description) wait as numbered choices. An `owner question` thread is asked at the end.
 - **doc-audit**: G3.1 passes, its commit choice included. An item that changes a safety net, or that names a part only the owner can name, waits. Nothing is pushed.
 - **run-audit**:
-  - G3.0, the owner's own read, is skipped, and the sheet says "owner's first read: not done (hyper)".
+  - The owner's first read is not offered, and the sheet says "owner's first read: not done (hyper)".
   - G3.1 passes each finding except answer C, which would be a label. The owner checks, the blind sample and every label stay the owner's.
   - A finding picked stays a proposal.
