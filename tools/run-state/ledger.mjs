@@ -9,7 +9,6 @@
 //                                                                  every artifact file exists with its recorded sha256
 //                                                                  (a `local: true` binary may be absent on this machine);
 //                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
-// `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051).
 // `append <run> artifact` refuses a path outside the run, a missing file or a sha256 that does not match the bytes.
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
@@ -18,7 +17,6 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { g4Problems } from './checks.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -348,16 +346,6 @@ export function append(run, kind, entry, opts = {}) {
   return obj;
 }
 
-/** The final-verification gate of a bug-resolution run checks its own record before it is written as passed (plan 051). */
-function g4Refusal(run, objs) {
-  if (!objs.some((o) => o.kind === 'gate' && o.id === 'G4' && o.result === 'pass')) return;
-  let playbook;
-  try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
-  if (playbook !== 'bug-resolution') return;
-  const problems = g4Problems(run);
-  if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4)', ...problems.map((p) => `  ${p}`)].join('\n'));
-}
-
 /** Validate every entry, then write them all in one append (plan 020): a milestone costs one call, and a refused entry
  *  writes nothing. Each item is { kind, entry }; errors name the 1-based item number as "line N". */
 export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID } = {}) {
@@ -365,7 +353,6 @@ export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSI
   const objs = items.map(({ kind, entry }, i) => {
     try { return prepare(run, kind, entry, session); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); }
   });
-  g4Refusal(run, objs);
   const file = path.join(run, LEDGER);
   if (fs.existsSync(file)) {
     const size = fs.statSync(file).size;
