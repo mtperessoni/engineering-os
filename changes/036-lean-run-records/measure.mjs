@@ -15,6 +15,7 @@ function cls(c) {
   if (/^mcp__atlassian/.test(c.name)) return 'tracker';
   if (['Agent', 'Task', 'SendMessage', 'SubagentHandback', 'TaskStop'].includes(c.name)) return 'dispatch';
   if (c.name === 'Bash' || c.name === 'PowerShell') {
+    if (/playbooks\/phase\.mjs/.test(cmd)) return 'playbook-docs'; // a phase's files in one call (plan 051), even beside a ledger command
     if (/(ledger|log|checks)\.mjs|state\.yaml|run-state\//.test(cmd)) return 'records';
     if (/eos-vault\/projects\/[^ ]*\/runs\//.test(cmd) && !/(playwright|vitest|jest|npm|npx|pnpm|yarn|git )/.test(cmd)) return 'run-docs';
     return 'work';

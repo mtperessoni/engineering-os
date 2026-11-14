@@ -1,0 +1,142 @@
+// phase.mjs prints the files a playbook phase reads on entry, in one call (plan 051 slice 3b). Offline, read-only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { install } from '../install-skill.mjs';
+
+const T = { timeout: 20000 };
+const CORE = path.resolve(import.meta.dirname, '..', '..');
+const PHASE = path.join(CORE, 'tools', 'playbooks', 'phase.mjs');
+const MEASURE = path.join(CORE, 'changes', '036-lean-run-records', 'measure.mjs');
+
+const run = (...args) => spawnSync(process.execPath, [PHASE, ...args], { encoding: 'utf8', windowsHide: true });
+/** The header lines of a phase's output, without the `=== ` and ` ===` marks. */
+const headers = (out) => [...out.matchAll(/^=== (.+) ===$/gm)].map((m) => m[1]);
+
+// What the "Read on entry" column of bug-resolution lists for each phase, less what a step reads on one branch only
+// (`only when`) and what the subagent reads (inside parentheses). A whole file covers a section of the same file.
+const WANT = {
+  P0: ['references/phases/p0-start.md', 'shared/run-contract.md', 'shared/estimating.md'],
+  P1: ['references/phases/p1-reproduce.md', 'shared/knowledge.md', 'assets/investigate-brief.md'],
+  P2: [],
+  P3: ['references/phases/p3-go-ahead.md', 'shared/sheets.md', 'references/messages.md', 'assets/go-ahead.md', 'shared/ac-verify.md §1'],
+  P4: ['references/phases/p4-fix.md', 'assets/fix-brief.md'],
+  P5: ['references/phases/p5-review.md', 'shared/review-brief.md'],
+  P6: ['references/phases/p6-verify.md'],
+  P7: ['references/phases/p7-ship.md', 'assets/ship.md', 'assets/ticket-comment.md', 'shared/outward.md'],
+  Finish: ['references/phases/finish.md', 'shared/dod.md', 'assets/closing.md'],
+};
+const BUG = path.join(CORE, 'playbooks', 'bug-resolution');
+const fileOf = (rel) => (rel.startsWith('shared/') ? path.join(CORE, 'playbooks', '_shared', rel.slice(7)) : path.join(BUG, rel));
+
+test('bug-resolution: the files printed for each phase are the column\'s list, in its order', T, () => {
+  for (const [id, want] of Object.entries(WANT)) {
+    const r = run('bug-resolution', id);
+    assert.equal(r.status, 0, `${id}: ${r.stderr}`);
+    assert.deepEqual(headers(r.stdout), want, id);
+  }
+});
+
+test('a phase is named by its id in any letter case, and by the playbook folder', T, () => {
+  assert.deepEqual(headers(run(BUG, 'p5').stdout), WANT.P5);
+  assert.deepEqual(headers(run('bug-resolution', 'finish').stdout), WANT.Finish);
+});
+
+test('each whole file is printed as it is on disk, under its header', T, () => {
+  const out = run('bug-resolution', 'P5').stdout;
+  for (const rel of WANT.P5) assert.ok(out.includes(`=== ${rel} ===\n${fs.readFileSync(fileOf(rel), 'utf8')}`), rel);
+});
+
+test('a section request prints only that section', T, () => {
+  const out = run('bug-resolution', 'P3').stdout;
+  const part = out.slice(out.indexOf('=== shared/ac-verify.md §1 ===\n'));
+  assert.ok(part.includes('## 1. Proof methods'));
+  assert.ok(!part.includes('## 2. Before the first item'), 'the next section stays out');
+  const whole = fs.readFileSync(fileOf('shared/ac-verify.md'), 'utf8');
+  assert.ok(part.length < whole.length);
+});
+
+test('a whole file listed beside a section of it is printed once', T, () => {
+  const out = run('bug-resolution', 'P0').stdout;
+  assert.equal(headers(out).filter((h) => h.startsWith('shared/run-contract.md')).length, 1);
+  assert.equal(out.split('## 1. Paths and project resolution').length - 1, 1);
+});
+
+test('a file read on one branch only, or by the subagent, is not printed', T, () => {
+  assert.deepEqual(headers(run('bug-resolution', 'P4').stdout), WANT.P4);
+  assert.deepEqual(headers(run('bug-resolution', 'P6').stdout), WANT.P6);
+});
+
+test('a phase with nothing to read prints no file and exits 0', T, () => {
+  const r = run('bug-resolution', 'P2');
+  assert.equal(r.status, 0);
+  assert.deepEqual(headers(r.stdout), []);
+});
+
+test('an unknown phase or playbook exits 2 with one line, naming the valid phases', T, () => {
+  const r = run('bug-resolution', 'P9');
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, '');
+  const lines = r.stderr.trim().split(/\r?\n/);
+  assert.equal(lines.length, 1);
+  for (const id of Object.keys(WANT)) assert.ok(lines[0].includes(id), id);
+  const none = run('no-such-playbook', 'P0');
+  assert.equal(none.status, 2);
+  assert.equal(none.stderr.trim().split(/\r?\n/).length, 1);
+  assert.equal(run('bug-resolution').status, 2);
+});
+
+test('an installed skill folder works: shared files are in shared/', T, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase-skill-'));
+  try {
+    const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
+    put('SKILL.md', [
+      '---', 'name: tiny', '---', '# tiny', '',
+      '| Phase | What it produces | Gate | Read on entry |', '|---|---|---|---|',
+      '| P0 Start | x | none | read at entry: `references/a.md` (start), `shared/c.md §2`, `shared/d.md` only when a branch runs |',
+      '| P1 Next | y | none | none |', '',
+    ].join('\n'));
+    put('references/a.md', 'alpha\n');
+    put('shared/c.md', '# C\n\n## 1. One\nno\n\n### 1.1 Sub\nstill no\n\n## 2. Two\nyes two\n### 2.1 Inner\nyes inner\n\n## 3. Three\nno\n');
+    put('shared/d.md', 'lazy\n');
+    const r = run(dir, 'P0');
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(headers(r.stdout), ['references/a.md', 'shared/c.md §2']);
+    assert.ok(r.stdout.includes('alpha'));
+    assert.ok(r.stdout.includes('## 2. Two\nyes two\n### 2.1 Inner\nyes inner'));
+    assert.ok(!r.stdout.includes('## 3. Three') && !r.stdout.includes('## 1. One') && !r.stdout.includes('lazy'));
+    assert.equal(run(dir, 'P1').status, 0);
+    const bad = run(dir, 'P7');
+    assert.equal(bad.status, 2);
+    assert.ok(bad.stderr.includes('P0') && bad.stderr.includes('P1'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the installed layout of bug-resolution prints the same text as the Core checkout', T, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase-install-'));
+  try {
+    install(BUG, path.join(dir, 'bug-resolution'));
+    for (const id of Object.keys(WANT)) {
+      const core = run('bug-resolution', id).stdout;
+      const skill = run(path.join(dir, 'bug-resolution'), id).stdout;
+      assert.equal(skill, core, id);
+      assert.equal(core.length > 0, WANT[id].length > 0, id);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test('the cost classifier counts a call to phase.mjs as playbook documents', T, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase-measure-'));
+  try {
+    const rec = (id, command) => JSON.stringify({ type: 'assistant', timestamp: '2026-11-14T10:00:00Z', message: { id, model: 'claude-fable-5-1', usage: { input_tokens: 1000, output_tokens: 100 }, content: [{ type: 'tool_use', id: `t-${id}`, name: 'Bash', input: { command } }] } });
+    fs.writeFileSync(path.join(dir, 'abc123.jsonl'), `${rec('m1', 'node tools/playbooks/phase.mjs bug-resolution P3 && node ledger.mjs append x')}\n${rec('m2', 'npm test')}\n`);
+    const r = spawnSync(process.execPath, [MEASURE, dir, 'abc123'], { encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 0, r.stderr);
+    const row = (k) => r.stdout.split('\n').find((l) => l.startsWith(k));
+    assert.ok(row('playbook-docs'), r.stdout);
+    assert.ok(!row('records'), 'a phase call that also names a ledger tool is still a document read');
+    assert.ok(row('work'), 'any other command stays work');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
