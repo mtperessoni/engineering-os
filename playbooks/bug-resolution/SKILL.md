@@ -33,6 +33,8 @@ One reported defect, from the ticket to a reviewed fix the owner ships. The orde
 
 The owner decides at every human gate, and nothing skips one, except under hyper mode.
 
+Load a phase's files with one call, in the same call as the phase's first command: `node "$EOS_CORE/tools/playbooks/phase.mjs" bug-resolution <P0 to P7 or Finish>` prints what the last column lists, in order, so do not read those files one by one. Files read only on a branch stay lazy.
+
 **Hyper mode** (`shared/hyper.md`, read at step 6 when the request asks for it): its gates pass as that file's §5 says.
 
 Before G2 nothing tracked changes in any repository ([R-SCOPE-01]): the reproduction test is an untracked or ignored file of a detached tree. Every outward action waits for its own answer ([R-OUT-01]), except the push and draft PR of hyper mode. Rules are cited by ID, never restated.
