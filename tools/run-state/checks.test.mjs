@@ -206,7 +206,7 @@ test('labels: a block header opening bullets is exempt; a sentence opening them 
 });
 
 // Plan 051 slice 1: absence claims cite a snapshot or a check/measurement record (run contract §7; shared/sheets.md §5a).
-import { g4Problems, ledgerKinds } from './checks.mjs';
+import { g4Problems, g4Check, ledgerKinds } from './checks.mjs';
 const ABSENCE_LEDGER = [
   { ts: '2026-11-14T10:00:00Z', kind: 'evidence', id: 'E-S14-1', claim: 'c', status: 'confirmed', artifact: 'a', evidence_kind: 'check' },
   { ts: '2026-11-14T10:00:01Z', kind: 'evidence', id: 'E-S14-2', claim: 'c', status: 'probable', artifact: 'a', evidence_kind: 'read' },
@@ -230,93 +230,57 @@ test('labels: a line that states an absence cites a snapshot, a check or a measu
   assert.match(p[0].why, /read/);
 });
 
-// g4 (design 2.1 item 1): the record of the final-verification gate, checked by code.
-const G1_MD = [
-  '# G1 ABC-1',
-  '- Method: e2e; earlier methods not run: none',
-  '- Test: evidence/repro/loans.spec.ts; in the tree at e2e/loans.spec.ts; command as bound: npx playwright test loans.spec.ts; output with test names: evidence/repro/out.txt',
-  '- Result: 3/3 runs red',
-  '- Status: red',
-].join('\n');
-const S17_MD = [
-  '# E-S17 web',
-  '- Promoted: evidence/repro/loans.spec.ts -> e2e/loans.spec.ts (unchanged)',
-  '- Red at the base abc123abc123: E-G1 holds, test unchanged',
-  '- Green at HEAD def456def456: 3/3, command npx playwright test loans.spec.ts, output evidence/final/out.txt',
-].join('\n');
-const finalMd = (rows = {}) => [
-  '# Final verification at web@def456def456',
-  'Last review round read: def456def456 (review 2/5). Same as HEAD: yes',
-  '| Check | Command | Result | Output | vs baseline |',
-  '|---|---|---|---|---|',
-  `| Regression test | ${rows.regCmd ?? 'npx playwright test e2e/loans.spec.ts'} | ${rows.regResult ?? '3/3 green'} | evidence/final/reg.txt | n/a |`,
-  `| Related tests | npm test | ${rows.related ?? '40 pass, 0 fail'} | evidence/final/rel.txt | ${rows.relBase ?? 'n/a'} |`,
-  `| e2e of touched flows | ${rows.e2eCmd ?? 'npx playwright test e2e/loans.spec.ts'} | 3/3 green | evidence/final/e2e.txt | n/a |`,
-  '| Full suite | not run: small fix, 3 files | | | |',
-  '| AC matrix | verification/ac-matrix.md | 1/1 confirmed | | |',
-].join('\n');
-const g4Run = ({ g1 = G1_MD, s17 = S17_MD, final = finalMd(), extra = {} } = {}) => {
+// g4: is the reproduction of G1 shown green at HEAD in evidence/final.md? Synthetic records; any form of line counts.
+const G1_RED = '# G1 K-1\n- Test: evidence/repro/cart.repro.test.tsx; beside the code at src/cart/__tests__/cart.repro.test.tsx, untracked; command as bound: npx jest; output with test names: evidence/repro/out.txt\n- Status: red\n';
+const g4Run = ({ g1 = G1_RED, s17 = null, final = null } = {}) => {
   const d = tmp();
   const w = (rel, text) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), text); };
   if (g1 !== null) w('evidence/G1.md', g1);
   if (s17 !== null) w('evidence/E-S17.md', s17);
   if (final !== null) w('evidence/final.md', final);
-  for (const [rel, text] of Object.entries(extra)) w(rel, text);
   return d;
 };
 
-test('g4: a record that follows evidence-records.md passes, whatever the case and spacing of its cells', T, () => {
-  assert.deepEqual(g4Problems(g4Run()), []);
-  const loose = finalMd().replace('| Regression test |', '|REGRESSION TEST|').replace('3/3 green', ' 3 / 3  Green ').replace('Last review round read', 'last review round read');
-  assert.deepEqual(g4Problems(g4Run({ final: loose })), []);
+test('g4: G1.md and final.md must exist; a G1 that is not red has no reproduction to rerun', T, () => {
+  assert.deepEqual(g4Problems(g4Run({ final: null })), ['evidence/final.md is missing']);
+  assert.deepEqual(g4Problems(g4Run({ g1: null, final: 'x' })), ['evidence/G1.md is missing']);
+  const notRed = g4Run({ g1: G1_RED.replace('Status: red', 'Status: not reproduced (2 methods tried)'), final: 'anything' });
+  assert.deepEqual(g4Check(notRed), { problems: [], note: 'no red reproduction to rerun' });
+  assert.match(cli('g4', notRed).stdout, /g4 clean: no red reproduction to rerun/);
 });
 
-test('g4: a prose final.md (no table) fails, naming the table and the missing review line', T, () => {
-  const prose = ['# Final verification', '1. The regression test passes 3/3.', '2. Related tests pass.'].join('\n');
-  const p = g4Problems(g4Run({ final: prose }));
-  assert.ok(p.some((m) => /table/.test(m)), p.join('\n'));
-  assert.ok(p.some((m) => /Last review round read/.test(m)), p.join('\n'));
+test('g4: a table row or a prose line naming the reproduction, or its promoted test, that reads green passes', T, () => {
+  const row = '| Regression test | npx jest src/cart/__tests__/cart.test.tsx | 3/3 runs green (2 of 2 tests each) | evidence/final/reg.txt | n/a (red at the base: E-G1) |';
+  assert.deepEqual(g4Problems(g4Run({ s17: '- Promoted: evidence/repro/cart.repro.test.tsx -> src/cart/__tests__/cart.test.tsx (unchanged)\n', final: `# Final\n${row}\n` })), [], 'a promoted name, matched through the arrow');
+  assert.deepEqual(g4Problems(g4Run({ final: row })), [], 'the name without its .repro part');
+  assert.deepEqual(g4Problems(g4Run({ final: '1. The reproduction cart.repro.test.tsx passed 3/3 at HEAD.\n' })), [], 'numbered prose');
+  assert.deepEqual(g4Problems(g4Run({ final: 'cart.repro.test.tsx: 0 failures, 3 passed; the failed run of the base is in E-G1.' })), []);
 });
 
-test('g4: the Regression test row is required, N/N green, and names the test of G1 or the Promoted target of E-S17', T, () => {
-  const noRow = finalMd().split('\n').filter((l) => !/Regression test/.test(l)).join('\n');
-  assert.ok(g4Problems(g4Run({ final: noRow })).some((m) => /Regression test row/.test(m)));
-  assert.ok(g4Problems(g4Run({ final: finalMd({ regResult: '2/3 green' }) })).some((m) => /N\/N green/.test(m)));
-  const other = g4Problems(g4Run({ final: finalMd({ regCmd: 'npx playwright test e2e/other.spec.ts' }) }));
-  assert.ok(other.some((m) => /Regression test row/.test(m) && /other\.spec/.test(m)), other.join('\n'));
-  assert.ok(g4Problems(g4Run({ g1: null })).some((m) => /G1\.md/.test(m)));
+test('g4: final.md that never names the reproduction, or only its result as red or not stated, fails', T, () => {
+  const none = g4Problems(g4Run({ final: '| Regression test | npx jest | 3/3 green | x | n/a |\nAll green.\n' }));
+  assert.equal(none.length, 1);
+  assert.match(none[0], /does not show the reproduction of G1 \(.*cart\.repro\.test\.tsx.*\) at HEAD; add its result/);
+  const red = g4Problems(g4Run({ final: '3. cart.repro.test.tsx against the fix build: it stays red on that oracle by design.\n' }));
+  assert.equal(red.length, 1);
+  assert.match(red[0], /reads red at HEAD: 3\. cart\.repro\.test\.tsx/);
+  assert.equal(g4Problems(g4Run({ final: '| Regression test | cart.repro.test.tsx | 1/3 failed, timed out | x | n/a |' })).length, 1);
+  const silent = g4Problems(g4Run({ final: 'See cart.repro.test.tsx in evidence/repro for the rerun.\n' }));
+  assert.match(silent.join(), /not stated/);
 });
 
-test('g4: E-S17.md needs its Promoted and Red at the base lines', T, () => {
-  const p1 = g4Problems(g4Run({ s17: S17_MD.split('\n').filter((l) => !/Promoted/.test(l)).join('\n') }));
-  assert.ok(p1.some((m) => /Promoted/.test(m)), p1.join('\n'));
-  const p2 = g4Problems(g4Run({ s17: S17_MD.split('\n').filter((l) => !/Red at the base/.test(l)).join('\n') }));
-  assert.ok(p2.some((m) => /Red at the base/.test(m)), p2.join('\n'));
-  assert.ok(g4Problems(g4Run({ s17: null })).some((m) => /E-S17\.md/.test(m)));
+test('g4: words about the base, the baseline or an earlier run do not make a green line red', T, () => {
+  assert.deepEqual(g4Problems(g4Run({ final: '| Regression test | cart.repro.test.tsx | 3/3 green | x | red at the base: E-G1; baseline failures unchanged |' })), []);
+  assert.deepEqual(g4Problems(g4Run({ final: 'cart.repro.test.tsx is green at HEAD (it failed at the base, as in E-G1).' })), []);
 });
 
-test('g4: a red or failed Result cell needs "in baseline" in its vs baseline cell; "0 fail" is not red', T, () => {
-  const bad = g4Problems(g4Run({ final: finalMd({ related: '38 pass, 2 fail', relBase: 'new: a.test.ts' }) }));
-  assert.ok(bad.some((m) => /Related tests/.test(m) && /baseline/.test(m)), bad.join('\n'));
-  assert.ok(g4Problems(g4Run({ final: finalMd({ related: '38 pass, 2 red', relBase: 'n/a' }) })).some((m) => /baseline/.test(m)));
-  assert.deepEqual(g4Problems(g4Run({ final: finalMd({ related: '38 pass, 2 fail', relBase: 'all failures in baseline' }) })), []);
-});
-
-test('g4: an e2e spec that is not the one of G1 needs a red run at the base on record', T, () => {
-  const spec = { e2eCmd: 'npx playwright test e2e/new-oracle.spec.ts' };
-  const p = g4Problems(g4Run({ final: finalMd(spec) }));
-  assert.ok(p.some((m) => /new-oracle\.spec/.test(m) && /red/.test(m)), p.join('\n'));
-  const recorded = g4Run({ final: finalMd(spec), extra: { 'evidence/E-S12.md': '- e2e/new-oracle.spec.ts: red at the base 3/3, failing assertion as E-G1' } });
-  assert.deepEqual(g4Problems(recorded), []);
-});
-
-test('CLI: g4 prints one message per problem, exits 1, records nothing; a clean record exits 0; no run is a usage error', T, () => {
-  const bad = g4Run({ final: '# Final\nprose only' });
+test('CLI: g4 prints one line per problem, exits 1, records nothing; clean exits 0; no run is a usage error', T, () => {
+  const bad = g4Run({ final: 'prose only\n' });
   const r = cli('g4', bad);
   assert.equal(r.status, 1);
-  assert.ok(r.stdout.trim().split('\n').length >= 2, r.stdout);
+  assert.match(r.stdout, /^g4: final\.md does not show/);
   assert.equal(fs.existsSync(path.join(bad, 'ledger.jsonl')), false);
-  const ok = cli('g4', g4Run());
+  const ok = cli('g4', g4Run({ final: 'cart.repro.test.tsx passes 3/3\n' }));
   assert.equal(ok.status, 0, ok.stdout);
   assert.match(ok.stdout, /g4 clean/);
   assert.equal(cli('g4').status, 2);
