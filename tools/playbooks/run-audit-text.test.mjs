@@ -13,7 +13,7 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 // The third audit judged 9 runs and carried 18 as a deviation: a run with no ledger line since its audit holds nothing new.
 test('a run an earlier audit judged, unchanged since, carries its verdicts and gets no judge', T, () => {
   const p2 = audit('references', 'phases', 'p2-judge.md');
-  assert.match(p2, /earlier audit judged[^\n]*no ledger line since[^\n]*carries[^\n]*no judge/);
+  assert.match(p2, /A run an earlier audit judged, with no ledger line since that audit started, carries those verdict lines and gets no judge/);
   assert.match(p2, /`work\/carried\.txt`/);
   assert.match(p2, /same rubric version/);
 });
@@ -36,9 +36,12 @@ test('a small bug starts from 25 minutes', T, () => {
 });
 
 // Plan 051 (owner's D3): 38 lessons were written in a week and none triaged; the audit's end is where that loop closes.
-test('Finish offers the inbox for triage in one sheet, and writes knowledge only on an answer', T, () => {
+// Review 3 of plan 051: the run only writes the sheet; it changes no entry and waits for nothing, so no gate is added.
+test('Finish offers the inbox for triage in one sheet, changes no entry and does not wait', T, () => {
   const fin = audit('references', 'phases', 'finish.md');
-  assert.match(fin, /\*\*Lessons\.\*\*[^\n]*`inbox\.md`[^\n]*promote[^\n]*drop/);
-  assert.match(fin, /\*\*Lessons\.\*\*[^\n]*R-LEARN-01/);
-  assert.match(fin, /DOD-3:[^\n]*triage/);
+  assert.match(fin, /\*\*Lessons\.\*\*[^\n]*`inbox\.md`[^\n]*`sheets\/lessons\.md`[^\n]*`promote`[^\n]*`drop`/);
+  assert.match(fin, /\*\*Lessons\.\*\*[^\n]*The run changes no entry and does not wait[^\n]*R-LEARN-01/);
+  assert.doesNotMatch(fin, /DOD-3:[^\n]*triage/);
+  assert.match(fin, /numbered choices:[^\n]*the lessons triage/);
+  assert.match(audit('SKILL.md'), /`sheets\/lessons\.md`/);
 });

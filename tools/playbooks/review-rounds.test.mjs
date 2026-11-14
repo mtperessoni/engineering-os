@@ -23,8 +23,8 @@ test('no playbook orders a review round after a fix of every severity', T, () =>
 
 test('bug-resolution P5: a Critical or High is rechecked, new behaviour gets a first read, the rest is proven by the checks', T, () => {
   const p5 = fs.readFileSync(path.join(PLAYBOOKS, 'bug-resolution', 'references', 'phases', 'p5-review.md'), 'utf8');
-  // The rule's terms on one line, not its wording: a rewording that keeps the rule keeps the test green.
-  assert.match(p5, /Critical or High[^\n]*one more round[^\n]*R-REV-01/);
+  // The exact clause, on purpose: looser terms also pass on the inverted rule ("found no Critical or High gets one more round").
+  assert.match(p5, /A round that found a Critical or High gets one more round over the fix diff/);
   assert.match(p5, /`X-SCOPE`/);
-  assert.match(p5, /Medium or Low fix[^\n]*steps 17 and 18[^\n]*no round/);
+  assert.match(p5, /A Medium or Low fix is proven by steps 17 and 18 and asks for no round/);
 });

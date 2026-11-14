@@ -24,7 +24,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 - `evidence/collect.json`: the code pass;
 - `evidence/labels.jsonl`: the owner's labels;
 - `subagents/`: the judges' briefs and verdict files;
-- `sheets/findings.md` and `report.md`: what the owner reads;
+- `sheets/findings.md`, `sheets/lessons.md` and `report.md`: what the owner reads;
 - `work/cases/`: the case drafts.
 
 **Never:**
