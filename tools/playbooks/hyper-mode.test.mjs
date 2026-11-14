@@ -51,10 +51,15 @@ test('"modo autônomo" is an alias of --hyper, and the pilot file is gone', T, (
   assert.doesNotMatch(read('playbooks', '_shared', 'sheets.md'), /\*\*Autonomous mode\*\*/);
 });
 
-test('outward: only push and a draft PR; every other outward item waits', T, () => {
+test('outward: only push and the PR; every other outward item waits', T, () => {
   const h = hyper();
   assert.match(h, /An outward item gets no `answer` line from the mode, except the push and the PR under §3/);
-  assert.match(h, /The PR opens as a draft/);
+  // Plan 051 (owner's D2): the owner marked the draft ready by hand in every shipped hyper run. The PR opens ready when
+  // the request asked for one in words, or when nothing was assumed and every AC is confirmed; a draft otherwise.
+  assert.match(h, /The PR opens ready when the request asked for a ready PR in words/);
+  assert.match(h, /or when the run assumed no decision and every AC row is `confirmed`/);
+  assert.match(h, /It opens as a draft otherwise/);
+  assert.doesNotMatch(h, /runs the push and the draft PR/);
   assert.doesNotMatch(h, /open question c/);
   assert.match(skill('pr-feedback'), /steps 3 to 5 under `--hyper`[^\n]*replies wait/);
 });
