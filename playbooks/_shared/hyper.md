@@ -21,7 +21,7 @@ Every sheet after the first assumed decision, and the final message, list each `
 
 ## 3. Outward
 
-The mode line is the owner's request in this session ([R-OUT-01]) for the **push and the PR of this run's delivery**, and nothing else. At the ship gate they run exactly as a PR asked for at the go-ahead does (`shared/sheets.md` §5a, "Push and PR asked at the go-ahead"): the same conditions, counted from the mode line, and the same fallback, under which the run stops at the ship sheet. Their `answer` lines carry the mode line's `verbatim`. A later session of the run asks them at ship as usual (GT-03). An assumed decision recorded at a gate is part of what that gate passed, not a deviation; a departure from it afterwards is one. A playbook with no such ship gate pushes only what §5 names. The PR opens as a draft (the host file's draft option), so no reviewer is notified before the owner has read the assumed decisions. A host that refuses a draft turns the PR into an ordinary item.
+The mode line is the owner's request in this session ([R-OUT-01]) for the **push and the PR of this run's delivery**, and nothing else. At the ship gate they run exactly as a PR asked for at the go-ahead does (`shared/sheets.md` §5a, "Push and PR asked at the go-ahead"): the same conditions, counted from the mode line, and the same fallback, under which the run stops at the ship sheet. Their `answer` lines carry the mode line's `verbatim`. A later session of the run asks them at ship as usual (GT-03). An assumed decision recorded at a gate is part of what that gate passed, not a deviation; a departure from it afterwards is one. A playbook with no such ship gate pushes only what §5 names. The PR opens ready when the request asked for a ready PR in words, or when the run assumed no decision and every AC row is `confirmed`. It opens as a draft otherwise (the host file's draft option), so no reviewer is notified before the owner has read an assumed decision or a `probable` AC. It is created in that state and never marked ready later, and the final message says which state and why. A host that refuses a draft turns the PR into an ordinary item.
 
 Everything else outward waits: a ticket comment or transition, a reply to or resolution of a PR comment, another PR's description. Approving, requesting changes and merging never run. The final message offers each waiting item as a numbered choice.
 
@@ -49,12 +49,12 @@ Every pass takes the recommended option and records it as §2 says; a human gate
   - G-REPRO passes only on the static path, assumed; an unblock it needs from the owner stops.
   - G2 passes unless a stop of step 15 holds (`references/phases/p3-go-ahead.md`).
   - G-HANDOFF stops.
-  - G5 runs the push and the draft PR; the ticket comment waits.
+  - G5 runs the push and the PR (§3: ready or draft); the ticket comment waits.
 - **feature-development**:
   - G-ASK passes, assumed, unless it is a blocker or only the owner can answer it.
   - G1.9 passes with its open questions assumed; work larger than one delivery takes the first delivery.
   - G-VALIDATE passes unless its sheet holds a Critical or High left, a file or defect outside the plan, or a test that would write to a shared environment or change a flag there.
-  - G4.4 runs the push and the draft PR; the ticket comment waits.
+  - G4.4 runs the push and the PR (§3: ready or draft); the ticket comment waits.
 - **ticket-tester**:
   - G-ASK passes as in feature-development.
   - G-REPORT passes, except item 1 (the ticket comment), item 4 (the push to the tested PR's branch, which may be another author's PR and is no draft) and the design rows `0.n`, which wait.

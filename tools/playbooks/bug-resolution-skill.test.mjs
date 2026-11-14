@@ -13,6 +13,13 @@ const shared = (f) => read('playbooks', '_shared', f);
 const rule = (id) => read('rules', 'delivery.md').split(/\r?\n/).find((l) => l.startsWith(`${id}:`)) ?? '';
 const frontmatter = (text) => text.split(/\r?\n---/)[0];
 
+// Plan 051 slice 4: two audited runs led with a cause the ticket's own captures refute, because nobody opened them.
+test('the intake lists each attachment as opened or not, and the pre-flight gate reads that field', T, () => {
+  const p0 = bug('references', 'phases', 'p0-start.md');
+  assert.match(p0, /\*\*Attachments\*\*: each capture, file or link of the ticket, opened before the scope line, or `not opened: <reason>`/);
+  assert.match(bug('references', 'phases', 'p1-reproduce.md'), /G-PRE · human · pass:[^\n]*`intake\.md` has its Attachments field filled/);
+});
+
 test('a detached tree belongs to one run', T, () => {
   const w = shared('workspace.md');
   assert.match(w, /`<main>-<subject>-<run>-base-<sha12>`/);
