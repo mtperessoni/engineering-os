@@ -21,6 +21,7 @@ import { auditRun } from '../run-state/audit.mjs';
 import { kpiRow } from '../run-state/kpi.mjs';
 import { labelProblems, ledgerIds, outsideList } from '../run-state/checks.mjs';
 import { scanLines } from '../scan/usecases.mjs';
+import { hasFlatPrice, messageCost } from '../cockpit/prices.mjs';
 
 const OUTWARD = new Set(['push', 'pr', 'comment', 'reply', 'resolve', 're-request', 'description', 'upload', 'approve', 'post']);
 const NO_GO_AHEAD = new Set(['pr-feedback']); // R-SCOPE-01: a /pr-feedback request is the yes for fixes on its branch
@@ -31,9 +32,13 @@ const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit']);
 // The Vault and ~/.claude come in as path prefixes; a home's .claude by any spelling (an 8.3 short name) is matched here.
 const NOT_TRACKED = [/[\\/]Temp[\\/]/i, /[\\/]tmp[\\/]/, /scratchpad/i, /^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]\.claude([\\/]|$)/i];
 const ms = (t) => Date.parse(t);
-const median = (xs) => { const v = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b); if (!v.length) return null; const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2); };
+const median = (xs, round = true) => { const v = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b); if (!v.length) return null; const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : round ? Math.round((v[m - 1] + v[m]) / 2) : (v[m - 1] + v[m]) / 2; };
+const roundUsd = (xs) => (xs.every((x) => typeof x === 'number') ? Math.round(xs.reduce((n, x) => n + x, 0) * 10000) / 10000 : null);
 const verdict = (v, why) => ({ v, why });
 const num = (x) => (typeof x === 'number' ? x : 0);
+
+/** A digest's token split {in, out, cache_read, cache_write}; null when it is missing or incomplete. */
+const splitOf = (o) => (o && typeof o === 'object' && ['in', 'out', 'cache_read', 'cache_write'].every((k) => typeof o[k] === 'number') ? o : null);
 
 /** The facts a run-log digest holds, read with the run log's own reader (flow-yaml.mjs); no command text is kept. */
 export function parseDigest(text) {
@@ -42,6 +47,7 @@ export function parseDigest(text) {
   return {
     session: y.session, started: y.started, ended: y.ended,
     tokens: num(y.tokens), tokens_agents: num(y.tokens_agents), cache_read: num(y.tokens_by?.cache_read),
+    by: splitOf(y.tokens_by), agents_by: splitOf(y.tokens_agents_by), models: Array.isArray(y.models) ? y.models.map(String) : [],
     active_min: num(y.active_min), turns: num(y.turns), tool_calls: num(y.tool_calls), peak_context: num(y.peak_context),
     owner_turns: num(y.owner_turns), compactions: num(y.compactions), denials: num(y.denials), edits: num(y.edits),
     pushes: num(y.pushes), prs: num(y.prs), checks_dropped: num(y.checks_dropped),
@@ -50,6 +56,48 @@ export function parseDigest(text) {
     checks: (Array.isArray(y.checks) ? y.checks : []).map((c) => ({ kind: c.kind, ts: c.ts, exit: typeof c.exit === 'number' ? c.exit : null })),
     commits: (Array.isArray(y.commits) ? y.commits : []).map((c) => ({ ts: c.ts })),
   };
+}
+
+/** A digest's estimated cost in dollars at list price (tools/cockpit/prices.mjs): the main thread's split plus its subagents',
+ *  both at the digest's one model. Null, never a guess, when the digest lacks what the price needs: no split, no model or more
+ *  than one (the digest does not say which priced what), a model with no price or a tiered one (it prices each message, not
+ *  totals), or subagent tokens with no split. */
+export function digestCost(d) {
+  const model = d.models.length === 1 ? d.models[0] : null;
+  if (!model || !d.by || !hasFlatPrice(model)) return null;
+  const agents = d.agents_by ?? (d.tokens_agents === 0 ? { in: 0, out: 0, cache_read: 0, cache_write: 0 } : null);
+  if (!agents) return null;
+  const usd = [d.by, agents].reduce((n, b) => n + messageCost(model, { input_tokens: b.in, output_tokens: b.out, cache_read_input_tokens: b.cache_read, cache_creation_input_tokens: b.cache_write }), 0);
+  return Number.isFinite(usd) ? usd : null;
+}
+
+const IDLE_MIN = 120; // a gap between two ledger lines longer than this is nobody's phase
+const BUG_PHASES = ['intake', 'repro', 'diagnosis', 'fix', 'review', 'ship'];
+
+/** Minutes per phase from a run's ledger lines. Each interval between two consecutive lines goes to the phase the earlier
+ *  line leaves the run in, except one after a `waiting` gate (owner_wait) and one over 120 minutes (idle). bug-resolution:
+ *  intake until G-PRE passes, repro until G1, diagnosis until G2, fix until the first review line or S19 step, review
+ *  until G4 passes, then ship; any other playbook has one phase, work. A line with no time is skipped. */
+export function phaseMinutes(entries, playbook) {
+  const bug = playbook === 'bug-resolution';
+  const phases = bug ? BUG_PHASES : ['work'];
+  const out = Object.fromEntries([...phases, 'owner_wait', 'idle'].map((k) => [k, 0]));
+  const lines = entries.filter((e) => !Number.isNaN(ms(e.ts)));
+  let at = 0; // phases only move forward
+  const advance = (to) => { at = Math.max(at, phases.indexOf(to)); };
+  const total = {};
+  for (let i = 0; i < lines.length - 1; i++) {
+    const e = lines[i];
+    if (bug) {
+      if (e.kind === 'gate' && e.result === 'pass') advance({ 'G-PRE': 'repro', G1: 'diagnosis', G2: 'fix', G4: 'ship' }[e.id] ?? phases[at]);
+      else if (e.kind === 'review' || (e.kind === 'step' && String(e.step ?? e.id ?? '').startsWith('S19'))) advance('review');
+    }
+    const mins = Math.max(0, ms(lines[i + 1].ts) - ms(e.ts)) / 60000;
+    const key = e.kind === 'gate' && e.result === 'waiting' ? 'owner_wait' : mins > IDLE_MIN ? 'idle' : phases[at];
+    total[key] = (total[key] ?? 0) + mins;
+  }
+  for (const [k, v] of Object.entries(total)) out[k] = Math.round(v);
+  return out;
 }
 
 // Shell commands that may write a file: a redirect to a path, or a writing verb. A heuristic: a match is never a fail,
@@ -363,8 +411,10 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       const kpi = kpiRow(dir);
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
-        kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects },
+        kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
         cost: {
+          // A session shared with another run is costed from a transcript window, which the digest's split cannot price.
+          usd: sessions.length && !missingDigests && !shared.length ? roundUsd(sessions.map(digestCost)) : null,
           sessions: sessions.length, missing_digests: missingDigests, tokens: part('tokens', (d) => d.tokens + d.tokens_agents), tokens_agents: sum('tokens_agents'),
           cache_read_share: sum('tokens') && !windowed.size ? Math.round((sum('cache_read') / sum('tokens')) * 100) / 100 : null,
           active_min: part('active_min', (d) => d.active_min), turns: sum('turns'), tool_calls: sum('tool_calls'), owner_turns: part('owner_turns', (d) => d.owner_turns),
@@ -385,25 +435,25 @@ export function collect({ projects, project, since, until, transcripts = path.jo
   runs.sort((a, b) => ms(a.started) - ms(b.started));
   const playbooks = {};
   for (const r of runs) {
-    const p = (playbooks[r.playbook ?? 'unknown'] ??= { runs: 0, status: {}, contract_fail: {}, contract_unknown: {}, matrix: {}, _t: [], _m: [], _o: [], _c: [] });
+    const p = (playbooks[r.playbook ?? 'unknown'] ??= { runs: 0, status: {}, contract_fail: {}, contract_unknown: {}, matrix: {}, _t: [], _m: [], _o: [], _c: [], _u: [] });
     p.runs++; p.status[r.status] = (p.status[r.status] ?? 0) + 1;
     for (const [rule, { v }] of Object.entries(r.contract)) { if (v === 'fail') p.contract_fail[rule] = (p.contract_fail[rule] ?? 0) + 1; if (v === 'unknown') p.contract_unknown[rule] = (p.contract_unknown[rule] ?? 0) + 1; }
     if (r.first_failure) { const k = `${r.first_failure.last_pass ?? 'start'} -> ${r.first_failure.first_fail}`; p.matrix[k] = (p.matrix[k] ?? 0) + 1; }
-    if (r.cost.sessions && r.cost.shared !== 'whole-session') { p._t.push(r.cost.tokens); p._m.push(r.cost.active_min); p._c.push(r.cost.peak_context); }
+    if (r.cost.sessions && r.cost.shared !== 'whole-session') { p._t.push(r.cost.tokens); p._m.push(r.cost.active_min); p._c.push(r.cost.peak_context); p._u.push(r.cost.usd); }
     p._o.push(r.kpi.owner_turns);
   }
   for (const p of Object.values(playbooks)) {
-    Object.assign(p, { median_tokens: median(p._t), median_active_min: median(p._m), median_owner_turns: median(p._o), median_peak_context: median(p._c) });
-    delete p._t; delete p._m; delete p._o; delete p._c;
+    Object.assign(p, { median_tokens: median(p._t), median_active_min: median(p._m), median_owner_turns: median(p._o), median_peak_context: median(p._c), median_cost_usd: median(p._u, false) });
+    delete p._t; delete p._m; delete p._o; delete p._c; delete p._u;
   }
   return { v: 1, project, since, until, generated: new Date().toISOString(), runs, skipped, playbooks };
 }
 
-function summaryLines(out) {
+export function summaryLines(out) {
   const L = [`collect: ${out.project} ${out.since}..${out.until}: ${out.runs.length} run(s), ${out.skipped.length} skipped`];
   for (const [name, p] of Object.entries(out.playbooks)) {
     const list = (o) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(', ') || 'none';
-    L.push(`  ${name}: ${p.runs} run(s), median ${p.median_tokens ?? '?'} tokens, ${p.median_active_min ?? '?'} min, ${p.median_owner_turns ?? '?'} owner turns; contract fails: ${list(p.contract_fail)}; unknown: ${list(p.contract_unknown)}`);
+    L.push(`  ${name}: ${p.runs} run(s), median ${p.median_tokens ?? '?'} tokens, ${p.median_cost_usd === null ? '$?' : `$${p.median_cost_usd.toFixed(2)}`}, ${p.median_active_min ?? '?'} min, ${p.median_owner_turns ?? '?'} owner turns; contract fails: ${list(p.contract_fail)}; unknown: ${list(p.contract_unknown)}`);
   }
   for (const s of out.skipped) L.push(`  skipped ${s.run}: ${s.why}`);
   return L;

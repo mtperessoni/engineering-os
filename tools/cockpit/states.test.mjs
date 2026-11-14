@@ -242,6 +242,25 @@ test('ALR-RED: names the command after its setup, dates the check, and says less
   assert.match(red([{ kind: 'test', cmd: 'main', exit: 1, ts: iso(50) }, { kind: 'test', cmd: 'sub', exit: 2, ts: iso(40), by: 'agent:x' }]).title, /main$/, 'the session\'s own check speaks, as the flag does');
 });
 
+// Plan 051 slice 5: the flag reads a subagent's type check when the main thread ran none, often red equal to its baseline;
+// a G4 pass in the session's run, later than that check, is the proof that the run ended green.
+test('ALR-RED: not raised when the session\'s run passed G4 after the red check; unchanged otherwise', T, () => {
+  const run = (events) => ({ id: 'p/x/bug-resolution-r1', project: 'p', subject: 'x', status: 'done', updated: iso(1), running: [], problems: [], repos: [], events });
+  const g4 = (minAgo, result = 'pass', id = 'G4') => ({ kind: 'gate', id, result, ts: iso(minAgo) });
+  const ses = alertSession({ live: false, ended: iso(5), flags: ['last_check_red'], checks: [{ kind: 'types', cmd: 'npx tsc', exit: 1, ts: iso(40), by: 'agent:x' }] });
+  const has = (runs, s = ses) => alertsOf({ runs, now: NOW, sessions: [s] }).some((a) => a.id === 'ALR-RED');
+  assert.equal(has([run([g4(35)])]), false, 'G4 pass 5 minutes after the red check');
+  assert.equal(has([run([g4(45)])]), true, 'G4 pass 5 minutes before it');
+  assert.equal(has([]), true, 'no run');
+  assert.equal(has([run([g4(35, 'fail')])]), true, 'a failed G4 proves nothing');
+  assert.equal(has([run([g4(35, 'pass', 'G3')])]), true, 'another gate proves nothing');
+  assert.equal(has([run([])]), true, 'a run with no gate line');
+  assert.equal(has([{ ...run([g4(35)]), subject: 'other' }]), true, 'a run of another subject is not the session\'s');
+  assert.equal(has([{ ...run([g4(35)]), subject: 'other' }], { ...ses, runs: [{ run: 'p/x/bug-resolution-r1', link: 'confirmed' }] }), false, 'a run the session is confirmed on, filed elsewhere');
+  const undated = alertSession({ ...ses, checks: [{ kind: 'types', cmd: 'npx tsc', exit: 1, by: 'agent:x' }] });
+  assert.equal(has([run([g4(35)])], undated), true, 'a red check with no time cannot be compared');
+});
+
 test('usageOf: a request\'s metadata that quotes a task notification does not end a peer\'s turn', T, () => {
   const shape = line({ type: 'api-request-shape', timestamp: iso(9), note: 'a <task-notification> in the prompt' });
   const u = usageOf([say(90, 'Should I go on with the fix?'), peer(10), shape, say(8, 'I answered that these edits are not mine.')], NOW);
