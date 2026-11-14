@@ -203,7 +203,7 @@ test('a quiet subagent is asked about, and the owner decides whether it stops', 
 });
 
 test('the skill says which version holds these rules', T, () => {
-  assert.match(bug('SKILL.md'), /eos-version: "0\.9\.0"/);
+  assert.match(bug('SKILL.md'), /eos-version: "0\.10\.0"/);
 });
 
 test('the architecture says when delegation pays, and the lessons carry the numbers', T, () => {
