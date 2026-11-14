@@ -11,8 +11,19 @@ test('price: each kind of token at its own rate, and the date of the table is sa
   close(messageCost('claude-opus-5-5', { input_tokens: M }), 4);
   close(messageCost('claude-opus-5-5', { output_tokens: M }), 20);
   close(messageCost('claude-opus-5-5', { cache_read_input_tokens: M }), 0.2);
-  close(messageCost('claude-sonnet-5-5', { input_tokens: M, output_tokens: M, cache_read_input_tokens: M }), 12.2);
+  close(messageCost('claude-sonnet-5', { input_tokens: M, output_tokens: M, cache_read_input_tokens: M }), 12.2);
   assert.match(PRICES_AS_OF, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+// Plan 051: the audit of 2026-11-14 found the main model of half the audited runs unpriced, so its messages cost $0
+// in the cost-by-class measure and null in the code pass. Sonnet 5.5 reads at 0.10, not Sonnet 5's 0.20.
+test('price: Fable 5.2 and Mythos 5.2 have their own row, and Sonnet 5.5 its own cache-read rate', T, () => {
+  close(messageCost('claude-fable-5-2', { input_tokens: M, output_tokens: M, cache_read_input_tokens: M }), 48.2);
+  close(messageCost('claude-mythos-5-2', { input_tokens: M }), 8);
+  close(messageCost('claude-fable-5-1', { input_tokens: M, cache_read_input_tokens: M }), 10.25);
+  close(messageCost('claude-fable-5', { cache_read_input_tokens: M }), 1);
+  close(messageCost('claude-sonnet-5-5', { input_tokens: M, output_tokens: M, cache_read_input_tokens: M }), 12.1);
+  assert.ok(PRICES_AS_OF >= '2026-11-03');
 });
 
 test('price: a cache write costs 1.25x on the 5-minute TTL and 2x on the 1-hour one', T, () => {

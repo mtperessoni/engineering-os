@@ -391,15 +391,15 @@ test('phaseMinutes: review starts at the first review line when no S19 step came
   assert.equal(phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), { kind: 'step', step: 'S1' }, ev('10:10', { kind: 'step', step: 'S2' })], null).work, 10, 'a line with no time is skipped');
 });
 
-const PRICED = DIGEST.replace('tokens_by:\n  in: 10\n  out: 90\n  cache_read: 800\n  cache_write: 100\n', 'tokens_by:\n  in: 1000000\n  out: 100000\n  cache_read: 5000000\n  cache_write: 400000\ntokens_agents_by:\n  in: 500000\n  out: 0\n  cache_read: 0\n  cache_write: 0\nmodels: ["claude-sonnet-5-5"]\n');
+const PRICED = DIGEST.replace('tokens_by:\n  in: 10\n  out: 90\n  cache_read: 800\n  cache_write: 100\n', 'tokens_by:\n  in: 1000000\n  out: 100000\n  cache_read: 5000000\n  cache_write: 400000\ntokens_agents_by:\n  in: 500000\n  out: 0\n  cache_read: 0\n  cache_write: 0\nmodels: ["claude-sonnet-5"]\n');
 
 test('digestCost prices the main thread and the subagents at the digest\'s model; null when the digest lacks what the price needs', T, () => {
   // sonnet 5.5, per million: in 2, out 10, cache read 0.2, cache write 2.5. Main 2 + 1 + 1 + 1 = 5, agents 1.
   assert.equal(digestCost(parseDigest(PRICED)), 6);
   assert.equal(digestCost(parseDigest(DIGEST)), null, 'no model and no agents split in the digest');
-  assert.equal(digestCost(parseDigest(PRICED.replace('claude-sonnet-5-5', 'claude-unknown-9'))), null, 'a model with no price');
-  assert.equal(digestCost(parseDigest(PRICED.replace('models: ["claude-sonnet-5-5"]', 'models: ["claude-sonnet-5-5", "claude-haiku-4-5"]'))), null, 'two models: which one priced what is unknown');
-  assert.equal(digestCost(parseDigest(PRICED.replace('claude-sonnet-5-5', 'claude-haiku-5-5'))), null, 'a tiered price needs each message, not the totals');
+  assert.equal(digestCost(parseDigest(PRICED.replace('claude-sonnet-5', 'claude-unknown-9'))), null, 'a model with no price');
+  assert.equal(digestCost(parseDigest(PRICED.replace('models: ["claude-sonnet-5"]', 'models: ["claude-sonnet-5", "claude-haiku-4-5"]'))), null, 'two models: which one priced what is unknown');
+  assert.equal(digestCost(parseDigest(PRICED.replace('claude-sonnet-5', 'claude-haiku-5-5'))), null, 'a tiered price needs each message, not the totals');
   assert.equal(digestCost(parseDigest(PRICED.replace(/tokens_agents_by:\n(  .*\n){4}/, '').replace('tokens_agents: 200', 'tokens_agents: 0'))), 5, 'no subagents: their split is zero');
   assert.equal(digestCost(parseDigest(PRICED.replace(/tokens_agents_by:\n(  .*\n){4}/, ''))), null, 'subagent tokens with no split');
 });
@@ -456,7 +456,7 @@ test('collect: a session costed from its window is priced message by message, su
     const none = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'none') });
     for (const r of none.runs) assert.equal(r.cost.usd, null, 'transcript gone');
     // sonnet 5.5 per million: in 2, out 10.
-    const msg = (ts, id, usage, model = 'claude-sonnet-5-5') => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id, model, usage, content: [] } });
+    const msg = (ts, id, usage, model = 'claude-sonnet-5') => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id, model, usage, content: [] } });
     const tx = path.join(root, 'tx', 'c--repo');
     fs.mkdirSync(path.join(tx, 's-1', 'subagents'), { recursive: true });
     fs.writeFileSync(path.join(tx, 's-1.jsonl'), [
