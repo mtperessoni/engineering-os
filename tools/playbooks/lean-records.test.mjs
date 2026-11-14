@@ -41,3 +41,21 @@ test('the final message points to the sheet or report instead of restating it', 
   assert.doesNotMatch(msg, /^- Not done:/m);
   assert.match(msg, /the message points to it/);
 });
+
+// Plan 051 slice 3: append validates and prints the budget, so the contract orders neither as a call of its own.
+test('the run contract orders no validate or budget check as a call of its own at every gate or progress line', T, () => {
+  const contract = fs.readFileSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md'), 'utf8');
+  assert.doesNotMatch(contract, /\*\*Validate\*\* after creating, after every rewrite, at every gate/);
+  assert.doesNotMatch(contract, /run it before each progress line/);
+  assert.match(contract, /\*\*Validate\*\*[^\n]*every append[^\n]*prints/);
+  assert.match(contract, /every append prints `budget: elapsed_min/);
+  assert.match(contract, /--check <file>/);
+  assert.doesNotMatch(contract, /`cat` hides what a run loaded/);
+});
+
+test('evidence-records.md section 2 asks for a heredoc batch line, not a JSON file per line', T, () => {
+  const rec = fs.readFileSync(path.join(PLAYBOOKS, 'bug-resolution', 'references', 'evidence-records.md'), 'utf8');
+  assert.doesNotMatch(rec, /Pass the JSON as a file/);
+  assert.doesNotMatch(rec, /E-G1\.json/);
+  assert.match(rec, /--batch -/);
+});

@@ -25,9 +25,7 @@ Every field is filled; a field that does not apply says why ("Build: not run, en
 
 ## 2. The ledger line
 
-Pass the JSON as a file, which keeps shell quoting out of the way:
-`node "$EOS_CORE/tools/run-state/ledger.mjs" append <run> evidence @<run>/evidence/E-G1.json`
-with `{"id": "E-G1", "claim": "repro red 3/3 at <sha12>: expected 4 servings, got 1", "status": "confirmed", "artifact": "evidence/G1.md", "kind": "reproduction"}`.
+One `evidence {...}` line in the quoted heredoc batch of the run contract §4b (`ledger.mjs append <run> --batch -`), with `{"id": "E-G1", "claim": "repro red 3/3 at <sha12>: expected 4 servings, got 1", "status": "confirmed", "artifact": "evidence/G1.md", "kind": "reproduction"}`.
 
 Status by record: `red` is `confirmed` (with a forced condition, the claim names it); `not reproduced` and `not run` are `unverified`, with the reason in the claim. Write the record before the gate line: a gate that cites a missing file fails `validate` (contract §5).
 
