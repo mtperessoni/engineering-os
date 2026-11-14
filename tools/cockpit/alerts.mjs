@@ -23,6 +23,10 @@ export function alertsOf({ runs, sessions, crons = [], now, pathExists = fs.exis
   // A session on a run: filed under its subject, or named by it wherever it is filed (plan 029: a joined PR's run has its session elsewhere).
   const isOn = (s, r) => s.live && ((s.project === r.project && s.subject === r.subject) || (s.runs ?? []).some((l) => l?.run === r.id && l.link === 'confirmed'));
   const liveOn = (r) => sessions.some((s) => isOn(s, r));
+  // Plan 051: the same join, for a session that has ended. The run's own ledger lines (`events`, sources/runs.mjs) say
+  // whether its final verification passed: a `G4` pass line (bug-resolution), the proof that it ended green.
+  const ofRun = (s, r) => (s.project === r.project && s.subject === r.subject) || (s.runs ?? []).some((l) => l?.run === r.id && l.link === 'confirmed');
+  const passedG4After = (s, t) => runs.some((r) => ofRun(s, r) && (r.events ?? []).some((e) => e?.kind === 'gate' && e.id === 'G4' && e.result === 'pass' && ms(e.ts) > t));
   // An open tab that finished its turn long ago, waits for nobody and runs no job holds no work: it must not hide an abandoned run.
   const heldBy = (r) => sessions.some((s) => isOn(s, r) && !(s.status === 'idle' && s.waits === false && !(s.background ?? []).length && minutesBetween(s.status_since, now) > LIMITS.staleMin));
   for (const r of runs) {
@@ -56,9 +60,9 @@ export function alertsOf({ runs, sessions, crons = [], now, pathExists = fs.exis
     const recent = s.live || (now - ms(s.ended ?? s.last)) / 3600000 <= LIMITS.alertLookbackHours;
     if (!recent) continue;
     const f = new Set(s.flags);
-    if (f.has('last_check_red')) {
-      const known = (s.checks ?? []).filter((c) => c.exit != null);
-      const red = known.filter((c) => !c.by).at(-1) ?? known.at(-1); // the one the flag read (run-log)
+    const known = (s.checks ?? []).filter((c) => c.exit != null);
+    const red = known.filter((c) => !c.by).at(-1) ?? known.at(-1); // the one the flag read (run-log)
+    if (f.has('last_check_red') && !(Number.isFinite(ms(red?.ts)) && passedG4After(s, ms(red.ts)))) {
       const cmd = commandOf(red?.cmd);
       add('ALR-RED', 'high', `Last check was red${cmd ? `: ${cut(cmd, 90)}` : red?.kind ? ` (${red.kind})` : ''}`, { ...where, since: red?.ts ?? s.last });
     }

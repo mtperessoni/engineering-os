@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect } from './collect.mjs';
+import { parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines } from './collect.mjs';
 
 const T = { timeout: 10000 };
 const OWN = 'p1/tickets/run-audit/runs/run-audit-r1';
@@ -359,5 +359,74 @@ test('collect: a run overlapping the period is collected; a session shared by tw
     assert.equal(t2.cost.tokens, 7, 'each message id counted once');
     assert.equal(t1.cost.active_min, 10);
     assert.equal(w.playbooks['bug-resolution'].median_tokens, 79);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// Plan 051 slice 5: the code pass reports cost and phase minutes, so an audit needs no one-off script.
+const ev = (hhmm, o) => ({ ts: `2026-11-02T${hhmm}:00Z`, ...o });
+const ZERO_BR = { intake: 0, repro: 0, diagnosis: 0, fix: 0, review: 0, ship: 0, owner_wait: 0, idle: 0 };
+
+test('phaseMinutes: bug-resolution phases from the gates; a waiting gate is owner_wait, a gap over 120 minutes idle', T, () => {
+  const p = phaseMinutes([
+    ev('10:00', { kind: 'step', step: 'S0', result: 'pass' }),
+    ev('10:10', { kind: 'gate', id: 'G-PRE', result: 'pass' }),
+    ev('10:30', { kind: 'gate', id: 'G1', result: 'pass' }),
+    ev('10:40', { kind: 'gate', id: 'G2', result: 'waiting' }),
+    ev('11:10', { kind: 'answer', sheet: 'plan', item: 1 }),
+    ev('11:20', { kind: 'gate', id: 'G2', result: 'pass' }),
+    ev('11:50', { kind: 'step', step: 'S19.1', result: 'pass' }),
+    ev('12:00', { kind: 'review', round: 1 }),
+    ev('14:30', { kind: 'gate', id: 'G4', result: 'pass' }),
+    ev('14:40', { kind: 'step', step: 'END', result: 'pass' }),
+  ], 'bug-resolution');
+  assert.deepEqual(p, { intake: 10, repro: 20, diagnosis: 20, fix: 30, review: 10, ship: 10, owner_wait: 30, idle: 150 });
+});
+
+test('phaseMinutes: review starts at the first review line when no S19 step came; other playbooks have one work phase', T, () => {
+  const r = phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), ev('10:05', { kind: 'gate', id: 'G-PRE', result: 'pass' }), ev('10:10', { kind: 'gate', id: 'G1', result: 'pass' }), ev('10:15', { kind: 'gate', id: 'G2', result: 'pass' }), ev('10:45', { kind: 'review', round: 1 }), ev('11:00', { kind: 'review', round: 2 })], 'bug-resolution');
+  assert.deepEqual(r, { ...ZERO_BR, intake: 5, repro: 5, diagnosis: 5, fix: 30, review: 15 });
+  const w = phaseMinutes([ev('10:00', { kind: 'step', step: 'P1' }), ev('10:20', { kind: 'gate', id: 'G1.1', result: 'waiting' }), ev('10:50', { kind: 'answer', sheet: 'plan' }), ev('13:00', { kind: 'step', step: 'P2' }), ev('13:10', { kind: 'step', step: 'P3' })], 'feature-development');
+  assert.deepEqual(w, { work: 30, owner_wait: 30, idle: 130 });
+  assert.deepEqual(phaseMinutes([], 'bug-resolution'), ZERO_BR);
+  assert.equal(phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), { kind: 'step', step: 'S1' }, ev('10:10', { kind: 'step', step: 'S2' })], null).work, 10, 'a line with no time is skipped');
+});
+
+const PRICED = DIGEST.replace('tokens_by:\n  in: 10\n  out: 90\n  cache_read: 800\n  cache_write: 100\n', 'tokens_by:\n  in: 1000000\n  out: 100000\n  cache_read: 5000000\n  cache_write: 400000\ntokens_agents_by:\n  in: 500000\n  out: 0\n  cache_read: 0\n  cache_write: 0\nmodels: ["claude-sonnet-5-5"]\n');
+
+test('digestCost prices the main thread and the subagents at the digest\'s model; null when the digest lacks what the price needs', T, () => {
+  // sonnet 5.5, per million: in 2, out 10, cache read 0.2, cache write 2.5. Main 2 + 1 + 1 + 1 = 5, agents 1.
+  assert.equal(digestCost(parseDigest(PRICED)), 6);
+  assert.equal(digestCost(parseDigest(DIGEST)), null, 'no model and no agents split in the digest');
+  assert.equal(digestCost(parseDigest(PRICED.replace('claude-sonnet-5-5', 'claude-unknown-9'))), null, 'a model with no price');
+  assert.equal(digestCost(parseDigest(PRICED.replace('models: ["claude-sonnet-5-5"]', 'models: ["claude-sonnet-5-5", "claude-haiku-4-5"]'))), null, 'two models: which one priced what is unknown');
+  assert.equal(digestCost(parseDigest(PRICED.replace('claude-sonnet-5-5', 'claude-haiku-5-5'))), null, 'a tiered price needs each message, not the totals');
+  assert.equal(digestCost(parseDigest(PRICED.replace(/tokens_agents_by:\n(  .*\n){4}/, '').replace('tokens_agents: 200', 'tokens_agents: 0'))), 5, 'no subagents: their split is zero');
+  assert.equal(digestCost(parseDigest(PRICED.replace(/tokens_agents_by:\n(  .*\n){4}/, ''))), null, 'subagent tokens with no split');
+});
+
+test('collect: each run has cost.usd and kpi.phase_min; an unpriced run is left out of the median cost; the summary line shows it', T, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-collect-'));
+  try {
+    const mk = (subject, digest, ledger) => {
+      const run = path.join(root, 'p1', 'tickets', subject, 'runs', 'bug-resolution-r1');
+      fs.mkdirSync(run, { recursive: true });
+      fs.mkdirSync(path.join(root, 'p1', 'tickets', subject, 'logs'), { recursive: true });
+      fs.writeFileSync(path.join(run, 'state.yaml'), `playbook: "bug-resolution"\nsubject: "${subject}"\nrun: r1\nstatus: done\nstarted: "2026-11-02T10:00:00Z"\n`);
+      fs.writeFileSync(path.join(run, 'ledger.jsonl'), ledger.map((e) => JSON.stringify({ ...e, session: `s-${subject}` })).join('\n') + '\n');
+      fs.writeFileSync(path.join(root, 'p1', 'tickets', subject, 'logs', 'd.yaml'), digest.replace('session: "s-1"', `session: "s-${subject}"`));
+    };
+    const ledger = [ev('10:00', { kind: 'step', step: 'S0' }), ev('10:10', { kind: 'gate', id: 'G-PRE', result: 'waiting' }), ev('10:40', { kind: 'gate', id: 'G-PRE', result: 'pass' }), ev('13:00', { kind: 'step', step: 'S1' }), ev('13:05', { kind: 'step', step: 'S2' })];
+    mk('T-1', PRICED, ledger);
+    mk('T-2', PRICED.replace('tokens_agents_by:\n  in: 500000', 'tokens_agents_by:\n  in: 1500000'), ledger); // 5 + 3 = 8
+    mk('T-3', DIGEST, ledger);
+    const out = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'none') });
+    const by = Object.fromEntries(out.runs.map((r) => [r.subject, r]));
+    assert.equal(by['T-1'].cost.usd, 6);
+    assert.equal(by['T-2'].cost.usd, 8);
+    assert.equal(by['T-3'].cost.usd, null);
+    assert.deepEqual(by['T-1'].kpi.phase_min, { ...ZERO_BR, intake: 10, repro: 5, owner_wait: 30, idle: 140 });
+    assert.equal(out.playbooks['bug-resolution'].median_cost_usd, 7, 'median of 6 and 8; the unpriced run is left out');
+    assert.match(summaryLines(out)[1], /median 1200 tokens, \$7\.00, 90 min/);
+    assert.equal(by['T-1'].cost.tokens, 1200, 'existing fields keep their names');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

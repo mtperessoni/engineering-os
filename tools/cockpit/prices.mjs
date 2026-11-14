@@ -20,6 +20,12 @@ const TABLE = [
   [/claude-haiku-4-5/, { in: 1, out: 5, read: 0.1 }],
 ];
 
+/** Whether a model has one price whatever the message size: the only kind that totals (not messages) can be priced at. */
+export function hasFlatPrice(model) {
+  const row = TABLE.find(([re]) => re.test(String(model ?? '')));
+  return Boolean(row && !row[2]);
+}
+
 /** One message's estimated cost in dollars from the API's own usage; null for a model with no price. */
 export function messageCost(model, u) {
   const row = TABLE.find(([re]) => re.test(String(model ?? '')));
