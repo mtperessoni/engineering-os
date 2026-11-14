@@ -244,6 +244,7 @@ test('labels: the absence rule reads the field form only, and only a read or kin
   assert.deepEqual(absence('**Blocked:** none (confirmed, E-S14-2).'), []);
   assert.deepEqual(absence('**Blocked:** none (confirmed)'), [], 'no ID: the other label rules deal with it');
   assert.deepEqual(absence('**Blocked:** none (confirmed, evidence/final.md)'), []);
+  assert.deepEqual(absence('- Defaults taken and deviations: none (confirmed, E-S14-2).'), [1], 'the field as the sheet templates name it');
   assert.deepEqual(absence('- Deviation: none (confirmed, E-S14-1).'), [], 'a check record');
   assert.deepEqual(absence('- Deviation: none (confirmed, E-S12-snap).'), [], 'a snapshot');
   assert.deepEqual(absence('- Deviation: none (confirmed, E-G4).'), [], 'a gate id');
@@ -307,6 +308,21 @@ test('g4: a line that mixes a red and a green word reads red; a test name contai
   const withFinal = (final) => { fs.writeFileSync(path.join(failName, 'evidence', 'final.md'), final); return g4Problems(failName); };
   assert.deepEqual(withFinal('fail-fast.repro.test.tsx: 3/3 green'), [], 'the name holds "fail"');
   assert.deepEqual(withFinal('pass-through.repro.test.tsx is not named; fail-fast.repro.test.tsx: 3/3 green'), []);
+});
+
+// Review 2 of plan 051: correct records the red reading refused, and a red one it let through.
+test('g4: a baseline-covered failure beside a green row, a red-to-green line and a word about G1 are not red; red at HEAD and at the base is', T, () => {
+  const ok = (final) => assert.deepEqual(g4Problems(g4Run({ final })), [], final);
+  const many = '| Related tests | npx jest cart.repro.test.tsx totals.test.tsx | 41 passed, 1 failed | b.txt | all failures in baseline |\n';
+  ok(`| Regression test | cart.repro.test.tsx | 3/3 green | a.txt | n/a |\n${many}`);
+  ok('cart.repro.test.tsx: red -> green, 3/3 passed at HEAD');
+  ok('the failing assertion of G1 in cart.repro.test.tsx now passes, 3/3 green');
+  ok('cart.repro.test.tsx (the reproduction that failed in G1): 3/3 green at HEAD');
+  const bad = (final) => assert.equal(g4Problems(g4Run({ final })).length, 1, final);
+  bad('- cart.repro.test.tsx: 3/3 failed at HEAD and at the base; checkout.test.tsx passes');
+  bad(many); // with no other line showing the reproduction green, a failure in that row may be the reproduction's
+  const rb = '# G1 K-1\n- Test: spec/cart_spec.rb\n- Status: red\n';
+  assert.equal(g4Problems(g4Run({ g1: rb, final: 'cart_spec.rb: 1/3 failed' })).length, 1, 'an rspec name is recognised');
 });
 
 test('g4: more test file shapes are recognised; a G1 with no test file name is clean with a note, exit 0', T, () => {

@@ -90,7 +90,7 @@ export function ledgerKinds(entries) {
 // A line that states an absence ("Deviation: none") must cite a snapshot (E-...-snap) or a record of kind check or
 // measurement; a read record cannot show that nothing happened (shared/sheets.md §5a, plan 051).
 // Only the field form counts ("Deviation: none", "**Blocked (X-DEP):** none"); prose holding "not blocked" or "none of" does not.
-const ABSENCE = /^[-*+\d.\s]*\**\s*(?:deviations?|side[- ]effects?|outward)\b[^:\n]{0,40}:\**\s*none\b/i;
+const ABSENCE = /^[-*+\d.\s]*\**\s*(?:(?:defaults taken and )?deviations?|side[- ]effects?|outward)\b[^:\n]{0,40}:\**\s*none\b/i;
 const ABSENCE_KINDS = ['check', 'measurement'];
 
 function idProblems(inner, known) {
@@ -175,11 +175,13 @@ export function labelProblems(text, known, kinds = new Map()) {
 // form: only that link is read, from any line of evidence/final.md (a table row or prose) that names the test.
 const readIf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : null);
 // Common test file shapes: x.spec.*, x.test.*, x.cy.*, test_x.py, x_test.py, x_test.go, XTest.java, XTests.cs, x.feature.
-const SPEC_FILE = /[\w@.\/-]+\.(?:spec|test|cy)\.\w+|[\w@.\/-]*test_[\w.-]*\.py\b|[\w@.\/-]+_test\.(?:py|go)\b|[\w@.\/-]*\w+Tests?\.(?:java|cs)\b|[\w@.\/-]+\.feature\b/gi;
+const SPEC_FILE = /[\w@.\/-]+\.(?:spec|test|cy)\.\w+|[\w@.\/-]*test_[\w.-]*\.py\b|[\w@.\/-]+_test\.(?:py|go)\b|[\w@.\/-]+_spec\.rb\b|[\w@.\/-]*\w+Tests?\.(?:java|cs|php|kt)\b|[\w@.\/-]+\.feature\b/gi;
 const baseName = (p) => p.replace(/\\/g, '/').split('/').pop().toLowerCase();
 const findLine = (text, re) => text.split('\n').find((l) => re.test(l.replace(/\*/g, '')));
 // What a line says about the result at HEAD: words about the base, the baseline or an earlier run do not count.
-const BASEWORD = '(?:base|baseline|before the fix|without the fix|earlier|previous(?:ly)?)';
+const BASEWORD = '(?:base|baseline|before the fix|without the fix|earlier|previous(?:ly)?|(?:E-)?G1)';
+// Between a red word and a word about the base, nothing may name HEAD: "failed at HEAD and at the base" stays red.
+const GAP = '(?:(?!\\bHEAD\\b)[^|;,.)])*';
 const RED = /\b(?:red|fail(?:ed|s|ing|ure|ures)?|timed out|timeouts?)\b/i;
 const GREEN = /\b(?:green|pass(?:ed|es|ing)?)\b/i;
 const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -190,9 +192,19 @@ function resultAtHead(line, names = []) {
   for (const n of names) if (n) s0 = s0.replace(new RegExp(escRe(n), 'gi'), ' ');
   const s = s0
     .replace(/\b(?:0|no|zero|without)\s+(?:fail\w*|red)\b|\bnot\s+(?:red|failing)\b/gi, '')
-    .replace(new RegExp(`\\b(?:red|fail\\w*|timed out)\\b[^|;,.)]*\\b${BASEWORD}\\b|\\b${BASEWORD}\\b[^|;,.)]*\\b(?:red|fail\\w*|timed out)\\b`, 'gi'), '');
+    // "red -> green" tells a change, and "the failing assertion" names what G1 found: neither is the result at HEAD.
+    .replace(/\b(?:red|fail\w*)\b\s*(?:->|→|=>)\s*(?=(?:green|pass))/gi, '')
+    .replace(/\bfailing\s+(?:assertion|test|case|spec|reproduction|check)s?\b/gi, '')
+    .replace(new RegExp(`\\b(?:red|fail\\w*|timed out)\\b${GAP}\\b${BASEWORD}\\b|\\b${BASEWORD}\\b${GAP}\\b(?:red|fail\\w*|timed out)\\b`, 'gi'), '');
   const short = [...s.matchAll(/\b(\d+)\s*\/\s*(\d+)\s*(?:runs?\s+)?(?:green|pass(?:ed|es|ing)?)\b/gi)].some((m) => Number(m[1]) < Number(m[2]));
   return { red: RED.test(s) || short, green: GREEN.test(s) };
+}
+
+/** A table row whose last cell says its failures are in the baseline (and names no new one). */
+function baselineCovered(line) {
+  const cells = line.split('|').map((c) => c.trim()).filter(Boolean);
+  const last = cells.at(-1) ?? '';
+  return cells.length >= 3 && /\bbaseline\b/i.test(last) && !/\bnew\b|\bnot in\b|\boutside\b/i.test(last);
 }
 
 /** { problems, note }: problems is one string per problem; note says why a clean check had nothing to look at. */
@@ -214,8 +226,12 @@ export function g4Check(run) {
   const naming = fin.split('\n').filter((l) => [...names].some((n) => n && l.toLowerCase().includes(n)));
   if (!naming.length) return { problems: [`final.md does not show the reproduction of G1 (${list}) at HEAD; add its result`] };
   const problems = [];
-  for (const l of naming) if (resultAtHead(l, [...names]).red) problems.push(`final.md: the reproduction of G1 reads red at HEAD: ${l.trim().slice(0, 160)}`);
-  if (!problems.length && !naming.some((l) => resultAtHead(l, [...names]).green)) problems.push(`final.md names the reproduction of G1 (${list}) but its result at HEAD is not stated (green or passed)`);
+  const read = naming.map((l) => ({ l, ...resultAtHead(l, [...names]), covered: baselineCovered(l) }));
+  // A row of many tests whose failures are all in the baseline is not the reproduction's own result, when another
+  // line shows the reproduction green; alone, its failure may be the reproduction's, so it stays red.
+  const shownGreen = read.some((r) => r.green && !r.red);
+  for (const r of read) if (r.red && !(r.covered && shownGreen)) problems.push(`final.md: the reproduction of G1 reads red at HEAD: ${r.l.trim().slice(0, 160)}`);
+  if (!problems.length && !read.some((r) => r.green)) problems.push(`final.md names the reproduction of G1 (${list}) but its result at HEAD is not stated (green or passed)`);
   return { problems };
 }
 
