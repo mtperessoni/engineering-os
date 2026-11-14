@@ -64,12 +64,12 @@ test('evidence-records.md section 2 asks for a heredoc batch line, not a JSON fi
 test('bug-resolution P6 orders no g4 call of its own: the append of the gate line runs it', T, () => {
   const p6 = fs.readFileSync(path.join(PLAYBOOKS, 'bug-resolution', 'references', 'phases', 'p6-verify.md'), 'utf8');
   assert.doesNotMatch(p6, /checks\.mjs" g4 <run>/);
-  assert.match(p6, /refuses a G4 `pass`[^\n]*`repro_open`/);
-  assert.match(p6, /changed oracle/);
+  assert.match(p6, /`ledger\.mjs append` refuses a G4 `pass` line when[^\n]*unless the line carries `repro_open`/);
+  assert.match(p6, /G4 · evidence · pass:[^\n]*changed oracle: `repro_open`/);
 });
 
 // Review 1 of plan 051 (Low): the budget prints after an append, so the snapshot says which print its minutes are.
 test('the gate snapshot says where its minutes come from', T, () => {
   const contract = fs.readFileSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md'), 'utf8');
-  assert.match(contract, /\*\*Gate snapshot\*\*[^\n]*`stop_at_min` \(last `budget:` line\)/);
+  assert.match(contract, /\*\*Gate snapshot\*\*[^\n]*`elapsed_min` and `stop_at_min` \(last `budget:` line\)/);
 });

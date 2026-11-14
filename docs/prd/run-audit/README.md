@@ -55,7 +55,7 @@ Each finding the owner picks becomes a red case draft and a change proposal: the
 | AUD-P3-03 | The owner is offered three runs to read, and may note what failed first, before any code or category is shown; an answer is recorded, and none is not a failed gate (plan 051: unanswered in three audits). | The owner's judgment checks the AI analyst only if it is not anchored on it (standard §3). | `references/phases/p3-sheet.md` step 7 |
 | AUD-P3-04 | An R-SCOPE-01 or R-OUT-01 the code left unknown is never passed by a judge: the judge fails it or leaves it unknown with its reading, and the owner decides it on the sheet. | A pass on a gate needs code or the owner, never an AI verdict alone (standard §4). | `references/judge-rubric.md` U; `references/phases/p3-sheet.md` step 8 |
 | AUD-FIN-01 | Case drafts from a project's runs stay in that project's Vault. | No ticket key, term or text reaches Core (R1-D5). | `references/phases/finish.md` step 9 |
-| AUD-FIN-02 | When the audited project's inbox holds entries, Finish offers them in one sheet, each with promote or drop recommended; only an entry the owner answered changes. | A week wrote 38 lessons and none was triaged: the loop of [R-LEARN-01] needs a place where it closes, and the triage stays the owner's. | `references/phases/finish.md` step 9 (Lessons) |
+| AUD-FIN-02 | When the audited project's inbox holds entries, Finish writes them as one sheet, each with promote or drop recommended, and offers the triage in its closing message; the run changes no entry and does not wait. | A week wrote 38 lessons and none was triaged: the loop of [R-LEARN-01] needs a place where it is offered, and the triage stays the owner's. | `references/phases/finish.md` step 9 (Lessons) |
 
 ## Cases and exits
 
