@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell and Node; reads the Vault and the session transcripts of this machine; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.2.0"
+  eos-version: "0.3.0"
   eos-maturity: "draft"
   eos-origin: "Plan 040 (2026-11-10): sixteen field runs in the Vault read by nobody as a set; plan 004's eval rounds ran the new version only; the monthly read of field-metrics §1 never ran."
   eos-owner: "owner"

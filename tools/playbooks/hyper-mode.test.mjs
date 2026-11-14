@@ -60,6 +60,11 @@ test('outward: only push and the PR; every other outward item waits', T, () => {
   assert.match(h, /or when the run assumed no decision and every AC row is `confirmed`/);
   assert.match(h, /It opens as a draft otherwise/);
   assert.doesNotMatch(h, /runs the push and the draft PR/);
+  // Review 1 of plan 051: the host files and the ship sheets still said "always a draft", so the decision never ran.
+  assert.doesNotMatch(read('playbooks', '_shared', 'host-github.md'), /always under hyper mode/);
+  assert.match(read('playbooks', '_shared', 'host-bitbucket.md'), /"draft": true` when `shared\/hyper\.md` §3 says/);
+  for (const pb of ['bug-resolution', 'feature-development']) assert.doesNotMatch(read('playbooks', pb, 'assets', 'ship.md'), /draft PR/, pb);
+  assert.doesNotMatch(skill('bug-resolution'), /push and draft PR of hyper mode/);
   assert.doesNotMatch(h, /open question c/);
   assert.match(skill('pr-feedback'), /steps 3 to 5 under `--hyper`[^\n]*replies wait/);
 });
