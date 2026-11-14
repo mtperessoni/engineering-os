@@ -9,7 +9,7 @@
 //                                                                  every artifact file exists with its recorded sha256
 //                                                                  (a `local: true` binary may be absent on this machine);
 //                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
-// `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051).
+// `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`.
 // `append <run> artifact` refuses a path outside the run, a missing file or a sha256 that does not match the bytes.
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
@@ -350,12 +350,13 @@ export function append(run, kind, entry, opts = {}) {
 
 /** The final-verification gate of a bug-resolution run checks its own record before it is written as passed (plan 051). */
 function g4Refusal(run, objs) {
-  if (!objs.some((o) => o.kind === 'gate' && o.id === 'G4' && o.result === 'pass')) return;
+  // A line with `repro_open` (what the owner must decide about the reproduction) is the honest way through.
+  if (!objs.some((o) => o.kind === 'gate' && o.id === 'G4' && o.result === 'pass' && !(typeof o.repro_open === 'string' && o.repro_open.trim()))) return;
   let playbook;
   try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
   if (playbook !== 'bug-resolution') return;
   const problems = g4Problems(run);
-  if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4)', ...problems.map((p) => `  ${p}`)].join('\n'));
+  if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4); fix the record, or add repro_open to the gate line and put that item on the ship sheet', ...problems.map((p) => `  ${p}`)].join('\n'));
 }
 
 /** Validate every entry, then write them all in one append (plan 020): a milestone costs one call, and a refused entry

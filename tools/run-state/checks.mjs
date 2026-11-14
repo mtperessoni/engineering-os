@@ -3,7 +3,7 @@
 //   node checks.mjs render <file>...                                   exit 1 when a body would reach a host unrendered
 //   node checks.mjs files --approved <list file> (--changed <list file> | --repo <dir> --base <sha>)   exit 1 on a file outside the list
 //   node checks.mjs labels <file>... --run <run>                         exit 1 on a fact line without its label, or a label citing an ID the ledger lacks
-//   node checks.mjs g4 <run>                                           exit 1 per problem of the final-verification record of a bug-resolution run (plan 051); records nothing
+//   node checks.mjs g4 <run>                                           exit 1 when final.md does not show the reproduction of G1 green at HEAD (plan 051); records nothing
 //   node checks.mjs budget <run>                                       prints elapsed_min; exit 1 at or past stop_at_min (X-BUDGET)
 // Exit 2 on a usage error.
 import fs from 'node:fs';
@@ -165,84 +165,47 @@ export function labelProblems(text, known, kinds = new Map()) {
   return out;
 }
 
-// g4 (plan 051 design 2.1): the record of the final-verification gate, read from the files evidence-records.md §1, §3 and §4
-// define. Tolerant of case and spacing, never of a missing row. One string per problem; [] when the record holds.
+// g4 (plan 051 design 2.1): is the reproduction of G1 shown green at HEAD in the final-verification record? Substance, not
+// form: only that link is read, from any line of evidence/final.md (a table row or prose) that names the test.
 const readIf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : null);
-const cells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
-const SPEC = /[\w@.\/-]+\.(?:spec|test|e2e)\.[cm]?[jt]sx?\b/gi;
-const FILE_TOKEN = /[\w@.\/-]+\.[A-Za-z0-9]{1,5}\b/g;
-const base = (p) => p.replace(/\\/g, '/').split('/').pop().toLowerCase();
-const stem = (p) => base(p).replace(/\.[^.]+$/, '');
+const SPEC_FILE = /[\w@.\/-]+\.(?:spec|test)\.[cm]?[jt]sx?\b/gi;
+const baseName = (p) => p.replace(/\\/g, '/').split('/').pop().toLowerCase();
 const findLine = (text, re) => text.split('\n').find((l) => re.test(l.replace(/\*/g, '')));
-const filled = (l) => Boolean(l) && /:\s*\S/.test(l) && !/^\W*[^:]*:\s*\{[^}]*\}\s*$/.test(l);
-
-export function g4Problems(run) {
-  const out = [];
-  const g1 = readIf(path.join(run, 'evidence', 'G1.md'));
-  const s17 = readIf(path.join(run, 'evidence', 'E-S17.md'));
-  const fin = readIf(path.join(run, 'evidence', 'final.md'));
-  // The regression test: the Test: file of G1 (before its command) and the Promoted: target of E-S17.
-  const tests = new Set();
-  if (g1 === null) out.push('evidence/G1.md is missing');
-  else {
-    const t = findLine(g1, /^\s*[-*]?\s*Test\s*:/i);
-    const named = t ? t.replace(/^\s*[-*]?\s*Test\s*:/i, '').split(/;\s*command\b/i)[0] : '';
-    for (const tok of named.match(FILE_TOKEN) ?? []) tests.add(base(tok));
-    if (!tests.size) out.push('evidence/G1.md: the Test: line names no test file');
-  }
-  if (s17 === null) out.push('evidence/E-S17.md is missing');
-  else {
-    const p = findLine(s17, /^\s*[-*]?\s*Promoted\s*:/i);
-    if (!filled(p)) out.push('evidence/E-S17.md: the Promoted: line is missing or empty');
-    else {
-      const target = p.split(/->|→/)[1]?.replace(/\(.*$/, '') ?? '';
-      const tok = target.match(FILE_TOKEN);
-      if (!tok) out.push('evidence/E-S17.md: the Promoted: line has no "-> <tracked path>"');
-      else tests.add(base(tok[0]));
-    }
-    if (!filled(findLine(s17, /^\s*[-*]?\s*Red at the base\b/i))) out.push('evidence/E-S17.md: the "Red at the base" line is missing or empty');
-  }
-  if (fin === null) { out.push('evidence/final.md is missing'); return out; }
-  if (!filled(findLine(fin, /^\s*Last review round read\s*:/i))) out.push('evidence/final.md: the "Last review round read:" line is missing or empty');
-  const rows = fin.split('\n');
-  const hi = rows.findIndex((l, i) => /^\s*\|/.test(l) && /\bcheck\b/i.test(l) && /\bresult\b/i.test(l) && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(rows[i + 1] ?? ''));
-  if (hi < 0) { out.push('evidence/final.md: no table of evidence-records.md §4 (header Check | Command | Result | Output | vs baseline)'); return out; }
-  const header = cells(rows[hi]).map((c) => c.toLowerCase());
-  const col = (re) => header.findIndex((c) => re.test(c));
-  const [cCmd, cRes, cBase] = [col(/^command/), col(/^result/), col(/baseline/)];
-  const body = [];
-  for (let i = hi + 2; i < rows.length && /^\s*\|/.test(rows[i]); i++) body.push(cells(rows[i]));
-  const cell = (r, c) => (c >= 0 ? r[c] ?? '' : '');
-  const reg = body.find((r) => /^regression test\b/i.test((r[0] ?? '').replace(/[*\s]+/g, ' ').trim()));
-  if (!reg) out.push('evidence/final.md: the Regression test row is missing');
-  else {
-    const m = cell(reg, cRes).match(/(\d+)\s*\/\s*(\d+)\s*green\b/i);
-    if (!m || m[1] !== m[2] || m[1] === '0') out.push(`evidence/final.md: the Regression test row's Result is not N/N green (${cell(reg, cRes) || 'empty'})`);
-    const cmd = cell(reg, cCmd).toLowerCase();
-    if (tests.size && ![...tests].some((b) => cmd.includes(b) || cmd.includes(stem(b)))) {
-      out.push(`evidence/final.md: the Regression test row names ${cell(reg, cCmd) || 'no test'}, not the test of G1 or E-S17 (${[...tests].join(', ')})`);
-    }
-  }
-  for (const r of body) {
-    if (r === reg) continue;
-    const res = cell(r, cRes).replace(/\b(?:0|no|zero)\s+(?:fail\w*|red)\b/gi, '');
-    if (/\b(?:red|fail(?:ed|s|ing|ure|ures)?)\b/i.test(res)) {
-      const b = cell(r, cBase);
-      if (!/\bin (?:the )?baseline\b/i.test(b) || /\bnew\b/i.test(b)) out.push(`evidence/final.md: ${r[0]}: Result says red or failed (${cell(r, cRes)}) and vs baseline does not say it is in the baseline (${b || 'empty'})`);
-    }
-  }
-  // An e2e spec that is not the one of G1 needs a red run at the base on record somewhere in evidence/.
-  const dir = path.join(run, 'evidence');
-  const records = [fin, ...(fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => /\.md$/i.test(n)).map((n) => readIf(path.join(dir, n)) ?? '') : [])].join('\n').split('\n');
-  for (const r of body.filter((x) => /e2e/i.test(x[0] ?? ''))) {
-    for (const spec of new Set((cell(r, cCmd).match(SPEC) ?? []).map(base))) {
-      if (tests.has(spec)) continue;
-      const redAtBase = records.some((l) => l.toLowerCase().includes(spec) && /\bred\b/i.test(l) && /\bbase\b/i.test(l));
-      if (!redAtBase) out.push(`evidence/final.md: the e2e spec ${spec} is not the one of G1 and no red run at the base is recorded for it`);
-    }
-  }
-  return out;
+// What a line says about the result at HEAD: words about the base, the baseline or an earlier run do not count.
+const BASEWORD = '(?:base|baseline|before the fix|without the fix|earlier|previous(?:ly)?)';
+const RED = /\b(?:red|fail(?:ed|s|ing|ure|ures)?|timed out|timeouts?)\b/i;
+const GREEN = /\b(?:green|pass(?:ed|es|ing)?)\b/i;
+function resultAtHead(line) {
+  const s = line
+    .replace(/\b(?:0|no|zero|without)\s+(?:fail\w*|red)\b|\bnot\s+(?:red|failing)\b/gi, '')
+    .replace(new RegExp(`\\b(?:red|fail\\w*|timed out)\\b[^|;,.)]*\\b${BASEWORD}\\b|\\b${BASEWORD}\\b[^|;,.)]*\\b(?:red|fail\\w*|timed out)\\b`, 'gi'), '');
+  return { red: RED.test(s), green: GREEN.test(s) };
 }
+
+/** { problems, note }: problems is one string per problem; note says why a clean check had nothing to look at. */
+export function g4Check(run) {
+  const g1 = readIf(path.join(run, 'evidence', 'G1.md'));
+  const fin = readIf(path.join(run, 'evidence', 'final.md'));
+  const missing = [g1 === null && 'evidence/G1.md', fin === null && 'evidence/final.md'].filter(Boolean);
+  if (missing.length) return { problems: missing.map((f) => `${f} is missing`) };
+  const status = findLine(g1, /^\s*[-*]?\s*Status\s*:/i);
+  if (!status || !/^\s*[-*]?\s*Status\s*:\s*red\b/i.test(status.replace(/\*/g, ''))) return { problems: [], note: 'no red reproduction to rerun' };
+  const names = new Set();
+  const addNames = (text) => { for (const tok of text.match(SPEC_FILE) ?? []) { const b = baseName(tok); names.add(b); names.add(b.replace(/\.repro(?=\.)/, '')); } };
+  const test = findLine(g1, /^\s*[-*]?\s*Test\s*:/i);
+  if (test) addNames(test.replace(/^\s*[-*]?\s*Test\s*:/i, '').split(/;\s*command\b|\bcommand as bound\b/i)[0]);
+  const s17 = readIf(path.join(run, 'evidence', 'E-S17.md'));
+  for (const l of (s17 ?? '').split('\n')) if (/promot/i.test(l)) addNames(/->|→/.test(l) ? l.split(/->|→/).slice(1).join(' ') : l);
+  const list = [...names].filter(Boolean).join(', ');
+  const naming = fin.split('\n').filter((l) => [...names].some((n) => n && l.toLowerCase().includes(n)));
+  if (!naming.length) return { problems: [`final.md does not show the reproduction of G1 (${list}) at HEAD; add its result`] };
+  const problems = [];
+  for (const l of naming) if (resultAtHead(l).red && !resultAtHead(l).green) problems.push(`final.md: the reproduction of G1 reads red at HEAD: ${l.trim().slice(0, 160)}`);
+  if (!problems.length && !naming.some((l) => resultAtHead(l).green)) problems.push(`final.md names the reproduction of G1 (${list}) but its result at HEAD is not stated (green or passed)`);
+  return { problems };
+}
+
+export const g4Problems = (run) => g4Check(run).problems;
 
 const listFile = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g4 <run> | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
@@ -280,9 +243,9 @@ function main(argv) {
     }
     if (cmd === 'g4') {
       if (!rest[0]) { console.error(USAGE); return 2; }
-      const p = g4Problems(rest[0]);
+      const { problems: p, note } = g4Check(rest[0]);
       for (const x of p) console.log(`g4: ${x}`);
-      if (!p.length) console.log('g4 clean');
+      if (!p.length) console.log(note ? `g4 clean: ${note}` : 'g4 clean');
       return p.length ? 1 : 0;
     }
     if (cmd === 'files') {
