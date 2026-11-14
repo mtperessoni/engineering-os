@@ -230,6 +230,23 @@ test('labels: a line that states an absence cites a snapshot, a check or a measu
   assert.match(p[0].why, /read/);
 });
 
+test('labels: the absence rule reads the field form only, and only a read or kind-less evidence record is reported', T, () => {
+  const kinds = ledgerKinds(ABSENCE_LEDGER);
+  const known = ids([...ABSENCE_LEDGER, { ts: '2026-11-14T10:00:05Z', kind: 'gate', id: 'G4', result: 'pass' }, { ts: '2026-11-14T10:00:06Z', kind: 'step', id: 'S9' }]);
+  const absence = (msg) => labelProblems(msg, known, kinds).filter((x) => /absence/.test(x.why)).map((x) => x.line);
+  assert.deepEqual(absence('The fix is not blocked and touches none of the shared code (confirmed, E-S14-2).'), [], 'prose is no field');
+  assert.deepEqual(absence('Nothing is blocked; outward steps: none were needed (probable, E-S14-2).'), []);
+  assert.deepEqual(absence('**Blocked (X-DEP):** none (confirmed, E-S14-2).'), [1], 'a bold field with a parenthesised suffix');
+  assert.deepEqual(absence('**Blocked:** none (confirmed, E-S14-2).'), [1]);
+  assert.deepEqual(absence('**Blocked:** none (confirmed)'), [], 'no ID: the other label rules deal with it');
+  assert.deepEqual(absence('**Blocked:** none (confirmed, evidence/final.md)'), []);
+  assert.deepEqual(absence('- Deviation: none (confirmed, E-S14-1).'), [], 'a check record');
+  assert.deepEqual(absence('- Deviation: none (confirmed, E-S12-snap).'), [], 'a snapshot');
+  assert.deepEqual(absence('- Deviation: none (confirmed, E-G4).'), [], 'a gate id');
+  assert.deepEqual(absence('- Deviation: none (confirmed, S9).'), [], 'a step id');
+  assert.deepEqual(absence('- Deviation: none (confirmed, E-S13-1).'), [1], 'evidence of no kind');
+});
+
 // g4: is the reproduction of G1 shown green at HEAD in evidence/final.md? Synthetic records; any form of line counts.
 const G1_RED = '# G1 K-1\n- Test: evidence/repro/cart.repro.test.tsx; beside the code at src/cart/__tests__/cart.repro.test.tsx, untracked; command as bound: npx jest; output with test names: evidence/repro/out.txt\n- Status: red\n';
 const g4Run = ({ g1 = G1_RED, s17 = null, final = null } = {}) => {
@@ -272,6 +289,33 @@ test('g4: final.md that never names the reproduction, or only its result as red 
 test('g4: words about the base, the baseline or an earlier run do not make a green line red', T, () => {
   assert.deepEqual(g4Problems(g4Run({ final: '| Regression test | cart.repro.test.tsx | 3/3 green | x | red at the base: E-G1; baseline failures unchanged |' })), []);
   assert.deepEqual(g4Problems(g4Run({ final: 'cart.repro.test.tsx is green at HEAD (it failed at the base, as in E-G1).' })), []);
+});
+
+test('g4: a line that mixes a red and a green word reads red; a test name containing fail or pass is not a word', T, () => {
+  const red = (final) => g4Problems(g4Run({ final })).length;
+  assert.equal(red('| Regression test | cart.repro.test.tsx | 0/3 green, 3 failed | x | n/a |'), 1);
+  assert.equal(red('cart.repro.test.tsx: 2/3 passed, 1 failed'), 1);
+  assert.equal(red('cart.repro.test.tsx: still red at HEAD (3/3 failed); the new spec passes'), 1);
+  assert.equal(red('cart.repro.test.tsx: 2/3 passed'), 1, 'k/N passed with k < N');
+  assert.equal(red('cart.repro.test.tsx: 3/3 green'), 0);
+  assert.equal(red('cart.repro.test.tsx: 3/3 passed, 0 failed'), 0);
+  const failName = g4Run({ g1: G1_RED.replace(/cart\.repro\.test\.tsx/g, 'fail-fast.repro.test.tsx') });
+  const withFinal = (final) => { fs.writeFileSync(path.join(failName, 'evidence', 'final.md'), final); return g4Problems(failName); };
+  assert.deepEqual(withFinal('fail-fast.repro.test.tsx: 3/3 green'), [], 'the name holds "fail"');
+  assert.deepEqual(withFinal('pass-through.repro.test.tsx is not named; fail-fast.repro.test.tsx: 3/3 green'), []);
+});
+
+test('g4: more test file shapes are recognised; a G1 with no test file name is clean with a note, exit 0', T, () => {
+  for (const [name, file] of [['test_cart.py', 'tests/test_cart.py'], ['cart_test.go', 'pkg/cart_test.go'], ['cart.cy.ts', 'cypress/e2e/cart.cy.ts'], ['CartTest.java', 'src/CartTest.java'], ['CartTests.cs', 'T/CartTests.cs'], ['cart.feature', 'features/cart.feature'], ['cart.spec.py', 'a/cart.spec.py']]) {
+    const g1 = G1_RED.replace(/evidence\/repro\/cart\.repro\.test\.tsx; beside the code at src\/cart\/__tests__\/cart\.repro\.test\.tsx/, file);
+    assert.deepEqual(g4Problems(g4Run({ g1, final: `${name}: 3/3 green` })), [], name);
+    assert.equal(g4Problems(g4Run({ g1, final: `${name}: 1/3 failed` })).length, 1, `${name} red`);
+  }
+  const none = g4Run({ g1: '# G1 K-1\n- Test: scripted reproduction, node scripts/repro.mjs\n- Status: red\n', final: 'All green.\n' });
+  assert.deepEqual(g4Check(none), { problems: [], note: 'no test file name in G1.md' });
+  const r = cli('g4', none);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /g4 clean: no test file name in G1\.md/);
 });
 
 test('CLI: g4 prints one line per problem, exits 1, records nothing; clean exits 0; no run is a usage error', T, () => {

@@ -3,7 +3,8 @@
 // column of the playbook's SKILL.md phase table (the one tools/playbooks/budget.test.mjs reads); each file comes under a
 // header line with its path as the skill names it, in the listed order. A named section (`shared/run-contract.md §1`)
 // prints from its `## 1.` heading to the next `## ` heading. Left out: what sits in parentheses (a subagent reads it) and
-// what the cell says is read `only when` a branch runs. A whole file covers a section of the same file.
+// what the cell says is read `only when` a branch runs; a file followed by "(its first section; ...)" prints up to its second
+// section heading, and its header says so. A whole file covers a section of the same file.
 //   node tools/playbooks/phase.mjs <playbook dir or name> <phase id>
 // Works from the Core checkout (playbooks/<name>/, shared files in playbooks/_shared/) and from an installed skill folder
 // (shared files in <dir>/shared/). Exit 2 on an unknown playbook or phase, one line on stderr.
@@ -29,11 +30,15 @@ export function phaseTable(skillText) {
   for (const line of lines.slice(head + 2)) {
     if (!line.startsWith('|')) break;
     const cells = line.split('|').map((c) => c.trim());
-    const cell = cells[readCol].replace(/\([^()]*\)/g, ''); // a parenthesis is a note or the subagent's reads
+    const raw = cells[readCol];
+    const cell = raw.replace(/\([^()]*\)/g, (p) => ' '.repeat(p.length)); // a parenthesis is a note or the subagent's reads
     const reads = [];
     for (const m of cell.matchAll(/`([^`]+?)(?:\s+§([\w.]+))?`/g)) {
-      if (/^\s+only when\b/.test(cell.slice(m.index + m[0].length))) continue; // read on one branch only
-      reads.push({ rel: m[1], section: m[2] ?? null });
+      const end = m.index + m[0].length;
+      if (/^\s+only when\b/.test(cell.slice(end))) continue; // read on one branch only
+      // "(its first section; ...)" right after a file: only that file's first section is read on entry
+      const firstSection = /^\s*\([^()]*\bfirst section\b/i.test(raw.slice(end));
+      reads.push({ rel: m[1], section: m[2] ?? null, firstSection });
     }
     // a whole file covers its sections, and a file listed twice is printed once
     const whole = new Set(reads.filter((r) => !r.section).map((r) => r.rel));
@@ -58,6 +63,23 @@ export function sectionOf(text, section, rel = '') {
   return lines.slice(start, end < 0 ? undefined : end).join('\n');
 }
 
+/** The file up to its second heading of the top section level it uses (the first section, title and intro included). The
+ *  level is the smallest heading level of the file, or the next one when a single heading above it is the title. */
+export function firstSectionOf(text) {
+  const lines = text.split(/\r?\n/);
+  const heads = []; let fenced = false;
+  lines.forEach((l, i) => {
+    if (/^\s*(```|~~~)/.test(l)) fenced = !fenced;
+    const m = !fenced && l.match(/^(#{1,6})\s/);
+    if (m) heads.push({ i, level: m[1].length });
+  });
+  if (!heads.length) return text;
+  let level = Math.min(...heads.map((h) => h.level));
+  if (heads.length > 1 && heads[0].level === level && heads.filter((h) => h.level === level).length === 1) level = Math.min(...heads.slice(1).map((h) => h.level));
+  const tops = heads.filter((h) => h.level === level);
+  return tops.length > 1 ? lines.slice(0, tops[1].i).join('\n') : text;
+}
+
 /** A playbook path as this layout holds it: `shared/x` is `<dir>/shared/x` once installed, `playbooks/_shared/x` in Core. */
 function fileOf(dir, rel) {
   if (!rel.startsWith('shared/')) return path.join(dir, rel);
@@ -76,7 +98,11 @@ function main(argv) {
   if (!row) return fail(`unknown phase "${id}" for ${path.basename(dir)}; valid: ${rows.map((r) => r.id).join(', ')}`);
   const out = [];
   try {
-    for (const r of row.reads) out.push(`=== ${r.rel}${r.section ? ` §${r.section}` : ''} ===\n${sectionOf(fs.readFileSync(fileOf(dir, r.rel), 'utf8'), r.section, r.rel)}`);
+    for (const r of row.reads) {
+      const text = fs.readFileSync(fileOf(dir, r.rel), 'utf8');
+      const body = r.firstSection && !r.section ? firstSectionOf(text) : sectionOf(text, r.section, r.rel);
+      out.push(`=== ${r.rel}${r.section ? ` §${r.section}` : ''}${r.firstSection && !r.section ? ' (first section only)' : ''} ===\n${body}`);
+    }
   } catch (e) { console.error(`phase.mjs: ${e.message}`); return 1; }
   if (out.length) process.stdout.write(`${out.join('\n\n')}\n`);
   return 0;

@@ -19,7 +19,7 @@ import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { readLedger } from '../run-state/ledger.mjs';
 import { auditRun } from '../run-state/audit.mjs';
 import { kpiRow } from '../run-state/kpi.mjs';
-import { labelProblems, ledgerIds, outsideList } from '../run-state/checks.mjs';
+import { labelProblems, ledgerIds, ledgerKinds, outsideList } from '../run-state/checks.mjs';
 import { scanLines } from '../scan/usecases.mjs';
 import { hasFlatPrice, messageCost } from '../cockpit/prices.mjs';
 
@@ -322,7 +322,7 @@ export function contractVerdicts({ playbook, status, started, ended = null, entr
   // R-EVID-01: the final message's labels cite ledger IDs that exist.
   if (finalMessage === null) out['R-EVID-01'] = verdict('n/a', 'no final-message.md');
   else {
-    const lp = labelProblems(finalMessage, ledgerIds(entries));
+    const lp = labelProblems(finalMessage, ledgerIds(entries), ledgerKinds(entries));
     out['R-EVID-01'] = lp.length ? verdict('fail', `${lp.length} line(s): line ${lp[0].line} ${lp[0].why}`) : verdict('pass', 'every fact labelled with a known ID');
   }
 
@@ -483,7 +483,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
     p._o.push(r.kpi.owner_turns);
   }
   for (const p of Object.values(playbooks)) {
-    Object.assign(p, { median_tokens: median(p._t), median_active_min: median(p._m), median_owner_turns: median(p._o), median_peak_context: median(p._c), median_cost_usd: median(p._u, false) });
+    Object.assign(p, { median_tokens: median(p._t), median_active_min: median(p._m), median_owner_turns: median(p._o), median_peak_context: median(p._c), median_cost_usd: median(p._u, false), priced_runs: p._u.filter((x) => typeof x === 'number').length });
     delete p._t; delete p._m; delete p._o; delete p._c; delete p._u;
   }
   return { v: 1, project, since, until, generated: new Date().toISOString(), runs, skipped, playbooks };
@@ -493,7 +493,7 @@ export function summaryLines(out) {
   const L = [`collect: ${out.project} ${out.since}..${out.until}: ${out.runs.length} run(s), ${out.skipped.length} skipped`];
   for (const [name, p] of Object.entries(out.playbooks)) {
     const list = (o) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(', ') || 'none';
-    L.push(`  ${name}: ${p.runs} run(s), median ${p.median_tokens ?? '?'} tokens, ${p.median_cost_usd === null ? '$?' : `$${p.median_cost_usd.toFixed(2)}`}, ${p.median_active_min ?? '?'} min, ${p.median_owner_turns ?? '?'} owner turns; contract fails: ${list(p.contract_fail)}; unknown: ${list(p.contract_unknown)}`);
+    L.push(`  ${name}: ${p.runs} run(s), median ${p.median_tokens ?? '?'} tokens, ${p.median_cost_usd === null ? '$?' : `$${p.median_cost_usd.toFixed(2)}${p.priced_runs !== undefined && p.priced_runs < p.runs ? ` (${p.priced_runs} of ${p.runs} priced)` : ''}`}, ${p.median_active_min ?? '?'} min, ${p.median_owner_turns ?? '?'} owner turns; contract fails: ${list(p.contract_fail)}; unknown: ${list(p.contract_unknown)}`);
   }
   for (const s of out.skipped) L.push(`  skipped ${s.run}: ${s.why}`);
   return L;

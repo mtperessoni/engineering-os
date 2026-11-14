@@ -23,7 +23,7 @@ const WANT = {
   P1: ['references/phases/p1-reproduce.md', 'shared/knowledge.md', 'assets/investigate-brief.md'],
   P2: [],
   P3: ['references/phases/p3-go-ahead.md', 'shared/sheets.md', 'references/messages.md', 'assets/go-ahead.md', 'shared/ac-verify.md §1'],
-  P4: ['references/phases/p4-fix.md', 'assets/fix-brief.md'],
+  P4: ['references/phases/p4-fix.md (first section only)', 'assets/fix-brief.md'],
   P5: ['references/phases/p5-review.md', 'shared/review-brief.md'],
   P6: ['references/phases/p6-verify.md'],
   P7: ['references/phases/p7-ship.md', 'assets/ship.md', 'assets/ticket-comment.md', 'shared/outward.md'],
@@ -68,6 +68,15 @@ test('a whole file listed beside a section of it is printed once', T, () => {
 test('a file read on one branch only, or by the subagent, is not printed', T, () => {
   assert.deepEqual(headers(run('bug-resolution', 'P4').stdout), WANT.P4);
   assert.deepEqual(headers(run('bug-resolution', 'P6').stdout), WANT.P6);
+});
+
+test('a file the cell marks "first section" prints up to its second section heading, and the header says so', T, () => {
+  const out = run('bug-resolution', 'P4').stdout;
+  const part = out.slice(0, out.indexOf('=== assets/fix-brief.md ==='));
+  const whole = fs.readFileSync(fileOf('references/phases/p4-fix.md'), 'utf8');
+  assert.ok(part.includes('## Fix subagent'));
+  assert.ok(!part.includes('\n## Steps'), 'the second section stays out');
+  assert.ok(whole.includes('\n## Steps') && part.length < whole.length);
 });
 
 test('a phase with nothing to read prints no file and exits 0', T, () => {
