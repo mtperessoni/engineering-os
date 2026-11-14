@@ -430,3 +430,51 @@ test('collect: each run has cost.usd and kpi.phase_min; an unpriced run is left 
     assert.equal(by['T-1'].cost.tokens, 1200, 'existing fields keep their names');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('digestCost prices each subagent by its own model when its entry carries model and tokens_by; else at the digest\'s', T, () => {
+  const agent = (extra) => `agents:\n  - {type: x, ${extra}}\n`;
+  const own = 'model: claude-opus-5-5, tokens_by: {in: 1000000, out: 0, cache_read: 0, cache_write: 0}'; // opus 5.5: in 4
+  assert.equal(digestCost(parseDigest(PRICED + agent(own))), 9, 'main 5 at sonnet + the agent 4 at opus');
+  assert.equal(digestCost(parseDigest(PRICED + agent('tokens_by: {in: 1000000, out: 0, cache_read: 0, cache_write: 0}'))), 6, 'no model on the entry: the aggregate split at the digest\'s model');
+  assert.equal(digestCost(parseDigest(PRICED + agent('model: claude-opus-5-5'))), 6, 'no split on the entry: the aggregate');
+  assert.equal(digestCost(parseDigest(PRICED + agent(own.replace('claude-opus-5-5', 'claude-unknown-9')))), null, 'an agent\'s model with no price');
+});
+
+test('collect: a session costed from its window is priced message by message, subagents included; null when the transcript is gone', T, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-collect-'));
+  try {
+    const mkRun = (subject, started, lines) => {
+      const run = path.join(root, 'p1', 'tickets', subject, 'runs', 'bug-resolution-r1');
+      fs.mkdirSync(run, { recursive: true });
+      fs.writeFileSync(path.join(run, 'state.yaml'), `playbook: "bug-resolution"\nsubject: "${subject}"\nrun: r1\nstatus: done\nstarted: "${started}"\n`);
+      fs.writeFileSync(path.join(run, 'ledger.jsonl'), lines.map((ts) => JSON.stringify({ kind: 'step', step: 'S1', result: 'pass', ts, session: 's-1' })).join('\n') + '\n');
+    };
+    mkRun('T-1', '2026-11-02T10:00:00Z', ['2026-11-02T10:00:00Z', '2026-11-02T10:30:00Z']);
+    mkRun('T-2', '2026-11-02T11:00:00Z', ['2026-11-02T11:00:00Z', '2026-11-02T11:30:00Z']);
+    fs.mkdirSync(path.join(root, 'p1', 'tickets', 'T-1', 'logs'));
+    fs.writeFileSync(path.join(root, 'p1', 'tickets', 'T-1', 'logs', 's1.yaml'), DIGEST); // no model in it: the digest cannot price
+    const none = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'none') });
+    for (const r of none.runs) assert.equal(r.cost.usd, null, 'transcript gone');
+    // sonnet 5.5 per million: in 2, out 10.
+    const msg = (ts, id, usage, model = 'claude-sonnet-5-5') => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id, model, usage, content: [] } });
+    const tx = path.join(root, 'tx', 'c--repo');
+    fs.mkdirSync(path.join(tx, 's-1', 'subagents'), { recursive: true });
+    fs.writeFileSync(path.join(tx, 's-1.jsonl'), [
+      msg('2026-11-02T09:00:00Z', 'early', { input_tokens: 9000000 }), // before both windows
+      msg('2026-11-02T10:10:00Z', 'a', { input_tokens: 1000000 }), // $2
+      msg('2026-11-02T10:20:00Z', 'b', { output_tokens: 100000 }), // $1
+      msg('2026-11-02T11:10:00Z', 'c', { input_tokens: 500000 }), // $1
+      msg('2026-11-02T11:20:00Z', 'c', { input_tokens: 500000 }), // the same message again: once
+    ].join('\n') + '\n');
+    fs.writeFileSync(path.join(tx, 's-1', 'subagents', 'agent-x.jsonl'), msg('2026-11-02T10:15:00Z', 'sub1', { input_tokens: 250000 }, 'claude-opus-5-5') + '\n'); // opus 5.5: in 4, $1
+    const w = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'tx') });
+    const [t1, t2] = w.runs;
+    assert.equal(t1.cost.shared, 'windowed');
+    assert.equal(t1.cost.usd, 4);
+    assert.equal(t2.cost.usd, 1);
+    assert.equal(w.playbooks['bug-resolution'].median_cost_usd, 2.5);
+    // A message of a model with no price makes the run's cost unknown, never zero.
+    fs.appendFileSync(path.join(tx, 's-1.jsonl'), msg('2026-11-02T10:25:00Z', 'x', { input_tokens: 1 }, 'claude-unknown-9') + '\n');
+    assert.equal(collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'tx') }).runs[0].cost.usd, null);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

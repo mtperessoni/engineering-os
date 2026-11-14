@@ -48,6 +48,7 @@ export function parseDigest(text) {
     session: y.session, started: y.started, ended: y.ended,
     tokens: num(y.tokens), tokens_agents: num(y.tokens_agents), cache_read: num(y.tokens_by?.cache_read),
     by: splitOf(y.tokens_by), agents_by: splitOf(y.tokens_agents_by), models: Array.isArray(y.models) ? y.models.map(String) : [],
+    agent_use: (Array.isArray(y.agents) ? y.agents : []).map((a) => ({ model: typeof a?.model === 'string' ? a.model : null, by: splitOf(a?.tokens_by) })),
     active_min: num(y.active_min), turns: num(y.turns), tool_calls: num(y.tool_calls), peak_context: num(y.peak_context),
     owner_turns: num(y.owner_turns), compactions: num(y.compactions), denials: num(y.denials), edits: num(y.edits),
     pushes: num(y.pushes), prs: num(y.prs), checks_dropped: num(y.checks_dropped),
@@ -58,17 +59,51 @@ export function parseDigest(text) {
   };
 }
 
-/** A digest's estimated cost in dollars at list price (tools/cockpit/prices.mjs): the main thread's split plus its subagents',
- *  both at the digest's one model. Null, never a guess, when the digest lacks what the price needs: no split, no model or more
- *  than one (the digest does not say which priced what), a model with no price or a tiered one (it prices each message, not
- *  totals), or subagent tokens with no split. */
+const priceOf = (model, b) => messageCost(model, { input_tokens: b.in, output_tokens: b.out, cache_read_input_tokens: b.cache_read, cache_creation_input_tokens: b.cache_write });
+
+/** A digest's estimated cost in dollars at list price (tools/cockpit/prices.mjs): the main thread's split at the digest's one
+ *  model, plus its subagents', each at its own model when every agent entry carries model and split, else their aggregate
+ *  split at the digest's model. Null, never a guess, when the digest lacks what the price needs: no split, no model or more
+ *  than one for the main thread (the digest does not say which priced what), a model with no price or a tiered one (it
+ *  prices each message, not totals), or subagent tokens with no split. */
 export function digestCost(d) {
   const model = d.models.length === 1 ? d.models[0] : null;
   if (!model || !d.by || !hasFlatPrice(model)) return null;
-  const agents = d.agents_by ?? (d.tokens_agents === 0 ? { in: 0, out: 0, cache_read: 0, cache_write: 0 } : null);
-  if (!agents) return null;
-  const usd = [d.by, agents].reduce((n, b) => n + messageCost(model, { input_tokens: b.in, output_tokens: b.out, cache_read_input_tokens: b.cache_read, cache_creation_input_tokens: b.cache_write }), 0);
+  let usd = priceOf(model, d.by);
+  if (d.agent_use.length && d.agent_use.every((a) => a.model && a.by)) {
+    for (const a of d.agent_use) usd += hasFlatPrice(a.model) ? priceOf(a.model, a.by) : NaN;
+  } else {
+    const agents = d.agents_by ?? (d.tokens_agents === 0 ? { in: 0, out: 0, cache_read: 0, cache_write: 0 } : null);
+    if (!agents) return null;
+    usd += priceOf(model, agents);
+  }
   return Number.isFinite(usd) ? usd : null;
+}
+
+/** The estimated cost in dollars of the API messages a transcript (and its subagents' agent-*.jsonl) holds from `from` to
+ *  `to` (ms; each message id once, by its first line in the window), message by message through messageCost, as
+ *  changes/036-lean-run-records/measure.mjs does. Null when a message has a model with no price: never counted as zero. */
+export function transcriptCost(file, from = -Infinity, to = Infinity) {
+  const sub = path.join(file.slice(0, -'.jsonl'.length), 'subagents');
+  const files = [file, ...(fs.existsSync(sub) ? fs.readdirSync(sub).filter((f) => /^agent-.*\.jsonl$/.test(f)).map((f) => path.join(sub, f)) : [])];
+  let usd = 0;
+  for (const f of files) {
+    const seen = new Set();
+    for (const l of fs.readFileSync(f, 'utf8').split('\n')) {
+      if (!l || l[0] !== '{') continue;
+      let e; try { e = JSON.parse(l); } catch { continue; }
+      const m = e.message;
+      if (e.type !== 'assistant' || !m?.usage || !m.id || seen.has(m.id)) continue;
+      const t = ms(e.timestamp);
+      if (Number.isNaN(t) || t < from || t > to) continue;
+      seen.add(m.id);
+      if (m.model === '<synthetic>') continue;
+      const c = messageCost(m.model, m.usage);
+      if (c === null) return null;
+      usd += c;
+    }
+  }
+  return usd;
 }
 
 const IDLE_MIN = 120; // a gap between two ledger lines longer than this is nobody's phase
@@ -413,8 +448,13 @@ export function collect({ projects, project, since, until, transcripts = path.jo
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
         kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
         cost: {
-          // A session shared with another run is costed from a transcript window, which the digest's split cannot price.
-          usd: sessions.length && !missingDigests && !shared.length ? roundUsd(sessions.map(digestCost)) : null,
+          // A session shared with another run is priced from the same transcript window as its tokens; the others from their
+          // digest, or from the whole transcript when the digest cannot price (a model switch, say). No transcript: unknown.
+          usd: sessions.length && !missingDigests ? roundUsd(sessions.map((d) => {
+            const p = tIdx.get(d.session);
+            if (shared.includes(d)) return p ? transcriptCost(p, start, lastMs) : null;
+            return digestCost(d) ?? (p ? transcriptCost(p) : null);
+          })) : null,
           sessions: sessions.length, missing_digests: missingDigests, tokens: part('tokens', (d) => d.tokens + d.tokens_agents), tokens_agents: sum('tokens_agents'),
           cache_read_share: sum('tokens') && !windowed.size ? Math.round((sum('cache_read') / sum('tokens')) * 100) / 100 : null,
           active_min: part('active_min', (d) => d.active_min), turns: sum('turns'), tool_calls: sum('tool_calls'), owner_turns: part('owner_turns', (d) => d.owner_turns),
