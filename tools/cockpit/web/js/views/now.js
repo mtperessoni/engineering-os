@@ -10,6 +10,7 @@ import { empty } from '../ui/parts.js';
 import { inboxBoard, noWork, orchSummary } from '../ui/orchestrate.js';
 import { problemsCard, problemsOf } from '../ui/problems.js';
 import { queueSteps } from '../ui/queue.js';
+import { quotaCard } from '../ui/quota.js';
 import { sessionTile } from '../ui/session.js';
 import { recentChip } from '../ui/work.js';
 
@@ -39,7 +40,7 @@ export function viewNow({ compact = false } = {}) {
     ${recentLine(o)}
     ${drivenCards(s)}
     ${workingCards(box)}
-    <div class="grid g-2 now-topics"><div>${inboxBoard(box, { working: false })}</div><div class="grid now-side">${problemsCard(problemsOf(s, usage), { reading: !usage })}${lookCard(top)}</div></div>`;
+    <div class="grid g-2 now-topics"><div>${inboxBoard(box, { working: false })}</div><div class="grid now-side">${problemsCard(problemsOf(s, usage), { reading: !usage })}${lookCard(top)}${quotaCard(s)}</div></div>`;
 }
 
 /** Who is at work right now, as live cards (plan 033, owner 2026-11-08): the same list and count as the inbox's Working.

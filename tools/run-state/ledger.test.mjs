@@ -964,3 +964,47 @@ test('append --check on a clean file appends, and a label may cite a line of the
   assert.match(r.stdout, /^validate: valid$/m);
   assert.equal(lines(run).length, 1);
 });
+
+// Run lock as a warning (plan 052 slice 3, D3 relaxed): two sessions driving one run collide (8 runs in the 2026-11 audit).
+// The lines are always written and the exit code is unchanged; append only says so, once, on stdout.
+const WARN = /^warning: another session \(([^)]*)\) wrote to this run (\d+) min ago; two sessions driving one run collide \(plan 052\)\. Continue only if that session stopped\.$/m;
+const seed = (run, minutesAgo, session) => fs.writeFileSync(path.join(run, 'ledger.jsonl'),
+  `${JSON.stringify({ ts: new Date(Date.now() - minutesAgo * 60000).toISOString(), kind: 'step', step: 'S1', result: 'done', session })}\n`);
+const envCli = (session, args, input) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', windowsHide: true, input, env: { ...process.env, CLAUDE_CODE_SESSION_ID: session } });
+
+test('append warns, and still writes, when another session wrote to the run less than 30 minutes ago', T, () => {
+  const run = runDir();
+  seed(run, 12, 'aaaaaaaa-1111-2222');
+  const r = envCli('bbbbbbbb-3333', ['append', run, 'step', '{"step":"S2","result":"done"}']);
+  assert.equal(r.status, 0, r.stderr);
+  const m = r.stdout.match(WARN);
+  assert.ok(m, r.stdout);
+  assert.equal(m[1], 'aaaaaaaa');
+  assert.equal(m[2], '12');
+  assert.equal(r.stdout.match(new RegExp(WARN.source, 'gm')).length, 1, 'one line');
+  assert.equal(lines(run).length, 2, 'the line is written');
+});
+
+test('append --batch warns the same way', T, () => {
+  const run = runDir();
+  seed(run, 5, 'aaaaaaaa-1111');
+  const r = envCli('bbbbbbbb-3333', ['append', run, '--batch', '-'], 'step {"step":"S2","result":"done"}\nstep {"step":"S3","result":"done"}\n');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, WARN);
+  assert.equal(lines(run).length, 3);
+});
+
+test('no warning: same session, an older line, takeover: true, or no session known', T, () => {
+  const quiet = (minutesAgo, prior, session, args, input) => {
+    const run = runDir(); seed(run, minutesAgo, prior);
+    const r = envCli(session, args(run), input);
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /^warning: another session/m);
+  };
+  const one = (json) => (run) => ['append', run, 'step', json];
+  quiet(5, 'aaaaaaaa', 'aaaaaaaa', one('{"step":"S2","result":"done"}'));
+  quiet(31, 'aaaaaaaa', 'bbbbbbbb', one('{"step":"S2","result":"done"}'));
+  quiet(5, 'aaaaaaaa', 'bbbbbbbb', one('{"step":"S2","result":"taken over","takeover":true}'));
+  quiet(5, 'aaaaaaaa', 'bbbbbbbb', (run) => ['append', run, '--batch', '-'], 'step {"step":"S2","result":"taken over","takeover":true}\nstep {"step":"S3","result":"done"}\n');
+  quiet(5, 'aaaaaaaa', '', one('{"step":"S2","result":"done"}'));
+});

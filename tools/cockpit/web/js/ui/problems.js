@@ -18,6 +18,7 @@ const WORDS = {
   'ALR-CONTEXT': ['Open sessions with a large context', 'Run /compact or start a fresh session at the next stop: every turn re-reads all of it.'],
   'ALR-WORKTREE': ['Runs with worktrees left on disk', 'Remove the ones no run needs.'],
   'ALR-CRON': ['Scheduled jobs whose last run failed', 'Open Crons, read the reason, then fix the access or the job.'],
+  'ALR-QUOTA': ['5-hour usage near the last window that hit the limit', 'Hold back heavy sessions and subagents, or hand them off, until the window rolls over: the limit stops every project at once.'],
 };
 const ORDER = Object.keys(WORDS);
 const SEVERITY = ['critical', 'high', 'medium', 'low'];

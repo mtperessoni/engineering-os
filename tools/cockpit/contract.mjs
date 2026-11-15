@@ -22,6 +22,7 @@
  * @property {Alert[]} alerts_quality friction, no check and unfiled: quality signals, not actions
  * @property {(Alert & {resolved_by: string})[]} alerts_resolved resolved by later work: the task closed, or a later green check
  * @property {Kpis} kpis
+ * @property {Quota} quota the rolling usage-limit window (plan 052 slice 6)
  * @property {{file: string, error: string}[]} skipped files that could not be read (shown with Details)
  */
 
@@ -42,6 +43,7 @@
  * @property {Snapshot['alerts_quality']} alerts_quality
  * @property {Snapshot['alerts_resolved']} alerts_resolved
  * @property {Kpis} kpis
+ * @property {Quota} quota
  * @property {Snapshot['skipped']} skipped
  */
 
@@ -75,6 +77,7 @@
  * @property {number} busy
  * @property {number} waiting runs waiting for the owner
  * @property {number} tokens
+ * @property {number} burn_5h tokens of its sessions started in the current usage-limit window (Quota; approximate)
  * @property {number} alerts
  * @property {number} lessons lessons waiting for triage in the Vault inbox
  * @property {string|null} last
@@ -274,6 +277,7 @@
  * @property {string[]} flags run-log flags (last_check_red, agent_error, denied, …)
  * @property {{name: string|null, result: string|null, by: string|null}[]} skills
  * @property {boolean} eval
+ * @property {number} quota_hit usage-limit errors in the session (the digest's `quota_hit`, plan 052); 0 when the digest has none
  * @property {{run: string, link: 'confirmed'|'probable'}[]} runs
  * @property {string|null} entrypoint
  * @property {{window: string|null, session: string}|null} open vscode:// links of a live VS Code session
@@ -414,7 +418,7 @@
 
 /**
  * @typedef {object} Alert
- * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-STUCK, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED, ALR-CRON
+ * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-STUCK, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED, ALR-CRON, ALR-QUOTA
  * @property {'critical'|'high'|'medium'|'low'} severity
  * @property {string} title a sentence for the owner
  * @property {string} project
@@ -423,6 +427,17 @@
  * @property {string} [session]
  * @property {string} [job] ALR-CRON: the scheduled job whose newest run failed (plan 044)
  * @property {string|null} since
+ */
+
+/**
+ * The rolling usage-limit window (quota.mjs, plan 052 slice 6): approximate, each session's tokens (main + agents) count at its start.
+ * @typedef {object} Quota
+ * @property {number} window_h the limit's window, in hours (LIMITS.quotaWindowHours)
+ * @property {number} burn tokens of the sessions started in the current window, which starts after the newest quota hit
+ * @property {string|null} from the earliest start counted in the current window
+ * @property {string|null} hit_at when the newest session that hit the limit stopped; null when no digest records a hit
+ * @property {number|null} hit_burn tokens of the window that ended at hit_at
+ * @property {number|null} share burn over hit_burn, to two decimals; ALR-QUOTA at LIMITS.quotaWarn
  */
 
 /**

@@ -106,3 +106,10 @@ test('plan 044: a failed scheduled job is a problem that opens Crons', T, () => 
   assert.equal(p.href, '#/crons');
   assert.match(p.what, /Scheduled jobs/);
 });
+
+test('plan 052: usage near the last 5-hour limit is a problem that says what to do', T, () => {
+  const [p] = problemsOf(snap([{ id: 'ALR-QUOTA', severity: 'medium', project: 'a', subject: null, title: '5-hour usage at 85 %', since: '2026-11-08T10:00:00Z' }]));
+  assert.match(p.what, /5-hour/);
+  assert.match(p.action, /heavy/i);
+  assert.equal(p.href, '#/alerts');
+});

@@ -63,3 +63,19 @@ test('review 1 of plan 044: a run that posted outside draft mode (breach) is a f
   assert.equal(cron({ outcome: 'breach', ended: '2026-11-07T21:00:00Z' }).length, 1, 'the runner exits 1 on a breach');
   assert.deepEqual(cron({ outcome: 'error', ended: 'yesterday' }), [], 'a date that is no date: no alert, and no RangeError for the whole snapshot');
 });
+
+// Plan 052 slice 6: the 5-hour usage limit stops every project at once; a warning at 80 % of the last window that hit it.
+const quota = (q) => alertsOf({ runs: [], sessions: [], quota: { window_h: 5, burn: 0, by_project: {}, hit_at: '2026-11-06T12:00:00Z', hit_burn: 1000, share: null, from: '2026-11-07T19:00:00Z', ...q }, now: NOW, pathExists: () => false }).filter((a) => a.id === 'ALR-QUOTA');
+test('ALR-QUOTA: a medium warning once the 5-hour burn reaches 80 % of the window that last hit the limit', T, () => {
+  const [a] = quota({ burn: 800, share: 0.8, by_project: { a: 600, b: 200 } });
+  assert.ok(a);
+  assert.equal(a.severity, 'medium', 'a warning, never blocking');
+  assert.equal(a.project, 'a', 'filed under the project that burns the most');
+  assert.equal(a.subject, null);
+  assert.match(a.title, /80 %/);
+  assert.match(a.title, /5-hour/);
+  assert.equal(a.since, '2026-11-07T19:00:00Z', 'since the first session of the window, stable across rebuilds');
+  assert.deepEqual(quota({ burn: 790, share: 0.79, by_project: { a: 790 } }), []);
+  assert.deepEqual(quota({ burn: 900, share: null, hit_burn: null, hit_at: null, by_project: { a: 900 } }), [], 'no window ever hit the limit');
+  assert.deepEqual(alertsOf({ runs: [], sessions: [], now: NOW, pathExists: () => false }).filter((x) => x.id === 'ALR-QUOTA'), [], 'no quota given');
+});

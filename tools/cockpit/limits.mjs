@@ -15,6 +15,8 @@ export const LIMITS = {
   alertLookbackHours: 24, // session alerts (red, agent, friction, no-check, unfiled) only for sessions ended this recently
   liveEveryMs: 5000, // a live transcript is re-digested at most this often
   tokenDays: 14,
+  quotaWindowHours: 5, // ALR-QUOTA: the harness's usage limit is a rolling window of this many hours (plan 052)
+  quotaWarn: 0.8, // ALR-QUOTA: warn when the window's burn reaches this share of the last window that hit the limit
   // Recent work (owner request, 2026-11-08): the page's "Recent only" filter (shared/topics.mjs).
   recentHours: 24, // "Recent only" keeps open sessions active, and sessions ended, this recently
   noteGraceMin: 15, // a session that stopped this soon after its own note belongs to that note's chapter (plan 030, shared/story.mjs)
