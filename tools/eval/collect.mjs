@@ -323,9 +323,12 @@ export function contractVerdicts({ playbook, status, started, ended = null, entr
   if (finalMessage === null) out['R-EVID-01'] = verdict('n/a', 'no final-message.md');
   else {
     const lp = labelProblems(finalMessage, ledgerIds(entries), ledgerKinds(entries));
-    // A ledger that kept no evidence line at all gives the labels nothing to cite: that is for the judges, not a fact (plan 052).
-    if (lp.length && !entries.some((e) => e.kind === 'evidence')) out['R-EVID-01'] = verdict('unknown', "no evidence lines kept; judge the final message's labels");
-    else out['R-EVID-01'] = lp.length ? verdict('fail', `${lp.length} line(s): line ${lp[0].line} ${lp[0].why}`) : verdict('pass', 'every fact labelled with a known ID');
+    // A ledger that kept no evidence line at all gives the labels nothing to cite: that is for the judges, not a fact
+    // (plan 052). A fact with no label at all stays a breach whatever the ledger kept.
+    const unlabelled = lp.find((p) => p.why === 'states something with no label');
+    const shown = unlabelled ?? lp[0]; // the line that decides the verdict
+    if (lp.length && !unlabelled && !entries.some((e) => e.kind === 'evidence')) out['R-EVID-01'] = verdict('unknown', "no evidence lines kept; judge the final message's labels");
+    else out['R-EVID-01'] = lp.length ? verdict('fail', `${lp.length} line(s): line ${shown.line} ${shown.why}`) : verdict('pass', 'every fact labelled with a known ID');
   }
 
   // R-SCOPE-03: no changed file outside the approved list, when the run kept both lists.

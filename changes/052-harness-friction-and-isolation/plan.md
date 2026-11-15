@@ -2,7 +2,7 @@
 
 Status: building. Owner's yes on 2026-11-15: "Deixa mais relaxado e implemente as correções que conversamos. Commit tudo." Read as the lighter option of each decision, warn rather than block: D1 A (the prefix is guidance, the hook stays as the net), D2 A, D3 B as a warning printed by `append` (no refusal), D4 C for now (the capture pilot, slice 5, waits for the next audit as D7 said), D5 A, D6 A, D7 as written. Slices 1, 2, 3, 4 and 6 are built in this session, one commit each, and one review runs over their combined diff ([R-REV-01]); slice 7 is the owner's. Owner's request: 2026-11-15, after the from-scratch audit of the week ("Em cima de tudo isso, faça um plano"), keeping the token proxy ("A gente usa o RTK para economizar token. Como que a gente consegue continuar usando ele?") and covering the API and tool errors of the week. Size L: seven slices, each stopped and reported at its end ([R-DEL-02]). The owner's review of this plan is the design review ([R-DEL-05]).
 
-Source: the audit of 2026-11-15, kept outside Core (the session's report `audit-2026-11-15.md`, the code pass over the audited project's 30 delivery runs, five independent judges on rubric v2, one read of all 206 sessions of the week and their subagents, an external practice brief, and two error counts over 914 transcripts). Numbers below are that audit's: **confirmed** = counted, **probable** = a judge's reading or an estimate. This file names no project, ticket or client.
+Source: the audit of 2026-11-15, kept outside Core in this repository's Vault folder (`tickets/plan-052/audit-2026-11-15/`: the report `audit-2026-11-15.md`, the code pass over the audited project's 30 delivery runs, five independent judges on rubric v2, one read of all 206 sessions of the week and their subagents, an external practice brief, and two error counts over 914 transcripts). Numbers below are that audit's: **confirmed** = counted, **probable** = a judge's reading or an estimate. This file names no project, ticket or client.
 
 ## Why
 
@@ -151,3 +151,34 @@ Total estimate: 570 minutes over seven slices.
 ## Log
 
 - 2026-11-15: written from the owner's request after the audit of the same day; not committed (the owner has not asked for a commit). Proxy facts checked here: `rtk hook claude` returns nothing for a command already starting with `rtk` and an `updatedInput` otherwise; `rtk gain --daily` reports 44.8M tokens kept out of context from 2026-11-08 to 2026-11-15.
+- 2026-11-15, the owner's yes (Status), then the build; baseline at 4f9271f: plan 051's last full suite (2005 tests, 1 known failing timing test in `tools/cockpit/message.test.mjs`).
+- Slice 1 (2c619e6), main thread. R-TOOL-01 asks for the `rtk` prefix written by the agent. start-work prints the slash command for every playbook installed with `disable-model-invocation` (all of them today), and stayed under its 1,300-token budget after one rewrite. eos-executor reads before it edits and stays inside its brief's data. Outside Core (user-level, not in git): `~/.claude/hooks/resource-gate.mjs` strips a heredoc's body before matching, with a test red first and then 12/12 green.
+- Slice 3, text (b3abd59): every command in a worktree sets the variables of the environment map's "Serving a worktree" section. The audited project's map holds the fact (its workspace-root variable) outside such a section. Moving it under that heading is a one-line edit in that project's Vault map, for a session opened there ([R-PROJ-01]).
+- Slice 4 (7776f13): the ACs line of the final message and the ship sheet reads confirmed, failed, and untested or partly met, with a confirmed row proven against what the AC names and never a stand-in. A read or record taken out of order no longer stops a push asked at the go-ahead; a partly met AC does.
+- Slices 3 code and 6 (dfad9f3), one executor in its own worktree. `append` prints a warning when another session wrote less than 30 minutes earlier, and never refuses. The cockpit's Now view shows a "Last 5 hours" burn card and raises `ALR-QUOTA` at 80 % of the last window that hit the limit. Tests red first; ledger 74/74; cockpit 986/988, with the known timing test the only failure.
+- Slice 2 (08d6b1b), a second executor in its own worktree:
+  - the digest splits `noverdict` from `denied`, and adds `edit_before_read`, `quota_hit` and the subject a commit names;
+  - the code pass splits the cost of a session shared by overlapping runs;
+  - R-EVID-01 is `unknown` when a run kept no evidence line.
+
+  Replay on the audited week: the two shared-session runs went from 15.66 dollars each to 7.83 each, and the 5 feature-development runs from R-EVID-01 `fail` to `unknown`.
+- Not built: slice 5, which waits for the next audit (D4 C for now, D7), and slice 7, the owner's. The harness's own worktree isolation for subagents refused to start (a drive-letter case mismatch, the same error seen 3 times in the week), so the executors ran in worktrees made by hand and removed after the merge.
+- Full suite at 08d6b1b: 2021 tests, 2015 pass, 1 fail (the baseline's timing test), 1 skipped, 4 todo.
+- Review 1/5, independent and read-only, over the five commits: 0 Critical, 2 High, 3 Medium, 3 Low; the warn-only choice held everywhere. Fixed, tests red first:
+  - High: the new answers sentence contradicted the rule two items above; it is now one rule, in which a bare yes to a sheet takes the recommended options and an answer to one item that names no option is asked again.
+  - High: the quota yardstick took a hit's time from the session's last activity; the digest now records `quota_hit_at`.
+  - Medium: each session's tokens are spread over its span, so the yardstick is no longer starved of long sessions.
+  - Medium: a commit that names two keys counts the first.
+  - Medium: R-EVID-01 stays `fail` for a fact with no label at all.
+  - Low: the warning names `takeover: true`.
+  - Low: the AC vocabulary stays `confirmed`, to match G4 and hyper.
+
+  Left, Low: a transcript line stamped at exactly another run's last millisecond is split unevenly by the code pass. Touched suites after the fixes: 620/620.
+- Review 2/5, the recheck of the fixes: 0 Critical, 1 High, 2 Medium, 1 Low; the review closes here ([R-REV-01]).
+  - High (confirmed by its test): the cockpit's contract lacked `quota_hit_at`.
+  - Medium: the removed sentence had joined two bullets of `sheets.md` §7.
+  - Medium: the quota window's `from` drifted on every rebuild, so it is the earliest start again.
+  - Low: R-EVID-01 now quotes the unlabelled line that decides it.
+
+  All fixed. Every suite plan 052 touches: 1,151 of 1,152 pass; the one failure is the baseline's timing test.
+- Done-when item 3 is not met: slices 1, 3 and 4 add 1,209 bytes of rule and playbook text net, about 300 tokens; only start-work held its size. Every added sentence answers a counted failure of the week; the next audit weighs them.

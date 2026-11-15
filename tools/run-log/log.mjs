@@ -224,7 +224,7 @@ const skillVersion = (text) => sha8(String(text).replace(/^[^\n]*\n/, '').replac
 const isHumanTurn = (rec) => rec.type === 'user' && !rec.isMeta && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human');
 
 function extract(lines) {
-  const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, pr_titles: [], edits: 0, editFiles: [], lastText: null, interrupts: 0, denials: 0, noverdict: 0, edit_before_read: 0, quota_hit: 0, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
+  const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, pr_titles: [], edits: 0, editFiles: [], lastText: null, interrupts: 0, denials: 0, noverdict: 0, edit_before_read: 0, quota_hit: 0, quota_hit_at: null, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
   const uses = new Map();
   let seq = 0; let lastEdit = -1; let lastAnyEdit = -1; let lastCheck = -1; let lastCommit = -1;
   for (const line of lines) {
@@ -236,7 +236,10 @@ function extract(lines) {
     const content = rec.message?.content;
     if (rec.type === 'assistant') {
       if (rec.message?.model) out.models.add(rec.message.model);
-      if (rec.isApiErrorMessage && blocksOf(content).some((b) => b.type === 'text' && QUOTA.test(String(b.text ?? '')))) out.quota_hit++;
+      if (rec.isApiErrorMessage && blocksOf(content).some((b) => b.type === 'text' && QUOTA.test(String(b.text ?? '')))) {
+        out.quota_hit++;
+        if (rec.timestamp && (!out.quota_hit_at || rec.timestamp < out.quota_hit_at)) out.quota_hit_at = rec.timestamp;
+      }
       for (const b of blocksOf(content)) {
         if (b.type === 'text' && String(b.text ?? '').trim()) out.lastText = b.text; // the session's last word (plan 013 D8)
         if (b.type !== 'tool_use') continue;
@@ -407,6 +410,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
     x.skills.push(...y.skills.map((k) => ({ ...k, by })));
     x.pushes += y.pushes; x.prs += y.prs; x.denials += y.denials;
     x.noverdict += y.noverdict; x.edit_before_read += y.edit_before_read; x.quota_hit += y.quota_hit;
+    if (y.quota_hit_at && (!x.quota_hit_at || y.quota_hit_at < x.quota_hit_at)) x.quota_hit_at = y.quota_hit_at;
     x.pr_titles.push(...y.pr_titles); x.editFiles.push(...y.editFiles);
     for (const [k, v] of Object.entries(y.tool_errors)) x.tool_errors[k] = (x.tool_errors[k] || 0) + v;
     if (sub.meta?.finished === false) flags.add('agent_unfinished');
@@ -487,6 +491,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
     noverdict: x.noverdict,
     edit_before_read: x.edit_before_read,
     quota_hit: x.quota_hit,
+    ...(x.quota_hit_at ? { quota_hit_at: x.quota_hit_at } : {}),
     compactions: x.compactions,
     tool_errors: x.tool_errors,
     flags: FLAG_ORDER.filter((f) => flags.has(f)),
@@ -533,12 +538,14 @@ function committedSubject(d, pre) {
   const counts = new Map(); let best = null;
   for (const c of d.commits || []) {
     const text = String(c.subject ?? '');
-    const named = new Set();
-    for (const m of text.matchAll(/\bplan[ -](\d{3})\b/gi)) named.add(`plan:${m[1]}`);
+    // Only the first key a commit names counts: "Plan 052: replaces the plan 051 counter" is plan 052's work.
+    const found = [];
+    for (const m of text.matchAll(/\bplan[ -](\d{3})\b/gi)) found.push([m.index, `plan:${m[1]}`]);
     for (const m of text.matchAll(/\b([A-Za-z][A-Za-z0-9]+-\d+)\b/g)) {
       const key = m[1].toUpperCase();
-      if (!/^PLAN-/.test(key) && (pre.has(key.split('-')[0].toLowerCase()) || cited.has(key))) named.add(`ticket:${key}`);
+      if (!/^PLAN-/.test(key) && (pre.has(key.split('-')[0].toLowerCase()) || cited.has(key))) found.push([m.index, `ticket:${key}`]);
     }
+    const named = found.length ? [found.sort((a, b) => a[0] - b[0])[0][1]] : [];
     for (const k of named) {
       counts.set(k, (counts.get(k) ?? 0) + 1);
       if (!best || counts.get(k) >= counts.get(best)) best = k;

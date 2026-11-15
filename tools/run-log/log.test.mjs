@@ -376,6 +376,9 @@ test('subject: ticket, then PR, then plan, then branch, then adhoc', T, () => {
   assert.deepEqual(subjectOf(pr, { repo: 'shop-app' }), { subject: 'pr-shop-app-77', from: 'pr' });
   const plan = digestLines(lines(base({ ...use(0, 'Write', { file_path: 'C:/p/changes/007-run-log/plan.md' }, 'w'), gitBranch: 'main' })));
   assert.deepEqual(subjectOf(plan, { repo: 'eos' }), { subject: 'plan-007', from: 'plan' });
+  // A commit naming two keys counts the first only: "Plan 052 …: replaces the plan 051 counter" is plan 052's work.
+  const two = { ...plan, commits: [{ subject: 'Plan 052 slice 2: replaces the plan 051 counter' }] };
+  assert.equal(subjectOf(two, { repo: 'eos' }).subject, 'plan-052');
   const wip = digestLines(lines(base({ ...human(0, 'tidy up'), gitBranch: 'chore/Tidy Up_Things' })));
   assert.deepEqual(subjectOf(wip, { repo: 'shop-app' }), { subject: 'WIP-chore-tidy-up-things', from: 'branch' });
   const adhoc = digestLines(lines(base({ ...human(0, 'what is this'), gitBranch: 'main' })));
@@ -739,6 +742,7 @@ test('plan 052: edit-before-read errors and usage-limit stops are counted, subag
   ) }] });
   assert.equal(d.edit_before_read, 2);
   assert.equal(d.quota_hit, 2, 'a server error is no quota hit');
+  assert.equal(d.quota_hit_at, ts(1), 'the moment of the first usage-limit error, for the cockpit\'s quota window');
   assert.ok(d.flags.includes('quota_hit'));
   const s = summaryOf(d);
   assert.equal(s.noverdict, 0);

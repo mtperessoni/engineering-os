@@ -5,31 +5,37 @@
 // ALR-QUOTA (alerts.mjs). Pure.
 //
 // Approximate, on purpose: a digest holds one token total per session (main + agents), not a time series, so each
-// session's whole burn counts at its start; a long session started before the window counts nothing in it, and one
-// started inside counts in full. The limit is the account's, not the project's, so the yardstick is the total burn; the
-// per-project split only shows who spends it. Evaluation sessions count too: they spend the same quota.
+// session's burn is spread evenly over its span (start to last activity) and a window counts the share of the span
+// inside it; a session with no span counts in full at its start. Counting a whole session at its start starved the
+// yardstick of long sessions and kept the alert up (plan 052 review). The limit is the account's, not the project's, so
+// the yardstick is the total burn; the per-project split only shows who spends it. Evaluation sessions count too.
 import { LIMITS } from './limits.mjs';
 import { ms } from './shared/time.mjs';
 
 const H = 3600000;
 
-/** @param {{project: string, started: string|null, last: string|null, tokens_total: number, quota_hit?: number}[]} sessions
+/** @param {{project: string, started: string|null, last: string|null, tokens_total: number, quota_hit?: number, quota_hit_at?: string|null}[]} sessions
  *  @param {number} now ms */
 export function quotaOf(sessions, now) {
   const span = LIMITS.quotaWindowHours * H;
-  const startOf = (s) => ms(s.started);
-  // The newest quota hit: the session stopped there, so its last activity marks the end of the window it exhausted.
-  const hits = sessions.filter((s) => Number(s.quota_hit) > 0 && Number.isFinite(ms(s.last)) && ms(s.last) <= now);
-  const hit = hits.length ? Math.max(...hits.map((s) => ms(s.last))) : null;
-  let first = null; // the earliest start counted in the current window
+  // The newest quota hit: the moment of the usage-limit error when the digest has it; else the session's last activity
+  // (it stopped there). A session continued after the reset keeps the error's time, not its newest message.
+  const hitTime = (s) => (Number.isFinite(ms(s.quota_hit_at)) ? ms(s.quota_hit_at) : ms(s.last));
+  const hits = sessions.filter((s) => Number(s.quota_hit) > 0 && Number.isFinite(hitTime(s)) && hitTime(s) <= now);
+  const hit = hits.length ? Math.max(...hits.map(hitTime)) : null;
+  let first = null; // the earliest moment counted in the current window
   const sum = (from, to, by = null) => {
     let n = 0;
     for (const s of sessions) {
-      const t = startOf(s);
-      if (!(t > from && t <= to)) continue;
-      const v = Number(s.tokens_total) || 0;
+      const a = ms(s.started);
+      if (!Number.isFinite(a)) continue;
+      const b = Math.max(a, Number.isFinite(ms(s.last)) ? ms(s.last) : a);
+      const lo = Math.max(a, from), hi = Math.min(b, to);
+      const inside = b === a ? (a > from && a <= to ? 1 : 0) : hi > lo ? (hi - lo) / (b - a) : 0;
+      const v = Math.round((Number(s.tokens_total) || 0) * inside);
+      if (!v) continue;
       n += v;
-      if (by && v) { by[s.project] = (by[s.project] ?? 0) + v; if (first == null || t < first) first = t; }
+      if (by) { by[s.project] = (by[s.project] ?? 0) + v; if (first == null || a < first) first = a; } // a start, so `from` holds across rebuilds
     }
     return n;
   };

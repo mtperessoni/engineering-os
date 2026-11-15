@@ -119,6 +119,7 @@ export function sessionRecord(d, extra) {
     skills: arr(d.skills).map((k) => ({ name: str(k?.name ?? k), result: str(k?.result), by: str(k?.by) })),
     eval: Boolean(d.eval),
     quota_hit: num(d.quota_hit ?? d.summary?.quota_hit), // usage-limit errors in the session (plan 052); older digests have none
+    quota_hit_at: d.quota_hit_at ?? null, // the first one's time: the end of the window that hit (quota.mjs)
     runs: [],
     entrypoint: str(extra.entrypoint),
     open: null,

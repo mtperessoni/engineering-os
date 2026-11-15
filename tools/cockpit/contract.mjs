@@ -278,6 +278,7 @@
  * @property {{name: string|null, result: string|null, by: string|null}[]} skills
  * @property {boolean} eval
  * @property {number} quota_hit usage-limit errors in the session (the digest's `quota_hit`, plan 052); 0 when the digest has none
+ * @property {string|null} quota_hit_at the first usage-limit error's time (the digest's `quota_hit_at`); null when none
  * @property {{run: string, link: 'confirmed'|'probable'}[]} runs
  * @property {string|null} entrypoint
  * @property {{window: string|null, session: string}|null} open vscode:// links of a live VS Code session
