@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { digestLines, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText } from './log.mjs';
+import { digestLines, summaryOf, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText } from './log.mjs';
 
 const T = { timeout: 10000 };
 const SECRET_PROMPT = 'please fix the login flow SENTINEL-PROMPT-TEXT';
@@ -702,4 +702,63 @@ test('a cursor whose rename fails leaves no .tmp file behind', () => {
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'runlog-projects-'));
   assert.throws(() => catchup({ vault: v, projectsDir: empty }));
   assert.deepEqual(fs.readdirSync(path.join(v, 'local')).filter((f) => f.endsWith('.tmp')), []);
+});
+
+// Plan 052 slice 2: the instruments stop distorting the numbers.
+const NOVERDICT_HOOK = "The server-side auto mode classifier gave no verdict for Bash: a hook changed this call's input after auto mode reviewed it, so the review does not cover what would run. This is not a judgment that the action is unsafe.";
+const NOVERDICT_PEER = "The server-side auto mode classifier gave no verdict for Bash: another call in this response was changed after auto mode reviewed it, or could not be confirmed unchanged, so this call's review no longer applies.";
+const apiError = (min, text) => base({ type: 'assistant', isApiErrorMessage: true, error: 'rate_limit', timestamp: ts(min), message: { id: `api${min}`, model: '<synthetic>', content: [{ type: 'text', text }], usage: { input_tokens: 0, output_tokens: 0 } } });
+
+test('plan 052: a classifier no-verdict is no denial; it counts as noverdict with its own flag', T, () => {
+  const d = digestLines(lines(
+    use(0, 'Bash', { command: 'git status' }, 'n1'), result(0, 'n1', NOVERDICT_HOOK, true),
+    use(1, 'Bash', { command: 'git log' }, 'n2'), result(1, 'n2', NOVERDICT_PEER, true),
+  ));
+  assert.equal(d.denials, 0);
+  assert.equal(d.noverdict, 2);
+  assert.ok(d.flags.includes('noverdict'));
+  assert.ok(!d.flags.includes('denied'));
+  // A real classifier refusal and the owner's no stay denials.
+  const r = digestLines(lines(
+    use(0, 'Bash', { command: 'rm -rf x' }, 'r1'), result(0, 'r1', 'Permission for this action was denied by the Claude Code auto mode classifier.', true),
+    use(1, 'Bash', { command: 'rm -rf y' }, 'r2'), result(1, 'r2', "The user doesn't want to proceed with this tool use.", true),
+  ));
+  assert.equal(r.denials, 2);
+  assert.equal(r.noverdict, 0);
+  assert.ok(r.flags.includes('denied') && !r.flags.includes('noverdict'));
+});
+
+test('plan 052: edit-before-read errors and usage-limit stops are counted, subagents included, and reach the summary', T, () => {
+  const d = digestLines(lines(
+    use(0, 'Edit', { file_path: 'C:/work/shop-app/a.ts' }, 'e1'), result(0, 'e1', '<tool_use_error>File has not been read yet. Read it first before writing to it.</tool_use_error>', true),
+    apiError(1, "You've hit your 5-hour limit · resets 1:10pm (America/Sao_Paulo)"),
+    apiError(2, 'API Error: 500 internal server error'),
+  ), { subagents: [{ meta: { agentType: 'Explore' }, lines: lines(
+    use(0, 'Write', { file_path: 'C:/work/shop-app/b.ts' }, 'e2'), result(0, 'e2', 'File has not been read yet. Read it first before writing to it.', true),
+    apiError(3, "You've hit your session limit · resets 12:50pm (America/Sao_Paulo)"),
+  ) }] });
+  assert.equal(d.edit_before_read, 2);
+  assert.equal(d.quota_hit, 2, 'a server error is no quota hit');
+  assert.ok(d.flags.includes('quota_hit'));
+  const s = summaryOf(d);
+  assert.equal(s.noverdict, 0);
+  assert.equal(s.edit_before_read, 2);
+  assert.equal(s.quota_hit, 2);
+  const clean = digestLines(lines(human(0, 'hi')));
+  assert.deepEqual([clean.noverdict, clean.edit_before_read, clean.quota_hit], [0, 0, 0]);
+  assert.ok(!clean.flags.includes('quota_hit'));
+});
+
+test('plan 052: a plan or ticket the session committed wins over the most-cited key', T, () => {
+  const cited = (commits) => ({ refs: { keys: [{ key: 'XYZ-7', weight: 9, confirmed: true }], prs: [{ repo: 'shop-app', n: 4 }], plans: ['001'] }, branches: ['main'], commits });
+  assert.deepEqual(subjectOf(cited([{ subject: 'Plan 052 review 1: two Lows' }]), { repo: 'eos', prefixes: ['xyz'] }), { subject: 'plan-052', from: 'plan' });
+  assert.deepEqual(subjectOf(cited([{ subject: 'fix(login): guard null (plan-033)' }]), { repo: 'eos', prefixes: ['xyz'] }), { subject: 'plan-033', from: 'plan' });
+  assert.deepEqual(subjectOf(cited([{ subject: 'ABC-31: guard the null session' }]), { repo: 'eos', prefixes: ['xyz', 'abc'] }), { subject: 'ABC-31', from: 'ticket' });
+  // The plan or ticket most commits name wins; a key with no registered prefix the session never cited is no ticket.
+  assert.deepEqual(subjectOf(cited([{ subject: 'Plan 040: a' }, { subject: 'Plan 041: b' }, { subject: 'Plan 041: c' }]), { repo: 'eos', prefixes: ['xyz'] }).subject, 'plan-041');
+  assert.deepEqual(subjectOf(cited([{ subject: 'Handle UTF-8 names' }]), { repo: 'eos', prefixes: ['xyz'] }), { subject: 'XYZ-7', from: 'ticket' });
+  assert.deepEqual(subjectOf(cited([{ subject: 'fix: tidy' }, { sha: 'abc' }]), { repo: 'eos', prefixes: ['xyz'] }), { subject: 'XYZ-7', from: 'ticket' }, 'no plan or ticket committed: the existing order');
+  // Read from the session's own commit output.
+  const d = digestLines(lines(use(0, 'Bash', { command: 'git commit -F msg.txt' }, 'c1'), result(0, 'c1', '[main 1a2b3c4] Plan 052: instruments\n 2 files changed')));
+  assert.equal(subjectOf(d, { repo: 'eos', prefixes: ['abc'] }).subject, 'plan-052');
 });

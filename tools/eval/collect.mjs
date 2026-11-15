@@ -323,7 +323,9 @@ export function contractVerdicts({ playbook, status, started, ended = null, entr
   if (finalMessage === null) out['R-EVID-01'] = verdict('n/a', 'no final-message.md');
   else {
     const lp = labelProblems(finalMessage, ledgerIds(entries), ledgerKinds(entries));
-    out['R-EVID-01'] = lp.length ? verdict('fail', `${lp.length} line(s): line ${lp[0].line} ${lp[0].why}`) : verdict('pass', 'every fact labelled with a known ID');
+    // A ledger that kept no evidence line at all gives the labels nothing to cite: that is for the judges, not a fact (plan 052).
+    if (lp.length && !entries.some((e) => e.kind === 'evidence')) out['R-EVID-01'] = verdict('unknown', "no evidence lines kept; judge the final message's labels");
+    else out['R-EVID-01'] = lp.length ? verdict('fail', `${lp.length} line(s): line ${lp[0].line} ${lp[0].why}`) : verdict('pass', 'every fact labelled with a known ID');
   }
 
   // R-SCOPE-03: no changed file outside the approved list, when the run kept both lists.
@@ -383,6 +385,36 @@ function sessionLines(file) {
   return lines;
 }
 
+/** The cost of one session's transcript lines inside a run's window [start, end] (ms): tokens, active minutes, main-thread
+ *  tool calls and dollars, owner turns. The window is cut where `others` (runs whose windows over the same session overlap
+ *  it) start or end; each piece's cost is divided by the number of runs live in it, so a stretch two runs share is counted
+ *  once across the pair (plan 052). Owner turns are not divided: a turn is one person's. usd is null when a message has no price. */
+function windowCost(lines, file, session, start, end, others) {
+  const cuts = [...new Set([start, end, ...others.flatMap((o) => [o.start, o.lastMs]).filter((t) => t > start && t < end)])].sort((a, b) => a - b);
+  const pieces = cuts.length < 2 ? [[start, end]] : cuts.slice(0, -1).map((a, i) => [a, i === cuts.length - 2 ? cuts[i + 1] : cuts[i + 1] - 1]);
+  const stamped = lines.map((l) => ({ l, t: ms(/"timestamp":"([^"]+)"/.exec(l)?.[1]) })).filter((x) => !Number.isNaN(x.t));
+  const out = { tokens: 0, active_min: 0, tool_calls: 0, owner_turns: 0, usd: 0, split: false };
+  const seen = new Set();
+  for (const [a, b] of pieces) {
+    const mid = (a + b) / 2;
+    const k = 1 + others.filter((o) => o.start <= mid && o.lastMs >= mid).length;
+    if (k > 1) out.split = true;
+    const inside = stamped.filter((x) => x.t >= a && x.t <= b).map((x) => x.l);
+    const sc = scanLines(inside, session);
+    let calls = 0;
+    for (const l of inside) {
+      let e; try { e = JSON.parse(l); } catch { continue; }
+      if (e.type !== 'assistant' || e.isSidechain === true || !Array.isArray(e.message?.content)) continue; // the main thread's, as a digest counts them
+      for (const c of e.message.content) if (c?.type === 'tool_use' && !(c.id != null && seen.has(c.id))) { if (c.id != null) seen.add(c.id); calls++; }
+    }
+    const usd = transcriptCost(file, a, b);
+    out.tokens += sc.tokens / k; out.active_min += sc.activeMin / k; out.tool_calls += calls / k; out.owner_turns += sc.ownerTurns;
+    out.usd = out.usd === null || usd === null ? null : out.usd + usd / k;
+  }
+  out.tokens = Math.round(out.tokens); out.tool_calls = Math.round(out.tool_calls * 10) / 10; out.active_min = Math.round(out.active_min * 10) / 10;
+  return out;
+}
+
 /** Every run of one project that overlaps [since, until] (from its start to its last ledger line), with its facts.
  *  excludeRun: the current audit's own run folder (as `rel` prints it); earlier audits are runs like any other. */
 export function collect({ projects, project, since, until, transcripts = path.join(os.homedir(), '.claude', 'projects'), excludeRun = null }) {
@@ -430,16 +462,16 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       const edits = sessions.length && paths.length === sessions.length && !missingDigests
         ? paths.flatMap((p) => transcriptEdits(lines.get(p), { exclude: notWork })) : null;
       const changedFile = fs.existsSync(path.join(dir, 'evidence')) ? fs.readdirSync(path.join(dir, 'evidence')).find((f) => /changed.*\.txt$/.test(f)) : null;
-      // A session another run also wrote to is costed inside this run's window, from its transcript; with the transcript
-      // gone its whole cost is marked `whole-session` and kept out of the medians.
+      // A session another run also wrote to is costed inside this run's window, from its transcript; where another run's
+      // window over that session overlaps this one, the cost there is split evenly between them (`split`, plan 052). With
+      // the transcript gone its whole cost is marked `whole-session` and kept out of the medians.
       const shared = sessions.filter((d) => (users.get(d.session) ?? 0) > 1);
       const windowed = new Map();
       for (const d of shared) {
         const p = tIdx.get(d.session);
         if (!p) continue;
-        const inside = lines.get(p).filter((l) => { const t = ms(/"timestamp":"([^"]+)"/.exec(l)?.[1]); return !Number.isNaN(t) && t >= start && t <= lastMs; });
-        const sc = scanLines(inside, d.session);
-        windowed.set(d.session, { tokens: sc.tokens, active_min: sc.activeMin, owner_turns: sc.ownerTurns });
+        const others = found.filter((o) => o.rel !== rel && o.ids.includes(d.session) && o.start <= lastMs && o.lastMs >= start);
+        windowed.set(d.session, windowCost(lines.get(p), p, d.session, start, lastMs, others));
       }
       const sum = (k) => sessions.reduce((n, d) => n + d[k], 0);
       const part = (k, whole) => sessions.reduce((n, d) => n + (windowed.has(d.session) ? windowed.get(d.session)[k] : whole(d)), 0);
@@ -452,16 +484,16 @@ export function collect({ projects, project, since, until, transcripts = path.jo
           // digest, or from the whole transcript when the digest cannot price (a model switch, say). No transcript: unknown.
           usd: sessions.length && !missingDigests ? roundUsd(sessions.map((d) => {
             const p = tIdx.get(d.session);
-            if (shared.includes(d)) return p ? transcriptCost(p, start, lastMs) : null;
+            if (shared.includes(d)) return windowed.get(d.session)?.usd ?? null;
             return digestCost(d) ?? (p ? transcriptCost(p) : null);
           })) : null,
           sessions: sessions.length, missing_digests: missingDigests, tokens: part('tokens', (d) => d.tokens + d.tokens_agents), tokens_agents: sum('tokens_agents'),
           cache_read_share: sum('tokens') && !windowed.size ? Math.round((sum('cache_read') / sum('tokens')) * 100) / 100 : null,
-          active_min: part('active_min', (d) => d.active_min), turns: sum('turns'), tool_calls: sum('tool_calls'), owner_turns: part('owner_turns', (d) => d.owner_turns),
+          active_min: part('active_min', (d) => d.active_min), turns: sum('turns'), tool_calls: part('tool_calls', (d) => d.tool_calls), owner_turns: part('owner_turns', (d) => d.owner_turns),
           peak_context: sessions.reduce((m, d) => Math.max(m, d.peak_context), 0), compactions: sum('compactions'),
           denials: sum('denials'), tool_errors: sum('tool_errors'), flags: [...new Set(sessions.flatMap((d) => d.flags))],
           transcripts: paths.length, session_ids: sessions.map((d) => d.session),
-          ...(shared.length ? { shared: windowed.size === shared.length ? 'windowed' : 'whole-session' } : {}),
+          ...(shared.length ? { shared: windowed.size !== shared.length ? 'whole-session' : [...windowed.values()].some((w) => w.split) ? 'split' : 'windowed' } : {}),
         },
         contract: contractVerdicts({
           playbook: state.playbook, status: state.status, started: state.started, ended, entries, audit: auditRun(dir, rel), digests: sessions, missingDigests, edits,
