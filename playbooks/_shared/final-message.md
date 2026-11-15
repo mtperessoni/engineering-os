@@ -12,7 +12,7 @@ The message is a summary, not a second copy: the sheet or `report.md` holds the 
 {Headline: subject, outcome or gate reached, and what left the machine, in one sentence} ({confirmed | probable}, {E-id}, E-{gate id}-snap)
 
 - {At a ship sheet or a Finish with a change} **Safe to ship:** {yes | no}: {why, in one line} ({confirmed | probable}, {E-id})
-- {Same} **ACs:** {n}/{n} confirmed; probable: {rows | none} ({confirmed | probable}, {E-id})
+- {Same} **ACs:** {n}/{n} passed; failed: {rows | none}; untested: {rows | none}; each passed row is proven by a command run against what the AC names, never a stand-in ({confirmed | probable}, {E-id})
 - {Same} **Side effects checked:** {what was checked and how}; not checked: {what | nothing} ({confirmed | probable}, {E-id})
 - {Only the other claims the owner decides on: the reproduction or proof, the cause, the change; at most three} ({confirmed | probable}, {E-id})
 - {Pointer to the sheet or report.md, and to each drafted body with its state and size: "drafted in ship/ticket-comment.md, 11 lines, not posted"} ({confirmed}, {E-id})
