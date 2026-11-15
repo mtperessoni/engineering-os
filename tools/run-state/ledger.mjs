@@ -11,6 +11,8 @@
 //                                                                  (a `local: true` binary may be absent on this machine);
 //                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
 // `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`.
+// `append` prints one `warning: another session ...` line when a different session wrote to the run less than 30 minutes
+// earlier (plan 052 D3, relaxed: the lines are written, the exit code is unchanged); a line with `takeover: true` silences it.
 // A successful `append` also prints `validate: ...` and `budget: ...` on stdout and still exits 0 (plan 051): a re-append would duplicate written lines.
 // `append <run> artifact` refuses a path outside the run, a missing file or a sha256 that does not match the bytes.
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
@@ -383,9 +385,31 @@ export function booksLines(run) {
   return out;
 }
 
+const COLLISION_MIN = 30;
+
+/** The run lock as a warning (plan 052 D3, relaxed): the warning line when another session wrote to the run less than
+ *  30 minutes before `now`, else null. `lines` are the prepared lines about to be written; any with `takeover: true`, or
+ *  none carrying a session, means no warning. Never a refusal: the owner chose to warn only. */
+export function collisionWarning(entries, lines, now = new Date()) {
+  if (lines.some((o) => o.takeover === true)) return null;
+  const mine = new Set(lines.map((o) => o.session).filter(Boolean));
+  if (!mine.size) return null;
+  let newest;
+  for (const e of entries) {
+    const t = Date.parse(e.ts);
+    if (!e.session || mine.has(e.session) || Number.isNaN(t)) continue;
+    const ago = (now.getTime() - t) / 60000;
+    if (ago < 0 || ago >= COLLISION_MIN) continue;
+    if (!newest || t > newest.t) newest = { t, ago, session: String(e.session) };
+  }
+  if (!newest) return null;
+  return `warning: another session (${newest.session.slice(0, 8)}) wrote to this run ${Math.floor(newest.ago)} min ago; two sessions driving one run collide (plan 052). Continue only if that session stopped.`;
+}
+
 /** Validate every entry, then write them all in one append (plan 020): a milestone costs one call, and a refused entry
- *  writes nothing. Each item is { kind, entry }; errors name the 1-based item number as "line N". */
-export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, check = [] } = {}) {
+ *  writes nothing. Each item is { kind, entry }; errors name the 1-based item number as "line N". A collision warning
+ *  (collisionWarning) is pushed onto `warnings` when the caller passes that array; it never stops the write. */
+export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, check = [], warnings } = {}) {
   requireRun(run);
   const objs = items.map(({ kind, entry }, i) => {
     try { return prepare(run, kind, entry, session); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); }
@@ -393,6 +417,9 @@ export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSI
   const bad = labelFailures(run, objs, check);
   if (bad.length) throw Object.assign(new Error(`label check failed, nothing appended: ${bad.length} line(s)`), { labelLines: bad });
   g4Refusal(run, objs);
+  if (warnings) {
+    try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
+  }
   const file = path.join(run, LEDGER);
   if (fs.existsSync(file)) {
     const size = fs.statSync(file).size;
@@ -713,13 +740,17 @@ function main(argv) {
       const [kind, json] = rest;
       if (!run || !kind || json === undefined) { console.error(USAGE); return 2; }
       if (kind === '--batch') {
-        const objs = appendMany(path.resolve(run), readBatch(json), { check });
+        const warnings = [];
+        const objs = appendMany(path.resolve(run), readBatch(json), { check, warnings });
         console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')}) at ${objs[0].ts}`);
+        for (const w of warnings) console.log(w);
         for (const l of booksLines(path.resolve(run))) console.log(l);
         return 0;
       }
-      const obj = append(path.resolve(run), kind, readJson(json), { check });
+      const warnings = [];
+      const obj = append(path.resolve(run), kind, readJson(json), { check, warnings });
       console.log(`appended ${kind} at ${obj.ts}`);
+      for (const w of warnings) console.log(w);
       for (const l of booksLines(path.resolve(run))) console.log(l);
       return 0;
     }

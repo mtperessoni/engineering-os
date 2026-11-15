@@ -118,6 +118,7 @@ export function sessionRecord(d, extra) {
     flags: arr(d.flags).map(String),
     skills: arr(d.skills).map((k) => ({ name: str(k?.name ?? k), result: str(k?.result), by: str(k?.by) })),
     eval: Boolean(d.eval),
+    quota_hit: num(d.quota_hit ?? d.summary?.quota_hit), // usage-limit errors in the session (plan 052); older digests have none
     runs: [],
     entrypoint: str(extra.entrypoint),
     open: null,

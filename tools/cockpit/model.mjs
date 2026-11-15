@@ -10,6 +10,7 @@ import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { loadProjects } from '../which-lite.mjs';
 import { alertsOf } from './alerts.mjs';
 import { lastCronRuns } from './sources/crons.mjs';
+import { quotaOf } from './quota.mjs';
 import { LIMITS } from './limits.mjs';
 import { BOARD } from './shared/settle.mjs';
 import { PROGRESS, alertLifecycle, aliasOf, closingOf, conclusionOf, decidingMembers, noteOf, prSubjectNames, prTicketKey, runInUse, sessionMilestones, sessionStory, sessionWaits, sharedOutcome, taskMilestones, taskState } from './progress.mjs';
@@ -429,7 +430,9 @@ export function buildSnapshot(opts) {
   // Alerts by what they still mean (plan 013 D7): quality signals and alerts a later event resolved are kept apart.
   // Plan 044 D4: the scheduled jobs' newest runs, from the repositories' own folders, read at most once a minute.
   const crons = fresh(cache, 'crons', () => lastCronRuns(projects));
-  const raised = alertsOf({ runs, sessions, crons, now, pathExists });
+  // Plan 052 slice 6: the rolling 5-hour burn and the last window that hit the usage limit (approximate, quota.mjs).
+  const { by_project: burnBy, ...quota } = quotaOf(sessions, now);
+  const raised = alertsOf({ runs, sessions, crons, quota: { ...quota, by_project: burnBy }, now, pathExists });
   const life = alertLifecycle(raised, tasks);
   const alerts = life.alerts;
   const mentionedIds = new Set(sessions.filter((s) => s.relation === 'mentioned').map((s) => s.id));
@@ -464,7 +467,7 @@ export function buildSnapshot(opts) {
       id, slug: slugOf(id), name: meta.name, repos: meta.repos, registered: projects.some((p) => p.id === id), subjects: subs.length,
       live: ss.filter((s) => s.live).length, busy: ss.filter((s) => s.status === 'busy').length,
       waiting: runs.filter((r) => r.project === id && r.waiting).length,
-      tokens: ss.reduce((n, s) => n + (s.eval ? 0 : s.tokens_total), 0), alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),
+      tokens: ss.reduce((n, s) => n + (s.eval ? 0 : s.tokens_total), 0), burn_5h: burnBy[id] ?? 0, alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),
       last: subs.map((s) => s.last).filter(Boolean).sort().at(-1) ?? null,
     };
   });
@@ -492,6 +495,7 @@ export function buildSnapshot(opts) {
     alerts_quality: life.quality,
     alerts_resolved: life.resolved,
     kpis,
+    quota,
     skipped,
   };
 }

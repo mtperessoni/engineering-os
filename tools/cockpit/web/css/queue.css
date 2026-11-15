@@ -85,6 +85,7 @@
 .qstart { align-self: center; min-height: 40px; padding-inline: var(--sp-4); font-size: var(--fs-base); }
 .qclear { align-self: center; color: var(--good-text); font-weight: var(--fw-medium); }
 .now-side { align-content: start; }
+.quota-line { margin: 0; padding: var(--sp-3) var(--sp-4) var(--sp-2); }
 .ocompact .qsteps { flex-basis: 100%; }
 .ocompact .qstep { flex-basis: 6rem; }
 

@@ -1,7 +1,7 @@
 // Alerts (PRD §7): raised from what the stores say now, most severe first.
 import fs from 'node:fs';
 import { LIMITS, contextLimit } from './limits.mjs';
-import { cut, dur } from './shared/format.mjs';
+import { cut, dur, tok } from './shared/format.mjs';
 import { minutesBetween, ms } from './shared/time.mjs';
 import { CLOSED, SEVERITY } from './shared/vocab.mjs';
 
@@ -17,7 +17,7 @@ function commandOf(cmd) {
  *  failed, or a comment was posted outside draft mode (breach; the runner exits 1 on it, tools/cron). */
 const CRON_FAILED = new Set(['error', 'failed', 'breach']);
 
-export function alertsOf({ runs, sessions, crons = [], now, pathExists = fs.existsSync }) {
+export function alertsOf({ runs, sessions, crons = [], quota = null, now, pathExists = fs.existsSync }) {
   const out = [];
   const add = (id, severity, title, o) => out.push({ id, severity, title, ...o });
   // A session on a run: filed under its subject, or named by it wherever it is filed (plan 029: a joined PR's run has its session elsewhere).
@@ -80,6 +80,13 @@ export function alertsOf({ runs, sessions, crons = [], now, pathExists = fs.exis
     // A record with no readable date says nothing about now, and must never break the snapshot (review 1).
     if (!CRON_FAILED.has(c.last?.outcome) || !Number.isFinite(end) || !end || (now - end) / 3600000 > LIMITS.alertLookbackHours) continue;
     add('ALR-CRON', 'high', `Scheduled job ${c.job} failed${c.last.reason ? `: ${cut(String(c.last.reason), 90)}` : ''}`, { project: c.project, subject: null, job: c.job, since: new Date(end).toISOString() });
+  }
+  // Plan 052 slice 6: the 5-hour limit stops every project at once. A warning, never blocking, filed under the project
+  // that burns the most; the burn is approximate (quota.mjs).
+  if (quota?.hit_burn && quota.share != null && quota.share >= LIMITS.quotaWarn) {
+    const [top] = Object.entries(quota.by_project ?? {}).sort((a, b) => b[1] - a[1]);
+    add('ALR-QUOTA', 'medium', `5-hour usage at ${Math.round(100 * quota.share)} % of the window that hit the limit at ${String(quota.hit_at).slice(0, 16).replace('T', ' ')} (${tok(quota.burn)} of ${tok(quota.hit_burn)} tokens, approximate)`,
+      { project: top?.[0] ?? '_unregistered', subject: null, since: quota.from ?? new Date(now).toISOString() });
   }
   return out.sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity) || ms(a.since) - ms(b.since));
 }
