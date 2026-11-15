@@ -58,9 +58,9 @@ test('a refusal keeps the dialog open with its text; In VS Code opens a tab in t
   await openStart({ key: 'p|ABC-9' }, { read, snap });
   dialogPick('folder', 'C:/w/shop-web');
   dialogInput('keep me');
-  await dialogRun({ start: async () => { throw new Error('R-ACCT-01: another login'); }, go: () => {} });
+  await dialogRun({ start: async () => { throw new Error('its folder is not on disk'); }, go: () => {} });
   assert.equal(dialogState().open, true);
-  assert.match(dialogState().result, /Not started: R-ACCT-01/);
+  assert.match(dialogState().result, /Not started: its folder is not on disk/);
   assert.equal(dialogState().prompt, 'keep me');
   const posted = [];
   await dialogVscode({ post: async (p, b) => { posted.push([p, b]); return {}; } });

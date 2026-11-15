@@ -3,8 +3,8 @@
 // The map is user-level, ~/.claude/account-map.json (EOS_ACCOUNT_MAP overrides it), and never tracked: it names real
 // addresses, so a tracked copy would be the leak it prevents.
 //   { "contexts": { "<name>": { "remotes": ["host/org/"], "paths": ["C:/dir/"], "gitEmail": "...",
-//                               "claudeAccount": "...", "mcpServers": ["server"] } },
-//     "forbiddenEverywhere": ["..."], "claudeAccountMode": "warn" | "deny" }
+//                               "claudeAccount": "..." | ["...", "..."], "mcpServers": ["server"] } },
+//     "forbiddenEverywhere": ["..."] }
 // It blocks (exit 2, reason on stderr; the reason never repeats a forbidden address):
 //   git commit   under an identity that is not the context's (config, -c, --author, GIT_*_EMAIL), with a forbidden
 //                address in the command text, the message file or the added lines, or with a message file it cannot
@@ -15,8 +15,9 @@
 //   mcp__*       a mapped server used outside its context, reads included; a forbidden address sent to any server
 //   Write, Edit, NotebookEdit   a forbidden address in the new text
 //   gh, curl, wget and web cmdlets   a forbidden address anywhere in the command
-// A Claude login that is not the context's warns (systemMessage) or blocks, by claudeAccountMode, on commit, push and
-// mapped MCP calls. Reads and searches stay free, and removing an address is never blocked. No map means no opinion,
+//   mcp__claude_ai_*   a claude.ai connector, which acts as the Claude login, in a mapped context that is not the login's
+// Any of the owner's Claude logins may run any context (owner, 2026-11-15): the login itself is never judged, only what
+// a connected tool sees. Reads and searches stay free, and removing an address is never blocked. No map means no opinion,
 // and unreadable input fails open. Known limits: a command hidden in quotes (bash -c "...") or a directory held in a
 // variable is not judged; the hook runs before the command, so `git add x && git commit` in one call shows no staged
 // diff and the push check catches it; merge, cherry-pick, rebase and aliases are judged only at push; a git call that
@@ -75,16 +76,19 @@ const MSG = {
   pushForbidden: 'Blocked by account-guard (R-ACCT-01): an unpushed commit carries an address the account map forbids, as its author, in its message or in its added lines. In a worktree, rewrite the unpushed commits with: git rebase --exec "git commit --amend --no-edit --reset-author" <base>; an address in the content or the message needs a new commit series without it.',
   server: (server, owner, here) => `Blocked by account-guard (R-ACCT-01): MCP server "${server}" is logged in with the account of context "${owner}", and this session's directory is ${here ? `in context "${here}"` : 'in no mapped context'}. Open the session in a "${owner}" repository; never use it from here.`,
   text: 'Blocked by account-guard (R-ACCT-01): this would write or send an address the account map forbids. Remove it; refer to the person by name or role.',
-  login: (name, want, map) => `R-ACCT-01: this Claude login is not the one of context "${name}" (expected ${shown(want, name, map)}). Open this workspace under the right profile (CLAUDE_CONFIG_DIR).`,
+  connector: (server, login, here, known) => `Blocked by account-guard (R-ACCT-01): the claude.ai connector "${server}" acts as this session's Claude login, which ${
+    !known ? 'cannot be read here' : login ? `belongs to context "${login}"` : 'belongs to no context of the account map'}, and this session's directory is in context "${here}". Use that context's own MCP server here, or run this session under a login of "${here}".`,
 };
 
-/** The verdict on the Claude login for an account-bearing action in a context. */
-function loginVerdict(name, map, account) {
-  const want = map.contexts?.[name]?.claudeAccount;
-  if (!want || !account || lower(want) === lower(account)) return OK;
-  const message = MSG.login(name, want, map);
-  return map.claudeAccountMode === 'deny' ? { block: true, reason: `Blocked by account-guard: ${message}` } : { block: false, warn: message };
-}
+/** A context's Claude logins: `claudeAccount` is one address or a list (the owner has several logins). */
+const loginsOf = (c) => [c?.claudeAccount ?? []].flat().filter(Boolean).map(lower);
+/** A context that lists this login, or null; one that `prefer` names first, so a login listed twice counts for both. */
+const loginContext = (map, account, prefer = null) => {
+  if (!account) return null;
+  const has = (c) => loginsOf(c).includes(lower(account));
+  if (prefer && has(map.contexts?.[prefer])) return prefer;
+  return Object.entries(map.contexts ?? {}).find(([, c]) => has(c))?.[0] ?? null;
+};
 
 /** The identities a commit command would use: config or -c, then --author and the environment overrides. */
 function identities(tokens, g, raw) {
@@ -123,7 +127,7 @@ function messageFile(args, dir, raw) {
   return { text: '', unjudged: false };
 }
 
-function commitVerdict(tokens, g, raw, name, map, account) {
+function commitVerdict(tokens, g, raw, name, map) {
   if (name) {
     const want = map.contexts[name].gitEmail;
     if (want && identities(tokens, g, raw).some((e) => lower(e) !== lower(want))) return { block: true, reason: MSG.identity(name, want, map) };
@@ -133,7 +137,7 @@ function commitVerdict(tokens, g, raw, name, map, account) {
   const message = messageFile(g.args, g.dir, raw);
   if (forbiddenIn(`${raw}\n${message.text}\n${addedLines(diff)}`, map)) return { block: true, reason: MSG.commitText };
   if (message.unjudged) return { block: true, reason: MSG.messageFile };
-  return name ? loginVerdict(name, map, account) : OK;
+  return OK;
 }
 
 /** The revisions a push sends: the named local branches, every branch with --all, else HEAD. */
@@ -143,7 +147,7 @@ function pushRevisions(args) {
   return named.length ? named : ['HEAD'];
 }
 
-function pushVerdict(g, name, map, account) {
+function pushVerdict(g, name, map) {
   if (!g.dir) return OK;
   const destination = g.args.find((a) => !a.startsWith('-'));
   if (name && destination) {
@@ -153,8 +157,8 @@ function pushVerdict(g, name, map, account) {
   const revs = pushRevisions(g.args);
   const emails = new Set(git(g.dir, 'log', ...revs, '--not', '--remotes', '--format=%ae%n%ce').split('\n').map(lower).filter(Boolean));
   const others = new Set();
-  for (const [n, c] of Object.entries(map.contexts ?? {})) if (n !== name) for (const e of [c.gitEmail, c.claudeAccount]) if (e) others.add(lower(e));
-  if (name) for (const e of [map.contexts[name].gitEmail, map.contexts[name].claudeAccount]) if (e) others.delete(lower(e));
+  for (const [n, c] of Object.entries(map.contexts ?? {})) if (n !== name) for (const e of [c.gitEmail, ...loginsOf(c)]) if (e) others.add(lower(e));
+  if (name) for (const e of [map.contexts[name].gitEmail, ...loginsOf(map.contexts[name])]) if (e) others.delete(lower(e));
   for (const e of emails) {
     if (forbiddenIn(e, map)) return { block: true, reason: MSG.pushForbidden };
     if (name && others.has(e)) return { block: true, reason: MSG.pushIdentity(name, e) };
@@ -162,7 +166,7 @@ function pushVerdict(g, name, map, account) {
   const messages = git(g.dir, 'log', ...revs, '--not', '--remotes', '--format=%B');
   const patches = git(g.dir, 'log', ...revs, '--not', '--remotes', '-p', '-U0', '--format=');
   if (forbiddenIn(`${messages}\n${addedLines(patches)}`, map)) return { block: true, reason: MSG.pushForbidden };
-  return name ? loginVerdict(name, map, account) : OK;
+  return OK;
 }
 
 /** Git Bash paths and a leading ~ become paths Node can resolve; a ~ inside a path is a Windows short name. */
@@ -182,11 +186,10 @@ function configVerdict(g, map) {
   return want && lower(value) !== lower(want) ? { block: true, reason: MSG.identity(name, want, map) } : OK;
 }
 
-function shellVerdict(input, map, account) {
+function shellVerdict(input, map) {
   const raw = String(input.tool_input?.command ?? '').replace(/(?:\\|`)\r?\n/g, ' ');
   if (OUTWARD.test(raw) && forbiddenIn(raw, map)) return { block: true, reason: MSG.text };
   let dir = input.cwd ?? process.cwd();
-  let warned = OK;
   for (const seg of segments(raw)) {
     let tokens = seg.map((t) => nativePath(t.replace(/^(?:\$\(|\(|\{)+(?=.)/, '')));
     while (tokens.length > 1 && (WRAPPERS.has(lower(tokens[0])) || SHELL_PREFIX.test(tokens[0]) || /^[A-Za-z_]\w*=/.test(tokens[0]))) tokens = tokens.slice(1);
@@ -202,20 +205,19 @@ function shellVerdict(input, map, account) {
       const g = parseGit(call, dir);
       let v = OK;
       if (g.verb === 'config') v = configVerdict(g, map);
-      if (g.verb === 'commit') v = commitVerdict(call, g, raw, contextOf(g.dir, map), map, account);
-      if (g.verb === 'push') v = pushVerdict(g, contextOf(g.dir, map), map, account);
+      if (g.verb === 'commit') v = commitVerdict(call, g, raw, contextOf(g.dir, map), map);
+      if (g.verb === 'push') v = pushVerdict(g, contextOf(g.dir, map), map);
       if (v.block) return v;
-      if (v.warn) warned = v;
     }
   }
-  return warned;
+  return OK;
 }
 
-/** { block, reason } or { block: false, warn } for one hook input. */
+/** { block, reason } or { block: false } for one hook input. account: the Claude login, for the claude.ai connectors. */
 export function verdict(input, { map, account, mapFile }) {
   const tool = String(input?.tool_name ?? '');
   const cwd = input?.cwd ?? process.cwd();
-  if (SHELLS.has(tool)) return shellVerdict(input, map, account);
+  if (SHELLS.has(tool)) return shellVerdict(input, map);
   const text = () => JSON.stringify(input.tool_input ?? {});
   if (FILE_TOOLS.has(tool)) {
     const { file_path, notebook_path, content, new_string, new_source } = input.tool_input ?? {};
@@ -224,11 +226,18 @@ export function verdict(input, { map, account, mapFile }) {
   }
   if (!tool.startsWith('mcp__')) return OK;
   const server = tool.slice('mcp__'.length).split('__')[0];
-  const owner = Object.entries(map.contexts ?? {}).find(([, c]) => (c.mcpServers ?? []).includes(server))?.[0];
-  const here = owner ? contextOf(cwd, map) : null;
-  if (owner && owner !== here) return { block: true, reason: MSG.server(server, owner, here) };
+  // A claude.ai connector is logged in as the Claude login itself: its context is the login's, whatever the map lists.
+  if (server.startsWith('claude_ai_')) {
+    const here = contextOf(cwd, map);
+    const login = loginContext(map, account, here);
+    if (here && login !== here) return { block: true, reason: MSG.connector(server, login, here, Boolean(account)) };
+  } else {
+    const owner = Object.entries(map.contexts ?? {}).find(([, c]) => (c.mcpServers ?? []).includes(server))?.[0];
+    const here = owner ? contextOf(cwd, map) : null;
+    if (owner && owner !== here) return { block: true, reason: MSG.server(server, owner, here) };
+  }
   if (forbiddenIn(text(), map)) return { block: true, reason: MSG.text };
-  return owner ? loginVerdict(owner, map, account) : OK;
+  return OK;
 }
 
 /** The address of the Claude login this session runs under. */
@@ -251,7 +260,6 @@ function main() {
   try {
     const v = verdict(input, { map, account: claudeAccount(), mapFile });
     if (v.block) { process.stderr.write(`${v.reason}\n`); return 2; }
-    if (v.warn) process.stdout.write(`${JSON.stringify({ systemMessage: v.warn })}\n`);
   } catch { /* fail open */ }
   return 0;
 }

@@ -32,7 +32,7 @@ export function permissionModeOf(file) {
 const WAIT_MS = 10000, STEP_MS = 500;
 
 /** Take session `id` from VS Code. read(id): its record from a snapshot rebuilt now; check(s, text): what the resume
- *  would refuse (drive.check: the message, its folder, the account, claude), asked before the tab closes; release(s):
+ *  would refuse (drive.check: the message, its folder, claude), asked before the tab closes; release(s):
  *  the bridge closes its tab; handback(s, text, {mode}): the drive resumes it; taking: the sessions being taken now,
  *  one at a time each. Returns {job}, or {status, error} with nothing resumed. */
 export async function takeback({ id, text, mode = null, read, check = () => {}, release, handback, taking = new Set(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), waitMs = WAIT_MS, stepMs = STEP_MS }) {

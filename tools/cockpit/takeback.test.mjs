@@ -71,11 +71,11 @@ test('review 1: a session stopped on a prompt in VS Code is mid-turn: never take
   assert.deepEqual(w.did, []);
 });
 
-test('review 1: what the resume would refuse (account, folder, claude, message) is refused before the tab closes', T, async () => {
+test('review 1: what the resume would refuse (folder, claude, message) is refused before the tab closes', T, async () => {
   const w = world();
-  const r = await takeback({ id: ID, text: 'x', ...w, check: () => { throw new Error('this folder belongs to another Claude login'); } });
+  const r = await takeback({ id: ID, text: 'x', ...w, check: () => { throw new Error('its folder is not on disk'); } });
   assert.equal(r.status, 409);
-  assert.match(r.error, /another Claude login/);
+  assert.match(r.error, /not on disk/);
   assert.deepEqual(w.did, [], 'its VS Code tab untouched');
 });
 

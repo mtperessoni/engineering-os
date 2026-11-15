@@ -168,18 +168,44 @@ test('reading or searching for the address stays allowed, and so does editing th
   ]) assert.equal(verdict(input, ctx({ mapFile })).block, false, JSON.stringify(input.tool_input));
 });
 
-test('the Claude login: warn mode warns on an account-bearing action without blocking, deny mode blocks', T, () => {
+// Owner, 2026-11-15: any of the owner's Claude logins may run any context; what a connected tool sees must be the context's.
+test('any Claude login runs any context: commit, push and a mapped MCP server neither warn nor block on the login', T, () => {
   const { dir } = repo('https://bitbucket.example/acme/app.git', 'me@acme.example');
-  const wrong = { account: 'me@home.example' };
-  let v = verdict(bash('git commit -m x', dir), ctx(wrong));
-  assert.equal(v.block, false); assert.match(v.warn, /R-ACCT-01/); assert.match(v.warn, /me@acme\.example/);
-  assert.equal(verdict(bash('git status', dir), ctx(wrong)).warn, undefined, 'no warning on ordinary commands');
-  assert.equal(verdict(bash('git commit -m x', dir), ctx()).warn, undefined, 'no warning on the right login');
-  const strict = { ...MAP, claudeAccountMode: 'deny' };
-  v = verdict(bash('git commit -m x', dir), ctx({ ...wrong, map: strict }));
-  assert.equal(v.block, true); assert.match(v.reason, /me@acme\.example/);
-  v = verdict({ tool_name: 'mcp__tracker-acme__getIssue', tool_input: {}, cwd: dir }, ctx({ ...wrong, map: strict }));
-  assert.equal(v.block, true, 'an MCP call under the wrong login');
+  for (const map of [MAP, { ...MAP, claudeAccountMode: 'deny' }]) {
+    for (const account of ['me@home.example', 'me@nowhere.example', null]) {
+      for (const input of [bash('git commit -m x', dir), bash('git push origin HEAD', dir), { tool_name: 'mcp__tracker-acme__getIssue', tool_input: {}, cwd: dir }]) {
+        const v = verdict(input, ctx({ map, account }));
+        assert.equal(v.block, false, `${input.tool_name} ${account}`);
+        assert.equal(v.warn, undefined, `${input.tool_name} ${account}`);
+      }
+    }
+  }
+});
+
+test('a claude.ai connector carries the login: it runs only in the context of the login, or outside every context', T, () => {
+  const acme = repo('https://bitbucket.example/acme/app.git', 'me@acme.example').dir;
+  const free = repo('https://github.example/other/app.git').dir;
+  const call = (cwd) => ({ tool_name: 'mcp__claude_ai_Atlassian__getIssue', tool_input: { key: 'ABC-1' }, cwd });
+  assert.equal(verdict(call(acme), ctx()).block, false, 'the login of acme, in acme');
+  assert.equal(verdict(call(acme), ctx({ account: 'ME@ACME.EXAMPLE' })).block, false, 'case-insensitive');
+  let v = verdict(call(acme), ctx({ account: 'me@home.example' }));
+  assert.equal(v.block, true, 'the login of home, in acme');
+  assert.match(v.reason, /R-ACCT-01/); assert.match(v.reason, /"home"/); assert.match(v.reason, /"acme"/);
+  assert.doesNotMatch(v.reason, /@/, 'no address in the reason');
+  v = verdict(call(acme), ctx({ account: 'me@nowhere.example' }));
+  assert.equal(v.block, true, 'a login the map does not know, in a mapped folder');
+  assert.doesNotMatch(v.reason, /@/);
+  v = verdict(call(acme), ctx({ account: null }));
+  assert.equal(v.block, true, 'a login that cannot be read'); assert.match(v.reason, /cannot be read/);
+  const shared = { ...MAP, contexts: { ...MAP.contexts, home: { ...MAP.contexts.home, claudeAccount: ['me@home.example', 'me@acme.example'] } } };
+  assert.equal(verdict(call(acme), ctx({ map: shared, account: 'me@acme.example' })).block, false, 'a login two contexts list counts for both');
+  v = verdict(call(acme), ctx({ account: FORBIDDEN }));
+  assert.equal(v.block, true); assert.doesNotMatch(v.reason, /secret-corp/);
+  assert.equal(verdict(call(free), ctx({ account: 'me@home.example' })).block, false, 'outside every context it is free');
+  const many = { ...MAP, contexts: { ...MAP.contexts, acme: { ...MAP.contexts.acme, claudeAccount: ['me@acme.example', 'second@acme.example'] } } };
+  assert.equal(verdict(call(acme), ctx({ map: many, account: 'second@acme.example' })).block, false, 'a context may have several logins');
+  assert.equal(verdict(call(acme), ctx({ map: many, account: 'me@home.example' })).block, true);
+  assert.equal(verdict({ tool_name: 'mcp__tracker-acme__getIssue', tool_input: {}, cwd: free }, ctx()).block, true, 'a mapped local server keeps its own context');
 });
 
 test('quoted text is not judged as a command', T, () => {
@@ -187,7 +213,7 @@ test('quoted text is not judged as a command', T, () => {
   for (const cmd of ['echo "git commit -m x"', 'grep "git push" notes.md']) assert.equal(verdict(bash(cmd, dir), ctx()).block, false, cmd);
 });
 
-test('hook contract: exit 2 with the reason on stderr, a warning as a systemMessage, and no map means no opinion', T, () => {
+test('hook contract: exit 2 with the reason on stderr, the login read from CLAUDE_CONFIG_DIR, and no map means no opinion', T, () => {
   const mapFile = path.join(tmp(), 'map.json');
   const cfg = path.join(tmp(), 'cfg');
   fs.mkdirSync(cfg);
@@ -203,7 +229,10 @@ test('hook contract: exit 2 with the reason on stderr, a warning as a systemMess
   const ok = repo('https://bitbucket.example/acme/app.git', 'me@acme.example').dir;
   const w = run(JSON.stringify(bash('git commit -m x', ok)));
   assert.equal(w.status, 0);
-  assert.match(JSON.parse(w.stdout).systemMessage, /R-ACCT-01/);
+  assert.equal(w.stdout, '', 'another login warns of nothing');
+  const c = run(JSON.stringify({ tool_name: 'mcp__claude_ai_Atlassian__getIssue', tool_input: {}, cwd: ok }));
+  assert.equal(c.status, 2, 'the login of home, read from its config, on a connector in acme');
+  assert.match(c.stderr, /claude\.ai connector/);
 });
 
 // Review round 1 (R-REV-01): the ways a real crossing got through, and false blocks.
@@ -287,14 +316,9 @@ test('removing an address is never blocked; only the new text of an edit counts'
   assert.equal(verdict(edit('x', FORBIDDEN), ctx()).block, true);
 });
 
-test('no reason or warning repeats a forbidden address, even when it is the identity expected', T, () => {
+test('no reason repeats a forbidden address, even when it is the identity expected', T, () => {
   const strict = { ...MAP, contexts: { ...MAP.contexts, globex: { ...MAP.contexts.globex, gitEmail: FORBIDDEN } } };
   const { dir } = repo('https://github.example/globex/app.git', 'me@home.example');
   const blocked = verdict(bash('git commit -m x', dir), ctx({ map: strict, account: FORBIDDEN }));
   assert.equal(blocked.block, true); assert.doesNotMatch(blocked.reason, /secret-corp/);
-  const right = repo('https://github.example/globex/app.git', 'me@users.noreply.example').dir;
-  const warned = verdict(bash('git commit -m x', right), ctx({ account: 'me@home.example' }));
-  assert.match(warned.warn, /R-ACCT-01/); assert.doesNotMatch(warned.warn, /secret-corp/);
-  const denied = verdict(bash('git commit -m x', right), ctx({ account: 'me@home.example', map: { ...MAP, claudeAccountMode: 'deny' } }));
-  assert.equal(denied.block, true); assert.doesNotMatch(denied.reason, /secret-corp/);
 });
