@@ -185,10 +185,10 @@ test('R-ART-01 and R-OPS-01 come from the audit problems; R-TEST-01 needs a red 
 test('R-EVID-01 checks the final message labels against the ledger ids', T, () => {
   const ok = contractVerdicts({ ...base, entries: entries(), edits: [], finalMessage: 'Fixed the null guard (confirmed, E-G1.1).\n' });
   assert.equal(ok['R-EVID-01'].v, 'pass');
-  const bad = contractVerdicts({ ...base, entries: entries(), edits: [], finalMessage: 'Fixed the null guard (confirmed, E-P9.9).\n' });
+  const ent = [...entries(), { ts: '2026-11-02T10:05:00Z', kind: 'evidence', id: 'E-S14-1', claim: 'c', status: 'confirmed', artifact: 'a', evidence_kind: 'check' }];
+  const bad = contractVerdicts({ ...base, entries: ent, edits: [], finalMessage: 'Fixed the null guard (confirmed, E-P9.9).\n' });
   assert.equal(bad['R-EVID-01'].v, 'fail');
   assert.equal(contractVerdicts({ ...base, entries: entries(), edits: [] })['R-EVID-01'].v, 'n/a');
-  const ent = [...entries(), { ts: '2026-11-02T10:05:00Z', kind: 'evidence', id: 'E-S14-1', claim: 'c', status: 'confirmed', artifact: 'a', evidence_kind: 'check' }];
   const none = contractVerdicts({ ...base, entries: ent, edits: [], finalMessage: '- Deviation: none (confirmed, E-S14-1).\n' });
   assert.equal(none['R-EVID-01'].v, 'pass', 'an absence citing a check record passes: the kinds reach labelProblems');
 });
@@ -480,5 +480,47 @@ test('collect: a session costed from its window is priced message by message, su
     // A message of a model with no price makes the run's cost unknown, never zero.
     fs.appendFileSync(path.join(tx, 's-1.jsonl'), msg('2026-11-02T10:25:00Z', 'x', { input_tokens: 1 }, 'claude-unknown-9') + '\n');
     assert.equal(collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'tx') }).runs[0].cost.usd, null);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// Plan 052 slice 2: the code pass stops distorting the numbers.
+test('plan 052: R-EVID-01 is unknown, not fail, when the ledger keeps no evidence line at all', T, () => {
+  const v = contractVerdicts({ ...base, playbook: 'feature-development', entries: entries(), edits: [], finalMessage: 'Shipped the filter (confirmed, E-P9.9).\n' });
+  assert.deepEqual(v['R-EVID-01'], { v: 'unknown', why: "no evidence lines kept; judge the final message's labels" });
+});
+
+test('plan 052: two runs whose windows over one session overlap split its cost there, so the pair is counted once', T, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-collect-'));
+  try {
+    const mkRun = (subject, started, lines) => {
+      const run = path.join(root, 'p1', 'tickets', subject, 'runs', 'pr-feedback-r1');
+      fs.mkdirSync(run, { recursive: true });
+      fs.writeFileSync(path.join(run, 'state.yaml'), `playbook: "pr-feedback"\nsubject: "${subject}"\nrun: r1\nstatus: done\nstarted: "${started}"\n`);
+      fs.writeFileSync(path.join(run, 'ledger.jsonl'), lines.map((ts) => JSON.stringify({ kind: 'step', step: 'S1', result: 'pass', ts, session: 's-1' })).join('\n') + '\n');
+    };
+    // T-1 from 10:00 to 10:40, T-2 from 10:20 to 11:00: both are live from 10:20 to 10:40.
+    mkRun('T-1', '2026-11-02T10:00:00Z', ['2026-11-02T10:00:00Z', '2026-11-02T10:40:00Z']);
+    mkRun('T-2', '2026-11-02T10:20:00Z', ['2026-11-02T10:20:00Z', '2026-11-02T11:00:00Z']);
+    fs.mkdirSync(path.join(root, 'p1', 'tickets', 'T-1', 'logs'));
+    fs.writeFileSync(path.join(root, 'p1', 'tickets', 'T-1', 'logs', 's1.yaml'), DIGEST);
+    const calls = (n) => Array.from({ length: n }, (_, i) => ({ type: 'tool_use', id: `t${Math.random()}${i}`, name: 'Read', input: {} }));
+    // sonnet 5 per million: in 2.
+    const msg = (ts, id, input_tokens, nCalls) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id, model: 'claude-sonnet-5', usage: { input_tokens, output_tokens: 0 }, content: calls(nCalls) } });
+    const tx = path.join(root, 'tx', 'c--repo');
+    fs.mkdirSync(tx, { recursive: true });
+    fs.writeFileSync(path.join(tx, 's-1.jsonl'), [
+      msg('2026-11-02T10:05:00Z', 'a', 1000000, 2), msg('2026-11-02T10:15:00Z', 'a2', 0, 0), // T-1 only: $2
+      msg('2026-11-02T10:25:00Z', 'b', 500000, 2), msg('2026-11-02T10:35:00Z', 'b2', 0, 0), // both: $1, half each
+      msg('2026-11-02T10:45:00Z', 'c', 250000, 1), msg('2026-11-02T10:55:00Z', 'c2', 0, 0), // T-2 only: $0.5
+    ].join('\n') + '\n');
+    const w = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', transcripts: path.join(root, 'tx') });
+    const [t1, t2] = w.runs;
+    for (const r of [t1, t2]) assert.equal(r.cost.shared, 'split');
+    assert.deepEqual([t1.cost.tokens, t2.cost.tokens], [1250000, 500000]);
+    assert.deepEqual([t1.cost.usd, t2.cost.usd], [2.5, 1]);
+    assert.deepEqual([t1.cost.tool_calls, t2.cost.tool_calls], [3, 2]);
+    assert.deepEqual([t1.cost.active_min, t2.cost.active_min], [15, 15]);
+    assert.equal(t1.cost.tokens + t2.cost.tokens, 1750000, 'the session counted once across the pair');
+    assert.equal(w.playbooks['pr-feedback'].median_cost_usd, 1.75, 'split runs stay in the medians');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

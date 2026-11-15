@@ -40,6 +40,12 @@ const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 // A call the permission layer stopped never ran: the owner said no, or it needed an approval nobody gave.
 const DENIED = /doesn't want to proceed|user rejected|permission to use .* (has been|was) denied|denied by the user|requires approval|auto mode classifier|contains simple_expansion|permission for this action was denied/i;
+// The auto-mode classifier giving no verdict (a hook changed the call's input, or a peer call in the response was changed) is
+// no refusal: the call was never judged, and is sent again (plan 052). Counted apart, never as a denial.
+const NOVERDICT = /gave no verdict|hook changed this call's input|another call in this response was changed/i;
+const EDIT_BEFORE_READ = /File has not been read yet/i;
+// An API error that is the usage quota (the 5-hour or session window), not an outage (plan 052).
+const QUOTA = /hit your [\w -]*limit|usage limit/i;
 const NEVER_STARTED = /concurrent subagent limit|agent type .* not found|refusing to use .* worktree/i;
 const SKILL_TEXT = /^Base directory for this skill:\s*(.+)$/m;
 const RESULTS = ['ok', 'partial', 'fail', 'abandoned'];
@@ -50,7 +56,7 @@ const LAST_TEXT_MAX = 400;
 const TITLE_MAX = 80;
 /** A key cited fewer times than this, never fetched, checked out or on the branch, was mentioned in passing. */
 export const CITED_MIN = 5;
-const FLAG_ORDER = ['last_check_red', 'skill_error', 'agent_error', 'agent_unfinished', 'compacted', 'interrupted', 'denied', 'no_check_after_edit', 'edits_after_last_commit'];
+const FLAG_ORDER = ['last_check_red', 'skill_error', 'agent_error', 'agent_unfinished', 'compacted', 'interrupted', 'denied', 'noverdict', 'quota_hit', 'no_check_after_edit', 'edits_after_last_commit'];
 
 // --- redaction -------------------------------------------------------------------------------------------------
 
@@ -117,6 +123,7 @@ const DIGEST_HEADER = [
   'tokens: input + output + cache read + cache write, summed over every turn. peak_context: the largest single-turn input. base_context: the first turn input, before any work.',
   'tokens_by / tokens_agents_by: the same totals by kind {in, out, cache_read, cache_write}; cache_read is context re-read each turn, not new work.',
   'agents[].result: ok | error | refused | stopped | launched | unfinished | unknown; refused: never started; recovered: failed, was resumed and finished.',
+  'denials: calls the owner or the permission layer refused. noverdict: calls the auto-mode classifier never judged (sent again). edit_before_read: edits refused as not read first. quota_hit: stops at the usage limit.',
   'commits[].subject, pr_titles, last_text: the commit subject line, the PR title, the session\'s last message; redacted and cut. areas: where it edited.',
 ];
 const NOTES_HEADER = ['Run log notes: the closing judgment of each delivery (R-LEARN-01), appended by Core tools/run-log/log.mjs note. Do not edit.'];
@@ -217,7 +224,7 @@ const skillVersion = (text) => sha8(String(text).replace(/^[^\n]*\n/, '').replac
 const isHumanTurn = (rec) => rec.type === 'user' && !rec.isMeta && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human');
 
 function extract(lines) {
-  const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, pr_titles: [], edits: 0, editFiles: [], lastText: null, interrupts: 0, denials: 0, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
+  const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, pr_titles: [], edits: 0, editFiles: [], lastText: null, interrupts: 0, denials: 0, noverdict: 0, edit_before_read: 0, quota_hit: 0, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
   const uses = new Map();
   let seq = 0; let lastEdit = -1; let lastAnyEdit = -1; let lastCheck = -1; let lastCommit = -1;
   for (const line of lines) {
@@ -229,6 +236,7 @@ function extract(lines) {
     const content = rec.message?.content;
     if (rec.type === 'assistant') {
       if (rec.message?.model) out.models.add(rec.message.model);
+      if (rec.isApiErrorMessage && blocksOf(content).some((b) => b.type === 'text' && QUOTA.test(String(b.text ?? '')))) out.quota_hit++;
       for (const b of blocksOf(content)) {
         if (b.type === 'text' && String(b.text ?? '').trim()) out.lastText = b.text; // the session's last word (plan 013 D8)
         if (b.type !== 'tool_use') continue;
@@ -304,7 +312,12 @@ function extract(lines) {
         if (!u) continue;
         const err = b.is_error === true;
         const text = resultText(b.content);
-        if (err) { out.tool_errors[u.name] = (out.tool_errors[u.name] || 0) + 1; if (DENIED.test(text)) out.denials++; }
+        if (err) {
+          out.tool_errors[u.name] = (out.tool_errors[u.name] || 0) + 1;
+          if (NOVERDICT.test(text)) out.noverdict++;
+          else if (DENIED.test(text)) out.denials++;
+          if (EDIT_BEFORE_READ.test(text)) out.edit_before_read++;
+        }
         if (u.skill) u.skill.result = err ? 'error' : 'ok';
         if (u.agent) {
           // Not every background launch sets the input flag; the result text says so.
@@ -393,6 +406,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
     x.commits.push(...y.commits.map((c) => ({ ...c, by })));
     x.skills.push(...y.skills.map((k) => ({ ...k, by })));
     x.pushes += y.pushes; x.prs += y.prs; x.denials += y.denials;
+    x.noverdict += y.noverdict; x.edit_before_read += y.edit_before_read; x.quota_hit += y.quota_hit;
     x.pr_titles.push(...y.pr_titles); x.editFiles.push(...y.editFiles);
     for (const [k, v] of Object.entries(y.tool_errors)) x.tool_errors[k] = (x.tool_errors[k] || 0) + v;
     if (sub.meta?.finished === false) flags.add('agent_unfinished');
@@ -420,6 +434,8 @@ export function digestLines(lines, { subagents = [] } = {}) {
   if (x.compactions) flags.add('compacted');
   if (x.interrupts) flags.add('interrupted');
   if (x.denials) flags.add('denied');
+  if (x.noverdict) flags.add('noverdict');
+  if (x.quota_hit) flags.add('quota_hit');
   if (x.lastEdit >= 0 && x.lastCheck < x.lastEdit) flags.add('no_check_after_edit');
   if (x.edits && x.lastCommit < x.lastAnyEdit) flags.add('edits_after_last_commit');
   const checkCounts = {};
@@ -468,6 +484,9 @@ export function digestLines(lines, { subagents = [] } = {}) {
     last_text: x.lastText ? short(x.lastText, LAST_TEXT_MAX) : null,
     interrupts: x.interrupts,
     denials: x.denials,
+    noverdict: x.noverdict,
+    edit_before_read: x.edit_before_read,
+    quota_hit: x.quota_hit,
     compactions: x.compactions,
     tool_errors: x.tool_errors,
     flags: FLAG_ORDER.filter((f) => flags.has(f)),
@@ -500,15 +519,42 @@ export function summaryOf(d) {
   return {
     subject: d.subject, started: d.started ? d.started.slice(0, 16).replace('T', ' ') : null, active_min: d.active_min,
     tokens: d.tokens, tokens_agents: d.tokens_agents, owner_turns: d.owner_turns, agents: (d.agents || []).length,
-    agent_results: agentResults, checks, commits: (d.commits || []).length, pushes: d.pushes, flags: d.flags || [], eval: d.eval,
+    agent_results: agentResults, checks, commits: (d.commits || []).length, pushes: d.pushes,
+    noverdict: d.noverdict ?? 0, edit_before_read: d.edit_before_read ?? 0, quota_hit: d.quota_hit ?? 0, flags: d.flags || [], eval: d.eval,
   };
 }
 
 export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 
-/** The work unit of a digest: ticket, PR, plan, branch, then an ad-hoc bucket per repository and day. */
+/** The plan or ticket the session's commit subjects name most (the latest on a tie), or null. A ticket key counts when its
+ *  prefix is registered or the session cited it, so a word like UTF-8 is no ticket (plan 052). */
+function committedSubject(d, pre) {
+  const cited = new Set((d.refs?.keys || []).map((k) => String(k.key).toUpperCase()));
+  const counts = new Map(); let best = null;
+  for (const c of d.commits || []) {
+    const text = String(c.subject ?? '');
+    const named = new Set();
+    for (const m of text.matchAll(/\bplan[ -](\d{3})\b/gi)) named.add(`plan:${m[1]}`);
+    for (const m of text.matchAll(/\b([A-Za-z][A-Za-z0-9]+-\d+)\b/g)) {
+      const key = m[1].toUpperCase();
+      if (!/^PLAN-/.test(key) && (pre.has(key.split('-')[0].toLowerCase()) || cited.has(key))) named.add(`ticket:${key}`);
+    }
+    for (const k of named) {
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+      if (!best || counts.get(k) >= counts.get(best)) best = k;
+    }
+  }
+  if (!best) return null;
+  const [kind, id] = best.split(':');
+  return kind === 'plan' ? { subject: `plan-${id}`, from: 'plan' } : { subject: id, from: 'ticket' };
+}
+
+/** The work unit of a digest: the plan or ticket its commits name, then ticket, PR, plan, branch, then an ad-hoc bucket
+ *  per repository and day. */
 export function subjectOf(d, { repo = 'repo', prefixes = [] } = {}) {
   const pre = new Set(prefixes.map((p) => String(p).toLowerCase()));
+  const committed = committedSubject(d, pre);
+  if (committed) return committed;
   const onBranch = (k) => { const re = new RegExp(`(?:^|[^A-Za-z0-9])${k.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}(?![0-9])`, 'i'); return (d.branches || []).some((b) => re.test(b)); };
   const keys = d.refs?.keys || [];
   // A registered prefix or the session's own branch makes a key strong; a key confirmed only by a command (a
