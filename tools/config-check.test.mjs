@@ -114,6 +114,9 @@ test('a configured MCP server in no context warns (the guard leaves it free ever
   const twice = { contexts: { ...MAP.contexts, globex: { ...MAP.contexts.globex, mcpServers: ['datadog-globex', 'atlassian-acme'] } } };
   assert.deepEqual(codes(run([acme()], { map: twice, servers: ['atlassian-acme'] })), ['fail:*:mcp-shared']);
   assert.deepEqual(run([acme()], { servers: ['atlassian-acme'], shared: ['playwright'] }), [], 'a server the map lists as shared is no finding');
+  // R-ACCT-01 (owner, 2026-11-15): a claude.ai connector acts as each context's own login, so two contexts may list it.
+  const connector = { contexts: { ...MAP.contexts, globex: { ...MAP.contexts.globex, mcpServers: ['datadog-globex', 'claude_ai_ClickUp'] } } };
+  assert.deepEqual(codes(run([acme()], { map: connector, servers: ['atlassian-acme'] })), []);
 });
 
 test('mcpServerNames reads the user and per-folder servers of a Claude config', T, () => {

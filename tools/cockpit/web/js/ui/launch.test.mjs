@@ -51,8 +51,8 @@ test('plan 038: Run here starts the session in the folder picked (the only one b
   assert.equal(launchText(), '');
   assert.match(launchState(ws).result, /Running here/);
   assert.equal(runFolder([{ id: 9, folders: ['C:\\only'] }]), 'C:\\only', 'one folder: it');
-  await launchRun({ start: async () => { throw new Error('R-ACCT-01: another login'); } });
-  assert.match(launchState(ws).result, /Not started: R-ACCT-01/);
+  await launchRun({ start: async () => { throw new Error('its folder is not on disk'); } });
+  assert.match(launchState(ws).result, /Not started: its folder is not on disk/);
 });
 
 test('plan 038: Work\'s Start runs the router playbook here, in the folder of the card\'s last session', T, async () => {

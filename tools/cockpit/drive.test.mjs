@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { accountProblem, createDrive } from './drive.mjs';
+import { createDrive } from './drive.mjs';
 
 const T = { timeout: 5000 };
 const ID = '409a0d95-6650-476b-8d16-0a54b1d9c749';
@@ -32,7 +32,7 @@ const result = (o = {}) => ({ type: 'result', subtype: 'success', is_error: fals
 function drive(o = {}) {
   const f = fakeSpawn();
   const killed = [];
-  const d = createDrive({ spawn: f.spawn, bin: 'C:/bin/claude.exe', exists: () => true, kill: (pid) => { killed.push(pid); return true; }, uuid: () => ID, account: () => null, env: { PATH: '', CLAUDECODE: '1' }, waitMs: 50, ...o });
+  const d = createDrive({ spawn: f.spawn, bin: 'C:/bin/claude.exe', exists: () => true, kill: (pid) => { killed.push(pid); return true; }, uuid: () => ID, env: { PATH: '', CLAUDECODE: '1' }, waitMs: 50, ...o });
   return { d, f, killed };
 }
 
@@ -53,12 +53,15 @@ test('start: a new session hidden in its folder, its own id, streaming input, th
   assert.equal(c.ended(), false, 'stdin stays open for the next message');
 });
 
-test('start: refuses an empty or long prompt, a missing folder, no claude, and a folder of another account', T, () => {
+test('start: refuses an empty or long prompt, a missing folder and no claude; any Claude login drives any folder', T, () => {
   assert.throws(() => drive().d.start({ cwd: CWD, prompt: '  ' }), /empty/);
   assert.throws(() => drive().d.start({ cwd: CWD, prompt: 'x'.repeat(4001) }), /longer than 4000/);
   assert.throws(() => drive({ exists: () => false }).d.start({ cwd: CWD, prompt: 'x' }), /not on disk/);
   assert.throws(() => drive({ bin: null }).d.start({ cwd: CWD, prompt: 'x' }), /claude was not found/);
-  assert.throws(() => drive({ account: () => 'R-ACCT-01: another login' }).d.start({ cwd: CWD, prompt: 'x' }), /R-ACCT-01/);
+  // Owner, 2026-11-15 (R-ACCT-01): the login is not judged; account-guard, a hook of the driven session too, judges its tools.
+  const { d, f } = drive({ account: () => 'R-ACCT-01: another login', env: { PATH: '', CLAUDE_CONFIG_DIR: 'C:/profiles/another-login' } });
+  assert.equal(d.start({ cwd: CWD, prompt: 'x' }).state, 'working', 'no login check is left to refuse it');
+  assert.equal(f.calls.length, 1);
 });
 
 test('events: text and tool calls become steps; a result makes it idle with the running cost', T, async () => {
@@ -217,11 +220,11 @@ test('hand back: a session the cockpit never drove can be taken in too, from its
 });
 
 // Plan 041 slice 5, review 1 #4: what a resume would refuse is asked before the cockpit closes a VS Code tab.
-test('check: the message, its folder, its account and claude, with nothing started', T, () => {
-  const { d, f } = drive({ account: (cwd) => (cwd === 'C:\\Projects\\other' ? 'this folder belongs to another Claude login' : null) });
+test('check: the message, its folder and claude, with nothing started', T, () => {
+  const { d, f } = drive({ exists: (p) => p !== 'C:\\Projects\\gone' });
   assert.doesNotThrow(() => d.check({ id: ID, cwd: CWD }, 'go'));
   assert.throws(() => d.check({ id: ID, cwd: CWD }, '  '), /empty/);
-  assert.throws(() => d.check({ id: ID, cwd: 'C:\\Projects\\other' }, 'go'), /another Claude login/);
+  assert.throws(() => d.check({ id: ID, cwd: 'C:\\Projects\\gone' }, 'go'), /not on disk/);
   assert.throws(() => d.check({ id: '../x', cwd: CWD }, 'go'), /no such session/);
   assert.equal(f.calls.length, 0, 'nothing ran');
 });
@@ -311,14 +314,3 @@ test('list and stopAll: every job, and every running process stopped when the se
   assert.ok(d.list().every((j) => j.state === 'stopped'));
 });
 
-test('accountProblem: only a folder whose context names another Claude login is refused', T, () => {
-  const map = { contexts: { client: { claudeAccount: 'work@x.example' }, personal: { claudeAccount: 'me@x.example' } } };
-  assert.equal(accountProblem('C:\\a', { map: null, account: 'me@x.example', context: () => 'client' }), null, 'no map: nothing to check');
-  assert.equal(accountProblem('C:\\a', { map, account: 'me@x.example', context: () => null }), null, 'no context');
-  assert.equal(accountProblem('C:\\a', { map, account: 'ME@x.example', context: () => 'personal' }), null, 'the same login');
-  const no = accountProblem('C:\\a', { map, account: 'me@x.example', context: () => 'client' });
-  assert.match(no, /R-ACCT-01/);
-  assert.match(no, /"client"/);
-  assert.doesNotMatch(no, /@/, 'no address in the reason');
-  assert.match(accountProblem('C:\\a', { map, account: null, context: () => 'client' }), /cannot tell/);
-});

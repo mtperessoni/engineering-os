@@ -87,11 +87,12 @@ export function checkConfig({ projects, map, envNames = new Set(), gitEmailOf = 
   if (!map) out.push(finding('warn', '*', 'no-map', 'no account map: nothing ties a project to its company accounts (docs/guides/configure-projects.md, step 2)'));
 
   // MCP servers (design review of plan 045): the guard blocks a mapped server outside its context and leaves an
-  // unmapped one free in every context, so each configured server belongs to one context or is listed as shared.
+  // unmapped one free in every context, so each configured server belongs to one context or is listed as shared. A
+  // claude.ai connector acts as each session's own Claude login (R-ACCT-01), so several contexts may list it.
   if (map) {
     const owners = new Map();
     for (const [name, c] of Object.entries(map.contexts ?? {})) for (const s of c.mcpServers ?? []) (owners.get(s) ?? owners.set(s, []).get(s)).push(name);
-    const twice = [...owners].filter(([, cs]) => cs.length > 1).map(([s, cs]) => `${s} (${cs.join(', ')})`);
+    const twice = [...owners].filter(([s, cs]) => cs.length > 1 && !s.startsWith('claude_ai_')).map(([s, cs]) => `${s} (${cs.join(', ')})`);
     const bad = Object.entries(map.contexts ?? {}).filter(([, c]) => (c.remotes ?? []).some((r) => BAD_PREFIX.test(r))).map(([name]) => name);
     if (bad.length) out.push(finding('fail', '*', 'map-remote', `context(s) ${bad.join(', ')} write a remote with a scheme, a user or a colon, which the guard never matches: write it as host/org/`));
     if (twice.length) out.push(finding('fail', '*', 'mcp-shared', `MCP server(s) in more than one context: ${twice.join('; ')}. A server is logged in with one account: keep it in its context only`));

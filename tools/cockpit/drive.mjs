@@ -6,9 +6,6 @@
 import { spawn as nodeSpawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { contextOf } from '../hooks/account-guard.mjs';
 import { childEnv, findClaude, killTree } from './control.mjs';
 import { REPLY, safeId } from './shared/reply.mjs';
 import { MODES } from './takeback.mjs';
@@ -24,31 +21,10 @@ const RUNNING = new Set(['working', 'idle', 'handing']);
 
 const cut = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
-/** R-ACCT-01: the reason a folder may not be driven from here, or null. Only a folder whose context names a Claude login
- *  other than the one the cockpit runs under is refused; the reason never carries an address. */
-export function accountProblem(cwd, { map = readMap(), account = claudeAccount(), context = (dir, m) => contextOf(dir, m) } = {}) {
-  if (!map) return null;
-  const name = context(cwd, map);
-  const want = name ? map.contexts?.[name]?.claudeAccount : null;
-  if (!want) return null;
-  if (!account) return `R-ACCT-01: this folder is in the "${name}" context and the cockpit cannot tell which Claude login it runs under`;
-  if (String(want).toLowerCase() === String(account).toLowerCase()) return null;
-  return `R-ACCT-01: this folder is in the "${name}" context, whose Claude login is not the one the cockpit runs under: open it in VS Code under its own profile`;
-}
-function readMap() {
-  const file = process.env.EOS_ACCOUNT_MAP || path.join(os.homedir(), '.claude', 'account-map.json');
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
-}
-function claudeAccount() {
-  const dir = process.env.CLAUDE_CONFIG_DIR;
-  const file = dir ? path.join(dir, '.claude.json') : path.join(os.homedir(), '.claude.json');
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')).oauthAccount?.emailAddress ?? null; } catch { return null; }
-}
-
 const userLine = (text) => `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } })}\n`;
 
 export function createDrive({ spawn = nodeSpawn, bin = undefined, exists = fs.existsSync, kill = killTree, env = process.env, now = () => Date.now(),
-  uuid = () => crypto.randomUUID(), account = (cwd) => accountProblem(cwd), waitMs = WAIT_MS } = {}) {
+  uuid = () => crypto.randomUUID(), waitMs = WAIT_MS } = {}) {
   const jobs = new Map(); // session id → its job
   const procs = new Map(); // session id → its process, while it runs
   let requests = 0;
@@ -63,9 +39,9 @@ export function createDrive({ spawn = nodeSpawn, bin = undefined, exists = fs.ex
     return t;
   }
   function claude(cwd) {
+    // R-ACCT-01 (owner, 2026-11-15): any Claude login drives any folder. account-guard, a user-level hook that the driven
+    // `claude -p` runs too, judges what its tools would expose.
     if (!cwd || !exists(cwd)) throw new Error('its folder is not on disk');
-    const no = account(cwd);
-    if (no) throw new Error(no);
     const exe = bin === undefined ? findClaude({ env, exists }) : bin;
     if (!exe) throw new Error('claude was not found (set CLAUDE_BIN)');
     return exe;
@@ -198,7 +174,7 @@ export function createDrive({ spawn = nodeSpawn, bin = undefined, exists = fs.ex
       run(job, exe, ['-r', s.id, '-p', ...STREAM, ...(MODES.has(mode) ? ['--permission-mode', mode] : [])], t);
       return view(job);
     },
-    /** What a hand back would refuse (the message, its folder, its account, claude), asked before the cockpit closes a
+    /** What a hand back would refuse (the message, its folder, claude), asked before the cockpit closes a
      *  VS Code tab to take the session (plan 041 slice 5, review 1 #4). Starts nothing. */
     check(s, text) {
       if (!s || !safeId(s.id)) throw new Error('no such session');

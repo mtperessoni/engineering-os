@@ -60,22 +60,21 @@ bindings:
 {
   "contexts": {
     "acme":   { "remotes": ["bitbucket.example/acme/"], "paths": ["<work>/acme/"],
-                "gitEmail": "you@acme.example", "claudeAccount": "you@acme.example",
+                "gitEmail": "you@acme.example", "claudeAccount": ["you@acme.example", "second@acme.example"],
                 "mcpServers": ["atlassian-acme", "claude_ai_ClickUp"] },
     "globex": { "remotes": ["github.example/globex/"], "paths": [],
                 "gitEmail": "you@users.noreply.github.example", "claudeAccount": "you@globex.example",
                 "mcpServers": ["datadog-globex"] }
   },
   "sharedMcpServers": ["playwright"],
-  "forbiddenEverywhere": [],
-  "claudeAccountMode": "warn"
+  "forbiddenEverywhere": []
 }
 ```
 
 - `remotes` are prefixes of the company's code-host organisation; `paths` cover folders that have no remote. A repository of the project must fall in its own context, by remote first, then by folder.
-- `mcpServers` lists every MCP server logged in with that company's account: local servers by the name `claude mcp list` shows, and claude.ai connectors as `claude_ai_<Name>` (they follow the Claude login). The guard blocks a listed server outside its context, and leaves an unlisted one free everywhere, so list each one. A server with no account, such as a local browser, goes in `sharedMcpServers`, which only the check of step 5 reads (the guard ignores it).
+- `mcpServers` lists every MCP server logged in with that company's account: local servers by the name `claude mcp list` shows, and claude.ai connectors as `claude_ai_<Name>`, so the check of step 5 finds the server behind each `mcp:` egress. The guard blocks a listed local server outside its context, and leaves an unlisted one free everywhere, so list each one. A claude.ai connector acts as the Claude login, so the guard judges it by the login, not by this list: it runs only in the context whose `claudeAccount` is the session's login, or in a folder outside every context. A server with no account, such as a local browser, goes in `sharedMcpServers`, which only the check of step 5 reads (the guard ignores it).
 - `forbiddenEverywhere` holds addresses that must appear in no commit, file or message of any context.
-- `claudeAccountMode`: `warn` or `deny` when the Claude login is not the context's.
+- `claudeAccount`: the Claude login, or a list of logins, that belongs to the context. Any login may run any context; this says whose claude.ai connectors a session carries, and which addresses count as the context's identities when a push is checked.
 
 Two settings outside the map keep the identities apart:
 
@@ -89,7 +88,7 @@ Two settings outside the map keep the identities apart:
 ```
 
   with `[user] email = you@acme.example` in `~/.gitconfig-acme`.
-- **Claude login per company.** One Claude profile per context (`CLAUDE_CONFIG_DIR`), opened for that company's folders. The cockpit refuses to start a session in a folder whose context has another login.
+- **Claude login: any.** Any of your Claude logins may run any context, the cockpit's driven sessions included. What a tool sees is the context's: the git identity, the MCP servers listed above and the tracker tokens. Only the claude.ai connectors carry the login, so use them in that login's context. The guard is a hook of the Claude profile: register it in the `settings.json` of every profile (`CLAUDE_CONFIG_DIR`) you run, the cockpit's included, since nothing else judges what a session's tools expose.
 
 ## 4. Give it its credentials
 
