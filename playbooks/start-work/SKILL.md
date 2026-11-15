@@ -67,4 +67,4 @@ A run still open for this subject is resumed by its own playbook.
 
 ## 5. Hand over
 
-Print one line: **`<playbook>`** for `<subject>`: `<why>`. A draft runs only from its command (ADR-0012 R2-D9): print `/<playbook> <the request>` ready to copy and stop; calling the skill fails (6 runs on 2026-11-10/11). Otherwise invoke the skill in the same turn, with the request. Its go-ahead sheet, gates and limits apply unchanged.
+Print one line: **`<playbook>`** for `<subject>`: `<why>`. A playbook installed with `disable-model-invocation: true` (all of them today, ADR-0012 R2-D9) runs only from its command: print `/<playbook> <the request>` ready to copy and stop, never the Skill tool. Else invoke it in the same turn. Its go-ahead sheet, gates and limits apply unchanged.
