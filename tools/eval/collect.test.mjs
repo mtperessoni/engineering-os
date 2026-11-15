@@ -487,6 +487,9 @@ test('collect: a session costed from its window is priced message by message, su
 test('plan 052: R-EVID-01 is unknown, not fail, when the ledger keeps no evidence line at all', T, () => {
   const v = contractVerdicts({ ...base, playbook: 'feature-development', entries: entries(), edits: [], finalMessage: 'Shipped the filter (confirmed, E-P9.9).\n' });
   assert.deepEqual(v['R-EVID-01'], { v: 'unknown', why: "no evidence lines kept; judge the final message's labels" });
+  // A fact with no label at all is a breach whatever the ledger kept (plan 052 review).
+  const bare = contractVerdicts({ ...base, playbook: 'feature-development', entries: entries(), edits: [], finalMessage: 'Shipped the filter; all tests pass.\n' });
+  assert.equal(bare['R-EVID-01'].v, 'fail');
 });
 
 test('plan 052: two runs whose windows over one session overlap split its cost there, so the pair is counted once', T, () => {

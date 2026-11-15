@@ -967,7 +967,7 @@ test('append --check on a clean file appends, and a label may cite a line of the
 
 // Run lock as a warning (plan 052 slice 3, D3 relaxed): two sessions driving one run collide (8 runs in the 2026-11 audit).
 // The lines are always written and the exit code is unchanged; append only says so, once, on stdout.
-const WARN = /^warning: another session \(([^)]*)\) wrote to this run (\d+) min ago; two sessions driving one run collide \(plan 052\)\. Continue only if that session stopped\.$/m;
+const WARN = /^warning: another session \(([^)]*)\) wrote to this run (\d+) min ago; two sessions driving one run collide \(plan 052\)\. Continue only if that session stopped, and add takeover: true to your next line\.$/m;
 const seed = (run, minutesAgo, session) => fs.writeFileSync(path.join(run, 'ledger.jsonl'),
   `${JSON.stringify({ ts: new Date(Date.now() - minutesAgo * 60000).toISOString(), kind: 'step', step: 'S1', result: 'done', session })}\n`);
 const envCli = (session, args, input) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', windowsHide: true, input, env: { ...process.env, CLAUDE_CODE_SESSION_ID: session } });

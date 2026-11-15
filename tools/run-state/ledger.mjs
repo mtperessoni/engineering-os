@@ -403,7 +403,7 @@ export function collisionWarning(entries, lines, now = new Date()) {
     if (!newest || t > newest.t) newest = { t, ago, session: String(e.session) };
   }
   if (!newest) return null;
-  return `warning: another session (${newest.session.slice(0, 8)}) wrote to this run ${Math.floor(newest.ago)} min ago; two sessions driving one run collide (plan 052). Continue only if that session stopped.`;
+  return `warning: another session (${newest.session.slice(0, 8)}) wrote to this run ${Math.floor(newest.ago)} min ago; two sessions driving one run collide (plan 052). Continue only if that session stopped, and add takeover: true to your next line.`;
 }
 
 /** Validate every entry, then write them all in one append (plan 020): a milestone costs one call, and a refused entry
