@@ -1,7 +1,7 @@
 // Tests for tools/cockpit/shared/stages.mjs (plan 015 slice 2). Pure: outcome, milestones, lights and PR facts in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SECTION_OF, STAGES, WORK_STATES, currentPr, taskStage, workState } from './stages.mjs';
+import { SECTION_OF, STAGES, WORK_STATES, currentPr, taskStage, workAtOf, workState } from './stages.mjs';
 import { STAGE_WORDS, HOLDER_WORDS, NEXT_WORDS, BACKFLOW_WORDS, PR_WORDS, WORK_STATE_WORDS } from './vocab.mjs';
 
 const T = { timeout: 5000 };
@@ -206,4 +206,24 @@ test('plan 017 review: a task waiting for the owner\'s answer is held by the own
   const waiting = { value: 'waiting', confidence: 'confirmed', closed: false, since: '2026-11-07T10:00:00Z', previous: { value: 'done' } };
   const s = taskStage({ outcome: waiting, milestones: [started], prs: [], lights: ['dormant'] });
   assert.deepEqual([s.stage, s.holder, s.next], ['doing', 'you', 'answer']);
+});
+
+// Plan 053: when real work last happened, never a session that only opened or read the task.
+test('plan 053: real work is a commit, a pipeline stage passed, a milestone, a run, a note or a PR event; reading in a session is not', T, () => {
+  const ts = (h) => new Date(Date.parse('2026-11-16T12:00:00Z') - h * 3600000).toISOString();
+  const none = { sessions: [{ commits: [] }], runs: [], notes: [], milestones: { events: [{ key: 'started', ts: ts(1) }] }, delivery: { stations: [{ key: 'understand', signal: 'Started', passedAt: ts(1) }] }, stage: { stage: 'doing', since: ts(1) }, prs: [] };
+  assert.equal(workAtOf(none), null, 'a session that was opened and read: no work');
+  assert.equal(workAtOf({}), null, 'nothing at all');
+  assert.equal(workAtOf({ ...none, sessions: [{ commits: [{ ts: ts(30) }, { ts: ts(5) }] }] }), ts(5), 'the newest commit');
+  assert.equal(workAtOf({ ...none, sessions: [{ relation: 'mentioned', commits: [{ ts: ts(2) }] }] }), null, 'a session that only mentioned the task did not work on it');
+  assert.equal(workAtOf({ ...none, milestones: { events: [{ key: 'started', ts: ts(1) }, { key: 'reproduced', ts: ts(9) }] } }), ts(9), 'a milestone other than started');
+  assert.equal(workAtOf({ ...none, milestones: { events: [{ key: 'closed', ts: ts(2), source: 'inferred' }] } }), null, 'a close the sessions only suggest is stamped at their last end, a reader\'s too: no work');
+  assert.equal(workAtOf({ ...none, milestones: { events: [{ key: 'closed', ts: ts(2), source: 'recorded' }] } }), ts(2), 'a close a run or a note recorded is');
+  assert.equal(workAtOf({ ...none, delivery: { stations: [{ key: 'understand', signal: 'Started', passedAt: ts(1) }, { key: 'plan', signal: 'Approved', passedAt: ts(20) }] } }), ts(20), 'a station passed, but not "Started"');
+  assert.equal(workAtOf({ ...none, delivery: { stations: [{ key: 'understand', signal: 'Reproduced · cause found', passedAt: ts(3) }] } }), ts(3), 'a real understanding counts');
+  assert.equal(workAtOf({ ...none, runs: [{ updated: ts(7), started: ts(80) }] }), ts(7), 'a run that advanced');
+  assert.equal(workAtOf({ ...none, notes: [{ ts: ts(11) }, null] }), ts(11), 'a run note, a null line ignored');
+  assert.equal(workAtOf({ ...none, prs: [{ created: ts(60), updated: ts(4), merged: null, closed: null }] }), ts(4), 'a PR event');
+  assert.equal(workAtOf({ ...none, stage: { stage: 'merged', since: ts(6) } }), ts(6), 'a stage after doing began with a PR event');
+  assert.equal(workAtOf({ ...none, stage: { stage: 'doing', since: ts(0.5) } }), null, 'the doing stage began with the session');
 });

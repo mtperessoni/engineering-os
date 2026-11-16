@@ -6,6 +6,8 @@ export const tok = (n) => { if (n == null) return '—'; n = Number(n) || 0; ret
 export const sentence = (t) => { const s = String(t ?? '').trim(); return s.split(/\s+/).length >= 3 ? s : ''; };
 /** Minutes: "under a minute", "25 min", "13 h 05", "3 days"; "—" for none. */
 export const dur = (m) => (m == null || !Number.isFinite(m) ? '—' : m < 1 ? 'under a minute' : m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${Math.floor(m / 1440)} days`);
+/** How long something has been quiet, in hours: "30 h" under two days, then whole days, "4d" (plan 053). */
+export const quietFor = (h) => (h == null || !Number.isFinite(h) ? '—' : h < 48 ? `${Math.max(0, Math.floor(h))} h` : `${Math.floor(h / 24)}d`);
 /** Whole percent of a in b; 0 when b is 0. */
 export const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 /** Dollars at a glance: "US$ 1.23", "US$ 2,145"; a dash when nothing is known. */

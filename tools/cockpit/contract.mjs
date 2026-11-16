@@ -11,7 +11,7 @@
 /**
  * @typedef {object} Snapshot
  * @property {string} generated
- * @property {typeof import('./model.mjs').LIMITS & {horizonDays: number, doneDays: number}} limits thresholds of the alerts and states; horizonDays and doneDays from shared/settle.mjs BOARD
+ * @property {typeof import('./model.mjs').LIMITS & {horizonDays: number, doneDays: number, idleHours: number}} limits thresholds of the alerts and states; horizonDays, doneDays and idleHours from shared/settle.mjs BOARD
  * @property {Project[]} projects
  * @property {TaskSource[]} sources each registered project's source of truth for its tasks (plan 032)
  * @property {{project: string, synced: string|null, prs: (PullRequest & {subject: string, ticket: string|null})[]}[]} reviews per project whose list tools/pr-sync read (`_reviews.yaml`): others' open PRs that wait for the owner's review, each with the pr-<repo>-<n> subject a review is filed under and the ticket its branch, else title, names (plan 048 D8); no entry means not read
@@ -117,6 +117,7 @@
  * @property {{id: string, severity: string, text: string, since: string|null, blocking: boolean}[]} problems what is wrong with it, in words (shared/stages.mjs taskProblems, plan 029); a blocking one is its state
  * @property {string[]} linked_sessions sessions a run of this task names and filed under another subject (plan 028): they show on the task, and count toward no total
  * @property {string[]} linked_live those named by a run still in use (progress.mjs runInUse): they also say what happens now
+ * @property {string|null} work_at when real work last happened on it (plan 053, shared/stages.mjs workAtOf): a commit, a stage passed, a run, a note, a PR event; a session that only read it is not work (state.moved counts it)
  * @property {{activity: {value: 'running'|'waiting'|'idle'|'quiet', session?: string, run?: string, since?: string|null}, column: 'running'|'waiting'|'stalled'|'finished'|'history', last: string|null, moved: string|null}} state now, and the board column; last is now while a session is awake, moved when something really happened (plan 028)
  * @property {Outcome} outcome how the task ended, and how sure that is
  * @property {boolean} bug a bug-resolution run or a tracker type Bug: a red check before the first commit is a reproduction

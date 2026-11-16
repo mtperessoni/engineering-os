@@ -1,7 +1,7 @@
 // @ts-check
 // When a task leaves the board for History (owner, 2026-11-11): the board keeps live work and what finished lately, and
 // History (the page's chip) keeps the rest. Nothing is deleted. Pure and isomorphic: the model and the page read it.
-//   BOARD    the two cutoffs, the single place they live (progress.mjs's horizonDays reads it)
+//   BOARD    the cutoffs (History's two, and idleHours of plan 053), the single place they live (progress.mjs's horizonDays reads it)
 //   settled  whether one task has left the board
 
 const DAY = 86400000;
@@ -9,6 +9,7 @@ const DAY = 86400000;
 export const BOARD = {
   horizonDays: 4, // a task with no activity for this long is history, whatever it waits on
   doneDays: 2, // a done task with no activity for this long is history
+  idleHours: 48, // plan 053: a task with no real work for this long is paused (Tickets view), a quiet tracker "doing" says so
 };
 
 const time = (t) => (typeof t === 'number' ? t : Date.parse(t ?? ''));

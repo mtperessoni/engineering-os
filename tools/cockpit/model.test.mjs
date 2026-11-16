@@ -1210,3 +1210,35 @@ test('plan 048 review: work on a subtask filed in another project joins the stor
   const story = tasksOf(s).find((p) => p.project === 'a').tasks.find((t) => t.id === 'ABC-10');
   assert.ok(story.rows.some((r) => r.project === 'b'), 'the story card holds the work done from the other project');
 });
+
+test('plan 053: a ticket row carries work_at, the last real work: a commit, a note or a PR event; a session that only read it has none', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'projects/a/tickets/ABC-61/logs/2026-11-07-61000001.yaml': digest({ session: '61000001-0000-4000-8000-000000000000', subject: 'ABC-61', started: iso(300), ended: iso(280), commits: [] }),
+    'projects/a/tickets/ABC-62/logs/2026-11-07-62000001.yaml': digest({ session: '62000001-0000-4000-8000-000000000000', subject: 'ABC-62', started: iso(300), ended: iso(80), commits: [{ sha: 'abc1234', branch: 'fix/x', ts: iso(200) }] }),
+    'projects/a/tickets/ABC-63/logs/notes.yaml': `- {ts: "${iso(150)}", result: partial, title: "Slice", left: "more"}
+`,
+    'projects/a/tickets/ABC-64/logs/notes.yaml': `- {ts: "${iso(600)}", result: ok, title: "early"}
+`,
+    'projects/a/tickets/ABC-64/remote.yaml': toYaml({ synced: iso(5), source: 'github', prs: [{ repo: 'acme/fe', number: 64, title: 'x', url: '', state: 'open', ci: 'green', review: 'none', branch: 'x', created: iso(900), updated: iso(40), merged: null, closed: null }] }),
+  });
+  const s = buildSnapshot(opts);
+  const of = (sub) => s.subjects.find((x) => x.subject === sub);
+  assert.equal(of('ABC-61').work_at, null, 'opened and read: moved says so, work_at does not');
+  assert.ok(Date.parse(of('ABC-61').state.moved) > 0);
+  assert.equal(of('ABC-62').work_at, iso(95), 'its green check after its commit; the close its sessions only suggest, stamped at their end, is not work');
+  assert.equal(of('ABC-63').work_at, iso(150), 'its note');
+  assert.equal(of('ABC-64').work_at, iso(40), 'its PR update');
+  assert.equal(s.limits.idleHours, 48, 'the idle line of the board reaches the page');
+});
+
+test('plan 053 review: a session that only read a task after one that committed adds no work: the delivery its sessions suggest is stamped at the reader\'s end', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, {
+    'projects/a/tickets/ABC-65/logs/2026-11-07-65000001.yaml': digest({ session: '65000001-0000-4000-8000-000000000000', subject: 'ABC-65', started: iso(130), ended: iso(93), commits: [{ sha: 'abc6500', branch: 'fix/x', ts: iso(94) }] }),
+    'projects/a/tickets/ABC-65/logs/2026-11-07-65000002.yaml': digest({ session: '65000002-0000-4000-8000-000000000000', subject: 'ABC-65', started: iso(60), ended: iso(10), commits: [] }),
+  });
+  const row = buildSnapshot(opts).subjects.find((x) => x.subject === 'ABC-65');
+  assert.equal(row.outcome.value, 'delivered', 'its sessions suggest it was delivered, as of the reader\'s end');
+  assert.equal(row.work_at, iso(94), 'the commit, not the end of the session that only read');
+});

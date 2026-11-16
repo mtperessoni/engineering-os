@@ -4,7 +4,8 @@
 // card is still plan 028's.
 import { plural } from '../../../shared/format.mjs';
 import { SECTION_OF, flowColumn } from '../../../shared/stages.mjs';
-import { TASK_KEY, flowItems, mismatchOf, statusWord, tasksOf } from '../../../shared/tasks.mjs';
+import { BOARD } from '../../../shared/settle.mjs';
+import { TASK_KEY, badgesOf, flowItems, laneOf, lastActivityOf, mismatchOf, statusWord, tasksOf } from '../../../shared/tasks.mjs';
 import { ms } from '../../../shared/time.mjs';
 import { LANE_WORDS, SOURCE_WORDS } from '../../../shared/vocab.mjs';
 import { trackerState } from '../api.js';
@@ -23,6 +24,10 @@ import { filterPanel, rowResolved, wantedRows } from './tasklist.js';
 const NEEDS_YOU = new Set(['problem', 'asks', 'pr_feedback', 'review']);
 const NO_SOURCE = 'No source of truth bound: this board shows only what sessions worked on.';
 const READING_MS = 8000;
+const HOUR = 3600000;
+/** The idle line of plan 053 (shared/settle.mjs BOARD, through snap.limits) and the clock the lanes read. */
+const idleHours = () => S.snap.limits?.idleHours ?? BOARD.idleHours;
+const laneOpts = () => ({ now: Date.now(), idleHours: idleHours() });
 
 /** Where a project's tasks come from, how fresh, or what is missing. */
 function sourceText(p) {
@@ -74,7 +79,7 @@ function pendingCard(i, { withProject }) {
 function itemCard(i, opts) {
   if (!i.row || (i.column === 'pending' && i.task)) return pendingCard(i, opts); // its source's facts: no work to tell
   return taskCard(i.row, { withProject: opts.withProject, flow: {
-    status: statusWord(i.source, i.task?.status ?? i.row.tracker_status), statusFull: i.task?.status ?? i.row.tracker_status, source: i.source, mismatch: mismatchOf(i), outside: i.outside, repos: rowRepos(i.row), probable: i.probable, title: i.task?.title, owner: i.owner,
+    status: statusWord(i.source, i.task?.status ?? i.row.tracker_status), statusFull: i.task?.status ?? i.row.tracker_status, source: i.source, mismatch: mismatchOf(i), badges: badgesOf(i, laneOpts()), outside: i.outside, repos: rowRepos(i.row), probable: i.probable, title: i.task?.title, owner: i.owner,
     subtasks: i.task?.subtasks, others: i.task?.others,
   } });
 }
@@ -99,12 +104,13 @@ function unread(joined, { project, withProject }) {
 }
 
 /** A column of the Tickets view (plan 047 D2), by the source's own category. To do takes a pending card's drag into In
- *  progress: main.js opens the start dialog for it. */
+ *  progress: main.js opens the start dialog for it. opts.paused (plan 053): how many cards wait in the column's Paused fold,
+ *  counted apart from the active ones in the head. */
 function column(key, n, items, body = '', after = '', opts = {}) {
   const [title, sub] = LANE_WORDS[key];
   const p = pageOf(`lane-${key}`, items, 8);
   const card = opts.card ?? itemCard;
-  return html`<div class="fcol"${key === 'doing' ? html` data-drop="doing"` : ''}><div class="fcol-head"><span class="fcol-n ${key}" aria-hidden="true">${n}</span><div><div class="fcol-t">${title} <span class="count">${items.length}</span></div><div class="fcol-s">${sub}</div></div></div>${
+  return html`<div class="fcol"${key === 'doing' ? html` data-drop="doing"` : ''}><div class="fcol-head"><span class="fcol-n ${key}" aria-hidden="true">${n}</span><div><div class="fcol-t">${title} <span class="count">${items.length}</span>${opts.paused ? html` <span class="fcol-paused" title="Real work, then quiet: folded at the foot of this column">${opts.paused} paused</span>` : ''}</div><div class="fcol-s">${sub}</div></div></div>${
     body}${p.items.map((i) => card(i, opts))}${p.pager}${after}</div>`;
 }
 
@@ -133,24 +139,6 @@ function reviewCard({ project, pr }, { withProject }) {
 }
 
 const LANES = ['todo', 'doing', 'review', 'waiting', 'done'];
-const CATEGORIES = new Set(['todo', 'doing', 'done']);
-const tracked = (source) => Boolean(source) && source !== 'plans';
-const FROM_FLOW = { pending: 'todo', doing: 'doing', review: 'review', done: 'done' };
-/** A tracker status that says the ticket waits for its code review ("Waiting PR Review", "Code Review", "Em revisão"). */
-const REVIEW_STATUS = /(?<![\p{L}])(review|revis[aã]o)(?![\p{L}])/iu;
-/** A status that says the review is over ("Review done", "Revisão concluída"). */
-const REVIEW_OVER = /\b(done|finished|complete[d]?|conclu[ií]d[ao]|feit[ao]|aprovad[ao]|approved)\b/iu;
-/** The column of a card in the Tickets view (D2): a tracker's own category (its list's, else the newest read of the
- *  ticket); a plan's status line is not kept current, so a plan, and a tracker's ticket with no category, sit where its
- *  work stands. Plan 048 D7: short of done, an open PR of the work or a status that names a review is Code review. */
-export function laneOf(i) {
-  const category = tracked(i.source) ? i.task?.category ?? i.row?.tracker_category ?? null : null;
-  const status = tracked(i.source) ? i.task?.status ?? i.row?.tracker_status ?? '' : '';
-  const waitsReview = REVIEW_STATUS.test(String(status)) && !REVIEW_OVER.test(String(status));
-  if (category !== 'done' && (i.column === 'review' || waitsReview)) return 'review';
-  return CATEGORIES.has(category) ? category : FROM_FLOW[i.column] ?? 'todo';
-}
-
 /** Whether a card belongs to the Tickets view (D3): a task its source lists, a ticket (a plan) of a source that was
  *  read, or any work of a project whose source was not read, so nothing goes missing for want of a list. */
 function inTickets(i, joined) {
@@ -197,30 +185,39 @@ function outsideLine(outside, joined, { withProject }) {
   return html`<div class="foutside">${parts}<button class="chip" data-view="sessions" title="The sessions' own board, every topic by its state">Show in Sessions</button></div>`;
 }
 
-/** How many cards the board shows in progress (plan 044): the Tickets view's In progress column, or the active topics of
- *  Sessions; Work's heading states this number, so it never disagrees with the column under it. */
+/** How many cards the board shows in progress (plan 044): the Tickets view's In progress column (its Paused fold is
+ *  counted apart, plan 053), or the active topics of Sessions, where a session that waits for you and has been quiet for
+ *  idleHours no longer counts (its card stays). Work's heading states this number, so it never disagrees with the column. */
 export function inProgressCount(rows, opts = {}) {
-  if (S.view !== 'sessions') return flowItemsOf(rows, opts).kept.filter((i) => laneOf(i) === 'doing').length;
+  const lane = laneOpts();
+  if (S.view !== 'sessions') return flowItemsOf(rows, opts).kept.filter((i) => laneOf(i, lane) === 'doing').length;
   const joined = tasksOf(S.snap).filter((p) => !opts.project || p.project === opts.project);
   const kept = rows.filter((r) => passRow(r, joined) && ownerKeeps(ownerOfRow(S.snap, r)));
-  return wantedRows(kept).filter((r) => SECTION_OF[r.work_state] === 'active' && !rowResolved(r)).length;
+  const quiet = (r) => { const t = lastActivityOf([r]); return t != null && lane.now - t >= lane.idleHours * HOUR; };
+  return wantedRows(kept).filter((r) => SECTION_OF[r.work_state] === 'active' && !rowResolved(r) && !(r.work_state === 'asks' && quiet(r))).length;
 }
 
 /** Tickets (plan 047 D1 to D3): each project's tasks as its source lists them, with what the sessions say of each. */
 export function ticketsBoard(rows, { withProject = false, project = null } = {}) {
   const { scope, joined, wanted, listed, kept, outside } = flowItemsOf(rows, { project });
   const opts = { withProject, project };
-  const of = (key) => kept.filter((i) => laneOf(i) === key);
+  const lane = laneOpts();
+  const lanes = new Map(kept.map((i) => [i, laneOf(i, lane)]));
+  const of = (key) => kept.filter((i) => lanes.get(i) === key);
   const silent = (i) => i.source === 'plans' && i.task && !i.task.status && !i.row;
   const nostatus = of('todo').filter(silent);
   const fold = nostatus.length ? html`<div class="ffold">${reveal('flow-nostatus', `${plural(nostatus.length, 'plan')} with no status line`)}${shown('flow-nostatus') ? nostatus.map((i) => pendingCard(i, opts)) : ''}</div>` : '';
   const older = rows.filter((r) => !wanted.includes(r) && flowColumn({ stage: r.stage, outcome: r.outcome }).column === 'done').length;
+  // Plan 053: real work, then quiet for idleHours: folded at the foot of In progress, counted apart, never dropped.
+  const paused = of('paused');
+  const pausedPage = pageOf('lane-paused', paused, 8);
+  const pausedFold = paused.length ? html`<div class="ffold paused">${reveal('flow-paused', `${paused.length} paused (quiet ${lane.idleHours} h or more)`)}${shown('flow-paused') ? html`${pausedPage.items.map((i) => itemCard(i, opts))}${pausedPage.pager}` : ''}</div>` : '';
   const reviews = reviewItems(opts);
   const notRead = html`<div class="fghost">Not read yet: the PR sync lists the pull requests that ask for your review.</div>`;
   const cols = LANES.map((key, n) => (key === 'todo'
     ? column(key, n + 1, of(key).filter((i) => !silent(i)), unread(joined, opts), fold, opts)
     : key === 'waiting' ? column(key, n + 1, reviews.items, reviews.read ? '' : notRead, '', { ...opts, card: reviewCard })
-      : column(key, n + 1, of(key), '', key === 'done' && older ? html`<div class="fcol-more">${older} older under History</div>` : '', opts)));
+      : column(key, n + 1, of(key), '', key === 'done' && older ? html`<div class="fcol-more">${older} older under History</div>` : key === 'doing' ? pausedFold : '', { ...opts, paused: key === 'doing' ? paused.length : 0 })));
   const resolved = wanted.filter((r) => scope.has(r) && rowResolved(r));
   // The Responsible counts are those of the cards this view can show (D3).
   return html`${filterPanel(joined, listed.filter((i) => inTickets(i, joined)).map((i) => i.owner), opts)}${sourceLine(joined, opts)}${outsideLine(outside, joined, opts)}<div class="fboard tickets">${cols}</div>${resolvedFold(resolved, { withProject })}`;

@@ -87,10 +87,17 @@ export const FLOW_WORDS = table({
 /** Work's Tickets view (plan 047 D2): its columns are the source's own categories, [title, what it holds]. */
 export const LANE_WORDS = table({
   todo: ['To do', 'Waiting to start, as its source says'],
-  doing: ['In progress', 'Under way, as its source says'],
+  doing: ['In progress', 'Under way: its tracker says so, or work happened lately'],
   review: ['Code review', 'Your PR is open, or its source says it waits for a review'],
   waiting: ['Waiting review', 'Others\' pull requests that ask for your review'],
   done: ['Done', 'Finished, as its source says, or merged'],
+});
+/** What a card says that its lane does not (plan 053, shared/tasks.mjs badgesOf): what we know, never a move. */
+export const BADGE_WORDS = table({
+  merged: (b, source) => `PR #${b.pr} merged, move it in ${source}`,
+  idle: (b, source, quiet) => `no activity for ${quiet}`,
+  paused: (b, source, quiet) => `quiet ${quiet}`,
+  agent: () => 'agent working now',
 });
 // --- the delivery pipeline (plan 037, shared/delivery.mjs) -------------------------------------------------------------
 /** Its stations: [name, what lights it]. */

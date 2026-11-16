@@ -25,6 +25,13 @@
 .wrepo.probable { border-style: dashed; }
 .wcard-says { margin: 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-xs); background: var(--wait-wash); font-size: var(--fs-sm); color: var(--ink); }
 .wcard.fprob { border-style: dashed; }
+/* Plan 053: what we know of a card that its lane does not show; the Paused fold at the foot of In progress. */
+.fbadges { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.fbadge { padding: 0 6px; border-radius: var(--r-xs); background: var(--surface-3); color: var(--ink-2); font-size: var(--fs-xs); }
+.fbadge.idle, .fbadge.paused { background: var(--wait-wash); color: var(--ink); }
+.fbadge.agent { background: var(--accent); color: #fff; }
+.fcol-paused { margin-left: var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--muted); }
+.ffold.paused .wcard { opacity: 0.85; }
 .wcard-outside { color: var(--muted); font-size: var(--fs-xs); }
 /* Plan 048 D5: a story's subtasks on its card, each edged by its category. */
 .wcard-subs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--ink-2); }
