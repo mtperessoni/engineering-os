@@ -1,6 +1,8 @@
 // The join (plan 032): each project's source of truth says what its tasks are, and the work the cockpit knows says what
 // happened on them. Pure, for the board and the tests. A task with no work is on the list with no row.
-import { flowColumn, SECTION_OF } from './stages.mjs';
+import { NOT_STARTED, SECTION_OF, flowColumn, movedOf } from './stages.mjs';
+import { BOARD } from './settle.mjs';
+import { ms } from './time.mjs';
 
 /** A task's key in a tracker: ABC-12, or a ClickUp id with no custom id (CU-86c1abcde). Words (cockpit-redesign) and
  *  a PR's subject (pr-fe-93) are not one (plan 047). */
@@ -103,14 +105,13 @@ export function flowItems(joined, wanted, { inScope = () => true, keepTask = () 
 /** The status as a tag: a plan's status line is a sentence, so its first word; a tracker's status is already a word. */
 export const statusWord = (source, status) => (source === 'plans' && status ? /^[\p{L}-]+/u.exec(status)?.[0] ?? status : status ?? null);
 
-/** A tracker's status against the card's column, or null: to do while a PR is open or merged, done while a PR is open.
- *  It is a sentence on the card and never moves it. A doing status after a merge is the normal way (Testing), and a
- *  plan's status line is not judged: nobody keeps it current. */
+/** A tracker's status against the card's column, or null: to do while a PR is open, done while a PR is open. It is a
+ *  sentence on the card and never moves it. A plan's status line is not judged: nobody keeps it current. A merged PR
+ *  the tracker does not know yet is badgesOf's sentence (plan 053). */
 export function mismatchOf({ source, task, row, column }) {
   if (!task?.status || source === 'plans') return null;
   const pr = row?.stage?.pr;
   if (column === 'review' && pr && task.category !== 'doing') return { status: task.status, source, why: 'pr_open', pr: pr.number };
-  if (column === 'done' && pr?.state === 'merged' && task.category === 'todo') return { status: task.status, source, why: 'merged', pr: pr.number };
   return null;
 }
 
@@ -128,4 +129,82 @@ export function repositoriesOf({ repos = [], id = '', runs = [], prs = [], sessi
   for (const s of sessions) if (named(s)) add(s.repo, 'confirmed');
   for (const s of sessions) add(s.repo, 'probable');
   return [...out].map(([name, how]) => ({ name, how }));
+}
+
+// --- the lane of a card in the Tickets view (plan 053; moved from web/js/ui/flowboard.js) ----------------------------------
+const HOUR = 3600000;
+const CATEGORIES = new Set(['todo', 'doing', 'done']);
+const tracked = (source) => Boolean(source) && source !== 'plans';
+/** A tracker status that says the ticket waits for its code review ("Waiting PR Review", "Code Review", "Em revisão"). */
+const REVIEW_STATUS = /(?<![\p{L}])(review|revis[aã]o)(?![\p{L}])/iu;
+/** A status that says the review is over ("Review done", "Revisão concluída"). */
+const REVIEW_OVER = /\b(done|finished|complete[d]?|conclu[ií]d[ao]|feit[ao]|aprovad[ao]|approved)\b/iu;
+
+/** The rows that speak for a card: its task's, else its own. */
+const rowsOf = (i) => i.task?.rows ?? (i.row ? [i.row] : []);
+const trackerOf = (i) => {
+  if (!tracked(i.source)) return { category: null, status: '' };
+  const category = i.task?.category ?? i.row?.tracker_category ?? null;
+  return { category: CATEGORIES.has(category) ? category : null, status: String(i.task?.status ?? i.row?.tracker_status ?? '') };
+};
+const atWork = (r) => r.stage?.holder === 'agent' || r.work_state === 'working';
+
+/** When something happened on a task, over all its rows: the newest of each row's `moved` (movedOf: sessions, runs, notes,
+ *  PR updates; a session that only read counts, as it does for Recent only) and when its stage began. Epoch ms, or null. */
+export function lastActivityOf(rows) {
+  const times = rows.flatMap((r) => [ms(movedOf(r)), ms(r.stage?.since)]).filter(Number.isFinite);
+  return times.length ? Math.max(...times) : null;
+}
+
+/** When real work last happened on a task: the newest `work_at` of its rows (model.mjs: a commit, a pipeline stage passed,
+ *  a PR event, a run or a note; never a session that only opened or read it). Epoch ms, or null. */
+function lastWorkOf(rows) {
+  const times = rows.map((r) => ms(r.work_at)).filter(Number.isFinite);
+  return times.length ? Math.max(...times) : null;
+}
+
+/**
+ * The lane of a card in the Tickets view (owner, 2026-11-16): to do, doing, paused, review or done. Pure.
+ *   Rule 1, a task of a tracker (Jira, ClickUp) that has a category: the lane is the tracker's, and sessions, PR state and
+ *   idle time never move it. To do, doing, done as it says; a status that says nobody started (NOT_STARTED, "Triage") is
+ *   To do whatever its category; Code review when the status names a review or a PR is open or draft, unless the tracker
+ *   says done. A merged PR does not make it Done: the card says "move it in <tracker>" (badgesOf).
+ *   Rule 2, anything else (a plan, a ticket of no tracker, a tracker task not read): done by a status line or a merge
+ *   with no live PR or a clean close; Code review by a live PR; doing while an agent is at work or real work is newer than
+ *   idleHours; paused when real work is older; else to do. Only `work_at` is work: opening or reading in a session is not.
+ * `paused` is not a column: the board folds it at the foot of In progress.
+ */
+export function laneOf(i, { now = Date.now(), idleHours = BOARD.idleHours } = {}) {
+  const { category, status } = trackerOf(i);
+  if (category) {
+    if (category === 'done') return 'done';
+    if (i.column === 'review' || (REVIEW_STATUS.test(status) && !REVIEW_OVER.test(status))) return 'review';
+    return NOT_STARTED.test(status) ? 'todo' : category;
+  }
+  if (i.column === 'review') return 'review';
+  if (i.column === 'done') return 'done';
+  const rows = rowsOf(i);
+  if (rows.some(atWork)) return 'doing';
+  const work = lastWorkOf(rows);
+  if (work == null) return 'todo';
+  return now - work < idleHours * HOUR ? 'doing' : 'paused';
+}
+
+/**
+ * What we know of a card that its lane does not show, as badges (never a move): the tracker still lists the task after
+ * its PR merged ("move it in <tracker>"), the tracker says doing but our last activity is idleHours old (`idle`), an agent
+ * is at work now, and a plan that lies in the paused fold (`paused`). `hours` is how long it has been quiet.
+ */
+export function badgesOf(i, { now = Date.now(), idleHours = BOARD.idleHours } = {}) {
+  const { category, status } = trackerOf(i);
+  const rows = rowsOf(i);
+  const out = [];
+  const pr = i.row?.stage?.pr;
+  if (category && category !== 'done' && pr?.state === 'merged' && i.column !== 'review') out.push({ kind: 'merged', pr: pr.number, status, source: i.source });
+  if (rows.some(atWork)) { out.push({ kind: 'agent' }); return out; }
+  const last = lastActivityOf(rows);
+  const hours = last == null ? null : Math.floor((now - last) / HOUR);
+  if (category === 'doing' && hours != null && hours >= idleHours) out.push({ kind: 'idle', hours });
+  if (!category && laneOf(i, { now, idleHours }) === 'paused') out.push({ kind: 'paused', hours: Math.floor((now - lastWorkOf(rows)) / HOUR) });
+  return out;
 }

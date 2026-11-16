@@ -119,6 +119,25 @@ export const WORK_STATES = ['problem', 'asks', 'pr_feedback', 'review', 'process
 /** When something really happened on a task (progress.mjs taskState): an open tab is not a move. The boards' and Now's
  *  "Recent only" read it (ui/tasklist.js, shared/inbox.mjs; plan 044). */
 export const movedOf = (row) => row.state?.moved ?? row.last;
+/**
+ * When real work last happened on a task (plan 053), over what the model holds of it: a commit of a session that worked on
+ * it, a milestone other than `started`, a pipeline station passed (but "Started", which only says a session opened it),
+ * a run's update, a run note, a PR event, and the start of a stage after `doing` (a PR, a merge, a close). A session that
+ * only opened or read the task is not work: `movedOf` counts it, this does not; nor is a close its sessions only suggest
+ * (an inferred `closed`), stamped at the last end of any of them, a reader's too. ISO text, or null when nothing happened.
+ */
+export function workAtOf({ sessions = [], runs = [], notes = [], milestones = null, delivery = null, stage = null, prs = [] } = {}) {
+  const at = [];
+  for (const s of sessions) if (s && s.relation !== 'mentioned') for (const c of s.commits ?? []) at.push(c?.ts);
+  for (const m of milestones?.events ?? []) if (m && m.key !== 'started' && !(m.key === 'closed' && m.source === 'inferred')) at.push(m.ts);
+  for (const st of delivery?.stations ?? []) if (st && !(st.key === 'understand' && st.signal === 'Started')) at.push(st.passedAt);
+  for (const r of runs) if (r) at.push(r.updated ?? r.started);
+  for (const n of notes) if (n && typeof n === 'object') at.push(n.ts);
+  for (const p of prs) if (p) at.push(p.created, p.updated, p.merged, p.closed);
+  if (stage && stage.stage !== 'doing') at.push(stage.since);
+  const times = at.map((t) => ({ t, v: typeof t === 'number' ? t : Date.parse(t ?? '') })).filter((x) => Number.isFinite(x.v));
+  return times.length ? new Date(Math.max(...times.map((x) => x.v))).toISOString() : null;
+}
 
 export const SECTION_OF = { problem: 'active', asks: 'active', pr_feedback: 'active', pr_waiting: 'active', review: 'active', process: 'active', working: 'active', pending: 'open', unconcluded: 'open', done: 'done' };
 

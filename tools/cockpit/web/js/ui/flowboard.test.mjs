@@ -10,7 +10,8 @@ import { buildSnapshot } from '../../../model.mjs';
 import { lite } from '../../../serve.mjs';
 import { route } from '../routes.js';
 import { S } from '../state.js';
-import { laneOf, trackerRefresh } from './flowboard.js';
+import { inProgressCount, trackerRefresh } from './flowboard.js';
+import { laneOf } from '../../../shared/tasks.mjs';
 import { taskCard } from './taskboard.js';
 import { tfPick, tfReset } from './taskfilters.js';
 
@@ -127,11 +128,42 @@ test('"Recent only", the default, keeps the queue: a task nobody started is no o
   assert.match(column(await at('#/p/p2', { recent: true }), 'To do'), /013 Nobody started/);
 });
 
-test('a task its source lists as open stays under "Recent only" however old its work, and shows once', T, async () => {
-  const page = await at('#/p/p2', { recent: true });
-  assert.match(column(page, 'In progress'), /016 Quiet for days/);
+test('a task its source lists as open stays under "Recent only" however old its work, and shows once; its work is old, so it is Paused', T, async () => {
+  const page = await at('#/p/p2', { recent: true, show: new Set(['flow-paused']) });
+  assert.match(column(page, 'In progress'), /016 Quiet for days/, 'plan 053: in the Paused fold of the In progress column');
   assert.equal(page.split('>016 Quiet for days<').length - 1, 1, 'one card: its text once (its title tooltip repeats it)');
   assert.doesNotMatch(column(page, 'Done'), /017 Done long ago/, 'finished and quiet: that one folds');
+});
+
+test('plan 053: Paused is a folded group at the foot of In progress, counted apart in the column head; the heading counts only the active', T, async () => {
+  const folded = await at('#/p/p2', { recent: true });
+  const doing = column(folded, 'In progress');
+  assert.doesNotMatch(doing, /016 Quiet for days/, 'folded until asked');
+  assert.match(doing, /class="ffold paused">[^]*data-show="flow-paused"[^]*1 paused/, 'the fold, with its count, after the active cards');
+  assert.ok(doing.indexOf('012 Worked on') < doing.indexOf('data-show="flow-paused"'), 'active cards first, the fold at the foot');
+  assert.match(doing, /class="fcol-t">In progress <span class="count">\d+<\/span>/, 'the column count is the active cards');
+  assert.match(doing, /class="fcol-paused"[^>]*>1 paused</, 'paused counted apart in the head');
+  const open = column(await at('#/p/p2', { recent: true, show: new Set(['flow-paused']) }), 'In progress');
+  assert.match(open, /016 Quiet for days/);
+  assert.match(open, /Quiet 27d|quiet 27d/, 'the card says how long it has been quiet');
+  assert.ok(open.indexOf('012 Worked on') < open.indexOf('016 Quiet for days'), 'the paused card is below the active ones');
+  assert.equal(Number(/class="fcol-t">In progress <span class="count">(\d+)</.exec(open)[1]), Number(/class="fcol-t">In progress <span class="count">(\d+)</.exec(doing)[1]), 'opening the fold changes no count');
+  Date.now = () => NOW;
+  try {
+    const rows = P.subjects.filter((r) => !r.alias_of && r.project === 'p2');
+    assert.equal(inProgressCount(rows, { project: 'p2' }), Number(/class="fcol-t">In progress <span class="count">(\d+)</.exec(doing)[1]), 'the heading counts the column, not the paused');
+  } finally { Date.now = realNow; }
+  assert.doesNotMatch(await at('#/p/p3'), /class="ffold paused"/, 'a tracker project has none: its tracker says where its tasks are');
+});
+
+test('plan 053: the in progress count of Sessions ignores a session that waits for you and has been quiet for idleHours; its cards stay', T, async () => {
+  const stale = (subject, hours) => ({ project: 'p2', subject, kind: 'ticket', title: subject, aliases: [], sessions: [], runs: [], notes: [], mentioned: [], work_state: 'asks', last: iso(hours * 60), state: { moved: iso(hours * 60) }, stage: { stage: 'doing', since: iso(hours * 60), holder: 'you', next: 'answer' }, owner_mark: null, tokens: 0 });
+  const withAsks = { ...P, subjects: [...P.subjects, stale('ASK-NEW', 20), stale('ASK-OLD', 60)] };
+  const count = async (snap) => { await at('#/p/p2', { snap, view: 'sessions' }); Date.now = () => NOW; try { return inProgressCount(snap.subjects.filter((r) => !r.alias_of && r.project === 'p2'), { project: 'p2' }); } finally { Date.now = realNow; } };
+  const base = await count(P);
+  assert.equal(await count({ ...P, subjects: [...P.subjects, stale('ASK-NEW', 20)] }), base + 1, 'an answer 20 hours old counts');
+  assert.equal(await count(withAsks), base + 1, 'one 60 hours old does not');
+  assert.match(await at('#/p/p2', { snap: withAsks, view: 'sessions' }), /ASK-OLD/, 'its card is still on the board');
 });
 
 test('a plan with no status line and no work folds apart: nobody can say it is to do', T, async () => {
@@ -366,4 +398,17 @@ test('plan 048 review: only a status that waits for a review is Code review; a p
   const lane = (status) => laneOf({ source: 'jira', task: { category: 'doing', status }, column: 'doing' });
   for (const s of ['Waiting PR Review', 'Code Review', 'In Review', 'Em revisão', 'Revisão de código']) assert.equal(lane(s), 'review', s);
   for (const s of ['In Preview', 'Deployed to Preview', 'Reviewed', 'Review done', 'Revisão concluída']) assert.equal(lane(s), 'doing', s);
+});
+
+test('plan 053: a card says what we know that its lane does not: a merged PR, a quiet doing, an agent at work, a paused plan; never a move', T, async () => {
+  await at('#/work');
+  const row = P.subjects.find((r) => r.subject === 'SHOP-11');
+  const says = (badges, source = 'jira') => String(taskCard(row, { flow: { source, badges } }));
+  assert.match(says([{ kind: 'merged', pr: 8, status: 'Testing', source: 'jira' }]), /<p class="wcard-says">PR #8 merged, move it in Jira\.<\/p>/);
+  assert.match(says([{ kind: 'merged', pr: 9, status: 'To Do', source: 'clickup' }]), /move it in ClickUp/);
+  assert.match(says([{ kind: 'idle', hours: 100 }]), /<span class="fbadge idle">no activity for 4d<\/span>/);
+  assert.match(says([{ kind: 'paused', hours: 70 }], 'plans'), /<span class="fbadge paused">quiet 2d<\/span>/);
+  assert.match(says([{ kind: 'paused', hours: 30 }], 'plans'), /quiet 30 h/);
+  assert.match(says([{ kind: 'agent' }]), /<span class="fbadge agent">agent working now<\/span>/);
+  assert.doesNotMatch(says([]), /fbadge|PR #\d+ merged/, 'no badge, no text');
 });

@@ -1,8 +1,8 @@
 // The board of Work and of a project's page (plan 028, owner 2026-11-08): one card per task, in columns that say what it
 // asks of the operator. The rules are shared/stages.mjs workState and ui/tasklist.js; this file draws them.
-import { cut, plural, tok } from '../../../shared/format.mjs';
+import { cut, plural, quietFor, tok } from '../../../shared/format.mjs';
 import { SECTION_OF, WORK_STATES } from '../../../shared/stages.mjs';
-import { SOURCE_WORDS, STAGE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
+import { BADGE_WORDS, SOURCE_WORDS, STAGE_WORDS, WORK_STATE_WORDS } from '../../../shared/vocab.mjs';
 import { ago } from '../clock.js';
 import { newestRun, pbName, projName, sessionsOnTask, subjectTitle, taskRuns, taskTotals } from '../derive.js';
 import { html } from '../html.js';
@@ -73,7 +73,12 @@ function flowLines(flow) {
   if (!flow) return '';
   const m = flow.mismatch;
   const source = SOURCE_WORDS[flow.source] ?? 'its source';
-  return html`${m ? html`<p class="wcard-says">${SOURCE_WORDS[m.source] ?? m.source} says “${m.status}”, but PR #${m.pr} is ${m.why === 'merged' ? 'merged' : 'open'}.</p>` : ''}${
+  const badge = (b) => (b.kind === 'merged'
+    ? html`<p class="wcard-says">${BADGE_WORDS.merged(b, SOURCE_WORDS[b.source] ?? 'its tracker')}.</p>`
+    : html`<span class="fbadge ${b.kind}">${BADGE_WORDS[b.kind](b, source, quietFor(b.hours))}</span>`);
+  const badges = flow.badges ?? [];
+  return html`${m ? html`<p class="wcard-says">${SOURCE_WORDS[m.source] ?? m.source} says “${m.status}”, but PR #${m.pr} is open.</p>` : ''}${badges.filter((b) => b.kind === 'merged').map(badge)}${
+    badges.some((b) => b.kind !== 'merged') ? html`<div class="fbadges">${badges.filter((b) => b.kind !== 'merged').map(badge)}</div>` : ''}${
     flow.probable ? html`<div class="wcard-outside">Probable: a session opened a pull request, with no record from the code host.</div>` : ''}${
     flow.outside ? html`<div class="wcard-outside">${flow.source && flow.source !== 'plans' ? `Not on your list in ${source}.` : `Not listed in ${source}.`}</div>` : ''}${subtasksLine(flow.subtasks, flow.others)}`;
 }

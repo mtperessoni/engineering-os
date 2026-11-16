@@ -9,7 +9,7 @@ const daysAgo = (d) => new Date(NOW - d * 86400000).toISOString();
 const at = { now: NOW };
 
 test('the cutoffs are 4 quiet days, and 2 once done', T, () => {
-  assert.deepEqual(BOARD, { horizonDays: 4, doneDays: 2 });
+  assert.deepEqual(BOARD, { horizonDays: 4, doneDays: 2, idleHours: 48 });
 });
 
 test('a task quiet for 4 days leaves the board, whatever it waits on', T, () => {

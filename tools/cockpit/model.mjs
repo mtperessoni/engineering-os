@@ -25,7 +25,7 @@ import { findTranscript, liveDigest, transcriptFacts } from './sources/transcrip
 import { defaultProjectOf, digestFiles, projectMeta, readLinkMark, readOwnerMark, readRemote, readReviews, subjectDirs, subjectKind, taskSource } from './sources/vault.mjs';
 import { reviewedIn } from './shared/ownership.mjs';
 import { emptyTab, lightOf } from './shared/orchestrate.mjs';
-import { taskProblems, taskStage, workState } from './shared/stages.mjs';
+import { taskProblems, taskStage, workAtOf, workState } from './shared/stages.mjs';
 import { deliveryOf } from './shared/delivery.mjs';
 
 // The read model's public API; each name lives in the module that owns it (README, Files).
@@ -445,11 +445,13 @@ export function buildSnapshot(opts) {
     // What a joined PR's run left behind shows on a finished task, and does not undo it (plan 028: an activity, not its result).
     const own = alerts.filter((a) => a.project === row.project && names.has(a.subject) && !(a.session && mentionedIds.has(a.session)))
       .map((a) => (finished && joined(a) ? { ...a, severity: 'medium' } : a));
-    const { outcomeNow, rs } = parts.get(row);
+    const { outcomeNow, rs, ss, ns } = parts.get(row);
     row.problems = taskProblems({ alerts: own, outcome: outcomeNow, stage: row.stage });
     row.work_state = workState(row.stage, { outcome: outcomeNow, runs: rs, problems: row.problems });
     // Plan 037: its delivery pipeline, one answer for where it stands, who holds it and how often it went back.
     row.delivery = deliveryOf({ kind: row.kind, bug: row.bug, trackerType: row.tracker_type, milestones: row.milestones, runs: rs, stage: row.stage, commits: row.commits ?? 0 });
+    // Plan 053: when real work last happened (the Tickets view's In progress and Paused); `state.moved` also counts a session that only read.
+    row.work_at = workAtOf({ sessions: ss, runs: rs, notes: ns, milestones: row.milestones, delivery: row.delivery, stage: row.stage, prs: row.remote?.prs ?? [] });
   }
 
   // Projects: registered ones plus any project id seen in the stores.
@@ -483,7 +485,7 @@ export function buildSnapshot(opts) {
 
   return {
     generated: new Date(now).toISOString(),
-    limits: { ...LIMITS, horizonDays: PROGRESS.horizonDays, doneDays: BOARD.doneDays },
+    limits: { ...LIMITS, horizonDays: PROGRESS.horizonDays, doneDays: BOARD.doneDays, idleHours: BOARD.idleHours },
     projects: projectRows,
     sources,
     reviews,

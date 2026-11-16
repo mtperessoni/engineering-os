@@ -1,7 +1,7 @@
 // Tests for the join of each project's source of truth with the work the cockpit knows (plan 032 slice 1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flowItems, mismatchOf, repositoriesOf, statusWord, tasksOf } from './tasks.mjs';
+import { badgesOf, flowItems, laneOf, lastActivityOf, mismatchOf, repositoriesOf, statusWord, tasksOf, workedOn } from './tasks.mjs';
 import { flowColumn } from './stages.mjs';
 
 test('a plan\'s status line is a sentence, and its tag is the first word; a tracker\'s status stays whole', { timeout: 5000 }, () => {
@@ -123,8 +123,9 @@ test('board items: the filters decide: a filtered row hides its task, and a task
 test('a tracker status that disagrees with the evidence is a sentence, never a move; a plan status line is not judged', T, () => {
   const item = (o) => ({ source: 'jira', task: task('S-1', { status: 'Tarefas pendentes' }), row: { stage: open }, column: 'review', ...o });
   assert.deepEqual(mismatchOf(item()), { status: 'Tarefas pendentes', source: 'jira', why: 'pr_open', pr: 1 });
-  assert.equal(mismatchOf(item({ column: 'done', row: { stage: { stage: 'merged', pr: { state: 'merged', number: 2 } } } })).why, 'merged');
-  assert.equal(mismatchOf(item({ task: task('S-1', { status: 'Testing', category: 'doing' }), column: 'done' })), null, 'testing after a merge is the normal way');
+  // Plan 053: a merged PR is no sentence of mismatchOf any more: the card stays on its tracker lane and badgesOf says "move it".
+  assert.equal(mismatchOf(item({ column: 'done', row: { stage: { stage: 'merged', pr: { state: 'merged', number: 2 } } } })), null);
+  assert.equal(mismatchOf(item({ task: task('S-1', { status: 'Testing', category: 'doing' }), column: 'done' })), null);
   assert.equal(mismatchOf(item({ task: task('S-1', { status: 'Dev', category: 'doing' }), column: 'doing' })), null);
   assert.equal(mismatchOf(item({ source: 'plans', task: task('plan-1', { status: 'approved' }) })), null);
   assert.equal(mismatchOf(item({ task: null })), null);
@@ -198,4 +199,111 @@ test('plan 048 review: a story whose subtasks are none of the owner\'s lists non
 test('plan 048: a subtask with no parent stays a task of its own', T, () => {
   const [p] = tasksOf({ sources: [source('j', 'jira', [task('SHOP-81', { subtask: true, parent: null })])], subjects: [] });
   assert.deepEqual(p.tasks.map((t) => t.id), ['SHOP-81']);
+});
+
+// --- Plan 053: the lane of a card in the Tickets view, from the tracker alone or from real work (owner, 2026-11-16) ---------
+const NOW = Date.parse('2026-11-16T12:00:00Z');
+const hAgo = (h) => new Date(NOW - h * 3600000).toISOString();
+const OPT = { now: NOW, idleHours: 48 };
+/** A row of work. `work`: hours since the last real work (a commit, a stage passed, a PR event); `moved`: hours since anything
+ *  at all, a session that only read included. */
+const wrow = ({ work = null, moved = null, stage = 'doing', pr = null, holder = null, outcome = null, since = null } = {}) => ({
+  project: 'p', subject: 'X-1', sessions: ['s1'], runs: [], work_state: 'unconcluded', outcome,
+  stage: { stage, pr, holder, since: since == null ? null : hAgo(since) },
+  state: { moved: moved == null ? null : hAgo(moved) }, work_at: work == null ? null : hAgo(work),
+});
+const card = ({ source = 'jira', status = null, category = null, rows = [], listed = true } = {}) => {
+  const row = rows[0] ?? null;
+  const t = listed ? { ...task('X-1', { status, category }), rows, row } : null;
+  return { source, task: t, row, ...flowColumn({ stage: row?.stage ?? null, outcome: row?.outcome ?? null, category, status, worked: workedOn(row) }) };
+};
+const live = { state: 'open', number: 7 };
+const merged = { state: 'merged', number: 8, merged: hAgo(10) };
+
+// Rule 1: a task of a tracker with a category sits where the tracker says; sessions, PRs and idle time never move it,
+// except a live PR or a status that names a review (Code review).
+const TRACKER = [
+  ['todo, nobody worked', { category: 'todo', status: 'To Do' }, 'todo'],
+  ['doing, nobody worked: the tracker says it', { category: 'doing', status: 'Dev In-Progress' }, 'doing'],
+  ['doing, quiet for 300 h: stays, idle time never moves it', { category: 'doing', status: 'In Progress', rows: [wrow({ work: 300, moved: 300 })] }, 'doing'],
+  ['doing, worked an hour ago', { category: 'doing', status: 'In Progress', rows: [wrow({ work: 1, moved: 1 })] }, 'doing'],
+  ['done', { category: 'done', status: 'Done' }, 'done'],
+  ['done with a live PR: still done', { category: 'done', status: 'Done', rows: [wrow({ stage: 'pr', pr: live })] }, 'done'],
+  ['done whose status names a review', { category: 'done', status: 'Code Review Done' }, 'done'],
+  ['Triage in category doing: nobody started it', { category: 'doing', status: 'Triage' }, 'todo'],
+  ['Triage with work of ours: the tracker word still says to do', { category: 'doing', status: 'Triage', rows: [wrow({ work: 1, moved: 1 })] }, 'todo'],
+  ['Backlog in category doing', { category: 'doing', status: 'Backlog' }, 'todo'],
+  ['Pending in category done stays done', { category: 'done', status: 'Pending' }, 'done'],
+  ['a status that waits for a review', { category: 'doing', status: 'Waiting PR Review' }, 'review'],
+  ['a review that is over', { category: 'doing', status: 'Review done' }, 'doing'],
+  ['todo with an open PR', { category: 'todo', status: 'Tarefas pendentes', rows: [wrow({ stage: 'pr', pr: live })] }, 'review'],
+  ['doing with a draft PR', { category: 'doing', status: 'In Progress', rows: [wrow({ stage: 'pr', pr: { state: 'draft', number: 9 } })] }, 'review'],
+  ['doing with a merged PR: the card does not move to done', { category: 'doing', status: 'Testing', rows: [wrow({ stage: 'merged', pr: merged, work: 62, moved: 62 })] }, 'doing'],
+  ['todo with a merged PR: stays to do', { category: 'todo', status: 'To Do', rows: [wrow({ stage: 'merged', pr: merged })] }, 'todo'],
+  ['todo with a clean close: stays to do', { category: 'todo', status: 'To Do', rows: [wrow({ stage: 'closed', outcome: { value: 'done', closed: true } })] }, 'todo'],
+  ['todo with an agent at work: sessions never move it', { category: 'todo', status: 'To Do', rows: [wrow({ holder: 'agent', work: 0, moved: 0 })] }, 'todo'],
+  ['todo with a session that worked an hour ago', { category: 'todo', status: 'To Do', rows: [wrow({ work: 1, moved: 1 })] }, 'todo'],
+  ['ClickUp: doing', { source: 'clickup', category: 'doing', status: 'in progress' }, 'doing'],
+  ['ClickUp: closed', { source: 'clickup', category: 'done', status: 'complete' }, 'done'],
+];
+test('plan 053 rule 1: a tracker task with a category sits in its tracker lane, and only a live PR or a review status moves it', T, () => {
+  for (const [name, o, want] of TRACKER) assert.equal(laneOf(card(o), OPT), want, name);
+});
+
+// Rule 2: a task with no tracker (or none read) is where the work stands: done, review, in progress when real work is recent.
+const OWN = [
+  ['nothing happened', { source: 'plans', category: 'todo' }, 'todo'],
+  ['a plan whose status line says in progress, but nothing happened', { source: 'plans', category: 'doing', status: 'in progress' }, 'todo'],
+  ['status line done, no work', { source: 'plans', category: 'done', status: 'done' }, 'done'],
+  ['status line done, worked an hour ago', { source: 'plans', category: 'done', status: 'done', rows: [wrow({ work: 1, moved: 1 })] }, 'done'],
+  ['merged with no live PR', { source: 'plans', category: 'todo', rows: [wrow({ stage: 'merged', pr: merged, work: 5, moved: 5 })] }, 'done'],
+  ['closed with nothing left', { source: 'plans', category: 'doing', rows: [wrow({ stage: 'closed', outcome: { value: 'done', closed: true }, work: 5 })] }, 'done'],
+  ['closed with work left is not done', { source: 'plans', category: 'doing', rows: [wrow({ stage: 'closed', outcome: { value: 'done', closed: true, left: 'more' }, work: 5, moved: 5 })] }, 'doing'],
+  ['a live PR', { source: 'plans', category: 'todo', rows: [wrow({ stage: 'pr', pr: live, work: 300 })] }, 'review'],
+  ['a live PR beats a merged one', { source: 'plans', category: 'todo', rows: [wrow({ stage: 'pr', pr: live }), wrow({ stage: 'merged', pr: merged })] }, 'review'],
+  ['an agent at work now, however old the last work', { source: 'plans', category: 'todo', rows: [wrow({ holder: 'agent', work: 300, moved: 300 })] }, 'doing'],
+  ['an agent at work now, no work recorded yet', { source: 'plans', category: 'todo', rows: [wrow({ holder: 'agent' })] }, 'doing'],
+  ['real work an hour ago', { source: 'plans', category: 'todo', rows: [wrow({ work: 1, moved: 1 })] }, 'doing'],
+  ['real work 47 h ago', { source: 'plans', category: 'doing', rows: [wrow({ work: 47, moved: 47 })] }, 'doing'],
+  ['real work exactly idleHours ago: paused', { source: 'plans', category: 'doing', rows: [wrow({ work: 48, moved: 48 })] }, 'paused'],
+  ['real work 200 h ago', { source: 'plans', category: 'doing', rows: [wrow({ work: 200, moved: 200 })] }, 'paused'],
+  ['a session only read it an hour ago: opening is no work', { source: 'plans', category: 'todo', rows: [wrow({ work: null, moved: 1 })] }, 'todo'],
+  ['old work, then a session that only read: still paused', { source: 'plans', category: 'doing', rows: [wrow({ work: 200, moved: 1 })] }, 'paused'],
+  ['two rows: the newer real work counts', { source: 'plans', category: 'doing', rows: [wrow({ work: 300 }), wrow({ work: 2 })] }, 'doing'],
+  ['a tracker task with no category (not synced) falls to rule 2: recent work', { source: 'jira', category: null, status: null, rows: [wrow({ work: 3, moved: 3 })] }, 'doing'],
+  ['a tracker task with no category: old work', { source: 'jira', category: null, status: null, rows: [wrow({ work: 100, moved: 100 })] }, 'paused'],
+  ['a tracker task with no category and no work', { source: 'jira', category: null, status: null }, 'todo'],
+  ['a project with no source: its own tickets by their work', { source: null, listed: false, rows: [wrow({ work: 5, moved: 5 })] }, 'doing'],
+];
+test('plan 053 rule 2: with no tracker, done by status line or merge, review by a live PR, in progress by an agent or real work in idleHours, else paused or to do', T, () => {
+  for (const [name, o, want] of OWN) assert.equal(laneOf(card(o), OPT), want, name);
+});
+
+test('plan 053: idleHours moves the line between in progress and paused; the default is the board\'s', T, () => {
+  const it = card({ source: 'plans', category: 'doing', rows: [wrow({ work: 30 })] });
+  assert.equal(laneOf(it, { now: NOW, idleHours: 48 }), 'doing');
+  assert.equal(laneOf(it, { now: NOW, idleHours: 24 }), 'paused');
+  assert.equal(laneOf(it, { now: NOW }), 'doing', 'idleHours defaults to BOARD.idleHours (48)');
+});
+
+test('plan 053: the last activity of a task is the newest of every row\'s moved and stage start', T, () => {
+  assert.equal(lastActivityOf([]), null);
+  assert.equal(lastActivityOf([wrow({ moved: 30 }), wrow({ moved: 100, since: 5 })]), NOW - 5 * 3600000);
+  assert.equal(lastActivityOf([wrow({ moved: 30 }), wrow({ moved: 100, since: 50 })]), NOW - 30 * 3600000);
+  assert.equal(lastActivityOf([{ last: hAgo(7), stage: null }]), NOW - 7 * 3600000, 'a row with no moved falls back to its last');
+});
+
+test('plan 053: what we know shows as badges and never moves the card: a merged PR, a quiet doing, an agent at work, a paused plan', T, () => {
+  const kinds = (o) => badgesOf(card(o), OPT).map((b) => b.kind);
+  assert.deepEqual(badgesOf(card({ category: 'doing', status: 'Testing', rows: [wrow({ stage: 'merged', pr: merged })] }), OPT).find((b) => b.kind === 'merged'), { kind: 'merged', pr: 8, status: 'Testing', source: 'jira' });
+  assert.deepEqual(kinds({ category: 'todo', status: 'To Do', rows: [wrow({ stage: 'merged', pr: merged })] }), ['merged']);
+  assert.deepEqual(kinds({ category: 'done', status: 'Done', rows: [wrow({ stage: 'merged', pr: merged })] }), [], 'the tracker agrees: nothing to say');
+  assert.deepEqual(kinds({ category: 'doing', status: 'In Progress', rows: [wrow({ stage: 'pr', pr: live })] }), [], 'a live PR is Code review: no merged sentence');
+  assert.deepEqual(badgesOf(card({ category: 'doing', status: 'In Progress', rows: [wrow({ moved: 100 })] }), OPT), [{ kind: 'idle', hours: 100 }]);
+  assert.deepEqual(kinds({ category: 'doing', status: 'In Progress', rows: [wrow({ moved: 47 })] }), [], 'under idleHours');
+  assert.deepEqual(kinds({ category: 'doing', status: 'In Progress' }), [], 'no work of ours: no number of days to say');
+  assert.deepEqual(kinds({ category: 'todo', status: 'To Do', rows: [wrow({ moved: 100 })] }), [], 'only a tracker that says doing');
+  assert.deepEqual(kinds({ category: 'doing', status: 'In Progress', rows: [wrow({ moved: 100, holder: 'agent' })] }), ['agent'], 'an agent at work is not quiet');
+  assert.deepEqual(badgesOf(card({ source: 'plans', category: 'doing', rows: [wrow({ work: 100, moved: 100 })] }), OPT), [{ kind: 'paused', hours: 100 }]);
+  assert.deepEqual(kinds({ source: 'plans', category: 'doing', rows: [wrow({ work: 1, moved: 1 })] }), []);
 });
