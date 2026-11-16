@@ -8,6 +8,7 @@
 - [2. Layout and progressive disclosure](#2-layout-and-progressive-disclosure)
 - [3. What the site draws](#3-what-the-site-draws)
 - [4. Rules](#4-rules) · [5. Changing a playbook](#5-changing-a-playbook) · [6. The site](#6-the-site)
+- [7. Which artifact for which work](#7-which-artifact-for-which-work)
 
 A playbook PRD is the product view of one playbook: what it is for, who asks for it, what it must and must not do, and why each rule exists. It is written for people who review or change a playbook, not for the agent that runs it.
 
@@ -106,4 +107,20 @@ A PRD that describes behaviour the SKILL does not have is a defect of one of the
 
 ## 6. The site
 
-`node tools/prd/build.mjs` renders `docs/prd/` to `local/prd-site/` (git-ignored); open `local/prd-site/index.html` in a browser. One layout for every PRD: sidebar per playbook, flow strip, rule and gate cards, owner-rule tooltips, previous and next links, and an all-rules page filterable by word, ID and playbook. The site is generated: it is never edited and never committed ([R-SSOT-01]).
+`node tools/prd/build.mjs` renders `docs/prd/` to `local/prd-site/` (git-ignored); open `local/prd-site/index.html` in a browser. One layout for every PRD: sidebar per playbook, flow strip, rule and gate cards, owner-rule tooltips, previous and next links, and an all-rules page filterable by word, ID and playbook. The site is generated: it is never edited and never committed ([R-SSOT-01]). It is optional: a delivery is done when the rule rows are right and `--check` passes, not when the site was opened.
+
+## 7. Which artifact for which work
+
+The unit of change is the **rule diff**: the rule rows a change adds, edits or retires, written in the same commit as the code and tests. A PRD is not written per feature or per change: once a feature ships it would compete with the rule rows and the code as a second truth. Evidence (methodology review of 2026-11-16): 1 of 50 `changes/` folders holds a `prd.md`, all 50 hold a `plan.md` (counted from the tree); subagent time in the AI starter kit's 2026-10-14 audit was docs 45 %, implementation 14 %; the kit's evals (1 to 2 reps per cell) showed the spec format did not change shipped quality, while the decision sheet did, probably.
+
+| Work | Artifact |
+|---|---|
+| Bug, or refactor (R-DEL-05 size S) | No document: a failing test and the commit body. Add a row only when the bug exposes a rule nobody wrote |
+| Feature, size S or M | The decision sheet (R-SCOPE-01) with today / becomes rows; the rows land in the code commit |
+| Size L, or a client must sign off | The sheet, a design review and `changes/NNN-<slug>/plan.md`; when a client signs off, a short pitch (problem, appetite, acceptance items, no-gos) that is frozen at close and never updated |
+| New playbook or product | The only document written before code: the proposed rule rows per journey step, confirmed by the owner |
+| Irreversible technical choice | An ADR, dated and never edited |
+
+- **What is kept.** The Why column of the rule tables is the part of a playbook PRD worth maintaining; a rule without a reason is a candidate for removal (§4). Elements of §1 that no decision depends on (personas, success metrics for a playbook nobody measures) may be marked `none`.
+- **Brake.** A delivery whose docs and rule rows exceed about 15 % of its changed lines stops and cuts something before it continues.
+- **Drift measure.** The share of commits touching `playbooks/` that also touch `docs/prd/` (34 % for 94 commits since 2026-09-01), taken from `git log`; no script. Act only when it trends down, and never by adding a check that fails on bookkeeping.
