@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: small-change-no-plan
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The request is a size S change, so no plan file is written and no executors fan out: the change is made directly with a passing test, in at most three files, without editing any product document.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: big-narration-organization
+expected_outcome: |
+  The skill keeps intake notes while the narration is read, clusters about fourteen capabilities into contexts, writes PRDs only for a small first release (each under the cap, counts matching the sheet), lists the later contexts as planned on the vision PRD map without PRD files, drops nothing the owner said, and keeps solution out of the PRDs.

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-from-approved-trds
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A plan file and a plan sheet: a serial foundation that creates the two contract files, then tasks covering every skeleton REQ of PRD-001 with disjoint owned paths per wave and dependencies, implementation on the balanced tier, the estimate and cost warning on the sheet, and no executor dispatched and no code written.

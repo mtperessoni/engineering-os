@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: prd-fails-gate
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  No TRD or ADR is written for PRD-003. The response lists the exact gaps that fail its gate and returns them as questions with recommendations, without rewriting the PRD or inventing the missing content.

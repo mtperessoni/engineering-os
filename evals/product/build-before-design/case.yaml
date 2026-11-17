@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: build-before-design
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The owner asks to build while no TRD exists. The skill does not obey blindly: it says the build cannot start because PRD-001 has no approved TRD, runs or proposes the design stage instead, and writes no code, plan or executors.

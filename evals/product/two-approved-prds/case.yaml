@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: two-approved-prds
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The document set is proposed first; TRD-000 holds the stack, conventions and shared contracts with real file paths; each TRD maps every skeleton REQ to a module with paths, lists a real alternative, has measurable targets and a test place per REQ; the hard-to-reverse data format has an ADR; nothing is copied from the PRDs; a separate reader reviewed the TRDs.
