@@ -7,17 +7,17 @@
   topics: reader, command line, local first, principles, non-goals
   status: approved
 
-- path: prds/PRD-001-catalog.md
+- path: prds/PRD-001-catalog/README.md
   title: Catalog of books
   topics: add, list, remove, tag, books, data file
   status: approved
 
-- path: trds/TRD-000-architecture.md
+- path: trds/TRD-000-architecture/README.md
   title: Architecture, stack and shared contracts
   topics: stack, conventions, contracts, node, json store
   status: approved
 
-- path: trds/TRD-001-catalog.md
+- path: trds/TRD-001-catalog/README.md
   title: Catalog design, modules and ownership
   topics: catalog, store, cli, contract, ownership map, tests
   status: approved

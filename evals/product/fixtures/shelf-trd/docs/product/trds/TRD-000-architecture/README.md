@@ -3,7 +3,7 @@
 > Load this when you need the stack, the conventions or a contract shared by more than one PRD.
 
 status: approved
-owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../vision.md
+owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../../vision.md
 
 ## Stack and constraints
 

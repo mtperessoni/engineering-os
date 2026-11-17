@@ -10,7 +10,7 @@
 |---|---|---|
 | Is | A proposal reviewed before building | The outcome of one hard-to-reverse decision |
 | Lifetime | Dated snapshot with a status; replaced by a new TRD when it changes materially | Immutable; superseded by a new ADR that links it |
-| Size | up to about 300 lines | one or two pages |
+| Size | README alone up to about 150 lines; above, area files of up to about 120 lines by module group; 300 in all | one or two pages |
 | Reviewer | the owner (and a reviewer in a fresh context) | the owner |
 
 A TRD that reaches a decision on something hard to reverse ends by producing an ADR. (confirmed: Spotify, Critical Path)
@@ -19,7 +19,7 @@ A TRD that reaches a decision on something hard to reverse ends by producing an 
 
 ## 2. When a TRD is worth writing
 
-Write a full TRD when two or more hold: hard to reverse (public API, schema, service boundary); several plausible designs; more than one team or context; roughly more than two to four weeks of work. Below that, a **mini-TRD** of one to three pages, or only an ADR, or nothing when the PRD row and the code say it all. (confirmed thresholds in the sources differ: more than 2 weeks, Kashitsyn; more than 1 month, Larson; yes to 3 of 5 questions, Ubl; one-way doors, Costa. The "two or more" rule is a synthesis, probable.)
+Write a full TRD when two or more hold: hard to reverse (public API, schema, service boundary); several plausible designs; more than one team or context; roughly more than two to four weeks of work. Below that, a **mini-TRD** of one to three pages (a README only), or only an ADR, or nothing when the PRD row and the code say it all. (confirmed thresholds in the sources differ: more than 2 weeks, Kashitsyn; more than 1 month, Larson; yes to 3 of 5 questions, Ubl; one-way doors, Costa. The "two or more" rule is a synthesis, probable.)
 
 ## 3. What a TRD holds
 
@@ -29,14 +29,16 @@ Write a full TRD when two or more hold: hard to reverse (public API, schema, ser
 | Context | yes | links to the PRD and `TRD-000`; a newcomer test, never a copy of the PRD |
 | Goals and non-goals | yes | technical ones, with reasons |
 | Design | yes | overview first, then detail; one context diagram |
-| Ownership map | yes | `| Module | Paths | REQ | Owner of contract |`: the units agents will own |
+| Ownership map | yes | `| Module | Paths | REQ | Tests | Detail |`: the units agents will own; `Detail` names the area file or `—` |
 | Contracts | when shared | a sketch here, the real definition in a file in the repository (types, schema, OpenAPI) |
 | Alternatives considered | yes | at least one real alternative with the trade-off and why it lost |
 | Non-functional targets | yes | measurable: latency, throughput, availability, cost |
 | Cross-cutting | yes | security, privacy, observability, rollout and rollback |
-| Test strategy | yes | per `REQ`: where its acceptance check runs |
+| Test strategy | yes | the map's `Tests` column; here only checks outside a module's own tests (end-to-end, performance) |
 | Risks and open questions | yes, may be empty | owner and default for each question |
 | Decisions | yes | links to ADRs |
+
+`README.md` holds the header, context, overview and diagram, ownership map, contract pointers, TRD-wide alternatives and targets, cross-cutting, risks and decisions. An area file holds one module group's design detail, local alternatives and test rows. Areas follow modules, not PRD steps; `REQ` IDs are the only link between the two.
 
 Keep out: code (except a novel algorithm), schema or API dumps that live in the repository, task lists and estimates (the plan holds them), and product justification (the PRD holds it). (confirmed: Ubl, Costa, Fowler)
 
@@ -50,7 +52,7 @@ A contract two modules depend on (types, schema, API, error convention, naming) 
 
 ## 6. Ready for the plan
 
-All of: every `REQ` of the PRD's `skeleton` phase has a module in the ownership map and a place in the test strategy; shared contracts are listed and approved; each hard-to-reverse choice has an ADR or is an open question with an owner; the status is `approved`.
+All of: every skeleton `REQ` found in the PRD folder has a module in the ownership map and a `Tests` entry; shared contracts are listed and approved; each hard-to-reverse choice has an ADR or is an open question with an owner; the status is `approved`.
 
 ## 7. Anti-patterns
 

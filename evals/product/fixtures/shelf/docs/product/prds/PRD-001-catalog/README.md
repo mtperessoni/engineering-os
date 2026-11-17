@@ -3,7 +3,7 @@
 > Load this when you work on adding, listing, removing or tagging books.
 
 status: approved
-owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../vision.md · TRD: none yet
+owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../../vision.md · TRD: none yet
 
 ## Problem and evidence
 
@@ -43,8 +43,8 @@ Journey: 1. add a book 2. list the books 3. remove a book
 
 ## Open questions
 
-| # | Question | Owner | Due | Adopted default |
-|---|---|---|---|---|
+| # | Question | REQ | Owner | Due | Adopted default |
+|---|---|---|---|---|---|
 
 ## Decision log
 

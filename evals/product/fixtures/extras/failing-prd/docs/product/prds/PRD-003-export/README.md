@@ -3,7 +3,7 @@
 > Load this when you work on exporting the catalog to other tools.
 
 status: in-review
-owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../vision.md · TRD: none yet
+owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../../vision.md · TRD: none yet
 
 ## Problem and evidence
 
@@ -30,9 +30,9 @@ Readers want their list outside Shelf. Evidence: assumed.
 
 ## Open questions
 
-| # | Question | Owner | Due | Adopted default |
-|---|---|---|---|---|
-| 1 | Which formats does the first release export? | | | |
+| # | Question | REQ | Owner | Due | Adopted default |
+|---|---|---|---|---|---|
+| 1 | Which formats does the first release export? | REQ-003.1 | | | |
 
 ## Decision log
 

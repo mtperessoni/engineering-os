@@ -13,13 +13,15 @@ No check runs today ([R-DEL-06] covers changes to this standard). At review: eve
 | Artifact | Answers | Owns | Lifetime | Cap (proposed) |
 |---|---|---|---|---|
 | `vision.md` | Why this product, for whom, what it never is | Problem, users, principles, product non-goals, the PRD map | Living, changes rarely | 100 lines |
-| `PRD-NNN` | What and why for one initiative or context | Problem with evidence, goals, metrics, non-goals, `REQ` rows with acceptance checks | Living while building; `implemented` after | 200 lines, 20 `REQ` |
-| `TRD-000-architecture` | How, across PRDs | Stack, conventions, shared contracts, cross-cutting decisions | Dated snapshot with status | 250 lines |
-| `TRD-NNN` | How, for one PRD (or a slice of a large one) | Design, ownership map, contracts, alternatives, NFR targets, test strategy | Dated snapshot with status | 300 lines |
+| `PRD-NNN` | What and why for one initiative or context | Problem with evidence, goals, metrics, non-goals, `REQ` rows with acceptance checks | Living while building; `implemented` after | 20 `REQ`; README up to about 100 lines; above 10 `REQ`, 2 to 4 step files of 3 to 10 `REQ`, up to about 80 lines each |
+| `TRD-000-architecture` | How, across PRDs | Stack, conventions, shared contracts, cross-cutting decisions | Dated snapshot with status | 250 lines; a folder like the others |
+| `TRD-NNN` | How, for one PRD (or a slice of a large one) | Design, ownership map, contracts, alternatives, NFR targets, test strategy | Dated snapshot with status | 300 lines in all; README alone up to about 150, then area files up to about 120 |
 | `ADR-NNN` | One hard-to-reverse decision | Context, decision, consequences | Immutable; superseded, never edited | 2 pages |
 | `PLAN-NNN.yaml` | Who does what, in what order, in parallel | Tasks, dependencies, owned paths, model tier, status, evidence | Disposable; replanned after the first slice | 1 per TRD |
 
 Caps are limits where a document is split by capability, not targets. Past a cap, split; never trim the evidence a reader needs. (probable: proposed from Cursor's 500-line rule limit and Reforge's 5-6 page PRD, not measured here)
+
+Every PRD and TRD is a folder whose `README.md` is the entry, so a split never moves a link. The split saves an executor about a third of a PRD read and more of a TRD; design and approval read the whole folder, so small documents stay a README alone.
 
 ## 2. Layout and loading
 
@@ -28,19 +30,23 @@ docs/product/                   in the target repository
   INDEX.md                      router: one entry per document with `title:` and `topics:` lines
   intake.md                     working notes while the owner narrates; deleted once the PRDs exist
   vision.md
-  prds/PRD-NNN-<slug>.md
-  trds/TRD-000-architecture.md  trds/TRD-NNN-<slug>.md
+  prds/PRD-NNN-<slug>/README.md  NN-<step>.md
+  trds/TRD-000-architecture/README.md
+  trds/TRD-NNN-<slug>/README.md  NN-<area>.md
   adr/ADR-NNN-<slug>.md
   plans/PLAN-NNN.yaml
 ```
 
 - Every file opens with an H1 and one `> Load this when …` line. Find a document by plain-text search of `INDEX.md`, open at most three, read the rest by range (the bootstrap's Loading rule).
+- `INDEX.md` lists `README.md` files only; a step or area file is part of its document's entry and does not count toward the three opens.
+- Find a requirement by searching `| REQ-003.12 |` in the PRD folder; no `REQ` range index is kept anywhere.
+- Once a document is approved its file set is fixed: a new step adds the next `NN`, never a rename. A single-file PRD or TRD from before is read as it is and becomes a folder only when it first needs a second file.
 - A document links to another instead of repeating it: a TRD cites `REQ` IDs, never their text.
 - Documents are written in English ([R-LANG-01]), whatever language the owner narrates in.
 
 ## 3. IDs and traceability
 
-`PRD-003` → `REQ-003.12` (the number after the dot is stable and never reused) → TRD section `Satisfies: REQ-003.x` → plan task `satisfies: [REQ-003.12]` → test and commit name the same `REQ` → evidence per task. A requirement retired keeps its ID, marked `retired` with the date.
+`PRD-003` → `REQ-003.12` (the number after the dot is stable and never reused) → TRD section `Satisfies: REQ-003.x` → plan task `satisfies: [REQ-003.12]` → test and commit name the same `REQ` → evidence per task. A requirement retired keeps its ID, marked `retired` with the date. The number belongs to the PRD, not the file: the next ID is the highest in the folder + 1, and a row keeps its file after approval.
 
 ## 4. When a change touches a document
 
@@ -48,7 +54,7 @@ docs/product/                   in the target repository
 |---|---|
 | Bug fix, refactor, test, performance inside its target, dependency bump | None. Failing test and commit body ([R-DEL-03]) |
 | A requirement's behavior or acceptance check changes | Edit that `REQ` row in the same commit as the code (the rule diff) |
-| A new capability inside an existing context | New `REQ` rows; a mini-TRD only if the how is unclear |
+| A new capability inside an existing context | New `REQ` rows in the step file their trigger names (or README "Across steps"); a new step is a new file and one context-map row; a mini-TRD only if the how is unclear |
 | A new context, actor or flow with its own cadence | New PRD, then TRD if the gate in [trd-and-adr](trd-and-adr.md#2-when-a-trd-is-worth-writing) says so |
 | A shared contract or the architecture changes | The contract file, then the TRD section that points to it; ADR when irreversible |
 | A task finishes | The plan's `status` and `evidence`, written by the orchestrator at wave end, never per commit |
@@ -57,11 +63,11 @@ docs/product/                   in the target repository
 
 ## 5. Statuses
 
-`draft` → `in-review` → `approved` → `implemented`; `superseded` or `retired` at the end. A PRD stays editable; a TRD or ADR that changes materially is replaced by a new one that links the old. The header holds status, owner and approver, and the date of the last review; a document past 6 months without review is marked stale, never silently trusted.
+`draft` → `in-review` → `approved` → `implemented`; `superseded` or `retired` at the end. A PRD stays editable; a TRD or ADR that changes materially is replaced by a new one that links the old. **An addition the owner asked for keeps the PRD's status:** the request is the owner's word on that row, and anything added beyond the request is an `assumed` row or an open question, never a reason to lower the status. The status lives in the document's README and `INDEX.md` mirrors it; no other document repeats it. The header holds status, owner and approver, and the date of the last review; a document past 6 months without review is marked stale, never silently trusted.
 
 ## 6. Where a product is
 
-The documents carry the state, so any session finds the stage from them. Read statuses from `INDEX.md`; the first row that matches decides.
+The documents carry the state, so any session finds the stage from them. Read statuses from `INDEX.md`; when an open question decides the row, read the PRD README only. The first row that matches decides.
 
 | The documents show | Stage |
 |---|---|

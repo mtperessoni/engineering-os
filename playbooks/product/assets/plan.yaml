@@ -10,7 +10,7 @@ tasks:
     phase: skeleton
     depends_on: []
     owns: [<path or glob>]
-    context: [<at most 5 references>]
+    context: [<PRD file of the rows>, <PRD README>, <TRD area file or README#contracts>]   # at most 5 references; never a folder
     acceptance: ["<runnable command>"]
     model: sonnet
     effort: medium

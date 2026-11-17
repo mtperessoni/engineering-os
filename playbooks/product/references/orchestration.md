@@ -28,7 +28,7 @@ tasks:
     phase: skeleton
     depends_on: []
     owns: [src/billing/contract/**]     # the only paths this task may edit
-    context: [trd#contracts, adr-004]   # at most 5 references; the executor loads only these
+    context: [prds/PRD-003-billing/02-invoice.md, prds/PRD-003-billing/README.md, trds/TRD-003-billing/01-contract.md, adr-004]   # at most 5 references; the executor loads only these
     acceptance: ["npm test -- billing/contract"]
     model: sonnet                       # sonnet | opus (reason) | haiku
     effort: medium
@@ -38,6 +38,7 @@ log: []                                 # one line per wave end: done, left, nex
 ```
 
 - **Waves and parallelism are derived, never stored.** A task joins a wave when its `depends_on` are `done`; two tasks share a wave only when their `owns` are disjoint. (confirmed: Spec Kit's `[P]` definition; Claude Code agent teams: each teammate owns different files)
+- A task's `context` names the file that holds its rows, plus the PRD README; never a folder.
 - **Coverage check** (read-only, before the sheet): every `REQ` of the phase has at least one task, every task has at least one `REQ`, no `owns` overlap inside a wave, every `acceptance` is a runnable command. A gap is fixed or asked, never dispatched.
 - Only the orchestrator sets `status`, and only on evidence; an executor's "done" is a claim until the check ran. (stale status was a documented failure)
 

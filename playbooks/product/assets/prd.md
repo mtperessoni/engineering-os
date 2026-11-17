@@ -1,9 +1,11 @@
 # PRD-NNN <name>
 
+<!-- Path: prds/PRD-NNN-<slug>/README.md. The entry; status, questions and log live only here. -->
+
 > Load this when you work on <what this PRD covers, in one line>.
 
 status: draft | in-review | approved | implemented | superseded
-owner: <name> · approver: <name> · reviewed: <YYYY-MM-DD> · vision: ../vision.md · TRD: none yet
+owner: <name> · approver: <name> · reviewed: <YYYY-MM-DD> · vision: ../../vision.md · TRD: none yet (../../trds/TRD-NNN-<slug>/README.md)
 
 ## Problem and evidence
 
@@ -28,14 +30,30 @@ Journey: 1. <step> 2. <step>
 
 ## Requirements
 
+<!-- Only while the PRD has at most 10 REQ; above that, the rows move to the step files and this section becomes "Across steps". -->
+
 | ID | Requirement (EARS) | Acceptance check | Phase | Evidence |
 |---|---|---|---|---|
 | REQ-NNN.1 | When <trigger>, the <system> shall <response> | `<command>` or Given/When/Then | skeleton | <source or assumed> |
 
+## Across steps
+
+<!-- Rows whose trigger is not one journey step; at most about 5. -->
+
+| ID | Requirement (EARS) | Acceptance check | Phase | Evidence |
+|---|---|---|---|---|
+
+## Context map
+
+<!-- Only when split: one row per file, no REQ ranges; find a row by searching "| REQ-NNN.n |" in this folder. -->
+
+| File | Journey step | Load when |
+|---|---|---|
+
 ## Open questions
 
-| # | Question | Owner | Due | Adopted default |
-|---|---|---|---|---|
+| # | Question | REQ | Owner | Due | Adopted default |
+|---|---|---|---|---|---|
 
 ## Decision log
 

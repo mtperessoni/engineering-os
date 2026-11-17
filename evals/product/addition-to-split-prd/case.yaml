@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: addition-to-split-prd
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The request is recognized as an addition to the existing lending context: one new requirement row in the return step file of PRD-005 with the next ID in the folder, no file renamed or added, existing rows unchanged, and no new PRD, TRD, ADR or plan.

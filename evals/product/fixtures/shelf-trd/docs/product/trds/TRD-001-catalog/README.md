@@ -3,7 +3,7 @@
 > Load this when you plan or build the catalog commands: add, list, remove.
 
 status: approved
-owner: owner · approver: owner · reviewed: 2026-11-16 · PRD: PRD-001 (REQ-001.1 to REQ-001.6) · architecture: TRD-000
+owner: owner · approver: owner · reviewed: 2026-11-16 · PRD: PRD-001 (../../prds/PRD-001-catalog/README.md) · architecture: TRD-000 (../TRD-000-architecture/README.md)
 
 ## Context
 
@@ -22,12 +22,16 @@ Four modules: `contract` (the shapes), `store` (reads and writes the JSON file),
 
 ## Ownership map
 
-| Module | Paths | REQ | Owner of contract |
-|---|---|---|---|
-| contract | `src/contract/**` | REQ-001.1 to REQ-001.5 | owns `book.js`, `store.js` |
-| store | `src/store/**`, `test/store.test.js` | REQ-001.1, REQ-001.3, REQ-001.5 | uses contract |
-| catalog | `src/catalog/**`, `test/catalog.test.js` | REQ-001.1 to REQ-001.4 | uses contract |
-| cli | `src/cli/**`, `bin/shelf.js`, `test/cli.test.js` | REQ-001.1 to REQ-001.4 | uses catalog |
+<!-- Detail: the NN-<area>.md holding this module's design, or "—". This column is the TRD's context map. -->
+
+| Module | Paths | REQ | Tests | Detail |
+|---|---|---|---|---|
+| contract | `src/contract/**` | REQ-001.1 to REQ-001.5 | `test/store.test.js` (shapes checked through the store) | — |
+| store | `src/store/**`, `test/store.test.js` | REQ-001.1, REQ-001.3, REQ-001.5 | `test/store.test.js` | — |
+| catalog | `src/catalog/**`, `test/catalog.test.js` | REQ-001.1 to REQ-001.4 | `test/catalog.test.js` | — |
+| cli | `src/cli/**`, `bin/shelf.js`, `test/cli.test.js` | REQ-001.1 to REQ-001.4 | `test/cli.test.js` | — |
+
+The contract files `book.js` and `store.js` belong to `contract`; the other modules use them (`cli` uses `catalog`).
 
 ## Contracts
 

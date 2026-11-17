@@ -3,7 +3,7 @@
 > Load this when you work on book status, page progress or reading statistics.
 
 status: approved
-owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../vision.md · TRD: none yet
+owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../../vision.md · TRD: none yet
 
 ## Problem and evidence
 
@@ -40,8 +40,8 @@ Journey: 1. mark a book reading 2. record the page 3. see the totals
 
 ## Open questions
 
-| # | Question | Owner | Due | Adopted default |
-|---|---|---|---|---|
+| # | Question | REQ | Owner | Due | Adopted default |
+|---|---|---|---|---|---|
 
 ## Decision log
 

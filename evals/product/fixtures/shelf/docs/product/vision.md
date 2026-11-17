@@ -20,7 +20,7 @@ No accounts, no sync between devices, no recommendations: they need a server, an
 
 ## PRD map
 
-| PRD | Context | First release phase | Status |
-|---|---|---|---|
-| PRD-001 | Catalog of books | skeleton | approved |
-| PRD-002 | Reading progress | skeleton | approved |
+| PRD | Context | First release phase |
+|---|---|---|
+| PRD-001 | Catalog of books | skeleton |
+| PRD-002 | Reading progress | skeleton |

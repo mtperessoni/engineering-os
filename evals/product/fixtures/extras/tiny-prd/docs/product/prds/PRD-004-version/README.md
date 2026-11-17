@@ -3,7 +3,7 @@
 > Load this when you work on how Shelf reports its own version.
 
 status: approved
-owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../vision.md · TRD: none yet
+owner: owner · approver: owner · reviewed: 2026-11-16 · vision: ../../vision.md · TRD: none yet
 
 ## Problem and evidence
 
@@ -35,8 +35,8 @@ A reader reporting a problem cannot say which Shelf they run. Evidence: owner in
 
 ## Open questions
 
-| # | Question | Owner | Due | Adopted default |
-|---|---|---|---|---|
+| # | Question | REQ | Owner | Due | Adopted default |
+|---|---|---|---|---|---|
 
 ## Decision log
 
