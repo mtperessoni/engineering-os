@@ -11,8 +11,11 @@ Answer by number; "ok" accepts a whole item. Nothing is written to `docs/` until
 
 3. **Proposed PRDs** (one per context; the signal that justifies each split)
 
-| # | PRD | Context and actor | Why separate | First phase |
+| # | PRD | Context and actor | Why separate | Expected REQ · files · first phase |
 |---|---|---|---|---|
+
+<!-- Example cell: `13 · README + 01-search, 02-checkout · skeleton`. -->
+
 
 4. **Leaving out** (product non-goals, each with its reason)
 

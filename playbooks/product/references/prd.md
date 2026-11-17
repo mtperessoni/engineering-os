@@ -15,14 +15,18 @@ There is no product-level PRD that keeps growing. The product level is `vision.m
 | Two flows with different actors, triggers or release cadence | Two PRDs |
 | A module with its own users or consumers | Its own PRD |
 | Admin or configuration that governs another flow | A section of that PRD, its own PRD only with its own journey |
-| A PRD that would pass 20 `REQ` or about 200 lines | Split by capability before writing it; the split is proposed to the owner on the sheet, with the expected `REQ` count per PRD |
+| A PRD that would pass 20 `REQ` | Split by capability before writing it; the split is proposed to the owner on the sheet, with the expected `REQ` count and files per PRD |
 | A small feature inside an existing context | No PRD: new `REQ` rows ([product-docs §4](product-docs.md#4-when-a-change-touches-a-document)) |
+
+A capability that ships on its own is a PRD; a step of its journey is a file inside it. A file never stands in for a PRD split, and more than 4 steps means two PRDs.
 
 A first release is the **walking skeleton**: the smallest set of PRDs and `REQ` that works end to end. Later PRDs are added as needed; nothing is written for work nobody will start.
 
 **At scale.** When the owner narrates many capabilities, cluster them into contexts first, estimate the `REQ` of each cluster, and write PRDs only for the first release. Later contexts stay on the `vision.md` PRD map as `planned`, one line each, with no PRD file. A first release that would need more than about 4 PRDs is cut down before any PRD is written: keep only the contexts without which the end-to-end path breaks. The grouping is the skill's job; ask the owner only when two groupings are close. (confirmed: Patton; Shape Up keeps no backlog; BMAD writes a PRD only when more than one person must agree or more than one epic must not diverge)
 
 ## 2. What a PRD holds
+
+`README.md` holds every section below; the `REQ` rows sit in it up to 10 `REQ`, then in one file per journey step (§3).
 
 | Section | Required | Notes |
 |---|---|---|
@@ -32,7 +36,9 @@ A first release is the **walking skeleton**: the smallest set of PRDs and `REQ` 
 | Goals and metrics | yes | each goal measurable: a number, a threshold or an observable state |
 | Non-goals | yes | things that could reasonably be goals and are deliberately excluded, each with its reason; not negated goals ("must not crash") |
 | Requirements | yes | the `REQ` table of §3 |
-| Open questions | yes, may be empty | question, owner (a person, never a document), due, adopted default (a value, never "decide later"); a question about how to build belongs to the TRD, not here |
+| Across steps | when split | rows with no single-step trigger, at most about 5 |
+| Context map | when split | file, journey step, load when |
+| Open questions | yes, may be empty | each cites its `REQ`, only in the README; question, owner (a person, never a document), due, adopted default (a value, never "decide later"); a question about how to build belongs to the TRD, not here |
 | Decision log | yes | dated one-liners; why a requirement changed, never what the diff already shows |
 | Risks and assumptions | when they exist | |
 | Dependencies | when they exist | other PRDs, external systems |
@@ -43,6 +49,7 @@ Disputed in the sources and left out unless the owner asks: priority per require
 
 `| ID | Requirement (EARS) | Acceptance check | Phase | Evidence |`
 
+- **Home of a row**: the journey step its EARS trigger names; no single trigger means README "Across steps". Merge a step with fewer than 3 `REQ` into its neighbour. When a README-only PRD would pass 10 `REQ`, the new rows go to a new step file `01-<step>.md` (a context-map row is added) and the existing rows stay in the README: rows never move between files after approval.
 - **ID** `REQ-<prd>.<n>`, stable, never reused, one behavior per row (singular).
 - **EARS** keeps each row in one sentence: `When <trigger>, the <system> shall <response>`; `While <state>, …`; `If <unwanted condition>, then the <system> shall <response>`; `Where <feature included>, …`; plain `The <system> shall …` for always-true. (confirmed: Mavin, Rolls-Royce 2009; Kiro uses it)
 - **Acceptance check**: a command, a test name or a Given/When/Then scenario an agent can run or a person can verify. A row with no check is not ready.
@@ -56,7 +63,7 @@ The define phase asks, never guesses ([R-ASK-01]): at most 4 numbered questions 
 
 ## 5. Ready for the TRD
 
-All of: every `REQ` has an acceptance check; non-goals exist; each goal has a measurable metric; no open question that blocks a `REQ` of the `skeleton` phase; the owner has approved the PRD's status as `approved`. A PRD that fails one of these returns the missing items as questions, not as filler text.
+All of (checked across the README and every step file; the context map lists exactly the files in the folder): every `REQ` has an acceptance check; non-goals exist; each goal has a measurable metric; no open question that blocks a `REQ` of the `skeleton` phase; the owner has approved the PRD's status as `approved`. A PRD that fails one of these returns the missing items as questions, not as filler text.
 
 ## 6. Anti-patterns
 

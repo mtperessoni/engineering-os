@@ -7,7 +7,9 @@
   topics: <comma-separated words a reader would search>
   status: draft
 
-- path: prds/PRD-001-<slug>.md
+<!-- One entry per document's README.md; never a step or area file. Topics include each step's words. -->
+
+- path: prds/PRD-001-<slug>/README.md
   title: <what the PRD covers>
   topics: <words>
   status: draft

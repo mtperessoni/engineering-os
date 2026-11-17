@@ -18,5 +18,7 @@ status: draft | approved · owner: <name> · reviewed: <YYYY-MM-DD>
 
 ## PRD map
 
-| PRD | Context | First release phase | Status |
-|---|---|---|---|
+<!-- No status here: a PRD's status lives in its README and INDEX.md. `planned` lines have no PRD folder yet. -->
+
+| PRD | Context | First release phase |
+|---|---|---|

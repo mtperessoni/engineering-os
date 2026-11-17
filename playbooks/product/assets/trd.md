@@ -1,9 +1,11 @@
 # TRD-NNN <name>
 
+<!-- Path: trds/TRD-NNN-<slug>/README.md. The entry; header, map, contracts and decisions live here. -->
+
 > Load this when you plan or build <what this TRD designs, in one line>.
 
 status: draft | in-review | approved | implemented | superseded
-owner: <name> · approver: <name> · reviewed: <YYYY-MM-DD> · PRD: PRD-NNN (REQ-NNN.1 to REQ-NNN.n) · architecture: TRD-000
+owner: <name> · approver: <name> · reviewed: <YYYY-MM-DD> · PRD: PRD-NNN (../../prds/PRD-NNN-<slug>/README.md) · architecture: TRD-000 (../TRD-000-architecture/README.md)
 
 ## Context
 
@@ -20,8 +22,10 @@ owner: <name> · approver: <name> · reviewed: <YYYY-MM-DD> · PRD: PRD-NNN (REQ
 
 ## Ownership map
 
-| Module | Paths | REQ | Owner of contract |
-|---|---|---|---|
+<!-- Detail: the NN-<area>.md holding this module's design, or "—". This column is the TRD's context map. -->
+
+| Module | Paths | REQ | Tests | Detail |
+|---|---|---|---|---|
 
 ## Contracts
 
@@ -42,6 +46,8 @@ owner: <name> · approver: <name> · reviewed: <YYYY-MM-DD> · PRD: PRD-NNN (REQ
 <Security, privacy, observability, rollout and rollback, each in a line or marked not applicable with the reason.>
 
 ## Test strategy
+
+<Only for checks outside a module's own tests (end-to-end, performance); the module tests are in the map's Tests column.>
 
 | REQ | Where its acceptance check runs |
 |---|---|

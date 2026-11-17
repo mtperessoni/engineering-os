@@ -1,7 +1,7 @@
 # Task brief — <task id> <title>
 
 Goal: <one sentence: the behavior this task adds>
-Satisfies: <REQ IDs>. Read their rows in `<prd path>` and the TRD section `<anchor>`; read nothing else unless a step needs it.
+Satisfies: <REQ IDs>. Read their rows in `<the PRD file that holds them>` and `<PRD README>` (non-goals, rows across steps); the TRD file `<area file or README#anchor>`; read nothing else unless a step needs it.
 Paths (at most 5): <files or globs to read or edit>
 Owns: <the only paths you may edit>. Everything else is read-only; a needed change elsewhere, or to a frozen contract (<frozen paths>), comes back as a gap, never as an edit.
 How: write the failing test for each `REQ` first and see it fail for the missing behavior; make the smallest change that passes; one commit with the `REQ` IDs in its message.

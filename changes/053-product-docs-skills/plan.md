@@ -32,6 +32,20 @@ The owner narrates a product; one command, `/product`, finds where it is, organi
 | Orchestrator on the balanced tier; deep tier only in subagents | EFF-34 |
 | Commits only when the owner asks | R-OUT-01, R-GIT-01 |
 
+## Generated documents are folders
+
+Decision: every PRD and TRD the playbook writes is a folder whose `README.md` is the entry (status, questions, log, ownership map live only there). Above 10 `REQ` a PRD adds 2 to 4 step files (`NN-<step>.md`, 3 to 10 `REQ`, about 80 lines each), one per journey step; a TRD above about 150 lines adds area files (about 120 lines each, 300 in all) by module group, named in the ownership map's `Detail` column. ADRs and plans stay single files.
+
+Why: a link to the folder's README never changes when a document grows, so the first split moves no INDEX entry, plan `context:` or brief; an executor reads its step file plus the README instead of the whole PRD, and a TRD reader skips modules it does not own. Design and approval read the whole folder, so small documents stay a README alone (reviewed in `scratchpad/opus-structure-review.md`, verdict go with changes; probable gain, about 1,000 tokens per PRD read and more per TRD read, not measured on a real run).
+
+Numbers (they win over anything older here): README-only PRD up to 10 `REQ`; step file 3 to 10 `REQ`, about 80 lines; PRD cap 20 `REQ` with the README up to about 100 lines and no total-line cap; 2 to 4 step files, more than 4 steps means two PRDs; TRD README alone up to about 150 lines, then area files up to about 120, 300 in all; TRD-000 is a folder like the others. No `REQ` range index is kept anywhere: a row is found by searching `| REQ-003.12 |` in the folder, and a row keeps its file after approval.
+
+Status rule found by the evaluation: an addition the owner asked for keeps the PRD's status (the request is the owner's word on that row; anything beyond it is an `assumed` row or an open question). The status lives in the document's README and `INDEX.md` mirrors it; `vision.md` carries none.
+
+Evaluation of the folder layout (2026-11-17; the playbook installed in `~/.claude/skills`, six cases run with the skill, graded by separate subagents against each case's own `graders/`): big-narration-organization 8/8 (4 PRDs: two README-only, two split into a README and 2 step files, nothing over its cap), two-approved-prds 8/8 (three TRD folders, a reviewer in a fresh context fixed 11 findings), plan-from-approved-trds 8/8, addition-to-split-prd 5/5 (the new row landed in the step file of its trigger, no file renamed), small-addition-existing-product 4/4, narration-three-contexts 6/7 (the failing assertion was test wording about the untracked `intake.md`, fixed). Not exercised by any run: a TRD that crosses about 150 lines and so needs area files (only the `split-prd` fixture shows one), and no run read the documents as a later agent would. The evaluation also showed `vision.md` duplicating each PRD's status and two runs treating the status of an edited PRD differently; both are fixed above.
+
+Older documents: a single-file PRD or TRD written before this is read as it is, and becomes a folder only when it first needs a second file, with its INDEX path and inbound links updated in the same edit. Nothing is batch-migrated.
+
 ## Evaluation (skill-creator method; assertions written before the runs; runs and graders are separate subagents)
 
 Cycle 1, three skills: 94.3/60.0, 100/74.7, 84.3/55.7 percent (with/without). Cycle 2, one entry skill (the content later became the playbook unchanged): 10 cases, 98.3 % with against 49.1 % without.
