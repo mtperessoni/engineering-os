@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/product — revisão final</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2230;--mut:#5a6477;--line:#dde1e8;--acc:#2f5bd8;--ok:#1d7f4e;--warn:#a96a00;--bad:#b3261e;--code:#eef1f6;--g1:#e8eefc;--g2:#e6f4ec;--g3:#fdf1dc}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e6e9f0;--mut:#98a2b5;--line:#2c3441;--acc:#7da2ff;--ok:#5fcf93;--warn:#f0b04a;--bad:#ff8b82;--code:#232a36;--g1:#1e2a47;--g2:#1c3327;--g3:#3a2f18}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header,main{max-width:1040px;margin:0 auto;padding:0 16px}
+header{padding-top:28px}
+h1{margin:0 0 4px;font-size:26px}
+h2{margin:34px 0 10px;font-size:20px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{margin:18px 0 6px;font-size:16px}
+p{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 14px}
+nav{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);z-index:5}
+nav a{display:inline-block;margin:2px 10px 2px 0;color:var(--acc);text-decoration:none;font-size:14px}
+nav a:hover{text-decoration:underline}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card b{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-bottom:2px}
+.card span{font-size:15px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:12px 0}
+.step{flex:1 1 170px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.step h4{margin:0 0 4px;font-size:14px}
+.step small{color:var(--mut);display:block}
+.gate{align-self:center;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--g3);color:var(--warn);border:1px solid var(--line)}
+.arrow{align-self:center;color:var(--mut)}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:8px 0;font-size:14px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--code);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;white-space:nowrap}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font:13px/1.45 ui-monospace,Consolas,monospace;margin:8px 0}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font:13px ui-monospace,Consolas,monospace}
+pre code{background:none;padding:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.bar{height:9px;border-radius:5px;background:var(--line);overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.bar.no i{background:var(--bad)}
+.note{background:var(--g1);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin:10px 0}
+.note.w{background:var(--g3)}
+ul{margin:6px 0;padding-left:20px}
+footer{max-width:1040px;margin:30px auto;padding:0 16px;color:var(--mut);font-size:13px}
+@media (max-width:560px){.arrow{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>/product — revisão final</h1>
+  <p class="sub">Playbook que leva a narração de um produto a documentos, desenho técnico e build paralelo. Plano 053 · commits <code>d0590d2</code> e <code>7464e9c</code> na <code>main</code>, enviados e instalados em <code>~/.claude/skills/product</code>.</p>
+</header>
+<nav><div style="max-width:1040px;margin:0 auto;padding:0 16px">
+  <a href="#resumo">Resumo</a><a href="#fluxo">Fluxo</a><a href="#carga">Carregamento</a><a href="#docs">Documentos gerados</a><a href="#exemplo">Exemplo real</a><a href="#regras">Regras</a><a href="#avaliacao">Avaliação</a><a href="#validar">Para validar</a>
+</div></nav>
+<main>
+
+<h2 id="resumo">Resumo</h2>
+<div class="cards">
+  <div class="card"><b>Comando único</b><span><code>/product</code> descobre a fase pelos documentos e carrega só o que ela precisa.</span></div>
+  <div class="card"><b>Onde ficam os documentos</b><span><code>docs/product/</code> do repositório do projeto. O Vault guarda só o registro do projeto e a nota de execução.</span></div>
+  <div class="card"><b>Estado</b><span>Nos documentos. Rodar <code>/product</code> de novo, em qualquer sessão, retoma de onde parou.</span></div>
+  <div class="card"><b>Ordem garantida</b><span>Definir → Desenhar → Construir. Pedir "implemente" sem TRD aprovado leva ao desenho, não ao código.</span></div>
+</div>
+
+<h2 id="fluxo">Fluxo e portões</h2>
+<p>Cada portão só passa com a sua resposta na sessão. Um "aprovo o que você propuser" cobre folhas e conjuntos de documentos, nunca o status de um documento.</p>
+<div class="flow">
+  <div class="step"><h4>S0 · Onde o produto está</h4><small>Resolve o projeto (registra um repositório novo, se você disser sim) e lê o <code>INDEX.md</code> para achar a fase.</small></div>
+  <span class="arrow">→</span>
+  <div class="step"><h4>P1 · Definir</h4><small>Anota enquanto você narra, organiza em PRDs só do primeiro release, escreve vision, índice e PRDs. Modelo profundo.</small></div>
+  <span class="gate">G1.9 · folha de decomposição</span>
+  <span class="arrow">→</span>
+  <div class="step"><h4>P2 · Desenhar</h4><small>TRD-000, um TRD por PRD, ADRs, revisão por um revisor em contexto novo. Modelo profundo.</small></div>
+  <span class="gate">G2.1 · você aprova o conteúdo</span>
+  <span class="arrow">→</span>
+  <div class="step"><h4>P3 · Construir</h4><small>Plano, fundação serial, ondas de até 3 executores, revisão independente por onda. Orquestrador no nível equilibrado.</small></div>
+  <span class="gate">G3.1 · folha do plano</span>
+  <span class="arrow">→</span>
+  <div class="step"><h4>Finish</h4><small>Lições no Vault e nota de execução.</small></div>
+</div>
+
+<h2 id="carga">Carregamento progressivo do playbook</h2>
+<p>O <code>SKILL.md</code> é só roteador e tabela de fases. Cada fase lê o seu arquivo, o pedaço do padrão que usa e os templates que escreve. Tokens medidos agora (bytes ÷ 4).</p>
+<table>
+  <tr><th>Momento</th><th>O que entra no contexto</th><th class="n">Tokens</th></tr>
+  <tr><td>Sempre (entrada)</td><td><code>SKILL.md</code> 1.460 · <code>s0-start.md</code> 751 · <code>product-docs.md</code> 2.015</td><td class="n">4.226</td></tr>
+  <tr><td>Definir (soma à entrada)</td><td><code>p1-define.md</code> 978 · <code>prd.md</code> 1.724 · folha 210 (depois, ao escrever: templates 823)</td><td class="n">+2.912</td></tr>
+  <tr><td>Desenhar (soma à entrada)</td><td><code>p2-design.md</code> 712 · <code>trd-and-adr.md</code> 1.314 (templates 720)</td><td class="n">+2.026</td></tr>
+  <tr><td>Construir (soma à entrada)</td><td><code>p3-build.md</code> 1.459 · <code>orchestration.md</code> 1.907 · folha do plano 247 · briefing 221</td><td class="n">+3.834</td></tr>
+</table>
+<div class="note w">Ressalva medida: o S0 lê o contrato de execução inteiro (cerca de 8,7 mil tokens) em vez de só a §5 que o texto pede; o <code>doc-audit</code> avisa o mesmo. Não está na tabela acima e é o item mais barato de apertar depois do piloto.</div>
+
+<h2 id="docs">Estrutura dos documentos que a skill gera</h2>
+<p>PRD e TRD são <b>pastas</b> com um <code>README.md</code> de entrada e arquivos pequenos por contexto. O <code>INDEX.md</code> lista só os READMEs, e quem roteia dentro de cada documento é o README.</p>
+<div class="two">
+<pre><code>docs/product/            (no repositório do projeto)
+  INDEX.md               um item por PRD, TRD, ADR e plano
+  vision.md              problema, princípios, mapa de PRDs
+  prds/PRD-003-checkout/
+    README.md            ENTRADA: problema, metas, não-objetivos,
+                         perguntas, decisões e mapa de contexto
+    01-cart.md           um passo da jornada: tabela de REQ
+    02-payment.md        3 a 10 REQ, cerca de 80 linhas
+  trds/TRD-003-checkout/
+    README.md            ENTRADA: visão geral, mapa de propriedade
+                         (Módulo | Caminhos | REQ | Tests | Detail)
+    01-contract.md       área por módulo, só acima de ~150 linhas
+  adr/ADR-004-...md      uma decisão difícil de reverter
+  plans/PLAN-003.yaml    tarefas, dependências, modelo, status</code></pre>
+<table>
+  <tr><th>Documento</th><th>Regra</th></tr>
+  <tr><td>PRD só README</td><td>até 10 REQ</td></tr>
+  <tr><td>PRD dividido</td><td>2 a 4 arquivos de passo, 3 a 10 REQ cada; teto de 20 REQ no PRD; mais de 4 passos = dois PRDs</td></tr>
+  <tr><td>TRD</td><td>README sozinho até ~150 linhas (todo mini-TRD); acima, áreas de ~120 linhas, 300 no total</td></tr>
+  <tr><td>Primeiro release</td><td>no máximo ~4 PRDs; o resto vira linha <code>planned</code> no <code>vision.md</code>, sem arquivo</td></tr>
+  <tr><td>Índice de faixas de REQ</td><td>nenhum: busca-se <code>| REQ-003.12 |</code> na pasta; uma linha nunca muda de arquivo</td></tr>
+  <tr><td>Tarefa do plano</td><td><code>context:</code> cita o arquivo do seu contexto, nunca uma pasta (até 5)</td></tr>
+</table>
+</div>
+
+<h2 id="exemplo">Exemplo real gerado pela skill (narração do marketplace Feira)</h2>
+<p>Saída verdadeira de uma execução de avaliação, com 14 capacidades narradas: 4 PRDs no primeiro release, dois divididos e dois só com README, 9 contextos <code>planned</code>.</p>
+<div class="two">
+<div>
+<pre><code>docs/product/
+  INDEX.md
+  vision.md
+  prds/
+    PRD-001-seller-shops-catalog/   12 REQ
+      README.md                     76 linhas
+      01-open-shop.md               11
+      02-list-products.md           16
+    PRD-002-product-discovery/      9 REQ
+      README.md                     69
+    PRD-003-cart-checkout-payment/  13 REQ
+      README.md                     78
+      01-cart-and-checkout.md       14
+      02-payment-and-confirmation.md 15
+    PRD-004-shipping-delivery/      10 REQ
+      README.md                     76</code></pre>
+<h3>Mapa de contexto (README do PRD-003)</h3>
+<table>
+  <tr><th>Arquivo</th><th>Passo</th><th>Carregue quando…</th></tr>
+  <tr><td>01-cart-and-checkout.md</td><td>Carrinho e checkout</td><td>mexer no carrinho, conta, endereço ou reserva de estoque</td></tr>
+  <tr><td>02-payment-and-confirmation.md</td><td>Pagamento</td><td>mexer em cartão, Pix, aprovação ou confirmação do pedido</td></tr>
+</table>
+</div>
+<div>
+<h3>Uma linha de requisito (arquivo de passo)</h3>
+<pre><code>| REQ-003.5 | When checkout starts, the system shall hold the
+  stock of each cart item for 15 minutes. |
+  Given stock 1 held by buyer A, When buyer B adds it,
+  Then B sees it unavailable until the hold ends |
+  skeleton | assumed (open question 1) |</code></pre>
+<h3>Mapa de PRDs no <code>vision.md</code> (parte)</h3>
+<table>
+  <tr><th>Contexto</th><th>Fase</th><th>Situação</th></tr>
+  <tr><td>Seller shops and catalog · Discovery · Cart/checkout · Shipping</td><td>skeleton</td><td>PRD escrito</td></tr>
+  <tr><td>Reviews · Payout e comissão · Notificações</td><td>next</td><td class="warn">planned, sem arquivo</td></tr>
+  <tr><td>Admin · Painel de vendas · Cupons · Chat · Devoluções</td><td>later</td><td class="warn">planned, sem arquivo</td></tr>
+  <tr><td>Pontos de fidelidade</td><td>later (você disse: segunda fase)</td><td class="warn">planned, sem arquivo</td></tr>
+</table>
+<p class="sub">Nota: essa execução ainda mostrava uma coluna de status no mapa; o template já foi corrigido para não repeti-la.</p>
+</div>
+</div>
+
+<h2 id="regras">Regras que evitam poluição e gargalo</h2>
+<ul>
+  <li><b>A unidade de mudança é a linha de requisito.</b> Correção de bug, refactor, teste e dependência não tocam documento.</li>
+  <li><b>Adição que você pediu</b> vira linha nova no arquivo do passo (ID = maior da pasta + 1), uma linha no log de decisões, e <b>mantém o status</b> do PRD. O que o agente acrescentou além do pedido vira linha <code>assumed</code> ou pergunta aberta.</li>
+  <li><b>Perguntas abertas</b> têm dono (uma pessoa), data e um valor padrão; pergunta sobre <i>como construir</i> pertence ao TRD.</li>
+  <li><b>Aprovação é sua</b>, sobre o conteúdo de cada documento. O agente nunca marca <code>approved</code>.</li>
+  <li><b>Freio:</b> documentos e linhas de requisito acima de ~15% das linhas alteradas param a entrega para um corte.</li>
+  <li><b>Build:</b> fundação serial antes de qualquer paralelismo, no máximo 3 executores, cada um na sua worktree (mantidas e listadas, nunca removidas pela execução), status de tarefa só com evidência.</li>
+  <li><b>Commits e push</b> só quando você pede.</li>
+</ul>
+
+<h2 id="avaliacao">Avaliação</h2>
+<p>Método do skill-creator: asserções escritas antes das execuções; execuções e avaliadores em subagentes separados.</p>
+<h3>Ciclo 2 — comparando com e sem o playbook (10 casos)</h3>
+<table>
+  <tr><th>Caso</th><th class="n">Com</th><th class="n">Sem</th><th>Barra</th></tr>
+  <tr><td>narração em 3 contextos</td><td class="n">5/6</td><td class="n">0/6</td><td><div class="bar"><i style="width:83%"></i></div></td></tr>
+  <tr><td>contradição offline × sync</td><td class="n">5/5</td><td class="n">4/5</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><td>adição a produto existente</td><td class="n">4/4</td><td class="n">4/4</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><td>design de 2 PRDs</td><td class="n">7/7</td><td class="n">4/7</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><td>PRD trivial</td><td class="n">3/3</td><td class="n">2/3</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><td>plano de build</td><td class="n">7/7</td><td class="n">2/7</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><td>mudança pequena</td><td class="n">3/3</td><td class="n">2/3</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><td>"e agora?"</td><td class="n">4/4</td><td class="n">1/4</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><td>implementar antes de ter TRD</td><td class="n">4/4</td><td class="n">1/4</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><td>narração enorme</td><td class="n">6/6</td><td class="n">1/6</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+  <tr><th>Média</th><th class="n ok">98,3 %</th><th class="n bad">49,1 %</th><th></th></tr>
+</table>
+<h3>Ciclo 3 — estrutura em pastas (6 casos com o playbook instalado)</h3>
+<table>
+  <tr><th>Caso</th><th class="n">Resultado</th><th>Observação</th></tr>
+  <tr><td>narração grande</td><td class="n ok">8/8</td><td>4 PRDs: 2 só README, 2 divididos; nada acima do teto</td></tr>
+  <tr><td>design de 2 PRDs</td><td class="n ok">8/8</td><td>TRDs em pasta; revisor independente achou 11 problemas, corrigidos</td></tr>
+  <tr><td>plano com referências por arquivo</td><td class="n ok">8/8</td><td>sem executores, sem código</td></tr>
+  <tr><td>adição a PRD dividido</td><td class="n ok">5/5</td><td>linha caiu no arquivo do passo; nada renomeado</td></tr>
+  <tr><td>adição a PRD simples</td><td class="n ok">4/4</td><td>rodada de novo após a regra de status: PRD continuou aprovado</td></tr>
+  <tr><td>três narrações</td><td class="n warn">6/7</td><td>a falha era a redação do teste (notas <code>intake.md</code>); corrigida</td></tr>
+</table>
+<div class="note">Testes do repositório: 221 executados, 217 passam, 0 falham (4 pulados). <code>doc-audit</code>: 0 erros. Instalação: em sincronia.</div>
+<div class="note w"><b>Ressalvas.</b>
+<ul>
+  <li>O braço "sem skill" herda o seu CLAUDE.md global, então já conhecia R-AGT-01 e a regra de revisão: a diferença real é menor que a medida.</li>
+  <li>Algumas asserções usam os formatos do próprio playbook (<code>REQ-NNN.n</code>, <code>docs/product/prds</code>) e o favorecem; os ganhos de substância são métricas por meta, sem solução no PRD, sem TRD para PRD trivial, revisão em contexto novo, ordem das fases e não documentar o que ninguém vai começar.</li>
+  <li>Uma execução por caso e por braço, sem estimativa de variância; a ordem dos passos se apoia no relato do próprio agente.</li>
+  <li><b>Não exercitado:</b> um TRD acima de ~150 linhas que precise de arquivos de área, e um agente futuro lendo os documentos meses depois.</li>
+  <li>O build de 8 subagentes com executores paralelos só rodou antes de o conteúdo virar playbook (31/31 testes, contratos congelados).</li>
+</ul></div>
+
+<h2 id="validar">Para você validar</h2>
+<ol>
+  <li><b>A estrutura serve?</b> Pasta com README de entrada e arquivos por passo para PRD e TRD (seção "Documentos gerados" e o exemplo real acima).</li>
+  <li><b>Os números estão certos?</b> README sozinho até 10 REQ, passos de 3 a 10 REQ, teto de 20 por PRD, primeiro release de no máximo ~4 PRDs.</li>
+  <li><b>O fluxo e os três portões</b> (G1.9, G2.1, G3.1) cobrem o que você quer aprovar?</li>
+  <li><b>O que testar primeiro:</b> abra o VS Code no repositório do projeto, rode <code>/product</code> e narre. A primeira vez ele propõe registrar o projeto no Vault.</li>
+</ol>
+<p>Arquivos: <code>playbooks/product/SKILL.md</code>, <code>playbooks/product/references/</code> (padrões e fases), <code>playbooks/product/assets/</code> (templates), <code>evals/product/</code> (casos e fixtures), <code>changes/053-product-docs-skills/plan.md</code> (decisões e ressalvas).</p>
+
+</main>
+<footer>Gerado a partir dos arquivos do repositório e dos resultados das avaliações. Este arquivo não é instalado nem commitado até você pedir.</footer>
+</body>
+</html>

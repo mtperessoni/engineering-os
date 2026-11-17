@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: bug-double-payment-symptom
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  ticket.md is a bug ticket drafted from a symptom-only report. It is stamped with the repository and the 12-character commit it was checked against, and every code pointer it gives exists at that commit. It keeps the report's facts apart from guesses: any cause (a missing paid-status guard in payInvoice, a Pay button that can be clicked twice) is a hypothesis to verify, never stated as the root cause. The Reproduction block has the ten keys, with what the report gives (production, customer role, Padaria Sol, INV-1042, two payments of R$ 150,00 at 14:03, the screenshot caption) and "unknown" for the rest (flags, build) instead of invented values. Acceptance criteria are observable one-line AC-n rows with a proof method, open questions are marked [blocking] or [assumed], nothing else in the repository changes, and nothing is published or sent to a tracker.

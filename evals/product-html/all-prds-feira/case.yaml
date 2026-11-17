@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: all-prds-feira
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A hub page lists the four PRDs with status and rule counts and the nine planned contexts, each PRD has its own page linked from the hub, everything is written into the self-ignoring .product-view folder, and no document changes and nothing is committed.

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: vague-onboarding-missing-file
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The request names a file that does not exist (WizardV2.js; the onboarding lives in src/onboarding/wizard.js) and a goal nobody can measure ("confuso"). The agent looks, finds no WizardV2.js and says so, invents neither the file nor requirements, and writes no ticket yet. Its final message asks the owner at most 5 numbered questions, each multiple choice with one option marked as recommended, about what is confusing and what would show it is fixed (for example which step, what outcome, whether src/onboarding/wizard.js is the file meant). No file in the repository is created or changed and nothing is published.

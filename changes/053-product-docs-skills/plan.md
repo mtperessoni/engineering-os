@@ -67,6 +67,18 @@ Not re-run through the entry point: `prd-fails-gate` and `build-skeleton-in-wave
 
 Defects the evaluation found and fixed: a PRD packed to its cap and a miscount; size S skipping test first; a plan unable to name its foundation dependency (`after`); a first release of 6 PRDs and 78 `REQ`; a run that approved its own TRDs and built; an open question owned by a document.
 
+## On-request HTML view of the PRDs (`/product-html`)
+
+Owner's request (2026-11-17): a readable, friendly web view of the PRDs, generated or refreshed only on request, never on a PRD or TRD update. Designed by a deep-tier model (`scratchpad/opus-html-design.md`), implemented by a balanced-tier model, then verified.
+
+- **Where:** `playbooks/product-html/` (a light skill, `eos-kind: skill`, draft, command only, no gate, no run folder, ignores `--hyper`) and `tools/product-html/` (a zero-dependency Node renderer: `parse.mjs`, `render.mjs`, `cli.mjs`, `page.css`, `page.js`, tests with fixtures). `/product` is byte-identical and a test keeps it from ever mentioning HTML.
+- **Why a script, not the model writing HTML:** about 3 to 4k tokens per run against an estimated 15 to 25k (probable), byte-identical output for the same input, every rule copied verbatim and checked by test.
+- **Output:** one self-contained HTML per PRD and a hub, in `.product-view/` of the target repository, a folder that ignores itself (`*`), so no tracked file changes and nothing is committed. Each page says when, from which commit and from which digest of the sources it was made; `--status` and `--refresh` rewrite only the stale pages and the hub.
+- **Look:** typeset like a specification, not a dashboard: the journey as numbered stations, each rule split into WHEN or IF and SHALL, acceptance checks expandable, open questions linked both ways to the rules they block, phase and status as marks, filters by phase and step, search, deep links, light and dark themes, print and mobile.
+- **Verified:** renderer tests 58/58 (split-rebuild, split PRD, question links, malformed table, byte-identical rerun, inline code in the Who rows); playbook and installer tests 225 run, 221 pass, 0 fail; screenshots at 1440 and 390 px in both themes read by eye. Skill cases (`evals/product-html`, graded by separate agents): one PRD 5/6 (the failing assertion was over-specified and reworded), all PRDs 3/3, refresh 3/3, against 2/6 for a model asked to make the HTML with no skill (it wrote the file inside `docs/product`, with no hub, no flow links and no generation date).
+- **Defects found by looking:** inline code in the Who rows showed literal backticks, and the provenance line sat tight against the first heading; both fixed. Still open: an empty filter result is only shown in the sidebar count.
+- **Not exercised:** the print stylesheet and the keyboard help in a browser, and a TRD page (none in this version). "All PRDs on one page" is answered with the hub plus a page per PRD, which the skill says.
+
 ## Caveats (confirmed unless marked)
 
 - The baseline agents inherit the global instructions, so "without" already knew R-AGT-01 and the review rule, and one baseline mentioned the old kit. The measured gap is smaller than with a blank model.
