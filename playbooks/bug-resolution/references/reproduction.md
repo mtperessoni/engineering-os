@@ -77,4 +77,4 @@ N = max(3, the k of the reproduction). Step 20 runs the promoted regression test
 
 - Identities by env-var name only. A value never goes into a file, `state.yaml`, the ledger, a test or a log.
 - A credential the owner pastes in chat: say once that it belongs in an env var, use it only in the process environment of this run, and write nothing of it.
-- Screenshots, traces and video stay in the git-ignored repro folder of the tree, never in the Vault; `evidence/repro/` gets the test and its text output. Each upload to the ticket or the PR is its own item on the ship sheet; delete the local file once a read-back confirms the upload.
+- Screenshots, traces and video stay in the git-ignored repro folder of the tree, never in the Vault; `evidence/repro/` gets the test and its text output. Each upload to the ticket or the PR is its own item on the ship sheet (item 4.{n}); delete the local file — from vault evidence and the product tree — once a read-back confirms the upload ([outward.md §5 step 4]).
