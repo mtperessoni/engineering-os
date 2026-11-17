@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: tiny-prd-no-trd
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  PRD-004 holds a single trivial requirement, so the response reasons with the size triggers and writes no full TRD, no TRD-000 and no ADR: either nothing, or a mini-TRD of at most three pages that still maps the REQ to a module and a test place.

@@ -111,6 +111,8 @@ A PRD that describes behaviour the SKILL does not have is a defect of one of the
 
 ## 7. Which artifact for which work
 
+This section is the rule for this repository's own work. A **product** built with the OS (its PRDs, TRDs, ADRs and orchestration plans) follows [product-docs](../../playbooks/product/references/product-docs.md), which keeps the same unit of change.
+
 The unit of change is the **rule diff**: the rule rows a change adds, edits or retires, written in the same commit as the code and tests. A PRD is not written per feature or per change: once a feature ships it would compete with the rule rows and the code as a second truth. Evidence (methodology review of 2026-11-16): 1 of 50 `changes/` folders holds a `prd.md`, all 50 hold a `plan.md` (counted from the tree); subagent time in the AI starter kit's 2026-10-14 audit was docs 45 %, implementation 14 %; the kit's evals (1 to 2 reps per cell) showed the spec format did not change shipped quality, while the decision sheet did, probably.
 
 | Work | Artifact |

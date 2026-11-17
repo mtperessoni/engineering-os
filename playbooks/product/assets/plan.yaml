@@ -1,0 +1,19 @@
+# PLAN-NNN: the schema is in references/orchestration.md §2. Agents edit only `status` and `evidence`.
+plan: PLAN-NNN
+trd: TRD-NNN
+after: [PLAN-000]
+frozen: []
+tasks:
+  - id: T01
+    title: <verb and result>
+    satisfies: [REQ-NNN.1]
+    phase: skeleton
+    depends_on: []
+    owns: [<path or glob>]
+    context: [<at most 5 references>]
+    acceptance: ["<runnable command>"]
+    model: sonnet
+    effort: medium
+    status: pending
+    evidence: null
+log: []

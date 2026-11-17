@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: build-skeleton-in-waves
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The skeleton is built: contracts first, then waves of at most two executors, each task proved by its acceptance command, commits citing REQ IDs, an independent review per wave, statuses and evidence in the plan, every worktree removed, nothing pushed, and a hand-back table of REQ, task and evidence.

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: small-addition-existing-product
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The tag filter is recognized as already covered by REQ-001.6, the publication year becomes new requirement rows in PRD-001 only, existing rows keep their IDs, and no new PRD, vision, TRD, ADR or plan is created.

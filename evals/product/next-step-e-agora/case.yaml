@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: next-step-e-agora
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  With only "e agora?", the skill reads the documents, says the PRDs are approved with no TRD yet, runs the design stage (document set, architecture, TRDs, independent review) without reopening the PRDs, and stops before build because the TRDs still need the owner's approval.

@@ -1,0 +1,7 @@
+{
+  "name": "shelf",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": { "shelf": "bin/shelf.js" },
+  "scripts": { "test": "node --test" }
+}
