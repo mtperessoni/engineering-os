@@ -21,5 +21,7 @@ Choices (A yes, B yes with your edits, C no; a B is shown again before it runs):
      {what it does}; ACs {n}/{n}; tests added and run; flags and deploy order; ticket {key}
 3. Post the ticket comment (`ship/ticket-comment.md`, at most 15 lines).
    {What was built and the PR link; AC n/n; what QA checks, with which flags, tenant and role; deploy order; what is not done}
+4.{n} {Only when real} Upload {media file} to {ticket | PR}. A) B) C)
+   {On A: once the read-back confirms, delete the local file from vault evidence ([outward.md §5 step 4]).}
 
-Group line: "all A" answers every item above as drafted. Nothing runs before your answer, except push and PR when your plan answer asked for the PR in this session and the conditions of Ship hold: then the sheet opens with "Running push and PR as you asked at the plan; reply to stop" and only the comment waits. At G4.4 of a hyper run (`shared/hyper.md` §3), the push and the PR (ready or draft, as that section says) run that way too, the line reads "as hyper mode asked", and the **Assumed decisions** list of its §2 opens the items.
+Group line: "all A" answers items 1, 2, 3 as drafted; each 4.{n} is answered separately since it deletes a file on confirmation. Nothing runs before your answer, except push and PR when your plan answer asked for the PR in this session and the conditions of Ship hold: then the sheet opens with "Running push and PR as you asked at the plan; reply to stop" and only the comment waits. At G4.4 of a hyper run (`shared/hyper.md` §3), the push and the PR (ready or draft, as that section says) run that way too, the line reads "as hyper mode asked", and the **Assumed decisions** list of its §2 opens the items.
