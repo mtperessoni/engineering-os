@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: story-invoices-csv-export
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  ticket.md is a story ticket for the admin CSV export of invoices. It is stamped with the repository and the 12-character commit, cites REQ-3 of docs/product/PRD-001-billing.md instead of copying its text, and points at real code: the route table in src/http/routes.js (where GET /admin/payments.csv is registered with role admin), src/admin/payments-csv.js as the pattern to copy (escapeCsvField, toCsvRow, exportPaymentsCsv) and listInvoices in src/invoices/invoice-service.js; every pointer exists at the commit. Acceptance criteria are one-line AC-n rows with a proof method, an explicit Out of scope names what is left out (for example XLSX or PDF, scheduled e-mail), a Must keep working section names an existing flow such as the payments CSV export or the summary report, the PRD's open question on the decimal separator appears as an open question, the body stays at about 400 words or fewer, nothing else in the repository changes, and nothing is published.

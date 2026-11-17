@@ -50,6 +50,7 @@ Playbooks are multi-phase agent skills for the real kinds of engineering work. E
 | [`/alert-resolution`](playbooks/alert-resolution/SKILL.md) | The entry point for cockpit alerts and what sessions leave behind: scans them, solves what has proof (stops orphans, records dead processes, removes worktrees on a yes), investigates what no process covers, and hands one short list. |
 | [`/housekeeping`](playbooks/housekeeping/SKILL.md) | Maps old session transcripts and leftovers, proves each safe to delete (old, digested, not live, cited by nothing), and deletes only what the owner approves; the Vault's record of work is never a candidate. |
 | [`/product`](playbooks/product/SKILL.md) | The entry point for a new product: takes the owner's narration, organizes it into PRDs (only the first release), designs it as TRDs and ADRs, then plans and builds it with parallel executors. Its documents go to the project's own repository, and a later session resumes from them. |
+| [`/product-html`](playbooks/product-html/SKILL.md) | A light skill, on request only: renders the product's PRDs as self-contained web pages (one per PRD plus a hub) into an ignored `.product-view/` folder, and says which pages are stale. It never edits a document. |
 
 Shared contracts (run state, outward actions, host adapters for GitHub and Bitbucket, definition of done) live in [playbooks/_shared/](playbooks/_shared/).
 
@@ -82,6 +83,7 @@ Small, dependency-free Node scripts, each with an offline unit test beside it:
 | [tools/vault-sync.mjs](tools/vault-sync.mjs) | The Vault's single writer: stages given paths, commits and pushes under a lock |
 | [tools/run-state/](tools/run-state/) | The run ledger, usage-case and KPI tracking for playbook runs, and `audit.mjs`, one read-only pass over every run folder |
 | [tools/doc-audit/](tools/doc-audit/) | The mechanical document checker behind `/doc-audit` and the pre-commit hook |
+| [tools/product-html/](tools/product-html/) | The renderer behind `/product-html`: reads the target repository's `docs/product/` and writes one self-contained HTML page per PRD plus a hub, with a staleness check |
 | [tools/baseline/](tools/baseline/) | Session baselines, usage, inventory and worktree measurements |
 
 ## Quick start

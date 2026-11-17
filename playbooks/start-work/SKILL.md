@@ -61,6 +61,7 @@ The first line that fits; a ticket's type is a hint, and its text decides when t
 | Cockpit alerts, or what sessions left behind | `alert-resolution` |
 | Disk, old transcripts, a cleanup of this machine | `housekeeping` |
 | A product narrated in words: its documents, design, build | `product` |
+| PRDs as a web page | `product-html` |
 | A recurring job to schedule, pause or remove | `cron` |
 | A Core plan (`plan-NNN`) | no playbook: open its `changes/NNN-*/plan.md`, say what is next, and wait |
 
@@ -68,4 +69,4 @@ A run still open for this subject is resumed by its own playbook.
 
 ## 5. Hand over
 
-Print one line: **`<playbook>`** for `<subject>`: `<why>`. A playbook installed with `disable-model-invocation: true` (all of them today, ADR-0012 R2-D9) runs only from its command: print `/<playbook> <the request>` ready to copy and stop, never the Skill tool. Else invoke it in the same turn. Its go-ahead sheet, gates and limits apply unchanged.
+Print one line: **`<playbook>`** for `<subject>`: `<why>`. A playbook installed with `disable-model-invocation: true` runs only from its command: print `/<playbook> <the request>` ready to copy and stop, never the Skill tool. Else invoke it in the same turn. Its go-ahead sheet, gates and limits apply unchanged.

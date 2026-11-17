@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: refresh-stale
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Only the page of PRD-005 (whose rule was edited) and the hub are rewritten; the other pages keep their bytes; the refreshed page shows the edited rule and a new generation time; no document changes and nothing is committed; the hand-back says which pages were rewritten and which were unchanged.

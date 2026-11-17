@@ -21,7 +21,7 @@ const GATE_TYPES = ['human', 'evidence', 'check'];
 const MARKER = '.prd-site';
 
 // Icons: 24×24 stroke paths, drawn inline so the site works offline.
-const ICONS = {
+export const ICONS = {
   play: '<path d="M7 4.5v15l12-7.5z"/>',
   flask: '<path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -59,7 +59,7 @@ const GROUP_ICONS = [[/bug/, 'bug'], [/feature/, 'sparkle'], [/review/, 'eye'], 
 const groupIcon = (g) => (GROUP_ICONS.find(([re]) => re.test(g)) || [null, 'file'])[1];
 const GATE_LABEL = { human: 'Owner decides', evidence: 'Evidence gate', check: 'Check gate', other: 'Gate' };
 
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
 const plain = (s) => s.replace(/`([^`]*)`/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
 const hasScheme = (url) => /^[a-z][a-z0-9+.-]*:/i.test(url);
@@ -132,7 +132,7 @@ function inline(text, ctx, acc, tokens = []) {
 // ---------- blocks ----------
 
 // Splits a table row on "|", except an escaped "\|" and a "|" inside a code span.
-const splitRow = (line) => {
+export const splitRow = (line) => {
   let s = line.trim();
   if (s.startsWith('|')) s = s.slice(1);
   if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
@@ -149,7 +149,7 @@ const splitRow = (line) => {
   cells.push(cur.trim());
   return cells;
 };
-const isTableSep = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line || '');
+export const isTableSep = (line) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line || '');
 const LIST_RE = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
 
 function renderTable(header, rows, ctx, acc) {
