@@ -262,12 +262,12 @@ const words = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').m
 const sameValue = (value, quote) => { const v = new Set(words(value)); const q = words(quote).filter((w) => w.length > 1 && !STOP.has(w)); return q.length > 0 && q.every((w) => v.has(w)); };
 const HYPER_WORDS = /--hyper\b|\bmodo aut[oô]nomo\b/i;
 /** The owner's answer lines (plan 056): neither assumed nor hyper's own. A standing answer counts (an evaluation's standing paragraph,
- *  a PR asked in words at the go-ahead) unless it carries the hyper mode line's words or the flag: those are the mode passing a gate
- *  (shared/hyper.md §2), which the review of plan 056 found counted as the owner's. */
+ *  a PR asked in words at the go-ahead) outside hyper mode: in a run with a `sheet: hyper` line every standing line is the mode
+ *  passing a gate (shared/hyper.md §2), and so is one with the flag's words; the review of plan 056 found them counted as the owner's. */
 export const ownerAnswerLines = (entries) => {
-  const mode = new Set(entries.filter((e) => e.kind === 'answer' && e.sheet === 'hyper').map((e) => e.verbatim));
+  const hyperRun = entries.some((e) => e.kind === 'answer' && e.sheet === 'hyper');
   return entries.filter((e) => e.kind === 'answer' && e.sheet !== 'hyper' && e.assumed !== true
-    && !(e.standing === true && (mode.has(e.verbatim) || HYPER_WORDS.test(e.verbatim ?? ''))));
+    && !(e.standing === true && (hyperRun || HYPER_WORDS.test(e.verbatim ?? ''))));
 };
 /** `sheet/item` of each owner answer (ownerAnswerLines). */
 export const ownerAnswers = (entries) => new Set(ownerAnswerLines(entries).map((e) => `${e.sheet}/${e.item}`));
