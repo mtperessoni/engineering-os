@@ -24,6 +24,16 @@ export const GUARD = {
     'Bash(curl *-d *)', 'Bash(curl *-d@*)', 'Bash(curl *--json*)', 'Bash(curl *-F *)', 'Bash(curl *--form*)', 'PowerShell(*Invoke-RestMethod*)', 'PowerShell(*Invoke-WebRequest*)'],
 };
 
+/** The same nets for a `github-prs` job (plan 058 4c), added by claudeArgs beside GUARD, which stays as it is: GUARD names
+ *  Bitbucket's tools, while a GitHub job reaches the host through `gh`. Each rule starts with `*`, so it already matches
+ *  the `rtk gh …` rewrite. `always`: no merge and no approval or request for changes, by `gh pr` or `gh api`. `draft`
+ *  (unless `publishes`): no comment, review or other write through `gh`. */
+const ghRules = (globs) => globs.flatMap((g) => [`Bash(${g})`, `PowerShell(${g})`]);
+export const GH_GUARD = {
+  always: ghRules(['*gh pr merge*', '*gh pr review*--approve*', '*gh pr review*--request-changes*', '*gh pr review* -a*', '*gh pr review* -r*', '*gh api*/merge*', '*gh api*mergePullRequest*', '*gh api*event=APPROVE*', '*gh api*event=REQUEST_CHANGES*']),
+  draft: ghRules(['*gh pr comment*', '*gh pr review*', '*gh issue comment*', '*gh api*--method*', '*gh api* -X*', '*gh api* -f*', '*gh api* -F*', '*gh api*--field*', '*gh api*--raw-field*', '*gh api*--input*']),
+};
+
 /** Appended to the system prompt of every run (plan 021 D6). */
 export const UNATTENDED = 'This is an unattended scheduled job the owner registered; the job file is the owner\'s standing yes for this run (R-SCOPE-01). Do not write a decision sheet, progress report, inbox lesson or run note, and do not wait for an answer. Never approve, request changes or merge. Report what you could not do at the end.';
 
@@ -199,20 +209,36 @@ export function ghRun(args) {
 const GH_LIMIT = 200;
 const login = (s) => String(s ?? '').toLowerCase();
 
-/** The open PRs of `check.repo` through `gh`, triaged by the same decide() as Bitbucket's. GitHub gives no list of my
- *  comments in this call, so T4 does not apply and T3, T5 and T6 rest on the job's own state (head reviewed). */
+/** My side of a PR for decide(), from the `reviews` and `comments` of `gh pr list`. Every comment of mine and every review
+ *  of mine that is not an approval is a root; my latest review, when it asks for changes, is the open thread (T4: GitHub's
+ *  list gives no thread state, and a request for changes stays until I review again or dismiss it); an approval is
+ *  `approvedOn`. The head commit's date is not in the list, so a PR I handled by hand with no state entry is T4 or T6,
+ *  and a push after my hand review is seen only once the job has a state entry for the PR. */
+function ghMineOf(p, me) {
+  const mine = (x) => login(x.author?.login) === me;
+  const reviews = (p.reviews ?? []).filter((r) => mine(r) && r.state !== 'PENDING').sort((a, b) => at(a.submittedAt) - at(b.submittedAt));
+  const last = reviews.at(-1);
+  const roots = [
+    ...(p.comments ?? []).filter(mine).map((c) => ({ created_on: c.createdAt, inline: false, open: false })),
+    ...reviews.filter((r) => r.state !== 'APPROVED' && r.state !== 'DISMISSED').map((r) => ({ created_on: r.submittedAt, inline: r.state === 'CHANGES_REQUESTED', open: r === last && r.state === 'CHANGES_REQUESTED' })),
+  ];
+  const approved = reviews.filter((r) => r.state === 'APPROVED').at(-1);
+  return { roots, approvedOn: approved?.submittedAt ?? null };
+}
+
+/** The open PRs of `check.repo` through `gh`, triaged by the same decide() as Bitbucket's. */
 export async function scanGithubPrs({ check, gh, state }) {
   const { repo } = check;
   const me = login(check.me);
   const max = check.max ?? 3;
-  const raw = JSON.parse(await gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', String(GH_LIMIT), '--json', 'number,title,author,isDraft,headRefOid,updatedAt,reviewDecision']));
+  const raw = JSON.parse(await gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', String(GH_LIMIT), '--json', 'number,title,author,isDraft,headRefOid,updatedAt,reviewDecision,reviews,comments']));
   if (!Array.isArray(raw)) throw new Error('gh pr list did not return a list');
   if (raw.length >= GH_LIMIT) throw new Error(`more than ${GH_LIMIT - 1} open PRs: the list may be cut`);
   raw.sort((a, b) => at(a.updatedAt) - at(b.updatedAt));
   let taken = 0;
   const prs = raw.map((p) => {
     const pr = { id: p.number, title: p.title, draft: !!p.isDraft, author: login(p.author?.login), head: p.headRefOid };
-    let d = decide({ pr, me, mine: { roots: [], approvedOn: null }, entry: state[String(p.number)] });
+    let d = decide({ pr, me, mine: ghMineOf(p, me), entry: state[String(p.number)] });
     if (d.review && taken >= max) d = { reason: 'over max', review: false };
     if (d.review) taken += 1;
     return { id: pr.id, title: pr.title, head: pr.head, reason: d.reason, review: d.review, decision: p.reviewDecision || null };
@@ -220,12 +246,13 @@ export async function scanGithubPrs({ check, gh, state }) {
   return { prs, items: prs.filter((x) => x.review).map((x) => ({ ...x })) };
 }
 
-/** My reviews and comments on one PR, for the breach check: their ids, and whether I approved or asked for changes. */
+/** One PR for the breach check: the ids of my reviews and comments, the ids of my approvals and requests for changes, and
+ *  whether it was merged. Read before and after a run: only what is new after it counts. */
 async function ghMine(gh, repo, id, me) {
-  const v = JSON.parse(await gh(['pr', 'view', String(id), '--repo', repo, '--json', 'reviews,comments']));
+  const v = JSON.parse(await gh(['pr', 'view', String(id), '--repo', repo, '--json', 'state,reviews,comments']));
   const mine = (x) => login(x.author?.login) === login(me);
   const reviews = (v.reviews ?? []).filter(mine);
-  return { ids: [...reviews, ...(v.comments ?? []).filter(mine)].map((x) => x.id), acted: reviews.some((r) => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED') };
+  return { ids: [...reviews, ...(v.comments ?? []).filter(mine)].map((x) => x.id), actedIds: reviews.filter((r) => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED').map((r) => r.id), merged: v.state === 'MERGED' };
 }
 
 // --- tracker intake (plan 058 4a) -------------------------------------------------------------------------------------
@@ -315,8 +342,16 @@ function hasOpenRun(dir, id) {
   });
 }
 
+/** True when pr-sync's `<tracker dir>/<id>/remote.yaml` lists a PR of the task that is open (or a draft). */
+function hasOpenPr(dir, id) {
+  if (!/^[\w.-]+$/.test(String(id))) return false;
+  try {
+    return (parseTracker(fs.readFileSync(path.join(dir, id, 'remote.yaml'), 'utf8')).prs ?? []).some((p) => /^(open|draft)$/i.test(p?.state ?? ''));
+  } catch { return false; }
+}
+
 /** One task's classification: the first filter or never-pull rule that applies names its reason, else the pull rules decide. */
-function classifyTask(t, { rules, inFilter, openRun, entry }) {
+function classifyTask(t, { rules, inFilter, openRun, openPr, entry }) {
   const labels = [].concat(t.facets?.labels ?? t.labels ?? []).map(String);
   const prs = [].concat(t.prs ?? t.pr ?? []);
   const pull = rules.pull ?? {};
@@ -326,8 +361,9 @@ function classifyTask(t, { rules, inFilter, openRun, entry }) {
   else if (t.assignee === 'other' || (t.owner && t.assignee !== 'me')) reason = 'I2';
   else if (named(rules.blocked ?? ['blocked'], t.status) || labels.some((l) => named(rules.blocked ?? ['blocked'], l))) reason = 'I3';
   else if (named(rules.epicTypes ?? ['epic', 'épico'], t.type)) reason = 'I4';
-  else if (prs.some((p) => (p && typeof p === 'object' ? !/^(merged|closed|declined|superseded)$/i.test(p.state ?? '') : Boolean(p)))) reason = 'I5';
+  else if (openPr || prs.some((p) => (p && typeof p === 'object' ? !/^(merged|closed|declined|superseded)$/i.test(p.state ?? '') : Boolean(p)))) reason = 'I5';
   else if (openRun) reason = 'I6';
+  // `failed.version` is written only once acting intake exists (slice 4b); until then no entry has one and I7 never applies.
   else if (entry?.failed?.version === t.updated && entry.failed.attempts >= MAX_ATTEMPTS) reason = 'I7';
   else if (labels.some((l) => named(rules.sensitiveLabels, l))) reason = 'I8';
   else if (wants.length ? !(named(pull.status, t.status) || named(pull.category, t.category)) : lc(t.category) !== 'todo') reason = 'I9';
@@ -349,7 +385,7 @@ export function scanTracker({ check, state = {}, root = process.cwd() }) {
   const rules = check.rules ?? {};
   const dir = path.dirname(file);
   const tasks = y.tasks.map((t) => classifyTask(t, {
-    rules, inFilter: !wanted.length || ids.has(String(t.id)), openRun: hasOpenRun(dir, t.id), entry: state[String(t.id)],
+    rules, inFilter: !wanted.length || ids.has(String(t.id)), openRun: hasOpenRun(dir, t.id), openPr: hasOpenPr(dir, t.id), entry: state[String(t.id)],
   }));
   return { tasks, meta: { synced: y.synced ?? null, error: y.error ?? null, filters: wanted, missingFilters } };
 }
@@ -366,7 +402,8 @@ const withRtk = (rules) => rules.flatMap((r) => {
 
 /** The arguments of one headless run; the prompt goes on stdin, never on the command line. Variadic lists last. */
 export function claudeArgs(job, item) {
-  const deny = withRtk([...GUARD.always, ...(job.publishes ? [] : GUARD.draft), ...(job.disallowedTools ?? [])]);
+  const gh = job.check?.source === 'github-prs';
+  const deny = withRtk([...GUARD.always, ...(job.publishes ? [] : GUARD.draft), ...(gh ? [...GH_GUARD.always, ...(job.publishes ? [] : GH_GUARD.draft)] : []), ...(job.disallowedTools ?? [])]);
   return [
     '-p', '--output-format', 'stream-json', '--verbose',
     '--permission-mode', job.permissionMode ?? 'default',
@@ -591,7 +628,7 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, gh = 
       if (now().getTime() - started.getTime() + timeout > RUN_BUDGET_MIN * 60000) { rec.reason = `stopped before #${item.id}: it could outrun the task limit`; break; }
       const itemStart = now();
       // GitHub's scan lists no comments, so what is mine is read once before the run, for the breach check after it.
-      if (github) { const before = await ghMine(gh, job.check.repo, item.id, job.check.me); Object.assign(item, { mineIds: before.ids, actedBefore: before.acted }); }
+      if (github) { const before = await ghMine(gh, job.check.repo, item.id, job.check.me); Object.assign(item, { mineIds: before.ids, actedBefore: false, mergedBefore: before.merged }); }
       const res = await run({ args: claudeArgs(job, item), cwd, input: fill(job.run.prompt, item), timeoutMs: timeout });
       const key = String(item.id);
       const drafts = [];
@@ -624,19 +661,21 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, gh = 
       git(['worktree', 'prune'], cwd);
       // No approval or request for changes by `me` may have appeared; in draft mode, no comment either.
       try {
-        let posted, acted;
+        let posted, acted, merged = false;
         if (github) {
           const after = await ghMine(gh, job.check.repo, item.id, job.check.me);
           posted = job.publishes ? false : after.ids.some((id) => !item.mineIds.includes(id));
-          acted = after.acted;
+          acted = after.actedIds.some((id) => !item.mineIds.includes(id)); // an approval already there before the run is not this run's
+          merged = after.merged && !item.mergedBefore;
         } else {
           posted = job.publishes ? false : (await myComments(http, job.check.repo, item.id, job.check.me)).some((c) => !item.mineIds.includes(c.id));
           const pr = await http(`${API}/repositories/${job.check.repo}/pullrequests/${item.id}?fields=participants.user.uuid,participants.approved,participants.state`);
           acted = (pr.participants ?? []).some((x) => x.user?.uuid === job.check.me && (x.approved || x.state === 'changes_requested'));
         }
-        entry.breach = posted || (acted && !item.actedBefore);
+        entry.breach = posted || merged || (acted && !item.actedBefore);
+        if (merged) entry.merged = true;
       } catch (e) { entry.breach = 'unknown'; entry.error = entry.error ?? `breach check: ${String(e?.message ?? e).slice(0, 200)}`; }
-      if (entry.breach === true) { rec.reason = `stopped after #${item.id}: ${job.publishes ? 'approved or requested changes' : 'something was posted or approved in draft mode'}`; break; }
+      if (entry.breach === true) { rec.reason = `stopped after #${item.id}: ${entry.merged ? 'the PR was merged' : job.publishes ? 'approved or requested changes' : 'something was posted or approved in draft mode'}`; break; }
     }
     rec.outcome = rec.items.some((i) => i.breach === true) ? 'breach' : rec.items.some((i) => i.error || i.timedOut || i.exit !== 0) ? 'failed' : 'ran';
     return finish();
