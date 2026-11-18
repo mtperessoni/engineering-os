@@ -4,7 +4,7 @@ Read when: `pr_host` is `bitbucket` and the run is about to make its first PR-ho
 
 It holds host facts only; workspace, repository, base branch and route come from the project (`repos.<key>.remote`, the bindings, EP-pr). In the installed skill this file is `shared/host-bitbucket.md`; in Core it is `$EOS_CORE/playbooks/_shared/host-bitbucket.md`.
 
-A line marked **(verify on the first field run)** follows the host's public API reference but no run of a playbook has proven it yet. On its first use, record the status and the response keys as evidence, and report the result as playbook feedback (G-LEARN) so the mark can be removed. Field runs proved the reads of §3 that carry no mark: paging with `pagelen=50` (comments included), abbreviated hashes, `resolution` on the single-comment read, the build statuses, and the `GET /2.0/user` refusal.
+A line marked **(verify on the first field run)** follows the host's public API reference but no run of a playbook has proven it yet. On its first use, record the status and the response keys as evidence, and name the result in the final message so the owner can remove the mark. Field runs proved the reads of §3 that carry no mark: paging with `pagelen=50` (comments included), abbreviated hashes, `resolution` on the single-comment read, the build statuses, and the `GET /2.0/user` refusal.
 
 ## 1. Values
 

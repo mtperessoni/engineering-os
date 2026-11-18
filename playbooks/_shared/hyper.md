@@ -55,7 +55,7 @@ Every pass takes the recommended option and records it as §2 says; a human gate
   - G-ASK passes, assumed, unless it is a blocker or only the owner can answer it.
   - G1.9 passes with its open questions assumed; work larger than one delivery takes the first delivery.
   - G-VALIDATE passes unless its sheet holds a Critical or High left, a file or defect outside the plan, or a test that would write to a shared environment or change a flag there.
-  - G4.4 runs the push and the PR (§3: ready or draft); the ticket comment waits.
+  - G4.4 runs the push and the PR (§3: ready or draft), but stops while an AC row is proved only by proxy or a design difference is open (`shared/ac-verify.md`): the ticket as written is not met yet; the ticket comment waits.
 - **ticket-tester**:
   - G-ASK passes as in feature-development.
   - G-REPORT passes, except item 1 (the ticket comment), item 4 (the push to the tested PR's branch, which may be another author's PR and is no draft) and the design rows `0.n`, which wait.

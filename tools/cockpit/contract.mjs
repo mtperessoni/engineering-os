@@ -208,7 +208,7 @@
  * @property {string} [did] what it achieved
  * @property {string} [left]
  * @property {string} [wrong]
- * @property {string} [lesson]
+ * @property {string} [candidate] what the run audit should look at, with its evidence ID (plan 056)
  */
 
 /**
