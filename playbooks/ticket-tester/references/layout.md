@@ -6,7 +6,7 @@ The tester lists and rates differences; only the owner decides whether one is ac
 
 ## 1. The frame
 
-- Read the frame through the `design` connector when it is bound and authorised, else from the export G-ASK obtained, into `work/layout/frames/`. Read only the frames the ticket links, never the whole file.
+- The values come from the design spec step 11 wrote (`work/layout/design-spec.md`, `shared/design-parity.md` §1); the frame image, from the connector's export or the one G-ASK obtained, is in `work/layout/frames/` and serves structure and order. Read only the frames the ticket links, never the whole file.
 - Record the frame's id and last-modified time. Modified after the ticket's last update: a fact on the final sheet, because the frame may not be the one the ticket meant.
 
 ## 2. Captures
@@ -17,6 +17,8 @@ The tester lists and rates differences; only the owner decides whether one is ac
 - Save to `work/layout/captures/<screen>-<state>-<width>.png`, and append an `artifact` line for each one the sheet cites.
 
 ## 3. Checklist, per screen and viewport
+
+Measure every `feature` row of the spec as `shared/design-parity.md` §3 says (with only an export, §1 says what changes); the items below are what the measurement and the frame image cover together.
 
 1. Elements present, and in the drawn order.
 2. Copy text, exactly (quote both).
@@ -38,6 +40,6 @@ The tester lists and rates differences; only the owner decides whether one is ac
 ```
 
 - **Severity**: High for a missing element, wrong copy or a layout broken at a viewport; Medium for a visible difference in spacing, type or colour; Low for one within the tokens' tolerance.
-- **Criterion against frame**: where they disagree, the row follows the criterion and the disagreement is a Medium finding.
+- **Criterion against frame**: as `shared/design-parity.md` §1 says, the owner's words decide; when they do not, the disagreement is a Medium D-row question, never a default.
 - Every row is `open` until the owner answers it on the final sheet; the run accepts none.
 - **Parity row** `AC-p` in the matrix, method `capture`: rows without a difference over all compared items, `confirmed for what it shows`, naming the screens and widths captured; a screen or width not captured is not covered.

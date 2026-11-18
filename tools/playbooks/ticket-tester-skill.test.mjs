@@ -120,3 +120,15 @@ test('the lessons of this audit stay written', T, () => {
   const page = read(CORE, 'docs', 'standards', 'playbook-authoring', 'efficiency.md');
   for (const id of ['EFF-21', 'EFF-22', 'EFF-23']) assert.match(page, new RegExp(`\\| ${id} \\|`));
 });
+
+// Plan 061: the layout comparison measures against values read from the design tool, as feature-development does.
+test('plan 061: the design reference is a spec by values, shared with feature-development', T, () => {
+  const p1 = read(SKILL, 'references', 'phases', 'p1-plan.md');
+  assert.match(p1.split('\n').find((l) => l.startsWith('11. **Design reference**')) ?? '', /shared\/design-parity\.md` §1/);
+  const layout = read(SKILL, 'references', 'layout.md');
+  assert.match(layout, /shared\/design-parity\.md` §3/);
+  assert.match(layout, /shared\/design-parity\.md` §1 says, the owner's words decide/);
+  const prove = read(SKILL, 'references', 'phases', 'p2-p4-prove.md');
+  assert.match(prove, /P4 reads the design spec step 11 wrote, never the design tool/);
+  assert.doesNotMatch(layout, /the row follows the criterion/);
+});

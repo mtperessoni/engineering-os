@@ -65,7 +65,8 @@ test('ticket-tester: each dispatch names its type, and says why when the step ne
   const plan = tester('references', 'phases', 'p1-plan.md');
   assert.match(plan, /`general-purpose`, because steps 4 and 11 read the tracker and the design through connectors/);
   const prove = tester('references', 'phases', 'p2-p4-prove.md');
-  assert.match(prove, /subagent of type `eos-executor` \(`general-purpose` where that type is not installed, or when `ac_verify` is a team skill or P4 reads the frame through a `design` connector/);
+  // Plan 061: P4 reads the design spec step 11 wrote, never the design tool, so only a team `ac_verify` needs general-purpose.
+  assert.match(prove, /subagent of type `eos-executor` \(`general-purpose` where that type is not installed, or when `ac_verify` is a team skill, because that type has none/);
   assert.match(prove, /the main thread makes the detached trees first and the brief names them/);
   assert.match(prove, /a call its tools cannot make/);
   const fix = tester('references', 'phases', 'p6-fix.md');
