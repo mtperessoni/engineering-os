@@ -2,7 +2,7 @@
 
 Read when: an exit fires (X-INFO, X-DEP, X-SCOPE, X-REPEAT, X-BUDGET, X-ENV, X-BLOCKED, X-SAFETY), a loop reaches its limit, or you must stop and ask. Replaces run-contract v0.2 §8 after the go-ahead, and makes the standard's branching-and-exceptions.md §4, §9 and §10 unnecessary during a run.
 
-A playbook may add its own exits or tighten a response below; it never loosens one. Every exit appends a `step` line naming it and becomes a playbook-feedback line at G-LEARN (`shared/dod.md`).
+A playbook may add its own exits or tighten a response below; it never loosens one. Every exit appends a `step` line naming it, which `run-audit` reads.
 
 ## 1. The exits
 

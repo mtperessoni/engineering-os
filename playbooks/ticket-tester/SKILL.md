@@ -27,7 +27,7 @@ Each phase's steps are in its own file, read when the phase starts and not befor
 | P2 to P4 Prove | checks, the matrix, findings, layout (proof subagent) | G-BUILD evidence; G-AC evidence | read at entry: `references/phases/p2-p4-prove.md`, `assets/prove-brief.md` |
 | P5 Verdict and final sheet | the verdict, the final sheet, the report's facts | G-REPORT human | read at entry: `references/phases/p5-verdict.md`, `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/final-message.md`, `shared/outward.md`, `assets/final-sheet.md` |
 | P6 Fix to green | the fix sheet, the fix, the re-test (subagents) | G-FIX human; G-GREEN evidence | read at entry: `references/phases/p6-fix.md`, `references/fix-to-green.md`, `assets/fix-sheet.md`, `assets/fix-brief.md`, `shared/review-brief.md` |
-| Finish | cleanup, report, lessons, closed state | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/report.md` |
+| Finish | cleanup, report, closed state | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/report.md` |
 
 Rules are cited by ID and never restated. "Contract §n" is a section of `shared/run-contract.md`; the other `shared/` files and this playbook's `references/` are read only when a step says so.
 
@@ -120,7 +120,7 @@ Read `references/phases/p6-fix.md` when any of steps 25 to 30 is next.
 
 Read `references/phases/finish.md` when the run closes.
 
-31. Cleanup, report, lessons, closed state
+31. Cleanup, report, closed state
 
 ## Progress line
 

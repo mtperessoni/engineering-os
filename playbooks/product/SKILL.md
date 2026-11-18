@@ -38,7 +38,7 @@ Each phase's steps are in a phase file, read when the phase starts; the last col
 | P1 Define | notes, vision, PRDs | G1.9 human | read at entry: `references/phases/p1-define.md`, `references/prd.md`, `assets/decomposition-sheet.md` |
 | P2 Design | TRDs, ADRs | G2.1 human | read at entry: `references/phases/p2-design.md`, `references/trd-and-adr.md` |
 | P3 Build | a plan, then waves of executors | G3.1 human | read at entry: `references/phases/p3-build.md`, `references/orchestration.md`, `assets/plan-sheet.md` |
-| Finish | lessons, the run note | none | nothing beyond this file |
+| Finish | the run note | none | nothing beyond this file |
 
 ## S0 Where the product is
 
@@ -76,7 +76,7 @@ Read `references/phases/p3-build.md` when step 10 is next.
 
 ## Finish
 
-14. Lessons and run note ([R-LEARN-01]). When a stage's hand-back ends the session's work, or the owner says the session is closed, write at most three lessons to the project's Vault `inbox.md`, then one run note: `node "$EOS_CORE/tools/run-log/log.mjs" note --subject <the product's slug> --result ok|partial --title "<the work, in a few words>" --did "<what it achieved>" --left "<what remains>" --wrong "<what went wrong>"`. `partial` while a later stage is left.
+14. Run note ([R-LEARN-01]). When a stage's hand-back ends the session's work, or the owner says the session is closed, write one run note: `node "$EOS_CORE/tools/run-log/log.mjs" note --subject <the product's slug> --result ok|partial --title "<the work, in a few words>" --did "<what it achieved>" --left "<what remains>" --wrong "<what went wrong>"`. `partial` while a later stage is left.
 
 ## Progress line
 

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { digestLines, summaryOf, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText } from './log.mjs';
+import { digestLines, summaryOf, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText, auditNudge } from './log.mjs';
 
 const T = { timeout: 10000 };
 const SECRET_PROMPT = 'please fix the login flow SENTINEL-PROMPT-TEXT';
@@ -547,14 +547,14 @@ test('writeDigest: a subject folder that holds runs is kept when its last log mo
 test('appendNote: one redacted YAML list item per note; a bad result is refused', T, () => {
   const v = tmpVault();
   const fake = ['abcdEFGH1234', 'abcdEFGH1234', 'abcdEFGH12'].join(''); // built at run time: no secret-shaped literal in the file
-  const file = appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'partial', left: 'e2e not run', wrong: `token=${fake} leaked`, lesson: 'run e2e first' });
+  const file = appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'partial', left: 'e2e not run', wrong: `token=${fake} leaked`, candidate: 'run e2e first (E-G4)' });
   appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'ok' });
   assert.ok(file.endsWith('notes.yaml'));
   const text = fs.readFileSync(file, 'utf8');
   const rows = text.trim().split('\n').filter((l) => !l.startsWith('#'));
   assert.equal(text.split('\n').filter((l) => l.startsWith('# ')).length > 0, true, 'a header says what the file is');
   assert.equal(rows.length, 2);
-  assert.match(rows[0], /^- \{ts: "[^"]+", result: partial, left: "e2e not run", wrong: "[^"]*", lesson: "run e2e first"\}$/);
+  assert.match(rows[0], /^- \{ts: "[^"]+", result: partial, left: "e2e not run", wrong: "[^"]*", candidate: "run e2e first \(E-G4\)"\}$/);
   assert.match(rows[1], /^- \{ts: "[^"]+", result: ok\}$/);
   assert.ok(!text.includes('abcdEFGH1234'));
   assert.throws(() => appendNote(v, { project: 'shop', subject: 'ABC-12', result: 'great' }), /result/);
@@ -591,6 +591,48 @@ test('plan 056: the note CLI writes the derived line of the run its session wrot
   for (let i = 0; i < 2; i++) assert.equal(note().status, 0);
   const rows = fs.readFileSync(path.join(v, 'projects', 'shop', 'metrics', 'runs', '2026-11.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(rows.map((r) => [r.run, r.status, r.records.files]), [['shop/tickets/ABC-9/runs/bug-resolution-r1', 'done', 2]]);
+});
+
+// Plan 056 slice 3 (D2): a run writes no lessons; the note takes one candidate linked to its evidence, and the audit is nudged, never scheduled.
+const runFolder = (v, subject, name, state) => {
+  const d = path.join(v, 'projects', 'shop', 'tickets', subject, 'runs', name);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'state.yaml'), Object.entries(state).map(([k, x]) => `${k}: "${x}"`).join('\n') + '\n');
+};
+
+test('plan 056: the note CLI keeps a candidate, and has no lesson flag', T, () => {
+  const v = tmpVault();
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--project', 'shop', '--subject', 'ABC-7', '--result', 'partial', '--candidate', 'G1 failed twice on the login screen (E-G1)', '--lesson', 'old flag'],
+    { env: { ...process.env, EOS_VAULT: v }, encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  const text = fs.readFileSync(path.join(v, 'projects', 'shop', 'tickets', 'ABC-7', 'logs', 'notes.yaml'), 'utf8');
+  assert.match(text, /candidate: "G1 failed twice on the login screen \(E-G1\)"/);
+  assert.doesNotMatch(text, /lesson/);
+  assert.doesNotMatch(fs.readFileSync(path.join(import.meta.dirname, 'log.mjs'), 'utf8'), /--lesson/);
+});
+
+test('plan 056: the note nudges the run audit once 10 runs closed since the last one', T, () => {
+  const v = tmpVault();
+  const note = () => spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--project', 'shop', '--subject', 'ABC-8', '--result', 'ok'],
+    { env: { ...process.env, EOS_VAULT: v }, encoding: 'utf8', windowsHide: true }).stdout;
+  runFolder(v, 'run-audit', 'run-audit-r1', { playbook: 'run-audit', status: 'done', started: '2026-11-10T10:00:00Z', updated: '2026-11-10T12:00:00Z' });
+  runFolder(v, 'ABC-0', 'bug-resolution-r1', { status: 'done', updated: '2026-11-09T10:00:00Z' }); // before the audit
+  runFolder(v, 'ABC-0', 'bug-resolution-r2', { status: 'active', updated: '2026-11-12T10:00:00Z' }); // still open
+  for (let i = 1; i <= 9; i++) runFolder(v, `ABC-${i}`, 'bug-resolution-r1', { status: i % 2 ? 'done' : 'partial', updated: `2026-11-1${i % 8 + 1}T10:00:00Z` });
+  assert.equal(auditNudge(v, 'shop'), null);
+  assert.doesNotMatch(note(), /run-audit/);
+  runFolder(v, 'ABC-10', 'feature-development-r1', { status: 'abandoned', updated: '2026-11-15T10:00:00Z' });
+  assert.equal(auditNudge(v, 'shop'), '10 runs since the last audit: run /run-audit?');
+  assert.match(note(), /^10 runs since the last audit: run \/run-audit\?$/m);
+  runFolder(v, 'run-audit', 'run-audit-r2', { playbook: 'run-audit', status: 'active', started: '2026-11-16T10:00:00Z' });
+  assert.equal(auditNudge(v, 'shop'), null, 'an audit started since resets the count');
+});
+
+test('plan 056: with no audit yet, every closed run counts', T, () => {
+  const v = tmpVault();
+  for (let i = 1; i <= 10; i++) runFolder(v, `ABC-${i}`, 'bug-resolution-r1', { status: 'done', updated: '2026-11-12T10:00:00Z' });
+  assert.equal(auditNudge(v, 'shop'), '10 runs since the last audit: run /run-audit?');
+  assert.equal(auditNudge(v, 'nobody'), null);
 });
 
 test('plan 056: SessionEnd starts the derived-line join, hidden and detached, only for a session a line already names', T, () => {

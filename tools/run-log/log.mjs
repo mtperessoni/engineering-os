@@ -11,7 +11,7 @@
 //                                                                prints, never fails (SessionEnd digests, SessionStart
 //                                                                starts a detached catch-up)
 //   node log.mjs note --result ok|partial|fail|abandoned [--subject S] [--project P] [--cwd D] [--title ..] [--did ..]
-//                     [--left ..] [--wrong ..] [--lesson ..]
+//                     [--left ..] [--wrong ..] [--candidate ..]   prints one line when 10 runs closed since the last run audit
 //   node log.mjs brief <subject> [--project P] [--cwd D]         the subject's history in at most 20 lines, for a new
 //                                                                session; nothing when the Vault has none; writes nothing
 //                     [--section happened|problems|decisions|criteria|runs|sessions] [--full]   one part in full, or all
@@ -683,20 +683,44 @@ export function digestFile(transcript, { vault, source = 'manual', now = new Dat
 }
 
 /** Append the model's closing note for a work unit. */
-export function appendNote(vault, { project, subject, result, title, did, left, wrong, lesson, session, now = new Date() }) {
+export function appendNote(vault, { project, subject, result, title, did, left, wrong, candidate, session, now = new Date() }) {
   if (!RESULTS.includes(result)) throw new Error(`result must be one of ${RESULTS.join(', ')}`);
   if (!project || !subject) throw new Error('note needs a project and a subject');
   const row = { ts: now.toISOString(), result };
   if (session) row.session = String(session);
   // title: the work's headline; did: what it achieved, in a sentence or two (plan 013 D6). Both read by the cockpit.
+  // candidate: what the run audit should look at, with its evidence ID (plan 056 D2); a run writes no lessons.
   if (title) row.title = short(title, TITLE_MAX);
-  for (const [k, v] of Object.entries({ did, left, wrong, lesson })) if (v) row[k] = short(v, TEXT_MAX);
+  for (const [k, v] of Object.entries({ did, left, wrong, candidate })) if (v) row[k] = short(v, TEXT_MAX);
   const dir = logsDir(vault, project, subject);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'notes.yaml');
   try { fs.writeFileSync(file, toYaml({}, { header: NOTES_HEADER }), { flag: 'wx' }); } catch { /* exists: another writer made it */ }
   fs.appendFileSync(file, `- ${yamlFlow(row)}\n`);
   return file;
+}
+
+const CLOSED = new Set(['done', 'partial', 'abandoned', 'fail', 'failed', 'cancelled', 'closed']);
+const stateField = (text, k) => new RegExp(`^${k}:\\s*"?([^"\\n]*)"?\\s*$`, 'm').exec(text)?.[1] ?? '';
+
+/** Plan 056 slice 3: the run audit is nudged, never scheduled. One line once 10 runs of the project closed since the
+ *  last run audit started (every closed run when there was none), else null. Reads only state.yaml heads. */
+export function auditNudge(vault, project) {
+  const tickets = ticketsDir(vault, project);
+  if (!isDir(tickets)) return null;
+  const runs = [];
+  for (const subject of fs.readdirSync(tickets)) {
+    const dir = path.join(tickets, subject, 'runs');
+    if (!isDir(dir)) continue;
+    for (const run of fs.readdirSync(dir)) {
+      let text;
+      try { text = fs.readFileSync(path.join(dir, run, 'state.yaml'), 'utf8'); } catch { continue; }
+      runs.push({ audit: subject === 'run-audit', status: stateField(text, 'status'), started: stateField(text, 'started'), updated: stateField(text, 'updated') });
+    }
+  }
+  const last = runs.filter((r) => r.audit).map((r) => r.started).sort().at(-1) ?? '';
+  const n = runs.filter((r) => !r.audit && CLOSED.has(r.status) && Date.parse(r.updated) > (Date.parse(last) || 0)).length;
+  return n >= 10 ? `${n} runs since the last audit: run /run-audit?` : null;
 }
 
 const cursorFile = (vault) => path.join(vault, 'local', 'run-log-cursor.json');
@@ -849,7 +873,9 @@ function main(argv) {
       const sub = opt('--subject') ? { subject: opt('--subject'), from: 'given' } : noteSubject(vault, cwd, now);
       const project = opt('--project') ?? projectOf(vault, cwd, sub.from === 'ticket' || sub.from === 'given' ? sub.subject : undefined);
       const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID;
-      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), title: opt('--title'), did: opt('--did'), left: opt('--left'), wrong: opt('--wrong'), lesson: opt('--lesson'), session, now }));
+      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), title: opt('--title'), did: opt('--did'), left: opt('--left'), wrong: opt('--wrong'), candidate: opt('--candidate'), session, now }));
+      const nudge = auditNudge(vault, project);
+      if (nudge) console.log(nudge);
       // Plan 056 slice 2a: the run's derived metrics line, from the run the session wrote to (else the subject's newest).
       // Loaded here so the session hook never pulls in collect; a failure never fails the note.
       import('../eval/collect.mjs').then(({ deriveRuns }) => {
@@ -859,7 +885,7 @@ function main(argv) {
       return 0;
     }
   } catch (e) { console.error(`run-log: ${e.message}`); return 1; }
-  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--lesson ..]');
+  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--candidate ..]');
   return 2;
 }
 

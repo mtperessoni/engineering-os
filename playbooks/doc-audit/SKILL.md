@@ -46,7 +46,7 @@ Each phase's steps are in a phase file, read when the phase starts and not befor
 | P2 Judgment pass | the reading's findings | G2.1 evidence | read at entry: `references/phases/p1-p2-passes.md`, `references/judgment-checklist.md` |
 | P3 Findings sheet | the items, the sheet | G3.1 human | read at entry: `references/phases/p3-sheet.md`, `references/fix-patterns.md`, `shared/sheets.md`, `assets/findings-sheet.md`, `references/example-findings-sheet.md`, `shared/final-message.md` |
 | P4 Fixes, P5 Recheck | the answered fixes, the recheck | G5.1 check | read at entry: `references/phases/p4-p5-fix-recheck.md` |
-| Finish | the report, lessons, the closed run | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md` |
+| Finish | the report, the closed run | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md` |
 
 ## S0 Scope and project
 
