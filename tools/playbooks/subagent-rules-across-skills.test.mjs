@@ -114,9 +114,11 @@ test('each skill says which version holds these rules', T, () => {
   assert.match(read('pr-feedback', 'SKILL.md'), /eos-version: "0\.5\.1"/);
 });
 
-// Plan 057 slice 1: the worst e2e runs logged in on every runner command and ran far past any budget. The harness rules
+// Plan 057 slice 1: the worst e2e runs logged in on every runner command and restarted their servers. The harness rules
 // are written once in ac-verify, scoped to the two runs they fit; ticket-tester's base stack and N runs per row are its own.
-test('one login, one server and a run budget are written once in ac-verify, and the e2e runners point to them', T, () => {
+// The run budget of runner commands was removed on 2026-11-18: uncalibrated, it only turned loops into owner stops; the
+// per-spec limits of tests.md and R-TEST-03 hold the loop.
+test('one login and one server are written once in ac-verify, with no run budget, and the e2e runners point to them', T, () => {
   const av = read('_shared', 'ac-verify.md');
   const s2 = av.slice(av.indexOf('## 2.'), av.indexOf('## 3.'));
   const h = s2.slice(s2.indexOf('**E2e harness**'));
@@ -125,18 +127,11 @@ test('one login, one server and a run budget are written once in ac-verify, and 
   assert.match(h, /ticket-tester/, 'it says why ticket-tester is out');
   assert.match(h, /\*\*One login per run\*\*[^\n]*session state[^\n]*every spec and rerun reuses it/);
   assert.match(h, /\*\*One server per run\*\*[^\n]*every spec, rerun and ceiling hand-over[^\n]*restarted only when a code change must be served/);
-  assert.match(h, /\*\*Run budget\*\*: An invocation is one runner command, counted from the first AC verification/);
-  assert.match(h, /4 plus 2 per flow/);
-  assert.match(h, /Discovery specs and `--repeat-each` runs count/);
-  assert.match(h, /final all-green run does not \(bug: [^)]*; feature: [^)]*\)/, 'the exemption says what it is in each playbook');
-  assert.match(h, /the subagent returns a gap and the main thread asks the owner/);
-  assert.equal(av.split('**Run budget**').length, 2, 'written once');
   const t = feature('references', 'tests.md');
   const brief = t.slice(t.indexOf('```text'), t.lastIndexOf('```'));
-  assert.match(brief, /\*\*One server per run\*\*, \*\*One login per run\*\* and \*\*Run budget\*\* in `\{skill\}\/shared\/ac-verify\.md` §2/, 'the three bullets only, not all of §2 and §3');
-  assert.doesNotMatch(t, /ac-verify\.md` §2 and §3|4 plus 2 per flow|session state/, 'tests.md points to ac-verify, never restates it');
-  assert.match(t.slice(0, t.indexOf('```text')), /runner budget/, 'the main thread asks the owner on that gap');
+  assert.match(brief, /\*\*One server per run\*\* and \*\*One login per run\*\* in `\{skill\}\/shared\/ac-verify\.md` §2/, 'the two bullets only, not all of §2 and §3');
+  assert.doesNotMatch(t, /ac-verify\.md` §2 and §3|session state/, 'tests.md points to ac-verify, never restates it');
+  const p4 = read('bug-resolution', 'references', 'phases', 'p4-fix.md');
   const p6 = read('bug-resolution', 'references', 'phases', 'p6-verify.md');
-  assert.match(p6, /\*\*Run budget\*\* of `shared\/ac-verify\.md` §2/);
-  assert.doesNotMatch(p6, /4 plus 2 per flow/);
+  for (const [name, text] of [['ac-verify', av], ['tests.md', t], ['p4-fix', p4], ['p6-verify', p6]]) assert.doesNotMatch(text, /Run budget|runner budget|4 plus 2 per flow/, `${name} keeps no run budget`);
 });
