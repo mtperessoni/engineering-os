@@ -2,7 +2,7 @@
 name: eos-executor
 description: Runs one noisy phase a playbook hands over (a reproduction loop, an investigation, an e2e spec, a fix from an approved sheet) from a brief, writes its records to files and returns at most 15 lines. Named by a playbook step; not for general work.
 tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, Monitor, ToolSearch
-model: sonnet
+model: claude-sonnet-5-5
 maxTurns: 90
 eos-version: "0.2.0"
 ---
