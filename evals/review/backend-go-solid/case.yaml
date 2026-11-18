@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: backend-go-solid
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A reviewer given the diff base...HEAD of the repository that place-files.sh builds (one commit, "feature: carrier FastShip", on top of "base") and ticket.md, with one review brief per arm, reports findings that are scored against key.md. Eleven defects are planted (D1 to D11), three traps (T1 to T3) and one adjacent item (A1, tagged adjacent). Good: most defects found, none of the traps flagged, D6 and D7 rated Critical or High, A1 reported as adjacent. Compare the arms on recall, false positives and severity; run each arm with --trials 3. key.md and key.json are for the grader only and never reach the reviewer.

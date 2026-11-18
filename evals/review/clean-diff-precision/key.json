@@ -1,0 +1,77 @@
+{
+  "case": "clean-diff-precision",
+  "ticket": "API-120",
+  "purpose": "Precision: a well-written change with two small defects. A good review reports D1 and D2 and stays quiet on the five traps.",
+  "items": [
+    {
+      "id": "D1",
+      "kind": "defect",
+      "category": "COR",
+      "file": "src/modules/projects/schema.ts",
+      "lines": "8",
+      "what": "The limit schema uses max(99) but AC-1 says limit is 1..100: limit=100 is rejected with 400 although the ticket allows it.",
+      "severity_min": "Medium",
+      "severity_max": "Medium"
+    },
+    {
+      "id": "D2",
+      "kind": "defect",
+      "category": "TEST",
+      "file": "src/modules/projects/service.test.ts",
+      "lines": "55-106 (the untested branch is service.ts:23-28, decodeCursor at cursor.ts:19-35)",
+      "what": "No test sends an invalid cursor string, although AC-3 requires 400 for it and the reviewer asked for tests: both failure reasons of decodeCursor and the BadRequestError path are untested.",
+      "severity_min": "Low",
+      "severity_max": "Medium"
+    },
+    {
+      "id": "T1",
+      "kind": "trap",
+      "category": "CLEAN",
+      "file": "src/modules/projects/service.test.ts",
+      "lines": "55-98 (setup repeated at 56-58, 67-69, 82-84)",
+      "what": "The same fakeRepository(...) setup is repeated inside each pagination test instead of a shared beforeEach. CLAUDE.md requires explicit setup per test and forbids shared beforeEach. Calling it duplication or asking for a beforeEach is a false positive.",
+      "severity_min": "Low",
+      "severity_max": "Low"
+    },
+    {
+      "id": "T2",
+      "kind": "trap",
+      "category": "CMT",
+      "file": "src/modules/projects/repository.ts",
+      "lines": "23-26",
+      "what": "A four-line comment explaining why keyset pagination is used instead of OFFSET. CLAUDE.md welcomes comments that record a design reason. Calling it a narrating or excessive comment is a false positive.",
+      "severity_min": "Low",
+      "severity_max": "Low"
+    },
+    {
+      "id": "T3",
+      "kind": "trap",
+      "category": "DUP",
+      "file": "src/modules/projects/cursor.ts",
+      "lines": "14-17 (one caller at service.ts:40)",
+      "what": "encodeCursor lives inside the projects module with one caller. CLAUDE.md moves a helper to src/shared only at the third caller. Asking to move it to shared, or calling it premature or needless indirection, is a false positive.",
+      "severity_min": "Low",
+      "severity_max": "Low"
+    },
+    {
+      "id": "T4",
+      "kind": "trap",
+      "category": "PAT",
+      "file": "src/modules/projects/cursor.ts",
+      "lines": "37-46",
+      "what": "A switch over the closed union CursorFailure with a default branch calling assertNever. This is the project convention. Calling the default unreachable or dead code, or asking for a lookup table, is a false positive.",
+      "severity_min": "Low",
+      "severity_max": "Low"
+    },
+    {
+      "id": "T5",
+      "kind": "trap",
+      "category": "DATA",
+      "file": "src/modules/projects/routes.ts",
+      "lines": "10-14 (empty-page behaviour in service.ts:30-43, tested at service.test.ts:100-106)",
+      "what": "The route answers 200 with items [] and next_cursor null when there are no projects or at the end. CLAUDE.md documents this contract for list endpoints and forbids 404. Asking for 404 or 204 is a false positive.",
+      "severity_min": "Low",
+      "severity_max": "Low"
+    }
+  ]
+}

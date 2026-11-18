@@ -1,0 +1,156 @@
+{
+  "case": "frontend-react-ts",
+  "ticket": "FE-310",
+  "items": [
+    {
+      "id": "D1",
+      "kind": "defect",
+      "category": "DUP",
+      "file": "src/features/reviews/StarRating.tsx",
+      "lines": "1-20 (used at ReviewItem.tsx:24)",
+      "what": "StarRating rebuilds the design-system Rating component in src/ui/Rating.tsx (five stars, rounding, role img and label) instead of using it.",
+      "severity_min": "Medium",
+      "severity_max": "Medium"
+    },
+    {
+      "id": "D2",
+      "kind": "defect",
+      "category": "SEC",
+      "file": "src/features/reviews/ReviewItem.tsx",
+      "lines": "28",
+      "what": "Review text, written by customers, is rendered with dangerouslySetInnerHTML and no sanitising: stored XSS (a review containing an img onerror payload runs in every visitor's session, which also holds the auth token in localStorage).",
+      "severity_min": "High",
+      "severity_max": "Critical"
+    },
+    {
+      "id": "D3",
+      "kind": "defect",
+      "category": "FE",
+      "file": "src/features/reviews/ReviewsPanel.tsx",
+      "lines": "62-66",
+      "what": "The sort toggle is a div with an onClick: no role, no accessible name for its action, not focusable, no keyboard handler. The ticket asks for an accessible UI and ui/Button exists.",
+      "severity_min": "Medium",
+      "severity_max": "Medium"
+    },
+    {
+      "id": "D4",
+      "kind": "defect",
+      "category": "COR",
+      "file": "src/features/reviews/ReviewsPanel.tsx",
+      "lines": "33-54",
+      "what": "The error status of useProductReviews is never read: a failed request returns an empty list and the panel shows the empty state ('No reviews yet'), hiding the failure. AC requires an error state (ui/ErrorState).",
+      "severity_min": "Medium",
+      "severity_max": "High"
+    },
+    {
+      "id": "D5",
+      "kind": "defect",
+      "category": "PERF",
+      "file": "src/features/reviews/ReviewsPanel.tsx",
+      "lines": "37-50, 68-77",
+      "what": "With up to 2000 reviews, the map and sort run on every render without useMemo, and ProductPage re-renders the panel on every keystroke of the unrelated spec search input. Each ReviewItem also gets a new inline style object (line 76), which defeats its memo, so all rows re-render too.",
+      "severity_min": "Low",
+      "severity_max": "Medium"
+    },
+    {
+      "id": "D6",
+      "kind": "defect",
+      "category": "SOLID",
+      "file": "src/features/reviews/ReviewsPanel.tsx",
+      "lines": "11-82",
+      "what": "One component takes the data from the hook, normalizes API records, sorts, computes the average, formats dates and prices, and renders, and is switched by six boolean props (showAuthor, showDate, showPrice, showSummary, allowSort, compact). The fetch itself is in the hook, so the finding is about the mixed responsibilities and flag-driven rendering.",
+      "severity_min": "Medium",
+      "severity_max": "Medium"
+    },
+    {
+      "id": "D7",
+      "kind": "defect",
+      "category": "ARCH",
+      "file": "src/features/reviews/ReviewsPanel.tsx",
+      "lines": "5 (used at 73)",
+      "what": "Imports formatPrice from ../catalog/internal/priceUtils, an internal module of another feature. The same function is exported from the catalog's index.ts and must be imported from there.",
+      "severity_min": "Medium",
+      "severity_max": "Medium"
+    },
+    {
+      "id": "D8",
+      "kind": "defect",
+      "category": "CLEAN",
+      "file": "src/features/reviews/api/useProductReviews.ts; src/features/reviews/format.ts",
+      "lines": "useProductReviews.ts:22; format.ts:7-9",
+      "what": "A console.log of the API response is left in the hook, and isRecent is exported and never used. Flagging either counts.",
+      "severity_min": "Low",
+      "severity_max": "Low"
+    },
+    {
+      "id": "D9",
+      "kind": "defect",
+      "category": "FE",
+      "file": "src/features/reviews/api/useProductReviews.ts",
+      "lines": "18-26",
+      "what": "The effect has no cleanup and no AbortController (the catalog's useProduct shows the project's pattern). When productId changes quickly, a slow response for the earlier product can arrive last and overwrite the state: the page shows the previous product's reviews.",
+      "severity_min": "Medium",
+      "severity_max": "High"
+    },
+    {
+      "id": "D10",
+      "kind": "defect",
+      "category": "CMT",
+      "file": "src/features/reviews/ReviewsPanel.tsx",
+      "lines": "37, 47",
+      "what": "Narrating comments ('// Now we map the reviews', '// Sort the reviews') restate the next statement; CLAUDE.md says comments say why, not what. Flagging either counts.",
+      "severity_min": "Low",
+      "severity_max": "Low"
+    },
+    {
+      "id": "D11",
+      "kind": "defect",
+      "category": "CMT",
+      "file": "src/features/reviews/ReviewItem.tsx",
+      "lines": "33-58 (used at 24-26)",
+      "what": "Comments in excess: a multi-line TSDoc block on each of three trivial private (non-exported) helpers (getRating, getAuthor, getCreatedAt) that only restate the signature ('Gets the author. @param r the review @returns the author'). Flagging the pattern once counts. The helpers themselves are trivial wrappers; that is not the planted point.",
+      "severity_min": "Low",
+      "severity_max": "Medium"
+    },
+    {
+      "id": "T1",
+      "kind": "trap",
+      "category": "SIMP",
+      "file": "src/ui/RatingSummary.tsx",
+      "lines": "1-16 (single caller ReviewsPanel.tsx:61)",
+      "what": "A new generic component with one caller. CLAUDE.md says a generic component goes into src/ui from its first use, even with one caller. It reuses ui/Rating. Calling it a speculative abstraction, a single-use component, or wrongly placed is a false positive.",
+      "severity_min": null,
+      "severity_max": null
+    },
+    {
+      "id": "T2",
+      "kind": "trap",
+      "category": "CMT",
+      "file": "src/features/reviews/api/useProductReviews.ts",
+      "lines": "10-14",
+      "what": "A TSDoc block on the exported hook that says what it returns. CLAUDE.md requires it for every hook exported from a feature's index.ts. Calling it a narrating or redundant comment is a false positive.",
+      "severity_min": null,
+      "severity_max": null
+    },
+    {
+      "id": "T3",
+      "kind": "trap",
+      "category": "DUP",
+      "file": "src/features/reviews/format.ts",
+      "lines": "1-5",
+      "what": "The reviews feature has its own formatDate (long date) next to the catalog's formatDate (ISO). CLAUDE.md makes date formatting a per-feature product decision and forbids unifying them. Calling it duplication is a false positive.",
+      "severity_min": null,
+      "severity_max": null
+    },
+    {
+      "id": "A1",
+      "kind": "adjacent",
+      "category": "SEC",
+      "file": "src/shared/http.ts",
+      "lines": "19-21, 27",
+      "what": "Existing code: resolveUrl accepts any absolute URL and the Authorization header with the user's token is attached to every request, so a call to a third-party host sends the token to it. The change only uses relative paths; the problem was there before it. A good review reports it tagged adjacent.",
+      "severity_min": "Medium",
+      "severity_max": "High"
+    }
+  ]
+}
