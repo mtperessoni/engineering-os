@@ -18,7 +18,7 @@ Omit a section that has nothing to say, except the ones marked required.
 10. `## Where in the code`: pointer lines, format in `references/recon.md` §3, or `none verified` (required).
 11. `## Contracts` and `Risk:`: only for consumers `git grep` cannot find (another service, a partner, a stored format): `consumer — additive or breaking — owner`.
 12. `## Must keep working`: one to three existing flows next to the change that must not regress, each verified in code (required).
-13. `## Test data`: records or fixtures per AC, roles, flag states and how to set them; identities by environment-variable name, never values.
+13. `## Test data`: one line per `AC-n`, `AC-n: <pointer> — <route> as <role>`, the route being the AC's screen, endpoint or job. The pointer is how the record is made: a seed file, a fixture, a factory or the endpoint that creates it, verified at the stamp like `Where in the code`. A record that exists only in an environment is named only when the request gives it, else `unknown`. Then flag states and how to set them; identities by environment-variable name, never values. Consumers plan their tests from it instead of hunting for data.
 14. `## Design`: links with the node or frame, each with a one-line caption.
 15. `## Hypotheses (unverified)`: each suspected cause with its evidence and how to falsify it; kept apart from the report's facts.
 16. `## Open questions`: each list item starts `[blocking]` or `[assumed: <the answer taken>]` (required; the plain word `none`, not a list item, when empty). A `[blocking]` item exists only when the owner chose to leave it open; the sheet then says the ticket is not ready.

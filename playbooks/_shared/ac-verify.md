@@ -1,6 +1,6 @@
 # AC-V: proving each acceptance item at HEAD
 
-Read when: the run picks a proof method for its acceptance items (the go-ahead sheet, or ticket-tester's test plan), or reaches its first AC verification (bug-resolution, ticket-tester). Replaces the AC matrix of bug-resolution `references/evidence-records.md`: this is the one method and matrix format.
+Read when: the run picks a proof method for its acceptance items (the go-ahead sheet, or ticket-tester's test plan), or reaches its first AC verification (bug-resolution, ticket-tester). This is the one method and matrix format.
 
 AC-V takes the approved acceptance items (bug-resolution: the ticket's expected behaviour plus the go-ahead's rows), the HEAD SHA of each repository and `<run>`, and writes `verification/ac-matrix.md`.
 
@@ -32,12 +32,16 @@ A criterion a user can observe in the UI is proved where the user sees it, becau
 - **The stack serves HEAD.** Run the local stack from the worktree at HEAD, as the project's environment map says, and record the SHA it serves (a version endpoint, a build stamp, or `git rev-parse HEAD` of the tree it started from). A browser run against a server started from another tree proves nothing about this change. Every server started gets a `process` line, and is stopped by PID or task id when AC-V ends ([R-OPS-01]).
 - **One health probe**: the environment map's probe, or a page load and one login. A failure is `X-ENV` (`shared/exceptions.md`), not a failing item. A rejected login is `X-BLOCKED`.
 - **Identities** come from env-var names; a missing variable is `X-BLOCKED`, never a typed value.
+- **E2e harness**, in feature-development Tests §2 and bug-resolution step 20 only (ticket-tester needs a base stack and N runs per row). The worst runs logged in per command and ran 45 commands over budget.
+  - **One server per run**: the stack started once serves every spec, rerun and ceiling hand-over (its PID and URL handed on), restarted only when a code change must be served.
+  - **One login per run**: the probe's login saves its session state in `<tmp>/eos/<run>/`, never the run; every spec and rerun reuses it, logging in again only when it expires.
+  - **Run budget**: An invocation is one runner command, counted from the first AC verification; at most 4 plus 2 per flow (one user path). Discovery specs and `--repeat-each` runs count; the final all-green run does not (bug: §1a's N of N; feature: the last all-spec pass). A hand-over's state file carries the count. Past it, the subagent returns a gap and the main thread asks the owner, so no item turns `probable` silently.
 
 ## 3. Running the proofs
 
-- **Order**: unit items first (fast, no stack), then integration, then e2e and regression runs, then captures. An item proven by an existing test runs that test with `test_cmd` at HEAD.
+- **Order**: unit items first, then integration, then e2e and regression runs, then captures. An item proven by an existing test runs that test with `test_cmd` at HEAD.
 - **Browser runs**: the first run of a new spec may be headed, to check it drives the right screen; reruns are headless unless the owner asked to watch. Where a spec lives before and after the go-ahead is run-contract §2b; at verification it is the promoted, tracked test at HEAD.
-- **Proxy flows**: an item proved only through another flow than the one the ticket describes (another screen, a stubbed call, a create instead of the reported archive) is `probable`, its row naming the proxy and what would confirm it; it is never closed as `confirmed` (run-audit r2, C4).
+- **Proxy flows**: an item proved only through another flow than the one the ticket describes (another screen, a stubbed call) is `probable`, its row naming the proxy and what would confirm it; it is never closed as `confirmed`.
 - **Intermittent results**: rerun up to 5 times and record k/N. An item that passes only sometimes is not `confirmed`; it goes back to the fix step with the failing runs as evidence.
 - **Team skill** (`ac_verify` bound): prepare the inputs its adapter names, invoke it, and map its verdicts with the adapter's table. A verdict reached by reading code is `probable`; the item becomes `confirmed` only through a check this run executed at HEAD.
 

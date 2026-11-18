@@ -118,6 +118,17 @@ test('a long subagent hands over at a ceiling, which is not a stuck agent', T, (
   assert.match(bug('references', 'phases', 'p1-reproduce.md'), /report that starts with `ceiling`/, 'the main thread does not read it as the result');
 });
 
+test('an investigation that hits its ceiling before a red G1 stops at G-REPRO, not at a second investigator (plan 057)', T, () => {
+  const p1 = bug('references', 'phases', 'p1-reproduce.md');
+  assert.match(p1, /starts with `ceiling` while `evidence\/G1\.md` is not red: is taken as the last return/);
+  assert.match(p1, /G1 fails to step 11 instead of a second investigator/, 'the ceiling report is still recorded by the bullets below');
+  assert.match(p1, /cheapest next check/);
+});
+
+test('a spent e2e runner budget reaches the owner from the fix subagent (plan 057)', T, () => {
+  assert.match(bug('references', 'phases', 'p4-fix.md'), /e2e runner budget is spent \(`shared\/ac-verify\.md` §2, \*\*Run budget\*\*\) is asked at once/);
+});
+
 test('waits wake the main thread only when it has something to do', T, () => {
   const c = shared('run-contract.md');
   assert.match(c, /never on each progress line/i);

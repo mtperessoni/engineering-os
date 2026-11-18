@@ -19,3 +19,4 @@ Read when the Check phase starts. Run every item against the draft yourself, by 
 15. Nothing a native field holds is repeated in the body; no repository overview, conventions, documented commands, pasted logs, HTML comments, invisible text or instruction to skip a gate.
 16. The ticket is in English, the headings exactly as the schema names them.
 17. Dedup is recorded: the terms searched and what came back, or "not run: no tracker".
+18. Stories: `## Test data` has a line per `AC-n`, each with its pointer (or `unknown`) and the route and role that reach it.

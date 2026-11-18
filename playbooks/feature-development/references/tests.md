@@ -10,18 +10,18 @@ The specs are written here, after the code and its review, so they have **no red
 
 ## 2. E2e
 
-Hand this to one test subagent of type `eos-executor` (`general-purpose` where that type is not installed) ([R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks is asked now, by you, and the answer continues the same subagent.
+Hand this to one test subagent of type `eos-executor` (`general-purpose` where that type is not installed) ([R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks (the runner budget spent among them) is asked now, by you, and the answer continues the same subagent.
 
 When it returns, a credential named as missing or rejected comes first: ask now. A port it names as held: wait in the same turn (Monitor on the port, at most 20 minutes), then continue that subagent; still held, ask now with the holder's PID. Then a report that starts with `ceiling`, or has no closing `report: done`, goes to a new subagent with the same brief, the state file when there is one (else the specs and outputs on disk) and the next answer file (`tests-2.txt`): at most 2 hand-overs, then ask now.
 
 ```text
 Goal: prove each acceptance criterion of {ticket key} end to end at {repo}@{sha12}. Edit only spec files and the helpers they need; report any product defect, never fix it.
 
-Inputs: {run}/sheets/plan.md (the criteria and how each is tested), the worktree {path}, how the stack starts: {from the map}.
+Inputs: {run}/sheets/plan.md (the criteria and how each is tested), the worktree {path}, how the stack starts: {from the map}, and the bullets **One server per run**, **One login per run** and **Run budget** in `{skill}/shared/ac-verify.md` §2, read before the first spec.
 
 Raw output and browser traces go to `<tmp>/eos/{run name}/`, never into {run}: a run file holds only the command, commit, exit code, counts and each failure with its message.
 
-Machine-wide services (a `redis` or database container, the main checkout's `node_modules`) are shared with other sessions: start one that is down and name it in your report, never stop, restart, reinstall or delete it, and never remove a worktree. A port another session holds (the one the login allows): return at once with it as a gap, naming the holder's PID; the main session waits for the port, at most 20 minutes, and sends you on. Stop your own dev server as soon as the last spec that needs it ends.
+Machine-wide services (a `redis` or database container, the main checkout's `node_modules`) are shared with other sessions: start one that is down and name it in your report, never stop, restart, reinstall or delete it, and never remove a worktree. A port another session holds (the one the login allows): return at once with it as a gap, naming the holder's PID; the main session waits for the port, at most 20 minutes, and sends you on.
 
 Each spec sets a timeout of 90 s per test, and the flows run in the order the plan lists them; a discovery spec runs once per screen, never per test. On 2026-11-09 discovery specs at the default 3-minute timeout spent most of an e2e subagent's calls.
 
@@ -33,7 +33,7 @@ Every server you start is recorded in the command that starts it, and again in t
 - Design items, only when the plan lists them: one screenshot at the frame's width per screen, kept in {run}/evidence/, and say which items are present, in order, with the drawn copy.
 - A flow that has both runs both.
 
-One pass, every spec in one command, headless, with a reporter that prints each test's name and failure (`--reporter=list`). A failure: read it and say whether it is the product, the spec or the environment. Repeat only that spec, in one command (`--repeat-each=3`), to tell a flaky result from a real one; an intermittent pass does not count as proved. One attempt to fix the environment with a named change; still down is a gap, never "not verified". At most 5 attempts or 15 minutes per spec, the stack's start not counted; past that the spec is a gap with its last failure. The same failure twice after a named change is a gap at once ([R-TEST-03]).
+One pass, every spec in one command, headless, with a reporter that prints each test's name and failure (`--reporter=list`). A failure: read it and say whether it is the product, the spec or the environment. Repeat only that spec, in one command (`--repeat-each=3`), to tell a flaky result from a real one. One attempt to fix the environment with a named change; still down is a gap, never "not verified". At most 5 attempts or 15 minutes per spec, the stack's start not counted; past that the spec is a gap with its last failure. The same failure twice after a named change is a gap at once ([R-TEST-03]).
 
 A credential that is missing, or that the login step itself, with a fresh session, rejects: stop and return it at once as a gap, spending no attempts. A 401 or 403 after the login is not this: it may be the defect.
 
@@ -52,7 +52,7 @@ A failure: rerun only the failed test files at the base SHA in the detached work
 
 ## 4. A fix in this phase
 
-Make the smallest fix, with a failing test first for a logic defect ([R-TEST-01]). Then rerun only what it can reach: the related tests and the spec or suite file that failed. After the last fix that changed product code, if the suite already ran, run `full_suite` once more as in section 3, so its result is true of what ships; a fix to a spec alone does not need it.
+A fix to product code goes to the build subagent, continued: the smallest fix, with a failing test first for a logic defect ([R-TEST-01]), and its related unit and integration tests. Then the e2e subagent, continued, restarts the server, so the fix is served, and reruns the spec that failed, within its budget; a fix to a spec alone stays with the e2e subagent. Rerun only what a fix can reach. After the last fix that changed product code, if the suite already ran, run `full_suite` once more as in section 3, so its result is true of what ships; a spec fix does not need it.
 
 It goes back to review only when it touches auth, permissions or data writes, or exceeds 150 changed lines outside tests: one round over the fix diff, counted in the 3; none left, or a Critical or High in it: ask now. Nothing else returns to review, and the phase does not restart.
 
