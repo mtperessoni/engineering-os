@@ -46,7 +46,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Owner supplies:** the ticket, optionally a PR, a branch or a design link; every prerequisite the readiness check (step 12) finds missing, asked once before anything runs; the answers to G-ASK, the final sheet and, when it picks findings to fix, the fix sheet.
 
-**Asking.** Every question to the owner (G-ASK, step 16, `X-SAFETY`, G-FIX) goes through `AskUserQuestion` with closed options, each sheet still written for the record; a session without that tool shows the sheet's text form. An answer that picks no option is not a new instruction here: re-probe what the question is about, and still missing, ask the same question again, quoting the answer.
+**Asking.** Every question to the owner (G-ASK, step 16, `X-SAFETY`, G-FIX) goes through `AskUserQuestion` with closed options, each sheet still written for the record; a session without that tool shows the sheet's text form. An answer that picks no option is not a new instruction here: re-probe what the question is about, and still missing, ask the same question again, quoting the answer, at most once; a second such answer is `X-REPEAT` at that gate.
 
 **Context.** Past about 200k tokens, each phase-end progress report suggests `/compact` or a fresh session that resumes the run from `state.yaml` ([R-CTX-01]); the run never stops for it.
 
