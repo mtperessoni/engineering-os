@@ -10,7 +10,7 @@ const CORE = path.resolve(import.meta.dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(CORE, ...p), 'utf8');
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []));
 const rule = () => read('rules', 'core.md').split(/\r?\n/).find((l) => l.startsWith('R-LEARN-01:'));
-const ASKS = /at most (?:three|3) lessons|lessons? (?:to|in) [^\n]*`inbox\.md`|learning candidates?|playbook-feedback|learning line|`learning` line|a lesson proposing/i;
+const ASKS = /at most (?:three|3) lessons|lessons? (?:to|in) [^\n]*`inbox\.md`|learning candidates?|playbook-feedback|learning line|`learning` line|a lesson proposing|\[R-LEARN-01\] lessons|writes? no note and no lesson/i;
 
 test('R-LEARN-01: a run writes no lessons, only the run note and its candidate', T, () => {
   const r = rule();
@@ -40,8 +40,7 @@ test('no playbook asks a run for a lesson', T, () => {
   }
 });
 
-// bug-resolution belongs to plan 056 slice 1a's executor in this wave; its two lines change when the waves merge.
-test('bug-resolution asks for no lesson either', { ...T, todo: 'slice 1a owns playbooks/bug-resolution/: SKILL.md "lessons", finish.md "playbook-feedback line"' }, () => {
+test('bug-resolution asks for no lesson either', T, () => {
   const hits = walk(path.join(CORE, 'playbooks', 'bug-resolution')).filter((f) => ASKS.test(fs.readFileSync(f, 'utf8')) || /\blessons\b/.test(fs.readFileSync(f, 'utf8')));
   assert.deepEqual(hits, []);
 });

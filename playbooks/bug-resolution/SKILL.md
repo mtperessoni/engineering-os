@@ -29,7 +29,7 @@ One reported defect, from the ticket to a reviewed fix the owner ships. The orde
 | P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence; each fix by the same subagent, continued | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
 | P6 Final verification | after the last review fix: every check green at HEAD (same subagent; the full suite is the main thread's) | G4 evidence | read at entry: `references/phases/p6-verify.md` (the subagent reads `shared/ac-verify.md`) |
 | P7 Ship | the ship sheet and the outward items the owner answers | G5 human | read at entry: `references/phases/p7-ship.md`, `assets/ship.md`, `assets/ticket-comment.md`, `shared/outward.md` |
-| Finish | cleanup, report, lessons, closed state | G-DOD, G-LEARN | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/closing.md` |
+| Finish | cleanup, report, closed state | G-DOD, G-LEARN | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/closing.md` |
 
 The owner decides at every human gate, and nothing skips one, except under hyper mode.
 

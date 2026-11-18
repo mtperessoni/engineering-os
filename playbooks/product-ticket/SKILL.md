@@ -61,4 +61,4 @@ One sheet in the owner's language, from the asset. Nothing outward before an exp
 
 ## 8. Publish
 
-Only after the yes, through the `tracker` binding with the context's own account ([R-ACCT-01]): one Markdown body with the fixed H2 sections plus the native fields the reference maps. Read the ticket back, confirm the headings, lists and AC lines survived, and give the owner its link. Then write the [R-LEARN-01] lessons and the run note (its command is in `rules/core.md`), with the new ticket key as subject. A draft that was never published writes no note and no lesson.
+Only after the yes, through the `tracker` binding with the context's own account ([R-ACCT-01]): one Markdown body with the fixed H2 sections plus the native fields the reference maps. Read the ticket back, confirm the headings, lists and AC lines survived, and give the owner its link. Then write the run note ([R-LEARN-01]; its command is in `rules/core.md`), with the new ticket key as subject. A draft that was never published writes no note.
