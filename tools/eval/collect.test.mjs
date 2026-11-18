@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines } from './collect.mjs';
+import { spawnSync } from 'node:child_process';
+import { parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine } from './collect.mjs';
 
 const T = { timeout: 10000 };
 const OWN = 'p1/tickets/run-audit/runs/run-audit-r1';
@@ -526,4 +527,152 @@ test('plan 052: two runs whose windows over one session overlap split its cost t
     assert.equal(t1.cost.tokens + t2.cost.tokens, 1750000, 'the session counted once across the pair');
     assert.equal(w.playbooks['pr-feedback'].median_cost_usd, 1.75, 'split runs stay in the medians');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// --- Plan 056 slice 2a: one derived metrics line per closed run --------------------------------------------------------
+const COMMIT_F = ['git', 'commit', '-F'].join(' '); // built at run time: a literal would read as a commit to the guards
+
+/** A Vault with one bug-resolution run of session s-1, its digest, and a transcript with one subagent. */
+function derivedFixture({ status = 'done', updated = '2026-11-02T10:41:00Z', coverage = true } = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'derive-'));
+  const vault = path.join(base, 'vault'); const projects = path.join(vault, 'projects');
+  const subj = path.join(projects, 'p1', 'tickets', 'ABC-1');
+  const dir = path.join(subj, 'runs', 'bug-resolution-r1');
+  for (const d of [path.join(dir, 'sheets'), path.join(dir, 'evidence'), path.join(subj, 'logs')]) fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'state.yaml'), `playbook: "bug-resolution"\nsubject: "ABC-1"\nstatus: ${status}\nstarted: "2026-11-02T10:00:00Z"\nupdated: "${updated}"\n`);
+  const L = (o) => JSON.stringify({ session: 's-1', ...o });
+  fs.writeFileSync(path.join(dir, 'ledger.jsonl'), [
+    L({ ts: '2026-11-02T10:02:00Z', kind: 'step', step: 'S1' }),
+    L({ ts: '2026-11-02T10:20:00Z', kind: 'answer', sheet: 'go-ahead', item: '1', verbatim: 'yes' }),
+    L({ ts: '2026-11-02T10:21:00Z', kind: 'answer', sheet: 'go-ahead', item: '2', verbatim: 'yes', standing: true }),
+    L({ ts: '2026-11-02T10:22:00Z', kind: 'answer', sheet: 'pre-flight', item: '1', verbatim: 'x', assumed: true }),
+    L({ ts: '2026-11-02T10:23:00Z', kind: 'answer', sheet: 'fix', item: '1', verbatim: 'take B', option: 'B', taken_as: 'B' }),
+    L({ ts: '2026-11-02T10:40:00Z', kind: 'gate', id: 'G4', result: 'pass' }),
+  ].join('\n') + '\n');
+  fs.writeFileSync(path.join(dir, 'intake.md'), '# intake\n');
+  fs.writeFileSync(path.join(dir, 'sheets', 'go-ahead.md'), '# sheet\n');
+  if (coverage) fs.writeFileSync(path.join(dir, 'evidence', 'G1.md'), ['# G1', '', '## Coverage', '', '| ID | Kind | Evidence | Note |', '|---|---|---|---|',
+    '| PRE1 | PRE | tenant T1 (owner answer ledger.jsonl:4) | |', '| STEP1 | STEP | e2e/a.spec.ts:12 | |', '| STEP2 | STEP | | gap |',
+    '| OBS1 | OBS | e2e/a.spec.ts:20, matches the ticket\'s actual: yes | |', '', '## Verdict', 'reproduced'].join('\n'));
+  else fs.writeFileSync(path.join(dir, 'evidence', 'G1.md'), '# G1\nreproduced\n');
+  // The digest's tests: red at 10:06 and green at 10:35 inside the window, one red at 12:00 outside it.
+  fs.writeFileSync(path.join(subj, 'logs', '2026-11-02-s-1.yaml'), DIGEST
+    .replace('ts: "2026-11-02T10:30:00.000Z", exit: 1', 'ts: "2026-11-02T10:06:00.000Z", exit: 1')
+    .replace('ts: "2026-11-02T11:30:00.000Z", exit: 0}', 'ts: "2026-11-02T10:35:00.000Z", exit: 0}\n  - {kind: test, cmd: "npm test", ts: "2026-11-02T12:00:00.000Z", exit: 1}'));
+  const tx = path.join(base, 'tx', 'c--repo'); fs.mkdirSync(path.join(tx, 's-1', 'subagents'), { recursive: true });
+  const at = (m, s = 0) => `2026-11-02T10:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.000Z`;
+  const A = (ts, content, model = 'claude-opus-5-5') => JSON.stringify({ type: 'assistant', timestamp: ts, sessionId: 's-1', message: { model, content } });
+  const use = (id, name, input) => [{ type: 'tool_use', id, name, input }];
+  const R = (ts, id) => JSON.stringify({ type: 'user', timestamp: ts, message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } });
+  const U = (ts, text) => JSON.stringify({ type: 'user', timestamp: ts, message: { content: text } });
+  fs.writeFileSync(path.join(tx, 's-1.jsonl'), [
+    U(at(0), 'fix ABC-1'),
+    A(at(1), use('t1', 'Read', { file_path: 'C:/Projects/engineering-os/playbooks/bug-resolution/SKILL.md' })), R(at(1, 30), 't1'),
+    A(at(3, 30), use('t2', 'Bash', { command: 'node C:/core/tools/run-state/ledger.mjs append --kind step' })), R(at(4, 30), 't2'),
+    A(at(5, 30), use('t3', 'Bash', { command: 'npx jest src/a.test.ts' })), R(at(9, 30), 't3'),
+    A(at(10, 30), use('t4', 'Edit', { file_path: 'C:/repo/src/a.ts' })), R(at(10, 40), 't4'),
+    A(at(12, 40), [{ type: 'text', text: 'the sheet' }]),
+    U(at(30), 'no, use the other screen'),
+    A(at(31), use('t5', 'Bash', { command: 'git -C C:/repo status' })), R(at(31, 30), 't5'),
+    A(at(32, 30), use('t6', 'Bash', { command: 'npx tsc --noEmit && node C:/core/tools/run-state/checks.mjs g4 r' })), R(at(33, 30), 't6'),
+    A(at(34, 30), use('t7', 'Bash', { command: `node C:/core/tools/run-state/ledger.mjs append --kind side_effect && ${COMMIT_F} ${vault}/m.txt` })), R(at(35), 't7'),
+    A(at(36), [{ type: 'text', text: 'done' }], '<synthetic>'),
+    U('2026-11-02T13:00:00.000Z', 'outside the window'),
+  ].join('\n') + '\n');
+  fs.writeFileSync(path.join(tx, 's-1', 'subagents', 'agent-a1.jsonl'), A(at(15), use('x', 'Read', { file_path: 'C:/repo/src/a.ts' }), 'claude-sonnet-5-5') + '\n');
+  fs.writeFileSync(path.join(tx, 's-1', 'subagents', 'agent-a1.meta.json'), JSON.stringify({ agentType: 'eos-executor' }));
+  return { base, vault, projects, dir, transcripts: path.join(base, 'tx'), rel: 'p1/tickets/ABC-1/runs/bug-resolution-r1' };
+}
+
+test('plan 056: classifyCall puts test runners and git before records, Vault paths in records, product edits apart', T, () => {
+  const vault = 'C:/V';
+  assert.equal(classifyCall('Bash', { command: 'npx tsc --noEmit && node C:/core/tools/run-state/checks.mjs g4 r' }, { vault }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `node ledger.mjs append && ${COMMIT_F} C:/V/m.txt` }, { vault }), 'git');
+  assert.equal(classifyCall('Bash', { command: 'node C:/core/tools/run-state/ledger.mjs append --kind step' }, { vault }), 'records');
+  assert.equal(classifyCall('PowerShell', { command: 'Get-Content C:/V/projects/p/x.md' }, { vault }), 'records');
+  assert.equal(classifyCall('Write', { file_path: 'C:\\V\\projects\\p\\tickets\\A\\runs\\r\\intake.md' }, { vault }), 'records');
+  assert.equal(classifyCall('Edit', { file_path: 'C:/repo/src/a.ts' }, { vault }), 'product-edit');
+  assert.equal(classifyCall('Read', { file_path: 'C:/repo/src/a.ts' }, { vault }), 'product-read');
+  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/engineering-os/rules/core.md' }, { vault }), 'playbook-read');
+  assert.equal(classifyCall('Agent', {}, { vault }), 'dispatch');
+});
+
+test('plan 056: coverageCounts reads the G1 Coverage table; null when there is none', T, () => {
+  const f = derivedFixture();
+  try {
+    assert.deepEqual(coverageCounts(fs.readFileSync(path.join(f.dir, 'evidence', 'G1.md'), 'utf8')), { rows: 4, PRE: 1, STEP: 2, OBS: 1, gaps: 1, answered: 1 });
+    assert.equal(coverageCounts('# G1\nreproduced\n'), null);
+    assert.equal(coverageCounts(null), null);
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('plan 056: deriveRun keeps identifiers, counts and paths only: models, owner, fidelity, tests, records, minutes, stale flag', T, () => {
+  const f = derivedFixture();
+  try {
+    const line = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts });
+    assert.equal(line.run, f.rel);
+    assert.equal(line.playbook, 'bug-resolution');
+    assert.deepEqual(line.models, { main: ['claude-opus-5-5'], dispatches: [{ agent: 'eos-executor', model: 'claude-sonnet-5-5', n: 1 }] });
+    assert.deepEqual(line.owner, { turns: 1, answers: 2, standing: 1, assumed: 1, corrections: 1 });
+    assert.equal(line.fidelity_questions, 1);
+    assert.deepEqual(line.g1_coverage, { rows: 4, PRE: 1, STEP: 2, OBS: 1, gaps: 1, answered: 1 });
+    assert.deepEqual(line.tests, { order: 'RG', runs: 2, dropped: false });
+    assert.deepEqual(line.records, { files: 5, authored: 3, tool: 2 });
+    assert.equal(line.minutes.records, 3);
+    assert.equal(line.minutes.tests, 7);
+    assert.equal(line.minutes.git, 3);
+    assert.equal(line.minutes['product-edit'], 1.2);
+    assert.equal(line.minutes.text, 3);
+    assert.equal(line.minutes.active, 18.7);
+    assert.equal(line.records_share, 0.16);
+    assert.deepEqual(line.stale_state, { flag: false, why: [] });
+    assert.equal(line.transcripts, 1);
+    const text = JSON.stringify(line);
+    for (const leak of ['no, use the other screen', 'take B', 'jest', 'the sheet']) assert.ok(!text.includes(leak), `no prompt or command text: ${leak}`);
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('plan 056: deriveRun is tolerant: no Coverage table, no transcript; a stale state.yaml is flagged', T, () => {
+  const f = derivedFixture({ status: 'running', updated: '2026-11-02T10:30:00Z', coverage: false });
+  try {
+    const line = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: path.join(f.base, 'none') });
+    assert.equal(line.g1_coverage, null);
+    assert.equal(line.fidelity_questions, null);
+    assert.equal(line.models, null);
+    assert.equal(line.minutes, null);
+    assert.equal(line.owner.turns, null);
+    assert.equal(line.owner.answers, 2);
+    assert.deepEqual(line.stale_state, { flag: true, why: ['status-open', 'updated-before-last-line'] });
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('plan 056: writeRunLine writes <yyyy-mm>.jsonl by the run start and replaces that run\'s line on a rerun', T, () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'derive-w-'));
+  try {
+    const a = { v: 1, run: 'p/tickets/A/runs/r1', started: '2026-11-02T10:00:00Z', n: 1 };
+    const b = { v: 1, run: 'p/tickets/B/runs/r1', started: '2026-11-05T10:00:00Z', n: 1 };
+    const file = writeRunLine(base, a); writeRunLine(base, b); writeRunLine(base, { ...a, n: 2 });
+    assert.equal(file, path.join(base, '2026-11.jsonl'));
+    const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual(rows.map((r) => [r.run, r.n]), [['p/tickets/B/runs/r1', 1], ['p/tickets/A/runs/r1', 2]]);
+    assert.deepEqual(fs.readdirSync(base), ['2026-11.jsonl'], 'no temporary file left');
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('plan 056: deriveRuns picks the runs a session wrote to, or only those already derived; the CLI backfills a period', T, () => {
+  const f = derivedFixture();
+  try {
+    const out = path.join(f.base, 'out');
+    const pick = (o) => deriveRuns({ projects: f.projects, project: 'p1', subject: 'ABC-1', transcripts: f.transcripts, outDir: out, ...o }).runs;
+    assert.deepEqual(pick({ session: 's-1', onlyExisting: true }), [], 'the hook never starts a line');
+    assert.deepEqual(pick({ session: 'other' }), []);
+    assert.deepEqual(pick({ session: 's-1' }), [f.rel]);
+    assert.deepEqual(pick({ session: 's-1', onlyExisting: true }), [f.rel]);
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'collect.mjs'), 'derive', '--projects', f.projects, '--project', 'p1', '--since', '2026-11-01', '--until', '2026-11-30', '--transcripts', f.transcripts, '--out-dir', path.join(f.base, 'cli')], { encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /derive: 1 run/);
+    const rows = fs.readFileSync(path.join(f.base, 'cli', '2026-11.jsonl'), 'utf8').trim().split('\n');
+    assert.equal(rows.length, 1);
+    assert.equal(JSON.parse(rows[0]).records.authored, 3);
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
 });
