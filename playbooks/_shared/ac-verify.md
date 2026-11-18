@@ -14,7 +14,7 @@ Choose the method when the item is written, not at verification: the go-ahead sh
 | `integration` | Several parts together, one repository, no browser | confirmed |
 | `e2e` | The behaviour in the running app, through a browser or the public API | confirmed |
 | `regression N/N` | Bug only: the reproduction of G1, promoted to the regression test (run-contract §2b); red at the base for the reported reason, green in N of N headless runs at HEAD | confirmed |
-| `capture` | A screenshot or recording at a stated viewport, compared side by side with a frame (design parity) | confirmed for what it shows; deviations need an answer |
+| `capture` | A screenshot or recording at a stated viewport, compared side by side with a frame (design parity); required when the ticket links a frame | confirmed for what it shows; each difference a numbered question |
 | `measurement` | A number against a threshold (time, size, count) | confirmed |
 | `read` | Code reading only | probable, never more |
 
@@ -39,7 +39,7 @@ A criterion a user can observe in the UI is proved where the user sees it, becau
 
 - **Order**: unit items first, then integration, then e2e and regression runs, then captures. An item proven by an existing test runs that test with `test_cmd` at HEAD.
 - **Browser runs**: the first run of a new spec may be headed, to check it drives the right screen; reruns are headless unless the owner asked to watch. Where a spec lives before and after the go-ahead is run-contract §2b; at verification it is the promoted, tracked test at HEAD.
-- **Proxy flows**: an item proved only through another flow than the one the ticket describes (another screen, a stubbed call) is `probable`, its row naming the proxy and what would confirm it; it is never closed as `confirmed`.
+- **Proxy flows**: an item proved only through another flow than the one the ticket describes (another screen, a stubbed call) stays open, its row naming the proxy and what would confirm it, until an owner answer (an `answer` line without `assumed: true`) accepts it; hyper's yes never closes it.
 - **Intermittent results**: rerun up to 5 times and record k/N. An item that passes only sometimes is not `confirmed`; it goes back to the fix step with the failing runs as evidence.
 - **Team skill** (`ac_verify` bound): prepare the inputs its adapter names, invoke it, and map its verdicts with the adapter's table. A verdict reached by reading code is `probable`; the item becomes `confirmed` only through a check this run executed at HEAD.
 
