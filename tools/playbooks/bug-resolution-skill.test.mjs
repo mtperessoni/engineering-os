@@ -301,3 +301,15 @@ test('the fix subagent is dispatched, and its brief keeps the hand-back interfac
   const never = brief.slice(brief.indexOf('**Never.**'), brief.indexOf('**Done when**'));
   for (const token of ['ledger.jsonl', 'state.yaml']) assert.ok(never.includes(token), `never writes ${token}`);
 });
+
+// Review of plan 056: the judge ran only after the diagnosis, because the subagent went on to step 12 once G1 was red.
+test('the investigation subagent returns after G1 is recorded, and is continued for the diagnosis only after the G1 pass', T, () => {
+  const p1 = bug('references', 'phases', 'p1-reproduce.md');
+  assert.match(p1, /returns after step 10/);
+  assert.match(p1, /continued for steps 12 to 14 only after the G1 pass/);
+  assert.match(p1, /A: accept[^\n]*B: rewrite/, 'the fidelity question\'s options');
+  assert.doesNotMatch(bug('references', 'phases', 'p2-diagnose.md'), /right after G1 is recorded red/);
+  const brief = bug('assets', 'investigate-brief.md');
+  assert.match(brief, /return after step 10/);
+  assert.doesNotMatch(brief, /you run steps 9, 10 and 12 to 14/);
+});

@@ -10,7 +10,7 @@ const CORE = path.resolve(import.meta.dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(CORE, ...p), 'utf8');
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []));
 const rule = () => read('rules', 'core.md').split(/\r?\n/).find((l) => l.startsWith('R-LEARN-01:'));
-const ASKS = /at most (?:three|3) lessons|lessons? (?:to|in) [^\n]*`inbox\.md`|learning candidates?|playbook-feedback|learning line|`learning` line|a lesson proposing|\[R-LEARN-01\] lessons|writes? no note and no lesson/i;
+const ASKS = /at most (?:three|3) lessons|lessons? (?:to|in) [^\n]*`inbox\.md`|learning candidates?|playbook[- ]feedback|learning line|`learning` line|a lesson proposing|\[R-LEARN-01\] lessons|writes? no note and no lesson/i;
 
 test('R-LEARN-01: a run writes no lessons, only the run note and its candidate', T, () => {
   const r = rule();

@@ -360,7 +360,10 @@ const fixtureRun = (name, edit = {}) => {
   for (const [rel, fn] of Object.entries(edit)) { const f = path.join(d, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, fn(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '')); }
   return d;
 };
-const g1Of = (name, edit) => g1Check(fixtureRun(name, edit)).problems;
+// The judge's verdict file: every STEP and OBS item of the fixture performed, unless a test says otherwise.
+const performed = (name) => () => fs.readFileSync(path.join(FIDELITY, name, 'intake.md'), 'utf8').split('\n').map((l) => l.match(/^\| ((?:STEP|OBS)-\d+) \|/)?.[1]).filter(Boolean).map((id) => `- ${id}: performed; ticket "q"; spec "s"`).join('\n') + '\n';
+const judgedRun = (name, edit = {}) => fixtureRun(name, { 'subagents/fidelity-judge.md': performed(name), ...edit });
+const g1Of = (name, edit) => g1Check(judgedRun(name, edit)).problems;
 const exactG1 = (fn) => ({ 'evidence/G1.md': fn });
 const answerLine = (o) => `${JSON.stringify({ ts: '2026-11-12T09:35:00Z', kind: 'answer', ...o })}\n`;
 
@@ -408,7 +411,7 @@ test('CLI: g1 prints one line per problem and exits 1; clean exits 0; no run is 
   const r = cli('g1', fixtureRun('wrong-screen'));
   assert.equal(r.status, 1);
   assert.match(r.stdout, /^g1: /m);
-  const ok = cli('g1', fixtureRun('faithful-owner-answer'));
+  const ok = cli('g1', judgedRun('faithful-owner-answer'));
   assert.equal(ok.status, 0, ok.stdout);
   assert.match(ok.stdout, /g1 clean/);
   assert.equal(cli('g1').status, 2);
@@ -443,9 +446,29 @@ test('CLI: brief exits 1 on a problem, 0 when clean, 2 without a file', T, () =>
 
 // Plan 056 slice 1b: a judge verdict other than performed holds G1 until the owner answers that item.
 test('g1: a judge verdict not performed or unclear needs the owner\'s answer on that item', T, () => {
-  const judged = (verdict, ledger = '') => ({ 'subagents/fidelity-judge.md': () => `# Fidelity judge\n- STEP-1: performed; ticket "open Tasks > List"; spec "tab List"\n- OBS-1: ${verdict}; ticket "the list shows no tasks"; spec "toHaveCount(3)"\n`, 'ledger.jsonl': () => ledger });
+  const judged = (verdict, ledger = '') => ({ 'subagents/fidelity-judge.md': () => `# Fidelity judge\n- STEP-1: performed; ticket "open Tasks > List"; spec "tab List"\n- STEP-2: performed; ticket "q"; spec "s"\n- STEP-3: performed; ticket "q"; spec "s"\n- OBS-1: ${verdict}; ticket "the list shows no tasks"; spec "toHaveCount(3)"\n`, 'ledger.jsonl': () => ledger });
   assert.deepEqual(g1Of('faithful-exact', judged('performed')), []);
   assert.match(g1Of('faithful-exact', judged('not performed')).join('\n'), /fidelity judge: OBS-1 not performed/);
   assert.match(g1Of('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: '--hyper', standing: true, assumed: true, option: 'pass' }))).join('\n'), /fidelity judge: OBS-1 unclear/);
-  assert.deepEqual(g1Of('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'the count is the ticket\'s result; accept' }))), []);
+  assert.deepEqual(g1Of('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'the count is the ticket\'s result; accept', option: 'A' }))), []);
+  // Review of plan 056: an answer that refuses (B, rewrite the spec) or names no option leaves the item open.
+  assert.match(g1Of('faithful-exact', judged('not performed', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'no, wrong screen', option: 'B' }))).join('\n'), /fidelity judge: OBS-1 not performed/);
+  assert.match(g1Of('faithful-exact', judged('not performed', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'no, wrong screen' }))).join('\n'), /fidelity judge: OBS-1 not performed/);
+});
+
+test('g1: the fidelity judge is not optional: no verdict file, or no line for a STEP or OBS item, fails', T, () => {
+  assert.match(g1Check(fixtureRun('faithful-exact')).problems.join('\n'), /fidelity-judge\.md is missing/);
+  const partial = { 'subagents/fidelity-judge.md': () => '- STEP-1: performed; ticket "q"; spec "s"\n' };
+  const bad = g1Of('faithful-exact', partial).join('\n');
+  assert.match(bad, /fidelity judge: no verdict for STEP-2/);
+  assert.match(bad, /fidelity judge: no verdict for OBS-1/);
+});
+
+test('g1: hyper\'s standing pass is never the owner\'s answer, assumed or not; an evaluation\'s standing answer is', T, () => {
+  const swapped = exactG1((t) => t.replace('| PRE-2 | PRE | tenant T2 | yes |', '| PRE-2 | PRE | tenant T9 | no: answer preflight/2 |'));
+  const mode = answerLine({ sheet: 'hyper', item: 'mode', verbatim: 'fix it, modo hyper', standing: true });
+  const pass = answerLine({ sheet: 'preflight', item: '2', verbatim: 'fix it, modo hyper', standing: true });
+  assert.match(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => mode + pass }).join('\n'), /PRE-2 .*no owner answer/, 'the mode line\'s words');
+  assert.match(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => answerLine({ sheet: 'preflight', item: '2', verbatim: '--hyper', standing: true }) }).join('\n'), /PRE-2 .*no owner answer/, 'the flag with no mode line');
+  assert.deepEqual(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => mode + answerLine({ sheet: 'preflight', item: '2', verbatim: 'use T9' }) }), [], 'the owner\'s own reply in a hyper run');
 });

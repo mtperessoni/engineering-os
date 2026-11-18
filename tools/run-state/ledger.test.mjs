@@ -929,7 +929,14 @@ test('append accepts the G4 pass of a record that shows G1 green, and other gate
 // Plan 056 slice 1a: a G1 pass on a bug-resolution run is refused while `checks.mjs g1` fails, and a G2 pass without a G1
 // pass or the owner's own answer on G-REPRO. The fixtures are evals/bug-resolution/fixtures/fidelity/.
 const FIDELITY = path.resolve(import.meta.dirname, '..', '..', 'evals', 'bug-resolution', 'fixtures', 'fidelity');
-const fidelityRun = (name, state = STATE) => { const run = runDir(); fs.cpSync(path.join(FIDELITY, name), run, { recursive: true }); write(run, 'state.yaml', state); return run; };
+const fidelityRun = (name, state = STATE) => {
+  const run = runDir(); fs.cpSync(path.join(FIDELITY, name), run, { recursive: true }); write(run, 'state.yaml', state);
+  // The fidelity judge's verdicts (step 10): every STEP and OBS item of the fixture performed.
+  const ids = fs.readFileSync(path.join(run, 'intake.md'), 'utf8').split('\n').map((l) => l.match(/^\| ((?:STEP|OBS)-\d+) \|/)?.[1]).filter(Boolean);
+  fs.mkdirSync(path.join(run, 'subagents'), { recursive: true });
+  write(run, 'subagents/fidelity-judge.md', ids.map((id) => `- ${id}: performed; ticket "q"; spec "s"\n`).join(''));
+  return run;
+};
 const G1_BATCH = [
   'evidence {"id":"E-G1","claim":"repro red 3/3","status":"confirmed","artifact":"evidence/G1.md","kind":"reproduction"}',
   'gate {"id":"G1","result":"pass","evidence":"E-G1","progress":"G1 passed"}',
@@ -963,6 +970,10 @@ test('append refuses a G2 pass without a G1 pass or the owner\'s own answer on G
   const owner = fidelityRun('wrong-screen');
   assert.equal(batchCli(owner, `answer {"sheet":"repro","item":"1","verbatim":"B, accept the static diagnosis"}\n${G2_PASS}`).status, 0);
   assert.equal(batchCli(fidelityRun('wrong-screen'), `answer {"sheet":"repro","item":"1","verbatim":"standing paragraph: B","standing":true}\n${G2_PASS}`).status, 0, 'an evaluation run\'s standing answer');
+  // Review of plan 056: hyper's own pass of G-REPRO (standing, the mode's words, not assumed) is not the owner's either.
+  const hyper = 'answer {"sheet":"hyper","item":"mode","verbatim":"fix it, modo hyper","standing":true}';
+  assert.equal(batchCli(fidelityRun('wrong-screen'), `${hyper}\nanswer {"sheet":"repro","item":"1","verbatim":"fix it, modo hyper","standing":true}\n${G2_PASS}`).status, 2, 'the mode line\'s words');
+  assert.equal(batchCli(fidelityRun('wrong-screen'), `answer {"sheet":"repro","item":"1","verbatim":"--hyper","standing":true}\n${G2_PASS}`).status, 2, 'the flag');
   assert.equal(batchCli(fidelityRun('wrong-screen', STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester')), G2_PASS).status, 0, 'another playbook');
 });
 

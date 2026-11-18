@@ -92,6 +92,9 @@ test('2b: a step line asks for no model or minutes: the session digest holds the
   const row = read('_shared', 'run-contract.md').split('\n').find((l) => l.startsWith('  | `step` |'));
   assert.doesNotMatch(row, /`model`|`minutes`/);
   assert.deepEqual(hitsOf(/`agent`, `model`|`report`(,| and) `minutes`/), []);
+  // Review of plan 056: two dispatch paragraphs still said the step line records the model.
+  const recordsModel = /`step` lines? records? (?:`?model|the model)/;
+  assert.deepEqual(walk(PLAYBOOKS).filter((f) => recordsModel.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(PLAYBOOKS, f)), []);
 });
 
 test('2b: a per-check note only when it holds more than its claim; saved outputs only for the reproduction and the final regression run', T, () => {

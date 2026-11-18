@@ -85,3 +85,9 @@ test('hyper never passes G-REPRO, and stops on a fidelity gap, a judge fail or a
 test('ADR-0014 says ADR-0015 replaced its mode', T, () => {
   assert.match(read('docs', 'decisions', 'ADR-0014-autonomous-bug-runs.md'), /\*\*Status:\*\*[^\n]*superseded by \[ADR-0015\]/);
 });
+
+// Review of plan 056: an AC proved only by proxy, or an open design difference, shipped in a hyper draft PR.
+test('hyper: feature-development G4.4 stops while an AC row rests on a proxy or a design difference is open', T, () => {
+  const fd = hyper().split('\n').find((l) => /G4\.4/.test(l)) ?? '';
+  assert.match(fd, /stops while an AC row is proved only by proxy or a design difference is open/);
+});

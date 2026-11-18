@@ -260,8 +260,17 @@ const STOP = new Set(['the', 'and', 'with', 'for', 'from', 'into', 'onto', 'when
 const words = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]+/g) ?? [];
 /** A PRE value is the ticket's when it holds every word of the quote (stop words and single letters aside). */
 const sameValue = (value, quote) => { const v = new Set(words(value)); const q = words(quote).filter((w) => w.length > 1 && !STOP.has(w)); return q.length > 0 && q.every((w) => v.has(w)); };
-/** `sheet/item` of each owner answer: an answer line without assumed: true (plan 056). A standing answer (an evaluation's standing paragraph) counts; hyper's assumed pass does not. */
-export const ownerAnswers = (entries) => new Set(entries.filter((e) => e.kind === 'answer' && e.assumed !== true).map((e) => `${e.sheet}/${e.item}`));
+const HYPER_WORDS = /--hyper\b|\bmodo aut[oô]nomo\b/i;
+/** The owner's answer lines (plan 056): neither assumed nor hyper's own. A standing answer counts (an evaluation's standing paragraph,
+ *  a PR asked in words at the go-ahead) unless it carries the hyper mode line's words or the flag: those are the mode passing a gate
+ *  (shared/hyper.md §2), which the review of plan 056 found counted as the owner's. */
+export const ownerAnswerLines = (entries) => {
+  const mode = new Set(entries.filter((e) => e.kind === 'answer' && e.sheet === 'hyper').map((e) => e.verbatim));
+  return entries.filter((e) => e.kind === 'answer' && e.sheet !== 'hyper' && e.assumed !== true
+    && !(e.standing === true && (mode.has(e.verbatim) || HYPER_WORDS.test(e.verbatim ?? ''))));
+};
+/** `sheet/item` of each owner answer (ownerAnswerLines). */
+export const ownerAnswers = (entries) => new Set(ownerAnswerLines(entries).map((e) => `${e.sheet}/${e.item}`));
 const field = (text, name) => {
   const re = new RegExp(`^\\s*[-*]?\\s*${name}\\s*:`, 'i');
   const l = text.split('\n').find((x) => re.test(x.replace(/\*/g, '')));
@@ -277,7 +286,8 @@ export function g1Check(run, extra = []) {
   const items = mdTable(intake, ['id', 'kind', 'quote']);
   if (!items) return { problems: ['intake.md has no Items table (ID, Kind, Quote, Source; p0-start.md step 4)'] };
   const rows = new Map((mdTable(g1, ['item', 'covered by']) ?? []).map((r) => [r.item.trim(), r]));
-  const answers = ownerAnswers([...readLedger(run).entries, ...extra]);
+  const lines = ownerAnswerLines([...readLedger(run).entries, ...extra]);
+  const answers = new Set(lines.map((e) => `${e.sheet}/${e.item}`));
   const repro = path.join(run, 'evidence', 'repro');
   const problems = [];
   for (const it of items) {
@@ -309,10 +319,18 @@ export function g1Check(run, extra = []) {
   if (forced && !/^none\b/i.test(forced)) {
     if (!(forced.match(/\b[A-Z]+-\d+\b/g) ?? []).some((x) => pre.has(x))) problems.push(`the forced condition "${forced.slice(0, 80)}" is not a PRE item of intake.md (D4): it serves the diagnosis only, and G1 fails to G-REPRO`);
   } else if (/intercept|forced|mock/i.test(method)) problems.push(`the method "${method.slice(0, 60)}" forces a condition the record does not name as a PRE item (Forced condition: none; D4)`);
-  // Plan 056 slice 1b: a verdict of the fidelity judge other than performed holds until the owner answers that item.
+  // Plan 056 slice 1b: the fidelity judge runs before G1 (step 10), with one verdict per STEP and OBS item; a verdict other than
+  // performed holds until the owner accepts that item (sheet fidelity, option A). Its review: the file was optional, and a refusal cleared it.
+  const judged = items.filter((it) => ['STEP', 'OBS'].includes(it.kind.trim().toUpperCase())).map((it) => it.id.trim());
   const judge = readIf(path.join(run, 'subagents', 'fidelity-judge.md'));
-  for (const m of (judge ?? '').matchAll(/\b((?:PRE|STEP|OBS)-\d+)\b\W{0,4}\s*(not performed|unclear)\b/gi)) {
-    if (!answers.has(`fidelity/${m[1]}`)) problems.push(`fidelity judge: ${m[1]} ${m[2].toLowerCase()}, with no owner answer (sheet fidelity, item ${m[1]})`);
+  if (judged.length && judge === null) problems.push('subagents/fidelity-judge.md is missing: the fidelity judge runs before the G1 gate line (step 10)');
+  else if (judge !== null) {
+    const verdicts = new Map([...judge.matchAll(/^\s*[-*]?\s*((?:STEP|OBS)-\d+)\b\W{0,4}\s*(performed|not performed|unclear)\b/gim)].map((m) => [m[1].toUpperCase(), m[2].toLowerCase()]));
+    for (const id of judged) {
+      const v = verdicts.get(id);
+      if (!v) problems.push(`fidelity judge: no verdict for ${id} in subagents/fidelity-judge.md`);
+      else if (v !== 'performed' && !lines.some((e) => e.sheet === 'fidelity' && e.item === id && String(e.option ?? '').toUpperCase() === 'A')) problems.push(`fidelity judge: ${id} ${v}, with no owner answer that accepts it (sheet fidelity, item ${id}, option A)`);
+    }
   }
   return { problems };
 }

@@ -217,7 +217,8 @@ test('plan 057 review: every later fix has an owner, and the build lines pass th
   assert.match(build, /per continuation/);
   assert.match(build, /existing test fails before the first edit[^.]*asked now/);
   assert.match(skill().slice(skill().indexOf('## Review'), skill().indexOf('## Validate')), /Medium or Low is fixed once when cheap, by the build subagent in the same continuation/);
-  assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /`step` line records the model and that reason/);
+  // Plan 056: the step line carries no model (run-contract §4; the digest has it); the dispatch still names the model and why.
+  assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /with `model: claude-opus-5-5`, because every later phase rests on the map/);
 });
 
 // Plan 056 slice 5: of 6 recorded runs, 3 condensed the ACs, 3 closed a proxy-proved AC as met, and 2 of 3 with a Figma

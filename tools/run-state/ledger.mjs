@@ -24,7 +24,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { g1Check, g4Problems, budget, labelProblems, ledgerIds, ledgerKinds } from './checks.mjs';
+import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, ledgerIds, ledgerKinds } from './checks.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -380,7 +380,7 @@ function fidelityRefusal(run, objs) {
   if (passes('G2')) {
     const all = [...readLedger(run).entries, ...objs];
     const g1 = all.some((o) => o.kind === 'gate' && o.id === 'G1' && o.result === 'pass');
-    const owner = all.some((o) => o.kind === 'answer' && o.sheet === 'repro' && o.assumed !== true);
+    const owner = ownerAnswerLines(all).some((o) => o.sheet === 'repro');
     if (!g1 && !owner) throw new Error('gate G2 pass refused: no G1 pass and no owner answer on G-REPRO (sheet repro, not assumed); a static diagnosis is the owner\'s call');
   }
 }
