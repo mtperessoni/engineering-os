@@ -3,7 +3,9 @@
 //   node checks.mjs render <file>...                                   exit 1 when a body would reach a host unrendered
 //   node checks.mjs files --approved <list file> (--changed <list file> | --repo <dir> --base <sha>)   exit 1 on a file outside the list
 //   node checks.mjs labels <file>... --run <run>                         exit 1 on a fact line without its label, or a label citing an ID the ledger lacks
-//   node checks.mjs g4 <run>                                           exit 1 when final.md does not show the reproduction of G1 green at HEAD (plan 051); records nothing
+//   node checks.mjs g1 <run>                                           exit 1 when G1's Coverage table misses a ticket item as written (plan 056); records nothing
+//   node checks.mjs brief <file> [--map <environment.md>]              exit 1 on a brief line naming a cause, an assertion or a ban the map lacks
+//   node checks.mjs g4 <run>                                          exit 1 when final.md does not show the reproduction of G1 green at HEAD (plan 051); records nothing
 //   node checks.mjs budget <run>                                       prints elapsed_min; exit 1 at or past stop_at_min (X-BUDGET)
 // Exit 2 on a usage error.
 import fs from 'node:fs';
@@ -237,8 +239,115 @@ export function g4Check(run) {
 
 export const g4Problems = (run) => g4Check(run).problems;
 
+// g1 (plan 056 slice 1a): does the reproduction cover every PRE, STEP and OBS item of the ticket as written? Reads the Items
+// table of intake.md, the Coverage table of evidence/G1.md, the spec in evidence/repro/, and the owner's answer lines.
+const cells = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+/** Rows of the first table whose header holds every name of `cols` (lower case), as objects keyed by the header. */
+function mdTable(text, cols) {
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (!/^\s*\|/.test(lines[i]) || !/^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) continue;
+    const head = cells(lines[i]).map((c) => c.replace(/\*/g, '').toLowerCase());
+    if (!cols.every((c) => head.includes(c))) continue;
+    const rows = [];
+    for (let j = i + 2; j < lines.length && /^\s*\|/.test(lines[j]); j++) { const c = cells(lines[j]); rows.push(Object.fromEntries(head.map((h, k) => [h, (c[k] ?? '').replace(/\*/g, '')]))); }
+    return rows;
+  }
+  return null;
+}
+const unquote = (s) => s.trim().replace(/^["“'`]+|["”'`]+$/g, '');
+const STOP = new Set(['the', 'and', 'with', 'for', 'from', 'into', 'onto', 'when', 'then', 'that', 'this', 'its', 'are', 'was', 'were', 'has', 'have', 'had', 'who', 'what', 'which', 'where', 'as', 'an', 'of', 'on', 'in', 'at', 'to', 'by', 'is', 'be', 'or']);
+const words = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]+/g) ?? [];
+/** A PRE value is the ticket's when it holds every word of the quote (stop words and single letters aside). */
+const sameValue = (value, quote) => { const v = new Set(words(value)); const q = words(quote).filter((w) => w.length > 1 && !STOP.has(w)); return q.length > 0 && q.every((w) => v.has(w)); };
+/** `sheet/item` of each owner answer: an answer line without assumed: true (plan 056). A standing answer (an evaluation's standing paragraph) counts; hyper's assumed pass does not. */
+export const ownerAnswers = (entries) => new Set(entries.filter((e) => e.kind === 'answer' && e.assumed !== true).map((e) => `${e.sheet}/${e.item}`));
+const field = (text, name) => {
+  const re = new RegExp(`^\\s*[-*]?\\s*${name}\\s*:`, 'i');
+  const l = text.split('\n').find((x) => re.test(x.replace(/\*/g, '')));
+  return l === undefined ? null : l.replace(/\*/g, '').replace(re, '').trim();
+};
+
+/** { problems }: one string per item the reproduction does not cover as written. `extra` are ledger lines about to be appended. */
+export function g1Check(run, extra = []) {
+  const intake = readIf(path.join(run, 'intake.md'));
+  const g1 = readIf(path.join(run, 'evidence', 'G1.md'));
+  const missing = [intake === null && 'intake.md', g1 === null && 'evidence/G1.md'].filter(Boolean);
+  if (missing.length) return { problems: missing.map((f) => `${f} is missing`) };
+  const items = mdTable(intake, ['id', 'kind', 'quote']);
+  if (!items) return { problems: ['intake.md has no Items table (ID, Kind, Quote, Source; p0-start.md step 4)'] };
+  const rows = new Map((mdTable(g1, ['item', 'covered by']) ?? []).map((r) => [r.item.trim(), r]));
+  const answers = ownerAnswers([...readLedger(run).entries, ...extra]);
+  const repro = path.join(run, 'evidence', 'repro');
+  const problems = [];
+  for (const it of items) {
+    const id = it.id.trim(); const kind = it.kind.trim().toUpperCase(); const quote = unquote(it.quote);
+    if (!['PRE', 'STEP', 'OBS'].includes(kind)) continue;
+    const row = rows.get(id);
+    if (!row) { problems.push(`${id} (${kind}) has no row in the Coverage table of evidence/G1.md: a fidelity gap`); continue; }
+    const by = row['covered by'] ?? ''; const match = row['matches the ticket'] ?? '';
+    if (kind === 'PRE') {
+      if (sameValue(by, quote)) continue;
+      const cite = match.match(/\banswer\s+([\w.-]+)\/([\w.-]+)/i);
+      if (!cite || !answers.has(`${cite[1]}/${cite[2]}`)) problems.push(`${id} (PRE): the value used "${by}" differs from the ticket's "${quote}", with no owner answer that accepts it (an answer line without assumed: true)`);
+      continue;
+    }
+    const ref = by.match(/([\w@.\/\\-]+\.\w+):(\d+)\b/);
+    if (!ref) problems.push(`${id} (${kind}) cites no spec line (file:line) in evidence/repro/`);
+    else {
+      const rel = ref[1].replace(/\\/g, '/').replace(/^.*?evidence\/repro\//, '');
+      const file = path.join(repro, rel.includes('/') && fs.existsSync(path.join(repro, rel)) ? rel : path.basename(rel));
+      const spec = path.resolve(file).startsWith(path.resolve(repro)) ? readIf(file) : null;
+      const n = Number(ref[2]); const lines = spec?.split('\n') ?? [];
+      if (spec === null) problems.push(`${id} (${kind}) cites ${ref[1]} line ${n}, a file not in evidence/repro/`);
+      else if (n < 1 || n > lines.length || !lines[n - 1].trim()) problems.push(`${id} (${kind}) cites ${ref[1]} line ${n}, which the spec does not have (or is blank)`);
+    }
+    if (kind === 'OBS' && !/^\s*yes\b/i.test(match)) problems.push(`${id} (OBS): the row does not say the assertion matches the ticket's actual: yes`);
+  }
+  const pre = new Set(items.filter((it) => it.kind.trim().toUpperCase() === 'PRE').map((it) => it.id.trim()));
+  const forced = field(g1, 'Forced condition'); const method = (field(g1, 'Method') ?? '').split(';')[0];
+  if (forced && !/^none\b/i.test(forced)) {
+    if (!(forced.match(/\b[A-Z]+-\d+\b/g) ?? []).some((x) => pre.has(x))) problems.push(`the forced condition "${forced.slice(0, 80)}" is not a PRE item of intake.md (D4): it serves the diagnosis only, and G1 fails to G-REPRO`);
+  } else if (/intercept|forced|mock/i.test(method)) problems.push(`the method "${method.slice(0, 60)}" forces a condition the record does not name as a PRE item (Forced condition: none; D4)`);
+  // Plan 056 slice 1b: a verdict of the fidelity judge other than performed holds until the owner answers that item.
+  const judge = readIf(path.join(run, 'subagents', 'fidelity-judge.md'));
+  for (const m of (judge ?? '').matchAll(/\b((?:PRE|STEP|OBS)-\d+)\b\W{0,4}\s*(not performed|unclear)\b/gi)) {
+    if (!answers.has(`fidelity/${m[1]}`)) problems.push(`fidelity judge: ${m[1]} ${m[2].toLowerCase()}, with no owner answer (sheet fidelity, item ${m[1]})`);
+  }
+  return { problems };
+}
+
+// brief (plan 056 slice 1a): the investigation brief holds the template and its slots, never a cause, an assertion or a ban
+// the environment map lacks; the investigation finds the cause, and the ticket's actual result is the oracle.
+const CAUSE = /\b(?:hypothes[ie]s|suspect(?:ed|s)?|leading (?:theory|candidate)|root cause|(?:likely|probable|expected|suspected) cause|the cause is|caused by|culprit)\b/i;
+const ASSERTION = /\bassert(?:s|ion|ions)?\b|\bexpect\(|\bto(?:Contain|Equal|Be|HaveCount)\b|\bshould (?:equal|contain|include)\b/i;
+const BAN = /\b(?:do not|don't|never|must not|may not|no (?:data )?writes?|forbidden|not allowed)\b/i;
+const normText = (s) => s.toLowerCase().replace(/[`*_"“”']/g, '').replace(/\s+/g, ' ').trim();
+/** One string per brief line that names a cause, an assertion, or a ban `map` (the environment map's text) does not state. */
+export function briefProblems(text, template, map = '') {
+  const pats = template.replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim()).map((l) => new RegExp(`^${l.trim().split(/\{[^{}\n]*\}/).map(escRe).join('(.*)')}$`));
+  const mapN = normText(map);
+  const out = [];
+  text.replace(/\r\n/g, '\n').split('\n').forEach((raw, i) => {
+    const l = raw.trim();
+    if (!l) return;
+    const say = (what) => out.push(`line ${i + 1}: ${what}: ${l.slice(0, 120)}`);
+    const hit = pats.map((re) => l.match(re)).find(Boolean);
+    if (hit) {
+      const fills = hit.slice(1).join(' ');
+      if (CAUSE.test(fills)) say('a slot names a cause');
+      else if (ASSERTION.test(fills)) say('a slot names an assertion');
+      return;
+    }
+    if (CAUSE.test(l)) say('names a cause, which the investigation finds');
+    else if (ASSERTION.test(l)) say('names an assertion; the ticket\'s actual result is the oracle');
+    else if (BAN.test(l) && !(mapN && mapN.includes(normText(l.replace(/^[-*\d.\s]+/, ''))))) say('a ban the environment map does not state');
+  });
+  return out;
+}
+
 const listFile = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g4 <run> | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
+const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
 
 function main(argv) {
   const [cmd, ...rest] = argv;
@@ -276,6 +385,22 @@ function main(argv) {
       const { problems: p, note } = g4Check(rest[0]);
       for (const x of p) console.log(`g4: ${x}`);
       if (!p.length) console.log(note ? `g4 clean: ${note}` : 'g4 clean');
+      return p.length ? 1 : 0;
+    }
+    if (cmd === 'g1') {
+      if (!rest[0]) { console.error(USAGE); return 2; }
+      const p = g1Check(rest[0]).problems;
+      for (const x of p) console.log(`g1: ${x}`);
+      if (!p.length) console.log('g1 clean');
+      return p.length ? 1 : 0;
+    }
+    if (cmd === 'brief') {
+      const file = rest[0];
+      if (!file || file.startsWith('--')) { console.error(USAGE); return 2; }
+      const template = fs.readFileSync(opt('--template') ?? path.join(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', 'investigate-brief.md'), 'utf8');
+      const p = briefProblems(fs.readFileSync(file, 'utf8'), template, opt('--map') ? fs.readFileSync(opt('--map'), 'utf8') : '');
+      for (const x of p) console.log(`brief: ${x}`);
+      if (!p.length) console.log('brief clean');
       return p.length ? 1 : 0;
     }
     if (cmd === 'files') {

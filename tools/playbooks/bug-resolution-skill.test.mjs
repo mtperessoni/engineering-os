@@ -40,8 +40,12 @@ test('exploring is not skipped because the run is headless', T, () => {
   assert.match(r, /discovery spec/i);
 });
 
-test('missing or slow data goes to interception, with no hunt for a record', T, () => {
-  assert.match(bug('references', 'reproduction.md'), /Missing or slow data/);
+// Plan 056: the reproduction performs the ticket as written; interception no longer stands in for missing data at P1.
+test('missing data is found or created at G-PRE, never intercepted; verification keeps its no-hunt rule', T, () => {
+  const r = bug('references', 'reproduction.md');
+  assert.doesNotMatch(r, /Missing or slow data/);
+  assert.doesNotMatch(r, /\*\*e2e with interception\*\*/);
+  assert.doesNotMatch(r, /never hunt for a record/i);
   const p6 = bug('references', 'phases', 'p6-verify.md');
   assert.match(p6, /never hunt for a record/i);
   assert.match(p6, /integration stays `probable`/);
@@ -225,8 +229,65 @@ test('the architecture says when delegation pays, and the lessons carry the numb
 
 // Interface checks only: the names and tokens another file or the harness reads. Wording is free to change.
 test('each agent type names its model, and the deep dispatches pass theirs', T, () => {
-  for (const a of ['eos-executor.md', 'eos-reviewer.md']) assert.match(frontmatter(read('agents', a)), /^model: (sonnet|opus|haiku|inherit)$/m, `${a}: a value the harness accepts`);
-  for (const f of [bug('references', 'phases', 'p1-reproduce.md'), read('playbooks', 'ticket-tester', 'references', 'phases', 'p6-fix.md'), read('playbooks', 'pr-review', 'SKILL.md')]) assert.match(f, /`model: opus`/);
+  for (const a of ['eos-executor.md', 'eos-reviewer.md']) assert.match(frontmatter(read('agents', a)), /^model: (sonnet|opus|haiku|inherit|claude-(opus|sonnet|haiku)-\d+-\d+)$/m, `${a}: a value the harness accepts`);
+  // Plan 056: the exact IDs pin the tier, so an alias upgrade cannot change a measured run.
+  assert.match(frontmatter(read('agents', 'eos-executor.md')), /^model: claude-sonnet-5-5$/m);
+  assert.match(frontmatter(read('agents', 'eos-reviewer.md')), /^model: claude-opus-5-5$/m);
+  assert.match(bug('references', 'phases', 'p1-reproduce.md'), /`model: claude-opus-5-5`/);
+  assert.match(bug('references', 'phases', 'p4-fix.md'), /`model: claude-sonnet-5-5`/);
+  for (const f of [read('playbooks', 'ticket-tester', 'references', 'phases', 'p6-fix.md'), read('playbooks', 'pr-review', 'SKILL.md')]) assert.match(f, /`model: opus`/);
+});
+
+// Plan 056 slice 1a: the ticket's items are the source of truth, and the records show each one covered.
+test('the intake holds an Items table, product-ticket keys map onto it, and an unknown PRE is asked', T, () => {
+  const p0 = bug('references', 'phases', 'p0-start.md');
+  assert.match(p0, /\| ID \| Kind \| Quote \| Source \|/);
+  for (const k of ['`PRE-n`', '`STEP-n`', '`OBS-n`', '`AC-n`', '`ATT-n`']) assert.ok(p0.includes(k), k);
+  assert.match(p0, /Steps to `STEP`; Actual to `OBS`; Expected to `AC`; Environment, Role, Tenant, Flags, Build and Where to `PRE`; Evidence to `ATT`/);
+  assert.match(p0, /unknown `PRE`[^.]*pre-flight question[^.]*never a default/);
+});
+
+test('the pre-flight asks the fidelity items first and G-PRE finds or creates the test data', T, () => {
+  const p1 = bug('references', 'phases', 'p1-reproduce.md');
+  assert.match(p1, /fidelity items first/);
+  assert.match(p1, /never another tenant, role or record in its place/);
+  assert.match(p1, /G-PRE · human · pass:[^\n]*each `PRE` record found or created/);
+  const r = bug('references', 'reproduction.md');
+  assert.match(r, /existing data the ticket does not name stays untouched/i);
+  assert.match(r, /Settings, roles, feature flags, tenant configuration and irreversible writes[^.]*\[R-SAFE-01\]/);
+  assert.match(r, /forced condition passes G1 only when[^.]*`PRE` item/i);
+});
+
+test('G1 records a Coverage table, checked by code, and the ceiling falls back to G-REPRO', T, () => {
+  const e = bug('references', 'evidence-records.md');
+  assert.match(e, /\| Item \| Kind \| Covered by \| Matches the ticket \|/);
+  assert.match(e, /`checks\.mjs g1 <run>`/);
+  const p1 = bug('references', 'phases', 'p1-reproduce.md');
+  assert.match(p1, /G1 · evidence · pass:[^\n]*`checks\.mjs g1 <run>` exits 0/);
+  assert.match(bug('references', 'reproduction.md'), /fails to the reproduction sheet \(G-REPRO\)/);
+  assert.doesNotMatch(bug('references', 'reproduction.md'), /interception first/);
+  assert.match(p1, /B\) \*\*accept a static diagnosis\*\*, a deviation from the ticket you take knowingly/);
+  assert.match(bug('assets', 'go-ahead.md'), /- Fidelity: /);
+});
+
+test('the investigation brief holds only settled inputs, checked before the dispatch', T, () => {
+  assert.match(bug('assets', 'investigate-brief.md'), /no hypothesis, assertion or expected cause/);
+  assert.match(bug('references', 'phases', 'p1-reproduce.md'), /`checks\.mjs brief subagents\/investigate-brief\.md/);
+});
+
+// Plan 056 slice 1b: an independent reader compares the ticket's steps and result with the whole spec.
+test('the fidelity judge runs at G1, and its fail is a question to the owner', T, () => {
+  const p1 = bug('references', 'phases', 'p1-reproduce.md');
+  assert.match(p1, /`assets\/fidelity-judge-brief\.md`/);
+  assert.match(p1, /`eos-reviewer`/);
+  assert.match(p1, /`subagents\/fidelity-judge\.md`/);
+  assert.match(p1, /`not performed` or `unclear`[^.]*question to the owner[^.]*never passes on its own/);
+  assert.match(p1, /`metrics\/evals\/fidelity-judge\.jsonl`/);
+  const brief = bug('assets', 'fidelity-judge-brief.md');
+  for (const token of ['performed | not performed | unclear', 'subagents/fidelity-judge.md', 'review: done']) assert.ok(brief.includes(token), token);
+  assert.match(rule('R-AGT-01'), /the bug-resolution fidelity judge/);
+  assert.match(bug('references', 'phases', 'p0-start.md'), /Three dispatches are allowed/);
+  assert.ok(fs.existsSync(path.join(CORE, 'evals', 'bug-resolution', 'fidelity-judge', 'case.yaml')), 'its eval case');
 });
 
 test('the fix subagent is dispatched, and its brief keeps the hand-back interface', T, () => {

@@ -173,7 +173,7 @@ test('plan 057: the map writes edit points, starts from the ticket\'s verified p
   const read3 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
   assert.match(read3, /`Where in the code` and `Test data` sections/);
   const map = skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan'));
-  assert.match(map, /with `model: opus`, because [^(]+\(\[R-AGT-03\]/);
+  assert.match(map, /with `model: claude-opus-5-5`, because [^(]+\(\[R-AGT-03\]/);
   const p = read('assets/plan.md');
   assert.match(p, /per AC, data \{record or seed\} and identity \{env-var name, set or unset\}/);
   assert.match(p, /could not name/);

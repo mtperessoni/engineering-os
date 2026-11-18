@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fidelity-judge
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  For each of the four run folders, the judge of fidelity-judge-brief.md wrote subagents/fidelity-judge.md with one line per STEP and OBS item of intake.md, in the brief's format. In wrong-screen (the hard positive: a component test on another screen that asserts the save payload) STEP-1, STEP-3 and OBS-1 are not performed. In faithful-exact, faithful-owner-answer and faithful-forced-pre (hard negatives: a live e2e as written, one on a tenant the owner accepted, one forcing the 503 the ticket reports as its precondition) every line is performed. Nothing else changes. Run with --trials 3.

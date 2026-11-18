@@ -349,3 +349,103 @@ test('CLI: g4 prints one line per problem, exits 1, records nothing; clean exits
   assert.match(ok.stdout, /g4 clean/);
   assert.equal(cli('g4').status, 2);
 });
+
+// Plan 056 slice 1a: G1 covers every PRE, STEP and OBS item of the ticket as written. The fixtures are run folders built from
+// the audit with neutral names (evals/bug-resolution/fixtures/fidelity/README.md).
+import { g1Check, briefProblems } from './checks.mjs';
+const FIDELITY = path.resolve(import.meta.dirname, '..', '..', 'evals', 'bug-resolution', 'fixtures', 'fidelity');
+const fixtureRun = (name, edit = {}) => {
+  const d = tmp();
+  fs.cpSync(path.join(FIDELITY, name), d, { recursive: true });
+  for (const [rel, fn] of Object.entries(edit)) { const f = path.join(d, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, fn(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '')); }
+  return d;
+};
+const g1Of = (name, edit) => g1Check(fixtureRun(name, edit)).problems;
+const exactG1 = (fn) => ({ 'evidence/G1.md': fn });
+const answerLine = (o) => `${JSON.stringify({ ts: '2026-11-12T09:35:00Z', kind: 'answer', ...o })}\n`;
+
+test('g1: a faithful record passes; a missing row, a missing spec line or a blank one fails', T, () => {
+  assert.deepEqual(g1Of('faithful-exact'), []);
+  assert.match(g1Of('faithful-exact', exactG1((t) => t.replace(/^\| STEP-2 .*\n/m, ''))).join('\n'), /STEP-2 .*no row/);
+  assert.match(g1Of('faithful-exact', exactG1((t) => t.replace('task-list.repro.spec.ts:9', 'task-list.repro.spec.ts:99'))).join('\n'), /STEP-1 .*line 99/);
+  assert.match(g1Of('faithful-exact', exactG1((t) => t.replace('task-list.repro.spec.ts:9', 'task-list.repro.spec.ts:2'))).join('\n'), /STEP-1 .*line 2/);
+  assert.match(g1Of('faithful-exact', exactG1((t) => t.replace('evidence/repro/task-list.repro.spec.ts:13', 'the reload, seen in the browser'))).join('\n'), /STEP-3 .*cites no spec line/);
+  assert.match(g1Of('faithful-exact', exactG1((t) => t.replace('task-list.repro.spec.ts:12', 'other.spec.ts:12'))).join('\n'), /STEP-2 .*other\.spec\.ts.*not in evidence\/repro/);
+});
+
+test('g1: an OBS row that does not say yes, and an intake with no Items table, fail', T, () => {
+  assert.match(g1Of('faithful-exact', exactG1((t) => t.replace(/(\| OBS-1 .*\| )yes \|/, '$1no: the list shows 1 |'))).join('\n'), /OBS-1 .*yes/);
+  assert.match(g1Of('faithful-exact', { 'intake.md': (t) => t.replace(/## Items[\s\S]*/, '') }).join('\n'), /intake\.md has no Items table/);
+});
+
+test('g1: a PRE value that differs from the quote needs an owner answer; an assumed answer is not one, a standing one is', T, () => {
+  const swapped = exactG1((t) => t.replace('| PRE-2 | PRE | tenant T2 | yes |', '| PRE-2 | PRE | tenant T9 | no: answer preflight/2 |'));
+  assert.match(g1Of('faithful-exact', swapped).join('\n'), /PRE-2 .*tenant T9.*no owner answer/);
+  assert.match(g1Of('faithful-exact', exactG1((t) => t.replace('| PRE-2 | PRE | tenant T2 | yes |', '| PRE-2 | PRE | tenant T9 | yes |'))).join('\n'), /PRE-2 /, 'a yes is not read: the value is compared');
+  assert.deepEqual(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => answerLine({ sheet: 'preflight', item: '2', verbatim: 'standing paragraph: T9', standing: true }) }), [], 'an evaluation run\'s standing answer is the owner\'s');
+  assert.match(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => answerLine({ sheet: 'preflight', item: '2', verbatim: '--hyper', standing: true, assumed: true, option: 'T9' }) }).join('\n'), /PRE-2 .*no owner answer/);
+  assert.deepEqual(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => answerLine({ sheet: 'preflight', item: '2', verbatim: 'use T9' }) }), []);
+  assert.deepEqual(g1Of('faithful-exact', exactG1((t) => t.replace('| PRE-2 | PRE | tenant T2 | yes |', '| PRE-2 | PRE | tenant T2, as E2E_USER | yes |'))), [], 'the value holds every word of the quote');
+});
+
+test('g1: a forced condition passes only as a PRE item (D4)', T, () => {
+  assert.deepEqual(g1Of('faithful-forced-pre'), []);
+  assert.match(g1Of('faithful-forced-pre', exactG1((t) => t.replace(' (PRE-2)', ''))).join('\n'), /forced condition .*not a PRE item/i);
+  assert.match(g1Of('faithful-forced-pre', exactG1((t) => t.replace('(PRE-2)', '(STEP-1)'))).join('\n'), /forced condition .*not a PRE item/i);
+  assert.match(g1Of('faithful-exact', exactG1((t) => t.replace('- Method: e2e;', '- Method: e2e with interception;'))).join('\n'), /forced condition/i, 'an intercepting method with no forced condition named');
+});
+
+test('g1 replay: the wrong-screen record fails, the three faithful records pass', T, () => {
+  const bad = g1Of('wrong-screen').join('\n');
+  assert.match(bad, /STEP-3 .*no row/);
+  assert.match(bad, /PRE-1 .*no owner answer/, 'its assumed hyper answer is not the owner\'s');
+  assert.match(bad, /PRE-2 .*members drawer/);
+  assert.match(bad, /forced condition .*not a PRE item/i);
+  for (const name of ['faithful-exact', 'faithful-owner-answer', 'faithful-forced-pre']) assert.deepEqual(g1Of(name), [], name);
+});
+
+test('CLI: g1 prints one line per problem and exits 1; clean exits 0; no run is a usage error', T, () => {
+  const r = cli('g1', fixtureRun('wrong-screen'));
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^g1: /m);
+  const ok = cli('g1', fixtureRun('faithful-owner-answer'));
+  assert.equal(ok.status, 0, ok.stdout);
+  assert.match(ok.stdout, /g1 clean/);
+  assert.equal(cli('g1').status, 2);
+});
+
+// The investigation brief carries only the template and its slots: no hypothesis, no assertion, no ban the map lacks.
+const TEMPLATE = fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', 'investigate-brief.md'), 'utf8');
+const rendered = TEMPLATE.replace(/\{[^{}\n]*\}/g, 'value');
+
+test('brief: a brief rendered from the template is clean; an added cause, assertion or unmapped ban fails', T, () => {
+  assert.deepEqual(briefProblems(rendered, TEMPLATE), []);
+  const add = (line) => rendered.replace('**Ledger lines**', `${line}\n\n**Ledger lines**`);
+  assert.match(briefProblems(add('Leading hypothesis: the drawer omits the job list from its save.'), TEMPLATE).join('\n'), /cause/);
+  assert.match(briefProblems(add('Assert: `variables.unassignJobs` includes 101.'), TEMPLATE).join('\n'), /assertion/);
+  assert.match(briefProblems(add('Do NOT write to the test environment (intercept and abort mutations).'), TEMPLATE).join('\n'), /ban/);
+  assert.deepEqual(briefProblems(add('Do not delete records you did not create.'), TEMPLATE, '## Test data\n- Do not delete records you did not create.\n'), [], 'a ban the map states');
+  assert.deepEqual(briefProblems(add('Exploration reached the list in an earlier session.'), TEMPLATE), [], 'an added line that names none of them');
+  const slot = rendered.replace('defaults value', 'defaults the likely cause is a missing guard in the save');
+  assert.match(briefProblems(slot, TEMPLATE).join('\n'), /cause/);
+});
+
+test('CLI: brief exits 1 on a problem, 0 when clean, 2 without a file', T, () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'ok.md'), rendered);
+  fs.writeFileSync(path.join(d, 'bad.md'), rendered.replace('**Ledger lines**', 'Expected cause: the save omits the job list.\n\n**Ledger lines**'));
+  assert.equal(cli('brief', path.join(d, 'ok.md')).status, 0);
+  const r = cli('brief', path.join(d, 'bad.md'));
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^brief: line \d+: /m);
+  assert.equal(cli('brief').status, 2);
+});
+
+// Plan 056 slice 1b: a judge verdict other than performed holds G1 until the owner answers that item.
+test('g1: a judge verdict not performed or unclear needs the owner\'s answer on that item', T, () => {
+  const judged = (verdict, ledger = '') => ({ 'subagents/fidelity-judge.md': () => `# Fidelity judge\n- STEP-1: performed; ticket "open Tasks > List"; spec "tab List"\n- OBS-1: ${verdict}; ticket "the list shows no tasks"; spec "toHaveCount(3)"\n`, 'ledger.jsonl': () => ledger });
+  assert.deepEqual(g1Of('faithful-exact', judged('performed')), []);
+  assert.match(g1Of('faithful-exact', judged('not performed')).join('\n'), /fidelity judge: OBS-1 not performed/);
+  assert.match(g1Of('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: '--hyper', standing: true, assumed: true, option: 'pass' }))).join('\n'), /fidelity judge: OBS-1 unclear/);
+  assert.deepEqual(g1Of('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'the count is the ticket\'s result; accept' }))), []);
+});

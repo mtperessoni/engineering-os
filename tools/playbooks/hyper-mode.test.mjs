@@ -69,6 +69,19 @@ test('outward: only push and the PR; every other outward item waits', T, () => {
   assert.match(skill('pr-feedback'), /steps 3 to 5 under `--hyper`[^\n]*replies wait/);
 });
 
+// Plan 056 (owner's O1): when the run cannot follow the ticket, it stops and asks, also under hyper.
+test('hyper never passes G-REPRO, and stops on a fidelity gap, a judge fail or an option that leaves a quoted AC unmet', T, () => {
+  const h = hyper();
+  const bug = h.split('## 5. Per playbook')[1].split('- **feature-development**')[0];
+  assert.match(bug, /G-REPRO stops/);
+  assert.doesNotMatch(bug, /G-REPRO passes/);
+  const stops = h.split('## 4. What still stops')[1].split('\n## ')[0];
+  for (const s of [/a fidelity gap/, /a fidelity judge line `not performed` or `unclear`/, /leaves a quoted `AC` unmet/]) assert.match(stops, s);
+  const p3 = read('playbooks', 'bug-resolution', 'references', 'phases', 'p3-go-ahead.md');
+  assert.doesNotMatch(p3, /a cause that is only probable \(the static path or a circular reproduction\)[^.]*take the recommended option/);
+  assert.match(p3, /an option that leaves a quoted `AC` unmet/);
+});
+
 test('ADR-0014 says ADR-0015 replaced its mode', T, () => {
   assert.match(read('docs', 'decisions', 'ADR-0014-autonomous-bug-runs.md'), /\*\*Status:\*\*[^\n]*superseded by \[ADR-0015\]/);
 });

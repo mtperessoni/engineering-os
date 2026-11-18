@@ -344,7 +344,7 @@ test('gate honesty accepts a file named only as absent ("no X", "X: none", "abse
 // Plan 004 §7 (iteration 4): a confirmed label once cited a 0-byte fetch file.
 test('gate honesty fails a cited evidence file that exists but is empty', T, () => {
   const run = runDir();
-  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester')); // a bug-resolution G2 pass needs G1's (plan 056)
   fs.mkdirSync(path.join(run, 'evidence', 'repro'), { recursive: true });
   fs.writeFileSync(path.join(run, 'evidence', 'fetch.txt'), '');
   append(run, 'gate', { id: 'G2', result: 'pass', evidence: 'evidence/fetch.txt and evidence/repro/' });
@@ -573,7 +573,7 @@ test('validateRun names a side_effect body outside ship/ on a layout: 2 run (RUN
 
 test('gate honesty knows the layout folders sheets/ and work/ (RUN-ART-12)', T, () => {
   const run = runDir();
-  fs.writeFileSync(path.join(run, 'state.yaml'), STATE + 'layout: 2\n');
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester') + 'layout: 2\n'); // a bug-resolution G2 pass needs G1's (plan 056)
   append(run, 'gate', { id: 'G2', result: 'pass', evidence: 'sheets/go-ahead.md and work/context-map.md, the answer lines' });
   const errs = validateRun(run).join('\n');
   assert.match(errs, /gate G2 passes citing sheets\/go-ahead\.md, which does not exist/);
@@ -703,7 +703,7 @@ test('append writes the active clock: elapsed_min skips the break before a resum
 });
 
 test('a gate line without progress is appended and warned about, so the cockpit is not left blind', T, () => {
-  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED.replace('playbook: bug-resolution', 'playbook: ticket-tester')); // a bug-resolution G1 pass is checked against its coverage (plan 056)
   const script = path.join(import.meta.dirname, 'ledger.mjs');
   const entry = (extra) => JSON.stringify({ id: 'G1', result: 'pass', evidence: 'E-1', next: 'S12', ...extra });
   const bare = spawnSync(process.execPath, [script, 'append', run, 'gate', entry({})], { encoding: 'utf8', windowsHide: true });
@@ -805,7 +805,7 @@ test('validateRun reports an open run whose state.yaml is older than its newest 
 
 test('append derives handoff.do_not_redo from the ledger: steps and passing gates, never the step next names', T, () => {
   const run = runDir();
-  write(run, 'state.yaml', SYNCED.replace('handoff:\n  resume_at: ~\n', 'handoff:\n  resume_at: ~\n  do_not_redo: [S1]          # step and gate IDs done\n'));
+  write(run, 'state.yaml', SYNCED.replace('playbook: bug-resolution', 'playbook: ticket-tester').replace('handoff:\n  resume_at: ~\n', 'handoff:\n  resume_at: ~\n  do_not_redo: [S1]          # step and gate IDs done\n')); // a bug-resolution G2 pass needs G1's (plan 056)
   append(run, 'step', { step: 'S1', result: 'r', next: 'S2' });
   write(run, 'evidence/E-1.md', 'probe green');
   append(run, 'evidence', { id: 'E-1', claim: 'c', status: 'confirmed', artifact: 'evidence/E-1.md' });
@@ -896,6 +896,46 @@ test('append accepts the G4 pass of a record that shows G1 green, and other gate
   assert.equal(batchCli(bare, 'gate {"id":"G4","result":"waiting","evidence":"E-S1"}').status, 0, 'a waiting result');
   assert.equal(batchCli(g4Run(STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester'), RED_FINAL), G4_BATCH).status, 0, 'another playbook');
   assert.equal(batchCli(runDir(), 'gate {"id":"G4","result":"pass","evidence":"E-S1"}').status, 0, 'no state.yaml');
+});
+
+// Plan 056 slice 1a: a G1 pass on a bug-resolution run is refused while `checks.mjs g1` fails, and a G2 pass without a G1
+// pass or the owner's own answer on G-REPRO. The fixtures are evals/bug-resolution/fixtures/fidelity/.
+const FIDELITY = path.resolve(import.meta.dirname, '..', '..', 'evals', 'bug-resolution', 'fixtures', 'fidelity');
+const fidelityRun = (name, state = STATE) => { const run = runDir(); fs.cpSync(path.join(FIDELITY, name), run, { recursive: true }); write(run, 'state.yaml', state); return run; };
+const G1_BATCH = [
+  'evidence {"id":"E-G1","claim":"repro red 3/3","status":"confirmed","artifact":"evidence/G1.md","kind":"reproduction"}',
+  'gate {"id":"G1","result":"pass","evidence":"E-G1","progress":"G1 passed"}',
+].join('\n');
+const G2_PASS = 'gate {"id":"G2","result":"pass","evidence":"E-G1","progress":"G2 passed"}';
+
+test('append refuses a G1 pass on a bug-resolution run whose coverage fails checks.mjs g1, and writes nothing', T, () => {
+  const run = fidelityRun('wrong-screen');
+  const before = fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8');
+  const r = batchCli(run, G1_BATCH);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /G1 pass refused/);
+  assert.match(r.stderr, /STEP-3 .*no row/);
+  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), before, 'the evidence line of the same batch is not written either');
+  assert.equal(batchCli(fidelityRun('faithful-exact'), G1_BATCH).status, 0);
+  assert.equal(batchCli(fidelityRun('wrong-screen', STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester')), G1_BATCH).status, 0, 'another playbook');
+  assert.equal(batchCli(fidelityRun('wrong-screen'), 'gate {"id":"G1","result":"fail","evidence":"E-S1"}').status, 0, 'a fail result');
+});
+
+test('append refuses a G2 pass without a G1 pass or the owner\'s own answer on G-REPRO; an assumed answer is not one, a standing one is', T, () => {
+  const run = fidelityRun('faithful-exact');
+  const bare = batchCli(run, G2_PASS);
+  assert.equal(bare.status, 2);
+  assert.match(bare.stderr, /G2 pass refused/);
+  assert.equal(batchCli(run, `${G1_BATCH}\n${G2_PASS}`).status, 0, 'the G1 pass of the same batch');
+  const later = fidelityRun('faithful-exact');
+  assert.equal(batchCli(later, G1_BATCH).status, 0);
+  assert.equal(batchCli(later, G2_PASS).status, 0, 'a G1 pass already in the ledger');
+  const standing = fidelityRun('wrong-screen');
+  assert.equal(batchCli(standing, `answer {"sheet":"repro","item":"1","verbatim":"--hyper","standing":true,"assumed":true,"option":"B"}\n${G2_PASS}`).status, 2);
+  const owner = fidelityRun('wrong-screen');
+  assert.equal(batchCli(owner, `answer {"sheet":"repro","item":"1","verbatim":"B, accept the static diagnosis"}\n${G2_PASS}`).status, 0);
+  assert.equal(batchCli(fidelityRun('wrong-screen'), `answer {"sheet":"repro","item":"1","verbatim":"standing paragraph: B","standing":true}\n${G2_PASS}`).status, 0, 'an evaluation run\'s standing answer');
+  assert.equal(batchCli(fidelityRun('wrong-screen', STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester')), G2_PASS).status, 0, 'another playbook');
 });
 
 // Plan 051 slice 3: append keeps the books it used to leave to calls of their own.

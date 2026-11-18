@@ -8,30 +8,30 @@ Read when: step 9 starts, and again at step 20 for the rerun (§6). The goal is 
 - In the bound `repro` folder of that repository, run with the bound command (`repro.cmd`, else the runner of `e2e` or `test_cmd`). Without a `repro` binding: inside the repository's own test roots, next to the code it exercises. Never with ad-hoc roots or a config pointing into `<run>`: a test that runs differently from the team's command proves nothing about the team's setup, and a runner started outside the repository often cannot resolve its modules.
 - Check `git check-ignore -q <test>`. In a tracked folder the test stays untracked and is never added before the go-ahead.
 - Against the local stack started from the detached tree, or the deployed test environment `environment.md` names. Production only read-only and only where the map allows it.
+- **Data**: the run may create test data on the test environment and change the data it created, each record named with the run's subject in a name field and listed in `evidence/E-S8-preflight.md` and `evidence/G1.md`. Existing data the ticket does not name stays untouched. Settings, roles, feature flags, tenant configuration and irreversible writes are a safety net ([R-SAFE-01]): each needs the owner's yes.
 - Every server or browser started gets a `process` ledger line and is stopped by its PID or task id when the step ends ([R-OPS-01]).
 
 ## 2. Choosing the method
 
-Take the first row that fits. When its method cannot run here, take the next method of the O1 order (e2e, then a forced API failure, then a scripted call), and say on the record why each earlier one did not run.
+Take the first row that fits. When its method cannot run here, take the next method of the O1 order (e2e in the UI, then the scripted API e2e), and say on the record why each earlier one did not run.
 
 | Symptom | Method | What the test asserts |
 |---|---|---|
 | Visible in the UI, and the stack can run with the data the symptom needs | **e2e**: the reporter's steps in the browser runner | the expected behaviour on screen |
-| Visible in the UI, but the live data cannot be reached (no login, environment down, data writes not allowed) | **e2e with interception**: the runner serves the response the ticket or a capture shows | the expected behaviour on screen, given that response |
-| An API error or a failure path handled wrong (5xx, timeout, malformed or empty body) | **forced API failure**, by stack (§3) | the expected handling (an error state, a retry, a status code) |
+| An API error or a failure path handled wrong (5xx, timeout, malformed or empty body) that the ticket reports as a precondition (a `PRE` item) | **forced API failure**, by stack (§3) | the expected handling (an error state, a retry, a status code) |
 | An API that answers wrong (status, body, side effect) | **scripted call** against the running API with a bound identity, or a test at the service entry point | the expected status and body |
 | Crosses layers, owner of the change unknown | **e2e at the outermost layer** that shows it, with the network traffic captured | the expected behaviour; the capture feeds P2 |
 | Authorization (one role sees or does too much) | a test of the permission resolver with an identity that lacks the permission; a live probe with two identities only where the environment map enables it | the denial |
 | Visual regression after a known change | the same screen rendered at the change's parent and at the change, each in its own detached tree | parity with the parent or the linked frame |
 | Intermittent | any of the above, up to 5 runs | as above; record k/N, below 1 of 5 it is not reproduced |
 
-**Missing or slow data.** When one attempt shows the environment lacks the data the symptom needs, or its requests are too slow to drive a test (over about 30 seconds each), take the interception row now and never hunt for a record: the record states the forced condition, and §3 says what that proves.
+**Data and access.** The record each `PRE` names is found or created at G-PRE (§1), before the test is written. When the run cannot create it, or its identity lacks the ticket's tenant or role, that is a pre-flight question: never another tenant, role or record, and never an interception, in its place.
 
 ### 2a. Exploring
 
 When the symptom shows in the UI, explore before writing the test: the test is then written once, against selectors and steps already seen, instead of being debugged blind through the runner. Headless is how the browser runs, never a reason to skip this. Use a browser tool when one is at hand (the Playwright MCP, for one) and opens no window; otherwise a short discovery spec through the bound runner that reaches the screen and writes its accessibility snapshot and its requests to a file, deleted from the tree afterwards.
 - **Goal, and nothing more**: reach the screen the ticket names, see the symptom, learn the selectors and the steps, and capture the requests the screen makes. It names no cause (P1).
-- **Same rules as the test**: the stack or environment of §1, identities from env vars (§7), no data writes the environment map does not allow, the browser a `process` line closed when the step ends.
+- **Same rules as the test**: the stack or environment of §1, identities from env vars (§7), data as §1 allows, the browser a `process` line closed when the step ends.
 - **Tokens**: one full page snapshot per new screen, then targeted lookups (find an element, list the network requests, read one request); a screenshot only when the defect is visual; never a trace or a video into the conversation. Write the test as soon as the path to the symptom is known; from then on iterate through the runner, its output to a file, reading only the failure.
 - **Record** in `evidence/repro/exploration.md`, a few lines: the path taken, the selectors, the symptom as seen, each captured request as method, path pattern and body shape (contract §4a). A captured request is a capture of this run: it is an independent check for the attribution (`diagnosis.md` §3).
 - **Never the reproduction**: what exploring showed passes nothing; only the test, run with the bound command, passes G1.
@@ -39,16 +39,16 @@ When the symptom shows in the UI, explore before writing the test: the test is t
 
 ## 3. Forcing an API failure
 
-Force the failure at the boundary the defect sits behind, with what the repository already has; the app's own code stays untouched, because a change to it before the go-ahead is a tracked edit and would also make the test prove the injection instead of the defect.
+A forced condition passes G1 only when the ticket reports it as a precondition, a `PRE` item ("when the API answers 503"), and the record names that item; any other forced condition serves the diagnosis (step 13), never G1. Force the failure at the boundary the defect sits behind, with what the repository already has; the app's own code stays untouched, because a change to it before the go-ahead is a tracked edit and would also make the test prove the injection instead of the defect.
 
 | Stack | How the failure is forced |
 |---|---|
 | A browser runner is bound or present | route interception in the spec, answering with the status and body shape of the report |
 | No browser runner; the client code is testable | the repository's existing HTTP mock or fetch stub, in a test of the component, hook or service that consumes the response |
 | Server side | the repository's own fault switch (an env flag the app reads, a fake of the downstream in its integration tests), or a scripted call that triggers the failing path |
-| Only a deployed API is reachable | a scripted call with the identity from an env var; no data writes unless the environment map allows them |
+| Only a deployed API is reachable | a scripted call with the identity from an env var; data as §1 allows |
 
-The record states the forced condition ("given `GET /loans` answers 500"). The reproduction is `confirmed` for "given that condition, the symptom shows"; that the real system produces the condition stays `probable` until a capture of this run shows it. An input copied from the ticket's own capture of the suspected cause makes the reproduction circular for the attribution (`diagnosis.md` §3).
+The record states the forced condition and the `PRE` it forces ("given `GET /loans` answers 500 (PRE-2)"). The reproduction is `confirmed` for "given that condition, the symptom shows"; that the real system produces the condition stays `probable` until a capture of this run shows it. An input copied from the ticket's own capture of the suspected cause makes the reproduction circular for the attribution (`diagnosis.md` §3).
 
 ### 3a. Where a test that is not e2e lives
 
@@ -61,7 +61,7 @@ The `repro` folder is often an e2e folder (its runner picks up browser specs onl
 - **A broken test**, never a reproduction: a failure on a selector, a login form the test cannot drive, a timeout before the symptom's step, a compile or import error, or an unrelated 5xx. Fix the test and rerun.
 - **A credential the app rejects** is never a broken test, because no attempt fixes it: the login step itself, with a fresh session and the value from the env var, answers 401, 403 or an invalid-credentials message. Stop at the first one: it is a new G-PRE item before the go-ahead and `X-BLOCKED` after it ([R-ASK-01]). A 401 or 403 after the login is not this: it may be the reported symptom, or a spec missing a header.
 - **Iterate while it progresses, under the ceiling below** (this replaces the one-retry limit of `shared/exceptions.md`, RUN-EXIT-03, for this loop). Each attempt gets one line in `evidence/repro/attempts.md`: the change made, then the failure signature (the step it stopped at and the first line of the failure message). An attempt makes progress when its signature differs from the last one or it stops at a later step. The same signature twice in a row after a named change is stuck: `X-REPEAT` ([R-TEST-03]), with the attempts file as evidence. A missing input found here (a credential, a role) is not a test problem: stop iterating; a credential or identity becomes a new G-PRE item, any other input a default (SKILL.md step 8). The budget stop of contract §6 still holds.
-- **Ceiling per method**: at most 5 attempts or 15 minutes (the stack's start not counted) without a red for the reported reason, even while each attempt progresses. Then stop writing blind: explore (§2a) if that has not run, else take the next method of §2, interception first; its line in the attempts file says so. A second method past its ceiling stops the loop, as does running out of methods: `evidence/G1.md` records `not run` and G1 fails to the reproduction sheet, where the owner decides ([R-ASK-01]). Why: two audited runs took nine attempts and reached red at 27 and 46 minutes; a good run of a spec takes about 2 minutes, and the run that explored and forced the response needed one attempt. Each attempt reads the runner's text output first; a screenshot only when that does not name the failure.
+- **Ceiling per method**: at most 5 attempts or 15 minutes (the stack's start not counted) without a red for the reported reason, even while each attempt progresses. Then stop writing blind: explore (§2a) if that has not run, else take the next method of §2; its line in the attempts file says so. A second method past its ceiling stops the loop, as does running out of methods: `evidence/G1.md` records `not run` and G1 fails to the reproduction sheet (G-REPRO), where the owner decides ([R-ASK-01]). Why: two audited runs took nine attempts and reached red at 27 and 46 minutes; a good run of a spec takes about 2 minutes, and the run that explored and forced the response needed one attempt. Each attempt reads the runner's text output first; a screenshot only when that does not name the failure.
 - **Green at the base**: the symptom did not appear. Go to §5 before calling it not reproduced.
 - When the symptom cannot run here at all, the test is still written to the last method tried, its form complete, so that "unblock" on the reproduction sheet only has to run it. Record `not run` with the reason of each method.
 

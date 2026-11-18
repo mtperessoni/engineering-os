@@ -11,6 +11,7 @@
 //                                                                  (a `local: true` binary may be absent on this machine);
 //                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
 // `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`.
+// It also refuses a bug-resolution G1 pass while `checks.mjs g1` fails, and a G2 pass with no G1 pass and no owner answer on G-REPRO (plan 056).
 // `append` prints one `warning: another session ...` line when a different session wrote to the run less than 30 minutes
 // earlier (plan 052 D3, relaxed: the lines are written, the exit code is unchanged); a line with `takeover: true` silences it.
 // A successful `append` also prints `validate: ...` and `budget: ...` on stdout and still exits 0 (plan 051): a re-append would duplicate written lines.
@@ -22,7 +23,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { g4Problems, budget, labelProblems, ledgerIds, ledgerKinds } from './checks.mjs';
+import { g1Check, g4Problems, budget, labelProblems, ledgerIds, ledgerKinds } from './checks.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -363,6 +364,26 @@ function g4Refusal(run, objs) {
   if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4); fix the record, or add repro_open to the gate line and put that item on the ship sheet', ...problems.map((p) => `  ${p}`)].join('\n'));
 }
 
+/** Ticket fidelity of a bug-resolution run (plan 056): a G1 pass needs `checks.mjs g1` clean, and a G2 pass needs a G1 pass
+ *  or the owner's own answer on G-REPRO (an answer line on sheet repro without assumed: true). */
+function fidelityRefusal(run, objs) {
+  const passes = (id) => objs.some((o) => o.kind === 'gate' && o.id === id && o.result === 'pass');
+  if (!passes('G1') && !passes('G2')) return;
+  let playbook;
+  try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
+  if (playbook !== 'bug-resolution') return;
+  if (passes('G1')) {
+    const problems = g1Check(run, objs).problems;
+    if (problems.length) throw new Error(['gate G1 pass refused: the reproduction does not cover the ticket as written (checks.mjs g1); fix the record, or ask the owner each fidelity gap, or fail G1 to the reproduction sheet (G-REPRO)', ...problems.map((p) => `  ${p}`)].join('\n'));
+  }
+  if (passes('G2')) {
+    const all = [...readLedger(run).entries, ...objs];
+    const g1 = all.some((o) => o.kind === 'gate' && o.id === 'G1' && o.result === 'pass');
+    const owner = all.some((o) => o.kind === 'answer' && o.sheet === 'repro' && o.assumed !== true);
+    if (!g1 && !owner) throw new Error('gate G2 pass refused: no G1 pass and no owner answer on G-REPRO (sheet repro, not assumed); a static diagnosis is the owner\'s call');
+  }
+}
+
 /** The label check of `checks.mjs labels` on each file, against the ledger plus the lines about to be written (a sheet may cite the snapshot of its own append). */
 function labelFailures(run, objs, files) {
   if (!files.length) return [];
@@ -417,6 +438,7 @@ export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSI
   const bad = labelFailures(run, objs, check);
   if (bad.length) throw Object.assign(new Error(`label check failed, nothing appended: ${bad.length} line(s)`), { labelLines: bad });
   g4Refusal(run, objs);
+  fidelityRefusal(run, objs);
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
   }

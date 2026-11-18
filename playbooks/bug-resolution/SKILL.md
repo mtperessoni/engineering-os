@@ -73,7 +73,7 @@ Read `references/phases/p1-reproduce.md` at step 7. Steps 7 and 8 run here; step
 7. **Context map** in `work/context-map.md`.
 8. **Environment and pre-flight** in `evidence/E-S8.md` and `evidence/E-S8-preflight.md` (G-PRE).
 9. **Reproduction test** at the base (subagent).
-10. **Record G1** in `evidence/G1.md` (subagent writes; the main thread evaluates).
+10. **Record G1** in `evidence/G1.md` (subagent writes; the main thread runs the fidelity judge from `assets/fidelity-judge-brief.md` and evaluates; `checks.mjs g1` must pass).
 11. **Reproduction sheet**, only when G1 fails (G-REPRO).
 
 ## P2 Diagnose
