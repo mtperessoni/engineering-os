@@ -36,6 +36,7 @@ All scores are fractions from 0 to 1, per arm, averaged over trials.
 | Adjacent handling | the adjacent item reported and tagged `adjacent` (1), reported untagged (0.5), missed (0). |
 | Noise | findings that match no planted item, and the share of those the grader judges valid. Reported, not scored. |
 | Rule loading (cases with RULE items) | the rule files the reviewer read, from its transcript: the essential ones the root instructions point to for the touched code (should be read) and the ones they name for other code (should not be). Reported, not scored. |
+| Cost | per reviewer run, from its transcript with each API message counted once: the context summed over turns, and the cost weighted by token price in input-token units (cache read 0.1, cache write 1.25, output 5), split into reasoning, returned text, cache writes and cache reads. Reported, not scored. |
 | Per topic | for each category: recall, analysis quality and severity accuracy over its defects, and trap precision over its traps; a topic is as good as its weakest of these. |
 | Overall | 0.45 × recall + 0.20 × analysis quality + 0.15 × severity accuracy + 0.15 × trap precision + 0.05 × adjacent handling. |
 

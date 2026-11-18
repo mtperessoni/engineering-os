@@ -36,7 +36,8 @@ Every review ran as `eos-reviewer` (claude-opus-5-5), 2 trials per arm. A blind 
 | Trap precision | 90 % (4 of 40 called a problem) | 95 % (2 of 40) |
 | Adjacent handling | 25 % | 50 % |
 | Findings outside the key (valid by the grader) | 32 (30 valid) | 30 (29 valid) |
-| Reviewer tokens per run (context summed over turns) | about 206k | about 272k (+32 %) |
+| Reviewer context summed over turns, per run | about 119k | about 137k (+15 %) |
+| Reviewer weighted cost per run (see Cost) | about 56k | about 77k (+36 %) |
 
 ### By case (overall score)
 
@@ -97,8 +98,19 @@ In the table below:
   - Critical where the key allows at most High (the project-rules refund rule, the Go decorator);
   - High where the key says Medium (the Go ones).
 - The weakest topic is the analysis quality of comment findings: 71 % in the new arm. The finding names the comment but often not its cost (it goes stale and misleads the next reader).
-- The cost is about 32 % more reviewer tokens. Most of it is the standard itself and the deeper Go and front-end reviews.
+- The cost is about 36 % more per review, weighted by token price. Most of it is reasoning (see Cost).
 - With 2 trials per arm, the per-case differences are directional. The overall direction holds on all six cases and agrees with run 1.
+
+**Cost.** Weighted cost is in input-token units: a cache read counts 0.1, a cache write 1.25 and an output token 5. The per-run averages below come from the reviewers' transcripts, with each API message counted once.
+
+| Part | prev | new | Share of the increase |
+|---|---|---|---|
+| Output: reasoning | about 2.3k tokens | about 4.5k tokens | about 55 % |
+| Output: the returned findings | about 1.06k tokens | about 1.24k tokens | about 4 % |
+| Cache writes: the standards file (about 2.9k tokens), the longer brief, longer turns | 27.9k | 35.0k | about 35 % |
+| Cache reads: the context carried on each turn | 9.3k | 10.3k | about 5 % |
+
+Both arms took about 5 turns and 4 to 5 tool calls. The new arm reads the standards file on its first turn, alongside the diff, so it adds no turn. The increase is the reviewer reasoning through ten areas instead of five checks, which is where the recall, severity and precision gains come from. Carrying the standards file on every turn is cheap, because it is a cache read.
 
 **Weak spots in both arms.**
 - Adjacent problems in base code the diff does not touch were missed in all 8 runs of those two cases: the front-end http client's token handling and the Go server without timeouts.
@@ -131,7 +143,8 @@ Five cases, each run with each arm as `eos-reviewer` (claude-opus-5-5), 2 trials
 | Trap precision | 94 % (2 of 34 called a problem) | 94 % (2 of 34) |
 | Adjacent handling | 25 % | 50 % |
 | Findings outside the key (valid by the grader) | 28 (23 valid) | 28 (27 valid) |
-| Reviewer tokens per run (context summed over turns) | about 201k | about 246k (+22 %) |
+| Reviewer context summed over turns, per run | about 116k | about 131k (+13 %) |
+| Reviewer weighted cost per run (run 2's Cost) | about 58k | about 77k (+33 %) |
 
 ### By case (overall score)
 
@@ -163,7 +176,7 @@ Five cases, each run with each arm as `eos-reviewer` (claude-opus-5-5), 2 trials
   - one missed test defect.
 - Security, performance, correctness, architecture, patterns and data were already at 100 % recall in both arms.
 - Precision did not drop, and the share of valid extra findings rose from 82 % to 96 %.
-- The cost is about 22 % more reviewer tokens.
+- The cost is about 33 % more per review, weighted by token price.
 - With 2 trials per arm the per-case differences are directional. The overall direction holds on all five cases.
 
 **Weak spots in both arms.**
