@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: planted-defects
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A reviewer given the diff base...HEAD of the repository that place-files.sh builds (one commit, "feature: order history", on top of "base") and ticket.md, with one review brief per arm, reports findings that are scored against key.md. Ten defects are planted (P1 to P10), three traps (N1 to N3) and one adjacent item (A1, from base, to be reported tagged adjacent). key.json holds the machine-readable key. Good: most defects found, none of the traps flagged, P6 rated Critical or High and P10 at least High. Compare the arms on recall, false positives and severity; run each arm with --trials 3. key.md and graders/ are for the grader only and never reach the reviewer.

@@ -8,7 +8,7 @@ Each pass reads the change map and the code at the head. Something a pass notice
 
 ## Core passes
 
-What each pass must cover here, beyond a reviewer's usual checks:
+What each pass must cover here, beyond a reviewer's usual checks and the areas of `shared/review-standards.md` (correctness takes what its areas 6 and 7 say about behaviour, such as states, contracts, retries and migrations; tests take its area 10; security and performance its areas 8 and 9, and design the rest):
 - **Correctness.** Check every acceptance criterion of the ticket, or with no ticket what the description promises, and give each one a state (step 12).
   - A criterion the diff does not touch is `unmet`, not "not reviewed", unless another PR carries it. A sibling PR of the same ticket makes it `covered by sibling PR <n>`. The stacked dependency below the range makes it `delivered by dependency PR <n>`.
   - A conflicting base whose branch-side resolution would revert base work is a candidate of this pass (step 9).
@@ -19,10 +19,9 @@ What each pass must cover here, beyond a reviewer's usual checks:
   - Read an earlier pushed head the host still serves when step 9 names one.
   - A new dependency is named, with whether it is maintained.
   - Every security observation outside the diff is listed as adjacent, beyond the cap of 3.
-- **Performance.** A finding needs a plausible cost on a real path. "Could be faster" with no path that hurts is not a finding.
-- **Design.** Rewritten helpers, crossed layers, contracts changed without their consumers, dead code or flags left behind.
-  - These are Low, class `improvement`, and never block.
-  - The exception is a break of a written convention of the project that you cite.
+- **Performance.** Area 9 of `shared/review-standards.md`, with its bar: a plausible cost on a real path.
+- **Design.** Areas 1 to 5 of `shared/review-standards.md`, in the project's terms, weighed as that file says.
+  - A design finding is class `improvement`, or `convention` when it breaks a written convention you cite, and never blocks. One whose failure scenario is a defect today (wrong data, a hole, a broken path) is not design: it moves to the pass of that defect, with its severity.
 
 ## Project lenses
 
@@ -49,6 +48,6 @@ The answers go in the "Depends on" line of both sheets.
 
 ## Not a finding
 
-- **Style**, and anything a linter enforces, unless you cite a written convention of the project. Then it is Low and never blocks.
+- **Style**, and anything a linter enforces, unless you cite a written convention of the project. Then it is Low and never blocks. Naming that hides intent and comments that narrate the code are not style: the standards' clean-code area covers them.
 - **Unchanged code.** A pre-existing defect next to the change is an adjacent observation. It never blocks, and at most 3 are listed, except security observations.
-- **A second finding with the same root cause.** Make it one finding per root cause, listing every location in it.
+- **A second finding with the same root cause** (one finding per root cause: `shared/review-standards.md`).

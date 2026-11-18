@@ -1,0 +1,8 @@
+{
+  "loading": "Loading...",
+  "retry": "Try again",
+  "error": {
+    "title": "Something went wrong",
+    "hint": "Check your connection and try again."
+  }
+}

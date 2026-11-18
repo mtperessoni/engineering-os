@@ -2,7 +2,7 @@
 
 Rendered by the main thread into `subagents/fix-r<n>-brief.md` and passed as the subagent prompt ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths; it returns at most 15 lines).
 
-**Goal.** Part A, read-only: for the findings {findings}, name each cause and its options, so the owner can decide on the fix sheet. Part B, sent only after G-FIX passes, by continuing this subagent with the answer: make the approved fixes, each with its regression test. You run step 25's reading and steps 26 to 28, and nothing else.
+**Goal.** Part A, read-only: for the findings {findings}, name each cause and its options, so the owner can decide on the fix sheet. Part B, sent only after G-FIX passes, by continuing this subagent with the answer: make the approved fixes, each with its regression test. You run step 25's reading and steps 26 to 28, and nothing else. Write each fix to the bar the review reads it against (`{skill}/shared/review-standards.md`): the project's own rules and patterns, existing code reused before new code is written, and no file, abstraction or comment the fix does not need.
 
 **Read** (at most 5 paths):
 1. `{run}` (the run folder: `evidence/F<n>.md`, `verification/ac-matrix.md`, `work/specs/`; in part B `sheets/fix.md`, the answer and `approved-files.txt`)

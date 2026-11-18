@@ -1,0 +1,13 @@
+{
+  "title": "Customer reviews",
+  "rating": "Rated {value} out of 5",
+  "empty": {
+    "title": "No reviews yet",
+    "hint": "Be the first to review this product."
+  },
+  "sort": {
+    "label": "Sort by",
+    "newest": "Newest",
+    "highest": "Highest rated"
+  }
+}

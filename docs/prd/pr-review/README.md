@@ -60,12 +60,7 @@ end: Finish | report, the round's result
 
 ## Severities
 
-| Severity | When |
-|---|---|
-| Critical | data loss or corruption, an exploitable hole, another tenant's data visible, an outage on a main path, a safety net bypassed |
-| High | a criterion not delivered, a regression, changed logic whose only test cannot fail, a safety net weakened, a merge conflict that would revert base work |
-| Medium | a bounded real defect, or changed logic with no test |
-| Low | maintainability with a stated cost, or a cited written convention |
+The one scale is in `playbooks/_shared/review-standards.md` (Weighing a finding); pr-review adds only the merge-conflict High of `references/finding-record.md`.
 
 ## Dependencies
 
