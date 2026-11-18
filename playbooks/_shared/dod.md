@@ -41,11 +41,9 @@ Written in English by the session that runs the playbook. A playbook's own closi
 - **Timeline and rework** (RUN-ART-14): one row per phase from the `step` lines (phase, minutes, what it produced), then the review rounds, steps taken back, deviations and failed gates, or "none". This is what an audit reads first; the final message never copies it.
 - **DoD**: the table of §2.
 - **Claims**: each labelled as run-contract §7 says.
-- **Defaults taken and deviations**: every default, and every `deviation: true` line of the ledger by its ID, or "none" citing the deviation check (run-contract §7).
-- **Side effects**: each outward action with its host id; "none" when there were none.
-- **Not done**: each item with where it goes (Next, a new delivery, a handoff).
-- **Time**: estimate, `stop_at_min`, spent, the spent minutes citing `E-Finish-snap` (run-contract §6); the go-ahead estimate against the minutes since the go-ahead answer, the scope estimate against the total (run-contract §6, like with like); the difference feeds `shared/estimating.md` calibration.
-- **Next**: numbered choices for the owner (run-contract §7).
+- **Deviations**: every `deviation: true` line of the ledger by its ID, or "none" citing the deviation check (run-contract §7).
+
+Defaults, side effects, Not done, time and Next are told once, in `final-message.md` (§5), never here.
 
 ## 4. G-LEARN
 

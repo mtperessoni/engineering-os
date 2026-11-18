@@ -178,3 +178,11 @@ test('2b: a small-fix fixture run validates with at most 15 authored record file
   const authored = Object.keys(files).filter((f) => !/^(ship|subagents|work)\//.test(f));
   assert.ok(authored.length <= 15, `${authored.length} authored record files`);
 });
+
+test('no playbook keeps an appended staging copy or asks a step line for its model', T, () => {
+  const hits = walk(PLAYBOOKS).flatMap((f) => {
+    const t = fs.readFileSync(f, 'utf8');
+    return [/\.appended-</.test(t) && `${path.relative(PLAYBOOKS, f)}: appended copy`, /`step` line with `agent` \(its ID\), `model`/.test(t) && `${path.relative(PLAYBOOKS, f)}: step model`].filter(Boolean);
+  });
+  assert.deepEqual(hits, []);
+});
