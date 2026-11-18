@@ -281,7 +281,7 @@ test('the fidelity judge runs at G1, and its fail is a question to the owner', T
   assert.match(p1, /`assets\/fidelity-judge-brief\.md`/);
   assert.match(p1, /`eos-reviewer`/);
   assert.match(p1, /`subagents\/fidelity-judge\.md`/);
-  assert.match(p1, /`not performed` or `unclear`[^.]*question to the owner[^.]*never passes on its own/);
+  assert.match(p1, /`not performed` or `unclear`[^.]*item for the owner[^.]*never passes on its own/);
   // Plan 059 (the owner, 2026-11-18): the stop stays (plan 056's O1), but every such line goes in one question, not one each.
   assert.match(p1, /All lines `not performed` or `unclear` go in one fidelity question to the owner, numbered by item, each with its quote and, for `unclear`, the fact the judge lacked/);
   assert.match(p1, /`metrics\/evals\/fidelity-judge\.jsonl`/);

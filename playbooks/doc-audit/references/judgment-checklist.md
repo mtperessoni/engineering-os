@@ -48,4 +48,4 @@ The element most often missing is 7: the happy path is written and "the owner sa
 |---|---|
 | High | A safety net or confidentiality is involved (J-09, a term or machine-path error in `rules/`, `playbooks/` or `docs/standards/`); a rule is contradicted or cited but undefined; a playbook step points to a missing file; a status claim is false (J-07) |
 | Medium | A dead link, anchor or path in a document a playbook loads; a copied fact or sentence; a missing failure path or decider; an orphan or missing reference |
-| Low | Size, load line, read-when line, bloat (J-03, J-04), a dead link in a record nobody loads |
+| Low | Size, load line, a SKILL.md pointer's read-when wording (a missing read-when line in a reference is a checker error), bloat (J-03, J-04), a dead link in a record nobody loads |

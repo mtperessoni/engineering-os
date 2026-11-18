@@ -35,7 +35,7 @@ test('every review cap with a round count, in any playbook, cites the rule that 
 test('R-REV-01 says what a worse round is, and the loop limits cite it', T, () => {
   const rev = fs.readFileSync(path.join(ROOT, 'rules', 'delivery.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('R-REV-01:'));
   assert.match(rev, /A round is worse when it has more Critical and High findings than the round before, counted over the same scope/);
-  assert.match(rev, /a round over a fix diff counts only the findings inside that diff/);
+  assert.match(rev, /a round over a fix diff counts only the findings inside that diff, against the round before in full/);
   assert.match(read('_shared', 'exceptions.md'), /\| Review rounds \| 5, and a worse round as \[R-REV-01\] defines it \|/);
 });
 

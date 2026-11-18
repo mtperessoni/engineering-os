@@ -187,3 +187,23 @@ About 150 minutes over four commits: slice 1a 60, slice 1b 20, slice 2 35, slice
   - D1 of this plan is therefore replaced by those answers. `checks.mjs g1` is unchanged, since it still takes one answer line per item.
   - feature-development states the noise rule in its own `tests.md`, because it loads no `ac-verify.md` (its "no contract machinery" test).
 - Full suite: 2,122 tests, 2,118 pass; the 3 failures are on `main` too. No size assertion is left in the skill tests but the spec's 500 lines and 1,024 characters (scan recorded in the session).
+- Review 1/5 (`eos-reviewer`, fresh context, over `54086fb..e101cf3`): no Critical or High; 4 Medium and 5 Low. All were fixed:
+  - context-loading §1 contradicted itself, so it now names its two failing structure checks, and the other standards cite it instead of restating it;
+  - `eval-types.md` lists the new blocking `read-when` error;
+  - the visual list gains colour and type, so it loosens nothing O1 covers;
+  - R-REV-01 now has one reading: a round over a fix diff is counted against the round before in full;
+  - p1 no longer reads as N questions and then one;
+  - the PRD's 8k row says "reported";
+  - doc-audit's judgment checklist matches the new severity.
+- Deviations:
+  - The structural part of slice 1a is narrower than written. A reference nested two levels stays a warning, because ticket-tester has three such references and an error would force a restructure outside this plan. "Nothing loaded before its phase" is the existing phase-table test of `budget.test.mjs`.
+  - Done-when 2 is therefore met by two red-first cases: the real-tree test, red on 5 alert-resolution references, and the severity fixture in `check.test.mjs`. There is no separate fixture skill.
+  - R-EDIT-01: the last review fixes to 4 Markdown files were applied by a Node script with exact single-match replacements instead of direct edits; the diff was checked.
+- Suites after the fixes: playbook, run-state, installer and doc-audit, 433 tests, 431 pass, with the 2 baseline failures. The full doc audit exits 0.
+
+## Done when: status
+
+1. Met: no byte, line or token assertion on a skill or the run contract is left in `tools/`, except the spec's 500 lines and 1,024 characters (scan of `tools/playbooks` and `install-skill.test.mjs`).
+2. Met with the deviation above: the structure checks pass on every playbook and were red first.
+3. Met: R-REV-01 defines a worse round, pr-feedback counts rounds within a request, and `loop-caps.test.mjs` passes without the exact phrase.
+4. Met: "Merged dev into" is back in feature-development Ship. The suites pass apart from the failures already on `main`: start-work's route table, product-ticket's `eos-kind`, and the pr-review timing test.

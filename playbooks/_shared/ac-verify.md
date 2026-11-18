@@ -14,7 +14,7 @@ Choose the method when the item is written, not at verification: the go-ahead sh
 | `integration` | Several parts together, one repository, no browser | confirmed |
 | `e2e` | The behaviour in the running app, through a browser or the public API | confirmed |
 | `regression N/N` | Bug only: the reproduction of G1, promoted to the regression test (run-contract §2b); red at the base for the reported reason, green in N of N headless runs at HEAD | confirmed |
-| `capture` | A screenshot or recording at a stated viewport, compared side by side with a frame (design parity); required when the ticket links a frame | confirmed for what it shows; each difference in an item, its order, copy, state, position or size is numbered in one question per frame; rendering noise (anti-aliasing, font rasterisation, sub-pixel) is not a difference |
+| `capture` | A screenshot or recording at a stated viewport, compared side by side with a frame (design parity); required when the ticket links a frame | confirmed for what it shows; each difference in an item, its order, copy, state, position, size, colour or type is numbered in one question per frame; rendering noise (anti-aliasing, font rasterisation, sub-pixel) is not a difference |
 | `measurement` | A number against a threshold (time, size, count) | confirmed |
 | `read` | Code reading only | probable, never more |
 
