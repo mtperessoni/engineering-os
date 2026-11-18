@@ -63,7 +63,7 @@ Read `shared/run-contract.md` first, only its §5, for its outward-action rule. 
 
 ## P4 Report
 
-8. Report what changed, what was skipped and why, and the memory freed if any. Then the end-of-run duties ([R-LEARN-01]) with subject `alert-resolution`. A kind of problem investigated twice is a lesson proposing a new process file.
+8. Report what changed, what was skipped and why, and the memory freed if any. Then the run note ([R-LEARN-01]) with subject `alert-resolution`; a kind of problem investigated twice is its candidate, proposing a new process file.
 
 ## Never
 

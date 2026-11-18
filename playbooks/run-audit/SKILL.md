@@ -24,8 +24,9 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 - `evidence/collect.json`: the code pass;
 - `evidence/labels.jsonl`: the owner's labels;
 - `subagents/`: the judges' briefs and verdict files;
-- `sheets/findings.md`, `sheets/lessons.md` and `report.md`: what the owner reads;
-- `work/cases/`: the case drafts.
+- `sheets/findings.md` and `report.md`: what the owner reads;
+- `work/cases/`: the case drafts;
+- outside it, only `<Vault>/projects/<id>/taxonomy.md` (from `assets/taxonomy.md` when missing): read at P3, written at Finish.
 
 **Never:**
 - change a playbook, rule, standard or eval inside the audit; a finding picked is a delivery of its own ([R-SCOPE-03], [R-DEL-03]);

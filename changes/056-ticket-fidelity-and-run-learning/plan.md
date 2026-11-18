@@ -52,7 +52,7 @@ The research on eval-driven development and auto-learning is `research.md` here.
 
 - D1. **Where the base rule lives.** A new core rule R-ART-02 (three lines), plus one run-contract section, "What a run authors and what is derived", holding one table: per playbook, the source of its items and the proof each needs. *Assumed.*
 - D2. **R-LEARN-01.** A run writes no lessons. `log.mjs note` takes an optional `--candidate`, linked to evidence, when a gate failed, a deviation was taken or the owner corrected the run. Lessons, failure labels and cases come from the run audit against one persistent `taxonomy.md`. *Assumed; the owner's rule.*
-- D3. **The 502 inbox lessons.** Archived as input of the next run audit (`inbox.md` moves to `archive/inbox-<date>.md`); runs stop reading or writing the inbox. *Assumed.*
+- D3. **The 502 inbox lessons.** No `inbox.md` is moved or edited (other projects' Vaults are outside this session, [R-PROJ-01]): runs stop writing lessons there, and run-audit reads the existing `inbox.md` files as archived input. *Owner's clarification, 2026-11-18.*
 - D4. **Forced conditions.** A forced condition may pass G1 only when the ticket reports it as a precondition (a `PRE` item, for example "when the API answers 503"). Otherwise it serves the diagnosis only. *Assumed.*
 - D5. **The fidelity judge.**
   - **What it is:** an independent read-only subagent at G1 (not at the go-ahead, so P2 never diagnoses on a bad reproduction). It reads the ticket's `STEP` and `OBS` quotes beside the whole reproduction spec and answers, per item, whether the spec performs it.
@@ -171,7 +171,7 @@ Every slice follows `docs/standards/evaluation/eval-driven-development.md` §2: 
 - One persistent `taxonomy.md` per project's Vault, read and written by run-audit: category, definition, near-miss, counts per audit, linked cases. Its seed is this audit's categories: wrong screen, substituted precondition, circular forced input, pre-solved brief, smallest-option fix under hyper.
 - Case drafts carry their source run, session and component versions.
 - run-audit labels failures against the taxonomy (the owner reads three runs first) and turns each picked category into one red case. A lesson is promoted only as a pointer to a case or a check. A category not seen in 3 audits is proposed for retirement.
-- R-LEARN-01 changes per D2. G-LEARN in `dod.md` becomes the optional candidate; `kpi.mjs` and `log.mjs --lesson` follow, and the inboxes move per D3.
+- R-LEARN-01 changes per D2. G-LEARN in `dod.md` becomes the optional candidate; `kpi.mjs` and `log.mjs --lesson` follow, and the inboxes stay as D3 says.
 - **The nudge, with no schedule:** `log.mjs note` prints one line when 10 runs closed since the last run audit: "10 runs since the last audit: run /run-audit?".
 - **Graders:**
   - text tests: R-LEARN-01 and `dod.md` agree, and no playbook asks for a lesson;

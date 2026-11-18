@@ -28,7 +28,7 @@ One ticket's new or changed behaviour, from the ticket to a tested change the ow
 | Validate | `sheets/validate.md` | G-VALIDATE human when it holds a choice | `assets/validate.md` |
 | Tests | `verification/ac-matrix.md`, the test outputs | G3.4 evidence | `references/tests.md` |
 | Ship | `sheets/ship.md`, the outward actions answered | G4.4 human | `assets/ship.md` |
-| Finish | closed run, lessons | none | none |
+| Finish | closed run | none | none |
 
 **Autonomy.** Run on your own between the stops (plan, validation when it holds a choice, ship): no check-ins, no question the ticket, the code, git or the project's files can answer. Under `--hyper` the stops pass as `shared/hyper.md` §5 says.
 

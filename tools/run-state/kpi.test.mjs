@@ -50,7 +50,16 @@ test('kpiRow counts owner answers, gates, claims by status, knowledge hits, revi
   assert.equal(r.knowledge_hits, 1);
   assert.equal(r.review_rounds, 1);
   assert.equal(r.side_effects, 1);
-  assert.equal(r.learnings, 1);
+  assert.equal(r.candidate_due, true, 'plan 056 D2: a failed gate calls for a note candidate');
+  assert.equal(Object.hasOwn(r, 'learnings'), false, 'plan 056 D2: runs write no learning lines');
+});
+
+test('plan 056: a candidate is due after a failed gate or a deviation, and not otherwise', T, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-kpi-')); made.push(root);
+  const clean = makeRun(root, 'clean-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok' }), L(5, 'gate', { id: 'G1', result: 'pass', evidence: 'E' })]);
+  const dev = makeRun(root, 'dev-r1', 'done', [L(0, 'step', { step: 'S0', result: 'ok', deviation: true })]);
+  assert.equal(kpiRow(clean).candidate_due, false);
+  assert.equal(kpiRow(dev).candidate_due, true);
 });
 
 test('summarize gives medians and the first-gate reach rate; CLI writes jsonl and prints a table', T, () => {

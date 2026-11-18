@@ -49,7 +49,8 @@ export function kpiRow(run) {
     knowledge_hits: es.filter((e) => e.kind === 'evidence' && String(e.source ?? '').startsWith('knowledge/')).length,
     review_rounds: es.filter((e) => e.kind === 'review').length,
     side_effects: es.filter((e) => e.kind === 'side_effect').length,
-    learnings: es.filter((e) => e.kind === 'learning').length,
+    // Plan 056 D2: runs write no learning lines; a note candidate is due after a failed gate or a deviation.
+    candidate_due: gates.some((g) => g.result === 'fail') || es.some((e) => e.deviation === true),
   };
 }
 

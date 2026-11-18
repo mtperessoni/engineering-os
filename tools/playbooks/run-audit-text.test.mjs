@@ -35,13 +35,12 @@ test('a small bug starts from 25 minutes', T, () => {
   assert.doesNotMatch(e, /bug 15, feature 20/);
 });
 
-// Plan 051 (owner's D3): 38 lessons were written in a week and none triaged; the audit's end is where that loop closes.
-// Review 3 of plan 051: the run only writes the sheet; it changes no entry and waits for nothing, so no gate is added.
-test('Finish offers the inbox for triage in one sheet, changes no entry and does not wait', T, () => {
+// Plan 051 (owner's D3): 38 lessons were written in a week and none triaged. Plan 056 (D3): 502 were, and none reached a
+// rule or a case; runs stop writing them, and the audit reads the inboxes as archived input, changing no entry.
+test('the inbox is archived input of the error analysis; Finish changes no entry and does not wait', T, () => {
+  const p3 = audit('references', 'phases', 'p3-sheet.md');
+  assert.match(p3, /`inbox\.md`[^\n]*archived[^\n]*never a finding alone/);
   const fin = audit('references', 'phases', 'finish.md');
-  assert.match(fin, /\*\*Lessons\.\*\*[^\n]*`inbox\.md`[^\n]*`sheets\/lessons\.md`[^\n]*`promote`[^\n]*`drop`/);
-  assert.match(fin, /\*\*Lessons\.\*\*[^\n]*The run changes no entry and does not wait[^\n]*R-LEARN-01/);
   assert.doesNotMatch(fin, /DOD-3:[^\n]*triage/);
-  assert.match(fin, /numbered choices:[^\n]*the lessons triage/);
-  assert.match(audit('SKILL.md'), /`sheets\/lessons\.md`/);
+  assert.match(fin, /DOD-3:[^\n]*`taxonomy\.md`/);
 });

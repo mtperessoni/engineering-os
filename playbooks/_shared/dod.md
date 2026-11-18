@@ -49,15 +49,13 @@ Written in English by the session that runs the playbook. A playbook's own closi
 
 ## 4. G-LEARN
 
-`G-LEARN · evidence · pass: the ledger holds at most 3 learning candidates, or one learning line "nothing worth keeping: <reason>" with destination none, and every gate fail, exit and deviation of this run as a playbook-feedback learning line · on fail: complete it · record: E-G-LEARN`
+`G-LEARN · evidence · pass: the note's candidate is chosen: one line with its evidence ID when a gate failed, a deviation was taken or the owner corrected the run, else none · on fail: choose it · record: E-G-LEARN`
 
-- Each candidate goes where [R-LEARN-01] says (`destination: project` or `promotion`), written as run-contract §10 (Write back, `shared/knowledge.md`) describes; under an evaluation override (run-contract §4) both go to `<run>/learning-inbox.md`, and the gate cites that file.
-- Before writing any line, read the run log of this work unit (plan 007 §2; `<subject>` is the ticket key, `pr-<repo>-<n>`, `plan-NNN` or `WIP-<branch>`). Read the `summary:` lines of its 20 most recent session files, with `grep "^summary:" <Vault>/projects/<project>/tickets/<subject>/logs/*.yaml | tail -20` (plan 011). Each line covers one earlier session: agents and their results, tokens, checks and flags. Then read that folder's `notes.yaml`, and run `grep -r "wrong:" --include=notes.yaml <Vault>/projects/<project>/tickets | tail -30`. A line that repeats a recorded `wrong:` or a recurring flag says so and cites the file.
-- Playbook feedback (`destination: playbook-feedback`) does not count toward the 3: it is how the next version of the playbook gets written. Name the step, what happened and the proposed change.
+A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` reads the ledger's fails, exits and deviations itself. Under an evaluation override (run-contract §4) the candidate goes to `<run>/learning-inbox.md`, which the gate cites.
 
 ## 5. Close the run
 
-Right after G-LEARN, and on every exit that ends the run: write `final-message.md` (below), then set `status:`, set `next: END`, run `validate`, then print the message. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting `r<N+1>`, and a closed run that lacks a core file (RUN-ART-02): two runs on 2026-11-11 closed before their final message was written and never wrote it.
+Right after G-LEARN, and on every exit that ends the run: write `final-message.md` (below), then set `status:`, set `next: END`, run `validate`, write the run note ([R-LEARN-01], with `--candidate` when chosen; none under an evaluation override), then print the message. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting `r<N+1>`, and a closed run that lacks a core file (RUN-ART-02): two runs on 2026-11-11 closed before their final message was written and never wrote it.
 - `done`: every DoD item of the playbook is met (or not applicable as the playbook says) and no exit fired. Not done may still hold out-of-scope findings, Lows left under the Lows-stop rule, and outward items answered C: those go to Next and leave the run done.
 - `partial`: a DoD item is unmet, or an exit fired (`X-DEP`, `X-BUDGET`, a handoff, and the rest of `shared/exceptions.md`).
 - `abandoned`: the owner stopped it.

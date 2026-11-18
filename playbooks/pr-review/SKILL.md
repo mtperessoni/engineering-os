@@ -95,7 +95,7 @@ Read `references/phases/p4-finish.md` when any of steps 19 to 21 is next.
 
 ## Finish
 
-21. Definition of done, report, lessons, closed run
+21. Definition of done, report, closed run
 
 ## Progress line
 

@@ -36,4 +36,4 @@ Write the estimate in minutes, per slice when there are several, and say what dr
 ## 3. Recording
 
 - `estimate_min` in `state.yaml` when the go-ahead passes, and `stop_at_min` as run-contract §6 says: an integer, the `elapsed_min` at the go-ahead answer plus 1.5 × the go-ahead estimate, rounded up.
-- The report's Time section gives estimate, stop point and spent. A run more than 50 % off its estimate names the reason as a playbook-feedback line at G-LEARN, so these starting points get recalibrated from field runs.
+- The report's Time section gives estimate, stop point and spent. A run more than 50 % off its estimate names the reason there, so `run-audit` recalibrates these starting points from field runs.
