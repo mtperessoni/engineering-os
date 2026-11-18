@@ -33,8 +33,8 @@ test('the load up to the plan stays at most 8k tokens', T, () => {
 });
 
 test('it loads no contract machinery', T, () => {
-  // The e2e subagent alone reads three harness bullets of ac-verify §2 (plan 057); the main thread loads none of it.
-  for (const f of bundle()) assert.doesNotMatch(read(f).replace('**Run budget** in `{skill}/shared/ac-verify.md` §2', ''), /run-contract|shared\/(sheets|outward|workspace|dod|exceptions|final-message|ac-verify|merged-subject)\.md/, f);
+  // The e2e subagent alone reads two harness bullets of ac-verify §2 (plan 057); the main thread loads none of it.
+  for (const f of bundle()) assert.doesNotMatch(read(f).replace('**One login per run** in `{skill}/shared/ac-verify.md` §2', ''), /run-contract|shared\/(sheets|outward|workspace|dod|exceptions|final-message|ac-verify|merged-subject)\.md/, f);
   assert.doesNotMatch(skill(), /checks\.mjs labels|go-ahead/i);
 });
 
