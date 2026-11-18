@@ -1,10 +1,10 @@
-// Runner tests (plan 021 slice 1): offline, with a fake Bitbucket, a fake claude and a fake git.
+// Runner tests (plan 021 slice 1; plan 058 slices 4a and 4c): offline, with a fake Bitbucket, a fake gh, a fake claude and a fake git.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inWindow, decide, scanPrs, claudeArgs, takeLock, runJob, resultOf, credentials, validateJob, GUARD, UNATTENDED } from './runner.mjs';
+import { inWindow, decide, scanPrs, scanGithubPrs, scanTracker, parseTracker, claudeArgs, takeLock, runJob, resultOf, credentials, validateJob, GUARD, UNATTENDED } from './runner.mjs';
 
 const T = { timeout: 10000 };
 const ME = '{me}';
@@ -342,4 +342,208 @@ test('the worktree that cannot fast-forward skips the run with a reason', T, asy
   const rec = await runJob({ jobDir: s.dir, name: 'review', now: monday, http, git, runClaude: async () => assert.fail('ran'), lockFile: s.lockFile });
   assert.equal(rec.outcome, 'skipped');
   assert.match(rec.reason, /fast-forward/);
+});
+
+// --- GitHub PRs (plan 058 4c) -------------------------------------------------------------------------------------
+const ghPr = (n, over = {}) => ({ number: n, title: `PR ${n}`, isDraft: false, updatedAt: `2026-11-0${n}T10:00:00Z`, author: { login: 'other' }, headRefOid: `h${n}`, reviewDecision: '', ...over });
+function fakeGh(prs, views = {}) {
+  const calls = [];
+  const gh = async (args) => {
+    calls.push(args);
+    if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify(prs);
+    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify(views[args[2]]?.() ?? { reviews: [], comments: [] });
+    throw new Error(`unexpected gh ${args.join(' ')}`);
+  };
+  return { gh, calls };
+}
+
+test('github-prs lists open PRs through gh with the documented fields and triages them with T1-T7, as Bitbucket does', T, async () => {
+  const state = { 4: { reviewed: 'h4' }, 5: { failed: { head: 'h5', attempts: 2 } } };
+  const gh = fakeGh([ghPr(3), ghPr(1, { isDraft: true }), ghPr(2, { author: { login: 'Me' } }), ghPr(4), ghPr(5)]);
+  const out = await scanGithubPrs({ check: { repo: 'o/r', me: 'me', max: 3 }, gh: gh.gh, state });
+  const list = gh.calls[0];
+  assert.deepEqual(list.slice(0, 2), ['pr', 'list']);
+  assert.equal(list[list.indexOf('--repo') + 1], 'o/r');
+  assert.equal(list[list.indexOf('--json') + 1], 'number,title,author,isDraft,headRefOid,updatedAt,reviewDecision');
+  const bb = fakeBitbucket([bbPr(3), bbPr(1, { draft: true }), bbPr(2, { author: { uuid: ME } }), bbPr(4), bbPr(5)]);
+  const ref = await scanPrs({ check: { repo: 'w/r', me: ME, max: 3 }, http: bb.http, state });
+  assert.deepEqual(out.prs.map((p) => [p.id, p.reason, p.review]), ref.prs.map((p) => [p.id, p.reason, p.review]));
+  assert.deepEqual(out.prs.map((p) => [p.id, p.reason]), [[1, 'T1'], [2, 'T2'], [3, 'T3'], [4, 'T6'], [5, 'T7']]);
+  assert.deepEqual(out.items.map((p) => [p.id, p.head]), [[3, 'h3']]);
+});
+
+test('github-prs applies max, a moved head is reviewed again (T5), and a list that may be cut is an error', T, async () => {
+  const gh = fakeGh([ghPr(1), ghPr(2), ghPr(3)]);
+  const out = await scanGithubPrs({ check: { repo: 'o/r', me: 'me', max: 1 }, gh: gh.gh, state: { 2: { reviewed: 'old' } } });
+  assert.deepEqual(out.prs.map((p) => [p.id, p.reason]), [[1, 'T3'], [2, 'over max'], [3, 'over max']]);
+  const t5 = await scanGithubPrs({ check: { repo: 'o/r', me: 'me', max: 3 }, gh: fakeGh([ghPr(2)]).gh, state: { 2: { reviewed: 'old' } } });
+  assert.equal(t5.prs[0].reason, 'T5');
+  await assert.rejects(scanGithubPrs({ check: { repo: 'o/r', me: 'me' }, gh: async () => JSON.stringify(Array.from({ length: 200 }, (_, i) => ghPr(1 + (i % 9)))), state: {} }), /more than/);
+});
+
+test('validateJob knows github-prs: a repo and a login, no Bitbucket uuid', T, () => {
+  const gj = (c) => job({ check: { source: 'github-prs', repo: 'o/r', me: 'octocat', ...c } });
+  assert.deepEqual(validateJob(gj({})), []);
+  assert.ok(validateJob(gj({ repo: 'nope' })).some((e) => /repo/.test(e)));
+  assert.ok(validateJob(gj({ me: undefined })).some((e) => /me/.test(e)));
+});
+
+test('a github job runs claude once per PR with gh as its only host; a review or approval by me in draft mode is a breach', T, async () => {
+  const check = { source: 'github-prs', repo: 'o/r', me: 'me', max: 3 };
+  const s = setup({ check });
+  let posted = false;
+  const fake = fakeGh([ghPr(2)], { 2: () => ({ reviews: posted ? [{ id: 'r9', author: { login: 'me' }, state: 'COMMENTED' }] : [], comments: [] }) });
+  const runClaude = async ({ input }) => { assert.equal(input, '/review 2 --no-post'); posted = true; return { exit: 0, session: 's1', denials: [] }; };
+  const rec = await runJob({ jobDir: s.dir, name: 'review', now: monday, gh: fake.gh, http: async () => assert.fail('Bitbucket was called'), git: s.git, runClaude, lockFile: s.lockFile });
+  assert.equal(rec.items[0].breach, true);
+  assert.equal(rec.outcome, 'breach');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, 'state', 'review.json'), 'utf8'))['2'].reviewed, 'h2');
+  const s2 = setup({ check });
+  const ok = await runJob({ jobDir: s2.dir, name: 'review', now: monday, gh: fakeGh([ghPr(2)]).gh, git: s2.git, runClaude: async () => ({ exit: 0, denials: [] }), lockFile: s2.lockFile });
+  assert.deepEqual([ok.items[0].breach, ok.outcome], [false, 'ran']);
+  const s3 = setup({ check });
+  let acted = false;
+  const approved = fakeGh([ghPr(2)], { 2: () => ({ reviews: acted ? [{ id: 'r1', author: { login: 'me' }, state: 'APPROVED' }] : [], comments: [] }) });
+  const rec3 = await runJob({ jobDir: s3.dir, name: 'review', now: monday, gh: approved.gh, git: s3.git, runClaude: async () => { acted = true; return { exit: 0, denials: [] }; }, lockFile: s3.lockFile });
+  assert.equal(rec3.outcome, 'breach');
+  const s4 = setup({ check, publishes: true });
+  let spoke = false;
+  const talking = fakeGh([ghPr(2)], { 2: () => ({ reviews: spoke ? [{ id: 'r2', author: { login: 'me' }, state: 'COMMENTED' }] : [], comments: [] }) });
+  const rec4 = await runJob({ jobDir: s4.dir, name: 'review', now: monday, gh: talking.gh, git: s4.git, runClaude: async () => { spoke = true; return { exit: 0, denials: [] }; }, lockFile: s4.lockFile });
+  assert.equal(rec4.items[0].breach, false, 'a posting job may comment');
+});
+
+// --- tracker intake (plan 058 4a) ---------------------------------------------------------------------------------
+const task = (id, over = {}) => ({ id, title: `Task ${id}`, status: 'To Do', category: 'todo', type: 'Bug', updated: '2026-11-15T10:00:00.000Z', subtasks: [], facets: { labels: [] }, ...over });
+function intakeDir(tasks, { filters = [], runs = {} } = {}) {
+  const dir = scratch();
+  const tickets = path.join(dir, 'tickets');
+  fs.mkdirSync(tickets, { recursive: true });
+  const lines = ['# generated', 'project: a', 'source: jira', 'synced: "2026-11-16T12:00:00.000Z"', 'error: null', 'filters:', ...filters.map((f) => `  - ${JSON.stringify(f)}`), 'tasks:', ...tasks.map((t) => `  - ${JSON.stringify(t)}`)];
+  fs.writeFileSync(path.join(tickets, '_tracker.yaml'), `${lines.join('\n')}\n`);
+  for (const [subject, status] of Object.entries(runs)) {
+    const r = path.join(tickets, subject, 'runs', 'bug-resolution-r1');
+    fs.mkdirSync(r, { recursive: true });
+    fs.writeFileSync(path.join(r, 'state.yaml'), `playbook: bug-resolution\nsubject: ${subject}\nstatus: ${status}\n`);
+  }
+  return { dir, tracker: path.join(tickets, '_tracker.yaml') };
+}
+const intake = (tasks, { check = {}, state = {}, ...o } = {}) => {
+  const d = intakeDir(tasks, o);
+  return scanTracker({ check: { source: 'tracker-intake', tracker: d.tracker, ...check }, state }).tasks.map((t) => [t.id, t.reason, t.pull]);
+};
+
+test('the tracker file in its real shape is read: flow maps, quotes, nested lists, comments', T, () => {
+  const y = parseTracker('# note\nproject: a\nerror: null\nfilters:\n  - {name: "Q 1", ids: [A-1, "B-2"]}\ntasks:\n  - {id: A-1, title: "He said \\"x\\", ok", status: "Waiting PR Review", category: doing, type: Bug, subtask: false, parent: null, subtasks: [A-2], facets: {labels: [FE, golang], status: ["Waiting PR Review"]}}\n');
+  assert.equal(y.project, 'a');
+  assert.equal(y.error, null);
+  assert.deepEqual(y.filters, [{ name: 'Q 1', ids: ['A-1', 'B-2'] }]);
+  assert.deepEqual(y.tasks[0], { id: 'A-1', title: 'He said "x", ok', status: 'Waiting PR Review', category: 'doing', type: 'Bug', subtask: false, parent: null, subtasks: ['A-2'], facets: { labels: ['FE', 'golang'], status: ['Waiting PR Review'] } });
+});
+
+test('intake pulls a plain to-do task by default (I0) and says why for each one it skips', T, () => {
+  assert.deepEqual(intake([task('A-1'), task('A-2', { category: 'doing' }), task('A-3', { category: 'done' })]), [['A-1', 'I0', true], ['A-2', 'I9', false], ['A-3', 'I9', false]]);
+});
+
+test('intake pull rules: status or category, and type', T, () => {
+  const tasks = [task('A-1', { status: 'Triage', category: 'doing' }), task('A-2'), task('A-3', { type: 'Story' })];
+  const check = { rules: { pull: { status: ['triage'], category: ['todo'], type: ['bug'] } } };
+  assert.deepEqual(intake(tasks, { check }), [['A-1', 'I0', true], ['A-2', 'I0', true], ['A-3', 'I9', false]]);
+});
+
+test('never pull: a task assigned to someone else (I2)', T, () => {
+  assert.deepEqual(intake([task('A-1', { assignee: 'other', owner: 'Someone' }), task('A-2', { assignee: 'me' })]), [['A-1', 'I2', false], ['A-2', 'I0', true]]);
+});
+
+test('never pull: a blocked task, by its status or its label (I3)', T, () => {
+  assert.deepEqual(intake([task('A-1', { status: 'Blocked' }), task('A-2', { facets: { labels: ['Blocked'] } }), task('A-3')]), [['A-1', 'I3', false], ['A-2', 'I3', false], ['A-3', 'I0', true]]);
+  assert.equal(intake([task('A-1', { status: 'On hold' })], { check: { rules: { blocked: ['on hold'] } } })[0][1], 'I3');
+});
+
+test('never pull: an epic (I4)', T, () => {
+  assert.deepEqual(intake([task('A-1', { type: 'Epic' }), task('A-2', { type: 'Épico' }), task('A-3')]), [['A-1', 'I4', false], ['A-2', 'I4', false], ['A-3', 'I0', true]]);
+});
+
+test('never pull: a task with a linked open PR, when the file records one (I5)', T, () => {
+  const tasks = [task('A-1', { prs: [{ state: 'OPEN' }] }), task('A-2', { prs: [{ state: 'MERGED' }] }), task('A-3', { pr: 'https://x/pull/1' }), task('A-4')];
+  assert.deepEqual(intake(tasks), [['A-1', 'I5', false], ['A-2', 'I0', true], ['A-3', 'I5', false], ['A-4', 'I0', true]]);
+});
+
+test('never pull: a task whose run folder is still open (I6); a closed run does not stop it', T, () => {
+  const out = intake([task('A-1'), task('A-2'), task('A-3'), task('A-4')], { runs: { 'A-1': 'active', 'A-2': 'done', 'A-3': 'waiting-human' } });
+  assert.deepEqual(out, [['A-1', 'I6', false], ['A-2', 'I0', true], ['A-3', 'I6', false], ['A-4', 'I0', true]]);
+});
+
+test('never pull: a ticket version that failed twice (I7) until the ticket is updated, the twin of T7', T, () => {
+  const state = { 'A-1': { failed: { version: '2026-11-15T10:00:00.000Z', attempts: 2 } }, 'A-2': { failed: { version: '2026-11-15T10:00:00.000Z', attempts: 1 } }, 'A-3': { failed: { version: '2026-11-01T00:00:00.000Z', attempts: 2 } } };
+  assert.deepEqual(intake([task('A-1'), task('A-2'), task('A-3')], { state }), [['A-1', 'I7', false], ['A-2', 'I0', true], ['A-3', 'I0', true]]);
+});
+
+test('never pull: a label the job lists as sensitive (I8)', T, () => {
+  const out = intake([task('A-1', { facets: { labels: ['Security', 'FE'] } }), task('A-2', { facets: { labels: ['FE'] } })], { check: { rules: { sensitiveLabels: ['security'] } } });
+  assert.deepEqual(out, [['A-1', 'I8', false], ['A-2', 'I0', true]]);
+});
+
+test('intake filters: only tasks in the named saved filters or views are looked at (I1); a filter the file lacks pulls nothing', T, () => {
+  const tasks = [task('A-1'), task('A-2'), task('A-3')];
+  const filters = [{ name: 'Agent queue', ids: ['A-1', 'A-3'] }, { name: 'Other', ids: ['A-2'] }];
+  assert.deepEqual(intake(tasks, { filters, check: { filters: ['Agent queue'] } }), [['A-1', 'I0', true], ['A-2', 'I1', false], ['A-3', 'I0', true]]);
+  assert.deepEqual(intake(tasks, { filters, check: { filters: ['agent queue', 'other'] } }).map((x) => x[2]), [true, true, true], 'several filters are a union, names are not case-sensitive');
+  const d = intakeDir(tasks, { filters });
+  const r = scanTracker({ check: { tracker: d.tracker, filters: ['Gone'] }, state: {} });
+  assert.deepEqual(r.tasks.map((t) => t.reason), ['I1', 'I1', 'I1']);
+  assert.deepEqual(r.meta.missingFilters, ['Gone']);
+  assert.deepEqual(intake(tasks, { filters }).map((x) => x[1]), ['I0', 'I0', 'I0'], 'no filters named: all tasks');
+});
+
+test('the first rule that applies names the reason, the filter first', T, () => {
+  const filters = [{ name: 'Q', ids: ['A-2'] }];
+  const out = intake([task('A-1', { type: 'Epic' }), task('A-2', { type: 'Epic', status: 'Blocked' })], { filters, check: { filters: ['Q'] } });
+  assert.deepEqual(out, [['A-1', 'I1', false], ['A-2', 'I3', false]]);
+});
+
+function intakeJob(d, over = {}) {
+  const jobDir = path.join(d.dir, '.claude', 'crons');
+  fs.mkdirSync(jobDir, { recursive: true });
+  const j = { every: '3h', from: '09:00', to: '18:00', days: 'mon-fri', check: { source: 'tracker-intake', tracker: d.tracker, rules: { sensitiveLabels: ['security'] } }, ...over };
+  fs.writeFileSync(path.join(jobDir, 'intake.json'), JSON.stringify(j));
+  return { jobDir, lockFile: path.join(d.dir, 'lock') };
+}
+
+test('an intake start writes every task with its reason to the start record and starts no claude, no gh, no git and no lock', T, async () => {
+  const d = intakeDir([task('A-1'), task('A-2', { status: 'Blocked' }), task('A-3', { facets: { labels: ['Security'] } })]);
+  const { jobDir, lockFile } = intakeJob(d);
+  const rec = await runJob({ jobDir, name: 'intake', now: monday, http: async () => assert.fail('http'), gh: async () => assert.fail('gh'), git: () => assert.fail('git'), runClaude: async () => assert.fail('ran'), lock: () => assert.fail('lock'), lockFile });
+  assert.equal(rec.outcome, 'would-pull');
+  assert.deepEqual(rec.tasks.map((t) => [t.id, t.reason, t.pull]), [['A-1', 'I0', true], ['A-2', 'I3', false], ['A-3', 'I8', false]]);
+  assert.deepEqual(rec.items, []);
+  const files = fs.readdirSync(path.join(jobDir, 'runs', 'intake'));
+  assert.equal(files.length, 1);
+  const saved = JSON.parse(fs.readFileSync(path.join(jobDir, 'runs', 'intake', files[0]), 'utf8'));
+  assert.deepEqual(Object.keys(saved.tasks[0]).sort(), ['id', 'pull', 'reason', 'status', 'title', 'type', 'why']);
+  assert.equal(saved.tracker.synced, '2026-11-16T12:00:00.000Z');
+  assert.equal(saved.job, 'intake');
+});
+
+test('an intake start with nothing to pull is idle; outside the window it does not read the file; an unreadable file is an error record', T, async () => {
+  const d = intakeDir([task('A-1', { category: 'done' })]);
+  const { jobDir, lockFile } = intakeJob(d);
+  const deps = { jobDir, name: 'intake', http: async () => assert.fail('http'), runClaude: async () => assert.fail('ran'), lockFile };
+  assert.equal((await runJob({ ...deps, now: monday })).outcome, 'idle');
+  assert.equal((await runJob({ ...deps, now: () => new Date('2026-11-08T12:00:00') })).outcome, 'outside window');
+  fs.rmSync(d.tracker);
+  const err = await runJob({ ...deps, now: monday });
+  assert.equal(err.outcome, 'error');
+  assert.match(err.reason, /_tracker\.yaml/);
+});
+
+test('validateJob: an intake job is draft mode only and needs no run or tools; its fields are checked', T, () => {
+  const ij = (over = {}, check = {}) => ({ every: '3h', from: '09:00', to: '18:00', days: 'mon-fri', check: { source: 'tracker-intake', tracker: '/v/_tracker.yaml', ...check }, ...over });
+  assert.deepEqual(validateJob(ij()), []);
+  assert.ok(validateJob(ij({ publishes: true })).some((e) => /draft/.test(e)));
+  assert.deepEqual(validateJob(ij({ publishes: false })), []);
+  assert.ok(validateJob(ij({}, { tracker: undefined })).some((e) => /tracker/.test(e)));
+  assert.ok(validateJob(ij({}, { filters: 'Queue' })).some((e) => /filters/.test(e)));
+  assert.ok(validateJob(ij({}, { rules: { sensitiveLabels: 'security' } })).some((e) => /sensitiveLabels/.test(e)));
+  assert.ok(validateJob(ij({ permissionMode: 'bypassPermissions' })).some((e) => /permissionMode/.test(e)));
 });
