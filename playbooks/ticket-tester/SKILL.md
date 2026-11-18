@@ -46,7 +46,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Owner supplies:** the ticket, optionally a PR, a branch or a design link; every prerequisite the readiness check (step 12) finds missing, asked once before anything runs; the answers to G-ASK, the final sheet and, when it picks findings to fix, the fix sheet.
 
-**Asking.** Every question to the owner (G-ASK, step 16, `X-SAFETY`, G-FIX) goes through `AskUserQuestion` with closed options, each sheet still written for the record; a session without that tool shows the sheet's text form. An answer that picks no option is not a new instruction here: re-probe what the question is about, and still missing, ask the same question again, quoting the answer.
+**Asking.** Every question to the owner (G-ASK, step 16, `X-SAFETY`, G-FIX) goes through `AskUserQuestion` with closed options, each sheet still written for the record; a session without that tool shows the sheet's text form. An answer that picks no option is not a new instruction here: re-probe what the question is about, and still missing, ask the same question again, quoting the answer, at most once; a second such answer is `X-REPEAT` at that gate.
 
 **Context.** Past about 200k tokens, each phase-end progress report suggests `/compact` or a fresh session that resumes the run from `state.yaml` ([R-CTX-01]); the run never stops for it.
 
@@ -128,4 +128,4 @@ Contract §6, at the points and once per message as §6 says ([R-PROG-01]).
 
 ## Exits
 
-`shared/exceptions.md`, read when one fires; here: steps 16 (environment down), 18 (a shared-environment write); `X-BUDGET` at `stop_at_min` ([R-DEL-02]); a fix the owner asks for is final-sheet item 2, made by P6; `X-REPEAT` at its loop limits (`references/fix-to-green.md` §4, §5).
+`shared/exceptions.md`, read when one fires; here: steps 16 (environment down), 18 (a shared-environment write); `X-BUDGET` at `stop_at_min` ([R-DEL-02]); a fix the owner asks for is final-sheet item 2, made by P6; `X-REPEAT` at its loop limits (`references/fix-to-green.md` §4, §5) and at a second answer that picks no option (Asking).

@@ -2,8 +2,10 @@
 // Self-contained on purpose: Node standard library only and no import from Core, so a project's jobs keep running
 // without Engineering OS. Usage: node run.mjs <job> [--check-only]
 // A start (from the Task Scheduler) re-checks the job's window, takes the machine-wide lock, fast-forwards the job's
-// worktree, triages the open Bitbucket PRs (T1-T7) and runs `claude -p` hidden for each PR to review, one at a time.
-// With nothing to review it starts no Claude. Every start writes runs/<job>/<started>.json.
+// worktree, triages the open PRs of Bitbucket or GitHub (T1-T7) and runs `claude -p` hidden for each PR to review, one
+// at a time. With nothing to review it starts no Claude. Every start writes runs/<job>/<started>.json.
+// The source `tracker-intake` (plan 058 4a) only reads a project's _tracker.yaml and records, per task, whether an
+// intake would pull it and why (I0-I9); it starts no Claude, takes no lock and runs in draft mode only.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,6 +22,16 @@ export const GUARD = {
   always: ['Bash(*approve*)', 'Bash(*request-changes*)', 'Bash(*/merge*)'],
   draft: ['Bash(*post.mjs*)', 'Bash(curl *-X POST*)', 'Bash(curl *-XPOST*)', 'Bash(curl *--request POST*)', 'Bash(curl *-X PUT*)', 'Bash(curl *--data*)',
     'Bash(curl *-d *)', 'Bash(curl *-d@*)', 'Bash(curl *--json*)', 'Bash(curl *-F *)', 'Bash(curl *--form*)', 'PowerShell(*Invoke-RestMethod*)', 'PowerShell(*Invoke-WebRequest*)'],
+};
+
+/** The same nets for a `github-prs` job (plan 058 4c), added by claudeArgs beside GUARD, which stays as it is: GUARD names
+ *  Bitbucket's tools, while a GitHub job reaches the host through `gh`. Each rule starts with `*`, so it already matches
+ *  the `rtk gh …` rewrite. `always`: no merge and no approval or request for changes, by `gh pr` or `gh api`. `draft`
+ *  (unless `publishes`): no comment, review or other write through `gh`. */
+const ghRules = (globs) => globs.flatMap((g) => [`Bash(${g})`, `PowerShell(${g})`]);
+export const GH_GUARD = {
+  always: ghRules(['*gh pr merge*', '*gh pr review*--approve*', '*gh pr review*--request-changes*', '*gh pr review* -a*', '*gh pr review* -r*', '*gh api*/merge*', '*gh api*mergePullRequest*', '*gh api*event=APPROVE*', '*gh api*event=REQUEST_CHANGES*']),
+  draft: ghRules(['*gh pr comment*', '*gh pr review*', '*gh issue comment*', '*gh api*--method*', '*gh api* -X*', '*gh api* -f*', '*gh api* -F*', '*gh api*--field*', '*gh api*--raw-field*', '*gh api*--input*']),
 };
 
 /** Appended to the system prompt of every run (plan 021 D6). */
@@ -50,7 +62,8 @@ export function inWindow(job, date) {
 }
 
 // --- job validation (used by the registrar and at every start) ---------------------------------------------
-const SOURCES = ['bitbucket-prs'];
+const SOURCES = ['bitbucket-prs', 'github-prs', 'tracker-intake'];
+const isList = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
 const hhmm = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s));
 export const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 export const everyMin = (s) => { const m = /^(\d+)(m|h)$/.exec(String(s)); return m ? Number(m[1]) * (m[2] === 'h' ? 60 : 1) : null; };
@@ -66,20 +79,35 @@ export function validateJob(job, { env = process.env, name, secrets = SECRETS } 
   if (name !== undefined && !/^[a-z0-9][a-z0-9-]{0,40}$/.test(name)) errs.push('name must be lower-case letters, digits and dashes');
   if (job.publishes !== undefined && typeof job.publishes !== 'boolean') errs.push('publishes must be true or false');
   if (!MODES.includes(job.permissionMode ?? 'default')) errs.push(`permissionMode must be one of ${MODES.join(', ')}`);
-  if (!Array.isArray(job.allowedTools) || !job.allowedTools.length) errs.push('allowedTools must list the tools the run needs');
+  const source = job.check?.source;
+  const noModel = source === 'tracker-intake'; // an intake start runs no Claude, so it needs no tools and no prompt
+  if (!noModel && (!Array.isArray(job.allowedTools) || !job.allowedTools.length)) errs.push('allowedTools must list the tools the run needs');
   const budget = job.maxBudgetUsd ?? 3, timeout = job.timeoutMin ?? 30, max = job.check?.max ?? 3;
   if (!(budget > 0 && budget <= 20)) errs.push('maxBudgetUsd must be above 0 and at most 20');
   if (!(timeout >= 5 && timeout <= 60)) errs.push('timeoutMin must be 5 to 60');
   if (!(Number.isInteger(max) && max >= 1 && max <= 5)) errs.push('check.max must be 1 to 5');
   if (max * timeout > RUN_BUDGET_MIN) errs.push(`check.max × timeoutMin must stay within ${RUN_BUDGET_MIN} min, inside the task's 2-hour limit`);
-  if (job.check?.me && !/^\{[^{}\s]+\}$/.test(job.check.me)) errs.push('check.me must be your account uuid with its braces, as whoami prints it');
+  if (source === 'bitbucket-prs' && job.check?.me && !/^\{[^{}\s]+\}$/.test(job.check.me)) errs.push('check.me must be your account uuid with its braces, as whoami prints it');
   const e = everyMin(job.every);
   if (!e || e < 15) errs.push('every must be like 30m or 3h, at least 15m');
   if (!hhmm(job.from) || !hhmm(job.to) || toMin(job.from) >= toMin(job.to)) errs.push('window: from and to must be HH:MM with from before to');
   if (!daysOf(job.days)) errs.push('days must be daily, mon-fri or a list like mon,wed,fri');
-  if (!SOURCES.includes(job.check?.source)) errs.push(`check.source must be one of ${SOURCES.join(', ')}`);
-  else if (!job.check.repo || !job.check.me) errs.push('check needs repo (<workspace>/<repo>) and me (your account uuid)');
-  if (typeof job.run?.prompt !== 'string' || !job.run.prompt.trim()) errs.push('run.prompt is required');
+  if (!SOURCES.includes(source)) errs.push(`check.source must be one of ${SOURCES.join(', ')}`);
+  else if (source === 'tracker-intake') {
+    const c = job.check, r = c.rules ?? {};
+    if (job.publishes) errs.push('tracker-intake runs in draft mode only: publishes must be false');
+    if (typeof c.tracker !== 'string' || !c.tracker.trim()) errs.push('check.tracker must be the path of the project\'s _tracker.yaml');
+    if (c.filters !== undefined && !isList(c.filters)) errs.push('check.filters must be a list of saved filter or view names');
+    if (typeof r !== 'object' || Array.isArray(r)) errs.push('check.rules must be an object');
+    else {
+      for (const k of ['blocked', 'epicTypes', 'sensitiveLabels']) if (r[k] !== undefined && !isList(r[k])) errs.push(`check.rules.${k} must be a list of names`);
+      for (const k of ['status', 'category', 'type']) if (r.pull?.[k] !== undefined && !isList(r.pull[k])) errs.push(`check.rules.pull.${k} must be a list of names`);
+    }
+  } else if (source === 'github-prs') {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(String(job.check.repo ?? ''))) errs.push('check.repo must be <owner>/<repo>');
+    if (!/^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$/.test(String(job.check.me ?? ''))) errs.push('check.me must be your GitHub login');
+  } else if (!job.check.repo || !job.check.me) errs.push('check needs repo (<workspace>/<repo>) and me (your account uuid)');
+  if (!noModel && (typeof job.run?.prompt !== 'string' || !job.run.prompt.trim())) errs.push('run.prompt is required');
   // The job may name its project's credential variables (plan 045 D3), the names its project.yaml gives; never a value.
   const names = credentialNames(job.check);
   if (Boolean(job.check?.user_env) !== Boolean(job.check?.token_env)) errs.push('check: name both user_env and token_env, or neither');
@@ -169,6 +197,199 @@ export async function scanPrs({ check, http, state }) {
   return { prs: prs.map(({ mineIds, actedBefore, ...x }) => x), items: prs.filter((x) => x.review) };
 }
 
+// --- GitHub (plan 058 4c) ---------------------------------------------------------------------------------------------
+/** `gh` hidden, its stdout as text; throws on a failure. The default runner of the github-prs source; tests inject a fake. */
+export function ghRun(args) {
+  const r = spawnSync('gh', args, { encoding: 'utf8', windowsHide: true, timeout: 60000, env: childEnv(), maxBuffer: 20 * 1024 * 1024 });
+  if (r.error) throw new Error(`gh: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`gh ${args.slice(0, 2).join(' ')} failed: ${String(r.stderr ?? '').trim().slice(0, 300)}`);
+  return r.stdout;
+}
+
+const GH_LIMIT = 200;
+const login = (s) => String(s ?? '').toLowerCase();
+
+/** My side of a PR for decide(), from the `reviews` and `comments` of `gh pr list`. Every comment of mine and every review
+ *  of mine that is not an approval is a root; my latest review, when it asks for changes, is the open thread (T4: GitHub's
+ *  list gives no thread state, and a request for changes stays until I review again or dismiss it); an approval is
+ *  `approvedOn`. The head commit's date is not in the list, so a PR I handled by hand with no state entry is T4 or T6,
+ *  and a push after my hand review is seen only once the job has a state entry for the PR. */
+function ghMineOf(p, me) {
+  const mine = (x) => login(x.author?.login) === me;
+  const reviews = (p.reviews ?? []).filter((r) => mine(r) && r.state !== 'PENDING').sort((a, b) => at(a.submittedAt) - at(b.submittedAt));
+  const last = reviews.at(-1);
+  const roots = [
+    ...(p.comments ?? []).filter(mine).map((c) => ({ created_on: c.createdAt, inline: false, open: false })),
+    ...reviews.filter((r) => r.state !== 'APPROVED' && r.state !== 'DISMISSED').map((r) => ({ created_on: r.submittedAt, inline: r.state === 'CHANGES_REQUESTED', open: r === last && r.state === 'CHANGES_REQUESTED' })),
+  ];
+  const approved = reviews.filter((r) => r.state === 'APPROVED').at(-1);
+  return { roots, approvedOn: approved?.submittedAt ?? null };
+}
+
+/** The open PRs of `check.repo` through `gh`, triaged by the same decide() as Bitbucket's. */
+export async function scanGithubPrs({ check, gh, state }) {
+  const { repo } = check;
+  const me = login(check.me);
+  const max = check.max ?? 3;
+  const raw = JSON.parse(await gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', String(GH_LIMIT), '--json', 'number,title,author,isDraft,headRefOid,updatedAt,reviewDecision,reviews,comments']));
+  if (!Array.isArray(raw)) throw new Error('gh pr list did not return a list');
+  if (raw.length >= GH_LIMIT) throw new Error(`more than ${GH_LIMIT - 1} open PRs: the list may be cut`);
+  raw.sort((a, b) => at(a.updatedAt) - at(b.updatedAt));
+  let taken = 0;
+  const prs = raw.map((p) => {
+    const pr = { id: p.number, title: p.title, draft: !!p.isDraft, author: login(p.author?.login), head: p.headRefOid };
+    let d = decide({ pr, me, mine: ghMineOf(p, me), entry: state[String(p.number)] });
+    if (d.review && taken >= max) d = { reason: 'over max', review: false };
+    if (d.review) taken += 1;
+    return { id: pr.id, title: pr.title, head: pr.head, reason: d.reason, review: d.review, decision: p.reviewDecision || null };
+  });
+  return { prs, items: prs.filter((x) => x.review).map((x) => ({ ...x })) };
+}
+
+/** One PR for the breach check: the ids of my reviews and comments, the ids of my approvals and requests for changes, and
+ *  whether it was merged. Read before and after a run: only what is new after it counts. */
+async function ghMine(gh, repo, id, me) {
+  const v = JSON.parse(await gh(['pr', 'view', String(id), '--repo', repo, '--json', 'state,reviews,comments']));
+  const mine = (x) => login(x.author?.login) === login(me);
+  const reviews = (v.reviews ?? []).filter(mine);
+  return { ids: [...reviews, ...(v.comments ?? []).filter(mine)].map((x) => x.id), actedIds: reviews.filter((r) => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED').map((r) => r.id), merged: v.state === 'MERGED' };
+}
+
+// --- tracker intake (plan 058 4a) -------------------------------------------------------------------------------------
+/** The reason codes of an intake classification, in the order they are tried. */
+export const INTAKE = {
+  I0: 'pull', I1: 'outside the named filters', I2: 'assigned to someone else', I3: 'blocked', I4: 'an epic', I5: 'an open PR is linked',
+  I6: 'a run of it is still open', I7: 'failed twice on this ticket version', I8: 'has a sensitive label', I9: 'outside the pull rules',
+};
+
+/** A flow value of the YAML that tracker-sync writes: `{k: v, ...}`, `[a, b]`, "double" or 'single' quotes, plain words. */
+function parseFlow(src) {
+  let i = 0;
+  const fail = (m) => { throw new Error(`_tracker.yaml: ${m} at column ${i + 1}`); };
+  const ws = () => { while (src[i] === ' ' || src[i] === '\t') i += 1; };
+  const quoted = () => {
+    const q = src[i]; let j = i + 1;
+    while (j < src.length && src[j] !== q) { if (q === '"' && src[j] === '\\') j += 1; else if (q === "'" && src[j] === "'" && src[j + 1] === "'") j += 1; j += 1; }
+    if (j >= src.length) fail('unterminated string');
+    const body = src.slice(i + 1, j); i = j + 1;
+    return q === '"' ? JSON.parse(`"${body}"`) : body.replaceAll("''", "'");
+  };
+  const plain = (stops) => {
+    const from = i;
+    while (i < src.length && !stops.includes(src[i])) i += 1;
+    const t = src.slice(from, i).trim();
+    if (t === '' || t === 'null' || t === '~') return null;
+    if (t === 'true') return true;
+    if (t === 'false') return false;
+    return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : t;
+  };
+  const value = (stops) => {
+    ws();
+    if (src[i] === '{') {
+      i += 1; const o = {};
+      for (ws(); src[i] !== '}'; ws()) {
+        if (i >= src.length) fail('unterminated map');
+        const k = src[i] === '"' || src[i] === "'" ? quoted() : String(plain(':'));
+        ws(); if (src[i] !== ':') fail('expected ":"'); i += 1;
+        o[k] = value(',}'); ws();
+        if (src[i] === ',') i += 1;
+      }
+      i += 1; return o;
+    }
+    if (src[i] === '[') {
+      i += 1; const a = [];
+      for (ws(); src[i] !== ']'; ws()) {
+        if (i >= src.length) fail('unterminated list');
+        a.push(value(',]')); ws();
+        if (src[i] === ',') i += 1;
+      }
+      i += 1; return a;
+    }
+    if (src[i] === '"' || src[i] === "'") { const s = quoted(); ws(); return s; }
+    return plain(stops);
+  };
+  const v = value('');
+  ws();
+  if (i < src.length) fail('unexpected text');
+  return v;
+}
+
+/** `_tracker.yaml` as an object: top-level keys, each a flow value or a list of `- <flow value>` lines. */
+export function parseTracker(text) {
+  const out = {};
+  let cur = null;
+  for (const raw of String(text).replace(/^﻿/, '').split(/\r?\n/)) {
+    if (!raw.trim() || raw.trimStart().startsWith('#')) continue;
+    let m;
+    if ((m = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(raw))) { cur = m[1]; out[cur] = m[2] === '' ? [] : parseFlow(m[2]); }
+    else if ((m = /^\s+-\s+(.*)$/.exec(raw)) && cur && Array.isArray(out[cur])) out[cur].push(parseFlow(m[1]));
+  }
+  return out;
+}
+
+const lc = (x) => String(x ?? '').toLowerCase();
+const named = (list, v) => (list ?? []).some((x) => lc(x) === lc(v));
+const CLOSED_RUN = ['done', 'closed', 'partial', 'abandoned'];
+
+/** True when a run folder of this subject holds a state.yaml whose status is not closed (`<tracker dir>/<id>/runs/*`). */
+function hasOpenRun(dir, id) {
+  if (!/^[\w.-]+$/.test(String(id))) return false;
+  const runs = path.join(dir, id, 'runs');
+  let names = [];
+  try { names = fs.readdirSync(runs); } catch { return false; }
+  return names.some((n) => {
+    try { return !CLOSED_RUN.includes(lc(/^status:\s*["']?([\w-]+)/m.exec(fs.readFileSync(path.join(runs, n, 'state.yaml'), 'utf8'))?.[1])); } catch { return false; }
+  });
+}
+
+/** True when pr-sync's `<tracker dir>/<id>/remote.yaml` lists a PR of the task that is open (or a draft). */
+function hasOpenPr(dir, id) {
+  if (!/^[\w.-]+$/.test(String(id))) return false;
+  try {
+    return (parseTracker(fs.readFileSync(path.join(dir, id, 'remote.yaml'), 'utf8')).prs ?? []).some((p) => /^(open|draft)$/i.test(p?.state ?? ''));
+  } catch { return false; }
+}
+
+/** One task's classification: the first filter or never-pull rule that applies names its reason, else the pull rules decide. */
+function classifyTask(t, { rules, inFilter, openRun, openPr, entry }) {
+  const labels = [].concat(t.facets?.labels ?? t.labels ?? []).map(String);
+  const prs = [].concat(t.prs ?? t.pr ?? []);
+  const pull = rules.pull ?? {};
+  const wants = [...(pull.status ?? []), ...(pull.category ?? [])];
+  let reason = 'I0';
+  if (!inFilter) reason = 'I1';
+  else if (t.assignee === 'other' || (t.owner && t.assignee !== 'me')) reason = 'I2';
+  else if (named(rules.blocked ?? ['blocked'], t.status) || labels.some((l) => named(rules.blocked ?? ['blocked'], l))) reason = 'I3';
+  else if (named(rules.epicTypes ?? ['epic', 'épico'], t.type)) reason = 'I4';
+  else if (openPr || prs.some((p) => (p && typeof p === 'object' ? !/^(merged|closed|declined|superseded)$/i.test(p.state ?? '') : Boolean(p)))) reason = 'I5';
+  else if (openRun) reason = 'I6';
+  // `failed.version` is written only once acting intake exists (slice 4b); until then no entry has one and I7 never applies.
+  else if (entry?.failed?.version === t.updated && entry.failed.attempts >= MAX_ATTEMPTS) reason = 'I7';
+  else if (labels.some((l) => named(rules.sensitiveLabels, l))) reason = 'I8';
+  else if (wants.length ? !(named(pull.status, t.status) || named(pull.category, t.category)) : lc(t.category) !== 'todo') reason = 'I9';
+  else if (pull.type?.length && !named(pull.type, t.type)) reason = 'I9';
+  return { id: t.id, title: t.title ?? null, status: t.status ?? null, type: t.type ?? null, reason, pull: reason === 'I0', why: INTAKE[reason] };
+}
+
+/** Classifies every task of the job's `_tracker.yaml` as pull or skip, with its reason code. Reads files only. `check.tracker`
+ *  is absolute or relative to `root`; `check.filters` names saved filters or views of that file (a union; none named: all
+ *  tasks); a filter the file lacks pulls nothing and is reported. */
+export function scanTracker({ check, state = {}, root = process.cwd() }) {
+  const file = path.resolve(root, check.tracker);
+  const y = parseTracker(fs.readFileSync(file, 'utf8'));
+  if (!Array.isArray(y.tasks)) throw new Error(`${file} has no tasks list`);
+  const wanted = check.filters ?? [];
+  const found = (y.filters ?? []).filter((f) => wanted.some((w) => lc(w) === lc(f.name) || (f.id !== undefined && String(f.id) === String(w))));
+  const missingFilters = wanted.filter((w) => !found.some((f) => lc(w) === lc(f.name) || (f.id !== undefined && String(f.id) === String(w))));
+  const ids = new Set(found.flatMap((f) => (f.ids ?? []).map(String)));
+  const rules = check.rules ?? {};
+  const dir = path.dirname(file);
+  const tasks = y.tasks.map((t) => classifyTask(t, {
+    rules, inFilter: !wanted.length || ids.has(String(t.id)), openRun: hasOpenRun(dir, t.id), openPr: hasOpenPr(dir, t.id), entry: state[String(t.id)],
+  }));
+  return { tasks, meta: { synced: y.synced ?? null, error: y.error ?? null, filters: wanted, missingFilters } };
+}
+
 // --- claude -----------------------------------------------------------------------------------------------------------
 const fill = (s, item) => String(s).replaceAll('{id}', String(item.id));
 
@@ -181,7 +402,8 @@ const withRtk = (rules) => rules.flatMap((r) => {
 
 /** The arguments of one headless run; the prompt goes on stdin, never on the command line. Variadic lists last. */
 export function claudeArgs(job, item) {
-  const deny = withRtk([...GUARD.always, ...(job.publishes ? [] : GUARD.draft), ...(job.disallowedTools ?? [])]);
+  const gh = job.check?.source === 'github-prs';
+  const deny = withRtk([...GUARD.always, ...(job.publishes ? [] : GUARD.draft), ...(gh ? [...GH_GUARD.always, ...(job.publishes ? [] : GH_GUARD.draft)] : []), ...(job.disallowedTools ?? [])]);
   return [
     '-p', '--output-format', 'stream-json', '--verbose',
     '--permission-mode', job.permissionMode ?? 'default',
@@ -365,7 +587,7 @@ function bitbucketHttp(names = null) {
 
 // --- a run ------------------------------------------------------------------------------------------------------------
 /** One start of a job. Every dependency is injectable for tests. Returns the run record it wrote. */
-export async function runJob({ jobDir, name, now = () => new Date(), http, git = gitSync, runClaude: run = runClaude, lockFile = path.join(os.homedir(), '.claude', 'crons', 'lock'), lock = takeLock }) {
+export async function runJob({ jobDir, name, now = () => new Date(), http, gh = ghRun, git = gitSync, runClaude: run = runClaude, lockFile = path.join(os.homedir(), '.claude', 'crons', 'lock'), lock = takeLock }) {
   const started = now();
   const rec = { job: name, runner: VERSION, started: started.toISOString(), ended: null, outcome: null, reason: null, prs: [], items: [] };
   const stateFile = path.join(jobDir, 'state', `${name}.json`);
@@ -377,6 +599,16 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, git =
   const errs = job ? validateJob(job, { name }) : ['the job file is missing or not JSON'];
   if (errs.length) { rec.outcome = 'error'; rec.reason = errs.join('; '); return finish(); }
   if (!inWindow(job, started)) { rec.outcome = 'outside window'; return finish(); }
+  const github = job.check.source === 'github-prs';
+  if (job.check.source === 'tracker-intake') {
+    // Draft only (validateJob): files are read, nothing is started, so there is no lock to hold and no worktree to update.
+    try {
+      const { tasks, meta } = scanTracker({ check: job.check, state: readJson(stateFile, {}), root: path.resolve(jobDir, '..', '..') });
+      Object.assign(rec, { tasks, tracker: meta });
+      rec.outcome = tasks.some((t) => t.pull) ? 'would-pull' : 'idle';
+    } catch (e) { rec.outcome = 'error'; rec.reason = String(e?.message ?? e).slice(0, 500); }
+    return finish();
+  }
   const release = lock(lockFile);
   if (!release) { rec.outcome = 'busy'; rec.reason = 'another job holds the lock'; return finish(); }
   try {
@@ -387,7 +619,7 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, git =
       if (merged.status !== 0) { rec.outcome = 'skipped'; rec.reason = `cannot fast-forward ${cwd}: ${String(merged.stderr ?? '').trim().slice(0, 300)}`; return finish(); }
     }
     const state = readJson(stateFile, {});
-    const { prs, items } = await scanPrs({ check: job.check, http, state });
+    const { prs, items } = github ? await scanGithubPrs({ check: job.check, gh, state }) : await scanPrs({ check: job.check, http, state });
     rec.prs = prs;
     if (!items.length) { rec.outcome = 'idle'; return finish(); }
     const timeout = (job.timeoutMin ?? 30) * 60000;
@@ -395,6 +627,8 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, git =
       // An item that could still be running when the Task Scheduler stops the start is left for the next window.
       if (now().getTime() - started.getTime() + timeout > RUN_BUDGET_MIN * 60000) { rec.reason = `stopped before #${item.id}: it could outrun the task limit`; break; }
       const itemStart = now();
+      // GitHub's scan lists no comments, so what is mine is read once before the run, for the breach check after it.
+      if (github) { const before = await ghMine(gh, job.check.repo, item.id, job.check.me); Object.assign(item, { mineIds: before.ids, actedBefore: false, mergedBefore: before.merged }); }
       const res = await run({ args: claudeArgs(job, item), cwd, input: fill(job.run.prompt, item), timeoutMs: timeout });
       const key = String(item.id);
       const drafts = [];
@@ -427,12 +661,21 @@ export async function runJob({ jobDir, name, now = () => new Date(), http, git =
       git(['worktree', 'prune'], cwd);
       // No approval or request for changes by `me` may have appeared; in draft mode, no comment either.
       try {
-        const posted = job.publishes ? false : (await myComments(http, job.check.repo, item.id, job.check.me)).some((c) => !item.mineIds.includes(c.id));
-        const pr = await http(`${API}/repositories/${job.check.repo}/pullrequests/${item.id}?fields=participants.user.uuid,participants.approved,participants.state`);
-        const acted = (pr.participants ?? []).some((x) => x.user?.uuid === job.check.me && (x.approved || x.state === 'changes_requested'));
-        entry.breach = posted || (acted && !item.actedBefore);
+        let posted, acted, merged = false;
+        if (github) {
+          const after = await ghMine(gh, job.check.repo, item.id, job.check.me);
+          posted = job.publishes ? false : after.ids.some((id) => !item.mineIds.includes(id));
+          acted = after.actedIds.some((id) => !item.mineIds.includes(id)); // an approval already there before the run is not this run's
+          merged = after.merged && !item.mergedBefore;
+        } else {
+          posted = job.publishes ? false : (await myComments(http, job.check.repo, item.id, job.check.me)).some((c) => !item.mineIds.includes(c.id));
+          const pr = await http(`${API}/repositories/${job.check.repo}/pullrequests/${item.id}?fields=participants.user.uuid,participants.approved,participants.state`);
+          acted = (pr.participants ?? []).some((x) => x.user?.uuid === job.check.me && (x.approved || x.state === 'changes_requested'));
+        }
+        entry.breach = posted || merged || (acted && !item.actedBefore);
+        if (merged) entry.merged = true;
       } catch (e) { entry.breach = 'unknown'; entry.error = entry.error ?? `breach check: ${String(e?.message ?? e).slice(0, 200)}`; }
-      if (entry.breach === true) { rec.reason = `stopped after #${item.id}: ${job.publishes ? 'approved or requested changes' : 'something was posted or approved in draft mode'}`; break; }
+      if (entry.breach === true) { rec.reason = `stopped after #${item.id}: ${entry.merged ? 'the PR was merged' : job.publishes ? 'approved or requested changes' : 'something was posted or approved in draft mode'}`; break; }
     }
     rec.outcome = rec.items.some((i) => i.breach === true) ? 'breach' : rec.items.some((i) => i.error || i.timedOut || i.exit !== 0) ? 'failed' : 'ran';
     return finish();
@@ -451,13 +694,24 @@ async function main(argv) {
   const jobDir = path.dirname(fileURLToPath(import.meta.url));
   if (argv.includes('--check-only')) {
     const job = JSON.parse(fs.readFileSync(path.join(jobDir, `${name}.json`), 'utf8'));
-    const { prs } = await scanPrs({ check: job.check, http: bitbucketHttp(credentialNames(job.check)), state: readJson(path.join(jobDir, 'state', `${name}.json`), {}) });
+    const state = readJson(path.join(jobDir, 'state', `${name}.json`), {});
+    if (job.check.source === 'tracker-intake') {
+      const { tasks, meta } = scanTracker({ check: job.check, state, root: path.resolve(jobDir, '..', '..') });
+      for (const t of tasks) console.log(`${t.id}\t${t.reason}\t${t.pull ? 'pull' : 'skip'}\t${t.why}\t${t.title ?? ''}`);
+      if (meta.missingFilters.length) console.log(`missing filters: ${meta.missingFilters.join(', ')}`);
+      return 0;
+    }
+    const { prs } = job.check.source === 'github-prs'
+      ? await scanGithubPrs({ check: job.check, gh: ghRun, state })
+      : await scanPrs({ check: job.check, http: bitbucketHttp(credentialNames(job.check)), state });
     for (const p of prs) console.log(`${p.id}\t${p.reason}\t${p.review ? 'review' : 'skip'}\t${p.title ?? ''}`);
     return 0;
   }
   let http;
-  // The job's own variables when it names them; an unreadable job file is runJob's to report.
-  try { http = bitbucketHttp(credentialNames(readJson(path.join(jobDir, `${name}.json`), {}).check)); } catch (e) { http = async () => { throw e; }; }
+  // The job's own variables when it names them; an unreadable job file is runJob's to report. Only Bitbucket needs them.
+  const check = readJson(path.join(jobDir, `${name}.json`), {}).check;
+  if (check?.source === 'github-prs' || check?.source === 'tracker-intake') http = async () => { throw new Error('this source does not use Bitbucket'); };
+  else try { http = bitbucketHttp(credentialNames(check)); } catch (e) { http = async () => { throw e; }; }
   const rec = await runJob({ jobDir, name, http });
   console.log(`${rec.outcome}${rec.reason ? `: ${rec.reason}` : ''}`);
   return ['error', 'failed', 'breach'].includes(rec.outcome) ? 1 : 0;

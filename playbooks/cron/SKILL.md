@@ -2,7 +2,7 @@
 name: cron
 description: >-
   Use when the owner asks to schedule, list, pause, resume, remove or run now a recurring job of this project, such as a PR review every few hours ("/cron add", "agenda um review de PR de 3 em 3 horas"). Do not use when the ask is a one-off run, a /loop or a cloud /schedule routine.
-compatibility: "Windows Task Scheduler, Node and git; the project's Bitbucket credentials, by the variable names its project.yaml gives, as user variables or in the Engineering OS secrets file."
+compatibility: "Windows Task Scheduler, Node and git; for GitHub `gh` logged in; the project's Bitbucket credentials, by the variable names its project.yaml gives, as user variables or in the Engineering OS secrets file."
 metadata:
   eos-kind: "playbook"
   eos-version: "0.1.3"
@@ -33,7 +33,7 @@ Read `shared/run-contract.md` first, only its §5, for its gates and outward-act
 | Owner asks | Run |
 |---|---|
 | list | `<cron> list` (every project's jobs, next start, status) |
-| check now, without reviewing | `<cron> check --repo <repo> --job <name>` (each open PR with its reason) |
+| check now, without reviewing | `<cron> check --repo <repo> --job <name>` (each open PR, or each tracker task, with its reason) |
 | pause, resume, remove, run now | `<cron> <action> --repo <repo> --job <name>`, the action being `pause`, `resume`, `remove` or `run-now` |
 | change a job | edit `<repo>/.claude/crons/<name>.json`, then `<cron> sync --repo <repo> --job <name>` |
 
@@ -45,6 +45,8 @@ Read `shared/run-contract.md` first, only its §5, for its gates and outward-act
    - `name`: lower-case letters, digits and dashes (`pr-review`).
    - `every`, `from`, `to`, `days`: for example `3h`, `09:00`, `18:00`, `mon-fri`; `to` is included.
    - `check`: `{ "source": "bitbucket-prs", "repo": "<workspace>/<repo>", "me": "<uuid>", "max": 3, "user_env": "<VAR>", "token_env": "<VAR>" }`. The repo comes from `git remote get-url origin`; `user_env` and `token_env` are the variable names of the project's `bindings.pr_api` in its Vault `project.yaml` (Core `docs/guides/configure-projects.md`), so the job never uses another company's login; `me` from `<cron> whoami --bitbucket <workspace>/<repo> --user-env <VAR> --token-env <VAR>` (add `--nickname <name>` when the token cannot read the account); it prints the uuid and where it came from, and the owner confirms it is theirs on the decision sheet. When `sync` says the task belongs to another repository, rename the job.
+   - `check` for a GitHub project: `{ "source": "github-prs", "repo": "<owner>/<repo>", "me": "<login>", "max": 3 }`; the runner lists PRs with `gh` (logged in as the project's account, R-ACCT-01) and triages them with the same T1–T7. The runner also denies `gh` merges and approvals, and in draft mode `gh` comments, reviews and API writes; a merged PR is a breach.
+   - `check` for the tracker intake: `{ "source": "tracker-intake", "tracker": "<Vault>/projects/<id>/tickets/_tracker.yaml", "filters": ["<saved filter or view name>"], "rules": { "pull": { "status": [], "category": ["todo"], "type": [] }, "sensitiveLabels": [] } }`, with no `run`, `allowedTools` or `publishes`. It starts no Claude and holds no lock: each start only records every task as pull or skip with a reason code (I0 pull; I1 outside the filters, I2 someone else's, I3 blocked, I4 epic, I5 open PR, I6 open run, I7 failed twice on this ticket version, I8 sensitive label, I9 outside the pull rules) for the owner to label (plan 058 slice 4a).
    - `run`: `{ "prompt": "/<skill> {id} <its no-post flag>" }` for a skill, or `{ "agent": "<agent>", "prompt": "Review PR {id} ..." }` for an agent. `{id}` is the PR id. Add `cleanup` with the worktrees the skill creates per PR and `drafts` with the output files worth keeping, both relative to `cwd` with `{id}`.
    - `cwd`: a worktree dedicated to the job, on a branch that has the skill or agent, so the owner's checkout is never touched. When there is none, propose the `git worktree add` command and let the owner decide.
    - `allowedTools`: read the skill or agent and list exactly what it uses, in the harness's permission syntax: the shell command prefixes of its scripts and git, file reading, searching and writing, subagents, and the connector tools it calls. Never every shell command.

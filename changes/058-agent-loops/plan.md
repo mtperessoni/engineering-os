@@ -47,7 +47,7 @@ Each waits for the owner. The recommended option is what the slices assume.
   - B) Through the fix in a worktree, still with no push.
   - Both need a rule change first. [R-SCOPE-01] says a scheduled job "writes no sheet, progress report, lesson or run note". So the owner either amends it to let an intake job leave a draft sheet the owner opens, or the job leaves only its job record (the investigation's result and evidence) and the owner turns that record into a sheet through `start-work`. The rule is the owner's to change.
 - **D3. The watch after a push.**
-  - A) pr-feedback watches by default after its own push. The ship sheets of bug-resolution and feature-development offer the watch as an item the owner answers with the push. Recommended.
+  - A) Every playbook that pushes watches after the push the owner asked for. The watch only reads, so it needs no sheet item; what happens on red follows `shared/watch.md` §3. Recommended.
   - B) A watch only when the owner asks for it.
 - **D4. Independent checkers.**
   - A) product-ticket's quality gate gets a fresh-context reviewer, and doc-audit's High judgment findings get one. pr-feedback keeps its risk threshold, a cost choice the owner already made. Recommended.
@@ -92,13 +92,13 @@ Each slice:
 **3. Watch after a push (G-1, D3).** Estimate 120 minutes.
 - Files:
   - `pr-feedback/SKILL.md` Ship;
-  - `bug-resolution/references/phases/p7-ship.md` and `assets/ship.md`;
+  - `bug-resolution/references/phases/p7-ship.md`;
   - feature-development's Ship section, after 057;
   - a short shared part in `playbooks/_shared/`, agreed with 056 first.
 - Changes:
   - After the push the owner asked for, a capped time-based loop reads the PR's CI and its comment events through `tools/pr-sync` (already GitHub and Bitbucket) every 5 minutes.
   - It stops when CI is green and no comment event came after the push, at 6 reads, or after 60 minutes. pr-sync records events, not whether a thread is open; reading thread state would add `tools/pr-sync` to this slice's files.
-  - Red CI goes back to the fix loop only in pr-feedback (its request is the yes for fixes on its branch) and under `--hyper`. In bug-resolution and feature-development otherwise, the watch stops with the red CI as an item on the ship sheet, since a new commit and push need the owner's request ([R-SCOPE-01], [R-OUT-01]).
+  - Red CI goes back to the fix loop only in pr-feedback (its request is the yes for fixes on its branch). `--hyper` allows only the delivery's own push (`shared/hyper.md` §3, plan 056's file). So in every other playbook, `--hyper` included, the watch stops with the red CI as an item on the ship sheet, since a new commit and push need the owner's request ([R-SCOPE-01], [R-OUT-01]).
   - A new comment goes to a pr-feedback `--draft` triage.
   - Replies, resolves and ticket comments still wait for the owner ([R-OUT-01]).
 - Case: a recorded run with a red CI after its push, replayed with a fake host. It reaches green, or stops at its cap, with no owner turn.
@@ -151,7 +151,7 @@ Per slice:
 
 For the plan:
 4. Every loop in the 14 playbooks passes the checklist in `loops.md` §6, checked by slice 2's static check plus review.
-5. On the next 5 pr-feedback or `--hyper` runs that push, the wait from the push to green CI needs no owner turn, unless a reply is due. Other runs reach a ship-sheet item stating the CI result.
+5. On the next 5 pr-feedback runs that push, the wait from the push to green CI needs no owner turn, unless a reply is due. Other runs state the CI result in their hand-back.
 6. The shadow intake's labelled week reaches the owner's precision bar before 4b starts.
 
 ## Coordination
@@ -186,3 +186,40 @@ For the plan:
     - the EFF-33 citation is narrowed.
   - Next: the owner's answers to D1 to D5.
   - Plan 057 landed on main as `72b697f`. Its hold on the feature-development and product-ticket lines is lifted; the pr-feedback lines still wait for 056 slice 4.
+  - Slice 1 committed as `c212105`.
+  - The owner said "implement everything".
+    - D1-A, D3-A, D4-A and D5-A are taken as recommended, recorded here as assumed.
+    - D2 is not assumed: it needs the owner's R-SCOPE-01 decision, so 4b is not built. 4b also needs a labelled week of 4a's records.
+    - Slice 5 is not built: it runs only if a replay after 057 still shows the setup tail.
+  - 056 agreed to the pr-feedback Review and Ship edits now, and to `_shared/watch.md` with one final-state record and no file per poll.
+  - Slices 2 and 3 were done on branch `plan-058-s2`:
+    - caps and worse-round stops in product p2 and p3, feature-development and pr-feedback;
+    - the ticket-tester re-ask cap, the product-ticket draft cap and its independent quality-gate check, and the doc-audit `error` confirmation;
+    - `_shared/watch.md`, cited by pr-feedback, bug-resolution p7 and feature-development Ship.
+  - Size limits held by trims of equal length:
+    - pr-feedback: its description's what-it-does sentence and the "next round" clause the watch now covers;
+    - feature-development: a rationale parenthesis, a host-sync example and two phrasings.
+  - New test `tools/playbooks/loop-caps.test.mjs`: 7 tests, red before and green after.
+  - Playbook and installer suites: 238 of 244 pass. The 2 failures are already on main: the start-work route table, and product-ticket's `eos-kind` in the installer test.
+  - Slices 4a and 4c are built by one executor in its own worktree and merged into `plan-058-s2`.
+  - Review 1/1 over slices 2 to 4 (`eos-reviewer`): 1 High, 7 Medium and 5 Low.
+    - Fixed in the cron runner, by the executor:
+      - a `gh` guard for `github-prs`, added beside GUARD and leaving GUARD itself unchanged;
+      - a merge counts as a breach;
+      - T4/T6 parity from `gh` reviews and comments;
+      - I5 reads pr-sync's `remote.yaml`;
+      - `acted` counts only new reviews.
+    - Fixed in the text:
+      - the watch counts only others' non-bot events;
+      - it stops at once on no PR line or `ci: none`;
+      - 6 reads, about 30 minutes, is its one cap;
+      - under `--hyper` a red check goes to the hand-back, since `hyper.md` allows only the delivery's push;
+      - pr-feedback keeps "a new comment to fix waits for the next round" and watches after its replies;
+      - ticket-tester's push and its exits list cite the new stops;
+      - `loop-caps.test.mjs` scans every playbook for round caps and push steps.
+    - Not done: feature-development's "Merged dev into" marker stays cut. The file sits at its 4,000-token test limit, which is put to the owner.
+  - Recheck: all 13 findings fixed. Two Mediums stay open, both owner decisions:
+    - the GH_GUARD gaps: a GraphQL approve with `publishes` on, and `gh pr close` or `gh pr edit` in draft mode, all caught only by the breach check;
+    - the pr-feedback watch ran after the replies, which `--hyper` skips. This one is now fixed: the watch starts at step 2.
+  - Suites at the merged HEAD: 295 of 301 pass. The 2 failures are on main too.
+  - Main is not fast-forwarded. The shared checkout holds an uncommitted model-ID line in `feature-development/SKILL.md` that belongs to no session, so git refuses the merge; the owner decides.
