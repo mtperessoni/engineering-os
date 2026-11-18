@@ -128,4 +128,4 @@ Contract §6, at the points and once per message as §6 says ([R-PROG-01]).
 
 ## Exits
 
-`shared/exceptions.md`, read when one fires; here: steps 16 (environment down), 18 (a shared-environment write); `X-BUDGET` at `stop_at_min` ([R-DEL-02]); a fix the owner asks for is final-sheet item 2, made by P6; `X-REPEAT` at its loop limits (`references/fix-to-green.md` §4, §5).
+`shared/exceptions.md`, read when one fires; here: steps 16 (environment down), 18 (a shared-environment write); `X-BUDGET` at `stop_at_min` ([R-DEL-02]); a fix the owner asks for is final-sheet item 2, made by P6; `X-REPEAT` at its loop limits (`references/fix-to-green.md` §4, §5) and at a second answer that picks no option (Asking).

@@ -13,19 +13,21 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const read = (...p) => fs.readFileSync(path.join(ROOT, 'playbooks', ...p), 'utf8');
 const paragraph = (text, re) => text.split(/\n\s*\n/).find((p) => re.test(p)) ?? '';
 
-test('every review cap with a round count also stops at a round worse than the one before', T, () => {
-  const sites = [
-    ['product', 'references', 'phases', 'p2-design.md'],
-    ['product', 'references', 'phases', 'p3-build.md'],
-    ['feature-development', 'SKILL.md'],
-    ['pr-feedback', 'SKILL.md'],
-  ];
-  for (const s of sites) {
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []));
+
+test('every review cap with a round count, in any playbook, also stops at a round worse than the one before', T, () => {
+  const misses = [];
+  let caps = 0;
+  for (const f of walk(path.join(ROOT, 'playbooks'))) {
     // Prose only: a phase table's cell names the cap, the step's paragraph states the stop.
-    const prose = read(...s).split(/\n\s*\n/).filter((p) => /at most \d+ rounds/i.test(p) && !p.trimStart().startsWith('|'));
-    assert.ok(prose.length, `${s.join('/')}: no review cap`);
-    for (const p of prose) assert.match(p, /worse than the one before/i, `${s.join('/')}: no worse-round stop in "${p.slice(0, 80)}"`);
+    for (const p of fs.readFileSync(f, 'utf8').split(/\n\s*\n/)) {
+      if (!/at most \d+ rounds/i.test(p) || p.trimStart().startsWith('|')) continue;
+      caps += 1;
+      if (!/worse than the one before/i.test(p)) misses.push(`${path.relative(ROOT, f)}: "${p.trim().slice(0, 80)}"`);
+    }
   }
+  assert.ok(caps >= 4, `only ${caps} review caps found`);
+  assert.deepEqual(misses, []);
 });
 
 test('product design review: a cap below R-REV-01 says it is tighter and why, never that the rule says it', T, () => {
@@ -56,12 +58,16 @@ test('product-ticket: the redraft cycle has a cap, and the quality gate has a ch
 test('slice 3: the watch after a push is one shared loop with a goal, a cap and a guard, cited by every playbook that pushes', T, () => {
   const w = read('_shared', 'watch.md');
   assert.match(w, /ci: green/);
-  assert.match(w, /6 reads, or 60 minutes/);
-  assert.match(w, /At most 2 such rounds/);
+  assert.match(w, /6 reads/);
+  assert.match(w, /at most 2 such rounds/);
+  assert.match(w, /never a foreground sleep/);
+  assert.match(w, /`--hyper` included[\s\S]{0,120}goes to the hand-back/);
   assert.match(w, /\[R-OUT-01\]/);
-  assert.doesNotMatch(w, /sleep \d/);
-  for (const s of [['pr-feedback', 'SKILL.md'], ['feature-development', 'SKILL.md'], ['bug-resolution', 'references', 'phases', 'p7-ship.md']]) {
-    assert.match(read(...s), /shared\/watch\.md/, s.join('/'));
+  // Every playbook whose steps push a branch cites the watch.
+  const pushers = walk(path.join(ROOT, 'playbooks')).filter((f) => !f.includes(`${path.sep}_shared${path.sep}`) && /\bpush origin\b|^\d+\. \*\*Outward actions\*\*[^\n]*the push/m.test(fs.readFileSync(f, 'utf8')));
+  assert.ok(pushers.length >= 2, `only ${pushers.length} pushing files found`);
+  for (const f of [...pushers, path.join(ROOT, 'playbooks', 'feature-development', 'SKILL.md')]) {
+    assert.match(fs.readFileSync(f, 'utf8'), /shared\/watch\.md/, path.relative(ROOT, f));
   }
 });
 
