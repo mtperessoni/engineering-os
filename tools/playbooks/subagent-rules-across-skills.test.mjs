@@ -100,11 +100,10 @@ test('pr-review: the reader writes records, so it is an executor; the refuter on
   assert.match(p, /without its `review: done` line was cut/);
 });
 
-test('pr-feedback: its optional review names the reviewer type, inside the size limit', T, () => {
+test('pr-feedback: its optional review names the reviewer type', T, () => {
   const s = read('pr-feedback', 'SKILL.md');
   assert.match(s, /Add one `eos-reviewer` \(or `general-purpose`\) subagent over the diff/);
   assert.match(s, /no `review: done` line means cut: rerun it/);
-  assert.ok(Buffer.byteLength(s) <= 8192, `${Buffer.byteLength(s)} bytes`);
 });
 
 test('each skill says which version holds these rules', T, () => {

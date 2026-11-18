@@ -1,10 +1,13 @@
-// Load budget of a playbook (plan 003 W2.5, plan 020): what the main thread must read before step 1 and before its
-// first owner gate, computed from the SKILL.md phase table's "Read on entry" column, and every path the playbook's own
-// files cite exists. Offline, read-only. Tokens are estimated as characters / 4.
+// Progressive disclosure of a playbook (plan 003 W2.5, plan 020, plan 059): every skill declares what it reads per phase
+// in its SKILL.md phase table ("Read on entry"), every reference says when to read it, and every path its own files cite
+// exists. The loads (before step 1, before the first owner gate) are reported against the targets of
+// docs/architecture/context-loading.md §1, never failed on: a skill over a target splits into references, it never cuts an
+// instruction to fit (plan 059). Offline, read-only. Tokens are estimated as characters / 4.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { audit } from '../doc-audit/check.mjs';
 
 const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -62,9 +65,8 @@ const budgeted = fs.readdirSync(PLAYBOOKS, { withFileTypes: true })
   .map((d) => d.name);
 
 const FIRST_GATE = /\b(G2|G1\.9|G-ASK|G3\.1)\b/;
-// Over the 10k before the first gate, on the contract's weight alone (plan 020, the W2.1 split in _shared/); pr-review and
-// doc-audit also reach their first gate only with the whole review or audit written.
-const OVER_PRE_GATE = new Set(['bug-resolution', 'ticket-tester', 'pr-review', 'doc-audit']);
+// Targets, not limits: the S0 load of context-loading §1, and the load before the first owner gate (plan 020).
+const TARGET = { start: 6000, preGate: 10000 };
 /** The rows read before the first owner gate; a light skill with no such gate reads all of them. */
 const preGateRows = (rows) => { const i = rows.findIndex((r) => FIRST_GATE.test(r.gate)); return i < 0 ? rows : rows.slice(0, i + 1); };
 
@@ -112,12 +114,11 @@ test('the run contract carries the run-record rules every playbook inherits', T,
   for (const part of [/### 4b\. Run records/, /--batch/, /Monitor/, /rev-parse/]) assert.match(contract, part);
 });
 
-// Every run reads the contract whole. It grew 20 % in one day of audits while tokens per bug did not fall (plan 036): a
-// new rule brings a measured gain and takes room from another (EFF-29). Lower this ceiling when the contract shrinks.
-const CONTRACT_CEILING = 34_984;
-test('the run contract stays under its ceiling in bytes', T, () => {
-  const bytes = fs.statSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md')).size;
-  assert.ok(bytes <= CONTRACT_CEILING, `run-contract.md is ${bytes} bytes, over its ceiling of ${CONTRACT_CEILING}: take a rule out or measure the one you add (EFF-29)`);
+// Plan 059: progressive disclosure is held by structure, on the real tree. A reference or shared file that does not say
+// when to read it, a pointer to a missing file and an orphan file are errors of tools/doc-audit/check.mjs.
+test('every skill discloses progressively: each reference says when to read it, and each pointer has its file', T, () => {
+  const findings = audit({ root: CORE, inputs: ['playbooks'], terms: false }).findings.filter((f) => ['read-when', 'pointer'].includes(f.check));
+  assert.deepEqual(findings.filter((f) => f.severity === 'error').map((f) => `${f.file}:${f.line} ${f.check}: ${f.message}`), []);
 });
 
 for (const pb of budgeted) {
@@ -137,21 +138,14 @@ for (const pb of budgeted) {
     assert.deepEqual(missing, []);
   });
 
-  test(`${pb}: start load is at most 6k tokens`, T, () => {
-    const start = tokens(load(pb, rows.flatMap((r) => r.reads).filter((r) => r.start)));
-    assert.ok(start <= 6000, `start load ${start} tokens`);
-  });
-
-  test(`${pb}: load before the first owner gate is at most 10k tokens`, { ...T, todo: OVER_PRE_GATE.has(pb) ? 'plan 020: run-contract.md alone is ~8k tokens' : undefined }, () => {
-    const pre = tokens(load(pb, preGateRows(rows).flatMap((r) => r.reads)));
-    assert.ok(pre <= 10000, `pre-gate load ${pre} tokens`);
-  });
 }
 
-// The measured values, printed for the plan's log (node --test prints diagnostics).
+// The measured loads against their targets, printed for the plan's log (node --test prints diagnostics); never a failure.
 test('loads, for the record', T, (t) => {
+  const mark = (n, target) => `${n} tokens${n > target ? ` (over the ${target} target: split into references)` : ''}`;
   for (const pb of budgeted) {
     const rows = phaseTable(pb);
-    t.diagnostic(`${pb}: start ${tokens(load(pb, rows.flatMap((r) => r.reads).filter((r) => r.start)))} tokens, pre-gate ${tokens(load(pb, preGateRows(rows).flatMap((r) => r.reads)))} tokens`);
+    t.diagnostic(`${pb}: start ${mark(tokens(load(pb, rows.flatMap((r) => r.reads).filter((r) => r.start))), TARGET.start)}, pre-gate ${mark(tokens(load(pb, preGateRows(rows).flatMap((r) => r.reads))), TARGET.preGate)}`);
   }
+  t.diagnostic(`run-contract.md: ${fs.statSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md')).size} bytes`);
 });

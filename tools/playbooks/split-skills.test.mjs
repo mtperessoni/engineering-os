@@ -49,7 +49,6 @@ for (const [skill, want] of Object.entries(SPLIT)) {
   test(`${skill}: SKILL.md only names the steps, and opens the run on a phase file that reads the contract by section`, T, () => {
     const text = fs.readFileSync(path.join(CORE, 'playbooks', skill, 'SKILL.md'), 'utf8');
     assert.equal([...text.matchAll(/^\d+\. \*\*/gm)].length, 0, 'a step with its text');
-    assert.ok(Buffer.byteLength(text) < 14000, `${Buffer.byteLength(text)} bytes`);
     const s0 = text.split(/^## /m).find((s) => s.startsWith('S0'));
     assert.match(s0, /Read `references\/phases\/s0-start\.md`/);
     assert.match(fs.readFileSync(path.join(CORE, 'playbooks', skill, 'references', 'phases', 's0-start.md'), 'utf8'), /Read `shared\/run-contract\.md` by section/);

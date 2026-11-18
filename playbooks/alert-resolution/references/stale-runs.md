@@ -1,5 +1,7 @@
 # Stale runs
 
+Read when the Stale runs phase starts.
+
 A run says it is in progress and nobody is on it. Only the owner can say whether the work is over, so this process finds out enough to make that one answer easy.
 
 **`ALR-STALE`.** Read the run's `state.yaml` and the last lines of its `ledger.jsonl` (the map's `dir`). The ledger is the truth: `next` in the state can lag behind it. Run `node "$EOS_CORE/tools/run-log/log.mjs" brief <subject>` to see whether another session carried the work on outside the run. Then put one numbered line on the list: what it was doing, where it really stopped, how long ago, and your recommendation:

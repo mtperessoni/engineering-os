@@ -16,7 +16,7 @@ Judged at review: an outcome objective; every applicable rule binding has its el
 
 A v0 playbook may be one `SKILL.md` with its steps inline while the core stays within its token budget, and targets two human gates on the happy path, go-ahead and ship ([gates-and-evidence.md GP-06](gates-and-evidence.md#4-where-to-place-gates)). Every other check is reference or *candidate*, promoted into v0 only on evidence (an origin failure or an eval).
 
-**When the core outgrows its budget** (LC-03 warns on the body or on the S0 load), split it, in this order, before adding anything else:
+**When the core outgrows its target** (LC-03 warns on the body or on the S0 load; a warning, never a test failure, so nothing is cut to fit), split it, in this order, before adding anything else:
 1. A phase's steps move to `phases/<nn>-<name>.md`, loaded when the phase starts. The core keeps the objective, scope, inputs, the phase table with each exit gate, exceptions, DoD and the Start and Finish steps.
 2. Detail only some runs need (a host, a route, an example) moves to `references/`, linked from the step that needs it with its condition (BP-09).
 3. A shared file every run reads at S0 counts toward the S0 load. Split it the same way: a core every run needs, and parts read on their trigger.

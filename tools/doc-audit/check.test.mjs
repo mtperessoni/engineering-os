@@ -185,6 +185,9 @@ test('every reference opens with a read-when line and every SKILL pointer to a r
   });
   const r = run(root, ['playbooks']);
   assert.deepEqual(of(r, 'read-when').map((f) => `${f.file}:${f.line}`).sort(), ['playbooks/_shared/run-contract.md:1', 'playbooks/p/SKILL.md:20', 'playbooks/p/references/b.md:1']);
+  // Plan 059: a file that does not say when to read it breaks progressive disclosure, so it is an error; a pointer's
+  // wording is a prose heuristic, so it only warns.
+  assert.deepEqual(of(r, 'read-when').map((f) => `${f.file}:${f.severity}`).sort(), ['playbooks/_shared/run-contract.md:error', 'playbooks/p/SKILL.md:warn', 'playbooks/p/references/b.md:error']);
 });
 
 test('a pointer inside a numbered or labelled step takes its "when" from the step', T, () => {
