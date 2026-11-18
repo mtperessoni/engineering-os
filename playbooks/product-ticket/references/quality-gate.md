@@ -1,6 +1,6 @@
 # Quality gate
 
-Read when the Check phase starts. Run every item against the draft yourself, by tool where it says so. Fix what fails and run the list once more; an item still failing goes to the sheet as not met, never hidden.
+Read when the Check phase starts. Run every item against the draft yourself, by tool where it says so, and fix what fails. Then one `eos-reviewer` in a fresh context, given only the request, the draft and this list, returns the items it finds failing; fix what holds and run the list once more. An item still failing goes to the sheet as not met, never hidden.
 
 1. The stamp is within the first three lines and its `<sha12>` equals `git rev-parse --short=12 HEAD` now.
 2. Every `path` and `path:symbol` in the ticket, the sources line included, was re-verified with the commands of `references/recon.md` §3 for this check, not recalled from Recon.

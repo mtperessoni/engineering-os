@@ -53,11 +53,11 @@ A question is blocking when, without its answer, you cannot write the Goal or on
 
 ## 5. Draft and 6. Check
 
-Write the sections in the schema's order, from the template of the type. Where the draft goes: the file the owner named (the only repository file you write), otherwise the sheet. Then run the quality gate yourself; fix what fails and run it once more; what still fails goes to the sheet as not met.
+Write the sections in the schema's order, from the template of the type. Where the draft goes: the file the owner named (the only repository file you write), otherwise the sheet. Then run the quality gate as its reference says, its independent check included; what still fails goes to the sheet as not met.
 
 ## 7. Approve
 
-One sheet in the owner's language, from the asset. Nothing outward before an explicit yes; a change request goes back to Draft. Without a tracker, the sheet is the hand-back.
+One sheet in the owner's language, from the asset. Nothing outward before an explicit yes; a change request goes back to Draft, at most 3 drafts; then the sheet lists what is still open and asks. Without a tracker, the sheet is the hand-back.
 
 ## 8. Publish
 
