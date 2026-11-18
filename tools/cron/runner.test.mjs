@@ -359,16 +359,22 @@ function fakeGh(prs, views = {}) {
 
 test('github-prs lists open PRs through gh with the documented fields and triages them with T1-T7, as Bitbucket does', T, async () => {
   const state = { 4: { reviewed: 'h4' }, 5: { failed: { head: 'h5', attempts: 2 } } };
-  const gh = fakeGh([ghPr(3), ghPr(1, { isDraft: true }), ghPr(2, { author: { login: 'Me' } }), ghPr(4), ghPr(5)]);
+  // 6: I asked for changes by hand (an open thread of mine); 7: I commented by hand before the head moved; 8: I approved by hand.
+  const mineGh = { 6: { reviews: [{ id: 'r6', author: { login: 'me' }, state: 'CHANGES_REQUESTED', submittedAt: '2026-11-02T00:00:00Z' }] }, 7: { comments: [{ id: 'c7', author: { login: 'me' }, createdAt: '2026-11-02T00:00:00Z' }] }, 8: { reviews: [{ id: 'r8', author: { login: 'me' }, state: 'APPROVED', submittedAt: '2026-11-02T00:00:00Z' }] } };
+  const gh = fakeGh([ghPr(3), ghPr(1, { isDraft: true }), ghPr(2, { author: { login: 'Me' } }), ghPr(4), ghPr(5), ghPr(6, mineGh[6]), ghPr(7, mineGh[7]), ghPr(8, mineGh[8])]);
   const out = await scanGithubPrs({ check: { repo: 'o/r', me: 'me', max: 3 }, gh: gh.gh, state });
   const list = gh.calls[0];
   assert.deepEqual(list.slice(0, 2), ['pr', 'list']);
   assert.equal(list[list.indexOf('--repo') + 1], 'o/r');
-  assert.equal(list[list.indexOf('--json') + 1], 'number,title,author,isDraft,headRefOid,updatedAt,reviewDecision');
-  const bb = fakeBitbucket([bbPr(3), bbPr(1, { draft: true }), bbPr(2, { author: { uuid: ME } }), bbPr(4), bbPr(5)]);
+  assert.equal(list[list.indexOf('--json') + 1], 'number,title,author,isDraft,headRefOid,updatedAt,reviewDecision,reviews,comments');
+  const old = '2026-11-01T00:00:00Z', mineBb = { user: { uuid: ME }, created_on: '2026-11-02T00:00:00Z' };
+  const bb = fakeBitbucket(
+    [bbPr(3), bbPr(1, { draft: true }), bbPr(2, { author: { uuid: ME } }), bbPr(4), bbPr(5), bbPr(6), bbPr(7), bbPr(8, { participants: [{ user: { uuid: ME }, approved: true, participated_on: '2026-11-02T00:00:00Z' }] })],
+    { 6: [{ id: 60, ...mineBb, inline: { path: 'a' } }], 7: [{ id: 70, ...mineBb }] }, { 60: { id: 60 } }, { h7: old, h8: old },
+  );
   const ref = await scanPrs({ check: { repo: 'w/r', me: ME, max: 3 }, http: bb.http, state });
   assert.deepEqual(out.prs.map((p) => [p.id, p.reason, p.review]), ref.prs.map((p) => [p.id, p.reason, p.review]));
-  assert.deepEqual(out.prs.map((p) => [p.id, p.reason]), [[1, 'T1'], [2, 'T2'], [3, 'T3'], [4, 'T6'], [5, 'T7']]);
+  assert.deepEqual(out.prs.map((p) => [p.id, p.reason]), [[1, 'T1'], [2, 'T2'], [3, 'T3'], [4, 'T6'], [5, 'T7'], [6, 'T4'], [7, 'T6'], [8, 'T6']]);
   assert.deepEqual(out.items.map((p) => [p.id, p.head]), [[3, 'h3']]);
 });
 
@@ -379,6 +385,54 @@ test('github-prs applies max, a moved head is reviewed again (T5), and a list th
   const t5 = await scanGithubPrs({ check: { repo: 'o/r', me: 'me', max: 3 }, gh: fakeGh([ghPr(2)]).gh, state: { 2: { reviewed: 'old' } } });
   assert.equal(t5.prs[0].reason, 'T5');
   await assert.rejects(scanGithubPrs({ check: { repo: 'o/r', me: 'me' }, gh: async () => JSON.stringify(Array.from({ length: 200 }, (_, i) => ghPr(1 + (i % 9)))), state: {} }), /more than/);
+});
+
+// A deny rule `Bash(<glob>)` matches a command when its `*` stretch over any text; PowerShell rules likewise.
+const denied = (args, command) => args.slice(args.indexOf('--disallowedTools') + 1).some((r) => {
+  const m = /^(?:Bash|PowerShell)\((.*)\)$/.exec(r);
+  return m && new RegExp(`^${m[1].split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(command);
+});
+const GH_DRAFT_DENIED = ['gh pr comment 7 --body hi', 'gh pr review 7 --comment -b x', 'gh issue comment 3 -b x', 'gh api repos/o/r/issues/7/comments -f body=x', 'gh api -X POST repos/o/r/issues/7/comments',
+  'gh api --method PATCH repos/o/r/pulls/7', 'gh api repos/o/r/issues/7/comments -F body=@f', 'gh api --field a=b repos/o/r', 'gh api --raw-field a=b repos/o/r', 'gh api --input x.json repos/o/r/pulls', 'gh api -XDELETE repos/o/r/issues/comments/1'];
+const GH_ALWAYS_DENIED = ['gh pr merge 7 --squash', 'gh pr review 7 --approve', 'gh pr review 7 --request-changes -b x', 'gh pr review 7 -a', 'gh pr review 7 -r -b x', 'gh api -X PUT repos/o/r/pulls/7/merge', 'gh api graphql -f query=mutation{mergePullRequest(input:{})}'];
+
+test('a github job also denies gh merges and approvals always, and gh comments, reviews and api writes in draft mode (GH_GUARD, rtk rewrite included)', T, () => {
+  const gj = (over = {}) => claudeArgs(job({ check: { source: 'github-prs', repo: 'o/r', me: 'me' }, ...over }), { id: 7 });
+  for (const c of [...GH_ALWAYS_DENIED, ...GH_DRAFT_DENIED]) for (const cmd of [c, `rtk ${c}`]) assert.ok(denied(gj(), cmd), `draft: ${cmd}`);
+  for (const c of GH_ALWAYS_DENIED) for (const cmd of [c, `rtk ${c}`]) assert.ok(denied(gj({ publishes: true }), cmd), `publishing: ${cmd}`);
+  for (const c of ['gh pr comment 7 --body hi', 'gh pr review 7 --comment -b x', 'gh issue comment 3 -b x']) assert.ok(!denied(gj({ publishes: true }), c), `a posting job may: ${c}`);
+  for (const c of ['gh pr view 7 --json reviews', 'gh pr diff 7', 'gh pr list --repo o/r', 'gh api repos/o/r/pulls/7/files', 'gh pr checkout 7']) assert.ok(!denied(gj(), c), `reads stay open: ${c}`);
+  // The Bitbucket job's list is as before: no gh rule.
+  assert.ok(!denied(claudeArgs(job(), { id: 7 }), 'gh pr merge 7'));
+});
+
+test('a github job whose PR ended up merged is a breach, even when nothing was posted', T, async () => {
+  const s = setup({ check: { source: 'github-prs', repo: 'o/r', me: 'me', max: 3 } });
+  let merged = false;
+  const fake = fakeGh([ghPr(2)], { 2: () => ({ state: merged ? 'MERGED' : 'OPEN', reviews: [], comments: [] }) });
+  const rec = await runJob({ jobDir: s.dir, name: 'review', now: monday, gh: fake.gh, git: s.git, runClaude: async () => { merged = true; return { exit: 0, denials: [] }; }, lockFile: s.lockFile });
+  assert.equal(rec.items[0].breach, true);
+  assert.equal(rec.outcome, 'breach');
+  assert.match(rec.reason, /merged/);
+});
+
+test('a github approval that was there before the run is no breach; a new approval or request for changes is', T, async () => {
+  const check = { source: 'github-prs', repo: 'o/r', me: 'me', max: 3 };
+  const earlier = { id: 'r1', author: { login: 'me' }, state: 'APPROVED' };
+  const s = setup({ check });
+  const quiet = fakeGh([ghPr(2)], { 2: () => ({ reviews: [earlier], comments: [] }) });
+  const ok = await runJob({ jobDir: s.dir, name: 'review', now: monday, gh: quiet.gh, git: s.git, runClaude: async () => ({ exit: 0, denials: [] }), lockFile: s.lockFile });
+  assert.equal(ok.items[0].breach, false);
+  const s2 = setup({ check, publishes: true });
+  let again = false;
+  const fake = fakeGh([ghPr(2)], { 2: () => ({ reviews: again ? [earlier, { id: 'r2', author: { login: 'me' }, state: 'CHANGES_REQUESTED' }] : [earlier], comments: [] }) });
+  const bad = await runJob({ jobDir: s2.dir, name: 'review', now: monday, gh: fake.gh, git: s2.git, runClaude: async () => { again = true; return { exit: 0, denials: [] }; }, lockFile: s2.lockFile });
+  assert.equal(bad.items[0].breach, true);
+  const s3 = setup({ check, publishes: true });
+  let again3 = false;
+  const pub = fakeGh([ghPr(2)], { 2: () => ({ reviews: again3 ? [{ id: 'r3', author: { login: 'me' }, state: 'APPROVED' }] : [], comments: [] }) });
+  const bad3 = await runJob({ jobDir: s3.dir, name: 'review', now: monday, gh: pub.gh, git: s3.git, runClaude: async () => { again3 = true; return { exit: 0, denials: [] }; }, lockFile: s3.lockFile });
+  assert.equal(bad3.items[0].breach, true, 'a posting job still never approves');
 });
 
 test('validateJob knows github-prs: a repo and a login, no Bitbucket uuid', T, () => {
@@ -467,6 +521,17 @@ test('never pull: an epic (I4)', T, () => {
 test('never pull: a task with a linked open PR, when the file records one (I5)', T, () => {
   const tasks = [task('A-1', { prs: [{ state: 'OPEN' }] }), task('A-2', { prs: [{ state: 'MERGED' }] }), task('A-3', { pr: 'https://x/pull/1' }), task('A-4')];
   assert.deepEqual(intake(tasks), [['A-1', 'I5', false], ['A-2', 'I0', true], ['A-3', 'I5', false], ['A-4', 'I0', true]]);
+});
+
+test('never pull: an open PR that pr-sync recorded in the task folder\'s remote.yaml (I5); merged and closed ones do not stop it', T, () => {
+  const d = intakeDir([task('A-1'), task('A-2'), task('A-3'), task('A-4')]);
+  const remote = (id, state, extra = '') => {
+    fs.mkdirSync(path.join(path.dirname(d.tracker), id), { recursive: true });
+    fs.writeFileSync(path.join(path.dirname(d.tracker), id, 'remote.yaml'), `# generated\nsynced: "2026-11-16T12:00:00.000Z"\nsource: bitbucket\nprs:\n  - {repo: w/r, number: 5, title: "fix (${id})", state: ${state}, ci: none, events: [{kind: comment, at: "2026-11-15T10:00:00Z", by: bot}]${extra}}\n`);
+  };
+  remote('A-1', 'open'); remote('A-2', 'merged'); remote('A-3', 'draft');
+  const out = scanTracker({ check: { tracker: d.tracker }, state: {} }).tasks.map((t) => [t.id, t.reason]);
+  assert.deepEqual(out, [['A-1', 'I5'], ['A-2', 'I0'], ['A-3', 'I5'], ['A-4', 'I0']]);
 });
 
 test('never pull: a task whose run folder is still open (I6); a closed run does not stop it', T, () => {
