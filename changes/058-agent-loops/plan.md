@@ -98,7 +98,7 @@ Each slice:
 - Changes:
   - After the push the owner asked for, a capped time-based loop reads the PR's CI and its comment events through `tools/pr-sync` (already GitHub and Bitbucket) every 5 minutes.
   - It stops when CI is green and no comment event came after the push, at 6 reads, or after 60 minutes. pr-sync records events, not whether a thread is open; reading thread state would add `tools/pr-sync` to this slice's files.
-  - Red CI goes back to the fix loop only in pr-feedback (its request is the yes for fixes on its branch) and under `--hyper`. In bug-resolution and feature-development otherwise, the watch stops with the red CI as an item on the ship sheet, since a new commit and push need the owner's request ([R-SCOPE-01], [R-OUT-01]).
+  - Red CI goes back to the fix loop only in pr-feedback (its request is the yes for fixes on its branch). `--hyper` allows only the delivery's own push (`shared/hyper.md` §3, plan 056's file). So in every other playbook, `--hyper` included, the watch stops with the red CI as an item on the ship sheet, since a new commit and push need the owner's request ([R-SCOPE-01], [R-OUT-01]).
   - A new comment goes to a pr-feedback `--draft` triage.
   - Replies, resolves and ticket comments still wait for the owner ([R-OUT-01]).
 - Case: a recorded run with a red CI after its push, replayed with a fake host. It reaches green, or stops at its cap, with no owner turn.
@@ -151,7 +151,7 @@ Per slice:
 
 For the plan:
 4. Every loop in the 14 playbooks passes the checklist in `loops.md` §6, checked by slice 2's static check plus review.
-5. On the next 5 pr-feedback or `--hyper` runs that push, the wait from the push to green CI needs no owner turn, unless a reply is due. Other runs reach a ship-sheet item stating the CI result.
+5. On the next 5 pr-feedback runs that push, the wait from the push to green CI needs no owner turn, unless a reply is due. Other runs state the CI result in their hand-back.
 6. The shadow intake's labelled week reaches the owner's precision bar before 4b starts.
 
 ## Coordination
@@ -201,4 +201,20 @@ For the plan:
     - feature-development: a rationale parenthesis, a host-sync example and two phrasings.
   - New test `tools/playbooks/loop-caps.test.mjs`: 7 tests, red before and green after.
   - Playbook and installer suites: 238 of 244 pass. The 2 failures are already on main: the start-work route table, and product-ticket's `eos-kind` in the installer test.
-  - Slices 4a and 4c are built by one executor in its own worktree.
+  - Slices 4a and 4c are built by one executor in its own worktree and merged into `plan-058-s2`.
+  - Review 1/1 over slices 2 to 4 (`eos-reviewer`): 1 High, 7 Medium and 5 Low.
+    - Fixed in the cron runner, by the executor:
+      - a `gh` guard for `github-prs`, added beside GUARD and leaving GUARD itself unchanged;
+      - a merge counts as a breach;
+      - T4/T6 parity from `gh` reviews and comments;
+      - I5 reads pr-sync's `remote.yaml`;
+      - `acted` counts only new reviews.
+    - Fixed in the text:
+      - the watch counts only others' non-bot events;
+      - it stops at once on no PR line or `ci: none`;
+      - 6 reads, about 30 minutes, is its one cap;
+      - under `--hyper` a red check goes to the hand-back, since `hyper.md` allows only the delivery's push;
+      - pr-feedback keeps "a new comment to fix waits for the next round" and watches after its replies;
+      - ticket-tester's push and its exits list cite the new stops;
+      - `loop-caps.test.mjs` scans every playbook for round caps and push steps.
+    - Not done: feature-development's "Merged dev into" marker stays cut. The file sits at its 4,000-token test limit, which is put to the owner.

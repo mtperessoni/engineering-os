@@ -81,7 +81,7 @@ On the answer: an `answer` line per item, then `estimate_min`, and `stop_at_min`
 
 One read-only subagent of type `eos-reviewer` (`general-purpose` where that type is not installed) over the combined diff, with the brief in section 2 of `shared/review-brief.md` and `sheets/plan.md` as what the change must do. Save the brief to `subagents/review-r<n>-brief.md`, its lines to `subagents/review-r<n>.txt`, and append a `review` line. A hand-back from that type without its `review: done` line was cut, and one that lists checks not completed is unfinished: a new reviewer takes the checks left, in the same round. Say `review: <n>/3`.
 
-Check each finding against the code; drop what does not hold. **At most 3 rounds; stop at the first round with no Critical or High, or a round worse than the one before** ([R-REV-01]). A Critical or High goes to the build subagent, and the next round reads only the fix diff. A Medium or Low is fixed once when cheap, by the build subagent in the same continuation, and asks for no new round; the rest go on the validation sheet. A Critical or High still open after round 3: show it on the validation sheet and ask.
+Check each finding in the code; drop what does not hold. **At most 3 rounds; stop at the first round with no Critical or High, or a round worse than the one before** ([R-REV-01]). A Critical or High goes to the build subagent, and the next round reads only the fix diff. A Medium or Low is fixed once when cheap, by the build subagent in the same continuation, and asks for no new round; the rest go on the validation sheet. A Critical or High still open after round 3: show it on the validation sheet and ask.
 
 ## Validate
 
@@ -102,7 +102,7 @@ On the answer, per item, in deploy order:
 2. Before a push: `git merge-base HEAD origin/<pr_base>` equals the recorded base, `git log origin/<pr_base>..HEAD` lists only this run's commits, and no PR of that branch is already merged. A branch that moved on the host (a base sync) is merged, never rebased or forced: its new merge base becomes the recorded base, the host's merge commit counts as the run's, and the related tests rerun at the merged HEAD before the push, with no new question. Any other mismatch, or a conflict, is asked now.
 3. Act through the host procedure or the `tracker` binding, append the `side_effect` line, and read back what was stored. A difference is reported, never fixed unasked.
 
-G4.4 passes when every item has its answer and each yes ran. A C goes under Not done. Then watch the PR (`shared/watch.md`).
+G4.4 passes when every item has its answer and each yes ran. A C goes under Not done. Watch a push that ran (`shared/watch.md`).
 
 ## Finish
 

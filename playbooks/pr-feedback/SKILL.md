@@ -68,17 +68,17 @@ Verify in proportion:
 - **E2e is the exception.** Run it only when all three hold, saying why: the fix changes the behaviour of a real user flow; a unit test cannot cover the risk (FE and BFF together, cache, permissions, routing); and a spec for that flow exists. One pass, repeated only to check a failure for flakiness. One attempt to bring the environment up: failing, report "not verified" and move on. A skipped test is not verified.
 - **Suite only when a change breaks a test.** No preventive suite or baseline. When a related test turns red because of the change, fix it and run the affected project's suite. Run `full_suite` only if the break reaches other projects.
 - **A failure that may predate the change:** run that test once at the PR head in a detached worktree, kept for reuse. Not yours: report it, never fix or skip it. The same failure twice: stop and report it as a gap ([R-TEST-03]).
-- **Review** ([R-REV-01]): reread your own diff once. Add one `eos-reviewer` (or `general-purpose`) subagent over the diff only when the fixes touch auth, permissions or data writes, or exceed 150 changed lines outside tests; no `review: done` line means cut: rerun it. Fix Critical and High; list the rest. Rounds count per PR across requests, from your earlier replies: say `round <n>/5`, at most 5 rounds, stopping at a round worse than the one before.
+- **Review** ([R-REV-01]): reread your own diff once. Add one `eos-reviewer` (or `general-purpose`) subagent over the diff only when the fixes touch auth, permissions or data writes, or exceed 150 changed lines outside tests; no `review: done` line means cut: rerun it. Fix Critical and High; list the rest. Count rounds per PR from your replies: `round <n>/5`, at most 5 rounds, stopping at one worse than the one before.
 
 ## 4. Ship
 
 Skip this section under `--draft`, and steps 3 to 5 under `--hyper` (`shared/hyper.md`): replies wait. Print the closing table in the same response as the first outward call, so the owner sees it at the permission prompt. A denied call stops that PR's outward steps. Per PR:
 
-1. Re-read the PR state, the remote head and the comments. Remote head moved or PR no longer open: stop and report.
-2. Push with no force: `git -C <worktree> push origin HEAD:refs/heads/<source>`. Confirm the SHA with `git ls-remote`, then watch as `shared/watch.md` says.
+1. Re-read the PR state, the remote head and the comments. Remote head moved or PR no longer open: stop and report. A new comment to fix waits for the next round.
+2. Push with no force: `git -C <worktree> push origin HEAD:refs/heads/<source>`. Confirm the SHA with `git ls-remote`.
 3. Put every reply in one `replies.json`, in English ([R-LANG-01]). In one shell call per PR, build each body with `JSON.stringify` into a file, then post it, and resolve that thread after its reply. Write the host URL literally in each `curl`, so the owner's permission rule still asks, once, for the whole batch. GitHub goes through `gh` as its host file says. "Fixed in <SHA>" only for a SHA on the remote. Leave `out of scope` and `owner question` threads unresolved.
 4. Read back each thread's state and report any mismatch. A non-2xx response stops the batch: no blind retry.
-5. Update the PR description only when a fix changes what it says.
+5. Update the PR description only when a fix changes what it says. Then watch as `shared/watch.md` says.
 
 ## 5. Close
 
@@ -90,4 +90,4 @@ End with:
 
 Then do [R-LEARN-01] in one call. Stop any process you started ([R-OPS-01]); list any worktree you added.
 
-Several PRs run in this session one after another under one closing table, each thread prefixed with its PR; a problem in one blocks no other.
+Several PRs run one after another under one closing table, each thread prefixed with its PR; a problem in one blocks no other.
