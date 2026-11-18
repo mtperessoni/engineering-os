@@ -4,6 +4,7 @@
 //   node checks.mjs files --approved <list file> (--changed <list file> | --repo <dir> --base <sha>)   exit 1 on a file outside the list
 //   node checks.mjs labels <file>... --run <run>                         exit 1 on a fact line without its label, or a label citing an ID the ledger lacks
 //   node checks.mjs g1 <run>                                           exit 1 when G1's Coverage table misses a ticket item as written (plan 056); records nothing
+//   node checks.mjs outward <run> --action <a> [--answer <sheet>/<item>]   exit 1 when the outward action lacks the owner's answer (plan 060)
 //   node checks.mjs brief <file> [--map <environment.md>]              exit 1 on a brief line naming a cause, an assertion or a ban the map lacks
 //   node checks.mjs g4 <run>                                          exit 1 when final.md does not show the reproduction of G1 green at HEAD (plan 051); records nothing
 //   node checks.mjs budget <run>                                       prints elapsed_min; exit 1 at or past stop_at_min (X-BUDGET)
@@ -260,7 +261,8 @@ const STOP = new Set(['the', 'and', 'with', 'for', 'from', 'into', 'onto', 'when
 const words = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]+/g) ?? [];
 /** A PRE value is the ticket's when it holds every word of the quote (stop words and single letters aside). */
 const sameValue = (value, quote) => { const v = new Set(words(value)); const q = words(quote).filter((w) => w.length > 1 && !STOP.has(w)); return q.length > 0 && q.every((w) => v.has(w)); };
-const HYPER_WORDS = /--hyper\b|\bmodo aut[oô]nomo\b/i;
+/** The mode's trigger phrases, as shared/hyper.md "Read when" lists them (a test keeps the two equal). */
+export const HYPER_WORDS = /--hyper\b|\bmodo hyper\b|\bmodo aut[oô]nomo\b|\brun it autonomously\b/i;
 /** The owner's answer lines (plan 056): neither assumed nor hyper's own. A standing answer counts (an evaluation's standing paragraph,
  *  a PR asked in words at the go-ahead) outside hyper mode: in a run with a `sheet: hyper` line every standing line is the mode
  *  passing a gate (shared/hyper.md §2), and so is one with the flag's words; the review of plan 056 found them counted as the owner's. */
@@ -271,6 +273,34 @@ export const ownerAnswerLines = (entries) => {
 };
 /** `sheet/item` of each owner answer (ownerAnswerLines). */
 export const ownerAnswers = (entries) => new Set(ownerAnswerLines(entries).map((e) => `${e.sheet}/${e.item}`));
+
+// Outward actions (plan 060 slice 1; [R-OUT-01]). The ledgers name them freely (ticket-comment, pr_create, comment-edit),
+// so they are classed by pattern: the push and the PR, its ready flag included, are what hyper's mode line asks for
+// (shared/hyper.md §3); every other action that reaches another person needs the owner's own answer; the rest (a
+// commit, a local install, a shared-environment job) is not this check's.
+const HYPER_OUTWARD = /^(push|(create-|open-)?pr(-?(create|ready|draft))?)$/;
+const ANSWER_OUTWARD = /force|comment|repl(y|ies)|resolve|re-?request|description|upload|attachment|verdict|transition|pr-?update|approve|merge/;
+const READY = /draft-to-ready|\/ready(-for-review)?$/; // a PR marked ready, recorded by older runs as a description change
+/** 'hyper' (push, PR, the PR's ready flag), 'answer' (needs an owner answer even under hyper) or null (not outward). */
+export function outwardClass(action, target = '') {
+  const a = String(action ?? '').toLowerCase().replace(/_/g, '-');
+  if (HYPER_OUTWARD.test(a) || (a === 'description' && READY.test(String(target)))) return 'hyper';
+  return ANSWER_OUTWARD.test(a) ? 'answer' : null;
+}
+/** Whether hyper's mode line covers `session`: the newest hyper line of that session (or of a line naming none) is
+ *  the mode. A later session of the run asks the push and the PR at ship as usual (shared/hyper.md §3, GT-03). */
+const hyperOn = (entries, session) => entries.filter((e) => e.kind === 'answer' && e.sheet === 'hyper'
+  && (!session || !e.session || e.session === session)).at(-1)?.item === 'mode';
+/** What stops an outward action, given the ledger lines before it: a push or PR under hyper's mode line of the same
+ *  session passes; any other outward action needs `answer` (`<sheet>/<item>`) to be one of the owner's answer lines
+ *  (ownerAnswerLines). */
+export function outwardProblems(entries, action, answer, { session, target } = {}) {
+  const cls = outwardClass(action, target);
+  if (!cls || (cls === 'hyper' && hyperOn(entries, session))) return [];
+  if (!answer) return [`${action} needs the owner's answer: name it as <sheet>/<item> (shared/outward.md §5)${cls === 'answer' ? '; hyper does not cover it (shared/hyper.md §3)' : ''}`];
+  if (!ownerAnswers(entries).has(String(answer))) return [`${action}: ${answer} is not an owner answer line before it (assumed and hyper lines are not the owner's)`];
+  return [];
+}
 const field = (text, name) => {
   const re = new RegExp(`^\\s*[-*]?\\s*${name}\\s*:`, 'i');
   const l = text.split('\n').find((x) => re.test(x.replace(/\*/g, '')));
@@ -365,7 +395,7 @@ export function briefProblems(text, template, map = '') {
 }
 
 const listFile = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
+const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>] | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
 
 function main(argv) {
   const [cmd, ...rest] = argv;
@@ -403,6 +433,16 @@ function main(argv) {
       const { problems: p, note } = g4Check(rest[0]);
       for (const x of p) console.log(`g4: ${x}`);
       if (!p.length) console.log(note ? `g4 clean: ${note}` : 'g4 clean');
+      return p.length ? 1 : 0;
+    }
+    if (cmd === 'outward') {
+      const run = rest[0];
+      if (!run || run.startsWith('--') || !opt('--action')) { console.error(USAGE); return 2; }
+      const a = opt('--action'); const target = opt('--target');
+      if (!outwardClass(a, target)) { console.log(`outward: ${a} is not an outward action; nothing to check (a typo? push, pr, comment, reply, resolve, re-request, description, upload, verdict)`); return 0; }
+      const p = outwardProblems(readLedger(run).entries, a, opt('--answer'), { session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, target });
+      for (const x of p) console.log(`outward: ${x}`);
+      if (!p.length) console.log(`outward clean: ${a}`);
       return p.length ? 1 : 0;
     }
     if (cmd === 'g1') {

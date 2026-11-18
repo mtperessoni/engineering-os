@@ -20,11 +20,13 @@
 // Exit 2 on a usage error, a refused entry or a ledger it cannot read: `has` fails closed, so a corrupt ledger never
 // reads as "not done" before an outward action.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, ledgerIds, ledgerKinds } from './checks.mjs';
+import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
+import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -302,6 +304,7 @@ export function checkEntry(kind, entry) {
     if (entry.assumed === true && entry.standing !== true) errs.push('answer: assumed: true needs standing: true (only the mode assumes)');
     if (entry.assumed === true && !(typeof entry.option === 'string' && entry.option.trim())) errs.push('answer: assumed: true needs the option taken, as option');
   }
+  if (kind === 'side_effect' && Object.hasOwn(entry, 'answer') && !(typeof entry.answer === 'string' && /^[^/\s]+\/[^/\s]+$/.test(entry.answer))) errs.push(`side_effect: answer must be <sheet>/<item> (shared/outward.md §5), got ${JSON.stringify(entry.answer)}`);
   if (kind === 'side_effect' && typeof entry.action === 'string' && typeof entry.target === 'string') {
     const key = TARGET_KEYS.find((k) => k.actions.includes(entry.action.toLowerCase()));
     if (key && !key.re.test(entry.target)) errs.push(`side_effect: ${entry.action} target must be ${key.form} (run contract §4), got ${entry.target}`);
@@ -385,6 +388,36 @@ function fidelityRefusal(run, objs) {
   }
 }
 
+// Plan 060 slice 2: an answer line is the owner's words. Checked at append only, never at validate: transcripts are
+// deleted after 30 days. The projects directory is `transcripts`, else EOS_TRANSCRIPTS_DIR, else ~/.claude/projects;
+// under the node test runner with neither given, no real transcript is read (unit tests run offline, [R-TEST-01]).
+const defaultTranscripts = () => process.env.EOS_TRANSCRIPTS_DIR ?? (process.env.NODE_TEST_CONTEXT ? null : path.join(os.homedir(), '.claude', 'projects'));
+function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
+  const isMode = (o) => o.sheet === 'hyper' && o.item === 'mode';
+  const lines = objs.filter((o) => o.kind === 'answer' && (o.standing !== true || isMode(o)));
+  for (const o of lines) if (isMode(o) && !HYPER_WORDS.test(o.verbatim)) throw new Error(`hyper mode line refused: its verbatim holds no trigger phrase of shared/hyper.md ("--hyper", "modo hyper", "modo autônomo", "run it autonomously"): ${JSON.stringify(o.verbatim.slice(0, 80))}; a passing mention asks for nothing`);
+  if (!lines.length || !transcripts) return;
+  const written = readLedger(run).entries;
+  const words = new Map();
+  for (const o of lines) {
+    if (!words.has(o.session)) { const f = findSessionFile(transcripts, o.session); words.set(o.session, f ? ownerWords(fs.readFileSync(f, 'utf8').split('\n')) : null); }
+    const all = words.get(o.session);
+    if (!all) {
+      // This session's own transcript not found (a host that keeps none): kept as unverified, and run-audit counts it.
+      // A line naming another session must name one whose transcript exists: an answer given there is read there.
+      if (o.session && o.session !== session) throw new Error(`answer ${o.sheet}/${o.item} refused: its session ${String(o.session).slice(0, 8)} has no transcript; name the session where the owner answered, or leave session out for this one`);
+      o.unverified = true; continue;
+    }
+    // Only a sheet's gate already written counts: a gate line appended in the same batch as its answer is late, not a bar.
+    const gate = written.filter((e) => e.kind === 'gate' && e.result === 'waiting' && e.sheet === o.sheet).at(-1);
+    const since = gate ? Date.parse(gate.ts) : -Infinity;
+    const turns = all.filter((w) => !(Date.parse(w.ts) < since));
+    if (verbatimFound(o.verbatim, turns)) continue;
+    const near = turns.at(-1)?.text ?? all.at(-1)?.text;
+    throw new Error(`answer ${o.sheet}/${o.item} refused: its verbatim is in no owner turn of session ${String(o.session).slice(0, 8)}${gate ? ` after the ${o.sheet} sheet` : ''}; quote the owner's words, or name the session where they answered in the line's session field${near ? `; nearest: ${JSON.stringify(near.slice(0, 120))}` : ''}`);
+  }
+}
+
 /** The label check of `checks.mjs labels` on each file, against the ledger plus the lines about to be written (a sheet may cite the snapshot of its own append). */
 function labelFailures(run, objs, files) {
   if (!files.length) return [];
@@ -431,7 +464,8 @@ export function collisionWarning(entries, lines, now = new Date()) {
 /** Validate every entry, then write them all in one append (plan 020): a milestone costs one call, and a refused entry
  *  writes nothing. Each item is { kind, entry }; errors name the 1-based item number as "line N". A collision warning
  *  (collisionWarning) is pushed onto `warnings` when the caller passes that array; it never stops the write. */
-export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, check = [], warnings } = {}) {
+export function appendMany(run, items, opts = {}) {
+  const { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, check = [], warnings } = opts;
   requireRun(run);
   const objs = items.map(({ kind, entry }, i) => {
     try { return prepare(run, kind, entry, session); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); }
@@ -440,6 +474,7 @@ export function appendMany(run, items, { session = process.env.CLAUDE_CODE_SESSI
   if (bad.length) throw Object.assign(new Error(`label check failed, nothing appended: ${bad.length} line(s)`), { labelLines: bad });
   g4Refusal(run, objs);
   fidelityRefusal(run, objs);
+  answerRefusal(run, objs, opts.transcripts, session);
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
   }
@@ -668,7 +703,19 @@ function completenessErrors(run, state, entries) {
   return errs;
 }
 
-export function validateRun(run) {
+// Plan 060 slice 1: from this time on, an outward side_effect names the owner's answer it rests on. Older lines named
+// none, so they are not judged by it.
+export const OUTWARD_SINCE = '2026-11-18T18:00:00Z';
+function outwardErrors(entries, since) {
+  const errs = [];
+  entries.forEach((e, i) => {
+    if (e.kind !== 'side_effect' || !outwardClass(e.action, e.target) || !(Date.parse(e.ts) >= Date.parse(since))) return;
+    for (const p of outwardProblems(entries.slice(0, i), e.action, e.answer, { session: e.session, target: e.target })) errs.push(`${LEDGER}:${e.line ?? i + 1}: side_effect ${p}`);
+  });
+  return errs;
+}
+
+export function validateRun(run, { outwardSince = OUTWARD_SINCE } = {}) {
   requireRun(run);
   const errs = [];
   let state;
@@ -700,6 +747,7 @@ export function validateRun(run) {
   const ledger = readLedger(run);
   errs.push(...ledger.errors);
   errs.push(...gateHonestyErrors(run, ledger.entries, state));
+  errs.push(...outwardErrors(ledger.entries, outwardSince));
   errs.push(...completenessErrors(run, state, ledger.entries));
   errs.push(...layoutErrors(run, state, ledger.entries)); // a layout: 2 run only (plan 012, RUN-ART-01/04/05)
   // A pinned file deleted or changed after its artifact line (plan 005 D7); only the newest line of each path counts.

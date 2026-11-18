@@ -7,6 +7,7 @@ import { LIMITS } from '../limits.mjs';
 import { messageCost } from '../prices.mjs';
 import { dayOf, ms } from '../shared/time.mjs';
 import { arr, cached, filesIn, isDir, str, subdirs } from './read.mjs';
+import { isOwnerTurn } from '../../lib/owner-words.mjs';
 
 /** Several streams' tokens by day and model as one list: a session and its subagents. */
 function mergeUsage(lists) {
@@ -88,14 +89,6 @@ export const WRITE_CMD = /ledger\.mjs|checks\.mjs|>\s*["']?[^\s|&]|\b(?:Out-File
 export const writesInto = (c) => WRITE_TOOLS.has(c.name) || ((c.name === 'Bash' || c.name === 'PowerShell') && WRITE_CMD.test(String(c.input?.command ?? '')));
 export const TEXT_MAX = 700;
 
-/** The owner speaking (plan 018 D2): a human turn that is neither a meta record nor a background task's notification
- *  (the run log's isHumanTurn, less the notifications it subtracts from owner_turns). */
-function isOwnerTurn(r) {
-  if (r?.type !== 'user' || r.isMeta || !(r.origin?.kind === 'human' || r.turnOrigin === 'human')) return false;
-  const c = r.message?.content;
-  const text = typeof c === 'string' ? c : arr(c).map((b) => (b?.type === 'text' ? b.text ?? '' : '')).join('\n');
-  return Boolean(text.trim()) && !text.includes('<task-notification>');
-}
 
 /** What a transcript says, without its prompts: the token split, each message id counted once (the run log's rule);
  *  the session's /resume title (its latest `custom-title`, from /rename or the session-title hook, else its latest
