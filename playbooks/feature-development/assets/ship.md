@@ -3,7 +3,7 @@
 Read when: the Ship phase starts. Fill it into `sheets/ship.md`, in the owner's language, with the bodies in English, and drop this line and every slot that does not apply. Each fact line ends with its label.
 
 **Safe to ship:** {yes | no}: {why, in one line} ({label})
-**ACs at {repo}@{sha12}:** {confirmed}/{total} confirmed, from `verification/ac-matrix.md`; probable: {each row and what would confirm it | none} ({label})
+**ACs at {repo}@{sha12}:** {confirmed}/{total} confirmed, from `verification/ac-matrix.md`; open until you answer: {each proxy-proved row or visual difference, numbered, with what would confirm it | none} ({label})
 **Side effects checked:** {the callers, flows and saved data checked, and how}; not checked: {what | nothing} ({label})
 **Tests:** unit and integration {result}; e2e {result, flows}; full suite {result, failures also at the base} ({label})
 **Review:** {n}/3; open findings {none | list} ({label})

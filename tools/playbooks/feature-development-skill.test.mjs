@@ -219,3 +219,32 @@ test('plan 057 review: every later fix has an owner, and the build lines pass th
   assert.match(skill().slice(skill().indexOf('## Review'), skill().indexOf('## Validate')), /Medium or Low is fixed once when cheap, by the build subagent in the same continuation/);
   assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /`step` line records the model and that reason/);
 });
+
+// Plan 056 slice 5: of 6 recorded runs, 3 condensed the ACs, 3 closed a proxy-proved AC as met, and 2 of 3 with a Figma
+// frame compared no capture (one built with the design binding blocked).
+const shared = (f) => fs.readFileSync(path.join(CORE, 'playbooks', '_shared', f), 'utf8');
+const owner = /an `answer` line without `assumed: true`/;
+
+test('plan 056: the intake copies each AC word for word with its test data, and a frame it cannot read is asked now', T, () => {
+  const read3 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
+  assert.match(read3, /each acceptance criterion word for word as `AC-<n>`, with its `Test data` line as precondition/);
+  assert.match(read3, /A linked frame needs the `design` binding on the work account \(\[R-ACCT-01\]\)[^.]*: one that cannot read it is asked now/);
+});
+
+test('plan 056: a proof through another flow stays open until the owner answers', T, () => {
+  const proxy = shared('ac-verify.md').split('\n').find((l) => l.startsWith('- **Proxy flows**'));
+  assert.match(proxy, /stays open/);
+  assert.match(proxy, owner);
+  assert.doesNotMatch(proxy, /is `probable`/);
+  const close = read('references/tests.md').slice(read('references/tests.md').indexOf('## 5.'));
+  assert.match(close, /through another flow[^\n]*stays open[^\n]*asked on the ship sheet/);
+});
+
+test('plan 056: a linked frame needs a capture, and each visual difference is a numbered question', T, () => {
+  const capture = shared('ac-verify.md').split('\n').find((l) => l.startsWith('| `capture` |'));
+  assert.match(capture, /required when the ticket links a frame/);
+  assert.match(capture, /each difference a numbered question/);
+  const t = read('references/tests.md');
+  assert.match(t, /- Design: when the ticket links a frame, one capture per frame at its width/);
+  assert.match(t.slice(t.indexOf('## 5.')), /each visual difference is a numbered question/);
+});

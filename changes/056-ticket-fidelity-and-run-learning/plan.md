@@ -203,6 +203,8 @@ Every slice follows `docs/standards/evaluation/eval-driven-development.md` §2: 
 ### Slice 5: feature-development as written
 
 - First, the 6 recorded feature-development runs are read for the same deviations. The slice is cut to what they show.
+  - **What they show (read 2026-11-18):** 3 of 6 intakes condensed or rewrote the ACs instead of copying them. 3 of 5 AC matrices closed as met an AC proved only through a proxy (unit only, an event posted instead of the real control, an intercepted call, code reading). Of 3 runs with a Figma frame, 1 compared a capture (and passed a size difference on its own tolerance), 1 analysed the frame but compared no capture, 1 built with the design binding blocked and never asked for it.
+  - **Cut:** nothing; each change below answers one of these.
 - Then (on top of plan 057's intake clause):
   - acceptance criteria are copied verbatim as `AC` items, each with its `## Test data` line as precondition;
   - a proof through another flow keeps its item open, and only an owner answer closes it (`ac-verify.md` §3 "Proxy flows": from `probable` to "open until answered");
