@@ -63,7 +63,7 @@ The research on eval-driven development and auto-learning is `research.md` here.
 
 Every slice follows `docs/standards/evaluation/eval-driven-development.md` §2: its case is recorded red before the change ([R-TEST-01]), and it is replayed on recorded runs where it reads run records. Text tests that assert the old behaviour are changed with the rule they test, never loosened silently ([R-TEST-03]): each change is named in the slice's commit message.
 
-**"Owner answer"** in every slice: an `answer` line without `standing: true` and without `assumed: true`. Hyper's standing yes never counts as the owner's answer to a fidelity item.
+**"Owner answer"** in every slice: an `answer` line without `assumed: true`. A standing answer (an evaluation run's standing paragraph, `shared/sheets.md` §5a (b)) counts; hyper's assumed pass never does.
 
 ### Slice 1a: fidelity records and their code checks (bug-resolution)
 

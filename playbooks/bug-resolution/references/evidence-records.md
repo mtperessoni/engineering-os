@@ -6,9 +6,9 @@ Read when: step 10 writes `evidence/G1.md`; again at step 17 (§3) and step 20 (
 
 ```markdown
 # G1 {ticket key or slug}
-- Method: {e2e | e2e with interception | forced API failure | scripted call | resolver test | render diff}; earlier methods not run: {method: why | none}
+- Method: {e2e | scripted API e2e | forced API failure | resolver test | render diff}; earlier methods not run: {method: why | none}
 - Test: evidence/repro/{file}; in the tree at {repro dir}/{file} | beside the code at {path}, untracked, because `repro` is e2e-only (`reproduction.md` §3a); command as bound: {command}; output with test names: evidence/repro/{output file}
-- Forced condition: {none | what was forced, at which boundary; input from {a capture of this run | the ticket's own capture of the suspected cause: circular for the attribution, which stays probable until an independent check (`diagnosis.md` §3)}}
+- Forced condition: {none | what was forced, at which boundary, and the `PRE` item it forces as `(PRE-n)` (`reproduction.md` §3); input from {a capture of this run | the ticket's own capture of the suspected cause: circular for the attribution, which stays probable until an independent check (`diagnosis.md` §3)}}
 - Steps: {numbered, as the test runs them}
 - Environment: {local stack at the base | entry of environment.md | default}, probe {pass at HH:MM | not run: why}
 - Build: {base SHA or deployed version}
@@ -18,8 +18,19 @@ Read when: step 10 writes `evidence/G1.md`; again at step 17 (§3) and step 20 (
 - Failing assertion: expected {value}, actual {value}; matches the ticket's actual: {yes | no: what differs}
 - Excerpt (at most 5 lines, redacted per contract §4a: method, path pattern, status, body shape):
   {lines}
+- Data created: {each record, by its name field | none}
+- Coverage:
+
+| Item | Kind | Covered by | Matches the ticket |
+|---|---|---|---|
+| {PRE-n} | PRE | {the value used} | {yes | no: answer {sheet}/{item}} |
+| {STEP-n} | STEP | {spec file}:{line that performs it} | yes |
+| {OBS-n} | OBS | {spec file}:{line of the assertion} | yes |
+
 - Status: red | not reproduced ({methods tried, limits}) | not run ({reason per method})
 ```
+
+**Coverage** has one row per `PRE`, `STEP` and `OBS` item of the intake's Items table; `checks.mjs g1 <run>` reads it against the intake and the spec in `evidence/repro/`. A `STEP` or `OBS` row cites a line of that spec; an `OBS` row says `yes` only when the assertion is the ticket's actual result. A `PRE` value holds every word of the ticket's quote, else it cites the owner's answer that accepted it (an answer line without `assumed: true`). A row that cannot be filled is a fidelity gap: a question to the owner, never a pass.
 
 Every field is filled; a field that does not apply says why ("Build: not run, environment down"). An empty field fails G1. `red` requires the failing assertion to match the ticket's actual value; a red for another reason is a broken test (`reproduction.md` §4), not a status.
 

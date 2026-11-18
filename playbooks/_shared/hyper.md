@@ -32,6 +32,7 @@ A stop hands back one short numbered question with the recommended option (contr
 - **Pre-flight**: before the first long step, every input only the owner can give (a credential, an account, a tenant, an environment, the base branch) that the project maps and the request do not settle is asked in one batch, by name and never by value. After it, an input is asked again only when a blocker below makes it so.
 - **A blocker** ([R-ASK-01]): a credential missing or rejected, an access only the owner can give, an account guard block ([R-ACCT-01]), a repository of another project ([R-PROJ-01]), a change to a safety net ([R-SAFE-01]).
 - **A decision only the owner can give** ([R-ASK-01]): one whose effect reaches past the work itself. That covers deleting or keeping data, which tenant, environment or account to touch, a product or business rule the ticket does not state, a cost, and a change to scope.
+- **The ticket not followed** (the owner's rule, plan 056): a fidelity gap (an item of the ticket the run cannot perform or meet as written), a fidelity judge line `not performed` or `unclear`, and a fix option that leaves a quoted `AC` unmet.
 - **No progress**: a loop stops by the playbook's own rule.
 - **Review**: a Critical or High still open at the playbook's round limit ([R-REV-01]).
 - **Budget and slice end** ([R-DEL-02]): at 1.5× the estimate, and when the delivery is done. Hyper never starts the next slice or delivery: the next one runs in the mode only when the owner's yes to it asks for the mode again.
@@ -46,7 +47,7 @@ Every pass takes the recommended option and records it as §2 says; a human gate
 - **start-work**: no menu. It takes option 1, pr-feedback included, and hands the flag on.
 - **bug-resolution**:
   - G-PRE is the pre-flight, and also asks the high-risk defaults (base, environment, identity or role, tenant, repository).
-  - G-REPRO passes only on the static path, assumed; an unblock it needs from the owner stops.
+  - G-REPRO stops: a static diagnosis is a deviation from the ticket only the owner takes.
   - G2 passes unless a stop of step 15 holds (`references/phases/p3-go-ahead.md`).
   - G-HANDOFF stops.
   - G5 runs the push and the PR (§3: ready or draft); the ticket comment waits.

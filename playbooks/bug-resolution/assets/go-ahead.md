@@ -5,6 +5,7 @@
 Facts (no answer needed)
 {Each {label} is "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7, with an ID a step of this run wrote. Every line below ends with one, "none" included, and so does every answer echo or note later written under this sheet that states a fact ("approved-files.txt written"); a line whose facts rest on different records gets one label per fact.}
 - Reproduction: {method}, evidence/repro/{file}, red {k}/{N} at {sha12}: expected {value}, actual {value}{; forced condition: what} ({label}, E-G1). {Static path: not run or not reproduced, G-REPRO answer B; every cause below stays probable until the regression test fails as predicted.}
+- Fidelity: {per item of the intake's Items table: ID performed as quoted | ID deviates: what differs, accepted by {answer line: sheet/item, verbatim}}; judge {all performed | the lines the owner answered} ({label}, E-G1).
 - Diagnosis: {root cause}, confidence {low | medium | high} ({label}, E-S13-n).
   - Refuted: {candidate ({label}, {evidence ID})}; {next candidate ({label}, {evidence ID})}.
   - Attribution: {pre-existing | introduced: {commit or change}}, {layer}, {repository} ({label}, E-S14). {When the forced input came from the ticket's own capture: "input from the ticket's capture, not an independent check", and the label is probable.}
