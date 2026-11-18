@@ -5,6 +5,9 @@
 // playbook the medians, the contract failures and the first-failure matrix. No prompt text and no command text is kept.
 //   node collect.mjs --projects <Vault>/projects --project <id> [--since YYYY-MM-DD] [--until YYYY-MM-DD]
 //                    [--transcripts <dir>] [--exclude-run <project>/tickets/<subject>/runs/<name>] [--out <file.json>]
+//   node collect.mjs derive --projects <Vault>/projects --project <id> [--subject S] [--session id | --latest] [--since ..]
+//                    [--until ..] [--only-existing] [--transcripts <dir>] [--out-dir <dir>]   one derived line per run into
+//                    <Vault>/projects/<id>/metrics/runs/<yyyy-mm>.jsonl (plan 056 slice 2a); a rerun replaces the line
 // Defaults: the last 14 days; transcripts under ~/.claude/projects. With --out, stdout gets the summary only.
 // A run is in the period when its span (start to last ledger line) overlaps it. Contract verdicts
 // (docs/standards/evaluation/eval-driven-development.md §4): pass | fail | n/a | unknown, each with `why`.
@@ -418,6 +421,254 @@ function windowCost(lines, file, session, start, end, others) {
   return out;
 }
 
+// --- Plan 056 slice 2a: one derived metrics line per run --------------------------------------------------------------
+// Facts a run used to be asked to write, computed from its transcripts, digests, ledger and folder; identifiers, counts
+// and paths only (docs/standards/evaluation/field-metrics-and-reviews.md §1). The time split is the 2026-11-18 audit's
+// method (metrics/plan-056/scripts/tx.mjs), with its corrected order: a shell command is a test run, then git, before it
+// is a run record.
+const CORE_DIR = path.resolve(import.meta.dirname, '..', '..');
+const CLOSED = new Set(['done', 'partial', 'abandoned', 'fail', 'failed', 'cancelled', 'closed']);
+const TOOL_FILES = /^(ledger\.jsonl|state\.yaml|evidence\/collect\.json)$|\.(lock|tmp)$/; // written by ledger.mjs or collect, never authored
+const RUNNER = /playwright|jest|vitest|\bnx\b.*(test|e2e|lint|build)|npm (run )?(test|lint|build|e2e)|tsc\b|eslint|go test|dotnet test|node --test/;
+const RECORD_CMD = /ledger\.mjs|log\.mjs|checks\.mjs|run-state/;
+const ENV_CMD = /worktree|npm (ci|install|i\b)|docker|serve|start|curl|netstat|Get-Process|Stop-Process|taskkill|Invoke-WebRequest|mklink|junction/i;
+export const MONTH_FILE = /^\d{4}-\d{2}\.jsonl$/; // the derived lines; baseline.mjs keeps its own files in the same folder
+const NOT_ACTIVE = new Set(['idle', 'owner', 'wait-subagent', 'wait-bg']);
+const WINDOW_PAD = 3 * 60000; // a session's run window: its first to last ledger line, 3 minutes either side
+const GEN_IDLE = 10 * 60000;
+const REJECT = /^\s*(no|não|nao|nope|wrong|errado|errada|change|mude|troque|refaça|refaca|instead)\b/i;
+const slash = (s) => String(s ?? '').replace(/\\/g, '/').replace(/(^|[\s'"=(])\/([a-zA-Z])\//g, '$1$2:/').toLowerCase();
+
+/** The category of one tool call: what the time until its result, and the generation before it, was spent on. */
+export function classifyCall(name, input = {}, { vault = '' } = {}) {
+  const v = slash(vault).replace(/\/+$/, '');
+  const inVault = (s) => Boolean(v) && slash(s).includes(v);
+  const p = slash(input?.file_path ?? input?.path ?? input?.pattern ?? '');
+  const core = /engineering-os|\.claude\/(skills|agents)/.test(p) || p.startsWith(slash(CORE_DIR));
+  if (name === 'Read' || name === 'Grep' || name === 'Glob') return core ? 'playbook-read' : inVault(p) ? 'records' : 'product-read';
+  if (EDIT_TOOLS.has(name)) return inVault(p) || /temp|scratch|tmp/.test(p) ? 'records' : 'product-edit';
+  if (name === 'Bash' || name === 'PowerShell') {
+    const c = String(input?.command ?? '');
+    if (RUNNER.test(c)) return 'tests';
+    if (/\bgit\b|\bgh\b/.test(c)) return 'git';
+    if (RECORD_CMD.test(c) || inVault(c)) return 'records';
+    if (ENV_CMD.test(c)) return 'env';
+    return 'shell-other';
+  }
+  if (/playwright/i.test(name)) return 'browser';
+  if (/atlassian|jira|clickup/i.test(name)) return 'tracker';
+  if (name === 'Agent' || name === 'Task') return 'dispatch';
+  if (name === 'AskUserQuestion') return 'owner';
+  if (name === 'Monitor' || name === 'ScheduleWakeup' || name === 'TaskOutput') return 'wait-bg';
+  return 'other';
+}
+
+const userText = (e) => { const c = e.message?.content; return typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => x?.text ?? '').join(' ') : ''; };
+const isResult = (e) => Array.isArray(e.message?.content) && e.message.content.some((c) => c?.type === 'tool_result');
+
+/** Minutes per category over main-thread transcript entries: each interval between two entries goes to what was awaited.
+ *  An assistant entry: its generation (its first tool call's category, or `text`), idle past 10 minutes. A tool result:
+ *  that call's category. Any other user entry: the owner, a subagent's notification, or a harness note under a minute. */
+export function timeSplit(entries, cat) {
+  const E = [...entries].sort((a, b) => ms(a.timestamp) - ms(b.timestamp));
+  const toolCat = {}; const out = {};
+  const add = (k, d) => { out[k] = (out[k] ?? 0) + d / 60000; };
+  for (const e of E) if (e.type === 'assistant') for (const c of e.message?.content ?? []) if (c?.type === 'tool_use') toolCat[c.id] = cat(c.name, c.input);
+  for (let i = 1; i < E.length; i++) {
+    const b = E[i]; const d = ms(b.timestamp) - ms(E[i - 1].timestamp);
+    if (!(d > 0)) continue;
+    if (b.type === 'assistant') {
+      if (d > GEN_IDLE) { add('idle', d); continue; }
+      const tu = (Array.isArray(b.message?.content) ? b.message.content : []).find((c) => c?.type === 'tool_use');
+      add(tu ? cat(tu.name, tu.input) : 'text', d);
+    } else if (isResult(b)) add(toolCat[b.message.content.find((c) => c?.type === 'tool_result').tool_use_id] ?? 'other', d);
+    else {
+      const t = userText(b);
+      add(/task-notification/.test(t) ? 'wait-subagent' : /<system-reminder>|<command-|Caveat:/.test(t) && d < 60000 ? 'other' : 'owner', d);
+    }
+  }
+  return out;
+}
+
+/** Counts of a G1 record's Coverage table (plan 056 slice 1a): rows, rows per PRE/STEP/OBS kind, gaps (a row saying gap
+ *  or with an empty first evidence cell) and rows citing an owner answer. Null when the record has no such table. */
+export function coverageCounts(text) {
+  if (typeof text !== 'string') return null;
+  const lines = text.split(/\r?\n/);
+  const h = lines.findIndex((l) => /^#+\s.*coverage/i.test(l));
+  if (h < 0) return null;
+  const out = { rows: 0, PRE: 0, STEP: 0, OBS: 0, gaps: 0, answered: 0 };
+  const KIND = /^(PRE|STEP|OBS|AC|ATT)(?=[\s\d_.-]|$)/;
+  let header = null;
+  for (const raw of lines.slice(h + 1)) {
+    const l = raw.trim();
+    if (/^#/.test(l)) break;
+    if (!l.startsWith('|')) { if (header && l) break; continue; }
+    const cells = l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    if (!header) { header = cells.map((c) => c.toLowerCase()); continue; }
+    if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
+    const kindCol = header.indexOf('kind'); const idCol = Math.max(0, header.indexOf('id'));
+    const kind = (KIND.exec(cells[kindCol] ?? '') ?? KIND.exec(cells[idCol] ?? ''))?.[1];
+    out.rows++;
+    if (kind in out) out[kind]++;
+    const first = cells.find((_, i) => i !== kindCol && i !== idCol) ?? '';
+    if (/\bgap\b/i.test(l) || /^(|-|—|–)$/.test(first)) out.gaps++;
+    if (/\banswer\b|ledger\.jsonl:\d+/i.test(l)) out.answered++;
+  }
+  return header ? out : null;
+}
+
+/** The digests of the given sessions in one project, found by their file name (<date>-<session8>.yaml). */
+function digestsFor(projects, project, ids) {
+  const want = new Map(ids.map((id) => [String(id).slice(0, 8), id]));
+  const found = new Map();
+  const tickets = path.join(projects, project, 'tickets');
+  for (const s of dirs(tickets)) {
+    const logs = path.join(tickets, s, 'logs');
+    if (!fs.existsSync(logs)) continue;
+    for (const f of fs.readdirSync(logs)) {
+      if (![...want.keys()].some((s8) => f.endsWith(`-${s8}.yaml`))) continue;
+      try { const d = parseDigest(fs.readFileSync(path.join(logs, f), 'utf8')); if (ids.includes(d.session)) found.set(d.session, d); } catch { /* unreadable: missing */ }
+    }
+  }
+  return found;
+}
+
+const readJsonl = (f) => fs.readFileSync(f, 'utf8').split('\n').flatMap((l) => { if (!l || l[0] !== '{') return []; try { const e = JSON.parse(l); return e && e.timestamp && (e.type === 'assistant' || e.type === 'user') ? [e] : []; } catch { return []; } });
+const filesUnder = (d, base = d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? filesUnder(path.join(d, e.name), base) : [path.relative(base, path.join(d, e.name)).split(path.sep).join('/')]));
+function subagentFiles(transcript) {
+  const sub = path.join(transcript.slice(0, -'.jsonl'.length), 'subagents');
+  if (!fs.existsSync(sub)) return [];
+  return filesUnder(sub).filter((f) => /(^|\/)agent-[^/]*\.jsonl$/.test(f)).map((f) => path.join(sub, f));
+}
+
+/** One run's derived metrics line, or null when its state cannot be read. tIdx: session id -> transcript (built from
+ *  `transcripts` when not given). Every session's window is its first to last ledger line, 3 minutes either side. */
+export function deriveRun({ projects, project, dir, transcripts = path.join(os.homedir(), '.claude', 'projects'), tIdx = null, now = new Date() }) {
+  let state; try { state = parse(fs.readFileSync(path.join(dir, 'state.yaml'), 'utf8')); } catch { return null; }
+  const entries = readLedger(dir).entries;
+  const vault = path.dirname(path.resolve(projects));
+  const rel = path.relative(path.resolve(projects), path.resolve(dir)).split(path.sep).join('/');
+  const win = new Map();
+  for (const e of entries) {
+    const t = ms(e.ts);
+    if (!e.session || Number.isNaN(t)) continue;
+    const w = win.get(e.session) ?? [Infinity, -Infinity];
+    win.set(e.session, [Math.min(w[0], t), Math.max(w[1], t)]);
+  }
+  const ids = [...win.keys()];
+  const idx = tIdx ?? transcriptIndex(transcripts);
+  const inWin = (id, e) => { const [lo, hi] = win.get(id); const t = ms(e.timestamp); return t >= lo - WINDOW_PAD && t <= hi + WINDOW_PAD; };
+  const cat = (n, i) => classifyCall(n, i, { vault });
+  const main = []; const mainModels = new Set(); const disp = new Map(); let turns = 0; let txFound = 0;
+  for (const id of ids) {
+    const f = idx.get(id);
+    if (!f || !fs.existsSync(f)) continue;
+    txFound++;
+    const E = readJsonl(f).filter((e) => inWin(id, e));
+    main.push(...E);
+    E.forEach((e, i) => {
+      if (e.type === 'assistant' && e.message?.model && e.message.model !== '<synthetic>') mainModels.add(e.message.model);
+      if (e.type === 'user' && i > 0 && !isResult(e) && !/task-notification|system-reminder|<command-|Caveat/.test(userText(e).slice(0, 300))) turns++;
+    });
+    for (const sf of subagentFiles(f)) {
+      const SE = readJsonl(sf);
+      if (!SE.length || !inWin(id, SE[0])) continue;
+      let meta = {}; try { meta = JSON.parse(fs.readFileSync(sf.replace(/\.jsonl$/, '.meta.json'), 'utf8')); } catch { /* no meta */ }
+      const agent = typeof meta.agentType === 'string' ? meta.agentType : null;
+      for (const m of new Set(SE.map((e) => e.message?.model).filter((m) => m && m !== '<synthetic>'))) {
+        const k = `${agent}\u0000${m}`; disp.set(k, { agent, model: m, n: (disp.get(k)?.n ?? 0) + 1 });
+      }
+    }
+  }
+  // Owner answers: never hyper's standing yes nor an assumed option (plan 056 "Owner answer").
+  const answers = entries.filter((e) => e.kind === 'answer');
+  const owner = answers.filter((e) => e.standing !== true && e.assumed !== true);
+  const corrections = owner.filter((e) => (typeof e.taken_as === 'string' && !/recommended/i.test(e.taken_as)) || REJECT.test(String(e.verbatim ?? ''))).length;
+  const coverage = coverageCounts(readText(path.join(dir, 'evidence', 'G1.md')));
+  const digests = digestsFor(projects, project, ids);
+  let tests = null;
+  if (digests.size) {
+    const runs = [...digests.values()].flatMap((d) => d.checks.filter((c) => c.kind === 'test' && inWin(d.session, { timestamp: c.ts }))).sort((a, b) => ms(a.ts) - ms(b.ts));
+    tests = { order: runs.map((c) => (c.exit === null ? '?' : c.exit === 0 ? 'G' : 'R')).join(''), runs: runs.length, dropped: [...digests.values()].some((d) => d.checks_dropped > 0) };
+  }
+  const files = filesUnder(dir);
+  const tool = files.filter((f) => TOOL_FILES.test(f)).length;
+  let minutes = null; let recordsShare = null; let productShare = null;
+  if (txFound) {
+    const raw = timeSplit(main, cat);
+    const active = Object.entries(raw).filter(([k]) => !NOT_ACTIVE.has(k)).reduce((n, [, v]) => n + v, 0);
+    minutes = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v * 10) / 10]));
+    minutes.active = Math.round(active * 10) / 10;
+    recordsShare = active ? Math.round(((raw.records ?? 0) / active) * 100) / 100 : null;
+    productShare = active ? Math.round(((raw['product-edit'] ?? 0) / active) * 100) / 100 : null;
+  }
+  const last = Math.max(...entries.map((e) => ms(e.ts)).filter((t) => !Number.isNaN(t)));
+  const why = [];
+  if (!CLOSED.has(String(state.status))) why.push('status-open');
+  const upd = ms(state.updated);
+  if (Number.isFinite(last) && !Number.isNaN(upd) && upd < last - 1000) why.push('updated-before-last-line');
+  const lastSession = ids.length ? ids.reduce((a, b) => (win.get(a)[1] >= win.get(b)[1] ? a : b)) : null;
+  if (!Number.isNaN(upd) && lastSession && (digests.get(lastSession)?.commits ?? []).some((c) => ms(c.ts) > upd + 60000 && inWin(lastSession, { timestamp: c.ts }))) why.push('commit-after-state');
+  return {
+    v: 1, run: rel, playbook: state.playbook ?? null, subject: state.subject ?? null, status: state.status ?? null,
+    started: state.started ?? null, ended: Number.isFinite(last) ? new Date(last).toISOString() : null, derived: now.toISOString(),
+    session_ids: ids, transcripts: txFound, digests: digests.size,
+    models: txFound ? { main: [...mainModels].sort(), dispatches: [...disp.values()].sort((a, b) => `${a.agent}${a.model}`.localeCompare(`${b.agent}${b.model}`)) } : null,
+    owner: { turns: txFound ? turns : null, answers: owner.length, standing: answers.filter((e) => e.standing === true).length, assumed: answers.filter((e) => e.assumed === true && e.standing !== true).length, corrections },
+    fidelity_questions: coverage ? coverage.answered : null, g1_coverage: coverage, tests,
+    records: { files: files.length, authored: files.length - tool, tool },
+    minutes, records_share: recordsShare, product_share: productShare,
+    stale_state: { flag: why.length > 0, why },
+  };
+}
+
+/** Write a run's line into <outDir>/<yyyy-mm of its start>.jsonl, replacing that run's earlier line; by rename. */
+export function writeRunLine(outDir, line) {
+  const month = /^\d{4}-\d{2}/.exec(String(line.started ?? ''))?.[0] ?? new Date().toISOString().slice(0, 7);
+  const file = path.join(outDir, `${month}.jsonl`);
+  fs.mkdirSync(outDir, { recursive: true });
+  const kept = (readText(file) ?? '').split('\n').filter((l) => { if (!l.trim()) return false; try { return JSON.parse(l).run !== line.run; } catch { return true; } });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, [...kept, JSON.stringify(line)].join('\n') + '\n');
+  try { fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  return file;
+}
+
+/** Derive and write the lines of a project's runs: those a session wrote to (`session`), the newest one (`latest`), or
+ *  those overlapping [since, until]; under one subject when given. onlyExisting: only runs that already have a line
+ *  (the SessionEnd join never starts one). Output: <projects>/<project>/metrics/runs/ unless outDir is given. */
+export function deriveRuns({ projects, project, subject = null, session = null, latest = false, since = null, until = null, onlyExisting = false, transcripts = path.join(os.homedir(), '.claude', 'projects'), outDir = null, now = new Date() }) {
+  const out = outDir ?? path.join(projects, project, 'metrics', 'runs');
+  const tickets = path.join(projects, project, 'tickets');
+  const existing = new Set();
+  if (onlyExisting && fs.existsSync(out)) for (const f of fs.readdirSync(out).filter((x) => MONTH_FILE.test(x))) for (const l of readText(path.join(out, f)).split('\n')) { try { existing.add(JSON.parse(l).run); } catch { /* blank */ } }
+  const lo = since ? ms(`${since}T00:00:00Z`) : -Infinity; const hi = until ? ms(`${until}T23:59:59Z`) : Infinity;
+  let picked = [];
+  for (const s of subject ? [subject] : dirs(tickets)) {
+    for (const name of dirs(path.join(tickets, s, 'runs'))) {
+      const dir = path.join(tickets, s, 'runs', name);
+      const rel = `${project}/tickets/${s}/runs/${name}`;
+      if (onlyExisting && !existing.has(rel)) continue;
+      const entries = readLedger(dir).entries;
+      if (session && !entries.some((e) => e.session === session)) continue;
+      const times = entries.map((e) => ms(e.ts)).filter((t) => !Number.isNaN(t));
+      const last = times.length ? Math.max(...times) : -Infinity; const first = times.length ? Math.min(...times) : Infinity;
+      if (last < lo || first > hi) continue;
+      picked.push({ dir, rel, last });
+    }
+  }
+  if (latest) picked = picked.sort((a, b) => b.last - a.last).slice(0, 1);
+  const tIdx = picked.length ? transcriptIndex(transcripts) : new Map();
+  const runs = []; const files = new Set();
+  for (const p of picked) {
+    const line = deriveRun({ projects, project, dir: p.dir, tIdx, now });
+    if (!line) continue;
+    files.add(writeRunLine(out, line)); runs.push(p.rel);
+  }
+  return { runs, files: [...files] };
+}
+
 /** Every run of one project that overlaps [since, until] (from its start to its last ledger line), with its facts.
  *  excludeRun: the current audit's own run folder (as `rel` prints it); earlier audits are runs like any other. */
 export function collect({ projects, project, since, until, transcripts = path.join(os.homedir(), '.claude', 'projects'), excludeRun = null }) {
@@ -534,7 +785,20 @@ export function summaryLines(out) {
   return L;
 }
 
+/** collect.mjs derive: the derived lines of a project's runs (plan 056 slice 2a); `log.mjs note` and its SessionEnd join
+ *  call the same deriveRuns. With no filter, every run (a backfill). */
+function deriveMain(argv) {
+  const a = {};
+  for (let i = 0; i < argv.length; i++) if (argv[i] === '--only-existing' || argv[i] === '--latest') a[argv[i].slice(2)] = true; else if (argv[i].startsWith('--')) a[argv[i].slice(2)] = argv[++i];
+  if (!a.projects || !a.project) { console.error('usage: collect.mjs derive --projects <Vault>/projects --project <id> [--subject S] [--session id | --latest] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--only-existing] [--transcripts <dir>] [--out-dir <dir>]'); return 2; }
+  if (!fs.existsSync(path.join(a.projects, a.project))) { console.error(`collect: no project folder ${a.project}`); return 2; }
+  const r = deriveRuns({ projects: a.projects, project: a.project, subject: a.subject ?? null, session: a.session ?? null, latest: a.latest === true, since: a.since ?? null, until: a.until ?? null, onlyExisting: a['only-existing'] === true, outDir: a['out-dir'] ?? null, ...(a.transcripts ? { transcripts: a.transcripts } : {}) });
+  console.log(`derive: ${r.runs.length} run(s)${r.files.length ? ` -> ${r.files.join(', ')}` : ''}`);
+  return 0;
+}
+
 function main(argv) {
+  if (argv[0] === 'derive') return deriveMain(argv.slice(1));
   const a = {};
   for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) a[argv[i].slice(2)] = argv[++i];
   if (!a.projects || !a.project) { console.error('usage: collect.mjs --projects <Vault>/projects --project <id> [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--transcripts <dir>] [--exclude-run <run>] [--out <file>]'); return 2; }

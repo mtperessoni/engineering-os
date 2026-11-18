@@ -33,6 +33,7 @@ import { locateVault } from '../lib/locate.mjs';
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
 const PR_SYNC = path.join(CORE, 'tools', 'pr-sync', 'sync.mjs');
+const COLLECT = path.join(CORE, 'tools', 'eval', 'collect.mjs');
 const CMD_MAX = 120;
 const TEXT_MAX = 300;
 const DEFAULT_BRANCHES = new Set(['main', 'master', 'develop', 'dev', 'trunk', 'HEAD']);
@@ -760,6 +761,18 @@ function logError(vault, msg) {
   } catch { /* nowhere to write: stay silent */ }
 }
 
+/** Plan 056 slice 2a: a session that ends after its run's note (the Finish session) is joined to the run's derived line.
+ *  Only a line that already names the session is re-derived, by a detached hidden collect.mjs (R-OPS-03), so the hook
+ *  stays fast and never starts a line for a run still open. */
+function joinDerived(vault, digest, spawnFn) {
+  const dir = path.join(vault, 'projects', safe(digest.project), 'metrics', 'runs');
+  if (!digest.session || !isDir(dir)) return;
+  const id = JSON.stringify(String(digest.session));
+  if (!fs.readdirSync(dir).some((f) => /^\d{4}-\d{2}\.jsonl$/.test(f) && fs.readFileSync(path.join(dir, f), 'utf8').includes(id))) return;
+  const opts = { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, EOS_VAULT: vault } };
+  spawnFn(process.execPath, [COLLECT, 'derive', '--projects', path.join(vault, 'projects'), '--project', safe(digest.project), '--session', String(digest.session), '--only-existing'], opts).unref();
+}
+
 /** The harness hook. Never throws, never writes to stdout; failures go to the error log. Returns the exit code (0). */
 export function runHook(input, { vault, write = () => {}, inline = false, spawnFn = spawn } = {}) {
   void write; // the hook prints nothing: SessionStart output would enter the model's context
@@ -768,8 +781,9 @@ export function runHook(input, { vault, write = () => {}, inline = false, spawnF
     if (ev.hook_event_name === 'SessionEnd') {
       if (!ev.transcript_path) throw new Error('SessionEnd without transcript_path');
       if (!fs.existsSync(ev.transcript_path)) return 0; // a session closed before its first message wrote nothing to digest
-      digestFile(ev.transcript_path, { vault, source: 'hook' });
+      const { digest } = digestFile(ev.transcript_path, { vault, source: 'hook' });
       markCursor(vault, ev.transcript_path);
+      joinDerived(vault, digest, spawnFn);
     } else if (ev.hook_event_name === 'SessionStart') {
       if (inline) catchup({ vault, skip: ev.session_id });
       else {
@@ -834,7 +848,14 @@ function main(argv) {
       const cwd = path.resolve(opt('--cwd', process.cwd()));
       const sub = opt('--subject') ? { subject: opt('--subject'), from: 'given' } : noteSubject(vault, cwd, now);
       const project = opt('--project') ?? projectOf(vault, cwd, sub.from === 'ticket' || sub.from === 'given' ? sub.subject : undefined);
-      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), title: opt('--title'), did: opt('--did'), left: opt('--left'), wrong: opt('--wrong'), lesson: opt('--lesson'), session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, now }));
+      const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID;
+      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), title: opt('--title'), did: opt('--did'), left: opt('--left'), wrong: opt('--wrong'), lesson: opt('--lesson'), session, now }));
+      // Plan 056 slice 2a: the run's derived metrics line, from the run the session wrote to (else the subject's newest).
+      // Loaded here so the session hook never pulls in collect; a failure never fails the note.
+      import('../eval/collect.mjs').then(({ deriveRuns }) => {
+        const r = deriveRuns({ projects: path.join(vault, 'projects'), project: safe(project), subject: safe(sub.subject), ...(session ? { session } : { latest: true }), now });
+        if (r.files.length) console.log(`derived: ${r.runs.length} run(s) -> ${r.files.join(', ')}`);
+      }).catch((e) => console.error(`run-log: derive: ${e.message}`));
       return 0;
     }
   } catch (e) { console.error(`run-log: ${e.message}`); return 1; }

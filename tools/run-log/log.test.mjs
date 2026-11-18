@@ -579,6 +579,42 @@ test('review M1: the note CLI links the harness session id', T, () => {
   assert.match(text, /session: sess-from-harness/);
 });
 
+test('plan 056: the note CLI writes the derived line of the run its session wrote to, once per run on a rerun', T, () => {
+  const v = tmpVault();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'runlog-home-')); made.push(home); // no transcripts: never the real home
+  const run = path.join(v, 'projects', 'shop', 'tickets', 'ABC-9', 'runs', 'bug-resolution-r1');
+  fs.mkdirSync(run, { recursive: true });
+  fs.writeFileSync(path.join(run, 'state.yaml'), 'playbook: "bug-resolution"\nsubject: "ABC-9"\nstatus: done\nstarted: "2026-11-02T10:00:00Z"\nupdated: "2026-11-02T10:40:00Z"\n');
+  fs.writeFileSync(path.join(run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-11-02T10:40:00Z', kind: 'gate', id: 'G4', result: 'pass', session: 'sess-from-harness' })}\n`);
+  const note = () => spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--project', 'shop', '--subject', 'ABC-9', '--result', 'ok'],
+    { env: { ...process.env, EOS_VAULT: v, CLAUDE_CODE_SESSION_ID: 'sess-from-harness', HOME: home, USERPROFILE: home }, encoding: 'utf8', windowsHide: true });
+  for (let i = 0; i < 2; i++) assert.equal(note().status, 0);
+  const rows = fs.readFileSync(path.join(v, 'projects', 'shop', 'metrics', 'runs', '2026-11.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(rows.map((r) => [r.run, r.status, r.records.files]), [['shop/tickets/ABC-9/runs/bug-resolution-r1', 'done', 2]]);
+});
+
+test('plan 056: SessionEnd starts the derived-line join, hidden and detached, only for a session a line already names', T, () => {
+  const v = tmpVault();
+  const f = tmpTranscript(path.join(v, 'tx'), 'sess-1234abcd-0000', richSession());
+  const started = [];
+  const spawnFn = (cmd, args, opts) => { started.push({ args, opts }); return { unref() {} }; };
+  runHook(JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: f }), { vault: v, spawnFn });
+  assert.deepEqual(started, [], 'no line names the session: nothing to join');
+  const metrics = path.join(v, 'projects', 'shop', 'metrics', 'runs');
+  fs.mkdirSync(metrics, { recursive: true });
+  fs.writeFileSync(path.join(metrics, 'baseline.jsonl'), `${JSON.stringify({ session: 'sess-1234abcd-0000' })}\n`); // baseline.mjs's, not a derived line
+  runHook(JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: f }), { vault: v, spawnFn });
+  assert.deepEqual(started, [], 'only the month files hold derived lines');
+  fs.writeFileSync(path.join(metrics, '2026-11.jsonl'), `${JSON.stringify({ v: 1, run: 'shop/tickets/ABC-12/runs/bug-resolution-r1', session_ids: ['sess-1234abcd-0000'] })}\n`);
+  runHook(JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: f }), { vault: v, spawnFn });
+  assert.equal(started.length, 1);
+  const { args, opts } = started[0];
+  assert.ok(args[0].endsWith(path.join('eval', 'collect.mjs')));
+  assert.deepEqual(args.slice(1), ['derive', '--projects', path.join(v, 'projects'), '--project', 'shop', '--session', 'sess-1234abcd-0000', '--only-existing']);
+  assert.equal(opts.windowsHide, true);
+  assert.equal(opts.detached, true);
+});
+
 test('review M2 and M4: cursor marks merge, survive another writer, and match any spelling of the path', T, () => {
   const v = tmpVault();
   const root = path.join(v, 'claude-projects');
