@@ -169,3 +169,21 @@ About 150 minutes over four commits: slice 1a 60, slice 1b 20, slice 2 35, slice
     - the playbook-authoring README and efficiency (EFF-29, The debt) are updated;
     - the feature-development PRD's start-load row now says "reported".
   - Suites: 306 tests, 304 pass. The 2 failures are the baseline ones. The doc audit of the touched docs exits 0.
+- 2026-11-18, landing:
+  - Plan 056 landed on `main` at `da72c4a`, through its own session. The model-ID lines landed in `d7f181b`.
+  - On the owner's answer ("Eu levo o 058 a main"), `plan-058-s2` was merged with no conflicts as `54086fb`. Full suite before and after: the same 3 failures as `main`, the third being the pr-review huge-message timing test. `plan-059` was rebased on it.
+- Slice 1b:
+  - The 4k-token body and 8k load caps of `feature-development-skill.test.mjs` are now diagnostics.
+  - Also removed: the 14k-character cap of `ticket-tester-skill.test.mjs`, and a 4th cap the first scan missed, the 8 KB one of `pr-feedback-skill.test.mjs`.
+  - Ship §2 names the "Merged dev into" commit again, with a test that was red first.
+- Slice 2:
+  - R-REV-01 defines a worse round: more Critical and High than the round before, over the same scope; on a fix diff, only the findings inside it. `exceptions.md` §3 cites it.
+  - pr-feedback counts its rounds within one request.
+  - `loop-caps.test.mjs` checks that a review cap cites R-REV-01 or `exceptions.md`, not the exact phrase. Its 2 new tests were red first.
+- Slice 3:
+  - D1-A and the visual "note only" option conflicted with plan 056's O1, the owner's answer of the same morning: the ticket is followed strictly, the layout matches the frame, and the run stops and asks under hyper too. Asked at once (R-ASK-01). The owner chose to keep O1 and cut the cost:
+    - fidelity: the `not performed` and `unclear` lines go in one fidelity question, numbered by item, with the fact the judge lacked; still a stop, hyper too;
+    - visual: a difference in an item, its order, copy, state, position or size is still a question, one per frame; rendering noise is not a difference.
+  - D1 of this plan is therefore replaced by those answers. `checks.mjs g1` is unchanged, since it still takes one answer line per item.
+  - feature-development states the noise rule in its own `tests.md`, because it loads no `ac-verify.md` (its "no contract machinery" test).
+- Full suite: 2,122 tests, 2,118 pass; the 3 failures are on `main` too. No size assertion is left in the skill tests but the spec's 500 lines and 1,024 characters (scan recorded in the session).

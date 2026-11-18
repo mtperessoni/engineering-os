@@ -42,7 +42,7 @@ An exit that ends the run goes to Finish (`shared/dod.md`) with outcome `partial
 | Retry of one step | 1 retry, with a named change of approach | `X-REPEAT` |
 | The same check failing the same way | twice ([R-TEST-03]) | `X-REPEAT` |
 | Fixes tried for one hypothesis | 3 failed fixes | Stop, question the approach, `X-REPEAT` |
-| Review rounds | 5, and a round worse than the one before ([R-REV-01]) | Stop and ask |
+| Review rounds | 5, and a worse round as [R-REV-01] defines it | Stop and ask |
 | Questions in one batch | 5 | Proceed with the proposed defaults, or stop |
 | Time and context | [R-DEL-02], [R-CTX-01] | `X-BUDGET` |
 | Subagent hand-overs at the call ceiling | 2 for one piece of work (run-contract §4b) | Stop and ask |

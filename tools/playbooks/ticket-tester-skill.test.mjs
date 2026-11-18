@@ -20,7 +20,6 @@ test('SKILL.md is an index: it names each step and holds none of their text', T,
   const skill = read(SKILL, 'SKILL.md');
   assert.match(skill, /\|\s*Read on entry\s*\|/);
   assert.equal([...skill.matchAll(/^\d+\. \*\*/gm)].length, 0);
-  assert.ok(skill.length < 14000, `${skill.length} characters`);
 });
 
 for (const brief of ['plan-brief.md', 'prove-brief.md', 'fix-brief.md']) {

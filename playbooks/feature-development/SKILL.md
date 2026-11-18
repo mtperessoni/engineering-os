@@ -99,7 +99,7 @@ Read only the ticket's status and last update again: a new or changed AC is aske
 
 On the answer, per item, in deploy order:
 1. `ledger.mjs has <run> --kind side_effect --action <action> --target <target>`: exit 0 means done, so skip it.
-2. Before a push: `git merge-base HEAD origin/<pr_base>` equals the recorded base, `git log origin/<pr_base>..HEAD` lists only this run's commits, and no PR of that branch is already merged. A branch that moved on the host (a base sync) is merged, never rebased or forced: its new merge base becomes the recorded base, the host's merge commit counts as the run's, and the related tests rerun at the merged HEAD before the push, with no new question. Any other mismatch, or a conflict, is asked now.
+2. Before a push: `git merge-base HEAD origin/<pr_base>` equals the recorded base, `git log origin/<pr_base>..HEAD` lists only this run's commits, and no PR of that branch is already merged. A branch that moved on the host (a base sync, such as a "Merged dev into" commit) is merged, never rebased or forced: its new merge base becomes the recorded base, the host's merge commit counts as the run's, and the related tests rerun at the merged HEAD before the push, with no new question. Any other mismatch, or a conflict, is asked now.
 3. Act through the host procedure or the `tracker` binding, append the `side_effect` line, and read back what was stored. A difference is reported, never fixed unasked.
 
 G4.4 passes when every item has its answer and each yes ran. A C goes under Not done. Watch a push that ran (`shared/watch.md`).
