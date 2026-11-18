@@ -218,3 +218,8 @@ For the plan:
       - ticket-tester's push and its exits list cite the new stops;
       - `loop-caps.test.mjs` scans every playbook for round caps and push steps.
     - Not done: feature-development's "Merged dev into" marker stays cut. The file sits at its 4,000-token test limit, which is put to the owner.
+  - Recheck: all 13 findings fixed. Two Mediums stay open, both owner decisions:
+    - the GH_GUARD gaps: a GraphQL approve with `publishes` on, and `gh pr close` or `gh pr edit` in draft mode, all caught only by the breach check;
+    - the pr-feedback watch ran after the replies, which `--hyper` skips. This one is now fixed: the watch starts at step 2.
+  - Suites at the merged HEAD: 295 of 301 pass. The 2 failures are on main too.
+  - Main is not fast-forwarded. The shared checkout holds an uncommitted model-ID line in `feature-development/SKILL.md` that belongs to no session, so git refuses the merge; the owner decides.
