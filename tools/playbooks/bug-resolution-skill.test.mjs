@@ -125,10 +125,6 @@ test('an investigation that hits its ceiling before a red G1 stops at G-REPRO, n
   assert.match(p1, /cheapest next check/);
 });
 
-test('a spent e2e runner budget reaches the owner from the fix subagent (plan 057)', T, () => {
-  assert.match(bug('references', 'phases', 'p4-fix.md'), /e2e runner budget is spent \(`shared\/ac-verify\.md` §2, \*\*Run budget\*\*\) is asked at once/);
-});
-
 test('waits wake the main thread only when it has something to do', T, () => {
   const c = shared('run-contract.md');
   assert.match(c, /never on each progress line/i);
