@@ -58,6 +58,7 @@ Every playbook needs the same run-time mechanics: create or resume run state, re
 | [writing-steps.md](writing-steps.md) | You write or rewrite a step or a `Load:` line |
 | [gates-and-evidence.md](gates-and-evidence.md) | You place a gate, define evidence or word a claim |
 | [branching-and-exceptions.md](branching-and-exceptions.md) | You add an exception, route, resume path, handoff, escalation or loop limit, or a run left the happy path |
+| [loops.md](loops.md) | You add or change a loop (retry, round, fix-to-green, watch after a push, scheduled job), or a run loops without converging |
 | [definition-of-done.md](definition-of-done.md) | Before review, merge or promotion: owner-rule map and maturity criteria |
 | [templates/](templates/) | You scaffold a playbook (`SKILL.md.tmpl`), a run state or a report |
 
