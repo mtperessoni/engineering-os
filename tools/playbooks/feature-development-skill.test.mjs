@@ -252,3 +252,53 @@ test('plan 056: a linked frame needs a capture, and its differences are one numb
   assert.match(t, /- Design: when the ticket links a frame, one capture per frame at its width/);
   assert.match(t.slice(t.indexOf('## 5.')), /each frame's visual differences are one numbered question there too/);
 });
+
+// Plan 061 (audit of a feature run, 2026-11-18): about 95 of 242 minutes were rework. Layout was compared by eye against
+// frame PNGs by executors without the design connector; the owner found three differences by hand that one design-context
+// read settled at once.
+test('plan 061: the design spec is read by values once, at the Map, and every later phase measures against it', T, () => {
+  const parity = shared('design-parity.md');
+  for (const part of [/## 1\. The design spec/, /## 2\. Building from it/, /## 3\. Measuring against it/, /## 4\. Differences/, /get_design_context/, /radius per corner/, /`system`/, /getComputedStyle/, /scale 2/, /never reads the design tool/]) assert.match(parity, part);
+  assert.match(parity, /owner's words decide/);
+  const map = read('assets/map-brief.md');
+  assert.match(map, /`\{skill\}\/shared\/design-parity\.md` §1/);
+  assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /design spec/);
+  const b = read('assets/build-brief.md');
+  assert.match(b, /item 6/);
+  const reads = b.slice(b.indexOf('**Read**'), b.indexOf('**Settled inputs'));
+  assert.ok((reads.match(/^\d+\. /gm) ?? []).length <= 5, 'the spec adds no path to the build brief');
+  const t = read('references/tests.md');
+  assert.match(t, /- Design: when the ticket links a frame, one capture per frame at its width[^\n]*`\{skill\}\/shared\/design-parity\.md` §3/);
+});
+
+test('plan 061: a request to test an open PR is routed, and testing and completing it verifies first', T, () => {
+  const read4 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
+  assert.match(read4, /An open PR[^.]*holds the implementation[^.]*only to test[^.]*ticket-tester/);
+  assert.match(read4, /\*\*Verify first\*\*[^\n]*writes only item 6, the design spec[^\n]*`references\/tests\.md` §2[^\n]*before the rest of Map/);
+  assert.match(read4, /intercepted/);
+  assert.match(read4, /detached worktree[^\n]*specs left uncommitted/);
+  assert.match(read4, /second Map dispatch keeps item 6/);
+});
+
+test('plan 061: the plan asks once for every shared write, and never defaults against the owner\'s words', T, () => {
+  const p = read('assets/plan.md');
+  assert.match(p, /every record a proof creates on a shared environment/);
+  assert.match(p, /owner decides/);
+  assert.match(read('assets/map-brief.md'), /every record a proof creates on a shared environment/);
+  assert.match(skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests')), /not answered at the plan/);
+});
+
+test('plan 061: an environment fact the owner states is checked before Build', T, () => {
+  const plan = skill().slice(skill().indexOf('## Plan'), skill().indexOf('## Build'));
+  assert.match(plan, /states a fact about an environment[^.]*one read-only command before Build/);
+});
+
+test('plan 061: one build executor per repository, and a request after Finish is a new run', T, () => {
+  const build = skill().slice(skill().indexOf('## Build'), skill().indexOf('## Review'));
+  assert.match(build, /one per repository/);
+  const fin = skill().slice(skill().indexOf('## Finish'));
+  assert.match(fin, /after `status: done`[^.]*`r<N\+1>`/);
+  assert.match(fin, /its own `report\.md`/);
+  assert.match(fin, /Its plan is one item[^\n]*at G1\.9, shown, and it stops there/);
+  assert.match(build, /`build-lines-<repo>\.txt`/);
+});

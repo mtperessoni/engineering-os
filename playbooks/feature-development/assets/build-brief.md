@@ -6,7 +6,7 @@ Read when: Build starts. Rendered by the main thread into `subagents/build-brief
 
 **Read** (at most 5 paths), now:
 1. `{run}/sheets/plan.md`, the approved plan.
-2. `{run}/work/impact-map.txt`: item 1's edit points, each read by range at its `path:symbol:lines@sha12`. Search only when a pointer does not hold at HEAD, and report the file.
+2. `{run}/work/impact-map.txt`: item 1's edit points, each read by range at its `path:symbol:lines@sha12`. Search only when a pointer does not hold at HEAD, and report the file. For a UI element, item 6's design-spec rows give its values, used as `{skill}/shared/design-parity.md` §2 says; never approximate one from an image.
 3. `{run}/intake.md`, only for an AC's exact wording.
 Read when the main thread continues you, and not before:
 4. The `{run}/subagents/review-r<n>.txt` its message names, for a review round.

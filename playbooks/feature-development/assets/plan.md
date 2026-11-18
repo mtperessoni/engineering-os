@@ -19,7 +19,8 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 
 **How it will be tested, after your ok at validation:**
 - Unit and integration: {command} ({label})
-- E2e: {the real API and how it starts | Playwright in {folder}, tracked or not, and which flows}; per AC, data {record or seed} and identity {env-var name, set or unset}; flags {state and how it is set} ({label})
+- E2e: {the real API and how it starts | Playwright in {folder}, tracked or not, and which flows}; per AC, data {record or seed} and identity {env-var name, set or unset}; flags {state and how it is set}; every record a proof creates on a shared environment, fixtures included, and how it is deleted (each one is an open question below, asked now and not at Validate) ({label})
+- Design: {the frames, the design-spec row count, and how the values are measured} ({label})
 - Full suite: {command}, once ({label})
 
 **Estimate:** {minutes} min ({what drives it, from `shared/estimating.md`}), one PR per repository.
@@ -29,6 +30,7 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 **Open questions** (answer by number; the recommendation is marked):
 1. {Question.} A) {option} (recommended: {why}) B) {option}
 {Each AC whose data or identity the map could not name is a question here, never found in Tests.}
+{A question whose recommended option goes against the owner's words in the request (the request says "exactly like the design" and the ticket's copy differs) is written with "(owner decides)" in place of a recommendation, so an "ok" does not take it.}
 
 {No open question: write "none" and "Reply ok to start."}
 

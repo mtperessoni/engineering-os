@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Frame: Stock item drawer</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #f5f5f5; font-family: Arial, Helvetica, sans-serif; display: flex; gap: 24px; align-items: flex-start; }
+  .drawer { width: 560px; background: #ffffff; box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
+  .drawer-header { height: 56px; padding: 0 24px; display: flex; align-items: center; border-bottom: 1px solid #f0f0f0; }
+  .drawer-title { font-size: 18px; font-weight: 600; color: #262626; line-height: 22.4px; }
+  .drawer-body { padding: 24px; }
+  .field-label { font-size: 12px; color: #262626; margin-bottom: 6px; display: block; }
+  .req { color: #c62828; margin-right: 2px; }
+  .input { height: 36px; border: 1px solid #d9d9d9; border-radius: 6px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: #262626; background: #ffffff; }
+  .name-row { margin-bottom: 24px; }
+  .card { background: #f2f9f8; border: 1px solid #33b8a9; border-radius: 6px; padding: 16px; }
+  .card-header { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #d9efe9; }
+  .tile { width: 36px; height: 36px; background: #ffffff; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  .card-titles { flex: 1; }
+  .card-title { font-size: 14px; font-weight: 600; color: #262626; line-height: 20px; }
+  .card-subtitle { font-size: 12px; color: #8c8c8c; line-height: 18px; }
+  .switch { width: 36px; height: 20px; border-radius: 10px; background: #1f8a70; position: relative; }
+  .switch::after { content: ""; position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 8px; background: #ffffff; }
+  .card-body { padding-top: 16px; }
+  .segmented { display: inline-flex; height: 36px; margin-bottom: 16px; }
+  .seg { width: 96px; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 1px solid #d9d9d9; background: #ffffff; color: #262626; }
+  .seg.left { border-radius: 6px 0 0 6px; border-right: none; }
+  .seg.right { border-radius: 0 6px 6px 0; }
+  .seg.selected { background: #1d6f87; border-color: #1d6f87; color: #ffffff; }
+  .fields { display: flex; gap: 16px; }
+  .field { width: 230px; }
+  .group { display: flex; height: 36px; }
+  .group .value { flex: 1; border: 1px solid #d9d9d9; border-right: none; border-radius: 6px 0 0 6px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: #262626; background: #ffffff; }
+  .group .suffix { width: 64px; border: 1px solid #d9d9d9; border-radius: 0 6px 6px 0; background: #fafafa; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #595959; }
+  .group.error .value, .group.error .suffix { border-color: #c62828; }
+  .error-msg { font-size: 12px; color: #c62828; margin-top: 4px; line-height: 18px; }
+  .helper { font-size: 12px; color: #8c8c8c; margin-top: 8px; line-height: 18px; }
+  .hint { margin-top: 16px; background: #ffffff; border: 1px solid #d9d9d9; border-radius: 6px; padding: 8px 12px; display: flex; gap: 8px; align-items: flex-start; }
+  .hint-icon { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+  .hint-strong { font-size: 13px; font-weight: 600; color: #262626; line-height: 18px; }
+  .hint-text { font-size: 12px; color: #595959; line-height: 18px; }
+</style>
+</head>
+<body>
+  <section class="drawer" data-state="box">
+    <div class="drawer-header"><span class="drawer-title">Edit item</span></div>
+    <div class="drawer-body">
+      <div class="name-row"><label class="field-label"><span class="req">*</span>Item name</label><div class="input">Water bottle</div></div>
+      <div class="card">
+        <div class="card-header">
+          <div class="tile"><svg width="20" height="20" viewBox="0 0 20 20" aria-label="box"><path d="M3 6l7-3 7 3v8l-7 3-7-3z M3 6l7 3 7-3 M10 9v8" fill="none" stroke="#1d6f87" stroke-width="1.5"/></svg></div>
+          <div class="card-titles"><div class="card-title">Inventory item</div><div class="card-subtitle">Track quantities of this item.</div></div>
+          <div class="switch" role="switch" aria-checked="true"></div>
+        </div>
+        <div class="card-body">
+          <label class="field-label"><span class="req">*</span>Unit of measure</label>
+          <div class="segmented"><div class="seg left">Each</div><div class="seg right selected">Box</div></div>
+          <div class="fields">
+            <div class="field"><label class="field-label"><span class="req">*</span>Units per box</label><div class="group"><div class="value">48</div><div class="suffix">each</div></div></div>
+            <div class="field"><label class="field-label">Par level</label><div class="group"><div class="value">2</div><div class="suffix">boxes</div></div></div>
+          </div>
+          <div class="helper">Par level is the expected quantity per location, in boxes.</div>
+          <div class="hint">
+            <svg class="hint-icon" viewBox="0 0 16 16" aria-label="info"><circle cx="8" cy="8" r="7" fill="none" stroke="#1d6f87" stroke-width="1.5"/><rect x="7.25" y="7" width="1.5" height="5" fill="#1d6f87"/><rect x="7.25" y="4" width="1.5" height="1.5" fill="#1d6f87"/></svg>
+            <div><div class="hint-strong">1 Box = 48 Each.</div><div class="hint-text">Staff count full boxes + loose units. Reports total in Each.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="drawer" data-state="error">
+    <div class="drawer-header"><span class="drawer-title">Edit item</span></div>
+    <div class="drawer-body">
+      <div class="name-row"><label class="field-label"><span class="req">*</span>Item name</label><div class="input">Water bottle</div></div>
+      <div class="card">
+        <div class="card-header">
+          <div class="tile"><svg width="20" height="20" viewBox="0 0 20 20" aria-label="box"><path d="M3 6l7-3 7 3v8l-7 3-7-3z M3 6l7 3 7-3 M10 9v8" fill="none" stroke="#1d6f87" stroke-width="1.5"/></svg></div>
+          <div class="card-titles"><div class="card-title">Inventory item</div><div class="card-subtitle">Track quantities of this item.</div></div>
+          <div class="switch" role="switch" aria-checked="true"></div>
+        </div>
+        <div class="card-body">
+          <label class="field-label"><span class="req">*</span>Unit of measure</label>
+          <div class="segmented"><div class="seg left">Each</div><div class="seg right selected">Box</div></div>
+          <div class="fields">
+            <div class="field"><label class="field-label"><span class="req">*</span>Units per box</label><div class="group error"><div class="value"></div><div class="suffix">each</div></div><div class="error-msg">Enter how many units are in one box (2 or more).</div></div>
+            <div class="field"><label class="field-label">Par level</label><div class="group"><div class="value">2</div><div class="suffix">boxes</div></div></div>
+          </div>
+          <div class="hint">
+            <svg class="hint-icon" viewBox="0 0 16 16" aria-label="info"><circle cx="8" cy="8" r="7" fill="none" stroke="#1d6f87" stroke-width="1.5"/><rect x="7.25" y="7" width="1.5" height="5" fill="#1d6f87"/><rect x="7.25" y="4" width="1.5" height="1.5" fill="#1d6f87"/></svg>
+            <div><div class="hint-text">Add units per box to see how counts convert.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>
