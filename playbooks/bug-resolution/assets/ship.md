@@ -6,7 +6,7 @@ Facts (shared/outward.md §3)
 - **ACs:** {confirmed}/{total} confirmed; failed: {rows | none}; untested or partly met: {each row and what would prove it | none} ({label}, E-S20).
 - **Side effects checked:** {each caller or consumer outside the reproduced flow that the go-ahead listed (`work/diagnosis/options.md`), and how HEAD exercised it: test, e2e flow or read}; not checked: {each, and why | nothing} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Diff: {repository: files changed, +/- lines} ({label}, {evidence ID}). review: {N}/5 at {sha12} ({EP-review and lenses | core passes only}). Open findings: {none | list with severity}.
-- Final verification at {sha12}, after the last review round{; commits since it, unreviewed under G4's rule: sha12 and what each changes}: regression test {N}/{N}; related checks {result}; e2e of touched flows {result | not run: no UI runner bound}; full suite vs baseline {result | not run: small fix (item 0.s)}; manual checks pending: {items 0.n | none} ({label}, E-S20).
+- Diagnosis: as approved at the go-ahead (sheets/go-ahead.md; report.md at Finish). Final verification: evidence/final.md at {sha12}{; commits since it, unreviewed under G4's rule: sha12 and what each changes}; full suite {vs baseline in final.md | not run: small fix (item 0.s)}; manual checks pending: {items 0.n | none} ({label}, E-S20).
 - Bases: {repository: pr_base (binding | default | corrected at go-ahead); base check {pass | mismatch: what}} ({label}, {evidence ID}).
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
 - Outside the project: {none | producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
@@ -31,7 +31,7 @@ Choices (answer by number; A yes, B yes with your edits, C no, which goes to Nex
      Evidence: {links}
      Ticket: {key}
 3. {Only with a tracker} Post the ticket comment as rendered (ship/ticket-comment.md, at most 15 lines). A) B) C)
-   {reproduction and its regression test; root cause and attribution; fix and PR link; AC n/n; what QA checks and with which flags; what is not done; media links. Security route: no payload, no working steps against a deployed environment, no affected identities or records}
+   {from assets/ticket-comment.md. Security route: no payload, no working steps against a deployed environment, no affected identities or records}
 4.{n} {Only when real} Upload {media file} to {ticket | PR}. A) B) C)
    {On A: once the read-back confirms, delete the local file from vault evidence and the product tree ([outward.md §5 step 4]).}
 {Only when real} Group line: "1.* 2.* A as rendered" answers every push and PR item.

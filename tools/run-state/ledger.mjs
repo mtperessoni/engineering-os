@@ -2,6 +2,7 @@
 // ledger: the run's append-only history (run contract §4). Node, no dependencies.
 //   node ledger.mjs append <run> <kind> <json | @file | ->   validate the kind's fields, add ts, append one line
 //   node ledger.mjs append <run> --batch <@file | ->         one "<kind> <json>" per line; all validated, then one write
+//                                                                  a staging @file inside the run, outside evidence/, is deleted once appended (plan 056)
 //   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs labels` first (ids of the lines being appended count), or nothing is appended, exit 1
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
@@ -751,6 +752,15 @@ function readBatch(arg) {
   return items;
 }
 
+/** The batch file to delete after its append: an @file inside the run and outside evidence/ (a staging file, plan 056 2b). */
+function stagingFile(run, arg) {
+  if (!arg?.startsWith('@')) return null;
+  const f = path.resolve(arg.slice(1));
+  const rel = path.relative(run, f);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep)[0] === 'evidence') return null;
+  return f;
+}
+
 const USAGE = 'usage: ledger.mjs append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" per line, all or nothing) [--check <file>]... | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
 
 function main(argv) {
@@ -765,6 +775,8 @@ function main(argv) {
         const warnings = [];
         const objs = appendMany(path.resolve(run), readBatch(json), { check, warnings });
         console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')}) at ${objs[0].ts}`);
+        const staged = stagingFile(path.resolve(run), json);
+        if (staged) { fs.rmSync(staged, { force: true }); console.log(`deleted the staging file ${path.relative(path.resolve(run), staged).split(path.sep).join('/')}`); }
         for (const w of warnings) console.log(w);
         for (const l of booksLines(path.resolve(run))) console.log(l);
         return 0;

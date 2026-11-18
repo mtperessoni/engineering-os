@@ -5,7 +5,7 @@ Rendered by the main thread into `subagents/investigate-brief.md` and passed as 
 **Goal.** Reproduce the reported defect of {subject} with a test that fails at the base for the reported reason, then diagnose and attribute it. You are the investigation subagent of a bug-resolution run: you run steps 9, 10 and 12 to 14 as written in the phase files below, and nothing else.
 
 **Read** (at most 5 paths), now:
-1. `{run}` (the run folder: `intake.md`, `work/context-map.md`, `evidence/E-S3.md`, `evidence/E-S8.md`, `evidence/E-S8-preflight.md` and the pre-flight answers are your inputs)
+1. `{run}` (the run folder: `intake.md` with its bindings, `work/context-map.md`, `evidence/E-S8.md`, `evidence/E-S8-preflight.md` and the pre-flight answers are your inputs)
 2. `{skill}/references/phases/p1-reproduce.md` (steps 9 and 10)
 3. `{skill}/references/reproduction.md`
 Read when step 12 starts, and not before:

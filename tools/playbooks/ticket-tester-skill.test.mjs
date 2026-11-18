@@ -88,11 +88,12 @@ test('the matrix G-AC reads holds the base runs', T, () => {
 
 test('no ledger line is appended twice, and none is left behind', T, () => {
   const contract = read(CORE, 'playbooks', '_shared', 'run-contract.md');
-  assert.match(contract, /<name>-lines\.appended-<k>\.txt/);
+  // Plan 056 2b: the append deletes the staging file it appended (no .appended-<k> copy); a refused batch keeps it
+  // (ledger.test.mjs proves both in code).
+  assert.match(contract, /`--batch @<file>` deletes that file once its lines are in[^\n]*so no line goes in twice/);
   const resume = read(CORE, 'playbooks', '_shared', 'resume.md');
   assert.match(resume, /First append any `subagents\/<name>-lines\.txt` left/);
   assert.match(contract, /--batch @<run>\/subagents\//, 'a batch path resolves against the working directory');
-  assert.match(contract, /only on exit 0/, 'a refused batch keeps its file');
   assert.match(contract, /subagents\/<name>-id\.txt/);
   assert.match(resume, /E-<step>-dev-<n>/);
   const fix = read(SKILL, 'assets', 'fix-brief.md');

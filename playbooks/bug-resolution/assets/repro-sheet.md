@@ -11,7 +11,7 @@ Facts (no answer needed)
 - Context map: {the symptom's path in one line}, work/context-map.md ({label}, E-S7).
 - Outside the project: {none: {why} | producer or dependency: what the run needs from it, owner {team}, meanwhile {what the run does}; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations, other than the inputs above: {each, with the fact it rests on ({label}, {evidence ID}) | none ({label}, E-S3)}.
-- No tracked file changed and nothing was posted: main checkouts as in evidence/E-S5.md, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).
+- No tracked file changed and nothing was posted: main checkouts as in E-S5, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).
 - Worktrees: the test and its output are in evidence/repro/ and out of the tree; the detached trees this run made stay until the ticket is merged ({label}, E-S11-1).
 
 Choices (answer by number; the recommended answer is marked)

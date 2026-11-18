@@ -4,7 +4,7 @@ Read when: writing a message that hands control back to the owner: the summary o
 
 Write it to `<run>/final-message.md` (a summary printed at a gate: `<run>/sheets/message-<gate id>.md`), in the owner's language, append the gate snapshot (`E-<gate id>-snap`, run-contract §6; at Finish cite `E-Finish-snap`, already written by `shared/dod.md` step 3), then run the label check of run-contract §7 on it and print it only at exit 0.
 
-The message is a summary, not a second copy: the sheet or `report.md` holds the full story (defaults, deviations, not done, every claim), and the message points to it. Why: the same facts written twice cost a run its tokens twice and drift apart (EFF-28).
+At a gate the sheet holds the story and the message points to it. At Finish it is the story, told once: `report.md` holds the diagnosis and proofs, the ship sheet and ticket comment their own part. Why: the same facts written twice cost a run its tokens twice and drift apart (EFF-28).
 
 ## Template
 
@@ -16,7 +16,8 @@ The message is a summary, not a second copy: the sheet or `report.md` holds the 
 - {Same} **Side effects checked:** {what was checked and how}; not checked: {what | nothing} ({confirmed | probable}, {E-id})
 - {Only the other claims the owner decides on: the reproduction or proof, the cause, the change; at most three} ({confirmed | probable}, {E-id})
 - {Pointer to the sheet or report.md, and to each drafted body with its state and size: "drafted in ship/ticket-comment.md, 11 lines, not posted"} ({confirmed}, {E-id})
-- {Only when a deviation was taken since the last sheet: each one} ({confirmed}, E-{step}-dev-{n})
+- {Only when a deviation was taken since the last sheet: each one; at Finish, the run's defaults and deviations} ({confirmed}, E-{step}-dev-{n})
+- {At Finish} **Not done:** {each item with an estimate and where it goes: Next, a new delivery, a handoff | none} ({label}, {E-id})
 - {Hyper mode only, `shared/hyper.md` §2} **Assumed decisions:** {sheet item: option taken, because …; or none} ({confirmed}, E-{gate id}-snap)
 - Time: {minutes since the go-ahead answer} of the go-ahead estimate {min}; {total elapsed_min} in all against the scope estimate {min} ({confirmed}, E-{gate id}-snap, {E-id of each estimate})
 
@@ -29,7 +30,7 @@ Choices (answer by number; the sheet's numbers; the recommended answer is marked
 
 - **Headline**: the first line states the outcome (`done`, `partial`, `abandoned`, or the gate the run waits at) and what left the machine, from the newest snapshot (run-contract §5a, §6). It ends with its label like any fact line.
 - **Verdict first**: at a ship sheet and at a Finish that changed code, the three verdict lines come right after the headline, so "is it safe, are the ACs met, what can it break" is answered before the owner asks (on 2026-11-09 those questions cost about eight owner turns).
-- **Item numbers**: a message that relays a sheet keeps the sheet's numbers (`2A`, `3C`, `6.1`); a message at Finish uses the numbers of `report.md` Next.
+- **Item numbers**: a message that relays a sheet keeps the sheet's numbers (`2A`, `3C`, `6.1`); a message at Finish numbers its own Next.
 - **Choices end it**: nothing follows the last choice. A dry-run or stop note, the recommended answer string and any pointer go above the choices, each with its label when it states something.
 - **Numbered lines are choices**: a fact is written as a bullet, never on a numbered line, because the label check reads a numbered line as a choice.
 - **Counts** equal the sheet's; the time cites the snapshot (run-contract §6, §7).

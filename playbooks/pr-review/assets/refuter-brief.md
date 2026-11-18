@@ -1,6 +1,6 @@
 # Refuter brief
 
-Fill this when step 16 dispatches the fresh refuter, and save it as `subagents/refuter-brief.md`, one claim block per standing Critical and `probable` High. It carries no reasoning, no severity argument and no other finding, so the refuter judges each claim from the code alone; that independence is what makes its "stands" worth more than yours. The report goes to `subagents/refuter-report.txt`; the dispatch gets a `step` line with `agent`, `model`, `brief`, `report` and `minutes` (contract §4).
+Fill this when step 16 dispatches the fresh refuter, and save it as `subagents/refuter-brief.md`, one claim block per standing Critical and `probable` High. It carries no reasoning, no severity argument and no other finding, so the refuter judges each claim from the code alone; that independence is what makes its "stands" worth more than yours. The report goes to `subagents/refuter-report.txt`; the dispatch gets a `step` line with `agent`, `brief` and `report` (contract §4).
 
 ```text
 You are a read-only refuter. Do not edit, run git commands that change anything, post, approve or resolve.
