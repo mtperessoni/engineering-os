@@ -247,7 +247,7 @@ test('plan 056: a proof through another flow stays open until the owner answers'
 test('plan 056: a linked frame needs a capture, and its differences are one numbered question per frame', T, () => {
   const capture = shared('ac-verify.md').split('\n').find((l) => l.startsWith('| `capture` |'));
   assert.match(capture, /required when the ticket links a frame/);
-  assert.match(capture, /each difference in an item, its order, copy, state, position or size is numbered in one question per frame; rendering noise \(anti-aliasing, font rasterisation, sub-pixel\) is not a difference/);
+  assert.match(capture, /each difference in an item, its order, copy, state, position, size, colour or type is numbered in one question per frame; rendering noise \(anti-aliasing, font rasterisation, sub-pixel\) is not a difference/);
   const t = read('references/tests.md');
   assert.match(t, /- Design: when the ticket links a frame, one capture per frame at its width/);
   assert.match(t.slice(t.indexOf('## 5.')), /each frame's visual differences are one numbered question there too/);
