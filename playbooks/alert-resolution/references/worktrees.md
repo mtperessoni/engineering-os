@@ -1,5 +1,7 @@
 # Worktrees
 
+Read when the Worktrees phase starts.
+
 Every removal needs the owner's yes, one reply per batch: a removal cannot be undone for ignored files. The summary already groups them by repository and risk, so the list repeats those groups and never one line per worktree.
 
 | Group | Means | On the list |

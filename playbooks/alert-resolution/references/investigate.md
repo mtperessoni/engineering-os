@@ -1,5 +1,7 @@
 # Investigate
 
+Read when the Investigate phase starts.
+
 For what no process covers: an alert nobody wrote a file for, a red check or failed agent no live session owns, a process that misbehaves in a way its file does not explain, or a problem the owner named, alert or not.
 
 This skill's list of problems is not the limit of what you can solve. Think it through as an engineer would: nothing here is off limits to read, and any tool, command or idea that fits is fair, including a web search for an unfamiliar error or a tool's own documentation. Keep private details (names, tickets, tokens, client data) out of what you search ([R-OUT-01]).

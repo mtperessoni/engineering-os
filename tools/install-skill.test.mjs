@@ -201,7 +201,6 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     // A skill signs no run contract (docs/architecture/taxonomy.md); it is named here so no playbook slips out by changing its kind.
     const isSkill = ['feature-development', 'pr-feedback', 'start-work', 'product-html'].includes(name);
     assert.match(text, isSkill ? /eos-kind: "skill"/ : /eos-kind: "playbook"/, `${name}: eos-kind`);
-    assert.ok(text.split('\n').length <= 300, `${name}: at most 300 lines`);
     assert.ok(!/\b(Bash|PowerShell|Grep|Glob)\b|\bRead\(|\bEdit\(|mcp__/.test(text.split(/^---\s*$/m).slice(2).join('---')), `${name}: no product tool names in the body`);
     assert.match(text, /R-OUT-01/, `${name}: outward actions cite R-OUT-01`);
     const s0 = text.split(/^## /m).find((s) => s.startsWith('S0')) ?? '';

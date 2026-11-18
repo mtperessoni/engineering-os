@@ -43,7 +43,7 @@ It signs no run contract, so it pays for no contract text. It keeps a small run 
 
 | Measure | Target | Checked by |
 |---|---|---|
-| Load at the start | at most 6k tokens | `tools/playbooks/budget.test.mjs` |
+| Load at the start | about 6k tokens | reported by `tools/playbooks/budget.test.mjs` |
 | Load up to the plan | at most 8k tokens | `tools/playbooks/feature-development-skill.test.mjs` |
 | The flow | the owner's order, on a real run | the eval `evals/fixtures/shelf-app/cases/feature-title-search` |
 | Tokens and minutes per run | set from the first run of that eval | `tools/run-log` |

@@ -1,5 +1,7 @@
 # Idle sessions
 
+Read when the Idle sessions phase starts.
+
 Tabs that finished their turn over an hour ago, wait for nobody and have no background job running. Each holds a Claude process and its MCP servers in memory, and its context alert means nothing while it is parked: there is no slice to hand off.
 
 List them under one number: name, repository, idle time, memory. The owner's reply names the tabs ("all", or "s1, s4"). Say what closing them would free in total and how much RAM is free now (the summary's first line); on a machine with plenty free, one line is enough.
