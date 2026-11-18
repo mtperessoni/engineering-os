@@ -75,11 +75,10 @@ Verify in proportion:
 Skip this section under `--draft`, and steps 3 to 5 under `--hyper` (`shared/hyper.md`): replies wait. Print the closing table in the same response as the first outward call, so the owner sees it at the permission prompt. A denied call stops that PR's outward steps. Per PR:
 
 1. Re-read the PR state, the remote head and the comments. Remote head moved or PR no longer open: stop and report. A new comment to fix waits for the next round.
-2. Push with no force: `git -C <worktree> push origin HEAD:refs/heads/<source>`. Confirm the SHA with `git ls-remote`.
+2. Push with no force: `git -C <worktree> push origin HEAD:refs/heads/<source>`. Confirm the SHA with `git ls-remote`, then start `shared/watch.md` in the background.
 3. Put every reply in one `replies.json`, in English ([R-LANG-01]). In one shell call per PR, build each body with `JSON.stringify` into a file, then post it, and resolve that thread after its reply. Write the host URL literally in each `curl`, so the owner's permission rule still asks, once, for the whole batch. GitHub goes through `gh` as its host file says. "Fixed in <SHA>" only for a SHA on the remote. Leave `out of scope` and `owner question` threads unresolved.
 4. Read back each thread's state and report any mismatch. A non-2xx response stops the batch: no blind retry.
-5. Update the PR description only when a fix changes what it says. Then watch as `shared/watch.md` says.
-
+5. Update the PR description only when a fix changes what it says.
 ## 5. Close
 
 End with:
@@ -90,4 +89,4 @@ End with:
 
 Then do [R-LEARN-01] in one call. Stop any process you started ([R-OPS-01]); list any worktree you added.
 
-Several PRs run one after another under one closing table, each thread prefixed with its PR; a problem in one blocks no other.
+Several PRs run in turn under one closing table, each thread prefixed with its PR; a problem in one blocks no other.
