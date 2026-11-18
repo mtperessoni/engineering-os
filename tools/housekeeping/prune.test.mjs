@@ -102,7 +102,7 @@ test('an open run is never touched', T, () => {
   assert.deepEqual(scan({ vault: v, now: NOW }).items, []);
 });
 
-test('a merged ticket keeps its core files, sheets, ship bodies and pins, still passes the layout check, and is marked pruned', T, () => {
+test('a merged ticket keeps its core files, sheets, ship bodies, pins, G1.md and repro/, still passes the layout check, and is marked pruned', T, () => {
   const v = vault();
   const d = run(v, 'ABC-3', 'bug-resolution-r1', 'done', [
     ev({ id: 'E-1', artifact: 'evidence/E-1.md' }),
@@ -112,7 +112,8 @@ test('a merged ticket keeps its core files, sheets, ship bodies and pins, still 
   ]);
   const t = run(v, 'ABC-3', 'ticket-tester-r1', 'done');
   remote(v, 'ABC-3', ['merged', 'closed']);
-  const kept = ['report.md', 'intake.md', 'final-message.md', 'verification/ac-matrix.md', 'sheets/go-ahead.md', 'ship/pr-body.md', 'evidence/pinned.txt'];
+  // Plan 056 2b: G1.md and repro/ stay too (the coverage citations and the fidelity judge's calibration input).
+  const kept = ['report.md', 'intake.md', 'final-message.md', 'verification/ac-matrix.md', 'sheets/go-ahead.md', 'ship/pr-body.md', 'evidence/pinned.txt', 'evidence/G1.md', 'evidence/repro/cart.repro.spec.ts', 'evidence/repro/attempts.md'];
   for (const f of [...kept, 'evidence/E-1.md', 'work/context-map.md', 'subagents/map.txt', 'verification/rows.md']) put(v, `${d}/${f}`, `# ${f}`);
   put(v, `${t}/report.md`, '# verdict');
   const map = scan({ vault: v, now: NOW });

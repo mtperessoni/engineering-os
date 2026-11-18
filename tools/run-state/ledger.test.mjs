@@ -599,6 +599,34 @@ test('append --batch writes every line of a batch in order, in one call', T, () 
   assert.equal(lines(run).length, 4);
 });
 
+// Plan 056 slice 2b: an appended staging file has no reader (its lines are in the ledger), so the append deletes it.
+test('append --batch @file deletes a staging file of the run once appended, and keeps it when refused or outside the run', T, () => {
+  const run = runDir();
+  const staged = path.join(run, 'subagents', 'fix-lines.txt');
+  fs.mkdirSync(path.dirname(staged), { recursive: true });
+  fs.writeFileSync(staged, 'step {"step":"S17","result":"ok"}\n');
+  assert.equal(cli('append', run, '--batch', `@${staged}`).status, 0);
+  assert.ok(!fs.existsSync(staged), 'the staging file is gone');
+  assert.equal(lines(run).length, 1);
+  fs.writeFileSync(staged, 'gate {"id":"G1","result":"maybe","evidence":"E-1"}\n');
+  assert.equal(cli('append', run, '--batch', `@${staged}`).status, 2);
+  assert.ok(fs.existsSync(staged), 'a refused batch keeps its file');
+  const record = path.join(run, 'evidence', 'E-S20-lines.txt');
+  fs.mkdirSync(path.dirname(record), { recursive: true });
+  fs.writeFileSync(record, 'step {"step":"S20","result":"ok"}\n');
+  assert.equal(cli('append', run, '--batch', `@${record}`).status, 0);
+  assert.ok(fs.existsSync(record), 'a file kept as a record under evidence/ stays');
+  const outside = path.join(path.dirname(run), 'lines.txt');
+  fs.writeFileSync(outside, 'step {"step":"S21","result":"ok"}\n');
+  assert.equal(cli('append', run, '--batch', `@${outside}`).status, 0);
+  assert.ok(fs.existsSync(outside), 'a file outside the run stays');
+});
+
+test('append accepts a step line with the old dispatch fields model and minutes', T, () => {
+  const run = runDir();
+  assert.equal(cli('append', run, 'step', JSON.stringify({ step: 'S9', result: 'ok', agent: 'eos-executor', model: 'claude-opus-5-5', minutes: 12 })).status, 0);
+});
+
 test('append --batch writes nothing when one line is refused, and names that line', T, () => {
   const run = runDir();
   append(run, 'step', { step: 'S1', result: 'ok' });

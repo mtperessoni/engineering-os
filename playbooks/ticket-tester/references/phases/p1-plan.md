@@ -7,7 +7,7 @@ Read when step 4 starts. Steps 4 to 6 and 8 to 12 read the most text of the run'
 Render `assets/plan-brief.md` into `subagents/plan-brief.md` and dispatch one subagent with it, of type `general-purpose`, because steps 4 and 11 read the tracker and the design through connectors that `eos-executor` lacks ([R-AGT-01], [R-AGT-02]). Contract §4b says how the two threads work. It writes the records these steps name and returns at most 15 lines into `subagents/plan-report.md`. It asks the owner nothing: a question comes back as a gap.
 
 A report that starts with `ceiling`, or has no closing `report: done`, goes to the next subagent as contract §4b says, and only the last report goes on below. When it returns, the main thread reads `subagents/plan-report.md` and never the raw ticket or the diff, then in one call:
-- `ledger.mjs append <run> --batch @<run>/subagents/plan-lines.txt`, then the rename contract §4b says: the `step` lines of steps 4 to 6 and 8 to 12, with the dispatch fields (contract §4: `agent`, `model`, `brief`, `report`, `minutes`), and each record with its evidence ID;
+- `ledger.mjs append <run> --batch @<run>/subagents/plan-lines.txt` (contract §4b): the `step` lines of steps 4 to 6 and 8 to 12, with the dispatch fields (contract §4), and each record with its evidence ID;
 - the `state.yaml` rewrite of `repos.<key>.anchor` and `repos.<key>.base`.
 
 Steps 4 to 7 keep their `S0` IDs, because the sheets cite `E-S0.4` and `E-S0.7-estimate`. A gap is a G-ASK question at step 13; its answer continues the subagent (contract §4b).

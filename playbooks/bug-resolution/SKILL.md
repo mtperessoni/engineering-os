@@ -61,10 +61,10 @@ Contract §4b: ledger lines ride on the command that finishes their step, never 
 0. Read `references/phases/p0-start.md`; it says which contract section to read at which step.
 1. **Project** per contract §1.
 2. **Run state** per contract §4 (create or resume).
-3. **Bindings** into `evidence/E-S3.md`.
+3. **Bindings** into `intake.md`.
 4. **Intake** to `intake.md`.
-5. **Read-only footing** in `evidence/E-S5.md`.
-6. **Scope line**, with the estimate in `evidence/E-S6.md`.
+5. **Read-only footing** in `E-S5`.
+6. **Scope line**, with the estimate in `E-S6`.
 
 ## P1 Reproduce first (G1, or G-REPRO)
 

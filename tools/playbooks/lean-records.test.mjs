@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 
 const T = { timeout: 10_000 };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -72,4 +74,107 @@ test('bug-resolution P6 orders no g4 call of its own: the append of the gate lin
 test('the gate snapshot says where its minutes come from', T, () => {
   const contract = fs.readFileSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md'), 'utf8');
   assert.match(contract, /\*\*Gate snapshot\*\*[^\n]*`elapsed_min` and `stop_at_min` \(last `budget:` line\)/);
+});
+
+// Plan 056 slice 2b: a record kind with no reader is not written; each kind keeps the reader its table names.
+const read = (...p) => fs.readFileSync(path.join(PLAYBOOKS, ...p), 'utf8');
+// feature-development is slice 5's and run-audit slice 3's (another worktree): their staging lines are reported as gaps.
+const OWNED_ELSEWHERE = /^playbooks[\\/](feature-development|run-audit)[\\/]/;
+const hitsOf = (re) => walk(PLAYBOOKS).filter((f) => !OWNED_ELSEWHERE.test(path.relative(ROOT, f))).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => re.test(l)))
+  .map(([f, n, l]) => `${path.relative(ROOT, f)}:${n}: ${l.trim().slice(0, 120)}`);
+
+test('2b: no playbook keeps an appended staging file; the append deletes it', T, () => {
+  assert.deepEqual(hitsOf(/appended-<k>|\.appended-|then the rename contract/), []);
+  assert.match(read('_shared', 'run-contract.md'), /`--batch @<file>` deletes that file once its lines are in/);
+});
+
+test('2b: a step line asks for no model or minutes: the session digest holds them', T, () => {
+  const row = read('_shared', 'run-contract.md').split('\n').find((l) => l.startsWith('  | `step` |'));
+  assert.doesNotMatch(row, /`model`|`minutes`/);
+  assert.deepEqual(hitsOf(/`agent`, `model`|`report`(,| and) `minutes`/), []);
+});
+
+test('2b: a per-check note only when it holds more than its claim; saved outputs only for the reproduction and the final regression run', T, () => {
+  const c = read('_shared', 'run-contract.md');
+  assert.match(c, /\*\*Per-check notes\.\*\*[^\n]*only when[^\n]*`confirmed` claim/);
+  assert.match(c, /`artifact: "digest: <command>"`/);
+  assert.match(c, /only the reproduction's and the final regression run's/);
+  assert.deepEqual(hitsOf(/evidence\/E-S[356]\.md/), []);
+  const fin = read('bug-resolution', 'references', 'evidence-records.md').split('## 4.')[1];
+  for (const row of fin.split('\n').filter((l) => /^\| (Related|Lint|e2e|Full suite)/.test(l))) assert.doesNotMatch(row, /\{file\}/, row);
+});
+
+test('2b: the story is written once, in final-message.md; report.md holds the diagnosis and the proof table', T, () => {
+  const msg = read('_shared', 'final-message.md');
+  assert.match(msg, /At Finish it is the story/);
+  assert.match(msg, /\*\*Not done:\*\*/);
+  const closing = read('bug-resolution', 'assets', 'closing.md');
+  for (const h of ['Claims', 'Defaults taken and deviations', 'Side effects', 'Not done', 'Time', 'Next']) assert.doesNotMatch(closing, new RegExp(`^## ${h}$`, 'm'), h);
+  assert.match(closing, /final-message\.md/);
+  assert.match(read('ticket-tester', 'assets', 'report.md'), /final-message\.md/);
+  assert.match(read('_shared', 'resume.md'), /Not done of its `final-message\.md`/);
+  const ship = read('bug-resolution', 'assets', 'ship.md');
+  assert.match(ship, /Diagnosis: as approved at the go-ahead/);
+  assert.doesNotMatch(ship, /regression test \{N\}\/\{N\}; related checks/, 'the ship sheet points to evidence/final.md instead of restating its rows');
+});
+
+// Slice 4: the base rule. Every playbook names its items and the proof each needs, in one table.
+test('4: R-ART-02 points to run contract §4c, whose table names every playbook and only those', T, () => {
+  const core = fs.readFileSync(path.join(ROOT, 'rules', 'core.md'), 'utf8');
+  assert.match(core, /^R-ART-02: A run authors judgments[^\n]*tools derive facts[^\n]*run contract §4c/m);
+  // §4c lives in shared/items.md, read on demand like §5a and §10, so the contract stays under its byte ceiling (EFF-29).
+  assert.match(read('_shared', 'run-contract.md'), /§4c in `shared\/items\.md`/);
+  const sec = read('_shared', 'items.md').split('## 4c.')[1] ?? '';
+  const named = sec.split('\n').filter((l) => l.startsWith('| `')).flatMap((l) => l.split('|')[1].split(',').map((s) => s.replace(/[` ]/g, '')));
+  const dirs = fs.readdirSync(PLAYBOOKS, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== '_shared').map((e) => e.name).sort();
+  assert.deepEqual([...new Set(named)].sort(), dirs);
+  assert.match(sec, /ac-verify\.md` §1/);
+});
+
+// The grader of 2b: a small fix that writes what its readers need validates with at most 15 authored record files.
+// An authored record file: one under the record roles (intake.md, report.md, final-message.md, sheets/, evidence/,
+// verification/, approved-files.txt) that no tool wrote. ship/ (bodies as sent), subagents/ (dispatch input and output,
+// read by resume.md) and work/ (reasoning) are written too, but are not counted as records.
+test('2b: a small-fix fixture run validates with at most 15 authored record files', T, () => {
+  const run = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'eos-small-fix-')), 'bug-resolution-r1');
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(run, rel)), { recursive: true }); fs.writeFileSync(path.join(run, rel), text); };
+  const files = {
+    'intake.md': 'Saving a draft drops the last row.\n## Bindings\n- tests: binding\n',
+    'evidence/E-S8.md': '# E-S8\n- local stack at the base; probe pass at 10:02\n',
+    'evidence/E-S8-preflight.md': '# Pre-flight\n- identity E2E_USER: known\n',
+    'evidence/repro/cart.repro.spec.ts': "test('draft keeps its rows', () => {});\n",
+    'evidence/repro/run-1.txt': 'command: npx playwright test cart.repro; exit 1; 1 failed\n',
+    'evidence/G1.md': '# G1 X-1\n- Result: 3/3 runs red\n',
+    'sheets/go-ahead.md': '# Go-ahead\n1. Fix. A) yes\n',
+    'approved-files.txt': 'src/cart.ts\n',
+    'evidence/E-S17.md': '# E-S17 fe\n- Green at HEAD: 3/3\n',
+    'evidence/final.md': '# Final verification\n| Regression test | npx playwright test | 3/3 green | evidence/repro/run-1.txt | n/a |\n',
+    'verification/ac-matrix.md': '| AC-1 | confirmed | E-S20 |\n',
+    'sheets/ship.md': '# Ship\n1. Push. A)\n',
+    'report.md': '# Closing report\nOutcome: done.\nStory, not done and next: final-message.md.\n',
+    'final-message.md': 'X-1 done: fix pushed (confirmed, E-G4)\n',
+    'ship/pr-fe.md': 'Fix the draft row.\n',
+    'subagents/investigate-brief.md': '# brief\n',
+    'subagents/investigate-report.md': 'report: done\n',
+    'work/context-map.md': '# map\n',
+  };
+  for (const [rel, text] of Object.entries(files)) put(rel, text);
+  const ts = '2026-11-18T10:00:00Z';
+  put('ledger.jsonl', [
+    { kind: 'evidence', id: 'E-S5', claim: 'fe main checkout at abc123def456, 0 changed lines', status: 'confirmed', artifact: 'digest: git status --porcelain' },
+    { kind: 'evidence', id: 'E-G1', claim: 'repro red 3/3', status: 'confirmed', artifact: 'evidence/G1.md', evidence_kind: 'reproduction' },
+    { kind: 'step', step: 'S9', result: 'investigation returned', agent: 'eos-executor', brief: 'subagents/investigate-brief.md', report: 'subagents/investigate-report.md' },
+    { kind: 'step', step: 'S12', result: 'an old line keeps its dispatch fields', model: 'claude-opus-5-5', minutes: 12 },
+    { kind: 'gate', id: 'G1', result: 'pass', evidence: 'E-G1 evidence/G1.md' },
+    { kind: 'evidence', id: 'E-S20', claim: 'final verification green', status: 'confirmed', artifact: 'evidence/final.md' },
+    { kind: 'gate', id: 'G4', result: 'pass', evidence: 'E-S20' },
+  ].map((l) => JSON.stringify({ ts, ...l })).join('\n') + '\n');
+  put('state.yaml', fs.readFileSync(path.join(PLAYBOOKS, '_shared', 'state.yaml'), 'utf8')
+    .replace(/^playbook:.*$/m, 'playbook: bug-resolution').replace(/^subject:.*$/m, 'subject: X-1').replace(/^project:.*$/m, 'project: a')
+    .replace(/^status:.*$/m, 'status: done').replace(/^next:.*$/m, 'next: END').replace(/^started:.*$/m, `started: "${ts}"`));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'run-state', 'ledger.mjs'), 'validate', run], { encoding: 'utf8', windowsHide: true });
+  fs.rmSync(path.dirname(run), { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const authored = Object.keys(files).filter((f) => !/^(ship|subagents|work)\//.test(f));
+  assert.ok(authored.length <= 15, `${authored.length} authored record files`);
 });

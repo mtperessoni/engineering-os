@@ -60,11 +60,11 @@ Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: the com
 | Check | Command | Result | Output | vs baseline |
 |---|---|---|---|---|
 | Regression test | {command} | {N}/{N} green | {file} | n/a |
-| Related tests | {command} | {pass/fail counts} | {file} | {all failures in baseline | new: IDs} |
-| Lint, type check, build | {command} | {result} | {file} | {...} |
-| e2e of touched flows | {command; specs} | {result} | {file} | {...} |
-| Full suite | {the exact command, flags included; its failures rerun at the base with it | not run: small fix, with the file count} | {counts} | {file} | {...} |
+| Related tests | {command} | {pass/fail counts} | {failing test names | none} | {all failures in baseline | new: IDs} |
+| Lint, type check, build | {command} | {result} | {failures | none} | {...} |
+| e2e of touched flows | {command; specs} | {result} | {failures | none} | {...} |
+| Full suite | {the exact command, flags included; its failures rerun at the base with it | not run: small fix, with the file count} | {counts} | {failures | none} | {...} |
 | AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
 ```
 
-A check that did not run says `not run: <reason>` in Result and is listed on the ship sheet; G4 passes only when nothing is red and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`. A spec written at step 20 is a check, never the regression test; `checks.mjs g4` reads this record: a line must name the test of `G1.md` (or the one `E-S17.md` promoted it to) with its result green at HEAD.
+Only the regression run keeps an output file (contract §4b); each other row is its own record. A check that did not run says `not run: <reason>` in Result and is listed on the ship sheet; G4 passes only when nothing is red and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`. A spec written at step 20 is a check, never the regression test; `checks.mjs g4` reads this record: a line must name the test of `G1.md` (or the one `E-S17.md` promoted it to) with its result green at HEAD.

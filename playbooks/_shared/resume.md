@@ -29,4 +29,4 @@ The first progress line says `resumed at <phase>`, what is reused and what runs 
 
 ## 4. A previous run closed partial or abandoned
 
-It hands over its record, never its authority: read its `handoff` and, when it wrote one, the Not done of its `report.md`; its `side_effect` lines count, so before an action is repeated `has` runs on its ledger too and, following `previous:` while each run closed the same way, on theirs; its `handoff.decisions` go under Defaults taken and answer no gate of this run; its results stand only as the playbook's own continuation rule says, else they run again.
+It hands over its record, never its authority: read its `handoff` and, when it wrote one, the Not done of its `final-message.md`; its `side_effect` lines count, so before an action is repeated `has` runs on its ledger too and, following `previous:` while each run closed the same way, on theirs; its `handoff.decisions` go under Defaults taken and answer no gate of this run; its results stand only as the playbook's own continuation rule says, else they run again.
