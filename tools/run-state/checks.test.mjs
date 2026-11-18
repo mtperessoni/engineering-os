@@ -471,4 +471,6 @@ test('g1: hyper\'s standing pass is never the owner\'s answer, assumed or not; a
   assert.match(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => mode + pass }).join('\n'), /PRE-2 .*no owner answer/, 'the mode line\'s words');
   assert.match(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => answerLine({ sheet: 'preflight', item: '2', verbatim: '--hyper', standing: true }) }).join('\n'), /PRE-2 .*no owner answer/, 'the flag with no mode line');
   assert.deepEqual(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => mode + answerLine({ sheet: 'preflight', item: '2', verbatim: 'use T9' }) }), [], 'the owner\'s own reply in a hyper run');
+  // Review round 2: other words on a standing line of a hyper run are still the mode's.
+  assert.match(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => mode + answerLine({ sheet: 'preflight', item: '2', verbatim: 'hyper: recommended', standing: true }) }).join('\n'), /PRE-2 .*no owner answer/, 'any standing line once the mode is on');
 });

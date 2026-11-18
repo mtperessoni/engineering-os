@@ -969,7 +969,10 @@ test('append refuses a G2 pass without a G1 pass or the owner\'s own answer on G
   assert.equal(batchCli(standing, `answer {"sheet":"repro","item":"1","verbatim":"--hyper","standing":true,"assumed":true,"option":"B"}\n${G2_PASS}`).status, 2);
   const owner = fidelityRun('wrong-screen');
   assert.equal(batchCli(owner, `answer {"sheet":"repro","item":"1","verbatim":"B, accept the static diagnosis"}\n${G2_PASS}`).status, 0);
-  assert.equal(batchCli(fidelityRun('wrong-screen'), `answer {"sheet":"repro","item":"1","verbatim":"standing paragraph: B","standing":true}\n${G2_PASS}`).status, 0, 'an evaluation run\'s standing answer');
+  // An evaluation's standing paragraph answers in a run without hyper (faithful-exact has no hyper line, and no G1 pass yet);
+  // in a hyper run (wrong-screen holds the mode line) every standing line is the mode's (review round 2).
+  assert.equal(batchCli(fidelityRun('faithful-exact'), `answer {"sheet":"repro","item":"1","verbatim":"standing paragraph: B","standing":true}\n${G2_PASS}`).status, 0, 'an evaluation run\'s standing answer');
+  assert.equal(batchCli(fidelityRun('wrong-screen'), `answer {"sheet":"repro","item":"1","verbatim":"standing paragraph: B","standing":true}\n${G2_PASS}`).status, 2, 'a standing line in a hyper run');
   // Review of plan 056: hyper's own pass of G-REPRO (standing, the mode's words, not assumed) is not the owner's either.
   const hyper = 'answer {"sheet":"hyper","item":"mode","verbatim":"fix it, modo hyper","standing":true}';
   assert.equal(batchCli(fidelityRun('wrong-screen'), `${hyper}\nanswer {"sheet":"repro","item":"1","verbatim":"fix it, modo hyper","standing":true}\n${G2_PASS}`).status, 2, 'the mode line\'s words');
