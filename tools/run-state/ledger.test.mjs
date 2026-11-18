@@ -136,7 +136,8 @@ test('CLI: append, has exit codes, validate exit code with the line number', T, 
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
   const json = path.join(path.dirname(run), 'entry.json');
-  fs.writeFileSync(json, JSON.stringify({ action: 'pr-create', target: 'fe@fix/x-1', host_id: 12 }));
+  append(run, 'answer', { sheet: 'ship', item: '1', verbatim: '1A', option: 'A' }); // the PR rests on the owner's answer (plan 060)
+  fs.writeFileSync(json, JSON.stringify({ action: 'pr-create', target: 'fe@fix/x-1', host_id: 12, answer: 'ship/1' }));
   let r = cli('append', run, 'side_effect', `@${json}`);
   assert.equal(r.status, 0, r.stderr);
   r = cli('append', run, 'step', '{"step":"S1","result":"done"}');
@@ -150,7 +151,7 @@ test('CLI: append, has exit codes, validate exit code with the line number', T, 
   fs.appendFileSync(path.join(run, 'ledger.jsonl'), '{"kind":"step"}\n');
   r = cli('validate', run);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /ledger\.jsonl:3:/);
+  assert.match(r.stderr, /ledger\.jsonl:4:/);
   assert.equal(cli('bogus').status, 2);
 });
 
