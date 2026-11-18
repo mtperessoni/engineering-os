@@ -16,20 +16,21 @@ const tokens = (s) => Math.ceil(s.length / 4);
 const rule = (file, id) => fs.readFileSync(path.join(CORE, 'rules', file), 'utf8').split(/\r?\n/).find((l) => l.startsWith(`${id}:`)) ?? '';
 const bundle = () => ['SKILL.md', ...['references', 'assets'].flatMap((f) => (fs.existsSync(path.join(DIR, f)) ? fs.readdirSync(path.join(DIR, f)).map((x) => `${f}/${x}`) : []))];
 
-test('it is a skill whose body is at most 4k tokens and that installs', T, () => {
+// Plan 059: the body and the load up to the plan are reported against their targets (about 4k and 8k tokens), never
+// failed on: a skill over a target moves detail into a reference read on demand instead of cutting behaviour to fit.
+test('it is a skill that installs; its body and its load up to the plan are reported', T, (t) => {
   assert.match(skill(), /eos-kind: "skill"/);
-  const body = skill().replace(/^---[\s\S]*?\n---\n/, '');
-  assert.ok(tokens(body) <= 4000, `body ${tokens(body)} tokens`);
   assert.doesNotThrow(() => transformSkill(skill()));
-});
-
-test('the load up to the plan stays at most 8k tokens', T, () => {
   const rows = skill().split(/\r?\n/).filter((l) => l.startsWith('|'));
   const plan = rows.findIndex((l) => l.includes('G1.9'));
   assert.ok(plan > 0, 'the phase table names G1.9');
   const reads = new Set(rows.slice(0, plan + 1).flatMap((l) => [...l.split('|').at(-2).matchAll(/`((?:references|assets|shared)\/[^`]+?\.md)`/g)].map((m) => m[1])));
   const load = [...reads].reduce((n, rel) => n + tokens(rel.startsWith('shared/') ? fs.readFileSync(path.join(CORE, 'playbooks', '_shared', rel.slice(7)), 'utf8') : read(rel)), tokens(skill()));
-  assert.ok(load <= 8000, `load up to the plan ${load} tokens`);
+  t.diagnostic(`body ${tokens(skill().replace(/^---[\s\S]*?\n---\n/, ''))} tokens (target 4000), load up to the plan ${load} tokens (target 8000)`);
+});
+
+test('Ship names the host-sync merge it must recognise, which a size cap once cut (plan 059)', T, () => {
+  assert.match(skill(), /A branch that moved on the host \(a base sync, such as a "Merged dev into" commit\)/);
 });
 
 test('it loads no contract machinery', T, () => {
@@ -241,11 +242,13 @@ test('plan 056: a proof through another flow stays open until the owner answers'
   assert.match(close, /through another flow[^\n]*stays open[^\n]*asked on the ship sheet/);
 });
 
-test('plan 056: a linked frame needs a capture, and each visual difference is a numbered question', T, () => {
+// Plan 059 (the owner, 2026-11-18): the layout still matches the frame (plan 056's O1); a frame's differences are one
+// question, and rendering noise is not a difference, so a Figma-linked ticket does not flood the ship sheet.
+test('plan 056: a linked frame needs a capture, and its differences are one numbered question per frame', T, () => {
   const capture = shared('ac-verify.md').split('\n').find((l) => l.startsWith('| `capture` |'));
   assert.match(capture, /required when the ticket links a frame/);
-  assert.match(capture, /each difference a numbered question/);
+  assert.match(capture, /each difference in an item, its order, copy, state, position or size is numbered in one question per frame; rendering noise \(anti-aliasing, font rasterisation, sub-pixel\) is not a difference/);
   const t = read('references/tests.md');
   assert.match(t, /- Design: when the ticket links a frame, one capture per frame at its width/);
-  assert.match(t.slice(t.indexOf('## 5.')), /each visual difference is a numbered question/);
+  assert.match(t.slice(t.indexOf('## 5.')), /each frame's visual differences are one numbered question there too/);
 });

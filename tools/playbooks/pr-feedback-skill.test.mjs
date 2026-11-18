@@ -1,4 +1,4 @@
-// pr-feedback is a light skill, not a run: its size, what it must not load, and the rule clauses that allow it.
+// pr-feedback is a light skill, not a run: what it must not load, and the rule clauses that allow it.
 // Offline, read-only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,8 +12,9 @@ const DIR = path.join(CORE, 'playbooks', 'pr-feedback');
 const skill = () => fs.readFileSync(path.join(DIR, 'SKILL.md'), 'utf8');
 const rule = (file, id) => fs.readFileSync(path.join(CORE, 'rules', file), 'utf8').split(/\r?\n/).find((l) => l.startsWith(`${id}:`)) ?? '';
 
-test('it is a skill of at most 8 KB that installs', T, () => {
-  assert.ok(Buffer.byteLength(skill()) <= 8192, `${Buffer.byteLength(skill())} bytes`);
+// Plan 059: its size is reported, never failed on; nothing is cut to fit.
+test('it is a skill that installs', T, (t) => {
+  t.diagnostic(`${Buffer.byteLength(skill())} bytes`);
   assert.match(skill(), /eos-kind: "skill"/);
   assert.doesNotThrow(() => transformSkill(skill()));
 });

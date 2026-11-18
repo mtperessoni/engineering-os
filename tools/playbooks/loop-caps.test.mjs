@@ -15,7 +15,9 @@ const paragraph = (text, re) => text.split(/\n\s*\n/).find((p) => re.test(p)) ??
 
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []));
 
-test('every review cap with a round count, in any playbook, also stops at a round worse than the one before', T, () => {
+// Plan 059: the test checks what a cap means, not its wording. A review cap cites the rule that holds its stops
+// (R-REV-01, which defines a worse round, or exceptions.md §3); the exact phrase is no longer required.
+test('every review cap with a round count, in any playbook, cites the rule that holds its stops', T, () => {
   const misses = [];
   let caps = 0;
   for (const f of walk(path.join(ROOT, 'playbooks'))) {
@@ -23,11 +25,18 @@ test('every review cap with a round count, in any playbook, also stops at a roun
     for (const p of fs.readFileSync(f, 'utf8').split(/\n\s*\n/)) {
       if (!/at most \d+ rounds/i.test(p) || p.trimStart().startsWith('|')) continue;
       caps += 1;
-      if (!/worse than the one before/i.test(p)) misses.push(`${path.relative(ROOT, f)}: "${p.trim().slice(0, 80)}"`);
+      if (!/\[R-REV-01\]|exceptions\.md/.test(p)) misses.push(`${path.relative(ROOT, f)}: "${p.trim().slice(0, 80)}"`);
     }
   }
   assert.ok(caps >= 4, `only ${caps} review caps found`);
   assert.deepEqual(misses, []);
+});
+
+test('R-REV-01 says what a worse round is, and the loop limits cite it', T, () => {
+  const rev = fs.readFileSync(path.join(ROOT, 'rules', 'delivery.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('R-REV-01:'));
+  assert.match(rev, /A round is worse when it has more Critical and High findings than the round before, counted over the same scope/);
+  assert.match(rev, /a round over a fix diff counts only the findings inside that diff/);
+  assert.match(read('_shared', 'exceptions.md'), /\| Review rounds \| 5, and a worse round as \[R-REV-01\] defines it \|/);
 });
 
 test('product design review: a cap below R-REV-01 says it is tighter and why, never that the rule says it', T, () => {
@@ -36,10 +45,13 @@ test('product design review: a cap below R-REV-01 says it is tighter and why, ne
   assert.match(p, /tighter than \[R-REV-01\]/);
 });
 
-test('pr-feedback counts its review rounds against R-REV-01 across invocations', T, () => {
+// Plan 059: R-REV-01 caps the self-review loop of one delivery, not the owner's requests; each /pr-feedback starts at 1.
+test('pr-feedback counts its review rounds against R-REV-01 within one request', T, () => {
   const p = paragraph(read('pr-feedback', 'SKILL.md'), /\*\*Review\*\*/);
   assert.match(p, /at most 5 rounds/i);
   assert.match(p, /round <n>\/5/);
+  assert.match(p, /within this request; a new request from the owner starts again at 1/);
+  assert.doesNotMatch(p, /per PR from your replies/);
 });
 
 test('ticket-tester: the same question is asked again at most once', T, () => {
