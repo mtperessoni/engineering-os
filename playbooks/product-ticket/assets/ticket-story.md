@@ -27,7 +27,8 @@ Authored by product-ticket 0.1.0 at <repo>@<sha12>; sources: <request, its date;
 - <an existing flow next to the change>
 
 ## Test data
-- <record, fixture or role per AC; identities by environment-variable name>
+- AC-n: <seed, fixture, factory or endpoint, as a pointer> — <route> as <role>; identities by environment-variable name
+- Flags: <flag: state, and how to set it>, or none
 
 ## Open questions
 - [assumed: <answer taken>] <question>

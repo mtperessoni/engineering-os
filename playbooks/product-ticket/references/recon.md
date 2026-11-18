@@ -5,7 +5,7 @@ Read when the Recon phase starts. Goal: the few verified facts a consumer would 
 ## 1. Budget
 
 - Start from what is indexed: the project's knowledge `INDEX.md` in the Vault, and the repository's `docs/product/INDEX.md` when the request names a PRD or a `REQ-` id.
-- Then at most about 8 searches or reads, aimed at: the entry point to change, the existing code to copy as a model, the tests that guard it, and the flows next to it (Must keep working).
+- Then at most about 8 searches or reads, aimed at: the entry point to change, the existing code to copy as a model, the tests that guard it, and the flows next to it (Must keep working). For a story, at most 2 more for `Test data`: the seed, fixture, factory or endpoint that makes each AC's record, and the route that reaches its screen.
 - Read files by range; read no whole module to "understand the architecture". Stop when the pointers are found; record "none verified" for a role you could not fill.
 - Write nothing in the repository, not even a scratch file.
 

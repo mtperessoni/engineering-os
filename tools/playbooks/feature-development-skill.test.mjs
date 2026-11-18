@@ -33,7 +33,8 @@ test('the load up to the plan stays at most 8k tokens', T, () => {
 });
 
 test('it loads no contract machinery', T, () => {
-  for (const f of bundle()) assert.doesNotMatch(read(f), /run-contract|shared\/(sheets|outward|workspace|dod|exceptions|final-message|ac-verify|merged-subject)\.md/, f);
+  // The e2e subagent alone reads three harness bullets of ac-verify §2 (plan 057); the main thread loads none of it.
+  for (const f of bundle()) assert.doesNotMatch(read(f).replace('**Run budget** in `{skill}/shared/ac-verify.md` §2', ''), /run-contract|shared\/(sheets|outward|workspace|dod|exceptions|final-message|ac-verify|merged-subject)\.md/, f);
   assert.doesNotMatch(skill(), /checks\.mjs labels|go-ahead/i);
 });
 
@@ -160,4 +161,61 @@ test('the plan is one decision sheet: goal, out of scope, estimate, done when', 
   const p = read('assets/plan.md');
   for (const part of [/Goal/, /Out of scope/, /Estimate/, /Done when/, /Open questions/, /Risks/, /Regression/]) assert.match(p, part);
   assert.match(rule('core.md', 'R-SCOPE-01'), /feature-development/);
+});
+
+test('plan 057: the map writes edit points, starts from the ticket\'s verified pointers, and names data and login per AC', T, () => {
+  const m = read('assets/map-brief.md');
+  assert.match(m, /one line per change: `path:symbol:lines@sha12 — today: <what it does> — what changes — model to copy — test`/);
+  assert.match(m, /`product-ticket` stamp/);
+  assert.match(m, /replace only item 1's search/);
+  assert.match(m, /[Ii]tems 3 and 4 run as always/);
+  assert.match(m, /per AC, the record or seed .* and the identity it needs[^\n]*open question/);
+  const read3 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
+  assert.match(read3, /`Where in the code` and `Test data` sections/);
+  const map = skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan'));
+  assert.match(map, /with `model: opus`, because [^(]+\(\[R-AGT-03\]/);
+  const p = read('assets/plan.md');
+  assert.match(p, /per AC, data \{record or seed\} and identity \{env-var name, set or unset\}/);
+  assert.match(p, /could not name/);
+});
+
+test('plan 057: Build runs in one balanced-tier executor from its brief, continued for every later fix', T, () => {
+  const b = read('assets/build-brief.md');
+  for (const part of [/\*\*Goal\.\*\*/, /\*\*Acceptance items\.\*\*/, /\*\*Done when\*\*/, /at most 15 lines/, /exactly `report: done`/, /subagents\/build-lines\.txt/, /subagents\/build-state-<k>\.md/, /work\/impact-map\.txt/, /by range/, /as a gap/]) assert.match(b, part);
+  const reads = b.slice(b.indexOf('**Read**'), b.indexOf('**Settled inputs'));
+  assert.ok((reads.match(/^\d+\. /gm) ?? []).length <= 5, 'at most 5 paths');
+  assert.match(b, /Write `ledger\.jsonl` or `state\.yaml`/);
+  const build = skill().slice(skill().indexOf('## Build'), skill().indexOf('## Review'));
+  assert.match(build, /`assets\/build-brief\.md`/);
+  assert.match(build, /type `eos-executor` on its balanced tier/);
+  for (const kept of ['`.worktreeinclude`', 'setup step', '`repos.<key>`', 'base SHA', 'build-lines.txt']) assert.ok(build.includes(kept), `the main thread keeps ${kept}`);
+  assert.match(build, /the map's SHA/);
+  assert.match(build, /continued, never replaced/);
+  assert.match(skill().slice(skill().indexOf('## Review'), skill().indexOf('## Validate')), /build subagent/);
+  assert.match(skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests')), /build subagent/);
+  const t4 = read('references/tests.md');
+  assert.match(t4.slice(t4.indexOf('## 4.'), t4.indexOf('## 5.')), /build subagent/);
+  assert.match(rule('delivery.md', 'R-AGT-01'), /`feature-development` its map, build and e2e/);
+  const eff = fs.readFileSync(path.join(CORE, 'docs', 'standards', 'playbook-authoring', 'efficiency.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('| EFF-34 |')) ?? '';
+  assert.match(eff, /feature-development's build/);
+});
+
+test('plan 057 review: every later fix has an owner, and the build lines pass the ledger', T, () => {
+  const t = read('references/tests.md');
+  const t4 = t.slice(t.indexOf('## 4.'), t.indexOf('## 5.'));
+  assert.match(t4, /e2e subagent, continued, restarts the server/);
+  assert.match(t4, /a fix to a spec alone stays with the e2e subagent/);
+  const b = read('assets/build-brief.md');
+  assert.match(b, /`host_id` the SHA git printed/);
+  assert.match(b, /the main thread repairs a refused batch/);
+  assert.doesNotMatch(b, /its output in `\{run\}\/evidence/);
+  assert.match(b, /the command, exit code and failure message/);
+  assert.match(b, /existing test fails before the first edit/);
+  assert.match(read('assets/map-brief.md'), /`path:symbol:lines@sha12 — today: <what it does> — what changes — model to copy — test`/);
+  const build = skill().slice(skill().indexOf('## Build'), skill().indexOf('## Review'));
+  assert.match(build, /rewrites `subagents\/build-id\.txt`/);
+  assert.match(build, /per continuation/);
+  assert.match(build, /existing test fails before the first edit[^.]*asked now/);
+  assert.match(skill().slice(skill().indexOf('## Review'), skill().indexOf('## Validate')), /Medium or Low is fixed once when cheap, by the build subagent in the same continuation/);
+  assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /`step` line records the model and that reason/);
 });

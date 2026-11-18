@@ -19,7 +19,7 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 
 **How it will be tested, after your ok at validation:**
 - Unit and integration: {command} ({label})
-- E2e: {the real API and how it starts | Playwright in {folder}, tracked or not, and which flows}; identity {env-var name, set or unset}; data {seed}; flags {state and how it is set} ({label})
+- E2e: {the real API and how it starts | Playwright in {folder}, tracked or not, and which flows}; per AC, data {record or seed} and identity {env-var name, set or unset}; flags {state and how it is set} ({label})
 - Full suite: {command}, once ({label})
 
 **Estimate:** {minutes} min ({what drives it, from `shared/estimating.md`}), one PR per repository.
@@ -28,6 +28,7 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 
 **Open questions** (answer by number; the recommendation is marked):
 1. {Question.} A) {option} (recommended: {why}) B) {option}
+{Each AC whose data or identity the map could not name is a question here, never found in Tests.}
 
 {No open question: write "none" and "Reply ok to start."}
 
