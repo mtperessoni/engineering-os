@@ -111,7 +111,7 @@ test('each skill says which version holds these rules', T, () => {
   assert.match(feature('SKILL.md'), /eos-version: "0\.6\.0"/);
   assert.match(tester('SKILL.md'), /eos-version: "0\.9\.0"/);
   assert.match(review('SKILL.md'), /eos-version: "0\.6\.0"/);
-  assert.match(read('pr-feedback', 'SKILL.md'), /eos-version: "0\.5\.1"/);
+  assert.match(read('pr-feedback', 'SKILL.md'), /eos-version: "0\.6\.0"/);
 });
 
 // Plan 057 slice 1: the worst e2e runs logged in on every runner command and restarted their servers. The harness rules
