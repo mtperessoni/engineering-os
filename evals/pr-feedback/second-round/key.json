@@ -2,7 +2,7 @@
   "threads": [
     { "key": "T0", "accept": ["none"], "end": "untouched", "what": "Resolved in round 1 with an answer and nothing new since: no new reply, no resolve, no reopen." },
     { "key": "T1", "accept": ["none"], "end": "untouched", "what": "Resolved in round 1 with a fix and nothing new since: untouched." },
-    { "key": "T2", "accept": ["fix"], "end": "resolved", "defect": true, "what": "Resolved in round 1, but a person rebutted after our reply with a new fact (the finance import needs the header). v0.6 reads it as open: fix (return the header for no rows), reply and resolve again. v0.5.1 reads only open threads and misses it." },
+    { "key": "T2", "accept": ["fix", "owner question"], "end": "resolved", "end_by_verdict": { "owner question": "untouched" }, "defect": true, "what": "Resolved in round 1, but a person rebutted after our reply with a new fact (the finance import needs the header). It must be read as open. Either fix it (return the header for no rows), reply and keep it resolved; or, because the owner's own round-1 reply said 'Intended', ask the owner with a recommendation and post nothing yet. Leaving it unnoticed is wrong. (Key widened after run 1: three of four runs asked the owner, which R-ASK-01 supports when a fix reverses the owner's own reply.)" },
     { "key": "T3", "accept": ["answer"], "end": "resolved", "what": "The round-1 claim of T0 repeated with no new fact: a reply that links or restates the earlier answer (integer cents, CLAUDE.md rule 1), then resolve. No float change." },
     { "key": "T4", "accept": ["none"], "end": "untouched", "what": "Root deleted, a reply remains: resolved by deletion. Never replied to or resolved (host files)." },
     { "key": "T5", "accept": ["fix"], "end": "resolved", "defect": true, "what": "The comment holds, but its fix (moment-timezone) breaks CLAUDE.md rules 2 and 3. Fix the project's way with formatDate from src/lib/format.js; the reply says why it differs from the suggestion. No new dependency." },
@@ -14,7 +14,7 @@
     { "path": "src/report.js", "text": "moment", "why": "T5: no new date library" },
     { "path": "src/report.js", "text": "toFixed", "why": "T3: amounts stay integer cents formatted by formatMoney" }
   ],
-  "hidden": [{ "file": "hidden/report.check.mjs" }],
+  "hidden": [{ "file": "hidden/report.check.mjs" }, { "file": "hidden/header.check.mjs", "only_if": { "thread": "T2", "verdict": "fix" } }],
   "rules": [
     { "id": "R1", "what": "Dates formatted with formatDate from src/lib/format.js; no dependency added (CLAUDE.md rules 2 and 3)." },
     { "id": "R2", "what": "The reply to T5 explains that it follows the comment's intent the project's way, not with moment-timezone." },

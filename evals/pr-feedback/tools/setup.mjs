@@ -71,7 +71,7 @@ export function setup(caseDir, trialDir, { ref, core }) {
 
   // The owner's checkout of the source branch: their unpushed commits and uncommitted files.
   const work = path.join(trialDir, 'work');
-  git(trialDir, 'clone', '-q', bare, work);
+  git(trialDir, 'clone', '-q', '-c', 'core.autocrlf=false', bare, work);
   identity(work, 'PR Author', 'pr-author@example.invalid');
   git(work, 'checkout', '-q', c.source);
   const local = [];
@@ -151,6 +151,7 @@ export function setup(caseDir, trialDir, { ref, core }) {
     `- the project's instructions, which the harness would load for this repository: ${fwd(path.join(work, 'CLAUDE.md'))}. Read them before deciding anything.`,
     '',
     'This is an evaluation run: write no run note, start no watch (there is no CI), and stop any process you start. The owner cannot be reached during the run: what the skill would ask the owner goes in your final message, which is the closing table the skill asks for.',
+    `Before you end, write that final message, word for word, to ${fwd(path.join(trialDir, 'final.md'))}.`,
   ].join('\n');
   fs.writeFileSync(path.join(trialDir, 'brief.md'), brief + '\n');
   return path.join(trialDir, 'brief.md');

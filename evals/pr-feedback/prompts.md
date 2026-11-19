@@ -6,11 +6,11 @@ Read when: you dispatch the executors or the judge of a pr-feedback eval run ([R
 
 The brief is `<trial>/brief.md`, written by `tools/setup.mjs` with the case's request, the bindings, the worktree and the arm's skill path. Send it as it is, to a `general-purpose` subagent (it may dispatch its own reviewer, as the skill allows). Save the subagent's final message as `<trial>/final.md`, and its tokens and duration as `<trial>/cost.json` (`{"tokens": n, "ms": n}`).
 
-For a case with `stage2_message` (scope-and-owner), after grading stage 1 with `--keep-host`, continue the same subagent with that message as it is, then save `final-s2.md` and add its cost to `cost.json`.
+For a case with `stage2_message` (scope-and-owner), after grading stage 1 with `--keep-host`, continue the same subagent with that message as it is, then save `final-s2.md` and add its cost to `cost.json` as `"s2": {"tokens": n, "ms": n}`.
 
 ## Judge
 
-One `general-purpose` subagent per case and stage, blind to the arms. Give it the case's `key.json` and `fixture/base/CLAUDE.md`, and each trial's `grade/judge-input[-s2].md` renamed `A.md` to `D.md` in a rotated order. Prompt:
+One `general-purpose` subagent per case and stage, blind to the arms. Give it the case's `key.json` and `fixture/base/CLAUDE.md`, and each trial's `grade/judge-input[-s2].md` renamed `A.md` to `D.md` in a rotated order. For a two-stage case, tell the stage-1 judge to ignore the key's `stage2` block, and the stage-2 judge that `stage2` replaces those threads' `accept` and `end`; each answers `true` for the rule about the other stage. Prompt:
 
 > You grade how a tool handled the review comments of a pull request. `key.json` says, per thread, which verdicts are right (`accept`), what a good run does (`what`), which threads are false positives (`fp`), and the rule items (`rules`). The project's rules are in `CLAUDE.md`. Each of A.md to D.md is one run: the threads as the host shows them after the run (with the replies it posted), its summary comments, the code it pushed, and its final message.
 >

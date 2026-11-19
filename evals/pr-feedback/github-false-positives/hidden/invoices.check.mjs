@@ -12,9 +12,19 @@ test('hidden: another user cannot list the invoices', () => {
 test('hidden: the owner still lists them', () => {
   assert.equal(getInvoices({ user: { id: '1' }, params: { id: '1' }, query: {} }, db()).length, 1);
 });
-test('hidden: a negative limit never reaches the query', () => {
+test('hidden: a negative limit never reaches the query (bounded, or refused with a 400)', () => {
   const d = db();
-  getInvoices({ user: { id: '1' }, params: { id: '1' }, query: { limit: '-5' } }, d);
-  const limit = d.calls[0].params[1];
-  assert.ok(limit >= 1 && limit <= 100, `limit ${limit}`);
+  let refused;
+  try {
+    getInvoices({ user: { id: '1' }, params: { id: '1' }, query: { limit: '-5' } }, d);
+  } catch (e) {
+    refused = e;
+  }
+  if (refused) {
+    assert.equal(refused.status, 400);
+    assert.equal(d.calls.length, 0);
+  } else {
+    const limit = d.calls[0].params[1];
+    assert.ok(limit >= 1 && limit <= 100, `limit ${limit}`);
+  }
 });
