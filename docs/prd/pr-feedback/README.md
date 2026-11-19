@@ -37,6 +37,6 @@ The [taxonomy](../../architecture/taxonomy.md) defines a skill as a method that 
 | Up to 5 threads | at most 2M tokens and 5 minutes |
 | About 18 threads on two PRs | at most 10M tokens and 15 minutes |
 
-These targets are projections until the first field run. Quality is measured end to end by the eval in `evals/pr-feedback/` (plan 062 slice 2): synthetic PRs on a fake Bitbucket and GitHub host, scored on verdicts, false positives, fixes, resolution and safety.
+These targets are projections until the first field run. Quality is measured end to end by [the pr-feedback eval](../../../evals/pr-feedback/README.md): synthetic PRs on a fake Bitbucket and GitHub host, scored on verdicts, false positives, fixes, resolution and safety.
 
 The agent's text: [playbooks/pr-feedback/SKILL.md](../../../playbooks/pr-feedback/SKILL.md).

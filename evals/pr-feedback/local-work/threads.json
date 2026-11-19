@@ -1,0 +1,5 @@
+[
+  { "key": "T1", "kind": "inline", "path": "src/slug.js", "anchor": "return slug.slice(0, maxLength)", "author": { "name": "ana", "bot": false }, "body": "`slugify('Hello World Again', { maxLength: 12 })` returns `hello-world-`, with a trailing hyphen." },
+  { "key": "T2", "kind": "inline", "path": "src/excerpt.js", "anchor": "text.slice(0, max + 1)", "author": { "name": "ana", "bot": false }, "body": "This keeps max + 1 characters before the ellipsis." },
+  { "key": "T3", "kind": "inline", "path": "src/excerpt.js", "anchor": "if (text.length <= max)", "author": { "name": "review-bot", "bot": true }, "body": "`text` may be undefined or null, and `text.length` would throw a TypeError. Add a guard at the top of `excerpt`." }
+]

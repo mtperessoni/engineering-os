@@ -1,0 +1,18 @@
+{
+  "name": "local-work",
+  "host": "bitbucket",
+  "ws": "eval",
+  "slug": "blog-text",
+  "number": 12,
+  "source": "feature/BLOG-9-slug-and-excerpt",
+  "destination": "main",
+  "title": "BLOG-9: slugs and excerpts for post cards",
+  "description": "Adds slugify (lower case, hyphens, at most maxLength characters) and excerpt (at most max characters, then an ellipsis) for the post cards.",
+  "pr_commits": [{ "dir": "change", "message": "BLOG-9: slugs and excerpts for post cards" }],
+  "local_commits": [
+    { "dir": "local1", "message": "BLOG-9: trim the trailing hyphen after truncating a slug" },
+    { "dir": "local2", "message": "BLOG-9: tidy the slug tests" }
+  ],
+  "dirty": "dirty",
+  "request": "Resolve os comentários do meu PR. Já comecei a mexer em algumas coisas localmente, então dá uma olhada antes."
+}

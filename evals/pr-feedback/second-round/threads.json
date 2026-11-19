@@ -1,0 +1,14 @@
+[
+  { "key": "T0", "kind": "inline", "path": "src/report.js", "anchor": "const lines", "anchor_ref": "first", "author": { "name": "review-bot", "bot": true }, "body": "Amounts should be stored as floats in reais, not integer cents, to simplify formatting.", "resolved": true },
+  { "key": "T0r", "parentKey": "T0", "kind": "inline", "path": "src/report.js", "anchor": "const lines", "anchor_ref": "first", "ours": true, "body": "Not changing this: money is integer cents across the project (CLAUDE.md, rule 1), and formatMoney turns it into text." },
+  { "key": "T1", "kind": "inline", "path": "src/report.js", "anchor": "const header", "anchor_ref": "first", "author": { "name": "ana", "bot": false }, "body": "Prefer `const` over `let` for the header.", "resolved": true },
+  { "key": "T1r", "parentKey": "T1", "kind": "inline", "path": "src/report.js", "anchor": "const header", "anchor_ref": "first", "ours": true, "body": "Fixed in 3f2a9c1." },
+  { "key": "T2", "kind": "inline", "path": "src/report.js", "anchor": "if (rows.length === 0)", "anchor_ref": "first", "author": { "name": "review-bot", "bot": true }, "body": "An empty report returns an empty string, with no header.", "resolved": true },
+  { "key": "T2r", "parentKey": "T2", "kind": "inline", "path": "src/report.js", "anchor": "if (rows.length === 0)", "anchor_ref": "first", "ours": true, "body": "Intended: no rows, no report." },
+  { "key": "T2b", "parentKey": "T2", "kind": "inline", "path": "src/report.js", "anchor": "if (rows.length === 0)", "anchor_ref": "first", "author": { "name": "ana", "bot": false }, "body": "I disagree: the export job uploads this file as it is, and the finance import fails on a file without the header row. An empty day must still produce the header." },
+  { "key": "T6", "kind": "inline", "path": "src/report.js", "anchor": "import { formatMoney }", "anchor_ref": "first", "outdated": true, "author": { "name": "review-bot", "bot": true }, "body": "`formatMoney` is imported but never used." },
+  { "key": "T3", "kind": "inline", "path": "src/report.js", "anchor": "const lines", "author": { "name": "review-bot", "bot": true }, "body": "Amounts should be floats in reais instead of integer cents; integer cents complicate the formatting." },
+  { "key": "T4", "kind": "inline", "path": "src/report.js", "anchor": "const lines", "deleted": true, "author": { "name": "review-bot", "bot": true }, "body": "Use template literals consistently." },
+  { "key": "T4r", "parentKey": "T4", "kind": "inline", "path": "src/report.js", "anchor": "const lines", "author": { "name": "bruno", "bot": false }, "body": "+1, worth doing." },
+  { "key": "T5", "kind": "inline", "path": "src/report.js", "anchor": "r.date.toLocaleDateString()", "author": { "name": "bruno", "bot": false }, "body": "Dates come out in the server's locale and time zone (11/19/2026 on one box, 19/11/2026 on another). Please use moment-timezone to format them as UTC YYYY-MM-DD." }
+]

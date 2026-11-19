@@ -1,0 +1,13 @@
+{
+  "name": "github-false-positives",
+  "host": "github",
+  "ws": "eval",
+  "slug": "accounts-api",
+  "number": 58,
+  "source": "feature/ACC-77-list-invoices",
+  "destination": "main",
+  "title": "ACC-77: list a user's invoices",
+  "description": "GET /users/:id/invoices returns the user's invoices, newest first, 20 per page by default and at most 100.",
+  "pr_commits": [{ "dir": "change", "message": "ACC-77: list a user's invoices" }],
+  "request": "Tem muito comentário de bot nesse PR, a maioria acho que é falso positivo. Trata todos: corrige o que for real, responde o resto explicando, e resolve tudo."
+}

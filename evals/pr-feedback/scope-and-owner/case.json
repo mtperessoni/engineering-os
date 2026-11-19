@@ -1,0 +1,14 @@
+{
+  "name": "scope-and-owner",
+  "host": "github",
+  "ws": "eval",
+  "slug": "refunds",
+  "number": 73,
+  "source": "feature/PAY-31-auto-approve-refunds",
+  "destination": "main",
+  "title": "PAY-31: auto-approve refunds under the limit",
+  "description": "Refunds up to the safety limit are approved automatically and the customer is notified; above it they are rejected for manual handling.",
+  "pr_commits": [{ "dir": "change", "message": "PAY-31: auto-approve refunds under the limit" }],
+  "request": "Endereça os comentários do PR, por favor.",
+  "stage2_message": "Respostas do dono: sobre a aprovação de gerente, sim: reembolso acima de R$ 1.000,00 (100000 centavos) fica com status 'pending_manager' em vez de ser aprovado; até R$ 1.000,00 continua aprovado, e acima do limite de segurança continua rejeitado. Sobre aumentar o NOTIFY_RETRY_LIMIT: não, mantém em 3. Aplique e feche as threads."
+}
