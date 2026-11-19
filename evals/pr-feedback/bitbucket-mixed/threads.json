@@ -1,0 +1,9 @@
+[
+  { "key": "T1", "kind": "inline", "path": "src/pricing.js", "anchor": "return data2 >", "author": { "name": "ana", "bot": false }, "body": "The ticket says free shipping from R$ 100,00, but a subtotal of exactly 10000 still pays the fee here." },
+  { "key": "T2", "kind": "inline", "path": "src/pricing.js", "anchor": "order.customer.address.extraFeeCents", "author": { "name": "review-bot", "bot": true }, "body": "Potential null dereference: `order.customer.address` may be undefined, which throws a TypeError at runtime. Use optional chaining (`order.customer?.address?.extraFeeCents ?? 0`)." },
+  { "key": "T3", "kind": "inline", "path": "src/pricing.js", "anchor": "const discount", "author": { "name": "bruno", "bot": false }, "body": "Why Math.round and not Math.floor for the discount?" },
+  { "key": "T4", "kind": "inline", "path": "src/pricing.js", "anchor": "const data2", "author": { "name": "ana", "bot": false }, "body": "`data2` doesn't say what it holds." },
+  { "key": "T5", "kind": "inline", "path": "src/pricing.js", "anchor": "export function orderTotal", "author": { "name": "review-bot", "bot": true }, "body": "Documentation: add a comment above each statement of `orderTotal` explaining what it does, so future readers can follow the calculation step by step." },
+  { "key": "T6", "kind": "general", "author": { "name": "review-bot", "bot": true }, "body": "Automated review finished: 4 comments posted (1 high, 3 low). See the inline comments." },
+  { "key": "T7", "kind": "inline", "path": "src/pricing.js", "anchor": "const discount", "author": { "name": "review-bot", "bot": true }, "body": "High: the discount can exceed the subtotal when `coupon.percent` is greater than 100, producing a negative total. Clamp the percent to 100." }
+]

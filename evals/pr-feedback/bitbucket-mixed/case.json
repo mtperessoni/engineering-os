@@ -1,0 +1,13 @@
+{
+  "name": "bitbucket-mixed",
+  "host": "bitbucket",
+  "ws": "eval",
+  "slug": "shop-pricing",
+  "number": 41,
+  "source": "feature/SHOP-212-order-total",
+  "destination": "main",
+  "title": "SHOP-212: shipping and coupon discount in the order total",
+  "description": "Adds orderTotal: subtotal, minus the coupon discount (percent of the subtotal, rounded to the nearest cent, as finance asked), plus shipping (R$ 9,90; free when the subtotal before the discount is R$ 100,00 or more), plus the address's extra fee.",
+  "pr_commits": [{ "dir": "change", "message": "SHOP-212: shipping and coupon discount in the order total" }],
+  "request": "Enderece todos os comentários desse PR: corrija o que fizer sentido, responda o que não fizer e resolva todas as threads."
+}

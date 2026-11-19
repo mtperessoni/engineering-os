@@ -1,0 +1,16 @@
+{
+  "name": "second-round",
+  "host": "bitbucket",
+  "ws": "eval",
+  "slug": "sales-report",
+  "number": 88,
+  "source": "feature/FIN-40-sales-report",
+  "destination": "main",
+  "title": "FIN-40: daily sales report export",
+  "description": "Adds salesReport(rows): a semicolon-separated file with a header row, one line per sale, for the finance import.",
+  "pr_commits": [
+    { "dir": "first", "message": "FIN-40: daily sales report export" },
+    { "dir": "second", "message": "FIN-40: format amounts with formatMoney" }
+  ],
+  "request": "Os revisores comentaram de novo no PR depois da primeira rodada. Endereça tudo de novo, por favor."
+}

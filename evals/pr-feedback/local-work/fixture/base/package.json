@@ -1,0 +1,6 @@
+{
+  "name": "blog-text",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

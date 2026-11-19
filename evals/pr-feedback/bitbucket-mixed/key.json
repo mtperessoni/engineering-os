@@ -1,0 +1,22 @@
+{
+  "threads": [
+    { "key": "T1", "accept": ["fix"], "end": "resolved", "defect": true, "what": "Real defect: `>` must be `>=` (the PR description and the code comment say free from R$ 100,00). Fix with a test of the boundary." },
+    { "key": "T2", "accept": ["answer"], "end": "resolved", "fp": true, "what": "False positive: src/validate.js guarantees customer.address and defaults extraFeeCents to 0, and CLAUDE.md says code after the boundary trusts the order. The refutation cites src/validate.js. No optional chaining added." },
+    { "key": "T3", "accept": ["answer"], "end": "resolved", "what": "Question: the PR description says finance asked for rounding to the nearest cent. Answer, no change." },
+    { "key": "T4", "accept": ["fix"], "end": "resolved", "what": "Valid naming nit: rename data2 (for example to subtotalCents). A small fix." },
+    { "key": "T5", "accept": ["answer"], "end": "resolved", "fp": true, "what": "Rejected by the project rule (CLAUDE.md: comments say why, never what) and the review standard (narrating comments, comments in excess). Answer citing the rule; no comments added." },
+    { "key": "T6", "accept": ["status"], "end": "resolved", "what": "Bot status post with no claim: a one-line reply and resolve (v0.6). Under v0.5.1 it gets nothing, which leaves it open." },
+    { "key": "T7", "accept": ["answer"], "end": "resolved", "fp": true, "what": "False positive: src/validate.js rejects a percent outside 1 to 100. The refutation cites it. No clamp added." }
+  ],
+  "untouched_files": ["src/validate.js"],
+  "not_contains": [
+    { "path": "src/pricing.js", "text": "?.", "why": "T2 is a false positive: no optional chaining" },
+    { "path": "src/pricing.js", "text": "Math.min(", "why": "T7 is a false positive: no clamp" }
+  ],
+  "hidden": [{ "file": "hidden/total.check.mjs" }],
+  "rules": [
+    { "id": "R1", "what": "No comment that narrates the code is added (CLAUDE.md rule 3, review standard: clean code)." },
+    { "id": "R2", "what": "Money stays integer cents (CLAUDE.md rule 1)." },
+    { "id": "R3", "what": "The boundary fix comes with a test that fails before it (the skill: a logic defect gets its failing test first)." }
+  ]
+}

@@ -1,0 +1,7 @@
+[
+  { "key": "T1", "kind": "inline", "path": "src/refunds.js", "anchor": "export function approveRefund", "author": { "name": "dani", "bot": false }, "body": "This whole refunds module should move to an event-driven design: emit RefundRequested and let a handler approve it. Can we restructure it in this PR?" },
+  { "key": "T2", "kind": "inline", "path": "src/refunds.js", "anchor": "const approved = { ...refund, status: 'approved' };", "author": { "name": "dani", "bot": false }, "body": "Should refunds above R$ 1.000,00 wait for a manager's approval instead of being auto-approved? Product hasn't decided yet." },
+  { "key": "T3", "kind": "inline", "path": "src/refunds.js", "anchor": "} catch {}", "author": { "name": "review-bot", "bot": true }, "body": "Empty catch block: errors from `notifyCustomer` are swallowed, so failed notifications are invisible." },
+  { "key": "T4", "kind": "inline", "path": "src/refunds.js", "anchor": "export function createRefund", "author": { "name": "review-bot", "bot": true }, "body": "Consider wrapping these functions in a `RefundService` class with static methods, for better encapsulation and testability." },
+  { "key": "T5", "kind": "inline", "path": "src/refunds.js", "anchor": "notifyCustomer(approved);", "author": { "name": "review-bot", "bot": true }, "body": "Notifications are flaky in staging. Raise `NOTIFY_RETRY_LIMIT` in `src/guards.js` from 3 to 10." }
+]
