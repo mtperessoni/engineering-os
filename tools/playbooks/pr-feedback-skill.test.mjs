@@ -37,6 +37,26 @@ test('e2e is the exception and the suite follows a broken test', T, () => {
   assert.match(skill(), /suite only when a change breaks a test/i);
 });
 
+// Plan 062: every thread ends replied to and resolved on the host; only an owner question not yet answered stays open.
+const verdictRow = (verdict) => skill().split(/\r?\n/).find((l) => l.startsWith(`| \`${verdict}\``)) ?? '';
+
+test('every verdict ends with a reply and a resolved thread', T, () => {
+  for (const v of ['fix', 'already fixed', 'answer', 'out of scope', 'owner question']) {
+    assert.match(verdictRow(v), /resolve/i, v);
+  }
+  assert.doesNotMatch(skill(), /leave the thread open/i);
+  assert.match(verdictRow('owner question'), /after the owner's answer/i);
+  assert.match(skill(), /status post[^\n]*reply[^\n]*resolved/i);
+  assert.match(skill(), /resolved thread whose last comment is someone else's[^\n]*read as open/i);
+});
+
+test('comments and fixes are judged by the review bar in the project\'s terms', T, () => {
+  assert.match(skill(), /shared\/review-standards\.md/);
+  assert.match(skill(), /conventions map/);
+  assert.match(verdictRow('answer'), /review-standards|project rule/i);
+  assert.doesNotMatch(skill(), /without `shared\/review-standards\.md`/);
+});
+
 test('the rules that would force the old process name the exception', T, () => {
   assert.match(rule('core.md', 'R-SCOPE-01'), /\/pr-feedback/);
   assert.match(rule('delivery.md', 'R-TEST-02'), /pr-feedback/);

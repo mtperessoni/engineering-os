@@ -8,11 +8,12 @@ Review comments on the owner's own PRs took 12 of 106 sessions in 30 days (11 %)
 
 ## What it does
 
-One quick task: read each comment, decide whether it makes sense, fix it or answer it with evidence, then push, reply and resolve. The request is the authorization; `--draft` stops before any edit or outward action. The owner sees the closing table at the permission prompt of the first outward call, so no extra sheet or turn is needed.
+One quick task: read each comment, judge it against the code with the bar every review applies, fix it or answer it with evidence, then push, reply and resolve. Every thread ends resolved, in code or with the reason. The request is the authorization; `--draft` stops before any edit or outward action. The owner sees the closing table at the permission prompt of the first outward call, so no extra sheet or turn is needed.
 
 ## Goals
 
-- Every open thread ends answered and resolved, or listed for the owner.
+- Every thread ends replied to and resolved on the host, Bitbucket or GitHub. An owner question is asked first and resolved with the answer; out-of-scope threads are resolved with the follow-up named.
+- A comment is judged as a reviewer would judge the change: against `shared/review-standards.md` and the project's own rules and conventions, in the project's terms. A suggestion they reject is answered with the rule, never implemented; a fix meets the same bar.
 - A defect is fixed with a test seen red first.
 - A false positive is answered with what refutes it, never with a code change.
 - The owner's unpushed fixes are not redone.
@@ -36,6 +37,6 @@ The [taxonomy](../../architecture/taxonomy.md) defines a skill as a method that 
 | Up to 5 threads | at most 2M tokens and 5 minutes |
 | About 18 threads on two PRs | at most 10M tokens and 15 minutes |
 
-These targets are projections until the first field run. Scenario cases are in the project's Vault, under `evals/pr-feedback/`.
+These targets are projections until the first field run. Quality is measured end to end by the eval in `evals/pr-feedback/` (plan 062 slice 2): synthetic PRs on a fake Bitbucket and GitHub host, scored on verdicts, false positives, fixes, resolution and safety.
 
 The agent's text: [playbooks/pr-feedback/SKILL.md](../../../playbooks/pr-feedback/SKILL.md).

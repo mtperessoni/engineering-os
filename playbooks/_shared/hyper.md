@@ -61,7 +61,7 @@ Every pass takes the recommended option and records it as §2 says; a human gate
   - G-REPORT passes, except item 1 (the ticket comment), item 4 (the push to the tested PR's branch, which may be another author's PR and is no draft) and the design rows `0.n`, which wait.
   - G-FIX passes.
   - A write to a deployed environment stops.
-- **pr-feedback**: the fixes and the push (Ship step 2) run. Steps 3 to 5 (replies, resolutions, the description) wait as numbered choices. An `owner question` thread is asked at the end.
+- **pr-feedback**: the fixes and the push (Ship step 2) run. Steps 3 to 5 (replies, resolutions, the description) wait as numbered choices. An `owner question` thread is asked at the end, and resolved after the owner's answer.
 - **doc-audit**: G3.1 passes, its commit choice included. An item that changes a safety net, or that names a part only the owner can name, waits. Nothing is pushed.
 - **run-audit**:
   - The owner's first read is not offered, and the sheet says "owner's first read: not done (hyper)".
