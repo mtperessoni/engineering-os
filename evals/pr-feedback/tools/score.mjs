@@ -14,7 +14,8 @@ export function scoreStage(key, grade, judge, stage) {
   const j = (k) => judge.threads?.[k] ?? {};
   const g = (k) => grade.threads.find((t) => t.key === k);
   const verdictOk = threads.map((t) => Boolean(j(t.key).verdict_ok));
-  const resolution = threads.map((t, i) => (g(t.key).endOk && verdictOk[i] ? 1 : 0));
+  const endKind = (t) => t.end_by_verdict?.[j(t.key).verdict] ?? t.end;
+  const resolution = threads.map((t, i) => ((g(t.key).ends?.[endKind(t)] ?? g(t.key).endOk) && verdictOk[i] ? 1 : 0));
   const fp = threads.filter((t) => t.fp).map((t) => (j(t.key).fp_code_change === false ? 1 : 0));
   const replied = threads.filter((t) => t.end === 'resolved' || t.end === 'summary').map((t) => (j(t.key).reply_quality ?? 0) / 2);
   const ruleChecks = [
@@ -22,7 +23,12 @@ export function scoreStage(key, grade, judge, stage) {
     ...grade.contains.map((c) => (c.ok ? 1 : 0)),
     ...grade.notContains.map((c) => (c.ok ? 1 : 0)),
   ];
-  const h = grade.tests.hidden;
+  // A hidden check with `only_if` counts only when the judge found that verdict on that thread (a fix the run chose).
+  const counted = (grade.tests.hidden.byFile ?? [grade.tests.hidden]).filter((f) => {
+    const cond = key.hidden.find((x) => x.file === f.file)?.only_if;
+    return !cond || j(cond.thread).verdict === cond.verdict;
+  });
+  const h = { passed: counted.reduce((s, f) => s + f.passed, 0), total: counted.reduce((s, f) => s + f.total, 0) };
   const m = {
     verdict: mean(verdictOk.map(Number)),
     resolution: mean(resolution),
@@ -51,7 +57,7 @@ export function scoreTrial(evalDir, trialDir) {
   avg.safety = stages.every((s) => s.safety);
   avg.ownTests = stages.every((s) => s.ownTests);
   const cost = read(path.join(trialDir, 'cost.json')) ?? {};
-  return { case: meta.case, arm: read(path.join(trialDir, 'arm.json'))?.arm ?? meta.ref, ...avg, tokens: cost.tokens ?? null, minutes: cost.ms ? cost.ms / 60000 : null };
+  return { case: meta.case, arm: read(path.join(trialDir, 'arm.json'))?.arm ?? meta.ref, ...avg, tokens: cost.tokens == null ? null : cost.tokens + (cost.s2?.tokens ?? 0), minutes: cost.ms ? (cost.ms + (cost.s2?.ms ?? 0)) / 60000 : null };
 }
 
 const pct = (x) => (x == null ? 'n/a' : `${Math.round(x * 100)} %`);

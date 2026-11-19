@@ -1,6 +1,6 @@
 # pr-feedback eval
 
-Read when: you change the pr-feedback skill (`playbooks/pr-feedback/SKILL.md`) or the host files it reads, and want to know whether the new text handles review comments at least as well as the old one. Metrics: [METRICS.md](METRICS.md). Prompts: [prompts.md](prompts.md). Results: `RESULTS.md` beside this file (plan 062 slice 3).
+Read when: you change the pr-feedback skill (`playbooks/pr-feedback/SKILL.md`) or the host files it reads, and want to know whether the new text handles review comments at least as well as the old one. Metrics: [METRICS.md](METRICS.md). Prompts: [prompts.md](prompts.md). Results: [RESULTS.md](RESULTS.md).
 
 End to end: the executor runs the whole skill against a fake PR host and a local git remote. It reads the threads, decides, fixes, pushes, replies and resolves. The grade is read from the host's state and log and from the remote. Fixtures are synthetic and hold no client data. `key.json`, this folder's other files and the host log never reach an executor: each trial lives outside Core, in its own folder.
 
@@ -28,4 +28,4 @@ End to end: the executor runs the whole skill against a fake PR host and a local
 3. Dispatch one executor per trial with the brief ([prompts.md](prompts.md)), at most 2 at once, and save its final message and cost.
 4. Grade: `node evals/pr-feedback/tools/grade.mjs evals/pr-feedback/<case> <trial>` (add `--keep-host` before a stage 2, then grade again with `--stage 2`). It stops the fake host.
 5. Judge each case blind ([prompts.md](prompts.md)), then score: `node evals/pr-feedback/tools/score.mjs evals/pr-feedback <trial>...`.
-6. Record the table and what it means in `RESULTS.md`.
+6. Record the table and what it means in [RESULTS.md](RESULTS.md).
