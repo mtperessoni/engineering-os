@@ -20,10 +20,11 @@ export function tmpDir(run) {
 }
 
 const SAFE = /^[\w@%+=:,./\\-]+$/;
-/** One command line from an argv: a single argument is already a command line; several are quoted for the shell. */
-export function shellLine(argv) {
+/** One command line from an argv: a single argument is already a command line; several are quoted for the shell (cmd.exe's
+ *  rules on Windows, unless `posix`: the command runs in bash). */
+export function shellLine(argv, posix = false) {
   if (argv.length === 1) return argv[0];
-  const win = process.platform === 'win32';
+  const win = process.platform === 'win32' && !posix;
   return argv.map((a) => (SAFE.test(a) ? a : win ? `"${a.replace(/"/g, '\\"')}"` : `'${a.replace(/'/g, `'\\''`)}'`)).join(' ');
 }
 
@@ -42,18 +43,36 @@ export function git(cwd, args, input) {
   return spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, input, maxBuffer: 1 << 29 });
 }
 
-const hash = (cwd, text) => git(cwd, ['hash-object', '--stdin'], text).stdout.trim().slice(0, 12);
-
-/** The tree a command runs on: HEAD (short), a hash of `git diff HEAD` and a hash of the untracked files `git ls-files -o
- *  --exclude-standard` lists, each file through `git hash-object`. Reads only: never a stash or `git add -N` ([R-GIT-01]).
- *  null outside a repository. */
+/** The content a command runs on: the id of the tree `git write-tree` makes from HEAD plus every change in the working
+ *  folder, untracked and binary files included, through a temporary index (`GIT_INDEX_FILE`: `read-tree HEAD`, `add -A`,
+ *  `write-tree`). The real index is never read for its content nor written ([R-GIT-01]), and no stash, no `add -N`. The id
+ *  depends on the content only, so a commit that moves HEAD without changing the files keeps it. `{ id }` (40 hex), or
+ *  null outside a repository or when git cannot make the tree. */
 export function treeOf(cwd) {
-  const head = git(cwd, ['rev-parse', '--short=12', 'HEAD']);
-  if (head.status !== 0) return null;
-  const diff = git(cwd, ['diff', 'HEAD', '--no-color', '--no-ext-diff']).stdout;
-  const files = git(cwd, ['-c', 'core.quotepath=false', 'ls-files', '-o', '--exclude-standard']).stdout.split('\n').filter(Boolean).sort();
-  const hashes = files.length ? git(cwd, ['hash-object', '--stdin-paths'], files.join('\n') + '\n').stdout.split('\n').filter(Boolean) : [];
-  return { head: head.stdout.trim(), diff: hash(cwd, diff), untracked: hash(cwd, files.map((f, i) => `${f} ${hashes[i]}`).join('\n')) };
+  if (git(cwd, ['rev-parse', '--verify', '-q', 'HEAD']).status !== 0) return null;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-tree-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') };
+    const run = (args) => spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, env, maxBuffer: 1 << 29 });
+    if (run(['read-tree', 'HEAD']).status !== 0 || run(['add', '-A']).status !== 0) return null;
+    const w = run(['write-tree']);
+    const id = w.stdout.trim();
+    return w.status === 0 && /^[0-9a-f]{40,64}$/.test(id) ? { id } : null;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** Spawn options of a hidden LAUNCHER: a node process that outlives its starter ([R-OPS-03]). Detached, because on Windows
+ *  a child of a live parent dies with it (libuv's job object); hidden, and never a console program started this way: a
+ *  detached process has no console, so a node or npm it started would open a visible window. The launcher starts the real
+ *  command with `commandOptions`: it has no console, so that child gets a hidden one and its children inherit it. On POSIX
+ *  the launcher is also the process group `stop` signals. */
+export function backgroundOptions(extra = {}) {
+  return { ...extra, windowsHide: true, detached: true };
+}
+
+/** Spawn options of the command a launcher starts: through the shell, hidden, never detached. */
+export function commandOptions(extra = {}) {
+  return { ...extra, shell: true, windowsHide: true };
 }
 
 /** Write lines (`[{ kind, entry }]`): to the ledger, or with `lines` to that file as `<kind> <json>` rows. A refused entry

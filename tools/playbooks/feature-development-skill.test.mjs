@@ -207,7 +207,10 @@ test('plan 057 review: every later fix has an owner, and the build lines pass th
   assert.match(t4, /e2e subagent, continued, restarts the server/);
   assert.match(t4, /a fix to a spec alone stays with the e2e subagent/);
   const b = read('assets/build-brief.md');
-  assert.match(b, /`host_id` the SHA git printed/);
+  // The commit's host_id is the SHA git printed: since plan 064 the commit tool writes it, never the subagent by hand.
+  assert.match(b, /Commit through `commit\.mjs [^`]*--lines \{run\}\/subagents\/build-lines\.txt/);
+  assert.match(b, /never a hand-written `side_effect` line/);
+  assert.match(fs.readFileSync(path.join(CORE, 'tools', 'run-state', 'commit.mjs'), 'utf8'), /host_id: sha\b/);
   assert.match(b, /the main thread repairs a refused batch/);
   assert.doesNotMatch(b, /its output in `\{run\}\/evidence/);
   assert.match(b, /the command, exit code and failure message/);

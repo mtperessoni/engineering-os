@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parseCounts, failureLines, treeOf } from './check.mjs';
+import { parseCounts, failureLines, treeOf, shellOf } from './check.mjs';
 import { checkEntry } from './ledger.mjs';
 
 const T = { timeout: 30000 };
@@ -58,7 +58,7 @@ test('a passing command writes its evidence line, its raw output outside the run
   assert.equal(e.kind, 'evidence'); assert.equal(e.id, 'E-S1-1'); assert.equal(e.status, 'confirmed');
   assert.equal(e.evidence_kind, 'check'); assert.equal(e.exit_code, 0);
   assert.match(e.artifact, /^digest: node -e/); assert.match(e.command, /^node -e/);
-  assert.equal(e.tree.head, git(r, 'rev-parse', '--short=12', 'HEAD').stdout.trim());
+  assert.equal(e.tree.id, treeOf(r).id, 'the tree is the content id of the repository');
   assert.deepEqual(checkEntry('evidence', (({ ts, kind, ...f }) => f)(e)), []);
   const raw = path.join(t, 'eos', path.basename(run), 'E-S1-1.txt');
   assert.match(fs.readFileSync(raw, 'utf8'), /hello/);
@@ -83,17 +83,39 @@ test('--expect-fail records a red run as confirmed, and --step rides on the same
   assert.deepEqual([s.kind, s.step, s.result, s.next], ['step', 'S9', 'done', 'S10']);
 });
 
-test('the tree names HEAD, the diff and the untracked files, and never touches the index', T, () => {
+test('the tree is the content id: it moves with a tracked, untracked or binary change and never touches the real index', T, () => {
   const r = repo();
+  const idx = path.join(r, '.git', 'index');
+  const before = fs.readFileSync(idx);
   const a = treeOf(r);
+  assert.match(a.id, /^[0-9a-f]{40}$/);
+  assert.equal(treeOf(r).id, a.id, 'same content, same id');
   fs.writeFileSync(path.join(r, 'a.txt'), 'two\n');
   const b = treeOf(r);
   fs.writeFileSync(path.join(r, 'new.txt'), 'x\n');
   const c = treeOf(r);
-  assert.equal(a.head, b.head); assert.notEqual(a.diff, b.diff); assert.equal(a.untracked, b.untracked); assert.notEqual(b.untracked, c.untracked);
-  assert.equal(git(r, 'diff', '--cached', '--name-only').stdout, '', 'no git add -N');
+  fs.writeFileSync(path.join(r, 'blob.bin'), Buffer.from([0, 1, 2, 255, 0]));
+  const d = treeOf(r);
+  fs.writeFileSync(path.join(r, 'blob.bin'), Buffer.from([0, 1, 2, 254, 0]));
+  const e = treeOf(r);
+  assert.equal(new Set([a.id, b.id, c.id, d.id, e.id]).size, 5, 'each change is a new tree, an untracked and a binary file included');
+  assert.ok(before.equals(fs.readFileSync(idx)), 'the real index is byte for byte the same');
+  assert.equal(git(r, 'diff', '--cached', '--name-only').stdout, '', 'no git add');
   assert.equal(git(r, 'stash', 'list').stdout, '');
   assert.equal(treeOf(tmp()), null, 'not a repository');
+});
+
+test('a commit that changes no file keeps the tree, so --same still matches; a staged change counts as content', T, () => {
+  const r = repo();
+  fs.writeFileSync(path.join(r, 'a.txt'), 'two\n');
+  const before = treeOf(r);
+  git(r, 'add', 'a.txt'); git(r, 'commit', '-q', '-m', 'second');
+  assert.equal(treeOf(r).id, before.id, 'HEAD moved, the content did not');
+  git(r, 'commit', '-q', '--allow-empty', '-m', 'empty');
+  assert.equal(treeOf(r).id, before.id);
+  const staged = treeOf(r);
+  fs.writeFileSync(path.join(r, 'a.txt'), 'three\n'); git(r, 'add', 'a.txt');
+  assert.notEqual(treeOf(r).id, staged.id);
 });
 
 test('--lines writes the line to the file instead of the ledger', T, () => {
@@ -124,6 +146,57 @@ test('--same ignores a failing line and another command', T, () => {
   assert.equal(same('node', '-e', 'process.exit(1)'), 1);
   assert.equal(same('node', '-e', '2'), 1);
   assert.equal(same('node', '-e', '1'), 0);
+});
+
+test('--same still matches after a commit that changes no file, and the newest line of the command on the tree decides', T, () => {
+  const run = runDir(); const r = repo(); const t = tmp();
+  const flag = path.join(t, 'flag.txt'); const script = path.join(t, 'probe.js');
+  fs.writeFileSync(script, `process.exit(require('fs').existsSync(${JSON.stringify(flag)}) ? 1 : 0);`);
+  const same = () => spawnSync(process.execPath, [SCRIPT, '--same', run, '--tree', '--cwd', r, '--', 'node', script], { encoding: 'utf8', windowsHide: true, timeout: 25000 });
+  fs.writeFileSync(path.join(r, 'a.txt'), 'two\n');
+  assert.equal(check(run, r, ['--id', 'E-1', '--', 'node', script]).status, 0);
+  git(r, 'add', 'a.txt'); git(r, 'commit', '-q', '-m', 'commit what the check ran on');
+  const hit = same();
+  assert.equal(hit.status, 0, 'the commit moved HEAD, not the content'); assert.match(hit.stdout, /E-1/);
+  fs.writeFileSync(flag, 'x');
+  assert.equal(check(run, r, ['--id', 'E-2', '--', 'node', script]).status, 1, 'the same command fails on the same tree');
+  const after = same();
+  assert.equal(after.status, 1, 'an earlier pass does not outvote the newest line'); assert.match(after.stdout, /E-2/);
+  fs.rmSync(flag);
+  assert.equal(check(run, r, ['--id', 'E-3', '--', 'node', script]).status, 0);
+  assert.match(same().stdout, /E-3/);
+});
+
+const waitFor = async (fn, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+
+test('--background returns at once with the started line; the one run writes the evidence and the stopped line', T, async () => {
+  const run = runDir(); const r = repo(); const t = tmp();
+  const counter = path.join(t, 'count.txt'); const script = path.join(t, 'work.js');
+  fs.writeFileSync(script, `require('fs').appendFileSync(${JSON.stringify(counter)}, 'run\\n'); console.log('# tests 3\\n# pass 3\\n# fail 0');`);
+  const res = check(run, r, ['--id', 'E-suite', '--background', '--step', 'S5', '--', 'node', script]);
+  assert.equal(res.status, 0, res.stderr); assert.match(res.stdout, /started in the background/);
+  const pid = Number(/pid (\d+)/.exec(res.stdout)[1]);
+  const rows = () => { try { return ledger(run); } catch { return []; } };
+  assert.equal(rows()[0].event, 'started', 'the started line is written before the command ends'); assert.equal(rows()[0].pid, pid);
+  assert.ok(await waitFor(() => rows().some((x) => x.kind === 'process' && x.event === 'stopped')), 'the stopped line lands');
+  const [started, ev, step, stopped] = rows();
+  assert.deepEqual([started.kind, ev.kind, ev.id, ev.status, ev.exit_code, ev.counts.passed, step.kind, stopped.kind, stopped.event, stopped.pid], ['process', 'evidence', 'E-suite', 'confirmed', 0, 3, 'step', 'process', 'stopped', pid]);
+  assert.match(ev.tree.id, /^[0-9a-f]{40}$/);
+  assert.equal(fs.readFileSync(counter, 'utf8'), 'run\n', 'the command ran once');
+  const same = spawnSync(process.execPath, [SCRIPT, '--same', run, '--tree', '--cwd', r, '--', 'node', script], { encoding: 'utf8', windowsHide: true, timeout: 25000 });
+  assert.equal(same.status, 0, 'a later check --same reads it; nothing reruns'); assert.equal(fs.readFileSync(counter, 'utf8'), 'run\n');
+});
+
+test('the command runs in bash when it is installed, so VAR=1 cmd works; the platform shell otherwise', T, () => {
+  const r = repo(); const run = runDir();
+  const probe = 'process.exit(process.env.EOS_PROBE === "1" ? 0 : 1)';
+  if (shellOf()) {
+    const res = check(run, r, ['--id', 'E-B', '--', `EOS_PROBE=1 ${NODE} -e '${probe}'`]);
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+  }
+  const plain = spawnSync(process.execPath, [SCRIPT, run, '--cwd', r, '--id', 'E-P', '--', 'node', '-e', '0'], { encoding: 'utf8', windowsHide: true, timeout: 25000, env: { ...process.env, EOS_TMP: tmp(), EOS_CHECK_SHELL: 'platform' } });
+  assert.equal(plain.status, 0, plain.stdout + plain.stderr);
+  assert.match(fs.readFileSync(SCRIPT, 'utf8'), /Git Bash or bash/, 'the usage text says which shell');
 });
 
 test('a usage error is not the command exit code', T, () => {

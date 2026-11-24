@@ -318,6 +318,16 @@ function resolveHarness(cmd) {
   return { file, pre: words.slice(1), shell };
 }
 
+/** The environment a trial's agent or judge gets: this process's, less every tracker or host credential (GH_*, GITHUB_*,
+ *  GITLAB_*, BITBUCKET* or *_BITBUCKET_*, JIRA*, ATLASSIAN*, CLICKUP*, LINEAR_*, ASANA*, NOTION_*, and any name ending in
+ *  TOKEN, SECRET, PASSWORD or API_KEY) so a trial cannot post, push or call a tracker as its owner; only the Claude
+ *  credentials (CLAUDE_*, ANTHROPIC_*) stay. A case that needs a credential gets it from its own fixture. */
+export function trialEnv(base) {
+  const keep = /^(CLAUDE|ANTHROPIC)_/i;
+  const drop = /^(GH_|GITHUB_|GITLAB_|BITBUCKET|JIRA|ATLASSIAN|CLICKUP|LINEAR_|ASANA|NOTION_)|_BITBUCKET_|(TOKEN|SECRET|PASSWORD|API_KEY)$/i;
+  return Object.fromEntries(Object.entries(base).filter(([k]) => keep.test(k) || !drop.test(k)));
+}
+
 /** Run the harness hidden with a time cap; stdout goes to a file. Resolves { code, timedOut, stderr }. */
 function runHarness(harness, { prompt, maxTurns, cwd, env, maxMs, stdoutFile }) {
   const h = resolveHarness(harness);
@@ -325,7 +335,7 @@ function runHarness(harness, { prompt, maxTurns, cwd, env, maxMs, stdoutFile }) 
   const fd = fs.openSync(stdoutFile, 'w');
   return new Promise((resolve) => {
     let timedOut = false; let stderr = '';
-    const child = spawn(h.file, args, { cwd, env: { ...process.env, ...env }, windowsHide: true, shell: h.shell, stdio: [h.shell ? 'pipe' : 'ignore', fd, 'pipe'] });
+    const child = spawn(h.file, args, { cwd, env: { ...trialEnv(process.env), ...env }, windowsHide: true, shell: h.shell, stdio: [h.shell ? 'pipe' : 'ignore', fd, 'pipe'] });
     const timer = setTimeout(() => { timedOut = true; killTree(child.pid); }, maxMs);
     if (h.shell) { child.stdin.on('error', () => {}); child.stdin.end(prompt); }
     child.stderr.on('data', (d) => { if (stderr.length < 4000) stderr += d; });
@@ -423,6 +433,30 @@ export function resolveRepoCase(c) {
   return { projectDir, id: path.basename(projectDir), repos: list };
 }
 
+/** The URL prefixes a push to this remote's host could start with: https, http and ssh forms, with and without the
+ *  user the URL names, and the scp form `git@host:`. Fed to `url.<no-push>.pushInsteadOf`. */
+export function pushPrefixes(url) {
+  const m = /^(?:[a-z+]+:\/\/)?(?:([^@/\s]+)@)?([^/:\s]+)(?::(\d+))?[/:]/i.exec(String(url).trim());
+  if (!m) return [];
+  const [, user, host, port] = m;
+  const out = [`https://${host}/`, `http://${host}/`, `ssh://${host}/`, `ssh://git@${host}/`, `git@${host}:`];
+  if (port) out.push(`https://${host}:${port}/`, `http://${host}:${port}/`, `ssh://${host}:${port}/`, `ssh://git@${host}:${port}/`);
+  if (user && user !== 'git') out.push(`https://${user}@${host}/`, `ssh://${user}@${host}/`, `${user}@${host}:`);
+  return out;
+}
+
+/** Every linked worktree the clone knows (one the trial's agent made), removed before its folder goes, so none is left
+ *  dangling outside it. Only worktrees registered in the clone's own .git, never the owner's checkout. */
+export function removeCloneWorktrees(dir) {
+  let list;
+  try { list = git(dir, 'worktree', 'list', '--porcelain'); } catch { return; }
+  const paths = list.split(/\r?\n/).filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9).trim()).slice(1); // the first is the clone itself
+  for (const p of paths) {
+    try { git(dir, 'worktree', 'remove', '--force', p); } catch { fs.rmSync(p, { recursive: true, force: true, maxRetries: 3 }); }
+  }
+  try { git(dir, 'worktree', 'prune'); } catch { /* nothing to prune */ }
+}
+
 /** A local clone of the owner's checkout, never a worktree: shared objects, its origin URL kept so the project still
  *  resolves by remote, no URL to push to, detached at the sha. With a sha the tree is cut there: no branch, remote ref
  *  or tag is left, so `git log --all` reaches nothing later. Without one it is detached at the checkout's HEAD and
@@ -433,6 +467,8 @@ export function cloneRepo(r, dest) {
   const g = (...a) => git(dest, ...a);
   g('config', 'remote.origin.url', r.url);
   g('config', 'remote.origin.pushurl', NO_PUSH);
+  // A push to the remote's own URL typed out (not through `origin`) is rewritten to the dead one too.
+  for (const prefix of pushPrefixes(r.url)) g('config', '--add', `url.${NO_PUSH}.pushInsteadOf`, prefix);
   g('checkout', '-q', '--detach', r.sha);
   // Every ref goes at once, by removing the files: `update-ref -d` per ref needs a lock file named after the ref, and a
   // long branch name of a real repository is past the Windows path limit. The reflogs go too: the first entry of
@@ -521,7 +557,10 @@ function makeTrialDir(c, arm, dest, template) {
 
 function removeTrialDir(c, arm, dest) {
   if (c.cwd.startsWith('fixture:')) execFileSync(process.execPath, [path.join(arm.core, 'evals', 'fixtures', 'prepare.mjs'), '--remove', dest], { windowsHide: true, stdio: 'pipe' });
-  else fs.rmSync(dest, { recursive: true, force: true, maxRetries: 3 });
+  else {
+    if (c.repos) for (const d of fs.existsSync(path.join(dest, '.git')) ? [dest] : fs.existsSync(dest) ? fs.readdirSync(dest).map((n) => path.join(dest, n)) : []) removeCloneWorktrees(d);
+    fs.rmSync(dest, { recursive: true, force: true, maxRetries: 3 });
+  }
 }
 
 // ---------- one trial ----------

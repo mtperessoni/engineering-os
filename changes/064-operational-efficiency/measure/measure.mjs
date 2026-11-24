@@ -44,6 +44,18 @@ const KINDS = 'step|gate|answer|side_effect|evidence|process|review|baseline|lea
 const LINE_RE = new RegExp(`^\\s*(${KINDS}) \\{\\s*"`);
 const APPEND_AT = '(?:ledger\\.mjs"?|\\$\\{?[A-Za-z_]+\\}?"?)\\s+append';
 
+/** `check.mjs --same <run> --tree -- <command>` asks whether a passing line holds; it runs nothing, so it is no check run. */
+export const isSameQuery = (cmd) => /check\.mjs"?\s[^|;&]*--same\b/.test(fwd(cmd));
+
+/** The command a check actually runs: what follows ` -- ` of a `check.mjs` call (the `--id` and the wrapper dropped), else the command itself. */
+export function checkCore(cmd) {
+  const c = fwd(cmd);
+  const w = /check\.mjs"?\s/.exec(c);
+  if (!w) return c;
+  const at = c.indexOf(' -- ', w.index);
+  return at < 0 ? c : c.slice(at + 4);
+}
+
 export const isCheckCommand = (cmd) => { const c = fwd(cmd); return CHECK.test(c) && !/<<|cat >/.test(c); };
 
 const under = (p, root) => Boolean(root) && fwd(p).toLowerCase().startsWith(fwd(root).toLowerCase().replace(/\/+$/, '') + '/');
@@ -324,14 +336,14 @@ function measureOne(set, seen = new Set()) {
     if (tl.batchLines) for (const [k, c] of Object.entries(tl.batchLines)) { m.t1.linesByKind[k] ??= { main: 0, sub: 0 }; m.t1.linesByKind[k][w] += c; m.t1.linesByWriter[w] += c; m.t1.linesByWriter.total += c; }
 
     // T4 / T3 checks and e2e
-    if (isShell && isCheckCommand(tl.cmd)) {
+    if (isShell && isCheckCommand(tl.cmd) && !isSameQuery(tl.cmd)) {
       m.t4.checkRuns++;
       const out = tl.result?.text || '';
       const failed = Boolean(tl.result?.err) || FAILED_OUT.test(out);
       const e2e = tl.cls === 'e2e';
       if (failed) m.t4.failedCheckRuns++;
       if (!e2e) { m.t4.staticRuns++; if (failed) m.t4.staticFailed++; }
-      const norm = fwd(tl.cmd).replace(/^\s*cd\s+[^&;]+(&&|;)\s*/, '').replace(/\s*2>&1.*$/s, '').replace(/\s*\|.*$/s, '').replace(/\s+/g, ' ').trim();
+      const norm = checkCore(tl.cmd).replace(/^\s*cd\s+[^&;]+(&&|;)\s*/, '').replace(/\s*2>&1.*$/s, '').replace(/\s*\|.*$/s, '').replace(/\s+/g, ' ').trim();
       if (lastCheck.get(norm) === editCount) m.t4.rerunNoEdit++;
       lastCheck.set(norm, editCount);
     }

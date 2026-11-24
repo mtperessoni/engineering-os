@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { planAnswers } from './answers.mjs';
+import { planAnswers, sheetChoicesOf } from './answers.mjs';
 
 const T = { timeout: 30000 };
 const LEDGER = path.join(import.meta.dirname, 'ledger.mjs');
@@ -75,4 +75,51 @@ test('the CLI writes the strict lines from a transcript and leaves the rest', T,
   assert.equal(left.status, 1);
   assert.match(left.stdout, /left to the model/); assert.match(left.stdout, /troque o item 2/);
   assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim().split('\n').length, 1, 'nothing written');
+});
+
+const SHEET = [
+  'Decisions:',
+  '1. Route. A) fix it now B) plan first. Recommended: A, because it is small.',
+  '2. Commit. A) commit B) leave it uncommitted C) squash.',
+].join('\n');
+
+test('without the gate\'s ask, a letter form is written only when the sheet file shows its items and letters and every pair fits', T, () => {
+  const choices = sheetChoicesOf(SHEET);
+  assert.deepEqual(choices, { 1: ['A', 'B'], 2: ['A', 'B', 'C'] });
+  const plan = (t, o) => planAnswers([gate('go-ahead', G)], [turn(t, AFTER)], 'go-ahead', o);
+  const fits = plan('1A 2C', { sheetItems: 2, sheetChoices: choices });
+  assert.deepEqual(fits.lines.map((l) => [l.item, l.choice]), [[1, 'A'], [2, 'C']]);
+  assert.deepEqual(plan('1a', { sheetItems: 2, sheetChoices: choices }).lines.map((l) => l.choice), ['A']);
+  assert.match(plan('1a', { sheetItems: 2, sheetChoices: choices }).note, /2/, 'the open item is named');
+  const threeB = plan('3B', { sheetItems: 2, sheetChoices: choices });
+  assert.deepEqual(threeB.lines, []); assert.match(threeB.left, /item 3 is not on the sheet/);
+  const oneZ = plan('1Z', { sheetItems: 2, sheetChoices: choices });
+  assert.deepEqual(oneZ.lines, []); assert.match(oneZ.left, /Z is not a choice of item 1/);
+  assert.deepEqual(plan('1A 2D', { sheetItems: 2, sheetChoices: choices }).lines, [], 'one bad pair leaves the whole turn');
+  const unknown = plan('1A 2B');
+  assert.deepEqual(unknown.lines, []); assert.match(unknown.left, /cannot be checked/, 'no ask and no sheet: left to the model');
+  assert.deepEqual(plan('1A', { sheetItems: 2 }).lines, [], 'a count without letters does not let a pair through');
+  assert.equal(plan('go', { sheetChoices: { 1: ['A', 'B'] } }).lines.length, 1, 'one item with letters: go answers it');
+  assert.deepEqual(plan('go', { sheetChoices: choices }).lines, []);
+});
+
+test('the CLI reads the letters from sheets/<sheet>.md, and leaves "3B" and "1Z" on a two-item sheet', T, () => {
+  const run = path.join(tmp(), 'bug-resolution-r1'); fs.mkdirSync(path.join(run, 'sheets'), { recursive: true });
+  fs.writeFileSync(path.join(run, 'sheets', 'go-ahead.md'), SHEET);
+  const proj = path.join(tmp(), 'proj'); fs.mkdirSync(proj);
+  const tr = path.join(proj, 'sess-1.jsonl');
+  const user = (text, ts) => JSON.stringify({ type: 'user', timestamp: ts, message: { role: 'user', content: text } });
+  const cli = (text) => {
+    fs.writeFileSync(path.join(run, 'ledger.jsonl'), JSON.stringify({ ...gate('go-ahead', G), session: 'sess-1' }) + '\n');
+    fs.writeFileSync(tr, user(text, AFTER) + '\n');
+    return spawnSync(process.execPath, [LEDGER, 'answers', run, '--sheet', 'go-ahead', '--transcript', tr], { encoding: 'utf8', windowsHide: true, timeout: 25000 });
+  };
+  for (const bad of ['3B', '1Z']) {
+    const r = cli(bad);
+    assert.equal(r.status, 1, bad); assert.match(r.stdout, /left to the model/);
+    assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim().split('\n').length, 1, `${bad}: nothing written`);
+  }
+  const ok = cli('1B 2C');
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.deepEqual(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim().split('\n').slice(1).map((l) => JSON.parse(l).choice), ['B', 'C']);
 });

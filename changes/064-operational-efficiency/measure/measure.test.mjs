@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { classify, isCheckCommand, isAppendCommand, ledgerLines, measureSets, compareTotals } from './measure.mjs';
+import { classify, isCheckCommand, isSameQuery, checkCore, isAppendCommand, ledgerLines, measureSets, compareTotals } from './measure.mjs';
 import { messageCost } from '../../../tools/cockpit/prices.mjs';
 
 const T0 = Date.parse('2026-01-01T00:00:00Z');
@@ -219,4 +219,27 @@ test('cli: --label/--transcript sets, --out json, a short table, --sets and --co
   assert.equal(r4.status, 0, r4.stderr);
   assert.match(r4.stdout, /t2\.mainExploreCalls/);
   assert.notEqual(run('--transcript', path.join(dir, 'missing.jsonl')).status, 0, 'a missing transcript is an error, not an empty result');
+});
+
+test('check --same asks and runs nothing: it is no check run, no failure, no rerun; a rerun is compared on the command after --', opt, () => {
+  assert.equal(isSameQuery('node "$EOS_CORE/tools/run-state/check.mjs" --same R --tree -- npx jest a'), true);
+  assert.equal(isSameQuery('node "$EOS_CORE/tools/run-state/check.mjs" R --id E-1 -- npx jest a'), false);
+  assert.equal(isSameQuery('npx jest --same-thing'), false);
+  assert.equal(checkCore('node "$EOS_CORE/tools/run-state/check.mjs" R --id E-7 --lines x -- npx jest a'), 'npx jest a');
+  assert.equal(checkCore('npx jest a'), 'npx jest a');
+  const dir = tmp(); const run = path.join(dir, 'runs', 'r1'); fs.mkdirSync(run, { recursive: true });
+  const CK = 'node "C:/core/tools/run-state/check.mjs"';
+  const t = new Transcript(path.join(dir, 's.jsonl'));
+  t.prompt(0)
+    .say(10, [sh(`${CK} --same ${run} --tree -- npx jest src/a.test.ts`, { result: 'none' })])
+    .say(20, [sh(`${CK} ${run} --id E-1 -- npx jest src/a.test.ts`, { result: 'exit 1\nTests: 1 failed, 2 passed' })])
+    .say(30, [sh(`${CK} --same ${run} --tree -- npx jest src/a.test.ts`, { result: 'none: the newest line did not pass', err: true })])
+    .say(40, [ed('C:/w/app/src/a.ts')])
+    .say(50, [sh(`${CK} ${run} --id E-2 -- npx jest src/a.test.ts`, { result: 'exit 0\nTests: 3 passed' })])
+    .say(60, [sh(`${CK} ${run} --id E-3 -- npx jest src/a.test.ts`, { result: 'exit 0\nTests: 3 passed' })])
+    .save();
+  const m = measureSets([{ label: 'c', transcripts: [t.file], run }]).sets[0];
+  assert.equal(m.t4.checkRuns, 3, 'the two --same calls are not runs');
+  assert.equal(m.t4.failedCheckRuns, 1, 'the --same call that exited non-zero is not a failed check');
+  assert.equal(m.t4.rerunNoEdit, 1, 'E-3 reran the command of E-2 with no edit between, whatever its --id');
 });

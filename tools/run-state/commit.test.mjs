@@ -64,3 +64,32 @@ test('a refused commit writes no line and exits non-zero; a missing path or mess
   assert.equal(commit(r, run, '--repo', 'fe', '--change', 'x', '--', 'a.txt').status, 2, 'no message file');
   assert.equal(commit(r, run, '--message', path.join(tmp(), 'absent.txt'), '--repo', 'fe', '--change', 'x', '--', 'a.txt').status, 2, 'message file absent');
 });
+
+test('a commit git refuses (a failing pre-commit hook) leaves the shared index byte for byte as it was, other sessions\' staged work included', T, () => {
+  const r = repo(); const run = runDir(); const msg = path.join(tmp(), 'm.txt');
+  fs.writeFileSync(msg, 'Refused\n');
+  fs.writeFileSync(path.join(r, 'c.txt'), 'another session staged this\n'); git(r, 'add', 'c.txt');
+  fs.writeFileSync(path.join(r, 'a.txt'), 'changed a\n');
+  fs.writeFileSync(path.join(r, 'new.txt'), 'new\n');
+  const hook = path.join(r, '.git', 'hooks', 'pre-commit');
+  fs.writeFileSync(hook, '#!/bin/sh\necho refused by the hook >&2\nexit 1\n', { mode: 0o755 });
+  const idx = path.join(r, '.git', 'index'); const before = fs.readFileSync(idx);
+  const head = git(r, 'rev-parse', 'HEAD').stdout;
+  const res = commit(r, run, '--message', msg, '--repo', 'fe', '--change', 'x', '--', 'a.txt', 'new.txt');
+  assert.notEqual(res.status, 0); assert.match(res.stderr, /shared index is untouched/);
+  assert.ok(before.equals(fs.readFileSync(idx)), 'the index file is byte for byte the same: nothing staged, nothing unstaged');
+  assert.equal(git(r, 'diff', '--cached', '--name-only').stdout.trim(), 'c.txt');
+  assert.equal(git(r, 'rev-parse', 'HEAD').stdout, head);
+  assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false, 'no line written');
+});
+
+test('after a commit the shared index holds the committed paths, so git status shows no leftover of them', T, () => {
+  const r = repo(); const run = runDir(); const msg = path.join(tmp(), 'm.txt');
+  fs.writeFileSync(msg, 'Change\n');
+  fs.writeFileSync(path.join(r, 'a.txt'), 'changed a\n'); fs.writeFileSync(path.join(r, 'new.txt'), 'new\n'); fs.rmSync(path.join(r, 'b.txt'));
+  fs.writeFileSync(path.join(r, 'c.txt'), 'c changed, not committed\n');
+  const res = commit(r, run, '--message', msg, '--repo', 'fe', '--change', 'x', '--', 'a.txt', 'new.txt', 'b.txt');
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(git(r, 'show', '--name-status', '--format=', 'HEAD').stdout.trim().split('\n').map((l) => l.replace('\t', ' ')).sort(), ['A new.txt', 'D b.txt', 'M a.txt']);
+  assert.equal(git(r, 'status', '--porcelain').stdout.trim(), 'M c.txt', 'only the path that was not committed is left');
+});

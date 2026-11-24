@@ -81,3 +81,32 @@ test('a set line rides in a batch with the step line, all or nothing', T, () => 
   assert.equal(fs.readFileSync(path.join(r, 'ledger.jsonl'), 'utf8').trim().split('\n').length, 1, 'nothing appended');
   assert.equal(stateOf(r).next, 'S2');
 });
+
+test('a batch is validated whole before anything is written: a refused line or set leaves the ledger and state.yaml untouched', T, () => {
+  const r = run();
+  const batch = path.join(path.dirname(r), 'b2.txt');
+  const ledgerFile = path.join(r, 'ledger.jsonl');
+  const stateBefore = fs.readFileSync(path.join(r, 'state.yaml'), 'utf8');
+  // a good set, then a malformed ledger line
+  fs.writeFileSync(batch, 'set status "waiting-human"\nstep {"step":"S1","result":"done"}\nstep {"step":"S2"}\n');
+  const badLine = cli('append', r, '--batch', `@${batch}`);
+  assert.notEqual(badLine.status, 0);
+  assert.equal(fs.existsSync(ledgerFile), false, 'no line written');
+  assert.equal(fs.readFileSync(path.join(r, 'state.yaml'), 'utf8'), stateBefore, 'the good set is not applied either');
+  // a good line, then a set that cannot apply (no such parent key)
+  fs.writeFileSync(batch, 'step {"step":"S1","result":"done"}\nset status "waiting-human"\nset nope.deep "x"\n');
+  const badSet = cli('append', r, '--batch', `@${batch}`);
+  assert.notEqual(badSet.status, 0);
+  assert.equal(fs.existsSync(ledgerFile), false, 'no line written');
+  assert.equal(fs.readFileSync(path.join(r, 'state.yaml'), 'utf8'), stateBefore, 'no key set');
+});
+
+test('lines of a batch land in the order written, with times that never go back, whatever sits between them', T, () => {
+  const r = run();
+  const batch = path.join(path.dirname(r), 'b3.txt');
+  fs.writeFileSync(batch, [1, 2, 3, 4, 5].map((n) => `step {"step":"S${n}","result":"done"}`).join('\nset status "waiting-human"\n') + '\n');
+  assert.equal(cli('append', r, '--batch', `@${batch}`).status, 0);
+  const rows = fs.readFileSync(path.join(r, 'ledger.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(rows.map((x) => x.step), ['S1', 'S2', 'S3', 'S4', 'S5']);
+  for (let i = 1; i < rows.length; i++) assert.ok(Date.parse(rows[i].ts) >= Date.parse(rows[i - 1].ts), 'ts does not go back');
+});

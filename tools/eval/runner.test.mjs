@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel, parseRepoCwd } from './runner.mjs';
+import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel, parseRepoCwd, trialEnv, pushPrefixes, cloneRepo } from './runner.mjs';
 
 const HERE = import.meta.dirname;
 const RUNNER = path.join(HERE, 'runner.mjs');
@@ -47,7 +47,7 @@ const prompt = process.argv[process.argv.indexOf('-p') + 1];
 const cfg = process.env.CLAUDE_CONFIG_DIR;
 const skills = fs.existsSync(path.join(cfg, 'skills')) ? fs.readdirSync(path.join(cfg, 'skills')) : [];
 const out = (o) => console.log(JSON.stringify(o));
-if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ argv: process.argv.slice(2), cfg, core: process.env.EOS_CORE, vault: process.env.EOS_VAULT ?? null, cwd: process.cwd(), skills, claude: fs.existsSync(path.join(cfg, 'CLAUDE.md')) ? fs.readFileSync(path.join(cfg, 'CLAUDE.md'), 'utf8') : null, agents: fs.existsSync(path.join(cfg, 'agents')) ? fs.readdirSync(path.join(cfg, 'agents')) : [] }) + '\\n');
+if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ argv: process.argv.slice(2), cfg, core: process.env.EOS_CORE, vault: process.env.EOS_VAULT ?? null, cwd: process.cwd(), envKeys: Object.keys(process.env), skills, claude: fs.existsSync(path.join(cfg, 'CLAUDE.md')) ? fs.readFileSync(path.join(cfg, 'CLAUDE.md'), 'utf8') : null, agents: fs.existsSync(path.join(cfg, 'agents')) ? fs.readdirSync(path.join(cfg, 'agents')) : [] }) + '\\n');
 if (prompt.startsWith('You are a grader')) {
   out({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, duration_ms: 5, usage: { input_tokens: 1, output_tokens: 1 }, result: 'thinking...\\n' + (process.env.FAKE_JUDGE ?? '{"pass": true, "evidence": "looks right"}') });
   process.exit(0);
@@ -738,4 +738,52 @@ test('a case sets its own caps: max_min and max_turns in case.yaml beat the defa
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const turns = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => !x.argv[x.argv.indexOf('-p') + 1].startsWith('You are a grader')).map((x) => x.argv[x.argv.indexOf('--max-turns') + 1]).sort();
   assert.deepEqual(turns, ['150', '250']);
+});
+
+test('trial harness env: tracker and host tokens are stripped for the agent and the judge, the Claude credential stays', T, () => {
+  const c = makeCase('envstrip', { graders: { '01-code.md': passCode, '02-llm.md': llm } });
+  const log = path.join(tmp, 'envstrip.log');
+  const r = run(['run', '--cases', c, '--arms', 'prev=v1', '--trials', '1', '--out', path.join(tmp, 'o-env'), '--harness', `node ${fake}`], {
+    FAKE_LOG: log, GH_TOKEN: 'x', GITHUB_TOKEN: 'x', BITBUCKET_TOKEN: 'x', ACME_BITBUCKET_APP_PASSWORD: 'x', JIRA_API_TOKEN: 'x', CLICKUP_API_KEY: 'x', LINEAR_API_KEY: 'x', NPM_TOKEN: 'x', ANTHROPIC_API_KEY: 'k',
+  });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.ok(calls.length >= 2, 'the agent and the judge ran');
+  for (const x of calls) {
+    for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'BITBUCKET_TOKEN', 'ACME_BITBUCKET_APP_PASSWORD', 'JIRA_API_TOKEN', 'CLICKUP_API_KEY', 'LINEAR_API_KEY', 'NPM_TOKEN']) assert.equal(x.envKeys.includes(k), false, k);
+    assert.ok(x.envKeys.includes('CLAUDE_CODE_OAUTH_TOKEN') && x.envKeys.includes('ANTHROPIC_API_KEY'), 'the Claude credentials stay');
+    assert.ok(x.envKeys.includes('PATH'), 'the rest of the environment stays');
+  }
+  assert.deepEqual(Object.keys(trialEnv({ GH_TOKEN: 1, BITBUCKET_X: 1, A_BITBUCKET_B: 1, PATH: 1, CLAUDE_CODE_OAUTH_TOKEN: 1, ANTHROPIC_AUTH_TOKEN: 1 })).sort(), ['ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'PATH']);
+});
+
+test('repo cwd: the clone rewrites a push to the remote\'s own URL, https or ssh, to the dead one', T, () => {
+  const W = makeWorld('push');
+  assert.ok(pushPrefixes('https://example.invalid/acme/app.git').includes('https://example.invalid/'));
+  assert.ok(pushPrefixes('git@example.invalid:acme/lib.git').includes('git@example.invalid:'));
+  assert.ok(pushPrefixes('https://bob@bitbucket.org/ws/r.git').includes('https://bob@bitbucket.org/'));
+  assert.deepEqual(pushPrefixes('not a url'), []);
+  const dest = path.join(tmp, 'push-clone');
+  cloneRepo({ checkout: W.app.dir, url: 'https://example.invalid/acme/app.git', sha: W.app.c1, pinned: true }, dest);
+  const rules = git(dest, 'config', '--get-all', 'url.https://no-push.invalid/.pushInsteadOf').split('\n');
+  for (const p of ['https://example.invalid/', 'ssh://example.invalid/', 'ssh://git@example.invalid/', 'git@example.invalid:']) assert.ok(rules.includes(p), p);
+  for (const url of ['https://example.invalid/acme/app.git', 'git@example.invalid:acme/app.git', 'ssh://git@example.invalid/acme/app.git']) {
+    const p = spawnSync('git', ['-C', dest, 'push', '--dry-run', url, 'HEAD:refs/heads/x'], { encoding: 'utf8', windowsHide: true, timeout: 40000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: 'false' } });
+    assert.notEqual(p.status, 0, url);
+    assert.match(p.stderr, /no-push\.invalid/, `${url} went to the dead URL`);
+  }
+});
+
+test('repo cwd: a worktree the trial made in the clone is removed at teardown, before the trial dir', T, () => {
+  const W = makeWorld('wt-teardown');
+  const wtPath = path.join(tmp, 'trial-made-worktree');
+  const mk = path.join(tmp, 'mk-worktree.mjs');
+  w(mk, `import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['-C', process.env.EOS_TRIAL_DIR, 'worktree', 'add', '-q', '--detach', ${JSON.stringify(wtPath)}], { windowsHide: true });\n`);
+  const c = W.mkCase('mkwt', `cwd: repo:app\nbase: ${W.app.c1}`);
+  w(path.join(c, 'graders', '01.md'), `---\ntype: code\ncommand: node ${mk.replace(/\\/g, '/')}\n---\nmakes a worktree\n`);
+  const before = refsOf(W.app.dir);
+  const r = run(['run', '--cases', c, '--arms', 'prev=v1', '--trials', '1', '--out', path.join(tmp, 'o-wt'), '--harness', `node ${fake}`], { EOS_VAULT: '' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(fs.existsSync(wtPath), false, 'the worktree the trial made is gone, not dangling outside the trial dir');
+  assert.equal(refsOf(W.app.dir), before, 'the owner checkout is untouched');
 });

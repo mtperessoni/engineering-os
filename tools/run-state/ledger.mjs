@@ -31,7 +31,7 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
 import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
-import { planAnswers, sheetItemCount } from './answers.mjs';
+import { planAnswers, sheetChoicesOf, sheetItemCount } from './answers.mjs';
 import { applySets, parseValue } from './state-set.mjs';
 
 const LEDGER = 'ledger.jsonl';
@@ -868,7 +868,7 @@ function main(argv) {
       const file = o.transcript ? path.resolve(o.transcript) : findSessionFile(defaultTranscripts(), session);
       if (!file || !fs.existsSync(file)) { console.log('left to the model: no transcript found for this session; write the answer lines yourself'); return 1; }
       const sheetFile = path.join(r, 'sheets', `${o.sheet}.md`);
-      const plan = planAnswers(entries, ownerWords(fs.readFileSync(file, 'utf8').split('\n')), o.sheet, { sheetItems: fs.existsSync(sheetFile) ? sheetItemCount(fs.readFileSync(sheetFile, 'utf8')) : undefined });
+      const plan = planAnswers(entries, ownerWords(fs.readFileSync(file, 'utf8').split('\n')), o.sheet, (() => { const t = fs.existsSync(sheetFile) ? fs.readFileSync(sheetFile, 'utf8') : null; return t === null ? {} : { sheetItems: sheetItemCount(t), sheetChoices: sheetChoicesOf(t) }; })());
       if (!plan.lines.length) {
         console.log(`left to the model: ${plan.left}`);
         if (plan.turn !== undefined) console.log(`owner turn: ${JSON.stringify(plan.turn.slice(0, 400))}`);

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { backgroundOptions, commandOptions } from './records.mjs';
 
 const T = { timeout: 30000 };
 const SCRIPT = path.join(import.meta.dirname, 'proc.mjs');
@@ -57,11 +58,62 @@ test('--lines writes to the file, and stop of a pid with no line still records i
   assert.equal(rows.length, 2); assert.match(rows[1], /"event":"stopped"/); assert.match(rows[1], /"command":"node -e/, 'the command comes from the started line of the lines file');
 });
 
-test('stop of a pid that is already gone writes stopped and exits 0; a usage error exits 2', T, () => {
-  const run = runDir();
-  const x = proc('stop', run, '--pid', '2147483000');
+test('stop of a pid that is gone writes stopped and exits 0, once a started line names it; a usage error exits 2', T, () => {
+  const run = runDir(); const f = path.join(tmp(), 'sub-lines.txt');
+  fs.writeFileSync(f, 'process {"command":"npm run dev","event":"started","pid":2147483000}\n');
+  const x = proc('stop', run, '--lines', f, '--pid', '2147483000');
   assert.equal(x.status, 0, x.stderr);
-  assert.equal(ledger(run)[0].event, 'stopped');
+  assert.match(fs.readFileSync(f, 'utf8'), /"event":"stopped"/);
   assert.equal(proc('start', run).status, 2);
   assert.equal(proc('stop', run).status, 2);
+});
+
+/** A live process this test started on its own, with no `started` line anywhere. */
+const stranger = () => { const c = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore', windowsHide: true }); c.on('error', () => {}); pids.push(c.pid); return c.pid; };
+
+test('stop refuses a pid with no started line in this run, and the process keeps running', T, () => {
+  const run = runDir(); const pid = stranger();
+  const x = proc('stop', run, '--pid', String(pid));
+  assert.equal(x.status, 1); assert.match(x.stderr, /no `started` line/);
+  assert.ok(alive(pid), 'never killed');
+  assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false, 'no stopped line');
+});
+
+test('stop refuses a pid whose live command line is not the recorded command (a reused or foreign pid)', T, () => {
+  const run = runDir(); const pid = stranger(); const f = path.join(tmp(), 'sub-lines.txt');
+  fs.writeFileSync(f, `process {"command":"npm run dev","event":"started","pid":${pid}}\n`);
+  const x = proc('stop', run, '--lines', f, '--pid', String(pid));
+  assert.equal(x.status, 1); assert.match(x.stderr, /not running the recorded command/);
+  assert.ok(alive(pid), 'never killed');
+  assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /stopped/, 'no stopped line');
+});
+
+test('a process another run folder started is not this run\'s to stop', T, () => {
+  const other = runDir(); const run = runDir();
+  const s = proc('start', other, '--', ...SLEEPER); const pid = Number(s.stdout.trim().split(/\s+/).at(-1)); pids.push(pid);
+  const x = proc('stop', run, '--pid', String(pid));
+  assert.equal(x.status, 1); assert.ok(alive(pid));
+  proc('stop', other, '--pid', String(pid));
+});
+
+test('a background process is hidden: a detached hidden launcher starts the command, which is never detached itself (R-OPS-03)', T, () => {
+  assert.deepEqual(backgroundOptions({ stdio: 'ignore' }), { stdio: 'ignore', windowsHide: true, detached: true });
+  assert.deepEqual(commandOptions({ cwd: 'x' }), { cwd: 'x', shell: true, windowsHide: true });
+  const src = fs.readFileSync(SCRIPT, 'utf8');
+  assert.doesNotMatch(src, /detached:\s*true/, 'proc.mjs never sets detached on a command itself');
+  assert.match(src, /spawn\(process\.execPath, \[import\.meta\.filename, 'launch'.*backgroundOptions\(/, 'start spawns the launcher hidden');
+  assert.match(src, /spawn\(command, commandOptions\(/, 'the launcher starts the command hidden through the shell');
+});
+
+test('the command outlives the starter and its output lands in the proc file; the command line holds the recorded command', T, async () => {
+  const run = runDir(); const t = tmp();
+  const s = spawnSync(process.execPath, [SCRIPT, 'start', run, '--', 'node', '-e', 'console.log("from-proc");setInterval(()=>{},1000)'], { encoding: 'utf8', windowsHide: true, timeout: 25000, env: { ...process.env, EOS_TMP: t } });
+  const pid = Number(s.stdout.trim().split(/\s+/).at(-1)); pids.push(pid);
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.ok(alive(pid), 'the launcher and its command outlive proc.mjs');
+  const out = fs.readdirSync(path.join(t, 'eos', path.basename(run))).find((f) => f.startsWith('proc-'));
+  assert.match(fs.readFileSync(path.join(t, 'eos', path.basename(run), out), 'utf8'), /from-proc/);
+  const x = spawnSync(process.execPath, [SCRIPT, 'stop', run, '--pid', String(pid)], { encoding: 'utf8', windowsHide: true, timeout: 25000 });
+  assert.equal(x.status, 0, x.stderr);
+  assert.ok(await gone(pid));
 });
