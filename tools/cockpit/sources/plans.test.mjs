@@ -148,3 +148,16 @@ test('source: a tracker names where it reads and its keys; one not connected car
   const ok = project('j', yaml, { 'projects/j/tickets/_tracker.yaml': 'project: j\nsource: jira\nsynced: "2026-11-08T12:00:00.000Z"\nfailed_at: null\nerror: null\ntasks: []\n' });
   assert.deepEqual(taskSource(ok.vault, ok.p, createCache(), { secrets: new Set() }).steps, [], 'a connected source needs no guide');
 });
+
+test('plan 063 S2: a project\'s launch: each repository\'s first folder that is no pattern, its type map and default, unknown keys dropped', T, async () => {
+  const { projectMeta } = await import('./vault.mjs');
+  const vault = tmp({ 'projects/w/project.yaml': 'id: w\nbindings:\n  launch:\n    default_repo: fe\n    types: { fe: ["FE Task"], bff: ["BE Task"], gone: ["X"] }\n' });
+  const p = { id: 'w', dir: 'w', repos: [{ key: 'fe', remote: 'https://h/acme/web.git', paths: ['C:/w/web-*', 'C:/w/web'] }, { key: 'bff', remote: 'https://h/acme/api.git', paths: ['C:/w/api'] }, { key: 'x', remote: '', paths: ['C:/w/x-*'] }] };
+  assert.deepEqual(projectMeta(vault, p, createCache()).launch, {
+    repos: [{ key: 'fe', name: 'web', path: 'C:/w/web' }, { key: 'bff', name: 'api', path: 'C:/w/api' }],
+    default_repo: 'fe', types: { fe: ['FE Task'], bff: ['BE Task'] },
+  });
+  const bare = tmp({ 'projects/w/project.yaml': 'id: w\nbindings:\n  launch:\n    default_repo: nope\n' });
+  assert.deepEqual(projectMeta(bare, p, createCache()).launch.default_repo, null);
+  assert.deepEqual(projectMeta(bare, null, createCache()).launch, { repos: [], default_repo: null, types: {} });
+});

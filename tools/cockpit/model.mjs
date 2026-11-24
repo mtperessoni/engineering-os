@@ -466,7 +466,7 @@ export function buildSnapshot(opts) {
     const ss = sessions.filter((s) => s.project === id);
     const meta = metas.get(id);
     return {
-      id, slug: slugOf(id), name: meta.name, repos: meta.repos, registered: projects.some((p) => p.id === id), subjects: subs.length,
+      id, slug: slugOf(id), name: meta.name, repos: meta.repos, launch: meta.launch, registered: projects.some((p) => p.id === id), subjects: subs.length,
       live: ss.filter((s) => s.live).length, busy: ss.filter((s) => s.status === 'busy').length,
       waiting: runs.filter((r) => r.project === id && r.waiting).length,
       tokens: ss.reduce((n, s) => n + (s.eval ? 0 : s.tokens_total), 0), burn_5h: burnBy[id] ?? 0, alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),

@@ -104,3 +104,17 @@ test('plan 063 S1b: a subtask is its own card with its story, a story counts its
   assert.ok(out.includes('2 subtasks'));
   assert.ok(text(viewBoard({ snap: snap(), ui: {}, now: NOW })).includes('v2-k-bug'));
 });
+
+// --- plan 063 S2 -------------------------------------------------------------------------------------------------------------
+test('plan 063 S2: each card plays its playbook, a subtask via its story; an agent at work shows on its cards and the strip', T, () => {
+  const out = text(viewBoard({ snap: snap(sprinted()), ui: { sprint: 'all' }, now: NOW }));
+  assert.match(out, /data-v2-play="SHOP-10">▶ Feature Development/);
+  assert.match(out, /data-v2-play="SHOP-11"[^>]*>▶ via story/);
+  assert.match(out, /data-v2-play="SHOP-20">▶ Bug Resolution/, 'the fixture\'s task type is Bug');
+  const agents = new Map([['SHOP-10', { id: 'j1', driven: true, playbook: 'feature-development', started: '2026-11-24T11:48:00Z', ticket: 'SHOP-10' }], ['SHOP-11', { id: 'j1', driven: true, playbook: 'feature-development', started: '2026-11-24T11:48:00Z', ticket: 'SHOP-10' }]]);
+  const busy = text(viewBoard({ snap: snap(sprinted()), ui: { sprint: 'all' }, now: NOW, agents }));
+  assert.equal((busy.match(/class="v2-run" data-v2-watch="j1"/g) ?? []).length, 2, 'the story and its subtask in scope');
+  assert.ok(!busy.includes('data-v2-play="SHOP-10"'));
+  assert.equal((busy.match(/class="v2-agent" data-v2-watch="j1"/g) ?? []).length, 1, 'one chip per agent');
+  assert.ok(busy.includes('12 min'));
+});

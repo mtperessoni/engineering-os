@@ -1,22 +1,44 @@
-// Plan 063 S1: the v2 page's only DOM shell. It loads the snapshot, follows the live stream, keeps the tracker's lists
-// fresh (/api/tracker starts a sync when a list is older than 15 minutes), renders board.js, and owns every event.
-import { viewBoard } from './board.js';
+// Plan 063: the v2 page's only DOM shell. It loads the snapshot, follows the live stream, keeps the tracker's lists
+// fresh (/api/tracker starts a sync when a list is older than 15 minutes), polls the sessions the cockpit drives, feeds
+// the live panel from /api/live, renders the pure views (board.js, play.js, live.js), and owns every event.
+import { viewBoard, pickProject } from './board.js';
+import { playState, viewPlay, withRepo, promptOf, playBody } from './play.js';
+import { viewLive, liveItemsHtml } from './live.js';
+import { runningByTicket } from '../../shared/play.mjs';
+import { html } from '../js/html.js';
 
 const app = document.getElementById('app');
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* a private window keeps it for this page only */ } },
 };
-const S = { snap: null, version: null, token: null, error: null, ui: { project: decodeURIComponent(location.hash.slice(1)) || store.get('v2.project'), later: store.get('v2.later') === '1', refreshing: false, sprint: store.get('v2.sprint') } };
+const S = {
+  snap: null, version: null, token: null, error: null, jobs: [], playbooks: [],
+  live: null, // {agent, items, next, stick}: the live panel's session and its conversation so far
+  ui: { project: decodeURIComponent(location.hash.slice(1)) || store.get('v2.project'), later: store.get('v2.later') === '1', refreshing: false, sprint: store.get('v2.sprint'), play: null },
+};
 let refreshTimer = null;
+let pending = false;
 
-function render() {
+const projectOf = () => { const id = S.snap ? pickProject(S.snap, S.ui.project) : null; return S.snap?.projects?.find((p) => p.id === id) ?? null; };
+const tasksOf = () => S.snap?.sources?.find((s) => s.project === projectOf()?.id)?.tasks ?? [];
+const agents = () => runningByTicket({ jobs: S.jobs, sessions: S.snap?.sessions ?? [] });
+const typing = () => { const ae = document.activeElement; return Boolean(ae && app.contains(ae) && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.type !== 'checkbox'); };
+
+function render(force = false) {
   if (!S.snap) { app.textContent = S.error ? `The cockpit could not be read: ${S.error}` : 'Loading…'; return; }
-  const ae = document.activeElement;
-  const keep = ae && app.contains(ae) && ae.matches('select') ? ae.dataset : null;
-  app.innerHTML = String(viewBoard({ snap: S.snap, ui: S.ui, now: Date.now() }));
-  if (keep && 'v2Project' in keep) app.querySelector('[data-v2-project]')?.focus();
+  // A redraw replaces the page: it waits while the owner types (the context box, an answer), unless the owner acted.
+  if (!force && typing()) { pending = true; return; }
+  pending = false;
+  const now = Date.now();
+  const p = projectOf();
+  const job = S.live ? S.jobs.find((j) => j.id === S.live.agent.id) ?? null : null;
+  app.innerHTML = String(html`${viewBoard({ snap: S.snap, ui: S.ui, now, agents: agents() })}
+    ${S.ui.play && p ? viewPlay({ st: S.ui.play, playbooks: S.playbooks, project: p }) : ''}
+    ${S.live ? viewLive({ agent: S.live.agent, job, items: S.live.items, now, sent: S.live.sent }) : ''}`);
+  stickLive();
 }
+app.addEventListener('focusout', () => setTimeout(() => { if (pending && !typing()) render(); }, 0));
 
 async function load() {
   try {
@@ -49,35 +71,143 @@ async function post(path, body, retry = true) {
 
 function stopRefreshing() { S.ui.refreshing = false; clearTimeout(refreshTimer); }
 
-const ACTIONS = {
-  'v2-refresh': async () => {
-    S.ui.refreshing = true; render();
-    // The new list arrives as a new snapshot; past two minutes the button comes back whatever happened.
-    refreshTimer = setTimeout(() => { stopRefreshing(); render(); }, 120000);
-    try { await post('/api/tracker/refresh', {}); } catch { stopRefreshing(); render(); }
-  },
-  'v2-later': () => { S.ui.later = !S.ui.later; store.set('v2.later', S.ui.later ? '1' : '0'); render(); },
-};
+// --- the sessions the cockpit drives: every 3 s while one runs or the panel is open, else every 15 s ----------------------
+async function pollJobs() {
+  try {
+    const r = await fetch('/api/drive', { cache: 'no-store' });
+    if (r.ok) { const before = JSON.stringify(S.jobs.map((j) => [j.id, j.state])); S.jobs = (await r.json()).jobs ?? []; if (before !== JSON.stringify(S.jobs.map((j) => [j.id, j.state]))) render(); }
+  } catch { /* the next poll tries again */ }
+  const busy = S.live || S.jobs.some((j) => ['working', 'idle', 'handing'].includes(j.state));
+  setTimeout(pollJobs, busy ? 3000 : 15000);
+}
 
-app.addEventListener('click', (e) => {
-  const seg = e.target.closest('[data-v2-sprint]');
-  if (seg) { S.ui.sprint = seg.dataset.v2Sprint; store.set('v2.sprint', S.ui.sprint); render(); return; }
-  const el = e.target.closest('[data-v2-refresh], [data-v2-later]');
-  if (!el) return;
-  const name = el.hasAttribute('data-v2-refresh') ? 'v2-refresh' : 'v2-later';
-  ACTIONS[name]();
+// --- the live panel: what the session said after the last offset, every 2 s while it is open -------------------------------
+const LIVE_MAX = 300;
+async function pollLive() {
+  const live = S.live;
+  if (!live) return;
+  try {
+    const q = new URLSearchParams({ id: live.agent.id });
+    if (live.next != null) q.set('from', String(live.next));
+    const r = await fetch(`/api/live?${q}`, { cache: 'no-store' });
+    if (r.ok && S.live === live) {
+      const v = await r.json();
+      live.items = [...(v.reset ? [] : live.items), ...v.items].slice(-LIVE_MAX);
+      live.next = v.next;
+      const list = document.getElementById('v2-live-items');
+      if (list && v.items.length) { list.innerHTML = String(html`${liveItemsHtml(live.items, live.sent)}`); stickLive(); }
+      if (v.more) { setTimeout(pollLive, 50); return; }
+    }
+  } catch { /* the transcript may not exist yet: the session is starting */ }
+  if (S.live === live) live.timer = setTimeout(pollLive, 2000);
+}
+function stickLive() {
+  const list = document.getElementById('v2-live-items');
+  if (list && S.live?.stick !== false) list.scrollTop = list.scrollHeight;
+}
+function openLive(id) {
+  const a = [...agents().values()].find((x) => x.id === id) ?? { id, driven: true, ticket: S.jobs.find((j) => j.id === id)?.meta?.ticket ?? '', playbook: null, started: null };
+  if (S.live?.timer) clearTimeout(S.live.timer);
+  S.live = { agent: a, items: [], next: null, stick: true, sent: [] };
+  render(true);
+  pollLive();
+}
+
+async function playbooks() {
+  if (S.playbooks.length) return;
+  try { S.playbooks = (await (await fetch('/api/launch', { cache: 'no-store' })).json()).playbooks ?? []; } catch { /* the suggested one stays */ }
+}
+
+async function act(name, fn) {
+  try { await fn(); } catch (e) { if (S.live) S.live.error = `${name}: ${e.message}`; alert(`${name}: ${e.message}`); }
+  pollJobsSoon();
+}
+const pollJobsSoon = () => fetch('/api/drive', { cache: 'no-store' }).then((r) => r.json()).then((v) => { S.jobs = v.jobs ?? []; render(true); }).catch(() => {});
+
+app.addEventListener('click', async (e) => {
+  const at = (sel) => e.target.closest(sel);
+  let el;
+  if ((el = at('[data-v2-sprint]'))) { S.ui.sprint = el.dataset.v2Sprint; store.set('v2.sprint', S.ui.sprint); return render(true); }
+  if (at('[data-v2-later]')) { S.ui.later = !S.ui.later; store.set('v2.later', S.ui.later ? '1' : '0'); return render(true); }
+  if (at('[data-v2-refresh]')) {
+    S.ui.refreshing = true; render(true);
+    // The new list arrives as a new snapshot; past two minutes the button comes back whatever happened.
+    refreshTimer = setTimeout(() => { stopRefreshing(); render(true); }, 120000);
+    try { await post('/api/tracker/refresh', {}); } catch { stopRefreshing(); render(true); }
+    return;
+  }
+  if ((el = at('[data-v2-play]'))) {
+    const p = projectOf();
+    if (!p) return;
+    S.ui.play = playState({ id: el.dataset.v2Play, tasks: tasksOf(), project: p });
+    render(true);
+    await playbooks();
+    render(true);
+    app.querySelector('[data-v2-context]')?.focus();
+    return;
+  }
+  if (at('[data-v2-close-play]')) { S.ui.play = null; return render(true); }
+  if (at('[data-v2-run]')) {
+    const p = projectOf();
+    if (!p || !S.ui.play) return;
+    S.ui.play = { ...S.ui.play, busy: true, error: null }; render(true);
+    try {
+      const job = await post('/api/drive/start', playBody(S.ui.play, p));
+      S.ui.play = null;
+      S.jobs = [...S.jobs.filter((j) => j.id !== job.id), job];
+      openLive(job.id);
+    } catch (err) { S.ui.play = { ...S.ui.play, busy: false, error: err.message }; render(true); }
+    return;
+  }
+  if ((el = at('[data-v2-watch]'))) return openLive(el.dataset.v2Watch);
+  if (at('[data-v2-close-live]')) { if (S.live?.timer) clearTimeout(S.live.timer); S.live = null; return render(true); }
+  const id = S.live?.agent.id;
+  if (!id) return;
+  if (at('[data-v2-send]')) {
+    const box = app.querySelector('[data-v2-say]');
+    const text = box?.value.trim();
+    if (!text) return;
+    return act('Send', async () => { await post('/api/drive/send', { id, text }); box.value = ''; S.live?.sent.push({ text }); });
+  }
+  if (at('[data-v2-interrupt]')) return act('Interrupt', () => post('/api/drive/interrupt', { id }));
+  if (at('[data-v2-stop]')) { if (confirm('Stop this session? Its work so far stays in its folder.')) act('Stop', () => post('/api/drive/stop', { id })); return; }
+  if (at('[data-v2-takeover]')) return act('Open in VS Code', async () => { const r = await post('/api/drive/takeover', { id }); if (r.link) window.open(r.link); });
 });
+
 app.addEventListener('change', (e) => {
-  if (!e.target.matches('[data-v2-project]')) return;
-  S.ui.project = e.target.value; store.set('v2.project', S.ui.project);
-  history.replaceState(null, '', `#${encodeURIComponent(S.ui.project)}`);
-  render();
+  const t = e.target;
+  if (t.matches('[data-v2-project]')) {
+    S.ui.project = t.value; store.set('v2.project', S.ui.project);
+    history.replaceState(null, '', `#${encodeURIComponent(S.ui.project)}`);
+    return render(true);
+  }
+  const p = projectOf();
+  if (!S.ui.play || !p) return;
+  if (t.matches('[data-v2-playbook]')) S.ui.play = { ...S.ui.play, playbook: t.value };
+  else if (t.matches('[data-v2-repo]')) S.ui.play = { ...S.ui.play, repo: t.value, mixed: false };
+  else if (t.matches('[data-v2-scope]')) S.ui.play = withRepo({ ...S.ui.play, scope: S.ui.play.scope.map((x) => (x.id === t.dataset.v2Scope ? { ...x, checked: t.checked } : x)) }, p);
+  else return;
+  render(true);
 });
-window.addEventListener('hashchange', () => { S.ui.project = decodeURIComponent(location.hash.slice(1)) || null; render(); });
+
+// The context box changes only the prompt's preview, so the box keeps its focus and caret.
+app.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-v2-context]') || !S.ui.play) return;
+  S.ui.play = { ...S.ui.play, context: e.target.value };
+  const pre = document.getElementById('v2-preview');
+  if (pre) pre.textContent = promptOf(S.ui.play);
+});
+app.addEventListener('scroll', (e) => { if (e.target.id === 'v2-live-items' && S.live) S.live.stick = e.target.scrollTop + e.target.clientHeight >= e.target.scrollHeight - 24; }, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (S.ui.play) { S.ui.play = null; render(true); } else if (S.live) { if (S.live.timer) clearTimeout(S.live.timer); S.live = null; render(true); }
+});
+window.addEventListener('hashchange', () => { S.ui.project = decodeURIComponent(location.hash.slice(1)) || null; render(true); });
 
 render();
 load();
 connect();
 keepFresh();
+pollJobs();
 setInterval(keepFresh, 5 * 60000);
-setInterval(render, 30000); // "synced N min ago" keeps counting
+setInterval(() => render(), 30000); // "synced N min ago" and the agents' times keep counting

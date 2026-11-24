@@ -6,6 +6,8 @@ import { html } from '../js/html.js';
 import { boardColumns, kindOf, sprintFilter } from '../../shared/columns.mjs';
 import { dur, plural } from '../../shared/format.mjs';
 import { minutesBetween } from '../../shared/time.mjs';
+import { playbookFor } from '../../shared/play.mjs';
+import { playbookLabel } from './play.js';
 
 /** @typedef {{project?: string|null, later?: boolean, refreshing?: boolean, sprint?: string|null}} UI */
 const KIND_LABEL = { bug: 'Bug', story: 'Story', task: 'Task', subtask: 'Subtask' };
@@ -23,13 +25,20 @@ export function pickProject(snap, asked) {
   return withSource[0] ?? null;
 }
 
-/** @param {{snap: any, ui: UI, now: number}} args */
-export function viewBoard({ snap, ui, now }) {
+/** @param {{snap: any, ui: UI, now: number, agents?: Map<string, any>}} args */
+export function viewBoard({ snap, ui, now, agents = new Map() }) {
   const id = pickProject(snap, ui.project ?? null);
   if (!id) return html`<main class="v2-main" id="main"><p class="v2-empty">No project has a task source yet. Bind one in its project.yaml (bindings.tracker), as docs/guides/configure-projects.md says.</p></main>`;
   const project = (snap.projects ?? []).find((p) => p.id === id) ?? { id, slug: id, name: id };
   const src = (snap.sources ?? []).find((s) => s.project === id);
-  return html`${top(snap, project, src, ui, now)}<main class="v2-main" id="main">${body(project, src, ui)}</main>`;
+  return html`${top(snap, project, src, ui, now)}${strip(agents, now)}<main class="v2-main" id="main">${body(project, src, ui, agents, now)}</main>`;
+}
+
+/** Plan 063 S2: the agents at work now, one chip each, opening its live panel. */
+function strip(agents, now) {
+  const list = [...new Map([...agents.values()].map((a) => [a.id, a])).values()];
+  if (!list.length) return '';
+  return html`<nav class="v2-strip" aria-label="Agents running">${list.map((a) => html`<button type="button" class="v2-agent" data-v2-watch="${a.id}"><span class="v2-pulse" aria-hidden="true"></span><span class="v2-key">${a.ticket}</span> ${a.playbook ?? 'session'} · ${dur(Math.max(0, minutesBetween(a.started, now)))}</button>`)}</nav>`;
 }
 
 function top(snap, project, src, ui, now) {
@@ -55,7 +64,7 @@ function sourceLine(src, now) {
   return html`<span class="v2-dot ${src.state === 'ok' ? 'v2-dot-ok' : 'v2-dot-bad'}"></span>${name}${where} · ${ago}${failed}`;
 }
 
-function body(project, src, ui) {
+function body(project, src, ui, agents, now) {
   if (src.state === 'not_connected') {
     return html`<section class="v2-connect"><h1>Connect ${project.name ?? project.slug}</h1><p>${src.error}</p>
       <ol>${src.steps.map((s) => html`<li class="${s.done ? 'v2-step-done' : ''}">${s.done ? '✓ ' : ''}${s.text}</li>`)}</ol></section>`;
@@ -68,7 +77,7 @@ function body(project, src, ui) {
   const shown = ui.later ? [...b.columns, ...b.later] : b.columns;
   const toggle = b.later.length ? html`<button class="v2-later" type="button" data-v2-later aria-expanded="${ui.later ? 'true' : 'false'}">${ui.later ? 'Hide later' : 'Later'} <span class="v2-count">${b.laterCount}</span></button>` : '';
   return html`${note}<div class="v2-board-head"><h1>${plural(total, 'task')} on your side</h1>${sprintSwitch(sp)}${toggle}</div>
-    <div class="v2-board" role="list">${shown.map((c) => column(c, project, b.columns.includes(c)))}</div>`;
+    <div class="v2-board" role="list">${shown.map((c) => column(c, project, b.columns.includes(c), agents, now))}</div>`;
 }
 
 /** Active sprint, Backlog, All, as Jira has them; none for a source without sprints. */
@@ -78,10 +87,17 @@ function sprintSwitch(sp) {
   return html`<div class="v2-seg" role="group" aria-label="Sprint">${['active', 'backlog', 'all'].map((v) => html`<button type="button" class="v2-seg-btn" data-v2-sprint="${v}" aria-pressed="${sp.view === v ? 'true' : 'false'}">${label[v]} <span class="v2-count">${sp.counts[v]}</span></button>`)}</div>`;
 }
 
-function column(c, project, mine) {
+function column(c, project, mine, agents, now) {
   return html`<section class="v2-col${mine ? '' : ' v2-col-later'}" role="listitem" aria-label="${c.name}">
     <h2 class="v2-col-head"><span>${c.name}</span><span class="v2-count">${c.cards.length}</span></h2>
-    <ul class="v2-cards">${c.cards.map((t) => card(t, project))}</ul></section>`;
+    <ul class="v2-cards">${c.cards.map((t) => card(t, project, agents.get(String(t.id).toUpperCase()) ?? null, now))}</ul></section>`;
+}
+
+/** Plan 063 S2: the card's one action: the agent at work (watch it), else play; a subtask plays through its story. */
+function action(t, kind, agent, now) {
+  if (agent) return html`<button type="button" class="v2-run" data-v2-watch="${agent.id}"><span class="v2-pulse" aria-hidden="true"></span>${agent.playbook ?? 'agent'} · ${dur(Math.max(0, minutesBetween(agent.started, now)))}<span class="v2-run-watch">Watch</span></button>`;
+  if (kind === 'subtask') return html`<button type="button" class="v2-play v2-play-sub" data-v2-play="${t.id}" title="A subtask runs through its story">▶ via story</button>`;
+  return html`<button type="button" class="v2-play" data-v2-play="${t.id}">▶ ${playbookLabel(playbookFor(t))}</button>`;
 }
 
 /** A key that opens the tracker, or plain text when its address is unknown. */
@@ -89,7 +105,7 @@ const keyLink = (id, url, cls = 'v2-key') => (url ? html`<a class="${cls}" href=
 /** The parent's address: the child's with its key swapped, as tracker-sync writes `/browse/<key>`. */
 const parentUrl = (t) => (t.url && t.parent ? String(t.url).replace(/[^/]+$/, encodeURIComponent(t.parent)) : null);
 
-function card(t, project) {
+function card(t, project, agent, now) {
   const ticket = `/#/t/${encodeURIComponent(project.slug)}/${encodeURIComponent(t.id)}`;
   const kind = kindOf(t);
   const subs = t.subtask_keys?.length ? html`<span class="v2-chip">${plural(t.subtask_keys.length, 'subtask')}</span>` : '';
@@ -105,5 +121,6 @@ function card(t, project) {
     ${story}
     <a class="v2-title" href="${ticket}">${t.title ?? t.id}</a>
     <div class="v2-card-foot"><span class="v2-status">${t.status ?? ''}</span>${subs}</div>
+    <div class="v2-card-act">${action(t, kind, agent, now)}</div>
   </li>`;
 }
