@@ -16,6 +16,11 @@ const POLL_MS = 1500;
 const SHOW_STEPS = 6;
 const OVER_MS = 30 * 60 * 1000; // Now keeps a finished one this long
 const BUSY = new Set(['working', 'handing']);
+let orca = false; // plan 063 S7: Orca is on this machine (/api/launch), so a session can be followed there
+const inOrca = new Set(); // the sessions given an Orca tab while the page is open
+
+/** Plan 063 S7: main.js says whether Orca is on the machine, from /api/launch. */
+export function setDriveOrca(on) { orca = Boolean(on); }
 const STATE = {
   working: ['busy', 'working'], idle: ['waiting', 'waiting for your message'], handing: ['launched', 'handing over to VS Code'],
   vscode: ['active', 'in VS Code'], stopped: ['stopped', 'stopped'], ended: ['ended', 'finished'], failed: ['fail', 'failed'],
@@ -90,7 +95,8 @@ function driveDockBody(j, x) {
       <button class="btn primary" data-drive-send="${j.id}" title="${j.state === 'working' ? 'It reads this when the turn at work ends' : 'Starts its next turn'}">▶ Send</button>${
       j.state === 'working' ? html`<button class="chip" data-drive-interrupt="${j.id}" title="Stop this turn; the session waits for your next message">⏸ Interrupt</button>`
         : html`<button class="chip" data-drive-takeover="${j.id}" title="The cockpit lets go and the session opens in its VS Code tab, with its whole history">↗ Take over in VS Code</button>`}
-      <button class="chip" data-drive-stop="${j.id}" title="Stop the claude process the cockpit started">■ Stop</button><span class="muted fs-12" role="status" data-drive-status="${j.id}"></span></div>`;
+      <button class="chip" data-drive-stop="${j.id}" title="Stop the claude process the cockpit started">■ Stop</button>${
+      orca ? html`<button class="chip" data-drive-orca="${j.id}" title="A tab in Orca, without the focus, prints this session live in its worktree once its run made one">${inOrca.has(j.id) ? 'In Orca' : 'Follow in Orca'}</button>` : ''}<span class="muted fs-12" role="status" data-drive-status="${j.id}"></span></div>`;
   } else if (j.state === 'handing') {
     controls = html`<p class="muted m-0">Ending its turn here, then opening it in VS Code…</p>`;
   } else if (live && x.entrypoint === 'claude-vscode') {
@@ -140,7 +146,7 @@ function redraw(id) {
     el.outerHTML = String((driveViews.get(el.dataset.driveView) ?? driveBody)(j, records.get(id) ?? null));
   }
 }
-const status = (id, text) => { const el = document.querySelector(`[data-drive-status="${CSS.escape(id)}"]`); if (el) el.textContent = text; };
+const status = (id, text) => { const el = globalThis.document?.querySelector(`[data-drive-status="${CSS.escape(id)}"]`); if (el) el.textContent = text; };
 
 function poll(id) {
   if (polling.has(id)) return;
@@ -178,8 +184,19 @@ export async function driveStart(body, { post = postJson } = {}) {
 /** A click on a panel's button (main.js's ACTIONS route data-drive-*). It redraws the panel, never the page. */
 export async function driveAction(t, { post = postJson, go = (u) => { location.href = u; } } = {}) {
   const d = t.dataset;
-  const id = d.driveSend ?? d.driveInterrupt ?? d.driveStop ?? d.driveTakeover ?? d.driveHandback ?? d.driveTakeback;
+  const id = d.driveSend ?? d.driveInterrupt ?? d.driveStop ?? d.driveTakeover ?? d.driveHandback ?? d.driveTakeback ?? d.driveOrca;
   if (!id) return;
+  if (d.driveOrca) {
+    // One Orca tab per session while the page is open: the button says so on itself; the panel is not redrawn.
+    t.disabled = true;
+    t.textContent = 'Opening…';
+    // The panel's poll may redraw the button meanwhile: the set and the status line hold the answer.
+    if (inOrca.has(id)) return;
+    inOrca.add(id);
+    try { await post('/api/drive/orca', { id }); t.textContent = 'In Orca'; status(id, 'Following in Orca'); } catch (e) { inOrca.delete(id); t.textContent = 'Follow in Orca'; status(id, `Orca failed: ${e.message}`); }
+    t.disabled = false;
+    return;
+  }
   const text = String(drafts.get(id) ?? '').trim();
   if ((d.driveSend || d.driveHandback || d.driveTakeback) && !text) { status(id, 'Write a message first'); return; }
   t.disabled = true;

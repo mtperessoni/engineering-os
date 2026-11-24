@@ -58,11 +58,18 @@ export function repoFor({ types, launch, repos }) {
  * given (its own lines kept).
  * @param {{playbook: string, story: string, scope: string[], context?: string}} a
  */
-export function playPrompt({ playbook, story, scope, context = '', pr = null }) {
+export const playPrompt = (/** @type {any} */ a) => launchPrompt(playArgs(a));
+
+/**
+ * The parts launchPrompt joins: the playbook, the target (the story, or the PR) and the prompt after it. Plan 063 S7:
+ * v1's In VS Code sends these, so its tab gets the same text as a play run here.
+ * @param {{playbook: string, story: string|null, scope: string[], context?: string, pr?: string|null}} a
+ */
+export function playArgs({ playbook, story, scope, context = '', pr = null }) {
   const focus = scope.length ? `Focus on the ${scope.length === 1 ? 'subtask' : 'subtasks'} ${scope.join(', ')}.` : '';
   // Plan 063 S3: a play on a pull request (pr-feedback, pr-review) names the PR first and its ticket after.
-  if (pr) return launchPrompt({ playbook, target: pr, prompt: [story ? `Ticket ${story}.` : '', focus, String(context).trim()].filter(Boolean).join(' ') });
-  return launchPrompt({ playbook, target: story, prompt: [focus, String(context).trim()].filter(Boolean).join(' ') });
+  if (pr) return { playbook, target: pr, prompt: [story ? `Ticket ${story}.` : '', focus, String(context).trim()].filter(Boolean).join(' ') };
+  return { playbook, target: story ?? '', prompt: [focus, String(context).trim()].filter(Boolean).join(' ') };
 }
 
 /**
