@@ -135,3 +135,24 @@ test('one login and one server are written once in ac-verify, with no run budget
   const p6 = read('bug-resolution', 'references', 'phases', 'p6-verify.md');
   for (const [name, text] of [['ac-verify', av], ['tests.md', t], ['p4-fix', p4], ['p6-verify', p6]]) assert.doesNotMatch(text, /Run budget|runner budget|4 plus 2 per flow/, `${name} keeps no run budget`);
 });
+
+test('every browser runs headless unless the owner asks to watch: in the rule and in each brief that drives one', T, () => {
+  const ops = fs.readFileSync(path.join(CORE, 'rules', 'core.md'), 'utf8').split('\n').find((l) => l.startsWith('R-OPS-03:'));
+  assert.match(ops, /headless unless the owner asks to watch/i);
+  assert.match(ops, /--headed/);
+  assert.doesNotMatch(read('_shared', 'ac-verify.md'), /may be headed/i, 'no playbook lets a first run open a window');
+  assert.match(read('_shared', 'ac-verify.md'), /every browser run is headless/i);
+  const briefs = [
+    ['bug-resolution', 'investigate-brief.md'],
+    ['bug-resolution', 'fix-brief.md'],
+    ['feature-development', 'build-brief.md'],
+    ['ticket-tester', 'prove-brief.md'],
+    ['ticket-tester', 'fix-brief.md'],
+  ];
+  for (const [skill, brief] of briefs) {
+    assert.match(read(skill, 'assets', brief), /every browser headless[^;]*\[R-OPS-03\]/i, `${skill}/assets/${brief}`);
+  }
+  const t = feature('references', 'tests.md');
+  const e2e = t.slice(t.indexOf('```text'), t.lastIndexOf('```'));
+  assert.match(e2e, /headed only when the owner asked to watch/i);
+});
