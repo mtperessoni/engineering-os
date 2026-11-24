@@ -32,10 +32,10 @@ function source(src, now) {
 export function viewProjects({ snap, tests, busy, now }) {
   const list = (snap.projects ?? []).filter((p) => p.registered);
   return html`<header class="v2-top">
-    <a class="v2-brand" href="/">Cockpit</a>
+    <a class="v2-brand" href="/v2">Cockpit</a>
     <h1 class="v2-page-title">Projects</h1>
     <a class="v2-link" href="#">Board</a>
-    <a class="v2-link" href="/v1" title="The cockpit as it was">v1</a>
+    <a class="v2-link" href="/" title="The cockpit">v1</a>
   </header>
   <main class="v2-main v2-projects" id="main">${list.length ? list.map((p) => {
     const t = tests[p.id];

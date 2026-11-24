@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { createServer } from './serve.mjs';
+import { createServer, runTree } from './serve.mjs';
 
 const T = { timeout: 15000 };
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-cockpit-serve-'));
@@ -122,13 +122,14 @@ test('serves the page with a self-only content policy', T, async () => {
   assert.match(r.headers['content-security-policy'], /default-src 'self'/);
 });
 
-test('plan 063 S5: / is v2, and v1 stays reachable at /v1 and its old /v2 address too', T, async () => {
-  assert.match((await get('/')).body, /src="\/web\/v2\/main\.js"/);
+test('plan 063 S6: / is v1 again (owner, 2026-11-24), v2 stays at /v2, and /v1 still answers', T, async () => {
+  for (const p of ['/', '/v1']) {
+    const r = await get(p);
+    assert.equal(r.status, 200, p);
+    assert.doesNotMatch(r.body, /web\/v2\/main\.js/, p);
+    assert.match(r.body, /\/web\/css\/base\.css/, p);
+  }
   assert.match((await get('/v2')).body, /src="\/web\/v2\/main\.js"/);
-  const v1 = await get('/v1');
-  assert.equal(v1.status, 200);
-  assert.doesNotMatch(v1.body, /web\/v2\/main\.js/);
-  assert.match(v1.body, /\/web\/css\/base\.css/);
 });
 
 test('plan 063 review: /api/v2/ticket wants a project and an id of at most 120 characters', T, async () => {
@@ -596,6 +597,45 @@ test('plan 063 S2b: follow in Orca opens a tab in the session folder, titled by 
   } finally { await other.stop(); }
 });
 
+test('plan 063 S6: once the run made its worktree, follow opens there; show names it in Orca and follows its driven session', T, async () => {
+  const asked = [];
+  const shown = [];
+  const orca = { available: () => true, follow: async (a) => { asked.push(a); return { handle: 'term_9' }; }, show: async (a) => { shown.push(a); } };
+  const drive = { list: () => [{ id: 'eeeeeeee-5', state: 'working', cwd: 'C:/w/web', meta: { project: 'a', ticket: 'ABC-10', playbook: 'feature-development' } }],
+    get: (id) => (id === 'eeeeeeee-5' ? { id, state: 'working', cwd: 'C:/w/web', meta: { project: 'a', ticket: 'ABC-10', playbook: 'feature-development' } } : null), stopAll: () => {}, observe: () => {} };
+  const tree = 'C:/w/web-ABC-10';
+  const snap = { projects: [{ id: 'a', registered: true }], sessions: [], subjects: [], alerts: [],
+    runs: [{ id: 'a/ABC-10/feature-development-r1', project: 'a', subject: 'ABC-10', playbook: 'feature-development', status: 'active', started: '2026-11-24T10:00:00Z', repos: [{ key: 'fe', worktree: tree }] },
+      { id: 'a/ABC-11/bug-resolution-r1', project: 'a', subject: 'ABC-11', playbook: 'bug-resolution', status: 'active', started: '2026-11-24T10:00:00Z', repos: [{ key: 'fe', worktree: null }] }],
+    sources: [{ project: 'a', tasks: [{ id: 'ABC-10', url: 'https://acme.atlassian.net/browse/ABC-10' }] }] };
+  const bridges = { windows: () => [], compose: async () => ({}), start: async () => ({}), release: async () => ({}) };
+  const other = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, drive, bridges, orca, build: () => snap });
+  const p2 = await other.start();
+  const req = (p, { method = 'POST', body = null, headers = {} } = {}) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p2, path: p, method, headers: { Host: `127.0.0.1:${p2}`, ...headers } }, (res) => {
+      let b = ''; res.setEncoding('utf8'); res.on('data', (c) => { b += c; });
+      res.on('end', () => { let v = null; try { v = JSON.parse(b); } catch { v = b; } resolve({ status: res.statusCode, body: v }); });
+    });
+    r.on('error', reject); if (body != null) r.write(JSON.stringify(body)); r.end();
+  });
+  try {
+    const { token } = (await req('/api/control', { method: 'GET' })).body;
+    const good = { Origin: `http://127.0.0.1:${p2}`, 'X-Cockpit-Token': token, 'Content-Type': 'application/json' };
+    assert.equal((await req('/api/drive/orca', { body: { id: 'eeeeeeee-5' }, headers: good })).status, 200);
+    assert.equal(asked[0].cwd, tree, 'the run\'s worktree, not the folder the session started in');
+    assert.equal((await req('/api/orca/show', { body: { project: 'a', subject: 'ABC-10' }, headers: { 'Content-Type': 'application/json' } })).status, 403, 'the write checks');
+    const r = await req('/api/orca/show', { body: { project: 'a', subject: 'ABC-10' }, headers: good });
+    assert.equal(r.status, 200);
+    assert.deepEqual(shown[0], { path: tree, title: 'ABC-10 · feature-development', url: 'https://acme.atlassian.net/browse/ABC-10' });
+    assert.equal(r.body.followed, true);
+    assert.equal(asked[1].cwd, tree);
+    assert.equal(asked[1].id, 'eeeeeeee-5');
+    assert.equal((await req('/api/orca/show', { body: { project: 'a', subject: 'ABC-11' }, headers: good })).status, 404, 'no worktree yet');
+    assert.equal((await req('/api/orca/show', { body: { project: 'b', subject: 'ABC-10' }, headers: good })).status, 404, 'another project');
+    assert.equal(shown.length, 1);
+  } finally { await other.stop(); }
+});
+
 // Plan 063 S3: Resolve and Review start on a pull request the snapshot lists; the page cannot send another link.
 test('plan 063 S3: a play on a listed PR starts with the PR first in the prompt; an unlisted link is refused', T, async () => {
   const did = [];
@@ -633,4 +673,11 @@ test('plan 063 S3: a play on a listed PR starts with the PR first in the prompt;
     assert.match(cross.body.error, /for its project/);
     assert.equal(did.length, 2);
   } finally { await other.stop(); }
+});
+
+test('review fix: only an open run gives its worktree; a finished run\'s tree may be gone, so the session\'s own folder stays', { timeout: 5000 }, () => {
+  const done = { project: 'a', subject: 'ABC-10', status: 'done', started: '2026-11-24T10:00:00Z', repos: [{ key: 'fe', worktree: 'C:/w/web-ABC-10' }] };
+  assert.equal(runTree({ runs: [done] }, 'a', 'ABC-10').tree, null);
+  const open = { ...done, status: 'waiting-human', started: '2026-11-24T11:00:00Z', repos: [{ key: 'fe', worktree: 'C:/w/web-ABC-10b' }] };
+  assert.equal(runTree({ runs: [done, open] }, 'a', 'abc-10').tree, 'C:/w/web-ABC-10b');
 });

@@ -21,6 +21,7 @@ import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from 
 import { alertPick, launchInput, launchPick, launchRun, launchStart, launchText, startGo, startRun } from './ui/launch.js';
 import { dialogClose, dialogInput, dialogPick, dialogRun, dialogState, dialogStatus, dialogText, dialogVscode, openStart, startDialog } from './ui/startdialog.js';
 import { openAction, postJson, replyAction, replyDraft } from './ui/reply.js';
+import { orcaShow } from './ui/runline.js';
 import { moveSays } from './ui/orchestrate.js';
 import { redirectOf, route } from './routes.js';
 import { rail } from './views/rail.js';
@@ -178,6 +179,8 @@ const ACTIONS = {
   page: (t) => { const i = t.dataset.page.lastIndexOf('|'); S.page[t.dataset.page.slice(0, i)] = Number(t.dataset.page.slice(i + 1)); return true; },
   openSession: (t) => { openAction(t); },
   trackerRefresh: () => { trackerRefresh({ redraw: render }); },
+  // Plan 063 S6: a run's worktree named in Orca and its session followed there; the button says what happened.
+  orcaShow: (t) => { orcaShow(t, { post: postJson }); },
   // Continue a session (plan 017): the card redraws itself, never the page.
   replyPick: (t) => { replyAction(t); },
   replyQuick: (t) => { replyAction(t); },

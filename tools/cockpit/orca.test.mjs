@@ -39,6 +39,23 @@ test('plan 063 S2b: without Orca, or when Orca refuses, the reason comes back', 
   await assert.rejects(refused.follow({ cwd: 'C:/w', id: ID, title: 't', base: 'http://127.0.0.1:1' }), /no workspace at that path/);
 });
 
+test('plan 063 S6: show names the worktree for its ticket, marks it unread and links the ticket, hidden, never focused', T, async () => {
+  const calls = [];
+  const execFile = (exe, args, opts, cb) => { calls.push({ args, opts }); cb(null, JSON.stringify({ ok: true, result: {} })); };
+  const orca = createOrca({ env: { ORCA_CLI_COMMAND: 'orca.exe' }, exists: () => true, execFile });
+  await orca.show({ path: 'C:\\w\\shop-SHOP-7', title: '-SHOP-7 · Feature Development', url: 'https://acme.atlassian.net/browse/SHOP-7' });
+  assert.deepEqual(calls.map((c) => c.args.slice(0, 2)), [['worktree', 'set'], ['reference', 'add']]);
+  assert.deepEqual(calls[0].args, ['worktree', 'set', '--worktree', 'path:C:/w/shop-SHOP-7', '--display-name', 'SHOP-7 · Feature Development', '--unread', '--json']);
+  assert.deepEqual(calls[1].args, ['reference', 'add', 'https://acme.atlassian.net/browse/SHOP-7', '--worktree', 'path:C:/w/shop-SHOP-7', '--json']);
+  assert.ok(calls.every((c) => c.opts.windowsHide && !c.args.includes('--focus') && !c.args.includes('activate')));
+  calls.length = 0;
+  await orca.show({ path: 'C:/w/x', title: 'X', url: 'javascript:alert(1)' });
+  assert.equal(calls.length, 1, 'a link that is not https is never sent');
+  const refused = createOrca({ env: { ORCA_CLI_COMMAND: 'orca.exe' }, exists: () => true,
+    execFile: (_e, _a, _o, cb) => cb(new Error('exit 1'), JSON.stringify({ ok: false, error: { message: 'no workspace at that path' } })) });
+  await assert.rejects(refused.show({ path: 'C:/w', title: 't' }), /no workspace at that path/);
+});
+
 test('plan 063 S2b: the follower prints the panel\'s items as lines', T, () => {
   assert.equal(itemLine({ kind: 'you', at: '2026-11-24T10:05:00', text: '<command-name>/feature-development</command-name><command-args>SHOP-7</command-args>' }), '10:05  You: /feature-development SHOP-7');
   assert.equal(itemLine({ kind: 'tool', at: '2026-11-24T10:06:00', name: 'Read', summary: 'a.ts' }), '10:06  > Read a.ts');

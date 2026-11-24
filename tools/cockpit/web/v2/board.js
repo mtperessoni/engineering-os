@@ -49,12 +49,12 @@ export function top(snap, project, src, ui, now) {
     return html`<option value="${p.slug}" ${p.slug === project.slug ? html`selected` : ''}>${p.name ?? p.slug}</option>`;
   });
   return html`<header class="v2-top">
-    <a class="v2-brand" href="/">Cockpit</a>
+    <a class="v2-brand" href="/v2">Cockpit</a>
     <label class="v2-pick"><span class="v2-sr">Project</span><select data-v2-project aria-label="Project">${options}</select></label>
     <p class="v2-source">${sourceLine(src, now)}</p>
     <button class="v2-btn" type="button" data-v2-refresh ${ui.refreshing ? html`disabled` : ''}>${ui.refreshing ? 'Syncing…' : 'Refresh'}</button>
     <a class="v2-link" href="#projects" title="Each project's sources and their connection">Projects</a>
-    <a class="v2-link" href="/v1" title="The cockpit as it was">v1</a>
+    <a class="v2-link" href="/" title="The cockpit">v1</a>
   </header>`;
 }
 

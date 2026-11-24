@@ -49,16 +49,25 @@ import { permissionModeOf, takeback } from './takeback.mjs';
 import { cronsOf } from './sources/crons.mjs';
 import { inboxOf, inboxJson } from './shared/inbox.mjs';
 import { limitsOf } from './shared/topics.mjs';
+import { LIVE as LIVE_RUN } from './shared/running.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
-// Plan 063 S5: v2 is the page; v1 stays at /v1, and /v2, its first address, still answers.
-const STATIC = { '/': ['v2/index.html', 'text/html; charset=utf-8'], '/v2': ['v2/index.html', 'text/html; charset=utf-8'], '/v1': ['index.html', 'text/html; charset=utf-8'] };
+// Plan 063 S6 (owner, 2026-11-24): v1 is the page again; v2 stays at /v2, and /v1, S5's address for v1, still answers.
+const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/v1': ['index.html', 'text/html; charset=utf-8'], '/v2': ['v2/index.html', 'text/html; charset=utf-8'] };
 // The page's files: /web/<path> and /shared/<path> mirror tools/cockpit/, so a page module's relative import of
 // ../../shared/x.mjs resolves the same in the browser and in node:test.
 const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
 const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 const FILE_MAX = 512 * 1024;
+/** Plan 063 S6: the newest open run of a subject in a project, and the worktree it made (null until it made one; a
+ * finished run's tree may be removed, so it gives none). */
+export function runTree(snap, project, subject) {
+  const up = (x) => String(x ?? '').toUpperCase();
+  const run = (snap?.runs ?? []).filter((r) => r.project === project && up(r.subject) === up(subject) && LIVE_RUN.has(r.status)).sort((x, y) => (Date.parse(x.started ?? '') || 0) - (Date.parse(y.started ?? '') || 0)).at(-1) ?? null;
+  return { run, tree: (run?.repos ?? []).map((x) => x?.worktree).find((w) => typeof w === 'string' && w) ?? null };
+}
+
 const DRIVE_POSTS = new Set(['/api/drive/start', '/api/drive/send', '/api/drive/interrupt', '/api/drive/stop', '/api/drive/takeover', '/api/drive/handback', '/api/drive/takeback', '/api/drive/orca']);
 const CRONS_MS = 30000; // how long the scheduled jobs' answer is kept
 const PLAYBOOKS_MS = 60000; // how long an answer read from many transcripts (playbooks, hours) is kept
@@ -226,7 +235,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (req.method === 'POST' && (['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh', '/api/owner', '/api/link', '/api/v2/projects/test'].includes(url.pathname) || DRIVE_POSTS.has(url.pathname))) return write(req, res, url.pathname);
+    if (req.method === 'POST' && (['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh', '/api/owner', '/api/link', '/api/v2/projects/test', '/api/orca/show'].includes(url.pathname) || DRIVE_POSTS.has(url.pathname))) return write(req, res, url.pathname);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
     if (url.pathname === '/api/control') return json(res, { token, jobs: control.list() });
     // Plan 038: the sessions the cockpit drives, all of them or one.
@@ -452,6 +461,21 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
     if (pathname === '/api/tracker/refresh') return json(res, { started: tracker.refresh(), ...tracker.status() });
+    // Plan 063 S6: a run's worktree made plain in Orca (named, unread, linked to its ticket), and its driven session
+    // followed there. Only a worktree the run recorded: the page never names a path.
+    if (pathname === '/api/orca/show') {
+      if (!snap) rebuild();
+      const project = String(body.project ?? ''), subject = String(body.subject ?? '');
+      const { run, tree } = runTree(snap, project, subject);
+      if (!tree) return json(res, { error: 'this ticket has no worktree yet' }, 404);
+      const up = (x) => String(x ?? '').toUpperCase();
+      const url = (snap.sources ?? []).find((x) => x.project === project)?.tasks?.find((t) => up(t.id) === up(subject))?.url ?? null;
+      const title = [subject, run?.playbook].filter(Boolean).join(' · ');
+      try { await orca.show({ path: tree, title, url }); } catch (e) { return json(res, { error: e.message }, 409); }
+      const job = (drive.list?.() ?? []).find((j) => ['working', 'idle'].includes(j.state) && j.meta?.project === project && up(j.meta?.ticket) === up(subject));
+      if (!job) return json(res, { shown: tree, followed: false });
+      try { await orca.follow({ cwd: tree, id: job.id, title, base: `http://127.0.0.1:${server.address().port}` }); return json(res, { shown: tree, followed: true }); } catch (e) { return json(res, { shown: tree, followed: false, error: e.message }); }
+    }
     // Plan 063 S5: the Projects screen's test: both syncs dry for one registered project, ok or a redacted reason each.
     if (pathname === '/api/v2/projects/test') {
       if (!snap) rebuild();
@@ -532,9 +556,10 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       if (!snap) rebuild();
       const j = drive.get?.(id) ?? null;
       const s = snap?.sessions.find((x) => x.id === id) ?? null;
-      const cwd = j?.cwd ?? s?.cwd;
-      if (!cwd) return json(res, { error: 'no such session' }, 404);
       const ticket = j?.meta?.ticket ?? s?.subject ?? null;
+      // Plan 063 S6: once the run made its worktree, the tab opens there, where the work is, not where the session began.
+      const cwd = (ticket ? runTree(snap, j?.meta?.project ?? s?.project, ticket).tree : null) ?? j?.cwd ?? s?.cwd;
+      if (!cwd) return json(res, { error: 'no such session' }, 404);
       const title = [ticket, j?.meta?.playbook].filter(Boolean).join(' · ') || 'Cockpit session';
       try { return json(res, await orca.follow({ cwd, id, title, base: `http://127.0.0.1:${server.address().port}` })); } catch (e) { return refuse(e); }
     }
