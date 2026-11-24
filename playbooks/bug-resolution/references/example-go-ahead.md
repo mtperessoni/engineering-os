@@ -15,9 +15,9 @@ Facts (no answer needed)
 - Ticket claims checked: "fixed in 3.2" is wrong, no commit of LAR-88 on origin/main (confirmed, E-S13-3).
 - Repositories and bases: web: main (default: no pr_base binding for web) at 5c0ffee1d2a3, fetched 3 min ago; api: not touched (confirmed, E-S5).
 - Fix map:
-  | Fix | Cause it removes | Recommended option (item 2) | Files | Regression test (promoted path) | Min | Label |
+  | Fix | Cause it removes | Recommended option (item 2) | Edit points (path:symbol:lines, from work/diagnosis/options.md) | Regression test (promoted path) | Min | Label |
   |---|---|---|---|---|---|---|
-  | F1 | form rebuilt from defaults on unit switch | A | web/src/recipe/useRecipeForm.ts | web/e2e/recipe-servings.spec.ts | 35 | (confirmed, E-S13-1) |
+  | F1 | form rebuilt from defaults on unit switch | A | web/src/recipe/useRecipeForm.ts:useRecipeForm:41-68 (the reset on unit change) | web/e2e/recipe-servings.spec.ts | 35 | (confirmed, E-S13-1) |
 - Risks and side effects: the shopping-list export reads the same form state, covered by AC-r1 (probable, E-S13-1: read at the base; AC-r1 proves it); no flag and no data change (confirmed, E-S13-1: the diff plan touches one hook).
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): no (confirmed, E-S13-1: the fix touches useRecipeForm.ts only).
 - Outside the project: none: the symptom's path runs through web and api only, both in the project (confirmed, E-S7).
@@ -40,7 +40,7 @@ Items 0, 5, 6 and 7 are absent because their conditions do not hold; the shown i
 
 - **The reproduction comes first and carries its numbers.** Expected and actual are on the first line, so the owner sees the defect proven before reading any cause.
 - **Every fact line carries its label**, "none" and the defaults included, each risk its own. The cause is `confirmed` because the red test's own state shows it; the introducing commit is `probable` because it comes from history, not from a bisect. Each ID is one a step wrote (E-S3 bindings, E-S4 intake, E-S7 context map).
-- **The fix map names the regression test.** The reproduction becomes `web/e2e/recipe-servings.spec.ts`; that path goes into the approved files, so step 17 promotes it without reopening the sheet.
+- **The fix map names the edit points and the regression test.** The place that changes is `path:symbol:lines`, as the investigation's `options.md` wrote it, and the shopping-list export that only needs checking is a risk, not an edit point. The reproduction becomes `web/e2e/recipe-servings.spec.ts`; the paths of the edit points and that test form `approved-files.txt`, so step 17 promotes it without reopening the sheet.
 - **The defaults are in plain sight.** "pr_base of web = main" is the line most likely to be wrong; the owner corrects it here, not on a PR with the wrong base.
 - **Each criterion shows its proof.** Every UI-observable criterion is `e2e` (`shared/ac-verify.md` §1a); a weaker method would be listed as a deviation.
 - **Facts are not questions**, and the second defect is listed, not fixed ([R-DEL-03]).

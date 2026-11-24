@@ -12,9 +12,9 @@ Facts (no answer needed)
 - Ticket claims checked: {claim: holds | wrong ({label}, {evidence ID})} | none ({label}, E-S4).
 - Repositories and bases: {repo: pr_base (binding | default) at {sha12}, fetched {age}} ({label}, E-S5).
 - Fix map:
-  | Fix | Cause it removes | Recommended option (item 2) | Files | Regression test (promoted path) | Min | Label |
+  | Fix | Cause it removes | Recommended option (item 2) | Edit points (path:symbol:lines, from work/diagnosis/options.md) | Regression test (promoted path) | Min | Label |
   |---|---|---|---|---|---|---|
-  | F1 | {cause} | {letter} | {files} | {tracked path} | {n} | ({label}, {evidence ID of the cause and the files read}) |
+  | F1 | {cause} | {letter} | {each place that changes, with the callers, types, tests, mocks and locale strings that change with it} | {tracked path} | {n} | ({label}, {evidence ID of the cause and of the options record}) |
 - Risks and side effects: {risk (a consumer, flag, data or adjacent flow): how it is checked ({label}, {evidence ID})}; {next risk ... ({label}, {evidence ID})}.
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): {no | yes: which, how} ({label}, {evidence ID}).
 - Outside the project: {none: {why, e.g. every component on the symptom's path is in the project} | producer or dependency: what the fix needs from it, owner {team}, meanwhile {stub | handoff | wait}; state {state}} ({label}, {evidence ID}).

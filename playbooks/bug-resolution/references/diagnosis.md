@@ -66,3 +66,11 @@ A candidate that does not explain the observed actual value is not written down:
 - the one check that would decide it on their side (the call, the query, the record to compare), and what each result means.
 
 When the cause sits behind another team's API, a scripted call against that API that shows the wrong response is the most useful proof to attach: it is the reproduction they can run without the project's UI. Nothing is posted; the owner chooses on the handoff sheet.
+
+## 6. `work/diagnosis/options.md` (a cause this project owns)
+
+Written by the subagent that holds the code in context, right after the attribution, so the go-ahead is built from this record and the main thread greps nothing:
+- **Options**: per fix option, does it turn the reproduction green, what can it regress, is a smaller change possible; one is marked recommended.
+- **Callers** of the recommended option: for every function, component, hook, type or style it changes, its callers and consumers at `origin/<pr_base>` (`git grep` of the symbol, its imports and its exported name), each with the flow it belongs to; a symbol with no caller outside the flow says so. A caller outside the reproduced flow that only needs checking is a risk, with how it is checked (a test that covers it, an e2e row, or `probable: read only`).
+- **Edit points**: each place that changes as `path:symbol:lines`, and with it, each as its own `path:symbol:lines`, the callers, types, tests, mocks and locale strings that change with it, the promoted regression test's path included. Only what changes is an edit point; a caller that needs no change is a risk above, not an edit point.
+- What you read beyond the map goes into the map (`assets/investigate-brief.md`).

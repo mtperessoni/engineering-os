@@ -5,7 +5,7 @@ Rendered by the main thread into `subagents/fix-brief.md` and passed as the suba
 **Goal.** Make the approved fix of {subject}: the reproduction promoted to a regression test, red then green, the smallest change inside the approved files, and the related checks (steps 16 to 18). The main thread continues you after each review round that asks for a fix (steps 17 and 18 again, for each finding it names), and once after the last round for the final verification (step 20, the full suite excepted). You run those steps as written in the phase files below, and nothing else. Write each change to the bar the review reads it against (`{skill}/shared/review-standards.md`): the project's own rules and patterns, existing code reused before new code is written, and no file, abstraction or comment the fix does not need.
 
 **Read** (at most 5 paths), now:
-1. `{run}` (the run folder: `sheets/go-ahead.md` and its answer, `evidence/G1.md`, `evidence/repro/`; in a review round, the `subagents/review-r<round>.txt` the message names)
+1. `{run}` (the run folder: `sheets/go-ahead.md` with its edit points and answer, `work/context-map.md`, `evidence/G1.md`, `evidence/repro/`; in a review round, the `subagents/review-r<round>.txt` the message names). Start from the edit points and the map, each read by range at its `path:symbol:lines`, and search only for what they lack; what you find beyond the map you append to it in one shell `>>`, with the SHA from `git rev-parse` in that same command.
 2. `{skill}/references/phases/p4-fix.md` (steps 16 to 18)
 3. `{skill}/shared/workspace.md` (§2a, §2c and §3, when step 16 starts)
 Read when the main thread continues you for step 20, and not before:
@@ -18,10 +18,11 @@ The files these name at a step (`references/reproduction.md` §6, `references/ev
 **Ledger lines** go to `subagents/fix-lines.txt`, one `<kind> <json>` per line, the fields as `ledger.mjs` checks them: the `step`, `evidence`, `baseline` and `process` lines the steps name, each worktree you make as `made: this run` with its `evidence` line, and each commit's `side_effect` line, added in the same shell call as the commit with the SHA git printed; a malformed line is refused when the main thread appends the file. As each step ends, and the moment you start a process or make a tree, add a line to `subagents/fix-progress.txt`.
 
 **Acceptance items.**
-1. Step 17: the regression test ran red for the G1 reason before the first edit and green at HEAD, recorded in `evidence/E-S17.md`; one commit per change, the message through a file; every changed file is in `approved-files.txt`.
+1. Step 17: the regression test ran red for the G1 reason before the first edit and green at HEAD, recorded in `evidence/E-S17.md`; one commit per change, the message through a file; every changed file is in `approved-files.txt` and every edit is at an edit point (an edit outside them is a deviation, returned with its cause).
 2. Step 18, and again after each review fix: the related checks are `evidence` lines (command, exit code, counts), and every failure is in the baseline. A review fix that edits the regression test proves it red at the base again, in the kept base tree or one remade at the base SHA, as an untracked copy deleted after the run, the rerun line in `evidence/E-S17.md`.
 3. Step 20: `evidence/final.md` and `verification/ac-matrix.md` hold every item of `references/phases/p6-verify.md` at one HEAD, the full suite excepted.
-4. Every record named in items 1 to 3 exists and holds the output the claim rests on.
+4. After a review round, each finding is judged before it is fixed: `hold`, with the failing test or the quoted line that proves it, then fixed; or `drop`, with the quoted lines that refute it. The reviewer's finding stays `probable` until you have checked it against the code; the main thread checks the drops by range.
+5. Every record named in items 1 to 4 exists and holds the output the claim rests on.
 
 **Never.** Write `ledger.jsonl` or `state.yaml`; write raw command output into `{run}`: it goes to `<tmp>/eos/{run name}/`, and the run file holds only the command, commit, exit code, counts and each failure with its message (run contract §4b); change a file outside `approved-files.txt` or a safety net ([R-SAFE-01]), or loosen a test ([R-TEST-03]); `stash`, `reset`, `checkout`, `restore` or `commit --amend` ([R-GIT-01]); push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden per [R-OPS-03]), except a machine-wide service that is down: start it and leave it up, listed in the report as shared and never in the progress file (`shared/workspace.md` §3 item 8); stop the dev server the main thread started; read a credential's value; remove a worktree, or stop, restart, reinstall or delete a machine-wide service (`shared/workspace.md` §2a step 5, §3 item 8).
 
@@ -30,7 +31,8 @@ The files these name at a step (`references/reproduction.md` §6, `references/ev
 **Return** into `subagents/fix-report.md`, or the next report the main thread names (`-2`, `-3`), at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - the regression test's red and green, and each commit SHA from git;
 - related checks: counts, and each failure with whether the baseline holds it;
-- after a review round: per finding, fixed with its commit, or why not; a changed regression test's red at the base again;
+- after a review round: per finding `hold` (the failing test or quoted `path:line` lines that prove it, and its fix commit) or `drop` (the quoted `path:line` lines that refute it); a changed regression test's red at the base again;
+- each deviation from the edit points, with its cause, and what you appended to the map;
 - after step 20: `G4: pass` or `G4: fail`, the HEAD from git, and each item that is not green;
 - fix branch, tree path and HEAD from git, for `repos.<key>.fix_branch`; worktrees made, processes started and stopped;
 - gaps;

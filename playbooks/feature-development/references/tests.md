@@ -17,7 +17,7 @@ When it returns, a credential named as missing or rejected comes first: ask now.
 ```text
 Goal: prove each acceptance criterion of {ticket key} end to end at {repo}@{sha12}. Edit only spec files and the helpers they need; report any product defect, never fix it.
 
-Inputs: {run}/sheets/plan.md (the criteria and how each is tested), the worktree {path}, how the stack starts: {from the map}, and the bullets **One server per run** and **One login per run** in `{skill}/shared/ac-verify.md` §2, read before the first spec.
+Inputs: {run}/sheets/plan.md (the criteria and how each is tested), the worktree {path}, the map {run}/work/impact-map.txt, read before you search (its edit points, selectors, data and identities per AC, how the stack starts), what you find beyond it appended in one shell `>>` with the SHA from `git rev-parse` in that command (selectors, data and server recipes included), and the bullets **One server per run** and **One login per run** in `{skill}/shared/ac-verify.md` §2, read before the first spec.
 
 Raw output and browser traces go to `<tmp>/eos/{run name}/`, never into {run}: a run file holds only the command, commit, exit code, counts and each failure with its message.
 
@@ -39,7 +39,7 @@ A credential that is missing, or that the login step itself, with a fresh sessio
 
 Past about 60 calls, stop at the next safe point, write what is done, what is left and every server still up with its PID to {run}/subagents/tests-state-<k>.md (k from 1), start your report with `ceiling` and return: a new subagent continues from that file.
 
-Stop every server by PID before you return, except one that file hands over. Return at most 15 lines: per criterion, the method, the result and its file; the specs added; the defects; the gaps; the last line, exactly `report: done`.
+Stop every server by PID before you return, except one that file hands over. Return at most 15 lines: per criterion, the method, the result and its file; the specs added; the defects; what you appended to the map; the gaps; the last line, exactly `report: done`.
 ```
 
 Commit the specs, unless the folder is git-ignored or the team's conventions forbid it: then copy them with their output to `evidence/` and say so on the ship sheet.
