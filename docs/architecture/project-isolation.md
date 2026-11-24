@@ -36,7 +36,10 @@ team_docs: ["docs/", "CLAUDE.md", ".claude/rules/"]
 bindings:                          # parameters components read at the step that needs them (§5)
   pr_base: { fe: main, bff: release }   # a binding may be keyed by repository
   pr_host: github
-  tracker: { kind: jira, key: ACME, user_env: ACME_JIRA_USER, token_env: ACME_JIRA_TOKEN }   # variable names only; values in the secrets file
+  tracker: { kind: jira, key: ACME, user_env: ACME_JIRA_USER, token_env: ACME_JIRA_TOKEN, columns_board: 12 }   # variable names only; values in the secrets file; columns_board: the Jira board whose columns the cockpit's v2 board draws (plan 063)
+  launch:                          # where a cockpit v2 play starts (plan 063): the repository each task type belongs to, else default_repo
+    default_repo: fe
+    types: { fe: ["FE Task"], bff: ["BE Task"] }
   test_cmd: { fe: "npx jest <path>", bff: "npm test -- <path>" }
 overrides:                         # default rules this project replaces, each with its reason (§5)
   R-LANG-01: "the team writes its docs in Portuguese; artifacts in this repository follow the team"

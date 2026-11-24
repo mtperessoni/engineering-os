@@ -314,3 +314,13 @@ test('list and stopAll: every job, and every running process stopped when the se
   assert.ok(d.list().every((j) => j.state === 'stopped'));
 });
 
+
+test('plan 063 S2: a job keeps what it was started for (project, ticket, scope, playbook), copied, and nothing when none is given', T, () => {
+  const meta = { project: 'a', ticket: 'ABC-10', scope: ['ABC-11'], playbook: 'feature-development' };
+  const { d } = drive();
+  const job = d.start({ cwd: CWD, prompt: '/feature-development ABC-10', meta });
+  assert.deepEqual(job.meta, meta);
+  meta.scope.push('X-1');
+  assert.deepEqual(d.get(ID).meta.scope, ['ABC-11'], 'a later change of the caller\'s object never reaches the job');
+  assert.equal(drive().d.start({ cwd: CWD, prompt: 'x' }).meta, null);
+});

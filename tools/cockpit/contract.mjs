@@ -73,6 +73,7 @@
  * @property {string} slug its address in the cockpit's routes: its main repository's folder name, else the id
  * @property {string|null} name its project.yaml `name`, read at run time
  * @property {{key: string, name: string}[]} repos repository key and its remote's last segment
+ * @property {{repos: {key: string, name: string, path: string}[], default_repo: string|null, types: Object<string, string[]>}} launch where a v2 play may start (plan 063): each repository's first folder that is not a pattern, and `bindings.launch` (the default repository, the task types each repository takes)
  * @property {boolean} registered
  * @property {number} subjects
  * @property {number} live open sessions

@@ -36,6 +36,8 @@ import { createPrRefresh } from './pr-refresh.mjs';
 import { writeLinkMark } from './link-mark.mjs';
 import { writeOwnerMark } from './owner-mark.mjs';
 import { launchProblem, launchPrompt } from './shared/launch.mjs';
+import { PLAY_CONTEXT_MAX, playPrompt } from './shared/play.mjs';
+import { TASK_KEY } from './shared/tasks.mjs';
 import { lastMessageOf } from './message.mjs';
 import { readLive } from './live.mjs';
 import { safeId } from './shared/reply.mjs';
@@ -390,6 +392,8 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       const file = safeId(id) ? transcriptIndex(projectsDir, scans, id).get(id) : null;
       const raw = url.searchParams.get('from');
       const from = raw !== null && /^\d{1,15}$/.test(raw) ? Number(raw) : null;
+      // Plan 063 S2: a session the cockpit just started writes its transcript a few seconds later: an empty feed till then.
+      if (!file && safeId(id) && drive.get?.(id)) return json(res, { session: id, items: [], next: null, starting: true });
       return (file ? readLive(file, from) : Promise.resolve(null)).then((r) => (r ? json(res, { session: id, ...r }) : json(res, { error: 'no such session, or its transcript is not on disk' }, 404)));
     }
     if (url.pathname === '/api/session') {
@@ -481,10 +485,20 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     const refuse = (e, code = 409) => json(res, { error: e.message }, code);
     if (pathname === '/api/drive/start') {
       const key = (p) => String(p ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-      const cwd = bridges.windows().flatMap((w) => w.folders).find((f) => key(f) === key(body.cwd));
-      if (!cwd) return json(res, { error: 'pick a folder that a connected VS Code window holds' }, 400);
-      if (body.playbook && !playbooksOf(core).some((p) => p.name === body.playbook)) return json(res, { error: `no playbook named ${body.playbook}` }, 400);
-      try { return json(res, drive.start({ cwd, prompt: launchPrompt(body) }), 202); } catch (e) { return refuse(e); }
+      // Plan 063 S2: a v2 play (it names its ticket) may also start in a folder of its project's registered repositories.
+      const play = body.ticket !== undefined;
+      if (play && !snap) rebuild();
+      const registered = play ? (snap?.projects?.find((p) => p.id === body.project)?.launch?.repos ?? []).map((r) => r.path) : [];
+      const cwd = [...bridges.windows().flatMap((w) => w.folders), ...registered].find((f) => key(f) === key(body.cwd));
+      if (!cwd) return json(res, { error: play ? 'pick a folder of the project\'s repositories, or one a connected VS Code window holds' : 'pick a folder that a connected VS Code window holds' }, 400);
+      if ((body.playbook || play) && !playbooksOf(core).some((p) => p.name === body.playbook)) return json(res, { error: `no playbook named ${body.playbook}` }, 400);
+      if (!play) { try { return json(res, drive.start({ cwd, prompt: launchPrompt(body) }), 202); } catch (e) { return refuse(e); } }
+      const scope = Array.isArray(body.scope) ? body.scope.map(String) : [];
+      if (!TASK_KEY.test(String(body.ticket)) || scope.length > 50 || !scope.every((k) => TASK_KEY.test(k))) return json(res, { error: 'a play names a ticket key and its subtasks\' keys' }, 400);
+      const context = String(body.context ?? '');
+      if (context.length > PLAY_CONTEXT_MAX) return json(res, { error: `the extra context is longer than ${PLAY_CONTEXT_MAX} characters` }, 400);
+      const meta = { project: String(body.project ?? ''), ticket: String(body.ticket), scope, playbook: String(body.playbook) };
+      try { return json(res, drive.start({ cwd, prompt: playPrompt({ playbook: meta.playbook, story: meta.ticket, scope, context }), meta }), 202); } catch (e) { return refuse(e); }
     }
     if (pathname === '/api/drive/send') { try { return json(res, drive.send(id, body.text)); } catch (e) { return refuse(e); } }
     if (pathname === '/api/drive/interrupt') { try { return json(res, drive.interrupt(id)); } catch (e) { return refuse(e); } }

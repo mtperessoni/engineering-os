@@ -168,11 +168,24 @@ function secretNames(cache) {
 /** A project's display name (`name` in its project.yaml) and its repositories named by their remote's last segment,
  *  read at run time from the Vault: Core never holds these names. */
 export function projectMeta(vault, p, cache) {
-  if (!p) return { name: null, repos: [], folder: null };
+  if (!p) return { name: null, repos: [], folder: null, launch: { repos: [], default_repo: null, types: {} } };
   const r = cached(cache, path.join(vault, 'projects', p.dir, 'project.yaml'), (t) => parseSubset(t));
   const name = str(r.value?.name);
   const repos = p.repos.map((x) => ({ key: x.key, name: (String(x.remote || '').replace(/\.git$/, '').split(/[\\/]/).filter(Boolean).at(-1)) || x.key }));
-  return { name, repos, folder: folderOf(p) };
+  return { name, repos, folder: folderOf(p), launch: launchOf(p, r.value?.bindings?.launch, repos) };
+}
+
+/** Plan 063 S2: where a play may start: each repository's first folder that is not a pattern, and the type map
+ *  (`bindings.launch`: `default_repo`, `types: {<repo key>: [<task type>, …]}`). */
+function launchOf(p, bound, repos) {
+  const folders = p.repos.map((x) => {
+    const at = (x.paths ?? []).find((f) => typeof f === 'string' && !f.includes('*'));
+    return at ? { key: x.key, name: repos.find((y) => y.key === x.key)?.name ?? x.key, path: at } : null;
+  }).filter(Boolean);
+  const types = bound?.types && typeof bound.types === 'object' && !Array.isArray(bound.types)
+    ? Object.fromEntries(Object.entries(bound.types).filter(([k]) => folders.some((f) => f.key === k)).map(([k, v]) => [k, strings(v)])) : {};
+  const def = str(bound?.default_repo);
+  return { repos: folders, default_repo: def && folders.some((f) => f.key === def) ? def : null, types };
 }
 
 /** The folder name of a project's main repository: the last segment of its first path that is not a pattern. The

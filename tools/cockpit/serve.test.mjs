@@ -494,3 +494,43 @@ test('live signal: a missing registry folder still starts the server, on the tim
     assert.equal(JSON.parse(h.body).error, null);
   } finally { await live.stop(); }
 });
+
+// Plan 063 S2: a v2 play starts in a folder of the project's registered repositories (no VS Code window needed), and
+// the server builds the prompt from the ticket, the scope and the context, so the page cannot send another text.
+test('plan 063 S2: a play starts on its story in a registered folder, with the prompt the server builds and its meta', T, async () => {
+  const did = [];
+  const drive = { start: (a) => { did.push(a); return { id: 'cccccccc-3', state: 'working', steps: [], meta: a.meta }; }, list: () => [], get: (id) => (id === 'cccccccc-3' ? { id, state: 'working' } : null), stopAll: () => {}, observe: () => {} };
+  const snap = { projects: [{ id: 'a', slug: 'web', launch: { repos: [{ key: 'fe', name: 'web', path: 'C:\\w\\web' }], default_repo: 'fe', types: {} } }], sessions: [], runs: [], sources: [], subjects: [], alerts: [] };
+  const bridges = { windows: () => [], compose: async () => ({}), start: async () => ({}), release: async () => ({}) };
+  const other = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, drive, bridges, build: () => snap });
+  const p2 = await other.start();
+  const req = (p, { method = 'POST', body = null, headers = {} } = {}) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p2, path: p, method, headers: { Host: `127.0.0.1:${p2}`, ...headers } }, (res) => {
+      let b = ''; res.setEncoding('utf8'); res.on('data', (c) => { b += c; });
+      res.on('end', () => { let v = null; try { v = JSON.parse(b); } catch { v = b; } resolve({ status: res.statusCode, body: v }); });
+    });
+    r.on('error', reject); if (body != null) r.write(JSON.stringify(body)); r.end();
+  });
+  try {
+    const { token } = (await req('/api/control', { method: 'GET' })).body;
+    const good = { Origin: `http://127.0.0.1:${p2}`, 'X-Cockpit-Token': token, 'Content-Type': 'application/json' };
+    const post = (body) => req('/api/drive/start', { body, headers: good });
+    const play = { project: 'a', cwd: 'c:/w/web', playbook: 'feature-development', ticket: 'ABC-10', scope: ['ABC-11', 'ABC-12'], context: 'Layout approved.\nKeep the API.' };
+    const ok = await post(play);
+    assert.equal(ok.status, 202);
+    assert.equal(did[0].cwd, 'C:\\w\\web', 'the registered spelling');
+    assert.equal(did[0].prompt, '/feature-development ABC-10 - Focus on the subtasks ABC-11, ABC-12. Layout approved.\nKeep the API.');
+    assert.deepEqual(did[0].meta, { project: 'a', ticket: 'ABC-10', scope: ['ABC-11', 'ABC-12'], playbook: 'feature-development' });
+    assert.equal((await post({ ...play, cwd: 'C:\\elsewhere' })).status, 400, 'a folder neither a window nor the project holds');
+    assert.equal((await post({ ...play, ticket: 'not a key; rm -rf' })).status, 400);
+    assert.equal((await post({ ...play, scope: ['ABC-11', 'bad key'] })).status, 400);
+    assert.equal((await post({ ...play, playbook: undefined })).status, 400, 'a play names its playbook');
+    assert.equal((await post({ ...play, context: 'x'.repeat(3001) })).status, 400);
+    assert.equal(did.length, 1, 'nothing refused reached the drive');
+    // A session the cockpit just started has no transcript yet: an empty feed, not a 404 the browser logs as an error.
+    const starting = await req('/api/live?id=cccccccc-3', { method: 'GET' });
+    assert.equal(starting.status, 200);
+    assert.deepEqual(starting.body, { session: 'cccccccc-3', items: [], next: null, starting: true });
+    assert.equal((await req('/api/live?id=dddddddd-4', { method: 'GET' })).status, 404, 'a session nobody runs stays unknown');
+  } finally { await other.stop(); }
+});
