@@ -124,6 +124,7 @@ html, body.v2 { margin: 0; background: var(--bg); color: var(--ink); font: var(-
 .v2-li-interrupted { font-size: var(--fs-sm); color: var(--warning); }
 .v2-live-foot { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); margin: 0; }
 .v2-live-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.v2-live-head .v2-live-actions { margin-top: 0; justify-content: flex-end; }
 
 .v2-connect { max-width: 640px; }
 .v2-connect h1 { font-size: var(--fs-xl); font-weight: var(--fw-medium); }
