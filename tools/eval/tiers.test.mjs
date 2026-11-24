@@ -45,9 +45,10 @@ test('agentTiers reads the tier of each eos type from its frontmatter', T, () =>
   assert.deepEqual(agentTiers(dir), { 'eos-executor': 'balanced', 'eos-reviewer': 'deep' });
 });
 
-test('promptTier reads a tier line anywhere at a line start', T, () => {
+test('promptTier reads the tier only from the first non-empty line, as a brief opens', T, () => {
   assert.equal(promptTier('tier: deep\nGoal: x'), 'deep');
-  assert.equal(promptTier('Goal: x\nTier: balanced (settled by the sheet)'), 'balanced');
+  assert.equal(promptTier('\n  Tier: balanced (settled by the sheet)\nGoal'), 'balanced');
+  assert.equal(promptTier('Goal: x\ntier: balanced'), null, 'a quoted brief part-way through is not the dispatch tier');
   assert.equal(promptTier('the tier: deep is mentioned inline'), null);
   assert.equal(promptTier(undefined), null);
 });

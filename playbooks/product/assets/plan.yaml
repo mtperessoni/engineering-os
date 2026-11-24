@@ -12,8 +12,7 @@ tasks:
     owns: [<path or glob>]
     context: [<PRD file of the rows>, <PRD README>, <TRD area file or README#contracts>]   # at most 5 references; never a folder
     acceptance: ["<runnable command>"]
-    model: sonnet
-    effort: medium
+    tier: balanced
     status: pending
     evidence: null
 log: []

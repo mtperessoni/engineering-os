@@ -1,3 +1,4 @@
+tier: {task tier}
 # Task brief — <task id> <title>
 
 Goal: <one sentence: the behavior this task adds>

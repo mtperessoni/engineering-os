@@ -6,6 +6,7 @@ compatibility: "Needs a shell, Node and git; Windows process table; works offlin
 metadata:
   eos-kind: "playbook"
   eos-version: "0.1.0"
+  eos-main-tier: "deep"
   eos-maturity: "draft"
   eos-origin: "Audit of the cockpit's alerts, 2026-11-09: 72 linked worktrees on disk against 3 alerted, two abandoned runs hidden by an idle tab, nine failed-agent alerts that were launch refusals, and a pytest burst a naive orphan rule would have killed."
   eos-owner: "owner"

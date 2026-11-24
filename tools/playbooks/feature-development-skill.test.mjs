@@ -174,7 +174,7 @@ test('plan 057: the map writes edit points, starts from the ticket\'s verified p
   const read3 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
   assert.match(read3, /`Where in the code` and `Test data` sections/);
   const map = skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan'));
-  assert.match(map, /with `model: claude-opus-5-5`, because [^(]+\(\[R-AGT-03\]/);
+  assert.match(map, /type `eos-investigator`, read-only by its brief, because [^(]+\(`general-purpose` with `model: opus`/);
   const p = read('assets/plan.md');
   assert.match(p, /per AC, data \{record or seed\} and identity \{env-var name, set or unset\}/);
   assert.match(p, /could not name/);
@@ -188,7 +188,7 @@ test('plan 057: Build runs in one balanced-tier executor from its brief, continu
   assert.match(b, /Write `ledger\.jsonl` or `state\.yaml`/);
   const build = skill().slice(skill().indexOf('## Build'), skill().indexOf('## Review'));
   assert.match(build, /`assets\/build-brief\.md`/);
-  assert.match(build, /type `eos-executor` on its balanced tier/);
+  assert.match(build, /type `eos-executor` \(\[R-AGT-03\]; `general-purpose` with `model: sonnet`/);
   for (const kept of ['`.worktreeinclude`', 'setup step', '`repos.<key>`', 'base SHA', 'build-lines.txt']) assert.ok(build.includes(kept), `the main thread keeps ${kept}`);
   assert.match(build, /the map's SHA/);
   assert.match(build, /continued, never replaced/);
@@ -196,7 +196,7 @@ test('plan 057: Build runs in one balanced-tier executor from its brief, continu
   assert.match(skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests')), /build subagent/);
   const t4 = read('references/tests.md');
   assert.match(t4.slice(t4.indexOf('## 4.'), t4.indexOf('## 5.')), /build subagent/);
-  assert.match(rule('delivery.md', 'R-AGT-01'), /`feature-development` its map, build and e2e/);
+  assert.match(rule('delivery.md', 'R-AGT-01'), /`feature-development` its map, plan draft, build and e2e/);
   const eff = fs.readFileSync(path.join(CORE, 'docs', 'standards', 'playbook-authoring', 'efficiency.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('| EFF-34 |')) ?? '';
   assert.match(eff, /feature-development's build/);
 });
@@ -218,8 +218,9 @@ test('plan 057 review: every later fix has an owner, and the build lines pass th
   assert.match(build, /per continuation/);
   assert.match(build, /existing test fails before the first edit[^.]*asked now/);
   assert.match(skill().slice(skill().indexOf('## Review'), skill().indexOf('## Validate')), /Medium or Low is fixed once when cheap, by the build subagent in the same continuation/);
-  // Plan 056: the step line carries no model (run-contract §4; the digest has it); the dispatch still names the model and why.
-  assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /with `model: claude-opus-5-5`, because every later phase rests on the map/);
+  // Plan 065: the dispatch names a deep type and why, never a model; the map is always a dispatch.
+  assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /`eos-investigator`, read-only by its brief, because every later phase rests on the map/);
+  assert.doesNotMatch(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /Do it yourself/);
 });
 
 // Plan 056 slice 5: of 6 recorded runs, 3 condensed the ACs, 3 closed a proxy-proved AC as met, and 2 of 3 with a Figma

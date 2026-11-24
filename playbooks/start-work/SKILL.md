@@ -6,8 +6,9 @@ compatibility: "Needs a shell; a tracker connector and PR-host access when the p
 metadata:
   eos-kind: "skill"
   eos-version: "0.2.0"
+  eos-main-tier: "balanced"
   eos-maturity: "draft"
-  eos-origin: "Plans 029 and 035: the owner starts every task here, the session loads its story and agrees the playbook with the owner."
+  eos-origin: "Plans 029 and 035: every task starts here: load the story, agree the playbook."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "tracker, pr_host, pr_api"

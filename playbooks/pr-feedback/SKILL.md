@@ -6,6 +6,7 @@ compatibility: "Needs shell, git and the PR host access that shared/host-<pr_hos
 metadata:
   eos-kind: "skill"
   eos-version: "0.6.0"
+  eos-main-tier: "deep"
   eos-maturity: "draft"
   eos-origin: "v0.5: rewritten as a skill after the audit of a two-PR run on 2026-11-08 (54 min, 44.5M tokens, nothing posted). v0.6 (plan 062): every thread ends replied to and resolved; comments and fixes are judged by the review standards in the project's terms."
   eos-owner: "owner"
@@ -71,7 +72,7 @@ Verify in proportion:
 - **E2e is the exception.** Run it only when all three hold, saying why: the fix changes the behaviour of a real user flow; a unit test cannot cover the risk (FE and BFF together, cache, permissions, routing); and a spec for that flow exists. One pass, repeated only to check a failure for flakiness. One attempt to bring the environment up: failing, report "not verified" and move on. A skipped test is not verified.
 - **Suite only when a change breaks a test.** No preventive suite or baseline. When a related test turns red because of the change, fix it and run the affected project's suite. Run `full_suite` only if the break reaches other projects.
 - **A failure that may predate the change:** run that test once at the PR head in a detached worktree, kept for reuse. Not yours: report it, never fix or skip it. The same failure twice: stop and report it as a gap ([R-TEST-03]).
-- **Review** ([R-REV-01]): reread your own diff once against `shared/review-standards.md` and the project's rules, as read at section 2: each fix meets the bar a reviewer would hold it to. Add one `eos-reviewer` (or `general-purpose`) subagent over the diff only when the fixes touch auth, permissions or data writes, or exceed 150 changed lines outside tests; its brief names `shared/review-standards.md` and the project's conventions map when there is one, and it judges the diff against them in the project's terms; no `review: done` line means cut: rerun it. Fix Critical and High; list the rest. Count rounds within this request; a new request from the owner starts again at 1: `round <n>/5`, at most 5 rounds, stopping at one worse than the one before.
+- **Review** ([R-REV-01]): reread your own diff once against `shared/review-standards.md` and the project's rules, as read at section 2: each fix meets the bar a reviewer would hold it to. Add one `eos-reviewer` subagent (`general-purpose` with `model: opus` where it is not installed; the prompt opens `tier: deep`) over the diff only when the fixes touch auth, permissions or data writes, or exceed 150 changed lines outside tests; its brief names `shared/review-standards.md` and the project's conventions map when there is one, and it judges the diff against them in the project's terms; no `review: done` line means cut: rerun it. Fix Critical and High; list the rest. Count rounds within this request; a new request from the owner starts again at 1: `round <n>/5`, at most 5 rounds, stopping at one worse than the one before.
 
 ## 4. Ship
 

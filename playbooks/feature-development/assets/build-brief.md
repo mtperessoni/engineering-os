@@ -1,3 +1,4 @@
+tier: balanced
 # Build brief (Build, and every later fix)
 
 Read when: Build starts. Rendered by the main thread into `subagents/build-brief.md` and passed as the subagent prompt ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths; it returns at most 15 lines).

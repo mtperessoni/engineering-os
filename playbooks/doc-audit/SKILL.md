@@ -6,6 +6,7 @@ compatibility: "Needs a shell, git and Node; works offline; no tracker and no PR
 metadata:
   eos-kind: "playbook"
   eos-version: "0.5.0"
+  eos-main-tier: "deep"
   eos-maturity: "draft"
   eos-origin: "Docs and skill-bundle audits of Core, 2026-11-06 (plan 002): 78 documents read by hand, 12 cross-cutting findings (copied facts, stale conditionals, unreachable records, IDs Core cannot resolve), 20 of 22 mechanical checks without a tool, and pointers and read-when lines checked only by reading. v0.4: labelled facts on the sheet, process-only pass."
   eos-owner: "owner"

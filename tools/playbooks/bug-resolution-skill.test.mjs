@@ -53,11 +53,14 @@ test('missing data is found or created at G-PRE, never intercepted; verification
   assert.doesNotMatch(shared('ac-verify.md'), /hunt for a record/i, 'it binds this playbook, not the others that read ac-verify');
 });
 
-test('the investigation reads the diagnosis files only when diagnosis starts', T, () => {
+test('the reproduction reads no diagnosis file; the diagnosis brief reads them (plan 065)', T, () => {
   const b = bug('assets', 'investigate-brief.md');
   const now = b.slice(b.indexOf('**Read'), b.indexOf('**Settled inputs'));
-  assert.match(now, /when step 12 starts/i);
-  assert.ok(now.indexOf('p2-diagnose.md') > now.search(/when step 12 starts/i), 'p2-diagnose.md is listed under step 12');
+  assert.doesNotMatch(now, /p2-diagnose\.md|diagnosis\.md/);
+  const d = bug('assets', 'diagnose-brief.md');
+  const dnow = d.slice(d.indexOf('**Read'), d.indexOf('**Settled inputs'));
+  assert.match(dnow, /p2-diagnose\.md/);
+  assert.match(dnow, /references\/diagnosis\.md/);
 });
 
 test('the stack warms while the review reads', T, () => {
@@ -125,7 +128,7 @@ test('a long subagent hands over at a ceiling, which is not a stuck agent', T, (
 test('an investigation that hits its ceiling before a red G1 stops at G-REPRO, not at a second investigator (plan 057)', T, () => {
   const p1 = bug('references', 'phases', 'p1-reproduce.md');
   assert.match(p1, /starts with `ceiling` while `evidence\/G1\.md` is not red: is taken as the last return/);
-  assert.match(p1, /G1 fails to step 11 instead of a second investigator/, 'the ceiling report is still recorded by the bullets below');
+  assert.match(p1, /G1 fails to step 11 instead of a second reproducer/, 'the ceiling report is still recorded by the bullets below');
   assert.match(p1, /cheapest next check/);
 });
 
@@ -228,14 +231,17 @@ test('the architecture says when delegation pays, and the lessons carry the numb
 });
 
 // Interface checks only: the names and tokens another file or the harness reads. Wording is free to change.
-test('each agent type names its model, and the deep dispatches pass theirs', T, () => {
-  for (const a of ['eos-executor.md', 'eos-reviewer.md']) assert.match(frontmatter(read('agents', a)), /^model: (sonnet|opus|haiku|inherit|claude-(opus|sonnet|haiku)-\d+-\d+)$/m, `${a}: a value the harness accepts`);
+test('each agent type names its model, and no dispatch to an eos-* type passes one (plan 065)', T, () => {
+  for (const a of ['eos-executor.md', 'eos-reviewer.md', 'eos-investigator.md']) assert.match(frontmatter(read('agents', a)), /^model: (sonnet|opus|haiku|inherit|claude-(opus|sonnet|haiku)-\d+-\d+)$/m, `${a}: a value the harness accepts`);
   // Plan 056: the exact IDs pin the tier, so an alias upgrade cannot change a measured run.
   assert.match(frontmatter(read('agents', 'eos-executor.md')), /^model: claude-sonnet-5-5$/m);
   assert.match(frontmatter(read('agents', 'eos-reviewer.md')), /^model: claude-opus-5-5$/m);
-  assert.match(bug('references', 'phases', 'p1-reproduce.md'), /`model: claude-opus-5-5`/);
-  assert.match(bug('references', 'phases', 'p4-fix.md'), /`model: claude-sonnet-5-5`/);
-  for (const f of [read('playbooks', 'ticket-tester', 'references', 'phases', 'p6-fix.md'), read('playbooks', 'pr-review', 'SKILL.md')]) assert.match(f, /`model: opus`/);
+  assert.match(frontmatter(read('agents', 'eos-investigator.md')), /^model: claude-opus-5-5$/m);
+  // Plan 065: a different tier is a different type; only a general-purpose fallback names the alias of its tier.
+  assert.doesNotMatch(bug('references', 'phases', 'p1-reproduce.md'), /`model: claude-opus-5-5`/);
+  assert.match(bug('references', 'phases', 'p4-fix.md'), /`model: sonnet`/);
+  assert.match(read('playbooks', 'ticket-tester', 'references', 'phases', 'p6-fix.md'), /`eos-investigator`[^\n]*`eos-executor`/);
+  assert.match(read('playbooks', 'pr-review', 'SKILL.md'), /type `eos-investigator`/);
 });
 
 // Plan 056 slice 1a: the ticket's items are the source of truth, and the records show each one covered.
@@ -288,7 +294,7 @@ test('the fidelity judge runs at G1, and its fail is a question to the owner', T
   const brief = bug('assets', 'fidelity-judge-brief.md');
   for (const token of ['performed | not performed | unclear', 'subagents/fidelity-judge.md', 'review: done']) assert.ok(brief.includes(token), token);
   assert.match(rule('R-AGT-01'), /the bug-resolution fidelity judge/);
-  assert.match(bug('references', 'phases', 'p0-start.md'), /Three dispatches are allowed/);
+  assert.match(bug('references', 'phases', 'p0-start.md'), /Four dispatches are allowed/);
   assert.ok(fs.existsSync(path.join(CORE, 'evals', 'bug-resolution', 'fidelity-judge', 'case.yaml')), 'its eval case');
 });
 
@@ -305,13 +311,13 @@ test('the fix subagent is dispatched, and its brief keeps the hand-back interfac
 });
 
 // Review of plan 056: the judge ran only after the diagnosis, because the subagent went on to step 12 once G1 was red.
-test('the investigation subagent returns after G1 is recorded, and is continued for the diagnosis only after the G1 pass', T, () => {
+test('the reproduction subagent returns after G1 is recorded, and the diagnosis is a new investigator only after the G1 pass', T, () => {
   const p1 = bug('references', 'phases', 'p1-reproduce.md');
   assert.match(p1, /returns after step 10/);
-  assert.match(p1, /continued for steps 12 to 14 only after the G1 pass/);
+  assert.match(p1, /G1 passes: dispatches the diagnosis as `references\/phases\/p2-diagnose\.md` says, a new `eos-investigator`/);
   assert.match(p1, /A: accept[^\n]*B: rewrite/, 'the fidelity question\'s options');
   assert.doesNotMatch(bug('references', 'phases', 'p2-diagnose.md'), /right after G1 is recorded red/);
   const brief = bug('assets', 'investigate-brief.md');
   assert.match(brief, /return after step 10/);
-  assert.doesNotMatch(brief, /you run steps 9, 10 and 12 to 14/);
+  assert.doesNotMatch(brief, /12 to 14 as written/);
 });

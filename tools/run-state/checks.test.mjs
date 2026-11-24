@@ -456,6 +456,16 @@ test('g1: a judge verdict not performed or unclear needs the owner\'s answer on 
   assert.match(g1Of('faithful-exact', judged('not performed', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'no, wrong screen' }))).join('\n'), /fidelity judge: OBS-1 not performed/);
 });
 
+// Plan 065: the judge's `reason` verdict is read by the tool, so a balanced main thread never judges it.
+test('g1: the judge\'s reason line no or unclear fails G1; yes or an older file without it does not', T, () => {
+  const withReason = (r) => ({ 'subagents/fidelity-judge.md': () => `- STEP-1: performed; ticket "q"; spec "s"\n- STEP-2: performed; ticket "q"; spec "s"\n- STEP-3: performed; ticket "q"; spec "s"\n- OBS-1: performed; ticket "q"; spec "s"\n${r}` });
+  assert.deepEqual(g1Of('faithful-exact', withReason('- reason: yes; "expected 0, got 3"\n')), []);
+  assert.deepEqual(g1Of('faithful-exact', withReason('')), [], 'an older judge file with neither verdict line');
+  assert.match(g1Of('faithful-exact', withReason('- independent input: yes; "q"\n')).join('\n'), /no reason line/, 'the new format needs its reason line');
+  assert.match(g1Of('faithful-exact', withReason('- reason: no; "login timed out"\n')).join('\n'), /reported reason: no/);
+  assert.match(g1Of('faithful-exact', withReason('- reason: unclear; "?"\n')).join('\n'), /reported reason: unclear/);
+});
+
 test('g1: the fidelity judge is not optional: no verdict file, or no line for a STEP or OBS item, fails', T, () => {
   assert.match(g1Check(fixtureRun('faithful-exact')).problems.join('\n'), /fidelity-judge\.md is missing/);
   const partial = { 'subagents/fidelity-judge.md': () => '- STEP-1: performed; ticket "q"; spec "s"\n' };

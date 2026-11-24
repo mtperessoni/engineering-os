@@ -1,3 +1,4 @@
+tier: balanced
 # Fix brief (steps 16 to 18, the review fixes of step 19, step 20)
 
 Rendered by the main thread into `subagents/fix-brief.md` and passed as the subagent prompt ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths; it returns at most 15 lines).

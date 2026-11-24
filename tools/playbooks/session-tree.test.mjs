@@ -46,6 +46,7 @@ test('reuses a tree cut from another remote branch: those commits are not its ow
   git(main, 'switch', '-q', '-c', 'mainline');
   fs.writeFileSync(path.join(main, 'm.txt'), 'm'); git(main, 'add', '.'); git(main, 'commit', '-q', '-m', 'on main only');
   git(main, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(main, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
   git(main, 'switch', '-q', 'dev');
   const t = path.join(path.dirname(main), 'feature-ABC-10');
   git(main, 'worktree', 'add', '-q', '-b', 'feature-ABC-10', t, 'origin/main');
@@ -53,6 +54,16 @@ test('reuses a tree cut from another remote branch: those commits are not its ow
   assert.equal(v.verdict, 'reuse', v.reason);
   assert.equal(v.own_commits, 0);
   assert.equal(v.off_base, 1);
+});
+
+test('creates when the ticket branch holds pushed work of its own (an earlier attempt or an open PR)', T, () => {
+  const { main, wt } = repo();
+  const t = wt('feature-ABC-11', 'feature-ABC-11');
+  fs.writeFileSync(path.join(t, 'a.txt'), 'work'); git(t, 'commit', '-q', '-am', 'work');
+  git(main, 'update-ref', 'refs/remotes/origin/feature-ABC-11', git(t, 'rev-parse', 'HEAD'));
+  const v = sessionTree({ main, key: 'ABC-11', base: 'dev', cwd: t });
+  assert.equal(v.verdict, 'create', v.reason);
+  assert.equal(v.own_commits, 1);
 });
 
 test('creates when the key does not match, naming a mismatched key', T, () => {

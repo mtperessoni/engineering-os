@@ -27,9 +27,10 @@ export function agentTiers(dir) {
   return out;
 }
 
-/** The tier a dispatch prompt declares on a line of its own (`tier: deep`), or null. */
+/** The tier a dispatch prompt opens with (`tier: deep` on its first non-empty line), or null. */
 export function promptTier(prompt) {
-  return /^\s*tier:\s*(deep|balanced)\b/im.exec(String(prompt ?? ''))?.[1]?.toLowerCase() ?? null;
+  const first = String(prompt ?? '').split('\n').find((l) => l.trim()) ?? '';
+  return /^\s*tier:\s*(deep|balanced)\b/i.exec(first)?.[1]?.toLowerCase() ?? null;
 }
 
 const ms = (s) => Date.parse(s);

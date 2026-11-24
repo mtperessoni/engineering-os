@@ -10,11 +10,12 @@ The specs are written here, after the code and its review, so they have **no red
 
 ## 2. E2e
 
-Hand this to one test subagent of type `eos-executor` (`general-purpose` where that type is not installed) ([R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks is asked now, by you, and the answer continues the same subagent.
+Hand this to one test subagent of type `eos-executor` (`general-purpose` with `model: sonnet` where that type is not installed) ([R-AGT-03], [R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks is asked now, by you, and the answer continues the same subagent.
 
 When it returns, a credential named as missing or rejected comes first: ask now. A port it names as held: wait in the same turn (Monitor on the port, at most 20 minutes), then continue that subagent; still held, ask now with the holder's PID. Then a report that starts with `ceiling`, or has no closing `report: done`, goes to a new subagent with the same brief, the state file when there is one (else the specs and outputs on disk) and the next answer file (`tests-2.txt`): at most 2 hand-overs, then ask now.
 
 ```text
+tier: balanced
 Goal: prove each acceptance criterion of {ticket key} end to end at {repo}@{sha12}. Edit only spec files and the helpers they need; report any product defect, never fix it.
 
 Inputs: {run}/sheets/plan.md (the criteria and how each is tested), the worktree {path}, how the stack starts: {from the map}, and the bullets **One server per run** and **One login per run** in `{skill}/shared/ac-verify.md` §2, read before the first spec.

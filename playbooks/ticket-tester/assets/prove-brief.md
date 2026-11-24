@@ -1,3 +1,4 @@
+tier: balanced
 # Proof brief (steps 14 to 20, or step 30)
 
 Rendered by the main thread into `subagents/{name}-brief.md`, `{name}` being `prove`, or `prove-r<n>` on a re-test, and passed as the subagent prompt ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths; it returns at most 15 lines).
