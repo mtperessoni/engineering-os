@@ -2,7 +2,8 @@
 // fresh (/api/tracker starts a sync when a list is older than 15 minutes), polls the sessions the cockpit drives, feeds
 // the live panel from /api/live, renders the pure views (board.js, play.js, live.js), and owns every event.
 import { viewBoard, pickProject } from './board.js';
-import { playState, viewPlay, withRepo, promptOf, playBody } from './play.js';
+import { playState, reviewState, viewPlay, withRepo, promptOf, playBody } from './play.js';
+import { reviewRequests } from '../../shared/review.mjs';
 import { viewLive, liveItemsHtml } from './live.js';
 import { runningByTicket } from '../../shared/play.mjs';
 import { html } from '../js/html.js';
@@ -141,7 +142,19 @@ app.addEventListener('click', async (e) => {
   if ((el = at('[data-v2-play]'))) {
     const p = projectOf();
     if (!p) return;
-    S.ui.play = playState({ id: el.dataset.v2Play, tasks: tasksOf(), project: p });
+    // Plan 063 S3: Resolve names its playbook and its PR on the button.
+    S.ui.play = playState({ id: el.dataset.v2Play, tasks: tasksOf(), project: p, playbook: el.dataset.v2Pb ?? null, pr: el.dataset.v2Pr ?? null });
+    render(true);
+    await playbooks();
+    render(true);
+    app.querySelector('[data-v2-context]')?.focus();
+    return;
+  }
+  if ((el = at('[data-v2-review]'))) {
+    const p = projectOf();
+    const pr = p ? reviewRequests(S.snap, p.id).find((x) => x.url === el.dataset.v2Review) : null;
+    if (!pr) return;
+    S.ui.play = reviewState({ pr, project: p });
     render(true);
     await playbooks();
     render(true);

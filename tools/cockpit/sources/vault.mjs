@@ -93,6 +93,8 @@ export function readRemote(dir, cache, file = 'remote.yaml') {
     created: isoOf(p.created), updated: isoOf(p.updated), merged: isoOf(p.merged), closed: isoOf(p.closed),
     // Whose PR it is and your part in it (plan 043): null when the sync could not tell.
     author: str(p.author), mine: typeof p.mine === 'boolean' ? p.mine : null, role: ONE_OF(p.role, PR_ROLES, null),
+    // Plan 063 S3: an open PR's unresolved threads by others, a count; null when the sync has not counted them.
+    pending: Number.isInteger(p.pending) && p.pending >= 0 ? p.pending : null,
     // Absent means the sync has not read its history yet; an empty list, that it read and found nothing.
     ...(Array.isArray(p.events) ? { events: p.events.filter((e) => e && typeof e === 'object').map((e) => ({ kind: str(e.kind), at: isoOf(e.at), by: str(e.by), sha: str(e.sha) })) } : {}),
   }));
@@ -104,6 +106,13 @@ export function readRemote(dir, cache, file = 'remote.yaml') {
 export function readReviews(vault, dir, cache) {
   const r = readRemote(path.join(vault, 'projects', dir, 'tickets'), cache, '_reviews.yaml');
   return r ? { synced: r.synced, prs: r.prs.filter((p) => p.state === 'open') } : null;
+}
+
+/** Plan 063 S3: your open PRs on a ticket with no subject folder yet (tools/pr-sync `_open-prs.yaml`): { synced, prs },
+ *  open and draft ones; null when the file is missing or unreadable. */
+export function readOpenPrs(vault, dir, cache) {
+  const r = readRemote(path.join(vault, 'projects', dir, 'tickets'), cache, '_open-prs.yaml');
+  return r ? { synced: r.synced, prs: r.prs.filter((p) => p.state === 'open' || p.state === 'draft') } : null;
 }
 
 const CATEGORY = new Set(['todo', 'doing', 'done']);

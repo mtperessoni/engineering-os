@@ -38,6 +38,7 @@ import { writeLinkMark } from './link-mark.mjs';
 import { writeOwnerMark } from './owner-mark.mjs';
 import { launchProblem, launchPrompt } from './shared/launch.mjs';
 import { PLAY_CONTEXT_MAX, playPrompt } from './shared/play.mjs';
+import { prUrlKnown } from './shared/review.mjs';
 import { TASK_KEY } from './shared/tasks.mjs';
 import { lastMessageOf } from './message.mjs';
 import { readLive } from './live.mjs';
@@ -487,7 +488,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     if (pathname === '/api/drive/start') {
       const key = (p) => String(p ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
       // Plan 063 S2: a v2 play (it names its ticket) may also start in a folder of its project's registered repositories.
-      const play = body.ticket !== undefined;
+      const play = body.ticket !== undefined || body.pr !== undefined;
       if (play && !snap) rebuild();
       const registered = play ? (snap?.projects?.find((p) => p.id === body.project)?.launch?.repos ?? []).map((r) => r.path) : [];
       const cwd = [...bridges.windows().flatMap((w) => w.folders), ...registered].find((f) => key(f) === key(body.cwd));
@@ -495,11 +496,15 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       if ((body.playbook || play) && !playbooksOf(core).some((p) => p.name === body.playbook)) return json(res, { error: `no playbook named ${body.playbook}` }, 400);
       if (!play) { try { return json(res, drive.start({ cwd, prompt: launchPrompt(body) }), 202); } catch (e) { return refuse(e); } }
       const scope = Array.isArray(body.scope) ? body.scope.map(String) : [];
-      if (!TASK_KEY.test(String(body.ticket)) || scope.length > 50 || !scope.every((k) => TASK_KEY.test(k))) return json(res, { error: 'a play names a ticket key and its subtasks\' keys' }, 400);
+      // Plan 063 S3: a play on a PR (Resolve, Review) carries a link the snapshot lists; its ticket may then be unknown.
+      const pr = body.pr === undefined || body.pr === null ? null : String(body.pr);
+      if (pr !== null && !prUrlKnown(snap, pr)) return json(res, { error: 'a play names a pull request the cockpit lists' }, 400);
+      const ticket = body.ticket === undefined || body.ticket === null ? null : String(body.ticket);
+      if ((ticket === null ? pr === null : !TASK_KEY.test(ticket)) || scope.length > 50 || !scope.every((k) => TASK_KEY.test(k))) return json(res, { error: 'a play names a ticket key and its subtasks\' keys' }, 400);
       const context = String(body.context ?? '');
       if (context.length > PLAY_CONTEXT_MAX) return json(res, { error: `the extra context is longer than ${PLAY_CONTEXT_MAX} characters` }, 400);
-      const meta = { project: String(body.project ?? ''), ticket: String(body.ticket), scope, playbook: String(body.playbook) };
-      try { return json(res, drive.start({ cwd, prompt: playPrompt({ playbook: meta.playbook, story: meta.ticket, scope, context }), meta }), 202); } catch (e) { return refuse(e); }
+      const meta = { project: String(body.project ?? ''), ticket, scope, playbook: String(body.playbook), ...(pr ? { pr } : {}) };
+      try { return json(res, drive.start({ cwd, prompt: playPrompt({ playbook: meta.playbook, story: ticket, scope, context, pr }), meta }), 202); } catch (e) { return refuse(e); }
     }
     if (pathname === '/api/drive/send') { try { return json(res, drive.send(id, body.text)); } catch (e) { return refuse(e); } }
     if (pathname === '/api/drive/interrupt') { try { return json(res, drive.interrupt(id)); } catch (e) { return refuse(e); } }

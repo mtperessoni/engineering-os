@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
-import { hostOf, ciOf, prRecord, subjectFor, placeFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, roleOf, REMOTE_FILE, REVIEWS_FILE, bbAwaitsMe } from './sync.mjs';
+import { hostOf, ciOf, prRecord, subjectFor, placeFor, syncVault, due, markRun, bbRecord, bbEvents, ghEvents, listBitbucket, bbCi, ownAccount, roleOf, REMOTE_FILE, REVIEWS_FILE, bbAwaitsMe, ticketOf, bbPending, ghPending, OPEN_PRS_FILE } from './sync.mjs';
 
 const T = { timeout: 10000 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-sync-'));
@@ -629,4 +629,55 @@ test('plan 048 review: a project with a repository skipped (no credential) keeps
   assert.ok(r.skipped.some((s) => s.project === 'mx' && s.repo === 'acme/legacy-fe'), 'the Bitbucket repository is skipped');
   assert.ok(!fs.existsSync(path.join(v, 'projects', 'mx', 'tickets', REVIEWS_FILE)), 'not a true empty list: a repository was not read');
   assert.deepEqual(r.reviews, []);
+});
+
+// --- Plan 063 S3: review signals --------------------------------------------------------------------------------------
+test('plan 063 S3 ticketOf: the first key of the prefixes in the branch, else the title, upper case', T, () => {
+  assert.equal(ticketOf({ branch: 'fix/leg-12-x', title: 'LEG-9 y' }, ['LEG']), 'LEG-12');
+  assert.equal(ticketOf({ branch: 'feature/x', title: 'LEG-9: y' }, ['LEG']), 'LEG-9');
+  assert.equal(ticketOf({ branch: 'feature/xLEG-9', title: 'none' }, ['LEG']), null, 'a key glued to a word is not one');
+  assert.equal(ticketOf({ branch: 'feature/LEG-9', title: '' }, []), null);
+});
+
+test('plan 063 S3 bbPending and ghPending: open threads by others, never a reply, a deleted or a resolved one', T, () => {
+  const c = (o = {}) => ({ user: { account_id: 'B' }, ...o });
+  assert.equal(bbPending([c(), c({ parent: { id: 1 } }), c({ deleted: true }), c({ resolution: { type: 'resolved' } }), c({ user: { account_id: 'A' } })], 'A'), 1);
+  assert.equal(bbPending([c(), c({ user: { account_id: 'A' } })], null), 2, 'your account unknown: every open thread counts');
+  assert.equal(ghPending({ data: { repository: { pullRequest: { reviewThreads: { nodes: [{ isResolved: false }, { isResolved: true }, { isResolved: false }] } } } } }), 2);
+  assert.equal(ghPending({ errors: [{ message: 'x' }] }), null);
+});
+
+test('plan 063 S3 syncVault (Bitbucket): an open PR carries its open threads, a PR with no folder goes to the open list, no comment text is written', T, async () => {
+  const v = vault({ projects: { bb: projBbApi }, subjects: { bb: ['LEG-1'] } });
+  fs.writeFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', 'logs', '2026-11-01-aaaaaaaa.yaml'), 'v: 2\nbranches: [fix/LEG-1-x, feat/LEG-3-z]\n');
+  const me = { account_id: 'A' }, them = { account_id: 'B' };
+  const prs = [bb({ id: 5, author: me }), bb({ id: 8, author: me, title: 'LEG-3 new', source: { branch: { name: 'feat/LEG-3-z' } } }), bb({ id: 11, author: them, title: 'LEG-4 theirs', source: { branch: { name: 'feat/LEG-4' } } })];
+  const SECRET = 'please rename this variable';
+  const comments = { 5: [{ user: them, content: { raw: SECRET } }, { user: them, resolution: { type: 'resolved' }, content: { raw: SECRET } }], 8: [] };
+  const asked = [];
+  const fetchFn = async (url) => {
+    const u = new URL(url);
+    asked.push(u.pathname + u.search);
+    const cm = /\/pullrequests\/(\d+)\/comments$/.exec(u.pathname);
+    if (cm) return { ok: true, status: 200, json: async () => ({ values: comments[cm[1]] ?? [] }) };
+    if (/\/statuses$/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ values: [] }) };
+    if (/\/activity$/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ values: [] }) };
+    return { ok: true, status: 200, json: async () => ({ values: prs }) };
+  };
+  await syncVault({ vault: v, fetchFn, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date('2026-11-24T12:00:00Z') });
+  assert.equal(remoteOf(v, 'bb', 'LEG-1')[0].pending, 1, 'one open thread; the resolved one does not count');
+  const open = parseFlowYaml(fs.readFileSync(path.join(v, 'projects', 'bb', 'tickets', OPEN_PRS_FILE), 'utf8')).prs;
+  assert.deepEqual(open.map((p) => [p.number, p.ticket, p.pending]), [[8, 'LEG-3', 0]], 'yours, on a ticket with no folder; a teammate\'s is not');
+  const comment = asked.find((a) => a.includes('/comments'));
+  assert.ok(comment.includes('fields=') && !/content/.test(comment), 'the read asks for no text');
+  const written = [REMOTE_FILE, OPEN_PRS_FILE].map((f) => fs.readFileSync(path.join(v, 'projects', 'bb', 'tickets', f === REMOTE_FILE ? path.join('LEG-1', f) : f), 'utf8')).join('\n');
+  assert.ok(!written.includes(SECRET), 'no comment text reaches a file');
+});
+
+test('plan 063 S3 syncVault: a count that cannot be read keeps the last one', T, async () => {
+  const v = vault({ projects: { bb: projBbApi }, subjects: { bb: ['LEG-1'] } });
+  fs.writeFileSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', REMOTE_FILE), 'synced: 2026-11-23T00:00:00.000Z\nsource: bitbucket\nprs:\n  - { repo: acme/legacy-fe, number: 5, state: open, pending: 3 }\n');
+  const fetchFn = async (url) => (/\/comments/.test(url) ? { ok: false, status: 500, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ values: /\/pullrequests\?/.test(url) ? [bb({ id: 5 })] : [] }) });
+  await syncVault({ vault: v, fetchFn, env: { BB_U: 'me', BB_T: 'tok' }, now: new Date('2026-11-24T12:00:00Z') });
+  assert.equal(remoteOf(v, 'bb', 'LEG-1')[0].pending, 3);
 });

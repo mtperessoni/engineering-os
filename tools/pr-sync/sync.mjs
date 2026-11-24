@@ -34,11 +34,19 @@ const FIELDS = 'number,title,url,state,isDraft,headRefName,createdAt,updatedAt,m
 const HISTORY_FIELDS = 'reviews,comments,commits';
 const HISTORY_MAX = 60; // a PR's newest events kept
 const HISTORY_READS = 30; // settled PRs whose history one sync reads; the rest come next time
+const PENDING_READS = 30; // plan 063 S3: open PRs whose unresolved comments one sync counts; the rest keep their last count
+/** Plan 063 S3: your open PRs that name a ticket of the project but have no subject folder yet, beside the folders. */
+export const OPEN_PRS_FILE = '_open-prs.yaml';
+const OPEN_PRS_HEADER = [
+  'Your open pull requests that name a ticket of this project but have no subject folder yet; written by Core tools/pr-sync/sync.mjs (plan 063). Generated: do not edit.',
+  'Each PR as in remote.yaml, without its history, with the ticket its branch, else its title, names. An empty list is a true empty list; no file means not read.',
+];
 const HEADER = [
   'Pull requests of this task, as the code host reports them; written by Core tools/pr-sync/sync.mjs (plan 015). Generated: do not edit.',
   'state: draft | open | merged | closed. ci: green | red | pending | none. review: approved | changes_requested | review_required | none.',
   'events: what happened on it, oldest first: kind (commit | push | comment | reviewed | approved | changes_requested), at, by; never what anyone wrote.',
   'author: who opened it, by display name. mine: true | false | null (your account not known). role: author | committer | reviewer | null (plan 043).',
+  'pending: an open PR\'s unresolved comment threads by others, a count, never their text (plan 063); absent when not counted.',
 ];
 
 /** The host of a repository remote: { host: 'github', repo: 'owner/name', name } for GitHub, else the host's own name. */
@@ -150,6 +158,43 @@ export function subjectFor(pr, { prefixes = [], subjects = [], repoKey = null })
     ?? (repoKey ? byLower.get(`pr-${slug(repoKey)}-${pr.number}`.toLowerCase()) : undefined)
     ?? (pr.branch ? byLower.get(`wip-${slug(pr.branch)}`) : undefined)
     ?? null;
+}
+
+/** Plan 063 S3: the first ticket key of the project's prefixes in the PR's branch, else its title, upper case; or null. */
+export function ticketOf(pr, prefixes = []) {
+  for (const text of [pr.branch, pr.title]) {
+    for (const p of prefixes) {
+      const m = new RegExp(`(?:^|[^A-Za-z0-9])(${esc(p)}-\\d+)(?![0-9])`, 'i').exec(String(text ?? ''));
+      if (m) return m[1].toUpperCase();
+    }
+  }
+  return null;
+}
+
+/** Plan 063 S3: a Bitbucket PR's open threads: top-level comments not deleted, not resolved and not yours (`me`, when
+ *  known), from fields that never include what anyone wrote. */
+export function bbPending(values, me = null) {
+  return (Array.isArray(values) ? values : []).filter((c) => c && typeof c === 'object' && !c.parent && !c.deleted && !c.resolution && (!me || c.user?.account_id !== me)).length;
+}
+
+/** Plan 063 S3: a GitHub PR's review threads not resolved (`gh api graphql`), or null when the answer has none. */
+export function ghPending(body) {
+  const nodes = body?.data?.repository?.pullRequest?.reviewThreads?.nodes;
+  return Array.isArray(nodes) ? nodes.filter((t) => t?.isResolved === false).length : null;
+}
+const GH_THREADS = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved}}}}}';
+
+/** Puts `pending` on each open or draft PR, PENDING_READS per sync; a PR not read this time keeps the file's count. */
+async function withPending(prs, held, pendings, budget) {
+  for (const pr of prs) {
+    if (pr.state !== 'open' && pr.state !== 'draft') continue;
+    const old = held.get(`${pr.repo}#${pr.number}`);
+    if (Number.isFinite(old?.pending)) pr.pending = old.pending;
+    const read = pendings.get(pr.repo);
+    if (!read || budget.pending <= 0) continue;
+    budget.pending--;
+    try { const n = await read(pr.number); if (Number.isFinite(n)) pr.pending = n; } catch { /* it keeps the last count */ }
+  }
 }
 
 /** Where a PR read from a host with no author filter goes. Yours (or an unknown author: `mine` null) takes its
@@ -283,6 +328,20 @@ async function bbActivity(repo, number, { base, user, token, fetchFn, pages = 3 
   return out;
 }
 
+/** Plan 063 S3: one Bitbucket PR's comments, only the fields that tell an open thread, up to `pages` of 100. */
+async function bbComments(repo, number, { base, user, token, fetchFn, pages = 3 }) {
+  let url = `${String(base).replace(/\/+$/, '')}/${repo}/pullrequests/${number}/comments?pagelen=100&fields=next,values.parent.id,values.deleted,values.resolution.type,values.user.account_id`;
+  const out = [];
+  for (let i = 0; url && i < pages; i++) {
+    const res = await fetchFn(url, { headers: basicAuth(user, token) });
+    if (!res.ok) throw new Error(`Bitbucket answered ${res.status} for ${repo} #${number} comments`);
+    const body = await res.json();
+    out.push(...(Array.isArray(body?.values) ? body.values : []));
+    url = typeof body?.next === 'string' && body.next.startsWith('https://api.bitbucket.org/') ? body.next : null;
+  }
+  return out;
+}
+
 /** The pr-<repo>-<n> folders of one repository, by its name or its key (plan 028): [[subject, n]], the name's folder
  *  first, as subjectFor picks it (plan 043). */
 export function reviewFolders(subjects, repoNames) {
@@ -346,7 +405,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
   const notes = [];
   const reviewed = []; // plan 048: [{project, prs}] per reviews file written
   let unmatched = 0;
-  const budget = { left: HISTORY_READS };
+  const budget = { left: HISTORY_READS, pending: PENDING_READS };
   let ghMe; // your GitHub account, read once per sync; null when gh cannot say (plan 043)
   const ghAccount = () => {
     if (ghMe === undefined) { try { ghMe = JSON.parse(run(['api', 'user'])); if (!ghMe?.login) ghMe = null; } catch { ghMe = null; } }
@@ -362,6 +421,8 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
     const names = new Map(); // repo → your names on its host, lower case (plan 043)
     const placed = []; // [subject, pr]: a PR read for its own pr-<repo>-<n> folder
     const reviews = []; // plan 048 D8: others' open PRs that wait for your review
+    const pendings = new Map(); // plan 063 S3: repo → how to count one PR's open threads
+    const openPrs = []; // plan 063 S3: your open PRs on a ticket with no subject folder yet
     let reviewsKnown = true; // false when a repository's review list could not be read or your account is unknown
     let read = 0;
     let failed = false;
@@ -374,6 +435,8 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         try { prs = JSON.parse(run(['pr', 'list', '-R', h.repo, '--author', '@me', '--state', 'all', '--limit', String(LIMIT), '--json', FIELDS])).map((x) => prRecord(x, h.repo)); }
         catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
         readers.set(h.repo, Object.assign((n) => ghEvents(JSON.parse(run(['pr', 'view', String(n), '-R', h.repo, '--json', HISTORY_FIELDS]))), { noPushes: true }));
+        const [owner, name] = h.repo.split('/');
+        pendings.set(h.repo, (n) => ghPending(JSON.parse(run(['api', 'graphql', '-f', `query=${GH_THREADS}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `number=${n}`]))));
         // Plan 043: the list is yours (--author @me) whoever gh says you are. A pr-<repo>-<n> folder the list lacks is
         // someone else's PR you worked on (a review): it is read on its own, unless it is settled and already held.
         const me = ghAccount();
@@ -415,6 +478,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         const me = ownAccount(raws, ownBranches(vault, p.dir));
         if (!me) notes.push({ project: p.id, repo: h.repo, reason: 'bitbucket.org: your account could not be told from your sessions\' branches; every author kept' });
         names.set(h.repo, new Set(me ? raws.filter((x) => x?.author?.account_id === me).map((x) => lower(x.author.display_name)).filter(Boolean) : []));
+        pendings.set(h.repo, async (n) => bbPending(await bbComments(h.repo, n, { base, user, token, fetchFn }), me));
         // Plan 048 D8: with no account to review for, nothing can be said to wait for you.
         if (!me) reviewsKnown = false;
         for (const x of raws) if (bbAwaitsMe(x, me)) reviews.push(bbRecord(x, h.repo, me));
@@ -425,7 +489,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
           const subject = placeFor(pr, ctxR, { mine: me ? x.author?.account_id === me : null });
           if (subjectFor(pr, ctxR) && !subject) continue;
           chosen.set(pr, subject);
-          if (subject && (pr.state === 'open' || pr.state === 'draft')) {
+          if ((subject || ticketOf(pr, p.prefixes)) && (pr.state === 'open' || pr.state === 'draft')) {
             try {
               const res = await fetchFn(`${String(base).replace(/\/+$/, '')}/${h.repo}/pullrequests/${pr.number}/statuses?pagelen=50&fields=values.state`, { headers: basicAuth(user, token) });
               if (res.ok) pr.ci = bbCi((await res.json())?.values);
@@ -438,7 +502,12 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       sources.add(h.host === 'github' ? 'github' : 'bitbucket');
       for (const pr of prs) {
         const subject = chosen.has(pr) ? chosen.get(pr) : subjectFor(pr, { ...ctx, repoKey: r.key });
-        if (!subject) { unmatched++; continue; }
+        if (!subject) {
+          unmatched++;
+          const ticket = ticketOf(pr, p.prefixes);
+          if (ticket && pr.mine !== false && (pr.state === 'open' || pr.state === 'draft')) openPrs.push({ ...pr, ticket });
+          continue;
+        }
         if (!bySubject.has(subject)) bySubject.set(subject, []);
         bySubject.get(subject).push(pr);
       }
@@ -451,6 +520,16 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
       if (!dryRun) { fs.mkdirSync(ticketsDir, { recursive: true }); writeAtomic(path.join(ticketsDir, REVIEWS_FILE), toYaml({ synced: now.toISOString(), source: [...sources].join(','), prs: reviews }, { header: REVIEWS_HEADER })); }
       reviewed.push({ project: p.id, prs: reviews.length });
     }
+    // Plan 063 S3: the cockpit matches these to the tracker's tasks by their ticket; written when every repository read.
+    if (read && !skipped.some((s) => s.project === p.id)) {
+      const file = path.join(ticketsDir, OPEN_PRS_FILE);
+      openPrs.sort((a, b) => String(a.created).localeCompare(String(b.created)) || a.number - b.number);
+      if (!dryRun) {
+        await withPending(openPrs, heldPrs(file), pendings, budget);
+        fs.mkdirSync(ticketsDir, { recursive: true });
+        writeAtomic(file, toYaml({ synced: now.toISOString(), source: [...sources].join(','), prs: openPrs }, { header: OPEN_PRS_HEADER }));
+      }
+    }
     for (const [subject, pr] of placed) {
       if (!bySubject.has(subject)) bySubject.set(subject, []);
       bySubject.get(subject).push(pr);
@@ -462,6 +541,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         await withHistory(prs, file, readers, budget);
         // Your part, from the history just read; when your names are not known this time, the part already held stays.
         const held = heldPrs(file);
+        await withPending(prs, held, pendings, budget);
         for (const pr of prs) {
           const mine = names.get(pr.repo);
           pr.role = roleOf(pr, mine) ?? (mine?.size ? null : held.get(`${pr.repo}#${pr.number}`)?.role ?? null);

@@ -15,6 +15,7 @@
  * @property {Project[]} projects
  * @property {TaskSource[]} sources each registered project's source of truth for its tasks (plan 032)
  * @property {{project: string, synced: string|null, prs: (PullRequest & {subject: string, ticket: string|null})[]}[]} reviews per project whose list tools/pr-sync read (`_reviews.yaml`): others' open PRs that wait for the owner's review, each with the pr-<repo>-<n> subject a review is filed under and the ticket its branch, else title, names (plan 048 D8); no entry means not read
+ * @property {{project: string, synced: string|null, prs: (PullRequest & {ticket: string})[]}[]} open_prs per project whose list tools/pr-sync read (`_open-prs.yaml`): the owner's open PRs on a ticket with no subject folder yet, each with that ticket (plan 063 S3); no entry means not read
  * @property {Subject[]} subjects newest activity first
  * @property {Session[]} sessions newest first
  * @property {Run[]} runs
@@ -36,6 +37,7 @@
  * @property {Project[]} projects
  * @property {TaskSource[]} sources
  * @property {Snapshot['reviews']} reviews
+ * @property {Snapshot['open_prs']} open_prs
  * @property {Subject[]} subjects
  * @property {LiteSession[]} sessions
  * @property {LiteRun[]} runs
@@ -153,6 +155,7 @@
  * @property {string|null} author who opened it, by display name (plan 043)
  * @property {boolean|null} mine whether it is the owner's; null when the sync could not tell
  * @property {'author'|'committer'|'reviewer'|null} role the owner's part in it, from its history
+ * @property {number|null} pending an open PR's unresolved comment threads by others, a count, never their text; null when not counted (plan 063 S3)
  * @property {{kind: string|null, at: string|null, by: string|null, sha: string|null}[]} [events] what happened on it, oldest first: commit, push, comment, reviewed, approved, changes_requested; absent until the sync read it
  */
 

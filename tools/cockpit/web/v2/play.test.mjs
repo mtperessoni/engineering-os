@@ -2,7 +2,7 @@
 // Plan 063 S2: the play dialog and the live panel render from their state; every store text escaped once.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { playState, viewPlay, playBody, playbookLabel } from './play.js';
+import { playState, reviewState, viewPlay, playBody, playbookLabel, promptOf } from './play.js';
 import { viewLive, liveItemsHtml } from './live.js';
 
 const T = { timeout: 5000 };
@@ -81,4 +81,19 @@ test('plan 063 S2b: the live panel offers to follow the session in Orca only whe
   assert.match(can, /data-v2-orca\s*title=[^>]*>Follow in Orca</);
   assert.match(String(viewLive({ agent, job: { state: 'working' }, items: [], now: 0, orca: 'open' })), /data-v2-orca disabled[^>]*>Following in Orca</);
   assert.ok(String(viewLive({ agent: { id: 's-2', driven: false, ticket: 'A-20' }, job: null, items: [], now: 0, orca: 'can' })).includes('data-v2-orca'), 'a session VS Code runs can be followed too');
+});
+
+test('plan 063 S3: Resolve and Review run on the PR, named first in the prompt, in the PR\'s repository', T, () => {
+  const project = { id: 'a', launch: { default_repo: 'fe', repos: [{ key: 'fe', name: 'web', path: 'C:/w/web' }, { key: 'bff', name: 'api', path: 'C:/w/api' }], types: {} } };
+  const tasks = [{ id: 'A-10', title: 'Feedback', type: 'Story' }];
+  const res = playState({ id: 'A-10', tasks, project, playbook: 'pr-feedback', pr: 'https://bitbucket.org/acme/api/pull-requests/5' });
+  assert.equal(res.repo, 'bff');
+  assert.deepEqual(res.scope, []);
+  assert.equal(promptOf(res), '/pr-feedback https://bitbucket.org/acme/api/pull-requests/5 - Ticket A-10.');
+  assert.deepEqual(playBody(res, project), { project: 'a', cwd: 'C:/w/api', playbook: 'pr-feedback', ticket: 'A-10', scope: [], context: '', pr: 'https://bitbucket.org/acme/api/pull-requests/5' });
+  const rev = reviewState({ pr: { url: 'https://bitbucket.org/acme/other/pull-requests/7', title: 'Theirs', ticket: null }, project });
+  assert.equal(rev.playbook, 'pr-review');
+  assert.equal(rev.repo, 'fe', 'an unregistered repository: the default');
+  assert.equal(promptOf({ ...rev, context: 'Focus on the API.' }), '/pr-review https://bitbucket.org/acme/other/pull-requests/7 - Focus on the API.');
+  assert.match(String(viewPlay({ st: rev, playbooks: [], project })), /On <a href="https:\/\/bitbucket\.org\/acme\/other\/pull-requests\/7"[^>]*>PR #7<\/a>/);
 });
