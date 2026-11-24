@@ -94,7 +94,7 @@ export async function checkRoutes(browser, base, routes, { widths = [1440, 390],
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       for (const route of routes) {
         errors = [];
-        await page.goto(`${base}${route}`, { waitUntil: 'load' });
+        await page.goto(`${base}v1${route}`, { waitUntil: 'load' }); // plan 063 S5: v1 lives at /v1
         await page.locator('#main').waitFor();
         await page.waitForFunction(() => !/Loading the snapshot/.test(document.querySelector('#main')?.innerText ?? ''), null, { timeout: 15000 }).catch(() => errors.push('never left "Loading the snapshot"'));
         await page.waitForTimeout(settleMs);

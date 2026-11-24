@@ -29,7 +29,7 @@ export function viewTicket({ snap, project, id, data, error = null, agent = null
         ${kind ? html`<span class="v2-kind v2-kind-${kind}">${kind}</span>` : ''}${task?.status ? html`<span class="v2-status">${task.status}</span>` : ''}${sig ? prLine(sig) : ''}</div>
       <h1>${title}</h1>
       ${task?.parent ? html`<p class="v2-parent">↳ <span class="v2-key">${task.parent}</span> ${task.parent_title ?? ''}</p>` : ''}
-      <div class="v2-ticket-act">${task ? action(task, kind, agent, now, sig) : ''}<a class="v2-link" href="/#/t/${encodeURIComponent(project.slug)}/${encodeURIComponent(id)}" title="Sessions, tokens and the flow in time">More in v1</a></div>
+      <div class="v2-ticket-act">${task ? action(task, kind, agent, now, sig) : ''}<a class="v2-link" href="/v1#/t/${encodeURIComponent(project.slug)}/${encodeURIComponent(id)}" title="Sessions, tokens and the flow in time">More in v1</a></div>
     </header>
     ${agent ? html`<p class="v2-note">${playbookLabel(agent.playbook ?? '') || 'An agent'} is at work on it since ${dur(Math.max(0, minutesBetween(agent.started, now)))} ago: Watch opens its conversation.</p>` : ''}
     ${error ? html`<p class="v2-warn" role="alert">The runs could not be read: ${error}</p>` : !data ? html`<p class="v2-muted">Reading the runs…</p>` : runsHtml(data)}

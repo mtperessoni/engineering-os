@@ -29,6 +29,7 @@ import { TEXT_FILE } from './shared/vocab.mjs';
 import { createControl } from './control.mjs';
 import { createDrive } from './drive.mjs';
 import { createOrca } from './orca.mjs';
+import { createConnectionTest } from './connection-test.mjs';
 import { createOpener } from './vscode.mjs';
 import { createBridges } from './bridges.mjs';
 import { playbooksOf } from './sources/core.mjs';
@@ -51,7 +52,8 @@ import { limitsOf } from './shared/topics.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
-const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/v2': ['v2/index.html', 'text/html; charset=utf-8'] }; // plan 063: v2 beside v1
+// Plan 063 S5: v2 is the page; v1 stays at /v1, and /v2, its first address, still answers.
+const STATIC = { '/': ['v2/index.html', 'text/html; charset=utf-8'], '/v2': ['v2/index.html', 'text/html; charset=utf-8'], '/v1': ['index.html', 'text/html; charset=utf-8'] };
 // The page's files: /web/<path> and /shared/<path> mirror tools/cockpit/, so a page module's relative import of
 // ../../shared/x.mjs resolves the same in the browser and in node:test.
 const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
@@ -125,7 +127,7 @@ function readJson(req) {
   });
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), prs = createPrRefresh({ vault }), control = createControl(), drive = createDrive(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), orca = createOrca(), crons = () => cronsOf() } = {}) {
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), prs = createPrRefresh({ vault }), control = createControl(), drive = createDrive(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), orca = createOrca(), connection = createConnectionTest({ vault }), crons = () => cronsOf() } = {}) {
   const cache = createCache();
   // Scheduled jobs (plan 021): schtasks is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
   let cronRead = { at: 0, body: null };
@@ -224,7 +226,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     const host = String(req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return send(res, 403, 'text/plain', 'loopback only');
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (req.method === 'POST' && (['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh', '/api/owner', '/api/link'].includes(url.pathname) || DRIVE_POSTS.has(url.pathname))) return write(req, res, url.pathname);
+    if (req.method === 'POST' && (['/api/continue', '/api/continue/stop', '/api/open', '/api/compose', '/api/launch', '/api/tracker/refresh', '/api/owner', '/api/link', '/api/v2/projects/test'].includes(url.pathname) || DRIVE_POSTS.has(url.pathname))) return write(req, res, url.pathname);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'read-only');
     if (url.pathname === '/api/control') return json(res, { token, jobs: control.list() });
     // Plan 038: the sessions the cockpit drives, all of them or one.
@@ -450,6 +452,13 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     try { body = await readJson(req); } catch (e) { return json(res, { error: e.message }, e.code ?? 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, { error: 'a JSON object only' }, 400);
     if (pathname === '/api/tracker/refresh') return json(res, { started: tracker.refresh(), ...tracker.status() });
+    // Plan 063 S5: the Projects screen's test: both syncs dry for one registered project, ok or a redacted reason each.
+    if (pathname === '/api/v2/projects/test') {
+      if (!snap) rebuild();
+      const known = (snap?.projects ?? []).find((p) => p.registered && p.id === String(body.project ?? ''));
+      if (!known) return json(res, { error: 'no such project' }, 404);
+      try { return json(res, await connection.test(known.id)); } catch (e) { return json(res, { error: e.message }, e.code ?? 500); }
+    }
     // Plan 043: whose work a task is, as the owner marks it; the snapshot is rebuilt so the page's next load shows it.
     if (pathname === '/api/owner') { const r = writeOwnerMark({ vault, body }); if (!r.ok) return json(res, { error: r.error }, r.code); rebuild(); return json(res, r); }
     if (pathname === '/api/link') { const r = writeLinkMark({ vault, body }); if (!r.ok) return json(res, { error: r.error }, r.code); rebuild(); return json(res, r); }
@@ -507,7 +516,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       const scope = Array.isArray(body.scope) ? body.scope.map(String) : [];
       // Plan 063 S3: a play on a PR (Resolve, Review) carries a link the snapshot lists; its ticket may then be unknown.
       const pr = body.pr === undefined || body.pr === null ? null : String(body.pr);
-      if (pr !== null && !prUrlKnown(snap, pr)) return json(res, { error: 'a play names a pull request the cockpit lists' }, 400);
+      if (pr !== null && !prUrlKnown(snap, pr, String(body.project ?? ''))) return json(res, { error: 'a play names a pull request the cockpit lists for its project' }, 400);
       const ticket = body.ticket === undefined || body.ticket === null ? null : String(body.ticket);
       if ((ticket === null ? pr === null : !TASK_KEY.test(ticket)) || scope.length > 50 || !scope.every((k) => TASK_KEY.test(k))) return json(res, { error: 'a play names a ticket key and its subtasks\' keys' }, 400);
       const context = String(body.context ?? '');
@@ -605,6 +614,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       drive.stopAll();
       tracker.stop();
       prs.stop();
+      connection.stop();
       for (const res of clients) res.end();
       clients.clear();
       server.close(() => resolve());

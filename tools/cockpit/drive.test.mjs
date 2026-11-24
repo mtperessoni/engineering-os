@@ -324,3 +324,11 @@ test('plan 063 S2: a job keeps what it was started for (project, ticket, scope, 
   assert.deepEqual(d.get(ID).meta.scope, ['ABC-11'], 'a later change of the caller\'s object never reaches the job');
   assert.equal(drive().d.start({ cwd: CWD, prompt: 'x' }).meta, null);
 });
+
+test('plan 063 review: a job on a PR keeps the PR, so the board finds it with or without a ticket', T, () => {
+  const pr = 'https://bitbucket.org/acme/shop-web/pull-requests/7';
+  const job = drive().d.start({ cwd: CWD, prompt: '/pr-review', meta: { project: 'a', ticket: null, scope: [], playbook: 'pr-review', pr } });
+  assert.equal(job.meta.pr, pr);
+  assert.equal(job.meta.ticket, null);
+  assert.ok(!('pr' in drive().d.start({ cwd: CWD, prompt: 'x', meta: { project: 'a', ticket: 'ABC-1' } }).meta), 'no PR, no key');
+});

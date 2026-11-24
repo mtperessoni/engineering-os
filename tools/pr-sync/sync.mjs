@@ -46,7 +46,7 @@ const HEADER = [
   'state: draft | open | merged | closed. ci: green | red | pending | none. review: approved | changes_requested | review_required | none.',
   'events: what happened on it, oldest first: kind (commit | push | comment | reviewed | approved | changes_requested), at, by; never what anyone wrote.',
   'author: who opened it, by display name. mine: true | false | null (your account not known). role: author | committer | reviewer | null (plan 043).',
-  'pending: an open PR\'s unresolved comment threads by others, a count, never their text (plan 063); absent when not counted.',
+  'pending: an open PR\'s unresolved comment threads (Bitbucket: other people only; GitHub: every unresolved review thread), a count, never their text (plan 063); absent when not counted.',
 ];
 
 /** The host of a repository remote: { host: 'github', repo: 'owner/name', name } for GitHub, else the host's own name. */
@@ -436,7 +436,7 @@ export async function syncVault({ vault, run = ghRun, fetchFn = fetch, env = pro
         catch (e) { skipped.push({ project: p.id, repo: h.repo, reason: String(e.message ?? e).split('\n')[0].slice(0, 160) }); failed = true; continue; }
         readers.set(h.repo, Object.assign((n) => ghEvents(JSON.parse(run(['pr', 'view', String(n), '-R', h.repo, '--json', HISTORY_FIELDS]))), { noPushes: true }));
         const [owner, name] = h.repo.split('/');
-        pendings.set(h.repo, (n) => ghPending(JSON.parse(run(['api', 'graphql', '-f', `query=${GH_THREADS}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `number=${n}`]))));
+        pendings.set(h.repo, (n) => ghPending(JSON.parse(run(['api', 'graphql', '-f', `query=${GH_THREADS}`, '-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `number=${n}`]))));
         // Plan 043: the list is yours (--author @me) whoever gh says you are. A pr-<repo>-<n> folder the list lacks is
         // someone else's PR you worked on (a review): it is read on its own, unless it is settled and already held.
         const me = ghAccount();
@@ -580,9 +580,11 @@ export function markRun(vault, now = new Date()) {
 
 async function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-  if (argv.includes('--help')) { console.log('usage: sync.mjs [--project <id>] [--dry-run] [--every <min>]'); return 0; }
+  if (argv.includes('--help')) { console.log('usage: sync.mjs [--project <id>] [--dry-run] [--every <min>] [--json]'); return 0; }
   const vault = locateVault({ core: CORE }).vault;
-  if (!vault) { console.error('pr-sync: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
+  // Plan 063 S5 review: under --json a failure is the one line too, so the cockpit shows why, redacted.
+  const fault = (msg) => { if (argv.includes('--json')) console.log(JSON.stringify({ error: redactText(msg) })); console.error(`pr-sync: ${msg}`); };
+  if (!vault) { fault('no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
   const every = Number(opt('--every'));
   if (every > 0) {
     // Run by the SessionStart hook, detached and silent: skip when not due; a repository that could not be read, or any
@@ -600,6 +602,8 @@ async function main(argv) {
   try {
     const r = await syncVault({ vault, env: withSecrets(process.env), project: opt('--project'), dryRun: argv.includes('--dry-run') });
     const n = r.written.reduce((s, w) => s + w.prs, 0);
+    // Plan 063 S5: the cockpit's connection test reads this one line: counts and reasons, never a PR's title.
+    if (argv.includes('--json')) { console.log(JSON.stringify({ prs: n, skipped: r.skipped, notes: r.notes })); return 0; }
     console.log(`pr-sync: ${n} PR(s) in ${r.written.length} subject(s)${argv.includes('--dry-run') ? ' (dry run, nothing written)' : ''} · ${r.removed.length} stale file(s) removed · ${r.unmatched} unmatched · ${r.skipped.length} skipped`);
     for (const w of r.written) console.log(`  ${w.project}/${w.subject}: ${w.prs}`);
     for (const x of r.reviews) console.log(`  ${x.project}: ${x.prs} PR(s) wait for your review`);
@@ -607,7 +611,7 @@ async function main(argv) {
     for (const s of r.skipped) console.log(`  skipped ${s.project}${s.repo ? ` ${s.repo}` : ''}: ${s.reason}`);
     for (const x of r.notes) console.log(`  note ${x.project} ${x.repo}: ${x.reason}`);
     return 0;
-  } catch (e) { console.error(`pr-sync: ${e.message}`); return 1; }
+  } catch (e) { fault(e.message); return 1; }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SELF)) main(process.argv.slice(2)).then((code) => { process.exitCode = code; });

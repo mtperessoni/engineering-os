@@ -33,8 +33,10 @@ export function reviewSignal(prs) {
 /** Others' open PRs that ask the owner's review, in this project. */
 export const reviewRequests = (snap, project) => (snap?.reviews ?? []).filter((r) => r.project === project).flatMap((r) => r.prs);
 
-/** Whether a PR link is one the snapshot lists (a task's, the open list's or a review request's). */
-export function prUrlKnown(snap, url) {
-  const all = [...(snap?.subjects ?? []).flatMap((s) => s.remote?.prs ?? []), ...(snap?.open_prs ?? []).flatMap((o) => o.prs), ...(snap?.reviews ?? []).flatMap((r) => r.prs)];
+/** Whether a PR link is one the snapshot lists (a task's, the open list's or a review request's), of `project` when
+ *  one is named, so a play never runs one project's PR in another's folder. */
+export function prUrlKnown(snap, url, project = null) {
+  const mine = (x) => project === null || x.project === project;
+  const all = [...(snap?.subjects ?? []).filter(mine).flatMap((s) => s.remote?.prs ?? []), ...(snap?.open_prs ?? []).filter(mine).flatMap((o) => o.prs), ...(snap?.reviews ?? []).filter(mine).flatMap((r) => r.prs)];
   return PR_URL.test(String(url ?? '')) && all.some((p) => p.url === url);
 }

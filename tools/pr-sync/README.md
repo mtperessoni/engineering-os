@@ -3,7 +3,7 @@
 Plan 015 slice 1. Writes `<Vault>/projects/<project>/tickets/<subject>/remote.yaml`: one line per pull request of the task (state, CI, review decision, times), oldest first, for the cockpit to show a task's stage and who holds it (the stage contract is in [plan 015](../../changes/015-operator-stages/plan.md)).
 
 ```
-node tools/pr-sync/sync.mjs [--project <id>] [--dry-run]
+node tools/pr-sync/sync.mjs [--project <id>] [--dry-run] [--json]   # --json: one JSON line (PR count and skips), the cockpit's connection test
 node --test tools/pr-sync/sync.test.mjs
 ```
 
@@ -14,6 +14,6 @@ node --test tools/pr-sync/sync.test.mjs
 - **Privacy.** Titles and author names are redacted and cut like the run log's; no e-mail is asked for. `projects/*/tickets/` is git-ignored in the Vault, so the file stays on this machine.
 - **When it runs.** At every session start, through the run log's SessionStart hook (`log.mjs hook`): `sync.mjs --every 15` runs detached, hidden and silent, at most once per 15 minutes (the last start is `<Vault>/local/pr-sync-last.json`, marked before the sync so sessions opening together start one); a failure goes to `<Vault>/local/pr-sync-errors.log`. By hand any time: `node tools/pr-sync/sync.mjs`.
 - **The PRs that wait for your review** ([plan 048](../../changes/048-story-cards/plan.md)) go to `<Vault>/projects/<project>/tickets/_reviews.yaml`: others' open PRs that ask your review and that you have not answered (GitHub `gh pr list --search review-requested:@me --state open`, one call per repository; Bitbucket a reviewer participant who is your account with no approval or state, from the same list). With your Bitbucket account unknown, or a GitHub search that fails, the file stays as it was. The cockpit shows them in the Tickets view's Waiting review column.
-- **Open threads** ([plan 063](../../changes/063-cockpit-v2/plan.md) S3): each open or draft PR keeps `pending`, its unresolved comment threads by others, a count and never their text. Bitbucket: the PR's `comments`, asked only for the fields that tell an open thread (a top-level comment not deleted, with no `resolution`, not yours); GitHub: `gh api graphql` `reviewThreads.isResolved`. At most 30 counts per sync; a PR not counted this time, or whose read fails, keeps its last count.
+- **Open threads** ([plan 063](../../changes/063-cockpit-v2/plan.md) S3): each open or draft PR keeps `pending`, its unresolved comment threads, a count and never their text. Bitbucket: the PR's `comments`, asked only for the fields that tell an open thread (a top-level comment not deleted, with no `resolution`, not yours); GitHub: `gh api graphql` `reviewThreads.isResolved`, every unresolved thread, yours included (its author is not asked). At most 30 counts per sync; a PR not counted this time, or whose read fails, keeps its last count.
 - **Your open PRs with no folder yet** (plan 063 S3) go to `<Vault>/projects/<project>/tickets/_open-prs.yaml`, each with the ticket its branch, else title, names (the project's prefixes), with its CI and `pending`, so the cockpit's v2 board finds them on the tracker's task. Written when every repository of the project was read.
 - **A failing repository** keeps its whole project as it was (no partial facts); after a full read, a `remote.yaml` no PR matches any more is removed.

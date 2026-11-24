@@ -180,7 +180,9 @@ export function projectMeta(vault, p, cache) {
   if (!p) return { name: null, repos: [], folder: null, launch: { repos: [], default_repo: null, types: {} } };
   const r = cached(cache, path.join(vault, 'projects', p.dir, 'project.yaml'), (t) => parseSubset(t));
   const name = str(r.value?.name);
-  const repos = p.repos.map((x) => ({ key: x.key, name: (String(x.remote || '').replace(/\.git$/, '').split(/[\\/]/).filter(Boolean).at(-1)) || x.key }));
+  // Plan 063 S5: the review host is the remote's host, the one pr-sync reads (the remote comes normalised: host/owner/repo).
+  const hostOf = (remote) => /^([a-z0-9.-]+\.[a-z]{2,})\//i.exec(String(remote || ''))?.[1].toLowerCase() ?? null;
+  const repos = p.repos.map((x) => ({ key: x.key, name: (String(x.remote || '').replace(/\.git$/, '').split(/[\\/]/).filter(Boolean).at(-1)) || x.key, host: hostOf(x.remote) }));
   return { name, repos, folder: folderOf(p), launch: launchOf(p, r.value?.bindings?.launch, repos) };
 }
 

@@ -3,24 +3,33 @@
 // the live panel from /api/live, renders the pure views (board.js, play.js, live.js), and owns every event.
 import { viewBoard, pickProject, top, strip } from './board.js';
 import { viewTicket } from './ticket.js';
+import { viewProjects } from './projects.js';
 import { playState, reviewState, viewPlay, withRepo, promptOf, playBody } from './play.js';
 import { reviewRequests } from '../../shared/review.mjs';
 import { viewLive, liveItemsHtml } from './live.js';
 import { runningByTicket } from '../../shared/play.mjs';
 import { html } from '../js/html.js';
 
+// Plan 063 S5 review: v1's addresses all start "#/" (bookmarks, old links to "/"); v2's never do, so they go to /v1.
+if (location.hash.startsWith('#/')) location.replace(`/v1${location.hash}`);
+
 const app = document.getElementById('app');
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* a private window keeps it for this page only */ } },
 };
-// The address: #<project> is its board, #<project>/t/<key> a ticket's page (plan 063 S4).
-const route = () => { const [project, t, key] = decodeURIComponent(location.hash.slice(1)).split('/'); return { project: project || null, ticket: t === 't' && key ? key : null }; };
+// The address: #<project> is its board, #<project>/t/<key> a ticket's page (plan 063 S4), #projects the Projects screen (S5).
+const route = () => {
+  if (location.hash === '#projects') return { page: 'projects', project: null, ticket: null };
+  const [project, t, key] = decodeURIComponent(location.hash.slice(1)).split('/');
+  return { page: null, project: project || null, ticket: t === 't' && key ? key : null };
+};
 const S = {
   snap: null, version: null, token: null, error: null, jobs: [], playbooks: [], orca: false, followed: new Set(),
   live: null, // {agent, items, next, stick}: the live panel's session and its conversation so far
   ticket: null, // {key, project, data, error}: the ticket page's runs (/api/v2/ticket)
-  ui: { project: route().project || store.get('v2.project'), ticket: route().ticket, later: store.get('v2.later') === '1', refreshing: false, sprint: store.get('v2.sprint'), play: null },
+  tests: {}, testing: null, // the Projects screen: each project's last connection test, and the one running
+  ui: { page: route().page, project: route().project || store.get('v2.project'), ticket: route().ticket, later: store.get('v2.later') === '1', refreshing: false, sprint: store.get('v2.sprint'), play: null },
 };
 let refreshTimer = null;
 let pending = false;
@@ -39,7 +48,9 @@ function render(force = false) {
   const p = projectOf();
   const job = S.live ? S.jobs.find((j) => j.id === S.live.agent.id) ?? null : null;
   const ag = agents();
-  const page = S.ui.ticket && p
+  const page = S.ui.page === 'projects'
+    ? viewProjects({ snap: S.snap, tests: S.tests, busy: S.testing, now })
+    : S.ui.ticket && p
     ? html`${top(S.snap, p, S.snap.sources.find((x) => x.project === p.id) ?? { state: 'none' }, S.ui, now)}${strip(ag, now)}${viewTicket({ snap: S.snap, project: p, id: S.ui.ticket, data: S.ticket?.key === S.ui.ticket ? S.ticket.data : null, error: S.ticket?.key === S.ui.ticket ? S.ticket.error : null, agent: ag.get(S.ui.ticket.toUpperCase()) ?? null, now })}`
     : viewBoard({ snap: S.snap, ui: S.ui, now, agents: ag });
   app.innerHTML = String(html`${page}
@@ -197,6 +208,14 @@ app.addEventListener('click', async (e) => {
     } catch (err) { S.ui.play = { ...S.ui.play, busy: false, error: err.message }; render(true); }
     return;
   }
+  if ((el = at('[data-v2-test]'))) {
+    const project = el.dataset.v2Test;
+    if (S.testing) return;
+    S.testing = project; render(true);
+    try { S.tests[project] = await post('/api/v2/projects/test', { project }); } catch (err) { S.tests[project] = { error: err.message }; }
+    S.testing = null; render(true);
+    return;
+  }
   if ((el = at('[data-v2-watch]'))) return openLive(el.dataset.v2Watch);
   if (at('[data-v2-close-live]')) { if (S.live?.timer) clearTimeout(S.live.timer); S.live = null; return render(true); }
   const id = S.live?.agent.id;
@@ -242,7 +261,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (S.ui.play) { S.ui.play = null; render(true); } else if (S.live) { if (S.live.timer) clearTimeout(S.live.timer); S.live = null; render(true); }
 });
-window.addEventListener('hashchange', () => { const r = route(); S.ui.project = r.project; S.ui.ticket = r.ticket; render(true); window.scrollTo(0, 0); loadTicket(); });
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/')) { location.replace(`/v1${location.hash}`); return; } const r = route(); S.ui.page = r.page; if (!r.page) S.ui.project = r.project || store.get('v2.project'); S.ui.ticket = r.ticket; render(true); window.scrollTo(0, 0); loadTicket(); });
 
 render();
 load();

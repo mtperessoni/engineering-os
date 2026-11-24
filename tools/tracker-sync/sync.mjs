@@ -32,7 +32,7 @@ const HEADER = [
   'category: todo | doing | done, from the tracker\'s status category. synced: when this list was read. error, failed_at: why and when the latest read failed; the list is then the last good one.',
   'facets: what these tasks can be filtered by, read from this tracker (each task\'s facets holds its values). filters: the tracker\'s saved filters or views, as the ids of these tasks in each. filter_error: a field list, filter or view that could not be read.',
   'cited: tickets of this tracker that the sessions worked on and this list lacks, read one by one (plan 043). assignee: me | other | none, or null when it could not be read; owner: the other assignee\'s display name, never an e-mail; read: the last try.',
-  'columns: the columns of the board bindings.tracker.columns_board names, in its order, each with the status names it holds (plan 063); none without one. columns_error: why they could not be read.',
+  'columns: the columns of the Jira board bindings.tracker.columns_board names, in its order, each with the status names it holds, or the statuses of the ClickUp list columns_list names, one column each (plan 063); none without one. columns_error: why they could not be read.',
 ];
 
 const cut = (v, max) => {
@@ -381,6 +381,7 @@ export async function readClickupAll({ team, token, fetchFn = fetch, pages = PAG
 function clickupNotConnected(t, egress, env) {
   if (!(Array.isArray(egress) && egress.includes(CLICKUP_EGRESS))) return `project.yaml egress does not allow ${CLICKUP_EGRESS}`;
   if (!t.team || !t.token_env) return 'bindings.tracker needs team and token_env';
+  if (t.columns_list !== undefined && t.columns_list !== null && !/^\d+$/.test(String(t.columns_list))) return 'bindings.tracker columns_list must be a ClickUp list number';
   return env[t.token_env] ? null : `set ${t.token_env} in ${SECRETS_FILE}`;
 }
 
@@ -424,9 +425,25 @@ export async function readJiraColumns({ base, key, board, user, token, fetchFn =
   } catch (e) { return { columns: [], error: `board columns: ${e.message}` }; }
 }
 
+/**
+ * Plan 063 S5: a ClickUp list's statuses in their order, one column each, so v2 draws the board the team sees. A failure
+ * gives no columns and a reason; the list of tasks never waits on it.
+ */
+export async function readClickupColumns({ list, token, fetchFn = fetch }) {
+  try {
+    const res = await fetchFn(`${CLICKUP_API}/list/${list}`, { headers: { Authorization: token, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`ClickUp answered ${res.status}`);
+    const statuses = (await res.json())?.statuses;
+    if (!Array.isArray(statuses)) throw new Error('ClickUp answered without statuses');
+    const names = statuses.filter((s) => s?.status).sort((a, b) => Number(a.orderindex ?? 0) - Number(b.orderindex ?? 0)).map((s) => cut(s.status, WORD_MAX));
+    return { columns: [...new Set(names)].map((name) => ({ name, statuses: [name] })), error: null };
+  } catch (e) { return { columns: [], error: `list columns: ${e.message}` }; }
+}
+
 async function readClickupProject(t, env, fetchFn) {
   const r = await readClickupAll({ team: t.team, token: env[t.token_env], fetchFn, facets: true, views: true });
-  return { tasks: r.tasks, facets: declareFacets(r.tasks, r.fields, t.facets), filters: r.filters, error: r.error };
+  const cols = t.columns_list !== undefined && t.columns_list !== null ? await readClickupColumns({ list: t.columns_list, token: env[t.token_env], fetchFn }) : { columns: [], error: null };
+  return { tasks: r.tasks, facets: declareFacets(r.tasks, r.fields, t.facets), filters: r.filters, columns: cols.columns, columns_error: cols.error, error: r.error };
 }
 
 // --- the tickets the sessions cite (plan 043) -------------------------------------------------------------------------
@@ -630,18 +647,22 @@ export async function syncVault({ vault, fetchFn = fetch, env = process.env, now
 
 async function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-  if (argv.includes('--help')) { console.log('usage: sync.mjs [--project <id>] [--dry-run]'); return 0; }
+  if (argv.includes('--help')) { console.log('usage: sync.mjs [--project <id>] [--dry-run] [--json]'); return 0; }
   const vault = locateVault({ core: CORE }).vault;
-  if (!vault) { console.error('tracker-sync: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
+  // Plan 063 S5 review: under --json a failure is the one line too, so the cockpit shows why, redacted.
+  const fault = (msg) => { if (argv.includes('--json')) console.log(JSON.stringify({ error: redactText(msg) })); console.error(`tracker-sync: ${msg}`); };
+  if (!vault) { fault('no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
   const dryRun = argv.includes('--dry-run');
   try {
     const r = await syncVault({ vault, env: withSecrets(process.env), project: opt('--project'), dryRun, accounts: readAccounts() });
+    // Plan 063 S5: the cockpit's connection test reads this one line; the reasons are already redacted.
+    if (argv.includes('--json')) { console.log(JSON.stringify(r)); return r.failed.length ? 1 : 0; }
     console.log(`tracker-sync: ${r.written.reduce((s, w) => s + w.tasks, 0)} task(s) in ${r.written.length} project(s)${dryRun ? ' (dry run, nothing written)' : ''} · ${r.failed.length} failed · ${r.skipped.length} skipped`);
     for (const w of r.written) console.log(`  ${w.project}: ${w.tasks}`);
     for (const f of r.failed) console.log(`  failed ${f.project}: ${f.reason}`);
     for (const s of r.skipped) console.log(`  skipped ${s.project}: ${s.reason}`);
     return r.failed.length ? 1 : 0;
-  } catch (e) { console.error(`tracker-sync: ${e.message}`); return 1; }
+  } catch (e) { fault(e.message); return 1; }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SELF)) main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
