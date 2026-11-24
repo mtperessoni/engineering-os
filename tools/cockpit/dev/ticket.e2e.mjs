@@ -11,7 +11,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const base = arg('--base', 'http://127.0.0.1:4317/');
 const ticket = arg('--ticket', 'a/ABC-1');
 const shots = arg('--shots', null);
-const url = `${base}v1#/t/${ticket}`; // plan 063 S5: v1 lives at /v1
+const url = `${base}#/t/${ticket}`;
 const fails = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 

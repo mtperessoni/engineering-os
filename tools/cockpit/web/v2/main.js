@@ -10,8 +10,8 @@ import { viewLive, liveItemsHtml } from './live.js';
 import { runningByTicket } from '../../shared/play.mjs';
 import { html } from '../js/html.js';
 
-// Plan 063 S5 review: v1's addresses all start "#/" (bookmarks, old links to "/"); v2's never do, so they go to /v1.
-if (location.hash.startsWith('#/')) location.replace(`/v1${location.hash}`);
+// Plan 063 S5 review, S6: v1's addresses all start "#/"; v2's never do, so one opened here goes to v1, at / again.
+if (location.hash.startsWith('#/')) location.replace(`/${location.hash}`);
 
 const app = document.getElementById('app');
 const store = {
@@ -261,7 +261,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (S.ui.play) { S.ui.play = null; render(true); } else if (S.live) { if (S.live.timer) clearTimeout(S.live.timer); S.live = null; render(true); }
 });
-window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/')) { location.replace(`/v1${location.hash}`); return; } const r = route(); S.ui.page = r.page; if (!r.page) S.ui.project = r.project || store.get('v2.project'); S.ui.ticket = r.ticket; render(true); window.scrollTo(0, 0); loadTicket(); });
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/')) { location.replace(`/${location.hash}`); return; } const r = route(); S.ui.page = r.page; if (!r.page) S.ui.project = r.project || store.get('v2.project'); S.ui.ticket = r.ticket; render(true); window.scrollTo(0, 0); loadTicket(); });
 
 render();
 load();

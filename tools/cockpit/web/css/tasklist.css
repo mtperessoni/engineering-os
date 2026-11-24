@@ -83,3 +83,38 @@
 .ostate.prwait { background: color-mix(in srgb, var(--s5) 16%, transparent); color: var(--s5); }
 .ostate-word.prwait { color: var(--s5); }
 .wcard.prwait { border-left: 3px solid var(--s5); }
+/* Plan 063 S6: a card worked on now. A ring around it, outside its content so nothing moves: turning while it runs,
+   glowing while it waits for the owner, still and red when stopped; the status line says the same in words. */
+@property --wrun-a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.wcard.wrun { position: relative; --wrun-c: var(--accent); }
+.wcard.wrun.wrun-waiting { --wrun-c: var(--warning); }
+.wcard.wrun.wrun-stopped { --wrun-c: var(--critical); }
+.wcard.wrun::before { content: ""; position: absolute; inset: -1px; border-radius: var(--r-md); padding: 2px; pointer-events: none; background: var(--wrun-c);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.wcard.wrun.wrun-running::before { background: conic-gradient(from var(--wrun-a), color-mix(in srgb, var(--wrun-c) 20%, transparent) 0 55%, var(--wrun-c) 82%, color-mix(in srgb, var(--wrun-c) 20%, transparent) 100%); animation: wrun-turn 2.4s linear infinite; }
+.wcard.wrun.wrun-running { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent), var(--shadow); }
+.wcard.wrun.wrun-waiting { animation: wrun-glow 2.2s ease-in-out infinite; }
+@keyframes wrun-turn { to { --wrun-a: 360deg; } }
+@keyframes wrun-glow { 0%, 100% { box-shadow: 0 0 0 0 transparent, var(--shadow); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--warning) 22%, transparent), var(--shadow); } }
+.wcard-run { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.wcard-run b { font-weight: var(--fw-medium); }
+.wcard-run-running b { color: var(--accent); }
+.wcard-run-waiting b { color: var(--warning); }
+.wcard-run-stopped b { color: var(--critical); }
+.wspin { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: wspin 0.9s linear infinite; }
+@keyframes wspin { to { transform: rotate(360deg); } }
+.wdot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--warning); animation: wdot 1.6s ease-in-out infinite; }
+@keyframes wdot { 50% { opacity: 0.35; } }
+.wstop { flex: none; width: 9px; height: 9px; border-radius: var(--r-xs); background: var(--critical); }
+.wcard-where { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; font-size: var(--fs-xs); color: var(--muted); }
+.wcard-where code { min-width: 0; overflow-wrap: anywhere; padding: 1px 6px; border-radius: var(--r-xs); background: var(--surface-2); color: var(--ink-2); font-family: var(--mono); }
+.wwhere-k { text-transform: uppercase; letter-spacing: 0.04em; }
+.wwhere-n { font-style: italic; }
+.wbtn { margin-left: auto; padding: 2px 8px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.wbtn:hover, .wbtn:focus-visible { border-color: var(--accent); color: var(--accent); }
+.wbtn:disabled { opacity: 0.6; cursor: progress; }
+@media (prefers-reduced-motion: reduce) {
+  .wcard.wrun::before, .wcard.wrun.wrun-waiting, .wspin, .wdot { animation: none !important; }
+  .wcard.wrun.wrun-running::before { background: var(--wrun-c); }
+  .wspin { border-color: var(--accent); }
+}

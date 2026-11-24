@@ -234,6 +234,19 @@ test('where the tokens went: the session audit, the task card and the Engineerin
   S.audits.set(sid, { error: `${EVIL} gone` }); check('audit error', await route(`#/s/${sid}`));
 });
 
+test('plan 063 S6: a card worked on now wears its ring and says how and where; one at rest wears none', T, async () => {
+  // A project's board, every card shown (the fixture's work is older than Recent only's window).
+  Object.assign(S, { snap: P, version: P.version, details: true, older: true, adhoc: true, recent: false, page: {}, group: 'status' });
+  const text = check('project board', await route('#/p/a'));
+  const card = (key) => text.slice(text.lastIndexOf('<article', text.indexOf(`<span class="wkey">${key}</span>`)), text.indexOf('</article>', text.indexOf(`<span class="wkey">${key}</span>`)));
+  const one = card('ABC-1');
+  assert.match(one, /class="wcard [^"]*wrun wrun-waiting"/, 'its run waits for the owner, its session is open');
+  assert.match(one, /Waiting for you/);
+  assert.match(one, /main folder/);
+  assert.doesNotMatch(card('ABC-3'), /wrun/, 'nobody works on it');
+  // Ring, line, the place, the stopped state and the worktree's button are tested on their own in ui/runline.test.mjs.
+});
+
 test('the work list renders in both groupings', T, async () => {
   Object.assign(S, { snap: P, version: P.version, details: true, older: true, adhoc: true, page: {} });
   for (const group of ['flow', 'status', 'feature']) {

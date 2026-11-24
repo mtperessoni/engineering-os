@@ -76,13 +76,13 @@ export function runningByTicket({ jobs, sessions }) {
     if (!RUNNING.has(j.state) || !(j.meta?.ticket || j.meta?.pr)) continue;
     // Plan 063 S3: a play on a PR is also found by its link (`PR:<url>`); one with no ticket is named by its number.
     const label = j.meta.ticket ?? `#${String(j.meta.pr).split('/').at(-1)}`;
-    const agent = { id: j.id, driven: true, playbook: j.meta.playbook ?? null, started: j.started ?? null, state: j.state, ticket: label };
+    const agent = { id: j.id, driven: true, playbook: j.meta.playbook ?? null, started: j.started ?? null, state: j.state, ticket: label, cwd: j.cwd ?? null };
     for (const k of [j.meta.ticket, ...(j.meta.scope ?? [])].filter(Boolean)) if (!out.has(up(k))) out.set(up(k), agent);
     if (j.meta.pr) out.set(up(`PR:${j.meta.pr}`), agent);
   }
   for (const s of sessions ?? []) {
     if (!s.live || !s.subject || out.has(up(s.subject))) continue;
-    out.set(up(s.subject), { id: s.id, driven: false, playbook: s.playbook ?? null, started: s.started ?? null, state: 'working', ticket: s.subject });
+    out.set(up(s.subject), { id: s.id, driven: false, playbook: s.playbook ?? null, started: s.started ?? null, state: 'working', ticket: s.subject, cwd: s.cwd ?? null });
   }
   return out;
 }

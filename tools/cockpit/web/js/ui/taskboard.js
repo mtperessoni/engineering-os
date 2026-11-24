@@ -19,6 +19,7 @@ import { holderPill, nextLine, stageStepper } from './stage.js';
 import { miniTrack, returnsWord, stationName } from './track.js';
 import { byUrgency, movedOf, prFact, rowResolved, saysOf, wantedRows } from './tasklist.js';
 import { topicKeyOfRow } from '../../../shared/topics.mjs';
+import { lifted, rowRun, runBlock, runClass } from './runline.js';
 
 /** The columns: [key, title, colour, states]. */
 const COLUMNS = [
@@ -101,9 +102,11 @@ export function taskCard(row, { resolved = false, withProject = false, flow = nu
   const pr = prFact(row);
   const title = row.title ?? flow?.title ?? subjectTitle(row);
   const says = saysOf(row) ?? '';
-  return html`<article class="wcard ${EDGE[state] ?? ''}${flow?.probable ? ' fprob' : ''}">
+  const rs = rowRun(row); // plan 063 S6: worked on now: its ring, its status line, where it runs
+  return html`<article class="wcard ${EDGE[state] ?? ''}${flow?.probable ? ' fprob' : ''}${runClass(rs)}">
     <div class="wcard-head">${cardKey(row) ? html`<span class="wkey">${cardKey(row)}</span>` : ''}<span class="ostate ${c}" role="img" aria-label="${word}" title="${help}"><span aria-hidden="true">${icon}</span></span><span class="ostate-word ${c}">${word}</span>${repoTags(flow)}${withProject && !flow?.repos?.some((r) => r.name === projName(row.project)) ? html`<span class="wcard-project">${projName(row.project)}</span>` : ''}${flowTag(flow)}${ownerChip(flow?.owner ?? ownerOfRow(S.snap, row), row)}</div>
     <div class="t"${fullTitle(title)}>${link(href.ticket(row.project, row.subject), title)}${!cardKey(row) && (row.title || flow?.title) ? html` <span class="count tech">${row.subject}</span>` : ''}</div>
+    ${runBlock(rs, { project: row.project, subject: row.subject })}
     <div class="s"${fullTitle(says)}>${cut(says, 200)}</div>
     ${flowLines(flow)}
     ${problemList(row)}
@@ -119,7 +122,8 @@ export function taskCard(row, { resolved = false, withProject = false, flow = nu
 }
 
 const cardsOf = (key, rows, size, opts) => {
-  const p = pageOf(key, [...rows].sort(byUrgency), size);
+  // Plan 063 S6: a card worked on now leads its column; it moves when a run starts or ends, never while it is read.
+  const p = pageOf(key, [...rows].sort((a, b) => lifted(rowRun(b)) - lifted(rowRun(a)) || byUrgency(a, b)), size);
   return html`${p.items.map((r) => taskCard(r, opts))}${p.pager}`;
 };
 

@@ -20,6 +20,7 @@ import { resolvedFold, subtasksLine, taskBoard, taskCard } from './taskboard.js'
 import { passItem, passRow } from './taskfilters.js';
 import { ownerChip, ownerKeeps, ownerOfItem, ownerOfRow } from './ownership.js';
 import { filterPanel, rowResolved, wantedRows } from './tasklist.js';
+import { lifted, rowRun, runBlock, runClass, runOf } from './runline.js';
 
 const NEEDS_YOU = new Set(['problem', 'asks', 'pr_feedback', 'review']);
 const NO_SOURCE = 'No source of truth bound: this board shows only what sessions worked on.';
@@ -66,9 +67,11 @@ function pendingCard(i, { withProject }) {
   const key = `${i.project}|${t.id}`;
   const facts = [t.priority, t.type, t.due ? `due ${t.due}` : '', t.version].filter(Boolean);
   const drag = i.column === 'pending' ? html` draggable="true" data-drag-task="${key}" title="Drag into In progress to start it"` : '';
-  return html`<article class="wcard fpending"${drag}>
+  const rs = runOf({ keys: [t.id] }); // plan 063 S6: a session started here before any run folder exists
+  return html`<article class="wcard fpending${runClass(rs)}"${drag}>
     <div class="wcard-head"><button class="fplay" data-task-start="${key}" aria-label="Start work on ${t.id}" title="Start work: pick a playbook, its folder and a prompt">▶</button><span class="wkey">${t.id}</span>${t.status ? html`<span class="ftag" title="${t.status}">${statusWord(i.source, t.status)}</span>` : ''}${withProject ? html`<span class="wcard-project">${projName(i.project)}</span>` : ''}${i.owner ? ownerChip(i.owner, i.row) : ''}</div>
     <div class="t" title="${t.title ?? t.id}">${link(href.ticket(i.project, t.id), t.title ?? t.id)}</div>
+    ${runBlock(rs, { project: i.project, subject: t.id })}
     ${facts.length ? html`<div class="f">${facts.map((x) => html`<span>${x}</span>`)}</div>` : ''}
     ${i.link === 'probable' ? html`<div class="s">A session only mentioned it.</div>` : ''}
     ${subtasksLine(t.subtasks, t.others)}
@@ -86,7 +89,10 @@ function itemCard(i, opts) {
 
 /** What needs the owner first, then by when it entered this stage: a card moves when the work moves, not while it is read. */
 const since = (i) => ms(i.row?.stage?.since) || ms(i.row?.last) || 0;
-const inFlowOrder = (a, b) => (NEEDS_YOU.has(b.row?.work_state) - NEEDS_YOU.has(a.row?.work_state))
+// Plan 063 S6: a card worked on now leads its column; it moves when a run starts or ends.
+const itemRun = (i) => (i.row ? rowRun(i.row) : i.task ? runOf({ keys: [i.task.id] }) : null);
+const inFlowOrder = (a, b) => (lifted(itemRun(b)) - lifted(itemRun(a)))
+  || (NEEDS_YOU.has(b.row?.work_state) - NEEDS_YOU.has(a.row?.work_state))
   || since(b) - since(a)
   || (a.source === 'plans' && b.source === 'plans' ? String(b.task?.id).localeCompare(String(a.task?.id), undefined, { numeric: true }) : 0);
 

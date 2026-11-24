@@ -26,16 +26,38 @@ export function followCommand({ base, id }) {
   return `node "${FOLLOW}" "${base}" "${id}"`;
 }
 
+/** A title never starts with a dash, which Orca's CLI would read as an option (review 1). */
+const titleOf = (t) => String(t ?? '').replace(/^[\s-]+/, '').slice(0, TITLE_MAX) || 'Cockpit session';
+
 export function createOrca({ env = process.env, exists = fs.existsSync, execFile = nodeExecFile, timeoutMs = 20000 } = {}) {
   const bin = () => findOrca({ env, exists });
+  /** One CLI call, hidden: its JSON answer, or the reason Orca gave. */
+  const call = (args, what) => new Promise((resolve, reject) => {
+    const exe = bin();
+    if (!exe) return reject(new Error('Orca was not found on this machine'));
+    execFile(exe, args, { windowsHide: true, timeout: timeoutMs }, (err, stdout) => {
+      let r = null;
+      try { r = JSON.parse(String(stdout ?? '')); } catch { /* the error below says why */ }
+      if (r?.ok) return resolve(r.result ?? {});
+      reject(new Error(`Orca did not ${what}: ${r?.error?.message ?? err?.message ?? 'no answer'}`));
+    });
+  });
   return {
     available: () => Boolean(bin()),
+    /**
+     * Plan 063 S6: a run's worktree made plain in Orca without taking the focus: named for its ticket and playbook,
+     * marked unread so its sidebar shows it, and linked to its ticket (an https link only).
+     */
+    async show({ path: at, title, url = null }) {
+      const where = `path:${String(at).replace(/\\/g, '/')}`;
+      await call(['worktree', 'set', '--worktree', where, '--display-name', titleOf(title), '--unread', '--json'], 'name the worktree');
+      if (/^https:\/\/[^\s"]+$/.test(String(url ?? ''))) await call(['reference', 'add', url, '--worktree', where, '--json'], 'link the ticket');
+    },
     /** A tab in the Orca workspace that holds cwd, titled for the ticket, printing the session. Resolves to its handle. */
     follow({ cwd, id, title, base }) {
       const exe = bin();
       if (!exe) return Promise.reject(new Error('Orca was not found on this machine'));
-      // A title never starts with a dash, which Orca's CLI would read as an option (review 1).
-      const name = String(title).replace(/^[\s-]+/, '').slice(0, TITLE_MAX) || 'Cockpit session';
+      const name = titleOf(title);
       let command;
       try { command = followCommand({ base, id }); } catch (e) { return Promise.reject(e); }
       const args = ['terminal', 'create', '--worktree', `path:${String(cwd).replace(/\\/g, '/')}`, '--title', name, '--command', command, '--json'];
