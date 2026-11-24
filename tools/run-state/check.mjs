@@ -98,13 +98,20 @@ function same(run, cwd, command) {
 function startBackground(run, argv, cwd, command, rawFile, opt) {
   const args = argv.filter((a, i) => a !== '--background' || argv.slice(0, i).includes('--'));
   const at = args.indexOf('--');
-  const child = spawn(process.execPath, [import.meta.filename, ...args.slice(0, at), '--as-process', ...args.slice(at)], backgroundOptions({ cwd, stdio: 'ignore', windowsHide: true }));
+  // The child starts in `cwd`: the run folder and the path options are made absolute here, from the caller's folder.
+  let runDone = false;
+  const own = args.slice(0, at).map((a, i, all) => {
+    if (['--lines', '--cwd'].includes(all[i - 1])) return path.resolve(a);
+    if (!runDone && a === run && !String(all[i - 1] ?? '').startsWith('--')) { runDone = true; return path.resolve(a); }
+    return a;
+  });
+  const child = spawn(process.execPath, [import.meta.filename, ...own, '--as-process', ...args.slice(at)], backgroundOptions({ cwd, stdio: 'ignore', windowsHide: true }));
   child.on('error', () => {});
   if (!child.pid) throw new Error(`could not start: ${command}`);
   child.unref();
   writeLines(run, [{ kind: 'process', entry: { command, event: 'started', pid: child.pid } }], opt.lines);
   console.log(`started in the background: ${command} · pid ${child.pid} · raw: ${rawFile}
-the check writes ${opt.id} and the process's stopped line when it ends; wait with: ledger.mjs has <run> --kind evidence --id ${opt.id}`);
+the check writes ${opt.id} and the process's stopped line when it ends; wait with: ${opt.lines ? `a line starting "evidence " with id ${opt.id} in ${path.resolve(opt.lines)}` : `ledger.mjs has <run> --kind evidence --id ${opt.id}`}`);
   return 0;
 }
 

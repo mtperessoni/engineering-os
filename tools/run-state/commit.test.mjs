@@ -24,6 +24,22 @@ const runDir = () => { const d = path.join(tmp(), 'bug-resolution-r1'); fs.mkdir
 const ledger = (run) => fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const commit = (cwd, run, ...args) => spawnSync(process.execPath, [SCRIPT, run, '--cwd', cwd, ...args], { encoding: 'utf8', windowsHide: true, timeout: 25000 });
 
+test('a commit made while the shared index is locked records the commit and fails loudly, naming the paths to stage', T, () => {
+  const r = repo(); const run = runDir(); const msg = path.join(tmp(), 'msg.txt');
+  fs.writeFileSync(msg, 'Fix\n');
+  fs.writeFileSync(path.join(r, 'a.txt'), 'changed a\n');
+  const lock = path.join(r, '.git', 'index.lock');
+  fs.writeFileSync(lock, '');
+  try {
+    const res = commit(r, run, '--message', msg, '--repo', 'fe', '--change', 'fix-1', '--', 'a.txt');
+    assert.notEqual(res.status, 0, 'a stale shared index is never reported as success');
+    assert.match(res.stderr, /shared index/); assert.match(res.stderr, /git add -- a\.txt/);
+    const sha = git(r, 'rev-parse', 'HEAD').stdout.trim();
+    const [e] = ledger(run);
+    assert.equal(e.host_id, sha, 'the commit happened, so its side_effect line is written');
+  } finally { fs.rmSync(lock, { force: true }); }
+});
+
 test('commits only the given paths, even with another change staged, message from the file', T, () => {
   const r = repo(); const run = runDir(); const msg = path.join(tmp(), 'msg.txt');
   fs.writeFileSync(msg, 'Fix the thing\n\nBody line.\n\nCo-Authored-By: X <x@example.invalid>\n');

@@ -37,13 +37,20 @@ function main(argv) {
       const c = tmpGit(['commit', '-F', message]);
       if (c.status !== 0) { console.error(`commit: git refused (no line written; the shared index is untouched):\n${(c.stderr + c.stdout).trim()}`); return c.status ?? TOOL_ERROR; }
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-    git(cwd, ['add', '--', ...paths]); // the shared index now holds what HEAD holds for these paths, as commit --only leaves it
+    // The shared index now takes what HEAD holds for these paths, as commit --only leaves it; one retry for a passing index.lock.
+    let staged = git(cwd, ['add', '--', ...paths]);
+    if (staged.status !== 0 && /index\.lock/.test(staged.stderr)) { spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},1500)'], { windowsHide: true }); staged = git(cwd, ['add', '--', ...paths]); }
     const sha = git(cwd, ['rev-parse', 'HEAD']).stdout.trim();
     const branch = git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim();
     const items = [{ kind: 'side_effect', entry: { action: 'commit', target: `${opt.repo}@${branch}#${opt.change}`, host_id: sha, ...(opt.answer ? { answer: opt.answer } : {}) } }];
     const step = stepItem(opt, true); if (step) items.push(step);
     const where = writeLines(run, items, opt.lines);
     console.log(`committed ${sha.slice(0, 12)} on ${branch} (${paths.length} path(s)); side_effect in ${where}`);
+    if (staged.status !== 0) {
+      // The commit stands, but the shared index still holds the old content: a plain commit from it would revert these paths.
+      console.error(`commit: the commit is made, but git could not update the shared index:\n${staged.stderr.trim()}\nbefore any other commit in this tree, run: git add -- ${paths.join(' ')}`);
+      return TOOL_ERROR;
+    }
     return 0;
   } catch (e) {
     console.error(`commit: ${e.message}`);

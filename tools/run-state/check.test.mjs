@@ -187,6 +187,18 @@ test('--background returns at once with the started line; the one run writes the
   assert.equal(same.status, 0, 'a later check --same reads it; nothing reruns'); assert.equal(fs.readFileSync(counter, 'utf8'), 'run\n');
 });
 
+test('--background with a relative run folder and lines file, from another folder than --cwd, still lands its lines', T, async () => {
+  const run = runDir(); const r = repo(); const t = tmp();
+  const script = path.join(t, 'ok.js'); fs.writeFileSync(script, "console.log('# tests 1\\n# pass 1\\n# fail 0');");
+  const res = spawnSync(process.execPath, [SCRIPT, path.basename(run), '--cwd', r, '--lines', 'lines.txt', '--id', 'E-rel', '--background', '--', 'node', script], { cwd: path.dirname(run), encoding: 'utf8', env: { ...process.env, EOS_TMP: t }, windowsHide: true, timeout: 25000 });
+  assert.equal(res.status, 0, res.stderr + res.stdout);
+  assert.match(res.stdout, /lines\.txt/, 'with --lines the wait hint names the lines file, not the ledger');
+  const lines = path.join(path.dirname(run), 'lines.txt');
+  const rows = () => { try { return fs.readFileSync(lines, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+  assert.ok(await waitFor(() => rows().some((l) => l.startsWith('process ') && l.includes('"stopped"'))), 'the child resolved the relative paths from the caller, not from --cwd');
+  assert.ok(rows().some((l) => l.startsWith('evidence ') && l.includes('"E-rel"')));
+});
+
 test('the command runs in bash when it is installed, so VAR=1 cmd works; the platform shell otherwise', T, () => {
   const r = repo(); const run = runDir();
   const probe = 'process.exit(process.env.EOS_PROBE === "1" ? 0 : 1)';
