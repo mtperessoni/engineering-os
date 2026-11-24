@@ -39,6 +39,7 @@ import { writeOwnerMark } from './owner-mark.mjs';
 import { launchProblem, launchPrompt } from './shared/launch.mjs';
 import { PLAY_CONTEXT_MAX, playPrompt } from './shared/play.mjs';
 import { prUrlKnown } from './shared/review.mjs';
+import { ticketRuns } from './ticket-runs.mjs';
 import { TASK_KEY } from './shared/tasks.mjs';
 import { lastMessageOf } from './message.mjs';
 import { readLive } from './live.mjs';
@@ -339,6 +340,14 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       if (!snap) return json(res, { error }, 503);
       const c = costOf(url.searchParams.get('project'), url.searchParams.get('subject'));
       return c ? json(res, c) : json(res, { error: 'no such task' }, 404);
+    }
+    if (url.pathname === '/api/v2/ticket') {
+      // Plan 063 S4: every run of one ticket, with its phases, time, tokens, cost and efficiency, and their totals.
+      if (!snap) rebuild();
+      if (!snap) return json(res, { error }, 503);
+      const project = url.searchParams.get('project') ?? '', id = url.searchParams.get('id') ?? '';
+      if (!project || !id || id.length > 120) return json(res, { error: 'a project and a ticket' }, 400);
+      return json(res, ticketRuns(snap, project, id));
     }
     if (url.pathname === '/api/task-tokens') {
       // Why a task cost what it did (CKP-ANA-07, 13), from the transcripts of all its sessions (aliases included): new

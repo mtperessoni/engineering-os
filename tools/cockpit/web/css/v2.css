@@ -140,6 +140,35 @@ html, body.v2 { margin: 0; background: var(--bg); color: var(--ink); font: var(-
 .v2-connect h1 { font-size: var(--fs-xl); font-weight: var(--fw-medium); }
 .v2-step-done { color: var(--good-text); }
 
+/* Plan 063 S4: the ticket page. */
+.v2-ticket { max-width: 980px; }
+.v2-back { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); }
+.v2-back a { color: var(--accent); }
+.v2-ticket-head h1 { margin: var(--sp-2) 0; font-size: var(--fs-xl); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.v2-ticket-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: var(--sp-3) 0 var(--sp-4); }
+.v2-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.v2-tile { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.v2-tile-k { font-size: var(--fs-xs); color: var(--ink-2); }
+.v2-tile-v { font-size: var(--fs-lg); font-weight: var(--fw-medium); color: var(--ink); }
+.v2-h2 { font-size: var(--fs-lg); font-weight: var(--fw-medium); margin: var(--sp-5) 0 var(--sp-2); }
+.v2-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.v2-run-row { padding: var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.v2-run-facts, .v2-run-eff { margin: var(--sp-1) 0 0; font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+.v2-run-eff { color: var(--serious); }
+.v2-badge { font-size: var(--fs-xs); padding: 0 var(--sp-2); border-radius: var(--r-pill); border: 1px solid currentColor; }
+.v2-badge-ok { color: var(--good-text); }
+.v2-badge-warn { color: var(--serious); }
+.v2-badge-bad { color: var(--critical); }
+.v2-badge-run { color: var(--accent); }
+.v2-badge-muted { color: var(--muted); }
+.v2-phases { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.v2-phase { font-size: var(--fs-xs); padding: 2px var(--sp-2); border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink-2); box-shadow: inset 3px 0 0 var(--k, var(--line)); }
+.v2-phase-ok { --k: var(--good); }
+.v2-phase-run { --k: var(--accent); }
+.v2-phase-warn { --k: var(--warning); }
+.v2-phase-bad { --k: var(--critical); color: var(--ink); }
+.v2-phase-muted { --k: var(--line); }
+
 /* A phone: one column under the other, the whole width. */
 @media (max-width: 700px) {
   .v2-top, .v2-main { padding-left: var(--sp-4); padding-right: var(--sp-4); }

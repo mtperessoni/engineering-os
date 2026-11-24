@@ -7,7 +7,7 @@ import { PLAY_CONTEXT_MAX, playbookFor, playPrompt, repoFor, scopeOf, storyOf } 
 import { playbookChoices } from '../../shared/launch.mjs';
 
 /** "bug-resolution" → "Bug Resolution". */
-export const playbookLabel = (/** @type {string} */ n) => String(n ?? '').split('-').map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
+export const playbookLabel = (/** @type {string} */ n) => String(n ?? '').split('-').map((w) => (w === 'pr' ? 'PR' : w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
 
 /**
  * The dialog's first state for a card: its story, the scope, the suggested playbook and repository.

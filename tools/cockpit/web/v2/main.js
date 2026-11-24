@@ -1,7 +1,8 @@
 // Plan 063: the v2 page's only DOM shell. It loads the snapshot, follows the live stream, keeps the tracker's lists
 // fresh (/api/tracker starts a sync when a list is older than 15 minutes), polls the sessions the cockpit drives, feeds
 // the live panel from /api/live, renders the pure views (board.js, play.js, live.js), and owns every event.
-import { viewBoard, pickProject } from './board.js';
+import { viewBoard, pickProject, top, strip } from './board.js';
+import { viewTicket } from './ticket.js';
 import { playState, reviewState, viewPlay, withRepo, promptOf, playBody } from './play.js';
 import { reviewRequests } from '../../shared/review.mjs';
 import { viewLive, liveItemsHtml } from './live.js';
@@ -13,10 +14,13 @@ const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* a private window keeps it for this page only */ } },
 };
+// The address: #<project> is its board, #<project>/t/<key> a ticket's page (plan 063 S4).
+const route = () => { const [project, t, key] = decodeURIComponent(location.hash.slice(1)).split('/'); return { project: project || null, ticket: t === 't' && key ? key : null }; };
 const S = {
   snap: null, version: null, token: null, error: null, jobs: [], playbooks: [], orca: false, followed: new Set(),
   live: null, // {agent, items, next, stick}: the live panel's session and its conversation so far
-  ui: { project: decodeURIComponent(location.hash.slice(1)) || store.get('v2.project'), later: store.get('v2.later') === '1', refreshing: false, sprint: store.get('v2.sprint'), play: null },
+  ticket: null, // {key, project, data, error}: the ticket page's runs (/api/v2/ticket)
+  ui: { project: route().project || store.get('v2.project'), ticket: route().ticket, later: store.get('v2.later') === '1', refreshing: false, sprint: store.get('v2.sprint'), play: null },
 };
 let refreshTimer = null;
 let pending = false;
@@ -34,7 +38,11 @@ function render(force = false) {
   const now = Date.now();
   const p = projectOf();
   const job = S.live ? S.jobs.find((j) => j.id === S.live.agent.id) ?? null : null;
-  app.innerHTML = String(html`${viewBoard({ snap: S.snap, ui: S.ui, now, agents: agents() })}
+  const ag = agents();
+  const page = S.ui.ticket && p
+    ? html`${top(S.snap, p, S.snap.sources.find((x) => x.project === p.id) ?? { state: 'none' }, S.ui, now)}${strip(ag, now)}${viewTicket({ snap: S.snap, project: p, id: S.ui.ticket, data: S.ticket?.key === S.ui.ticket ? S.ticket.data : null, error: S.ticket?.key === S.ui.ticket ? S.ticket.error : null, agent: ag.get(S.ui.ticket.toUpperCase()) ?? null, now })}`
+    : viewBoard({ snap: S.snap, ui: S.ui, now, agents: ag });
+  app.innerHTML = String(html`${page}
     ${S.ui.play && p ? viewPlay({ st: S.ui.play, playbooks: S.playbooks, project: p }) : ''}
     ${S.live ? viewLive({ agent: S.live.agent, job, items: S.live.items, now, sent: S.live.sent, orca: S.orca ? (S.followed.has(S.live.agent.id) ? 'open' : 'can') : null }) : ''}`);
   stickLive();
@@ -50,6 +58,21 @@ async function load() {
     S.snap = body; S.version = body.version ?? S.version; S.error = null;
     if (S.ui.refreshing && before !== JSON.stringify(body.sources?.map((s) => s.synced))) stopRefreshing();
   } catch (e) { S.error = e.message; }
+  render();
+  loadTicket();
+}
+
+/** The ticket page's runs, read again with each new snapshot while it is on screen. */
+async function loadTicket() {
+  const p = projectOf();
+  const key = S.ui.ticket;
+  if (!key || !p) return;
+  try {
+    const r = await fetch(`/api/v2/ticket?project=${encodeURIComponent(p.id)}&id=${encodeURIComponent(key)}`, { cache: 'no-store' });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);
+    S.ticket = { key, data: body, error: null };
+  } catch (e) { S.ticket = { key, data: S.ticket?.key === key ? S.ticket.data : null, error: e.message }; }
   render();
 }
 
@@ -194,7 +217,7 @@ app.addEventListener('click', async (e) => {
 app.addEventListener('change', (e) => {
   const t = e.target;
   if (t.matches('[data-v2-project]')) {
-    S.ui.project = t.value; store.set('v2.project', S.ui.project);
+    S.ui.project = t.value; S.ui.ticket = null; store.set('v2.project', S.ui.project);
     history.replaceState(null, '', `#${encodeURIComponent(S.ui.project)}`);
     return render(true);
   }
@@ -219,7 +242,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (S.ui.play) { S.ui.play = null; render(true); } else if (S.live) { if (S.live.timer) clearTimeout(S.live.timer); S.live = null; render(true); }
 });
-window.addEventListener('hashchange', () => { S.ui.project = decodeURIComponent(location.hash.slice(1)) || null; render(true); });
+window.addEventListener('hashchange', () => { const r = route(); S.ui.project = r.project; S.ui.ticket = r.ticket; render(true); window.scrollTo(0, 0); loadTicket(); });
 
 render();
 load();
