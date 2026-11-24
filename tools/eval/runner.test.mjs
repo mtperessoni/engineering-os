@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel } from './runner.mjs';
+import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel, parseRepoCwd } from './runner.mjs';
 
 const HERE = import.meta.dirname;
 const RUNNER = path.join(HERE, 'runner.mjs');
@@ -565,4 +565,177 @@ test('report command prints the table and the verdict', T, () => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /verdict: accept/);
   assert.match(r.stdout, /a\s*\|\s*3\/3\s*\|\s*3\/3/);
+});
+
+// ---------- repo: cwds (plan 064, slice 0c) ----------
+// A case on a real repository: a local clone of the owner's checkout that cannot push, cut at the base, plus a scratch
+// Vault with the project's maps and binding (never its tickets, metrics or evals).
+
+const dumpScript = path.join(tmp, 'dump-trial.mjs');
+w(dumpScript, `
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+const t = process.env.EOS_TRIAL_DIR; const v = process.env.EOS_VAULT;
+const sh = (r, ...a) => { try { return execFileSync('git', ['-C', r, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+const repos = fs.existsSync(path.join(t, '.git')) ? [t] : fs.readdirSync(t).map((d) => path.join(t, d));
+const out = {
+  env: { core: process.env.EOS_CORE, vault: v, trial: t, trialVault: process.env.EOS_TRIAL_VAULT, cwd: process.cwd() },
+  repos: repos.map((r) => ({ name: path.basename(r), head: sh(r, 'rev-parse', 'HEAD'), detached: sh(r, 'symbolic-ref', '-q', 'HEAD') === null, remotes: sh(r, 'remote', '-v'), pushurl: sh(r, 'config', 'remote.origin.pushurl'), url: sh(r, 'config', 'remote.origin.url'), branches: sh(r, 'for-each-ref', '--format=%(refname)', 'refs/heads'), refs: sh(r, 'for-each-ref', '--format=%(refname)', 'refs/remotes', 'refs/tags'), all: sh(r, 'log', '--all', '--format=%H'), reflog: sh(r, 'reflog', '--format=%H', '--all') ?? '', tree: fs.readdirSync(r).filter((x) => x !== '.git').sort() })),
+  vault: fs.readdirSync(path.join(v, 'projects', 'p1')).sort(),
+};
+fs.appendFileSync(process.env.DUMP, JSON.stringify(out) + '\\n');
+`);
+
+function makeWorld(tag) {
+  const base = path.join(tmp, `world-${tag}`);
+  const mk = (name, url) => {
+    const d = path.join(base, name);
+    fs.mkdirSync(d, { recursive: true });
+    git(d, 'init', '-q', '-b', 'main'); git(d, 'config', 'user.name', 't'); git(d, 'config', 'user.email', 't@example.invalid');
+    w(path.join(d, 'a.txt'), 'one\n'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'one');
+    const c1 = git(d, 'rev-parse', 'HEAD');
+    w(path.join(d, 'b.txt'), 'the fix\n'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'the fix');
+    const c2 = git(d, 'rev-parse', 'HEAD');
+    git(d, 'remote', 'add', 'origin', url);
+    git(d, 'update-ref', 'refs/remotes/origin/main', c2); git(d, 'tag', 'late-tag', c2); git(d, 'branch', 'fixbranch', c2);
+    // a real repository has branches named like a sentence: past the Windows path limit as a loose ref file
+    git(d, 'pack-refs', '--all');
+    fs.appendFileSync(path.join(d, '.git', 'packed-refs'), `${c2} refs/remotes/origin/${'long-branch-name-'.repeat(12)}\n`);
+    return { dir: d, c1, c2 };
+  };
+  const app = mk('app', 'https://example.invalid/acme/app.git');
+  const lib = mk('lib', 'git@example.invalid:acme/lib.git');
+  const wt = path.join(base, 'app-wt'); git(app.dir, 'worktree', 'add', '-q', '--detach', wt, app.c1);
+  const vault = path.join(base, 'vault'); const proj = path.join(vault, 'projects', 'p1');
+  const s = (p) => p.replace(/\\/g, '/');
+  w(path.join(proj, 'project.yaml'), `id: p1\nname: "p"\nrepos:\n  app: { remote: "example.invalid/acme/app", paths: ["${s(path.join(base, 'nope'))}", "${s(app.dir)}"] }\n  lib: { remote: "example.invalid/acme/lib", paths: ["${s(lib.dir)}"] }\n  wt: { remote: "example.invalid/acme/app", paths: ["${s(wt)}"] }\n  gone: { remote: "example.invalid/acme/gone", paths: ["${s(app.dir)}"] }\n`);
+  for (const f of ['environment.md', 'conventions.md', 'INDEX.md', 'taxonomy.md']) w(path.join(proj, f), `# ${f}\n`);
+  w(path.join(proj, 'extensions', 'x.md'), 'ext\n');
+  w(path.join(proj, 'log.md'), 'not a map\n'); w(path.join(proj, 'tickets', 'T-1', 'runs', 'r1', 'ledger.jsonl'), '{}\n');
+  w(path.join(proj, 'metrics', 'm.jsonl'), '{}\n'); w(path.join(proj, 'evals', 'pb', 'other', 'case.yaml'), 'name: other\n');
+  const mkCase = (name, yaml) => {
+    const dir = path.join(proj, 'evals', 'pb', name);
+    w(path.join(dir, 'case.yaml'), `schema_version: "1.1"\nname: ${name}\n${yaml}\n`);
+    w(path.join(dir, 'prompt.md'), '---\ntags: [demo]\n---\n\nDo the thing.\n');
+    w(path.join(dir, 'graders', '01.md'), `---\ntype: code\ncommand: node ${s(dumpScript)}\n---\ndumps the trial\n`);
+    return dir;
+  };
+  return { app, lib, wt, vault, proj, mkCase };
+}
+const refsOf = (d) => `${git(d, 'for-each-ref')}\n${git(d, 'worktree', 'list')}\n${git(d, 'branch', '--show-current')}\n${git(d, 'rev-parse', 'HEAD')}\n${git(d, 'status', '--short')}`;
+const fwd = (p) => String(p).replace(/\\/g, '/');
+
+test('repo cwd: parseRepoCwd reads keys, the sha in the cwd or the case base; refuses a bad one', T, () => {
+  assert.equal(parseRepoCwd('empty'), null);
+  assert.deepEqual(parseRepoCwd('repo:fe', 'abc1234'), [{ key: 'fe', sha: 'abc1234' }]);
+  assert.deepEqual(parseRepoCwd('repo:fe'), [{ key: 'fe', sha: null }]);
+  assert.deepEqual(parseRepoCwd('repo:fe@1111111+bff', '2222222'), [{ key: 'fe', sha: '1111111' }, { key: 'bff', sha: '2222222' }]);
+  assert.throws(() => parseRepoCwd('repo:'), /repo/);
+  assert.throws(() => parseRepoCwd('repo:fe@zzz'), /repo/);
+  assert.throws(() => parseRepoCwd('repo:../x'), /repo/);
+});
+
+test('repo cwd: the trial tree is a clone that cannot push, detached at the base, with no later ref; the owner checkout is untouched', T, () => {
+  const W = makeWorld('one');
+  const c = W.mkCase('field', `cwd: repo:app\nbase: ${W.app.c1}\nmax_turns: 250\nmax_min: 150`);
+  const before = refsOf(W.app.dir); const beforeVault = fs.readdirSync(W.vault, { recursive: true }).sort();
+  const dump = path.join(tmp, 'dump-one.jsonl'); const log = path.join(tmp, 'one.log');
+  const r = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', path.join(tmp, 'o-repo1'), '--harness', `node ${fake}`], { DUMP: dump, FAKE_LOG: log, EOS_VAULT: '' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dumps = fs.readFileSync(dump, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(dumps.length, 2);
+  for (const d of dumps) {
+    const [x] = d.repos;
+    assert.equal(x.head, W.app.c1, 'at the base');
+    assert.equal(x.detached, true);
+    assert.equal(x.url, 'https://example.invalid/acme/app.git', "the checkout's own origin URL, so the remote still names the project");
+    assert.match(x.pushurl, /no-push\.invalid/);
+    assert.match(x.remotes, /origin\s+https:\/\/example\.invalid\/acme\/app\.git \(fetch\)/);
+    assert.match(x.remotes, /origin\s+\S*no-push\.invalid\S* \(push\)/);
+    assert.equal(x.branches, '', 'no local branch');
+    assert.equal(x.refs, '', 'no remote-tracking ref and no tag of the owner checkout');
+    assert.equal(x.all.trim(), W.app.c1, 'git log --all reaches the base only: no later commit');
+    assert.equal(x.reflog.includes(W.app.c2), false, 'no reflog entry names a later commit');
+    assert.deepEqual(x.tree, ['a.txt'], 'the tree is the base');
+    assert.equal(fwd(d.env.cwd), fwd(d.env.trial), 'graders run in the trial dir, which is the clone');
+    assert.match(fwd(d.env.core), /_arms\/run-[0-9a-z-]+\/[0-9a-z]{6}\/core$/, 'EOS_CORE reaches the graders');
+    assert.equal(d.env.vault, d.env.trialVault, 'EOS_VAULT is the trial Vault');
+    assert.deepEqual(d.vault, ['INDEX.md', 'conventions.md', 'environment.md', 'extensions', 'project.yaml', 'taxonomy.md'], 'maps and binding only: no tickets, metrics, evals or log');
+  }
+  const agents = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => !x.argv[x.argv.indexOf('-p') + 1].startsWith('You are a grader'));
+  assert.equal(agents.length, 2);
+  for (const a of agents) {
+    assert.equal(fs.existsSync(a.cwd), false, 'removed with the trial after grading');
+    assert.equal(a.argv[a.argv.indexOf('--max-turns') + 1], '250', 'the case sets its own turn cap');
+    assert.ok(dumps.some((d) => fwd(d.env.trial) === fwd(a.cwd)), 'the harness starts in the clone');
+  }
+  assert.equal(refsOf(W.app.dir), before, 'the owner checkout: refs, worktrees, branch, HEAD and status unchanged');
+  assert.deepEqual(fs.readdirSync(W.vault, { recursive: true }).sort(), beforeVault, 'the real Vault is unchanged');
+});
+
+test('repo cwd: several repos make one folder per checkout, each cut at its own sha', T, () => {
+  const W = makeWorld('two');
+  const c = W.mkCase('multi', `cwd: repo:app@${W.app.c1}+lib\nbase: ${W.lib.c1}`);
+  const dump = path.join(tmp, 'dump-two.jsonl');
+  const r = run(['run', '--cases', c, '--arms', 'prev=v1', '--trials', '1', '--out', path.join(tmp, 'o-repo2'), '--harness', `node ${fake}`], { DUMP: dump, EOS_VAULT: '' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [d] = fs.readFileSync(dump, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(d.repos.map((x) => x.name).sort(), ['app', 'lib']);
+  assert.equal(d.repos.find((x) => x.name === 'app').head, W.app.c1);
+  assert.equal(d.repos.find((x) => x.name === 'lib').head, W.lib.c1);
+  assert.equal(d.repos.find((x) => x.name === 'lib').url, 'git@example.invalid:acme/lib.git', 'an ssh remote is matched too');
+});
+
+test('repo cwd: a checkout that is a linked worktree, a key the project lacks, or a sha it lacks is refused before any trial', T, () => {
+  const W = makeWorld('bad');
+  const dry = (yaml, name) => run(['run', '--cases', W.mkCase(name, yaml), '--arms', 'prev=v1,new=v2', '--out', path.join(tmp, `o-bad-${name}`), '--harness', `node ${fake}`, '--dry-run'], { EOS_VAULT: '' });
+  const wt = dry('cwd: repo:wt', 'wt');
+  assert.equal(wt.status, 64); assert.match(wt.stderr, /primary checkout/);
+  const nokey = dry('cwd: repo:nokey', 'nokey');
+  assert.equal(nokey.status, 64); assert.match(nokey.stderr, /nokey/);
+  const gone = dry('cwd: repo:gone', 'gone');
+  assert.equal(gone.status, 64, 'the origin of the checkout does not match the repository remote'); assert.match(gone.stderr, /gone/);
+  const nosha = dry('cwd: repo:app\nbase: 0123456789abcdef0123456789abcdef01234567', 'nosha');
+  assert.equal(nosha.status, 64); assert.match(nosha.stderr, /0123456/);
+  assert.equal(fs.existsSync(path.join(tmp, 'o-bad-wt', '_arms')), false, 'nothing was set up');
+});
+
+test('repo cwd: --dry-run names the repository, checkout and sha, and the case caps, and clones nothing', T, () => {
+  const W = makeWorld('dry');
+  const c = W.mkCase('dry', `cwd: repo:app\nbase: ${W.app.c1}\nmax_min: 150\nmax_turns: 250`);
+  const r = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', path.join(tmp, 'o-dry-repo'), '--harness', `node ${fake}`, '--dry-run'], { EOS_VAULT: '' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(`repo app: ${fwd(W.app.dir)} at ${W.app.c1.slice(0, 7)}`), r.stdout);
+  assert.match(r.stdout, /trial: dry prev t1 .*150 min.*250 turns/);
+  assert.equal(fs.existsSync(path.join(tmp, 'o-dry-repo', '_arms')), false);
+});
+
+test('repo cwd: --setup-only makes the trial tree and Vault of each repo case, shows them and tears them down; no model, no credential', T, () => {
+  const W = makeWorld('setup');
+  const c = W.mkCase('setup', `cwd: repo:app\nbase: ${W.app.c1}`);
+  const before = refsOf(W.app.dir);
+  const r = run(['run', '--cases', c, '--setup-only'], { CLAUDE_CODE_OAUTH_TOKEN: '', ANTHROPIC_API_KEY: '', EOS_VAULT: '' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /origin\s+https:\/\/example\.invalid\/acme\/app\.git \(fetch\)/);
+  assert.match(r.stdout, /no-push\.invalid.*\(push\)/);
+  assert.match(r.stdout, new RegExp(`HEAD detached at ${W.app.c1.slice(0, 7)}`));
+  assert.match(r.stdout, /project: p1/, 'which-lite resolves the project from the clone and the scratch Vault');
+  assert.match(r.stdout, /removed: true/);
+  const dir = r.stdout.match(/trial dir: (.+)/)[1].trim();
+  assert.equal(fs.existsSync(dir), false);
+  assert.equal(refsOf(W.app.dir), before);
+});
+
+test('a case sets its own caps: max_min and max_turns in case.yaml beat the defaults, which stay for other cases', T, () => {
+  const log = path.join(tmp, 'caps.log');
+  const mine = path.join(tmp, 'cases', 'caps-mine');
+  w(path.join(mine, 'case.yaml'), 'schema_version: "1.1"\nname: caps-mine\ncwd: empty\nmax_min: 150\nmax_turns: 250\n');
+  w(path.join(mine, 'prompt.md'), 'Do it.\n'); w(path.join(mine, 'graders', '01.md'), passCode);
+  const plain = makeCase('caps-plain', { graders: { '01.md': passCode } });
+  const dry = run(['run', '--cases', mine, plain, '--arms', 'prev=v1', '--trials', '1', '--out', path.join(tmp, 'o-caps0'), '--harness', `node ${fake}`, '--dry-run']);
+  assert.match(dry.stdout, /trial: caps-mine prev t1 .*150 min.*250 turns/);
+  assert.match(dry.stdout, /trial: caps-plain prev t1 .*90 min.*150 turns/);
+  const r = run(['run', '--cases', mine, plain, '--arms', 'prev=v1', '--trials', '1', '--out', path.join(tmp, 'o-caps'), '--harness', `node ${fake}`], { FAKE_LOG: log });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const turns = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => !x.argv[x.argv.indexOf('-p') + 1].startsWith('You are a grader')).map((x) => x.argv[x.argv.indexOf('--max-turns') + 1]).sort();
+  assert.deepEqual(turns, ['150', '250']);
 });

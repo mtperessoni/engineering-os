@@ -2,7 +2,7 @@
 // eval runner (plan 040, slice 5a): runs eval cases against two Core versions (arms) with a headless harness, grades
 // each trial and compares the arms. Node, no dependencies. Format: docs/standards/evaluation/formats-and-runner.md.
 //   node tools/eval/runner.mjs run --cases <case dir>... --arms prev=<git ref>,new=<git ref> --trials 3 --out <dir>
-//        [--harness <cmd>] [--max-min 90] [--max-turns 150] [--repo <Core repo>] [--vault <Vault>] [--allow-skills a,b] [--dry-run]
+//        [--harness <cmd>] [--max-min 90] [--max-turns 150] [--repo <Core repo>] [--vault <Vault>] [--allow-skills a,b] [--dry-run | --setup-only]
 //        (the Vault is read only: the fixture template and the fixture project; each trial writes to a scratch Vault)
 //   node tools/eval/runner.mjs report --results <file> --prev <arm> --new <arm> [--gate a,b] [--flaky a,b] [--new-cases a,b] [--k 3] [--max-trials 9]
 // Exit: run 0 done, 3 no auth, 64 usage; report 0 accept, 1 regression or reject, 2 inconclusive, 64 usage or results recorded twice.
@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { locateVault } from '../lib/locate.mjs';
+import { parse as parseYaml } from '../lib/yaml-subset.mjs';
 
 const slash = (p) => p.replace(/\\/g, '/');
 const CORE_PARTS = ['rules', 'playbooks', 'agents', 'tools', 'evals'];
@@ -362,7 +363,106 @@ function readCase(dir) {
   const gdir = path.join(dir, 'graders');
   const graders = fs.existsSync(gdir) ? fs.readdirSync(gdir).filter((f) => f.endsWith('.md')).sort().map((f) => parseGrader(fs.readFileSync(path.join(gdir, f), 'utf8'), f)) : [];
   const tag = fm.tags?.match(/\[\s*([^,\]\s]+)/)?.[1];
-  return { dir, name, cwd: field('cwd') ?? 'empty', suite: field('suite') ?? 'capability', prompt: body, component: tag ? `playbook:${tag}` : `case:${name}`, graders };
+  const cap = (k) => { const n = Number(field(k)); return Number.isFinite(n) && n > 0 ? n : null; };
+  const cwd = field('cwd') ?? 'empty';
+  return { dir, name, cwd, base: field('base') ?? null, repos: parseRepoCwd(cwd, field('base')), maxMin: cap('max_min'), maxTurns: cap('max_turns'), suite: field('suite') ?? 'capability', prompt: body, component: tag ? `playbook:${tag}` : `case:${name}`, graders };
+}
+
+// ---------- repo cwds: a case on a real repository (plan 064, slice 0c) ----------
+
+const NO_PUSH = 'https://no-push.invalid/';
+const MAP_FILES = ['project.yaml', 'environment.md', 'conventions.md', 'INDEX.md', '_topics.yaml', 'taxonomy.md', 'extensions'];
+
+/** `repo:<key>[@<sha>][+<key>[@<sha>]...]`: the repositories of a case; a sha missing from the cwd is the case's `base`.
+ *  Null for any other cwd. */
+export function parseRepoCwd(cwd, base) {
+  const m = /^repo:(.*)$/.exec(String(cwd ?? ''));
+  if (!m) return null;
+  const list = m[1].split('+').map((s) => s.trim()).filter(Boolean).map((p) => { const [key, sha] = p.split('@'); return { key, sha: sha || base || null }; });
+  if (!list.length || list.some((r) => !/^[A-Za-z0-9_-]+$/.test(r.key) || (r.sha && !/^[0-9a-f]{7,40}$/i.test(r.sha)))) throw new Error(`bad repo cwd "${cwd}": expected repo:<key>[@<sha>][+<key>...]`);
+  return list;
+}
+
+/** The Vault project folder a case lives in: the nearest folder above it that holds a project.yaml. */
+export function projectDirOf(caseDir) {
+  for (let d = path.dirname(path.resolve(caseDir)); path.dirname(d) !== d; d = path.dirname(d)) if (fs.existsSync(path.join(d, 'project.yaml'))) return d;
+  return null;
+}
+
+const remoteKey = (u) => String(u ?? '').trim().replace(/^[a-z+]+:\/\/([^@/]*@)?/i, '').replace(/^[^@/:]+@/, '').replace(/^([^/:]+):/, '$1/').replace(/\.git$/i, '').replace(/\/+$/, '').toLowerCase();
+
+/** The owner's own checkout of a repository: the first of its `checkout:` and `paths:` that is a primary clone (its
+ *  .git is a folder: a linked worktree is never used) whose origin is the repository's remote. */
+export function findCheckout(repo) {
+  const cand = [...(repo.checkout ? [repo.checkout] : []), ...(repo.paths ?? []).filter((p) => !String(p).includes('*'))];
+  for (const p of cand) {
+    const dotGit = path.join(p, '.git');
+    try { if (!fs.statSync(dotGit).isDirectory()) continue; } catch { continue; }
+    let url; try { url = git(p, 'config', '--get', 'remote.origin.url'); } catch { continue; }
+    if (repo.remote && !remoteKey(url).includes(remoteKey(repo.remote))) continue;
+    return { dir: p, url };
+  }
+  return null;
+}
+
+/** Resolve a repo case before anything is made: its project folder, each repository's checkout and the sha in it. */
+export function resolveRepoCase(c) {
+  const projectDir = projectDirOf(c.dir);
+  if (!projectDir) throw new Error(`case ${c.name}: no project.yaml above ${slash(c.dir)} (a repo: case lives in a Vault project folder)`);
+  const text = fs.readFileSync(path.join(projectDir, 'project.yaml'), 'utf8');
+  const repos = parseYaml(text).repos ?? {};
+  const list = c.repos.map((r) => {
+    const def = repos[r.key];
+    if (!def) throw new Error(`case ${c.name}: repository "${r.key}" is not in ${slash(path.join(projectDir, 'project.yaml'))}`);
+    const found = findCheckout({ remote: def.remote, paths: def.paths, checkout: def.checkout });
+    if (!found) throw new Error(`case ${c.name}: no primary checkout of "${r.key}" (remote ${def.remote ?? '?'}) among its paths; a linked worktree or a clone of another remote is never used`);
+    if (r.sha) { try { git(found.dir, 'rev-parse', '--verify', '--quiet', `${r.sha}^{commit}`); } catch { throw new Error(`case ${c.name}: commit ${r.sha} is not in ${slash(found.dir)} (git fetch it there first)`); } }
+    const sha = r.sha ? git(found.dir, 'rev-parse', `${r.sha}^{commit}`) : git(found.dir, 'rev-parse', 'HEAD');
+    return { key: r.key, sha, pinned: !!r.sha, checkout: found.dir, url: found.url, name: path.basename(found.dir) };
+  });
+  return { projectDir, id: path.basename(projectDir), repos: list };
+}
+
+/** A local clone of the owner's checkout, never a worktree: shared objects, its origin URL kept so the project still
+ *  resolves by remote, no URL to push to, detached at the sha. With a sha the tree is cut there: no branch, remote ref
+ *  or tag is left, so `git log --all` reaches nothing later. Without one it is detached at the checkout's HEAD and
+ *  keeps the checkout's own remote-tracking refs (a read-only view of the repository today). */
+export function cloneRepo(r, dest) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  execFileSync('git', ['clone', '--shared', '--no-checkout', '--no-tags', '-q', r.checkout, dest], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  const g = (...a) => git(dest, ...a);
+  g('config', 'remote.origin.url', r.url);
+  g('config', 'remote.origin.pushurl', NO_PUSH);
+  g('checkout', '-q', '--detach', r.sha);
+  // Every ref goes at once, by removing the files: `update-ref -d` per ref needs a lock file named after the ref, and a
+  // long branch name of a real repository is past the Windows path limit. The reflogs go too: the first entry of
+  // logs/HEAD names the checkout's tip.
+  const gd = path.join(dest, '.git');
+  fs.rmSync(path.join(gd, 'packed-refs'), { force: true });
+  fs.rmSync(path.join(gd, 'logs'), { recursive: true, force: true });
+  for (const s of ['heads', 'remotes', 'tags']) { fs.rmSync(path.join(gd, 'refs', s), { recursive: true, force: true }); fs.mkdirSync(path.join(gd, 'refs', s), { recursive: true }); }
+  if (!r.pinned) {
+    // No sha: the owner's own view of origin (its remote-tracking refs, short names only), read-only, for code reads at origin/<branch>.
+    const names = git(r.checkout, 'for-each-ref', '--format=%(refname)', 'refs/remotes/origin').split('\n').filter((n) => n && n.length <= 60 && !n.endsWith('/HEAD'));
+    for (let i = 0; i < names.length; i += 50) git(dest, 'fetch', '-q', '--no-tags', r.checkout, ...names.slice(i, i + 50).map((n) => `+${n}:${n}`));
+  }
+  return dest;
+}
+
+/** The trial's tree for a repo case: one repository is the trial dir itself (the agent starts in it and its origin names
+ *  the project); several are folders of it, one per checkout. */
+function makeRepoTrialDir(c, dest, plan) {
+  if (plan.repos.length === 1) return cloneRepo(plan.repos[0], dest);
+  fs.mkdirSync(dest, { recursive: true });
+  for (const r of plan.repos) cloneRepo(r, path.join(dest, r.name));
+  return dest;
+}
+
+/** The scratch Vault of a repo case: the project's maps and binding, never its tickets, metrics or evals. */
+function makeProjectVault(dest, plan) {
+  const to = path.join(dest, 'projects', plan.id);
+  fs.mkdirSync(to, { recursive: true });
+  for (const f of MAP_FILES) if (fs.existsSync(path.join(plan.projectDir, f))) fs.cpSync(path.join(plan.projectDir, f), path.join(to, f), { recursive: true });
 }
 
 /** Extract rules/, playbooks/, agents/, tools/, evals/ of a ref into <arm>/core; make the isolated config in <arm>/cfg. */
@@ -404,16 +504,18 @@ function vaultInputs(repo, flag) {
 
 /** A scratch Vault per trial (EOS_VAULT): the trial's run records land there, never in the real Vault, so a trial is
  *  never read as a field run. It holds a copy of the fixture project only. */
-function makeScratchVault(dest, project) {
+function makeScratchVault(dest, project, c) {
   fs.mkdirSync(path.join(dest, 'projects'), { recursive: true });
-  if (project) fs.cpSync(project, path.join(dest, 'projects', 'fixture'), { recursive: true });
+  if (c?.plan) makeProjectVault(dest, c.plan); // a repo case: its own project's maps and binding, not the fixture
+  else if (project) fs.cpSync(project, path.join(dest, 'projects', 'fixture'), { recursive: true });
 }
 
 function makeTrialDir(c, arm, dest, template) {
   if (c.cwd === 'fixture:prepare' || c.cwd === 'fixture:doc-sample') {
     const args = [path.join(arm.core, 'evals', 'fixtures', 'prepare.mjs'), ...(c.cwd === 'fixture:doc-sample' ? ['--doc-sample'] : []), dest, ...(c.cwd === 'fixture:prepare' ? ['--template', template] : [])];
     execFileSync(process.execPath, args, { windowsHide: true, stdio: 'pipe', env: { ...process.env, EOS_CORE: arm.core } });
-  } else if (c.cwd === 'empty') fs.mkdirSync(dest, { recursive: true });
+  } else if (c.repos) makeRepoTrialDir(c, dest, c.plan);
+  else if (c.cwd === 'empty') fs.mkdirSync(dest, { recursive: true });
   else throw new Error(`unknown cwd "${c.cwd}" in case ${c.name}`);
 }
 
@@ -424,11 +526,12 @@ function removeTrialDir(c, arm, dest) {
 
 // ---------- one trial ----------
 
-async function grade(c, ctx, { trialDir, trialVault, transcript, judgeCfg, judgeDir }) {
+async function grade(c, ctx, { trialDir, trialVault, transcript, judgeCfg, judgeDir, core }) {
   const results = [];
   for (const g of c.graders) {
     if (g.type === 'code') {
-      const r = await runShell(g.command, { cwd: trialDir, env: { EOS_TRIAL_DIR: trialDir, EOS_TRIAL_VAULT: trialVault, EOS_TRANSCRIPT: transcript }, maxMs: CODE_GRADER_MAX_MS });
+      // EOS_CORE and EOS_VAULT are the arm's Core and the trial's Vault, as the agent saw them; EOS_TRIAL_VAULT is the same Vault.
+      const r = await runShell(g.command, { cwd: trialDir, env: { EOS_TRIAL_DIR: trialDir, EOS_TRIAL_VAULT: trialVault, EOS_TRANSCRIPT: transcript, EOS_CORE: core, EOS_VAULT: trialVault }, maxMs: CODE_GRADER_MAX_MS });
       results.push({ id: g.id, type: 'code', blocking: g.blocking, pass: r.timedOut ? null : r.code === 0, evidence: r.timedOut ? 'grader timed out' : `exit ${r.code}; ${r.out.trim().slice(-300)}` });
     } else {
       const prompt = `You are a grader. Judge the criterion below against the evidence on disk. Read the transcript (JSON lines) and inspect the trial directory and the trial's Vault (its run records) with your tools; do not modify anything.\n\nCriterion:\n${g.text}\n\nTrial directory: ${slash(trialDir)}\nTrial Vault: ${slash(trialVault)}\nTranscript: ${slash(transcript)}\n\nEnd your answer with one JSON object and nothing after it: {"pass": true|false|null, "evidence": "<one or two sentences>"}. Use null when you cannot tell.`;
@@ -455,10 +558,11 @@ async function runTrial(c, arm, k, ctx) {
   const record = { schema: 1, date: started, run: ctx.run, trial_id: tid, component: c.component, version: `${arm.ref}@${arm.sha}`, suite: c.suite, harness: 'claude-code', harness_version: '', model: '', arm: arm.name, case: c.name, trial: k, pass: null, score: 0, tokens: { input: 0, output: 0, cache_read: 0, total: 0 }, time_ms: 0, tool_calls: { total: 0, errors: 0, rereads: 0 }, activated: [], files_read: 0, transcript, notes: '' };
   let keep = true;
   try {
-    makeScratchVault(trialVault, ctx.fixtureProject);
+    makeScratchVault(trialVault, ctx.fixtureProject, c);
     makeTrialDir(c, arm, trialDir, ctx.template);
     const t0 = Date.now();
-    const h = await runHarness(ctx.harness, { prompt: c.prompt, maxTurns: ctx.maxTurns, cwd: trialDir, env: { CLAUDE_CONFIG_DIR: arm.cfg, EOS_CORE: arm.core, EOS_VAULT: trialVault }, maxMs: ctx.maxMs, stdoutFile: transcript });
+    const maxMin = c.maxMin ?? ctx.maxMin; const maxTurns = c.maxTurns ?? ctx.maxTurns; // a case may need more than the default
+    const h = await runHarness(ctx.harness, { prompt: c.prompt, maxTurns, cwd: trialDir, env: { CLAUDE_CONFIG_DIR: arm.cfg, EOS_CORE: arm.core, EOS_VAULT: trialVault }, maxMs: maxMin * 60000, stdoutFile: transcript });
     const p = parseTranscript(fs.readFileSync(transcript, 'utf8'));
     Object.assign(record, { tokens: p.tokens, time_ms: p.time_ms || Date.now() - t0, tool_calls: p.tool_calls, activated: p.activated, files_read: p.files_read, model: p.model, harness_version: p.harness_version });
     const foreign = p.init_skills.filter((s) => !arm.installed.includes(s) && !ctx.allowSkills.includes(s));
@@ -470,9 +574,9 @@ async function runTrial(c, arm, k, ctx) {
     else if (p.error) record.error = p.error + (h.stderr ? `; stderr: ${h.stderr.trim().slice(-200)}` : '');
     if (record.capped) {
       record.pass = false;
-      record.notes = record.capped === 'time' ? `time cap of ${ctx.maxMin} min reached; harness killed` : `turn cap of ${ctx.maxTurns} reached`;
+      record.notes = record.capped === 'time' ? `time cap of ${maxMin} min reached; harness killed` : `turn cap of ${maxTurns} reached`;
     } else if (!record.error) {
-      const graded = await grade(c, ctx, { trialDir, trialVault, transcript, judgeCfg: ctx.judgeCfg, judgeDir: ctx.judgeDir });
+      const graded = await grade(c, ctx, { trialDir, trialVault, transcript, judgeCfg: ctx.judgeCfg, judgeDir: ctx.judgeDir, core: arm.core });
       record.graders = graded;
       record.score = graded.length ? graded.filter((g) => g.pass === true).length / graded.length : 0;
       const verdict = (gs) => (gs.some((g) => g.pass === false) ? false : gs.length && gs.every((g) => g.pass === true) ? true : null);
@@ -505,15 +609,55 @@ function opts(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) continue;
     const key = a.slice(2);
-    if (key === 'dry-run') { o[key] = true; continue; }
+    if (key === 'dry-run' || key === 'setup-only') { o[key] = true; continue; }
     if (key === 'cases') { while (argv[i + 1] && !argv[i + 1].startsWith('--')) o.cases.push(argv[++i]); continue; }
     o[key] = argv[++i];
   }
   return o;
 }
 
+/** `run --setup-only`: make each repo case's trial tree and scratch Vault, show what a trial would start in (remotes,
+ *  HEAD, refs, the Vault, the project the resolver finds) and tear it down. No model, no credential, no arm. */
+function setupOnly(cases) {
+  const detached = (d) => { try { git(d, 'symbolic-ref', '-q', 'HEAD'); return false; } catch { return true; } };
+  const resolver = path.join(import.meta.dirname, '..', 'which-lite.mjs');
+  let bad = 0;
+  for (const c of cases) {
+    if (!c.plan) { console.log(`case ${c.name}: cwd ${c.cwd} is not a repo case; nothing to set up`); continue; }
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-eval-setup-'));
+    const trialDir = path.join(work, 'trial'); const trialVault = path.join(work, 'vault');
+    try {
+      makeScratchVault(trialVault, null, c);
+      makeTrialDir(c, null, trialDir, null);
+      console.log(`case ${c.name}: trial dir: ${slash(trialDir)}`);
+      const dirs = c.plan.repos.length === 1 ? [trialDir] : c.plan.repos.map((r) => path.join(trialDir, r.name));
+      for (const d of dirs) {
+        const count = (...s) => git(d, 'for-each-ref', '--format=%(refname)', ...s).split('\n').filter(Boolean).length;
+        console.log(`repo ${path.basename(d)}:\n${git(d, 'remote', '-v').split('\n').map((l) => `  ${l}`).join('\n')}\n  ${detached(d) ? 'HEAD detached at' : 'HEAD on a branch at'} ${git(d, 'rev-parse', '--short=12', 'HEAD')} (${git(d, 'rev-parse', 'HEAD')})`);
+        console.log(`  refs: ${count('refs/heads')} branch(es), ${count('refs/remotes')} remote-tracking, ${count('refs/tags')} tag(s); git log --all: ${git(d, 'rev-list', '--all', '--count')} commit(s)`);
+      }
+      console.log(`scratch Vault projects/${c.plan.id}: ${fs.readdirSync(path.join(trialVault, 'projects', c.plan.id)).sort().join(', ')}`);
+      const w = spawnSync(process.execPath, [resolver, '--cwd', dirs[0]], { encoding: 'utf8', windowsHide: true, env: { ...process.env, EOS_VAULT: trialVault } });
+      const f = Object.fromEntries(String(w.stdout).split('\n').map((l) => l.split(/:\s+/)).filter((p) => p.length === 2));
+      console.log(`project: ${f.id ?? `UNRESOLVED (exit ${w.status})`} repo: ${f.repo ?? '?'} (which-lite, EOS_VAULT the scratch Vault)`);
+      if (!f.id) bad++;
+    } catch (e) { console.error(`setup of ${c.name} failed: ${e.message}`); bad++; }
+    let removed = false;
+    try { removeTrialDir(c, null, trialDir); fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 }); removed = !fs.existsSync(work); } catch (e) { console.error(`teardown of ${c.name}: ${e.message}`); }
+    console.log(`removed: ${removed}`);
+    if (!removed) bad++;
+  }
+  return bad ? 1 : 0;
+}
+
 async function cmdRun(argv) {
   const o = opts(argv);
+  if (o['setup-only']) {
+    if (!o.cases.length) { console.error('usage: runner.mjs run --cases <dir>... --setup-only'); return 64; }
+    let cases;
+    try { cases = o.cases.map((d) => { const c = readCase(path.resolve(d)); if (c.repos) c.plan = resolveRepoCase(c); return c; }); } catch (e) { console.error(`runner: ${e.message}`); return 64; }
+    return setupOnly(cases);
+  }
   const arms = parseArms(o.arms);
   if (!o.cases.length || arms.length < 1 || arms.some((a) => !a.name || !a.ref) || !o.out) {
     console.error('usage: runner.mjs run --cases <dir>... --arms prev=<ref>,new=<ref> --trials 3 --out <dir> [--harness <cmd>] [--max-min 90] [--max-turns 150] [--dry-run]');
@@ -528,6 +672,8 @@ async function cmdRun(argv) {
   const repo = path.resolve(o.repo ?? git(process.cwd(), 'rev-parse', '--show-toplevel'));
   const out = path.resolve(o.out);
   const cases = o.cases.map((d) => readCase(path.resolve(d)));
+  // A repo case is resolved before anything is made: a missing checkout or sha stops the run, not a trial.
+  try { for (const c of cases) if (c.repos) c.plan = resolveRepoCase(c); } catch (e) { console.error(`runner: ${e.message}`); return 64; }
   for (const a of arms) a.sha = git(repo, 'rev-parse', '--short', a.ref);
   const runId = `run-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 17)}-${Math.random().toString(36).slice(2, 6)}`;
   const plan = cases.map((c) => ({ c, order: shuffle(arms) }));
@@ -540,8 +686,9 @@ async function cmdRun(argv) {
     return 64;
   }
   if (dry) {
-    console.log(`dry-run: ${cases.length * arms.length * trials} trial(s) planned (${cases.length} case(s) x ${arms.length} arm(s) x ${trials} trial(s)), at most ${CONCURRENCY} in parallel, ${maxMin} min and ${maxTurns} turns each; nothing is spawned`);
-    for (const { c, order } of plan) for (let k = 1; k <= trials; k++) for (const a of order) console.log(`trial: ${c.name} ${a.name} t${k} (ref ${a.ref}@${a.sha}) cwd ${c.cwd} graders ${c.graders.length}`);
+    console.log(`dry-run: ${cases.length * arms.length * trials} trial(s) planned (${cases.length} case(s) x ${arms.length} arm(s) x ${trials} trial(s)), at most ${CONCURRENCY} in parallel, ${maxMin} min and ${maxTurns} turns each unless a case sets its own; nothing is spawned`);
+    for (const { c } of plan) for (const r of c.plan?.repos ?? []) console.log(`repo ${r.key}: ${slash(r.checkout)} at ${r.sha.slice(0, 12)} (${r.pinned ? 'pinned' : 'the checkout HEAD'}), a shared local clone with a push URL that cannot be reached; project ${c.plan.id}`);
+    for (const { c, order } of plan) for (let k = 1; k <= trials; k++) for (const a of order) console.log(`trial: ${c.name} ${a.name} t${k} (ref ${a.ref}@${a.sha}) cwd ${c.cwd} graders ${c.graders.length} caps ${c.maxMin ?? maxMin} min ${c.maxTurns ?? maxTurns} turns`);
     for (const a of arms) console.log(`config: ${a.name} ${slash(path.join(armRoot(a), 'cfg'))} core ${slash(path.join(armRoot(a), 'core'))} (git archive ${a.ref}: ${CORE_PARTS.join(', ')})`);
     console.log(`results: ${slash(path.join(out, 'results.jsonl'))}`);
     return 0;
