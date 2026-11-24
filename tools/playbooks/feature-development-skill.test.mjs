@@ -70,10 +70,10 @@ test('a change asked at validation has a way out: its clean round is what passes
   assert.match(validate, /`evidence` `sheets\/validate\.md`/);
 });
 
-test('the pid reaches the ledger: the heredoc that records a server is unquoted', T, () => {
+test('the pid reaches the ledger: a server starts through proc, which writes the pid itself (proc.test.mjs proves the line)', T, () => {
   const t = read('references/tests.md');
-  assert.match(t, /P=\$!/);
-  assert.match(t, /--batch - <<EOF`[^\n]*"pid":\$P/);
+  assert.match(t, /proc\.mjs" start \{run\}[^\n]*--lines/);
+  assert.match(t, /it prints the pid/);
 });
 
 test('review rounds outside Review count in the 3, and a run with none left asks', T, () => {
@@ -89,8 +89,8 @@ test('a fix to product code in the test phase gets the full suite again, so "cle
 
 test('the test subagent is told how to record its servers, and the rule allows it', T, () => {
   const t = read('references/tests.md');
-  assert.match(t, /process \{"command":[^}]*"event":"started","pid":/);
-  assert.match(t, /"event":"stopped"/);
+  assert.match(t, /proc\.mjs" start \{run\}/);
+  assert.match(t, /proc\.mjs stop \{run\} --pid <pid>[^\n]*writes `stopped`/);
   assert.match(rule('delivery.md', 'R-AGT-01'), /feature-development/);
 });
 
@@ -214,7 +214,7 @@ test('plan 057 review: every later fix has an owner, and the build lines pass th
   assert.match(b, /existing test fails before the first edit/);
   assert.match(read('assets/map-brief.md'), /`path:symbol:lines@sha12 — today: <what it does> — what changes — model to copy — test`/);
   const build = skill().slice(skill().indexOf('## Build'), skill().indexOf('## Review'));
-  assert.match(build, /rewrites `subagents\/build-id\.txt`/);
+  assert.match(build, /appends the new subagent's `id` line to `subagents\/build-progress\.txt`/);
   assert.match(build, /per continuation/);
   assert.match(build, /existing test fails before the first edit[^.]*asked now/);
   assert.match(skill().slice(skill().indexOf('## Review'), skill().indexOf('## Validate')), /Medium or Low is fixed once when cheap, by the build subagent in the same continuation/);

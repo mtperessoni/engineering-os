@@ -83,9 +83,9 @@ test('the contract reuses a ticket already read, and a progress message says no 
   assert.match(c, /no reply needed/);
 });
 
-test('bug-resolution: the estimate counts the e2e reruns a UI change brings, and the brief shows a valid process line', T, () => {
+test('bug-resolution: the estimate counts the e2e reruns a UI change brings, and the brief has its processes written by proc', T, () => {
   assert.match(read('_shared', 'estimating.md'), /one e2e rerun round per UI change/);
-  assert.match(read('bug-resolution', 'assets', 'investigate-brief.md'), /process \{"command":/);
+  assert.match(read('bug-resolution', 'assets', 'investigate-brief.md'), /every process through `proc start` and `proc stop`/);
 });
 
 // Plan 039: raw output never lands in a run; leftovers go through housekeeping C8 to C10.
@@ -96,7 +96,7 @@ test('raw output stays out of the run, and housekeeping prunes the leftovers', T
   assert.match(read('feature-development', 'SKILL.md'), /`<tmp>\/eos\/<run name>\/` \(\[R-OPS-02\]\), never in `<run>`/);
   const tests = read('feature-development', 'references', 'tests.md');
   assert.match(tests, /raw output and browser traces go to `<tmp>\/eos\/<run name>\/`, never into the run/);
-  assert.match(tests, /raw output to `<tmp>\/eos\/<run name>\/` and its summary/);
+  assert.match(tests, /raw output in `<tmp>\/eos\/<run name>\/`, command, exit code, counts and tree/);
   for (const [pb, f] of [['bug-resolution', 'investigate-brief.md'], ['ticket-tester', 'prove-brief.md'], ['ticket-tester', 'fix-brief.md']]) {
     assert.match(read(pb, 'assets', f), /\*\*Never\.\*\* Write `ledger\.jsonl` or `state\.yaml`; write raw command output[^;]* into `\{run\}`: it goes to `<tmp>\/eos\/\{run name\}\/`/, f);
   }

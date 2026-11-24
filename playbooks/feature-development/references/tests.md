@@ -25,7 +25,7 @@ Machine-wide services (a `redis` or database container, the main checkout's `nod
 
 Each spec sets a timeout of 90 s per test, and the flows run in the order the plan lists them; a discovery spec runs once per screen, never per test. On 2026-11-09 discovery specs at the default 3-minute timeout spent most of an e2e subagent's calls.
 
-Every server you start is recorded in the command that starts it, and again in the one that stops it: start it in the background, `P=$!`, then `node "$EOS_CORE/tools/run-state/ledger.mjs" append {run} --batch - <<EOF`, unquoted so the pid expands, then `process {"command":"<the command>","event":"started","pid":$P}`, then `EOF`; on stopping, the same line with `"event":"stopped"`.
+Every server you start goes through `proc` (contract §4b), which starts it hidden and detached and writes its `started` line: `node "$EOS_CORE/tools/run-state/proc.mjs" start {run} --lines {run}/subagents/tests-lines.txt -- <the command>`; it prints the pid. Stop it with `proc.mjs stop {run} --pid <pid> --lines ...`, which writes `stopped`. The checks of this step run through `check.mjs` the same way.
 
 - Backend: start the real API from this worktree, never mocks. Exercise each criterion's endpoint over HTTP, keeping the script and output in {run}/evidence/, then run the repository's whole API test suite against it.
 - UI: write Playwright specs in {folder}, one per flow, reaching the exact state each criterion names (a loading state needs a held request, an error needs a forced one). Read the page by its text snapshot before any screenshot ([R-CTX-01]). Before a flow's first spec, explore it with a short discovery spec: reach the screen, print its text snapshot and the requests it makes, learn the selectors, then write the spec. Headless is how the browser runs, never a reason to skip this. A discovery spec proves nothing and is not kept.
@@ -46,7 +46,7 @@ Commit the specs, unless the folder is git-ignored or the team's conventions for
 
 ## 3. The full suite once
 
-After every server has stopped, never alongside a dev server or e2e run on this machine: the saturated machine fails them. Start `full_suite` once, detached from the session and hidden ([R-OPS-03]), its exact command recorded, its PID in a `process` line, raw output to `<tmp>/eos/<run name>/` and its summary (command, exit code, counts, failing tests with their message) to `evidence/suite-<repo>-<sha12>.txt`. While it runs, render the ship bodies, then wait for it in this turn with Monitor.
+After every server has stopped, never alongside a dev server or e2e run on this machine: the saturated machine fails them. Start `full_suite` once through `proc start` (detached and hidden, [R-OPS-03]; its `process` line and PID written by the tool), and when it ends record it with `check` (`--id E-suite-<repo>`; raw output in `<tmp>/eos/<run name>/`, command, exit code, counts and tree on the `evidence` line, no summary file). While it runs, render the ship bodies, then wait for it in this turn with Monitor.
 
 A failure: rerun only the failed test files at the base SHA in the detached worktree of Build (`<main>-<subject>-<run>-base-<sha12>`, made now when there is none, and kept). Failing there too: not yours, report it, never fix or skip it. Not failing there: it is this change's, so fix it.
 

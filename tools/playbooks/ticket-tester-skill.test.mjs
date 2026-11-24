@@ -93,7 +93,7 @@ test('no ledger line is appended twice, and none is left behind', T, () => {
   const resume = read(CORE, 'playbooks', '_shared', 'resume.md');
   assert.match(resume, /First append any `subagents\/<name>-lines\.txt` left/);
   assert.match(contract, /--batch @<run>\/subagents\//, 'a batch path resolves against the working directory');
-  assert.match(contract, /subagents\/<name>-id\.txt/);
+  assert.match(contract, /subagents\/<name>-progress\.txt` as the line `id <ID>`/);
   assert.match(resume, /E-<step>-dev-<n>/);
   const fix = read(SKILL, 'assets', 'fix-brief.md');
   assert.match(fix, /subagents\/fix-r<n>-lines\.txt/);

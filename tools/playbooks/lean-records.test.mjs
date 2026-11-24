@@ -182,6 +182,29 @@ test('2b: a small-fix fixture run validates with at most 15 authored record file
   assert.ok(authored.length <= 15, `${authored.length} authored record files`);
 });
 
+// Plan 064 slice 2: the tools write the facts, the model the judgments; each document is written once.
+test('064: the contract routes checks, processes, commits, answers and state keys through their tools', T, () => {
+  const c = read('_shared', 'run-contract.md');
+  for (const re of [/`check <run> --id/, /`proc start <run>/, /`commit <run> --message/, /`ledger\.mjs answers <run> --sheet/, /`ledger\.mjs set <run> <key> <value>`/, /\*\*One batch per step boundary\.\*\*/, /\*\*Documents written once\*\*/, /`validate` is read from the append of a gate line/]) assert.match(c, re, String(re));
+  for (const f of ['check', 'proc', 'commit', 'answers', 'state-set']) assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'run-state', `${f}.mjs`)), f);
+  assert.match(read('_shared', 'operational-efficiency.md'), /## 7\. Records: the tool writes the fact/);
+});
+
+test('064: a subagent brief names the tools for checks, processes and commits, never a hand-written line for them', T, () => {
+  for (const f of [['bug-resolution', 'assets', 'fix-brief.md'], ['bug-resolution', 'assets', 'investigate-brief.md'], ['ticket-tester', 'assets', 'fix-brief.md'], ['ticket-tester', 'assets', 'prove-brief.md']]) {
+    const t = read(...f);
+    assert.match(t, /through `check`/, f.join('/'));
+    assert.match(t, /through `proc/, f.join('/'));
+    assert.doesNotMatch(t, /\(`step`, `evidence`, `process`/, `${f.join('/')}: asks for a hand-written process line`);
+  }
+  assert.match(read('feature-development', 'references', 'tests.md'), /proc\.mjs" start/);
+});
+
+test('064: no playbook keeps a subagent id file; the id is a line of the progress file (a document nothing later reads)', T, () => {
+  assert.deepEqual(hitsOf(/-id(?:-<repo>)?\.txt/), []);
+  assert.match(read('_shared', 'run-contract.md'), /as the line `id <ID>`/);
+});
+
 test('no playbook keeps an appended staging copy or asks a step line for its model', T, () => {
   const hits = walk(PLAYBOOKS).flatMap((f) => {
     const t = fs.readFileSync(f, 'utf8');

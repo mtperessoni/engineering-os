@@ -296,7 +296,7 @@ test('the fix subagent is dispatched, and its brief keeps the hand-back interfac
   assert.match(bug('SKILL.md'), /`assets\/fix-brief\.md`/);
   assert.match(rule('R-AGT-01'), /bug-resolution/);
   const p4 = bug('references', 'phases', 'p4-fix.md');
-  for (const token of ['`eos-executor`', '`general-purpose`', 'bound to a skill', 'subagents/fix-id.txt']) assert.ok(p4.includes(token), `p4: ${token}`);
+  for (const token of ['`eos-executor`', '`general-purpose`', 'bound to a skill', 'subagents/fix-progress.txt']) assert.ok(p4.includes(token), `p4: ${token}`);
   assert.ok(bug('references', 'phases', 'p6-verify.md').includes('evidence/final.md'), 'G4 reads it');
   const brief = bug('assets', 'fix-brief.md');
   for (const token of ['subagents/fix-lines.txt', 'subagents/fix-state-<k>.md', '`ceiling`', '`report: done`', 'G4: ']) assert.ok(brief.includes(token), token);

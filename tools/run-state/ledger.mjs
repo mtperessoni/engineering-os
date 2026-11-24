@@ -4,6 +4,10 @@
 //   node ledger.mjs append <run> --batch <@file | ->         one "<kind> <json>" per line; all validated, then one write
 //                                                                  a staging @file inside the run, outside evidence/, is deleted once appended (plan 056)
 //   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs labels` first (ids of the lines being appended count), or nothing is appended, exit 1
+//                                                                  a `set <key> <json>` line in the batch writes that state.yaml key after the lines (all or nothing)
+//   node ledger.mjs set <run> <key> <value>                        write one state.yaml key (dotted path; scalar, flow list or object; not the keys append derives)
+//   node ledger.mjs answers <run> --sheet <kind> [--transcript <file>]   the owner's turn after the sheet's waiting gate becomes `answer` lines
+//                                                                  only in a strict whole-turn form (1A 2B 3A, or go/sim/ok/yes on a one-item sheet); else printed, nothing written (exit 1)
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
 //                                                                  no passing gate cites a run file that does not exist
@@ -27,6 +31,8 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
 import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
+import { planAnswers, sheetItemCount } from './answers.mjs';
+import { applySets, parseValue } from './state-set.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -792,6 +798,8 @@ function readBatch(arg) {
     const line = raw.trim();
     if (!line) continue;
     const n = items.length + 1;
+    const sm = /^set\s+(\S+)\s+(.+)$/.exec(line);
+    if (sm) { items.push({ kind: 'set', key: sm[1], value: sm[2].trim() }); continue; }
     const m = /^(\S+)\s+(.+)$/.exec(line);
     if (!m) throw new Error(`line ${n}: expected <kind> <json>`);
     try { items.push({ kind: m[1], entry: JSON.parse(m[2]) }); } catch (e) { throw new Error(`line ${n}: the entry is not valid JSON: ${e.message}`); }
@@ -809,7 +817,7 @@ function stagingFile(run, arg) {
   return f;
 }
 
-const USAGE = 'usage: ledger.mjs append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" per line, all or nothing) [--check <file>]... | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
+const USAGE = 'usage: ledger.mjs append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" or "set <key> <json>" per line, all or nothing) [--check <file>]... | set <run> <key> <value> | answers <run> --sheet <kind> [--transcript <file>] | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
 
 function main(argv) {
   const [cmd, run, ...all] = argv;
@@ -821,8 +829,14 @@ function main(argv) {
       if (!run || !kind || json === undefined) { console.error(USAGE); return 2; }
       if (kind === '--batch') {
         const warnings = [];
-        const objs = appendMany(path.resolve(run), readBatch(json), { check, warnings });
-        console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')}) at ${objs[0].ts}`);
+        const batch = readBatch(json);
+        const sets = batch.filter((b) => b.kind === 'set');
+        const items = batch.filter((b) => b.kind !== 'set');
+        const stateFile = path.join(path.resolve(run), STATE);
+        if (sets.length) applySets(fs.readFileSync(stateFile, 'utf8'), sets); // refused before anything is written
+        const objs = items.length ? appendMany(path.resolve(run), items, { check, warnings }) : [];
+        if (sets.length) fs.writeFileSync(stateFile, applySets(fs.readFileSync(stateFile, 'utf8'), sets));
+        console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')})${objs.length ? ` at ${objs[0].ts}` : ''}${sets.length ? `; set ${sets.map((x) => x.key).join(', ')}` : ''}`);
         const staged = stagingFile(path.resolve(run), json);
         if (staged) { fs.rmSync(staged, { force: true }); console.log(`deleted the staging file ${path.relative(path.resolve(run), staged).split(path.sep).join('/')}`); }
         for (const w of warnings) console.log(w);
@@ -834,6 +848,35 @@ function main(argv) {
       console.log(`appended ${kind} at ${obj.ts}`);
       for (const w of warnings) console.log(w);
       for (const l of booksLines(path.resolve(run))) console.log(l);
+      return 0;
+    }
+    if (cmd === 'set') {
+      const [key, value] = rest;
+      if (!run || !key || value === undefined) { console.error(USAGE); return 2; }
+      const stateFile = path.join(path.resolve(run), STATE);
+      fs.writeFileSync(stateFile, applySets(fs.readFileSync(stateFile, 'utf8'), [{ key, value }]));
+      console.log(`set ${key}: ${JSON.stringify(parseValue(value))}`);
+      return 0;
+    }
+    if (cmd === 'answers') {
+      const o = {};
+      for (let i = 0; i < rest.length; i += 2) { if (!rest[i]?.startsWith('--') || rest[i + 1] === undefined) { console.error(USAGE); return 2; } o[rest[i].slice(2)] = rest[i + 1]; }
+      if (!run || !o.sheet) { console.error(USAGE); return 2; }
+      const r = path.resolve(run);
+      const { entries } = readLedger(r);
+      const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID ?? entries.filter((e) => e.session).at(-1)?.session;
+      const file = o.transcript ? path.resolve(o.transcript) : findSessionFile(defaultTranscripts(), session);
+      if (!file || !fs.existsSync(file)) { console.log('left to the model: no transcript found for this session; write the answer lines yourself'); return 1; }
+      const sheetFile = path.join(r, 'sheets', `${o.sheet}.md`);
+      const plan = planAnswers(entries, ownerWords(fs.readFileSync(file, 'utf8').split('\n')), o.sheet, { sheetItems: fs.existsSync(sheetFile) ? sheetItemCount(fs.readFileSync(sheetFile, 'utf8')) : undefined });
+      if (!plan.lines.length) {
+        console.log(`left to the model: ${plan.left}`);
+        if (plan.turn !== undefined) console.log(`owner turn: ${JSON.stringify(plan.turn.slice(0, 400))}`);
+        return 1;
+      }
+      const sess = o.transcript ? path.basename(file, '.jsonl') : session;
+      appendMany(r, plan.lines.map((l) => ({ kind: 'answer', entry: { ...l, ...(sess ? { session: sess } : {}) } })), o.transcript ? { transcripts: path.dirname(path.dirname(file)) } : {});
+      console.log(`wrote ${plan.lines.length} answer line(s) on ${o.sheet}: ${plan.lines.map((l) => `${l.item}${l.choice ?? ''}`).join(' ')}${plan.note ? `; ${plan.note}; left to the model` : ''}`);
       return 0;
     }
     if (cmd === 'has') {

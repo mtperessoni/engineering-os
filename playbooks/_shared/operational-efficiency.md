@@ -43,4 +43,11 @@ Inputs for judgment, not a procedure: each line says what to aim for and why it 
 - Re-read only after a compaction, or when another agent or a command may have changed the file.
 - Why: 34 % of the reads of code files repeated the same file and range in the same agent.
 
+## 7. Records: the tool writes the fact
+
+- A fact a command can print is recorded by the command: a check through `check`, a background process through `proc`, a commit through `commit`, a strict owner answer through `ledger.mjs answers`, a `state.yaml` key through `set` in the step's batch. The model writes what only it can judge: a claim, a gate, a summary, an answer that is more than a letter. Details and flags are in run contract §4b.
+- One batch per step boundary, riding on the command that ends the step; `validate` is read at gates and before the hand-back.
+- Each document once: outward texts at ship, a sheet printed once, nothing written that no gate, sheet or report reads.
+- Why: 76 append calls a run, 14 s and 875 output tokens each, and 35 % of the lines the model wrote were check and process lines a command could write; 45 % of run files were cited by no gate, sheet or report.
+
 What this file does not repeat: records riding on the work (EFF-06), exploring a screen before writing its spec (`bug-resolution/references/reproduction.md` §2a), proving once at the end (EFF-08).
