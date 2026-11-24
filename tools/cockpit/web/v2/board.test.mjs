@@ -75,3 +75,32 @@ test('plan 063 S1: the snapshot of the v1 fixture, as the page receives it, rend
   assert.ok(s.projects.length);
   for (const p of s.projects) for (const later of [false, true]) assert.ok(text(viewBoard({ snap: s, ui: { project: p.slug, later }, now: NOW })).length > 0);
 });
+
+// --- plan 063 S1b ------------------------------------------------------------------------------------------------------------
+const sprinted = () => source({ tasks: [
+  task('SHOP-10', 'Dev In-Progress', { type: 'História', subtask_keys: ['SHOP-11', 'SHOP-12'], sprint: { name: 'Sprint 7', state: 'active' } }),
+  task('SHOP-11', 'Tarefas pendentes', { type: 'FE Task', subtask: true, parent: 'SHOP-10', parent_title: `Story ${EVIL}`, sprint: { name: 'Sprint 7', state: 'active' } }),
+  task('SHOP-20', 'Tarefas pendentes', { sprint: { name: 'Sprint 8', state: 'future' } }),
+  task('SHOP-30', 'Tarefas pendentes', { sprint: null }),
+] });
+
+test('plan 063 S1b: the sprint switch, Active sprint by default with its name and counts; Backlog and All on request', T, () => {
+  const out = text(viewBoard({ snap: snap(sprinted()), ui: {}, now: NOW }));
+  assert.match(out, /data-v2-sprint="active"[^>]*aria-pressed="true"/);
+  assert.ok(out.includes('Sprint 7'));
+  assert.ok(out.includes('SHOP-10') && !out.includes('SHOP-20') && !out.includes('SHOP-30'));
+  const backlog = text(viewBoard({ snap: snap(sprinted()), ui: { sprint: 'backlog' }, now: NOW }));
+  assert.ok(backlog.includes('SHOP-20') && backlog.includes('SHOP-30') && !backlog.includes('>SHOP-10<'));
+  assert.equal((text(viewBoard({ snap: snap(sprinted()), ui: { sprint: 'all' }, now: NOW })).match(/class="v2-card /g) ?? []).length, 4);
+  assert.ok(!text(viewBoard({ snap: snap(), ui: {}, now: NOW })).includes('data-v2-sprint'), 'no sprints, no switch');
+});
+
+test('plan 063 S1b: a subtask is its own card with its story, a story counts its subtasks, each card carries its kind', T, () => {
+  const out = text(viewBoard({ snap: snap(sprinted()), ui: {}, now: NOW }));
+  assert.match(out, /class="v2-card v2-k-subtask"[\s\S]*SHOP-11/);
+  assert.match(out, /class="v2-card v2-k-story"[\s\S]*SHOP-10/);
+  assert.ok(out.includes('href="https://acme.atlassian.net/browse/SHOP-10"'), 'the story\'s key links to it');
+  assert.ok(out.includes(`Story &lt;img src=x onerror=alert(1)&gt;`), 'the story\'s title, escaped');
+  assert.ok(out.includes('2 subtasks'));
+  assert.ok(text(viewBoard({ snap: snap(), ui: {}, now: NOW })).includes('v2-k-bug'));
+});

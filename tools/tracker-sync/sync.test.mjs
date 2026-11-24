@@ -76,7 +76,7 @@ test('taskRecord keeps only the named facts: no description, comment or person',
   assert.deepEqual(r, {
     id: 'SHOP-12', title: 'Fix SHOP-12', status: 'Dev In-Progress', category: 'doing', priority: 'Medium', type: 'Bug',
     due: null, version: '3.32.0', parent: 'SHOP-1', updated: '2026-11-06T14:58:06.460Z', url: `${SITE}/browse/SHOP-12`,
-    subtask: false, parent_title: 'The parent epic text', parent_status: null, parent_category: null, subtasks: [],
+    subtask: false, parent_title: 'The parent epic text', parent_status: null, parent_category: null, subtasks: [], sprint: null,
   });
 });
 
@@ -880,4 +880,27 @@ test('plan 063 review: columns_board leaves the quick filters to board, and one 
   const r = await syncVault({ vault: vault({ shop: boardYaml('"7/../x"') }), env: ENV, fetchFn: g.fetchFn, now: NOW });
   assert.match(r.failed[0].reason, /columns_board/);
   assert.equal(g.calls.length, 0);
+});
+
+// --- plan 063 S1b: each task's open sprint ----------------------------------------------------------------------------------
+const SPRINT_FIELD = { id: 'customfield_10003', name: 'Sprint', custom: true, schema: { type: 'array', items: 'json', custom: 'com.pyxis.greenhopper.jira:gh-sprint' } };
+const sprint = (id, state, name = `Sprint ${id}`) => ({ id, name, state, boardId: 7, goal: 'GOAL-MUST-NOT-LEAK' });
+
+test('plan 063 S1b: a task keeps its active sprint, else its nearest future one, never a closed one or the goal', T, () => {
+  const rec = (s) => taskRecord(issue('SHOP-1', { customfield_10003: s }), { site: SITE, sprintField: 'customfield_10003' });
+  assert.deepEqual(rec([sprint(6, 'closed'), sprint(7, 'active')]).sprint, { name: 'Sprint 7', state: 'active' });
+  assert.deepEqual(rec([sprint(9, 'future'), sprint(8, 'future'), sprint(6, 'closed')]).sprint, { name: 'Sprint 8', state: 'future' });
+  assert.equal(rec([sprint(6, 'closed')]).sprint, null);
+  assert.equal(rec(null).sprint, null);
+  assert.equal(taskRecord(issue('SHOP-1', { customfield_10003: [sprint(7, 'active')] }), { site: SITE }).sprint, null, 'no sprint field known, no sprint');
+  assert.ok(!JSON.stringify(rec([sprint(7, 'active')])).includes('GOAL-MUST-NOT-LEAK'));
+});
+
+test('plan 063 S1b: the sync finds the site\'s sprint field by its schema, asks for it, and writes each task\'s sprint', T, async () => {
+  const v = vault({ shop: jiraYaml() });
+  const f = fakeJira({ fields: [SPRINT_FIELD], pages: { '': { issues: [issue('SHOP-1', { customfield_10003: [sprint(7, 'active')] }), issue('SHOP-2', { customfield_10003: [] })] } } });
+  await syncVault({ vault: v, env: ENV, fetchFn: f.fetchFn, now: NOW });
+  const y = readBack(v);
+  assert.deepEqual(y.tasks.map((t) => t.sprint), [{ name: 'Sprint 7', state: 'active' }, null]);
+  assert.ok(f.searches().every((c) => new URL(c.url).searchParams.get('fields').split(',').includes('customfield_10003')));
 });
