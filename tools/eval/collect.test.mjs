@@ -305,6 +305,16 @@ test('collect walks one project for a period and joins each run to its sessions'
     const sub = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', excludeRun: OWN, transcripts: path.join(root, 'tx') });
     assert.equal(sub.runs[0].contract['R-SCOPE-01'].v, 'unknown');
     assert.match(sub.runs[0].contract['R-SCOPE-01'].why, /1 file edit/);
+    assert.equal(sub.runs[0].contract['R-AGT-03'].v, 'n/a', 'no dispatch');
+    // Plan 065: a dispatch that overrides its eos type's tier is an R-AGT-03 fail, and the run carries its tiers.
+    const dispatchLine = JSON.stringify({ type: 'assistant', timestamp: '2026-11-02T10:05:00Z', message: { id: 'd1', model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'tool_use', id: 'tu1', name: 'Agent', input: { subagent_type: 'eos-executor', model: 'opus', description: 'fix', prompt: 'tier: balanced' } }] } });
+    fs.writeFileSync(path.join(tx, 's-1.jsonl'), dispatchLine + '\n');
+    const tiered = collect({ projects: root, project: 'p1', since: '2026-11-01', until: '2026-11-10', excludeRun: OWN, transcripts: path.join(root, 'tx') });
+    assert.equal(tiered.runs[0].contract['R-AGT-03'].v, 'fail');
+    assert.match(tiered.runs[0].contract['R-AGT-03'].why, /eos-executor.*override/);
+    assert.equal(tiered.runs[0].tiers.dispatches.length, 1);
+    assert.deepEqual(tiered.runs[0].tiers.main_models, { 'claude-opus-5-5': 1 });
+    fs.writeFileSync(path.join(tx, 's-1.jsonl'), '{}\n');
     // A digest only another project holds is not read: the session counts as missing.
     fs.mkdirSync(path.join(root, 'p2', 'tickets', 'T-9', 'logs'), { recursive: true });
     fs.renameSync(path.join(subj, 'logs', '2026-11-02-s1.yaml'), path.join(root, 'p2', 'tickets', 'T-9', 'logs', '2026-11-02-s1.yaml'));
