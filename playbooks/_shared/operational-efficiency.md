@@ -24,11 +24,12 @@ Inputs for judgment, not a procedure: each line says what to aim for and why it 
 - Settled work runs on the balanced tier (EFF-34): an approved set of edit points needs no deep reasoning.
 - Why: the editing subagents read a median 19 times (75th percentile 30) before their first edit. In one field run the diagnosis named a caller, the approved list stopped at the component, and the caller and its hook were edited outside the plan.
 
-## 4. Static checks before tests, once per pass
+## 4. Static checks before tests, once per tree
 
-- After the edit pass: type check and lint on the touched files, fixed together; then the related tests; the suite once at the end (EFF-09).
-- Read a failure before rerunning. A rerun with no change in between proves nothing new (EFF-08).
-- Why: 38 % of 950 check runs failed. Type and lint failures found after the fix kept 39 red loops open (69 failed runs); e2e spec files took 36 % of all re-edits of code.
+- After an edit pass: type check and lint on the touched files first, their failures fixed together in one pass; then the related tests; the suite once, at the HEAD that ships (EFF-09). Where a build writes a test first, the new test's red run comes first, before any edit ([R-TEST-01]).
+- Read a failure before rerunning; a rerun needs a change in between. No agent reruns a check when `check --same <run> --tree -- <command>` shows a passing line for that command on the current tree hash (run contract §4b, EFF-08): it reads the line. The main thread never reruns a subagent's recorded check; it reads the line, and runs the command only after the tree hash moved.
+- A step that repeats at verification what the fix just proved reads the check line instead, unless the tree hash moved since. A rerun by design (the regression test's N of N, a flaky check) is not a repeat.
+- Why: 38 % of 950 check runs failed, 71 % of the failures were type and lint, and those found after the fix kept 39 red loops open (69 failed runs). 7 checks were rerun on an unchanged tree by command text alone.
 
 ## 5. Briefs carry places; review is independent in judgment, not in rediscovery
 
@@ -49,5 +50,12 @@ Inputs for judgment, not a procedure: each line says what to aim for and why it 
 - One batch per step boundary, riding on the command that ends the step; `validate` is read at gates and before the hand-back.
 - Each document once: outward texts at ship, a sheet printed once, nothing written that no gate, sheet or report reads.
 - Why: 76 append calls a run, 14 s and 875 output tokens each, and 35 % of the lines the model wrote were check and process lines a command could write; 45 % of run files were cited by no gate, sheet or report.
+
+## 8. e2e: the harness is known before the spec
+
+- The step that maps (bug-resolution's investigation, feature-development's map) reads the login, data and server recipes from the project's environment map into the run's map, so the e2e work starts from them and no e2e agent hunts for them. A recipe the run finds missing goes on its run note as a candidate ([R-LEARN-01], `knowledge.md`, never into the Vault).
+- The spec is written once, from the selectors the snapshot showed (`bug-resolution/references/reproduction.md` §2a). While iterating, run only the affected spec; the other specs run once, at verification, in one command.
+- One e2e subagent per run, continued with each fix and each failure, never replaced.
+- Why: 55 e2e subagents in 32 runs hunted for the same login, data and server recipes (25 calls in the first 60 of 17 agents were a rejected login or token, 53 in 22 agents missing data); e2e spec files took 36 % of all re-edits of code, 174 re-edits on 113 spec files.
 
 What this file does not repeat: records riding on the work (EFF-06), exploring a screen before writing its spec (`bug-resolution/references/reproduction.md` §2a), proving once at the end (EFF-08).

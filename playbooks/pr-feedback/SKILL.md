@@ -68,6 +68,7 @@ Verify in proportion:
 | Logic | Red test, then related tests, lint and typecheck |
 | Logic that may affect a real flow | The above, plus e2e when its conditions hold |
 
+- **Order and once.** Static first: type check and lint on the changed files, fixed together, then the related tests; with no run folder there is no `check` line, so a check that passed on the current HEAD with no edit since is not rerun, and a rerun needs a change in between (`shared/operational-efficiency.md` §4).
 - **E2e is the exception.** Run it only when all three hold, saying why: the fix changes the behaviour of a real user flow; a unit test cannot cover the risk (FE and BFF together, cache, permissions, routing); and a spec for that flow exists. One pass, repeated only to check a failure for flakiness. One attempt to bring the environment up: failing, report "not verified" and move on. A skipped test is not verified.
 - **Suite only when a change breaks a test.** No preventive suite or baseline. When a related test turns red because of the change, fix it and run the affected project's suite. Run `full_suite` only if the break reaches other projects.
 - **A failure that may predate the change:** run that test once at the PR head in a detached worktree, kept for reuse. Not yours: report it, never fix or skip it. The same failure twice: stop and report it as a gap ([R-TEST-03]).

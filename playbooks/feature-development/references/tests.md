@@ -6,11 +6,11 @@ The specs are written here, after the code and its review, so they have **no red
 
 ## 1. Unit and integration
 
-`test_cmd` over the projects the diff touches, to a file. Read the summary and the failures.
+`test_cmd` over the projects the diff touches, through `check`, to a file. Read the summary and the failures. Type check, lint and the related tests ran after the last edit of Build: when `check --same <run> --tree -- <command>` shows a passing line on the current tree hash, read it and do not rerun; a command reruns only after the tree hash moved, and the main thread never reruns a build subagent's recorded check (`shared/operational-efficiency.md` §4).
 
 ## 2. E2e
 
-Hand this to one test subagent of type `eos-executor` (`general-purpose` where that type is not installed) ([R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks is asked now, by you, and the answer continues the same subagent.
+Hand this to one test subagent of type `eos-executor` (`general-purpose` where that type is not installed) ([R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. It is the run's one e2e subagent per run: every later failure, fix and spec goes to it, continued, never to a new one (EFF-22), and it starts from the login, data and server recipes the map holds (`shared/operational-efficiency.md` §8), so it hunts for none; a recipe it finds missing returns as a gap and goes on the run note as a candidate, never into the Vault ([R-LEARN-01]). Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks is asked now, by you, and the answer continues the same subagent.
 
 When it returns, a credential named as missing or rejected comes first: ask now. A port it names as held: wait in the same turn (Monitor on the port, at most 20 minutes), then continue that subagent; still held, ask now with the holder's PID. Then a report that starts with `ceiling`, or has no closing `report: done`, goes to a new subagent with the same brief, the state file when there is one (else the specs and outputs on disk) and the next answer file (`tests-2.txt`): at most 2 hand-overs, then ask now.
 
@@ -33,7 +33,7 @@ Every server you start goes through `proc` (contract §4b), which starts it hidd
 - Design: when the ticket links a frame, one capture per frame at its width, kept in {run}/evidence/, and the design spec (item 6 of {run}/work/impact-map.txt) measured and its differences reported as `{skill}/shared/design-parity.md` §3 and §4 say, against the frame image `evidence/frame-<node>.png`.
 - A flow that has both runs both.
 
-One pass, every spec in one command, headless, with a reporter that prints each test's name and failure (`--reporter=list`). A failure: read it and say whether it is the product, the spec or the environment. Repeat only that spec, in one command (`--repeat-each=3`), to tell a flaky result from a real one. One attempt to fix the environment with a named change; still down is a gap, never "not verified". At most 5 attempts or 15 minutes per spec, the stack's start not counted; past that the spec is a gap with its last failure. The same failure twice after a named change is a gap at once ([R-TEST-03]).
+One pass, every spec in one command, headless, with a reporter that prints each test's name and failure (`--reporter=list`). Write each spec once, from the selectors the discovery spec showed; while iterating run only the affected spec, the others once in that pass. A failure: read it and say whether it is the product, the spec or the environment. Repeat only that spec, in one command (`--repeat-each=3`), to tell a flaky result from a real one. One attempt to fix the environment with a named change; still down is a gap, never "not verified". At most 5 attempts or 15 minutes per spec, the stack's start not counted; past that the spec is a gap with its last failure. The same failure twice after a named change is a gap at once ([R-TEST-03]).
 
 A credential that is missing, or that the login step itself, with a fresh session, rejects: stop and return it at once as a gap, spending no attempts. A 401 or 403 after the login is not this: it may be the defect.
 

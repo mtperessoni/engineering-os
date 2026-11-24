@@ -212,3 +212,24 @@ test('no playbook keeps an appended staging copy or asks a step line for its mod
   });
   assert.deepEqual(hits, []);
 });
+
+// Plan 064 slice 3: checks run static first and once per tree; the e2e harness is known before the spec is written.
+test('064: the shared guidance holds the checks order, prove-once by tree hash and the e2e harness rule', T, () => {
+  const g = read('_shared', 'operational-efficiency.md');
+  for (const re of [/## 4\. Static checks before tests, once per tree/, /type check and lint on the touched files/i, /red run comes first/, /`check --same/, /tree hash/, /never reruns a subagent's recorded check/, /## 8\. e2e: the harness is known before the spec/, /login, data and server recipes/, /candidate/, /only the affected spec/i, /one e2e subagent per run/i]) assert.match(g, re, String(re));
+});
+
+test('064: every step that runs checks reads the order and the check line by reference', T, () => {
+  const files = [['bug-resolution', 'references', 'phases', 'p4-fix.md'], ['bug-resolution', 'references', 'phases', 'p6-verify.md'], ['bug-resolution', 'assets', 'fix-brief.md'], ['feature-development', 'assets', 'build-brief.md'], ['feature-development', 'references', 'tests.md'], ['ticket-tester', 'references', 'fix-to-green.md'], ['pr-feedback', 'SKILL.md']];
+  for (const f of files) assert.match(read(...f), /operational-efficiency\.md` §4/, f.join('/'));
+  for (const f of [['bug-resolution', 'references', 'phases', 'p6-verify.md'], ['feature-development', 'references', 'tests.md'], ['ticket-tester', 'references', 'fix-to-green.md']]) assert.match(read(...f), /check --same/, `${f.join('/')}: reads the line, no rerun`);
+  assert.match(read('feature-development', 'assets', 'build-brief.md'), /red run[^.]*before/i);
+});
+
+test('064: the map step reads the login, data and server recipes; the e2e work starts from them and runs the affected spec only', T, () => {
+  for (const f of [['bug-resolution', 'assets', 'investigate-brief.md'], ['feature-development', 'assets', 'map-brief.md']]) assert.match(read(...f), /login, data and server recipes/, f.join('/'));
+  const t = read('feature-development', 'references', 'tests.md');
+  assert.match(t, /only the affected spec/);
+  assert.match(t, /one e2e subagent per run/i);
+  assert.match(read('bug-resolution', 'assets', 'investigate-brief.md'), /reproduction\.md` §2a/);
+});
