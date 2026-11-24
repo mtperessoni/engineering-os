@@ -8,7 +8,8 @@
 //     restore, forbidden by [R-GIT-01]); never a stash, reset, checkout or amend. Only once the commit is made are those
 //     paths staged in the shared index too, as `git commit --only` leaves them. Then writes `side_effect` {commit, <repo>@<branch>#<change>, host_id = the commit's SHA}, both from
 //     git, to the ledger or with --lines to a subagent's lines file. A refused commit writes no line.
-// Exit 2 on a usage error, 125 on a tool failure, git's own status when git refuses.
+// Exit 2 on a usage error, 125 on a tool failure, git's own status when git refuses. A 125 after a "committed" line means the
+// commit is made and recorded but the shared index is stale: run the `git add` it prints, never commit again.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -48,7 +49,7 @@ function main(argv) {
     console.log(`committed ${sha.slice(0, 12)} on ${branch} (${paths.length} path(s)); side_effect in ${where}`);
     if (staged.status !== 0) {
       // The commit stands, but the shared index still holds the old content: a plain commit from it would revert these paths.
-      console.error(`commit: the commit is made, but git could not update the shared index:\n${staged.stderr.trim()}\nbefore any other commit in this tree, run: git add -- ${paths.join(' ')}`);
+      console.error(`commit: the commit is made, but git could not update the shared index:\n${staged.stderr.trim()}\nbefore any other commit in this tree, run: git add -- ${paths.map((p) => (/[\s"'$`\\]/.test(p) ? `'${p.replace(/'/g, `'\\''`)}'` : p)).join(' ')}`);
       return TOOL_ERROR;
     }
     return 0;

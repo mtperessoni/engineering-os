@@ -189,8 +189,9 @@ test('--background returns at once with the started line; the one run writes the
 
 test('--background with a relative run folder and lines file, from another folder than --cwd, still lands its lines', T, async () => {
   const run = runDir(); const r = repo(); const t = tmp();
-  const script = path.join(t, 'ok.js'); fs.writeFileSync(script, "console.log('# tests 1\\n# pass 1\\n# fail 0');");
-  const res = spawnSync(process.execPath, [SCRIPT, path.basename(run), '--cwd', r, '--lines', 'lines.txt', '--id', 'E-rel', '--background', '--', 'node', script], { cwd: path.dirname(run), encoding: 'utf8', env: { ...process.env, EOS_TMP: t }, windowsHide: true, timeout: 25000 });
+  // A flag that takes no value (--expect-fail) right before the relative run folder, and a red run it expects.
+  const script = path.join(t, 'ok.js'); fs.writeFileSync(path.join(t, 'red.js'), "console.log('# tests 1\\n# pass 0\\n# fail 1'); process.exit(1);");
+  const res = spawnSync(process.execPath, [SCRIPT, '--expect-fail', path.basename(run), '--cwd', r, '--lines', 'lines.txt', '--id', 'E-rel', '--background', '--', 'node', script.replace('ok.js', 'red.js')], { cwd: path.dirname(run), encoding: 'utf8', env: { ...process.env, EOS_TMP: t }, windowsHide: true, timeout: 25000 });
   assert.equal(res.status, 0, res.stderr + res.stdout);
   assert.match(res.stdout, /lines\.txt/, 'with --lines the wait hint names the lines file, not the ledger');
   const lines = path.join(path.dirname(run), 'lines.txt');

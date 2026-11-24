@@ -94,6 +94,9 @@ function same(run, cwd, command) {
   return 0;
 }
 
+/** The options that take no value. */
+const FLAGS = ['same', 'tree', 'expect-fail', 'background', 'as-process'];
+
 /** --background: the same check as a hidden child, its `started` line written now and its `stopped` line by the child with the evidence. */
 function startBackground(run, argv, cwd, command, rawFile, opt) {
   const args = argv.filter((a, i) => a !== '--background' || argv.slice(0, i).includes('--'));
@@ -102,7 +105,9 @@ function startBackground(run, argv, cwd, command, rawFile, opt) {
   let runDone = false;
   const own = args.slice(0, at).map((a, i, all) => {
     if (['--lines', '--cwd'].includes(all[i - 1])) return path.resolve(a);
-    if (!runDone && a === run && !String(all[i - 1] ?? '').startsWith('--')) { runDone = true; return path.resolve(a); }
+    const prev = String(all[i - 1] ?? '');
+    const takesValue = prev.startsWith('--') && !FLAGS.includes(prev.slice(2));
+    if (!runDone && a === run && !takesValue) { runDone = true; return path.resolve(a); }
     return a;
   });
   const child = spawn(process.execPath, [import.meta.filename, ...own, '--as-process', ...args.slice(at)], backgroundOptions({ cwd, stdio: 'ignore', windowsHide: true }));
@@ -116,7 +121,7 @@ the check writes ${opt.id} and the process's stopped line when it ends; wait wit
 }
 
 function main(argv) {
-  const { opt, pos, cmd } = parseArgs(argv, ['same', 'tree', 'expect-fail', 'background', 'as-process']);
+  const { opt, pos, cmd } = parseArgs(argv, FLAGS);
   const [run] = pos;
   const cwd = path.resolve(opt.cwd ?? process.cwd());
   try {
