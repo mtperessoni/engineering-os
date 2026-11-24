@@ -1,0 +1,59 @@
+/* Plan 063: the v2 page. Only the tokens of tokens.css; one board, calm, every column readable at a glance. */
+html, body.v2 { margin: 0; background: var(--bg); color: var(--ink); font: var(--fs-base)/1.45 var(--font); }
+.v2-app { min-height: 100vh; display: flex; flex-direction: column; }
+.v2-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.v2-top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-5); background: var(--surface); border-bottom: 1px solid var(--line); }
+.v2-brand { font-weight: var(--fw-bold); font-size: var(--fs-lg); color: var(--ink); text-decoration: none; }
+.v2-pick select { font: var(--fs-base)/1.2 var(--font); color: var(--ink); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); max-width: 60vw; }
+.v2-source { margin: 0; color: var(--ink-2); font-size: var(--fs-md); flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.v2-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: var(--sp-2); vertical-align: middle; }
+.v2-dot-ok { background: var(--good); }
+.v2-dot-bad { background: var(--critical); }
+.v2-warn { color: var(--critical); }
+.v2-btn, .v2-later { font: var(--fs-md)/1.2 var(--font); color: var(--ink); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-3); cursor: pointer; }
+.v2-btn:hover, .v2-later:hover { background: var(--surface-3); }
+.v2-btn:disabled { cursor: progress; color: var(--muted); }
+.v2-btn:focus-visible, .v2-later:focus-visible, .v2-pick select:focus-visible, .v2-app a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.v2-link { color: var(--muted); font-size: var(--fs-md); }
+
+.v2-main { flex: 1; padding: var(--sp-4) var(--sp-5) var(--sp-6); min-width: 0; }
+.v2-empty, .v2-note { color: var(--ink-2); }
+.v2-note { margin: 0 0 var(--sp-3); font-size: var(--fs-md); }
+.v2-board-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.v2-board-head h1 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-medium); }
+.v2-count { display: inline-block; min-width: 20px; padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--surface-3);
+  color: var(--ink-2); font-size: var(--fs-sm); text-align: center; }
+
+/* The columns side by side; the board scrolls on its own, the page never sideways. */
+.v2-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr); gap: var(--sp-3); overflow-x: auto;
+  padding-bottom: var(--sp-2); align-items: start; }
+.v2-col { background: var(--surface-2); border-radius: var(--r-md); padding: var(--sp-2); min-width: 0; }
+.v2-col-later { background: var(--surface-3); }
+.v2-col-head { display: flex; align-items: center; justify-content: space-between; margin: var(--sp-1) var(--sp-1) var(--sp-2);
+  font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.v2-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.v2-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-2) var(--sp-3);
+  box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.v2-card:hover { border-color: var(--axis); }
+.v2-card-top, .v2-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.v2-key { font: var(--fs-sm)/1.2 var(--mono); color: var(--accent); text-decoration: none; }
+.v2-key:hover { text-decoration: underline; }
+.v2-chip { font-size: var(--fs-xs); color: var(--ink-2); background: var(--surface-2); border-radius: var(--r-pill); padding: 0 var(--sp-2); }
+.v2-title { color: var(--ink); text-decoration: none; font-weight: var(--fw-medium); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.v2-title:hover { color: var(--accent); }
+.v2-status { font-size: var(--fs-xs); color: var(--muted); }
+
+.v2-connect { max-width: 640px; }
+.v2-connect h1 { font-size: var(--fs-xl); font-weight: var(--fw-medium); }
+.v2-step-done { color: var(--good-text); }
+
+/* A phone: one column under the other, the whole width. */
+@media (max-width: 700px) {
+  .v2-top, .v2-main { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+  .v2-board { grid-auto-flow: row; grid-auto-columns: auto; overflow-x: visible; }
+}

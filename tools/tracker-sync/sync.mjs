@@ -32,6 +32,7 @@ const HEADER = [
   'category: todo | doing | done, from the tracker\'s status category. synced: when this list was read. error, failed_at: why and when the latest read failed; the list is then the last good one.',
   'facets: what these tasks can be filtered by, read from this tracker (each task\'s facets holds its values). filters: the tracker\'s saved filters or views, as the ids of these tasks in each. filter_error: a field list, filter or view that could not be read.',
   'cited: tickets of this tracker that the sessions worked on and this list lacks, read one by one (plan 043). assignee: me | other | none, or null when it could not be read; owner: the other assignee\'s display name, never an e-mail; read: the last try.',
+  'columns: the columns of the board bindings.tracker.columns_board names, in its order, each with the status names it holds (plan 063); none without one. columns_error: why they could not be read.',
 ];
 
 const cut = (v, max) => {
@@ -243,6 +244,7 @@ function jiraNotConnected(t, egress, env) {
   const baseRefused = t.base ? jiraBaseRefusal(t.base) : null;
   if (baseRefused) return `bindings.tracker base ${baseRefused}`;
   if (t.board !== undefined && t.board !== null && !/^\d+$/.test(String(t.board))) return 'bindings.tracker board must be a Jira board number';
+  if (t.columns_board !== undefined && t.columns_board !== null && !/^\d+$/.test(String(t.columns_board))) return 'bindings.tracker columns_board must be a Jira board number';
   const missing = [t.user_env, t.token_env].filter((n) => !env[n]);
   return missing.length ? `set ${missing.join(' and ')} in ${SECRETS_FILE}` : null;
 }
@@ -392,7 +394,28 @@ async function readJiraProject(t, env, fetchFn) {
   const tasks = await readJira({ base, site: t.site, key: t.key, ...cred, fetchFn, facetFields: fields });
   const facets = declareFacets(tasks, fields, t.facets);
   const saved = await readJiraFilters({ base, key: t.key, board: t.board, ...cred, fetchFn, own: tasks.map((x) => x.id) });
-  return { tasks, facets, filters: saved.filters, error: [...errors, saved.error].filter(Boolean).join('; ') || null };
+  // Its own key, so naming the board whose columns v2 draws never changes the quick filters `board` picks (review 1, 6).
+  const board = t.columns_board !== undefined && t.columns_board !== null ? await readJiraColumns({ base, key: t.key, board: t.columns_board, ...cred, fetchFn }) : { columns: [], error: null };
+  return { tasks, facets, filters: saved.filters, columns: board.columns, columns_error: board.error, error: [...errors, saved.error].filter(Boolean).join('; ') || null };
+}
+
+/**
+ * Plan 063 S1: the board's own columns, in its order, each with the names of the statuses it holds, so the cockpit draws
+ * the board the team sees. The board answers status ids; the project's statuses (every status of the site without a
+ * key) name them, and an id no answer names is dropped. A failure gives no columns and a reason; the list never waits.
+ */
+export async function readJiraColumns({ base, key, board, user, token, fetchFn = fetch }) {
+  const jira = jiraClient({ base, user, token, fetchFn, pages: 1 });
+  try {
+    const cols = (await jira.get(`/rest/agile/1.0/board/${board}/configuration`))?.columnConfig?.columns;
+    if (!Array.isArray(cols)) throw new Error('Jira answered without columns');
+    const body = await jira.get(key ? `/rest/api/3/project/${encodeURIComponent(key)}/statuses` : '/rest/api/3/status');
+    if (!Array.isArray(body)) throw new Error('Jira answered without statuses');
+    // A project answers its statuses per issue type; the site answers one flat list.
+    const names = new Map(body.flatMap((x) => (Array.isArray(x?.statuses) ? x.statuses : [x])).filter((s) => s?.id && s?.name).map((s) => [String(s.id), cut(s.name, WORD_MAX)]));
+    const columns = cols.filter((c) => c?.name).map((c) => ({ name: cut(c.name, WORD_MAX), statuses: [...new Set((Array.isArray(c.statuses) ? c.statuses : []).map((s) => names.get(String(s?.id))).filter(Boolean))] }));
+    return { columns, error: null };
+  } catch (e) { return { columns: [], error: `board columns: ${e.message}` }; }
 }
 
 async function readClickupProject(t, env, fetchFn) {
@@ -502,8 +525,8 @@ function reasonOf(e, secrets) {
 function lastOf(file) {
   try {
     const y = parseFlowYaml(fs.readFileSync(file, 'utf8'));
-    return { tasks: Array.isArray(y?.tasks) ? y.tasks : [], synced: y?.synced ?? null, facets: Array.isArray(y?.facets) ? y.facets : [], filters: Array.isArray(y?.filters) ? y.filters : [], cited: Array.isArray(y?.cited) ? y.cited : [] };
-  } catch { return { tasks: [], synced: null, facets: [], filters: [], cited: [] }; }
+    return { tasks: Array.isArray(y?.tasks) ? y.tasks : [], synced: y?.synced ?? null, facets: Array.isArray(y?.facets) ? y.facets : [], filters: Array.isArray(y?.filters) ? y.filters : [], cited: Array.isArray(y?.cited) ? y.cited : [], columns: Array.isArray(y?.columns) ? y.columns : [], columns_error: y?.columns_error ?? null };
+  } catch { return { tasks: [], synced: null, facets: [], filters: [], cited: [], columns: [], columns_error: null }; }
 }
 
 // --- one company's key, one company's projects (owner, 2026-11-11; R-ACCT-01) ------------------------------------------
@@ -574,13 +597,13 @@ export async function syncVault({ vault, fetchFn = fetch, env = process.env, now
     const fail = (reason) => {
       failed.push({ project: p.id, reason });
       const last = lastOf(file);
-      save({ synced: last.synced, failed_at: now.toISOString(), error: reason, facets: last.facets, filters: last.filters, filter_error: null, tasks: last.tasks, cited: last.cited });
+      save({ synced: last.synced, failed_at: now.toISOString(), error: reason, facets: last.facets, filters: last.filters, filter_error: null, columns: last.columns, columns_error: last.columns_error, tasks: last.tasks, cited: last.cited });
     };
     // A shared key's last list may be another company's tasks: it is dropped, never kept as "the last good one".
     const clash = clashes.get(p.id);
     if (clash) {
       failed.push({ project: p.id, reason: `not connected: ${clash}` });
-      save({ synced: null, failed_at: now.toISOString(), error: `not connected: ${clash}`, facets: [], filters: [], filter_error: null, tasks: [], cited: [] });
+      save({ synced: null, failed_at: now.toISOString(), error: `not connected: ${clash}`, facets: [], filters: [], filter_error: null, columns: [], columns_error: null, tasks: [], cited: [] });
       continue;
     }
     const blocked = adapter.notConnected(t, yaml.egress, env);
@@ -592,7 +615,7 @@ export async function syncVault({ vault, fetchFn = fetch, env = process.env, now
       const ids = citedIds(subjects, { kind: t.kind, prefixes: [...p.prefixes, ...(t.key ? [t.key] : [])], own, home: new Set(subjectsOf(p)) });
       const held = new Map(lastOf(file).cited.map((c) => [String(c.id).toUpperCase(), c]));
       const cited = await citedOf(adapter, t, env, fetchFn, ids, held, now);
-      save({ synced: now.toISOString(), failed_at: null, error: null, facets: r.facets, filters: r.filters, filter_error: r.error ? reasonOf({ message: r.error }, [env[t.token_env], env[t.user_env]]) : null, tasks: r.tasks, cited });
+      save({ synced: now.toISOString(), failed_at: null, error: null, facets: r.facets, filters: r.filters, filter_error: r.error ? reasonOf({ message: r.error }, [env[t.token_env], env[t.user_env]]) : null, columns: r.columns ?? [], columns_error: r.columns_error ? reasonOf({ message: r.columns_error }, [env[t.token_env], env[t.user_env]]) : null, tasks: r.tasks, cited });
       written.push({ project: p.id, tasks: r.tasks.length });
     } catch (e) { fail(reasonOf(e, [env[t.token_env], env[t.user_env]])); }
   }

@@ -62,6 +62,8 @@
  * @property {{key: string, label: string}[]} facets what its tasks can be filtered by, read from its own tracker; each task's `facets` holds its values (shared/filters.mjs)
  * @property {{name: string, ids: string[]}[]} filters its tracker's saved filters or views, as the ids of its tasks in each
  * @property {string|null} filter_error a field list, filter or view its tracker could not give
+ * @property {{name: string, statuses: string[]}[]} columns its board's own columns in its order, each with the status names it holds (`bindings.tracker.columns_board`, plan 063); empty without one
+ * @property {string|null} columns_error why its board's columns could not be read
  * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'|null, assignee: 'me'|'other'|'none'|null, owner: string|null, url: string|null, read: string|null}[]} cited tickets of its tracker the sessions worked on that the owner's list lacks, with whose they are; assignee null when it could not be read (tools/tracker-sync, plan 043)
  */
 

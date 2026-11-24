@@ -122,6 +122,15 @@ test('serves the page with a self-only content policy', T, async () => {
   assert.match(r.headers['content-security-policy'], /default-src 'self'/);
 });
 
+test('plan 063 S1: /v2 serves the v2 page, under the same policy, with its own shell and sheet', T, async () => {
+  const r = await get('/v2');
+  assert.equal(r.status, 200);
+  assert.match(r.body, /src="\/web\/v2\/main\.js"/);
+  assert.match(r.headers['content-security-policy'], /default-src 'self'/);
+  for (const f of ['/web/v2/main.js', '/web/v2/board.js', '/web/css/v2.css', '/shared/columns.mjs']) assert.equal((await get(f)).status, 200, f);
+  assert.equal((await get('/web/v2/board.test.mjs')).status, 404, 'never a test');
+});
+
 test('snapshot is the light view: no check commands', T, async () => {
   const r = await get('/api/snapshot');
   const s = JSON.parse(r.body);
