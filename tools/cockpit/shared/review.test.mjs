@@ -36,6 +36,11 @@ test('plan 063 S3: the review requests of a project; a PR URL is one the snapsho
   assert.equal(prUrlKnown(snap, 'https://bitbucket.org/acme/web/pull-requests/7'), true);
   assert.equal(prUrlKnown(snap, 'https://bitbucket.org/acme/web/pull-requests/2'), true);
   assert.equal(prUrlKnown(snap, 'https://bitbucket.org/acme/web/pull-requests/8'), false);
+  // Review: a play names a PR of its own project only.
+  assert.equal(prUrlKnown(snap, 'https://bitbucket.org/acme/web/pull-requests/2', 'a'), true);
+  assert.equal(prUrlKnown(snap, 'https://bitbucket.org/acme/web/pull-requests/2', 'b'), false);
+  assert.equal(prUrlKnown(snap, 'https://bitbucket.org/acme/web/pull-requests/7', 'b'), false);
+  assert.equal(prUrlKnown(snap, 'https://bitbucket.org/acme/web/pull-requests/99', 'b'), true);
   assert.ok(PR_URL.test('https://github.com/acme/web/pull/12') && PR_URL.test('https://bitbucket.org/acme/web/pull-requests/12'));
   assert.ok(!PR_URL.test('https://bitbucket.org/acme/web/pull-requests/12; rm -rf') && !PR_URL.test('http://evil/x'));
 });

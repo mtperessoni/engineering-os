@@ -103,13 +103,13 @@ export function createDrive({ spawn = nodeSpawn, bin = undefined, exists = fs.ex
 
   return {
     /** A new session in a folder, with the prompt as its first message; `meta`, what a v2 play started it for (plan 063:
-     *  project, ticket, scope, playbook), so the board finds the cards it works on. */
+     *  project, ticket, scope, playbook, and S3's pr), so the board finds the cards it works on. */
     start({ cwd, prompt, meta = null }) {
       const t = textOf(prompt);
       const exe = claude(cwd);
       const id = uuid();
       const job = { id, cwd, title: cut(t, 120), started: iso(), ended: null, state: 'working', text: '', steps: [], tools: 0, last_tool: null, turns: null, cost_usd: null, denials: 0, queued: 0, exit: null, error: null, pid: null,
-        meta: meta ? { project: meta.project ?? null, ticket: meta.ticket ?? null, scope: [...(meta.scope ?? [])], playbook: meta.playbook ?? null } : null };
+        meta: meta ? { project: meta.project ?? null, ticket: meta.ticket ?? null, scope: [...(meta.scope ?? [])], playbook: meta.playbook ?? null, ...(meta.pr ? { pr: String(meta.pr) } : {}) } : null };
       jobs.set(id, job);
       run(job, exe, ['-p', ...STREAM, '--session-id', id], t);
       return view(job);

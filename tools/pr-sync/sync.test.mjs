@@ -141,6 +141,21 @@ test('syncVault: writes remote.yaml into matched subject folders only, one gh ca
   assert.ok(!fs.existsSync(path.join(v, 'projects', 'bb', 'tickets', 'LEG-1', REMOTE_FILE)));
 });
 
+test('plan 063 review: an open GitHub PR\'s threads are asked with owner and name as text, its number as a number', T, async () => {
+  const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
+  const gh = fakeGh({ 'acme/shop-app': [raw()], 'acme/shop-web': [] });
+  const asked = [];
+  const run = (args) => {
+    if (args[1] === 'graphql') { asked.push(args); return JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { nodes: [{ isResolved: false }] } } } } }); }
+    return gh.run(args);
+  };
+  await syncVault({ vault: v, run, now: new Date('2026-11-07T12:00:00Z') });
+  assert.ok(asked.length >= 1);
+  const flag = (a, k) => a[a.findIndex((x) => x.startsWith(`${k}=`)) - 1];
+  for (const a of asked) { assert.equal(flag(a, 'owner'), '-f'); assert.equal(flag(a, 'name'), '-f'); assert.equal(flag(a, 'number'), '-F'); }
+  assert.match(fs.readFileSync(path.join(v, 'projects', 'gh', 'tickets', 'SHOP-12', REMOTE_FILE), 'utf8'), /pending: 1/);
+});
+
 test('syncVault: a repo failing keeps the whole project as it was (no partial facts); it is reported', T, async () => {
   const v = vault({ projects: { gh: projGh }, subjects: { gh: ['SHOP-12'] } });
   const file = path.join(v, 'projects', 'gh', 'tickets', 'SHOP-12', REMOTE_FILE);

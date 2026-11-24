@@ -511,7 +511,14 @@ test('slice 5: projects carry their real name and repos the name of their remote
   write(vault, { 'projects/a/project.yaml': 'id: a\nname: "shop (front end)"\nrepos:\n  fe:\n    remote: "https://example.invalid/acme/shop-client.git"\nbindings:\n  tracker:\n    key_prefix: ABC\n' });
   const p = buildSnapshot({ ...opts, cache: createCache() }).projects.find((x) => x.id === 'a');
   assert.equal(p.name, 'shop (front end)');
-  assert.deepEqual(p.repos, [{ key: 'fe', name: 'shop-client' }]);
+  assert.deepEqual(p.repos, [{ key: 'fe', name: 'shop-client', host: 'example.invalid' }]);
+});
+
+test('plan 063 S5: a repository\'s review host is its remote\'s host, over https or ssh, and null without a remote', T, () => {
+  const { vault, opts } = fixture();
+  write(vault, { 'projects/a/project.yaml': 'id: a\nrepos:\n  fe: { remote: "git@bitbucket.org:acme/shop-client.git" }\n  api: { remote: "https://github.com/acme/shop-api" }\n  doc: { paths: ["C:/src/doc"] }\n' });
+  const p = buildSnapshot({ ...opts, cache: createCache() }).projects.find((x) => x.id === 'a');
+  assert.deepEqual(p.repos.map((r) => [r.key, r.host]), [['fe', 'bitbucket.org'], ['api', 'github.com'], ['doc', null]]);
 });
 
 test('owner, 2026-11-09: a project is addressed by the folder of its main repository, never by its letter', T, () => {

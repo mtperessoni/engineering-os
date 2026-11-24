@@ -357,12 +357,14 @@ const cuTask = (id, over = {}) => ({
   description: 'DESCRIPTION-MUST-NOT-LEAK', text_content: 'DESCRIPTION-MUST-NOT-LEAK', assignees: [{ username: 'PERSON-MUST-NOT-LEAK', email: 'person@acme.test' }], creator: { username: 'PERSON-MUST-NOT-LEAK' }, watchers: [{ username: 'PERSON-MUST-NOT-LEAK' }],
   ...over,
 });
-function fakeClickup({ pages = [{ tasks: [cuTask('86abc1')] }], user = { status: 200, body: { user: { id: 77, username: 'PERSON-MUST-NOT-LEAK' } } }, views = [], viewTasks = {} } = {}) {
+function fakeClickup({ pages = [{ tasks: [cuTask('86abc1')] }], user = { status: 200, body: { user: { id: 77, username: 'PERSON-MUST-NOT-LEAK' } } }, views = [], viewTasks = {}, lists = {} } = {}) {
   const calls = [];
   const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
   const fetchFn = async (url, opts) => {
     calls.push({ url: String(url), opts });
     const u = new URL(url);
+    const list = /^\/api\/v2\/list\/([^/]+)$/.exec(u.pathname)?.[1];
+    if (list) return lists[list] ? answer(200, lists[list]) : answer(404, {});
     if (u.pathname === '/api/v2/user') return answer(user.status, user.body);
     if (/^\/api\/v2\/team\/\d+\/view$/.test(u.pathname)) return answer(200, { views });
     const view = /^\/api\/v2\/view\/([^/]+)\/task$/.exec(u.pathname)?.[1];
@@ -879,6 +881,53 @@ test('plan 063 review: columns_board leaves the quick filters to board, and one 
   const g = fakeJira();
   const r = await syncVault({ vault: vault({ shop: boardYaml('"7/../x"') }), env: ENV, fetchFn: g.fetchFn, now: NOW });
   assert.match(r.failed[0].reason, /columns_board/);
+  assert.equal(g.calls.length, 0);
+});
+
+// --- plan 063 S5: a ClickUp list's statuses as the board's columns ----------------------------------------------------------
+const LIST_STATUSES = { id: '901', name: 'Sprint list', statuses: [
+  { status: 'done', orderindex: 3, type: 'closed', color: '#000' },
+  { status: 'to do', orderindex: 0, type: 'open', color: '#000' },
+  { status: 'code review', orderindex: 2, type: 'custom', color: '#000' },
+  { status: 'in progress', orderindex: 1, type: 'custom', color: '#000' },
+  { orderindex: 4, type: 'custom' },
+] };
+const cuListYaml = (list = 901) => cuYaml({ tracker: `{ kind: clickup, team: 123, token_env: CU_TOKEN, columns_list: ${list} }` });
+
+test('plan 063 S5: with columns_list, the list\'s statuses in their order, one column each; none without one', T, async () => {
+  const v = vault({ cu: cuListYaml() });
+  const f = fakeClickup({ lists: { 901: LIST_STATUSES } });
+  const r = await syncVault({ vault: v, env: CU_ENV, fetchFn: f.fetchFn, now: NOW });
+  assert.equal(r.failed.length, 0);
+  assert.deepEqual(readBack(v, 'cu').columns, [
+    { name: 'to do', statuses: ['to do'] },
+    { name: 'in progress', statuses: ['in progress'] },
+    { name: 'code review', statuses: ['code review'] },
+    { name: 'done', statuses: ['done'] },
+  ]);
+  assert.ok(f.calls.some((c) => c.url === 'https://api.clickup.com/api/v2/list/901'));
+  assert.ok(f.calls.every((c) => c.url.startsWith('https://api.clickup.com/api/v2/')));
+
+  const n = vault({ cu: cuYaml() });
+  const g = fakeClickup();
+  await syncVault({ vault: n, env: CU_ENV, fetchFn: g.fetchFn, now: NOW });
+  assert.deepEqual(readBack(n, 'cu').columns, []);
+  assert.ok(!g.calls.some((c) => c.url.includes('/list/')));
+});
+
+test('plan 063 S5: a failed list read keeps the tasks and says why; a columns_list that is not a number is refused before any call', T, async () => {
+  const v = vault({ cu: cuListYaml() });
+  const r = await syncVault({ vault: v, env: CU_ENV, fetchFn: fakeClickup().fetchFn, now: NOW });
+  assert.equal(r.failed.length, 0, 'the columns never fail the list');
+  const y = readBack(v, 'cu');
+  assert.deepEqual(y.columns, []);
+  assert.equal(y.tasks.length, 1);
+  assert.match(y.columns_error, /list columns: ClickUp answered 404/);
+  assert.doesNotMatch(JSON.stringify(y), /sekret/);
+
+  const g = fakeClickup();
+  const bad = await syncVault({ vault: vault({ cu: cuListYaml('"9/../x"') }), env: CU_ENV, fetchFn: g.fetchFn, now: NOW });
+  assert.match(bad.failed[0].reason, /columns_list/);
   assert.equal(g.calls.length, 0);
 });
 
