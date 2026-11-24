@@ -534,3 +534,46 @@ test('plan 063 S2: a play starts on its story in a registered folder, with the p
     assert.equal((await req('/api/live?id=dddddddd-4', { method: 'GET' })).status, 404, 'a session nobody runs stays unknown');
   } finally { await other.stop(); }
 });
+
+// Plan 063 S2b: a session the cockpit drives can be followed in an Orca tab of its workspace; the tab only reads.
+test('plan 063 S2b: follow in Orca opens a tab in the session folder, titled by its ticket, behind the write checks', T, async () => {
+  const asked = [];
+  let available = true;
+  const orca = { available: () => available, follow: async (a) => { if (!available) throw new Error('Orca was not found on this machine'); asked.push(a); return { handle: 'term_9' }; } };
+  const drive = { list: () => [], get: (id) => (id === 'eeeeeeee-5' ? { id, state: 'working', cwd: 'C:\\w\\web', meta: { ticket: 'ABC-10', playbook: 'feature-development' } } : null), stopAll: () => {}, observe: () => {} };
+  const snap = { projects: [], sessions: [{ id: 'ffffffff-6', cwd: 'C:\\w\\api', subject: 'ABC-20' }], runs: [], sources: [], subjects: [], alerts: [] };
+  const bridges = { windows: () => [], compose: async () => ({}), start: async () => ({}), release: async () => ({}) };
+  const other = createServer({ vault: path.join(root, 'vault'), port: 0, everyMs: 60000, drive, bridges, orca, build: () => snap });
+  const p2 = await other.start();
+  const req = (p, { method = 'POST', body = null, headers = {} } = {}) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p2, path: p, method, headers: { Host: `127.0.0.1:${p2}`, ...headers } }, (res) => {
+      let b = ''; res.setEncoding('utf8'); res.on('data', (c) => { b += c; });
+      res.on('end', () => { let v = null; try { v = JSON.parse(b); } catch { v = b; } resolve({ status: res.statusCode, body: v }); });
+    });
+    r.on('error', reject); if (body != null) r.write(JSON.stringify(body)); r.end();
+  });
+  try {
+    assert.equal((await req('/api/launch', { method: 'GET' })).body.orca, true, 'the page learns that Orca is there');
+    const { token } = (await req('/api/control', { method: 'GET' })).body;
+    const good = { Origin: `http://127.0.0.1:${p2}`, 'X-Cockpit-Token': token, 'Content-Type': 'application/json' };
+    assert.equal((await req('/api/drive/orca', { body: { id: 'eeeeeeee-5' }, headers: { 'Content-Type': 'application/json' } })).status, 403, 'no token, no tab');
+    const ok = await req('/api/drive/orca', { body: { id: 'eeeeeeee-5' }, headers: good });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(ok.body, { handle: 'term_9' });
+    assert.deepEqual(asked[0], { cwd: 'C:\\w\\web', id: 'eeeeeeee-5', title: 'ABC-10 · feature-development', base: `http://127.0.0.1:${p2}` });
+    const watched = await req('/api/drive/orca', { body: { id: 'ffffffff-6' }, headers: good });
+    assert.equal(watched.status, 200, 'a session the cockpit only watches');
+    assert.equal(asked[1].cwd, 'C:\\w\\api');
+    assert.equal(asked[1].title, 'ABC-20');
+    assert.equal((await req('/api/drive/orca', { body: { id: '../x' }, headers: good })).status, 404);
+    assert.equal((await req('/api/drive/orca', { body: { id: 'aaaaaaaa-1' }, headers: good })).status, 404, 'a session nobody knows');
+    const { Origin, ...noOrigin } = good;
+    assert.equal((await req('/api/drive/orca', { body: { id: 'eeeeeeee-5' }, headers: noOrigin })).status, 403, 'a token without the origin of the page');
+    assert.equal(asked.length, 2);
+    available = false;
+    const none = await req('/api/drive/orca', { body: { id: 'eeeeeeee-5' }, headers: good });
+    assert.equal(none.status, 409);
+    assert.match(none.body.error, /Orca was not found/);
+    assert.equal((await req('/api/launch', { method: 'GET' })).body.orca, false);
+  } finally { await other.stop(); }
+});

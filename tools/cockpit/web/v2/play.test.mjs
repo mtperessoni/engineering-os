@@ -73,3 +73,12 @@ test('plan 063 S2: what the owner sent shows at once, until the transcript shows
   assert.ok(!String(liveItemsHtml([{ id: '1', kind: 'you', text: 'stop here ' }], sent)).includes('v2-li-sent'));
   assert.match(String(viewLive({ agent: { id: 's', driven: true, ticket: 'A-1' }, job: { state: 'working' }, items: [], now: 0, sent })), /You · sent/);
 });
+
+test('plan 063 S2b: the live panel offers to follow the session in Orca only when Orca is there', T, () => {
+  const agent = { id: 's-1', driven: true, ticket: 'A-10' };
+  assert.ok(!String(viewLive({ agent, job: { state: 'working' }, items: [], now: 0 })).includes('data-v2-orca'));
+  const can = String(viewLive({ agent, job: { state: 'working' }, items: [], now: 0, orca: 'can' }));
+  assert.match(can, /data-v2-orca\s*title=[^>]*>Follow in Orca</);
+  assert.match(String(viewLive({ agent, job: { state: 'working' }, items: [], now: 0, orca: 'open' })), /data-v2-orca disabled[^>]*>Following in Orca</);
+  assert.ok(String(viewLive({ agent: { id: 's-2', driven: false, ticket: 'A-20' }, job: null, items: [], now: 0, orca: 'can' })).includes('data-v2-orca'), 'a session VS Code runs can be followed too');
+});

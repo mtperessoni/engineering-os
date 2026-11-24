@@ -13,7 +13,7 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* a private window keeps it for this page only */ } },
 };
 const S = {
-  snap: null, version: null, token: null, error: null, jobs: [], playbooks: [],
+  snap: null, version: null, token: null, error: null, jobs: [], playbooks: [], orca: false, followed: new Set(),
   live: null, // {agent, items, next, stick}: the live panel's session and its conversation so far
   ui: { project: decodeURIComponent(location.hash.slice(1)) || store.get('v2.project'), later: store.get('v2.later') === '1', refreshing: false, sprint: store.get('v2.sprint'), play: null },
 };
@@ -35,7 +35,7 @@ function render(force = false) {
   const job = S.live ? S.jobs.find((j) => j.id === S.live.agent.id) ?? null : null;
   app.innerHTML = String(html`${viewBoard({ snap: S.snap, ui: S.ui, now, agents: agents() })}
     ${S.ui.play && p ? viewPlay({ st: S.ui.play, playbooks: S.playbooks, project: p }) : ''}
-    ${S.live ? viewLive({ agent: S.live.agent, job, items: S.live.items, now, sent: S.live.sent }) : ''}`);
+    ${S.live ? viewLive({ agent: S.live.agent, job, items: S.live.items, now, sent: S.live.sent, orca: S.orca ? (S.followed.has(S.live.agent.id) ? 'open' : 'can') : null }) : ''}`);
   stickLive();
 }
 app.addEventListener('focusout', () => setTimeout(() => { if (pending && !typing()) render(); }, 0));
@@ -111,11 +111,13 @@ function openLive(id) {
   S.live = { agent: a, items: [], next: null, stick: true, sent: [] };
   render(true);
   pollLive();
+  playbooks().then(() => render(true));
 }
 
 async function playbooks() {
   if (S.playbooks.length) return;
-  try { S.playbooks = (await (await fetch('/api/launch', { cache: 'no-store' })).json()).playbooks ?? []; } catch { /* the suggested one stays */ }
+  // Also whether Orca is on this machine (plan 063 S2b): the live panel then offers to follow the session there.
+  try { const v = await (await fetch('/api/launch', { cache: 'no-store' })).json(); S.playbooks = v.playbooks ?? []; S.orca = Boolean(v.orca); } catch { /* the suggested one stays */ }
 }
 
 async function act(name, fn) {
@@ -171,6 +173,8 @@ app.addEventListener('click', async (e) => {
   }
   if (at('[data-v2-interrupt]')) return act('Interrupt', () => post('/api/drive/interrupt', { id }));
   if (at('[data-v2-stop]')) { if (confirm('Stop this session? Its work so far stays in its folder.')) act('Stop', () => post('/api/drive/stop', { id })); return; }
+  // One Orca tab per session while the page is open: the id is kept, whichever panel is on screen when Orca answers.
+  if (at('[data-v2-orca]')) return act('Follow in Orca', async () => { await post('/api/drive/orca', { id }); S.followed.add(id); render(true); });
   if (at('[data-v2-takeover]')) return act('Open in VS Code', async () => { const r = await post('/api/drive/takeover', { id }); if (r.link) window.open(r.link); });
 });
 

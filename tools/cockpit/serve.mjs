@@ -28,6 +28,7 @@ import { locateVault } from '../lib/locate.mjs';
 import { TEXT_FILE } from './shared/vocab.mjs';
 import { createControl } from './control.mjs';
 import { createDrive } from './drive.mjs';
+import { createOrca } from './orca.mjs';
 import { createOpener } from './vscode.mjs';
 import { createBridges } from './bridges.mjs';
 import { playbooksOf } from './sources/core.mjs';
@@ -54,7 +55,7 @@ const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/v2': ['v2/in
 const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };
 const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 const FILE_MAX = 512 * 1024;
-const DRIVE_POSTS = new Set(['/api/drive/start', '/api/drive/send', '/api/drive/interrupt', '/api/drive/stop', '/api/drive/takeover', '/api/drive/handback', '/api/drive/takeback']);
+const DRIVE_POSTS = new Set(['/api/drive/start', '/api/drive/send', '/api/drive/interrupt', '/api/drive/stop', '/api/drive/takeover', '/api/drive/handback', '/api/drive/takeback', '/api/drive/orca']);
 const CRONS_MS = 30000; // how long the scheduled jobs' answer is kept
 const PLAYBOOKS_MS = 60000; // how long an answer read from many transcripts (playbooks, hours) is kept
 const REGISTRY_MS = 300; // registry changes within this window share one rebuild (plan 023 slice 4)
@@ -122,7 +123,7 @@ function readJson(req) {
   });
 }
 
-export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), prs = createPrRefresh({ vault }), control = createControl(), drive = createDrive(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), crons = () => cronsOf() } = {}) {
+export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, model = {}, build = buildSnapshot, roots = ROOTS, tracker = createTrackerRefresh({ vault }), prs = createPrRefresh({ vault }), control = createControl(), drive = createDrive(), opener = createOpener(), bridges = createBridges({ forward: (cwd) => opener.forward(cwd) }), orca = createOrca(), crons = () => cronsOf() } = {}) {
   const cache = createCache();
   // Scheduled jobs (plan 021): schtasks is slow, so the answer is kept for CRONS_MS unless the page asks for a fresh one.
   let cronRead = { at: 0, body: null };
@@ -231,7 +232,7 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
       return j ? json(res, j) : json(res, { error: 'no such driven session' }, 404);
     }
     // Plan 025: what a new session can start from: Core's playbooks and the VS Code windows connected now.
-    if (url.pathname === '/api/launch') return json(res, { playbooks: playbooksOf(core), windows: bridges.windows() });
+    if (url.pathname === '/api/launch') return json(res, { playbooks: playbooksOf(core), windows: bridges.windows(), orca: orca.available() });
     if (url.pathname === '/api/continue') {
       const j = control.get(url.searchParams.get('id'));
       return j ? json(res, j) : json(res, { error: 'no such job' }, 404);
@@ -502,6 +503,18 @@ export function createServer({ vault, core = CORE, port = 4317, everyMs = 3000, 
     }
     if (pathname === '/api/drive/send') { try { return json(res, drive.send(id, body.text)); } catch (e) { return refuse(e); } }
     if (pathname === '/api/drive/interrupt') { try { return json(res, drive.interrupt(id)); } catch (e) { return refuse(e); } }
+    // Plan 063 S2b: follow a session in an Orca tab of its workspace (orca.mjs); the tab only reads, the cockpit writes.
+    if (pathname === '/api/drive/orca') {
+      if (!safeId(id)) return json(res, { error: 'no such session' }, 404);
+      if (!snap) rebuild();
+      const j = drive.get?.(id) ?? null;
+      const s = snap?.sessions.find((x) => x.id === id) ?? null;
+      const cwd = j?.cwd ?? s?.cwd;
+      if (!cwd) return json(res, { error: 'no such session' }, 404);
+      const ticket = j?.meta?.ticket ?? s?.subject ?? null;
+      const title = [ticket, j?.meta?.playbook].filter(Boolean).join(' · ') || 'Cockpit session';
+      try { return json(res, await orca.follow({ cwd, id, title, base: `http://127.0.0.1:${server.address().port}` })); } catch (e) { return refuse(e); }
+    }
     if (pathname === '/api/drive/stop') return drive.stop(id) ? json(res, { stopped: true }) : json(res, { error: 'nothing of the cockpit runs on this session' }, 404);
     if (pathname === '/api/drive/takeover') {
       let j;

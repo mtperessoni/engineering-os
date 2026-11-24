@@ -40,8 +40,9 @@ function liveItemsOf(items) {
   });
 }
 
-/** @param {{agent: any, job: any, items: any[], now: number, sent?: {text: string}[]}} a */
-export function viewLive({ agent, job, items, now, sent = [] }) {
+/** orca: 'can' when Orca is on this machine, 'open' once a tab follows the session there (plan 063 S2b), else null.
+ *  @param {{agent: any, job: any, items: any[], now: number, sent?: {text: string}[], orca?: 'can' | 'open' | null}} a */
+export function viewLive({ agent, job, items, now, sent = [], orca = null }) {
   const driven = Boolean(agent.driven && job);
   const state = job?.state ?? 'working';
   const running = ['working', 'idle'].includes(state);
@@ -50,7 +51,8 @@ export function viewLive({ agent, job, items, now, sent = [] }) {
   const facts = [STATE[state] ?? state, started ? dur(Math.max(0, minutesBetween(started, now))) : null, job?.cost_usd != null ? usd(job.cost_usd) : null].filter(Boolean).join(' · ');
   return html`<aside class="v2-live" aria-label="Live session">
     <header class="v2-live-head"><div><h2>${head}</h2><p class="v2-muted">${facts}</p></div>
-      <button type="button" class="v2-btn" data-v2-close-live aria-label="Close the live panel">✕</button></header>
+      <div class="v2-live-actions">${orca ? html`<button type="button" class="v2-btn" data-v2-orca ${orca === 'open' ? html`disabled` : ''} title="A tab in Orca, in this session's workspace, prints the conversation; it only reads">${orca === 'open' ? 'Following in Orca' : 'Follow in Orca'}</button>` : ''}
+      <button type="button" class="v2-btn" data-v2-close-live aria-label="Close the live panel">✕</button></div></header>
     ${job?.error ? html`<p class="v2-warn">${job.error}</p>` : ''}
     <ol class="v2-live-items" id="v2-live-items">${liveItemsHtml(items, sent)}</ol>
     ${driven ? html`<footer class="v2-live-foot">
