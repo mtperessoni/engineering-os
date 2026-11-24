@@ -6,6 +6,7 @@ compatibility: "Needs shell and git; a tracker connector and end-to-end browser 
 metadata:
   eos-kind: "playbook"
   eos-version: "0.10.0"
+  eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "Plan 004, 2026-11-06: the owner's bug loop made explicit as reproduction first (a red test at the base before any cause is named), then diagnosis, a map of fixes, the fix, review, and a final all-green verification. Plan 020, 2026-11-07: this file became an index with one file per phase, the reproduction and diagnosis moved into one subagent, and ledger lines ride on the command that finishes their step, after a field run spent 41M tokens mostly re-reading its own context. 2026-11-09: an attempt ceiling, exploring before writing, interception for missing data, a warm stack, no full suite for a small fix and restricted agent types, after three audited runs spent most of their time writing specs blind, hunting data and waiting for a suite that found nothing. 2026-11-10: the fix, its review fixes and the final checks moved into one fix subagent on the balanced tier, with the investigation kept deep, after the runs of 2026-11-09 spent most of their cost on Opus re-reading 250k to 330k of main context in those phases (a pilot, EFF-34). Earlier: pilot iteration 1 of plan 002."
   eos-owner: "owner"
@@ -17,13 +18,13 @@ metadata:
 
 # bug-resolution
 
-One reported defect, from the ticket to a reviewed fix the owner ships. The order is fixed, because each phase feeds the next with evidence instead of opinion. Each phase's steps are in its own file, read when the phase starts and not before; the last column is what the main thread reads on entry (the investigation subagent reads its own files).
+One reported defect, from the ticket to a reviewed fix the owner ships. The order is fixed, because each phase feeds the next with evidence instead of opinion. Each phase's steps are in its own file, read when the phase starts and not before; the last column is what the main thread reads on entry (each subagent reads its own files).
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
 | P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md §1` (start), `shared/run-contract.md`, `shared/estimating.md` |
-| P1 Reproduce first | the pre-flight of owner inputs; a test in the `repro` folder that fails at the base for the reported reason, written by the investigation subagent | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `assets/investigate-brief.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
-| P2 Diagnose | candidates from the red test's evidence, discriminating checks, attribution (same subagent) | G-HANDOFF human, only when another team owns the cause | none: the main thread reads the subagent's report and records |
+| P1 Reproduce first | the pre-flight of owner inputs; a test in the `repro` folder that fails at the base for the reported reason, written by the reproduction subagent (`eos-executor`) | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `assets/investigate-brief.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
+| P2 Diagnose | candidates from the red test's evidence, discriminating checks, attribution, and the fix options with their callers, by a new `eos-investigator` after G1 | G-HANDOFF human, only when another team owns the cause | read at entry: `references/phases/p2-diagnose.md`, `assets/diagnose-brief.md` |
 | P3 Map the fixes | the go-ahead sheet: cause, callers and risks, fix options, files, the regression test, estimate | G2 human (hyper mode: the standing answer, unless a stop of step 15 holds) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1` |
 | P4 Fix | the reproduction promoted to a regression test, red then green; the smallest change; related checks, written by the fix subagent | none | read at entry: `references/phases/p4-fix.md` (its first section; the subagent reads the steps), `assets/fix-brief.md`; `shared/workspace.md` only when the main thread makes the fix tree |
 | P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence; each fix by the same subagent, continued | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
@@ -68,17 +69,17 @@ Contract §4b: ledger lines ride on the command that finishes their step, never 
 
 ## P1 Reproduce first (G1, or G-REPRO)
 
-Read `references/phases/p1-reproduce.md` at step 7. Steps 7 and 8 run here; steps 9 to 14 run in one investigation subagent briefed from `assets/investigate-brief.md`, which reads `references/reproduction.md` at step 9, `references/evidence-records.md` at step 10 and `references/diagnosis.md` at step 12.
+Read `references/phases/p1-reproduce.md` at step 7. Step 8 runs here; steps 7, 9 and 10 run in one reproduction subagent (`eos-executor`) briefed from `assets/investigate-brief.md`, which reads `references/reproduction.md` at step 9 and `references/evidence-records.md` at step 10.
 
-7. **Context map** in `work/context-map.md`.
+7. **Context map** in `work/context-map.md` (reproduction subagent).
 8. **Environment and pre-flight** in `evidence/E-S8.md` and `evidence/E-S8-preflight.md` (G-PRE).
 9. **Reproduction test** at the base (subagent).
-10. **Record G1** in `evidence/G1.md` (subagent writes; the main thread runs the fidelity judge from `assets/fidelity-judge-brief.md` and evaluates; `checks.mjs g1` must pass).
+10. **Record G1** in `evidence/G1.md` (subagent writes; the main thread runs the fidelity judge from `assets/fidelity-judge-brief.md` and evaluates on its two verdicts; `checks.mjs g1` must pass).
 11. **Reproduction sheet**, only when G1 fails (G-REPRO).
 
 ## P2 Diagnose
 
-Read `references/phases/p2-diagnose.md` when step 12 starts; its steps run in the same subagent.
+Read `references/phases/p2-diagnose.md` when step 12 starts; its steps run in one `eos-investigator` dispatched after G1, a new subagent and always a dispatch ([R-AGT-03]).
 
 12. **Candidate causes** in `work/diagnosis/hypotheses.md`.
 13. **Discriminating checks** in rounds.

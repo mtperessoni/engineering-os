@@ -4,12 +4,12 @@ Read when: the run reaches its review step (bug-resolution, feature-development,
 
 ## 1. The review loop
 
-- **One read-only reviewer subagent** ([R-AGT-01], [R-AGT-02], [R-AGT-03]), of type `eos-reviewer` (`general-purpose` where that type is not installed), over the combined diff of every repository of the run (base SHA to HEAD each) and the approved acceptance items. It reads and reports; it never edits, runs a write to a remote, posts or approves.
+- **One read-only reviewer subagent** ([R-AGT-01], [R-AGT-02], [R-AGT-03]), of type `eos-reviewer` (`general-purpose` with `model: opus` where that type is not installed), over the combined diff of every repository of the run (base SHA to HEAD each) and the approved acceptance items. It reads and reports; it never edits, runs a write to a remote, posts or approves.
 - **The brief**: the project's `extensions/<playbook>/EP-review.md` when it exists (it replaces §2 below, never §1); else §2, filled. Save the filled brief to `<run>/subagents/review-r<round>-brief.md` before the dispatch. The subagent returns its lines in its final message; the session writes them to `<run>/subagents/review-r<round>.txt` (a subagent's own Markdown report write can be refused by the harness).
 - **The standards hold under every brief**: the reviewer judges the change against `shared/review-standards.md`, in the project's terms. So every brief names that file, and the conventions map when the project has one, as inputs; the project's own instructions reach the reviewer through the harness. A project brief that names neither gets them added before the dispatch.
 - **A round with checks not completed is not finished**: a new reviewer takes those checks in the same round, before its `review` line ([R-AGT-02]). A hand-back from `eos-reviewer` without its `review: done` line was cut by the harness's turn limit (run-contract §4b) and counts the same.
-- **Findings stay `probable`** until this session checks each one against the code. A finding that does not hold is dropped with one line of why.
-- **Critical and High** are fixed under the playbook's fix step, then rechecked against the fix diff only. **Medium and Low** ride along when cheap, else go to Not done. A finding tagged `adjacent` never rides along, whatever its severity, and does not count toward a round's Critical and High: it goes to Not done, an adjacent Critical or High as a separate defect with an estimate ([R-SCOPE-03]).
+- **Findings are the reviewer's**: this session does not re-judge a finding; it applies the severity and round rules. A finding stays `probable` until a command of the run proves it.
+- **Critical and High** are fixed under the playbook's fix step, then rechecked against the fix diff only. A Critical or High the fix subagent disputes with proof (a quoted line, a test result) goes back to an `eos-reviewer` for a recheck, whose answer settles it: a dropped finding is listed with one line of why. **Medium and Low** ride along when cheap, else go to Not done. A finding tagged `adjacent` never rides along, whatever its severity, and does not count toward a round's Critical and High: it goes to Not done, an adjacent Critical or High as a separate defect with an estimate ([R-SCOPE-03]).
 - **Lows stop**: a Low found on the fix of a Low is not fixed in this run; it goes to Not done, so a chain of cosmetic rounds never delays the ship sheet.
 - **Final verification waits** for the last round's hand-back: the subagent's lines are written to `review-r<round>.txt` and the `review` line is appended before any final-verification run starts, and the final verification names the HEAD that round read. Outputs older than that hand-back do not count.
 - Say `review: N/5` each round and append a `review` line (round, counts, result). Stop and ask the owner (`shared/exceptions.md` §2) when a round has more Critical plus High than the round before, or when a Critical or High is still open at 5/5 ([R-REV-01]).
@@ -19,6 +19,7 @@ Read when: the run reaches its review step (bug-resolution, feature-development,
 Fill the braces and pass the result as the whole prompt.
 
 ```text
+tier: deep
 Goal: review the change of {ticket key, or the PR id} for defects, and against the engineering bar, before it ships. You read and report; you never edit, run a write to a remote, post, or approve.
 
 Inputs:

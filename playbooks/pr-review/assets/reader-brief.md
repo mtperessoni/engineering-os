@@ -1,3 +1,4 @@
+tier: deep
 # Reader brief (parallel review)
 
 Fill this when the owner asks for several PRs reviewed in parallel and a PR's steps 10, 11 and 13 to 15, with the self-refutation half of step 16, go to a subagent, and save it as `<run>/subagents/reader-brief.md` in that PR's run folder. The main session has already created the run, read the PR and its review state (steps 1 to 8), pinned the SHAs and the range (step 9) and read the ticket's criteria (step 12), so the reader starts from pinned facts and never touches the run state, the host or another PR's folder ([R-AGT-02]: goal, acceptance, done condition, at most 5 paths, at most 15 lines back).

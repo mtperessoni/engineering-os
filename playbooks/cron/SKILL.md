@@ -6,6 +6,7 @@ compatibility: "Windows Task Scheduler, Node and git; for GitHub `gh` logged in;
 metadata:
   eos-kind: "playbook"
   eos-version: "0.1.3"
+  eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "Plan 021 (2026-11-08): the owner asked for recurring PR reviews per project (scan Bitbucket, skip PRs that are theirs or still have open comments of theirs), easy to register, visible in the cockpit, and running without Engineering OS."
   eos-owner: "owner"

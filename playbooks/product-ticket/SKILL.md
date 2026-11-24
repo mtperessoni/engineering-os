@@ -6,6 +6,7 @@ compatibility: "Needs a shell and git in the project's repository; a tracker con
 metadata:
   eos-kind: "skill"
   eos-version: "0.1.0"
+  eos-main-tier: "deep"
   eos-maturity: "draft"
   eos-origin: "The owner's request of 2026-11-17 (plan 054): a tracker-ready ticket the build skills execute with little exploration. Baseline without the skill (evals/product-ticket, iteration 1): 3 of 3 cases failed at least one assertion: no pinned repository@commit stamp and no AC-n lines, no stop-and-ask before drafting a vague request, body over the word budget."
   eos-owner: "owner"

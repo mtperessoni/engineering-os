@@ -8,7 +8,9 @@ The sizes S, M and L are [R-DEL-05]; inside a playbook run, where a size-L plan 
 
 ## 2. Starting points
 
-Medians of active minutes per session from the owner's history (project A, 30 days):
+**The field median first.** `node "$EOS_CORE/tools/eval/collect.mjs" --projects <Vault>/projects --project <id> --since <30 days ago> --until <tomorrow> --out <tmp>/eos/<run name>/estimate.json` prints, per playbook, `<n> run(s), ... <median> min`. With at least 5 runs of this playbook in the project, that median of active minutes is the whole run's base, and the items below are added only for what the ticket has beyond the usual run (a second repository the median's runs lacked, say); with fewer, the table below. That median covers the whole run, so a go-ahead estimate, which sets `stop_at_min` from the go-ahead on (§3), is the median minus the active minutes already spent, never below 15. The scope line names which one it took. Why: on 2026-11-24 a bug run estimated 60 minutes from this table ran 188, and hyper paused at the 1.5x stop of a guess rather than of an overrun (plan 065 T3.1).
+
+Medians of active minutes per session from the owner's history (project A, 30 days), for a project with fewer than 5 runs:
 
 | Activity | Median |
 |---|---|

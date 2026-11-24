@@ -1,8 +1,10 @@
+tier: deep
 # Map brief
 
-Read when: the Map phase starts. Fill the braces and pass the result as the whole prompt.
+Read when: the Map phase starts. Fill the braces and pass the result as the whole prompt, opening with the `tier:` line above.
 
 ```text
+tier: deep
 Goal: map what {ticket key} needs, read-only, so a plan can cover every acceptance criterion. You change nothing, run no test and start no server. You ask nothing: anything you cannot settle goes back as an open question.
 
 Inputs:

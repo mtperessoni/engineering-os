@@ -1,3 +1,4 @@
+tier: deep
 # Plan brief (steps 4 to 6, 8 to 12)
 
 Rendered by the main thread into `subagents/plan-brief.md` and passed as the subagent prompt ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths; it returns at most 15 lines).

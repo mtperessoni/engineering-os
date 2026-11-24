@@ -30,15 +30,19 @@ export function sessionTree({ main, key, base, cwd = process.cwd() }) {
     const other = names.map((n) => KEY.exec(n)?.[1]).find(Boolean);
     return out('create', other ? `the session tree names ${other}, not ${key}: fix its name in Orca if it is this ticket's` : 'the session tree names no ticket key', { tree: top, branch });
   }
-  if (tryGit(top, 'status', '--porcelain')) return out('create', 'the session tree has uncommitted changes', { tree: top, branch });
+  const status = tryGit(top, 'status', '--porcelain');
+  if (status === null) return out('create', 'git status failed in the session tree', { tree: top, branch });
+  if (status) return out('create', 'the session tree has uncommitted changes', { tree: top, branch });
   if (!tryGit(top, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`)) return out('create', `the base ${base} is not found; fetch first`, { tree: top, branch });
-  // Its own work: commits in neither the base nor any remote branch. A tree cut from another remote branch (Orca's default
-  // base may be origin/main where the project's PRs go to dev) has commits off the base that are nobody's work here.
-  const own = Number(git(top, 'rev-list', '--count', 'HEAD', '--not', base, '--remotes'));
+  // Its own work: commits in neither the base nor the remote's default branch (origin/HEAD). A tree Orca cut from the
+  // default branch (origin/main where the project's PRs go to dev) has commits off the base that are nobody's work here;
+  // a commit pushed to the ticket's own remote branch (an earlier attempt, an open PR) is work, so it counts.
+  const head = tryGit(top, 'rev-parse', '--verify', '--quiet', 'refs/remotes/origin/HEAD');
+  const own = Number(git(top, 'rev-list', '--count', 'HEAD', '--not', base, ...(head ? [head] : [])));
   const offBase = Number(git(top, 'rev-list', '--count', `${base}..HEAD`));
   const behind = Number(git(top, 'rev-list', '--count', `HEAD..${base}`));
   const facts = { tree: top, branch, own_commits: own, off_base: offBase, behind };
-  if (own > 0) return out('create', `the session tree has ${own} commit(s) of its own, on no remote branch`, facts);
+  if (own > 0) return out('create', `the session tree has ${own} commit(s) of its own, beyond the base and the default branch${head ? '' : ' (origin/HEAD is not set: `git remote set-head origin -a` lets a tree cut from the default branch be reused)'}`, facts);
   return out('reuse', `the session tree is ${key}'s, clean, with no commit of its own${offBase ? ` (cut off the base: ${offBase} commit(s) not in ${base}; the playbook moves it to the base)` : ''}`, facts);
 }
 

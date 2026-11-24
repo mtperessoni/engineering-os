@@ -361,6 +361,10 @@ export function g1Check(run, extra = []) {
       if (!v) problems.push(`fidelity judge: no verdict for ${id} in subagents/fidelity-judge.md`);
       else if (v !== 'performed' && !lines.some((e) => e.sheet === 'fidelity' && e.item === id && String(e.option ?? '').toUpperCase() === 'A')) problems.push(`fidelity judge: ${id} ${v}, with no owner answer that accepts it (sheet fidelity, item ${id}, option A)`);
     }
+    // Plan 065: the red run must fail for the reported reason, as the judge says; the main thread never re-judges it.
+    const reason = /^\s*[-*]?\s*reason:\s*(yes|no|unclear)\b/im.exec(judge)?.[1]?.toLowerCase();
+    if (!reason && /^\s*[-*]?\s*independent input:/im.test(judge)) problems.push('fidelity judge: no reason line in subagents/fidelity-judge.md; the judge returns it with independent input (step 10)');
+    if (reason && reason !== 'yes') problems.push(`fidelity judge: reported reason: ${reason}; the red run does not fail on the reported behaviour (step 9 or 11)`);
   }
   return { problems };
 }

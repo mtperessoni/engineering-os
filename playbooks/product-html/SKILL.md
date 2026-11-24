@@ -6,6 +6,7 @@ compatibility: "Needs a shell, Node and the project's repository with docs/produ
 metadata:
   eos-kind: "skill"
   eos-version: "0.1.0"
+  eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "The owner's request of 2026-11-17: an on-request, readable web view of the product PRDs that the product playbook writes, without changing that playbook."
   eos-owner: "owner"

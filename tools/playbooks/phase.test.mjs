@@ -21,7 +21,7 @@ const headers = (out) => [...out.matchAll(/^=== (.+) ===$/gm)].map((m) => m[1]);
 const WANT = {
   P0: ['references/phases/p0-start.md', 'shared/run-contract.md', 'shared/estimating.md'],
   P1: ['references/phases/p1-reproduce.md', 'shared/knowledge.md', 'assets/investigate-brief.md'],
-  P2: [],
+  P2: ['references/phases/p2-diagnose.md', 'assets/diagnose-brief.md'],
   P3: ['references/phases/p3-go-ahead.md', 'shared/sheets.md', 'references/messages.md', 'assets/go-ahead.md', 'shared/ac-verify.md §1'],
   P4: ['references/phases/p4-fix.md (first section only)', 'assets/fix-brief.md'],
   P5: ['references/phases/p5-review.md', 'shared/review-brief.md'],
@@ -80,7 +80,7 @@ test('a file the cell marks "first section" prints up to its second section head
 });
 
 test('a phase with nothing to read prints no file and exits 0', T, () => {
-  const r = run('bug-resolution', 'P2');
+  const r = run('feature-development', 'Finish');
   assert.equal(r.status, 0);
   assert.deepEqual(headers(r.stdout), []);
 });

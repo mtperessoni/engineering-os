@@ -6,6 +6,7 @@ compatibility: "Needs a shell, git and Node; works in the project's own reposito
 metadata:
   eos-kind: "playbook"
   eos-version: "0.3.0"
+  eos-main-tier: "deep"
   eos-maturity: "draft"
   eos-origin: "Owner request 2026-11-16 (plan 053): a new product has no way from a narration to documents to built code; baseline eval, 10 cases: without the playbook 49.1 % of the assertions held (PRDs with no metrics, a contradiction resolved on the owner's behalf, a full TRD for a one-line PRD, a prose plan with no model or dependency per task, no independent review, 24 files written before any choice of where to start)."
   eos-owner: "owner"

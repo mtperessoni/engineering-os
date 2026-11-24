@@ -6,6 +6,7 @@ compatibility: "Needs a shell, git, Node and a browser runner; a tracker, a PR h
 metadata:
   eos-kind: "playbook"
   eos-version: "0.9.0"
+  eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "Built from the ticket-tester PRD of 2026-11-07 (plan 019) on the owner's bar 'are we 100 % green on all ACs?'; the demand shows inside feature sessions (e2e in 12 and AC verification in 5 of 23). Plan 034, 2026-11-08: this file became an index with one file per phase, and the plan, the proof and the fix moved into subagents, after an audit found the proofs were a quarter of a run's tokens and the rest was reading and writing around them at 200k to 290k per call."
   eos-owner: "owner"
@@ -26,7 +27,7 @@ Each phase's steps are in its own file, read when the phase starts and not befor
 | P1 Test plan | intake, commits, surface, rows, readiness (plan subagent); the scope line | G-PLAN evidence; G-ASK human, only on a question | read at entry: `references/phases/p1-plan.md`, `assets/plan-brief.md`, `shared/estimating.md` |
 | P2 to P4 Prove | checks, the matrix, findings, layout (proof subagent) | G-BUILD evidence; G-AC evidence | read at entry: `references/phases/p2-p4-prove.md`, `assets/prove-brief.md` |
 | P5 Verdict and final sheet | the verdict, the final sheet, the report's facts | G-REPORT human | read at entry: `references/phases/p5-verdict.md`, `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/final-message.md`, `shared/outward.md`, `assets/final-sheet.md` |
-| P6 Fix to green | the fix sheet, the fix, the re-test (subagents) | G-FIX human; G-GREEN evidence | read at entry: `references/phases/p6-fix.md`, `references/fix-to-green.md`, `assets/fix-sheet.md`, `assets/fix-brief.md`, `shared/review-brief.md` |
+| P6 Fix to green | the fix sheet, the fix, the re-test (subagents) | G-FIX human; G-GREEN evidence | read at entry: `references/phases/p6-fix.md`, `references/fix-to-green.md`, `assets/fix-sheet.md`, `assets/fix-brief.md`, `assets/fix-b-brief.md`, `shared/review-brief.md` |
 | Finish | cleanup, report, closed state | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/report.md` |
 
 Rules are cited by ID and never restated. "Contract §n" is a section of `shared/run-contract.md`; the other `shared/` files and this playbook's `references/` are read only when a step says so.

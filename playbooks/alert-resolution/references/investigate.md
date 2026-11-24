@@ -27,6 +27,6 @@ Most of these need no fix. First run `node "$EOS_CORE/tools/run-log/log.mjs" bri
 
 ## Keeping it light
 
-Take at most the 5 most recent items and give the others as a count. When an item needs heavy reading (a long transcript, a large log), hand the reading to one subagent that returns at most 15 lines ([R-AGT-01]). Read a transcript by searching for the error, never from the top.
+Take at most the 5 most recent items and give the others as a count. When an item needs heavy reading (a long transcript, a large log), hand the reading to one subagent of type `eos-executor` (prompt opening `tier: balanced`; `general-purpose` with `model: sonnet` where it is not installed) that returns at most 15 lines ([R-AGT-01], [R-AGT-03]). Read a transcript by searching for the error, never from the top.
 
 When you find a false alarm from the cockpit itself, say which rule raised it and why it was wrong, as a numbered proposal under "Needs an answer": fixing the rule at its source helps more than clearing it here.

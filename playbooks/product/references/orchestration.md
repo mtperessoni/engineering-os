@@ -30,8 +30,7 @@ tasks:
     owns: [src/billing/contract/**]     # the only paths this task may edit
     context: [prds/PRD-003-billing/02-invoice.md, prds/PRD-003-billing/README.md, trds/TRD-003-billing/01-contract.md, adr-004]   # at most 5 references; the executor loads only these
     acceptance: ["npm test -- billing/contract"]
-    model: sonnet                       # sonnet | opus (reason) | haiku
-    effort: medium
+    tier: balanced                      # balanced = eos-executor | deep (reason) = eos-investigator
     status: pending                     # pending | in_progress | blocked | done | failed
     evidence: null                      # commit, test summary, review verdict
 log: []                                 # one line per wave end: done, left, next, open decisions
@@ -44,7 +43,7 @@ log: []                                 # one line per wave end: done, left, nex
 
 ## 3. Shape of a run
 
-1. **Foundation first (`PLAN-000`, serial).** Create the real contract files and conventions the TRDs name, review them with the deep tier, freeze them. A change to a frozen contract stops the wave and replans.
+1. **Foundation first (`PLAN-000`, serial).** Create the real contract files and conventions the TRDs name, review them with an `eos-reviewer`, freeze them. A change to a frozen contract stops the wave and replans.
 2. **Waves of vertical slices.** Each task: failing test first ([R-TEST-01]), the smallest change, the acceptance command, one commit, evidence recorded. Each executor works in its own worktree.
 3. **Width.** At most 3 executors at once, and 2 to 3 on a 16 GB machine; human review is the real ceiling. (confirmed: Anthropic and Claude Code docs recommend 3 to 5 teammates)
 4. **Verify per wave, independently.** A reviewer in a fresh context, on a different tier from the executor, reads the combined diff against the `REQ` rows, the contracts and `shared/review-standards.md`, and skips style the linter enforces. Agents grade their own work too kindly and judges favor their own output. (confirmed: Anthropic harness research; Panickssery et al.) End-to-end checks run at slice end.
@@ -53,16 +52,16 @@ log: []                                 # one line per wave end: done, left, nex
 
 ## 4. Models by phase
 
-| Phase | Tier |
+| Phase | Agent type (tier, [R-AGT-03]) |
 |---|---|
-| Decompose the product, write PRD and TRD, plan generation, replan, final review | Deep (Opus, high effort), in a fresh context |
-| Implement a task whose acceptance check is written | Balanced (Sonnet, medium effort) |
-| Search, summarize logs, run tests and report, mechanical edits | Fast (Haiku, low effort), only when the pattern is fixed |
-| Orchestrator main thread | Balanced: it coordinates; reasoning goes to deep subagents that return at most 15 lines |
+| Plan generation and replan; a task escalated for reasoning | `eos-investigator` (deep), in a fresh context |
+| Final review of a wave or a foundation | `eos-reviewer` (deep), in a fresh context |
+| Implement a task whose acceptance check is written; search, summarize logs, run tests and report, mechanical edits | `eos-executor` (balanced) |
+| Orchestrator main thread | the skill's `eos-main-tier`; reasoning that is not drafting goes to subagents that return at most 15 lines |
 
-The evidence: an Opus lead with Sonnet workers beat a single Opus (Anthropic, +90.2 % on an internal evaluation); `opusplan` and Aider's architect/editor split the same way; a Sonnet executor with an Opus advisor gained 2.7 points on SWE-bench Multilingual at 11.9 % lower cost per task. (confirmed; vendor-reported.) Routing by role, not by model name: rankings change per release, so a task's `model` is a default the evals can change ([R-AGT-03]).
+The evidence: an Opus lead with Sonnet workers beat a single Opus (Anthropic, +90.2 % on an internal evaluation); `opusplan` and Aider's architect/editor split the same way; a Sonnet executor with an Opus advisor gained 2.7 points on SWE-bench Multilingual at 11.9 % lower cost per task. (confirmed; vendor-reported.) Routing by role, not by model name: rankings change per release, so a task's `tier` is a default the evals can change ([R-AGT-03]).
 
-**Escalate to the deep tier** (probable: no source states it as a rule) when: a task fails its acceptance check twice; an ambiguity or a conflict between `REQ` rows appears; a frozen contract would change; the task touches security, authentication or data writes; or a task needs more than one owned area. Escalating means a fresh context, not more turns in the same one.
+**Escalate to an `eos-investigator`** (deep; probable: no source states it as a rule) when: a task fails its acceptance check twice; an ambiguity or a conflict between `REQ` rows appears; a frozen contract would change; the task touches security, authentication or data writes; or a task needs more than one owned area. Escalating means a fresh context, not more turns in the same one.
 
 ## 5. Brief, return and stop
 
