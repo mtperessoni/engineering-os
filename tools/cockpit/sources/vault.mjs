@@ -127,7 +127,7 @@ const citedOf = (list) => (Array.isArray(list) ? list : []).filter((c) => str(c?
  *  live, or the file tools/tracker-sync wrote for its `bindings.tracker`. state: ok | not_connected | failed (the list
  *  is then the last good one) | none. A source that cannot be read says why: it never reads as "nothing to do". */
 export function taskSource(vault, p, cache, { secrets = secretNames(cache) } = {}) {
-  const base = { project: p.id, source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null, cited: [] };
+  const base = { project: p.id, source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null, cited: [], columns: [], columns_error: null };
   const yaml = cached(cache, path.join(vault, 'projects', p.dir, 'project.yaml'), (t) => parseSubset(t)).value;
   const bound = yaml?.bindings;
   if (bound?.tasks?.source === 'plans') {
@@ -149,7 +149,9 @@ export function taskSource(vault, p, cache, { secrets = secretNames(cache) } = {
   // What its tasks can be filtered by and its saved filters, as its own tracker said (tools/tracker-sync).
   const facets = (Array.isArray(r.facets) ? r.facets : []).filter((f) => str(f?.key)).map((f) => ({ key: str(f.key), label: str(f.label) ?? str(f.key) }));
   const filters = (Array.isArray(r.filters) ? r.filters : []).filter((f) => str(f?.name)).map((f) => ({ name: str(f.name), ids: strings(f.ids) }));
-  return { ...bind, state, synced: isoOf(r.synced), error, steps: state === 'not_connected' ? guide(error) : [], facets, filters, filter_error: str(r.filter_error),
+  // Plan 063 S1: the board's own columns, in its order, with the status names each holds.
+  const columns = (Array.isArray(r.columns) ? r.columns : []).filter((c) => str(c?.name)).map((c) => ({ name: str(c.name), statuses: strings(c.statuses) }));
+  return { ...bind, state, synced: isoOf(r.synced), error, steps: state === 'not_connected' ? guide(error) : [], facets, filters, filter_error: str(r.filter_error), columns, columns_error: str(r.columns_error),
     tasks: (Array.isArray(r.tasks) ? r.tasks : []).filter((t) => t?.id).map(trackerTask), cited: citedOf(r.cited) };
 }
 

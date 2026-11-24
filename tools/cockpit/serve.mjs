@@ -46,7 +46,7 @@ import { limitsOf } from './shared/topics.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const WEB = path.join(import.meta.dirname, 'web');
-const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'] };
+const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/v2': ['v2/index.html', 'text/html; charset=utf-8'] }; // plan 063: v2 beside v1
 // The page's files: /web/<path> and /shared/<path> mirror tools/cockpit/, so a page module's relative import of
 // ../../shared/x.mjs resolves the same in the browser and in node:test.
 const ROOTS = { web: WEB, shared: path.join(import.meta.dirname, 'shared') };

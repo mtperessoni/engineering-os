@@ -139,6 +139,8 @@ const tracked = (source) => Boolean(source) && source !== 'plans';
 const REVIEW_STATUS = /(?<![\p{L}])(review|revis[aã]o)(?![\p{L}])/iu;
 /** A status that says the review is over ("Review done", "Revisão concluída"). */
 const REVIEW_OVER = /\b(done|finished|complete[d]?|conclu[ií]d[ao]|feit[ao]|aprovad[ao]|approved)\b/iu;
+/** A status or a board column that says the work waits for its code review, not that the review is over. */
+export const isReviewStatus = (s) => REVIEW_STATUS.test(String(s ?? '')) && !REVIEW_OVER.test(String(s ?? ''));
 
 /** The rows that speak for a card: its task's, else its own. */
 const rowsOf = (i) => i.task?.rows ?? (i.row ? [i.row] : []);

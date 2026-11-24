@@ -113,6 +113,18 @@ test('source: a tracker reads the file its tool wrote; a failed read keeps the l
   assert.equal(c.tasks.length, 1, 'the last list stays');
 });
 
+test('plan 063 S1: a tracker source carries its board\'s columns, each with its status names; a malformed column is dropped', T, () => {
+  const yaml = 'id: j\nrepos: {}\nbindings:\n  tracker: { kind: jira, key: SHOP, columns_board: 7 }\n';
+  const file = 'project: j\nsource: jira\nsynced: "2026-11-08T12:00:00.000Z"\nerror: null\ncolumns_error: "board columns: Jira answered 500"\ncolumns:\n  - {name: "To Do", statuses: [Triage, "Tarefas pendentes"]}\n  - {name: Done, statuses: []}\n  - {statuses: [X]}\ntasks: []\n';
+  const j = project('j', yaml, { 'projects/j/tickets/_tracker.yaml': file });
+  const s = taskSource(j.vault, j.p, createCache());
+  assert.deepEqual(s.columns, [{ name: 'To Do', statuses: ['Triage', 'Tarefas pendentes'] }, { name: 'Done', statuses: [] }]);
+  assert.equal(s.columns_error, 'board columns: Jira answered 500');
+  assert.equal(s.state, 'ok', 'the columns never fail the source');
+  const none = project('k', 'id: k\nrepos: {}\nbindings:\n  tracker: { kind: clickup }\n');
+  assert.deepEqual(taskSource(none.vault, none.p, createCache()).columns, []);
+});
+
 test('source: a tracker never read, or none bound, says so', T, () => {
   const never = project('k', 'id: k\nrepos: {}\nbindings:\n  tracker: { kind: clickup }\n');
   const a = taskSource(never.vault, never.p, createCache());
@@ -121,7 +133,7 @@ test('source: a tracker never read, or none bound, says so', T, () => {
   assert.deepEqual(a.tasks, []);
   assert.ok(a.error);
   const none = project('n', 'id: n\nrepos: {}\nbindings:\n  tracker: { kind: none }\n');
-  assert.deepEqual(taskSource(none.vault, none.p, createCache()), { project: 'n', source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null, cited: [] });
+  assert.deepEqual(taskSource(none.vault, none.p, createCache()), { project: 'n', source: null, state: 'none', synced: null, error: null, tasks: [], where: null, keys: [], steps: [], facets: [], filters: [], filter_error: null, cited: [], columns: [], columns_error: null });
 });
 
 test('source: a tracker names where it reads and its keys; one not connected carries the steps, from key names only', T, () => {

@@ -37,13 +37,16 @@ const issue = (key, over = {}) => ({
 });
 
 /** A fake Jira: `pages` keyed by the page token ('' is the first), or `search`/`myself` overrides. Records every call. */
-function fakeJira({ pages = { '': { issues: [issue('SHOP-12')] } }, myself = { status: 200, body: { accountId: 'acc-1' } }, search, fields = [], favourites = [], quick = null } = {}) {
+function fakeJira({ pages = { '': { issues: [issue('SHOP-12')] } }, myself = { status: 200, body: { accountId: 'acc-1' } }, search, fields = [], favourites = [], quick = null, config = null, statuses = null } = {}) {
   const calls = [];
   const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
   const fetchFn = async (url, opts) => {
     calls.push({ url: String(url), opts });
     const u = new URL(url);
     if (u.pathname.endsWith('/rest/api/3/myself')) return answer(myself.status, myself.body);
+    // Plan 063 S1: a board's columns and the project's status names.
+    if (/\/rest\/agile\/1\.0\/board\/\d+\/configuration$/.test(u.pathname)) return config ? answer(200, config) : answer(404, {});
+    if (/\/rest\/api\/3\/project\/[^/]+\/statuses$/.test(u.pathname)) return statuses ? answer(200, statuses) : answer(404, {});
     if (u.pathname.endsWith('/rest/api/3/field')) return answer(200, fields);
     if (u.pathname.endsWith('/rest/api/3/filter/favourite')) return Array.isArray(favourites) ? answer(200, favourites) : answer(favourites.status, {});
     if (/\/rest\/agile\/1\.0\/board\/\d+\/quickfilter$/.test(u.pathname)) return quick ? answer(200, { values: quick, isLast: true }) : answer(404, {});
@@ -805,4 +808,76 @@ test('plan 043 ClickUp: an own id only from this project\'s folders; a task of a
   await syncVault({ vault: v, env: CU_ENV, fetchFn, now: NOW, project: 'cu' });
   assert.deepEqual(asked, ['x1'], 'another project\'s own id is not read; the listed task (86abc1) is not cited');
   assert.deepEqual(readBack(v, 'cu').cited.map((c) => [c.id, c.assignee]), [['CU-x1', null]], 'workspace 555 is not 123: nothing of it kept');
+});
+
+// --- plan 063 S1: the board's own columns --------------------------------------------------------------------------------
+const BOARD_CONFIG = { columnConfig: { columns: [
+  { name: 'To Do', statuses: [{ id: '1' }, { id: '2' }] },
+  { name: 'In Progress', statuses: [{ id: '3' }] },
+  { name: 'Waiting PR Review', statuses: [{ id: '4' }] },
+  { name: 'Empty', statuses: [] },
+  { name: 'Done', statuses: [{ id: '5' }, { id: '99' }] },
+] } };
+const PROJECT_STATUSES = [
+  { name: 'Bug', statuses: [{ id: '1', name: 'Triage' }, { id: '2', name: 'Tarefas pendentes' }, { id: '3', name: 'Dev In-Progress' }] },
+  { name: 'Story', statuses: [{ id: '2', name: 'Tarefas pendentes' }, { id: '4', name: 'Waiting PR Review' }, { id: '5', name: 'Concluído' }] },
+];
+const boardYaml = (board = 7) => jiraYaml({ tracker: `{ kind: jira, key: SHOP, site: "${SITE}", user_env: J_USER, token_env: J_TOKEN, columns_board: ${board} }` });
+
+test('plan 063 S1: with columns_board, its columns in its order, each with its status names; a status the project lacks is dropped', T, async () => {
+  const v = vault({ shop: boardYaml() });
+  const f = fakeJira({ config: BOARD_CONFIG, statuses: PROJECT_STATUSES });
+  const r = await syncVault({ vault: v, env: ENV, fetchFn: f.fetchFn, now: NOW });
+  assert.equal(r.failed.length, 0);
+  assert.deepEqual(readBack(v).columns, [
+    { name: 'To Do', statuses: ['Triage', 'Tarefas pendentes'] },
+    { name: 'In Progress', statuses: ['Dev In-Progress'] },
+    { name: 'Waiting PR Review', statuses: ['Waiting PR Review'] },
+    { name: 'Empty', statuses: [] },
+    { name: 'Done', statuses: ['Concluído'] },
+  ]);
+  assert.ok(f.calls.some((c) => c.url === `${SITE}/rest/agile/1.0/board/7/configuration`));
+  assert.ok(f.calls.some((c) => c.url === `${SITE}/rest/api/3/project/SHOP/statuses`));
+});
+
+test('plan 063 S1: no board means no columns and no board call; a failed read of the columns keeps the list and says why', T, async () => {
+  const v = vault({ shop: jiraYaml() });
+  const f = fakeJira();
+  await syncVault({ vault: v, env: ENV, fetchFn: f.fetchFn, now: NOW });
+  assert.deepEqual(readBack(v).columns, []);
+  assert.ok(!f.calls.some((c) => c.url.includes('/configuration')));
+
+  const b = vault({ shop: boardYaml() });
+  const r = await syncVault({ vault: b, env: ENV, fetchFn: fakeJira({ config: null, statuses: PROJECT_STATUSES }).fetchFn, now: NOW });
+  assert.equal(r.failed.length, 0, 'the columns never fail the list');
+  const y = readBack(b);
+  assert.deepEqual(y.columns, []);
+  assert.deepEqual(y.tasks.map((t) => t.id), ['SHOP-12']);
+  assert.match(y.columns_error, /board columns: Jira answered 404/);
+  assert.equal(y.filter_error, null, 'v1\'s filters never report the columns');
+});
+
+test('plan 063 S1: an answer without columns is a failure of the columns only, and a failed list keeps the last columns', T, async () => {
+  const v = vault({ shop: boardYaml() });
+  await syncVault({ vault: v, env: ENV, fetchFn: fakeJira({ config: { columnConfig: {} }, statuses: PROJECT_STATUSES }).fetchFn, now: NOW });
+  assert.match(readBack(v).columns_error, /board columns: Jira answered without columns/);
+
+  await syncVault({ vault: v, env: ENV, fetchFn: fakeJira({ config: BOARD_CONFIG, statuses: PROJECT_STATUSES }).fetchFn, now: NOW });
+  assert.equal(readBack(v).columns.length, 5);
+  await syncVault({ vault: v, env: ENV, fetchFn: fakeJira({ myself: { status: 500, body: {} } }).fetchFn, now: LATER });
+  const y = readBack(v);
+  assert.ok(y.error, 'the list failed');
+  assert.equal(y.columns.length, 5, 'the last columns stay with the last list');
+});
+
+test('plan 063 review: columns_board leaves the quick filters to board, and one that is not a number is refused before any call', T, async () => {
+  const v = vault({ shop: boardYaml() });
+  const f = fakeJira({ config: BOARD_CONFIG, statuses: PROJECT_STATUSES });
+  await syncVault({ vault: v, env: ENV, fetchFn: f.fetchFn, now: NOW });
+  assert.ok(!f.calls.some((c) => c.url.includes('/quickfilter')), 'no board: the favourite filters, as before');
+  assert.ok(f.calls.some((c) => c.url.includes('/filter/favourite')));
+  const g = fakeJira();
+  const r = await syncVault({ vault: vault({ shop: boardYaml('"7/../x"') }), env: ENV, fetchFn: g.fetchFn, now: NOW });
+  assert.match(r.failed[0].reason, /columns_board/);
+  assert.equal(g.calls.length, 0);
 });

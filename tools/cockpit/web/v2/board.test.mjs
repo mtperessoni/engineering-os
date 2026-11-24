@@ -1,0 +1,77 @@
+// @ts-check
+// Plan 063 S1: the v2 board renders over a snapshot: the tracker board's columns in order, the Later fold, a source not
+// connected or failed, and every store text escaped once (the cockpit's Rule 3).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { viewBoard, pickProject } from './board.js';
+import { fixture } from '../../test/fixture.mjs';
+import { buildSnapshot } from '../../model.mjs';
+import { lite } from '../../serve.mjs';
+
+const T = { timeout: 5000 };
+const NOW = Date.parse('2026-11-24T12:00:00Z');
+const EVIL = '<img src=x onerror=alert(1)>';
+const task = (id, status, over = {}) => ({ id, title: `Fix ${id}`, status, category: 'doing', priority: 'High', type: 'Bug', url: `https://acme.atlassian.net/browse/${id}`, ...over });
+const source = (over = {}) => ({
+  project: 'shop', source: 'jira', state: 'ok', synced: '2026-11-24T11:57:00Z', error: null, where: 'acme.atlassian.net', keys: [], steps: [], facets: [], filters: [], filter_error: null, cited: [],
+  columns: [
+    { name: 'To Do', statuses: ['Tarefas pendentes'] }, { name: 'In Progress', statuses: ['Dev In-Progress'] },
+    { name: 'Waiting PR Review', statuses: ['Waiting PR Review'] }, { name: 'Ready for Testing', statuses: ['Ready for Testing'] },
+  ],
+  columns_error: null,
+  tasks: [task('SHOP-1', 'Tarefas pendentes', { category: 'todo' }), task('SHOP-2', 'Dev In-Progress', { title: EVIL }), task('SHOP-3', 'Ready for Testing')],
+  ...over,
+});
+const snap = (src = source(), projects = [{ id: 'shop', slug: 'shop-web', name: 'Shop web' }]) => ({ projects, sources: [src] });
+const text = (h) => String(h);
+
+test('plan 063 S1: the columns in the board\'s order, each card in its status\'s column, its key linking to the ticket page', T, () => {
+  const out = text(viewBoard({ snap: snap(), ui: {}, now: NOW }));
+  const order = ['To Do', 'In Progress', 'Waiting PR Review'].map((n) => out.indexOf(`>${n}<`));
+  assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'in the board\'s order');
+  assert.ok(out.indexOf('SHOP-1') > order[0] && out.indexOf('SHOP-1') < order[1]);
+  assert.ok(out.includes('href="/#/t/shop-web/SHOP-2"'), 'a card opens v1\'s ticket page until S4');
+  assert.ok(out.includes('href="https://acme.atlassian.net/browse/SHOP-2"'), 'and its tracker');
+  assert.ok(out.includes('synced 3 min ago'));
+});
+
+test('plan 063 S1: the columns after review fold into Later, opened on request', T, () => {
+  const closed = text(viewBoard({ snap: snap(), ui: {}, now: NOW }));
+  assert.ok(closed.includes('data-v2-later'), 'a toggle');
+  assert.ok(!closed.includes('SHOP-3'), 'a folded card is not drawn');
+  assert.match(closed, /Later[^<]*<[^>]*>1</, 'the toggle counts its cards');
+  const open = text(viewBoard({ snap: snap(), ui: { later: true }, now: NOW }));
+  assert.ok(open.includes('>Ready for Testing<') && open.includes('SHOP-3'));
+});
+
+test('plan 063 S1: a store text is escaped once, never markup', T, () => {
+  const out = text(viewBoard({ snap: snap(), ui: {}, now: NOW }));
+  assert.ok(!out.includes(EVIL));
+  assert.ok(out.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(!out.includes('&amp;lt;'), 'not twice');
+});
+
+test('plan 063 S1: a source not connected shows its steps; a failed one keeps its last list and says why', T, () => {
+  const nc = text(viewBoard({ snap: snap(source({ state: 'not_connected', error: 'not connected: set SHOP_JIRA_TOKEN', tasks: [], steps: [{ done: true, text: 'Bind the tracker' }, { done: false, text: 'Set SHOP_JIRA_TOKEN' }] })), ui: {}, now: NOW }));
+  assert.ok(nc.includes('Set SHOP_JIRA_TOKEN'));
+  assert.ok(!nc.includes('class="v2-col"'), 'no empty board as if nothing were to do');
+  const failed = text(viewBoard({ snap: snap(source({ state: 'failed', error: 'Jira answered 500' })), ui: {}, now: NOW }));
+  assert.ok(failed.includes('Jira answered 500') && failed.includes('SHOP-1'));
+  const cols = text(viewBoard({ snap: snap(source({ columns: [], columns_error: 'board columns: Jira answered 404' })), ui: {}, now: NOW }));
+  assert.ok(cols.includes('board columns: Jira answered 404') && cols.includes('>In progress<'), 'the categories stand in');
+});
+
+test('plan 063 S1: the project picked, else the first with a tracker; no tracker anywhere says so', T, () => {
+  const s = { projects: [{ id: 'a', slug: 'a', name: 'A' }, { id: 'b', slug: 'b-web', name: 'B' }], sources: [{ ...source(), project: 'a', source: null, state: 'none' }, { ...source(), project: 'b' }] };
+  assert.equal(pickProject(s, null), 'b');
+  assert.equal(pickProject(s, 'b-web'), 'b');
+  assert.equal(pickProject(s, 'nope'), 'b');
+  const none = text(viewBoard({ snap: { projects: [], sources: [] }, ui: {}, now: NOW }));
+  assert.match(none, /No project has a task source/);
+});
+
+test('plan 063 S1: the snapshot of the v1 fixture, as the page receives it, renders every project without throwing', { timeout: 20000 }, () => {
+  const { generated, ...s } = lite(buildSnapshot(fixture().opts));
+  assert.ok(s.projects.length);
+  for (const p of s.projects) for (const later of [false, true]) assert.ok(text(viewBoard({ snap: s, ui: { project: p.slug, later }, now: NOW })).length > 0);
+});
