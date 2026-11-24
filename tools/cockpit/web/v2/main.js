@@ -7,7 +7,7 @@ const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* a private window keeps it for this page only */ } },
 };
-const S = { snap: null, version: null, token: null, error: null, ui: { project: decodeURIComponent(location.hash.slice(1)) || store.get('v2.project'), later: store.get('v2.later') === '1', refreshing: false } };
+const S = { snap: null, version: null, token: null, error: null, ui: { project: decodeURIComponent(location.hash.slice(1)) || store.get('v2.project'), later: store.get('v2.later') === '1', refreshing: false, sprint: store.get('v2.sprint') } };
 let refreshTimer = null;
 
 function render() {
@@ -60,6 +60,8 @@ const ACTIONS = {
 };
 
 app.addEventListener('click', (e) => {
+  const seg = e.target.closest('[data-v2-sprint]');
+  if (seg) { S.ui.sprint = seg.dataset.v2Sprint; store.set('v2.sprint', S.ui.sprint); render(); return; }
   const el = e.target.closest('[data-v2-refresh], [data-v2-later]');
   if (!el) return;
   const name = el.hasAttribute('data-v2-refresh') ? 'v2-refresh' : 'v2-later';

@@ -120,8 +120,11 @@ export function declareFacets(tasks, fields, picked) {
 
 /** One Jira issue as the facts the file keeps. Fields are named one by one, so nothing private passes by accident.
  *  With `facetFields`, its facets too: each field's values as names (facetValues). */
-export function taskRecord(issue, { site, facetFields = null }) {
+export function taskRecord(issue, { site, facetFields = null, sprintField = null }) {
   const f = issue?.fields ?? {};
+  // Plan 063 S1b: its open sprint, the active one else the nearest future one (lowest id), by name and state only.
+  const open = (Array.isArray(sprintField ? f[sprintField] : null) ? f[sprintField] : []).filter((s) => s && typeof s.name === 'string' && ['active', 'future'].includes(s.state));
+  const sprint = open.find((s) => s.state === 'active') ?? open.sort((a, b) => Number(a.id) - Number(b.id))[0] ?? null;
   const versions = (Array.isArray(f.fixVersions) ? f.fixVersions : []).map((v) => v?.name).filter(Boolean);
   const record = {
     id: String(issue?.key ?? ''), title: cut(f.summary, TITLE_MAX) ?? '', status: cut(f.status?.name, WORD_MAX),
@@ -135,6 +138,7 @@ export function taskRecord(issue, { site, facetFields = null }) {
     parent_category: f.parent?.fields?.status?.statusCategory ? JIRA_CATEGORY[f.parent.fields.status.statusCategory.key] ?? 'todo' : null,
     // Plan 048 D5: a story's subtasks by key only, so the board counts the ones not on the owner's list.
     subtasks: (Array.isArray(f.subtasks) ? f.subtasks : []).map((s) => s?.key).filter((k) => typeof k === 'string' && k).map(String),
+    sprint: sprint ? { name: cut(sprint.name, WORD_MAX), state: sprint.state } : null,
   };
   if (facetFields) {
     const facets = {};
@@ -195,12 +199,12 @@ function jiraClient({ base, user, token, fetchFn, pages }) {
 /** The owner's open tasks, as a JQL clause: the base of the list and of every saved filter run on it. */
 const ownOpen = (key) => `${key ? `project = "${key}" AND ` : ''}assignee = currentUser() AND statusCategory != Done`;
 
-export async function readJira({ base, site, key, user, token, fetchFn = fetch, pages = PAGES, facetFields = null }) {
+export async function readJira({ base, site, key, user, token, fetchFn = fetch, pages = PAGES, facetFields = null, sprintField = null }) {
   if (key !== undefined && key !== null && !/^[A-Za-z][A-Za-z0-9_]*$/.test(String(key))) throw new Error('the tracker key is not a Jira project key');
   const jira = jiraClient({ base, user, token, fetchFn, pages });
   await jira.get('/rest/api/3/myself');
-  const fields = [...new Set([...JIRA_FIELDS, ...(facetFields ?? []).map((f) => f.key)])];
-  return (await jira.search(`${ownOpen(key)} ORDER BY updated DESC`, fields)).map((x) => taskRecord(x, { site, facetFields }));
+  const fields = [...new Set([...JIRA_FIELDS, ...(facetFields ?? []).map((f) => f.key), ...(sprintField ? [sprintField] : [])])];
+  return (await jira.search(`${ownOpen(key)} ORDER BY updated DESC`, fields)).map((x) => taskRecord(x, { site, facetFields, sprintField }));
 }
 
 /**
@@ -386,12 +390,14 @@ async function readJiraProject(t, env, fetchFn) {
   const cred = { user: env[t.user_env], token: env[t.token_env] };
   const errors = [];
   let fields = jiraFacetFields([]);
+  let sprintField = null; // plan 063 S1b: the site's sprint field, by its schema
   try {
     const catalog = await jiraClient({ base, ...cred, fetchFn, pages: PAGES }).get('/rest/api/3/field');
     if (!Array.isArray(catalog)) throw new Error('Jira answered without a list of fields');
     fields = jiraFacetFields(catalog, t.facets);
+    sprintField = catalog.find((f) => f?.schema?.custom === JIRA_SPRINT && /^customfield_\d+$/.test(String(f.id)))?.id ?? null;
   } catch (e) { errors.push(`fields: ${e.message}`); }
-  const tasks = await readJira({ base, site: t.site, key: t.key, ...cred, fetchFn, facetFields: fields });
+  const tasks = await readJira({ base, site: t.site, key: t.key, ...cred, fetchFn, facetFields: fields, sprintField });
   const facets = declareFacets(tasks, fields, t.facets);
   const saved = await readJiraFilters({ base, key: t.key, board: t.board, ...cred, fetchFn, own: tasks.map((x) => x.id) });
   // Its own key, so naming the board whose columns v2 draws never changes the quick filters `board` picks (review 1, 6).

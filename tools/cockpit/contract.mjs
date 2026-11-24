@@ -55,7 +55,7 @@
  * @property {'ok'|'not_connected'|'failed'|'none'} state failed keeps the last good list
  * @property {string|null} synced when a tracker's list was read; null for plans, read live
  * @property {string|null} error why it is not ok
- * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'}[]} tasks a plan adds `path`; a tracker's task adds priority, type, due, version, parent, updated and url; a Jira task adds subtask, parent_title, parent_status, parent_category and subtask_keys (the file's `subtasks`), which shared/tasks.mjs foldSubtasks folds into the story (plan 048)
+ * @property {{id: string, title: string|null, status: string|null, category: 'todo'|'doing'|'done'}[]} tasks a plan adds `path`; a tracker's task adds priority, type, due, version, parent, updated and url; a Jira task adds subtask, parent_title, parent_status, parent_category and subtask_keys (the file's `subtasks`), which shared/tasks.mjs foldSubtasks folds into the story (plan 048), and sprint, `{name, state: 'active'|'future'}` or null (plan 063)
  * @property {string|null} where a tracker's address (its Jira site's host, its ClickUp workspace), so the owner sees which company's source it is
  * @property {string[]} keys the credential keys its binding names in the secrets file; never a value
  * @property {{done: boolean, text: string}[]} steps what is left to connect it, while it is not connected (shared/connect.mjs)

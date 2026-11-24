@@ -114,7 +114,10 @@ const facetsOf = (f) => (f && typeof f === 'object' && !Array.isArray(f) ? Objec
 const trackerTask = (t) => ({ id: str(t.id), title: str(t.title), status: str(t.status), category: ONE_OF(t.category, CATEGORY, 'todo'), priority: str(t.priority), type: str(t.type),
   due: str(t.due), version: str(t.version), parent: str(t.parent), updated: isoOf(t.updated), url: str(t.url), facets: facetsOf(t.facets),
   // Plan 048 D3: a subtask folds into its parent, whose facts come with it; a story names its subtasks by key.
-  subtask: t.subtask === true, parent_title: str(t.parent_title), parent_status: str(t.parent_status), parent_category: ONE_OF(t.parent_category, CATEGORY, null), subtask_keys: strings(t.subtasks) });
+  subtask: t.subtask === true, parent_title: str(t.parent_title), parent_status: str(t.parent_status), parent_category: ONE_OF(t.parent_category, CATEGORY, null), subtask_keys: strings(t.subtasks),
+  // Plan 063 S1b: its open sprint, active or future.
+  sprint: str(t.sprint?.name) ? { name: str(t.sprint.name), state: ONE_OF(t.sprint.state, SPRINT_STATE, 'future') } : null });
+const SPRINT_STATE = new Set(['active', 'future']);
 
 const ASSIGNEE = new Set(['me', 'other', 'none']);
 /** The tickets the sessions cite that the owner's list lacks, with whose they are (tools/tracker-sync, plan 043). */

@@ -57,13 +57,21 @@ Each is about two hours and ends with a stop and a report.
 - `serve.mjs`: `/v2` serves the page.
 - Done when: (1) the first Jira project's cards sit in its board's columns, in its order; (2) Refresh starts a sync and the page shows its time; (3) the tests of the touched files pass, `web/v2/board.test.mjs` renders over the fixture with store texts escaped once, and the page has no horizontal scroll and no console error at 1440 and 390 px, light and dark.
 
+### S1b: the sprint and the kinds of card (owner, 2026-11-24)
+
+- `tools/tracker-sync`: each Jira task keeps `sprint: {name, state}`, its active sprint, else its nearest future one, from the site's sprint field (found by its schema, `com.pyxis.greenhopper.jira:gh-sprint`); none when it has no open sprint.
+- The board's filter on top: Active sprint (the default, kept in the browser), Backlog (not in an active sprint) and All, each with its count, the active sprint's name on its button.
+- Subtasks are no longer folded into their story on v2 (v1 keeps folding): each is its own card in its own status's column, marked as a subtask, with its story's key and title. Each card carries a colour mark of its kind: bug, story, task, subtask. A story says how many subtasks it has.
+- Done when: (1) Active sprint, Backlog and All hold the same tasks as the matching Jira searches; (2) a subtask is its own card with its story, and the four kinds tell apart at a glance; (3) the tests pass, no horizontal scroll or console error at 1440 and 390 px.
+
 ### S2: play and watch
 
 The card's primary button (the rules above, the type-to-playbook map as a binding), the start dialog of v1 reused, the run started through `drive.mjs`, the card's agent badge, the "running now" strip, and the live panel (answer, interrupt, stop, take over).
 
-- Where it runs (review 1): `/api/drive/start` takes only a folder a connected VS Code window holds (`serve.mjs` drive start), and a project can have several repositories. A project binding names the repository (or worktree) a play starts in, with the dialog's choice as the fallback; with no window holding it, the dialog says so and offers to open one.
+- Where it runs (review 1; owner, 2026-11-24): `/api/drive/start` also takes a folder of the project's registered repositories (`project.yaml` `repos.*.paths`, no pattern), so a play needs no VS Code window. A project binding maps a task type to its repository (`bindings.launch.repo_by_type`, for example a front-end subtask type to the front end), with a default repository; the dialog shows the suggestion and lets the owner change it, and says when a story's scope mixes repositories.
+- A story is the unit of work (owner, 2026-11-24): a subtask's button opens its story's dialog with that subtask checked. The dialog lists the story's subtasks on the owner's list with checkboxes (the owner's open ones checked; none checked means the whole story), a free "extra context" box, and the final prompt before it runs: `/<playbook> <story> - Focus on the subtasks <keys>. <extra context>`. While it runs, the story's card and the checked subtasks' cards carry the agent's badge.
 - Which session is the card's (review 5): the snapshot's live sessions whose `subject` is the ticket, plus the cockpit's drive jobs, matched by the ticket key the launch prompt carries (`shared/launch.mjs`); the phase comes from the run ledger.
-- Done when: (1) play on a To do Bug card offers Bug Resolution, and the dialog can change it; (2) the run starts a real `claude` session in the project's folder, and the card shows its playbook and time within one live update; (3) the ticket's live panel shows the session's text and tool calls as they happen, and answer, stop and take over work on it; (4) the tests of the touched files pass.
+- Done when: (1) play on a To do Bug card offers Bug Resolution, and the dialog can change it; (2) the run starts a real `claude` session in the project's folder, and the card shows its playbook and time within one live update; (3) the ticket's live panel shows the session's text and tool calls as they happen, and answer, stop and take over work on it; (4) a play from a subtask starts the session on its story, with the checked subtasks and the extra context in the prompt the session receives; (5) the tests of the touched files pass.
 
 ### S3: review signals
 

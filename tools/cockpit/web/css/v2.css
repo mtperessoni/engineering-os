@@ -23,7 +23,7 @@ html, body.v2 { margin: 0; background: var(--bg); color: var(--ink); font: var(-
 .v2-main { flex: 1; padding: var(--sp-4) var(--sp-5) var(--sp-6); min-width: 0; }
 .v2-empty, .v2-note { color: var(--ink-2); }
 .v2-note { margin: 0 0 var(--sp-3); font-size: var(--fs-md); }
-.v2-board-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.v2-board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
 .v2-board-head h1 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-medium); }
 .v2-count { display: inline-block; min-width: 20px; padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--surface-3);
   color: var(--ink-2); font-size: var(--fs-sm); text-align: center; }
@@ -47,6 +47,23 @@ html, body.v2 { margin: 0; background: var(--bg); color: var(--ink); font: var(-
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .v2-title:hover { color: var(--accent); }
 .v2-status { font-size: var(--fs-xs); color: var(--muted); }
+
+/* Plan 063 S1b: the sprint switch, the kind of each card (a colour bar and a word), and a subtask's story. */
+.v2-board-head h1 { margin-right: auto; }
+.v2-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--surface-2); }
+.v2-seg-btn { font: var(--fs-md)/1.2 var(--font); color: var(--ink-2); background: transparent; border: 0; padding: var(--sp-1) var(--sp-3); cursor: pointer; }
+.v2-seg-btn + .v2-seg-btn { border-left: 1px solid var(--line); }
+.v2-seg-btn[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: var(--fw-medium); }
+.v2-seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.v2-card { border-left: 4px solid var(--k, var(--line)); }
+.v2-k-bug { --k: var(--critical); }
+.v2-k-story { --k: var(--good); }
+.v2-k-task { --k: var(--s1); }
+.v2-k-subtask { --k: var(--s5); background: var(--surface-2); }
+.v2-kind { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--k, var(--ink-2)); }
+.v2-k-subtask .v2-kind { color: var(--ink-2); }
+.v2-parent { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v2-key-parent { font-size: var(--fs-xs); }
 
 .v2-connect { max-width: 640px; }
 .v2-connect h1 { font-size: var(--fs-xl); font-weight: var(--fw-medium); }

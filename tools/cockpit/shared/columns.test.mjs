@@ -56,3 +56,36 @@ test('plan 063 S1: no review column folds nothing; no tasks is empty columns, ne
   assert.equal(b.laterCount, 0);
   assert.deepEqual(boardColumns({}).columns.map((c) => c.cards.length), [0, 0]);
 });
+
+// --- plan 063 S1b: the sprint filter and the kinds of card ----------------------------------------------------------------
+import { sprintFilter, kindOf, SPRINT_VIEWS } from './columns.mjs';
+
+test('plan 063 S1b: Active sprint, Backlog and All, with counts and the active sprint\'s name; All when no task has a sprint', T, () => {
+  const tasks = [
+    { id: 'A-1', sprint: { name: 'Sprint 7', state: 'active' } }, { id: 'A-2', sprint: { name: 'Sprint 8', state: 'future' } },
+    { id: 'A-3', sprint: null }, { id: 'A-4', sprint: { name: 'Sprint 7', state: 'active' } },
+  ];
+  assert.deepEqual(SPRINT_VIEWS, ['active', 'backlog', 'all']);
+  const a = sprintFilter(tasks, 'active');
+  assert.deepEqual(a.tasks.map((t) => t.id), ['A-1', 'A-4']);
+  assert.deepEqual(a.counts, { active: 2, backlog: 2, all: 4 });
+  assert.deepEqual(a.sprints, ['Sprint 7']);
+  assert.equal(a.view, 'active');
+  assert.deepEqual(sprintFilter(tasks, 'backlog').tasks.map((t) => t.id), ['A-2', 'A-3']);
+  assert.equal(sprintFilter(tasks, 'all').tasks.length, 4);
+  assert.equal(sprintFilter(tasks, 'nonsense').view, 'active', 'an unknown view is the default');
+  const none = sprintFilter([{ id: 'B-1' }, { id: 'B-2', sprint: null }], 'active');
+  assert.equal(none.view, 'all', 'a source without sprints shows everything, never an empty board');
+  assert.equal(none.tasks.length, 2);
+  assert.equal(none.hasSprints, false);
+});
+
+test('plan 063 S1b: a card\'s kind: subtask first, then bug, story, task, from the tracker\'s own words', T, () => {
+  assert.equal(kindOf({ subtask: true, type: 'Bug' }), 'subtask');
+  assert.equal(kindOf({ type: 'Bug' }), 'bug');
+  assert.equal(kindOf({ type: 'História' }), 'story');
+  assert.equal(kindOf({ type: 'Story' }), 'story');
+  assert.equal(kindOf({ type: 'FE Task', subtask_keys: ['A-2'] }), 'story', 'a task with subtasks is the unit of work');
+  assert.equal(kindOf({ type: 'Task' }), 'task');
+  assert.equal(kindOf({}), 'task');
+});

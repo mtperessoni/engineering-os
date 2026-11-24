@@ -33,3 +33,37 @@ export function boardColumns({ columns = [], tasks = [] } = {}) {
 }
 
 const count = (cols) => cols.reduce((n, c) => n + c.cards.length, 0);
+
+/** Plan 063 S1b: the board's sprint views, as Jira has them: the active sprint, the backlog (not in an active sprint),
+ *  and all. The first is the default. */
+export const SPRINT_VIEWS = /** @type {const} */ (['active', 'backlog', 'all']);
+const inActive = (t) => t.sprint?.state === 'active';
+
+/**
+ * The tasks of one sprint view, the count of each view and the active sprints' names. A source whose tasks carry no
+ * sprint (a ClickUp list, a project without sprints) shows all: a sprint view of it would be an empty board.
+ * @template {{sprint?: {name: string, state: string}|null}} Task
+ * @param {Task[]} tasks
+ * @param {string} asked
+ */
+export function sprintFilter(tasks, asked) {
+  const hasSprints = tasks.some((t) => t.sprint);
+  const view = !hasSprints ? 'all' : SPRINT_VIEWS.includes(/** @type {any} */ (asked)) ? asked : SPRINT_VIEWS[0];
+  const active = tasks.filter(inActive);
+  const counts = { active: active.length, backlog: tasks.length - active.length, all: tasks.length };
+  const sprints = [...new Set(active.map((t) => t.sprint?.name).filter(Boolean))];
+  const shown = view === 'active' ? active : view === 'backlog' ? tasks.filter((t) => !inActive(t)) : tasks;
+  return { view, hasSprints, counts, sprints, tasks: shown };
+}
+
+const BUG = /\bbug\b|defeito/iu;
+const STORY = /\bstor(y|ies)\b|hist[oó]ria/iu;
+/** A card's kind, for its colour mark: subtask first (whatever its type), then bug, story (or any task that has
+ *  subtasks: the unit of work), else task. From the tracker's own words, in English or Portuguese. */
+export function kindOf(t) {
+  if (t.subtask) return 'subtask';
+  const type = String(t.type ?? '');
+  if (BUG.test(type)) return 'bug';
+  if (STORY.test(type) || t.subtask_keys?.length) return 'story';
+  return 'task';
+}

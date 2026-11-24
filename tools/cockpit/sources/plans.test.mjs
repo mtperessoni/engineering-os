@@ -121,6 +121,8 @@ test('plan 063 S1: a tracker source carries its board\'s columns, each with its 
   assert.deepEqual(s.columns, [{ name: 'To Do', statuses: ['Triage', 'Tarefas pendentes'] }, { name: 'Done', statuses: [] }]);
   assert.equal(s.columns_error, 'board columns: Jira answered 500');
   assert.equal(s.state, 'ok', 'the columns never fail the source');
+  const sp = project('j', yaml, { 'projects/j/tickets/_tracker.yaml': 'project: j\nsource: jira\nsynced: null\nerror: null\ntasks:\n  - {id: SHOP-1, sprint: {name: "Sprint 7", state: active}}\n  - {id: SHOP-2, sprint: {name: "Sprint 8", state: weird}}\n  - {id: SHOP-3}\n' });
+  assert.deepEqual(taskSource(sp.vault, sp.p, createCache()).tasks.map((t) => t.sprint), [{ name: 'Sprint 7', state: 'active' }, { name: 'Sprint 8', state: 'future' }, null], 'plan 063 S1b: the sprint passes, an unknown state reads as future');
   const none = project('k', 'id: k\nrepos: {}\nbindings:\n  tracker: { kind: clickup }\n');
   assert.deepEqual(taskSource(none.vault, none.p, createCache()).columns, []);
 });

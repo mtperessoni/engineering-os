@@ -3,12 +3,12 @@
 // tracker board's own columns in its order (shared/columns.mjs) with the owner's tasks, the source's state, and the
 // columns after review folded into Later. main.js owns the DOM and the events.
 import { html } from '../js/html.js';
-import { boardColumns } from '../../shared/columns.mjs';
-import { foldSubtasks } from '../../shared/tasks.mjs';
+import { boardColumns, kindOf, sprintFilter } from '../../shared/columns.mjs';
 import { dur, plural } from '../../shared/format.mjs';
 import { minutesBetween } from '../../shared/time.mjs';
 
-/** @typedef {{project?: string|null, later?: boolean, refreshing?: boolean}} UI */
+/** @typedef {{project?: string|null, later?: boolean, refreshing?: boolean, sprint?: string|null}} UI */
+const KIND_LABEL = { bug: 'Bug', story: 'Story', task: 'Task', subtask: 'Subtask' };
 
 const tracked = (s) => s && s.source && s.state !== 'none';
 const SOURCE_NAME = { jira: 'Jira', clickup: 'ClickUp', plans: 'Plans' };
@@ -60,13 +60,22 @@ function body(project, src, ui) {
     return html`<section class="v2-connect"><h1>Connect ${project.name ?? project.slug}</h1><p>${src.error}</p>
       <ol>${src.steps.map((s) => html`<li class="${s.done ? 'v2-step-done' : ''}">${s.done ? '✓ ' : ''}${s.text}</li>`)}</ol></section>`;
   }
-  const b = boardColumns({ columns: src.columns ?? [], tasks: foldSubtasks(src.tasks ?? []) });
+  // Plan 063 S1b: subtasks stay their own cards here (v1 folds them), each in its own status's column.
+  const sp = sprintFilter(src.tasks ?? [], ui.sprint ?? 'active');
+  const b = boardColumns({ columns: src.columns ?? [], tasks: sp.tasks });
   const note = src.columns_error ? html`<p class="v2-note">The board's columns could not be read (${src.columns_error}); the status categories stand in.</p>` : '';
   const total = b.columns.reduce((n, c) => n + c.cards.length, 0);
   const shown = ui.later ? [...b.columns, ...b.later] : b.columns;
   const toggle = b.later.length ? html`<button class="v2-later" type="button" data-v2-later aria-expanded="${ui.later ? 'true' : 'false'}">${ui.later ? 'Hide later' : 'Later'} <span class="v2-count">${b.laterCount}</span></button>` : '';
-  return html`${note}<div class="v2-board-head"><h1>${plural(total, 'task')} on your side</h1>${toggle}</div>
+  return html`${note}<div class="v2-board-head"><h1>${plural(total, 'task')} on your side</h1>${sprintSwitch(sp)}${toggle}</div>
     <div class="v2-board" role="list">${shown.map((c) => column(c, project, b.columns.includes(c)))}</div>`;
+}
+
+/** Active sprint, Backlog, All, as Jira has them; none for a source without sprints. */
+function sprintSwitch(sp) {
+  if (!sp.hasSprints) return '';
+  const label = { active: sp.sprints.length ? `Active sprint · ${sp.sprints.join(', ')}` : 'Active sprint', backlog: 'Backlog', all: 'All' };
+  return html`<div class="v2-seg" role="group" aria-label="Sprint">${['active', 'backlog', 'all'].map((v) => html`<button type="button" class="v2-seg-btn" data-v2-sprint="${v}" aria-pressed="${sp.view === v ? 'true' : 'false'}">${label[v]} <span class="v2-count">${sp.counts[v]}</span></button>`)}</div>`;
 }
 
 function column(c, project, mine) {
@@ -75,15 +84,25 @@ function column(c, project, mine) {
     <ul class="v2-cards">${c.cards.map((t) => card(t, project))}</ul></section>`;
 }
 
+/** A key that opens the tracker, or plain text when its address is unknown. */
+const keyLink = (id, url, cls = 'v2-key') => (url ? html`<a class="${cls}" href="${url}" target="_blank" rel="noopener noreferrer" title="Open in the tracker">${id}</a>` : html`<span class="${cls}">${id}</span>`);
+/** The parent's address: the child's with its key swapped, as tracker-sync writes `/browse/<key>`. */
+const parentUrl = (t) => (t.url && t.parent ? String(t.url).replace(/[^/]+$/, encodeURIComponent(t.parent)) : null);
+
 function card(t, project) {
   const ticket = `/#/t/${encodeURIComponent(project.slug)}/${encodeURIComponent(t.id)}`;
-  const subs = t.subtasks?.length ? html`<span class="v2-chip">${plural(t.subtasks.length, 'subtask')}</span>` : '';
-  return html`<li class="v2-card">
+  const kind = kindOf(t);
+  const subs = t.subtask_keys?.length ? html`<span class="v2-chip">${plural(t.subtask_keys.length, 'subtask')}</span>` : '';
+  const story = kind === 'subtask' && t.parent
+    ? html`<p class="v2-parent"><span aria-hidden="true">↳ </span>${keyLink(t.parent, parentUrl(t), 'v2-key v2-key-parent')} <span class="v2-parent-title">${t.parent_title ?? ''}</span></p>` : '';
+  return html`<li class="v2-card v2-k-${kind}">
     <div class="v2-card-top">
-      ${t.url ? html`<a class="v2-key" href="${t.url}" target="_blank" rel="noopener noreferrer" title="Open in the tracker">${t.id}</a>` : html`<span class="v2-key">${t.id}</span>`}
-      ${t.type ? html`<span class="v2-chip">${t.type}</span>` : ''}
+      ${keyLink(t.id, t.url)}
+      <span class="v2-kind v2-kind-${kind}">${KIND_LABEL[kind]}</span>
+      ${t.type && t.type.toLowerCase() !== KIND_LABEL[kind].toLowerCase() ? html`<span class="v2-chip">${t.type}</span>` : ''}
       ${t.priority ? html`<span class="v2-chip v2-prio">${t.priority}</span>` : ''}
     </div>
+    ${story}
     <a class="v2-title" href="${ticket}">${t.title ?? t.id}</a>
     <div class="v2-card-foot"><span class="v2-status">${t.status ?? ''}</span>${subs}</div>
   </li>`;
