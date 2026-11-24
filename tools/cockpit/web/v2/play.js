@@ -11,14 +11,29 @@ export const playbookLabel = (/** @type {string} */ n) => String(n ?? '').split(
 
 /**
  * The dialog's first state for a card: its story, the scope, the suggested playbook and repository.
- * @param {{id: string, tasks: any[], project: any}} a
+ * Plan 063 S3: with a PR (Resolve), the card's own task and that PR, no scope, the playbook given.
+ * @param {{id: string, tasks: any[], project: any, playbook?: string|null, pr?: string|null}} a
  */
-export function playState({ id, tasks, project }) {
+export function playState({ id, tasks, project, playbook = null, pr = null }) {
   const task = tasks.find((t) => t.id === id) ?? { id };
-  const story = storyOf(task, tasks);
-  const scope = scopeOf(story, tasks, task.subtask ? task.id : null);
-  const st = { asked: id, story: { id: story.id, title: story.title ?? null, type: story.type ?? null }, scope, playbook: playbookFor(story), repo: null, mixed: false, context: '', error: null, busy: false };
-  return withRepo(st, project);
+  const story = pr ? task : storyOf(task, tasks);
+  const scope = pr ? [] : scopeOf(story, tasks, task.subtask ? task.id : null);
+  const st = { asked: id, story: { id: story.id, title: story.title ?? null, type: story.type ?? null }, scope, playbook: playbook ?? playbookFor(story), pr, repo: null, mixed: false, context: '', error: null, busy: false };
+  return pr ? withPrRepo(st, project, pr) : withRepo(st, project);
+}
+
+/** Plan 063 S3: a review request's dialog: pr-review on that PR, its ticket when its branch or title names one. */
+export function reviewState({ pr, project }) {
+  const st = { asked: pr.url, story: { id: pr.ticket ?? null, title: pr.title ?? null, type: null }, scope: [], playbook: 'pr-review', pr: pr.url, repo: null, mixed: false, context: '', error: null, busy: false };
+  return withPrRepo(st, project, pr.url);
+}
+
+/** The repository a PR belongs to: the registered one of the same name, else the project's default. */
+function withPrRepo(st, project, url) {
+  const name = String(url).split('/')[4] ?? '';
+  const repos = project.launch?.repos ?? [];
+  const hit = repos.find((r) => String(r.name).toLowerCase() === name.toLowerCase());
+  return { ...st, repo: hit?.key ?? project.launch?.default_repo ?? repos[0]?.key ?? null };
 }
 
 /** The repository the scope's types map to (the story's type with no subtask checked). */
@@ -30,12 +45,12 @@ export function withRepo(st, project) {
 }
 
 /** The prompt the server will build from the same parts (shared/play.mjs). */
-export const promptOf = (st) => playPrompt({ playbook: st.playbook, story: st.story.id, scope: st.scope.filter((x) => x.checked).map((x) => x.id), context: st.context });
+export const promptOf = (st) => playPrompt({ playbook: st.playbook, story: st.story.id, scope: st.scope.filter((x) => x.checked).map((x) => x.id), context: st.context, pr: st.pr ?? null });
 
 /** What the dialog posts to /api/drive/start. */
 export function playBody(st, project) {
   return { project: project.id, cwd: project.launch?.repos?.find((r) => r.key === st.repo)?.path ?? '', playbook: st.playbook, ticket: st.story.id,
-    scope: st.scope.filter((x) => x.checked).map((x) => x.id), context: st.context };
+    scope: st.scope.filter((x) => x.checked).map((x) => x.id), context: st.context, ...(st.pr ? { pr: st.pr } : {}) };
 }
 
 /** @param {{st: any, playbooks: {name: string}[], project: any}} a */
@@ -45,7 +60,8 @@ export function viewPlay({ st, playbooks, project }) {
   const repos = project.launch?.repos ?? [];
   return html`<div class="v2-modal-back" data-v2-close-play></div>
   <div class="v2-modal" role="dialog" aria-modal="true" aria-labelledby="v2-play-title">
-    <h2 id="v2-play-title" class="v2-modal-title">Run <span class="v2-key">${st.story.id}</span> ${st.story.title ?? ''}</h2>
+    <h2 id="v2-play-title" class="v2-modal-title">Run ${st.story.id ? html`<span class="v2-key">${st.story.id}</span> ` : ''}${st.story.title ?? ''}</h2>
+    ${st.pr ? html`<p class="v2-muted">On <a href="${st.pr}" target="_blank" rel="noopener noreferrer">PR #${String(st.pr).split('/').at(-1)}</a></p>` : ''}
     <div class="v2-form">
       <label class="v2-field"><span>Playbook</span><select data-v2-playbook>${choices.filter((p) => !p.more).map(option)}${choices.some((p) => p.more) ? html`<optgroup label="More">${choices.filter((p) => p.more).map(option)}</optgroup>` : ''}</select></label>
       <label class="v2-field"><span>Repository</span>${repos.length

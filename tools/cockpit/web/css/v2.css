@@ -60,6 +60,16 @@ html, body.v2 { margin: 0; background: var(--bg); color: var(--ink); font: var(-
 .v2-k-story { --k: var(--good); }
 .v2-k-task { --k: var(--s1); }
 .v2-k-subtask { --k: var(--s5); background: var(--surface-2); }
+/* Plan 063 S3: review requests and a card's pull request. */
+.v2-k-review { --k: var(--warning); }
+.v2-col-reviews .v2-col-head { color: var(--ink); }
+.v2-pr { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--ink-2); margin-left: auto; }
+.v2-pr a { color: var(--accent); }
+.v2-pr-ask { color: var(--serious); font-weight: var(--fw-medium); }
+.v2-ci-green { background: var(--good); }
+.v2-ci-red { background: var(--critical); }
+.v2-ci-pending { background: var(--warning); }
+.v2-play-resolve { color: var(--serious); border-color: currentColor; }
 .v2-kind { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--k, var(--ink-2)); }
 .v2-k-subtask .v2-kind { color: var(--ink-2); }
 .v2-parent { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

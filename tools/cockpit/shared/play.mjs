@@ -58,8 +58,10 @@ export function repoFor({ types, launch, repos }) {
  * given (its own lines kept).
  * @param {{playbook: string, story: string, scope: string[], context?: string}} a
  */
-export function playPrompt({ playbook, story, scope, context = '' }) {
+export function playPrompt({ playbook, story, scope, context = '', pr = null }) {
   const focus = scope.length ? `Focus on the ${scope.length === 1 ? 'subtask' : 'subtasks'} ${scope.join(', ')}.` : '';
+  // Plan 063 S3: a play on a pull request (pr-feedback, pr-review) names the PR first and its ticket after.
+  if (pr) return launchPrompt({ playbook, target: pr, prompt: [story ? `Ticket ${story}.` : '', focus, String(context).trim()].filter(Boolean).join(' ') });
   return launchPrompt({ playbook, target: story, prompt: [focus, String(context).trim()].filter(Boolean).join(' ') });
 }
 
@@ -71,9 +73,12 @@ export function playPrompt({ playbook, story, scope, context = '' }) {
 export function runningByTicket({ jobs, sessions }) {
   const out = new Map();
   for (const j of jobs ?? []) {
-    if (!RUNNING.has(j.state) || !j.meta?.ticket) continue;
-    const agent = { id: j.id, driven: true, playbook: j.meta.playbook ?? null, started: j.started ?? null, state: j.state, ticket: j.meta.ticket };
-    for (const k of [j.meta.ticket, ...(j.meta.scope ?? [])]) if (!out.has(up(k))) out.set(up(k), agent);
+    if (!RUNNING.has(j.state) || !(j.meta?.ticket || j.meta?.pr)) continue;
+    // Plan 063 S3: a play on a PR is also found by its link (`PR:<url>`); one with no ticket is named by its number.
+    const label = j.meta.ticket ?? `#${String(j.meta.pr).split('/').at(-1)}`;
+    const agent = { id: j.id, driven: true, playbook: j.meta.playbook ?? null, started: j.started ?? null, state: j.state, ticket: label };
+    for (const k of [j.meta.ticket, ...(j.meta.scope ?? [])].filter(Boolean)) if (!out.has(up(k))) out.set(up(k), agent);
+    if (j.meta.pr) out.set(up(`PR:${j.meta.pr}`), agent);
   }
   for (const s of sessions ?? []) {
     if (!s.live || !s.subject || out.has(up(s.subject))) continue;

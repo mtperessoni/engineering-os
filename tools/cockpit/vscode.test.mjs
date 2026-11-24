@@ -235,7 +235,9 @@ test('plan 025: POST /api/compose and /api/launch pass the guard, read the sessi
   const core = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-core-'));
   fs.mkdirSync(path.join(core, 'playbooks', 'bug-resolution'), { recursive: true });
   fs.writeFileSync(path.join(core, 'playbooks', 'bug-resolution', 'SKILL.md'), '---\nname: bug-resolution\ndescription: Fix a bug. More.\n---\n');
-  const app = createServer({ vault: path.join(root, 'vault'), core, port: 0, everyMs: 60000, bridges, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
+  // Plan 063 S2b: whether Orca is on the machine is part of /api/launch; this test runs as if it were not.
+  const orca = { available: () => false, follow: async () => { throw new Error('Orca was not found on this machine'); } };
+  const app = createServer({ vault: path.join(root, 'vault'), core, port: 0, everyMs: 60000, bridges, orca, model: { sessionsDir: path.join(root, 'sessions'), projectsDir: path.join(root, 'projects') } });
   const port = await app.start();
   const req = (p, { method = 'POST', body = null, headers = {} } = {}) => new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port, path: p, method, headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => {
@@ -256,7 +258,7 @@ test('plan 025: POST /api/compose and /api/launch pass the guard, read the sessi
     assert.deepEqual(JSON.parse(ok.body), { pasted: true });
     assert.deepEqual(composed, [['aaaaaaaa-1', 'Siga']]);
     assert.equal((await req('/api/compose', { body: send('aaaaaaaa-1', 'bad'), headers: good })).status, 409);
-    assert.deepEqual(JSON.parse((await req('/api/launch', { method: 'GET' })).body), { playbooks: [{ name: 'bug-resolution', summary: 'Fix a bug.' }], windows: [{ id: 7, folders: ['c:/w'] }] });
+    assert.deepEqual(JSON.parse((await req('/api/launch', { method: 'GET' })).body), { playbooks: [{ name: 'bug-resolution', summary: 'Fix a bug.' }], windows: [{ id: 7, folders: ['c:/w'] }], orca: false });
     assert.equal((await req('/api/launch', { body: JSON.stringify({ window: 7, playbook: 'evil' }), headers: good })).status, 400);
     assert.equal((await req('/api/launch', { body: JSON.stringify({ window: 7, playbook: 'bug-resolution', target: 'ABC-1', prompt: 'go' }), headers: good })).status, 200);
     assert.deepEqual(started, [[7, '/bug-resolution ABC-1 - go']]);

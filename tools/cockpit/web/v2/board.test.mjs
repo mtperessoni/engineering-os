@@ -118,3 +118,26 @@ test('plan 063 S2: each card plays its playbook, a subtask via its story; an age
   assert.equal((busy.match(/class="v2-agent" data-v2-watch="j1"/g) ?? []).length, 1, 'one chip per agent');
   assert.ok(busy.includes('12 min'));
 });
+
+// Plan 063 S3: review signals on the board.
+const prOf = (number, o = {}) => ({ repo: 'acme/web', number, title: `PR ${number}`, url: `https://bitbucket.org/acme/web/pull-requests/${number}`, state: 'open', ci: 'red', review: 'review_required', pending: 2, ...o });
+
+test('plan 063 S3: a card with open threads shows its PR and offers Resolve; a clean one keeps its playbook', T, () => {
+  const s = { ...snap(), subjects: [{ project: 'shop', subject: 'SHOP-2', remote: { synced: null, prs: [prOf(41)] } }], open_prs: [{ project: 'shop', synced: null, prs: [prOf(42, { ticket: 'SHOP-1', pending: 0, ci: 'green' })] }] };
+  const out = text(viewBoard({ snap: s, ui: { sprint: 'all' }, now: NOW }));
+  assert.match(out, /data-v2-play="SHOP-2" data-v2-pb="pr-feedback" data-v2-pr="https:\/\/bitbucket\.org\/acme\/web\/pull-requests\/41">▶ Resolve/);
+  assert.match(out, /PR #41<\/a> <span class="v2-dot v2-ci-red"[^>]*><\/span> <span class="v2-pr-ask">2 pending/);
+  assert.match(out, /PR #42<\/a>/, 'a PR with no folder yet, matched by its ticket');
+  assert.match(out, /data-v2-play="SHOP-1">▶ Bug Resolution/, 'no thread open: the card keeps its own playbook');
+});
+
+test('plan 063 S3: others\' PRs that ask a review come first, with Review; their texts escaped once', T, () => {
+  const s = { ...snap(), reviews: [{ project: 'shop', synced: null, prs: [prOf(7, { title: EVIL, author: EVIL, ticket: 'SHOP-9', mine: false })] }] };
+  const out = text(viewBoard({ snap: s, ui: {}, now: NOW }));
+  assert.ok(out.indexOf('>Review requests<') < out.indexOf('>To Do<'), 'first on the board');
+  assert.match(out, /data-v2-review="https:\/\/bitbucket\.org\/acme\/web\/pull-requests\/7">▶ Review/);
+  assert.ok(!out.includes(EVIL) && out.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(!text(viewBoard({ snap: snap(), ui: {}, now: NOW })).includes('Review requests'), 'none: no column');
+  const busy = text(viewBoard({ snap: s, ui: {}, now: NOW, agents: new Map([['PR:HTTPS://BITBUCKET.ORG/ACME/WEB/PULL-REQUESTS/7', { id: 's-9', playbook: 'pr-review', started: '2026-11-24T11:50:00Z', ticket: 'SHOP-9' }]]) }));
+  assert.match(busy, /data-v2-watch="s-9"/, 'a review at work shows its agent');
+});
