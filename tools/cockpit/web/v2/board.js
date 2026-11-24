@@ -28,6 +28,7 @@ export function pickProject(snap, asked) {
 
 /** @param {{snap: any, ui: UI, now: number, agents?: Map<string, any>}} args */
 export function viewBoard({ snap, ui, now, agents = new Map() }) {
+  // Plan 063 S4: #<project>/t/<key> is the ticket's page (ticket.js); main.js routes it.
   const id = pickProject(snap, ui.project ?? null);
   if (!id) return html`<main class="v2-main" id="main"><p class="v2-empty">No project has a task source yet. Bind one in its project.yaml (bindings.tracker), as docs/guides/configure-projects.md says.</p></main>`;
   const project = (snap.projects ?? []).find((p) => p.id === id) ?? { id, slug: id, name: id };
@@ -36,13 +37,13 @@ export function viewBoard({ snap, ui, now, agents = new Map() }) {
 }
 
 /** Plan 063 S2: the agents at work now, one chip each, opening its live panel. */
-function strip(agents, now) {
+export function strip(agents, now) {
   const list = [...new Map([...agents.values()].map((a) => [a.id, a])).values()];
   if (!list.length) return '';
   return html`<nav class="v2-strip" aria-label="Agents running">${list.map((a) => html`<button type="button" class="v2-agent" data-v2-watch="${a.id}"><span class="v2-pulse" aria-hidden="true"></span><span class="v2-key">${a.ticket}</span> ${a.playbook ?? 'session'} · ${dur(Math.max(0, minutesBetween(a.started, now)))}</button>`)}</nav>`;
 }
 
-function top(snap, project, src, ui, now) {
+export function top(snap, project, src, ui, now) {
   const options = (snap.sources ?? []).filter(tracked).map((s) => {
     const p = (snap.projects ?? []).find((x) => x.id === s.project) ?? { slug: s.project, name: s.project };
     return html`<option value="${p.slug}" ${p.slug === project.slug ? html`selected` : ''}>${p.name ?? p.slug}</option>`;
@@ -108,7 +109,7 @@ function reviewCard(pr, agent, now) {
 
 const CI_LABEL = { green: 'CI passed', red: 'CI failed', pending: 'CI running', none: '' };
 /** The PR the card speaks of: its number (a link), its CI, and its open threads or requested changes. */
-function prLine(sig) {
+export function prLine(sig) {
   const { pr } = sig;
   const say = sig.changes ? 'changes requested' : sig.pending ? `${sig.pending} pending` : pr.review === 'approved' ? 'approved' : '';
   return html`<span class="v2-pr"><a href="${pr.url}" target="_blank" rel="noopener noreferrer">PR #${pr.number}</a>${pr.ci !== 'none' ? html` <span class="v2-dot v2-ci-${pr.ci}" title="${CI_LABEL[pr.ci]}"></span>` : ''}${say ? html` <span class="${sig.changes || sig.pending ? 'v2-pr-ask' : 'v2-muted'}">${say}</span>` : ''}</span>`;
@@ -124,7 +125,7 @@ function column(c, snap, project, mine, agents, now) {
 const watch = (agent, now) => html`<button type="button" class="v2-run" data-v2-watch="${agent.id}"><span class="v2-pulse" aria-hidden="true"></span>${agent.playbook ?? 'agent'} · ${dur(Math.max(0, minutesBetween(agent.started, now)))}<span class="v2-run-watch">Watch</span></button>`;
 
 /** Plan 063 S3: an open PR with threads to answer or changes requested asks to resolve them first (pr-feedback). */
-function action(t, kind, agent, now, sig) {
+export function action(t, kind, agent, now, sig) {
   if (agent) return watch(agent, now);
   if (sig?.resolve) return html`<button type="button" class="v2-play v2-play-resolve" data-v2-play="${t.id}" data-v2-pb="pr-feedback" data-v2-pr="${sig.pr.url}">▶ Resolve</button>`;
   if (kind === 'subtask') return html`<button type="button" class="v2-play v2-play-sub" data-v2-play="${t.id}" title="A subtask runs through its story">▶ via story</button>`;
@@ -137,7 +138,7 @@ const keyLink = (id, url, cls = 'v2-key') => (url ? html`<a class="${cls}" href=
 const parentUrl = (t) => (t.url && t.parent ? String(t.url).replace(/[^/]+$/, encodeURIComponent(t.parent)) : null);
 
 function card(t, project, agent, now, sig = null) {
-  const ticket = `/#/t/${encodeURIComponent(project.slug)}/${encodeURIComponent(t.id)}`;
+  const ticket = `#${encodeURIComponent(project.slug)}/t/${encodeURIComponent(t.id)}`;
   const kind = kindOf(t);
   const subs = t.subtask_keys?.length ? html`<span class="v2-chip">${plural(t.subtask_keys.length, 'subtask')}</span>` : '';
   const story = kind === 'subtask' && t.parent

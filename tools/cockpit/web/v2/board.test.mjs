@@ -30,7 +30,7 @@ test('plan 063 S1: the columns in the board\'s order, each card in its status\'s
   const order = ['To Do', 'In Progress', 'Waiting PR Review'].map((n) => out.indexOf(`>${n}<`));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'in the board\'s order');
   assert.ok(out.indexOf('SHOP-1') > order[0] && out.indexOf('SHOP-1') < order[1]);
-  assert.ok(out.includes('href="/#/t/shop-web/SHOP-2"'), 'a card opens v1\'s ticket page until S4');
+  assert.ok(out.includes('href="#shop-web/t/SHOP-2"'), 'a card opens its v2 ticket page (S4)');
   assert.ok(out.includes('href="https://acme.atlassian.net/browse/SHOP-2"'), 'and its tracker');
   assert.ok(out.includes('synced 3 min ago'));
 });
@@ -140,4 +140,25 @@ test('plan 063 S3: others\' PRs that ask a review come first, with Review; their
   assert.ok(!text(viewBoard({ snap: snap(), ui: {}, now: NOW })).includes('Review requests'), 'none: no column');
   const busy = text(viewBoard({ snap: s, ui: {}, now: NOW, agents: new Map([['PR:HTTPS://BITBUCKET.ORG/ACME/WEB/PULL-REQUESTS/7', { id: 's-9', playbook: 'pr-review', started: '2026-11-24T11:50:00Z', ticket: 'SHOP-9' }]]) }));
   assert.match(busy, /data-v2-watch="s-9"/, 'a review at work shows its agent');
+});
+
+// Plan 063 S4: the ticket page.
+test('plan 063 S4: the ticket shows each run with its phases, result, time, tokens and cost, and the totals; store texts escaped once', async () => {
+  const { viewTicket } = await import('./ticket.js');
+  const data = { project: 'shop', id: 'SHOP-2', title: EVIL, totals: { runs: 2, wall_min: 160, active_min: 60, tokens_new: 1700, cost_usd: 2.25, review_rounds: 2, gates_failed: 1, returns: 1, cost_missing: 0 },
+    runs: [
+      { id: 'r2', folder: 'pr-feedback-r1', playbook: 'pr-feedback', status: 'partial', verdict: EVIL, started: '2026-11-22T09:00:00Z', phases: [], sessions: 1, wall_min: 40, active_min: 10, wait_min: 30, tokens_new: 200, cost_usd: 0.25, review_rounds: 0, gates_failed: 0, returns: 0, cost_missing: 0 },
+      { id: 'r1', folder: 'feature-development-r1', playbook: 'feature-development', status: 'done', verdict: null, started: '2026-11-20T10:00:00Z', phases: [{ key: 'map', title: 'Map', status: 'done', gates: 1, failed: 0 }, { key: 'build', title: EVIL, status: 'failed', gates: 2, failed: 1 }], sessions: 2, wall_min: 120, active_min: 50, wait_min: 70, tokens_new: 1500, cost_usd: 2, review_rounds: 2, gates_failed: 1, returns: 1, cost_missing: 0 },
+    ] };
+  const out = text(viewTicket({ snap: snap(), project: { id: 'shop', slug: 'shop-web' }, id: 'SHOP-2', data, now: NOW }));
+  assert.ok(out.indexOf('PR Feedback') < out.indexOf('Feature Development'), 'newest first');
+  assert.match(out, /v2-badge-ok">done/);
+  assert.match(out, /2h 0m|2 h|120/);
+  assert.match(out, /US\$ 2\.25/);
+  assert.match(out, /2 review rounds · 1 failed gate · 1 return/);
+  assert.match(out, /v2-phase v2-phase-bad/);
+  assert.match(out, /href="#shop-web">← Board/);
+  assert.ok(!out.includes(EVIL) && out.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.match(text(viewTicket({ snap: snap(), project: { id: 'shop', slug: 'shop-web' }, id: 'SHOP-2', data: { ...data, runs: [] }, now: NOW })), /No playbook has run on this ticket yet/);
+  assert.match(text(viewTicket({ snap: snap(), project: { id: 'shop', slug: 'shop-web' }, id: 'SHOP-2', data: null, error: EVIL.replace('<', '&'), now: NOW })), /could not be read/);
 });
