@@ -25,6 +25,7 @@ import { kpiRow } from '../run-state/kpi.mjs';
 import { labelProblems, ledgerIds, ledgerKinds, outsideList } from '../run-state/checks.mjs';
 import { scanLines } from '../scan/usecases.mjs';
 import { hasFlatPrice, messageCost } from '../cockpit/prices.mjs';
+import { scanTiers, tierVerdict, agentTiers } from './tiers.mjs';
 
 const OUTWARD = new Set(['push', 'pr', 'comment', 'reply', 'resolve', 're-request', 'description', 'upload', 'approve', 'post']);
 const NO_GO_AHEAD = new Set(['pr-feedback']); // R-SCOPE-01: a /pr-feedback request is the yes for fixes on its branch
@@ -730,6 +731,11 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       const sum = (k) => sessions.reduce((n, d) => n + d[k], 0);
       const part = (k, whole) => sessions.reduce((n, d) => n + (windowed.has(d.session) ? windowed.get(d.session)[k] : whole(d)), 0);
       const kpi = kpiRow(dir);
+      // Plan 065: the model of each dispatch and main-thread message inside the run's window, and R-AGT-03 from them.
+      const scans = paths.map((p) => scanTiers(p, start - WINDOW_PAD, lastMs + WINDOW_PAD));
+      const tiers = { dispatches: scans.flatMap((s) => s.dispatches), main_models: {}, agents: scans.flatMap((s) => s.agents) };
+      for (const s of scans) for (const [m, n] of Object.entries(s.main_models)) tiers.main_models[m] = (tiers.main_models[m] ?? 0) + n;
+      const tierRule = paths.length ? tierVerdict(tiers.dispatches, agentTiers(path.join(CORE_DIR, 'agents'))) : { v: 'unknown', why: 'no transcript' };
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
         kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
@@ -754,7 +760,9 @@ export function collect({ projects, project, since, until, transcripts = path.jo
           finalMessage: readText(path.join(dir, 'final-message.md')), approved: listFile(path.join(dir, 'approved-files.txt')), changed: changedFile ? listFile(path.join(dir, 'evidence', changedFile)) : null,
         }),
         first_failure: firstFailure(entries),
+        tiers,
       });
+      runs.at(-1).contract['R-AGT-03'] = tierRule;
     }
   }
   skipped.sort((a, b) => a.run.localeCompare(b.run));
