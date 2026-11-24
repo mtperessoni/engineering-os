@@ -2,7 +2,7 @@
 import { inboxOf, newMoves } from '../../shared/inbox.mjs';
 import { newlyNeeding, seenKey } from '../../shared/orchestrate.mjs';
 import { LIGHT_WORDS } from '../../shared/vocab.mjs';
-import { sessionAudit, taskTokens } from './api.js';
+import { launchOptions, sessionAudit, taskTokens } from './api.js';
 import { ago } from './clock.js';
 import { nowInbox, sesName, sessionAsks } from './derive.js';
 import { html } from './html.js';
@@ -14,7 +14,7 @@ import { selections, tfClear, tfMore, tfOpen, tfPick, tfSaved } from './ui/taskf
 import { ownerClear, ownerMark, ownerMine, ownerPick, ownerRole } from './ui/ownership.js';
 import { linkMark } from './ui/linking.js';
 import { href } from './ui/parts.js';
-import { driveAction, driveDraft, driveJob, driveJobs, driveListeners, loadDrive } from './ui/drive.js';
+import { driveAction, driveDraft, driveJob, driveJobs, driveListeners, loadDrive, setDriveOrca } from './ui/drive.js';
 import { agentRows, agentsBulk, bulkReach, bulkTargets, pickAgent, setAgentFilter, setAgentsNote } from './ui/agents.js';
 import { plural } from '../../shared/format.mjs';
 import { liveDriveChanged, liveJump, liveMount, liveScrolled, liveToggle } from './ui/live.js';
@@ -25,6 +25,8 @@ import { orcaShow } from './ui/runline.js';
 import { moveSays } from './ui/orchestrate.js';
 import { redirectOf, route } from './routes.js';
 import { rail } from './views/rail.js';
+
+let orcaAsked = false; // plan 063 S7: /api/launch is read once per page for Orca
 
 const $ = (s) => document.querySelector(s);
 
@@ -37,6 +39,8 @@ async function load() {
     if (s.version !== S.version) { S.runs.clear(); S.sessions.clear(); }
     S.snap = s; S.version = s.version; S.loadedAt = Date.now();
     await loadDrive(); // plan 038: the sessions the cockpit drives, for Now and the cards
+    // Plan 063 S7: whether Orca is on the machine, so a driven session offers Follow in Orca.
+    if (!orcaAsked) { orcaAsked = true; launchOptions().then((o) => { setDriveOrca(o?.orca); if (o?.error) orcaAsked = false; }); }
     notifyNew();
     const ae = document.activeElement;
     if ((ae && $('#main').contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) || !$('#drawer').hidden) { S.pending = true; return; }
@@ -194,6 +198,7 @@ const ACTIONS = {
   driveTakeover: (t) => { driveAction(t); },
   driveHandback: (t) => { driveAction(t); liveJump(); },
   driveTakeback: (t) => { driveAction(t); liveJump(); }, // plan 041 slice 5: the cockpit takes a session open in VS Code
+  driveOrca: (t) => { driveAction(t); }, // plan 063 S7: a tab in Orca prints the session
   // Plan 049: the Agents tab: a filter, a pick, and one action on every picked agent driven here, after a confirm.
   agentFilter: (t) => { setAgentFilter(t.dataset.agentFilter); return true; },
   agentPick: (t) => { pickAgent(t.dataset.agentPick); return true; },
@@ -225,6 +230,7 @@ const ACTIONS = {
   dlgFolder: (t) => { dialogPick('folder', t.dataset.dlgFolder); drawDialog(); },
   dlgMore: () => { dialogPick('more'); drawDialog(); },
   dlgOthers: () => { dialogPick('others'); drawDialog(); },
+  dlgScope: (t) => { dialogPick('scope', t.dataset.dlgScope); drawDialog(); }, // plan 063 S7: a subtask in or out of scope
   dlgRun: () => { const p = dialogRun(); drawDialog(); p.then(() => { drawDialog(); render(); }); },
   dlgVscode: () => { const p = dialogVscode(); drawDialog(); p.then(() => { drawDialog(); render(); }); },
   dlgClose: () => { dialogClose(); drawDialog(); },
@@ -408,7 +414,7 @@ function closeDrawer() { $('#drawer').hidden = true; if (S.pending) render(); }
 // The start dialog (owner, 2026-11-11): a card's play, or a drag of a pending card into In progress, opens it.
 const dlg = $('#start-dialog');
 // A redraw gives the keyboard back to the control that had it; the status line is never rebuilt, so it is announced.
-const DLG_KEYS = ['dlgPlaybook', 'dlgFolder', 'dlgMore', 'dlgOthers', 'dlgRun', 'dlgVscode', 'dlgClose', 'dlgPrompt'];
+const DLG_KEYS = ['dlgPlaybook', 'dlgFolder', 'dlgMore', 'dlgOthers', 'dlgScope', 'dlgRun', 'dlgVscode', 'dlgClose', 'dlgPrompt'];
 function drawDialog() {
   const ae = document.activeElement;
   const had = dlg.contains(ae) ? DLG_KEYS.find((k) => ae.dataset?.[k] !== undefined) : null;

@@ -78,3 +78,18 @@ test('a driven session now open in VS Code: take control here; refused while it 
   assert.match(prompt, /waits on a prompt/);
   assert.doesNotMatch(String(driveBody(job({ state: 'vscode' }), { ...inVsc, entrypoint: 'cli' })), /data-drive-takeback/, 'a terminal has no tab to close');
 });
+
+test('plan 063 S7: with Orca on the machine, a running or waiting session offers Follow in Orca; the click asks the server for a tab', T, async () => {
+  const { setDriveOrca, driveAction } = await import('./drive.js');
+  assert.doesNotMatch(String(driveBody(job(), ses())), /data-drive-orca=/, 'no Orca: no button');
+  setDriveOrca(true);
+  assert.match(String(driveBody(job(), ses())), /data-drive-orca="409a0d95/);
+  assert.match(String(driveBody(job({ state: 'idle' }), ses())), /data-drive-orca=/);
+  assert.doesNotMatch(String(driveBody(job({ state: 'stopped' }), ses({ live: false }))), /data-drive-orca=/, 'a stopped one has nothing to follow');
+  const posted = [];
+  const t = { dataset: { driveOrca: ID }, disabled: false, textContent: '' };
+  await driveAction(t, { post: async (p, b) => { posted.push([p, b]); return { handle: 'term_1' }; } });
+  assert.deepEqual(posted, [['/api/drive/orca', { id: ID }]]);
+  assert.equal(t.textContent, 'In Orca');
+  setDriveOrca(false);
+});

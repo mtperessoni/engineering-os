@@ -126,6 +126,11 @@ body.dragging .fcol[data-drop] { outline: 2px dashed var(--accent); outline-offs
 .sdlg fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-1); }
 .sdlg legend, .sdlg-label { margin-bottom: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .sdlg-note { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+/* Plan 063 S7: a play's scope, one subtask per row */
+.sdlg-scope-row { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; padding: 2px 0; font-size: var(--fs-sm); cursor: pointer; }
+.sdlg-scope-row input { flex: none; margin: 0; align-self: center; }
+.sdlg-scope-row .count { flex: none; white-space: nowrap; }
+.sdlg-scope-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .sdlg textarea { resize: vertical; min-height: 80px; }
 .sdlg-preview { padding: var(--sp-2); border-radius: var(--r-xs); background: var(--surface-2); font-size: var(--fs-xs); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .sdlg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }

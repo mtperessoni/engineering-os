@@ -58,3 +58,11 @@ test('review fix: the state names the run it read, so a card under an alias asks
   assert.equal(r.subject, 'SHOP-7');
   assert.equal(runningOf({ keys: ['SHOP-7'], runs: [], agents: agentsOf([job()]) }).subject, null, 'no open run: no run to name');
 });
+
+test('plan 063 S7 (owner): an open run quiet past the board\'s horizon, with nobody on it, is no longer shown or lifted', T, () => {
+  const now = Date.parse('2026-11-24T12:00:00Z');
+  const old = run({ status: 'waiting-human', started: '2026-11-10T10:00:00Z', updated: '2026-11-19T10:00:00Z' });
+  assert.equal(runningOf({ keys: ['SHOP-7'], runs: [old], agents: new Map(), now }), null, '5 days quiet: history');
+  assert.equal(runningOf({ keys: ['SHOP-7'], runs: [{ ...old, updated: '2026-11-21T10:00:00Z' }], agents: new Map(), now }).state, 'waiting', '3 days: still waits');
+  assert.equal(runningOf({ keys: ['SHOP-7'], runs: [old], agents: agentsOf([job()]), now }).state, 'waiting', 'someone on it: shown whatever its age');
+});
