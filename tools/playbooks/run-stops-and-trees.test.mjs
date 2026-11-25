@@ -26,9 +26,11 @@ test('shared resources are started, never stopped, and a held port is waited for
   assert.match(ws, /start one that is down and leave it up, listed in the report \(H-1\); never stop, restart, reinstall or delete one/);
   assert.match(ws, /at most 20 minutes\), then ask with the stop form of `shared\/exceptions\.md`/);
   const tests = read('feature-development', 'references', 'tests.md');
-  assert.match(tests, /never stop, restart, reinstall or delete/);
+  // Plan 066: the subagent's limits live in the QA layer; the main thread's wait stays in tests.md.
+  const qa = read('_shared', 'qa.md');
+  assert.match(qa, /never stop, restart, reinstall or delete/);
   // A subagent's cache lasts 5 minutes (EFF-25): it returns a held port at once, the main session waits.
-  assert.match(tests, /return at once with it as a gap/);
+  assert.match(qa, /return at once with it as a gap/);
   assert.match(tests, /A port it names as held: wait in the same turn/);
 });
 
@@ -74,7 +76,7 @@ test('feature-development: validation stops only on a choice, and the map reads 
   assert.match(section(s, '## Read', '## Map'), /figma\.com/);
   assert.match(read('feature-development', 'assets', 'map-brief.md'), /never assumed/);
   assert.match(section(s, '## Plan', '## Build'), /every delivery/);
-  assert.match(read('feature-development', 'references', 'tests.md'), /90 s per test/);
+  assert.match(read('_shared', 'qa.md'), /90 s per test/);
 });
 
 test('the contract reuses a ticket already read, and a progress message says no reply is needed', T, () => {

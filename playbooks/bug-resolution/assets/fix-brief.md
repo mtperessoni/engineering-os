@@ -32,7 +32,7 @@ The files these name at a step (`references/reproduction.md` §6, `references/ev
 - the regression test's red and green, and each commit SHA from git;
 - related checks: counts, and each failure with whether the baseline holds it;
 - after a review round: per finding, fixed with its commit, or why not; a changed regression test's red at the base again;
-- after step 20: `G4: pass` or `G4: fail`, the HEAD from git, and each item that is not green;
+- after step 20: `G4: pass` or `G4: fail` over the items you ran (the QA layer is the main thread's dispatch, not yours), the HEAD from git, and each item that is not green;
 - fix branch, tree path and HEAD from git, for `repos.<key>.fix_branch`; worktrees made, processes started and stopped;
 - gaps;
 - the last line, exactly `report: done`.

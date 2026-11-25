@@ -19,12 +19,14 @@ test('feature-development: the e2e subagent is an executor, and the main thread 
   assert.match(t, /starts with `ceiling`, or has no closing `report: done`/);
   assert.match(t, /at most 2 hand-overs/i);
   assert.ok(t.indexOf('named as missing or rejected comes first') < t.indexOf('goes to a new subagent'), 'the blocker branch runs before the hand-over');
-  assert.match(t, /The same failure twice after a named change is a gap at once/);
+  assert.match(read('_shared', 'qa.md'), /The same failure twice after a named change is a gap at once/);
 });
 
-test('feature-development: the e2e brief carries the loop limits, not only the type', T, () => {
-  const t = feature('references', 'tests.md');
-  const brief = t.slice(t.indexOf('```text'), t.lastIndexOf('```'));
+// Plan 066: the loop limits moved with their wording and values from the e2e brief of tests.md into the QA layer every
+// caller dispatches; the return contract sits in the QA brief.
+test('feature-development: the QA layer carries the loop limits, not only the type', T, () => {
+  assert.match(feature('references', 'tests.md'), /Fill `\{skill\}\/shared\/qa-brief\.md` into `subagents\/tests-brief\.md`/);
+  const brief = read('_shared', 'qa.md');
   assert.match(brief, /discovery spec/);
   assert.match(brief, /headless is how the browser runs, never a reason to skip/i);
   assert.match(brief, /at most 5 attempts or 15 minutes per spec/i);
@@ -32,9 +34,10 @@ test('feature-development: the e2e brief carries the loop limits, not only the t
   assert.match(brief, /the login step itself, with a fresh session/);
   assert.match(brief, /A 401 or 403 after the login is not this/);
   assert.match(brief, /never hunt for a record/i);
-  assert.match(brief, /subagents\/tests-state-<k>\.md/);
-  assert.match(brief, /`ceiling`/);
-  assert.match(brief, /exactly `report: done`/);
+  const qb = read('_shared', 'qa-brief.md');
+  assert.match(qb, /subagents\/\{name\}-state-<k>\.md/);
+  assert.match(qb, /`ceiling`/);
+  assert.match(qb, /exactly `report: done`/);
 });
 
 test('feature-development: map and review name their types, with the design connector as the map\'s exception', T, () => {
@@ -108,8 +111,8 @@ test('pr-feedback: its optional review names the reviewer type', T, () => {
 });
 
 test('each skill says which version holds these rules', T, () => {
-  assert.match(feature('SKILL.md'), /eos-version: "0\.6\.0"/);
-  assert.match(tester('SKILL.md'), /eos-version: "0\.9\.0"/);
+  assert.match(feature('SKILL.md'), /eos-version: "0\.7\.0"/);
+  assert.match(tester('SKILL.md'), /eos-version: "0\.10\.0"/);
   assert.match(review('SKILL.md'), /eos-version: "0\.6\.0"/);
   assert.match(read('pr-feedback', 'SKILL.md'), /eos-version: "0\.6\.0"/);
 });
@@ -128,8 +131,9 @@ test('one login and one server are written once in ac-verify, with no run budget
   assert.match(h, /\*\*One login per run\*\*[^\n]*session state[^\n]*every spec and rerun reuses it/);
   assert.match(h, /\*\*One server per run\*\*[^\n]*every spec, rerun and ceiling hand-over[^\n]*restarted only when a code change must be served/);
   const t = feature('references', 'tests.md');
-  const brief = t.slice(t.indexOf('```text'), t.lastIndexOf('```'));
-  assert.match(brief, /\*\*One server per run\*\* and \*\*One login per run\*\* in `\{skill\}\/shared\/ac-verify\.md` §2/, 'the two bullets only, not all of §2 and §3');
+  const brief = read('_shared', 'qa.md');
+  assert.match(brief, /\*\*One server per run\*\* and \*\*One login per run\*\* in `shared\/ac-verify\.md` §2/, 'the two bullets only, not all of §2 and §3');
+  assert.doesNotMatch(brief, /ac-verify\.md` §2 and §3|session state/, 'the QA layer points to ac-verify, never restates it');
   assert.doesNotMatch(t, /ac-verify\.md` §2 and §3|session state/, 'tests.md points to ac-verify, never restates it');
   const p4 = read('bug-resolution', 'references', 'phases', 'p4-fix.md');
   const p6 = read('bug-resolution', 'references', 'phases', 'p6-verify.md');
@@ -153,7 +157,5 @@ test('every browser runs headless unless the owner asks to watch: in the rule an
   for (const [skill, brief] of briefs) {
     assert.match(read(skill, 'assets', brief), /every browser headless[^;]*\[R-OPS-03\]/i, `${skill}/assets/${brief}`);
   }
-  const t = feature('references', 'tests.md');
-  const e2e = t.slice(t.indexOf('```text'), t.lastIndexOf('```'));
-  assert.match(e2e, /headed only when the owner asked to watch/i);
+  assert.match(read('_shared', 'qa.md'), /headed only when the owner asked to watch/i);
 });

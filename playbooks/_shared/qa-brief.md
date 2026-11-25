@@ -1,0 +1,26 @@
+tier: balanced
+# QA brief
+
+Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed as the subagent prompt to one subagent of type `eos-executor` ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths). It is context only: what to test is the subagent's (`{skill}/shared/qa.md`, Freedom).
+
+**Goal.** Run the QA layer on {ticket key} at {repos at their commits}: read `{skill}/shared/qa.md` first; its mission, outcome and limits are the task.
+
+**Read** (at most 5 paths):
+1. `{skill}/shared/qa.md` (the task)
+2. {criteria file} (the acceptance criteria, in the caller's words)
+3. {proof section} (the caller's **Proof** rule, when it asks for more than the outcome's item 2)
+4. {design spec} (when the ticket links a frame; measured as `{skill}/shared/design-parity.md` §3 and §4 say)
+5. {one more caller path, or none}
+
+**Settled inputs:**
+- The change: {repositories, worktrees, commits, base}; what it does in one line: {summary}.
+- The stack: {how it starts, or the running stack's URL and PIDs}; the login: {identity env-var names}, never read outside the login step.
+- **Base**: {the base tree, its start command and the port for the base rerun (`qa.md`, Base rerun)}.
+- **Writes**: {the write class the owner answered for this environment, its name prefix, or "none"}.
+- Specs: {the folder}, {committed | copied to evidence/, with the reason}.
+- Time box: {minutes} (the caller's estimate, default 45).
+- Outputs: findings to {run}/evidence/{ID prefix, default F}<n>.md, captures and logs to {run}/evidence/{folder}/, raw output to `<tmp>/eos/{run name}/`.
+
+**Done when** every criterion has a result or a stated gap, every finding has its file, every thing you created on a shared environment is deleted, and every process you started is stopped, or named in the state file at the ceiling.
+
+**Return** into `subagents/{name}.txt`, at most 15 lines, as `qa.md` **Return** says. Past about 60 calls: write `subagents/{name}-state-<k>.md`, start your report with `ceiling` and return; the last line, exactly `report: done`.

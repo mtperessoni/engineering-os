@@ -7,6 +7,7 @@ Read when: the Ship phase starts. Fill it into `sheets/ship.md`, in the owner's 
 **Side effects checked:** {the callers, flows and saved data checked, and how}; not checked: {what | nothing} ({label})
 **Tests:** unit and integration {result}; e2e {result, flows}; full suite {result, failures also at the base} ({label})
 **Review:** {n}/3; open findings {none | list} ({label})
+**QA:** {the judge's verdict line}; findings left open: {each F<n>, judged severity and cause, one line; one a user would see is a numbered choice: A) fix it B) ship it as a known limitation | none} ({label})
 **Base:** {repo: {pr_base} at {sha12}; merge base equals it; only this run's commits} ({label})
 **Flags and deploy order:** {keys and defaults; producer before consumer} ({label})
 **Blocked:** {item: what is missing | none} ({label})

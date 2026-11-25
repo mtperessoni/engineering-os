@@ -7,7 +7,7 @@ Written in English; the owner gets a short summary in the owner's language.
 Facts (no answer needed; every line ends with its label, contract §7)
 - Subject: {repo}@{SHA} {per repository}, base {SHA}{, merged: tested at the merge commit}. Re-read before this sheet: {unchanged | new commit {SHA}: rows {ids} stale | criterion changed: {which}}. ({confirmed | probable}, E-P5.21)
 - Environment: {local stack | deployed {name}, read-only} serving {SHA} (equal to the subject: {yes | no}); flags {states}; identities {variable names}. ({confirmed | probable}, E-P3.16)
-- Criteria: {n}/{m} confirmed, {n} probable, {n} unmet, {n} not run. Derived rows: {n}/{m} confirmed, {n} unmet, {n} not run. ({confirmed}, E-G-AC; after a fix, E-G-GREEN)
+- Criteria: {n}/{m} confirmed, {n} probable, {n} unmet, {n} not run. QA hunt: {verdict line}; {n} findings, {n} caused by the change; not tested: {areas | none}. ({confirmed}, E-G-AC; after a fix, E-G-GREEN)
   - AC-{n} ({short}): {confirmed N/N | probable: {why} | unmet, F{n} | not run: {reason}}. ({confirmed | probable}, E-AC-{n})
 - Checks: build {green | red}, lint {…}, typecheck {…}, suite {passed}/{total}, e2e touched area {passed}/{total}; failures: {name: introduced | pre-existing | flaky k/N}; not run: {check: reason | none}. ({confirmed}, E-G-BUILD; after a fix, E-G-GREEN)
 - Traceability: {n} rows without a test, {n} tests contradicting a criterion{: ids}. ({confirmed | probable}, E-P1.10)

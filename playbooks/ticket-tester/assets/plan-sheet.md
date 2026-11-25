@@ -6,7 +6,7 @@ Written in English; the owner gets a short summary in the owner's language.
 
 Facts (no answer needed; every line ends with its label, contract §7)
 - Subject: {repo}@{short SHA} {for each repository}, base {short SHA}, surface {front-end | back-end | both}. ({confirmed | probable}, E-{id})
-- Rows: {n} criteria, {n} derived rows, {n} with a proposed reading. ({confirmed}, E-{id})
+- Rows: {n} criteria, {n} with a proposed reading; QA hunt: {minutes} min, writes {none | class}. ({confirmed}, E-{id})
 - Plan: work/test-plan.md, printed below the questions in short. ({confirmed}, E-{id})
 - Defaults taken and deviations:
   - {each default, the fact it rests on} ({confirmed | probable}, E-{id})

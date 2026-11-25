@@ -7,7 +7,7 @@
 
 ## Facts
 - Subject commits, the base, and the environment with the commit it served. ({confirmed}, E-{id})
-- Matrix counts: criteria and derived rows by status. ({confirmed}, E-G-AC; after a fix, E-G-GREEN)
+- Matrix counts: criteria by status; QA findings by severity and cause. ({confirmed}, E-G-AC; after a fix, E-G-GREEN)
 - Checks with each failure's classification, and what was `not run` with its reason. ({confirmed}, E-G-BUILD; after a fix, E-G-GREEN)
 - Findings by severity, each with its row and reproduction (evidence/F<n>.md). ({confirmed | probable}, F{n})
 - Design rows with the owner's answers, parity covered over total. ({confirmed}, E-{id})

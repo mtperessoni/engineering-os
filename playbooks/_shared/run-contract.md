@@ -140,6 +140,7 @@ Each opens with "Read when: ..."; read it when that fires, not before.
 | `shared/resume.md` | the start finds an open run of this playbook and subject, or a previous run closed `partial` or `abandoned` |
 | `shared/exceptions.md` | an exit fires (X-INFO, X-DEP, X-SCOPE, X-REPEAT, X-BUDGET, X-ENV, X-BLOCKED, X-SAFETY), or a loop hits its limit |
 | `shared/review-brief.md` | the review step (bug-resolution) |
+| `shared/qa.md`, `shared/qa-brief.md`, `shared/qa-judge-brief.md` | the test step dispatches the QA layer (feature-development Tests §2, bug-resolution step 20, ticket-tester P2 to P4); the QA subagent reads `qa.md`, the main thread fills the two briefs |
 | `shared/ac-verify.md` | choosing the proof methods for the go-ahead or a test plan, and the first AC verification (bug-resolution, ticket-tester) |
 | `shared/items.md` (§4c) | writing a sheet's items and proofs |
 | `shared/dod.md` | Finish, or an exit that ends the run |

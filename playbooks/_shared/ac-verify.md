@@ -61,7 +61,7 @@ Last review round read: <short SHA> (review <N>/5). Same as HEAD: <yes | no: <th
 AC: 4/5 confirmed, 1 probable: manual check pending. Parity: 5/6 by rows, 1 by deviation.
 ```
 
-- IDs: `AC-n` the ticket's or the approved items; `AC-n.k` a case derived from a business rule of `AC-n` (ticket-tester: a boundary, an invalid input, a role without the right); `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when a frame is linked; `D-<n>` a design row.
+- IDs: `AC-n` the ticket's or the approved items; `AC-n.k` a case derived from a business rule of `AC-n`, in runs before plan 066 (the QA layer reports what lies beyond the criteria as findings `F<n>`, `shared/qa.md`); `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when a frame is linked; `D-<n>` a design row.
 - **The row's test reaches the state it names**: a row for a transient state (loading, an error, an empty list) cites a test that holds the app in that state and asserts it there (a delayed or forced response), never one that only renders the final state.
 - **A retest row** (a proof that the defect is gone, posted or shown as the proof) states "without the fix: <result>" and "with the fix: <result>"; equal or empty values make the row `probable`.
 - **Met** means `confirmed` at the current HEAD. Each row also gets an `evidence` ledger line with its ID, claim, status, artifact and `kind`.
