@@ -12,6 +12,7 @@ What was asked is more than the ticket's text. Read each source that exists, as 
 |---|---|---|
 | `ticket` | the tracker, else the pasted text (step 4) | criteria, business rules, design links |
 | `plan` | the last closed feature-development run of this subject: `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r<N>/`, its `sheets/plan.md` | the acceptance items the owner approved, what was left out |
+| `dev` | the last closed bug-resolution or feature-development run of this subject: `<Vault>/projects/<id>/tickets/<subject>/runs/`, found through its ledger's `evidence` lines, never by browsing its folders | its specs (reproduction, regression, e2e) with the commit, project and result of each recorded run, its red-at-base records, the identities and test data it used |
 | `grooming` | the my-* workflow state, `~/.claude/my-workflow/<workspace>/<subject>/skills/grooming.md`, else under `_closed/<subject>/` (`<workspace>` as that workflow's protocol defines it) | criteria with their IDs, Scope Out, open pendencies |
 | `doc` | each document the ticket links: a Confluence page through the tracker connector, a PRD, TRD or ADR file read at the subject commit | rules and criteria stated there |
 
@@ -19,6 +20,7 @@ What was asked is more than the ticket's text. Read each source that exists, as 
 - **Criteria found outside the ticket** (an approved item or a grooming criterion the ticket lacks) are rows too, with their `Source`.
 - **Out of scope**: each item a `plan` or `grooming` source puts out of scope is checked at traceability (§3).
 - **Open pendencies** of the grooming state are facts on the final sheet; one that decides a row's expected result makes that row `probable: reading`.
+- **The `dev` source's specs** are reused before any spec is written, and its records count as `references/checks-and-proofs.md` §2 says; it states no criterion.
 
 ## 1. Rows (step 8)
 
@@ -30,7 +32,8 @@ What was asked is more than the ticket's text. Read each source that exists, as 
 
 ## 2. QA inputs (step 9)
 
-What lies beyond the rows (edges, invalid input, permissions, states, anything a user would meet) is the QA layer's to find, by its own judgment (`shared/qa.md`); the plan does not list it. Step 9 settles only the hunt's context, for the owner to see at G-PLAN:
+What lies beyond the rows (edges, invalid input, permissions, states, anything a user would meet) is the QA layer's to find, by its own judgment (`shared/qa.md`); the plan does not script it. Step 9 settles only the hunt's context, for the owner to see at G-PLAN:
+- **Risk areas**: up to five places the diff and the `dev` source show most likely to break (a shared component the diff touches, a permission or state the change reads, what the dev run found fragile), each with its one-line reason. The hunt starts there and is never limited to them.
 - **Time box**: the share of the estimate the hunt gets, default 45 minutes.
 - **Writes**: the write class the hunt may use on each environment (none, or a named class with its name prefix), listed with the planned writes of §5; one on a deployed environment is a G-ASK question with its exact action.
 
@@ -71,7 +74,7 @@ Every input the run needs from the machine or the owner is found here, before P2
 ```markdown
 # Test plan: <subject> at <repo>@<short SHA>
 Surface: <front-end | back-end | both>. Base: <repo>@<short SHA>. Partial: <no | phases named>. Re-test of: <no | run folder, its anchor>.
-Sources: <ticket; plan <run>; grooming <path>; doc <link> | none beyond the ticket>.
+Sources: <ticket; plan <run>; dev <run>; grooming <path>; doc <link> | none beyond the ticket>.
 
 | ID | Criterion (source wording) | Source | Reading | Method | Existing test | Expectation source | Note |
 |---|---|---|---|---|---|---|---|
@@ -83,7 +86,7 @@ Traceability gaps: <row without test | test contradicting row | out-of-scope ite
 Design: <frame link, modified time | not run: back-end only | no design (answer)>.
 Environment: <local stack at SHA; flags; identities by variable name; data>.
 Readiness: <each prerequisite: ready | missing, the owner's action, the rows it blocks>.
-QA: <time box in minutes>; writes <none | class and prefix, per environment>.
+QA: <time box in minutes>; writes <none | class and prefix, per environment>; risk areas <each with its reason>.
 Questions for G-ASK: <none | each with its default>.
 ```
 

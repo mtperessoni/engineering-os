@@ -17,7 +17,7 @@ The files and contract sections these name at a step (`shared/run-contract.md` �
 
 **Acceptance items.**
 1. `intake.md` holds the fields of step 4, redacted, with `Sources` and `Claims`.
-2. `work/test-plan.md` has every row with its source, observable reading and method, and the QA time box and writes, in the format of `references/test-plan.md` §6.
+2. `work/test-plan.md` has every row with its source, observable reading and method, and the QA risk areas, time box and writes, in the format of `references/test-plan.md` §6.
 3. Readiness is probed and recorded under `E-P1.12-ready`; every prerequisite is ready, or a gap.
 4. Every record named above exists and holds what the claim rests on.
 
