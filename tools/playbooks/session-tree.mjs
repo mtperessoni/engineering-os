@@ -4,7 +4,10 @@
 // target repository, names the ticket key as a whole token in its branch or folder, has no uncommitted change and no commit
 // of its own beyond the base. Anything else: create, with the reason (a mismatched key is named so the owner can fix it).
 // Read-only: it never moves a branch or touches the tree.
-//   node tools/playbooks/session-tree.mjs --main <main checkout> --key <KEY> --base <ref, e.g. origin/dev> [--cwd <dir>]
+// --base is where the tree must stand: origin/<pr_base> for a new branch, the commit under test for a tree at a commit,
+// origin/<branch> for an existing PR branch (Core shared/workspace.md §2a step 0). --also <ref> (origin/<pr_base> in those
+// two forms) names one more branch whose commits are nobody's work here, since the PR base moves on after the PR branched.
+//   node tools/playbooks/session-tree.mjs --main <main checkout> --key <KEY> --base <ref, e.g. origin/dev> [--also <ref>] [--cwd <dir>]
 // Prints {verdict, reason, tree, branch, own_commits, off_base, behind} as JSON; exit 0 (a verdict), 2 on bad arguments.
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -15,7 +18,7 @@ const norm = (p) => path.resolve(p).replace(/\\/g, '/').toLowerCase();
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const KEY = /(?:^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]*-\d+)(?![0-9])/;
 
-export function sessionTree({ main, key, base, cwd = process.cwd() }) {
+export function sessionTree({ main, key, base, also, cwd = process.cwd() }) {
   const out = (verdict, reason, extra = {}) => ({ verdict, reason, tree: extra.tree ?? null, branch: extra.branch ?? null, own_commits: extra.own_commits ?? null, off_base: extra.off_base ?? null, behind: extra.behind ?? null });
   const top = tryGit(cwd, 'rev-parse', '--show-toplevel');
   if (!top) return out('create', 'the session folder is not a git tree');
@@ -38,19 +41,21 @@ export function sessionTree({ main, key, base, cwd = process.cwd() }) {
   // default branch (origin/main where the project's PRs go to dev) has commits off the base that are nobody's work here;
   // a commit pushed to the ticket's own remote branch (an earlier attempt, an open PR) is work, so it counts.
   const head = tryGit(top, 'rev-parse', '--verify', '--quiet', 'refs/remotes/origin/HEAD');
-  const own = Number(git(top, 'rev-list', '--count', 'HEAD', '--not', base, ...(head ? [head] : [])));
+  const alsoRef = also && tryGit(top, 'rev-parse', '--verify', '--quiet', `${also}^{commit}`) ? [also] : [];
+  const own = Number(git(top, 'rev-list', '--count', 'HEAD', '--not', base, ...(head ? [head] : []), ...alsoRef));
   const offBase = Number(git(top, 'rev-list', '--count', `${base}..HEAD`));
   const behind = Number(git(top, 'rev-list', '--count', `HEAD..${base}`));
   const facts = { tree: top, branch, own_commits: own, off_base: offBase, behind };
   if (own > 0) return out('create', `the session tree has ${own} commit(s) of its own, beyond the base and the default branch${head ? '' : ' (origin/HEAD is not set: `git remote set-head origin -a` lets a tree cut from the default branch be reused)'}`, facts);
-  return out('reuse', `the session tree is ${key}'s, clean, with no commit of its own${offBase ? ` (cut off the base: ${offBase} commit(s) not in ${base}; the playbook moves it to the base)` : ''}`, facts);
+  const to = /^[0-9a-f]{7,40}$/i.test(base) ? base.slice(0, 12) : base;
+  return out('reuse', `the session tree is ${key}'s, clean, with no commit of its own${offBase || behind ? ` (not at ${to}: ${offBase} commit(s) not in it, ${behind} behind; the playbook moves it to ${to})` : ''}`, facts);
 }
 
 function main(argv) {
   const arg = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : undefined; };
   const [m, key, base] = [arg('main'), arg('key'), arg('base')];
-  if (!m || !key || !base) { process.stderr.write('usage: session-tree.mjs --main <dir> --key <KEY> --base <ref> [--cwd <dir>]\n'); return 2; }
-  process.stdout.write(JSON.stringify(sessionTree({ main: m, key, base, cwd: arg('cwd') ?? process.cwd() })) + '\n');
+  if (!m || !key || !base) { process.stderr.write('usage: session-tree.mjs --main <dir> --key <KEY> --base <ref> [--also <ref>] [--cwd <dir>]\n'); return 2; }
+  process.stdout.write(JSON.stringify(sessionTree({ main: m, key, base, also: arg('also'), cwd: arg('cwd') ?? process.cwd() })) + '\n');
   return 0;
 }
 

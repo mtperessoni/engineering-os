@@ -13,7 +13,7 @@ Rendered by the main thread into `subagents/{name}-brief.md`, `{name}` being `pr
 5. `{skill}/shared/qa.md` (the QA layer: its mission, outcome and limits, for the hunt after the rows at step 19)
 The files these name at a step (`references/test-plan.md` §7 on a re-test or continuation, `shared/workspace.md`, `references/layout.md`, `shared/exceptions.md`, contract §4's table of lines, the project's maps) are read when that step starts.
 
-**Settled inputs:** repositories and main checkouts {repos}; the project's maps {maps}; environment {environment}; identity env-var names {identities} (checked set, never read); flags {flags}; prerequisites the owner answered "run without" {without}; a deployed write the owner answered {answered_writes}; the detached trees the main thread made, subject and base, when the `workspace` binding is a skill or has an `after:` skill {trees | none: you make them}; defaults {defaults}. Do not re-ask any of them.
+**Settled inputs:** repositories and main checkouts {repos}; the project's maps {maps}; environment {environment}; identity env-var names {identities} (checked set, never read); flags {flags}; prerequisites the owner answered "run without" {without}; a deployed write the owner answered {answered_writes}; the session's tree the main thread moved to a subject commit (`shared/workspace.md` §2a step 0, commit form): {session_tree | none}, which is that commit's tree, so you make no other there; the detached trees the main thread made, subject and base, when the `workspace` binding is a skill or has an `after:` skill {trees | none: you make them}; defaults {defaults}. Do not re-ask any of them.
 
 **Acceptance items.**
 1. `evidence/checks.md` has one row per check, with its scope, and one per failure of any check, each classified, each output in `evidence/checks/`.
@@ -35,6 +35,6 @@ The files these name at a step (`references/test-plan.md` §7 on a re-test or co
 - rows: confirmed, probable, unmet, not run, as counts for criteria; the QA hunt's verdict line and what it did not test;
 - findings: each `F<n>`, its row, its severity and its failing assertion in a few words;
 - `D-n` rows open, and the commit the stack served;
-- trees made (path, SHA), for `repos.<key>.worktree`;
+- trees made or reused (path, SHA, `made: this run` or `reused: session tree`), for `repos.<key>.worktree`;
 - gaps: each stop, and each check or row that could not run;
 - the last line, exactly `report: done`.
