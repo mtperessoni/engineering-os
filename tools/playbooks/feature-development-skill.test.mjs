@@ -71,7 +71,7 @@ test('a change asked at validation has a way out: its clean round is what passes
 });
 
 test('the pid reaches the ledger: the heredoc that records a server is unquoted', T, () => {
-  const t = read('references/tests.md');
+  const t = shared('qa.md');
   assert.match(t, /P=\$!/);
   assert.match(t, /--batch - <<EOF`[^\n]*"pid":\$P/);
 });
@@ -88,7 +88,7 @@ test('a fix to product code in the test phase gets the full suite again, so "cle
 });
 
 test('the test subagent is told how to record its servers, and the rule allows it', T, () => {
-  const t = read('references/tests.md');
+  const t = shared('qa.md');
   assert.match(t, /process \{"command":[^}]*"event":"started","pid":/);
   assert.match(t, /"event":"stopped"/);
   assert.match(rule('delivery.md', 'R-AGT-01'), /feature-development/);
@@ -204,8 +204,8 @@ test('plan 057: Build runs in one balanced-tier executor from its brief, continu
 test('plan 057 review: every later fix has an owner, and the build lines pass the ledger', T, () => {
   const t = read('references/tests.md');
   const t4 = t.slice(t.indexOf('## 4.'), t.indexOf('## 5.'));
-  assert.match(t4, /e2e subagent, continued, restarts the server/);
-  assert.match(t4, /a fix to a spec alone stays with the e2e subagent/);
+  assert.match(t4, /QA subagent, continued, restarts the server/);
+  assert.match(t4, /a fix to a spec alone stays with the QA subagent/);
   const b = read('assets/build-brief.md');
   assert.match(b, /`host_id` the SHA git printed/);
   assert.match(b, /the main thread repairs a refused batch/);

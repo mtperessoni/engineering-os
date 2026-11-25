@@ -62,7 +62,7 @@ Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: the com
 | Regression test | {command} | {N}/{N} green | {file} | n/a |
 | Related tests | {command} | {pass/fail counts} | {failing test names | none} | {all failures in baseline | new: IDs} |
 | Lint, type check, build | {command} | {result} | {failures | none} | {...} |
-| e2e of touched flows | {command; specs} | {result} | {failures | none} | {...} |
+| QA layer (written by the main thread, `shared/qa.md`) | {subagents/qa.txt; specs} | {verdict line; Q<n> by judged severity and cause} | {caused Critical or High | none} | {judged `already there`: IDs} |
 | Full suite | {the exact command, flags included; its failures rerun at the base with it | not run: small fix, with the file count} | {counts} | {failures | none} | {...} |
 | AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
 ```

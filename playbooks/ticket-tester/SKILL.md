@@ -1,11 +1,11 @@
 ---
 name: ticket-tester
 description: >-
-  Use when the owner asks to test an implemented ticket ("testa a ABC-123"): runs every check, proves each criterion (e2e or API), gives a verdict, fixes the findings the owner picks until green. Do not use when building (feature-development), on a reported bug (bug-resolution), reviewing (pr-review).
+  Use when the owner asks to test or QA an implemented ticket ("testa a ABC-123", "faz o QA da ABC-123", "QA this ticket"): runs every check, proves each criterion (e2e or API), hunts for the defects the criteria miss, gives a verdict, fixes the findings the owner picks until green. Do not use when building (feature-development), on a reported bug (bug-resolution), reviewing (pr-review).
 compatibility: "Needs a shell, git, Node and a browser runner; a tracker, a PR host and a design connector are used when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.9.0"
+  eos-version: "0.10.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "Built from the ticket-tester PRD of 2026-11-07 (plan 019) on the owner's bar 'are we 100 % green on all ACs?'; the demand shows inside feature sessions (e2e in 12 and AC verification in 5 of 23). Plan 034, 2026-11-08: this file became an index with one file per phase, and the plan, the proof and the fix moved into subagents, after an audit found the proofs were a quarter of a run's tokens and the rest was reading and writing around them at 200k to 290k per call."
@@ -17,7 +17,7 @@ metadata:
 
 # ticket-tester
 
-Test one ticket's implementation, at fixed commits, against that ticket: build it, run every existing check, prove each acceptance criterion by executing it, exercise its business rules at their edges, trace the project's tests to the criteria, compare the screens with the design, and hand the owner one verdict with a report. A failure becomes a finding with its reproduction; nothing is fixed unless the owner picks findings at the final sheet, which opens P6 Fix to green. The run asks the owner only when an input cannot be defaulted (G-ASK), at the final sheet (G-REPORT) and at the fix sheet (G-FIX).
+Test one ticket's implementation, at fixed commits, against that ticket: build it, run every existing check, prove each acceptance criterion by executing it, hunt for what the criteria miss as the QA layer says (`shared/qa.md`), trace the project's tests to the criteria, compare the screens with the design, and hand the owner one verdict with a report. A failure becomes a finding with its reproduction; nothing is fixed unless the owner picks findings at the final sheet, which opens P6 Fix to green. The run asks the owner only when an input cannot be defaulted (G-ASK), at the final sheet (G-REPORT) and at the fix sheet (G-FIX).
 
 Each phase's steps are in its own file, read when the phase starts and not before; the last column is what the main thread reads on entry (each subagent reads its own files). The main thread dispatches, gates, writes the sheets and records; it never reads a raw output a subagent already summarized.
 
@@ -69,7 +69,7 @@ Read `references/phases/s0-start.md` when any of steps 0 to 3 is next; it says w
 The same file as steps 4 to 7.
 
 8. Rows
-9. Derived rows
+9. QA inputs
 10. Traceability
 11. Design reference
 12. Environment and identities

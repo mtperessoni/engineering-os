@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs shell and git; a tracker connector and end-to-end browser tooling when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.10.0"
+  eos-version: "0.11.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "Plan 004, 2026-11-06: the owner's bug loop made explicit as reproduction first (a red test at the base before any cause is named), then diagnosis, a map of fixes, the fix, review, and a final all-green verification. Plan 020, 2026-11-07: this file became an index with one file per phase, the reproduction and diagnosis moved into one subagent, and ledger lines ride on the command that finishes their step, after a field run spent 41M tokens mostly re-reading its own context. 2026-11-09: an attempt ceiling, exploring before writing, interception for missing data, a warm stack, no full suite for a small fix and restricted agent types, after three audited runs spent most of their time writing specs blind, hunting data and waiting for a suite that found nothing. 2026-11-10: the fix, its review fixes and the final checks moved into one fix subagent on the balanced tier, with the investigation kept deep, after the runs of 2026-11-09 spent most of their cost on Opus re-reading 250k to 330k of main context in those phases (a pilot, EFF-34). Earlier: pilot iteration 1 of plan 002."

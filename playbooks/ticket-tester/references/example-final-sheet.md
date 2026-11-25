@@ -1,6 +1,6 @@
 # Example final sheet
 
-Read when: before the first final sheet of a session (step 23). A filled `assets/final-sheet.md` for an invented ticket, SHOP-412 "Limit a cart to 10 items", front-end and back-end, one derived row failing. It shows the level of detail, not values to copy.
+Read when: before the first final sheet of a session (step 23). A filled `assets/final-sheet.md` for an invented ticket, SHOP-412 "Limit a cart to 10 items", front-end and back-end, one QA finding failing. It shows the level of detail, not values to copy.
 
 ```markdown
 # Test result: SHOP-412 Limit a cart to 10 items
@@ -10,13 +10,13 @@ Run: `SHOP-412/runs/ticket-tester-r1`. Verdict: FAIL, provisional until the desi
 Facts
 - Subject: web@4f2a9c1, api@b71e0d3, base web@90ac2e4, api@3d1f7aa. Re-read before this sheet: unchanged. (confirmed, E-P5.21)
 - Environment: local stack serving web@4f2a9c1 and api@b71e0d3 (equal to the subject: yes); flag cart_limit on; identities SHOP_BUYER, SHOP_GUEST. (confirmed, E-P3.16)
-- Criteria: 3/3 confirmed. Derived rows: 4/5 confirmed, 1 unmet. (confirmed, E-G-AC)
+- Criteria: 3/3 confirmed. QA hunt: would not ship, an 11th item is accepted; 1 finding, caused by the change; not tested: none. (confirmed, E-G-AC)
   - AC-1 (add up to 10 items): confirmed 3/3. (confirmed, E-AC-1)
   - AC-2 (11th item refused with a message): confirmed 3/3. (confirmed, E-AC-2)
   - AC-3 (limit enforced by the API): confirmed 3/3. (confirmed, E-AC-3)
-  - AC-3.2 (API refuses 11 when added in one call of quantity 11): unmet, F1. (confirmed, E-AC-3.2)
+  - QA: one call of quantity 11 is accepted, F1; the judge settled it High, caused by the change (red at the base rerun). (confirmed, F1)
 - Checks: build green, lint green, typecheck green, suite 412/413, e2e touched area 9/9; failures: cart-total.test "rounds totals": pre-existing; not run: none. (confirmed, E-G-BUILD)
-- Traceability: 1 row without a test (AC-3.2), 0 tests contradicting a criterion. (confirmed, E-P1.10)
+- Traceability: 0 rows without a test, 0 tests contradicting a criterion. (confirmed, E-P1.10)
 - Claims in the ticket or PR: "e2e green": held. (confirmed, E-G-BUILD)
 - Design: frame 12:408, modified 2026-11-02; 2 D-rows: High 1, Low 1; parity 6/8 for cart and cart-full at 1440 and 390. (confirmed, E-P4.20)
 - Findings: Critical 0, High 1, Medium 0, Low 0. (confirmed, E-P5.22-counts)
@@ -30,7 +30,7 @@ Facts
 - Time: estimate 70, stop at 105, spent 64. (confirmed, E-S0.7-estimate, E-G-REPORT-snap)
 
 Findings
-- F1 High AC-3.2: POST /cart/items with quantity 11 returns 201 and stores 11. Steps: as SHOP_BUYER, empty cart, one call with quantity 11. Expected 422 with the limit message (ticket, rule 2), actual 201. (confirmed, F1)
+- F1 High (QA, caused by the change, beyond AC-3): POST /cart/items with quantity 11 returns 201 and stores 11. Steps: as SHOP_BUYER, empty cart, one call with quantity 11. Expected 422 with the limit message (ticket, rule 2), actual 201. (confirmed, F1)
 
 Drafted body
 - Ticket comment (ship/ticket-comment.md, 9 lines): Ticket test of SHOP-412 at web@4f2a9c1, api@b71e0d3: FAIL. …

@@ -1,4 +1,4 @@
-# Test plan: rows, derived cases, traceability, design and environment
+# Test plan: rows, QA inputs, traceability, design and environment
 
 Read when: §0 at intake (step 4); the rest when P1 starts (step 8); §7 only on a re-test and at step 30. It holds the format of `<run>/work/test-plan.md` and how each part is filled. The proof methods themselves are `shared/ac-verify.md` §1.
 
@@ -28,15 +28,13 @@ What was asked is more than the ticket's text. Read each source that exists, as 
 - **No criteria at all**: the plan sheet offers "derive criteria from the description, as defaults" or "stop"; derived criteria are rows marked `probable: reading`.
 - **Claims** from intake (step 4) each become a row or a check, named in the row's Note ("PR says: e2e green").
 
-## 2. Derived rows (step 9)
+## 2. QA inputs (step 9)
 
-For each business rule the ticket states (a limit, a format, a permission, a state machine), add rows `AC-n.k` under the criterion they belong to:
-- **Boundaries**: at the limit, just inside, just outside (for "up to 10 items": 10, 9, 11).
-- **Empty and invalid input**: empty, missing, wrong type, too long, a malformed value.
-- **Permission**: a role without the right sees no data and gets the error the project uses.
-- **States** the criterion names: each one reached and asserted while the app is held in it (a delayed or forced response for loading and error).
+What lies beyond the rows (edges, invalid input, permissions, states, anything a user would meet) is the QA layer's to find, by its own judgment (`shared/qa.md`); the plan does not list it. Step 9 settles only the hunt's context, for the owner to see at G-PLAN:
+- **Time box**: the share of the estimate the hunt gets, default 45 minutes.
+- **Writes**: the write class the hunt may use on each environment (none, or a named class with its name prefix), listed with the planned writes of §5; one on a deployed environment is a G-ASK question with its exact action.
 
-A derived row checks a stated rule and never adds a requirement. When the ticket does not state the expected result of a derived row, its expectation is `probable: reading`, and a failure is a Medium finding and a question, never a `FAIL` on its own.
+A finding on an expected result no source states is at most Medium and a question, never a `FAIL` on its own (`shared/qa.md`, outcome item 3).
 
 ## 3. Traceability (step 10)
 
@@ -78,7 +76,6 @@ Sources: <ticket; plan <run>; grooming <path>; doc <link> | none beyond the tick
 | ID | Criterion (source wording) | Source | Reading | Method | Existing test | Expectation source | Note |
 |---|---|---|---|---|---|---|---|
 | AC-1 | <as written> | ticket | <who, where, input, expected> | e2e | `<path>` (support) | ticket | flag `<name>` on; flag-off run |
-| AC-1.1 | <rule: at most 10 items> | ticket | 11th item refused with <message> | e2e (API) | none | ticket | |
 | AC-2 | <vague> | ticket | <proposed reading> | e2e | none | probable: reading | |
 | AC-3 | <approved item the ticket lacks> | plan | <reading> | e2e | none | plan | ticket says <other wording> |
 
@@ -86,6 +83,7 @@ Traceability gaps: <row without test | test contradicting row | out-of-scope ite
 Design: <frame link, modified time | not run: back-end only | no design (answer)>.
 Environment: <local stack at SHA; flags; identities by variable name; data>.
 Readiness: <each prerequisite: ready | missing, the owner's action, the rows it blocks>.
+QA: <time box in minutes>; writes <none | class and prefix, per environment>.
 Questions for G-ASK: <none | each with its default>.
 ```
 
@@ -101,7 +99,7 @@ At any commit, **Still the same ask?** and **Previous findings** apply, and its 
 
 - **Still the same ask?** Intake and §0 run in full. A criterion added, removed or reworded since the previous run, or a new source, makes the re-test a full run, said on the scope line; the previous specs may still be reused as support.
 - **P2**, with the bound commands (never the previous run's scripts): build, lint and typecheck as `references/checks-and-proofs.md` §1 scopes them, since the commit is new. The unit suites run only the tests step 10 maps for `git diff --name-only <prev>...<head>` (added, changed or importing a changed file) when three things hold: the previous run recorded a full-suite result (run, reused or `green in CI`) at the same base; the base has not moved; and that diff touches no test or build configuration (a jest, TypeScript, lint or bundler config, `package.json`, a lockfile). The full suite is then an `evidence` line `reused: <previous run> <its result>, base unchanged`. Otherwise the full suite runs as step 14 says. After a fix (step 30) P2 follows `references/fix-to-green.md` §5: the full suite in each repository the fix changed.
-- **Rows to re-prove** in full (step 17's runs; a base run only for a spec written or changed now, or when the base moved): every row not `confirmed` in the previous matrix, every row whose spec, supporting test or exercised code is in `git diff --name-only <prev>...<head>` (except code every row shares, below), and every row of a previous finding, with the derived rows of each.
+- **Rows to re-prove** in full (step 17's runs; a base run only for a spec written or changed now, or when the base moved): every row not `confirmed` in the previous matrix, every row whose spec, supporting test or exercised code is in `git diff --name-only <prev>...<head>` (except code every row shares, below), and every row of a previous finding; the QA layer rechecks each previous finding and the flows the diff touches (`shared/qa.md`, After the hunt, item 4).
 - **Carried rows** (every other row, including a row the diff reaches only through code every row shares, such as a guard or a common endpoint): run once at the subject commit with the previous spec or calls, so every result stays at this commit (DOD-2) and the shared change is checked once; a carried row that fails there becomes a row to re-prove.
 - **Specs**: copy the previous `work/specs/` into the detached tree before step 17; a spec changed now is copied back to this run's `work/specs/` (step 31).
 - **P4**: the `D-n` rows the owner rejected or left open, and the screens whose files changed since `<prev>`; an accepted row stays accepted while its screen's files are unchanged.

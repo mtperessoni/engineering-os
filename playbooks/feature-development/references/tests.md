@@ -8,40 +8,17 @@ The specs are written here, after the code and its review, so they have **no red
 
 `test_cmd` over the projects the diff touches, to a file. Read the summary and the failures.
 
-## 2. E2e
+## 2. QA
 
-Hand this to one test subagent of type `eos-executor` (`general-purpose` with `model: sonnet` where that type is not installed) ([R-AGT-03], [R-AGT-01], [R-AGT-02]), so writing specs and chasing failures stay out of the main thread. Save the brief to `subagents/tests-brief.md` and its answer to `subagents/tests.txt`. It asks nothing and returns gaps; a gap that blocks is asked now, by you, and the answer continues the same subagent.
+Hand this to one QA subagent of type `eos-executor` (`general-purpose` with `model: sonnet` where that type is not installed) ([R-AGT-03], [R-AGT-01], [R-AGT-02]), so writing specs, hunting defects and chasing failures stay out of the main thread. Fill `{skill}/shared/qa-brief.md` into `subagents/tests-brief.md`: criteria file `{run}/sheets/plan.md`, proof section this section's **Proof**, the design spec (item 6 of `{run}/work/impact-map.txt`) when the ticket links a frame, the stack from the map, **Base**: Build's base worktree (`<main>-<subject>-<run>-base-<sha12>`, made now when there is none, and kept) on the same port once the subagent's HEAD server is stopped, the writes the plan answered, the specs folder, the time box from the estimate (default 45 minutes); its answer goes to `subagents/tests.txt`. The subagent reads `{skill}/shared/qa.md`: its mission, outcome and limits are the task, and how to test is its own. It asks nothing and returns gaps; a gap that blocks is asked now, by you, and the answer continues the same subagent.
 
-When it returns, a credential named as missing or rejected comes first: ask now. A port it names as held: wait in the same turn (Monitor on the port, at most 20 minutes), then continue that subagent; still held, ask now with the holder's PID. Then a report that starts with `ceiling`, or has no closing `report: done`, goes to a new subagent with the same brief, the state file when there is one (else the specs and outputs on disk) and the next answer file (`tests-2.txt`): at most 2 hand-overs, then ask now.
+When it returns, a credential named as missing or rejected comes first: ask now. A port it names as held: wait in the same turn (Monitor on the port, at most 20 minutes), then continue that subagent; still held, ask now with the holder's PID. Then a report that starts with `ceiling`, or has no closing `report: done`, goes to a new subagent with the same brief, the state file when there is one (else the specs and outputs on disk) and the next answer file (`tests-2.txt`): at most 2 hand-overs, then ask now. Then **After the hunt** of `{skill}/shared/qa.md`: the judge with `{skill}/shared/qa-judge-brief.md`, its answer in `subagents/tests-judge.txt`. A Critical or High the change causes is a fix (section 4); every other finding goes on the ship sheet. In **Verify first** (`SKILL.md`, Read step 4), before any plan, there is no fix and no estimate: the time box is 45 minutes, the base is the PR's merge base, and every judged finding goes to the map and the plan.
 
-```text
-tier: balanced
-Goal: prove each acceptance criterion of {ticket key} end to end at {repo}@{sha12}. Edit only spec files and the helpers they need; report any product defect, never fix it.
-
-Inputs: {run}/sheets/plan.md (the criteria and how each is tested), the worktree {path}, how the stack starts: {from the map}, and the bullets **One server per run** and **One login per run** in `{skill}/shared/ac-verify.md` §2, read before the first spec.
-
-Raw output and browser traces go to `<tmp>/eos/{run name}/`, never into {run}: a run file holds only the command, commit, exit code, counts and each failure with its message.
-
-Machine-wide services (a `redis` or database container, the main checkout's `node_modules`) are shared with other sessions: start one that is down and name it in your report, never stop, restart, reinstall or delete it, and never remove a worktree. A port another session holds (the one the login allows): return at once with it as a gap, naming the holder's PID; the main session waits for the port, at most 20 minutes, and sends you on.
-
-Each spec sets a timeout of 90 s per test, and the flows run in the order the plan lists them; a discovery spec runs once per screen, never per test. On 2026-11-09 discovery specs at the default 3-minute timeout spent most of an e2e subagent's calls.
-
-Every server you start is recorded in the command that starts it, and again in the one that stops it: start it in the background, `P=$!`, then `node "$EOS_CORE/tools/run-state/ledger.mjs" append {run} --batch - <<EOF`, unquoted so the pid expands, then `process {"command":"<the command>","event":"started","pid":$P}`, then `EOF`; on stopping, the same line with `"event":"stopped"`.
-
+**Proof** (what this playbook asks beyond the outcome's item 2):
 - Backend: start the real API from this worktree, never mocks. Exercise each criterion's endpoint over HTTP, keeping the script and output in {run}/evidence/, then run the repository's whole API test suite against it.
-- UI: write Playwright specs in {folder}, one per flow, reaching the exact state each criterion names (a loading state needs a held request, an error needs a forced one). Read the page by its text snapshot before any screenshot ([R-CTX-01]). Before a flow's first spec, explore it with a short discovery spec: reach the screen, print its text snapshot and the requests it makes, learn the selectors, then write the spec. Headless is how the browser runs, never a reason to skip this. A discovery spec proves nothing and is not kept.
-- Data a flow needs comes from the seeds or this stack's API; when neither gives it, return a gap and never hunt for a record.
+- UI: Playwright specs in {folder}, one per criterion's flow, reaching the exact state each criterion names (a loading state needs a held request, an error needs a forced one), read by the page's text snapshot before any screenshot ([R-CTX-01]). One pass, every spec in one command, with a reporter that prints each test's name and failure (`--reporter=list`); a failure is read as the product, the spec or the environment, and only that spec repeats (`--repeat-each=3`) to tell a flaky result from a real one.
 - Design: when the ticket links a frame, one capture per frame at its width, kept in {run}/evidence/, and the design spec (item 6 of {run}/work/impact-map.txt) measured and its differences reported as `{skill}/shared/design-parity.md` §3 and §4 say, against the frame image `evidence/frame-<node>.png`.
 - A flow that has both runs both.
-
-One pass, every spec in one command, headless ([R-OPS-03]; headed only when the owner asked to watch), with a reporter that prints each test's name and failure (`--reporter=list`). A failure: read it and say whether it is the product, the spec or the environment. Repeat only that spec, in one command (`--repeat-each=3`), to tell a flaky result from a real one. One attempt to fix the environment with a named change; still down is a gap, never "not verified". At most 5 attempts or 15 minutes per spec, the stack's start not counted; past that the spec is a gap with its last failure. The same failure twice after a named change is a gap at once ([R-TEST-03]).
-
-A credential that is missing, or that the login step itself, with a fresh session, rejects: stop and return it at once as a gap, spending no attempts. A 401 or 403 after the login is not this: it may be the defect.
-
-Past about 60 calls, stop at the next safe point, write what is done, what is left and every server still up with its PID to {run}/subagents/tests-state-<k>.md (k from 1), start your report with `ceiling` and return: a new subagent continues from that file.
-
-Stop every server by PID before you return, except one that file hands over. Return at most 15 lines: per criterion, the method, the result and its file; the specs added; the defects; the gaps; the last line, exactly `report: done`.
-```
 
 Commit the specs, unless the folder is git-ignored or the team's conventions forbid it: then copy them with their output to `evidence/` and say so on the ship sheet.
 
@@ -53,7 +30,7 @@ A failure: rerun only the failed test files at the base SHA in the detached work
 
 ## 4. A fix in this phase
 
-A fix to product code goes to the build subagent, continued: the smallest fix, with a failing test first for a logic defect ([R-TEST-01]), and its related unit and integration tests. Then the e2e subagent, continued, restarts the server, so the fix is served, and reruns the spec that failed; a fix to a spec alone stays with the e2e subagent. Rerun only what a fix can reach. After the last fix that changed product code, if the suite already ran, run `full_suite` once more as in section 3, so its result is true of what ships; a spec fix does not need it.
+A fix to product code goes to the build subagent, continued: the smallest fix, with a failing test first for a logic defect ([R-TEST-01]), and its related unit and integration tests. Then the QA subagent, continued, restarts the server, so the fix is served, and reruns the spec that failed and rechecks each fixed finding and the flows the fix touches (`{skill}/shared/qa.md`, After the hunt, item 4); a fix to a spec alone stays with the QA subagent. Rerun only what a fix can reach. After the last fix that changed product code, if the suite already ran, run `full_suite` once more as in section 3, so its result is true of what ships; a spec fix does not need it.
 
 It goes back to review only when it touches auth, permissions or data writes, or exceeds 150 changed lines outside tests: one round over the fix diff, counted in the 3; none left, or a Critical or High in it: ask now. Nothing else returns to review, and the phase does not restart.
 
@@ -61,4 +38,4 @@ The same failure twice, or a defect the fix would have to go outside the plan fo
 
 ## 5. Close the phase
 
-Write `verification/ac-matrix.md`: one row per AC, with the method, the result, the output file and the HEAD it ran at. A row proved at an earlier commit stands only when the diff since cannot reach it, and it says why. A row proved only through another flow than the ticket's own (a proxy screen, a stubbed call) names the proxy and stays open, asked on the ship sheet; each frame's visual differences are one numbered question there too. In the same command, one line per AC and then the gate: `evidence {"id":"AC-<n>","claim":"<the AC, met or not, at HEAD <sha12>>","status":"confirmed|probable","artifact":"<its output file>","kind":"check"}`, then `gate {"id":"G3.4","result":"pass","evidence":"verification/ac-matrix.md","next":"ship","summary":"<n>/<n> ACs proved; full suite clean"}` and `step {"step":"tests","result":"pass","summary":"<n>/<n> ACs, suite clean","next":"ship"}`. A row still unmet is `fail`: ask now, with the options to fix it, waive it as probable, or stop.
+Write `verification/ac-matrix.md` from the QA outcome's item 2: one row per AC, with the method, the result, the output file and the HEAD it ran at. A row proved at an earlier commit stands only when the diff since cannot reach it, and it says why. A row proved only through another flow than the ticket's own (a proxy screen, a stubbed call) names the proxy and stays open, asked on the ship sheet; each frame's visual differences are one numbered question there too. In the same command, one line per AC and then the gate: `evidence {"id":"AC-<n>","claim":"<the AC, met or not, at HEAD <sha12>>","status":"confirmed|probable","artifact":"<its output file>","kind":"check"}`, then `gate {"id":"G3.4","result":"pass","evidence":"verification/ac-matrix.md","next":"ship","summary":"<n>/<n> ACs proved; full suite clean"}` and `step {"step":"tests","result":"pass","summary":"<n>/<n> ACs, suite clean","next":"ship"}`. A row still unmet, or a Critical or High the change causes still open, is `fail`: ask now, with the options to fix it, waive it as probable, or stop.

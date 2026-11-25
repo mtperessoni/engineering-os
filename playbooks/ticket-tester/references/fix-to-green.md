@@ -8,7 +8,7 @@ The run stays read-only until G-FIX passes. From then on it changes only the fil
 
 ## 1. What can be fixed here
 
-- **Offered by default** (item 2 A): every finding that makes the verdict `FAIL` (an `unmet` criterion or derived row with an expected result, a red build, an `introduced` failure, a High or Critical finding, a rejected High `D-n` row).
+- **Offered by default** (item 2 A): every finding that makes the verdict `FAIL` (an `unmet` criterion, a red build, an `introduced` failure, a High or Critical finding caused by the change, a rejected High `D-n` row).
 - **Offered on request** (item 2 B, named by the owner): a Medium or Low finding, a rejected Medium or Low `D-n` row, a `flaky` row, a `pre-existing` failure. A pre-existing failure is outside the ticket ([R-SCOPE-03]): the fix sheet shows it as its own item, recommended C unless it blocks a row.
 - **Never here**, each to Next as a bug-resolution run with `evidence/F<n>.md` as its input: a merged subject or one with no PR branch (there is no branch to fix); a fix that needs a contract or data-model change, a store boundary or a repository outside the subject ([R-DEL-05], size L); a cause owned by another team.
 
@@ -17,7 +17,7 @@ The run stays read-only until G-FIX passes. From then on it changes only the fil
 Fill `assets/fix-sheet.md` into `sheets/fix.md`, at most 30 lines. Before writing it, per finding:
 - **Cause.** Read the code at the anchor (`git show`, `git grep`) from the finding's record: the row, the failing assertion, the console and network capture. Name the line or rule that produces the actual result. A cause read but not yet exercised is `probable`; the red regression test of step 27 makes it `confirmed`.
 - **Options.** One to three, each with what turns the row green and what it can regress; recommend the smallest.
-- **Callers before risks.** For every function, component, hook, type, style or endpoint the recommended option changes, list its callers at the anchor (`git grep` of the symbol and its imports) in `work/fix/options.md`, each with the flow it belongs to and the row or test that covers it. A caller no row or test covers is a risk on the sheet, with how the re-test checks it (a new derived row, an e2e spec, or `probable: read only`).
+- **Callers before risks.** For every function, component, hook, type, style or endpoint the recommended option changes, list its callers at the anchor (`git grep` of the symbol and its imports) in `work/fix/options.md`, each with the flow it belongs to and the row or test that covers it. A caller no row or test covers is a risk on the sheet, with how the re-test checks it (the QA recheck of `shared/qa.md`, After the hunt, item 4, an e2e spec, or `probable: read only`).
 - **Regression test.** The run's own spec that proves the row (`work/specs/`), promoted into the tracked suite at its approved path (`shared/workspace.md` §2b, "after the go-ahead"); for a check failure, the failing test itself; for a rule with no UI, a unit or integration test that forces the same failure. Its path is an approved file.
 - **Files**, per repository, and the minutes.
 

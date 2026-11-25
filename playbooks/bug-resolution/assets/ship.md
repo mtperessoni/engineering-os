@@ -7,6 +7,7 @@ Facts (shared/outward.md §3)
 - **Side effects checked:** {each caller or consumer outside the reproduced flow that the go-ahead listed (`work/diagnosis/options.md`), and how HEAD exercised it: test, e2e flow or read}; not checked: {each, and why | nothing} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Diff: {repository: files changed, +/- lines} ({label}, {evidence ID}). review: {N}/5 at {sha12} ({EP-review and lenses | core passes only}). Open findings: {none | list with severity}.
 - Diagnosis: as approved at the go-ahead (sheets/go-ahead.md; report.md at Finish). Final verification: evidence/final.md at {sha12}{; commits since it, unreviewed under G4's rule: sha12 and what each changes}; full suite {vs baseline in final.md | not run: small fix (item 0.s)}; manual checks pending: {items 0.n | none} ({label}, E-S20).
+- QA: {the judge's verdict line}; findings left open: {each Q<n>, judged severity and cause, one line; one a user would see is a numbered choice: A) fix it B) ship it as a known limitation | none} ({label}, E-S20).
 - Bases: {repository: pr_base (binding | default | corrected at go-ahead); base check {pass | mismatch: what}} ({label}, {evidence ID}).
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
 - Outside the project: {none | producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).

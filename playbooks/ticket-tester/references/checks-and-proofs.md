@@ -42,8 +42,8 @@ Read when: §1 before P2 (step 14); §2 to §4 before P3 (step 16); §5 at the v
 | Severity | When |
 |---|---|
 | Critical | a criterion unmet in a way that loses or exposes data, or blocks the main flow for every user |
-| High | a criterion unmet, or a derived row unmet when the ticket states its expected result; a flaky criterion; an introduced test failure; a red build; a row whose flag-off result differs from its base run |
-| Medium | a derived row unmet with no expected result in the ticket (a question); an unexpected console or network error; a criterion with no test; a test that contradicts a criterion; a criterion that contradicts the design; a diff change that implements an out-of-scope item (`references/test-plan.md` §0) |
+| High | a criterion unmet; a QA finding the judge settled at High; a flaky criterion; an introduced test failure; a red build; a row whose flag-off result differs from its base run |
+| Medium | a QA finding with no expected result in any source (a question, `shared/qa.md` outcome item 3); an unexpected console or network error; a criterion with no test; a test that contradicts a criterion; a criterion that contradicts the design; a diff change that implements an out-of-scope item (`references/test-plan.md` §0) |
 | Low | a cosmetic difference outside the design rows; a check `not run`; a flag-off run not run |
 
 - **Matrix**: `verification/ac-matrix.md` as `shared/ac-verify.md` §4, at the subject commit, statuses `confirmed`, `probable`, `unmet` or `not run: <reason>`; the Note column gives the flag state and the support tests.
@@ -54,7 +54,7 @@ The first verdict whose condition holds wins; the same record always gives the s
 
 | Verdict | When |
 |---|---|
-| `FAIL` | a criterion `unmet`; a derived row `unmet` that the ticket gives an expected result for; a red build; an `introduced` failure; a High or Critical finding (a rejected High `D-n` row counts) |
+| `FAIL` | a criterion `unmet`; a red build; an `introduced` failure; a High or Critical finding caused by the change (a QA finding the judge settled `already there` is adjacent and counts under `PASS WITH NOTES`) (a rejected High `D-n` row counts) |
 | `BLOCKED` | a criterion `not run`, for any reason (environment down, an input missing, no UI runner, `X-REPEAT`) |
-| `PASS WITH NOTES` | every criterion `confirmed` or `probable`, with any of: a `probable` criterion, a derived row `not run` or `probable`, a Medium or Low finding (a rejected Medium or Low `D-n` counts), a `pre-existing` or `flaky` failure, a check `not run` |
+| `PASS WITH NOTES` | every criterion `confirmed` or `probable`, with any of: a `probable` criterion, a QA area reported not tested, a Medium or Low finding (a rejected Medium or Low `D-n` counts), a `pre-existing` or `flaky` failure, a check `not run` |
 | `PASS` | everything else: every row confirmed, every check green, no finding, every `D-n` row accepted |
