@@ -132,3 +132,29 @@ test('plan 061: the design reference is a spec by values, shared with feature-de
   assert.match(prove, /P4 reads the design spec step 11 wrote, never the design tool/);
   assert.doesNotMatch(layout, /the row follows the criterion/);
 });
+
+// 2026-11-25 audit of four ticket-tester runs: each ran as one Opus subagent holding the whole playbook, re-proved
+// specs the dev run had already made stable, and spent most of its time on a mobile viewport the screen did not have.
+test('a playbook runs in the main thread; several subjects are a queue there, never a playbook inside a subagent', T, () => {
+  const c = read(CORE, 'playbooks', '_shared', 'run-contract.md');
+  assert.match(c, /never itself a subagent that runs the whole playbook/);
+  assert.match(c, /Several subjects in one request/);
+});
+
+test('the dev run of the subject is a source, and its stable specs run once', T, () => {
+  const plan = read(SKILL, 'references', 'test-plan.md');
+  assert.match(plan, /\| `dev` \|/);
+  const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
+  assert.match(proofs, /recorded it passing N of N .* runs once where that record holds/);
+  assert.match(proofs, /`reused: <dev run> <its evidence ID> <result>`/);
+  assert.match(proofs, /mobile only when the screen is reachable at the mobile viewport/);
+  const prove = read(SKILL, 'references', 'phases', 'p2-p4-prove.md');
+  assert.doesNotMatch(prove, /in every runner project \(desktop and mobile\)/);
+});
+
+test('the deep planner names the risk areas the hunt starts from, never a limit on it', T, () => {
+  const plan = read(SKILL, 'references', 'test-plan.md');
+  assert.match(plan, /\*\*Risk areas\*\*/);
+  assert.match(plan, /never limited to them/);
+  assert.match(read(SKILL, 'assets', 'prove-brief.md'), /starting from step 9's risk areas/);
+});

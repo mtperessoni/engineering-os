@@ -10,6 +10,7 @@ Elsewhere (§9): §4c items and proofs (`shared/items.md`) · §2a worktree reci
 ## 1. Paths and project resolution
 
 - The main thread runs on the skill's `eos-main-tier` ([R-AGT-03]); when the session runs another model, the first progress or scope line says so once, with the switch (`/model sonnet` or `/model opus`), at the start while the context is small.
+- **The session is the main thread.** It runs the playbook's steps and dispatches the phases the playbook hands to subagents, each on its type's tier ([R-AGT-01], [R-AGT-03]); it is never itself a subagent that runs the whole playbook, because there every phase shares one long context on one model. Several subjects in one request (several tickets) are one run each, all driven from this main thread, their subagents in one queue: one at a time, or two at once when they share no server, port or tree ([R-AGT-01]).
 - `$EOS_CORE` is the Core checkout (`$env:EOS_CORE` in PowerShell). Core holds no machine path: the Vault location and the folders to search live in git-ignored `local/` files that the resolver reads.
 - **Resolve the project** first:
   `node "$EOS_CORE/tools/which-lite.mjs" --cwd <the session's folder> --hint <the first PR URL or ticket key in the owner's prompt> --locate`
