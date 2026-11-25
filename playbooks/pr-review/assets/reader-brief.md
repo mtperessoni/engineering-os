@@ -21,7 +21,8 @@ Continue from: {the last reader-{n}-state file, on a hand-over | none}.
 Write only under {run}/evidence/ (diff, integrity.txt, change-map.txt, F<n>.txt, check output) and
 {run}/subagents/reader-{n}-lines.jsonl (one ledger-ready evidence or step line per record, never appended by you).
 Redact what you quote or write as {installed skill}/shared/run-contract.md §4a says.
-Checks: run only per step 11; a worktree you make is detached (run contract §2a) and kept: never remove a worktree;
+Checks: run only per step 11; the head's tree is {the session's tree, moved detached to the head by the main thread | none},
+used by you alone and never switched; with none, a worktree you make is detached (run contract §2a) and kept: never remove a worktree;
 stop every process you start; at the ceiling, name each one still held in the state file instead.
 
 Done when: integrity.txt and change-map.txt exist, every candidate has a record line with its failure path and,

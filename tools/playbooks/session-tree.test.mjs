@@ -56,6 +56,34 @@ test('reuses a tree cut from another remote branch: those commits are not its ow
   assert.equal(v.off_base, 1);
 });
 
+test('commit form: a tree cut from the PR base after the PR branched is reused when --also names that base', T, () => {
+  const { main, wt } = repo();
+  const pr = path.join(path.dirname(main), 'pr13');
+  git(main, 'worktree', 'add', '-q', '-b', 'fix/ABC-13-x', pr, 'dev');
+  fs.writeFileSync(path.join(pr, 'a.txt'), 'pr'); git(pr, 'commit', '-q', '-am', 'pr work');
+  const head = git(pr, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(main, 'c.txt'), 'later'); git(main, 'add', '.'); git(main, 'commit', '-q', '-m', 'dev moved on');
+  const t = wt('feature-ABC-13', 'feature-ABC-13');
+  assert.equal(sessionTree({ main, key: 'ABC-13', base: head, cwd: t }).verdict, 'create', 'without --also the base\'s new commit looks like its own');
+  const v = sessionTree({ main, key: 'ABC-13', base: head, also: 'dev', cwd: t });
+  assert.equal(v.verdict, 'reuse', v.reason);
+  assert.equal(v.own_commits, 0);
+});
+
+test('commit form: --base is the PR head; a tree behind it is reused, one with a commit past it is not', T, () => {
+  const { main, wt } = repo();
+  const t = wt('feature-ABC-12', 'feature-ABC-12');
+  const pr = path.join(path.dirname(main), 'pr');
+  git(main, 'worktree', 'add', '-q', '-b', 'fix/ABC-12-x', pr, 'dev');
+  fs.writeFileSync(path.join(pr, 'a.txt'), 'pr'); git(pr, 'commit', '-q', '-am', 'pr work');
+  const head = git(pr, 'rev-parse', 'HEAD');
+  const v = sessionTree({ main, key: 'ABC-12', base: head, cwd: t });
+  assert.equal(v.verdict, 'reuse', v.reason);
+  assert.match(v.reason, new RegExp(`moves it to ${head.slice(0, 12)}`));
+  fs.writeFileSync(path.join(t, 'b.txt'), 'local'); git(t, 'add', '.'); git(t, 'commit', '-q', '-m', 'unpushed');
+  assert.equal(sessionTree({ main, key: 'ABC-12', base: head, cwd: t }).verdict, 'create', 'a commit of its own is the owner\'s work');
+});
+
 test('creates when the ticket branch holds pushed work of its own (an earlier attempt or an open PR)', T, () => {
   const { main, wt } = repo();
   const t = wt('feature-ABC-11', 'feature-ABC-11');
