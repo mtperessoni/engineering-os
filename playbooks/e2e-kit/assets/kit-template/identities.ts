@@ -1,0 +1,24 @@
+// The logins the kit can use, by role. The project's environment.md (Test identities and roles) is the canonical list;
+// this file mirrors it as data the code reads. Env-var names only: a value never appears here.
+export type Identity = {
+  /** Short name used in specs and state files: `asIdentity('supervisor')`. */
+  name: string;
+  /** What the login can do, as the catalog says (role, permissions). */
+  role: string;
+  userEnv: string;
+  passEnv: string;
+  /** Where the login lands after sign-in (a tenant, a property, an org); read by login.ts. */
+  home?: string;
+};
+
+export const IDENTITIES: Identity[] = [
+  { name: 'default', role: '{the role most specs use}', userEnv: 'E2E_USER', passEnv: 'E2E_PASS' },
+];
+
+export const DEFAULT_IDENTITY = process.env.E2E_IDENTITY ?? IDENTITIES[0].name;
+
+export function identity(name: string): Identity {
+  const found = IDENTITIES.find((i) => i.name === name);
+  if (!found) throw new Error(`no identity "${name}" in identities.ts; add it from catalog.md`);
+  return found;
+}

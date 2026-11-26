@@ -29,9 +29,10 @@ const PARTIAL = /^\.(\d{8}T\d{6}Z)\.partial$/;
 const DIRS = ['projects', 'inbox', 'os-plan', 'hooks', 'metrics/logs', 'metrics/reports', 'metrics/history', 'local/backups'];
 const FILES = ['promotion-queue.md', '.gitignore', '.ignore', '.gitattributes', '.gitleaks.toml',
   'local/run-log-cursor.json', 'local/run-log-errors.log', 'local/roots.yaml', 'local/terms.txt', 'local/core.path'];
-// Never copied, at any depth: browser sessions and credentials, test output, half-written files, git internals.
-const SKIP_DIR = new Set(['.auth', 'test-results', '.git']);
-const SKIP_FILE = [/storageState/i, /\.tmp$/i, /\.partial$/i];
+// Never copied, at any depth: browser sessions and credentials, test output, half-written files, git internals, an e2e
+// kit's installed dependencies and any .env file (plan 067).
+const SKIP_DIR = new Set(['.auth', 'test-results', '.git', 'node_modules']);
+const SKIP_FILE = [/storageState/i, /\.tmp$/i, /\.partial$/i, /^\.env/i];
 
 const stampOf = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/[-:]/g, '');
 const msOf = (stamp) => Date.parse(stamp.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z'));

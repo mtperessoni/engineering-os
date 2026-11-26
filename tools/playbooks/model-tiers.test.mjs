@@ -38,7 +38,7 @@ test('every dispatch brief template opens with its tier line', T, () => {
 test('every playbook says which tier its main thread runs on, and the contract says what to do on a mismatch', T, () => {
   assert.ok(skills.length >= 14);
   for (const s of skills) assert.match(read(s, 'SKILL.md').split('\n---')[0], /^ {2}eos-main-tier: "(balanced|deep)"$/m, s);
-  const bal = ['bug-resolution', 'feature-development', 'ticket-tester', 'start-work', 'housekeeping', 'cron', 'product-html'];
+  const bal = ['bug-resolution', 'feature-development', 'ticket-tester', 'start-work', 'housekeeping', 'cron', 'product-html', 'e2e-kit'];
   for (const s of skills) assert.match(read(s, 'SKILL.md').split('\n---')[0], new RegExp(`eos-main-tier: "${bal.includes(s) ? 'balanced' : 'deep'}"`), s);
   assert.match(read('_shared', 'run-contract.md'), /eos-main-tier/);
   assert.match(read('feature-development', 'SKILL.md').split('## Map')[0], /eos-main-tier/, 'feature-development does not load the contract');

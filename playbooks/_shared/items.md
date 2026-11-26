@@ -18,3 +18,4 @@ Part of the run contract: §4c. The rest of the contract is `shared/run-contract
 | `doc-audit`, `alert-resolution` | their findings | a `read` or a check |
 | `run-audit` | the audited runs' failures | a judge's verdict on the cited record |
 | `start-work`, `cron`, `housekeeping` | the request or the job file | the command's output |
+| `e2e-kit` | the G-KIT sheet's areas, support files and map lines | the smoke twice (the second `reused`); each promoted spec green once on its target, in `harvest-log.md` |

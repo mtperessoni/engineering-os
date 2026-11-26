@@ -1,0 +1,85 @@
+# Architecture of an e2e kit
+
+Read when: `build` scaffolds a kit, `harvest` turns run specs into kit code, or a run writes a spec in a bound kit and needs the kit's conventions. The research behind it: Playwright's docs and practitioner sources, 2026-11-26 (plan 067).
+
+Contents: 1 Principles · 2 Layout · 3 Logins · 4 Fixtures and page objects · 5 Locators and waits · 6 Data · 7 Speed · 8 Stability · 9 Anti-patterns
+
+## 1. Principles
+
+- **One kit, every target.** Specs drive the app through the browser and its public API and import no application code, so one installed kit runs against a local stack started from any tree or against a deployed environment, chosen by `E2E_BASE_URL`. A run never builds a harness, copies a config or links a `node_modules`.
+- **Learned once, reused.** A login, a selector, a data recipe or a trap found by one run goes into the kit, so the next run starts from it ([R-SSOT-01]).
+- **Fast by construction.** Saved logins, data through the API, tags to pick a slice; never more browser work than the assertion needs.
+
+## 2. Layout
+
+The template is the folder of `assets/kit-template/README.md`; each file says what it holds.
+
+| Path | Holds |
+|---|---|
+| `assets/kit-template/playwright.config.ts` | one config for every target: setup and teardown projects, the `specs` project depending on `setup` with quarantine ignored, a `quarantine` project only under `E2E_QUARANTINE=1`, headless, no retries, a JSON reporter, output per invocation |
+| `assets/kit-template/identities.ts` | the map's identities as data, env-var names only |
+| `assets/kit-template/support/env.ts` | every environment value, the state folder per site, the run id and run tag |
+| `assets/kit-template/support/login.ts` | the app's sign-in and its session probe, the two functions a project adapts first |
+| `assets/kit-template/support/session.ts` | the saved-login reuse: trust a fresh state that passes the probe, else sign in once |
+| `assets/kit-template/setup/auth.setup.ts` | the setup project: the default identity's saved login, annotated `reused` or `signed in` |
+| `assets/kit-template/setup/cleanup.teardown.ts` | the teardown project: sweeps records carrying this run's tag |
+| `assets/kit-template/fixtures/index.ts` | the one import of every spec: `app`, `api`, `asIdentity`, `data` |
+| `assets/kit-template/pages/app.ts` | page and component objects, one place per selector |
+| `assets/kit-template/api/client.ts` | API context per identity, a GraphQL call that fails loudly, the sweep |
+| `assets/kit-template/specs/smoke.spec.ts` | the kit's health check, `@smoke`: every identity signed in |
+| `assets/kit-template/catalog.md` | areas, test-data recipes, locator traps |
+| `assets/kit-template/README.md` | how to run the kit, its layout, how to write a spec |
+| `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | pinned Playwright and TypeScript |
+
+Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
+
+## 3. Logins
+
+- Sign in once per identity in a setup project, save its `storageState`, and make the test project depend on it; dependencies, not `globalSetup`, so the setup gets traces, fixtures and the report ([auth](https://playwright.dev/docs/auth), [global setup](https://playwright.dev/docs/test-global-setup-teardown)).
+- Reuse the saved state across runs, not only across specs: a UI login costs 5 to 15 s and, through an identity provider, more. Trust it while it is fresh and a cheap session probe passes; sign in again only then ([auth guide](https://currents.dev/posts/testing-authentication-with-playwright-the-complete-guide)).
+- Keep a state per site and identity: a saved login is valid only on the origin it was saved on. Keep it outside the kit and the Vault; it holds live tokens ([auth](https://playwright.dev/docs/auth)).
+- Several identities in one spec: the `asIdentity` fixture opens a context per identity from its saved state ([auth, multiple roles](https://playwright.dev/docs/auth)). Specs that change per-user server state in parallel need one account per worker.
+- A token kept in sessionStorage is not in `storageState`; save and restore it with `addInitScript` ([auth](https://playwright.dev/docs/auth)).
+
+## 4. Fixtures and page objects
+
+Use both: thin page and component objects, handed to specs as fixtures through `test.extend`, fixture files joined with `mergeTests`. Fixtures keep setup and teardown beside each other around `use()`, run only when a spec asks for them and can depend on each other; page objects keep each selector in one place ([fixtures](https://playwright.dev/docs/test-fixtures), [POM and fixtures](https://checklyhq.com/blog/page-object-models-and-fixtures-with-playwright)). Name methods after what the user does, never after the DOM; keep assertions in specs. Wrap every widget the app repeats (select, table, modal, date picker, pager) once as a component object: that is where runs rediscover selectors.
+
+## 5. Locators and waits
+
+- Prefer `getByRole`, then label or text, then `getByTestId`; CSS or XPath only as a last resort, and never a framework's generated class names ([locators](https://playwright.dev/docs/locators)).
+- Scope by chaining and `filter({ has, hasText })`, for example a row by the spec's own tagged record; avoid `nth()` and `first()` ([locators](https://playwright.dev/docs/locators)).
+- Web-first assertions only (`await expect(locator).toBeVisible()`); never `waitForTimeout`, `networkidle` waits or a manual `isVisible()` check ([best practices](https://playwright.dev/docs/best-practices)).
+- `test.step` in page objects (with `box: true`) so a failure reads as a business step ([test.step](https://playwright.dev/docs/api/class-test#test-step)).
+
+## 6. Data
+
+- Make and remove the data a spec needs through the API (`request`, an API context per identity); the UI only for what the spec is about ([API testing](https://playwright.dev/docs/api-testing)).
+- Each spec makes its own uniquely named records (`data.name()`), so specs run in any order and in parallel ([best practices](https://playwright.dev/docs/best-practices)); each record carries the run tag and its cleanup (`data.track()`), and the teardown project sweeps by tag what a dead spec left ([teardown](https://playwright.dev/docs/test-global-setup-teardown)). On a shared environment this is what keeps other sessions' data clean.
+- Mock only what the project does not own, or a state hard to reach: `page.route`, `route.fetch` then `fulfill` to patch a real response, `clock.setFixedTime` for dates ([mock](https://playwright.dev/docs/mock), [clock](https://playwright.dev/docs/clock)). An integration proved through a mock stays `probable`.
+
+## 7. Speed, by gain
+
+1. Saved logins across runs (§3).
+2. Data through the API instead of the UI (§6).
+3. A narrow slice: `--grep @<area>`; `--last-failed` reruns the failures of the invocation whose output folder it reads, so set `E2E_OUT` to that folder ([CLI](https://playwright.dev/docs/test-cli)).
+4. Parallel workers (`E2E_WORKERS`) once data is isolated, while the machine has room ([parallelism](https://playwright.dev/docs/test-parallel)).
+5. Stability in one invocation: `--repeat-each 3` proves N of N with one login and one browser start, never three separate commands ([CLI](https://playwright.dev/docs/test-cli)).
+6. `-x` / `--max-failures` to stop at once on a broken environment ([CLI](https://playwright.dev/docs/test-cli)).
+
+## 8. Stability
+
+- No retries in the kit: a proof needs N of N, and a pass on retry is flaky, not green ([retries](https://playwright.dev/docs/test-retries)).
+- `trace: 'retain-on-failure'`; read the failure from the trace and the JSON report, never from a video ([trace viewer](https://playwright.dev/docs/trace-viewer)).
+- A machine-readable reporter, so a run reads a summary, never the output ([reporters](https://playwright.dev/docs/test-reporters)).
+- `forbidOnly`, and `tsc --noEmit` before a harvest's commit ([best practices](https://playwright.dev/docs/best-practices)).
+- A flaky spec goes to `specs/quarantine/` with its failure, never retried without limit ([anti-patterns](https://currents.dev/posts/playwright-anti-patterns)).
+
+## 9. Anti-patterns
+
+- One shared login for specs that change data; tokens in globals ([auth guide](https://currents.dev/posts/testing-authentication-with-playwright-the-complete-guide)).
+- Specs that depend on order, `describe.serial` chains, parallelism turned off to hide shared state ([anti-patterns](https://currents.dev/posts/playwright-anti-patterns)).
+- `waitForTimeout`, index locators, broad text matches, generated class names ([locators](https://playwright.dev/docs/locators)).
+- Large `beforeEach` hooks, a fixture that does everything, page objects that mirror the DOM ([anti-patterns](https://currents.dev/posts/playwright-anti-patterns)).
+- Setup through the UI; mocking the back end so far that its contract is never exercised.
+- A saved login, a `.env` or a trace inside the kit or the Vault.
