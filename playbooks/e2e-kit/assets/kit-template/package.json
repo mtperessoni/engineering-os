@@ -1,0 +1,15 @@
+{
+  "name": "e2e-kit",
+  "private": true,
+  "description": "A reusable Playwright kit: logins per identity, page objects, API helpers and a regression library by area.",
+  "scripts": {
+    "smoke": "playwright test --grep @smoke",
+    "area": "playwright test --grep",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1",
+    "@types/node": "22.10.2",
+    "typescript": "5.7.2"
+  }
+}

@@ -56,6 +56,7 @@ The first line that fits; a ticket's type is a hint, and its text decides when t
 | Another person's PR to review | `pr-review` |
 | A reported defect: an error, a regression, a failing behaviour | `bug-resolution` |
 | A ticket already implemented, to prove against its criteria | `ticket-tester` |
+| E2e kit | `e2e-kit` |
 | New or changed behaviour: a story, a task, a feature | `feature-development` |
 | Documentation, rules or skills to audit | `doc-audit` |
 | How the playbook runs of a period went | `run-audit` |

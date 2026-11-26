@@ -17,8 +17,8 @@ test('the cockpit can start it: playbooksOf lists the name Work sends', T, () =>
 });
 
 test('its route table names every playbook that exists, and only those', T, () => {
-  const rows = skill().split(/\r?\n/).filter((l) => /^\| .* \| `[a-z-]+` \|$/.test(l));
-  const named = rows.map((l) => /`([a-z-]+)` \|$/.exec(l)[1]);
+  const rows = skill().split(/\r?\n/).filter((l) => /^\| .* \| `[a-z0-9-]+` \|$/.test(l));
+  const named = rows.map((l) => /`([a-z0-9-]+)` \|$/.exec(l)[1]);
   const existing = fs.readdirSync(PLAYBOOKS).filter((n) => n !== 'start-work' && fs.existsSync(path.join(PLAYBOOKS, n, 'SKILL.md')));
   assert.deepEqual([...new Set(named)].sort(), existing.sort(), 'a new playbook needs a row here, so the entry point can offer it');
 });
