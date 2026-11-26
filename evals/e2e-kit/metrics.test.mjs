@@ -1,0 +1,43 @@
+// The eval's metrics read a subagent transcript the way plan 067's audit did. Offline, synthetic transcript.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { metrics } from './metrics.mjs';
+
+const T = { timeout: 5000 };
+const at = (s) => `2026-11-26T10:${String(s).padStart(2, '0')}:00.000Z`;
+const use = (min, id, name, command) => JSON.stringify({ type: 'assistant', timestamp: at(min), message: { id: `m${id}`, usage: { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 100, cache_read_input_tokens: 1000 }, content: [{ type: 'tool_use', id: `t${id}`, name, input: command ? { command } : { file_path: 'x' } }] } });
+const result = (min, id, body, err = false) => JSON.stringify({ type: 'user', timestamp: at(min), message: { content: [{ type: 'tool_result', tool_use_id: `t${id}`, is_error: err, content: body }] } });
+
+test('counts calls before the first runner run, failed runs and failures before the first green', T, () => {
+  const text = [
+    JSON.stringify({ type: 'user', timestamp: at(0), message: { content: 'brief' } }),
+    use(1, 1, 'Read'), result(1, 1, 'file'),
+    use(2, 2, 'Grep'), result(2, 2, 'hits'),
+    use(4, 3, 'PowerShell', 'npx playwright test specs/a.spec.ts'), result(5, 3, '1 failed\n0 passed'),
+    use(6, 4, 'Edit'), result(6, 4, 'ok'),
+    use(7, 5, 'PowerShell', 'npx playwright test specs/a.spec.ts --repeat-each 3'), result(9, 5, '3 passed'),
+  ].join('\n');
+  const m = metrics(text);
+  assert.equal(m.calls, 5);
+  assert.equal(m.calls_before_first_run, 2);
+  assert.equal(m.min_before_first_run, 4);
+  assert.equal(m.runner_invocations, 2);
+  assert.equal(m.runner_failed, 1);
+  assert.equal(m.failures_before_first_green, 1);
+  assert.equal(m.reads, 2);
+  assert.equal(m.wall_min, 9);
+  assert.equal(m.new_work_tokens, 5 * 115);
+});
+
+test('the runner called through its cli.js counts as a runner invocation', T, () => {
+  const m = metrics([use(0, 1, 'PowerShell', 'node node_modules/@playwright/test/cli.js test a.spec.ts'), result(1, 1, '1 passed')].join('\n'));
+  assert.equal(m.runner_invocations, 1);
+  assert.equal(m.runner_failed, 0);
+});
+
+test('a run with no runner command counts every call as before the first run', T, () => {
+  const m = metrics([use(0, 1, 'Read'), result(1, 1, 'x')].join('\n'));
+  assert.equal(m.runner_invocations, 0);
+  assert.equal(m.calls_before_first_run, 1);
+  assert.equal(m.min_before_first_run, null);
+});
