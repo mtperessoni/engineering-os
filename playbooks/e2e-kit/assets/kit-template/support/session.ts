@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { Browser } from '@playwright/test';
 import { BASE_URL, STATE_TTL_MIN, statePath } from './env';
 import { isLoggedIn, login } from './login';
+import { prepareContext, saveSessionStorage } from './page-prep';
 import { identity } from '../identities';
 
 /** A saved state younger than the TTL. */
@@ -21,6 +22,7 @@ export async function ensureState(browser: Browser, name: string): Promise<{ fil
   const file = statePath(name);
   if (isFresh(file)) {
     const context = await browser.newContext({ baseURL: BASE_URL, storageState: file });
+    await prepareContext(context, file);
     const page = await context.newPage();
     await page.goto('/');
     const ok = await isLoggedIn(page);
@@ -31,8 +33,11 @@ export async function ensureState(browser: Browser, name: string): Promise<{ fil
   // An explicit empty state: inside a test, newContext inherits the project's storageState, so without it the
   // sign-in page would open already signed in with the stale session and never show its form.
   const context = await browser.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] } });
+  await prepareContext(context);
   const page = await context.newPage();
   await login(page, identity(name));
+  // sessionStorage is not part of a saved state: the keys the catalog names are kept beside it.
+  await saveSessionStorage(page, file);
   // Written aside, then renamed: two workers or sessions signing in at once never leave a half-written state.
   const partial = `${file}.${process.pid}.partial`;
   await context.storageState({ path: partial });

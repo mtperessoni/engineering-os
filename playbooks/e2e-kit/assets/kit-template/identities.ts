@@ -9,6 +9,8 @@ export type Identity = {
   passEnv: string;
   /** Where the login lands after sign-in (a tenant, a property, an org); read by login.ts. */
   home?: string;
+  /** Headers the back end needs for this identity besides its token (a tenant or shard header), never a secret. */
+  apiHeaders?: Record<string, string>;
 };
 
 export const IDENTITIES: Identity[] = [

@@ -1,0 +1,20 @@
+# A red that is not the assertion
+
+Read when: a spec fails and the failure is not obviously the criterion's own assertion.
+
+Classify before changing anything, and change one thing per rerun:
+
+| What the error says | Class | First move |
+|---|---|---|
+| `login rejected for <VAR>`, a 401 or 403 right after the setup | login | [login-and-identities.md](login-and-identities.md); a rejected credential is the owner's blocker |
+| strict mode violation, a locator resolved to 2 or more elements | selector | scope it (a dialog, a row) or `exact: true`; check the catalog's Locator traps |
+| a locator not found while the screen shows it | selector | a virtualized list, a portal or a hover; the component in `pages/components.ts` |
+| an assertion that waited out its timeout on the right element | assertion | the criterion: a finding at head, the expected red at the base |
+| a record not found, a duplicate name | data | [test-data.md](test-data.md): make it, never hunt |
+| connection refused, a 5xx, a blank page, an old build's text | environment | the readiness probe: is the target up and serving the build under test? |
+| `page.waitForResponse: Timeout` | wait | a network wait needs its own timeout (at most 30 s); a service worker may hide the request (`E2E_BLOCK_SERVICE_WORKERS=1`) |
+
+- **Look it up first**: `catalog.md`, Locator traps, then the project's map; most reds a kit run meets were met before.
+- **Read the failure, not a video**: the error, then the page snapshot in the test's `error-context.md` under the output folder (`E2E_OUT` or `<E2E_STATE_DIR>/out/<run>/test-results/`), then the trace zip's actions as text. Never open the trace viewer or a headed browser: both open a window.
+- **Rerun only the failure**, in a new invocation with its own output folder (the default), by file and line: `npx playwright test specs/tickets/<KEY>/<file>.spec.ts:<line>`. Never point `E2E_OUT` at the failed invocation's folder: Playwright empties it at start, and the trace and `error-context.md` the run cites would be gone.
+- **A new trap** goes in the run's report, one line (screen, symptom, locator or wait that works); the next harvest adds it to the catalog.

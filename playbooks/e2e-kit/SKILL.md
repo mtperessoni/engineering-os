@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell, git, Node and npm; a browser build Playwright can drive headless."
 metadata:
   eos-kind: "skill"
-  eos-version: "0.1.0"
+  eos-version: "0.2.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "Plan 067, 2026-11-26: an audit of ticket-tester found every run rebuilt its Playwright harness, logged in again and rediscovered selectors; the Vault held 249 specs and 24 login setups of past runs, the same helpers rewritten up to 20 times."
@@ -25,8 +25,8 @@ Build once, per project, the e2e base every run reuses: a Playwright kit that kn
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| Build | the kit, its catalog, the map proposals, the binding | G-KIT human | `references/architecture.md`, `references/harvest.md`, `references/catalog.md` |
-| Harvest | new specs and support folded in, promoted when green | G-KIT human | `references/harvest.md`, `references/catalog.md` |
+| Build | the kit, its catalog, the map proposals, the binding | G-KIT human | `references/architecture.md`, `references/harvest.md`, `references/catalog.md`, `references/ui-traps.md`; `references/api-kit.md` when a repository has no screens |
+| Harvest | new specs and support folded in, promoted when green | G-KIT human | `references/harvest.md`, `references/catalog.md`, `references/ui-traps.md` |
 | Doctor | which logins, areas and helpers still pass | none | nothing beyond this file |
 
 ## 1. Request
@@ -41,21 +41,23 @@ Resolve the project with `node "$EOS_CORE/tools/which-lite.mjs"` and read its `p
 
 ## 2. Build
 
-1. **Detect** where the kit lives (above). For a repository that tracks a suite, only steps 2, 3 and 9 run, and step 2 gathers only catalog and map facts: nothing is installed, scaffolded, moved, written or committed in the client repository; the Vault files of step 9 are the only ones written.
+1. **Detect** where the kit lives (above), and its shape per repository of the project: a front end gets browser specs; a back end with no screens (a GraphQL BFF, a REST service) gets `@api` specs in the same kit, reusing the front end's saved logins, or an API-only kit when the project has no front end (`references/api-kit.md`). For a repository that tracks a suite, only steps 2, 3 and 9 run, and step 2 gathers only catalog and map facts: nothing is installed, scaffolded, moved, written or committed in the client repository; the Vault files of step 9 are the only ones written.
 2. **Scan** as `references/harvest.md` §1 and §2 say: one read-only subagent, its findings outside the kit; the main thread prints the area list. Nothing is written yet.
 3. **G-KIT sheet**, through `AskUserQuestion` with closed options ([R-SCOPE-01]): the area list and spec count per area, the support files it will write with their sources, the map lines it proposes, the target per area for the promotion (by the map's environment name) and any write a promotion would make there, the binding line, an estimate in minutes, and "Done when:" two to four checkable items (at least: the smoke passes twice with the second `reused` for every identity; each listed area has a regression spec green on its target, or its quarantine reason). The hand-back repeats each item as met or not, with its evidence. Nothing below runs before the owner's yes.
 4. **Scaffold**: copy the template folder (`assets/kit-template/README.md` and every file beside it) to `projects/<id>/e2e-kit/`, replacing `{project}`; `git init` there with the session's work identity ([R-ACCT-01]) and no remote.
 5. **Install** once, output to a file ([R-OPS-02]): `npm install` in the kit, then the browser: the build Playwright already installed on this machine when its version matches, else `npx playwright install --only-shell chromium`; `E2E_CHROMIUM_PATH` names it when it is not the default.
-6. **Fold** the scan into the kit as `references/harvest.md` §3 says, and adapt `support/login.ts` (the sign-in and the session probe) from the login proved most often and `identities.ts` from the map; `npx tsc --noEmit` passes.
+6. **Fold** the scan into the kit as `references/harvest.md` §3 says, and adapt `support/login.ts` (the sign-in and the session probe) from the login proved most often, `identities.ts` from the map (with any header the back end needs per identity), `support/page-prep.ts` (the sessionStorage keys and flags the traps name) and `authHeaders` (where the token is stored); write a screen class per area over `pages/components.ts`; copy into the catalog's Locator traps each trap of `references/ui-traps.md` that applies, with the project's locator. `npm run check` passes (typecheck, and the catalog names only what the kit has).
 7. **Smoke**: `npx playwright test --grep @smoke` against the target, twice; in the second run's JSON report every `login:<name>` annotation is `reused`, proving one login per identity and site. A rejected login fails the setup by env-var name: a blocker, asked at once ([R-ASK-01]), never retried.
 8. **Promote** as `references/harvest.md` §4 says.
-9. **Bind** `e2e_kit` in `project.yaml` (`shared/workspace.md` §2b), write the accepted map lines into `environment.md`, and commit the kit (a Vault kit only). For a tracked suite, this step also writes `projects/<id>/e2e-kit/catalog.md` from the scan (`assets/kit-template/catalog.md`), so the binding's `catalog` exists.
+9. **Bind** `e2e_kit` in `project.yaml` (`shared/workspace.md` §2b), write the accepted map lines into `environment.md`, and commit the kit after `npm run check` (a Vault kit only). For a tracked suite, this step also writes `projects/<id>/e2e-kit/catalog.md` from the scan (`assets/kit-template/catalog.md`), so the binding's `catalog` exists.
 
 On every exit, done or stopped at G-KIT, at a blocker or by the owner, the session writes its run note (`--subject e2e-kit`, [R-LEARN-01]) with what is left.
 
 ## 3. Harvest
 
-Steps 2, 3, 6, 7, 8 and 9 of Build, over the runs closed since the last line of `harvest-log.md`; for a tracked suite only steps 2, 3 and 9, as in Build step 1; a `node_modules` change only when the template's `package.json` moved, asked on the sheet.
+Steps 2, 3, 6, 7, 8 and 9 of Build, over the runs closed since the last line of `harvest-log.md`; for a tracked suite only steps 2, 3 and 9, as in Build step 1; a `node_modules` change only when the template's `package.json` moved, asked on the sheet. Helpers runs wrote in their ticket folders and the traps their reports named are the harvest's main input: each repeated helper becomes a component, screen or API helper, each trap a catalog line, and template files that changed since the kit's build are offered on the sheet.
+
+A run reads the kit through its `README.md` and the one guide in `docs/` its task needs (progressive disclosure); this skill changes those guides only through a harvest, when a run's report shows one misled it.
 
 ## 4. Doctor
 

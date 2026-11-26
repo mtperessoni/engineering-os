@@ -16,7 +16,9 @@ export default defineConfig({
   retries: 0,
   forbidOnly: true,
   timeout: 60_000,
-  expect: { timeout: 15_000 },
+  // 10 s: long enough for a slow screen, short enough that a red at the base does not wait out 15 s per assertion.
+  // A screen known to be slower gets its own timeout on that assertion, with the catalog's trap line.
+  expect: { timeout: 10_000 },
   reporter: [['list'], ['json', { outputFile: path.join(OUT_DIR, 'results.json') }]],
   use: {
     baseURL: BASE_URL,
