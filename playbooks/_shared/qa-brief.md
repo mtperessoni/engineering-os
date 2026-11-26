@@ -17,7 +17,7 @@ Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed
 - The stack: {how it starts, or the running stack's URL and PIDs}; the login: {identity env-var names}, never read outside the login step.
 - **Base**: {the base tree, its start command and the port for the base rerun (`qa.md`, Base rerun)}.
 - **Writes**: {the write class the owner answered for this environment, its name prefix, or "none"}.
-- Specs: {the folder}, {committed | copied to evidence/, with the reason}.
+- Specs: {the folder}, {committed | copied to evidence/, with the reason}; the e2e kit {kit dir, catalog and commit, or none} (`{skill}/shared/ac-verify.md` §2, Bound kit: specs then go in its `specs/tickets/{KEY}/`).
 - Time box: {minutes} (the caller's estimate, default 45).
 - Outputs: findings to {run}/evidence/{ID prefix, default F}<n>.md, captures and logs to {run}/evidence/{folder}/, raw output to `<tmp>/eos/{run name}/`.
 

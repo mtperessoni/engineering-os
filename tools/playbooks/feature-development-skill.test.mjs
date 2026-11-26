@@ -34,8 +34,10 @@ test('Ship names the host-sync merge it must recognise, which a size cap once cu
 });
 
 test('it loads no contract machinery', T, () => {
-  // The e2e subagent alone reads two harness bullets of ac-verify §2 (plan 057); the main thread loads none of it.
-  for (const f of bundle()) assert.doesNotMatch(read(f).replace('**One login per run** in `{skill}/shared/ac-verify.md` §2', ''), /run-contract|shared\/(sheets|outward|workspace|dod|exceptions|final-message|ac-verify|merged-subject)\.md/, f);
+  // The e2e subagent alone reads two harness bullets of ac-verify §2 (plan 057), and the map subagent its readiness
+  // probe (plan 067); the main thread loads none of it.
+  const allowed = ['the readiness probe of `{skill}/shared/ac-verify.md` §2'];
+  for (const f of bundle()) assert.doesNotMatch(allowed.reduce((t, a) => t.replace(a, ''), read(f)), /run-contract|shared\/(sheets|outward|workspace|dod|exceptions|final-message|ac-verify|merged-subject)\.md/, f);
   assert.doesNotMatch(skill(), /checks\.mjs labels|go-ahead/i);
 });
 
