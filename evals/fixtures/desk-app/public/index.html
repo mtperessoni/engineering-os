@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Desk</title>
+<style>
+body{font:15px system-ui;margin:0;background:#f4f5f7}header{display:flex;gap:16px;align-items:center;padding:10px 16px;background:#1d2a3a;color:#fff}header a{color:#fff}
+main{padding:16px;max-width:720px}.tabs button[aria-selected=true]{font-weight:700;text-decoration:underline}
+.vlist{height:240px;overflow-y:auto;position:relative;background:#fff;border:1px solid #ccd}.vrow{position:absolute;left:0;right:0;height:40px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid #eef;cursor:pointer}
+.pager{display:flex;gap:8px;align-items:center;margin:8px 0}
+.drawer{position:fixed;top:0;right:0;width:340px;height:100%;background:#fff;box-shadow:-4px 0 12px #0003;padding:16px;transform:translateX(100%);transition:transform .35s}.drawer.open{transform:none}
+.modal{position:fixed;inset:0;background:#0006;display:grid;place-items:center}.modal>div{background:#fff;padding:20px;border-radius:8px}
+.toast{position:fixed;bottom:16px;left:16px;background:#223;color:#fff;padding:10px 14px;border-radius:6px}
+</style></head>
+<body data-base="__BASE__">
+<header><strong>Desk</strong><nav id="nav"><a href="#/tickets">Tickets</a></nav><span id="me"></span><button id="signout">Sign out</button></header>
+<main id="main"></main>
+<div id="toasts"></div>
+<script src="/app.js"></script>
+</body>
+</html>
