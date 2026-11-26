@@ -118,7 +118,7 @@ test('each skill says which version holds these rules', T, () => {
 });
 
 // Plan 057 slice 1: the worst e2e runs logged in on every runner command and restarted their servers. The harness rules
-// are written once in ac-verify, scoped to the two runs they fit; ticket-tester's base stack and N runs per row are its own.
+// are written once in ac-verify; since plan 067 they hold per tree and target for every browser proof, ticket-tester too.
 // The run budget of runner commands was removed on 2026-11-18: uncalibrated, it only turned loops into owner stops; the
 // per-spec limits of tests.md and R-TEST-03 hold the loop.
 test('one login and one server are written once in ac-verify, with no run budget, and the e2e runners point to them', T, () => {
@@ -126,13 +126,13 @@ test('one login and one server are written once in ac-verify, with no run budget
   const s2 = av.slice(av.indexOf('## 2.'), av.indexOf('## 3.'));
   const h = s2.slice(s2.indexOf('**E2e harness**'));
   assert.ok(s2.includes('**E2e harness**'), 'the harness rules sit in §2, before the first item');
-  assert.match(h, /feature-development Tests §2 and bug-resolution step 20 only/);
-  assert.match(h, /ticket-tester/, 'it says why ticket-tester is out');
-  assert.match(h, /\*\*One login per run\*\*[^\n]*session state[^\n]*every spec and rerun reuses it/);
-  assert.match(h, /\*\*One server per run\*\*[^\n]*every spec, rerun and ceiling hand-over[^\n]*restarted only when a code change must be served/);
+  // Plan 067: one rule for every browser proof, ticket-tester included, per tree and target (it needs a base stack).
+  assert.match(h, /in every browser proof \(feature-development Tests §2, bug-resolution steps 9 and 20, ticket-tester steps 16 to 20\)/);
+  assert.match(h, /\*\*One login per identity and target\*\*[^\n]*session state[^\n]*Every spec and rerun reuses it/);
+  assert.match(h, /\*\*One server per tree and target\*\*[^\n]*every spec, rerun and ceiling hand-over[^\n]*restarted only when a code change must be served/);
   const t = feature('references', 'tests.md');
   const brief = read('_shared', 'qa.md');
-  assert.match(brief, /\*\*One server per run\*\* and \*\*One login per run\*\* in `shared\/ac-verify\.md` §2/, 'the two bullets only, not all of §2 and §3');
+  assert.match(brief, /\*\*One server per tree and target\*\*, \*\*One login per identity and target\*\*, \*\*Every wait for the network is bounded\*\*, \*\*A red that is not the assertion\*\* and, when the brief names a kit, \*\*Bound kit\*\*, in `shared\/ac-verify\.md` §2/, 'the harness bullets only, not all of §2 and §3');
   assert.doesNotMatch(brief, /ac-verify\.md` §2 and §3|session state/, 'the QA layer points to ac-verify, never restates it');
   assert.doesNotMatch(t, /ac-verify\.md` §2 and §3|session state/, 'tests.md points to ac-verify, never restates it');
   const p4 = read('bug-resolution', 'references', 'phases', 'p4-fix.md');
