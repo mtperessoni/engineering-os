@@ -21,15 +21,19 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/support/env.ts` | every environment value, the state folder per site, the run id and run tag |
 | `assets/kit-template/support/login.ts` | the app's sign-in and its session probe, the two functions a project adapts first |
 | `assets/kit-template/support/session.ts` | the saved-login reuse: trust a fresh state that passes the probe, else sign in once |
+| `assets/kit-template/support/page-prep.ts` | every context before the app loads: dev-server overlays hidden, the app's flags preset, the sessionStorage a saved state cannot keep |
 | `assets/kit-template/setup/auth.setup.ts` | the setup project: the default identity's saved login, annotated `reused` or `signed in` |
-| `assets/kit-template/setup/cleanup.teardown.ts` | the teardown project: sweeps records carrying this run's tag |
+| `assets/kit-template/setup/cleanup.teardown.ts` | the teardown project: sweeps, with the saved login, records carrying this run's tag and the ids `data.record` wrote |
 | `assets/kit-template/fixtures/index.ts` | the one import of every spec: `app`, `api`, `asIdentity`, `data` |
-| `assets/kit-template/pages/app.ts` | page and component objects, one place per selector |
-| `assets/kit-template/api/client.ts` | API context per identity, a GraphQL call that fails loudly, the sweep |
+| `assets/kit-template/pages/app.ts` | `App`: the common components and one screen class per area |
+| `assets/kit-template/pages/components.ts` | the widgets apps repeat: tabs, confirm, toast, pager, virtualized list, select, table |
+| `assets/kit-template/api/client.ts` | API context per identity and server, the token from the saved login, a GraphQL call that fails loudly, the sweep |
 | `assets/kit-template/specs/smoke.spec.ts` | the kit's health check, `@smoke`: every identity signed in |
+| `assets/kit-template/scripts/check-catalog.mjs` | `npm run check`'s second half: every spec, helper and page object the catalog names exists |
 | `assets/kit-template/catalog.md` | areas, test-data recipes, locator traps |
-| `assets/kit-template/README.md` | how to run the kit, its layout, how to write a spec |
-| `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | pinned Playwright and TypeScript |
+| `assets/kit-template/README.md` | the entry: what to read first, the guide per task, how to run, the layout |
+| `assets/kit-template/docs/writing-a-spec.md`, `assets/kit-template/docs/login-and-identities.md`, `assets/kit-template/docs/test-data.md`, `assets/kit-template/docs/page-objects.md`, `assets/kit-template/docs/api-and-graphql.md`, `assets/kit-template/docs/red-triage.md` | the guides, each read only when its task comes up |
+| `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | pinned Playwright and TypeScript, `npm run check` |
 
 Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
 
@@ -62,7 +66,7 @@ Use both: thin page and component objects, handed to specs as fixtures through `
 
 1. Saved logins across runs (§3).
 2. Data through the API instead of the UI (§6).
-3. A narrow slice: `--grep @<area>`; `--last-failed` reruns the failures of the invocation whose output folder it reads, so set `E2E_OUT` to that folder ([CLI](https://playwright.dev/docs/test-cli)).
+3. A narrow slice: `--grep @<area>`, or a failure by `file:line`, each in a new invocation with its own output folder: Playwright empties the output folder at start, so pointing `E2E_OUT` at a failed invocation for `--last-failed` deletes the trace the run cites ([CLI](https://playwright.dev/docs/test-cli)).
 4. Parallel workers (`E2E_WORKERS`) once data is isolated, while the machine has room ([parallelism](https://playwright.dev/docs/test-parallel)).
 5. Stability in one invocation: `--repeat-each 3` proves N of N with one login and one browser start, never three separate commands ([CLI](https://playwright.dev/docs/test-cli)).
 6. `-x` / `--max-failures` to stop at once on a broken environment ([CLI](https://playwright.dev/docs/test-cli)).

@@ -30,6 +30,8 @@ export const SITE = new URL(BASE_URL).host.replace(/[^\w.-]/g, '_');
 export const STATE_DIR = process.env.E2E_STATE_DIR ?? path.join(os.tmpdir(), 'eos', 'e2e-kit', PROJECT);
 export const OUT_DIR = process.env.E2E_OUT ?? path.join(STATE_DIR, 'out', RUN);
 export const statePath = (identity: string) => path.join(STATE_DIR, 'auth', SITE, `${identity}.json`);
+/** Where `data.record` writes an invocation's records, so its teardown, or a later one, sweeps them. */
+export const madeFile = (run: string = RUN) => path.join(STATE_DIR, 'made', SITE, `${run}.jsonl`);
 
 /** How long a saved login is trusted before the session probe runs again (minutes). */
 export const STATE_TTL_MIN = Number(process.env.E2E_STATE_TTL_MIN ?? 45);

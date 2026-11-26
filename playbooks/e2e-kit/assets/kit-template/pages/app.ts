@@ -1,9 +1,23 @@
-// Page and component objects: one place per selector, methods named after what the user does. Keep them thin;
-// assertions stay in the specs. Wrap each widget the app repeats (select, table, modal, date picker, pager) once here.
-import { expect, type Locator, type Page } from '@playwright/test';
+// Page objects: one place per selector, methods named after what the user does. Keep them thin; assertions stay in
+// the specs. The widgets every screen repeats are in ./components; a screen object composes them. Add one class per
+// area the catalog lists, and give it to `App` so a spec reaches it as `app.<area>`.
+import type { Locator, Page } from '@playwright/test';
+import { ConfirmDialog, Pager, Select, Table, Tabs, Toast } from './components';
 
 export class App {
-  constructor(readonly page: Page) {}
+  readonly tabs: Tabs;
+  readonly confirm: ConfirmDialog;
+  readonly toast: Toast;
+  readonly pager: Pager;
+  readonly table: Table;
+
+  constructor(readonly page: Page) {
+    this.tabs = new Tabs(page);
+    this.confirm = new ConfirmDialog(page);
+    this.toast = new Toast(page);
+    this.pager = new Pager(page);
+    this.table = new Table(page);
+  }
 
   /** Goes to an area through the app's own navigation, as a user would. */
   async openArea(name: string | RegExp): Promise<void> {
@@ -12,21 +26,11 @@ export class App {
 
   /** Picks an option of a labelled select. */
   async choose(label: string | RegExp, option: string | RegExp): Promise<void> {
-    await this.page.getByRole('combobox', { name: label }).click();
-    await this.page.getByRole('option', { name: option }).click();
-  }
-
-  /** A table row, found by text it contains (the spec's own tagged record, never an index). */
-  row(text: string | RegExp): Locator {
-    return this.page.getByRole('row').filter({ hasText: text });
+    await Select.byLabel(this.page, label).choose(option);
   }
 
   /** The open dialog, by its title. */
   dialog(title: string | RegExp): Locator {
     return this.page.getByRole('dialog', { name: title });
-  }
-
-  async expectToast(text: string | RegExp): Promise<void> {
-    await expect(this.page.getByRole('alert').filter({ hasText: text })).toBeVisible();
   }
 }
