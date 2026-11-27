@@ -16,7 +16,7 @@ test('R-LEARN-01: a run writes no lessons, only the run note and its candidate',
   const r = rule();
   assert.match(r, /A run writes no lessons/);
   assert.match(r, /--candidate "<[^"]+>"/);
-  assert.match(r, /a gate failed, a deviation was taken or the owner corrected the run/);
+  assert.match(r, /a gate failed, a deviation was taken, the owner corrected the run or the Kit retro found a gap in Core's kit/);
   assert.match(r, /`run-audit`[^.]*`taxonomy\.md`/);
   assert.match(r, /only as a pointer to a case or a check/);
   assert.doesNotMatch(r, /at most three lessons|`inbox\.md`/);
@@ -25,7 +25,7 @@ test('R-LEARN-01: a run writes no lessons, only the run note and its candidate',
 test('dod.md G-LEARN agrees with R-LEARN-01: the candidate, then the note at the close', T, () => {
   const d = read('playbooks', '_shared', 'dod.md');
   const g = d.split('\n').find((l) => l.startsWith('`G-LEARN ·'));
-  assert.match(g, /a gate failed, a deviation was taken or the owner corrected the run/);
+  assert.match(g, /a gate failed, a deviation was taken, the owner corrected the run or the Kit retro found a gap in Core's kit/);
   assert.match(g, /evidence ID/);
   assert.doesNotMatch(d, /learning candidates|playbook-feedback|nothing worth keeping/);
   assert.match(d, /## 5\. Close the run[\s\S]*run note \(\[R-LEARN-01\][^\n]*--candidate/);

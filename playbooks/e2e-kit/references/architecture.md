@@ -6,7 +6,7 @@ Contents: 1 Principles · 2 Layout · 3 Logins · 4 Fixtures and page objects ·
 
 ## 1. Principles
 
-- **One kit, every target.** Specs drive the app through the browser and its public API and import no application code, so one installed kit runs against a local stack started from any tree or against a deployed environment, chosen by `E2E_BASE_URL`. A run never builds a harness, copies a config or links a `node_modules`.
+- **One kit, every target.** Specs drive the app through the browser and its public API and import no application code, so one installed kit runs against a local stack started from any tree or against a deployed environment, chosen by `E2E_BASE_URL`. A run never builds a harness, copies a config or links a `node_modules`; the one exception is the Kit retro's disposable clone (`references/retro.md` §4), which unlinks its link before it is removed.
 - **Learned once, reused.** A login, a selector, a data recipe or a trap found by one run goes into the kit, so the next run starts from it ([R-SSOT-01]).
 - **Fast by construction.** Saved logins, data through the API, tags to pick a slice; never more browser work than the assertion needs.
 

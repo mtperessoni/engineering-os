@@ -24,7 +24,7 @@ test('an admin sees …', async ({ asIdentity }) => {
 - `missing env var <NAME>`: the variable is not set in this process; the project's `environment.md` (Test identities and roles) names it.
 - The login form changed: adapt `adapter.signIn` ([capabilities/sign-in.md](capabilities/sign-in.md)) through a harvest, then `npm run check` and the smoke twice.
 - `TENANT_NOT_REACHED`: the identity signed in but cannot reach its `home` tenant. That is a scope problem, so check `environment.md`, Identities ([capabilities/tenant.md](capabilities/tenant.md)).
-- A value kept in `sessionStorage` (a selected tenant, a token the app stores nowhere else) is not saved by Playwright: the kit keeps the keys `E2E_SESSION_KEYS` names beside the login and restores them once per tab (`support/page-prep.ts`). A key the catalog does not name yet goes in the run's report; the next harvest adds it.
+- A value kept in `sessionStorage` (a selected tenant, a token the app stores nowhere else) is not saved by Playwright: the kit keeps the keys `E2E_SESSION_KEYS` names beside the login and restores them once per tab (`support/page-prep.ts`). A key the catalog does not name yet goes in the run's report, and the run's Kit retro adds it at Finish.
 
 ## Adding an identity
 
