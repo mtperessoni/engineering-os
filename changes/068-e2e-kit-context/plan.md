@@ -278,6 +278,28 @@ What it changes for this plan:
 - Found by the proof and fixed in `retro.md`: `--grep @smoke` with an area path ran only the smoke, so the gate selects by tags.
 - Left: a v2-kit run's retro (where the gap is a capability, such as `lookup.find` without `name`) goes to the candidate queue, untested here; slice 2's improvement 5 (the template's missing `harvest-log.md`) matters now, because the retro appends to it.
 
+## Review of slice 1, eval iteration 2 and D13 (2026-11-27)
+
+The owner asked for a review of every fix so far, then an end-to-end eval. Two independent reviewers read `b8a1e96..a9ea8a6`. They found:
+- in the kit code: 1 High and 5 Medium;
+- in the docs, the eval and D13: 1 High, 8 Medium and 1 Low.
+
+All of them are fixed, tests first, except the Low (per-criterion grading), which moves to the next eval's grader.
+
+On the owner's answer, the Kit retro's commits to a Vault kit are an explicit exception in R-SCOPE-01, R-AGT-01 and the Never lists of ticket-tester and bug-resolution.
+
+Code fixes:
+- the default signed-in check no longer matches "account";
+- a tenant asked of an unadapted section throws, through `capabilities/headers.ts`;
+- the sweep removes each record as the identity that made it, and searches by the tag plus `-`;
+- `asIdentity` adds each closer right after its resource, through `support/closers.ts`.
+
+Each is exercised with fakes.
+
+Proof: kit v3 is eval kit v2 with these files copied in, which is the harvest's manual upgrade. It passed `npm run check` and its full suite 15 of 15, twice, on the fixture, with 2 logins in all and no sweep entry left.
+
+`metrics.mjs` gained `context_chars` and `app_source_reads`, which give iteration 2's context numbers their evidence (`evals/e2e-kit/results/iteration-2/context.tsv`).
+
 ## Reported, not acted on
 
 The second client project's tracked suite holds default credentials in a tracked file. That is a finding for that repository's owner ([R-SCOPE-03]).

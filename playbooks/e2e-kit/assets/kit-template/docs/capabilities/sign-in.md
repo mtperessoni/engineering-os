@@ -15,7 +15,7 @@ A spec never signs in: the `setup` project and `asIdentity` do, once per identit
 
 - `start`: where signing in begins (default `/`).
 - `submit(page, { user, password }, who)`: everything from the start page to a submitted sign-in, including a redirect to an identity provider and back.
-- `signedIn(page)`: a locator visible only when signed in (a sign-out or account button, the user's name).
+- `signedIn(page)`: a locator visible only when signed in (a sign-out button, the user's name). The preset matches only sign-out and log-out. An "account" button is never the default, because a sign-in page's "Create account" would pass; pass `signedIn` when the app shows something else.
 
 `formSignIn({ user, password, submit, signedIn })` (`capabilities/presets.ts:7`) covers the app's own form, each field found by label or name. An identity-provider redirect writes its own `submit`: fill the provider's fields, then wait for the app's URL.
 

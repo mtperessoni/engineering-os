@@ -96,3 +96,19 @@ test('R-LEARN-01 and G-LEARN carry a gap in Core\'s kit as the run note\'s candi
   const g = read('playbooks', '_shared', 'dod.md').split('\n').find((l) => l.startsWith('`G-LEARN ·'));
   assert.match(g, /the Kit retro found a gap in Core's kit/);
 });
+
+test('review 2026-11-27: the retro fits every playbook that reaches it, and its commit has its own exception', T, () => {
+  const r = retro();
+  assert.match(r, /`<run>\/work\/kit-retro\.md`/, 'the run root holds only core and role files (layout.mjs)');
+  assert.match(r, /`<run>\/work\/specs\/` and `<run>\/evidence\/repro\/`/, 'a run that deleted its specs from a tree before Finish');
+  assert.match(r, /The target is a local stack only/);
+  assert.match(r, /deployed environment applies only docs and catalog lines/);
+  assert.match(read('rules', 'core.md').split('\n').find((l) => l.startsWith('R-SCOPE-01')), /Kit retro[^\n]*without a further yes, never to a client repository/);
+  assert.match(read('rules', 'delivery.md').split('\n').find((l) => l.startsWith('R-AGT-01')), /continued by its ID for the Kit retro/);
+  assert.match(read('playbooks', 'ticket-tester', 'SKILL.md'), /Kit retro's commit to a Vault kit at Finish is the exception/);
+  assert.match(read('playbooks', 'bug-resolution', 'SKILL.md'), /Kit retro's commit to a Vault kit at Finish is the exception/);
+  assert.match(read('playbooks', 'bug-resolution', 'references', 'phases', 'finish.md'), /the Kit retro first[^\n]*then stop processes/);
+  const f = read('playbooks', 'feature-development', 'SKILL.md').split('## Finish')[1];
+  assert.match(f, /starts it once from the run's tree/, 'the e2e subagent stopped its servers before it returned');
+  assert.match(f, /Skip the retro when the owner stopped the run or an `X-BUDGET` exit fired/);
+});

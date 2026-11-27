@@ -3,15 +3,18 @@ import type { Page } from '@playwright/test';
 import { adapter } from '../adapter';
 import type { Identity } from '../identities';
 import { isAdapted } from './adapt';
+import { headersIn, headersOf } from './headers';
 
-/** Headers a tenant needs on an API call besides the token; empty when the tenant section names none. */
+const section = () => (isAdapted(adapter.tenant) ? adapter.tenant : undefined);
+
+/** Headers a tenant needs on an API call besides the token (`./headers.ts`); throws when the tenant is not adapted. */
 export function tenantHeaders(tenant: string): Record<string, string> {
-  return isAdapted(adapter.tenant) ? (adapter.tenant.apiHeaders?.(tenant) ?? {}) : {};
+  return headersIn(section(), tenant);
 }
 
 /** The headers an identity's `api` carries: its home tenant's, then its own from `identities.ts` (a shard header). */
 export function apiHeadersOf(who: Identity): Record<string, string> {
-  return { ...(who.home ? tenantHeaders(who.home) : {}), ...who.apiHeaders };
+  return headersOf(section(), who);
 }
 
 /** Puts the page in the tenant, through the app's own picker, and proves it took: a tenant the identity cannot reach

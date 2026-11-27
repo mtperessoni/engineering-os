@@ -20,7 +20,8 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/identities.ts` | the map's identities as data, env-var names only |
 | `assets/kit-template/support/env.ts` | every environment value, the state folder per site, the run id and run tag |
 | `assets/kit-template/capabilities/adapt.ts`, `assets/kit-template/capabilities/types.ts`, `assets/kit-template/capabilities/presets.ts` | `notAdapted` (an unproved section throws the field it lacks), the `ProjectAdapter` type, ready sections (`formSignIn`, `singleTenant`) |
-| `assets/kit-template/capabilities/sign-in.ts`, `assets/kit-template/capabilities/tenant.ts`, `assets/kit-template/capabilities/navigate.ts`, `assets/kit-template/capabilities/records.ts`, `assets/kit-template/capabilities/lookup.ts`, `assets/kit-template/capabilities/api.ts`, `assets/kit-template/capabilities/index.ts`, `assets/kit-template/capabilities/sweep.ts` | the generic capabilities and the `user` that binds them to a spec's page, API and data; the generic sweep. Core-owned, never edited in a kit |
+| `assets/kit-template/capabilities/sign-in.ts`, `assets/kit-template/capabilities/tenant.ts`, `assets/kit-template/capabilities/navigate.ts`, `assets/kit-template/capabilities/records.ts`, `assets/kit-template/capabilities/lookup.ts`, `assets/kit-template/capabilities/api.ts`, `assets/kit-template/capabilities/index.ts`, `assets/kit-template/capabilities/sweep.ts`, `assets/kit-template/capabilities/headers.ts` | the generic capabilities and the `user` that binds them to a spec's page, API and data; the generic sweep; the tenant headers. Core-owned, never edited in a kit |
+| `assets/kit-template/support/closers.ts` | teardown steps run newest first, each added right after what it closes; one that throws never skips the others |
 | `assets/kit-template/adapter/index.ts` | the project's adapter: one section per capability, filled by `build` and `harvest` |
 | `assets/kit-template/support/session.ts` | the saved-login reuse: trust a fresh state that passes the probe, else sign in once |
 | `assets/kit-template/support/page-prep.ts` | every context before the app loads: dev-server overlays hidden, the app's flags preset, the sessionStorage a saved state cannot keep |
@@ -38,7 +39,7 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/docs/capabilities/README.md`, `assets/kit-template/docs/capabilities/sign-in.md`, `assets/kit-template/docs/capabilities/tenant.md`, `assets/kit-template/docs/capabilities/navigate.md`, `assets/kit-template/docs/capabilities/records.md`, `assets/kit-template/docs/capabilities/lookup.md`, `assets/kit-template/docs/capabilities/api.md` | the capability index and one doc per capability: Read when, a pointer to its interface, its adapter fields, its traps |
 | `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | pinned Playwright and TypeScript, `npm run check` |
 
-Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
+Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until its Kit retro or a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
 
 ## 3. Logins
 

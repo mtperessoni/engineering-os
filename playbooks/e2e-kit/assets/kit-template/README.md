@@ -58,5 +58,5 @@ Login state (per site and identity), records a run made and each invocation's re
 | `api/` | the API per identity and server, `gql()`, the calls the adapter's records and lookups make |
 | `scripts/check-kit.mjs` | prints which capabilities are adapted; fails when the catalog names a spec, helper or page object the kit does not have |
 | `specs/regression/<area>/` | kept specs, tagged `@<area>` |
-| `specs/tickets/<KEY>/` | a run's own specs, until a harvest promotes them |
+| `specs/tickets/<KEY>/` | a run's own specs, until its Kit retro or a harvest promotes them |
 | `specs/quarantine/` | harvested specs that did not pass on the target, each with its failure; never run with the others |

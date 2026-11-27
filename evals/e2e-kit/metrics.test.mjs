@@ -41,3 +41,15 @@ test('a run with no runner command counts every call as before the first run', T
   assert.equal(m.calls_before_first_run, 1);
   assert.equal(m.min_before_first_run, null);
 });
+
+test('context read is the characters of every tool result; app-source reads exclude the app README', T, () => {
+  const read = (min, id, file_path) => JSON.stringify({ type: 'assistant', timestamp: at(min), message: { id: `m${id}`, content: [{ type: 'tool_use', id: `t${id}`, name: 'Read', input: { file_path } }] } });
+  const text = [
+    read(1, 1, 'C:/Projects/engineering-os/evals/fixtures/desk-app/public/app.js'), result(1, 1, 'x'.repeat(1000)),
+    read(2, 2, 'C:/Projects/engineering-os/evals/fixtures/desk-app/README.md'), result(2, 2, 'y'.repeat(300)),
+    use(3, 3, 'Bash', 'cat C:/Projects/engineering-os/evals/fixtures/desk-app/server.mjs'), result(3, 3, 'z'.repeat(200)),
+  ].join('\n');
+  const m = metrics(text);
+  assert.equal(m.context_chars, 1500);
+  assert.equal(m.app_source_reads, 2);
+});

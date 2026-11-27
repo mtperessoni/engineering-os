@@ -15,9 +15,10 @@ const tmpl = (rel) => read(path.join('assets', 'kit-template', rel));
 test('the sweep reuses the saved login: no sign-in by password on every invocation', T, () => {
   // Eval finding 4: each kit run made one login, from a sweep that posted the password.
   const td = tmpl('setup/cleanup.teardown.ts');
-  assert.match(td, /const file = statePath\(SWEEP_IDENTITY\)/);
-  assert.match(td, /apiAs\(playwright, file/);
-  assert.match(tmpl('capabilities/records.ts'), /export async function sweep\(api: APIRequestContext, tag: string/);
+  // Each identity's saved login, and an identity with none keeps its entries (review, 2026-11-27).
+  assert.match(td, /const file = statePath\(who\)/);
+  assert.match(td, /fs\.existsSync\(file\) \? apiAs\(playwright, file/);
+  assert.match(tmpl('capabilities/records.ts'), /export async function sweep\(apiOf: ApiOf, tag: string/);
   // No credential is read where the sweep runs: no env-var password, no login call.
   for (const f of ['setup/cleanup.teardown.ts', 'api/client.ts', 'capabilities/records.ts']) assert.doesNotMatch(tmpl(f), /passEnv|required\(|signIn\(|login\(|\/session'/, f);
 });

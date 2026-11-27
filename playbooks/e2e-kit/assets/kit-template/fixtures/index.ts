@@ -9,6 +9,7 @@ import { userFor, type User } from '../capabilities';
 import { apiHeadersOf } from '../capabilities/tenant';
 import { ensureState } from '../support/session';
 import { prepareContext } from '../support/page-prep';
+import { closers } from '../support/closers';
 import { BASE_URL, RUN, RUN_TAG, madeFile, statePath } from '../support/env';
 import { DEFAULT_IDENTITY, identity } from '../identities';
 
@@ -16,22 +17,21 @@ type Cleanup = () => Promise<unknown>;
 
 type Data = { name: (what: string) => string; track: (cleanup: Cleanup) => void; record: (kind: string, id: string | number) => void };
 
-/** A data registry and the flush that runs its cleanups, newest first, even when the spec failed. */
-function registry(info: TestInfo): { data: Data; flush: () => Promise<void> } {
-  const cleanups: Cleanup[] = [];
+/** A data registry of one identity and the flush that runs its cleanups, newest first, even when the spec failed. Each
+ * recorded id carries the identity that made it, so the sweep removes it with that login and in its home tenant. */
+function registry(info: TestInfo, who: string): { data: Data; flush: () => Promise<void> } {
+  const cleanups = closers();
   let n = 0;
   return {
     data: {
       name: (what) => `${RUN_TAG}-${what}-w${info.workerIndex}-${info.repeatEachIndex}-${++n}`,
-      track: (cleanup) => void cleanups.push(cleanup),
+      track: (cleanup) => cleanups.add(cleanup),
       record: (kind, id) => {
         fs.mkdirSync(path.dirname(madeFile()), { recursive: true });
-        fs.appendFileSync(madeFile(), JSON.stringify({ kind, id: String(id), run: RUN }) + '\n');
+        fs.appendFileSync(madeFile(), JSON.stringify({ kind, id: String(id), run: RUN, identity: who }) + '\n');
       },
     },
-    flush: async () => {
-      for (const c of cleanups.splice(0).reverse()) await c().catch((e) => console.warn(`cleanup failed: ${e}`));
-    },
+    flush: () => cleanups.run('cleanup failed'),
   };
 }
 
@@ -68,25 +68,28 @@ export const test = base.extend<Fixtures>({
     await api.dispose();
   },
   asIdentity: async ({ browser, playwright }, use, info) => {
-    // Each identity's records are cleaned up here, before its API is disposed, and its context closed last.
-    const opened: (() => Promise<unknown>)[] = [];
+    // Per identity, newest first: its records are cleaned up, then its API disposed, then its context closed. Each closer
+    // is added right after what it closes is opened, so a step that throws later leaks nothing.
+    const teardown = closers();
     await use(async (name) => {
       const { file, reused } = await ensureState(browser, name);
       info.annotations.push({ type: `login:${name}`, description: reused ? 'reused' : 'signed in' });
       const context = await browser.newContext({ baseURL: BASE_URL, storageState: file });
+      teardown.add(() => context.close());
       await prepareContext(context, file);
       const api = await apiAs(playwright, file, apiHeadersOf(identity(name)));
-      const own = registry(info);
-      opened.push(() => context.close(), () => api.dispose(), own.flush);
+      teardown.add(() => api.dispose());
+      const own = registry(info, name);
+      teardown.add(own.flush);
       const page = await context.newPage();
       return { page, app: new App(page), api, user: userFor(page, api, own.data) };
     });
     // One failing close never skips the cleanups of the identities opened before it.
-    for (const close of opened.reverse()) await close().catch((e) => console.warn(`asIdentity teardown: ${e}`));
+    await teardown.run('asIdentity teardown');
   },
   // Depends on `api`, so its cleanups run before the API they call is disposed.
   data: async ({ api: _api }, use, info) => {
-    const own = registry(info);
+    const own = registry(info, DEFAULT_IDENTITY);
     await use(own.data);
     await own.flush();
   },
