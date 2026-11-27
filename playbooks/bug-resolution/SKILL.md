@@ -47,7 +47,7 @@ Before G2 nothing tracked changes in any repository ([R-SCOPE-01]): the reproduc
 Contract §4b: ledger lines ride on the command that finishes their step, never inline JSON, SHAs from git, and background work is waited on in the same turn. Read it at step 2.
 
 **Never** (the rule's enforcer is its `rules/index.md` row; a check named here adds to it):
-- commit, change a tracked file or write to the tracker before the G2 answer ([R-SCOPE-01]);
+- commit, change a tracked file or write to the tracker before the G2 answer ([R-SCOPE-01]); the Kit retro's commit to a Vault kit at Finish is the exception (`e2e-kit/references/retro.md`);
 - push, open a PR or comment on the ticket before that item's own answer (at G5, or at G-HANDOFF for the handoff comment) ([R-OUT-01]); transition the ticket, merge or deploy at all (this playbook's own, step 22);
 - edit unapproved files ([R-SCOPE-03] · `checks.mjs files`);
 - do what [R-GIT-01] and [R-OPS-01] forbid;

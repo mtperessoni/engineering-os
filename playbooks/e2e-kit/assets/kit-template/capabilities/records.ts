@@ -3,10 +3,10 @@
 import type { APIRequestContext } from '@playwright/test';
 import { adapter } from '../adapter';
 import { isAdapted } from './adapt';
-import { sweepKinds, type Made } from './sweep';
+import { sweepKinds, type ApiOf, type Made } from './sweep';
 import type { Rec, RecordKind } from './types';
 
-export type { Made };
+export type { ApiOf, Made };
 
 /** The `data` fixture's part this capability uses. */
 export type DataRegistry = {
@@ -55,7 +55,7 @@ export function recordsFor(api: APIRequestContext, data: DataRegistry): RecordsC
 }
 
 /** The teardown's sweep over the adapter's kinds (`./sweep.ts`); with `records` not adapted, every entry is kept. */
-export async function sweep(api: APIRequestContext, tag: string, made: Made[]): Promise<{ removed: number; left: Made[] }> {
+export async function sweep(apiOf: ApiOf, tag: string, made: Made[]): Promise<{ removed: number; left: Made[] }> {
   if (!isAdapted(adapter.records)) return { removed: 0, left: made };
-  return sweepKinds(api, tag, made, adapter.records);
+  return sweepKinds(apiOf, tag, made, adapter.records);
 }

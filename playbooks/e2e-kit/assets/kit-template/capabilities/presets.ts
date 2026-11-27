@@ -12,7 +12,9 @@ export function formSignIn(o: { start?: string; user?: RegExp | string; password
       await page.getByLabel(o.password ?? /password/i).fill(password);
       await page.getByRole('button', { name: o.submit ?? /sign in|log in/i }).click();
     },
-    signedIn: (page: Page) => page.getByRole('button', { name: o.signedIn ?? /sign out|log out|account/i }),
+    // Never "account" by default: a sign-in page's "Create account" would pass for a signed-in page, so a rejected login
+    // would surface later at a selector instead of at the setup (review, 2026-11-27).
+    signedIn: (page: Page) => page.getByRole('button', { name: o.signedIn ?? /\b(sign|log) ?out\b/i }),
   };
 }
 

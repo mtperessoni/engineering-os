@@ -5,7 +5,7 @@
 // a login to every invocation (plan 067 eval).
 import fs from 'node:fs';
 import path from 'node:path';
-import { test as teardown } from '@playwright/test';
+import { test as teardown, type APIRequestContext } from '@playwright/test';
 import { RUN, RUN_TAG, madeFile, statePath } from '../support/env';
 import { apiAs } from '../api/client';
 import { sweep, type Made } from '../capabilities/records';
@@ -37,22 +37,30 @@ function readMade(file: string): Made[] | null {
 }
 
 teardown(`sweep records tagged ${RUN_TAG}`, async ({ playwright }) => {
-  const file = statePath(SWEEP_IDENTITY);
-  if (!fs.existsSync(file)) {
+  if (!fs.existsSync(statePath(SWEEP_IDENTITY))) {
     teardown.info().annotations.push({ type: 'sweep', description: `skipped: no saved login for ${SWEEP_IDENTITY}` });
     return;
   }
   const dir = path.dirname(madeFile());
   const read = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).map((f) => path.join(dir, f)).map((f) => [f, readMade(f)] as const).filter(([, m]) => m !== null);
   const made = read.flatMap(([, m]) => m ?? []);
-  const api = await apiAs(playwright, file, apiHeadersOf(identity(SWEEP_IDENTITY)));
+  // One API per identity that made a record, from its saved login and in its home tenant: a record made in another
+  // tenant answers 404 to anyone else. An identity with no saved login keeps its entries for a later sweep.
+  const apis = new Map<string, Promise<APIRequestContext | undefined>>();
+  const apiOf = (who: string = SWEEP_IDENTITY) => {
+    if (!apis.has(who)) {
+      const file = statePath(who);
+      apis.set(who, fs.existsSync(file) ? apiAs(playwright, file, apiHeadersOf(identity(who))) : Promise.resolve(undefined));
+    }
+    return apis.get(who)!;
+  };
   try {
-    const { removed, left } = await sweep(api, RUN_TAG, made);
+    const { removed, left } = await sweep(apiOf, RUN_TAG, made);
     // Only what the sweep handled is dropped; what it left stays in this run's file, an orphan for a later sweep.
     for (const [f] of read) fs.rmSync(f, { force: true });
     if (left.length) fs.writeFileSync(madeFile(RUN), left.map((m) => JSON.stringify(m)).join('\n') + '\n');
     teardown.info().annotations.push({ type: 'sweep', description: `${removed} removed, ${left.length} kept` });
   } finally {
-    await api.dispose();
+    for (const api of apis.values()) await (await api.catch(() => undefined))?.dispose();
   }
 });

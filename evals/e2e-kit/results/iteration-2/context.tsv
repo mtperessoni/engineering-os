@@ -1,0 +1,21 @@
+# Context read and app-source reads per run, from metrics.mjs over each run's subagent transcript (added 2026-11-27 after review)
+run	context_chars	app_source_reads
+build-v2	174257	1
+cold-DESK-104	33850	2
+v1-DESK-104	60349	1
+cold-DESK-105	21716	1
+v1-DESK-105	52578	2
+cold-DESK-106	26909	1
+v2-DESK-104	50329	0
+v1-DESK-106	54959	1
+v2-DESK-105	72854	0
+cold-DESK-101	22574	1
+v1-DESK-101	47181	1
+v2-DESK-106	73859	2
+cold-DESK-102	17339	3
+v1-DESK-102	48010	3
+cold-DESK-103	25583	3
+v1-DESK-103	46449	2
+v2-DESK-101	65810	2
+v2-DESK-102	59552	2
+v2-DESK-103	57398	0

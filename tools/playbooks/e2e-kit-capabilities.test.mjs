@@ -77,7 +77,7 @@ test('one doc per capability, found through one index, its interface a pointer i
 
 test('the sweep is generic: it removes each recorded or tagged record through the adapter, no per-project branch', T, () => {
   const rec = tmpl('capabilities/records.ts');
-  assert.match(rec, /export async function sweep\(api: APIRequestContext, tag: string, made: Made\[\]/);
+  assert.match(rec, /export async function sweep\(apiOf: ApiOf, tag: string, made: Made\[\]/);
   assert.match(rec, /isAdapted\(adapter\.records\)/);
   assert.match(tmpl('setup/cleanup.teardown.ts'), /from '\.\.\/capabilities\/records'/);
   assert.doesNotMatch(tmpl('api/client.ts'), /function sweep/);
@@ -112,8 +112,8 @@ test('the sweep removes recorded and tagged records, keeps what it cannot remove
   const warn = console.warn;
   console.warn = () => {};
   try {
-    const r = await sweepKinds({}, 'e2e-x', made, kinds);
-    assert.deepEqual(removed, ['ticket:1', 'room:2', 'ticket:t-e2e-x']);
+    const r = await sweepKinds(async () => ({}), 'e2e-x', made, kinds);
+    assert.deepEqual(removed, ['ticket:1', 'room:2', 'ticket:t-e2e-x-']);
     assert.equal(r.removed, 3);
     assert.deepEqual(r.left.map((m) => m.id), ['stuck', 'boom', '3']);
   } finally {
@@ -121,12 +121,82 @@ test('the sweep removes recorded and tagged records, keeps what it cannot remove
   }
 });
 
-test('records are cleaned up before the API they call is disposed, for the default identity and each asIdentity', T, () => {
+test('records are cleaned up before the API they call is disposed, for the default identity and each asIdentity', T, async () => {
   const fx = tmpl('fixtures/index.ts');
   assert.match(fx, /data: async \(\{ api: _api \}, use, info\)/, 'data depends on api, so api is torn down after the cleanups');
-  assert.match(fx, /opened\.push\(\(\) => context\.close\(\), \(\) => api\.dispose\(\), own\.flush\)/, 'per identity: flush, then dispose, then close');
-  assert.match(fx, /for \(const close of opened\.reverse\(\)\) await close\(\)/);
   assert.doesNotMatch(fx, /asIdentity: async \(\{[^}]*\bdata\b/, 'asIdentity keeps its own registry');
+  // Review (2026-11-27): each closer is added right after what it closes, so a later failure leaks nothing.
+  const body = fx.split('asIdentity: async')[1].split('data: async')[0];
+  const at = (s) => { const i = body.indexOf(s); assert.ok(i >= 0, s); return i; };
+  assert.ok(at('browser.newContext(') < at('teardown.add(() => context.close())') && at('teardown.add(() => context.close())') < at('prepareContext('), 'the context is closed even when its preparation throws');
+  assert.ok(at('apiAs(') < at('teardown.add(() => api.dispose())') && at('teardown.add(() => api.dispose())') < at('teardown.add(own.flush)'));
+  // The closers run newest first, and one that throws never skips the ones before it.
+  const { closers } = await import(pathToFileURL(path.join(TEMPLATE, 'support', 'closers.ts')).href);
+  const done = [];
+  const c = closers();
+  for (const [who, fails] of [['a:close', false], ['a:dispose', true], ['a:flush', false], ['b:close', false], ['b:dispose', false], ['b:flush', true]]) {
+    c.add(async () => { done.push(who); if (fails) throw new Error(who); });
+  }
+  const warn = console.warn;
+  console.warn = () => {};
+  try { await c.run('test'); } finally { console.warn = warn; }
+  assert.deepEqual(done, ['b:flush', 'b:dispose', 'b:close', 'a:flush', 'a:dispose', 'a:close']);
+});
+
+test('an identity\'s api carries its home tenant\'s headers, then its own; a tenant asked of an unadapted section throws', T, async () => {
+  const { headersIn, headersOf } = await import(pathToFileURL(path.join(TEMPLATE, 'capabilities', 'headers.ts')).href);
+  const t = { apiHeaders: (tenant) => ({ 'x-site': tenant, 'x-both': 'tenant' }) };
+  assert.deepEqual(headersOf(t, { home: 'B', apiHeaders: { 'x-both': 'own', 'x-shard': '2' } }), { 'x-site': 'B', 'x-both': 'own', 'x-shard': '2' });
+  assert.deepEqual(headersOf(undefined, { apiHeaders: { 'x-shard': '2' } }), { 'x-shard': '2' }, 'no home: no tenant needed');
+  assert.throws(() => headersOf(undefined, { home: 'B' }), /CAPABILITY_NOT_ADAPTED: tenant/);
+  assert.throws(() => headersIn(undefined, 'B'), /CAPABILITY_NOT_ADAPTED: tenant/, 'never a silent call in the default tenant');
+  assert.deepEqual(headersIn({}, 'B'), {}, 'an adapted tenant that needs no header');
+  assert.match(tmpl('capabilities/tenant.ts'), /from '\.\/headers'/);
+});
+
+test('the default signed-in check never takes a sign-in page for a signed-in one', T, async () => {
+  const { formSignIn } = await import(pathToFileURL(path.join(TEMPLATE, 'capabilities', 'presets.ts')).href);
+  let name;
+  formSignIn().signedIn({ getByRole: (_r, o) => (name = o.name) });
+  for (const yes of ['Sign out', 'Log out', 'Logout', 'sign out']) assert.match(yes, name, yes);
+  for (const no of ['Create account', 'Sign in with work account', 'Account', 'Sign in']) assert.doesNotMatch(no, name, no);
+});
+
+test('the sweep removes each record with the login of the identity that made it, and searches by tag plus a delimiter', T, async () => {
+  const { sweepKinds } = await import(pathToFileURL(path.join(TEMPLATE, 'capabilities', 'sweep.ts')).href);
+  const removed = [];
+  let searched;
+  const kinds = {
+    ticket: {
+      remove: async (api, id) => { removed.push(`${api.who}:${id}`); return true; },
+      tagged: async (api, tag) => { searched = `${api.who}:${tag}`; return []; },
+    },
+  };
+  const apis = { default: { who: 'default' }, admin: { who: 'admin' } };
+  const apiOf = async (who) => apis[who ?? 'default'];
+  const made = [
+    { kind: 'ticket', id: '1', run: 'r' },
+    { kind: 'ticket', id: '2', run: 'r', identity: 'admin' },
+    { kind: 'ticket', id: '3', run: 'r', identity: 'gone' },
+  ];
+  const r = await sweepKinds(apiOf, 'zz-e2e-x-12', made, kinds);
+  assert.deepEqual(removed, ['default:1', 'admin:2']);
+  assert.deepEqual(r.left.map((m) => m.id), ['3'], 'an identity with no saved login keeps its entries for a later sweep');
+  assert.equal(searched, 'default:zz-e2e-x-12-', 'run 12 never matches run 123');
+  // Recheck: an identity renamed away, a bad state file or an unadapted home makes apiOf throw; the entry is kept and
+  // the sweep goes on, or every later teardown would fail on the same file.
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    // Not async: `identity(who)` throws before any promise exists, as in the teardown's apiOf.
+    const throwing = (who) => { if (who === 'renamed') throw new Error('unknown identity'); return Promise.resolve(apis[who ?? 'default']); };
+    const r2 = await sweepKinds(throwing, 't', [{ kind: 'ticket', id: '4', run: 'r', identity: 'renamed' }, { kind: 'ticket', id: '5', run: 'r' }], kinds);
+    assert.deepEqual(r2.left.map((m) => m.id), ['4']);
+    assert.equal(r2.removed, 1);
+  } finally {
+    console.warn = warn;
+  }
+  assert.match(tmpl('fixtures/index.ts'), /identity: who/, 'data.record writes the identity');
 });
 
 test('a tenant header has one home, carried by each identity\'s api; a home needs the tenant adapted', T, () => {

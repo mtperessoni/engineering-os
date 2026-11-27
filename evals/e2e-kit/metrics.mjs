@@ -5,6 +5,9 @@
 // failed invocations, logins seen in runner output is not measured here (the fixture counts them: /api/debug/logins).
 import fs from 'node:fs';
 
+/** The fixture app's source files; its README.md is excluded. */
+const APP_SOURCE = /fixtures[\\/]desk-app[\\/](?!README\.md)[\w./\\-]+/;
+
 export function metrics(text) {
   const lines = text.trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   const times = lines.map((l) => Date.parse(l.timestamp)).filter(Number.isFinite);
@@ -15,7 +18,7 @@ export function metrics(text) {
     const c = l.message?.content;
     if (l.type === 'assistant') {
       if (l.message?.id && l.message.usage) usage.set(l.message.id, l.message.usage);
-      for (const b of Array.isArray(c) ? c : []) if (b.type === 'tool_use') uses.push({ id: b.id, name: b.name, cmd: String(b.input?.command ?? ''), t: Date.parse(l.timestamp) });
+      for (const b of Array.isArray(c) ? c : []) if (b.type === 'tool_use') uses.push({ id: b.id, name: b.name, cmd: String(b.input?.command ?? ''), target: String(b.input?.file_path ?? b.input?.path ?? b.input?.pattern ?? ''), t: Date.parse(l.timestamp) });
     }
     if (l.type === 'user') for (const b of Array.isArray(c) ? c : []) if (b.type === 'tool_result') {
       const body = Array.isArray(b.content) ? b.content.map((x) => x.text ?? '').join('\n') : String(b.content ?? '');
@@ -43,6 +46,10 @@ export function metrics(text) {
     runner_failed_head: failed.filter((u) => !/:4312\b/.test(u.cmd)).length,
     failures_before_first_green: firstGreen < 0 ? runs.length : firstGreen,
     reads: uses.filter((u) => ['Read', 'Grep', 'Glob'].includes(u.name)).length,
+    // Every tool result's characters: what the run put into its context (iteration 2's "context read").
+    context_chars: [...results.values()].reduce((s, r) => s + r.body.length, 0),
+    // Calls that read the app's own source (its README is the app's doc, not source): what a kit should make needless.
+    app_source_reads: uses.filter((u) => APP_SOURCE.test(`${u.target} ${u.cmd}`)).length,
     new_work_tokens: tokens,
     cache_read_tokens: cacheRead,
   };

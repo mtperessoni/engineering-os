@@ -7,12 +7,13 @@ Read when: a run that wrote or ran a browser spec through a bound `e2e_kit` reac
 - **Who.** The agent that wrote the run's specs, continued by its ID, because it holds what it read and what it missed; the main thread when it wrote them itself. It returns at most 15 lines: added, left for the owner, gaps.
 - **Budget.** At most 10 minutes. What does not fit is listed for the next harvest, never squeezed in.
 - **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
-- **Evaluation override** (run-contract §4): the retro writes its findings to `<run>/kit-retro.md` and touches no kit.
+- **Evaluation override** (run-contract §4): the retro writes its findings to `<run>/work/kit-retro.md` and touches no kit.
+- **No owner's yes needed.** Additions to a Vault kit behind §4's gates are the exception R-SCOPE-01 names for the Kit retro: the owner chose this autonomy on 2026-11-27 (plan 068 D13). It covers the kit's own git only, never a client repository, a tracked suite or the tracker.
 
 ## 2. What the run lacked
 
 From the run's own records, never a new exploration:
-- the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/` (`shared/ac-verify.md` §2, Bound kit);
+- the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/` (`shared/ac-verify.md` §2, Bound kit), or, where the run deleted its specs from a tree before Finish, their copies in `<run>/work/specs/` and `<run>/evidence/repro/`;
 - a raw locator or an inline wait in the run's spec where a capability or a page object should have been;
 - every red that was not the assertion (a selector, a login, data, the environment) and the fix that turned it green;
 - a `CAPABILITY_NOT_ADAPTED` error or a capability the report names as missing from the adapter (`notAdapted`);
@@ -44,7 +45,7 @@ A retro that changes a line of code that exists (a page object that misled, a ca
 2. **Write** the additions in the clone.
 3. **Gate.**
    - Docs and catalog only: `npm run check` (`npm run typecheck` in a kit built before `check` existed, named in the log line).
-   - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags: `npx playwright test --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). Its report lists every spec of those areas as passed, the promoted one included. The target is the run's: its stack while it still runs, else started once from the run's tree, with its `process` line, and stopped in step 5.
+   - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags: `npx playwright test --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). Its report lists every spec of those areas as passed, the promoted one included. The target is a local stack only: the run's while it still runs, else started once from the run's tree, with its `process` line, and stopped in step 5. A run whose target was a deployed environment applies only docs and catalog lines, and lists its code additions for the harvest: a gate's writes on a shared environment are the owner's call.
    - A red is fixed in the clone at most twice. After that, the change is dropped and listed for the owner with the red's one line.
 4. **Commit and fast-forward.**
    - Commit in the clone, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`.

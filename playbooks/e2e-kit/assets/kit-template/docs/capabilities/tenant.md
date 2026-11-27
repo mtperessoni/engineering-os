@@ -4,10 +4,10 @@ Read when: a spec works in a tenant (a property, an organisation, an account) ot
 
 ## Interface
 
-- `capabilities/tenant.ts:32`: `user.tenant.current()`, `user.tenant.choose(name)`, `user.tenant.headers(name)` (the headers for an API call in a tenant other than the home).
-- `capabilities/tenant.ts:19`: `chooseTenant(page, name)`. It skips when the page is already there, chooses through the app, then reads the tenant back. A tenant the page does not show afterwards throws `TENANT_NOT_REACHED`, which is an identity's scope problem, not a missing row. A tenant asked while `adapter.tenant` is not filled throws `CAPABILITY_NOT_ADAPTED: tenant`.
+- `capabilities/tenant.ts:35`: `user.tenant.current()`, `user.tenant.choose(name)`, `user.tenant.headers(name)` (the headers for an API call in a tenant other than the home).
+- `capabilities/tenant.ts:22`: `chooseTenant(page, name)`. It skips when the page is already there, chooses through the app, then reads the tenant back. A tenant the page does not show afterwards throws `TENANT_NOT_REACHED`, which is an identity's scope problem, not a missing row. A tenant asked while `adapter.tenant` is not filled throws `CAPABILITY_NOT_ADAPTED: tenant`.
 - Sign-in puts each identity in its `home` (`identities.ts`), so most specs never call `choose`. Set a `home` only once `adapter.tenant` is filled.
-- `capabilities/tenant.ts:13`: `apiHeadersOf(identity)`. Each identity's `api` carries its home tenant's headers, then its own `apiHeaders` from `identities.ts`.
+- `capabilities/tenant.ts:16`: `apiHeadersOf(identity)`. Each identity's `api` carries its home tenant's headers, then its own `apiHeaders` from `identities.ts`, which win on a clash (`capabilities/headers.ts:17`). Asking for a tenant's headers while `adapter.tenant` is not filled throws `CAPABILITY_NOT_ADAPTED: tenant`, so a call never goes quietly to the default tenant.
 
 ## Adapter
 
@@ -17,7 +17,7 @@ Read when: a spec works in a tenant (a property, an organisation, an account) ot
 - `choose(page, name)`: the app's own picker or switcher.
 - `apiHeaders(name)`: headers the back end needs per tenant, besides the token. This is the one home of a tenant header; `identities.ts` `apiHeaders` holds only a header tied to the login itself (a shard).
 
-An app with no tenants uses `singleTenant()` (`capabilities/presets.ts:20`).
+An app with no tenants uses `singleTenant()` (`capabilities/presets.ts:22`).
 
 ## Traps
 

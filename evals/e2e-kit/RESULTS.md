@@ -58,7 +58,7 @@ Each arm targets its own head server, so the fixture's counter gives the logins.
 
 ## Kit v2 build (once)
 
-7.9 min, 49 calls, 4 runner invocations (1 failed), 174k characters of context, and 3 logins in all. All confirmed:
+7.9 min, 49 calls, 4 runner invocations (1 failed), 174k characters of context ([context.tsv](results/iteration-2/context.tsv)), and 3 logins in all. All confirmed:
 - `npm run check`: `adapted sign-in, tenant, navigate, records, lookup, api; not adapted none`, and every name the catalog gives exists;
 - 5 areas, 5 regression specs (11 tests) green on `local` with `--repeat-each 5`, nothing quarantined;
 - the 7 capability docs and 5 guides;
@@ -70,7 +70,7 @@ Its warm-up smoke made 2 logins (agent, admin), against 3 for kit v1. That is it
 
 All 18 run specs are right (confirmed, [results/iteration-2/grade.txt](results/iteration-2/grade.txt)). The grader reran each one on a fresh head server, green 3 of 3, and once at the base. There each failed on its criterion's assertion (an expect that timed out on the missing behaviour), never on a selector, a login or the test's own timeout.
 
-The specs were graded before the review's two fixture fixes: an assignee must have the ticket's site, and signing out drops the kept site. Neither is on any case's path (probable). The metrics per run are in [metrics.jsonl](results/iteration-2/metrics.jsonl), and the login counters in [logins.tsv](results/iteration-2/logins.tsv).
+The specs were graded before the review's two fixture fixes: an assignee must have the ticket's site, and signing out drops the kept site. Neither is on any case's path (probable). The metrics per run are in [metrics.jsonl](results/iteration-2/metrics.jsonl), the login counters in [logins.tsv](results/iteration-2/logins.tsv), and the context read and app-source reads in [context.tsv](results/iteration-2/context.tsv) (measured after the review, by `metrics.mjs` over the same transcripts). Kit v2's DESK-101 to 103 runs shared one counter that was not read after them, so their logins are not counted.
 
 | Per run (median of 6) | cold | kit v1 | kit v2 |
 |---|---|---|---|
@@ -78,7 +78,7 @@ The specs were graded before the review's two fixture fixes: an assignee must ha
 | tool calls | 15.5 | 18.5 | 13.5 |
 | calls before the first runner invocation | 12.5 | 16.5 | 11 |
 | failed head runs (loops), total over 6 | 2 | 0 | 0 |
-| logins on the head server | 3.5 | 1 | 0 |
+| logins on the head server | 3.5 | 1 | 0 (DESK-104 to 106 only; 101 to 103 not counted) |
 | files written | 2 to 4 (spec, config, login setup, a run script) | 1 | 1 |
 | runs that read the app's source | 6 of 6 | 6 of 6 | 3 of 6 |
 | context read (tool-result characters) | 24k | 50k | 63k |
@@ -95,7 +95,7 @@ Two kit v2 runs lost 2 to 3 minutes each to a shell command waiting on stdin, wh
 |---|---|---|---|---|---|
 | tool calls | 17.5 | 12 | 15 | 18 | 12 |
 | new-work tokens | 27.8k | 29.2k | 30k | 45k | 51k |
-| logins | 2 | 1 | 3 | 1 | 0 |
+| logins | 2 | 1 | 3 | 1 | not counted |
 
 The same kit v1 now takes 18 calls and 45k tokens, against 12 and 29k in iteration 1. Probably two causes:
 - every kit run now starts by listing the whole kit (13k to 17k characters);
@@ -103,7 +103,7 @@ The same kit v1 now takes 18 calls and 45k tokens, against 12 and 29k in iterati
 
 ## What this shows, and what it does not
 
-- **Confirmed: the kit removes the harness work.** It cuts loops from 2 to 0, logins from 3.5 to 1 (v1) and to 0 (v2), and files written from 2 to 4 down to 1. A kit spec gets its setup, session reuse and tagged cleanup without writing them. These are the costs plan 067's audit measured on real projects: 35 loops taking 726 minutes, and about 14 runs losing time to the login.
+- **Confirmed: the kit removes the harness work.** It cuts loops from 2 to 0, logins from 3.5 to 1 (v1) and to 0 (v2, in the 3 runs whose counter was read), and files written from 2 to 4 down to 1. A kit spec gets its setup, session reuse and tagged cleanup without writing them. These are the costs plan 067's audit measured on real projects: 35 loops taking 726 minutes, and about 14 runs losing time to the login.
 - **Confirmed: kit v2 writes specs through the capabilities.** It uses no raw locators, works with tenants and a second identity, and found and made records with no harness code.
 - **Confirmed: a kit costs more context than it saves on this fixture.** Kit v2 reads 2.6 times the characters a cold run reads, and uses 1.7 times the tokens. A run lists the whole kit (17k), reads whole files with `cat` (the catalog, guides, page objects and a regression spec; 15k to 20k), and half the runs still read the app's source. Progressive disclosure holds in the files, but runs do not follow it: nothing tells them what is enough.
 - **Confirmed: no gain in wall time.** 1.1 minutes for cold against 1.35 for both kits. A kit run carries its setup and teardown projects, and its red at the base waits out the expect timeout: 10 s in v2, 15 s in v1.
@@ -123,7 +123,7 @@ The same kit v1 now takes 18 calls and 45k tokens, against 12 and 29k in iterati
 | Iteration 1 finding 1 (catalog names a missing helper) | fixed | `check-kit` catalog check |
 | Iteration 1 finding 2 (page objects only for screens the history touched) | fixed | 5 areas from the history and the app docs; v2 specs have no raw locator |
 | Iteration 1 finding 3 (15 s expect timeout) | reduced | v2's base reds wait 10 s instead of 15; the wait itself remains (improvement 9) |
-| Iteration 1 finding 4 (one login per invocation) | fixed | 0 logins over kit v2's 6 runs |
+| Iteration 1 finding 4 (one login per invocation) | fixed | 0 logins over the 3 kit v2 runs whose counter was read (DESK-104 to 106), and 1 per identity in the 2026-11-27 template upgrade's two full suites (kit v3, plan 068 log) |
 | A run uses `user.*`, never re-implements it | yes | 6 of 6 specs |
 | A run names the gaps it met | yes | e.g. DESK-105: `lookup.find` returns the raw row, whose `name` is undefined |
 
