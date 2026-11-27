@@ -18,13 +18,13 @@ The run's brief names the port; the target is read from `E2E_BASE_URL`.
 
 ## Test identities and roles
 
-| Identity | Role | User variable | Password variable |
-|---|---|---|---|
-| agent | agent: the ticket queue only | `E2E_AGENT_USER` | `E2E_AGENT_PASS` |
-| admin | admin: the queue and the Users page | `E2E_ADMIN_USER` | `E2E_ADMIN_PASS` |
+| Identity | Role | Sites | User variable | Password variable |
+|---|---|---|---|---|
+| agent | agent: the ticket queue only | Support | `E2E_AGENT_USER` | `E2E_AGENT_PASS` |
+| admin | admin: the queue, reassignment and the Users page | Support, Billing (Support first) | `E2E_ADMIN_USER` | `E2E_ADMIN_PASS` |
 
 The values are set by the eval's `env.ps1` (dot-source it in the same command as the runner); never write them in a file of the kit or a spec.
 
 ## Test data
 
-Tickets are made through `POST /api/tickets` with the session cookie or a bearer token, and deleted with `DELETE /api/tickets/<id>`; the 64 seeded tickets are shared, so a spec that changes one makes its own.
+Tickets are made through `POST /api/tickets` with the session cookie or a bearer token, and deleted with `DELETE /api/tickets/<id>`; the seeded tickets are shared, so a spec that changes one makes its own. A ticket is made in the site of the call's `X-Desk-Site` header (else the user's first site).

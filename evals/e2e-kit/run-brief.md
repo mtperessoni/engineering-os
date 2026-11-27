@@ -1,6 +1,6 @@
 tier: balanced
 
-You prove one already implemented ticket on a running app, as ticket-tester's proof step does (one browser spec per ticket, its criteria as assertions). This is an eval run (plan 067 slice 4): work fast and correctly, as a real run would.
+You prove one already implemented ticket on a running app, as ticket-tester's proof step does (one browser spec per ticket, its criteria as assertions). This is an e2e-kit eval run: work fast and correctly, as a real run would.
 
 - Ticket: `C:/Projects/engineering-os/evals/e2e-kit/cases/{KEY}.md`.
 - The app is running (never start, stop or restart it): head `http://127.0.0.1:{PORT}`, the base build before the ticket `http://127.0.0.1:4312`. The spec reads its target from `E2E_BASE_URL`. App docs: `C:/Projects/engineering-os/evals/fixtures/desk-app/README.md`; its source is under that folder.
