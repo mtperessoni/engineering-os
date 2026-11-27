@@ -94,3 +94,47 @@ test('DESK-106 a reassigned ticket shows in the agent Mine tab', async ({ browse
   await expect(agent.getByRole('listitem').filter({ hasText: title })).toHaveCount(1);
   await request.delete(`${URL}/api/tickets/${t.id}`, { headers: auth });
 });
+
+test('DESK-107 the Mine tab lists the tickets assigned to you', async ({ browser, request }) => {
+  const agentAuth = await tokenOf(request, process.env.E2E_AGENT_USER!, process.env.E2E_AGENT_PASS!);
+  const title = `zz-ref mine ${Date.now()}`;
+  const t = await (await request.post(URL + '/api/tickets', { data: { title }, headers: agentAuth })).json();
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, process.env.E2E_ADMIN_USER!, process.env.E2E_ADMIN_PASS!);
+  await admin.getByLabel('Search tickets').fill(title);
+  await admin.getByRole('listitem').filter({ hasText: title }).click();
+  await admin.getByRole('button', { name: 'Reassign' }).click();
+  await admin.getByRole('listbox', { name: 'People' }).getByRole('option', { name: 'Dan Admin' }).click();
+  await admin.getByRole('button', { name: 'Save' }).click();
+  await expect(admin.getByRole('status'), 'AC-1: toast').toHaveText('Ticket reassigned', { timeout: 5000 });
+  const agent = await (await browser.newContext()).newPage();
+  await signIn(agent, process.env.E2E_AGENT_USER!, process.env.E2E_AGENT_PASS!);
+  await agent.getByRole('tab', { name: 'Mine' }).click();
+  await agent.getByLabel('Search tickets').fill(title);
+  await expect(agent.getByRole('listitem'), 'AC-2: not in the agent Mine tab').toHaveText(['No tickets']);
+  await admin.reload();
+  await admin.getByRole('tab', { name: 'Mine' }).click();
+  await admin.getByLabel('Search tickets').fill(title);
+  await expect(admin.getByRole('listitem').filter({ hasText: title }), 'AC-3: in the admin Mine tab').toHaveCount(1);
+  const adminAuth = await tokenOf(request, process.env.E2E_ADMIN_USER!, process.env.E2E_ADMIN_PASS!);
+  await request.delete(`${URL}/api/tickets/${t.id}`, { headers: adminAuth });
+});
+
+test('DESK-108 a closed ticket names who closed it, not its assignee', async ({ page, request }) => {
+  const agentAuth = await tokenOf(request, process.env.E2E_AGENT_USER!, process.env.E2E_AGENT_PASS!);
+  const title = `zz-ref closer ${Date.now()}`;
+  const t = await (await request.post(URL + '/api/tickets', { data: { title }, headers: agentAuth })).json();
+  await signIn(page, process.env.E2E_ADMIN_USER!, process.env.E2E_ADMIN_PASS!);
+  await page.getByLabel('Search tickets').fill(title);
+  await page.getByRole('listitem').filter({ hasText: title }).click();
+  await page.getByRole('button', { name: 'Close ticket' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Yes, close' }).click();
+  await expect(page.getByRole('status'), 'AC-1: toast').toHaveText('Ticket closed', { timeout: 5000 });
+  await page.reload();
+  await page.getByRole('tab', { name: 'Closed' }).click();
+  await page.getByLabel('Search tickets').fill(title);
+  await page.getByRole('listitem').filter({ hasText: title }).click();
+  await expect(page.getByRole('dialog'), 'AC-2: Closed by the admin').toContainText('Closed by: Dan Admin');
+  const adminAuth = await tokenOf(request, process.env.E2E_ADMIN_USER!, process.env.E2E_ADMIN_PASS!);
+  await request.delete(`${URL}/api/tickets/${t.id}`, { headers: adminAuth });
+});

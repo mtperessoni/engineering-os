@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Metrics of one eval run from its subagent transcript (JSONL), the same measures as plan 067's audit.
-//   node evals/e2e-kit/metrics.mjs <transcript.jsonl> [--label <arm/case/trial>]
+//   node evals/e2e-kit/metrics.mjs <transcript.jsonl> [--label <arm/case/trial>] [--since <iso>] [--until <iso>] [--base-port <p>[,<p>]]
 // Prints one JSON line: wall minutes, tool calls, calls before the first runner invocation, runner invocations,
 // failed invocations, logins seen in runner output is not measured here (the fixture counts them: /api/debug/logins).
 import fs from 'node:fs';
@@ -8,8 +8,15 @@ import fs from 'node:fs';
 /** The fixture app's source files; its README.md is excluded. */
 const APP_SOURCE = /fixtures[\\/]desk-app[\\/](?!README\.md)[\w./\\-]+/;
 
-export function metrics(text) {
-  const lines = text.trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+/** `since` and `until` (ISO times) keep only the transcript lines in that window: a run continued for its Kit retro
+ * splits at the time the retro message was sent; in a window, a line with no timestamp belongs to neither part.
+ * `basePorts`: the ports of the base servers, whose red is the expected one (default 4312, iterations 1 and 2). */
+export function metrics(text, { since, until, basePorts = ['4312'] } = {}) {
+  const windowed = !!(since || until);
+  const from = since ? Date.parse(since) : -Infinity;
+  const to = until ? Date.parse(until) : Infinity;
+  const lines = text.trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)
+    .filter((l) => { const t = Date.parse(l.timestamp); return Number.isFinite(t) ? t >= from && t < to : !windowed; });
   const times = lines.map((l) => Date.parse(l.timestamp)).filter(Number.isFinite);
   const uses = [];
   const results = new Map();
@@ -42,8 +49,8 @@ export function metrics(text) {
     min_before_first_run: firstRun < 0 ? null : +((uses[firstRun].t - Math.min(...times)) / 60000).toFixed(1),
     runner_invocations: runs.length,
     runner_failed: failed.length,
-    // The base server is on port 4312 (README): its red is the expected one, every other failure is a loop.
-    runner_failed_head: failed.filter((u) => !/:4312\b/.test(u.cmd)).length,
+    // A red on a base server is the expected one, every other failure is a loop.
+    runner_failed_head: failed.filter((u) => !basePorts.some((p) => new RegExp(`:${p}\\b`).test(u.cmd))).length,
     failures_before_first_green: firstGreen < 0 ? runs.length : firstGreen,
     reads: uses.filter((u) => ['Read', 'Grep', 'Glob'].includes(u.name)).length,
     // Every tool result's characters: what the run put into its context (iteration 2's "context read").
@@ -58,6 +65,6 @@ export function metrics(text) {
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('metrics.mjs')) {
   const [file] = process.argv.slice(2);
   if (!file) { console.error('usage: metrics.mjs <transcript.jsonl> [--label x]'); process.exit(2); }
-  const i = process.argv.indexOf('--label');
-  console.log(JSON.stringify({ label: i > 0 ? process.argv[i + 1] : file, ...metrics(fs.readFileSync(file, 'utf8')) }));
+  const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
+  console.log(JSON.stringify({ label: arg('--label') ?? file, ...metrics(fs.readFileSync(file, 'utf8'), { since: arg('--since'), until: arg('--until'), ...(arg('--base-port') ? { basePorts: arg('--base-port').split(',') } : {}) }) }));
 }

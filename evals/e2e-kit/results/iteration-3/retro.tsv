@@ -1,0 +1,5 @@
+# The three Kit retros of the retro arm, measured with metrics.mjs --since the time the retro message was sent (runs3 ledger)
+run	retro_start	wall_min	calls	new_work_tokens	result	kit_commit	gates
+retro-DESK-104	2026-11-27T16:27:17Z	0.6	6	16452	Nothing to add	2945f6b	none needed
+retro-DESK-105	2026-11-27T16:30:15Z	1.9	12	23569	promoted specs/regression/ticket-drawer/closed-by.spec.ts; TicketDrawer.closedBy(); 3 catalog rows	192e7bd	check; @smoke|@ticket-drawer 17 of 17 on 4412
+retro-DESK-106	2026-11-27T16:34:17Z	1.4	13	19322	promoted specs/regression/reassign/mine.spec.ts; @reassign row; a two-identity trap	9a29f8d	check; @smoke|@reassign 14 of 14 on 4412

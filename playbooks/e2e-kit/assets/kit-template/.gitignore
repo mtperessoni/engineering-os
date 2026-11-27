@@ -1,0 +1,5 @@
+node_modules/
+.env
+*.partial
+test-results/
+playwright-report/
