@@ -142,6 +142,9 @@ The goal is a ticket's spec written from the kit's context, with no discovery. T
   - sharding for proof runs;
   - llms.txt;
   - overview files.
+- **D13. A Kit retro at the end of every run that proves through the kit** (the owner, 2026-11-27: the kit and its docs improve continuously from every run, not only through `/e2e-kit`).
+  - Trigger: the shared Finish (`playbooks/_shared/dod.md` §1), before the processes stop, plus a line in feature-development's own Finish. ac-verify is not its home: it proves one item mid-run, and feature-development's e2e phase does not read it.
+  - Procedure: `playbooks/e2e-kit/references/retro.md`. The agent that wrote the specs, continued by its ID, adds what the run lacked, at most 10 minutes. Additions apply on their own behind the kit's gates (check, then smoke and the touched areas by tag), in a clone fast-forwarded into the kit, with a `harvest-log.md` line. A change to existing code goes to the owner. A gap in Core's kit becomes the run note's `--candidate` (R-LEARN-01, G-LEARN).
 
 ## Slices
 
@@ -266,6 +269,14 @@ What it changes for this plan:
 - Improvements 3 to 6 and 9 join slice 2.
 - Improvement 7 joins slice 6, and improvement 8 joins slice 4.
 - Slice 8 is rerun after slices 2 and 4, against these numbers.
+
+## D13 log
+
+2026-11-27, on the owner's request ("Revise o plano e se tiver confortável siga em frente"), with the recommended answers: additions apply on their own, and Core gaps go through the candidate queue.
+- Tests first: `tools/playbooks/e2e-kit-retro.test.mjs` (8 tests) and the `learning-at-audit` wording; 10 red before the change, green after.
+- Proof on the fixture ([evidence](../../evals/e2e-kit/results/retro-proof.txt)): the retro over the kit v1 run of DESK-101 added `TicketsPage.tab(name)` and `reload()`, promoted the run's spec as `tickets/close-lists.spec.ts` (it proves the two lists, which `close.spec.ts` does not) and appended the catalog row. Gates: typecheck, then smoke and `@tickets`, 8 of 8 green; the kit was fast-forwarded with its `harvest-log.md` line.
+- Found by the proof and fixed in `retro.md`: `--grep @smoke` with an area path ran only the smoke, so the gate selects by tags.
+- Left: a v2-kit run's retro (where the gap is a capability, such as `lookup.find` without `name`) goes to the candidate queue, untested here; slice 2's improvement 5 (the template's missing `harvest-log.md`) matters now, because the retro appends to it.
 
 ## Reported, not acted on
 

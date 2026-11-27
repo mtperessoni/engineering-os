@@ -1,0 +1,60 @@
+# Kit retro: what this run lacked goes into the kit
+
+Read when: a run that wrote or ran a browser spec through a bound `e2e_kit` reaches its Finish (`shared/dod.md` §1). Every such run leaves the kit a little better, so the next run on that area reads less and loops less; `/e2e-kit harvest` remains for what a retro could not do.
+
+## 1. Who and how much
+
+- **Who.** The agent that wrote the run's specs, continued by its ID, because it holds what it read and what it missed; the main thread when it wrote them itself. It returns at most 15 lines: added, left for the owner, gaps.
+- **Budget.** At most 10 minutes. What does not fit is listed for the next harvest, never squeezed in.
+- **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
+- **Evaluation override** (run-contract §4): the retro writes its findings to `<run>/kit-retro.md` and touches no kit.
+
+## 2. What the run lacked
+
+From the run's own records, never a new exploration:
+- the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/` (`shared/ac-verify.md` §2, Bound kit);
+- a raw locator or an inline wait in the run's spec where a capability or a page object should have been;
+- every red that was not the assertion (a selector, a login, data, the environment) and the fix that turned it green;
+- a `CAPABILITY_NOT_ADAPTED` error or a capability the report names as missing from the adapter (`notAdapted`);
+- the files of the app's source the run had to read to find a route, a role, a label or a data rule that the catalog or a doc should have given it;
+- the run's spec itself, when it proves a behaviour of its area that no regression spec proves.
+
+None of these: report `Nothing to add` in one line, and the retro ends.
+
+## 3. What it adds
+
+**Additive** means that nothing that worked before works differently. It covers:
+- a new file, a new method or export, a new line in a doc or the catalog;
+- names appended to a catalog row;
+- a `notAdapted` stub replaced by the section the run proved: it threw before, so nothing relied on it.
+
+That is applied without asking, behind the gates of §4:
+- a trap: a line in `catalog.md` Locator traps (or the capability doc's Traps when it is about a capability), with the locator that worked, the date and the run;
+- a data recipe, an area or a route: its `catalog.md` row; what the retro adds to an area is appended to that area's row;
+- a doc gap (a doc that left a need unanswered): a new line or section in that doc;
+- a helper the run wrote twice or a page object it lacked: a new method on the area's page object, or a new file under `pages/`, `support/` or `api/`, as `references/architecture.md` lays them out;
+- an adapter section the run had to work around: filled in, its capability doc updated;
+- the run's spec, promoted to `specs/regression/<area>/` only when it proves what no spec of its area proves and the code it proves is already what the map's target serves (a run on merged or deployed code). A spec of a change not merged yet would be red on every other tree: it stays in `specs/tickets/<KEY>/`, and the harvest after the merge promotes it. The promoted spec is rewritten through the new page object, tagged with its area and its writes tagged and swept (`references/harvest.md` §4).
+
+A retro that changes a line of code that exists (a page object that misled, a capability that is wrong, a regression spec that is stale) does not apply it: the change goes to the owner as an item of the report's Next, with its evidence, for a harvest. A gap in Core's kit (the template's `capabilities/`, a capability doc, this skill) is never edited from a project's run: it becomes the run note's `--candidate` (`shared/dod.md` §4), with its evidence.
+
+## 4. Apply, gate, fast-forward
+
+1. **Clone.** `git clone <kit> <tmp>/eos/e2e-kit/<project>/retro-<run name>`, then link the kit's `node_modules` into the clone (a junction on Windows, a symlink elsewhere). Another session's run may be using the kit, so nothing is written in it before step 4.
+2. **Write** the additions in the clone.
+3. **Gate.**
+   - Docs and catalog only: `npm run check` (`npm run typecheck` in a kit built before `check` existed, named in the log line).
+   - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags: `npx playwright test --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). Its report lists every spec of those areas as passed, the promoted one included. The target is the run's: its stack while it still runs, else started once from the run's tree, with its `process` line, and stopped in step 5.
+   - A red is fixed in the clone at most twice. After that, the change is dropped and listed for the owner with the red's one line.
+4. **Commit and fast-forward.**
+   - Commit in the clone, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`.
+   - Then run `git -C <kit> pull --ff-only <clone> HEAD`.
+   - If the kit moved meanwhile, redo once on its new HEAD. If it fails again, report the clone's path.
+5. **Clean up.**
+   - First unlink the clone's `node_modules` link on its own: `cmd /c rmdir <clone>\node_modules` on Windows, `rm <clone>/node_modules` elsewhere. A recursive or forced delete through a junction empties the kit's install for every session (`references/ui-traps.md`, a shared `node_modules`).
+   - Check that the kit's `node_modules` is still there, then remove the clone.
+   - Stop every process the gates started, by PID ([R-OPS-01]).
+
+## 5. Record
+
+`report.md` gets one **Kit retro** line: what was added, by file, with the kit's new commit (`git -C <kit> rev-parse --short HEAD`, never typed); or `Nothing to add`; plus what went to the owner and what was left for the harvest. The `harvest-log.md` line is its evidence ([R-EVID-01]).

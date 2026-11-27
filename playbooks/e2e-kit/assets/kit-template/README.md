@@ -37,9 +37,9 @@ Login state (per site and identity), records a run made and each invocation's re
 
 ## Rules
 
-- A run writes only `specs/tickets/<KEY>/`. The adapter, support, page objects, API helpers and the regression shelf change only through `/e2e-kit build` or `harvest`, each as a commit of this folder's own git (no remote) with its `harvest-log.md` line, after `npm run check`. `capabilities/` is never edited here: a harvest copies it from the template (`build --upgrade`, planned).
+- While it proves, a run writes only `specs/tickets/<KEY>/`. At its Finish, its Kit retro adds what it lacked, additions only. Any other change to the adapter, support, page objects, API helpers and the regression shelf goes through `/e2e-kit build` or `harvest`. Each change is a commit of this folder's own git (no remote) with its `harvest-log.md` line, after `npm run check`. `capabilities/` is never edited here: a harvest copies it from the template (`build --upgrade`, planned).
 - Headless always; no retries (stability is `--repeat-each`); no `waitForTimeout`; no index locators.
-- A trap a run meets goes in its report, one line, for the next harvest.
+- A trap a run meets goes in its report, one line, with the fix that worked; the run's Kit retro adds it to the catalog.
 
 ## Layout
 

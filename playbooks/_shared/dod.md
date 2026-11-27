@@ -4,6 +4,8 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 
 ## 1. Order
 
+First, the **Kit retro**: when the run wrote or ran a browser spec through a bound `e2e_kit` (`shared/workspace.md` §2b), the agent that wrote the specs, continued by its ID (the main thread when it wrote them), follows `e2e-kit/references/retro.md` while the run's stack still runs, and its line goes into `report.md`. Skip it otherwise, and also when the owner stopped the run or an `X-BUDGET` exit fired: then the report lists what the kit lacked, for the harvest.
+
 1. **Stop** every process the run started: each `process` line without a later `stopped` or `kept`, by its PID or task id ([R-OPS-01]), then append its `stopped` line; a machine-wide service gets its `kept` line instead (H-1).
 2. **List** in the report the worktrees a `step` line marks `made: this run`, with path and branch or SHA; none is removed (run-contract §2a step 5: the owner's cleanup does that once the ticket is merged).
 3. Append `E-Finish-snap` (run-contract §6), the one Finish snapshot that `report.md`, the close and the final message cite; write `report.md` (§3), then append the **G-DOD** line (§2).
@@ -47,7 +49,7 @@ Defaults, side effects, Not done, time and Next are told once, in `final-message
 
 ## 4. G-LEARN
 
-`G-LEARN · evidence · pass: the note's candidate is chosen: one line with its evidence ID when a gate failed, a deviation was taken or the owner corrected the run, else none · on fail: choose it · record: E-G-LEARN`
+`G-LEARN · evidence · pass: the note's candidate is chosen: one line with its evidence ID when a gate failed, a deviation was taken, the owner corrected the run or the Kit retro found a gap in Core's kit, else none · on fail: choose it · record: E-G-LEARN`
 
 A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` reads the ledger's fails, exits and deviations itself. Under an evaluation override (run-contract §4) the candidate goes to `<run>/learning-inbox.md`, which the gate cites.
 

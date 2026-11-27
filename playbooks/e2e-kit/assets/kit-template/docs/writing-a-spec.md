@@ -11,7 +11,7 @@ Read when: a run writes a spec for a ticket in this kit (a reproduction, an acce
 
 ## The spec
 
-- Folder and name: `specs/tickets/<KEY>/<what-it-proves>.spec.ts`. Nothing else in the kit changes during a run; a missing helper is written in that folder and named in the report, so the next harvest moves it into `pages/` or `api/`.
+- Folder and name: `specs/tickets/<KEY>/<what-it-proves>.spec.ts`. Nothing else in the kit changes while the run proves. A missing helper is written in that folder and named in the report, and the run's Kit retro moves it into `pages/` or `api/` at Finish.
 - Shape:
 
 ```ts
@@ -30,7 +30,7 @@ test('<KEY> AC-1: <the criterion in the user\'s words>', { tag: ['@<area>'] }, a
 });
 ```
 
-A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_KIND_NOT_ADAPTED` names the field the adapter lacks. The run writes what it needs in its ticket folder (a direct `goto`, an API call) and names the gap in its report, for the next harvest.
+A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_KIND_NOT_ADAPTED` names the field the adapter lacks. The run writes what it needs in its ticket folder (a direct `goto`, an API call) and names the gap in its report, for its Kit retro at Finish.
 
 - One test per criterion, each able to run alone and in any order. A second role: `const admin = await asIdentity('admin')`, with its own `admin.user` ([login-and-identities.md](login-and-identities.md)).
 - Locators by role, then label, then text, then test id; never generated class names or an index. A widget the app repeats (tabs, a confirm, a toast, a pager, a select, a table, a virtualized list) goes through `pages/components.ts` ([page-objects.md](page-objects.md)).

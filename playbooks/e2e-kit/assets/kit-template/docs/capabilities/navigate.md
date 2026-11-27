@@ -18,7 +18,7 @@ Read when: a spec opens a screen (every spec), or a run meets `AREA_NOT_MAPPED`.
 - `menu`: the clicks a user makes. Each step is a visible name, matched whole (a string) or by a RegExp, or a function returning a locator. A name is looked up as a link in the navigation first, then a menu item, then any link, whatever their order on the page.
 - `ready(page)`: what shows only once the area has loaded its data (a list, its first row, a heading next to the data), not the page frame.
 
-An area a run needs but the adapter lacks: the run reaches it with a direct `goto` in its ticket folder, names it in its report, and the next harvest adds it.
+An area a run needs but the adapter lacks: the run reaches it with a direct `goto` in its ticket folder, names it in its report, and its Kit retro adds it at Finish.
 
 ## Traps
 
