@@ -14,7 +14,7 @@ Classify before changing anything, and change one thing per rerun:
 | connection refused, a 5xx, a blank page, an old build's text | environment | the readiness probe: is the target up and serving the build under test? |
 | `page.waitForResponse: Timeout` | wait | a network wait needs its own timeout (at most 30 s); a service worker may hide the request (`E2E_BLOCK_SERVICE_WORKERS=1`) |
 
-- **Look it up first**: `catalog.md`, Locator traps, then the project's map; most reds a kit run meets were met before.
+- **Look it up first**: `catalog.md`, Locator traps; the Traps of the capability that threw ([docs/capabilities](capabilities/README.md)); for a widget or a wait, the generic traps in Core's `playbooks/e2e-kit/references/ui-traps.md` §3 and §4; then the project's map. Most reds a kit run meets were met before.
 - **Read the failure, not a video**: the error, then the page snapshot in the test's `error-context.md` under the output folder (`E2E_OUT` or `<E2E_STATE_DIR>/out/<run>/test-results/`), then the trace zip's actions as text. Never open the trace viewer or a headed browser: both open a window.
 - **Rerun only the failure**, in a new invocation with its own output folder (the default), by file and line: `npx playwright test specs/tickets/<KEY>/<file>.spec.ts:<line>`. Never point `E2E_OUT` at the failed invocation's folder: Playwright empties it at start, and the trace and `error-context.md` the run cites would be gone.
 - **A new trap** goes in the run's report, one line (screen, symptom, locator or wait that works); the next harvest adds it to the catalog.

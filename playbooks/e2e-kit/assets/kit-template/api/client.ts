@@ -61,17 +61,3 @@ export async function gql<T>(api: APIRequestContext, query: string, variables: o
   if (body.errors?.length) throw new Error(`GraphQL error: ${body.errors.map((e) => e.message).join('; ')}`);
   return body.data as T;
 }
-
-/** A record a spec made, written by `data.record` so the sweep can delete it even when the API cannot search by name. */
-export type Made = { kind: string; id: string; run: string };
-
-/** Removes what a run left: every record in `made` (by kind and id) and every record whose name carries the tag.
- * `api` is already signed in with a saved login (the teardown passes it). A record already gone (a 404, because the
- * spec's own cleanup deleted it) counts as removed, never as an error. Returns how many were removed and the `made`
- * entries it could not handle (a kind with no branch, a failed delete), which the teardown keeps for a later sweep.
- * Adapt per project, one branch per kind the kit makes; by default it handles none and keeps them all. */
-export async function sweep(api: APIRequestContext, tag: string, made: Made[] = []): Promise<{ removed: number; left: Made[] }> {
-  void api;
-  void tag;
-  return { removed: 0, left: made };
-}

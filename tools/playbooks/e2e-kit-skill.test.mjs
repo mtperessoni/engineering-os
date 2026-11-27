@@ -94,7 +94,7 @@ test('the template targets no host but localhost, and every template file is nam
 });
 
 test('a rejected login fails the setup, and quarantine runs only on its own project', T, () => {
-  assert.match(fs.readFileSync(path.join(TEMPLATE, 'support', 'login.ts'), 'utf8'), /if \(!\(await isLoggedIn[^\n]*throw new Error\(`login rejected/);
+  assert.match(fs.readFileSync(path.join(TEMPLATE, 'capabilities', 'sign-in.ts'), 'utf8'), /if \(!\(await isSignedIn[^\n]*throw new Error\(`login rejected/);
   const config = fs.readFileSync(path.join(TEMPLATE, 'playwright.config.ts'), 'utf8');
   assert.match(config, /testIgnore: '\*\*\/quarantine\/\*\*'/);
   assert.match(config, /process\.env\.E2E_QUARANTINE\s*\?\s*\[\{ name: 'quarantine'/);
