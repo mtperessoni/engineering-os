@@ -221,8 +221,8 @@ Round 2 resolved all five High findings and found no new Critical or High. Its t
 - `adapter/index.ts` is the project's one file per capability.
 - A `user` fixture binds the capabilities; `asIdentity` returns its own `user`.
 - `scripts/check-catalog.mjs` became `scripts/check-kit.mjs`, which prints the adaptation state.
-- `docs/capabilities/` holds an index and one doc per capability (Read when, an interface pointer into the code, the adapter fields, its traps). The generic login and tenant traps moved there from `references/ui-traps.md`.
-- `support/login.ts` and `docs/api-and-graphql.md` were folded into the capabilities and their docs.
+- The kit's [capability docs](../../playbooks/e2e-kit/assets/kit-template/docs/capabilities/README.md) are an index and one doc per capability (Read when, an interface pointer into the code, the adapter fields, its traps). The generic login and tenant traps moved there from `references/ui-traps.md`.
+- The kit's old login helper and API guide were folded into the capabilities and their docs.
 - The skill's build step fills the adapter first, and its harvest turns helpers into adapter sections. `_shared/ac-verify.md` has a bound-kit run read the capability docs it uses and write specs through `user`.
 
 **Proof** (confirmed, the desk fixture, a scratch kit):
@@ -256,6 +256,16 @@ Round 2 resolved all five High findings and found no new Critical or High. Its t
 - Slice 2's D5 also takes:
   - capabilities acting in a tenant other than the home;
   - the sweep reaching each tenant a made entry came from.
+
+## Eval iteration 2 log
+
+2026-11-27, on the owner's request, after slice 1. It covers slice 8's cases early: a tenant (DESK-104), a record lookup (DESK-105) and two identities (DESK-106), across three arms (cold, kit v1, kit v2), with one trial each. The results, evidence and ranked improvements are in [evals/e2e-kit/RESULTS.md](../../evals/e2e-kit/RESULTS.md), Iteration 2.
+
+What it changes for this plan:
+- A kit brief command (improvement 1) is proposed as a new item before slice 4. It needs the owner's yes.
+- Improvements 3 to 6 and 9 join slice 2.
+- Improvement 7 joins slice 6, and improvement 8 joins slice 4.
+- Slice 8 is rerun after slices 2 and 4, against these numbers.
 
 ## Reported, not acted on
 

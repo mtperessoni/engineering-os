@@ -1,0 +1,22 @@
+# Each run's spec regraded: a fresh head server (3 of 3), then the base once (must fail on an assertion)
+﻿
+run           head_exit head                       base_exit base_error
+---           --------- ----                       --------- ----------
+cold-DESK-101         0   3 passed (17.1s)         1 Error: expect(locator).toBeVisible() failed
+cold-DESK-102         0   6 passed (7.6s)          1 Error: expect(locator).toHaveCount(expected)[
+cold-DESK-103         0   3 passed (3.7s)          1 Error: expect(locator).toHaveText(expected)[2
+cold-DESK-104         0   3 passed (12.5s)         1 Error: expect(locator).toBeVisible() failed
+cold-DESK-105         0   3 passed (11.1s)         1 Error: expect(locator).toContainText(expected)
+cold-DESK-106         0   3 passed (13.3s)         1 Error: expect(locator).toHaveCount(expected)[
+v1-DESK-101           0   5 passed (18.0s)         1 Error: AC-2: ticket listed in Closed
+v1-DESK-102           0   8 passed (9.9s)          1 Error: expect(locator).toHaveCount(expected)[
+v1-DESK-103           0   5 passed (11.4s)         1 Error: expect(locator).toHaveCount(expected)[
+v1-DESK-104           0   5 passed (11.7s)         1 Error: AC-1: no Billing ticket in the Support list
+v1-DESK-105           0   5 passed (9.2s)          1 Error: expect(locator).toContainText(expected)
+v1-DESK-106           0   5 passed (16.4s)         1 Error: expect(locator).toBeVisible() failed
+v2-DESK-101           0   8 passed (23.3s)         1 Error: expect(locator).toBeVisible() failed
+v2-DESK-102           0   8 passed (11.5s)         1 Error: expect(locator).toHaveCount(expected)[
+v2-DESK-103           0   5 passed (11.3s)         1 Error: expect(locator).toBeVisible() failed
+v2-DESK-104           0   8 passed (13.9s)         1 Error: expect(locator).toBeVisible() failed
+v2-DESK-105           0   5 passed (8.5s)          1 Error: expect(locator).toContainText(expected)
+v2-DESK-106           0   8 passed (19.1s)         1 Error: expect(locator).toBeVisible() failed

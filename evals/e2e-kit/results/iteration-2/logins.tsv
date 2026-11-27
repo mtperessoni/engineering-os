@@ -1,0 +1,21 @@
+# Head-server sign-in counter per run (/api/debug/logins), before and after; 4371 cold, 4372 kit v1, 4373 kit v2, 4380 the v2 build
+run	agent	port	logins_before	logins_after
+build-v2	a0700e99b22b786ae	4380	0	3
+cold-DESK-104	a1efba4e9cd00a1d5	4371	0	6
+v1-DESK-104	af26f79131e54e776	4372	3	4
+cold-DESK-105	a783a04778cd057d6	4371	6	13
+v1-DESK-105	a3f61ffe8b8285e73	4372	4	5
+cold-DESK-106	aa14ecf65b2b092e6	4371	13	17
+v2-DESK-104	a227e73b853341a4f	4373	2	2
+v1-DESK-106	adce1e1ec93fdd299	4372	5	6
+v2-DESK-105	a1760e03aae5ddd0e	4373	2	2
+cold-DESK-101	ad05308a598386138	4371	17	20
+v1-DESK-101	aaa257095fa6d1984	4372	6	7
+v2-DESK-106	ad48bedc83c29d3f8	4373	2	2
+cold-DESK-102	abd9e293029d87f24	4371	20	22
+v1-DESK-102	ab26d6d56bf7347ec	4372	7	8
+cold-DESK-103	aa4851ec91732c11e	4371	22	25
+v1-DESK-103	af4ff76727803f94c	4372	8	9
+v2-DESK-101	accee3ca7b25599fd	4373	2	
+v2-DESK-102	aa99ea440bc17beb4	4373	2(shared with v2-101)	
+v2-DESK-103	a0474f612d2610f06	4373	(shared with v2-102)	

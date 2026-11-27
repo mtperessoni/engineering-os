@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Desk: a small help-desk app for the e2e-kit eval (plan 067, slice 4). Node, no dependencies.
 //   node server.mjs [--port N] [--base]
-// --base (or DESK_BASE=1) serves the build before the three tickets of the eval: each spec must be red there.
-// Users: agent1 / agent-pw (role agent), admin1 / admin-pw (role admin). The sign-in takes about a second on purpose.
+// --base (or DESK_BASE=1) serves the build before the eval's tickets (DESK-101 to 106): each spec must be red there.
+// Users: agent1 / agent-pw (role agent, site Support), admin1 / admin-pw (role admin, sites Support and Billing). The
+// sign-in takes about a second on purpose. Sites (iteration 2): every ticket belongs to one; a call acts in the site of
+// its X-Desk-Site header, else the user's first site.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,14 +15,20 @@ const PORT = Number(args[args.indexOf('--port') + 1] || process.env.PORT || 4300
 const BASE = args.includes('--base') || process.env.DESK_BASE === '1';
 const PUBLIC = path.join(import.meta.dirname, 'public');
 
-const USERS = { agent1: { pw: 'agent-pw', role: 'agent', name: 'Ana Agent' }, admin1: { pw: 'admin-pw', role: 'admin', name: 'Dan Admin' } };
+const USERS = {
+  agent1: { pw: 'agent-pw', role: 'agent', name: 'Ana Agent', sites: ['Support'] },
+  admin1: { pw: 'admin-pw', role: 'admin', name: 'Dan Admin', sites: ['Support', 'Billing'] },
+};
 const sessions = new Map(); // token -> username
 let logins = 0;
 
 const SUBJECTS = ['Printer jams', 'VPN drops', 'Password reset', 'Laptop slow', 'Email bounce', 'Monitor flicker', 'Badge broken', 'Wi-Fi weak'];
 let nextId = 1;
 const tickets = [];
-for (let i = 0; i < 64; i++) tickets.push({ id: nextId++, title: `${SUBJECTS[i % SUBJECTS.length]} #${100 + i}`, status: 'Open', assignee: i % 3 ? 'agent1' : 'admin1' });
+for (let i = 0; i < 64; i++) tickets.push({ id: nextId++, title: `${SUBJECTS[i % SUBJECTS.length]} #${100 + i}`, status: 'Open', assignee: i % 3 ? 'agent1' : 'admin1', site: 'Support' });
+const BILLING = ['Invoice wrong', 'Refund pending', 'Card declined', 'Plan change'];
+for (let i = 0; i < 24; i++) tickets.push({ id: nextId++, title: `${BILLING[i % BILLING.length]} #${300 + i}`, status: 'Open', assignee: 'admin1', site: 'Billing' });
+for (let i = 0; i < 6; i++) tickets.push({ id: nextId++, title: `Archived request #${500 + i}`, status: 'Closed', assignee: 'agent1', site: 'Support', closedBy: 'Dan Admin' });
 
 const send = (res, code, body, headers = {}) => {
   const json = typeof body !== 'string';
@@ -41,6 +49,14 @@ const readBody = (req) => new Promise((resolve) => {
   });
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The site a call acts in: its X-Desk-Site header when the user has that site, else the user's first site. */
+const siteOf = (req, user) => {
+  const asked = req.headers['x-desk-site'];
+  if (!asked) return user.sites[0];
+  return user.sites.includes(asked) ? asked : null;
+};
+// Before DESK-106 a reassignment answered 200 but kept the old assignee. Before DESK-105 the drawer did not say who
+// closed a ticket (the page reads `closedBy` only at head). Before DESK-104 the list ignored the site.
 const page = (name) => fs.readFileSync(path.join(PUBLIC, name), 'utf8').replace('__BASE__', BASE ? '1' : '0');
 
 async function api(req, res, url, user) {
@@ -60,13 +76,16 @@ async function api(req, res, url, user) {
   }
   if (url.pathname === '/api/debug/logins') return send(res, 200, { logins });
   if (!user) return send(res, 401, { error: 'Sign in first' });
-  if (url.pathname === '/api/me') return send(res, 200, { username: user.username, name: user.name, role: user.role });
+  if (url.pathname === '/api/me') return send(res, 200, { username: user.username, name: user.name, role: user.role, sites: user.sites });
+  const site = siteOf(req, user);
+  if (!site) return send(res, 403, { error: `No access to site ${req.headers['x-desk-site']}` });
   if (url.pathname === '/api/tickets' && req.method === 'GET') {
     const q = (url.searchParams.get('q') || '').toLowerCase();
     const status = url.searchParams.get('status') || 'Open';
     const size = Number(url.searchParams.get('size') || 20);
     const pageNo = Number(url.searchParams.get('page') || 1);
-    let rows = tickets.filter((t) => t.status === status);
+    const mine = url.searchParams.get('assignee') === 'me';
+    let rows = tickets.filter((t) => t.status === status && (BASE || t.site === site) && (!mine || t.assignee === user.username));
     // Before DESK-103 the search filtered only the requested page, so a match on a later page was never found.
     if (BASE) rows = rows.slice((pageNo - 1) * size, pageNo * size).filter((t) => t.title.toLowerCase().includes(q));
     else rows = rows.filter((t) => t.title.toLowerCase().includes(q));
@@ -77,7 +96,7 @@ async function api(req, res, url, user) {
   if (url.pathname === '/api/tickets' && req.method === 'POST') {
     const b = await readBody(req);
     if (!b.title) return send(res, 400, { error: 'title is required' });
-    const t = { id: nextId++, title: String(b.title), status: 'Open', assignee: b.assignee || user.username };
+    const t = { id: nextId++, title: String(b.title), status: 'Open', assignee: b.assignee || user.username, site };
     tickets.unshift(t);
     return send(res, 201, t);
   }
@@ -87,16 +106,25 @@ async function api(req, res, url, user) {
     if (!t) return send(res, 404, { error: 'No such ticket' });
     if (req.method === 'GET') return send(res, 200, t);
     if (req.method === 'DELETE') { tickets.splice(tickets.indexOf(t), 1); return send(res, 200, { ok: true }); }
+    if (!m[2] && req.method === 'PATCH') {
+      const b = await readBody(req);
+      if (user.role !== 'admin') return send(res, 403, { error: 'Admins only' });
+      if (b.assignee && !USERS[b.assignee]) return send(res, 400, { error: `No user ${b.assignee}` });
+      if (b.assignee && !USERS[b.assignee].sites.includes(t.site)) return send(res, 400, { error: `${b.assignee} has no access to site ${t.site}` });
+      await sleep(600);
+      if (!BASE && b.assignee) t.assignee = b.assignee;
+      return send(res, 200, t);
+    }
     if (m[2] && req.method === 'POST') {
       await sleep(1500);
       // Before DESK-101 the close answered 200 but never changed the status.
-      if (!BASE) t.status = 'Closed';
+      if (!BASE) { t.status = 'Closed'; t.closedBy = user.name; }
       return send(res, 200, t);
     }
   }
   if (url.pathname === '/api/users') {
     if (user.role !== 'admin') return send(res, 403, { error: 'Admins only' });
-    return send(res, 200, Object.entries(USERS).map(([username, u]) => ({ username, name: u.name, role: u.role })));
+    return send(res, 200, Object.entries(USERS).map(([username, u]) => ({ username, name: u.name, role: u.role, sites: u.sites })));
   }
   return send(res, 404, { error: 'Not found' });
 }

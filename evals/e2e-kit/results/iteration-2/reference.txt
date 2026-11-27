@@ -1,0 +1,34 @@
+# Reference specs at the fixture after review fixes: head x3, then base once
+  ok  1 reference.spec.ts:15:1 › DESK-101 closing a ticket moves it to Closed (4.5s)
+  ok  2 reference.spec.ts:33:1 › DESK-102 the Admin link and the Users page are for admins only (2.3s)
+  ok  3 reference.spec.ts:43:1 › DESK-103 the search finds a ticket on a later page (1.9s)
+  ok  4 reference.spec.ts:55:1 › DESK-104 the list shows only the chosen site (3.7s)
+  ok  5 reference.spec.ts:69:1 › DESK-105 a closed ticket says who closed it (2.1s)
+  ok  6 reference.spec.ts:78:1 › DESK-106 a reassigned ticket shows in the agent Mine tab (5.0s)
+  ok  7 reference.spec.ts:15:1 › DESK-101 closing a ticket moves it to Closed (5.0s)
+  ok  8 reference.spec.ts:33:1 › DESK-102 the Admin link and the Users page are for admins only (2.3s)
+  ok  9 reference.spec.ts:43:1 › DESK-103 the search finds a ticket on a later page (1.9s)
+  ok 10 reference.spec.ts:55:1 › DESK-104 the list shows only the chosen site (3.7s)
+  ok 11 reference.spec.ts:69:1 › DESK-105 a closed ticket says who closed it (2.1s)
+  ok 12 reference.spec.ts:78:1 › DESK-106 a reassigned ticket shows in the agent Mine tab (5.0s)
+  ok 13 reference.spec.ts:15:1 › DESK-101 closing a ticket moves it to Closed (4.5s)
+  ok 14 reference.spec.ts:33:1 › DESK-102 the Admin link and the Users page are for admins only (2.2s)
+  ok 15 reference.spec.ts:43:1 › DESK-103 the search finds a ticket on a later page (1.9s)
+  ok 16 reference.spec.ts:55:1 › DESK-104 the list shows only the chosen site (3.7s)
+  ok 17 reference.spec.ts:69:1 › DESK-105 a closed ticket says who closed it (2.0s)
+  ok 18 reference.spec.ts:78:1 › DESK-106 a reassigned ticket shows in the agent Mine tab (5.0s)
+  18 passed (1.1m)
+--- base
+  x  1 reference.spec.ts:15:1 › DESK-101 closing a ticket moves it to Closed (9.4s)
+  x  2 reference.spec.ts:33:1 › DESK-102 the Admin link and the Users page are for admins only (6.1s)
+  x  3 reference.spec.ts:43:1 › DESK-103 the search finds a ticket on a later page (7.0s)
+  x  4 reference.spec.ts:55:1 › DESK-104 the list shows only the chosen site (7.0s)
+  x  5 reference.spec.ts:69:1 › DESK-105 a closed ticket says who closed it (7.1s)
+  x  6 reference.spec.ts:78:1 › DESK-106 a reassigned ticket shows in the agent Mine tab (10.0s)
+    Error: expect(locator).toHaveCount(expected) failed
+    Error: expect(locator).toHaveCount(expected) failed
+    Error: expect(locator).toHaveText(expected) failed
+    Error: expect(locator).toHaveText(expected) failed
+    Error: expect(locator).toContainText(expected) failed
+    Error: expect(locator).toHaveCount(expected) failed
+  6 failed
