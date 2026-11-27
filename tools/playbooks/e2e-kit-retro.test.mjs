@@ -112,3 +112,12 @@ test('review 2026-11-27: the retro fits every playbook that reaches it, and its 
   assert.match(f, /starts it once from the run's tree/, 'the e2e subagent stopped its servers before it returned');
   assert.match(f, /Skip the retro when the owner stopped the run or an `X-BUDGET` exit fired/);
 });
+
+test('the template ships the log the retro and the harvest append to, and keeps installs and output out of the kit git', T, () => {
+  const T2 = path.join(CORE, 'playbooks', 'e2e-kit', 'assets', 'kit-template');
+  const log = fs.readFileSync(path.join(T2, 'harvest-log.md'), 'utf8');
+  assert.match(log, /^# Harvest log/m);
+  assert.match(log, /retro/);
+  const ignore = fs.readFileSync(path.join(T2, '.gitignore'), 'utf8').split(/\r?\n/);
+  for (const p of ['node_modules/', '.env', 'test-results/', 'playwright-report/']) assert.ok(ignore.includes(p), p);
+});

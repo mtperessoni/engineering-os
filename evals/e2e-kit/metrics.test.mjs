@@ -53,3 +53,35 @@ test('context read is the characters of every tool result; app-source reads excl
   assert.equal(m.context_chars, 1500);
   assert.equal(m.app_source_reads, 2);
 });
+
+test('a time window splits one transcript: the run before the retro message, the retro after it', T, () => {
+  const text = [
+    use(1, 1, 'Read'), result(1, 1, 'aaaa'),
+    use(2, 2, 'PowerShell', 'npx playwright test a'), result(3, 2, '1 passed'),
+    use(10, 3, 'Read'), result(10, 3, 'bb'),
+    use(12, 4, 'Edit'), result(12, 4, 'c'),
+  ].join('\n');
+  const run = metrics(text, { until: at(5) });
+  assert.equal(run.calls, 2);
+  assert.equal(run.context_chars, 12);
+  const retro = metrics(text, { since: at(5) });
+  assert.equal(retro.calls, 2);
+  assert.equal(retro.wall_min, 2);
+  assert.equal(retro.runner_invocations, 0);
+});
+
+test('in a window, a line with no timestamp is counted in neither part', T, () => {
+  const bare = JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tx', content: 'z'.repeat(50) }] } });
+  const text = [use(1, 1, 'Read'), result(1, 1, 'aa'), bare, use(10, 2, 'Read'), result(10, 2, 'b')].join('\n');
+  assert.equal(metrics(text, { until: at(5) }).context_chars + metrics(text, { since: at(5) }).context_chars, 3);
+  assert.equal(metrics(text).context_chars, 53);
+});
+
+test('a failed invocation on a base port is the expected red, not a head failure', T, () => {
+  const text = [
+    use(1, 1, 'PowerShell', "$env:E2E_BASE_URL='http://127.0.0.1:4411'; npx playwright test a --repeat-each 3"), result(2, 1, '3 passed'),
+    use(3, 2, 'PowerShell', "$env:E2E_BASE_URL='http://127.0.0.1:4404'; npx playwright test a"), result(4, 2, '1 failed'),
+  ].join('\n');
+  assert.equal(metrics(text).runner_failed_head, 1);
+  assert.equal(metrics(text, { basePorts: ['4404'] }).runner_failed_head, 0);
+});

@@ -1,0 +1,14 @@
+# The retro arm's kit after the three Kit retros (2026-11-27), gated once more by the main thread on the arm's head 4412
+npm run check: exit 0
+full suite (npx playwright test, every project): exit 0, 17 passed (kit v3's full suite was 15 of 15, plan 068's review log; the 2 promoted specs make 17)
+
+commits since kit v3 (2945f6b):
+9a29f8d Kit retro DESK-106: reassign to Mine regression spec and a two-identity trap
+192e7bd Kit retro DESK-105: closed-by regression spec, TicketDrawer.closedBy, catalog rows
+
+files (added, deleted lines):
+5	3	catalog.md
+4	0	harvest-log.md
+4	0	pages/desk.ts
+23	0	specs/regression/reassign/mine.spec.ts
+14	0	specs/regression/ticket-drawer/closed-by.spec.ts

@@ -144,3 +144,85 @@ The same kit v1 now takes 18 calls and 45k tokens, against 12 and 29k in iterati
 ## Rerun
 
 Prepare the servers and folders as `README.md` says. Write one brief per run from `run-brief.md`. Then run `node evals/e2e-kit/metrics.mjs <subagent transcript> --label <arm/case/trial>`. A subagent's transcript is `<session>/subagents/agent-<id>.jsonl`, not the task's output file.
+
+# Iteration 3 (2026-11-27): does the Kit retro make later runs better?
+
+Plan 068 D13 ends every run that proves through the kit with a Kit retro (`playbooks/e2e-kit/references/retro.md`). This iteration asks whether a kit that learns from its runs serves later runs better than the same kit kept as built.
+
+**Setup.**
+- **Arms.** Both start from kit v3, the kit at Core `8655722`, commit `2945f6b`.
+  - `static`: every run gets a fresh clone of kit v3.
+  - `retro`: the learning runs DESK-104, 105 and 106 each end with a Kit retro. The retro is run in the same agent, continued by its ID, and it commits to the arm's kit. Each later run clones the evolved kit.
+- **Order.** Both arms prove the new cases DESK-107 (two identities' Mine tabs after a reassignment) and DESK-108 (Closed by names the closer) twice each.
+- **Servers.** Each arm has its own head server (4411 and 4412). Each case has its own base, red only on its own change (`--base <key>`).
+- **Grading.** 14 runs, all graded by `grade.mjs` per criterion. Each spec is rerun 3 of 3 at a fresh head (4401) and once at its base, from the run's folder.
+- **Evidence.** `results/iteration-3/`:
+  - `grade.jsonl`
+  - `metrics.jsonl`, with each retro measured on its own through `--since`
+  - `retro.tsv`
+  - `logins.tsv`
+  - `locators.tsv`
+  - `runs.tsv`, with the agents and times
+  - `reds.tsv`, each run's head reds as its report states them, against `metrics.mjs`
+  - `kit-evolved.txt`, the evolved kit's check, full suite, commits and line counts
+
+## Results
+
+**Right.** 14 of 14 (confirmed, `grade.jsonl`). Every spec asserts every criterion by its id, is green 3 of 3 at head, and is red at its base on a criterion's assertion. AC-2 is the red in 106, 107 and 108; there the toast of AC-1 shows at the base too.
+
+**What the retros did** (confirmed, `retro.tsv` and the evolved kit):
+
+| Retro | Result | Cost |
+|---|---|---|
+| 104 | Nothing to add: the run used only capabilities, with no red | 0.6 min, 6 calls, 16k tokens |
+| 105 | Promoted the run's spec to `ticket-drawer`; added `TicketDrawer.closedBy()` and 3 catalog rows | 1.9 min, 12 calls, 24k tokens |
+| 106 | Promoted the run's spec to `reassign` (the Mine tab after a reassignment); added a two-identity trap | 1.4 min, 13 calls, 19k tokens |
+
+- **Total cost:** 3.9 minutes and 59k new tokens, about 1.3 minutes and 20k per retro. The minutes are the active span, from the first to the last transcript line after the retro message. They leave out the wait before the agent resumes, so `runs.tsv`'s start-to-end bounds give more: 2.7 minutes for retro 106.
+- **The evolved kit is clean** (`kit-evolved.txt`). It is 2 commits, 50 lines added and 3 catalog rows extended, with no line that worked before changed. `npm run check` passes. The full suite is 17 of 17 on the arm's head: kit v3's 15 plus the 2 promoted specs. `harvest-log.md` has the 2 retro lines. Each retro cloned, gated, fast-forwarded and unlinked its `node_modules` junction before removing the clone.
+
+**The later runs, DESK-107 and 108**, two trials each, are medians per arm over 4 runs (`metrics.jsonl`). Reds are the runs' own reports (`reds.tsv`). `metrics.mjs` `runner_failed_head` matches them in 13 of 14 runs; it misses retro 108 t2's red, which passed the tool timeout and finished in the background.
+
+| | static | retro |
+|---|---|---|
+| Right | 4 of 4 | 4 of 4 |
+| Runs with a red before the first green | 2 of 4 | 3 of 4 |
+| Wall minutes | 2.25 | 2.8 |
+| Tool calls | 15.5 | 16.5 |
+| Context read (characters) | 47.5k | 47.2k |
+| New tokens | 45k | 46k |
+| Raw locators in the spec | 1 | 1 |
+| Logins | 0 | 0 |
+
+Every red before a green was the spec's own mistake, on a trap the kit did not record. None was the assertion.
+- **The drawer's `Assignee:` shows the username, while `Closed by:` shows the display name.** This hit both arms, in 3 of the 4 DESK-108 runs.
+- **The admin's reassign save lands after the drawer closes.** The second identity read its Mine tab before the toast (retro 107 t2).
+- **The app removes the drawer itself on close, so `drawer.dismiss()` waits forever.** One invocation took 3.3 minutes (retro 108 t2).
+- **`Toast.expectShown` takes no message.** Three runs had to assert the toast's locator themselves to carry the AC id.
+
+## What this shows, and what it does not
+
+- **Confirmed: the retro works as designed.** It added only what a run lacked, behind gates, and never broke the kit. It costs about 1.3 minutes and 20k tokens per run. It also said `Nothing to add` when that was true.
+- **Confirmed: in this chain, the retro's additions did not make DESK-107 and 108 faster or more right.** Both arms are right 4 of 4. The retro arm is not better on reds, wall time, calls or context. Its higher wall median comes from its two runs with a red, 3.5 and 4.9 minutes, so the two arms are within noise at two trials.
+- **Why (probable).** The retros recorded what 104 to 106 met: the Closed-by drawer and the Mine tab after a reassignment. The traps that cost the later runs lie in the same screens but were never met by a learning run: the assignee's username, the save race, the self-removing drawer and the toast without a message. All four show up in the later runs' own trap lines, so a retro after 107 or 108 would have recorded them. That was not measured here.
+- **So the evolution pays only when later tickets meet the traps earlier runs met.** Three learning runs with no red gave the retro little to learn: §2's main source, "every red that was not the assertion", was empty in all three. The gain needs either more runs on the same screens, or retros that also record traps a run found without a red. The second is the cheaper path.
+- **The baseline was already strong.** Kit v3 runs reach their first runner call at about 0.5 minutes, with 0 logins and about 1 raw locator. That leaves the retro little room on this fixture.
+
+## Findings (for a later delivery; [R-SCOPE-03])
+
+| # | Finding (evidence) | Change |
+|---|---|---|
+| 1 | All four traps that cost the later runs were in their own reports, yet a retro reads only reds and missing capabilities (§2) | `retro.md` §2: also read the traps the run's hand-back names, each checked against the catalog |
+| 2 | `Toast.expectShown` takes no message: 3 runs asserted the toast's locator by hand to carry the AC id | Core template: page-object assertions take an optional message (a Core candidate, never from a project's retro) |
+| 3 | `metrics.mjs` took only port 4312 as a base, so every per-ticket base red counted as a head failure. `failures_before_first_green` also counts base reds. An invocation past the tool timeout is not seen | The base port is fixed in this iteration: `--base-port`, with a test. The other two remain: read the runner's exit from its output file, not from the tool result |
+| 4 | The grader missed a criterion asserted through a helper whose message is `${id}: …` (retro 107 t2). The independent review found more: a criterion "asserted" by an `expect` with no message, or by a commented-out one; a head check that held for any count of repeats; and a base read from its first failure only | Fixed in this iteration, with a test each. Every run was regraded from its saved reports with the fixed version, and all 14 are still right |
+| 5 | Runs wrote their outputs in shared folders (the state folder, the runs' parent) | `run-brief.md`: name an output folder per run |
+
+## Rerun (iteration 3)
+
+1. Start one grading head, one head per arm, and five bases: `node evals/fixtures/desk-app/server.mjs --port <p> [--base DESK-10x]`.
+2. Clone kit v3 once per run. In the retro arm, clone from the arm's kit after each retro.
+3. Fill `run-brief.md` per run.
+4. After the run's report, continue the same agent with the Kit retro task (the kit path, the arm's head, and the record file in place of `report.md`). Record the time you send it.
+5. Measure the run with `metrics.mjs --base-port <its base> --until <that time>`, and the retro with `--since` it.
+6. Grade each spec with `grade.mjs` on JSON reports of a 3-of-3 head run and a base run.

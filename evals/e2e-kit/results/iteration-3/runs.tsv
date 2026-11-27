@@ -1,0 +1,21 @@
+# Each run: its name, its subagent id (transcript <session>/subagents/agent-<id>.jsonl) and its dispatch time; retro_start and retro_end bound each Kit retro
+static-DESK-104	a8c0fb673a601bd57	2026-11-27T16:23:35Z
+retro-DESK-104	a5050a5f624a9e4dd	2026-11-27T16:23:35Z
+retro-DESK-104	retro_start	2026-11-27T16:27:17Z
+retro-DESK-104	retro_end	2026-11-27T16:28:10Z
+static-DESK-105	a31af2f8b73cb797e	2026-11-27T16:28:10Z
+retro-DESK-105	aeb2e02675484400e	2026-11-27T16:28:10Z
+retro-DESK-105	retro_start	2026-11-27T16:30:15Z
+static-DESK-106	ae8e85a02560bfbd4	2026-11-27T16:31:09Z
+retro-DESK-105	retro_end	2026-11-27T16:32:24Z
+retro-DESK-106	ac1084a22c5ac7bf5	2026-11-27T16:32:24Z
+static-DESK-107-t1	aa48181d8d1c80561	2026-11-27T16:33:39Z
+retro-DESK-106	retro_start	2026-11-27T16:34:17Z
+retro-DESK-106	retro_end	2026-11-27T16:36:59Z
+static-DESK-107-t2	ab6505e956d2c3172	2026-11-27T16:37:21Z
+retro-DESK-107-t1	ac9bc3fafec16b438	2026-11-27T16:37:21Z
+retro-DESK-107-t2	af8a86a5f9f547ed6	2026-11-27T16:41:45Z
+static-DESK-108-t1	a8d3a4d9eb6b121b0	2026-11-27T16:41:45Z
+static-DESK-108-t2	a488649c8b93642b2	not recorded (dispatched after static-DESK-108-t1 ended)
+retro-DESK-108-t1	a0d288f9ecd03e153	not recorded (dispatched with static-DESK-108-t2)
+retro-DESK-108-t2	a1a38e53fade46a23	not recorded (dispatched after retro-DESK-108-t1 ended)

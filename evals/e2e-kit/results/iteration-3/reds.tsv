@@ -1,0 +1,16 @@
+# Head reds before the first green, as each run's own report states them (its 15-line hand-back), against metrics.mjs runner_failed_head (--base-port).
+run	reported_reds	runner_failed_head	cause (from the report)
+static-DESK-104	0	0	-
+static-DESK-105	0	0	-
+static-DESK-106	0	0	-
+static-DESK-107-t1	0	0	-
+static-DESK-107-t2	0	0	-
+static-DESK-108-t1	1	1	asserted "Assignee: Ana Agent"; the drawer shows the username
+static-DESK-108-t2	1	1	asserted "Assignee: Ana Agent"; the drawer shows the username
+retro-DESK-104	0	0	-
+retro-DESK-105	0	0	-
+retro-DESK-106	0	0	-
+retro-DESK-107-t1	0	0	-
+retro-DESK-107-t2	1	1	the agent read its Mine tab before the reassign save landed (no wait for the toast)
+retro-DESK-108-t1	1	1	asserted the display name in the Assignee line; the drawer shows the username
+retro-DESK-108-t2	1	0	drawer.dismiss() after the close: the app removes the drawer, the click waited; the invocation passed the tool timeout and finished in the background, which the transcript does not show as a failure

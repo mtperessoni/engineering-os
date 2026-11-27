@@ -1,6 +1,7 @@
 // Desk page: hash routes #/tickets and #/admin/users, a virtualized ticket list, a drawer, a confirm and a toast; a site
 // switcher (the site is kept in sessionStorage, per tab), a Mine tab and an admin's reassignment.
-const BASE = document.body.dataset.base === '1';
+// The keys of the tickets whose bug this build still has (the server's --base); empty at head.
+const BUGS = new Set((document.body.dataset.base || '').split(',').filter(Boolean));
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const api = async (p, o = {}) => {
@@ -26,7 +27,7 @@ async function boot() {
   document.getElementById('me').textContent = me.name;
   siteSwitcher();
   // Before DESK-102 the Admin link was shown to every role.
-  if (BASE || me.role === 'admin') document.getElementById('nav').append($('<a href="#/admin/users">Admin</a>'));
+  if (BUGS.has('DESK-102') || me.role === 'admin') document.getElementById('nav').append($('<a href="#/admin/users">Admin</a>'));
   document.getElementById('signout').onclick = async () => { await fetch('/api/session', { method: 'DELETE' }); sessionStorage.removeItem('desk.site'); location.href = '/login'; };
   window.addEventListener('hashchange', route);
   route();
@@ -127,7 +128,7 @@ function drawer(t) {
   const d = $(`<aside class="drawer" role="dialog" aria-label="Ticket ${t.id}">
     <button aria-label="Close">×</button>
     <h3>${esc(t.title)}</h3><p>Status: <span data-status>${esc(t.status)}</span></p><p>Assignee: <span data-assignee>${esc(t.assignee)}</span></p>
-    ${!BASE && t.closedBy ? `<p>Closed by: ${esc(t.closedBy)}</p>` : ''}
+    ${!BUGS.has('DESK-105') && t.closedBy ? `<p>Closed by: ${esc(t.closedBy)}</p>` : ''}
     ${t.status === 'Open' && me.role === 'admin' ? '<button aria-haspopup="listbox">Reassign</button>' : ''}
     ${t.status === 'Open' ? '<button>Close ticket</button>' : ''}
   </aside>`);

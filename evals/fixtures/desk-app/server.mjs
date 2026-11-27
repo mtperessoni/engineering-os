@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Desk: a small help-desk app for the e2e-kit eval (plan 067, slice 4). Node, no dependencies.
-//   node server.mjs [--port N] [--base]
-// --base (or DESK_BASE=1) serves the build before the eval's tickets (DESK-101 to 106): each spec must be red there.
+//   node server.mjs [--port N] [--base [DESK-107,DESK-108]]
+// --base (or DESK_BASE=1) serves the build before every eval ticket (DESK-101 to 108). --base <keys> serves the build
+// just before those tickets only, as a ticket's real base is the commit before it (iteration 3): each spec must be red
+// at its own base, on its own criterion.
 // Users: agent1 / agent-pw (role agent, site Support), admin1 / admin-pw (role admin, sites Support and Billing). The
 // sign-in takes about a second on purpose. Sites (iteration 2): every ticket belongs to one; a call acts in the site of
 // its X-Desk-Site header, else the user's first site.
@@ -12,7 +14,18 @@ import path from 'node:path';
 
 const args = process.argv.slice(2);
 const PORT = Number(args[args.indexOf('--port') + 1] || process.env.PORT || 4300);
-const BASE = args.includes('--base') || process.env.DESK_BASE === '1';
+const KEYS = ['DESK-101', 'DESK-102', 'DESK-103', 'DESK-104', 'DESK-105', 'DESK-106', 'DESK-107', 'DESK-108'];
+const baseAt = args.indexOf('--base');
+const baseArg = baseAt >= 0 ? args[baseAt + 1] ?? '' : '';
+/** The tickets whose bug this server still has: none at head, all with a bare --base, the listed ones otherwise. */
+const listed = baseArg && !baseArg.startsWith('--') ? baseArg.split(',') : null;
+if (listed?.some((k) => !KEYS.includes(k))) {
+  console.error(`--base ${baseArg}: unknown ticket key; known: ${KEYS.join(', ')}`);
+  process.exit(2);
+}
+const BUGS = new Set(baseAt < 0 && process.env.DESK_BASE !== '1' ? [] : listed ?? KEYS);
+const bug = (key) => BUGS.has(key);
+const BASE = BUGS.size > 0;
 const PUBLIC = path.join(import.meta.dirname, 'public');
 
 const USERS = {
@@ -25,10 +38,10 @@ let logins = 0;
 const SUBJECTS = ['Printer jams', 'VPN drops', 'Password reset', 'Laptop slow', 'Email bounce', 'Monitor flicker', 'Badge broken', 'Wi-Fi weak'];
 let nextId = 1;
 const tickets = [];
-for (let i = 0; i < 64; i++) tickets.push({ id: nextId++, title: `${SUBJECTS[i % SUBJECTS.length]} #${100 + i}`, status: 'Open', assignee: i % 3 ? 'agent1' : 'admin1', site: 'Support' });
+for (let i = 0; i < 64; i++) { const a = i % 3 ? 'agent1' : 'admin1'; tickets.push({ id: nextId++, title: `${SUBJECTS[i % SUBJECTS.length]} #${100 + i}`, status: 'Open', assignee: a, createdBy: a, site: 'Support' }); }
 const BILLING = ['Invoice wrong', 'Refund pending', 'Card declined', 'Plan change'];
-for (let i = 0; i < 24; i++) tickets.push({ id: nextId++, title: `${BILLING[i % BILLING.length]} #${300 + i}`, status: 'Open', assignee: 'admin1', site: 'Billing' });
-for (let i = 0; i < 6; i++) tickets.push({ id: nextId++, title: `Archived request #${500 + i}`, status: 'Closed', assignee: 'agent1', site: 'Support', closedBy: 'Dan Admin' });
+for (let i = 0; i < 24; i++) tickets.push({ id: nextId++, title: `${BILLING[i % BILLING.length]} #${300 + i}`, status: 'Open', assignee: 'admin1', createdBy: 'admin1', site: 'Billing' });
+for (let i = 0; i < 6; i++) tickets.push({ id: nextId++, title: `Archived request #${500 + i}`, status: 'Closed', assignee: 'agent1', createdBy: 'agent1', site: 'Support', closedBy: 'Dan Admin' });
 
 const send = (res, code, body, headers = {}) => {
   const json = typeof body !== 'string';
@@ -56,8 +69,10 @@ const siteOf = (req, user) => {
   return user.sites.includes(asked) ? asked : null;
 };
 // Before DESK-106 a reassignment answered 200 but kept the old assignee. Before DESK-105 the drawer did not say who
-// closed a ticket (the page reads `closedBy` only at head). Before DESK-104 the list ignored the site.
-const page = (name) => fs.readFileSync(path.join(PUBLIC, name), 'utf8').replace('__BASE__', BASE ? '1' : '0');
+// closed a ticket (the page reads `closedBy` only at head). Before DESK-104 the list ignored the site. Before DESK-107
+// the Mine tab listed the tickets you created, not the ones assigned to you. Before DESK-108 a close recorded the
+// assignee as the one who closed it. The page gets the open bugs' keys (DESK-102 and 105 live in it).
+const page = (name) => fs.readFileSync(path.join(PUBLIC, name), 'utf8').replace('__BASE__', [...BUGS].join(','));
 
 async function api(req, res, url, user) {
   if (url.pathname === '/api/session' && req.method === 'POST') {
@@ -85,18 +100,20 @@ async function api(req, res, url, user) {
     const size = Number(url.searchParams.get('size') || 20);
     const pageNo = Number(url.searchParams.get('page') || 1);
     const mine = url.searchParams.get('assignee') === 'me';
-    let rows = tickets.filter((t) => t.status === status && (BASE || t.site === site) && (!mine || t.assignee === user.username));
+    const isMine = (t) => (bug('DESK-107') ? t.createdBy : t.assignee) === user.username;
+    let rows = tickets.filter((t) => t.status === status && (bug('DESK-104') || t.site === site) && (!mine || isMine(t)));
     // Before DESK-103 the search filtered only the requested page, so a match on a later page was never found.
-    if (BASE) rows = rows.slice((pageNo - 1) * size, pageNo * size).filter((t) => t.title.toLowerCase().includes(q));
+    const pageBug = bug('DESK-103');
+    if (pageBug) rows = rows.slice((pageNo - 1) * size, pageNo * size).filter((t) => t.title.toLowerCase().includes(q));
     else rows = rows.filter((t) => t.title.toLowerCase().includes(q));
     const total = rows.length;
-    const items = BASE ? rows : rows.slice((pageNo - 1) * size, pageNo * size);
-    return send(res, 200, { items, total: BASE ? tickets.filter((t) => t.status === status).length : total, page: pageNo, size });
+    const items = pageBug ? rows : rows.slice((pageNo - 1) * size, pageNo * size);
+    return send(res, 200, { items, total: pageBug ? tickets.filter((t) => t.status === status).length : total, page: pageNo, size });
   }
   if (url.pathname === '/api/tickets' && req.method === 'POST') {
     const b = await readBody(req);
     if (!b.title) return send(res, 400, { error: 'title is required' });
-    const t = { id: nextId++, title: String(b.title), status: 'Open', assignee: b.assignee || user.username, site };
+    const t = { id: nextId++, title: String(b.title), status: 'Open', assignee: b.assignee || user.username, createdBy: user.username, site };
     tickets.unshift(t);
     return send(res, 201, t);
   }
@@ -112,13 +129,13 @@ async function api(req, res, url, user) {
       if (b.assignee && !USERS[b.assignee]) return send(res, 400, { error: `No user ${b.assignee}` });
       if (b.assignee && !USERS[b.assignee].sites.includes(t.site)) return send(res, 400, { error: `${b.assignee} has no access to site ${t.site}` });
       await sleep(600);
-      if (!BASE && b.assignee) t.assignee = b.assignee;
+      if (!bug('DESK-106') && b.assignee) t.assignee = b.assignee;
       return send(res, 200, t);
     }
     if (m[2] && req.method === 'POST') {
       await sleep(1500);
       // Before DESK-101 the close answered 200 but never changed the status.
-      if (!BASE) { t.status = 'Closed'; t.closedBy = user.name; }
+      if (!bug('DESK-101')) { t.status = 'Closed'; t.closedBy = bug('DESK-108') ? USERS[t.assignee]?.name : user.name; }
       return send(res, 200, t);
     }
   }
@@ -138,4 +155,4 @@ const server = http.createServer(async (req, res) => {
   if (!user) return send(res, 302, '', { location: `/login?next=${encodeURIComponent(url.pathname)}` });
   return send(res, 200, page('index.html'));
 });
-server.listen(PORT, '127.0.0.1', () => console.log(`desk ${BASE ? 'base' : 'head'} on http://127.0.0.1:${PORT} pid ${process.pid}`));
+server.listen(PORT, '127.0.0.1', () => console.log(`desk ${BASE ? `base (${[...BUGS].join(',')})` : 'head'} on http://127.0.0.1:${PORT} pid ${process.pid}`));

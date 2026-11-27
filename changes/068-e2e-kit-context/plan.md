@@ -300,6 +300,30 @@ Proof: kit v3 is eval kit v2 with these files copied in, which is the harvest's 
 
 `metrics.mjs` gained `context_chars` and `app_source_reads`, which give iteration 2's context numbers their evidence (`evals/e2e-kit/results/iteration-2/context.tsv`).
 
+## Eval iteration 3: the Kit retro's evolution (2026-11-27)
+
+The owner asked for the eval to be carried to the end ("siga em frente, implemente tudo e faça o eval ao fim").
+
+Prerequisites done first, each with a test:
+- the template now ships `harvest-log.md` and `.gitignore` (improvement 5, partly);
+- `metrics.mjs` takes `--since` and `--until`, so a retro is measured apart from its run;
+- `grade.mjs` grades per criterion (the review's Low);
+- the fixture serves a base per ticket (`--base <key>`);
+- two new cases, DESK-107 and DESK-108, with reference specs green 3 of 3 at head and red at each base.
+
+Result ([RESULTS.md](../../evals/e2e-kit/RESULTS.md#iteration-3-2026-11-27-does-the-kit-retro-make-later-runs-better)):
+- 14 of 14 runs are right;
+- the three retros cost about 1.3 minutes and 20k tokens each;
+- they added 2 promoted specs, a page-object method and catalog lines, all gated, with the evolved kit's full suite 17 of 17;
+- they did not make DESK-107 and 108 faster or more right than the static kit, within the noise of two trials.
+
+The traps that cost the later runs were never met by a learning run, and all four were in the later runs' own reports. So the next lever is in `retro.md` §2: also read the traps a run reports without a red. It is listed with four other findings in RESULTS.md and is not applied here ([R-SCOPE-03]).
+
+The review was 1 of 5 rounds and found no Critical or High issues; it found 5 Medium and 6 Low.
+- The fixes cover the grader (an unlabelled or commented-out `expect`, a repeat count that always held, the base read from its first failure only), `metrics.mjs` (a fixed base port, lines with no timestamp counted in both windows) and the fixture (an unknown `--base` key now fails).
+- Each fix has a test, except the fixture's, which was checked by hand (exit 2).
+- The evidence the review found missing was added: `reds.tsv`, `kit-evolved.txt` and the last three runs in `runs.tsv`. All 14 runs were regraded and re-measured with the fixed tools; all 14 are still right.
+
 ## Reported, not acted on
 
 The second client project's tracked suite holds default credentials in a tracked file. That is a finding for that repository's owner ([R-SCOPE-03]).
