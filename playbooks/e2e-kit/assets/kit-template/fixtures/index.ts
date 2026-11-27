@@ -2,9 +2,11 @@
 // each other around `use()` and run only when a spec asks for them; join more fixture files here with mergeTests.
 import fs from 'node:fs';
 import path from 'node:path';
-import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test as base, expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 import { App } from '../pages/app';
 import { apiAs } from '../api/client';
+import { userFor, type User } from '../capabilities';
+import { apiHeadersOf } from '../capabilities/tenant';
 import { ensureState } from '../support/session';
 import { prepareContext } from '../support/page-prep';
 import { BASE_URL, RUN, RUN_TAG, madeFile, statePath } from '../support/env';
@@ -12,16 +14,40 @@ import { DEFAULT_IDENTITY, identity } from '../identities';
 
 type Cleanup = () => Promise<unknown>;
 
+type Data = { name: (what: string) => string; track: (cleanup: Cleanup) => void; record: (kind: string, id: string | number) => void };
+
+/** A data registry and the flush that runs its cleanups, newest first, even when the spec failed. */
+function registry(info: TestInfo): { data: Data; flush: () => Promise<void> } {
+  const cleanups: Cleanup[] = [];
+  let n = 0;
+  return {
+    data: {
+      name: (what) => `${RUN_TAG}-${what}-w${info.workerIndex}-${info.repeatEachIndex}-${++n}`,
+      track: (cleanup) => void cleanups.push(cleanup),
+      record: (kind, id) => {
+        fs.mkdirSync(path.dirname(madeFile()), { recursive: true });
+        fs.appendFileSync(madeFile(), JSON.stringify({ kind, id: String(id), run: RUN }) + '\n');
+      },
+    },
+    flush: async () => {
+      for (const c of cleanups.splice(0).reverse()) await c().catch((e) => console.warn(`cleanup failed: ${e}`));
+    },
+  };
+}
+
 type Fixtures = {
+  /** The capabilities on the default identity's page: `user.nav.to('area')`, `user.records.create('kind')`,
+   * `user.lookup.find(...)`, `user.tenant.choose(...)`, `user.api.gql(...)`. Index: docs/capabilities/README.md. */
+  user: User;
   /** Page objects on the default identity's page. */
   app: App;
   /** The API as the default identity, from its saved login: no second sign-in. */
   api: APIRequestContext;
-  /** A page signed in as another identity, signing in once if its saved login is stale. */
-  asIdentity: (name: string) => Promise<{ page: Page; app: App; api: APIRequestContext }>;
+  /** A page signed in as another identity, signing in once if its saved login is stale, with its own `user`. */
+  asIdentity: (name: string) => Promise<{ page: Page; app: App; api: APIRequestContext; user: User }>;
   /** Records the spec creates: a unique tagged name; a cleanup that runs even when the spec fails; and `record`, which
    * also writes the record's id where the teardown's sweep finds it when a dead run never reached its cleanup. */
-  data: { name: (what: string) => string; track: (cleanup: Cleanup) => void; record: (kind: string, id: string | number) => void };
+  data: Data;
 };
 
 export const test = base.extend<Fixtures>({
@@ -30,40 +56,39 @@ export const test = base.extend<Fixtures>({
     await prepareContext(context, statePath(DEFAULT_IDENTITY));
     await use(context);
   },
+  user: async ({ page, api, data }, use) => {
+    await use(userFor(page, api, data));
+  },
   app: async ({ page }, use) => {
     await use(new App(page));
   },
   api: async ({ playwright }, use) => {
-    const api = await apiAs(playwright, statePath(DEFAULT_IDENTITY), identity(DEFAULT_IDENTITY).apiHeaders);
+    const api = await apiAs(playwright, statePath(DEFAULT_IDENTITY), apiHeadersOf(identity(DEFAULT_IDENTITY)));
     await use(api);
     await api.dispose();
   },
   asIdentity: async ({ browser, playwright }, use, info) => {
-    const opened: { close: () => Promise<unknown> }[] = [];
+    // Each identity's records are cleaned up here, before its API is disposed, and its context closed last.
+    const opened: (() => Promise<unknown>)[] = [];
     await use(async (name) => {
       const { file, reused } = await ensureState(browser, name);
       info.annotations.push({ type: `login:${name}`, description: reused ? 'reused' : 'signed in' });
       const context = await browser.newContext({ baseURL: BASE_URL, storageState: file });
       await prepareContext(context, file);
-      const api = await apiAs(playwright, file, identity(name).apiHeaders);
-      opened.push(context, { close: () => api.dispose() });
+      const api = await apiAs(playwright, file, apiHeadersOf(identity(name)));
+      const own = registry(info);
+      opened.push(() => context.close(), () => api.dispose(), own.flush);
       const page = await context.newPage();
-      return { page, app: new App(page), api };
+      return { page, app: new App(page), api, user: userFor(page, api, own.data) };
     });
-    for (const o of opened.reverse()) await o.close();
+    // One failing close never skips the cleanups of the identities opened before it.
+    for (const close of opened.reverse()) await close().catch((e) => console.warn(`asIdentity teardown: ${e}`));
   },
-  data: async ({}, use, info) => {
-    const cleanups: Cleanup[] = [];
-    let n = 0;
-    await use({
-      name: (what) => `${RUN_TAG}-${what}-w${info.workerIndex}-${info.repeatEachIndex}-${++n}`,
-      track: (cleanup) => void cleanups.push(cleanup),
-      record: (kind, id) => {
-        fs.mkdirSync(path.dirname(madeFile()), { recursive: true });
-        fs.appendFileSync(madeFile(), JSON.stringify({ kind, id: String(id), run: RUN }) + '\n');
-      },
-    });
-    for (const c of cleanups.reverse()) await c().catch((e) => console.warn(`cleanup failed: ${e}`));
+  // Depends on `api`, so its cleanups run before the API they call is disposed.
+  data: async ({ api: _api }, use, info) => {
+    const own = registry(info);
+    await use(own.data);
+    await own.flush();
   },
 });
 

@@ -17,9 +17,9 @@ test('the sweep reuses the saved login: no sign-in by password on every invocati
   const td = tmpl('setup/cleanup.teardown.ts');
   assert.match(td, /const file = statePath\(SWEEP_IDENTITY\)/);
   assert.match(td, /apiAs\(playwright, file/);
-  assert.match(tmpl('api/client.ts'), /export async function sweep\(api: APIRequestContext, tag: string/);
+  assert.match(tmpl('capabilities/records.ts'), /export async function sweep\(api: APIRequestContext, tag: string/);
   // No credential is read where the sweep runs: no env-var password, no login call.
-  for (const f of ['setup/cleanup.teardown.ts', 'api/client.ts']) assert.doesNotMatch(tmpl(f), /passEnv|required\(|login\(|\/session'/, f);
+  for (const f of ['setup/cleanup.teardown.ts', 'api/client.ts', 'capabilities/records.ts']) assert.doesNotMatch(tmpl(f), /passEnv|required\(|signIn\(|login\(|\/session'/, f);
 });
 
 test('a red at the base waits at most 10 s per assertion', T, () => {
@@ -38,16 +38,16 @@ test('the widgets apps repeat are component objects, reachable from App', T, () 
 
 test('the catalog names only what the kit has: a check runs before every commit', T, () => {
   // Eval finding 1: the catalog named an API helper the kit did not have.
-  assert.match(tmpl('scripts/check-catalog.mjs'), /catalog\.md/);
-  assert.match(tmpl('package.json'), /"check": "tsc --noEmit && node scripts\/check-catalog\.mjs"/);
+  assert.match(tmpl('scripts/check-kit.mjs'), /catalog\.md/);
+  assert.match(tmpl('package.json'), /"check": "tsc --noEmit && node scripts\/check-kit\.mjs"/);
   assert.match(read('SKILL.md'), /`npm run check`/);
 });
 
-test('check-catalog passes a catalog that names what the kit has and fails each name or path it lacks', T, () => {
+test('check-kit passes a catalog that names what the kit has and fails each name or path it lacks', T, () => {
   const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-kit-catalog-'));
   try {
     fs.mkdirSync(path.join(kit, 'scripts'));
-    fs.copyFileSync(path.join(DIR, 'assets', 'kit-template', 'scripts', 'check-catalog.mjs'), path.join(kit, 'scripts', 'check-catalog.mjs'));
+    fs.copyFileSync(path.join(DIR, 'assets', 'kit-template', 'scripts', 'check-kit.mjs'), path.join(kit, 'scripts', 'check-kit.mjs'));
     fs.mkdirSync(path.join(kit, 'pages'));
     fs.mkdirSync(path.join(kit, 'api'));
     fs.mkdirSync(path.join(kit, 'specs', 'regression', 'tickets'), { recursive: true });
@@ -56,7 +56,7 @@ test('check-catalog passes a catalog that names what the kit has and fails each 
     fs.writeFileSync(path.join(kit, 'api', 'tickets.ts'), 'export async function createTicket() {}\n');
     const run = (rows) => {
       fs.writeFileSync(path.join(kit, 'catalog.md'), `# Catalog\n\n| Area | Regression specs | Page objects | Helper |\n|---|---|---|---|\n${rows}\n`);
-      return spawnSync(process.execPath, [path.join(kit, 'scripts', 'check-catalog.mjs')], { encoding: 'utf8', windowsHide: true });
+      return spawnSync(process.execPath, [path.join(kit, 'scripts', 'check-kit.mjs')], { encoding: 'utf8', windowsHide: true });
     };
     const clean = run('| tickets | `specs/regression/tickets/close.spec.ts` | `TicketsPage`, `tickets.close()` | `createTicket` |');
     assert.equal(clean.status, 0, clean.stderr);
@@ -69,7 +69,7 @@ test('check-catalog passes a catalog that names what the kit has and fails each 
     fs.mkdirSync(path.join(kit, 'fixtures'));
     fs.writeFileSync(path.join(kit, 'fixtures', 'index.ts'), 'export const test = base.extend({\n  asIdentity: async ({}, use) => use(null),\n});\n');
     fs.writeFileSync(path.join(kit, 'catalog.md'), '| Area | Fixture |\n|---|---|\n| tickets | `asIdentity` |\n');
-    const fixture = spawnSync(process.execPath, [path.join(kit, 'scripts', 'check-catalog.mjs')], { encoding: 'utf8', windowsHide: true });
+    const fixture = spawnSync(process.execPath, [path.join(kit, 'scripts', 'check-kit.mjs')], { encoding: 'utf8', windowsHide: true });
     assert.equal(fixture.status, 0, fixture.stderr);
     const missingPath = run('| tickets | `specs/regression/tickets/reopen.spec.ts` | `TicketsPage` | `createTicket` |');
     assert.equal(missingPath.status, 1);
@@ -81,7 +81,9 @@ test('check-catalog passes a catalog that names what the kit has and fails each 
 
 test('the kit carries its own guides, each read only when its task comes up', T, () => {
   const docs = fs.readdirSync(path.join(DIR, 'assets', 'kit-template', 'docs')).filter((f) => f.endsWith('.md'));
-  assert.ok(docs.length >= 6, 'six guides at least');
+  // Five task guides; the API guide became docs/capabilities/api.md (plan 068), reached through the capability index.
+  assert.ok(docs.length >= 5, 'five guides at least');
+  assert.ok(fs.existsSync(path.join(DIR, 'assets', 'kit-template', 'docs', 'capabilities', 'README.md')), 'the capability index');
   const readme = tmpl('README.md');
   for (const d of docs) {
     assert.match(tmpl(`docs/${d}`), /^Read when:/m, d);
@@ -128,5 +130,5 @@ test('a back end with no screens gets an API-only kit: same logins and data, no 
   assert.match(a, /gql\(/);
   assert.match(a, /no browser/i);
   assert.match(read('SKILL.md'), /`references\/api-kit\.md`/);
-  assert.match(tmpl('docs/api-and-graphql.md'), /gql\(/);
+  assert.match(tmpl('docs/capabilities/api.md'), /gql\(/);
 });

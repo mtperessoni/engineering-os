@@ -20,7 +20,8 @@ For an API-only kit, `build` replaces the page probe in `support/session.ts` wit
 
 | Path | Holds |
 |---|---|
-| `api/client.ts` | `apiAs` per identity and per server, `gql()`, `sweep` |
+| `api/client.ts` | `apiAs` per identity and per server, `gql()` |
+| `adapter/index.ts` | `records` and `lookup` for the service's kinds, so `user.records`, `user.lookup` and the sweep work with no browser; `signIn` stays the front end's |
 | `api/<area>.ts` | each operation the kit uses as a named constant, with its helper (`createThing`, `listThings`) |
 | `specs/regression/<area>/*.spec.ts`, `specs/tickets/<KEY>/` | `@api` specs using `api` or `request` only |
 | `catalog.md` | per area: the operations, the identity each needs, the data recipes; the server each operation lives on |

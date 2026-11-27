@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Browser } from '@playwright/test';
 import { BASE_URL, STATE_TTL_MIN, statePath } from './env';
-import { isLoggedIn, login } from './login';
+import { isSignedIn, signIn } from '../capabilities/sign-in';
 import { prepareContext, saveSessionStorage } from './page-prep';
 import { identity } from '../identities';
 
@@ -25,7 +25,7 @@ export async function ensureState(browser: Browser, name: string): Promise<{ fil
     await prepareContext(context, file);
     const page = await context.newPage();
     await page.goto('/');
-    const ok = await isLoggedIn(page);
+    const ok = await isSignedIn(page);
     await context.close();
     if (ok) return { file, reused: true };
   }
@@ -35,7 +35,7 @@ export async function ensureState(browser: Browser, name: string): Promise<{ fil
   const context = await browser.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] } });
   await prepareContext(context);
   const page = await context.newPage();
-  await login(page, identity(name));
+  await signIn(page, identity(name));
   // sessionStorage is not part of a saved state: the keys the catalog names are kept beside it.
   await saveSessionStorage(page, file);
   // Written aside, then renamed: two workers or sessions signing in at once never leave a half-written state.

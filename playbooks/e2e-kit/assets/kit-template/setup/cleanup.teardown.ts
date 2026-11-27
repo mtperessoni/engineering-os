@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test as teardown } from '@playwright/test';
 import { RUN, RUN_TAG, madeFile, statePath } from '../support/env';
-import { apiAs, sweep, type Made } from '../api/client';
+import { apiAs } from '../api/client';
+import { sweep, type Made } from '../capabilities/records';
+import { apiHeadersOf } from '../capabilities/tenant';
 import { DEFAULT_IDENTITY, identity } from '../identities';
 
 /** The identity whose rights can delete what specs create; the default one unless the catalog says otherwise. */
@@ -43,7 +45,7 @@ teardown(`sweep records tagged ${RUN_TAG}`, async ({ playwright }) => {
   const dir = path.dirname(madeFile());
   const read = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).map((f) => path.join(dir, f)).map((f) => [f, readMade(f)] as const).filter(([, m]) => m !== null);
   const made = read.flatMap(([, m]) => m ?? []);
-  const api = await apiAs(playwright, file, identity(SWEEP_IDENTITY).apiHeaders);
+  const api = await apiAs(playwright, file, apiHeadersOf(identity(SWEEP_IDENTITY)));
   try {
     const { removed, left } = await sweep(api, RUN_TAG, made);
     // Only what the sweep handled is dropped; what it left stays in this run's file, an orphan for a later sweep.

@@ -19,20 +19,23 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/playwright.config.ts` | one config for every target: setup and teardown projects, the `specs` project depending on `setup` with quarantine ignored, a `quarantine` project only under `E2E_QUARANTINE=1`, headless, no retries, a JSON reporter, output per invocation |
 | `assets/kit-template/identities.ts` | the map's identities as data, env-var names only |
 | `assets/kit-template/support/env.ts` | every environment value, the state folder per site, the run id and run tag |
-| `assets/kit-template/support/login.ts` | the app's sign-in and its session probe, the two functions a project adapts first |
+| `assets/kit-template/capabilities/adapt.ts`, `assets/kit-template/capabilities/types.ts`, `assets/kit-template/capabilities/presets.ts` | `notAdapted` (an unproved section throws the field it lacks), the `ProjectAdapter` type, ready sections (`formSignIn`, `singleTenant`) |
+| `assets/kit-template/capabilities/sign-in.ts`, `assets/kit-template/capabilities/tenant.ts`, `assets/kit-template/capabilities/navigate.ts`, `assets/kit-template/capabilities/records.ts`, `assets/kit-template/capabilities/lookup.ts`, `assets/kit-template/capabilities/api.ts`, `assets/kit-template/capabilities/index.ts`, `assets/kit-template/capabilities/sweep.ts` | the generic capabilities and the `user` that binds them to a spec's page, API and data; the generic sweep. Core-owned, never edited in a kit |
+| `assets/kit-template/adapter/index.ts` | the project's adapter: one section per capability, filled by `build` and `harvest` |
 | `assets/kit-template/support/session.ts` | the saved-login reuse: trust a fresh state that passes the probe, else sign in once |
 | `assets/kit-template/support/page-prep.ts` | every context before the app loads: dev-server overlays hidden, the app's flags preset, the sessionStorage a saved state cannot keep |
 | `assets/kit-template/setup/auth.setup.ts` | the setup project: the default identity's saved login, annotated `reused` or `signed in` |
-| `assets/kit-template/setup/cleanup.teardown.ts` | the teardown project: sweeps, with the saved login, records carrying this run's tag and the ids `data.record` wrote |
-| `assets/kit-template/fixtures/index.ts` | the one import of every spec: `app`, `api`, `asIdentity`, `data` |
+| `assets/kit-template/setup/cleanup.teardown.ts` | the teardown project: sweeps, with the saved login and through `adapter.records`, records carrying this run's tag and the ids `data.record` wrote |
+| `assets/kit-template/fixtures/index.ts` | the one import of every spec: `user`, `app`, `api`, `asIdentity`, `data` |
 | `assets/kit-template/pages/app.ts` | `App`: the common components and one screen class per area |
 | `assets/kit-template/pages/components.ts` | the widgets apps repeat: tabs, confirm, toast, pager, virtualized list, select, table |
-| `assets/kit-template/api/client.ts` | API context per identity and server, the token from the saved login, a GraphQL call that fails loudly, the sweep |
+| `assets/kit-template/api/client.ts` | API context per identity and server, the token from the saved login, a GraphQL call that fails loudly |
 | `assets/kit-template/specs/smoke.spec.ts` | the kit's health check, `@smoke`: every identity signed in |
-| `assets/kit-template/scripts/check-catalog.mjs` | `npm run check`'s second half: every spec, helper and page object the catalog names exists |
+| `assets/kit-template/scripts/check-kit.mjs` | `npm run check`'s second half: which capabilities are adapted, and every spec, helper and page object the catalog names exists |
 | `assets/kit-template/catalog.md` | areas, test-data recipes, locator traps |
 | `assets/kit-template/README.md` | the entry: what to read first, the guide per task, how to run, the layout |
-| `assets/kit-template/docs/writing-a-spec.md`, `assets/kit-template/docs/login-and-identities.md`, `assets/kit-template/docs/test-data.md`, `assets/kit-template/docs/page-objects.md`, `assets/kit-template/docs/api-and-graphql.md`, `assets/kit-template/docs/red-triage.md` | the guides, each read only when its task comes up |
+| `assets/kit-template/docs/writing-a-spec.md`, `assets/kit-template/docs/login-and-identities.md`, `assets/kit-template/docs/test-data.md`, `assets/kit-template/docs/page-objects.md`, `assets/kit-template/docs/red-triage.md` | the guides, each read only when its task comes up |
+| `assets/kit-template/docs/capabilities/README.md`, `assets/kit-template/docs/capabilities/sign-in.md`, `assets/kit-template/docs/capabilities/tenant.md`, `assets/kit-template/docs/capabilities/navigate.md`, `assets/kit-template/docs/capabilities/records.md`, `assets/kit-template/docs/capabilities/lookup.md`, `assets/kit-template/docs/capabilities/api.md` | the capability index and one doc per capability: Read when, a pointer to its interface, its adapter fields, its traps |
 | `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | pinned Playwright and TypeScript, `npm run check` |
 
 Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
@@ -48,6 +51,11 @@ Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`)
 ## 4. Fixtures and page objects
 
 Use both: thin page and component objects, handed to specs as fixtures through `test.extend`, fixture files joined with `mergeTests`. Fixtures keep setup and teardown beside each other around `use()`, run only when a spec asks for them and can depend on each other; page objects keep each selector in one place ([fixtures](https://playwright.dev/docs/test-fixtures), [POM and fixtures](https://checklyhq.com/blog/page-object-models-and-fixtures-with-playwright)). Name methods after what the user does, never after the DOM; keep assertions in specs. Wrap every widget the app repeats (select, table, modal, date picker, pager) once as a component object: that is where runs rediscover selectors.
+
+Above them, a **capability layer** (the "app actions" pattern; plan 068's research). The basics every app repeats are generic functions over a per-project adapter, reached through one `user` fixture: sign in, tenant, navigate, records, lookup and API. Past runs re-implemented each of these in 22 to 39 tickets (plan 068's scan).
+- The capability code is the same in every kit. The adapter holds only the mechanism: a locator, a route, an API call.
+- A section not adapted fails at first use, naming its field, so a gap shows at the harness and never as a selector timeout.
+- A capability enters the template only when a real kit hit the gap, so the layer grows from use.
 
 ## 5. Locators and waits
 

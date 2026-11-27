@@ -7,9 +7,10 @@ export type Identity = {
   role: string;
   userEnv: string;
   passEnv: string;
-  /** Where the login lands after sign-in (a tenant, a property, an org); read by login.ts. */
+  /** The tenant (a property, an org) sign-in puts the login in, through `adapter.tenant`; unset when the app has none. */
   home?: string;
-  /** Headers the back end needs for this identity besides its token (a tenant or shard header), never a secret. */
+  /** Headers tied to this login besides its token (a shard header), never a secret. A tenant header lives in
+   * `adapter.tenant.apiHeaders`, sent for the `home`. */
   apiHeaders?: Record<string, string>;
 };
 

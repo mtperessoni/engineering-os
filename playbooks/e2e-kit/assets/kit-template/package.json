@@ -6,7 +6,7 @@
     "smoke": "playwright test --grep @smoke",
     "area": "playwright test --grep",
     "typecheck": "tsc --noEmit",
-    "check": "tsc --noEmit && node scripts/check-catalog.mjs"
+    "check": "tsc --noEmit && node scripts/check-kit.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.59.1",

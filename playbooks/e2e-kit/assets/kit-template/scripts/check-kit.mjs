@@ -1,13 +1,30 @@
 #!/usr/bin/env node
-// Checks that catalog.md names only what the kit has: every path in a table's "Regression specs" column exists, and
-// every helper, page object or fixture named in a "Page objects", "Helper" or "Fixture" column is defined in the kit's
-// code. A catalog that names a helper the kit lacks sends a run looking for it (plan 067 eval). Node, no dependencies.
-//   node scripts/check-catalog.mjs        exit 0 when every name resolves, 1 with the list of missing ones
+// `npm run check`'s second half (after tsc). Two things, Node only, no dependencies:
+// 1. Which capabilities the project adapted: every section of adapter/index.ts left `notAdapted('<capability>')` is
+//    listed, so a run knows before its first spec which capability will throw (plan 068). Printed, never a failure.
+// 2. catalog.md names only what the kit has: every path in a table's "Regression specs" column exists, and every
+//    helper, page object or fixture named in a "Page objects", "Helper" or "Fixture" column is defined in the kit's
+//    code. A catalog that names a helper the kit lacks sends a run looking for it (plan 067 eval).
+//   node scripts/check-kit.mjs        exit 0 when every catalog name resolves, 1 with the list of missing ones
 import fs from 'node:fs';
 import path from 'node:path';
 
 const KIT = path.resolve(import.meta.dirname, '..');
-const CODE_DIRS = ['pages', 'api', 'fixtures', 'support'];
+
+// 1. The adapter's state, by section: `<key>: notAdapted('<capability>')` is not adapted, any other value is.
+const adapterFile = path.join(KIT, 'adapter', 'index.ts');
+if (fs.existsSync(adapterFile)) {
+  const DOC = { signIn: 'sign-in', nav: 'navigate' };
+  const adapted = [];
+  const not = [];
+  for (const [, key, value] of fs.readFileSync(adapterFile, 'utf8').matchAll(/^ {2}(\w+):\s*(.+?),?\s*$/gm)) {
+    const m = value.match(/^notAdapted\('([\w-]+)'\)/);
+    if (m) not.push(m[1]);
+    else adapted.push(DOC[key] ?? key);
+  }
+  console.log(`adapter: adapted ${adapted.join(', ') || 'none'}; not adapted ${not.join(', ') || 'none'}`);
+}
+const CODE_DIRS = ['pages', 'api', 'fixtures', 'support', 'capabilities', 'adapter'];
 const CHECKED = /regression specs|page objects?|helper|fixture/i;
 
 const code = CODE_DIRS.flatMap((d) => {
