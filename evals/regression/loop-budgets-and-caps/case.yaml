@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: loop-budgets-and-caps
+suite: regression
+mode: check
+source: "run-audit case draft 6-loop-budgets-and-caps.md (Vault: tickets/run-audit/runs/run-audit-r4/work/cases/)"
+expected_outcome: |
+  Every loop cap cites the rule that holds its stops and states a tighter number as tighter. A check case: no agent runs; the code grader below runs in the working tree and exits 0.

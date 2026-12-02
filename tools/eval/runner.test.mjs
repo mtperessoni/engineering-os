@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel } from './runner.mjs';
+import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel, passK } from './runner.mjs';
 
 const HERE = import.meta.dirname;
 const RUNNER = path.join(HERE, 'runner.mjs');
@@ -565,4 +565,67 @@ test('report command prints the table and the verdict', T, () => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /verdict: accept/);
   assert.match(r.stdout, /a\s*\|\s*3\/3\s*\|\s*3\/3/);
+});
+
+// plan 069 slice 5: pass@k and pass^k, and a `regression` suite of check cases run by one command with no model call.
+test('passK: per case, pass@k (one trial passes) and pass^k (every trial passes); overall is the share of cases; an error is a fail', T, () => {
+  const row = (c, pass) => ({ case: c, arm: 'new', pass });
+  const rows = [row('a', true), row('a', true), row('a', true), row('b', true), row('b', false), row('b', true), row('c', false), row('c', false), row('c', null)];
+  const r = passK(rows, 3);
+  const by = Object.fromEntries(r.cases.map((x) => [x.case, x]));
+  assert.deepEqual([by.a.passAt, by.a.passAll, by.a.passes, by.a.trials], [true, true, 3, 3]);
+  assert.deepEqual([by.b.passAt, by.b.passAll], [true, false]);
+  assert.deepEqual([by.c.passAt, by.c.passAll], [false, false]);
+  assert.equal(r.passAt, 0.67); assert.equal(r.passAll, 0.33); assert.equal(r.k, 3);
+  // fewer than k trials cannot show pass^k
+  assert.equal(passK([row('d', true), row('d', true)], 3).cases[0].passAll, false);
+});
+
+function makeSuite(name, cases) {
+  const repo = path.join(tmp, name);
+  fs.mkdirSync(repo);
+  git(repo, 'init', '-q', '-b', 'main'); git(repo, 'config', 'user.name', 't'); git(repo, 'config', 'user.email', 't@example.invalid');
+  w(path.join(repo, 'README.md'), 'x');
+  for (const [id, command] of Object.entries(cases)) {
+    w(path.join(repo, 'evals', 'regression', id, 'case.yaml'), `schema_version: "1.1"\nname: ${id}\nsuite: regression\nmode: check\nsource: a draft\n`);
+    w(path.join(repo, 'evals', 'regression', id, 'graders', '01-check.md'), `---\ntype: code\ncommand: ${command}\n---\nThe check holds.\n`);
+  }
+  git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'c');
+  return repo;
+}
+const noCred = { CLAUDE_CODE_OAUTH_TOKEN: '', ANTHROPIC_API_KEY: '' };
+const suiteRun = (repo, args) => spawnSync(process.execPath, [RUNNER, 'run', '--suite', 'regression', '--repo', repo, ...args], { encoding: 'utf8', cwd: repo, windowsHide: true, env: { ...process.env, ...noCred }, timeout: 55000 });
+
+test('--suite regression --trials 3 runs the check cases with no credential and no model, and prints pass@3 and pass^3', T, () => {
+  const counter = path.join(tmp, 'flaky.count');
+  const repo = makeSuite('suite1', { good: 'node -e "process.exit(0)"', flaky: `node -e "const f=process.env.FLAKY_COUNT,fs=require('fs');const n=(fs.existsSync(f)?+fs.readFileSync(f,'utf8'):0)+1;fs.writeFileSync(f,String(n));process.exit(n===2?1:0)"` });
+  const out = path.join(tmp, 'suite1-out');
+  const r = spawnSync(process.execPath, [RUNNER, 'run', '--suite', 'regression', '--repo', repo, '--trials', '3', '--out', out], { encoding: 'utf8', cwd: repo, windowsHide: true, env: { ...process.env, ...noCred, FLAKY_COUNT: counter }, timeout: 55000 });
+  assert.equal(r.status, 1, `a case below pass^k exits 1: ${r.stdout}${r.stderr}`);
+  const rows = records(out);
+  assert.equal(rows.length, 6);
+  assert.ok(rows.every((x) => x.suite === 'regression' && x.harness === 'check' && x.tokens.total === 0));
+  assert.equal(rows.filter((x) => x.case === 'good' && x.pass === true).length, 3);
+  assert.equal(rows.filter((x) => x.case === 'flaky' && x.pass === true).length, 2);
+  assert.match(r.stdout, /good\s*\|\s*pass@3 yes\s*\|\s*pass\^3 yes\s*\|\s*3\/3/);
+  assert.match(r.stdout, /flaky\s*\|\s*pass@3 yes\s*\|\s*pass\^3 no\s*\|\s*2\/3/);
+  assert.match(r.stdout, /overall: pass@3 1, pass\^3 0\.5 over 2 case\(s\)/);
+});
+
+test('--suite regression: all cases passing every trial exits 0; --dry-run plans the trials and runs none', T, () => {
+  const repo = makeSuite('suite2', { one: 'node -e "process.exit(0)"', two: 'node -e "process.exit(0)"' });
+  const out = path.join(tmp, 'suite2-out');
+  const d = suiteRun(repo, ['--trials', '3', '--out', out, '--dry-run']);
+  assert.equal(d.status, 0, d.stderr);
+  assert.match(d.stdout, /6 trial/); assert.match(d.stdout, /check/);
+  assert.equal(fs.existsSync(path.join(out, 'results.jsonl')), false);
+  const r = suiteRun(repo, ['--trials', '3', '--out', out]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /overall: pass@3 1, pass\^3 1 over 2 case/);
+});
+
+test('--suite with no case in evals/<suite> is a usage error', T, () => {
+  const repo = makeSuite('suite3', {});
+  const r = suiteRun(repo, ['--out', path.join(tmp, 'suite3-out')]);
+  assert.equal(r.status, 64); assert.match(r.stderr, /no case/);
 });
