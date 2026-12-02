@@ -37,7 +37,7 @@ A change to a playbook, skill, rule or agent profile is accepted only through th
 2. **Codify.** Take the category that costs most (frequency × impact). Write the smallest case that shows it, with one binary grader per criterion (§4). Prove the case is solvable: a reference outcome (the historical fix, an accepted run) passes every grader.
 3. **Red.** The case fails on the current version in all 3 trials. If it passes even once, it does not pin the failure down: sharpen the case, or go back to step 1.
 4. **Change.** Make the smallest change that answers that one failure ([R-DEL-03](../../../rules/delivery.md)). Restructuring is a separate change with its own loop.
-5. **Gate.** Run the new case, the regression suite and the held-out set of the changed component and of its `eos-requires` dependents, on both arms (§6).
+5. **Gate.** Run the new case, the regression suite and the held-out set of the changed component and of its `eos-requires` dependents, on both arms (§6). A change that claims a saving (time, calls, tokens) passes only on a measured delta between the two arms, at least 2 trials of each playbook it touches, split by what the change controls (for the records: appends, checks, writes) as well as the total; a projection from field history is a hypothesis, not a gate. Without a runner credential, `changes/069-artifact-loop/measure/arms.mjs` runs that A/B with subagent trials.
 6. **Graduate.** A capability case that passes the gate stays in the capability suite until it passes in two consecutive gates; then it moves to the regression suite.
 7. **Watch.** The same graders run over field runs in the periodic audit (§8). A new failure goes back to step 1.
 
@@ -163,6 +163,7 @@ It runs on the owner's request with a period, never on a schedule. A useful rhyt
 - Shared state between trials (a worktree, git history, a warm server): failures become correlated and scores inflated.
 - Exact step-sequence checks that fail valid paths.
 - An uncalibrated AI judge that decides a gate; a judge with no `unknown` answer; a gate never simulated on a change that does nothing.
+- Accepting a saving on a projection: plan 069 projected 1.6 points less records time from field history; the A/B on 15 trials measured 3.6 points more, because a stricter check moved the cost into retries. Check also what the metric counts before setting its target: the same plan's baseline counted test waits as records.
 - Optimising the pass rate itself: a suite at 70 % that finds real failures is worth more than one at 100 % that finds none.
 
 ## 10. Sources

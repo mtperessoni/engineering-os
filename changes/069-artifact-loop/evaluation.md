@@ -21,6 +21,25 @@ What was measured after slices 1, 2, 4 and 5 landed on branch `plan-069`, agains
 - The fidelity judge flags almost everything the owner later accepts: a candidate for the next run-audit, not a change here (out of scope).
 - The measured cost per run (46.7M tokens median) was invisible before M7; it is now on every run line for the audit.
 
+## A/B by playbook, round 1 (2026-12-02)
+
+The projections above were tested on trials: the same fixture case, run on the Core before this plan (`1651875`) and after it (`0257484`), 2 trials per playbook (doc-audit prev: 1, its second trial was cut by a session restart). Each trial is a Sonnet subagent that runs the playbook from that arm's installed skills with a scratch Vault and does the subagent phases itself, so the absolute values are not a field run's; the delta between the arms is the measure. Harness: `measure/arms.mjs`, brief `measure/trial-brief.md`, the ticket-tester case `measure/cases/tt-title-search` (story F1 with a planted case-sensitivity defect). Per-trial lines: `measure/arms-r1.txt`.
+
+| Playbook | M1 records share, prev → new (median) | M3 ledger lines | Appends | Refused record calls |
+|---|---|---|---|---|
+| feature-development | 29.0% → 16.5% | 52 → 38 | 8 → 11 | 2 → 8 |
+| bug-resolution | 20.1% → 23.2% | 86 → 56 | 10 → 10 | 1 → 7 |
+| ticket-tester | 20.9% → 30.4% | 72 → 52 | 8.5 → 7 | 3 → 2 |
+| doc-audit | 27.4% → 43.6% | 39 → 35 | 10 → 13.5 | 1 → 9 |
+| Pooled (7 and 8 trials) | 23.3% → 26.9% | 457 → 359 (−21%) | 63 → 83 | 7 → 26 |
+
+- **Ledger lines: confirmed down** in every trial (−10% to −35%), with the same outcomes: every bug reproduced and fixed, every AC met, the planted defects found; `validate` 7/7 → 7/8 (the one failure was the harness refusing a subagent's `report.md` write).
+- **Records time: not down** (confirmed). 164 label-check lines refused whole batches: 99 in `report.md`, 25 in `sheets/plan.md`, 18 in records (`evidence/G1.md`, `verification/ac-matrix.md`). The one-append-per-gate rule held in 1 trial of 8.
+- **Part of the cost is quality the old arm skipped** (confirmed): feature-development t1's report had 21 of 21 bullet lines unlabelled before, 4 of 23 after.
+- **The field baseline was overstated** (confirmed): the classifier counted wait loops and e2e scripts run from a run folder as records. Corrected in `tools/eval/collect.mjs`, it is 19.7% of active time over the 78 runs, not 22.5%.
+
+Round 2 changes, from these findings: `append --check` runs the label check only on what the owner reads (`sheets/`, `final-message.md`, `report.md`; a record gets the render check), feature-development teaches the label format the check holds it to (a test now pins it for every playbook with a ledger), and `log.mjs note` files a note written from a run folder under that folder's project (6 of 15 trials landed in `_unregistered`). The EDD standard's gate now asks a measured A/B for any change that claims a saving (§2 step 5, §9).
+
 ## Left for run-audit r5 (at least 10 runs started after this plan lands)
 
 M1, M2, M3, M6 and M10 on field runs; whether the one-append-per-gate rule holds (record turns with one call, baseline 76%).

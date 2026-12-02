@@ -89,6 +89,23 @@ test('append --check on a body under ship/ runs the render check only: no labels
   assert.throws(() => appendMany(run, [{ kind: 'step', entry: { step: 'S21', result: 'again' } }], { ...NO_TX, check: [body] }), /check failed/);
 });
 
+test('plan 069 r2: append --check on a record (evidence/, verification/) runs the render check only; a sheet, message or report keeps the label check', T, () => {
+  const run = runDir();
+  // a record is a list of fields, read by the audit, not a message to the owner: its lines carry no label (69 eval: 18 refusals)
+  const g1 = path.join(run, 'evidence', 'G1.md'); fs.mkdirSync(path.dirname(g1));
+  fs.writeFileSync(g1, '# G1\n- Method: e2e in the UI with a forced API failure\n- Result: 3/3 runs red\n');
+  const matrix = path.join(run, 'verification', 'ac-matrix.md'); fs.mkdirSync(path.dirname(matrix));
+  fs.writeFileSync(matrix, '| AC | Result |\n|---|---|\n| AC-1 | green at HEAD |\n');
+  appendMany(run, [{ kind: 'step', entry: { step: 'S10', result: 'G1 recorded' } }], { ...NO_TX, check: [g1, matrix] });
+  fs.writeFileSync(g1, '# G1\n- Method: {fill in}\n');
+  assert.throws(() => appendMany(run, [{ kind: 'step', entry: { step: 'S10', result: 'again' } }], { ...NO_TX, check: [g1] }), /check failed/, 'a placeholder is still refused');
+  for (const rel of ['sheets/go-ahead.md', 'final-message.md', 'report.md']) {
+    const f = path.join(run, rel); fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, '# Sheet\n- Result: 3/3 runs red\n');
+    assert.throws(() => appendMany(run, [{ kind: 'step', entry: { step: 'S11', result: rel } }], { ...NO_TX, check: [f] }), /label check failed/, `${rel} keeps the label check`);
+  }
+});
+
 test('review fixes: an items answer with no transcript is written unverified; a passing gate with a sheet is stamped; a given snap is refused', T, () => {
   const run = runDir();
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-notx-')); made.push(empty);
