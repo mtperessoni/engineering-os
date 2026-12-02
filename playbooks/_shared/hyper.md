@@ -13,7 +13,7 @@ Each points here from its `SKILL.md`, and §5 says what the mode does at its gat
 ## 2. Record
 
 - **The mode**, once, when the run reads the request: an `answer` line `sheet: hyper`, `item: mode`, the request's words as `verbatim`, `standing: true`. A later session of the same run finds it there; another run never does.
-- **Each gate it passes**: one `answer` line per non-outward item, the recommended option, `standing: true`, the mode line's `verbatim`. An outward item gets no `answer` line from the mode, except the push and the PR under §3; it waits.
+- **Each gate it passes**: its `pass` line carries `sheet: <kind>`, so it is the gate snapshot `E-<gate id>-snap` (run-contract §6); one `answer` line per non-outward item (or one line with `items`), the recommended option, `standing: true`, the mode line's `verbatim`. An outward item gets no `answer` line from the mode, except the push and the PR under §3; it waits.
 - **An assumed decision**: an item that is a real choice about how to do the work inside the ticket's scope also gets `assumed: true` and the option taken as `option`. That covers an ambiguous criterion, one approach among valid ones, a default the project maps and the request do not settle, and an open question of a plan. A choice the code, git, the ticket or the project's files settle is not assumed: look first. A decision only the owner can give is never assumed: it is a blocker (§4).
 - **Revoked** by the owner's message, `X-SCOPE` or a change to the ticket: an `answer` line `sheet: hyper`, `item: revoked`. From then on, every gate waits as usual. A "stop" stops at the next step boundary and reprints the last sheet with what was done since, each commit labelled; a change reopens that gate with the delta, as a scope change does.
 
