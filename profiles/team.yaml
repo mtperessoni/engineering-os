@@ -6,6 +6,12 @@ profile: team
 # Printed above the rules. `the owner` in a kept rule reads as the developer in the session (D11); the C0 safety
 # fields of .eos/project.yaml are the one exception, and a sentence about a part the plugin does not ship is skipped.
 preamble: "In these rules `the owner` is the developer in the session, except for the C0 safety fields of `.eos/project.yaml` (`sensitivity`, `remote`, `confidential_terms`): they change only through a pull request its `CODEOWNERS` approve. A sentence about the cockpit, the Vault, Orca, a scheduled job or another tool this plugin does not ship has nothing to apply to; the rest of the rule holds."
+# Playbooks the plugin leaves out, each with its reason (plan 070 slice 6). The tools only they call stay out through
+# EXCLUDED_TOOLS in tools/plugin/build.mjs (alerts, housekeeping, vault, cron).
+exclude_playbooks:
+  alert-resolution: "it works on the owner's cockpit alerts, Orca sessions and other sessions' leftover processes and worktrees; a team repository has none of them"
+  housekeeping: "it cleans, compresses and backs up the owner's Vault and machine; a team developer has no Vault to maintain"
+  cron: "it registers the owner's scheduled jobs on the owner's machine; the plan adds no schedule for a team (D4)"
 rules:
   R-SCOPE-01: keep
   R-SCOPE-03: keep

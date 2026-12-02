@@ -38,7 +38,15 @@ function* walk(dir, rel = '') {
   }
 }
 
-const rewrite = (name, buf) => TEXT_REWRITE.test(name) ? Buffer.from(buf.toString('utf8').replace(/\$\{?EOS_CORE\}?/g, ROOT_VAR), 'utf8') : buf;
+/** `eos-executor` to `eos:eos-executor` for each shipped agent type, so a dispatch resolves through the plugin's namespace.
+ *  Not after `eos:` (already done), not inside a file name or a longer name (`agents/eos-executor.md`, `eos-executor-2`). */
+export function namespaceAgents(text, types) {
+  if (!types.length) return text;
+  const names = [...types].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return text.replace(new RegExp(`(?<!eos:)(?<![/\\w.-])(${names.join('|')})(?![\\w-])`, 'g'), 'eos:$1');
+}
+
+const rewrite = (name, buf, types) => TEXT_REWRITE.test(name) ? Buffer.from(namespaceAgents(buf.toString('utf8').replace(/\$\{?EOS_CORE\}?/g, ROOT_VAR), types), 'utf8') : buf;
 
 /** SKILL.md with `disable-model-invocation: true` as the first key, whatever its maturity. */
 function forceManualInvocation(buf) {
@@ -134,21 +142,29 @@ export function build({ core = CORE, dist = path.join(core, 'dist') } = {}) {
   const files = []; // { rel, buf } under dist/plugin
   const add = (rel, buf) => files.push({ rel, buf: Buffer.isBuffer(buf) ? buf : Buffer.from(buf, 'utf8') });
 
-  // Skills: every playbook as install-skill builds it.
+  // The agent types the plugin ships; their names are namespaced (`eos:<name>`) wherever a skill or agent text dispatches them.
+  const agentFiles = fs.existsSync(path.join(core, 'agents')) ? fs.readdirSync(path.join(core, 'agents')).filter((f) => f.endsWith('.md')).sort() : [];
+  const types = [...new Set(agentFiles.flatMap((f) => [f.replace(/\.md$/, ''), fmValue(fs.readFileSync(path.join(core, 'agents', f), 'utf8'), 'name')]))].filter((t) => t !== '-');
+
+  // Skills: every playbook the profile keeps, as install-skill builds it.
   const pbRoot = path.join(core, 'playbooks');
-  const names = fs.existsSync(pbRoot) ? fs.readdirSync(pbRoot, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(pbRoot, d.name, 'SKILL.md'))).map((d) => d.name).sort() : [];
+  const all = fs.existsSync(pbRoot) ? fs.readdirSync(pbRoot, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(pbRoot, d.name, 'SKILL.md'))).map((d) => d.name).sort() : [];
+  const unknown = [...profile.excludePlaybooks.keys()].filter((n) => !all.includes(n));
+  if (unknown.length) throw new Error(`profiles/team.yaml excludes a playbook Core does not have: ${unknown.join(', ')}`);
+  const names = all.filter((n) => !profile.excludePlaybooks.has(n));
   for (const name of names) {
     for (const [rel, buf] of expected(path.join(pbRoot, name))) {
-      add(`skills/${name}/${rel}`, rel === 'SKILL.md' ? forceManualInvocation(rewrite(rel, buf)) : rewrite(rel, buf));
+      add(`skills/${name}/${rel}`, rel === 'SKILL.md' ? forceManualInvocation(rewrite(rel, buf, types)) : rewrite(rel, buf, types));
     }
   }
 
-  // Agents.
-  const agentFiles = fs.existsSync(path.join(core, 'agents')) ? fs.readdirSync(path.join(core, 'agents')).filter((f) => f.endsWith('.md')).sort() : [];
+  // Agents: the name key stays; the body's dispatches of the other types are namespaced like the skills'.
   const agents = [];
   for (const f of agentFiles) {
     const text = fs.readFileSync(path.join(core, 'agents', f), 'utf8');
-    add(`agents/${f}`, text);
+    const end = text.search(/\r?\n---/);
+    const split = end < 0 ? text.length : end;
+    add(`agents/${f}`, text.slice(0, split) + namespaceAgents(text.slice(split), types));
     agents.push({ file: `agents/${f}`, tools: fmValue(text, 'tools'), model: fmValue(text, 'model') });
   }
 

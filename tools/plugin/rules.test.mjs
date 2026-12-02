@@ -35,6 +35,21 @@ test('loadProfile reads keep and drop with its reason; a value that is neither f
   assert.throws(() => loadProfile('rules:\n  R-AAA-01: keep\n'), /profile/);
 });
 
+test('loadProfile reads the playbooks left out of the plugin, each with a reason', T, () => {
+  const p = loadProfile('profile: t\nexclude_playbooks:\n  owner-only: "the owner\'s cockpit"\nrules:\n  R-AAA-01: keep\n');
+  assert.deepEqual([...p.excludePlaybooks], [['owner-only', "the owner's cockpit"]]);
+  assert.deepEqual([...loadProfile('profile: t\nrules:\n  R-AAA-01: keep\n').excludePlaybooks], []);
+  assert.throws(() => loadProfile('profile: t\nexclude_playbooks:\n  owner-only: ""\nrules:\n  R-AAA-01: keep\n'), /owner-only.*reason/);
+});
+
+test('the real team profile leaves out alert-resolution, housekeeping and cron', T, () => {
+  const profile = loadProfile(fs.readFileSync(path.join(CORE, 'profiles', 'team.yaml'), 'utf8'));
+  for (const name of ['alert-resolution', 'housekeeping', 'cron']) {
+    assert.ok(profile.excludePlaybooks.get(name)?.length > 10, `${name} needs a reason`);
+    assert.ok(fs.existsSync(path.join(CORE, 'playbooks', name, 'SKILL.md')), `${name} is a playbook of Core`);
+  }
+});
+
 test('checkProfile reports a rule the profile does not list and a profile ID no rule has', T, () => {
   const rules = parseRules(SOURCE);
   const p = loadProfile('profile: t\npreamble: "x"\nrules:\n  R-AAA-01: keep\n  R-BBB-02: "drop: why"\n  R-ZZZ-99: keep\n');
