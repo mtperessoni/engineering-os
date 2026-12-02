@@ -149,11 +149,14 @@ test('HYPER_WORDS matches every trigger phrase of shared/hyper.md and no passing
   const text = fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'hyper.md'), 'utf8');
   const readWhen = text.split('\n').find((l) => l.startsWith('Read when:'));
   const phrases = [...readWhen.matchAll(/`(--hyper)`|"([^"]+)"/g)].map((m) => m[1] ?? m[2]);
-  // "hyper mode" and "rode em hyper": the owner's words in three field runs the regex missed (runs audit, 2026-12-02).
-  assert.deepEqual(phrases, ['--hyper', 'modo hyper', 'hyper mode', 'rode em hyper', 'modo autônomo', 'run it autonomously']);
+  // "in hyper mode" and "rode em hyper": imperative forms of the owner's words in three field runs the regex missed
+  // (runs audit, 2026-12-02). The bare name "hyper mode" stays out: it is how plans and docs mention the mode.
+  assert.deepEqual(phrases, ['--hyper', 'modo hyper', 'in hyper mode', 'rode em hyper', 'modo autônomo', 'run it autonomously']);
   for (const p of phrases) assert.match(`please ${p} now`, HYPER_WORDS, p);
   assert.doesNotMatch('roda em modo silencioso', HYPER_WORDS);
-  assert.doesNotMatch('read shared/hyper.md first', HYPER_WORDS, 'the mode named in passing asks for nothing');
+  assert.doesNotMatch('plan 070 notes a hyper mode gap, fix it', HYPER_WORDS, 'the mode named in passing asks for nothing');
+  assert.doesNotMatch('não rode em hyper desta vez', HYPER_WORDS, 'a negation asks for nothing');
+  assert.doesNotMatch('nao rode em hyper', HYPER_WORDS, 'a negation without its accent asks for nothing');
 });
 
 // --- slice 1: outward actions need their answer ---------------------------------------------------------------
