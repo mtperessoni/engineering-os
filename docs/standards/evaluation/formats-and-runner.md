@@ -28,7 +28,7 @@ Aligned with the agentskills.io evaluating-skills formats (`<component>/evals/ev
   workspace/iteration-N/benchmark.json
 ```
 
-Results have one home: the Vault's append-only logs, `projects/<id>/metrics/evals/` or `metrics/evals/core/` for Core's synthetic cases (§2), keyed by component and version. Never the component folder; Core `evals/` holds cross-cutting suite definitions and aggregate summaries with no project or case IDs. Client-derived cases live in the Vault under `projects/<id>/evals/`. `workspace/` is gitignored; `benchmark.json` summaries are copied into the log.
+Results have one home: the Vault's append-only logs, `projects/<id>/metrics/evals/` or `metrics/evals/core/` for Core's synthetic cases (§2), keyed by component and version. Never the component folder; Core `evals/` holds cross-cutting suite definitions and aggregate summaries with no project or case IDs. Client-derived cases live in the Vault under `projects/<id>/evals/`. `benchmark.json` summaries are copied into the log.
 
 **`evals.json`** (agentskills.io shape, extended): a list of cases:
 
@@ -42,12 +42,13 @@ Results have one home: the Vault's append-only logs, `projects/<id>/metrics/eval
 | `suite` | `capability`, `regression`, or `gate` (gate = pass^3 applies) |
 | `kind` | `execution`, `adherence`, `scenario`, `replay`, `loading` |
 | `origin` | Incident, run id or review finding that produced the case |
+| `source_run` | Optional: the real run the case came from, a run id or a digest path; `readCase` reads it from `case.yaml` and the result record repeats it |
 | `negative` | true for a near-miss or a must-not-fire case |
 | `flaky` | Set by the monthly review: a case that flips across identical runs is excluded from gates and fixed or deleted |
 
 **`grading.json`** per trial (agentskills.io): per assertion `text`, `passed`, `evidence`; we add `type` and `grader` (`script`, `transcript`, `model:<id>`, `human`). **`benchmark.json`** (agentskills.io): per arm mean +/- stddev of pass rate, time, tokens, and the delta.
 
-`eos lint` (target) will validate these files against JSON schemas kept with the CLI in `tools/eos/` (target, created when implementation starts).
+`eos lint` (target) will validate these files against JSON schemas kept with the CLI in `tools/eos/`.
 
 ## 2. Result records (append-only JSONL)
 
@@ -76,7 +77,7 @@ One line per trial, appended to `projects/<project-id>/metrics/evals/<component>
 | `transcript` | path | Local path of the stored transcript (not committed) |
 | `notes` | string | Free text, no personal data |
 
-A line contains identifiers and counts, never prompt text from private repos beyond the case id, never secrets, never personal data from project data. Transcripts stay local.
+A line contains identifiers and counts, never prompt text from private repos beyond the case id, never secrets, never personal data from project data.
 
 ## 3. The minimal `eos eval` runner
 
@@ -100,6 +101,7 @@ Design target: about 300 lines of Node or Python, no service, no database; slice
 - A trial at its turn or time cap is a fail with its cost (`capped`). An infrastructure error or a contaminated trial, capped or not, is `pass: null`, in neither passes nor cost. Only a trial that did not pass keeps its folders, named in `notes`.
 - Only blocking graders decide `pass`: a code grader by default, an `llm` grader only with `blocking: true` in its frontmatter, set once [§7](eval-driven-development.md#7-calibrating-an-ai-judge) marks its judge blocking. Every grader's result stays in the record, with `advisory_pass` over all of them. A case with advisory graders only (`gated: false`) is listed, never compared.
 - Each trial's folders carry a neutral id, never the arm's name, because a judge reads their paths. Each trial writes its run records to a scratch Vault (`EOS_VAULT`). The scratch Vault holds a copy of the fixture project only; the fixture template is read from the real Vault (`--vault`, else the Vault the resolver finds).
+- A case with `cwd: core` runs in a copy of the arm's `rules/`, `playbooks/`, `docs/` and `agents/` (never `tools/` or `evals/`), for questions about the repository itself; `{repo}` in a code grader's command is the repository's path. `evals/retrieval/` uses both (see its `INDEX.md`).
 
 **Order and fairness.** Arms of one case run in the same invocation, order randomized; trials are sequential by default (parallelism of at most 2 to bound rate-limit errors and cost spikes).
 
@@ -113,7 +115,7 @@ Design target: about 300 lines of Node or Python, no service, no database; slice
 
 ## 4. Parsing transcripts
 
-The parser is a small adapter per harness behind one internal event shape: `activation(component)`, `read(path)`, `tool(name, error)`, `subagent(start|stop)`, `usage(tokens)`, `end(time)`. Golden transcripts committed with the parser in `tools/eos/` (target) pin each parser; a harness upgrade that breaks them is caught by the adapter check, not discovered in a field run.
+The parser is a small adapter per harness behind one internal event shape: `activation(component)`, `read(path)`, `tool(name, error)`, `subagent(start|stop)`, `usage(tokens)`, `end(time)`. Golden transcripts committed with the parser pin each parser, so the adapter check catches a harness upgrade that breaks them.
 
 | Harness | Mode | Events used | Notes |
 |---|---|---|---|
@@ -124,7 +126,7 @@ The parser is a small adapter per harness behind one internal event shape: `acti
 
 ## 5. Cost control
 
-Evals spend tokens. Without limits, 10 cases x 3 trials x 2 arms is 60 runs per change. Caps are per kind, because an end-to-end playbook trial (reproduce, fix, full suite, review) is two orders of magnitude larger than a skill case. Starting values. Slice 0.8b calibrates them from its field runs and the recorded past sessions of slice 0.2; every run-token figure of the roadmap and the OD-7 budget are then recomputed from the calibrated caps before Phase 3 ([R2-D10](../../decisions/ADR-0012-plan-decisions.md)):
+Without limits, 10 cases x 3 trials x 2 arms is 60 runs per change. Caps are per kind, because an end-to-end playbook trial (reproduce, fix, full suite, review) is two orders of magnitude larger than a skill case. Slice 0.8b calibrates them from its field runs and the recorded past sessions of slice 0.2; every run-token figure of the roadmap and the OD-7 budget are then recomputed from the calibrated caps before Phase 3 ([R2-D10](../../decisions/ADR-0012-plan-decisions.md)):
 
 | Budget | Starting value | Reason |
 |---|---|---|
@@ -135,18 +137,18 @@ Evals spend tokens. Without limits, 10 cases x 3 trials x 2 arms is 60 runs per 
 | Weekly full regression, all components | 10M tokens | Fits the weekly cadence; the monthly report shows actual spend |
 | `--dry-run` | Prints estimated trials and tokens from previous records; refuses to start over budget | No surprise cost |
 
-**Cost levers, in order:** run only *affected* evals on a component change (the component and its dependents from `eos-requires`); run triggers first (cheapest) and stop on a failure; cheaper model for rubric grading only when it agrees with the stronger model on the spot-check set; cache fixtures; skip arms whose result is already recorded for the same component version, model and harness version; reduce trials to 1 only for the authoring loop, never for a gate. A run that hits the budget stops, records what completed and reports the gap; it is never resumed automatically.
+**Cost levers, in order:** run only *affected* evals on a component change (the component and its dependents from `eos-requires`); run triggers first (cheapest) and stop on a failure; cheaper model for rubric grading only when it agrees with the stronger model on the spot-check set; skip arms whose result is already recorded for the same component version, model and harness version; reduce trials to 1 only for the authoring loop, never for a gate. A run that hits the budget stops, records what completed and reports the gap; it is never resumed automatically.
 
 ## 6. Mapping of existing assets
 
 | Existing asset | What it is today | Becomes |
 |---|---|---|
 | `my-eval` skill | Reports pipeline cost per ticket from run data | The first field-metrics reporter: cost and phase breakdown from run state and transcripts ([field-metrics](field-metrics-and-reviews.md) §1) |
-| The user-level `run-metrics/*.py` scripts (22 scripts: sessions, edits, test runs, stalls, big reads) | Manual transcript analysis | The metrics scripts of [field-metrics §1](field-metrics-and-reviews.md); reused for token, re-read and stall counts (`eos metrics`, slice 6.5, ports the ones the selected metrics need and retires the rest) |
-| `docs-flow-eval` skill with `docs-eval-executor` and `docs-eval-reader` agents, arms and scenarios | A/B of docs flows with a blind reader | The template for *scenario* evals with arms and a blind grader; its arms become `with`/`without`/`prev` arms and the reader becomes a rubric grader with an evidence requirement |
+| The user-level `run-metrics/*.py` scripts (22 scripts: sessions, edits, test runs, stalls, big reads) | Manual transcript analysis | The metrics scripts of [field-metrics §1](field-metrics-and-reviews.md): `eos metrics` ports the ones the selected metrics need and retires the rest |
+| `docs-flow-eval` skill with `docs-eval-executor` and `docs-eval-reader` agents, arms and scenarios | A/B of docs flows with a blind reader | The template for *scenario* evals: its arms become `with`/`without`/`prev` and its reader a rubric grader that cites evidence |
 | `ai-starter-kit/eval/` (fixtures, scenarios, arms, predictions, results) | Frozen corpus for the prd-flow | Seed of the replay and scenario corpus for the corresponding playbook; results migrated to JSONL once, then closed |
 | `ai-kit retro.py` thresholds and telemetry hooks | Findings by threshold from 12 hook events | Regression detection thresholds and an input to field metrics ([field-metrics](field-metrics-and-reviews.md) §4) |
 | `anthropics/skills` skill-creator scripts (`run_eval`, `aggregate_benchmark`, `improve_description`) | Official eval loop for skills | Used as-is for skills where subagents are available; `eos eval` is the harness-neutral fallback and the only path for non-skills |
-| Other test fixtures, past skill-creator workspaces, kit tests of gates and hooks | Fixtures and iterations of existing assets | Fixtures move to the matching `<component>/evals/fixtures/`; workspaces are archived; kit tests stay tool tests, not component evals |
+| Other test fixtures, past skill-creator workspaces, kit tests of gates and hooks | Fixtures and iterations | Fixtures move to `<component>/evals/fixtures/`; workspaces are archived; kit tests stay tool tests |
 
-Reuse before writing: the runner starts as a thin driver over these assets, not a rewrite. promptfoo is adopted only if the declarative config pays off once the case count exceeds a few dozen ([archived research](../../archive/research/evaluation-practices.md) §8).
+The runner is a thin driver over these assets, not a rewrite; promptfoo only pays off past a few dozen cases ([archived research](../../archive/research/evaluation-practices.md) §8).

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { readLedger } from '../run-state/ledger.mjs';
 import { parse as parseState } from '../lib/yaml-subset.mjs';
 import { loadProjects } from '../which-lite.mjs';
+import { parseRunName } from '../lib/locate.mjs';
 import { aliasOf, MILESTONES, PROGRESS, prSubjectNames, runMilestones } from '../cockpit/progress.mjs';
 import { projectMeta, readRemote, subjectKind } from '../cockpit/sources/vault.mjs';
 import { parseFlowYaml } from './flow-yaml.mjs';
@@ -53,7 +54,7 @@ const runTime = (r) => Date.parse(String(r.state?.updated ?? r.state?.started)) 
 const isOpen = (r) => Boolean(r.state) && !CLOSED.has(r.state.status);
 const statusOf = (r) => `${r.label} ${short(r.state?.status ?? 'unreadable', 20)}`;
 const nextOf = (r) => `next ${short(r.state?.next ?? '?', 20)}`;
-const playbookOf = (r) => r.state?.playbook ?? r.id.replace(/-r\d+$/, '');
+const playbookOf = (r) => r.state?.playbook ?? parseRunName(r.id)?.playbook ?? r.id;
 const subdirs = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return []; } };
 const newCache = () => ({ map: new Map(), parses: 0 });
 const distinctCommits = (digests) => [...new Map(digests.flatMap((d) => ofList(d.data.commits)).map((c) => [c?.sha ?? c?.subject ?? c, c])).values()];

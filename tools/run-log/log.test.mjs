@@ -900,3 +900,62 @@ test('plan 069 review M5: without --run, a note takes the run this session wrote
   assert.match(lastRow(appendNote(v, { project: 'shop', subject: 'ABC-22', result: 'ok', session: 'sess-a' })), /, run: bug-resolution-r1\b/);
   assert.match(lastRow(appendNote(v, { project: 'shop', subject: 'ABC-22', result: 'ok', session: 'other' })), /, run: ticket-tester-r1\b/);
 });
+
+// Plan 070 slice 3b/10: the team EDD fields, derived from the transcript, never written by the model (D5).
+test('plan 070: docs_read lists the distinct repo-relative Markdown paths the session read, in order, subagents included', T, () => {
+  const d = digestLines(lines(
+    use(0, 'Read', { file_path: 'C:/work/shop-app/docs/standards/knowledge-entry.md' }, 'r1'), result(0, 'r1', 'text'),
+    use(1, 'Read', { file_path: 'C:\\work\\shop-app\\playbooks\\run-audit\\SKILL.md' }, 'r2'), result(1, 'r2', 'text'),
+    use(2, 'Read', { file_path: 'C:/work/shop-app/docs/standards/knowledge-entry.md' }, 'r3'), result(2, 'r3', 'text'),
+    use(3, 'Read', { file_path: 'C:/work/shop-app/src/login.ts' }, 'r4'), result(3, 'r4', 'code'),
+    use(4, 'Read', { file_path: 'C:/work/shop-app/README.md' }, 'r5'), result(4, 'r5', 'text'),
+    use(5, 'Read', { file_path: 'C:/work/shop-app/.eos/knowledge/INDEX.md' }, 'r6'), result(5, 'r6', 'text'),
+    use(6, 'Read', { file_path: 'C:/work/shop-app/src/docs/inner.md' }, 'r7'), result(6, 'r7', 'text'),
+    use(7, 'Read', { file_path: 'C:/elsewhere/core/rules/core.md' }, 'r8'), result(7, 'r8', 'text'),
+  ), { subagents: [{ meta: { agentType: 'Explore' }, lines: lines(use(8, 'Read', { file_path: 'C:/work/shop-app/knowledge/api.md' }, 's1'), result(8, 's1', 'text')) }] });
+  assert.deepEqual(d.docs_read, ['docs/standards/knowledge-entry.md', 'playbooks/run-audit/SKILL.md', '.eos/knowledge/INDEX.md', 'rules/core.md', 'knowledge/api.md']);
+  assert.equal(summaryOf(d).docs_read, 5);
+  assert.deepEqual(digestLines(lines(human(0, 'hi'))).docs_read, []);
+});
+
+test('plan 070: docs_read is capped, with the dropped count', T, () => {
+  const recs = [];
+  for (let i = 0; i < 70; i++) recs.push(use(i, 'Read', { file_path: `C:/work/shop-app/docs/d${i}.md` }, `q${i}`), result(i, `q${i}`, 'text'));
+  const d = digestLines(lines(...recs));
+  assert.equal(d.docs_read.length, 50);
+  assert.equal(d.docs_read_dropped, 20);
+  assert.equal(d.docs_read[0], 'docs/d0.md');
+});
+
+test('plan 070: trajectory is the run-length-encoded sequence of {tool, status, agent}, no arguments and no text', T, () => {
+  const d = digestLines(lines(
+    human(0, SECRET_PROMPT),
+    use(1, 'Read', { file_path: 'C:/work/shop-app/docs/a.md' }, 't1'), result(1, 't1', 'text'),
+    use(2, 'Read', { file_path: 'C:/work/shop-app/docs/b.md' }, 't2'), result(2, 't2', 'text'),
+    use(4, 'Bash', { command: 'npm test SENTINEL-CMD' }, 't3'), result(4, 't3', 'Exit code 1\nboom SENTINEL-OUT', true),
+    use(5, 'Bash', { command: 'npm test' }, 't4'), result(5, 't4', 'ok'),
+  ), { subagents: [{ meta: { agentType: 'Explore' }, lines: lines(use(3, 'Grep', { pattern: 'SENTINEL-GREP' }, 'g1'), result(3, 'g1', 'hit')) }] });
+  assert.deepEqual(d.trajectory, [
+    { tool: 'Read', status: 'ok', agent: 'main', n: 2 },
+    { tool: 'Grep', status: 'ok', agent: 'Explore' },
+    { tool: 'Bash', status: 'error', agent: 'main' },
+    { tool: 'Bash', status: 'ok', agent: 'main' },
+  ]);
+  const s = JSON.stringify(d.trajectory);
+  for (const leak of ['SENTINEL', 'npm test', 'a.md']) assert.ok(!s.includes(leak), `trajectory leaks ${leak}`);
+  assert.deepEqual(digestLines(lines(human(0, 'hi'))).trajectory, []);
+});
+
+test('plan 070: a long trajectory is capped and says how many steps it dropped', T, () => {
+  const recs = [];
+  for (let i = 0; i < 300; i++) recs.push(use(i, i % 2 ? 'Read' : 'Grep', { file_path: `C:/work/shop-app/x${i}.ts` }, `z${i}`), result(i, `z${i}`, 'ok'));
+  const d = digestLines(lines(...recs));
+  assert.equal(d.trajectory.length, 80);
+  assert.equal(d.trajectory_dropped, 220);
+});
+
+test('plan 070: the written digest carries docs_read and trajectory as YAML', T, () => {
+  const out = toYaml(digestLines(lines(use(1, 'Read', { file_path: 'C:/work/shop-app/docs/a.md' }, 'y1'), result(1, 'y1', 'text'))));
+  assert.match(out, /^docs_read: \[docs\/a\.md\]$/m);
+  assert.match(out, /^trajectory:\n {2}- \{tool: Read, status: ok, agent: main\}$/m);
+});

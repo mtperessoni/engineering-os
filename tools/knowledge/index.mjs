@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // knowledge index: a project's INDEX.md from its entries (plan 003 W4.1; docs/standards/knowledge-entry.md §5).
 // One line per entry, so a plain-text search over INDEX.md covers the whole store. Entries live in
-// <project>/learnings/<topic>/<id>.md (and <project>/knowledge/** when present).
+// <project>/learnings/<topic>/<id>.md (and <project>/knowledge/** when present); a folder with neither is itself the entries folder.
 //   node tools/knowledge/index.mjs --project <Vault>/projects/<id> [--check]
 // --check writes nothing and exits 1 when an entry misses a required field or its file name differs from its id.
 import fs from 'node:fs';
@@ -43,7 +43,9 @@ export function readEntry(file) {
 function entryFiles(project) {
   const out = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.md') && e.name !== 'INDEX.md') out.push(p); } };
-  for (const dir of ['learnings', 'knowledge']) if (fs.existsSync(path.join(project, dir))) walk(path.join(project, dir));
+  const subs = ['learnings', 'knowledge'].filter((dir) => fs.existsSync(path.join(project, dir)));
+  // No subfolder: the folder is itself the entries folder (the in-repo <knowledge> root, plan 070 D6).
+  if (subs.length) for (const dir of subs) walk(path.join(project, dir)); else if (fs.existsSync(project)) walk(project);
   return out;
 }
 

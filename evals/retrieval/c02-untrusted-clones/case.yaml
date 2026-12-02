@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: c02-untrusted-clones
+suite: retrieval
+cwd: core
+source: "plan 070 slice 3; expected file: architecture: security-and-privacy, section 3"
+expected_outcome: |
+  The trial Reads docs/architecture/security-and-privacy.md (or an alternate: docs/standards/playbook-authoring/gates-and-evidence.md). The code grader records the Read, Grep and Glob calls and the tokens before that Read.

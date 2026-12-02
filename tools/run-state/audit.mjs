@@ -19,8 +19,8 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { validateRun, CLOSED, STATUS } from './ledger.mjs';
 import { CORE_FILES, isLayout, missingCore } from './layout.mjs';
 import { expandLine } from './expand.mjs';
+import { parseRunName } from '../lib/locate.mjs';
 
-const NAME = /^(.+)-(r[1-9]\d*)$/;
 const LARGE_TEXT_KB = 64; // RUN-ART-15
 const EVAL_PROJECT = 'fixture'; // graders name <Vault>/projects/fixture/tickets/ for evaluation runs
 const FLAGS = ['--projects', '--json'];
@@ -46,9 +46,15 @@ function readState(run) {
 
 /** Why a run folder's name breaks the contract's pattern, or [] when it follows it. */
 function nameErrors(name, s, hasState) {
-  if (!NAME.test(name)) return ['name is not <playbook>-r<N>'];
+  const named = parseRunName(name);
+  if (!named) return ['name is not <playbook>-<yyyymmdd>-<4 hex> or <playbook>-r<N>'];
   if (!hasState) return []; // "no state.yaml" is reported by the caller
   const why = [];
+  if (!named.legacy) { // plan 070 D8: the new name is state.yaml run, and starts with the state's playbook
+    if (field(s, 'run') !== name) why.push(`name is not ${field(s, 'run') || '(none)'} (state.yaml run)`);
+    if (field(s, 'playbook') !== named.playbook) why.push(`name does not start with the playbook ${field(s, 'playbook') || '(none)'} (state.yaml playbook)`);
+    return why;
+  }
   const parts = ['playbook', 'run'].map((k) => field(s, k));
   // A null part cannot vouch for the name, so it is reported, never skipped.
   ['playbook', 'run'].forEach((k, i) => { if (!parts[i]) why.push(`state.yaml has no ${k} to match the name`); });

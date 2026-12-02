@@ -3,3 +3,5 @@ local/
 .playwright-mcp/
 # what a headless Chromium writes in the folder it runs from
 debug.log
+# the plugin and marketplace files tools/plugin/build.mjs generates (plan 070 slice 6)
+dist/

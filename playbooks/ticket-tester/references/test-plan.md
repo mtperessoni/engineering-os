@@ -15,8 +15,8 @@ What was asked is more than the ticket's text. Read each source that exists, as 
 | Source | Where | What it gives |
 |---|---|---|
 | `ticket` | the tracker, else the pasted text (step 4) | criteria, business rules, design links |
-| `plan` | the last closed feature-development run of this subject: `<Vault>/projects/<id>/tickets/<subject>/runs/feature-development-r<N>/`, its `sheets/plan.md` | the acceptance items the owner approved, what was left out |
-| `dev` | the last closed bug-resolution or feature-development run of this subject: `<Vault>/projects/<id>/tickets/<subject>/runs/`, found through its ledger's `evidence` lines, never by browsing its folders | its specs (reproduction, regression, e2e) with the commit, project and result of each recorded run, its red-at-base records, the identities and test data it used |
+| `plan` | the last closed feature-development run of this subject: `<artifacts>/<subject>/runs/feature-development-<id>/`, its `sheets/plan.md` | the acceptance items the owner approved, what was left out |
+| `dev` | the last closed bug-resolution or feature-development run of this subject: `<artifacts>/<subject>/runs/`, found through its ledger's `evidence` lines, never by browsing its folders | its specs (reproduction, regression, e2e) with the commit, project and result of each recorded run, its red-at-base records, the identities and test data it used |
 | `grooming` | the my-* workflow state, `~/.claude/my-workflow/<workspace>/<subject>/skills/grooming.md`, else under `_closed/<subject>/` (`<workspace>` as that workflow's protocol defines it) | criteria with their IDs, Scope Out, open pendencies |
 | `doc` | each document the ticket links: a Confluence page through the tracker connector, a PRD, TRD or ADR file read at the subject commit | rules and criteria stated there |
 

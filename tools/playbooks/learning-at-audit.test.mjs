@@ -50,7 +50,7 @@ test('run-audit reads and writes the project taxonomy, seeded from its asset', T
   const tax = a('assets', 'taxonomy.md');
   assert.match(tax, /\| Category \| Definition \| Near-miss \| Runs per audit \| Cases \|/);
   for (const c of ['wrong screen', 'substituted precondition', 'circular forced input', 'pre-solved brief', 'smallest-option fix under hyper']) assert.match(tax, new RegExp(`\\| ${c} \\|`, 'i'));
-  assert.match(a('SKILL.md'), /`<Vault>\/projects\/<id>\/taxonomy\.md`/);
+  assert.match(a('SKILL.md'), /`<knowledge>taxonomy\.md`/);
   const p3 = a('references', 'phases', 'p3-sheet.md');
   assert.match(p3, /`taxonomy\.md`[^\n]*near-miss/);
   assert.match(p3, /`candidate:`[^\n]*`inbox\.md`[^\n]*archived/);

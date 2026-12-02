@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: c09-merged-subject
+suite: retrieval
+cwd: core
+source: "plan 070 slice 3; expected file: playbooks/_shared: merged-subject"
+expected_outcome: |
+  The trial Reads playbooks/_shared/merged-subject.md. The code grader records the Read, Grep and Glob calls and the tokens before that Read.

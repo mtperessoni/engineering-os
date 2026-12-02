@@ -79,6 +79,6 @@ test('the rule for several PRs is in the index of pr-review, since it spans the 
   assert.match(fs.readFileSync(path.join(CORE, 'playbooks', 'pr-review', 'assets', 'reader-brief.md'), 'utf8'), /shared\/run-contract\.md §4a/);
 });
 
-test('a skill that keeps no run folder reads only the contract section it uses', T, () => {
-  for (const skill of ['housekeeping', 'cron']) assert.match(fs.readFileSync(path.join(CORE, 'playbooks', skill, 'SKILL.md'), 'utf8'), /\| `shared\/run-contract\.md §5` \(start\) \|/, skill);
+test('a skill that keeps no run folder reads only the gates file, not the whole contract', T, () => {
+  for (const skill of ['housekeeping', 'cron', 'alert-resolution', 'product']) assert.match(fs.readFileSync(path.join(CORE, 'playbooks', skill, 'SKILL.md'), 'utf8'), /`shared\/gates\.md` \(start\)/, skill);
 });
