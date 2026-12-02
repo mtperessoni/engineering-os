@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: c01-publish-core-checks
+suite: retrieval
+cwd: core
+source: "plan 070 slice 3; expected file: architecture: stores-and-layout, section Publishing Core"
+expected_outcome: |
+  The trial Reads docs/architecture/stores-and-layout.md. The code grader records the Read, Grep and Glob calls and the tokens before that Read.
