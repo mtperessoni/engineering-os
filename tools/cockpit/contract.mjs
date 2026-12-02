@@ -84,7 +84,6 @@
  * @property {number} tokens
  * @property {number} burn_5h tokens of its sessions started in the current usage-limit window (Quota; approximate)
  * @property {number} alerts
- * @property {number} lessons lessons waiting for triage in the Vault inbox
  * @property {string|null} last
  */
 

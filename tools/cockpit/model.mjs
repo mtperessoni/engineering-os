@@ -18,7 +18,7 @@ import { newWork, openLinks, relationOf, sessionRecord } from './records.mjs';
 import { ms } from './shared/time.mjs';
 import { CLOSED } from './shared/vocab.mjs';
 import { phasesOf, planTitles } from './sources/core.mjs';
-import { cached, createCache, filesIn, fresh, isoOf, num, str } from './sources/read.mjs';
+import { cached, createCache, fresh, isoOf, num, str } from './sources/read.mjs';
 import { pidAlive, readRegistry } from './sources/registry.mjs';
 import { readRun, runDirs } from './sources/runs.mjs';
 import { findTranscript, liveDigest, transcriptFacts } from './sources/transcripts.mjs';
@@ -461,7 +461,7 @@ export function buildSnapshot(opts) {
   }
 
   // Projects: registered ones plus any project id seen in the stores.
-  const lessons = (id) => filesIn(path.join(vault, 'inbox', id), /\.md$/).length;
+  // The Vault inbox holds legacy lessons: archive input (plan 069 D1), counted nowhere for the owner.
   const ids = new Set([...projects.map((p) => p.id), ...[...subjects.values()].map((s) => s.project), ...sessions.map((s) => s.project)]);
   // A project's address is its main repository's folder; one two projects share, or that is another project's id, stays the id.
   const metas = new Map([...ids].map((id) => [id, projectMeta(vault, projects.find((p) => p.id === id), cache)]));
@@ -475,7 +475,7 @@ export function buildSnapshot(opts) {
       id, slug: slugOf(id), name: meta.name, repos: meta.repos, launch: meta.launch, registered: projects.some((p) => p.id === id), subjects: subs.length,
       live: ss.filter((s) => s.live).length, busy: ss.filter((s) => s.status === 'busy').length,
       waiting: runs.filter((r) => r.project === id && r.waiting).length,
-      tokens: ss.reduce((n, s) => n + (s.eval ? 0 : s.tokens_total), 0), burn_5h: burnBy[id] ?? 0, alerts: alerts.filter((a) => a.project === id).length, lessons: lessons(id),
+      tokens: ss.reduce((n, s) => n + (s.eval ? 0 : s.tokens_total), 0), burn_5h: burnBy[id] ?? 0, alerts: alerts.filter((a) => a.project === id).length,
       last: subs.map((s) => s.last).filter(Boolean).sort().at(-1) ?? null,
     };
   });
