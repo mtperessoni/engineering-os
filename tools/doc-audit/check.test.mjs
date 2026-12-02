@@ -190,6 +190,20 @@ test('every reference opens with a read-when line and every SKILL pointer to a r
   assert.deepEqual(of(r, 'read-when').map((f) => `${f.file}:${f.severity}`).sort(), ['playbooks/_shared/run-contract.md:error', 'playbooks/p/SKILL.md:warn', 'playbooks/p/references/b.md:error']);
 });
 
+test('a pointer in a table row takes its "when" from a read column header or from the sentence that introduces the table', T, () => {
+  const extra = [
+    '| Phase | Gate | Read on entry |', '|---|---|---|', '| Start | none | `references/a.md` |', '',
+    'Read each route\'s file once, and only if the route is printed:', '', '| Route | File |', '|---|---|', '| one | `references/a.md` |', '',
+    '| Thing | Where |', '|---|---|', '| facts | `references/a.md` |', '',
+  ].join('\n');
+  const root = fixture({ ...RULES,
+    'playbooks/p/SKILL.md': SKILL('p', extra),
+    'playbooks/p/references/a.md': '# A\n\nRead when needed.\n',
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n',
+  });
+  assert.deepEqual(of(run(root, ['playbooks']), 'read-when').map((f) => f.line), [31]);
+});
+
 test('a pointer inside a numbered or labelled step takes its "when" from the step', T, () => {
   const extra = '3. **Record** with the template in `references/a.md`.\n**S0.6 Comments.** The fields are in `references/a.md`.\nBackground lives in `references/a.md`.\n';
   const root = fixture({ ...RULES,

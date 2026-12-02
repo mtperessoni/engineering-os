@@ -19,7 +19,7 @@ metadata:
 
 This playbook ignores `--hyper` (`shared/hyper.md` §1): the owner approves the decomposition, each document's content and each plan, and a blanket yes never approves a document. Say so in one line and run as usual.
 
-From the owner's narration to built code, in the project's own repository. The documents (vision, PRDs, TRDs, ADRs, plans) are written to the target repository's `docs/product/`, never to the Vault; the Vault holds only the project's registration and the run note. The documents carry the state, so this playbook keeps no run folder: running it again, in any session, finds where the product is. Formats, limits and gates are in `references/product-docs.md` and its parts; this file only sequences. Rules are cited by ID and never restated.
+From the owner's narration to built code, in the project's own repository. The documents (vision, PRDs, TRDs, ADRs, plans) are written to the target repository's `docs/product/`, never to the Vault; the Vault holds only the project's registration and the run note. The documents carry the state, so this playbook keeps no run folder: running it again, in any session, finds where the product is. Formats, limits and gates are in `references/product-docs.md` and its parts, read when a phase writes or checks a document; this file only sequences. Rules are cited by ID and never restated.
 
 **Never:**
 - put architecture, tasks, delivery dates or file names in a PRD, or invent intent (an unsupported claim is marked `assumed`);

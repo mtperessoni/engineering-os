@@ -2,6 +2,10 @@
 
 > Load this when you need to check whether the plan covers what was asked. Every requirement has an ID. The plan-phase map from each ID to a document is archived ([coverage.md](../archive/brief/coverage.md)); the roadmap's acceptance items are the contract now. **Status: frozen** (2026-11-06); REQ-S4 and REQ-S5 are superseded (the site was archived by ADR-0012 A-D3; the evaluation ran 4 rounds).
 
+## Contents
+
+[Session instructions](#session-instructions-from-the-owner-2026-11-06) · [1. Objectives](#1-objectives) · [2. SSOT and governance](#2-ssot-and-governance) · [3. Historical pattern analysis](#3-historical-pattern-analysis) · [4. Research](#4-research) · [5. Taxonomy](#5-taxonomy) · [6. Architecture](#6-architecture) · [7. Context loading](#7-context-loading) · [8. Project isolation](#8-project-isolation) · [9. Lifecycle](#9-lifecycle) · [10. Skill Authoring Standard](#10-skill-authoring-standard) · [11. Playbook Authoring Standard](#11-playbook-authoring-standard-1110) · [12. Use cases](#12-use-cases) · [13. Security](#13-security) · [14. Agents](#14-agents) · [15. Evaluation](#15-evaluation) · [16. Documentation](#16-documentation) · [17. Interactive HTML map](#17-interactive-html-map) · [Inferred](#inferred-brief-truncated-after-175--confirm)
+
 The original brief (Portuguese, ~50k chars) arrived **truncated at §17.5**. Requirements after that point are marked `INF` (inferred) and must be confirmed by the owner.
 
 ## Session instructions (from the owner, 2026-11-06)

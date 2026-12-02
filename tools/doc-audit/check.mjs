@@ -316,7 +316,7 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
     for (const from of texts) {
       const fd = from === s.abs ? s : (docOf(from) ?? { lines: fs.readFileSync(from, 'utf8').split(/\r?\n/), rel: rel(root, from) });
       fd.lines.forEach((l, i) => {
-        for (const m of l.matchAll(/(?<![\w/.-])((?:references|assets)\/[\w.\/<>{}-]*[\w>}])/g)) pointers.push({ p: m[1], from, line: i + 1, text: l });
+        for (const m of l.matchAll(/(?<![\w/.-])((?:references|assets)\/[\w.\/<>{}-]*[\w>}])/g)) pointers.push({ p: m[1], from, line: i + 1, text: l, tableWhen: tableWhen(fd.lines, i) });
         for (const m of l.matchAll(new RegExp(`playbooks/${name}/((?:references|assets)/[\\w./-]*\\w)`, 'g'))) pointers.push({ p: m[1], from, line: i + 1, text: l });
         if (shared) for (const m of l.matchAll(/(?:(?<![\w/.-])|playbooks\/_)shared\/([\w.<>{}-]*[\w>}])/g)) {
           if (!sharedPointers.has(shared)) sharedPointers.set(shared, []);
@@ -328,7 +328,7 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
     for (const ptr of pointers) {
       const re = pointerRe(ptr.p);
       if (!relFiles.some((f) => re.test(f))) add('pointer', rel(root, ptr.from), ptr.line, 'error', `missing: \`${ptr.p}\` has no file in the bundle`);
-      if (ptr.from === s.abs && ptr.p.startsWith('references/') && !STEP.test(ptr.text) && !(/\b(read|load|open)\b/i.test(ptr.text) && /\b(when|before|at|after|first|once|only|if|while|during)\b/i.test(ptr.text))) {
+      if (ptr.from === s.abs && ptr.p.startsWith('references/') && !STEP.test(ptr.text) && !ptr.tableWhen && !(/\b(read|load|open)\b/i.test(ptr.text) && /\b(when|before|at|after|first|once|only|if|while|during)\b/i.test(ptr.text))) {
         add('read-when', s.rel, ptr.line, 'warn', `the pointer to \`${ptr.p}\` does not say when to read it`);
       }
     }
@@ -575,6 +575,18 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
   const byCheck = {};
   for (const f of findings) { bySeverity[f.severity]++; byCheck[f.check] = (byCheck[f.check] ?? 0) + 1; }
   return { findings, summary: { files: docs.length, findings: findings.length, bySeverity, byCheck, term: notes.term, allowed: allowedCount, ...(notes['rule-id'] ? { ruleIds: notes['rule-id'] } : {}) } };
+}
+
+/** A table row's pointer says when through a read or load column header, or through the sentence that introduces the table. */
+function tableWhen(lines, i) {
+  if (!/^\s*\|/.test(lines[i])) return false;
+  let h = i;
+  while (h > 0 && /^\s*\|/.test(lines[h - 1])) h--;
+  if (/\b(read|load)\b/i.test(lines[h])) return true;
+  let k = h - 1;
+  while (k >= 0 && !lines[k].trim()) k--;
+  const intro = k >= 0 ? lines[k] : '';
+  return /\b(read|load|open)\b/i.test(intro) && /\b(when|before|at|after|first|once|only|if|while|during)\b/i.test(intro);
 }
 
 function readWhen(abs) {
