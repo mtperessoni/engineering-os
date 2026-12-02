@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { planTree, DEFAULT_SCOPES as INDEX_SCOPES } from '../index/build.mjs';
 import { pathToFileURL } from 'node:url';
 import { parse as parseYaml } from '../lib/yaml-subset.mjs';
 import { ruleIds } from '../rules/map-check.mjs';
@@ -40,6 +41,7 @@ export const CHECKS = [
   { id: 'index-orphan', audit: 'M-17', severity: 'warn', pass: 'every docs/ file is linked from another file in scope (run when docs/INDEX.md is in scope)' },
   { id: 'description', audit: 'LC-02, LC-24', severity: 'error', pass: 'a SKILL.md description has at most 1,024 characters and no XML-like tag (errors: spec limits); over 300 characters or in the first or second person warns' },
   { id: 'ref-contents', audit: 'LC-25', severity: 'warn', pass: 'a reference, shared, docs/ or rules/ .md over 100 lines has a table of contents in its first 25 lines' },
+  { id: 'index', audit: 'plan 070', severity: 'error', pass: 'every folder index is current: a generated INDEX.md matches tools/index/build.mjs, a curated one links each direct child, and a folder below an indexed folder has its own index' },
   { id: 'path-sep', audit: 'LC-26', severity: 'warn', pass: 'no backslash path in a skill bundle or shared file' },
   { id: 'date-bound', audit: 'LC-27', severity: 'warn', pass: 'no date-conditioned instruction in a skill bundle or shared file, outside metadata, code, example files and an "Old patterns" section' },
 ];
@@ -370,7 +372,7 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
     for (const ptr of ptrs) if (!sharedFiles.some((f) => pointerRe(ptr.p).test(f))) add('pointer', rel(root, ptr.from), ptr.line, 'error', `missing: \`shared/${ptr.p}\` has no file in _shared/`);
     for (const f of sharedFiles) {
       const fr = rel(root, path.join(sd, f));
-      if (!ptrs.some((ptr) => pointerRe(ptr.p).test(f) && path.resolve(ptr.from) !== path.join(sd, f))) add('pointer', fr, 1, 'error', 'orphan: no playbook or shared file names it');
+      if (f !== 'INDEX.md' && !ptrs.some((ptr) => pointerRe(ptr.p).test(f) && path.resolve(ptr.from) !== path.join(sd, f))) add('pointer', fr, 1, 'error', 'orphan: no playbook or shared file names it');
       if (f.endsWith('.md') && !readWhen(path.join(sd, f))) add('read-when', fr, 1, 'error', 'no "Read when ..." line in the first lines');
     }
   }
@@ -425,7 +427,8 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
   // M-13 duplicate sentences.
   const sentences = new Map();
   for (const d of docs) {
-    if (/^example-/.test(path.basename(d.abs))) continue; // a filled example repeats its template by design
+    if (/^example-/.test(path.basename(d.abs))) continue;
+    if (path.basename(d.abs) === 'INDEX.md') continue; // an index repeats its entries' load lines by design (plan 070) // a filled example repeats its template by design
     d.lines.forEach((line, i) => {
       if (d.code[i] || d.inFm(i) || /^\s*\|?\s*:?-{3,}/.test(line)) return;
       if (/^\s*\|/.test(line) && /^\s*\|?\s*:?-{3,}/.test(d.lines[i + 1] ?? '')) return; // table header row
@@ -520,9 +523,21 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
     });
   }
 
+  // Plan 070: folder indexes (tools/index/build.mjs). A folder below an indexed folder needs its own index; a generated
+  // one must match the generator; a curated one must link each direct child.
+  const indexScopes = INDEX_SCOPES.filter((s) => exists(path.join(root, s)) && [...inScope].some((f) => f.startsWith(`${s}/`)));
+  if (indexScopes.length) {
+    for (const i of planTree({ root, scopes: indexScopes }).indexes) {
+      const dir = path.dirname(i.abs);
+      if (i.missing) { if (exists(path.join(path.dirname(dir), 'INDEX.md')) && !indexScopes.some((s) => path.resolve(root, s) === dir)) add('index', i.rel, 1, 'error', 'missing; run node tools/index/build.mjs'); }
+      else if (i.curated) { if (i.missed.length) add('index', i.rel, 1, 'error', `curated index does not link ${i.missed.join(', ')}; add a row, or put the index markers where a generated list should go`); }
+      else if (i.stale) add('index', i.rel, 1, 'error', 'stale; run node tools/index/build.mjs');
+    }
+  }
+
   // M-17 docs reachable from another file (only when the docs router is in scope).
   if (inScope.has('docs/INDEX.md')) {
-    for (const d of docs) if (d.rel.startsWith('docs/') && d.rel !== 'docs/INDEX.md' && !inbound.has(d.abs)) add('index-orphan', d.rel, 1, 'warn', 'no file in scope links to it; add an INDEX row or archive it');
+    for (const d of docs) if (d.rel.startsWith('docs/') && path.basename(d.abs) !== 'INDEX.md' && !inbound.has(d.abs)) add('index-orphan', d.rel, 1, 'warn', 'no file in scope links to it; add an INDEX row or archive it');
   }
 
   // M-09 registered terms through the hook script.
@@ -598,7 +613,9 @@ function main(argv) {
     const bundles = new Set(pb.map((f) => `${f.split('/').slice(0, 2).join('/')}/`));
     if (pb.length) bundles.add('playbooks/_shared/');
     const staged = new Set(list);
-    opts.only = (file) => staged.has(file) || [...bundles].some((b) => file.startsWith(b));
+    const stagedDirs = names.map((f) => path.posix.dirname(f)); // deleted files included: a deletion makes its index stale
+    const indexOfStaged = (file) => file.endsWith('INDEX.md') && stagedDirs.some((d) => d === path.posix.dirname(file) || path.posix.dirname(d) === path.posix.dirname(file));
+    opts.only = (file) => staged.has(file) || [...bundles].some((b) => file.startsWith(b)) || indexOfStaged(file);
     opts.inputs.push(...(pb.length ? ['playbooks', ...list.filter((f) => !f.startsWith('playbooks/'))] : list));
   }
   let r;
