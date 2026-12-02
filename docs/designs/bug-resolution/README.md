@@ -1,6 +1,6 @@
 # Design: `bug-resolution`
 
-> Load this when you build, review or evaluate the bug playbook (v0 in the [Phase 0 walking skeleton](../../roadmap/phase-0-walking-skeleton.md) slices 0.6a–0.6b, v1 and the full draft in roadmap [Phase 3](../../roadmap/phase-3-bug-resolution.md)), or need to know which step, gate or skill a bug run uses. It follows the [playbook authoring standard](../../standards/playbook-authoring/README.md) and restates none of it: run state, gate rows, evidence records, standard exceptions, decision sheets (GT-04) and progress lines are executed by `skill:playbook-runtime` at `S0.1`. The owner's rules are cited by ID from [rules/index.md](../../../rules/index.md); plan decisions `R1-D…` and `R2-D…` are in [ADR-0012](../../decisions/ADR-0012-plan-decisions.md).
+> Load this when you build, review or evaluate the bug playbook (v0 in the [Phase 0 walking skeleton](../../archive/roadmap/phase-0-walking-skeleton.md) slices 0.6a–0.6b, v1 and the full draft in roadmap [Phase 3](../../roadmap/phase-3-bug-resolution.md)), or need to know which step, gate or skill a bug run uses. It follows the [playbook authoring standard](../../standards/playbook-authoring/README.md) and restates none of it: run state, gate rows, evidence records, standard exceptions, decision sheets (GT-04) and progress lines are executed by `skill:playbook-runtime` at `S0.1`. The owner's rules are cited by ID from [rules/index.md](../../../rules/index.md); plan decisions `R1-D…` and `R2-D…` are in [ADR-0012](../../decisions/ADR-0012-plan-decisions.md).
 
 ## Contents
 
