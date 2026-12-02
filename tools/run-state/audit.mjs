@@ -18,6 +18,7 @@ import path from 'node:path';
 import { parse } from '../lib/yaml-subset.mjs';
 import { validateRun, CLOSED, STATUS } from './ledger.mjs';
 import { CORE_FILES, isLayout, missingCore } from './layout.mjs';
+import { expandLine } from './expand.mjs';
 
 const NAME = /^(.+)-(r[1-9]\d*)$/;
 const LARGE_TEXT_KB = 64; // RUN-ART-15
@@ -34,7 +35,7 @@ const field = (s, k) => (s[k] === null || s[k] === undefined ? '' : String(s[k])
 function entries(run) {
   const f = path.join(run, 'ledger.jsonl');
   if (!fs.existsSync(f)) return [];
-  return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).flatMap(expandLine);
 }
 
 function readState(run) {

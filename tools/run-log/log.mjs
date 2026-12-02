@@ -693,9 +693,14 @@ export function digestFile(transcript, { vault, source = 'manual', now = new Dat
 }
 
 /** The newest run folder of a subject by its state.yaml `started` (the folder name when it has none), or null. */
-function newestRun(vault, project, subject) {
+function newestRun(vault, project, subject, session) {
   const runs = path.join(ticketsDir(vault, project), safe(subject), 'runs');
   let names; try { names = fs.readdirSync(runs, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return null; }
+  // The run this session wrote to wins (plan 069 review M5): the same run the derive step of this command picks.
+  if (session) {
+    const mine = names.filter((n) => { try { return fs.readFileSync(path.join(runs, n, 'ledger.jsonl'), 'utf8').includes(`"session":"${session}"`); } catch { return false; } });
+    if (mine.length) names = mine;
+  }
   const startedOf = (n) => { try { return stateField(fs.readFileSync(path.join(runs, n, 'state.yaml'), 'utf8'), 'started'); } catch { return ''; } };
   names.sort((a, b) => startedOf(a).localeCompare(startedOf(b)) || a.localeCompare(b, undefined, { numeric: true }));
   return names.at(-1) ?? null;
@@ -709,7 +714,7 @@ export function appendNote(vault, { project, subject, result, title, did, left, 
   if (session) row.session = String(session);
   // run: the run folder the note is about (plan 069 S4-5), given or the subject's newest, so an audit joins note and run.
   if (run != null && !/^[a-z][a-z0-9-]*-r\d+$/.test(String(run))) throw new Error('run must look like <playbook>-r<N>');
-  const runName = run ?? newestRun(vault, project, subject);
+  const runName = run ?? newestRun(vault, project, subject, session);
   if (runName) row.run = runName;
   // title: the work's headline; did: what it achieved, in a sentence or two (plan 013 D6). Both read by the cockpit.
   // candidate: what the run audit should look at, with its evidence ID (plan 056 D2); a run writes no lessons.

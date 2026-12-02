@@ -88,3 +88,24 @@ test('append --check on a body under ship/ runs the render check only: no labels
   fs.writeFileSync(body, '## Summary\n{fill in the summary}\n');
   assert.throws(() => appendMany(run, [{ kind: 'step', entry: { step: 'S21', result: 'again' } }], { ...NO_TX, check: [body] }), /check failed/);
 });
+
+test('review fixes: an items answer with no transcript is written unverified; a passing gate with a sheet is stamped; a given snap is refused', T, () => {
+  const run = runDir();
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-notx-')); made.push(empty);
+  appendMany(run, [{ kind: 'answer', entry: { sheet: 'ship', items: [1, 2], verbatim: 'siga' } }], { transcripts: empty, session: 's-1' });
+  const written = JSON.parse(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim());
+  assert.equal(written.unverified, true);
+  const [g] = appendMany(run, [{ kind: 'gate', entry: { id: 'G5', result: 'pass', evidence: 'sheets/ship.md', sheet: 'ship', summary: 'Shipped under hyper' } }], NO_TX);
+  assert.ok(g.snap && g.snap.side_effects);
+  assert.equal(ledgerIds(readLedger(run).entries).get('E-G5-snap'), 'confirmed');
+  assert.throws(() => appendMany(run, [{ kind: 'gate', entry: { id: 'G2', result: 'waiting', evidence: 'x', sheet: 'go-ahead', summary: 's', snap: { elapsed_min: 1 } } }], NO_TX), /stamped by append/);
+});
+
+test('checks.mjs labels reads a step-carried evidence id as in the ledger', T, async () => {
+  const run = runDir();
+  appendMany(run, [{ kind: 'step', entry: { step: 'S17', result: 'done', evidence: { id: 'E-S17', claim: 'green', status: 'confirmed', artifact: 'evidence/E-S17.md' } } }], NO_TX);
+  const f = path.join(run, 'report.md'); fs.writeFileSync(f, '- Regression green at HEAD (confirmed, E-S17)\n');
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'checks.mjs'), 'labels', f, '--run', run], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});

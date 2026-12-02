@@ -60,3 +60,13 @@ test('deriveFacts: a foreground dispatch takes its tool result as the answer; a 
   assert.equal(f.dispatches[0].status, 'completed');
   assert.equal(f.outward[0].ok, false);
 });
+
+test('deriveFacts: a task notification sent as plain string content ends its dispatch and its task', T, () => {
+  const f = deriveFacts([
+    asst('2026-12-02T12:00:00Z', use('a3', 'Agent', { subagent_type: 'eos-executor', description: 'x', prompt: 'p', run_in_background: true })),
+    result('2026-12-02T12:00:01Z', 'a3', 'Async agent launched successfully.'),
+    { type: 'user', timestamp: '2026-12-02T12:09:00Z', message: { content: '<task-notification><tool-use-id>a3</tool-use-id><status>completed</status><result>done</result></task-notification>' } },
+  ]);
+  assert.equal(f.dispatches[0].ended, '2026-12-02T12:09:00Z');
+  assert.equal(f.dispatches[0].result, 'done');
+});

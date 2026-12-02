@@ -6,13 +6,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from '../lib/yaml-subset.mjs';
+import { expandLine } from './expand.mjs';
 
 const HUMAN_GATES = /^(G2\.8|G1\.9|G1\.1|G3\.1|G4\.1|G4\.4|G5\.4|G3\.1|G-SLICE|G-VALIDATE|G-ASK)$/;
 
 function ledger(run) {
   const f = path.join(run, 'ledger.jsonl');
   if (!fs.existsSync(f)) return [];
-  return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).flatMap(expandLine);
 }
 
 const minutes = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 60000);
