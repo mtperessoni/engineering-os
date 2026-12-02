@@ -6,7 +6,7 @@ Core's playbooks reach a team as a Claude Code plugin generated from Core (plan 
 
 | Part | Built from | Notes |
 |---|---|---|
-| `skills/<playbook>/` | `playbooks/<playbook>/` and `playbooks/_shared/` as `shared/`, except the playbooks `exclude_playbooks` of `profiles/team.yaml` lists (`alert-resolution`, `housekeeping`, `cron`: the owner's machine and Vault, with their reasons there) | `$EOS_CORE` becomes `${CLAUDE_PLUGIN_ROOT}`; every playbook keeps `disable-model-invocation: true`, so a skill runs only by its command (`/eos:<playbook>`) |
+| `skills/<playbook>/` | `playbooks/<playbook>/` and `playbooks/_shared/` as `shared/`, except the playbooks `exclude_playbooks` of `profiles/team.yaml` lists (`alert-resolution`, `housekeeping`, `cron`: the owner's machine and Vault, with their reasons there) | `$EOS_CORE` becomes `${CLAUDE_PLUGIN_ROOT}`; `start-work` loses the route rows of the excluded playbooks; two sentences that name the owner's Vault tools are rewritten in the copy only (`PLUGIN_EDITS` in `build.mjs`: the end-of-run sync of `shared/dod.md` says `external` is the owner's Vault, and `product`'s registration step runs `tools/init/init.mjs`), and the build stops when the source sentence changes; every playbook keeps `disable-model-invocation: true`, so a skill runs only by its command (`/eos:<playbook>`) |
 | `agents/` | `agents/*.md` | The agent types are `eos:eos-executor`, `eos:eos-investigator` and `eos:eos-reviewer`; the build rewrites each bare type name in the skill and agent text to that namespaced form (`eos-executor` to `eos:eos-executor`), so a dispatch resolves in a team session; an agent file's own `name:` stays |
 | `tools/` | `tools/**` minus tests, fixtures and the owner-only tools (`EXCLUDED_TOOLS` in `build.mjs`) | The build fails when a shipped tool imports a file the plugin does not ship |
 | `hooks/hooks.json` | `build.mjs` | Two hooks only: SessionStart prints `rules/team.md`; SessionEnd writes the run-log digest |
@@ -36,7 +36,7 @@ Two channels, one repository, two refs. The plugin repository holds the contents
 | `stable` | the moving tag `stable`, set on a release tag `vMAJOR.MINOR.PATCH` that passed its eval | The team | When the owner moves the `stable` tag |
 | `beta` | the branch `main` | The owner | On every push to `main` |
 
-A team repository declares one marketplace in its `.claude/settings.json` (slice 7 writes it), with the channel's ref and, since a plugin runs with the developer's rights, auto-update off for `stable` so a new version arrives only by its tag:
+A team repository declares one marketplace in its `.claude/settings.json` (`node tools/init/init.mjs --plugin-repo <org>/<repo> --channel stable|beta` merges it in, [eos init](../docs/architecture/eos-cli.md)), with the channel's ref and, since a plugin runs with the developer's rights, auto-update off for `stable` so a new version arrives only by its tag:
 
 ```json
 {

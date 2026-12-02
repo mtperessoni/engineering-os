@@ -1,0 +1,8 @@
+# engineering-os project file. The safety fields (sensitivity, remote, confidential_terms) change only through a pull request that CODEOWNERS approve.
+id: {{id}}
+mode: in-repo
+sensitivity: {{sensitivity}}
+remote: {{remote}}
+confidential_terms: {{terms}}
+bindings:
+  tracker: { key_prefix: {{prefixes}} }

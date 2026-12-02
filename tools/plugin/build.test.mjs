@@ -52,13 +52,12 @@ const OWNER_ONLY = ['alert-resolution', 'housekeeping', 'cron'];
 test('the owner-only playbooks of the profile are not skills, and no remaining skill points at a tool the plugin lacks', T, () => {
   const skills = fs.readdirSync(path.join(P, 'skills'));
   for (const n of OWNER_ONLY) assert.ok(!skills.includes(n), `${n} must not ship`);
-  // Known and out of this test's scope: the end-of-run Vault sync and the term-list derive are the owner's Vault tools; plan 070
-  // slice 5 gives a team its artifacts-branch sync. Any other tool a skill names must ship.
-  const knownUnshipped = ['tools/vault-sync.mjs', 'tools/terms-derive.mjs'];
+  // The Vault sync and the term-list derive are the owner's tools: the plugin's copy of the text no longer names them (see the
+  // mode-aware test below), so every tool a skill names must ship.
   const lacking = [];
   for (const f of walk(P)) {
     if (!f.startsWith('skills/') || !/\.md$/.test(f)) continue;
-    for (const m of read(f).matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/(tools\/[A-Za-z0-9_./-]+?\.mjs)/g)) if (!fs.existsSync(path.join(P, m[1])) && !knownUnshipped.includes(m[1])) lacking.push(`${f}: ${m[1]}`);
+    for (const m of read(f).matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/(tools\/[A-Za-z0-9_./-]+?\.mjs)/g)) if (!fs.existsSync(path.join(P, m[1]))) lacking.push(`${f}: ${m[1]}`);
   }
   assert.deepEqual(lacking, []);
   for (const dir of ['alerts', 'housekeeping', 'cron', 'vault']) assert.ok(!fs.existsSync(path.join(P, 'tools', dir)), `tools/${dir}`);
@@ -77,6 +76,58 @@ test('a playbook the profile excludes is left out of a fixture build', T, () => 
   assert.deepEqual(fs.readdirSync(path.join(out, 'plugin', 'skills')), ['keep']);
   fs.writeFileSync(path.join(core, 'profiles', 'team.yaml'), 'profile: team\npreamble: "p"\nexclude_playbooks:\n  nope: "why not"\nrules:\n  R-AAA-01: keep\n');
   assert.throws(() => build({ core, dist: out }), /nope/);
+});
+
+test('start-work routes no task to a playbook the plugin leaves out, and keeps every other route', T, () => {
+  const skill = read('skills/start-work/SKILL.md');
+  for (const n of OWNER_ONLY) assert.doesNotMatch(skill, new RegExp(`\`${n}\``), n);
+  const source = fs.readFileSync(path.join(CORE, 'playbooks', 'start-work', 'SKILL.md'), 'utf8');
+  const rows = (t) => t.split(/\r?\n/).filter((l) => /^\|.*\|\s*`[a-z-]+`\s*\|\s*$/.test(l)).length;
+  assert.equal(rows(skill), rows(source) - OWNER_ONLY.length);
+  assert.match(skill, /`feature-development`/);
+});
+
+test('a fixture start-work loses the rows of the excluded playbooks only', T, () => {
+  const core = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-core-'));
+  for (const d of ['plugin', 'rules', 'profiles', 'tools/plugin', 'playbooks/start-work', 'playbooks/owner-only']) fs.mkdirSync(path.join(core, d), { recursive: true });
+  fs.writeFileSync(path.join(core, 'plugin', 'version.json'), '{"version":"0.0.1"}');
+  fs.writeFileSync(path.join(core, 'rules', 'core.md'), 'R-AAA-01: one.\n');
+  fs.writeFileSync(path.join(core, 'profiles', 'team.yaml'), 'profile: team\npreamble: "p"\nexclude_playbooks:\n  owner-only: "the owner\'s alone"\nrules:\n  R-AAA-01: keep\n');
+  fs.copyFileSync(path.join(CORE, 'tools', 'plugin', 'print-rules.mjs'), path.join(core, 'tools', 'plugin', 'print-rules.mjs'));
+  fs.writeFileSync(path.join(core, 'playbooks', 'owner-only', 'SKILL.md'), '---\nname: owner-only\ndescription: d\n---\nbody\n');
+  fs.writeFileSync(path.join(core, 'playbooks', 'start-work', 'SKILL.md'), '---\nname: start-work\ndescription: d\n---\n| Task | Playbook |\n|---|---|\n| A bug | `bug-resolution` |\n| Owner chores, see `owner-only` for details | `owner-only` |\n\nA row with `owner-only` in prose stays.\n');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-out-'));
+  build({ core, dist: out });
+  const text = fs.readFileSync(path.join(out, 'plugin', 'skills', 'start-work', 'SKILL.md'), 'utf8');
+  assert.match(text, /\| A bug \| `bug-resolution` \|/);
+  assert.doesNotMatch(text, /Owner chores/);
+  assert.match(text, /A row with `owner-only` in prose stays\./);
+});
+
+test('the plugin copy of the sync step and of the project registration names no owner-only Vault tool and says which mode it is for', T, () => {
+  for (const f of walk(P)) {
+    if (!f.startsWith('skills/') || !/\.md$/.test(f)) continue;
+    assert.doesNotMatch(read(f), /vault-sync\.mjs|terms-derive\.mjs/, f);
+  }
+  const dod = read('skills/feature-development/shared/dod.md');
+  assert.match(dod, /`external` mode[^.]*owner's Vault/);
+  assert.match(dod, /artifacts\/sync\.mjs/);
+  const start = read('skills/product/references/phases/s0-start.md');
+  assert.match(start, /tools\/init\/init\.mjs/);
+  // The source text keeps the owner's version: the edit is the plugin copy's alone.
+  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'dod.md'), 'utf8'), /vault-sync\.mjs/);
+});
+
+test('a plugin text edit whose anchor is gone from the source stops the build', T, () => {
+  const core = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-core-'));
+  for (const d of ['plugin', 'rules', 'profiles', 'tools/plugin', 'playbooks/keep', 'playbooks/_shared']) fs.mkdirSync(path.join(core, d), { recursive: true });
+  fs.writeFileSync(path.join(core, 'plugin', 'version.json'), '{"version":"0.0.1"}');
+  fs.writeFileSync(path.join(core, 'rules', 'core.md'), 'R-AAA-01: one.\n');
+  fs.writeFileSync(path.join(core, 'profiles', 'team.yaml'), 'profile: team\npreamble: "p"\nrules:\n  R-AAA-01: keep\n');
+  fs.copyFileSync(path.join(CORE, 'tools', 'plugin', 'print-rules.mjs'), path.join(core, 'tools', 'plugin', 'print-rules.mjs'));
+  fs.writeFileSync(path.join(core, 'playbooks', 'keep', 'SKILL.md'), '---\nname: keep\ndescription: d\n---\nbody\n');
+  fs.writeFileSync(path.join(core, 'playbooks', '_shared', 'dod.md'), '# dod\n\n6. Sync the records, reworded.\n');
+  assert.throws(() => build({ core, dist: fs.mkdtempSync(path.join(os.tmpdir(), 'eos-plugin-out-')) }), /dod\.md/);
 });
 
 test('every playbook the profile keeps is a skill with its shared folder, disable-model-invocation and no $EOS_CORE left', T, () => {

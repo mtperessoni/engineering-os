@@ -46,7 +46,45 @@ export function namespaceAgents(text, types) {
   return text.replace(new RegExp(`(?<!eos:)(?<![/\\w.-])(${names.join('|')})(?![\\w-])`, 'g'), 'eos:$1');
 }
 
-const rewrite = (name, buf, types) => TEXT_REWRITE.test(name) ? Buffer.from(namespaceAgents(buf.toString('utf8').replace(/\$\{?EOS_CORE\}?/g, ROOT_VAR), types), 'utf8') : buf;
+/** Sentences of a playbook that name the owner's Vault tools, rewritten in the plugin copy only (the source keeps the owner's
+ *  text, R-SSOT-01). `rel` is the path inside the skill folder; `from` is checked before `$EOS_CORE` is rewritten, and a build
+ *  stops when a `from` is gone from its file, so a reworded source cannot silently ship the Vault tool again. */
+export const PLUGIN_EDITS = [
+  {
+    rel: 'shared/dod.md',
+    from: '`external` mode, only when `project.yaml` says `remote: allowed`: `node "$EOS_CORE/tools/vault-sync.mjs" --vault <Vault> --paths <run> --message-file <run>/work/sync-message.txt --push`. A local-only project keeps its run on this machine.',
+    to: '`external` mode is the owner\'s Vault, which this plugin does not ship: the run stays on this machine and its Vault sync is the owner\'s (a team repository uses `in-repo`).',
+  },
+  {
+    rel: 'references/phases/s0-start.md',
+    skill: 'product',
+    from: 'On the yes, write `<Vault>/projects/<id>/project.yaml` (the Vault is the `vault:` line of the resolver), run `node "$EOS_CORE/tools/terms-derive.mjs"`, then the resolver again: it must print the id.',
+    to: 'On the yes, run `node "$EOS_CORE/tools/init/init.mjs" --vault in-repo --id <id>` in the repository (it writes `.eos/project.yaml` and the artifacts branch; the Vault and its term list are the owner\'s and are not part of this plugin), then the resolver again: it must print the id.',
+  },
+];
+
+/** The route rows of start-work (a table row whose last cell is one backticked playbook name) for the playbooks left out. */
+export function dropExcludedRoutes(text, excluded) {
+  const names = new Set(excluded);
+  return text.split(/(?<=\n)/).filter((line) => { const m = /^\|.*\|\s*`([a-z0-9-]+)`\s*\|\s*\r?\n?$/.exec(line); return !(m && names.has(m[1])); }).join('');
+}
+
+function pluginText(skill, rel, text, excluded) {
+  let out = text;
+  for (const e of PLUGIN_EDITS) {
+    if (e.rel !== rel || (e.skill && e.skill !== skill)) continue;
+    if (!out.includes(e.from)) throw new Error(`plugin edit: ${skill}/${rel} no longer holds the sentence tools/plugin/build.mjs rewrites (${e.from.slice(0, 50)}...); update PLUGIN_EDITS`);
+    out = out.replace(e.from, () => e.to);
+  }
+  if (skill === 'start-work' && rel === 'SKILL.md') out = dropExcludedRoutes(out, excluded);
+  return out;
+}
+
+const rewrite = (name, buf, types, skill = '', excluded = []) => {
+  if (!TEXT_REWRITE.test(name)) return buf;
+  const text = pluginText(skill, name, buf.toString('utf8'), excluded);
+  return Buffer.from(namespaceAgents(text.replace(/\$\{?EOS_CORE\}?/g, ROOT_VAR), types), 'utf8');
+};
 
 /** SKILL.md with `disable-model-invocation: true` as the first key, whatever its maturity. */
 function forceManualInvocation(buf) {
@@ -154,7 +192,8 @@ export function build({ core = CORE, dist = path.join(core, 'dist') } = {}) {
   const names = all.filter((n) => !profile.excludePlaybooks.has(n));
   for (const name of names) {
     for (const [rel, buf] of expected(path.join(pbRoot, name))) {
-      add(`skills/${name}/${rel}`, rel === 'SKILL.md' ? forceManualInvocation(rewrite(rel, buf, types)) : rewrite(rel, buf, types));
+      const text = rewrite(rel, buf, types, name, [...profile.excludePlaybooks.keys()]);
+      add(`skills/${name}/${rel}`, rel === 'SKILL.md' ? forceManualInvocation(text) : text);
     }
   }
 
