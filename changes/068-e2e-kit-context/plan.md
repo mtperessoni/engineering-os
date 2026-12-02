@@ -1,6 +1,13 @@
 # Plan 068: a context-rich e2e kit, with ready capabilities and docs loaded on demand
 
-Status: drafted 2026-11-27, size L ([R-DEL-05]: it crosses the Core and Vault store boundary and takes more than one slice). The design review is done (rounds 1 and 2, below), with no Critical or High finding open. The owner said yes on 2026-11-27 and slice 1 is done ([Slice 1 log](#slice-1-log)). Next is slice 2, in its own session.
+Status: drafted 2026-11-27, size L ([R-DEL-05]: it crosses the Core and Vault store boundary and takes more than one slice). The design review is done (rounds 1 and 2, below), with no Critical or High finding open. The owner said yes on 2026-11-27. Done:
+- slice 1 ([Slice 1 log](#slice-1-log));
+- slice 3, moved ahead by the owner, as project `a`'s first kit (in that project's session);
+- slice 11, the field gaps of that kit ([Slice 11 log](#slice-11-log)).
+
+Open (2026-12-02):
+- the Core slices 2, 4, 5, 6, 7 and 8, each in its own session. Slice 6 (`build --upgrade`) is next, so a built kit takes template changes without copying by hand;
+- the project `a` slices 9a, 9b and 10, in that project's session.
 
 **Request.** The owner asked for an end-to-end scan of every run, Vault record, history, e2e run and flow followed so far, to make the kit faster:
 - "focar em dar o máximo de contexto nesse kit", in the skill too;
