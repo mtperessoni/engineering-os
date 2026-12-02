@@ -39,7 +39,7 @@ Core is built to be reused by other people, but it starts private. Making it pub
 3. **the rule source is split.** Every rule carries a set from slice 0.3 on: `generic` (the rules the architecture depends on) or `pack` (your working rules). Before publishing, the pack rules move to `packs/<name>/`, `eos.yaml` selects one with `rule_pack:` (or none), and a consumer's own pack lives in their Vault. Inside a pack, *invariant* means that a project cannot override the rule, not that every Core user must obey it;
 4. a Vault skeleton template exists, because `eos sync` needs a Vault, and ADP-08 passes on each operating system the README supports (Claude Code searches through Bash on macOS, Linux and WSL).
 
-Others consume a semver tag through `eos sync`; a Claude Code plugin marketplace generated from Core, or the Agent Skills CLI for skills only, are distribution options to weigh then. Their rules, overrides and knowledge live in their own Vault, never in a fork of Core. Every push of Core is an outward action under R-OUT-01, except the push to its private remote while Core is private.
+Others consume a semver tag through `eos sync`; a Claude Code plugin marketplace generated from Core (built by `tools/plugin/build.mjs`, channels and release rule in [plugin/README.md](../../plugin/README.md); its publication needs its own yes), or the Agent Skills CLI for skills only, are distribution options to weigh then. Their rules, overrides and knowledge live in their own Vault, never in a fork of Core. Every push of Core is an outward action under R-OUT-01, except the push to its private remote while Core is private.
 
 ## Core layout
 
