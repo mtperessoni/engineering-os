@@ -110,6 +110,13 @@ test('ALR-TIER: a playbook main thread off its eos-main-tier alerts; on its tier
   assert.deepEqual(tier({ models: ['claude-opus-5-5'] }), []);
 });
 
+test('ALR-TIER: a session started by start-work is judged on the playbook it handed over to', T, () => {
+  const MAIN = { ...MAIN_TIERS, 'start-work': 'balanced' };
+  const run = (models) => alertsOf({ runs: [], sessions: [ses({ skills: [{ name: 'start-work', by: null }, { name: 'pr-review', by: null }], models })], now: NOW, pathExists: () => false, agentTiers: AGENT_TIERS, mainTiers: MAIN }).filter((a) => a.id === 'ALR-TIER');
+  assert.deepEqual(run(['claude-opus-5-5']), [], 'pr-review is on its tier');
+  assert.match(run(['claude-sonnet-5-5'])[0].title, /main thread ran sonnet, pr-review sets opus/);
+});
+
 test('ALR-TIER: an ended session past the look-back raises nothing', T, () => {
   assert.deepEqual(tier({ live: false, ended: '2026-11-05T21:00:00Z', agents: [ag('eos-executor', 'claude-opus-5-5')] }), []);
 });

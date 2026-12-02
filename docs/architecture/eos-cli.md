@@ -17,7 +17,7 @@ Every command exists only because a roadmap acceptance item needs it. This table
 | `eos spend` | Sums token usage from the session transcript for the progress line |
 | `eos eval` | Runs eval suites headless and appends results to the Vault |
 | `eos promote --check`, `eos trace` | Promotion check and provenance resolution |
-| `eos init` | Bootstrap for solo repos (successor of the ai-kit installer) |
+| `eos init --vault in-repo\|external` | Installs engineering-os in a team repository, run inside it (built: `node tools/init/init.mjs`; plan 070 slice 7): `.eos/` from the template in `tools/init/template/` (in-repo) or only the `.eos/project.yaml` pointer (external), the `eos-artifacts` branch, `.claude/settings.json` merged (plugin, deny rules, sandbox), an `AGENTS.md` pointer and `CODEOWNERS` lines (`--owners`). Refuses `sensitivity: restricted` for in-repo; idempotent; `--dry-run`. Layout: [stores-and-layout](stores-and-layout.md#project-repo-contract). Without `--vault` it is the bootstrap for solo repos (successor of the ai-kit installer; not built) |
 | `eos metrics` | The existing run-metrics extractors, ported: field metrics from archived run states and the generated monthly report |
 
 Struck until a phase needs them: a search command (trigger T1) and a move command.

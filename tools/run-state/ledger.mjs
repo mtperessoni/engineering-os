@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 // ledger: the run's append-only history (run contract §4). Node, no dependencies.
+//   node ledger.mjs new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]   create the run folder <artifacts>/<subject>/runs/<playbook>-<yyyymmdd>-<4 hex>
+//                                                                  with its state.yaml (plan 070); exit 1 + `open: <run>` when one is open (resume it)
+// Plan 070 D8: `append` also writes `actor:` (the git user.email of the run's repository, else the cwd) into state.yaml when absent; never into a ledger line.
 //   node ledger.mjs append <run> <kind> <json | @file | ->   validate the kind's fields, add ts, append one line
 //   node ledger.mjs append <run> --batch <@file | ->         one "<kind> <json>" per line; all validated, then one write
 //                                                                  a staging @file inside the run, outside evidence/, is deleted once appended (plan 056)
@@ -27,7 +30,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
+import { parseRunName, newRunName, previousRun, runsDir, locateVault } from '../lib/locate.mjs';
+import { resolveFor } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
 import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
@@ -68,6 +74,7 @@ const IGNORE_TEMPLATE = path.resolve(import.meta.dirname, '..', 'vault', 'templa
 const LOCAL_EXT = (() => {
   try { return [...fs.readFileSync(IGNORE_TEMPLATE, 'utf8').matchAll(/^\*\*\/tickets\/\*\*\/\*\.([A-Za-z0-9]+)\s*$/gm)].map((m) => m[1]); } catch { return []; }
 })();
+const BIG_TEXT = 100 * 1024; // plan 070 D7: a text record over this stays machine-local (tools/artifacts/sync.mjs)
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
 
 /** Field errors of an artifact path: one spelling per file, relative to the run, forward slashes, never leaving it. */
@@ -320,8 +327,10 @@ export function checkEntry(kind, entry) {
     errs.push(...artifactPathErrors(entry.path));
     if (typeof entry.sha256 === 'string' && !SHA256.test(entry.sha256)) errs.push('artifact: sha256 must be 64 lower-case hex characters');
     if (Object.hasOwn(entry, 'local') && typeof entry.local !== 'boolean') errs.push('artifact: local must be true or false');
-    else if (entry.local === true && typeof entry.path === 'string' && !LOCAL_EXT.includes(path.posix.extname(entry.path).slice(1))) { // case-sensitive, as git matches
-      errs.push(`artifact: local: true is only for files the Vault ignores (${LOCAL_EXT.map((e) => `.${e}`).join(', ') || `none: ${IGNORE_TEMPLATE} unreadable`}), got ${entry.path}`);
+    if (Object.hasOwn(entry, 'bytes') && !(Number.isInteger(entry.bytes) && entry.bytes >= 0)) errs.push('artifact: bytes must be a non-negative integer');
+    // A text record over 100 KB stays on the machine too (plan 070 D7): its line carries the size the artifacts sync saw.
+    if (entry.local === true && typeof entry.path === 'string' && !LOCAL_EXT.includes(path.posix.extname(entry.path).slice(1)) && !(entry.bytes > BIG_TEXT)) { // case-sensitive, as git matches
+      errs.push(`artifact: local: true is only for files the Vault ignores (${LOCAL_EXT.map((e) => `.${e}`).join(', ') || `none: ${IGNORE_TEMPLATE} unreadable`}) or a text file over ${BIG_TEXT} bytes (bytes), got ${entry.path}`);
     }
   }
   if (kind === 'answer' && Array.isArray(entry.items) && (!entry.items.length || !entry.items.every((x) => typeOk(ID, x)))) errs.push('answer: items must be a non-empty list of item ids');
@@ -535,7 +544,7 @@ export function appendMany(run, items, opts = {}) {
   const buf = Buffer.from(objs.map((o) => JSON.stringify(o) + '\n').join(''), 'utf8');
   const fd = fs.openSync(file, 'a'); // one write in append mode: the lines land whole after every earlier line
   try { fs.writeSync(fd, buf, 0, buf.length); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  const synced = syncState(run, objs);
+  const synced = syncState(run, objs, { cwd: opts.cwd });
   if (synced.error) process.stderr.write(`ledger: appended, but state.yaml not updated: ${synced.error}\n`);
   // A warning, never a refusal: a retry at full context costs more than the line it would fix (run contract §6).
   // A later line of the same batch that carries one counts, because the newest line is what state.yaml shows.
@@ -604,12 +613,26 @@ export function activeMinutes(entries, started, end, session) {
   return Math.max(0, Math.floor((endAt - startedAt - idle) / 60000));
 }
 
+/** The actor of a run (plan 070 D8): the git `user.email` of the run's repository (the first worktree its state.yaml
+ *  names), else of `cwd`; '' when none is set. */
+export function deriveActor(state, cwd = process.cwd()) {
+  const dirs = [...Object.values(state?.repos && typeof state.repos === 'object' ? state.repos : {}).map((r) => r?.worktree), cwd];
+  for (const d of dirs) {
+    if (typeof d !== 'string' || !d || !fs.existsSync(d) || !fs.statSync(d).isDirectory()) continue;
+    try {
+      const email = execFileSync('git', ['config', 'user.email'], { cwd: d, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim();
+      if (email) return email;
+    } catch { /* no git or no email here: try the next folder */ }
+  }
+  return '';
+}
+
 /** Keep state.yaml current from the lines just appended, so it never lags the ledger (a 2026-11-07 run: hand rewrites stopped
  *  an hour before the run did, and the cockpit showed a gate already passed). Every append stamps `updated` and
  *  `elapsed_min`; the last step or gate line's `next` and `progress` replace the state's. Only top-level keys the file
  *  already has are rewritten, each on its own line; the rest stays byte for byte. No state.yaml: nothing to do. A file
  *  that does not parse, before or after, is left as it was and the error returned: the ledger line is already written. */
-export function syncState(run, objs) {
+export function syncState(run, objs, opts = {}) {
   const file = path.join(run, STATE);
   if (!objs.length || !fs.existsSync(file)) return { changed: false };
   let tmp = null;
@@ -635,6 +658,11 @@ export function syncState(run, objs) {
     for (const [k, v] of Object.entries(set)) {
       out = out.replace(new RegExp(`^${k}:[ \\t]*("(?:[^"\\\\\\r\\n]|\\\\.)*"|'(?:[^'\\r\\n]|'')*'|[^#\\r\\n]*?)([ \\t]+#[^\\r\\n]*)?(?=\\r?$)`, 'm'),
         (_m, _val, comment) => `${k}: ${v}${comment ?? ''}`);
+    }
+    // Plan 070 D8: the actor is derived, never written by the model; it goes in state.yaml once, never into a ledger line.
+    if (!Object.hasOwn(state, 'actor')) {
+      const actor = deriveActor(state, opts.cwd);
+      if (actor) out = /^started:.*$/m.test(out) ? out.replace(/^(started:.*?)(\r?)$/m, (_m, line, cr) => `${line}${cr}\nactor: ${quoted(actor)}${cr}`) : `${out.replace(/\s*$/, '')}\nactor: ${quoted(actor)}\n`;
     }
     if (out === text) return { changed: false };
     parse(out);
@@ -664,6 +692,7 @@ function prepare(run, kind, entry, session) {
     let a;
     try { a = artifactFile(run, entry.path); } catch (e) { a = { err: `artifact ${entry.path}: cannot be read (${e.code ?? e.message})` }; }
     errs.push(...(a.err ? [a.err] : artifactFileErrors(run, { ...entry, local: false })));
+    if (!a.err && Number.isInteger(entry.bytes) && fs.statSync(a.file).size !== entry.bytes) errs.push(`artifact ${entry.path}: bytes ${entry.bytes} differs from the file's ${fs.statSync(a.file).size}`);
   }
   if (errs.length) throw new Error(errs.join('; '));
   const { kind: given, ...fields } = entry;
@@ -777,10 +806,18 @@ export function validateRun(run, { outwardSince = OUTWARD_SINCE } = {}) {
       for (const k of STATE_KEYS) if (!Object.hasOwn(s, k)) errs.push(`${STATE}: missing key ${k}`);
       if (Object.hasOwn(s, 'status') && !STATUS.includes(s.status)) errs.push(`${STATE}: status must be one of ${STATUS.join(', ')}`);
       if (Object.hasOwn(s, 'run')) {
-        if (!/^r[1-9]\d*$/.test(String(s.run))) errs.push(`${STATE}: run must be r<N>`);
-        const m = path.basename(path.resolve(run)).match(/-(r[1-9]\d*)$/);
-        if (m && String(s.run) !== m[1]) errs.push(`${STATE}: run ${s.run} does not match the folder (${m[1]})`);
+        // Plan 070 D8: a new folder is <playbook>-<yyyymmdd>-<4 hex> and `run` is that name; the old <playbook>-r<N> keeps `run: r<N>`.
+        const folder = path.basename(path.resolve(run));
+        const named = parseRunName(folder);
+        if (named && !named.legacy) {
+          if (String(s.run) !== folder) errs.push(`${STATE}: run ${s.run} does not match the folder (${folder})`);
+        } else {
+          if (!/^r[1-9]\d*$/.test(String(s.run))) errs.push(`${STATE}: run must be r<N> (or the folder name, for a <playbook>-<yyyymmdd>-<4 hex> folder)`);
+          const m = folder.match(/-(r[1-9]\d*)$/);
+          if (m && String(s.run) !== m[1]) errs.push(`${STATE}: run ${s.run} does not match the folder (${m[1]})`);
+        }
       }
+      if (Object.hasOwn(s, 'actor') && !(typeof s.actor === 'string' && s.actor.trim())) errs.push(`${STATE}: actor must be a non-empty string (the git user.email, derived by append)`);
       for (const k of ['elapsed_min', 'stop_at_min']) if (Object.hasOwn(s, k) && s[k] !== null && !(Number.isFinite(s[k]) && s[k] >= 0)) errs.push(`${STATE}: ${k} must be a number or ~`);
       if (Object.hasOwn(s, 'repos')) {
         if (!s.repos || typeof s.repos !== 'object' || Array.isArray(s.repos)) errs.push(`${STATE}: repos must be a map by repository key`);
@@ -818,6 +855,52 @@ export function validateRun(run, { outwardSince = OUTWARD_SINCE } = {}) {
     if (state.status === 'done' && resumeAt !== null && resumeAt !== undefined) errs.push(`${STATE}: status done keeps handoff.resume_at ${resumeAt}; Finish sets it to ~`);
   }
   return errs;
+}
+
+const STATE_TEMPLATE = path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'state.yaml');
+const SUBJECT_OK = (s) => typeof s === 'string' && s.trim() === s && s !== '' && s !== '.' && s !== '..' && !/[\\/:*?"<>|\0]/.test(s);
+
+/** Replace the value of a top-level key of a state.yaml text, keeping a trailing comment. */
+function setKey(text, key, value) {
+  const re = new RegExp(`^${key}:[ \\t]*("(?:[^"\\\\\\r\\n]|\\\\.)*"|'(?:[^'\\r\\n]|'')*'|[^#\\r\\n]*?)([ \\t]+#[^\\r\\n]*)?(?=\\r?$)`, 'm');
+  if (!re.test(text)) throw new Error(`the state.yaml template has no ${key} line`);
+  return text.replace(re, (_m, _v, comment) => `${key}: ${value}${comment ?? ''}`);
+}
+
+/** Create a run (plan 070 D6, D8, run contract §4): the folder <artifacts>/<subject>/runs/<playbook>-<yyyymmdd>-<4 hex>
+ *  with its state.yaml from the template. The artifacts root comes from the resolver, so the same call serves a Vault
+ *  project and an in-repo one. An open run of the playbook and subject is returned as { open }, never a second run.
+ *  Returns { run, name, previous, id, mode } or { open }. */
+export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, now = new Date() }) {
+  if (!/^[a-z][a-z0-9-]*$/.test(String(playbook))) throw new Error('playbook must be lower-case letters, digits and dashes');
+  if (!SUBJECT_OK(subject)) throw new Error('subject must be a ticket key, a slug or pr-<repo>-<n>: no path separator or reserved character');
+  const res = resolveFor({ vault, cwd: path.resolve(cwd), hint });
+  if (res.status === 1) throw new Error('no registered project for this folder (inbox/unregistered)');
+  if (res.status === 2) throw new Error(`the project cannot be resolved (${res.reason}); run which-lite.mjs`);
+  const runs = runsDir(res.artifacts, subject);
+  const existing = fs.existsSync(runs) ? fs.readdirSync(runs, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
+  // In-repo, the artifacts branch carries other developers' runs: their open runs are data (D9), never a run to resume.
+  const me = res.mode === 'in-repo' ? deriveActor({}, cwd) : '';
+  for (const n of existing) { // re-entry (run contract §4): an open run of this playbook is resumed, not duplicated
+    if (parseRunName(n)?.playbook !== playbook) continue;
+    try {
+      const st = parse(fs.readFileSync(path.join(runs, n, STATE), 'utf8'));
+      if (me && typeof st.actor === 'string' && st.actor && st.actor !== me) continue;
+      if (!CLOSED.includes(st.status)) return { open: path.join(runs, n).replace(/\\/g, '/'), name: n };
+    } catch { /* no readable state: not a run to resume */ }
+  }
+  const started = now.toISOString();
+  const name = newRunName(playbook, { now, taken: new Set(existing) });
+  const previous = previousRun(runs, playbook, started);
+  const repoKey = res.repo !== '?' ? res.repo : (res.candidates[0] ?? 'repo_key');
+  let text = fs.readFileSync(STATE_TEMPLATE, 'utf8');
+  for (const [k, v] of Object.entries({ playbook: quoted(playbook), subject: quoted(subject), run: name, previous: previous ? quoted(previous) : '~', project: quoted(res.id), started: quoted(started), updated: quoted(started) })) text = setKey(text, k, v);
+  text = text.replace(/^ {2}repo_key:/m, `  ${repoKey}:`);
+  parse(text);
+  const dir = path.join(runs, name);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, STATE), text, { flag: 'wx' });
+  return { run: dir.replace(/\\/g, '/'), name, previous, id: res.id, mode: res.mode };
 }
 
 function readText(arg) {
@@ -858,10 +941,26 @@ function stagingFile(run, arg) {
   return f;
 }
 
-const USAGE = 'usage: ledger.mjs append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" per line, all or nothing) [--check <file>]... | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
+const USAGE = 'usage: ledger.mjs new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>] | append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" per line, all or nothing) [--check <file>]... | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
+
+/** `new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>] [--now <ISO>]`: prints `run:`, `previous:`, `project:`, `mode:`; exit 1 with `open: <run>` when one is open. */
+function mainNew(playbook, subject, rest) {
+  const opt = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
+  if (!playbook || !subject) { console.error(USAGE); return 2; }
+  const cwd = path.resolve(opt('--cwd') ?? process.cwd());
+  let vault = opt('--vault');
+  if (!vault) vault = locateVault({ env: process.env, core: path.resolve(import.meta.dirname, '..', '..') }).vault;
+  const r = newRun({ playbook, subject, cwd, hint: opt('--hint'), vault: vault ? path.resolve(vault) : undefined, now: opt('--now') ? new Date(opt('--now')) : new Date() });
+  if (r.open) { console.log(`open: ${r.open}`); console.log('an open run of this playbook and subject exists: resume it (shared/resume.md), never start a second'); return 1; }
+  console.log(`run: ${r.run}\nprevious: ${r.previous ?? '~'}\nproject: ${r.id}\nmode: ${r.mode}`);
+  return 0;
+}
 
 function main(argv) {
   const [cmd, run, ...all] = argv;
+  if (cmd === 'new') {
+    try { return mainNew(run, all[0], all.slice(1)); } catch (e) { console.error(`ledger: ${e.message}`); return 2; }
+  }
   const check = []; const rest = [];
   for (let i = 0; i < all.length; i++) { if (cmd === 'append' && all[i] === '--check' && all[i + 1] !== undefined) check.push(path.resolve(all[++i])); else rest.push(all[i]); }
   try {

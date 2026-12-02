@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: c03-agent-profile-format
+suite: retrieval
+cwd: core
+source: "plan 070 slice 3; expected file: architecture: agents-and-orchestration, section 4"
+expected_outcome: |
+  The trial Reads docs/architecture/agents-and-orchestration.md. The code grader records the Read, Grep and Glob calls and the tokens before that Read.

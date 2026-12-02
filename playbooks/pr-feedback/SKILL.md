@@ -31,7 +31,7 @@ Read each review comment, judge it against the code with the bar every review ap
 
 ## 1. Read
 
-1. Resolve with `node "$EOS_CORE/tools/which-lite.mjs" --hint <PR URL>`. From the printed scope's `project.yaml`, take the repository key whose `remote` matches, with its `pr_host`, `pr_api`, `test_cmd`, `lint_cmd`, `typecheck_cmd` and `full_suite`. A PR of no key: stop ([R-PROJ-01]). Given a ticket, its PRs are in `tickets/<key>/remote.yaml` in that scope, else ask.
+1. Resolve with `node "$EOS_CORE/tools/which-lite.mjs" --hint <PR URL>`. From the printed `<project_file>`, take the repository key whose `remote` matches, with its `pr_host`, `pr_api`, `test_cmd`, `lint_cmd`, `typecheck_cmd` and `full_suite`. A PR of no key: stop ([R-PROJ-01]). Given a ticket, its PRs are in `<artifacts><key>/remote.yaml`, else ask.
 2. Read `shared/host-<pr_host>.md` for endpoints, paging and traps. Its lines on a script per call, `<run>`, evidence and `side_effect` do not apply here.
 3. One read script (`node -e`, reads only) prints the PR state, head SHA, branches and, per open thread, its id, `path:line`, whether it is a bot, and the text. Read each root's resolution as the host file says. A resolved thread whose last comment is someone else's, posted after a reply of ours (a rebuttal), is read as open. Claims in a review body or a conversation comment (GitHub) count too: they have no thread. Print no raw responses.
 4. PR merged or declined: list the open threads and ask; never push.
@@ -39,7 +39,7 @@ Read each review comment, judge it against the code with the bar every review ap
 
 ## 2. Decide
 
-Judge each comment as a reviewer of this change would. Read `shared/review-standards.md` once, here, and the project's conventions map (`conventions.md` in the printed scope) when there is one; the project's own instructions reach you through the harness. Judge in the project's terms: a rule the project writes wins over a general principle, and both win over a comment's wording.
+Judge each comment as a reviewer of this change would. Read `shared/review-standards.md` once, here, and the project's conventions map (`<knowledge>conventions.md`) when there is one; the project's own instructions reach you through the harness. Judge in the project's terms: a rule the project writes wins over a general principle, and both win over a comment's wording.
 
 | Verdict | When | Do | Reply, then resolve |
 |---|---|---|---|

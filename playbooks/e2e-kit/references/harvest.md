@@ -5,7 +5,7 @@ Read when: `build` reaches its harvest step, or the owner asks for `harvest`. A 
 ## 1. Sources
 
 Read-only, in the active project's scope only ([R-PROJ-01]):
-- the project's run folders in the Vault: `projects/<id>/tickets/*/runs/*/` (`evidence/`, `work/specs/`, `evidence/repro/`), and `projects/<id>/archive/e2e/`;
+- the project's run folders: `<artifacts>/*/runs/*/` (`evidence/`, `work/specs/`, `evidence/repro/`), and `projects/<id>/archive/e2e/`;
 - the git-ignored e2e folders of the project's checkouts and worktrees (the `repro` binding's `dir`), never their `node_modules`;
 - the repository's tracked suite, when there is one (then the kit is that suite: the harvest only fills the catalog and the map proposals).
 
