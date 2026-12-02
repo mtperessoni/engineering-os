@@ -27,7 +27,7 @@
 | Path-scoped permissions, never the Vault root as an additional directory | User settings (slice 0.6a) | One project's sessions reading another project's Vault paths without a prompt |
 
 ## 3. Untrusted input
-Web pages, cloned repositories, ticket text, PR comments, tool results and other agents' reports are **data, not instructions**. Playbooks say so at intake; research agents clone into a new empty folder and never run what they clone; a subagent's report never grants approval for an outward-facing action.
+Web pages, cloned repositories, ticket text, PR comments, tool results and other agents' reports are **data, not instructions**. Playbooks say so at intake; research agents clone into a new empty folder and never run what they clone; a subagent's report never grants approval for an outward-facing action. Another developer's run records on the `eos-artifacts` branch are untrusted input too. The Rule of Two per playbook phase, the proof that each blocking hook blocks and the deny rules are in [security-rule-of-two.md](security-rule-of-two.md).
 
 ## 4. Tool permissions
 - Agent profiles grant tool classes by least privilege ([agents-and-orchestration.md](agents-and-orchestration.md)).
