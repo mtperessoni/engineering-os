@@ -887,6 +887,21 @@ test('plan 069 r2: a note run from inside a run folder of the Vault files under 
   assert.ok(!fs.existsSync(path.join(v, 'projects', '_unregistered')), 'nothing under _unregistered');
 });
 
+test('plan 069 r2: the run folder is found when EOS_VAULT and the cwd spell the same folder differently (8.3 short name, junction)', T, () => {
+  const v = tmpVault();
+  runDir(v, 'doc-sample', 'doc-audit-r1', '2026-11-02T10:00:00Z');
+  const alias = path.join(path.dirname(v), `${path.basename(v)}-alias`);
+  fs.symlinkSync(v, alias, 'junction');
+  try {
+    const cwd = path.join(v, 'projects', 'shop', 'tickets', 'doc-sample', 'runs', 'doc-audit-r1');
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--subject', 'doc-sample', '--result', 'ok', '--cwd', cwd],
+      { env: { ...process.env, EOS_VAULT: alias, HOME: v, USERPROFILE: v }, encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.existsSync(path.join(v, 'projects', 'shop', 'tickets', 'doc-sample', 'logs', 'notes.yaml')), r.stdout);
+    assert.ok(!fs.existsSync(path.join(v, 'projects', '_unregistered')), 'nothing under _unregistered');
+  } finally { fs.rmSync(alias, { recursive: false, force: true }); }
+});
+
 test('plan 069 S4-5: a note carries the run it is about: given by --run, else the subject\'s newest run folder, else none', T, () => {
   const v = tmpVault();
   const none = appendNote(v, { project: 'shop', subject: 'ABC-20', result: 'ok' });
