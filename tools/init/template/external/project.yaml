@@ -1,0 +1,4 @@
+# engineering-os pointer: this project's records, knowledge and safety fields live in the owner's Vault, not in this repository.
+# The in-repo resolver ignores this file; the Vault resolver finds the project by this repository's remote.
+id: {{id}}
+mode: external
