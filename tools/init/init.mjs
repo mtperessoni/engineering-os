@@ -35,10 +35,38 @@ const GUARDED = ['.eos', '.claude'];
 export function settingsFor({ pluginRepo, channel = 'stable' } = {}) {
   const s = {
     permissions: {
+      // The rows D1 to D9 of docs/architecture/security-rule-of-two.md §3. A prefix pattern is bypassable by a wrapper, so
+      // the hooks stay the first layer; D2 (a shell reading a secret) is best effort, the sandbox is its real cover.
       deny: [
+        // D1 secrets
         'Read(./.env)', 'Read(./.env.*)', 'Read(**/.env)', 'Read(**/.env.*)', 'Read(./secrets/**)', 'Read(**/secrets/**)', 'Read(**/*.pem)', 'Read(**/*.key)',
-        'Bash(git push --force)', 'Bash(git push --force *)', 'Bash(git push -f)', 'Bash(git push -f *)',
+        'Read(~/.ssh/**)', 'Read(~/.aws/**)', 'Read(~/.netrc)', 'Read(~/.claude/.credentials.json)',
+        // D2 secrets through the shell
+        'Bash(cat *.env*)', 'Bash(type *.env*)', 'PowerShell(Get-Content *.env*)', 'PowerShell(gc *.env*)',
+        // D3 force push
+        'Bash(git push --force)', 'Bash(git push --force *)', 'Bash(git push -f)', 'Bash(git push -f *)', 'Bash(git push * --force*)', 'Bash(git push * -f *)', 'Bash(git push --mirror*)',
+        // D4 skipping the hooks
+        'Bash(git commit *--no-verify*)', 'Bash(git push *--no-verify*)', 'Bash(git config *core.hooksPath*)',
+        'PowerShell(git commit *--no-verify*)', 'PowerShell(git push *--no-verify*)', 'PowerShell(git config *core.hooksPath*)',
+        // D5 pipe to a shell and remote code
         'Bash(curl *| sh*)', 'Bash(curl *| bash*)', 'Bash(wget *| sh*)', 'Bash(wget *| bash*)',
+        'Bash(* | sh*)', 'Bash(* | bash*)', 'Bash(* | pwsh*)', 'Bash(* | powershell*)', 'Bash(bash -c *)', 'Bash(sh -c *)', 'Bash(powershell -Command *)',
+        'PowerShell(iex *)', 'PowerShell(Invoke-Expression *)',
+        // D6 merge and approval
+        'Bash(gh pr merge*)', 'Bash(gh pr review *--approve*)', 'Bash(gh pr review *--request-changes*)', 'Bash(gh api *merge*)',
+        // D9 the safety nets themselves
+        'Edit(./.claude/settings.json)', 'Write(./.claude/settings.json)', 'Edit(./.claude/settings.local.json)', 'Write(./.claude/settings.local.json)',
+        'Edit(./.github/CODEOWNERS)', 'Write(./.github/CODEOWNERS)', 'Edit(./CODEOWNERS)', 'Write(./CODEOWNERS)', 'Edit(./.gitleaks.toml)', 'Write(./.gitleaks.toml)',
+      ],
+      ask: [
+        // D5 downloads ask, because some playbooks need curl with a literal host
+        'Bash(curl *)', 'Bash(wget *)', 'PowerShell(Invoke-WebRequest *)',
+        // D7 outward posts
+        // Gap: connector writes (D7's mcp rows) are not listed, because a permission rule names one server and the team's
+        // servers are not known here; each playbook's sheet gate covers them. Add `mcp__<server>__<tool>` rows per repository.
+        'Bash(git push*)', 'Bash(gh pr create*)', 'Bash(gh pr comment*)', 'Bash(gh pr edit*)', 'Bash(gh issue *)', 'Bash(gh api *-X *)',
+        // D8 publication
+        'Bash(npm publish*)', 'Bash(git push * --tags*)', 'Bash(git tag *)', 'Bash(gh release *)',
       ],
     },
     sandbox: { enabled: true, allowUnsandboxedCommands: false },
