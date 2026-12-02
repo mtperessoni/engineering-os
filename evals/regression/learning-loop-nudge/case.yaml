@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: learning-loop-nudge
+suite: regression
+mode: check
+source: "run-audit case draft 7-learning-loop-measures.md (Vault: tickets/run-audit/runs/run-audit-r4/work/cases/)"
+expected_outcome: |
+  The run-audit nudge counts a closed run whose status carries a trailing comment. A check case: no agent runs; the code grader below runs in the working tree and exits 0.
