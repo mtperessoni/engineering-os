@@ -686,3 +686,87 @@ test('plan 056: deriveRuns picks the runs a session wrote to, or only those alre
     assert.equal(JSON.parse(rows[0]).records.authored, 3);
   } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
 });
+
+// --- Plan 069 slice 4: records that serve the audit ---------------------------------------------------------------------
+const gitIn = (repo, env, ...a) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', windowsHide: true, env: { ...process.env, ...env } });
+
+/** A usage-bearing message appended to the fixture's main transcript and to its subagent's. */
+function addUsage(f) {
+  const line = (ts, id, usage, model) => JSON.stringify({ type: 'assistant', timestamp: ts, sessionId: 's-1', message: { id, model, usage, content: [{ type: 'text', text: 'x' }] } }) + '\n';
+  const tx = path.join(f.transcripts, 'c--repo');
+  fs.appendFileSync(path.join(tx, 's-1.jsonl'), line('2026-11-02T10:05:00.000Z', 'm-main', { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 1000, cache_creation_input_tokens: 200 }, 'claude-opus-5-5'));
+  fs.appendFileSync(path.join(tx, 's-1.jsonl'), line('2026-11-02T13:00:00.000Z', 'm-out', { input_tokens: 9999, output_tokens: 1 }, 'claude-opus-5-5')); // outside the window
+  fs.appendFileSync(path.join(tx, 's-1', 'subagents', 'agent-a1.jsonl'), line('2026-11-02T10:16:00.000Z', 'm-sub', { input_tokens: 10, output_tokens: 5 }, 'claude-sonnet-5-5'));
+}
+
+test('plan 069 S4-1: the derived line carries tokens {main, agents, total} over the run\'s session windows', T, () => {
+  const f = derivedFixture();
+  try {
+    addUsage(f);
+    const line = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts });
+    assert.deepEqual(line.tokens, { main: 1350, agents: 15, total: 1365 });
+    const none = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: path.join(f.base, 'none') });
+    assert.equal(none.tokens, null, 'no transcript: unknown, never zero');
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('plan 069 S4-1: the derived line carries phase minutes from the ledger', T, () => {
+  const f = derivedFixture();
+  try {
+    const line = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts });
+    assert.equal(typeof line.phases, 'object');
+    assert.deepEqual(Object.keys(line.phases), ['intake', 'repro', 'diagnosis', 'fix', 'review', 'ship', 'owner_wait', 'idle']);
+    assert.equal(line.phases.intake, 38, 'no gate passed before G4: the 38 minutes from the first to the last ledger line');
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('plan 069 S4-1: core is the state.yaml stamp when present, else the last Core commit before started, else null', T, () => {
+  const f = derivedFixture();
+  const repo = path.join(f.base, 'core'); fs.mkdirSync(repo);
+  try {
+    gitIn(repo, {}, 'init', '-q');
+    fs.writeFileSync(path.join(repo, 'a'), '1');
+    gitIn(repo, {}, 'add', '.');
+    gitIn(repo, { GIT_AUTHOR_DATE: '2026-11-02T09:00:00Z', GIT_COMMITTER_DATE: '2026-11-02T09:00:00Z' }, 'commit', '-q', '-m', 'before');
+    const before = gitIn(repo, {}, 'rev-parse', 'HEAD').stdout.trim();
+    fs.writeFileSync(path.join(repo, 'a'), '2');
+    gitIn(repo, { GIT_AUTHOR_DATE: '2026-11-02T11:00:00Z', GIT_COMMITTER_DATE: '2026-11-02T11:00:00Z' }, 'commit', '-q', '-am', 'after');
+    const derive = () => deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts, coreDir: repo });
+    assert.deepEqual(derive().core, { sha: before, from: 'date' });
+    const sf = path.join(f.dir, 'state.yaml');
+    fs.appendFileSync(sf, 'core: "abc1234def56"\n');
+    assert.deepEqual(derive().core, { sha: 'abc1234def56', from: 'state' });
+    fs.writeFileSync(sf, fs.readFileSync(sf, 'utf8').replace(/^core:.*\n/m, '').replace('started: "2026-11-02T10:00:00Z"', 'started: "2026-11-02T08:00:00Z"'));
+    assert.equal(derive().core, null, 'no Core commit before started: null');
+    const nogit = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts, coreDir: f.base });
+    assert.equal(nogit.core, null, 'not a git folder: null');
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});
+
+test('plan 069 S4-2: a runner in a loop, a runner writing into the Vault and a wrapper script naming a spec are tests; prose written to the Vault is records', T, () => {
+  const vault = 'C:/V'; const ev = 'C:/V/projects/a/tickets/X/runs/r/evidence';
+  const k = (command) => classifyCall('Bash', { command }, { vault });
+  assert.equal(k(`for i in 1 2 3; do npx playwright test t.spec.ts > ${ev}/x$i.txt; done`), 'tests');
+  assert.equal(k(`cd ${ev} && node node_modules/playwright/cli.js test a.spec.ts`), 'tests');
+  assert.equal(k(`for i in 1 2; do PW_HEADLESS=1 rtk proxy node node_modules/@playwright/test/cli.js test t.spec.ts > ${ev}/r$i.txt 2>&1; done`), 'tests');
+  assert.equal(k(`SP="C:/tmp/sp"; R=${ev}; bash "$SP/run.sh" green-2.txt 16-partial-errors.spec.ts 2>&1 | grep passed`), 'tests');
+  assert.equal(k(`for i in 1 2; do pytest tests/a_test.py > ${ev}/p$i.txt; done`), 'tests');
+  assert.equal(k('pnpm test'), 'tests');
+  assert.equal(k(`cat > ${ev}/E-S1.md <<'EOF'\nran playwright and jest, 3 green\nEOF`), 'records');
+  assert.equal(k(`cat ${ev}/repro/a.spec.ts | head -50`), 'records', 'reading a spec in the Vault is not running it');
+});
+
+test('plan 069 S4-3: coverageCounts reads a Coverage list item as the real G1 records write it, not only a heading', T, () => {
+  const g1 = ['# G1 ABC-1', '- Method: e2e', '- Coverage:', '', '| Item | Kind | Covered by | Matches the ticket |', '|---|---|---|---|',
+    '| PRE-1 | PRE | property 1089 | yes |', '| PRE-2 | PRE | the owner\'s admin login | no: gap, identity; accepted, answer fidelity/PRE-2 |',
+    '| STEP-1 | STEP | repro.spec.ts:42 | yes |', '| OBS-1 | OBS | repro.spec.ts:52 | yes |', '', '- Status: red (2/2)'].join('\n');
+  assert.deepEqual(coverageCounts(g1), { rows: 4, PRE: 2, STEP: 1, OBS: 1, gaps: 1, answered: 1 });
+  assert.equal(coverageCounts('# G1\n- Method: e2e, full coverage of the steps\n- Status: red\n'), null, 'a mention of coverage is not a table');
+  const f = derivedFixture({ coverage: false });
+  try {
+    fs.writeFileSync(path.join(f.dir, 'evidence', 'G1.md'), g1);
+    const line = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts });
+    assert.equal(line.g1_coverage.rows, 4);
+    assert.equal(line.fidelity_questions, 1);
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
+});

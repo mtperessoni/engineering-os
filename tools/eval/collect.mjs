@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { readLedger } from '../run-state/ledger.mjs';
@@ -430,7 +431,11 @@ function windowCost(lines, file, session, start, end, others) {
 const CORE_DIR = path.resolve(import.meta.dirname, '..', '..');
 const CLOSED = new Set(['done', 'partial', 'abandoned', 'fail', 'failed', 'cancelled', 'closed']);
 const TOOL_FILES = /^(ledger\.jsonl|state\.yaml|evidence\/collect\.json)$|\.(lock|tmp)$/; // written by ledger.mjs or collect, never authored
-const RUNNER = /playwright|jest|vitest|\bnx\b.*(test|e2e|lint|build)|npm (run )?(test|lint|build|e2e)|tsc\b|eslint|go test|dotnet test|node --test/;
+const RUNNER = /playwright|jest|vitest|pytest|mocha|\bnx\b.*(test|e2e|lint|build)|(npm|yarn|pnpm) (run )?(test|lint|build|e2e)|tsc\b|eslint|go test|dotnet test|node --test/;
+// A wrapper script that runs a spec (`bash "$SP/run.sh" out.txt a.spec.ts`): the runner is inside it, out of sight.
+const WRAPPED_SPEC = /\b(?:(?:ba|z)?sh|node|pwsh|powershell)\b[^\n|;&]*\brun[\w.-]*\.(?:sh|mjs|js|ps1)["']?[^\n|;&]*\.(?:spec|test)\.[tj]sx?/;
+// The body of a heredoc that writes a file (`cat > f <<'EOF' … EOF`) is the record's text: a runner named in it is a mention.
+const FILE_HEREDOC = /^([^\n]*(?:\bcat\b[^\n<]*>|\btee\b)[^\n]*<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3[ \t]*(?=\n|$)/gm;
 const RECORD_CMD = /ledger\.mjs|log\.mjs|checks\.mjs|run-state/;
 const ENV_CMD = /worktree|npm (ci|install|i\b)|docker|serve|start|curl|netstat|Get-Process|Stop-Process|taskkill|Invoke-WebRequest|mklink|junction/i;
 export const MONTH_FILE = /^\d{4}-\d{2}\.jsonl$/; // the derived lines; baseline.mjs keeps its own files in the same folder
@@ -450,7 +455,8 @@ export function classifyCall(name, input = {}, { vault = '' } = {}) {
   if (EDIT_TOOLS.has(name)) return inVault(p) || /temp|scratch|tmp/.test(p) ? 'records' : 'product-edit';
   if (name === 'Bash' || name === 'PowerShell') {
     const c = String(input?.command ?? '');
-    if (RUNNER.test(c)) return 'tests';
+    const run = c.replace(FILE_HEREDOC, '$1');
+    if (RUNNER.test(run) || WRAPPED_SPEC.test(run)) return 'tests';
     if (/\bgit\b|\bgh\b/.test(c)) return 'git';
     if (RECORD_CMD.test(c) || inVault(c)) return 'records';
     if (ENV_CMD.test(c)) return 'env';
@@ -496,7 +502,8 @@ export function timeSplit(entries, cat) {
 export function coverageCounts(text) {
   if (typeof text !== 'string') return null;
   const lines = text.split(/\r?\n/);
-  const h = lines.findIndex((l) => /^#+\s.*coverage/i.test(l));
+  // A heading, or the list item `- Coverage:` that the G1 template writes (project a's 37 records all do: plan 069 S4-3).
+  const h = lines.findIndex((l) => /^#+\s.*coverage/i.test(l) || /^\s*[-*]\s+\**coverage\**:?\**\s*$/i.test(l));
   if (h < 0) return null;
   const out = { rows: 0, PRE: 0, STEP: 0, OBS: 0, gaps: 0, answered: 0 };
   const KIND = /^(PRE|STEP|OBS|AC|ATT)(?=[\s\d_.-]|$)/;
@@ -543,9 +550,35 @@ function subagentFiles(transcript) {
   return filesUnder(sub).filter((f) => /(^|\/)agent-[^/]*\.jsonl$/.test(f)).map((f) => path.join(sub, f));
 }
 
+/** Tokens (input, output, cache read and write) of the assistant entries given, each API message id once: the digest's own sum. */
+function usageTokens(entries) {
+  const seen = new Set(); let n = 0;
+  for (const e of entries) {
+    const m = e.message;
+    if (e.type !== 'assistant' || !m?.usage || (m.id && seen.has(m.id)) || m.model === '<synthetic>') continue;
+    if (m.id) seen.add(m.id);
+    const u = m.usage;
+    n += (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+  }
+  return n;
+}
+
+/** The Core version a run used: the stamp in state.yaml `core` (a string or {sha}), else the last Core commit before the
+ *  run started (from: "date"), else null. */
+function coreOf(state, coreDir) {
+  const st = state.core;
+  const sha = typeof st === 'string' ? st : typeof st?.sha === 'string' ? st.sha : null;
+  if (sha) return { sha, from: 'state' };
+  const started = ms(state.started);
+  if (Number.isNaN(started)) return null;
+  const r = spawnSync('git', ['-C', coreDir, 'rev-list', '-1', `--before=${new Date(started).toISOString()}`, 'HEAD'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+  const out = r.status === 0 ? r.stdout.trim() : '';
+  return /^[0-9a-f]{7,40}$/.test(out) ? { sha: out, from: 'date' } : null;
+}
+
 /** One run's derived metrics line, or null when its state cannot be read. tIdx: session id -> transcript (built from
  *  `transcripts` when not given). Every session's window is its first to last ledger line, 3 minutes either side. */
-export function deriveRun({ projects, project, dir, transcripts = path.join(os.homedir(), '.claude', 'projects'), tIdx = null, now = new Date() }) {
+export function deriveRun({ projects, project, dir, transcripts = path.join(os.homedir(), '.claude', 'projects'), tIdx = null, now = new Date(), coreDir = CORE_DIR }) {
   let state; try { state = parse(fs.readFileSync(path.join(dir, 'state.yaml'), 'utf8')); } catch { return null; }
   const entries = readLedger(dir).entries;
   const vault = path.dirname(path.resolve(projects));
@@ -562,18 +595,21 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   const inWin = (id, e) => { const [lo, hi] = win.get(id); const t = ms(e.timestamp); return t >= lo - WINDOW_PAD && t <= hi + WINDOW_PAD; };
   const cat = (n, i) => classifyCall(n, i, { vault });
   const main = []; const mainModels = new Set(); const disp = new Map(); let turns = 0; let txFound = 0;
+  const tok = { main: 0, agents: 0 };
   for (const id of ids) {
     const f = idx.get(id);
     if (!f || !fs.existsSync(f)) continue;
     txFound++;
     const E = readJsonl(f).filter((e) => inWin(id, e));
     main.push(...E);
+    tok.main += usageTokens(E);
     E.forEach((e, i) => {
       if (e.type === 'assistant' && e.message?.model && e.message.model !== '<synthetic>') mainModels.add(e.message.model);
       if (e.type === 'user' && i > 0 && !isResult(e) && !/task-notification|system-reminder|<command-|Caveat/.test(userText(e).slice(0, 300))) turns++;
     });
     for (const sf of subagentFiles(f)) {
       const SE = readJsonl(sf);
+      tok.agents += usageTokens(SE.filter((e) => inWin(id, e)));
       if (!SE.length || !inWin(id, SE[0])) continue;
       let meta = {}; try { meta = JSON.parse(fs.readFileSync(sf.replace(/\.jsonl$/, '.meta.json'), 'utf8')); } catch { /* no meta */ }
       const agent = typeof meta.agentType === 'string' ? meta.agentType : null;
@@ -615,6 +651,9 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     v: 1, run: rel, playbook: state.playbook ?? null, subject: state.subject ?? null, status: state.status ?? null,
     started: state.started ?? null, ended: Number.isFinite(last) ? new Date(last).toISOString() : null, derived: now.toISOString(),
     session_ids: ids, transcripts: txFound, digests: digests.size,
+    tokens: txFound ? { main: tok.main, agents: tok.agents, total: tok.main + tok.agents } : null,
+    core: coreOf(state, coreDir),
+    phases: phaseMinutes(entries, state.playbook),
     models: txFound ? { main: [...mainModels].sort(), dispatches: [...disp.values()].sort((a, b) => `${a.agent}${a.model}`.localeCompare(`${b.agent}${b.model}`)) } : null,
     owner: { turns: txFound ? turns : null, answers: owner.length, standing: answers.filter((e) => e.standing === true).length, assumed: answers.filter((e) => e.assumed === true && e.standing !== true).length, corrections },
     fidelity_questions: coverage ? coverage.answered : null, g1_coverage: coverage, tests,
