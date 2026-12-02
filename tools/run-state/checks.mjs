@@ -266,7 +266,7 @@ const words = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').m
 /** A PRE value is the ticket's when it holds every word of the quote (stop words and single letters aside). */
 const sameValue = (value, quote) => { const v = new Set(words(value)); const q = words(quote).filter((w) => w.length > 1 && !STOP.has(w)); return q.length > 0 && q.every((w) => v.has(w)); };
 /** The mode's trigger phrases, as shared/hyper.md "Read when" lists them (a test keeps the two equal). */
-export const HYPER_WORDS = /--hyper\b|\bmodo hyper\b|\bmodo aut[oô]nomo\b|\brun it autonomously\b/i;
+export const HYPER_WORDS = /--hyper\b|\bmodo hyper\b|\bhyper mode\b|\brode em hyper\b|\bmodo aut[oô]nomo\b|\brun it autonomously\b/i;
 /** The owner's answer lines (plan 056): neither assumed nor hyper's own. A standing answer counts (an evaluation's standing paragraph,
  *  a PR asked in words at the go-ahead) outside hyper mode: in a run with a `sheet: hyper` line every standing line is the mode
  *  passing a gate (shared/hyper.md §2), and so is one with the flag's words; the review of plan 056 found them counted as the owner's. */
