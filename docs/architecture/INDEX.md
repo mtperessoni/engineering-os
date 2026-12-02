@@ -7,7 +7,9 @@
 | [overview.md](overview.md) | understand the whole system in one page |
 | [principles.md](principles.md) | settle a contested design choice |
 | [taxonomy.md](taxonomy.md) | decide what type a new piece is and where it goes |
-| [stores-and-layout.md](stores-and-layout.md) | know where a file lives, who edits it, whether it is canonical |
+| [stores-and-layout.md](stores-and-layout.md) | know where a file lives, what may leave the machine, and how Core is published |
+| [path-responsibilities.md](path-responsibilities.md) | know, for one path, who edits it, whether it is canonical, how it loads |
+| [eos-cli.md](eos-cli.md) | know what an `eos` command does |
 | [ssot.md](ssot.md) | reference, generate, move or deduplicate content; resolve a runtime conflict |
 | [governance.md](governance.md) | change or propose a change to rules, standards or components |
 | [context-loading.md](context-loading.md) | design or test discovery, loading tiers, budgets, dependencies |
