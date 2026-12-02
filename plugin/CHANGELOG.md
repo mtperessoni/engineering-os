@@ -4,4 +4,4 @@ Versions follow the rule in [README.md](README.md#versions-and-the-changelog). E
 
 ## 0.1.0 (unreleased)
 
-- First build from Core (plan 070 slice 6): 15 playbooks as skills, three agent types, the runtime tools, the `team` rules and the two hooks (SessionStart rules, SessionEnd run-log digest). Not published: publishing needs the owner's separate yes.
+- First build from Core (plan 070 slice 6): 12 playbooks as skills (the owner-only `alert-resolution`, `housekeeping` and `cron` stay out), three agent types dispatched as `eos:<name>`, the runtime tools, the `team` rules and the two hooks (SessionStart rules, SessionEnd run-log digest). Not published: publishing needs the owner's separate yes.

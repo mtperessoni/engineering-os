@@ -31,7 +31,7 @@ export function readRules(rulesDir) {
   return out;
 }
 
-/** The profile: { name, preamble, rules: Map id -> { keep: true } | { keep: false, reason } }. */
+/** The profile: { name, preamble, rules: Map id -> { keep: true } | { keep: false, reason }, excludePlaybooks: Map name -> reason }. */
 export function loadProfile(text) {
   const y = parse(text);
   if (!y.profile) throw new Error('the profile has no `profile:` name');
@@ -44,7 +44,12 @@ export function loadProfile(text) {
       rules.set(id, { keep: false, reason });
     } else throw new Error(`${id}: the value must be \`keep\` or \`drop: <reason>\``);
   }
-  return { name: String(y.profile), preamble: String(y.preamble ?? ''), rules };
+  const excludePlaybooks = new Map();
+  for (const [name, reason] of Object.entries(y.exclude_playbooks ?? {})) {
+    if (typeof reason !== 'string' || !reason.trim()) throw new Error(`${name}: a playbook left out of the plugin needs a reason`);
+    excludePlaybooks.set(name, reason.trim());
+  }
+  return { name: String(y.profile), preamble: String(y.preamble ?? ''), rules, excludePlaybooks };
 }
 
 /** Problems of a profile against the rules: a rule it does not list, an ID no rule has. */

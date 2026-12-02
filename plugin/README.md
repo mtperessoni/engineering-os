@@ -6,8 +6,8 @@ Core's playbooks reach a team as a Claude Code plugin generated from Core (plan 
 
 | Part | Built from | Notes |
 |---|---|---|
-| `skills/<playbook>/` | `playbooks/<playbook>/` and `playbooks/_shared/` as `shared/` | `$EOS_CORE` becomes `${CLAUDE_PLUGIN_ROOT}`; every playbook keeps `disable-model-invocation: true`, so a skill runs only by its command (`/eos:<playbook>`) |
-| `agents/` | `agents/*.md` | The agent types appear as `eos:eos-executor`, `eos:eos-investigator` and `eos:eos-reviewer` |
+| `skills/<playbook>/` | `playbooks/<playbook>/` and `playbooks/_shared/` as `shared/`, except the playbooks `exclude_playbooks` of `profiles/team.yaml` lists (`alert-resolution`, `housekeeping`, `cron`: the owner's machine and Vault, with their reasons there) | `$EOS_CORE` becomes `${CLAUDE_PLUGIN_ROOT}`; every playbook keeps `disable-model-invocation: true`, so a skill runs only by its command (`/eos:<playbook>`) |
+| `agents/` | `agents/*.md` | The agent types are `eos:eos-executor`, `eos:eos-investigator` and `eos:eos-reviewer`; the build rewrites each bare type name in the skill and agent text to that namespaced form (`eos-executor` to `eos:eos-executor`), so a dispatch resolves in a team session; an agent file's own `name:` stays |
 | `tools/` | `tools/**` minus tests, fixtures and the owner-only tools (`EXCLUDED_TOOLS` in `build.mjs`) | The build fails when a shipped tool imports a file the plugin does not ship |
 | `hooks/hooks.json` | `build.mjs` | Two hooks only: SessionStart prints `rules/team.md`; SessionEnd writes the run-log digest |
 | `rules/team.md` | `rules/*.md` through [`profiles/team.yaml`](../profiles/team.yaml) | Generated; a rule dropped for a team has its reason in the profile |
