@@ -125,6 +125,7 @@ const DIGEST_HEADER = [
   'tokens_by / tokens_agents_by: the same totals by kind {in, out, cache_read, cache_write}; cache_read is context re-read each turn, not new work.',
   'agents[].result: ok | error | refused | stopped | launched | unfinished | unknown; refused: never started; recovered: failed, was resumed and finished.',
   'denials: calls the owner or the permission layer refused. noverdict: calls the auto-mode classifier never judged (sent again). edit_before_read: edits refused as not read first. quota_hit: stops at the usage limit.',
+  'docs_read: the distinct Markdown paths the session read under docs/, playbooks/, rules/, .eos/ and knowledge/ (first 50, in order). trajectory: the steps as runs of {tool, status ok|error, agent main|<subagent type>, n}; no argument, no text (first 80 runs; trajectory_dropped counts the rest).',
   'commits[].subject, pr_titles, last_text: the commit subject line, the PR title, the session\'s last message; redacted and cut. areas: where it edited.',
 ];
 const NOTES_HEADER = ['Run log notes: the closing judgment of each delivery (R-LEARN-01), appended by Core tools/run-log/log.mjs note. Do not edit.'];
@@ -234,8 +235,43 @@ const sha8 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0,
 const skillVersion = (text) => sha8(String(text).replace(/^[^\n]*\n/, '').replace(/\n\s*ARGUMENTS:[\s\S]*$/, '').trim());
 const isHumanTurn = (rec) => rec.type === 'user' && !rec.isMeta && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human' || rec.turnOrigin === 'sdk');
 
+const DOC_ROOTS = new Set(['docs', 'playbooks', 'rules', '.eos', 'knowledge']);
+const DOCS_KEPT = 50;
+const TRAJ_KEPT = 80;
+
+/** A Markdown file a session read, as a path from its documentation root (docs/, playbooks/, rules/, .eos/, knowledge/), or
+ *  null. Inside the session's folder (or one of its worktrees) the root must start the path; outside it, the first root
+ *  folder in the path starts it. Pure. */
+export function docPath(fp, cwd) {
+  const p = String(fp || '').replace(/\\/g, '/');
+  if (!/\.mdx?$/i.test(p)) return null;
+  const root = cwd ? `${String(cwd).replace(/\\/g, '/').replace(/\/+$/, '')}/`.toLowerCase() : null;
+  if (root && p.toLowerCase().startsWith(root)) {
+    const rel = p.slice(root.length).replace(/^\.claude\/worktrees\/[^/]+\//, '');
+    return DOC_ROOTS.has(rel.split('/')[0]) && rel.includes('/') ? redactText(rel) : null;
+  }
+  const parts = p.split('/');
+  const i = parts.findIndex((s, k) => k < parts.length - 1 && DOC_ROOTS.has(s));
+  return i < 0 ? null : redactText(parts.slice(i).join('/'));
+}
+
+/** The steps as runs of the same {tool, status, agent} (n when more than one), the first TRAJ_KEPT runs, and how many steps
+ *  the rest held. */
+function trajectoryOf(steps) {
+  const runs = [];
+  for (const s of steps) {
+    const last = runs.at(-1);
+    if (last && last.tool === s.tool && last.status === s.status && last.agent === s.agent) last.n++;
+    else runs.push({ tool: s.tool, status: s.status, agent: s.agent, n: 1 });
+  }
+  const dropped = runs.slice(TRAJ_KEPT).reduce((t, r) => t + r.n, 0);
+  return { trajectory: runs.slice(0, TRAJ_KEPT).map(({ n, ...r }) => (n > 1 ? { ...r, n } : r)), ...(dropped ? { trajectory_dropped: dropped } : {}) };
+}
+
+const byTs = (a, b) => (a.ts && b.ts ? (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0) : 0);
+
 function extract(lines) {
-  const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, pr_titles: [], edits: 0, editFiles: [], lastText: null, interrupts: 0, denials: 0, noverdict: 0, edit_before_read: 0, quota_hit: 0, quota_hit_at: null, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
+  const out = { traj: [], docs: [], skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, pr_titles: [], edits: 0, editFiles: [], lastText: null, interrupts: 0, denials: 0, noverdict: 0, edit_before_read: 0, quota_hit: 0, quota_hit_at: null, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
   const uses = new Map();
   let seq = 0; let lastEdit = -1; let lastAnyEdit = -1; let lastCheck = -1; let lastCommit = -1;
   for (const line of lines) {
@@ -257,6 +293,8 @@ function extract(lines) {
         const inp = b.input || {};
         const u = { name: b.name, ts: rec.timestamp };
         uses.set(b.id, u);
+        u.step = { tool: String(b.name), status: 'ok', ts: rec.timestamp }; out.traj.push(u.step); // the trajectory keeps no argument and no text (plan 070 D5)
+        if (b.name === 'Read') u.doc = docPath(inp.file_path, out.cwd || rec.cwd);
         if (b.name === 'Skill' && inp.skill) { u.skill = { name: String(inp.skill), via: 'tool', ts: rec.timestamp, result: 'unknown' }; out.skills.push(u.skill); }
         else if (b.name === 'Read' && (out.cwd || rec.cwd)) {
           // A playbook the model cannot invoke is loaded by reading its SKILL.md (plan 020). Only a read from outside the
@@ -326,6 +364,8 @@ function extract(lines) {
         if (!u) continue;
         const err = b.is_error === true;
         const text = resultText(b.content);
+        if (err) u.step.status = 'error';
+        else if (u.doc) out.docs.push({ path: u.doc, ts: u.ts });
         if (err) {
           out.tool_errors[u.name] = (out.tool_errors[u.name] || 0) + 1;
           if (NOVERDICT.test(text)) out.noverdict++;
@@ -406,6 +446,14 @@ export function digestLines(lines, { subagents = [] } = {}) {
   // Agents a subagent launched join the list, tagged with their parent; any transcript can then find its launch.
   const subs = subagents.map((sub) => ({ sub, by: sub.workflow ? `workflow:${sub.workflow}` : `agent:${sub.meta?.agentType || 'unknown'}`, y: extract(sub.lines) }));
   const byUse = new Map(x.agentByUse);
+  const steps = x.traj.map((t) => ({ ...t, agent: 'main' }));
+  const docs = [...x.docs];
+  for (const { sub, y } of subs) {
+    steps.push(...y.traj.map((t) => ({ ...t, agent: String(sub.meta?.agentType || 'unknown') })));
+    docs.push(...y.docs);
+  }
+  if (subs.length) { steps.sort(byTs); docs.sort(byTs); }
+  const readDocs = [...new Set(docs.map((d) => d.path))];
   for (const { by, y } of subs) {
     for (const a of y.agents) a.by = by;
     x.agents.push(...y.agents);
@@ -506,6 +554,9 @@ export function digestLines(lines, { subagents = [] } = {}) {
     compactions: x.compactions,
     tool_errors: x.tool_errors,
     flags: FLAG_ORDER.filter((f) => flags.has(f)),
+    docs_read: readDocs.slice(0, DOCS_KEPT),
+    ...(readDocs.length > DOCS_KEPT ? { docs_read_dropped: readDocs.length - DOCS_KEPT } : {}),
+    ...trajectoryOf(steps),
     refs: { keys: keys.slice(0, 8), prs: prs.slice(0, 5), plans: Object.entries(x.plans).sort((a, b) => b[1] - a[1]).map(([p]) => p) },
   };
 }
@@ -536,7 +587,7 @@ export function summaryOf(d) {
     subject: d.subject, started: d.started ? d.started.slice(0, 16).replace('T', ' ') : null, active_min: d.active_min,
     tokens: d.tokens, tokens_agents: d.tokens_agents, owner_turns: d.owner_turns, agents: (d.agents || []).length,
     agent_results: agentResults, checks, commits: (d.commits || []).length, pushes: d.pushes,
-    noverdict: d.noverdict ?? 0, edit_before_read: d.edit_before_read ?? 0, quota_hit: d.quota_hit ?? 0, flags: d.flags || [], eval: d.eval,
+    docs_read: (d.docs_read || []).length + (d.docs_read_dropped ?? 0), noverdict: d.noverdict ?? 0, edit_before_read: d.edit_before_read ?? 0, quota_hit: d.quota_hit ?? 0, flags: d.flags || [], eval: d.eval,
   };
 }
 
