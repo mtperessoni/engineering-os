@@ -3,7 +3,11 @@
 //   node ledger.mjs append <run> <kind> <json | @file | ->   validate the kind's fields, add ts, append one line
 //   node ledger.mjs append <run> --batch <@file | ->         one "<kind> <json>" per line; all validated, then one write
 //                                                                  a staging @file inside the run, outside evidence/, is deleted once appended (plan 056)
-//   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs labels` first (ids of the lines being appended count), or nothing is appended, exit 1
+//   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs render` and `labels` first (ids of the lines being appended count;
+//                                                                  a body under ship/ gets render only), or nothing is appended, exit 1
+// Plan 069: an `answer` may list `items` (one line per owner turn) and a `step` may carry its `evidence` object; readLedger
+// expands both into the entries every reader keys on. A waiting gate is stamped with `snap` (the gate snapshot). New
+// `learning` lines and a `fail` gate with no summary are refused.
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
 //                                                                  no passing gate cites a run file that does not exist
@@ -25,7 +29,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
+import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 
 const LEDGER = 'ledger.jsonl';
@@ -39,7 +43,8 @@ const LIST = 'list';
 export const KINDS = {
   step: { required: ['step', 'result'], types: { step: STR, result: STR } },
   gate: { required: ['id', 'result', 'evidence'], types: { id: STR, result: STR, evidence: STR }, enums: { result: ['pass', 'fail', 'waiting'] } },
-  answer: { required: ['sheet', 'item', 'verbatim'], types: { sheet: STR, item: ID, verbatim: STR } },
+  // One line per owner turn (plan 069): `items` lists the sheet items that turn answers; readLedger expands it.
+  answer: { required: ['sheet', 'verbatim'], anyOf: ['item', 'items'], types: { sheet: STR, item: ID, verbatim: STR } }, // items: checked in checkEntry (a list of ids)
   side_effect: { required: ['action', 'target', 'host_id'], types: { action: STR, target: STR, host_id: ID } },
   evidence: { required: ['id', 'claim', 'status', 'artifact'], types: { id: STR, claim: STR, status: STR, artifact: STR }, enums: { status: ['confirmed', 'probable', 'unverified', 'refuted'] } },
   // A background process is an OS process (pid) or a harness background task (task_id); at least one names it.
@@ -224,6 +229,7 @@ function gateHonestyErrors(run, entries, state) {
   for (const e of entries) if (e.kind === 'artifact' && typeof e.path === 'string') newestArtifact.set(e.path, e);
   const localAbsentOk = (f) => newestArtifact.get(f)?.local === true;
   const gates = new Set(entries.filter((e) => e.kind === 'gate' && typeof e.id === 'string').map((e) => `E-${e.id}`));
+  for (const e of entries) if (e.kind === 'gate' && e.result === 'waiting' && typeof e.id === 'string') gates.add(`E-${e.id}-snap`); // a waiting gate is its own snapshot (plan 069)
   for (const e of newest.values()) {
     if (e.result !== 'pass' || typeof e.evidence !== 'string') continue;
     if (!pruned) for (const f of citedRunFiles(e.evidence)) {
@@ -317,6 +323,13 @@ export function checkEntry(kind, entry) {
       errs.push(`artifact: local: true is only for files the Vault ignores (${LOCAL_EXT.map((e) => `.${e}`).join(', ') || `none: ${IGNORE_TEMPLATE} unreadable`}), got ${entry.path}`);
     }
   }
+  if (kind === 'answer' && Array.isArray(entry.items) && (!entry.items.length || !entry.items.every((x) => typeOk(ID, x)))) errs.push('answer: items must be a non-empty list of item ids');
+  // A step may carry its own evidence record (plan 069): one line instead of an evidence line and a step line.
+  if (kind === 'step' && Object.hasOwn(entry, 'evidence')) {
+    const ev = entry.evidence;
+    if (!ev || typeof ev !== 'object' || Array.isArray(ev)) errs.push('step: evidence must be an object with id, claim, status and artifact');
+    else errs.push(...checkEntry('evidence', ev).map((x) => `step ${x}`));
+  }
   if (kind === 'gate') errs.push(...askErrors(entry));
   if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'back') && typeof entry.back !== 'boolean') errs.push(`${kind}: back must be true or false`);
   if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) errs.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
@@ -340,9 +353,46 @@ export function readLedger(run) {
     const { ts, kind, ...rest } = o;
     if (typeof ts !== 'string' || Number.isNaN(Date.parse(ts))) errors.push(`${LEDGER}:${n}: missing or invalid ts`);
     for (const e of checkEntry(kind, rest)) errors.push(`${LEDGER}:${n}: ${e}`);
-    entries.push({ line: n, ...o });
+    entries.push(...expandLine({ line: n, ...o }));
   });
   return { file, text, entries, errors };
+}
+
+/** A waiting gate line is its own snapshot (plan 069, run contract §6): it gets `snap` with the run's clock, its stop
+ *  and the side effects by action up to that line, so no `E-<gate>-snap` evidence line is written. A given snap is kept. */
+function stampSnapshots(run, objs, session) {
+  const gates = objs.filter((o) => o.kind === 'gate' && o.result === 'waiting' && o.snap === undefined);
+  if (!gates.length) return;
+  let state = null;
+  try { state = parse(fs.readFileSync(path.join(run, STATE), 'utf8')); } catch { /* no state: counts only */ }
+  const prior = readLedger(run).entries;
+  for (const g of gates) {
+    const before = [...prior, ...objs.slice(0, objs.indexOf(g)).flatMap(expandLine)];
+    const side = {};
+    for (const e of before) if (e.kind === 'side_effect' && typeof e.action === 'string') side[e.action] = (side[e.action] ?? 0) + 1;
+    const snap = { side_effects: side };
+    if (state && !Number.isNaN(Date.parse(String(state.started)))) snap.elapsed_min = activeMinutes([...before, g], state.started, g.ts, session);
+    const stop = Number(state?.stop_at_min);
+    if (state?.stop_at_min != null && Number.isInteger(stop)) snap.stop_at_min = stop;
+    g.snap = snap;
+  }
+}
+
+/** The entries every reader keys on, from one written line (plan 069): an answer with `items` is one answer per item;
+ *  a step carrying `evidence` is that evidence entry, then the step. Any other line is itself. */
+export function expandLine(o) {
+  if (o?.kind === 'answer' && Array.isArray(o.items)) {
+    const { items, ...rest } = o;
+    return items.map((item) => ({ ...rest, item }));
+  }
+  if (o?.kind === 'step' && o.evidence && typeof o.evidence === 'object' && !Array.isArray(o.evidence)) {
+    const { kind: given, ...ev } = o.evidence;
+    const e = { ...(o.line !== undefined ? { line: o.line } : {}), ts: o.ts, kind: 'evidence', ...ev };
+    if (EVIDENCE_KINDS.includes(given)) e.evidence_kind = given;
+    if (o.session !== undefined && e.session === undefined) e.session = o.session;
+    return [e, o];
+  }
+  return [o];
 }
 
 function requireRun(run) {
@@ -423,7 +473,13 @@ function labelFailures(run, objs, files) {
   if (!files.length) return [];
   const entries = [...readLedger(run).entries, ...objs];
   const known = ledgerIds(entries); const kinds = ledgerKinds(entries);
-  return files.flatMap((f) => labelProblems(fs.readFileSync(f, 'utf8'), known, kinds).map((x) => `${path.basename(f)} line ${x.line}: ${x.why}: ${x.text}`));
+  // The render check rides along (plan 069): one `append --check` replaces separate `checks.mjs render` and `labels` calls.
+  return files.flatMap((f) => {
+    const text = fs.readFileSync(f, 'utf8');
+    // A body that leaves the machine (`ship/`) carries no labels: it gets the render check only (shared/outward.md).
+    if (path.basename(path.dirname(path.resolve(f))) === 'ship') return renderProblems(text).map((x) => `${path.basename(f)} ${x}`);
+    return [...renderProblems(text).map((x) => `${path.basename(f)} ${x}`), ...labelProblems(text, known, kinds).map((x) => `${path.basename(f)} line ${x.line}: ${x.why}: ${x.text}`)];
+  });
 }
 
 /** The books an append keeps (run contract §4, §6): the validate result and the budget line, as stdout lines, never an exit code. */
@@ -470,11 +526,13 @@ export function appendMany(run, items, opts = {}) {
   const objs = items.map(({ kind, entry }, i) => {
     try { return prepare(run, kind, entry, session); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); }
   });
-  const bad = labelFailures(run, objs, check);
+  stampSnapshots(run, objs, session);
+  const view = objs.flatMap(expandLine); // what readers will see once written
+  const bad = labelFailures(run, view, check);
   if (bad.length) throw Object.assign(new Error(`label check failed, nothing appended: ${bad.length} line(s)`), { labelLines: bad });
-  g4Refusal(run, objs);
-  fidelityRefusal(run, objs);
-  answerRefusal(run, objs, opts.transcripts, session);
+  g4Refusal(run, view);
+  fidelityRefusal(run, view);
+  answerRefusal(run, view, opts.transcripts, session);
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
   }
@@ -610,6 +668,9 @@ function prepare(run, kind, entry, session) {
     try { a = artifactFile(run, entry.path); if (!a.err) entry = { ...entry, sha256: sha256File(a.file) }; } catch (e) { a = { err: `artifact ${entry.path}: cannot be read (${e.code ?? e.message})` }; }
     if (a.err) throw new Error(a.err);
   }
+  // New lines only (plan 069): old ledgers keep reading, so these refusals live here, never in checkEntry.
+  if (kind === 'learning') throw new Error('learning lines are legacy (plan 069): a lesson candidate goes to the run note, `log.mjs note --candidate`');
+  if (kind === 'gate' && entry?.result === 'fail' && !(typeof entry.summary === 'string' && entry.summary.trim())) throw new Error('gate: a failed gate needs a summary saying why (plan 069), so an audit sees where the run stopped');
   const errs = checkEntry(kind, entry);
   if (!errs.length && kind === 'artifact') {
     let a;

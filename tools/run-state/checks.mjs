@@ -80,6 +80,8 @@ export function ledgerIds(entries) {
     else if (e.kind === 'gate' && typeof e.id === 'string') out.set(`E-${e.id}`, 'gate');
     else if (e.kind === 'step' && typeof e.id === 'string') out.set(e.id, 'step');
   }
+  // A waiting gate is its own snapshot (plan 069): the ledger up to that line shows the state the sheet reports.
+  for (const e of entries) if (e.kind === 'gate' && e.result === 'waiting' && typeof e.id === 'string' && !out.has(`E-${e.id}-snap`)) out.set(`E-${e.id}-snap`, 'confirmed');
   return out;
 }
 
@@ -87,6 +89,7 @@ export function ledgerIds(entries) {
 export function ledgerKinds(entries) {
   const out = new Map();
   for (const e of entries) if (e.kind === 'evidence' && typeof e.id === 'string' && typeof e.evidence_kind === 'string') out.set(e.id, e.evidence_kind);
+  for (const e of entries) if (e.kind === 'gate' && e.result === 'waiting' && typeof e.id === 'string' && !out.has(`E-${e.id}-snap`)) out.set(`E-${e.id}-snap`, 'check');
   return out;
 }
 

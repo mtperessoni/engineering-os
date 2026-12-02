@@ -1,0 +1,62 @@
+{
+  "runs": 78,
+  "transcripts_missing": 0,
+  "ledger_lines": 7206,
+  "lines_per_run_median": 88,
+  "match": {
+    "answers": {
+      "authored": 480,
+      "matched": 441,
+      "rate": 91.9
+    },
+    "answerTurns": {
+      "authored": 0,
+      "matched": 0,
+      "rate": null
+    },
+    "tasks": {
+      "authored": 48,
+      "matched": 23,
+      "rate": 47.9
+    },
+    "dispatches": {
+      "authored": 390,
+      "matched": 233,
+      "rate": 59.7
+    },
+    "briefs": {
+      "authored": 275,
+      "matched": 262,
+      "rate": 95.3
+    },
+    "sheets": {
+      "authored": 154,
+      "matched": 11,
+      "rate": 7.1
+    },
+    "outward": {
+      "authored": 385,
+      "matched": 109,
+      "rate": 28.3
+    },
+    "finalMessage": {
+      "authored": 60,
+      "matched": 6,
+      "rate": 10
+    },
+    "reportIds": {
+      "authored": 948,
+      "matched": 881,
+      "rate": 92.9
+    }
+  },
+  "cut": {
+    "answerDup": 227,
+    "taskProcess": 100,
+    "pidProcess": 972,
+    "snap": 141,
+    "stepWithEvidence": 757,
+    "learning": 108
+  },
+  "cut_share": 18.5
+}
