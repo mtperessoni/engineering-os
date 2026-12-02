@@ -32,7 +32,17 @@ const GUARDED = ['.eos', '.claude'];
 
 // --- settings ------------------------------------------------------------------------------------------------------------
 /** The settings init wants: the deny rules and the sandbox always, the marketplace and plugin only with a plugin repository. */
-export function settingsFor({ pluginRepo, channel = 'stable' } = {}) {
+/** The marketplace source of `--plugin-repo`: `<org>/<repo>` on GitHub, a git URL, or a local folder (a pilot before the
+ *  plugin repository is published). */
+export function pluginSource(value, channel = 'stable') {
+  const ref = channel === 'beta' ? 'main' : 'stable';
+  if (/^(https?:\/\/|ssh:\/\/|git@)/.test(value)) return { source: 'git', url: value, ref };
+  if (/^[\w.-]+\/[\w.-]+$/.test(value) && !fs.existsSync(value)) return { source: 'github', repo: value, ref };
+  if (fs.existsSync(value) && fs.statSync(value).isDirectory()) return { source: 'directory', path: path.resolve(value).split(path.sep).join('/') };
+  return null;
+}
+
+export function settingsFor({ pluginRepo, channel = 'stable', mcpAsk = [] } = {}) {
   const s = {
     permissions: {
       // The rows D1 to D9 of docs/architecture/security-rule-of-two.md §3. A prefix pattern is bypassable by a wrapper, so
@@ -71,8 +81,10 @@ export function settingsFor({ pluginRepo, channel = 'stable' } = {}) {
     },
     sandbox: { enabled: true, allowUnsandboxedCommands: false },
   };
+  // A connector's writes ask only when it is named: a rule names one server, and the team's servers differ per repository.
+  for (const m of mcpAsk) s.permissions.ask.push(`mcp__${m}`);
   if (pluginRepo) {
-    s.extraKnownMarketplaces = { [MARKETPLACE]: { source: { source: 'github', repo: pluginRepo, ref: channel === 'beta' ? 'main' : 'stable' } } };
+    s.extraKnownMarketplaces = { [MARKETPLACE]: { source: pluginSource(pluginRepo, channel) } };
     s.enabledPlugins = { [PLUGIN]: true };
   }
   return s;
@@ -123,7 +135,8 @@ function check(o) {
   if (o.remote !== undefined && !['allowed', 'local-only'].includes(o.remote)) stop('--remote must be allowed or local-only');
   if (o.id !== undefined && !/^[a-z0-9][a-z0-9-]{0,39}$/.test(o.id)) stop('--id must be lower-case letters, digits and dashes (at most 40)');
   if (o.channel !== undefined && !['stable', 'beta'].includes(o.channel)) stop('--channel must be stable or beta');
-  if (o.pluginRepo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(o.pluginRepo)) stop('--plugin-repo must be <org>/<repo>');
+  if (o.pluginRepo !== undefined && !pluginSource(o.pluginRepo)) stop('--plugin-repo must be <org>/<repo>, a git URL or an existing folder');
+  for (const m of o.mcpAsk ?? []) if (!/^[\w-]+$/.test(m)) stop(`--mcp-ask: "${m}" is not an MCP server name`);
   for (const h of o.owners ?? []) if (!/^@[\w.-]+(\/[\w.-]+)?$/.test(h) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(h)) stop(`--owners: "${h}" is not a handle (@user, @org/team or an e-mail)`);
   for (const p of o.prefixes ?? []) if (!/^[A-Za-z][A-Za-z0-9]*$/.test(p)) stop(`--prefixes: "${p}" is not a tracker key prefix`);
   for (const t of o.terms ?? []) if (!t || /[\x00-\x1f]/.test(t)) stop('--terms: a term is empty or holds a control character');
@@ -208,8 +221,10 @@ export function runInit(o) {
     try { cur = JSON.parse(sText); } catch (e) { throw new InitStop(`.claude/settings.json is not valid JSON (${e.message}); init will not touch it`, 1); }
     if (!isObj(cur)) throw new InitStop('.claude/settings.json is not a JSON object; init will not touch it', 1);
   }
-  if (!o.pluginRepo) warnings.push('no --plugin-repo: the marketplace and the plugin are not in .claude/settings.json; re-run with --plugin-repo <org>/<repo> once the plugin repository is published');
-  const merged = mergeSettings(cur, settingsFor({ pluginRepo: o.pluginRepo, channel: o.channel }));
+  if (!o.pluginRepo) warnings.push('no --plugin-repo: the marketplace and the plugin are not in .claude/settings.json; re-run with --plugin-repo <org>/<repo> once the plugin repository is published (a local folder or git URL works for a pilot)');
+  // Probable: Claude Code's sandbox runs on macOS, Linux and WSL2, not on native Windows; there the deny rules and hooks are the cover.
+  if ((o.platform ?? process.platform) === 'win32') warnings.push('the sandbox does not run on native Windows (it does under WSL2): on this machine the deny rules and the hooks are the only cover');
+  const merged = mergeSettings(cur, settingsFor({ pluginRepo: o.pluginRepo, channel: o.channel, mcpAsk: o.mcpAsk }));
   if (sText === null) actions.push({ rel: '.claude/settings.json', content: `${JSON.stringify(merged, null, 2)}\n`, status: 'create' });
   else if (JSON.stringify(merged) === JSON.stringify(cur)) actions.push({ rel: '.claude/settings.json', content: null, status: 'unchanged' });
   else actions.push({ rel: '.claude/settings.json', content: `${JSON.stringify(merged, null, 2)}\n`, status: 'update' });
@@ -251,8 +266,8 @@ export function runInit(o) {
 
 // --- command line --------------------------------------------------------------------------------------------------------
 const VALUE = { '--vault': 'vault', '--id': 'id', '--sensitivity': 'sensitivity', '--remote': 'remote', '--plugin-repo': 'pluginRepo', '--channel': 'channel', '--cwd': 'cwd' };
-const LIST = { '--prefixes': 'prefixes', '--terms': 'terms', '--owners': 'owners' };
-const USAGE = 'usage: node init.mjs --vault in-repo|external [--id <id>] [--prefixes A,B] [--sensitivity internal] [--remote local-only] [--terms a,b] [--owners @a,@org/team] [--plugin-repo <org>/<repo>] [--channel stable|beta] [--dry-run] [--cwd <dir>]';
+const LIST = { '--prefixes': 'prefixes', '--terms': 'terms', '--owners': 'owners', '--mcp-ask': 'mcpAsk' };
+const USAGE = 'usage: node init.mjs --vault in-repo|external [--id <id>] [--prefixes A,B] [--sensitivity internal] [--remote local-only] [--terms a,b] [--owners @a,@org/team] [--plugin-repo <org>/<repo>|<git url>|<folder>] [--channel stable|beta] [--mcp-ask server,...] [--dry-run] [--cwd <dir>]';
 
 function main(argv) {
   const o = {};
