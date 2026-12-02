@@ -106,6 +106,16 @@ test('plan 069 r2: append --check on a record (evidence/, verification/) runs th
   }
 });
 
+test('plan 069 r2 review: a record named through another spelling of the run folder (8.3 name, junction) is still a record', T, () => {
+  const run = runDir();
+  const alias = `${run}-alias`; fs.symlinkSync(run, alias, 'junction');
+  try {
+    const rec = path.join(run, 'evidence', 'e2e', 'G1.md'); fs.mkdirSync(path.dirname(rec), { recursive: true });
+    fs.writeFileSync(rec, '# G1\n- Result: 3/3 runs red\n');
+    appendMany(alias, [{ kind: 'step', entry: { step: 'S10', result: 'G1 recorded' } }], { ...NO_TX, check: [rec] });
+  } finally { fs.unlinkSync(alias); }
+});
+
 test('review fixes: an items answer with no transcript is written unverified; a passing gate with a sheet is stamped; a given snap is refused', T, () => {
   const run = runDir();
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-notx-')); made.push(empty);

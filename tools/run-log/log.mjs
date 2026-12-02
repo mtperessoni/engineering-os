@@ -676,7 +676,7 @@ function projectOf(vault, cwd, hint) {
   // (plan 069 eval: 6 of 15 notes landed in _unregistered when written from the run folder).
   // Both sides through realpath: a Vault named by its 8.3 short name or a junction is still the cwd's Vault.
   const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
-  const inVault = path.relative(real(path.join(vault, 'projects')), real(dir)).split(path.sep);
+  const inVault = vault ? path.relative(real(path.join(vault, 'projects')), real(dir)).split(path.sep) : [];
   if (inVault[0] && inVault[0] !== '..' && !path.isAbsolute(inVault[0]) && !inVault[0].startsWith('_') && fs.existsSync(path.join(vault, 'projects', inVault[0], 'project.yaml'))) return inVault[0];
   try {
     let r = resolveProject({ vault, cwd: dir, hint });

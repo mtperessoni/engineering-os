@@ -462,9 +462,11 @@ function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
   }
 }
 
-/** A file the owner reads: under `sheets/`, or the run's `final-message.md` or `report.md`. Anything else in or outside the run is not. */
+/** A file the owner reads: under `sheets/`, or the run's `final-message.md` or `report.md`; any other file in the run is not. A file outside the run is, unless its folder is a record folder (`ship/`, `evidence/`, `verification/`, `work/`, `subagents/`). */
 function ownerFacing(run, f) {
-  const rel = path.relative(path.resolve(run), path.resolve(f)).split(path.sep);
+  // Both sides through realpath: a run named by its 8.3 short name or a junction is the same folder (plan 069 r2 review).
+  const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
+  const rel = path.relative(real(run), real(f)).split(path.sep);
   if (rel[0] === '..' || path.isAbsolute(rel.join('/'))) return !['ship', 'evidence', 'verification', 'work', 'subagents'].includes(path.basename(path.dirname(path.resolve(f))));
   return rel[0] === 'sheets' || (rel.length === 1 && ['final-message.md', 'report.md'].includes(rel[0]));
 }
