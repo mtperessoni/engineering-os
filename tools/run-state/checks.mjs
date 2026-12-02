@@ -266,9 +266,9 @@ const words = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').m
 /** A PRE value is the ticket's when it holds every word of the quote (stop words and single letters aside). */
 const sameValue = (value, quote) => { const v = new Set(words(value)); const q = words(quote).filter((w) => w.length > 1 && !STOP.has(w)); return q.length > 0 && q.every((w) => v.has(w)); };
 /** The mode's trigger phrases, as shared/hyper.md "Read when" lists them (a test keeps the two equal). */
-// The bare name "hyper mode" is not a trigger (plans and docs name the mode so); "in hyper mode" is the request, and a
-// negated "rode em hyper" asks for nothing.
-export const HYPER_WORDS = /--hyper\b|\bmodo hyper\b|\bin hyper mode\b|(?<!\bn[ãa]o )\brode em hyper\b|\bmodo aut[oô]nomo\b|\brun it autonomously\b/i;
+// "hyper mode" alone or "in hyper mode" describes the mode (plans and docs name it so); "run (it) in hyper mode" asks
+// for it. "rode em hyper" asks for it unless a "não" or "nunca" stands earlier in the same sentence.
+export const HYPER_WORDS = /--hyper\b|\bmodo hyper\b|\brun (?:it )?in hyper mode\b|(?<!\b(?:n[ãa]o|nunca)\b[^.!?\n]{0,40})\brode em hyper\b|\bmodo aut[oô]nomo\b|\brun it autonomously\b/i;
 /** The owner's answer lines (plan 056): neither assumed nor hyper's own. A standing answer counts (an evaluation's standing paragraph,
  *  a PR asked in words at the go-ahead) outside hyper mode: in a run with a `sheet: hyper` line every standing line is the mode
  *  passing a gate (shared/hyper.md §2), and so is one with the flag's words; the review of plan 056 found them counted as the owner's. */
