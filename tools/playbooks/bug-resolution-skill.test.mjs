@@ -98,23 +98,27 @@ test('a fix made at verification returns to review only under the stated test', 
   assert.match(bug('references', 'phases', 'p7-ship.md'), /tests only and leaves the regression test as it was/);
 });
 
-test('the agent types exist, restricted, and the steps name them with a fallback', T, () => {
+test('the agent types exist, restricted, run a named skill, and the steps name them with no model', T, () => {
   const executor = frontmatter(read('agents', 'eos-executor.md'));
+  const investigator = frontmatter(read('agents', 'eos-investigator.md'));
   const reviewer = frontmatter(read('agents', 'eos-reviewer.md'));
   assert.match(executor, /^tools: .*\bEdit\b/m);
   assert.match(reviewer, /^tools: Read, Grep, Glob, Bash$/m);
-  for (const f of [executor, reviewer]) {
+  // A skill-bound fix or proof stays on its type's tier instead of falling to general-purpose (2026-12-02 audit);
+  // the list stays short (EFF-24): no Agent, no MCP connectors.
+  for (const f of [executor, investigator]) assert.match(f, /^tools: .*\bSkill\b/m);
+  for (const f of [executor, investigator, reviewer]) {
     assert.match(f, /^name: eos-/m);
     assert.match(f, /^maxTurns: \d+$/m);
     assert.match(f, /^eos-version: /m);
-    assert.doesNotMatch(f, /^tools: .*\b(Agent|Skill)\b/m);
+    assert.doesNotMatch(f, /^tools: .*\b(Agent|mcp__\S*)\b/m);
   }
+  assert.doesNotMatch(reviewer, /^tools: .*\bSkill\b/m);
   const p1 = bug('references', 'phases', 'p1-reproduce.md');
   assert.match(p1, /`eos-executor`/);
   assert.match(p1, /the main thread makes the detached tree first/, 'a skill-bound workspace still works');
   assert.match(p1, /tools cannot make/, 'a connector-only log source still works');
   assert.match(shared('review-brief.md'), /`eos-reviewer`/);
-  assert.match(shared('review-brief.md'), /general-purpose/);
   assert.match(shared('review-brief.md'), /checks not completed is not finished/);
 });
 
@@ -237,9 +241,11 @@ test('each agent type names its model, and no dispatch to an eos-* type passes o
   assert.match(frontmatter(read('agents', 'eos-executor.md')), /^model: claude-sonnet-5-5$/m);
   assert.match(frontmatter(read('agents', 'eos-reviewer.md')), /^model: claude-opus-5-5$/m);
   assert.match(frontmatter(read('agents', 'eos-investigator.md')), /^model: claude-opus-5-5$/m);
-  // Plan 065: a different tier is a different type; only a general-purpose fallback names the alias of its tier.
-  assert.doesNotMatch(bug('references', 'phases', 'p1-reproduce.md'), /`model: claude-opus-5-5`/);
-  assert.match(bug('references', 'phases', 'p4-fix.md'), /`model: sonnet`/);
+  // Plan 065: a different tier is a different type. Since 2026-12-02 the executor runs a skill-bound check itself, so
+  // the fix never falls to general-purpose, whose model followed an Opus main thread in the field.
+  assert.doesNotMatch(bug('references', 'phases', 'p1-reproduce.md'), /`model: /);
+  assert.doesNotMatch(bug('references', 'phases', 'p4-fix.md'), /general-purpose|`model: /);
+  assert.match(bug('references', 'phases', 'p4-fix.md'), /bound to a skill, the brief names it and the executor runs it/);
   assert.match(read('playbooks', 'ticket-tester', 'references', 'phases', 'p6-fix.md'), /`eos-investigator`[^\n]*`eos-executor`/);
   assert.match(read('playbooks', 'pr-review', 'SKILL.md'), /type `eos-investigator`/);
 });
@@ -302,7 +308,7 @@ test('the fix subagent is dispatched, and its brief keeps the hand-back interfac
   assert.match(bug('SKILL.md'), /`assets\/fix-brief\.md`/);
   assert.match(rule('R-AGT-01'), /bug-resolution/);
   const p4 = bug('references', 'phases', 'p4-fix.md');
-  for (const token of ['`eos-executor`', '`general-purpose`', 'bound to a skill', 'subagents/fix-id.txt']) assert.ok(p4.includes(token), `p4: ${token}`);
+  for (const token of ['`eos-executor`', 'bound to a skill', 'subagents/fix-id.txt']) assert.ok(p4.includes(token), `p4: ${token}`);
   assert.ok(bug('references', 'phases', 'p6-verify.md').includes('evidence/final.md'), 'G4 reads it');
   const brief = bug('assets', 'fix-brief.md');
   for (const token of ['subagents/fix-lines.txt', 'subagents/fix-state-<k>.md', '`ceiling`', '`report: done`', 'G4: ']) assert.ok(brief.includes(token), token);
