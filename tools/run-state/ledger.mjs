@@ -439,7 +439,7 @@ const defaultTranscripts = () => process.env.EOS_TRANSCRIPTS_DIR ?? (process.env
 function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
   const isMode = (o) => o.sheet === 'hyper' && (o.item === 'mode' || (Array.isArray(o.items) && o.items.includes('mode')));
   const lines = objs.filter((o) => o.kind === 'answer' && (o.standing !== true || isMode(o)));
-  for (const o of lines) if (isMode(o) && !HYPER_WORDS.test(o.verbatim)) throw new Error(`hyper mode line refused: its verbatim holds no trigger phrase of shared/hyper.md ("--hyper", "modo hyper", "modo autônomo", "run it autonomously"): ${JSON.stringify(o.verbatim.slice(0, 80))}; a passing mention asks for nothing`);
+  for (const o of lines) if (isMode(o) && !HYPER_WORDS.test(o.verbatim)) throw new Error(`hyper mode line refused: its verbatim holds no trigger phrase of shared/hyper.md (its Read when line lists them):${JSON.stringify(o.verbatim.slice(0, 80))}; a passing mention asks for nothing`);
   if (!lines.length || !transcripts) return;
   const written = readLedger(run).entries;
   const words = new Map();
