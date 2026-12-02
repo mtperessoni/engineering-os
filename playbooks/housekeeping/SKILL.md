@@ -25,11 +25,11 @@ Rules are cited by ID and never restated.
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| All | the map, the backup, the cleanup sheet, the answered deletions | the owner's answer per item | `shared/run-contract.md §5` (start) |
+| All | the map, the backup, the cleanup sheet, the answered deletions | the owner's answer per item | `shared/gates.md` (start) |
 
 ## S0 Start
 
-Read `shared/run-contract.md` first, only its §5, for its gates and outward-action rule. This playbook keeps no run folder: its map lives in the session scratchpad and its sheet in chat, so the contract's run state does not apply. It works on this machine only and never sends anything out ([R-OUT-01]).
+Read `shared/gates.md` first for its gates and outward-action rule. This playbook keeps no run folder: its map lives in the session scratchpad and its sheet in chat, so the contract's run state does not apply. It works on this machine only and never sends anything out ([R-OUT-01]).
 
 ## Protected: never a candidate
 

@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { parseRunName } from '../lib/locate.mjs';
 
 export const TARGETS = { tpr: 0.85, tnr: 0.9, minEach: 10 };
 
@@ -94,7 +95,8 @@ export function calibrateField(rows) {
 
 const jsonl = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').flatMap((l) => { try { const o = JSON.parse(l); return o && typeof o === 'object' ? [o] : []; } catch { return []; } }) : []);
 
-const auditN = (name) => Number(/-r(\d+)$/.exec(name)?.[1] ?? 0);
+// Oldest first: the old <playbook>-r<N> folders by N, then the <playbook>-<yyyymmdd>-<4 hex> ones by date (plan 070 D8).
+const auditN = (name) => { const p = parseRunName(name); return !p ? 0 : p.legacy ? p.n : 1e9 + Number(p.date); };
 
 /** The labels and verdicts of the run-audit runs of one project, one per (run, criterion): read oldest audit first,
  *  so the newest audit's label and verdict win; verdicts of another rubric version are dropped. */

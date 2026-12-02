@@ -9,4 +9,4 @@ Everything is discoverable, almost nothing is loaded. Rules that say "the owner'
 
 **Project.** The session's project is the repository the session was opened in. When the repository you are about to edit is not that project, edit nothing and ask the owner to reopen the session there (R-PROJ-01).
 
-**Maps.** The project maps (environment, conventions, knowledge) are under `projects/<project id>/` in the Vault the resolver prints (the `vault:` line of `node "$EOS_CORE/tools/which-lite.mjs"`); start from its `INDEX.md`.
+**Maps.** The project maps (environment, conventions, knowledge) are `<knowledge>`, the `knowledge:` line of `node "$EOS_CORE/tools/which-lite.mjs"` (the Vault's project folder, or `.eos/knowledge/` of an in-repo project); start from its `INDEX.md`.

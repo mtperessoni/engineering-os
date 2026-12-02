@@ -38,7 +38,7 @@ Turn a request in plain words into one ticket draft, stamped with the commit it 
 
 ## 1. Intake
 
-Keep the request verbatim. Type: **bug** (something worked or should work and does not), **story** (new or changed behaviour for a user), **task** (anything else; it uses the story template). The repository is the one this session was opened in ([R-PROJ-01]); a request about another one stops and asks. The tracker is the project's `tracker` binding (its `project.yaml` in the Vault, `node "$EOS_CORE/tools/which-lite.mjs"` prints the Vault); none bound or the owner says "no tracker": draft only, Dedup and Publish do not run.
+Keep the request verbatim. Type: **bug** (something worked or should work and does not), **story** (new or changed behaviour for a user), **task** (anything else; it uses the story template). The repository is the one this session was opened in ([R-PROJ-01]); a request about another one stops and asks. The tracker is the project's `tracker` binding (in `<project_file>`, which `node "$EOS_CORE/tools/which-lite.mjs"` prints); none bound or the owner says "no tracker": draft only, Dedup and Publish do not run.
 
 ## 2. Dedup
 

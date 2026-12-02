@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from './lib/yaml-subset.mjs';
-import { normRemote, locateVault, repoRemotes, childRepos } from './lib/locate.mjs';
+import { normRemote, locateVault, repoRemotes, childRepos, findInRepo, gitCommonDir, externalRoots, inRepoRoots } from './lib/locate.mjs';
 
 export { normRemote };
 
@@ -174,30 +174,72 @@ export function locateCheckouts(vault, project) {
   return { found: project.repos.filter((r) => best.has(r.key)).map((r) => [r.key, fwd(best.get(r.key).dir)]) };
 }
 
+/** In-repo mode (plan 070 D6, D15): the repository holds `.eos/project.yaml` with `mode: in-repo`; no Vault is read.
+ *  Returns null when the directory is no such repository, else the same result shape as resolveFor. Throws when the
+ *  project file cannot be parsed (the caller fails closed). */
+export function inRepoResult({ cwd, hint }) {
+  const f = findInRepo(cwd);
+  if (!f) return null;
+  const p = f.project;
+  const kp = p.bindings?.tracker?.key_prefix;
+  const prefixes = (Array.isArray(kp) ? kp : kp ? [kp] : []).map((s) => String(s).toLowerCase());
+  const key = hint ? TICKET_RE.exec(hint.trim().replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').at(-1))?.[1] : undefined;
+  if (key && prefixes.length && !prefixes.includes(key.toLowerCase())) return { status: 2, reason: 'disagree', notes: [] };
+  const common = gitCommonDir(cwd) || path.join(f.root, '.git');
+  const commonReal = real(common);
+  const main = path.basename(commonReal) === '.git' ? path.dirname(commonReal) : f.root;
+  const remotes = gitFacts(cwd).remotes;
+  const repos = Object.entries(p.repos ?? {}).map(([k, r]) => ({ key: k, remote: r?.remote ? normRemote(r.remote) : '' }));
+  const hit = repos.filter((r) => r.remote && remotes.includes(r.remote));
+  const keys = repos.map((r) => r.key);
+  const picked = hit.length === 1 ? [hit[0].key] : keys.length === 1 ? keys : keys.length === 0 ? [path.basename(main)] : hit.length > 1 ? hit.map((r) => r.key) : keys;
+  return {
+    status: 0, mode: 'in-repo', id: String(p.id ?? path.basename(main)), repo: picked.length === 1 ? picked[0] : '?', candidates: picked.length === 1 ? [] : picked,
+    vault: null, scope: `${fwd(f.root)}/`, ...inRepoRoots(f.root, commonReal), checkout: picked.length === 1 ? [[picked[0], fwd(main)]] : [], notes: [],
+  };
+}
+
+/** The roots and facts of the active project in either mode: the in-repo project of `cwd` first, else the Vault's
+ *  registry. { status: 0, id, repo, candidates, vault, scope, mode, knowledge, method, artifacts, project_file, project?, notes }
+ *  or { status: 1 } or { status: 2, reason }. Throws when the registry or the project file is unreadable. */
+export function resolveFor({ vault, cwd, hint }) {
+  const local = inRepoResult({ cwd, hint });
+  if (local) return local;
+  if (!vault) return { status: 2, reason: 'novault', notes: [] };
+  const res = resolveProject({ vault, cwd, hint });
+  if (res.status !== 0) return res;
+  return { ...res, mode: 'external', id: res.project.id, vault: fwd(vault), scope: `${fwd(vault)}/projects/${res.project.dir}/`, ...externalRoots(vault, res.project.dir) }; // the project folder holds its tickets too (plan 011)
+}
+
 function main(argv) {
   const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
-  let vault = opt('--vault');
-  if (!vault) {
-    const loc = locateVault({ env: process.env, core: CORE });
-    vault = loc.vault;
-    if (loc.source === 'eos.yaml') console.error(MSG.deprecated);
-  }
-  if (!vault) { console.error(MSG.novault); return 2; }
-  vault = path.resolve(vault);
+  const cwd = path.resolve(opt('--cwd') ?? process.cwd());
   let res;
-  try { res = resolveProject({ vault, cwd: path.resolve(opt('--cwd') ?? process.cwd()), hint: opt('--hint') }); } catch {
+  try {
+    // An in-repo project needs no Vault (plan 070 D15): the Vault is looked up only when the folder is not one.
+    res = inRepoResult({ cwd, hint: opt('--hint') });
+    if (!res) {
+      let vault = opt('--vault');
+      if (!vault) {
+        const loc = locateVault({ env: process.env, core: CORE });
+        vault = loc.vault;
+        if (loc.source === 'eos.yaml') console.error(MSG.deprecated);
+      }
+      if (!vault) { console.error(MSG.novault); return 2; }
+      res = resolveFor({ vault: path.resolve(vault), cwd, hint: opt('--hint') });
+    }
+  } catch {
     console.error(MSG.unreadable); return 2;
   }
   for (const n of res.notes) console.error(n);
   if (res.status === 1) { console.log('inbox/unregistered'); return 1; }
   if (res.status === 2) { console.error(MSG[res.reason]); return 2; }
-  const { project, repo, candidates } = res;
-  const v = fwd(vault);
-  const out = [`id: ${project.id}`, `repo: ${repo}`];
-  if (repo === '?') out.push(`candidates: ${candidates.join(', ')}`);
-  out.push(`vault: ${v}`, `scope: ${v}/projects/${project.dir}/`); // the project folder holds its tickets too (plan 011)
+  const out = [`id: ${res.id}`, `repo: ${res.repo}`];
+  if (res.repo === '?') out.push(`candidates: ${res.candidates.join(', ')}`);
+  if (res.vault) out.push(`vault: ${res.vault}`);
+  out.push(`scope: ${res.scope}`, `mode: ${res.mode}`, `knowledge: ${res.knowledge}`, `method: ${res.method}`, `artifacts: ${res.artifacts}`, `project_file: ${res.project_file}`);
   if (argv.includes('--locate')) {
-    const loc = locateCheckouts(vault, project);
+    const loc = res.mode === 'in-repo' ? { found: res.checkout } : locateCheckouts(res.vault, res.project);
     if (loc.note) console.error(loc.note);
     for (const [key, dir] of loc.found) out.push(`checkout.${key}: ${dir}`);
   }

@@ -84,3 +84,11 @@ test('empty topics or sources and a project-scope entry without project are prob
   assert.match(e.problems.join(), /missing topics/);
   assert.match(e.problems.join(), /missing project/);
 });
+
+test('a folder with no learnings/ or knowledge/ subfolder is itself the entries folder (the in-repo <knowledge> root, plan 070 D6)', T, () => {
+  const d = tmp();
+  write(path.join(d, 'conventions', 'naming.md'), entry('naming'));
+  const r = spawnSync(process.execPath, [SCRIPT, '--project', d], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(path.join(d, 'INDEX.md'), 'utf8'), /\]\(conventions\/naming\.md\)/);
+});
