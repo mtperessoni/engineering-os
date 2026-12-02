@@ -2,7 +2,7 @@
 
 Read when: writing a message that hands control back to the owner: the summary of a sheet, a stop, an escalation or the final message at Finish (run-contract §7, in `shared/sheets.md`: read that file first when this session has not). Every playbook writes its message from this template.
 
-Write it to `<run>/final-message.md` (a summary printed at a gate: `<run>/sheets/message-<gate id>.md`), in the owner's language, append the gate snapshot (`E-<gate id>-snap`, run-contract §6; at Finish cite `E-Finish-snap`, already written by `shared/dod.md` step 3), then run the label check of run-contract §7 on it and print it only at exit 0.
+Write it to `<run>/final-message.md` (a summary printed at a gate: `<run>/sheets/message-<gate id>.md`), in the owner's language, then append the waiting gate line, which is the gate snapshot (`E-<gate id>-snap`, run-contract §6; at Finish cite `E-Finish-snap`, already written by `shared/dod.md` step 3), in the same `append --check <the file>` that runs the render and label checks of run-contract §7, and print it only at exit 0.
 
 At a gate the sheet holds the story and the message points to it. At Finish it is the story, told once: `report.md` holds the diagnosis and proofs, the ship sheet and ticket comment their own part. Why: the same facts written twice cost a run its tokens twice and drift apart (EFF-28).
 

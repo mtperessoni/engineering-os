@@ -19,8 +19,8 @@ Baselines are from the 2026-12-02 audit; the measurement scripts and their outpu
 
 | ID | Metric | How measured | Baseline | Target |
 |---|---|---|---|---|
-| M1 | Records share: main-thread active minutes on records / active minutes | `collect.mjs derive` `records_share`, median over runs | 22.5% (78 runs) | at most 10% |
-| M2 | Record tool calls per run | transcript count of calls classified `records`, median | 58 | at most 20 |
+| M1 | Records share: main-thread active minutes on records / active minutes | `collect.mjs derive` `records_share`, median over runs | 22.5% (78 runs) | at most 15% (revised from 10% by the slice 1 replay, Log) |
+| M2 | Record tool calls per run | transcript count of calls classified `records`, median | 58 | at most 40 (revised from 20, Log) |
 | M3 | Ledger lines per run | `ledger.jsonl` lines, median | measured in `measure/` | at least 25% fewer |
 | M4 | Derivation fidelity: facts a tool derives from the transcript that match the authored ledger | replay over the 78 runs, per fact kind | n/a | at least 95% per kind it takes over |
 | M5 | Resume fidelity: a run stopped mid-phase shows its status | fixture test: `checkpoint --catch-up` and the cockpit read the right `next` and open items | n/a | pass |
@@ -38,8 +38,8 @@ M1, M2, M3, M6 and M10 need new field runs: they are measured at run-audit r5, n
 - D2. The Kit retro stays; its eval is rerun with 3 trials per arm (slice 6).
 - D3. Plan 060's slice 5 (red before, green after, counted at the next audit) folds into slice 5 here; its slices 3, 4 and 6 stay in plan 060.
 - D4. A checkpoint runs at every gate and at every subagent return.
-- D5. A sheet and the final message are printed once; the checkpoint copies them from the transcript and runs the render check; a failed check means printing a corrected sheet.
-- D6. `report.md` becomes the final message plus generated sections, only for the parts the slice 1 replay shows nothing is lost; any part it would lose stays authored.
+- D5. A sheet and the final message are written once, checked by the same `append --check`, then printed (revised by the slice 1 replay and the design review, Log: the printed text is an owner-language rendering, not a copy).
+- D6. `report.md` stays authored; no generated sections (revised, Log: the story and the cockpit derive the timeline on read, and the review found generated sections would copy the ledger).
 
 ## Slices
 
@@ -61,4 +61,7 @@ Out of scope: plan 060's slices 3, 4 and 6; auditing engineering-os; cleaning `e
 
 ## Log
 
-- 2026-12-02: plan written; baseline full suite recorded at `main` 4787504.
+- 2026-12-02: plan written; baseline full suite recorded at `main` 4787504 (2,347 tests, 7 failing on main before this plan).
+- 2026-12-02, slice 1 replay (`measure/replay.mjs`, `measure/replay-baseline.json`, 78 runs, 7,206 ledger lines, median 88 per run, no transcript missing). Match of derived facts with authored records: answers 91.9%, background tasks 47.9%, dispatches 59.7%, briefs 95.3%, sheets 7.1%, outward commands 28.3%, final message 10.0%, report IDs covered by the ledger and final message 92.9%. Sheets and the final message are not printed copies: the chat gets an owner-language rendering, the file the English record ([R-LANG-01]), so there is no second generation of the same text to remove. Outward commands and tasks are often a subagent's (its own transcript) or a REST call.
+- 2026-12-02, design review (14 findings: 1 Critical, 7 High, all taken). With the replay it changes slice 2: `side_effect` and `process started` lines stay written at the action, because `ledger.mjs has` and the alerts read them between checkpoints; briefs stay written before the dispatch, and the Task prompt points to the file; sheets and the final message stay written once, checked, then printed (D5 and D6 revised by evidence: no copy from the transcript, no generated report sections; the story and the cockpit already derive the timeline on read). What stays: fewer calls per gate (one `append --batch --check` per gate, which also prints `validate` and `budget`, so the separate `checks.mjs labels`, `render`, `budget` and `validate` calls go), a read normalizer in `readLedger` (an `answer` with `items` and a `step` with an `evidence` object expand to the per-item and evidence entries every reader keys on), snapshots derived on the waiting gate line, `learning` and a summary-less failed gate refused at append. Targets revised by evidence: M1 at most 15%, M2 at most 40 (the transcript route that the 10% assumed is closed).
+- Handoff: slice 1 done (derive.mjs kept as the read-side library for M4 and later audits); slices 4 and 5 run in worktrees `engineering-os-069-s4` and `-s5`; next is slice 2 as revised above in `engineering-os-069`.

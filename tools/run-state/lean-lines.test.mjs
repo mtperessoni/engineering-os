@@ -1,0 +1,90 @@
+// Plan 069 slice 2: fewer ledger lines and calls for the same records.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { appendMany, readLedger, has, validateRun } from './ledger.mjs';
+import { ledgerIds, ledgerKinds, labelProblems } from './checks.mjs';
+
+const T = { timeout: 20000 };
+const made = [];
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const runDir = () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-lean-')); made.push(root);
+  const d = path.join(root, 'bug-resolution-r1'); fs.mkdirSync(d); return d;
+};
+const NO_TX = { transcripts: null, session: 's-1' };
+
+test('an answer with items is one line on disk and one entry per item for every reader', T, () => {
+  const run = runDir();
+  appendMany(run, [{ kind: 'answer', entry: { sheet: 'go-ahead', items: [1, 2, 'outward'], verbatim: 'me retorne o pr pronto', standing: true } }], NO_TX);
+  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim().split('\n').length, 1);
+  const answers = readLedger(run).entries.filter((e) => e.kind === 'answer');
+  assert.deepEqual(answers.map((a) => a.item), [1, 2, 'outward']);
+  assert.ok(answers.every((a) => a.verbatim === 'me retorne o pr pronto' && !('items' in a)));
+  assert.equal(has(run, 'answer', { sheet: 'go-ahead', item: 'outward' }).length, 1);
+});
+
+test('an answer needs item or items, and items holds ids only', T, () => {
+  const run = runDir();
+  assert.throws(() => appendMany(run, [{ kind: 'answer', entry: { sheet: 'ship', verbatim: 'sim', standing: true } }], NO_TX), /item or items/);
+  assert.throws(() => appendMany(run, [{ kind: 'answer', entry: { sheet: 'ship', items: [{}], verbatim: 'sim', standing: true } }], NO_TX), /items/);
+});
+
+test('a step carrying its evidence is one line on disk; readers get the evidence entry before the step', T, () => {
+  const run = runDir();
+  appendMany(run, [{ kind: 'step', entry: { step: 'S17', result: 'regression red at base, green at HEAD', evidence: { id: 'E-S17', claim: 'regression red 3/3 at base, green at HEAD', status: 'confirmed', artifact: 'evidence/E-S17.md', kind: 'check' } } }], NO_TX);
+  const es = readLedger(run).entries;
+  assert.deepEqual(es.map((e) => e.kind), ['evidence', 'step']);
+  assert.equal(es[0].id, 'E-S17'); assert.equal(es[0].status, 'confirmed'); assert.equal(es[0].evidence_kind, 'check');
+  assert.equal(ledgerIds(es).get('E-S17'), 'confirmed');
+  assert.equal(ledgerKinds(es).get('E-S17'), 'check');
+  assert.throws(() => appendMany(run, [{ kind: 'step', entry: { step: 'S18', result: 'x', evidence: { id: 'E-S18', claim: 'c', status: 'sure', artifact: 'a' } } }], NO_TX), /evidence: field status/);
+});
+
+test('a waiting gate is its own snapshot: E-<gate>-snap resolves for the label check and validate', T, () => {
+  const run = runDir();
+  appendMany(run, [{ kind: 'gate', entry: { id: 'G2', result: 'waiting', evidence: 'sheets/go-ahead.md', sheet: 'go-ahead', summary: 'Plan made' } }], NO_TX);
+  const es = readLedger(run).entries;
+  assert.equal(ledgerIds(es).get('E-G2-snap'), 'confirmed');
+  assert.equal(ledgerKinds(es).get('E-G2-snap'), 'check');
+  assert.deepEqual(labelProblems('- Deviations: none (confirmed, E-G2-snap)\n', ledgerIds(es), ledgerKinds(es)), []);
+});
+
+test('a waiting gate line is stamped with its snapshot: elapsed and stop minutes, side effects by action', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), 'playbook: bug-resolution\nstarted: "2026-12-02T10:00:00Z"\nstop_at_min: 90\n');
+  appendMany(run, [{ kind: 'side_effect', entry: { action: 'commit', target: 'fe@fix/x#F1', host_id: 'abc1234' } }], NO_TX);
+  const [g] = appendMany(run, [{ kind: 'gate', entry: { id: 'G5', result: 'waiting', evidence: 'sheets/ship.md', sheet: 'ship', summary: 'Ready' } }], NO_TX);
+  assert.deepEqual(g.snap.side_effects, { commit: 1 });
+  assert.equal(g.snap.stop_at_min, 90);
+  assert.ok(Number.isInteger(g.snap.elapsed_min));
+});
+
+test('append refuses a new learning line and a failed gate with no summary; old learning lines still read', T, () => {
+  const run = runDir();
+  assert.throws(() => appendMany(run, [{ kind: 'learning', entry: { candidate: 'x', destination: 'inbox' } }], NO_TX), /legacy/);
+  assert.throws(() => appendMany(run, [{ kind: 'gate', entry: { id: 'G1', result: 'fail', evidence: 'evidence/G1.md' } }], NO_TX), /summary/);
+  appendMany(run, [{ kind: 'gate', entry: { id: 'G1', result: 'fail', evidence: 'evidence/G1.md', summary: 'not reproduced: the page loads' } }], NO_TX);
+  fs.appendFileSync(path.join(run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-11-10T10:00:00Z', kind: 'learning', candidate: 'old', destination: 'inbox' })}\n`);
+  assert.deepEqual(readLedger(run).errors, []);
+});
+
+test('append --check runs the render check too: a sheet with a credential is refused, nothing appended', T, () => {
+  const run = runDir();
+  const sheet = path.join(run, 'sheets', 'ship.md'); fs.mkdirSync(path.dirname(sheet));
+  fs.writeFileSync(sheet, '# Ship\n- Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456 (confirmed, E-G5)\n');
+  assert.throws(() => appendMany(run, [{ kind: 'gate', entry: { id: 'G5', result: 'waiting', evidence: 'sheets/ship.md', sheet: 'ship', summary: 'Ready' } }], { ...NO_TX, check: [sheet] }), /check failed/);
+  assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false);
+  assert.equal(typeof validateRun, 'function');
+});
+
+test('append --check on a body under ship/ runs the render check only: no labels needed, a placeholder refused', T, () => {
+  const run = runDir();
+  const body = path.join(run, 'ship', 'pr-fe.md'); fs.mkdirSync(path.dirname(body));
+  fs.writeFileSync(body, '## Summary\nThe role cadence save now sends roleId.\n');
+  appendMany(run, [{ kind: 'step', entry: { step: 'S21', result: 'PR body written' } }], { ...NO_TX, check: [body] });
+  fs.writeFileSync(body, '## Summary\n{fill in the summary}\n');
+  assert.throws(() => appendMany(run, [{ kind: 'step', entry: { step: 'S21', result: 'again' } }], { ...NO_TX, check: [body] }), /check failed/);
+});

@@ -46,7 +46,8 @@ test('every kind the contract names is defined with its fields', T, () => {
   assert.deepEqual(Object.keys(KINDS).sort(), ['answer', 'artifact', 'baseline', 'evidence', 'gate', 'learning', 'process', 'review', 'side_effect', 'step'].sort());
   assert.deepEqual(KINDS.artifact.required, ['path', 'sha256']);
   assert.deepEqual(KINDS.side_effect.required, ['action', 'target', 'host_id']);
-  assert.deepEqual(KINDS.answer.required, ['sheet', 'item', 'verbatim']);
+  assert.deepEqual(KINDS.answer.required, ['sheet', 'verbatim']); // plan 069: one line per owner turn, item or items
+  assert.deepEqual(KINDS.answer.anyOf, ['item', 'items']);
   assert.deepEqual(KINDS.gate.required, ['id', 'result', 'evidence']);
 });
 
@@ -236,7 +237,7 @@ test('validateRun fails a passing gate whose evidence names a run file that does
   append(run, 'gate', { id: 'G2.3', result: 'pass', evidence: '<run>/ship/verdict.md' });
   append(run, 'gate', { id: 'G2.4', result: 'pass', evidence: 'evidence/missing.txt' });
   append(run, 'gate', { id: 'G1.9', result: 'waiting', evidence: 'review-sheet.md' });
-  append(run, 'gate', { id: 'G1.7', result: 'fail', evidence: 'evidence/never.txt' });
+  append(run, 'gate', { id: 'G1.7', result: 'fail', evidence: 'evidence/never.txt', summary: 'not met' });
   const errs = validateRun(run);
   assert.equal(errs.length, 3, errs.join('\n'));
   assert.match(errs[0], /ledger\.jsonl:1: gate G-DOD passes citing report\.md, which does not exist under the run/);
@@ -263,10 +264,10 @@ test('gate honesty judges the newest line per gate id', T, () => {
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
   fs.writeFileSync(path.join(run, 'report.md'), 'x');
   append(run, 'gate', { id: 'G5', result: 'pass', evidence: 'evidence/gone.txt' });
-  append(run, 'gate', { id: 'G5', result: 'fail', evidence: 'evidence/gone.txt was never written' });
+  append(run, 'gate', { id: 'G5', result: 'fail', evidence: 'evidence/gone.txt was never written', summary: 'not met' });
   append(run, 'gate', { id: 'G6', result: 'pass', evidence: 'evidence/old.txt' });
   append(run, 'gate', { id: 'G6', result: 'pass', evidence: 'report.md' });
-  append(run, 'gate', { id: 'G7', result: 'fail', evidence: 'pending' });
+  append(run, 'gate', { id: 'G7', result: 'fail', evidence: 'pending', summary: 'not met' });
   append(run, 'gate', { id: 'G7', result: 'pass', evidence: 'evidence/missing.txt' });
   const errs = validateRun(run);
   assert.equal(errs.length, 1, errs.join('\n'));
@@ -361,7 +362,7 @@ test('gate honesty fails a passing gate citing an evidence id with no evidence l
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
   append(run, 'gate', { id: 'G3.4', result: 'pass', evidence: 'E-G3.4; E-S17 and E-P1.9 (E-S2.1.md is a file name, not an id); AC-1 to AC-3' });
-  append(run, 'gate', { id: 'G3.5', result: 'fail', evidence: 'E-NEVER' });
+  append(run, 'gate', { id: 'G3.5', result: 'fail', evidence: 'E-NEVER', summary: 'not met' });
   let errs = validateRun(run).join('\n');
   assert.match(errs, /gate G3\.4 passes citing evidence id E-S17, which no evidence line or gate line has/);
   assert.match(errs, /gate G3\.4 passes citing evidence id E-P1\.9, which no evidence line or gate line has/);
@@ -921,7 +922,7 @@ test('append accepts the G4 pass of a record that shows G1 green, and other gate
   assert.equal(batchCli(g4Run(STATE, G4_FILES), G4_BATCH).status, 0);
   const bare = g4Run(STATE, {}); // no record at all
   assert.equal(batchCli(bare, 'gate {"id":"G3","result":"pass","evidence":"E-S1"}').status, 0, 'another gate');
-  assert.equal(batchCli(bare, 'gate {"id":"G4","result":"fail","evidence":"E-S1"}').status, 0, 'a fail result');
+  assert.equal(batchCli(bare, 'gate {"id":"G4","result":"fail","evidence":"E-S1","summary":"not met"}').status, 0, 'a fail result');
   assert.equal(batchCli(bare, 'gate {"id":"G4","result":"waiting","evidence":"E-S1"}').status, 0, 'a waiting result');
   assert.equal(batchCli(g4Run(STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester'), RED_FINAL), G4_BATCH).status, 0, 'another playbook');
   assert.equal(batchCli(runDir(), 'gate {"id":"G4","result":"pass","evidence":"E-S1"}').status, 0, 'no state.yaml');
@@ -954,7 +955,7 @@ test('append refuses a G1 pass on a bug-resolution run whose coverage fails chec
   assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), before, 'the evidence line of the same batch is not written either');
   assert.equal(batchCli(fidelityRun('faithful-exact'), G1_BATCH).status, 0);
   assert.equal(batchCli(fidelityRun('wrong-screen', STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester')), G1_BATCH).status, 0, 'another playbook');
-  assert.equal(batchCli(fidelityRun('wrong-screen'), 'gate {"id":"G1","result":"fail","evidence":"E-S1"}').status, 0, 'a fail result');
+  assert.equal(batchCli(fidelityRun('wrong-screen'), 'gate {"id":"G1","result":"fail","evidence":"E-S1","summary":"not met"}').status, 0, 'a fail result');
 });
 
 test('append refuses a G2 pass without a G1 pass or the owner\'s own answer on G-REPRO; an assumed answer is not one, a standing one is', T, () => {
