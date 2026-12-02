@@ -19,7 +19,7 @@ A playbook may add its own exits or tighten a response below; it never loosens o
 
 ## 2. Stopping to ask
 
-Use this form for every stop and escalation (it satisfies run-contract §7, in `shared/sheets.md`: read that file first when this session has not), then set `status: waiting-human`, write `next:` and stop, except for steps independent of the question. Never continue on silence. One escalation per stop. Record the answer verbatim before acting on it. An answer outside the options is a new instruction; when it widens the scope, give the estimate and slices first.
+Use this form for every stop and escalation (it satisfies run-contract §7, in `shared/sheets.md`: read that file first when this session has not), then set `status: waiting-human`, write `next:` and stop, except for steps independent of the question. A stop the owner parks (the answer is to wait, or "later"), or one the session hands back with, also writes the run note before the last message: `--result partial`, its `--left` naming what the run waits on ([R-LEARN-01]). A run parked without one shows no end in the cockpit (field run, 2026-12). Never continue on silence. One escalation per stop. Record the answer verbatim before acting on it. An answer outside the options is a new instruction; when it widens the scope, give the estimate and slices first.
 
 ```text
 STOPPED at <step or gate> (<exit or limit>): <one line, what happened>

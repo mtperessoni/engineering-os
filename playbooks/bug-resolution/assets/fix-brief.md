@@ -20,7 +20,7 @@ The files these name at a step (`references/reproduction.md` §6, `references/ev
 
 **Acceptance items.**
 1. Step 17: the regression test ran red for the G1 reason before the first edit and green at HEAD, recorded in `evidence/E-S17.md`; one commit per change, the message through a file; every changed file is in `approved-files.txt`.
-2. Step 18, and again after each review fix: the related checks are `evidence` lines (command, exit code, counts), and every failure is in the baseline. A review fix that edits the regression test proves it red at the base again, in the kept base tree or one remade at the base SHA, as an untracked copy deleted after the run, the rerun line in `evidence/E-S17.md`.
+2. Step 18, and again after each review fix: the related checks are `evidence` lines (command, exit code, counts), and every failure is in the baseline. A review fix that edits the regression test but keeps its assertions (a wait, a name, a comment) needs no new red: E-G1 still covers it, and the rerun line says so. One that changes an assertion proves it red at the base again, in the kept base tree, or in one remade at the base SHA only when none is kept (never a second), as an untracked copy deleted after the run, the rerun line in `evidence/E-S17.md`.
 3. Step 20: `evidence/final.md` and `verification/ac-matrix.md` hold every item of `references/phases/p6-verify.md` at one HEAD, the full suite excepted.
 4. Every record named in items 1 to 3 exists and holds the output the claim rests on.
 
