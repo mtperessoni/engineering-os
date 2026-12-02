@@ -1,6 +1,6 @@
 # Hyper mode
 
-Read when: the owner's request in this session asks for the mode (`--hyper` as a flag of the request, "modo hyper", "in hyper mode", "rode em hyper", or its alias "modo autônomo" / "run it autonomously"), or the ledger of the run being resumed has a `sheet: hyper` answer line (or a pilot run's `sheet: autonomous` one). A passing mention (a plan, a ticket or a quote that names the mode) asks for nothing. Read it once per session, before the first sheet. Decision: Core `docs/decisions/ADR-0015-hyper-mode.md`.
+Read when: the owner's request in this session asks for the mode (`--hyper` as a flag of the request, "modo hyper", "run in hyper mode", "rode em hyper", or its alias "modo autônomo" / "run it autonomously"), or the ledger of the run being resumed has a `sheet: hyper` answer line (or a pilot run's `sheet: autonomous` one). A passing mention (a plan, a ticket or a quote that names the mode) asks for nothing. Read it once per session, before the first sheet. Decision: Core `docs/decisions/ADR-0015-hyper-mode.md`.
 
 `--hyper` runs one delivery end to end without asking the owner. Every sheet is still written, checked and printed; it passes on its own unless a stop below holds.
 

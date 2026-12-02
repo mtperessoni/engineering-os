@@ -151,7 +151,11 @@ test('HYPER_WORDS matches every trigger phrase of shared/hyper.md and no passing
   const phrases = [...readWhen.matchAll(/`(--hyper)`|"([^"]+)"/g)].map((m) => m[1] ?? m[2]);
   // "in hyper mode" and "rode em hyper": imperative forms of the owner's words in three field runs the regex missed
   // (runs audit, 2026-12-02). The bare name "hyper mode" stays out: it is how plans and docs mention the mode.
-  assert.deepEqual(phrases, ['--hyper', 'modo hyper', 'in hyper mode', 'rode em hyper', 'modo autônomo', 'run it autonomously']);
+  assert.deepEqual(phrases, ['--hyper', 'modo hyper', 'run in hyper mode', 'rode em hyper', 'modo autônomo', 'run it autonomously']);
+  assert.match('run it in hyper mode', HYPER_WORDS);
+  assert.doesNotMatch('the stale line only shows in hyper mode, fix it', HYPER_WORDS, 'a description of the mode asks for nothing');
+  assert.doesNotMatch('nunca rode em hyper', HYPER_WORDS);
+  assert.doesNotMatch('não quero que rode em hyper', HYPER_WORDS, 'a negation a few words before asks for nothing');
   for (const p of phrases) assert.match(`please ${p} now`, HYPER_WORDS, p);
   assert.doesNotMatch('roda em modo silencioso', HYPER_WORDS);
   assert.doesNotMatch('plan 070 notes a hyper mode gap, fix it', HYPER_WORDS, 'the mode named in passing asks for nothing');
