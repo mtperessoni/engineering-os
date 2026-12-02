@@ -891,3 +891,12 @@ test('plan 069 S4-5: a note carries the run it is about: given by --run, else th
   assert.equal(r.status, 0, r.stderr);
   assert.match(lastRow(path.join(v, 'projects', 'shop', 'tickets', 'ABC-21', 'logs', 'notes.yaml')), /run: bug-resolution-r1\b/);
 });
+
+test('plan 069 review M5: without --run, a note takes the run this session wrote to, before the newest one', T, () => {
+  const v = tmpVault();
+  runDir(v, 'ABC-22', 'bug-resolution-r1', '2026-11-02T10:00:00Z');
+  runDir(v, 'ABC-22', 'ticket-tester-r1', '2026-11-05T10:00:00Z');
+  fs.writeFileSync(path.join(v, 'projects', 'shop', 'tickets', 'ABC-22', 'runs', 'bug-resolution-r1', 'ledger.jsonl'), '{"ts":"2026-11-02T10:01:00Z","kind":"step","step":"S1","result":"ok","session":"sess-a"}\n');
+  assert.match(lastRow(appendNote(v, { project: 'shop', subject: 'ABC-22', result: 'ok', session: 'sess-a' })), /, run: bug-resolution-r1\b/);
+  assert.match(lastRow(appendNote(v, { project: 'shop', subject: 'ABC-22', result: 'ok', session: 'other' })), /, run: ticket-tester-r1\b/);
+});

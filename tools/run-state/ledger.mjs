@@ -31,6 +31,7 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
 import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
+import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -127,7 +128,7 @@ export const TARGET_KEYS = [
 
 // The contract's evidence `kind` (how the record was obtained). The line's own `kind` is the record kind, so the
 // value is stored as evidence_kind; append accepts either name.
-export const EVIDENCE_KINDS = ['reproduction', 'check', 'read', 'capture', 'measurement', 'review'];
+export { EVIDENCE_KINDS, expandLine }; // defined in expand.mjs (plan 069), a leaf the readers share
 
 export const STATE_KEYS =['playbook', 'subject', 'run', 'previous', 'status', 'next', 'started', 'elapsed_min', 'stop_at_min', 'route', 'repos', 'handoff'];
 export const STATUS = ['active', 'waiting-human', 'waiting-review', 'blocked', 'done', 'partial', 'abandoned'];
@@ -229,7 +230,7 @@ function gateHonestyErrors(run, entries, state) {
   for (const e of entries) if (e.kind === 'artifact' && typeof e.path === 'string') newestArtifact.set(e.path, e);
   const localAbsentOk = (f) => newestArtifact.get(f)?.local === true;
   const gates = new Set(entries.filter((e) => e.kind === 'gate' && typeof e.id === 'string').map((e) => `E-${e.id}`));
-  for (const e of entries) if (e.kind === 'gate' && e.result === 'waiting' && typeof e.id === 'string') gates.add(`E-${e.id}-snap`); // a waiting gate is its own snapshot (plan 069)
+  for (const e of entries) if (isSnapshotGate(e)) gates.add(`E-${e.id}-snap`); // a waiting gate is its own snapshot (plan 069)
   for (const e of newest.values()) {
     if (e.result !== 'pass' || typeof e.evidence !== 'string') continue;
     if (!pruned) for (const f of citedRunFiles(e.evidence)) {
@@ -306,7 +307,7 @@ export function checkEntry(kind, entry) {
   }
   // Hyper mode (playbooks/_shared/hyper.md §2): what the mode answers is standing, so no reader takes it for the owner's reply.
   if (kind === 'answer') {
-    if (entry.sheet === 'hyper' && entry.item === 'mode' && entry.standing !== true) errs.push('answer: a hyper mode line must have standing: true');
+    if (entry.sheet === 'hyper' && (entry.item === 'mode' || (Array.isArray(entry.items) && entry.items.includes('mode'))) && entry.standing !== true) errs.push('answer: a hyper mode line must have standing: true');
     if (entry.assumed === true && entry.standing !== true) errs.push('answer: assumed: true needs standing: true (only the mode assumes)');
     if (entry.assumed === true && !(typeof entry.option === 'string' && entry.option.trim())) errs.push('answer: assumed: true needs the option taken, as option');
   }
@@ -361,7 +362,7 @@ export function readLedger(run) {
 /** A waiting gate line is its own snapshot (plan 069, run contract §6): it gets `snap` with the run's clock, its stop
  *  and the side effects by action up to that line, so no `E-<gate>-snap` evidence line is written. A given snap is kept. */
 function stampSnapshots(run, objs, session) {
-  const gates = objs.filter((o) => o.kind === 'gate' && o.result === 'waiting' && o.snap === undefined);
+  const gates = objs.filter(isSnapshotGate);
   if (!gates.length) return;
   let state = null;
   try { state = parse(fs.readFileSync(path.join(run, STATE), 'utf8')); } catch { /* no state: counts only */ }
@@ -378,22 +379,6 @@ function stampSnapshots(run, objs, session) {
   }
 }
 
-/** The entries every reader keys on, from one written line (plan 069): an answer with `items` is one answer per item;
- *  a step carrying `evidence` is that evidence entry, then the step. Any other line is itself. */
-export function expandLine(o) {
-  if (o?.kind === 'answer' && Array.isArray(o.items)) {
-    const { items, ...rest } = o;
-    return items.map((item) => ({ ...rest, item }));
-  }
-  if (o?.kind === 'step' && o.evidence && typeof o.evidence === 'object' && !Array.isArray(o.evidence)) {
-    const { kind: given, ...ev } = o.evidence;
-    const e = { ...(o.line !== undefined ? { line: o.line } : {}), ts: o.ts, kind: 'evidence', ...ev };
-    if (EVIDENCE_KINDS.includes(given)) e.evidence_kind = given;
-    if (o.session !== undefined && e.session === undefined) e.session = o.session;
-    return [e, o];
-  }
-  return [o];
-}
 
 function requireRun(run) {
   if (!run || !fs.existsSync(run) || !fs.statSync(run).isDirectory()) throw new Error(`no run folder at ${run}`);
@@ -443,7 +428,7 @@ function fidelityRefusal(run, objs) {
 // under the node test runner with neither given, no real transcript is read (unit tests run offline, [R-TEST-01]).
 const defaultTranscripts = () => process.env.EOS_TRANSCRIPTS_DIR ?? (process.env.NODE_TEST_CONTEXT ? null : path.join(os.homedir(), '.claude', 'projects'));
 function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
-  const isMode = (o) => o.sheet === 'hyper' && o.item === 'mode';
+  const isMode = (o) => o.sheet === 'hyper' && (o.item === 'mode' || (Array.isArray(o.items) && o.items.includes('mode')));
   const lines = objs.filter((o) => o.kind === 'answer' && (o.standing !== true || isMode(o)));
   for (const o of lines) if (isMode(o) && !HYPER_WORDS.test(o.verbatim)) throw new Error(`hyper mode line refused: its verbatim holds no trigger phrase of shared/hyper.md ("--hyper", "modo hyper", "modo autônomo", "run it autonomously"): ${JSON.stringify(o.verbatim.slice(0, 80))}; a passing mention asks for nothing`);
   if (!lines.length || !transcripts) return;
@@ -481,6 +466,8 @@ function labelFailures(run, objs, files) {
     return [...renderProblems(text).map((x) => `${path.basename(f)} ${x}`), ...labelProblems(text, known, kinds).map((x) => `${path.basename(f)} line ${x.line}: ${x.why}: ${x.text}`)];
   });
 }
+
+const snapLines = (objs) => objs.filter((o) => o.snap).map((o) => `snap: E-${o.id}-snap elapsed_min ${o.snap.elapsed_min ?? '?'} · stop_at_min ${o.snap.stop_at_min ?? '?'} · side_effects ${Object.entries(o.snap.side_effects ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 
 /** The books an append keeps (run contract §4, §6): the validate result and the budget line, as stdout lines, never an exit code. */
 export function booksLines(run) {
@@ -532,7 +519,7 @@ export function appendMany(run, items, opts = {}) {
   if (bad.length) throw Object.assign(new Error(`label check failed, nothing appended: ${bad.length} line(s)`), { labelLines: bad });
   g4Refusal(run, view);
   fidelityRefusal(run, view);
-  answerRefusal(run, view, opts.transcripts, session);
+  answerRefusal(run, objs, opts.transcripts, session); // the source lines: `unverified` must land on what is written
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
   }
@@ -669,6 +656,7 @@ function prepare(run, kind, entry, session) {
     if (a.err) throw new Error(a.err);
   }
   // New lines only (plan 069): old ledgers keep reading, so these refusals live here, never in checkEntry.
+  if (kind === 'gate' && entry && Object.hasOwn(entry, 'snap')) throw new Error('gate: snap is stamped by append (plan 069, run contract §6), never given');
   if (kind === 'learning') throw new Error('learning lines are legacy (plan 069): a lesson candidate goes to the run note, `log.mjs note --candidate`');
   if (kind === 'gate' && entry?.result === 'fail' && !(typeof entry.summary === 'string' && entry.summary.trim())) throw new Error('gate: a failed gate needs a summary saying why (plan 069), so an audit sees where the run stopped');
   const errs = checkEntry(kind, entry);
@@ -887,14 +875,14 @@ function main(argv) {
         const staged = stagingFile(path.resolve(run), json);
         if (staged) { fs.rmSync(staged, { force: true }); console.log(`deleted the staging file ${path.relative(path.resolve(run), staged).split(path.sep).join('/')}`); }
         for (const w of warnings) console.log(w);
-        for (const l of booksLines(path.resolve(run))) console.log(l);
+        for (const l of [...snapLines(objs), ...booksLines(path.resolve(run))]) console.log(l);
         return 0;
       }
       const warnings = [];
       const obj = append(path.resolve(run), kind, readJson(json), { check, warnings });
       console.log(`appended ${kind} at ${obj.ts}`);
       for (const w of warnings) console.log(w);
-      for (const l of booksLines(path.resolve(run))) console.log(l);
+      for (const l of [...snapLines([obj]), ...booksLines(path.resolve(run))]) console.log(l);
       return 0;
     }
     if (cmd === 'has') {

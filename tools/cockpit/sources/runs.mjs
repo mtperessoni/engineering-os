@@ -9,6 +9,7 @@ import { laneOf } from './core.mjs';
 import { FILES_MAX, arr, cached, str, subdirs } from './read.mjs';
 import { subjectDirs } from './vault.mjs';
 import { askErrors, ownerReplied } from '../../run-state/ledger.mjs';
+import { expandLine } from '../../run-state/expand.mjs';
 
 /** A valid ask, reduced to the fields the cockpit shows. */
 const askOf = (a) => ({ kind: a.kind, question: a.question.trim(), items: (a.items ?? []).map((i) => ({ n: i.n, title: i.title.trim(),
@@ -215,7 +216,7 @@ export function readRun(loc, { cache, phases, skipped }) {
   const ledgerFile = path.join(loc.dir, 'ledger.jsonl');
   const lg = fs.existsSync(ledgerFile) ? cached(cache, ledgerFile, (t) => {
     const ev = []; const bad = [];
-    t.split('\n').forEach((l, i) => { if (!l.trim()) return; try { ev.push(JSON.parse(l)); } catch { bad.push(`ledger line ${i + 1} is not JSON`); } });
+    t.split('\n').forEach((l, i) => { if (!l.trim()) return; try { ev.push(...expandLine(JSON.parse(l))); } catch { bad.push(`ledger line ${i + 1} is not JSON`); } });
     return { ev, bad };
   }) : { value: { ev: [], bad: [] } };
   if (lg.err) skipped.push({ file: ledgerFile, error: lg.err });

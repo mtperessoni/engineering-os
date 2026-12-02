@@ -14,6 +14,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CREDENTIAL, activeMinutes, readLedger } from './ledger.mjs';
+import { expandLine, isSnapshotGate } from './expand.mjs';
 
 const LABEL = /^\s*(?:[-*]\s+)?\*{0,2}[A-Za-z][\w /()-]{0,40}:\*{0,2}\s*$/;
 const NOTHING = /^\s*(?:null|undefined|None|NaN|~)\s*$/;
@@ -81,7 +82,7 @@ export function ledgerIds(entries) {
     else if (e.kind === 'step' && typeof e.id === 'string') out.set(e.id, 'step');
   }
   // A waiting gate is its own snapshot (plan 069): the ledger up to that line shows the state the sheet reports.
-  for (const e of entries) if (e.kind === 'gate' && e.result === 'waiting' && typeof e.id === 'string' && !out.has(`E-${e.id}-snap`)) out.set(`E-${e.id}-snap`, 'confirmed');
+  for (const e of entries) if (isSnapshotGate(e) && !out.has(`E-${e.id}-snap`)) out.set(`E-${e.id}-snap`, 'confirmed');
   return out;
 }
 
@@ -89,7 +90,7 @@ export function ledgerIds(entries) {
 export function ledgerKinds(entries) {
   const out = new Map();
   for (const e of entries) if (e.kind === 'evidence' && typeof e.id === 'string' && typeof e.evidence_kind === 'string') out.set(e.id, e.evidence_kind);
-  for (const e of entries) if (e.kind === 'gate' && e.result === 'waiting' && typeof e.id === 'string' && !out.has(`E-${e.id}-snap`)) out.set(`E-${e.id}-snap`, 'check');
+  for (const e of entries) if (isSnapshotGate(e) && !out.has(`E-${e.id}-snap`)) out.set(`E-${e.id}-snap`, 'check');
   return out;
 }
 
@@ -424,7 +425,7 @@ function main(argv) {
       const files = rest.filter((a, i) => a !== '--run' && rest[i - 1] !== '--run');
       if (!run || !files.length) { console.error(USAGE); return 2; }
       const lf = path.join(run, 'ledger.jsonl');
-      const entries = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)) : [];
+      const entries = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)).flatMap(expandLine) : [];
       const known = ledgerIds(entries);
       let bad = 0;
       for (const f of files) {

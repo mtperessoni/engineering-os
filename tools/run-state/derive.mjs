@@ -58,7 +58,8 @@ export function deriveFacts(records) {
         }
       }
     } else if (r.type === 'user') {
-      for (const b of blocks(r)) {
+      const content = typeof r.message?.content === 'string' ? [{ type: 'text', text: r.message.content }] : blocks(r);
+      for (const b of content) {
         if (b?.type === 'tool_result') {
           const u = uses.get(b.tool_use_id); if (!u) continue;
           const text = textOf(b.content);
@@ -69,7 +70,7 @@ export function deriveFacts(records) {
           }
           if (u.dispatch && !/Async agent launched/i.test(text)) { u.dispatch.ended = r.timestamp; u.dispatch.result = text; u.dispatch.status = b.is_error ? 'error' : 'completed'; }
         }
-        const t = b?.type === 'text' ? String(b.text ?? '') : typeof r.message?.content === 'string' ? r.message.content : '';
+        const t = b?.type === 'text' ? String(b.text ?? '') : '';
         for (const m of t.matchAll(NOTE)) {
           const n = m[1]; const status = tag(n, 'status'); const use = tag(n, 'tool-use-id'); const id = tag(n, 'task-id');
           const d = use && uses.get(use)?.dispatch;
@@ -77,7 +78,6 @@ export function deriveFacts(records) {
           const task = (id && tasks.get(id)) || [...tasks.values()].find((x) => x.use === use);
           if (task && !task.ended) { task.ended = r.timestamp; task.status = status ?? 'completed'; }
         }
-        if (typeof r.message?.content === 'string') break;
       }
     }
   }
