@@ -1,0 +1,74 @@
+diff --git a/e2e/search.spec.mjs b/e2e/search.spec.mjs
+new file mode 100644
+index 0000000..c656f39
+--- /dev/null
++++ b/e2e/search.spec.mjs
+@@ -0,0 +1,12 @@
++import { test, expect } from '@playwright/test';
++
++test('F1: the search box filters the books by title', async ({ page }) => {
++  await page.goto('/');
++  const books = page.getByRole('list', { name: 'Books' }).getByRole('listitem');
++  await expect(books).toHaveCount(6);
++  await page.getByLabel('Search').fill('Dune');
++  await expect(books).toHaveCount(1);
++  await expect(books.first()).toContainText('Dune');
++  await page.getByLabel('Search').fill('');
++  await expect(books).toHaveCount(6);
++});
+diff --git a/public/app.js b/public/app.js
+index 356ef55..e5fc43d 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -1,17 +1,21 @@
+-const state = { books: [], filter: 'all' };
++const state = { books: [], filter: 'all', query: '' };
+ 
+ const booksList = document.getElementById('books');
+ const loansList = document.getElementById('loans');
+ const loansEmpty = document.getElementById('loans-empty');
+ const filterSelect = document.getElementById('filter');
++const searchInput = document.getElementById('search');
++const booksEmpty = document.getElementById('books-empty');
+ 
+ function visibleBooks() {
+-  if (state.filter === 'available') return state.books.filter((b) => b.copies > 0);
+-  return state.books;
++  const byFilter = state.filter === 'available' ? state.books.filter((b) => b.copies > 0) : state.books;
++  return state.query ? byFilter.filter((b) => b.title.includes(state.query)) : byFilter;
+ }
+ 
+ function renderBooks() {
+-  booksList.replaceChildren(...visibleBooks().map((b) => {
++  const books = visibleBooks();
++  booksEmpty.hidden = books.length > 0;
++  booksList.replaceChildren(...books.map((b) => {
+     const li = document.createElement('li');
+     li.dataset.bookId = String(b.id);
+     const title = document.createElement('strong');
+@@ -50,5 +54,10 @@ filterSelect.addEventListener('change', () => {
+   renderBooks();
+ });
+ 
++searchInput.addEventListener('input', () => {
++  state.query = searchInput.value.trim();
++  renderBooks();
++});
++
+ loadBooks();
+ loadLoans();
+diff --git a/public/index.html b/public/index.html
+index 2fda1a6..a9615cd 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -28,7 +28,10 @@
+         <option value="all">All books</option>
+         <option value="available">Available</option>
+       </select>
++      <label for="search">Search</label>
++      <input id="search" type="search" placeholder="Title">
+       <ul id="books" aria-label="Books"></ul>
++      <p id="books-empty" hidden>No books match</p>
+     </section>
+     <section aria-labelledby="loans-heading">
+       <h2 id="loans-heading">Loans</h2>

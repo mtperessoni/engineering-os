@@ -607,6 +607,23 @@ test('plan 056: classifyCall puts test runners and git before records, Vault pat
   assert.equal(classifyCall('Agent', {}, { vault }), 'dispatch');
 });
 
+test('plan 069 eval: a command that only writes its output to a run folder is the work it runs, not records', T, () => {
+  const vault = 'C:/V';
+  const E = 'C:/V/projects/a/tickets/T-1/runs/ticket-tester-r2/evidence/e2e';
+  // a wait loop polling a background run's progress file is waiting, as a Monitor is
+  assert.equal(classifyCall('Bash', { command: `E=${E}; for i in $(seq 1 58); do grep -q "^a done" $E/progress.txt 2>/dev/null && break; sleep 10; done; cat $E/progress.txt` }, { vault }), 'wait-bg');
+  assert.equal(classifyCall('Bash', { command: `node C:/core/tools/run-state/checks.mjs budget ${E}; for i in $(seq 1 280); do grep -aq '^exit=' "${E}/e2e-3.txt" && break; sleep 5; done` }, { vault }), 'wait-bg');
+  // a probe loop waiting for a server is the environment
+  assert.equal(classifyCall('Bash', { command: `for i in $(seq 1 30); do if netstat -ano | grep -qE ':4000 .*LISTEN'; then break; fi; sleep 2; done > ${E}/bff-probe-1.txt` }, { vault }), 'env');
+  // a browser or spec script run from the run folder is the reproduction or the proof
+  assert.equal(classifyCall('Bash', { command: `cd "${E}" && PLAN=p30 NODE_PATH=C:/app/node_modules timeout 420 node p10-myjobs.js` }, { vault }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `sh ${E}/../work/fix/pw.sh fix-try1 --project=desktop tests/tt-AC-5.spec.ts` }, { vault }), 'tests');
+  // the record work itself stays records
+  assert.equal(classifyCall('Bash', { command: `cat ${E}/../../ledger.jsonl | tail -5` }, { vault }), 'records');
+  assert.equal(classifyCall('Bash', { command: `node C:/core/tools/run-state/ledger.mjs append ${E}/../.. --batch @lines.txt` }, { vault }), 'records');
+  assert.equal(classifyCall('Bash', { command: `cat > ${E}/../work/lint.sh <<'EOF'\nnpx eslint src\nEOF` }, { vault }), 'records');
+});
+
 test('plan 056: coverageCounts reads the G1 Coverage table; null when there is none', T, () => {
   const f = derivedFixture();
   try {

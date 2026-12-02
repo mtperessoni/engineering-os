@@ -437,6 +437,10 @@ const WRAPPED_SPEC = /\b(?:(?:ba|z)?sh|node|pwsh|powershell)\b[^\n|;&]*\brun[\w.
 // The body of a heredoc that writes a file (`cat > f <<'EOF' … EOF`) is the record's text: a runner named in it is a mention.
 const FILE_HEREDOC = /^([^\n]*(?:\bcat\b[^\n<]*>|\btee\b)[^\n]*<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3[ \t]*(?=\n|$)/gm;
 const RECORD_CMD = /ledger\.mjs|log\.mjs|checks\.mjs|run-state/;
+// a script run under a time cap, or a script given a spec file: a reproduction or a proof, wherever its output goes
+const TIMED_SCRIPT = /\btimeout\s+\d+\s+(?:node|npx|sh|bash|python3?)\b/;
+const SPEC_ARG = /\b(?:sh|bash|node|npx)\s+[^\n|;&]*\.(?:spec|test)\.[tj]sx?\b/;
+const SLEEP = /\b(?:sleep|Start-Sleep(?:\s+-s(?:econds)?)?)\s+\d/i;
 const ENV_CMD = /worktree|npm (ci|install|i\b)|docker|serve|start|curl|netstat|Get-Process|Stop-Process|taskkill|Invoke-WebRequest|mklink|junction/i;
 export const MONTH_FILE = /^\d{4}-\d{2}\.jsonl$/; // the derived lines; baseline.mjs keeps its own files in the same folder
 const NOT_ACTIVE = new Set(['idle', 'owner', 'wait-subagent', 'wait-bg']);
@@ -456,8 +460,11 @@ export function classifyCall(name, input = {}, { vault = '' } = {}) {
   if (name === 'Bash' || name === 'PowerShell') {
     const c = String(input?.command ?? '');
     const run = c.replace(FILE_HEREDOC, '$1');
-    if (RUNNER.test(run) || WRAPPED_SPEC.test(run)) return 'tests';
+    if (RUNNER.test(run) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run)) return 'tests';
     if (/\bgit\b|\bgh\b/.test(c)) return 'git';
+    // a loop that sleeps waits for something running elsewhere: a server (env) or a background run (as a Monitor does),
+    // even when its output file sits in a run folder (plan 069 eval: 6.3% of active time was counted as records)
+    if (SLEEP.test(run)) return ENV_CMD.test(run) ? 'env' : 'wait-bg';
     if (RECORD_CMD.test(c) || inVault(c)) return 'records';
     if (ENV_CMD.test(c)) return 'env';
     return 'shell-other';
