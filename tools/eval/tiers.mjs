@@ -27,6 +27,19 @@ export function agentTiers(dir) {
   return out;
 }
 
+/** playbook -> its main thread's tier, from the `eos-main-tier` metadata of each playbooks/<name>/SKILL.md. */
+export function mainTiers(dir) {
+  const out = {};
+  if (!fs.existsSync(dir)) return out;
+  for (const name of fs.readdirSync(dir)) {
+    const f = path.join(dir, name, 'SKILL.md');
+    if (!fs.existsSync(f)) continue;
+    const tier = /^\s*eos-main-tier:\s*"?(deep|balanced|light)"?/m.exec(fs.readFileSync(f, 'utf8'))?.[1];
+    if (tier) out[name] = tier;
+  }
+  return out;
+}
+
 /** The tier a dispatch prompt opens with (`tier: deep` on its first non-empty line), or null. */
 export function promptTier(prompt) {
   const first = String(prompt ?? '').split('\n').find((l) => l.trim()) ?? '';

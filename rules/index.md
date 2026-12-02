@@ -53,14 +53,14 @@ These rules are not imported. They apply when their trigger fires: a playbook st
 
 R-DEL-04: One code path: a flag decides at the edge. Keeping old and new paths alive needs a written rollback reason.
 R-DEL-06: Show a rule change (an OS rule or standard, or a product business rule) as today vs proposed before the code; its commit body says what was decided, and in a project with a PRD the commit also updates the PRD row.
-R-AGT-03: A subagent runs on its type's tier, set in `agents/eos-*.md`: deep for the investigator and the reviewer (work that reasons from ambiguity: diagnosis, plans, maps, review, judging), balanced for the executor (settled work: reproduction, builds and fixes from an approved sheet, e2e, checks, proofs). A dispatch to an `eos-*` type never passes `model` or `effort`: a different tier is a different type. A `general-purpose` fallback opens its prompt with `tier: deep|balanced` and passes the matching model (`opus`, `sonnet`). The main thread runs on its skill's `eos-main-tier`; on the balanced tier it orchestrates only (intake, sheets, gates, records, dispatches, returns, owner messages).
+R-AGT-03: A subagent runs on its type's tier, set in `agents/eos-*.md`: deep for the investigator and the reviewer (work that reasons from ambiguity: diagnosis, plans, maps, review, judging), balanced for the executor (settled work: reproduction, builds and fixes from an approved sheet, e2e, checks, proofs). A dispatch to an `eos-*` type never passes `model` or `effort`: a different tier is a different type. The `eos-*` types run the skill a brief names, so a phase takes `general-purpose` only for a connector they lack (a tracker, a design tool), and that dispatch opens its prompt with `tier: deep|balanced` and passes the matching model (`opus`, `sonnet`). The main thread runs on its skill's `eos-main-tier`; on the balanced tier it orchestrates only (intake, sheets, gates, records, dispatches, returns, owner messages).
 R-DOCK-01: Build an image only when a test must prove services start together. One-off containers use `--rm`. List other projects' images, never remove them.
 
 | ID | Trigger | Class | Set | Enforcement | Origin | Kit |
 |---|---|---|---|---|---|---|
 | R-DEL-04 | step: design (the feature playbook's design and slicing steps; project conventions) | default | pack | advisory | global instructions, "Scope and slicing" | CR06 |
 | R-DEL-06 | step: rule change (OS rules and standards; product business rules of the projects whose bindings name a PRD) | default | pack | advisory | global instructions, "Docs and review" | CR18 |
-| R-AGT-03 | step: subagent dispatch (`collect.mjs` judges it; `tools/hooks/tier-guard.mjs` refuses an override once wired with the owner's yes, R-SAFE-01) | default | pack | advisory | global instructions, "Executing" | CR09 |
+| R-AGT-03 | step: subagent dispatch (`collect.mjs` judges it; the cockpit's ALR-TIER alerts on a subagent or a playbook's main thread off its tier, never blocking) | default | pack | advisory | global instructions, "Executing" | CR09 |
 | R-DOCK-01 | step: container use, or a change to `**/Dockerfile` or `**/docker-compose*.yml` | default | pack | advisory | global instructions, "Docker and disk" | TS27, TS29, TS33, TS34 |
 
 ## Merged IDs

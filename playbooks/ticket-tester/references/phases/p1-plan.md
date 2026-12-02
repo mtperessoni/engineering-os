@@ -4,7 +4,7 @@ Read when step 4 starts. Steps 4 to 6 and 8 to 12 read the most text of the run'
 
 ## Plan subagent (steps 4 to 6, 8 to 12)
 
-Render `assets/plan-brief.md` into `subagents/plan-brief.md` and dispatch one subagent with it, of type `general-purpose` with `model: opus` (the brief opens `tier: deep`), because steps 4 and 11 read the tracker and the design through connectors that the `eos-*` types lack, and steps 8 to 10 reason from vague criteria ([R-AGT-03], [R-AGT-01], [R-AGT-02]). Contract §4b says how the two threads work. It writes the records these steps name and returns at most 15 lines into `subagents/plan-report.md`. It asks the owner nothing: a question comes back as a gap.
+Render `assets/plan-brief.md` into `subagents/plan-brief.md` and dispatch one subagent with it, of type `general-purpose` with `model: opus` and a prompt whose first line is `tier: deep`, because steps 4 and 11 read the tracker and the design through connectors that the `eos-*` types lack, and steps 8 to 10 reason from vague criteria ([R-AGT-03], [R-AGT-01], [R-AGT-02]). Contract §4b says how the two threads work. It writes the records these steps name and returns at most 15 lines into `subagents/plan-report.md`. It asks the owner nothing: a question comes back as a gap.
 
 A report that starts with `ceiling`, or has no closing `report: done`, goes to the next subagent as contract §4b says, and only the last report goes on below. When it returns, the main thread reads `subagents/plan-report.md` and never the raw ticket or the diff, then in one call:
 - `ledger.mjs append <run> --batch @<run>/subagents/plan-lines.txt` (contract §4b): the `step` lines of steps 4 to 6 and 8 to 12, with the dispatch fields (contract §4), and each record with its evidence ID;

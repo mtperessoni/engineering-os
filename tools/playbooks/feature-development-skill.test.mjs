@@ -190,7 +190,7 @@ test('plan 057: Build runs in one balanced-tier executor from its brief, continu
   assert.match(b, /Write `ledger\.jsonl` or `state\.yaml`/);
   const build = skill().slice(skill().indexOf('## Build'), skill().indexOf('## Review'));
   assert.match(build, /`assets\/build-brief\.md`/);
-  assert.match(build, /type `eos-executor` \(\[R-AGT-03\]; `general-purpose` with `model: sonnet`/);
+  assert.match(build, /type `eos-executor` \(\[R-AGT-03\]\), its ID/);
   for (const kept of ['`.worktreeinclude`', 'setup step', '`repos.<key>`', 'base SHA', 'build-lines.txt']) assert.ok(build.includes(kept), `the main thread keeps ${kept}`);
   assert.match(build, /the map's SHA/);
   assert.match(build, /continued, never replaced/);

@@ -15,7 +15,7 @@ const review = (...p) => read('pr-review', ...p);
 
 test('feature-development: the e2e subagent is an executor, and the main thread recognises a cut return', T, () => {
   const t = feature('references', 'tests.md');
-  assert.match(t, /subagent of type `eos-executor` \(`general-purpose` with `model: sonnet` where that type is not installed\)/);
+  assert.match(t, /subagent of type `eos-executor` \(\[R-AGT-03\]/);
   assert.match(t, /starts with `ceiling`, or has no closing `report: done`/);
   assert.match(t, /at most 2 hand-overs/i);
   assert.ok(t.indexOf('named as missing or rejected comes first') < t.indexOf('goes to a new subagent'), 'the blocker branch runs before the hand-over');
@@ -42,8 +42,8 @@ test('feature-development: the QA layer carries the loop limits, not only the ty
 
 test('feature-development: map and review name their types, with the design connector as the map\'s exception', T, () => {
   const s = feature('SKILL.md');
-  assert.match(s, /one subagent of type `eos-investigator`, read-only by its brief, because every later phase rests on the map \(`general-purpose` with `model: opus` where that type is not installed, or when the ticket links a design/);
-  assert.match(s, /One read-only subagent of type `eos-reviewer` \(`general-purpose` with `model: opus` where that type is not installed\)/);
+  assert.match(s, /one subagent of type `eos-investigator`, read-only by its brief, because every later phase rests on the map \(`general-purpose` with `model: opus` and a prompt whose first line is `tier: deep` only when the ticket links a design/);
+  assert.match(s, /One read-only subagent of type `eos-reviewer` over/);
   assert.match(s, /without its `review: done` line was cut, and one that lists checks not completed is unfinished/);
   assert.ok(s.indexOf('After any blocker it names') < s.indexOf('map-2.txt'), 'a blocker comes before the map hand-over');
   const m = feature('assets', 'map-brief.md');
@@ -66,14 +66,14 @@ test('ticket-tester: every brief hands over at the ceiling and ends with the clo
 
 test('ticket-tester: each dispatch names its type, and says why when the step needs what the executor lacks', T, () => {
   const plan = tester('references', 'phases', 'p1-plan.md');
-  assert.match(plan, /`general-purpose` with `model: opus` \(the brief opens `tier: deep`\), because steps 4 and 11 read the tracker and the design through connectors/);
+  assert.match(plan, /`general-purpose` with `model: opus` and a prompt whose first line is `tier: deep`, because steps 4 and 11 read the tracker and the design through connectors/);
   const prove = tester('references', 'phases', 'p2-p4-prove.md');
-  // Plan 061: P4 reads the design spec step 11 wrote, never the design tool, so only a team `ac_verify` needs general-purpose.
-  assert.match(prove, /subagent of type `eos-executor` \(`general-purpose` with `model: sonnet`, the brief opening `tier: balanced`, where that type is not installed, or when `ac_verify` is a team skill, because that type has none/);
+  // Plan 061: P4 reads the design spec step 11 wrote, never the design tool; a team `ac_verify` skill runs in the executor.
+  assert.match(prove, /subagent of type `eos-executor` \(when `ac_verify` is a team skill, the brief names it and the executor runs it/);
   assert.match(prove, /the main thread makes the detached trees first and the brief names them/);
   assert.match(prove, /a call its tools cannot make/);
   const fix = tester('references', 'phases', 'p6-fix.md');
-  assert.match(fix, /Part A is of type `eos-investigator`[^\n]*part B is of type `eos-executor`[^\n]*and so is part B when the `workspace` binding is a skill or has an `after:` skill/);
+  assert.match(fix, /Part A is of type `eos-investigator`[^\n]*part B is of type `eos-executor`[^\n]*When the `workspace` binding is a skill or has an `after:` skill, part B's brief names it/);
   assert.match(fix, /The proof subagent's type is step 14's/);
 });
 
@@ -93,20 +93,20 @@ test('ticket-tester: a spec explores first, and proofs keep the stricter rerun',
 
 test('pr-review: the reader writes records, so it is an executor; the refuter only reads', T, () => {
   const s = review('SKILL.md');
-  assert.match(s, /subagent of type `eos-investigator`, read-only by its brief, because it finds and refutes review findings and writes `evidence\/` files \(\[R-AGT-03\]; `general-purpose` with `model: opus` where that type is not installed, or when the `workspace` binding is a skill or has an `after:` skill\)/);
+  assert.match(s, /subagent of type `eos-investigator`, read-only by its brief, because it finds and refutes review findings and writes `evidence\/` files \(\[R-AGT-03\]; a `workspace` skill or `after:` skill is named in its brief\)/);
   assert.match(s, /After any blocker it names, a report that starts with `ceiling`/);
   assert.match(s, /starts with `ceiling`, or has no closing `report: done`/);
   const b = review('assets', 'reader-brief.md');
   assert.match(b, /subagents\/reader-\{n\}-state-<k>\.md/);
   assert.match(b, /exactly `report: done`/);
   const p = review('references', 'phases', 'p1-p3-find-refute.md');
-  assert.match(p, /read-only refuter per PR, of type `eos-reviewer` \(`general-purpose` with `model: opus` where that type is not installed\)/);
+  assert.match(p, /read-only refuter per PR, of type `eos-reviewer`, for/);
   assert.match(p, /without its `review: done` line was cut/);
 });
 
 test('pr-feedback: its optional review names the reviewer type', T, () => {
   const s = read('pr-feedback', 'SKILL.md');
-  assert.match(s, /Add one `eos-reviewer` subagent \(`general-purpose` with `model: opus` where it is not installed; the prompt opens `tier: deep`\) over the diff/);
+  assert.match(s, /Add one `eos-reviewer` subagent over the diff/);
   assert.match(s, /no `review: done` line means cut: rerun it/);
 });
 
@@ -158,4 +158,22 @@ test('every browser runs headless unless the owner asks to watch: in the rule an
     assert.match(read(skill, 'assets', brief), /every browser headless[^;]*\[R-OPS-03\]/i, `${skill}/assets/${brief}`);
   }
   assert.match(read('_shared', 'qa.md'), /headed only when the owner asked to watch/i);
+});
+
+// 2026-12-02 audit: 87 of 118 field dispatches passed `model: opus`, overriding the executor's tier, and fixes and maps
+// fell to general-purpose on the main thread's Opus. The eos types are installed with Core and run a named skill, so a
+// phase names its type with no fallback; general-purpose stays only for a connector, with its model and tier line.
+test('no phase falls back to general-purpose for an eos type; a connector dispatch names its model and tier line', T, () => {
+  const files = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.md')) files.push(p); } };
+  walk(path.join(CORE, 'playbooks'));
+  for (const f of files) {
+    const t = fs.readFileSync(f, 'utf8');
+    const rel = path.relative(CORE, f);
+    assert.doesNotMatch(t, /where (that type|it|its type) is not installed|where not installed/, `${rel}: an installed-type fallback`);
+    for (const line of t.split('\n').filter((l) => /`general-purpose`/.test(l))) {
+      assert.match(line, /`model: (opus|sonnet)`[^\n]*`tier: (deep|balanced)`/, `${rel}: a general-purpose dispatch without its model and tier line`);
+      assert.match(line, /connector/, `${rel}: general-purpose for something other than a connector`);
+    }
+  }
 });
