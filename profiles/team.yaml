@@ -1,0 +1,44 @@
+# Rule profile `team` (plan 070 D11): which rules of rules/*.md a team developer's session loads.
+# `tools/plugin/build.mjs` filters the rule lines of rules/*.md by ID into the plugin's rules/team.md; the rule text is
+# never copied here (R-SSOT-01). Every rule ID of the source is listed once, so a new rule must be classified:
+# `keep`, or `drop: <why>`. `node --test tools/plugin/` fails on an ID that is missing or unknown.
+profile: team
+# Printed above the rules. `the owner` in a kept rule reads as the developer in the session (D11); the C0 safety
+# fields of .eos/project.yaml are the one exception, and a sentence about a part the plugin does not ship is skipped.
+preamble: "In these rules `the owner` is the developer in the session, except for the C0 safety fields of `.eos/project.yaml` (`sensitivity`, `remote`, `confidential_terms`): they change only through a pull request its `CODEOWNERS` approve. A sentence about the cockpit, the Vault, Orca, a scheduled job or another tool this plugin does not ship has nothing to apply to; the rest of the rule holds."
+rules:
+  R-SCOPE-01: keep
+  R-SCOPE-03: keep
+  R-ASK-01: keep
+  R-EVID-01: keep
+  R-ART-01: keep
+  R-ART-02: keep
+  R-OUT-01: keep
+  R-GIT-01: keep
+  R-OPS-01: keep
+  R-OPS-03: keep
+  R-SAFE-01: keep
+  R-LANG-01: keep
+  R-ACCT-01: "drop: it reads the owner's user-level account map and is enforced by account-guard, a hook the plugin does not ship; a team keeps its own identities"
+  R-TEST-01: keep
+  R-SSOT-01: keep
+  R-PROJ-01: keep
+  R-LEARN-01: keep
+  R-PROG-01: keep
+  R-DEL-01: keep
+  R-DEL-02: keep
+  R-DEL-03: keep
+  R-DEL-05: keep
+  R-REV-01: keep
+  R-AGT-01: keep
+  R-AGT-02: keep
+  R-CTX-01: keep
+  R-TEST-02: keep
+  R-TEST-03: keep
+  R-TOOL-01: "drop: rtk is the owner's token proxy; a team does not require it, and a developer who runs it keeps its own hook"
+  R-EDIT-01: keep
+  R-OPS-02: keep
+  R-DEL-04: keep
+  R-DEL-06: keep
+  R-AGT-03: keep
+  R-DOCK-01: keep
