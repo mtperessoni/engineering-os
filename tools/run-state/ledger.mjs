@@ -440,7 +440,7 @@ function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
     if (!all) {
       // This session's own transcript not found (a host that keeps none): kept as unverified, and run-audit counts it.
       // A line naming another session must name one whose transcript exists: an answer given there is read there.
-      if (o.session && o.session !== session) throw new Error(`answer ${o.sheet}/${o.item} refused: its session ${String(o.session).slice(0, 8)} has no transcript; name the session where the owner answered, or leave session out for this one`);
+      if (o.session && o.session !== session) throw new Error(`answer ${o.sheet}/${o.item ?? (o.items ?? []).join(",")} refused: its session ${String(o.session).slice(0, 8)} has no transcript; name the session where the owner answered, or leave session out for this one`);
       o.unverified = true; continue;
     }
     // Only a sheet's gate already written counts: a gate line appended in the same batch as its answer is late, not a bar.
@@ -449,7 +449,7 @@ function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
     const turns = all.filter((w) => !(Date.parse(w.ts) < since));
     if (verbatimFound(o.verbatim, turns)) continue;
     const near = turns.at(-1)?.text ?? all.at(-1)?.text;
-    throw new Error(`answer ${o.sheet}/${o.item} refused: its verbatim is in no owner turn of session ${String(o.session).slice(0, 8)}${gate ? ` after the ${o.sheet} sheet` : ''}; quote the owner's words, or name the session where they answered in the line's session field${near ? `; nearest: ${JSON.stringify(near.slice(0, 120))}` : ''}`);
+    throw new Error(`answer ${o.sheet}/${o.item ?? (o.items ?? []).join(",")} refused: its verbatim is in no owner turn of session ${String(o.session).slice(0, 8)}${gate ? ` after the ${o.sheet} sheet` : ''}; quote the owner's words, or name the session where they answered in the line's session field${near ? `; nearest: ${JSON.stringify(near.slice(0, 120))}` : ''}`);
   }
 }
 
