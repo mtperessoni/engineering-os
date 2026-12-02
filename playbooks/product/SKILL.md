@@ -35,7 +35,7 @@ Each phase's steps are in a phase file, read when the phase starts; the last col
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| S0 Where the product is | the project, the stage | none | read at entry: `shared/run-contract.md §5` (start), `references/phases/s0-start.md` (start), `references/product-docs.md` |
+| S0 Where the product is | the project, the stage | none | read at entry: `shared/gates.md` (start), `references/phases/s0-start.md` (start), `references/product-docs.md` |
 | P1 Define | notes, vision, PRDs | G1.9 human | read at entry: `references/phases/p1-define.md`, `references/prd.md`, `assets/decomposition-sheet.md` |
 | P2 Design | TRDs, ADRs | G2.1 human | read at entry: `references/phases/p2-design.md`, `references/trd-and-adr.md` |
 | P3 Build | a plan, then waves of executors | G3.1 human | read at entry: `references/phases/p3-build.md`, `references/orchestration.md`, `assets/plan-sheet.md` |
@@ -43,7 +43,7 @@ Each phase's steps are in a phase file, read when the phase starts; the last col
 
 ## S0 Where the product is
 
-Read `shared/run-contract.md` first, only its §5, for its gates and outward-action rule; this playbook keeps no run folder. Read `references/phases/s0-start.md` when the run starts.
+Read `shared/gates.md` first for its gates and outward-action rule; this playbook keeps no run folder. Read `references/phases/s0-start.md` when the run starts.
 
 0. Contract
 1. Project

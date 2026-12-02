@@ -17,7 +17,7 @@ Bindings and their defaults are contract §2; a missing one never stops the run 
 | `review` lenses, EP-review | 19 | through `shared/review-brief.md` |
 | `pr_host`, `pr`, `pr_api.ep`, `pr_base` | 16, 21, 22 | branch base and the PR items |
 
-The project maps are read only at the steps that name them: `environment.md` (step 8), `conventions.md` (steps 4, 14, 17). Read a map by its section: list its headings first, then read only the sections the step needs. A missing map or section is a default on the sheet, never a guess presented as fact.
+The project maps are read only at the steps that name them: `<knowledge>environment.md` (step 8), `<knowledge>conventions.md` (steps 4, 14, 17). Read a map by its section: list its headings first, then read only the sections the step needs. A missing map or section is a default on the sheet, never a guess presented as fact.
 
 ## Steps
 
