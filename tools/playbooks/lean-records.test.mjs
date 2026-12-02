@@ -189,3 +189,14 @@ test('no playbook keeps an appended staging copy or asks a step line for its mod
   });
   assert.deepEqual(hits, []);
 });
+
+// Plan 069 eval r2: a playbook that keeps a run ledger teaches the label `append --check` holds a sheet to (contract §7):
+// feature-development taught `(confirmed)` alone, and 3 trials had their sheets refused for it.
+const LEDGER_PLAYBOOKS = ['bug-resolution', 'doc-audit', 'feature-development', 'pr-review', 'run-audit', 'ticket-tester', '_shared'];
+const BARE_LABEL = /`\(confirmed\)`|\(probable: what would confirm it\)/;
+
+test('every playbook with a run ledger teaches the label with its evidence ID', T, () => {
+  const hits = LEDGER_PLAYBOOKS.flatMap((p) => walk(path.join(PLAYBOOKS, p))).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => BARE_LABEL.test(l)))
+    .map(([f, n, l]) => `${path.relative(ROOT, f)}:${n}: ${l.trim().slice(0, 120)}`);
+  assert.deepEqual(hits, []);
+});

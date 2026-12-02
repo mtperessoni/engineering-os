@@ -14,7 +14,7 @@ Rendered by the main thread into `subagents/plan-draft-brief.md` and passed as t
 
 **Acceptance items.**
 1. Every AC has a change and a test; nothing is left out without being named under out of scope.
-2. Every fact ends with `(confirmed)` or `(probable: what would confirm it)`, naming the map item or file that proved it ([R-EVID-01]).
+2. Every fact ends with `(confirmed, E-<id>)` or `(probable, E-<id>: what would confirm it)`, citing the ID of the map item or record that proved it ([R-EVID-01]; contract §7, the format the plan sheet's label check holds it to).
 3. One self-critique pass before you return: every AC covered, every regression risk checked, everything left out named; fix what it finds.
 
 **Never.** Edit, commit or cut a branch; write any file but `sheets/plan.md` and your state file; ask the owner.

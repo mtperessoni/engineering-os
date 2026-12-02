@@ -672,6 +672,10 @@ function prefixesOf(vault) { try { return loadProjects(vault).flatMap((p) => p.p
 
 function projectOf(vault, cwd, hint) {
   const dir = cwd || os.tmpdir();
+  // A folder inside the Vault's projects/<id>/ belongs to <id>: a run folder is no repository the resolver can map
+  // (plan 069 eval: 6 of 15 notes landed in _unregistered when written from the run folder).
+  const inVault = path.relative(path.join(vault, 'projects'), path.resolve(dir)).split(path.sep);
+  if (inVault[0] && inVault[0] !== '..' && !path.isAbsolute(inVault[0]) && !inVault[0].startsWith('_') && fs.existsSync(path.join(vault, 'projects', inVault[0], 'project.yaml'))) return inVault[0];
   try {
     let r = resolveProject({ vault, cwd: dir, hint });
     if (r.status !== 0 && hint) r = resolveProject({ vault, cwd: dir });

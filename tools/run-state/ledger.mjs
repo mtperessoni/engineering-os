@@ -462,6 +462,13 @@ function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
   }
 }
 
+/** A file the owner reads: under `sheets/`, or the run's `final-message.md` or `report.md`. Anything else in or outside the run is not. */
+function ownerFacing(run, f) {
+  const rel = path.relative(path.resolve(run), path.resolve(f)).split(path.sep);
+  if (rel[0] === '..' || path.isAbsolute(rel.join('/'))) return !['ship', 'evidence', 'verification', 'work', 'subagents'].includes(path.basename(path.dirname(path.resolve(f))));
+  return rel[0] === 'sheets' || (rel.length === 1 && ['final-message.md', 'report.md'].includes(rel[0]));
+}
+
 /** The label check of `checks.mjs labels` on each file, against the ledger plus the lines about to be written (a sheet may cite the snapshot of its own append). */
 function labelFailures(run, objs, files) {
   if (!files.length) return [];
@@ -470,8 +477,10 @@ function labelFailures(run, objs, files) {
   // The render check rides along (plan 069): one `append --check` replaces separate `checks.mjs render` and `labels` calls.
   return files.flatMap((f) => {
     const text = fs.readFileSync(f, 'utf8');
-    // A body that leaves the machine (`ship/`) carries no labels: it gets the render check only (shared/outward.md).
-    if (path.basename(path.dirname(path.resolve(f))) === 'ship') return renderProblems(text).map((x) => `${path.basename(f)} ${x}`);
+    // Labels are for what the owner reads (contract §7): a sheet, a printed message, the final message and the report. A body
+    // that leaves the machine (`ship/`, shared/outward.md) and a record (`evidence/`, `verification/`, `work/`: lists of fields
+    // the audit reads) get the render check only (plan 069 eval: records were 18 of the label refusals).
+    if (!ownerFacing(run, f)) return renderProblems(text).map((x) => `${path.basename(f)} ${x}`);
     return [...renderProblems(text).map((x) => `${path.basename(f)} ${x}`), ...labelProblems(text, known, kinds).map((x) => `${path.basename(f)} line ${x.line}: ${x.why}: ${x.text}`)];
   });
 }
