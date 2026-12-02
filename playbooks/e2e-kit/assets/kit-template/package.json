@@ -3,8 +3,10 @@
   "private": true,
   "description": "A reusable Playwright kit: logins per identity, page objects, API helpers and a regression library by area.",
   "scripts": {
-    "smoke": "playwright test --grep @smoke",
-    "area": "playwright test --grep",
+    "smoke": "node scripts/run.mjs --grep @smoke",
+    "area": "node scripts/run.mjs --grep",
+    "run": "node scripts/run.mjs",
+    "brief": "node scripts/brief.mjs",
     "typecheck": "tsc --noEmit",
     "check": "tsc --noEmit && node scripts/check-kit.mjs"
   },

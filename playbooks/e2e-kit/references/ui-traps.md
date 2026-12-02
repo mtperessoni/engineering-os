@@ -26,6 +26,7 @@ These traps live in the capability docs of the template:
 
 - **Virtualized lists and tables**: only the rows in view exist in the DOM. Narrow the list (search, filter) first; scroll the container otherwise (`VirtualList` in `pages/components.ts`); never `nth()`. Lists that switch to virtual rendering past a size (for example 10 items) pass with small data and fail with real data.
 - **Select options in a portal** at the end of the page, often virtualized too: look the option up on the page; scroll its list holder when it is not rendered. Some libraries keep hidden `role=option` copies for accessibility while the visible item carries a `title`: target the visible one.
+- **A select whose only `role=option` elements are an offscreen accessibility copy** (Ant Design's rc-select renders a few hidden options for screen readers, and the visible items have no role): `getByRole('option')` finds the copy, a click on it times out or picks the wrong row, and the count of options is wrong. Set `Select.options` (`pages/components.ts`) once to the visible items' locator in `support/page-prep.ts`, and read the count from the list's `aria-setsize`. Field kit eval, 2026-12-02: 3 reds in 2 tickets, both arms.
 - **A select whose search filters on the value, not the label** (ids as values): click the option, never type its label.
 - **Pagers** that show only the neighbouring pages and hide the size changer on narrow screens: go to a page by the URL or the next button, not by a page number that may not be shown.
 - **A name that prefixes another** ("Close" and "Close ticket", "Delete" and "Delete all"): scope to the dialog or row, or `exact: true`.
@@ -55,6 +56,8 @@ The data traps live in the capability docs of the template:
 
 - **A discovery spec at the default 3-minute timeout** burned whole budgets: a discovery spec gets 90 s, and an area the catalog maps needs none.
 - **The line reporter** gives no per-test status and the HTML reporter starts a blocking server: the kit reports `list` and `json`.
+- **A password in the output.** After a failed sign-in, `error-context.md` snapshots the form with the typed password, and the trace records the `fill`. The kit's scrub reporter redacts the text files and removes the trace of a test that signed in, and the setup records no trace: never copy an output folder that bypassed it (field kit, 2026-12-02).
+- **A console log in UTF-16.** PowerShell's `>` writes UTF-16 on Windows PowerShell 5.1, so a later `grep` finds nothing: run through `npm run run`, which writes UTF-8.
 - **A dev-server overlay iframe** swallows clicks on a local stack: hidden by `support/page-prep.ts`.
 - **A cookie or consent banner** covers footer buttons at common viewports: preset its consent flag (`LOCAL_STORAGE_PRESETS`) or decline it once in the login.
 - **A stale PID file** led a run to stop another process: stop only the PID the run itself recorded when it started the process.

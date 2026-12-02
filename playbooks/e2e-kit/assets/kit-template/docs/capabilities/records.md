@@ -33,3 +33,4 @@ The calls themselves (a REST path, a GraphQL mutation) live in `api/<area>.ts`, 
 - **Cleanup in a `finally` never runs when the runner is killed** at a timeout. That is why `create` records each id for the teardown's sweep.
 - **A client cache keyed by id** merges two records that share a nested id. Cloned test data needs distinct nested ids.
 - **A write on a deployed environment** happens only when the run's brief allows it. Otherwise the row is proved on a local stack.
+- **One active record per slot.** When the app allows one active record in a slot (one open job per room), a `create` that always picks the same slot fails or collides as soon as two specs or two sessions run. `create` takes a free slot by default, from the slot's finder with `{ free: true }` ([lookup.md](lookup.md)); a spec that needs a given slot passes it. Field kit, 2026-12-02: every job went to the last room of the list.

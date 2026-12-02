@@ -98,7 +98,7 @@ test('a rejected login fails the setup, and quarantine runs only on its own proj
   const config = fs.readFileSync(path.join(TEMPLATE, 'playwright.config.ts'), 'utf8');
   assert.match(config, /testIgnore: '\*\*\/quarantine\/\*\*'/);
   assert.match(config, /process\.env\.E2E_QUARANTINE\s*\?\s*\[\{ name: 'quarantine'/);
-  assert.match(read('references/harvest.md'), /E2E_QUARANTINE=1 npx playwright test --project=quarantine/);
+  assert.match(read('references/harvest.md'), /E2E_QUARANTINE=1 npm run run -- --project=quarantine/);
 });
 
 test('a repository that tracks a suite gets only the catalog, and the sheet comes before any write', T, () => {

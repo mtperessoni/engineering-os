@@ -13,8 +13,11 @@ export function required(name: string): string {
   return value;
 }
 
+/** The target a run gets when it names none: `build` writes here the map's default target for browser proofs (a
+ * deployed test environment, or the local stack), so the README, the runner and the specs agree. */
+export const DEFAULT_TARGET = 'http://localhost:3000';
 /** The app under test: a local stack from any worktree, or a deployed environment. */
-export const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+export const BASE_URL = process.env.E2E_BASE_URL ?? DEFAULT_TARGET;
 /** The API the helpers call; defaults to the app's own origin. */
 export const API_URL = process.env.E2E_API_URL ?? BASE_URL;
 

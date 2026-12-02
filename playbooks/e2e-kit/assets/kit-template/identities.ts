@@ -22,6 +22,7 @@ export const DEFAULT_IDENTITY = process.env.E2E_IDENTITY ?? IDENTITIES[0].name;
 
 export function identity(name: string): Identity {
   const found = IDENTITIES.find((i) => i.name === name);
-  if (!found) throw new Error(`no identity "${name}" in identities.ts; add it from catalog.md`);
+  // A spec never registers one itself: the setup and the next run would not see it (check-kit refuses it).
+  if (!found) throw new Error(`no identity "${name}" in identities.ts: add it from environment.md (Test identities and roles)`);
   return found;
 }

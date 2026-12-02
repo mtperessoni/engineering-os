@@ -58,8 +58,9 @@ export type RecordsAdapter = Record<string, RecordKind>;
 export type Where = Record<string, unknown>;
 export type LookupAdapter = Record<string, (api: APIRequestContext, where: Where) => Promise<Rec | undefined>>;
 
-/** api: what differs from the defaults. */
-export type ApiAdapter = { graphqlPath?: string };
+/** api: what differs from the defaults. `servers`: a back end with more than one GraphQL server (one for writes,
+ * another for reads) names each; `url` is its origin when it is not the API's, `graphqlPath` its path there. */
+export type ApiAdapter = { graphqlPath?: string; servers?: Record<string, { graphqlPath: string; url?: string }> };
 
 export type ProjectAdapter = {
   signIn: SignInAdapter;

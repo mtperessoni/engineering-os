@@ -72,8 +72,12 @@ export const test = base.extend<Fixtures>({
     // is added right after what it closes is opened, so a step that throws later leaks nothing.
     const teardown = closers();
     await use(async (name) => {
+      // Annotated before the sign-in, so one that throws still marks the test as having typed a password and the
+      // scrub reporter drops its trace (`support/scrub.mjs`).
+      const login = { type: `login:${name}`, description: 'signing in' };
+      info.annotations.push(login);
       const { file, reused } = await ensureState(browser, name);
-      info.annotations.push({ type: `login:${name}`, description: reused ? 'reused' : 'signed in' });
+      login.description = reused ? 'reused' : 'signed in';
       const context = await browser.newContext({ baseURL: BASE_URL, storageState: file });
       teardown.add(() => context.close());
       await prepareContext(context, file);

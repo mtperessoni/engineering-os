@@ -3,9 +3,10 @@ import type { Page } from '@playwright/test';
 import { adapter } from '../adapter';
 import type { Identity } from '../identities';
 import { isAdapted } from './adapt';
-import { headersIn, headersOf } from './headers';
+import { headersIn, headersOf, homeMismatch } from './headers';
 
-const section = () => (isAdapted(adapter.tenant) ? adapter.tenant : undefined);
+const HOME_WAIT_MS = 15_000;
+const section = () =>(isAdapted(adapter.tenant) ? adapter.tenant : undefined);
 
 /** Headers a tenant needs on an API call besides the token (`./headers.ts`); throws when the tenant is not adapted. */
 export function tenantHeaders(tenant: string): Record<string, string> {
@@ -30,6 +31,21 @@ export async function chooseTenant(page: Page, tenant: string): Promise<void> {
   if (now !== tenant) {
     throw new Error(`TENANT_NOT_REACHED: ${tenant} (the page shows ${now ?? 'none'}): the identity may not reach it; see environment.md, Identities`);
   }
+}
+
+/** Fails fast, by name, when a freshly loaded page of the identity is not in its home tenant: a wrong tenant shows
+ * here in seconds, never as a missing row after a long wait (field kit eval, 2026-12-02). No home, or no tenant
+ * section adapted: nothing to check. */
+export async function verifyHome(page: Page, who: Identity): Promise<void> {
+  if (who.home === undefined || !isAdapted(adapter.tenant)) return;
+  // A single-page app shows its tenant after the load event: read again until it shows the home, within a bound.
+  const until = Date.now() + HOME_WAIT_MS;
+  let message = homeMismatch(who.name, who.home, await adapter.tenant.current(page));
+  while (message && Date.now() < until) {
+    await page.waitForTimeout(500);
+    message = homeMismatch(who.name, who.home, await adapter.tenant.current(page));
+  }
+  if (message) throw new Error(message);
 }
 
 export type TenantCapability = {

@@ -17,3 +17,10 @@ export function headersIn(t: TenantAdapter | undefined, tenant: string): Record<
 export function headersOf(t: TenantAdapter | undefined, who: Identity): Record<string, string> {
   return { ...(who.home ? headersIn(t, who.home) : {}), ...who.apiHeaders };
 }
+
+/** Why a signed-in identity is not in its home tenant, or undefined when it is (or has no home). `./tenant.ts`'s
+ * `verifyHome` throws it at the setup, so a wrong tenant fails in seconds, by name. */
+export function homeMismatch(name: string, home: string | undefined, now: string | undefined): string | undefined {
+  if (home === undefined || now === home) return undefined;
+  return `TENANT_MISMATCH: ${name} signed in to ${now ?? 'none'}, its home is ${home}: the login may lack that tenant, or the sign-in chose another; see environment.md, Identities`;
+}

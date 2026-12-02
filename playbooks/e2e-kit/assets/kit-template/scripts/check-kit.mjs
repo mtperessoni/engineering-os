@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npm run check`'s second half (after tsc). Two things, Node only, no dependencies:
+// `npm run check`'s second half (after tsc). Four things, Node only, no dependencies (3 and 4 are below):
 // 1. Which capabilities the project adapted: every section of adapter/index.ts left `notAdapted('<capability>')` is
 //    listed, so a run knows before its first spec which capability will throw (plan 068). Printed, never a failure.
 // 2. catalog.md names only what the kit has: every path in a table's "Regression specs" column exists, and every
@@ -63,8 +63,34 @@ for (const [i, line] of fs.readFileSync(path.join(KIT, 'catalog.md'), 'utf8').sp
   });
 }
 
-if (missing.length) {
-  console.error(`catalog names ${missing.length} thing(s) the kit does not have:\n${missing.join('\n')}`);
-  process.exit(1);
+// 3. Specs keep the kit's rules (field kit eval, 2026-12-02): no index locator (it breaks when a row is added); no
+//    identity registered inside a spec (the setup and other runs cannot see it); no `asIdentity` of a name
+//    identities.ts lacks.
+const walk = (dir, test) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter(test).map((f) => path.join(dir, f)) : []);
+const rel = (file) => path.relative(KIT, file);
+const known = fs.existsSync(path.join(KIT, 'identities.ts'))
+  ? new Set([...fs.readFileSync(path.join(KIT, 'identities.ts'), 'utf8').matchAll(/name: '([^']+)'/g)].map((m) => m[1]))
+  : new Set();
+const broken = [];
+for (const file of walk(path.join(KIT, 'specs'), (f) => /\.spec\.ts$/.test(f))) {
+  for (const [i, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
+    const at = `${rel(file)}:${i + 1}`;
+    if (/\.nth\(/.test(line)) broken.push(`${at}: index locator (.nth): locate by role, label or the row's own text`);
+    if (/IDENTITIES\.(push|unshift|splice)\(/.test(line)) broken.push(`${at}: registers an identity in a spec: add it to identities.ts from environment.md`);
+    for (const [, name] of line.matchAll(/asIdentity\(\s*'([^']+)'/g)) {
+      if (!known.has(name)) broken.push(`${at}: unknown identity "${name}": add it to identities.ts from environment.md`);
+    }
+  }
 }
-console.log('catalog: every named spec, helper and page object exists');
+// 4. No placeholder of the template left in what a run reads: `{project}`, or `{a ...}`, `{the ...}`, `{one ...}`.
+const docs = [...['README.md', 'catalog.md'].map((f) => path.join(KIT, f)).filter((f) => fs.existsSync(f)), ...walk(path.join(KIT, 'docs'), (f) => f.endsWith('.md'))];
+for (const file of docs) {
+  for (const [i, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
+    for (const [ph] of line.matchAll(/\{(?:project|(?:a|an|the|one) [^{}\n]+)\}/g)) broken.push(`${rel(file)}:${i + 1}: template placeholder ${ph}`);
+  }
+}
+
+if (missing.length) console.error(`catalog names ${missing.length} thing(s) the kit does not have:\n${missing.join('\n')}`);
+if (broken.length) console.error(`${broken.length} rule(s) broken in specs or docs:\n${broken.join('\n')}`);
+if (missing.length || broken.length) process.exit(1);
+console.log('catalog: every named spec, helper and page object exists; specs and docs keep the kit rules');
