@@ -358,7 +358,8 @@ function parseArms(s) {
   return String(s ?? '').split(',').filter(Boolean).map((x) => { const i = x.indexOf('='); return { name: x.slice(0, i), ref: x.slice(i + 1) }; });
 }
 
-function readCase(dir) {
+/** A case folder: case.yaml, prompt.md and graders/. `source_run` (optional) names the real run the case came from: a run id or a digest path (plan 070). */
+export function readCase(dir) {
   const yaml = fs.readFileSync(path.join(dir, 'case.yaml'), 'utf8');
   const field = (k) => yaml.match(new RegExp(`^${k}:\\s*(.+?)\\s*$`, 'm'))?.[1].replace(/^["']|["']$/g, '');
   const name = field('name') ?? path.basename(dir);
@@ -368,7 +369,8 @@ function readCase(dir) {
   const gdir = path.join(dir, 'graders');
   const graders = fs.existsSync(gdir) ? fs.readdirSync(gdir).filter((f) => f.endsWith('.md')).sort().map((f) => parseGrader(fs.readFileSync(path.join(gdir, f), 'utf8'), f)) : [];
   const tag = fm.tags?.match(/\[\s*([^,\]\s]+)/)?.[1];
-  return { dir, name, cwd: field('cwd') ?? 'empty', suite: field('suite') ?? 'capability', mode, prompt: body, component: tag ? `playbook:${tag}` : `case:${name}`, graders };
+  const source_run = field('source_run');
+  return { dir, name, cwd: field('cwd') ?? 'empty', suite: field('suite') ?? 'capability', mode, prompt: body, component: tag ? `playbook:${tag}` : `case:${name}`, graders, ...(source_run ? { source_run } : {}) };
 }
 
 /** Extract rules/, playbooks/, agents/, tools/, evals/ of a ref into <arm>/core; make the isolated config in <arm>/cfg. */
@@ -458,7 +460,7 @@ async function runTrial(c, arm, k, ctx) {
   fs.mkdirSync(tdir, { recursive: true });
   const transcript = path.join(tdir, 'transcript.jsonl');
   const trialDir = path.join(ctx.work, tid); const trialVault = path.join(ctx.work, `${tid}-vault`);
-  const record = { schema: 1, date: started, run: ctx.run, trial_id: tid, component: c.component, version: `${arm.ref}@${arm.sha}`, suite: c.suite, harness: 'claude-code', harness_version: '', model: '', arm: arm.name, case: c.name, trial: k, pass: null, score: 0, tokens: { input: 0, output: 0, cache_read: 0, total: 0 }, time_ms: 0, tool_calls: { total: 0, errors: 0, rereads: 0 }, activated: [], files_read: 0, transcript, notes: '' };
+  const record = { schema: 1, date: started, run: ctx.run, trial_id: tid, component: c.component, version: `${arm.ref}@${arm.sha}`, suite: c.suite, harness: 'claude-code', harness_version: '', model: '', arm: arm.name, case: c.name, trial: k, pass: null, score: 0, tokens: { input: 0, output: 0, cache_read: 0, total: 0 }, time_ms: 0, tool_calls: { total: 0, errors: 0, rereads: 0 }, activated: [], files_read: 0, transcript, notes: '', ...(c.source_run ? { source_run: c.source_run } : {}) };
   let keep = true;
   try {
     makeScratchVault(trialVault, ctx.fixtureProject);
@@ -526,7 +528,7 @@ function formatPassK(r) {
 async function runCheckTrial(c, arm, k, ctx) {
   const started = new Date().toISOString();
   const tid = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
-  const record = { schema: 1, date: started, run: ctx.run, trial_id: tid, component: c.component, version: `${arm.ref}@${arm.sha}`, suite: c.suite, harness: 'check', harness_version: '', model: '', arm: arm.name, case: c.name, trial: k, pass: null, score: 0, tokens: { input: 0, output: 0, cache_read: 0, total: 0 }, time_ms: 0, tool_calls: { total: 0, errors: 0, rereads: 0 }, activated: [], files_read: 0, transcript: '', notes: '' };
+  const record = { schema: 1, date: started, run: ctx.run, trial_id: tid, component: c.component, version: `${arm.ref}@${arm.sha}`, suite: c.suite, harness: 'check', harness_version: '', model: '', arm: arm.name, case: c.name, trial: k, pass: null, score: 0, tokens: { input: 0, output: 0, cache_read: 0, total: 0 }, time_ms: 0, tool_calls: { total: 0, errors: 0, rereads: 0 }, activated: [], files_read: 0, transcript: '', notes: '', ...(c.source_run ? { source_run: c.source_run } : {}) };
   const t0 = Date.now();
   try {
     const graded = await grade(c, ctx, { trialDir: ctx.repo, trialVault: '', transcript: '' });

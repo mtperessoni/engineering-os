@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel, passK } from './runner.mjs';
+import { parseTranscript, parseGrader, parseJudgeVerdict, report, shuffle, fisherLess, taroneLevel, passK, readCase } from './runner.mjs';
 
 const HERE = import.meta.dirname;
 const RUNNER = path.join(HERE, 'runner.mjs');
@@ -622,6 +622,25 @@ test('--suite regression: all cases passing every trial exits 0; --dry-run plans
   const r = suiteRun(repo, ['--trials', '3', '--out', out]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /overall: pass@3 1, pass\^3 1 over 2 case/);
+});
+
+test('plan 070: readCase reads source_run (a run id or a digest path) and a result record carries it', T, () => {
+  const dir = path.join(tmp, 'src-case');
+  w(path.join(dir, 'case.yaml'), 'schema_version: "1.1"\nname: from-field\nsuite: regression\nmode: check\nsource_run: "bug-resolution-r4"\n');
+  assert.equal(readCase(dir).source_run, 'bug-resolution-r4');
+  const none = path.join(tmp, 'no-src-case');
+  w(path.join(none, 'case.yaml'), 'schema_version: "1.1"\nname: no-source\nsuite: regression\nmode: check\n');
+  assert.equal(readCase(none).source_run, undefined);
+  const repo = makeSuite('suite-src', { one: 'node -e "process.exit(0)"', two: 'node -e "process.exit(0)"' });
+  const cy = path.join(repo, 'evals', 'regression', 'one', 'case.yaml');
+  fs.appendFileSync(cy, 'source_run: tickets/ABC-1/logs/2026-12-01-ab12cd34.yaml\n');
+  git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'source');
+  const out = path.join(tmp, 'suite-src-out');
+  const r = suiteRun(repo, ['--out', out]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const rows = records(out);
+  assert.equal(rows.find((x) => x.case === 'one').source_run, 'tickets/ABC-1/logs/2026-12-01-ab12cd34.yaml');
+  assert.ok(!('source_run' in rows.find((x) => x.case === 'two')), 'a case with no source_run adds no field');
 });
 
 test('--suite with no case in evals/<suite> is a usage error', T, () => {
