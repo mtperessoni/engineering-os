@@ -33,11 +33,11 @@ The canonical text is the "Loading" and "Project" paragraphs of [`rules/bootstra
 
 **Retrieval protocol (L4).** Plain-text search over generated indexes; no embeddings or database until a trigger fires ([knowledge-lifecycle.md §6](knowledge-lifecycle.md#6-upgrade-triggers-no-database-until-one-fires)).
 1. Search the `INDEX.md` files of each active scope directory for the question's words, rooted at that directory and never at the Vault root ([stores-and-layout](stores-and-layout.md#vault-remote-and-the-project-boundary) rule 5). Every entry is one line there (title, claim, topics and their aliases), so one search covers the whole scope and returns only the matching lines ([../standards/knowledge-entry.md §5](../standards/knowledge-entry.md#5-indexes-derived-log-and-vocabulary)). Cap the output at about 30 lines.
-2. No hit: search the scope's root `INDEX.md`, which lists every topic with its aliases, for the question's words, then search the topic's index.
+2. No hit: walk the tree. Read the scope's root `INDEX.md` (one line per direct child), pick the folder whose line fits, and read that folder's `INDEX.md`; repeat until a file line fits. Each index is small (about 30 lines), so each hop costs about 1k tokens; never list a folder instead of reading its index ([../standards/knowledge-entry.md §5](../standards/knowledge-entry.md#5-indexes-derived-log-and-vocabulary)).
 3. Open at most three entries, and follow at most one `[[id]]` link from them. A link resolves by file name inside the active scope directories only.
 4. Still nothing: say that the knowledge base does not have it. Do not browse folders.
 
-Team documentation has no generated index: search its headings first, cap the output the same way, and read at most two files. Starting budget: ≤ 4 file reads and ≈ 3k tokens per question, search output included. Slice 2.10 measures it; a typical question that needs more than five entries is trigger T1's signal.
+Core's own `docs/` and `playbooks/_shared/` follow the same tree (`tools/index/build.mjs`). Team documentation without an index tree: search its headings first, cap the output the same way, and read at most two files. Starting budget: ≤ 4 file reads and ≈ 3k tokens per question, search output included. Slice 2.10 measures it; a typical question that needs more than five entries is trigger T1's signal.
 
 The routing table is five to eight lines, e.g. `bug → bug-resolution · feature → feature-development · review → code-review · security audit → security-audit`. Tie-break: "review this PR for security" is a review (`code-review` with the security lens); `security-audit` is for a whole repository or component. Routing by task kind gives the reliability of an explicit trigger without loading skills for trivial work.
 
