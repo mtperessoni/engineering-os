@@ -79,3 +79,37 @@ test('ALR-QUOTA: a medium warning once the 5-hour burn reaches 80 % of the windo
   assert.deepEqual(quota({ burn: 900, share: null, hit_burn: null, hit_at: null, by_project: { a: 900 } }), [], 'no window ever hit the limit');
   assert.deepEqual(alertsOf({ runs: [], sessions: [], now: NOW, pathExists: () => false }).filter((x) => x.id === 'ALR-QUOTA'), [], 'no quota given');
 });
+
+// A subagent or a playbook's main thread on another model than its tier (R-AGT-03): an alert, never a block. The tiers
+// come in as maps here; by default they are read from Core's agents/eos-*.md and playbooks/*/SKILL.md.
+const AGENT_TIERS = { 'eos-executor': 'balanced', 'eos-investigator': 'deep', 'eos-reviewer': 'deep' };
+const MAIN_TIERS = { 'bug-resolution': 'balanced', 'pr-review': 'deep' };
+const tier = (o) => alertsOf({ runs: [], sessions: [ses(o)], now: NOW, pathExists: () => false, agentTiers: AGENT_TIERS, mainTiers: MAIN_TIERS }).filter((a) => a.id === 'ALR-TIER');
+const ag = (type, model, desc = 'Reproduce ABC-1 at base') => ({ type, model, desc, result: 'ok' });
+
+test('ALR-TIER: an executor that ran on Opus names the agent, the model it ran and the one its type sets', T, () => {
+  const [a] = tier({ agents: [ag('eos-executor', 'claude-opus-5-5'), ag('eos-executor', 'claude-opus-5-5', 'Fix ABC-1')] });
+  assert.ok(a);
+  assert.equal(a.severity, 'medium');
+  assert.match(a.title, /eos-executor "Reproduce ABC-1 at base" ran opus, its type sets sonnet/);
+  assert.match(a.title, /\(\+1\)/);
+});
+
+test('ALR-TIER: agents on their tier, general-purpose, unknown types and unknown models raise nothing', T, () => {
+  assert.deepEqual(tier({ agents: [ag('eos-executor', 'claude-sonnet-5-5'), ag('eos-reviewer', 'claude-opus-5-5'), ag('eos-investigator', 'claude-opus-5-5')] }), []);
+  assert.deepEqual(tier({ agents: [ag('general-purpose', 'claude-opus-5-5'), ag('Explore', 'claude-haiku-5-5'), ag('eos-executor', null)] }), []);
+});
+
+test('ALR-TIER: a playbook main thread off its eos-main-tier alerts; on its tier, or with no playbook, it does not', T, () => {
+  const [a] = tier({ skills: [{ name: 'bug-resolution', result: 'ok', by: null }], models: ['claude-opus-5-5'] });
+  assert.match(a.title, /main thread ran opus, bug-resolution sets sonnet/);
+  assert.deepEqual(tier({ skills: [{ name: 'bug-resolution', by: null }], models: ['claude-sonnet-5-5'] }), []);
+  assert.deepEqual(tier({ skills: [{ name: 'bug-resolution', by: null }], models: ['claude-opus-5-5', 'claude-sonnet-5-5'] }), [], 'switched to its tier');
+  assert.deepEqual(tier({ skills: [{ name: 'pr-review', by: null }], models: ['claude-opus-5-5'] }), []);
+  assert.deepEqual(tier({ skills: [{ name: 'bug-resolution', by: 'agent:general-purpose' }], models: ['claude-opus-5-5'] }), [], 'a subagent ran the skill');
+  assert.deepEqual(tier({ models: ['claude-opus-5-5'] }), []);
+});
+
+test('ALR-TIER: an ended session past the look-back raises nothing', T, () => {
+  assert.deepEqual(tier({ live: false, ended: '2026-11-05T21:00:00Z', agents: [ag('eos-executor', 'claude-opus-5-5')] }), []);
+});

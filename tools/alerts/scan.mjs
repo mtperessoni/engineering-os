@@ -25,7 +25,7 @@ const ROUTES = {
   'ALR-WORKTREE': 'worktrees', 'ALR-PROCESS': 'processes',
   'ALR-STALE': 'stale-runs', 'ALR-STUCK': 'stale-runs', 'ALR-LEDGER': 'stale-runs',
   'ALR-BUDGET': 'report', 'ALR-WAITING': 'report',
-  'ALR-NOCHECK': 'skip', 'ALR-FRICTION': 'skip', 'ALR-UNFILED': 'skip',
+  'ALR-NOCHECK': 'skip', 'ALR-FRICTION': 'skip', 'ALR-UNFILED': 'skip', 'ALR-TIER': 'skip',
 };
 
 /** A tab that finished its turn and waits for nobody: no owner's answer pending, no background job still running. */

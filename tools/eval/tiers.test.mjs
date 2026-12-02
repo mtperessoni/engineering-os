@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { tierOf, agentTiers, promptTier, scanTiers, tierVerdict } from './tiers.mjs';
+import { tierOf, agentTiers, mainTiers, promptTier, scanTiers, tierVerdict } from './tiers.mjs';
 
 const T = { timeout: 10000 };
 const TYPES = { 'eos-executor': 'balanced', 'eos-reviewer': 'deep', 'eos-investigator': 'deep' };
@@ -103,4 +103,14 @@ test('scanTiers reads dispatches, main models per turn and cost per agent inside
   assert.equal(s.agents[0].type, 'eos-executor');
   assert.deepEqual(s.agents[0].models, ['claude-opus-5-5']);
   assert.ok(s.agents[0].usd > 0);
+});
+
+test('mainTiers reads the eos-main-tier of each playbook, skipping a folder with none', T, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tiers-main-'));
+  const pb = (name, body) => { fs.mkdirSync(path.join(dir, name)); fs.writeFileSync(path.join(dir, name, 'SKILL.md'), body); };
+  pb('bug-resolution', '---\nname: bug-resolution\nmetadata:\n  eos-main-tier: "balanced"\n---\n');
+  pb('pr-review', '---\nname: pr-review\nmetadata:\n  eos-main-tier: deep\n---\n');
+  pb('_shared', 'no frontmatter');
+  assert.deepEqual(mainTiers(dir), { 'bug-resolution': 'balanced', 'pr-review': 'deep' });
+  assert.deepEqual(mainTiers(path.join(dir, 'missing')), {});
 });

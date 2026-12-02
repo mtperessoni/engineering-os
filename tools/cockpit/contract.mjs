@@ -425,7 +425,7 @@
 
 /**
  * @typedef {object} Alert
- * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-STUCK, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED, ALR-CRON, ALR-QUOTA
+ * @property {string} id ALR-BUDGET, ALR-PROCESS, ALR-LEDGER, ALR-STALE, ALR-STUCK, ALR-WAITING, ALR-WORKTREE, ALR-CONTEXT, ALR-RED, ALR-AGENT, ALR-NOCHECK, ALR-FRICTION, ALR-UNFILED, ALR-TIER, ALR-CRON, ALR-QUOTA
  * @property {'critical'|'high'|'medium'|'low'} severity
  * @property {string} title a sentence for the owner
  * @property {string} project

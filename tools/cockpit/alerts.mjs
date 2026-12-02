@@ -1,5 +1,7 @@
 // Alerts (PRD §7): raised from what the stores say now, most severe first.
 import fs from 'node:fs';
+import path from 'node:path';
+import { agentTiers as readAgentTiers, mainTiers as readMainTiers, tierOf } from '../eval/tiers.mjs';
 import { LIMITS, contextLimit } from './limits.mjs';
 import { cut, dur, tok } from './shared/format.mjs';
 import { minutesBetween, ms } from './shared/time.mjs';
@@ -17,7 +19,32 @@ function commandOf(cmd) {
  *  failed, or a comment was posted outside draft mode (breach; the runner exits 1 on it, tools/cron). */
 const CRON_FAILED = new Set(['error', 'failed', 'breach']);
 
-export function alertsOf({ runs, sessions, crons = [], quota = null, now, pathExists = fs.existsSync }) {
+// R-AGT-03's tiers, read once from Core: agent type -> tier (agents/eos-*.md), playbook -> main-thread tier (SKILL.md).
+const CORE = path.resolve(import.meta.dirname, '..', '..');
+let TIERS;
+const coreTiers = () => (TIERS ??= { agents: readAgentTiers(path.join(CORE, 'agents')), main: readMainTiers(path.join(CORE, 'playbooks')) });
+const MODEL_OF = { deep: 'opus', balanced: 'sonnet', light: 'haiku' };
+const family = (m) => /opus|sonnet|haiku|fable|mythos/i.exec(String(m))?.[0].toLowerCase() ?? String(m);
+
+/** What ran off its tier in a session: subagents of an eos type on another model, and a playbook's main thread on no
+ *  model of its `eos-main-tier`. An alert to read, never a block (the owner, 2026-12-02). */
+export function offTier(s, agentTiers, mainTiers) {
+  const out = [];
+  for (const a of s.agents ?? []) {
+    const want = agentTiers[a?.type];
+    const got = tierOf(a?.model);
+    if (want && got && got !== want) out.push(`${a.type} "${a.desc ?? ''}" ran ${family(a.model)}, its type sets ${MODEL_OF[want]}`);
+  }
+  const playbook = (s.skills ?? []).find((k) => !k?.by && mainTiers[k?.name])?.name;
+  const models = (s.models ?? []).filter((m) => tierOf(m));
+  if (playbook && models.length && !models.some((m) => tierOf(m) === mainTiers[playbook])) {
+    out.unshift(`main thread ran ${[...new Set(models.map(family))].join('/')}, ${playbook} sets ${MODEL_OF[mainTiers[playbook]]}`);
+  }
+  return out;
+}
+
+export function alertsOf({ runs, sessions, crons = [], quota = null, now, pathExists = fs.existsSync, agentTiers = null, mainTiers = null }) {
+  const tiers = { agents: agentTiers ?? coreTiers().agents, main: mainTiers ?? coreTiers().main };
   const out = [];
   const add = (id, severity, title, o) => out.push({ id, severity, title, ...o });
   // A session on a run: filed under its subject, or named by it wherever it is filed (plan 029: a joined PR's run has its session elsewhere).
@@ -68,6 +95,8 @@ export function alertsOf({ runs, sessions, crons = [], quota = null, now, pathEx
     }
     const badAgents = s.agents.filter((a) => a.result === 'error' || (!s.live && a.result === 'unfinished'));
     if (badAgents.length || (!s.live && f.has('agent_unfinished'))) add('ALR-AGENT', 'high', `Agent failed or unfinished: ${badAgents.map((a) => a.desc).join('; ') || 'see session'}`, { ...where, since: s.last });
+    const off = offTier(s, tiers.agents, tiers.main);
+    if (off.length) add('ALR-TIER', 'medium', `Off its model tier: ${cut(off[0], 110)}${off.length > 1 ? ` (+${off.length - 1})` : ''}`, { ...where, since: s.last });
     // Edits after the last check or commit are normal in a session still working.
     if (!s.live && (f.has('no_check_after_edit') || f.has('edits_after_last_commit'))) add('ALR-NOCHECK', 'low', f.has('no_check_after_edit') ? 'Edits after the last check' : 'Edits after the last commit', { ...where, since: s.last });
     const fr = ['denied', 'interrupted', 'compacted'].filter((x) => f.has(x));
