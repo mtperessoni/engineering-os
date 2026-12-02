@@ -122,6 +122,23 @@ test('dry-run writes nothing and returns the plan', T, () => {
   assert.ok(r.changed >= 9);
 });
 
+test('the template covers each deny and ask row of security-rule-of-two §3 (D1 to D9)', T, () => {
+  const { deny, ask } = settingsFor({}).permissions;
+  const has = (list, re) => list.some((x) => re.test(x));
+  const rows = {
+    D1: [deny, /^Read\(.*\.env/], D1b: [deny, /^Read\(~\/\.ssh\//], D1c: [deny, /^Read\(~\/\.claude\/\.credentials\.json\)/],
+    D2: [deny, /^Bash\(cat .*\.env/], D2b: [deny, /^PowerShell\(Get-Content .*\.env/],
+    D3: [deny, /^Bash\(git push --force/], D3b: [deny, /^Bash\(git push --mirror/],
+    D4: [deny, /^Bash\(git commit .*--no-verify/], D4b: [deny, /core\.hooksPath/],
+    D5: [deny, /^Bash\(\* \| sh/], D5b: [deny, /^Bash\(bash -c /], D5c: [ask, /^Bash\(curl /],
+    D6: [deny, /^Bash\(gh pr merge/], D6b: [deny, /^Bash\(gh pr review .*--approve/],
+    D7: [ask, /^Bash\(git push\*?\)/], D7b: [ask, /^Bash\(gh pr create/],
+    D8: [ask, /^Bash\(npm publish/], D8b: [ask, /^Bash\(gh release /],
+    D9: [deny, /^Edit\(.*\.claude\/settings\.json\)/], D9b: [deny, /^Write\(.*CODEOWNERS\)/],
+  };
+  for (const [id, [list, re]] of Object.entries(rows)) assert.ok(list && has(list, re), `${id} has no pattern matching ${re}`);
+});
+
 test('settings merge keeps every key of the user and adds the plugin, deny rules and sandbox once', T, () => {
   const mine = { model: 'x', permissions: { allow: ['Bash(ls)'], deny: ['Read(./mine)'] }, env: { A: '1' }, enabledPlugins: { 'other@m': true } };
   const merged = mergeSettings(mine, settingsFor({ pluginRepo: 'acme/p', channel: 'stable' }));
