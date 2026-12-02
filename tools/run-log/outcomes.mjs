@@ -2,6 +2,7 @@
 // outcomes: the team outcome metrics of plan 070 D12, per project, from the run folders and digests already recorded
 // (state.yaml, ledger.jsonl, the run-log digests of the run's sessions). Read-only, no dependencies beyond Core's readers.
 //   node outcomes.mjs --projects <Vault>/projects --project <id> [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+//                     (an in-repo project: --artifacts <the `artifacts:` line of which-lite> in place of --projects)
 //                     [--actor <email>] [--repair bug-resolution,...] [--json]
 // The default view is the project's. `--actor` narrows it to that developer's own runs (a developer looks at their own
 // detail); no output ranks or lists developers, and no metric is a line count or a token count.
@@ -101,8 +102,9 @@ function digestsOf(tickets) {
 /** The runs of one project that overlap [since, until] (YYYY-MM-DD; from the run's start to its last ledger line), as
  *  `outcomes` takes them. The actor is state.yaml's `actor`, else null; the cost is the sum over the run's sessions'
  *  digests, null when a session has no digest or a digest cannot be priced (never zero). */
-export function readRuns({ projects, project, since = null, until = null }) {
-  const tickets = path.join(projects, project, 'tickets');
+export function readRuns({ projects, artifacts = null, project, since = null, until = null }) {
+  // `artifacts`: an in-repo project's tickets root (the `artifacts:` line of which-lite); else the Vault's.
+  const tickets = artifacts ?? path.join(projects, project, 'tickets');
   const digests = digestsOf(tickets);
   const lo = since ? ms(`${since}T00:00:00Z`) : -Infinity; const hi = until ? ms(`${until}T23:59:59Z`) : Infinity;
   const runs = [];
@@ -134,11 +136,11 @@ export function readRuns({ projects, project, since = null, until = null }) {
 function main(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i++) { if (!argv[i].startsWith('--')) continue; const k = argv[i].slice(2); if (k === 'json') a.json = true; else a[k] = argv[++i]; }
-  if (!a.projects || !a.project) {
-    console.error('usage: outcomes.mjs --projects <Vault>/projects --project <id> [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--actor <email>] [--repair <playbook,...>] [--json]');
+  if (!(a.projects || a.artifacts) || !a.project) {
+    console.error('usage: outcomes.mjs (--projects <Vault>/projects | --artifacts <artifacts root>) --project <id> [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--actor <email>] [--repair <playbook,...>] [--json]');
     return 2;
   }
-  const runs = readRuns({ projects: a.projects, project: a.project, since: a.since, until: a.until });
+  const runs = readRuns({ projects: a.projects, artifacts: a.artifacts ?? null, project: a.project, since: a.since, until: a.until });
   const list = outcomes(runs, { actor: a.actor ?? null, repair: a.repair ? a.repair.split(',').filter(Boolean) : REPAIR });
   console.log(a.json ? JSON.stringify(list) : formatOutcomes(list) || `${a.project}: no run in the period`);
   return 0;

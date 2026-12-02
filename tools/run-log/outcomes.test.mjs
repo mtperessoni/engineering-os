@@ -100,6 +100,17 @@ test('readRuns: the runs of a project from state.yaml, the ledger and the digest
   assert.equal(period.length, 3, 'the 2025 run is outside the period');
 });
 
+test('readRuns and the CLI take an in-repo artifacts root (the `artifacts:` line of which-lite) in place of the Vault', T, () => {
+  const tickets = path.join(projects, 'shop', 'tickets');
+  const viaVault = readRuns({ projects, project: 'shop' });
+  const inRepo = readRuns({ artifacts: tickets, project: 'shop' });
+  assert.deepEqual(inRepo, viaVault);
+  const cli = path.join(import.meta.dirname, 'outcomes.mjs');
+  const r = spawnSync(process.execPath, [cli, '--artifacts', tickets, '--project', 'shop', '--json'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout)[0].project, 'shop');
+});
+
 test('CLI: prints the D12 metrics per project, filters to one actor, and exits 2 on a usage error', T, () => {
   const cli = path.join(import.meta.dirname, 'outcomes.mjs');
   const r = spawnSync(process.execPath, [cli, '--projects', projects, '--project', 'shop', '--since', '2026-11-01', '--until', '2026-11-30'], { encoding: 'utf8', windowsHide: true });
