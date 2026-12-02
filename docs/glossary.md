@@ -29,7 +29,7 @@
 | Promotion | Moving a lesson from a project to Core: rewritten, scanned, owner-approved, traceable | [architecture/knowledge-lifecycle.md](architecture/knowledge-lifecycle.md) §4 |
 | Maturity / Field run | draft → experimental → validated → production → deprecated → retired / using a component on a real task, with its run state archived as evidence | [standards/evaluation.md](standards/evaluation.md#maturity-levels) |
 | Diagnosis-only replay | A historical bug at its pre-fix commit, run up to the go-ahead sheet and graded against the real fix | ADR-0012 R2-D1 |
-| Walking skeleton | Phase 0: the thinnest end-to-end version used on real work | [roadmap/phase-0-walking-skeleton.md](roadmap/phase-0-walking-skeleton.md) |
+| Walking skeleton | Phase 0: the thinnest end-to-end version used on real work | [archive/roadmap/phase-0-walking-skeleton.md](archive/roadmap/phase-0-walking-skeleton.md) |
 | On evidence / Trigger-gated | A slice built only when a field run or eval shows the need, or when a later phase's design requires it / a phase or slice built only when its trigger fires | [roadmap/INDEX.md](roadmap/INDEX.md) (Conventions) |
 | Candidate | A standard item or design section kept as reference, not enforced or maintained until evidence promotes it | [standards/INDEX.md](standards/INDEX.md), [designs/INDEX.md](designs/INDEX.md) |
 | A, A-BFF, B, C | Project letters used in Core-bound text; the real names live only in the Vault | [roadmap/INDEX.md](roadmap/INDEX.md) (Conventions) |
