@@ -63,7 +63,7 @@ Resolve the project with `node "$EOS_CORE/tools/which-lite.mjs"` and read its `p
      - `identities.ts` from the map, each with its `home` tenant once `adapter.tenant` is filled (a `home` with the tenant section unadapted fails the setup), and any header tied to the login itself (a tenant header lives in `adapter.tenant.apiHeaders`);
      - `support/page-prep.ts` (the sessionStorage keys and flags the traps name) and `authHeaders` (where the token is stored);
      - a screen class per area over `pages/components.ts`.
-   - **The catalog's Locator traps get only the traps specific to the project.** That means this project's locator for a trap of `references/ui-traps.md`, or a trap no capability doc names. A generic trap stays in its doc, so every run reads it once, in one place.
+   - **The catalog's Locator traps get only the traps specific to the project.** That means this project's locator for a trap that `references/ui-traps.md` lists (read it when you write the catalog's traps), or a trap no capability doc names. A generic trap stays in its doc, so every run reads it once, in one place.
    - **`npm run check` passes.** It typechecks, prints which capabilities are adapted (the hand-back lists them), and fails when the catalog names something the kit lacks.
 7. **Smoke**: `npx playwright test --grep @smoke` against the target, twice; in the second run's JSON report every `login:<name>` annotation is `reused`, proving one login per identity and site. A rejected login fails the setup by env-var name: a blocker, asked at once ([R-ASK-01]), never retried.
 8. **Promote** as `references/harvest.md` §4 says.
