@@ -38,7 +38,7 @@ const OWN = { owners: ['@acme/leads'], pluginRepo: 'acme/eos-plugin' };
 
 test('in-repo creates .eos from the template, the settings, the AGENTS pointer, CODEOWNERS and the artifacts branch', T, () => {
   const d = repo();
-  const r = runInit({ cwd: d, vault: 'in-repo', prefixes: ['ACM'], ...OWN });
+  const r = runInit({ cwd: d, vault: 'in-repo', prefixes: ['ACM'], ...OWN, platform: 'linux' });
   for (const f of ['.eos/README.md', '.eos/project.yaml', '.eos/INDEX.md', '.eos/knowledge/INDEX.md', '.eos/method/INDEX.md', '.eos/evals/INDEX.md', '.claude/settings.json', 'AGENTS.md', '.github/CODEOWNERS']) assert.ok(has(d, f), f);
   const found = findInRepo(d);
   assert.equal(found.project.mode, 'in-repo');
@@ -120,6 +120,28 @@ test('dry-run writes nothing and returns the plan', T, () => {
   assert.ok(r.actions.length >= 9 && r.actions.every((a) => a.status === 'create'));
   assert.equal(r.branch, 'would-create');
   assert.ok(r.changed >= 9);
+});
+
+test('the plugin source: <org>/<repo> on GitHub, a git URL, or a local folder for a pilot before publication', T, () => {
+  const src = (pluginRepo, channel) => settingsFor({ pluginRepo, channel }).extraKnownMarketplaces['engineering-os'].source;
+  assert.deepEqual(src('acme/p', 'beta'), { source: 'github', repo: 'acme/p', ref: 'main' });
+  assert.deepEqual(src('https://git.example.org/acme/p.git'), { source: 'git', url: 'https://git.example.org/acme/p.git', ref: 'stable' });
+  assert.deepEqual(src('git@git.example.org:acme/p.git'), { source: 'git', url: 'git@git.example.org:acme/p.git', ref: 'stable' });
+  const dir = repo('plugin-folder');
+  assert.deepEqual(src(dir), { source: 'directory', path: dir.split(path.sep).join('/') });
+  assert.throws(() => runInit({ cwd: repo(), vault: 'external', pluginRepo: 'not a repo' }), InitStop);
+});
+
+test('--mcp-ask puts each named connector behind a prompt; a bad name is refused', T, () => {
+  const ask = settingsFor({ mcpAsk: ['clickup', 'jira-cloud'] }).permissions.ask;
+  assert.ok(ask.includes('mcp__clickup') && ask.includes('mcp__jira-cloud'));
+  assert.throws(() => runInit({ cwd: repo(), vault: 'external', mcpAsk: ['bad name'] }), InitStop);
+});
+
+test('on native Windows init warns that the sandbox does not run there', T, () => {
+  const r = runInit({ cwd: repo(), vault: 'external', dryRun: true, platform: 'win32' });
+  assert.ok(r.warnings.some((w) => /sandbox/i.test(w) && /Windows/.test(w)), r.warnings.join(' | '));
+  assert.ok(!runInit({ cwd: repo(), vault: 'external', dryRun: true, platform: 'linux' }).warnings.some((w) => /sandbox/i.test(w)));
 });
 
 test('the template covers each deny and ask row of security-rule-of-two §3 (D1 to D9)', T, () => {

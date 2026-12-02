@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import { digestLines, summaryOf, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText, auditNudge } from './log.mjs';
 
 const T = { timeout: 10000 };
@@ -669,6 +669,24 @@ test('review M2 and M4: cursor marks merge, survive another writer, and match an
   assert.equal(Object.keys(cursor).length, 2, 'the second mark keeps the first');
   assert.equal(catchup({ vault: v, projectsDir: root, days: 3650 }).digested, 0, 'nothing the hook digested is digested again');
   assert.deepEqual(fs.readdirSync(path.join(v, 'local')).filter((f) => f.endsWith('.tmp')), []);
+});
+
+test('plan 070: SessionEnd of a session in an in-repo project writes its digest to the artifacts root, with no Vault', T, () => {
+  const repo = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'runlog-inrepo-')));
+  made.push(repo);
+  execFileSync('git', ['init', '-q', '-b', 'main', repo], { windowsHide: true });
+  fs.mkdirSync(path.join(repo, '.eos'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.eos', 'project.yaml'), 'id: team\nmode: in-repo\nbindings:\n  tracker: { key_prefix: [ABC] }\n');
+  const recs = richSession().map((l) => JSON.stringify({ ...JSON.parse(l), cwd: repo.split(path.sep).join('/') }));
+  const f = tmpTranscript(path.join(repo, '..', `${path.basename(repo)}-tx`), 'sess-inrepo-0001', recs);
+  made.push(path.dirname(f));
+  runHook(JSON.stringify({ hook_event_name: 'SessionEnd', transcript_path: f }), { vault: null, spawnFn: () => assert.fail('no Vault: nothing to join') });
+  const logs = path.join(repo, '.git', 'eos-artifacts', 'tickets', 'ABC-12', 'logs');
+  const files = fs.existsSync(logs) ? fs.readdirSync(logs).filter((x) => x.endsWith('.yaml')) : [];
+  assert.equal(files.length, 1, `no digest under ${logs}`);
+  const text = fs.readFileSync(path.join(logs, files[0]), 'utf8');
+  assert.match(text, /^project: "?team"?$/m);
+  assert.match(text, /^summary: /m);
 });
 
 test('review L5: Stop is not a digest event', T, () => {

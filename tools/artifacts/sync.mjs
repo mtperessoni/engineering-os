@@ -49,10 +49,11 @@ const fwd = (p) => p.split(path.sep).join('/');
 const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
 
 /** The project's own hooks (husky, lint-staged, a pre-push) are written for its main tree: they never run on this branch. */
-function quietEnv(common) {
+export function quietEnv(common, base = process.env) {
   const none = path.join(common, 'eos-no-hooks');
   fs.mkdirSync(none, { recursive: true });
-  return { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: none };
+  const n = Number.parseInt(base.GIT_CONFIG_COUNT ?? '0', 10) || 0; // keep the entries the environment already holds
+  return { ...base, GIT_CONFIG_COUNT: String(n + 1), [`GIT_CONFIG_KEY_${n}`]: 'core.hooksPath', [`GIT_CONFIG_VALUE_${n}`]: none };
 }
 
 /** The branch's checkout: created once per clone, reused after. A deterministic root commit, so clones that init apart share
@@ -88,7 +89,7 @@ export function init({ cwd = process.cwd(), remote = 'origin' } = {}) {
       must(common, ['update-ref', `refs/heads/${BRANCH}`, c], 'git update-ref');
     }
   }
-  const add = git(common, ['worktree', 'add', worktree, BRANCH]);
+  const add = git(common, ['worktree', 'add', worktree, BRANCH], { env: quietEnv(common) }); // no post-checkout hook of the project
   if (add.status !== 0) {
     if (pending) fs.renameSync(pending, worktree);
     throw new SyncStop(`cannot check out ${BRANCH} at ${worktree}: ${(add.stderr || '').trim().split('\n').slice(-2).join(' | ')}`);
@@ -260,9 +261,9 @@ export function sync({ run, push = false, pushAll = false, remote = 'origin', gi
       if (stray.length) throw new SyncStop(`staged paths outside the run: ${stray.length}`);
       if (staged.length) {
         const playbook = state(runAbs, 'playbook') || runName.replace(/-(\d{8}-[0-9a-f]{4}|r\d+)$/, '');
-        const actor = state(runAbs, 'actor') || git(wt, ['config', 'user.email']).stdout.trim() || 'unknown';
+        // D8: the actor stays in the run folder's state.yaml; the commit's author already names the developer.
         const mf = path.join(os.tmpdir(), `eos-artifacts-msg-${process.pid}.txt`);
-        fs.writeFileSync(mf, `${BRANCH}: ${playbook} ${state(runAbs, 'subject') || subject} ${runName} (${actor})\n\n${staged.length} file(s) of the run and its subject's logs.\n`);
+        fs.writeFileSync(mf, `${BRANCH}: ${playbook} ${state(runAbs, 'subject') || subject} ${runName}\n\n${staged.length} file(s) of the run and its subject's logs.\n`);
         tmps.push(mf);
         const c = git(wt, ['commit', '-q', '-F', mf], { env });
         if (c.status !== 0) throw new SyncStop(`commit refused: ${(c.stderr || c.stdout || '').trim().split('\n').slice(-6).join(' | ')}`);

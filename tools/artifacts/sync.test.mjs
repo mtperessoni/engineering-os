@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { init, sync, scanText, defaultGitleaks, SyncStop, BRANCH } from './sync.mjs';
+import { init, sync, scanText, defaultGitleaks, SyncStop, BRANCH, quietEnv } from './sync.mjs';
 import { validateRun } from '../run-state/ledger.mjs';
 
 const T = { timeout: 60000 };
@@ -111,7 +111,7 @@ test('a run is synced and pushed with --push; without it nothing leaves the mach
   assert.ok(files.includes(`tickets/PROJ-1/runs/${NAME}/ledger.jsonl`) && files.includes('tickets/PROJ-1/logs/notes.yaml') && files.includes('README.md'));
   assert.ok(!files.some((f) => f.includes('PROJ-2')), 'another subject was staged');
   const msg = git(m1, 'log', '-1', '--format=%B', BRANCH);
-  assert.match(msg, /bug-resolution/); assert.match(msg, /PROJ-1/); assert.match(msg, new RegExp(NAME)); assert.match(msg, /dev1@example\.org/);
+  assert.match(msg, /bug-resolution/); assert.match(msg, /PROJ-1/); assert.match(msg, new RegExp(NAME)); assert.doesNotMatch(msg, /dev1@example\.org/, 'D8: the actor stays in the run folder, never in the message');
   const b = sync({ run, push: true, gitleaks: none });
   assert.deepEqual([b.committed, b.pushed], [false, true]);
   assert.equal(git(m1, '--git-dir', remote, 'rev-parse', BRANCH).trim(), git(m1, 'rev-parse', BRANCH).trim());
@@ -236,9 +236,16 @@ test('a conflict stops the sync with code 3, pushes nothing and leaves the merge
 test('the project\'s own commit hooks never run on the artifacts commit', T, () => {
   const { m1 } = scratch();
   write(path.join(m1, 'hooks', 'pre-commit'), '#!/bin/sh\necho "project hook ran" >&2\nexit 1\n');
+  write(path.join(m1, 'hooks', 'post-checkout'), `#!/bin/sh\ntouch "${path.join(m1, 'post-checkout-ran').split(path.sep).join('/')}"\n`);
   git(m1, 'config', 'core.hooksPath', path.join(m1, 'hooks'));
   init({ cwd: m1 });
+  assert.ok(!fs.existsSync(path.join(m1, 'post-checkout-ran')), 'the project\'s post-checkout hook ran on the artifacts checkout');
   assert.equal(sync({ run: makeRun(m1), gitleaks: none }).committed, true);
+});
+
+test('quietEnv keeps GIT_CONFIG_* entries the environment already holds', T, () => {
+  const env = quietEnv(tmp(), { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 'x' });
+  assert.deepEqual([env.GIT_CONFIG_COUNT, env.GIT_CONFIG_KEY_0, env.GIT_CONFIG_VALUE_0, env.GIT_CONFIG_KEY_1], ['2', 'user.name', 'x', 'core.hooksPath']);
 });
 
 test('a run the ledger tool made before init is adopted: the first sync checks the branch out around it', T, () => {

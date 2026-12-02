@@ -9,8 +9,8 @@
 // Metrics, over the project's closed runs (done, partial, abandoned); a running run is counted apart:
 //   first-pass acceptance  done, and no gate failed
 //   rework                 a gate failed and the same gate came again later in the run
-//   failure after merge    over done runs: a later run of a repair playbook names the same subject (a proxy: the ledger
-//                          records no merge, so a repair run after a closed delivery stands for the defect found after it)
+//   failure after merge    over done runs that shipped (a push, PR or merge side_effect line): a later run of a repair
+//                          playbook names the same subject (a proxy: the ledger records no merge itself)
 //   approval per gate      per gate id, runs whose first pass-or-fail line was `pass`, over runs that decided it
 //   cost per run           median and mean list-price dollars over the runs whose digests price completely
 // Exit 0 done, 2 usage error.
@@ -23,6 +23,10 @@ import { parseDigest, digestCost } from '../eval/collect.mjs';
 
 /** Playbooks whose later run on a delivered subject stands for a failure after merge. */
 export const REPAIR = ['bug-resolution'];
+// A run shipped when it recorded a push, a pull request or a merge (a side_effect line, the actions of checks.mjs
+// HYPER_OUTWARD plus merge); a PR comment or update is not shipping. Failure after merge counts only those runs.
+const SHIP = /^(push|(create-|open-)?pr(-?(create|ready|draft))?|merge)$/;
+const shipAction = (a) => SHIP.test(String(a ?? '').toLowerCase().replace(/_/g, '-'));
 
 const ms = (t) => Date.parse(t);
 const round4 = (x) => Math.round(x * 10000) / 10000;
@@ -44,6 +48,7 @@ export function outcomes(runs, { actor = null, repair = REPAIR } = {}) {
     const reworked = (r) => r.gates.some((x, i) => x.result === 'fail' && r.gates.slice(i + 1).some((y) => y.id === x.id));
     const lateRepair = (r) => all.some((o) => o !== r && o.subject === r.subject && repair.includes(o.playbook) && ms(o.started) > ms(r.ended ?? r.started));
     const done = closed.filter((r) => r.status === 'done');
+    const shipped = done.filter((r) => r.shipped !== false); // a run without the field (older callers) counts as shipped
     const gateIds = [...new Set(closed.flatMap((r) => r.gates.map((x) => x.id)))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     const approval = {};
     for (const id of gateIds) {
@@ -55,7 +60,7 @@ export function outcomes(runs, { actor = null, repair = REPAIR } = {}) {
       project, runs: mine.length, closed: closed.length, open: mine.length - closed.length,
       first_pass: rate(closed.filter((r) => r.status === 'done' && !failed(r)).length, closed.length),
       rework: rate(closed.filter(reworked).length, closed.length),
-      after_merge: rate(done.filter(lateRepair).length, done.length),
+      after_merge: rate(shipped.filter(lateRepair).length, shipped.length),
       approval,
       cost: { median: priced.length ? round4(median(priced)) : null, mean: priced.length ? round4(priced.reduce((n, x) => n + x, 0) / priced.length) : null, priced: priced.length, of: closed.length },
     });
@@ -126,6 +131,7 @@ export function readRuns({ projects, artifacts = null, project, since = null, un
         status: String(state.status ?? ''), started, ended: new Date(last).toISOString(),
         actor: typeof state.actor === 'string' ? state.actor : null,
         gates: entries.filter((e) => e.kind === 'gate').map((e) => ({ id: String(e.id), result: String(e.result) })),
+        shipped: entries.some((e) => e.kind === 'side_effect' && shipAction(e.action)),
         cost_usd: sessions.length && costs.every((c) => typeof c === 'number') ? round4(costs.reduce((n, c) => n + c, 0)) : null,
       });
     }
