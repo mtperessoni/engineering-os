@@ -27,6 +27,7 @@ w(path.join(core, 'playbooks', 'demo', 'SKILL.md'), '---\nname: demo\ndescriptio
 w(path.join(core, 'agents', 'helper.md'), '# helper\n');
 w(path.join(core, 'tools', 'install-skill.mjs'), fs.readFileSync(INSTALL, 'utf8'));
 w(path.join(core, 'unrelated', 'x.txt'), 'x');
+w(path.join(core, 'docs', 'a.md'), '# a\n');
 // A fake fixture preparer: logs its argv and the Vault it sees, makes or removes the folder.
 w(path.join(core, 'evals', 'fixtures', 'prepare.mjs'), `
 import fs from 'node:fs';
@@ -47,7 +48,7 @@ const prompt = process.argv[process.argv.indexOf('-p') + 1];
 const cfg = process.env.CLAUDE_CONFIG_DIR;
 const skills = fs.existsSync(path.join(cfg, 'skills')) ? fs.readdirSync(path.join(cfg, 'skills')) : [];
 const out = (o) => console.log(JSON.stringify(o));
-if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ argv: process.argv.slice(2), cfg, core: process.env.EOS_CORE, vault: process.env.EOS_VAULT ?? null, cwd: process.cwd(), skills, claude: fs.existsSync(path.join(cfg, 'CLAUDE.md')) ? fs.readFileSync(path.join(cfg, 'CLAUDE.md'), 'utf8') : null, agents: fs.existsSync(path.join(cfg, 'agents')) ? fs.readdirSync(path.join(cfg, 'agents')) : [] }) + '\\n');
+if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ argv: process.argv.slice(2), cfg, core: process.env.EOS_CORE, vault: process.env.EOS_VAULT ?? null, cwd: process.cwd(), ls: fs.readdirSync(process.cwd()).sort(), docs: fs.existsSync(path.join(process.cwd(), 'docs', 'a.md')), skills, claude: fs.existsSync(path.join(cfg, 'CLAUDE.md')) ? fs.readFileSync(path.join(cfg, 'CLAUDE.md'), 'utf8') : null, agents: fs.existsSync(path.join(cfg, 'agents')) ? fs.readdirSync(path.join(cfg, 'agents')) : [] }) + '\\n');
 if (prompt.startsWith('You are a grader')) {
   out({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, duration_ms: 5, usage: { input_tokens: 1, output_tokens: 1 }, result: 'thinking...\\n' + (process.env.FAKE_JUDGE ?? '{"pass": true, "evidence": "looks right"}') });
   process.exit(0);
@@ -249,6 +250,20 @@ test('a fixture case: the template is passed, and the trial gets a scratch Vault
   const none = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', path.join(tmp, 'o-fx2'), '--harness', `node ${fake}`, '--vault', path.join(tmp, 'no-such-vault')]);
   assert.equal(none.status, 64);
   assert.match(none.stderr, /template/);
+});
+
+test('a `cwd: core` case: the trial dir is a copy of the arm (rules, playbooks, docs, agents; not tools or evals), and `{repo}` in a code grader is the repository', T, () => {
+  const c = makeCase('corecopy', { cwd: 'core', graders: { '01.md': '---\ntype: code\ncommand: node -e "require(\'fs\').accessSync(process.argv[1])" "{repo}/rules/bootstrap.md"\n---\nthe repository path is substituted\n' } });
+  const out = path.join(tmp, 'o-core'); const log = path.join(tmp, 'core.log');
+  const r = run(['run', '--cases', c, '--arms', 'prev=v1,new=v2', '--trials', '1', '--out', out, '--harness', `node ${fake}`], { FAKE_LOG: log });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const trial = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => !x.argv[x.argv.indexOf('-p') + 1].startsWith('You are a grader'));
+  assert.equal(trial.length, 2);
+  for (const a of trial) {
+    assert.deepEqual(a.ls, ['agents', 'docs', 'playbooks', 'rules']);
+    assert.equal(a.docs, true);
+  }
+  for (const x of records(out)) assert.equal(x.pass, true, JSON.stringify(x.graders));
 });
 
 test('a second run into the same --out keeps the first run transcripts and adds its trials', T, () => {
