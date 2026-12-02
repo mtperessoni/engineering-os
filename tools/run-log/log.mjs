@@ -699,9 +699,10 @@ export function writeDigest(vault, d) {
   const s8 = String(d.session).slice(0, 8);
   const dir = logsDir(vault, d.project, d.subject);
   const file = path.join(dir, `${(d.started || new Date().toISOString()).slice(0, 10)}-${s8}.yaml`);
-  const root = path.join(vault, 'projects');
-  for (const p of isDir(root) ? fs.readdirSync(root) : []) {
-    const td = ticketsDir(vault, p);
+  // In-repo (plan 070): only the repository's artifacts root, which needs no Vault; else every project of the Vault.
+  const root = ARTIFACTS_ROOT ? null : path.join(vault, 'projects');
+  const tds = root ? (isDir(root) ? fs.readdirSync(root).map((p) => ticketsDir(vault, p)) : []) : [ARTIFACTS_ROOT];
+  for (const td of tds) {
     for (const sub of isDir(td) ? fs.readdirSync(td) : []) {
       const sd = path.join(td, sub, 'logs');
       if (!isDir(sd)) continue;
@@ -738,12 +739,19 @@ export function digestFile(transcript, { vault, source = 'manual', now = new Dat
     if (s) c.subject = short(s, 100);
   }
   const repo = repoName(body.cwd);
-  const { subject, from } = subjectOf(body, { repo, prefixes: prefixesOf(vault) });
-  const project = projectOf(vault, body.cwd, from === 'ticket' ? subject : undefined);
+  // Plan 070: a session in an in-repo project files its digest under that repository's artifacts root, Vault or not.
+  let local = null;
+  if (body.cwd && isDir(body.cwd)) { try { const r = inRepoResult({ cwd: body.cwd }); if (r?.status === 0) local = r; } catch { /* not in-repo */ } }
+  const prefixes = local ? (Array.isArray(local.prefixes) ? local.prefixes : []) : prefixesOf(vault);
+  const { subject, from } = subjectOf(body, { repo, prefixes });
+  const project = local ? String(local.id) : projectOf(vault, body.cwd, from === 'ticket' ? subject : undefined);
   const digest = { v: 2, session, source, digested: now.toISOString(), project, subject, subject_from: from, repo, summary: null, ...body };
   if (project === 'fixture') digest.eval = true;
   digest.summary = summaryOf(digest);
-  return { file: writeDigest(vault, digest), digest };
+  if (!local) return { file: writeDigest(vault, digest), digest };
+  const before = ARTIFACTS_ROOT;
+  ARTIFACTS_ROOT = path.resolve(local.artifacts);
+  try { return { file: writeDigest(vault, digest), digest, inRepo: true }; } finally { ARTIFACTS_ROOT = before; }
 }
 
 /** The newest run folder of a subject by its state.yaml `started` (the folder name when it has none), or null. */
@@ -888,8 +896,10 @@ export function runHook(input, { vault, write = () => {}, inline = false, spawnF
       if (!ev.transcript_path) throw new Error('SessionEnd without transcript_path');
       if (!fs.existsSync(ev.transcript_path)) return 0; // a session closed before its first message wrote nothing to digest
       const { digest } = digestFile(ev.transcript_path, { vault, source: 'hook' });
-      markCursor(vault, ev.transcript_path);
-      joinDerived(vault, digest, spawnFn);
+      if (vault) { // the cursor and the derived-line join live in the Vault; an in-repo developer has none
+        markCursor(vault, ev.transcript_path);
+        joinDerived(vault, digest, spawnFn);
+      }
     } else if (ev.hook_event_name === 'SessionStart') {
       if (inline) catchup({ vault, skip: ev.session_id });
       else {

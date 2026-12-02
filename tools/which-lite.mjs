@@ -194,7 +194,7 @@ export function inRepoResult({ cwd, hint }) {
   const keys = repos.map((r) => r.key);
   const picked = hit.length === 1 ? [hit[0].key] : keys.length === 1 ? keys : keys.length === 0 ? [path.basename(main)] : hit.length > 1 ? hit.map((r) => r.key) : keys;
   return {
-    status: 0, mode: 'in-repo', id: String(p.id ?? path.basename(main)), repo: picked.length === 1 ? picked[0] : '?', candidates: picked.length === 1 ? [] : picked,
+    status: 0, mode: 'in-repo', id: String(p.id ?? path.basename(main)), prefixes, repo: picked.length === 1 ? picked[0] : '?', candidates: picked.length === 1 ? [] : picked,
     vault: null, scope: `${fwd(f.root)}/`, ...inRepoRoots(f.root, commonReal), checkout: picked.length === 1 ? [[picked[0], fwd(main)]] : [], notes: [],
   };
 }
