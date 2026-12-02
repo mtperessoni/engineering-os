@@ -27,8 +27,8 @@ import crypto from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { scanLines, redact } from '../scan/usecases.mjs';
 import { CREDENTIAL } from '../run-state/ledger.mjs';
-import { loadProjects, resolveProject } from '../which-lite.mjs';
-import { locateVault } from '../lib/locate.mjs';
+import { loadProjects, resolveProject, inRepoResult } from '../which-lite.mjs';
+import { locateVault, ticketsDir as locateTicketsDir, parseRunName } from '../lib/locate.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
@@ -604,7 +604,9 @@ const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { retu
 export const safe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^\.+/, '').slice(0, 80) || '_'; // never `..`
 // Every subject's records sit in one folder inside its project, <Vault>/projects/<project>/tickets/<subject>/
 // (plans 009 and 011): runs/ and logs/.
-export const ticketsDir = (vault, project) => path.join(vault, 'projects', safe(project), 'tickets');
+// Plan 070: the path comes from locate.mjs; an in-repo project (no Vault) sets the resolver's artifacts root instead.
+let ARTIFACTS_ROOT = null;
+export const ticketsDir = (vault, project) => ARTIFACTS_ROOT ?? locateTicketsDir(vault, safe(project));
 const logsDir = (vault, project, subject) => path.join(ticketsDir(vault, project), safe(subject), 'logs');
 const rmdirIfEmpty = (d) => { try { if (fs.readdirSync(d).length === 0) fs.rmdirSync(d); } catch { /* gone or not empty */ } };
 
@@ -713,7 +715,7 @@ export function appendNote(vault, { project, subject, result, title, did, left, 
   const row = { ts: now.toISOString(), result };
   if (session) row.session = String(session);
   // run: the run folder the note is about (plan 069 S4-5), given or the subject's newest, so an audit joins note and run.
-  if (run != null && !/^[a-z][a-z0-9-]*-r\d+$/.test(String(run))) throw new Error('run must look like <playbook>-r<N>');
+  if (run != null && !(/^[a-z][a-z0-9-]*$/.test(String(run)) && parseRunName(String(run)))) throw new Error('run must look like <playbook>-<yyyymmdd>-<4 hex> (or the old <playbook>-r<N>)');
   const runName = run ?? newestRun(vault, project, subject, session);
   if (runName) row.run = runName;
   // title: the work's headline; did: what it achieved, in a sentence or two (plan 013 D6). Both read by the cockpit.
@@ -867,7 +869,11 @@ function main(argv) {
     try { input = fs.readFileSync(0, 'utf8'); } catch { /* no stdin */ }
     return runHook(input, { vault });
   }
-  if (!vault) { console.error('run-log: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
+  // `note` and `brief` also serve an in-repo project (plan 070 D15): its artifacts root replaces the Vault's, and no Vault is needed.
+  let local = null;
+  if (cmd === 'note' || cmd === 'brief') { try { local = inRepoResult({ cwd: path.resolve(opt('--cwd', process.cwd())) }); } catch { local = null; } }
+  if (local?.status === 0) ARTIFACTS_ROOT = path.resolve(local.artifacts); else local = null;
+  if (!vault && !local) { console.error('run-log: no Vault (set EOS_VAULT or write local/vault.path)'); return 2; }
   try {
     if (cmd === 'digest' && rest[0]) { console.log(digestFile(path.resolve(rest[0]), { vault, source: opt('--source', 'manual') }).file); return 0; }
     if (cmd === 'catchup') { catchup({ vault, skip: opt('--skip'), days: Number(opt('--days', 7)) }); return 0; }
@@ -888,7 +894,7 @@ function main(argv) {
           process.exitCode = 2;
           return;
         }
-        const project = opt('--project') ?? projectOf(vault, path.resolve(opt('--cwd') ?? process.cwd()));
+        const project = opt('--project') ?? local?.id ?? projectOf(vault, path.resolve(opt('--cwd') ?? process.cwd()));
         if (project.startsWith('_')) return;
         const lines = rest.includes('--full') ? subjectFull(vault, project, subject) : section ? subjectSection(vault, project, subject, section) : subjectBrief(vault, project, subject);
         if (lines.length) console.log(lines.join('\n'));
@@ -899,11 +905,12 @@ function main(argv) {
       const now = new Date();
       const cwd = path.resolve(opt('--cwd', process.cwd()));
       const sub = opt('--subject') ? { subject: opt('--subject'), from: 'given' } : noteSubject(vault, cwd, now);
-      const project = opt('--project') ?? projectOf(vault, cwd, sub.from === 'ticket' || sub.from === 'given' ? sub.subject : undefined);
+      const project = opt('--project') ?? local?.id ?? projectOf(vault, cwd, sub.from === 'ticket' || sub.from === 'given' ? sub.subject : undefined);
       const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID;
       console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), title: opt('--title'), did: opt('--did'), left: opt('--left'), wrong: opt('--wrong'), candidate: opt('--candidate'), run: opt('--run'), session, now }));
       const nudge = auditNudge(vault, project);
       if (nudge) console.log(nudge);
+      if (local) return 0; // the derived metrics line (eval collect) is the owner's Vault only
       // Plan 056 slice 2a: the run's derived metrics line, from the run the session wrote to (else the subject's newest).
       // Loaded here so the session hook never pulls in collect; a failure never fails the note.
       import('../eval/collect.mjs').then(({ deriveRuns }) => {
@@ -913,7 +920,7 @@ function main(argv) {
       return 0;
     }
   } catch (e) { console.error(`run-log: ${e.message}`); return 1; }
-  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--candidate ..] [--run <playbook>-r<N>]');
+  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--candidate ..] [--run <run folder name>]');
   return 2;
 }
 

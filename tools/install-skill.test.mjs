@@ -206,7 +206,7 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     const s0 = text.split(/^## /m).find((s) => s.startsWith('S0')) ?? '';
     // Either S0 reads the contract first, or (plan 020) it opens with a phase file that reads the contract by section.
     const s0Phase = s0.match(/Read `(references\/phases\/[\w.-]+\.md)`/)?.[1];
-    const s0Reads = /Read `shared\/run-contract\.md` first/.test(s0)
+    const s0Reads = /Read `shared\/(run-contract|gates)\.md` first/.test(s0)
       || (s0Phase && /Read `shared\/run-contract\.md` by section/.test(fs.readFileSync(path.join(src, s0Phase), 'utf8')));
     if (!isSkill) assert.ok(s0Reads, `${name}: S0 tells the reader to read shared/run-contract.md first, or through its first phase file by section`);
     const target = tmp();

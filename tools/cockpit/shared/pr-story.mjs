@@ -64,7 +64,7 @@ function runEvents(/** @type {any} */ run, /** @type {Set<string>} */ staleRuns)
   const out = [];
   const from = stamp(run.started);
   if (from !== null) {
-    const no = /-(r\d+)$/.exec(run.folder ?? '')?.[1] ?? run.run ?? '';
+    const no = /-(r\d+|\d{8}-[0-9a-f]{4})$/.exec(run.folder ?? '')?.[1] ?? run.run ?? '';
     out.push({ t: from, to: stamp(run.updated) ?? from, lane: 'agents', kind: 'run', tone: RUN_TONE[pipelineResult(run, { stale: staleRuns.has(run.id) })] ?? '', text: `${PLAYBOOK[run.playbook] ?? run.playbook ?? 'Run'} ${no}`.trim(), run: run.id });
   }
   for (const v of run.reviews ?? []) {

@@ -131,6 +131,10 @@ test('the shared state.yaml template parses in the subset and passes validation 
   const run = runDir();
   fs.copyFileSync(TEMPLATE, path.join(run, 'state.yaml'));
   assert.deepEqual(validateRun(run), []);
+  // Plan 070: a new-style folder takes its own name as `run` (the `new` command writes it).
+  const fresh = runDir('bug-resolution-20261202-a1f3');
+  fs.writeFileSync(path.join(fresh, 'state.yaml'), fs.readFileSync(TEMPLATE, 'utf8').replace(/^run:[^\n]*$/m, 'run: bug-resolution-20261202-a1f3'));
+  assert.deepEqual(validateRun(fresh), []);
 });
 
 test('CLI: append, has exit codes, validate exit code with the line number', T, () => {
@@ -761,8 +765,10 @@ test('append writes a step line\'s next and progress, updated and elapsed_min in
   const mins = Math.floor((Date.parse(obj.ts) - Date.parse(started)) / 60000);
   assert.ok(mins >= 29, 'the half hour since the start counts as work');
   assert.match(after, new RegExp(`^elapsed_min: ${mins}$`, 'm'));
-  const keep = (t) => t.split('\n').filter((l) => !/^(next|progress|updated|elapsed_min):/.test(l)).join('\n');
+  const keep = (t) => t.split('\n').filter((l) => !/^(next|progress|updated|elapsed_min|actor):/.test(l)).join('\n');
   assert.equal(keep(after), keep(before));
+  // The actor is the one other line the tool adds (once, from git), never a model-written field.
+  assert.ok((after.match(/^actor: /gm) || []).length <= 1, 'at most one actor line (none when git has no e-mail)');
   assert.deepEqual(validateRun(run), []);
 });
 
