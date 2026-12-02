@@ -879,9 +879,15 @@ export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, no
   if (res.status === 2) throw new Error(`the project cannot be resolved (${res.reason}); run which-lite.mjs`);
   const runs = runsDir(res.artifacts, subject);
   const existing = fs.existsSync(runs) ? fs.readdirSync(runs, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
+  // In-repo, the artifacts branch carries other developers' runs: their open runs are data (D9), never a run to resume.
+  const me = res.mode === 'in-repo' ? deriveActor({}, cwd) : '';
   for (const n of existing) { // re-entry (run contract §4): an open run of this playbook is resumed, not duplicated
     if (parseRunName(n)?.playbook !== playbook) continue;
-    try { if (!CLOSED.includes(parse(fs.readFileSync(path.join(runs, n, STATE), 'utf8')).status)) return { open: path.join(runs, n).replace(/\\/g, '/'), name: n }; } catch { /* no readable state: not a run to resume */ }
+    try {
+      const st = parse(fs.readFileSync(path.join(runs, n, STATE), 'utf8'));
+      if (me && typeof st.actor === 'string' && st.actor && st.actor !== me) continue;
+      if (!CLOSED.includes(st.status)) return { open: path.join(runs, n).replace(/\\/g, '/'), name: n };
+    } catch { /* no readable state: not a run to resume */ }
   }
   const started = now.toISOString();
   const name = newRunName(playbook, { now, taken: new Set(existing) });
