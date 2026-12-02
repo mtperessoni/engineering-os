@@ -6,7 +6,7 @@ Status: drafted 2026-11-27, size L ([R-DEL-05]: it crosses the Core and Vault st
 - slice 11, the field gaps of that kit ([Slice 11 log](#slice-11-log)).
 
 Open (2026-12-02):
-- the Core slices 2, 4, 5, 6, 7 and 8, each in its own session. Slice 6 (`build --upgrade`) is next, so a built kit takes template changes without copying by hand;
+- the Core slices 2, 4, 5, 6, 7 and 8, each in its own session, in the Order below (slice 2 next). Slice 6 (`build --upgrade`) is proposed to move ahead, so a built kit takes template changes without copying by hand, but that is the owner's call;
 - the project `a` slices 9a, 9b and 10, in that project's session.
 
 **Request.** The owner asked for an end-to-end scan of every run, Vault record, history, e2e run and flow followed so far, to make the kit faster:
