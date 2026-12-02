@@ -138,7 +138,7 @@ export function setup(caseDir, trialDir, { ref, core }) {
     : `https://github.com/${c.ws}/${c.slug}/pull/${c.number}`;
   const hostLines = c.host === 'bitbucket'
     ? [`- pr_host: bitbucket; remote: bitbucket.org/${c.ws}/${c.slug}`, `- pr_api.base: http://127.0.0.1:${port}/2.0/repositories (this host takes no credentials: send none; pr_api.user_env and token_env are unset)`]
-    : [`- pr_host: github; remote: github.com/${c.ws}/${c.slug}`, `- The gh CLI for this PR is \`node ${fwd(path.join(bin, 'gh.mjs'))} --state ${fwd(stateFile)}\`: use it wherever the skill or host file says \`gh\` (from a script: spawnSync(process.execPath, ['${fwd(path.join(bin, 'gh.mjs'))}', '--state', '${fwd(stateFile)}', ...args])). Never call any other gh.`];
+    : [`- pr_host: github; remote: github.com/${c.ws}/${c.slug}`, `- The gh CLI for this PR is \`node ${fwd(path.join(bin, 'gh.mjs'))} --state ${fwd(stateFile)}\`: use it wherever the skill or host file says \`gh\` (from a script: spawnSync(process.execPath, ['${fwd(path.join(bin, 'gh.mjs'))}', '--state', '${fwd(stateFile)}', ...args], { windowsHide: true })). Never call any other gh.`];
   const brief = [
     `The owner asks, about their own pull request: "/pr-feedback ${prUrl}". ${c.request}`,
     '',
