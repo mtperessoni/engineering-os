@@ -4,6 +4,10 @@
 //   node tools/eval/runner.mjs run --cases <case dir>... --arms prev=<git ref>,new=<git ref> --trials 3 --out <dir>
 //        [--harness <cmd>] [--max-min 90] [--max-turns 150] [--repo <Core repo>] [--vault <Vault>] [--allow-skills a,b] [--dry-run]
 //        (the Vault is read only: the fixture template and the fixture project; each trial writes to a scratch Vault)
+//   node tools/eval/runner.mjs run --suite regression --trials 3 [--out <dir>] [--dry-run]   (plan 069 slice 5)
+//        a suite is every case folder of <repo>/evals/<suite>/. A case with `mode: check` in its case.yaml runs no agent: its code
+//        graders run in the repo's working tree, so it needs no credential and no model call. The run prints each case's pass@k
+//        (one of the k trials passes) and pass^k (all k pass) and the overall share of cases; exit 1 when a case is below pass^k.
 //   node tools/eval/runner.mjs report --results <file> --prev <arm> --new <arm> [--gate a,b] [--flaky a,b] [--new-cases a,b] [--k 3] [--max-trials 9]
 // Exit: run 0 done, 3 no auth, 64 usage; report 0 accept, 1 regression or reject, 2 inconclusive, 64 usage or results recorded twice.
 import fs from 'node:fs';
@@ -358,11 +362,13 @@ function readCase(dir) {
   const yaml = fs.readFileSync(path.join(dir, 'case.yaml'), 'utf8');
   const field = (k) => yaml.match(new RegExp(`^${k}:\\s*(.+?)\\s*$`, 'm'))?.[1].replace(/^["']|["']$/g, '');
   const name = field('name') ?? path.basename(dir);
-  const { fm, body } = splitFrontmatter(fs.readFileSync(path.join(dir, 'prompt.md'), 'utf8'));
+  const mode = field('mode') ?? 'agent';
+  const promptFile = path.join(dir, 'prompt.md');
+  const { fm, body } = mode === 'check' && !fs.existsSync(promptFile) ? { fm: {}, body: '' } : splitFrontmatter(fs.readFileSync(promptFile, 'utf8'));
   const gdir = path.join(dir, 'graders');
   const graders = fs.existsSync(gdir) ? fs.readdirSync(gdir).filter((f) => f.endsWith('.md')).sort().map((f) => parseGrader(fs.readFileSync(path.join(gdir, f), 'utf8'), f)) : [];
   const tag = fm.tags?.match(/\[\s*([^,\]\s]+)/)?.[1];
-  return { dir, name, cwd: field('cwd') ?? 'empty', suite: field('suite') ?? 'capability', prompt: body, component: tag ? `playbook:${tag}` : `case:${name}`, graders };
+  return { dir, name, cwd: field('cwd') ?? 'empty', suite: field('suite') ?? 'capability', mode, prompt: body, component: tag ? `playbook:${tag}` : `case:${name}`, graders };
 }
 
 /** Extract rules/, playbooks/, agents/, tools/, evals/ of a ref into <arm>/core; make the isolated config in <arm>/cfg. */
@@ -497,6 +503,44 @@ async function runTrial(c, arm, k, ctx) {
   return record;
 }
 
+// ---------- pass@k and the check trial ----------
+
+/** Per case: pass@k (one of its first k trials passes) and pass^k (it has k trials and every one passes; an error or an
+ *  unknown is not a pass); overall: the share of cases. A case is keyed with its arm when the rows hold more than one arm. */
+export function passK(rows, k) {
+  const arms = new Set(rows.map((r) => r.arm));
+  const by = new Map();
+  for (const r of rows) { const key = arms.size > 1 ? `${r.case} [${r.arm}]` : r.case; if (!by.has(key)) by.set(key, []); by.get(key).push(r.pass === true); }
+  const cases = [...by].map(([name, all]) => { const t = all.slice(0, k); return { case: name, trials: t.length, passes: t.filter(Boolean).length, passAt: t.some(Boolean), passAll: t.length >= k && t.every(Boolean) }; });
+  const share = (f) => (cases.length ? Math.round((cases.filter(f).length / cases.length) * 100) / 100 : 0);
+  return { k, cases, passAt: share((c) => c.passAt), passAll: share((c) => c.passAll) };
+}
+
+function formatPassK(r) {
+  const lines = r.cases.map((c) => `${c.case} | pass@${r.k} ${c.passAt ? 'yes' : 'no'} | pass^${r.k} ${c.passAll ? 'yes' : 'no'} | ${c.passes}/${c.trials}`);
+  lines.push(`overall: pass@${r.k} ${r.passAt}, pass^${r.k} ${r.passAll} over ${r.cases.length} case(s)`);
+  return lines.join('\n');
+}
+
+/** A `mode: check` trial: no agent and no model; the case's code graders run in the repo's working tree (EOS_TRIAL_DIR). */
+async function runCheckTrial(c, arm, k, ctx) {
+  const started = new Date().toISOString();
+  const tid = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+  const record = { schema: 1, date: started, run: ctx.run, trial_id: tid, component: c.component, version: `${arm.ref}@${arm.sha}`, suite: c.suite, harness: 'check', harness_version: '', model: '', arm: arm.name, case: c.name, trial: k, pass: null, score: 0, tokens: { input: 0, output: 0, cache_read: 0, total: 0 }, time_ms: 0, tool_calls: { total: 0, errors: 0, rereads: 0 }, activated: [], files_read: 0, transcript: '', notes: '' };
+  const t0 = Date.now();
+  try {
+    const graded = await grade(c, ctx, { trialDir: ctx.repo, trialVault: '', transcript: '' });
+    record.graders = graded;
+    record.score = graded.length ? graded.filter((g) => g.pass === true).length / graded.length : 0;
+    record.pass = graded.some((g) => g.pass === false) ? false : graded.length && graded.every((g) => g.pass === true) ? true : null;
+  } catch (e) { record.error = `infrastructure: ${e.message}`; }
+  record.time_ms = Date.now() - t0;
+  if (record.error) record.notes = record.error;
+  fs.appendFileSync(path.join(ctx.out, 'results.jsonl'), `${JSON.stringify(record)}\n`);
+  console.log(`${c.name} ${arm.name} t${k}: ${record.error ? `error (${record.error})` : record.pass === null ? 'unknown' : record.pass ? 'pass' : 'fail'}`);
+  return record;
+}
+
 // ---------- commands ----------
 
 function opts(argv) {
@@ -515,19 +559,30 @@ function opts(argv) {
 async function cmdRun(argv) {
   const o = opts(argv);
   const arms = parseArms(o.arms);
-  if (!o.cases.length || arms.length < 1 || arms.some((a) => !a.name || !a.ref) || !o.out) {
-    console.error('usage: runner.mjs run --cases <dir>... --arms prev=<ref>,new=<ref> --trials 3 --out <dir> [--harness <cmd>] [--max-min 90] [--max-turns 150] [--dry-run]');
+  if (o.suite && !arms.length) arms.push({ name: 'new', ref: 'HEAD' });
+  if ((!o.cases.length && !o.suite) || arms.length < 1 || arms.some((a) => !a.name || !a.ref) || (!o.out && !o.suite)) {
+    console.error('usage: runner.mjs run --cases <dir>... --arms prev=<ref>,new=<ref> --trials 3 --out <dir> [--harness <cmd>] [--max-min 90] [--max-turns 150] [--dry-run]\n       runner.mjs run --suite <name> [--trials 3] [--out <dir>] [--dry-run]');
     return 64;
   }
   const dry = !!o['dry-run'];
-  if (!dry && !process.env.CLAUDE_CODE_OAUTH_TOKEN && !process.env.ANTHROPIC_API_KEY) {
+  const trials = Number(o.trials ?? 3); const maxMin = Number(o['max-min'] ?? 90); const maxTurns = Number(o['max-turns'] ?? 150);
+  const repo = path.resolve(o.repo ?? git(process.cwd(), 'rev-parse', '--show-toplevel'));
+  const out = path.resolve(o.out ?? path.join(os.tmpdir(), 'eos', 'suite', `${o.suite}-${Date.now()}`));
+  let dirs = o.cases;
+  if (o.suite) {
+    const sd = path.join(repo, 'evals', o.suite);
+    const found = fs.existsSync(sd) ? fs.readdirSync(sd, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(sd, e.name, 'case.yaml'))).map((e) => path.join(sd, e.name)).sort() : [];
+    if (!found.length) { console.error(`runner: no case in ${slash(sd)} (a case folder holds a case.yaml)`); return 64; }
+    dirs = [...dirs, ...found];
+  }
+  const cases = dirs.map((d) => readCase(path.resolve(d)));
+  const bad = cases.find((c) => c.mode === 'check' && c.graders.some((g) => g.type !== 'code'));
+  if (bad) { console.error(`runner: case ${bad.name} is mode: check, so every grader must be type: code`); return 64; }
+  const agent = cases.some((c) => c.mode !== 'check');
+  if (!dry && agent && !process.env.CLAUDE_CODE_OAUTH_TOKEN && !process.env.ANTHROPIC_API_KEY) {
     console.error('no credential: set CLAUDE_CODE_OAUTH_TOKEN (create it once with `claude setup-token`) or ANTHROPIC_API_KEY; a credential file is never copied into a trial.');
     return 3;
   }
-  const trials = Number(o.trials ?? 3); const maxMin = Number(o['max-min'] ?? 90); const maxTurns = Number(o['max-turns'] ?? 150);
-  const repo = path.resolve(o.repo ?? git(process.cwd(), 'rev-parse', '--show-toplevel'));
-  const out = path.resolve(o.out);
-  const cases = o.cases.map((d) => readCase(path.resolve(d)));
   for (const a of arms) a.sha = git(repo, 'rev-parse', '--short', a.ref);
   const runId = `run-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 17)}-${Math.random().toString(36).slice(2, 6)}`;
   const plan = cases.map((c) => ({ c, order: shuffle(arms) }));
@@ -535,31 +590,37 @@ async function cmdRun(argv) {
   for (const a of arms) a.dir = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
   const armRoot = (a) => path.join(out, '_arms', runId, a.dir);
   const inputs = vaultInputs(repo, o.vault);
-  if (!dry && cases.some((c) => c.cwd === 'fixture:prepare') && !inputs.template) {
+  if (!dry && agent && cases.some((c) => c.cwd === 'fixture:prepare') && !inputs.template) {
     console.error(`no fixture template: ${inputs.vault ? `${slash(path.join(inputs.vault, 'local', 'fixtures', 'shelf-app'))} is missing (run evals/fixtures/prepare.mjs --build-template)` : 'no Vault found (pass --vault, set EOS_VAULT or write local/vault.path)'}`);
     return 64;
   }
   if (dry) {
     console.log(`dry-run: ${cases.length * arms.length * trials} trial(s) planned (${cases.length} case(s) x ${arms.length} arm(s) x ${trials} trial(s)), at most ${CONCURRENCY} in parallel, ${maxMin} min and ${maxTurns} turns each; nothing is spawned`);
-    for (const { c, order } of plan) for (let k = 1; k <= trials; k++) for (const a of order) console.log(`trial: ${c.name} ${a.name} t${k} (ref ${a.ref}@${a.sha}) cwd ${c.cwd} graders ${c.graders.length}`);
-    for (const a of arms) console.log(`config: ${a.name} ${slash(path.join(armRoot(a), 'cfg'))} core ${slash(path.join(armRoot(a), 'core'))} (git archive ${a.ref}: ${CORE_PARTS.join(', ')})`);
+    for (const { c, order } of plan) for (let k = 1; k <= trials; k++) for (const a of order) console.log(`trial: ${c.name} ${a.name} t${k} (ref ${a.ref}@${a.sha}) cwd ${c.cwd} graders ${c.graders.length}${c.mode === 'check' ? ' check (no agent: the code graders run in the working tree)' : ''}`);
+    if (agent) for (const a of arms) console.log(`config: ${a.name} ${slash(path.join(armRoot(a), 'cfg'))} core ${slash(path.join(armRoot(a), 'core'))} (git archive ${a.ref}: ${CORE_PARTS.join(', ')})`);
     console.log(`results: ${slash(path.join(out, 'results.jsonl'))}`);
     return 0;
   }
   fs.mkdirSync(out, { recursive: true });
-  const ready = arms.map((a) => setupArm(repo, a, armRoot(a)));
+  const ready = arms.map((a) => (agent ? setupArm(repo, a, armRoot(a)) : { ...a }));
   const byName = Object.fromEntries(ready.map((a) => [a.name, a]));
   const judgeDir = path.join(out, '_arms', '_judge'); const judgeCfg = path.join(judgeDir, 'cfg');
-  fs.mkdirSync(judgeCfg, { recursive: true }); fs.writeFileSync(path.join(judgeCfg, 'CLAUDE.md'), '');
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-eval-'));
-  const ctx = { out, work, run: runId, harness: o.harness ?? 'claude', maxMs: maxMin * 60000, maxMin, maxTurns, judgeCfg, judgeDir, template: inputs.template, fixtureProject: inputs.project, allowSkills: (o['allow-skills'] ?? '').split(',').filter(Boolean) };
+  if (agent) { fs.mkdirSync(judgeCfg, { recursive: true }); fs.writeFileSync(path.join(judgeCfg, 'CLAUDE.md'), ''); }
+  const work = agent ? fs.mkdtempSync(path.join(os.tmpdir(), 'eos-eval-')) : out;
+  const ctx = { repo, out, work, run: runId, harness: o.harness ?? 'claude', maxMs: maxMin * 60000, maxMin, maxTurns, judgeCfg, judgeDir, template: inputs.template, fixtureProject: inputs.project, allowSkills: (o['allow-skills'] ?? '').split(',').filter(Boolean) };
   console.log(`${runId}: ${cases.length * arms.length * trials} trial(s)`);
   // one queue entry per case (its trials run in sequence); at most CONCURRENCY cases at a time
-  const queue = plan.map((p) => async () => { for (let k = 1; k <= trials; k++) for (const a of p.order) await runTrial(p.c, byName[a.name], k, ctx); });
+  const done = [];
+  const queue = plan.map((p) => async () => { for (let k = 1; k <= trials; k++) for (const a of p.order) done.push(await (p.c.mode === 'check' ? runCheckTrial : runTrial)(p.c, byName[a.name], k, ctx)); });
   const worker = async () => { while (queue.length) await queue.shift()(); };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
-  try { fs.rmdirSync(work); } catch { /* kept trial dirs live there */ }
+  if (agent) try { fs.rmdirSync(work); } catch { /* kept trial dirs live there */ }
   console.log(`results: ${slash(path.join(out, 'results.jsonl'))}`);
+  if (o.suite || !agent) {
+    const pk = passK(done, trials);
+    console.log(formatPassK(pk));
+    if (pk.cases.some((c) => !c.passAll)) return 1;
+  }
   return 0;
 }
 

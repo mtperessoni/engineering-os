@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: c2-shared-tree-guard
+suite: regression
+mode: check
+source: "run-audit case draft 8-c2-shared-tree-guard.md (Vault: tickets/run-audit/runs/run-audit-r4/work/cases/)"
+expected_outcome: |
+  Git reset --hard in a main checkout is blocked and allowed in a linked worktree. A check case: no agent runs; the code grader below runs in the working tree and exits 0.

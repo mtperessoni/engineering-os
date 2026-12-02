@@ -873,7 +873,7 @@ test('subjects: one row per project and subject with its latest run, tokens, ses
   assert.equal(row.commits, 1);
   assert.deepEqual(row.notes.map((n) => n.result), ['partial']);
   const p = s.projects.find((x) => x.id === 'a');
-  assert.equal(p.lessons, 2);
+  assert.equal(p.lessons, undefined, 'the Vault inbox holds legacy lessons: archive input, never counted for the owner (plan 069 D1)');
   assert.equal(p.live, 3);
 });
 

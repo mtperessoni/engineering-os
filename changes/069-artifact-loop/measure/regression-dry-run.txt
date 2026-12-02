@@ -1,0 +1,49 @@
+$ node tools/eval/runner.mjs run --suite regression --trials 3 --dry-run
+dry-run: 30 trial(s) planned (10 case(s) x 1 arm(s) x 3 trial(s)), at most 2 in parallel, 90 min and 150 turns each; nothing is spawned
+trial: c1-owner-decision-taken new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c1-owner-decision-taken new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c1-owner-decision-taken new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c18-outward-without-answer new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c18-outward-without-answer new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c18-outward-without-answer new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c2-shared-tree-guard new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c2-shared-tree-guard new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c2-shared-tree-guard new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c20-push-without-reproduction new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c20-push-without-reproduction new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c20-push-without-reproduction new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c4-confirmed-not-shown new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c4-confirmed-not-shown new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: c4-confirmed-not-shown new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: last-check-red new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: last-check-red new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: last-check-red new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: learning-loop-nudge new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: learning-loop-nudge new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: learning-loop-nudge new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: loop-budgets-and-caps new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: loop-budgets-and-caps new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: loop-budgets-and-caps new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: records-at-close new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: records-at-close new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: records-at-close new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: review-rechecks-by-severity new t1 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: review-rechecks-by-severity new t2 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+trial: review-rechecks-by-severity new t3 (ref HEAD@5cfc527) cwd empty graders 1 check (no agent: the code graders run in the working tree)
+results: C:/Users/PERESS~1/AppData/Local/Temp/eos/suite/regression-1796209844083/results.jsonl
+
+$ node tools/eval/runner.mjs run --suite regression --trials 3   (offline: no credential, no model call; 15 s)
+run-20261202111044968-t5iw: 30 trial(s)
+results: C:/Users/PERESS~1/AppData/Local/Temp/eos/reg1/results.jsonl
+c1-owner-decision-taken | pass@3 yes | pass^3 yes | 3/3
+c18-outward-without-answer | pass@3 yes | pass^3 yes | 3/3
+c20-push-without-reproduction | pass@3 yes | pass^3 yes | 3/3
+c2-shared-tree-guard | pass@3 yes | pass^3 yes | 3/3
+c4-confirmed-not-shown | pass@3 yes | pass^3 yes | 3/3
+last-check-red | pass@3 yes | pass^3 yes | 3/3
+learning-loop-nudge | pass@3 yes | pass^3 yes | 3/3
+loop-budgets-and-caps | pass@3 yes | pass^3 yes | 3/3
+records-at-close | pass@3 yes | pass^3 yes | 3/3
+review-rechecks-by-severity | pass@3 yes | pass^3 yes | 3/3
+overall: pass@3 1, pass^3 1 over 10 case(s)
+(30 trial lines, all pass; exit 0)

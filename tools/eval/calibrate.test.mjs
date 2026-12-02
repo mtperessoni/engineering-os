@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { splitOf, calibrate, readAudits, RUBRIC } from './calibrate.mjs';
+import { execFileSync } from 'node:child_process';
+import { splitOf, calibrate, readAudits, calibrateField, RUBRIC } from './calibrate.mjs';
 
 const T = { timeout: 10000 };
 
@@ -142,4 +143,50 @@ test('calibrate weighs each label by its stratum weight; the minimum counts stay
   const out = calibrate(labels, verdicts);
   assert.equal(out.J1.tpr, 0.75);
   assert.equal(out.J1.dev.fail, 2, 'raw count');
+});
+
+// plan 069 slice 5: the fidelity judge's field log, the owner's answer as the label.
+const F = (verdict, answer, item = 'STEP-1', run = 'r/x') => ({ run, item, verdict, answer });
+
+test('calibrateField: the owner answer is the label (A the spec performs it, B it does not); TPR and TNR follow', T, () => {
+  const rows = [
+    F('not performed', 'B', 'STEP-1', 'r/1'), // caught
+    F('unclear', 'B', 'STEP-2', 'r/1'), // caught
+    F('performed', 'B', 'STEP-3', 'r/2'), // missed
+    F('performed', 'A', 'STEP-1', 'r/3'), // kept
+    F('performed', 'A', 'STEP-2', 'r/3'), // kept
+    F('not performed', 'A', 'OBS-1', 'r/4'), // false alarm
+  ];
+  const r = calibrateField(rows);
+  assert.equal(r.n, 6); assert.equal(r.labelled, 6);
+  assert.deepEqual([r.caught, r.missed, r.kept, r.falseAlarms], [2, 1, 2, 1]);
+  assert.equal(r.tpr, 0.67); assert.equal(r.tnr, 0.67); assert.equal(r.agreement, 0.67);
+  assert.deepEqual(r.disagreements.map((d) => `${d.run}#${d.item}`), ['r/2#STEP-3', 'r/4#OBS-1']);
+});
+
+test('calibrateField: no owner answer is no label; "B then A" is labelled by the first answer; a rate with no label is null', T, () => {
+  const rows = [F('performed', null), F('performed', 'none: round 2 after rewrite'), F('performed', '-'), F('performed', ''), F('yes', 'A'), F('not performed then unclear', 'B then A'), F('not performed', 'A')];
+  const r = calibrateField(rows);
+  assert.equal(r.n, 7); assert.equal(r.labelled, 2); assert.equal(r.unlabelled, 4); assert.equal(r.unscored, 1);
+  assert.deepEqual([r.caught, r.falseAlarms], [1, 1]);
+  assert.equal(r.tpr, 1); assert.equal(r.tnr, 0);
+  assert.equal(calibrateField([F('performed', null)]).tpr, null);
+});
+
+test('calibrate --field reads the file and prints n, TPR, TNR, agreement and the disagreeing run ids; no --projects needed', T, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-cal-'));
+  const f = path.join(d, 'fj.jsonl');
+  fs.writeFileSync(f, [F('not performed', 'B', 'STEP-1', 'r/1'), F('performed', 'B', 'STEP-3', 'r/2'), 'not json'].map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join('\n'));
+  const out = execFileSync(process.execPath, [path.join(import.meta.dirname, 'calibrate.mjs'), '--field', f], { encoding: 'utf8' });
+  assert.match(out, /n 2/); assert.match(out, /TPR 0\.5/); assert.match(out, /TNR n\/a/); assert.match(out, /agreement 0\.5/); assert.match(out, /r\/2#STEP-3/);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('calibrate --field --hash-ids prints each run id as a short hash, so the output can be kept in Core (a ticket key is client text)', T, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-cal-'));
+  const f = path.join(d, 'fj.jsonl');
+  fs.writeFileSync(f, JSON.stringify(F('performed', 'B', 'STEP-3', 'ACME-1/bug-resolution-r1')));
+  const out = execFileSync(process.execPath, [path.join(import.meta.dirname, 'calibrate.mjs'), '--field', f, '--hash-ids'], { encoding: 'utf8' });
+  assert.doesNotMatch(out, /ACME/); assert.match(out, /- run-[0-9a-f]{8}#STEP-3: judge "performed", owner "B"/);
+  fs.rmSync(d, { recursive: true, force: true });
 });

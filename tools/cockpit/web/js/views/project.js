@@ -45,8 +45,7 @@ export async function viewProject(id) {
         count('done') ? pill('done', `${count('done')} done`) : ''}<span class="muted">${plural(onBoard.length,
           'task')} with work on the board${all.length > onBoard.length ? ` · ${all.length - onBoard.length} in History` : ''} · last activity ${ago(p.last)}</span></div>
     <div class="meta">${p.registered ? '' : 'Work whose folder matches no registered project. '}${p.repos?.length ? html`Repositories: ${
-      p.repos.map((r) => (r.name !== r.key ? `${r.key} · ${r.name}` : r.key)).join(', ')}. ` : ''}${p.lessons ? html`${plural(p.lessons,
-        'lesson')} waiting for triage in the Vault inbox.` : ''}</div></div></div></div>
+      p.repos.map((r) => (r.name !== r.key ? `${r.key} · ${r.name}` : r.key)).join(', ')}. ` : ''}</div></div></div></div>
     ${await projectKpis(id)}
     ${listControls(false, id)}
     ${board(all, { project: id })}`;

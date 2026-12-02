@@ -11,6 +11,12 @@
 // with at least 10 failures and 10 passes in its test set, TPR >= 0.85 and TNR >= 0.90; otherwise, and always without
 // --final, `advisory`.
 //   node calibrate.mjs --projects <Vault>/projects --project <id> [--final] [--json]
+//   node calibrate.mjs --field <fidelity-judge.jsonl> [--json] [--hash-ids]  (run ids as short hashes, to keep the output in Core)
+// --field (plan 069 slice 5) calibrates the bug-resolution fidelity judge against its field log: one {run, item, verdict,
+// answer} per judged item (playbooks/bug-resolution/references/phases/p1-reproduce.md step 10). The owner's answer is the
+// label: A (accept, the spec performs the item) is a pass, B (rewrite the spec) a fail; "B then A" takes the first answer;
+// a row with no A or B (none, null, a dash) is unlabelled and a verdict that is neither performed nor flagged
+// is unscored. The judge flags with `not performed` or `unclear` and keeps with `performed`.
 // Exit 0 done · 2 usage error.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,6 +71,27 @@ export function calibrate(labels, verdicts, { targets = TARGETS, final = false, 
   return out;
 }
 
+/** The fidelity judge's field log against the owner's answers: n, TPR (owner's B items the judge flagged), TNR (owner's A
+ *  items the judge kept as performed), agreement and the disagreeing (run, item) pairs. A rate with no label is null. */
+export function calibrateField(rows) {
+  const r = { n: rows.length, labelled: 0, unlabelled: 0, unscored: 0, keptUnanswered: 0, caught: 0, missed: 0, kept: 0, falseAlarms: 0, disagreements: [] };
+  for (const x of rows) {
+    const v = String(x.verdict ?? '').trim().toLowerCase();
+    const judge = /^(not performed|unclear)/.test(v) ? 'flag' : v === 'performed' ? 'keep' : null;
+    const first = /^([AB])\b/.exec(String(x.answer ?? '').trim())?.[1];
+    if (!first) { r.unlabelled++; if (judge === 'keep') r.keptUnanswered++; continue; }
+    if (!judge) { r.unscored++; continue; }
+    r.labelled++;
+    const fail = first === 'B';
+    if (fail && judge === 'flag') r.caught++;
+    else if (!fail && judge === 'keep') r.kept++;
+    else { if (fail) r.missed++; else r.falseAlarms++; r.disagreements.push({ run: x.run, item: x.item, verdict: x.verdict, answer: x.answer }); }
+  }
+  r.tpr = rate(r.caught, r.caught + r.missed); r.tnr = rate(r.kept, r.kept + r.falseAlarms);
+  r.agreement = rate(r.caught + r.kept, r.labelled);
+  return r;
+}
+
 const jsonl = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').flatMap((l) => { try { const o = JSON.parse(l); return o && typeof o === 'object' ? [o] : []; } catch { return []; } }) : []);
 
 const auditN = (name) => Number(/-r(\d+)$/.exec(name)?.[1] ?? 0);
@@ -90,7 +117,21 @@ export function readAudits(projects, project, { rubric = RUBRIC } = {}) {
 function main(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) a[argv[i].slice(2)] = argv[i + 1]?.startsWith('--') || argv[i + 1] === undefined ? true : argv[++i];
-  if (!a.projects || !a.project) { console.error('usage: calibrate.mjs --projects <Vault>/projects --project <id> [--final] [--json]'); return 2; }
+  if (a.field) {
+    if (a.field === true || !fs.existsSync(a.field)) { console.error(`calibrate: field log not found: ${a.field}`); return 2; }
+    const r = calibrateField(jsonl(a.field));
+    if (a.json) { console.log(JSON.stringify(r, null, 1)); return 0; }
+    const na = (x) => (x === null ? 'n/a' : x);
+    console.log(`fidelity judge, field log ${path.basename(a.field)} (owner answer = label; A the spec performs the item, B it does not)`);
+    console.log(`n ${r.n} pairs: ${r.labelled} labelled, ${r.unlabelled} with no owner A or B, ${r.unscored} with a verdict that is neither performed nor not performed or unclear`);
+    console.log(`TPR ${na(r.tpr)} (${r.caught} of ${r.caught + r.missed} owner B items flagged) / TNR ${na(r.tnr)} (${r.kept} of ${r.kept + r.falseAlarms} owner A items kept as performed) / agreement ${na(r.agreement)} (${r.caught + r.kept} of ${r.labelled})`);
+    console.log(`note: the owner answers only the items the judge flags, so TNR reads the owner A answers that follow a flag (the owner accepting the spec); the judge's ${r.keptUnanswered} performed verdicts with no owner answer are not in any rate`);
+    console.log(`disagreements: ${r.disagreements.length} (${r.missed} missed, ${r.falseAlarms} false alarms)`);
+    const id = (x) => (a['hash-ids'] ? `run-${createHash('sha256').update(String(x)).digest('hex').slice(0, 8)}` : x);
+    for (const d of r.disagreements) console.log(`- ${id(d.run)}#${d.item}: judge "${d.verdict}", owner "${d.answer}"`);
+    return 0;
+  }
+  if (!a.projects || !a.project) { console.error('usage: calibrate.mjs --projects <Vault>/projects --project <id> [--final] [--json] | --field <fidelity-judge.jsonl> [--json]'); return 2; }
   const { labels, verdicts } = readAudits(a.projects, a.project);
   const out = calibrate(labels, verdicts, { final: !!a.final });
   if (a.json) { console.log(JSON.stringify(out, null, 1)); return 0; }
