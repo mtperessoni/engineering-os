@@ -17,6 +17,8 @@ const ticket = await user.lookup.find('ticket', { title: 'Badge broken #162', st
 
 `adapter.lookup` (`capabilities/types.ts:59`): one finder per kind, `(api, where) => record | undefined`. A finder queries each run. `catalog.md`, Test data, names per area which kinds exist and which must be made.
 
+A slot that holds one active record at a time (a room with one open job, a seat, a calendar hour) gets a finder that honours `{ free: true }`: `user.lookup.find('<slot kind>', { free: true })` returns a slot with no active record, and the record kind's `create` uses it by default (see [records.md](records.md), Traps).
+
 ## Traps
 
 - **A pinned id** breaks when the environment regenerates its data (daily, per deploy). Find by a query each run.

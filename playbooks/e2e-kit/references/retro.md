@@ -16,6 +16,8 @@ From the run's own records, never a new exploration:
 - the helpers, page objects and traps the run left in its `specs/tickets/<KEY>/` (`shared/ac-verify.md` §2, Bound kit), or, where the run deleted its specs from a tree before Finish, their copies in `<run>/work/specs/` and `<run>/evidence/repro/`;
 - a raw locator or an inline wait in the run's spec where a capability or a page object should have been;
 - every red that was not the assertion (a selector, a login, data, the environment) and the fix that turned it green;
+- the trap and gap lines the run's report, its final message and the spec agent's state file name, each one, even when it cost no red in this run: a later run on the area pays for the trap this one stepped around (eval iteration 3, plan 068: the retros missed the 4 traps that cost the later runs);
+- a flow of several steps the spec wrote inline (make, open, assign, move through states, restore), which the next ticket on the area will need again;
 - a `CAPABILITY_NOT_ADAPTED` error or a capability the report names as missing from the adapter (`notAdapted`);
 - the files of the app's source the run had to read to find a route, a role, a label or a data rule that the catalog or a doc should have given it;
 - the run's spec itself, when it proves a behaviour of its area that no regression spec proves.
@@ -34,6 +36,7 @@ That is applied without asking, behind the gates of §4:
 - a data recipe, an area or a route: its `catalog.md` row; what the retro adds to an area is appended to that area's row;
 - a doc gap (a doc that left a need unanswered): a new line or section in that doc;
 - a helper the run wrote twice or a page object it lacked: a new method on the area's page object, or a new file under `pages/`, `support/` or `api/`, as `references/architecture.md` lays them out;
+- a flow the spec wrote inline: one helper for the whole flow and a recipe in the kit's `docs/recipes/<action>.md` (the shape is `playbooks/e2e-kit/assets/kit-template/docs/recipes/README.md`), named in the area's catalog row, with the run's spec as its `Proved` line;
 - an adapter section the run had to work around: filled in, its capability doc updated;
 - the run's spec, promoted to `specs/regression/<area>/` only when it proves what no spec of its area proves and the code it proves is already what the map's target serves (a run on merged or deployed code). A spec of a change not merged yet would be red on every other tree: it stays in `specs/tickets/<KEY>/`, and the harvest after the merge promotes it. The promoted spec is rewritten through the new page object, tagged with its area and its writes tagged and swept (`references/harvest.md` §4).
 
@@ -45,7 +48,7 @@ A retro that changes a line of code that exists (a page object that misled, a ca
 2. **Write** the additions in the clone.
 3. **Gate.**
    - Docs and catalog only: `npm run check` (`npm run typecheck` in a kit built before `check` existed, named in the log line).
-   - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags: `npx playwright test --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). Its report lists every spec of those areas as passed, the promoted one included. The target is a local stack only: the run's while it still runs, else started once from the run's tree, with its `process` line, and stopped in step 5. A run whose target was a deployed environment applies only docs and catalog lines, and lists its code additions for the harvest: a gate's writes on a shared environment are the owner's call.
+   - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags: `npm run run -- --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). Its report lists every spec of those areas as passed, the promoted one included. The target is a local stack only: the run's while it still runs, else started once from the run's tree, with its `process` line, and stopped in step 5. A run whose target was a deployed environment applies only docs and catalog lines, and lists its code additions for the harvest: a gate's writes on a shared environment are the owner's call.
    - A red is fixed in the clone at most twice. After that, the change is dropped and listed for the owner with the red's one line.
 4. **Commit and fast-forward.**
    - Commit in the clone, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`.

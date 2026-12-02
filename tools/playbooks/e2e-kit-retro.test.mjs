@@ -46,7 +46,7 @@ test('additive changes apply behind the gates; a change to existing code goes to
   assert.match(r, /changes a line of code that exists[^\n]*owner/);
   assert.match(r, /npm run check/);
   // The proof found that `--grep @smoke` with an area path runs only the smoke: the gate selects by tags.
-  assert.match(r, /npx playwright test --grep "@smoke\|@<area>"/);
+  assert.match(r, /npm run run -- --grep "@smoke\|@<area>"/);
   assert.match(r, /specs\/regression\/<area>\//);
   assert.match(r, /only when it proves what no spec of its area proves/, 'no duplicate regression specs');
   // Review 1/5: a spec of an unmerged change would be red on every other tree.

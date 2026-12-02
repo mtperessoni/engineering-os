@@ -33,7 +33,11 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/pages/components.ts` | the widgets apps repeat: tabs, confirm, toast, pager, virtualized list, select, table |
 | `assets/kit-template/api/client.ts` | API context per identity and server, the token from the saved login, a GraphQL call that fails loudly |
 | `assets/kit-template/specs/smoke.spec.ts` | the kit's health check, `@smoke`: every identity signed in |
-| `assets/kit-template/scripts/check-kit.mjs` | `npm run check`'s second half: which capabilities are adapted, and every spec, helper and page object the catalog names exists |
+| `assets/kit-template/scripts/check-kit.mjs` | `npm run check`'s second half: which capabilities are adapted; every spec, helper, recipe and page object the catalog names exists; no spec uses an index locator or an identity `identities.ts` lacks; no template placeholder is left in a doc |
+| `assets/kit-template/scripts/brief.mjs` | `npm run brief -- <area>`: the area's routes, identities, recipes, product map, own data rows and traps, at most 3k characters, whole lines only |
+| `assets/kit-template/scripts/run.mjs` | the one way to run Playwright (`npm run smoke`, `area`, `run`): hidden, the console log as UTF-8 beside the results, scrubbed, only failures and the summary printed |
+| `assets/kit-template/support/scrub.mjs`, `assets/kit-template/support/scrub-reporter.mjs` | no typed password survives: text output redacted, the trace of a test that signed in removed; the setup records no trace |
+| `assets/kit-template/docs/recipes/README.md` | the shape of a recipe: one product action, its helper calls, its sync point, its cleanup, its traps |
 | `assets/kit-template/catalog.md` | areas, test-data recipes, locator traps |
 | `assets/kit-template/README.md` | the entry: what to read first, the guide per task, how to run, the layout |
 | `assets/kit-template/docs/writing-a-spec.md`, `assets/kit-template/docs/login-and-identities.md`, `assets/kit-template/docs/test-data.md`, `assets/kit-template/docs/page-objects.md`, `assets/kit-template/docs/red-triage.md` | the guides, each read only when its task comes up |

@@ -80,15 +80,18 @@ export class VirtualList {
 }
 
 /** A select or combobox. Many libraries render the options in a portal at the end of the page, outside the field:
- * the option is looked up on the page, not inside the field. */
+ * the option is looked up on the page, not inside the field, and only among the options the user sees. */
 export class Select {
+  /** Where the open options are. A library that gives `role=option` only to an offscreen accessibility copy (the
+   * skill's ui-traps.md, Select) sets this once in `support/page-prep.ts` to the visible items' locator. */
+  static options: (page: Page) => Locator = (page) => page.getByRole('option');
   constructor(readonly page: Page, readonly field: Locator) {}
   static byLabel(page: Page, label: string | RegExp): Select {
     return new Select(page, page.getByRole('combobox', { name: label }));
   }
   async choose(option: string | RegExp): Promise<void> {
     await this.field.click();
-    await this.page.getByRole('option', { name: option }).first().click();
+    await Select.options(this.page).filter({ hasText: option }).filter({ visible: true }).first().click();
   }
 }
 

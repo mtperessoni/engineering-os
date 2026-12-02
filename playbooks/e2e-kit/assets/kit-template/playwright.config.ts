@@ -19,7 +19,8 @@ export default defineConfig({
   // 10 s: long enough for a slow screen, short enough that a red at the base does not wait out 15 s per assertion.
   // A screen known to be slower gets its own timeout on that assertion, with the catalog's trap line.
   expect: { timeout: 10_000 },
-  reporter: [['list'], ['json', { outputFile: path.join(OUT_DIR, 'results.json') }]],
+  // The scrub reporter removes the trace of a test that signed in and redacts passwords from the output's text files.
+  reporter: [['list'], ['json', { outputFile: path.join(OUT_DIR, 'results.json') }], ['./support/scrub-reporter.mjs']],
   use: {
     baseURL: BASE_URL,
     headless: true,
@@ -32,7 +33,8 @@ export default defineConfig({
   // Each project has its own folder, so a harvested file elsewhere never runs as setup, and quarantine never runs
   // with the specs. The quarantine project exists only for a promotion: E2E_QUARANTINE=1 --project=quarantine.
   projects: [
-    { name: 'setup', testDir: './setup', testMatch: /auth\.setup\.ts$/, teardown: 'teardown' },
+    // The setup types passwords, so it records no trace: a trace keeps every `fill`.
+    { name: 'setup', testDir: './setup', testMatch: /auth\.setup\.ts$/, teardown: 'teardown', use: { trace: 'off' } },
     { name: 'teardown', testDir: './setup', testMatch: /cleanup\.teardown\.ts$/ },
     { name: 'specs', testDir: './specs', testMatch: /\.spec\.ts$/, testIgnore: '**/quarantine/**', dependencies: ['setup'], use: signedIn },
     ...(process.env.E2E_QUARANTINE

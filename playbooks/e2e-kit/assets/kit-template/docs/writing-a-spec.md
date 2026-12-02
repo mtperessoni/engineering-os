@@ -4,8 +4,8 @@ Read when: a run writes a spec for a ticket in this kit (a reproduction, an acce
 
 ## Before writing
 
-1. Read `catalog.md`: the area's row (its page objects and regression specs), Test data, and the Locator traps for the screens the ticket touches. An existing regression spec of the area is the closest example; copy its shape, not its assertions.
-2. Read [capabilities/README.md](capabilities/README.md) and only the docs of the capabilities the spec will use. Sign-in, the tenant, the area, the records and lookups are already written; a spec calls them and writes none of them again.
+1. Run `npm run brief -- <area>`: the area's routes, identities, recipes, product map, data rows and traps in one page. Open `catalog.md` only for what the brief cut. An existing regression spec of the area is the closest example; copy its shape, not its assertions.
+2. The action the ticket needs: its recipe in [recipes/](recipes/README.md) when the brief names one, else [capabilities/README.md](capabilities/README.md) and only the docs of the capabilities the spec will use. Sign-in, the tenant, the area, the records, the lookups and every recipe's flow are already written; a spec calls them and writes none of them again. The area's product map (rules, flows, roles) answers what the screen should do; the app's source is the last resort, and a fact found there is named in the report for the Kit retro.
 3. Know the target: `E2E_BASE_URL` is the app the spec drives (a local stack or a deployed environment); the run's brief names it. The base build, for the red run, is another URL.
 4. Record the kit's commit: `git -C <kit> rev-parse --short HEAD`.
 
@@ -35,15 +35,18 @@ A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_
 - One test per criterion, each able to run alone and in any order. A second role: `const admin = await asIdentity('admin')`, with its own `admin.user` ([login-and-identities.md](login-and-identities.md)).
 - Locators by role, then label, then text, then test id; never generated class names or an index. A widget the app repeats (tabs, a confirm, a toast, a pager, a select, a table, a virtualized list) goes through `pages/components.ts` ([page-objects.md](page-objects.md)).
 - An absence is asserted only after the screen has loaded what would show it: wait for the element that appears with the data, then `toHaveCount(0)`. An absence checked before the page boots passes at the base too.
-- A toast or a success message is never the only proof of a write: also read the record back (the list, its tab, or the API).
+- A toast or a success message is never the only proof of a write, nor the point a spec waits on: wait on and assert the read-back (the list, its tab, or the API).
+- The criterion's id (`AC-1`) goes only on the assertion that proves that criterion; a check of something incidental (a layout, a label the ticket did not change) carries no criterion id.
+- No hardcoded display name, id or password: names come from the identity or the record the spec made, data from `user.lookup.find`.
+- An identity a spec needs is in `identities.ts` (from `environment.md`); a spec never registers one itself, since the setup and the next run would not see it. `npm run check` refuses an index locator, a registered identity and an unknown one.
 
 ## Running it
 
 ```powershell
-$env:E2E_BASE_URL = '<head url>'
-npx playwright test specs/tickets/<KEY> --repeat-each 3     # N of N in one invocation: one login, one browser start
+$env:E2E_BASE_URL = '<head url>'                             # omitted: the kit's DEFAULT_TARGET (support/env.ts)
+npm run run -- specs/tickets/<KEY> --repeat-each 3           # N of N in one invocation: one login, one browser start
 $env:E2E_BASE_URL = '<base url>'
-npx playwright test specs/tickets/<KEY>                     # must fail on a criterion's assertion
+npm run run -- specs/tickets/<KEY>                           # must fail on a criterion's assertion
 ```
 
-The base red must be the assertion, not a selector, a login or a timeout of the harness; a red that is not the assertion goes through [red-triage.md](red-triage.md). Results and traces go to `E2E_STATE_DIR`, never into the kit. Under PowerShell 5.1, redirect the runner's output to a file (`*> out.txt`) and read the exit code: Node's colour warning on stderr shows as a NativeCommandError even on a pass.
+`npm run run` runs Playwright hidden, writes the console log as UTF-8 beside the results, removes any typed password from it and from the output, and prints only the failures and the summary. The base red must be the assertion, not a selector, a login or a timeout of the harness; a red that is not the assertion goes through [red-triage.md](red-triage.md). Results and traces go to `E2E_STATE_DIR`, never into the kit.

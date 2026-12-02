@@ -161,6 +161,7 @@ The goal is a ticket's spec written from the kit's context, with no discovery. T
 | 9a | M | project `a` | Screens and seeds for every area the kit's catalog lists; the slice 5 capabilities adapted | `doctor` green per area |
 | 9b | M | project `a` | Area maps for the 17 areas of the 2026-11-26 knowledge inventory, from the `context` drafts; the `environment.md` sections; the inbox processed; the 15 stale lines fixed | each of the 17 areas has an INDEX line; the owner reviewed the drafts |
 | 10 | S | project `a` | The next three to five browser-proof runs, plus resource-gate blocks in unit runs, measured against Goal and measures | each measure recorded beside its target, met or not |
+| 11 | M | Core | Field gaps of the first real kit (added 2026-12-02, [Slice 11 log](#slice-11-log)): no password in traces, `DEFAULT_TARGET`, one runner, `brief`, recipes, spec and doc lint, the home-tenant check, named GraphQL servers, the select's offscreen copy, free slots, harvest coverage, retro reads reported traps | `e2e-kit-field-gaps.test.mjs` red first, then green; the playbook tests pass but for failures known on `main`; one review round with no Critical or High open |
 
 Estimate: Core slices 1, 2 and 4 to 8 take about 10 to 12 hours over seven sessions. Project `a`'s slices 3, 9a and 9b take about 5 to 7 hours over three sessions. Slice 10 happens inside normal runs.
 
@@ -323,6 +324,62 @@ The review was 1 of 5 rounds and found no Critical or High issues; it found 5 Me
 - The fixes cover the grader (an unlabelled or commented-out `expect`, a repeat count that always held, the base read from its first failure only), `metrics.mjs` (a fixed base port, lines with no timestamp counted in both windows) and the fixture (an unknown `--base` key now fails).
 - Each fix has a test, except the fixture's, which was checked by hand (exit 2).
 - The evidence the review found missing was added: `reds.tsv`, `kit-evolved.txt` and the last three runs in `runs.tsv`. All 14 runs were regraded and re-measured with the fixed tools; all 14 are still right.
+
+## Slice 11 log
+
+2026-12-02, Core session, worktree `engineering-os-068b`, branch `plan-068-field-gaps`. The owner asked for the gaps to be addressed, more kit tests and instructing docs, and the skill improved where needed, then chose to run both in parallel on the decision sheet: E1 is project `a`'s `/e2e-kit harvest` in that project's session; E2 is this slice.
+
+**Why.** Project `a` got the first real kit (slice 3, moved ahead by the owner). Three sources measured it:
+- **An independent audit** scored it 3/5 for helpers, 2/5 for specs, 3/5 for docs and 2/5 for product coverage. It found 41% coverage overall and 24% of the product maps' flows (confirmed, the audit's tables).
+- **A real-ticket eval** of 6 tickets × 2 arms put the kit ahead of cold in median wall time (4.1 against 11.7 minutes), reds before green (1 against 3), fresh logins (1 against 4) and reads of the app's source (2.5 against 6). Both arms were right. It also listed 12 gaps (probable, one trial each; the results are in project `a`'s Vault, `metrics/e2e-kit-eval-r1/`).
+- **Generic gaps.** Of those findings, the ones that are generic belong here.
+
+**What changed.**
+- **Template.**
+  - The setup records no trace, and the scrub reporter removes the trace of a test that signed in and redacts passwords from the text output.
+  - `DEFAULT_TARGET` is the build's target.
+  - `scripts/run.mjs` runs Playwright hidden, writes a UTF-8 log and scrubs it.
+  - `scripts/brief.mjs` prints an area's own data rows and whole trap lines, within 3k characters.
+  - `docs/recipes/README.md` gives the shape of a recipe.
+  - The catalog columns carry identities, recipes and the product map.
+  - `check-kit` refuses index locators, an identity registered in a spec or missing from `identities.ts`, and template placeholders.
+  - `verifyHome` fails the setup with `TENANT_MISMATCH`.
+  - `adapter.api.servers` names more than one GraphQL server.
+  - `Select.options` takes the visible options.
+  - The docs cover free slots and restored settings, and lose the template's example leftovers.
+- **Skill.**
+  - `harvest.md` §3 rewrites candidates instead of counting them, and turns flows into helpers with recipes.
+  - `harvest.md` §5 measures coverage.
+  - The G-KIT sheet shows coverage and asks for a behaviour spec per area.
+  - The Fold step covers recipes, the `Kit:` line on product maps and `DEFAULT_TARGET`.
+  - `retro.md` reads the reported trap lines and inline flows. This is the lever iteration 3 named.
+  - `ui-traps.md` gains the offscreen select copy, the password in output, and the UTF-16 log.
+  - `ac-verify.md` sets the bound-kit read order: brief, recipe, catalog, capability docs, product map.
+
+**Proof.**
+- `e2e-kit-field-gaps.test.mjs`: 13 tests, all red before the change (the red output is kept in the session scratchpad), all green after.
+- Review round 1 (`review: 1/5`, eos-reviewer over the combined diff) found 1 High, 5 Medium and 3 Low.
+  - **High:** a sign-in that throws inside a test left its trace, because the login annotation came after the sign-in. The annotation now comes first.
+  - **Medium, all fixed:**
+    - the scrub matched too few password variable names (it now matches `PASS`, `PASSWORD` or `PWD` as a whole word, and the rule is documented);
+    - `verifyHome` read the tenant before a single-page app showed it (it now reads again for up to 15 s);
+    - `brief` missed an area tag written with `@`;
+    - four docs still taught `npx playwright test` instead of the runner;
+    - the runner had only string tests.
+  - **Low, fixed:**
+    - the JSON-escaped form of a password is redacted too;
+    - red-triage says a test that signed in keeps no trace;
+    - the test file uses neutral tenant names, and this log no longer quotes the owner in Portuguese.
+  - Six tests cover these, five of them red first (`e2e-kit-field-gaps.test.mjs`, now 19 green). The sixth, the runner's behaviour test, passed at once: it guards code that was already right.
+- **Recheck of the fix diff:** no Critical or High. It found one new Low: a flag such as `E2E_PASS_THROUGH=true` would have redacted every `true`. Fixed red first: `secretsOf` skips boolean words and plain numbers.
+- `tools/playbooks/*.test.mjs`: 330 of 331 pass after the fixes. The one failure is the same on `main`. The one failure, `start-work-skill.test.mjs` "its route table names every playbook that exists", fails the same way on `main` and is unrelated.
+- The template, copied and type-checked against project `a`'s installed Playwright 1.59.1 and TypeScript 5.7.2, passes `tsc --noEmit`. `check-kit` on the unscaffolded copy lists only the `{project}` placeholders and the catalog's placeholder trap, as intended.
+
+**Not in this slice:**
+- `build --upgrade` (slice 6), so project `a`'s kit takes these through its own harvest (E1);
+- `proof` (D6);
+- the identity-by-tenant probe through the API (D5 beyond the setup's home check);
+- an environment-check script, which stays project-specific until a second project needs one.
 
 ## Reported, not acted on
 

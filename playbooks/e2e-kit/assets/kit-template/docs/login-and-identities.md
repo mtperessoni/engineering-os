@@ -12,9 +12,9 @@ Read when: a login fails, a spec needs a second role, or an identity is added to
 ## A second role in a spec
 
 ```ts
-test('an admin sees …', async ({ asIdentity }) => {
-  const admin = await asIdentity('admin');   // its own context, from its saved state; signs in once if stale
-  await admin.user.nav.to('users');
+test('<a second role> sees …', async ({ asIdentity }) => {
+  const other = await asIdentity('<identity>');   // a name in identities.ts; its own context, from its saved state
+  await other.user.nav.to('<area>');
 });
 ```
 
@@ -28,4 +28,4 @@ test('an admin sees …', async ({ asIdentity }) => {
 
 ## Adding an identity
 
-Add it to the map first (`environment.md`, Test identities and roles, env-var names only), then to `identities.ts` with its role and `home` (tenant or property it lands on), then run the smoke twice: the second run reports it `reused`.
+Add it to the map first (`environment.md`, Test identities and roles, env-var names only), then to `identities.ts` with its role and `home` (tenant or property it lands on), then run the smoke twice: the second run reports it `reused`. Its `passEnv` names the password with `PASS`, `PASSWORD` or `PWD` as a whole `_`-separated word (`E2E_PASS_ADMIN`, `QA_ADMIN_PWD`): the scrub reporter and `npm run run` redact the values of those variables only (`support/scrub.mjs`), so a password under another name would stay in the output.

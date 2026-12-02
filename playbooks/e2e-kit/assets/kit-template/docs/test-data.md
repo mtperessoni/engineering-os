@@ -3,6 +3,8 @@
 Read when: a spec needs a record that may not exist, or a run leaves records behind on a shared environment.
 
 - **Make, never hunt.** A spec makes the records it changes with `user.records.create('<kind>')` ([capabilities/records.md](capabilities/records.md)). The name carries the run tag, the delete runs even when the spec fails, and the id is written for the teardown. A record that must already exist in a state comes from `user.lookup.find` ([capabilities/lookup.md](capabilities/lookup.md)), by a query each run.
+- **A free slot.** A record that takes a slot with one active record at a time (a room, a seat) is made in a free slot, found with `{ free: true }` ([capabilities/lookup.md](capabilities/lookup.md)), never in a fixed one, so concurrent specs and sessions do not collide.
+- **Settings are restored.** A spec that changes a setting reads it first and puts it back in its cleanup, and its recipe says so ([recipes/README.md](recipes/README.md)).
 - **Read-only on shared seed.** Seeded or shared records may be read, never changed: another session's run reads them too.
 - **The sweep.** The teardown deletes through the saved login:
   - every recorded id of this invocation;

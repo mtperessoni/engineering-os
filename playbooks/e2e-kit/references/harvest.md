@@ -22,10 +22,19 @@ The harvest is heavy reading, so it runs in one subagent ([R-AGT-01]) of a read-
 
 The main thread writes, from the subagent's files:
 - support candidates into `support/`, `pages/` and `api/`, rewritten to the kit's conventions (`references/architecture.md`), each file's header naming its source paths;
-- spec candidates into `specs/quarantine/<area>/`, rewritten to import from `fixtures` and to make their data through `api` with the run tag;
+- spec candidates into `specs/quarantine/<area>/`, rewritten to import from `fixtures` and to make their data through `api` with the run tag. Every candidate of an area on the sheet that proved a criterion is rewritten into `specs/quarantine/<area>/` through the kit's helpers, or named with its reason (a one-way write, data no identity reaches, a flow the kit lacks), never only counted: a count is no regression, and the field kit's first build left 384 counted and 0 rewritten (2026-12-02);
+- each multi-step flow that recurs in the candidates or in the area's product map (make a record and see it, assign it, move it through its states, change a setting and restore it) as one helper on the area's page object or in `api/`, with its recipe in the kit's `docs/recipes/<action>.md` (`playbooks/e2e-kit/assets/kit-template/docs/recipes/README.md` gives the shape) and a green spec that runs it;
 - map facts as a proposal to the owner for `environment.md` (the map is owner-curated); the accepted ones mirrored in `identities.ts`;
 - catalog facts into `catalog.md`, each with its source.
 
 ## 4. Promotion
 
-A spec candidate moves from `specs/quarantine/` to `specs/regression/<area>/` only after it passes once against the target the map names for it, headless, with the kit's saved logins: `E2E_QUARANTINE=1 npx playwright test --project=quarantine <area>/` (the quarantine project exists only with that variable, so it never runs with the specs). A spec that fails stays in `specs/quarantine/` with its failure in one line (selector, data, environment, or a real defect to report, never to fix here, [R-SCOPE-03]). A spec whose run wrote on a shared environment is promoted only when its writes are tagged and cleaned. Every pass and fail, the target and the processes started and stopped, go to `harvest-log.md` ([R-EVID-01], [R-OPS-01]); the kit's git commits the result.
+A spec candidate moves from `specs/quarantine/` to `specs/regression/<area>/` only after it passes once against the target the map names for it, headless, with the kit's saved logins: `E2E_QUARANTINE=1 npm run run -- --project=quarantine <area>/` (the quarantine project exists only with that variable, so it never runs with the specs). A spec that fails stays in `specs/quarantine/` with its failure in one line (selector, data, environment, or a real defect to report, never to fix here, [R-SCOPE-03]). A spec whose run wrote on a shared environment is promoted only when its writes are tagged and cleaned. Every pass and fail, the target and the processes started and stopped, go to `harvest-log.md` ([R-EVID-01], [R-OPS-01]); the kit's git commits the result.
+
+## 5. Coverage
+
+What the kit lets a run do, measured against what the product asks, so the sheet and the hand-back show the gap rather than a file count. The main thread writes one table at `build` and at each `harvest`, from:
+- the **flows** of each area's product map (the Flows section of `knowledge/areas/<area>.md`, plan 068 D8), or, with no map, the actions the area's candidates repeat;
+- the **requirements** the scan found in the runs' reports (a recurring cause of lost time, with the runs that show it).
+
+Each row is met (a helper or recipe and a green spec that runs it), partial (a helper with no spec, or a spec that writes the steps inline), or missing, with the reason. The G-KIT sheet shows the flow coverage as a percentage per area and overall, the harvest log line records it, and a later harvest compares with it. An area on the sheet ends with at least one behaviour spec: a regression spec that asserts what the product does on that screen, not that the kit can reach it.

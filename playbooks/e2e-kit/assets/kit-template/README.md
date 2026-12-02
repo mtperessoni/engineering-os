@@ -11,12 +11,16 @@ It imports no application code, so it runs against any target: a local stack fro
 
 ## Start here
 
-1. `catalog.md`: the areas (routes, page objects, regression specs), how to make test data, and this project's own Locator traps. Read the rows of the area the ticket touches before writing anything.
-2. The guide for the task at hand, and only that one:
+Read in this order, and stop as soon as you have what the task needs:
+1. `npm run brief -- <area>`: the area's routes, identities, recipes, product map, test data and traps, in at most 3k characters.
+2. The recipe of the action the ticket needs, in [docs/recipes/README.md](docs/recipes/README.md)'s folder, when the brief names one.
+3. The guide for the task at hand, and only that one (below); `catalog.md` only for what the brief cut.
+4. The area's product map in the project's `knowledge/areas/` (rules, flows, roles) when the expected behaviour is unclear. The app's source is the last resort.
 
 | Read when | Guide |
 |---|---|
 | writing a spec for a ticket | [docs/writing-a-spec.md](docs/writing-a-spec.md) |
+| a spec needs a product action of several steps (make, assign, move through states, change a setting and restore it) | [docs/recipes/README.md](docs/recipes/README.md), then the area's recipe |
 | a spec needs a user action the kit already knows (sign in, a tenant, an area, a record, a lookup, an API call), or a capability throws | [docs/capabilities/README.md](docs/capabilities/README.md), then only the capabilities the spec uses |
 | a login fails, a spec needs a second role, an identity is added | [docs/login-and-identities.md](docs/login-and-identities.md) |
 | a spec needs a record, or leaves one behind | [docs/test-data.md](docs/test-data.md) |
@@ -26,12 +30,15 @@ It imports no application code, so it runs against any target: a local stack fro
 ## Run
 
 ```powershell
-$env:E2E_BASE_URL = '<url from the map>'                  # a local stack or a deployed environment
-npx playwright test --grep @smoke                         # the kit's health check: every identity signed in
-npx playwright test --grep @<area>                        # the regression specs of one area
-npx playwright test specs/tickets/<KEY> --repeat-each 3   # a run's new spec, proved N of N in one invocation
-npm run check                                             # typecheck, the adapter's state, and the catalog names only what exists
+$env:E2E_BASE_URL = '<url from the map>'           # omitted: DEFAULT_TARGET in support/env.ts, the map's default target
+npm run brief -- <area>                            # the first read for an area
+npm run smoke                                      # the kit's health check: every identity signed in, in its home tenant
+npm run area -- @<area>                            # the regression specs of one area
+npm run run -- specs/tickets/<KEY> --repeat-each 3 # a run's new spec, proved N of N in one invocation
+npm run check                                      # typecheck, the adapter's state, the catalog names only what exists, the spec rules
 ```
+
+Every run command goes through `scripts/run.mjs`: Playwright runs hidden, its console log is written as UTF-8 beside the results, and no typed password stays in the output (the trace of a test that signed in is removed, `support/scrub.mjs`).
 
 Login state (per site and identity), records a run made and each invocation's results and traces go to `E2E_STATE_DIR` (default `<tmp>/eos/e2e-kit/{project}/`), never into this folder. Login values come from the process environment only; this folder holds no `.env`.
 
@@ -48,15 +55,16 @@ Login state (per site and identity), records a run made and each invocation's re
 | `catalog.md` | areas, test-data recipes, locator traps (identities and environments are in the project's `environment.md`) |
 | `identities.ts` | the map's identities as data, env-var names only, with any header the back end needs per identity |
 | `harvest-log.md` | each `build` and `harvest`: what passed on which target, the processes started and stopped |
-| `docs/` | the guides above, and one doc per capability under [docs/capabilities](docs/capabilities/README.md) |
+| `docs/` | the guides above, one doc per capability under [docs/capabilities](docs/capabilities/README.md), and one recipe per product action under [docs/recipes](docs/recipes/README.md) |
+| `scripts/brief.mjs`, `scripts/run.mjs` | the per-area brief; the one way to run Playwright (hidden, UTF-8 log, scrubbed) |
 | `capabilities/` | the generic capabilities, Core-owned, never edited here |
 | `adapter/index.ts` | what each capability needs to know about this app |
-| `support/` | env, the saved-login reuse, the context preparation (overlays, flags, sessionStorage) |
+| `support/` | env (with `DEFAULT_TARGET`), the saved-login reuse, the context preparation (overlays, flags, sessionStorage), the password scrub and its reporter |
 | `setup/` | the login setup project and the cleanup sweep |
 | `fixtures/index.ts` | the one import of every spec: `user`, `app`, `api`, `asIdentity`, `data` |
 | `pages/` | `components.ts` (tabs, confirm, toast, pager, select, table, virtualized list) and one class per area |
 | `api/` | the API per identity and server, `gql()`, the calls the adapter's records and lookups make |
-| `scripts/check-kit.mjs` | prints which capabilities are adapted; fails when the catalog names a spec, helper or page object the kit does not have |
+| `scripts/check-kit.mjs` | prints which capabilities are adapted; fails when the catalog names a spec, helper, recipe or page object the kit does not have, when a spec uses an index locator or an identity `identities.ts` lacks, and when a template placeholder is left in a doc |
 | `specs/regression/<area>/` | kept specs, tagged `@<area>` |
 | `specs/tickets/<KEY>/` | a run's own specs, until its Kit retro or a harvest promotes them |
 | `specs/quarantine/` | harvested specs that did not pass on the target, each with its failure; never run with the others |
