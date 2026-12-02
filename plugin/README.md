@@ -1,0 +1,58 @@
+# The `eos` plugin
+
+Core's playbooks reach a team as a Claude Code plugin generated from Core (plan 070, D10), never copied by hand: `node tools/plugin/build.mjs` writes the git-ignored `dist/plugin/` and `dist/marketplace/`. Nothing here is a second source: the skills are the playbooks as `tools/install-skill.mjs` builds them, the agents are `agents/*.md`, and the rules are the rule lines of `rules/*.md` filtered by `profiles/team.yaml` ([R-SSOT-01](../rules/core.md)).
+
+## What it holds
+
+| Part | Built from | Notes |
+|---|---|---|
+| `skills/<playbook>/` | `playbooks/<playbook>/` and `playbooks/_shared/` as `shared/` | `$EOS_CORE` becomes `${CLAUDE_PLUGIN_ROOT}`; every playbook keeps `disable-model-invocation: true`, so a skill runs only by its command (`/eos:<playbook>`) |
+| `agents/` | `agents/*.md` | The agent types appear as `eos:eos-executor`, `eos:eos-investigator` and `eos:eos-reviewer` |
+| `tools/` | `tools/**` minus tests, fixtures and the owner-only tools (`EXCLUDED_TOOLS` in `build.mjs`) | The build fails when a shipped tool imports a file the plugin does not ship |
+| `hooks/hooks.json` | `build.mjs` | Two hooks only: SessionStart prints `rules/team.md`; SessionEnd writes the run-log digest |
+| `rules/team.md` | `rules/*.md` through [`profiles/team.yaml`](../profiles/team.yaml) | Generated; a rule dropped for a team has its reason in the profile |
+| `INVENTORY.md` | the built files | Every hook command and script the plugin can run, with its sha256: the list to review before accepting a version |
+
+**The `team` profile.** Each rule ID of `rules/*.md` is `keep` or `drop: <why>` in `profiles/team.yaml`; `node --test tools/plugin/` fails on a rule the profile does not list. In a team's session `the owner` is the developer, except for the C0 safety fields of `.eos/project.yaml` (`sensitivity`, `remote`, `confidential_terms`), which change only through a pull request its `CODEOWNERS` approve (D11).
+
+## Versions and the changelog
+
+Semver in [`version.json`](version.json); every release adds a section to [`CHANGELOG.md`](CHANGELOG.md).
+
+| Bump | When |
+|---|---|
+| Major | The ledger or run-record format changes (a reader of old records would fail) |
+| Minor | A capability: a playbook, a step, a tool or a rule a team can use that it could not before |
+| Patch | Wording, a fix that changes no capability, a reworded rule |
+
+A release passes the two-arm eval of the skills it changes before its tag is set ([eval-driven development](../docs/standards/evaluation/eval-driven-development.md)): the change against the previous version, on the cases of the skills it touches. The changelog line names the eval run.
+
+## Channels
+
+Two channels, one repository, two refs. The plugin repository holds the contents of `dist/plugin/` plus `dist/marketplace/.claude-plugin/marketplace.json` (the plugin entry's source is `./`, the repository root).
+
+| Channel | Ref | Who | Updates |
+|---|---|---|---|
+| `stable` | the moving tag `stable`, set on a release tag `vMAJOR.MINOR.PATCH` that passed its eval | The team | When the owner moves the `stable` tag |
+| `beta` | the branch `main` | The owner | On every push to `main` |
+
+A team repository declares one marketplace in its `.claude/settings.json` (slice 7 writes it), with the channel's ref and, since a plugin runs with the developer's rights, auto-update off for `stable` so a new version arrives only by its tag:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "engineering-os": { "source": { "source": "github", "repo": "<org>/<plugin-repository>", "ref": "stable" } }
+  },
+  "enabledPlugins": { "eos@engineering-os": true }
+}
+```
+
+**Rollback = move the `stable` tag** back to the previous release tag; the next plugin update of each developer returns to it. A release tag is never moved or deleted.
+
+## Publishing is a separate yes
+
+Publishing the plugin repository is a publication of Core ([R-OUT-01](../rules/core.md), plan 070 D10). Before the first push it passes the checks of [Publishing Core](../docs/architecture/stores-and-layout.md#publishing-core) (gitleaks, the term and personal-terms grep over the whole history, a license, the rule split, the Vault skeleton), and the owner gives a separate yes in the session. Building `dist/` publishes nothing. Slice 9 of the plan is where it happens.
+
+## Checks
+
+`claude plugin validate dist/plugin` and `claude plugin validate dist/marketplace` pass on the build; `node --test tools/plugin/` covers the build and the profile filtering. A clean user profile installs it from a local marketplace (`claude plugin marketplace add <folder>` with `dist/plugin` and the marketplace file together, then `claude plugin install eos@engineering-os`).
