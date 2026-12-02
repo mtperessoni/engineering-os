@@ -507,6 +507,23 @@ test('local: true is only for the binary extensions the Vault ignore template li
   assert.deepEqual(checkEntry('artifact', { path: 'report.md', sha256: sha('x'), local: false }), []);
 });
 
+test('a text file over 100 KB may be local: true when the line carries its size (plan 070 D7)', T, () => {
+  const big = 100 * 1024 + 1;
+  assert.deepEqual(checkEntry('artifact', { path: 'work/dump.json', sha256: sha('x'), local: true, bytes: big }), []);
+  assert.match(checkEntry('artifact', { path: 'work/dump.json', sha256: sha('x'), local: true, bytes: 100 * 1024 }).join(), /local: true is only for files the Vault ignores/);
+  assert.match(checkEntry('artifact', { path: 'work/dump.json', sha256: sha('x'), local: true }).join(), /local: true is only for files the Vault ignores/);
+  assert.match(checkEntry('artifact', { path: 'work/dump.json', sha256: sha('x'), local: true, bytes: 'big' }).join(), /bytes must be/);
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.writeFileSync(path.join(run, 'ledger.jsonl'), '');
+  fs.mkdirSync(path.join(run, 'work'));
+  fs.writeFileSync(path.join(run, 'work', 'dump.json'), 'x'.repeat(big));
+  assert.throws(() => append(run, 'artifact', { path: 'work/dump.json', local: true, bytes: 5 }), /bytes/);
+  append(run, 'artifact', { path: 'work/dump.json', local: true, bytes: big });
+  fs.rmSync(path.join(run, 'work', 'dump.json')); // absent on another machine: not an error
+  assert.deepEqual(validateRun(run), []);
+});
+
 test('ledger.jsonl and state.yaml cannot be pinned through a link either', T, () => {
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
