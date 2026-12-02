@@ -40,6 +40,26 @@ The projections above were tested on trials: the same fixture case, run on the C
 
 Round 2 changes, from these findings: `append --check` runs the label check only on what the owner reads (`sheets/`, `final-message.md`, `report.md`; a record gets the render check), feature-development teaches the label format the check holds it to (a test now pins it for every playbook with a ledger), and `log.mjs note` files a note written from a run folder under that folder's project (6 of 15 trials landed in `_unregistered`). The EDD standard's gate now asks a measured A/B for any change that claims a saving (§2 step 5, §9).
 
+## A/B by playbook, round 2 (2026-12-02)
+
+The round-2 Core (`f25c7dc`, arm `fix`) ran the same four cases, 2 trials each, and doc-audit prev got its second trial. Round 1's trials stand as they were. The `fix` arm also carries plan 070, merged from main before the arm was cut, so a delta between `new` and `fix` is not only this round's changes (probable). Per-trial lines, medians and pooled totals: `measure/arms-r2.txt`.
+
+| Playbook | M1 median, prev / new / fix | M3 ledger lines | Refused record calls |
+|---|---|---|---|
+| feature-development | 29.0% / 16.5% / 19.7% | 52 / 38 / 37 | 2 / 8 / 5 |
+| bug-resolution | 20.1% / 23.2% / 29.2% | 86 / 56 / 70 | 1 / 7 / 7 |
+| ticket-tester | 20.9% / 30.4% / 20.3% | 72 / 52 / 50 | 3 / 2 / 4 |
+| doc-audit | 35.3% / 43.6% / 45.7% | 39 / 35 / 28 | 4 / 9 / 6 |
+| Pooled, 8 trials each | 25.1% / 26.9% / 27.9% (records 14.0 / 14.9 / 14.3 min of 55.7 / 55.3 / 51.2 active) | 495 / 359 / 367 | 10 / 26 / 22 |
+
+- **Labels on records: fixed** (confirmed). Label-check failure lines in records went from 18 in `new` to 1 in `fix`, and in `sheets/plan.md` from 25 to 10.
+- **Refusals: down 15% from `new`, still twice `prev`** (confirmed). In `fix`, 88 of 118 failing lines are in `report.md`. Every fact line of the report must carry a label (contract §7), and the old arm never checked it. Whether `report.md` keeps that rule is the owner's decision; it is the largest cost left.
+- **Records time: flat** (confirmed). 14.3 min against 14.0 before the plan. The share went up only because the rest of the work got shorter (51.2 active min against 55.7). The `fix` arm did not reach M1 ≤ the old arm's pooled 25.1%.
+- **Quality: equal** (confirmed). `validate` passed 8/8. Every bug was reproduced and fixed, every feature AC was proved, both ticket-tester trials caught the planted case-sensitivity defect (AC-1 FAIL), and every doc-audit trial fixed the 2 planted errors.
+- **Run notes: one more cause found** (confirmed). Two `fix` trials wrote their note from the run folder and it still landed in `_unregistered`. `EOS_VAULT` named the Vault by its 8.3 short name (`PERESS~1`) while the cwd had the long name. `projectOf` now compares the two paths after realpath, with a test over a junction.
+
+What the two rounds say: the plan cut the ledger by about a quarter (−26% pooled, same outcomes). It did not cut records time, because the label check now holds owner-facing files to a rule the old arm skipped. The next saving has to come from writing less, not from checking less: generated sheets, and briefs by reference.
+
 ## Left for run-audit r5 (at least 10 runs started after this plan lands)
 
 M1, M2, M3, M6 and M10 on field runs; whether the one-append-per-gate rule holds (record turns with one call, baseline 76%).
