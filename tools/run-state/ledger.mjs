@@ -74,6 +74,7 @@ const IGNORE_TEMPLATE = path.resolve(import.meta.dirname, '..', 'vault', 'templa
 const LOCAL_EXT = (() => {
   try { return [...fs.readFileSync(IGNORE_TEMPLATE, 'utf8').matchAll(/^\*\*\/tickets\/\*\*\/\*\.([A-Za-z0-9]+)\s*$/gm)].map((m) => m[1]); } catch { return []; }
 })();
+const BIG_TEXT = 100 * 1024; // plan 070 D7: a text record over this stays machine-local (tools/artifacts/sync.mjs)
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
 
 /** Field errors of an artifact path: one spelling per file, relative to the run, forward slashes, never leaving it. */
@@ -326,8 +327,10 @@ export function checkEntry(kind, entry) {
     errs.push(...artifactPathErrors(entry.path));
     if (typeof entry.sha256 === 'string' && !SHA256.test(entry.sha256)) errs.push('artifact: sha256 must be 64 lower-case hex characters');
     if (Object.hasOwn(entry, 'local') && typeof entry.local !== 'boolean') errs.push('artifact: local must be true or false');
-    else if (entry.local === true && typeof entry.path === 'string' && !LOCAL_EXT.includes(path.posix.extname(entry.path).slice(1))) { // case-sensitive, as git matches
-      errs.push(`artifact: local: true is only for files the Vault ignores (${LOCAL_EXT.map((e) => `.${e}`).join(', ') || `none: ${IGNORE_TEMPLATE} unreadable`}), got ${entry.path}`);
+    if (Object.hasOwn(entry, 'bytes') && !(Number.isInteger(entry.bytes) && entry.bytes >= 0)) errs.push('artifact: bytes must be a non-negative integer');
+    // A text record over 100 KB stays on the machine too (plan 070 D7): its line carries the size the artifacts sync saw.
+    if (entry.local === true && typeof entry.path === 'string' && !LOCAL_EXT.includes(path.posix.extname(entry.path).slice(1)) && !(entry.bytes > BIG_TEXT)) { // case-sensitive, as git matches
+      errs.push(`artifact: local: true is only for files the Vault ignores (${LOCAL_EXT.map((e) => `.${e}`).join(', ') || `none: ${IGNORE_TEMPLATE} unreadable`}) or a text file over ${BIG_TEXT} bytes (bytes), got ${entry.path}`);
     }
   }
   if (kind === 'answer' && Array.isArray(entry.items) && (!entry.items.length || !entry.items.every((x) => typeOk(ID, x)))) errs.push('answer: items must be a non-empty list of item ids');
@@ -689,6 +692,7 @@ function prepare(run, kind, entry, session) {
     let a;
     try { a = artifactFile(run, entry.path); } catch (e) { a = { err: `artifact ${entry.path}: cannot be read (${e.code ?? e.message})` }; }
     errs.push(...(a.err ? [a.err] : artifactFileErrors(run, { ...entry, local: false })));
+    if (!a.err && Number.isInteger(entry.bytes) && fs.statSync(a.file).size !== entry.bytes) errs.push(`artifact ${entry.path}: bytes ${entry.bytes} differs from the file's ${fs.statSync(a.file).size}`);
   }
   if (errs.length) throw new Error(errs.join('; '));
   const { kind: given, ...fields } = entry;

@@ -6,35 +6,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { derive } from './terms-derive.mjs';
+import { SyncStop, git, must, names, takeLock, integrate } from './lib/git-sync.mjs';
 
-export class SyncStop extends Error { constructor(message, code = 2) { super(message); this.code = code; } }
-
-const git = (vault, args, opts = {}) => spawnSync('git', ['-C', vault, ...args], { encoding: 'utf8', ...opts, windowsHide: true });
-const must = (vault, args, what) => {
-  const r = git(vault, args);
-  if (r.status !== 0) throw new SyncStop(`${what} failed: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-6).join(' | ')}`);
-  return r.stdout;
-};
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-
-/** The Vault's writer lock (also taken by tools/vault/rename-project.mjs). Returns its release function. */
-export function takeLock(vault) {
-  const gitDir = path.resolve(vault, must(vault, ['rev-parse', '--git-dir'], 'git rev-parse').trim());
-  const f = path.join(gitDir, 'eos-sync.lock');
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); return () => { try { fs.rmSync(f, { force: true }); } catch { /* gone */ } }; }
-    catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      const pid = Number(fs.readFileSync(f, 'utf8'));
-      if (pid && alive(pid)) throw new SyncStop(`another sync holds the lock (process ${pid})`);
-      fs.rmSync(f, { force: true }); // stale: its process is gone
-    }
-  }
-  throw new SyncStop('cannot take the sync lock');
-}
+export { SyncStop, takeLock }; // the Vault's writer lock is also taken by tools/vault/rename-project.mjs
 
 function cleanPaths(vault, paths) {
   if (!paths.length) throw new SyncStop('no paths given; the sync stages only the paths its run wrote');
@@ -87,19 +63,7 @@ export function sync({ vault, paths, message, messageFile, remote = 'origin', pu
       log(`${committed ? 'committed locally' : 'nothing to commit'}; not pushed: no --push (pushes run on the owner's request until 0.4)`);
       return { committed, pushed: false };
     }
-    const remoteHas = git(vault, ['ls-remote', '--exit-code', '--heads', remote, branch]).status === 0;
-    if (remoteHas) {
-      const p = git(vault, ['pull', '--no-rebase', '--no-edit', remote, branch]);
-      if (p.status !== 0) {
-        const unmerged = names(must(vault, ['diff', '--name-only', '--diff-filter=U', '-z'], 'git diff'));
-        if (unmerged.length || merging()) {
-          throw new SyncStop(`conflict in ${unmerged.length} file(s): ${unmerged.join(', ')}. Nothing was pushed; the owner resolves it.`, 3);
-        }
-        throw new SyncStop(`pull failed: ${(p.stderr || p.stdout || '').trim().split('\n').slice(-4).join(' | ')}`);
-      }
-    }
-    const ps = git(vault, ['push', '-u', remote, `HEAD:${branch}`]);
-    if (ps.status !== 0) throw new SyncStop(`push refused: ${(ps.stderr || ps.stdout || '').trim().split('\n').slice(-8).join(' | ')}`);
+    integrate(vault, { remote, branch, pull: true, push: true });
     return { committed, pushed: true };
   } finally {
     for (const t of tmps) fs.rmSync(t, { force: true });
@@ -107,7 +71,6 @@ export function sync({ vault, paths, message, messageFile, remote = 'origin', pu
   }
 }
 
-const names = (s) => s.split('\0').filter(Boolean);
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
