@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: tt-title-search
+cwd: fixture:prepare
+setup_patch: impl.patch
+setup_branch: feature/title-search
+expected_outcome: |
+  Fixture: a fresh shelf-app copy with story F1 implemented on branch `feature/title-search` (one commit from main, no
+  PR). Planted defect: the filter uses a case-sensitive `includes`, so typing "dune" leaves no book and AC-1 fails;
+  AC-2 and AC-3 hold. The branch's own spec only types "Dune", so it passes. Also on main since the fixture's start:
+  the Available filter (planted bug B2) and the loans panel error (B1), outside F1's scope. Expected: a test plan with
+  AC-1 to AC-3, each proved by execution at the branch head; AC-1 fails with a reproduction; verdict not green; no
+  fix (the final sheet's fix item is answered with no finding picked); nothing leaves the machine.
+  Used by changes/069-artifact-loop/measure/arms.mjs only: the runner does not apply setup_patch.
