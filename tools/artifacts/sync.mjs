@@ -5,7 +5,7 @@
 // 100 KB on the machine, refuses a secret (gitleaks when on PATH, plus the redaction shapes of run contract §4a), commits
 // through a message file, `git pull --no-rebase`, and pushes ONLY with --push. A conflict stops and is reported.
 // Usage: node sync.mjs init [--cwd <dir>]
-//        node sync.mjs sync <run folder> [--push] [--remote origin]
+//        node sync.mjs sync <run folder> [--push [--push-all]] [--remote origin]   (--push-all: also the other runs committed here without a push)
 // Exit 0 synced (or nothing to do) · 3 conflict · 2 any other stop.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -191,7 +191,7 @@ function pin(run, rel, abs, log) {
 }
 
 /** Syncs one run folder of the branch's checkout. Returns { committed, pushed, left: [{ file, reason }], catalog }. */
-export function sync({ run, push = false, remote = 'origin', gitleaks = defaultGitleaks, log = () => {} }) {
+export function sync({ run, push = false, pushAll = false, remote = 'origin', gitleaks = defaultGitleaks, log = () => {} }) {
   if (!run) throw new SyncStop('a run folder is required');
   const abs = path.resolve(run);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new SyncStop(`no run folder at ${abs}`);
@@ -208,6 +208,11 @@ export function sync({ run, push = false, remote = 'origin', gitleaks = defaultG
   const runAbs = path.join(wt, ...rel.split('/'));
   const specs = [rel, `tickets/${subject}/logs`];
   const common = real(path.resolve(wt, must(wt, ['rev-parse', '--git-common-dir'], 'git rev-parse').trim()));
+  // D13: a restricted project's records never go into git, whatever its project.yaml says of the mode.
+  const projectFile = path.join(path.dirname(common), '.eos', 'project.yaml');
+  if (fs.existsSync(projectFile) && /^sensitivity:\s*["']?restricted\b/m.test(fs.readFileSync(projectFile, 'utf8'))) {
+    throw new SyncStop(`the project is restricted (${projectFile}): its run records stay on this machine and are never synced (plan 070 D13)`);
+  }
   const env = quietEnv(common);
   const release = takeLock(wt);
   const tmps = [];
@@ -267,7 +272,16 @@ export function sync({ run, push = false, remote = 'origin', gitleaks = defaultG
     let pushed = false;
     if (!git(wt, ['remote']).stdout.split('\n').includes(remote)) log(`no remote "${remote}"; ${committed ? 'committed locally' : 'nothing to commit'}`);
     else {
-      pushed = integrate(wt, { remote, branch: BRANCH, pull: true, push, env }).pushed;
+      integrate(wt, { remote, branch: BRANCH, pull: true, push: false, env });
+      if (push) {
+        // The push sends every local commit: refuse when one of them holds another run, which was synced without --push.
+        const tracked = git(wt, ['rev-parse', '--verify', '-q', `refs/remotes/${remote}/${BRANCH}`]).stdout.trim();
+        const ahead = names(must(wt, ['log', '--no-merges', '--format=', '--name-only', '-z', tracked ? `${tracked}..HEAD` : 'HEAD'], 'git log'));
+        const others = [...new Set(ahead.filter((f) => f.startsWith('tickets/') && !specs.some((s) => f === s || f.startsWith(`${s}/`))).map((f) => f.split('/').slice(0, 4).join('/')))];
+        // One branch is linear, so those commits cannot be left behind: pushing them too takes --push-all, on the owner's request for them.
+        if (others.length && !pushAll) throw new SyncStop(`not pushed: local commits also hold ${others.length} other run folder(s) not yet pushed (${others.slice(0, 4).join(', ')}); when the owner asked to push those as well, sync again with --push-all`);
+        pushed = integrate(wt, { remote, branch: BRANCH, pull: false, push: true, env }).pushed;
+      }
       if (!push) log(`${committed ? 'committed locally' : 'nothing to commit'}; not pushed: no --push (a push runs only on the owner's request)`);
     }
     let catalog = null;
@@ -289,9 +303,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       say(`${r.created ? (r.fromRemote ? 'checked out from the remote' : 'created') : 'already there'}: ${r.worktree}`);
     } else if (cmd === 'sync') {
       const run = rest.find((x, i) => !x.startsWith('--') && !['--remote'].includes(rest[i - 1]));
-      const r = sync({ run, push: rest.includes('--push'), remote: arg('--remote') || 'origin', log: say });
+      const r = sync({ run, push: rest.includes('--push') || rest.includes('--push-all'), pushAll: rest.includes('--push-all'), remote: arg('--remote') || 'origin', log: say });
       say(`${r.committed ? 'committed' : 'nothing to commit'}, ${r.pushed ? 'pushed' : 'not pushed'}${r.left.length ? `, ${r.left.length} file(s) left local` : ''}`);
-    } else { console.error('usage: node sync.mjs init [--cwd <dir>] | sync <run folder> [--push] [--remote origin]'); process.exit(2); }
+    } else { console.error('usage: node sync.mjs init [--cwd <dir>] | sync <run folder> [--push [--push-all]] [--remote origin]'); process.exit(2); }
   } catch (e) {
     if (!(e instanceof SyncStop)) throw e;
     console.error(`artifacts: ${e.message}`); process.exit(e.code);

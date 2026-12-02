@@ -119,6 +119,34 @@ test('a run is synced and pushed with --push; without it nothing leaves the mach
   assert.equal(git(m1, '--git-dir', remote, 'rev-parse', 'main').trim(), mainHead);
 });
 
+test('a push carries only this run: another run committed locally without --push stops it, and is named', T, () => {
+  const { remote, m1 } = scratch();
+  init({ cwd: m1 });
+  const a = makeRun(m1);
+  sync({ run: a, push: true, gitleaks: none });
+  const other = makeRun(m1, { subject: 'PROJ-2', name: 'feature-development-20261202-cd34' });
+  sync({ run: other, gitleaks: none }); // committed, not pushed
+  fs.appendFileSync(path.join(a, 'report.md'), 'more\n');
+  const s = stop(() => sync({ run: a, push: true, gitleaks: none }));
+  assert.match(s.message, /PROJ-2/);
+  assert.ok(!filesAt(m1, `refs/remotes/origin/${BRANCH}`).some((f) => f.includes('PROJ-2')) && !git(m1, '--git-dir', remote, 'ls-tree', '-r', '--name-only', BRANCH).includes('PROJ-2'), 'the other run left the machine');
+  // the other run is stuck behind this one's commit too: one branch is linear
+  assert.match(stop(() => sync({ run: other, push: true, gitleaks: none })).message, /PROJ-1.*--push-all/);
+  // when the owner asked for both, --push-all sends them
+  assert.equal(sync({ run: a, push: true, pushAll: true, gitleaks: none }).pushed, true);
+  assert.ok(git(m1, '--git-dir', remote, 'ls-tree', '-r', '--name-only', BRANCH).includes('PROJ-2'));
+});
+
+test('a restricted project is never synced (D13): its records stay on the machine', T, () => {
+  const { remote, m1 } = scratch();
+  write(path.join(m1, '.eos', 'project.yaml'), 'id: x\nmode: in-repo\nsensitivity: restricted\n');
+  init({ cwd: m1 });
+  const run = makeRun(m1);
+  const s = stop(() => sync({ run, push: true, gitleaks: none }));
+  assert.match(s.message, /restricted/);
+  assert.equal(remoteHas(remote), false);
+});
+
 test('a planted secret is refused by file and kind, never by value; nothing is committed; a fix goes through', T, () => {
   const { m1 } = scratch();
   init({ cwd: m1 });

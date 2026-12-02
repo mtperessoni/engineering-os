@@ -134,6 +134,22 @@ test('ledger new, in-repo mode: creates <artifacts>/<subject>/runs/<playbook>-<y
   assert.notEqual(path.basename(field(next.stdout, 'run')), name);
 });
 
+test('ledger new, in-repo mode: another developer\'s open run (synced from the branch) is not resumed; one of mine is', T, () => {
+  const d = gitRepo('dev@example.org', 'https://example.org/team/app.git');
+  write(path.join(d, '.eos', 'project.yaml'), 'id: team\nmode: in-repo\nrepos:\n  app: { remote: "example.org/team/app" }\n');
+  const first = cli(d, 'new', 'bug-resolution', 'ABC-8', '--cwd', d);
+  assert.equal(first.status, 0, first.stderr);
+  const theirs = field(first.stdout, 'run');
+  const st = path.join(theirs, 'state.yaml');
+  fs.writeFileSync(st, `actor: "other@example.org"\n${fs.readFileSync(st, 'utf8')}`);
+  const mine = cli(d, 'new', 'bug-resolution', 'ABC-8', '--cwd', d);
+  assert.equal(mine.status, 0, 'another developer\'s open run is data, never a run to resume: ' + mine.stdout);
+  assert.notEqual(field(mine.stdout, 'run'), theirs);
+  fs.writeFileSync(path.join(field(mine.stdout, 'run'), 'state.yaml'), `actor: "dev@example.org"\n${fs.readFileSync(path.join(field(mine.stdout, 'run'), 'state.yaml'), 'utf8')}`);
+  const again = cli(d, 'new', 'bug-resolution', 'ABC-8', '--cwd', d);
+  assert.equal(again.status, 1, 'my own open run is resumed');
+});
+
 test('ledger new, external mode: the run folder is under <Vault>/projects/<id>/tickets/<subject>/runs/ and the old previous is named', T, () => {
   const d = gitRepo('dev@example.org', 'https://example.org/team/alpha-fe.git');
   const v = tmp();
