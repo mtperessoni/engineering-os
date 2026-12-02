@@ -35,7 +35,8 @@ export function offTier(s, agentTiers, mainTiers) {
     const got = tierOf(a?.model);
     if (want && got && got !== want) out.push(`${a.type} "${a.desc ?? ''}" ran ${family(a.model)}, its type sets ${MODEL_OF[want]}`);
   }
-  const playbook = (s.skills ?? []).find((k) => !k?.by && mainTiers[k?.name])?.name;
+  // The last playbook the main thread ran: start-work hands over to the real one in the same session.
+  const playbook = (s.skills ?? []).filter((k) => !k?.by && mainTiers[k?.name]).at(-1)?.name;
   const models = (s.models ?? []).filter((m) => tierOf(m));
   if (playbook && models.length && !models.some((m) => tierOf(m) === mainTiers[playbook])) {
     out.unshift(`main thread ran ${[...new Set(models.map(family))].join('/')}, ${playbook} sets ${MODEL_OF[mainTiers[playbook]]}`);
