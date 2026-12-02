@@ -139,10 +139,11 @@ export function scanLines(lines, sessionId) {
         issueTypesFromResult(resultText(b.content), jiraCalls.get(b.tool_use_id), typeByKey, issueTypes);
       }
     }
-    const isHuman = rec.type === 'user' && !rec.isMeta && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human');
+    // An SDK-driven session (turnOrigin sdk) types its owner turns with no origin kind; a task notification is never one.
+    const isHuman = rec.type === 'user' && !rec.isMeta && rec.origin?.kind !== 'task-notification' && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human' || rec.turnOrigin === 'sdk');
     if (isHuman) {
       const t = textOf(content);
-      if (!t || t.startsWith('[Request interrupted')) continue;
+      if (!t || t.startsWith('[Request interrupted') || t.startsWith('This session is being continued from a previous conversation')) continue;
       r.ownerTurns++;
       for (const m of t.matchAll(/<command-name>(\/[^<\s]+)<\/command-name>/g)) r.commands.push(m[1]);
       for (const m of t.matchAll(/<command-args>([^<]*)<\/command-args>/g)) keysIn(m[1]).forEach((k) => strongKey(k));

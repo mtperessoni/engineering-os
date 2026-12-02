@@ -62,3 +62,4 @@ Out of scope: plan 060's slices 3, 4 and 6; auditing engineering-os; cleaning `e
 ## Log
 
 - 2026-12-02: plan written; baseline full suite recorded at `main` 4787504.
+- 2026-12-02: slice 4 built on branch plan-069-s4: tokens, core and phases in the derived line (M7); test loops and wrapper scripts count as tests; G1 coverage read from the `- Coverage:` list item (it was null in all 67 lines because only a heading matched; older records with no table stay null); a digest check keeps the command past its setup; SDK-driven sessions count owner turns (`turnOrigin: sdk` was never counted); `log.mjs note --run`. Not done here: the failed-gate summary (slice 2 owns the ledger), the `--run` mention in the run-note rule R-LEARN-01 (Core rules file, outside this branch).

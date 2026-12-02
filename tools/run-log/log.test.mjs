@@ -844,3 +844,50 @@ test('plan 052: a plan or ticket the session committed wins over the most-cited 
   const d = digestLines(lines(use(0, 'Bash', { command: 'git commit -F msg.txt' }, 'c1'), result(0, 'c1', '[main 1a2b3c4] Plan 052: instruments\n 2 files changed')));
   assert.equal(subjectOf(d, { repo: 'eos', prefixes: ['abc'] }).subject, 'plan-052');
 });
+
+// --- Plan 069 slice 4: digest and note records that serve the audit -----------------------------------------------------
+test('plan 069 S4-4: a check keeps the meaningful command, past variable assignments, cd and Set-Location', T, () => {
+  const cmdOf = (command, name = 'Bash') => digestLines(lines(use(0, name, { command }, 'c1'), result(0, 'c1', 'ok'))).checks[0].cmd;
+  assert.equal(cmdOf('SP="C:/Users/x/AppData/Local/Temp/claude/abc/scratchpad"; R="C:/V/projects/a/runs/r"; cd "$R" && npx playwright test a.spec.ts --reporter=list'), 'npx playwright test a.spec.ts --reporter=list');
+  assert.equal(cmdOf('$sp = "C:\\Users\\x\\scratchpad"; Set-Location C:\\repo\\e2e; npx playwright test b.spec.ts', 'PowerShell'), 'npx playwright test b.spec.ts');
+  assert.equal(cmdOf('cd /c/repo/e2e && npm test -- login'), 'npm test -- login');
+  assert.equal(cmdOf('cd /c/repo; D=/c/tmp\nnpx jest a.test.ts'), 'npx jest a.test.ts');
+  assert.equal(cmdOf('PW_HEADLESS=1 npx playwright test a.spec.ts'), 'PW_HEADLESS=1 npx playwright test a.spec.ts', 'an env prefix of the command itself stays');
+  assert.equal(cmdOf('npm test'), 'npm test');
+});
+
+test('plan 069 S4-4: a session driven through the SDK (turnOrigin sdk) counts its owner turns; a continuation summary and a notification do not', T, () => {
+  const sdk = (min, text) => base({ type: 'user', turnOrigin: 'sdk', timestamp: ts(min), message: { role: 'user', content: typeof text === 'string' ? text : text } });
+  const d = digestLines(lines(
+    sdk(0, '<command-name>/bug-resolution</command-name><command-args>ABC-12</command-args>'),
+    meta(0, 'Base directory for this skill: C:/skills/bug-resolution\n\n# Bug resolution v1'),
+    sdk(2, [{ type: 'text', text: 'go ahead' }]),
+    base({ type: 'user', origin: { kind: 'task-notification' }, turnOrigin: 'task_notification', timestamp: ts(3), message: { role: 'user', content: '<task-notification>done</task-notification>' } }),
+    sdk(4, 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier part.'),
+    sdk(5, [{ type: 'text', text: 'open the pr' }]),
+  ));
+  assert.equal(d.owner_turns, 3);
+});
+
+const runDir = (v, subject, name, started) => {
+  const d = path.join(v, 'projects', 'shop', 'tickets', subject, 'runs', name);
+  fs.mkdirSync(d, { recursive: true });
+  if (started) fs.writeFileSync(path.join(d, 'state.yaml'), `playbook: "x"\nstarted: "${started}"\n`);
+};
+const lastRow = (file) => fs.readFileSync(file, 'utf8').trim().split('\n').at(-1);
+
+test('plan 069 S4-5: a note carries the run it is about: given by --run, else the subject\'s newest run folder, else none', T, () => {
+  const v = tmpVault();
+  const none = appendNote(v, { project: 'shop', subject: 'ABC-20', result: 'ok' });
+  assert.ok(!/run:/.test(lastRow(none)), 'no run folder: no run key');
+  runDir(v, 'ABC-21', 'bug-resolution-r1', '2026-11-02T10:00:00Z');
+  runDir(v, 'ABC-21', 'ticket-tester-r1', '2026-11-05T10:00:00Z');
+  runDir(v, 'ABC-21', 'bug-resolution-r2', '2026-11-03T10:00:00Z');
+  assert.match(lastRow(appendNote(v, { project: 'shop', subject: 'ABC-21', result: 'ok' })), /, run: ticket-tester-r1\b/, 'the newest by started');
+  assert.match(lastRow(appendNote(v, { project: 'shop', subject: 'ABC-21', result: 'ok', run: 'bug-resolution-r2' })), /, run: bug-resolution-r2\b/, 'a given run wins');
+  assert.throws(() => appendNote(v, { project: 'shop', subject: 'ABC-21', result: 'ok', run: '../x' }), /run/);
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--project', 'shop', '--subject', 'ABC-21', '--result', 'ok', '--run', 'bug-resolution-r1'],
+    { env: { ...process.env, EOS_VAULT: v, HOME: v, USERPROFILE: v }, encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(lastRow(path.join(v, 'projects', 'shop', 'tickets', 'ABC-21', 'logs', 'notes.yaml')), /run: bug-resolution-r1\b/);
+});
