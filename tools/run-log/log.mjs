@@ -11,7 +11,7 @@
 //                                                                prints, never fails (SessionEnd digests, SessionStart
 //                                                                starts a detached catch-up)
 //   node log.mjs note --result ok|partial|fail|abandoned [--subject S] [--project P] [--cwd D] [--title ..] [--did ..]
-//                     [--left ..] [--wrong ..] [--candidate ..]   prints one line when 10 runs closed since the last run audit
+//                     [--left ..] [--wrong ..] [--candidate ..] [--run <playbook>-r<N>: else the subject's newest run]   prints one line when 10 runs closed since the last run audit
 //   node log.mjs brief <subject> [--project P] [--cwd D]         the subject's history in at most 20 lines, for a new
 //                                                                session; nothing when the Vault has none; writes nothing
 //                     [--section happened|problems|decisions|criteria|runs|sessions] [--full]   one part in full, or all
@@ -189,6 +189,16 @@ function substitutions(body) {
   return out;
 }
 
+// A command's own work starts after its setup: `SP="…"; `, `$sp = "…"; `, `cd … &&` and `Set-Location …;` come off the front (plan 069 S4-4).
+// A bare `NAME=value cmd` has no separator: it is the command's own environment and stays.
+const ARG = String.raw`(?:"[^"\n]*"|'[^'\n]*'|[^\s;&|"']+)`;
+const SETUP = new RegExp(String.raw`^\s*(?:[A-Za-z_]\w*=${ARG}\s*(?:;|&&|\n)|\$\w+\s*=\s*(?:"[^"\n]*"|'[^'\n]*'|[^;\n]*?)\s*(?:;|\n)|cd\s+(?:-\w+\s+)?${ARG}\s*(?:&&|;|\n)|Set-Location\s+(?:-\w+\s+)?${ARG}\s*(?:;|&&|\n))\s*`);
+export function meaningfulCmd(cmd) {
+  let s = String(cmd);
+  for (let m = SETUP.exec(s); m && m[0].length < s.length; m = SETUP.exec(s)) s = s.slice(m[0].length);
+  return s;
+}
+
 /** What a shell command checks, and whether its exit code is the runner's: only when the runner is the last
  *  command (a pipe or a later command hides it). { kind, last } or null. */
 export function checkOf(cmd) {
@@ -222,7 +232,7 @@ const resultText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map(
 const sha8 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
 // The skill's own text: not the first line (this machine's path) and not the arguments of this call.
 const skillVersion = (text) => sha8(String(text).replace(/^[^\n]*\n/, '').replace(/\n\s*ARGUMENTS:[\s\S]*$/, '').trim());
-const isHumanTurn = (rec) => rec.type === 'user' && !rec.isMeta && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human');
+const isHumanTurn = (rec) => rec.type === 'user' && !rec.isMeta && (rec.origin?.kind === 'human' || rec.turnOrigin === 'human' || rec.turnOrigin === 'sdk');
 
 function extract(lines) {
   const out = { skills: [], agents: [], checks: [], commits: [], pushes: 0, prs: 0, pr_titles: [], edits: 0, editFiles: [], lastText: null, interrupts: 0, denials: 0, noverdict: 0, edit_before_read: 0, quota_hit: 0, quota_hit_at: null, compactions: 0, tool_errors: {}, models: new Set(), plans: {}, stamps: [], cwd: null, notifTurns: 0, agentByUse: new Map() };
@@ -273,7 +283,7 @@ function extract(lines) {
         } else if (SHELL_TOOLS.has(b.name)) {
           const cmd = String(inp.command || '');
           const c = checkOf(cmd);
-          if (c) { u.check = { kind: c.kind, cmd: short(cmd, CMD_MAX), ts: rec.timestamp }; u.checkLast = c.last; u.cmdRaw = cmd; u.background = inp.run_in_background === true; }
+          if (c) { u.check = { kind: c.kind, cmd: short(meaningfulCmd(cmd), CMD_MAX), ts: rec.timestamp }; u.checkLast = c.last; u.cmdRaw = cmd; u.background = inp.run_in_background === true; }
           if (/\bgit\s+(?:-[Cc]\s+\S+\s+)*commit\b/.test(cmd)) u.commit = true;
           if (/\bgit\s+push\b/.test(cmd)) u.push = true;
           if (/\bgh\s+pr\s+create\b/.test(cmd)) {
@@ -682,12 +692,25 @@ export function digestFile(transcript, { vault, source = 'manual', now = new Dat
   return { file: writeDigest(vault, digest), digest };
 }
 
+/** The newest run folder of a subject by its state.yaml `started` (the folder name when it has none), or null. */
+function newestRun(vault, project, subject) {
+  const runs = path.join(ticketsDir(vault, project), safe(subject), 'runs');
+  let names; try { names = fs.readdirSync(runs, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return null; }
+  const startedOf = (n) => { try { return stateField(fs.readFileSync(path.join(runs, n, 'state.yaml'), 'utf8'), 'started'); } catch { return ''; } };
+  names.sort((a, b) => startedOf(a).localeCompare(startedOf(b)) || a.localeCompare(b, undefined, { numeric: true }));
+  return names.at(-1) ?? null;
+}
+
 /** Append the model's closing note for a work unit. */
-export function appendNote(vault, { project, subject, result, title, did, left, wrong, candidate, session, now = new Date() }) {
+export function appendNote(vault, { project, subject, result, title, did, left, wrong, candidate, session, run, now = new Date() }) {
   if (!RESULTS.includes(result)) throw new Error(`result must be one of ${RESULTS.join(', ')}`);
   if (!project || !subject) throw new Error('note needs a project and a subject');
   const row = { ts: now.toISOString(), result };
   if (session) row.session = String(session);
+  // run: the run folder the note is about (plan 069 S4-5), given or the subject's newest, so an audit joins note and run.
+  if (run != null && !/^[a-z][a-z0-9-]*-r\d+$/.test(String(run))) throw new Error('run must look like <playbook>-r<N>');
+  const runName = run ?? newestRun(vault, project, subject);
+  if (runName) row.run = runName;
   // title: the work's headline; did: what it achieved, in a sentence or two (plan 013 D6). Both read by the cockpit.
   // candidate: what the run audit should look at, with its evidence ID (plan 056 D2); a run writes no lessons.
   if (title) row.title = short(title, TITLE_MAX);
@@ -873,7 +896,7 @@ function main(argv) {
       const sub = opt('--subject') ? { subject: opt('--subject'), from: 'given' } : noteSubject(vault, cwd, now);
       const project = opt('--project') ?? projectOf(vault, cwd, sub.from === 'ticket' || sub.from === 'given' ? sub.subject : undefined);
       const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID;
-      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), title: opt('--title'), did: opt('--did'), left: opt('--left'), wrong: opt('--wrong'), candidate: opt('--candidate'), session, now }));
+      console.log(appendNote(vault, { project, subject: sub.subject, result: opt('--result'), title: opt('--title'), did: opt('--did'), left: opt('--left'), wrong: opt('--wrong'), candidate: opt('--candidate'), run: opt('--run'), session, now }));
       const nudge = auditNudge(vault, project);
       if (nudge) console.log(nudge);
       // Plan 056 slice 2a: the run's derived metrics line, from the run the session wrote to (else the subject's newest).
@@ -885,7 +908,7 @@ function main(argv) {
       return 0;
     }
   } catch (e) { console.error(`run-log: ${e.message}`); return 1; }
-  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--candidate ..]');
+  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--candidate ..] [--run <playbook>-r<N>]');
   return 2;
 }
 
