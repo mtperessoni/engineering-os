@@ -43,17 +43,18 @@ A numbered menu of at most four options, the first the recommended one with its 
 
 - **See more**: `brief <subject> --section <name>` for the one part asked (`happened`, `problems`, `decisions`, `criteria`, `runs`, `sessions`), then the menu again.
 - **Hyper mode** (`--hyper`, `shared/hyper.md`): no menu; take option 1 and hand over with the flag.
-- A request that **already says what to do** needs no menu: print one line naming the playbook and why, and hand over.
+- A request that **already says what to do** needs no menu: name the playbook and why in one line, and hand over.
 - No request starts `pr-feedback` by itself: it pushes and posts, and "fix the comments" asks for neither. It always goes through the menu (under `--hyper` it may be option 1), whose option says it will fix, push, reply and resolve; choosing that is its request. `/pr-feedback` is the direct way.
 
 ## 4. Choose
 
-The first line that fits; a ticket's type is a hint, and its text decides when they disagree.
+The first line that fits; a ticket's type is a hint, its text decides.
 
 | The request | Playbook |
 |---|---|
 | A PR of the owner's with review comments to handle | `pr-feedback` |
 | Another person's PR to review | `pr-review` |
+| A ticket or bug to draft, not yet tracked | `product-ticket` |
 | A reported defect: an error, a regression, a failing behaviour | `bug-resolution` |
 | A ticket already implemented, to prove against its criteria | `ticket-tester` |
 | E2e kit | `e2e-kit` |
@@ -64,7 +65,6 @@ The first line that fits; a ticket's type is a hint, and its text decides when t
 | Disk, old transcripts, a cleanup of this machine | `housekeeping` |
 | A product narrated in words: its documents, design, build | `product` |
 | PRDs as a web page | `product-html` |
-| A ticket to write | `product-ticket` |
 | A recurring job to schedule, pause or remove | `cron` |
 | A Core plan (`plan-NNN`) | no playbook: open its `changes/NNN-*/plan.md`, say what is next, and wait |
 
