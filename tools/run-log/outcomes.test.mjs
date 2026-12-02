@@ -64,6 +64,20 @@ test('outcomes: the repair playbooks are an option; a later run of another kind 
   assert.equal(outcomes(runs, { repair: ['ticket-tester'] })[0].after_merge.n, 1);
 });
 
+test('outcomes: failure after merge counts only runs that shipped (a push, PR or merge side effect); an unshipped done run is out of it', T, () => {
+  const later = run({ run: 'r-fix', playbook: 'bug-resolution', started: '2026-11-09T10:00:00Z', ended: '2026-11-09T11:00:00Z', shipped: false });
+  const shipped = run({ run: 'r-ship', playbook: 'feature-development', shipped: true });
+  const kept = run({ run: 'r-local', subject: 'S2', playbook: 'feature-development', shipped: false });
+  assert.deepEqual(outcomes([shipped, kept, later])[0].after_merge, { n: 1, of: 1, rate: 1 }, 'of = the done runs that shipped: only r-ship');
+});
+
+test('readRuns: shipped comes from a side_effect line whose action is a push, a PR or a merge', T, () => {
+  const runs = readRuns({ projects, project: 'shop' });
+  assert.ok(runs.every((r) => typeof r.shipped === 'boolean'));
+  assert.equal(runs.find((r) => r.run.endsWith('S1/runs/bug-resolution-r1')).shipped, true);
+  assert.equal(runs.find((r) => r.run.endsWith('S3/runs/bug-resolution-r1')).shipped, false);
+});
+
 // --- run folders --------------------------------------------------------------------------------------------------
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'outcomes-'));
@@ -80,9 +94,9 @@ const digest = (subject, session, usd) => w(path.join(projects, 'shop', 'tickets
   `session: ${session}\nstarted: "2026-11-02T10:00:00Z"\ntokens: 1\ntokens_agents: 0\ntokens_by:\n  in: ${usd * 500000}\n  out: 0\n  cache_read: 0\n  cache_write: 0\nmodels: [claude-sonnet-5-5]\n`);
 
 makeRun('S1', 'bug-resolution-r1', { playbook: 'bug-resolution', subject: 'S1', status: 'done', started: '"2026-11-02T10:00:00Z"', actor: 'a@example.invalid' },
-  [line({ kind: 'gate', id: 'G1', result: 'pass', evidence: 'E-1', session: 'sessaaaa-1' }), line({ kind: 'gate', id: 'G2', result: 'pass', evidence: 'E-2', session: 'sessaaaa-1' })]);
+  [line({ kind: 'gate', id: 'G1', result: 'pass', evidence: 'E-1', session: 'sessaaaa-1' }), line({ kind: 'gate', id: 'G2', result: 'pass', evidence: 'E-2', session: 'sessaaaa-1' }), line({ kind: 'side_effect', action: 'push', target: 'fix/S1', host_id: 'h1', session: 'sessaaaa-1' })]);
 makeRun('S1', 'bug-resolution-r2', { playbook: 'bug-resolution', subject: 'S1', status: 'done', started: '"2026-11-04T10:00:00Z"', actor: 'b@example.invalid' },
-  [line({ ts: '2026-11-04T10:05:00Z', kind: 'gate', id: 'G1', result: 'fail', summary: 'no repro', evidence: 'E-1', session: 'sessbbbb-2' }), line({ ts: '2026-11-04T10:30:00Z', kind: 'gate', id: 'G1', result: 'pass', evidence: 'E-1', session: 'sessbbbb-2' })]);
+  [line({ ts: '2026-11-04T10:05:00Z', kind: 'gate', id: 'G1', result: 'fail', summary: 'no repro', evidence: 'E-1', session: 'sessbbbb-2' }), line({ ts: '2026-11-04T10:30:00Z', kind: 'gate', id: 'G1', result: 'pass', evidence: 'E-1', session: 'sessbbbb-2' }), line({ ts: '2026-11-04T10:40:00Z', kind: 'side_effect', action: 'pr', target: 'S1', host_id: 'h2', session: 'sessbbbb-2' })]);
 makeRun('S2', 'feature-development-r1', { playbook: 'feature-development', subject: 'S2', status: 'running', started: '"2026-11-02T12:00:00Z"' }, [line({ kind: 'gate', id: 'G1', result: 'pass', evidence: 'E-1' })]);
 makeRun('S3', 'bug-resolution-r1', { playbook: 'bug-resolution', subject: 'S3', status: 'done', started: '"2025-01-02T10:00:00Z"' }, [line({ ts: '2025-01-02T10:05:00Z', kind: 'gate', id: 'G1', result: 'pass', evidence: 'E-1' })]);
 digest('S1', 'sessaaaa-1', 2); // $2 at claude-sonnet-5-5's $2 per million input tokens: 1M input tokens
