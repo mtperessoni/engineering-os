@@ -49,7 +49,7 @@ export function artifactClass(call) {
   if (call?.name !== 'Read') return 'work';
   const label = fileLabel(call.target);
   if (label) return label.startsWith('_shared/') ? 'contract' : /\/SKILL\.md$/i.test(label) ? 'skill' : 'references';
-  return /\/runs\/[^/]+-r\d+\//.test(fwd(call.target)) ? 'records' : 'work';
+  return /\/runs\/[^/]+-(?:r\d+|\d{8}-[0-9a-f]{4})\//.test(fwd(call.target)) ? 'records' : 'work';
 }
 
 /** What each playbook weighs on disk, in tokens, and whether its SKILL.md declares its reads per phase. */

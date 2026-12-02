@@ -25,7 +25,7 @@ Rules are cited by ID and never restated. A run costs one scan, the processes it
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| Start | the rules for outward actions | none | `shared/run-contract.md §5` (start) |
+| Start | the rules for outward actions | none | `shared/gates.md` (start) |
 | Processes | stopped or recorded processes | the owner's answer on a process with no proof | `references/processes.md` |
 | Worktrees | removed worktrees | the owner's answer per batch | `references/worktrees.md` |
 | Stale runs | a proposal per run | the owner's answer per run | `references/stale-runs.md` |
@@ -34,7 +34,7 @@ Rules are cited by ID and never restated. A run costs one scan, the processes it
 
 ## S0 Start
 
-Read `shared/run-contract.md` first, only its §5, for its outward-action rule. This playbook keeps no run folder: its map lives in the session scratchpad and its list in chat, so this run has no state, ledger, gates, sheets or `dod.md`, and its evidence is cited by file. It runs when the owner asks, never on a hook or a schedule. It works across this machine's projects for processes, worktrees and the run records their alerts name, and edits no tracked file ([R-PROJ-01]); it sends nothing out ([R-OUT-01]).
+Read `shared/gates.md` first for its outward-action rule. This playbook keeps no run folder: its map lives in the session scratchpad and its list in chat, so this run has no state, ledger, gates, sheets or `dod.md`, and its evidence is cited by file. It runs when the owner asks, never on a hook or a schedule. It works across this machine's projects for processes, worktrees and the run records their alerts name, and edits no tracked file ([R-PROJ-01]); it sends nothing out ([R-OUT-01]).
 
 ## P1 Scan
 

@@ -28,7 +28,7 @@ Load the subject, show where it stands, agree what to do, hand over. This orches
 ## 1. Load, in this order
 
 1. Project: `node "$EOS_CORE/tools/which-lite.mjs" --hint <the key or URL>`. If it belongs to another project than this session's, stop and ask the owner to start it from that project's VS Code window ([R-PROJ-01]).
-2. History: `node "$EOS_CORE/tools/run-log/log.mjs" brief <key | pr-<repo>-<n> | plan-NNN>`. Plain text has no subject: skip step 3, and for step 2 list the project's open runs in one shell call: the `<Vault>/projects/<id>/tickets/*/runs/*/state.yaml` whose `status` is `active`, `waiting-human`, `waiting-review` or `blocked`, each with the first line of its `intake.md` when it has one. One that fits the request is the open run of the menu; ask when two might. No other search: no plan, no git.
+2. History: `node "$EOS_CORE/tools/run-log/log.mjs" brief <key | pr-<repo>-<n> | plan-NNN>`. Plain text has no subject: skip step 3, and for step 2 list the project's open runs in one shell call: the `<artifacts>*/runs/*/state.yaml` whose `status` is `active`, `waiting-human`, `waiting-review` or `blocked`, each with the first line of its `intake.md` when it has one. One that fits the request is the open run of the menu; ask when two might. No other search: no plan, no git.
 3. Ticket or PR, through the `tracker` or `pr_host` binding: only type, summary, status, last update and linked PRs; a PR's author, state and count of open comments. Its description and comments belong to the playbook's intake. If a read fails or is not authorized, say so and go on.
 
 Load nothing else: never open a run file (but that `intake.md` line), a map or a playbook here.

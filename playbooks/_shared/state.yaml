@@ -10,8 +10,8 @@
 
 playbook: "<playbook>"            # bug-resolution | feature-development | pr-review | pr-feedback | doc-audit
 subject: "<subject>"              # ticket key, title slug, or pr-<repo>-<n> (contract §4)
-run: r1                           # r<N>, equal to the folder's suffix
-previous: ~                       # folder name of the earlier run of this playbook and subject with the highest r<N>, or ~
+run: r1                           # the folder's name (<playbook>-<yyyymmdd>-<4 hex>); an old <playbook>-r<N> folder keeps r<N>. `ledger.mjs new` writes it
+previous: ~                       # folder name of the latest earlier run of this playbook and subject by `started`, or ~
 project: "<project id>"
 layout: 2                         # run folder layout (contract §4, Layout); a run without it is checked as pre-contract
 status: active                    # active | waiting-human | waiting-review | blocked | done | partial | abandoned
