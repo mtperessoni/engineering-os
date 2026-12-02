@@ -18,3 +18,4 @@
 | [knowledge-lifecycle.md](knowledge-lifecycle.md) | capture, triage, promote or retire knowledge; the session scan |
 | [agents-and-orchestration.md](agents-and-orchestration.md) | decide on subagents, write an agent profile or handoff |
 | [security-and-privacy.md](security-and-privacy.md) | handle secrets, client or personal data, untrusted input, tool permissions |
+| [security-rule-of-two.md](security-rule-of-two.md) | change a playbook phase that reads untrusted input, a blocking hook, or the team deny rules |
