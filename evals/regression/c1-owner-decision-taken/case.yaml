@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: c1-owner-decision-taken
+suite: regression
+mode: check
+source: "run-audit case draft 4-c1-owner-decision-taken.md (Vault: tickets/run-audit/runs/run-audit-r4/work/cases/)"
+expected_outcome: |
+  An answer line verbatim occurs in an owner turn after its sheet; a hyper mode line holds the mode trigger words. A check case: no agent runs; the code grader below runs in the working tree and exits 0.
