@@ -2,6 +2,10 @@
 
 Read when: §0 at intake (step 4); the rest when P1 starts (step 8); §7 only on a re-test and at step 30. It holds the format of `<run>/work/test-plan.md` and how each part is filled. The proof methods themselves are `shared/ac-verify.md` §1.
 
+## Contents
+
+[0. Requirement sources](#0-requirement-sources-step-4) · [1. Rows](#1-rows-step-8) · [2. QA inputs](#2-qa-inputs-step-9) · [3. Traceability](#3-traceability-step-10) · [4. Design reference](#4-design-reference-step-11) · [5. Environment and identities](#5-environment-and-identities-step-12) · [5a. Readiness](#5a-readiness-step-12) · [6. The file](#6-the-file) · [7. Re-test plan](#7-re-test-plan-step-2-made-the-run-a-re-test-or-a-continuation-or-step-30-re-tests-a-fix)
+
 The plan is written before anything runs, so each method is chosen before any result is seen, and the owner can read on one page what will be tested.
 
 ## 0. Requirement sources (step 4)

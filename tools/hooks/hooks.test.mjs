@@ -38,7 +38,7 @@ function setup() {
   execFileSync(process.execPath, [path.join(CORE, 'tools', 'terms-derive.mjs'), '--vault', vault]);
   const core = tmp();
   for (const rel of ['hooks/pre-commit', 'hooks/commit-msg', '.gitleaks.toml', 'tools/hooks/term-check.mjs', 'tools/lib/terms.mjs', 'tools/lib/yaml-subset.mjs', 'tools/terms-derive.mjs', 'tools/hooks/vault-pre-commit',
-    'tools/doc-audit/check.mjs', 'tools/rules/map-check.mjs']) {
+    'tools/doc-audit/check.mjs', 'tools/index/build.mjs', 'tools/rules/map-check.mjs']) {
     write(path.join(core, rel), fs.readFileSync(path.join(CORE, rel)));
   }
   write(path.join(core, 'eos.yaml'), `vault_path: "${vault.replace(/\\/g, '/')}"\n`);
