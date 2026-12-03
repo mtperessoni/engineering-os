@@ -64,3 +64,27 @@ test('the pinned package installs into a folder of its own, then is renamed into
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+// Review 2 of plan 071: Windows holds fresh files for a moment, and an older version left a folder without the package.
+test('the rename is retried while Windows holds the files, and a folder left without the package is replaced', T, async () => {
+  const fs = (await import('node:fs')).default;
+  const os = (await import('node:os')).default;
+  const { ensureInstalled } = await import('./mcp-server.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-mcp-retry-'));
+  const cliIn = (d) => path.join(d, 'node_modules', '@playwright', 'mcp', 'cli.js');
+  const put = (d) => { fs.mkdirSync(path.dirname(cliIn(d)), { recursive: true }); fs.writeFileSync(cliIn(d), '//'); };
+  try {
+    const dir = path.join(root, 'a');
+    let calls = 0;
+    const rename = (from, to) => { if (++calls < 3) throw Object.assign(new Error('busy'), { code: 'EPERM' }); fs.renameSync(from, to); };
+    assert.equal(ensureInstalled({ dir, install: (p) => { put(p); return ''; }, rename, waitMs: 1 }), cliIn(dir));
+    assert.equal(calls, 3);
+    const stale = path.join(root, 'b');
+    fs.mkdirSync(stale);
+    fs.writeFileSync(path.join(stale, 'install.log'), 'npm ERR');
+    assert.equal(ensureInstalled({ dir: stale, install: (p) => { put(p); return ''; }, waitMs: 1 }), cliIn(stale));
+    assert.deepEqual(fs.readdirSync(root).sort(), ['a', 'b']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
