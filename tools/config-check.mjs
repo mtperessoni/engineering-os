@@ -207,7 +207,8 @@ export function browserMcpEntries({ configs = [], agentsDir = null }) {
         const args = /args: (\[.*\])/.exec(m[2])?.[1];
         let list = [];
         try { list = args ? JSON.parse(args) : []; } catch { list = [args]; }
-        entries.push({ where: path.join(agentsDir, f), name: m[1], def: { command, args: list } });
+        const env = /EOS_BROWSER_HEADED:\s*["']?1\b/.test(m[2]) ? { EOS_BROWSER_HEADED: '1' } : undefined;
+        entries.push({ where: path.join(agentsDir, f), name: m[1], def: { command, args: list, env } });
       }
     }
   }

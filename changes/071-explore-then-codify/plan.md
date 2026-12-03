@@ -132,6 +132,8 @@ One round before slice 1, 13 findings, each folded in:
 - `config-check` missed `EOS_BROWSER_HEADED=1` set in a launcher entry's env and refused `--headless=true`: both fixed;
 - not fixed (Low): `scripts/session.mjs` retypes the login code of `tools/browser/mcp-server.mjs`, because a kit copied into a project may run without `EOS_CORE`; a change to one is checked against the other.
 
+**Final review, round 2** (recheck of `21de5ff`, the fix diff only): no Critical or High; 1 Medium and 3 Low, all fixed with their tests: the rename into place is retried while Windows holds fresh files, and the partial folder's removal never throws; a folder an older version left without the package is replaced; the reporter's comment no longer claims a spec that does not load (it fails before `onBegin`; the runner falls back to the log); `config-check` reads `EOS_BROWSER_HEADED` from an agent file's inline server too. Review: 2/5, stopped with no Critical or High.
+
 **Gaps.**
 1. The plugin and team install: an inline `mcpServers` needs `EOS_CORE`; without it the run takes the fallback (§6) or plan 070 adds a plugin-level server. A first start on a new machine installs the package (about a minute), which may pass the harness's MCP start timeout; `node tools/browser/mcp-server.mjs --install` once avoids it.
 2. A leftover MCP Chrome process is not known to alert-resolution.

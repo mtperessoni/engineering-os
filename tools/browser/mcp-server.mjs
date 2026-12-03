@@ -49,9 +49,11 @@ function npmInstall(prefix) {
 /** Installs into a folder of its own, then renames it into place, so two agents starting at once on a fresh machine
  * never write into the same folder or leave a half install that a later start would accept. A first start installs
  * (about a minute); `--install` does it ahead of time. */
-export function ensureInstalled({ dir = installDir(), install = npmInstall } = {}) {
+export function ensureInstalled({ dir = installDir(), install = npmInstall, rename = fs.renameSync, waitMs = 500 } = {}) {
   const cliIn = (d) => path.join(d, 'node_modules', '@playwright', 'mcp', 'cli.js');
   if (fs.existsSync(cliIn(dir))) return cliIn(dir);
+  // A folder without the package (an older version created it before installing) would block the rename for ever.
+  if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   const partial = `${dir}.partial-${process.pid}`;
   fs.mkdirSync(partial, { recursive: true });
   const output = install(partial) ?? '';
@@ -62,13 +64,20 @@ export function ensureInstalled({ dir = installDir(), install = npmInstall } = {
       throw new Error(`@playwright/mcp@${MCP_VERSION} did not install; see ${log}`);
     }
     fs.writeFileSync(path.join(partial, 'install.log'), output);
-    try {
-      fs.renameSync(partial, dir);
-    } catch (e) {
-      if (!fs.existsSync(cliIn(dir))) throw e; // another start finished first: its install is kept
+    // Windows may hold files npm has just written (antivirus, indexer): a few tries, with a short wait.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        rename(partial, dir);
+        break;
+      } catch (e) {
+        if (fs.existsSync(cliIn(dir))) break; // another start finished first: its install is kept
+        if (attempt >= 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs * attempt);
+      }
     }
   } finally {
-    fs.rmSync(partial, { recursive: true, force: true });
+    // Never throws: a partial folder left behind is pruned later, and must not hide an install that is ready.
+    try { fs.rmSync(partial, { recursive: true, force: true, maxRetries: 3 }); } catch {}
   }
   return cliIn(dir);
 }

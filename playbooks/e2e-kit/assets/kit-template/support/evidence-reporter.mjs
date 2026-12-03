@@ -16,7 +16,8 @@ export default class EvidenceReporter {
     this.errors = [];
   }
 
-  // An error outside any test (a spec that does not load, a failing global setup): no row carries it.
+  // An error outside any test after the run began (a failing global setup or teardown): no row carries it. A spec
+  // that does not load fails before onBegin, so no evidence file is written and the runner falls back to the log.
   onError(error) {
     const line = firstLine(error?.message);
     if (line) this.errors?.push(line);

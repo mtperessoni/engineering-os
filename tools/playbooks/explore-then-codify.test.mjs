@@ -115,7 +115,8 @@ test('the evidence reporter writes one row per test run: AC ids, status, duratio
     assert.equal(ev.tests[1].errorContext, path.join(out, 'ctx.md'));
     assert.match(ev.tests[1].file, /specs[\\/]tickets[\\/]K-1[\\/]a\.spec\.ts:9$/);
     assert.deepEqual(ev.errors, [], 'no run-level error');
-    // Review 1: an error outside any test (a spec that does not load) is kept, so the summary can show it.
+    // Review 1: an error outside any test after the run began (a failing global setup or teardown) is kept, so the
+    // summary can show it; a spec that does not load fails before onBegin, and the runner falls back to the log.
     const r2 = new Reporter();
     r2.onBegin({ projects: [{ outputDir: path.join(out, 'test-results') }] });
     r2.onError({ message: '\u001b[31mSyntaxError: Unexpected token\u001b[39m\n  at a.spec.ts:2' });
@@ -245,6 +246,18 @@ test('config-check fails a Playwright MCP that is headed or shares one profile, 
   ]);
   assert.deepEqual(headed.map((x) => x.where), ['h']);
   assert.match(headed[0].message, /EOS_BROWSER_HEADED/);
+  // Review 2: an agent file's inline server is read with its env.
+  const { browserMcpEntries } = await import(pathToFileURL(path.join(ROOT, 'tools', 'config-check.mjs')).href);
+  const agents = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-agents-'));
+  try {
+    const agent = fs.readFileSync(path.join(ROOT, 'agents', 'eos-executor.md'), 'utf8');
+    fs.writeFileSync(path.join(agents, 'x.md'), agent.replace(/(\n {6}args: .*\n)/, '$1      env:\n        EOS_BROWSER_HEADED: "1"\n'));
+    fs.writeFileSync(path.join(agents, 'y.md'), agent);
+    const found = browserMcpFindings(browserMcpEntries({ agentsDir: agents }));
+    assert.deepEqual(found.map((x) => path.basename(x.where)), ['x.md']);
+  } finally {
+    fs.rmSync(agents, { recursive: true, force: true });
+  }
 });
 
 test('housekeeping removes old browser-tool output, which may hold snapshots of signed-in pages', T, () => {
