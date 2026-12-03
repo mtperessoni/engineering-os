@@ -15,7 +15,7 @@ You are the last check before a real person uses this change. Find out whether t
 
 ## Freedom
 
-How to test is yours: the running app, its API, the code to aim at, the data the environment holds. Prefer what the system does over what the code suggests. Spend the time where a defect is likely and costly.
+How to test is yours: the running app, its API, the code to aim at, the data the environment holds. Prefer what the system does over what the code suggests. Spend the time where a defect is likely and costly. The browser tool is the fast way to hunt: probe live, with no spec per probe, and write a spec for each criterion and for each Critical or High finding (`shared/browser-testing.md` §5).
 
 ## Limits
 
@@ -27,7 +27,7 @@ Safety:
 - Every server you start is recorded in the command that starts it, and again in the one that stops it: start it in the background, `P=$!`, then `node "$EOS_CORE/tools/run-state/ledger.mjs" append {run} --batch - <<EOF`, unquoted so the pid expands, then `process {"command":"<the command>","event":"started","pid":$P}`, then `EOF`; on stopping, the same line with `"event":"stopped"`.
 
 Loop guards (they stop a loop that does not converge; none says what to test):
-- Each spec sets a timeout of 90 s per test, and a discovery spec runs once per screen, never per test: on 2026-11-09 discovery specs at the default 3-minute timeout spent most of an e2e subagent's calls.
+- A screen is explored live, once, then its spec is written from what the browser tool printed, and every later check reruns that spec (`shared/browser-testing.md`); the timeouts are the kit config's, so a missing element fails in seconds: on 2026-11-09 throwaway specs at the default 3-minute timeout spent most of an e2e subagent's calls.
 - At most 5 attempts or 15 minutes per spec or check, the stack's start not counted; past that it is a gap with its last failure. The same failure twice after a named change is a gap at once ([R-TEST-03]). One attempt to fix the environment with a named change; still down is a gap, never "not verified".
 - A credential that is missing, or that the login step itself, with a fresh session, rejects: return it at once as a gap, spending no attempts. A 401 or 403 after the login is not this: it may be the defect.
 - A port another session holds: return at once with it as a gap, naming the holder's PID.

@@ -63,7 +63,8 @@ for (const [i, line] of fs.readFileSync(path.join(KIT, 'catalog.md'), 'utf8').sp
   });
 }
 
-// 3. Specs keep the kit's rules (field kit eval, 2026-12-02): no index locator (it breaks when a row is added); no
+// 3. Specs keep the kit's rules (field kit eval, 2026-12-02; plan 071): no index locator (it breaks when a row is added); no fixed
+//    sleep, network idle or snapshot ref; no
 //    identity registered inside a spec (the setup and other runs cannot see it); no `asIdentity` of a name
 //    identities.ts lacks.
 const walk = (dir, test) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter(test).map((f) => path.join(dir, f)) : []);
@@ -76,6 +77,10 @@ for (const file of walk(path.join(KIT, 'specs'), (f) => /\.spec\.ts$/.test(f))) 
   for (const [i, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
     const at = `${rel(file)}:${i + 1}`;
     if (/\.nth\(/.test(line)) broken.push(`${at}: index locator (.nth): locate by role, label or the row's own text`);
+    // Plan 071: what a spec written from a live exploration must not carry over.
+    if (/waitForTimeout\(/.test(line)) broken.push(`${at}: fixed sleep (waitForTimeout): wait on the element or the response the step needs`);
+    if (/networkidle/.test(line)) broken.push(`${at}: network idle: wait on the element that comes with the data, or on its response`);
+    if (/aria-ref=|getByRef\(/.test(line)) broken.push(`${at}: element ref from a snapshot: refs change on every load; use the printed role locator`);
     if (/IDENTITIES\.(push|unshift|splice)\(/.test(line)) broken.push(`${at}: registers an identity in a spec: add it to identities.ts from environment.md`);
     for (const [, name] of line.matchAll(/asIdentity\(\s*'([^']+)'/g)) {
       if (!known.has(name)) broken.push(`${at}: unknown identity "${name}": add it to identities.ts from environment.md`);

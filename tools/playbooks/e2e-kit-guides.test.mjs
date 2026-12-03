@@ -118,10 +118,10 @@ test('what a saved login cannot keep is kept beside it, and every context is pre
   assert.match(tmpl('api/client.ts'), /sessionPath\(stateFile\)/);
 });
 
-test('a run reads the kit README and only the guide it needs, with no discovery spec for a mapped area', T, () => {
+test('a run reads the kit README and only the guide it needs, with no throwaway spec to learn a screen', T, () => {
   const av = fs.readFileSync(path.resolve(DIR, '..', '_shared', 'ac-verify.md'), 'utf8');
   assert.match(av, /Read the kit's `README\.md`[^\n]*only the `docs\/` guide the task needs/);
-  assert.match(av, /no discovery spec for an area the catalog maps/);
+  assert.match(av, /no throwaway spec to learn a screen: a recipe that gives the steps is written straight into the spec, and any other screen is explored live once/);
 });
 
 test('a back end with no screens gets an API-only kit: same logins and data, no browser', T, () => {

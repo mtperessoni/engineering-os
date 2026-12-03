@@ -43,6 +43,7 @@ Never imported. The always-loaded files are `core.md` and `delivery.md`, one lin
 | R-CTX-01 | always (tool calls); step: size L phase end, or a slice end or topic change past ~200k context | default | pack | advisory; the cockpit's ALR-CONTEXT shows the 200k point; the harness auto-compacts near ~390k as the net (user settings `autoCompactWindow`); batching, the 200k hand-off and the net added 2026-11-07 (plan 006 log) | global instructions, "Executing" | CR11 |
 | R-TEST-02 | step: handing back a slice | default | pack | advisory | global instructions, "Tests" | CR15 |
 | R-TEST-03 | step: test edit | invariant | pack | advisory | global instructions, "Tests" | CR16 |
+| R-TEST-05 | always | default | pack | partial: the testing agents' own isolated, headless browser server (`agents/eos-*.md`, `tools/browser/mcp-server.mjs`), `config-check`'s browser-mcp check, and the kit's `npm run check` (no fixed sleep, network idle or element ref); the rest advisory | owner request 2026-12-03, [plan 071](../changes/071-explore-then-codify/plan.md): in 64 runs e2e was about half the busy time, spec runs half red, and the browser tool ran in 2. Its measured gain is checked by plan 071 slice 6 ([EFF-29]) | - |
 | R-TOOL-01 | step: test, lint or parsed command | default | pack | advisory | global instructions, "Tests" | CR17 |
 | R-EDIT-01 | step: file edit | default | pack | advisory | global instructions, "Editing" | - |
 | R-OPS-02 | step: long, background or test command | invariant | pack | advisory | global instructions, "Executing"; absorbed R-TEST-04 on 2026-11-06 | CR12, CR17 |
@@ -72,4 +73,4 @@ R-TEST-04: merged into R-OPS-02 on 2026-11-06 (output to a file, only failures a
 
 ## Counts
 
-16 core rules, 13 delivery rules, 4 rules loaded on their trigger, 2 merged IDs. 14 invariants (R-SCOPE-01, R-EVID-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-02, R-OPS-03, R-SAFE-01, R-SSOT-01, R-PROJ-01, R-ACCT-01, R-TEST-03, R-DEL-02, R-REV-01), 19 defaults. 6 generic (R-SSOT-01, R-PROJ-01, R-EVID-01, R-SAFE-01, R-OUT-01, R-LEARN-01), 27 pack. Three invariants have a partial non-prompt enforcement (R-OUT-01, R-OPS-03, R-ACCT-01); the other eleven are advisory, which OD-2 accepted.
+16 core rules, 14 delivery rules, 4 rules loaded on their trigger, 2 merged IDs. 14 invariants (R-SCOPE-01, R-EVID-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-02, R-OPS-03, R-SAFE-01, R-SSOT-01, R-PROJ-01, R-ACCT-01, R-TEST-03, R-DEL-02, R-REV-01), 20 defaults. 6 generic (R-SSOT-01, R-PROJ-01, R-EVID-01, R-SAFE-01, R-OUT-01, R-LEARN-01), 28 pack. Three invariants have a partial non-prompt enforcement (R-OUT-01, R-OPS-03, R-ACCT-01); the other eleven are advisory, which OD-2 accepted.

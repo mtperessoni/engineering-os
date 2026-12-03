@@ -1,0 +1,205 @@
+// Plan 071: every skill that tests explores live through the browser tool (the Playwright MCP, headless, isolated,
+// signed in from a saved login file), writes the spec once from the code the session printed, and revalidates by
+// rerunning that spec. The kit fails fast and writes its own evidence.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const T = { timeout: 15000 };
+const ROOT = path.resolve(import.meta.dirname, '..', '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const TEMPLATE = path.join(ROOT, 'playbooks', 'e2e-kit', 'assets', 'kit-template');
+const tmpl = (rel) => fs.readFileSync(path.join(TEMPLATE, rel), 'utf8');
+const node = (args, opts = {}) => spawnSync(process.execPath, args, { encoding: 'utf8', windowsHide: true, ...opts });
+const METHOD = 'playbooks/_shared/browser-testing.md';
+
+function mdFiles(dir) {
+  return fs.readdirSync(path.join(ROOT, dir), { recursive: true })
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => path.join(dir, f).replaceAll('\\', '/'));
+}
+
+test('the agents that test get their own isolated browser tool, started through EOS_CORE; the reviewer gets none', T, () => {
+  for (const a of ['eos-executor', 'eos-investigator']) {
+    const text = read(`agents/${a}.md`);
+    const fm = text.slice(0, text.indexOf('\n---', 4));
+    assert.match(fm, /^tools: .*mcp__browser__\*/m, `${a}: the server's tools must be listed, or the agent never sees them`);
+    assert.match(fm, /mcpServers:\n\s+- browser:\n\s+type: stdio\n\s+command: node/, `${a}: an inline server, so parallel agents never share a browser`);
+    assert.ok(fm.includes("process.env.EOS_CORE+'/tools/browser/mcp-server.mjs'"), `${a}: frontmatter expands no variable, so the launcher reads EOS_CORE itself`);
+    assert.match(text, /shared\/browser-testing\.md/, `${a}: points to the method`);
+  }
+  assert.doesNotMatch(read('agents/eos-reviewer.md'), /mcp__browser|mcpServers/);
+});
+
+test('one home for the method: four moves, a row per moment, headless, a login by file, the fallback a deviation', T, () => {
+  const m = read(METHOD);
+  assert.match(m, /^Read when: /m);
+  for (const move of ['## 1. Context', '## 2. Explore', '## 3. Write the spec', '## 4. Run and revalidate']) assert.ok(m.includes(move), move);
+  for (const moment of ['Reproduction', 'Criterion proof', 'QA hunt', 'Re-test', 'PR fix', 'Plain request']) assert.match(m, new RegExp(`\\| ${moment} \\|`), moment);
+  assert.match(m, /headless/i);
+  assert.match(m, /R-OPS-03/);
+  assert.match(m, /never typed/i);
+  assert.match(m, /npm run session -- <identity>/);
+  assert.match(m, /--login-code/);
+  assert.match(m, /exploring proves nothing/i);
+  assert.match(m, /discovery spec/i);
+  assert.match(m, /deviation/i);
+  assert.match(m, /cookie|storage/i, 'reading cookies, storage or auth headers is forbidden by name');
+});
+
+test('no other file prescribes a discovery spec: they point to the method', T, () => {
+  const offenders = [...mdFiles('playbooks'), ...mdFiles('agents')]
+    .filter((f) => f !== METHOD && !f.endsWith('/INDEX.md'))
+    .filter((f) => /discovery spec/i.test(read(f)));
+  assert.deepEqual(offenders, []);
+  for (const f of [
+    'playbooks/bug-resolution/references/reproduction.md',
+    'playbooks/ticket-tester/references/checks-and-proofs.md',
+    'playbooks/_shared/qa.md',
+    'playbooks/_shared/ac-verify.md',
+    'playbooks/feature-development/references/tests.md',
+    'playbooks/e2e-kit/assets/kit-template/docs/writing-a-spec.md',
+    'playbooks/e2e-kit/assets/kit-template/docs/red-triage.md',
+  ]) assert.match(read(f), /browser-testing\.md/, `${f} points to the method`);
+});
+
+test('each moment keeps its gates: a reproduction is red on the assertion, a re-test and a PR fix rerun specs only', T, () => {
+  assert.match(read('playbooks/bug-resolution/references/reproduction.md'), /only the test, run with the bound command, passes G1/);
+  assert.match(read('playbooks/bug-resolution/references/phases/p6-verify.md'), /rerun/i);
+  assert.match(read('playbooks/ticket-tester/references/test-plan.md'), /never explored again|no new exploration/i);
+  assert.match(read('playbooks/pr-feedback/SKILL.md'), /existing spec/i);
+  assert.match(read('playbooks/feature-development/references/tests.md'), /no red run/);
+});
+
+test('R-TEST-05 is one always-loaded line that points to the method, with its index row and counts', T, () => {
+  const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
+  assert.ok(line, 'R-TEST-05 in delivery.md');
+  assert.match(line, /browser-testing\.md/);
+  assert.match(line, /headless/);
+  const index = read('rules/index.md');
+  assert.match(index, /\| R-TEST-05 \| always \|/);
+  assert.match(index, /14 delivery rules/);
+});
+
+test('the kit fails fast: bounded actions and navigations, the evidence reporter before the scrub, a session project only on request', T, () => {
+  const c = tmpl('playwright.config.ts');
+  assert.match(c, /actionTimeout: 10_000/);
+  assert.match(c, /navigationTimeout: 20_000/);
+  assert.ok(c.indexOf('evidence-reporter.mjs') > -1 && c.indexOf('evidence-reporter.mjs') < c.indexOf('scrub-reporter.mjs'), 'evidence first, so the scrub covers it');
+  assert.match(c, /process\.env\.E2E_SESSION_IDENTITY\s*\?/);
+  assert.match(c, /name: 'session'[^\n]*trace: 'off'/);
+  assert.match(tmpl('package.json'), /"session": "node scripts\/session\.mjs"/);
+});
+
+test('the evidence reporter writes one row per test run: AC ids, status, duration, first error line, artifact paths', T, async () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-evidence-'));
+  try {
+    const { default: Reporter } = await import(pathToFileURL(path.join(TEMPLATE, 'support', 'evidence-reporter.mjs')).href);
+    const r = new Reporter();
+    r.onBegin({ projects: [{ outputDir: path.join(out, 'test-results') }] });
+    const mk = (title, line) => ({ title, tags: ['@orders'], location: { file: path.join(TEMPLATE, 'specs', 'tickets', 'K-1', 'a.spec.ts'), line }, repeatEachIndex: 0, parent: { project: () => ({ name: 'specs' }) } });
+    r.onTestEnd(mk('K-1 AC-1: the list shows the order', 3), { status: 'passed', duration: 1200, errors: [], attachments: [] });
+    r.onTestEnd(mk('K-1 AC-2: the total updates', 9), { status: 'failed', duration: 10400, errors: [{ message: '\u001b[31mError: expect(locator).toHaveText(expected)\u001b[39m\n\nExpected: "3"' }], attachments: [{ name: 'error-context', path: path.join(out, 'ctx.md') }] });
+    r.onEnd({ status: 'failed' });
+    const ev = JSON.parse(fs.readFileSync(path.join(out, 'evidence.json'), 'utf8'));
+    assert.deepEqual(ev.totals, { passed: 1, failed: 1 });
+    assert.deepEqual(ev.tests[0].ac, ['AC-1']);
+    assert.equal(ev.tests[1].error, 'Error: expect(locator).toHaveText(expected)');
+    assert.equal(ev.tests[1].errorContext, path.join(out, 'ctx.md'));
+    assert.match(ev.tests[1].file, /specs[\\/]tickets[\\/]K-1[\\/]a\.spec\.ts:9$/);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('check-kit refuses fixed sleeps, network idle and an element ref carried from a snapshot', T, () => {
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-lint-'));
+  try {
+    fs.mkdirSync(path.join(kit, 'scripts'));
+    fs.mkdirSync(path.join(kit, 'specs', 'tickets', 'K-1'), { recursive: true });
+    fs.copyFileSync(path.join(TEMPLATE, 'scripts', 'check-kit.mjs'), path.join(kit, 'scripts', 'check-kit.mjs'));
+    fs.copyFileSync(path.join(TEMPLATE, 'identities.ts'), path.join(kit, 'identities.ts'));
+    fs.writeFileSync(path.join(kit, 'catalog.md'), '# Catalog\n');
+    fs.writeFileSync(path.join(kit, 'specs', 'tickets', 'K-1', 'a.spec.ts'), "await page.waitForTimeout(500);\nawait page.waitForLoadState('networkidle');\nawait page.locator('aria-ref=e12').click();\n");
+    const r = node([path.join(kit, 'scripts', 'check-kit.mjs')], { cwd: kit });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /a\.spec\.ts:1: fixed sleep/);
+    assert.match(r.stderr, /a\.spec\.ts:2: network idle/);
+    assert.match(r.stderr, /a\.spec\.ts:3: element ref/);
+  } finally {
+    fs.rmSync(kit, { recursive: true, force: true });
+  }
+});
+
+test('npm run session prints the target, the files and a login code that names paths only', T, () => {
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-session-'));
+  try {
+    fs.mkdirSync(path.join(kit, 'scripts'));
+    fs.copyFileSync(path.join(TEMPLATE, 'scripts', 'session.mjs'), path.join(kit, 'scripts', 'session.mjs'));
+    // The runner stands in for Playwright: it writes the saved login and the init script the session setup writes.
+    fs.writeFileSync(path.join(kit, 'scripts', 'run.mjs'), [
+      "import fs from 'node:fs'; import path from 'node:path';",
+      "const d = path.join(process.env.E2E_STATE_DIR, 'auth', 'app.test');",
+      "fs.mkdirSync(d, { recursive: true });",
+      "fs.writeFileSync(path.join(d, process.env.E2E_SESSION_IDENTITY + '.json'), '{\"cookies\":[{\"value\":\"TOKEN-9\"}]}');",
+      "fs.writeFileSync(path.join(d, process.env.E2E_SESSION_IDENTITY + '.mcp.js'), '/* TOKEN-9 */');",
+    ].join('\n'));
+    const state = path.join(kit, 'state');
+    const r = node([path.join(kit, 'scripts', 'session.mjs'), 'qa'], { env: { ...process.env, E2E_STATE_DIR: state, E2E_BASE_URL: 'https://app.test' } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /target: https:\/\/app\.test/);
+    assert.match(r.stdout, /async \(page\) => \{ await page\.context\(\)\.setStorageState\(".*qa\.json"\); await page\.context\(\)\.addInitScript\(\{ path: ".*qa\.mcp\.js" \}\); \}/);
+    assert.ok(!r.stdout.includes('TOKEN-9'), 'no value from the saved login is printed');
+    assert.equal(node([path.join(kit, 'scripts', 'session.mjs')]).status, 2, 'an identity is required');
+  } finally {
+    fs.rmSync(kit, { recursive: true, force: true });
+  }
+});
+
+test('the runner prints each failure from the evidence file, so nothing parses the log', T, () => {
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-run-ev-'));
+  try {
+    fs.mkdirSync(path.join(kit, 'scripts'));
+    fs.mkdirSync(path.join(kit, 'support'));
+    fs.mkdirSync(path.join(kit, 'node_modules', '@playwright', 'test'), { recursive: true });
+    fs.copyFileSync(path.join(TEMPLATE, 'scripts', 'run.mjs'), path.join(kit, 'scripts', 'run.mjs'));
+    fs.copyFileSync(path.join(TEMPLATE, 'support', 'scrub.mjs'), path.join(kit, 'support', 'scrub.mjs'));
+    const ev = { totals: { passed: 1, failed: 1 }, tests: [
+      { title: 'K-1 AC-1: ok', file: 'specs/tickets/K-1/a.spec.ts:3', status: 'passed', durationMs: 900 },
+      { title: 'K-1 AC-2: total', file: 'specs/tickets/K-1/a.spec.ts:9', status: 'failed', durationMs: 10400, error: 'Error: expect(locator).toHaveText(expected)', errorContext: 'C:/x/ctx.md' },
+    ] };
+    fs.writeFileSync(path.join(kit, 'node_modules', '@playwright', 'test', 'cli.js'),
+      `require('fs').writeFileSync(require('path').join(process.env.E2E_OUT, 'evidence.json'), ${JSON.stringify(JSON.stringify(ev))}); console.log('  1 failed'); process.exit(1);`);
+    const out = path.join(kit, 'out');
+    const r = node([path.join(kit, 'scripts', 'run.mjs')], { env: { ...process.env, E2E_OUT: out } });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /failed specs\/tickets\/K-1\/a\.spec\.ts:9 K-1 AC-2: total: Error: expect\(locator\)\.toHaveText\(expected\) \(context: C:\/x\/ctx\.md\)/);
+    assert.match(r.stdout, /1 passed, 1 failed/);
+    assert.match(r.stdout, /evidence: .*evidence\.json/);
+  } finally {
+    fs.rmSync(kit, { recursive: true, force: true });
+  }
+});
+
+test('config-check fails a Playwright MCP that is headed or shares one profile, and passes the eos launcher', T, async () => {
+  const { browserMcpFindings } = await import(pathToFileURL(path.join(ROOT, 'tools', 'config-check.mjs')).href);
+  const launcher = { command: 'node', args: ['-e', "import(require('node:url').pathToFileURL(process.env.EOS_CORE+'/tools/browser/mcp-server.mjs')).then(m=>m.main())"] };
+  const f = browserMcpFindings([
+    { where: 'a', name: 'playwright', def: { command: 'node', args: ['C:/x/@playwright/mcp/cli.js'] } },
+    { where: 'b', name: 'playwright', def: { command: 'npx', args: ['@playwright/mcp@0.0.83', '--headless'] } },
+    { where: 'c', name: 'playwright', def: launcher },
+    { where: 'd', name: 'pw', def: { command: 'npx', args: ['@playwright/mcp', '--headless', '--isolated'] } },
+    { where: 'e', name: 'github', def: { command: 'npx', args: ['github-mcp'] } },
+  ]);
+  assert.deepEqual(f.map((x) => x.where).sort(), ['a', 'b']);
+  assert.match(f.find((x) => x.where === 'a').message, /--headless/);
+  assert.match(f.find((x) => x.where === 'b').message, /--isolated/);
+});
+
+test('housekeeping removes old browser-tool output, which may hold snapshots of signed-in pages', T, () => {
+  assert.match(read('playbooks/housekeeping/SKILL.md'), /eos\/mcp/);
+});

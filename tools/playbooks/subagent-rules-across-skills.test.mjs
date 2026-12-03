@@ -27,7 +27,7 @@ test('feature-development: the e2e subagent is an executor, and the main thread 
 test('feature-development: the QA layer carries the loop limits, not only the type', T, () => {
   assert.match(feature('references', 'tests.md'), /Fill `\{skill\}\/shared\/qa-brief\.md` into `subagents\/tests-brief\.md`/);
   const brief = read('_shared', 'qa.md');
-  assert.match(brief, /discovery spec/);
+  assert.match(brief, /A screen is explored live, once, then its spec is written/);
   assert.match(brief, /headless is how the browser runs, never a reason to skip/i);
   assert.match(brief, /at most 5 attempts or 15 minutes per spec/i);
   assert.match(brief, /the stack's start not counted/);
@@ -85,9 +85,9 @@ test('ticket-tester: the main thread reads a cut return as a hand-over, in every
 
 test('ticket-tester: a spec explores first, and proofs keep the stricter rerun', T, () => {
   const c = tester('references', 'checks-and-proofs.md');
-  assert.match(c, /discovery spec/);
+  assert.match(c, /live in the browser tool, as `shared\/browser-testing\.md` says/);
   assert.match(c, /headless is how the browser runs, never a reason to skip/i);
-  assert.ok(c.indexOf('discovery spec') < c.indexOf('**Writing a spec**'), 'exploring comes before writing');
+  assert.ok(c.indexOf('live in the browser tool') < c.indexOf('**Writing a spec**'), 'exploring comes before writing');
   assert.match(c, /rerun once with the change named/, 'one rerun stays stricter than the ceiling of 5');
 });
 

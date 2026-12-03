@@ -30,9 +30,24 @@ const log = path.join(out, 'console.log');
 fs.writeFileSync(log, `${r.stdout ?? ''}${r.stderr ?? ''}`, 'utf8');
 scrubFile(log, secretsOf(process.env, passwordEnvs(process.env)));
 
-// The summary: Playwright's own last lines and each failure's first error line, from the scrubbed log.
-const lines = fs.readFileSync(log, 'utf8').split(/\r?\n/);
-const failures = lines.filter((l) => /^\s+\d+\) /.test(l) || /^\s+(Error|TimeoutError|expect\()/.test(l)).slice(0, 20);
-const tail = lines.filter((l) => /^\s+\d+ (passed|failed|flaky|skipped|did not run)/.test(l));
-console.log([...failures, ...tail, `log: ${log}`, `results: ${path.join(out, 'results.json')}`].join('\n'));
+// The summary. evidence.json (support/evidence-reporter.mjs) gives each failure as its file and line, title, first
+// error line and error-context path, so nothing parses the log; without it, Playwright's own lines from the log.
+const evidence = path.join(out, 'evidence.json');
+let summary;
+if (fs.existsSync(evidence)) {
+  scrubFile(evidence, secretsOf(process.env, passwordEnvs(process.env)));
+  const ev = JSON.parse(fs.readFileSync(evidence, 'utf8'));
+  const bad = (ev.tests ?? []).filter((t) => !['passed', 'skipped'].includes(t.status));
+  summary = [
+    ...bad.slice(0, 20).map((t) => `${t.status} ${t.file} ${t.title}: ${t.error ?? '(no error line)'}${t.errorContext ? ` (context: ${t.errorContext})` : ''}`),
+    Object.entries(ev.totals ?? {}).map(([k, n]) => `${n} ${k}`).join(', '),
+    `evidence: ${evidence}`,
+  ];
+} else {
+  const lines = fs.readFileSync(log, 'utf8').split(/\r?\n/);
+  const failures = lines.filter((l) => /^\s+\d+\) /.test(l) || /^\s+(Error|TimeoutError|expect\()/.test(l)).slice(0, 20);
+  const tail = lines.filter((l) => /^\s+\d+ (passed|failed|flaky|skipped|did not run)/.test(l));
+  summary = [...failures, ...tail];
+}
+console.log([...summary, `log: ${log}`, `results: ${path.join(out, 'results.json')}`].join('\n'));
 process.exit(r.status ?? 1);

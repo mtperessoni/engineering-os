@@ -388,6 +388,13 @@ The review was 1 of 5 rounds and found no Critical or High issues; it found 5 Me
 - the identity-by-tenant probe through the API (D5 beyond the setup's home check);
 - an environment-check script, which stays project-specific until a second project needs one.
 
+## Plan 071 overlap (2026-12-03)
+
+Plan 071 ([explore then codify](../071-explore-then-codify/plan.md)) changed this plan's open slices:
+- **Slice 2 (D6).** 071 delivered the kit's bounded timeouts (`actionTimeout`, `navigationTimeout` in `playwright.config.ts`) and `support/evidence-reporter.mjs`, whose `evidence.json` `run.mjs` reads to print each failure. What remains is the single proof command itself and its red reading.
+- **Slice 4.** Its screen capture (D3, `npm run screen`) and `exploring-a-screen.md` are replaced by live exploration through the Playwright MCP (`playbooks/_shared/browser-testing.md`); a recipe written by the Kit retro keeps what a screen file would. Seeds (D4) and the doctor's staleness check stay here.
+- **Slice 7.** Checked against 071 before it runs.
+
 ## Reported, not acted on
 
 The second client project's tracked suite holds default credentials in a tracked file. That is a finding for that repository's owner ([R-SCOPE-03]).
