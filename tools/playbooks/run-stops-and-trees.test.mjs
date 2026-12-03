@@ -76,7 +76,8 @@ test('feature-development: validation stops only on a choice, and the map reads 
   assert.match(section(s, '## Read', '## Map'), /figma\.com/);
   assert.match(read('feature-development', 'assets', 'map-brief.md'), /never assumed/);
   assert.match(section(s, '## Plan', '## Build'), /every delivery/);
-  assert.match(read('_shared', 'qa.md'), /90 s per test/);
+  // Plan 071: the bounded timeouts have one home, the kit config, which qa.md points to.
+  assert.match(read('_shared', 'qa.md'), /the timeouts are the kit config's, so a missing element fails in seconds/);
 });
 
 test('the contract reuses a ticket already read, and a progress message says no reply is needed', T, () => {

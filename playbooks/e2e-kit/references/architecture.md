@@ -37,6 +37,8 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/scripts/brief.mjs` | `npm run brief -- <area>`: the area's routes, identities, recipes, product map, own data rows and traps, at most 3k characters, whole lines only |
 | `assets/kit-template/scripts/run.mjs` | the one way to run Playwright (`npm run smoke`, `area`, `run`): hidden, the console log as UTF-8 beside the results, scrubbed, only failures and the summary printed |
 | `assets/kit-template/support/scrub.mjs`, `assets/kit-template/support/scrub-reporter.mjs` | no typed password survives: text output redacted, the trace of a test that signed in removed; the setup records no trace |
+| `assets/kit-template/support/evidence-reporter.mjs` | `evidence.json` beside each invocation's results: one row per test run (AC ids, status, duration, first error line, artifact paths), which the runner prints and a run cites instead of parsing the log (plan 071) |
+| `assets/kit-template/scripts/session.mjs`, `assets/kit-template/setup/session.setup.ts` | `npm run session -- <identity>`: a saved login and an init script (page prep, session keys) the browser tool loads by path, and the code that loads them; no value printed (plan 071, `shared/browser-testing.md` §2) |
 | `assets/kit-template/docs/recipes/README.md` | the shape of a recipe: one product action, its helper calls, its sync point, its cleanup, its traps |
 | `assets/kit-template/catalog.md` | areas, test-data recipes, locator traps |
 | `assets/kit-template/README.md` | the entry: what to read first, the guide per task, how to run, the layout |

@@ -1,0 +1,71 @@
+# Browser testing: explore live, write the spec once, rerun it
+
+Read when: a step checks something in a browser: a reproduction, a criterion's proof, the QA hunt, a re-test, a PR fix that needs e2e, or a plain request to test a screen ([R-TEST-05]). The stack, the readiness probe, the logins and the gates are `shared/ac-verify.md` §2 and §3; this file is how a run reaches a screen, writes its spec and reruns it. Plan 071.
+
+**Why.** Across 64 runs (2026-12-03), e2e took about half of a run's busy time (median 42 minutes). A run made about 13 spec executions, half of them red, and 64 % of reds were followed by a spec edited without looking. 28 % of executions were throwaway discovery specs. A red took 79 s against 43 s for a green, because it waited out long timeouts. The browser tool ran in 2 of the 64 runs. Exploring live first is how Playwright's own test generator works: it performs each step, then writes the code that worked.
+
+## 1. Context, before the browser
+
+Climb only as far as the task needs:
+1. A bound kit: `npm run brief -- <area>`, then the recipe of the action (`docs/recipes/<action>.md` in the kit), then the capability docs the spec will use (`shared/ac-verify.md` §2, Bound kit).
+2. The area's product map (`knowledge/areas/<area>.md` in the project's maps) for what the screen should do.
+3. An existing spec of the area, for its shape.
+4. The app's source, last. A fact found there goes in the report, for the Kit retro.
+
+A recipe that already gives the steps and their locators needs no exploring: write the spec (§3).
+
+## 2. Explore
+
+**The tool.** A subagent explores with its own `browser` server (`agents/eos-*.md`); the main thread uses the user-level `playwright` server. Both start through `tools/browser/mcp-server.mjs`: a pinned version, an in-memory profile per process (parallel agents and sessions never share a browser), headless unless the owner asked in the session to watch (`EOS_BROWSER_HEADED=1`, [R-OPS-03]).
+
+**Sign in by file, never typed.**
+- With a kit: `npm run session -- <identity>` in the kit, against the run's `E2E_BASE_URL`. It reuses or renews the saved login, checks the home tenant, writes an init script for what a saved login cannot keep (page prep, session keys), and prints the target and a login code. Run that code with the tool's run-code action before the first navigation.
+- Without a kit: the probe's saved login (`shared/ac-verify.md` §2, One login per identity), and `node "$EOS_CORE/tools/browser/mcp-server.mjs" --login-code <state.json>` prints the code.
+- A credential is never typed, read or printed; a login the app rejects is `X-BLOCKED`.
+- Never read cookies, local or session storage, or a request's headers (through evaluate, run-code or the request tools): a token in a tool result stays in the transcript. The run-code action runs only the login code.
+
+**Look cheaply.**
+- Act on a locator the recipe or earlier printed code gives. Else find the element by its text. Else take a snapshot scoped to the region, with a depth limit. A screenshot only for a visual defect.
+- Snapshots that follow an action go to the tool's output files: read a file only for the part you need.
+- Each action prints the Playwright code it ran. That code, and the locator the tool generates for an element, are the spec's lines. Never carry an element ref (`e12`): it changes on every load.
+- Requests: list the screen's API requests into a file and read only the one the criterion depends on, as method, path, status and body shape. In the spec it becomes the response wait, the data assertion, or the API call that makes the data.
+
+**Converge.**
+- Each action should reach a new state. The same state twice after a changed action means the path is not understood: write the spec with what is known, or record why the screen cannot be reached.
+- About 15 actions per screen and 30 per exploration; past that, write the spec with what is known.
+- Record a few lines in the moment's exploration file (for example `evidence/repro/exploration.md`): the path, the locators, the symptom or result as seen, each request as method, path pattern and body shape.
+- Close the browser when exploring ends. The server is the harness's and ends with the agent, so it gets no `process` line; a hand-over state file names the route and the saved login's path.
+
+**Exploring proves nothing.** No gate passes on what the browser showed; only a spec run does.
+
+## 3. Write the spec once
+
+- Where: with a kit, `specs/tickets/<KEY>/` through its fixtures and capabilities (the kit's writing-a-spec guide, `e2e-kit/assets/kit-template/docs/writing-a-spec.md` in its template); else the project's conventions, as the playbook says.
+- From the printed code: role and label locators; a regular expression for dynamic text (counts, dates, generated names); each wait on the element that comes with the data or on the request seen, bounded (`shared/ac-verify.md` §2); one web-first assertion per expected result, on what a user sees, and a read-back for a write. No fixed sleep, network idle or element ref (the kit's check refuses them).
+- Data: the spec makes its own (a records capability, or the API call the captured request showed); it never relies on what exploring left behind.
+- One test per criterion, its ID in the title (`<KEY> AC-1: ...`), so the evidence file carries it.
+- The first run is expected green at the subject, or red on the assertion where the moment wants red (§5).
+
+## 4. Run and revalidate
+
+- One invocation, the spec by file or by file and line, `-x` while writing it. A kit's runner (`npm run run -- <file>`) prints each failure from `evidence.json`; cite that file, never paste the log ([R-OPS-02]).
+- Timeouts have one home, the kit's `playwright.config.ts` (bounded actions and navigations, so a missing element fails in seconds); a spec raises one only on the step a catalog trap names. Without a kit, the run's config sets the same.
+- A red: the evidence line, then the test's `error-context.md` (the page's accessibility snapshot at the failure), then the trace as text (`npx playwright trace`, Playwright 1.59 and later); never a viewer or a headed browser. Classify it (the kit's red-triage guide, `e2e-kit/assets/kit-template/docs/red-triage.md` in its template). A red on a locator or a wait goes back to the browser for that step before the next edit, never a third edit without looking. The same failure twice after a named change is a gap ([R-TEST-03]).
+- Stability and the gates are the playbook's and do not change: N of N with `--repeat-each` (add `--fail-on-flaky-tests`), red at the base, flag off, console and network.
+- **Revalidate by rerunning.** Every later check of the same flow (after a fix, a re-test, a PR fix, the final verification) reruns the saved spec. It explores again only when a red shows the screen changed.
+- Keep the spec: the kit's ticket folder, or the run's `work/specs/`. The Kit retro turns a successful exploration into a recipe (`e2e-kit/references/retro.md`).
+
+## 5. By moment
+
+| Moment | Explore | Spec | Later checks |
+|---|---|---|---|
+| Reproduction | reach the symptom; capture its requests | red on the assertion at the base (G1) | after the fix the same spec, green N of N; verification reruns it |
+| Criterion proof | each criterion's flow once, at the subject | one per criterion; feature-development writes after review with no red run, ticket-tester runs it red at the base | the base batch, the re-test |
+| QA hunt | free, inside the time box; no spec per probe | a Critical or High finding gets one | its base rerun |
+| Re-test | none, unless a red shows the screen changed | the saved specs | those the fix can reach |
+| PR fix | a quick look only where no spec covers the flow | the existing spec, or a new one when e2e is warranted | that spec |
+| Plain request | as §2 | when the check should repeat, or the owner asks; else report what was seen, labelled probable | that spec |
+
+## 6. When the tool is missing
+
+When the browser tool is not listed or fails to start: one discovery spec through the bound runner reaches the screen and writes its accessibility snapshot and requests to a file, deleted from the tree afterwards. It is a deviation, named in the run's report with the reason.

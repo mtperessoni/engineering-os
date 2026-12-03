@@ -32,6 +32,7 @@ Read in this order, and stop as soon as you have what the task needs:
 ```powershell
 $env:E2E_BASE_URL = '<url from the map>'           # omitted: DEFAULT_TARGET in support/env.ts, the map's default target
 npm run brief -- <area>                            # the first read for an area
+npm run session -- <identity>                      # a saved login for the browser tool: prints the code that loads it by path
 npm run smoke                                      # the kit's health check: every identity signed in, in its home tenant
 npm run area -- @<area>                            # the regression specs of one area
 npm run run -- specs/tickets/<KEY> --repeat-each 3 # a run's new spec, proved N of N in one invocation
@@ -45,7 +46,8 @@ Login state (per site and identity), records a run made and each invocation's re
 ## Rules
 
 - While it proves, a run writes only `specs/tickets/<KEY>/`. At its Finish, its Kit retro adds what it lacked, additions only. Any other change to the adapter, support, page objects, API helpers and the regression shelf goes through `/e2e-kit build` or `harvest`. Each change is a commit of this folder's own git (no remote) with its `harvest-log.md` line, after `npm run check`. `capabilities/` is never edited here: a harvest copies it from the template (`build --upgrade`, planned).
-- Headless always; no retries (stability is `--repeat-each`); no `waitForTimeout`; no index locators.
+- Headless always; no retries (stability is `--repeat-each`); no `waitForTimeout`, `networkidle` or snapshot ref; no index locators.
+- A screen no recipe covers is explored live in the browser tool, then its spec is written once from the code the tool printed; a later check reruns the spec (Core's `playbooks/_shared/browser-testing.md`). Each run's failures are in `evidence.json` beside its results.
 - A trap a run meets goes in its report, one line, with the fix that worked; the run's Kit retro adds it to the catalog.
 
 ## Layout

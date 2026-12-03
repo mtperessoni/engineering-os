@@ -37,7 +37,8 @@ test('the reproduction loop has a ceiling, then explores or changes method', T, 
 test('exploring is not skipped because the run is headless', T, () => {
   const r = bug('references', 'reproduction.md');
   assert.match(r, /headless is how the browser runs, never a reason to skip/i);
-  assert.match(r, /discovery spec/i);
+  // Plan 071: exploring is live in the browser tool, by the shared method, never a throwaway spec.
+  assert.match(r, /explore live before writing the test, as `shared\/browser-testing\.md` says/);
 });
 
 // Plan 056: the reproduction performs the ticket as written; interception no longer stands in for missing data at P1.
@@ -111,7 +112,8 @@ test('the agent types exist, restricted, run a named skill, and the steps name t
     assert.match(f, /^name: eos-/m);
     assert.match(f, /^maxTurns: \d+$/m);
     assert.match(f, /^eos-version: /m);
-    assert.doesNotMatch(f, /^tools: .*\b(Agent|mcp__\S*)\b/m);
+    // Plan 071: the one MCP allowed is the agent's own isolated browser server; no connector, no Agent.
+    assert.doesNotMatch(f.replace('mcp__browser__*', ''), /^tools: .*\b(Agent|mcp__\S*)\b/m);
   }
   assert.doesNotMatch(reviewer, /^tools: .*\bSkill\b/m);
   const p1 = bug('references', 'phases', 'p1-reproduce.md');
@@ -199,7 +201,7 @@ test('a blocker comes first, and every reader of the exits gives one answer', T,
   assert.match(read('playbooks', 'ticket-tester', 'assets', 'prove-brief.md'), /`X-BLOCKED`/);
   assert.match(bug('SKILL.md'), /X-ENV, X-BLOCKED\)/);
   assert.match(read('rules', 'core.md'), /A scheduled job has nobody to ask/);
-  assert.match(read('rules', 'index.md'), /19 defaults[\s\S]*27 pack/);
+  assert.match(read('rules', 'index.md'), /20 defaults[\s\S]*28 pack/);
 });
 
 test('no step still treats a rejected login as a test to fix', T, () => {

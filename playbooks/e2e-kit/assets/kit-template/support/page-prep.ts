@@ -17,6 +17,34 @@ export const LOCAL_STORAGE_PRESETS: Record<string, string> = {};
 const OVERLAYS = ['#webpack-dev-server-client-overlay', 'vite-error-overlay', 'nextjs-portal'];
 
 export const sessionPath = (stateFile: string) => stateFile.replace(/\.json$/, '.session.json');
+/** The init script the browser tool loads beside a saved login (`npm run session`, plan 071). */
+export const mcpInitPath = (stateFile: string) => stateFile.replace(/\.json$/, '.mcp.js');
+
+/** The same preparation as prepareContext, as one script the browser tool adds by path: overlays hidden, flags
+ * preset, the login's sessionStorage keys restored once per tab. It may hold a session value, so it lives beside the
+ * login, outside the kit, and nothing prints it. */
+export function mcpInitScript(stateFile: string): string {
+  let saved: { origin: string; values: Record<string, string> } | null = null;
+  try {
+    saved = JSON.parse(fs.readFileSync(sessionPath(stateFile), 'utf8'));
+  } catch {
+    saved = null;
+  }
+  const css = `${OVERLAYS.join(',')}{display:none!important;pointer-events:none!important}`;
+  return `(() => {
+  const css = ${JSON.stringify(css)};
+  const add = () => { const s = document.createElement('style'); s.textContent = css; document.head?.appendChild(s); };
+  if (document.head) add(); else document.addEventListener('DOMContentLoaded', add, { once: true });
+  const presets = ${JSON.stringify(LOCAL_STORAGE_PRESETS)};
+  try { for (const [k, v] of Object.entries(presets)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); } catch {}
+  const saved = ${JSON.stringify(saved && Object.keys(saved.values ?? {}).length ? saved : null)};
+  const MARK = '__e2e_kit_restored';
+  if (!saved || window !== window.top || location.origin !== saved.origin || window.name.includes(MARK)) return;
+  for (const [k, v] of Object.entries(saved.values)) if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, v);
+  window.name = window.name ? window.name + ' ' + MARK : MARK;
+})();
+`;
+}
 
 /** Saves the SESSION_KEYS of a signed-in page beside its saved login (outside the kit, like the login), written aside
  * and renamed so two sessions signing in at once never read half a file. */

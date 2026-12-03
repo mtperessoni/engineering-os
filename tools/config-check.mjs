@@ -168,6 +168,48 @@ export function checkConfig({ projects, map, envNames = new Set(), gitEmailOf = 
   return report();
 }
 
+/** Plan 071: a Playwright MCP opens a window unless it runs `--headless` (R-OPS-03), and without `--isolated` every
+ * session shares one browser profile, so a second one gets "Browser is already in use". The eos launcher
+ * (tools/browser/mcp-server.mjs) sets both, headed only on the owner's EOS_BROWSER_HEADED=1. `entries`:
+ * { where, name, def } per server definition found. */
+export function browserMcpFindings(entries) {
+  const out = [];
+  for (const { where, name, def } of entries) {
+    const words = [def?.command ?? '', ...(def?.args ?? [])].map(String);
+    const text = words.join(' ');
+    if (/mcp-server\.mjs/.test(text)) continue;
+    if (!/@playwright[\\/]mcp|playwright-mcp/.test(text)) continue;
+    const lacks = ['--headless', '--isolated'].filter((f) => !words.includes(f));
+    if (lacks.length) out.push({ where, name, message: `Playwright MCP "${name}" lacks ${lacks.join(' and ')}: start it through tools/browser/mcp-server.mjs, or add the flags` });
+  }
+  return out;
+}
+
+/** The server definitions of a Claude config (user-level and per folder) and of the agent files' inline servers. */
+export function browserMcpEntries({ configs = [], agentsDir = null }) {
+  const entries = [];
+  for (const file of configs) {
+    let cfg;
+    try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+    for (const [name, def] of Object.entries(cfg.mcpServers ?? {})) entries.push({ where: file, name, def });
+    for (const [dir, p] of Object.entries(cfg.projects ?? {})) for (const [name, def] of Object.entries(p?.mcpServers ?? {})) entries.push({ where: `${file} (${dir})`, name, def });
+  }
+  if (agentsDir && fs.existsSync(agentsDir)) {
+    for (const f of fs.readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
+      const text = fs.readFileSync(path.join(agentsDir, f), 'utf8');
+      const fm = text.slice(0, Math.max(0, text.indexOf('\n---', 4)));
+      for (const m of fm.matchAll(/^\s+- ([\w-]+):\n((?:\s{6,}.*\n?)+)/gm)) {
+        const command = /command: (.*)/.exec(m[2])?.[1]?.trim() ?? '';
+        const args = /args: (\[.*\])/.exec(m[2])?.[1];
+        let list = [];
+        try { list = args ? JSON.parse(args) : []; } catch { list = [args]; }
+        entries.push({ where: path.join(agentsDir, f), name: m[1], def: { command, args: list } });
+      }
+    }
+  }
+  return entries;
+}
+
 /** The MCP servers a Claude config holds: its user-level servers and each folder's. claude.ai connectors are not
  *  listed there; they follow the Claude login (the guide, step 2). */
 export function mcpServerNames(cfg) {
@@ -202,6 +244,9 @@ function main(argv) {
   const only = opt('--project') ?? null;
   if (only && !projects.some((p) => p.id === only)) { console.error(`config-check: no project ${only} in the registry`); return 2; }
   const found = checkConfig({ projects, map, envNames, gitEmailOf: gitEmail, servers, only });
+  // An Orca profile keeps its own config; the home one may hold another copy of the same server.
+  const configs = opt('--claude-config') ? [claudeCfg] : [...new Set([claudeCfg, path.join(os.homedir(), '.claude.json')])];
+  for (const b of browserMcpFindings(browserMcpEntries({ configs, agentsDir: path.join(CORE, 'agents') }))) found.push(finding('fail', '*', 'browser-mcp', `${b.where}: ${b.message}`));
   for (const f of found) console.log(`${f.level === 'fail' ? 'FAIL' : 'warn'} ${f.project}: ${f.code}: ${f.text}`);
   const fails = found.filter((f) => f.level === 'fail').length;
   console.log(`config-check: ${only ? 1 : projects.length} project(s), ${fails} fail, ${found.length - fails} warn`);

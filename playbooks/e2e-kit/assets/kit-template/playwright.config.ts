@@ -19,11 +19,18 @@ export default defineConfig({
   // 10 s: long enough for a slow screen, short enough that a red at the base does not wait out 15 s per assertion.
   // A screen known to be slower gets its own timeout on that assertion, with the catalog's trap line.
   expect: { timeout: 10_000 },
-  // The scrub reporter removes the trace of a test that signed in and redacts passwords from the output's text files.
-  reporter: [['list'], ['json', { outputFile: path.join(OUT_DIR, 'results.json') }], ['./support/scrub-reporter.mjs']],
+  // The evidence reporter writes evidence.json (one row per test run), so a run cites it instead of parsing the log;
+  // it comes before the scrub reporter, which removes the trace of a test that signed in and redacts passwords from
+  // every text file of the output, evidence.json included.
+  reporter: [['list'], ['json', { outputFile: path.join(OUT_DIR, 'results.json') }], ['./support/evidence-reporter.mjs'], ['./support/scrub-reporter.mjs']],
   use: {
     baseURL: BASE_URL,
     headless: true,
+    // Bounded, so a missing element or a hung navigation fails in seconds instead of waiting out the test timeout
+    // (plan 071: a red took 79 s against 43 s for a green, the specs waiting out 90 to 600 s). Playwright's defaults
+    // are no limit. A screen known to be slower gets its own timeout on that action, with the catalog's trap line.
+    actionTimeout: 10_000,
+    navigationTimeout: 20_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     timezoneId: process.env.E2E_TIMEZONE,
@@ -37,6 +44,9 @@ export default defineConfig({
     { name: 'setup', testDir: './setup', testMatch: /auth\.setup\.ts$/, teardown: 'teardown', use: { trace: 'off' } },
     { name: 'teardown', testDir: './setup', testMatch: /cleanup\.teardown\.ts$/ },
     { name: 'specs', testDir: './specs', testMatch: /\.spec\.ts$/, testIgnore: '**/quarantine/**', dependencies: ['setup'], use: signedIn },
+    // `npm run session -- <identity>`: the saved login and the init script the browser tool loads (plan 071). It
+    // signs in, so it records no trace, like the setup.
+    ...(process.env.E2E_SESSION_IDENTITY ? [{ name: 'session', testDir: './setup', testMatch: /session\.setup\.ts$/, use: { trace: 'off' as const } }] : []),
     ...(process.env.E2E_QUARANTINE
       ? [{ name: 'quarantine', testDir: './specs/quarantine', testMatch: /\.spec\.ts$/, dependencies: ['setup'], use: signedIn }]
       : []),

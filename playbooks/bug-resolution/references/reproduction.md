@@ -29,13 +29,12 @@ Take the first row that fits. When its method cannot run here, take the next met
 
 ### 2a. Exploring
 
-When the symptom shows in the UI, explore before writing the test: the test is then written once, against selectors and steps already seen, instead of being debugged blind through the runner. Headless is how the browser runs, never a reason to skip this. Use a browser tool when one is at hand (the Playwright MCP, for one) and opens no window; otherwise a short discovery spec through the bound runner that reaches the screen and writes its accessibility snapshot and its requests to a file, deleted from the tree afterwards.
+When the symptom shows in the UI, explore live before writing the test, as `shared/browser-testing.md` says (signed in from a saved login file, the cheapest look first, the printed code as the test's lines): the test is then written once, against selectors and steps already seen, instead of being debugged blind through the runner. Headless is how the browser runs, never a reason to skip this.
 - **Goal, and nothing more**: reach the screen the ticket names, see the symptom, learn the selectors and the steps, and capture the requests the screen makes. It names no cause (P1).
-- **Same rules as the test**: the stack or environment of §1, identities from env vars (§7), data as §1 allows, the browser a `process` line closed when the step ends.
-- **Tokens**: one full page snapshot per new screen, then targeted lookups (find an element, list the network requests, read one request); a screenshot only when the defect is visual; never a trace or a video into the conversation. Write the test as soon as the path to the symptom is known; from then on iterate through the runner, its output to a file, reading only the failure.
+- **Same rules as the test**: the stack or environment of §1, identities from env vars (§7), data as §1 allows.
 - **Record** in `evidence/repro/exploration.md`, a few lines: the path taken, the selectors, the symptom as seen, each captured request as method, path pattern and body shape (contract §4a). A captured request is a capture of this run: it is an independent check for the attribution (`diagnosis.md` §3).
 - **Never the reproduction**: what exploring showed passes nothing; only the test, run with the bound command, passes G1.
-- **Progress**: each action should reach a new state (a further step, a new element, a new request). The same state twice after a changed action means the path is not understood: write the test with what is known, or record why the screen cannot be reached and try the next method of §2.
+- **Then the test**: written as soon as the path to the symptom is known, run red on its assertion; from then on iterate through the runner, its output to a file, reading only the failure. A path that cannot be reached is recorded, and the next method of §2 is tried. After the fix, the same test turns green N of N and verification reruns it: it is never explored again.
 
 ## 3. Forcing an API failure
 

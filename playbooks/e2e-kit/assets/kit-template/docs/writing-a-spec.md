@@ -6,8 +6,9 @@ Read when: a run writes a spec for a ticket in this kit (a reproduction, an acce
 
 1. Run `npm run brief -- <area>`: the area's routes, identities, recipes, product map, data rows and traps in one page. Open `catalog.md` only for what the brief cut. An existing regression spec of the area is the closest example; copy its shape, not its assertions.
 2. The action the ticket needs: its recipe in [recipes/](recipes/README.md) when the brief names one, else [capabilities/README.md](capabilities/README.md) and only the docs of the capabilities the spec will use. Sign-in, the tenant, the area, the records, the lookups and every recipe's flow are already written; a spec calls them and writes none of them again. The area's product map (rules, flows, roles) answers what the screen should do; the app's source is the last resort, and a fact found there is named in the report for the Kit retro.
-3. Know the target: `E2E_BASE_URL` is the app the spec drives (a local stack or a deployed environment); the run's brief names it. The base build, for the red run, is another URL.
-4. Record the kit's commit: `git -C <kit> rev-parse --short HEAD`.
+3. No recipe gives the steps and their locators: explore the screen live in the browser tool, signed in through `npm run session -- <identity>` (it prints the login code the tool runs), and write the spec from the code the tool printed (Core's `playbooks/_shared/browser-testing.md`). Never a throwaway spec to learn a screen.
+4. Know the target: `E2E_BASE_URL` is the app the spec drives (a local stack or a deployed environment); the run's brief names it. The base build, for the red run, is another URL.
+5. Record the kit's commit: `git -C <kit> rev-parse --short HEAD`.
 
 ## The spec
 

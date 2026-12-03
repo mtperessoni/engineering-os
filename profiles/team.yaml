@@ -41,6 +41,7 @@ rules:
   R-CTX-01: keep
   R-TEST-02: keep
   R-TEST-03: keep
+  R-TEST-05: keep
   R-TOOL-01: "drop: rtk is the owner's token proxy; a team does not require it, and a developer who runs it keeps its own hook"
   R-EDIT-01: keep
   R-OPS-02: keep
