@@ -37,18 +37,40 @@ export function loginCode({ state, session }) {
   return `async (page) => { ${lines.join(' ')} }`;
 }
 
-function ensureInstalled() {
-  const dir = installDir();
-  const cli = path.join(dir, 'node_modules', '@playwright', 'mcp', 'cli.js');
-  if (fs.existsSync(cli)) return cli;
-  fs.mkdirSync(dir, { recursive: true });
-  // npm is a .cmd on Windows, so it needs the shell; the arguments are fixed. Output to a file: stdout is the protocol.
-  const r = spawnSync(`npm install --prefix "${dir}" --no-audit --no-fund @playwright/mcp@${MCP_VERSION}`, {
+// npm is a .cmd on Windows, so it needs the shell; the arguments are fixed. Its output is returned for a file:
+// stdout is the protocol.
+function npmInstall(prefix) {
+  const r = spawnSync(`npm install --prefix "${prefix}" --no-audit --no-fund @playwright/mcp@${MCP_VERSION}`, {
     shell: true, windowsHide: true, encoding: 'utf8',
   });
-  fs.writeFileSync(path.join(dir, 'install.log'), `${r.stdout ?? ''}${r.stderr ?? ''}`);
-  if (!fs.existsSync(cli)) throw new Error(`@playwright/mcp@${MCP_VERSION} did not install; see ${path.join(dir, 'install.log')}`);
-  return cli;
+  return `${r.stdout ?? ''}${r.stderr ?? ''}`;
+}
+
+/** Installs into a folder of its own, then renames it into place, so two agents starting at once on a fresh machine
+ * never write into the same folder or leave a half install that a later start would accept. A first start installs
+ * (about a minute); `--install` does it ahead of time. */
+export function ensureInstalled({ dir = installDir(), install = npmInstall } = {}) {
+  const cliIn = (d) => path.join(d, 'node_modules', '@playwright', 'mcp', 'cli.js');
+  if (fs.existsSync(cliIn(dir))) return cliIn(dir);
+  const partial = `${dir}.partial-${process.pid}`;
+  fs.mkdirSync(partial, { recursive: true });
+  const output = install(partial) ?? '';
+  try {
+    if (!fs.existsSync(cliIn(partial))) {
+      const log = `${dir}.install.log`;
+      fs.writeFileSync(log, output);
+      throw new Error(`@playwright/mcp@${MCP_VERSION} did not install; see ${log}`);
+    }
+    fs.writeFileSync(path.join(partial, 'install.log'), output);
+    try {
+      fs.renameSync(partial, dir);
+    } catch (e) {
+      if (!fs.existsSync(cliIn(dir))) throw e; // another start finished first: its install is kept
+    }
+  } finally {
+    fs.rmSync(partial, { recursive: true, force: true });
+  }
+  return cliIn(dir);
 }
 
 export function main(argv = process.argv.slice(2)) {

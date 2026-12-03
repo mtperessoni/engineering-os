@@ -124,8 +124,16 @@ One round before slice 1, 13 findings, each folded in:
 - **Tests.** `tools/playbooks/explore-then-codify.test.mjs` (12) pins each moment; 9 older tests updated where they pinned the discovery-spec wording or the rule counts. Full suite: see the hand-back.
 - **Deviation.** The two agent files were edited by a node script, against [R-EDIT-01]; later Markdown edits were direct.
 
+**Final review, round 1** (`eos-reviewer`, over commit `2faefea`): no Critical or High; 4 Medium and 3 Low, each a defect inside this diff, fixed with its test first except the last:
+- the first start's `npm install` had no lock: it now installs into a folder of its own and renames it into place;
+- `run.mjs` could print an earlier run's `evidence.json`: it removes it before the run, and the reporter keeps run-level errors (`onError`), printed when no test row failed;
+- R-TEST-05 said every check explores and writes a spec, against the method's recipe and one-off cases: reworded to match it;
+- the kit's bounded timeouts also bounded the sign-in: its context gets 60 s;
+- `config-check` missed `EOS_BROWSER_HEADED=1` set in a launcher entry's env and refused `--headless=true`: both fixed;
+- not fixed (Low): `scripts/session.mjs` retypes the login code of `tools/browser/mcp-server.mjs`, because a kit copied into a project may run without `EOS_CORE`; a change to one is checked against the other.
+
 **Gaps.**
-1. The plugin and team install: an inline `mcpServers` needs `EOS_CORE`; without it the run takes the fallback (§6) or plan 070 adds a plugin-level server.
+1. The plugin and team install: an inline `mcpServers` needs `EOS_CORE`; without it the run takes the fallback (§6) or plan 070 adds a plugin-level server. A first start on a new machine installs the package (about a minute), which may pass the harness's MCP start timeout; `node tools/browser/mcp-server.mjs --install` once avoids it.
 2. A leftover MCP Chrome process is not known to alert-resolution.
 3. EFF-36 in `docs/standards/playbook-authoring/efficiency.md` waits for slice 6's result.
 4. Sessions open before this change keep the old server until restarted.

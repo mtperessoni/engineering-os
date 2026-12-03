@@ -80,6 +80,9 @@ test('R-TEST-05 is one always-loaded line that points to the method, with its in
   assert.ok(line, 'R-TEST-05 in delivery.md');
   assert.match(line, /browser-testing\.md/);
   assert.match(line, /headless/);
+  // Review 1: the always-loaded line agrees with the method: a recipe needs no exploring, a one-off check no spec.
+  assert.match(line, /recipe/);
+  assert.match(line, /repeat/);
   const index = read('rules/index.md');
   assert.match(index, /\| R-TEST-05 \| always \|/);
   assert.match(index, /14 delivery rules/);
@@ -111,6 +114,13 @@ test('the evidence reporter writes one row per test run: AC ids, status, duratio
     assert.equal(ev.tests[1].error, 'Error: expect(locator).toHaveText(expected)');
     assert.equal(ev.tests[1].errorContext, path.join(out, 'ctx.md'));
     assert.match(ev.tests[1].file, /specs[\\/]tickets[\\/]K-1[\\/]a\.spec\.ts:9$/);
+    assert.deepEqual(ev.errors, [], 'no run-level error');
+    // Review 1: an error outside any test (a spec that does not load) is kept, so the summary can show it.
+    const r2 = new Reporter();
+    r2.onBegin({ projects: [{ outputDir: path.join(out, 'test-results') }] });
+    r2.onError({ message: '\u001b[31mSyntaxError: Unexpected token\u001b[39m\n  at a.spec.ts:2' });
+    r2.onEnd({ status: 'failed' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'evidence.json'), 'utf8')).errors, ['SyntaxError: Unexpected token']);
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }
@@ -185,6 +195,36 @@ test('the runner prints each failure from the evidence file, so nothing parses t
   }
 });
 
+test('the runner never prints an older evidence file, and shows a run-level error when no test failed', T, () => {
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-run-stale-'));
+  try {
+    fs.mkdirSync(path.join(kit, 'scripts'));
+    fs.mkdirSync(path.join(kit, 'support'));
+    fs.mkdirSync(path.join(kit, 'node_modules', '@playwright', 'test'), { recursive: true });
+    fs.copyFileSync(path.join(TEMPLATE, 'scripts', 'run.mjs'), path.join(kit, 'scripts', 'run.mjs'));
+    fs.copyFileSync(path.join(TEMPLATE, 'support', 'scrub.mjs'), path.join(kit, 'support', 'scrub.mjs'));
+    const out = path.join(kit, 'out');
+    fs.mkdirSync(out);
+    fs.writeFileSync(path.join(out, 'evidence.json'), JSON.stringify({ status: 'passed', totals: { passed: 3 }, tests: [] }));
+    const cli = path.join(kit, 'node_modules', '@playwright', 'test', 'cli.js');
+    fs.writeFileSync(cli, "console.log('Error: No tests found'); process.exit(1);");
+    let r = node([path.join(kit, 'scripts', 'run.mjs')], { env: { ...process.env, E2E_OUT: out } });
+    assert.equal(r.status, 1);
+    assert.doesNotMatch(r.stdout, /3 passed/, 'the previous run is not reported as this one');
+    const ev = { status: 'failed', totals: {}, tests: [], errors: ['SyntaxError: Unexpected token'] };
+    fs.writeFileSync(cli, `require('fs').writeFileSync(require('path').join(process.env.E2E_OUT, 'evidence.json'), ${JSON.stringify(JSON.stringify(ev))}); process.exit(1);`);
+    r = node([path.join(kit, 'scripts', 'run.mjs')], { env: { ...process.env, E2E_OUT: out } });
+    assert.match(r.stdout, /run failed: SyntaxError: Unexpected token/);
+  } finally {
+    fs.rmSync(kit, { recursive: true, force: true });
+  }
+});
+
+test('the sign-in keeps its own, longer timeouts under the kit\'s bounded ones', T, () => {
+  assert.match(tmpl('support/session.ts'), /setDefaultNavigationTimeout\(SIGN_IN_TIMEOUT\)/);
+  assert.match(tmpl('support/session.ts'), /setDefaultTimeout\(SIGN_IN_TIMEOUT\)/);
+});
+
 test('config-check fails a Playwright MCP that is headed or shares one profile, and passes the eos launcher', T, async () => {
   const { browserMcpFindings } = await import(pathToFileURL(path.join(ROOT, 'tools', 'config-check.mjs')).href);
   const launcher = { command: 'node', args: ['-e', "import(require('node:url').pathToFileURL(process.env.EOS_CORE+'/tools/browser/mcp-server.mjs')).then(m=>m.main())"] };
@@ -198,6 +238,13 @@ test('config-check fails a Playwright MCP that is headed or shares one profile, 
   assert.deepEqual(f.map((x) => x.where).sort(), ['a', 'b']);
   assert.match(f.find((x) => x.where === 'a').message, /--headless/);
   assert.match(f.find((x) => x.where === 'b').message, /--isolated/);
+  // Review 1: the launcher made headed by its env opens a window; --headless=true is a valid spelling.
+  const headed = browserMcpFindings([
+    { where: 'h', name: 'playwright', def: { ...launcher, env: { EOS_BROWSER_HEADED: '1' } } },
+    { where: 'k', name: 'pw', def: { command: 'npx', args: ['@playwright/mcp', '--headless=true', '--isolated'] } },
+  ]);
+  assert.deepEqual(headed.map((x) => x.where), ['h']);
+  assert.match(headed[0].message, /EOS_BROWSER_HEADED/);
 });
 
 test('housekeeping removes old browser-tool output, which may hold snapshots of signed-in pages', T, () => {

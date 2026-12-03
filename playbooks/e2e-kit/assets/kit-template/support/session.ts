@@ -8,6 +8,9 @@ import { isSignedIn, signIn } from '../capabilities/sign-in';
 import { prepareContext, saveSessionStorage } from './page-prep';
 import { identity } from '../identities';
 
+/** The sign-in's action and navigation timeout, above the kit's bounded ones. */
+const SIGN_IN_TIMEOUT = 60_000;
+
 /** A saved state younger than the TTL. */
 export function isFresh(file: string, ttlMin = STATE_TTL_MIN): boolean {
   try {
@@ -33,6 +36,10 @@ export async function ensureState(browser: Browser, name: string): Promise<{ fil
   // An explicit empty state: inside a test, newContext inherits the project's storageState, so without it the
   // sign-in page would open already signed in with the stale session and never show its form.
   const context = await browser.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] } });
+  // The kit's bounded timeouts (playwright.config.ts) apply to this context too; a sign-in through a single sign-on
+  // redirect chain can take longer, inside the setup's own 150 s.
+  context.setDefaultNavigationTimeout(SIGN_IN_TIMEOUT);
+  context.setDefaultTimeout(SIGN_IN_TIMEOUT);
   await prepareContext(context);
   const page = await context.newPage();
   await signIn(page, identity(name));

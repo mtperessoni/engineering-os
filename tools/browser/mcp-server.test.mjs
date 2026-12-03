@@ -39,3 +39,28 @@ test('the login code names only file paths, never a value', T, () => {
   assert.ok(code.includes('addInitScript({ path: "C:\\\\s\\\\qa.session.js" })'));
   assert.ok(!loginCode({ state: '/s/qa.json' }).includes('addInitScript'), 'no session file, no init script');
 });
+
+// Review 1 of plan 071: two agents starting at once on a fresh machine must not install into the same folder.
+test('the pinned package installs into a folder of its own, then is renamed into place; a finished install is kept', T, async () => {
+  const fs = (await import('node:fs')).default;
+  const os = (await import('node:os')).default;
+  const { ensureInstalled } = await import('./mcp-server.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-mcp-install-'));
+  const cliIn = (d) => path.join(d, 'node_modules', '@playwright', 'mcp', 'cli.js');
+  const put = (d) => { fs.mkdirSync(path.dirname(cliIn(d)), { recursive: true }); fs.writeFileSync(cliIn(d), '//'); };
+  try {
+    const dir = path.join(root, 'a');
+    const prefixes = [];
+    assert.equal(ensureInstalled({ dir, install: (p) => { prefixes.push(p); put(p); return ''; } }), cliIn(dir));
+    assert.notEqual(prefixes[0], dir, 'npm never writes into the final folder');
+    assert.deepEqual(fs.readdirSync(root), ['a'], 'no partial folder is left');
+    // Another process finished first: its install is kept and this one's partial folder removed.
+    const dir2 = path.join(root, 'b');
+    assert.equal(ensureInstalled({ dir: dir2, install: (p) => { put(p); put(dir2); return ''; } }), cliIn(dir2));
+    assert.deepEqual(fs.readdirSync(root).sort(), ['a', 'b']);
+    assert.throws(() => ensureInstalled({ dir: path.join(root, 'c'), install: () => 'npm ERR' }), /did not install/);
+    assert.deepEqual(fs.readdirSync(root).sort(), ['a', 'b', 'c.install.log'], 'a failed install keeps its log, not its folder');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
