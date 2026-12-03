@@ -18,6 +18,10 @@ const state = process.env.E2E_STATE_DIR ?? path.join(os.tmpdir(), 'eos', 'e2e-ki
 const out = process.env.E2E_OUT ?? path.join(state, 'out', run);
 fs.mkdirSync(out, { recursive: true });
 
+// An evidence file left by an earlier run in the same folder would be read as this one's.
+const evidence = path.join(out, 'evidence.json');
+fs.rmSync(evidence, { force: true });
+
 const cli = path.join(KIT, 'node_modules', '@playwright', 'test', 'cli.js');
 const r = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2)], {
   cwd: KIT,
@@ -32,13 +36,15 @@ scrubFile(log, secretsOf(process.env, passwordEnvs(process.env)));
 
 // The summary. evidence.json (support/evidence-reporter.mjs) gives each failure as its file and line, title, first
 // error line and error-context path, so nothing parses the log; without it, Playwright's own lines from the log.
-const evidence = path.join(out, 'evidence.json');
 let summary;
 if (fs.existsSync(evidence)) {
   scrubFile(evidence, secretsOf(process.env, passwordEnvs(process.env)));
   const ev = JSON.parse(fs.readFileSync(evidence, 'utf8'));
   const bad = (ev.tests ?? []).filter((t) => !['passed', 'skipped'].includes(t.status));
+  // A run that failed outside any test (a spec that does not load) has no failing row: its own error says why.
+  const runLevel = ev.status && ev.status !== 'passed' && !bad.length ? [`run ${ev.status}: ${ev.errors?.[0] ?? 'see the log'}`] : [];
   summary = [
+    ...runLevel,
     ...bad.slice(0, 20).map((t) => `${t.status} ${t.file} ${t.title}: ${t.error ?? '(no error line)'}${t.errorContext ? ` (context: ${t.errorContext})` : ''}`),
     Object.entries(ev.totals ?? {}).map(([k, n]) => `${n} ${k}`).join(', '),
     `evidence: ${evidence}`,

@@ -177,9 +177,13 @@ export function browserMcpFindings(entries) {
   for (const { where, name, def } of entries) {
     const words = [def?.command ?? '', ...(def?.args ?? [])].map(String);
     const text = words.join(' ');
-    if (/mcp-server\.mjs/.test(text)) continue;
+    if (/mcp-server\.mjs/.test(text)) {
+      // The launcher is headless unless its env says otherwise; a config that sets it opens a window in every session.
+      if (String(def?.env?.EOS_BROWSER_HEADED) === '1') out.push({ where, name, message: `Playwright MCP "${name}" sets EOS_BROWSER_HEADED=1 in its config, so every session opens a window: set it in the session only, when the owner asks to watch` });
+      continue;
+    }
     if (!/@playwright[\\/]mcp|playwright-mcp/.test(text)) continue;
-    const lacks = ['--headless', '--isolated'].filter((f) => !words.includes(f));
+    const lacks = ['--headless', '--isolated'].filter((f) => !words.some((w) => w === f || w === `${f}=true`));
     if (lacks.length) out.push({ where, name, message: `Playwright MCP "${name}" lacks ${lacks.join(' and ')}: start it through tools/browser/mcp-server.mjs, or add the flags` });
   }
   return out;

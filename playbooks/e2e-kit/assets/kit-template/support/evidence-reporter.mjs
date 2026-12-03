@@ -13,6 +13,13 @@ export default class EvidenceReporter {
     this.dir = out ? path.dirname(out) : undefined;
     this.started = new Date().toISOString();
     this.rows = [];
+    this.errors = [];
+  }
+
+  // An error outside any test (a spec that does not load, a failing global setup): no row carries it.
+  onError(error) {
+    const line = firstLine(error?.message);
+    if (line) this.errors?.push(line);
   }
 
   onTestEnd(test, result) {
@@ -48,6 +55,7 @@ export default class EvidenceReporter {
       status: result.status,
       baseURL: process.env.E2E_BASE_URL ?? null,
       totals,
+      errors: this.errors,
       tests: this.rows,
     }, null, 1));
   }
