@@ -1,0 +1,26 @@
+# Functional check of plan 071's kit pieces (2026-12-03), on a clone of the freshly built kit, head :4510
+
+## npm run check
+adapter: adapted sign-in, tenant, navigate, records, lookup, api; not adapted none
+catalog: every named spec, helper and page object exists; specs and docs keep the kit rules
+
+## npm run session -- agent (paths only; no value printed)
+results: <eval>\out\func-check\results.json
+target: http://127.0.0.1:4510
+state: <eval>\state-func\auth\127.0.0.1_4510\agent.json
+init: <eval>\state-func\auth\127.0.0.1_4510\agent.mcp.js
+login code, for the browser tool's run-code action, before the first navigation:
+async (page) => { await page.context().setStorageState("<eval>\\state-func\\auth\\127.0.0.1_4510\\agent.json"); await page.context().addInitScript({ path: "<eval>\\state-func\\auth\\127.0.0.1_4510\\agent.mcp.js" }); }
+
+## a spec clicking a missing button (actionTimeout 10 s): whole invocation 16 s
+﻿
+failed specs\tickets\FUNC\missing.spec.ts:2 FUNC AC-1: a missing element fails fast: TimeoutError: locator.click: Timeout 10000ms exceeded. (context: <eval>\out\func-check\test-results\tickets-FUNC-missing-FUNC-AC-1-a-missing-element-fails-fast-specs\error-context.md)
+2 passed, 1 failed
+
+## evidence.json rows
+status failed {"passed":2,"failed":1}
+setup passed 299ms [] null errorContext: false
+specs failed 10193ms ["AC-1"] TimeoutError: locator.click: Timeout 10000ms exceeded. errorContext: true
+teardown passed 58ms [] null errorContext: false
+
+## password scan of the three outputs: 0 matches

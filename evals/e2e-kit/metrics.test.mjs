@@ -85,3 +85,26 @@ test('a failed invocation on a base port is the expected red, not a head failure
   assert.equal(metrics(text).runner_failed_head, 1);
   assert.equal(metrics(text, { basePorts: ['4404'] }).runner_failed_head, 0);
 });
+
+// Iteration 4 (plan 071): the kit's own runner, the browser tool and how long a red takes.
+test('the kit runner counts as a runner; browser-tool calls and the red and green durations are measured', T, () => {
+  const text = [
+    use(0, 1, 'mcp__browser__browser_navigate'), result(0, 1, 'ok'),
+    use(1, 2, 'mcp__browser__browser_snapshot'), result(1, 2, 'tree'),
+    use(1, 3, 'mcp__playwright__browser_take_screenshot'), result(1, 3, 'png'),
+    use(2, 4, 'mcp__browser__browser_run_code_unsafe'), result(2, 4, 'ok'),
+    use(3, 5, 'PowerShell', "$env:E2E_BASE_URL='http://127.0.0.1:4512'; npm run run -- specs/tickets/DESK-107 -x"), result(5, 5, 'failed specs/a.spec.ts:3\n1 failed'),
+    use(6, 6, 'PowerShell', 'npm run run -- specs/tickets/DESK-107 --repeat-each 3'), result(7, 6, '3 passed'),
+    use(8, 7, 'Bash', 'npm run session -- agent'), result(8, 7, 'login code'),
+  ].join('\n');
+  const m = metrics(text);
+  assert.equal(m.runner_invocations, 2);
+  assert.equal(m.runner_failed, 1);
+  assert.equal(m.browser_calls, 4);
+  assert.equal(m.browser_snapshots, 1);
+  assert.equal(m.browser_screenshots, 1);
+  assert.equal(m.browser_run_code, 1);
+  assert.equal(m.calls_before_first_run, 4);
+  assert.equal(m.red_s_median, 120);
+  assert.equal(m.green_s_median, 60);
+});
