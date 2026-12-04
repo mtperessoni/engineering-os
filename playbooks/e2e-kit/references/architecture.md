@@ -41,7 +41,7 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/scripts/session.mjs`, `assets/kit-template/setup/session.setup.ts` | `npm run session -- <identity>`: a saved login and an init script (page prep, session keys) the browser tool loads by path, and the code that loads them; no value printed (plan 071, `shared/browser-testing.md` §2) |
 | `assets/kit-template/docs/recipes/README.md` | the shape of a recipe: one product action, its helper calls, its sync point, its cleanup, its traps |
 | `assets/kit-template/catalog.md` | areas, test-data recipes, locator traps |
-| `assets/kit-template/README.md` | the entry: what to read first, the guide per task, how to run, the layout |
+| `assets/kit-template/README.md` | the index: the guide per step, loaded as needed, how to run, the layout |
 | `assets/kit-template/docs/writing-a-spec.md`, `assets/kit-template/docs/login-and-identities.md`, `assets/kit-template/docs/test-data.md`, `assets/kit-template/docs/page-objects.md`, `assets/kit-template/docs/red-triage.md` | the guides, each read only when its task comes up |
 | `assets/kit-template/docs/capabilities/README.md`, `assets/kit-template/docs/capabilities/sign-in.md`, `assets/kit-template/docs/capabilities/tenant.md`, `assets/kit-template/docs/capabilities/navigate.md`, `assets/kit-template/docs/capabilities/records.md`, `assets/kit-template/docs/capabilities/lookup.md`, `assets/kit-template/docs/capabilities/api.md` | the capability index and one doc per capability: Read when, a pointer to its interface, its adapter fields, its traps |
 | `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | pinned Playwright and TypeScript, `npm run check` |

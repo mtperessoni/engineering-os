@@ -118,9 +118,9 @@ test('what a saved login cannot keep is kept beside it, and every context is pre
   assert.match(tmpl('api/client.ts'), /sessionPath\(stateFile\)/);
 });
 
-test('a run reads the kit README and only the guide it needs, with no throwaway spec to learn a screen', T, () => {
+test('a run loads from the kit README index only what a step needs, with no throwaway spec to learn a screen', T, () => {
   const av = fs.readFileSync(path.resolve(DIR, '..', '_shared', 'ac-verify.md'), 'utf8');
-  assert.match(av, /Read the kit's `README\.md`[^\n]*only the `docs\/` guide the task needs/);
+  assert.match(av, /loaded as the steps need them, from the kit's `README\.md` index/);
   assert.match(av, /no throwaway spec to learn a screen: a recipe that gives the steps is written straight into the spec, and any other screen is explored live once/);
 });
 

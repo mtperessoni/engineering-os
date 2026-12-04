@@ -148,3 +148,11 @@ A check of the sessions running on this machine (three, on one client project) f
 - R-TEST-05 binds the main thread and every subagent, takes a new locator only from the tool's printed code or a recipe, and asks every report of browser work for `browser: used` or `browser: not used, <reason>`. The method §4 lists the reasons that are not a deviation; the tool missing (§6) stays one.
 - The two agents, `qa.md` and the seven briefs that drive a browser carry the rule and the return line; the prove brief keeps a re-test to reruns.
 - Test: `explore-then-codify.test.mjs`, written first. Review 1/1: one High (the prove brief told a re-test to explore) and three lower findings fixed; the fourth (no main-thread template names the line) is left to the always-loaded rule.
+
+## Docs and helpers as needed (2026-12-04)
+
+The owner: no fixed reading order and no new commands; the agent knows what the kit and the project hold and loads each piece as a step needs it, by progressive disclosure, and every ready helper may serve the browser tool's exploration.
+- The method §1 is a table of what there is (guides, recipes, traps, helpers, product maps, specs, the source) and where, in no fixed order; `npm run brief` is a shortcut. R-TEST-05, `ac-verify.md`, both agents, the kit's README, catalog and writing-a-spec guide agree.
+- A helper runs outside a spec from a `specs/tickets/<KEY>/<what>.data.ts` script with `npx --no tsx` and the saved login (the kit's capabilities index, Outside a spec; `tsx` pinned in the template). The browser tool cannot load the kit's TypeScript itself: its run-code action runs in a `vm` context with no `import()` (confirmed in `@playwright/mcp` 0.0.83), so the run-code rule stays as it was.
+- Evidence (confirmed): the doc's sample made a fixture record and printed only its id and name; on a dead API it printed one line, no header. An `eos-executor` given only the ticket (DESK-105) opened the kit's index, the writing guide and two recipes by itself, used the brief and the login code, explored through its browser tool and wrote a spec green 3 of 3 (`browser: used`). It found that the tool writes files only inside its own output folder; the method says so now.
+- Review 1: two High (a failed API call's message lists the request headers, the token included; writing-a-spec kept a fixed first read) and four lower, fixed.

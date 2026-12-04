@@ -2,7 +2,7 @@
 
 What a run needs to know about this kit before it writes a spec. Identities, environments, the health probe and permissions are in the project's map, `environment.md` (Test identities and roles, Environments); this file repeats none of it, and `identities.ts` mirrors that map's identities as data. Env-var names only, never a value. Each line ends with the date and the run or harvest that proved it.
 
-`npm run brief -- <area>` prints one area's rows of this file, its recipes and its traps in at most 3k characters: a run reads that first, and this file only for what the brief cut.
+`npm run brief -- <area>` prints one area's rows of this file, its recipes and its traps in at most 3k characters, a shortcut to the rows a step needs; open this file when the step needs a row the brief cut, or no brief ran.
 
 ## Areas
 
