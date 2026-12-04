@@ -21,6 +21,8 @@ The files these name at a step (`references/evidence-records.md`, `shared/worksp
 2. `evidence/G1.md` has every field filled, with status red (k/N) or `not run` / `not reproduced` and why; the test and its run output are in `evidence/repro/`; one line per attempt in `evidence/repro/attempts.md`.
 3. Every record named in items 1 and 2 exists and holds the output the claim rests on.
 
+**Browser.** Reach the symptom through your own `browser` tool, signed in by file, before writing the reproduction spec, unless a recipe gives the steps; each new locator comes from the code it printed, never guessed from the source ([R-TEST-05], `{skill}/shared/browser-testing.md`).
+
 **Never.** Write `ledger.jsonl` or `state.yaml`; write raw command output into `{run}`: it goes to `<tmp>/eos/{run name}/`, and the run file holds only the command, commit, exit code, counts and each failure with its message (run contract §4b); change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden and every browser headless per [R-OPS-03]), except a machine-wide service that is down: start it and leave it up, listed in the report as shared and never in the progress file (`shared/workspace.md` §3 item 8); read a credential's value; remove a worktree, or stop, restart, reinstall or delete a machine-wide service (`shared/workspace.md` §2a step 5, §3 item 8).
 
 **Done when** items 2 and 3 hold, or a stop of the phase files fires (no method runs; a second method past its ceiling; the same failure twice after a named change; a missing or rejected credential or identity, which you return at once), or you pass about 60 calls: write the next `subagents/investigate-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
@@ -32,4 +34,5 @@ The files these name at a step (`references/evidence-records.md`, `shared/worksp
 - worktrees made (path, SHA) and processes started and stopped;
 - records written, in the order written, each `<evidence id>: <path>`;
 - gaps: each missing or rejected input (a credential or identity becomes a G-PRE item), each check that could not run;
+- `browser: used` or `browser: not used, <reason>`;
 - the last line, exactly `report: done`.

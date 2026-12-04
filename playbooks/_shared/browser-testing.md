@@ -16,7 +16,7 @@ A recipe that already gives the steps and their locators needs no exploring: wri
 
 ## 2. Explore
 
-**The tool.** A subagent explores with its own `browser` server (`agents/eos-*.md`); the main thread uses the user-level `playwright` server. Both start through `tools/browser/mcp-server.mjs`: a pinned version, an in-memory profile per process (parallel agents and sessions never share a browser), headless unless the owner asked in the session to watch (`EOS_BROWSER_HEADED=1`, [R-OPS-03]).
+**The tool.** This binds the main thread and every subagent alike. A subagent explores with its own `browser` server (`agents/eos-*.md`); the main thread uses the user-level `playwright` server. Both start through `tools/browser/mcp-server.mjs`: a pinned version, an in-memory profile per process (parallel agents and sessions never share a browser), headless unless the owner asked in the session to watch (`EOS_BROWSER_HEADED=1`, [R-OPS-03]).
 
 **Sign in by file, never typed.**
 - With a kit: `npm run session -- <identity>` in the kit, against the run's `E2E_BASE_URL`. It reuses or renews the saved login, checks the home tenant, writes an init script for what a saved login cannot keep (page prep, session keys), and prints the target and a login code. Run that code with the tool's run-code action before the first navigation.
@@ -41,7 +41,7 @@ A recipe that already gives the steps and their locators needs no exploring: wri
 ## 3. Write the spec once
 
 - Where: with a kit, `specs/tickets/<KEY>/` through its fixtures and capabilities (the kit's writing-a-spec guide, `e2e-kit/assets/kit-template/docs/writing-a-spec.md` in its template); else the project's conventions, as the playbook says.
-- From the printed code: role and label locators; a regular expression for dynamic text (counts, dates, generated names); each wait on the element that comes with the data or on the request seen, bounded (`shared/ac-verify.md` §2); one web-first assertion per expected result, on what a user sees, and a read-back for a write. No fixed sleep, network idle or element ref (the kit's check refuses them).
+- From the printed code: every new locator comes from it or from a recipe, never guessed from the source; role and label locators; a regular expression for dynamic text (counts, dates, generated names); each wait on the element that comes with the data or on the request seen, bounded (`shared/ac-verify.md` §2); one web-first assertion per expected result, on what a user sees, and a read-back for a write. No fixed sleep, network idle or element ref (the kit's check refuses them).
 - Data: the spec makes its own (a records capability, or the API call the captured request showed); it never relies on what exploring left behind.
 - One test per criterion, its ID in the title (`<KEY> AC-1: ...`), so the evidence file carries it.
 - The first run is expected green at the subject, or red on the assertion where the moment wants red (§5).
@@ -54,6 +54,7 @@ A recipe that already gives the steps and their locators needs no exploring: wri
 - Stability and the gates are the playbook's and do not change: N of N with `--repeat-each` (add `--fail-on-flaky-tests`), red at the base, flag off, console and network.
 - **Revalidate by rerunning.** Every later check of the same flow (after a fix, a re-test, a PR fix, the final verification) reruns the saved spec. It explores again only when a red shows the screen changed.
 - Keep the spec: the kit's ticket folder, or the run's `work/specs/`. The Kit retro turns a successful exploration into a recipe (`e2e-kit/references/retro.md`).
+- **Report the tool.** Every report of browser work, the main thread's hand-back and each subagent's return alike, carries one line: `browser: used`, or `browser: not used, <reason>`, where the reason is a recipe that gave the steps (§1), reruns of saved specs only (this section), or no screen in the phase's work (a backend-only build, a cause named from code). Any other reason, the tool missing (§6) included, is a deviation: the main thread names it in the run's report (2026-12-04: a QA subagent with the tool listed wrote its hunt spec from guessed selectors, two red runs and about 15 minutes, and no report showed it).
 
 ## 5. By moment
 

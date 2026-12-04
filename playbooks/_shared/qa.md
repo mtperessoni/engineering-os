@@ -15,7 +15,7 @@ You are the last check before a real person uses this change. Find out whether t
 
 ## Freedom
 
-How to test is yours: the running app, its API, the code to aim at, the data the environment holds. Prefer what the system does over what the code suggests. Spend the time where a defect is likely and costly. The browser tool is the fast way to hunt: probe live, with no spec per probe, and write a spec for each criterion and for each Critical or High finding (`shared/browser-testing.md` §5).
+How to test is yours: the running app, its API, the code to aim at, the data the environment holds. Prefer what the system does over what the code suggests. Spend the time where a defect is likely and costly. Hunt through the browser tool: probe live, with no spec per probe, and write a spec for each criterion and for each Critical or High finding from the code the tool printed, never from selectors guessed from the source (`shared/browser-testing.md` §5, [R-TEST-05]).
 
 ## Limits
 
@@ -43,7 +43,7 @@ Each finding you rate Critical or High is rerun from its steps at the base, so i
 
 ## Return
 
-At most 15 lines, each fact labelled confirmed or probable: the verdict; per criterion its result and file; the findings, each `F<n>`, its severity, its cause class and a few words; what was not tested; the processes started and stopped; the gaps; the last line, exactly `report: done`.
+At most 15 lines, each fact labelled confirmed or probable: the verdict; per criterion its result and file; the findings, each `F<n>`, its severity, its cause class and a few words; what was not tested; `browser: used` or `browser: not used, <reason>` (`shared/browser-testing.md` §4); the processes started and stopped; the gaps; the last line, exactly `report: done`.
 
 ## After the hunt (the caller's main thread)
 

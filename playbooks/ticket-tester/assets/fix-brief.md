@@ -16,6 +16,8 @@ The files these name at a step (contract §4's table of lines, the project's map
 **Acceptance items.**
 1. `work/fix/options.md` has, per finding, the cause with its label, one to three options with a recommendation, each changed symbol's callers with the flow and the row or test that covers them, the regression test and the files, with minutes.
 
+**Browser.** A screen you look at to name a cause is reached by rerunning the finding's saved spec, or through your own `browser` tool, signed in by file ([R-TEST-05], `{skill}/shared/browser-testing.md`).
+
 **Never.** Write `ledger.jsonl` or `state.yaml`; write raw command output into `{run}`: it goes to `<tmp>/eos/{run name}/`, and the run file holds only the command, commit, exit code, counts and each failure with its message (run contract §4b); change a file; push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden and every browser headless per [R-OPS-03]); read a credential's value; remove a worktree, or stop, restart, reinstall or delete a machine-wide service.
 
 **Ledger and progress.** Where a step or a reference says to append a line, add it to `subagents/fix-r<n>-lines.txt`, one `<kind> <json>` per line, with the fields of contract §4's table and each SHA from git, for the main thread to append.
@@ -26,4 +28,5 @@ The files these name at a step (contract §4's table of lines, the project's map
 - per finding: the cause and the recommended option;
 - risks: each caller no row or test covers, with how the re-test checks it;
 - gaps;
+- `browser: used` or `browser: not used, <reason>`;
 - the last line, exactly `report: done`.
