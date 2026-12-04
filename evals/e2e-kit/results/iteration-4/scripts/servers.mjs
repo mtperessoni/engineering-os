@@ -2,7 +2,8 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-const E = path.resolve(import.meta.dirname, '..');
+const E = process.env.EVAL_DIR || (process.env.TEMP || '/tmp').split(String.fromCharCode(92)).join('/') + '/eos/eval-071';
+fs.mkdirSync(path.join(E, 'logs'), { recursive: true });
 const SERVER = 'C:/Projects/engineering-os/evals/fixtures/desk-app/server.mjs';
 const pidsFile = path.join(E, 'pids.json');
 if (process.argv[2] === 'stop') {

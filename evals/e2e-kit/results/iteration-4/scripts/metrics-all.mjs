@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { metrics } from 'file:///C:/Projects/engineering-os/evals/e2e-kit/metrics.mjs';
 const W = process.env.EVAL_DIR || (process.env.TEMP || '/tmp').split(String.fromCharCode(92)).join('/') + '/eos/eval-071';
-const CFG = process.env.CLAUDE_CONFIG_DIR.split(String.fromCharCode(92)).join('/');
+const CFG = (process.env.CLAUDE_CONFIG_DIR || (process.env.USERPROFILE || process.env.HOME) + '/.claude').split(String.fromCharCode(92)).join('/');
 const bases = { '106': '4526', '107': '4527', '108': '4528' };
 const transcripts = new Map();
 for (const d of fs.readdirSync(`${CFG}/projects`)) {

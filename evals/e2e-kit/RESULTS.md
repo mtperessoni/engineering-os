@@ -280,7 +280,7 @@ Medians per run (`summary.json`). Reds are from the runs' reports (`reds.tsv`).
 | new tokens (k) | 53 | 54 | 64 | 68 | 74 | 70 |
 | one runner call, red / green (s) | 23 / 23 | 21 / 21 | 9 / 15 | 16 / 26 | 31 / 24 | 21 / 18 |
 
-Two B main runs (107 t2 and 108 t2) took 12.5 minutes. Each sat about 9 minutes while a no-recipe B run used the same head and login folder: the second round started before the first had ended, an error of the eval's scheduling. Both are still right, and the medians above do not move without them (B main is 1.5 minutes over its other 4 runs). Their login counts, and those of the B runs they overlapped, are approximate.
+Two B main runs (107 t2 and 108 t2) took 12.5 minutes, and both are still right. In each, a shell command waited on stdin: a `python -` heredoc in 107 t2, a heredoc writing the spec in 108 t2. It hit the tool's 120 s limit and was moved to the background, and the non-interactive session then sat idle for about 9 minutes until it ended (confirmed, the transcripts' gaps: 23:26:05 to 23:34:55 and 23:38:33 to 23:47:32). It is the agent's shell trap, not the method. Without these two runs, B main's median is 1.5 minutes instead of 1.6. The second round also started before the first had ended, so B-107-t2 and B-108-t2 shared arm B's head with a no-recipe run for 2.5 and 1 minutes; their login counts, and those of the runs they overlapped, are approximate.
 
 **Practices** (confirmed, `practices.jsonl` and the transcripts):
 
@@ -294,21 +294,26 @@ Two B main runs (107 t2 and 108 t2) took 12.5 minutes. Each sat about 9 minutes 
 | The browser signed in by file (`npm run session`, then the login code) | 4 of 4 runs that opened it |
 | Scoped look: snapshots with `target` or `depth`, `browser_find`; screenshots | 5 snapshots and 2 finds over 3 runs; 0 screenshots |
 | The run-code action used only for the login | 1 of 4: the other 3 also clicked through it, and one made its test data through `page.request` five times |
-| Discovery specs | 0 |
+| Discovery specs | 0 (the audit's one hit, C-106-t2, is a login helper whose text says "probe") |
 
 ## What this shows, and what it does not
 
-- **Confirmed: plan 071 works as built.** The browser tool starts per agent, headless and isolated. It signs in from the saved login without a credential, a recipe-covered flow is not explored (§1 of the method), and an uncovered one is explored with scoped looks and no screenshot. Specs keep every practice, and the kit's bounded timeouts and evidence work. Quality held: 27 of 27 right.
-- **Confirmed: the helpers serve better than docs alone.** Against the same knowledge as docs, the helper arms took 25 to 30% less time, 20 to 25% fewer calls and 15 to 20% fewer tokens. They had no spec red in 18 runs, against 6 of 9 runs for docs. The docs runs lost time in three ways a helper does not:
+- **Confirmed: plan 071 works as built.** The browser tool starts per agent, headless and isolated. It signs in from the saved login without a credential, a recipe-covered flow is explored in only 1 of 6 runs, a 4-call look (§1 of the method), and an uncovered one is explored with scoped looks and no screenshot. Specs keep every practice, and the kit's bounded timeouts and evidence work. Quality held: 27 of 27 right.
+- **Confirmed on reds and time: the helpers serve better than docs alone.** Against the same knowledge as docs:
+  - **Reds.** The helper arms had no spec red in 18 runs, against 6 of 9 runs for docs.
+  - **Time.** The helper arms took 17 to 25% less time (main round: 1.5 and 1.6 minutes against 2.0; no recipe: 2.3 and 2.4 against 2.9).
+  - **Calls and tokens.** On these, the helpers win only in the main round: 18.5 and 19 calls against 24, 53k and 54k tokens against 64k. In the no-recipe round, B, which explored, used more calls than docs (29 against 26), and tokens were even (68k to 74k).
+
+  The docs runs lost time in three ways a helper does not:
   - **A fact copied wrong.** The create call answers 201, and the docs said 200, which cost 3 runs a red. A helper is code its own green specs run, so its facts cannot drift that way.
   - **A login written again.** Each docs run wrote its own login setup, and 2 of its reds came from that setup.
   - **Shared data swept.** One docs run removed other runs' records with a tag-wide sweep.
 
   Progressive disclosure still matters, but as docs that route to helpers (the kit's README, brief and recipes), not as docs that replace them.
-- **Confirmed: recipes are the largest lever measured.** Removing a flow's recipe added 0.8 to 0.9 minutes to every arm, about 35 to 55%. The Kit retro, which turns a run's new flow into a helper and a recipe (`references/retro.md`), is where that time is won back.
+- **Probable: recipes are the largest lever measured.** On DESK-107 and 108 alone, removing the flow's recipe added 0.6 to 0.75 minutes to every arm, about 25 to 50%. That compares 4 runs against 3 per arm, with B main's two stalled runs left out. The Kit retro, which turns a run's new flow into a helper and a recipe (`references/retro.md`), is where that time is won back.
 - **Confirmed: with a recipe, the MCP is not used, and should not be.** 5 of 6 B main runs did not open it, by the rule. One looked at the Closed tab in 4 calls.
-- **Probable: the MCP did not make a proof faster on this fixture.** Without a recipe, B explored in 3 of 3 runs, had no red, and matched A's time (2.4 against 2.3 minutes). It used more calls and context (29 against 18 calls, 85k against 75k). A, without a browser, read the app's source (`public/app.js`) and also had no red. The desk app's source is one small file and its traps are few. The case for the MCP is a real app, where the source is large and the screen's behaviour is only seen at run time. That is slice 6's measure on project `a`, not this fixture's.
-- **Probable: the bounded timeouts do not show here.** No run had a locator or wait red at head, so `actionTimeout` never fired. The base reds wait out the `expect` timeout (10 s) in every arm. A kit runner call costs 21 to 31 s against 9 to 21 s for a plain Playwright one: the kit's setup project and its teardown sweep add about 10 to 15 s to every invocation.
+- **Probable: the MCP did not make a proof faster on this fixture.** Without a recipe, B explored in 3 of 3 runs, had no red, and matched A's time (2.4 against 2.3 minutes). It used more calls and context (29 against 18 calls, 85k against 75k). A, without a browser, read the app's source (`public/app.js`) and also had no red. The desk app's source is one small file and its traps are few. The case for the MCP is a real app, where the source is large and the screen's behaviour is only seen at run time. That is plan 071 slice 6's measure on a real client project, not this fixture's.
+- **Probable: the bounded timeouts do not show here.** No run had a locator or wait red at head, so `actionTimeout` never fired. The base reds wait out the `expect` timeout (10 s) in every arm. A green kit runner call takes 5.5 to 8.3 s more than a plain Playwright one (medians 21 to 26 s against 15 to 18 s). Probably that is the kit's setup project and teardown sweep, which run on every invocation; the cause was not measured.
 - **Confirmed: the docs arm never used the browser tool** (0 of 9). It read the app's source instead, even where the brief named the method.
 - **Confound.** Every arm's session loaded the current global rules, R-TEST-05 included; arm A ran without the tool and with the old playbook text. At 1 to 2 trials per cell, differences under about half a minute are within noise.
 
@@ -318,14 +323,19 @@ Two B main runs (107 t2 and 108 t2) took 12.5 minutes. Each sat about 9 minutes 
 |---|---|---|
 | 1 | The browser tool rebuilt test data through `page.request` five times (B-108-nr-t1) and clicked through run-code in 3 of 4 runs, where the method keeps run-code for the login | A kit command that runs a helper for the browser tool, such as `npm run session -- <identity> --make <kind>`, which makes a record through `records.create` and prints its id and route; the method names it and keeps run-code for the login |
 | 2 | 7 runs, across all arms, redirected a log into the output folder before it existed | `run.mjs` already writes the log; the kit README and `writing-a-spec.md` say not to redirect, or the runner prints the folder first |
-| 3 | A kit runner call costs 10 to 15 s more than a plain one (setup project and teardown sweep each time) | Plan 068 slice 2 (`proof`): skip the setup while the saved login is fresh (`--no-deps`) and sweep once at the end |
+| 3 | A green kit runner call takes 5.5 to 8.3 s more than a plain one, probably the setup project and teardown sweep each time (to measure first) | Plan 068 slice 2 (`proof`): skip the setup while the saved login is fresh (`--no-deps`) and sweep once at the end |
 | 4 | `Toast` assertions take no message, so runs assert the toast's locator by hand to carry the AC id, or call it wrongly first (A-106-t1, A-106-t2, A-108-t1, B-108-t1; iteration 3 finding 2) | Page-object assertions take an optional message (Core template) |
-| 5 | A `python -` heredoc waited on stdin for 2 minutes (B-107-t2), the shell trap of iteration 2 | The agents' body: never pipe a script into an interpreter through a heredoc; write the file with the Write tool |
-| 6 | The eval's second round overlapped the first on arm B | `scripts/drive.mjs` takes every queue at once, so one scheduler keeps one run per arm |
+| 5 | A heredoc waited on stdin (a `python -` edit in B-107-t2, a spec write in B-108-t2), hit the tool's 120 s limit, went to the background, and the non-interactive session idled about 9 minutes until it ended: about 10 minutes lost in 2 of 6 B main runs. It is the shell trap of iteration 2 | The agents' body: write files with the Write tool, never through a heredoc or an interpreter reading stdin; give a long command its own timeout instead of letting it go to the background |
+| 6 | The eval's second round overlapped the first on arm B for a few minutes, so those login counts are approximate | `scripts/drive.mjs` takes every queue at once, so one scheduler keeps one run per arm |
 
 ## Rerun (iteration 4)
 
 1. `node scripts/servers.mjs` starts the grading head (4501), a build head (4510), one head per arm (4511 to 4513) and the three bases (4526 to 4528); `node scripts/servers.mjs stop` stops them by PID.
-2. Build the kit with `briefs/build-brief.md`, then the docs with `briefs/docs-brief.md`. Kit A is the kit with plan 071's template files taken back to Core `dc47c63`. The no-recipe copies come from `briefs/ablate-brief.md`.
+2. Build the kit with `briefs/build-brief.md` into `<eval>/kit` (a headless `claude -p --agent eos-executor` session), then the docs with `briefs/docs-brief.md`. For arm A:
+   - `git worktree add --detach <eval>/core-pre dc47c63` gives the rules before plan 071;
+   - copy `core-pre/agents/eos-executor.md` to `~/.claude/agents/eos-executor-pre071.md` with `name: eos-executor-pre071` (remove it afterwards);
+   - kit A is a clone of the kit with `pre071.patch` applied and committed.
+
+   The no-recipe copies `kit-nr` and `docs-nr` come from `briefs/ablate-brief.md`; `kit-A-nr` is `kit-nr` with the same patch.
 3. Warm A and B with one `npm run smoke` on their heads. Then `node scripts/prep.mjs` and `node scripts/drive.mjs queue.json`, and the same with `prep-nr.mjs` and `queue-nr.json`.
-4. `node scripts/grade-all.mjs`, `node scripts/metrics-all.mjs`, `node scripts/summary.mjs`. Scripts read `EVAL_DIR`, by default `<tmp>/eos/eval-071`.
+4. `node scripts/grade-all.mjs`, `node scripts/metrics-all.mjs`, `node scripts/summary.mjs`. Scripts read `EVAL_DIR`, by default `<tmp>/eos/eval-071`, and the transcripts from `CLAUDE_CONFIG_DIR` (default `~/.claude`).

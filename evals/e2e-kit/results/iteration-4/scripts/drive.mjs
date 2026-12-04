@@ -4,7 +4,8 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-const E = path.resolve(import.meta.dirname, '..');
+const E = process.env.EVAL_DIR || (process.env.TEMP || '/tmp').split(String.fromCharCode(92)).join('/') + '/eos/eval-071';
+fs.mkdirSync(path.join(E, 'logs'), { recursive: true });
 const queue = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const runsFile = path.join(E, 'runs.tsv');
 const logins = async (port) => { try { return JSON.stringify(await (await fetch(`http://127.0.0.1:${port}/api/debug/logins`)).json()); } catch (e) { return `err:${e.message}`; } };

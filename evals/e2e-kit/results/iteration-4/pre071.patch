@@ -1,0 +1,346 @@
+From 9b2f5847d029b67d5046d00d655759c2b26197bf Mon Sep 17 00:00:00 2001
+From: e2e-kit eval
+Date: Thu, 3 Dec 2026 20:09:05 -0300
+Subject: [PATCH] Eval arm A: the kit with the template before plan 071
+
+---
+ README.md                     |  2 --
+ docs/red-triage.md            |  3 +-
+ docs/writing-a-spec.md        |  5 ++-
+ package.json                  |  1 -
+ playwright.config.ts          |  9 +----
+ scripts/check-kit.mjs         |  7 +---
+ scripts/run.mjs               | 31 +++-------------
+ scripts/session.mjs           | 39 --------------------
+ setup/session.setup.ts        | 34 ------------------
+ support/evidence-reporter.mjs | 67 -----------------------------------
+ 10 files changed, 10 insertions(+), 188 deletions(-)
+ delete mode 100644 scripts/session.mjs
+ delete mode 100644 setup/session.setup.ts
+ delete mode 100644 support/evidence-reporter.mjs
+
+diff --git a/README.md b/README.md
+index 00ae9db..7b2e98a 100644
+--- a/README.md
++++ b/README.md
+@@ -32,7 +32,6 @@ Read in this order, and stop as soon as you have what the task needs:
+ ```powershell
+ $env:E2E_BASE_URL = '<url from the map>'           # omitted: DEFAULT_TARGET in support/env.ts, the map's default target
+ npm run brief -- <area>                            # the first read for an area
+-npm run session -- <identity>                      # a saved login for the browser tool: prints the code that loads it by path
+ npm run smoke                                      # the kit's health check: every identity signed in, in its home tenant
+ npm run area -- @<area>                            # the regression specs of one area
+ npm run run -- specs/tickets/<KEY> --repeat-each 3 # a run's new spec, proved N of N in one invocation
+@@ -47,7 +46,6 @@ Login state (per site and identity), records a run made and each invocation's re
+ 
+ - While it proves, a run writes only `specs/tickets/<KEY>/`. At its Finish, its Kit retro adds what it lacked, additions only. Any other change to the adapter, support, page objects, API helpers and the regression shelf goes through `/e2e-kit build` or `harvest`. Each change is a commit of this folder's own git (no remote) with its `harvest-log.md` line, after `npm run check`. `capabilities/` is never edited here: a harvest copies it from the template (`build --upgrade`, planned).
+ - Headless always; no retries (stability is `--repeat-each`); no `waitForTimeout`, `networkidle` or snapshot ref; no index locators.
+-- A screen no recipe covers is explored live in the browser tool, then its spec is written once from the code the tool printed; a later check reruns the spec (Core's `playbooks/_shared/browser-testing.md`). Each run's failures are in `evidence.json` beside its results.
+ - A trap a run meets goes in its report, one line, with the fix that worked; the run's Kit retro adds it to the catalog.
+ 
+ ## Layout
+diff --git a/docs/red-triage.md b/docs/red-triage.md
+index ab484be..2aa4749 100644
+--- a/docs/red-triage.md
++++ b/docs/red-triage.md
+@@ -15,7 +15,6 @@ Classify before changing anything, and change one thing per rerun:
+ | `page.waitForResponse: Timeout` | wait | a network wait needs its own timeout (at most 30 s); a service worker may hide the request (`E2E_BLOCK_SERVICE_WORKERS=1`) |
+ 
+ - **Look it up first**: `catalog.md`, Locator traps; the Traps of the capability that threw ([docs/capabilities](capabilities/README.md)); for a widget or a wait, the generic traps in Core's `playbooks/e2e-kit/references/ui-traps.md` §3 and §4; then the project's map. Most reds a kit run meets were met before.
+-- **A red on a locator or a wait goes back to the browser tool** for that step (Core's `playbooks/_shared/browser-testing.md` §4): look at the live screen, take the locator or the wait it prints, then edit. Never a third edit without looking.
+-- **Read the failure, not a video**: the runner's line from `evidence.json` (test, first error line, its `error-context.md`), then the page snapshot in the test's `error-context.md` under the output folder (`E2E_OUT` or `<E2E_STATE_DIR>/out/<run>/test-results/`), then the trace zip's actions as text (`npx playwright trace actions <zip>`, then `action <n>`). A test that signed in has no trace, because the scrub reporter removes it with the typed password; its `error-context.md` (redacted) is the evidence. Never open the trace viewer or a headed browser: both open a window.
++- **Read the failure, not a video**: the error, then the page snapshot in the test's `error-context.md` under the output folder (`E2E_OUT` or `<E2E_STATE_DIR>/out/<run>/test-results/`), then the trace zip's actions as text. A test that signed in has no trace, because the scrub reporter removes it with the typed password; its `error-context.md` (redacted) is the evidence. Never open the trace viewer or a headed browser: both open a window.
+ - **Rerun only the failure**, in a new invocation with its own output folder (the default), by file and line: `npm run run -- specs/tickets/<KEY>/<file>.spec.ts:<line>`. Never point `E2E_OUT` at the failed invocation's folder: Playwright empties it at start, and the trace and `error-context.md` the run cites would be gone.
+ - **A new trap** goes in the run's report, one line (screen, symptom, locator or wait that works); the run's Kit retro adds it to the catalog at Finish.
+diff --git a/docs/writing-a-spec.md b/docs/writing-a-spec.md
+index b4bdb50..8cee878 100644
+--- a/docs/writing-a-spec.md
++++ b/docs/writing-a-spec.md
+@@ -6,9 +6,8 @@ Read when: a run writes a spec for a ticket in this kit (a reproduction, an acce
+ 
+ 1. Run `npm run brief -- <area>`: the area's routes, identities, recipes, product map, data rows and traps in one page. Open `catalog.md` only for what the brief cut. An existing regression spec of the area is the closest example; copy its shape, not its assertions.
+ 2. The action the ticket needs: its recipe in [recipes/](recipes/README.md) when the brief names one, else [capabilities/README.md](capabilities/README.md) and only the docs of the capabilities the spec will use. Sign-in, the tenant, the area, the records, the lookups and every recipe's flow are already written; a spec calls them and writes none of them again. The area's product map (rules, flows, roles) answers what the screen should do; the app's source is the last resort, and a fact found there is named in the report for the Kit retro.
+-3. No recipe gives the steps and their locators: explore the screen live in the browser tool, signed in through `npm run session -- <identity>` (it prints the login code the tool runs), and write the spec from the code the tool printed (Core's `playbooks/_shared/browser-testing.md`). Never a throwaway spec to learn a screen.
+-4. Know the target: `E2E_BASE_URL` is the app the spec drives (a local stack or a deployed environment); the run's brief names it. The base build, for the red run, is another URL.
+-5. Record the kit's commit: `git -C <kit> rev-parse --short HEAD`.
++3. Know the target: `E2E_BASE_URL` is the app the spec drives (a local stack or a deployed environment); the run's brief names it. The base build, for the red run, is another URL.
++4. Record the kit's commit: `git -C <kit> rev-parse --short HEAD`.
+ 
+ ## The spec
+ 
+diff --git a/package.json b/package.json
+index fa6ad33..3d3fd7d 100644
+--- a/package.json
++++ b/package.json
+@@ -7,7 +7,6 @@
+     "area": "node scripts/run.mjs --grep",
+     "run": "node scripts/run.mjs",
+     "brief": "node scripts/brief.mjs",
+-    "session": "node scripts/session.mjs",
+     "typecheck": "tsc --noEmit",
+     "check": "tsc --noEmit && node scripts/check-kit.mjs"
+   },
+diff --git a/playwright.config.ts b/playwright.config.ts
+index 550c711..69f4ea5 100644
+--- a/playwright.config.ts
++++ b/playwright.config.ts
+@@ -22,15 +22,10 @@ export default defineConfig({
+   // The evidence reporter writes evidence.json (one row per test run), so a run cites it instead of parsing the log;
+   // it comes before the scrub reporter, which removes the trace of a test that signed in and redacts passwords from
+   // every text file of the output, evidence.json included.
+-  reporter: [['list'], ['json', { outputFile: path.join(OUT_DIR, 'results.json') }], ['./support/evidence-reporter.mjs'], ['./support/scrub-reporter.mjs']],
++  reporter: [['list'], ['json', { outputFile: path.join(OUT_DIR, 'results.json') }], ['./support/scrub-reporter.mjs']],
+   use: {
+     baseURL: BASE_URL,
+     headless: true,
+-    // Bounded, so a missing element or a hung navigation fails in seconds instead of waiting out the test timeout
+-    // (plan 071: a red took 79 s against 43 s for a green, the specs waiting out 90 to 600 s). Playwright's defaults
+-    // are no limit. A screen known to be slower gets its own timeout on that action, with the catalog's trap line.
+-    actionTimeout: 10_000,
+-    navigationTimeout: 20_000,
+     trace: 'retain-on-failure',
+     screenshot: 'only-on-failure',
+     timezoneId: process.env.E2E_TIMEZONE,
+@@ -44,9 +39,7 @@ export default defineConfig({
+     { name: 'setup', testDir: './setup', testMatch: /auth\.setup\.ts$/, teardown: 'teardown', use: { trace: 'off' } },
+     { name: 'teardown', testDir: './setup', testMatch: /cleanup\.teardown\.ts$/ },
+     { name: 'specs', testDir: './specs', testMatch: /\.spec\.ts$/, testIgnore: '**/quarantine/**', dependencies: ['setup'], use: signedIn },
+-    // `npm run session -- <identity>`: the saved login and the init script the browser tool loads (plan 071). It
+     // signs in, so it records no trace, like the setup.
+-    ...(process.env.E2E_SESSION_IDENTITY ? [{ name: 'session', testDir: './setup', testMatch: /session\.setup\.ts$/, use: { trace: 'off' as const } }] : []),
+     ...(process.env.E2E_QUARANTINE
+       ? [{ name: 'quarantine', testDir: './specs/quarantine', testMatch: /\.spec\.ts$/, dependencies: ['setup'], use: signedIn }]
+       : []),
+diff --git a/scripts/check-kit.mjs b/scripts/check-kit.mjs
+index c4166ba..6e8e410 100644
+--- a/scripts/check-kit.mjs
++++ b/scripts/check-kit.mjs
+@@ -63,8 +63,7 @@ for (const [i, line] of fs.readFileSync(path.join(KIT, 'catalog.md'), 'utf8').sp
+   });
+ }
+ 
+-// 3. Specs keep the kit's rules (field kit eval, 2026-12-02; plan 071): no index locator (it breaks when a row is added); no fixed
+-//    sleep, network idle or snapshot ref; no
++// 3. Specs keep the kit's rules (field kit eval, 2026-12-02): no index locator (it breaks when a row is added); no
+ //    identity registered inside a spec (the setup and other runs cannot see it); no `asIdentity` of a name
+ //    identities.ts lacks.
+ const walk = (dir, test) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter(test).map((f) => path.join(dir, f)) : []);
+@@ -77,10 +76,6 @@ for (const file of walk(path.join(KIT, 'specs'), (f) => /\.spec\.ts$/.test(f)))
+   for (const [i, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
+     const at = `${rel(file)}:${i + 1}`;
+     if (/\.nth\(/.test(line)) broken.push(`${at}: index locator (.nth): locate by role, label or the row's own text`);
+-    // Plan 071: what a spec written from a live exploration must not carry over.
+-    if (/waitForTimeout\(/.test(line)) broken.push(`${at}: fixed sleep (waitForTimeout): wait on the element or the response the step needs`);
+-    if (/networkidle/.test(line)) broken.push(`${at}: network idle: wait on the element that comes with the data, or on its response`);
+-    if (/aria-ref=|getByRef\(/.test(line)) broken.push(`${at}: element ref from a snapshot: refs change on every load; use the printed role locator`);
+     if (/IDENTITIES\.(push|unshift|splice)\(/.test(line)) broken.push(`${at}: registers an identity in a spec: add it to identities.ts from environment.md`);
+     for (const [, name] of line.matchAll(/asIdentity\(\s*'([^']+)'/g)) {
+       if (!known.has(name)) broken.push(`${at}: unknown identity "${name}": add it to identities.ts from environment.md`);
+diff --git a/scripts/run.mjs b/scripts/run.mjs
+index b6e3c91..9258364 100644
+--- a/scripts/run.mjs
++++ b/scripts/run.mjs
+@@ -18,10 +18,6 @@ const state = process.env.E2E_STATE_DIR ?? path.join(os.tmpdir(), 'eos', 'e2e-ki
+ const out = process.env.E2E_OUT ?? path.join(state, 'out', run);
+ fs.mkdirSync(out, { recursive: true });
+ 
+-// An evidence file left by an earlier run in the same folder would be read as this one's.
+-const evidence = path.join(out, 'evidence.json');
+-fs.rmSync(evidence, { force: true });
+-
+ const cli = path.join(KIT, 'node_modules', '@playwright', 'test', 'cli.js');
+ const r = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2)], {
+   cwd: KIT,
+@@ -34,26 +30,9 @@ const log = path.join(out, 'console.log');
+ fs.writeFileSync(log, `${r.stdout ?? ''}${r.stderr ?? ''}`, 'utf8');
+ scrubFile(log, secretsOf(process.env, passwordEnvs(process.env)));
+ 
+-// The summary. evidence.json (support/evidence-reporter.mjs) gives each failure as its file and line, title, first
+-// error line and error-context path, so nothing parses the log; without it, Playwright's own lines from the log.
+-let summary;
+-if (fs.existsSync(evidence)) {
+-  scrubFile(evidence, secretsOf(process.env, passwordEnvs(process.env)));
+-  const ev = JSON.parse(fs.readFileSync(evidence, 'utf8'));
+-  const bad = (ev.tests ?? []).filter((t) => !['passed', 'skipped'].includes(t.status));
+-  // A run that failed outside any test (a spec that does not load) has no failing row: its own error says why.
+-  const runLevel = ev.status && ev.status !== 'passed' && !bad.length ? [`run ${ev.status}: ${ev.errors?.[0] ?? 'see the log'}`] : [];
+-  summary = [
+-    ...runLevel,
+-    ...bad.slice(0, 20).map((t) => `${t.status} ${t.file} ${t.title}: ${t.error ?? '(no error line)'}${t.errorContext ? ` (context: ${t.errorContext})` : ''}`),
+-    Object.entries(ev.totals ?? {}).map(([k, n]) => `${n} ${k}`).join(', '),
+-    `evidence: ${evidence}`,
+-  ];
+-} else {
+-  const lines = fs.readFileSync(log, 'utf8').split(/\r?\n/);
+-  const failures = lines.filter((l) => /^\s+\d+\) /.test(l) || /^\s+(Error|TimeoutError|expect\()/.test(l)).slice(0, 20);
+-  const tail = lines.filter((l) => /^\s+\d+ (passed|failed|flaky|skipped|did not run)/.test(l));
+-  summary = [...failures, ...tail];
+-}
+-console.log([...summary, `log: ${log}`, `results: ${path.join(out, 'results.json')}`].join('\n'));
++// The summary: Playwright's own last lines and each failure's first error line, from the scrubbed log.
++const lines = fs.readFileSync(log, 'utf8').split(/\r?\n/);
++const failures = lines.filter((l) => /^\s+\d+\) /.test(l) || /^\s+(Error|TimeoutError|expect\()/.test(l)).slice(0, 20);
++const tail = lines.filter((l) => /^\s+\d+ (passed|failed|flaky|skipped|did not run)/.test(l));
++console.log([...failures, ...tail, `log: ${log}`, `results: ${path.join(out, 'results.json')}`].join('\n'));
+ process.exit(r.status ?? 1);
+diff --git a/scripts/session.mjs b/scripts/session.mjs
+deleted file mode 100644
+index f6883f2..0000000
+--- a/scripts/session.mjs
++++ /dev/null
+@@ -1,39 +0,0 @@
+-#!/usr/bin/env node
+-// `npm run session -- <identity>`: a saved login the browser tool loads by path (plan 071). It runs the session setup
+-// through the runner (a fresh saved login is reused, a stale one signs in again, the home tenant is checked), which
+-// also writes an init script with what a saved login cannot keep (page prep, the sessionStorage keys). It prints the
+-// target, both paths and the code for the browser tool's run-code action; no value from either file is printed.
+-import fs from 'node:fs';
+-import os from 'node:os';
+-import path from 'node:path';
+-import { spawnSync } from 'node:child_process';
+-
+-const name = process.argv[2];
+-if (!name) {
+-  console.error('usage: npm run session -- <identity>   (an identity of identities.ts)');
+-  process.exit(2);
+-}
+-const KIT = path.resolve(import.meta.dirname, '..');
+-const r = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'run.mjs'), '--project=session'], {
+-  cwd: KIT,
+-  env: { ...process.env, E2E_SESSION_IDENTITY: name },
+-  stdio: 'inherit',
+-  windowsHide: true,
+-});
+-if (r.status !== 0) process.exit(r.status ?? 1);
+-
+-// The same defaults as support/env.ts; the scaffold writes the project id.
+-const target = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+-const project = process.env.E2E_PROJECT ?? 'desk';
+-const stateDir = process.env.E2E_STATE_DIR ?? path.join(os.tmpdir(), 'eos', 'e2e-kit', project);
+-const site = new URL(target).host.replace(/[^\w.-]/g, '_');
+-const state = path.join(stateDir, 'auth', site, `${name}.json`);
+-const init = state.replace(/\.json$/, '.mcp.js');
+-for (const f of [state, init]) if (!fs.existsSync(f)) { console.error(`session: ${f} was not written`); process.exit(1); }
+-console.log([
+-  `target: ${target}`,
+-  `state: ${state}`,
+-  `init: ${init}`,
+-  'login code, for the browser tool\'s run-code action, before the first navigation:',
+-  `async (page) => { await page.context().setStorageState(${JSON.stringify(state)}); await page.context().addInitScript({ path: ${JSON.stringify(init)} }); }`,
+-].join('\n'));
+diff --git a/setup/session.setup.ts b/setup/session.setup.ts
+deleted file mode 100644
+index 91260f4..0000000
+--- a/setup/session.setup.ts
++++ /dev/null
+@@ -1,34 +0,0 @@
+-// `npm run session -- <identity>` (plan 071): the browser tool explores signed in as a spec would. A valid saved
+-// login is reused, a stale one signs in again, the home tenant is checked, and an init script beside the login keeps
+-// what a storage state cannot: overlays hidden, the app's flags preset, the sessionStorage keys restored.
+-import fs from 'node:fs';
+-import { test as setup } from '@playwright/test';
+-import { identity } from '../identities';
+-import { ensureState, isFresh } from '../support/session';
+-import { mcpInitPath, mcpInitScript, prepareContext } from '../support/page-prep';
+-import { verifyHome } from '../capabilities/tenant';
+-import { BASE_URL, statePath } from '../support/env';
+-
+-const NAME = process.env.E2E_SESSION_IDENTITY ?? '';
+-
+-setup(`session for the browser tool: ${NAME}`, async ({ browser }) => {
+-  setup.setTimeout(150_000);
+-  const who = identity(NAME);
+-  const before = isFresh(statePath(who.name));
+-  // The login annotation comes before the sign-in, so the scrub drops this test's trace even when the sign-in throws
+-  // (a fresh file can still be rejected and signed in again, so it is never marked `reused` here).
+-  setup.info().annotations.push({ type: 'login', description: before ? 'checked a fresh saved login' : 'signed in' });
+-  const { file } = await ensureState(browser, who.name);
+-  if (who.home !== undefined) {
+-    const context = await browser.newContext({ baseURL: BASE_URL, storageState: file });
+-    try {
+-      await prepareContext(context, file);
+-      const page = await context.newPage();
+-      await page.goto('/');
+-      await verifyHome(page, who);
+-    } finally {
+-      await context.close();
+-    }
+-  }
+-  fs.writeFileSync(mcpInitPath(file), mcpInitScript(file));
+-});
+diff --git a/support/evidence-reporter.mjs b/support/evidence-reporter.mjs
+deleted file mode 100644
+index be3c66d..0000000
+--- a/support/evidence-reporter.mjs
++++ /dev/null
+@@ -1,67 +0,0 @@
+-// A Playwright reporter on every invocation: writes <output>/evidence.json, one row per test run (a test repeated
+-// with --repeat-each has one row per repeat), so a run cites the file instead of parsing the log (plan 071: reading
+-// and parsing test output took about 19 % of e2e time). The scrub reporter runs after it and redacts this file too.
+-import fs from 'node:fs';
+-import path from 'node:path';
+-
+-const ANSI = /\u001b\[[0-9;]*m/g;
+-const firstLine = (message) => (message ?? '').replace(ANSI, '').split('\n').map((l) => l.trim()).find(Boolean) ?? null;
+-
+-export default class EvidenceReporter {
+-  onBegin(config) {
+-    const out = config.projects[0]?.outputDir;
+-    this.dir = out ? path.dirname(out) : undefined;
+-    this.started = new Date().toISOString();
+-    this.rows = [];
+-    this.errors = [];
+-  }
+-
+-  // An error outside any test after the run began (a failing global setup or teardown): no row carries it. A spec
+-  // that does not load fails before onBegin, so no evidence file is written and the runner falls back to the log.
+-  onError(error) {
+-    const line = firstLine(error?.message);
+-    if (line) this.errors?.push(line);
+-  }
+-
+-  onTestEnd(test, result) {
+-    const attachment = (name) => result.attachments?.find((a) => a.name === name)?.path ?? null;
+-    this.rows.push({
+-      title: test.title,
+-      file: `${path.relative(process.cwd(), test.location.file)}:${test.location.line}`,
+-      project: test.parent?.project?.()?.name ?? null,
+-      tags: test.tags ?? [],
+-      ac: [...new Set(test.title.match(/\bAC-[\w.]+/g) ?? [])],
+-      status: result.status,
+-      durationMs: result.duration,
+-      repeat: test.repeatEachIndex ?? 0,
+-      error: firstLine(result.errors?.[0]?.message ?? result.error?.message),
+-      errorContext: attachment('error-context'),
+-      trace: attachment('trace'),
+-      screenshot: attachment('screenshot'),
+-    });
+-  }
+-
+-  onEnd(result) {
+-    if (!this.dir) return;
+-    const totals = {};
+-    for (const r of this.rows) {
+-      // The scrub reporter may have removed the trace of a test that signed in.
+-      if (r.trace && !fs.existsSync(r.trace)) r.trace = null;
+-      totals[r.status] = (totals[r.status] ?? 0) + 1;
+-    }
+-    fs.mkdirSync(this.dir, { recursive: true });
+-    fs.writeFileSync(path.join(this.dir, 'evidence.json'), JSON.stringify({
+-      started: this.started,
+-      ended: new Date().toISOString(),
+-      status: result.status,
+-      baseURL: process.env.E2E_BASE_URL ?? null,
+-      totals,
+-      errors: this.errors,
+-      tests: this.rows,
+-    }, null, 1));
+-  }
+-
+-  printsToStdio() {
+-    return false;
+-  }
+-}
+-- 
+2.47.1.windows.1
+

@@ -1,7 +1,7 @@
 // Lists each run's browser-tool calls (name and a short input) and its `npm run session` calls.
 import fs from 'node:fs';
 const W = process.env.EVAL_DIR || (process.env.TEMP || '/tmp').split(String.fromCharCode(92)).join('/') + '/eos/eval-071';
-const CFG = process.env.CLAUDE_CONFIG_DIR.split(String.fromCharCode(92)).join('/');
+const CFG = (process.env.CLAUDE_CONFIG_DIR || (process.env.USERPROFILE || process.env.HOME) + '/.claude').split(String.fromCharCode(92)).join('/');
 const files = new Map();
 for (const d of fs.readdirSync(`${CFG}/projects`)) { try { for (const f of fs.readdirSync(`${CFG}/projects/${d}`)) if (f.endsWith('.jsonl')) files.set(f.slice(0, -6), `${CFG}/projects/${d}/${f}`); } catch {} }
 const want = process.argv.slice(2);
