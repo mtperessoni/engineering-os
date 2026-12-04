@@ -1,0 +1,29 @@
+# Each run's reds before its first right result, from the run's own report (metrics.mjs counts a shell failure, such as a missing output folder, as a failed runner call). spec_reds: runner invocations whose spec failed before the first green, or failed at the base on something other than a criterion. harness: slips that lost no Playwright run.
+run	spec_reds	cause	harness
+A-106-t1	0
+A-107-t1	0
+A-108-t1	0
+A-106-t2	0		E2E_OUT folder missing before a redirect; a toast call caught by tsc
+A-107-t2	0
+A-108-t2	0		E2E_OUT folder missing before a redirect
+B-106-t1	0
+B-107-t1	0
+B-108-t1	0
+B-106-t2	0		E2E_OUT folder missing before a redirect
+B-107-t2	0		a `python -` heredoc waited 120 s; a 530 s wait while B-107-nr-t1 ran on the same head and login folder (scheduling overlap)
+B-108-t2	0		a 539 s wait while B-108-nr-t1 ran on the same head and login folder (scheduling overlap)
+C-106-t1	1	docs: the create call is written as answering 200; it answers 201	E2E_OUT folder missing before a redirect
+C-107-t1	0		E2E_OUT folder missing before a redirect
+C-108-t1	2	own login setup: `isVisible({ timeout })` does not wait, so the setup read "not signed in" (twice, one per identity)	E2E_OUT folder missing
+C-106-t2	0
+C-107-t2	1	docs: the create call is written as answering 200; it answers 201
+C-108-t2	1	own harness: the spec imported the setup file, which Playwright refuses
+A-107-nr-t1	0		E2E_OUT folder missing
+A-108-nr-t1	0
+A-107-nr-t2	0
+B-107-nr-t1	0
+B-108-nr-t1	0		a type error caught by npm run check
+B-107-nr-t2	0
+C-107-nr-t1	1	own wait step at the base (waited for "No tickets" instead of row or "No tickets")
+C-108-nr-t1	0
+C-107-nr-t2	1	docs: the create call is written as answering 200; it answers 201

@@ -1,0 +1,8 @@
+You prepare two ablated copies for an evaluation the owner approved. Non-interactive. The scenario: the project's e2e base was built before three flows existed, so it knows nothing specific about them: **reassigning a ticket (the admin's drawer control), the Mine tab, and closing a ticket (its button, confirm and the drawer's "Closed by")**.
+
+1. Kit `<eval>/kit-nr` (a git clone; `node_modules` is not installed: make a junction to `<eval>/kit/node_modules` with `cmd /c mklink /J`, and remove the junction with `cmd /c rmdir` before you finish). Remove everything specific to those three flows: their recipes in `docs/recipes/`, their catalog rows, traps and brief entries, their regression specs, and the page-object methods, components, API helpers and adapter entries only they use (a ticket's `assignee` and `closedBy` fields in a type may stay). Keep the generic base whole: sign-in, sites, navigate, records (make, find, delete a ticket), lookup, api, the tickets list, search, the Open and Closed tabs, the pager, the drawer's opening and its read-only fields other than "Closed by". `npm run check` must pass; commit with a message file.
+2. Docs `<eval>/docs-nr` (Markdown, no git): remove the same facts: the three recipes, and every line about reassigning, the Mine tab, closing and "Closed by" in the other docs; keep the rest as is.
+
+Never read `C:/Projects/engineering-os/evals/e2e-kit/_grader/`, `evals/e2e-kit/cases/` or `evals/e2e-kit/RESULTS.md`. Start no server and no browser.
+
+Return at most 10 lines: what was removed from each, the `npm run check` result, the kit commit, a grep showing no `reassign`, `Mine` or `Closed by` left in either (outside `node_modules`, type fields and `harvest-log.md`), and as last line exactly `report: done`.

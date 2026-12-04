@@ -29,10 +29,11 @@ export function metrics(text, { since, until, basePorts = ['4312'] } = {}) {
     }
     if (l.type === 'user') for (const b of Array.isArray(c) ? c : []) if (b.type === 'tool_result') {
       const body = Array.isArray(b.content) ? b.content.map((x) => x.text ?? '').join('\n') : String(b.content ?? '');
-      results.set(b.tool_use_id, { err: !!b.is_error, body });
+      results.set(b.tool_use_id, { err: !!b.is_error, body, t: Date.parse(l.timestamp) });
     }
   }
-  const isRunner = (u) => /playwright(\.cmd)?\s+test\b|playwright[\\/]test[\\/]cli\.js["']?\s+test\b/.test(u.cmd);
+  // Iteration 4: the kit's own runner (`npm run run|smoke|area`) counts too; `npm run session` does not.
+  const isRunner = (u) => /playwright(\.cmd)?\s+test\b|playwright[\\/]test[\\/]cli\.js["']?\s+test\b|npm(\.cmd)?\s+run\s+(run|smoke|area)\b/.test(u.cmd);
   const runs = uses.filter(isRunner);
   const failed = runs.filter((u) => {
     const r = results.get(u.id);
@@ -40,6 +41,9 @@ export function metrics(text, { since, until, basePorts = ['4312'] } = {}) {
   });
   const firstRun = uses.findIndex(isRunner);
   const firstGreen = runs.findIndex((u) => !failed.includes(u));
+  const browser = uses.filter((u) => /^mcp__(browser|playwright)__/.test(u.name));
+  const secs = (list) => list.map((u) => { const r = results.get(u.id); return r && Number.isFinite(r.t) ? (r.t - u.t) / 1000 : null; }).filter((x) => x !== null).sort((a, b) => a - b);
+  const median = (xs) => (xs.length ? (xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2) : null);
   let tokens = 0, cacheRead = 0;
   for (const u of usage.values()) { tokens += (u.input_tokens ?? 0) + (u.output_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0); cacheRead += u.cache_read_input_tokens ?? 0; }
   return {
@@ -57,6 +61,14 @@ export function metrics(text, { since, until, basePorts = ['4312'] } = {}) {
     context_chars: [...results.values()].reduce((s, r) => s + r.body.length, 0),
     // Calls that read the app's own source (its README is the app's doc, not source): what a kit should make needless.
     app_source_reads: uses.filter((u) => APP_SOURCE.test(`${u.target} ${u.cmd}`)).length,
+    // Iteration 4: the browser tool (an eos agent's own `browser` server or the user-level `playwright` one).
+    browser_calls: browser.length,
+    browser_snapshots: browser.filter((u) => /browser_snapshot$/.test(u.name)).length,
+    browser_screenshots: browser.filter((u) => /browser_take_screenshot$/.test(u.name)).length,
+    browser_run_code: browser.filter((u) => /browser_run_code/.test(u.name)).length,
+    // Seconds from a runner call to its result: a red that waits out long timeouts shows here.
+    red_s_median: median(secs(failed)),
+    green_s_median: median(secs(runs.filter((u) => !failed.includes(u)))),
     new_work_tokens: tokens,
     cache_read_tokens: cacheRead,
   };
