@@ -141,3 +141,10 @@ One round before slice 1, 13 findings, each folded in:
 2. A leftover MCP Chrome process is not known to alert-resolution.
 3. EFF-36 in `docs/standards/playbook-authoring/efficiency.md` waits for slice 6's result.
 4. Sessions open before this change keep the old server until restarted.
+
+## Binding for every agent (2026-12-04)
+
+A check of the sessions running on this machine (three, on one client project) found the method installed and the `mcp__browser__*` tools listed in every subagent, but no browser-tool call. Two of the runs had reproduced before plan 071, so their reruns of saved specs followed §4. One QA subagent wrote its hunt spec from selectors guessed from the source: two red runs and about 15 minutes, and no report showed it. Slice 3's assumption that the agent body was enough did not hold: none of the 15 brief templates named the tool.
+- R-TEST-05 binds the main thread and every subagent, takes a new locator only from the tool's printed code or a recipe, and asks every report of browser work for `browser: used` or `browser: not used, <reason>`. The method §4 lists the reasons that are not a deviation; the tool missing (§6) stays one.
+- The two agents, `qa.md` and the seven briefs that drive a browser carry the rule and the return line; the prove brief keeps a re-test to reruns.
+- Test: `explore-then-codify.test.mjs`, written first. Review 1/1: one High (the prove brief told a re-test to explore) and three lower findings fixed; the fourth (no main-thread template names the line) is left to the always-loaded rule.

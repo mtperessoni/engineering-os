@@ -20,6 +20,8 @@ The files these name at a step (contract §4's table of lines, the project's map
 
 **Skills.** {each `tests`, `e2e` or `workspace` binding that is a skill, or the `workspace` binding's `after:` skill, with the step that runs it; or none}. Run each with the Skill tool when its step comes; no other skill.
 
+**Browser.** Each regression test reruns or extends the finding's saved spec; a screen it does not cover is reached through your own `browser` tool first, signed in by file, and each new locator comes from the code it printed, never guessed from the source ([R-TEST-05], `{skill}/shared/browser-testing.md`).
+
 **Never.** Write `ledger.jsonl` or `state.yaml`; write raw command output or a browser trace into `{run}`: it goes to `<tmp>/eos/{run name}/`, and the run file holds only the command, commit, exit code, counts and each failure with its message (run contract §4b); change a file outside `approved-files.txt`, a safety net ([R-SAFE-01]), or loosen a test ([R-TEST-03]); `stash`, `reset`, `restore` or `commit --amend` ([R-GIT-01]); push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden and every browser headless per [R-OPS-03]), except a machine-wide service that is down: start it and leave it up, listed in the report as shared and never in the progress file (`shared/workspace.md` §3 item 8); read a credential's value; remove a worktree, or stop, restart, reinstall or delete a machine-wide service (`shared/workspace.md` §2a step 5, §3 item 8).
 
 **Ledger and progress.** Where a step or a reference says to append a line (`step`, `evidence`, `process`, `baseline`, `side_effect`), add it to `subagents/fix-r<n>-lines.txt`, one `<kind> <json>` per line, with the fields of contract §4's table and each SHA from git, for the main thread to append. As each step ends, and the moment you start a process or make a tree, add a line to `subagents/fix-r<n>-progress.txt` (the step; the pid and command; the path and SHA).
@@ -30,4 +32,5 @@ The files these name at a step (contract §4's table of lines, the project's map
 - per finding: red, green and the commit SHA from git;
 - fix branch and tree path, and the fix HEAD from git, for `repos.<key>.fix_branch`;
 - gaps;
+- `browser: used` or `browser: not used, <reason>`;
 - the last line, exactly `report: done`.

@@ -26,6 +26,8 @@ The files these name at a step (`references/reproduction.md` §6, `references/ev
 
 **Skills.** {each `tests`, `e2e`, `ac_verify` or `workspace` binding that is a skill, with the step that runs it; or none}. Run each with the Skill tool when its step comes; no other skill.
 
+**Browser.** The regression test and the verification rerun the reproduction's saved spec; a screen it does not cover is reached through your own `browser` tool first, signed in by file, and each new locator comes from the code it printed, never guessed from the source ([R-TEST-05], `{skill}/shared/browser-testing.md`).
+
 **Never.** Write `ledger.jsonl` or `state.yaml`; write raw command output into `{run}`: it goes to `<tmp>/eos/{run name}/`, and the run file holds only the command, commit, exit code, counts and each failure with its message (run contract §4b); change a file outside `approved-files.txt` or a safety net ([R-SAFE-01]), or loosen a test ([R-TEST-03]); `stash`, `reset`, `checkout`, `restore` or `commit --amend` ([R-GIT-01]); push, post or call a tracker write; ask the owner anything; start a process you do not stop before you return, or name in the state file at the ceiling ([R-OPS-01], every process hidden and every browser headless per [R-OPS-03]), except a machine-wide service that is down: start it and leave it up, listed in the report as shared and never in the progress file (`shared/workspace.md` §3 item 8); stop the dev server the main thread started; read a credential's value; remove a worktree, or stop, restart, reinstall or delete a machine-wide service (`shared/workspace.md` §2a step 5, §3 item 8).
 
 **Done when** the items of the part you were sent hold, or a stop of the phase files fires (a file outside the list, a red for another reason, the same failure twice after a named change, a missing or rejected credential, which you return at once): return it as a gap with the delta. A port another session holds is also a gap you return at once, never a wait (EFF-25). Past about 60 calls: write the next `subagents/fix-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
@@ -37,4 +39,5 @@ The files these name at a step (`references/reproduction.md` §6, `references/ev
 - after step 20: `G4: pass` or `G4: fail` over the items you ran (the QA layer is the main thread's dispatch, not yours), the HEAD from git, and each item that is not green;
 - fix branch, tree path and HEAD from git, for `repos.<key>.fix_branch`; worktrees made, processes started and stopped;
 - gaps;
+- `browser: used` or `browser: not used, <reason>`;
 - the last line, exactly `report: done`.

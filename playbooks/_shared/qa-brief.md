@@ -21,6 +21,8 @@ Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed
 - Time box: {minutes} (the caller's estimate, default 45).
 - Outputs: findings to {run}/evidence/{ID prefix, default F}<n>.md, captures and logs to {run}/evidence/{folder}/, raw output to `<tmp>/eos/{run name}/`.
 
+**Browser.** Probe through your own `browser` tool, signed in by file, and write each spec from the code it printed, never from selectors guessed from the source ([R-TEST-05], `{skill}/shared/browser-testing.md`); an existing spec harness is for reruns, not for probing.
+
 **Done when** every criterion has a result or a stated gap, every finding has its file, every thing you created on a shared environment is deleted, and every process you started is stopped, or named in the state file at the ceiling.
 
-**Return** into `subagents/{name}.txt`, at most 15 lines, as `qa.md` **Return** says. Past about 60 calls: write `subagents/{name}-state-<k>.md`, start your report with `ceiling` and return; the last line, exactly `report: done`.
+**Return** into `subagents/{name}.txt`, at most 15 lines, as `qa.md` **Return** says, `browser: used` or `browser: not used, <reason>` among them. Past about 60 calls: write `subagents/{name}-state-<k>.md`, start your report with `ceiling` and return; the last line, exactly `report: done`.

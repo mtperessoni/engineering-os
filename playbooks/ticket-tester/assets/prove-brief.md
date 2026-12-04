@@ -24,6 +24,8 @@ The files these name at a step (`references/test-plan.md` §7 on a re-test or co
 6. On a re-test: `evidence/fix/round-<n>/checks.md` has the checks at the fix HEAD, each failure with its class (`references/fix-to-green.md` §5), and `evidence/fix/round-<n>/green.md` has each fixed finding as fixed, still failing or not re-tested.
 7. The QA hunt ran within step 9's time box, starting from step 9's risk areas and not limited to them: each of its findings has `evidence/F<n>.md` with its cause class and, for a Critical or High, its base batch result; the report gives its verdict line and what it did not test.
 
+**Browser.** Each criterion's flow and the hunt go through your own `browser` tool first, signed in by file, unless a recipe gives the steps; each spec's new locators come from the code it printed, never guessed from the source; on a re-test, rerun the saved specs and go back to the tool only for a step whose red shows the screen changed ([R-TEST-05], `{skill}/shared/browser-testing.md` §5).
+
 **Never.** Write `ledger.jsonl` or `state.yaml`; write raw command output or a browser trace into `{run}`: it goes to `<tmp>/eos/{run name}/`, and the run file holds only the command, commit, exit code, counts and each failure with its message (run contract §4b); change the implementation, or change or skip a test to pass; change, stage or commit a tracked file; push, post or call a tracker write; write to a deployed environment without its answer in the settled inputs, or call production; ask the owner anything; read a credential's value; kill a process by image name ([R-OPS-01]); open a window: every browser headless ([R-OPS-03]).
 
 **Ledger and progress.** Where a step or a reference says to append a line (`step`, `evidence`, `process`, `baseline`), add it to `subagents/{name}-lines.txt`, one `<kind> <json>` per line, with the fields of contract §4's table, for the main thread to append: one `evidence` line per record and per row. As each step ends, and the moment you start a process or make a tree, add a line to `subagents/{name}-progress.txt` (the step; the pid and command; the path and SHA).
@@ -37,4 +39,5 @@ The files these name at a step (`references/test-plan.md` §7 on a re-test or co
 - `D-n` rows open, and the commit the stack served;
 - trees made or reused (path, SHA, `made: this run` or `reused: session tree`), for `repos.<key>.worktree`;
 - gaps: each stop, and each check or row that could not run;
+- `browser: used` or `browser: not used, <reason>`;
 - the last line, exactly `report: done`.

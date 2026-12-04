@@ -75,6 +75,42 @@ test('each moment keeps its gates: a reproduction is red on the assertion, a re-
   assert.match(read('playbooks/feature-development/references/tests.md'), /no red run/);
 });
 
+// 2026-12-04: running sessions had the method installed and the tool listed, yet a QA subagent wrote a hunt spec from
+// guessed selectors (two red runs, about 15 minutes) and no report showed it. The rule binds the main thread and
+// every subagent, a new locator comes from what the tool printed, and every report of browser work says if it used it.
+test('the browser rule binds the main thread and every subagent, and each report says whether the tool was used', T, () => {
+  const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
+  assert.match(line, /main thread and every subagent/);
+  assert.match(line, /never guessed/);
+  assert.match(line, /`browser: used`/);
+  const method = read(METHOD);
+  assert.match(method, /`browser: used`/);
+  assert.match(method, /`browser: not used, <reason>`/);
+  assert.match(method, /any other reason, the tool missing \(§6\) included, is a deviation/i, 'one verdict for §4 and §6');
+  assert.match(method, /no screen in the phase's work/, 'a phase with no screen is no deviation');
+  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
+    assert.match(read(a), /never guessed from the source/, `${a}: a new locator comes from printed code`);
+    assert.match(read(a), /`browser: used` or `browser: not used, <reason>`/, `${a}: reports the line`);
+  }
+  for (const b of [
+    'playbooks/_shared/qa-brief.md',
+    'playbooks/bug-resolution/assets/investigate-brief.md',
+    'playbooks/bug-resolution/assets/fix-brief.md',
+    'playbooks/feature-development/assets/build-brief.md',
+    'playbooks/ticket-tester/assets/prove-brief.md',
+    'playbooks/ticket-tester/assets/fix-brief.md',
+    'playbooks/ticket-tester/assets/fix-b-brief.md',
+  ]) {
+    const text = read(b);
+    assert.match(text, /\*\*Browser\.\*\*[^\n]*browser-testing\.md/, `${b}: names the tool and the method in the brief itself`);
+    assert.match(text.slice(text.indexOf('**Return**')), /`browser: used`/, `${b}: its return carries the line`);
+  }
+  // Review 1: the prove brief also serves the re-test, which reruns saved specs only (method §5).
+  assert.match(read('playbooks/ticket-tester/assets/prove-brief.md'), /on a re-test, rerun the saved specs/);
+  const qa = read('playbooks/_shared/qa.md');
+  assert.match(qa.slice(qa.indexOf('## Return')), /`browser: used`/, 'qa.md Return carries the line');
+});
+
 test('R-TEST-05 is one always-loaded line that points to the method, with its index row and counts', T, () => {
   const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
   assert.ok(line, 'R-TEST-05 in delivery.md');
