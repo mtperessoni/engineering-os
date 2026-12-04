@@ -4,15 +4,21 @@ Read when: a step checks something in a browser: a reproduction, a criterion's p
 
 **Why.** Across 64 runs (2026-12-03), e2e took about half of a run's busy time (median 42 minutes). A run made about 13 spec executions, half of them red, and 64 % of reds were followed by a spec edited without looking. 28 % of executions were throwaway discovery specs. A red took 79 s against 43 s for a green, because it waited out long timeouts. The browser tool ran in 2 of the 64 runs. Exploring live first is how Playwright's own test generator works: it performs each step, then writes the code that worked.
 
-## 1. Context, before the browser
+## 1. What there is to use
 
-Climb only as far as the task needs:
-1. A bound kit: `npm run brief -- <area>`, then the recipe of the action (`docs/recipes/<action>.md` in the kit), then the capability docs the spec will use (`shared/ac-verify.md` §2, Bound kit).
-2. The area's product map (`knowledge/areas/<area>.md` in the project's maps) for what the screen should do.
-3. An existing spec of the area, for its shape.
-4. The app's source, last. A fact found there goes in the report, for the Kit retro.
+Before and during exploring, the agent knows what is ready and loads each piece when a step needs it, in no fixed order: open an index, then only the file the step needs.
 
-A recipe that already gives the steps and their locators needs no exploring: write the spec (§3).
+| What | Where | Use it to |
+|---|---|---|
+| The kit's guides | the kit's `README.md`, its index ("Read when" table) | find the one guide the step needs |
+| Recipes | `<kit>/docs/recipes/` | skip exploring: a recipe that gives the steps and locators goes straight to the spec (§3) |
+| Traps | the kit's `catalog.md` | avoid a locator or timing trap the project already met |
+| Helpers | `<kit>/capabilities/`, `<kit>/api/`, `<kit>/pages/`; index `<kit>/docs/capabilities/README.md` | make a record, find one in a state, reach an area, call the API: inside a spec through its fixtures, or outside one, for exploring, from a short `*.data.ts` script run with `npx tsx` and the saved login (that index, Outside a spec) |
+| Product maps | the project's maps, from their `INDEX.md` (`knowledge/areas/<area>.md`) | what the screen should do: rules, flows, roles |
+| Specs | the kit's area shelf, the run's earlier specs | a spec's shape, or a flow to rerun instead of exploring |
+| The app's source | the trees | what none of the above answers; a fact found there goes in the report, for the Kit retro |
+
+`npm run brief -- <area>` is a shortcut: it prints one area's routes, recipes, map, data and traps in at most 3k characters. Without a kit, the project's maps and the run's records are what there is (`shared/ac-verify.md` §2).
 
 ## 2. Explore
 
@@ -28,7 +34,7 @@ A recipe that already gives the steps and their locators needs no exploring: wri
 - Act on a locator the recipe or earlier printed code gives. Else find the element by its text. Else take a snapshot scoped to the region, with a depth limit. A screenshot only for a visual defect.
 - Snapshots that follow an action go to the tool's output files: read a file only for the part you need.
 - Each action prints the Playwright code it ran. That code, and the locator the tool generates for an element, are the spec's lines. Never carry an element ref (`e12`): it changes on every load.
-- Requests: list the screen's API requests into a file and read only the one the criterion depends on, as method, path, status and body shape. In the spec it becomes the response wait, the data assertion, or the API call that makes the data.
+- Requests: list the screen's API requests into a file (a bare file name: the tool writes only inside its own output folder) and read only the one the criterion depends on, as method, path, status and body shape. In the spec it becomes the response wait, the data assertion, or the API call that makes the data.
 
 **Converge.**
 - Each action should reach a new state. The same state twice after a changed action means the path is not understood: write the spec with what is known, or record why the screen cannot be reached.

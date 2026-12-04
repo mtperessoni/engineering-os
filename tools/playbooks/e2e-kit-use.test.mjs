@@ -19,7 +19,7 @@ test('ac-verify §2: one harness rule for every playbook, ticket-tester included
   assert.match(s2, /ticket-tester steps 16 to 20/);
 });
 
-test('a bound kit: specs in its ticket folder, its catalog read first, its commit recorded, gaps left for the harvest', T, () => {
+test('a bound kit: specs in its ticket folder, its catalog at hand, its commit recorded, gaps left for the harvest', T, () => {
   const s2 = acv().split('## 2.')[1].split('## 3.')[0];
   assert.match(s2, /\*\*Bound kit\*\*/);
   assert.match(s2, /specs\/tickets\/<KEY>\//);

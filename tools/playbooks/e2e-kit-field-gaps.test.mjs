@@ -208,7 +208,8 @@ test('the retro reads the traps the run reported and turns a repeated flow into 
   assert.match(three, /a recipe in the kit's `docs\/recipes\/<action>\.md`/);
 });
 
-test('a run starts from the brief, then the recipe, the capability doc and the area map, and never registers an identity in a spec', T, () => {
+// 2026-12-04: no fixed order; the brief is a shortcut beside the recipes, traps and helpers a step loads as it needs them.
+test('a run loads the kit brief, recipes and helpers as it needs them, and never registers an identity in a spec', T, () => {
   const s2 = fs.readFileSync(path.join(ROOT, 'playbooks', '_shared', 'ac-verify.md'), 'utf8').split('## 2.')[1].split('## 3.')[0];
   assert.match(s2, /npm run brief -- <area>/);
   assert.match(s2, /docs\/recipes\//);

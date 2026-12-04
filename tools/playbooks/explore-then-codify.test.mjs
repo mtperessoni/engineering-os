@@ -38,7 +38,7 @@ test('the agents that test get their own isolated browser tool, started through 
 test('one home for the method: four moves, a row per moment, headless, a login by file, the fallback a deviation', T, () => {
   const m = read(METHOD);
   assert.match(m, /^Read when: /m);
-  for (const move of ['## 1. Context', '## 2. Explore', '## 3. Write the spec', '## 4. Run and revalidate']) assert.ok(m.includes(move), move);
+  for (const move of ['## 1. What there is to use', '## 2. Explore', '## 3. Write the spec', '## 4. Run and revalidate']) assert.ok(m.includes(move), move);
   for (const moment of ['Reproduction', 'Criterion proof', 'QA hunt', 'Re-test', 'PR fix', 'Plain request']) assert.match(m, new RegExp(`\\| ${moment} \\|`), moment);
   assert.match(m, /headless/i);
   assert.match(m, /R-OPS-03/);
@@ -109,6 +109,40 @@ test('the browser rule binds the main thread and every subagent, and each report
   assert.match(read('playbooks/ticket-tester/assets/prove-brief.md'), /on a re-test, rerun the saved specs/);
   const qa = read('playbooks/_shared/qa.md');
   assert.match(qa.slice(qa.indexOf('## Return')), /`browser: used`/, 'qa.md Return carries the line');
+});
+
+// 2026-12-04, the owner: no fixed reading order and no new commands. The agent knows what the kit and the maps hold
+// (docs, recipes, traps, helpers) and loads each as it needs it, from the index down; a helper runs outside a spec too.
+test('the agent knows what docs and helpers exist and loads them as it needs them, with no fixed order', T, () => {
+  const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
+  assert.match(line, /docs and helpers/);
+  assert.match(line, /as (it|they) needs? them/);
+  const method = read(METHOD);
+  const s1 = method.slice(method.indexOf('## 1.'), method.indexOf('## 2.'));
+  assert.doesNotMatch(s1, /Climb|in this order|then the recipe/i, 'no ladder');
+  assert.match(s1, /`npm run brief -- <area>`[^\n]*shortcut/, 'the brief is an optional shortcut');
+  assert.match(s1, /capabilities\//);
+  assert.match(s1, /npx tsx/);
+  assert.match(s1, /index/i);
+  const readme = tmpl('README.md');
+  assert.doesNotMatch(readme, /in this order/i);
+  assert.match(readme, /exploring in the browser tool/i, 'the index sends an exploration to the helpers');
+  const caps = tmpl('docs/capabilities/README.md');
+  const outside = caps.slice(caps.indexOf('## Outside a spec'));
+  assert.ok(caps.includes('## Outside a spec'), 'capabilities README shows a helper outside a spec');
+  assert.match(outside, /npx --no tsx specs\/tickets\/<KEY>\/<what>\.data\.ts/, 'never downloads an unpinned tsx');
+  assert.match(outside, /never a header, token or cookie/);
+  // Review 1: a failed API call's message carries a call log with every request header, the token included.
+  assert.match(outside, /\.split\('\\n'\)\[0\]/, 'an error prints its first line only');
+  assert.doesNotMatch(outside, /console\.error\(e instanceof Error \? e\.message : e\)/);
+  assert.match(outside, /apiHeadersOf\(identity\(who\)\)/, "the identity's tenant headers, as the fixture sends them");
+  assert.match(outside, /DEFAULT_IDENTITY/);
+  const spec = tmpl('docs/writing-a-spec.md');
+  assert.doesNotMatch(spec, /^1\. Run `npm run brief/m, 'writing-a-spec has no fixed first read');
+  assert.doesNotMatch(spec, /last resort/);
+  assert.match(tmpl('package.json'), /"tsx": "\d+\.\d+\.\d+"/, 'tsx pinned, so it runs offline');
+  assert.doesNotMatch(read('playbooks/_shared/ac-verify.md'), /Read the kit's `README\.md`, then `npm run brief/, 'no ladder in ac-verify');
+  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /the kit's docs and helpers/, a);
 });
 
 test('R-TEST-05 is one always-loaded line that points to the method, with its index row and counts', T, () => {

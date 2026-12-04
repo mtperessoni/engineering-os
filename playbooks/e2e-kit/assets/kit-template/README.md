@@ -11,14 +11,11 @@ It imports no application code, so it runs against any target: a local stack fro
 
 ## Start here
 
-Read in this order, and stop as soon as you have what the task needs:
-1. `npm run brief -- <area>`: the area's routes, identities, recipes, product map, test data and traps, in at most 3k characters.
-2. The recipe of the action the ticket needs, in [docs/recipes/README.md](docs/recipes/README.md)'s folder, when the brief names one.
-3. The guide for the task at hand, and only that one (below); `catalog.md` only for what the brief cut.
-4. The area's product map in the project's `knowledge/areas/` (rules, flows, roles) when the expected behaviour is unclear. The app's source is the last resort.
+This is the index: open only the guide the step in front of you needs, when it needs it. `npm run brief -- <area>` is a shortcut that prints one area's routes, identities, recipes, product map, test data and traps in at most 3k characters. A recipe for the action saves exploring; the area's product map in the project's `knowledge/areas/` says what the screen should do; the app's source answers what none of these does.
 
 | Read when | Guide |
 |---|---|
+| exploring in the browser tool needs a record, one in a given state, or an area's route | [docs/capabilities/README.md](docs/capabilities/README.md), Outside a spec |
 | writing a spec for a ticket | [docs/writing-a-spec.md](docs/writing-a-spec.md) |
 | a spec needs a product action of several steps (make, assign, move through states, change a setting and restore it) | [docs/recipes/README.md](docs/recipes/README.md), then the area's recipe |
 | a spec needs a user action the kit already knows (sign in, a tenant, an area, a record, a lookup, an API call), or a capability throws | [docs/capabilities/README.md](docs/capabilities/README.md), then only the capabilities the spec uses |
@@ -31,7 +28,7 @@ Read in this order, and stop as soon as you have what the task needs:
 
 ```powershell
 $env:E2E_BASE_URL = '<url from the map>'           # omitted: DEFAULT_TARGET in support/env.ts, the map's default target
-npm run brief -- <area>                            # the first read for an area
+npm run brief -- <area>                            # a shortcut: one area in at most 3k characters
 npm run session -- <identity>                      # a saved login for the browser tool: prints the code that loads it by path
 npm run smoke                                      # the kit's health check: every identity signed in, in its home tenant
 npm run area -- @<area>                            # the regression specs of one area
