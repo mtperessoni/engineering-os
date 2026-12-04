@@ -4,6 +4,13 @@ Read when: a step checks something in a browser: a reproduction, a criterion's p
 
 **Why.** Across 64 runs (2026-12-03), e2e took about half of a run's busy time (median 42 minutes). A run made about 13 spec executions, half of them red, and 64 % of reds were followed by a spec edited without looking. 28 % of executions were throwaway discovery specs. A red took 79 s against 43 s for a green, because it waited out long timeouts. The browser tool ran in 2 of the 64 runs. Exploring live first is how Playwright's own test generator works: it performs each step, then writes the code that worked.
 
+- [1. What there is to use](#1-what-there-is-to-use)
+- [2. Explore](#2-explore): the tool, set up as the specs are, sign-in
+- [3. Write the spec once](#3-write-the-spec-once)
+- [4. Run and revalidate](#4-run-and-revalidate)
+- [5. By moment](#5-by-moment)
+- [6. When the tool is missing](#6-when-the-tool-is-missing)
+
 ## 1. What there is to use
 
 Before and during exploring, the agent knows what is ready and loads each piece when a step needs it, in no fixed order: open an index, then only the file the step needs.
@@ -24,11 +31,35 @@ Before and during exploring, the agent knows what is ready and loads each piece 
 
 **The tool.** This binds the main thread and every subagent alike. A subagent explores with its own `browser` server (`agents/eos-*.md`); the main thread uses the user-level `playwright` server. Both start through `tools/browser/mcp-server.mjs`: a pinned version, an in-memory profile per process (parallel agents and sessions never share a browser), headless unless the owner asked in the session to watch (`EOS_BROWSER_HEADED=1`, [R-OPS-03]).
 
+**Set up the way the project's specs are.** Whatever the project's specs do before their first step, the tool can do too: read the project's spec harness and `playwright.config` and do the same. The run-code action runs the setup the step needs, as a spec's fixture would: the login, routes, init scripts, a wait. What only the browser's launch can set (a launch argument, a proxy, a certificate rule, an init page) goes in the launcher's options: `EOS_BROWSER_ARGS` (`@playwright/mcp` flags) or `EOS_BROWSER_CONFIG` (its config file, for example `browser.launchOptions.args`), set in the server's environment and read when it starts, so a change needs a new session. Their place is the project's own `.claude/settings.local.json`, under `env`, never the user-level settings, which every project shares. The launcher refuses only a shared or persistent profile, a real browser attached, a network server, a second config file, a tool that puts secrets in a result (storage, config), file access outside the workspace and a window the owner did not ask for; it says which and does not start.
+
+**Example: a login that accepts one origin.** The app's login accepts `localhost:3000` only, and the build is served on 3001 because another session holds 3000. The specs map the host at launch, and the tool takes the same argument in its config file, so it does exactly what the specs do, redirects and sockets included:
+
+```json
+{ "browser": { "launchOptions": { "args": ["--host-resolver-rules=MAP localhost:3000 127.0.0.1:3001"] } } }
+```
+
+`EOS_BROWSER_CONFIG` names that file, and the next session's tool starts with it. In a session already running, a route serves the pages and calls that do not redirect, the page keeping the origin the login accepts:
+
+```js
+async (page) => {
+  const ctx = page.context();
+  await ctx.setStorageState("<state.json>");
+  await ctx.route('http://localhost:3000/**', async (route) => {
+    const url = route.request().url().replace('http://localhost:3000', 'http://127.0.0.1:3001');
+    await route.fulfill({ response: await route.fetch({ url, maxRedirects: 0 }) });
+  });
+}
+```
+
+The browser follows a redirect outside the route, so a step that redirects (a sign-in, a guarded page) fails to connect; a route also misses WebSockets and a service worker's requests. Any of these needs the launch argument.
+
 **Sign in by file, never typed.**
 - With a kit: `npm run session -- <identity>` in the kit, against the run's `E2E_BASE_URL`. It reuses or renews the saved login, checks the home tenant, writes an init script for what a saved login cannot keep (page prep, session keys), and prints the target and a login code. Run that code with the tool's run-code action before the first navigation.
 - Without a kit: the probe's saved login (`shared/ac-verify.md` §2, One login per identity), and `node "$EOS_CORE/tools/browser/mcp-server.mjs" --login-code <state.json>` prints the code.
+- A saved login is loaded by path (the kit's session code or `--login-code`), never by reading its values into the code.
 - A credential is never typed, read or printed; a login the app rejects is `X-BLOCKED`.
-- Never read cookies, local or session storage, or a request's headers (through evaluate, run-code or the request tools): a token in a tool result stays in the transcript. The run-code action runs only the login code.
+- The setup never returns or prints a cookie, a storage value or a header, and nothing reads them through evaluate or the request tools: a token in a tool result stays in the transcript.
 
 **Look cheaply.**
 - Act on a locator the recipe or earlier printed code gives. Else find the element by its text. Else take a snapshot scoped to the region, with a depth limit. A screenshot only for a visual defect.
@@ -60,7 +91,7 @@ Before and during exploring, the agent knows what is ready and loads each piece 
 - Stability and the gates are the playbook's and do not change: N of N with `--repeat-each` (add `--fail-on-flaky-tests`), red at the base, flag off, console and network.
 - **Revalidate by rerunning.** Every later check of the same flow (after a fix, a re-test, a PR fix, the final verification) reruns the saved spec. It explores again only when a red shows the screen changed.
 - Keep the spec: the kit's ticket folder, or the run's `work/specs/`. The Kit retro turns a successful exploration into a recipe (`e2e-kit/references/retro.md`).
-- **Report the tool.** Every report of browser work, the main thread's hand-back and each subagent's return alike, carries one line: `browser: used`, or `browser: not used, <reason>`, where the reason is a recipe that gave the steps (§1), reruns of saved specs only (this section), or no screen in the phase's work (a backend-only build, a cause named from code). Any other reason, the tool missing (§6) included, is a deviation: the main thread names it in the run's report (2026-12-04: a QA subagent with the tool listed wrote its hunt spec from guessed selectors, two red runs and about 15 minutes, and no report showed it).
+- **Report the tool.** Every report of browser work, the main thread's hand-back and each subagent's return alike, carries one line: `browser: used`, or `browser: not used, <reason>`. `browser: used` means the tool reached the screen, signed in; a run that fell back to specs because the tool could not reach it is `not used`, with why. The reason is a recipe that gave the steps (§1), reruns of saved specs only (this section), or no screen in the phase's work (a backend-only build, a cause named from code). Any other reason, the tool missing (§6) included, is a deviation: the main thread names it in the run's report (2026-12-04: a QA subagent with the tool listed wrote its hunt spec from guessed selectors, two red runs and about 15 minutes, and no report showed it).
 
 ## 5. By moment
 

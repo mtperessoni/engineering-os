@@ -145,6 +145,30 @@ test('the agent knows what docs and helpers exist and loads them as it needs the
   for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /the kit's docs and helpers/, a);
 });
 
+// 2026-12-04: a project whose login accepts one origin could run specs but not the browser tool, because
+// run-code was limited to the login code and the launcher took no extra option. The tool now runs set up the way the
+// project's specs are; only reading or printing a secret stays forbidden.
+test('the browser tool runs set up the way the project specs are; only a secret in a result is forbidden', T, () => {
+  const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
+  assert.match(line, /set up the way the project's specs are/);
+  const m = read(METHOD);
+  assert.doesNotMatch(m, /The run-code action runs only the login code/);
+  assert.match(m, /run-code action runs the setup the step needs/);
+  assert.match(m, /never returns or prints a cookie, a storage value or a header/);
+  assert.match(m, /"args": \["--host-resolver-rules=MAP localhost:3000 127\.0\.0\.1:3001"\]/, 'the launch argument the specs use, in the config file');
+  assert.match(m, /\.route\('http:\/\/localhost:3000\/\*\*'/, 'a route for a session already running');
+  // Proven on the fixture: the browser follows a route-fulfilled redirect over the network, not through the route.
+  assert.match(m, /follows a redirect outside the route/);
+  assert.match(m, /EOS_BROWSER_ARGS/);
+  assert.match(m, /EOS_BROWSER_CONFIG/);
+  assert.match(m, /by path \(the kit's session code or `--login-code`\), never by reading its values/);
+  assert.match(m, /`browser: used` means the tool reached the screen, signed in/);
+  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
+    assert.match(read(a), /set up the way the project's specs are/, a);
+    assert.match(read(a), /never return or print a cookie, storage value or header/, a);
+  }
+});
+
 test('R-TEST-05 is one always-loaded line that points to the method, with its index row and counts', T, () => {
   const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
   assert.ok(line, 'R-TEST-05 in delivery.md');
