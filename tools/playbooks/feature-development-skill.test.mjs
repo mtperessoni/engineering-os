@@ -133,7 +133,7 @@ test('the test phase covers the whole API, the UI and every other test, with the
   assert.match(t, /real API/i);
   assert.match(t, /Playwright/);
   assert.match(t, /full suite once/i);
-  assert.match(t, /150 changed lines/);
+  assert.match(t, /Any fix whose diff changes a non-test file goes back to review for that diff only/);
 });
 
 test('the run records what the cockpit needs through batched appends', T, () => {

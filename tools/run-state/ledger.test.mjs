@@ -966,7 +966,11 @@ test('validateRun skips the cited-file checks of evidence and gates on a pruned 
 // unless the gate line carries repro_open (the item the owner must decide).
 const G4_FILES = {
   'evidence/G1.md': '# G1 K-1\n- Test: evidence/repro/cart.repro.test.tsx; beside the code at src/cart/cart.repro.test.tsx; command as bound: npx jest\n- Status: red\n',
-  'evidence/final.md': '| Regression test | npx jest src/cart/cart.test.tsx | 3/3 green | x | n/a |\n',
+  // The block verify.mjs writes (plan 073 slice 3): G4 reads its rows, then the reproduction's line.
+  'evidence/final.md': ['<!-- verify:begin repo=fe head=aaaaaaaaaaaa -->', '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|',
+    '| Regression test | npx jest src/cart/cart.test.tsx | pass | red at the base bbbbbbbbbbbb (1/1); 3/3 green at HEAD | n/a |',
+    '| Related tests | npx jest | pass | exit 0 | none |', '| Type check | tsc | pass | exit 0 | none |', '| Lint | lint | pass | exit 0 | none |',
+    '| Full suite | npx jest | pass | at aaaaaaaaaaaa: exit 0 | none |', '<!-- verify:end -->', ''].join('\n'),
 };
 const G4_BATCH = [
   'evidence {"id":"E-S20","claim":"final verification","status":"confirmed","artifact":"evidence/final.md","kind":"check"}',

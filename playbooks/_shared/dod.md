@@ -4,7 +4,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 
 ## 1. Order
 
-First, the **Kit retro**: when the run wrote or ran a browser spec through a bound `e2e_kit` (`shared/workspace.md` §2b), the agent that wrote the specs, continued by its ID (the main thread when it wrote them), follows `e2e-kit/references/retro.md` while the run's stack still runs, and its line goes into `report.md`. Skip it otherwise, and also when the owner stopped the run or an `X-BUDGET` exit fired: then the report lists what the kit lacked, for the harvest.
+First, **the owner sees the result** (plan 073, principle 9): print the final message with the PR, the verdicts and Not done (§5's `final-message.md`, written now and completed at the close). Then the **Kit retro**: when the run wrote or ran a browser spec through a bound `e2e_kit` (`shared/workspace.md` §2b), the agent that wrote the specs, continued by its ID (the main thread when it wrote them), follows `e2e-kit/references/retro.md`, and its line goes into `report.md`. The steps below still close the session after it: processes stopped ([R-OPS-01]), `validate` ([R-ART-01]) and the run note ([R-LEARN-01]). Skip it otherwise, and also when the owner stopped the run or an `X-BUDGET` exit fired: then the report lists what the kit lacked, for the harvest.
 
 1. **Stop** every process the run started: each `process` line without a later `stopped` or `kept`, by its PID or task id ([R-OPS-01]), then append its `stopped` line; a machine-wide service gets its `kept` line instead (H-1).
 2. **List** in the report the worktrees a `step` line marks `made: this run`, with path and branch or SHA; none is removed (run-contract §2a step 5: the owner's cleanup does that once the ticket is merged).

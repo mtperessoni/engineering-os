@@ -57,14 +57,17 @@ One `evidence` line, `kind: check`. A promoted test that no longer fails at the 
 ```markdown
 # Final verification at {repo}@{sha12}[, {repo}@{sha12}]
 Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: the commits since need no review under G4's rule, because {why}; else G4 fails}
-| Check | Command | Result | Output | vs baseline |
+<!-- verify:begin repo={repo} head={sha12} -->
+| Check | Command | Status | Result | vs baseline |
 |---|---|---|---|---|
-| Regression test | {command} | {N}/{N} green | {file} | n/a |
-| Related tests | {command} | {pass/fail counts} | {failing test names | none} | {all failures in baseline | new: IDs} |
-| Lint, type check, build | {command} | {result} | {failures | none} | {...} |
+| Regression test | {command} | {pass | fail} | red at the base {sha12} (1/1); {N}/{N} green at HEAD | n/a |
+| Related tests | {command} | {pass | fail | not run: reason} | {exit code, failing count} | {none | all failures in baseline | new: IDs} |
+| Type check | {command} | {...} | {...} | {...} |
+| Lint | {command} | {...} | {...} | {...} |
+| Full suite | {the exact command} | {pending | pass | fail} | at {sha12}: {exit code, failing count} | {...} |
+<!-- verify:end -->
 | QA layer (written by the main thread, `shared/qa.md`) | {subagents/qa.txt; specs} | {verdict line; Q<n> by judged severity and cause} | {caused Critical or High | none} | {judged `already there`: IDs} |
-| Full suite | {the exact command, flags included; its failures rerun at the base with it | not run: small fix, with the file count} | {counts} | {failures | none} | {...} |
 | AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
 ```
 
-Only the regression run keeps an output file (contract §4b); each other row is its own record. A check that did not run says `not run: <reason>` in Result and is listed on the ship sheet; G4 passes only when nothing is red and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`. A spec written at step 20 is a check, never the regression test; `checks.mjs g4` reads this record: a line must name the test of `G1.md` (or the one `E-S17.md` promoted it to) with its result green at HEAD.
+The block between the `verify` markers is written only by `verify.mjs` (`checks`, then `suite`), never by hand; a rerun rewrites it and keeps every other line. A check the bindings cannot run says `not run: <reason>` in Status and is listed on the ship sheet; G4 passes only when no row fails or is pending, the suite ran at the block's HEAD, and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`. A spec written at step 20 is a check, never the regression test; `checks.mjs g4` reads this record: a line must name the test of `G1.md` (or the one `E-S17.md` promoted it to) with its result green at HEAD.

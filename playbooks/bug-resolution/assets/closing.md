@@ -21,7 +21,7 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} (
 
 ## Review and final verification
 - review: {N}/5 at {sha12}; open findings by severity ({label}, {review evidence ID}).
-- Final verification: evidence/final.md at {sha12}, full suite vs the baseline or not run: small fix; AC {n}/{m} confirmed ({label}, E-S20).
+- Final verification: evidence/final.md at {sha12}, full suite vs the baseline; AC {n}/{m} confirmed ({label}, E-S20).
 - Risks and side effects from the go-ahead, each with how it was checked ({label}, {evidence ID}).
 
 ## DoD
@@ -32,7 +32,7 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} (
 | DOD-2 | Root cause and attribution stated, each labelled, and approved at G2 or G-HANDOFF | E-S13, E-S14, E-G2 or E-G-HANDOFF | |
 | DOD-3 | The reproduction, promoted to a tracked regression test, fails at the base for the reported reason and passes after the fix | E-S17 | |
 | DOD-4 | Review has no open Critical or High, and it read the HEAD that final verification checked, or a commit before it with only changes G4 lets go unreviewed | review lines, E-G4 | |
-| DOD-5 | Final verification at that HEAD: regression N of N, related checks, e2e of touched flows, full-suite failures all in the baseline, or the suite `not run: small fix` as shown on the ship sheet | E-S20, E-G4 | |
+| DOD-5 | Final verification at that HEAD: regression N of N, related checks, e2e of touched flows, full-suite failures all in the baseline (`verify.mjs`, `checks.mjs g4` clean) | E-S20, E-G4 | |
 | DOD-6 | AC matrix 100 % confirmed at HEAD, counted apart: {n} by checks, {k} by the owner's manual check (G5 answer lines); a row still probable: manual check pending is counted on its own ({j}, in Next) and leaves this item not met | E-S20, E-G4, E-G5 | |
 | DOD-7 | Each PR opened after G5 on its repository's `pr_base`, or listed in Next | E-G5, side_effect lines | |
 | DOD-8 | Ticket comment posted after G5, or listed in Next | E-G5, side_effect lines | |

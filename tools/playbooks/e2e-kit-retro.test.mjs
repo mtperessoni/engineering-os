@@ -107,7 +107,7 @@ test('review 2026-11-27: the retro fits every playbook that reaches it, and its 
   assert.match(read('rules', 'delivery.md').split('\n').find((l) => l.startsWith('R-AGT-01')), /continued by its ID for the Kit retro/);
   assert.match(read('playbooks', 'ticket-tester', 'SKILL.md'), /Kit retro's commit to a Vault kit at Finish is the exception/);
   assert.match(read('playbooks', 'bug-resolution', 'SKILL.md'), /Kit retro's commit to a Vault kit at Finish is the exception/);
-  assert.match(read('playbooks', 'bug-resolution', 'references', 'phases', 'finish.md'), /the Kit retro first[^\n]*then stop processes/);
+  assert.match(read('playbooks', 'bug-resolution', 'references', 'phases', 'finish.md'), /the final message with the PR first, then the Kit retro[^\n]*then stop processes/);
   const f = read('playbooks', 'feature-development', 'SKILL.md').split('## Finish')[1];
   assert.match(f, /starts it once from the run's tree/, 'the e2e subagent stopped its servers before it returned');
   assert.match(f, /Skip the retro when the owner stopped the run or an `X-BUDGET` exit fired/);
