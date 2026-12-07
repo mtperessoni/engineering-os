@@ -133,9 +133,15 @@ test('a long subagent hands over at a ceiling, which is not a stuck agent', T, (
 
 test('an investigation that hits its ceiling before a red G1 stops at G-REPRO, not at a second investigator (plan 057)', T, () => {
   const p1 = bug('references', 'phases', 'p1-reproduce.md');
-  assert.match(p1, /starts with `ceiling` while `evidence\/G1\.md` is not red: is taken as the last return/);
+  assert.match(p1, /starts with `ceiling` while `evidence\/G1\.md` is not red and `evidence\/repro\/attempts\.md` holds at least one attempt line [^:]*: is taken as the last return/);
   assert.match(p1, /G1 fails to step 11 instead of a second reproducer/, 'the ceiling report is still recorded by the bullets below');
   assert.match(p1, /cheapest next check/);
+});
+
+test('a reproducer that hits its ceiling before its first attempt hands over as contract §4b says, no owner question (plan 072)', T, () => {
+  const p1 = bug('references', 'phases', 'p1-reproduce.md');
+  assert.match(p1, /`evidence\/repro\/attempts\.md` holds at least one attempt line/, 'the stall stop needs an attempt to stall on');
+  assert.match(p1, /no attempt yet[^.]*contract §4b says, within its two hand-overs, with no stall question/, 'a ceiling spent on setup is the plain hand-over');
 });
 
 test('waits wake the main thread only when it has something to do', T, () => {
