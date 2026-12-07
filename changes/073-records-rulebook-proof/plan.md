@@ -289,4 +289,42 @@ Estimate: 9 slices of about 2 hours each (slice 2 is two, slice 4 is three).
     - a baseline recorded by file only must be re-recorded as IDs (`verify.mjs ids`), which fails safe;
     - POSIX `detached` is untested on this machine;
     - the full suite's rerun at the base is still by hand.
-- Handoff: next is slice 4 (one rulebook, by group: 4a `_shared` and bug-resolution; 4b feature-development, ticket-tester, pr-review, pr-feedback; 4c the rest). Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
+- 2026-12-07, slice 4 (One rulebook): done, committed, not pushed (main 23b557f to 530b253). The work ran as three groups, each in its own worktree: 4a by one executor; 4b and 4c in parallel, each by an executor that reached the 60-call ceiling and a continuation that worked from its state file (`work/4b-state.md`, `work/4c-state.md`).
+  - **`tools/playbooks/one-rulebook.test.mjs`:**
+    - It checks three things:
+      - no sentence is restated word for word across the scope (doc-audit's `dup-sentence`, M-13);
+      - five rules restated in other words are caught by a fingerprint outside their canonical file (the ceiling, the no-new-red test edit, the main-checkout recheck, the labels, the Defaults line);
+      - each canonical file still states its rule.
+    - KEEP entries name a rule by its `id` and give a reason; a test refuses an unknown id.
+    - Scope: `rules`, `_shared`, every playbook and `agents/eos-*.md`.
+    - It failed before each group's edits: 4a 18 findings, 4b 28, 4c 19.
+  - **Restatements removed:**
+    - 4a: 16 (bug-resolution 139.9 to 137.6 KB);
+    - 4b: 7, plus the check calls pr-review step 18 and ticket-tester step 23 ran on their own (the gate append runs the render and label checks and refuses a failing body);
+    - 4c: about 25, plus the label paragraph printed in every findings sheet (its writer reads the rule in P3 and `--check` enforces it).
+  - **Restatements kept:** each has a KEEP reason. The main ones:
+    - a brief or agent file is its subagent's whole prompt;
+    - a run reads only its own host, tracker, S0 or kit-template file;
+    - feature-development's main thread loads no contract.
+  - **Contradictions fixed:**
+    - pr-feedback `round <n>/5` became `review: <n>/5` ([R-REV-01]);
+    - `fix-b-brief` handed its `process` lines to the main thread; the subagent now appends them itself (contract §4b);
+    - `eos-reviewer`'s ceiling report did not start with `ceiling`;
+    - product gave three context thresholds; all now cite [R-CTX-01];
+    - product S0 pointed to contract §5, which now lives in `gates.md`;
+    - feature-development ran `validate` in every gate's command.
+  - **Size (KB, before to after):**
+    - 4b: feature-development 46.6 to 46.5; ticket-tester 113.6 to 113.1; pr-review and pr-feedback unchanged.
+    - 4c: doc-audit 39.3 to 38.3, product 58.2 to 57.4, run-audit 31.1 to 30.7; cron, e2e-kit and housekeeping lost under 0.3 KB each; the rest unchanged.
+    - The cut is small because most repetition was already citations. The gain is one place per rule, and the test keeps it that way.
+  - **Review:**
+    - 4a, 2 of 5 rounds. Round 1 found 1 High: P0 loaded only §1 of the contract, which left its intro, §8, §9 and the pointers to moved sections unread. It also found 1 Medium (the main-checkout recheck did not name its file) and 3 Low. The recheck (round 2) was clean.
+    - 4b and 4c, one review over the combined diff (1 of 5): no Critical or High. It found 1 Medium (a feature-development run could carry on past a `validate:` problem) and 4 Low; all were fixed but one, which needed no change.
+    - Corrections:
+      - the 4a round 1 fix reworded `p0-start` step 0 and broke `install-skill.test.mjs` on main, because only `tools/playbooks` had been run; fixed by b8534e5;
+      - the 4a round 1 text edits were made by a script, against [R-EDIT-01].
+  - **Full suite on main (530b253):** 2650 of 2652 pass, 1 skipped. The one failure is the known windowsHide test (`evals/e2e-kit/results/iteration-4/scripts/prep*.mjs`, commit 5917ab1, not this plan).
+  - **Open for the owner:**
+    - R-REV-01 says `review: N/5` but gives feature-development 3 rounds;
+    - EFF-10 sends a late fix back to review only when it is risky or large, while feature-development `tests.md` §4 does so for any non-test fix (slice 3 made it strict).
+- Handoff: next is slice 5 (the eval). It needs a session opened in project a's repository ([R-PROJ-01]) and the owner's yes for the trials' test-tenant writes. Read first: this plan's slice 5 row and Metrics, `measure/`, and project a's Vault `metrics/efficiency-073/`. Open: decision 7.
