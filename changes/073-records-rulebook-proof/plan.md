@@ -254,4 +254,14 @@ Estimate: 9 slices of about 2 hours each (slice 2 is two, slice 4 is three).
      - the client repository's auto-memory index line says "every subagent must use model opus; no exceptions", which made 166 of 182 `eos-*` dispatches pass `opus`.
 
      Core's text, the agent frontmatter and the env are correct, so slice 2b changes no Core file for this.
-- Handoff: next is slice 2b (the ceiling fires at 60, the hand-over cap removed, the kit card in the briefs, plan 072 slice 4), then slice 3's merge and slice 4. Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
+- 2026-12-07, slice 2b (`95d0e08`, `a65dd92`, `07c8554`):
+  - **The ceiling.** It fires at 60 calls by the agent's own count: no new step from call 50, and the state file and the `ceiling` report by call 60. This text is in contract §4b, the `eos-*` agents, the 13 briefs and R-AGT-02. `maxTurns` leaves at least 15 turns after call 60, and a test pins that.
+  - **The hand-over cap is removed** everywhere.
+  - **The kit card.** `work/kit-card.md`, defined in `ac-verify.md` §2, is at most 15 lines and is never evidence. The reproducer, or ticket-tester's first proof, writes it; later agents read it instead of the kit's docs.
+  - **The reproducer** (plan 072 slice 4):
+    - the readiness probe, identity and test data stay on the main thread's step 8 for every method, and G-PRE cites the probe output;
+    - the reproducer is dispatched after G-PRE;
+    - a second ceiling in a row with no attempt fails G1.
+  - **Review:** 2 rounds, 1 High fixed and rechecked.
+  - **Open:** the done-when item "a fixture dispatch follows the decided shape on its tier" needs a live dispatch, so it is read at slice 5. The time per `attempts.md` line proposed in `limits.md` §6 is not done.
+- Handoff: next is slice 3's merge (its review round 1 fixes are running), then slice 4. Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
