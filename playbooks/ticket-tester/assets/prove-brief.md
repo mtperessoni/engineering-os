@@ -22,7 +22,7 @@ The files these name at a step (`references/test-plan.md` §7 on a re-test or co
 4. A front-end surface has `work/layout/d-rows.md` and its `AC-p` row, or P4 is `not run` with the reason.
 5. Every process you started is stopped, or named in the state file at the ceiling.
 6. On a re-test: `evidence/fix/round-<n>/checks.md` has the checks at the fix HEAD, each failure with its class (`references/fix-to-green.md` §5), and `evidence/fix/round-<n>/green.md` has each fixed finding as fixed, still failing or not re-tested.
-7. The QA hunt ran within step 9's time box, starting from step 9's risk areas and not limited to them: each of its findings has `evidence/F<n>.md` with its cause class and, for a Critical or High, its base batch result; the report gives its verdict line and what it did not test.
+7. The QA hunt ran, starting from step 9's risk areas and not limited to them: each of its findings has `evidence/F<n>.md` with its cause class and, for a Critical or High, its base batch result; the report gives its verdict line and what it did not test.
 
 **Browser.** Each criterion's flow and the hunt go through your own `browser` tool first, signed in by file, unless a recipe gives the steps; each spec's new locators come from the code it printed, never guessed from the source; on a re-test, rerun the saved specs and go back to the tool only for a step whose red shows the screen changed ([R-TEST-05], `{skill}/shared/browser-testing.md` §5).
 

@@ -1,21 +1,25 @@
-// verify: the final verification as one tool (plan 073 slice 3). Offline: every command goes through a fake exec, and
-// no real project, runner or git is started.
+// verify: the final verification as one tool (plan 073 slice 3). Offline: every command goes through a fake exec, which
+// fails on a command it does not know, and no real project, runner or git is started (the CLI tests stop before any).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { resolveCmd, verifyChecks, verifySuite, blockProblems } from './verify.mjs';
+import { spawnSync } from 'node:child_process';
+import { resolveCmd, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, isMain } from './verify.mjs';
 import { g4Problems } from './checks.mjs';
 
 const T = { timeout: 10000 };
+const SCRIPT = path.join(import.meta.dirname, 'verify.mjs');
 const dirs = [];
 after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-verify-')); dirs.push(d); return d; };
 const put = (root, rel, text) => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
+const finalOf = (run) => fs.readFileSync(path.join(run, 'evidence', 'final.md'), 'utf8');
 
-const HEAD = 'aaaaaaaaaaaa1111';
-const BASE = 'bbbbbbbbbbbb2222';
+const HEAD = `aaaaaaaaaaaa${'1'.repeat(28)}`;
+const BASE = `bbbbbbbbbbbb${'2'.repeat(28)}`;
+const H12 = HEAD.slice(0, 12);
 const TEST = 'src/cart/cart.test.ts';
 const PROJECT = [
   'id: x',
@@ -24,44 +28,65 @@ const PROJECT = [
   '  lint_cmd: "linter <files>"',
   '  typecheck_cmd:',
   '    fe: { cmd: "tsc --noEmit" }',
+  '  build_cmd: "builder"',
   '  full_suite: "runner --all"',
   '',
 ].join('\n');
+const BASELINE = (failing = []) => ({ kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing, status: 'done' });
 
 /** A run folder, a worktree and a base tree; the fake exec answers by command and tree. */
-function fixture({ project = PROJECT, ledger = [], pkg = null } = {}) {
+function fixture({ project = PROJECT, ledger = [], state = null, g1 = null } = {}) {
   const root = tmp();
   const run = path.join(root, 'run');
   const tree = path.join(root, 'tree');
   const base = path.join(root, 'base');
-  put(run, 'state.yaml', `playbook: bug-resolution\nrepos:\n  fe:\n    base: ${BASE}\n    worktree: "${tree.replace(/\\/g, '/')}"\n`);
-  put(run, 'evidence/G1.md', '# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Result: 3/3 runs red\n- Status: red\n');
+  put(run, 'state.yaml', state ?? `playbook: bug-resolution\nrepos:\n  fe:\n    base: ${BASE}\n    worktree: "${tree.replace(/\\/g, '/')}"\n`);
+  put(run, 'evidence/G1.md', g1 ?? '# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Result: 3/3 runs red\n- Failing assertion: expected 4, actual 1; matches the ticket\'s actual: yes\n- Status: red\n');
   put(run, 'evidence/E-S17.md', `# E-S17 fe\n- Promoted: evidence/repro/cart.repro.test.ts -> ${TEST} (unchanged)\n`);
   put(run, 'approved-files.txt', `src/cart/cart.ts\n${TEST}\n`);
   put(run, 'ledger.jsonl', ledger.map((l) => JSON.stringify({ ts: '2026-12-07T10:00:00Z', ...l })).join('\n') + (ledger.length ? '\n' : ''));
-  put(tree, TEST, "test('keeps rows', () => {});\n");
+  put(tree, TEST, "import { x } from './cart';\ntest('keeps rows', () => {});\n");
   put(tree, 'src/cart/cart.ts', 'export const x = 1;\n');
+  put(tree, 'src/cart/totals.test.ts', "import { x } from '@/cart/cart';\ntest('sums', () => {});\n");
+  put(tree, 'src/menu/menu.test.ts', "import { y } from './menu';\ntest('lists', () => {});\n");
+  put(tree, 'src/menu/menu.ts', 'export const y = 1;\n');
   fs.mkdirSync(base, { recursive: true });
   put(base, 'src/cart/cart.ts', 'export const x = 0;\n');
-  if (pkg) put(tree, 'package.json', JSON.stringify(pkg));
   const projectFile = put(root, 'project.yaml', project);
   return { root, run, tree, base, projectFile };
 }
 
-/** exec(cmd, { cwd }) -> { code, out }: `answers` maps a predicate to a result; calls are kept. */
+const walk = (dir, rel = '') => fs.readdirSync(path.join(dir, rel), { withFileTypes: true })
+  .flatMap((d) => (d.isDirectory() ? walk(dir, path.posix.join(rel, d.name)) : [path.posix.join(rel, d.name)]));
+const KNOWN = ['runner', 'linter', 'tsc --noEmit', 'builder'];
+
+/** exec(cmd, { cwd }) -> { code, out }: `answers` maps a command part (`@tree` or `@base` for the tree) to a result; a
+ *  known runner with no answer exits 0; any other command throws, so nothing passes by accident. */
 function fakeExec(answers = {}) {
   const calls = [];
   const exec = (cmd, { cwd }) => {
     calls.push({ cmd, cwd });
     if (cmd === 'git rev-parse HEAD') return { code: 0, out: `${answers.head ?? HEAD}\n` };
-    if (cmd.startsWith('git diff --name-only')) return { code: 0, out: 'src/cart/cart.ts\nsrc/cart/cart.test.ts\n' };
-    for (const [k, v] of Object.entries(answers)) if (k !== 'head' && cmd.includes(k.split('@')[0]) && (!k.includes('@') || cwd.endsWith(k.split('@')[1]))) return typeof v === 'function' ? v(cmd, cwd) : v;
-    return { code: 0, out: 'ok\n' };
+    if (cmd.startsWith('git diff --name-only')) return { code: 0, out: `${(answers.diff ?? ['src/cart/cart.ts', TEST]).join('\n')}\n` };
+    if (cmd === 'git ls-files') return { code: 0, out: `${walk(cwd).join('\n')}\n` };
+    for (const [k, v] of Object.entries(answers)) {
+      if (k === 'head' || k === 'diff') continue;
+      const [part, where] = k.split('@');
+      if (cmd.includes(part) && (!where || cwd.endsWith(where))) return typeof v === 'function' ? v(cmd, cwd) : v;
+    }
+    if (KNOWN.some((k) => cmd.startsWith(k))) return { code: 0, out: 'ok\n' };
+    throw new Error(`fake exec: unknown command: ${cmd}`);
   };
   return { exec, calls };
 }
 
-const RED_AT_BASE = { [`runner ${TEST}@base`]: { code: 1, out: `FAIL ${TEST}\n` } };
+const RED_AT_BASE = { [`runner ${TEST}@base`]: { code: 1, out: `FAIL ${TEST} > keeps rows\nExpected: 4\nReceived: 1\n` } };
+const checks = (f, exec, extra = {}) => verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec, outDir: tmp(), ...extra });
+const atHead = () => HEAD;
+
+test('the fake exec fails on a command it does not know, never returns 0', T, () => {
+  assert.throws(() => fakeExec().exec('rm -rf /', { cwd: '.' }), /unknown command/);
+});
 
 test('resolveCmd reads a binding as a string, a map by repository or a cmd object; a skill is not runnable', T, () => {
   const b = { test_cmd: { fe: 'runner <path>' }, lint_cmd: 'linter <files>', typecheck_cmd: { fe: { cmd: 'tsc' } }, e2e: { skill: 'team-e2e' }, full_suite: { kind: 'none' } };
@@ -73,74 +98,171 @@ test('resolveCmd reads a binding as a string, a map by repository or a cmd objec
   assert.match(resolveCmd({ test_cmd: { be: 'x' } }, 'test_cmd', 'fe', tmp()).notRun, /no test_cmd/, 'a key the map lacks is missing');
 });
 
-test('resolveCmd takes the run contract §2 default when the binding is missing: package.json scripts through the lockfile, then gates.sh', T, () => {
+test('resolveCmd takes the run contract §2 default in its order: scripts/gates.sh first, then package.json through the lockfile', T, () => {
   const tree = tmp();
-  put(tree, 'package.json', JSON.stringify({ scripts: { test: 'vitest', lint: 'eslint .', 'type-check': 'tsc' } }));
+  put(tree, 'package.json', JSON.stringify({ scripts: { test: 'vitest', lint: 'eslint .', 'type-check': 'tsc', build: 'vite build' } }));
   put(tree, 'pnpm-lock.yaml', '');
   assert.deepEqual(resolveCmd({}, 'test_cmd', 'fe', tree), { cmd: 'pnpm test <path>', source: 'default' });
   assert.deepEqual(resolveCmd({}, 'lint_cmd', 'fe', tree), { cmd: 'pnpm run lint', source: 'default' });
-  assert.deepEqual(resolveCmd({}, 'typecheck_cmd', 'fe', tree), { cmd: 'pnpm run type-check', source: 'default' });
   assert.deepEqual(resolveCmd({}, 'full_suite', 'fe', tree), { cmd: 'pnpm test', source: 'default' });
-  const gates = tmp();
-  put(gates, 'scripts/gates.sh', '#!/bin/sh\n');
-  assert.deepEqual(resolveCmd({}, 'test_cmd', 'fe', gates), { cmd: 'bash scripts/gates.sh one <path>', source: 'default' });
+  assert.match(resolveCmd({}, 'build_cmd', 'fe', tree).notRun, /no build_cmd bound/, 'the build runs only when bound');
+  put(tree, 'scripts/gates.sh', '#!/bin/sh\n');
+  assert.deepEqual(resolveCmd({}, 'test_cmd', 'fe', tree), { cmd: 'bash scripts/gates.sh one <path>', source: 'default' }, 'gates.sh wins over package.json');
+  assert.deepEqual(resolveCmd({}, 'lint_cmd', 'fe', tree), { cmd: 'bash scripts/gates.sh lint-files <files>', source: 'default' });
+  assert.deepEqual(resolveCmd({}, 'full_suite', 'fe', tree), { cmd: 'bash scripts/gates.sh offline', source: 'default' });
+  assert.deepEqual(resolveCmd({}, 'typecheck_cmd', 'fe', tree), { cmd: 'pnpm run type-check', source: 'default' }, 'gates.sh has no type-check target');
   assert.match(resolveCmd({}, 'typecheck_cmd', 'fe', tmp()).notRun, /no typecheck_cmd bound/);
 });
 
-test('checks: all green writes the verify block of evidence/final.md, red at the base and N of N green at HEAD; G4 reads it clean', T, () => {
-  const f = fixture({ ledger: [{ kind: 'baseline', repo: 'fe', sha: BASE, file: 'evidence/baseline-fe.txt', failing: [], status: 'done' }] });
+test('shellExec: hidden, with a timeout, through the shell it is given; a null status is a failure with its reason', T, () => {
+  const seen = [];
+  const spawn = (cmd, o) => { seen.push({ cmd, o }); return { status: null, signal: 'SIGTERM', stdout: 'partial', stderr: '', error: Object.assign(new Error('spawnSync bash ETIMEDOUT'), { code: 'ETIMEDOUT' }) }; };
+  const r = shellExec('runner x', { cwd: '.', spawn, shell: 'C:/Program Files/Git/bin/bash.exe', timeoutMs: 120000 });
+  assert.equal(seen[0].o.windowsHide, true);
+  assert.equal(seen[0].o.timeout, 120000);
+  assert.equal(seen[0].o.shell, 'C:/Program Files/Git/bin/bash.exe');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /partial[\s\S]*timed out after 2 min/);
+  const ok = shellExec('runner x', { cwd: '.', spawn: () => ({ status: 0, stdout: 'fine', stderr: '' }), shell: '/bin/sh' });
+  assert.deepEqual(ok, { code: 0, out: 'fine' });
+});
+
+test('defaultShell: Git bash on Windows found from git --exec-path, never the bash on PATH (WSL); none found throws', T, () => {
+  const git = 'C:/Program Files/Git';
+  const run = () => ({ status: 0, stdout: `${git}/mingw64/libexec/git-core\n` });
+  const exists = (p) => path.resolve(p) === path.resolve(git, 'bin', 'bash.exe');
+  assert.equal(path.resolve(defaultShell({ platform: 'win32', run, exists, env: {} })), path.resolve(git, 'bin', 'bash.exe'));
+  assert.throws(() => defaultShell({ platform: 'win32', run: () => ({ status: 1, stdout: '' }), exists: () => false, env: {} }), /Git bash not found/);
+  assert.equal(defaultShell({ platform: 'linux', exists: (p) => p === '/bin/bash' }), '/bin/bash');
+});
+
+test('fill quotes a path with spaces or quotes for the shell and leaves a plain one as it is', T, () => {
+  assert.equal(fill('runner <path>', ['src/a b/x.test.ts', 'src/c.test.ts']), "runner 'src/a b/x.test.ts' src/c.test.ts");
+  assert.equal(fill('runner <path>', ["src/it's.test.ts"]), "runner 'src/it'\\''s.test.ts'");
+  assert.equal(fill('open <url>', [], 'http://localhost:3000/a?b=1'), "open 'http://localhost:3000/a?b=1'");
+});
+
+test('checks: all green writes the block of evidence/final.md with every row, Build included; G4 reads it clean', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
   const { exec, calls } = fakeExec(RED_AT_BASE);
-  const r = verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec, outDir: tmp() });
+  const r = checks(f, exec);
   assert.deepEqual(r.problems, []);
-  const fin = fs.readFileSync(path.join(f.run, 'evidence', 'final.md'), 'utf8');
-  assert.match(fin, /<!-- verify:begin repo=fe head=aaaaaaaaaaaa -->/);
-  assert.match(fin, /\| Regression test \| runner src\/cart\/cart\.test\.ts \| pass \| red at the base bbbbbbbbbbbb \(1\/1\); 3\/3 green at HEAD \|/);
-  assert.match(fin, /\| Related tests \| runner src\/cart\/cart\.test\.ts \| pass \|/);
+  const fin = finalOf(f.run);
+  assert.match(fin, new RegExp(`<!-- verify:begin repo=fe head=${H12} -->`));
+  assert.match(fin, /\| Regression test \| runner src\/cart\/cart\.test\.ts \| pass \| red at the base bbbbbbbbbbbb \(1\/1, G1's assertion\); 3\/3 green at HEAD \|/);
   assert.match(fin, /\| Type check \| tsc --noEmit \| pass \|/);
   assert.match(fin, /\| Lint \| linter src\/cart\/cart\.ts src\/cart\/cart\.test\.ts \| pass \|/);
+  assert.match(fin, /\| Build \| builder \| pass \| exit 0 \|/);
   assert.match(fin, /\| Full suite \| runner --all \| pending \|/, 'the suite runs later, at the shipping HEAD');
-  assert.equal(calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(f.tree)).length, 4, 'N = 3 for the regression, once for the related tests');
+  assert.equal(calls.filter((c) => c.cmd === `runner ${TEST}` && path.resolve(c.cwd) === path.resolve(f.tree)).length, 3, 'N = 3 for the regression');
   assert.ok(!fs.existsSync(path.join(f.base, TEST)), 'the copy placed in the base tree is gone');
   assert.deepEqual(blockProblems(fin), ['final.md: Full suite (fe) is pending: run `verify.mjs suite` at the shipping HEAD']);
-  put(f.run, 'evidence/final.md', fin.replace('| Full suite | runner --all | pending | not run yet |', `| Full suite | runner --all | pass | at ${HEAD.slice(0, 12)}: exit 0 |`));
-  assert.deepEqual(g4Problems(f.run), []);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.deepEqual(g4Problems(f.run, { headOf: atHead }), []);
 });
 
-test('checks: a regression green at the base, or short of N of N at HEAD, fails its row; a tracked test in the base tree is restored', T, () => {
-  const f = fixture({ ledger: [{ kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing: [], status: 'done' }] });
+test('checks: the related tests are every test that imports a touched file (step 18), not only the approved list', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.run, 'approved-files.txt', 'src/cart/cart.ts\n');
+  const { exec, calls } = fakeExec(RED_AT_BASE);
+  assert.deepEqual(checks(f, exec).problems, []);
+  const related = calls.find((c) => c.cmd.startsWith('runner ') && c.cmd.includes('totals'));
+  assert.ok(related, 'the importer by alias ran');
+  assert.match(related.cmd, /src\/cart\/cart\.test\.ts/, 'the importer by a relative path and the changed test ran');
+  assert.doesNotMatch(related.cmd, /menu\.test/, 'a test that imports no touched file did not');
+  assert.match(finalOf(f.run), /\| Related tests \| runner [^|]*totals\.test\.ts[^|]* \| pass \| exit 0; 2 test files \|/);
+});
+
+test('checks: a failing build fails its row; an unbound build is not run, which G4 lets through', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const bad = checks(f, fakeExec({ ...RED_AT_BASE, builder: { code: 2, out: 'error: cannot resolve ./cart\n' } }).exec);
+  assert.match(bad.problems.join('\n'), /Build: exit 2/);
+  const g = fixture({ project: PROJECT.replace('  build_cmd: "builder"\n', ''), ledger: [BASELINE()] });
+  assert.deepEqual(checks(g, fakeExec(RED_AT_BASE).exec).problems, []);
+  assert.match(finalOf(g.run), /\| Build \| none \| not run: no build_cmd bound and no default found \|/);
+});
+
+test('checks: a regression green at the base, red at the base without G1\'s failure, or short of N of N at HEAD fails its row', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
   put(f.base, TEST, 'the base version\n');
-  const green = verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec().exec, outDir: tmp() });
+  const green = checks(f, fakeExec({ [`runner ${TEST}@base`]: { code: 0, out: 'ok' } }).exec);
   assert.match(green.problems.join('\n'), /Regression test: green at the base/);
   assert.equal(fs.readFileSync(path.join(f.base, TEST), 'utf8'), 'the base version\n', 'the base file is put back');
+  const other = checks(f, fakeExec({ [`runner ${TEST}@base`]: { code: 1, out: 'Cannot find module ./cart\n' } }).exec);
+  assert.match(other.problems.join('\n'), /Regression test: red at the base, but not with G1's failure \(4; 1\)/);
+  const told = checks(f, fakeExec({ [`runner ${TEST}@base`]: { code: 1, out: 'got 1 serving\n' } }).exec, { failure: 'got 1 serving' });
+  assert.deepEqual(told.problems, [], '--failure names the text the runner prints');
   let n = 0;
   const flaky = fakeExec({ ...RED_AT_BASE, [`runner ${TEST}@tree`]: () => ({ code: ++n === 2 ? 1 : 0, out: '' }) });
-  const short = verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: flaky.exec, outDir: tmp() });
-  assert.match(short.problems.join('\n'), /Regression test: 2\/3 green at HEAD/);
-  assert.match(fs.readFileSync(path.join(f.run, 'evidence', 'final.md'), 'utf8'), /\| Regression test \| [^|]+ \| fail \|/);
+  assert.match(checks(f, flaky.exec).problems.join('\n'), /Regression test: 2\/3 green at HEAD/);
+  assert.match(finalOf(f.run), /\| Regression test \| [^|]+ \| fail \|/);
 });
 
-test('checks: type check and related failures count only when outside the recorded baseline; no baseline line makes every failure new', T, () => {
-  const tsc = { 'tsc --noEmit': { code: 2, out: 'src/a.ts(3,4): error TS2322: x\nsrc/b.ts:9:1 - error TS2345: y\n' } };
-  const covered = fixture({ ledger: [{ kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing: ['src/a.ts', 'src/b.ts: TS2345'], status: 'done' }] });
-  const ok = verifyChecks({ run: covered.run, repo: 'fe', project: covered.projectFile, baseTree: covered.base, exec: fakeExec({ ...RED_AT_BASE, ...tsc }).exec, outDir: tmp() });
-  assert.deepEqual(ok.problems, []);
-  assert.match(fs.readFileSync(path.join(covered.run, 'evidence', 'final.md'), 'utf8'), /\| Type check \| tsc --noEmit \| pass \| exit 2, 2 failing \| all failures in baseline \|/);
-  const fresh = fixture({ ledger: [{ kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing: ['src/a.ts'], status: 'done' }] });
-  const bad = verifyChecks({ run: fresh.run, repo: 'fe', project: fresh.projectFile, baseTree: fresh.base, exec: fakeExec({ ...RED_AT_BASE, ...tsc }).exec, outDir: tmp() });
-  assert.match(bad.problems.join('\n'), /Type check: new: src\/b\.ts: TS2345/);
+test('checks: a command that still holds a placeholder is refused, never run', T, () => {
+  const f = fixture({ project: PROJECT.replace('"runner <path>"', '"runner <path> --base-url <url>"'), ledger: [BASELINE()] });
+  const { exec, calls } = fakeExec(RED_AT_BASE);
+  const r = checks(f, exec);
+  assert.match(r.problems.join('\n'), /Regression test: the command still holds <url>: pass --url/);
+  assert.match(r.problems.join('\n'), /Related tests: the command still holds <url>/);
+  assert.ok(!calls.some((c) => c.cmd.includes('<url>')), 'nothing ran with a placeholder');
+});
+
+test('checks: failures compare by test ID, full tsc error and lint ID, each against its own kind in the baseline', T, () => {
+  const relFail = (out) => ({ ...RED_AT_BASE, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } });
+  // A new failing test in a file that already failed at the base is new.
+  const known = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts > sums'])] });
+  assert.deepEqual(checks(known, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\n')).exec).problems, []);
+  assert.match(checks(known, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\nFAIL src/cart/totals.test.ts > rounds\n')).exec).problems.join('\n'),
+    /Related tests: new: src\/cart\/totals\.test\.ts > rounds/);
+  // A bare file in the baseline hides no named test, and no type error.
+  const bare = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts', 'src/a.ts'])] });
+  assert.match(checks(bare, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\n')).exec).problems.join('\n'), /new: src\/cart\/totals\.test\.ts > sums/);
+  const tsc = { 'tsc --noEmit': { code: 2, out: "src/a.ts(3,4): error TS2322: Type 'string' is not assignable to type 'number'.\n" } };
+  assert.match(checks(bare, fakeExec({ ...RED_AT_BASE, ...tsc }).exec).problems.join('\n'), /Type check: new: src\/a\.ts: TS2322: Type 'string'/);
+  const tscKnown = fixture({ ledger: [BASELINE(["src/a.ts: TS2322: Type 'string' is not assignable to type 'number'."])] });
+  assert.deepEqual(checks(tscKnown, fakeExec({ ...RED_AT_BASE, ...tsc }).exec).problems, []);
+  const twice = { 'tsc --noEmit': { code: 2, out: tsc['tsc --noEmit'].out.repeat(2) } };
+  assert.match(checks(tscKnown, fakeExec({ ...RED_AT_BASE, ...twice }).exec).problems.join('\n'), /Type check: new: src\/a\.ts: TS2322/, 'a second same error is new');
+  // Lint has its own baseline: a test or file entry never covers a lint failure.
+  const lint = { linter: { code: 1, out: 'src/cart/cart.ts:3:1: Unexpected var [no-var]\n' } };
+  const lintBare = fixture({ ledger: [BASELINE(['src/cart/cart.ts', 'src/cart/cart.test.ts'])] });
+  assert.match(checks(lintBare, fakeExec({ ...RED_AT_BASE, ...lint }).exec).problems.join('\n'), /Lint: new: lint: src\/cart\/cart\.ts: no-var/);
+  const lintKnown = fixture({ ledger: [BASELINE(['lint: src/cart/cart.ts: no-var'])] });
+  assert.deepEqual(checks(lintKnown, fakeExec({ ...RED_AT_BASE, ...lint }).exec).problems, []);
   const none = fixture();
-  const relFail = { [`runner ${TEST}@tree`]: (cmd, cwd) => ({ code: 1, out: `FAIL ${TEST}\n` }) };
-  const nb = verifyChecks({ run: none.run, repo: 'fe', project: none.projectFile, baseTree: none.base, exec: fakeExec({ ...RED_AT_BASE, ...relFail }).exec, outDir: tmp() });
-  assert.match(nb.problems.join('\n'), /Related tests: no baseline line for fe/);
+  assert.match(checks(none, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\n')).exec).problems.join('\n'), /Related tests: no baseline line for fe/);
 });
 
-test('checks: an unbound check is not run with its reason, which G4 lets through as a default the ship sheet shows', T, () => {
-  const f = fixture({ project: 'id: x\nbindings:\n  test_cmd: "runner <path>"\n  full_suite: "runner --all"\n', ledger: [{ kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing: [], status: 'done' }] });
-  const r = verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec(RED_AT_BASE).exec, outDir: tmp() });
-  assert.deepEqual(r.problems, []);
-  const fin = fs.readFileSync(path.join(f.run, 'evidence', 'final.md'), 'utf8');
-  assert.match(fin, /\| Lint \| none \| not run: no lint_cmd bound and no default found \|/);
-  assert.deepEqual(blockProblems(fin.replace(/\| Full suite \| runner --all \| pending \|[^\n]*/, `| Full suite | runner --all | pass | at ${HEAD.slice(0, 12)}: exit 0 | none |`)), []);
+test('the parsers name tests by file and name, tsc errors in full and lint failures by file and rule', T, () => {
+  assert.deepEqual(testIds(' FAIL  src/a.test.ts > cart > keeps rows\n FAIL  src/b.test.ts\n'), ['src/a.test.ts > cart > keeps rows', 'src/b.test.ts']);
+  assert.deepEqual(testIds('FAIL src/a.test.ts (5.2 s)\n  ● cart › keeps rows\n  ● cart › sums\n'), ['src/a.test.ts > cart > keeps rows', 'src/a.test.ts > cart > sums']);
+  assert.deepEqual(testIds('FAILED tests/test_cart.py::test_rows - AssertionError: 1 != 4\n'), ['tests/test_cart.py > test_rows']);
+  assert.deepEqual(testIds('  1) [chromium] › e2e/cart.spec.ts:12:5 › cart › keeps rows ─────\n'), ['e2e/cart.spec.ts > cart > keeps rows']);
+  assert.deepEqual(tscIds('src/b.ts:9:1 - error TS2345: Argument of type x.\n'), ['src/b.ts: TS2345: Argument of type x.']);
+  assert.deepEqual(lintIds('/w/src/a.ts\n  3:1  error  Unexpected var  no-var\n  4:1  error  Missing semicolon  semi\n\n✖ 2 problems\n', '/w'), ['lint: src/a.ts: no-var', 'lint: src/a.ts: semi']);
+  assert.deepEqual(lintIds('src/a.py:3:1: F401 os imported but unused\n'), ['lint: src/a.py: F401']);
+});
+
+test('checks: refused without a base in state.yaml, at a HEAD that is not a commit, or with fewer than 3 runs', T, () => {
+  const noBase = fixture({ state: `playbook: bug-resolution\nrepos:\n  fe:\n    worktree: "/w"\n` });
+  assert.throws(() => checks(noBase, fakeExec().exec), /repos\.fe\.base is not set in state\.yaml/);
+  const f = fixture({ ledger: [BASELINE()] });
+  assert.throws(() => checks(f, fakeExec({ head: 'fatal: not a git repository' }).exec), /not a commit/);
+  assert.throws(() => checks(f, fakeExec(RED_AT_BASE).exec, { runs: '2' }), /--runs 2: at least 3/);
+  assert.throws(() => verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec({ head: 'abc' }).exec, outDir: tmp() }), /not a commit/);
+});
+
+test('blockProblems: a Full suite or Regression row not run fails G4 unless its binding is kind: none', T, () => {
+  const f = fixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: { skill: team-suite }\n'), ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.match(blockProblems(finalOf(f.run)).join('\n'), /Full suite \(fe\) was not run: full_suite bound as skill: team-suite/);
+  const none = fixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: { kind: none }\n'), ledger: [BASELINE()] });
+  checks(none, fakeExec(RED_AT_BASE).exec);
+  verifySuite({ run: none.run, repo: 'fe', project: none.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.deepEqual(blockProblems(finalOf(none.run)), []);
+  const text = finalOf(none.run).replace(/\| Regression test \|[^\n]*/, '| Regression test | none | not run: no test_cmd bound and no default found |  |  |');
+  assert.match(blockProblems(text).join('\n'), /Regression test \(fe\) was not run/);
 });
 
 test('suite: refuses while a process of the run is up; runs at HEAD, compares with the baseline and stamps its SHA', T, () => {
@@ -148,37 +270,85 @@ test('suite: refuses while a process of the run is up; runs at HEAD, compares wi
   assert.throws(() => verifySuite({ run: up.run, repo: 'fe', project: up.projectFile, exec: fakeExec().exec, outDir: tmp() }), /pid 41 .*still up.*EFF-09/);
   const kept = fixture({ ledger: [
     { kind: 'process', command: 'npm run dev', event: 'started', pid: 41 }, { kind: 'process', command: 'npm run dev', event: 'stopped', pid: 41 },
-    { kind: 'process', command: 'docker start redis', event: 'kept', pid: 7 },
-    { kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing: ['src/old.test.ts'], status: 'done' },
+    { kind: 'process', command: 'docker start redis', event: 'kept', pid: 7 }, BASELINE(['src/old.test.ts']),
   ] });
-  verifyChecks({ run: kept.run, repo: 'fe', project: kept.projectFile, baseTree: kept.base, exec: fakeExec(RED_AT_BASE).exec, outDir: tmp() });
+  checks(kept, fakeExec(RED_AT_BASE).exec);
   const s = verifySuite({ run: kept.run, repo: 'fe', project: kept.projectFile, exec: fakeExec({ 'runner --all': { code: 1, out: 'FAIL src/old.test.ts\n' } }).exec, outDir: tmp() });
   assert.deepEqual(s.problems, []);
-  const fin = fs.readFileSync(path.join(kept.run, 'evidence', 'final.md'), 'utf8');
-  assert.match(fin, /\| Full suite \| runner --all \| pass \| at aaaaaaaaaaaa: exit 1, 1 failing \| all failures in baseline \|/);
-  assert.deepEqual(blockProblems(fin), []);
+  assert.match(finalOf(kept.run), new RegExp(`\\| Full suite \\| runner --all \\| pass \\| at ${H12}: exit 1, 1 failing \\| all failures in baseline \\|`));
+  assert.deepEqual(blockProblems(finalOf(kept.run)), []);
   const newFail = verifySuite({ run: kept.run, repo: 'fe', project: kept.projectFile, exec: fakeExec({ 'runner --all': { code: 1, out: 'FAIL src/new.test.ts\n' } }).exec, outDir: tmp() });
   assert.match(newFail.problems.join('\n'), /Full suite: new: src\/new\.test\.ts/);
 });
 
 test('a commit after the suite makes it stale: checks at a new HEAD keep the old suite row, and G4 asks for a rerun', T, () => {
-  const f = fixture({ ledger: [{ kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing: [], status: 'done' }] });
-  verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec(RED_AT_BASE).exec, outDir: tmp() });
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
   verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
-  verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec({ ...RED_AT_BASE, head: 'cccccccccccc3333' }).exec, outDir: tmp() });
-  const fin = fs.readFileSync(path.join(f.run, 'evidence', 'final.md'), 'utf8');
-  assert.match(blockProblems(fin).join('\n'), /Full suite \(fe\) ran at aaaaaaaaaaaa, HEAD is cccccccccccc: rerun `verify\.mjs suite`/);
-  assert.ok(g4Problems(f.run).some((p) => /rerun `verify\.mjs suite`/.test(p)), 'G4 reads the block');
+  const next = `cccccccccccc${'3'.repeat(28)}`;
+  checks(f, fakeExec({ ...RED_AT_BASE, head: next }).exec);
+  assert.match(blockProblems(finalOf(f.run)).join('\n'), /Full suite \(fe\) ran at aaaaaaaaaaaa, HEAD is cccccccccccc: rerun `verify\.mjs suite`/);
+  assert.ok(g4Problems(f.run, { headOf: () => next }).some((p) => /rerun `verify\.mjs suite`/.test(p)), 'G4 reads the block');
+});
+
+test('a commit after both checks and suite: G4 compares the block with the tree\'s real HEAD and fails', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.deepEqual(blockProblems(finalOf(f.run)), [], 'the block alone looks clean');
+  const later = `dddddddddddd${'4'.repeat(28)}`;
+  assert.deepEqual(headProblems(f.run, finalOf(f.run), { headOf: () => later }),
+    ['final.md: the block of fe is at aaaaaaaaaaaa, the tree\'s HEAD is dddddddddddd: rerun `verify.mjs checks` and `verify.mjs suite`']);
+  assert.ok(g4Problems(f.run, { headOf: () => later }).some((p) => /tree's HEAD is dddddddddddd/.test(p)));
+});
+
+test('several repositories: each gets its own block, and G4 asks for one block per repository of state.yaml', T, () => {
+  const f = fixture({ ledger: [BASELINE(), { ...BASELINE(), repo: 'be' }] });
+  const be = path.join(f.root, 'be');
+  put(be, 'api/cart.test.ts', 'test("a", () => {});\n');
+  put(be, 'api/cart.ts', 'export const a = 1;\n');
+  put(f.run, 'state.yaml', `playbook: bug-resolution\nrepos:\n  fe:\n    base: ${BASE}\n    worktree: "${f.tree.replace(/\\/g, '/')}"\n  be:\n    base: ${BASE}\n    worktree: "${be.replace(/\\/g, '/')}"\n`);
+  const project = put(f.root, 'project.yaml', PROJECT.replace('{ fe: "runner <path>" }', '{ fe: "runner <path>", be: "runner <path>" }').replace('    fe: { cmd: "tsc --noEmit" }', '    fe: { cmd: "tsc --noEmit" }\n    be: { cmd: "tsc --noEmit" }'));
+  const run = (repo, extra = {}) => verifyChecks({ run: f.run, repo, project, baseTree: f.base, exec: fakeExec({ ...RED_AT_BASE, 'runner api/cart.test.ts@base': { code: 1, out: 'FAIL api/cart.test.ts\nExpected: 4\nReceived: 1\n' }, diff: repo === 'be' ? ['api/cart.ts', 'api/cart.test.ts'] : undefined }).exec, outDir: tmp(), ...extra });
+  run('fe');
+  assert.match(headProblems(f.run, finalOf(f.run), { headOf: atHead }).join('\n'), /final\.md has no verify block for be/);
+  put(f.base, 'api/.keep', '');
+  run('be', { test: 'api/cart.test.ts' });
+  for (const repo of ['fe', 'be']) verifySuite({ run: f.run, repo, project, exec: fakeExec().exec, outDir: tmp() });
+  const fin = finalOf(f.run);
+  assert.equal(fin.match(/verify:begin/g).length, 2);
+  assert.deepEqual(blockProblems(fin), []);
+  assert.deepEqual(headProblems(f.run, fin, { headOf: atHead }), []);
+  assert.match(headProblems(f.run, fin, { headOf: (wt) => (wt.endsWith('be') ? BASE : HEAD) }).join('\n'), /block of be is at aaaaaaaaaaaa, the tree's HEAD is bbbbbbbbbbbb/);
 });
 
 test('blockProblems: a final.md the tool did not write fails; text outside the block (QA, AC matrix) is kept by a rewrite', T, () => {
   assert.deepEqual(blockProblems('| Regression test | x | 3/3 green |\n'), ['final.md has no block written by verify.mjs: run `verify.mjs checks`']);
-  const f = fixture({ ledger: [{ kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing: [], status: 'done' }] });
-  verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec(RED_AT_BASE).exec, outDir: tmp() });
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
   const file = path.join(f.run, 'evidence', 'final.md');
   fs.appendFileSync(file, '\n| QA layer | subagents/qa.txt | ship: affected flows pass | none | none |\n');
-  verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec(RED_AT_BASE).exec, outDir: tmp() });
+  checks(f, fakeExec(RED_AT_BASE).exec);
   const fin = fs.readFileSync(file, 'utf8');
   assert.equal(fin.match(/verify:begin/g).length, 1);
   assert.match(fin, /\| QA layer \| subagents\/qa\.txt/);
+});
+
+test('isMain matches the script path with spaces and escapes in its URL', T, () => {
+  const win = process.platform === 'win32';
+  assert.ok(win ? isMain('C:\\a b\\verify.mjs', 'file:///C:/a%20b/verify.mjs') : isMain('/a b/verify.mjs', 'file:///a%20b/verify.mjs'));
+  assert.ok(!(win ? isMain('C:\\x\\other.mjs', 'file:///C:/x/verify.mjs') : isMain('/x/other.mjs', 'file:///x/verify.mjs')));
+  assert.ok(!isMain(undefined, 'file:///C:/x/verify.mjs'));
+});
+
+test('CLI: a usage error exits 2 (missing flags, fewer than 3 runs); a refused check exits 1', T, () => {
+  const cli = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
+  assert.equal(cli('checks').status, 2);
+  const f = fixture({ state: `playbook: bug-resolution\nrepos:\n  fe:\n    worktree: "/w"\n` });
+  const two = cli('checks', f.run, '--repo', 'fe', '--project', f.projectFile, '--base-tree', f.base, '--runs', '2');
+  assert.equal(two.status, 2, two.stderr);
+  assert.match(two.stderr, /--runs: at least 3/);
+  const r = cli('checks', f.run, '--repo', 'fe', '--project', f.projectFile, '--base-tree', f.base);
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /verify: repos\.fe\.base is not set/);
 });

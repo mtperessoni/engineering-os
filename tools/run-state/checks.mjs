@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CREDENTIAL, activeMinutes, readLedger } from './ledger.mjs';
 import { expandLine, isSnapshotGate } from './expand.mjs';
-import { blockProblems } from './verify.mjs';
+import { blockProblems, headProblems } from './verify.mjs';
 
 const LABEL = /^\s*(?:[-*]\s+)?\*{0,2}[A-Za-z][\w /()-]{0,40}:\*{0,2}\s*$/;
 const NOTHING = /^\s*(?:null|undefined|None|NaN|~)\s*$/;
@@ -231,13 +231,14 @@ function baselineCovered(line) {
 }
 
 /** { problems, note }: problems is one string per problem; note says why a clean check had nothing to look at. */
-export function g4Check(run) {
+export function g4Check(run, opts = {}) {
   const g1 = readIf(path.join(run, 'evidence', 'G1.md'));
   const fin = readIf(path.join(run, 'evidence', 'final.md'));
   const missing = [g1 === null && 'evidence/G1.md', fin === null && 'evidence/final.md'].filter(Boolean);
   if (missing.length) return { problems: missing.map((f) => `${f} is missing`) };
   // G4 reads the checks from the block verify.mjs writes (plan 073 slice 3), then the reproduction's line below.
-  const block = blockProblems(fin);
+  // One block per repository of state.yaml, each at its tree's real HEAD (`headOf` replaces git in tests).
+  const block = [...blockProblems(fin), ...headProblems(run, fin, opts)];
   const status = findLine(g1, /^\s*[-*]?\s*Status\s*:/i);
   if (!status || !/^\s*[-*]?\s*Status\s*:\s*red\b/i.test(status.replace(/\*/g, ''))) return { problems: block, note: 'no red reproduction to rerun' };
   const names = new Set();
@@ -260,7 +261,7 @@ export function g4Check(run) {
   return { problems };
 }
 
-export const g4Problems = (run) => g4Check(run).problems;
+export const g4Problems = (run, opts) => g4Check(run, opts).problems;
 
 // g1 (plan 056 slice 1a): does the reproduction cover every PRE, STEP and OBS item of the ticket as written? Reads the Items
 // table of intake.md, the Coverage table of evidence/G1.md, the spec in evidence/repro/, and the owner's answer lines.

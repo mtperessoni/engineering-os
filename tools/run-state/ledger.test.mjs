@@ -964,13 +964,21 @@ test('validateRun skips the cited-file checks of evidence and gates on a pruned 
 
 // Plan 051 slice 1: a G4 pass on a bug-resolution run is refused while final.md does not show G1's reproduction green at HEAD,
 // unless the gate line carries repro_open (the item the owner must decide).
+// G4 compares the block with the real HEAD of each repository's worktree in state.yaml: one local git repository here.
+const gitIn = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-C', cwd, ...a], { encoding: 'utf8', windowsHide: true });
+const G4_WT = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-ledger-wt-'));
+after(() => fs.rmSync(G4_WT, { recursive: true, force: true }));
+gitIn(G4_WT, 'init', '-q'); gitIn(G4_WT, 'commit', '-q', '--allow-empty', '-m', 'one');
+const G4_HEAD = gitIn(G4_WT, 'rev-parse', 'HEAD').stdout.trim().slice(0, 12);
+const G4_STATE = STATE.replace('"C:/w/fe-x-1"', `"${G4_WT.replace(/\\/g, '/')}"`);
+const VERIFY_ROWS = (regression = "| Regression test | npx jest src/cart/cart.test.tsx | pass | red at the base bbbbbbbbbbbb (1/1, G1's assertion); 3/3 green at HEAD | n/a |", lint = '| Lint | lint | pass | exit 0 | none |') => [
+  `<!-- verify:begin repo=fe head=${G4_HEAD} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', regression,
+  '| Related tests | npx jest | pass | exit 0 | none |', '| Type check | tsc | pass | exit 0 | none |', lint, '| Build | none | not run: no build_cmd bound and no default found |  |  |',
+  `| Full suite | npx jest | pass | at ${G4_HEAD}: exit 0 | none |`, '<!-- verify:end -->', ''].join('\n');
 const G4_FILES = {
   'evidence/G1.md': '# G1 K-1\n- Test: evidence/repro/cart.repro.test.tsx; beside the code at src/cart/cart.repro.test.tsx; command as bound: npx jest\n- Status: red\n',
   // The block verify.mjs writes (plan 073 slice 3): G4 reads its rows, then the reproduction's line.
-  'evidence/final.md': ['<!-- verify:begin repo=fe head=aaaaaaaaaaaa -->', '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|',
-    '| Regression test | npx jest src/cart/cart.test.tsx | pass | red at the base bbbbbbbbbbbb (1/1); 3/3 green at HEAD | n/a |',
-    '| Related tests | npx jest | pass | exit 0 | none |', '| Type check | tsc | pass | exit 0 | none |', '| Lint | lint | pass | exit 0 | none |',
-    '| Full suite | npx jest | pass | at aaaaaaaaaaaa: exit 0 | none |', '<!-- verify:end -->', ''].join('\n'),
+  'evidence/final.md': VERIFY_ROWS(),
 };
 const G4_BATCH = [
   'evidence {"id":"E-S20","claim":"final verification","status":"confirmed","artifact":"evidence/final.md","kind":"check"}',
@@ -982,7 +990,8 @@ const g4Run = (state, files) => {
   return run;
 };
 const batchCli = (run, text) => spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-'], { input: text, encoding: 'utf8' });
-const RED_FINAL = { ...G4_FILES, 'evidence/final.md': 'The reproduction cart.repro.test.tsx stays red at HEAD.\n' };
+// A red reproduction: its Regression row fails, every other row of the block is clean.
+const RED_FINAL = { ...G4_FILES, 'evidence/final.md': `${VERIFY_ROWS('| Regression test | npx jest src/cart/cart.test.tsx | fail | red at the base bbbbbbbbbbbb (1/1); 0/3 green at HEAD | n/a |')}The reproduction cart.repro.test.tsx stays red at HEAD.\n` };
 
 test('append refuses a G4 pass on a bug-resolution run whose final.md shows G1 red or not at all, names both ways out and writes nothing', T, () => {
   const run = g4Run(STATE, RED_FINAL);
@@ -999,13 +1008,28 @@ test('append refuses a G4 pass on a bug-resolution run whose final.md shows G1 r
 
 test('append accepts a G4 pass with a non-empty repro_open, but not an empty one', T, () => {
   const withOpen = G4_BATCH.replace('"progress"', '"repro_open":"G1 stays red on an oracle the fix does not meet; owner decides","progress"');
-  assert.equal(batchCli(g4Run(STATE, RED_FINAL), withOpen).status, 0);
+  const ok = batchCli(g4Run(G4_STATE, RED_FINAL), withOpen);
+  assert.equal(ok.status, 0, ok.stderr);
   const empty = G4_BATCH.replace('"progress"', '"repro_open":"  ","progress"');
-  assert.equal(batchCli(g4Run(STATE, RED_FINAL), empty).status, 2);
+  assert.equal(batchCli(g4Run(G4_STATE, RED_FINAL), empty).status, 2);
+});
+
+test('repro_open covers the reproduction only: a failing tool row, a missing block or a moved HEAD still refuses the G4 pass', T, () => {
+  const withOpen = G4_BATCH.replace('"progress"', '"repro_open":"G1 stays red; owner decides","progress"');
+  const lint = batchCli(g4Run(G4_STATE, { ...RED_FINAL, 'evidence/final.md': VERIFY_ROWS(undefined, '| Lint | lint | fail | exit 1, 1 failing | new: lint: src/a.ts: no-var |') }), withOpen);
+  assert.equal(lint.status, 2);
+  assert.match(lint.stderr, /Lint \(fe\) failed/);
+  const prose = batchCli(g4Run(G4_STATE, { ...G4_FILES, 'evidence/final.md': 'The reproduction stays red.\n' }), withOpen);
+  assert.equal(prose.status, 2);
+  assert.match(prose.stderr, /no block written by verify\.mjs/);
+  const moved = batchCli(g4Run(STATE, RED_FINAL), withOpen);
+  assert.equal(moved.status, 2);
+  assert.match(moved.stderr, /cannot read HEAD in C:\/w\/fe-x-1/);
 });
 
 test('append accepts the G4 pass of a record that shows G1 green, and other gates, results and playbooks are untouched', T, () => {
-  assert.equal(batchCli(g4Run(STATE, G4_FILES), G4_BATCH).status, 0);
+  const clean = batchCli(g4Run(G4_STATE, G4_FILES), G4_BATCH);
+  assert.equal(clean.status, 0, clean.stderr);
   const bare = g4Run(STATE, {}); // no record at all
   assert.equal(batchCli(bare, 'gate {"id":"G3","result":"pass","evidence":"E-S1"}').status, 0, 'another gate');
   assert.equal(batchCli(bare, 'gate {"id":"G4","result":"fail","evidence":"E-S1","summary":"not met"}').status, 0, 'a fail result');

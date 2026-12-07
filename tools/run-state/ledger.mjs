@@ -18,7 +18,7 @@
 //                                                                  every artifact file exists with its recorded sha256
 //                                                                  (a `local: true` binary may be absent on this machine);
 //                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
-// `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`.
+// `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`, which still needs every other row of the verify.mjs block clean (plan 073).
 // It also refuses a bug-resolution G1 pass while `checks.mjs g1` fails, and a G2 pass with no G1 pass and no owner answer on G-REPRO (plan 056).
 // `append` prints one `warning: another session ...` line when a different session wrote to the run less than 30 minutes
 // earlier (plan 052 D3, relaxed: the lines are written, the exit code is unchanged); a line with `takeover: true` silences it.
@@ -36,6 +36,7 @@ import { parseRunName, newRunName, previousRun, runsDir, locateVault } from '../
 import { resolveFor } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
 import { uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
+import { blockProblems, headProblems } from './verify.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
 
@@ -423,12 +424,16 @@ export function append(run, kind, entry, opts = {}) {
 
 /** The final-verification gate of a bug-resolution run checks its own record before it is written as passed (plan 051). */
 function g4Refusal(run, objs) {
-  // A line with `repro_open` (what the owner must decide about the reproduction) is the honest way through.
-  if (!objs.some((o) => o.kind === 'gate' && o.id === 'G4' && o.result === 'pass' && !(typeof o.repro_open === 'string' && o.repro_open.trim()))) return;
+  const passes = objs.filter((o) => o.kind === 'gate' && o.id === 'G4' && o.result === 'pass');
+  if (!passes.length) return;
   let playbook;
   try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
   if (playbook !== 'bug-resolution') return;
-  const problems = g4Problems(run);
+  // A line with `repro_open` (what the owner must decide about the reproduction) is the honest way through for the
+  // reproduction only: every other row of the verify.mjs block, and each block at its tree's HEAD, still holds (plan 073).
+  const open = passes.every((o) => typeof o.repro_open === 'string' && o.repro_open.trim());
+  const fin = fs.existsSync(path.join(run, 'evidence', 'final.md')) ? fs.readFileSync(path.join(run, 'evidence', 'final.md'), 'utf8') : null;
+  const problems = open ? [...blockProblems(fin).filter((p) => !p.startsWith('final.md: Regression test (')), ...headProblems(run, fin)] : g4Problems(run);
   if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4); fix the record, or add repro_open to the gate line and put that item on the ship sheet', ...problems.map((p) => `  ${p}`)].join('\n'));
 }
 

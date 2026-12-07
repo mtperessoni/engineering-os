@@ -79,6 +79,22 @@ test('the full suite runs every time, once, at the shipping HEAD, through verify
   assert.match(shared('estimating.md'), /suite's last known duration/);
 });
 
+test('the ship sheet shows a suite not run only as kind: none, and the judge\'s verdict only when QA had findings (review round 1)', T, () => {
+  const ship = bug('assets', 'ship.md');
+  assert.match(ship, /full suite \{at that HEAD vs baseline in final\.md \| not run: full_suite bound as kind: none, the project's choice\}/);
+  assert.match(ship, /- QA: \{the QA verdict line; when QA had findings, then the judge's verdict line\}/);
+  assert.doesNotMatch(ship, /- QA: \{the judge's verdict line\}/);
+});
+
+test('the verify block has a Build row from build_cmd, and failures compare by test, type-error and lint ID (review round 1)', T, () => {
+  const rec = bug('references', 'evidence-records.md');
+  assert.match(rec, /^\| Build \| \{build_cmd\} \|/m);
+  assert.match(rec, /`<file> > <test name>`/);
+  assert.match(shared('workspace.md'), /`verify\.mjs ids <test\|tsc\|lint> <output file>/);
+  assert.match(shared('run-contract.md'), /`build_cmd`: none; the build runs only when bound/);
+  assert.match(bug('references', 'phases', 'p6-verify.md'), /the related tests of step 18 \(every test that imports a touched file\)/);
+});
+
 test('a file that fails to load in the full run is run alone, without a hunt for the cause', T, () => {
   assert.match(shared('workspace.md'), /fails to load/);
   assert.match(shared('workspace.md'), /no hunt for its cause/i);
