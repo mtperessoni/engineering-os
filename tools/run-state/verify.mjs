@@ -477,7 +477,7 @@ function cleanExit(out, cwd) {
   const fail = (why) => ({ status: 'fail', result: 'exit 0', vs: why, problem: `${SUITE}: exit 0, but the output ${why}` });
   if (ids.length) return fail(`names ${ids.length} failure${ids.length === 1 ? '' : 's'} (${[...new Set(ids)].join(', ')})`);
   if (total > 0) return fail(`names 0 failures and counts ${total}`);
-  if (!/\b[1-9]\d*\s+(?:passed|passing)\b|^# pass [1-9]/m.test(out.replace(ANSI, ''))) return fail('shows no passing test');
+  if (!/\b[1-9]\d*\s+(?:passed|passing)\b|^(?:#|ℹ) pass [1-9]/m.test(out.replace(ANSI, ''))) return fail('shows no passing test');
   return { status: 'pass', result: 'exit 0', vs: 'none' };
 }
 

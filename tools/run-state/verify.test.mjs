@@ -404,6 +404,11 @@ test('suite record: a skill\'s output read by the tool at HEAD, refused while a 
   assert.match(rec({ exit: '0' }).problems.join('\n'), /Full suite: exit 0, but the output names 0 failures and counts 2/);
   fs.writeFileSync(out, `${HEAD}\nall done\n`);
   assert.match(rec({ exit: '0' }).problems.join('\n'), /Full suite: exit 0, but the output shows no passing test/);
+  // node's spec reporter prints `ℹ pass 10`; a zero count is still no passing test
+  fs.writeFileSync(out, `${HEAD}\nℹ tests 10\nℹ pass 10\nℹ fail 0\n`);
+  assert.deepEqual(rec({ exit: '0' }).problems, []);
+  fs.writeFileSync(out, `${HEAD}\nℹ tests 0\nℹ pass 0\n`);
+  assert.match(rec({ exit: '0' }).problems.join('\n'), /shows no passing test/);
   fs.writeFileSync(out, `${HEAD}\nTests: 10 passed\n`);
   assert.deepEqual(rec({ exit: '0' }).problems, []);
   assert.match(finalOf(f.run), new RegExp(`\\| Full suite \\| recorded: [^|]+ \\| recorded \\| at ${H12}: exit 0 \\|`));
