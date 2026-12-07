@@ -29,7 +29,7 @@ Rules are cited by ID and never restated.
 
 ## S0 Start
 
-This playbook keeps no run folder: its map lives in the session scratchpad and its sheet in chat, so the contract's run state does not apply. It works on this machine only and never sends anything out ([R-OUT-01]).
+Read `shared/gates.md` first. This playbook keeps no run folder: its map lives in the session scratchpad and its sheet in chat, so the contract's run state does not apply. It works on this machine only and never sends anything out ([R-OUT-01]).
 
 ## Protected: never a candidate
 

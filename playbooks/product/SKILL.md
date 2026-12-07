@@ -41,7 +41,7 @@ From the owner's narration to built code, in the project's own repository. The d
 
 ## S0 Where the product is
 
-Read `references/phases/s0-start.md` when the run starts.
+Read `shared/gates.md` first, then `references/phases/s0-start.md`.
 
 0. Contract
 1. Project

@@ -27,7 +27,7 @@ Register and manage the scheduled jobs of the project this session was opened in
 
 ## S0 Start
 
-This playbook keeps no run folder: the job file, state and run records live in the project, and the sheet is in chat. It never posts, approves or sends anything out ([R-OUT-01]).
+Read `shared/gates.md` first. This playbook keeps no run folder: the job file, state and run records live in the project, and the sheet is in chat. It never posts, approves or sends anything out ([R-OUT-01]).
 
 ## Manage
 
