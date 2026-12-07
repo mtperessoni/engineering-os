@@ -25,7 +25,7 @@ The files and contract sections these name at a step (`shared/run-contract.md` �
 
 **Ledger.** Where a step or a reference says to record or append a line, write it to `subagents/plan-lines.txt`, one `<kind> <json>` per line, with the fields of contract §4's table, for the main thread to append. As each step ends, add a line to `subagents/plan-progress.txt`.
 
-**Done when** items 1 to 4 hold, or an input only the owner can give is missing and every other step has run, or you pass about 60 calls: write the next `subagents/plan-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
+**Done when** items 1 to 4 hold, or an input only the owner can give is missing and every other step has run, or you reach 60 calls by your count: write the next `subagents/plan-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
 
 **Return** into `subagents/plan-report.md`, at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - anchor and base SHA per repository, surface; the design reference: readable, unreadable or none;

@@ -21,4 +21,4 @@ Rendered by the main thread into `subagents/plan-draft-brief.md` and passed as t
 
 **Done when** `sheets/plan.md` is complete by the acceptance items.
 
-**Return** at most 15 lines: done, the open questions by number, gaps; past about 60 calls write `{run}/subagents/plan-state-<k>.md` and start the report with `ceiling`. The last line is exactly `report: done`. The main thread writes the return to `subagents/plan-draft.txt`.
+**Return** at most 15 lines: done, the open questions by number, gaps; at 60 calls by your count write `{run}/subagents/plan-state-<k>.md` and start the report with `ceiling`. The last line is exactly `report: done`. The main thread writes the return to `subagents/plan-draft.txt`.

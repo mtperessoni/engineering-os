@@ -12,7 +12,7 @@ Rendered by the main thread into `subagents/diagnose-brief.md` and passed as the
 4. `{skill}/references/phases/p3-go-ahead.md` (step 15's weighing, the first two paragraphs)
 The files these name at a step (`references/evidence-records.md`, `shared/workspace.md`, contract sections) are read when that step starts.
 
-**Settled inputs:** base `origin/{pr_base}` in `{repos}`; the tree {path: the detached one the reproduction subagent made, or the reused session tree}; the fidelity judge's `independent input` verdict {yes | no | unclear: a no keeps the attribution `probable`}; state of an earlier subagent {`subagents/diagnose-state-<k>.md`, when one handed over: do not redo what it lists}; environment {environment}; identity env-var names {identities} (checked set, never read); defaults {defaults}. Do not re-ask any of them.
+**Settled inputs:** base `origin/{pr_base}` in `{repos}`; the tree {path: the detached one the reproduction subagent made, or the reused session tree}; the fidelity judge's `independent input` verdict {yes | no | unclear: a no keeps the attribution `probable`}; state of an earlier subagent {`subagents/diagnose-state-<k>.md`, when one handed over: do not redo what it lists}; environment {environment}; identity env-var names {identities} (checked set, never read); defaults {defaults}; the kit card `work/kit-card.md` the reproducer wrote, when it ran a spec: read it instead of the kit's docs, and open a kit doc only for a fact it lacks, which you add to the card (`{skill}/shared/ac-verify.md` §2, Kit card). Do not re-ask any of them.
 
 **Ledger lines** go to `subagents/diagnose-lines.txt`, one `<kind> <json>` per line, as the reproduction brief's.
 
@@ -23,7 +23,7 @@ The files these name at a step (`references/evidence-records.md`, `shared/worksp
 
 **Never.** As the reproduction brief's: write `ledger.jsonl` (but for your `process` lines, run contract §4) or `state.yaml`; write raw command output into `{run}`; change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; leave a process running; read a credential's value; remove a worktree ([R-OPS-01], [R-OPS-03], `shared/workspace.md` §2a step 5, §3 item 8).
 
-**Done when** items 1 to 3 hold, or a stop of the phase files fires (two stalled diagnosis rounds; a missing or rejected credential or identity, which you return at once), or you pass about 60 calls: write the next `subagents/diagnose-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
+**Done when** items 1 to 3 hold, or a stop of the phase files fires (two stalled diagnosis rounds; a missing or rejected credential or identity, which you return at once), or you reach 60 calls by your count: write the next `subagents/diagnose-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
 
 **Return** into `subagents/diagnose-report.md`, at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - cause and attribution, with the candidates refuted, and the loop count as `diagnosis <n>/<n>`;
