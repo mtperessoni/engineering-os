@@ -244,4 +244,14 @@ Estimate: 9 slices of about 2 hours each (slice 2 is two, slice 4 is three).
     | c1f5 (active) | 13 | 8 | 0 of 2 | 7 of 43 |
 
     That is 70 of 96 process lines (73%) and 1 of 5 deviations. In `0d51` the converted late line drops an ID its G-LEARN cites. A run under the new model would not cite it, so that error comes from the replay itself.
-- Handoff: next is slice 2a (limits, measured; read-only, then one owner sheet that needs decision 7). Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
+- 2026-12-07: the owner asked to implement everything and commit ("siga em frente implemente tudo e me commite"): no push and no PR. Slices run in subagents, each in its own worktree, with an independent review; the main thread merges. Slice 5 stays for a session opened in the client repository ([R-PROJ-01]).
+- 2026-12-07, slice 2a (`ff65f8e`, `measure/limits.md`): the measured table and the owner sheet. Every item takes the recommended option, **assumed** under the request above:
+  1. The ceiling stays at about 60 calls and should fire at 60: 36 subagents reported it, at 62 to 110 calls. A hand-over was cheaper than continuing in 26 of 28 cases.
+  2. **At most 2 hand-overs** is removed: it fired 0 times in 30 chains.
+  3. The stall stop and the attempts ceiling stay. The agent shape is unchanged.
+  4. **Decision 7: no, not as a standing policy.** The cause sits outside Core, so the owner must act on it (confirmed):
+     - the launcher's `--model=claude-opus-5-5` flag overrides `"model": "sonnet"` in settings, which made 35 of 38 sessions run on Opus;
+     - the client repository's auto-memory index line says "every subagent must use model opus; no exceptions", which made 166 of 182 `eos-*` dispatches pass `opus`.
+
+     Core's text, the agent frontmatter and the env are correct, so slice 2b changes no Core file for this.
+- Handoff: next is slice 2b (the ceiling fires at 60, the hand-over cap removed, the kit card in the briefs, plan 072 slice 4), then slice 3's merge and slice 4. Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
