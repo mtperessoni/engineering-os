@@ -90,6 +90,7 @@ test('a suite bound as a skill or recipe runs through suite --cmd or suite recor
   assert.match(bug('references', 'phases', 'p6-verify.md'), /`verify\.mjs suite --cmd <command>`.*`verify\.mjs suite record <run> --repo <key> --project <project_file> --output <file> --exit <code>`/);
   assert.match(read('playbooks', 'feature-development', 'references', 'tests.md'), /A `full_suite` bound as a skill or recipe runs through it.*`verify\.mjs ids test <output file>`/);
   assert.match(shared('workspace.md'), /A baseline is recorded as IDs \(`verify\.mjs ids`\)/);
+  assert.match(bug('references', 'phases', 'p6-verify.md'), /its output starts with `git rev-parse HEAD`; `suite record` refuses an output that does not carry the full HEAD SHA/);
 });
 
 test('the verify block has a Build row from build_cmd, and failures compare by test, type-error and lint ID (review round 1)', T, () => {
