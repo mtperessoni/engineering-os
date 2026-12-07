@@ -47,7 +47,7 @@ Status by record: `red` is `confirmed` (with a forced condition, the claim names
 - Promoted: evidence/repro/{file} -> {tracked path} ({unchanged | form changed: how})
 - Red at the base {sha12}: {E-G1 holds, test unchanged | rerun: k/N red, failing assertion as E-G1}
 - Green at HEAD {sha12}: {N}/{N}, command {command}, output {file}
-- {Only when a review fix changed the test} Red at the base again after round {n}: {k}/{N}, failing assertion as E-G1, in {the kept base tree | a base tree remade at {sha12}}, output {file} | No new red: the edit changes no executed line ({what changed}), E-G1 holds
+- {Only when a review fix changed the test} Red at the base again after round {n}: {k}/{N}, failing assertion as E-G1, in {the kept base tree | a base tree remade at {sha12}}, output {file} | No new red ({what changed}; `assets/fix-brief.md` item 2), E-G1 holds
 ```
 
 One `evidence` line, `kind: check`. A promoted test that no longer fails at the base for the E-G1 reason is not a regression test; the step reopens the go-ahead.

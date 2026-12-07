@@ -1,7 +1,7 @@
 # Reproduction: {ticket key or slug} {one-line title}
 
 Facts (no answer needed)
-{Every line below, "none" included, ends with "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7.}
+{Labels: `shared/sheets.md`, Labels.}
 - Status: {not run | not reproduced}, evidence/G1.md ({label}, E-G1).
 - Test written: evidence/repro/{file}, {method}, for {the expected behaviour it asserts}; command as bound: {command} ({label}, E-S9).
 - Methods tried, in order: {e2e: ran green | ran past its ceiling: {k} attempts, last failure | not run: why} · {forced API failure: ...} · {scripted call: ...} ({label}, E-G1).
@@ -11,7 +11,7 @@ Facts (no answer needed)
 - Context map: {the symptom's path in one line}, work/context-map.md ({label}, E-S7).
 - Outside the project: {none: {why} | producer or dependency: what the run needs from it, owner {team}, meanwhile {what the run does}; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations, other than the inputs above: {each, with the fact it rests on ({label}, {evidence ID}) | none ({label}, E-S3)}.
-- No tracked file changed and nothing was posted: main checkouts as in E-S5, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).
+- No tracked file changed and nothing was posted: the E-S5 recheck of step 5 ({label}, E-S5, E-S5-{n}).
 - Worktrees: the test and its output are in evidence/repro/ and out of the tree; the detached trees this run made stay until the ticket is merged ({label}, E-S11-1).
 
 Choices (answer by number; the recommended answer is marked)

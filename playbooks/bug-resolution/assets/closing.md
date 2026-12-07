@@ -2,7 +2,7 @@
 
 Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} ({label}, {evidence ID})
 
-{Every fact line of this report ends with "(confirmed, E-<id>)" or "(probable, E-<id>)" (contract §7), with an ID a step of this run wrote: each line of the sections below, each bullet on its own, "none" included.}
+{Labels: `shared/sheets.md`, Labels.}
 
 ## Problem
 {Summary from intake.md. Expected vs actual, one line each.}

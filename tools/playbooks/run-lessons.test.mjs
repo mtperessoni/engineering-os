@@ -16,13 +16,16 @@ test('a stop the owner parks writes the run note, so the cockpit sees where the 
 });
 
 test('a review fix that keeps the regression test\'s assertions needs no new red at the base, and no second base tree', T, () => {
-  for (const [file, text] of [['p5-review.md', read('bug-resolution', 'references', 'phases', 'p5-review.md')], ['fix-brief.md', read('bug-resolution', 'assets', 'fix-brief.md')]]) {
-    // Only an edit that changes no executed line keeps E-G1: a wait, a seed or a selector can make the test pass at the base.
-    assert.match(text, /changes no executed line[^\n]*no new red/i, file);
-    assert.doesNotMatch(text, /keeps? its assertions/i, file);
-    assert.match(text, /never a second/i, file);
-  }
-  assert.match(read('bug-resolution', 'references', 'evidence-records.md'), /no new red: the edit changes no executed line/i);
+  // The rule lives once, in the fix brief (plan 073 slice 4a); p5 and the record template cite it.
+  const text = read('bug-resolution', 'assets', 'fix-brief.md');
+  // Only an edit that changes no executed line keeps E-G1: a wait, a seed or a selector can make the test pass at the base.
+  assert.match(text, /changes no executed line[^\n]*no new red/i);
+  assert.doesNotMatch(text, /keeps? its assertions/i);
+  assert.match(text, /never a second/i);
+  const p5 = read('bug-resolution', 'references', 'phases', 'p5-review.md');
+  assert.match(p5, /is proved as `assets\/fix-brief\.md` item 2 says, never in a second remade base tree/);
+  assert.doesNotMatch(p5, /keeps? its assertions/i);
+  assert.match(read('bug-resolution', 'references', 'evidence-records.md'), /No new red \(\{what changed\}; `assets\/fix-brief\.md` item 2\), E-G1 holds/);
 });
 
 test('a fidelity question opens with the owner\'s own criterion before the item rows', T, () => {
