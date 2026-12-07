@@ -24,7 +24,7 @@ Commit the specs, unless the folder is git-ignored or the team's conventions for
 
 ## 3. The full suite once
 
-After every server has stopped, never alongside a dev server or e2e run on this machine: the saturated machine fails them. Start `full_suite` once, detached from the session and hidden ([R-OPS-03]), its exact command recorded, its PID in a `process` line, raw output to `<tmp>/eos/<run name>/` and its summary (command, exit code, counts, failing tests with their message) to `evidence/suite-<repo>-<sha12>.txt`. While it runs, render the ship bodies, then wait for it in this turn with Monitor.
+After every server has stopped, never alongside a dev server or e2e run on this machine: the saturated machine fails them. Start `full_suite` once, detached from the session and hidden ([R-OPS-03]), its exact command recorded, its PID in a `process` line, raw output to `<tmp>/eos/<run name>/` and its summary (command, exit code, counts, failing tests with their message) to `evidence/suite-<repo>-<sha12>.txt`. While it runs, render the ship bodies, then wait for it in this turn with Monitor. A `full_suite` bound as a skill or recipe runs through it, and its summary is read from its own output by `verify.mjs ids test <output file>`, never retyped.
 
 A failure: rerun only the failed test files at the base SHA in the detached worktree of Build (`<main>-<subject>-<run>-base-<sha12>`, made now when there is none, and kept). Failing there too: not yours, report it, never fix or skip it. Not failing there: it is this change's, so fix it.
 

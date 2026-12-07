@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { resolveCmd, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, isMain } from './verify.mjs';
+import { resolveCmd, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, isMain, verifySuiteRecord, killTree } from './verify.mjs';
 import { g4Problems } from './checks.mjs';
 
 const T = { timeout: 10000 };
@@ -69,8 +69,10 @@ function fakeExec(answers = {}) {
     if (cmd === 'git rev-parse HEAD') return { code: 0, out: `${answers.head ?? HEAD}\n` };
     if (cmd.startsWith('git diff --name-only')) return { code: 0, out: `${(answers.diff ?? ['src/cart/cart.ts', TEST]).join('\n')}\n` };
     if (cmd === 'git ls-files') return { code: 0, out: `${walk(cwd).join('\n')}\n` };
+    if (cmd.startsWith('git rev-list --count')) return { code: 0, out: `${typeof answers.ahead === 'function' ? answers.ahead(cmd, cwd) : answers.ahead ?? '1'}\n` };
+    if (cmd.startsWith('git log -1 --format=%ct')) return { code: 0, out: `${answers.ct ?? '1000'}\n` };
     for (const [k, v] of Object.entries(answers)) {
-      if (k === 'head' || k === 'diff') continue;
+      if (['head', 'diff', 'ahead', 'ct'].includes(k)) continue;
       const [part, where] = k.split('@');
       if (cmd.includes(part) && (!where || cwd.endsWith(where))) return typeof v === 'function' ? v(cmd, cwd) : v;
     }
@@ -339,6 +341,83 @@ test('isMain matches the script path with spaces and escapes in its URL', T, () 
   assert.ok(win ? isMain('C:\\a b\\verify.mjs', 'file:///C:/a%20b/verify.mjs') : isMain('/a b/verify.mjs', 'file:///a%20b/verify.mjs'));
   assert.ok(!(win ? isMain('C:\\x\\other.mjs', 'file:///C:/x/verify.mjs') : isMain('/x/other.mjs', 'file:///x/verify.mjs')));
   assert.ok(!isMain(undefined, 'file:///C:/x/verify.mjs'));
+});
+
+// Review round 2 (plan 073 slice 3).
+test('a non-zero exit fails when the runner counts more failures than it names, even with every named one in the baseline', T, () => {
+  const f = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts > sums', "src/a.ts: TS2322: X"])] });
+  const rel = (out) => checks(f, fakeExec({ ...RED_AT_BASE, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } }).exec).problems.join('\n');
+  assert.equal(rel('FAIL src/cart/totals.test.ts > sums\n Tests  1 failed | 3 passed\n'), '', 'the total matches the named failures');
+  assert.match(rel('FAIL src/cart/totals.test.ts > sums\n Tests  2 failed | 3 passed\n'), /Related tests: the runner counts 2 failures, 1 named/);
+  assert.match(rel('FAIL src/cart/totals.test.ts > sums\n Tests  1 failed | 3 passed\n Errors  1 error\n'), /Related tests: the runner counts 2 failures, 1 named/, 'a vitest unhandled error');
+  assert.match(rel('FAIL src/cart/totals.test.ts > sums\nTests: 1 failed, 3 passed\nERROR: Coverage for lines (50%) does not meet global threshold (80%)\n'), /counts 2 failures, 1 named/, 'a coverage threshold');
+  const tsc = (out) => checks(f, fakeExec({ ...RED_AT_BASE, 'tsc --noEmit': { code: 2, out } }).exec).problems.join('\n');
+  assert.equal(tsc('src/a.ts(3,4): error TS2322: X\nFound 1 error.\n'), '');
+  assert.match(tsc('src/a.ts(3,4): error TS2322: X\nerror TS18003: No inputs were found in config file.\nFound 2 errors.\n'), /Type check: the runner counts 2 failures, 1 named/);
+  assert.match(tsc('src/a.ts(3,4): error TS2322: X\nerror TS18003: No inputs were found in config file.\n'), /Type check: the runner counts 2 failures, 1 named/, 'a positionless error with no total');
+});
+
+test('G4 asks for a block only from a repository with commits since its base or a worktree this run made; checks names the skipped ones', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const be = path.join(f.root, 'be').replace(/\\/g, '/');
+  put(f.run, 'state.yaml', `playbook: bug-resolution\nrepos:\n  fe:\n    base: ${BASE}\n    worktree: "${f.tree.replace(/\\/g, '/')}"\n  be:\n    base: ${BASE}\n    worktree: "${be}"\n  docs:\n    base: ${BASE}\n`);
+  checks(f, fakeExec({ ...RED_AT_BASE, ahead: (cmd, cwd) => (cwd.endsWith('be') ? '0' : '2') }).exec);
+  const fin = finalOf(f.run);
+  assert.match(fin, /^Skipped repositories: be \(no commit since its base, no worktree made by this run\); docs \(no worktree\)$/m);
+  const read = { headOf: atHead, countSince: (wt) => (wt.endsWith('be') ? 0 : 2) };
+  assert.deepEqual(headProblems(f.run, fin, read), []);
+  assert.match(headProblems(f.run, fin, { ...read, countSince: () => 1 }).join('\n'), /final\.md has no verify block for be/);
+  fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:00:00Z', kind: 'step', step: 'S5', result: 'ok', made: 'this run', worktree: be })}\n`);
+  assert.match(headProblems(f.run, fin, read).join('\n'), /final\.md has no verify block for be/, 'a worktree this run made');
+});
+
+test('suite --cmd runs the given command for a suite bound as a skill, and records it in the row', T, () => {
+  const f = fixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: { skill: team-suite }\n'), ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const { exec, calls } = fakeExec({ 'team-suite --ci': { code: 0, out: 'ok' } });
+  assert.deepEqual(verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec, outDir: tmp(), cmd: 'team-suite --ci' }).problems, []);
+  assert.ok(calls.some((c) => c.cmd === 'team-suite --ci'));
+  assert.match(finalOf(f.run), new RegExp(`\\| Full suite \\| team-suite --ci \\| pass \\| at ${H12}: exit 0 \\|`));
+  assert.deepEqual(blockProblems(finalOf(f.run)), []);
+});
+
+test('suite record: a skill\'s output read by the tool at HEAD, refused while a process is up, at another HEAD or before the commit', T, () => {
+  const f = fixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: { skill: team-suite }\n'), ledger: [BASELINE(['src/old.test.ts > a'])] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const out = put(f.root, 'suite-out.txt', 'FAIL src/old.test.ts > a\nTests: 1 failed, 9 passed\n');
+  const rec = (extra = {}, answers = {}) => verifySuiteRecord({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec(answers).exec, outDir: tmp(), output: out, exit: '1', ...extra });
+  assert.deepEqual(rec().problems, []);
+  assert.match(finalOf(f.run), new RegExp(`\\| Full suite \\| recorded: skill team-suite, .*suite-out\\.txt \\| recorded \\| at ${H12}: exit 1, 1 failing \\| all failures in baseline \\|`));
+  assert.deepEqual(blockProblems(finalOf(f.run)), []);
+  fs.writeFileSync(out, 'FAIL src/new.test.ts > b\nTests: 1 failed\n');
+  assert.match(rec().problems.join('\n'), /Full suite: new: src\/new\.test\.ts > b/);
+  assert.match(blockProblems(finalOf(f.run)).join('\n'), /Full suite \(fe\) failed/);
+  assert.throws(() => rec({}, { head: `eeeeeeeeeeee${'5'.repeat(28)}` }), /the tree's HEAD is eeeeeeeeeeee, the block's is aaaaaaaaaaaa/);
+  assert.throws(() => rec({}, { ct: String(Math.floor(Date.now() / 1000) + 3600) }), /older than the HEAD commit/);
+  assert.throws(() => rec({ exit: 'x' }), /--exit/);
+  fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:00:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
+  assert.throws(() => rec(), /pid 41 .*still up/);
+});
+
+test('--failure writes its own text into the regression row', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec({ [`runner ${TEST}@base`]: { code: 1, out: 'got 1 serving\n' } }).exec, { failure: 'got 1 serving' });
+  assert.match(finalOf(f.run), /red at the base bbbbbbbbbbbb \(1\/1, "got 1 serving"\); 3\/3 green at HEAD/);
+});
+
+test('killTree stops a timed-out command\'s process tree by PID, hidden, never by name', T, () => {
+  const seen = [];
+  const run = (file, args, o) => { seen.push({ file, args, o }); return { status: 0, stdout: file === 'powershell.exe' ? '5555\r\n' : '' }; };
+  killTree(4242, { platform: 'win32', run });
+  assert.deepEqual(seen.filter((s) => s.file === 'taskkill').map((s) => s.args), [['/PID', '4242', '/T', '/F'], ['/PID', '5555', '/T', '/F']]);
+  assert.ok(seen.every((s) => s.o.windowsHide === true && !s.args.includes('/IM')));
+  const signals = [];
+  killTree(4242, { platform: 'linux', run, signal: (pid, sig) => signals.push([pid, sig]) });
+  assert.deepEqual(signals, [[-4242, 'SIGKILL']], 'the process group');
+  const killed = [];
+  shellExec('runner x', { cwd: '.', shell: '/bin/sh', timeoutMs: 60000, killTree: (pid) => killed.push(pid),
+    spawn: () => ({ pid: 77, status: null, signal: 'SIGTERM', stdout: '', stderr: '', error: Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' }) }) });
+  assert.deepEqual(killed, [77]);
 });
 
 test('CLI: a usage error exits 2 (missing flags, fewer than 3 runs); a refused check exits 1', T, () => {
