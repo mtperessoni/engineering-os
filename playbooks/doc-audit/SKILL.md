@@ -36,9 +36,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Owner supplies:** the scope (or the default), and the answers on the findings sheet (G3.1).
 
-**Hyper mode** (`shared/hyper.md`, read at S0 when the request asks for it): its gates pass as that file's §5 says.
-
-Each phase's steps are in a phase file, read when the phase starts and not before; the last column is what the main thread reads on entry.
+**Hyper mode**: `shared/hyper.md`, §5 for these gates.
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
@@ -108,4 +106,4 @@ Contract §6, with the scope slug as subject: at the points §6 names, every sli
 - **Checker cannot run** (Node missing, a crash): `X-DEP` (`shared/exceptions.md`); G1.1 records `not run`, P2 reads every document in scope, and the sheet says the mechanical pass did not run.
 - **Term list stale or missing**: a sheet item asking the owner to re-derive it; no fix is committed until the term check passes.
 - **Scope too large for one session**: P2 on the process documents and those with error findings; the rest under Not checked, with an estimate for a follow-up run.
-- **Budget or context**: `X-BUDGET` (contract §6, `shared/exceptions.md`); P4 stops even mid-item, and the report lists what was fixed and what is left ([R-DEL-02]).
+- **Budget or context**: `X-BUDGET`; P4 stops even mid-item, and the report lists what was fixed and what is left ([R-DEL-02]).

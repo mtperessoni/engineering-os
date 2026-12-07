@@ -27,7 +27,7 @@ Register and manage the scheduled jobs of the project this session was opened in
 
 ## S0 Start
 
-Read `shared/gates.md` first for its gates and outward-action rule. This playbook keeps no run folder: the job file, state and run records live in the project, and the sheet is in chat. It never posts, approves or sends anything out ([R-OUT-01]).
+This playbook keeps no run folder: the job file, state and run records live in the project, and the sheet is in chat. It never posts, approves or sends anything out ([R-OUT-01]).
 
 ## Manage
 
@@ -58,7 +58,7 @@ Read `shared/gates.md` first for its gates and outward-action rule. This playboo
 
 ## Rules
 
-- A job never approves, requests changes or merges. It posts comments only when the owner sets `publishes: true` on the decision sheet ([R-OUT-01], plan 021 D1): then drop the skill's no-post flag from `run.prompt` and allow its post script; a job that names `drafts` counts as reviewed only when it wrote one.
+- What a job may send out is [R-OUT-01]'s scheduled-job clause (plan 021 D1). With `publishes: true` on the decision sheet, drop the skill's no-post flag from `run.prompt` and allow its post script; a job that names `drafts` counts as reviewed only when it wrote one.
 - No secret in a job file: it names the project's credential variables, whose values stay in the owner's user variables or the secrets file. A job that names none falls back to `BITBUCKET_USER`/`BITBUCKET_TOKEN` or `~/.netrc`, shared by every project: add the two names when you change such a job.
 - Register jobs only for the repository this session was opened in (R-PROJ-01).
 - A start that found nothing to review starts no Claude; do not add a job that reviews on every start.

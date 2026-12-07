@@ -37,9 +37,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Done means:** G-DOD passes over DOD-1 to DOD-4 at Finish (step 9). **Owner supplies:** the period (default: since the previous audit, else 14 days), the project when the session is not in it, optionally a line on each of three runs offered before the codes, and the answers on the findings sheet (G3.1).
 
-**Hyper mode** (`shared/hyper.md`, read at S0 when the request asks for it): its gates pass as that file's §5 says.
-
-Each phase's steps are in a phase file, read when the phase starts; the last column is what the main thread reads on entry.
+**Hyper mode**: `shared/hyper.md`, §5 for these gates.
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
@@ -94,4 +92,4 @@ Contract §6, with `run-audit` as subject, once per message ([R-PROG-01]).
 - **Project not named from Core**: ask which project, by its repository name ([R-ASK-01]).
 - **A judge fails or reaches its ceiling** (contract §4b): a new judge continues from its state file, or its runs go under Not checked; the main thread never judges them instead.
 - **Transcripts gone** (deleted after 30 days): the criteria that need one are `unknown`, never `pass`.
-- **Budget or context**: `X-BUDGET` (contract §6, `shared/exceptions.md`); the judges stop at the next run and the sheet lists the runs not judged.
+- **Budget or context**: `X-BUDGET` (`shared/exceptions.md`); the judges stop at the next run and the sheet lists the runs not judged.

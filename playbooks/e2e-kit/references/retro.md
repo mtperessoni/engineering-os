@@ -4,7 +4,7 @@ Read when: a run that wrote or ran a browser spec through a bound `e2e_kit` reac
 
 ## 1. Who and how much
 
-- **Who.** The agent that wrote the run's specs, continued by its ID, because it holds what it read and what it missed; the main thread when it wrote them itself. It returns at most 15 lines: added, left for the owner, gaps.
+- **Who.** The agent `shared/dod.md` §1 names, because it holds what it read and what it missed. It returns at most 15 lines: added, left for the owner, gaps.
 - **Budget.** At most 10 minutes. What does not fit is listed for the next harvest, never squeezed in.
 - **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
 - **Evaluation override** (run-contract §4): the retro writes its findings to `<run>/work/kit-retro.md` and touches no kit.

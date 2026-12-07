@@ -16,7 +16,12 @@ const T = { timeout: 30000 };
 // The scope, by slice: 4a below; slices 4b and 4c append their playbook folders.
 export const SCOPE = [
   'rules', 'playbooks/_shared', 'playbooks/bug-resolution',
+  // 4b
   'playbooks/feature-development', 'playbooks/ticket-tester', 'playbooks/pr-review', 'playbooks/pr-feedback',
+  // 4c
+  'agents/eos-executor.md', 'agents/eos-investigator.md', 'agents/eos-reviewer.md',
+  'playbooks/alert-resolution', 'playbooks/cron', 'playbooks/doc-audit', 'playbooks/e2e-kit', 'playbooks/housekeeping',
+  'playbooks/product', 'playbooks/product-html', 'playbooks/product-ticket', 'playbooks/run-audit', 'playbooks/start-work',
 ];
 
 // Each rule restated in other words: its fingerprint, and the file or files it lives in.
@@ -47,6 +52,12 @@ export const KEEP = [
     why: 'feature-development\'s main thread loads no shared sheet file (feature-development-skill.test.mjs, "it loads no contract machinery"), so its one label line is its whole rule' },
   { rule: 'dup-sentence', re: /^playbooks\/(ticket-tester|pr-review)\/references\/phases\/s0-start\.md$/,
     why: 'step 0 of each playbook gives its own contract read order, and a run reads only its own playbook\'s S0' },
+  { rule: 'dup-sentence', re: /^agents\/eos-(executor|investigator)\.md$/,
+    why: 'an agent file is its subagent\'s whole system prompt, and a subagent loads only its own type' },
+  { rule: 'dup-sentence', re: /^playbooks\/e2e-kit\/(references\/api-kit|assets\/kit-template\/docs\/capabilities\/api)\.md$/,
+    why: 'the kit template is copied whole into the project\'s kit, whose readers never open Core\'s references' },
+  { rule: 'dup-sentence', re: /^playbooks\/product-ticket\/references\/tracker-(jira|clickup)\.md$/,
+    why: 'a run reads only the tracker file its project binds, so each tracker file stays whole' },
   { rule: 'subagent ceiling', re: /^playbooks\/((bug-resolution|feature-development|ticket-tester|pr-review)\/assets\/[\w-]+-brief|_shared\/qa-brief|_shared\/qa)\.md$/,
     why: 'the brief is the subagent\'s prompt, and a ceiling not stated there as a count was passed (limits.md §1: reports at 62 to 110 calls)' },
 ];
