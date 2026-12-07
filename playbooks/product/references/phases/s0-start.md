@@ -4,7 +4,7 @@ Read when the run starts.
 
 ## S0 Where the product is
 
-0. **Contract.** Read `shared/run-contract.md` first, only its §5, for its gates and outward-action rule. This playbook keeps no run folder: the product's state is its documents, and the contract's run state does not apply. The Vault holds the project's registration and, at Finish, the run note; no product document is ever written there.
+0. **Contract.** The gates and the outward-action rule are `shared/gates.md`'s (contract §5, read on entry). This playbook keeps no run folder: the product's state is its documents, and the contract's run state does not apply. The Vault holds the project's registration and, at Finish, the run note; no product document is ever written there.
 1. **Project.** Work only in the repository the session was opened in ([R-PROJ-01]). Run `node "$EOS_CORE/tools/which-lite.mjs" --cwd <the session's folder> --locate`.
     - **It prints a project** (exit 0): go on.
     - **Exit 2** (two projects, or a disagreement): stop and tell the owner; never pick one.

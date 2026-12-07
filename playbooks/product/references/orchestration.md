@@ -57,7 +57,7 @@ log: []                                 # one line per wave end: done, left, nex
 | Plan generation and replan; a task escalated for reasoning | `eos-investigator` (deep), in a fresh context |
 | Final review of a wave or a foundation | `eos-reviewer` (deep), in a fresh context |
 | Implement a task whose acceptance check is written; search, summarize logs, run tests and report, mechanical edits | `eos-executor` (balanced) |
-| Orchestrator main thread | the skill's `eos-main-tier`; reasoning that is not drafting goes to subagents that return at most 15 lines |
+| Orchestrator main thread | the skill's `eos-main-tier`; reasoning that is not drafting goes to subagents ([R-AGT-02]) |
 
 The evidence: an Opus lead with Sonnet workers beat a single Opus (Anthropic, +90.2 % on an internal evaluation); `opusplan` and Aider's architect/editor split the same way; a Sonnet executor with an Opus advisor gained 2.7 points on SWE-bench Multilingual at 11.9 % lower cost per task. (confirmed; vendor-reported.) Routing by role, not by model name: rankings change per release, so a task's `tier` is a default the evals can change ([R-AGT-03]).
 
@@ -66,8 +66,8 @@ The evidence: an Opus lead with Sonnet workers beat a single Opus (Anthropic, +9
 ## 5. Brief, return and stop
 
 - **Brief** ([R-AGT-02]): goal, the `REQ` it satisfies, acceptance command, done condition, at most 5 paths; the executor does not inherit the conversation.
-- **Return**: at most 15 lines (done, files, tests, gaps), each fact `confirmed` or `probable`.
-- **Stop** when: a task has failed twice, a contract change is needed, the wave passes 1.5 times its estimate, or a blocker needs the owner. Ask at once with a recommendation ([R-ASK-01]).
+- **Return**: [R-AGT-02], each fact labelled ([R-EVID-01]).
+- **Stop** when: a task has failed twice, a contract change is needed, the wave passes 1.5 times its estimate ([R-DEL-02]), or a blocker needs the owner ([R-ASK-01]).
 - **Handoff**: the plan and its `log` are enough to resume in a fresh session; suggest one at each slice end ([R-CTX-01]).
 
 ## 6. Failure modes

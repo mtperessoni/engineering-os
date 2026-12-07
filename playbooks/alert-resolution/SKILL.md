@@ -34,7 +34,7 @@ Rules are cited by ID and never restated. A run costs one scan, the processes it
 
 ## S0 Start
 
-Read `shared/gates.md` first for its outward-action rule. This playbook keeps no run folder: its map lives in the session scratchpad and its list in chat, so this run has no state, ledger, gates, sheets or `dod.md`, and its evidence is cited by file. It runs when the owner asks, never on a hook or a schedule. It works across this machine's projects for processes, worktrees and the run records their alerts name, and edits no tracked file ([R-PROJ-01]); it sends nothing out ([R-OUT-01]).
+This playbook keeps no run folder: its map lives in the session scratchpad and its list in chat, so this run has no state, ledger, gates, sheets or `dod.md`, and its evidence is cited by file. It runs when the owner asks, never on a hook or a schedule. It works across this machine's projects for processes, worktrees and the run records their alerts name, and edits no tracked file ([R-PROJ-01]); it sends nothing out ([R-OUT-01]).
 
 ## P1 Scan
 

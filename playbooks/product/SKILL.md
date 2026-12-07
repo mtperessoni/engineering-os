@@ -31,8 +31,6 @@ From the owner's narration to built code, in the project's own repository. The d
 
 **Done means:** each stage ends with a table (documents and their statuses, or each `REQ` with its task and evidence) and names the next stage. **Owner supplies:** the narration, the answers on each sheet, and the approval of each document's content.
 
-Each phase's steps are in a phase file, read when the phase starts; the last column is what the main thread reads on entry.
-
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
 | S0 Where the product is | the project, the stage | none | read at entry: `shared/gates.md` (start), `references/phases/s0-start.md` (start), `references/product-docs.md` |
@@ -43,7 +41,7 @@ Each phase's steps are in a phase file, read when the phase starts; the last col
 
 ## S0 Where the product is
 
-Read `shared/gates.md` first for its gates and outward-action rule; this playbook keeps no run folder. Read `references/phases/s0-start.md` when the run starts.
+Read `references/phases/s0-start.md` when the run starts.
 
 0. Contract
 1. Project
@@ -77,16 +75,16 @@ Read `references/phases/p3-build.md` when step 10 is next.
 
 ## Finish
 
-14. Run note ([R-LEARN-01]). When a stage's hand-back ends the session's work, or the owner says the session is closed, write one run note: `node "$EOS_CORE/tools/run-log/log.mjs" note --subject <the product's slug> --result ok|partial --title "<the work, in a few words>" --did "<what it achieved>" --left "<what remains>" --wrong "<what went wrong>"`. `partial` while a later stage is left.
+14. Run note ([R-LEARN-01]) with subject the product's slug, when a stage's hand-back ends the session's work; `partial` while a later stage is left.
 
 ## Progress line
 
-`product · <stage> · done <n>/<m> · left <what> · ETA <min> · spend <min>`, at each gate and after 15 minutes with no owner turn ([R-PROG-01]).
+`product · <stage> · done <n>/<m> · left <what> · ETA <min> · spend <min>`, when [R-PROG-01] asks for it.
 
 ## Exits
 
 - **No project and the owner does not register it**: stop; no project, no scope ([R-PROJ-01]).
 - **Narration cannot be understood**: ask one short question before taking notes ([R-ASK-01]).
 - **A request names a later stage than the documents allow**: say what is missing and run the stage that is ready; never skip a gate.
-- **Context past about 100k tokens**: suggest a fresh session at the next stage end; the documents carry the state, so `/product` again resumes ([R-CTX-01]).
-- **A blocker only the owner can clear** (a contract change, an access, a decision): ask at once, numbered, with a recommendation ([R-ASK-01]).
+- **Context** ([R-CTX-01], a stage being a phase): suggest a fresh session at the stage end; the documents carry the state, so `/product` again resumes.
+- **A blocker only the owner can clear** (a contract change, an access, a decision): [R-ASK-01].
