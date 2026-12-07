@@ -86,9 +86,14 @@ test('the contract reuses a ticket already read, and a progress message says no 
   assert.match(c, /no reply needed/);
 });
 
-test('bug-resolution: the estimate counts the e2e reruns a UI change brings, and the brief shows a valid process line', T, () => {
+// Plan 073 slice 1: the example line is a valid one, and a foreground command gets no process pair (the old example
+// taught a started and stopped pair for a test run, written after it ended: 33 of 88 process lines on 2026-12-07).
+test('bug-resolution: the estimate counts the e2e reruns a UI change brings, and the brief shows a valid ledger line', T, () => {
   assert.match(read('_shared', 'estimating.md'), /one e2e rerun round per UI change/);
-  assert.match(read('bug-resolution', 'assets', 'investigate-brief.md'), /process \{"command":/);
+  const brief = read('bug-resolution', 'assets', 'investigate-brief.md');
+  assert.match(brief, /evidence \{"id":"E-S5","claim":"…","status":"confirmed","artifact":"digest: <command>"\}/);
+  assert.match(brief, /a process that outlives its command gets its `process` line appended to the ledger by you, the moment it starts and stops/);
+  assert.doesNotMatch(brief, /"event":"stopped"/);
 });
 
 // Plan 039: raw output never lands in a run; leftovers go through housekeeping C8 to C10.
@@ -101,7 +106,7 @@ test('raw output stays out of the run, and housekeeping prunes the leftovers', T
   assert.match(tests, /raw output and browser traces go to `<tmp>\/eos\/<run name>\/`, never into the run/);
   assert.match(tests, /raw output to `<tmp>\/eos\/<run name>\/` and its summary/);
   for (const [pb, f] of [['bug-resolution', 'investigate-brief.md'], ['ticket-tester', 'prove-brief.md'], ['ticket-tester', 'fix-brief.md']]) {
-    assert.match(read(pb, 'assets', f), /\*\*Never\.\*\* Write `ledger\.jsonl` or `state\.yaml`; write raw command output[^;]* into `\{run\}`: it goes to `<tmp>\/eos\/\{run name\}\/`/, f);
+    assert.match(read(pb, 'assets', f), /\*\*Never\.\*\* Write `ledger\.jsonl` \(but for your `process` lines, run contract §4\) or `state\.yaml`; write raw command output[^;]* into `\{run\}`: it goes to `<tmp>\/eos\/\{run name\}\/`/, f);
   }
   const hk = read('housekeeping', 'SKILL.md');
   for (const c of ['C8', 'C9', 'C10']) assert.match(hk, new RegExp(`^\| ${c} \|`, 'm'), c);

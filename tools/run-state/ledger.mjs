@@ -35,7 +35,7 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { parseRunName, newRunName, previousRun, runsDir, locateVault } from '../lib/locate.mjs';
 import { resolveFor } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
+import { uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
 
@@ -342,8 +342,28 @@ export function checkEntry(kind, entry) {
   }
   if (kind === 'gate') errs.push(...askErrors(entry));
   if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'back') && typeof entry.back !== 'boolean') errs.push(`${kind}: back must be true or false`);
+  // Plan 073: a line written after the fact is `late: true`, no departure from the playbook (no deviation id, no sheet row).
+  if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'late') && typeof entry.late !== 'boolean') errs.push(`${kind}: late must be true or false`);
+  if (entry.late === true && entry.deviation === true) errs.push(`${kind}: late: true and deviation: true on one line; a line written late is no departure (run contract §4): keep late, or write the departure on its own line`);
+  if (Object.hasOwn(entry, 'state')) errs.push(...stateFieldErrors(kind, entry.state));
   if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) errs.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
   if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it (run contract §4a) before appending`);
+  return errs;
+}
+
+/** Plan 073: the state.yaml keys a run changes as it goes ride on the step or gate line that changes them (run contract §4,
+ *  Create), so `append` writes them and no hand rewrite or separate validate follows. The keys written once, `next`
+ *  (its own field), `repos` and `handoff` (nested) stay out. */
+export const LINE_STATE = { status: STR, route: STR, estimate_min: NUM, stop_at_min: NUM, slice: ID };
+function stateFieldErrors(kind, st) {
+  if (kind !== 'step' && kind !== 'gate') return [`${kind}: state: only a step or gate line carries state keys`];
+  if (!st || typeof st !== 'object' || Array.isArray(st)) return [`${kind}: state must be an object of ${Object.keys(LINE_STATE).join(', ')}`];
+  const errs = [];
+  for (const [k, v] of Object.entries(st)) {
+    if (!Object.hasOwn(LINE_STATE, k)) errs.push(`${kind}: state: ${k} is not a key a line may set (${Object.keys(LINE_STATE).join(', ')})`);
+    else if (!typeOk(LINE_STATE[k], v)) errs.push(`${kind}: state: ${k} must be ${typeName(LINE_STATE[k])}`);
+    else if (k === 'status' && !STATUS.includes(v)) errs.push(`${kind}: state: status must be one of ${STATUS.join(', ')}, got ${v}`);
+  }
   return errs;
 }
 
@@ -489,12 +509,24 @@ function labelFailures(run, objs, files) {
 
 const snapLines = (objs) => objs.filter((o) => o.snap).map((o) => `snap: E-${o.id}-snap elapsed_min ${o.snap.elapsed_min ?? '?'} · stop_at_min ${o.snap.stop_at_min ?? '?'} · side_effects ${Object.entries(o.snap.side_effects ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 
-/** The books an append keeps (run contract §4, §6): the validate result and the budget line, as stdout lines, never an exit code. */
+/** Plan 073: at hand-back (the final message written), the evidence no reader cites; a warning, never a fail. */
+function uncitedWarning(run) {
+  if (!fs.existsSync(path.join(run, 'final-message.md'))) return null;
+  try {
+    const un = uncitedEvidence(run, readLedger(run).entries);
+    return un.length ? `warning: uncited evidence: ${un.join(', ')} (cite each where a reader needs it, or write none next time: run contract §4)` : null;
+  } catch { return null; }
+}
+
+/** The books an append keeps (run contract §4, §6): the validate result, the uncited-evidence warning at hand-back and the
+ *  budget line, as stdout lines, never an exit code. */
 export function booksLines(run) {
   const out = [];
   let errs;
   try { errs = validateRun(run); } catch (e) { errs = [`validate could not run: ${e.message}`]; } // the lines are written: never turn that into a failing exit
   out.push(errs.length ? `validate: ${errs.length} problem(s)` : 'validate: valid', ...errs);
+  const un = uncitedWarning(run);
+  if (un) out.push(un);
   try {
     const state = parse(fs.readFileSync(path.join(run, STATE), 'utf8'));
     const b = budget(state, new Date(), { entries: readLedger(run).entries, session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID });
@@ -660,6 +692,8 @@ export function syncState(run, objs, opts = {}) {
       if (o.kind !== 'step' && o.kind !== 'gate') continue;
       for (const k of STATE_FROM_LINE) if (typeof o[k] === 'string' && o[k].trim()) set[k] = quoted(o[k].trim());
       if (typeof o.next === 'string' && o.next.trim()) next = o.next.trim();
+      // plan 073: the keys the line changes (LINE_STATE), checked by checkEntry before the write
+      if (o.state && typeof o.state === 'object') for (const [k, v] of Object.entries(o.state)) if (Object.hasOwn(LINE_STATE, k)) set[k] = typeof v === 'number' ? String(v) : quoted(v);
     }
     if (CLOSED.includes(state.status)) { delete set.next; next = String(state.next ?? ''); } // a closed run keeps next: END (shared/dod.md)
     const done = doneIds(entries).filter((id) => id !== next);
@@ -667,8 +701,9 @@ export function syncState(run, objs, opts = {}) {
       (_m, key, _val, comment) => `${key} [${done.map(flowItem).join(', ')}]${comment ?? ''}`);
     // The key's value is replaced; a trailing comment after it (the template's) is kept.
     for (const [k, v] of Object.entries(set)) {
-      out = out.replace(new RegExp(`^${k}:[ \\t]*("(?:[^"\\\\\\r\\n]|\\\\.)*"|'(?:[^'\\r\\n]|'')*'|[^#\\r\\n]*?)([ \\t]+#[^\\r\\n]*)?(?=\\r?$)`, 'm'),
-        (_m, _val, comment) => `${k}: ${v}${comment ?? ''}`);
+      const re = new RegExp(`^${k}:[ \\t]*("(?:[^"\\\\\\r\\n]|\\\\.)*"|'(?:[^'\\r\\n]|'')*'|[^#\\r\\n]*?)([ \\t]+#[^\\r\\n]*)?(?=\\r?$)`, 'm');
+      if (re.test(out)) out = out.replace(re, (_m, _val, comment) => `${k}: ${v}${comment ?? ''}`);
+      else if (Object.hasOwn(LINE_STATE, k)) { const nl = /\r\n/.test(out) ? '\r\n' : '\n'; out = `${out.replace(/\s*$/, '')}${nl}${k}: ${v}${nl}`; } // a line's key the file lacks is added, in the file's line ending
     }
     // Plan 070 D8: the actor is derived, never written by the model; it goes in state.yaml once, never into a ledger line.
     if (!Object.hasOwn(state, 'actor')) {
@@ -1013,6 +1048,8 @@ function main(argv) {
       const errs = validateRun(path.resolve(run));
       if (errs.length) { for (const e of errs) console.error(e); return 1; }
       console.log('valid');
+      const un = uncitedWarning(path.resolve(run));
+      if (un) console.log(un);
       return 0;
     }
     console.error(USAGE);

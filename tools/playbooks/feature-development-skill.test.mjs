@@ -187,7 +187,7 @@ test('plan 057: Build runs in one balanced-tier executor from its brief, continu
   for (const part of [/\*\*Goal\.\*\*/, /\*\*Acceptance items\.\*\*/, /\*\*Done when\*\*/, /at most 15 lines/, /exactly `report: done`/, /subagents\/build-lines\.txt/, /subagents\/build-state-<k>\.md/, /work\/impact-map\.txt/, /by range/, /as a gap/]) assert.match(b, part);
   const reads = b.slice(b.indexOf('**Read**'), b.indexOf('**Settled inputs'));
   assert.ok((reads.match(/^\d+\. /gm) ?? []).length <= 5, 'at most 5 paths');
-  assert.match(b, /Write `ledger\.jsonl` or `state\.yaml`/);
+  assert.match(b, /Write `ledger\.jsonl` \(but for your `process` lines, run contract §4\) or `state\.yaml`/);
   const build = skill().slice(skill().indexOf('## Build'), skill().indexOf('## Review'));
   assert.match(build, /`assets\/build-brief\.md`/);
   assert.match(build, /type `eos-executor` \(\[R-AGT-03\]\), its ID/);

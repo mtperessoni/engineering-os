@@ -23,7 +23,7 @@ import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { readLedger } from '../run-state/ledger.mjs';
 import { auditRun } from '../run-state/audit.mjs';
 import { kpiRow } from '../run-state/kpi.mjs';
-import { labelProblems, ledgerIds, ledgerKinds, outsideList } from '../run-state/checks.mjs';
+import { labelProblems, ledgerIds, ledgerKinds, outsideList, uncitedEvidence } from '../run-state/checks.mjs';
 import { scanLines } from '../scan/usecases.mjs';
 import { hasFlatPrice, messageCost } from '../cockpit/prices.mjs';
 import { scanTiers, tierVerdict, agentTiers } from './tiers.mjs';
@@ -117,24 +117,33 @@ const BUG_PHASES = ['intake', 'repro', 'diagnosis', 'fix', 'review', 'ship'];
 /** Minutes per phase from a run's ledger lines. Each interval between two consecutive lines goes to the phase the earlier
  *  line leaves the run in, except one after a `waiting` gate (owner_wait) and one over 120 minutes (idle). bug-resolution:
  *  intake until G-PRE passes, repro until G1, diagnosis until G2, fix until the first review line or S19 step, review
- *  until G4 passes, then ship; any other playbook has one phase, work. A line with no time is skipped. */
+ *  until G4 passes, then ship; any other playbook has one phase, work. A line with no time is skipped. A line written late
+ *  (plan 073, `late: true`) is no time point: its time is when it was written, not when its step ran, so the interval
+ *  around it stays in the phase before it, and its phase change counts from the next line on. */
 export function phaseMinutes(entries, playbook) {
   const bug = playbook === 'bug-resolution';
   const phases = bug ? BUG_PHASES : ['work'];
   const out = Object.fromEntries([...phases, 'owner_wait', 'idle'].map((k) => [k, 0]));
-  const lines = entries.filter((e) => !Number.isNaN(ms(e.ts)));
+  const timed = entries.filter((e) => !Number.isNaN(ms(e.ts)));
+  const lines = timed.filter((e) => e.late !== true);
   let at = 0; // phases only move forward
   const advance = (to) => { at = Math.max(at, phases.indexOf(to)); };
+  const move = (e) => {
+    if (!bug) return;
+    if (e.kind === 'gate' && e.result === 'pass') advance({ 'G-PRE': 'repro', G1: 'diagnosis', G2: 'fix', G4: 'ship' }[e.id] ?? phases[at]);
+    else if (e.kind === 'review' || (e.kind === 'step' && String(e.step ?? e.id ?? '').startsWith('S19'))) advance('review');
+  };
   const total = {};
+  const lateAfter = new Map(); // a timed line → the late lines written after it, before the next timed one
+  let prev = null;
+  for (const e of timed) { if (e.late !== true) { prev = e; lateAfter.set(e, []); } else if (prev) lateAfter.get(prev).push(e); else move(e); }
   for (let i = 0; i < lines.length - 1; i++) {
     const e = lines[i];
-    if (bug) {
-      if (e.kind === 'gate' && e.result === 'pass') advance({ 'G-PRE': 'repro', G1: 'diagnosis', G2: 'fix', G4: 'ship' }[e.id] ?? phases[at]);
-      else if (e.kind === 'review' || (e.kind === 'step' && String(e.step ?? e.id ?? '').startsWith('S19'))) advance('review');
-    }
+    move(e);
     const mins = Math.max(0, ms(lines[i + 1].ts) - ms(e.ts)) / 60000;
     const key = e.kind === 'gate' && e.result === 'waiting' ? 'owner_wait' : mins > IDLE_MIN ? 'idle' : phases[at];
     total[key] = (total[key] ?? 0) + mins;
+    for (const l of lateAfter.get(e)) move(l);
   }
   for (const [k, v] of Object.entries(total)) out[k] = Math.round(v);
   return out;
@@ -559,26 +568,17 @@ export function callCounts(entries, cat) {
   return out;
 }
 
-const EVIDENCE_READERS = ['sheets', 'ship', 'verification', 'report.md', 'final-message.md'];
-const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Plan 073: the records no reader uses. An evidence ID is cited when a sheet, a ship body, the report, the final message
- *  the AC matrix (`verification/`) or a gate line names it (an ID carried on a gate line is read by that gate). A foreground process pair is a `process`
- *  started and stopped under one second apart: a command that ended with its own call, which [R-OPS-01] never needed. */
+/** Plan 073: the records no reader uses. Uncited evidence: IDs no reader cites (`checks.mjs` uncitedEvidence, the same
+ *  check `validate` warns with at hand-back). A pair written at once: a `process` started and stopped (same pid or task id)
+ *  under one second apart, written after the process ended: the live leak check ([R-OPS-01]) never saw it running. */
 export function recordWaste(dir, entries) {
   const ids = new Set();
   for (const e of entries) { if (e.kind === 'evidence' && e.id) ids.add(e.id); if (e.evidence?.id) ids.add(e.evidence.id); }
-  const texts = EVIDENCE_READERS.flatMap((n) => {
-    const p = path.join(dir, n);
-    if (!fs.existsSync(p)) return [];
-    return fs.statSync(p).isDirectory() ? filesUnder(p).map((f) => readText(path.join(p, f)) ?? '') : [readText(p) ?? ''];
-  });
-  texts.push(...entries.filter((e) => e.kind === 'gate').map((e) => JSON.stringify(e)));
-  const all = texts.join('\n');
-  const uncited = [...ids].filter((id) => !new RegExp(`(^|[^\\w-])${escRe(id)}(?![\\w-])`).test(all)).length;
+  const uncited = uncitedEvidence(dir, entries).length;
   const proc = entries.filter((e) => e.kind === 'process');
-  const foreground = proc.filter((s) => s.event === 'started' && proc.some((x) => x.event === 'stopped' && x.pid === s.pid && x.pid !== undefined && Math.abs(ms(x.ts) - ms(s.ts)) < 1000)).length;
-  return { evidence_ids: ids.size, uncited, uncited_share: ids.size ? Math.round((uncited / ids.size) * 100) / 100 : null, process_lines: proc.length, foreground_pairs: foreground };
+  const same = (a, b) => (a.pid !== undefined && a.pid === b.pid) || (a.task_id !== undefined && a.task_id === b.task_id);
+  const atOnce = proc.filter((s) => s.event === 'started' && proc.some((x) => x.event === 'stopped' && same(x, s) && Math.abs(ms(x.ts) - ms(s.ts)) < 1000)).length;
+  return { evidence_ids: ids.size, uncited, uncited_share: ids.size ? Math.round((uncited / ids.size) * 100) / 100 : null, process_lines: proc.length, paired_at_once: atOnce };
 }
 
 /** Counts of a G1 record's Coverage table (plan 056 slice 1a): rows, rows per PRE/STEP/OBS kind, gaps (a row saying gap

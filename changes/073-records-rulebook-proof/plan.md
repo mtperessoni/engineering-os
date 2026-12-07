@@ -14,7 +14,7 @@ The owner asked on 2026-12-07 for four things:
 - 32% of all calls served the run's own records: 67 reads, 58 writes and 54 ledger or validate calls per run. On the main thread the share was 48%, in a 316k to 365k context. Test and browser calls were 15%; product edits were 1%.
 - Ledger lines per run ranged from 76 to 128, against plan 069's baseline median of 88 and its target of 25% fewer. This is probable, because n is 4 and covers one playbook.
 - 64 of 192 evidence IDs (33%) were cited by no sheet, report, final message or gate.
-- 88 `process` lines were written. 33 pairs are foreground commands that started and stopped within one second.
+- 88 `process` lines were written. 33 pairs have their started and stopped lines within one second of each other. Corrected at slice 1: they are not all foreground commands. They are pairs written after the process ended, many from a subagent's lines file appended in one batch, so the live leak check never saw them.
 - The `subagents/` folders held 113 files across 4 runs. A run dispatched 7 to 12 subagents. Re-reading the e2e kit took 68 calls per run.
 - The fidelity judge measured TPR 1.0, TNR 0.0 and agreement 0.23 (plan 069, M8). It flagged all 30 cases the owner then accepted, so each flag became an owner stop that changed nothing.
 - Final verification and QA took 31 to 39 minutes (`kpi.phase_min.review`).
@@ -61,14 +61,14 @@ A record stays only when a reader needs it: an audit tool, a judge, a resume, a 
 | **Time map** (new), per phase and per activity class: model, tests, browser, records, code reading, kit reading, git, dev server, waiting on a subagent, waiting on the owner | `collect.mjs`, offline from transcripts. It is persisted in the run's derived metrics line (plan 069 M7), because transcripts are cleaned after 30 days |
 | SHAs, diff size, commits | git |
 | Subagent spans, calls, hand-overs and model | transcripts, `subagents/` |
-| **Record waste** (new): uncited evidence, foreground process pairs, record files no reader opens | `collect.mjs` |
+| **Record waste** (new): uncited evidence, process pairs written at once, record files no reader opens | `collect.mjs` |
 
 Audit-time derivation feeds only the eval. It never replaces a record a live check reads. So plan 069's finding does not apply: live derivation could not match authored records, and outward actions must be written when they happen.
 
 | Cut | Why |
 |---|---|
-| `evidence` lines cited by nothing | 33% of IDs have no reader. `validate` warns on an uncited ID at each gate and at hand-back |
-| `process` lines for foreground commands | the command ends with its call and cannot be left running ([R-OPS-01]); the lines are noise in the leak check |
+| `evidence` lines cited by nothing | 33% of IDs have no reader. `validate` and every append name the uncited IDs once `final-message.md` exists (hand-back); a warning, never a fail |
+| `process` lines for foreground commands, and pairs written after the process ended | a command that ends with its call cannot be left running ([R-OPS-01]), and a pair written afterwards never shows the leak check a live process: the subagent's progress file held the live PID |
 | `deviation: true` with an ID for a line written late (`run-contract.md:61`), listed on every later sheet (`sheets.md:17`) | a late write is not a departure. The line keeps only a `late: true` flag: no ID, not listed on sheets; `kpi` takes no phase minutes from its append time; `collect.mjs` stops counting it as a first failure |
 | Subagent answer copies | the transcript and the report hold them |
 | Labels on lines that state no fact (headings, template filler; `messages.md:7`) | [R-EVID-01] labels claims. Every claim keeps its label, including `none` side-effect lines, outward lines and status lines, which state facts (`sheets.md:19-22`) |
@@ -214,4 +214,34 @@ Estimate: 9 slices of about 2 hours each (slice 2 is two, slice 4 is three).
   - Deviation: the last two classifier increments were written test and code in the same turn, with no red run first ([R-TEST-01]).
   - Review 1/5: 0 Critical, 1 High, 9 Medium, 6 Low. The High (the ±8 band claimed for minute shares) is fixed above and in `measure/README.md`. Also fixed, from red tests: `rtk read` is a product read; a heredoc writing a product file is a product edit; knowledge needs the known Vault or an in-repo `.eos/knowledge/`; the AC matrix cites evidence; the derived line is `v: 2`; client code names left the tests. The recheck found the heredoc rule counting `2>/dev/null` as a write; fixed from red near-miss tests (stderr redirects, `| tee`, `/tmp`). The baseline was regenerated: call shares moved by at most 1 point. 38 collect tests pass. The baseline and the QA-hunt yield for project a are in its Vault `metrics/efficiency-073/`.
   - Left as gaps: `KIT_RUN` and `TEST_OUTPUT` still match some product commands (`scripts/run.sh dev`, `rm -rf test-results`); `collect()` parses every transcript a second time through `deriveRun`; an ID cited only by another evidence file counts as uncited; foreground pairs ignore `process` lines with only a `task_id`.
-- Handoff: next is slice 1 (record model). Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
+- 2026-12-07, slice 1 (record model), under the end-to-end yes; sheet shown in the session; estimate 120 minutes:
+  - `ledger.mjs`:
+    - a step or gate line takes `late: true` (no ID, no deviation) and `state: {status, route, estimate_min, stop_at_min, slice}`, which `append` writes into `state.yaml`;
+    - `validate` warns on uncited evidence once `final-message.md` exists.
+  - `checks.mjs` holds `uncitedEvidence`, which `collect.mjs` reuses.
+  - `phaseMinutes` takes no time point from a late line. The metric is renamed `paired_at_once`: slice 0 had called these pairs foreground, which they are not all (corrected under Why).
+  - Contract §4 and the three briefs that restated the process rule now say: a `process` line only for a process that outlives its call, appended when it starts and when it stops by whoever starts it, a subagent included. It is the one ledger kind a subagent appends itself, as `qa.md` already did. The first draft let a subagent write the line only when it returned; review 1 found that a subagent cut off by its turn limit would leave a server with no line (High), and the draft changed.
+  - Review 1/5: 1 High, 3 Medium and 5 Low. Fixed:
+    - the High above;
+    - the warning is printed by every append at hand-back, not only by `validate`;
+    - the PRD line RUN-LIFE-09;
+    - `late` and `deviation` refused on one line;
+    - the status list reused;
+    - CRLF kept when a key is added;
+    - near-miss tests (a negative or string estimate; a cited ID that is a prefix of another).
+
+    Left: a line that reopens a closed run keeps `next: END`, which cannot happen while a closed run restarts as a new one.
+  - Recheck (round 2) found the High fix incomplete: `prove-brief.md` still sent process lines to the lines file, and eight briefs still banned every ledger write. Fixed in round 3: the briefs carry the process-line exception, and the text tests that pinned the old ban now require it; 891 related tests pass.
+  - Full suite 2599/2602. Two failures are unrelated to this diff: the older windowsHide test (`evals/e2e-kit/results/iteration-4/scripts/prep*.mjs`, commit `5917ab1`), and `tools/cockpit/message.test.mjs` "a huge message is cut", which passes 2/2 alone and looks timing-bound under load (probable).
+  - One text test asserted the old example (a started and stopped pair for a test run). It now asserts the new rule, keeping its intent: the brief shows a valid example line.
+  - Replay on copies of today's 4 ledgers. The live runs were only read, and `validate` gives the same verdict before and after the model on each:
+
+    | Run | Process lines | Pairs written at once (not written now) | Late deviations | Uncited evidence |
+    |---|---|---|---|---|
+    | 6898 (active) | 26 | 18 | 0 of 1 | 30 of 62 (no final message yet) |
+    | 0d51 | 38 | 34 | 1 of 2 | 15 of 52 |
+    | 36fa | 19 | 10 | 0 of 0 | 5 of 41 |
+    | c1f5 (active) | 13 | 8 | 0 of 2 | 7 of 43 |
+
+    That is 70 of 96 process lines (73%) and 1 of 5 deviations. In `0d51` the converted late line drops an ID its G-LEARN cites. A run under the new model would not cite it, so that error comes from the replay itself.
+- Handoff: next is slice 2a (limits, measured; read-only, then one owner sheet that needs decision 7). Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
