@@ -255,14 +255,21 @@ test('labels: the absence rule reads the field form only, and only a read or kin
 // g4: is the reproduction of G1 shown green at HEAD in evidence/final.md? Synthetic records; any form of line counts.
 const G1_RED = '# G1 K-1\n- Test: evidence/repro/cart.repro.test.tsx; beside the code at src/cart/__tests__/cart.repro.test.tsx, untracked; command as bound: npx jest; output with test names: evidence/repro/out.txt\n- Status: red\n';
 // A clean verify.mjs block (plan 073 slice 3) that names no reproduction, so each test below reads only its own lines.
-const VERIFY_BLOCK = ['', '<!-- verify:begin repo=fe head=aaaaaaaaaaaa -->', '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|',
-  '| Regression test | runner | pass | red at the base bbbbbbbbbbbb (1/1); 3/3 green at HEAD | n/a |', '| Related tests | runner | pass | exit 0 | none |',
-  '| Type check | tsc | pass | exit 0 | none |', '| Lint | lint | pass | exit 0 | none |', '| Full suite | runner --all | pass | at aaaaaaaaaaaa: exit 0 | none |',
-  '<!-- verify:end -->', ''].join('\n');
+// G4 compares the block with the real HEAD of each repository's worktree in state.yaml: one local git repository here.
+const gitIn = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-C', cwd, ...a], { encoding: 'utf8', windowsHide: true });
+const WT = tmp();
+gitIn(WT, 'init', '-q'); gitIn(WT, 'commit', '-q', '--allow-empty', '-m', 'one');
+const WT_HEAD = gitIn(WT, 'rev-parse', 'HEAD').stdout.trim().slice(0, 12);
+const STATE_FE = `playbook: bug-resolution\nrepos:\n  fe:\n    base: bbbbbbbbbbbb\n    worktree: "${WT.replace(/\\/g, '/')}"\n`;
+const VERIFY_BLOCK = ['', `<!-- verify:begin repo=fe head=${WT_HEAD} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|',
+  "| Regression test | runner | pass | red at the base bbbbbbbbbbbb (1/1, G1's assertion); 3/3 green at HEAD | n/a |", '| Related tests | runner | pass | exit 0 | none |',
+  '| Type check | tsc | pass | exit 0 | none |', '| Lint | lint | pass | exit 0 | none |', '| Build | none | not run: no build_cmd bound and no default found |  |  |',
+  `| Full suite | runner --all | pass | at ${WT_HEAD}: exit 0 | none |`, '<!-- verify:end -->', ''].join('\n');
 const withBlock = (final) => (final.includes('verify:begin') ? final : final + VERIFY_BLOCK);
 const g4Run = ({ g1 = G1_RED, s17 = null, final = null } = {}) => {
   const d = tmp();
   const w = (rel, text) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), text); };
+  w('state.yaml', STATE_FE);
   if (g1 !== null) w('evidence/G1.md', g1);
   if (s17 !== null) w('evidence/E-S17.md', s17);
   if (final !== null) w('evidence/final.md', withBlock(final));
@@ -350,6 +357,19 @@ test('g4: a final.md without the verify.mjs block, or with a failing row, fails;
   assert.deepEqual(g4Problems(d), ['final.md has no block written by verify.mjs: run `verify.mjs checks`']);
   assert.deepEqual(g4Problems(g4Run({ final: 'cart.repro.test.tsx: 3/3 green\n' + VERIFY_BLOCK.replace('| Lint | lint | pass |', '| Lint | lint | fail |') })),
     ['final.md: Lint (fe) failed: exit 0']);
+});
+
+test('g4: each repository of state.yaml has its block, at the real HEAD of its worktree', T, () => {
+  const d = g4Run({ final: 'cart.repro.test.tsx: 3/3 green\n' });
+  assert.deepEqual(g4Problems(d), []);
+  const moved = tmp();
+  gitIn(moved, 'init', '-q'); gitIn(moved, 'commit', '-q', '--allow-empty', '-m', 'one'); gitIn(moved, 'commit', '-q', '--allow-empty', '-m', 'two');
+  fs.writeFileSync(path.join(d, 'state.yaml'), STATE_FE.replace(WT.replace(/\\/g, '/'), moved.replace(/\\/g, '/')));
+  assert.match(g4Problems(d).join('\n'), new RegExp(`the block of fe is at ${WT_HEAD}, the tree's HEAD is \\w{12}: rerun`), 'a commit after checks and suite');
+  fs.writeFileSync(path.join(d, 'state.yaml'), `${STATE_FE}  be:\n    base: bbbbbbbbbbbb\n    worktree: "/nowhere"\n`);
+  assert.match(g4Problems(d).join('\n'), /final\.md has no verify block for be/);
+  fs.writeFileSync(path.join(d, 'state.yaml'), 'playbook: bug-resolution\n');
+  assert.match(g4Problems(d).join('\n'), /state\.yaml names no repository/);
 });
 
 test('CLI: g4 prints one line per problem, exits 1, records nothing; clean exits 0; no run is a usage error', T, () => {

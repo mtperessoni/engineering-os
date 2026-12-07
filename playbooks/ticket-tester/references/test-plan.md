@@ -38,7 +38,6 @@ What was asked is more than the ticket's text. Read each source that exists, as 
 
 What lies beyond the rows (edges, invalid input, permissions, states, anything a user would meet) is the QA layer's to find, by its own judgment (`shared/qa.md`); the plan does not script it. Step 9 settles only the hunt's context, for the owner to see at G-PLAN:
 - **Risk areas**: up to five places the diff and the `dev` source show most likely to break (a shared component the diff touches, a permission or state the change reads, what the dev run found fragile), each with its one-line reason. The hunt starts there and is never limited to them.
-- **Time box**: the share of the estimate the hunt gets, default 45 minutes.
 - **Writes**: the write class the hunt may use on each environment (none, or a named class with its name prefix), listed with the planned writes of §5; one on a deployed environment is a G-ASK question with its exact action.
 
 A finding on an expected result no source states is at most Medium and a question, never a `FAIL` on its own (`shared/qa.md`, outcome item 3).
@@ -90,7 +89,7 @@ Traceability gaps: <row without test | test contradicting row | out-of-scope ite
 Design: <frame link, modified time | not run: back-end only | no design (answer)>.
 Environment: <local stack at SHA; flags; identities by variable name; data>.
 Readiness: <each prerequisite: ready | missing, the owner's action, the rows it blocks>.
-QA: <time box in minutes>; writes <none | class and prefix, per environment>; risk areas <each with its reason>.
+QA: writes <none | class and prefix, per environment>; risk areas <each with its reason>.
 Questions for G-ASK: <none | each with its default>.
 ```
 

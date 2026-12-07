@@ -107,7 +107,7 @@ Contract §6, with the PR as subject: at the scope line and at every PR end, onc
 Read `shared/exceptions.md` when one fires. Specific to reviewing:
 - **Missing information** before the sheet: a default and the "Defaults taken" line, never a question (contract §8).
 - **PR or branch not reachable** (no access, branch deleted and not in the base's history): record the probe, retry once, then ask for the branch name or a patch file.
-- **Diff too large**: step 13 (layer order and Not reviewed, unless the owner asked for a full pass).
+- **Diff too large**: step 13 reads all of it, in layer order; size never leaves a part unread.
 - **Owner is the PR's author**: comment only; answering comments on one's own PR is pr-feedback.
 - **Round limit**: steps 7 and 18.
 - **Budget**: `elapsed_min` at `stop_at_min` is `X-BUDGET`: stop and report ([R-DEL-02]).

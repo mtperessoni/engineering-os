@@ -1,39 +1,74 @@
 #!/usr/bin/env node
 // verify: the final verification of a run as one tool (plan 073 slice 3, "Proof by tools"). It runs the checks the
-// project's bindings name (run contract §2: test_cmd, lint_cmd, typecheck_cmd, e2e, full_suite, else their §2 defaults)
-// and writes their results into a block of <run>/evidence/final.md, which G4 reads (checks.mjs g4) instead of prose.
+// project's bindings name (run contract §2: test_cmd, lint_cmd, typecheck_cmd, build_cmd, e2e, full_suite, else their
+// §2 defaults) and writes their results into a block of <run>/evidence/final.md, which G4 reads (checks.mjs g4).
 //   node verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>]
-//        [--base-url <u>] [--runs <N>] [--test <path>] [--regression-cmd <cmd>] [--related <list file>] [--out <dir>]
-//     the regression test red at the base and N of N green at HEAD, the related tests, the type check and lint, each
-//     failure compared with the run's `baseline` line; the full-suite row stays as it was, or `pending`
-//   node verify.mjs suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--out <dir>]
+//        [--base-url <u>] [--runs <N>] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list file>]
+//        [--timeout-min <m>] [--out <dir>]
+//     the regression test red at the base with G1's failure and N of N green at HEAD, the related tests (every test that
+//     imports a touched file), the type check, lint and build, each failure compared by its ID with the run's `baseline`
+//     line; the full-suite row stays as it was, or `pending`
+//   node verify.mjs suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--timeout-min <m>] [--out <dir>]
 //     the full suite once at HEAD, refused while a `process` line of the run is still up (EFF-09); stamps its SHA, so a
 //     commit after it makes G4 ask for a rerun
+//   node verify.mjs ids <test|tsc|lint> <output file> [--cwd <dir>]
+//     prints the failure IDs of a runner's output, one per line, in the form a `baseline` line records and G4 compares
 // Exit 1 on a failing check, 2 on a usage error. Raw output goes to <out> (default <tmp>/eos/<run name>/), never the run.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { parse } from '../lib/yaml-subset.mjs';
 import { readLedger } from './ledger.mjs';
 
-export const ROWS = ['Regression test', 'Related tests', 'Type check', 'Lint', 'Full suite'];
+export const ROWS = ['Regression test', 'Related tests', 'Type check', 'Lint', 'Build', 'Full suite'];
 const SUITE = 'Full suite';
+// Rows that never pass G4 as `not run`, unless their binding is `kind: none` (the project's own choice).
+const MUST_RUN = new Set(['Regression test', SUITE]);
 const TEST_FILE = /[\w@.\/\\-]+\.(?:spec|test|cy)\.\w+|[\w@.\/\\-]*test_[\w.-]*\.py\b|[\w@.\/\\-]+_test\.(?:py|go)\b|[\w@.\/\\-]+_spec\.rb\b/g;
+const E2E = /(^|\/)e2e\/|\.e2e\.|\.cy\./;
+const PLACEHOLDER = /<[A-Za-z][\w-]*>/;
+const SHA40 = /^[0-9a-f]{40}$/;
+const ANSI = /\x1b\[[0-9;]*m/g;
+const DEFAULT_TIMEOUT_MIN = 60;
 const norm = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '');
 const sha12 = (s) => String(s ?? '').trim().slice(0, 12);
 const readIf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : null);
 const cell = (s) => String(s).replace(/\|/g, '/').replace(/\n/g, ' ');
+const isTestFile = (f) => { const m = f.match(new RegExp(TEST_FILE.source)); return (m && m[0] === f) || /(^|\/)__tests__\/.+\.[cm]?[jt]sx?$/.test(f); };
 
-/** Default exec: a hidden shell ([R-OPS-03]); exit code and stdout with stderr. */
-export function shellExec(cmd, { cwd }) {
-  const r = spawnSync(cmd, { cwd, shell: true, windowsHide: true, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}` };
+/** The shell every check runs in: Git's bash on Windows, found from git itself (never the `bash` on PATH, which can be
+ *  WSL's), else bash or sh. */
+export function defaultShell({ platform = process.platform, exists = fs.existsSync, env = process.env, run = spawnSync } = {}) {
+  if (platform !== 'win32') return exists('/bin/bash') ? '/bin/bash' : '/bin/sh';
+  const roots = [];
+  const r = run('git', ['--exec-path'], { encoding: 'utf8', windowsHide: true, timeout: 10000 });
+  if (r?.status === 0 && r.stdout?.trim()) roots.push(path.resolve(r.stdout.trim(), '..', '..', '..'));
+  for (const v of ['ProgramFiles', 'ProgramW6432', 'ProgramFiles(x86)']) if (env[v]) roots.push(path.join(env[v], 'Git'));
+  if (env.LOCALAPPDATA) roots.push(path.join(env.LOCALAPPDATA, 'Programs', 'Git'));
+  for (const root of roots) { const b = path.join(root, 'bin', 'bash.exe'); if (exists(b)) return b; }
+  throw new Error('Git bash not found (from git --exec-path or Program Files\\Git): install Git for Windows; WSL bash is never used');
+}
+let SHELL;
+
+/** Default exec: a hidden shell ([R-OPS-03]) with a timeout; exit code and stdout with stderr. A null status (a timeout,
+ *  a signal) is a failure with its reason. */
+export function shellExec(cmd, { cwd, timeoutMs = DEFAULT_TIMEOUT_MIN * 60000, spawn = spawnSync, shell } = {}) {
+  const sh = shell ?? (SHELL ??= defaultShell());
+  const r = spawn(cmd, { cwd, shell: sh, windowsHide: true, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024 });
+  const stopped = r.status === null || r.status === undefined
+    ? `\n${r.error?.code === 'ETIMEDOUT' ? `timed out after ${Math.round(timeoutMs / 60000)} min` : `stopped${r.signal ? ` by ${r.signal}` : ''}`}` : '';
+  return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}${stopped}` };
 }
 
-// The run contract §2 defaults for a missing check binding: package.json scripts through the lockfile's package
-// manager, then scripts/gates.sh targets. Nothing found: not run, never guessed.
+// The run contract §2 defaults for a missing check binding, in its order: scripts/gates.sh targets, then package.json
+// scripts through the lockfile's package manager. Nothing found: not run, never guessed. The build runs only when bound.
 function defaultCmd(name, tree) {
+  if (fs.existsSync(path.join(tree, 'scripts', 'gates.sh'))) {
+    const t = { test_cmd: 'one <path>', lint_cmd: 'lint-files <files>', full_suite: 'offline' }[name];
+    if (t) return `bash scripts/gates.sh ${t}`;
+  }
   const pkgText = readIf(path.join(tree, 'package.json'));
   if (pkgText) {
     let scripts = {};
@@ -45,10 +80,6 @@ function defaultCmd(name, tree) {
     if (name === 'full_suite' && scripts.test) return `${pm} test`;
     if (name === 'lint_cmd' && scripts.lint) return `${pm} run lint`;
     if (name === 'typecheck_cmd') { const s = ['typecheck', 'type-check'].find((k) => scripts[k]); if (s) return `${pm} run ${s}`; }
-  }
-  if (fs.existsSync(path.join(tree, 'scripts', 'gates.sh'))) {
-    const t = { test_cmd: 'one <path>', lint_cmd: 'lint-files <files>', full_suite: 'offline' }[name];
-    if (t) return `bash scripts/gates.sh ${t}`;
   }
   if (name === 'e2e') for (const c of ['playwright.config.ts', 'playwright.config.js', 'playwright.config.mjs']) if (fs.existsSync(path.join(tree, c))) return 'npx playwright test <path>';
   return null;
@@ -71,43 +102,93 @@ export function resolveCmd(bindings, name, repo, tree) {
   return { notRun: `no ${name} bound and no default found` };
 }
 
-const fill = (cmd, files, url) => cmd.replace(/<path>|<files>/g, files.join(' ')).replace(/<url>/g, url ?? '<url>');
+/** A shell word: kept as it is when plain, else single-quoted for bash. */
+const quote = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
+/** The command with its files and URL filled in, each quoted for the shell; a placeholder with no value stays. */
+export function fill(cmd, files, url) {
+  return cmd.replace(/<path>|<files>/g, () => files.map(quote).join(' ')).replace(/<url>/g, () => (url ? quote(url) : '<url>'));
+}
+const unfilled = (cmd) => cmd.match(PLACEHOLDER)?.[0] ?? null;
+const refusedRow = (check, cmd) => ({ status: 'fail', result: `refused: ${unfilled(cmd)} has no value`, vs: 'n/a',
+  problem: `${check}: the command still holds ${unfilled(cmd)}: pass --${unfilled(cmd) === '<url>' ? 'url' : 'test'} or bind a command without it` });
+
+// Failure IDs, compared by kind with the baseline: a test is `<file> > <name>` (a bare `<file>` only when the runner names
+// no test, such as a file that fails to load); a type error is `<file>: TS<code>: <message>`; a lint failure is
+// `lint: <file>: <rule>`. Paths are relative to the tree, so the base and HEAD trees give the same ID.
+const relTo = (p, cwd) => norm(cwd && path.isAbsolute(p) ? path.relative(cwd, p) : p);
+const FAIL_LINE = /^\s*(?:FAIL(?:ED)?|✕|✗|×|not ok|\d+\))\s|\bfail(?:ed|ing|ure)?\b/i;
+const splitName = (s) => s.replace(/\[[^\]]*\]/g, ' ').split(/\s*(?:›|>|::)\s*/)
+  .map((x) => x.replace(/─+.*$/, '').replace(/\s+\(?\d+(?:\.\d+)?\s*m?s\)?\s*$/, '').trim()).filter(Boolean).join(' > ');
+export function testIds(out, cwd) {
+  const named = new Set(); const files = new Set(); let current = null;
+  for (const raw of out.replace(ANSI, '').split('\n')) {
+    const bullet = raw.match(/^\s*●\s+(.+?)\s*$/);
+    if (bullet) { if (current && !/^Test suite failed to run/i.test(bullet[1])) named.add(`${current} > ${splitName(bullet[1])}`); continue; }
+    if (!FAIL_LINE.test(raw)) continue;
+    const m = new RegExp(TEST_FILE.source).exec(raw);
+    if (!m) continue;
+    const file = relTo(m[0], cwd);
+    const name = splitName(raw.slice(m.index + m[0].length).replace(/^:\d+(?::\d+)?/, '').split(/\s+-\s+/)[0]);
+    if (name) named.add(`${file} > ${name}`); else { files.add(file); current = file; }
+  }
+  const withNames = new Set([...named].map((id) => id.split(' > ')[0]));
+  return [...named, ...[...files].filter((f) => !withNames.has(f))];
+}
+export const tscIds = (out, cwd) => [...out.replace(ANSI, '').matchAll(/^\s*(.+?)(?:\(\d+,\d+\)|:\d+:\d+)\s*[:-]\s*error\s+(TS\d+)\s*:\s*(.*?)\s*$/gm)]
+  .map((m) => `${relTo(m[1].trim(), cwd)}: ${m[2]}: ${m[3]}`);
+const ruleOf = (msg) => {
+  const t = msg.trim();
+  return t.match(/[[(]([\w@/.-]+)[\])]$/)?.[1] ?? t.match(/\s{2,}(\S+)$/)?.[1] ?? t.match(/^([A-Z]+\d+)\b/)?.[1] ?? t;
+};
+export function lintIds(out, cwd) {
+  const ids = []; let current = null;
+  for (const raw of out.replace(ANSI, '').split('\n')) {
+    const l = raw.replace(/\s+$/, '');
+    const unix = l.match(/^((?:[A-Za-z]:)?[^:\s][^:]*?):(\d+):(\d+):?\s+(.+)$/);
+    if (unix) { ids.push(`lint: ${relTo(unix[1], cwd)}: ${ruleOf(unix[4])}`); continue; }
+    const stylish = l.match(/^\s+\d+:\d+\s+(?:error|warning)\s+(.*)$/);
+    if (stylish) { if (current) ids.push(`lint: ${current}: ${ruleOf(stylish[1])}`); continue; }
+    if (/^\S.*\.\w+$/.test(l) && !/\s{2,}/.test(l) && !/\bproblems?\b/.test(l)) current = relTo(l.trim(), cwd);
+  }
+  return ids;
+}
+const PARSERS = { test: testIds, tsc: tscIds, lint: lintIds };
+const kindOf = (id) => (id.startsWith('lint: ') ? 'lint' : /: TS\d+: /.test(id) ? 'tsc' : 'test');
 
 /** The newest `baseline` line of the repository, or null. */
 function baselineOf(entries, repo) {
   return entries.filter((e) => e.kind === 'baseline' && e.repo === repo).at(-1) ?? null;
 }
 
-/** Compare failing IDs with the baseline: { status, vs, problem }. */
-function compare(check, repo, ids, baseline) {
+/** Compare failing IDs with the baseline IDs of the same kind, each occurrence once: { status, vs, problem }. */
+function compare(check, kind, repo, ids, baseline) {
   if (!ids.length) return { status: 'pass', vs: 'none' };
   if (!baseline) return { status: 'fail', vs: `no baseline line for ${repo}`, problem: `${check}: no baseline line for ${repo}: every failure is new (${ids.join(', ')})` };
   if (baseline.status !== 'done') return { status: 'fail', vs: 'baseline running', problem: `${check}: the baseline for ${repo} is still running` };
-  const known = new Set((baseline.failing ?? []).map(norm));
-  const fresh = ids.filter((id) => !known.has(id) && !known.has(id.split(': ')[0]));
+  const left = new Map();
+  for (const id of (baseline.failing ?? []).map((x) => norm(String(x)))) if (kindOf(id) === kind) left.set(id, (left.get(id) ?? 0) + 1);
+  const fresh = [];
+  for (const id of ids) { const n = left.get(id) ?? 0; if (n > 0) left.set(id, n - 1); else fresh.push(id); }
   if (!fresh.length) return { status: 'pass', vs: 'all failures in baseline' };
   return { status: 'fail', vs: `new: ${fresh.join(', ')}`, problem: `${check}: new: ${fresh.join(', ')}` };
 }
 
-const testIds = (out) => [...new Set(out.split('\n').filter((l) => /^\s*(?:FAIL|✕|✗|×|not ok)\b|\bfail(?:ed|ing|ure)\b/i.test(l))
-  .flatMap((l) => l.match(TEST_FILE) ?? []).map(norm))];
-const tscIds = (out) => [...new Set([...out.matchAll(/^\s*(.+?)(?:\(\d+,\d+\)|:\d+:\d+)\s*[:-]\s*error\s+(TS\d+)/gm)].map((m) => `${norm(m[1].trim())}: ${m[2]}`))];
-const lintIds = (out, files) => files.filter((f) => out.replace(/\\/g, '/').includes(f));
-
-/** Run one check through exec, its raw output to outDir; failing IDs by parser; compared with the baseline. */
-function runCheck({ check, repo, cmd, cwd, runCmd, outDir, parser, baseline }) {
-  const r = runCmd(cmd, { cwd });
+/** Run one check through exec, its raw output to outDir; failing IDs by kind; compared with the baseline. */
+function runCheck({ check, kind, repo, cmd, cwd, runCmd, outDir, baseline, timeoutMs }) {
+  if (unfilled(cmd)) return refusedRow(check, cmd);
+  const r = runCmd(cmd, { cwd, timeoutMs });
   fs.writeFileSync(path.join(outDir, `${check.toLowerCase().replace(/\W+/g, '-')}-${repo}.txt`), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
   if (r.code === 0) return { status: 'pass', result: 'exit 0', vs: 'none', code: 0 };
-  const ids = parser(r.out);
+  const ids = kind ? PARSERS[kind](r.out, cwd) : [];
   if (!ids.length) return { status: 'fail', result: `exit ${r.code}`, vs: 'no failure named in the output', problem: `${check}: exit ${r.code}, no failure named in the output`, code: r.code };
-  const c = compare(check, repo, ids, baseline);
+  const c = compare(check, kind, repo, ids, baseline);
   return { ...c, result: `exit ${r.code}, ${ids.length} failing`, code: r.code };
 }
 
-function context({ run, repo, project, tree, outDir }) {
+function context({ run, repo, project, tree, outDir, needBase = false }) {
   const state = parse(readIf(path.join(run, 'state.yaml')) ?? '') ?? {};
   const r = state.repos?.[repo] ?? {};
+  if (needBase && !r.base) throw new Error(`repos.${repo}.base is not set in state.yaml: the regression and lint read the base SHA`);
   const wt = tree ?? r.worktree;
   if (!wt) throw new Error(`no worktree for ${repo}: pass --tree or set repos.${repo}.worktree in state.yaml`);
   const proj = parse(readIf(project) ?? '') ?? {};
@@ -116,8 +197,16 @@ function context({ run, repo, project, tree, outDir }) {
   return { state, base: r.base, tree: wt, bindings: proj.bindings ?? {}, outDir: out, entries: readLedger(run).entries };
 }
 
+/** The tree's HEAD, refused when git does not print a 40-character commit SHA. */
+function headOf(runCmd, tree) {
+  const out = runCmd('git rev-parse HEAD', { cwd: tree }).out.trim();
+  if (!SHA40.test(out)) throw new Error(`git rev-parse HEAD in ${tree} printed "${out.slice(0, 80)}": not a commit`);
+  return out;
+}
+
 const row = (check, command, status, result, vs) => `| ${check} | ${cell(command)} | ${cell(status)} | ${cell(result)} | ${cell(vs)} |`;
 const BLOCK = (repo) => new RegExp(`<!-- verify:begin repo=${repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} head=\\w+ -->[\\s\\S]*?<!-- verify:end -->`);
+const BLOCKS = /<!-- verify:begin repo=(\S+) head=(\w+) -->([\s\S]*?)<!-- verify:end -->/g;
 
 /** Rewrite the repository's block in final.md, keeping every other line (the QA and AC matrix rows are the run's). */
 function writeBlock(run, repo, head, rows) {
@@ -136,36 +225,69 @@ const blockRows = (text, repo) => {
   return m ? m[0].split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(?:Check|---)/.test(l)) : [];
 };
 
-/** Regression test, related tests, type check and lint at HEAD; the suite row kept or pending. */
+// Imports of a test file: JS and TS specifiers (import, require, a mock) and Python modules.
+const IMPORTS = /(?:\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+|\b(?:jest|vi)\.mock\(\s*)['"]([^'"]+)['"]/g;
+const PY_IMPORTS = /^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm;
+const stem = (p) => p.replace(/\.(?:[cm]?[jt]sx?|py|vue|svelte)$/, '').replace(/\/(?:index|__init__)$/, '');
+
+/** The tracked test files that import one of the changed files (step 18: the tests that import the touched files). */
+export function importers(tree, tracked, changed) {
+  const targets = changed.map(stem);
+  const hit = (s) => targets.some((t) => t === s || t.endsWith(`/${s}`));
+  const out = [];
+  for (const t of tracked.filter(isTestFile)) {
+    const text = readIf(path.join(tree, t));
+    if (!text) continue;
+    const specs = [...text.matchAll(IMPORTS)].map((m) => m[1]);
+    const py = [...text.matchAll(PY_IMPORTS)].map((m) => (m[1] ?? m[2]).replace(/^\.+/, '').replace(/\./g, '/')).filter(Boolean);
+    const found = specs.some((s) => (s.startsWith('.') ? targets.includes(stem(path.posix.normalize(path.posix.join(path.posix.dirname(t), s))))
+      : hit(stem(s.replace(/^[@~#]\//, ''))))) || py.some(hit);
+    if (found) out.push(t);
+  }
+  return out;
+}
+
+/** Regression test, related tests, type check, lint and build at HEAD; the suite row kept or pending. */
 export function verifyChecks(opts) {
   const { run, repo, exec: runCmd = shellExec } = opts;
-  const c = context(opts);
-  const head = runCmd('git rev-parse HEAD', { cwd: c.tree }).out.trim();
+  if (opts.runs !== undefined && !(Number.isInteger(Number(opts.runs)) && Number(opts.runs) >= 3)) throw new Error(`--runs ${opts.runs}: at least 3 runs at HEAD (references/reproduction.md §6)`);
+  const c = context({ ...opts, needBase: true });
+  const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
+  const timed = (cmd, o) => runCmd(cmd, { timeoutMs, ...o });
+  const head = headOf(runCmd, c.tree);
   const baseline = baselineOf(c.entries, repo);
   const rows = []; const problems = [];
   const push = (check, command, r) => { rows.push(row(check, command, r.notRun ? `not run: ${r.notRun}` : r.status, r.result ?? '', r.vs ?? '')); if (r.problem) problems.push(r.problem); };
+  const changed = runCmd(`git diff --name-only ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter((l) => l && fs.existsSync(path.join(c.tree, l)));
 
-  // Regression: red at the base, N of N green at HEAD (references/reproduction.md §6).
+  // Regression: red at the base with G1's failure, N of N green at HEAD (references/reproduction.md §6).
+  const g1 = readIf(path.join(run, 'evidence', 'G1.md')) ?? '';
   const s17 = readIf(path.join(run, 'evidence', 'E-S17.md')) ?? '';
   const promoted = s17.match(/Promoted:[^\n]*?(?:->|→)\s*`?([^\s`(]+)/);
   const testPath = opts.test ? norm(opts.test) : promoted ? norm(promoted[1]) : null;
-  const k = Number((readIf(path.join(run, 'evidence', 'G1.md')) ?? '').match(/Result:\s*(\d+)\s*\/\s*\d+/)?.[1] ?? 0);
-  const N = Number(opts.runs) || Math.max(3, k);
+  const k = Number(g1.match(/Result:\s*(\d+)\s*\/\s*\d+/)?.[1] ?? 0);
+  const N = opts.runs !== undefined ? Number(opts.runs) : Math.max(3, k);
+  const assertion = g1.match(/Failing assertion:\s*expected\s+(.+?),\s*actual\s+(.+?)\s*(?:;|$)/im);
+  const unq = (s) => s.trim().replace(/^["“'`]+|["”'`]+$/g, '');
+  const failure = opts.failure ? [opts.failure] : assertion ? [unq(assertion[1]), unq(assertion[2])] : null;
+  const squash = (s) => s.replace(ANSI, '').replace(/\s+/g, ' ').toLowerCase();
   if (!testPath) push('Regression test', 'none', { status: 'fail', result: 'no promoted test in E-S17.md', vs: 'n/a', problem: 'Regression test: no promoted test in E-S17.md; pass --test' });
   else {
-    const e2e = /(^|\/)e2e\/|\.e2e\.|\.cy\./.test(testPath);
+    const e2e = E2E.test(testPath);
     const bound = opts.regressionCmd ? { cmd: opts.regressionCmd } : e2e ? resolveCmd(c.bindings, 'e2e', repo, c.tree) : resolveCmd(c.bindings, 'test_cmd', repo, c.tree);
     const fallback = bound.notRun && e2e ? resolveCmd(c.bindings, 'test_cmd', repo, c.tree) : bound;
-    if (fallback.notRun) push('Regression test', 'none', { status: 'fail', result: fallback.notRun, vs: 'n/a', problem: `Regression test: ${fallback.notRun}` });
+    const headCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.url);
+    const baseCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.baseUrl);
+    if (fallback.notRun) push('Regression test', 'none', { notRun: fallback.notRun, problem: `Regression test: ${fallback.notRun}` });
+    else if (unfilled(headCmd) || unfilled(baseCmd)) push('Regression test', unfilled(headCmd) ? headCmd : baseCmd, refusedRow('Regression test', unfilled(headCmd) ? headCmd : baseCmd));
     else {
-      const headCmd = fill(fallback.cmd, [testPath], opts.url);
       let green = 0;
       for (let i = 1; i <= N; i++) {
-        const r = runCmd(headCmd, { cwd: c.tree });
+        const r = timed(headCmd, { cwd: c.tree });
         fs.writeFileSync(path.join(c.outDir, `regression-${repo}-${i}.txt`), `$ ${headCmd}\nexit ${r.code}\n${r.out}`);
         if (r.code === 0) green++;
       }
-      let baseRed = null; let baseNote = '';
+      let baseRed = null; let baseNote = ''; let sameFailure = false;
       if (!opts.baseTree) baseNote = 'not run at the base: no --base-tree';
       else {
         // The HEAD version of the test is placed in the base tree for one run, then the tree is put back as it was.
@@ -174,45 +296,60 @@ export function verifyChecks(opts) {
         fs.mkdirSync(path.dirname(dst), { recursive: true });
         fs.copyFileSync(path.join(c.tree, testPath), dst);
         try {
-          const baseCmd = fill(fallback.cmd, [testPath], opts.baseUrl);
-          const r = runCmd(baseCmd, { cwd: opts.baseTree });
+          const r = timed(baseCmd, { cwd: opts.baseTree });
           fs.writeFileSync(path.join(c.outDir, `regression-${repo}-base.txt`), `$ ${baseCmd}\nexit ${r.code}\n${r.out}`);
           baseRed = r.code !== 0;
+          sameFailure = !!failure && failure.every((t) => squash(r.out).includes(squash(t)));
         } finally {
           if (before === null) fs.rmSync(dst, { force: true }); else fs.writeFileSync(dst, before);
         }
       }
       const b12 = sha12(c.base);
-      const baseText = baseRed === null ? baseNote : baseRed ? `red at the base ${b12} (1/1)` : `green at the base ${b12} (0/1 red)`;
-      const ok = baseRed === true && green === N;
+      const baseText = baseRed === null ? baseNote : !baseRed ? `green at the base ${b12} (0/1 red)`
+        : sameFailure ? `red at the base ${b12} (1/1, G1's assertion)` : `red at the base ${b12} (1/1) without G1's assertion`;
+      const ok = baseRed === true && sameFailure && green === N;
       const p = [];
       if (baseRed === null) p.push(`Regression test: ${baseNote}`);
       if (baseRed === false) p.push(`Regression test: green at the base ${b12}: it does not show the defect`);
+      if (baseRed === true && !failure) p.push('Regression test: G1.md has no `Failing assertion: expected X, actual Y` line to find at the base: pass --failure with the text the runner prints');
+      else if (baseRed === true && !sameFailure) p.push(`Regression test: red at the base, but not with G1's failure (${failure.join('; ')}): pass --failure with the text the runner prints when its wording differs`);
       if (green !== N) p.push(`Regression test: ${green}/${N} green at HEAD`);
       rows.push(row('Regression test', headCmd, ok ? 'pass' : 'fail', `${baseText}; ${green}/${N} green at HEAD`, 'n/a'));
       problems.push(...p);
     }
   }
 
-  // Related tests: the test files of the approved list (or --related), with test_cmd.
-  const listFile = opts.related ?? path.join(run, 'approved-files.txt');
-  const related = (readIf(listFile) ?? '').split('\n').map((l) => norm(l.trim())).filter((l) => l && !l.includes('*') && (l.match(TEST_FILE)?.[0] === l));
+  // Related tests (step 18): every test that imports a touched file, the changed tests, and the approved list's tests.
+  const listed = [opts.related, path.join(run, 'approved-files.txt')].filter(Boolean)
+    .flatMap((f) => (readIf(f) ?? '').split('\n')).map((l) => norm(l.trim())).filter((l) => l && !l.includes('*') && isTestFile(l));
+  const tracked = runCmd('git ls-files', { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter(Boolean);
+  const found = [...changed.filter(isTestFile), ...importers(c.tree, tracked, changed)].filter((f) => !E2E.test(f));
+  const related = [...new Set([...listed, ...found])];
+  fs.writeFileSync(path.join(c.outDir, `related-${repo}.txt`), `${related.join('\n')}\n`);
   const t = resolveCmd(c.bindings, 'test_cmd', repo, c.tree);
   if (t.notRun) push('Related tests', 'none', { notRun: t.notRun });
-  else if (!related.length) push('Related tests', 'none', { notRun: `no test file in ${path.basename(listFile)}` });
-  else { const cmd = fill(t.cmd, related, opts.url); push('Related tests', cmd, runCheck({ check: 'Related tests', repo, cmd, cwd: c.tree, runCmd, outDir: c.outDir, parser: testIds, baseline })); }
+  else if (!related.length) push('Related tests', 'none', { notRun: 'no test imports a changed file' });
+  else {
+    const cmd = fill(t.cmd, related, opts.url);
+    const r = runCheck({ check: 'Related tests', kind: 'test', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline });
+    push('Related tests', cmd, { ...r, result: `${r.result}; ${related.length} test files` });
+  }
 
   // Type check against the recorded baseline.
   const tc = resolveCmd(c.bindings, 'typecheck_cmd', repo, c.tree);
   if (tc.notRun) push('Type check', 'none', { notRun: tc.notRun });
-  else push('Type check', tc.cmd, runCheck({ check: 'Type check', repo, cmd: tc.cmd, cwd: c.tree, runCmd, outDir: c.outDir, parser: tscIds, baseline }));
+  else push('Type check', tc.cmd, runCheck({ check: 'Type check', kind: 'tsc', repo, cmd: tc.cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
-  // Lint on the files changed since the base.
-  const changed = c.base ? runCmd(`git diff --name-only ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter((l) => l && fs.existsSync(path.join(c.tree, l))) : [];
+  // Lint on the files changed since the base, against lint's own baseline IDs.
   const li = resolveCmd(c.bindings, 'lint_cmd', repo, c.tree);
   if (li.notRun) push('Lint', 'none', { notRun: li.notRun });
   else if (/<files>|<path>/.test(li.cmd) && !changed.length) push('Lint', li.cmd, { notRun: 'no changed file since the base' });
-  else { const cmd = fill(li.cmd, changed); push('Lint', cmd, runCheck({ check: 'Lint', repo, cmd, cwd: c.tree, runCmd, outDir: c.outDir, parser: (o) => lintIds(o, changed), baseline })); }
+  else { const cmd = fill(li.cmd, changed); push('Lint', cmd, runCheck({ check: 'Lint', kind: 'lint', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline })); }
+
+  // Build, when bound (p4-fix step 18): any failure fails the row.
+  const bu = resolveCmd(c.bindings, 'build_cmd', repo, c.tree);
+  if (bu.notRun) push('Build', 'none', { notRun: bu.notRun });
+  else push('Build', bu.cmd, runCheck({ check: 'Build', kind: null, repo, cmd: bu.cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
   // The full suite runs later, once, at the shipping HEAD (`verify.mjs suite`): its row is kept, so a stale one shows.
   const old = blockRows(readIf(path.join(run, 'evidence', 'final.md')), repo).find((l) => l.startsWith(`| ${SUITE} |`));
@@ -235,11 +372,12 @@ function suiteCmd(bindings, repo, tree) {
 export function verifySuite(opts) {
   const { run, repo, exec: runCmd = shellExec } = opts;
   const c = context(opts);
+  const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
   const last = new Map();
   for (const e of c.entries) if (e.kind === 'process') last.set(e.pid ?? e.task_id, e);
   const up = [...last.values()].filter((e) => e.event === 'started');
   if (up.length) throw new Error(up.map((e) => `pid ${e.pid ?? e.task_id} (${e.command}) is still up: stop the dev server and the e2e before the full suite (EFF-09)`).join('\n'));
-  const head = runCmd('git rev-parse HEAD', { cwd: c.tree }).out.trim();
+  const head = headOf(runCmd, c.tree);
   const s = suiteCmd(c.bindings, repo, c.tree);
   const file = path.join(run, 'evidence', 'final.md');
   const text = readIf(file);
@@ -248,15 +386,16 @@ export function verifySuite(opts) {
   const rows = blockRows(text, repo).filter((l) => !l.startsWith(`| ${SUITE} |`));
   let r;
   if (s.notRun) r = { notRun: s.notRun };
-  else r = runCheck({ check: SUITE, repo, cmd: s.cmd, cwd: c.tree, runCmd, outDir: c.outDir, parser: testIds, baseline: baselineOf(c.entries, repo) });
+  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: s.cmd, cwd: c.tree, runCmd: (cmd, o) => runCmd(cmd, { timeoutMs, ...o }), outDir: c.outDir, baseline: baselineOf(c.entries, repo) });
   rows.push(r.notRun ? row(SUITE, 'none', `not run: ${r.notRun}`, '', '') : row(SUITE, s.cmd, r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
   writeBlock(run, repo, blockHead, rows);
   return { file, head, problems: r.problem ? [r.problem] : [] };
 }
 
-/** What G4 reads (checks.mjs g4): each repository's block, every row present, none failing or pending, the suite at HEAD. */
+/** What G4 reads (checks.mjs g4): each block, every row present, none failing or pending, the regression and the suite
+ *  run (unless bound as kind: none), the suite at the block's HEAD. */
 export function blockProblems(text) {
-  const blocks = [...(text ?? '').matchAll(/<!-- verify:begin repo=(\S+) head=(\w+) -->([\s\S]*?)<!-- verify:end -->/g)];
+  const blocks = [...(text ?? '').matchAll(BLOCKS)];
   if (!blocks.length) return ['final.md has no block written by verify.mjs: run `verify.mjs checks`'];
   const out = [];
   for (const [, repo, head, body] of blocks) {
@@ -267,23 +406,57 @@ export function blockProblems(text) {
       const [, , status, result] = r;
       if (status === 'pending') out.push(`final.md: ${name} (${repo}) is pending: run \`verify.mjs suite\` at the shipping HEAD`);
       else if (status === 'fail') out.push(`final.md: ${name} (${repo}) failed: ${result}`);
-      else if (name === SUITE && status === 'pass') {
+      else if (status.startsWith('not run:')) {
+        if (MUST_RUN.has(name) && !/\bbound as kind: none\b/.test(status)) out.push(`final.md: ${name} (${repo}) was ${status}: it runs every time unless its binding is kind: none`);
+      } else if (name === SUITE && status === 'pass') {
         const at = result.match(/^at (\w+)/)?.[1];
         if (at !== head) out.push(`final.md: Full suite (${repo}) ran at ${at ?? 'an unknown commit'}, HEAD is ${head}: rerun \`verify.mjs suite\``);
-      } else if (status !== 'pass' && !status.startsWith('not run:')) out.push(`final.md: ${name} (${repo}) has status ${status}`);
+      } else if (status !== 'pass') out.push(`final.md: ${name} (${repo}) has status ${status}`);
     }
   }
   return out;
 }
 
-const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>] [--test <path>] [--regression-cmd <cmd>] [--related <list>] [--out <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--out <dir>]';
+const gitHead = (wt) => execFileSync('git', ['-C', wt, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true, timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'))) {
+/** One block per repository of state.yaml, each at the real HEAD of that repository's worktree (G4, checks.mjs g4). */
+export function headProblems(run, text, { headOf: readHead = gitHead } = {}) {
+  const state = parse(readIf(path.join(run, 'state.yaml')) ?? '') ?? {};
+  const repos = Object.entries(state.repos ?? {});
+  if (!repos.length) return ['state.yaml names no repository: G4 cannot match the verify blocks with the trees'];
+  const heads = new Map([...(text ?? '').matchAll(BLOCKS)].map((m) => [m[1], m[2]]));
+  if (!heads.size) return []; // blockProblems already says that final.md has no block
+  const out = [];
+  for (const [repo, r] of repos) {
+    const h = heads.get(repo);
+    if (!h) { out.push(`final.md has no verify block for ${repo}: run \`verify.mjs checks\` --repo ${repo}`); continue; }
+    if (!r?.worktree) { out.push(`state.yaml: repos.${repo}.worktree is not set: G4 cannot read its HEAD`); continue; }
+    let real;
+    try { real = String(readHead(r.worktree)).trim(); } catch (e) { out.push(`${repo}: cannot read HEAD in ${r.worktree}: ${String(e.message).split('\n')[0]}`); continue; }
+    if (!real.startsWith(h)) out.push(`final.md: the block of ${repo} is at ${h}, the tree's HEAD is ${sha12(real)}: rerun \`verify.mjs checks\` and \`verify.mjs suite\``);
+  }
+  return out;
+}
+
+/** Is this module the script node was started with? (a path with spaces or escapes in its URL included) */
+export const isMain = (argv1, url) => !!argv1 && path.resolve(argv1) === fileURLToPath(url);
+
+const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--timeout-min <m>] [--out <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
+
+if (isMain(process.argv[1], import.meta.url)) {
   const [cmd, run, ...rest] = process.argv.slice(2);
   const flag = (n) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : undefined; };
-  if (!['checks', 'suite'].includes(cmd) || !run || !flag('repo') || !flag('project')) { console.error(USAGE); process.exit(2); }
+  const usage = (why) => { console.error(why ? `verify: ${why}\n${USAGE}` : USAGE); process.exit(2); };
+  if (cmd === 'ids') {
+    const file = rest[0];
+    if (!PARSERS[run] || !file || !fs.existsSync(file)) usage();
+    for (const id of PARSERS[run](fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), flag('cwd'))) console.log(id);
+    process.exit(0);
+  }
+  if (!['checks', 'suite'].includes(cmd) || !run || !flag('repo') || !flag('project')) usage();
+  if (flag('runs') !== undefined && !(Number.isInteger(Number(flag('runs'))) && Number(flag('runs')) >= 3)) usage('--runs: at least 3 runs at HEAD');
   const opts = { run, repo: flag('repo'), project: flag('project'), tree: flag('tree'), outDir: flag('out'), baseTree: flag('base-tree'), url: flag('url'),
-    baseUrl: flag('base-url'), runs: flag('runs'), test: flag('test'), regressionCmd: flag('regression-cmd'), related: flag('related') };
+    baseUrl: flag('base-url'), runs: flag('runs'), test: flag('test'), failure: flag('failure'), regressionCmd: flag('regression-cmd'), related: flag('related'), timeoutMin: flag('timeout-min') };
   try {
     const r = cmd === 'checks' ? verifyChecks(opts) : verifySuite(opts);
     for (const p of r.problems) console.log(`verify: ${p}`);

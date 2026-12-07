@@ -17,7 +17,7 @@ The files and contract sections these name at a step (`shared/run-contract.md` ย
 
 **Acceptance items.**
 1. `intake.md` holds the fields of step 4, redacted, with `Sources` and `Claims`.
-2. `work/test-plan.md` has every row with its source, observable reading and method, and the QA risk areas, time box and writes, in the format of `references/test-plan.md` ยง6.
+2. `work/test-plan.md` has every row with its source, observable reading and method, and the QA risk areas and writes, in the format of `references/test-plan.md` ยง6.
 3. Readiness is probed and recorded under `E-P1.12-ready`; every prerequisite is ready, or a gap.
 4. Every record named above exists and holds what the claim rests on.
 
@@ -29,7 +29,7 @@ The files and contract sections these name at a step (`shared/run-contract.md` ย
 
 **Return** into `subagents/plan-report.md`, at most 15 lines, each fact with its label (confirmed or probable) and the record it rests on:
 - anchor and base SHA per repository, surface; the design reference: readable, unreadable or none;
-- counts: rows, methods, the QA time box, traceability findings, writes on a deployed environment;
+- counts: rows, methods, traceability findings, writes on a deployed environment;
 - environment per method; each role with its identity variable or missing; the flag states;
 - readiness: each prerequisite as ready, startable or missing;
 - the defaults you took;
