@@ -254,12 +254,18 @@ test('labels: the absence rule reads the field form only, and only a read or kin
 
 // g4: is the reproduction of G1 shown green at HEAD in evidence/final.md? Synthetic records; any form of line counts.
 const G1_RED = '# G1 K-1\n- Test: evidence/repro/cart.repro.test.tsx; beside the code at src/cart/__tests__/cart.repro.test.tsx, untracked; command as bound: npx jest; output with test names: evidence/repro/out.txt\n- Status: red\n';
+// A clean verify.mjs block (plan 073 slice 3) that names no reproduction, so each test below reads only its own lines.
+const VERIFY_BLOCK = ['', '<!-- verify:begin repo=fe head=aaaaaaaaaaaa -->', '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|',
+  '| Regression test | runner | pass | red at the base bbbbbbbbbbbb (1/1); 3/3 green at HEAD | n/a |', '| Related tests | runner | pass | exit 0 | none |',
+  '| Type check | tsc | pass | exit 0 | none |', '| Lint | lint | pass | exit 0 | none |', '| Full suite | runner --all | pass | at aaaaaaaaaaaa: exit 0 | none |',
+  '<!-- verify:end -->', ''].join('\n');
+const withBlock = (final) => (final.includes('verify:begin') ? final : final + VERIFY_BLOCK);
 const g4Run = ({ g1 = G1_RED, s17 = null, final = null } = {}) => {
   const d = tmp();
   const w = (rel, text) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), text); };
   if (g1 !== null) w('evidence/G1.md', g1);
   if (s17 !== null) w('evidence/E-S17.md', s17);
-  if (final !== null) w('evidence/final.md', final);
+  if (final !== null) w('evidence/final.md', withBlock(final));
   return d;
 };
 
@@ -305,7 +311,7 @@ test('g4: a line that mixes a red and a green word reads red; a test name contai
   assert.equal(red('cart.repro.test.tsx: 3/3 green'), 0);
   assert.equal(red('cart.repro.test.tsx: 3/3 passed, 0 failed'), 0);
   const failName = g4Run({ g1: G1_RED.replace(/cart\.repro\.test\.tsx/g, 'fail-fast.repro.test.tsx') });
-  const withFinal = (final) => { fs.writeFileSync(path.join(failName, 'evidence', 'final.md'), final); return g4Problems(failName); };
+  const withFinal = (final) => { fs.writeFileSync(path.join(failName, 'evidence', 'final.md'), withBlock(final)); return g4Problems(failName); };
   assert.deepEqual(withFinal('fail-fast.repro.test.tsx: 3/3 green'), [], 'the name holds "fail"');
   assert.deepEqual(withFinal('pass-through.repro.test.tsx is not named; fail-fast.repro.test.tsx: 3/3 green'), []);
 });
@@ -336,6 +342,14 @@ test('g4: more test file shapes are recognised; a G1 with no test file name is c
   const r = cli('g4', none);
   assert.equal(r.status, 0, r.stdout);
   assert.match(r.stdout, /g4 clean: no test file name in G1\.md/);
+});
+
+test('g4: a final.md without the verify.mjs block, or with a failing row, fails; G4 reads the tool, not prose', T, () => {
+  const d = g4Run({ final: 'x' });
+  fs.writeFileSync(path.join(d, 'evidence', 'final.md'), 'cart.repro.test.tsx: 3/3 green\n');
+  assert.deepEqual(g4Problems(d), ['final.md has no block written by verify.mjs: run `verify.mjs checks`']);
+  assert.deepEqual(g4Problems(g4Run({ final: 'cart.repro.test.tsx: 3/3 green\n' + VERIFY_BLOCK.replace('| Lint | lint | pass |', '| Lint | lint | fail |') })),
+    ['final.md: Lint (fe) failed: exit 0']);
 });
 
 test('CLI: g4 prints one line per problem, exits 1, records nothing; clean exits 0; no run is a usage error', T, () => {

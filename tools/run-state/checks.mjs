@@ -6,7 +6,7 @@
 //   node checks.mjs g1 <run>                                           exit 1 when G1's Coverage table misses a ticket item as written (plan 056); records nothing
 //   node checks.mjs outward <run> --action <a> [--answer <sheet>/<item>]   exit 1 when the outward action lacks the owner's answer (plan 060)
 //   node checks.mjs brief <file> [--map <environment.md>]              exit 1 on a brief line naming a cause, an assertion or a ban the map lacks
-//   node checks.mjs g4 <run>                                          exit 1 when final.md does not show the reproduction of G1 green at HEAD (plan 051); records nothing
+//   node checks.mjs g4 <run>                                          exit 1 when final.md's verify.mjs block fails (plan 073) or does not show the reproduction of G1 green at HEAD (plan 051); records nothing
 //   node checks.mjs budget <run>                                       prints elapsed_min; exit 1 at or past stop_at_min (X-BUDGET)
 // Exit 2 on a usage error.
 import fs from 'node:fs';
@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { CREDENTIAL, activeMinutes, readLedger } from './ledger.mjs';
 import { expandLine, isSnapshotGate } from './expand.mjs';
+import { blockProblems } from './verify.mjs';
 
 const LABEL = /^\s*(?:[-*]\s+)?\*{0,2}[A-Za-z][\w /()-]{0,40}:\*{0,2}\s*$/;
 const NOTHING = /^\s*(?:null|undefined|None|NaN|~)\s*$/;
@@ -235,25 +236,27 @@ export function g4Check(run) {
   const fin = readIf(path.join(run, 'evidence', 'final.md'));
   const missing = [g1 === null && 'evidence/G1.md', fin === null && 'evidence/final.md'].filter(Boolean);
   if (missing.length) return { problems: missing.map((f) => `${f} is missing`) };
+  // G4 reads the checks from the block verify.mjs writes (plan 073 slice 3), then the reproduction's line below.
+  const block = blockProblems(fin);
   const status = findLine(g1, /^\s*[-*]?\s*Status\s*:/i);
-  if (!status || !/^\s*[-*]?\s*Status\s*:\s*red\b/i.test(status.replace(/\*/g, ''))) return { problems: [], note: 'no red reproduction to rerun' };
+  if (!status || !/^\s*[-*]?\s*Status\s*:\s*red\b/i.test(status.replace(/\*/g, ''))) return { problems: block, note: 'no red reproduction to rerun' };
   const names = new Set();
   const addNames = (text) => { for (const tok of text.match(SPEC_FILE) ?? []) { const b = baseName(tok); names.add(b); names.add(b.replace(/\.repro(?=\.)/, '')); } };
   const test = findLine(g1, /^\s*[-*]?\s*Test\s*:/i);
   if (test) addNames(test.replace(/^\s*[-*]?\s*Test\s*:/i, '').split(/;\s*command\b|\bcommand as bound\b/i)[0]);
-  if (!names.size) return { problems: [], note: 'no test file name in G1.md' }; // a scripted reproduction has no file to find
+  if (!names.size) return { problems: block, note: 'no test file name in G1.md' }; // a scripted reproduction has no file to find
   const s17 =readIf(path.join(run, 'evidence', 'E-S17.md'));
   for (const l of (s17 ?? '').split('\n')) if (/promot/i.test(l)) addNames(/->|→/.test(l) ? l.split(/->|→/).slice(1).join(' ') : l);
   const list = [...names].filter(Boolean).join(', ');
   const naming = fin.split('\n').filter((l) => [...names].some((n) => n && l.toLowerCase().includes(n)));
-  if (!naming.length) return { problems: [`final.md does not show the reproduction of G1 (${list}) at HEAD; add its result`] };
-  const problems = [];
+  if (!naming.length) return { problems: [...block, `final.md does not show the reproduction of G1 (${list}) at HEAD; add its result`] };
+  const problems = [...block];
   const read = naming.map((l) => ({ l, ...resultAtHead(l, [...names]), covered: baselineCovered(l) }));
   // A row of many tests whose failures are all in the baseline is not the reproduction's own result, when another
   // line shows the reproduction green; alone, its failure may be the reproduction's, so it stays red.
   const shownGreen = read.some((r) => r.green && !r.red);
   for (const r of read) if (r.red && !(r.covered && shownGreen)) problems.push(`final.md: the reproduction of G1 reads red at HEAD: ${r.l.trim().slice(0, 160)}`);
-  if (!problems.length && !read.some((r) => r.green)) problems.push(`final.md names the reproduction of G1 (${list}) but its result at HEAD is not stated (green or passed)`);
+  if (problems.length === block.length && !read.some((r) => r.green)) problems.push(`final.md names the reproduction of G1 (${list}) but its result at HEAD is not stated (green or passed)`);
   return { problems };
 }
 

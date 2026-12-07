@@ -68,15 +68,14 @@ test('the stack warms while the review reads', T, () => {
   assert.match(bug('references', 'phases', 'p5-review.md'), /Warm the stack/);
 });
 
-test('a small fix skips the full suite as a default the ship sheet shows', T, () => {
-  assert.match(rule('R-TEST-02'), /bug-resolution/);
+test('the full suite runs every time, once, at the shipping HEAD, through verify.mjs (plan 073 slice 3)', T, () => {
+  assert.doesNotMatch(rule('R-TEST-02'), /small fix/);
   const p6 = bug('references', 'phases', 'p6-verify.md');
-  assert.match(p6, /at most 5 product files/);
-  assert.match(p6, /not run: small fix/);
-  assert.match(bug('assets', 'ship.md'), /not run: small fix \(item 0\.s\)/);
-  assert.match(bug('assets', 'ship.md'), /^0\.s .*A\) run it first/m);
-  assert.match(bug('assets', 'closing.md'), /not run: small fix/);
-  assert.match(bug('references', 'evidence-records.md'), /not run: small fix/);
+  assert.match(p6, /The full suite runs every time/);
+  assert.match(p6, /verify\.mjs suite/);
+  assert.match(p6, /refuses while a `process` line of the run is still up/);
+  assert.doesNotMatch(bug('assets', 'ship.md'), /^0\.s /m);
+  assert.match(bug('references', 'evidence-records.md'), /written only by `verify\.mjs`/);
   assert.match(shared('estimating.md'), /suite's last known duration/);
 });
 
@@ -86,13 +85,13 @@ test('a file that fails to load in the full run is run alone, without a hunt for
   assert.match(shared('workspace.md'), /reaching no touched file through its imports, direct or not/);
 });
 
-test('a fix made at verification returns to review only under the stated test', T, () => {
+test('a non-test fix made at verification returns to review for its diff; a second fix is X-REPEAT (plan 073)', T, () => {
   const p6 = bug('references', 'phases', 'p6-verify.md');
-  assert.match(p6, /the diff since the last round read changes the regression test, touches auth, permissions, data writes, build or shared configuration/);
-  assert.match(p6, /the regression test always reruns/);
-  assert.match(p6, /150 changed lines outside tests/);
-  assert.match(p6, /the ship sheet names each commit that went unreviewed/);
-  assert.match(bug('assets', 'ship.md'), /commits since it, unreviewed under G4's rule/);
+  assert.match(p6, /any fix made here whose diff since the last round read changes a non-test file returns to step 19 for that diff only/);
+  assert.match(p6, /a second fix after that review is X-REPEAT/);
+  assert.doesNotMatch(p6, /150 changed lines/);
+  assert.match(p6, /the ship sheet names each test-only commit that went unreviewed/);
+  assert.match(bug('assets', 'ship.md'), /test-only commits since it, unreviewed under G4's rule/);
   assert.doesNotMatch(p6, /a fix made here goes through step 19 for its diff/);
   assert.doesNotMatch(bug('references', 'evidence-records.md'), /no: G4 fails\}/);
   assert.doesNotMatch(shared('ac-verify.md'), /<yes \| no: the gate fails>/);

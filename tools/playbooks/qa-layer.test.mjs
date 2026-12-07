@@ -63,7 +63,9 @@ test('every delivery playbook dispatches the same layer at its test step', T, ()
   assert.doesNotMatch(fd, /```text/, 'no e2e brief of its own (D3)');
   const br = read('bug-resolution', 'references', 'phases', 'p6-verify.md');
   assert.match(br, /The fix subagent cannot dispatch, so the QA layer is the main thread's/);
-  assert.match(br, /20 for a small fix/);
+  assert.match(br, /\*\*Scope\*\*: `affected flows`/);
+  assert.match(br, /runs only when QA returned a finding/);
+  assert.doesNotMatch(read('_shared', 'qa-brief.md'), /Time box/);
   assert.match(br, /no Critical or High the change causes left open by the judge/);
   assert.match(read('bug-resolution', 'assets', 'fix-brief.md'), /the QA layer is the main thread's dispatch, not yours/);
   const tt = read('ticket-tester', 'references', 'phases', 'p2-p4-prove.md');
