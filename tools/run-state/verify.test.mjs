@@ -384,19 +384,71 @@ test('suite --cmd runs the given command for a suite bound as a skill, and recor
 test('suite record: a skill\'s output read by the tool at HEAD, refused while a process is up, at another HEAD or before the commit', T, () => {
   const f = fixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: { skill: team-suite }\n'), ledger: [BASELINE(['src/old.test.ts > a'])] });
   checks(f, fakeExec(RED_AT_BASE).exec);
-  const out = put(f.root, 'suite-out.txt', 'FAIL src/old.test.ts > a\nTests: 1 failed, 9 passed\n');
+  const out = put(f.root, 'suite-out.txt', `${HEAD}\nFAIL src/old.test.ts > a\nTests: 1 failed, 9 passed\n`);
   const rec = (extra = {}, answers = {}) => verifySuiteRecord({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec(answers).exec, outDir: tmp(), output: out, exit: '1', ...extra });
   assert.deepEqual(rec().problems, []);
   assert.match(finalOf(f.run), new RegExp(`\\| Full suite \\| recorded: skill team-suite, .*suite-out\\.txt \\| recorded \\| at ${H12}: exit 1, 1 failing \\| all failures in baseline \\|`));
   assert.deepEqual(blockProblems(finalOf(f.run)), []);
-  fs.writeFileSync(out, 'FAIL src/new.test.ts > b\nTests: 1 failed\n');
+  fs.writeFileSync(out, `${HEAD}\nFAIL src/new.test.ts > b\nTests: 1 failed\n`);
   assert.match(rec().problems.join('\n'), /Full suite: new: src\/new\.test\.ts > b/);
   assert.match(blockProblems(finalOf(f.run)).join('\n'), /Full suite \(fe\) failed/);
-  assert.throws(() => rec({}, { head: `eeeeeeeeeeee${'5'.repeat(28)}` }), /the tree's HEAD is eeeeeeeeeeee, the block's is aaaaaaaaaaaa/);
-  assert.throws(() => rec({}, { ct: String(Math.floor(Date.now() / 1000) + 3600) }), /older than the HEAD commit/);
+  // Round 3: the output carries the full HEAD SHA (the run wrapper echoes `git rev-parse HEAD` first).
+  fs.writeFileSync(out, `${BASE}\nFAIL src/old.test.ts > a\nTests: 1 failed, 9 passed\n`);
+  assert.throws(() => rec(), /does not carry the HEAD SHA aaaaaaaaaaaa1111/, 'a suite started at another HEAD');
+  fs.writeFileSync(out, 'FAIL src/old.test.ts > a\nTests: 1 failed, 9 passed\n');
+  assert.throws(() => rec(), /does not carry the HEAD SHA/, 'no SHA at all');
+  // Round 3: --exit 0 never decides alone; the output is always parsed.
+  fs.writeFileSync(out, `${HEAD}\nFAIL src/old.test.ts > a\nTests: 1 failed, 9 passed\n`);
+  assert.match(rec({ exit: '0' }).problems.join('\n'), /Full suite: exit 0, but the output names 1 failure/);
+  fs.writeFileSync(out, `${HEAD}\nTests: 2 failed, 9 passed\n`);
+  assert.match(rec({ exit: '0' }).problems.join('\n'), /Full suite: exit 0, but the output names 0 failures and counts 2/);
+  fs.writeFileSync(out, `${HEAD}\nall done\n`);
+  assert.match(rec({ exit: '0' }).problems.join('\n'), /Full suite: exit 0, but the output shows no passing test/);
+  fs.writeFileSync(out, `${HEAD}\nTests: 10 passed\n`);
+  assert.deepEqual(rec({ exit: '0' }).problems, []);
+  assert.match(finalOf(f.run), new RegExp(`\\| Full suite \\| recorded: [^|]+ \\| recorded \\| at ${H12}: exit 0 \\|`));
   assert.throws(() => rec({ exit: 'x' }), /--exit/);
   fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:00:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
   assert.throws(() => rec(), /pid 41 .*still up/);
+});
+
+// Review round 3 (plan 073 slice 3).
+test('a repository with no worktree is skipped only with no fix_branch, no commit side_effect and no made step', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const state = (extra = '') => put(f.run, 'state.yaml', `playbook: bug-resolution\nrepos:\n  fe:\n    base: ${BASE}\n    worktree: "${f.tree.replace(/\\/g, '/')}"\n  be:\n    base: ${BASE}\n${extra}`);
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const g4 = () => headProblems(f.run, finalOf(f.run), { headOf: atHead, countSince: () => 0 }).join('\n');
+  state();
+  assert.equal(g4(), '', 'read only');
+  state('    fix_branch: fix/x-1\n');
+  assert.match(g4(), /final\.md has no verify block for be/, 'a fix branch');
+  state();
+  const line = (o) => fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:00:00Z', ...o })}\n`);
+  line({ kind: 'side_effect', action: 'commit', target: 'be@fix/x-1#abc123', host_id: 'abc123' });
+  assert.match(g4(), /final\.md has no verify block for be/, 'a commit side_effect');
+  const g = fixture({ ledger: [BASELINE(), { kind: 'step', step: 'S5', result: 'ok', repo: 'be', made: 'this run' }] });
+  put(g.run, 'state.yaml', `playbook: bug-resolution\nrepos:\n  fe:\n    base: ${BASE}\n    worktree: "${g.tree.replace(/\\/g, '/')}"\n  be:\n    base: ${BASE}\n`);
+  checks(g, fakeExec(RED_AT_BASE).exec);
+  assert.match(headProblems(g.run, finalOf(g.run), { headOf: atHead, countSince: () => 0 }).join('\n'), /no verify block for be/, 'a made step');
+});
+
+test('with no runner total, every strict FAIL line must name a test; IDs keep their repeats (test.each)', T, () => {
+  assert.deepEqual(testIds('FAIL src/a.test.ts > adds 1\nFAIL src/a.test.ts > adds 1\n'), ['src/a.test.ts > adds 1', 'src/a.test.ts > adds 1']);
+  const f = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts > sums'])] });
+  const rel = (out) => checks(f, fakeExec({ ...RED_AT_BASE, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } }).exec).problems.join('\n');
+  assert.match(rel('FAIL src/cart/totals.test.ts > sums\nFAIL  Unhandled error in setup\n'), /Related tests: 1 FAIL line names no test/);
+  assert.equal(rel('FAIL src/cart/totals.test.ts > sums\n'), '');
+  assert.equal(rel('FAIL src/cart/totals.test.ts > sums\nFAIL src/cart/totals.test.ts > sums\nTests: 2 failed, 1 passed\n'), '', 'two cases of one test.each, both in the baseline');
+});
+
+test('on POSIX the shell leads its own process group (detached), so a timeout kills the group; Windows stays hidden', T, () => {
+  const seen = [];
+  const spawn = (cmd, o) => { seen.push(o); return { status: 0, stdout: '', stderr: '' }; };
+  shellExec('runner x', { cwd: '.', spawn, shell: '/bin/sh', platform: 'linux' });
+  shellExec('runner x', { cwd: '.', spawn, shell: 'C:/Git/bin/bash.exe', platform: 'win32' });
+  assert.equal(seen[0].detached, true);
+  assert.equal(seen[1].detached, false);
+  assert.ok(seen.every((o) => o.windowsHide === true));
 });
 
 test('--failure writes its own text into the regression row', T, () => {
