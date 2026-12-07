@@ -16,6 +16,7 @@ const T = { timeout: 30000 };
 // The scope, by slice: 4a below; slices 4b and 4c append their playbook folders.
 export const SCOPE = [
   'rules', 'playbooks/_shared', 'playbooks/bug-resolution',
+  'playbooks/feature-development', 'playbooks/ticket-tester', 'playbooks/pr-review', 'playbooks/pr-feedback',
 ];
 
 // Each rule restated in other words: its fingerprint, and the file or files it lives in.
@@ -36,11 +37,15 @@ export const RULES = [
 export const KEEP = [
   { rule: 'dup-sentence', re: /^playbooks\/_shared\/host-(github|bitbucket)\.md$/,
     why: 'a run reads only the host file its project binds, so each host file stays whole' },
-  { rule: 'dup-sentence', re: /^playbooks\/bug-resolution\/assets\/(investigate|diagnose|fix)-brief\.md$/,
+  { rule: 'dup-sentence', re: /^playbooks\/(bug-resolution|feature-development|ticket-tester|pr-review)\/assets\/[\w-]+-brief\.md$/,
     why: 'a brief is rendered whole as one subagent\'s prompt, and that subagent reads no other brief' },
   { rule: 'dup-sentence', re: /^playbooks\/(_shared\/qa|bug-resolution\/references\/phases\/p6-verify)\.md$/,
     why: 'the no-hunt line is read by two agents (the fix agent at step 20, the QA agent), each from its own file only' },
-  { rule: 'subagent ceiling', re: /^playbooks\/(bug-resolution\/assets\/\w+-brief|_shared\/qa-brief|_shared\/qa)\.md$/,
+  { rule: 'labels on every fact line ([R-EVID-01]', re: /^playbooks\/feature-development\/assets\/plan-draft-brief\.md$/,
+    why: 'the brief is the plan drafter\'s whole prompt, and the sheet it drafts must pass the label check of the G1.9 append' },
+  { rule: 'dup-sentence', re: /^playbooks\/(ticket-tester|pr-review)\/references\/phases\/s0-start\.md$/,
+    why: 'step 0 of each playbook gives its own contract read order, and a run reads only its own playbook\'s S0' },
+  { rule: 'subagent ceiling', re: /^playbooks\/((bug-resolution|feature-development|ticket-tester|pr-review)\/assets\/[\w-]+-brief|_shared\/qa-brief|_shared\/qa)\.md$/,
     why: 'the brief is the subagent\'s prompt, and a ceiling not stated there as a count was passed (limits.md §1: reports at 62 to 110 calls)' },
 ];
 
