@@ -43,6 +43,8 @@ export const KEEP = [
     why: 'the no-hunt line is read by two agents (the fix agent at step 20, the QA agent), each from its own file only' },
   { rule: 'labels on every fact line ([R-EVID-01]', re: /^playbooks\/feature-development\/assets\/plan-draft-brief\.md$/,
     why: 'the brief is the plan drafter\'s whole prompt, and the sheet it drafts must pass the label check of the G1.9 append' },
+  { rule: 'labels on every fact line ([R-EVID-01]', re: /^playbooks\/feature-development\/SKILL\.md$/,
+    why: 'feature-development\'s main thread loads no shared sheet file (feature-development-skill.test.mjs, "it loads no contract machinery"), so its one label line is its whole rule' },
   { rule: 'dup-sentence', re: /^playbooks\/(ticket-tester|pr-review)\/references\/phases\/s0-start\.md$/,
     why: 'step 0 of each playbook gives its own contract read order, and a run reads only its own playbook\'s S0' },
   { rule: 'subagent ceiling', re: /^playbooks\/((bug-resolution|feature-development|ticket-tester|pr-review)\/assets\/[\w-]+-brief|_shared\/qa-brief|_shared\/qa)\.md$/,
