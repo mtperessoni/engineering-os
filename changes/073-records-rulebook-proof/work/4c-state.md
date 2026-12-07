@@ -43,6 +43,8 @@ KB per folder after (all files; HEAD before in brackets): alert-resolution 16.0 
 
 Tests: `node --test tools/playbooks/*.test.mjs` 371 pass, 0 fail; `term-check --repo .` exit 0; no test pinned the cut wording.
 
+Full suite (`node --test "tools/**/*.test.mjs"`, at a46eb82): 2649 of 2652 pass. Fails: the known windowsHide test, and `tools/install-skill.test.mjs` "keeps the v0 contract", which pins `Read shared/gates.md first` in S0. Slice 4c's first commit had cut that line from alert-resolution, cron, housekeeping and product as a dup-sentence. Fixed: each S0 now says only "Read `shared/gates.md` first." (product: then its s0-start file), a pointer under the 60-character dup threshold, so both tests hold and neither is loosened. Left red: bug-resolution's S0 fails the same check (slice 4a's file, outside 4c).
+
 ## Left
 
 - No RULES fingerprint added: the candidates also match 4b's files (ticket-tester hyper and 200k lines).
