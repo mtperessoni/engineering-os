@@ -10,8 +10,6 @@ Run: docs-plating/runs/doc-audit-r1. Written in English; the owner gets a short 
 
 ## Facts
 
-Every line ends with its label (contract §7).
-
 - Scope: `docs/`, `skills/plating/` (9 documents). Out of scope: `docs/archive/` (not named) (confirmed, E-S0).
 - Mechanical pass: 9 files, 4 error, 6 warn, 1 info; term check ran, tracked files only; working-tree term check over 1 changed file: no hit (confirmed, E-P1).
 - Triage: 9 true, 1 false positive, 0 intended (confirmed, E-P1).
