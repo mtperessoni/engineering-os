@@ -38,6 +38,7 @@ import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs'
 import { g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
+import { sessionBrowserProblems } from './browser-use.mjs';
 
 const LEDGER = 'ledger.jsonl';
 const STATE = 'state.yaml';
@@ -462,6 +463,24 @@ function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
   }
 }
 
+// Plan 071: a gate pass after a screen phase needs the browser tool to have reached the screen (R-TEST-05), read from
+// the session's transcripts since the previous gate pass (a waiting line between is the same phase's sheet; else the
+// run's start). Checked at append only, like answers; no transcript (a host that keeps none, the test runner) means no
+// check. The owner allows specs without the tool by an answer on sheet `browser` with `option: specs`: the owner's own
+// words (verbatim checked by answerRefusal), never a standing or assumed line.
+function browserRefusal(run, objs, transcripts = defaultTranscripts(), session) {
+  const gates = objs.filter((o) => o.kind === 'gate' && o.result === 'pass');
+  if (!gates.length || !transcripts || !session) return;
+  const file = findSessionFile(transcripts, session);
+  if (!file) return;
+  const written = readLedger(run).entries;
+  let since = Date.parse(written.filter((e) => e.kind === 'gate' && e.result === 'pass').at(-1)?.ts);
+  if (Number.isNaN(since)) { try { since = Date.parse(String(parse(fs.readFileSync(path.join(run, STATE), 'utf8'))?.started)); } catch { /* no start */ } }
+  const ownerAllowed = ownerAnswerLines([...written, ...objs]).some((e) => e.sheet === 'browser' && e.option === 'specs' && e.standing !== true);
+  const problems = sessionBrowserProblems(file, Number.isNaN(since) ? -Infinity : since, { ownerAllowed });
+  if (problems.length) throw new Error(`gate ${gates.map((g) => g.id).join(', ')} pass refused: the browser tool ([R-TEST-05]): ${problems.join('; ')}`);
+}
+
 /** A file the owner reads: under `sheets/`, or the run's `final-message.md` or `report.md`; any other file in the run is not. A file outside the run is, unless its folder is a record folder (`ship/`, `evidence/`, `verification/`, `work/`, `subagents/`). */
 function ownerFacing(run, f) {
   // Both sides through realpath: a run named by its 8.3 short name or a junction is the same folder (plan 069 r2 review).
@@ -540,6 +559,7 @@ export function appendMany(run, items, opts = {}) {
   g4Refusal(run, view);
   fidelityRefusal(run, view);
   answerRefusal(run, objs, opts.transcripts, session); // the source lines: `unverified` must land on what is written
+  browserRefusal(run, objs, opts.transcripts, session);
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
   }
