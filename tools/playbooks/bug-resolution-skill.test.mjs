@@ -86,6 +86,12 @@ test('the ship sheet shows a suite not run only as kind: none, and the judge\'s 
   assert.doesNotMatch(ship, /- QA: \{the judge's verdict line\}/);
 });
 
+test('a suite bound as a skill or recipe runs through suite --cmd or suite record; a baseline is recorded as IDs (review round 2)', T, () => {
+  assert.match(bug('references', 'phases', 'p6-verify.md'), /`verify\.mjs suite --cmd <command>`.*`verify\.mjs suite record <run> --repo <key> --project <project_file> --output <file> --exit <code>`/);
+  assert.match(read('playbooks', 'feature-development', 'references', 'tests.md'), /A `full_suite` bound as a skill or recipe runs through it.*`verify\.mjs ids test <output file>`/);
+  assert.match(shared('workspace.md'), /A baseline is recorded as IDs \(`verify\.mjs ids`\)/);
+});
+
 test('the verify block has a Build row from build_cmd, and failures compare by test, type-error and lint ID (review round 1)', T, () => {
   const rec = bug('references', 'evidence-records.md');
   assert.match(rec, /^\| Build \| \{build_cmd\} \|/m);

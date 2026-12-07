@@ -52,11 +52,26 @@ export function defaultShell({ platform = process.platform, exists = fs.existsSy
 }
 let SHELL;
 
+/** Stop a process and every process under it, by PID, hidden: `taskkill /PID <pid> /T /F` on Windows, then the children
+ *  that outlived it (found by their parent PID); elsewhere the process group, then the children by parent PID. */
+export function killTree(pid, { platform = process.platform, run = spawnSync, signal = process.kill.bind(process) } = {}) {
+  const hidden = { encoding: 'utf8', windowsHide: true, timeout: 30000 };
+  if (platform === 'win32') {
+    run('taskkill', ['/PID', String(pid), '/T', '/F'], hidden);
+    const q = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${Number(pid)}' | ForEach-Object { $_.ProcessId }`], hidden);
+    for (const child of String(q?.stdout ?? '').split(/\s+/).filter((x) => /^\d+$/.test(x))) run('taskkill', ['/PID', child, '/T', '/F'], hidden);
+    return;
+  }
+  try { signal(-pid, 'SIGKILL'); } catch { run('pkill', ['-KILL', '-P', String(pid)], hidden); }
+}
+
 /** Default exec: a hidden shell ([R-OPS-03]) with a timeout; exit code and stdout with stderr. A null status (a timeout,
  *  a signal) is a failure with its reason. */
-export function shellExec(cmd, { cwd, timeoutMs = DEFAULT_TIMEOUT_MIN * 60000, spawn = spawnSync, shell } = {}) {
+export function shellExec(cmd, { cwd, timeoutMs = DEFAULT_TIMEOUT_MIN * 60000, spawn = spawnSync, shell, killTree: kill = killTree } = {}) {
   const sh = shell ?? (SHELL ??= defaultShell());
   const r = spawn(cmd, { cwd, shell: sh, windowsHide: true, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024 });
+  // A timeout stops the shell only: what it started is stopped by PID, never by name ([R-OPS-01]).
+  if (r.error?.code === 'ETIMEDOUT' && r.pid) kill(r.pid);
   const stopped = r.status === null || r.status === undefined
     ? `\n${r.error?.code === 'ETIMEDOUT' ? `timed out after ${Math.round(timeoutMs / 60000)} min` : `stopped${r.signal ? ` by ${r.signal}` : ''}`}` : '';
   return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}${stopped}` };
@@ -180,9 +195,32 @@ function runCheck({ check, kind, repo, cmd, cwd, runCmd, outDir, baseline, timeo
   fs.writeFileSync(path.join(outDir, `${check.toLowerCase().replace(/\W+/g, '-')}-${repo}.txt`), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
   if (r.code === 0) return { status: 'pass', result: 'exit 0', vs: 'none', code: 0 };
   const ids = kind ? PARSERS[kind](r.out, cwd) : [];
-  if (!ids.length) return { status: 'fail', result: `exit ${r.code}`, vs: 'no failure named in the output', problem: `${check}: exit ${r.code}, no failure named in the output`, code: r.code };
+  return judge({ check, kind, repo, code: r.code, out: r.out, cwd, baseline });
+}
+
+const nums = (out, re) => [...out.matchAll(re)].map((m) => Number(m[1]));
+const most = (out, re) => { const n = nums(out, re); return n.length ? Math.max(...n) : null; };
+/** The runner's own count of failures, or null when it prints none: what the parsed IDs must reach. Unhandled errors and
+ *  a coverage threshold count as failures no test names. */
+export function totalOf(kind, raw, named) {
+  const out = raw.replace(ANSI, '');
+  if (kind === 'tsc') return Math.max((out.match(/\berror\s+TS\d+\b/g) ?? []).length, ...nums(out, /\bFound (\d+) errors?\b/g)) || null;
+  if (kind === 'lint') return Math.max(0, ...nums(out, /✖\s*(\d+)\s+problems?\b/g), ...nums(out, /\bFound (\d+) errors?\b/g)) || null;
+  const t = most(out, /^\s*Tests?:?\s+(\d+)\s+failed/gm) ?? most(out, /^=+[^\n]*?\b(\d+)\s+failed/gm) ?? most(out, /^# fail (\d+)/gm)
+    ?? most(out, /^\s*(\d+)\s+failed\s*$/gm) ?? most(out, /\b(\d+)\s+(?:failed|failing)\b/g);
+  const extra = (most(out, /^\s*Errors\s+(\d+)\s+errors?\b/gm) ?? 0) + (out.match(/coverage[^\n]*threshold|threshold[^\n]*coverage/gi) ?? []).length;
+  return t === null && !extra ? null : (t ?? named) + extra;
+}
+
+/** A non-zero exit judged: its IDs by kind, each named failure against the baseline, and none the runner counts unnamed. */
+function judge({ check, kind, repo, code, out, cwd, baseline }) {
+  const ids = kind ? PARSERS[kind](out, cwd) : [];
+  if (!ids.length) return { status: 'fail', result: `exit ${code}`, vs: 'no failure named in the output', problem: `${check}: exit ${code}, no failure named in the output`, code };
+  const total = totalOf(kind, out, ids.length);
+  if (total !== null && total > ids.length) return { status: 'fail', result: `exit ${code}, ${total} failing, ${ids.length} named`, vs: 'unnamed failures',
+    problem: `${check}: the runner counts ${total} failures, ${ids.length} named: a failure it does not name fails the row`, code };
   const c = compare(check, kind, repo, ids, baseline);
-  return { ...c, result: `exit ${r.code}, ${ids.length} failing`, code: r.code };
+  return { ...c, result: `exit ${code}, ${ids.length} failing`, code };
 }
 
 function context({ run, repo, project, tree, outDir, needBase = false }) {
@@ -209,15 +247,34 @@ const BLOCK = (repo) => new RegExp(`<!-- verify:begin repo=${repo.replace(/[.*+?
 const BLOCKS = /<!-- verify:begin repo=(\S+) head=(\w+) -->([\s\S]*?)<!-- verify:end -->/g;
 
 /** Rewrite the repository's block in final.md, keeping every other line (the QA and AC matrix rows are the run's). */
-function writeBlock(run, repo, head, rows) {
+function writeBlock(run, repo, head, rows, notes = []) {
   const file = path.join(run, 'evidence', 'final.md');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const block = [`<!-- verify:begin repo=${repo} head=${sha12(head)} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', ...rows, '<!-- verify:end -->'].join('\n');
+  const block = [`<!-- verify:begin repo=${repo} head=${sha12(head)} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', ...rows, ...notes, '<!-- verify:end -->'].join('\n');
   const text = readIf(file);
   const next = text === null ? `# Final verification at ${repo}@${sha12(head)}\n\n${block}\n`
     : BLOCK(repo).test(text) ? text.replace(BLOCK(repo), () => block) : `${text.replace(/\n*$/, '\n\n')}${block}\n`;
   fs.writeFileSync(file, next);
   return file;
+}
+
+/** The lines of a block that are not its table (the skipped repositories), kept by a rewrite. */
+const blockNotes = (text, repo) => (text?.match(BLOCK(repo))?.[0].split('\n').slice(1, -1).filter((l) => l.trim() && !/^\|/.test(l)) ?? []);
+
+/** Was this repository's worktree made by this run? (a `step` line that says `made: this run`, shared/workspace.md §2a) */
+const madeByRun = (entries, repo, wt) => entries.some((e) => {
+  if (e.kind !== 'step') return false;
+  const j = JSON.stringify(e).replace(/\\\\/g, '/').toLowerCase();
+  return /\bmade\b/.test(j) && j.includes('this run') && (e.repo === repo || (!!wt && j.includes(norm(String(wt)).toLowerCase())));
+});
+/** Why a repository of state.yaml needs no verify block, or null when it needs one: no worktree, or no commit since its
+ *  base in a worktree this run did not make (a repository the run only read, run contract §2). An unknown count needs one. */
+function skipReason(repo, r, entries, countSince) {
+  if (!r?.worktree) return 'no worktree';
+  if (madeByRun(entries, repo, r.worktree) || !r.base) return null;
+  let n;
+  try { n = Number(String(countSince(r.worktree, r.base)).trim()); } catch { return null; }
+  return Number.isInteger(n) && n === 0 ? 'no commit since its base, no worktree made by this run' : null;
 }
 
 const blockRows = (text, repo) => {
@@ -306,7 +363,8 @@ export function verifyChecks(opts) {
       }
       const b12 = sha12(c.base);
       const baseText = baseRed === null ? baseNote : !baseRed ? `green at the base ${b12} (0/1 red)`
-        : sameFailure ? `red at the base ${b12} (1/1, G1's assertion)` : `red at the base ${b12} (1/1) without G1's assertion`;
+        : sameFailure ? `red at the base ${b12} (1/1, ${opts.failure ? `"${opts.failure}"` : "G1's assertion"})`
+          : `red at the base ${b12} (1/1) without ${opts.failure ? `"${opts.failure}"` : "G1's assertion"}`;
       const ok = baseRed === true && sameFailure && green === N;
       const p = [];
       if (baseRed === null) p.push(`Regression test: ${baseNote}`);
@@ -356,7 +414,9 @@ export function verifyChecks(opts) {
   if (old && !/\|\s*pending\s*\|/.test(old)) rows.push(old);
   else { const s = suiteCmd(c.bindings, repo, c.tree); rows.push(s.notRun ? row(SUITE, 'none', `not run: ${s.notRun}`, '', '') : row(SUITE, s.cmd, 'pending', 'not run yet', 'n/a')); }
 
-  const file = writeBlock(run, repo, head, rows);
+  const countSince = (wt, base) => runCmd(`git rev-list --count ${base}..HEAD`, { cwd: wt }).out;
+  const skipped = Object.entries(c.state.repos ?? {}).filter(([k]) => k !== repo).map(([k, r]) => [k, skipReason(k, r, c.entries, countSince)]).filter(([, why]) => why);
+  const file = writeBlock(run, repo, head, rows, skipped.length ? [`Skipped repositories: ${skipped.map(([k, why]) => `${k} (${why})`).join('; ')}`] : []);
   return { file, head, rows, problems };
 }
 
@@ -368,27 +428,54 @@ function suiteCmd(bindings, repo, tree) {
   return t.notRun ? s : { cmd: t.cmd.replace(/\s*<path>|\s*<files>/g, ''), source: t.source };
 }
 
-/** The full suite once at HEAD, after every process of the run has stopped (EFF-09). */
-export function verifySuite(opts) {
+/** Refused while a `process` line of the run is still up (EFF-09); the tree's HEAD, the block's rows and notes. */
+function suiteStart(opts) {
   const { run, repo, exec: runCmd = shellExec } = opts;
   const c = context(opts);
-  const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
   const last = new Map();
   for (const e of c.entries) if (e.kind === 'process') last.set(e.pid ?? e.task_id, e);
   const up = [...last.values()].filter((e) => e.event === 'started');
   if (up.length) throw new Error(up.map((e) => `pid ${e.pid ?? e.task_id} (${e.command}) is still up: stop the dev server and the e2e before the full suite (EFF-09)`).join('\n'));
   const head = headOf(runCmd, c.tree);
-  const s = suiteCmd(c.bindings, repo, c.tree);
-  const file = path.join(run, 'evidence', 'final.md');
-  const text = readIf(file);
+  const text = readIf(path.join(run, 'evidence', 'final.md'));
   const m = text?.match(BLOCK(repo));
-  const blockHead = m ? m[0].match(/head=(\w+)/)[1] : sha12(head);
-  const rows = blockRows(text, repo).filter((l) => !l.startsWith(`| ${SUITE} |`));
+  return { c, runCmd, head, file: path.join(run, 'evidence', 'final.md'), blockHead: m ? m[0].match(/head=(\w+)/)[1] : null,
+    rows: blockRows(text, repo).filter((l) => !l.startsWith(`| ${SUITE} |`)), notes: blockNotes(text, repo) };
+}
+
+/** The full suite once at HEAD, after every process of the run has stopped (EFF-09): the bound command, or `--cmd` for a
+ *  suite bound as a skill or recipe that has a shell command; the command is recorded in its row. */
+export function verifySuite(opts) {
+  const { run, repo } = opts;
+  const { c, runCmd, head, file, blockHead, rows, notes } = suiteStart(opts);
+  const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
+  const s = opts.cmd ? { cmd: opts.cmd, source: '--cmd' } : suiteCmd(c.bindings, repo, c.tree);
   let r;
   if (s.notRun) r = { notRun: s.notRun };
   else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: s.cmd, cwd: c.tree, runCmd: (cmd, o) => runCmd(cmd, { timeoutMs, ...o }), outDir: c.outDir, baseline: baselineOf(c.entries, repo) });
   rows.push(r.notRun ? row(SUITE, 'none', `not run: ${r.notRun}`, '', '') : row(SUITE, s.cmd, r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
-  writeBlock(run, repo, blockHead, rows);
+  writeBlock(run, repo, blockHead ?? head, rows, notes);
+  return { file, head, problems: r.problem ? [r.problem] : [] };
+}
+
+/** The output of a suite bound as a skill that is not a shell command, run by its skill at the block's HEAD: the tool reads
+ *  its failure IDs itself (testIds, nothing typed in, [R-ART-02]) and writes the row as `recorded`. */
+export function verifySuiteRecord(opts) {
+  const { run, repo, output } = opts;
+  const code = Number(opts.exit);
+  if (!output || opts.exit === undefined || opts.exit === '' || !Number.isInteger(code)) throw new Error('suite record needs --output <file> and --exit <code> (an integer)');
+  const { c, runCmd, head, file, blockHead, rows, notes } = suiteStart(opts);
+  if (!blockHead) throw new Error(`final.md has no verify block for ${repo}: run \`verify.mjs checks\` first`);
+  if (!head.startsWith(blockHead)) throw new Error(`the tree's HEAD is ${sha12(head)}, the block's is ${blockHead}: rerun \`verify.mjs checks\`, then the suite`);
+  if (!fs.existsSync(output)) throw new Error(`no output file at ${output}`);
+  const committed = Number(runCmd('git log -1 --format=%ct HEAD', { cwd: c.tree }).out.trim());
+  if (!Number.isFinite(committed) || fs.statSync(output).mtimeMs / 1000 < committed) throw new Error(`${output} is older than the HEAD commit ${sha12(head)}: run the suite at HEAD, then record it`);
+  const out = fs.readFileSync(output, 'utf8').replace(/\r\n/g, '\n');
+  const r = code === 0 ? { status: 'pass', result: 'exit 0', vs: 'none' } : judge({ check: SUITE, kind: 'test', repo, code, out, cwd: c.tree, baseline: baselineOf(c.entries, repo) });
+  const bound = resolveCmd(c.bindings, 'full_suite', repo, c.tree).notRun?.match(/bound as (skill|recipe): ([^;]+)/);
+  const how = bound ? `${bound[1]} ${bound[2].trim()}` : 'run outside verify.mjs';
+  rows.push(row(SUITE, `recorded: ${how}, ${output}`, r.status === 'pass' ? 'recorded' : r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
+  writeBlock(run, repo, blockHead, rows, notes);
   return { file, head, problems: r.problem ? [r.problem] : [] };
 }
 
@@ -408,7 +495,7 @@ export function blockProblems(text) {
       else if (status === 'fail') out.push(`final.md: ${name} (${repo}) failed: ${result}`);
       else if (status.startsWith('not run:')) {
         if (MUST_RUN.has(name) && !/\bbound as kind: none\b/.test(status)) out.push(`final.md: ${name} (${repo}) was ${status}: it runs every time unless its binding is kind: none`);
-      } else if (name === SUITE && status === 'pass') {
+      } else if (name === SUITE && (status === 'pass' || status === 'recorded')) {
         const at = result.match(/^at (\w+)/)?.[1];
         if (at !== head) out.push(`final.md: Full suite (${repo}) ran at ${at ?? 'an unknown commit'}, HEAD is ${head}: rerun \`verify.mjs suite\``);
       } else if (status !== 'pass') out.push(`final.md: ${name} (${repo}) has status ${status}`);
@@ -419,16 +506,20 @@ export function blockProblems(text) {
 
 const gitHead = (wt) => execFileSync('git', ['-C', wt, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true, timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-/** One block per repository of state.yaml, each at the real HEAD of that repository's worktree (G4, checks.mjs g4). */
-export function headProblems(run, text, { headOf: readHead = gitHead } = {}) {
+/** One block per repository of state.yaml that the run changed (commits since its base, or a worktree it made), each at the real HEAD of that repository's worktree (G4, checks.mjs g4). */
+const gitCount = (wt, base) => execFileSync('git', ['-C', wt, 'rev-list', '--count', `${base}..HEAD`], { encoding: 'utf8', windowsHide: true, timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+export function headProblems(run, text, { headOf: readHead = gitHead, countSince = gitCount } = {}) {
   const state = parse(readIf(path.join(run, 'state.yaml')) ?? '') ?? {};
   const repos = Object.entries(state.repos ?? {});
   if (!repos.length) return ['state.yaml names no repository: G4 cannot match the verify blocks with the trees'];
   const heads = new Map([...(text ?? '').matchAll(BLOCKS)].map((m) => [m[1], m[2]]));
   if (!heads.size) return []; // blockProblems already says that final.md has no block
   const out = [];
+  let entries = null;
   for (const [repo, r] of repos) {
     const h = heads.get(repo);
+    if (!h && skipReason(repo, r, (entries ??= readLedger(run).entries), countSince)) continue; // read only: named in the block
     if (!h) { out.push(`final.md has no verify block for ${repo}: run \`verify.mjs checks\` --repo ${repo}`); continue; }
     if (!r?.worktree) { out.push(`state.yaml: repos.${repo}.worktree is not set: G4 cannot read its HEAD`); continue; }
     let real;
@@ -441,10 +532,12 @@ export function headProblems(run, text, { headOf: readHead = gitHead } = {}) {
 /** Is this module the script node was started with? (a path with spaces or escapes in its URL included) */
 export const isMain = (argv1, url) => !!argv1 && path.resolve(argv1) === fileURLToPath(url);
 
-const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--timeout-min <m>] [--out <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
+const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>] | suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
 
 if (isMain(process.argv[1], import.meta.url)) {
-  const [cmd, run, ...rest] = process.argv.slice(2);
+  const argv = process.argv.slice(2);
+  const record = argv[0] === 'suite' && argv[1] === 'record';
+  const [cmd, run, ...rest] = record ? [argv[0], ...argv.slice(2)] : argv;
   const flag = (n) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : undefined; };
   const usage = (why) => { console.error(why ? `verify: ${why}\n${USAGE}` : USAGE); process.exit(2); };
   if (cmd === 'ids') {
@@ -454,11 +547,13 @@ if (isMain(process.argv[1], import.meta.url)) {
     process.exit(0);
   }
   if (!['checks', 'suite'].includes(cmd) || !run || !flag('repo') || !flag('project')) usage();
+  if (record && (!flag('output') || flag('exit') === undefined)) usage('suite record needs --output <file> and --exit <code>');
   if (flag('runs') !== undefined && !(Number.isInteger(Number(flag('runs'))) && Number(flag('runs')) >= 3)) usage('--runs: at least 3 runs at HEAD');
   const opts = { run, repo: flag('repo'), project: flag('project'), tree: flag('tree'), outDir: flag('out'), baseTree: flag('base-tree'), url: flag('url'),
-    baseUrl: flag('base-url'), runs: flag('runs'), test: flag('test'), failure: flag('failure'), regressionCmd: flag('regression-cmd'), related: flag('related'), timeoutMin: flag('timeout-min') };
+    baseUrl: flag('base-url'), runs: flag('runs'), test: flag('test'), failure: flag('failure'), regressionCmd: flag('regression-cmd'), related: flag('related'), timeoutMin: flag('timeout-min'),
+    cmd: flag('cmd'), output: flag('output'), exit: flag('exit') };
   try {
-    const r = cmd === 'checks' ? verifyChecks(opts) : verifySuite(opts);
+    const r = cmd === 'checks' ? verifyChecks(opts) : record ? verifySuiteRecord(opts) : verifySuite(opts);
     for (const p of r.problems) console.log(`verify: ${p}`);
     console.log(`${r.problems.length ? 'verify failed' : 'verify clean'}: ${r.file} at ${sha12(r.head)}`);
     process.exit(r.problems.length ? 1 : 0);
