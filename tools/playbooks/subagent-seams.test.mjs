@@ -69,9 +69,38 @@ test('the first agent that runs a spec writes the kit card, and a later agent of
 test('the reproducer starts from the probe and the test data step 8 settled, and never redoes them', T, () => {
   const b = pb('bug-resolution', 'assets', 'investigate-brief.md');
   assert.match(b, /the readiness probe and the test data step 8 ran and recorded in `evidence\/E-S8-preflight\.md`/);
-  assert.match(b, /never rerun the probe or create the data again/);
+  assert.match(b, /never rerun step 8's probe on a target it covered[^;]*or create the data again/);
   assert.match(b, /A successor/);
   const p1 = pb('bug-resolution', 'references', 'phases', 'p1-reproduce.md');
   assert.match(p1, /only after G-PRE passes/);
   assert.match(p1, /never hands the probe, the identity or the test data to the reproducer/);
+});
+
+// Review 1 of slice 2b: the probe ran only when nothing was asked, so an identity the owner named went unchecked.
+test('step 8 runs the probe after the answers, whatever was asked, and G-PRE needs its output', T, () => {
+  const p1 = pb('bug-resolution', 'references', 'phases', 'p1-reproduce.md');
+  assert.match(p1, /After the answers and before the dispatch, the readiness probe of `shared\/ac-verify\.md` §2 runs for every method the run plans/);
+  assert.match(p1, /G-PRE · human · pass:[^\n]*the readiness probe's output cited in E-S8-preflight/);
+  const b = pb('bug-resolution', 'assets', 'investigate-brief.md');
+  assert.match(b, /never rerun step 8's probe on a target it covered/);
+  assert.match(b, /skips `shared\/knowledge\.md` \(Read item 4\)/);
+  assert.doesNotMatch(b, /skips item 4/);
+});
+
+test('a second ceiling in a row with no attempt fails G1 to step 11', T, () => {
+  assert.match(pb('bug-resolution', 'references', 'phases', 'p1-reproduce.md'), /A second `ceiling` report in a row with no attempt line fails G1 to step 11/);
+});
+
+test('the kit card is never evidence, keeps the Kit retro whole, and is written before a ceiling report', T, () => {
+  const k = pb('_shared', 'ac-verify.md');
+  assert.match(k, /The card is never evidence: no `evidence` line cites it/);
+  assert.match(k, /still named in the report for the Kit retro/);
+  assert.match(k, /whose kit HEAD differs from the card's commit reads the kit's changes/);
+  assert.match(k, /Any agent that ran a spec writes or updates the card before a `ceiling` report/);
+  assert.match(k, /\r?\n\r?\n## 3\. Running the proofs/);
+  assert.match(pb('_shared', 'qa-brief.md'), /At 60 calls by your count: write the kit card `work\/kit-card\.md` when you ran a spec/);
+  for (const f of ['bug-resolution/assets/fix-brief.md', 'ticket-tester/assets/fix-brief.md', 'ticket-tester/assets/fix-b-brief.md']) {
+    assert.match(pb(...f.split('/')), /`work\/kit-card\.md`, when one was written/, f);
+  }
+  assert.match(read('rules', 'delivery.md'), /^R-AGT-02: .*60 calls by its own count/m);
 });

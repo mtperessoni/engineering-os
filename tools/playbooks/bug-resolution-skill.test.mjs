@@ -125,7 +125,7 @@ test('the agent types exist, restricted, run a named skill, and the steps name t
 });
 
 test('a long subagent hands over at a ceiling, which is not a stuck agent', T, () => {
-  assert.match(rule('R-AGT-02'), /about 60 calls/);
+  assert.match(rule('R-AGT-02'), /60 calls by its own count/);
   assert.match(shared('run-contract.md'), /A subagent's ceiling/);
   assert.match(bug('assets', 'investigate-brief.md'), /you reach 60 calls by your count/);
   assert.match(bug('references', 'phases', 'p1-reproduce.md'), /report that starts with `ceiling`/, 'the main thread does not read it as the result');

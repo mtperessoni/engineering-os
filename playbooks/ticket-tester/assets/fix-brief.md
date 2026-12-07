@@ -11,7 +11,7 @@ Rendered by the main thread into `subagents/fix-r<n>-brief.md` and passed as the
 3. `{skill}/references/fix-to-green.md` (§1 and §2)
 The files these name at a step (contract §4's table of lines, the project's maps) are read when that step starts.
 
-**Settled inputs:** anchors and bases {commits}; repositories and main checkouts {repos}; the project's maps {maps}; the baseline in `evidence/checks.md`; the kit card `work/kit-card.md` the proof wrote: read it instead of the kit's docs (`{skill}/shared/ac-verify.md` §2, Kit card). Do not re-ask any of them.
+**Settled inputs:** anchors and bases {commits}; repositories and main checkouts {repos}; the project's maps {maps}; the baseline in `evidence/checks.md`; the kit card `work/kit-card.md`, when one was written: read it instead of the kit's docs (`{skill}/shared/ac-verify.md` §2, Kit card). Do not re-ask any of them.
 
 **Acceptance items.**
 1. `work/fix/options.md` has, per finding, the cause with its label, one to three options with a recommendation, each changed symbol's callers with the flow and the row or test that covers them, the regression test and the files, with minutes.

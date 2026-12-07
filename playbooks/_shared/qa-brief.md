@@ -25,4 +25,4 @@ Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed
 
 **Done when** every criterion has a result or a stated gap, every finding has its file, every thing you created on a shared environment is deleted, and every process you started is stopped, or named in the state file at the ceiling.
 
-**Return** into `subagents/{name}.txt`, at most 15 lines, as `qa.md` **Return** says, `browser: used` or `browser: not used, <reason>` among them. At 60 calls by your count: write `subagents/{name}-state-<k>.md`, start your report with `ceiling` and return; the last line, exactly `report: done`.
+**Return** into `subagents/{name}.txt`, at most 15 lines, as `qa.md` **Return** says, `browser: used` or `browser: not used, <reason>` among them. At 60 calls by your count: write the kit card `work/kit-card.md` when you ran a spec (`{skill}/shared/ac-verify.md` §2, Kit card) and `subagents/{name}-state-<k>.md`, start your report with `ceiling` and return; the last line, exactly `report: done`.
