@@ -1,11 +1,15 @@
-// browser-use: whether a screen phase reached its screen through the browser tool, read from the session's transcripts
-// (plan 071, [R-TEST-05]). Facts are derived, never self-reported ([R-ART-02]): a `browser: used` line counts only when
-// the tool's own result shows a page. Read-only; Node built-ins only.
+// browser-use: an audit of whether screen work went through the browser tool, read from a session's transcripts (plan
+// 071, [R-TEST-05]). A report, never a stop: nothing calls it during a run (the owner, 2026-12-07: the agent starts with
+// the tool and asks the owner when it cannot; no check blocks the run). Facts are derived, never self-reported
+// ([R-ART-02]): a `browser: used` line counts only when the tool's own result shows a page. Read-only; built-ins only.
+//   node tools/run-state/browser-use.mjs <session id | transcript.jsonl> [--since <ISO time>]   print the findings
 //   browserFacts(records)                      pages reached, specs written, spec runs, browser tool calls, the label
-//   browserProblems(facts, who, {ownerAllowed}) what refuses a gate pass, as sentences
+//   browserProblems(facts, who, {ownerAllowed}) the findings for one agent, as sentences
 //   sessionBrowserProblems(sessionFile, since, {ownerAllowed})  the main thread and each subagent touched since `since`
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { findSessionFile } from '../lib/owner-words.mjs';
 
 const BROWSER_TOOL = /^mcp__(browser|playwright)__browser_/;
 const PAGE = /Page URL: (\S+)/g;
@@ -71,23 +75,24 @@ export function browserFacts(records) {
   return { pages, specs: [...specs], runs, calls, label };
 }
 
-/** The sentences that refuse a gate pass for one agent (`who`: "agent <id>" or "the main thread"). A spec written
- *  without a page reached is allowed when the agent's label names the recipe it followed (method §1) or the owner allowed
- *  specs (an answer on sheet `browser`). The main thread's label summarizes its subagents, whose pages are in their own
- *  transcripts, so only its spec writing is checked. */
+/** The audit's findings for one agent (`who`: "agent <id>" or "the main thread"). A spec written without a page reached
+ *  is no finding when the agent's label names the recipe it followed (method §1) or says the owner allowed specs (§6;
+ *  the auditor reads the run's answer on sheet `browser`), or when `ownerAllowed` says so. The main thread's label
+ *  summarizes its subagents, whose pages are in their own transcripts, so only its spec writing is read. */
 export function browserProblems(facts, who, { ownerAllowed = false } = {}) {
   const out = [];
   const isAgent = who !== 'the main thread';
   if (isAgent && facts.label?.used && !facts.pages) out.push(`${who} says browser: used, but the browser tool reached no page (no tool result shows a page URL)`);
-  const recipe = facts.label && !facts.label.used && RECIPE.test(facts.label.reason);
-  if (facts.specs.length && !facts.pages && !recipe && !ownerAllowed) {
+  const notUsed = facts.label && !facts.label.used;
+  const allowed = ownerAllowed || (notUsed && (RECIPE.test(facts.label.reason) || /\bowner\b.{0,20}\ballow/i.test(facts.label.reason)));
+  if (facts.specs.length && !facts.pages && !allowed) {
     out.push(`${who} wrote ${facts.specs.join(', ')} without the browser tool reaching the screen first: explore, then write the spec from the code the tool printed (shared/browser-testing.md §2, §3); a tool that cannot reach the screen is a blocker for the owner (§6), never a spec-only fallback`);
   }
   if (isAgent && !facts.label && (facts.specs.length || facts.runs || facts.calls)) out.push(`${who} did browser work, but its return has no browser: line (shared/browser-testing.md §4)`);
   return out;
 }
 
-/** A transcript's records; null when it cannot be read (gone, or past the string limit): no transcript means no check. */
+/** A transcript's records; null when it cannot be read (gone, or past the string limit): nothing to report then. */
 const readRecords = (file) => {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
@@ -102,7 +107,7 @@ const touchedSince = (recs, since) => recs.some((r) => !(Date.parse(r?.timestamp
 
 /** The problems of the main thread (`sessionFile`'s own records from `since` on) and of each subagent
  *  (`<session>/subagents/agent-*.jsonl`) with a record from `since` on. A subagent is judged on its whole transcript, so a
- *  continued agent keeps the pages it reached before the previous gate. */
+ *  continued agent keeps the pages it reached before `since`. */
 export function sessionBrowserProblems(sessionFile, since = -Infinity, opts = {}) {
   const main = readRecords(sessionFile);
   const problems = main ? browserProblems(browserFacts(main.filter((r) => !r.isSidechain && !(Date.parse(r?.timestamp) < since))), 'the main thread', opts) : [];
@@ -111,9 +116,28 @@ export function sessionBrowserProblems(sessionFile, since = -Infinity, opts = {}
   try { files = fs.readdirSync(dir).filter((f) => /^agent-.+\.jsonl$/.test(f)); } catch { /* no subagents */ }
   for (const f of files.sort()) {
     const file = path.join(dir, f);
-    try { if (fs.statSync(file).mtimeMs < since) continue; } catch { continue; } // untouched since the previous gate, or gone
+    try { if (fs.statSync(file).mtimeMs < since) continue; } catch { continue; } // untouched since `since`, or gone
     const recs = readRecords(file);
     if (recs && touchedSince(recs, since)) problems.push(...browserProblems(browserFacts(recs), `agent ${f.slice(6, -6)}`, opts));
   }
   return problems;
 }
+
+/** The command line: a session id is looked up under EOS_TRANSCRIPTS_DIR, else CLAUDE_CONFIG_DIR/projects, else
+ *  ~/.claude/projects. Always exits 0 unless the arguments are wrong: findings are for the owner to read. */
+export function main(argv = process.argv.slice(2)) {
+  const args = argv.flatMap((a) => (a.startsWith('--since=') ? ['--since', a.slice(8)] : [a]));
+  const at = args.indexOf('--since');
+  const since = at >= 0 ? Date.parse(args[at + 1]) : -Infinity;
+  const rest = args.filter((a, i) => i !== at && !(at >= 0 && i === at + 1));
+  const target = rest.length === 1 && !rest[0].startsWith('--') ? rest[0] : null;
+  if (!target || Number.isNaN(since)) { console.error('usage: browser-use.mjs <session id | transcript.jsonl> [--since <ISO time>]'); process.exit(2); }
+  const dir = process.env.EOS_TRANSCRIPTS_DIR ?? path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'projects');
+  const file = target.endsWith('.jsonl') ? target : findSessionFile(dir, target);
+  if (!file || !fs.existsSync(file)) { console.error(`no transcript for ${target} under ${dir}`); process.exit(2); }
+  const found = sessionBrowserProblems(file, since);
+  console.log(found.length ? `browser: ${found.length} finding(s)` : 'browser: no finding');
+  for (const p of found) console.log(`- ${p}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main();

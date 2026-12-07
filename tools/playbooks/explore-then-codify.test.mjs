@@ -86,14 +86,17 @@ test('the browser rule binds the main thread and every subagent, and each report
   const method = read(METHOD);
   assert.match(method, /`browser: used`/);
   assert.match(method, /`browser: not used, <reason>`/);
-  // 2026-12-07, the owner: screen tests must go through the tool, so a tool that cannot reach the screen is a blocker
-  // asked at once, and specs without it need the owner's answer on sheet browser (no longer a deviation to report).
+  // 2026-12-07, the owner: always start with the tool; when it cannot run, stop and tell the owner why, and go on as the
+  // owner decides. No check blocks the run ("não quer ficar injetando e travando o processo"); an audit reads it after.
   assert.match(method, /There is no other: a tool that cannot reach the screen is a blocker \(§6\)/, 'one verdict for §4 and §6');
   assert.match(method, /that is a blocker, never a fallback to specs alone/);
-  assert.match(method, /The owner's yes is an `answer` line on sheet `browser`/);
-  assert.match(line, /a blocker asked at once, never a fallback to specs alone unless the owner allows it; the ledger refuses a gate pass/);
-  assert.match(method, /sheet `browser` with `option: specs`/, 'the code allows only that answer');
-  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /comes back at once as a gap, never a spec-only fallback/, a);
+  assert.match(method, /The run always starts with the tool/);
+  assert.match(method, /tells the owner at once that the tool is not running and why/);
+  assert.match(method, /Nothing checks this during the run; an audit can read it afterwards/);
+  assert.match(line, /always starts with the tool; when it cannot start or reach the screen, the agent stops and tells the owner at once what fails and why the tool is not running/);
+  assert.doesNotMatch(line, /ledger refuses/);
+  assert.doesNotMatch(read('tools/run-state/ledger.mjs'), /browser-use/, 'no gate reads the audit');
+  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /A screen check always starts with the tool; when it cannot start or reach the screen, stop and return at once a gap that says what fails and why/, a);
   assert.match(method, /no screen in the phase's work/, 'a phase with no screen is no deviation');
   for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
     assert.match(read(a), /never guessed from the source/, `${a}: a new locator comes from printed code`);
