@@ -79,14 +79,22 @@ test('ticket-tester: each dispatch names its type, and says why when the step ne
 
 test('ticket-tester: the main thread reads a cut return as a hand-over, in every dispatch', T, () => {
   for (const f of ['p1-plan.md', 'p2-p4-prove.md', 'p6-fix.md']) {
-    assert.match(tester('references', 'phases', f), /starts with `ceiling`, or has no closing `report: done`/, f);
+    assert.match(tester('references', 'phases', f), /A cut return hands over as contract §4b says\./, f);
   }
+  // Plan 073 slice 4b: the phase files cite the contract, which defines a cut return and the hand-over once.
+  const c = read('_shared', 'run-contract.md');
+  assert.match(c, /started its report with the word `ceiling`/);
+  assert.match(c, /a return from such a type without it is a ceiling with no state file/);
+  assert.match(c, /dispatches a new subagent of the same type with the same brief, that file and the next report's name/);
+  assert.match(c, /reads the last report when the work ends/);
 });
 
 test('ticket-tester: a spec explores first, and proofs keep the stricter rerun', T, () => {
   const c = tester('references', 'checks-and-proofs.md');
   assert.match(c, /live in the browser tool, as `shared\/browser-testing\.md` says/);
-  assert.match(c, /headless is how the browser runs, never a reason to skip/i);
+  // Plan 073 slice 4b: the rule lives in R-TEST-05, which the file cites.
+  assert.match(c, /Headless never skips it \(\[R-TEST-05\]\)/);
+  assert.match(fs.readFileSync(path.join(CORE, 'rules', 'delivery.md'), 'utf8'), /R-TEST-05:[^\n]*headless[^\n]*The agent always starts with the tool/);
   assert.ok(c.indexOf('live in the browser tool') < c.indexOf('**Writing a spec**'), 'exploring comes before writing');
   assert.match(c, /rerun once with the change named/, 'one rerun stays stricter than the ceiling of 5');
 });

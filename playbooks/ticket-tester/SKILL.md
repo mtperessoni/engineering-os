@@ -19,7 +19,7 @@ metadata:
 
 Test one ticket's implementation, at fixed commits, against that ticket: build it, run every existing check, prove each acceptance criterion by executing it, hunt for what the criteria miss as the QA layer says (`shared/qa.md`), trace the project's tests to the criteria, compare the screens with the design, and hand the owner one verdict with a report. A failure becomes a finding with its reproduction; nothing is fixed unless the owner picks findings at the final sheet, which opens P6 Fix to green. The run asks the owner only when an input cannot be defaulted (G-ASK), at the final sheet (G-REPORT) and at the fix sheet (G-FIX).
 
-Each phase's steps are in its own file, read when the phase starts and not before; the last column is what the main thread reads on entry (each subagent reads its own files). The main thread dispatches, gates, writes the sheets and records; it never reads a raw output a subagent already summarized.
+Each phase's file is read at the step its section names; each subagent reads its own files. The main thread dispatches, gates, writes the sheets and records; it never reads a raw output a subagent already summarized.
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
@@ -49,7 +49,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Asking.** Every question to the owner (G-ASK, step 16, `X-SAFETY`, G-FIX) goes through `AskUserQuestion` with closed options, each sheet still written for the record; a session without that tool shows the sheet's text form. An answer that picks no option is not a new instruction here: re-probe what the question is about, and still missing, ask the same question again, quoting the answer, at most once; a second such answer is `X-REPEAT` at that gate.
 
-**Context.** Past about 200k tokens, each phase-end progress report suggests `/compact` or a fresh session that resumes the run from `state.yaml` ([R-CTX-01]); the run never stops for it.
+**Context** ([R-CTX-01]): the suggestion goes on a phase-end progress report, and a fresh session resumes the run from `state.yaml`.
 
 ## S0 Start
 
