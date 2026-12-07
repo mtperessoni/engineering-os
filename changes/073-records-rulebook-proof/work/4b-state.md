@@ -7,14 +7,24 @@
 - Cited instead of restated: ticket-tester ceiling hand-over in p1, p2-p4 and p6 (contract §4b); headless in checks-and-proofs ([R-TEST-05]); the deployed-write G-ASK in p1 step 12 (test-plan §5); the SKILL index line; the Context line ([R-CTX-01]); feature-development labels (sheets.md Labels) and the R-ASK-01 part of "When in doubt".
 - Contradiction fixed: feature-development ran `validate` in every gate's command, while contract §4 (Calls) says the append prints it and no separate call follows.
 - Tests that pinned removed wording now pin the citation and the canonical text: `subagent-rules-across-skills.test.mjs`.
+- Commit 49e281e: feature-development keeps its label line.
 
-## Left
+## Second session (continuation)
 
-- Run `node --test "tools/**/*.test.mjs"` and confirm only the known windowsHide failure remains.
-- Contradiction not fixed, pinned by `loop-caps.test.mjs`: pr-feedback says `round <n>/5`, R-REV-01 says `review: N/5`.
-- Kept on purpose: feature-development's Run records bullets (`it loads no contract machinery` test: the main thread does not read the run contract).
-- Not yet searched: the reference files of pr-review and feature-development's `references/tests.md` for restatements in other words.
+- pr-feedback counts rounds as `review: <n>/5` ([R-REV-01]); `loop-caps.test.mjs` pins it and forbids `round <n>/5`, red first.
+- Read: pr-review `references/` and `assets/`; feature-development `references/tests.md` and every asset and brief; ticket-tester's briefs and sheets. pr-feedback has no assets.
+- Contradictions with contract §4 (Calls) and `shared/outward.md` (Render check) fixed: pr-review step 18 and ticket-tester step 23 ran the render or label check as its own call; the gate's `append --check` now carries the bodies.
+- Contradiction with contract §4b fixed: ticket-tester `fix-b-brief.md` handed `process` lines to the main thread; the subagent appends them itself.
+- Cited instead of restated: pr-review step 21's final-message labels, label check and `E-Finish-snap` (`shared/final-message.md`).
+- Kept, with a reader: the `[R-AGT-02]: goal, ...` brief lines (KEEP list of `one-rulebook.test.mjs`, the same in `_shared` and bug-resolution); pr-review's integrity check (sheet Diff line) and pass time (owner, plan 073); the progress files (main thread's Monitor); the refuter's `review: done` (from `agents/eos-reviewer.md`); feature-development's `Review: n/3` (R-REV-01's 3-round cap for this playbook).
+- Tests: `tools/playbooks/*.test.mjs` 371/371 pass; `term-check` exit 0.
 
-## Next step
+## KB after
 
-Fix the pr-feedback round label with its test, then audit the remaining reference files.
+feature-development SKILL 21.2, references 7.1, assets 18.2; ticket-tester SKILL 8.6, references 74.0, assets 30.7; pr-review SKILL 7.6, references 42.6, assets 13.7; pr-feedback SKILL 10.6.
+
+## Left (gaps for the owner)
+
+- `rules/delivery.md` R-REV-01 says `review: N/5` while granting feature-development 3 rounds; its sheets say `n/3`. A rules question, not edited here.
+- EFF-10 (efficiency.md) returns a late fix to review only for auth, permissions, data writes or size; feature-development `references/tests.md` §4 returns any non-test fix. Left as it is: changing review reach is the owner's call.
+- Kept on purpose: feature-development's Run records bullets (`it loads no contract machinery` test).

@@ -49,7 +49,9 @@ test('product design review: a cap below R-REV-01 says it is tighter and why, ne
 test('pr-feedback counts its review rounds against R-REV-01 within one request', T, () => {
   const p = paragraph(read('pr-feedback', 'SKILL.md'), /\*\*Review\*\*/);
   assert.match(p, /at most 5 rounds/i);
-  assert.match(p, /round <n>\/5/);
+  // Plan 073: the count uses R-REV-01's own label, `review: N/5`, never a second form.
+  assert.match(p, /`review: <n>\/5`/);
+  assert.doesNotMatch(p, /round <n>\/5/);
   assert.match(p, /within this request; a new request from the owner starts again at 1/);
   assert.doesNotMatch(p, /per PR from your replies/);
 });
