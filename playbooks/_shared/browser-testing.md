@@ -62,7 +62,7 @@ The browser follows a redirect outside the route, so a step that redirects (a si
 - The setup never returns or prints a cookie, a storage value or a header, and nothing reads them through evaluate or the request tools: a token in a tool result stays in the transcript.
 
 **Look cheaply.**
-- Act on a locator the recipe or earlier printed code gives. Else find the element by its text. Else take a snapshot scoped to the region, with a depth limit. A screenshot only for a visual defect.
+- Act on a locator the recipe or earlier printed code gives. Else find the element by its text. Else take a snapshot scoped to the region, with a depth limit. A screenshot only for a visual defect. Take neither with a `filename`: a field run's snapshot and screenshot with one landed in the workspace root, the client's main checkout (2026-12-07, plan 072); without one, the snapshot comes back as text and the screenshot goes to the tool's output folder.
 - Snapshots that follow an action go to the tool's output files: read a file only for the part you need.
 - Each action prints the Playwright code it ran. That code, and the locator the tool generates for an element, are the spec's lines. Never carry an element ref (`e12`): it changes on every load.
 - Requests: list the screen's API requests into a file (a bare file name: the tool writes only inside its own output folder) and read only the one the criterion depends on, as method, path, status and body shape. In the spec it becomes the response wait, the data assertion, or the API call that makes the data.

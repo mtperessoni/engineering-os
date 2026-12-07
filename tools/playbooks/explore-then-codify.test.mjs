@@ -78,6 +78,10 @@ test('each moment keeps its gates: a reproduction is red on the assertion, a re-
 // 2026-12-04: running sessions had the method installed and the tool listed, yet a QA subagent wrote a hunt spec from
 // guessed selectors (two red runs, about 15 minutes) and no report showed it. The rule binds the main thread and
 // every subagent, a new locator comes from what the tool printed, and every report of browser work says if it used it.
+test('a snapshot or screenshot never takes a filename, which writes into the checkout (plan 072)', T, () => {
+  assert.match(read('playbooks/_shared/browser-testing.md'), /Take neither with a `filename`/);
+});
+
 test('the browser rule binds the main thread and every subagent, and each report says whether the tool was used', T, () => {
   const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
   assert.match(line, /main thread and every subagent/);
