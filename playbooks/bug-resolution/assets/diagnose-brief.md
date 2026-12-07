@@ -21,7 +21,7 @@ The files these name at a step (`references/evidence-records.md`, `shared/worksp
 2. `work/diagnosis/options.md` holds, per fix option: whether it turns the reproduction green, what it can regress, a smaller change when one exists, `partial: yes|no` (a partial fix leaves a quoted criterion unmet), and for every function, component, hook, type or style the recommended option changes, its callers and consumers at `origin/{pr_base}` with the flow each belongs to; the recommended option, with minutes.
 3. Every record named in items 1 and 2 exists and holds the output the claim rests on.
 
-**Never.** As the reproduction brief's: write `ledger.jsonl` or `state.yaml`; write raw command output into `{run}`; change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; leave a process running; read a credential's value; remove a worktree ([R-OPS-01], [R-OPS-03], `shared/workspace.md` §2a step 5, §3 item 8).
+**Never.** As the reproduction brief's: write `ledger.jsonl` (but for your `process` lines, run contract §4) or `state.yaml`; write raw command output into `{run}`; change, stage or commit a tracked file; push, post or call a tracker write; ask the owner anything; leave a process running; read a credential's value; remove a worktree ([R-OPS-01], [R-OPS-03], `shared/workspace.md` §2a step 5, §3 item 8).
 
 **Done when** items 1 to 3 hold, or a stop of the phase files fires (two stalled diagnosis rounds; a missing or rejected credential or identity, which you return at once), or you pass about 60 calls: write the next `subagents/diagnose-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
 

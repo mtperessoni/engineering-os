@@ -419,6 +419,65 @@ test('a deviation step carries its own id E-<step>-dev-<n>: append refuses one w
   assert.deepEqual(validateRun(run).filter((e) => /E-S9-dev-1/.test(e)), []);
 });
 
+// Plan 073 slice 1: a line written late is no departure from the playbook. It carries `late: true`, needs no ID and is
+// listed on no sheet; the audit tools keep it out of first failures and phase minutes.
+test('plan 073: a step or gate written late carries late: true and needs no deviation id', T, () => {
+  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'ok', late: true }), []);
+  assert.deepEqual(checkEntry('gate', { id: 'G1', result: 'pass', evidence: 'E-G1', summary: 's', late: true }), []);
+  assert.match(checkEntry('step', { step: 'S9', result: 'ok', late: 'yes' }).join(), /late must be true or false/);
+  // a line is late or a departure, never both: the audit counts a deviation as a failure and a late line as none
+  assert.match(checkEntry('step', { step: 'S9', result: 'ok', late: true, deviation: true, id: 'E-S9-dev-1' }).join(), /late: true and deviation: true/);
+});
+
+// Plan 073 slice 1: the keys a run changes by hand (status, route, estimate, stop, slice) ride on the step or gate line
+// that changes them, so `append` writes them and no hand rewrite or separate validate follows.
+test('plan 073: a step or gate line carries state keys that append writes into state.yaml', T, () => {
+  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'ok', state: { status: 'waiting-human', route: 'M', estimate_min: 90 } }), []);
+  assert.match(checkEntry('step', { step: 'S9', result: 'ok', state: { playbook: 'x' } }).join(), /state: playbook/);
+  assert.match(checkEntry('step', { step: 'S9', result: 'ok', state: { status: 'paused' } }).join(), /state: status/);
+  assert.match(checkEntry('step', { step: 'S9', result: 'ok', state: 'waiting-human' }).join(), /state must be an object/);
+  assert.match(checkEntry('step', { step: 'S9', result: 'ok', state: { estimate_min: -1 } }).join(), /state: estimate_min must be a non-negative integer/);
+  assert.match(checkEntry('step', { step: 'S9', result: 'ok', state: { estimate_min: '90' } }).join(), /state: estimate_min/);
+  // a CRLF state.yaml keeps CRLF when a key is added
+  const crlf = runDir();
+  fs.writeFileSync(path.join(crlf, 'state.yaml'), STATE.replace(/\n/g, '\r\n'));
+  append(crlf, 'step', { step: 'S9', result: 'ok', state: { estimate_min: 45, route: 'say "M" \\ ok' } });
+  const ct = fs.readFileSync(path.join(crlf, 'state.yaml'), 'utf8');
+  assert.match(ct, /\r\nestimate_min: 45\r\n$/);
+  assert.doesNotMatch(ct, /[^\r]\n/, 'no bare LF');
+  assert.deepEqual(validateRun(crlf), []);
+  assert.match(checkEntry('evidence', { id: 'E-S1', claim: 'c', status: 'confirmed', artifact: 'a', state: { status: 'done' } }).join(), /state: only a step or gate/);
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'step', { step: 'S9', result: 'ok', next: 'S10', state: { status: 'waiting-human', route: 'M', estimate_min: 90 } });
+  const st = fs.readFileSync(path.join(run, 'state.yaml'), 'utf8');
+  assert.match(st, /^status: "?waiting-human"?$/m);
+  assert.match(st, /^route: "?M"?$/m);
+  assert.match(st, /^estimate_min: 90$/m, 'a key the file lacks is added');
+  assert.deepEqual(validateRun(run), []);
+});
+
+// Plan 073 slice 1: evidence no reader cites is a warning at hand-back (the final message written), never a refusal.
+test('plan 073: validate warns on evidence ids nothing cites once the final message exists', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  append(run, 'evidence', { id: 'E-S1', claim: 'a', status: 'confirmed', artifact: 'digest: x' });
+  append(run, 'evidence', { id: 'E-S2', claim: 'b', status: 'confirmed', artifact: 'digest: y' });
+  let r = cli('validate', run);
+  assert.equal(r.status, 0);
+  assert.doesNotMatch(r.stdout, /uncited/, 'no warning before the final message');
+  fs.writeFileSync(path.join(run, 'final-message.md'), 'Fixed (confirmed, E-S1).\n');
+  r = cli('validate', run);
+  assert.equal(r.status, 0, 'a warning never fails validate');
+  assert.match(r.stdout, /uncited evidence: E-S2\b/);
+  assert.doesNotMatch(r.stdout, /E-S1\b/);
+  // the append that closes the run prints it too: no separate validate follows an append (run contract §4)
+  append(run, 'evidence', { id: 'E-S10', claim: 'c', status: 'confirmed', artifact: 'digest: z' });
+  r = cli('append', run, 'step', JSON.stringify({ step: 'END', result: 'done' }));
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /uncited evidence: E-S2, E-S10\b/, 'E-S1 cited does not cite its prefix E-S10');
+});
+
 // Plan 005 slice 3 part B (D7): an artifact line pins a run file's bytes; binaries stay machine-local, their hash here.
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 

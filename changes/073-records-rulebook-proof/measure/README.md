@@ -10,9 +10,9 @@ What slice 0 built, how far its classifier can be trusted, and the baseline the 
   - `calls`: `{main, agents}`, the tool calls by category.
 
   A subagent's wait for a continuation counts as idle, never as work. While the main thread waits on a foreground dispatch, that time is `dispatch` in `minutes` and the agent's work in `minutes_agents`, so never add the two into one total. The derived line is written to `metrics/runs/` as `v: 2` (the slice 0 classifier; `v: 1` lines count kit, maps and record-bound git queries differently), so the time map outlives the 30-day transcript cleanup.
-- **Record waste.** `record_waste` holds `{evidence_ids, uncited, uncited_share, process_lines, foreground_pairs}`:
+- **Record waste.** `record_waste` holds `{evidence_ids, uncited, uncited_share, process_lines, paired_at_once}`:
   - an evidence ID counts as cited when a sheet, a ship body, the AC matrix, `report.md`, the final message or a gate line names it (an ID cited only by another evidence file still counts as uncited);
-  - a foreground pair is a `process` started and stopped under one second apart.
+  - a pair written at once is a `process` started and stopped (same PID or task ID) under one second apart. The timestamps cannot tell a foreground command from a background one: a subagent's lines are appended in one batch when it returns, so a dev server it ran shows the same pair. Such a pair was written after the process ended, so the live leak check never saw it running. Slice 1 renamed this field from `foreground_pairs`.
 - **Classifier categories.** `classifyCall` gained:
   - `kit` (the project's e2e kit, which before was counted as records);
   - `knowledge` (the project's maps in the Vault);
@@ -76,7 +76,7 @@ The open QA hunt beyond the affected flows was measured on the 9 bug-resolution 
 - wall minutes 138; owner wait 44; usd 28; tokens 75.6M
 - active minutes: main 32.5, subagents 65.5; subagents per run 7
 - tool calls per run 522; main thread 185
-- evidence IDs 56, uncited share 0.3; process lines 26, foreground pairs 9
+- evidence IDs 56, uncited share 0.3; process lines 26, pairs written at once 9
 
 | Category | main min | subagents min | calls (all) | share of calls |
 |---|---|---|---|---|
@@ -101,7 +101,7 @@ The open QA hunt beyond the affected flows was measured on the 9 bug-resolution 
 - wall minutes 146; owner wait 5; usd 32.5; tokens 75.9M
 - active minutes: main 40.2, subagents 91.2; subagents per run 7
 - tool calls per run 599; main thread 128
-- evidence IDs 9, uncited share 0.1; process lines 8, foreground pairs 0
+- evidence IDs 9, uncited share 0.1; process lines 8, pairs written at once 0
 
 | Category | main min | subagents min | calls (all) | share of calls |
 |---|---|---|---|---|
@@ -126,7 +126,7 @@ The open QA hunt beyond the affected flows was measured on the 9 bug-resolution 
 - wall minutes 75; owner wait 10; usd 14; tokens 29.1M
 - active minutes: main 17.4, subagents 40.9; subagents per run 4
 - tool calls per run 260; main thread 76
-- evidence IDs 41, uncited share 0.1; process lines 5, foreground pairs 1
+- evidence IDs 41, uncited share 0.1; process lines 5, pairs written at once 1
 
 | Category | main min | subagents min | calls (all) | share of calls |
 |---|---|---|---|---|

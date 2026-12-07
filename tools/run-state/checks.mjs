@@ -192,6 +192,21 @@ const GAP = '(?:(?!\\bHEAD\\b)[^|;,.)])*';
 const RED = /\b(?:red|fail(?:ed|s|ing|ure|ures)?|timed out|timeouts?)\b/i;
 const GREEN = /\b(?:green|pass(?:ed|es|ing)?)\b/i;
 const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Plan 073: what reads an evidence ID. A sheet, a ship body, the AC matrix, the report, the final message, or a gate line
+// (an ID carried on a gate line is read by that gate). Another evidence file citing it does not count: nobody reads it.
+const EVIDENCE_READERS = ['sheets', 'ship', 'verification', 'report.md', 'final-message.md'];
+const textsUnder = (p) => (!fs.existsSync(p) ? [] : !fs.statSync(p).isDirectory() ? [readIf(p) ?? '']
+  : fs.readdirSync(p, { withFileTypes: true }).flatMap((d) => textsUnder(path.join(p, d.name))));
+
+/** The evidence IDs (evidence lines and a step's own evidence) that no reader cites, in ledger order. */
+export function uncitedEvidence(run, entries) {
+  const ids = [];
+  for (const e of entries) for (const id of [e.kind === 'evidence' ? e.id : null, e.evidence?.id]) if (typeof id === 'string' && id && !ids.includes(id)) ids.push(id);
+  if (!ids.length) return [];
+  const all = [...EVIDENCE_READERS.flatMap((n) => textsUnder(path.join(run, n))), ...entries.filter((e) => e.kind === 'gate').map((e) => JSON.stringify(e))].join('\n');
+  return ids.filter((id) => !new RegExp(`(^|[^\\w-])${escRe(id)}(?![\\w-])`).test(all));
+}
 // The test's own file names come out first (a name can hold "fail" or "pass"); any red word left makes the line red even
 // beside a green word, and k/N green|passed with k < N is red.
 function resultAtHead(line, names = []) {

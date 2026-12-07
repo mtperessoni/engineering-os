@@ -23,7 +23,7 @@ for (const [pb, runs] of Object.entries(by).sort()) {
   const calls = (r) => ({ ...Object.fromEntries(Object.entries(r.time_map.calls.main)), ...Object.fromEntries(Object.entries(r.time_map.calls.agents).map(([k, v]) => [k, v + (r.time_map.calls.main[k] ?? 0)])) });
   const total = (r) => Object.values(calls(r)).reduce((n, v) => n + v, 0);
   console.log(`- tool calls per run ${r1(med(tm.map(total)))}; main thread ${r1(med(tm.map((r) => Object.values(r.time_map.calls.main).reduce((n, v) => n + v, 0))))}`);
-  console.log(`- evidence IDs ${r1(med(runs.map((r) => r.record_waste.evidence_ids)))}, uncited share ${r1(med(runs.map((r) => r.record_waste.uncited_share)))}; process lines ${r1(med(runs.map((r) => r.record_waste.process_lines)))}, foreground pairs ${r1(med(runs.map((r) => r.record_waste.foreground_pairs)))}\n`);
+  console.log(`- evidence IDs ${r1(med(runs.map((r) => r.record_waste.evidence_ids)))}, uncited share ${r1(med(runs.map((r) => r.record_waste.uncited_share)))}; process lines ${r1(med(runs.map((r) => r.record_waste.process_lines)))}, pairs written at once ${r1(med(runs.map((r) => r.record_waste.paired_at_once)))}\n`);
   console.log('| Category | main min | subagents min | calls (all) | share of calls |');
   console.log('|---|---|---|---|---|');
   for (const c of CATS) {

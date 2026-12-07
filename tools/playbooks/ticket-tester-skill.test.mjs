@@ -26,7 +26,8 @@ for (const brief of ['plan-brief.md', 'prove-brief.md', 'fix-brief.md']) {
   test(`${brief} is a whole brief and leaves the ledger to the main thread`, T, () => {
     const text = read(SKILL, 'assets', brief);
     for (const part of [/\*\*Goal\.\*\*/, /\*\*Read\*\* \(at most 5 paths\)/, /\*\*Acceptance items\.\*\*/, /\*\*Never\.\*\*/, /\*\*Done when\*\*/, /\*\*Return\*\*.*at most 15 lines/]) assert.match(text, part);
-    assert.match(text, /Write `ledger\.jsonl` or `state\.yaml`/);
+    // plan 073: a process that outlives its command is the one line a subagent appends itself (run contract §4)
+    assert.match(text, /Write `ledger\.jsonl` \(but for your `process` lines, run contract §4\) or `state\.yaml`/);
     assert.match(text, /ask the owner/);
   });
 }

@@ -405,6 +405,16 @@ test('phaseMinutes: review starts at the first review line when no S19 step came
   assert.equal(phaseMinutes([ev('10:00', { kind: 'step', step: 'S0' }), { kind: 'step', step: 'S1' }, ev('10:10', { kind: 'step', step: 'S2' })], null).work, 10, 'a line with no time is skipped');
 });
 
+test('plan 073: a line written late is no time point for phases and no first failure', T, () => {
+  // G1 was written at 10:50, after the fact: when it really passed is unknown, so 10:30 to 11:00 stays in the phase before it
+  const p = phaseMinutes([
+    ev('10:00', { kind: 'step', step: 'S0' }), ev('10:10', { kind: 'gate', id: 'G-PRE', result: 'pass' }), ev('10:30', { kind: 'step', step: 'S5' }),
+    ev('10:50', { kind: 'gate', id: 'G1', result: 'pass', late: true }), ev('11:00', { kind: 'gate', id: 'G2', result: 'pass' }), ev('11:20', { kind: 'step', step: 'S12' }),
+  ], 'bug-resolution');
+  assert.deepEqual(p, { ...ZERO_BR, intake: 10, repro: 50, fix: 20 });
+  assert.equal(firstFailure([ev('10:00', { kind: 'gate', id: 'G1', result: 'pass' }), ev('10:10', { kind: 'step', step: 'S5', result: 'ok', late: true })]), null);
+});
+
 const PRICED = DIGEST.replace('tokens_by:\n  in: 10\n  out: 90\n  cache_read: 800\n  cache_write: 100\n', 'tokens_by:\n  in: 1000000\n  out: 100000\n  cache_read: 5000000\n  cache_write: 400000\ntokens_agents_by:\n  in: 500000\n  out: 0\n  cache_read: 0\n  cache_write: 0\nmodels: ["claude-sonnet-5"]\n');
 
 test('digestCost prices the main thread and the subagents at the digest\'s model; null when the digest lacks what the price needs', T, () => {
@@ -720,15 +730,15 @@ test('plan 073: recordWaste counts evidence IDs nothing cites and foreground pro
       { ts: '2026-11-02T10:16:00.000Z', kind: 'process', event: 'started', pid: 3, command: 'npm start' },
     ];
     // E-S3 is cited by no sheet, report, final message or gate ("E-S3-1" is another ID); E-G2 rides on its gate line.
-    assert.deepEqual(recordWaste(dir, entries), { evidence_ids: 5, uncited: 1, uncited_share: 0.2, process_lines: 5, foreground_pairs: 1 });
-    assert.deepEqual(recordWaste(dir, []), { evidence_ids: 0, uncited: 0, uncited_share: null, process_lines: 0, foreground_pairs: 0 });
+    assert.deepEqual(recordWaste(dir, entries), { evidence_ids: 5, uncited: 1, uncited_share: 0.2, process_lines: 5, paired_at_once: 1 });
+    assert.deepEqual(recordWaste(dir, []), { evidence_ids: 0, uncited: 0, uncited_share: null, process_lines: 0, paired_at_once: 0 });
     // the final message, a ship body and the AC matrix are readers too
     fs.mkdirSync(path.join(dir, 'verification'));
     fs.writeFileSync(path.join(dir, 'final-message.md'), 'Fixed (confirmed, E-F1).\n');
     fs.writeFileSync(path.join(dir, 'ship', 'pr-body.md'), 'Proof: E-F2\n');
     fs.writeFileSync(path.join(dir, 'verification', 'ac-matrix.md'), '| AC-1 | E-F3 |\n');
     const more = ['E-F1', 'E-F2', 'E-F3', 'E-F4'].map((id) => ({ ts: '2026-11-02T10:00:00.000Z', kind: 'evidence', id, claim: 'x' }));
-    assert.deepEqual(recordWaste(dir, more), { evidence_ids: 4, uncited: 1, uncited_share: 0.25, process_lines: 0, foreground_pairs: 0 });
+    assert.deepEqual(recordWaste(dir, more), { evidence_ids: 4, uncited: 1, uncited_share: 0.25, process_lines: 0, paired_at_once: 0 });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -758,7 +768,7 @@ test('plan 073: deriveRun and collect carry the subagents\' minutes and every th
       main: { 'playbook-read': 1, records: 1, tests: 2, 'product-edit': 1, git: 2 },
       agents: { 'product-read': 1, kit: 1, tests: 1 },
     });
-    assert.deepEqual(line.record_waste, { evidence_ids: 0, uncited: 0, uncited_share: null, process_lines: 0, foreground_pairs: 0 });
+    assert.deepEqual(line.record_waste, { evidence_ids: 0, uncited: 0, uncited_share: null, process_lines: 0, paired_at_once: 0 });
     const out = collect({ projects: f.projects, project: 'p1', since: '2026-11-01', until: '2026-11-03', transcripts: f.transcripts });
     const run = out.runs.find((r) => r.run === f.rel);
     assert.deepEqual(run.time_map.agents, line.minutes_agents);
