@@ -29,7 +29,7 @@ stop every process you start; at the ceiling, name each one still held in the st
 
 Done when: integrity.txt and change-map.txt exist, every candidate has a record line with its failure path and,
 for Critical and High, a self-refutation line; each worktree you made is reported with its path and SHA.
-Past about 60 calls, stop at the next safe point, write what is left to {run}/subagents/reader-{n}-state-<k>.md (k from
+At 60 calls by your count, stop, write what is left to {run}/subagents/reader-{n}-state-<k>.md (k from
 1), start your report with `ceiling` and return: a new reader continues from that file.
 Return at most 15 lines: done | partial; files written; counts by severity; Critical and High ids with one line each;
 checks run with results; not reviewed; gaps; the last line, exactly `report: done`.

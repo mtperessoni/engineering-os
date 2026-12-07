@@ -33,7 +33,7 @@ Loop guards (they stop a loop that does not converge; none says what to test):
 - A port another session holds: return at once with it as a gap, naming the holder's PID.
 - Data a criterion needs that the environment does not hold is a gap (outcome item 4); never hunt for a record (a hunt took 10 minutes for one row).
 - Headless is how the browser runs, never a reason to skip a check.
-- The time box in the brief. Past about 60 calls, stop at the next safe point, write what is done, what is left and every server still up with its PID to the state file the brief names, start your report with `ceiling` and return: a new subagent continues from that file ([R-AGT-02]).
+- The time box in the brief. At 60 calls by your count, stop, write what is done, what is left and every server still up with its PID to the state file the brief names, start your report with `ceiling` and return: a new subagent continues from that file ([R-AGT-02]).
 
 Records: raw output and browser traces go to `<tmp>/eos/{run name}/`, never into the run; a run file holds only the command, commit, exit code, counts and each failure with its message (EFF-33).
 

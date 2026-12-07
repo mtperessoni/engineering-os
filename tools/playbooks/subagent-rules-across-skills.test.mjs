@@ -17,7 +17,7 @@ test('feature-development: the e2e subagent is an executor, and the main thread 
   const t = feature('references', 'tests.md');
   assert.match(t, /subagent of type `eos-executor` \(\[R-AGT-03\]/);
   assert.match(t, /starts with `ceiling`, or has no closing `report: done`/);
-  assert.match(t, /at most 2 hand-overs/i);
+  assert.match(t, /goes to a new subagent with the same brief, .*`tests-2\.txt`, as contract §4b says\./, 'the hand-over follows the contract, with no cap of its own');
   assert.ok(t.indexOf('named as missing or rejected comes first') < t.indexOf('goes to a new subagent'), 'the blocker branch runs before the hand-over');
   assert.match(read('_shared', 'qa.md'), /The same failure twice after a named change is a gap at once/);
 });
@@ -55,7 +55,7 @@ test('ticket-tester: every brief hands over at the ceiling and ends with the clo
   for (const [brief, name] of [['plan-brief.md', 'plan'], ['prove-brief.md', '{name}'], ['fix-brief.md', 'fix-r<n>'], ['fix-b-brief.md', 'fix-r<n>']]) {
     const b = tester('assets', brief);
     assert.ok(b.includes(`subagents/${name}-state-<k>.md`), `${brief} names its state file`);
-    assert.match(b, /about 60 calls/, brief);
+    assert.match(b, /60 calls by your count/, brief);
     assert.match(b, /`ceiling`/, brief);
     assert.match(b, /the last line, exactly `report: done`/, brief);
     assert.match(b, /in the state file at the ceiling/, `${brief}: a held process is handed over, not an order to stop it`);

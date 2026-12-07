@@ -45,5 +45,4 @@ An exit that ends the run goes to Finish (`shared/dod.md`) with outcome `partial
 | Review rounds | 5, and a worse round as [R-REV-01] defines it | Stop and ask |
 | Questions in one batch | 5 | Proceed with the proposed defaults, or stop |
 | Time and context | [R-DEL-02], [R-CTX-01] | `X-BUDGET` |
-| Subagent hand-overs at the call ceiling | 2 for one piece of work (run-contract §4b) | Stop and ask |
 | Subagent depth | 1: a subagent never dispatches another | none |

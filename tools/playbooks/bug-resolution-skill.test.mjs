@@ -127,7 +127,7 @@ test('the agent types exist, restricted, run a named skill, and the steps name t
 test('a long subagent hands over at a ceiling, which is not a stuck agent', T, () => {
   assert.match(rule('R-AGT-02'), /about 60 calls/);
   assert.match(shared('run-contract.md'), /A subagent's ceiling/);
-  assert.match(bug('assets', 'investigate-brief.md'), /about 60 calls/);
+  assert.match(bug('assets', 'investigate-brief.md'), /you reach 60 calls by your count/);
   assert.match(bug('references', 'phases', 'p1-reproduce.md'), /report that starts with `ceiling`/, 'the main thread does not read it as the result');
 });
 
@@ -141,7 +141,7 @@ test('an investigation that hits its ceiling before a red G1 stops at G-REPRO, n
 test('a reproducer that hits its ceiling before its first attempt hands over as contract §4b says, no owner question (plan 072)', T, () => {
   const p1 = bug('references', 'phases', 'p1-reproduce.md');
   assert.match(p1, /`evidence\/repro\/attempts\.md` holds at least one attempt line/, 'the stall stop needs an attempt to stall on');
-  assert.match(p1, /no attempt yet[^.]*contract §4b says, within its two hand-overs, with no stall question/, 'a ceiling spent on setup is the plain hand-over');
+  assert.match(p1, /no attempt yet[^.]*contract §4b says, with no stall question/, 'a ceiling spent on setup is the plain hand-over');
 });
 
 test('waits wake the main thread only when it has something to do', T, () => {
@@ -171,9 +171,10 @@ test('a rejected credential stops the reproduction instead of spending attempts'
 test('no loop runs on without asking', T, () => {
   assert.match(bug('references', 'reproduction.md'), /A second method past its ceiling stops the loop/);
   const c = shared('run-contract.md');
-  assert.match(c, /At most 2 hand-overs/);
+  // Plan 073 slice 2b: the cap of 2 hand-overs fired 0 times in 30 chains; the attempts ceiling and R-DEL-02 bound the loop.
+  assert.match(c, /the attempts ceiling of the phase and \[R-DEL-02\] bound a loop that makes no progress/);
   assert.match(c, /two wakes with no new line/);
-  assert.match(shared('exceptions.md'), /Subagent hand-overs at the call ceiling \| 2/);
+  assert.doesNotMatch(shared('exceptions.md'), /Subagent hand-overs at the call ceiling/);
 });
 
 test('a return cut by the turn limit is recognised, and only types with a limit are held to it', T, () => {
