@@ -68,7 +68,7 @@ The evidence: an Opus lead with Sonnet workers beat a single Opus (Anthropic, +9
 - **Brief** ([R-AGT-02]): goal, the `REQ` it satisfies, acceptance command, done condition, at most 5 paths; the executor does not inherit the conversation.
 - **Return**: [R-AGT-02], each fact labelled ([R-EVID-01]).
 - **Stop** when: a task has failed twice, a contract change is needed, the wave passes 1.5 times its estimate ([R-DEL-02]), or a blocker needs the owner ([R-ASK-01]).
-- **Handoff**: the plan and its `log` are enough to resume in a fresh session; suggest one at each slice end ([R-CTX-01]).
+- **Handoff**: the plan and its `log` are enough to resume in a fresh session; suggest one when [R-CTX-01] calls for it.
 
 ## 6. Failure modes
 

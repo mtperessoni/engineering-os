@@ -86,5 +86,5 @@ Read `references/phases/p3-build.md` when step 10 is next.
 - **No project and the owner does not register it**: stop; no project, no scope ([R-PROJ-01]).
 - **Narration cannot be understood**: ask one short question before taking notes ([R-ASK-01]).
 - **A request names a later stage than the documents allow**: say what is missing and run the stage that is ready; never skip a gate.
-- **Context** ([R-CTX-01], a stage being a phase): suggest a fresh session at the stage end; the documents carry the state, so `/product` again resumes.
+- **Context**: suggest a fresh session when [R-CTX-01] calls for one; the documents carry the state, so `/product` again resumes.
 - **A blocker only the owner can clear** (a contract change, an access, a decision): [R-ASK-01].
