@@ -22,7 +22,7 @@ One reported defect, from the ticket to a reviewed fix the owner ships. The orde
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md §1` (start), `shared/estimating.md`; every other contract section at the step that cites it (step 0) |
+| P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md`, `shared/estimating.md` |
 | P1 Reproduce first | the pre-flight of owner inputs; a test in the `repro` folder that fails at the base for the reported reason, written by the reproduction subagent (`eos-executor`) | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `assets/investigate-brief.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
 | P2 Diagnose | candidates from the red test's evidence, discriminating checks, attribution, and the fix options with their callers, by a new `eos-investigator` after G1 | G-HANDOFF human, only when another team owns the cause | read at entry: `references/phases/p2-diagnose.md`, `assets/diagnose-brief.md` |
 | P3 Map the fixes | the go-ahead sheet: cause, callers and risks, fix options, files, the regression test, estimate | G2 human (hyper mode: the standing answer, unless a stop of step 15 holds) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1` |
@@ -38,7 +38,7 @@ Load a phase's files with one call, in the same call as the phase's first comman
 
 **Hyper mode** (`shared/hyper.md`, read at step 6 when the request asks for it): its gates pass as that file's §5 says.
 
-Before G2 the reproduction test is an untracked or ignored file of a detached tree (the Never list below). Rules are cited by ID, never restated.
+Before G2 the reproduction test is an untracked or ignored file of a detached tree (`references/phases/p0-start.md`, "Until G2 passes"). Rules are cited by ID, never restated.
 
 "Contract §n" is a section of `shared/run-contract.md`. Every bare path (`intake.md`, `evidence/`, `sheets/go-ahead.md`, `work/`, ...) is under `<run>`, laid out as contract §4 (Layout) says. Step IDs in the ledger are `S<n>` with the numbers below; evidence IDs follow contract §4 (`E-S8`, `E-S13-2`, `E-G1`). A step that writes a record (a file under `evidence/`, `intake.md`, `work/context-map.md`) appends its `evidence` line `E-S<n>` with it; the templates cite only those IDs and gate IDs. A gate ID cited as `E-G<id>` names that gate's own line (contract §5), and the gate line's `evidence` field names the records it rests on, never its own ID. A cited evidence file holds the output the claim rests on (the fetch, the search, the command and its result): an empty file is no evidence. Every worktree this run makes (steps 9, 14, 16, 19) gets, at once, its `step` line saying `made: this run` (contract §2a step 4) and its `evidence` line with the path and SHA (`E-S9-1`, `E-S16-1`, ...), so Finish can list it, kept until the merge; a worktree the subagent made gets them when it returns.
 

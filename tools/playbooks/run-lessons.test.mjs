@@ -23,9 +23,9 @@ test('a review fix that keeps the regression test\'s assertions needs no new red
   assert.doesNotMatch(text, /keeps? its assertions/i);
   assert.match(text, /never a second/i);
   const p5 = read('bug-resolution', 'references', 'phases', 'p5-review.md');
-  assert.match(p5, /is proved as `assets\/fix-brief\.md` item 2 says, never in a second remade base tree/);
+  assert.match(p5, /is proved as `assets\/fix-brief\.md` Acceptance item 2 says, never in a second remade base tree/);
   assert.doesNotMatch(p5, /keeps? its assertions/i);
-  assert.match(read('bug-resolution', 'references', 'evidence-records.md'), /No new red \(\{what changed\}; `assets\/fix-brief\.md` item 2\), E-G1 holds/);
+  assert.match(read('bug-resolution', 'references', 'evidence-records.md'), /No new red \(\{what changed\}; `assets\/fix-brief\.md` Acceptance item 2\), E-G1 holds/);
 });
 
 test('a fidelity question opens with the owner\'s own criterion before the item rows', T, () => {
