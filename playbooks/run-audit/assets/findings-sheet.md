@@ -4,8 +4,6 @@ Run: run-audit/runs/{run folder}. Written in English; the owner gets a short sum
 
 ## Facts
 
-Every line of this sheet that states a fact ends with its label, an evidence ID and never a file path (contract §7).
-
 - Period: {from} to {to}; {n} runs of {k} playbooks; {j} judged, {m} not judged ({why}) (confirmed, E-S0).
 - Code pass: {n} contract fails, {u} unknowns handed to the judges (confirmed, E-P1).
 - Judges: {n} verdicts over {j} runs; {f} fail, {u} unknown, {o} gate unknowns left for the owner checks; advisory until calibrated (probable, E-P2).

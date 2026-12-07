@@ -4,8 +4,6 @@ Run: {subject}/runs/{run folder}. Written in English; the owner gets a short sum
 
 ## Facts
 
-Every line of this sheet that states a fact ends with its label, an evidence ID and never a file path (contract §7): Facts, sub-lines, findings, No-fix rows, Not checked lines and every answer echo that states a fact ("fixes left uncommitted"), "none" included.
-
 - Scope: {paths} ({n} documents). Out of scope: {paths and why} (confirmed, E-S0).
 - Mechanical pass: {n} files, {errors} error, {warns} warn, {infos} info; term check {ran, tracked files only | not run: {reason, e.g. the audited tree has no term-check hook} | failed closed: item {n}}{; working-tree term check over {n} changed files: {no hit | {n} files}} (confirmed, E-P1).
 - Triage: {true} true, {false positives} false positive, {intended} intended ({confirmed | probable}, E-P1).
