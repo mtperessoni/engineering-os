@@ -264,4 +264,29 @@ Estimate: 9 slices of about 2 hours each (slice 2 is two, slice 4 is three).
     - a second ceiling in a row with no attempt fails G1.
   - **Review:** 2 rounds, 1 High fixed and rechecked.
   - **Open:** the done-when item "a fixture dispatch follows the decided shape on its tier" needs a live dispatch, so it is read at slice 5. The time per `attempts.md` line proposed in `limits.md` §6 is not done.
-- Handoff: next is slice 3's merge (its review round 1 fixes are running), then slice 4. Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
+- 2026-12-07, slice 3 (`e5101a5` to `1ca3452`): proof by tools.
+  - **`tools/run-state/verify.mjs`.**
+    - `checks` runs the regression (red at the base with G1's failure text, N of N green at HEAD), the related tests (every test that imports a touched file), build, tsc and lint, each against the baseline by ID.
+    - `suite` runs the full suite every time at the HEAD that ships. It refuses while a run process is up.
+    - `suite --cmd` and `suite record` cover a suite bound as a recipe. The output is parsed and must carry the HEAD SHA.
+  - **G4** (`checks.mjs`) reads only that block: one block per changed repository, at the tree's real HEAD. A `not run` Regression or Full suite fails G4 unless it is bound as `kind: none`. `repro_open` waives only the Regression row.
+  - **Removed:**
+    - the small-fix suite skip;
+    - every QA time box;
+    - the open QA hunt (decision 4: QA covers the affected flows);
+    - the pr-review 30-file cap.
+
+    `no-size-skip.test.mjs` keeps them out.
+  - **Rules changed:**
+    - the QA judge runs only on findings;
+    - any non-test fix after the last review returns to review for that diff, and a second fix goes to X-REPEAT (bug-resolution, feature-development, pr-feedback);
+    - the final message comes before the Kit retro.
+  - **Review 4/5:** round 1 found 3 Critical and 3 High; round 2, 3 High; round 3, 1 High; round 4 was clean. The rounds got better each time, never worse.
+  - **Rebase:** slice 3 was rebased onto slices 1, 2a and 2b. The conflicts kept the kit card and Scope, and dropped the time box and the 2-hand-over cap.
+  - **Full suite:** 2647 of 2649 pass. The one failure is the known windowsHide test, and the other test is skipped.
+  - **Gaps:**
+    - the tool's parsers are generic and untried on a real project's output, so they are read at slice 5;
+    - a baseline recorded by file only must be re-recorded as IDs (`verify.mjs ids`), which fails safe;
+    - POSIX `detached` is untested on this machine;
+    - the full suite's rerun at the base is still by hand.
+- Handoff: next is slice 4 (one rulebook, by group: 4a `_shared` and bug-resolution; 4b feature-development, ticket-tester, pr-review, pr-feedback; 4c the rest). Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
