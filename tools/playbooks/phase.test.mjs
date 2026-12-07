@@ -19,7 +19,7 @@ const headers = (out) => [...out.matchAll(/^=== (.+) ===$/gm)].map((m) => m[1]);
 // What the "Read on entry" column of bug-resolution lists for each phase, less what a step reads on one branch only
 // (`only when`) and what the subagent reads (inside parentheses). A whole file covers a section of the same file.
 const WANT = {
-  P0: ['references/phases/p0-start.md', 'shared/run-contract.md §1', 'shared/estimating.md'],
+  P0: ['references/phases/p0-start.md', 'shared/run-contract.md', 'shared/estimating.md'],
   P1: ['references/phases/p1-reproduce.md', 'shared/knowledge.md', 'assets/investigate-brief.md'],
   P2: ['references/phases/p2-diagnose.md', 'assets/diagnose-brief.md'],
   P3: ['references/phases/p3-go-ahead.md', 'shared/sheets.md', 'references/messages.md', 'assets/go-ahead.md', 'shared/ac-verify.md §1'],
