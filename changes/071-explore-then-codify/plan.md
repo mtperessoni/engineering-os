@@ -166,3 +166,28 @@ A check of the running sessions on a client project found the tool tried but not
 - Evidence (confirmed): the route example, unchanged, signed a fresh browser in at origin `localhost:4610` while the app was served only on `127.0.0.1:4611` (an HttpOnly cookie session made through that origin). The Closed tab's API call went through the route. The launcher refused `--user-data-dir` with exit 2 and passed `--ignore-https-errors` and an extra cap through. Tests 344/344. The client's real login remains probable until a session there uses it.
 - Review round 1 closed the remaining ways around the checks. The launcher now also refuses a second `--config`, the `config` capability (its tool returns the config's secrets), unrestricted file access, a remote debugging port, a shared context, a non-JSON config, and every `PLAYWRIGHT_MCP_*` variable.
 - A route does not carry a redirect (confirmed on the fixture). The browser followed a 302 returned by `route.fulfill` over the network, which failed to connect. So the method leads with the launch argument in the config file. That argument went through the launcher with a stdio MCP client: the browser signed in, and a guarded page redirected to `localhost:4610/login?next=%2Ftickets`. The route stays for a session already running, for steps without redirects. The options belong in the project's `.claude/settings.local.json` `env` (probable: that the harness passes them to the server was not run live).
+
+## Screen tests through the tool, checked at the gate (2026-12-07)
+
+The owner: "eu preciso garantir que os testes vao ser feitos com mcp". The port convention for a single-origin login stays each project's decision ("deixe para decidir de acordo com projeto, essa regra não é para todos").
+- After 6abda11 no session had used the tool, and the client project had no launcher options (confirmed from the transcripts). The only session there that tested a screen started before the fix and ran specs only.
+- A tool that cannot reach the screen is now a blocker asked at once, never a fallback to specs alone. Specs without the tool need the owner's `answer` on sheet `browser`. This is in R-TEST-05, the method §4 and §6, and both agents.
+- `tools/run-state/browser-use.mjs`, at `ledger append` of a gate pass, reads the session's and its subagents' transcripts since the previous gate line. It refuses the pass for three things:
+  - a browser spec written with no page reached through the tool (unless a recipe or the owner's answer covers it);
+  - `browser: used` with no page reached;
+  - browser work without a `browser:` line.
+- The check was calibrated on real transcripts (confirmed):
+  - It flags the client session's subagent that said `browser: used` and wrote `explore.spec.ts` and two more with no page reached.
+  - It passes the eval subagent that explored, then wrote its spec.
+  - Three false positives were found and fixed: backend unit tests named `.spec.ts`, a reviewer quoting the rule mid-sentence, and a script naming the runner inside a string. Across 132 sessions of the last 7 days, what remains flagged is work before this rule.
+- Review 4/5: round 1 had 3 High and 6 lower; rounds 2 to 4 had one High each, all fixed:
+  - the kit's spec shape was missed;
+  - an object literal read as a fixture list;
+  - a paginated result read as a page (a Medium).
+
+  Known limits, accepted:
+  - the run's author picks `option: specs`, and nothing ties it to the words quoted;
+  - a continued subagent is judged on its whole transcript;
+  - an async mock that destructures `user` still counts as a spec;
+  - the check does not verify that each locator came from the tool's code.
+- Open: an eval arm that studies runs without the tool would now be refused at its gates; it needs the owner's answer line, or a switch the owner approves ([R-SAFE-01]). Unrelated to this delivery: `tools/lib/no-window.test.mjs` fails on `evals/e2e-kit/results/iteration-4/scripts/prep*.mjs` (execFileSync without `windowsHide`), committed in iteration 4.

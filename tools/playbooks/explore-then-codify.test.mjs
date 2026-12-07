@@ -86,7 +86,14 @@ test('the browser rule binds the main thread and every subagent, and each report
   const method = read(METHOD);
   assert.match(method, /`browser: used`/);
   assert.match(method, /`browser: not used, <reason>`/);
-  assert.match(method, /any other reason, the tool missing \(§6\) included, is a deviation/i, 'one verdict for §4 and §6');
+  // 2026-12-07, the owner: screen tests must go through the tool, so a tool that cannot reach the screen is a blocker
+  // asked at once, and specs without it need the owner's answer on sheet browser (no longer a deviation to report).
+  assert.match(method, /There is no other: a tool that cannot reach the screen is a blocker \(§6\)/, 'one verdict for §4 and §6');
+  assert.match(method, /that is a blocker, never a fallback to specs alone/);
+  assert.match(method, /The owner's yes is an `answer` line on sheet `browser`/);
+  assert.match(line, /a blocker asked at once, never a fallback to specs alone unless the owner allows it; the ledger refuses a gate pass/);
+  assert.match(method, /sheet `browser` with `option: specs`/, 'the code allows only that answer');
+  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /comes back at once as a gap, never a spec-only fallback/, a);
   assert.match(method, /no screen in the phase's work/, 'a phase with no screen is no deviation');
   for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
     assert.match(read(a), /never guessed from the source/, `${a}: a new locator comes from printed code`);
