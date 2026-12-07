@@ -439,7 +439,31 @@ const FILE_HEREDOC = /^([^\n]*(?:\bcat\b[^\n<]*>|\btee\b)[^\n]*<<-?[ \t]*(['"]?)
 const RECORD_CMD = /ledger\.mjs|log\.mjs|checks\.mjs|run-state/;
 // a script run under a time cap, or a script given a spec file: a reproduction or a proof, wherever its output goes
 const TIMED_SCRIPT = /\btimeout\s+\d+\s+(?:node|npx|sh|bash|python3?)\b/;
-const SPEC_ARG = /\b(?:sh|bash|node|npx)\s+[^\n|;&]*\.(?:spec|test)\.[tj]sx?\b/;
+// plan 073: a package script given a spec (`npm run run -- specs/a.spec.ts`), as an e2e kit runs one
+const SPEC_ARG = /\b(?:sh|bash|node|npx)\s+[^\n|;&]*\.(?:spec|test)\.[tj]sx?\b|\b(?:npm|yarn|pnpm)\s+(?:run\s+)?[\w:-]+\s+[^\n|;&]*\.(?:spec|test)\.[tj]sx?\b/;
+// plan 073: the e2e kit (a project's `e2e-kit/` in the Vault, or a clone of it under the temp folder) is learnt and
+// extended by the run, not a run record: reading it is how an agent learns the stack, a measured cost of its own.
+const KIT = /(^|[\/\s"'=])e2e-kit([\/\s"';&]|$)/;
+// plan 073 slice 0, from the hand labels (`changes/073-records-rulebook-proof/measure/`): the project's maps in the Vault
+// are knowledge, not run records; a kit's spec runner and a test run's own output are tests; a tree made for the run and
+// the browser tool's launcher are the environment; `git grep` reads the product and a formatter writing it edits it.
+const KNOWLEDGE = /\/projects\/[^\/\s"']+\/((environment|conventions|index|_topics|maps-check|taxonomy|project)\.(md|yaml)|(extensions|knowledge|learnings)\/)/;
+const KIT_RUN = /\bscripts[\\\/]+run\.(?:ps1|sh|mjs)\b|&\s*["']?[^"'\n;]*[\\\/]run[\w-]*\.ps1\b/;
+const GIT_SHOW_FILE = /\bgit\s+(?:-C\s+\S+\s+)?show\s+[0-9a-f]{7,40}:/;
+const TEST_OUTPUT = /test-results|error-context\.md|\/traces?\/|[\/_-](red|green)[\w-]*\.(txt|log)\b/;
+// a skill installed outside the Core checkout (`<profile>/skills/<name>/...`) is still a playbook
+const INSTALLED_SKILL = /\/skills\/[\w-]+\/(skill\.md|references\/|shared\/|assets\/|scripts\/)/;
+const GIT_TREE = /\bgit\s+(?:-C\s+\S+\s+)?worktree\s+(?:add|remove|prune|list)\b|Win32_Process|Get-CimInstance/;
+const GIT_GREP = /\bgit\s+(?:-C\s+\S+\s+)?grep\b/;
+const GIT_WRITE = /\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|add|merge|rebase|cherry-pick|tag|fetch|pull|clone|switch|checkout|reset|stash|restore|rm|mv|apply|am)\b|\bgh\s+(?:pr|issue|api|release)\b/;
+const FORMAT_WRITE = /prettier[^\n|;&]*--write|eslint[^\n|;&]*--fix/;
+const BROWSER_TOOL = /tools\/browser\//;
+const PLAYBOOK_CMD = /\$\{?eos_core\}?\/+(playbooks|rules|agents|docs)\/|engineering-os\/+(playbooks|rules|agents|docs)\//;
+const RUN_PATH = /\/tickets\/[^\s"']+\/runs\//;
+const SHELL_READ = /(^|[;&|\s(])(grep|rg|cat|sed\s+-n|head|tail|ls|find|awk|wc|rtk\s+read)\b/;
+// a heredoc or redirect that writes a file (`cat > a.ts <<EOF`) edits it; a temp or scratch target is the run's own
+// (a stderr redirect such as `2>/dev/null` or `2>&1` writes nothing)
+const SHELL_WRITE = /\bcat\b[^\n|;&]*?(?<![\d&])>{1,2}\s*(?!\/dev\/null|&)[^\s&|;<>]+|\|\s*tee\s+(?:-a\s+)?(?!\/dev\/null)[^\s&|;<>-][^\s&|;<>]*/;
 const SLEEP = /\b(?:sleep|Start-Sleep(?:\s+-s(?:econds)?)?)\s+\d/i;
 const ENV_CMD = /worktree|npm (ci|install|i\b)|docker|serve|start|curl|netstat|Get-Process|Stop-Process|taskkill|Invoke-WebRequest|mklink|junction/i;
 export const MONTH_FILE = /^\d{4}-\d{2}\.jsonl$/; // the derived lines; baseline.mjs keeps its own files in the same folder
@@ -454,24 +478,40 @@ export function classifyCall(name, input = {}, { vault = '' } = {}) {
   const v = slash(vault).replace(/\/+$/, '');
   const inVault = (s) => Boolean(v) && slash(s).includes(v);
   const p = slash(input?.file_path ?? input?.path ?? input?.pattern ?? '');
-  const core = /engineering-os|\.claude\/(skills|agents)/.test(p) || p.startsWith(slash(CORE_DIR));
-  if (name === 'Read' || name === 'Grep' || name === 'Glob') return core ? 'playbook-read' : inVault(p) ? 'records' : 'product-read';
-  if (EDIT_TOOLS.has(name)) return inVault(p) || /temp|scratch|tmp/.test(p) ? 'records' : 'product-edit';
+  const core = /engineering-os|\.claude\/(skills|agents)/.test(p) || INSTALLED_SKILL.test(p) || p.startsWith(slash(CORE_DIR));
+  const kit = !core && KIT.test(p);
+  // the maps of a known Vault (a repository's own index.md under a projects folder is not one), or of an in-repo project
+  const knows = (s) => /\.eos\/knowledge\//.test(s) || (KNOWLEDGE.test(s) && (!v || inVault(s)));
+  if (name === 'Read' || name === 'Grep' || name === 'Glob') return core ? 'playbook-read' : TEST_OUTPUT.test(p) ? 'tests' : kit ? 'kit' : knows(p) ? 'knowledge' : inVault(p) ? 'records' : 'product-read';
+  if (EDIT_TOOLS.has(name)) return kit ? 'kit' : inVault(p) || /temp|scratch|tmp/.test(p) ? 'records' : 'product-edit';
   if (name === 'Bash' || name === 'PowerShell') {
     const c = String(input?.command ?? '');
     const run = c.replace(FILE_HEREDOC, '$1');
-    if (RUNNER.test(run) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run)) return 'tests';
-    if (/\bgit\b|\bgh\b/.test(c)) return 'git';
+    const sc = slash(c);
+    // plan 073 hand labels: what a command does decides, before the tool it names (git, a runner) does
+    if (GIT_TREE.test(c) || BROWSER_TOOL.test(sc)) return 'env';
+    if (/\bgit\s+clone\b/.test(c) && KIT.test(sc)) return 'kit';
+    if (GIT_GREP.test(c) || GIT_SHOW_FILE.test(c)) return 'product-read';
+    if (FORMAT_WRITE.test(run)) return 'product-edit';
+    if (RUNNER.test(run) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run) || KIT_RUN.test(run) || TEST_OUTPUT.test(run)) return 'tests';
+    // a read-only git query whose answer goes into a run record (a SHA stamped in state.yaml) is record work
+    if (/\bgit\b|\bgh\b/.test(c)) return !GIT_WRITE.test(c) && (RECORD_CMD.test(c) || RUN_PATH.test(sc)) ? 'records' : 'git';
     // a loop that sleeps waits for something running elsewhere: a server (env) or a background run (as a Monitor does),
     // even when its output file sits in a run folder (plan 069 eval: 6.3% of active time was counted as records)
     if (SLEEP.test(run)) return ENV_CMD.test(run) ? 'env' : 'wait-bg';
+    if ((PLAYBOOK_CMD.test(sc) || /\/skills\/[\w-]+\b/.test(sc) && /\/(references|shared|assets)\/|skill\.md/.test(sc)) && !RECORD_CMD.test(c)) return 'playbook-read';
+    if (knows(sc) && !RECORD_CMD.test(c)) return 'knowledge';
+    if (KIT.test(sc) && !RECORD_CMD.test(c)) return 'kit';
     if (RECORD_CMD.test(c) || inVault(c)) return 'records';
     if (ENV_CMD.test(c)) return 'env';
+    const temp = /\$\{?te?mp|[\/\\]te?mp[\/\\]|scratch/i.test(c);
+    if (SHELL_WRITE.test(c) && !temp) return 'product-edit';
+    if (SHELL_READ.test(run) && !temp) return 'product-read';
     return 'shell-other';
   }
-  if (/playwright/i.test(name)) return 'browser';
+  if (/playwright|^mcp__browser__/i.test(name)) return 'browser';
   if (/atlassian|jira|clickup/i.test(name)) return 'tracker';
-  if (name === 'Agent' || name === 'Task') return 'dispatch';
+  if (name === 'Agent' || name === 'Task' || name === 'SendMessage') return 'dispatch';
   if (name === 'AskUserQuestion') return 'owner';
   if (name === 'Monitor' || name === 'ScheduleWakeup' || name === 'TaskOutput') return 'wait-bg';
   return 'other';
@@ -502,6 +542,43 @@ export function timeSplit(entries, cat) {
     }
   }
   return out;
+}
+
+/** Minutes per category rounded to a tenth, plus `active`: every category but the waits and idle. */
+function roundMinutes(raw) {
+  const active = Object.entries(raw).filter(([k]) => !NOT_ACTIVE.has(k)).reduce((n, [, v]) => n + v, 0);
+  const out = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v * 10) / 10]));
+  out.active = Math.round(active * 10) / 10;
+  return out;
+}
+
+/** Tool calls per category over transcript entries (plan 073: the time map's call counts). */
+export function callCounts(entries, cat) {
+  const out = {};
+  for (const e of entries) if (e.type === 'assistant') for (const c of e.message?.content ?? []) if (c?.type === 'tool_use') { const k = cat(c.name, c.input); out[k] = (out[k] ?? 0) + 1; }
+  return out;
+}
+
+const EVIDENCE_READERS = ['sheets', 'ship', 'verification', 'report.md', 'final-message.md'];
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Plan 073: the records no reader uses. An evidence ID is cited when a sheet, a ship body, the report, the final message
+ *  the AC matrix (`verification/`) or a gate line names it (an ID carried on a gate line is read by that gate). A foreground process pair is a `process`
+ *  started and stopped under one second apart: a command that ended with its own call, which [R-OPS-01] never needed. */
+export function recordWaste(dir, entries) {
+  const ids = new Set();
+  for (const e of entries) { if (e.kind === 'evidence' && e.id) ids.add(e.id); if (e.evidence?.id) ids.add(e.evidence.id); }
+  const texts = EVIDENCE_READERS.flatMap((n) => {
+    const p = path.join(dir, n);
+    if (!fs.existsSync(p)) return [];
+    return fs.statSync(p).isDirectory() ? filesUnder(p).map((f) => readText(path.join(p, f)) ?? '') : [readText(p) ?? ''];
+  });
+  texts.push(...entries.filter((e) => e.kind === 'gate').map((e) => JSON.stringify(e)));
+  const all = texts.join('\n');
+  const uncited = [...ids].filter((id) => !new RegExp(`(^|[^\\w-])${escRe(id)}(?![\\w-])`).test(all)).length;
+  const proc = entries.filter((e) => e.kind === 'process');
+  const foreground = proc.filter((s) => s.event === 'started' && proc.some((x) => x.event === 'stopped' && x.pid === s.pid && x.pid !== undefined && Math.abs(ms(x.ts) - ms(s.ts)) < 1000)).length;
+  return { evidence_ids: ids.size, uncited, uncited_share: ids.size ? Math.round((uncited / ids.size) * 100) / 100 : null, process_lines: proc.length, foreground_pairs: foreground };
 }
 
 /** Counts of a G1 record's Coverage table (plan 056 slice 1a): rows, rows per PRE/STEP/OBS kind, gaps (a row saying gap
@@ -602,6 +679,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   const inWin = (id, e) => { const [lo, hi] = win.get(id); const t = ms(e.timestamp); return t >= lo - WINDOW_PAD && t <= hi + WINDOW_PAD; };
   const cat = (n, i) => classifyCall(n, i, { vault });
   const main = []; const mainModels = new Set(); const disp = new Map(); let turns = 0; let txFound = 0;
+  const agentRaw = {}; const agentCalls = {}; let agentsN = 0; // plan 073: the subagents' side of the time map
   const tok = { main: 0, agents: 0 };
   for (const id of ids) {
     const f = idx.get(id);
@@ -618,6 +696,11 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
       const SE = readJsonl(sf);
       tok.agents += usageTokens(SE.filter((e) => inWin(id, e)));
       if (!SE.length || !inWin(id, SE[0])) continue;
+      const SW = SE.filter((e) => inWin(id, e));
+      agentsN++;
+      // A subagent's user turns are its brief or a continuation by the main thread: the wait before one is idle, never work.
+      for (const [k, v] of Object.entries(timeSplit(SW, cat))) { const kk = k === 'owner' ? 'idle' : k; agentRaw[kk] = (agentRaw[kk] ?? 0) + v; }
+      for (const [k, v] of Object.entries(callCounts(SW, cat))) agentCalls[k] = (agentCalls[k] ?? 0) + v;
       let meta = {}; try { meta = JSON.parse(fs.readFileSync(sf.replace(/\.jsonl$/, '.meta.json'), 'utf8')); } catch { /* no meta */ }
       const agent = typeof meta.agentType === 'string' ? meta.agentType : null;
       for (const m of new Set(SE.map((e) => e.message?.model).filter((m) => m && m !== '<synthetic>'))) {
@@ -642,8 +725,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   if (txFound) {
     const raw = timeSplit(main, cat);
     const active = Object.entries(raw).filter(([k]) => !NOT_ACTIVE.has(k)).reduce((n, [, v]) => n + v, 0);
-    minutes = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v * 10) / 10]));
-    minutes.active = Math.round(active * 10) / 10;
+    minutes = roundMinutes(raw);
     recordsShare = active ? Math.round(((raw.records ?? 0) / active) * 100) / 100 : null;
     productShare = active ? Math.round(((raw['product-edit'] ?? 0) / active) * 100) / 100 : null;
   }
@@ -655,7 +737,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   const lastSession = ids.length ? ids.reduce((a, b) => (win.get(a)[1] >= win.get(b)[1] ? a : b)) : null;
   if (!Number.isNaN(upd) && lastSession && (digests.get(lastSession)?.commits ?? []).some((c) => ms(c.ts) > upd + 60000 && inWin(lastSession, { timestamp: c.ts }))) why.push('commit-after-state');
   return {
-    v: 1, run: rel, playbook: state.playbook ?? null, subject: state.subject ?? null, status: state.status ?? null,
+    v: 2, run: rel, playbook: state.playbook ?? null, subject: state.subject ?? null, status: state.status ?? null,
     started: state.started ?? null, ended: Number.isFinite(last) ? new Date(last).toISOString() : null, derived: now.toISOString(),
     session_ids: ids, transcripts: txFound, digests: digests.size,
     tokens: txFound ? { main: tok.main, agents: tok.agents, total: tok.main + tok.agents } : null,
@@ -666,6 +748,11 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     fidelity_questions: coverage ? coverage.answered : null, g1_coverage: coverage, tests,
     records: { files: files.length, authored: files.length - tool, tool },
     minutes, records_share: recordsShare, product_share: productShare,
+    // plan 073: the time map's subagent side and every thread's calls by category; the records no reader uses
+    minutes_agents: txFound ? roundMinutes(agentRaw) : null,
+    agents: txFound ? { n: agentsN, active_min: roundMinutes(agentRaw).active } : null,
+    calls: txFound ? { main: callCounts(main, cat), agents: agentCalls } : null,
+    record_waste: recordWaste(dir, entries),
     stale_state: { flag: why.length > 0, why },
   };
 }
@@ -781,10 +868,13 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       const scans = paths.map((p) => scanTiers(p, start - WINDOW_PAD, lastMs + WINDOW_PAD));
       const tiers = { dispatches: scans.flatMap((s) => s.dispatches), main_models: {}, agents: scans.flatMap((s) => s.agents) };
       for (const s of scans) for (const [m, n] of Object.entries(s.main_models)) tiers.main_models[m] = (tiers.main_models[m] ?? 0) + n;
+      const dl = deriveRun({ projects, project, dir, transcripts, tIdx }); // plan 073: the time map, from the same derivation
       const tierRule = sessions.length && paths.length === sessions.length && !missingDigests ? tierVerdict(tiers.dispatches, agentTiers(path.join(CORE_DIR, 'agents'))) : { v: 'unknown', why: `${sessions.length - paths.length + missingDigests} session(s) with no transcript or digest` };
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
         kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
+        time_map: dl?.minutes ? { main: dl.minutes, agents: dl.minutes_agents, calls: dl.calls, subagents: dl.agents } : null,
+        record_waste: recordWaste(dir, entries),
         cost: {
           // A session shared with another run is priced from the same transcript window as its tokens; the others from their
           // digest, or from the whole transcript when the digest cannot price (a model switch, say). No transcript: unknown.
