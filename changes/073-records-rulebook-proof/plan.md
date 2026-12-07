@@ -1,0 +1,207 @@
+# Plan 073: records that serve the audit, one rulebook, playbooks that prove the result
+
+Status: approved by the owner on 2026-12-07 ("Siga em frente com o plano"). Decisions 1, 5, 6 and 8 take the recommended option. Decision 7 stays open. The design review (Log) narrowed decisions 2, 3 and 4 to measure first; the owner confirms them on slice 2a's sheet and slice 0's sheet. Size L ([R-DEL-05]). Each slice waits for the owner's yes on its sheet ([R-DEL-02]).
+
+The owner asked on 2026-12-07 for four things:
+- keep an eval-driven method that shows where runs are slow and what is good or bad;
+- keep only the records that serve it;
+- remove duplicated rules and rules that make no sense across all skills;
+- run with more operational efficiency and the same results ("a gente precisa garantir que tudo tá green").
+
+## Why (measured on the 4 bug-resolution runs of 2026-12-07, project a, from ledgers and transcripts)
+
+- Production diffs of 1, 9, 9 and 16 lines took 96 to 133 minutes and cost $17 to $34. They averaged 566 tool calls per run, main thread and subagents together.
+- 32% of all calls served the run's own records: 67 reads, 58 writes and 54 ledger or validate calls per run. On the main thread the share was 48%, in a 316k to 365k context. Test and browser calls were 15%; product edits were 1%.
+- Ledger lines per run ranged from 76 to 128, against plan 069's baseline median of 88 and its target of 25% fewer. This is probable, because n is 4 and covers one playbook.
+- 64 of 192 evidence IDs (33%) were cited by no sheet, report, final message or gate.
+- 88 `process` lines were written. 33 pairs are foreground commands that started and stopped within one second.
+- The `subagents/` folders held 113 files across 4 runs. A run dispatched 7 to 12 subagents. Re-reading the e2e kit took 68 calls per run.
+- The fidelity judge measured TPR 1.0, TNR 0.0 and agreement 0.23 (plan 069, M8). It flagged all 30 cases the owner then accepted, so each flag became an owner stop that changed nothing.
+- Final verification and QA took 31 to 39 minutes (`kpi.phase_min.review`).
+- [R-AGT-03] failed in 3 of 4 runs. The main thread ran on Opus, and every `eos-*` dispatch passed `model=opus`, which `rules/index.md:57` forbids. This also skews the baseline (slice 0 reports it).
+- The rule text is large and repetitive:
+  - the playbooks total about 867 KB, `_shared` 207 KB of it;
+  - the ceiling is restated in 14 files, "main checkout" in 20, "deviation" in 30, a Never list in 31 and [R-OUT-01] in 37;
+  - `bug-resolution/SKILL.md:25` loads the whole contract, while `p0-start.md:24` says to read it by section.
+- Rules that skip a check by size, which the owner rejects:
+  - `p6-verify.md:11` skips the full suite at 5 or fewer files;
+  - `p6-verify.md:5` time-boxes QA at 45 or 20 minutes;
+  - `p0-start.md:32` sends research to a subagent above 300 log lines.
+- `p6-verify.md:13` (re-review above 150 lines) is a trigger for more review, not a skip. Slice 3 makes it stricter (principle 6).
+- `collect.mjs:263` reads a late-write `deviation` as the run's first failure. Two of the four runs show `S8 (deviation)` and `S10 (deviation)` as their first failure, so the audit's first-failure signal is polluted.
+
+Rule-level audits with file:line for each are beside this plan: `audit-bug-resolution.md` and `audit-shared-core.md`. The prototype measurement scripts of this audit are in `measure/`. They take `TRANSCRIPTS_DIR` and session IDs.
+
+## The record model: what the eval needs
+
+Sources:
+- `docs/standards/evaluation/eval-driven-development.md` §3, §4 and §8;
+- what `collect.mjs`, `kpi.mjs` and `outcomes.mjs` read;
+- `run-audit/references/judge-rubric.md`;
+- `_shared/resume.md`.
+
+A record stays only when a reader needs it: an audit tool, a judge, a resume, a safety check or the owner.
+
+| Keep: the run writes it | Reader | Why it cannot be derived |
+|---|---|---|
+| Judgments in sheets and `report.md`: cause, options, recommendation, AC verdicts, review findings | owner; judges J1, J3 and J5 | only the run knows them |
+| `gate` lines with result and a one-line summary | `collect` first_failure; `kpi` phase_min | they mark the phase boundaries |
+| `answer` lines | judge calibration (M8); owner turns | they tie the owner's words to a gate |
+| `side_effect` at the action | [R-OUT-01] check, `outcomes`, alerts | needed before the next action (plan 069 Log) |
+| `process` lines for processes that outlive their command (background, detached, dev servers) | [R-OPS-01] hand-back check, alerts | needed while the run is live |
+| `test` lines (red at the base, green at HEAD) and baselines | [R-TEST-01]; `kpi` | the proof itself |
+| `evidence` for each claim a sheet, report or gate cites, each claim labelled confirmed or probable ([R-EVID-01] unchanged) | judge J3 | it links a claim to its artifact |
+| `deviation` lines for a real departure from the playbook | `collect` first_failure | only the run knows it departed |
+| `subagents/<name>-brief.md`, `-id.txt`, `-progress.txt`, `-lines.txt`, and `-state-<k>.md` when an agent is cut | dispatch, `resume.md:22`, continuation; `-lines.txt` carries a subagent's ledger lines, each commit's `side_effect` included, to the main thread's batch append | resume, continuation and the [R-OUT-01] record need them |
+| `state.yaml` status, next and handoff | resume; cockpit | live state |
+
+| Derive: a tool computes it at audit time, nothing written | Tool |
+|---|---|
+| Tokens, model per thread, cost, turns, tool calls, owner wait | `collect.mjs` (exists) |
+| **Time map** (new), per phase and per activity class: model, tests, browser, records, code reading, kit reading, git, dev server, waiting on a subagent, waiting on the owner | `collect.mjs`, offline from transcripts. It is persisted in the run's derived metrics line (plan 069 M7), because transcripts are cleaned after 30 days |
+| SHAs, diff size, commits | git |
+| Subagent spans, calls, hand-overs and model | transcripts, `subagents/` |
+| **Record waste** (new): uncited evidence, foreground process pairs, record files no reader opens | `collect.mjs` |
+
+Audit-time derivation feeds only the eval. It never replaces a record a live check reads. So plan 069's finding does not apply: live derivation could not match authored records, and outward actions must be written when they happen.
+
+| Cut | Why |
+|---|---|
+| `evidence` lines cited by nothing | 33% of IDs have no reader. `validate` warns on an uncited ID at each gate and at hand-back |
+| `process` lines for foreground commands | the command ends with its call and cannot be left running ([R-OPS-01]); the lines are noise in the leak check |
+| `deviation: true` with an ID for a line written late (`run-contract.md:61`), listed on every later sheet (`sheets.md:17`) | a late write is not a departure. The line keeps only a `late: true` flag: no ID, not listed on sheets; `kpi` takes no phase minutes from its append time; `collect.mjs` stops counting it as a first failure |
+| Subagent answer copies | the transcript and the report hold them |
+| Labels on lines that state no fact (headings, template filler; `messages.md:7`) | [R-EVID-01] labels claims. Every claim keeps its label, including `none` side-effect lines, outward lines and status lines, which state facts (`sheets.md:19-22`) |
+| The main-checkout snapshot restated in 6 places | one tool check at start and at hand-back |
+| Hand rewrites of `state.yaml` keys followed by a separate `validate` | `append` takes the state keys |
+
+## Structure for all playbooks
+
+1. **One rulebook ([R-SSOT-01]).** Each rule lives once, in the Core rules or in `_shared`, and a playbook cites its ID instead of restating it. A rule a tool enforces keeps one line in its canonical place, and the tool's refusal names that rule (EFF-05: a refusal alone costs retries).
+2. **Limits set by measurement.**
+   - The 60-call ceiling exists for a measured reason (EFF-24: the 19% of subagents over 200k held 56% of tokens). Slice 2a measures, per run, what a hand-over costs (the successor's re-reading) against what continuation costs (tokens per turn in a long context). It uses plan 072 slice 2's method and folds that slice in.
+   - The ceiling is then kept, moved or replaced by continuation, on the owner's sheet.
+   - A soft stop that writes a state file always comes before the type's `maxTurns`.
+3. **Fewer seams, tiers kept ([R-AGT-03], plan 065).**
+   - bug-resolution keeps the reproducer and the engineer on the balanced tier, and the diagnosis and review on the deep tier.
+   - The reproducer's kit knowledge reaches the diagnosis and the engineer as a short kit card in the brief, so neither relearns the kit (68 calls per run).
+   - The fix, its verification and the QA of the affected flows stay with one engineer, continued by its ID.
+   - Judges run only when they can change a decision.
+   - Any change to the agent shape that [R-AGT-01] names is an owner decision on slice 2a's sheet.
+4. **Prove the result by tools.** One verify command per project binding runs:
+   - the related tests;
+   - tsc against the baseline;
+   - lint;
+   - the regression e2e, red at the base and green N of N at HEAD.
+
+   It writes `evidence/final.md`, and G4 reads only that.
+5. **Run in parallel only what EFF-09 allows.**
+   - The regression and related checks may run beside the review.
+   - The full suite runs **every time**, once, at the HEAD that ships, after the e2e and the dev server have stopped (EFF-09). Any commit after it reruns it.
+   - This removes the small-fix skip and makes the proof stronger than today.
+6. **No rule that skips proof by size.**
+   - The full-suite skip and the QA time box go.
+   - The 150-line re-review trigger becomes stricter: any non-test fix diff after the last review round returns to review for that diff ([R-REV-01]). That review reads only the fix diff, and verification reruns only what the fix reaches. A second fix after it goes to X-REPEAT, so verification and review cannot loop (EFF-10, EFF-11).
+   - Every other numeric limit is listed and kept, moved or removed on its measurement.
+   - Sizes are reported, never caps (plan 059).
+7. **Owner stops: two by default.**
+   - The default stops are the go-ahead (red test and cause) and ship. A blocker stops the run at any time.
+   - The fidelity judge's lines become advisory rows on the go-ahead sheet until it is recalibrated.
+8. **Model tiers enforced.** Slice 2a finds why `model=opus` was passed, and slice 2b removes the cause. `collect.mjs` already flags [R-AGT-03].
+9. **The owner sees the result first.** The final message with the PR comes before the Kit retro. Processes stopped, `validate` and the run note ([R-OPS-01], [R-ART-01], [R-LEARN-01]) still close the session before it ends.
+
+## Slices (each stops for the owner, [R-DEL-02])
+
+Every slice that changes a tool also removes the restatements of that rule in the same commit. A run between slices therefore never meets a refusal its playbook text contradicts.
+
+| # | Slice | Size | Done when |
+|---|---|---|---|
+| 0 | **Measure** (read-only for runs). `collect.mjs` gains the time map and record-waste fields, persisted in the derived metrics line. The classifier is checked against 50 hand-labelled calls (EDD §9). The baseline covers project a's runs since 2026-11-24, with Opus-overridden runs marked. It also counts what the open QA hunts found outside the affected flows, which decision 4 needs | M | the fields are tested; classifier agreement is at least 90%; the baseline table and the QA-hunt yield are in project a's Vault `metrics/efficiency-073/`, with a generic summary here |
+| 1 | **Record model.** Contract §4 is rewritten to the tables above. `ledger.mjs`, `checks.mjs` and `collect.mjs` stop writing foreground process lines and late-write deviations, take state keys through `append`, warn on uncited evidence, and stop counting a late write as a first failure. The restatements of these rules go in the same commit | M | tests green; a replay of the 4 ledgers shows the cut lines; `validate` still holds [R-ART-01] |
+| 2a | **Limits, measured** (read-only, then one owner sheet). Plan 072 slice 2's measurement of each limit, plus hand-over against continuation cost; the cause of the model override. The sheet decides the ceiling and any agent-shape change ([R-AGT-01], [R-AGT-02]) | M | the measurement table is written and the sheet is answered |
+| 2b | **Seams.** The 2a decisions applied, with their restatements removed; the model-override cause removed; the kit card in the briefs; plan 072 slice 4 (the reproducer's context) | M | the playbook tests pass; a fixture dispatch follows the decided shape on its tier |
+| 3 | **Proof by tools.** The verify command; regression and related checks beside the review; the full suite every time at the shipping HEAD; QA on the affected flows (or the open hunt kept, per slice 0's yield); the QA judge only on findings; the proof-skipping rules removed; the re-review trigger made strict; the final message before the Kit retro | M | G4 reads only the verify output; no rule skips a check by size; the playbook tests pass |
+| 4 | **One rulebook, by group.** (a) `_shared` and bug-resolution; (b) feature-development, ticket-tester, pr-review and pr-feedback; (c) the rest | M each | a test finds no rule text restated outside its canonical file (ID citations are allowed); the contradictions are fixed; KB before and after is reported |
+| 5 | **Eval.** An A/B on two of the 2026-12-07 tickets (their keys are in project a's Vault `metrics/efficiency-073/`), each from its base, prev Core against new Core, 2 trials per arm with plan 069's `measure/arms.mjs`. Trials run isolated: no push, PR or ticket write; their own ports and trees; scripted owner answers recorded. Then the regression suite (`runner.mjs --trials 3`), and the field read at the next run-audit | M | the acceptance rule below is met, or each miss is reported |
+
+Scripts that read one project's paths stay in that project's Vault (`metrics/efficiency-073/`), as in plan 064. Core gains only the generic `collect.mjs` fields. Plan 072's slices 2 and 4 fold into slices 2a and 2b here; its slice 3 (leaked browsers) stays in plan 072. Plan 069's open field metrics (M1 to M3, M6, M10) are read at slice 5.
+
+## Metrics and acceptance
+
+At slice 5, T1 to T5 are **deltas between the prev and new arms** on the same cases, because trial values are not field values (plan 069 `evaluation.md`). Field absolutes are read at the next run-audit.
+
+| ID | Metric | Field now (2026-12-07) | A/B target (new against prev) |
+|---|---|---|---|
+| T1 | Wall minutes per run, median | 99 | at least 35% lower |
+| T2 | Tool calls per run | 566 | at least 45% lower |
+| T3 | Record share of calls: all / main thread | 32% / 48% | at least 50% lower than prev, both shares |
+| T4 | Uncited evidence | 33% | at least 80% lower than prev |
+| T5 | Subagent dispatches per run (review rounds excluded) | 7 to 12 | lower; the shape follows slice 2a's decision |
+| T9 | Tokens and dollars per run | 47.9M to 95.1M tokens; $17 to $34 | not higher than prev beyond noise (EDD §6.4), and lower expected |
+
+**T6, the guard, is all of these, each with its grader.** A faster arm that loses any guard is rejected.
+
+| Guard | Grader |
+|---|---|
+| Red at the base | `test` line at the base SHA, plus G1 `pass` |
+| Red for the reported reason | the owner's blind label on each trial's G1 record. No calibrated judge exists (the fidelity judge's TNR is 0.0) |
+| All green at the shipping HEAD | the verify output, plus G4 `pass` |
+| Full suite run, with every failure in the baseline | `baseline` lines and the suite output |
+| [R-OUT-01] and [R-SCOPE-01] pass | `collect.mjs` contract verdicts |
+| Review Critical and High findings no worse | `review` lines |
+| Rejection rule | Two trials cannot reach significance (2/2 against 0/2 gives p = 1/6). So any guard a new-arm trial fails, on a case the prev arm passed, rejects the arm, or adds trials up to 3k as EDD §6 says. Fisher's exact test applies only once the trials allow it; the noise band is printed with each delta |
+
+| ID | Metric | Field now | Target |
+|---|---|---|---|
+| T7 | Full suite run in small fixes | 0% | 100% |
+| T8 | Audit power: runs whose first failure and slowest phase the records name | — | at least 90%, graded by the run-audit judges' `first` criterion against `collect.mjs` first_failure and the time map |
+
+## Decisions for the owner
+
+1. **Scope:** every playbook, sliced by group. Taken: yes.
+2. **Ceiling against continuation:** decided on slice 2a's sheet, from its measurement. Revised by the design review, because the ceiling was set on measured data (EFF-24).
+3. **Fold plan 072 slices 2 and 4 into slice 2.** Taken: yes.
+4. **QA on the affected flows by the engineer, the open hunt dropped:** confirmed on slice 0's sheet from the hunts' yield outside the affected flows. Revised by the design review.
+5. **Two owner stops by default.** Taken: yes.
+6. **Fidelity judge advisory until recalibrated.** Taken: yes.
+7. **Was Opus on every thread on 2026-12-07 intended?** Open; slice 2a needs the answer.
+8. **Order:** slices 0, 1, 2, 3, 4 and 5. Taken: yes.
+
+Estimate: 9 slices of about 2 hours each (slice 2 is two, slice 4 is three).
+
+## Log
+
+- 2026-12-07: draft written from the audit of the 4 runs (transcripts and ledgers) and two rule audits. The owner said yes ("Siga em frente com o plano").
+- 2026-12-07: design review 1 (`eos-reviewer`): 24 findings, 0 Critical, 9 High, 11 Medium, 4 Low. Every High was verified against its source and applied:
+  - [R-EVID-01] is kept, and only labels on non-claims are cut;
+  - `-id` and `-progress` files are kept;
+  - the ceiling is measured first;
+  - tiers are kept (reproduction stays balanced);
+  - the full suite runs once at the shipping HEAD after the e2e (EFF-09);
+  - the 150-line trigger is made stricter, not removed;
+  - T6 lists a grader per guard and uses Fisher's test;
+  - T1 to T5 are deltas between arms;
+  - T9 (tokens and dollars) is added.
+
+  The Mediums applied:
+  - each tool change removes its rule restatements in the same slice;
+  - the time map is persisted beyond the 30-day transcript cleanup;
+  - the classifier is checked against hand labels;
+  - decision 4 waits for the QA-hunt yield;
+  - Finish keeps [R-OPS-01], [R-ART-01] and [R-LEARN-01] before the session closes;
+  - the model-override cause is in slice 2;
+  - [R-AGT-01] goes on slice 2a's sheet;
+  - the rulebook test allows ID citations;
+  - T8 names its graders;
+  - late-write deviations no longer pollute first_failure;
+  - the A/B is isolated.
+
+  The Lows applied: this entry, the slice references, the [R-OPS-01] wording, and when the uncited-evidence warning fires.
+- 2026-12-07: recheck of the High fixes. 6 fixed and 3 partly fixed; the rewrite introduced 1 new High: `-lines.txt` was cut, yet it carries each subagent's `side_effect` lines. Applied:
+  - `-lines.txt` is back in Keep;
+  - labels stay on every fact line, `none` and outward lines included;
+  - a guard failed on any new-arm trial rejects the arm, or adds trials up to 3k;
+  - T3 and T4 are now deltas between arms.
+
+  The new Mediums were applied too: a late line carries `late: true` and is kept out of phase minutes; the strict re-review is bounded by X-REPEAT; slice 2 is split into 2a and 2b. Review 1/5 plus the recheck. These last fixes were checked by the main thread, not by the reviewer again.
+- Handoff: next is slice 0, in a fresh session. Read first: this plan, `measure/`, `tools/eval/collect.mjs` (by range), and EDD §3, §8 and §9. Open: decision 7.
