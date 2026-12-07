@@ -1,7 +1,7 @@
 # Ship: {ticket key or slug} {one-line title}
 
 Facts (shared/outward.md §3)
-{Every line below, and every echo of an answer that states a fact, ends with "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7; no line is exempt, "none" included.}
+{Labels: `shared/sheets.md`, Labels.}
 - **Safe to ship:** {yes | no}: {why, in one line: the reproduction green at HEAD, the callers checked, what is still probable} ({label}, E-S20).
 - **ACs:** {confirmed}/{total} confirmed; failed: {rows | none}; untested or partly met: {each row and what would prove it | none} ({label}, E-S20).
 - **Side effects checked:** {each caller or consumer outside the reproduced flow that the go-ahead listed (`work/diagnosis/options.md`), and how HEAD exercised it: test, e2e flow or read}; not checked: {each, and why | nothing} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}

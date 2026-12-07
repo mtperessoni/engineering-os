@@ -1,7 +1,7 @@
 # Handoff: {ticket key or slug} {one-line title}
 
 Facts (no answer needed)
-{Every line below, sub-lines and "none" included, ends with "(confirmed, E-<id>)" or "(probable, E-<id>)" per contract §7, and keeps the label of the record it cites.}
+{Labels: `shared/sheets.md`, Labels.}
 - {Only when the ticket is done or released} Already done: {ticket status}; {the earlier change: PR or commit sha12}; on origin/{pr_base}: {yes | no}; the reproduction is still red on the base ({label}, {evidence IDs}).
 - Verdict: {layer}, {component or service}, owned by {team or "outside this project"}{; open: {a candidate outside that layer no check here could refute}} ({label}, {evidence IDs}). {With an open candidate outside the layer, the label is probable.}
 - Reproduction, the proof that travels with the handoff: evidence/repro/{file}, {method}, red {k}/{N} at {sha12}: expected {value}, actual {value}{; forced condition: what{, copied from the ticket's own capture, so it does not show the base produces it}} ({label}, E-G1). {Static path: the written test and why it could not run, G-REPRO answer B.}
@@ -11,7 +11,7 @@ Facts (no answer needed)
 - Outside the project: {the component above: what the project needs from it, owner {team}, meanwhile {what the run does}; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations: {each default or deviation: what was taken or changed, and the fact it rests on ({label}, {evidence ID}) | none ({label}, E-S3)}.
 - Other findings, not in this handoff: {none | finding, estimate} ({label}, {evidence ID}).
-- Nothing changed in any repository and nothing posted: main checkouts as recorded in E-S5, rechecked for this sheet ({label}, E-S5, recheck E-S5-{n}).
+- Nothing changed in any repository and nothing posted: the E-S5 recheck of step 5 ({label}, E-S5, E-S5-{n}).
 - Handoff note: work/diagnosis/handoff.md ({n} lines), with the test and the command that runs it ({label of the E-S14 record}, E-S14).
 - Worktrees: the tests and outputs are in evidence/repro/ and out of the trees; the detached trees this run made stay until the ticket is merged ({label}, E-S14-1).
 - Ticket comment: drafted, not posted | no tracker bound ({label}, {evidence ID}).
