@@ -1,13 +1,14 @@
-// Offline tests for the browser-use check (plan 071, R-TEST-05): a gate pass after a screen phase is refused when an
-// agent wrote a spec without reaching the screen through the browser tool, said `browser: used` with no page reached,
-// or ran browser work with no `browser:` line. Fake transcripts only; never the real ones.
+// Offline tests for the browser-use audit (plan 071, R-TEST-05): read-only findings, from the transcripts, when an agent
+// wrote a spec without reaching the screen through the browser tool, said `browser: used` with no page reached, or did
+// browser work with no `browser:` line. It never blocks a run (the owner, 2026-12-07). Fake transcripts only.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { append, appendMany } from './ledger.mjs';
-import { browserFacts, browserProblems } from './browser-use.mjs';
+import { spawnSync } from 'node:child_process';
+import { append } from './ledger.mjs';
+import { browserFacts, browserProblems, sessionBrowserProblems } from './browser-use.mjs';
 
 const T = { timeout: 20000 };
 const made = [];
@@ -35,7 +36,6 @@ let n = 0;
 const use = (name, input, at = later(1), side = true) => ({ id: `t${++n}`, rec: { type: 'assistant', isSidechain: side, timestamp: at, message: { content: [{ type: 'tool_use', id: `t${n}`, name, input }] } } });
 const result = (id, text, at = later(2), side = true) => ({ type: 'user', isSidechain: side, timestamp: at, message: { content: [{ type: 'tool_result', tool_use_id: id, content: text }] } });
 const say = (text, at = later(9), side = true) => ({ type: 'assistant', isSidechain: side, timestamp: at, message: { content: [{ type: 'text', text }] } });
-const human = (text, at = later(1)) => ({ type: 'user', origin: { kind: 'human' }, timestamp: at, message: { content: text } });
 
 /** Steps a subagent takes: the tool reaching a page, writing a spec, running a spec. Each returns its records. */
 const navigate = (url = 'http://localhost:3000/tickets', at) => { const u = use('mcp__browser__browser_navigate', { url }, at); return [u.rec, result(u.id, `### Page\n- Page URL: ${url}\n- Page Title: Desk`, at)]; };
@@ -52,80 +52,88 @@ function transcripts({ main = [], agents = {} } = {}) {
   for (const [id, recs] of Object.entries(agents)) fs.writeFileSync(path.join(proj, 's-1', 'subagents', `agent-${id}.jsonl`), recs.map((r) => JSON.stringify(r)).join('\n') + '\n');
   return dir;
 }
-const pass = (run, dir) => append(run, 'gate', { id: 'P2', result: 'pass', evidence: 'E-1' }, { session: 's-1', transcripts: dir });
+const sessionFile = (dir) => path.join(dir, 'C--w-proj', 's-1.jsonl');
+/** The audit's findings for session s-1, thrown as one error so a test reads them like a refusal message. */
+const audit = (dir, since = -Infinity, opts = {}) => { const p = sessionBrowserProblems(sessionFile(dir), since, opts); if (p.length) throw new Error(p.join('; ')); };
 
-test('a spec written without the browser tool reaching the screen refuses the gate pass, naming the spec and the way out', T, () => {
+test('the audit never blocks a run: a gate pass is appended whatever the transcripts show (the owner, 2026-12-07)', T, () => {
+  const dir = transcripts({ agents: { a1: [...writeSpec(), say('- browser: used\nreport: done')] } });
+  assert.throws(() => audit(dir), /reached no page/, 'the audit still finds it');
+  assert.doesNotThrow(() => append(runDir(), 'gate', { id: 'P2', result: 'pass', evidence: 'E-1' }, { session: 's-1', transcripts: dir }));
+});
+
+test('the command line prints the findings for a transcript and exits 0: a report, never a stop', T, () => {
+  const dir = transcripts({ agents: { a1: [...writeSpec(), say('- browser: used\nreport: done')] } });
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'browser-use.mjs'), sessionFile(dir)], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^browser: 2 finding\(s\)/);
+  assert.match(r.stdout, /agent a1 says browser: used/);
+  const clean = transcripts({ agents: { a1: [...navigate(), ...writeSpec(), say('- browser: used\nreport: done')] } });
+  assert.match(spawnSync(process.execPath, [path.join(import.meta.dirname, 'browser-use.mjs'), sessionFile(clean)], { encoding: 'utf8', windowsHide: true }).stdout, /^browser: no finding/);
+  const cli = (...a) => spawnSync(process.execPath, [path.join(import.meta.dirname, 'browser-use.mjs'), ...a], { encoding: 'utf8', windowsHide: true });
+  assert.match(cli(sessionFile(dir), `--since=${new Date(Date.now() + 3600e3).toISOString()}`).stdout, /^browser: no finding/, '--since= form is read');
+  assert.equal(cli(sessionFile(dir), 'extra').status, 2, 'an extra argument is a usage error, not ignored');
+});
+
+test('a spec written without the browser tool reaching the screen is a finding naming the spec and the way out', T, () => {
   const dir = transcripts({ agents: { a1: [...writeSpec(), ...runSpec(), say('done\n- browser: not used, the port was taken\nreport: done')] } });
-  assert.throws(() => pass(runDir(), dir), (e) => /gate P2 pass refused/.test(e.message) && /close\.spec\.ts/.test(e.message) && /blocker/.test(e.message) && /agent a1/.test(e.message));
+  assert.throws(() => audit(dir), (e) => /close\.spec\.ts/.test(e.message) && /blocker/.test(e.message) && /agent a1/.test(e.message));
 });
 
-test('`browser: used` with no page reached through the tool refuses the gate pass', T, () => {
+test('`browser: used` with no page reached through the tool is a finding', T, () => {
   const dir = transcripts({ agents: { a1: [...runSpec(), say('done\n- browser: used\nreport: done')] } });
-  assert.throws(() => pass(runDir(), dir), /says browser: used, but the browser tool reached no page/);
+  assert.throws(() => audit(dir), /says browser: used, but the browser tool reached no page/);
 });
 
-test('the tool reached the page, then the spec was written: the gate passes', T, () => {
+test('the tool reached the page, then the spec was written: no finding', T, () => {
   const dir = transcripts({ agents: { a1: [...navigate(), ...writeSpec(), ...runSpec(), say('done\n- browser: used\nreport: done')] } });
-  assert.doesNotThrow(() => pass(runDir(), dir));
+  assert.doesNotThrow(() => audit(dir));
 });
 
 test('reruns of saved specs only, or a spec written from a recipe, pass without the tool', T, () => {
   const rerun = transcripts({ agents: { a1: [...runSpec(), say('- browser: not used, reruns of saved specs only\nreport: done')] } });
-  assert.doesNotThrow(() => pass(runDir(), rerun));
+  assert.doesNotThrow(() => audit(rerun));
   const recipe = transcripts({ agents: { a1: [...writeSpec(), ...runSpec(), say('- browser: not used, the recipe docs/recipes/close-ticket.md gave the steps\nreport: done')] } });
-  assert.doesNotThrow(() => pass(runDir(), recipe));
+  assert.doesNotThrow(() => audit(recipe));
   // Review r1: "recipe" alone is no recipe; the reason names the one it followed.
   const none = transcripts({ agents: { a1: [...writeSpec(), say('- browser: not used, no recipe existed and the port was taken\nreport: done')] } });
-  assert.throws(() => pass(runDir(), none), /blocker/);
+  assert.throws(() => audit(none), /blocker/);
 });
 
-test('the owner allowing a spec without the tool (an answer line on sheet browser) lets the gate pass', T, () => {
-  const dir = transcripts({ main: [human('pode seguir só com specs nesta run')], agents: { a1: [...writeSpec(), ...runSpec(), say('- browser: not used, the owner allowed specs: the port was taken\nreport: done')] } });
-  const run = runDir();
-  assert.throws(() => pass(run, dir), /blocker/, 'the label alone is not the owner\'s yes');
-  // Review r1: the owner choosing to fix the environment, or a standing or assumed line, allows nothing.
-  append(run, 'answer', { sheet: 'browser', item: '1', verbatim: 'pode seguir só com specs nesta run', option: 'fix' }, { session: 's-1', transcripts: dir });
-  append(run, 'answer', { sheet: 'browser', item: '2', verbatim: 'x', option: 'specs', assumed: true, standing: true }, { session: 's-1', transcripts: dir });
-  assert.throws(() => pass(run, dir), /blocker/);
-  append(run, 'answer', { sheet: 'browser', item: '1', verbatim: 'pode seguir só com specs nesta run', option: 'specs' }, { session: 's-1', transcripts: dir });
-  assert.doesNotThrow(() => pass(run, dir));
+test('the owner allowing specs without the tool clears the finding', T, () => {
+  const dir = transcripts({ agents: { a1: [...writeSpec(), ...runSpec(), say('- browser: not used, the owner allowed specs: the port was taken\nreport: done')] } });
+  // An audit reports, it does not judge the owner's answer: a label saying the owner allowed specs clears it, and the
+  // auditor reads the run's answer on sheet browser (review of the unlock: the CLI had no way to accept it).
+  assert.doesNotThrow(() => audit(dir));
+  const bare = transcripts({ agents: { a1: [...writeSpec(), say('- browser: not used, the port was taken\nreport: done')] } });
+  assert.throws(() => audit(bare), /blocker/);
+  assert.doesNotThrow(() => audit(bare, -Infinity, { ownerAllowed: true }));
 });
 
-test('browser work with no `browser:` line in the return refuses the gate pass', T, () => {
+test('browser work with no `browser:` line in the return is a finding', T, () => {
   const dir = transcripts({ agents: { a1: [...navigate(), ...runSpec(), say('done\nreport: done')] } });
-  assert.throws(() => pass(runDir(), dir), /no browser: line/);
+  assert.throws(() => audit(dir), /no browser: line/);
 });
 
-test('work before the previous gate line is not checked again', T, () => {
+test('work before `since` is not read again', T, () => {
   const old = earlier(60);
   const dir = transcripts({ agents: { a1: [...writeSpec(undefined, old), say('- browser: not used, x\nreport: done', old)] } });
-  const run = runDir();
-  appendMany(run, [{ kind: 'gate', entry: { id: 'P1', result: 'pass', evidence: 'E-0' } }], { session: 's-1', transcripts: null });
-  assert.doesNotThrow(() => pass(run, dir));
+  assert.throws(() => audit(dir), /blocker/);
+  assert.doesNotThrow(() => audit(dir, Date.now() - 30000));
 });
 
-test('a waiting line between does not move the boundary: the phase\'s work before its sheet is still checked (review r1)', T, () => {
-  const old = earlier(60);
-  const dir = transcripts({ agents: { a1: [...writeSpec(undefined, old), say('- browser: not used, x\nreport: done', old)] } });
-  const run = runDir();
-  appendMany(run, [{ kind: 'gate', entry: { id: 'P2', result: 'waiting', evidence: 'E-0', sheet: 'proof' } }], { session: 's-1', transcripts: null });
-  assert.throws(() => pass(run, dir), /blocker/);
-});
-
-test('a continued subagent keeps the pages it reached before the previous gate (review r1)', T, () => {
+test('a continued subagent keeps the pages it reached before `since` (review r1)', T, () => {
   const old = earlier(60);
   const dir = transcripts({ agents: { a1: [...navigate(undefined, old), say('- browser: used\nreport: done', old), ...writeSpec(), say('- browser: used\nreport: done')] } });
-  const run = runDir();
-  appendMany(run, [{ kind: 'gate', entry: { id: 'P1', result: 'pass', evidence: 'E-0' } }], { session: 's-1', transcripts: null });
-  assert.doesNotThrow(() => pass(run, dir));
+  assert.doesNotThrow(() => audit(dir, Date.now() - 30000));
 });
 
-test('the main thread writing a spec without the tool refuses the gate pass; its summary label is not checked (review r1)', T, () => {
+test('the main thread writing a spec without the tool is a finding; its summary label is not checked (review r1)', T, () => {
   const u = use('Edit', { file_path: 'e2e/close.spec.ts', old_string: 'a', new_string: "await page.getByRole('button').click();" }, later(1), false);
   const dir = transcripts({ main: [u.rec, result(u.id, 'updated', later(2), false)] });
-  assert.throws(() => pass(runDir(), dir), /main thread wrote close\.spec\.ts/);
+  assert.throws(() => audit(dir), /main thread wrote close\.spec\.ts/);
   const summary = transcripts({ main: [say('Gate summary\n- browser: used (the QA subagent)', later(3), false)] });
-  assert.doesNotThrow(() => pass(runDir(), summary));
+  assert.doesNotThrow(() => audit(summary));
 });
 
 test('an API-only spec, a supertest e2e and an npm test:e2e run are no browser work (review r1)', T, () => {
@@ -164,10 +172,8 @@ test('ways around it and label shapes: MultiEdit, a spec written from the shell,
   assert.deepEqual(f.label, { used: true, reason: '' });
 });
 
-test('only a gate pass is checked; a waiting gate (the sheet that asks the owner) and no transcript are not', T, () => {
-  const dir = transcripts({ agents: { a1: [...writeSpec(), say('- browser: not used, x\nreport: done')] } });
-  assert.doesNotThrow(() => append(runDir(), 'gate', { id: 'P2', result: 'waiting', evidence: 'E-1', sheet: 'browser' }, { session: 's-1', transcripts: dir }));
-  assert.doesNotThrow(() => pass(runDir(), null));
+test('a transcript that cannot be read gives no finding, never an error', T, () => {
+  assert.deepEqual(sessionBrowserProblems(path.join(tmp(), 'missing.jsonl')), []);
 });
 
 test('browserFacts: a chrome error page is no page reached; the last browser line is the label; unit test files are no specs', T, () => {
