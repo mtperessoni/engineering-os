@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine } from './collect.mjs';
+import { parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
 
 const T = { timeout: 10000 };
 const OWN = 'p1/tickets/run-audit/runs/run-audit-r1';
@@ -622,6 +622,149 @@ test('plan 069 eval: a command that only writes its output to a run folder is th
   assert.equal(classifyCall('Bash', { command: `cat ${E}/../../ledger.jsonl | tail -5` }, { vault }), 'records');
   assert.equal(classifyCall('Bash', { command: `node C:/core/tools/run-state/ledger.mjs append ${E}/../.. --batch @lines.txt` }, { vault }), 'records');
   assert.equal(classifyCall('Bash', { command: `cat > ${E}/../work/lint.sh <<'EOF'\nnpx eslint src\nEOF` }, { vault }), 'records');
+});
+
+// --- Plan 073 slice 0: the time map (main thread and subagents, by activity) and the record waste ---------------------
+test('plan 073: classifyCall puts e2e kit reads and edits in kit, not records; a spec run through npm run is tests', T, () => {
+  const vault = 'C:/V';
+  const K = 'C:/V/projects/a/e2e-kit';
+  assert.equal(classifyCall('Read', { file_path: `${K}/README.md` }, { vault }), 'kit');
+  assert.equal(classifyCall('Grep', { pattern: 'storageState', path: `${K}/support` }, { vault }), 'kit');
+  assert.equal(classifyCall('Bash', { command: `cd ${K} && grep -rn storageState support fixtures | head -5` }, { vault }), 'kit');
+  assert.equal(classifyCall('Bash', { command: 'cat "$TMP/eos/e2e-kit/a/retro-r1/catalog.md"' }, { vault }), 'kit');
+  assert.equal(classifyCall('Write', { file_path: `${K}/specs/tickets/T-1/a.spec.ts` }, { vault }), 'kit');
+  assert.equal(classifyCall('Bash', { command: `cd ${K} && npm run run -- specs/tickets/T-1/a.spec.ts --reporter=list` }, { vault }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `cd ${K} && npx playwright test specs/a.spec.ts` }, { vault }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `git -C ${K} log -1` }, { vault }), 'git');
+  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/engineering-os/playbooks/e2e-kit/SKILL.md' }, { vault }), 'playbook-read');
+  assert.equal(classifyCall('Read', { file_path: 'C:/V/projects/a/tickets/T-1/runs/r/state.yaml' }, { vault }), 'records');
+  // the browser tool's launcher names its server `browser` (tools/browser/mcp-server.mjs), not playwright
+  assert.equal(classifyCall('mcp__browser__browser_run_code_unsafe', { code: 'async (page) => {}' }, { vault }), 'browser');
+  assert.equal(classifyCall('mcp__playwright__browser_snapshot', {}, { vault }), 'browser');
+});
+
+test('plan 073: classifyCall follows the hand labels of slice 0: setup, reads and edits by what they do, not by the tool named', T, () => {
+  const vault = 'C:/V';
+  const k = (command) => classifyCall('Bash', { command }, { vault });
+  // a tree made for the run is the environment; a search of the code with git is reading the product
+  assert.equal(k('cd /c/app; git worktree add --detach "C:/app-base" origin/dev 2>&1 | tail -2'), 'env');
+  assert.equal(k(`cd C:/app-base && git grep -n "WidgetInput" -- 'libs/*.ts'`), 'product-read');
+  // a formatter that writes the product is an edit, even with a diff after it
+  assert.equal(k('cd C:/app && node node_modules/prettier/bin/prettier.cjs --write libs/a.tsx && git diff --stat'), 'product-edit');
+  // the project's maps in the Vault are knowledge, not run records
+  assert.equal(k('cat /c/V/projects/a/extensions/adapters/workspace.md | head -60'), 'knowledge');
+  assert.equal(classifyCall('Read', { file_path: 'C:/V/projects/a/environment.md' }, { vault }), 'knowledge');
+  // starting or probing the browser tool is the environment
+  assert.equal(k('cd C:/app && node "$EOS_CORE/tools/browser/mcp-server.mjs" --help 2>&1 | head -20; ls "$TMP/eos/e2e-kit/a/auth"'), 'env');
+  // reading a playbook through $EOS_CORE is a playbook read
+  assert.equal(k(`sed -n '1,40p' "$EOS_CORE/playbooks/_shared/watch.md"`), 'playbook-read');
+  // a search or read of the product tree from the shell is a product read
+  assert.equal(k('cd C:/app-repro; grep -rn "export const pickView" libs | head'), 'product-read');
+  // a kit's spec runner, and reading a test run's own output, are tests
+  assert.equal(classifyCall('PowerShell', { command: "Set-Location 'C:\\V\\projects\\a\\e2e-kit'; & powershell -NoProfile -File scripts\\run.ps1 specs/tickets/T-1 --project=specs" }, { vault }), 'tests');
+  assert.equal(k('f=$(ls -d "$TEMP/eos/e2e-kit/a/out/20261207-134945/test-results"/*/ | head -1); grep -n "Page snapshot" "$f/error-context.md"'), 'tests');
+  // a read-only git query whose answer is written into a run record is record work; a commit stays git
+  assert.equal(k('R=C:/V/projects/a/tickets/T-1/runs/r; H=$(git -C C:/app rev-parse --short=12 HEAD); sed -i "s/^anchor: .*/anchor: $H/" "$R/state.yaml"'), 'records');
+  assert.equal(k(`node C:/core/tools/run-state/ledger.mjs append && ${COMMIT_F} C:/V/m.txt`), 'git');
+  // second sample: an installed skill is a playbook; continuing a subagent is a dispatch; project.yaml is knowledge;
+  // a test run's trace or saved red output is read as part of the test; cloning the kit for its retro is kit work
+  assert.equal(classifyCall('Read', { file_path: 'C:/Users/u/profiles/x/home/skills/bug-resolution/references/phases/p4-fix.md' }, { vault }), 'playbook-read');
+  assert.equal(k('S=C:/Users/u/home/skills/bug-resolution; sed -n 24,32p $S/references/phases/p1-reproduce.md'), 'playbook-read');
+  assert.equal(classifyCall('SendMessage', { to: 'a1', message: 'Continue for step 20' }, { vault }), 'dispatch');
+  assert.equal(k('cat /c/V/projects/a/project.yaml'), 'knowledge');
+  assert.equal(k('T="$TEMP/eos/r1"; grep -A16 "keeps the id" "$T/r1-red-base.txt" | sed -n 3,16p'), 'tests');
+  assert.equal(k(`S="$LOCALAPPDATA/Temp/eos/r1/traces/r"; ls "$S"; node -e "console.log(1)"`), 'tests');
+  assert.equal(k('K=C:/V/projects/a/e2e-kit; C="$TMP/eos/e2e-kit/a/retro-r1"; git clone -q "$K" "$C"'), 'kit');
+  // third sample: code read at a commit; a search of a test run's results; a reproduction script run from PowerShell;
+  // listing trees and finding processes are the environment
+  assert.equal(k('cd C:/app && git show 0a1b2c3d4e5f:libs/a/job.js | sed -n 135,150p'), 'product-read');
+  assert.equal(classifyCall('Grep', { pattern: 'saved|alert', path: 'C:/app/e2e/T-1/test-results' }, { vault }), 'tests');
+  assert.equal(classifyCall('PowerShell', { command: '& "$env:TEMP\\eos\\T-1-r1\\run.ps1" 2; Get-Content "$env:TEMP\\eos\\T-1-r1\\repro-run2.txt" -Tail 70' }, { vault }), 'tests');
+  assert.equal(k('cd C:/app && git worktree list | head -20'), 'env');
+  assert.equal(classifyCall('PowerShell', { command: "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Select-Object ProcessId" }, { vault }), 'env');
+});
+
+test('plan 073 review: near misses of the slice 0 rules keep their own category', T, () => {
+  const vault = 'C:/V';
+  const k = (command) => classifyCall('Bash', { command }, { vault });
+  // the token proxy's read form reads the product; a heredoc that writes a product file edits it
+  assert.equal(k('rtk read libs/a.ts'), 'product-read');
+  assert.equal(k("cat > libs/a.ts <<'EOF'\nexport const a = 1;\nEOF"), 'product-edit');
+  assert.equal(k('echo x | tee libs/a.txt'), 'product-edit');
+  // a stderr redirect is no write, and a heredoc into /tmp is the run's own file
+  assert.equal(k('cat C:/app/libs/a.ts 2>/dev/null | head'), 'product-read');
+  assert.equal(k('cat libs/a.ts 2>&1'), 'product-read');
+  assert.equal(k("cat > /tmp/notes.txt <<'EOF'\nx\nEOF"), 'shell-other');
+  // a repository's own index.md under a projects folder is not the Vault's maps; an in-repo project's maps are knowledge
+  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/app/index.md' }, { vault }), 'product-read');
+  assert.equal(classifyCall('Read', { file_path: 'C:/app/.eos/knowledge/environment.md' }, { vault }), 'knowledge');
+  assert.equal(k('cat /c/V/projects/a/environment.md'), 'knowledge');
+});
+
+test('plan 073: recordWaste counts evidence IDs nothing cites and foreground process pairs', T, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'waste-'));
+  try {
+    for (const d of ['sheets', 'ship']) fs.mkdirSync(path.join(dir, d));
+    fs.writeFileSync(path.join(dir, 'sheets', 'go-ahead.md'), 'Reproduced (confirmed, E-S1).\n');
+    fs.writeFileSync(path.join(dir, 'report.md'), 'See E-S3-1.\n');
+    const entries = [
+      { ts: '2026-11-02T10:00:00.000Z', kind: 'evidence', id: 'E-S1', claim: 'a' },
+      { ts: '2026-11-02T10:01:00.000Z', kind: 'step', step: 'S2', evidence: { id: 'E-S2', claim: 'b' } },
+      { ts: '2026-11-02T10:02:00.000Z', kind: 'evidence', id: 'E-S3', claim: 'c' },
+      { ts: '2026-11-02T10:02:30.000Z', kind: 'evidence', id: 'E-S3-1', claim: 'd' },
+      { ts: '2026-11-02T10:03:00.000Z', kind: 'gate', gate: 'G2', result: 'pass', summary: 'cause shown by E-S2', evidence: { id: 'E-G2' } },
+      { ts: '2026-11-02T10:04:00.000Z', kind: 'process', event: 'started', pid: 1, command: 'npm test' },
+      { ts: '2026-11-02T10:04:00.400Z', kind: 'process', event: 'stopped', pid: 1, command: 'npm test' },
+      { ts: '2026-11-02T10:05:00.000Z', kind: 'process', event: 'started', pid: 2, command: 'npm start' },
+      { ts: '2026-11-02T10:15:00.000Z', kind: 'process', event: 'stopped', pid: 2, command: 'npm start' },
+      { ts: '2026-11-02T10:16:00.000Z', kind: 'process', event: 'started', pid: 3, command: 'npm start' },
+    ];
+    // E-S3 is cited by no sheet, report, final message or gate ("E-S3-1" is another ID); E-G2 rides on its gate line.
+    assert.deepEqual(recordWaste(dir, entries), { evidence_ids: 5, uncited: 1, uncited_share: 0.2, process_lines: 5, foreground_pairs: 1 });
+    assert.deepEqual(recordWaste(dir, []), { evidence_ids: 0, uncited: 0, uncited_share: null, process_lines: 0, foreground_pairs: 0 });
+    // the final message, a ship body and the AC matrix are readers too
+    fs.mkdirSync(path.join(dir, 'verification'));
+    fs.writeFileSync(path.join(dir, 'final-message.md'), 'Fixed (confirmed, E-F1).\n');
+    fs.writeFileSync(path.join(dir, 'ship', 'pr-body.md'), 'Proof: E-F2\n');
+    fs.writeFileSync(path.join(dir, 'verification', 'ac-matrix.md'), '| AC-1 | E-F3 |\n');
+    const more = ['E-F1', 'E-F2', 'E-F3', 'E-F4'].map((id) => ({ ts: '2026-11-02T10:00:00.000Z', kind: 'evidence', id, claim: 'x' }));
+    assert.deepEqual(recordWaste(dir, more), { evidence_ids: 4, uncited: 1, uncited_share: 0.25, process_lines: 0, foreground_pairs: 0 });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('plan 073: deriveRun and collect carry the subagents\' minutes and every thread\'s calls by category, and the record waste', T, () => {
+  const f = derivedFixture();
+  try {
+    const at = (m, s = 0) => `2026-11-02T10:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.000Z`;
+    const A = (ts, content) => JSON.stringify({ type: 'assistant', timestamp: ts, sessionId: 's-1', message: { model: 'claude-sonnet-5-5', content } });
+    const use = (id, name, input) => [{ type: 'tool_use', id, name, input }];
+    const R = (ts, id) => JSON.stringify({ type: 'user', timestamp: ts, message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } });
+    const U = (ts, text) => JSON.stringify({ type: 'user', timestamp: ts, message: { content: text } });
+    const sub = path.join(f.transcripts, 'c--repo', 's-1', 'subagents');
+    fs.writeFileSync(path.join(sub, 'agent-a2.jsonl'), [
+      U(at(15, 30), 'Your brief is the file b.md'),
+      A(at(16), use('k1', 'Read', { file_path: `${f.vault}/projects/p1/e2e-kit/README.md` })), R(at(16, 30), 'k1'),
+      A(at(17, 30), use('k2', 'Bash', { command: 'npx playwright test a.spec.ts' })), R(at(20, 30), 'k2'),
+      A(at(21), [{ type: 'text', text: 'report: done' }]),
+      U(at(35), 'continue with step 20'), // a continuation is the main thread's wait, not the agent's work
+      A(at(35, 30), [{ type: 'text', text: 'report: done' }]),
+    ].join('\n') + '\n');
+    const line = deriveRun({ projects: f.projects, project: 'p1', dir: f.dir, transcripts: f.transcripts });
+    // the slice 0 classifier changed what records_share and minutes mean: its lines are v 2, not comparable with v 1
+    assert.equal(line.v, 2);
+    assert.deepEqual(line.minutes_agents, { kit: 1, tests: 4, text: 1, idle: 14, active: 6 });
+    assert.deepEqual(line.agents, { n: 2, active_min: 6 });
+    assert.deepEqual(line.calls, {
+      main: { 'playbook-read': 1, records: 1, tests: 2, 'product-edit': 1, git: 2 },
+      agents: { 'product-read': 1, kit: 1, tests: 1 },
+    });
+    assert.deepEqual(line.record_waste, { evidence_ids: 0, uncited: 0, uncited_share: null, process_lines: 0, foreground_pairs: 0 });
+    const out = collect({ projects: f.projects, project: 'p1', since: '2026-11-01', until: '2026-11-03', transcripts: f.transcripts });
+    const run = out.runs.find((r) => r.run === f.rel);
+    assert.deepEqual(run.time_map.agents, line.minutes_agents);
+    assert.deepEqual(run.time_map.calls, line.calls);
+    assert.deepEqual(run.record_waste, line.record_waste);
+  } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
 });
 
 test('plan 056: coverageCounts reads the G1 Coverage table; null when there is none', T, () => {
