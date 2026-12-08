@@ -97,11 +97,12 @@ test('2b: a step line asks for no model or minutes: the session digest holds the
   assert.deepEqual(walk(PLAYBOOKS).filter((f) => recordsModel.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(PLAYBOOKS, f)), []);
 });
 
-test('2b: a per-check note only when it holds more than its claim; saved outputs only for the reproduction and the final regression run', T, () => {
+test('2b: a per-check note only when it holds more than its claim; saved outputs only for the reproduction, the final regression run and a base rerun', T, () => {
   const c = read('_shared', 'run-contract.md');
   assert.match(c, /\*\*Per-check notes\.\*\*[^\n]*only when[^\n]*`confirmed` claim/);
   assert.match(c, /`artifact: "digest: <command>"`/);
-  assert.match(c, /only the reproduction's and the final regression run's/);
+  // Plan 073: the base rerun's summary is the file its baseline line cites (workspace.md §3 item 4); no other check's.
+  assert.match(c, /kept for only the reproduction's output, the final regression run's and a base rerun's \(the file its `baseline` line cites/);
   assert.deepEqual(hitsOf(/evidence\/E-S[356]\.md/), []);
   const fin = read('bug-resolution', 'references', 'evidence-records.md').split('## 4.')[1];
   for (const row of fin.split('\n').filter((l) => /^\| (Related|Lint|e2e|Full suite)/.test(l))) assert.doesNotMatch(row, /\{file\}/, row);
