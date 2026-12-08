@@ -164,7 +164,7 @@ At slice 5, T1 to T5 are **deltas between the prev and new arms** on the same ca
 4. **QA on the affected flows by the engineer, the open hunt dropped:** confirmed on slice 0's sheet from the hunts' yield outside the affected flows. Revised by the design review.
 5. **Two owner stops by default.** Taken: yes.
 6. **Fidelity judge advisory until recalibrated.** Taken: yes.
-7. **Was Opus on every thread on 2026-12-07 intended?** Open; slice 2a needs the answer.
+7. **Was Opus on every thread on 2026-12-07 intended?** Answered 2026-12-07: not for mechanical threads. The cause outside the project, project a's user-level auto-memory line that set Opus for every subagent, now names Opus only for reasoning subagents. The project's own tracked agents are kept. The launcher's model flag is set in the Orca UI and is the owner's to change.
 8. **Order:** slices 0, 1, 2, 3, 4 and 5. Taken: yes.
 
 Estimate: 9 slices of about 2 hours each (slice 2 is two, slice 4 is three).
@@ -327,4 +327,16 @@ Estimate: 9 slices of about 2 hours each (slice 2 is two, slice 4 is three).
   - **Open for the owner:**
     - R-REV-01 says `review: N/5` but gives feature-development 3 rounds;
     - EFF-10 sends a late fix back to review only when it is risky or large, while feature-development `tests.md` §4 does so for any non-test fix (slice 3 made it strict).
-- Handoff: next is slice 5 (the eval). It needs a session opened in project a's repository ([R-PROJ-01]) and the owner's yes for the trials' test-tenant writes. Read first: this plan's slice 5 row and Metrics, `measure/`, and project a's Vault `metrics/efficiency-073/`. Open: decision 7.
+- 2026-12-07, close-out of slices 0 to 4 (owner's yes on items 1 to 5). Commits d3e4f1c, 17ae24d, 8413857, c359247, 30e6cc5, f2f9a1e, 87712d1.
+  - **Done:**
+    - the windowsHide test is green: `execFileSync` in the iteration-4 `prep*.mjs` runs hidden;
+    - R-REV-01 says `review: N/M`, M the round cap that applies; EFF-10 and the bug-resolution and pr-review PRDs match the strict rule (a non-test late fix returns to review once, for its diff); `loop-caps` and `no-size-skip` tests pin both;
+    - `verify.mjs` reads real runner output: fixtures from node --test (spec and TAP) and Playwright (list, line, dot, load error) under `tools/run-state/fixtures/runner-output/`; tsc, eslint, jest and vitest are not on this machine, so their parsing stays generic;
+    - `verify.mjs suite --base-tree` does the base rerun of [workspace §3](../../playbooks/_shared/workspace.md) item 4: it reruns only the fresh named IDs at the base SHA, keeps the summary in `evidence/` and the raw output out of the run, and appends the `baseline` line; a file that fails to load is never covered. A real-git end-to-end run gave "new, 0 of 1 failing at the base" for a real regression and a pass with "2 of 2" for a pre-existing failure.
+  - **Review:** 3 of 5 rounds. Round 1 found 1 High (a load failure could be covered by the base) and 6 Medium; all fixed. Rounds 2 and 3 found no Critical or High; their Medium and Lows were fixed.
+  - **Corrections:**
+    - the round 1 fix kept raw output in `<run>/evidence`, against [run contract §4b](../../playbooks/_shared/run-contract.md); `run-stops-and-trees.test.mjs` caught it;
+    - the end-to-end proof found that the first comparison still read a `baseline` line of another SHA; fixed in 30e6cc5.
+  - **Full suite at 87712d1:** 2662 of 2664 pass, 1 skipped (symlink privilege). The one failure is `tools/cockpit/message.test.mjs` "a huge message is cut before it is redacted" at 1573 ms against its 1500 ms bound under full-suite load; alone it passes 4 of 4. It is load-sensitive, and its bound is kept ([R-TEST-03]).
+  - Both open owner items above are resolved, and decision 7 is answered.
+- Handoff: next is slice 5 (the eval). It needs a session opened in project a's repository ([R-PROJ-01]) and the owner's yes for the trials' test-tenant writes. Read first: this plan's slice 5 row and Metrics, `measure/`, and project a's Vault `metrics/efficiency-073/`. Open for the owner: the launcher's model flag (decision 7).
