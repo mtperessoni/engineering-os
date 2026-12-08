@@ -511,6 +511,26 @@ function suiteStart(opts) {
     rows: blockRows(text, repo).filter((l) => !l.startsWith(`| ${SUITE} |`)), notes: blockNotes(text, repo) };
 }
 
+/** The runner's own count line ("Tests: 1 failed, 3 passed", "ℹ fail 1", "# fail 1", "2 failed"), or ''. */
+function countsOf(raw) {
+  const out = raw.replace(ANSI, '');
+  const line = out.split('\n').map((l) => l.trim()).find((l) => /^Tests?:?\s+\d+\s+(?:failed|passed)|^\d+\s+(?:failed|passed)\b|^=+[^\n]*\b\d+\s+(?:failed|passed)/.test(l));
+  if (line) return line.replace(/^=+\s*|\s*=+$/g, '').replace(/^Tests?:?\s+/, '');
+  const node = ['fail', 'pass'].map((k) => out.match(new RegExp(`^(?:ℹ|#) ${k} (\\d+)`, 'm'))?.[1]).filter(Boolean);
+  return node.length === 2 ? `${node[0]} failed, ${node[1]} passed` : '';
+}
+/** The first error line after the failure's name in the output (its assertion or error), or ''. */
+function failureMessage(raw, id) {
+  const lines = raw.replace(ANSI, '').split('\n');
+  const leaf = id.includes(' > ') ? id.split(' > ').at(-1).replace(/ \(\d+\)$/, '') : id;
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (!lines[i].includes(leaf)) continue;
+    const msg = lines.slice(i, i + 12).find((l, k) => (k > 0 || !l.trim().startsWith('FAIL')) && /\b(?:\w*Error|Expected|expected|Received|assert)\b/.test(l));
+    if (msg) return msg.trim().slice(0, 200);
+  }
+  return '';
+}
+
 /** workspace.md §3 items 3 to 5, by the tool: the named HEAD failures the baseline does not cover rerun in the base tree,
  *  at the base SHA, limited to their files: the suite command itself when it takes `<files>`, else the bound `test_cmd`
  *  with its file list (never a guessed default), else the suite whole. A bare file (it failed to load) is never rerun or
@@ -536,8 +556,12 @@ function baseRerun({ c, run, repo, fresh, suite, runCmd, baseTree }) {
   const raw = path.join(c.outDir, `baseline-${repo}-${sha12(c.base)}-${n}.raw.txt`);
   fs.writeFileSync(raw, `$ ${cmd}\nexit ${r.code}\n${r.out}`);
   const atBase = r.code === 0 ? [] : testIds(r.out, baseTree);
-  fs.writeFileSync(path.join(run, rel), [`# Base rerun of ${repo} at ${sha12(c.base)}`, `- Command: ${cmd}`, `- Tree: ${baseTree}`, `- Exit: ${r.code}`,
-    `- Rerun for: ${named.join('; ')}`, `- Failing at the base: ${atBase.length ? [...new Set(atBase)].join('; ') : 'none'}`, `- Raw output: ${raw}`, ''].join('\n'));
+  // The summary of run contract §4b: command, commit, exit, counts, each failure with its message (at most 20), no path
+  // of this machine; the message is how a reader sees whether the base failed for the reason HEAD did.
+  const failures = [...new Set(atBase)].slice(0, 20).map((id) => `- ${id}: ${failureMessage(r.out, id) || 'no message in the output'}`);
+  fs.writeFileSync(path.join(run, rel), [`# Base rerun of ${repo}`, `- Command: ${cmd}`, `- Commit: ${sha12(c.base)} (the base tree)`, `- Exit: ${r.code}`,
+    `- Counts: ${countsOf(r.out) || `${new Set(atBase).size} failing named`}`, `- Rerun for: ${named.join('; ')}`,
+    `- Failing at the base: ${atBase.length ? '' : 'none'}`, ...failures, ''].join('\n'));
   if (r.code !== 0 && !atBase.length) return { problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${raw}` };
   const before = (baselineOf(c.entries, repo, c.base)?.failing ?? []).map((x) => norm(String(x)));
   const failing = [...before, ...[...new Set(atBase.filter((id) => id.includes(' > ')))].filter((id) => !before.includes(id))];

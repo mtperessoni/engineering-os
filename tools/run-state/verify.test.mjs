@@ -315,10 +315,14 @@ test('suite --base-tree: a HEAD failure the baseline lacks reruns at the base; f
   const f = fixture({ ledger: [BASELINE(['src/old.test.ts'])] });
   checks(f, fakeExec(RED_AT_BASE).exec);
   const fx = fakeExec({ head: headOrBase, 'runner --all': { code: 1, out: 'FAIL src/old.test.ts\nFAIL src/new.test.ts > adds\n' },
-    'runner src/new.test.ts@base': { code: 1, out: 'FAIL src/new.test.ts > adds\n' } });
+    'runner src/new.test.ts@base': { code: 1, out: 'FAIL src/new.test.ts > adds\n  AssertionError: Expected: 4, Received: 1\nTests: 1 failed, 3 passed\n' } });
   const s = verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fx.exec, outDir: tmp() });
   assert.deepEqual(s.problems, []);
   assert.ok(fx.calls.some((c) => c.cmd === 'runner src/new.test.ts' && c.cwd === f.base), 'only the uncovered file reruns, in the base tree');
+  // The summary the line cites (run contract §4b): command, commit, exit, counts, each failure with its message; no local path.
+  const summary = fs.readFileSync(path.join(f.run, baselines(f.run).at(-1).file), 'utf8');
+  for (const want of ['- Command: runner src/new.test.ts', `- Commit: ${BASE.slice(0, 12)}`, '- Exit: 1', '- Counts: 1 failed, 3 passed', '- src/new.test.ts > adds: AssertionError: Expected: 4, Received: 1']) assert.ok(summary.includes(want), want);
+  assert.doesNotMatch(summary, /[A-Za-z]:[\\/]|\/tmp\/|eos-verify-/, 'no local path in the run record');
   const b = baselines(f.run).at(-1);
   assert.equal(b.sha, BASE); assert.equal(b.status, 'done');
   assert.deepEqual(b.failing, ['src/old.test.ts', 'src/new.test.ts > adds']);
