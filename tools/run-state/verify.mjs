@@ -153,9 +153,10 @@ function nodeTestIds(text, cwd) {
     for (const l of lines.slice(summary + 1)) {
       const at = l.match(/^test at (.+?):\d+:\d+\s*$/);
       if (at) { file = at[1]; continue; }
-      // A cancelled test prints no duration.
+      // A cancelled test prints no duration; a TODO failure is no failure.
       const x = l.match(/^✖ (.+?)(?: \(\d+(?:\.\d+)?m?s\))?\s*$/);
-      if (x && file) { ids.push(id(file, x[1])); file = null; }
+      if (x && file && !/\s#\s*TODO\b/i.test(l)) ids.push(id(file, x[1]));
+      if (x) file = null;
     }
     return numbered(ids);
   }
@@ -182,9 +183,11 @@ export function testIds(out, cwd) {
   const text = out.replace(ANSI, '');
   const node = nodeTestIds(text, cwd);
   if (!node) return otherTestIds(text, cwd);
-  // An output with node's and another runner's results (a workspace running both) keeps the other runner's failures;
-  // node's own TAP lines are left out of that pass, which would misread their escaped paths.
-  const rest = otherTestIds(text.split('\n').filter((l) => !/^\s*(?:not )?ok \d+ - |^\s*# Subtest:/.test(l)).join('\n'), cwd);
+  // An output with node's and another runner's results (a workspace running both) keeps the other runner's failures.
+  // That pass reads only another runner's own failure lines (FAIL, a cross, a numbered failure, a jest bullet): node's
+  // error and TAP lines would give IDs that name no test.
+  const OTHER = /^\s*(?:FAIL(?:ED)?|✕|✗|×|\d+\))\s|^\s*●\s/;
+  const rest = otherTestIds(text.split('\n').filter((l) => OTHER.test(l)).join('\n'), cwd);
   return [...node, ...rest.filter((id) => !node.includes(id))];
 }
 function otherTestIds(out, cwd) {
@@ -525,13 +528,17 @@ function baseRerun({ c, run, repo, fresh, suite, runCmd, baseTree }) {
   const cmd = /<files>/.test(suite) ? fill(suite, files)
     : t.source === 'binding' && /<path>|<files>/.test(t.cmd) ? fill(t.cmd, files) : suite.replace(/\s*<files>/g, '');
   const r = runCmd(cmd, { cwd: baseTree });
+  // Raw output stays out of the run (contract §4b): it goes to the out folder; the run keeps the summary the line cites.
   fs.mkdirSync(path.join(run, 'evidence'), { recursive: true });
   let n = 1;
   while (fs.existsSync(path.join(run, 'evidence', `baseline-${repo}-${sha12(c.base)}-${n}.txt`))) n += 1;
   const rel = `evidence/baseline-${repo}-${sha12(c.base)}-${n}.txt`;
-  fs.writeFileSync(path.join(run, rel), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
+  const raw = path.join(c.outDir, `baseline-${repo}-${sha12(c.base)}-${n}.raw.txt`);
+  fs.writeFileSync(raw, `$ ${cmd}\nexit ${r.code}\n${r.out}`);
   const atBase = r.code === 0 ? [] : testIds(r.out, baseTree);
-  if (r.code !== 0 && !atBase.length) return { problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${rel}` };
+  fs.writeFileSync(path.join(run, rel), [`# Base rerun of ${repo} at ${sha12(c.base)}`, `- Command: ${cmd}`, `- Tree: ${baseTree}`, `- Exit: ${r.code}`,
+    `- Rerun for: ${named.join('; ')}`, `- Failing at the base: ${atBase.length ? [...new Set(atBase)].join('; ') : 'none'}`, `- Raw output: ${raw}`, ''].join('\n'));
+  if (r.code !== 0 && !atBase.length) return { problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${raw}` };
   const before = (baselineOf(c.entries, repo, c.base)?.failing ?? []).map((x) => norm(String(x)));
   const failing = [...before, ...[...new Set(atBase.filter((id) => id.includes(' > ')))].filter((id) => !before.includes(id))];
   const line = append(run, 'baseline', { repo, sha: c.base, file: rel, failing, status: 'done' });

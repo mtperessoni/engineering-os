@@ -404,6 +404,9 @@ test('node --test IDs: a repeated name in one file stays two failures; a cancell
   const spec = '✖ failing tests:\n\ntest at test/a.test.mjs:3:5\n✖ works (1.1ms)\n\ntest at test/a.test.mjs:7:5\n✖ works (0.9ms)\n\ntest at test/a.test.mjs:9:3\n✖ inner\n';
   assert.deepEqual(testIds(spec), ['test/a.test.mjs > works', 'test/a.test.mjs > works (2)', 'test/a.test.mjs > inner']);
   assert.deepEqual(testIds(`${spec} FAIL  src/b.test.ts > sums\n`), ['test/a.test.mjs > works', 'test/a.test.mjs > works (2)', 'test/a.test.mjs > inner', 'src/b.test.ts > sums']);
+  // Round 2: node's own error lines are not another runner's failures, and a TODO failure is no failure.
+  const noisy = `${spec}  AssertionError: the check failed in test\\a.test.mjs:4\n\ntest at test/a.test.mjs:12:3\n✖ later (0.2ms) # TODO\n`;
+  assert.deepEqual(testIds(noisy), ['test/a.test.mjs > works', 'test/a.test.mjs > works (2)', 'test/a.test.mjs > inner']);
 });
 
 test('a commit after the suite makes it stale: checks at a new HEAD keep the old suite row, and G4 asks for a rerun', T, () => {
