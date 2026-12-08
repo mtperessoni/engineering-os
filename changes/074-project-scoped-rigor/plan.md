@@ -54,6 +54,28 @@ Done when:
 - A flake in that project's e2e kit (a separate delivery, in its Vault).
 
 ## Log
+- 2026-12-08, slices 2 and 3 done. The owner said "implemente todas as fatias do plano e commite" and "não ter regras de repositórios no engineering os", so the repository facts went to that project's Vault environment map.
+  - Done:
+    - The Kit retro commits a run's ticket specs from `<run>/work/specs/`. It moves equal untracked copies aside, restores them if the fast-forward fails, and filters the gate by path.
+    - A deployed row has no flag-off run and no finding for it.
+    - The QA scope is `affected flows` when the dev hunt ran on the same code.
+    - A QA base rerun reuses an earlier result: either result at the same base SHA, only `differs` at another base.
+    - The install check, wait bound and viewports come from the maps.
+    - CI is cited for lint, typecheck and the API suite, and for classifying a test that fails.
+    - `workspace.md` §8 no longer names a login provider or a port.
+  - Dropped after review 1, because they lowered a proof bar ([R-TEST-03]; owner memory "review cost accepted"):
+    - `stability_n` as a project parameter: no floor, and `verify.mjs` hard-codes 3. The N=1 reuse of a dev-stable spec already exists.
+    - Skipping the QA judge for Low findings: a mis-rated High could pass.
+  - Also dropped in review 2: sharing one read-only base tree at the same base SHA. Two runs would build into one folder, and it would not have helped the measured session, where every run had a different base.
+  - Review 2/5: round 1 (slice 2) found 3 High and 7 Medium. Round 2 (recheck plus slice 3) found 1 High and 6 Medium. Round 3 (recheck) found 0 Critical or High; its 2 Medium and 1 stale log line are fixed.
+  - The round 2 fixes:
+    - classifying a failed test reuses only a pass at another base;
+    - base CI counts only with a failing subject CI;
+    - specs are committed with the helpers they import;
+    - a re-test adds `.r<N>` files and never edits a tracked file;
+    - the kit's `area` script and ticket runs go by path or file.
+  - Deviation: two kit-template Markdown command lines (`docs/writing-a-spec.md`, `README.md`) were edited with sed, against [R-EDIT-01]. The result was checked line by line.
+  - Tests: full Core suite 2670 tests, 0 failed.
 - 2026-12-08, slice 1 done:
   - Review 1/1 (eos-reviewer) found 2 High and 4 Medium, all fixed. The recheck found 0 new Critical or High; its Medium (a cap on concurrent local stacks, from the environment map) and its Low (the template wording) were fixed too.
   - Tests: playbooks and rules 387/387; full Core suite 2667, 0 failed.

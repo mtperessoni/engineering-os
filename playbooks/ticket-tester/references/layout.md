@@ -11,7 +11,7 @@ The tester lists and rates differences; only the owner decides whether one is ac
 
 ## 2. Captures
 
-- Each screen and state the criteria or the frame name, at each viewport the design gives; none given: 1440 pixels wide, and 390 only when the screen has a mobile surface (`references/checks-and-proofs.md` §2), listed as defaults.
+- Each screen and state the criteria or the frame name, at each viewport the design gives; none given: the viewports `conventions.md` names for the product, else 1440 pixels wide, and 390 only when the screen has a mobile surface (`references/checks-and-proofs.md` §2), listed as defaults.
 - Use the data the frame shows where the seeds allow, so a different list length or a longer name does not hide or invent a difference.
 - States (hover, disabled, empty, error, loading) are reached and held as `references/checks-and-proofs.md` §2 does for a row.
 - Save to `work/layout/captures/<screen>-<state>-<width>.png`, and append an `artifact` line for each one the sheet cites.

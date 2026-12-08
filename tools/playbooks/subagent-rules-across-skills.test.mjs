@@ -202,3 +202,36 @@ test('several runs go side by side and queue only for a single-holder resource',
   assert.match(d, /at most 2 executors unless the project's `overrides:` sets its width/);
   assert.match(read('_shared', 'estimating.md'), /\*\*Several subjects in one request\*\* run side by side/);
 });
+
+// Plan 074 slice 2: QA reuses an earlier base result only in the safe direction; stability N and the judge keep their bar.
+test('QA reuses an earlier base result only where it cannot hide a cause, and Core names no repository fact', T, () => {
+  assert.match(read('_shared', 'ac-verify.md'), /N of N headless runs at HEAD \(N at least 3; a bug uses its reproduction's N\)/);
+  assert.match(read('bug-resolution', 'references', 'reproduction.md'), /N = max\(3, the k of the reproduction\)/);
+  const q = read('_shared', 'qa.md');
+  assert.match(q, /At another base it reuses only `differs`, which can only count the finding as caused by the change/);
+  assert.match(q, /\*\*The judge\*\*, only when the QA subagent returned a finding: with none/);
+  const w = read('_shared', 'workspace.md');
+  assert.doesNotMatch(w, /Okta|port 3000/, 'a repository fact lives in its environment map, not in Core');
+});
+
+// Plan 074 slice 3: machine and product facts come from the project's maps; CI and equivalent records are reused.
+test('install check, wait bound and viewports come from the maps, and CI or equivalent records skip reruns', T, () => {
+  const a = read('_shared', 'ac-verify.md');
+  assert.match(a, /the environment map's install check, else the package manager's own/);
+  assert.match(a, /at most 30 s, or the bound the environment map gives for a slow environment/);
+  assert.match(read('ticket-tester', 'references', 'layout.md'), /the viewports `conventions\.md` names for the product, else 1440 pixels wide/);
+  assert.match(read('_shared', 'browser-testing.md'), /flag off where the flag can be set/);
+  assert.match(read('_shared', 'ac-verify.md'), /N of N headless runs at HEAD \(N at least 3; a bug uses its reproduction's N\)/);
+  assert.match(read('feature-development', 'references', 'tests.md'), /unless a green CI status of this exact commit ran that suite/);
+  // Review 2: a base tree stays per run (a shared one would take two builds), and a reused base result can only mark a failure introduced.
+  assert.doesNotMatch(read('_shared', 'workspace.md'), /may share one detached tree/);
+  const c = read('ticket-tester', 'references', 'checks-and-proofs.md');
+  assert.match(c, /the subject's CI ran the test and failed it, and a green CI status of the base commit ran it too/);
+  assert.match(c, /at another base, only a pass is reused, which can only make the failure `introduced`/);
+  assert.match(c, /\*\*Copy\*\* each spec, with the files of its ticket folder it imports/);
+  // Review 2: committed ticket specs stay out of area runs; a re-test adds a changed copy, never edits the tracked file.
+  const r = read('e2e-kit', 'references', 'retro.md');
+  assert.match(r, /writes the changed version beside it as `<name>\.r<N>\.<ext>`/);
+  assert.match(r, /with every file of the ticket folder they import/);
+  assert.match(read('e2e-kit', 'assets', 'kit-template', 'package.json'), /"area": "node scripts\/run\.mjs specs\/regression --grep"/);
+});

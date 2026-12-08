@@ -190,3 +190,17 @@ test('the deep planner names the risk areas the hunt starts from, never a limit 
   assert.match(plan, /never limited to them/);
   assert.match(read(SKILL, 'assets', 'prove-brief.md'), /starting from step 9's risk areas/);
 });
+
+// Plan 074 slice 2: a deployed row skips flag-off as a default, and QA scope follows a dev hunt on the same code.
+test('a deployed row has no flag-off run and no finding for it, and QA scope follows a dev hunt on the same code', T, () => {
+  const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
+  assert.match(proofs, /`flag-off: not run: deployed environment`, listed under Defaults taken, and it is never a finding/);
+  assert.match(proofs, /a flag-off run not run on a local stack \(a deployed row's is a default\)/);
+  assert.match(proofs, /A flag a local stack cannot set is `flag-off: not run: <reason>` in the Note, a Low finding/);
+  const plan = read(SKILL, 'references', 'test-plan.md');
+  assert.match(plan, /\*\*Scope\*\* \(`shared\/qa\.md`\): `affected flows` when a dev run of the subject already ran its QA hunt on the same code/);
+  assert.match(plan, /A row that runs on a deployed environment has no flag-off run there/);
+  assert.match(read(SKILL, 'assets', 'prove-brief.md'), /QA \*\*Scope\*\* \{affected flows \| open\}/);
+  assert.match(read(SKILL, 'assets', 'prove-brief.md'), /The QA hunt ran in the plan's \*\*Scope\*\*/);
+  assert.match(read(SKILL, 'assets', 'plan-sheet.md'), /QA hunt: scope \{affected flows \| open\}/);
+});
