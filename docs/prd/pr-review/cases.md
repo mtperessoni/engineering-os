@@ -28,7 +28,7 @@
 | A conflict would revert base work | a High finding; request changes | REV-RANGE-03, REV-REFUTE-04 |
 | A secret was force-pushed away but the host still serves the old head | read for secrets; both locations named, never the value; rotation is the owner's call | REV-RANGE-04, REV-FIND-12 |
 | The diff is truncated | headers against numstat: rerun once, then file by file | REV-RANGE-06 |
-| Over about 30 files | layer order, the rest under Not reviewed; a full pass when asked | REV-FIND-02 |
+| A large diff | read whole, in layer order; size never leaves a part unread | REV-FIND-02 |
 
 ## Findings and verdict
 

@@ -37,6 +37,19 @@ test('R-REV-01 says what a worse round is, and the loop limits cite it', T, () =
   assert.match(rev, /A round is worse when it has more Critical and High findings than the round before, counted over the same scope/);
   assert.match(rev, /a round over a fix diff counts only the findings inside that diff, against the round before in full/);
   assert.match(read('_shared', 'exceptions.md'), /\| Review rounds \| 5, and a worse round as \[R-REV-01\] defines it \|/);
+  // Plan 073: the count names the cap that applies, so feature-development's `{n}/3` agrees with the rule.
+  assert.match(rev, /say `review: N\/M`, M the round cap that applies/);
+  assert.match(read('feature-development', 'assets', 'validate.md'), /\*\*Review:\*\* \{n\}\/3/);
+});
+
+// Plan 073: EFF-10 states the re-review trigger the playbooks follow (slice 3): any fix that changes a non-test file
+// returns to review for that diff once, and a second fix is X-REPEAT; never "only when risky or large".
+test('EFF-10 and the playbooks agree on when a late fix returns to review', T, () => {
+  const eff = fs.readFileSync(path.join(ROOT, 'docs', 'standards', 'playbook-authoring', 'efficiency.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('| EFF-10 |')) ?? '';
+  assert.match(eff, /changes a non-test file returns to review for that diff/);
+  assert.match(eff, /X-REPEAT/);
+  assert.doesNotMatch(eff, /only when it touches auth/);
+  assert.match(read('feature-development', 'references', 'tests.md'), /Any fix whose diff changes a non-test file goes back to review for that diff only/);
 });
 
 test('product design review: a cap below R-REV-01 says it is tighter and why, never that the rule says it', T, () => {

@@ -11,8 +11,7 @@ Find what is wrong, from the most expensive mistakes to the cheapest, and record
 ```flow
 start: Diff, intent and state in hand
 step: Change map | files by layer, entry points, callers outside the diff, safety nets
-check: Over about 30 files? | | no
-  yes -> note: Layer order; the rest under Not reviewed | unless a full pass was asked
+step: Read in layer order | all of the diff, whatever its size
 step: Correctness | every criterion, a conflicting base
 step: Tests | each changed behaviour has a test that would fail
 step: Security | secrets by file and line; new dependencies
@@ -29,7 +28,7 @@ end: On to refutation
 | ID | Rule | Why | Implemented in |
 |---|---|---|---|
 | REV-FIND-01 | The change map lists files by layer, entry points touched, callers outside the diff that depend on changed behaviour, and the safety nets touched; reading goes beyond the hunk (the whole function, its callers, the test beside it), and the project's knowledge is looked up. | Most review misses are in the callers the diff does not show. | `SKILL.md` step 13 |
-| REV-FIND-02 | Above about 30 non-generated files, the review goes in the layer order of the map and lists what it did not reach; when the owner asked for a full or detailed pass, it does the full pass and says how long it took. | The slice size of [R-DEL-01] is about writing code, not reading it. | `SKILL.md` step 13 |
+| REV-FIND-02 | The review reads the whole diff in the layer order of the map; a large diff is read whole, never left partly unread, and its size is reported. | The slice size of [R-DEL-01] is about writing code, not reading it; plan 073 removed the 30-file cap (principle 6: sizes are reported, never caps). | `SKILL.md` step 13 |
 | REV-FIND-03 | The lens passes run in one context, in order: correctness, tests, security, performance, design, every project lens whose triggers match a changed path, then an open pass. | The mistakes most worth hearing come first, and later passes reuse what earlier ones read. | `SKILL.md` step 14; `references/lenses.md` |
 | REV-FIND-04 | A safety net the diff touches goes on the sheet's facts; a weakened one is a finding of High or above [R-SAFE-01]. | A weakened safety net hides the next incident. | `SKILL.md` step 14 |
 | REV-FIND-05 | A loosened assertion, a test skipped or deleted, or a snapshot regenerated to get green is at least Medium, and High when it guards changed logic; a new test that depends on the machine's time zone, locale or test order is a finding. | A test that cannot fail proves nothing [R-TEST-03]. | `references/lenses.md` (Tests) |
