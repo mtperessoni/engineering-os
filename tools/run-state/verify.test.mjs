@@ -322,7 +322,7 @@ test('suite --base-tree: a HEAD failure the baseline lacks reruns at the base; f
   const b = baselines(f.run).at(-1);
   assert.equal(b.sha, BASE); assert.equal(b.status, 'done');
   assert.deepEqual(b.failing, ['src/old.test.ts', 'src/new.test.ts > adds']);
-  assert.ok(fs.existsSync(b.file), 'the base rerun output is kept where the line says');
+  assert.ok(fs.existsSync(path.join(f.run, b.file)), 'the base rerun output is kept where the line says');
   assert.match(finalOf(f.run), /\| Full suite \| runner --all \| pass \| at \w+: exit 1, 2 failing \| all failures in baseline \(base rerun: 1 of 1 failing at the base\) \|/);
 });
 
@@ -343,10 +343,55 @@ test('suite --base-tree: refused when the base tree is not at the base SHA; a ru
   assert.throws(() => verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: wrong.exec, outDir: tmp() }), /base tree .* is at aaaaaaaaaaaa, the base is bbbbbbbbbbbb/);
   const whole = fixture({ ledger: [BASELINE()], project: PROJECT.replace('test_cmd: { fe: "runner <path>" }', 'test_cmd: { fe: "runner" }') });
   checks(whole, fakeExec(RED_AT_BASE).exec);
-  const fx = fakeExec({ head: headOrBase, 'runner --all': (cmd, cwd) => (cwd.endsWith('base') ? { code: 1, out: 'FAIL src/new.test.ts > adds\n' } : { code: 1, out: 'FAIL src/new.test.ts > adds\n' }) });
+  const fx = fakeExec({ head: headOrBase, 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > adds\n' } });
   const s = verifySuite({ run: whole.run, repo: 'fe', project: whole.projectFile, baseTree: whole.base, exec: fx.exec, outDir: tmp() });
   assert.deepEqual(s.problems, []);
   assert.ok(fx.calls.some((c) => c.cmd === 'runner --all' && c.cwd === whole.base), 'no file list: the whole suite reruns at the base');
+});
+
+// Review of the close-out (round 1): what the base rerun must never let through, and where it reruns.
+test('suite --base-tree: a full_suite with <files> reruns itself limited at the base, and runs whole at HEAD', T, () => {
+  const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('full_suite: "runner --all"', 'full_suite: "suite-runner <files>"') });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const fx = fakeExec({ head: headOrBase, 'suite-runner src/new.test.ts@base': { code: 1, out: 'FAIL src/new.test.ts > adds\n' }, 'suite-runner': { code: 1, out: 'FAIL src/new.test.ts > adds\n' } });
+  const s = verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fx.exec, outDir: tmp() });
+  assert.deepEqual(s.problems, []);
+  assert.ok(fx.calls.some((c) => c.cmd === 'suite-runner' && path.resolve(c.cwd) === path.resolve(f.tree)), 'HEAD runs the suite whole');
+  assert.ok(fx.calls.some((c) => c.cmd === 'suite-runner src/new.test.ts' && c.cwd === f.base), 'the base reruns the same command on the files');
+  assert.ok(!fx.calls.some((c) => c.cmd.startsWith('runner ') && c.cwd === f.base), 'test_cmd is not used when the suite takes a file list');
+});
+
+test('suite --base-tree: a file that fails to load is never covered by the base, and a guessed test_cmd is never used', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const fx = fakeExec({ head: headOrBase, 'runner --all': { code: 1, out: 'FAIL src/x.test.ts\n' } });
+  const s = verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fx.exec, outDir: tmp() });
+  assert.match(s.problems.join('\n'), /Full suite: new: src\/x\.test\.ts/);
+  assert.ok(!fx.calls.some((c) => c.cwd === f.base && !c.cmd.startsWith('git ')), 'no rerun for a file that failed to load: workspace.md §3 item 5 decides it');
+  const guessed = fixture({ ledger: [BASELINE()], project: PROJECT.replace('  test_cmd: { fe: "runner <path>" }\n', '') });
+  put(guessed.tree, 'package.json', '{"scripts":{"test":"jest"}}'); put(guessed.base, 'package.json', '{"scripts":{"test":"jest"}}');
+  const gx = fakeExec({ head: headOrBase, 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > adds\n' }, 'npm': { code: 0, out: 'ok\n' }, 'pnpm': { code: 0, out: 'ok\n' }, 'yarn': { code: 0, out: 'ok\n' } });
+  verifySuite({ run: guessed.run, repo: 'fe', project: guessed.projectFile, baseTree: guessed.base, exec: gx.exec, outDir: tmp() });
+  assert.ok(gx.calls.some((c) => c.cmd === 'runner --all' && c.cwd === guessed.base), 'no bound test_cmd: the suite reruns whole, never a guessed default');
+});
+
+test('suite --base-tree: the record is kept in the run under its own name; IDs of another base SHA are not carried', T, () => {
+  const old = { ...BASELINE(['src/stale.test.ts > gone']), sha: `cccccccccccc${'3'.repeat(28)}` };
+  const f = fixture({ ledger: [old] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const answer = { head: headOrBase, 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > adds\n' }, 'runner src/new.test.ts@base': { code: 1, out: 'FAIL src/new.test.ts > adds\n' } };
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec(answer).exec, outDir: tmp() });
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec({ ...answer, 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > adds\nFAIL src/two.test.ts > b\n' }, 'runner src/two.test.ts@base': { code: 1, out: 'FAIL src/two.test.ts > b\n' } }).exec, outDir: tmp() });
+  const [first, second] = baselines(f.run).slice(-2);
+  assert.deepEqual(first.failing, ['src/new.test.ts > adds'], 'the stale IDs of another base are dropped');
+  assert.notEqual(first.file, second.file, 'a second rerun never overwrites the first record');
+  for (const b of [first, second]) { assert.match(b.file, /^evidence\/baseline-fe-bbbbbbbbbbbb-\d+\.txt$/); assert.ok(fs.existsSync(path.join(f.run, b.file))); }
+});
+
+test('node --test IDs: a repeated name in one file stays two failures; a cancelled test with no duration is named; another runner in the same output is kept', T, () => {
+  const spec = '✖ failing tests:\n\ntest at test/a.test.mjs:3:5\n✖ works (1.1ms)\n\ntest at test/a.test.mjs:7:5\n✖ works (0.9ms)\n\ntest at test/a.test.mjs:9:3\n✖ inner\n';
+  assert.deepEqual(testIds(spec), ['test/a.test.mjs > works', 'test/a.test.mjs > works (2)', 'test/a.test.mjs > inner']);
+  assert.deepEqual(testIds(`${spec} FAIL  src/b.test.ts > sums\n`), ['test/a.test.mjs > works', 'test/a.test.mjs > works (2)', 'test/a.test.mjs > inner', 'src/b.test.ts > sums']);
 });
 
 test('a commit after the suite makes it stale: checks at a new HEAD keep the old suite row, and G4 asks for a rerun', T, () => {
