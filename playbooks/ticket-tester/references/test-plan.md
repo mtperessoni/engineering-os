@@ -49,7 +49,13 @@ Find the tests that should prove the ticket, by what they reach, because e2e and
 - the tests that import a touched file (`git grep` at the head);
 - the e2e and API specs that reach a touched route, endpoint or selector, or name the ticket key.
 
-Map each to the row it proves, with what it asserts in one line. Record as findings (Medium): a row no test covers, a test whose assertion contradicts a criterion (the owner decides which of the two is wrong), and a diff change that implements an item a source puts out of scope (§0), with the paths. A test mapped here is not yet proof: step 17 decides that.
+Map each to the row it proves, with what it asserts in one line. Record as findings (Medium): a test whose assertion contradicts a criterion (the owner decides which of the two is wrong), and a diff change that implements an item a source puts out of scope (§0), with the paths. A test mapped here is not yet proof: step 17 decides that.
+
+**Coverage gaps** are UI-observable rows (step 17) that no test proves by their method, or whose test asserts less than the row's reading (for example, the dev run's spec misses part of it). An API row is never a gap, because step 18 proves it through its own calls. Whether a gap gets a spec has two answers:
+- A: the run writes a spec for each gap (`shared/estimating.md`: +20 minutes for the first, +5 for each extra one);
+- B: each gap row stands on the support it has (the dev run's spec, a unit test, a check in the browser tool), and is `probable` with the gap named on the final sheet.
+
+The owner chooses when a dev run of the subject proved the ticket's criteria. Then it is one plan-sheet question listing the gaps, and B is recommended. With no such dev run, A is taken as a default and listed under Defaults taken, and no question is asked for it. A gap is never a finding by itself. Why: on 2026-12-08 every gap became a new spec by default on four tickets whose dev runs had proved them. Two new specs came back red from their own defects.
 
 ## 4. Design reference (step 11)
 
@@ -85,7 +91,7 @@ Sources: <ticket; plan <run>; dev <run>; grooming <path>; doc <link> | none beyo
 | AC-2 | <vague> | ticket | <proposed reading> | e2e | none | probable: reading | |
 | AC-3 | <approved item the ticket lacks> | plan | <reading> | e2e | none | plan | ticket says <other wording> |
 
-Traceability gaps: <row without test | test contradicting row | out-of-scope item implemented>, each a finding.
+Traceability findings: <test contradicting row | out-of-scope item implemented>, each a finding. Coverage gaps: <row: what no test proves of it, its support>, answered as §3 says (A or B, asked or default).
 Design: <frame link, modified time | not run: back-end only | no design (answer)>.
 Environment: <local stack at SHA; flags; identities by variable name; data>.
 Readiness: <each prerequisite: ready | missing, the owner's action, the rows it blocks>.
@@ -105,7 +111,7 @@ At any commit, **Still the same ask?** and **Previous findings** apply, and its 
 
 - **Still the same ask?** Intake and §0 run in full. A criterion added, removed or reworded since the previous run, or a new source, makes the re-test a full run, said on the scope line; the previous specs may still be reused as support.
 - **P2**, with the bound commands (never the previous run's scripts): build, lint and typecheck as `references/checks-and-proofs.md` §1 scopes them, since the commit is new. The unit suites run only the tests step 10 maps for `git diff --name-only <prev>...<head>` (added, changed or importing a changed file) when three things hold: the previous run recorded a full-suite result (run, reused or `green in CI`) at the same base; the base has not moved; and that diff touches no test or build configuration (a jest, TypeScript, lint or bundler config, `package.json`, a lockfile). The full suite is then an `evidence` line `reused: <previous run> <its result>, base unchanged`. Otherwise the full suite runs as step 14 says. After a fix (step 30) P2 follows `references/fix-to-green.md` §5: the full suite in each repository the fix changed.
-- **Rows to re-prove** in full (step 17's runs; a base run only for a spec written or changed now, or when the base moved): every row not `confirmed` in the previous matrix, every row whose spec, supporting test or exercised code is in `git diff --name-only <prev>...<head>` (except code every row shares, below), and every row of a previous finding; the QA layer rechecks each previous finding and the flows the diff touches (`shared/qa.md`, After the hunt, item 4).
+- **Rows to re-prove** in full (step 17's runs; a base run only for a spec written or changed now, or when the base moved and `references/checks-and-proofs.md` §2 **Equivalent base** does not hold): every row not `confirmed` in the previous matrix, every row whose spec, supporting test or exercised code is in `git diff --name-only <prev>...<head>` (except code every row shares, below), and every row of a previous finding; the QA layer rechecks each previous finding and the flows the diff touches (`shared/qa.md`, After the hunt, item 4).
 - **Carried rows** (every other row, including a row the diff reaches only through code every row shares, such as a guard or a common endpoint): run once at the subject commit with the previous spec or calls, so every result stays at this commit (DOD-2) and the shared change is checked once; a carried row that fails there becomes a row to re-prove.
 - **Specs**: copy the previous `work/specs/` into the detached tree before step 17; they rerun, and a screen is never explored again unless a red shows it changed (`shared/browser-testing.md` §5); a spec changed now is copied back to this run's `work/specs/` (step 31).
 - **P4**: the `D-n` rows the owner rejected or left open, and the screens whose files changed since `<prev>`; an accepted row stays accepted while its screen's files are unchanged.

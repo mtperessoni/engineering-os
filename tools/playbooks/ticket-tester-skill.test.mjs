@@ -147,10 +147,41 @@ test('the dev run of the subject is a source, and its stable specs run once', T,
   assert.match(plan, /\| `dev` \|/);
   const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
   assert.match(proofs, /recorded it passing N of N .* runs once where that record holds/);
-  assert.match(proofs, /`reused: <dev run> <its evidence ID> <result>`/);
+  assert.match(proofs, /`reused: <dev run> <its evidence ID> <result>, base <same \| equivalent at <commit>>`/);
   assert.match(proofs, /mobile only when the screen is reachable at the mobile viewport/);
   const prove = read(SKILL, 'references', 'phases', 'p2-p4-prove.md');
   assert.doesNotMatch(prove, /in every runner project \(desktop and mobile\)/);
+});
+
+// Plan 074 slice 1: an earlier run's red at an equivalent base is reused, and no base stack starts for it.
+test('a red at an equivalent base is reused, so a spec with one needs no local base stack', T, () => {
+  const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
+  assert.match(proofs, /\*\*Equivalent base\*\*: a red-at-base record taken by an earlier run/);
+  // Review 1/1: the record must be the same, unchanged spec, and name the commit it ran against.
+  assert.match(proofs, /it is a record of the same spec file, unchanged since then/);
+  assert.match(proofs, /it names the commit it ran against: a local base stack's commit, or the commit the deployed environment served then/);
+  assert.match(proofs, /`git diff <that commit> <this run's base> -- <the PR's changed files>` is empty/);
+  assert.match(proofs, /A spec the run writes or changes, and one with no such record, runs at a local base stack/);
+  assert.match(proofs, /only the specs with no record \*\*Equivalent base\*\* lets the run reuse have base runs; with none, no base stack starts/);
+  const prove = read(SKILL, 'references', 'phases', 'p2-p4-prove.md');
+  assert.match(prove, /an earlier run's spec, unchanged, reuses its red record instead, as reference §2 \*\*Equivalent base\*\* allows/);
+  assert.match(read(SKILL, 'references', 'test-plan.md'), /when the base moved and `references\/checks-and-proofs\.md` §2 \*\*Equivalent base\*\* does not hold/);
+});
+
+// Plan 074 slice 1: a coverage gap is the owner's choice on the plan sheet, never a new spec by default.
+test('a coverage gap is a plan-sheet question, not a finding or a spec by default', T, () => {
+  const plan = read(SKILL, 'references', 'test-plan.md');
+  assert.match(plan, /\*\*Coverage gaps\*\*/);
+  assert.match(plan, /The owner chooses when a dev run of the subject proved the ticket's criteria/);
+  assert.match(plan, /With no such dev run, A is taken as a default and listed under Defaults taken, and no question is asked for it/);
+  assert.match(plan, /An API row is never a gap/);
+  assert.match(plan, /A gap is never a finding by itself/);
+  assert.doesNotMatch(plan, /Record as findings \(Medium\): a row no test covers/);
+  const p1 = read(SKILL, 'references', 'phases', 'p1-plan.md');
+  assert.match(p1, /no coverage gap the owner chooses on/);
+  assert.match(read(SKILL, 'assets', 'plan-sheet.md'), /Coverage gaps: \{each row/);
+  const prove = read(SKILL, 'references', 'phases', 'p2-p4-prove.md');
+  assert.doesNotMatch(prove, /otherwise cite it as support and write the run's own spec/);
 });
 
 test('the deep planner names the risk areas the hunt starts from, never a limit on it', T, () => {

@@ -185,3 +185,20 @@ test('no phase falls back to general-purpose for an eos type; a connector dispat
     }
   }
 });
+
+// Plan 074 slice 1: runs queue only on a single-holder resource; widths are project-overridable defaults.
+test('several runs go side by side and queue only for a single-holder resource', T, () => {
+  const c = read('_shared', 'run-contract.md');
+  assert.match(c, /the runs go side by side\. Two runs queue only for a resource both need that one holder can have at a time/);
+  assert.match(c, /A run against a deployed environment holds none of these, so it never waits for another run/);
+  // Review 1/1: local stacks, builds and suites still never overlap across the session's runs.
+  assert.match(c, /a local stack, a local build and a full suite never overlap the way `shared\/workspace\.md` §3 item 6 forbids, two local stacks never bind one port, and at most two local stacks run at once unless the environment map names another number/);
+  assert.match(read('_shared', 'workspace.md'), /while a full suite of any run of the session is running/);
+  assert.doesNotMatch(c, /their subagents in one queue: one at a time, or two at once/);
+  const o = read('product', 'references', 'orchestration.md');
+  assert.doesNotMatch(o, /16 GB machine/);
+  assert.match(o, /unless the project's `overrides:` of \[R-AGT-01\] sets another width/);
+  const d = fs.readFileSync(path.join(CORE, 'rules', 'delivery.md'), 'utf8');
+  assert.match(d, /at most 2 executors unless the project's `overrides:` sets its width/);
+  assert.match(read('_shared', 'estimating.md'), /\*\*Several subjects in one request\*\* run side by side/);
+});

@@ -11,7 +11,7 @@
 - Checks with each failure's classification, and what was `not run` with its reason. ({confirmed}, E-G-BUILD; after a fix, E-G-GREEN)
 - Findings by severity, each with its row and reproduction (evidence/F<n>.md). ({confirmed | probable}, F{n})
 - Design rows with the owner's answers, parity covered over total. ({confirmed}, E-{id})
-- Traceability gaps. ({confirmed | probable}, E-P1.10)
+- Coverage gaps and the answer taken (A or B), traceability findings. ({confirmed | probable}, E-P1.10)
 - Specs written, with their base and subject results, in work/specs/. ({confirmed}, E-{id})
 - {After a fix only} Fix to green: the fix sheet's answer, the fix branch and its commits, each fixed finding with its regression test (red at the anchor, green at the fix HEAD), the full suite at the fix HEAD against the baseline, the verdict before and after, the push answer. ({confirmed}, E-G-FIX, E-G-GREEN)
 
