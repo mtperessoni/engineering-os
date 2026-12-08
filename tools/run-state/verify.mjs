@@ -227,9 +227,11 @@ const unnamedFailLines = (out) => out.replace(ANSI, '').split('\n')
 const PARSERS = { test: testIds, tsc: tscIds, lint: lintIds };
 const kindOf = (id) => (id.startsWith('lint: ') ? 'lint' : /: TS\d+: /.test(id) ? 'tsc' : 'test');
 
-/** The newest `baseline` line of the repository, or null. */
-function baselineOf(entries, repo) {
-  return entries.filter((e) => e.kind === 'baseline' && e.repo === repo).at(-1) ?? null;
+/** The newest `baseline` line of the repository at the run's base SHA (a line of another base proves nothing about this
+ *  one; with no base in state.yaml, the newest line), or null. A SHA may be recorded short: either is a prefix. */
+function baselineOf(entries, repo, base) {
+  const atBase = (sha) => !base || (typeof sha === 'string' && sha.length >= 7 && (base.startsWith(sha) || sha.startsWith(base)));
+  return entries.filter((e) => e.kind === 'baseline' && e.repo === repo && atBase(e.sha)).at(-1) ?? null;
 }
 
 /** Compare failing IDs with the baseline IDs of the same kind, each occurrence once: { status, vs, problem }. */
@@ -375,7 +377,7 @@ export function verifyChecks(opts) {
   const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
   const timed = (cmd, o) => runCmd(cmd, { timeoutMs, ...o });
   const head = headOf(runCmd, c.tree);
-  const baseline = baselineOf(c.entries, repo);
+  const baseline = baselineOf(c.entries, repo, c.base);
   const rows = []; const problems = [];
   const push = (check, command, r) => { rows.push(row(check, command, r.notRun ? `not run: ${r.notRun}` : r.status, r.result ?? '', r.vs ?? '')); if (r.problem) problems.push(r.problem); };
   const changed = runCmd(`git diff --name-only ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter((l) => l && fs.existsSync(path.join(c.tree, l)));
@@ -530,9 +532,7 @@ function baseRerun({ c, run, repo, fresh, suite, runCmd, baseTree }) {
   fs.writeFileSync(path.join(run, rel), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
   const atBase = r.code === 0 ? [] : testIds(r.out, baseTree);
   if (r.code !== 0 && !atBase.length) return { problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${rel}` };
-  const prev = baselineOf(c.entries, repo);
-  const same = prev?.sha && (c.base.startsWith(prev.sha) || prev.sha.startsWith(c.base));
-  const before = same ? (prev.failing ?? []).map((x) => norm(String(x))) : [];
+  const before = (baselineOf(c.entries, repo, c.base)?.failing ?? []).map((x) => norm(String(x)));
   const failing = [...before, ...[...new Set(atBase.filter((id) => id.includes(' > ')))].filter((id) => !before.includes(id))];
   const line = append(run, 'baseline', { repo, sha: c.base, file: rel, failing, status: 'done' });
   const hit = named.filter((id) => atBase.includes(id)).length;
@@ -552,7 +552,7 @@ export function verifySuite(opts) {
   const headCmd = s.cmd?.replace(/\s*<files>/g, '');
   let r;
   if (s.notRun) r = { notRun: s.notRun };
-  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: headCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline: baselineOf(c.entries, repo) });
+  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: headCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline: baselineOf(c.entries, repo, c.base) });
   const problems = [];
   if (r.fresh?.length && opts.baseTree) {
     const b = baseRerun({ c, run, repo, fresh: r.fresh, suite: s.cmd, runCmd: timed, baseTree: opts.baseTree });
@@ -592,7 +592,7 @@ export function verifySuiteRecord(opts) {
   const out = fs.readFileSync(output, 'utf8').replace(/\r\n/g, '\n');
   // The run wrapper echoes `git rev-parse HEAD` first, so a suite started at another commit cannot be recorded here.
   if (!out.includes(head)) throw new Error(`${output} does not carry the HEAD SHA ${head}: echo \`git rev-parse HEAD\` into the output before the suite runs, at HEAD`);
-  const r = code === 0 ? cleanExit(out, c.tree) : judge({ check: SUITE, kind: 'test', repo, code, out, cwd: c.tree, baseline: baselineOf(c.entries, repo) });
+  const r = code === 0 ? cleanExit(out, c.tree) : judge({ check: SUITE, kind: 'test', repo, code, out, cwd: c.tree, baseline: baselineOf(c.entries, repo, c.base) });
   const bound = resolveCmd(c.bindings, 'full_suite', repo, c.tree).notRun?.match(/bound as (skill|recipe): ([^;]+)/);
   const how = bound ? `${bound[1]} ${bound[2].trim()}` : 'run outside verify.mjs';
   rows.push(row(SUITE, `recorded: ${how}, ${output}`, r.status === 'pass' ? 'recorded' : r.status, `at ${sha12(head)}: ${r.result}`, r.vs));

@@ -388,6 +388,18 @@ test('suite --base-tree: the record is kept in the run under its own name; IDs o
   for (const b of [first, second]) { assert.match(b.file, /^evidence\/baseline-fe-bbbbbbbbbbbb-\d+\.txt$/); assert.ok(fs.existsSync(path.join(f.run, b.file))); }
 });
 
+test('a baseline line at another base SHA is not the baseline: the suite reruns every failure at the base it has', T, () => {
+  const f = fixture({ ledger: [{ ...BASELINE(['src/old.test.ts > x']), sha: `cccccccccccc${'3'.repeat(28)}` }] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const out = 'FAIL src/old.test.ts > x\n';
+  const alone = verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec({ 'runner --all': { code: 1, out } }).exec, outDir: tmp() });
+  assert.match(alone.problems.join('\n'), /no baseline line for fe/);
+  const fx = fakeExec({ head: headOrBase, 'runner --all': { code: 1, out }, 'runner src/old.test.ts@base': { code: 1, out } });
+  const s = verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fx.exec, outDir: tmp() });
+  assert.deepEqual(s.problems, []);
+  assert.deepEqual(baselines(f.run).at(-1).failing, ['src/old.test.ts > x']);
+});
+
 test('node --test IDs: a repeated name in one file stays two failures; a cancelled test with no duration is named; another runner in the same output is kept', T, () => {
   const spec = '✖ failing tests:\n\ntest at test/a.test.mjs:3:5\n✖ works (1.1ms)\n\ntest at test/a.test.mjs:7:5\n✖ works (0.9ms)\n\ntest at test/a.test.mjs:9:3\n✖ inner\n';
   assert.deepEqual(testIds(spec), ['test/a.test.mjs > works', 'test/a.test.mjs > works (2)', 'test/a.test.mjs > inner']);
