@@ -15,7 +15,7 @@ step: Related tests, e2e of touched flows
 step: Full suite | once at HEAD, every failure in the baseline
 step: AC matrix | AC-1, AC-r rows, parity
 check: All green at one HEAD? | G4 | yes
-  no -> loop: Back to the fix | through review only under BUG-P6-07; twice, then X-REPEAT
+  no -> loop: Back to the fix | once, through a review of the fix diff (BUG-P6-07); a second fix is X-REPEAT
 end: On to P7 Ship
 ```
 
@@ -35,4 +35,4 @@ end: On to P7 Ship
 
 | Gate | Type | Passes when | On fail |
 |---|---|---|---|
-| G4 | evidence | every check above green at one HEAD, which is the HEAD the last review round read or a later one under BUG-P6-07, or, after a fix made here, at an earlier HEAD that fix cannot reach, named in the record; every full-suite failure in the baseline; every AC row confirmed, or "probable: manual check pending" where the go-ahead approved the unit + manual default or BUG-P6-05 sent it there; a check recorded not run only as a default the ship sheet shows | back to the fix step, through review only under BUG-P6-07; at most twice, then `X-REPEAT` |
+| G4 | evidence | every check above green at one HEAD, which is the HEAD the last review round read or a later one under BUG-P6-07, or, after a fix made here, at an earlier HEAD that fix cannot reach, named in the record; every full-suite failure in the baseline; every AC row confirmed, or "probable: manual check pending" where the go-ahead approved the unit + manual default or BUG-P6-05 sent it there; a check recorded not run only as a default the ship sheet shows | back to the fix step once, through a review of the fix diff (BUG-P6-07); a second fix is `X-REPEAT` |

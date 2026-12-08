@@ -140,7 +140,10 @@ const relTo = (p, cwd) => {
 };
 // node --test: the spec reporter's "failing tests" summary (`test at <file>:<line>:<col>`, then `✖ <name> (<ms>)`), or the
 // TAP reporter's `not ok` lines with their `location:`. A suite whose subtests failed is no failure of its own, a TODO
-// failure counts none, and a test named after its file (a file that fails to load) is the bare file. Null: not node's.
+// failure counts none, and a test named after its file (a file that fails to load) is the bare file. Both reporters give
+// the leaf name only, so a name repeated in one file (`works` in two describes) is numbered, `works (2)`, and stays two
+// failures. Null: not node's output.
+const numbered = (ids) => { const seen = new Map(); return ids.map((id) => { const n = (seen.get(id) ?? 0) + 1; seen.set(id, n); return n > 1 ? `${id} (${n})` : id; }); };
 function nodeTestIds(text, cwd) {
   const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
   const id = (file, name) => { const f = relTo(file, cwd); return relTo(name, cwd) === f ? f : `${f} > ${name}`; };
@@ -150,10 +153,11 @@ function nodeTestIds(text, cwd) {
     for (const l of lines.slice(summary + 1)) {
       const at = l.match(/^test at (.+?):\d+:\d+\s*$/);
       if (at) { file = at[1]; continue; }
-      const x = l.match(/^✖ (.+?) \(\d+(?:\.\d+)?m?s\)\s*$/);
+      // A cancelled test prints no duration.
+      const x = l.match(/^✖ (.+?)(?: \(\d+(?:\.\d+)?m?s\))?\s*$/);
       if (x && file) { ids.push(id(file, x[1])); file = null; }
     }
-    return ids;
+    return numbered(ids);
   }
   if (!/^TAP version \d+/m.test(text) || !/^\s*location: '/m.test(text)) return null;
   const unescape = (s) => s.replace(/\\\\/g, '\\').replace(/\\#/g, '#');
@@ -169,14 +173,21 @@ function nodeTestIds(text, cwd) {
     }
     if (loc && !parent) ids.push(id(unescape(loc), unescape(m[1])));
   });
-  return ids;
+  return numbered(ids);
 }
 const FAIL_LINE = /^\s*(?:FAIL(?:ED)?|✕|✗|×|not ok|\d+\))\s|\bfail(?:ed|ing|ure)?\b/i;
 const splitName = (s) => s.replace(/\[[^\]]*\]/g, ' ').split(/\s*(?:›|>|::)\s*/)
   .map((x) => x.replace(/─+.*$/, '').replace(/\s+\(?\d+(?:\.\d+)?\s*m?s\)?\s*$/, '').trim()).filter(Boolean).join(' > ');
 export function testIds(out, cwd) {
-  const node = nodeTestIds(out.replace(ANSI, ''), cwd);
-  if (node) return node;
+  const text = out.replace(ANSI, '');
+  const node = nodeTestIds(text, cwd);
+  if (!node) return otherTestIds(text, cwd);
+  // An output with node's and another runner's results (a workspace running both) keeps the other runner's failures;
+  // node's own TAP lines are left out of that pass, which would misread their escaped paths.
+  const rest = otherTestIds(text.split('\n').filter((l) => !/^\s*(?:not )?ok \d+ - |^\s*# Subtest:/.test(l)).join('\n'), cwd);
+  return [...node, ...rest.filter((id) => !node.includes(id))];
+}
+function otherTestIds(out, cwd) {
   // Named IDs keep their repeats, so two failing cases of one test.each count as two.
   const named = []; const files = new Set(); let current = null;
   for (const raw of out.replace(ANSI, '').split('\n')) {
@@ -495,27 +506,37 @@ function suiteStart(opts) {
     rows: blockRows(text, repo).filter((l) => !l.startsWith(`| ${SUITE} |`)), notes: blockNotes(text, repo) };
 }
 
-/** workspace.md §3 items 3 to 5, by the tool: the HEAD failures the baseline does not cover rerun in the base tree, at the
- *  base SHA, with the same runner limited to their files (`test_cmd` with its file list; with none, the suite command
- *  whole). Every ID failing there joins a new `baseline` line `done`, which keeps the earlier line's IDs; it is appended
- *  even when nothing failed at the base, so the rerun is on record. Returns the new line and what the rerun found. */
+/** workspace.md §3 items 3 to 5, by the tool: the named HEAD failures the baseline does not cover rerun in the base tree,
+ *  at the base SHA, limited to their files: the suite command itself when it takes `<files>`, else the bound `test_cmd`
+ *  with its file list (never a guessed default), else the suite whole. A bare file (it failed to load) is never rerun or
+ *  covered here: it can fail at the base for another reason, and item 5's load-failure route decides it. Each named ID
+ *  failing there joins a new `baseline` line `done`, with the earlier line's IDs when that line is at the same base SHA;
+ *  the line is appended even when nothing failed at the base, its output kept in the run under its own name. */
 function baseRerun({ c, run, repo, fresh, suite, runCmd, baseTree }) {
+  const named = fresh.filter((id) => id.includes(' > '));
+  if (!named.length) return { note: 'base rerun: none, a file that failed to load goes by workspace.md §3 item 5' };
   if (!c.base) throw new Error(`repos.${repo}.base is not set in state.yaml: the base rerun needs the base SHA`);
   const at = headOf(runCmd, baseTree);
   if (at !== c.base) throw new Error(`the base tree ${baseTree} is at ${sha12(at)}, the base is ${sha12(c.base)}: make the base tree at the base SHA (workspace.md §3 item 4)`);
-  const files = [...new Set(fresh.map((id) => id.split(' > ')[0]))];
+  const files = [...new Set(named.map((id) => id.split(' > ')[0]))];
   const t = resolveCmd(c.bindings, 'test_cmd', repo, baseTree);
-  const cmd = !t.notRun && /<path>|<files>/.test(t.cmd) ? fill(t.cmd, files) : suite;
+  const cmd = /<files>/.test(suite) ? fill(suite, files)
+    : t.source === 'binding' && /<path>|<files>/.test(t.cmd) ? fill(t.cmd, files) : suite.replace(/\s*<files>/g, '');
   const r = runCmd(cmd, { cwd: baseTree });
-  const out = path.join(c.outDir, `full-suite-base-${repo}.txt`);
-  fs.writeFileSync(out, `$ ${cmd}\nexit ${r.code}\n${r.out}`);
+  fs.mkdirSync(path.join(run, 'evidence'), { recursive: true });
+  let n = 1;
+  while (fs.existsSync(path.join(run, 'evidence', `baseline-${repo}-${sha12(c.base)}-${n}.txt`))) n += 1;
+  const rel = `evidence/baseline-${repo}-${sha12(c.base)}-${n}.txt`;
+  fs.writeFileSync(path.join(run, rel), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
   const atBase = r.code === 0 ? [] : testIds(r.out, baseTree);
-  if (r.code !== 0 && !atBase.length) return { problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${out}` };
-  const before = (baselineOf(c.entries, repo)?.failing ?? []).map((x) => norm(String(x)));
-  const failing = [...before, ...[...new Set(atBase)].filter((id) => !before.includes(id))];
-  const line = append(run, 'baseline', { repo, sha: c.base, file: out, failing, status: 'done' });
-  const hit = fresh.filter((id) => atBase.includes(id) || atBase.includes(id.split(' > ')[0])).length;
-  return { line, note: `base rerun: ${hit} of ${fresh.length} failing at the base` };
+  if (r.code !== 0 && !atBase.length) return { problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${rel}` };
+  const prev = baselineOf(c.entries, repo);
+  const same = prev?.sha && (c.base.startsWith(prev.sha) || prev.sha.startsWith(c.base));
+  const before = same ? (prev.failing ?? []).map((x) => norm(String(x))) : [];
+  const failing = [...before, ...[...new Set(atBase.filter((id) => id.includes(' > ')))].filter((id) => !before.includes(id))];
+  const line = append(run, 'baseline', { repo, sha: c.base, file: rel, failing, status: 'done' });
+  const hit = named.filter((id) => atBase.includes(id)).length;
+  return { line, note: `base rerun: ${hit} of ${named.length} failing at the base` };
 }
 
 /** The full suite once at HEAD, after every process of the run has stopped (EFF-09): the bound command, or `--cmd` for a
@@ -527,19 +548,22 @@ export function verifySuite(opts) {
   const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
   const timed = (cmd, o) => runCmd(cmd, { timeoutMs, ...o });
   const s = opts.cmd ? { cmd: opts.cmd, source: '--cmd' } : suiteCmd(c.bindings, repo, c.tree);
+  // A suite command with a file list (`<files>`) runs whole at HEAD; the base rerun fills it with the failing files.
+  const headCmd = s.cmd?.replace(/\s*<files>/g, '');
   let r;
   if (s.notRun) r = { notRun: s.notRun };
-  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: s.cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline: baselineOf(c.entries, repo) });
+  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: headCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline: baselineOf(c.entries, repo) });
   const problems = [];
   if (r.fresh?.length && opts.baseTree) {
     const b = baseRerun({ c, run, repo, fresh: r.fresh, suite: s.cmd, runCmd: timed, baseTree: opts.baseTree });
     if (b.problem) problems.push(b.problem);
+    else if (!b.line) r = { ...r, vs: `${r.vs} (${b.note})` };
     else {
       const again = judge({ check: SUITE, kind: 'test', repo, code: r.code, out: r.out, cwd: c.tree, baseline: b.line });
       r = { ...again, vs: `${again.vs} (${b.note})`, problem: again.problem && `${again.problem} (${b.note})` };
     }
   }
-  rows.push(r.notRun ? row(SUITE, 'none', `not run: ${r.notRun}`, '', '') : row(SUITE, s.cmd, r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
+  rows.push(r.notRun ? row(SUITE, 'none', `not run: ${r.notRun}`, '', '') : row(SUITE, headCmd, r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
   writeBlock(run, repo, blockHead ?? head, rows, notes);
   return { file, head, problems: [...problems, ...(r.problem ? [r.problem] : [])] };
 }

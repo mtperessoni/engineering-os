@@ -58,7 +58,7 @@ owner: Go-ahead sheet | G2: goal · fix option · estimate · criteria; hyper mo
 step: P4 Fix | regression test red, smallest change, green
 step: P5 Review | read-only reviewer, at most 5 rounds
 check: Everything green at the reviewed HEAD? | G4 | yes
-  no -> loop: Back to the fix | at most twice, then X-REPEAT
+  no -> loop: Back to the fix | once, through a review of the fix diff; a second fix is X-REPEAT
 owner: Ship sheet | G5: each push, PR and comment answered | answered
 end: Finish | DoD, report, lessons, closed run
 ```
