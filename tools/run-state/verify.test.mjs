@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { resolveCmd, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, totalOf, isMain, verifySuiteRecord, killTree } from './verify.mjs';
 import { g4Problems } from './checks.mjs';
+import { readLedger } from './ledger.mjs';
 
 const T = { timeout: 10000 };
 const SCRIPT = path.join(import.meta.dirname, 'verify.mjs');
@@ -66,7 +67,7 @@ function fakeExec(answers = {}) {
   const calls = [];
   const exec = (cmd, { cwd }) => {
     calls.push({ cmd, cwd });
-    if (cmd === 'git rev-parse HEAD') return { code: 0, out: `${answers.head ?? HEAD}\n` };
+    if (cmd === 'git rev-parse HEAD') return { code: 0, out: `${typeof answers.head === 'function' ? answers.head(cwd) : answers.head ?? HEAD}\n` };
     if (cmd.startsWith('git diff --name-only')) return { code: 0, out: `${(answers.diff ?? ['src/cart/cart.ts', TEST]).join('\n')}\n` };
     if (cmd === 'git ls-files') return { code: 0, out: `${walk(cwd).join('\n')}\n` };
     if (cmd.startsWith('git rev-list --count')) return { code: 0, out: `${typeof answers.ahead === 'function' ? answers.ahead(cmd, cwd) : answers.ahead ?? '1'}\n` };
@@ -304,6 +305,48 @@ test('suite: refuses while a process of the run is up; runs at HEAD, compares wi
   assert.deepEqual(blockProblems(finalOf(kept.run)), []);
   const newFail = verifySuite({ run: kept.run, repo: 'fe', project: kept.projectFile, exec: fakeExec({ 'runner --all': { code: 1, out: 'FAIL src/new.test.ts\n' } }).exec, outDir: tmp() });
   assert.match(newFail.problems.join('\n'), /Full suite: new: src\/new\.test\.ts/);
+});
+
+// Plan 073: the base rerun of the HEAD failures the baseline does not cover is the tool's (workspace.md §3 items 3 to 5),
+// never by hand: the same runner limited to those files, in the base tree at the base SHA, its IDs into a new baseline line.
+const headOrBase = (cwd) => (cwd.endsWith('base') ? BASE : HEAD);
+const baselines = (run) => readLedger(run).entries.filter((e) => e.kind === 'baseline');
+test('suite --base-tree: a HEAD failure the baseline lacks reruns at the base; failing there too, it joins the baseline and passes', T, () => {
+  const f = fixture({ ledger: [BASELINE(['src/old.test.ts'])] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const fx = fakeExec({ head: headOrBase, 'runner --all': { code: 1, out: 'FAIL src/old.test.ts\nFAIL src/new.test.ts > adds\n' },
+    'runner src/new.test.ts@base': { code: 1, out: 'FAIL src/new.test.ts > adds\n' } });
+  const s = verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fx.exec, outDir: tmp() });
+  assert.deepEqual(s.problems, []);
+  assert.ok(fx.calls.some((c) => c.cmd === 'runner src/new.test.ts' && c.cwd === f.base), 'only the uncovered file reruns, in the base tree');
+  const b = baselines(f.run).at(-1);
+  assert.equal(b.sha, BASE); assert.equal(b.status, 'done');
+  assert.deepEqual(b.failing, ['src/old.test.ts', 'src/new.test.ts > adds']);
+  assert.ok(fs.existsSync(b.file), 'the base rerun output is kept where the line says');
+  assert.match(finalOf(f.run), /\| Full suite \| runner --all \| pass \| at \w+: exit 1, 2 failing \| all failures in baseline \(base rerun: 1 of 1 failing at the base\) \|/);
+});
+
+test('suite --base-tree: green at the base, the failure is new and fails the row; the rerun is still recorded', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const fx = fakeExec({ head: headOrBase, 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > adds\n' }, 'runner src/new.test.ts@base': { code: 0, out: 'ℹ pass 1\n' } });
+  const s = verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fx.exec, outDir: tmp() });
+  assert.match(s.problems.join('\n'), /Full suite: new: src\/new\.test\.ts > adds/);
+  assert.deepEqual(baselines(f.run).at(-1).failing, []);
+  assert.match(finalOf(f.run), /base rerun: 0 of 1 failing at the base/);
+});
+
+test('suite --base-tree: refused when the base tree is not at the base SHA; a runner with no file list reruns whole', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const wrong = fakeExec({ 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > adds\n' } });
+  assert.throws(() => verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: wrong.exec, outDir: tmp() }), /base tree .* is at aaaaaaaaaaaa, the base is bbbbbbbbbbbb/);
+  const whole = fixture({ ledger: [BASELINE()], project: PROJECT.replace('test_cmd: { fe: "runner <path>" }', 'test_cmd: { fe: "runner" }') });
+  checks(whole, fakeExec(RED_AT_BASE).exec);
+  const fx = fakeExec({ head: headOrBase, 'runner --all': (cmd, cwd) => (cwd.endsWith('base') ? { code: 1, out: 'FAIL src/new.test.ts > adds\n' } : { code: 1, out: 'FAIL src/new.test.ts > adds\n' }) });
+  const s = verifySuite({ run: whole.run, repo: 'fe', project: whole.projectFile, baseTree: whole.base, exec: fx.exec, outDir: tmp() });
+  assert.deepEqual(s.problems, []);
+  assert.ok(fx.calls.some((c) => c.cmd === 'runner --all' && c.cwd === whole.base), 'no file list: the whole suite reruns at the base');
 });
 
 test('a commit after the suite makes it stale: checks at a new HEAD keep the old suite row, and G4 asks for a rerun', T, () => {
