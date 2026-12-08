@@ -20,7 +20,7 @@ import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../lib/yaml-subset.mjs';
-import { readLedger } from './ledger.mjs';
+import { readLedger, append } from './ledger.mjs';
 
 export const ROWS = ['Regression test', 'Related tests', 'Type check', 'Lint', 'Build', 'Full suite'];
 const SUITE = 'Full suite';
@@ -224,14 +224,14 @@ function baselineOf(entries, repo) {
 /** Compare failing IDs with the baseline IDs of the same kind, each occurrence once: { status, vs, problem }. */
 function compare(check, kind, repo, ids, baseline) {
   if (!ids.length) return { status: 'pass', vs: 'none' };
-  if (!baseline) return { status: 'fail', vs: `no baseline line for ${repo}`, problem: `${check}: no baseline line for ${repo}: every failure is new (${ids.join(', ')})` };
+  if (!baseline) return { status: 'fail', vs: `no baseline line for ${repo}`, problem: `${check}: no baseline line for ${repo}: every failure is new (${ids.join(', ')})`, fresh: ids };
   if (baseline.status !== 'done') return { status: 'fail', vs: 'baseline running', problem: `${check}: the baseline for ${repo} is still running` };
   const left = new Map();
   for (const id of (baseline.failing ?? []).map((x) => norm(String(x)))) if (kindOf(id) === kind) left.set(id, (left.get(id) ?? 0) + 1);
   const fresh = [];
   for (const id of ids) { const n = left.get(id) ?? 0; if (n > 0) left.set(id, n - 1); else fresh.push(id); }
   if (!fresh.length) return { status: 'pass', vs: 'all failures in baseline' };
-  return { status: 'fail', vs: `new: ${fresh.join(', ')}`, problem: `${check}: new: ${fresh.join(', ')}` };
+  return { status: 'fail', vs: `new: ${fresh.join(', ')}`, problem: `${check}: new: ${fresh.join(', ')}`, fresh };
 }
 
 /** Run one check through exec, its raw output to outDir; failing IDs by kind; compared with the baseline. */
@@ -240,7 +240,7 @@ function runCheck({ check, kind, repo, cmd, cwd, runCmd, outDir, baseline, timeo
   const r = runCmd(cmd, { cwd, timeoutMs });
   fs.writeFileSync(path.join(outDir, `${check.toLowerCase().replace(/\W+/g, '-')}-${repo}.txt`), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
   if (r.code === 0) return { status: 'pass', result: 'exit 0', vs: 'none', code: 0 };
-  return judge({ check, kind, repo, code: r.code, out: r.out, cwd, baseline });
+  return { ...judge({ check, kind, repo, code: r.code, out: r.out, cwd, baseline }), out: r.out };
 }
 
 const nums = (out, re) => [...out.matchAll(re)].map((m) => Number(m[1]));
@@ -495,19 +495,53 @@ function suiteStart(opts) {
     rows: blockRows(text, repo).filter((l) => !l.startsWith(`| ${SUITE} |`)), notes: blockNotes(text, repo) };
 }
 
+/** workspace.md §3 items 3 to 5, by the tool: the HEAD failures the baseline does not cover rerun in the base tree, at the
+ *  base SHA, with the same runner limited to their files (`test_cmd` with its file list; with none, the suite command
+ *  whole). Every ID failing there joins a new `baseline` line `done`, which keeps the earlier line's IDs; it is appended
+ *  even when nothing failed at the base, so the rerun is on record. Returns the new line and what the rerun found. */
+function baseRerun({ c, run, repo, fresh, suite, runCmd, baseTree }) {
+  if (!c.base) throw new Error(`repos.${repo}.base is not set in state.yaml: the base rerun needs the base SHA`);
+  const at = headOf(runCmd, baseTree);
+  if (at !== c.base) throw new Error(`the base tree ${baseTree} is at ${sha12(at)}, the base is ${sha12(c.base)}: make the base tree at the base SHA (workspace.md §3 item 4)`);
+  const files = [...new Set(fresh.map((id) => id.split(' > ')[0]))];
+  const t = resolveCmd(c.bindings, 'test_cmd', repo, baseTree);
+  const cmd = !t.notRun && /<path>|<files>/.test(t.cmd) ? fill(t.cmd, files) : suite;
+  const r = runCmd(cmd, { cwd: baseTree });
+  const out = path.join(c.outDir, `full-suite-base-${repo}.txt`);
+  fs.writeFileSync(out, `$ ${cmd}\nexit ${r.code}\n${r.out}`);
+  const atBase = r.code === 0 ? [] : testIds(r.out, baseTree);
+  if (r.code !== 0 && !atBase.length) return { problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${out}` };
+  const before = (baselineOf(c.entries, repo)?.failing ?? []).map((x) => norm(String(x)));
+  const failing = [...before, ...[...new Set(atBase)].filter((id) => !before.includes(id))];
+  const line = append(run, 'baseline', { repo, sha: c.base, file: out, failing, status: 'done' });
+  const hit = fresh.filter((id) => atBase.includes(id) || atBase.includes(id.split(' > ')[0])).length;
+  return { line, note: `base rerun: ${hit} of ${fresh.length} failing at the base` };
+}
+
 /** The full suite once at HEAD, after every process of the run has stopped (EFF-09): the bound command, or `--cmd` for a
- *  suite bound as a skill or recipe that has a shell command; the command is recorded in its row. */
+ *  suite bound as a skill or recipe that has a shell command; the command is recorded in its row. With `--base-tree`, the
+ *  failures the baseline does not cover rerun at the base (baseRerun) and HEAD is judged again against the new line. */
 export function verifySuite(opts) {
   const { run, repo } = opts;
   const { c, runCmd, head, file, blockHead, rows, notes } = suiteStart(opts);
   const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
+  const timed = (cmd, o) => runCmd(cmd, { timeoutMs, ...o });
   const s = opts.cmd ? { cmd: opts.cmd, source: '--cmd' } : suiteCmd(c.bindings, repo, c.tree);
   let r;
   if (s.notRun) r = { notRun: s.notRun };
-  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: s.cmd, cwd: c.tree, runCmd: (cmd, o) => runCmd(cmd, { timeoutMs, ...o }), outDir: c.outDir, baseline: baselineOf(c.entries, repo) });
+  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: s.cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline: baselineOf(c.entries, repo) });
+  const problems = [];
+  if (r.fresh?.length && opts.baseTree) {
+    const b = baseRerun({ c, run, repo, fresh: r.fresh, suite: s.cmd, runCmd: timed, baseTree: opts.baseTree });
+    if (b.problem) problems.push(b.problem);
+    else {
+      const again = judge({ check: SUITE, kind: 'test', repo, code: r.code, out: r.out, cwd: c.tree, baseline: b.line });
+      r = { ...again, vs: `${again.vs} (${b.note})`, problem: again.problem && `${again.problem} (${b.note})` };
+    }
+  }
   rows.push(r.notRun ? row(SUITE, 'none', `not run: ${r.notRun}`, '', '') : row(SUITE, s.cmd, r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
   writeBlock(run, repo, blockHead ?? head, rows, notes);
-  return { file, head, problems: r.problem ? [r.problem] : [] };
+  return { file, head, problems: [...problems, ...(r.problem ? [r.problem] : [])] };
 }
 
 /** An exit 0 never decides alone: the output names no failure, counts none, and shows a passing test. */
@@ -595,7 +629,7 @@ export function headProblems(run, text, { headOf: readHead = gitHead, countSince
 /** Is this module the script node was started with? (a path with spaces or escapes in its URL included) */
 export const isMain = (argv1, url) => !!argv1 && path.resolve(argv1) === fileURLToPath(url);
 
-const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>] | suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
+const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--base-tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>] | suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
 
 if (isMain(process.argv[1], import.meta.url)) {
   const argv = process.argv.slice(2);
