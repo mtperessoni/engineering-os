@@ -23,6 +23,8 @@ A **small change in one repository or a local environment** (one or two product 
 
 A **ticket test** (ticket-tester) has no median yet: start from 10 for intake and the test plan, plus 15 for the build and existing checks (10 when CI is green at the subject commit, else the suite's last known duration), plus the items below, and mark the estimate `probable`. With no go-ahead, its `stop_at_min` counts from the scope line (run-contract §6). A **re-test** of an earlier ticket test starts from 5 for intake and the plan, plus 10 for the build, lint, typecheck and related tests (the suite's last known duration only when the test plan's §7 makes it run in full), plus one run of the touched area's e2e specs at their last measured duration, plus the e2e items only for the specs that need N runs.
 
+**Several subjects in one request** run side by side (run-contract §1). Their estimate is the longest run, plus each run that queues behind another for a single-holder resource, added in full. A spec reused from an earlier run (the dev run's, a stable or equivalent-base record) adds no e2e item; only a spec the run writes does.
+
 Add, per item that applies (starting values, not yet measured; §3 recalibrates them):
 - a second repository: +50 % of the base;
 - an e2e reproduction or e2e proof: +20 minutes for the first spec, +5 per extra one;
