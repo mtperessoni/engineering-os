@@ -132,11 +132,51 @@ const refusedRow = (check, cmd) => ({ status: 'fail', result: `refused: ${unfill
 // Failure IDs, compared by kind with the baseline: a test is `<file> > <name>` (a bare `<file>` only when the runner names
 // no test, such as a file that fails to load); a type error is `<file>: TS<code>: <message>`; a lint failure is
 // `lint: <file>: <rule>`. Paths are relative to the tree, so the base and HEAD trees give the same ID.
-const relTo = (p, cwd) => norm(cwd && path.isAbsolute(p) ? path.relative(cwd, p) : p);
+// A drive path (C:\…) is absolute on any host, so output a Windows runner wrote parses alike on POSIX.
+const DRIVE = /^[A-Za-z]:[\\/]/;
+const relTo = (p, cwd) => {
+  if (!cwd || !(path.isAbsolute(p) || DRIVE.test(p))) return norm(p);
+  return norm((DRIVE.test(p) ? path.win32 : path).relative(cwd, p));
+};
+// node --test: the spec reporter's "failing tests" summary (`test at <file>:<line>:<col>`, then `✖ <name> (<ms>)`), or the
+// TAP reporter's `not ok` lines with their `location:`. A suite whose subtests failed is no failure of its own, a TODO
+// failure counts none, and a test named after its file (a file that fails to load) is the bare file. Null: not node's.
+function nodeTestIds(text, cwd) {
+  const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
+  const id = (file, name) => { const f = relTo(file, cwd); return relTo(name, cwd) === f ? f : `${f} > ${name}`; };
+  const summary = lines.findIndex((l) => /^✖ failing tests:\s*$/.test(l));
+  if (summary >= 0) {
+    const ids = []; let file = null;
+    for (const l of lines.slice(summary + 1)) {
+      const at = l.match(/^test at (.+?):\d+:\d+\s*$/);
+      if (at) { file = at[1]; continue; }
+      const x = l.match(/^✖ (.+?) \(\d+(?:\.\d+)?m?s\)\s*$/);
+      if (x && file) { ids.push(id(file, x[1])); file = null; }
+    }
+    return ids;
+  }
+  if (!/^TAP version \d+/m.test(text) || !/^\s*location: '/m.test(text)) return null;
+  const unescape = (s) => s.replace(/\\\\/g, '\\').replace(/\\#/g, '#');
+  const ids = [];
+  lines.forEach((l, i) => {
+    const m = l.match(/^\s*not ok \d+ - (.*?)(?:\s+#\s+(\w+).*)?$/);
+    if (!m || /^todo$/i.test(m[2] ?? '')) return;
+    let loc = null; let parent = false;
+    for (const y of lines.slice(i + 1)) {
+      if (/^\s*\.\.\.\s*$/.test(y)) break;
+      loc = y.match(/^\s*location: '(.+?):\d+:\d+'\s*$/)?.[1] ?? loc;
+      if (/^\s*failureType: 'subtestsFailed'/.test(y)) parent = true;
+    }
+    if (loc && !parent) ids.push(id(unescape(loc), unescape(m[1])));
+  });
+  return ids;
+}
 const FAIL_LINE = /^\s*(?:FAIL(?:ED)?|✕|✗|×|not ok|\d+\))\s|\bfail(?:ed|ing|ure)?\b/i;
 const splitName = (s) => s.replace(/\[[^\]]*\]/g, ' ').split(/\s*(?:›|>|::)\s*/)
   .map((x) => x.replace(/─+.*$/, '').replace(/\s+\(?\d+(?:\.\d+)?\s*m?s\)?\s*$/, '').trim()).filter(Boolean).join(' > ');
 export function testIds(out, cwd) {
+  const node = nodeTestIds(out.replace(ANSI, ''), cwd);
+  if (node) return node;
   // Named IDs keep their repeats, so two failing cases of one test.each count as two.
   const named = []; const files = new Set(); let current = null;
   for (const raw of out.replace(ANSI, '').split('\n')) {
@@ -211,7 +251,7 @@ export function totalOf(kind, raw, named) {
   const out = raw.replace(ANSI, '');
   if (kind === 'tsc') return Math.max((out.match(/\berror\s+TS\d+\b/g) ?? []).length, ...nums(out, /\bFound (\d+) errors?\b/g)) || null;
   if (kind === 'lint') return Math.max(0, ...nums(out, /✖\s*(\d+)\s+problems?\b/g), ...nums(out, /\bFound (\d+) errors?\b/g)) || null;
-  const t = most(out, /^\s*Tests?:?\s+(\d+)\s+failed/gm) ?? most(out, /^=+[^\n]*?\b(\d+)\s+failed/gm) ?? most(out, /^# fail (\d+)/gm)
+  const t = most(out, /^\s*Tests?:?\s+(\d+)\s+failed/gm) ?? most(out, /^=+[^\n]*?\b(\d+)\s+failed/gm) ?? most(out, /^# fail (\d+)/gm) ?? most(out, /^ℹ fail (\d+)/gm)
     ?? most(out, /^\s*(\d+)\s+failed\s*$/gm) ?? most(out, /\b(\d+)\s+(?:failed|failing)\b/g);
   const extra = (most(out, /^\s*Errors\s+(\d+)\s+errors?\b/gm) ?? 0) + (out.match(/coverage[^\n]*threshold|threshold[^\n]*coverage/gi) ?? []).length;
   return t === null && !extra ? null : (t ?? named) + extra;
