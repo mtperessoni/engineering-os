@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { resolveCmd, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, isMain, verifySuiteRecord, killTree } from './verify.mjs';
+import { resolveCmd, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, totalOf, isMain, verifySuiteRecord, killTree } from './verify.mjs';
 import { g4Problems } from './checks.mjs';
 
 const T = { timeout: 10000 };
@@ -233,6 +233,29 @@ test('checks: failures compare by test ID, full tsc error and lint ID, each agai
   assert.deepEqual(checks(lintKnown, fakeExec({ ...RED_AT_BASE, ...lint }).exec).problems, []);
   const none = fixture();
   assert.match(checks(none, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\n')).exec).problems.join('\n'), /Related tests: no baseline line for fe/);
+});
+
+// Plan 073: the parsers read real runner output, captured once into fixtures/runner-output (its README says how):
+// node --test 24 (spec and TAP reporters) and Playwright 1.64 (list, line and dot reporters, and a spec that fails to load).
+const realOut = (...p) => fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'runner-output', ...p), 'utf8');
+test('real node --test output: the spec and TAP reporters name each failing test by file, and the runner count matches', T, () => {
+  const want = ['test/broken.test.mjs', 'test/math.test.mjs > adds two items', 'test/math.test.mjs > rounds the price'];
+  for (const f of ['spec.txt', 'tap.txt']) {
+    const out = realOut('node-test', f);
+    assert.deepEqual([...new Set(testIds(out, 'C:\\w\\node'))].sort(), want, f);
+    assert.equal(totalOf('test', out, 0), 3, `${f}: the runner's own fail count`);
+  }
+});
+
+test('real Playwright output: list, line and dot name each failing test; a spec that fails to load names none, so the row fails', T, () => {
+  const want = ['specs/cart.spec.js > cart > adds two items', 'specs/cart.spec.js > rounds the price'];
+  for (const f of ['list.txt', 'line.txt', 'dot.txt']) {
+    const out = realOut('playwright', f);
+    assert.deepEqual([...new Set(testIds(out, 'C:\\w\\pw'))].sort(), want, f);
+    assert.equal(totalOf('test', out, 0), 2, f);
+  }
+  // A load error aborts the run before any test: no ID, which judge turns into "no failure named", a failing row.
+  assert.deepEqual(testIds(realOut('playwright', 'load-error.txt'), 'C:\\w\\pw'), []);
 });
 
 test('the parsers name tests by file and name, tsc errors in full and lint failures by file and rule', T, () => {
