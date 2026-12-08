@@ -4,7 +4,7 @@
   "description": "A reusable Playwright kit: logins per identity, page objects, API helpers and a regression library by area.",
   "scripts": {
     "smoke": "node scripts/run.mjs --grep @smoke",
-    "area": "node scripts/run.mjs --grep",
+    "area": "node scripts/run.mjs specs/regression --grep",
     "run": "node scripts/run.mjs",
     "brief": "node scripts/brief.mjs",
     "session": "node scripts/session.mjs",

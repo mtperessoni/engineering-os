@@ -45,9 +45,9 @@ A capability that throws `CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED` or `RECORD_
 
 ```powershell
 $env:E2E_BASE_URL = '<head url>'                             # omitted: the kit's DEFAULT_TARGET (support/env.ts)
-npm run run -- specs/tickets/<KEY> --repeat-each 3           # N of N in one invocation: one login, one browser start
+npm run run -- specs/tickets/<KEY>/<spec files> --repeat-each 3   # N of N in one invocation, by file (a folder may hold a superseded spec beside its .r<N>)
 $env:E2E_BASE_URL = '<base url>'
-npm run run -- specs/tickets/<KEY>                           # must fail on a criterion's assertion
+npm run run -- specs/tickets/<KEY>/<spec files>              # must fail on a criterion's assertion
 ```
 
 `npm run run` runs Playwright hidden, writes the console log as UTF-8 beside the results, removes any typed password from it and from the output, and prints only the failures and the summary. The base red must be the assertion, not a selector, a login or a timeout of the harness; a red that is not the assertion goes through [red-triage.md](red-triage.md). Results and traces go to `E2E_STATE_DIR`, never into the kit.

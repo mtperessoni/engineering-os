@@ -32,7 +32,7 @@ npm run brief -- <area>                            # a shortcut: one area in at 
 npm run session -- <identity>                      # a saved login for the browser tool: prints the code that loads it by path
 npm run smoke                                      # the kit's health check: every identity signed in, in its home tenant
 npm run area -- @<area>                            # the regression specs of one area
-npm run run -- specs/tickets/<KEY> --repeat-each 3 # a run's new spec, proved N of N in one invocation
+npm run run -- specs/tickets/<KEY>/<spec file> --repeat-each 3 # a run's new spec, proved N of N in one invocation, by file
 npm run check                                      # typecheck, the adapter's state, the catalog names only what exists, the spec rules
 ```
 

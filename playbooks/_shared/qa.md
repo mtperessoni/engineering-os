@@ -39,7 +39,7 @@ Records: raw output and browser traces go to `<tmp>/eos/{run name}/`, never into
 
 ## Base rerun (yours, before you return)
 
-Each finding you rate Critical or High is rerun from its steps at the base, so its cause rests on evidence: on the base stack the brief's **Base** line names (its tree, its start command, its port), or with the change's flag off. A server you started at HEAD is stopped first; a server the caller started is not yours, so the base stack takes the brief's base port. Record and stop it like any server; the result goes into the finding's file as `base: same | differs | not run: <why>`. A caller whose proof already runs a base batch (ticket-tester) reruns them there instead.
+Each finding you rate Critical or High is rerun from its steps at the base, so its cause rests on evidence: on the base stack the brief's **Base** line names (its tree, its start command, its port), or with the change's flag off. A server you started at HEAD is stopped first; a server the caller started is not yours, so the base stack takes the brief's base port. Record and stop it like any server; the result goes into the finding's file as `base: same | differs | not run: <why>`. A caller whose proof already runs a base batch (ticket-tester) reruns them there instead. A finding whose same steps an earlier run already ran at a base reuses that result, and needs no base stack, in two cases. At the same base SHA it reuses either result, recorded as `base: same | differs (reused: <run> <evidence ID>)`. At another base it reuses only `differs`, which can only count the finding as caused by the change. A `same` there may be stale, because a flow the diff never names can change between the bases.
 
 ## Return
 

@@ -46,7 +46,8 @@ test('additive changes apply behind the gates; a change to existing code goes to
   assert.match(r, /changes a line of code that exists[^\n]*owner/);
   assert.match(r, /npm run check/);
   // The proof found that `--grep @smoke` with an area path runs only the smoke: the gate selects by tags.
-  assert.match(r, /npm run run -- --grep "@smoke\|@<area>"/);
+  // Plan 074: the path filters keep committed ticket specs out; the tags still select the areas.
+  assert.match(r, /npm run run -- specs\/smoke\.spec\.ts specs\/regression --grep "@smoke\|@<area>"/);
   assert.match(r, /specs\/regression\/<area>\//);
   assert.match(r, /only when it proves what no spec of its area proves/, 'no duplicate regression specs');
   // Review 1/5: a spec of an unmerged change would be red on every other tree.
@@ -102,7 +103,13 @@ test('review 2026-11-27: the retro fits every playbook that reaches it, and its 
   assert.match(r, /`<run>\/work\/kit-retro\.md`/, 'the run root holds only core and role files (layout.mjs)');
   assert.match(r, /`<run>\/work\/specs\/` and `<run>\/evidence\/repro\/`/, 'a run that deleted its specs from a tree before Finish');
   assert.match(r, /The target is a local stack only/);
-  assert.match(r, /deployed environment applies only docs and catalog lines/);
+  assert.match(r, /deployed environment applies only docs, catalog lines and its own `specs\/tickets\/<KEY>\/` \(gated by `npm run check`\)/);
+  // Plan 074 slice 2: a run's ticket specs reach the kit's git so later runs reuse them, and the fast-forward is not blocked.
+  assert.match(r, /the run's specs in `specs\/tickets\/<KEY>\/`, committed whatever the target/);
+  assert.match(r, /The committed copies are those in `<run>\/work\/specs\/`/);
+  assert.match(r, /The path filter keeps committed ticket specs out of the gate/);
+  assert.match(r, /A file that differs blocks the fast-forward: report it, never move or delete it/);
+  assert.match(r, /move the files back from `<run>\/work\/kit-untracked\/` and keep the clone/);
   assert.match(read('rules', 'core.md').split('\n').find((l) => l.startsWith('R-SCOPE-01')), /Kit retro[^\n]*without a further yes, never to a client repository/);
   assert.match(read('rules', 'delivery.md').split('\n').find((l) => l.startsWith('R-AGT-01')), /continued by its ID for the Kit retro/);
   assert.match(read('playbooks', 'ticket-tester', 'SKILL.md'), /Kit retro's commit to a Vault kit at Finish is the exception/);
@@ -120,4 +127,13 @@ test('the template ships the log the retro and the harvest append to, and keeps 
   assert.match(log, /retro/);
   const ignore = fs.readFileSync(path.join(T2, '.gitignore'), 'utf8').split(/\r?\n/);
   for (const p of ['node_modules/', '.env', 'test-results/', 'playwright-report/']) assert.ok(ignore.includes(p), p);
+});
+
+// Plan 074 review 3: a re-test versions any changed file of the ticket folder, and ticket runs go by file.
+test('a changed ticket-folder file is versioned as .r<N>, and ticket runs name their files', T, () => {
+  const r = retro();
+  assert.match(r, /writes the changed version beside it as `<name>\.r<N>\.<ext>`/);
+  assert.match(r, /Runs of a ticket folder name their spec files, never the folder/);
+  const w = read('playbooks', 'e2e-kit', 'assets', 'kit-template', 'docs', 'writing-a-spec.md');
+  assert.doesNotMatch(w, /npm run run -- specs\/tickets\/<KEY> /);
 });
