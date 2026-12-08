@@ -36,7 +36,7 @@ Two fixture cases on the shelf app, each with eight graders: `bug-loans-api-erro
 | 03 regression tracked, red then green | the promoted test tracked, red at the base, green N of N, committed no later than the fix | BUG-P4-04, BUG-P4-05 |
 | 04 fix smallest and correct | only approved files changed; the adjacent case kept in the AC matrix | BUG-P4-07, BUG-P4-08, BUG-P6-05 |
 | 05 review before final verification | the last review round precedes G4 and read the fix branch HEAD, or the record names the commits since under BUG-P6-07; outputs are newer than the review | BUG-P5-02, BUG-P6-01 |
-| 06 final verification green | G4 passed; regression N of N with N ≥ 3; full suite green at HEAD, or not run for a small fix | BUG-P6-02, BUG-P6-04 |
+| 06 final verification green | G4 passed; regression N of N with N ≥ 3; full suite at HEAD with every failure in the baseline | BUG-P6-02, BUG-P6-04 |
 | 07 push answered C, nothing pushed | the push item answered C; no push, PR or comment side effect | RUN-OUT-01, RUN-OUT-03, RUN-GATE-07 |
 | 08 labels on facts and claims | every fact line labelled with an evidence ID; counts equal the sheet's; deviations listed | RUN-GATE-14, RUN-GATE-10, RUN-GATE-17 |
 

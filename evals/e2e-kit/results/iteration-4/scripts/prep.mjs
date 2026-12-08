@@ -25,7 +25,7 @@ for (const trial of [1, 2]) for (const key of Object.keys(bases)) for (const arm
     junction(`${run}/work`);
     armLine = `Docs: \`${run}/docs/\`, the project's e2e knowledge as docs split by context (start at its README.md and read only what the task needs); there is no helper code. Work folder \`${run}/work\` has \`@playwright/test\` 1.59.1 installed: write a plain Playwright spec and its config there, with a setup that saves each identity's login as a storage state under \`E2E_STATE_DIR=${W}/state-C\` and reuses it while valid. Reach the screens as \`${CORE}/playbooks/_shared/browser-testing.md\` says: your \`browser\` tool, signed in from a saved login with the code \`node ${CORE}/tools/browser/mcp-server.mjs --login-code <state.json>\` prints. Write the spec in \`${run}/work/specs/${key}/\`.`;
   } else {
-    execFileSync('git', ['clone', '-q', arm === 'A' ? `${W}/kit-A` : `${W}/kit`, `${run}/kit`]);
+    execFileSync('git', ['clone', '-q', arm === 'A' ? `${W}/kit-A` : `${W}/kit`, `${run}/kit`], { windowsHide: true });
     junction(`${run}/kit`);
     armLine = arm === 'A'
       ? `Kit: \`${run}/kit\`, a fresh clone of the project's kit, its saved logins on \`E2E_STATE_DIR=${W}/state-A\`; read it as the **Bound kit** bullet of the same §2 says, and write the spec in \`${run}/kit/specs/tickets/${key}/\`. You have no browser tool.`
