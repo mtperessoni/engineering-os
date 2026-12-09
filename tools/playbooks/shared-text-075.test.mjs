@@ -67,7 +67,7 @@ test('a "none" deviations claim cites the gate snapshot, and the DoD H rows and 
   assert.match(s, /"none" cites the gate snapshot `E-<gate id>-snap`, which carries the count of `deviation: true` lines since the go-ahead/);
   assert.doesNotMatch(s, /has <run> --kind step --deviation true/);
   const d = shared('dod.md');
-  assert.match(d, /the run writes the playbook's DOD-n rows; the H-1 to H-5 rows are the ones `ledger\.mjs validate` prints/);
+  assert.match(d, /the run writes the playbook's DOD-n rows; H-1 to H-3 and H-5 are the rows `ledger\.mjs validate` prints[^\n]*H-1 covers processes only[^\n]*the run judges H-4 itself, with an evidence ID/);
   assert.doesNotMatch(d, /\| H-1 \| Nothing left running/);
   assert.match(d, /the phase rows \(phase, minutes, what it produced\) are printed from the ledger's gate times; the run adds the rework/);
   assert.doesNotMatch(d, /deviation check/);
