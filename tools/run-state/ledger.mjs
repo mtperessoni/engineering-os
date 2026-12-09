@@ -401,7 +401,10 @@ function stampSnapshots(run, objs, session) {
     const before = [...prior, ...objs.slice(0, objs.indexOf(g)).flatMap(expandLine)];
     const side = {};
     for (const e of before) if (e.kind === 'side_effect' && typeof e.action === 'string') side[e.action] = (side[e.action] ?? 0) + 1;
-    const snap = { side_effects: side };
+    // The departures since the go-ahead (the first `answer` line of sheet go-ahead; the whole run before one): a tool fact the
+    // sheet's "none" cites instead of its own check.
+    const goAt = before.findIndex((e) => e.kind === 'answer' && e.sheet === 'go-ahead');
+    const snap = { side_effects: side, deviations: before.slice(goAt + 1).filter((e) => e.deviation === true).length };
     if (state && !Number.isNaN(Date.parse(String(state.started)))) snap.elapsed_min = activeMinutes([...before, g], state.started, g.ts, session);
     const stop = Number(state?.stop_at_min);
     if (state?.stop_at_min != null && Number.isInteger(stop)) snap.stop_at_min = stop;
@@ -512,7 +515,7 @@ function labelFailures(run, objs, files) {
   });
 }
 
-const snapLines = (objs) => objs.filter((o) => o.snap).map((o) => `snap: E-${o.id}-snap elapsed_min ${o.snap.elapsed_min ?? '?'} · stop_at_min ${o.snap.stop_at_min ?? '?'} · side_effects ${Object.entries(o.snap.side_effects ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+const snapLines = (objs) => objs.filter((o) => o.snap).map((o) => `snap: E-${o.id}-snap elapsed_min ${o.snap.elapsed_min ?? '?'} · stop_at_min ${o.snap.stop_at_min ?? '?'} · deviations ${o.snap.deviations ?? '?'} · side_effects ${Object.entries(o.snap.side_effects ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 
 /** Plan 073: at hand-back (the final message written), the evidence no reader cites; a warning, never a fail. */
 function uncitedWarning(run) {
