@@ -34,7 +34,7 @@ Choices (answer by number; A yes, B yes with your edits, C no, which goes to Nex
 3. {Only with a tracker} Offer: a ticket comment, rendered to ship/ticket-comment.md (at most 15 lines) as `shared/outward.md` §2 says. Unanswered, it is C.
    {Rendered from assets/ticket-comment.md. Security route: no payload, no working steps against a deployed environment, no affected identities or records}
 4.{n} {Only when real} Upload {media file} to {ticket | PR}. A) B) C)
-   {On A: once the read-back confirms, delete the local file from vault evidence and the product tree ([outward.md §5 step 4]).}
+   {On A: the local file is deleted as `shared/outward.md` §5 item 4 says.}
 {Only when real} Group line: "1.* 2.* A as rendered" answers every push and PR item.
 
 Nothing outward runs before this answer, except push and PR items the go-ahead's answer asked for (`shared/sheets.md` §5a): then this sheet opens with "Running push and PR as you asked at the go-ahead; reply to stop" and those items are marked as running. A hyper run (`shared/hyper.md` §3) runs its push and PR (ready or draft, as that section says) at G5 the same way: that line says "as hyper mode asked", and the **Assumed decisions** list (§2 there) comes above the items. A B answer is re-rendered, checked and shown again before it runs.
