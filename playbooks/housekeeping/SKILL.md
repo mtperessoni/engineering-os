@@ -21,7 +21,7 @@ Map local data that has stopped mattering, prove each candidate safe to delete, 
 
 ## Done when
 
-- A Vault snapshot this run made after its map exists before the first deletion (`node "$EOS_CORE/tools/vault/backup.mjs" run`; `prune.mjs apply` refuses without one).
+- A Vault snapshot this run made after its map exists before the first deletion (`node "$EOS_CORE/tools/vault/backup.mjs" run`; Hard limits).
 - Every item answered yes is deleted, reduced or compressed, each entry rechecked against its class right before, and nothing under [Protected](#protected-never-a-candidate) changed.
 - The report gives, per item, the count done, the size freed and each skipped entry with its reason; then the run note ([R-LEARN-01]), subject `housekeeping`.
 
@@ -37,7 +37,7 @@ Map local data that has stopped mattering, prove each candidate safe to delete, 
 ## Gotchas
 
 - A transcript with no digest is not a candidate: the digest is the work's only record once the transcript goes. The sheet proposes `node "$EOS_CORE/tools/run-log/log.mjs" backfill`, and the transcript becomes a candidate on the next run (42d866a).
-- The retention is never under 14 days: the cockpit reads transcripts for `LIMITS.tokenDays` (`tools/cockpit/limits.mjs`) to chart token use (42d866a).
+- The retention is never under `LIMITS.tokenDays` (`tools/cockpit/limits.mjs`): the cockpit reads transcripts for that many days to chart token use (42d866a).
 - The digest check reads `<Vault>/local/run-log-cursor.json`, keyed by the path as `cursorKey` in `tools/run-log/log.mjs` normalizes it (absolute, lower-cased where the file system ignores case); a file is digested when its mark is at least its mtime (42d866a).
 - Scan prune's classes before compress's and apply compress last: compressing what is then deleted gains nothing (plan 039).
 - After a run closes, only the next run of its ticket and the audits read it, and none reads raw output, which is why C8 to C10 may take a closed run's leftovers (plan 039).
@@ -45,7 +45,7 @@ Map local data that has stopped mattering, prove each candidate safe to delete, 
 ## Stops
 
 - **The cleanup sheet:** each item waits for its own answer (yes, no, or another retention). This playbook ignores `--hyper` (`shared/hyper.md` §1), because a deletion is permanent.
-- Ask at once when the Vault cannot be resolved or the snapshot fails: nothing is deleted until a fresh one exists.
+- Ask at once when the Vault cannot be resolved or the snapshot fails (Hard limits).
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
@@ -69,7 +69,7 @@ Compressing in place (C7) is not a deletion: every reader gets the same bytes, s
 
 | # | Candidate | Safe only when | What the owner loses |
 |---|---|---|---|
-| C1 | Session transcripts `~/.claude/projects/<slug>/<session>.jsonl`, with their `<session>/` folder (subagents, tool results) | older than the retention (default 30 days, never under 14), **and** digested, **and** not live | `/resume` of that session; the raw transcript. The digest in the Vault keeps the work's record. |
+| C1 | Session transcripts `~/.claude/projects/<slug>/<session>.jsonl`, with their `<session>/` folder (subagents, tool results) | older than the retention (default 30 days; its floor is in Gotchas), **and** digested, **and** not live | `/resume` of that session; the raw transcript. The digest in the Vault keeps the work's record. |
 | C2 | Folders in `~/.claude/projects/` whose working directory no longer exists (eval runs in the temp folder, deleted worktrees) | every transcript in it meets C1's digest and live conditions; age does not matter | nothing the cockpit reads |
 | C3 | `~/.claude/file-history/<session>/` (rewind checkpoints) | the session's transcript is gone or older than the retention, and not live | rewind of old edits |
 | C4 | Old session scratchpads under the temp folder's `claude/`, and the browser tool's output folders `<temp>/eos/mcp/<pid>/` (snapshots of signed-in pages and request lists, plan 071) | older than 7 days (an `eos/mcp` folder: older than 1 day and its PID not alive), and no live process uses them | nothing |
@@ -80,12 +80,12 @@ Compressing in place (C7) is not a deletion: every reader gets the same bytes, s
 | C9 | The runs of a ticket done and merged | prune.mjs's `merged` class: what each run keeps is in its header; the run gets `pruned: <date>` | evidence, work and subagent files; the report, ledger, sheets and digests keep the story |
 | C10 | An eval workspace's `review.html` and `outputs/` | prune.mjs's `evals` class | the viewer (regenerable) and the cases' runs; benchmark, grading, snapshots and cases stay |
 
-A C6 folder that some file cites goes under **Other** with the citing files, and the owner decides. Anything else found big or old goes under **Other** with size and path, never deleted without its own answered item. On request, `node "$EOS_CORE/tools/housekeeping/closeable.mjs"` lists runs still open whose PRs are all merged or closed; it closes nothing, the list goes under **Other**, and each run is closed through its own playbook.
+A C6 folder that some file cites goes under **Other** with the citing files, and the owner decides. Anything else found big or old goes under **Other** with size and path. On request, `node "$EOS_CORE/tools/housekeeping/closeable.mjs"` lists runs still open whose PRs are all merged or closed; it closes nothing, the list goes under **Other**, and each run is closed through its own playbook.
 
 ## Default order
 
 1. **Map (read-only).** For C1 to C6 list the exact entries with count, size and oldest date into `<scratchpad>/housekeeping-map.json`. Run `prune.mjs scan --out <scratchpad>/prune-map.json`, then `compress.mjs scan --out <scratchpad>/compress-map.json`. Scans write to files ([R-OPS-02]).
-2. **Snapshot and health.** `backup.mjs run`, after the maps, since prune refuses a snapshot older than its map. Report the snapshot (files, size, destination, how many kept), whether the destination shares the Vault's disk, the size of the Vault and `projects/`, and the last lines of `local/run-log-errors.log`: information, not a cleanup item.
+2. **Snapshot and health.** `backup.mjs run`, after the maps (Hard limits). Report the snapshot (files, size, destination, how many kept), whether the destination shares the Vault's disk, the size of the Vault and `projects/`, and the last lines of `local/run-log-errors.log`: information, not a cleanup item.
 3. **Sheet.** One numbered item per class that has anything (what, count, size, oldest, the proof, what is lost), the retention (C5) as its own item, **Inside the Vault** (C6, one folder per line), **Other**, then **Protected (not touched)** with the Vault's health. The sheet says deletion is permanent.
 4. **Clean** the answered items: C1 to C4 and the C6 folders from the saved map; C5 edits only `cleanupPeriodDays`; C6 `.tmp` and C8 to C10 with `prune.mjs apply --map <scratchpad>/prune-map.json`; C7 last, with `compress.mjs apply --map <scratchpad>/compress-map.json`.
 5. **Report** as Done when says.

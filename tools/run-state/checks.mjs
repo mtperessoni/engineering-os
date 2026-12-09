@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // checks: mechanical checks a playbook used to describe in prose (plan 003 W2.4). Node, no dependencies; read-only.
 //   node checks.mjs render <file>...                                   exit 1 when a body would reach a host unrendered
-//   node checks.mjs files --approved <list file> (--changed <list file> | --repo <dir> --base <sha>)   exit 1 on a file outside the list
+//   node checks.mjs files --approved <list file> (--changed <list file> | --repo <dir> --base <sha>) [--dirty-before <list file>]
+//                                                                     exit 1 on a file outside the list; paths dirty before the edits are left out (plan 078 B18)
 //   node checks.mjs labels <file>... --run <run>                         exit 1 on a fact line without its label, or a label citing an ID the ledger lacks
 //   node checks.mjs g1 <run>                                           exit 1 when G1's Coverage table misses a ticket item as written (plan 056); records nothing;
 //                                                                     an optional fidelity judge's open verdicts print as `note:` lines, never exit 1 (plan 076)
@@ -523,7 +524,7 @@ export function briefProblems(text, template, map = '') {
 }
 
 const listFile = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>] | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | ac <run> [--write] | design <run> | review <run> | proof <run> | verdict <run> [--stated <verdict>] | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
+const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>] | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | ac <run> [--write] | design <run> | review <run> | proof <run> | verdict <run> [--stated <verdict>] | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) [--dirty-before <list>] | budget <run>';
 
 const PROOF_CMDS = { ac: acCheck, design: designCheck, review: reviewCheck, proof: proofCheck };
 
@@ -635,6 +636,12 @@ function main(argv) {
         changed = [...new Set([...g('diff', '--name-only', `${opt('--base')}...HEAD`), ...g('diff', '--name-only', 'HEAD'), ...g('ls-files', '--others', '--exclude-standard')])];
       }
       else { console.error(USAGE); return 2; }
+      if (opt('--dirty-before')) {
+        // Paths another hand had already changed before the fixes are not the fixes' doing (doc-audit P4, plan 078 B18).
+        const slash = (p) => p.replace(/\\/g, '/');
+        const before = new Set(listFile(opt('--dirty-before')).map(slash));
+        changed = changed.filter((p) => !before.has(slash(p)));
+      }
       const out = outsideList(changed, listFile(approved));
       console.log(out.length ? `outside the approved list: ${out.join(', ')}` : `all ${changed.length} changed file(s) are in the approved list`);
       return out.length ? 1 : 0;

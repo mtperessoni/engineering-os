@@ -28,7 +28,7 @@ Below, `<cron>` is `node "$EOS_CORE/tools/cron/cron.mjs"` and `<repo>` is the pr
 
 ## Hard limits
 
-- This session sends nothing out. A job posts comments only when its file sets `publishes: true`, chosen by the owner on its sheet (the scheduled-job exception of R-OUT-01, `rules/index.md`); no job approves, requests changes or merges. A publishing job posts through a script its `allowedTools` names, because the profile's ask rule on `gh pr comment` and `gh pr review` (`tools/hooks/install-hooks.mjs`) outranks its allow list and an unattended run has nobody to answer it. The runner denies those in every headless run, and posting too while `publishes` is false (`GUARD` and its host twins in `tools/cron/runner.mjs`).
+- This session sends nothing out. A job posts comments only when its file sets `publishes: true`, chosen by the owner on its sheet (the scheduled-job exception of R-OUT-01, `rules/index.md`); no job approves, requests changes or merges. A publishing job posts through a script its `allowedTools` names, because the profile's R-OUT-01 ask rules on the host's comment and review commands (`references/hosts.md`) outrank its allow list and an unattended run has nobody to answer it. The runner denies those in every headless run, and posting too while `publishes` is false (`GUARD` and its host twins in `tools/cron/runner.mjs`).
 - No secret in a job file, because it lives in the project: `validateJob` refuses one; the file names the credential variables, whose values stay in the owner's user variables or the Engineering OS secrets file.
 - `allowedTools` lists exactly what the job's skill or agent uses, because the job runs unattended: `validateJob` refuses an empty list, a bare `*` and a shell tool with no scoped command.
 - When `sync` refuses a job, fix the job's field, never the validator ([R-SAFE-01]).
@@ -38,9 +38,8 @@ Below, `<cron>` is `node "$EOS_CORE/tools/cron/cron.mjs"` and `<repo>` is the pr
 
 - The first starts run in draft mode: read their records with the owner before any change of mode (plan 021, D2).
 - A start that found nothing to review starts no agent; a job that reviews on every start defeats the triage and pays for a review each time (plan 021).
-- When `sync` says the task belongs to another repository, another project registered the same job name: rename the job (origin not recorded).
-- A job that names no credential variables falls back to machine-wide credentials every project shares: add the project's names when you change it (origin not recorded; `references/hosts.md`).
-- On a machine with the token proxy ([R-TOOL-01]), the runner also allows the proxy's rewrite of each shell rule, so list commands as you would type them.
+- When you change a job that names no credential variables, add the project's names: the fallback is shared by every project (`references/hosts.md`; origin not recorded).
+- On a machine with the token proxy ([R-TOOL-01]), the runner also allows the proxy's rewrite of each shell rule, so list commands as you would type them (origin: the A1 run of 2026-11-09, 16 denials and no review; commit 404cf72).
 
 ## Stops
 

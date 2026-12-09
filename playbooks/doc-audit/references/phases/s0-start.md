@@ -5,7 +5,7 @@ Read when the run starts.
 ## S0 Scope and project
 
 0. Read `shared/run-contract.md` by section: §1 now, the rest at step 2; the steps below add only what is specific to auditing documents, and name a part of the contract kept in another file at the step that needs it.
-1. **Project.** Resolve it as contract §1 says. Auditing Core itself (the session's folder is the Core checkout) is the common case: Core is no project, so the resolver's exit 1 there is expected and is not a stop. The run id is then `core`, and `<Vault>` is the Vault location the resolver reads (its `vault:` line, else `$EOS_VAULT`, else `$EOS_CORE/local/vault.path`). Any other exit 1 or 2 stops ([R-PROJ-01]).
+1. **Project.** Resolve it as contract §1 says. Auditing Core itself (the session's folder is the Core checkout) is the common case, and the resolver's exit 1 there is in `SKILL.md` Gotchas. The run id is then `core`, and `<Vault>` is the Vault location the resolver reads (its `vault:` line, else `$EOS_VAULT`, else `$EOS_CORE/local/vault.path`). Any other exit 1 or 2 stops ([R-PROJ-01]).
 2. **Run state** (contract §4): subject = a slug of the scope (`core`, `rules`, `docs`, `playbooks`, `pr-review-bundle`, ...). Resume an open run at its `next:`.
 3. **Scope.** Take it from the request, else the default:
 
