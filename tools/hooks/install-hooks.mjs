@@ -37,8 +37,13 @@ export function mergeHooks(settings, core) {
     const list = Array.isArray(out.hooks[h.event]) ? out.hooks[h.event] : (changed = true, out.hooks[h.event] = []);
     const at = list.findIndex((e) => owns(e, h.script));
     if (at < 0) { list.push({ matcher: h.matcher, hooks: [hook] }); changed = true; continue; }
-    // Only the guard's own hook is rewritten: the entry's matcher and its other hooks stay (plan 076 final review F8).
+    // Only the guard's own hook is rewritten: the entry's matcher and its other hooks stay (plan 076 final review F8), but a
+    // matcher that no longer covers every tool of h.matcher is widened, so no shell is left unguarded.
     const entry = list[at];
+    let covers = () => false;
+    try { const re = new RegExp(`^(?:${entry.matcher ?? ''})$`); covers = (t) => re.test(t); } catch { /* not a regex: widen */ }
+    const lacking = h.matcher.split('|').filter((t) => !covers(t));
+    if (lacking.length) { entry.matcher = [entry.matcher, ...lacking].filter(Boolean).join('|'); changed = true; }
     const k = entry.hooks.findIndex(ours);
     if (JSON.stringify(entry.hooks[k]) !== JSON.stringify(hook)) { entry.hooks[k] = hook; changed = true; }
     for (let j = entry.hooks.length - 1; j > k; j--) if (ours(entry.hooks[j])) { entry.hooks.splice(j, 1); changed = true; }

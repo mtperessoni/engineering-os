@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
-import { CREDENTIAL, activeMinutes, readLedger } from './ledger.mjs';
+import { CREDENTIAL, PROOF_GATES, activeMinutes, readLedger } from './ledger.mjs';
 import { expandLine, isSnapshotGate } from './expand.mjs';
 import { blockProblems, headProblems } from './verify.mjs';
 import { acCheck, designCheck, reviewCheck, proofCheck, verdictOf } from './proof.mjs';
@@ -352,8 +352,6 @@ function linksDesign(intake) {
   return false;
 }
 /** One string per reason the push or PR of a hyper run must wait for the owner; [] when the proof bars hold. */
-// The playbooks whose proof bars `checks.mjs proof` grades (ledger.mjs PROOF_GATES); their proof gate ids.
-const PROOF_GATE_IDS = { 'feature-development': ['G3.4'], 'bug-resolution': ['G4'], 'ticket-tester': ['G-AC'] };
 export function hyperShipProblems(run, { headOf = gitHeadOf, entries, proof } = {}) {
   const matrix = readIf(path.join(run, 'verification', 'ac-matrix.md'));
   if (matrix === null) return ['verification/ac-matrix.md is missing: no AC row is proven at the shipping SHA; the push and the PR wait at the ship sheet (shared/hyper.md §4)'];
@@ -361,9 +359,9 @@ export function hyperShipProblems(run, { headOf = gitHeadOf, entries, proof } = 
   // The proof itself at the HEAD that ships, not only the records (plan 076 final review F2), and the items a proof gate
   // passed with `open` left for the owner.
   const playbook = (parse(readIf(path.join(run, 'state.yaml')) ?? '') ?? {}).playbook;
-  if (PROOF_GATE_IDS[playbook]) {
+  if (PROOF_GATES[playbook]) {
     out.push(...(proof ?? ((r) => proofCheck(r, { headOf })))(run).problems.map((p) => `proof: ${p}`));
-    const gates = (entries ?? readLedger(run).entries).filter((e) => e.kind === 'gate' && PROOF_GATE_IDS[playbook].includes(e.id) && e.result === 'pass');
+    const gates = (entries ?? readLedger(run).entries).filter((e) => e.kind === 'gate' && PROOF_GATES[playbook].includes(e.id) && e.result === 'pass');
     const last = gates.at(-1);
     const open = [last?.open, last?.repro_open].filter((v) => typeof v === 'string' && v.trim());
     if (open.length) out.push(`gate ${last.id} passed with open items (${open.join('; ')}): the owner decides them at the ship sheet`);

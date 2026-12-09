@@ -496,6 +496,12 @@ export function verifyChecks(opts) {
       push(name, bound.cmd, { status: 'fail', result: 'not run: the command takes no <path>', vs: 'n/a', problem: `${name}: the command does not take the spec's path (<path>): bind one that runs this spec alone, or pass --e2e-cmd "<runner> <path>"` });
       return false;
     }
+    // A spec in the tree that is not there: a runner told to pass on no tests would exit 0 (a kit's spec, outside the
+    // tree, is the runner's to find).
+    if (!path.isAbsolute(spec) && !fs.existsSync(path.join(c.tree, spec))) {
+      push(name, bound.cmd, { status: 'fail', result: 'not found in the tree at HEAD', vs: 'n/a', problem: `${name}: not found in the tree at HEAD: write it there, or list its path as the tree holds it` });
+      return false;
+    }
     const cmd = fill(bound.cmd, [spec], opts.url, contextOf(c.tree, [spec], c.bindings));
     if (unfilled(cmd)) { push(name, cmd, refusedRow(name, cmd)); return false; }
     if (reuse(name, cmd, (res) => res === `${specRuns}/${specRuns} green at HEAD`)) return true;

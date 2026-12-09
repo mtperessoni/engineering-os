@@ -785,6 +785,8 @@ const changeFixture = ({ project = E2E_PROJECT, specs = null, e2e = null } = {})
   fs.rmSync(path.join(f.run, 'evidence', 'G1.md')); fs.rmSync(path.join(f.run, 'evidence', 'E-S17.md'));
   if (specs) put(f.run, 'specs.txt', `${specs.join('\n')}\n`);
   if (e2e) put(f.run, 'e2e.txt', `${e2e.join('\n')}\n`);
+  // The listed specs exist in the tree (a path outside it, a kit's, is the runner's to find).
+  for (const s of [...(specs ?? []), ...(e2e ?? [])]) if (!path.isAbsolute(s) && !fs.existsSync(path.join(f.tree, s))) put(f.tree, s, '// spec\n');
   return { ...f, specs: specs ? path.join(f.run, 'specs.txt') : undefined, e2e: e2e ? path.join(f.run, 'e2e.txt') : undefined };
 };
 const changeChecks = (f, exec, extra = {}) => verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, exec, outDir: tmp(), specs: f.specs, e2e: f.e2e, ...extra });
@@ -844,6 +846,15 @@ test('checks (change mode): a spec command that does not take the spec\'s path f
   assert.match(r.problems.join('\n'), /Spec e2e\/orders\.parity\.spec\.ts: the command does not take the spec's path \(<path>\)/);
   assert.doesNotMatch(finalOf(f.run), /\| Spec e2e\/orders\.parity\.spec\.ts \|[^\n]*\| pass \|/);
   assert.equal(calls.filter((c) => c.cmd.startsWith('npm run e2e:smoke')).length, 0, 'nothing runs');
+});
+
+// Recheck of F5: a runner told to pass when it finds no test exits 0 on a path that does not exist.
+test('checks (change mode): a listed spec missing from the tree fails its row without running', T, () => {
+  const f = changeFixture({ e2e: ['e2e/orders.spec.ts'] });
+  fs.rmSync(path.join(f.tree, 'e2e', 'orders.spec.ts'));
+  const { exec, calls } = fakeExec({ 'browser-run': { code: 0, out: '' } });
+  assert.match(changeChecks(f, exec).problems.join('\n'), /Spec e2e\/orders\.spec\.ts: not found in the tree at HEAD/);
+  assert.equal(calls.filter((c) => c.cmd.startsWith('browser-run e2e/orders')).length, 0);
 });
 
 test('checks (bug mode): the block keeps its rows, now with the At column; blockProblems defaults to the bug rows', T, () => {
