@@ -25,6 +25,7 @@ function transcript(root, id, steps, extra = []) {
     const bucket = st.agent ? files.sub : files.main;
     bucket.push(line({ type: 'assistant', timestamp: start, cwd: st.cwd ?? 'C:/w/tree', message: { id: `m${seq}`, model: 'm-1', content: [{ type: 'tool_use', id: tid, name: st.name ?? 'Bash', input }] } }));
     bucket.push(line({ type: 'user', timestamp: end, cwd: st.cwd ?? 'C:/w/tree', message: { content: [{ type: 'tool_result', tool_use_id: tid, is_error: Boolean(st.err), content: st.out ?? (st.err ? `Exit code ${st.err}` : 'ok') }] } }));
+    if (st.note) bucket.push(line({ type: 'queue-operation', operation: 'enqueue', timestamp: at(st.m, (st.s ?? 0) + (st.dur ?? 1) + st.note.after), content: `<task-notification>\n<task-id>k${seq}</task-id>\n<tool-use-id>${tid}</tool-use-id>\n<status>${st.note.status}</status>\n<summary>${st.note.summary}</summary>\n</task-notification>` }));
   }
   const main = path.join(dir, `${id}.jsonl`);
   fs.writeFileSync(main, [...files.main, ...extra].join('\n') + '\n');
@@ -156,4 +157,41 @@ test('the run record sums refusals and suite runs over its window', T, () => {
     assert.equal(c.refused_calls.total, 2);
     assert.deepEqual(c.refused_calls.signatures.map((s) => [s.kind, s.count]), [['hook', 2]]);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// 4. stack_starts_and_idle
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.02, `${a} is not near ${b}`);
+test('stack_starts_and_idle: start to ready, ready to first use, last use to stop, per HEAD', T, () => {
+  const a = run([
+    { m: 0, cmd: 'server start', bg: true },
+    { m: 1, cmd: 'ls log', out: 'Server ready at http://localhost:3000' },
+    { m: 3, cmd: 'runner e2e http://localhost:3000', dur: 30 },
+    { m: 6, cmd: 'runner e2e http://localhost:3000', dur: 30 },
+    { m: 8, cmd: 'taskkill /PID 123' },
+  ]);
+  assert.equal(a.stacks.length, 1);
+  const s = a.stacks[0];
+  near(s.start_to_ready, 1.0167); near(s.ready_to_first_use, 1.9833); near(s.last_use_to_stop, 1.5);
+  assert.deepEqual([s.restart, s.crashed], [false, false]);
+});
+test('stack_starts_and_idle: a start after one that died, in the same tree and HEAD, is a restart after a crash', T, () => {
+  const a = run([
+    { m: 0, cmd: 'server start', bg: true, note: { after: 60, status: 'failed', summary: 'Background command failed (exit code 1)' } },
+    { m: 5, cmd: 'server start', bg: true },
+    { m: 7, cmd: 'taskkill /PID 9' },
+    { m: 40, cmd: 'server start', bg: true }, // long after the stop: a start of its own
+  ]);
+  assert.deepEqual(a.stacks.map((s) => [s.restart, s.crashed]), [[false, true], [true, false], [false, false]]);
+  assert.equal(new Set(a.stacks.map((s) => s.head)).size, 1, 'one HEAD: no commit between');
+});
+
+// 5. wait_ended_by_timeout
+test('wait_ended_by_timeout: an expired monitor and a wait loop that ended with no match, with their minutes', T, () => {
+  const expired = line({ type: 'queue-operation', operation: 'enqueue', timestamp: at(15), content: '<task-notification>\n<task-id>bt1</task-id>\n<summary>Monitor event: "server up"</summary>\n<event>[Monitor expired after 15m with 1 event delivered. Re-arm it if you still need the watch.]</event>\n</task-notification>' });
+  const a = run([
+    { m: 20, cmd: 'until grep -q ready log; do sleep 5; done', bg: true, note: { after: 600, status: 'completed', summary: 'Background command "wait" completed (exit code 1: No matches found)' } },
+    { m: 40, cmd: 'until grep -q ready log; do sleep 5; done', bg: true, note: { after: 90, status: 'completed', summary: 'Background command "wait" completed (exit code 0)' } },
+    { m: 50, cmd: 'while read l; do echo $l; done < list.txt', err: 1 },
+  ], [expired]);
+  assert.deepEqual(a.waits.map((w) => [w.kind, Math.round(w.minutes)]).sort(), [['loop_no_match', 10], ['monitor_expired', 15]]);
 });

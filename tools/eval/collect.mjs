@@ -811,6 +811,11 @@ const READER = /^(?:cat|head|tail|sed|grep|rg|ls|wc|echo|type|find|awk|cut|sort|
 const SUITE = /verify\.mjs"?\s+suite(?!\s+record)(?=\s|$)/;
 const HEAD_MOVE = /\bgit\s+(?:-C\s+\S+\s+)?(?:commit|checkout|switch|reset|merge|cherry-pick|rebase|pull)\b/;
 const DENIAL = /^PreToolUse:\S+ hook error:\s*/;
+const STACK_START = /(?:^|[\s:'"\/\\])(?:start|serve|dev)(?=['"\s,;)]|$)/i;
+const STACK_STOP = /\b(?:Stop-Process|taskkill)\b|(?:^|[\s;&|])kill\s+(?:-\w+\s+)?[$\d]/i;
+const READY = /\b(?:ready|listening|compiled)\b|HTTP\/[\d.]+ 200/i;
+const LOCAL_TARGET = /localhost|127\.0\.0\.1/i;
+const WAIT_LOOP = /(?:^|[\s;&|(])(?:until|while)\b/;
 const REFUSAL = /still holds <|\brefused\b|is not set in state\.yaml|verify failed/i;
 
 /** The machine-local signatures: <Vault>/local/counter-signatures.txt; absent, or with a bad row, is never an error. */
@@ -946,6 +951,37 @@ export function analyseSession(file, sig = NO_SIG) {
     out.suites.push({ ts: c.ts, end: c.input?.run_in_background && c.bgEnd ? c.bgEnd : c.end ?? c.ts, minutes: durMin(c), head, nth: n, after_refusal: n > 0 && calls.some((r) => r.suite && r.denied && r.tree === c.tree && r.ts > last.get(head).ts && r.ts < c.ts && durMin(r) * 60 < 5) });
     nth.set(head, n + 1); last.set(head, c);
   }
+  // 4. stack_starts_and_idle: a server started in the background, until it is stopped, ended on its own, or last used
+  out.stacks = []; out.stack_iv = [];
+  const isStart = (c) => c.cmd !== null && !c.check.length && !c.denied && (c.input?.run_in_background || /Start-Process|nohup|\bstart\s+\/b/i.test(c.cmd)) && c.stmts.some((s) => !READER.test(s) && (STACK_START.test(s) || sig.stack.some((re) => re.test(s))));
+  const stops = calls.filter((c) => !c.denied && (c.name === 'TaskStop' || c.name === 'KillShell' || (c.cmd !== null && c.stmts.some((s) => STACK_STOP.test(s)))));
+  const uses = calls.filter((c) => !c.denied && !isStart(c) && (c.check.length || /^mcp__browser__|playwright/i.test(c.name)) && LOCAL_TARGET.test(JSON.stringify(c.input)));
+  const starts = calls.filter(isStart);
+  starts.forEach((s, i) => {
+    const stop = stops.find((x) => x.ts > s.ts);
+    const ended = s.input?.run_in_background && s.bgEnd && (!stop || s.bgEnd < stop.ts) ? s.bgEnd : null;
+    const horizon = ended ?? stop?.ts ?? Infinity;
+    const readyAt = Math.min(...[...calls.filter((x) => x !== s && !x.err && x.end > s.ts && x.end <= horizon && READY.test(x.text)).map((x) => x.end), ...notes.filter((n) => n.ts > s.ts && n.ts <= horizon && READY.test(n.text)).map((n) => n.ts)]);
+    const used = uses.filter((u) => u.ts > s.ts && u.ts <= horizon);
+    const lastUse = used.length ? Math.max(...used.map((u) => u.end ?? u.ts)) : null;
+    const ready = Number.isFinite(readyAt) ? readyAt : null;
+    const end = ended ?? stop?.ts ?? lastUse ?? s.ts;
+    out.stacks.push({
+      ts: s.ts, head: `${s.tree}#${tl.filter((e) => e.head && e.tree === s.tree && e.ts < s.ts).length}`, crashed: ended !== null && exitOf(s) !== 0,
+      restart: starts.slice(0, i).some((p) => p.tree === s.tree && s.ts - p.ts <= 15 * 60000 && !stops.some((x) => x.ts > p.ts && x.ts < s.ts)),
+      start_to_ready: ready === null ? null : (ready - s.ts) / 60000, ready_to_first_use: ready !== null && used.length ? (used[0].ts - ready) / 60000 : null,
+      last_use_to_stop: lastUse !== null && stop && !ended ? (stop.ts - lastUse) / 60000 : null,
+    });
+    out.stack_iv.push([s.ts, end]);
+  });
+  // 5. wait_ended_by_timeout: a monitor that expired, or a wait loop (a sleeping until/while) that ended with no match
+  out.waits = [];
+  for (const n of notes) { const m = /Monitor[\s\S]*?expired after (\d+)m/i.exec(n.text); if (m) out.waits.push({ ts: n.ts, kind: 'monitor_expired', minutes: Number(m[1]) }); }
+  for (const c of calls) {
+    if (c.cmd === null || c.denied || !WAIT_LOOP.test(stripCmd(c.cmd)) || !SLEEP.test(stripCmd(c.cmd))) continue;
+    const bg = c.input?.run_in_background === true;
+    if (bg ? c.bgEnd && (exitOf(c) !== 0 || /No matches found/i.test(c.bgText)) : exitOf(c) !== 0 || /No matches found/i.test(c.text)) out.waits.push({ ts: bg ? c.bgEnd : c.end ?? c.ts, kind: 'loop_no_match', minutes: durMin(c) });
+  }
   return out;
 }
 
@@ -972,6 +1008,10 @@ export function runCounters(parts) {
   const heads = new Map();
   for (const i of suites) heads.set(`${i.id}|${i.x.head}`, [...(heads.get(`${i.id}|${i.x.head}`) ?? []), i]);
   const extra = suites.filter((i) => i.x.nth > 0);
+  const stacks = inWin((a) => a.stacks);
+  const stackHeads = new Map();
+  for (const i of stacks) stackHeads.set(`${i.id}|${i.x.head}`, [...(stackHeads.get(`${i.id}|${i.x.head}`) ?? []), i]);
+  const waits = inWin((a) => a.waits);
   return {
     same_proof_same_head: { count: r1(sum(same, () => 1)), minutes: r1(sum(same, (x) => x.minutes)), pairs: same.map(({ x }) => ({ class: x.class, first: iso(x.first), again: iso(x.again), minutes: r1(x.minutes) })) },
     refused_calls: {
@@ -982,6 +1022,12 @@ export function runCounters(parts) {
       runs: r1(sum(suites, () => 1)), heads: heads.size, extra_runs: r1(sum(extra, () => 1)), extra_minutes: r1(sum(extra, (x) => x.minutes)), extra_after_refusal: r1(sum(extra.filter((i) => i.x.after_refusal), () => 1)),
       per_head: [...heads.values()].map((l) => ({ runs: r1(sum(l, () => 1)), minutes: r1(sum(l, (x) => x.minutes)), first: iso(Math.min(...l.map((i) => i.x.ts))) })),
     },
+    stack_starts_and_idle: {
+      starts: r1(sum(stacks, () => 1)), heads: stackHeads.size, max_starts_per_head: Math.max(0, ...[...stackHeads.values()].map((l) => l.length)),
+      restarts_after_crash: r1(sum(stacks.filter((i) => i.x.restart), () => 1)), crashed: r1(sum(stacks.filter((i) => i.x.crashed), () => 1)),
+      start_to_ready_min: r1(median(stacks.map((i) => i.x.start_to_ready), false) ?? NaN) || null, ready_to_first_use_min: r1(median(stacks.map((i) => i.x.ready_to_first_use), false) ?? NaN) || null, last_use_to_stop_min: r1(median(stacks.map((i) => i.x.last_use_to_stop), false) ?? NaN) || null,
+    },
+    wait_ended_by_timeout: { count: r1(sum(waits, () => 1)), minutes: r1(sum(waits, (x) => x.minutes)), items: waits.map(({ x }) => ({ kind: x.kind, minutes: r1(x.minutes), at: iso(x.ts) })) },
   };
 }
 
