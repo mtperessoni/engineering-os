@@ -7,14 +7,14 @@ Read when the Draft phase starts. One rule per line; the templates in `assets/ti
 Omit a section that has nothing to say, except the ones marked required.
 
 1. Title: `# <outcome or symptom, and where>`, at most about 80 characters, no solution-only title (required; it becomes the native title field).
-2. Stamp line, right under the title: `Authored by product-ticket 0.1.0 at <repo>@<sha12>; sources: <the request, its date; PRD and REQ ids; report>` (required). `<repo>` and `<sha12>` come from `references/recon.md` §2.
+2. Stamp line, right under the title: `Authored by product-ticket <version> at <repo>@<sha12>; sources: <the request, its date; PRD and REQ ids; report>` (required). `<version>` is the `eos-version` of this skill's SKILL.md; `<repo>` and `<sha12>` come from `references/recon.md` §2.
 3. `## Goal`: one or two sentences: who gets what, and why now (required).
 4. `## Problem`: at most three sentences of the concrete failure or need, from the request's facts.
 5. `## Decisions`: `<decision> — by <who>, <date or source>`; the owner's Clarify answers land here.
 6. `## Acceptance criteria`: `AC-n` lines, grammar in §2 (required).
 7. `## Business rules`: one `Key: value` line per limit, format, permission or state, each with its source; `Interface:` names new endpoints, fields, functions or events consumers will call.
 8. `## Out of scope`: at least one concrete exclusion, or `none: <reason>` (required).
-9. `## Reproduction` (bugs, required): the ten keys of §3. `## Failing check` (optional): an existing test or command at the stamp and its observed failure; never required, the consumer writes its own test first.
+9. `## Reproduction` (bugs, required): every key of §3. `## Failing check` (optional): an existing test or command at the stamp and its observed failure; never required, the consumer writes its own test first.
 10. `## Where in the code`: pointer lines, format in `references/recon.md` §3, or `none verified` (required).
 11. `## Contracts` and `Risk:`: only for consumers `git grep` cannot find (another service, a partner, a stored format): `consumer — additive or breaking — owner`.
 12. `## Must keep working`: one to three existing flows next to the change that must not regress, each verified in code (required).

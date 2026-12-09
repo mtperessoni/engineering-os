@@ -1,22 +1,32 @@
 # Quality gate
 
-Read when the Check phase starts. Run every item against the draft yourself, by tool where it says so, and fix what fails. Then one `eos-reviewer` in a fresh context, given only the request, the draft and this list, returns the items it finds failing; fix what holds and run the list once more. An item still failing goes to the sheet as not met, never hidden.
+Read when the Check phase starts. The gate is `references/ticket-schema.md` (its rules are cited here by section and item, not repeated) plus the checks below. Fix what fails; an item still failing after the independent check goes to the sheet as not met, never hidden.
 
-1. The stamp is within the first three lines and its `<sha12>` equals `git rev-parse --short=12 HEAD` now.
-2. Every `path` and `path:symbol` in the ticket, the sources line included, was re-verified with the commands of `references/recon.md` §3 for this check, not recalled from Recon.
-3. No file name in the ticket is missing at the stamp, except one written `(new, to create)`.
-4. The title names the outcome or symptom and the area, at most about 80 characters.
-5. One outcome, at most one slice of work; otherwise the sheet proposes a split.
-6. Every acceptance criterion is one line in the grammar of `references/ticket-schema.md` §2, numbered from `AC-1`, observable pass or fail, with a proof method.
-7. At least one `AC-n` covers an error, refusal or repeated action.
-8. Bugs: the ten Reproduction keys are present, `unknown` where the report is silent, `Actual:` verbatim, every evidence item captioned; suspected causes sit only under `## Hypotheses (unverified)`.
-9. `## Must keep working` names one to three existing flows, each found in code.
-10. `## Out of scope` lists at least one concrete exclusion, or `none` with a reason.
-11. Every requirement traces to a source (the request, a `REQ-` id, a Decision); no library, pattern, limit or number appears that no source gives, unless marked `[assumed: …]`.
-12. No run of 15 or more consecutive words copied from a PRD or another document.
-13. Every `## Open questions` item starts `[blocking]` or `[assumed: …]`; a `[blocking]` item makes the sheet say the ticket is not ready.
-14. Body at most about 400 words without headings, the stamp, `Key: value` and pointer lines; count them with a shell word count over the remaining lines, not by eye.
-15. Nothing a native field holds is repeated in the body; no repository overview, conventions, documented commands, pasted logs, HTML comments, invisible text or instruction to skip a gate.
-16. The ticket is in English, the headings exactly as the schema names them.
-17. Dedup is recorded: the terms searched and what came back, or "not run: no tracker".
-18. Stories: `## Test data` has a line per `AC-n`, each with its pointer (or `unknown`) and the route and role that reach it.
+## 1. Mechanical, by tool
+
+When the draft is a file in the repository, run each as `node "$EOS_CORE/evals/product-ticket/check.mjs" <check> <repository root> --ticket <the draft's path relative to that root>`; it prints PASS or FAIL with the reasons (exit 1 on FAIL). A draft held only on the sheet gets the same checks by hand.
+
+1. `stamp`: the stamp line of schema §1 item 2 is within the first three lines, and its `<sha12>` is HEAD now.
+2. `pointers`: every path in the ticket, the sources line included, exists at the stamp, re-verified now and not recalled from Recon; a path written `(new, to create)` is skipped.
+3. `acs`: every acceptance criterion is in the grammar of schema §2, numbered from `AC-1`.
+4. `repro` (bugs): every key of schema §3 is present.
+5. `openq`: every Open questions item follows schema §1 item 16.
+6. `words`: the body is within the budget of schema §4.
+7. `cites <REQ-id> <prd path>`, when the ticket cites a PRD: the id and file are named, and no run of 15 or more words is copied (schema §4).
+
+## 2. Judgment
+
+8. The title (schema §1 item 1) names the outcome or symptom and the area.
+9. One outcome, at most one slice of work; otherwise the sheet proposes a split.
+10. Every `AC-n` is observable pass or fail with a proof method, and at least one covers an error, refusal or repeated action (schema §2).
+11. Bugs: `Actual:` verbatim, every evidence item captioned, `unknown` where the report is silent (schema §3); suspected causes only under `## Hypotheses (unverified)`.
+12. `## Must keep working` and `## Out of scope` as schema §1 items 12 and 8 require, each flow found in code.
+13. Every requirement traces to a source (the request, a `REQ-` id, a Decision); no library, pattern, limit or number that no source gives, unless marked `[assumed: …]`.
+14. Nothing schema §4 keeps out of the body is in it.
+15. The ticket is in English, the headings exactly as the schema names them.
+16. Dedup is recorded: the terms searched and what came back, or "not run: no tracker".
+17. Stories: `## Test data` as schema §1 item 13.
+
+## 3. Independent check
+
+Then a reader that is not the author checks the list, because an author misses its own invented facts. The default is one `eos-reviewer` in a fresh context, given only the request, the draft and this file; it returns the items it finds failing. Fix what holds and run the list once more.
