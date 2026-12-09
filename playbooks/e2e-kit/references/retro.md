@@ -4,12 +4,12 @@ Read when: a run that wrote or ran a browser spec through a bound `e2e_kit` reac
 
 ## 1. Who and how much
 
-- **Who.** The agent `shared/dod.md` §1 names, because it holds what it read and what it missed. It returns at most 15 lines: added, left for the owner, gaps.
-- **Budget.** At most 10 minutes. What does not fit is listed for the next harvest, never squeezed in.
+- **Who.** The agent `shared/dod.md` §1 names, because it holds what it read and what it missed. It returns ([R-AGT-02]) what it added, what it left for the owner, and its gaps.
+- **Budget.** About 10 minutes by default, because the retro runs after the run's proof, at its Finish: what does not fit is listed for the next harvest rather than squeezed in.
 - **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
 - **A run that closes `partial` or parks at its ship sheet** also runs the spec-commit and catalog parts (§3, gated as docs and catalog only), with no stack; a change that needs the code gate waits for a retro with a stack, as a harvest item.
 - **Evaluation override** (`shared/resume.md` §5): the retro writes its findings to `<run>/work/kit-retro.md` and touches no kit.
-- **No owner's yes needed.** Additions to a Vault kit behind §4's gates are the exception R-SCOPE-01 names for the Kit retro: the owner chose this autonomy on 2026-11-27 (plan 068 D13). It covers the kit's own git only, never a client repository, a tracked suite or the tracker.
+- **No owner's yes needed** for additions behind §4's gates: the Kit retro's standing yes in `rules/index.md` (R-SCOPE-01; plan 068 D13).
 
 ## 2. What the run lacked
 
@@ -60,7 +60,7 @@ A retro that changes a line of code that exists (a page object that misled, a ca
    - If the fast-forward fails for good, move the files back from `<run>/work/kit-untracked/` and keep the clone; its path goes in the report.
    - If the kit moved meanwhile, redo once on its new HEAD. If it fails again, report the clone's path.
 5. **Clean up.**
-   - First unlink the clone's `node_modules` link on its own: `cmd /c rmdir <clone>\node_modules` on Windows, `rm <clone>/node_modules` elsewhere. A recursive or forced delete through a junction empties the kit's install for every session (`references/ui-traps.md`, a shared `node_modules`).
+   - First unlink the clone's `node_modules` link on its own: `cmd /c rmdir <clone>\node_modules` on Windows, `rm <clone>/node_modules` elsewhere. Why: the shared `node_modules` gotcha in `SKILL.md`.
    - Check that the kit's `node_modules` is still there, then remove the clone, unless step 4 kept it.
    - Stop every process the gates started, by PID ([R-OPS-01]).
 

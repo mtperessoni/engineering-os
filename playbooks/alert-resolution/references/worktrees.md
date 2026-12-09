@@ -21,4 +21,4 @@ One limit the list must say: a process whose only tie to the folder is its curre
 
 When the act names a file of the owner's workspace tool, refresh it after the batch with the skill whose description names that file; if no skill does, name the file on the list.
 
-A removal that fails, or a folder that stays behind because something holds a file, goes to the report with the tool's message. Never retry with force and never stop the holder to free the file.
+A removal that fails, or a folder that stays behind because something holds a file, goes to the report with the tool's message (`SKILL.md`, Hard limits).

@@ -4,7 +4,7 @@ Read when the Investigate phase starts.
 
 For what no process covers: an alert nobody wrote a file for, a red check or failed agent no live session owns, a process that misbehaves in a way its file does not explain, or a problem the owner named, alert or not.
 
-This skill's list of problems is not the limit of what you can solve. Think it through as an engineer would: nothing here is off limits to read, and any tool, command or idea that fits is fair, including a web search for an unfamiliar error or a tool's own documentation. Keep private details (names, tickets, tokens, client data) out of what you search ([R-OUT-01]).
+This skill's list of problems is not the limit of what you can solve. Think it through as an engineer would: nothing here is off limits to read, and any tool, command or idea that fits is fair, including a web search for an unfamiliar error or a tool's own documentation. Keep private details (names, tickets, tokens, client data) out of what you search, because a query leaves the machine and its provider keeps it.
 
 ## How
 
@@ -27,6 +27,6 @@ Most of these need no fix. First run `node "$EOS_CORE/tools/run-log/log.mjs" bri
 
 ## Keeping it light
 
-Take at most the 5 most recent items and give the others as a count. When an item needs heavy reading (a long transcript, a large log), hand the reading to one subagent of type `eos-executor` that returns at most 15 lines ([R-AGT-01], [R-AGT-03]). Read a transcript by searching for the error, never from the top.
+By default take the 5 most recent items and give the others as a count, because older red checks are usually settled by a later session (the `brief` above). When an item needs heavy reading (a long transcript, a large log), a subagent keeps it out of the main thread ([R-AGT-01], [R-AGT-02], [R-AGT-03]). Read a transcript by searching for the error, never from the top.
 
 When you find a false alarm from the cockpit itself, say which rule raised it and why it was wrong, as a numbered proposal under "Needs an answer": fixing the rule at its source helps more than clearing it here.
