@@ -305,3 +305,12 @@ test('plan 061: one build executor per repository, and a request after Finish is
   assert.match(fin, /Its plan is one item[^\n]*at G1\.9, shown, and it stops there/);
   assert.match(build, /`build-lines-<repo>\.txt`/);
 });
+
+// Plan 075 slice 6: a file the change needs inside the plan's modules is listed, not a stop; what adds behaviour, another
+// module, another repository or a contract is the choice that stops. A follow-up and product's size S keep their review.
+test('plan 075: a file inside the plan\'s modules is listed on the validate sheet and is no stop by itself', T, () => {
+  const validate = skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests'));
+  assert.match(validate, /A file the change needs inside the plan's modules is listed on the sheet and is not a stop by itself/);
+  assert.match(validate, /open choice \([^)]*a change that adds behaviour, another module, another repository or a contract beyond the plan/);
+  assert.doesNotMatch(validate, /a file or defect outside the plan/);
+});
