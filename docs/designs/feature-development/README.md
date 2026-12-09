@@ -22,7 +22,7 @@ Out of scope: defects found on the way (X-SCOPE, then `bug-resolution` as its ow
 
 ## 3. Shared steps with bug v0
 
-The feature playbook reuses the bug playbook's skills and extension points ([../bug-resolution/README.md](../bug-resolution/README.md) §4–§5): `playbook-runtime`, `ticket-intake` (`#recheck`), `ac-verification` (`#plan`, matrix and checker), `tdd-loop`, `e2e-reproduction` (`#rerun`), `ticket-communication`, `review-findings` and `code-review`, plus EP-workspace, EP-checks, EP-research, EP-tests, EP-review, EP-pr and EP-media. What is new here: `figma-analysis` (the one owner of frame reading; parity consumes its inventory), `delivery-slicing` (slices with file lists, minutes, tests, out-of-scope list, PR plan) and the AC → implementation → evidence map with state rows (loading, empty, error, disabled, permission denied, flag off).
+The feature playbook reuses the bug playbook's skills and extension points ([../bug-resolution/README.md](../bug-resolution/README.md) §4–§5): `playbook-runtime`, `ticket-intake` (`#recheck`), `ac-verification` (`#plan`, matrix and checker), `tdd-loop`, `e2e-reproduction` (`#rerun`), `ticket-communication`, `review-findings` and `code-review`, plus EP-workspace, EP-checks, EP-research, EP-tests, EP-review, EP-pr and EP-media. What is new here: `frame-analysis` (the one owner of frame reading; parity consumes its inventory), `delivery-slicing` (slices with file lists, minutes, tests, out-of-scope list, PR plan) and the AC → implementation → evidence map with state rows (loading, empty, error, disabled, permission denied, flag off).
 
 ## 4. Extension points
 
@@ -35,11 +35,11 @@ Source: Vault os-plan/research/historical-pattern-analysis.md (pattern IDs stay 
 | Owner behaviour | Evidence | Encoded as |
 |---|---|---|
 | "Validate everything with me before implementing", then "go ahead"; numbered answers | P03: ≈34 prompts in 16 of 30 sessions; P25 | One go-ahead sheet (G1.9); no human gate inside Build or Verify except `G-SLICE` |
-| "Test AC by AC and check every Figma item"; "100% green" | P02: 7 sessions, ≈19 prompts | AC map; G3.4 computes AC, state and parity coverage |
+| "Test AC by AC and check every design item"; "100% green" | P02: 7 sessions, ≈19 prompts | AC map; G3.4 computes AC, state and parity coverage |
 | Model new UI on the current canonical screen | P16; history §5 item 3 | Reuse map from `overlay:conventions.md` |
 | "Only one PR" | P04; history §6 | G1.9 item 3 (R-DEL-01 default) |
 | "Keep only this subtask's scope"; "why are we seeing another ticket's feature?" | P07, P17; history §5 item 4 | ACs scoped to the ticket; scope check; X4 |
-| Figma fidelity demanded in one period, "don't over-analyse Figma" in another | history §5 item 7 | Parity rows only when a frame exists; deviations decided at G1.9 |
+| Design fidelity demanded in one period, "don't over-analyse the design" in another | history §5 item 7 | Parity rows only when a frame exists; deviations decided at G1.9 |
 | Docs updated with the change (PRD, TRD) | P22: 5 sessions | EP-docs in the last slice |
 | Self-critique of the plan | P21: 5 sessions | Slicing step |
 | Reviewer before the PR; posts only after the owner's OK | P05, P06 | Ship sheet after review and revalidation |

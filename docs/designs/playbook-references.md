@@ -31,8 +31,7 @@ Owner: slice S3 of plan 002. Used by: all four playbooks unless the row says oth
 | `playbooks/_shared/state.yaml` | asset | creating the run | run-contract §4 | exists |
 | `playbooks/_shared/merged-subject.md` | reference | intake finds the ticket done or the PR merged, declined or superseded | run-contract §1, §9; each intake step | exists |
 | `playbooks/_shared/estimating.md` | reference | writing an estimate (scope line, go-ahead or review sheet, `X-SCOPE`); bug, feature, pr-review, doc-audit | run-contract §1, §9; each estimate item | exists |
-| `playbooks/_shared/host-bitbucket.md` | reference (variant) | `pr_host: bitbucket`, before the run's first PR-host call, reads included | run-contract §9; each PR-host step | exists |
-| `playbooks/_shared/host-github.md` | reference (variant) | `pr_host: github`, same trigger | same | exists |
+| `playbooks/_shared/host-<pr_host>.md` | reference (variant, one file per host) | `pr_host: <host>`, before the run's first PR-host call, reads included | run-contract §9; each PR-host step | exists |
 | `playbooks/_shared/outward.md` | reference | before rendering the first ship, replies or verdict item, or the first PR-host or tracker write | run-contract §9; each ship step | exists |
 | `playbooks/_shared/exceptions.md` | reference | an exit fires, or a loop hits its limit | run-contract §6, §8, §9; each Exits section | exists |
 | `playbooks/_shared/review-brief.md` | reference with a fillable brief | the review step; bug, feature, pr-feedback (not pr-review) | run-contract §9; each review step | exists |

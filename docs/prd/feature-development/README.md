@@ -18,7 +18,7 @@ It takes a ticket's new or changed behaviour to a tested change. It runs on its 
 | Build | the code, with unit and integration tests written first | only on a doubt |
 | Review | at most 3 rounds, stopping at the first with no Critical or High | only on a doubt |
 | Validate | diff, review and plan items | always: the tests start on the owner's ok |
-| Tests | unit and integration; e2e against the real API or through Playwright; the full suite once | only on a doubt |
+| Tests | unit and integration; e2e against the real API or through a browser test runner; the full suite once | only on a doubt |
 | Ship | push, PR and ticket comment, each drafted in full | always: nothing leaves before the answer |
 
 ## Goals

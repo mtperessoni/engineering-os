@@ -4,7 +4,7 @@
 
 ## Triggers
 
-The owner asks to review a teammate's pull request on Bitbucket or GitHub, in English or Portuguese, by PR links or numbers, a branch or a patch, maybe with a ticket key or a team reviewer agent's name:
+The owner asks to review a teammate's pull request on the PR host, in English or Portuguese, by PR links or numbers, a branch or a patch, maybe with a ticket key or a team reviewer agent's name:
 
 - "review PR 123"
 - "faz um review detalhado nesse pr"
