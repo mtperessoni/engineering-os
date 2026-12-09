@@ -1,8 +1,7 @@
 # Sheets and owner messages
 
 Read when: before writing the first sheet, stop, escalation or final message of the run (any message that hands control back to the owner), and before the first human gate is evaluated. Read it once per session; it stays in force to the end of the run.
-Part of the run contract: §5a, §7. The rest of the contract is `shared/run-contract.md`, whose "Before the first sheet" covers the scope line until this file is read. Before the first human sheet, look up the project's knowledge as §10 says (`shared/knowledge.md`), unless a mapping step already did.
-
+Part of the run contract: §5a, §7. The rest of the contract is `shared/run-contract.md`, whose "Before the first sheet" covers the scope line until this file is read.
 ### 5a. Human gates: standing answers and the outward count
 
 - **An answer that names no item** ("ok", "implement all that is needed") takes each item's recommended option, except an item the sheet itself left for later or for the owner (a backport, a ticket comment, "owner decides"): that item stays open and is asked again in one line before it runs (run-audit r2, C1). An answer to one item that names none of its options is asked again with the recommended option named, never read as its widest option (7 runs in the week to 2026-11-15).

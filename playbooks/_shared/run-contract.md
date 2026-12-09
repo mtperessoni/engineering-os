@@ -145,4 +145,4 @@ Each opens with "Read when: ..."; read it when that fires, not before.
 | `shared/final-message.md` | writing a message that hands control back: a sheet's summary, a stop, the final message (§7) |
 | `shared/sheets.md` (§5a, §7) | before the first sheet, stop, escalation or final message, and before the first human gate |
 | `shared/workspace.md` (§2a, §2b, §2c, §3) | a step makes or reuses a worktree, writes a reproduction or acceptance spec, writes the go-ahead's file list or a size-L plan, runs a bound check or starts a baseline |
-| `shared/knowledge.md` (§10) | the step that maps the area (context, impact or change map), or before the first human sheet when no step has mapped it |
+| `shared/knowledge.md` (§10) | the step that maps the area (context, impact or change map), and again when a check fails for a reason the run did not expect |
