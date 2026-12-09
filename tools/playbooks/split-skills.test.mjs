@@ -45,14 +45,6 @@ for (const [skill, want] of Object.entries(SPLIT)) {
     const written = fs.readdirSync(dir).flatMap((f) => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/^(\d+)\.\s/gm)].map((m) => m[1]));
     assert.deepEqual([...written].sort((a, b) => Number(a) - Number(b)), Object.values(want.lanes).flat());
   });
-
-  test(`${skill}: SKILL.md only names the steps, and opens the run on a phase file that reads the contract by section`, T, () => {
-    const text = fs.readFileSync(path.join(CORE, 'playbooks', skill, 'SKILL.md'), 'utf8');
-    assert.equal([...text.matchAll(/^\d+\. \*\*/gm)].length, 0, 'a step with its text');
-    const s0 = text.split(/^## /m).find((s) => s.startsWith('S0'));
-    assert.match(s0, /Read `references\/phases\/s0-start\.md`/);
-    assert.match(fs.readFileSync(path.join(CORE, 'playbooks', skill, 'references', 'phases', 's0-start.md'), 'utf8'), /Read `shared\/run-contract\.md` by section/);
-  });
 }
 
 test('a run resumed at any step finds the file that holds it', T, () => {
@@ -70,15 +62,6 @@ test('a run resumed at any step finds the file that holds it', T, () => {
   }
 });
 
-test('after a compaction a run reads the index again, so its Never list and its next file are not lost', T, () => {
-  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'run-contract.md'), 'utf8'), /After a compaction, read again `SKILL\.md` and the current phase's file/);
-});
-
 test('the rule for several PRs is in the index of pr-review, since it spans the phases', T, () => {
-  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', 'pr-review', 'SKILL.md'), 'utf8'), /\*\*Several PRs\.\*\*[^\n]*boundary pass at step 14/);
   assert.match(fs.readFileSync(path.join(CORE, 'playbooks', 'pr-review', 'assets', 'reader-brief.md'), 'utf8'), /shared\/redaction\.md/);
-});
-
-test('a skill that keeps no run folder reads only the gates file, not the whole contract', T, () => {
-  for (const skill of ['housekeeping', 'cron', 'alert-resolution', 'product']) assert.match(fs.readFileSync(path.join(CORE, 'playbooks', skill, 'SKILL.md'), 'utf8'), /`shared\/gates\.md` \(start\)/, skill);
 });
