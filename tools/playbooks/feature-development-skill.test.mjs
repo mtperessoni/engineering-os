@@ -220,7 +220,7 @@ test('plan 057 review: every later fix has an owner, and the build lines pass th
   assert.match(build, /per continuation/);
   assert.match(build, /existing test fails before the first edit[^.]*asked now/);
   assert.match(skill().slice(skill().indexOf('## Review'), skill().indexOf('## Validate')), /Medium or Low is fixed once when cheap, by the build subagent in the same continuation/);
-  // Plan 065: the dispatch names a deep type and why, never a model; the map is always a dispatch.
+  // Plan 065: the dispatch names a deep type and why, never a model; the map is a dispatch.
   assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /`eos-investigator`, read-only by its brief, because every later phase rests on the map/);
   assert.doesNotMatch(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /Do it yourself/);
 });
@@ -313,4 +313,29 @@ test('plan 075: a file inside the plan\'s modules is listed on the validate shee
   assert.match(validate, /A file the change needs inside the plan's modules is listed on the sheet and is not a stop by itself/);
   assert.match(validate, /open choice \([^)]*a change that adds behaviour, another module, another repository or a contract beyond the plan/);
   assert.doesNotMatch(validate, /a file or defect outside the plan/);
+});
+
+test('plan 075: the map is a dispatch; a ticket that names its files and links no frame also gets its plan drafted by the same investigator', T, () => {
+  const map = skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan'));
+  assert.doesNotMatch(map, /always a dispatch|however small/);
+  assert.match(map, /The map is a dispatch/);
+  assert.match(map, /names the files it changes and links no design frame[^.]*same investigator also drafts the plan[^.]*`step` line/);
+  const plan = skill().slice(skill().indexOf('## Plan'), skill().indexOf('## Build'));
+  assert.match(plan, /Unless the map investigator already drafted it/);
+});
+
+test('plan 075: a follow-up run and its one review', T, () => {
+  const fin = skill().slice(skill().indexOf('## Finish'));
+  assert.match(fin, /A follow-up that changes a non-test file still gets its one review over its diff[^.]*\[R-REV-01\]/);
+});
+
+test('plan 075: one answer line names the items it answers', T, () => {
+  const plan = skill().slice(skill().indexOf('## Plan'), skill().indexOf('## Build'));
+  assert.match(plan, /one `answer` line names the items it answers \(`items`\)/);
+  assert.doesNotMatch(plan, /an `answer` line per item/);
+});
+
+test('plan 075: product\'s size-S route skips the plan and the executors but not its one review', T, () => {
+  const p3 = fs.readFileSync(path.join(CORE, 'playbooks', 'product', 'references', 'phases', 'p3-build.md'), 'utf8');
+  assert.match(p3, /Work of size S[^\n]*gets no plan and no subagents[^\n]*It still gets its one review, by one `eos-reviewer` over its diff \(\[R-REV-01\]\)/);
 });
