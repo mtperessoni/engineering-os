@@ -23,7 +23,7 @@ test('no playbook but the cleanup one tells a run to remove a worktree', T, () =
 
 test('shared resources are started, never stopped, and a held port is waited for', T, () => {
   const ws = read('_shared', 'workspace.md');
-  assert.match(ws, /start one that is down and leave it up, listed in the report \(H-1\); never stop, restart, reinstall or delete one/);
+  assert.match(ws, /start one that is down and leave it up, listed in the report with the H-1 row's additions; never stop, restart, reinstall or delete one/);
   assert.match(ws, /at most 20 minutes\), then ask with the stop form of `shared\/exceptions\.md`/);
   const tests = read('feature-development', 'references', 'tests.md');
   // Plan 066: the subagent's limits live in the QA layer; the main thread's wait stays in tests.md.
