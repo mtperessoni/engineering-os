@@ -176,9 +176,14 @@ test('merge moves the guard out of a shared entry whose matcher misses a shell, 
 // Plan 078 slice 4 (decision 3, R-SAFE-01 yes): the outward writes R-OUT-01 names get a permission prompt in every profile.
 test('the ask rules cover PR creation, merge, review and comment on the host CLI, tracker writes, wiki writes and file sharing', T, () => {
   for (const want of ['Bash(gh pr create*)', 'Bash(gh pr merge*)', 'PowerShell(gh pr merge*)', 'Bash(rtk gh pr comment*)', 'mcp__claude_ai_ClickUp__clickup_create_task_comment', 'mcp__atlassian-rovo__createConfluencePage', 'mcp__claude_ai_Google_Drive__share_file']) assert.ok(ASK.includes(want), want);
-  for (const want of ['Bash(gh api*--method*)', 'Bash(gh api* -X *)', 'PowerShell(gh api*--input*)', 'Bash(rtk gh api* -f *)']) assert.ok(ASK.includes(want), want);
-  for (const want of ['Bash(gh pr close*)', 'Bash(gh pr ready*)', 'Bash(gh pr reopen*)', 'Bash(gh issue comment*)', 'Bash(gh issue create*)', 'Bash(rtk proxy gh pr merge*)', 'PowerShell(rtk gh pr merge*)', 'Bash(gh api* -f *)']) assert.ok(ASK.includes(want), want);
+  for (const want of ['Bash(gh api*--method*)', 'Bash(gh api* -X*)', 'PowerShell(gh api*--input*)', 'Bash(rtk gh api* -f*)']) assert.ok(ASK.includes(want), want);
+  for (const want of ['Bash(gh pr close*)', 'Bash(gh pr ready*)', 'Bash(gh pr reopen*)', 'Bash(gh issue comment*)', 'Bash(gh issue create*)', 'Bash(rtk proxy gh pr merge*)', 'PowerShell(rtk gh pr merge*)', 'Bash(gh api* -f*)']) assert.ok(ASK.includes(want), want);
   assert.ok(!ASK.includes('Bash(gh api*-f*)'), 'a -f inside a repository path is no body flag');
+  // gh's flag parser takes a short flag's value attached (-XPOST, -fbody=x), so the rule ends after the flag (review round 4).
+  const glob = (rule) => new RegExp(`^${rule.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+  const asks = (cmd) => ASK.some((r) => glob(r).test(`Bash(${cmd})`));
+  for (const cmd of ['gh api repos/o/r/issues/1/comments -fbody=done', 'gh api -XPOST repos/o/r/pulls/1/merge', 'gh api repos/o/r/issues/1/comments -f body=done']) assert.ok(asks(cmd), cmd);
+  assert.ok(!asks('gh api repos/o/my-fork/pulls/1'), 'a read whose path holds -f does not prompt');
   assert.ok(askRules(['clickup-acme']).includes('mcp__clickup-acme__clickup_update_task'), 'a project ClickUp server named on the command line');
   assert.ok(!ASK.some((r) => /clickup-acme/.test(r)), 'no project server by default');
   assert.ok(!ASK.some((r) => /gh pr (view|list|diff|checks)/.test(r) || /clickup_(get|search|find|filter)/.test(r)), 'reads never prompt');

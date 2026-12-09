@@ -14,7 +14,7 @@ At a gate the sheet holds the story and the message points to it. At Finish it i
 - {At a ship sheet or a Finish with a change} **Safe to ship:** {yes | no}: {why, in one line} ({confirmed | probable}, {E-id})
 - {Same} **ACs:** {n}/{n} confirmed; failed: {rows | none}; untested or partly met: {rows | none}; each confirmed row is proven by a command run against what the AC names, never a stand-in ({confirmed | probable}, {E-id})
 - {Same} **Side effects checked:** {what was checked and how}; not checked: {what | nothing} ({confirmed | probable}, {E-id})
-- {Only the other claims the owner decides on: the reproduction or proof, the cause, the change; about three, so the decision stays on one screen} ({confirmed | probable}, {E-id})
+- {Only the other claims the owner decides on: the reproduction or proof, the cause, the change; at most three, so the decision stays on one screen} ({confirmed | probable}, {E-id})
 - {Pointer to the sheet or report.md, and to each drafted body with its state and size: "drafted in ship/ticket-comment.md, 11 lines, not posted"} ({confirmed}, {E-id})
 - {Only when a deviation was taken since the last sheet: each one; at Finish, the run's defaults and deviations} ({confirmed}, E-{step}-dev-{n})
 - {At Finish} **Not done:** {the items of `report.md` Not done, as written there | none} ({label}, {E-id})
