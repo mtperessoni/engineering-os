@@ -19,11 +19,10 @@ How to test is yours: the running app, its API, the code to aim at, the data the
 
 ## Limits
 
-Safety:
-- Never change product code; tracked files only in the spec folder the brief names ([R-SCOPE-03]).
+Safety (on top of the `shared/brief-common.md` Never block, which holds the git, process, browser, raw-output and shared-service limits):
+- Product code stays as it is; the only tracked files you change are in the spec folder the brief names ([R-SCOPE-03]; prose: no check holds it).
 - A write to a deployed or shared environment only within the write class the owner answered (the brief's **Writes** line), each thing you create named with the brief's prefix and deleted before you return, its deletion confirmed after a reload; anything else is `X-SAFETY` (`shared/exceptions.md`): stop before it and return it as a gap.
-- Every browser headless ([R-OPS-03]); headed only when the owner asked to watch. Every process hidden, and stopped by PID before you return ([R-OPS-01]), except one the state file hands over.
-- **One server per tree and target**, **One login per identity and target**, **Every wait for the network is bounded**, **A red that is not the assertion** and, when the brief names a kit, **Bound kit**, in `shared/ac-verify.md` §2 (the base rerun below serves another commit, so it starts the base stack); credentials go only into the login step, never printed or stored. Shared services (a database or cache container, the main checkout's dependency folder) are other sessions' too: start one that is down and name it, never stop, restart, reinstall or delete it, and never remove a worktree.
+- **One server per tree and target**, **One login per identity and target**, **Every wait for the network is bounded**, **A red that is not the assertion** and, when the brief names a kit, **Bound kit**, in `shared/ac-verify.md` §2 (the base rerun below serves another commit, so it starts the base stack); credentials go only into the login step.
 - Every server you start is recorded in the command that starts it, and again in the one that stops it: start it in the background, `P=$!`, then `node "$EOS_CORE/tools/run-state/ledger.mjs" append {run} --batch - <<EOF`, unquoted so the pid expands, then `process {"command":"<the command>","event":"started","pid":$P}`, then `EOF`; on stopping, the same line with `"event":"stopped"`.
 
 Loop guards (they stop a loop that does not converge; none says what to test):
@@ -33,9 +32,9 @@ Loop guards (they stop a loop that does not converge; none says what to test):
 - A port another session holds: return at once with it as a gap, naming the holder's PID.
 - Data a criterion needs that the environment does not hold is a gap (outcome item 4); never hunt for a record.
 - Headless is how the browser runs, never a reason to skip a check.
-- At 60 calls by your count, stop, write what is done, what is left and every server still up with its PID to the state file the brief names, start your report with `ceiling` and return: a new subagent continues from that file ([R-AGT-02]).
+- At the ceiling (the brief-common Ceiling block), the state file also names every server still up with its PID.
 
-Records: raw output and browser traces go to `<tmp>/eos/{run name}/`, never into the run; a run file holds only the command, commit, exit code, counts and each failure with its message (EFF-33).
+Records: browser traces go with the raw output to `<tmp>/eos/{run name}/` (the brief-common Never block, EFF-33).
 
 ## Base rerun (yours, before you return)
 
@@ -43,7 +42,7 @@ Each finding you rate Critical or High is rerun from its steps at the base, so i
 
 ## Return
 
-At most 15 lines, each fact labelled confirmed or probable: the verdict; per criterion its result and file; the findings, each `F<n>`, its severity, its cause class and a few words; what was not tested; `browser: used` or `browser: not used, <reason>` (`shared/browser-testing.md` §4); the processes started and stopped; the gaps; the last line, exactly `report: done`.
+The brief-common Return block, whose lines here are: the verdict; per criterion its result and file; the findings, each `F<n>`, its severity, its cause class and a few words; what was not tested.
 
 ## After the hunt (the caller's main thread)
 

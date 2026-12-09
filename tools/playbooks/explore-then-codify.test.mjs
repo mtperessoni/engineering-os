@@ -33,7 +33,7 @@ test('one home for the method: four moves, a row per moment, headless, a login b
   const m = read(METHOD);
   assert.match(m, /headless/i);
   assert.match(m, /R-OPS-03/);
-  assert.match(m, /never typed/i);
+  assert.match(m, /a credential is not typed, read or printed/i);
   assert.match(m, /cookie|storage/i, 'reading cookies, storage or auth headers is forbidden by name');
 });
 
@@ -80,8 +80,9 @@ test('the agent knows what docs and helpers exist and loads them as it needs the
 // project's specs are; only reading or printing a secret stays forbidden.
 test('the browser tool runs set up the way the project specs are; only a secret in a result is forbidden', T, () => {
   const m = read(METHOD);
-  assert.match(m, /never returns or prints a cookie, a storage value or a header/);
-  assert.match(m, /by path \(the kit's session code or `--login-code`\), never by reading its values/);
+  assert.match(m, /returns and prints no cookie, storage value or header/);
+  assert.match(m, /by path \(the kit's session code or `--login-code`\), not by reading its values/);
+  assert.match(m, /The launcher refuses the storage and config tools/);
   for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
     assert.match(read(a), /never return or print a cookie, storage value or header/, a);
   }

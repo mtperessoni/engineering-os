@@ -59,4 +59,4 @@ Right after G-LEARN, and on every exit that ends the run: `final-message.md` (be
 - `partial`: a DoD item is unmet, or an exit fired (`X-DEP`, `X-BUDGET`, a handoff, and the rest of `shared/exceptions.md`).
 - `abandoned`: the owner stopped it.
 
-The final message is written from `shared/final-message.md` (outcome, the claims that matter, each with its label and every count as the sheet or report states it, a pointer to `report.md`, and the numbered choices of `report.md` Next, which end it; its time cites `E-Finish-snap`), with the label check run on it (run-contract §7), before the status is set.
+The final message is written from `shared/final-message.md` (its choices are `report.md` Next; its time cites `E-Finish-snap`), with the label check run on it (run-contract §7), before the status is set.

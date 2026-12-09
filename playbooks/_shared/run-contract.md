@@ -12,7 +12,7 @@ Elsewhere: the files of the second sentence above; §9 says when each is read, a
 
 - The main thread runs on the skill's `eos-main-tier` ([R-AGT-03]), which the session's launcher sets.
 - **The session is the main thread.** It runs the playbook's steps and dispatches the phases the playbook hands to subagents, each on its type's tier ([R-AGT-01], [R-AGT-03]); it is never itself a subagent that runs the whole playbook, because there every phase shares one long context on one model. Several subjects in one request: §1a.
-- `$EOS_CORE` is the Core checkout (`$env:EOS_CORE` in PowerShell). Core holds no machine path: the Vault location and the folders to search live in git-ignored `local/` files that the resolver reads.
+- `$EOS_CORE` is the Core checkout. Core holds no machine path: the Vault location and the folders to search live in git-ignored `local/` files that the resolver reads.
 - **Resolve the project** first:
   `node "$EOS_CORE/tools/which-lite.mjs" --cwd <the session's folder> --hint <the first PR URL or ticket key in the owner's prompt> --locate`
   (no `--hint` when the prompt has neither). It matches the hint, then the folder's git remotes, then the repositories below the folder (a workspace root, a `*-worktrees` folder), and prints the active project only: `id:`; `vault:` (this is `<Vault>`; absent for an in-repo project, which needs none); the `scope:` line, inside which all work stays ([R-PROJ-01]); `mode:`; the four named roots below; `repo: <key>`; and `checkout.<key>: <path>`, the main checkout (`<main>`) of each repository found. When it prints no `checkout.<key>` line (no `roots.yaml`, or no match), a step that needs `<main>` uses the folder the resolver ran in when that folder is the repository's checkout; otherwise that step stops as an `X-INFO` default listed on the sheet. `repo: ?` with `candidates:` is never a stop before the go-ahead: take the repository the ticket or PR implies, else the first candidate, and list it under Defaults taken. Exit 1 (`inbox/unregistered`) or 2 (ambiguous, or an unreadable registry): stop and tell the owner; never pick a project yourself, because a ticket read with another project's maps gives a confident, wrong answer.
@@ -140,7 +140,7 @@ Read when: before the first gate that waits (its sheet or final message), and wh
 
 ## 8. Missing information
 
-Before the go-ahead, a non-blocking gap takes a default (a missing binding takes its §2 default), listed under Defaults taken, and its dependent claims are `probable`; a blocker (a credential, an access or a decision only the owner can give, [R-ASK-01]) is asked at once, and a step that says "stop" still stops. After the go-ahead: `X-INFO` (`shared/exceptions.md`).
+Before the go-ahead, a non-blocking gap takes a default (a missing binding takes its §2 default), listed under Defaults taken, and its dependent claims are `probable`; a blocker ([R-ASK-01]) is asked at once, and a step that says "stop" still stops. After the go-ahead: `X-INFO` (`shared/exceptions.md`).
 
 ## 9. References read on demand
 
