@@ -13,6 +13,6 @@ This playbook has no PR host, so whether a PR moved is probable at best, from gi
 
 On a yes to close, read `shared/run-contract.md §4` for how a run closes, follow it for that run alone, then run its `ledger.mjs validate`. Never edit `state.yaml` by hand ([R-ART-01]).
 
-**`ALR-STUCK`.** A live session's background job has been silent for hours. List the processes to see whether the job is alive and working. If it is, say so; if it is gone, tell the owner the session is waiting for nothing. The session is someone's work: never stop it or its job from here.
+**`ALR-STUCK`.** A live session's background job has been silent for hours. List the processes to see whether the job is alive and working. If it is, say so; if it is gone, tell the owner the session is waiting for nothing.
 
 **`ALR-LEDGER`.** Run `ledger.mjs validate` on the run and report what it says. A broken last line or a cited file that is missing goes on the list with the cause you can see. Never write evidence that does not exist to clear the alert ([R-EVID-01]).

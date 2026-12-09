@@ -14,6 +14,4 @@ Each item carries a verdict the scan proved. Act with `node "$EOS_CORE/tools/ale
 
 A parent chain alone proves little: the audit found a live suite's 36 worker processes with a broken chain. So look at an `o` item's command before listing it, and say whose repository it names. An item you can explain as someone's running work is dropped from the list, with one line saying why.
 
-Stopping leftovers of other sessions is what R-OPS-01 allows this playbook, only through this tool. Never stop one by another route.
-
 If a process refuses to die or comes back, that is an investigation (`references/investigate.md`).
