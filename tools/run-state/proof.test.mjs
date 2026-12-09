@@ -79,6 +79,17 @@ test('ac: a criterion with no row, or whose row names no test verify stamped, is
   assert.match(acCheck(proofRun({ files: { 'intake.md': '# K-1\nNo criteria here.\n' } }), fakes).problems.join('\n'), /intake\.md names no acceptance criterion as AC-<n>/);
 });
 
+// Plan 076 final review F3: one green test must not stand for a criterion whose rows name another that never ran.
+test('ac: every test a criterion\'s rows name must be stamped green, a case row (AC-n.k) included', T, () => {
+  const two = MATRIX.replace('| unit | src/cart/total.test.ts | E-AC-1 |', '| unit + e2e | src/cart/total.test.ts, e2e/never-run.spec.ts | E-AC-1 |')
+    .replace(/(\| AC-2 [^\n]*\n)/, '$1| AC-2.2 | the empty cart in dark mode | e2e | e2e/dark.spec.ts | E-AC-2.2 | confirmed | |\n');
+  const r = acCheck(proofRun({ files: { 'verification/ac-matrix.md': two } }), fakes);
+  assert.equal(r.problems.length, 2, r.problems.join('\n'));
+  assert.match(r.problems[0], /^AC-1: no test its row names \(.*e2e\/never-run\.spec\.ts.*\) is stamped green/);
+  assert.match(r.problems[1], /^AC-2: no test its row names \(.*e2e\/dark\.spec\.ts.*\) is stamped green/);
+  assert.equal(r.mapped.has('AC-1'), false);
+});
+
 test('ac: a test stamped green at another SHA than the shipping HEAD is stale; a failing one is not green', T, () => {
   const stale = acCheck(proofRun(), { ...fakes, headOf: () => OLD }).problems;
   assert.equal(stale.length, 3);
@@ -148,12 +159,26 @@ test('review: the last review covered the shipping SHA, or only tests changed si
   assert.match(reviewCheck(proofRun({ ledger: [] }), fakes).problems.join('\n'), /no review line: the diff that ships has no independent review/);
   assert.match(reviewCheck(proofRun({ ledger: [REVIEW({ high: 1, result: 'fix' })] }), fakes).problems.join('\n'), /the last review round \(2\) has 0 Critical and 1 High open: fix them and recheck/);
   assert.match(reviewCheck(proofRun({ ledger: [REVIEW({ head: undefined })] }), fakes).problems.join('\n'), /the last review line names no head: append it with head: <the SHA the reviewer read>/);
-  const moved = { headOf: atShip, changedSince: () => ['src/cart/cart.test.ts', 'e2e/cart.spec.ts'] };
+  const moved = { headOf: atShip, changedSince: () => ['src/cart/cart.test.ts', 'e2e/cart.spec.ts'], addedSince: () => ['src/cart/cart.test.ts', 'e2e/cart.spec.ts'] };
   assert.deepEqual(reviewCheck(proofRun({ ledger: [REVIEW({ head: OLD })] }), moved).problems, [], 'only tests changed since the review');
   const code = { headOf: atShip, changedSince: () => ['src/cart/cart.ts', 'src/cart/cart.test.ts'] };
   assert.match(reviewCheck(proofRun({ ledger: [REVIEW({ head: OLD })] }), code).problems.join('\n'),
-    /fe: src\/cart\/cart\.ts changed since the reviewed cccccccccccc and is not a test: rerun the review over it/);
+    /fe: src\/cart\/cart\.ts, src\/cart\/cart\.test\.ts changed since the reviewed cccccccccccc and the review has not read them: rerun the review over them/);
   assert.deepEqual(reviewCheck(proofRun({ ledger: [REVIEW({ head: undefined, heads: { fe: SHIP } })] }), fakes).problems, [], 'heads by repository');
+});
+
+// Plan 076 final review F4, F11: a test edited after the review can loosen an assertion (R-TEST-03), and a file in a
+// test folder is not a test by its folder alone; a run with no worktree cannot be compared with its shipping HEAD.
+test('review: only a test added since the review is exempt; an edited test, a non-test file in a test folder or no worktree is named', T, () => {
+  const changed = ['e2e/cart.spec.ts', 'src/cart/cart.test.ts', 'api/specs/openapi.yaml'];
+  const o = { headOf: atShip, changedSince: () => changed, addedSince: () => ['e2e/cart.spec.ts', 'api/specs/openapi.yaml'] };
+  const p = reviewCheck(proofRun({ ledger: [REVIEW({ head: OLD })] }), o).problems.join('\n');
+  assert.match(p, /src\/cart\/cart\.test\.ts/, 'an edited test');
+  assert.match(p, /api\/specs\/openapi\.yaml/, 'a file in a test folder that is not a test');
+  assert.doesNotMatch(p, /e2e\/cart\.spec\.ts/, 'a spec written after the review');
+  const noTree = proofRun({ ledger: [REVIEW({ head: OLD })] });
+  fs.writeFileSync(path.join(noTree, 'state.yaml'), 'playbook: feature-development\nrepos:\n  fe:\n    base: abc\n');
+  assert.match(reviewCheck(noTree, o).problems.join('\n'), /no repository with a worktree in state\.yaml/);
 });
 
 test('review: after a base merge, a file the merge brought and the run does not change is not unreviewed code', T, () => {
@@ -253,4 +278,6 @@ test('ledger: a ticket-tester gate line that states a verdict must state the one
   const run = realRun({ playbook: 'ticket-tester' });
   assert.throws(() => append(run, 'gate', { id: 'G-REPORT', result: 'waiting', evidence: 'sheets/final.md', sheet: 'final', verdict: 'PASS' }),
     /verdict PASS refused: the records give PASS WITH NOTES \(checks\.mjs verdict\)/);
+  // Final review F6: how p5-verdict.md shows it (provisional while a D-row is open, a partial run's note) is the same verdict.
+  append(run, 'gate', { id: 'G-REPORT', result: 'waiting', evidence: 'sheets/final.md', sheet: 'final', verdict: 'PASS WITH NOTES (provisional) (partial: P4)' });
 });

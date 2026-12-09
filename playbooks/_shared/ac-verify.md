@@ -60,7 +60,7 @@ A criterion a user can observe in the UI is proved where the user sees it, becau
 
 ```markdown
 # AC matrix: <subject> at <repo>@<HEAD short SHA>[, <repo>@<short SHA>]
-Last review round read: <short SHA> (review <N>/M). Same as HEAD: <yes | no: only tests changed since>   (final verification only; `checks.mjs review` checks it from the last `review` line's `head`; any other change since reruns the review)
+Last review round read: <short SHA> (review <N>/M). Same as HEAD: <yes | no: only tests added since>   (final verification only; `checks.mjs review` checks it from the last `review` line's `head`; any other change since reruns the review)
 
 | ID | Expected | Method | Test | Evidence | Status | D-rows | Note |
 |---|---|---|---|---|---|---|---|

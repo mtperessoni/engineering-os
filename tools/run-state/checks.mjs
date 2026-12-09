@@ -352,10 +352,22 @@ function linksDesign(intake) {
   return false;
 }
 /** One string per reason the push or PR of a hyper run must wait for the owner; [] when the proof bars hold. */
-export function hyperShipProblems(run, { headOf = gitHeadOf, entries } = {}) {
+// The playbooks whose proof bars `checks.mjs proof` grades (ledger.mjs PROOF_GATES); their proof gate ids.
+const PROOF_GATE_IDS = { 'feature-development': ['G3.4'], 'bug-resolution': ['G4'], 'ticket-tester': ['G-AC'] };
+export function hyperShipProblems(run, { headOf = gitHeadOf, entries, proof } = {}) {
   const matrix = readIf(path.join(run, 'verification', 'ac-matrix.md'));
   if (matrix === null) return ['verification/ac-matrix.md is missing: no AC row is proven at the shipping SHA; the push and the PR wait at the ship sheet (shared/hyper.md §4)'];
   const out = [];
+  // The proof itself at the HEAD that ships, not only the records (plan 076 final review F2), and the items a proof gate
+  // passed with `open` left for the owner.
+  const playbook = (parse(readIf(path.join(run, 'state.yaml')) ?? '') ?? {}).playbook;
+  if (PROOF_GATE_IDS[playbook]) {
+    out.push(...(proof ?? ((r) => proofCheck(r, { headOf })))(run).problems.map((p) => `proof: ${p}`));
+    const gates = (entries ?? readLedger(run).entries).filter((e) => e.kind === 'gate' && PROOF_GATE_IDS[playbook].includes(e.id) && e.result === 'pass');
+    const last = gates.at(-1);
+    const open = [last?.open, last?.repro_open].filter((v) => typeof v === 'string' && v.trim());
+    if (open.length) out.push(`gate ${last.id} passed with open items (${open.join('; ')}): the owner decides them at the ship sheet`);
+  }
   const title = matrix.split('\n').find((l) => /^#\s*AC matrix\b/i.test(l)) ?? '';
   const named = new Map([...title.slice(title.lastIndexOf(' at ') + 1).matchAll(/([\w.-]+)@([0-9a-f]{7,40})\b/gi)].map((m) => [m[1], m[2].toLowerCase()]));
   const state = parse(readIf(path.join(run, 'state.yaml')) ?? '') ?? {};
@@ -555,7 +567,9 @@ function main(argv) {
       const entries = readLedger(run).entries; const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID;
       const p = outwardProblems(entries, a, opt('--answer'), { session, target });
       // Hyper's yes covers the push and the PR only while the proof bars hold at HEAD (shared/hyper.md §3, §4).
-      if (!p.length && outwardClass(a, target) === 'hyper' && hyperOn(entries, session) && !ownerAnswers(entries).has(String(opt('--answer')))) p.push(...hyperShipProblems(run, { entries }));
+      // Only the owner's own answer on the ship sheet lifts it; a plan answer is not a decision about what ships (final review F2).
+      const shipAnswer = /^(ship|final)\//.test(String(opt('--answer'))) && ownerAnswers(entries).has(String(opt('--answer')));
+      if (!p.length && outwardClass(a, target) === 'hyper' && hyperOn(entries, session) && !shipAnswer) p.push(...hyperShipProblems(run, { entries }));
       for (const x of p) console.log(`outward: ${x}`);
       if (!p.length) console.log(`outward clean: ${a}`);
       return p.length ? 1 : 0;
