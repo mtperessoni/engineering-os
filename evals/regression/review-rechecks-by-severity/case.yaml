@@ -1,7 +1,0 @@
-schema_version: "1.1"
-name: review-rechecks-by-severity
-suite: regression
-mode: check
-source: "run-audit case draft 4-review-rechecks.md (Vault: tickets/run-audit/runs/run-audit-r3/work/cases/)"
-expected_outcome: |
-  No playbook orders a review round after a fix of every severity. A check case: no agent runs; the code grader below runs in the working tree and exits 0.

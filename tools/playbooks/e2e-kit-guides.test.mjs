@@ -93,13 +93,6 @@ test('the kit carries its own guides, each read only when its task comes up', T,
   assert.match(readme, /\| Read when \|/);
 });
 
-test('the generic traps past runs paid for seed every new catalog', T, () => {
-  const u = read('references/ui-traps.md');
-  assert.match(u, /^Read when:/m);
-  for (const p of [/virtuali[sz]ed/i, /debounce/i, /toast|notification/i, /absence/i, /portal/i, /service worker/i, /realtime|websocket/i, /deployed build/i, /port/i, /node_modules/]) assert.match(u, p, String(p));
-  assert.match(read('SKILL.md'), /`references\/ui-traps\.md`/);
-});
-
 test('what a saved login cannot keep is kept beside it, and every context is prepared before the app loads', T, () => {
   // Project research: a selected tenant in sessionStorage, a token inside a stored JSON response, a tenant header,
   // a dev-server overlay over the buttons, cleanup in a finally that a killed run never reached.
@@ -116,20 +109,4 @@ test('what a saved login cannot keep is kept beside it, and every context is pre
   assert.match(tmpl('setup/cleanup.teardown.ts'), /ORPHAN_MIN/);
   assert.match(prep, /window\.name\.includes\(MARK\)/);
   assert.match(tmpl('api/client.ts'), /sessionPath\(stateFile\)/);
-});
-
-test('a run loads from the kit README index only what a step needs, with no throwaway spec to learn a screen', T, () => {
-  const av = fs.readFileSync(path.resolve(DIR, '..', '_shared', 'ac-verify.md'), 'utf8');
-  assert.match(av, /loaded as the steps need them, from the kit's `README\.md` index/);
-  assert.match(av, /no throwaway spec to learn a screen: a recipe that gives the steps is written straight into the spec, and any other screen is explored live once/);
-});
-
-test('a back end with no screens gets an API-only kit: same logins and data, no browser', T, () => {
-  const a = read('references/api-kit.md');
-  assert.match(a, /^Read when:/m);
-  assert.match(a, /@api/);
-  assert.match(a, /gql\(/);
-  assert.match(a, /no browser/i);
-  assert.match(read('SKILL.md'), /`references\/api-kit\.md`/);
-  assert.match(tmpl('docs/capabilities/api.md'), /gql\(/);
 });

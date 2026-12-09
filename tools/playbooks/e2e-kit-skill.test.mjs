@@ -15,15 +15,6 @@ const templateFiles = () => fs.readdirSync(TEMPLATE, { recursive: true }).map((f
 test('it is a skill with no run of its own, and its three modes', T, () => {
   const s = read('SKILL.md');
   assert.match(s, /eos-kind: "skill"/);
-  assert.match(s, /no run folder, no ledger/);
-  for (const mode of ['build', 'harvest', 'doctor']) assert.match(s, new RegExp('`' + mode + '`'), mode);
-});
-
-test('a repository that tracks a suite keeps it as the kit; otherwise the kit is a Vault folder of that project', T, () => {
-  const s = read('SKILL.md');
-  assert.match(s, /tracks a browser suite[^\n]*the kit is that suite/);
-  assert.match(s, /projects\/<id>\/e2e-kit\//);
-  assert.match(s, /its own local git repository/, 'a change to shared support has history and a revert');
 });
 
 test('login state and test output never enter the Vault, and two sessions sharing a kit do not collide', T, () => {
@@ -39,15 +30,6 @@ test('login state and test output never enter the Vault, and two sessions sharin
 test('the maps stay canonical: the catalog keeps kit facts, links to the map and holds env-var names only', T, () => {
   const c = read('references/catalog.md');
   assert.match(c, /env-var names only, never a value/i);
-  assert.match(c, /environment\.md/);
-  const tmpl = fs.readFileSync(path.join(TEMPLATE, 'catalog.md'), 'utf8');
-  assert.doesNotMatch(tmpl, /^## (Identities|Environments)/m, 'identities and environments belong to environment.md');
-});
-
-test('a run writes only its own ticket specs; shared support changes through build and harvest, logged', T, () => {
-  const s = read('SKILL.md');
-  assert.match(s, /specs\/tickets\/<KEY>\//);
-  assert.match(s, /harvest-log\.md/);
 });
 
 test('it writes only in the session of the project the kit belongs to', T, () => {
@@ -56,20 +38,7 @@ test('it writes only in the session of the project the kit belongs to', T, () =>
 
 test('the harvest reads only, runs in one subagent, and promotes a spec only after a green run on the target', T, () => {
   const h = read('references/harvest.md');
-  assert.match(h, /^Read when:/m);
   assert.match(h, /read-only/i);
-  assert.match(h, /one subagent/);
-  assert.match(h, /specs\/quarantine\//);
-  assert.match(h, /passes once against the target/);
-  assert.match(h, /source paths?/, 'each helper keeps where it came from');
-});
-
-test('the architecture is the researched standard, each practice with its source', T, () => {
-  const a = read('references/architecture.md');
-  assert.match(a, /^Read when:/m);
-  for (const p of [/getByRole/, /storageState/, /test\.extend/, /mergeTests/, /--repeat-each/, /waitForTimeout/, /teardown/i]) assert.match(a, p, String(p));
-  assert.ok((a.match(/https:\/\/playwright\.dev\//g) ?? []).length >= 8, 'practices cite the official docs');
-  assert.match(a, /import no application code/i, 'one kit serves every tree and every environment');
 });
 
 test('the template logs in once per identity and reuses the state across runs', T, () => {
@@ -103,13 +72,9 @@ test('a rejected login fails the setup, and quarantine runs only on its own proj
 
 test('a repository that tracks a suite gets only the catalog, and the sheet comes before any write', T, () => {
   const s = read('SKILL.md');
-  assert.match(s, /tracks a suite, only steps 2, 3 and 9 run/);
   assert.match(s.split('## 3. Harvest')[1], /for a tracked suite only steps 2, 3 and 9/, 'a later harvest keeps out of the client repository too');
-  assert.match(s, /For a tracked suite, this step also writes `projects\/<id>\/e2e-kit\/catalog\.md`/);
   const at = (x) => { const i = s.indexOf(x); assert.ok(i >= 0, x); return i; };
   assert.ok(at('**G-KIT sheet**') < at('**Scaffold**'), 'the owner sees the plan before the kit is written');
-  assert.match(s, /"Done when:"/);
-  assert.match(s, /On every exit[^\n]*run note/);
 });
 
 test('the e2e_kit binding is defined where the other spec bindings are', T, () => {

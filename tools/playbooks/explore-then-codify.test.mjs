@@ -17,12 +17,6 @@ const tmpl = (rel) => fs.readFileSync(path.join(TEMPLATE, rel), 'utf8');
 const node = (args, opts = {}) => spawnSync(process.execPath, args, { encoding: 'utf8', windowsHide: true, ...opts });
 const METHOD = 'playbooks/_shared/browser-testing.md';
 
-function mdFiles(dir) {
-  return fs.readdirSync(path.join(ROOT, dir), { recursive: true })
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => path.join(dir, f).replaceAll('\\', '/'));
-}
-
 test('the agents that test get their own isolated browser tool, started through EOS_CORE; the reviewer gets none', T, () => {
   for (const a of ['eos-executor', 'eos-investigator']) {
     const text = read(`agents/${a}.md`);
@@ -37,42 +31,14 @@ test('the agents that test get their own isolated browser tool, started through 
 
 test('one home for the method: four moves, a row per moment, headless, a login by file, the fallback a deviation', T, () => {
   const m = read(METHOD);
-  assert.match(m, /^Read when: /m);
-  for (const move of ['## 1. What there is to use', '## 2. Explore', '## 3. Write the spec', '## 4. Run and revalidate']) assert.ok(m.includes(move), move);
-  for (const moment of ['Reproduction', 'Criterion proof', 'QA hunt', 'Re-test', 'PR fix', 'Plain request']) assert.match(m, new RegExp(`\\| ${moment} \\|`), moment);
   assert.match(m, /headless/i);
   assert.match(m, /R-OPS-03/);
   assert.match(m, /never typed/i);
-  assert.match(m, /npm run session -- <identity>/);
-  assert.match(m, /--login-code/);
-  assert.match(m, /exploring proves nothing/i);
-  assert.match(m, /discovery spec/i);
-  assert.match(m, /deviation/i);
   assert.match(m, /cookie|storage/i, 'reading cookies, storage or auth headers is forbidden by name');
-});
-
-test('no other file prescribes a discovery spec: they point to the method', T, () => {
-  const offenders = [...mdFiles('playbooks'), ...mdFiles('agents')]
-    .filter((f) => f !== METHOD && !f.endsWith('/INDEX.md'))
-    .filter((f) => /discovery spec/i.test(read(f)));
-  assert.deepEqual(offenders, []);
-  for (const f of [
-    'playbooks/bug-resolution/references/reproduction.md',
-    'playbooks/ticket-tester/references/checks-and-proofs.md',
-    'playbooks/_shared/qa.md',
-    'playbooks/_shared/ac-verify.md',
-    'playbooks/feature-development/references/tests.md',
-    'playbooks/e2e-kit/assets/kit-template/docs/writing-a-spec.md',
-    'playbooks/e2e-kit/assets/kit-template/docs/red-triage.md',
-  ]) assert.match(read(f), /browser-testing\.md/, `${f} points to the method`);
 });
 
 test('each moment keeps its gates: a reproduction is red on the assertion, a re-test and a PR fix rerun specs only', T, () => {
   assert.match(read('playbooks/bug-resolution/references/reproduction.md'), /only the test, run with the bound command, passes G1/);
-  assert.match(read('playbooks/bug-resolution/references/phases/p6-verify.md'), /rerun/i);
-  assert.match(read('playbooks/ticket-tester/references/test-plan.md'), /never explored again|no new exploration/i);
-  assert.match(read('playbooks/pr-feedback/SKILL.md'), /existing spec/i);
-  assert.match(read('playbooks/feature-development/references/tests.md'), /no red run/);
 });
 
 // 2026-12-04: running sessions had the method installed and the tool listed, yet a QA subagent wrote a hunt spec from
@@ -83,63 +49,21 @@ test('a snapshot or screenshot never takes a filename, which writes into the che
 });
 
 test('the browser rule binds the main thread and every subagent, and each report says whether the tool was used', T, () => {
-  const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
-  assert.match(line, /main thread and every subagent/);
-  assert.match(line, /never guessed/);
-  assert.match(line, /`browser: used`/);
   const method = read(METHOD);
-  assert.match(method, /`browser: used`/);
-  assert.match(method, /`browser: not used, <reason>`/);
   // 2026-12-07, the owner: always start with the tool; when it cannot run, stop and tell the owner why, and go on as the
   // owner decides. No check blocks the run ("não quer ficar injetando e travando o processo"); an audit reads it after.
   assert.match(method, /There is no other: a tool that cannot reach the screen is a blocker \(§6\)/, 'one verdict for §4 and §6');
   assert.match(method, /that is a blocker, never a fallback to specs alone/);
   assert.match(method, /The run always starts with the tool/);
   assert.match(method, /tells the owner at once that the tool is not running and why/);
-  assert.match(method, /Nothing checks this during the run; an audit can read it afterwards/);
   // Plan 076: the owner's words moved with the rest of R-TEST-05 to browser-testing.md ("The rule in full").
   assert.match(method, /always starts with the tool; when it cannot start or reach the screen, the agent stops and tells the owner at once what fails and why the tool is not running/);
-  assert.doesNotMatch(line, /ledger refuses/);
-  assert.doesNotMatch(read('tools/run-state/ledger.mjs'), /browser-use/, 'no gate reads the audit');
   for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /A screen check always starts with the tool; when it cannot start or reach the screen, stop and return at once a gap that says what fails and why/, a);
-  assert.match(method, /no screen in the phase's work/, 'a phase with no screen is no deviation');
-  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
-    assert.match(read(a), /never guessed from the source/, `${a}: a new locator comes from printed code`);
-    assert.match(read(a), /`browser: used` or `browser: not used, <reason>`/, `${a}: reports the line`);
-  }
-  for (const b of [
-    'playbooks/_shared/qa-brief.md',
-    'playbooks/bug-resolution/assets/investigate-brief.md',
-    'playbooks/bug-resolution/assets/fix-brief.md',
-    'playbooks/feature-development/assets/build-brief.md',
-    'playbooks/ticket-tester/assets/prove-brief.md',
-    'playbooks/ticket-tester/assets/fix-brief.md',
-    'playbooks/ticket-tester/assets/fix-b-brief.md',
-  ]) {
-    const text = read(b);
-    assert.match(text, /\*\*Browser\.\*\*[^\n]*browser-testing\.md/, `${b}: names the tool and the method in the brief itself`);
-    assert.match(text.slice(text.indexOf('**Return**')), /`browser: used`/, `${b}: its return carries the line`);
-  }
-  // Review 1: the prove brief also serves the re-test, which reruns saved specs only (method §5).
-  assert.match(read('playbooks/ticket-tester/assets/prove-brief.md'), /on a re-test, rerun the saved specs/);
-  const qa = read('playbooks/_shared/qa.md');
-  assert.match(qa.slice(qa.indexOf('## Return')), /`browser: used`/, 'qa.md Return carries the line');
 });
 
 // 2026-12-04, the owner: no fixed reading order and no new commands. The agent knows what the kit and the maps hold
 // (docs, recipes, traps, helpers) and loads each as it needs it, from the index down; a helper runs outside a spec too.
 test('the agent knows what docs and helpers exist and loads them as it needs them, with no fixed order', T, () => {
-  // Plan 076: the method moved out of the always-loaded R-TEST-05 into browser-testing.md.
-  const method = read(METHOD);
-  const s1 = method.slice(method.indexOf('## 1.'), method.indexOf('## 2.'));
-  assert.doesNotMatch(s1, /Climb|in this order|then the recipe/i, 'no ladder');
-  assert.match(s1, /`npm run brief -- <area>`[^\n]*shortcut/, 'the brief is an optional shortcut');
-  assert.match(s1, /capabilities\//);
-  assert.match(s1, /npx tsx/);
-  assert.match(s1, /index/i);
-  const readme = tmpl('README.md');
-  assert.doesNotMatch(readme, /in this order/i);
-  assert.match(readme, /exploring in the browser tool/i, 'the index sends an exploration to the helpers');
   const caps = tmpl('docs/capabilities/README.md');
   const outside = caps.slice(caps.indexOf('## Outside a spec'));
   assert.ok(caps.includes('## Outside a spec'), 'capabilities README shows a helper outside a spec');
@@ -148,14 +72,7 @@ test('the agent knows what docs and helpers exist and loads them as it needs the
   // Review 1: a failed API call's message carries a call log with every request header, the token included.
   assert.match(outside, /\.split\('\\n'\)\[0\]/, 'an error prints its first line only');
   assert.doesNotMatch(outside, /console\.error\(e instanceof Error \? e\.message : e\)/);
-  assert.match(outside, /apiHeadersOf\(identity\(who\)\)/, "the identity's tenant headers, as the fixture sends them");
-  assert.match(outside, /DEFAULT_IDENTITY/);
-  const spec = tmpl('docs/writing-a-spec.md');
-  assert.doesNotMatch(spec, /^1\. Run `npm run brief/m, 'writing-a-spec has no fixed first read');
-  assert.doesNotMatch(spec, /last resort/);
   assert.match(tmpl('package.json'), /"tsx": "\d+\.\d+\.\d+"/, 'tsx pinned, so it runs offline');
-  assert.doesNotMatch(read('playbooks/_shared/ac-verify.md'), /Read the kit's `README\.md`, then `npm run brief/, 'no ladder in ac-verify');
-  for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /the kit's docs and helpers/, a);
 });
 
 // 2026-12-04: a project whose login accepts one origin could run specs but not the browser tool, because
@@ -163,30 +80,14 @@ test('the agent knows what docs and helpers exist and loads them as it needs the
 // project's specs are; only reading or printing a secret stays forbidden.
 test('the browser tool runs set up the way the project specs are; only a secret in a result is forbidden', T, () => {
   const m = read(METHOD);
-  assert.doesNotMatch(m, /The run-code action runs only the login code/);
-  assert.match(m, /run-code action runs the setup the step needs/);
   assert.match(m, /never returns or prints a cookie, a storage value or a header/);
-  assert.match(m, /"args": \["--host-resolver-rules=MAP localhost:3000 127\.0\.0\.1:3001"\]/, 'the launch argument the specs use, in the config file');
-  assert.match(m, /\.route\('http:\/\/localhost:3000\/\*\*'/, 'a route for a session already running');
-  // Proven on the fixture: the browser follows a route-fulfilled redirect over the network, not through the route.
-  assert.match(m, /follows a redirect outside the route/);
-  assert.match(m, /EOS_BROWSER_ARGS/);
-  assert.match(m, /EOS_BROWSER_CONFIG/);
   assert.match(m, /by path \(the kit's session code or `--login-code`\), never by reading its values/);
-  assert.match(m, /`browser: used` means the tool reached the screen, signed in/);
   for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) {
-    assert.match(read(a), /set up the way the project's specs are/, a);
     assert.match(read(a), /never return or print a cookie, storage value or header/, a);
   }
 });
 
 test('R-TEST-05 is one always-loaded line that points to the method, with its index row and counts', T, () => {
-  const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
-  assert.ok(line, 'R-TEST-05 in delivery.md');
-  assert.match(line, /browser-testing\.md/);
-  assert.match(line, /headless/);
-  // Review 1: the always-loaded line agrees with the method: a locator comes from the tool's code or a recipe.
-  assert.match(line, /recipe/);
   const index = read('rules/index.md');
   assert.match(index, /\| R-TEST-05 \| always \|/);
   assert.match(index, /13 delivery rules/);

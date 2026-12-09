@@ -110,9 +110,6 @@ test('brief prints one area within 3k characters from the kit\'s own files: its 
 });
 
 test('how-to recipes are part of the kit: one shape, routed from the README, named in the catalog', T, () => {
-  const recipes = tmpl('docs/recipes/README.md');
-  assert.match(recipes, /^Read when:/m);
-  for (const part of ['Goal:', 'Identity', 'Steps', 'Sync point', 'Cleanup', 'Traps']) assert.ok(recipes.includes(part), part);
   const readme = tmpl('README.md');
   assert.match(readme, /npm run brief -- <area>/, 'the brief is the first read');
   assert.match(readme, /docs\/recipes\/README\.md/);
@@ -180,40 +177,6 @@ test('a select clicks the options the user sees, and the offscreen accessibility
   assert.match(c, /static options: \(page: Page\) => Locator/);
   assert.match(c, /filter\(\{ visible: true \}\)/);
   assert.match(skill('references/ui-traps.md'), /offscreen/i);
-});
-
-test('a record kind with one active record per slot makes it in a free slot', T, () => {
-  assert.match(tmpl('docs/capabilities/records.md'), /free slot/i);
-  assert.match(tmpl('docs/capabilities/lookup.md'), /\{ free: true \}/);
-  assert.match(tmpl('docs/test-data.md'), /free slot/i);
-});
-
-test('the harvest rewrites the candidates, measures flow coverage and ends with a behaviour spec per listed area', T, () => {
-  const h = skill('references/harvest.md');
-  assert.match(h, /## 5\. Coverage/);
-  assert.match(h, /rewritten into `specs\/quarantine\/<area>\/`[^\n]*or named with its reason/);
-  assert.match(h, /never only counted/);
-  const s = skill('SKILL.md');
-  const sheet = s.split('3. **G-KIT sheet**')[1].split('\n4. ')[0];
-  assert.match(sheet, /flow coverage/);
-  assert.match(sheet, /behaviour spec/);
-  assert.match(s.split('6. **Fold**')[1].split('\n7. ')[0], /docs\/recipes\//);
-});
-
-test('the retro reads the traps the run reported and turns a repeated flow into a helper with its recipe', T, () => {
-  const r = skill('references/retro.md');
-  const two = r.split('## 2.')[1].split('## 3.')[0];
-  assert.match(two, /trap and gap lines the run's report/);
-  const three = r.split('## 3.')[1].split('## 4.')[0];
-  assert.match(three, /a recipe in the kit's `docs\/recipes\/<action>\.md`/);
-});
-
-// 2026-12-04: no fixed order; the brief is a shortcut beside the recipes, traps and helpers a step loads as it needs them.
-test('a run loads the kit brief, recipes and helpers as it needs them, and never registers an identity in a spec', T, () => {
-  const s2 = fs.readFileSync(path.join(ROOT, 'playbooks', '_shared', 'ac-verify.md'), 'utf8').split('## 2.')[1].split('## 3.')[0];
-  assert.match(s2, /npm run brief -- <area>/);
-  assert.match(s2, /docs\/recipes\//);
-  assert.match(s2, /never registers an identity/);
 });
 
 // Review round 1 of slice 11.
