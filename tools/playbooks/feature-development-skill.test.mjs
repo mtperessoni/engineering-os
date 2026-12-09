@@ -131,7 +131,7 @@ test('e2e is written only in the test phase, and unit and integration stay test-
 test('the test phase covers the whole API, the UI and every other test, with the suite once', T, () => {
   const t = read('references/tests.md');
   assert.match(t, /real API/i);
-  assert.match(t, /Playwright/);
+  assert.match(t, /e2e spec written once/);
   assert.match(t, /full suite once/i);
   assert.match(t, /Any fix whose diff changes a non-test file goes back to review for that diff only/);
 });
@@ -277,10 +277,24 @@ test('plan 061: the design spec is read by values once, at the Map, and every la
 test('plan 061: a request to test an open PR is routed, and testing and completing it verifies first', T, () => {
   const read4 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
   assert.match(read4, /An open PR[^.]*holds the implementation[^.]*only to test[^.]*ticket-tester/);
-  assert.match(read4, /\*\*Verify first\*\*[^\n]*writes only item 6, the design spec[^\n]*`references\/tests\.md` §2[^\n]*before the rest of Map/);
-  assert.match(read4, /intercepted/);
-  assert.match(read4, /detached worktree[^\n]*specs left uncommitted/);
-  assert.match(read4, /second Map dispatch keeps item 6/);
+  assert.match(read4, /\*\*Verify first\*\*, as `references\/verify-first\.md` says/);
+  // Plan 075: the paragraph is read when its trigger holds; the always-read text carries only the pointer.
+  const vf = read('references/verify-first.md');
+  assert.match(vf, /^Read when: /m);
+  assert.match(vf, /writes only item 6, the design spec[^\n]*`references\/tests\.md` §2[^\n]*before the rest of Map/);
+  assert.match(vf, /intercepted/);
+  assert.match(vf, /detached worktree[^\n]*specs left uncommitted/);
+  assert.match(vf, /second Map dispatch keeps item 6/);
+});
+
+test('plan 075: Evaluation only and Verify first are read when their trigger holds; the always-read text carries no tier sentence, date or anecdote', T, () => {
+  const ev = read('references/evaluation-only.md');
+  assert.match(ev, /^Read when: the opening request has a paragraph `Owner's standing answers for this evaluation:`/m);
+  assert.match(ev, /`sensitivity: public` and `pr_host: none`[^\n]*`standing: true`, outward items C/);
+  assert.match(skill(), /references\/evaluation-only\.md/);
+  assert.doesNotMatch(skill(), /sensitivity: public/, 'the evaluation paragraph is not in the always-read text');
+  assert.doesNotMatch(skill(), /\/model sonnet|% cheaper|ran past its call ceiling|on 20\d\d-\d\d-\d\d/);
+  assert.doesNotMatch(read('references/tests.md'), /saturated machine/);
 });
 
 test('plan 061: the plan asks once for every shared write, and never defaults against the owner\'s words', T, () => {
