@@ -195,3 +195,25 @@ test('wait_ended_by_timeout: an expired monitor and a wait loop that ended with 
   ], [expired]);
   assert.deepEqual(a.waits.map((w) => [w.kind, Math.round(w.minutes)]).sort(), [['loop_no_match', 10], ['monitor_expired', 15]]);
 });
+
+// 6. heavy_overlap_machine and parallel_sessions
+test('heavy_overlap_machine: a suite and a stack of two sessions of the machine that overlap, with the memory failure inside', T, () => {
+  const root = tmp();
+  try {
+    fs.mkdirSync(path.join(root, 'local'), { recursive: true }); fs.writeFileSync(path.join(root, 'local', 'counter-signatures.txt'), SIGFILE);
+    transcript(root, 's-1', [{ m: 5, cmd: 'server start', bg: true }, { m: 20, cmd: 'taskkill /PID 7' }]);
+    transcript(root, 's-2', [{ m: 10, cmd: 'suite run', dur: 600 }, { m: 12, cmd: 'echo x', out: 'memory-gone: allocation failed' }, { m: 13, cmd: 'echo y', out: 'heap out of memory' }]);
+    transcript(root, 's-3', [{ m: 50, cmd: 'suite run', dur: 60 }]); // after the run: no overlap, not parallel
+    project(root, [{ subject: 'T-1', from: 0, to: 40 }]);
+    const c = collectAll(root).runs[0].counters;
+    assert.equal(c.heavy_overlap_machine.pairs, 1);
+    assert.equal(c.heavy_overlap_machine.minutes, 10);
+    assert.deepEqual(c.heavy_overlap_machine.memory_failures.map((m) => m.count), [1, 1], 'a machine-local signature and a generic one');
+    assert.equal(c.parallel_sessions, true);
+    assert.equal(c.parallel_session_count, 1);
+    // alone on the machine: nothing overlaps
+    fs.rmSync(path.join(root, 'tx', 'c--repo', 's-2.jsonl'));
+    const alone = collectAll(root).runs[0].counters;
+    assert.deepEqual([alone.heavy_overlap_machine.pairs, alone.parallel_sessions], [0, false]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
