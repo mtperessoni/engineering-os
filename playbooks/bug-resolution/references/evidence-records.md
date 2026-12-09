@@ -8,7 +8,7 @@ Read when: step 10 writes `evidence/G1.md`; again at step 17 (§3) and step 20 (
 # G1 {ticket key or slug}
 - Method: {e2e | scripted API e2e | forced API failure | resolver test | render diff}; earlier methods not run: {method: why | none}
 - Test: evidence/repro/{file}; in the tree at {repro dir}/{file} | beside the code at {path}, untracked, because `repro` is e2e-only (`reproduction.md` §3a); command as bound: {command}; output with test names: evidence/repro/{output file}
-- Forced condition: {none | what was forced, at which boundary, and the `PRE` item it forces as `(PRE-n)` (`reproduction.md` §3); input from {a capture of this run | the ticket's own capture of the suspected cause: circular for the attribution, which stays probable until an independent check (`diagnosis.md` §3)}}
+- Forced condition: {none | what was forced, at which boundary, and the `PRE` item it forces as `(PRE-n)` (`reproduction.md` §3); input from {a capture of this run | the ticket's own capture of the suspected cause (`diagnosis.md` §3)}}
 - Steps: {numbered, as the test runs them}
 - Environment: {local stack at the base | entry of environment.md | default}, probe {pass at HH:MM | not run: why}
 - Build: {base SHA or deployed version}

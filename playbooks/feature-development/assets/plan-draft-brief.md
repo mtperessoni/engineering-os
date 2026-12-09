@@ -16,7 +16,7 @@ Read when: a subagent drafts the plan, in the map's dispatch (after the map brie
 1. Every AC has a change, a test and a proof method, in the map or on the sheet; nothing is left out without being named under out of scope.
 2. A user-facing change names its design source and the states and breakpoints it draws, or says "no design source" as open question 1 with a recommendation (`{skill}/shared/design-parity.md` §5).
 3. Every fact ends with `(confirmed, E-<id>)` or `(probable, E-<id>: what would confirm it)`, citing the ID of the map item or record that proved it ([R-EVID-01]; contract §7, the format the plan sheet's label check holds it to).
-4. One self-critique pass before you return: every AC covered, every regression risk checked, everything left out named; fix what it finds.
+4. Every AC covered, every regression risk checked and everything left out named, checked against the draft before you return.
 
 **Never.** Edit, commit or cut a branch; write any file but `sheets/plan.md` and your state file; ask the owner.
 

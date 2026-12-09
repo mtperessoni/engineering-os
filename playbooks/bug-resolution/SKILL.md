@@ -30,7 +30,7 @@ Each item leaves its evidence in the run, and the named tool refuses the gate wi
 4. **P-DESIGN**: when the symptom or the fix shows in a user-facing UI, the touched screens match the design source by values, in the states and at the breakpoints the design draws or a criterion names, through a parity spec the project's e2e runner runs green at the shipping SHA (`shared/design-parity.md`). The source is the one the ticket links or the `design` binding names, else a known good commit for a visual regression; with none, the go-ahead says "no design source" and the owner decides. A bug with no user-facing UI has no design bar (`User-facing UI: no`). `checks.mjs design`.
 5. **P-REGRESSION**: the regression test red at the base and N of N green at HEAD; at the shipping HEAD, the related tests, lint, types, build and the touched flows' e2e green or failing only as the baseline does, the full suite once against the baseline, and an independent review of the diff that ships with no Critical or High open. Graded by `checks.mjs g4` over the block `verify.mjs` writes (the ledger refuses a G4 pass otherwise) and `checks.mjs review`. A check not run is named on the ship sheet, not green.
 
-**The gate.** G4 needs `checks.mjs g4 <run>` and `checks.mjs proof <run>` both clean; the ledger refuses a G4 pass otherwise, unless the line's `repro_open` or `open` names what the owner decides on the ship sheet: the reproduction, unmet criteria and design rows only, not another red check or a missing review.
+**The gate.** G4 passes only with `checks.mjs g4 <run>` and `checks.mjs proof <run>` both clean, or with what the owner decides on the ship sheet left open as the G4 line of `references/phases/p6-verify.md` says.
 
 ## Hard limits
 
@@ -45,7 +45,7 @@ Each item leaves its evidence in the run, and the named tool refuses the gate wi
 
 - A red on a selector, a login the test cannot drive, a timeout before the symptom or the environment is a broken test, not a reproduction: read the failing assertion from the runner's own output, not a summary (`references/reproduction.md` §4; plan 056).
 - A credential the app rejects is no broken test, since no attempt fixes it: stop at the first rejection and ask ([R-ASK-01]; 2026-11-09).
-- An input copied from the ticket's own capture (its pasted payload, its screenshot of a null field) makes the red circular: it shows how the code reacts to that input, not that the base produces it, so the attribution stays probable until a check of this run discriminates (plan 056).
+- An input copied from the ticket's own capture (its pasted payload, its screenshot of a null field) makes the red circular, so the attribution stays probable as `references/diagnosis.md` §3 says (plan 056).
 - A forced condition (interception, a mocked response, a fault switch) proves G1 only for a `PRE` item that reports it; elsewhere it serves the diagnosis. `checks.mjs g1` refuses it (plan 056).
 - A guessed role, tenant or record hides the defect and reads as "cannot reproduce": confirm each default before saying so (`references/reproduction.md` §5, read at step 9).
 - An intermittent bug, red k of N at the base: the default rerun count proves little against a low rate, so propose a higher one, or a test that forces the race, on the go-ahead with its reason (plan 076, decision 7).
@@ -55,7 +55,7 @@ Each item leaves its evidence in the run, and the named tool refuses the gate wi
 - **Go-ahead (G2):** the reproduction, the diagnosis, the fix map with callers and risks, each criterion's proof, the design source, the depth proposed with its reason, the estimate. A criterion that differs from the design is item 8 (`shared/design-parity.md` §1). An analysis-only request ends here; "don't change anything" forbids tracked changes, not the untracked reproduction.
 - **Ship (G5):** the proof bars' verdict, review N/M, then each outward action on its own answer; a push and PR asked for in the go-ahead's answer run as `shared/sheets.md` §5a says, and `--hyper` as `shared/hyper.md` says (read at step 6 when asked).
 - Ask at once ([R-ASK-01]) when an exit of `shared/exceptions.md` fires (read it then), and when an input only the owner can give is missing or rejected (an identity, a `PRE` the run's access cannot meet, an unclear `STEP`): the pre-flight question G-PRE, before any test is written, because a wrong role or base found after the work costs the whole run (plan 056); when a spec does not perform a ticket item as written (the fidelity question); when no reproduction runs (the reproduction sheet, G-REPRO), because a diagnosis without one is an inference; when another team owns the cause (the handoff sheet, G-HANDOFF).
-- **Routes:** a fix that changes a contract between repositories or a data model has no route here: report the diagnosis as a size-L delivery ([R-DEL-05]) and go to Finish. A second defect goes on the sheet's "Other findings", not into this fix ([R-DEL-03]).
+- **Routes:** ask at once when the fix would change a contract between repositories or a data model, recommending the diagnosis as a size-L delivery ([R-DEL-05]) and Finish. A second defect goes on the sheet's "Other findings", not into this fix ([R-DEL-03]).
 
 ## Phases
 

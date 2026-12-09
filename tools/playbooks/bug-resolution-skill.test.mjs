@@ -39,7 +39,7 @@ test('the full suite runs every time, once, at the shipping HEAD, through verify
   const p6 = bug('references', 'phases', 'p6-verify.md');
   assert.match(p6, /The full suite runs every time/);
   assert.match(p6, /verify\.mjs suite/);
-  assert.match(p6, /refuses while a `process` line of the run is still up/);
+  assert.match(p6, /stopped \(`shared\/workspace\.md` §3 item 6\)/, 'the suite refusal beside a stack is cited, stated in workspace §3');
   assert.doesNotMatch(bug('assets', 'ship.md'), /^0\.s /m);
   assert.match(bug('references', 'evidence-records.md'), /written only by `verify\.mjs`/);
   assert.match(shared('estimating.md'), /suite's last known duration/);
@@ -50,7 +50,7 @@ test('the full suite runs every time, once, at the shipping HEAD, through verify
 test('the full suite may run before the e2e at the final HEAD when the run would wait, and stands only while HEAD does not move', T, () => {
   const p6 = bug('references', 'phases', 'p6-verify.md');
   assert.match(p6, /its result stands only while HEAD does not move: a commit after it makes G4 ask for a rerun/);
-  assert.match(p6, /refuses while a `process` line of the run is still up/);
+  assert.match(p6, /stopped \(`shared\/workspace\.md` §3 item 6\)/, 'the suite refusal beside a stack is cited, stated in workspace §3');
   assert.doesNotMatch(p6, /small fix|few files/i);
 });
 

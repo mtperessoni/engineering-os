@@ -22,7 +22,8 @@ test('feature-development: the QA layer carries the loop limits, not only the ty
 
 test('feature-development: map and review name their types, with the design connector as the map\'s exception', T, () => {
   const s = feature('SKILL.md');
-  assert.match(s, /One read-only subagent of type `eos-reviewer` over/);
+  assert.match(s, /\*\*Review\*\* \(rounds: Done when 3\)/);
+  assert.match(read('_shared', 'review-brief.md'), /of type `eos-reviewer`, over the combined diff/, 'the reviewer type is named once, in review-brief §1');
 });
 
 test('ticket-tester: a spec explores first, and proofs keep the stricter rerun', T, () => {
