@@ -620,7 +620,11 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
       const walkCode = (dir) => { for (const e of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
         if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
         const p = path.join(dir, e.name);
-        if (e.isDirectory()) walkCode(p); else if (/\.(mjs|md)$/.test(e.name)) code.push({ abs: p, rel: path.relative(root, p).split(path.sep).join('/') });
+        if (e.isDirectory()) walkCode(p); else {
+          const rel = path.relative(root, p).split(path.sep).join('/');
+          // code, text, and under tools/ the fixture data (a copy of a machine list is vendor words too)
+          if (/\.(mjs|md)$/.test(e.name) || (rel.startsWith('tools/') && /\.(txt|json)$/.test(e.name))) code.push({ abs: p, rel });
+        }
       } };
       for (const sub of ['tools', 'agents', 'rules']) walkCode(path.join(root, sub));
       const seen = new Set();

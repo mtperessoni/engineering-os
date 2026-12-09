@@ -1,24 +1,10 @@
-review-pr	review	review
-my-code-review	review	review
-code-review	review	review
-my-grooming	grooming	grooming
-my-sdd	grooming	grooming
-acceptance-criteria-verify	grooming	AC verification
-my-ac-review	grooming	AC verification
-create-component	feature	scaffolding
-create-hook	feature	scaffolding
-create-context	feature	scaffolding
-add-graphql-operation	feature	scaffolding
-antd-styling	feature	styling
-write-tests	tests	test writing
-tdd-workflow	tests	test writing
-new-ticket-worktree		worktree setup
-create-pr		PR creation
-worklog		worklog
-@kw	tooling	starter[- ]kit|\bai-kit\b|my-ticket workflow|\/my-eval|pr-agent
-@kw	security	npm audit|dependabot|snyk
-@kw	feature	figma
-@kw	tests	\bjest\b
-@kw	env	docker|redis|\bnx\b|npm (i|install)|node_modules|eslint|tsc
-@tool	tracker	jira
-@tool	e2e	playwright
+zorkreview	review	review
+zorkplan	grooming	grooming
+zorkmake	feature	scaffolding
+zorkpr		PR creation
+zorkwork		worktree setup
+@kw	tooling	zorkkit
+@kw	feature	zorkdesign
+@kw	tests	zorkspec
+@tool	tracker	zorkissue
+@tool	e2e	zorkbrowser
