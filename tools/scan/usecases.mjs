@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { locateVault } from '../lib/locate.mjs';
 
 const KEY_RE = /\b([A-Z][A-Z0-9]{1,9})-(\d{1,6})\b/g;
 // Prefixes that look like ticket keys but are standards, encodings or this plan's own ids.
@@ -17,30 +18,33 @@ export const IDLE_CAP_MIN = 15;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 
 const KW = {
-  tooling: /engineering[- ]os|starter[- ]kit|\bai-kit\b|claude\.md|settings\.json|statusline|my-ticket workflow|\/my-eval|skill-creator|pr-agent/i,
+  tooling: /engineering[- ]os|claude\.md|settings\.json|statusline|skill-creator/i,
   admin: /\bworklog\b|semana passada|last week|what did i work|timesheet|prs? mergead|merged prs|pr aberto|open prs?\b|status (of|do|da) (the )?pr/i,
   review: /\breview\b|\brevis(ar|e|ão|ao)\b|code[- ]review/i,
   prFeedback: /(pr|review)\s+comments?|coment[áa]rios?|address (the )?(review |pr )?comments|reply to|respond(er)? (to |aos? )?coment|feedback (on|from) (the )?pr/i,
-  security: /vulnerab|security|\bcve\b|\baudit\b|npm audit|dependabot|snyk/i,
+  security: /vulnerab|security|\bcve\b|\baudit\b/i,
   bug: /\bbugs?\b|\bfix(es|ed|ing)?\b|\bbroken\b|\berrors?\b|\berro\b|\bcrash|regress|reproduc|reproduz|not working|n[ãa]o funciona|quebr|\bfalh|wrong|incorrect|should not|shouldn't|causa raiz|root cause|diagn[óo]stic|diagnos|\bproblema\b|corrig/gi,
-  feature: /implement|\bfeature\b|figma|\bstory\b|new (screen|page|component|drawer|modal|field|column|button|tab)|\bcriar\b|\bnov[oa]s?\b|\badd (a|an|the|new)\b|build (the|a)|planejamento|planning/gi,
-  tests: /\btests?\b|\bspecs?\b|coverage|cobertura|\bjest\b|unit test/gi,
-  env: /pipeline|\bci\b|\bbuild\b|deploy|docker|redis|\bnx\b|npm (i|install)|node_modules|\blint\b|eslint|tsc|type[- ]check|codegen/gi,
+  feature: /implement|\bfeature\b|\bdesign\b|\bstory\b|new (screen|page|component|drawer|modal|field|column|button|tab)|\bcriar\b|\bnov[oa]s?\b|\badd (a|an|the|new)\b|build (the|a)|planejamento|planning/gi,
+  tests: /\btests?\b|\bspecs?\b|coverage|cobertura|unit test/gi,
+  env: /pipeline|\bci\b|\bbuild\b|deploy|container|\binstall\b|dependenc|\blint\b|type[- ]check|codegen/gi,
   investigation: /\bwhy\b|explain|how does|what is|investigat|analy[sz]e|por ?que|como funciona|entender|understand|feasib|estimate|spike|impacto|impact/gi,
 };
-const SKILL_KIND = {
-  'review-pr': 'review', 'my-code-review': 'review', 'code-review': 'review',
-  'my-grooming': 'grooming', 'my-sdd': 'grooming', 'acceptance-criteria-verify': 'grooming', 'my-ac-review': 'grooming',
-  'create-component': 'feature', 'create-hook': 'feature', 'create-context': 'feature', 'add-graphql-operation': 'feature', 'antd-styling': 'feature',
-  'write-tests': 'tests', 'tdd-workflow': 'tests',
-};
-export const SKILL_CATEGORY = {
-  'new-ticket-worktree': 'worktree setup', 'write-tests': 'test writing', 'tdd-workflow': 'test writing',
-  'create-pr': 'PR creation', 'create-component': 'scaffolding', 'create-hook': 'scaffolding', 'create-context': 'scaffolding',
-  'add-graphql-operation': 'scaffolding', 'antd-styling': 'styling', 'my-grooming': 'grooming', 'my-sdd': 'grooming',
-  'review-pr': 'review', 'my-code-review': 'review', 'acceptance-criteria-verify': 'AC verification', 'my-ac-review': 'AC verification',
-  worklog: 'worklog',
-};
+// A person's own skills are a machine fact: their kind and category are rows of <Vault>/local/skill-kinds.txt
+// (`<skill><TAB><kind><TAB><category>`, kind feature|review|grooming|tests). Core knows no skill by name.
+const SKILL_KIND = {};
+export const SKILL_CATEGORY = {};
+/** The machine's skill rows from the text of its list; a bad row is skipped. */
+export function useSkillKinds(text) {
+  for (const k of Object.keys(SKILL_KIND)) delete SKILL_KIND[k];
+  for (const k of Object.keys(SKILL_CATEGORY)) delete SKILL_CATEGORY[k];
+  for (const l of String(text ?? '').split(/\r?\n/)) {
+    const [skill, kind, category] = l.split('\t').map((x) => x?.trim());
+    if (!skill || skill.startsWith('#') || !kind) continue;
+    SKILL_KIND[skill] = kind;
+    if (category) SKILL_CATEGORY[skill] = category;
+  }
+}
+try { useSkillKinds(fs.readFileSync(path.join(locateVault({ core: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..') }).vault, 'local', 'skill-kinds.txt'), 'utf8')); } catch { /* no list: no skill is classified by name */ }
 export const PLAYBOOK = {
   bug: 'bug-resolution', feature: 'feature-development', review: 'code-review', security: 'security',
   'pr-feedback': '— (candidate: review feedback loop)', grooming: '— (feature-development intake, or candidate)',

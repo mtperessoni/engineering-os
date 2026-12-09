@@ -1,7 +1,10 @@
 // Offline tests for the use-case scan. Fixtures are synthetic; no transcript is read.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scanLines, classify, aggregate, redact, finalize } from './usecases.mjs';
+import { scanLines, classify, aggregate, redact, finalize, useSkillKinds } from './usecases.mjs';
+
+// Core knows no skill by name: a person's own skills are rows of their machine's list.
+useSkillKinds('create-component\tfeature\tscaffolding\nmy-grooming\tgrooming\tgrooming\n');
 
 const T = { timeout: 5000 };
 const ts = (m) => new Date(Date.UTC(2026, 9, 10, 9, m)).toISOString();
@@ -56,7 +59,7 @@ test('PR feedback, grooming, investigation and tooling are their own kinds', T, 
   assert.equal(classify(scanLines([human(0, 'address the PR comments and reply'), toolUse(1, 'e', 'Edit')], 'a')).kind, 'pr-feedback');
   assert.equal(classify(scanLines([human(0, '/my-grooming AB-9'), skillAttr(1, 'my-grooming')], 'b')).kind, 'grooming');
   assert.equal(classify(scanLines([human(0, 'why does the graph refetch twice? explain')], 'c')).kind, 'investigation');
-  assert.equal(classify(scanLines([human(0, 'update the ai starter kit installer'), toolUse(1, 'e', 'Edit')], 'd')).kind, 'tooling');
+  assert.equal(classify(scanLines([human(0, 'update the engineering-os installer'), toolUse(1, 'e', 'Edit')], 'd')).kind, 'tooling');
 });
 
 test('slash commands are read from command tags', T, () => {
