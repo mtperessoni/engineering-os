@@ -144,6 +144,13 @@ test('suite_runs_per_head: runs per HEAD of a tree, and whether a quick refusal 
   assert.notEqual(a.suites[1].head, a.suites[2].head, 'a commit is another HEAD');
   assert.equal(a.suites[1].minutes, 10);
 });
+test('suite_runs_per_head: a suite that ran and found failures (verify failed, exit 1) is a run, never a refused call', T, () => {
+  const a = run([
+    { m: 0, cmd: 'suite run', err: 1, out: 'Exit code 1\nverify: Full suite: new: src/a.test.ts > x\nverify failed: evidence/final.md at abcdef123456', dur: 600 },
+    { m: 11, cmd: 'suite run', err: 1, out: 'Exit code 1\nverify: Full suite: refused: <url> has no value', dur: 2 },
+  ]);
+  assert.equal(a.suites.length, 1, 'the failing run counts, the refusal does not');
+});
 test('the run record sums refusals and suite runs over its window', T, () => {
   const root = tmp();
   try {
