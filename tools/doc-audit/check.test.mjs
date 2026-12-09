@@ -571,12 +571,16 @@ test('the tool-term check allows the built-in adapter paths without any allow ro
     'tools/lib/x.mjs': '// zorblax in a tool\n',
     'tools/lib/x.test.mjs': '// zorblax in a test\n',
     'tools/cockpit/y.mjs': '// zorblax in the cockpit\n',
-    'tools/alerts/scan.mjs': '// zorblax in the process-table scanner\n',
+    'tools/alerts/scan.mjs': '// zorblax in the process scanner, a recogniser\n',
+    'tools/run-state/browser-use.mjs': '// zorblax in the call reader, a recogniser\n',
     'tool-terms.txt': 'zorblax\n' });
   const r = audit({ root, inputs: ['docs', 'playbooks'], terms: false, toolTerms: path.join(root, 'tool-terms.txt') });
   assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(),
-    ['agents/eos-x.md:3:info', 'docs/architecture/a.md:3:info', 'docs/guide.md:3:info', 'docs/prd/x/README.md:3:info', 'docs/standards/s.md:3:info', 'playbooks/feature-development/SKILL.md:3:info', 'tools/lib/x.mjs:1:info', 'tools/lib/x.test.mjs:1:info'],
-    'adapters, dated records and machine records are allowed; rule text, standards, current PRD rows, agents, tools and tests are reported');
+    ['agents/eos-x.md:3:info', 'docs/architecture/a.md:3:info', 'docs/guide.md:3:info', 'docs/prd/x/README.md:3:info', 'docs/standards/s.md:3:info', 'playbooks/feature-development/SKILL.md:3:info', 'tools/alerts/scan.mjs:1:info', 'tools/lib/x.mjs:1:info', 'tools/lib/x.test.mjs:1:info', 'tools/run-state/browser-use.mjs:1:info'],
+    'adapters, dated records and machine records are allowed; rule text, standards, current PRD rows, agents, tools, recognisers and tests are reported');
+  for (const p of ['docs/standards/x.md', 'docs/architecture/x.md', 'docs/prd/x/README.md', 'tools/alerts/scan.mjs', 'tools/run-state/browser-use.mjs']) {
+    assert.ok(![...ADAPTER_GLOBS, ...RECORD_GLOBS].some((g) => new RegExp(`^${g.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(p)), `${p} is in neither list`);
+  }
   assert.ok(of(r, 'tool-term').every((f) => f.severity === 'info'), 'findings only, at info level');
 });
 

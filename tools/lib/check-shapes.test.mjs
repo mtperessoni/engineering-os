@@ -24,6 +24,8 @@ test('checkKindOf: a check verb in command position, after any tool, a path, a r
   assert.equal(k('rtk proxy node --test tools/x.test.mjs'), 'test');
   assert.equal(k('node node_modules/x/bin/somelint src'), 'lint', 'a program whose name ends in lint');
   assert.equal(k('./bin/golint ./...'), 'lint');
+  assert.equal(k('launcher zork test a.spec.x'), 'test', 'a launcher before the tool');
+  assert.equal(k('rtk proxy launcher --no zork test'), 'test');
 });
 
 test('checkKindOf: a reader, a file command or a mention is no check, with or without a runner prefix', T, () => {

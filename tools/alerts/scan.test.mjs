@@ -8,6 +8,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { routeOf, isParked, sessionProcess, proveRegistered, findOrphans, proveWorktree, usersOf, removeWorktree, stopProcess, idleMinutes, summary, act, worktreeFacts } from './scan.mjs';
 
+import { useScanSignatures } from './scan.mjs';
+// A machine's own images, folders and files are rows of its list, here a fixture file read the way the tool reads the Vault's.
+const MACHINE_SCAN = fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'scan-signatures.txt'), 'utf8');
+useScanSignatures(MACHINE_SCAN);
+
 const T = { timeout: 30000 };
 const NOW = Date.parse('2026-11-09T12:00:00Z');
 const min = (n) => NOW - n * 60000;
@@ -412,4 +417,16 @@ test('stop: kills the tree by PID, and refuses when the PID now belongs to anoth
   const other = proc(40, 1, 'node.exe', 'node other.js', 1);
   assert.throws(() => stopProcess({ pid: 40, startedMs: same.startedMs }, table(other), { kill }), /no longer/);
   assert.equal(calls.length, 1);
+});
+
+test('an absent scan-signatures list says so once and never fails; only this runtime and a headless command line are known without it', T, () => {
+  const seen = [];
+  try {
+    useScanSignatures(null, { warn: (m) => seen.push(m) });
+    const t = table(proc(10, 1, 'node.exe', 'node tools/x.js', 90), proc(11, 1, 'zork.exe', 'zork --headless --remote-debugging-port=1', 90), proc(12, 1, 'quux.exe', 'quux a.bin', 90));
+    const o = findOrphans(t, { now: NOW, sessionPids: new Set(), busyRepos: [] });
+    findOrphans(t, { now: NOW, sessionPids: new Set(), busyRepos: [] });
+    assert.deepEqual(o.map((x) => x.pid).sort(), [10, 11], 'this runtime and a headless command line; an unknown image only with its row');
+    assert.deepEqual(seen, ['no scan-signatures.txt: generic shapes only'], 'one line');
+  } finally { useScanSignatures(MACHINE_SCAN); }
 });

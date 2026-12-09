@@ -8,7 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { append } from './ledger.mjs';
-import { browserFacts, browserProblems, sessionBrowserProblems } from './browser-use.mjs';
+import { browserFacts, browserProblems, sessionBrowserProblems, useBrowserSignatures } from './browser-use.mjs';
+
+// The machine's rows, read from a fixture file the way the tool reads the Vault's list.
+useBrowserSignatures(fs.readFileSync(path.join(import.meta.dirname, '..', 'alerts', 'fixtures', 'scan-signatures.txt'), 'utf8'));
 
 const T = { timeout: 20000 };
 const made = [];
@@ -202,4 +205,23 @@ test('browserFacts: a sentence quoting the rule is no label, and a script naming
   assert.deepEqual(browserFacts([say('browser: not used, reruns of saved specs only')]).label, { used: false, reason: 'reruns of saved specs only' });
   assert.equal(browserFacts([grep.rec]).runs, 0);
   assert.equal(browserFacts([real.rec, kit.rec]).runs, 2);
+});
+
+test('the machine\'s spec runner and spec folders are rows of its list; an absent list says so once and the generic shapes still count', T, () => {
+  const seen = [];
+  const sigs = fs.readFileSync(path.join(import.meta.dirname, '..', 'alerts', 'fixtures', 'scan-signatures.txt'), 'utf8');
+  try {
+    useBrowserSignatures(null, { warn: (m) => seen.push(m) });
+    const bare = use('Bash', { command: 'quux test' });
+    const withFile = use('Bash', { command: 'zork test specs/a.spec.ts' });
+    const kit = use('Bash', { command: 'zork run run -- specs/a.spec.ts' });
+    assert.equal(browserFacts([bare.rec]).runs, 0, 'an unknown runner needs its row');
+    assert.equal(browserFacts([withFile.rec]).runs, 1);
+    assert.equal(browserFacts([kit.rec]).runs, 1);
+    assert.deepEqual(seen, ['no scan-signatures.txt: generic shapes only'], 'one line');
+    useBrowserSignatures(sigs);
+    const named = use('Bash', { command: 'npx playwright test' });
+    assert.equal(browserFacts([named.rec]).runs, 1, 'the row brings the machine\'s runner back');
+    assert.equal(browserFacts([use('mcp__playwright__browser_navigate', { url: 'http://localhost:3000/' }).rec]).calls, 1, 'any server\'s browser_ tools count');
+  } finally { useBrowserSignatures(sigs); }
 });

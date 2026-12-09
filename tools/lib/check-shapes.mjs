@@ -32,9 +32,9 @@ export function checkKindOf(statement) {
   const rest = toks.slice(1);
   if (VERB.test(prog)) return kindOf(prog);
   if (/lint$/.test(prog) && prog !== 'lint') return 'lint';
-  const first = rest.find((t) => !t.startsWith('-')) ?? '';
-  const afterRun = ['run', 'exec', 'x'].includes(first) ? rest.filter((t) => !t.startsWith('-'))[1] : null;
-  const viaVerb = kindOf(first) ?? kindOf(afterRun);
+  // the verb is the first or second word after the program: `<tool> test`, `<tool> run test`, `<launcher> <tool> test`
+  const words = rest.filter((t) => !t.startsWith('-'));
+  const viaVerb = kindOf(words[0]) ?? kindOf(words[1]);
   if (viaVerb) return viaVerb;
   // a script or a program path given to an interpreter: the program's own name ends in lint, or a verb follows it
   if (['node', 'bash', 'sh', 'zsh', 'pwsh', 'powershell', 'python', 'python3'].includes(prog)) {

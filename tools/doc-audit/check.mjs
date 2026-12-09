@@ -43,10 +43,11 @@ export const ADAPTER_GLOBS = [
   'playbooks/cron/*', 'playbooks/housekeeping/*',
   // How to bind a PR host and a tracker: the guide to the adapters' settings.
   'docs/guides/configure-projects.md',
-  // Tools whose purpose is the protocol: the browser tool's launcher and its call reader, the cockpit, the scheduler, housekeeping,
-  // the harness hooks, plugin and settings writer, the PR-host and tracker clients, the process-table and workspace-file scanner.
-  'tools/browser/*', 'tools/run-state/browser-use.mjs', 'tools/cockpit/*', 'tools/cron/*', 'tools/housekeeping/*', 'tools/hooks/*',
-  'tools/plugin/*', 'tools/init/*', 'tools/pr-sync/*', 'tools/tracker-sync/*', 'tools/alerts/scan.mjs', 'tools/alerts/scan.test.mjs',
+  // Tools whose purpose is the protocol: the browser tool's launcher, the cockpit, the scheduler, housekeeping, the harness hooks,
+  // plugin and settings writer, the PR-host and tracker clients. A tool that only RECOGNISES outside commands, processes or
+  // tool names (the call reader, the process scanner, the classifiers) is no adapter: it reads a machine-local list.
+  'tools/browser/*', 'tools/cockpit/*', 'tools/cron/*', 'tools/housekeeping/*', 'tools/hooks/*',
+  'tools/plugin/*', 'tools/init/*', 'tools/pr-sync/*', 'tools/tracker-sync/*',
 ];
 
 /** Dated records say what was chosen at the time (a decision, a piece of research, a plan and its log); machine records document

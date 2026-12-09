@@ -12,6 +12,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { parse } from '../lib/yaml-subset.mjs';
 import { childRepos, locateVault } from '../lib/locate.mjs';
+import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const ORPHAN_MIN = 60; // a process younger than this may be a suite between its parents; the audit's pytest burst lived minutes
@@ -67,11 +68,30 @@ export function proveRegistered(entry, proc, { sessionLive = null } = {}) {
   return { verdict: 'stop', why: 'same PID, start time and command as the ledger' };
 }
 
-const OWNER_APP = /^(code|explorer|services|svchost|wininit|winlogon)(\.exe)?$/i;
-const DEV_IMAGE = /^(node|python\d*|pythonw|deno|bun|chrome-headless-shell)(\.exe)?$/i;
-const DEV_CHROME = /--headless|ms-playwright|--remote-debugging-p/i;
+// Core knows this runtime's process and a headless-browser command line; the images, folders and files of a machine's own tools
+// (the owner's editor and shell, other runtimes, a browser's cache folder, rebuilt folders, a workspace tool's file) are rows of
+// <Vault>/local/scan-signatures.txt: `ownerapp`, `devimage` (image-name regexes), `devbrowser` (command-line regex), `rebuilt`
+// (folder names joined by |), `workspace` (a file extension). Without the list the first scan says so once.
+const SIG = { ownerapp: [], devimage: [], devbrowser: [], rebuilt: [], rebuiltfile: [], workspace: [] };
+let SIG_ABSENT = null;
+/** The machine's rows from the text of its list (null: absent); a bad row is skipped. */
+export function useScanSignatures(text, { warn } = {}) {
+  for (const k of Object.keys(SIG)) SIG[k] = [];
+  SIG_ABSENT = text === null || text === undefined ? absentNote('scan-signatures.txt', warn) : null;
+  for (const l of String(text ?? '').split(/\r?\n/)) {
+    const [kind, ...rest] = l.split('\t'); const v = rest.join('\t').trim();
+    if (!Object.hasOwn(SIG, kind) || !v) continue;
+    if (kind === 'rebuilt') SIG.rebuilt.push(...v.split('|').filter(Boolean));
+    else if (kind === 'workspace') SIG.workspace.push(v);
+    else { try { SIG[kind].push(new RegExp(kind === 'devbrowser' || kind === 'rebuiltfile' ? v : `^(?:${v})(\\.exe)?$`, 'i')); } catch { /* a bad row is skipped */ } }
+  }
+}
+useScanSignatures(readMachineList('scan-signatures.txt'));
+const OWNER_APP = { test: (n) => SIG.ownerapp.some((re) => re.test(n)) };
+const DEV_IMAGE = { test: (n) => /^node(\.exe)?$/i.test(n) || SIG.devimage.some((re) => re.test(n)) };
+const HEADLESS = /--headless|--remote-debugging-p/i;
 const OWN_DAEMON = /tools[\\/](cockpit[\\/]serve|cron[\\/])/i; // left running on purpose: the cockpit, the owner's scheduled jobs
-const isDev = (p) => (DEV_IMAGE.test(p.name) || (/^chrome(\.exe)?$/i.test(p.name) && DEV_CHROME.test(p.cmd))) && !OWN_DAEMON.test(p.cmd);
+const isDev = (p) => { SIG_ABSENT?.(); return (DEV_IMAGE.test(p.name) || HEADLESS.test(p.cmd) || SIG.devbrowser.some((re) => re.test(p.cmd))) && !OWN_DAEMON.test(p.cmd); };
 // One spelling for a path or a command naming one: doubled backslashes, and the Git Bash `/c/x` form.
 const slashed = (s) => String(s ?? '').replace(/[\\/]+/g, '/').replace(/(^|[\s"'=;])\/([a-z])\//gi, '$1$2:/').replace(/\/+$/, '').toLowerCase();
 
@@ -226,8 +246,8 @@ function registry() {
   return out;
 }
 
-const REBUILT = new Set(['node_modules', '.venv', 'venv', 'dist', 'build', 'out', 'target', 'coverage', 'test-results', 'playwright-report', '.next', '.nx', '.turbo', '.cache', '.angular', '.parcel-cache', '__pycache__', '.pytest_cache', '.ruff_cache', '.mypy_cache', '.tox', '.idea', '.vscode', '.coverage', '.husky']);
-const isRebuilt = (p) => /\.(tsbuildinfo|log|pyc)$/.test(p) || p.split('/').filter(Boolean).some((s) => REBUILT.has(s));
+const REBUILT = new Set(['dist', 'build', 'out', 'target', 'coverage', 'test-results', '.cache']);
+const isRebuilt = (p) => /\.log$/.test(p) || SIG.rebuiltfile.some((re) => re.test(p)) || p.split('/').filter(Boolean).some((s) => REBUILT.has(s) || SIG.rebuilt.includes(s));
 const run = promisify(execFile);
 const git = async (cwd, ...args) => { try { return (await run('git', ['-C', cwd, ...args], { windowsHide: true, timeout: 120000, maxBuffer: 64 * 1024 * 1024 })).stdout.trim(); } catch { return null; } };
 
@@ -257,7 +277,7 @@ async function scanWorktrees({ roots, runs, sessions, procs, tasks, alerts, clos
   const list = [];
   for (const root of roots) {
     const mains = childRepos(root).filter((r) => r.main).map((r) => r.dir);
-    const workspaces = fs.readdirSync(root).filter((f) => f.endsWith('.code-workspace')).map((f) => path.join(root, f));
+    const workspaces = fs.readdirSync(root).filter((f) => SIG.workspace.some((ext) => f.endsWith(ext))).map((f) => path.join(root, f));
     for (const main of mains) {
       for (const block of ((await git(main, 'worktree', 'list', '--porcelain')) ?? '').split(/\r?\n\r?\n/).filter(Boolean).slice(1)) {
         const w = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
