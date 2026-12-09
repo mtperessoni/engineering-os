@@ -1,6 +1,6 @@
 # Decomposition sheet — <product>
 
-Answer by number; "ok" accepts a whole item. Nothing is written to `docs/` until you reply.
+Answer by number; "ok" accepts a whole item. Nothing but the intake notes is written to the product's documents until you reply.
 
 1. **Vision** (at most 5 lines: problem, users, what it never is)
 

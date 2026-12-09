@@ -42,7 +42,7 @@ docs/product/                   in the target repository
 - Find a requirement by searching `| REQ-003.12 |` in the PRD folder; no `REQ` range index is kept anywhere.
 - Once a document is approved its file set is fixed: a new step adds the next `NN`, never a rename. A single-file PRD or TRD from before is read as it is and becomes a folder only when it first needs a second file.
 - A document links to another instead of repeating it: a TRD cites `REQ` IDs, never their text.
-- Documents are written in English ([R-LANG-01]), whatever language the owner narrates in.
+- Documents follow [R-LANG-01].
 
 ## 3. IDs and traceability
 
@@ -59,7 +59,7 @@ docs/product/                   in the target repository
 | A shared contract or the architecture changes | The contract file, then the TRD section that points to it; ADR when irreversible |
 | A task finishes | The plan's `status` and `evidence`, written by the orchestrator at wave end, never per commit |
 
-**Brake.** Documents and `REQ` rows past about 15 % of a delivery's changed lines stop the delivery for a cut, because past that the documents cost more than the work they guide. **Drift** is read at wave end, by looking at the touched `REQ` rows against the diff; no per-commit check, and no check that fails on bookkeeping.
+**Brake.** Documents and `REQ` rows past about 15 % of a delivery's changed lines stop the delivery for a cut, because past that the documents cost more than the work they guide. **Drift** is read at wave end ([orchestration](orchestration.md) §3.5); no per-commit check, and no check that fails on bookkeeping.
 
 ## 5. Statuses
 
@@ -81,4 +81,4 @@ A request that names a later stage than this table allows runs the stage the tab
 
 ## Evidence
 
-Sources read in the 2026-11-16 research (confirmed unless marked): Cagan "Discovery vs. Documentation" (svpg.com, 2021); Reforge, "Evolving PRDs" (2022); Google design docs (Ubl, 2020); Nygard ADRs (2011); Spotify ADR practice (2020); Rust RFC and Kubernetes KEP processes; Böckeler on spec-driven development (martinfowler.com, 2025); Gloaguen et al., arXiv 2602.11988 (context files); Anthropic engineering posts on context engineering and multi-agent systems. The research notes themselves are not stored in this repository.
+Sources read in the 2026-11-16 research (confirmed unless marked): Cagan "Discovery vs. Documentation" (svpg.com, 2021); Reforge, "Evolving PRDs" (2022); Google design docs (Ubl, 2020); Nygard ADRs (2011); Spotify ADR practice (2020); Rust RFC and Kubernetes KEP processes; Böckeler on spec-driven development (martinfowler.com, 2025); Gloaguen et al., arXiv 2602.11988 (context files); Anthropic engineering posts on context engineering, multi-agent systems and long-running harnesses; Cognition and Factory on single-threaded writes and serial execution with targeted parallelism; Spec Kit's `[P]` marker and blocking foundation phase (the attributions behind `orchestration.md` and `trd-and-adr.md` §4). The research notes themselves are not stored in this repository.
