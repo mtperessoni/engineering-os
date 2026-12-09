@@ -137,6 +137,20 @@ test('4: R-ART-02 points to run contract §4c, whose table names every playbook 
   assert.match(sec, /ac-verify\.md` §1/);
 });
 
+// Plan 076 slice 2 (audit F-67, P-DESIGN): design is proved by values read from the design source against rendered
+// values, in a check the project's e2e runner executes; a screenshot shows structure and order only. Every playbook
+// that changes UI has the design item, bug-resolution included, and no design vendor or tool is named.
+test('4c: a design item is proved by values against the rendered UI, never by a side-by-side screenshot', T, () => {
+  const sec = read('_shared', 'items.md').split('## 4c.')[1] ?? '';
+  const row = (pb) => sec.split('\n').find((l) => l.startsWith(`| \`${pb}\``)) ?? '';
+  for (const pb of ['bug-resolution', 'feature-development']) assert.match(row(pb), /design/, pb);
+  assert.doesNotMatch(sec, /a linked frame: `capture`/);
+  assert.match(sec, /values read from the design source[^.]*against the values rendered/);
+  assert.match(sec, /project's e2e runner[^.]*e2e kit's adapter/);
+  assert.match(sec, /screenshot covers structure and order only/i);
+  assert.doesNotMatch(sec, /\bframe\b|getComputedStyle/i, 'no frame-based tool or platform API; doc-audit tool-term holds the vendor names');
+});
+
 // The grader of 2b: a small fix that writes what its readers need validates with at most 15 authored record files.
 // An authored record file: one under the record roles (intake.md, report.md, final-message.md, sheets/, evidence/,
 // verification/, approved-files.txt) that no tool wrote. ship/ (bodies as sent), subagents/ (dispatch input and output,

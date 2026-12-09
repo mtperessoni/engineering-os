@@ -4,7 +4,8 @@
 //   node checks.mjs files --approved <list file> (--changed <list file> | --repo <dir> --base <sha>)   exit 1 on a file outside the list
 //   node checks.mjs labels <file>... --run <run>                         exit 1 on a fact line without its label, or a label citing an ID the ledger lacks
 //   node checks.mjs g1 <run>                                           exit 1 when G1's Coverage table misses a ticket item as written (plan 056); records nothing
-//   node checks.mjs outward <run> --action <a> [--answer <sheet>/<item>]   exit 1 when the outward action lacks the owner's answer (plan 060)
+//   node checks.mjs outward <run> --action <a> [--answer <sheet>/<item>]   exit 1 when the outward action lacks the owner's answer (plan 060), or when
+//                                                                     hyper's push or PR would ship an AC row not confirmed at HEAD or an open design row (plan 076)
 //   node checks.mjs brief <file> [--map <environment.md>]              exit 1 on a brief line naming a cause, an assertion or a ban the map lacks
 //   node checks.mjs g4 <run>                                          exit 1 when final.md's verify.mjs block fails (plan 073) or does not show the reproduction of G1 green at HEAD (plan 051); records nothing
 //   node checks.mjs budget <run>                                       prints elapsed_min; exit 1 at or past stop_at_min (X-BUDGET)
@@ -326,6 +327,59 @@ export function outwardProblems(entries, action, answer, { session, target } = {
   if (!ownerAnswers(entries).has(String(answer))) return [`${action}: ${answer} is not an owner answer line before it (assumed and hyper lines are not the owner's)`];
   return [];
 }
+
+// Hyper's ship (plan 076 slice 2, shared/hyper.md §3 and §4): the mode's yes covers the push and the PR only when the
+// proof bars hold at the commit that ships. Every acceptance row of verification/ac-matrix.md is `confirmed` at each
+// tree's HEAD; every design row is `confirmed`, or a deviation an owner answer accepts; and a design source linked in
+// intake.md has at least one design row. Anything else stops at the ship sheet, where the owner decides.
+const gitHeadOf = (wt) => execFileSync('git', ['-C', wt, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true, timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const DESIGN_ROW = /^(?:AC-p\w*|D-\d+)$/;
+/** Whether intake.md links a design source: a URL on a line, or under a heading, that names the design. */
+function linksDesign(intake) {
+  let heading = '';
+  for (const l of (intake ?? '').split('\n')) {
+    if (/^\s*#/.test(l)) { heading = l; continue; }
+    if (/https?:\/\//.test(l) && /\bdesign\b/i.test(`${heading} ${l}`)) return true;
+  }
+  return false;
+}
+/** One string per reason the push or PR of a hyper run must wait for the owner; [] when the proof bars hold. */
+export function hyperShipProblems(run, { headOf = gitHeadOf, entries } = {}) {
+  const matrix = readIf(path.join(run, 'verification', 'ac-matrix.md'));
+  if (matrix === null) return ['verification/ac-matrix.md is missing: no AC row is proven at the shipping SHA; the push and the PR wait at the ship sheet (shared/hyper.md §4)'];
+  const out = [];
+  const title = matrix.split('\n').find((l) => /^#\s*AC matrix\b/i.test(l)) ?? '';
+  const named = new Map([...title.slice(title.lastIndexOf(' at ') + 1).matchAll(/([\w.-]+)@([0-9a-f]{7,40})\b/gi)].map((m) => [m[1], m[2].toLowerCase()]));
+  const state = parse(readIf(path.join(run, 'state.yaml')) ?? '') ?? {};
+  for (const [repo, r] of Object.entries(state.repos ?? {})) {
+    if (!r?.worktree) continue;
+    const sha = named.get(repo);
+    if (!sha) { out.push(`the AC matrix names no commit for ${repo}: write its title as "# AC matrix: <subject> at ${repo}@<HEAD short SHA>" after proving the rows there`); continue; }
+    let real;
+    try { real = String(headOf(r.worktree)).trim().toLowerCase(); } catch (e) { out.push(`${repo}: cannot read HEAD in ${r.worktree}: ${String(e.message).split('\n')[0]}`); continue; }
+    if (!real.startsWith(sha)) out.push(`the AC matrix is proven at ${repo}@${sha}, the tree's HEAD is ${real.slice(0, 12)}: rerun the rows the commits since can reach (shared/ac-verify.md §4)`);
+  }
+  const rows = mdTable(matrix, ['id', 'status']) ?? [];
+  const owner = ownerAnswers(entries ?? readLedger(run).entries);
+  const ac = rows.filter((r) => /^AC-/.test(r.id.trim()) && !DESIGN_ROW.test(r.id.trim()));
+  if (!ac.length) out.push('the AC matrix has no AC row: nothing proves the ticket\'s criteria');
+  for (const r of ac) {
+    const status = r.status.trim();
+    if (!/^confirmed$/i.test(status)) out.push(`${r.id.trim()} is "${status}", not confirmed at the shipping SHA: the owner decides at the ship sheet`);
+  }
+  const design = rows.filter((r) => DESIGN_ROW.test(r.id.trim()));
+  for (const r of design) {
+    const id = r.id.trim(); const status = r.status.trim();
+    if (/^confirmed$/i.test(status)) continue;
+    const cite = Object.values(r).join(' ').match(/\banswer\s+([\w.-]+)\/([\w.-]+)/i);
+    if (/^deviation\b/i.test(status) && cite && owner.has(`${cite[1]}/${cite[2]}`)) continue;
+    out.push(/^deviation\b/i.test(status)
+      ? `design row ${id} is "${status}" with no owner answer that accepts it (assumed and hyper lines are not the owner's)`
+      : `design row ${id} is "${status}": an open design difference waits for the owner`);
+  }
+  if (!design.length && linksDesign(readIf(path.join(run, 'intake.md')))) out.push('intake.md links a design source and the AC matrix has no design row: prove parity by values (shared/design-parity.md) or name the gap on the ship sheet');
+  return out;
+}
 const field = (text, name) => {
   const re = new RegExp(`^\\s*[-*]?\\s*${name}\\s*:`, 'i');
   const l = text.split('\n').find((x) => re.test(x.replace(/\*/g, '')));
@@ -469,7 +523,10 @@ function main(argv) {
       if (!run || run.startsWith('--') || !opt('--action')) { console.error(USAGE); return 2; }
       const a = opt('--action'); const target = opt('--target');
       if (!outwardClass(a, target)) { console.log(`outward: ${a} is not an outward action; nothing to check (a typo? push, pr, comment, reply, resolve, re-request, description, upload, verdict)`); return 0; }
-      const p = outwardProblems(readLedger(run).entries, a, opt('--answer'), { session: process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, target });
+      const entries = readLedger(run).entries; const session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID;
+      const p = outwardProblems(entries, a, opt('--answer'), { session, target });
+      // Hyper's yes covers the push and the PR only while the proof bars hold at HEAD (shared/hyper.md §3, §4).
+      if (!p.length && outwardClass(a, target) === 'hyper' && hyperOn(entries, session) && !ownerAnswers(entries).has(String(opt('--answer')))) p.push(...hyperShipProblems(run, { entries }));
       for (const x of p) console.log(`outward: ${x}`);
       if (!p.length) console.log(`outward clean: ${a}`);
       return p.length ? 1 : 0;
