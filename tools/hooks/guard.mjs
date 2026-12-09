@@ -9,7 +9,8 @@
 // (a grep pattern, a commit message) is never judged as a command. `cd`, `Set-Location`, `Push-Location` and
 // `pushd` move the directory the next segments are judged in; a directory that cannot be resolved (a variable)
 // counts as shared. Exit 2 with the reason on stderr blocks the call; exit 0 allows it. Fails open on unreadable
-// hook input. A safety net (R-SAFE-01): wired into settings.json only with the owner's yes.
+// hook input. A safety net (R-SAFE-01): the owner said yes to wiring it (plan 076 decision 1); install-hooks.mjs registers
+// it in a profile's settings.json, and a change to what it blocks still needs the owner's yes.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

@@ -6,8 +6,10 @@
 //   node ledger.mjs append <run> <kind> <json | @file | ->   validate the kind's fields, add ts, append one line
 //   node ledger.mjs append <run> --batch <@file | ->         one "<kind> <json>" per line; all validated, then one write
 //                                                                  a staging @file inside the run, outside evidence/, is deleted once appended (plan 056)
-//   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs render` and `labels` first (ids of the lines being appended count;
-//                                                                  a body under ship/ gets render only), or nothing is appended, exit 1
+//   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs render` first, or nothing is appended, exit 1;
+//                                                                  `checks.mjs labels` runs on what the owner reads and prints one `label: ...`
+//                                                                  line per finding after the append, never refusing (plan 076; ids of the
+//                                                                  lines being appended count; a body under ship/ or a record gets render only)
 // Plan 069: an `answer` may list `items` (one line per owner turn) and a `step` may carry its `evidence` object; readLedger
 // expands both into the entries every reader keys on. A waiting gate is stamped with `snap` (the gate snapshot). New
 // `learning` lines and a `fail` gate with no summary are refused.
@@ -21,7 +23,8 @@
 // `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`, which still needs every other row of the verify.mjs block clean (plan 073).
 // Plan 076: it refuses a feature-development G3.4 pass while `checks.mjs proof` fails, unless the line carries `open`, and a
 // ticket-tester gate line whose `verdict` differs from `checks.mjs verdict` (PROOF_GATES).
-// It also refuses a bug-resolution G1 pass while `checks.mjs g1` fails, and a G2 pass with no G1 pass and no owner answer on G-REPRO (plan 056).
+// It also refuses a bug-resolution G1 pass while `checks.mjs g1` fails (coverage; an optional fidelity judge's open verdicts print
+// as `note:` lines, plan 076), and a G2 pass with no G1 pass and no owner answer on G-REPRO (plan 056).
 // `append` prints one `warning: another session ...` line when a different session wrote to the run less than 30 minutes
 // earlier (plan 052 D3, relaxed: the lines are written, the exit code is unchanged); a line with `takeover: true` silences it.
 // A successful `append` also prints `validate: ...` and `budget: ...` on stdout and still exits 0 (plan 051): a re-append would duplicate written lines.
@@ -468,15 +471,19 @@ function proofRefusal(run, objs) {
 }
 
 /** Ticket fidelity of a bug-resolution run (plan 056): a G1 pass needs `checks.mjs g1` clean, and a G2 pass needs a G1 pass
- *  or the owner's own answer on G-REPRO (an answer line on sheet repro without assumed: true). */
+ *  or the owner's own answer on G-REPRO (an answer line on sheet repro without assumed: true). An optional fidelity judge's
+ *  open verdicts are returned as notes for the owner, never a refusal (plan 076 slice 6). */
 function fidelityRefusal(run, objs) {
   const passes = (id) => objs.some((o) => o.kind === 'gate' && o.id === id && o.result === 'pass');
-  if (!passes('G1') && !passes('G2')) return;
+  if (!passes('G1') && !passes('G2')) return [];
   let playbook;
-  try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
-  if (playbook !== 'bug-resolution') return;
+  try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return []; }
+  if (playbook !== 'bug-resolution') return [];
+  let notes = [];
   if (passes('G1')) {
-    const problems = g1Check(run, objs).problems;
+    const g1 = g1Check(run, objs);
+    const problems = g1.problems;
+    notes = (g1.notes ?? []).map((n) => `note: g1: ${n}`);
     if (problems.length) throw new Error(['gate G1 pass refused: the reproduction does not cover the ticket as written (checks.mjs g1); fix the record, or ask the owner each fidelity gap, or fail G1 to the reproduction sheet (G-REPRO)', ...problems.map((p) => `  ${p}`)].join('\n'));
   }
   if (passes('G2')) {
@@ -485,6 +492,7 @@ function fidelityRefusal(run, objs) {
     const owner = ownerAnswerLines(all).some((o) => o.sheet === 'repro');
     if (!g1 && !owner) throw new Error('gate G2 pass refused: no G1 pass and no owner answer on G-REPRO (sheet repro, not assumed); a static diagnosis is the owner\'s call');
   }
+  return notes;
 }
 
 // Plan 060 slice 2: an answer line is the owner's words. Checked at append only, never at validate: transcripts are
@@ -526,20 +534,23 @@ function ownerFacing(run, f) {
   return rel[0] === 'sheets' || (rel.length === 1 && ['final-message.md', 'report.md'].includes(rel[0]));
 }
 
-/** The label check of `checks.mjs labels` on each file, against the ledger plus the lines about to be written (a sheet may cite the snapshot of its own append). */
-function labelFailures(run, objs, files) {
-  if (!files.length) return [];
+/** The render check of `checks.mjs render` on each file: a placeholder, `undefined`, a literal `\n`, an empty label or a
+ *  credential the owner or a host would read. One string per problem; any refuses the append. */
+function renderFailures(files) {
+  return files.flatMap((f) => renderProblems(fs.readFileSync(f, 'utf8')).map((x) => `${path.basename(f)} ${x}`));
+}
+
+/** The label check of `checks.mjs labels` on each file the owner reads, against the ledger plus the lines about to be
+ *  written (a sheet may cite the snapshot of its own append). Plan 076 slice 6 (gates-and-evidence GE-01): it grades a
+ *  line's form, not an outcome, so it is a report, never a refusal; gate honesty and completeness check that what a gate
+ *  cites exists. Labels are for what the owner reads (contract §7): a body that leaves the machine (`ship/`) and a record
+ *  (`evidence/`, `verification/`, `work/`) get none (plan 069 eval: records were 18 of the label refusals). */
+function labelFindings(run, objs, files) {
+  const read = files.filter((f) => ownerFacing(run, f));
+  if (!read.length) return [];
   const entries = [...readLedger(run).entries, ...objs];
   const known = ledgerIds(entries); const kinds = ledgerKinds(entries);
-  // The render check rides along (plan 069): one `append --check` replaces separate `checks.mjs render` and `labels` calls.
-  return files.flatMap((f) => {
-    const text = fs.readFileSync(f, 'utf8');
-    // Labels are for what the owner reads (contract §7): a sheet, a printed message, the final message and the report. A body
-    // that leaves the machine (`ship/`, shared/outward.md) and a record (`evidence/`, `verification/`, `work/`: lists of fields
-    // the audit reads) get the render check only (plan 069 eval: records were 18 of the label refusals).
-    if (!ownerFacing(run, f)) return renderProblems(text).map((x) => `${path.basename(f)} ${x}`);
-    return [...renderProblems(text).map((x) => `${path.basename(f)} ${x}`), ...labelProblems(text, known, kinds).map((x) => `${path.basename(f)} line ${x.line}: ${x.why}: ${x.text}`)];
-  });
+  return read.flatMap((f) => labelProblems(fs.readFileSync(f, 'utf8'), known, kinds).map((x) => `${path.basename(f)} line ${x.line}: ${x.why}: ${x.text}`));
 }
 
 const snapLines = (objs) => objs.filter((o) => o.snap).map((o) => `snap: E-${o.id}-snap elapsed_min ${o.snap.elapsed_min ?? '?'} · stop_at_min ${o.snap.stop_at_min ?? '?'} · deviations ${o.snap.deviations ?? '?'} · side_effects ${Object.entries(o.snap.side_effects ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
@@ -602,14 +613,16 @@ export function appendMany(run, items, opts = {}) {
   });
   stampSnapshots(run, objs, session);
   const view = objs.flatMap(expandLine); // what readers will see once written
-  const bad = labelFailures(run, view, check);
-  if (bad.length) throw Object.assign(new Error(`label check failed, nothing appended: ${bad.length} line(s)`), { labelLines: bad });
+  const bad = renderFailures(check);
+  if (bad.length) throw Object.assign(new Error(`render check failed, nothing appended: ${bad.length} line(s)`), { renderLines: bad });
+  const unlabelled = labelFindings(run, view, check);
   g4Refusal(run, view);
-  fidelityRefusal(run, view);
+  const judgeNotes = fidelityRefusal(run, view);
   proofRefusal(run, view);
   answerRefusal(run, objs, opts.transcripts, session); // the source lines: `unverified` must land on what is written
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
+    warnings.push(...unlabelled.map((l) => `label: ${l}`), ...judgeNotes);
   }
   const file = path.join(run, LEDGER);
   if (fs.existsSync(file)) {
@@ -951,7 +964,7 @@ export function dodRows(run, { outwardSince = OUTWARD_SINCE } = {}) {
   const up = [...last.values()].filter((e) => e.event === 'started').map((e) => `pid ${e.pid ?? e.task_id}`);
   const outward = outwardErrors(entries, outwardSince);
   const files = ['report.md', 'final-message.md'].map((f) => path.join(run, f)).filter((f) => fs.existsSync(f));
-  const labels = labelFailures(run, [], files);
+  const labels = [...renderFailures(files), ...labelFindings(run, [], files)];
   const missing = ['intake.md', 'report.md'].filter((f) => !fs.existsSync(path.join(run, f)));
   const nextOk = ['G-LEARN', 'END'].includes(String(state?.next));
   const h5 = [...(nextOk ? [] : [`next is ${state?.next ?? 'unset'}`]), ...missing.map((f) => `${f} missing`)];
@@ -1119,7 +1132,7 @@ function main(argv) {
     console.error(USAGE);
     return 2;
   } catch (e) {
-    if (e.labelLines) { for (const l of e.labelLines) console.log(l); console.error(`ledger: ${e.message}`); return 1; }
+    if (e.renderLines) { for (const l of e.renderLines) console.log(l); console.error(`ledger: ${e.message}`); return 1; }
     console.error(`ledger: ${e.message}`); return 2;
   }
 }

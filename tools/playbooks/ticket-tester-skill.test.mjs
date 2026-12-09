@@ -86,8 +86,11 @@ test('the matrix G-AC reads holds the base runs', T, () => {
   assert.match(read(SKILL, 'assets', 'prove-brief.md'), /after the base batch/);
 });
 
+// The run contract with its §4d part (plan 076 slice 6: the subagent records live in shared/subagents.md).
+const contractText = () => ['run-contract.md', 'subagents.md'].map((f) => read(CORE, 'playbooks', '_shared', f)).join('\n');
+
 test('no ledger line is appended twice, and none is left behind', T, () => {
-  const contract = read(CORE, 'playbooks', '_shared', 'run-contract.md');
+  const contract = contractText();
   // Plan 056 2b: the append deletes the staging file it appended (no .appended-<k> copy); a refused batch keeps it
   // (ledger.test.mjs proves both in code).
   assert.match(contract, /`--batch @<file>` deletes that file once its lines are in[^\n]*so no line goes in twice/);
@@ -105,14 +108,14 @@ test('no ledger line is appended twice, and none is left behind', T, () => {
 
 test('a subagent hands its ledger lines over in a file, so its report stays short and the main thread invents none', T, () => {
   for (const brief of ['plan-brief.md', 'prove-brief.md', 'fix-brief.md']) assert.match(read(SKILL, 'assets', brief), /subagents\/[\w{}<>-]+-lines\.txt/, brief);
-  const contract = read(CORE, 'playbooks', '_shared', 'run-contract.md');
+  const contract = contractText();
   assert.match(contract, /While a subagent runs/);
   assert.match(contract, /A subagent that is gone/);
 });
 
 test('the run contract carries the cost rules every playbook inherits', T, () => {
-  const contract = read(CORE, 'playbooks', '_shared', 'run-contract.md');
-  const section = contract.slice(contract.indexOf('### 4b. Run records'), contract.indexOf('## 5. Gates'));
+  const contract = contractText();
+  const section = contract.slice(contract.indexOf('### 4b. Run records'));
   for (const part of [/Raw output stays out of the run/, /prints, in the same call, its exit code, counts and at most 20 lines of failures/, /Documents read once/, /Noisy work leaves the main thread/, /A fresh session/]) assert.match(section, part);
   assert.match(read(CORE, 'playbooks', '_shared', 'workspace.md'), /One stack per commit/);
 });

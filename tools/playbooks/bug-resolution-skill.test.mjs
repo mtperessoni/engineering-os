@@ -11,6 +11,8 @@ const CORE = path.resolve(import.meta.dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(CORE, ...p), 'utf8');
 const bug = (...p) => read('playbooks', 'bug-resolution', ...p);
 const shared = (f) => read('playbooks', '_shared', f);
+// The run contract with its parts (plan 076 slice 6: §4d, the subagent records, lives in shared/subagents.md).
+const contractText = () => `${shared('run-contract.md')}\n${shared('subagents.md')}`;
 const rule = (id) => read('rules', 'delivery.md').split(/\r?\n/).find((l) => l.startsWith(`${id}:`)) ?? '';
 const frontmatter = (text) => text.split(/\r?\n---/)[0];
 
@@ -109,7 +111,7 @@ test('the verify block has a Build row from build_cmd, and failures compare by t
   assert.match(rec, /^\| Build \| \{build_cmd\} \|/m);
   assert.match(rec, /`<file> > <test name>`/);
   assert.match(shared('workspace.md'), /`verify\.mjs ids <test\|tsc\|lint> <output file>/);
-  assert.match(shared('run-contract.md'), /`build_cmd`: none; the build runs only when bound/);
+  assert.match(contractText(), /`build_cmd`: none; the build runs only when bound/);
   assert.match(bug('references', 'phases', 'p6-verify.md'), /the related tests of step 18 \(every test that imports a touched file\)/);
 });
 
@@ -159,7 +161,7 @@ test('the agent types exist, restricted, run a named skill, and the steps name t
 
 test('a long subagent hands over at a ceiling, which is not a stuck agent', T, () => {
   assert.match(rule('R-AGT-02'), /60 calls by its own count/);
-  assert.match(shared('run-contract.md'), /A subagent's ceiling/);
+  assert.match(contractText(), /A subagent's ceiling/);
   assert.match(bug('assets', 'investigate-brief.md'), /you reach 60 calls by your count/);
   assert.match(bug('references', 'phases', 'p1-reproduce.md'), /report that starts with `ceiling`/, 'the main thread does not read it as the result');
 });
@@ -178,7 +180,7 @@ test('a reproducer that hits its ceiling before its first attempt hands over as 
 });
 
 test('waits wake the main thread only when it has something to do', T, () => {
-  const c = shared('run-contract.md');
+  const c = contractText();
   assert.match(c, /never on each progress line/i);
   assert.match(c, /every 4 minutes/);
 });
@@ -203,7 +205,7 @@ test('a rejected credential stops the reproduction instead of spending attempts'
 
 test('no loop runs on without asking', T, () => {
   assert.match(bug('references', 'reproduction.md'), /A second method past its ceiling stops the loop/);
-  const c = shared('run-contract.md');
+  const c = contractText();
   // Plan 073 slice 2b: the cap of 2 hand-overs fired 0 times in 30 chains; the attempts ceiling and R-DEL-02 bound the loop.
   assert.match(c, /the attempts ceiling of the phase and \[R-DEL-02\] bound a loop that makes no progress/);
   assert.match(c, /two wakes with no new line/);
@@ -211,13 +213,13 @@ test('no loop runs on without asking', T, () => {
 });
 
 test('a return cut by the turn limit is recognised, and only types with a limit are held to it', T, () => {
-  assert.match(shared('run-contract.md'), /a type with a turn limit \(`agents\/eos-\*\.md`\) ends its report with a closing line/);
+  assert.match(contractText(), /a type with a turn limit \(`agents\/eos-\*\.md`\) ends its report with a closing line/);
   assert.match(read('agents', 'eos-executor.md'), /The last line is exactly `report: done`/);
   assert.match(bug('assets', 'investigate-brief.md'), /the last line, exactly `report: done`/);
   assert.match(bug('references', 'phases', 'p1-reproduce.md'), /no closing `report: done`/);
   assert.match(shared('review-brief.md'), /A hand-back from `eos-reviewer` without its `review: done` line was cut/);
   assert.match(read('agents', 'eos-reviewer.md'), /The last line is `review: done, <n> findings`, whatever format the brief uses/);
-  assert.match(shared('run-contract.md'), /from the brief when the type is read-only/);
+  assert.match(contractText(), /from the brief when the type is read-only/);
 });
 
 test('the decision that rejected counts says it was changed', T, () => {
@@ -234,7 +236,7 @@ test('a 401 or 403 after the login is not a rejected credential', T, () => {
 test('a blocker comes first, and every reader of the exits gives one answer', T, () => {
   const p1 = bug('references', 'phases', 'p1-reproduce.md');
   assert.ok(p1.indexOf('closed or not') < p1.indexOf('a report that starts with `ceiling`'), 'the blocker branch runs first');
-  assert.match(shared('run-contract.md'), /before anything else but a blocker the report names/);
+  assert.match(contractText(), /before anything else but a blocker the report names/);
   assert.match(shared('ac-verify.md'), /a missing variable is `X-BLOCKED`/);
   assert.doesNotMatch(shared('exceptions.md'), /the tracker, a login, an egress entry/);
   assert.match(read('playbooks', 'ticket-tester', 'references', 'checks-and-proofs.md'), /A credential the app rejects is `X-BLOCKED`/);
@@ -260,7 +262,7 @@ test('the reproduction sheet can say a method ran past its ceiling, and an answe
 });
 
 test('a quiet subagent is asked about, and the owner decides whether it stops', T, () => {
-  assert.match(shared('run-contract.md'), /no answer by the next wake, tell the owner, with the choice to wait or to stop it/);
+  assert.match(contractText(), /no answer by the next wake, tell the owner, with the choice to wait or to stop it/);
 });
 
 test('the skill says which version holds these rules', T, () => {

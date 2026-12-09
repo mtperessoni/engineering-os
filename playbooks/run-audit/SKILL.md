@@ -43,7 +43,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 |---|---|---|---|
 | S0 Period and project | the project, run state, the period, the scope line | none | read at entry: `references/phases/s0-start.md` (start), `shared/run-contract.md §1` (start), `shared/run-contract.md §4` |
 | P1 Collect | contract verdicts, KPIs, cost, first failures | G1.1 check | read at entry: `references/phases/p1-collect.md` |
-| P2 Judge | one verdict per run and criterion, with evidence | G2.1 evidence | read at entry: `references/phases/p2-judge.md` |
+| P2 Judge | one verdict per run and criterion, with evidence | G2.1 evidence | read at entry: `references/phases/p2-judge.md`, `shared/subagents.md` |
 | P3 Findings sheet | the scorecard, the taxonomy, the findings; the first read, owner checks and blind sample on request | G3.1 human | read at entry: `references/phases/p3-sheet.md`, `shared/sheets.md §7`, `assets/findings-sheet.md` |
 | Finish | the case drafts, the labels, the report, the closed run | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md`, `shared/final-message.md` |
 

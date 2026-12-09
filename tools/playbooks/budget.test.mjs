@@ -109,9 +109,9 @@ test('the run contract carries the run-record rules every playbook inherits', T,
   for (const part of [/### 4b\. Run records/, /--batch/, /Monitor/, /rev-parse/]) assert.match(contract, part);
 });
 
-// Plan 059: progressive disclosure is held by structure, on the real tree. A reference or shared file that does not say
-// when to read it, a pointer to a missing file and an orphan file are errors of tools/doc-audit/check.mjs.
-test('every skill discloses progressively: each reference says when to read it, and each pointer has its file', T, () => {
+// Plan 059: progressive disclosure is held by structure, on the real tree: a pointer to a missing file and an orphan file
+// are errors of tools/doc-audit/check.mjs. A missing "Read when" line is wording and only warns (plan 076 slice 6).
+test('every skill discloses progressively: each pointer has its file and each file a pointer', T, () => {
   const findings = audit({ root: CORE, inputs: ['playbooks'], terms: false }).findings.filter((f) => ['read-when', 'pointer'].includes(f.check));
   assert.deepEqual(findings.filter((f) => f.severity === 'error').map((f) => `${f.file}:${f.line} ${f.check}: ${f.message}`), []);
 });
