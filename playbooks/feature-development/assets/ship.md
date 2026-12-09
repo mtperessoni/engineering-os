@@ -20,8 +20,8 @@ Choices (A yes, B yes with your edits, C no; a B is shown again before it runs):
 2. Open the PR of {repository}: base {pr_base}, head {branch}, title {title}.
    Body (`ship/pr-{repository}.md`, in full):
      {what it does}; ACs {n}/{n}; tests added and run; flags and deploy order; ticket {key}
-3. Offer: a ticket comment with the result and the PR link. Its body (`ship/ticket-comment.md`, at most 15 lines) is rendered here only when you ask for it or the project's conventions say the team comments; on A it is shown before it posts. Left unanswered it is C and holds nothing open.
-   {When rendered: what was built and the PR link; AC n/n; what QA checks, with which flags, tenant and role; deploy order; what is not done}
+3. Offer: a ticket comment. Its body (`ship/ticket-comment.md`, at most 15 lines) is rendered only when you ask or the project's conventions say the team comments, and shown before it posts. Unanswered, it is C.
+   {Rendered: what was built and the PR link; AC n/n; what QA checks, with which flags, tenant and role; deploy order; what is not done}
 4.{n} {Only when real} Upload {media file} to {ticket | PR}. A) B) C)
    {On A: once the read-back confirms, delete the local file from vault evidence ([outward.md §5 step 4]).}
 

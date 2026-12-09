@@ -340,7 +340,7 @@ test('plan 075: the map is a dispatch; a ticket that names its files and links n
 
 test('plan 075: a follow-up run and its one review', T, () => {
   const fin = skill().slice(skill().indexOf('## Finish'));
-  assert.match(fin, /A follow-up that changes a non-test file still gets its one review over its diff[^.]*\[R-REV-01\]/);
+  assert.match(fin, /A follow-up still gets its one review over its diff \(\[R-REV-01\]\)/);
 });
 
 test('plan 075: one answer line names the items it answers', T, () => {
@@ -372,9 +372,9 @@ test('plan 075: the ship sheet opens with its answer and offers the ticket comme
   const ship = read('assets/ship.md');
   const slots = ship.split(/\r?\n/).filter((l) => l.startsWith('**'));
   assert.match(slots[0], /^\*\*Safe to ship:\*\* \{yes \| no\}, the answer to the choices below[^\n]*citing the evidence ID/);
-  assert.match(ship, /Offer: a ticket comment[^\n]*rendered here only when you ask for it or the project's conventions say the team comments[^\n]*it is shown before it posts[^\n]*Left unanswered it is C and holds nothing open/);
+  assert.match(ship, /Offer: a ticket comment\. Its body[^\n]*rendered only when you ask or the project's conventions say the team comments, and shown before it posts\. Unanswered, it is C\./);
   const s = skill().slice(skill().indexOf('## Ship'), skill().indexOf('## Finish'));
-  assert.match(s, /`ticket-comment\.md` only when the owner asked for the comment or the project's conventions say the team comments/);
+  assert.match(s, /`ticket-comment\.md` only when asked for or when the project's conventions say the team comments, else one line offers it/);
 });
 
 test('plan 075: the feature and product text names no runner, design vendor, workspace tool or example command of one stack', T, () => {
