@@ -1,6 +1,6 @@
 # Go-ahead: {ticket key or slug} {one-line title}
 
-{Hyper mode only (SKILL.md step 15), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-G2)" | "Hyper mode paused: {each stop that holds} (confirmed, E-S15-hyper). Waiting for your answer."}
+{Hyper mode only (`references/phases/p3-go-ahead.md`), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-G2)" | "Hyper mode paused: {each stop that holds} (confirmed, E-S15-hyper). Waiting for your answer."}
 
 Facts (no answer needed)
 {Labels: `shared/sheets.md`, Labels.}
@@ -16,6 +16,8 @@ Facts (no answer needed)
   |---|---|---|---|---|---|---|
   | F1 | {cause} | {letter} | {files} | {tracked path} | {n} | ({label}, {evidence ID of the cause and the files read}) |
 - Risks and side effects: {risk (a consumer, flag, data or adjacent flow): how it is checked ({label}, {evidence ID})}; {next risk ... ({label}, {evidence ID})}.
+- Design: {source: role and where, the touched screens, states and breakpoints (verification/design-parity.md) | no design source: {the reference recommended}; the owner decides whether that is acceptable | no user-facing UI: touched flows by API or job-level e2e} ({label}, {evidence ID}).
+- Depth: {the ceremony proposed (QA scope, a research subagent, owner questions) and why, from the layers, shared components, data and repositories the fix reaches; the proof bars stay whole} ({label}, {evidence ID}).
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): {no | yes: which, how} ({label}, {evidence ID}).
 - {Only with an item} Outside the project: {producer or dependency: what the fix needs from it, owner {team}, meanwhile {stub | handoff | wait}; state {state}} ({label}, {evidence ID}).
 - Planned outward actions, decided only at the ship sheet: {push and PR per repository; ticket comment | no ticket comment: no tracker bound} ({label}, E-S3).
@@ -27,7 +29,7 @@ Choices, as defaults (answer only the numbers you change). Each item ends `Defau
 1. Goal and out of scope: {goal}. Not included: {non-goals}. Route M. A) go B) go with the changes you write C) stop with the diagnosis. Default {letter}: {reason}
 2. Fix option, per fix ({F1}): A) {option; files; minutes} B) {option; files; minutes} C) {only when real: a third option}. Default {letter}: {reason}
 3. Estimate and slices for fix, review, final verification: {minutes = drivers}; {slice list}. A) go B) smaller: {what is cut} C) stop. Default {letter}: {reason}
-4. Acceptance criteria, each with its proof method: AC-1 {expected behaviour} · regression N/N ({promoted path}); AC-{n} {ticket criterion} · {method}; AC-r1 {adjacent flow} · {method}. A) as listed B) with changes. Default {letter}: {reason}
+4. Acceptance criteria, each with its proof method: AC-1 {expected behaviour} · regression N/N ({promoted path}); AC-{n} {each ticket criterion} · {method}; AC-r1 {adjacent flow} · {method}; {AC-p {touched screens} · parity spec, when the design line names a source}; N {the default | a higher N for an intermittent reproduction: why}. A) as listed B) with changes. Default {letter}: {reason}
 5. {Only when a safety net is touched} Change {safety net} as described: A) yes B) no, fix without it C) stop with the diagnosis
 6. {Only on the security route} The exploit detail stays in the run folder, out of the PR and the ticket. Who else sees it: A) nobody but you B) {the people or channel you name}
 7. {Only when a candidate outside the fix's layer is open (diagnosis.md §3)} Decide {candidate} first: {the discriminating check and what it needs}. A) run it; the run returns to step 13 and reprints this sheet B) fix as below; the cause stays probable, open: {candidate}. Default {letter}: {reason}

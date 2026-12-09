@@ -12,7 +12,7 @@ Rendered by the main thread into `subagents/fix-brief.md` and passed as the suba
 Read when the main thread continues you for step 20, and not before:
 4. `{skill}/references/phases/p6-verify.md` (step 20)
 5. `{skill}/shared/ac-verify.md`
-The files these name at a step (`references/reproduction.md` §6, `references/evidence-records.md`, contract sections) are read when that step starts.
+The files these name at a step (`references/reproduction.md` §6, `references/evidence-records.md`, `shared/design-parity.md` §3 and §6 when `verification/design-parity.md` names a design source, contract sections) are read when that step starts.
 
 **Settled inputs:** base `origin/{pr_base}` and its SHA in `{repos}`; {the fix tree, when the main thread made it}; the step-9 base tree {base tree}; the go-ahead answer {answer}; the bound commands {commands}; for step 20, the dev server the main thread started {pid and URL}; environment {environment}; identity env-var names {identities} (checked set, never read); state of an earlier subagent {`subagents/fix-state-<k>.md`, when one handed over: do not redo what it lists}; the kit card `work/kit-card.md`, when one was written: read it instead of the kit's docs, and open a kit doc only for a fact it lacks, which you add to the card (`{skill}/shared/ac-verify.md` §2, Kit card). Do not re-ask any of them.
 
@@ -21,7 +21,7 @@ The files these name at a step (`references/reproduction.md` §6, `references/ev
 **Acceptance items.**
 1. Step 17: the regression test ran red for the G1 reason before the first edit and green at HEAD, recorded in `evidence/E-S17.md`; one commit per change, the message through a file; every changed file is in `approved-files.txt`.
 2. Step 18, and again after each review fix: the related checks are `evidence` lines (command, exit code, counts), and every failure is in the baseline. A review fix that edits the regression test but changes no executed line (a comment, the test's name) needs no new red: E-G1 still covers it, and the rerun line says so. Any other edit (an assertion, a wait, a seed, a selector, a mock) proves it red at the base again, in the kept base tree, or in one remade at the base SHA only when none is kept (never a second), as an untracked copy deleted after the run, the rerun line in `evidence/E-S17.md`.
-3. Step 20: `evidence/final.md` and `verification/ac-matrix.md` hold every item of `references/phases/p6-verify.md` at one HEAD, the full suite excepted.
+3. Step 20: `evidence/final.md`, `verification/ac-matrix.md` (a row per `AC` item of the intake) and `verification/design-parity.md` hold every item of `references/phases/p6-verify.md` at one HEAD, the full suite and the QA layer excepted; each criterion test and each parity spec ran through `verify.mjs checks --specs` or `--e2e`, so it is stamped at that HEAD.
 4. Every record named in items 1 to 3 exists and holds the output the claim rests on.
 
 **Skills.** {each `tests`, `e2e`, `ac_verify` or `workspace` binding that is a skill, with the step that runs it; or none}. Run each with the Skill tool when its step comes; no other skill.

@@ -2,8 +2,9 @@
 
 Facts (shared/outward.md §3)
 {Labels: `shared/sheets.md`, Labels.}
-- **Safe to ship:** {yes | no}, the answer to the choices below: {why, in one line: the reproduction green at HEAD, the callers checked, what is still probable} ({label}, E-S20).
+- **Safe to ship:** {yes | no}, the answer to the choices below: {why, in one line: `checks.mjs proof` clean or what it names, the reproduction green at HEAD, the callers checked, what is still probable; touched flows unproved when no UI runner is bound} ({label}, E-S20).
 - **ACs:** {confirmed}/{total} confirmed; failed: {rows | none}; untested or partly met: {each row and what would prove it | none} ({label}, E-S20).
+- **Design:** {k}/{m} touched screens, states and breakpoints green by parity spec at {sha12}; not covered: {each, with its reason | none} | no design source, as the go-ahead said | no user-facing UI ({label}, E-S20).
 - **Side effects checked:** {each caller or consumer outside the reproduced flow that the go-ahead listed (`work/diagnosis/options.md`), and how HEAD exercised it: test, e2e flow or read}; not checked: {each, and why | nothing} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Diff: {repository: files changed, +/- lines} ({label}, {evidence ID}). review: {N}/5 at {sha12} ({EP-review and lenses | core passes only}). Open findings: {none | list with severity}.
 - Diagnosis: as approved at the go-ahead (sheets/go-ahead.md; report.md at Finish). Final verification: evidence/final.md at {sha12}{; test-only commits since it, unreviewed under G4's rule: sha12 and what each changes}; full suite {at that HEAD vs baseline in final.md | not run: full_suite bound as kind: none, the project's choice}; manual checks pending: {items 0.n | none} ({label}, E-S20).
