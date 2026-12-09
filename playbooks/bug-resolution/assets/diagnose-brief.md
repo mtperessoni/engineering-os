@@ -20,7 +20,7 @@ Named at a step: `references/evidence-records.md`, `shared/workspace.md`, contra
 **Ledger lines** go to `subagents/diagnose-lines.txt`.
 
 **Acceptance items.**
-1. `work/diagnosis/hypotheses.md` holds at least two candidates and each round's outcome with its evidence ID; the attribution of step 14 (pre-existing or introduced, layer, repository, owning team), each with an evidence ID.
+1. `work/diagnosis/hypotheses.md` holds the candidates and each round's outcome with its evidence ID; the attribution of step 14 (pre-existing or introduced, layer, repository, owning team), each with an evidence ID.
 2. `work/diagnosis/options.md` holds, per fix option: whether it turns the reproduction green, what it can regress, a smaller change when one exists, `partial: yes|no` (a partial fix leaves a quoted criterion unmet), and for every function, component, hook, type or style the recommended option changes, its callers and consumers at `origin/{pr_base}` with the flow each belongs to; the recommended option, with minutes.
 3. `verification/design-parity.md` opens with `Design source: <role>: <where>` (its value rows in `work/design-spec.md`, for the elements the fix touches, in each state and breakpoint the design draws or a criterion names), or `Design source: none` with the reference you recommend, or `User-facing UI: no` (`references/phases/p2-diagnose.md` step 13).
 4. Every record named in items 1 to 3 exists and holds the output the claim rests on.

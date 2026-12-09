@@ -9,13 +9,21 @@ Base: `main` at ea0b933 (fast-forward ok). Scope: the part C and part D findings
 
 Tests retargeted: `feature-development-skill.test.mjs` (P-DESIGN facts pinned in design-parity.md; tests.md and steps.md pin the gate cite; Done when pins the [R-SCOPE-01] hand-back), `run-stops-and-trees.test.mjs` (standing answer in steps.md), `subagent-rules-across-skills.test.mjs` (reviewer type in review-brief §1), `bug-resolution-skill.test.mjs` (p6 cites workspace §3 item 6).
 
+## Part 4d (done)
+
+- **D-13**: reproduction.md §2a cites `shared/browser-testing.md` §2 (explore, Exploring proves nothing) and [R-OPS-03] for headless, and §5 (Reproduction) for the rerun after the fix.
+- **D-14**: reproduction.md §3a cites `shared/workspace.md` §2b for where a non-e2e forced-condition test sits and how it is promoted; the stale "contract §2a/§2b" pointers of reproduction.md :3 and :7 now name `shared/workspace.md`.
+- **D-24**: closing.md DOD-1 to DOD-5 say "Done when n" with the evidence column; DOD-3 keeps its fill-in counts.
+- **D-26**: reproduction.md states each limit once with its reason; the identity-value limit is labelled prose only, apart from the ledger's refusal of a credential-shaped value.
+- **D-27**: diagnosis.md §2 marks cheapest-first and one check per candidate as defaults with their reasons; p2-diagnose step 12 marks "at least two" as a default with its reason; diagnose-brief acceptance item 1 drops the count.
+- **D-28**: reproduction.md marks the intermittent "up to 5 runs" and the "two methods" as defaults with their reasons.
+
+Tests retargeted: `bug-resolution-skill.test.mjs` (the headless test pins the citation and the shared rule; the rejected-credential test pins "not a broken test").
+
 ## Left
 
-- **D-13**, `bug-resolution/references/reproduction.md` :32 (the parenthetical and the "Headless is how the browser runs" sentence: cite browser-testing §2 and [R-OPS-03]), :36 ("Never the reproduction": cite browser-testing §2), :37 ("never explored again": cite browser-testing §5). p6-verify:8 done.
-- **D-14**, reproduction.md:54: cite `shared/workspace.md` §2b for where the forced-condition test sits.
-- **D-24**, `bug-resolution/assets/closing.md` DOD-1 to DOD-5: "Done when n" plus the evidence column; keep the fill-in counts of DOD-3.
-- **D-26**, reproduction.md stacked "never" (:7, :8, :9, :28, :60, :61, :79, :83): one statement each with its reason; :79 is a secret limit, label it prose only.
-- **D-27**, `references/diagnosis.md` :39-40 and `phases/p2-diagnose.md` step 12: mark cheapest-first, one check per candidate and "at least two" as defaults with their reason; `assets/diagnose-brief.md` acceptance item 1 drops the count.
-- **D-28**, reproduction.md :26 ("up to 5 runs", "1 of 5") and :69 ("two methods"): mark as defaults or give the reason.
+Nothing.
 
-Tests at this state: tools/playbooks, run-state, doc-audit 668 pass, 0 fail; doc-audit check on both playbooks 0 errors, 7 warnings. SKILL.md words: feature-development 1914 → 1706, bug-resolution 2032 → 1995.
+Reported, not fixed (outside the six items): p1-reproduce step 11, p3-go-ahead and p4-fix steps 16 and 17 still cite "contract §2a/§2b/§2c/§3", sections that live in `shared/workspace.md`, not `shared/run-contract.md`.
+
+Tests at this state: tools/playbooks, run-state, doc-audit 668 pass, 0 fail; doc-audit check on bug-resolution 0 errors, 6 warnings (all present before part 4d). SKILL.md words: feature-development 1914 → 1706, bug-resolution 2032 → 1995.

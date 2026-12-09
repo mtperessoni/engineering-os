@@ -23,11 +23,11 @@ DOD-1 to DOD-5 are the five items of `SKILL.md` Done when, as written there; the
 
 | Item | What | Evidence | Met |
 |---|---|---|---|
-| DOD-1 | Done when 1, reproduction: red at the base for the reported reason, covering the ticket's items (`checks.mjs g1`); or not run / not reproduced with the reason and the owner's answer on the reproduction sheet | E-G1; E-G-REPRO when G1 failed | |
-| DOD-2 | Done when 2, cause and attribution, each labelled, approved at G2 or G-HANDOFF | E-S13, E-S14, E-G2 or E-G-HANDOFF | |
-| DOD-3 | Done when 3, P-AC (`checks.mjs ac`): {n} by tests stamped at the shipping SHA, {k} by the owner's manual check (G5 answer lines); a row still `probable: manual check pending` is counted on its own ({j}, in Next) and leaves this item not met | E-S20, E-G4, E-G5 | |
-| DOD-4 | Done when 4, P-DESIGN (`checks.mjs design`): each touched screen, state and breakpoint by its parity spec at the shipping SHA, or "not covered" with its reason; or no design source, shown on the go-ahead and the ship sheet; or no user-facing UI | E-S20 (verification/design-parity.md), E-G4 | |
-| DOD-5 | Done when 5, P-REGRESSION (`checks.mjs g4`, `checks.mjs review`): the regression test red at the base and N of N green, related checks, touched flows, full suite against the baseline, all at the shipping HEAD (E-S17 `Promoted:` names the test, E-S20's verify block its runs); review with no open Critical or High over the diff that ships | E-S17, E-S20, review lines, E-G4 | |
+| DOD-1 | Done when 1 | E-G1; E-G-REPRO when G1 failed | |
+| DOD-2 | Done when 2 | E-S13, E-S14, E-G2 or E-G-HANDOFF | |
+| DOD-3 | Done when 3: {n} by tests stamped at the shipping SHA, {k} by the owner's manual check (G5 answer lines), {j} still `probable: manual check pending` (in Next; any leaves this item not met) | E-S20, E-G4, E-G5 | |
+| DOD-4 | Done when 4 | E-S20 (verification/design-parity.md), E-G4 | |
+| DOD-5 | Done when 5 | E-S17 (`Promoted:` names the test), E-S20 (its verify block), review lines, E-G4 | |
 | DOD-6 | Each PR opened after its answer on its repository's `pr_base`, or listed in Next | E-G5, side_effect lines | |
 | DOD-7 | Ticket comment posted after its answer, or listed in Next | E-G5, side_effect lines | |
 | DOD-8 | Every out-of-scope finding listed with an estimate | Other findings, X-SCOPE lines | |

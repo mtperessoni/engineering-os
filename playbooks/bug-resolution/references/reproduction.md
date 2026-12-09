@@ -1,12 +1,12 @@
 # Reproduction (steps 9 and 20)
 
-Read when: step 9 starts, and again at step 20 for the rerun (§6). The goal is one test that shows the ticket's symptom at the base, runs exactly as the team's own command runs it, and becomes the regression test the fix turns green. Where the test lives before and after the go-ahead is contract §2b; this file holds how to choose and judge it.
+Read when: step 9 starts, and again at step 20 for the rerun (§6). The goal is one test that shows the ticket's symptom at the base, runs exactly as the team's own command runs it, and becomes the regression test the fix turns green. Where the test lives before and after the go-ahead is `shared/workspace.md` §2b; this file holds how to choose and judge it.
 
 ## 1. Where it runs
 
-- In a detached tree at `origin/<pr_base>` (contract §2a), never in the owner's main checkout or another subject's tree.
-- In the bound `repro` folder of that repository, run with the bound command (`repro.cmd`, else the runner of `e2e` or `test_cmd`). Without a `repro` binding: inside the repository's own test roots, next to the code it exercises. Never with ad-hoc roots or a config pointing into `<run>`: a test that runs differently from the team's command proves nothing about the team's setup, and a runner started outside the repository often cannot resolve its modules.
-- Check `git check-ignore -q <test>`. In a tracked folder the test stays untracked and is never added before the go-ahead.
+- In a detached tree at `origin/<pr_base>` (`shared/workspace.md` §2a), so the owner's main checkout and other subjects' trees stay untouched.
+- In the bound `repro` folder of that repository, run with the bound command (`repro.cmd`, else the runner of `e2e` or `test_cmd`). Without a `repro` binding: inside the repository's own test roots, next to the code it exercises. Not with ad-hoc roots or a config pointing into `<run>`, because a test that runs differently from the team's command proves nothing about the team's setup, and a runner started outside the repository often cannot resolve its modules.
+- Check `git check-ignore -q <test>`: in a tracked folder the test stays untracked until the go-ahead (`shared/workspace.md` §2b).
 - Against the local stack started from the detached tree, or the deployed test environment `environment.md` names. Production only read-only and only where the map allows it.
 - **Data**: the run may create test data on the test environment and change the data it created, each record named with the run's subject in a name field and listed in `evidence/E-S8-preflight.md` and `evidence/G1.md`. Existing data the ticket does not name stays untouched. Settings, roles, feature flags, tenant configuration and irreversible writes are a safety net ([R-SAFE-01]): each needs the owner's yes.
 - Every server or browser started gets a `process` ledger line and is stopped by its PID or task id when the step ends ([R-OPS-01]).
@@ -23,18 +23,18 @@ Take the first row that fits. When its method cannot run here, take the next met
 | Crosses layers, owner of the change unknown | **e2e at the outermost layer** that shows it, with the network traffic captured | the expected behaviour; the capture feeds P2 |
 | Authorization (one role sees or does too much) | a test of the permission resolver with an identity that lacks the permission; a live probe with two identities only where the environment map enables it | the denial |
 | Visual regression after a known change | the same screen rendered at the change's parent and at the change, each in its own detached tree | parity with the parent or the linked frame |
-| Intermittent | any of the above, up to 5 runs | as above; record k/N, below 1 of 5 it is not reproduced |
+| Intermittent | any of the above, by default up to 5 runs, so the base gets a fair chance to show it without the loop running on | as above; record k/N; by default no red in 5 is not reproduced, and a run that expects a rarer failure says so on the record and runs more |
 
-**Data and access.** The record each `PRE` names is found or created at G-PRE (§1), before the test is written. When the run cannot create it, or its identity lacks the ticket's tenant or role, that is a pre-flight question: never another tenant, role or record, and never an interception, in its place.
+**Data and access.** The record each `PRE` names is found or created at G-PRE (§1), before the test is written. When the run cannot create it, or its identity lacks the ticket's tenant or role, that is a pre-flight question, and no other tenant, role, record or interception takes its place, because the test must perform the ticket as written (plan 056).
 
 ### 2a. Exploring
 
-When the symptom shows in the UI, explore live before writing the test, as `shared/browser-testing.md` says (signed in from a saved login file, the cheapest look first, the printed code as the test's lines): the test is then written once, against selectors and steps already seen, instead of being debugged blind through the runner. Headless is how the browser runs, never a reason to skip this.
+When the symptom shows in the UI, explore live before writing the test, as `shared/browser-testing.md` §2 says; the tool runs headless ([R-OPS-03]), so a headless run explores too. The test is then written once, against selectors and steps already seen, instead of being debugged blind through the runner.
 - **Goal, and nothing more**: reach the screen the ticket names, see the symptom, learn the selectors and the steps, and capture the requests the screen makes. It names no cause (P1).
 - **Same rules as the test**: the stack or environment of §1, identities from env vars (§7), data as §1 allows.
 - **Record** in `evidence/repro/exploration.md`, a few lines: the path taken, the selectors, the symptom as seen, each captured request as method, path pattern and body shape (contract §4a). A captured request is a capture of this run: it is an independent check for the attribution (`diagnosis.md` §3).
-- **Never the reproduction**: what exploring showed passes nothing; only the test, run with the bound command, passes G1.
-- **Then the test**: written as soon as the path to the symptom is known, run red on its assertion; from then on iterate through the runner, its output to a file, reading only the failure. A path that cannot be reached is recorded, and the next method of §2 is tried. After the fix, the same test turns green N of N and verification reruns it: it is never explored again.
+- **Not the reproduction** (`shared/browser-testing.md` §2, Exploring proves nothing): only the test, run with the bound command, passes G1.
+- **Then the test**: written as soon as the path to the symptom is known, run red on its assertion; from then on iterate through the runner, its output to a file, reading only the failure. A path that cannot be reached is recorded, and the next method of §2 is tried. After the fix, verification reruns that test (`shared/browser-testing.md` §5, Reproduction).
 
 ## 3. Forcing an API failure
 
@@ -51,14 +51,14 @@ The record states the forced condition and the `PRE` it forces ("given `GET /loa
 
 ### 3a. Where a test that is not e2e lives
 
-The `repro` folder is often an e2e folder (its runner picks up browser specs only). A forced-condition test that is not e2e (a unit or integration test with a mocked client or a stubbed downstream) then lives beside the code under test in the detached tree, named so the bound `test_cmd` finds it, and stays untracked ([R-SCOPE-01]); check it with `git status --porcelain`, which lists it as `??`. `evidence/G1.md` says where it sits and why (`repro` is e2e-only). After the go-ahead it is promoted to a tracked regression test at its approved path, as contract §2b says for any reproduction.
+The `repro` folder is often an e2e folder (its runner picks up browser specs only). Where a forced-condition test that is not e2e (a unit or integration test with a mocked client or a stubbed downstream) sits, and how it is promoted after the go-ahead, is `shared/workspace.md` §2b. `git status --porcelain` lists it as `??` while it is untracked, and `evidence/G1.md` says where it sits and why.
 
 ## 4. Red for the reported reason
 
 - **A reproduction**: the test fails on the assertion of the expected behaviour, and the actual value matches what the ticket reports (the wrong count, the missing element, the wrong status).
 - **Read the reason from the runner's own output.** Run through the token proxy's passthrough ([R-TOOL-01]) with a reporter that prints each test's name and its failure message (a list or verbose reporter), into the output file `evidence/repro/` keeps. A compacted or summary-only output hides which assertion failed, and the gate cannot tell a reproduction from a broken test.
-- **A broken test**, never a reproduction: a failure on a selector, a login form the test cannot drive, a timeout before the symptom's step, a compile or import error, or an unrelated 5xx. Fix the test and rerun.
-- **A credential the app rejects** is never a broken test, because no attempt fixes it: the login step itself, with a fresh session and the value from the env var, answers 401, 403 or an invalid-credentials message. Stop at the first one: it is a new G-PRE item before the go-ahead and `X-BLOCKED` after it ([R-ASK-01]). A 401 or 403 after the login is not this: it may be the reported symptom, or a spec missing a header.
+- **A broken test**, not a reproduction: a failure on a selector, a login form the test cannot drive, a timeout before the symptom's step, a compile or import error, or an unrelated 5xx. Fix the test and rerun.
+- **A credential the app rejects** is not a broken test, because no attempt fixes it: the login step itself, with a fresh session and the value from the env var, answers 401, 403 or an invalid-credentials message. Stop at the first one: it is a new G-PRE item before the go-ahead and `X-BLOCKED` after it ([R-ASK-01]). A 401 or 403 after the login is not this: it may be the reported symptom, or a spec missing a header.
 - **Iterate while it progresses, under the ceiling below** (this replaces the one-retry limit of `shared/exceptions.md` §3, for this loop). Each attempt gets one line in `evidence/repro/attempts.md`: the change made, then the failure signature (the step it stopped at and the first line of the failure message). An attempt makes progress when its signature differs from the last one or it stops at a later step. The same signature twice in a row after a named change is stuck: `X-REPEAT` ([R-TEST-03]), with the attempts file as evidence. A missing input found here (a credential, a role) is not a test problem: stop iterating; a credential or identity becomes a new G-PRE item, any other input a default (`references/phases/p1-reproduce.md` step 8). The budget stop of contract §6 still holds.
 - **Ceiling per method**: by default 5 attempts or 15 minutes (the stack's start not counted) without a red for the reported reason, even while each attempt progresses, because blind attempts cost audited runs most of their time (EFF-26); a run that departs from it says why in the attempts file. Then stop writing blind: explore (§2a) if that has not run, else take the next method of §2; its line in the attempts file says so. A second method past its ceiling stops the loop, as does running out of methods: `evidence/G1.md` records `not run` and G1 fails to the reproduction sheet (G-REPRO), where the owner decides ([R-ASK-01]). Each attempt reads the runner's text output first; a screenshot only when that does not name the failure.
 - **Green at the base**: the symptom did not appear. Go to §5 before calling it not reproduced.
@@ -66,7 +66,7 @@ The `repro` folder is often an e2e folder (its runner picks up browser specs onl
 
 ## 5. Before saying "not reproduced"
 
-Every input that was a default (identity, role, tenant, flag state, build, data) is confirmed from the ticket, the map or the owner's earlier answers, and the test is rerun once with the confirmed values. A guessed role that hides the defect is the commonest false "cannot reproduce". Still green after two methods with a healthy environment: record `not reproduced` with the methods and the limits, and go to the reproduction sheet.
+Every input that was a default (identity, role, tenant, flag state, build, data) is confirmed from the ticket, the map or the owner's earlier answers, and the test is rerun once with the confirmed values. A guessed role that hides the defect is the commonest false "cannot reproduce". Still green after two methods with a healthy environment (a default: the second method rules out the first one's blind spot, and a third rarely shows what two missed): record `not reproduced` with the methods and the limits, and go to the reproduction sheet.
 
 ## 6. N for the final rerun
 
@@ -76,11 +76,11 @@ N = max(3, the k of the reproduction). Step 20 runs the promoted regression test
 
 ## 7. Identities, credentials and media
 
-- Identities by env-var name only. A value never goes into a file, `state.yaml`, the ledger, a test or a log.
+- Identities by env-var name only: no value goes into a file, `state.yaml`, the ledger, a test or a log, because a written secret outlives the run. Prose only, apart from the ledger: `ledger.mjs append` refuses a credential-shaped value (run contract §4, Redaction).
 - A credential the owner pastes in chat: say once that it belongs in an env var, use it only in the process environment of this run, and write nothing of it.
 - A login the ticket gives in its text (the pre-flight's identity order, `references/phases/p1-reproduce.md` step 8):
   - Add it as an identity the way the map names them: a kit's `<login>@<tenant>`, with its own env-var names, in the map and in the kit's identities file (`<kit>/docs/login-and-identities.md`), because the kit signs in only an identity it lists. This is the one exception to `shared/ac-verify.md` §2, Bound kit (a missing identity is otherwise the report's gap); the run's report names the addition for the Kit retro.
-  - The main thread signs it in once, at the readiness probe (`shared/ac-verify.md` §2), with the values set only in that command's process environment. The command and every record of it carry the env-var names only, never a value inline: set the vars in the same shell call, before the command a record cites.
+  - The main thread signs it in once, at the readiness probe (`shared/ac-verify.md` §2), with the values set only in that command's process environment. The command and every record of it carry the env-var names only, no value inline: set the vars in the same shell call, before the command a record cites.
   - The pre-flight record and the brief's identities mark it `saved login only`: its env vars are unset by design, and an unset var of such an identity is not `missing` and not a gap. The saved login it leaves is what the browser tool, the specs and every subagent use.
   - No value is typed into the browser, written to a file, the ledger, a test or a log, printed, or passed to a subagent. The ticket is still flagged to the owner as holding a secret (run contract §4a, Secrets).
   - A saved login that expires mid-run is not the rejected credential of §4: the subagent returns `login expired` with no G-PRE item, and the main thread signs in again the same way and continues the subagent. Only a sign-in the app refuses with the ticket's values is §4's rejected credential.
