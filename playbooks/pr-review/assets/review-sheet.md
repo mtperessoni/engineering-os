@@ -2,7 +2,7 @@
 
 Run: {the run folder as `<subject>/runs/<run>` (contract §4), or the folder the evaluation request named}. review: {N}/5. Route: {first | follow-up | post-merge}. ({confirmed | probable}, E-P1.7)
 
-Written in English; the owner gets a short summary in the owner's language. {Several PRs in one message: every item below carries its PR prefix, like "412/2A".}
+{Several PRs in one message: every item below carries its PR prefix, like "412/2A".}
 
 Facts (no answer needed; every line ends with its label, contract §7)
 - PR: {repository key}, {source} into {destination}, state {open | merged as {SHA} on {date} | declined | superseded by {PR}}, merge base {SHA}, head {SHA}. Head moved since the previous round: {first round | no | yes, from {SHA}}. Head compared with the newest existing review: {no earlier review | unchanged | moved from {SHA}}. ({confirmed | probable}, E-{id})

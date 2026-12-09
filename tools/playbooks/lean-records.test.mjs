@@ -36,9 +36,9 @@ test('4c: a design item is proved by values against the rendered UI, never by a 
   const row = (pb) => sec.split('\n').find((l) => l.startsWith(`| \`${pb}\``)) ?? '';
   for (const pb of ['bug-resolution', 'feature-development']) assert.match(row(pb), /design/, pb);
   assert.doesNotMatch(sec, /a linked frame: `capture`/);
-  assert.match(sec, /values read from the design source[^.]*against the values rendered/);
-  assert.match(sec, /project's e2e runner[^.]*e2e kit's adapter/);
-  assert.match(sec, /screenshot covers structure and order only/i);
+  // Plan 078 slice 7b-2: the design item cites P-DESIGN (values, a screenshot shows structure only) and design-parity.md, which measures through the adapter.
+  assert.match(sec, /proved as \[R-PROOF-01\] P-DESIGN and `shared\/design-parity\.md` say/);
+  assert.match(read('_shared', 'design-parity.md'), /rendered values through the adapter/);
   assert.doesNotMatch(sec, /\bframe\b|getComputedStyle/i, 'no frame-based tool or platform API; doc-audit tool-term holds the vendor names');
 });
 

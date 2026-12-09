@@ -50,7 +50,7 @@ test('every browser runs headless unless the owner asks to watch: in the rule an
   assert.match(ops, /headless unless the owner asks to watch/i);
   assert.match(ops, /headed mode, a UI mode, a debugger or a pause call/);
   assert.doesNotMatch(read('_shared', 'ac-verify.md'), /may be headed/i, 'no playbook lets a first run open a window');
-  assert.match(read('_shared', 'ac-verify.md'), /every browser run is headless/i);
+  assert.match(read('_shared', 'ac-verify.md'), /\*\*Browser runs\*\* follow \[R-OPS-03\], a new spec's first run included/);
   const briefs = [
     ['bug-resolution', 'investigate-brief.md'],
     ['bug-resolution', 'fix-brief.md'],
@@ -65,7 +65,7 @@ test('every browser runs headless unless the owner asks to watch: in the rule an
     const rule = /shared\/brief-common\.md/.test(text) ? read('_shared', 'brief-common.md') : text;
     assert.match(rule, /every browser headless[^;]*\[R-OPS-03\]/i, `${skill}/assets/${brief}`);
   }
-  assert.match(read('_shared', 'qa.md'), /headed only when the owner asked to watch/i);
+  assert.match(read('_shared', 'qa.md'), /on top of the `shared\/brief-common\.md` Never block/);
 });
 
 // Plan 074 slice 1: runs queue only on a single-holder resource; widths are project-overridable defaults.

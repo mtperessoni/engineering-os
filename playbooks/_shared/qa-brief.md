@@ -14,7 +14,7 @@ Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed
 
 **Settled inputs:**
 - The change: {repositories, worktrees, commits, base}; what it does in one line: {summary}.
-- The stack: {how it starts, or the running stack's URL and PIDs}; the login: {identity env-var names}, never read outside the login step.
+- The stack: {how it starts, or the running stack's URL and PIDs}; the login: {identity env-var names}, used only by the login step.
 - **Already proven**: {the AC-matrix rows confirmed at this HEAD by their method, the served tree included, each with its evidence ID, or "none"}; cite them (`qa.md`, outcome 2), never re-prove them.
 - **Base**: {the base tree, its start command and the port for the base rerun (`qa.md`, Base rerun)}.
 - **Writes**: {the write class the owner answered for this environment, its name prefix, or "none"}.
@@ -28,4 +28,4 @@ Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed
 
 **Done when** every criterion has a result or a stated gap, every finding has its file, every thing you created on a shared environment is deleted, and every process you started is stopped, or named in the state file at the ceiling.
 
-**Return** into `subagents/{name}.txt` (the common Return block), as `qa.md` **Return** says. At 60 calls by your count: write the kit card `work/kit-card.md` when you ran a spec (`{skill}/shared/ac-verify.md` §2, Kit card) and `subagents/{name}-state-<k>.md`, start your report with `ceiling` and return.
+**Return** into `subagents/{name}.txt` (the common Return block), as `qa.md` **Return** says. Ceiling: 60 calls, as the common Ceiling block says, the state file `subagents/{name}-state-<k>.md`; at it, also write the kit card `work/kit-card.md` when you ran a spec (`{skill}/shared/ac-verify.md` §2, Kit card).
