@@ -46,7 +46,7 @@ Every pass takes the recommended option and records it as §2 says; a human gate
 
 - **start-work**: no menu. It takes option 1, pr-feedback included, and hands the flag on.
 - **bug-resolution**:
-  - G-PRE is the pre-flight, and also asks the high-risk defaults (base, environment, identity or role, tenant, repository).
+  - G-PRE is the pre-flight. A high-risk default (base, environment, role, tenant, repository) with a recommended value from the project's maps is assumed (§2) and shown with its source on the G1 fidelity question; a credential, an access, or an item the maps cannot answer still stops.
   - G-REPRO stops: a static diagnosis is a deviation from the ticket only the owner takes.
   - G2 passes unless a stop of step 15 holds (`references/phases/p3-go-ahead.md`).
   - G-HANDOFF stops.
