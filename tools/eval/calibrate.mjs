@@ -11,7 +11,7 @@
 // with at least 10 failures and 10 passes in its test set, TPR >= 0.85 and TNR >= 0.90; otherwise, and always without
 // --final, `advisory`.
 //   node calibrate.mjs --projects <Vault>/projects --project <id> [--final] [--json]
-//   node calibrate.mjs --field <fidelity-judge.jsonl> [--json] [--hash-ids]  (run ids as short hashes, to keep the output in Core)
+//   node calibrate.mjs --field <fidelity-judge.jsonl> [--runs <run folder>,...] [--json] [--hash-ids]  (run ids as short hashes, to keep the output in Core)
 // --field (plan 069 slice 5) calibrates the bug-resolution fidelity judge against its field log: one {run, item, verdict,
 // answer} per judged item (playbooks/bug-resolution/references/phases/p1-reproduce.md step 10). The owner's answer is the
 // label: A (accept, the spec performs the item) is a pass, B (rewrite the spec) a fail; "B then A" takes the first answer;
@@ -95,6 +95,28 @@ export function calibrateField(rows) {
 
 const jsonl = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').flatMap((l) => { try { const o = JSON.parse(l); return o && typeof o === 'object' ? [o] : []; } catch { return []; } }) : []);
 
+/** Plan 075: the fidelity judge's field rows derived at audit time from a run, never appended by hand: the verdict of each item
+ *  from `subagents/fidelity-judge.md` (`- <ID>: performed | not performed | unclear; ...`) and the owner's answer from the
+ *  run's `answer` lines of the repro sheet (item = the ID, `verbatim` = A or B). The history file keeps its older rows. */
+export function deriveFieldRows(run) {
+  const judge = path.join(run, 'subagents', 'fidelity-judge.md');
+  if (!fs.existsSync(judge)) return [];
+  const id = `${path.basename(path.dirname(path.dirname(run)))}/${path.basename(run)}`;
+  const answers = new Map();
+  for (const a of jsonl(path.join(run, 'ledger.jsonl'))) if (a.kind === 'answer' && a.sheet === 'repro' && a.item !== undefined && !answers.has(String(a.item))) answers.set(String(a.item), a.verbatim ?? null);
+  return fs.readFileSync(judge, 'utf8').split('\n').flatMap((l) => {
+    const m = /^\s*-\s+((?:PRE|STEP|OBS)-\d+):\s*(performed|not performed|unclear)\b/.exec(l);
+    return m ? [{ run: id, item: m[1], verdict: m[2], answer: answers.get(m[1]) ?? null }] : [];
+  });
+}
+
+/** The history rows plus the rows derived from runs, a (run, item) pair the history already holds counted once. */
+export function fieldRows(history, runs) {
+  const key = (x) => `${x.run}|${x.item}`;
+  const seen = new Set(history.map(key));
+  return [...history, ...runs.flatMap(deriveFieldRows).filter((x) => !seen.has(key(x)))];
+}
+
 // Oldest first: the old <playbook>-r<N> folders by N, then the <playbook>-<yyyymmdd>-<4 hex> ones by date (plan 070 D8).
 const auditN = (name) => { const p = parseRunName(name); return !p ? 0 : p.legacy ? p.n : 1e9 + Number(p.date); };
 
@@ -119,12 +141,13 @@ export function readAudits(projects, project, { rubric = RUBRIC } = {}) {
 function main(argv) {
   const a = {};
   for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) a[argv[i].slice(2)] = argv[i + 1]?.startsWith('--') || argv[i + 1] === undefined ? true : argv[++i];
-  if (a.field) {
-    if (a.field === true || !fs.existsSync(a.field)) { console.error(`calibrate: field log not found: ${a.field}`); return 2; }
-    const r = calibrateField(jsonl(a.field));
+  if (a.field || a.runs) {
+    if (a.field && (a.field === true || !fs.existsSync(a.field))) { console.error(`calibrate: field log not found: ${a.field}`); return 2; }
+    const runs = typeof a.runs === 'string' ? a.runs.split(',').filter(Boolean) : [];
+    const r = calibrateField(fieldRows(a.field ? jsonl(a.field) : [], runs));
     if (a.json) { console.log(JSON.stringify(r, null, 1)); return 0; }
     const na = (x) => (x === null ? 'n/a' : x);
-    console.log(`fidelity judge, field log ${path.basename(a.field)} (owner answer = label; A the spec performs the item, B it does not)`);
+    console.log(`fidelity judge, field log ${a.field ? path.basename(a.field) : 'none'}${runs.length ? ` + ${runs.length} run(s)` : ''} (owner answer = label; A the spec performs the item, B it does not)`);
     console.log(`n ${r.n} pairs: ${r.labelled} labelled, ${r.unlabelled} with no owner A or B, ${r.unscored} with a verdict that is neither performed nor not performed or unclear`);
     console.log(`TPR ${na(r.tpr)} (${r.caught} of ${r.caught + r.missed} owner B items flagged) / TNR ${na(r.tnr)} (${r.kept} of ${r.kept + r.falseAlarms} owner A items kept as performed) / agreement ${na(r.agreement)} (${r.caught + r.kept} of ${r.labelled})`);
     console.log(`note: the owner answers only the items the judge flags, so TNR reads the owner A answers that follow a flag (the owner accepting the spec); the judge's ${r.keptUnanswered} performed verdicts with no owner answer are not in any rate`);

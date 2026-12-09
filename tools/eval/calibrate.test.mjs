@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { splitOf, calibrate, readAudits, calibrateField, RUBRIC } from './calibrate.mjs';
+import { splitOf, calibrate, readAudits, calibrateField, deriveFieldRows, fieldRows, RUBRIC } from './calibrate.mjs';
 
 const T = { timeout: 10000 };
 
@@ -188,5 +188,26 @@ test('calibrate --field --hash-ids prints each run id as a short hash, so the ou
   fs.writeFileSync(f, JSON.stringify(F('performed', 'B', 'STEP-3', 'ACME-1/bug-resolution-r1')));
   const out = execFileSync(process.execPath, [path.join(import.meta.dirname, 'calibrate.mjs'), '--field', f, '--hash-ids'], { encoding: 'utf8' });
   assert.doesNotMatch(out, /ACME/); assert.match(out, /- run-[0-9a-f]{8}#STEP-3: judge "performed", owner "B"/);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+// plan 075 slice 7: the field rows are derived at audit time from the judge's file and the answer lines; the history stays.
+test('deriveFieldRows: the judge file and the repro answers give the rows the hand append gave; calibrateField agrees on both', T, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-cal-'));
+  const run = path.join(d, 'tickets', 'K-1', 'runs', 'bug-resolution-r1');
+  fs.mkdirSync(path.join(run, 'subagents'), { recursive: true });
+  fs.writeFileSync(path.join(run, 'subagents', 'fidelity-judge.md'), [
+    '- STEP-1: not performed; ticket "open the cart"; spec "none"', '- STEP-2: performed; ticket "add a row"; spec "click add"',
+    '- OBS-1: unclear; ticket "total is 4"; spec "expect(total)"', '- reason: yes; "expected 4, actual 1"', 'review: done, 2 findings'].join('\n'));
+  fs.writeFileSync(path.join(run, 'ledger.jsonl'), [
+    { kind: 'answer', sheet: 'repro', item: 'STEP-1', verbatim: 'B' }, { kind: 'answer', sheet: 'repro', item: 'OBS-1', verbatim: 'A' }, { kind: 'answer', sheet: 'ship', item: 'STEP-2', verbatim: 'B' },
+  ].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const history = [F('not performed', 'B', 'STEP-1', 'K-1/bug-resolution-r1'), F('performed', null, 'STEP-2', 'K-1/bug-resolution-r1'), F('unclear', 'A', 'OBS-1', 'K-1/bug-resolution-r1')];
+  assert.deepEqual(deriveFieldRows(run), history);
+  assert.deepEqual(calibrateField(fieldRows([], [run])), calibrateField(history));
+  assert.equal(fieldRows(history, [run]).length, 3, 'a pair the history holds counts once');
+  const out = execFileSync(process.execPath, [path.join(import.meta.dirname, 'calibrate.mjs'), '--runs', run, '--json'], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(out), JSON.parse(JSON.stringify(calibrateField(history))));
+  assert.deepEqual(deriveFieldRows(path.join(d, 'nothing')), []);
   fs.rmSync(d, { recursive: true, force: true });
 });
