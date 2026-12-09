@@ -118,6 +118,8 @@ test('a pull in a shared tree is a rebase when -c or the repository config says 
   const v = (cmd) => verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main }).block;
   assert.equal(v('git -c pull.rebase=true pull'), true);
   assert.equal(v('git -c branch.main.rebase=merges pull origin main'), true);
+  assert.equal(v('git -c pull.rebase pull'), true, 'a -c key with no value is true');
+  assert.equal(v('git -c pull.rebasex=true pull'), false, 'only the rebase keys');
   assert.equal(v('git pull --rebase=no'), false);
   assert.equal(v('git pull'), false, 'no rebase configured');
   execFileSync('git', ['config', 'pull.rebase', 'true'], { cwd: main });
