@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { locateVault } from '../lib/locate.mjs';
+import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
 
 const KEY_RE = /\b([A-Z][A-Z0-9]{1,9})-(\d{1,6})\b/g;
 // Prefixes that look like ticket keys but are standards, encodings or this plan's own ids.
@@ -30,21 +30,42 @@ const KW = {
   investigation: /\bwhy\b|explain|how does|what is|investigat|analy[sz]e|por ?que|como funciona|entender|understand|feasib|estimate|spike|impacto|impact/gi,
 };
 // A person's own skills are a machine fact: their kind and category are rows of <Vault>/local/skill-kinds.txt
-// (`<skill><TAB><kind><TAB><category>`, kind feature|review|grooming|tests). Core knows no skill by name.
+// (`<skill><TAB><kind><TAB><category>`, kind feature|review|grooming|tests, either may be empty). Core knows no skill by name.
+// The same list adds a machine's own words to the kind keywords: `@kw<TAB><kind><TAB><regex>`.
 const SKILL_KIND = {};
 export const SKILL_CATEGORY = {};
-/** The machine's skill rows from the text of its list; a bad row is skipped. */
-export function useSkillKinds(text) {
+const KW_BASE = { ...KW };
+// A machine's tracker tool names (matched on a call's tool name) and e2e runner commands: `@tool<TAB>tracker|e2e<TAB><regex>`.
+const TOOLS = { tracker: [], e2e: [] };
+let SKILLS_ABSENT = null;
+/** The machine's rows from the text of its list; a bad row is skipped. No text (null): the list is absent, and the first
+ *  classification says `no skill-kinds.txt: generic shapes only` (once, on stderr unless `warn` is given). */
+export function useSkillKinds(text, { warn } = {}) {
   for (const k of Object.keys(SKILL_KIND)) delete SKILL_KIND[k];
   for (const k of Object.keys(SKILL_CATEGORY)) delete SKILL_CATEGORY[k];
+  Object.assign(KW, KW_BASE);
+  TOOLS.tracker = []; TOOLS.e2e = [];
+  SKILLS_ABSENT = text === null || text === undefined ? absentNote('skill-kinds.txt', warn) : null;
   for (const l of String(text ?? '').split(/\r?\n/)) {
     const [skill, kind, category] = l.split('\t').map((x) => x?.trim());
-    if (!skill || skill.startsWith('#') || !kind) continue;
-    SKILL_KIND[skill] = kind;
+    if (!skill || skill.startsWith('#')) continue;
+    if (skill === '@tool') {
+      if (TOOLS[kind] && category) { try { TOOLS[kind].push(new RegExp(category, 'i')); } catch { /* a bad row is skipped */ } }
+      continue;
+    }
+    if (skill === '@kw') {
+      if (KW[kind] && category) { try { KW[kind] = new RegExp(`${KW[kind].source}|${category}`, KW[kind].flags); } catch { /* a bad row is skipped */ } }
+      continue;
+    }
+    if (kind) SKILL_KIND[skill] = kind;
     if (category) SKILL_CATEGORY[skill] = category;
   }
 }
-try { useSkillKinds(fs.readFileSync(path.join(locateVault({ core: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..') }).vault, 'local', 'skill-kinds.txt'), 'utf8')); } catch { /* no list: no skill is classified by name */ }
+useSkillKinds(readMachineList('skill-kinds.txt'));
+/** Did the session use a skill (or a slash command of the same name) that the machine's list puts in this kind or category? */
+const usedWhere = (skills, pred, cmds = '') => Object.keys(skills ?? {}).some((k) => (skills[k] || 0) > 0 && pred(k)) || [...String(cmds).matchAll(/\/([\w:-]+)/g)].some((m) => pred(m[1]));
+const ofKind = (...kinds) => (k) => kinds.includes(SKILL_KIND[k]);
+const ofCategory = (...cats) => (k) => cats.includes(SKILL_CATEGORY[k]);
 export const PLAYBOOK = {
   bug: 'bug-resolution', feature: 'feature-development', review: 'code-review', security: 'security',
   'pr-feedback': '— (candidate: review feedback loop)', grooming: '— (feature-development intake, or candidate)',
@@ -124,7 +145,7 @@ export function scanLines(lines, sessionId) {
         if (b.name === 'Bash' || b.name === 'PowerShell') for (const k of keysIn(String(inp.command || '').match(/\bgit\s+(checkout|switch|worktree add)\b.*/)?.[0] || '')) strongKey(k, true);
         if (b.name === 'Skill' && inp.skill) inc(r.skills, inp.skill);
         if ((b.name === 'Agent' || b.name === 'Task') && inp.subagent_type) inc(r.agents, inp.subagent_type);
-        if (/jira/i.test(b.name)) {
+        if (TOOLS.tracker.some((re) => re.test(b.name))) {
           // Key fields only: a comment or description body may quote ids that are not tickets.
           const ks = keysIn([inp.issueIdOrKey, inp.issueKey, inp.key, inp.jql, inp.parentKey].filter(Boolean).join(' '));
           ks.forEach((k) => strongKey(k, true));
@@ -132,7 +153,7 @@ export function scanLines(lines, sessionId) {
         }
         if (b.name === 'Bash' || b.name === 'PowerShell') {
           const cmd = String(inp.command || '');
-          if (/playwright/i.test(cmd)) r.e2eRuns++;
+          if (TOOLS.e2e.some((re) => re.test(cmd))) r.e2eRuns++;
           if (/\bgit\s+push\b/.test(cmd)) r.pushes++;
           if (/gh\s+pr\s+create|pullrequests/i.test(cmd) && /post|create/i.test(cmd)) r.prCreated = true;
         }
@@ -159,7 +180,7 @@ export function scanLines(lines, sessionId) {
   // The checkout's branch confirms a key prefix but never picks the session's ticket: sessions often open in the
   // main checkout, which sits on one ticket's branch for weeks while the work happens in other worktrees.
   for (const b of branches) for (const k of keysIn(b)) confirmed.add(k);
-  if (r.skills['create-pr']) r.prCreated = true;
+  if (usedWhere(r.skills, ofCategory('PR creation'))) r.prCreated = true;
   stamps.sort((a, b) => a - b);
   if (stamps.length > 1) {
     r.spanMin = Math.round((stamps.at(-1) - stamps[0]) / 60000);
@@ -187,32 +208,33 @@ export function scanLines(lines, sessionId) {
 /** Activity tags: what happened inside a session, independent of its kind. */
 export function tagsOf(r) {
   const i = r.intent || ''; const s = r.skills || {}; const tags = [];
-  if (r.e2eRuns > 0 || /\be2e\b|playwright/i.test(i)) tags.push('e2e');
+  if (r.e2eRuns > 0 || /\be2e\b/i.test(i)) tags.push('e2e');
   if (/causa raiz|root cause|diagn[óo]stic|diagnos/i.test(i)) tags.push('root-cause');
-  if (/planejamento|planning|grooming|refinement|refinamento/i.test(i) || s['my-grooming'] || s['my-sdd']) tags.push('planning');
-  if (/\bACs?\b|acceptance criteria|crit[ée]rios? de aceit/i.test(i) || s['acceptance-criteria-verify'] || s['my-ac-review']) tags.push('ac-verify');
+  if (/planejamento|planning|grooming|refinement|refinamento/i.test(i) || usedWhere(s, ofCategory('grooming'))) tags.push('planning');
+  if (/\bACs?\b|acceptance criteria|crit[ée]rios? de aceit/i.test(i) || usedWhere(s, ofCategory('AC verification'))) tags.push('ac-verify');
   if (/impacto|impact/i.test(i)) tags.push('impact');
   if (/paralel|parallel/i.test(i)) tags.push('parallel');
   if (r.prCreated) tags.push('pr-create');
-  if (s['new-ticket-worktree']) tags.push('worktree');
+  if (usedWhere(s, ofCategory('worktree setup'))) tags.push('worktree');
   return tags;
 }
 
 /** Assign one kind with the evidence that decided it. */
 export function classify(r) {
   const t = r.text || ''; const intent = r.intent ?? t; const s = r.skills || {}; const cmds = (r.commands || []).join(' ');
-  const has = (k) => (s[k] || 0) > 0 || cmds.includes('/' + k);
+  SKILLS_ABSENT?.();
+  const hasKind = (...kinds) => usedWhere(s, ofKind(...kinds), cmds);
   const score = { bug: count(KW.bug, t), feature: count(KW.feature, t), tests: count(KW.tests, t), env: count(KW.env, t), inv: count(KW.investigation, t) };
   const opening = { bug: count(KW.bug, intent), feature: count(KW.feature, intent) };
   const out = (kind, why) => ({ kind, why, scores: score });
   const feedback = KW.prFeedback.test(intent);
   const prRef = /\bPRs?\b|pull requests?|#\d{3,}/i.test(intent);
   if (KW.admin.test(intent) && r.edits === 0) return out('admin', 'worklog or PR housekeeping');
-  if (has('review-pr') || has('my-code-review') || has('code-review')) return out('review', 'review skill');
+  if (hasKind('review')) return out('review', 'review skill');
   if (prRef && r.edits <= 2 && !feedback) return out('review', 'opening names PRs, no edits');
   if (KW.tooling.test(intent) && !r.primaryKey) return out('tooling', 'OS or kit work, no ticket');
   if (feedback) return out('pr-feedback', 'opening asks to address PR comments');
-  if ((has('my-grooming') || has('my-sdd') || has('acceptance-criteria-verify') || has('my-ac-review')) && r.edits === 0) return out('grooming', 'grooming or AC skill, no edits');
+  if (hasKind('grooming') && r.edits === 0) return out('grooming', 'grooming or AC skill, no edits');
   if (KW.security.test(intent)) return out('security', 'opening names security work');
   const typeKind = kindOfIssueType(r.primaryType);
   if (typeKind === 'bug') return out('bug', `ticket type ${r.primaryType}`);
@@ -229,7 +251,7 @@ export function classify(r) {
   if (opening.feature > 0) return out('feature', `opening asks for new behaviour (${opening.feature})`);
   if (score.bug > 0 && score.bug >= score.feature) return out('bug', `defect keywords (${score.bug})`);
   if (score.feature > 0) return out('feature', `feature keywords (${score.feature})`);
-  if (has('write-tests') || has('tdd-workflow') || (score.tests > 0 && r.edits > 0)) return out('tests', 'test writing');
+  if (hasKind('tests') || (score.tests > 0 && r.edits > 0)) return out('tests', 'test writing');
   if (score.env > 0 && score.env >= score.inv) return out('env', `environment or CI keywords (${score.env})`);
   if (r.edits === 0 && (score.inv > 0 || r.ownerTurns > 0)) return out('investigation', 'questions without edits');
   if (prRef && (KW.review.test(intent) || /paralel|parallel/i.test(intent))) return out('review', 'opening names PRs to review, with edits');
