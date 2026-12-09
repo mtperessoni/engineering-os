@@ -50,6 +50,8 @@ Lowering a proof or safety bar; new synthetic evals; model tier and effort; the 
 ## Log
 
 - 2026-12-09: audits A and B (two read-only subagents) copied into [audit/](audit/); plan approved.
+- 2026-12-09: slice 4a (38d38f5, test first): `guard.mjs` blocks rebase and `pull --rebase` in a shared tree, a forced worktree removal and a forced branch delete anywhere; `validateJob` refuses an unscoped shell tool. Known limit, kept: the guard judges a heredoc's lines as commands, so a commit message that names a blocked command is refused; messages go through a file written by the Write tool. Not loosened, since `bash <<EOF` runs its body.
+- 2026-12-09: slices 1 (40dfb43), 2 (11beba2) and 3 (21aea23) merged; each executor in its own worktree, merged by a two-parent commit built from the index, because plan 077's uncommitted files share the tree. F-17 closed (decision 1); product's build holds the three bars (decision 2). Slice 7a (dce0fe6) re-cut the ten SKILL.md: words before 078 → after the slices → now: pr-feedback 1849 → 2165 → 1830, pr-review 1248 → 1490 → 1288, e2e-kit 2091 → 1923 → 1717, alert-resolution 944 → 1172 → 1059, cron 1161 → 1188 → 1123, product 831 → 1464 → 1271, product-html 508 → 692 → 616, product-ticket 1083 → 1203 → 1105, start-work 880 → 1038 → 980, doc-audit 955 → 1285 → 1164; seven stay above their old size because each hard limit now carries its reason and mechanism, and product the proof bars.
 
 [R-DEL-05]: ../../rules/delivery.md
 [R-PROOF-01]: ../../rules/core.md
