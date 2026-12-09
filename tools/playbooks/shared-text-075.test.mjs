@@ -68,3 +68,25 @@ test('a "none" deviations claim cites the gate snapshot, and the DoD H rows and 
   assert.match(d, /the phase rows \(phase, minutes, what it produced\) are printed from the ledger's gate times; the run adds the rework/);
   assert.doesNotMatch(d, /deviation check/);
 });
+
+// Slice 8: the parts of the contract a short run never reads are read on their trigger.
+test('the contract keeps a pointer for each moved part, and the moved parts are read at their trigger', T, () => {
+  const c = shared('run-contract.md');
+  const r = shared('resume.md');
+  assert.match(c, /Old run names \(`<playbook>-r<N>`\) and an evaluation override[^\n]*`shared\/resume\.md` §5/);
+  assert.doesNotMatch(c, /\*\*Evaluation override\*\*|Runs of the old form/);
+  assert.match(r, /^## 5\. /m);
+  assert.match(r, /\*\*Evaluation override\*\*: when the opening request names the run folder for an evaluation/);
+  assert.match(r, /\*\*Old run names\*\*/);
+  assert.match(r, /\*\*What it looks at\*\*: `<artifacts>\/<subject>\/runs\/<playbook>-\*\/state\.yaml`/);
+  assert.match(r.split('\n')[2], /names a run folder for an evaluation/, 'resume.md is read when the evaluation trigger holds');
+  assert.match(c, /`shared\/resume\.md` \| [^\n]*the request names a run folder for an evaluation/);
+  // §4a keeps the rule and a pointer; the pattern list lives in redaction.md, read at the first capture.
+  assert.match(c, /\*\*Redaction\*\* \(§4a, `shared\/redaction\.md`\): everything written[^\n]*`<redacted:kind>`/);
+  assert.doesNotMatch(c, /JWTs|private-key blocks/);
+  assert.match(shared('redaction.md'), /JWTs \(`eyJ` then two dots\)/);
+  assert.match(c, /`shared\/redaction\.md` \(§4a\) \| the first capture of external text/);
+  // The tier self-report is gone: the launcher sets the tier.
+  assert.match(c, /`eos-main-tier` \(\[R-AGT-03\]\), which the session's launcher sets/);
+  assert.doesNotMatch(c, /\/model sonnet|says so once, with the switch/);
+});
