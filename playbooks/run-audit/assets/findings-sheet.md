@@ -43,7 +43,7 @@ Answer each finding by its number and a letter: A make it a red case and a chang
 ## Choices
 
 1. Answer the findings (for example "1A 2B 3C: <why>"). Default: {the answer string for the findings, and why}.
-   On request: the first read of three runs, the calibration sample, the owner checks (the {o} gate unknowns). Say which; none is built until you ask.
+   On request: the calibration sample, the owner checks (the {o} gate unknowns). Say which; none is built until you ask. The first read of three runs is offered on the scope line at the start, before any code or category is shown, not here.
 2. Make every finding with at least {n} runs a red case (A) and watch the rest (B).
 3. Stop here: the sheet and the report stay in the run folder, nothing is drafted.
 
