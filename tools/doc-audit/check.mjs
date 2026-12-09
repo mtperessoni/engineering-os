@@ -48,12 +48,17 @@ export const ADAPTER_GLOBS = [
   // tool names (the call reader, the process scanner, the classifiers) is no adapter: it reads a machine-local list.
   'tools/browser/*', 'tools/cockpit/*', 'tools/cron/*', 'tools/housekeeping/*', 'tools/hooks/*',
   'tools/plugin/*', 'tools/init/*', 'tools/pr-sync/*', 'tools/tracker-sync/*',
+  // The machine-configuration auditor (it names the tools it audits) and its test; real output captured from each runner, and the
+  // test of the parsers that read it; the tests whose subject is the e2e kit and the explore-then-codify method it serves.
+  'tools/config-check.mjs', 'tools/config-check.test.mjs',
+  'tools/run-state/fixtures/runner-output/*', 'tools/run-state/runner-output.test.mjs',
+  'tools/playbooks/e2e-kit-*.test.mjs', 'tools/playbooks/explore-then-codify.test.mjs',
 ];
 
 /** Dated records say what was chosen at the time (a decision, a piece of research, a plan and its log); machine records document
  *  one machine's settings (the permission rules the settings writer ships). Neither is rule text. */
 export const RECORD_GLOBS = [
-  'docs/decisions/*', 'docs/research/*', 'changes/*',
+  'docs/decisions/*', 'docs/research/*', 'docs/roadmap/*', 'changes/*',
   'rules/index.md', 'docs/architecture/security-rule-of-two.md',
 ];
 

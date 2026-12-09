@@ -582,10 +582,20 @@ test('the tool-term check allows the built-in adapter paths without any allow ro
   assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(),
     ['agents/eos-x.md:3:info', 'docs/architecture/a.md:3:info', 'docs/guide.md:3:info', 'docs/prd/x/README.md:3:info', 'docs/standards/s.md:3:info', 'playbooks/feature-development/SKILL.md:3:info', 'tools/alerts/scan.mjs:1:info', 'tools/lib/fixtures/rows.json:1:info', 'tools/lib/fixtures/rows.txt:1:info', 'tools/lib/x.mjs:1:info', 'tools/lib/x.test.mjs:1:info', 'tools/run-state/browser-use.mjs:1:info'],
     'adapters, dated records and machine records are allowed; rule text, standards, current PRD rows, agents, tools, recognisers and tests are reported');
-  for (const p of ['docs/standards/x.md', 'docs/architecture/x.md', 'docs/prd/x/README.md', 'tools/alerts/scan.mjs', 'tools/run-state/browser-use.mjs']) {
+  for (const p of ['docs/standards/x.md', 'docs/standards/a/b.md', 'docs/architecture/x.md', 'docs/architecture/a/b.md', 'rules/core.md', 'rules/delivery.md', 'docs/prd/x/README.md', 'docs/designs/x/README.md', 'docs/brief/x.md', 'README.md', 'tools/alerts/scan.mjs', 'tools/run-state/browser-use.mjs', 'tools/run-state/verify.test.mjs', 'tools/diet/plan.test.mjs']) {
     assert.ok(![...ADAPTER_GLOBS, ...RECORD_GLOBS].some((g) => new RegExp(`^${g.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(p)), `${p} is in neither list`);
   }
   assert.ok(of(r, 'tool-term').every((f) => f.severity === 'info'), 'findings only, at info level');
+});
+
+// Plan 075c: an adapter glob names a real file or folder of the tree (no dead glob), and a dated-record glob never reaches rule text.
+test('every adapter and record glob matches a tracked file, and no record glob reaches rule text or the standards', T, () => {
+  const ls = spawnSync('git', ['ls-files'], { cwd: path.join(import.meta.dirname, '..', '..'), encoding: 'utf8' });
+  assert.equal(ls.status, 0);
+  const tracked = ls.stdout.split('\n').filter(Boolean);
+  const re = (g) => new RegExp(`^${g.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+  for (const g of [...ADAPTER_GLOBS, ...RECORD_GLOBS]) assert.ok(tracked.some((f) => re(g).test(f)) || ls.stdout === '', `a glob matches a tracked file: ${g}`);
+  for (const g of RECORD_GLOBS) assert.ok(!tracked.some((f) => re(g).test(f) && /^(docs\/standards\/|rules\/(?!index\.md$))/.test(f)), `a record glob reaches no rule text or standard: ${g}`);
 });
 
 // Review H2: the list must be path-shaped, and, where a machine-local term list exists, hold none of its words.
