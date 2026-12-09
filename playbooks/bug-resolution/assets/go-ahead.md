@@ -22,7 +22,7 @@ Facts (no answer needed)
 - Defaults taken and deviations: {binding or missing item: default, resting on {the fact: a missing binding, a 403} ({label}, {evidence ID})}; {deviation: step changed or skipped: why ({label}, {evidence ID})} | none ({label}, E-S3).
 - Other findings, not in this fix: {none | finding, estimate} ({label}, {evidence ID}).
 
-Choices, as defaults (each item names its default and a one-line reason; answer only the numbers you change). Each item ends `Default {letter}: {one-line reason}`, except items 0, 5 and 6, which the owner decides.
+Choices, as defaults (answer only the numbers you change). Each item ends `Default {letter}: {one-line reason}`, except items 0, 5 and 6, which the owner decides.
 0. {Only when the ticket is done or released; shared/merged-subject.md §2} Route: A) fix again as below, citing the earlier change B) stop with the facts: the reproduction shows the defect is still on the base
 1. Goal and out of scope: {goal}. Not included: {non-goals}. Route M. A) go B) go with the changes you write C) stop with the diagnosis
 2. Fix option, per fix ({F1}): A) {option; files; minutes} B) {option; files; minutes} C) {only when real: a third option}.
