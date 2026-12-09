@@ -54,7 +54,7 @@ A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` read
 
 ## 5. Close the run
 
-Right after G-LEARN, and on every exit that ends the run: write `final-message.md` (below), then set `status:`, set `next: END`, run `validate`, write the run note ([R-LEARN-01], with `--candidate` when chosen; none under an evaluation override), then print the message. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting `r<N+1>`, and a closed run that lacks a core file (RUN-ART-02): two runs on 2026-11-11 closed before their final message was written and never wrote it.
+Right after G-LEARN, and on every exit that ends the run: write `final-message.md` (below), then set `status:`, set `next: END`, run `validate`, write the run note ([R-LEARN-01], with `--candidate` when chosen; none under an evaluation override), then print the message. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting `r<N+1>`, and a closed run that lacks a core file (RUN-ART-02).
 - `done`: every DoD item of the playbook is met (or not applicable as the playbook says) and no exit fired. Not done may still hold out-of-scope findings, Lows left under the Lows-stop rule, and outward items answered C: those go to Next and leave the run done.
 - `partial`: a DoD item is unmet, or an exit fired (`X-DEP`, `X-BUDGET`, a handoff, and the rest of `shared/exceptions.md`).
 - `abandoned`: the owner stopped it.
