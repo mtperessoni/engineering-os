@@ -16,7 +16,7 @@ Questions (at most five; each has a default the run takes on "take every default
 1. {Only when the ticket has no criteria, always first} The ticket states no acceptance criteria. Default: A. A) derive criteria from the description, as defaults marked `probable: reading` B) stop.
 {n}. {Question: the missing input, and why the run cannot default it}. Default: {the proposed value}. A) default B) {alternative} C) your value.
 {n}. {Only with coverage gaps and a dev run that proved the criteria, `references/test-plan.md` §3} Coverage gaps: {each row and what no test proves of it}. Default: B. A) write a spec for each gap (+{min} min) B) each gap stands on its support ({support per row}), `probable` with the gap named.
-{n}. {Readiness, one per missing prerequisite, before the other questions} {Prerequisite} is not ready: {probe output in one line}. It blocks {rows}. Your action: {exact action, e.g. "open Docker Desktop and wait until it says running"}. Default: A. A) done, re-probe B) run without it: {rows} become `not run: {prerequisite}` C) stop.
+{n}. {Readiness, one per missing prerequisite, before the other questions} {Prerequisite} is not ready: {probe output in one line}. It blocks {rows}. Your action: {exact action, e.g. "start the container runtime and wait until it is running"}. Default: A. A) done, re-probe B) run without it: {rows} become `not run: {prerequisite}` C) stop.
 
 {n+1}. Take every default above and run. Recommended: {take every default | answer {question number} first}, because {one clause}.
 {n+2}. Stop: the run ends `BLOCKED` with this plan as its report.

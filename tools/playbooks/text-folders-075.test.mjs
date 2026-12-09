@@ -45,3 +45,30 @@ test('the entry phase of ticket-tester, pr-review and doc-audit reads named cont
     assert.match(row, /\(and its intro and "Before the first sheet"\)/, name);
   }
 });
+
+// Slices 10a and 10b: dated stories and tool, vendor and ecosystem names leave the rule text of these folders (adapters stay).
+test('the ticket-tester rule text names no vendor, personal tool path, runner, mobile width or dated story', T, () => {
+  const dir = path.join(CORE, 'playbooks', 'ticket-tester');
+  const files = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') && files.push(path.join(d, e.name))));
+  walk(dir);
+  for (const f of files.filter((x) => !x.endsWith('SKILL.md'))) {
+    const t = fs.readFileSync(f, 'utf8');
+    assert.doesNotMatch(t, /Confluence|\.claude\/my-workflow|Docker Desktop|Playwright|`SUCCESSFUL`|390 pixels|package\.json|a jest,|^.*Why: on 20\d\d-|Why: one audited run/m, path.relative(CORE, f));
+  }
+  assert.match(pb('ticket-tester', 'references', 'checks-and-proofs.md'), /Every status the host adapter reads as green/);
+  assert.match(pb('ticket-tester', 'references', 'checks-and-proofs.md'), /viewports come from the project maps and the design's frames, and a silent map is an open question at the plan/);
+  assert.match(pb('ticket-tester', 'references', 'test-plan.md'), /the grooming state of the ticket, where the project's map names it/);
+});
+
+test('the workspace tool and the dependency folder are generic in start-work, pr-feedback, alert-resolution and the agents', T, () => {
+  assert.match(pb('start-work', 'SKILL.md'), /ask the owner to reopen the session in that project/);
+  assert.match(pb('alert-resolution', 'references', 'idle-sessions.md'), /its tab in the owner's workspace tool stays open/);
+  assert.match(pb('pr-feedback', 'SKILL.md'), /the owner made it in their workspace tool for this ticket/);
+  for (const a of ['eos-executor.md', 'eos-investigator.md']) {
+    const t = fs.readFileSync(path.join(CORE, 'agents', a), 'utf8');
+    assert.match(t, /the main checkout's installed dependencies/, a);
+    assert.doesNotMatch(t, /node_modules|`redis`/, a);
+  }
+  for (const f of [['start-work', 'SKILL.md'], ['alert-resolution', 'references', 'idle-sessions.md']]) assert.doesNotMatch(pb(...f), /VS Code|Orca/, f.join('/'));
+});
