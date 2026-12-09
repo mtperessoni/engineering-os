@@ -419,14 +419,20 @@ test('stop: kills the tree by PID, and refuses when the PID now belongs to anoth
   assert.equal(calls.length, 1);
 });
 
-test('an absent scan-signatures list says so once and never fails; only this runtime and a headless command line are known without it', T, () => {
+test('SAFETY: without the ownerapp guard (list absent or without that row) no stray process is listed and a line says why; with it the owner tree is kept out', T, () => {
+  const t = table(proc(5, 1, 'zorkide.exe', 'zorkide', 600), proc(10, 5, 'node.exe', 'node tools/x.js', 90), proc(12, 1, 'node.exe', 'node tools/y.js', 90));
+  const opts = { now: NOW, sessionPids: new Set(), busyRepos: [] };
   const seen = [];
   try {
     useScanSignatures(null, { warn: (m) => seen.push(m) });
-    const t = table(proc(10, 1, 'node.exe', 'node tools/x.js', 90), proc(11, 1, 'zork.exe', 'zork --headless --remote-debugging-port=1', 90), proc(12, 1, 'quux.exe', 'quux a.bin', 90));
-    const o = findOrphans(t, { now: NOW, sessionPids: new Set(), busyRepos: [] });
-    findOrphans(t, { now: NOW, sessionPids: new Set(), busyRepos: [] });
-    assert.deepEqual(o.map((x) => x.pid).sort(), [10, 11], 'this runtime and a headless command line; an unknown image only with its row');
-    assert.deepEqual(seen, ['no scan-signatures.txt: generic shapes only'], 'one line');
+    assert.deepEqual(findOrphans(t, opts), [], 'absent list: nothing is offered for a stop');
+    findOrphans(t, opts);
+    assert.deepEqual(seen, ['no scan-signatures: no process listed'], 'one line');
+    const seen2 = [];
+    useScanSignatures('devimage\tzorkpy\n', { warn: (m) => seen2.push(m) });
+    assert.deepEqual(findOrphans(t, opts), [], 'a list with no ownerapp row is no guard either');
+    assert.deepEqual(seen2, ['no scan-signatures: no process listed']);
+    useScanSignatures('ownerapp\tzorkide\n');
+    assert.deepEqual(findOrphans(t, opts).map((x) => x.pid), [12], 'with the guard, what the owner editor started stays out and a stray node is listed');
   } finally { useScanSignatures(MACHINE_SCAN); }
 });
