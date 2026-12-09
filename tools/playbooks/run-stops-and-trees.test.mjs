@@ -73,7 +73,7 @@ test('feature-development: validation stops only on a choice, and the map reads 
   const s = read('feature-development', 'SKILL.md');
   assert.match(section(s, '## Validate', '## Tests'), /no open choice/);
   assert.match(section(s, '## Read', '## Map'), /subtasks/);
-  assert.match(section(s, '## Read', '## Map'), /figma\.com/);
+  assert.match(section(s, '## Read', '## Map'), /every design link \(the URL with its frame or node id\)/);
   assert.match(read('feature-development', 'assets', 'map-brief.md'), /never assumed/);
   assert.match(section(s, '## Plan', '## Build'), /every delivery/);
   // Plan 071: the bounded timeouts have one home, the kit config, which qa.md points to.
