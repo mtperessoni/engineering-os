@@ -9,11 +9,10 @@ Contents: 1 Environment · 2 Login, session and tenant · 3 UI library widgets �
 ## 1. Environment
 
 - **A deployed build not yet serving the merge.** "Merged" is not "deployed": compare the served bundle (a `last-modified` header, a string only the change adds) before a run on a deployed environment. The readiness probe checks it.
-- **A held port.** A local server another session started answers on the port, serving another tree. Name the holder's PID or take a free port; never stop another session's server.
+- **A held port, a shared container**: another session's server or service; `shared/workspace.md` §3 says what a run does. A cache may answer 500 for about 30 s after its engine starts: wait for it to answer.
 - **A monorepo tool serving the wrong tree.** A dev server started from a worktree serves the main checkout when the tool's workspace-root variable or daemon points there; set them per tree (the map names them).
-- **A shared `node_modules`** (a junction or link to one install): removing a worktree with force empties it for every tree; reinstalling it under another session's run breaks that run. Check `npm ls --depth=0` before a run; never reinstall a shared one.
+- **A shared `node_modules`**: the gotcha in `SKILL.md`. Check `npm ls --depth=0` before a run.
 - **A detached dev server that exits silently.** Check its PID right before the runner starts, not only when it was launched.
-- **Shared containers** (a cache, a database): start one that is down and wait for it to answer (a cache may answer 500 for about 30 s after its engine starts); never stop or restart it.
 - **Realtime only on a deployed environment.** A local back end may emit no subscriptions or socket events; a realtime criterion is proved on the environment that has them.
 
 ## 2. Login, session and tenant
@@ -60,5 +59,4 @@ The data traps live in the capability docs of the template:
 - **A console log in UTF-16.** PowerShell's `>` writes UTF-16 on Windows PowerShell 5.1, so a later `grep` finds nothing: run through `npm run run`, which writes UTF-8.
 - **A dev-server overlay iframe** swallows clicks on a local stack: hidden by `support/page-prep.ts`.
 - **A cookie or consent banner** covers footer buttons at common viewports: preset its consent flag (`LOCAL_STORAGE_PRESETS`) or decline it once in the login.
-- **A stale PID file** led a run to stop another process: stop only the PID the run itself recorded when it started the process.
-- **Headed first runs** open windows on the owner's screen: every run is headless ([R-OPS-03]).
+- **A stale PID file** led a run to stop another process: a PID file outlives its process and the PID is reused ([R-OPS-01]).

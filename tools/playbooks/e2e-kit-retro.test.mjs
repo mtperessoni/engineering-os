@@ -36,9 +36,10 @@ test('a tracked suite, an evaluation and a gap in Core each take their own path'
 
 test('review 2026-11-27: the retro fits every playbook that reaches it, and its commit has its own exception', T, () => {
   const r = retro();
-  assert.match(r, /The target is a local stack only/);
-  assert.match(r, /deployed environment applies only docs, catalog lines and its own `specs\/tickets\/<KEY>\/` \(gated by `npm run check`\)/);
-  assert.match(r, /A file that differs blocks the fast-forward: report it, never move or delete it/);
+  // Plan 078: the guards (no gate writes on a shared environment, no file of another session moved), not their wording.
+  assert.match(r, /local stack only/);
+  assert.match(r, /deployed environment applies only docs, catalog lines/);
+  assert.match(r, /differs blocks the fast-forward[^\n]*never move or delete it/);
   // Plan 076: R-SCOPE-01's standing yeses are listed in rules/index.md.
   assert.match(read('rules', 'index.md').split('\n').find((l) => l.startsWith('- **R-SCOPE-01, standing yeses.**')), /Kit retro[^\n]*without a further yes, never to a client repository/);
 });

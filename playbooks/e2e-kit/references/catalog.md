@@ -14,4 +14,4 @@ Two files, each fact in one ([R-SSOT-01]):
 
 The template is `assets/kit-template/catalog.md`. Env-var names only, never a value: a login's value is read from the process environment at run time and written nowhere. Every line ends with the date and the run or harvest that proved it, so a stale fact is visible.
 
-**At readiness** (a playbook's environment step, slice 3 of plan 067): the criteria name the roles and data they need; the run reads the map's identities and the catalog's test data for them before anything starts, and asks the owner once for what is missing, by name. A login found wrong at run time is a map correction proposed at the end, never a value guessed.
+**At readiness** (`shared/ac-verify.md` §2): the criteria name the roles and data they need; the run reads the map's identities and the catalog's test data for them before anything starts, and asks the owner once for what is missing, by name. A login found wrong at run time is a map correction proposed at the end, never a value guessed.

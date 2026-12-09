@@ -11,10 +11,10 @@ Read-only, in the active project's scope only ([R-PROJ-01]):
 
 ## 2. The scan, in one subagent
 
-The harvest is heavy reading, so it runs in one subagent ([R-AGT-01]) of a read-only type (`eos-investigator`'s tools, no edit to any source), from a brief with: the sources above, the kit folder, and the return contract (at most 15 lines; its findings in `<tmp>/eos/e2e-kit/<project>/harvest/`). It writes nothing into the kit itself. It returns:
+The harvest is heavy reading, so by default it runs in one subagent ([R-AGT-01]) that is read-only: it edits no source and writes nothing into the kit, only its findings in `<tmp>/eos/e2e-kit/<project>/harvest/`, and returns as [R-AGT-02] says. Read-only is prose only (the brief); slice 4 of plan 078 gives the scan an agent type that cannot edit. Its brief names the sources above and the kit folder. It returns:
 1. **Support candidates**: each helper that recurs in two or more runs (the login and tenant picker, navigation, widget wrappers, API calls that create or cancel data, waits for a known trap), one file per candidate with the best version, its source paths and how many runs used it.
 2. **Spec candidates**: each spec that proved a criterion or a reproduction (its run's matrix or evidence says so), with its area (the screen or route it drives), its source path and the commit it ran at.
-3. **Map facts**: which login (by env-var name) reached which tenant or role, and which failed, each with its run; never a value.
+3. **Map facts**: which login (by env-var name, `references/catalog.md`) reached which tenant or role, and which failed, each with its run.
 4. **Catalog facts**: test data that existed or was missing where, with the helper or call that made it; locator traps with the locator that worked.
 5. **The area list**: the areas found, each with its spec count. The main thread prints it before any promotion, and it is the list the smoke and the promotion use.
 
