@@ -31,6 +31,7 @@ const PROJECT = [
   '    fe: { cmd: "tsc --noEmit" }',
   '  build_cmd: "builder"',
   '  full_suite: "runner --all"',
+  '  lib_manifests: ["lib.marker"]',
   '',
 ].join('\n');
 const BASELINE = (failing = []) => ({ kind: 'baseline', repo: 'fe', sha: BASE, file: 'b.txt', failing, status: 'done' });
@@ -174,6 +175,15 @@ test('checks: all green writes the block of evidence/final.md with every row, Bu
   assert.deepEqual(g4Problems(f.run, { headOf: atHead }), []);
 });
 
+test('checks: a lint or type check the project did not bind is a row "not run: no <check> bound", noted for the ship sheet as a default, never green', T, () => {
+  const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('  lint_cmd: "linter <files>"\n', '').replace('  typecheck_cmd:\n    fe: { cmd: "tsc --noEmit" }\n', '') });
+  const r = checks(f, fakeExec(RED_AT_BASE).exec);
+  assert.ok(r.rows.some((l) => /\| Lint \|/.test(l) && /not run: no lint_cmd bound/.test(l)), 'the lint row says it was not run');
+  assert.ok(r.rows.some((l) => /\| Type check \|/.test(l) && /not run: no typecheck_cmd bound/.test(l)));
+  assert.ok(r.notes.some((n) => /^Lint: not run: no lint_cmd bound: list it on the ship sheet as a default/.test(n)));
+  assert.ok(r.notes.some((n) => /^Type check: not run: no typecheck_cmd bound/.test(n)));
+});
+
 test('checks: the related tests are every test that imports a touched file (step 18), not only the approved list', T, () => {
   const f = fixture({ ledger: [BASELINE()] });
   put(f.run, 'approved-files.txt', 'src/cart/cart.ts\n');
@@ -192,7 +202,7 @@ test('checks: a failing build fails its row; an unbound build is not run, which 
   assert.match(bad.problems.join('\n'), /Build: exit 2/);
   const g = fixture({ project: PROJECT.replace('  build_cmd: "builder"\n', ''), ledger: [BASELINE()] });
   assert.deepEqual(checks(g, fakeExec(RED_AT_BASE).exec).problems, []);
-  assert.match(finalOf(g.run), /\| Build \| none \| not run: no build_cmd bound and no default found \|/);
+  assert.match(finalOf(g.run), /\| Build \| none \| not run: no build_cmd bound \|/);
 });
 
 test('checks: a regression green at the base, red at the base without G1\'s failure, or short of N of N at HEAD fails its row', T, () => {
@@ -737,7 +747,7 @@ test('fill: the placeholders the run\'s context holds (checkout, library) are fi
   assert.equal(fill('runner <checkout> <lib> <path>', ['a/b.test.ts'], undefined, { checkout: '.', lib: 'pkg/a' }), 'runner . pkg/a a/b.test.ts');
   assert.equal(fill('runner <lib> <path>', ['a/b.test.ts'], undefined, {}), 'runner <lib> a/b.test.ts');
   const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"runner <path>"', '"runner --root <checkout> --lib <lib> <path>"') });
-  put(f.tree, 'src/cart/package.json', '{}');
+  put(f.tree, 'src/cart/lib.marker', '');
   const fx = fakeExec({ [`--lib src/cart ${TEST}@base`]: RED_AT_BASE[`runner ${TEST}@base`] });
   const r = checks(f, fx.exec);
   assert.deepEqual(r.problems, []);
@@ -763,14 +773,14 @@ test('checks: a row recorded on a dirty tree reruns when the tree is clean at th
 // Plan 075 review H2: `<lib>` is filled only when the files belong to one library; across two it stays and the check is refused.
 test('checks: <lib> stays unfilled when the files map to more than one library, so the check is refused, never run on one of them', T, () => {
   const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"linter <files>"', '"linter --lib <lib> <files>"') });
-  put(f.tree, 'src/cart/package.json', '{}'); put(f.tree, 'src/menu/package.json', '{}');
+  put(f.tree, 'src/cart/lib.marker', ''); put(f.tree, 'src/menu/lib.marker', '');
   const two = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', 'src/menu/menu.ts', TEST] });
   const r = checks(f, two.exec);
   assert.match(r.problems.join('\n'), /Lint: the command still holds <lib>/);
   assert.ok(!two.calls.some((c) => c.cmd.startsWith('linter')), 'the lint never ran');
   const one = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST] });
   const g = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"linter <files>"', '"linter --lib <lib> <files>"') });
-  put(g.tree, 'src/cart/package.json', '{}');
+  put(g.tree, 'src/cart/lib.marker', '');
   assert.deepEqual(checks(g, one.exec).problems, []);
   assert.ok(one.calls.some((c) => c.cmd.startsWith('linter --lib src/cart ')), 'one library: filled');
 });
