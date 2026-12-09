@@ -55,7 +55,7 @@ Rendering noise is not a difference: anti-aliasing, font rasterisation, and sub-
 
 ## 4. Differences
 
-Each `feature` row property outside the tolerance, each missing or extra element, and each order difference is one difference, with the row, the expected and measured values and the capture. A `system` element is not compared. A difference between an AC and the design (§1) is a question to the owner, never a defect, until the owner names a side. feature-development numbers each frame's differences in one question on the ship sheet (`references/tests.md` §5); ticket-tester writes them as D-rows (`references/layout.md` §4).
+Each `feature` row property outside the tolerance, each missing or extra element, and each order difference is one difference, with the row, the expected and measured values and the capture. A `system` element is not compared. A difference between an AC and the design (§1) is a question to the owner, never a defect, until the owner names a side. feature-development numbers each frame's differences in one question on the ship sheet (its `assets/ship.md` Design line, filled at `references/tests.md` §5); ticket-tester writes them as D-rows (`references/layout.md` §4).
 
 ## 5. No design source, no user-facing UI
 

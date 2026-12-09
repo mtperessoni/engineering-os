@@ -50,7 +50,7 @@ Read when: §1 before P2 (step 14); §2 to §4 before P3 (step 16); §5 at the v
 |---|---|
 | Critical | a criterion unmet in a way that loses or exposes data, or blocks the main flow for every user |
 | High | a criterion unmet; a QA finding the judge settled at High; a flaky criterion; an introduced test failure; a red build; a row whose flag-off result differs from its base run |
-| Medium | a QA finding with no expected result in any source (a question, `shared/qa.md` outcome item 3); an unexpected console or network error; a test that contradicts a criterion (its row stays `probable` until the owner says which side is wrong); a criterion that contradicts the design (a D-row question to the owner with both sides, "owner decides", never settled by the owner's words: `references/layout.md` §2); a diff change that implements an out-of-scope item (`references/test-plan.md` §0) |
+| Medium | a QA finding with no expected result in any source (a question, `shared/qa.md` outcome item 3); an unexpected console or network error; a test that contradicts a criterion (its row stays `probable` until the owner says which side is wrong); a criterion that contradicts the design (a D-row, `shared/design-parity.md` §1); a diff change that implements an out-of-scope item (`references/test-plan.md` §0) |
 | Low | a cosmetic difference outside the design rows; a check `not run`; a flag-off run not run on a local stack (a deployed row's is a default) |
 
 A coverage gap is no finding by itself (`references/test-plan.md` §3): its row is proven by the run's own spec, or stays `probable` with the gap named.
