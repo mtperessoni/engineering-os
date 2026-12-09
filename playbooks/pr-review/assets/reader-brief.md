@@ -20,7 +20,7 @@ Ticket criteria: {AC-n one line each | no ticket}.
 Continue from: {the last reader-{n}-state file, on a hand-over | none}.
 Write only under {run}/evidence/ (diff, integrity.txt, change-map.txt, F<n>.txt, check output) and
 {run}/subagents/reader-{n}-lines.jsonl (one ledger-ready evidence or step line per record, never appended by you).
-Redact what you quote or write as {installed skill}/shared/run-contract.md §4a says.
+Redact what you quote or write as {installed skill}/shared/redaction.md says.
 
 **Skills.** {the `workspace` binding when it is a skill, or its `after:` skill; or none}. A worktree you make goes through it, run with the Skill tool; no other skill.
 Checks: run only per step 11; the head's tree is {the session's tree, moved detached to the head by the main thread | none},

@@ -76,7 +76,7 @@ test('after a compaction a run reads the index again, so its Never list and its 
 
 test('the rule for several PRs is in the index of pr-review, since it spans the phases', T, () => {
   assert.match(fs.readFileSync(path.join(CORE, 'playbooks', 'pr-review', 'SKILL.md'), 'utf8'), /\*\*Several PRs\.\*\*[^\n]*boundary pass at step 14/);
-  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', 'pr-review', 'assets', 'reader-brief.md'), 'utf8'), /shared\/run-contract\.md §4a/);
+  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', 'pr-review', 'assets', 'reader-brief.md'), 'utf8'), /shared\/redaction\.md/);
 });
 
 test('a skill that keeps no run folder reads only the gates file, not the whole contract', T, () => {

@@ -5,7 +5,7 @@ Read when: before the first final sheet of a session (step 23). A filled `assets
 ```markdown
 # Test result: SHOP-412 Limit a cart to 10 items
 
-Run: `SHOP-412/runs/ticket-tester-r1`. Verdict: FAIL, provisional until the design rows are answered. (confirmed, E-P5.22)
+Can the ticket move on: no, because F1 is a defect the change causes. Verdict: FAIL, provisional until the design rows are answered. Run: `SHOP-412/runs/ticket-tester-r1`. (confirmed, E-P5.22)
 
 Facts
 - Subject: web@4f2a9c1, api@b71e0d3, base web@90ac2e4, api@3d1f7aa. Re-read before this sheet: unchanged. (confirmed, E-P5.21)
@@ -22,15 +22,14 @@ Facts
 - Findings: Critical 0, High 1, Medium 0, Low 0. (confirmed, E-P5.22-counts)
 - Specs written by this run: 2, red at the base 2; kept in work/specs/, not committed. (confirmed, E-P3.17)
 - Defaults taken and deviations:
-  - Build is the package.json build script; no build binding. (confirmed, E-S0.3)
-- Outside the project: none. (confirmed, E-S0.4)
+  - Build is the repository's own build command; no build binding. (confirmed, E-S0.3)
 - Tracker: a ticket comment is drafted (item 1), rendered with the recommended 0.n answers. (confirmed, E-S0.3)
 - Left the machine: nothing. (confirmed, E-G-REPORT-snap)
 - Not done: 2 specs not committed (Next 2). (confirmed, E-P3.17)
 - Time: estimate 70, stop at 105, spent 64. (confirmed, E-S0.7-estimate, E-G-REPORT-snap)
 
 Findings
-- F1 High (QA, caused by the change, beyond AC-3): POST /cart/items with quantity 11 returns 201 and stores 11. Steps: as SHOP_BUYER, empty cart, one call with quantity 11. Expected 422 with the limit message (ticket, rule 2), actual 201. (confirmed, F1)
+- F1 High (QA, beyond AC-3): POST /cart/items with quantity 11 returns 201 and stores 11. A defect: real; the change causes it: caused (red at the base rerun); fix recommended: refuse above 10 in the API. Steps: as SHOP_BUYER, empty cart, one call with quantity 11. Expected 422 with the limit message (ticket, rule 2), actual 201. (confirmed, F1)
 
 Drafted body
 - Ticket comment (ship/ticket-comment.md, 9 lines): Ticket test of SHOP-412 at web@4f2a9c1, api@b71e0d3: FAIL. …
