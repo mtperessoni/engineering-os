@@ -7,9 +7,15 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 // The machine's own tools, as rows of <Vault>/local/counter-signatures.txt: Core carries only generic shapes, so the sample
 // commands below that name a runner or a tool are classified through these rows, as on a machine that has them.
-const MACHINE_ROWS = ['runner\t\\b(?:tsc|jest|vitest|pytest|playwright)\\b|node_modules[\\\\/]', 'browser\tplaywright', 'tracker\tatlassian|jira', ''].join('\n');
-const MACHINE = { memory: [], runner: [/\b(?:tsc|jest|vitest|pytest|playwright)\b|node_modules[\\/]/i], suite: [], stack: [], browser: [/playwright/i], tracker: [/atlassian|jira/i] };
-import { parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
+// The rows are a fixture file (fixtures/counter-signatures.txt), read the way the tool reads the Vault's.
+const MACHINE_ROWS = fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'counter-signatures.txt'), 'utf8');
+const MACHINE = (() => {
+  const v = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-sig-'));
+  fs.mkdirSync(path.join(v, 'local'));
+  fs.writeFileSync(path.join(v, 'local', 'counter-signatures.txt'), MACHINE_ROWS);
+  try { return loadSignatures(v); } finally { fs.rmSync(v, { recursive: true, force: true }); }
+})();
+import { loadSignatures, parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
 
 const T = { timeout: 10000 };
 const OWN = 'p1/tickets/run-audit/runs/run-audit-r1';
