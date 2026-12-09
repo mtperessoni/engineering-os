@@ -2,7 +2,6 @@
 
 Can the ticket move on: {yes | no, because {the unmet criterion, F{n} or the blocker} | not yet: {what is open}}{; {n} probable rows, {n} assumed readings, {n} states not covered, whenever any}. Verdict (`checks.mjs verdict`): {FAIL | BLOCKED | PASS WITH NOTES | PASS}{ provisional until the design rows are answered}{ (partial: {phases not run})}. Run: {`<subject>/runs/ticket-tester-r<N>`}. ({confirmed}, E-P5.22)
 
-Written in English; the owner gets a short summary in the owner's language.
 
 Facts (no answer needed; every line ends with its label, contract §7)
 - Subject: {repo}@{SHA} {per repository}, base {SHA}{, merged: tested at the merge commit}. Re-read before this sheet: {unchanged | new commit {SHA}: rows {ids} stale | criterion changed: {which}}; the base branch {has not moved | moved {n} commits} since the anchor. Independent review of the subject: {a pr-review run | a host approval | none found}. ({confirmed | probable}, E-P5.21)

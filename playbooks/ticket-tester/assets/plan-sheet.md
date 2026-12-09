@@ -2,7 +2,6 @@
 
 Run: {`<subject>/runs/ticket-tester-r<N>`}. Phase: P1, the go-ahead: nothing runs until you answer. ({confirmed}, E-G-PLAN)
 
-Written in English; the owner gets a short summary in the owner's language.
 
 Facts (no answer needed; every line ends with its label, contract §7)
 - Subject: {repo}@{short SHA} {for each repository}, base {short SHA}, surface {front-end | back-end | both}. ({confirmed | probable}, E-{id})
@@ -24,4 +23,4 @@ Questions (each with its recommended answer; none when the plan needs no input)
 {n+1}. Go ahead with this plan and every recommendation above. Recommended: {go ahead | answer {question number} first}, because {one clause}.
 {n+2}. Stop: the run ends `BLOCKED` with this plan as its report.
 
-Answer like "1A 2C <value> {n+1}", or "{n+1}" alone. The run executes nothing until you answer; it changes nothing tracked either way. In a session with a question tool, each question is asked through it with its options; this file is the record.
+Answer like "1A 2C <value> {n+1}", or "{n+1}" alone. The run executes nothing until you answer; it changes nothing tracked either way.
