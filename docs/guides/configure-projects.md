@@ -89,6 +89,7 @@ Two settings outside the map keep the identities apart:
 
   with `[user] email = you@acme.example` in `~/.gitconfig-acme`.
 - **Claude login: any.** Any of your Claude logins may run any context, the cockpit's driven sessions included. What a tool sees is the context's: the git identity, the MCP servers listed above and the tracker tokens. Only the claude.ai connectors carry the login, so use them in that login's context. The guard is a hook of the Claude profile: register it in the `settings.json` of every profile (`CLAUDE_CONFIG_DIR`) you run, the cockpit's included, since nothing else judges what a session's tools expose.
+- **Shell guard, per profile.** The shared-tree git, force-push and kill-by-name limits ([R-GIT-01](../../rules/core.md), [R-OPS-01](../../rules/core.md)) are held by `tools/hooks/guard.mjs`. From the Core main checkout, register it once in each profile: `node tools/hooks/install-hooks.mjs --settings <profile>/settings.json` (default: the profile the shell runs in). `--check` reports a profile that lacks it; a rerun changes nothing.
 
 ## 4. Give it its credentials
 

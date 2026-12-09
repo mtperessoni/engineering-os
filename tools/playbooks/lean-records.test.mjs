@@ -85,7 +85,7 @@ const hitsOf = (re) => walk(PLAYBOOKS).filter((f) => !OWNED_ELSEWHERE.test(path.
 
 test('2b: no playbook keeps an appended staging file; the append deletes it', T, () => {
   assert.deepEqual(hitsOf(/appended-<k>|\.appended-|then the rename contract/), []);
-  assert.match(read('_shared', 'run-contract.md'), /`--batch @<file>` deletes that file once its lines are in/);
+  assert.match(read('_shared', 'subagents.md'), /`--batch @<file>` deletes that file once its lines are in/);
 });
 
 test('2b: a step line asks for no model or minutes: the session digest holds them', T, () => {

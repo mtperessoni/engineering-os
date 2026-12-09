@@ -82,7 +82,7 @@ test('ticket-tester: the main thread reads a cut return as a hand-over, in every
     assert.match(tester('references', 'phases', f), /A cut return hands over as contract §4b says\./, f);
   }
   // Plan 073 slice 4b: the phase files cite the contract, which defines a cut return and the hand-over once.
-  const c = read('_shared', 'run-contract.md');
+  const c = read('_shared', 'subagents.md'); // §4d, a part of the run contract read at the first dispatch (plan 076)
   assert.match(c, /started its report with the word `ceiling`/);
   assert.match(c, /a return from such a type without it is a ceiling with no state file/);
   assert.match(c, /dispatches a new subagent of the same type with the same brief, that file and the next report's name/);

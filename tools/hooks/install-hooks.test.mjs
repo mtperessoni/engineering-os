@@ -1,0 +1,111 @@
+// Offline tests for tools/hooks/install-hooks.mjs (plan 076 slice 6, decision 1): Core's shell guard registered as a
+// PreToolUse hook of a Claude profile. Every test names its own settings file under a temp folder; none reads or writes the
+// owner's real profile.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { HOOKS, defaultSettings, mergeHooks } from './install-hooks.mjs';
+
+const T = { timeout: 30000 };
+const SCRIPT = path.join(import.meta.dirname, 'install-hooks.mjs');
+const CORE = path.resolve(import.meta.dirname, '..', '..');
+const made = [];
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-install-hooks-')); made.push(d); return d; };
+const cli = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', windowsHide: true });
+const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+const guardEntries = (s) => (s.hooks?.PreToolUse ?? []).filter((e) => e.hooks.some((h) => /tools\/hooks\/guard\.mjs/.test(h.command)));
+
+const OWN = {
+  env: { X: '1' },
+  hooks: {
+    PreToolUse: [
+      { matcher: 'Bash', hooks: [{ type: 'command', command: 'rtk hook claude' }] },
+      { matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: 'node "/core/tools/hooks/account-guard.mjs"', timeout: 20 }] },
+    ],
+    SessionEnd: [{ hooks: [{ type: 'command', command: 'node x' }] }],
+  },
+};
+
+test('the guard is the one hook installed, on the shell tools, before any tool runs', T, () => {
+  assert.deepEqual(HOOKS.map((h) => [h.event, h.matcher, h.script]), [['PreToolUse', 'Bash|PowerShell', 'tools/hooks/guard.mjs']]);
+});
+
+test('merge adds the guard once, keeps every other hook and key, and is idempotent', T, () => {
+  const first = mergeHooks(structuredClone(OWN), '/core');
+  assert.equal(first.changed, true);
+  assert.deepEqual(first.settings.env, OWN.env);
+  assert.deepEqual(first.settings.hooks.SessionEnd, OWN.hooks.SessionEnd);
+  assert.deepEqual(first.settings.hooks.PreToolUse.slice(0, 2), OWN.hooks.PreToolUse, 'the existing entries stay, in order');
+  const g = guardEntries(first.settings);
+  assert.equal(g.length, 1);
+  assert.equal(g[0].matcher, 'Bash|PowerShell');
+  assert.equal(g[0].hooks[0].command, 'node "/core/tools/hooks/guard.mjs"');
+  const again = mergeHooks(structuredClone(first.settings), '/core');
+  assert.equal(again.changed, false);
+  assert.deepEqual(again.settings, first.settings);
+});
+
+test('merge points an entry at the given Core when it moved, never adding a second one', T, () => {
+  const old = mergeHooks(structuredClone(OWN), 'C:\\old\\core').settings;
+  assert.equal(guardEntries(old)[0].hooks[0].command, 'node "C:/old/core/tools/hooks/guard.mjs"', 'forward slashes');
+  const moved = mergeHooks(old, '/new/core');
+  assert.equal(moved.changed, true);
+  assert.equal(guardEntries(moved.settings).length, 1);
+  assert.equal(guardEntries(moved.settings)[0].hooks[0].command, 'node "/new/core/tools/hooks/guard.mjs"');
+});
+
+test('the default settings file is the profile the session runs in, else the home profile', T, () => {
+  assert.equal(defaultSettings({ CLAUDE_CONFIG_DIR: '/p/home' }, '/u'), path.join('/p/home', 'settings.json'));
+  assert.equal(defaultSettings({}, '/u'), path.join('/u', '.claude', 'settings.json'));
+});
+
+test('CLI: --check exits 1 before and 0 after; install writes once, then reports unchanged; other content stays', T, () => {
+  const d = tmp();
+  const file = path.join(d, 'settings.json');
+  fs.writeFileSync(file, `${JSON.stringify(OWN, null, 2)}\n`);
+  const before = cli('--settings', file, '--core', CORE, '--check');
+  assert.equal(before.status, 1, before.stdout + before.stderr);
+  assert.match(before.stdout, /missing/);
+  assert.deepEqual(read(file), OWN, '--check writes nothing');
+  const r = cli('--settings', file, '--core', CORE);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /installed/);
+  assert.equal(guardEntries(read(file)).length, 1);
+  assert.deepEqual(read(file).env, OWN.env);
+  assert.equal(cli('--settings', file, '--core', CORE, '--check').status, 0);
+  const twice = cli('--settings', file, '--core', CORE);
+  assert.equal(twice.status, 0);
+  assert.match(twice.stdout, /unchanged/);
+});
+
+test('CLI: a missing settings file is created; one that is not a JSON object is left untouched with exit 1', T, () => {
+  const d = tmp();
+  const fresh = path.join(d, 'new', 'settings.json');
+  assert.equal(cli('--settings', fresh, '--core', CORE).status, 0);
+  assert.equal(guardEntries(read(fresh)).length, 1);
+  const broken = path.join(d, 'broken.json');
+  fs.writeFileSync(broken, '{ not json');
+  const r = cli('--settings', broken, '--core', CORE);
+  assert.equal(r.status, 1);
+  assert.equal(fs.readFileSync(broken, 'utf8'), '{ not json');
+});
+
+test('the installed command blocks a tree rewrite in a shared checkout and lets a plain command through', T, () => {
+  const d = tmp();
+  const file = path.join(d, 'settings.json');
+  assert.equal(cli('--settings', file, '--core', CORE).status, 0);
+  const command = guardEntries(read(file))[0].hooks[0].command;
+  const script = command.match(/^node "([^"]+)"$/)[1];
+  assert.ok(fs.existsSync(script), script);
+  const shared = tmp();
+  execFileSync('git', ['init', '-q'], { cwd: shared, windowsHide: true });
+  const input = (cmd) => JSON.stringify({ session_id: 's', cwd: shared, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: cmd } });
+  const blocked = spawnSync(process.execPath, [script], { input: input('git reset --hard HEAD~1'), encoding: 'utf8', windowsHide: true });
+  assert.equal(blocked.status, 2, blocked.stderr);
+  assert.match(blocked.stderr, /R-GIT-01/);
+  assert.equal(spawnSync(process.execPath, [script], { input: input('git status'), encoding: 'utf8', windowsHide: true }).status, 0);
+});

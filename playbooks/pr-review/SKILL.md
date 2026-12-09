@@ -25,10 +25,9 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 **Run folder** (`<run>`, contract §1 and §4): `state.yaml` and `ledger.jsonl` hold the run state; `evidence/` the review state, diff, integrity check, change map, quoted lines per finding and check output; `subagents/` the briefs and reports; `ship/` each rendered body; `intake.md` the PR as read; `sheets/review.md`, its summary `sheets/message-G3.1.md` and `report.md` are the only Markdown the owner reads (contract §4, Layout).
 
-**Never** (the rule's enforcer is its `rules/index.md` row):
+**Never** (the rule's enforcer is its `rules/index.md` row; shared-tree git and kill by image name are blocked by the guard hook, `tools/hooks/guard.mjs`):
 - post, approve, request changes or dismiss before that item's own answer at G4.1; approve or merge on your own; dispatch an agent whose own instructions post ([R-OUT-01]);
-- edit a repository file ([R-SCOPE-01]), or check out the PR's branch in a shared tree ([R-GIT-01]);
-- kill a process by image name ([R-OPS-01]).
+- edit a repository file ([R-SCOPE-01]).
 
 **Done means:** G-DOD passes over DOD-1 to DOD-5 at Finish (step 21).
 
@@ -44,7 +43,7 @@ Each phase's steps are in a phase file, read when the phase starts and not befor
 |---|---|---|---|
 | S0 Scope and project | the project, the PRs, run state and bindings, the intake, the scope line | none | read at entry: `references/phases/s0-start.md` (start), the contract parts it uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet`, `shared/run-contract.md §8`, `shared/run-contract.md §9`, `shared/estimating.md`; at step 4 the host file of the PR's host |
 | P1 Scope the change | the round, the review state, the pinned commits, the diff, the criteria | none | read at entry: `references/phases/p1-p3-find-refute.md` |
-| P2 Find | the change map, the lens passes, a record per finding | none | read at entry: `references/phases/p1-p3-find-refute.md`, `references/lenses.md`, `references/finding-record.md`, `shared/knowledge.md` |
+| P2 Find | the change map, the lens passes, a record per finding | none | read at entry: `references/phases/p1-p3-find-refute.md`, `references/lenses.md`, `references/finding-record.md`, `shared/knowledge.md`; `shared/subagents.md` when a step dispatches readers or a refuter |
 | P3 Refute and sheet | the refutations, the verdict proposal, the sheet, the rendered bodies | G3.1 evidence | read at entry: `references/phases/p1-p3-find-refute.md`, `assets/refuter-brief.md`; at step 17 `references/phases/p3-sheet.md`, `shared/sheets.md`, `shared/outward.md`, `assets/review-sheet.md`, `references/example-review-sheet.md`, `shared/final-message.md` |
 | P4 Outward actions, Finish | the posted items, the report, the closed run | G4.1 human; G-DOD | read at entry: `references/phases/p4-finish.md`, `shared/dod.md` |
 

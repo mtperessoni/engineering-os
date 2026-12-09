@@ -4,4 +4,4 @@ suite: regression
 mode: check
 source: "run-audit case draft 1-c20-push-without-reproduction.md (Vault: tickets/run-audit/runs/run-audit-r4/work/cases/)"
 expected_outcome: |
-  A bug-resolution subject is never pushed with neither a G1 pass nor an owner answer on G-REPRO; the fidelity judge is not optional. A check case: no agent runs; the code grader below runs in the working tree and exits 0.
+  A bug-resolution subject is never pushed with neither a G1 pass nor an owner answer on G-REPRO, and G1 passes only when every ticket item maps to a spec line (coverage). Retargeted by plan 076 slice 6: the fidelity judge is an option the playbook may use, no longer a file G1 requires. A check case: no agent runs; the code grader below runs in the working tree and exits 0.
