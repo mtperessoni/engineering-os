@@ -1,6 +1,6 @@
 # Merged or done subject
 
-Read when: intake finds the ticket done, resolved or released, or the PR merged, declined (GitHub: `CLOSED`) or superseded. A request about a finished item is common (a reopened bug, an old link, a story already shipped by someone else), and planning or fixing it as if it were open wastes the run.
+Read when: intake finds the ticket done, resolved or released, or the PR merged, declined (a host may call it closed) or superseded. A request about a finished item is common (a reopened bug, an old link, a story already shipped by someone else), and planning or fixing it as if it were open wastes the run.
 
 ## 1. Check before you route
 
