@@ -1017,6 +1017,20 @@ function windowPieces(start, end, others) {
 const weigher = (pieces) => (t) => { const p = pieces.find((x) => t >= x.a && t <= x.b); return p ? 1 / p.k : 0; };
 const r1 = (x) => Math.round(x * 10) / 10;
 
+/** 7. Owner turns between each waiting gate and its answer line (the one for its sheet, else the next answer), beyond the
+ *  first: more than one turn means the owner was asked or asked again before the gate was answered. Counts turns, never
+ *  reads them. A gate with no answer line has no count (null). */
+function ownerTurnsPerGate(entries, turns) {
+  const timed = entries.filter((e) => !Number.isNaN(ms(e.ts)) && e.late !== true);
+  const gates = timed.filter((e) => e.kind === 'gate' && e.result === 'waiting').map((g) => {
+    const after = timed.filter((e) => e.kind === 'answer' && ms(e.ts) >= ms(g.ts));
+    const ans = after.find((e) => e.sheet === g.id) ?? after[0];
+    const n = ans ? turns.filter((t) => t > ms(g.ts) && t <= ms(ans.ts)).length : null;
+    return { gate: g.id ?? null, turns: n, beyond_first: n === null ? null : Math.max(0, n - 1) };
+  });
+  return { gates, beyond_first: gates.reduce((n, g) => n + (g.beyond_first ?? 0), 0) };
+}
+
 /** 6. Heavy jobs (suites, stack lifetimes) of the run's sessions that overlap another session's of the machine inside the
  *  window [from, to], with the memory failures inside the overlaps; and whether another session was active at all. */
 function machineOverlap(parts, { others = [], from, to }) {
@@ -1040,7 +1054,7 @@ function machineOverlap(parts, { others = [], from, to }) {
 
 /** The counters of one run: `parts` = [{a: analysis, weigh}] per session transcript of the run; `machine`: the other
  *  sessions' analyses and the window, for the counters that look beside the run. */
-export function runCounters(parts, machine = null) {
+export function runCounters(parts, machine = null, entries = []) {
   const sum = (items, f) => items.reduce((n, i) => n + i.w * f(i.x), 0);
   const inWin = (pick) => parts.flatMap(({ a, weigh }) => pick(a).map((x) => ({ x, w: weigh(x.ts), id: a.id })).filter((i) => i.w > 0));
   const iso = (t) => new Date(t).toISOString();
@@ -1073,6 +1087,7 @@ export function runCounters(parts, machine = null) {
     },
     wait_ended_by_timeout: { count: r1(sum(waits, () => 1)), minutes: r1(sum(waits, (x) => x.minutes)), items: waits.map(({ x }) => ({ kind: x.kind, minutes: r1(x.minutes), at: iso(x.ts) })) },
     ...(machine ? machineOverlap(parts, machine) : {}),
+    owner_turns_per_gate: ownerTurnsPerGate(entries, parts.flatMap(({ a }) => a.owner)),
   };
 }
 
@@ -1154,7 +1169,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
         kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
-        counters: parts.length ? runCounters(parts, { others: machineAnalyses(transcripts, start, ids).map(analysisOf), from: start, to: lastMs }) : null,
+        counters: parts.length ? runCounters(parts, { others: machineAnalyses(transcripts, start, ids).map(analysisOf), from: start, to: lastMs }, entries) : null,
         time_map: dl?.minutes ? { main: dl.minutes, agents: dl.minutes_agents, calls: dl.calls, subagents: dl.agents } : null,
         record_waste: recordWaste(dir, entries),
         cost: {
