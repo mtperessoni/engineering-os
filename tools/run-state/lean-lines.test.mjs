@@ -149,3 +149,13 @@ test('a waiting gate snapshot counts the deviation: true lines since the go-ahea
   const [one] = appendMany(run, [{ kind: 'gate', entry: { id: 'G5', result: 'waiting', evidence: 'sheets/ship.md', sheet: 'ship', summary: 'b' } }], NO_TX);
   assert.equal(one.snap.deviations, 1);
 });
+
+// Plan 075 review M5: a run that records its go-ahead under sheet plan counts from there, like one that uses go-ahead.
+test('the snapshot counts deviations from the first answer on either go-ahead sheet name (go-ahead or plan)', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), 'playbook: feature-development\nstarted: "2026-12-02T10:00:00Z"\n');
+  appendMany(run, [{ kind: 'step', entry: { step: 'S1', result: 'before the plan answer', id: 'E-S1-dev-1', deviation: true } }], NO_TX);
+  appendMany(run, [{ kind: 'answer', entry: { sheet: 'plan', item: 1, verbatim: 'go' } }], NO_TX);
+  const [g] = appendMany(run, [{ kind: 'gate', entry: { id: 'G2', result: 'waiting', evidence: 'sheets/plan.md', sheet: 'plan', summary: 'a' } }], NO_TX);
+  assert.equal(g.snap.deviations, 0);
+});

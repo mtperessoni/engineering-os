@@ -138,8 +138,13 @@ export function libOf(tree, file) {
   for (let i = parts.length; i > 0; i--) if (MANIFESTS.some((m) => fs.existsSync(path.join(tree, ...parts.slice(0, i), m)))) return parts.slice(0, i).join('/');
   return parts[0] ?? '.';
 }
-/** The placeholders the run's context holds: the checkout (every check runs in it, so `.`) and the library of a file. */
-const contextOf = (tree, file) => ({ checkout: '.', ...(file ? { lib: libOf(tree, file) } : {}) });
+/** The placeholders the run's context holds: the checkout (every check runs in it, so `.`) and the library of the files, only when
+ *  they all belong to one: across two libraries `<lib>` stays, and the check is refused rather than run on one of them (review H2).
+ *  Filling a placeholder is a generic default: a project whose commands need none binds them without it. */
+const contextOf = (tree, files) => {
+  const libs = new Set((files ?? []).map((f) => libOf(tree, f)));
+  return { checkout: '.', ...(libs.size === 1 ? { lib: [...libs][0] } : {}) };
+};
 const unfilled = (cmd) => cmd.match(PLACEHOLDER)?.[0] ?? null;
 const refusedRow = (check, cmd) => ({ status: 'fail', result: `refused: ${unfilled(cmd)} has no value`, vs: 'n/a',
   problem: `${check}: the command still holds ${unfilled(cmd)}: pass --${unfilled(cmd) === '<url>' ? 'url' : 'test'} or bind a command without it` });
@@ -363,14 +368,18 @@ function ensureBase({ c, runCmd, repo, baseTree }) {
 }
 
 const row = (check, command, status, result, vs) => `| ${check} | ${cell(command)} | ${cell(status)} | ${cell(result)} | ${cell(vs)} |`;
-const BLOCK = (repo) => new RegExp(`<!-- verify:begin repo=${repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} head=\\w+ -->[\\s\\S]*?<!-- verify:end -->`);
-const BLOCKS = /<!-- verify:begin repo=(\S+) head=(\w+) -->([\s\S]*?)<!-- verify:end -->/g;
+const BLOCK = (repo) => new RegExp(`<!-- verify:begin repo=${repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} head=\\w+(?: clean)? -->[\\s\\S]*?<!-- verify:end -->`);
+const BLOCKS = /<!-- verify:begin repo=(\S+) head=(\w+)(?: clean)? -->([\s\S]*?)<!-- verify:end -->/g;
 
 /** Rewrite the repository's block in final.md, keeping every other line (the QA and AC matrix rows are the run's). */
-function writeBlock(run, repo, head, rows, notes = []) {
+function writeBlock(run, repo, head, rows, notes = [], clean) {
   const file = path.join(run, 'evidence', 'final.md');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const block = [`<!-- verify:begin repo=${repo} head=${sha12(head)} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', ...rows, ...notes, '<!-- verify:end -->'].join('\n');
+  // The marker says `clean` only when the tree had no uncommitted change when the checks were recorded (`clean`; a rewrite that
+  // gives none, such as the suite's, keeps the block's mark): only such a row can stand for the commit alone (review H1).
+  const old = readIf(file);
+  const mark = (clean ?? / clean -->/.test(old?.match(BLOCK(repo))?.[0].split('\n')[0] ?? '')) ? ' clean' : '';
+  const block = [`<!-- verify:begin repo=${repo} head=${sha12(head)}${mark} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', ...rows, ...notes, '<!-- verify:end -->'].join('\n');
   const text = readIf(file);
   const next = text === null ? `# Final verification at ${repo}@${sha12(head)}\n\n${block}\n`
     : BLOCK(repo).test(text) ? text.replace(BLOCK(repo), () => block) : `${text.replace(/\n*$/, '\n\n')}${block}\n`;
@@ -441,14 +450,15 @@ export function verifyChecks(opts) {
   // A row the block already records passing at this HEAD, with a clean tree and the same command, stands: the tool checks the
   // equality (the model never claims it) and says so. Any other row runs again.
   const final = readIf(path.join(run, 'evidence', 'final.md'));
-  const priorHead = final?.match(BLOCK(repo))?.[0].match(/head=(\w+)/)?.[1];
+  const priorMark = final?.match(BLOCK(repo))?.[0].split('\n')[0] ?? '';
+  const priorHead = priorMark.match(/head=(\w+)/)?.[1];
+  const priorClean = / clean -->/.test(priorMark); // a row proven on uncommitted edits never stands for the commit (review H1)
   const priorRows = blockRows(final, repo).map((l) => ({ line: l, cells: l.split('|').slice(1, -1).map((x) => x.trim()) }));
-  let clean;
-  const treeClean = () => (clean ??= (() => { try { const s = runCmd('git status --porcelain', { cwd: c.tree }); return s.code === 0 && !s.out.trim(); } catch { return false; } })());
+  const wasClean = (() => { try { const s = runCmd('git status --porcelain', { cwd: c.tree }); return s.code === 0 && !s.out.trim(); } catch { return false; } })();
   const reuse = (check, cmd, resultOk = () => true) => {
-    if (!priorHead || !head.startsWith(priorHead)) return false;
+    if (!priorHead || !priorClean || !head.startsWith(priorHead)) return false;
     const r = priorRows.find((x) => x.cells[0] === check);
-    if (!r || r.cells[2] !== 'pass' || r.cells[1] !== cell(cmd) || !resultOk(r.cells[3]) || !treeClean()) return false;
+    if (!r || r.cells[2] !== 'pass' || r.cells[1] !== cell(cmd) || !resultOk(r.cells[3]) || !wasClean) return false;
     rows.push(r.line); reused.push({ check, head: sha12(head) });
     says.push(`reused ${check} (${repo}@${sha12(head)}, evidence/final.md): recorded passing at this HEAD, clean tree, same command`);
     return true;
@@ -472,7 +482,7 @@ export function verifyChecks(opts) {
     const e2e = E2E.test(testPath);
     const bound = opts.regressionCmd ? { cmd: opts.regressionCmd } : e2e ? resolveCmd(c.bindings, 'e2e', repo, c.tree) : resolveCmd(c.bindings, 'test_cmd', repo, c.tree);
     const fallback = bound.notRun && e2e ? resolveCmd(c.bindings, 'test_cmd', repo, c.tree) : bound;
-    const ctx = contextOf(c.tree, testPath);
+    const ctx = contextOf(c.tree, [testPath]);
     const headCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.url, ctx);
     const baseCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.baseUrl, ctx);
     const b12 = sha12(c.base);
@@ -545,7 +555,7 @@ export function verifyChecks(opts) {
   if (t.notRun) push('Related tests', 'none', { notRun: t.notRun });
   else if (!related.length) push('Related tests', 'none', { notRun: 'no test imports a changed file' });
   else {
-    const cmd = fill(t.cmd, related, opts.url, contextOf(c.tree, related[0]));
+    const cmd = fill(t.cmd, related, opts.url, contextOf(c.tree, related));
     if (!reuse('Related tests', cmd)) {
       const r = runCheck({ check: 'Related tests', kind: 'test', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline });
       push('Related tests', cmd, { ...r, result: `${r.result}; ${related.length} test files` });
@@ -554,7 +564,7 @@ export function verifyChecks(opts) {
 
   // Type check against the recorded baseline.
   const tc = resolveCmd(c.bindings, 'typecheck_cmd', repo, c.tree);
-  const tcCmd = tc.notRun ? null : fillContext(tc.cmd, contextOf(c.tree, changed[0]));
+  const tcCmd = tc.notRun ? null : fillContext(tc.cmd, contextOf(c.tree, changed));
   if (tc.notRun) push('Type check', 'none', { notRun: tc.notRun });
   else if (!reuse('Type check', tcCmd)) push('Type check', tcCmd, runCheck({ check: 'Type check', kind: 'tsc', repo, cmd: tcCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
@@ -563,13 +573,13 @@ export function verifyChecks(opts) {
   if (li.notRun) push('Lint', 'none', { notRun: li.notRun });
   else if (/<files>|<path>/.test(li.cmd) && !changed.length) push('Lint', li.cmd, { notRun: 'no changed file since the base' });
   else {
-    const cmd = fill(li.cmd, changed, undefined, contextOf(c.tree, changed[0]));
+    const cmd = fill(li.cmd, changed, undefined, contextOf(c.tree, changed));
     if (!reuse('Lint', cmd)) push('Lint', cmd, runCheck({ check: 'Lint', kind: 'lint', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
   }
 
   // Build, when bound (p4-fix step 18): any failure fails the row.
   const bu = resolveCmd(c.bindings, 'build_cmd', repo, c.tree);
-  const buCmd = bu.notRun ? null : fillContext(bu.cmd, contextOf(c.tree, changed[0]));
+  const buCmd = bu.notRun ? null : fillContext(bu.cmd, contextOf(c.tree, changed));
   if (bu.notRun) push('Build', 'none', { notRun: bu.notRun });
   else if (!reuse('Build', buCmd)) push('Build', buCmd, runCheck({ check: 'Build', kind: null, repo, cmd: buCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
@@ -580,7 +590,7 @@ export function verifyChecks(opts) {
 
   const countSince = (wt, base) => runCmd(`git rev-list --count ${base}..HEAD`, { cwd: wt }).out;
   const skipped = Object.entries(c.state.repos ?? {}).filter(([k]) => k !== repo).map(([k, r]) => [k, skipReason(k, r, c.entries, countSince)]).filter(([, why]) => why);
-  const file = writeBlock(run, repo, head, rows, skipped.length ? [`Skipped repositories: ${skipped.map(([k, why]) => `${k} (${why})`).join('; ')}`] : []);
+  const file = writeBlock(run, repo, head, rows, skipped.length ? [`Skipped repositories: ${skipped.map(([k, why]) => `${k} (${why})`).join('; ')}`] : [], wasClean);
   return { file, head, rows, problems, reused, notes: says };
 }
 

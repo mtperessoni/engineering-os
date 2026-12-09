@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { audit } from '../doc-audit/check.mjs';
+import { sectionOf } from './phase.mjs';
 
 const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -17,15 +18,9 @@ const tokens = (chars) => Math.ceil(chars / 4);
 /** A playbook path as the installed skill names it (`shared/x` is Core's `playbooks/_shared/x`). */
 const fileOf = (pb, rel) => (rel.startsWith('shared/') ? path.join(PLAYBOOKS, '_shared', rel.slice(7)) : path.join(PLAYBOOKS, pb, rel));
 
-/** The text of `## <n>.` up to the next `## ` heading, or the whole file when no section is named. */
+/** The text of one part (a number, a heading name or `intro`, as tools/playbooks/phase.mjs prints it), or the whole file. */
 function textOf(pb, rel, section) {
-  const text = fs.readFileSync(fileOf(pb, rel), 'utf8');
-  if (!section) return text;
-  const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((l) => new RegExp(`^##\\s+${section}\\.?\\s`).test(l));
-  if (start < 0) throw new Error(`${rel}: no section §${section}`);
-  const end = lines.findIndex((l, i) => i > start && /^##\s/.test(l));
-  return lines.slice(start, end < 0 ? undefined : end).join('\n');
+  return sectionOf(fs.readFileSync(fileOf(pb, rel), 'utf8'), section, rel);
 }
 
 /** Rows of the phase table that has a "Read on entry" column: { phase, gate, reads: [{ rel, section, start }] }. */
@@ -39,7 +34,7 @@ function phaseTable(pb) {
   for (const line of lines.slice(head + 2)) {
     if (!line.startsWith('|')) break;
     const cells = line.split('|').map((c) => c.trim());
-    const reads = [...cells[readCol].matchAll(/`([^`]+?)(?:\s+§([\w.]+))?`(\s*\(start\))?/g)].map((m) => ({ rel: m[1], section: m[2] ?? null, start: Boolean(m[3]) }));
+    const reads = [...cells[readCol].matchAll(/`([^`]+?)(?:\s+§([^`]+?))?`(\s*\(start\))?/g)].map((m) => ({ rel: m[1], section: m[2] ?? null, start: Boolean(m[3]) }));
     rows.push({ phase: cells[1], gate: cells[gateCol], reads });
   }
   return rows;

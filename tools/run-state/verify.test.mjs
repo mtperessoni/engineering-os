@@ -154,7 +154,7 @@ test('checks: all green writes the block of evidence/final.md with every row, Bu
   const r = checks(f, exec);
   assert.deepEqual(r.problems, []);
   const fin = finalOf(f.run);
-  assert.match(fin, new RegExp(`<!-- verify:begin repo=fe head=${H12} -->`));
+  assert.match(fin, new RegExp(`<!-- verify:begin repo=fe head=${H12} clean -->`));
   assert.match(fin, /\| Regression test \| runner src\/cart\/cart\.test\.ts \| pass \| red at the base bbbbbbbbbbbb \(1\/1, G1's assertion\); 3\/3 green at HEAD \|/);
   assert.match(fin, /\| Type check \| tsc --noEmit \| pass \|/);
   assert.match(fin, /\| Lint \| linter src\/cart\/cart\.ts src\/cart\/cart\.test\.ts \| pass \|/);
@@ -690,11 +690,11 @@ test('checks: a row recorded passing at the same HEAD with a clean tree and the 
   const moved = fakeExec({ ...RED_AT_BASE, head: next });
   assert.deepEqual(checks(f, moved.exec).reused, []);
   assert.ok(ranTools(moved.calls).length > 0);
-  const dirty = fakeExec({ ...RED_AT_BASE, head: next, status: ' M src/cart/cart.ts\n' });
-  assert.deepEqual(checks(f, dirty.exec).reused, [], 'a changed tree is never reused');
   put(f.root, 'project.yaml', PROJECT.replace('build_cmd: "builder"', 'build_cmd: "builder --prod"'));
   const other = fakeExec({ ...RED_AT_BASE, head: next });
   assert.deepEqual(checks(f, other.exec).reused.map((x) => x.check), ['Regression test', 'Related tests', 'Type check', 'Lint'], 'a new command reruns that row only');
+  const dirty = fakeExec({ ...RED_AT_BASE, head: next, status: ' M src/cart/cart.ts\n' });
+  assert.deepEqual(checks(f, dirty.exec).reused, [], 'a changed tree is never reused');
 });
 
 test('checks: a failing row is never reused', T, () => {
@@ -735,4 +735,35 @@ test('fill: the placeholders the run\'s context holds (checkout, library) are fi
   const r = checks(f, fx.exec);
   assert.deepEqual(r.problems, []);
   assert.ok(fx.calls.some((c) => c.cmd === `runner --root . --lib src/cart ${TEST}`), fx.calls.map((c) => c.cmd).join('|'));
+});
+
+// Plan 075 review H1: a row proven on uncommitted edits is never reused once the tree is clean at that HEAD.
+test('checks: a row recorded on a dirty tree reruns when the tree is clean at the same HEAD; the block marks only a clean recording', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  assert.deepEqual(checks(f, fakeExec({ ...RED_AT_BASE, ...DIRTY }).exec).reused, []);
+  assert.doesNotMatch(finalOf(f.run), / clean -->/, 'a dirty recording carries no clean mark');
+  const clean = fakeExec(RED_AT_BASE);
+  const r = checks(f, clean.exec);
+  assert.deepEqual(r.reused, [], 'proven on edits that are not in HEAD: run again');
+  assert.ok(ranTools(clean.calls).length > 0);
+  assert.match(finalOf(f.run), new RegExp(`head=${H12} clean -->`), 'a clean recording is marked');
+  assert.deepEqual(checks(f, fakeExec(RED_AT_BASE).exec).reused.map((x) => x.check), GREEN_ROWS);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.match(finalOf(f.run), new RegExp(`head=${H12} clean -->`), 'the suite rewrite keeps the mark');
+  assert.deepEqual(blockProblems(finalOf(f.run)), []);
+});
+
+// Plan 075 review H2: `<lib>` is filled only when the files belong to one library; across two it stays and the check is refused.
+test('checks: <lib> stays unfilled when the files map to more than one library, so the check is refused, never run on one of them', T, () => {
+  const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"linter <files>"', '"linter --lib <lib> <files>"') });
+  put(f.tree, 'src/cart/package.json', '{}'); put(f.tree, 'src/menu/package.json', '{}');
+  const two = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', 'src/menu/menu.ts', TEST] });
+  const r = checks(f, two.exec);
+  assert.match(r.problems.join('\n'), /Lint: the command still holds <lib>/);
+  assert.ok(!two.calls.some((c) => c.cmd.startsWith('linter')), 'the lint never ran');
+  const one = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST] });
+  const g = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"linter <files>"', '"linter --lib <lib> <files>"') });
+  put(g.tree, 'src/cart/package.json', '{}');
+  assert.deepEqual(checks(g, one.exec).problems, []);
+  assert.ok(one.calls.some((c) => c.cmd.startsWith('linter --lib src/cart ')), 'one library: filled');
 });

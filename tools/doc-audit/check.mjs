@@ -16,10 +16,13 @@ import { planTree, DEFAULT_SCOPES as INDEX_SCOPES } from '../index/build.mjs';
 import { pathToFileURL } from 'node:url';
 import { parse as parseYaml } from '../lib/yaml-subset.mjs';
 import { ruleIds } from '../rules/map-check.mjs';
-import { locateVault } from '../lib/locate.mjs';
 
-/** The machine-local list of tool and vendor terms: local/tool-terms.txt in the Vault, beside the registered terms (never in Core). */
-const toolTermsFile = (root) => { try { const v = locateVault({ env: process.env, core: root })?.vault; return v ? path.join(v, 'local', 'tool-terms.txt') : null; } catch { return null; } };
+/** The machine-local list of tool and vendor terms: local/tool-terms.txt in the Vault, beside the registered terms (never in
+ *  Core). The Vault is found as the term-check hook finds it (`vault_path` of Core's eos.yaml), read here with the YAML parser
+ *  this file already imports: the hooks' copied tool set and the plugin's shipped set hold no other module for it. */
+const toolTermsFile = (root) => {
+  try { const v = parseYaml(fs.readFileSync(path.join(root, 'eos.yaml'), 'utf8')).vault_path; return v ? path.join(v, 'local', 'tool-terms.txt') : null; } catch { return null; }
+};
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // The catalogue: one row per check. `audit` is the ID in the docs audit checklist (changes/002-playbooks-v0.3/audits/audit-docs.md §4.1).

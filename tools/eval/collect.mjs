@@ -816,7 +816,7 @@ const STACK_STOP = /\b(?:Stop-Process|taskkill)\b|(?:^|[\s;&|])kill\s+(?:-\w+\s+
 const READY = /\b(?:ready|listening|compiled)\b|HTTP\/[\d.]+ 200/i;
 const LOCAL_TARGET = /localhost|127\.0\.0\.1/i;
 const WAIT_LOOP = /(?:^|[\s;&|(])(?:until|while)\b/;
-const REFUSAL = /still holds <|\brefused\b|is not set in state\.yaml|verify failed/i;
+const REFUSAL = /still holds <|\brefused\b|is not set in state\.yaml/i; // tool and hook refusals only: a suite that ran and failed prints `verify failed` and is a run
 
 /** The machine-local signatures: <Vault>/local/counter-signatures.txt; absent, or with a bad row, is never an error. */
 export function loadSignatures(vault) {
