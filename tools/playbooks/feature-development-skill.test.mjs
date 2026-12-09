@@ -376,3 +376,11 @@ test('plan 075: the ship sheet opens with its answer and offers the ticket comme
   const s = skill().slice(skill().indexOf('## Ship'), skill().indexOf('## Finish'));
   assert.match(s, /`ticket-comment\.md` only when the owner asked for the comment or the project's conventions say the team comments/);
 });
+
+test('plan 075: the feature and product text names no runner, design vendor, workspace tool or example command of one stack', T, () => {
+  const files = [...bundle().map((f) => path.join(DIR, f)), path.join(CORE, 'playbooks', 'product', 'references', 'orchestration.md')];
+  for (const f of files) {
+    const t = fs.readFileSync(f, 'utf8').replace(/^---[\s\S]*?\n---\n/, '');
+    assert.doesNotMatch(t, /Playwright|figma\.com|Orca|node_modules|npm test|--reporter|--repeat-each/, f);
+  }
+});

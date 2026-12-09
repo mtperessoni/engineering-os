@@ -29,7 +29,7 @@ tasks:
     depends_on: []
     owns: [src/billing/contract/**]     # the only paths this task may edit
     context: [prds/PRD-003-billing/02-invoice.md, prds/PRD-003-billing/README.md, trds/TRD-003-billing/01-contract.md, adr-004]   # at most 5 references; the executor loads only these
-    acceptance: ["npm test -- billing/contract"]
+    acceptance: ["<acceptance command for the owned glob>"]
     tier: balanced                      # balanced = eos-executor | deep (reason) = eos-investigator
     status: pending                     # pending | in_progress | blocked | done | failed
     evidence: null                      # commit, test summary, review verdict
