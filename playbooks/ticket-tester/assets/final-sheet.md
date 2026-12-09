@@ -1,6 +1,6 @@
 # Test result: {subject} {one-line ticket title}
 
-Run: {`<subject>/runs/ticket-tester-r<N>`}. Verdict: {FAIL | BLOCKED | PASS WITH NOTES | PASS}{ provisional until the design rows are answered}{ (partial: {phases not run})}. ({confirmed}, E-P5.22)
+Can the ticket move on: {yes | no, because {the unmet criterion, F{n} or the blocker} | not yet: {what is open}}. Verdict: {FAIL | BLOCKED | PASS WITH NOTES | PASS}{ provisional until the design rows are answered}{ (partial: {phases not run})}. Run: {`<subject>/runs/ticket-tester-r<N>`}. ({confirmed}, E-P5.22)
 
 Written in English; the owner gets a short summary in the owner's language.
 
@@ -17,7 +17,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Specs written by this run: {n}, red at the base {n}, green at the base {n} ("present before the change"), base not run {n}; kept in work/specs/, not committed{, except {n} promoted as regression tests by the fix}. ({confirmed}, E-{id})
 - Defaults taken and deviations:
   - {each default with the fact it rests on | each deviation by its E-<step>-dev-<n> | none} ({confirmed | probable}, E-{id})
-- Outside the project: {an external service served by interception, what would confirm it | none}. ({confirmed | probable}, E-{id})
+- {Only with an item} Outside the project: {an external service served by interception, what would confirm it}. ({confirmed | probable}, E-{id})
 - Tracker: {a ticket comment is drafted (item 1), rendered with the recommended 0.n answers | no tracker bound}. ({confirmed | probable}, E-S0.3)
 - {After a fix only} Fix: round {n} of at most 2, {n} commits on {fix branch} from {anchor SHA} to {fix HEAD SHA}; each finding {F{n}: fixed, regression test {path} red at the anchor, green N/N at the fix HEAD | still failing, why}; full suite at the fix HEAD {passed}/{total}, failures outside the baseline {none | ids}; verdict before the fix {verdict}. ({confirmed}, E-G-GREEN)
 - Left the machine: {nothing | each item already answered A: what, where, its side_effect line}. ({confirmed}, E-G-REPORT-snap)
@@ -25,7 +25,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Time: estimate {min}, stop at {stop_at_min}, spent {min}. ({confirmed}, E-S0.7-estimate, E-G-REPORT-snap)
 
 Findings (by severity; full records in evidence/F<n>.md)
-- F{n} {severity} {row}: {what fails}. Steps: {short}. Expected {…}, actual {…}. ({confirmed | probable}, F{n})
+- F{n} {severity} {row}: {what fails}. A defect: {real | not shown}; the change causes it: {caused | already there}; fix recommended: {what, or none}. Steps: {short}. Expected {…}, actual {…}. ({confirmed | probable}, F{n})
 
 Drafted body
 - Ticket comment (ship/ticket-comment.md, at most 15 lines, rendered with the recommended 0.n answers; shown again before posting when your answers change it): {full text | none: no tracker bound}
