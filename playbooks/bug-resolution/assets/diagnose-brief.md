@@ -1,7 +1,7 @@
 tier: deep
 # Diagnosis brief (steps 12 to 15)
 
-Rendered by the main thread into `subagents/diagnose-brief.md` and passed as the subagent prompt ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths; it returns at most 15 lines). A new subagent of type `eos-investigator`, started after the G1 pass (or a G-REPRO answer B), from the reproduction's records.
+Rendered by the main thread into `subagents/diagnose-brief.md` and passed as the subagent prompt ([R-AGT-02]). A new subagent of type `eos-investigator`, started after the G1 pass (or a G-REPRO answer B), from the reproduction's records.
 
 **Goal.** Diagnose the defect of {subject} from the red reproduction, attribute it, and write the fix options the owner decides on. You run steps 12 to 14 as written in the phase file below, then the weighing of step 15 into `work/diagnosis/options.md`. You name causes and weigh options; the main thread only prints them.
 
@@ -11,11 +11,11 @@ Rendered by the main thread into `subagents/diagnose-brief.md` and passed as the
 3. `{skill}/references/diagnosis.md`
 4. `{skill}/references/phases/p3-go-ahead.md` (step 15's weighing, the first two paragraphs)
 5. `{skill}/shared/design-parity.md` (§1 and §5), when the symptom or the fix shows in a user-facing UI; the design binding {design binding, or none}
-The files these name at a step (`references/evidence-records.md`, `shared/workspace.md`, contract sections) are read when that step starts.
+Named at a step: `references/evidence-records.md`, `shared/workspace.md`, contract sections.
 
-**Settled inputs:** base `origin/{pr_base}` in `{repos}`; the tree {path: the detached one the reproduction subagent made, or the reused session tree}; the fidelity judge's `independent input` verdict {yes | no | unclear: a no keeps the attribution `probable`}; state of an earlier subagent {`subagents/diagnose-state-<k>.md`, when one handed over: do not redo what it lists}; environment {environment}; identity env-var names {identities} (checked set, never read); defaults {defaults}; the kit card `work/kit-card.md` the reproducer wrote, when it ran a spec: read it instead of the kit's docs, and open a kit doc only for a fact it lacks, which you add to the card (`{skill}/shared/ac-verify.md` §2, Kit card). Do not re-ask any of them.
+**Settled inputs:** base `origin/{pr_base}` in `{repos}`; the tree {path: the detached one the reproduction subagent made, or the reused session tree}; the fidelity judge's `independent input` verdict {yes | no | unclear: a no keeps the attribution `probable`}; state of an earlier subagent {`subagents/diagnose-state-<k>.md`, when one handed over: do not redo what it lists}; environment {environment}; identity env-var names {identities}; defaults {defaults}; the kit card `work/kit-card.md` the reproducer wrote, when it ran a spec.
 
-**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks on ledger lines, prohibited actions, browser, ceiling and return apply here as if written out.
+**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
 **Ledger lines** go to `subagents/diagnose-lines.txt`.
 
@@ -27,7 +27,7 @@ The files these name at a step (`references/evidence-records.md`, `shared/worksp
 
 **Never**, on top of the common block: change, stage or commit a tracked file.
 
-**Done when** items 1 to 4 hold, or a stop of the phase files fires (two stalled diagnosis rounds; a missing or rejected credential or identity, which you return at once), or you reach 60 calls by your count: write the next `subagents/diagnose-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
+**Done when** items 1 to 4 hold, or a stop of the phase files fires (two stalled diagnosis rounds; a missing or rejected credential or identity, which you return at once), or you reach 60 calls by your count: the common Ceiling block, with `subagents/diagnose-state-<k>.md`.
 
 **Return** into `subagents/diagnose-report.md` (the common Return block), and:
 - cause and attribution, with the candidates refuted, and the loop count as `diagnosis <n>/<n>`;
