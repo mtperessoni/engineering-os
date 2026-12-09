@@ -117,13 +117,24 @@ test('a pull in a shared tree is a rebase when -c or the repository config says 
   const { main } = mainAndWorktree();
   const v = (cmd) => verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main }).block;
   assert.equal(v('git -c pull.rebase=true pull'), true);
-  assert.equal(v('git -c branch.main.rebase=merges pull origin main'), true);
+  const cur = execFileSync('git', ['symbolic-ref', '--short', 'HEAD'], { cwd: main, encoding: 'utf8' }).trim();
+  assert.equal(v(`git -c branch.${cur}.rebase=merges pull origin ${cur}`), true, 'the current branch setting');
+  assert.equal(v('git -c branch.not-this-one.rebase=true pull'), false, 'another branch setting is ignored, as in git');
   assert.equal(v('git -c pull.rebase pull'), true, 'a -c key with no value is true');
   assert.equal(v('git -c pull.rebasex=true pull'), false, 'only the rebase keys');
   assert.equal(v('git pull --rebase=no'), false);
   assert.equal(v('git pull'), false, 'no rebase configured');
+  assert.equal(v('git -c pull.rebase=false -c pull.rebase=true pull'), true, 'the last -c wins');
+  assert.equal(v('git pull --no-rebase --rebase'), true, 'the last flag wins');
+  assert.equal(v('git pull --rebase --no-rebase'), false, 'the last flag wins');
   execFileSync('git', ['config', 'pull.rebase', 'true'], { cwd: main });
   assert.equal(v('git pull'), true, 'pull.rebase=true in the repository');
+  execFileSync('git', ['config', 'pull.rebase', 'false'], { cwd: main });
+  const b = execFileSync('git', ['symbolic-ref', '--short', 'HEAD'], { cwd: main, encoding: 'utf8' }).trim();
+  execFileSync('git', ['config', `branch.${b}.rebase`, 'true'], { cwd: main });
+  assert.equal(v('git -c pull.rebase=false pull'), true, 'the branch setting outranks pull.rebase, as in git');
+  execFileSync('git', ['config', '--unset', `branch.${b}.rebase`], { cwd: main });
+  execFileSync('git', ['config', 'pull.rebase', 'true'], { cwd: main });
   for (const ok of ['git pull --no-rebase', 'git pull --ff-only', 'git pull --rebase=false']) assert.equal(v(ok), false, ok);
 });
 
