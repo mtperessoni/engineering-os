@@ -367,3 +367,12 @@ test('plan 075: the plan sheet opens with what the owner decides and cites per-A
   assert.match(b, /cite the map item that holds its files, change and test \(by item, never copied\)/);
   assert.match(b, /Leave no open question out/, 'every open question stays (R-ASK-01)');
 });
+
+test('plan 075: the ship sheet opens with its answer and offers the ticket comment in one line', T, () => {
+  const ship = read('assets/ship.md');
+  const slots = ship.split(/\r?\n/).filter((l) => l.startsWith('**'));
+  assert.match(slots[0], /^\*\*Safe to ship:\*\* \{yes \| no\}, the answer to the choices below[^\n]*citing the evidence ID/);
+  assert.match(ship, /Offer: a ticket comment[^\n]*rendered here only when you ask for it or the project's conventions say the team comments[^\n]*it is shown before it posts[^\n]*Left unanswered it is C and holds nothing open/);
+  const s = skill().slice(skill().indexOf('## Ship'), skill().indexOf('## Finish'));
+  assert.match(s, /`ticket-comment\.md` only when the owner asked for the comment or the project's conventions say the team comments/);
+});
