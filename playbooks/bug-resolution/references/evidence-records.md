@@ -57,7 +57,7 @@ One `evidence` line, `kind: check`. A promoted test that no longer fails at the 
 ```markdown
 # Final verification at {repo}@{sha12}[, {repo}@{sha12}]
 Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: the commits since need no review under G4's rule, because {why}; else G4 fails}
-<!-- verify:begin repo={repo} head={sha12} -->
+<!-- verify:begin repo={repo} head={sha12}[ clean] -->
 | Check | Command | Status | Result | vs baseline |
 |---|---|---|---|---|
 | Regression test | {command} | {pass | fail} | red at the base {sha12} (1/1, G1's assertion); {N}/{N} green at HEAD | n/a |

@@ -130,7 +130,7 @@ test('no list item or heading is glued to the line before it, and bug-resolution
     fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
       if (l.startsWith('```')) inFence.on = !inFence.on;
       if (inFence.on) return;
-      assert.doesNotMatch(l, /[a-z.)`]\.(- (\*\*|`)|\d+\. \*\*[A-Z])|\.\s{2}- \*\*/, `${path.relative(CORE, f)}:${i + 1} glues a list item to the line before`);
+      assert.doesNotMatch(l, /[a-z.)`]\.(- [A-Za-z*`]|\d+\. \*\*[A-Z])|\.\s{2}- \*\*/, `${path.relative(CORE, f)}:${i + 1} glues a list item to the line before`);
     });
   }
   for (const f of [['bug-resolution', 'assets', 'ship.md'], ['bug-resolution', 'references', 'phases', 'p7-ship.md']]) {

@@ -147,7 +147,7 @@ const contextOf = (tree, files) => {
 };
 const unfilled = (cmd) => cmd.match(PLACEHOLDER)?.[0] ?? null;
 const refusedRow = (check, cmd) => ({ status: 'fail', result: `refused: ${unfilled(cmd)} has no value`, vs: 'n/a',
-  problem: `${check}: the command still holds ${unfilled(cmd)}: pass --${unfilled(cmd) === '<url>' ? 'url' : 'test'} or bind a command without it` });
+  problem: `${check}: the command still holds ${unfilled(cmd)}: ${unfilled(cmd) === '<url>' ? 'pass --url or ' : ''}bind a command without it` });
 
 // Failure IDs, compared by kind with the baseline: a test is `<file> > <name>` (a bare `<file>` only when the runner names
 // no test, such as a file that fails to load); a type error is `<file>: TS<code>: <message>`; a lint failure is
