@@ -886,10 +886,12 @@ function treeOf(c) {
   }
   return slash(t).replace(/\/+$/, '');
 }
-const durMin = (c) => Math.max(0, ((c.input?.run_in_background && c.bgEnd ? c.bgEnd : c.end ?? c.ts) - c.ts) / 60000);
+/** A background call: asked for, or moved there by the harness after its timeout (a notification names it either way). */
+const isBg = (c) => c.input?.run_in_background === true || c.bgEnd !== undefined;
+const durMin = (c) => Math.max(0, ((isBg(c) && c.bgEnd ? c.bgEnd : c.end ?? c.ts) - c.ts) / 60000);
 /** Exit code of a call: 0, a number, or null (a background call that never reported). */
 function exitOf(c) {
-  if (c.input?.run_in_background) { if (!c.bgEnd) return null; const m = /exit code (\d+)/i.exec(c.bgText ?? ''); return m ? Number(m[1]) : c.bgStatus && c.bgStatus !== 'completed' ? 1 : 0; }
+  if (isBg(c)) { if (!c.bgEnd) return null; const m = /exit code (\d+)/i.exec(c.bgText ?? ''); return m ? Number(m[1]) : c.bgStatus && c.bgStatus !== 'completed' ? 1 : 0; }
   const m = /^Exit code:? (\d+)/m.exec(c.text); return m ? Number(m[1]) : c.err ? 1 : 0;
 }
 const denialOf = (c) => (c.err && DENIAL.test(c.text) ? { kind: 'hook', reason: c.text.replace(DENIAL, '') } : c.err && REFUSAL.test(c.text.slice(0, 400)) ? { kind: 'tool', reason: c.text.replace(/^Exit code:? \d+\s*/, '') } : null);
@@ -948,18 +950,18 @@ export function analyseSession(file, sig = NO_SIG) {
   for (const c of calls.filter((x) => x.suite && !x.denied)) {
     const head = `${c.tree}#${tl.filter((e) => e.head && e.tree === c.tree && e.ts < c.ts).length}`;
     const n = nth.get(head) ?? 0;
-    out.suites.push({ ts: c.ts, end: c.input?.run_in_background && c.bgEnd ? c.bgEnd : c.end ?? c.ts, minutes: durMin(c), head, nth: n, after_refusal: n > 0 && calls.some((r) => r.suite && r.denied && r.tree === c.tree && r.ts > last.get(head).ts && r.ts < c.ts && durMin(r) * 60 < 5) });
+    out.suites.push({ ts: c.ts, end: isBg(c) && c.bgEnd ? c.bgEnd : c.end ?? c.ts, minutes: durMin(c), head, nth: n, after_refusal: n > 0 && calls.some((r) => r.suite && r.denied && r.tree === c.tree && r.ts > last.get(head).ts && r.ts < c.ts && durMin(r) * 60 < 5) });
     nth.set(head, n + 1); last.set(head, c);
   }
   // 4. stack_starts_and_idle: a server started in the background, until it is stopped, ended on its own, or last used
   out.stacks = []; out.stack_iv = [];
-  const isStart = (c) => c.cmd !== null && !c.check.length && !c.denied && (c.input?.run_in_background || /Start-Process|nohup|\bstart\s+\/b/i.test(c.cmd)) && c.stmts.some((s) => !READER.test(s) && (STACK_START.test(s) || sig.stack.some((re) => re.test(s))));
+  const isStart = (c) => c.cmd !== null && !c.check.length && !c.denied && (isBg(c) || /Start-Process|nohup|\bstart\s+\/b/i.test(c.cmd)) && c.stmts.some((s) => !READER.test(s) && (STACK_START.test(s) || sig.stack.some((re) => re.test(s))));
   const stops = calls.filter((c) => !c.denied && (c.name === 'TaskStop' || c.name === 'KillShell' || (c.cmd !== null && c.stmts.some((s) => STACK_STOP.test(s)))));
   const uses = calls.filter((c) => !c.denied && !isStart(c) && (c.check.length || /^mcp__browser__|playwright/i.test(c.name)) && LOCAL_TARGET.test(JSON.stringify(c.input)));
   const starts = calls.filter(isStart);
   starts.forEach((s, i) => {
     const stop = stops.find((x) => x.ts > s.ts);
-    const ended = s.input?.run_in_background && s.bgEnd && (!stop || s.bgEnd < stop.ts) ? s.bgEnd : null;
+    const ended = isBg(s) && s.bgEnd && (!stop || s.bgEnd < stop.ts) ? s.bgEnd : null;
     const horizon = ended ?? stop?.ts ?? Infinity;
     const readyAt = Math.min(...[...calls.filter((x) => x !== s && !x.err && x.end > s.ts && x.end <= horizon && READY.test(x.text)).map((x) => x.end), ...notes.filter((n) => n.ts > s.ts && n.ts <= horizon && READY.test(n.text)).map((n) => n.ts)]);
     const used = uses.filter((u) => u.ts > s.ts && u.ts <= horizon);
@@ -979,7 +981,7 @@ export function analyseSession(file, sig = NO_SIG) {
   for (const n of notes) { const m = /Monitor[\s\S]*?expired after (\d+)m/i.exec(n.text); if (m) out.waits.push({ ts: n.ts, kind: 'monitor_expired', minutes: Number(m[1]) }); }
   for (const c of calls) {
     if (c.cmd === null || c.denied || !WAIT_LOOP.test(stripCmd(c.cmd)) || !SLEEP.test(stripCmd(c.cmd))) continue;
-    const bg = c.input?.run_in_background === true;
+    const bg = isBg(c);
     if (bg ? c.bgEnd && (exitOf(c) !== 0 || /No matches found/i.test(c.bgText)) : exitOf(c) !== 0 || /No matches found/i.test(c.text)) out.waits.push({ ts: bg ? c.bgEnd : c.end ?? c.ts, kind: 'loop_no_match', minutes: durMin(c) });
   }
   // 6. the machine's side: this session's heavy intervals (suites, stack lifetimes), its memory failures and when it was active
