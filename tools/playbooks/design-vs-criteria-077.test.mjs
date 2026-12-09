@@ -20,12 +20,10 @@ test('plan 077: a criterion against the design is an owner-decides question with
   assert.match(read('_shared', 'sheets.md'), /except an item the sheet itself left for later or for the owner \([^)]*"owner decides"\): that item stays open/);
 
   const cite = /shared\/design-parity\.md` §1/;
+  // The sheet templates the owner reads carry the item with both sides and no recommendation.
   const places = {
-    'feature-development SKILL.md': read('feature-development', 'SKILL.md'),
     'feature-development plan slot': read('feature-development', 'assets', 'plan.md'),
-    'bug-resolution SKILL.md': read('bug-resolution', 'SKILL.md'),
     'bug-resolution go-ahead item 8': read('bug-resolution', 'assets', 'go-ahead.md'),
-    'ticket-tester SKILL.md': read('ticket-tester', 'SKILL.md'),
     'ticket-tester layout.md': read('ticket-tester', 'references', 'layout.md'),
   };
   for (const [name, text] of Object.entries(places)) {
@@ -34,11 +32,13 @@ test('plan 077: a criterion against the design is an owner-decides question with
     assert.match(line, /both sides|criterion says/, `${name}: both sides`);
     assert.doesNotMatch(line, /with its recommendation|Default [A-Z]:/i, `${name}: no recommendation on the item`);
   }
-  assert.match(places['feature-development SKILL.md'], /asked at once, not left for the ship sheet/);
-  assert.match(places['bug-resolution SKILL.md'], /asked at once, not left for the ship sheet/);
-  assert.match(places['ticket-tester SKILL.md'], /asked at once, not left for the final sheet/);
-  // F16: the plan stop's recommendation rule names its exception.
-  assert.match(places['feature-development SKILL.md'], /with its recommended answer, except a criterion-against-design difference/);
+  // Plan 078: each SKILL.md cites the rule once, under Stops, where the run asks it: on the first sheet or at once later.
+  for (const pb of ['feature-development', 'bug-resolution', 'ticket-tester']) {
+    const s = read(pb, 'SKILL.md');
+    assert.equal(s.split(/\r?\n/).filter((l) => cite.test(l)).length, 1, `${pb}: the rule is cited once`);
+    const stops = s.split('\n## Stops')[1].split('\n## ')[0];
+    assert.match(stops.split(/\r?\n/).find((l) => cite.test(l)) ?? '', /criterion that differs from the design[^\n]*at once/, `${pb}: the cite is under Stops, asked at once when found later`);
+  }
   // An item the owner decides is not taken by "ok" on the go-ahead sheet either.
   assert.match(places['bug-resolution go-ahead item 8'], /"ok" leaves items 0, 5[^\n]*8 \(a criterion against the design/);
 });
