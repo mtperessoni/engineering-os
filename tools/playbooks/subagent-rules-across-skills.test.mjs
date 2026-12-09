@@ -212,7 +212,11 @@ test('QA reuses an earlier base result only where it cannot hide a cause, and Co
   assert.match(read('_shared', 'ac-verify.md'), /only a result that counts the failure as caused by the change stands/);
   assert.match(q, /\*\*The judge\*\*, only when the QA subagent returned a finding: with none/);
   const w = read('_shared', 'workspace.md');
-  assert.doesNotMatch(w, /single sign-on|\bSSO\b|port 3000/i, 'a repository fact lives in its environment map, not in Core');
+  assert.doesNotMatch(w, /single sign-on|\bSSO\b|\bport \d{2,5}\b/i, 'a repository fact lives in its environment map, not in Core');
+  // A named login provider as the example of the one allowed origin was such a fact (plan 074): the shape is "a/an/the <Name> login".
+  const PROVIDER = /\b(?:an?|the) [A-Z][\w.-]* (?:login|sign-in)\b/;
+  assert.match('the one an Acme login allows', PROVIDER, 'the pattern catches the old sentence shape');
+  assert.doesNotMatch(w, PROVIDER, 'no login provider is named as an example');
 });
 
 // Plan 074 slice 3: machine and product facts come from the project's maps; CI and equivalent records are reused.

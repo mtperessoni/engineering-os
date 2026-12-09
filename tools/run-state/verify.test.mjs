@@ -111,7 +111,11 @@ test('resolveCmd guesses nothing from the tree: a missing binding is "no command
   put(tree, 'package.json', JSON.stringify({ scripts: { test: 'runner', lint: 'linter .', 'type-check': 'checker', build: 'builder' } }));
   put(tree, 'pnpm-lock.yaml', '');
   put(tree, 'scripts/gates.sh', '#!/bin/sh\n');
-  put(tree, 'zorkrun.config.ts', '');
+  // the runner config of the e2e kit template: the file a guess keyed on the real runner would look for
+  const kitDir = path.join(import.meta.dirname, '..', '..', 'playbooks', 'e2e-kit', 'assets', 'kit-template');
+  const runnerConfig = fs.readdirSync(kitDir).find((f) => /\.config\.[cm]?[jt]s$/.test(f));
+  assert.ok(runnerConfig, 'the kit template holds a runner config');
+  put(tree, runnerConfig, '');
   for (const name of ['test_cmd', 'lint_cmd', 'typecheck_cmd', 'full_suite', 'build_cmd', 'e2e']) {
     const r = resolveCmd({}, name, 'fe', tree);
     assert.equal(r.cmd, undefined, `${name}: no command is taken from the tree`);
