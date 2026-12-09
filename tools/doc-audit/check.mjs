@@ -35,14 +35,25 @@ const globRe = (g) => new RegExp(`^${g.split('*').map(escapeRe).join('.*')}$`);
  *  system; every other file names none. Path globs only, so the list itself names no vendor. The machine-local list's `allow`
  *  rows add to it. */
 export const ADAPTER_GLOBS = [
+  // PR-host procedures and their index, the browser tool's method, the e2e kit (a kit for one browser runner), the tracker
+  // procedures, the scheduler and the housekeeping skill (each runs one external system's commands).
   'playbooks/_shared/host-*.md', 'playbooks/_shared/browser-testing.md', 'playbooks/_shared/INDEX.md',
   'playbooks/e2e-kit/*',
   'playbooks/product-ticket/SKILL.md', 'playbooks/product-ticket/references/tracker-*.md',
   'playbooks/cron/*', 'playbooks/housekeeping/*',
-  'rules/index.md',
-  // Dated records: a decision, a piece of research, a plan and its log, a PRD's history say what was chosen at the time.
-  'docs/decisions/*', 'docs/research/*', 'docs/prd/*', 'changes/*',
-  'tools/browser/*', 'tools/cockpit/*', 'tools/cron/*', 'tools/housekeeping/*', 'tools/hooks/*', 'tools/plugin/*', 'tools/pr-sync/*', 'tools/tracker-sync/*',
+  // How to bind a PR host and a tracker: the guide to the adapters' settings.
+  'docs/guides/configure-projects.md',
+  // Tools whose purpose is the protocol: the browser tool's launcher and its call reader, the cockpit, the scheduler, housekeeping,
+  // the harness hooks, plugin and settings writer, the PR-host and tracker clients, the process-table and workspace-file scanner.
+  'tools/browser/*', 'tools/run-state/browser-use.mjs', 'tools/cockpit/*', 'tools/cron/*', 'tools/housekeeping/*', 'tools/hooks/*',
+  'tools/plugin/*', 'tools/init/*', 'tools/pr-sync/*', 'tools/tracker-sync/*', 'tools/alerts/scan.mjs', 'tools/alerts/scan.test.mjs',
+];
+
+/** Dated records say what was chosen at the time (a decision, a piece of research, a plan and its log); machine records document
+ *  one machine's settings (the permission rules the settings writer ships). Neither is rule text. */
+export const RECORD_GLOBS = [
+  'docs/decisions/*', 'docs/research/*', 'changes/*',
+  'rules/index.md', 'docs/architecture/security-rule-of-two.md',
 ];
 
 // The catalogue: one row per check. `audit` is the ID in the docs audit checklist (changes/002-playbooks-v0.3/audits/audit-docs.md §4.1).
@@ -600,10 +611,20 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
     if (!listFile || !exists(listFile)) notes.toolTerms = 'skipped: no machine-local tool-term list';
     else {
       const rows = fs.readFileSync(listFile, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#'));
-      const globs = [...ADAPTER_GLOBS, ...rows.filter((l) => l.startsWith('allow\t')).map((l) => l.split('\t')[1].trim())].map(globRe);
+      const globs = [...ADAPTER_GLOBS, ...RECORD_GLOBS, ...rows.filter((l) => l.startsWith('allow\t')).map((l) => l.split('\t')[1].trim())].map(globRe);
       const words = rows.filter((l) => !l.startsWith('allow\t')).map((l) => l.trim().toLowerCase()).filter(Boolean);
       const hit = words.map((w) => new RegExp(`(^|[^a-z0-9])${escapeRe(w)}($|[^a-z0-9])`));
-      for (const d of docs) {
+      // The documents in scope, and the agents, rules and tools (code and tests) of Core, which the check reads for these terms too.
+      const code = [];
+      const walkCode = (dir) => { for (const e of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
+        if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walkCode(p); else if (/\.(mjs|md)$/.test(e.name)) code.push({ abs: p, rel: path.relative(root, p).split(path.sep).join('/') });
+      } };
+      for (const sub of ['tools', 'agents', 'rules']) walkCode(path.join(root, sub));
+      const seen = new Set();
+      for (const d of [...docs, ...code]) {
+        if (seen.has(d.rel)) continue; seen.add(d.rel);
         if (globs.some((g) => g.test(d.rel))) continue;
         fs.readFileSync(d.abs, 'utf8').split(/\r?\n/).forEach((text, i) => {
           if (hit.some((re) => re.test(text.toLowerCase()))) add('tool-term', d.rel, i + 1, 'info', 'a machine-local tool or vendor term (value withheld): word it generically, or keep it in an adapter file');
