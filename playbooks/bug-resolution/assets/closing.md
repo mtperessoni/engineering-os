@@ -43,4 +43,10 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} (
 
 A run that ends at the reproduction sheet, the handoff sheet or with go-ahead item 1 C has no fix: DOD-3 to DOD-8 are "not applicable: no fix in this run", citing the gate that ended the fix path (E-G-REPRO, E-G-HANDOFF or E-G2).
 
-The story (defaults, deviations, side effects, not done, time against E-G2 and E-S6, Next): final-message.md.
+## Not done
+{Each item, its estimate and where it goes | none}
+
+## Next
+{The numbered choices | none}
+
+The rest of the story (defaults, deviations, side effects, time against E-G2 and E-S6): final-message.md.

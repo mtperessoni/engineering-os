@@ -18,7 +18,12 @@
 ## DoD
 {The table of shared/dod.md §2: DOD-1 to DOD-7 of `references/phases/finish.md`, then H-1 to H-5.}
 
-The story and Next: final-message.md, Next with the final sheet's item 3 numbers:
+Next carries the final sheet's item 3 numbers; the rest of the story is in final-message.md.
+
+## Not done
+{Each item, its estimate and where it goes | none}
+
+## Next
 1. Re-test when the branch gets a new commit.
 2. Add the {n} specs in work/specs/ that the fix did not promote to {repository} as their own delivery (feature-development, small), with its own go-ahead and review.
 3. Start a bug run for {each FAIL finding neither fixed by P6 nor taken to bug-resolution: F{n} | none}.
