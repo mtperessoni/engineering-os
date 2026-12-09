@@ -36,8 +36,8 @@ A candidate that does not explain the observed actual value is not written down:
 ## 2. Rounds (step 13)
 
 - A **discriminating check** is one whose result differs between at least two open candidates; a check every candidate predicts the same way is not run.
-- Cheapest first: a code read at `origin/<pr_base>`, then a variant of the reproduction test (another input, one layer isolated), then a log query, then a live run. A variant stays in the untracked repro folder like the test itself.
-- One round runs one check per open candidate and writes, per candidate, `refuted` with an evidence ID or `open`, in the round table and as `evidence` ledger lines, and one line under the table: `progress` (what it refuted or added) or `stalled`.
+- By default cheapest first, because a cheap check often refutes a candidate and spares the costly one: a code read at `origin/<pr_base>`, then a variant of the reproduction test (another input, one layer isolated), then a log query, then a live run. A run that starts with a costlier check says why in the round table. A variant stays in the untracked repro folder like the test itself.
+- A round runs, by default, one check per open candidate, so that every candidate moves or is seen not to; it writes, per candidate, `refuted` with an evidence ID or `open`, in the round table and as `evidence` ledger lines, and one line under the table: `progress` (what it refuted or added) or `stalled`.
 - **Log source**: the one `environment.md` names for the symptom's environment. None named: log checks are skipped, the claims they would decide stay `probable`, and no question is asked.
 - **Ticket claims** ("PR already open", "fixed in release X", "released"): checked with a read (git at `origin/<pr_base>`, the PR host per `shared/host-<pr_host>.md`, the map) before use. The result is an `evidence` line; a wrong claim goes on the sheet as a fact.
 
