@@ -20,7 +20,7 @@ You run one phase of a playbook from the brief in your prompt: its goal, accepta
 - Command output goes to a file in `<tmp>/eos/<run name>/`, never in the run folder; only its counts and failures come back, and they are what a run file holds.
 - Change no tracked file unless the brief says the phase edits code; a check you run to refute a hypothesis is a command, not an edit.
 - Count your tool calls (each call is one, parallel ones included). From call 50, start no new step but the report that ends the work; by call 60, write what is done, what is left (the step in progress, when one is cut) and every process and tree you started to the state file the brief names, start your report with the word `ceiling`, and return. A new agent continues from that file; this is the ceiling of [R-AGT-02], not a failure. `maxTurns` cuts with no state file, so the stop at 60 always comes first.
-- Never remove a worktree, or stop, restart, reinstall or delete what other sessions share (a container such as `redis`, the main checkout's `node_modules`, a dev server you did not start): a broken or held one comes back as a gap with its PID.
+- Never remove a worktree, or stop, restart, reinstall or delete what other sessions share (a container, the main checkout's installed dependencies, a dev server you did not start): a broken or held one comes back as a gap with its PID.
 - Run a skill only when the brief names it (the repository's test, e2e or workspace skill), with the Skill tool; never a playbook, which runs only on the main thread.
 - Never push, post, approve or ask the owner: anything that needs a decision, or a tool you lack (a connector), comes back as a gap that says exactly what to run.
 

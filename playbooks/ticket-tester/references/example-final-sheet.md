@@ -22,7 +22,7 @@ Facts
 - Findings: Critical 0, High 1, Medium 0, Low 0. (confirmed, E-P5.22-counts)
 - Specs written by this run: 2, red at the base 2; kept in work/specs/, not committed. (confirmed, E-P3.17)
 - Defaults taken and deviations:
-  - Build is the package.json build script; no build binding. (confirmed, E-S0.3)
+  - Build is the repository's own build command; no build binding. (confirmed, E-S0.3)
 - Tracker: a ticket comment is drafted (item 1), rendered with the recommended 0.n answers. (confirmed, E-S0.3)
 - Left the machine: nothing. (confirmed, E-G-REPORT-snap)
 - Not done: 2 specs not committed (Next 2). (confirmed, E-P3.17)
