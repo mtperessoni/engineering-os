@@ -29,6 +29,8 @@ import { scanLines, redact } from '../scan/usecases.mjs';
 import { CREDENTIAL } from '../run-state/ledger.mjs';
 import { loadProjects, resolveProject, inRepoResult } from '../which-lite.mjs';
 import { locateVault, ticketsDir as locateTicketsDir, parseRunName } from '../lib/locate.mjs';
+import { checkKindOf, isReaderStatement } from '../lib/check-shapes.mjs';
+import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
@@ -133,26 +135,31 @@ const NOTES_HEADER = ['Run log notes: the closing judgment of each delivery (R-L
 // --- transcript --------------------------------------------------------------------------------------------------
 
 function segmentKind(s) {
-  if (/^(?:grep|rg|git|cat|ls|echo|sed|head|tail|find|wc)\b/.test(s)) return null;
-  // Core's own shapes: this runtime's test command, and any tool given a check verb (`<tool> [run] test|lint|...`). A machine's
-  // own runners and linters are rows of <Vault>/local/check-signatures.txt (`<test|lint|typecheck|build><TAB><regex>`).
-  if (/\bnode\s+--test\b/.test(s)) return 'test';
-  const verb = /(?:^|[\s/])[\w.-]+\s+(?:run\s+)?(test|lint|typecheck|type-check|build)\b/.exec(s)?.[1];
-  if (verb) return verb === 'type-check' ? 'typecheck' : verb;
-  return CHECK_ROWS.find(([, re]) => re.test(s))?.[0] ?? null;
+  // A reader or a file command is no check, a runner prefix (`rtk`) notwithstanding. Core's own shapes: a check verb in command
+  // position (tools/lib/check-shapes.mjs). A machine's own runners and linters are rows of <Vault>/local/check-signatures.txt
+  // (`<test|lint|typecheck|build><TAB><regex>`); without the list the tool says so once.
+  if (isReaderStatement(s)) return null;
+  const shape = checkKindOf(s);
+  if (shape) return shape;
+  const row = CHECK_ROWS.find(([, re]) => re.test(s));
+  if (!row) CHECK_ABSENT?.();
+  return row?.[0] ?? null;
 }
 
 const CHECK_ROWS = [];
-/** The machine's check signatures from the text of its list (rows: kind, TAB, regex; a bad row is skipped). */
-export function useCheckSignatures(text) {
+let CHECK_ABSENT = null;
+/** The machine's check signatures from the text of its list (rows: kind, TAB, regex; a bad row is skipped). No text (null): the
+ *  list is absent, and the first statement no generic shape explains says `no check-signatures.txt: generic shapes only`. */
+export function useCheckSignatures(text, { warn } = {}) {
   CHECK_ROWS.length = 0;
+  CHECK_ABSENT = text === null || text === undefined ? absentNote('check-signatures.txt', warn) : null;
   for (const l of String(text ?? '').split(/\r?\n/)) {
     const [kind, ...rest] = l.split('\t'); const v = rest.join('\t').trim();
     if (!['test', 'lint', 'typecheck', 'build'].includes(kind) || !v) continue;
     try { CHECK_ROWS.push([kind, new RegExp(v, 'i')]); } catch { /* a bad row is skipped */ }
   }
 }
-try { useCheckSignatures(fs.readFileSync(path.join(locateVault({ core: path.resolve(import.meta.dirname, '..', '..') }).vault, 'local', 'check-signatures.txt'), 'utf8')); } catch { /* no list: the generic shapes only */ }
+useCheckSignatures(readMachineList('check-signatures.txt'));
 
 const HEREDOC = /<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g;
 // A shell handed a quoted command runs it: `bash -lc "…"`, `powershell -ExecutionPolicy Bypass -Command '…'`, `cmd /c "…"`.
