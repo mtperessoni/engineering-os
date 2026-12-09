@@ -42,7 +42,7 @@ function richSession() {
     result(7, 'ed1', 'ok'),
     use(8, 'Bash', { command: 'npm test -- login Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123 me@example.com' }, 'b1'),
     result(8, 'b1', 'Exit code 1\n1 failing', true),
-    use(9, 'Bash', { command: 'npx eslint src' }, 'b2'),
+    use(9, 'Bash', { command: 'npx zorkfix src' }, 'b2'),
     result(9, 'b2', 'clean'),
     use(10, 'Bash', { command: 'git commit -F msg.txt' }, 'b3'),
     result(10, 'b3', '[fix/ABC-12-login 1a2b3c4d] Fix login\n 1 file changed'),
@@ -170,11 +170,11 @@ test('review M3: the skill version ignores the machine path and the arguments', 
 
 test('review L3 and L5: a denied check never ran; subagent skills are kept', T, () => {
   const d = digestLines(lines(use(0, 'Bash', { command: 'npm test' }, 'd1'), result(0, 'd1', 'This command requires approval', true)),
-    { subagents: [{ meta: { agentType: 'Explore' }, lines: lines(use(0, 'Skill', { skill: 'write-tests' }, 'k'), result(0, 'k', 'ok')) }] });
+    { subagents: [{ meta: { agentType: 'Explore' }, lines: lines(use(0, 'Skill', { skill: 'zorkskill' }, 'k'), result(0, 'k', 'ok')) }] });
   assert.equal(d.checks.length, 0);
   assert.equal(d.denials, 1);
   assert.ok(!d.flags.includes('last_check_red'));
-  assert.deepEqual(d.skills.map((s) => [s.name, s.by]), [['write-tests', 'agent:Explore']]);
+  assert.deepEqual(d.skills.map((s) => [s.name, s.by]), [['zorkskill', 'agent:Explore']]);
 });
 
 test('digest: no prompt text and no command output; commands redacted and truncated', T, () => {
@@ -239,54 +239,54 @@ test('classifyCheck: an absent list says so once, never fails; a reader is no ch
 });
 
 test('classifyCheck: with the machine\'s rows the registered projects\' own bound commands keep their kinds', T, () => {
-  const probes = [['zork run test -- a', 'test'], ['bash scripts/gates.sh one src/a.ts', 'test'], ['bash scripts/gates.sh offline', 'test'], ['node node_modules/.bin/eslint src', 'lint'],
-    ['node node_modules/typescript/bin/tsc --noEmit', 'typecheck'], ['npx tsc --noEmit', 'typecheck'], ['uv run mypy src', 'typecheck'], ['npm run build', 'build']];
+  const probes = [['zork run test -- a', 'test'], ['bash scripts/zorkgate.sh one src/a.ts', 'test'], ['bash scripts/zorkgate.sh offline', 'test'], ['node zorkmods/.bin/zorkfix src', 'lint'],
+    ['node zorkmods/typescript/bin/zorkc --noEmit', 'typecheck'], ['npx zorkc --noEmit', 'typecheck'], ['uv run zorkcheck src', 'typecheck'], ['npm run build', 'build']];
   for (const [cmd, kind] of probes) assert.equal(classifyCheck(cmd), kind, cmd);
 });
 
 test('classifyCheck: runners, not mentions', T, () => {
   assert.equal(classifyCheck('pnpm run test -- a'), 'test');
   assert.equal(classifyCheck('rtk proxy node --test tools/x.test.mjs > out.txt'), 'test');
-  assert.equal(classifyCheck('bash scripts/gates.sh one src/a.ts'), 'test');
-  assert.equal(classifyCheck('npx tsc --noEmit'), 'typecheck');
+  assert.equal(classifyCheck('bash scripts/zorkgate.sh one src/a.ts'), 'test');
+  assert.equal(classifyCheck('npx zorkc --noEmit'), 'typecheck');
   assert.equal(classifyCheck('npm run build'), 'build');
-  assert.equal(classifyCheck('grep -rn jest src'), null);
+  assert.equal(classifyCheck('grep -rn zorkrun src'), null);
   assert.equal(classifyCheck('git log --grep test'), null);
   assert.equal(classifyCheck('ls'), null);
 });
 
 test('classifyCheck: a runner named inside a heredoc body or a quoted string is a mention, not a check', T, () => {
-  assert.equal(classifyCheck("cat >> notes.md <<'EOF'\n| e2e | npm start; npx playwright test a.spec.ts | green |\n| types | tsc --noEmit | clean |\nEOF"), null);
-  assert.equal(classifyCheck('node ledger.mjs append run --batch - <<EOF\nstep {"result":"jest 12/12, tsc clean"}\nEOF\nnode ledger.mjs validate run'), null);
-  assert.equal(classifyCheck('sed -n 1,40p jest.config.ts | grep -nE "moduleDirectories|jest|roots"'), null);
-  assert.equal(classifyCheck('echo "run npx vitest next" > todo.txt'), null);
-  assert.equal(classifyCheck("\"HEAD=abc cmd: npx playwright test x.spec.ts\" | Out-File log.txt; npx playwright test x.spec.ts *>> log.txt"), 'test');
-  assert.equal(classifyCheck("cat > a.txt <<'EOF'\nnothing\nEOF\nnpx jest src/a.test.ts"), 'test');
+  assert.equal(classifyCheck("cat >> notes.md <<'EOF'\n| e2e | npm start; npx zorkbrowser test a.spec.ts | green |\n| types | zorkc --noEmit | clean |\nEOF"), null);
+  assert.equal(classifyCheck('node ledger.mjs append run --batch - <<EOF\nstep {"result":"zorkrun 12/12, zorkc clean"}\nEOF\nnode ledger.mjs validate run'), null);
+  assert.equal(classifyCheck('sed -n 1,40p zorkrun.config.ts | grep -nE "moduleDirectories|zorkrun|roots"'), null);
+  assert.equal(classifyCheck('echo "run npx zorkrun next" > todo.txt'), null);
+  assert.equal(classifyCheck("\"HEAD=abc cmd: npx zorkbrowser test x.spec.ts\" | Out-File log.txt; npx zorkbrowser test x.spec.ts *>> log.txt"), 'test');
+  assert.equal(classifyCheck("cat > a.txt <<'EOF'\nnothing\nEOF\nnpx zorkrun src/a.test.ts"), 'test');
   assert.equal(classifyCheck('bash -c "npm test -- a"'), 'test');
-  assert.equal(classifyCheck("powershell -NoProfile -Command 'npx tsc --noEmit'"), 'typecheck');
+  assert.equal(classifyCheck("powershell -NoProfile -Command 'npx zorkc --noEmit'"), 'typecheck');
 });
 
 test('classifyCheck: quotes spanning lines stay data; what a shell still runs from quotes or a heredoc line is a check', T, () => {
   assert.equal(classifyCheck('git commit -m "fix the list\n\nnpm test passes"'), null);
-  assert.equal(classifyCheck("@'\n| types | tsc --noEmit |\n'@ | Out-File notes.md"), null);
-  assert.equal(classifyCheck('node -e "\nconst s = \'npx jest\';\nconsole.log(s)\n"'), null);
-  assert.equal(classifyCheck('git add a ; "staged; next run tsc" | Out-File n.txt'), null);
-  assert.equal(classifyCheck("cat > a.txt <<'EOF' && npx jest a.test.ts\nbody\nEOF"), 'test');
-  assert.equal(classifyCheck('out="$(npx tsc --noEmit)"'), 'typecheck');
-  assert.equal(classifyCheck('& "node_modules/.bin/jest" a.test.ts'), 'test');
-  assert.equal(classifyCheck('powershell -NoProfile -ExecutionPolicy Bypass -Command "npx jest a"'), 'test');
-  assert.equal(classifyCheck('cmd /c "npx jest a"'), 'test');
+  assert.equal(classifyCheck("@'\n| types | zorkc --noEmit |\n'@ | Out-File notes.md"), null);
+  assert.equal(classifyCheck('node -e "\nconst s = \'npx zorkrun\';\nconsole.log(s)\n"'), null);
+  assert.equal(classifyCheck('git add a ; "staged; next run zorkc" | Out-File n.txt'), null);
+  assert.equal(classifyCheck("cat > a.txt <<'EOF' && npx zorkrun a.test.ts\nbody\nEOF"), 'test');
+  assert.equal(classifyCheck('out="$(npx zorkc --noEmit)"'), 'typecheck');
+  assert.equal(classifyCheck('& "zorkmods/.bin/zorkrun" a.test.ts'), 'test');
+  assert.equal(classifyCheck('powershell -NoProfile -ExecutionPolicy Bypass -Command "npx zorkrun a"'), 'test');
+  assert.equal(classifyCheck('cmd /c "npx zorkrun a"'), 'test');
   assert.equal(classifyCheck('bash -lc "npm test"'), 'test');
   assert.equal(classifyCheck('bash -l -c "npm test"'), 'test');
   assert.equal(classifyCheck('bash -c "echo \\"hi\\" && npm test"'), 'test');
-  assert.equal(classifyCheck("sh -c 'echo \"x\"; npx vitest run'"), 'test');
-  assert.equal(classifyCheck("# don't rerun the baseline\nnpx jest a.test.ts"), 'test');
-  assert.equal(classifyCheck("echo it's slow\nnpx tsc --noEmit"), 'typecheck');
+  assert.equal(classifyCheck("sh -c 'echo \"x\"; npx zorkrun run'"), 'test');
+  assert.equal(classifyCheck("# don't rerun the baseline\nnpx zorkrun a.test.ts"), 'test');
+  assert.equal(classifyCheck("echo it's slow\nnpx zorkc --noEmit"), 'typecheck');
   assert.equal(classifyCheck('./run.sh -c "npm test"'), null);
 });
 
 test('checkOf: a runner inside a quoted $( ) never owns the exit code', T, () => {
-  assert.deepEqual(checkOf('echo "$(npx jest a)"'), { kind: 'test', last: false });
+  assert.deepEqual(checkOf('echo "$(npx zorkrun a)"'), { kind: 'test', last: false });
 });
 
 test('classifyCheck: a long line of unterminated quotes is scanned in linear time', T, () => {
@@ -803,7 +803,7 @@ test('digest: a SKILL.md read from outside the session folder counts as a skill 
     human(0, 'use the bug playbook'),
     use(1, 'Read', { file_path: 'C:\Projects\engineering-os\playbooks\bug-resolution\SKILL.md' }, 'r1'),
     result(1, 'r1', '1\t---\n2\tname: bug-resolution'),
-    use(2, 'Read', { file_path: 'C:/work/shop-app/.claude/skills/write-tests/SKILL.md' }, 'r2'),
+    use(2, 'Read', { file_path: 'C:/work/shop-app/.claude/skills/zorkskill/SKILL.md' }, 'r2'),
     result(2, 'r2', 'inside the session folder: editing, not running'),
     use(3, 'Read', { file_path: 'C:/Projects/engineering-os/playbooks/bug-resolution/SKILL.md' }, 'r3'),
     result(3, 'r3', 'read again'),
@@ -902,11 +902,11 @@ test('plan 052: a plan or ticket the session committed wins over the most-cited 
 // --- Plan 069 slice 4: digest and note records that serve the audit -----------------------------------------------------
 test('plan 069 S4-4: a check keeps the meaningful command, past variable assignments, cd and Set-Location', T, () => {
   const cmdOf = (command, name = 'Bash') => digestLines(lines(use(0, name, { command }, 'c1'), result(0, 'c1', 'ok'))).checks[0].cmd;
-  assert.equal(cmdOf('SP="C:/Users/x/AppData/Local/Temp/claude/abc/scratchpad"; R="C:/V/projects/a/runs/r"; cd "$R" && npx playwright test a.spec.ts --reporter=list'), 'npx playwright test a.spec.ts --reporter=list');
-  assert.equal(cmdOf('$sp = "C:\\Users\\x\\scratchpad"; Set-Location C:\\repo\\e2e; npx playwright test b.spec.ts', 'PowerShell'), 'npx playwright test b.spec.ts');
+  assert.equal(cmdOf('SP="C:/Users/x/AppData/Local/Temp/claude/abc/scratchpad"; R="C:/V/projects/a/runs/r"; cd "$R" && npx zorkbrowser test a.spec.ts --reporter=list'), 'npx zorkbrowser test a.spec.ts --reporter=list');
+  assert.equal(cmdOf('$sp = "C:\\Users\\x\\scratchpad"; Set-Location C:\\repo\\e2e; npx zorkbrowser test b.spec.ts', 'PowerShell'), 'npx zorkbrowser test b.spec.ts');
   assert.equal(cmdOf('cd /c/repo/e2e && npm test -- login'), 'npm test -- login');
-  assert.equal(cmdOf('cd /c/repo; D=/c/tmp\nnpx jest a.test.ts'), 'npx jest a.test.ts');
-  assert.equal(cmdOf('PW_HEADLESS=1 npx playwright test a.spec.ts'), 'PW_HEADLESS=1 npx playwright test a.spec.ts', 'an env prefix of the command itself stays');
+  assert.equal(cmdOf('cd /c/repo; D=/c/tmp\nnpx zorkrun a.test.ts'), 'npx zorkrun a.test.ts');
+  assert.equal(cmdOf('PW_HEADLESS=1 npx zorkbrowser test a.spec.ts'), 'PW_HEADLESS=1 npx zorkbrowser test a.spec.ts', 'an env prefix of the command itself stays');
   assert.equal(cmdOf('npm test'), 'npm test');
 });
 

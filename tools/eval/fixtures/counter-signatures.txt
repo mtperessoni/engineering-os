@@ -1,4 +1,3 @@
-runner	playwright|jest|vitest|pytest|mocha|\bnx\b.*(test|e2e|lint|build)|(npm|yarn|pnpm) (run )?(test|lint|build|e2e)|tsc\b|eslint|go test|dotnet test|gates\.sh\s+(?:one|offline|test|lint)|mypy
-runner	\bnpx\s+[^\n|;&]*\.(?:spec|test)\.[tj]sx?\b|\b(?:npm|yarn|pnpm)\s+(?:run\s+)?[\w:-]+\s+[^\n|;&]*\.(?:spec|test)\.[tj]sx?\b
-browser	playwright
-tracker	atlassian|jira|clickup
+runner	\bzorkrun\b|\bzorkc\b|\bzorkfix\b|\bzorkbrowser\b|zorkgate\.sh|zorkmods
+browser	zorkbrowser
+tracker	zorktracker

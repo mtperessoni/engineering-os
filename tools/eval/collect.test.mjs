@@ -40,7 +40,7 @@ owner_turns: 3
 eval: false
 checks:
   - {kind: test, cmd: "npm test", ts: "2026-11-02T10:30:00.000Z", exit: 1}
-  - {kind: lint, cmd: "npx eslint", ts: "2026-11-02T10:40:00.000Z", exit: 0}
+  - {kind: lint, cmd: "npx zorkfix", ts: "2026-11-02T10:40:00.000Z", exit: 0}
   - {kind: test, cmd: "npm test", ts: "2026-11-02T11:30:00.000Z", exit: 0}
 commits:
   - {sha: abc123, branch: fix/x, ts: "2026-11-02T11:40:00.000Z", subject: "fix: x"}
@@ -601,12 +601,12 @@ function derivedFixture({ status = 'done', updated = '2026-11-02T10:41:00Z', cov
     U(at(0), 'fix ABC-1'),
     A(at(1), use('t1', 'Read', { file_path: 'C:/Projects/engineering-os/playbooks/bug-resolution/SKILL.md' })), R(at(1, 30), 't1'),
     A(at(3, 30), use('t2', 'Bash', { command: 'node C:/core/tools/run-state/ledger.mjs append --kind step' })), R(at(4, 30), 't2'),
-    A(at(5, 30), use('t3', 'Bash', { command: 'npx jest src/a.test.ts' })), R(at(9, 30), 't3'),
+    A(at(5, 30), use('t3', 'Bash', { command: 'npx zorkrun src/a.test.ts' })), R(at(9, 30), 't3'),
     A(at(10, 30), use('t4', 'Edit', { file_path: 'C:/repo/src/a.ts' })), R(at(10, 40), 't4'),
     A(at(12, 40), [{ type: 'text', text: 'the sheet' }]),
     U(at(30), 'no, use the other screen'),
     A(at(31), use('t5', 'Bash', { command: 'git -C C:/repo status' })), R(at(31, 30), 't5'),
-    A(at(32, 30), use('t6', 'Bash', { command: 'npx tsc --noEmit && node C:/core/tools/run-state/checks.mjs g4 r' })), R(at(33, 30), 't6'),
+    A(at(32, 30), use('t6', 'Bash', { command: 'npx zorkc --noEmit && node C:/core/tools/run-state/checks.mjs g4 r' })), R(at(33, 30), 't6'),
     A(at(34, 30), use('t7', 'Bash', { command: `node C:/core/tools/run-state/ledger.mjs append --kind side_effect && ${COMMIT_F} ${vault}/m.txt` })), R(at(35), 't7'),
     A(at(36), [{ type: 'text', text: 'done' }], '<synthetic>'),
     U('2026-11-02T13:00:00.000Z', 'outside the window'),
@@ -618,7 +618,7 @@ function derivedFixture({ status = 'done', updated = '2026-11-02T10:41:00Z', cov
 
 test('plan 056: classifyCall puts test runners and git before records, Vault paths in records, product edits apart', T, () => {
   const vault = 'C:/V';
-  assert.equal(classifyCall('Bash', { command: 'npx tsc --noEmit && node C:/core/tools/run-state/checks.mjs g4 r' }, { vault, sig: MACHINE }), 'tests');
+  assert.equal(classifyCall('Bash', { command: 'npx zorkc --noEmit && node C:/core/tools/run-state/checks.mjs g4 r' }, { vault, sig: MACHINE }), 'tests');
   assert.equal(classifyCall('Bash', { command: `node ledger.mjs append && ${COMMIT_F} C:/V/m.txt` }, { vault, sig: MACHINE }), 'git');
   assert.equal(classifyCall('Bash', { command: 'node C:/core/tools/run-state/ledger.mjs append --kind step' }, { vault, sig: MACHINE }), 'records');
   assert.equal(classifyCall('PowerShell', { command: 'Get-Content C:/V/projects/p/x.md' }, { vault, sig: MACHINE }), 'records');
@@ -638,12 +638,12 @@ test('plan 069 eval: a command that only writes its output to a run folder is th
   // a probe loop waiting for a server is the environment
   assert.equal(classifyCall('Bash', { command: `for i in $(seq 1 30); do if netstat -ano | grep -qE ':4000 .*LISTEN'; then break; fi; sleep 2; done > ${E}/bff-probe-1.txt` }, { vault, sig: MACHINE }), 'env');
   // a browser or spec script run from the run folder is the reproduction or the proof
-  assert.equal(classifyCall('Bash', { command: `cd "${E}" && PLAN=p30 NODE_PATH=C:/app/node_modules timeout 420 node p10-myjobs.js` }, { vault, sig: MACHINE }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `cd "${E}" && PLAN=p30 NODE_PATH=C:/app/zorkmods timeout 420 node p10-myjobs.js` }, { vault, sig: MACHINE }), 'tests');
   assert.equal(classifyCall('Bash', { command: `sh ${E}/../work/fix/pw.sh fix-try1 --project=desktop tests/tt-AC-5.spec.ts` }, { vault, sig: MACHINE }), 'tests');
   // the record work itself stays records
   assert.equal(classifyCall('Bash', { command: `cat ${E}/../../ledger.jsonl | tail -5` }, { vault, sig: MACHINE }), 'records');
   assert.equal(classifyCall('Bash', { command: `node C:/core/tools/run-state/ledger.mjs append ${E}/../.. --batch @lines.txt` }, { vault, sig: MACHINE }), 'records');
-  assert.equal(classifyCall('Bash', { command: `cat > ${E}/../work/lint.sh <<'EOF'\nnpx eslint src\nEOF` }, { vault, sig: MACHINE }), 'records');
+  assert.equal(classifyCall('Bash', { command: `cat > ${E}/../work/lint.sh <<'EOF'\nnpx zorkfix src\nEOF` }, { vault, sig: MACHINE }), 'records');
 });
 
 // --- Plan 073 slice 0: the time map (main thread and subagents, by activity) and the record waste ---------------------
@@ -656,13 +656,13 @@ test('plan 073: classifyCall puts e2e kit reads and edits in kit, not records; a
   assert.equal(classifyCall('Bash', { command: 'cat "$TMP/eos/e2e-kit/a/retro-r1/catalog.md"' }, { vault, sig: MACHINE }), 'kit');
   assert.equal(classifyCall('Write', { file_path: `${K}/specs/tickets/T-1/a.spec.ts` }, { vault, sig: MACHINE }), 'kit');
   assert.equal(classifyCall('Bash', { command: `cd ${K} && npm run run -- specs/tickets/T-1/a.spec.ts --reporter=list` }, { vault, sig: MACHINE }), 'tests');
-  assert.equal(classifyCall('Bash', { command: `cd ${K} && npx playwright test specs/a.spec.ts` }, { vault, sig: MACHINE }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `cd ${K} && npx zorkbrowser test specs/a.spec.ts` }, { vault, sig: MACHINE }), 'tests');
   assert.equal(classifyCall('Bash', { command: `git -C ${K} log -1` }, { vault, sig: MACHINE }), 'git');
   assert.equal(classifyCall('Read', { file_path: 'C:/Projects/engineering-os/playbooks/e2e-kit/SKILL.md' }, { vault, sig: MACHINE }), 'playbook-read');
   assert.equal(classifyCall('Read', { file_path: 'C:/V/projects/a/tickets/T-1/runs/r/state.yaml' }, { vault, sig: MACHINE }), 'records');
-  // the browser tool's launcher names its server `browser` (tools/browser/mcp-server.mjs), not playwright
+  // the browser tool's launcher names its server `browser` (tools/browser/mcp-server.mjs), not zorkbrowser
   assert.equal(classifyCall('mcp__browser__browser_run_code_unsafe', { code: 'async (page) => {}' }, { vault, sig: MACHINE }), 'browser');
-  assert.equal(classifyCall('mcp__playwright__browser_snapshot', {}, { vault, sig: MACHINE }), 'browser');
+  assert.equal(classifyCall('mcp__zorkbrowser__browser_snapshot', {}, { vault, sig: MACHINE }), 'browser');
 });
 
 test('plan 073: classifyCall follows the hand labels of slice 0: setup, reads and edits by what they do, not by the tool named', T, () => {
@@ -672,7 +672,7 @@ test('plan 073: classifyCall follows the hand labels of slice 0: setup, reads an
   assert.equal(k('cd /c/app; git worktree add --detach "C:/app-base" origin/dev 2>&1 | tail -2'), 'env');
   assert.equal(k(`cd C:/app-base && git grep -n "WidgetInput" -- 'libs/*.ts'`), 'product-read');
   // a formatter that writes the product is an edit, even with a diff after it
-  assert.equal(k('cd C:/app && node node_modules/prettier/bin/prettier.cjs --write libs/a.tsx && git diff --stat'), 'product-edit');
+  assert.equal(k('cd C:/app && node zorkmods/prettier/bin/prettier.cjs --write libs/a.tsx && git diff --stat'), 'product-edit');
   // the project's maps in the Vault are knowledge, not run records
   assert.equal(k('cat /c/V/projects/a/extensions/adapters/workspace.md | head -60'), 'knowledge');
   assert.equal(classifyCall('Read', { file_path: 'C:/V/projects/a/environment.md' }, { vault, sig: MACHINE }), 'knowledge');
@@ -766,7 +766,7 @@ test('plan 073: deriveRun and collect carry the subagents\' minutes and every th
     fs.writeFileSync(path.join(sub, 'agent-a2.jsonl'), [
       U(at(15, 30), 'Your brief is the file b.md'),
       A(at(16), use('k1', 'Read', { file_path: `${f.vault}/projects/p1/e2e-kit/README.md` })), R(at(16, 30), 'k1'),
-      A(at(17, 30), use('k2', 'Bash', { command: 'npx playwright test a.spec.ts' })), R(at(20, 30), 'k2'),
+      A(at(17, 30), use('k2', 'Bash', { command: 'npx zorkbrowser test a.spec.ts' })), R(at(20, 30), 'k2'),
       A(at(21), [{ type: 'text', text: 'report: done' }]),
       U(at(35), 'continue with step 20'), // a continuation is the main thread's wait, not the agent's work
       A(at(35, 30), [{ type: 'text', text: 'report: done' }]),
@@ -820,7 +820,7 @@ test('plan 056: deriveRun keeps identifiers, counts and paths only: models, owne
     assert.deepEqual(line.stale_state, { flag: false, why: [] });
     assert.equal(line.transcripts, 1);
     const text = JSON.stringify(line);
-    for (const leak of ['no, use the other screen', 'take B', 'jest', 'the sheet']) assert.ok(!text.includes(leak), `no prompt or command text: ${leak}`);
+    for (const leak of ['no, use the other screen', 'take B', 'zorkrun', 'the sheet']) assert.ok(!text.includes(leak), `no prompt or command text: ${leak}`);
   } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
 });
 
@@ -928,13 +928,13 @@ test('plan 069 S4-1: core is the state.yaml stamp when present, else the last Co
 test('plan 069 S4-2: a runner in a loop, a runner writing into the Vault and a wrapper script naming a spec are tests; prose written to the Vault is records', T, () => {
   const vault = 'C:/V'; const ev = 'C:/V/projects/a/tickets/X/runs/r/evidence';
   const k = (command) => classifyCall('Bash', { command }, { vault, sig: MACHINE });
-  assert.equal(k(`for i in 1 2 3; do npx playwright test t.spec.ts > ${ev}/x$i.txt; done`), 'tests');
-  assert.equal(k(`cd ${ev} && node node_modules/playwright/cli.js test a.spec.ts`), 'tests');
-  assert.equal(k(`for i in 1 2; do PW_HEADLESS=1 rtk proxy node node_modules/@playwright/test/cli.js test t.spec.ts > ${ev}/r$i.txt 2>&1; done`), 'tests');
+  assert.equal(k(`for i in 1 2 3; do npx zorkbrowser test t.spec.ts > ${ev}/x$i.txt; done`), 'tests');
+  assert.equal(k(`cd ${ev} && node zorkmods/zorkbrowser/cli.js test a.spec.ts`), 'tests');
+  assert.equal(k(`for i in 1 2; do PW_HEADLESS=1 rtk proxy node zorkmods/@zorkbrowser/test/cli.js test t.spec.ts > ${ev}/r$i.txt 2>&1; done`), 'tests');
   assert.equal(k(`SP="C:/tmp/sp"; R=${ev}; bash "$SP/run.sh" green-2.txt 16-partial-errors.spec.ts 2>&1 | grep passed`), 'tests');
-  assert.equal(k(`for i in 1 2; do pytest tests/a_test.py > ${ev}/p$i.txt; done`), 'tests');
+  assert.equal(k(`for i in 1 2; do zorkrun tests/a_test.py > ${ev}/p$i.txt; done`), 'tests');
   assert.equal(k('pnpm test'), 'tests');
-  assert.equal(k(`cat > ${ev}/E-S1.md <<'EOF'\nran playwright and jest, 3 green\nEOF`), 'records');
+  assert.equal(k(`cat > ${ev}/E-S1.md <<'EOF'\nran zorkbrowser and zorkrun, 3 green\nEOF`), 'records');
   assert.equal(k(`cat ${ev}/repro/a.spec.ts | head -50`), 'records', 'reading a spec in the Vault is not running it');
 });
 
