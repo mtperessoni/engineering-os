@@ -13,7 +13,7 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 **Open questions** (a list of defaults, each with a one-line reason: reply ok to take them all, or only the numbers you change; the owner-decides ones and those that change what is built come first):
 1. {Question.} Default A: {one-line reason}. A) {option} B) {option}
 {Each AC whose data or identity the map could not name is a question here, never found in Tests.}
-{Each difference between a criterion and the design (copy, or a size, colour, spacing, state or layout a criterion names) is a question showing both sides (the criterion's wording or value; the design's value and its frame link or capture path), written with "(owner decides)" in place of a recommendation, whichever option looks better: "exactly like the design" does not settle it and an "ok" does not take it (`shared/design-parity.md` §1; plans 061, 077).}
+{Only when a criterion differs from the design (`shared/design-parity.md` §1); one question per difference} {n}. {Property}: the criterion says {its wording or value}; the design has {its value} ({frame link or capture path}). (owner decides) A) as the criterion says B) as the design has it C) a value you name
 
 {No open question: write "none" and "Reply ok to start."}
 

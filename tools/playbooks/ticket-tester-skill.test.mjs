@@ -68,7 +68,7 @@ test('plan 061: the design reference is a spec by values, shared with feature-de
   assert.match(p1.split('\n').find((l) => l.startsWith('11. **Design source**')) ?? '', /shared\/design-parity\.md` §1/);
   const layout = read(SKILL, 'references', 'layout.md');
   assert.match(layout, /shared\/design-parity\.md` §3/);
-  assert.match(layout, /shared\/design-parity\.md` §1 says, every difference is a Medium D-row question to the owner showing both sides/);
+  assert.match(layout, /\*\*Criterion against frame\*\*: each difference is a Medium D-row, asked as `shared\/design-parity\.md` §1 says: [^\n]*the criterion says \{[^\n]*the frame says \{[^\n]*\(owner decides\)/, 'a Medium D-row showing both sides, the rule cited from §1');
 });
 
 test('the dev run of the subject is a source, and its stable specs run once', T, () => {

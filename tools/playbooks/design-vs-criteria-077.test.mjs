@@ -32,12 +32,19 @@ test('plan 077: a criterion against the design is an owner-decides question with
     assert.match(line, /both sides|criterion says/, `${name}: both sides`);
     assert.doesNotMatch(line, /with its recommendation|Default [A-Z]:/i, `${name}: no recommendation on the item`);
   }
-  // Plan 078: each SKILL.md cites the rule once, under Stops, where the run asks it: on the first sheet or at once later.
+  // Plan 078: the routing (which sheet, at once when found later) lives in §1 only; each SKILL.md cites it once, under Stops.
+  assert.match(bullet, /the plan sheet's open questions \(feature-development\), the go-ahead sheet's item 8 \(bug-resolution\), a D-row question \(ticket-tester\)/);
+  assert.match(bullet, /Found after the plan or go-ahead[^.]*the run stops and asks at once, never leaves it for the ship sheet/);
   for (const pb of ['feature-development', 'bug-resolution', 'ticket-tester']) {
     const s = read(pb, 'SKILL.md');
     assert.equal(s.split(/\r?\n/).filter((l) => cite.test(l)).length, 1, `${pb}: the rule is cited once`);
     const stops = s.split('\n## Stops')[1].split('\n## ')[0];
-    assert.match(stops.split(/\r?\n/).find((l) => cite.test(l)) ?? '', /criterion that differs from the design[^\n]*at once/, `${pb}: the cite is under Stops, asked at once when found later`);
+    assert.match(stops.split(/\r?\n/).find((l) => cite.test(l)) ?? '', /criterion that differs from the design/, `${pb}: the cite is under Stops`);
+  }
+  // Plan 078: the playbooks cite §1 and never restate it (the general-words and "ok" clauses stay in §1 only).
+  for (const [name, text] of Object.entries({ ...places, 'feature-development tests.md': read('feature-development', 'references', 'tests.md'), 'bug-resolution p6-verify.md': read('bug-resolution', 'references', 'phases', 'p6-verify.md'), 'ticket-tester checks-and-proofs.md': read('ticket-tester', 'references', 'checks-and-proofs.md') })) {
+    assert.match(text, cite, `${name}: cites §1`);
+    assert.doesNotMatch(text, /exactly like the design|general words|names no option/, `${name}: the rule is not restated`);
   }
   // An item the owner decides is not taken by "ok" on the go-ahead sheet either.
   assert.match(places['bug-resolution go-ahead item 8'], /"ok" leaves items 0, 5[^\n]*8 \(a criterion against the design/);
