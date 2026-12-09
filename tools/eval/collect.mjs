@@ -407,14 +407,10 @@ function sessionLines(file) {
  *  it) start or end; each piece's cost is divided by the number of runs live in it, so a stretch two runs share is counted
  *  once across the pair (plan 052). Owner turns are not divided: a turn is one person's. usd is null when a message has no price. */
 function windowCost(lines, file, session, start, end, others) {
-  const cuts = [...new Set([start, end, ...others.flatMap((o) => [o.start, o.lastMs]).filter((t) => t > start && t < end)])].sort((a, b) => a - b);
-  const pieces = cuts.length < 2 ? [[start, end]] : cuts.slice(0, -1).map((a, i) => [a, i === cuts.length - 2 ? cuts[i + 1] : cuts[i + 1] - 1]);
   const stamped = lines.map((l) => ({ l, t: ms(/"timestamp":"([^"]+)"/.exec(l)?.[1]) })).filter((x) => !Number.isNaN(x.t));
   const out = { tokens: 0, active_min: 0, tool_calls: 0, owner_turns: 0, usd: 0, split: false };
   const seen = new Set();
-  for (const [a, b] of pieces) {
-    const mid = (a + b) / 2;
-    const k = 1 + others.filter((o) => o.start <= mid && o.lastMs >= mid).length;
+  for (const { a, b, k } of windowPieces(start, end, others)) {
     if (k > 1) out.split = true;
     const inside = stamped.filter((x) => x.t >= a && x.t <= b).map((x) => x.l);
     const sc = scanLines(inside, session);
@@ -803,6 +799,158 @@ export function deriveRuns({ projects, project, subject = null, session = null, 
   return { runs, files: [...files] };
 }
 
+// --- Plan 075 slice 1: read-only counters --------------------------------------------------------------------------------
+// Computed after the fact from a session's transcript (main thread and subagents) and the run's ledger; no hook, nothing
+// blocks, nothing fails a run. Counts, times and paths only: no command text is kept. A counter is a fact about calls;
+// what it means for a run is the run-audit's reading, with the confounders the record carries (`counters.context`).
+// The generic signatures below are Core's; a machine's own (a runner, a suite, a server start, a memory failure) come from
+// the machine-local list <Vault>/local/counter-signatures.txt, one `<kind><TAB><regex>` row each (memory|runner|suite|stack).
+const GENERIC_MEMORY = [/\bENOMEM\b/i, /heap out of memory/i, /out of memory/i, /insufficient system resources/i];
+const NO_SIG = { memory: [], runner: [], suite: [], stack: [] };
+const READER = /^(?:cat|head|tail|sed|grep|rg|ls|wc|echo|type|find|awk|cut|sort|Get-Content|Select-String|Write-Output|rtk\s+(?:read|ls|grep))\b|^(?:git|gh)\b/i;
+const SUITE = /verify\.mjs"?\s+suite(?!\s+record)(?=\s|$)/;
+const HEAD_MOVE = /\bgit\s+(?:-C\s+\S+\s+)?(?:commit|checkout|switch|reset|merge|cherry-pick|rebase|pull)\b/;
+const DENIAL = /^PreToolUse:\S+ hook error:\s*/;
+const REFUSAL = /still holds <|\brefused\b|is not set in state\.yaml|verify failed/i;
+
+/** The machine-local signatures: <Vault>/local/counter-signatures.txt; absent, or with a bad row, is never an error. */
+export function loadSignatures(vault) {
+  const out = { memory: [], runner: [], suite: [], stack: [] };
+  let text; try { text = fs.readFileSync(path.join(vault, 'local', 'counter-signatures.txt'), 'utf8'); } catch { return out; }
+  for (const l of text.split('\n')) {
+    const [kind, ...rest] = l.replace(/\r$/, '').split('\t'); const v = rest.join('\t').trim();
+    if (!Object.hasOwn(out, kind) || !v) continue;
+    try { out[kind].push(new RegExp(v, 'i')); } catch { /* a bad row is skipped */ }
+  }
+  return out;
+}
+
+/** Calls, task notifications and owner turns of a session: the main transcript and each subagent's, every call with its
+ *  result (`text`, `err`, `end`) and, for a background one, the notification that ended it (`bgEnd`, `bgText`). */
+export function sessionCalls(file) {
+  const sub = path.join(file.slice(0, -'.jsonl'.length), 'subagents');
+  const files = [[file, 'main'], ...(fs.existsSync(sub) ? fs.readdirSync(sub).filter((f) => /^agent-.*\.jsonl$/.test(f)).map((f) => [path.join(sub, f), f.slice(6, -6)]) : [])];
+  const text = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => x?.text ?? '').join('\n') : '');
+  const calls = []; const notes = []; const owner = []; const seen = new Set();
+  for (const [f, agent] of files) {
+    const use = new Map(); let first = true;
+    for (const l of fs.readFileSync(f, 'utf8').split('\n')) {
+      if (!l || l[0] !== '{') continue;
+      let e; try { e = JSON.parse(l); } catch { continue; }
+      const t = ms(e.timestamp);
+      if (Number.isNaN(t)) continue;
+      const body = e.type === 'queue-operation' ? String(e.content ?? '') : e.type === 'attachment' ? String(e.attachment?.prompt ?? '') : e.type === 'user' ? text(e.message?.content) : '';
+      if (body.includes('<task-notification>')) {
+        for (const blk of body.split('<task-notification>').slice(1)) {
+          const n = { ts: t, task: /<task-id>(.*?)<\/task-id>/.exec(blk)?.[1], tid: /<tool-use-id>(.*?)<\/tool-use-id>/.exec(blk)?.[1], status: /<status>(.*?)<\/status>/.exec(blk)?.[1] ?? '', text: `${/<summary>([\s\S]*?)<\/summary>/.exec(blk)?.[1] ?? ''} ${/<event>([\s\S]*?)<\/event>/.exec(blk)?.[1] ?? ''}`.trim() };
+          const k = `${n.task}|${n.tid}|${n.text}`;
+          if (!seen.has(k)) { seen.add(k); notes.push(n); }
+        }
+      }
+      if (e.type === 'user' && agent === 'main' && !first && !isResult(e) && !/task-notification|system-reminder|<command-|Caveat/.test(userText(e).slice(0, 300))) owner.push(t);
+      if (e.type === 'user' || e.type === 'assistant') first = false;
+      if (!Array.isArray(e.message?.content)) continue;
+      for (const c of e.message.content) {
+        if (c?.type === 'tool_use') { const call = { agent, id: c.id, ts: t, name: c.name, input: c.input ?? {}, cwd: String(e.cwd ?? '').replace(/\\/g, '/'), end: null, text: '', err: false }; use.set(c.id, call); calls.push(call); }
+        else if (c?.type === 'tool_result' && use.has(c.tool_use_id) && use.get(c.tool_use_id).end === null) Object.assign(use.get(c.tool_use_id), { end: t, text: text(c.content), err: c.is_error === true });
+      }
+    }
+  }
+  const byId = new Map(calls.map((c) => [c.id, c]));
+  for (const n of notes) { const c = n.tid && byId.get(n.tid); if (c && !c.bgEnd) Object.assign(c, { bgEnd: n.ts, bgText: n.text, bgStatus: n.status }); }
+  calls.sort((a, b) => a.ts - b.ts);
+  return { calls, notes, owner: owner.sort((a, b) => a - b) };
+}
+
+const stripCmd = (cmd) => String(cmd)
+  .replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n[ \t]*\1\b/g, ' ') // a heredoc body is data
+  .replace(/\bnode(?:\.exe)?\s+(?:--input-type=\S+\s+)?-e\s+(?:"(?:[^"\\]|\\.)*"|'[^']*')/g, ' node -e ')
+  .replace(/(?:ledger|log)\.mjs"?\s+(?:append|note)[^\n]*/g, ' '); // a ledger or note text is a record
+const statements = (cmd) => stripCmd(cmd).split(/\n|;|&&|\|\||(?<![|>])\|(?!\|)/).map((s) => s.trim().replace(/^(?:do|then|else|time|nohup|exec)\s+/, '').replace(/^\$\w+\s*=\s*/, '').trim()).filter(Boolean);
+const isCheck = (s, sig) => !READER.test(s) && (RUNNER.test(s) || WRAPPED_SPEC.test(s) || SPEC_ARG.test(s) || KIT_RUN.test(s) || SUITE.test(s) || [...sig.runner, ...sig.suite].some((re) => re.test(s)));
+const isSuite = (s, sig) => !READER.test(s) && (SUITE.test(s) || sig.suite.some((re) => re.test(s)));
+/** A statement as the same proof: output paths, redirections and `*OUT*=` variables are not part of what is proved. */
+const proofKey = (s) => s.replace(/\s\d?>>?\s*\S+|\s2>&1|\s&>\s*\S+/g, ' ').replace(/\b\w*OUT\w*=\S+/g, '').replace(/--(?:output|outputFile|out|log)[\w-]*[= ]\S+/g, '').replace(/\s+/g, ' ').trim();
+const underTree = (p, tree) => { const x = slash(p); return !tree || x === tree || x.startsWith(`${tree}/`); };
+/** The folder a call works in: its last `cd` or `git -C` target, else the entry's cwd. */
+function treeOf(c) {
+  let t = c.cwd;
+  for (const m of String(c.input?.command ?? '').matchAll(/(?:\bcd|Set-Location|pushd)\s+(?:-Path\s+)?("[^"]+"|'[^']+'|[^\s;&|)]+)|\bgit\s+-C\s+("[^"]+"|'[^']+'|\S+)/g)) {
+    const d = drive((m[1] ?? m[2]).replace(/^["']|["']$/g, ''));
+    t = ABS.test(d) ? d : `${t}/${d}`;
+  }
+  return slash(t).replace(/\/+$/, '');
+}
+const durMin = (c) => Math.max(0, ((c.input?.run_in_background && c.bgEnd ? c.bgEnd : c.end ?? c.ts) - c.ts) / 60000);
+/** Exit code of a call: 0, a number, or null (a background call that never reported). */
+function exitOf(c) {
+  if (c.input?.run_in_background) { if (!c.bgEnd) return null; const m = /exit code (\d+)/i.exec(c.bgText ?? ''); return m ? Number(m[1]) : c.bgStatus && c.bgStatus !== 'completed' ? 1 : 0; }
+  const m = /^Exit code:? (\d+)/m.exec(c.text); return m ? Number(m[1]) : c.err ? 1 : 0;
+}
+const denialOf = (c) => (c.err && DENIAL.test(c.text) ? { kind: 'hook', reason: c.text.replace(DENIAL, '') } : c.err && REFUSAL.test(c.text.slice(0, 400)) ? { kind: 'tool', reason: c.text.replace(/^Exit code:? \d+\s*/, '') } : null);
+const synth = (c) => JSON.stringify({ timestamp: new Date(c.ts).toISOString(), cwd: c.cwd, message: { content: [{ type: 'tool_use', name: c.name, input: c.input }] } });
+
+/** The state changes of a session in time order: edits of tracked work (the tools, or a shell command that may write) and
+ *  commands that move HEAD. A check's own redirect and a refused call change nothing. */
+function changeTimeline(calls) {
+  const ev = [];
+  for (const c of calls) {
+    if (c.denied) continue;
+    if (EDIT_TOOLS.has(c.name)) { for (const e of transcriptEdits([synth(c)])) ev.push({ ts: c.ts, path: e.path }); continue; }
+    if (c.cmd === null) continue;
+    if (!c.check.length) for (const e of transcriptEdits([synth(c)])) ev.push({ ts: c.ts, path: e.path });
+    if (HEAD_MOVE.test(stripCmd(c.cmd))) ev.push({ ts: c.ts, head: true, tree: c.tree });
+  }
+  return ev;
+}
+const changes = (tree) => (e) => (e.head ? !tree || e.tree === tree : e.path === '(shell)' || underTree(e.path, tree) || KIT.test(slash(e.path)));
+
+/** Plan 075 slice 1: the counters of one transcript (main thread and subagents), as time-stamped items that a run window
+ *  apportions (`weigh`). `sig`: the machine's signatures on top of the generic ones. */
+export function analyseSession(file, sig = NO_SIG) {
+  const { calls, notes, owner } = sessionCalls(file);
+  for (const c of calls) {
+    c.cmd = c.name === 'Bash' || c.name === 'PowerShell' ? String(c.input?.command ?? '') : null;
+    c.denied = denialOf(c);
+    c.tree = treeOf(c);
+    c.stmts = c.cmd === null ? [] : statements(c.cmd);
+    c.check = c.stmts.filter((s) => isCheck(s, sig));
+    c.suite = c.stmts.some((s) => isSuite(s, sig));
+  }
+  const tl = changeTimeline(calls);
+  const out = { id: path.basename(file, '.jsonl'), same: [], owner };
+  // 1. same_proof_same_head: an equal check, after a passing one, with nothing changed in its tree between them
+  const seen = new Map();
+  for (const c of calls) {
+    if (!c.check.length || c.denied) continue;
+    const key = `${c.tree}|${c.check.map(proofKey).join(' ;; ')}`;
+    const prior = seen.get(key);
+    if (prior && !tl.some((e) => e.ts > prior.ts && e.ts < c.ts && changes(c.tree)(e))) out.same.push({ ts: c.ts, first: prior.ts, again: c.ts, class: c.suite ? 'suite' : 'check', minutes: durMin(c) });
+    if (exitOf(c) === 0) seen.set(key, c);
+  }
+  return out;
+}
+
+/** The pieces of a run's window over one session, cut where a run sharing the session starts or ends, each with the number
+ *  of runs live in it (`k`): what a counter's items inside it are divided by (the plan 052 apportioning). */
+function windowPieces(start, end, others) {
+  const cuts = [...new Set([start, end, ...others.flatMap((o) => [o.start, o.lastMs]).filter((t) => t > start && t < end)])].sort((a, b) => a - b);
+  const pairs = cuts.length < 2 ? [[start, end]] : cuts.slice(0, -1).map((a, i) => [a, i === cuts.length - 2 ? cuts[i + 1] : cuts[i + 1] - 1]);
+  return pairs.map(([a, b]) => ({ a, b, k: 1 + others.filter((o) => o.start <= (a + b) / 2 && o.lastMs >= (a + b) / 2).length }));
+}
+const weigher = (pieces) => (t) => { const p = pieces.find((x) => t >= x.a && t <= x.b); return p ? 1 / p.k : 0; };
+const r1 = (x) => Math.round(x * 10) / 10;
+
+/** The counters of one run: `parts` = [{a: analysis, weigh}] per session transcript of the run. */
+export function runCounters(parts) {
+  const sum = (items, f) => items.reduce((n, [x, w]) => n + w * f(x), 0);
+  const inWin = (pick) => parts.flatMap(({ a, weigh }) => pick(a).map((x) => [x, weigh(x.ts)]).filter(([, w]) => w > 0));
+  const same = inWin((a) => a.same);
+  return {
+    same_proof_same_head: { count: r1(sum(same, () => 1)), minutes: r1(sum(same, (x) => x.minutes)), pairs: same.map(([x]) => ({ class: x.class, first: new Date(x.first).toISOString(), again: new Date(x.again).toISOString(), minutes: r1(x.minutes) })) },
+  };
+}
+
 /** Every run of one project that overlaps [since, until] (from its start to its last ledger line), with its facts.
  *  excludeRun: the current audit's own run folder (as `rel` prints it); earlier audits are runs like any other. */
 export function collect({ projects, project, since, until, transcripts = path.join(os.homedir(), '.claude', 'projects'), excludeRun = null }) {
@@ -813,6 +961,9 @@ export function collect({ projects, project, since, until, transcripts = path.jo
   const tIdx = transcriptIndex(transcripts);
   const dIdx = digestIndex(projects, project);
   const runs = []; const skipped = []; const found = [];
+  const sig = loadSignatures(path.dirname(path.resolve(projects)));
+  const analyses = new Map(); // transcript -> its counters, read once
+  const analysisOf = (p) => { if (!analyses.has(p)) analyses.set(p, analyseSession(p, sig)); return analyses.get(p); };
   // Pass 1: every run folder, in the period or not, so a session shared with a run outside the period is still seen as shared.
   for (const subject of dirs(tickets)) {
     const subj = path.join(tickets, subject);
@@ -869,10 +1020,16 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       const tiers = { dispatches: scans.flatMap((s) => s.dispatches), main_models: {}, agents: scans.flatMap((s) => s.agents) };
       for (const s of scans) for (const [m, n] of Object.entries(s.main_models)) tiers.main_models[m] = (tiers.main_models[m] ?? 0) + n;
       const dl = deriveRun({ projects, project, dir, transcripts, tIdx }); // plan 073: the time map, from the same derivation
+      // Plan 075 slice 1: the counters, each session's items apportioned over the run's window as the cost is
+      const parts = sessions.filter((d) => tIdx.get(d.session)).map((d) => {
+        const others = found.filter((o) => o.rel !== rel && o.ids.includes(d.session) && o.start <= lastMs && o.lastMs >= start);
+        return { a: analysisOf(tIdx.get(d.session)), weigh: weigher(windowPieces(start, lastMs, others)) };
+      });
       const tierRule = sessions.length && paths.length === sessions.length && !missingDigests ? tierVerdict(tiers.dispatches, agentTiers(path.join(CORE_DIR, 'agents'))) : { v: 'unknown', why: `${sessions.length - paths.length + missingDigests} session(s) with no transcript or digest` };
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
         kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
+        counters: parts.length ? runCounters(parts) : null,
         time_map: dl?.minutes ? { main: dl.minutes, agents: dl.minutes_agents, calls: dl.calls, subagents: dl.agents } : null,
         record_waste: recordWaste(dir, entries),
         cost: {
