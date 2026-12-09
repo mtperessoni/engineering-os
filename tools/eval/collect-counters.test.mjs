@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { analyseSession, loadSignatures } from './collect.mjs';
+import { analyseSession, loadSignatures, classifyCall, runCounters } from './collect.mjs';
 
 const T = { timeout: 10000 };
 const SIGFILE = ['runner\t^runner\\b', 'suite\t^suite\\b', 'stack\t^server\\b', 'memory\tmemory-gone', ''].join('\n');
@@ -104,12 +104,26 @@ test('counters are apportioned over a session two runs share, as the cost is', T
 test('the machine-local signature list is read from <Vault>/local, and its absence is no error', T, () => {
   const root = tmp();
   try {
-    assert.deepEqual(loadSignatures(root), { memory: [], runner: [], suite: [], stack: [] });
+    assert.deepEqual(loadSignatures(root), { memory: [], runner: [], suite: [], stack: [], browser: [], tracker: [] });
     fs.mkdirSync(path.join(root, 'local'));
-    fs.writeFileSync(path.join(root, 'local', 'counter-signatures.txt'), `${SIGFILE}bogus\tx\nrunner\t(\n`);
+    fs.writeFileSync(path.join(root, 'local', 'counter-signatures.txt'), `${SIGFILE}browser\t^mcp__b__\ntracker\t^mcp__t__\nbogus\tx\nrunner\t(\n`);
     const s = loadSignatures(root);
-    assert.deepEqual(Object.values(s).map((l) => l.length), [1, 1, 1, 1], 'a bad row or an unknown kind is skipped');
+    assert.deepEqual(Object.values(s).map((l) => l.length), [1, 1, 1, 1, 1, 1], 'a bad row or an unknown kind is skipped');
+    assert.equal(loadSignatures('').runner.length, 0, 'no Vault: no rows, and no file read from the working folder');
+    // Core alone knows only generic shapes: a check verb after any tool, this runtime's test command; a named runner comes from a row.
+    assert.equal(classifyCall('Bash', { command: 'zork run test' }, { vault: root, sig: loadSignatures(os.tmpdir()) }), 'tests');
+    assert.notEqual(classifyCall('Bash', { command: 'zork a.bin' }, { vault: root, sig: loadSignatures(os.tmpdir()) }), 'tests');
+    assert.equal(classifyCall('Bash', { command: 'runner a.bin' }, { vault: root, sig: s }), 'tests', 'a machine row makes it a check');
+    assert.equal(classifyCall('mcp__b__x', {}, { vault: root, sig: s }), 'browser');
+    assert.equal(classifyCall('mcp__t__x', {}, { vault: root, sig: s }), 'tracker');
+    assert.equal(classifyCall('mcp__t__x', {}, { vault: root, sig: loadSignatures('') }), 'other', 'without the row a tracker tool is just another tool');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('stack medians keep a zero: a stack ready the minute it started is 0, never null', T, () => {
+  const parts = [{ id: 's1', weigh: () => 1, a: { same: [], refused: [], suites: [], waits: [], stacks: [{ ts: 1, head: 'h', start_to_ready: 0, ready_to_first_use: 0, last_use_to_stop: 0 }] } }];
+  const c = runCounters(parts).stack_starts_and_idle;
+  assert.deepEqual([c.start_to_ready_min, c.ready_to_first_use_min, c.last_use_to_stop_min], [0, 0, 0]);
 });
 
 // 2. refused_calls
