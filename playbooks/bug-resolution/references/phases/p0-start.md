@@ -21,7 +21,7 @@ The project maps are read only at the steps that name them: `<knowledge>environm
 
 ## Steps
 
-0. Read the parts of `shared/run-contract.md` this phase uses, never the whole file, each when it first applies: its intro and §1 now, §4 and §4b at step 2, §2 at step 3, §6 and "Before the first sheet" at step 6, §8 and §9 where they apply, every other section at the step that cites it. The steps only say where each part of the contract applies, and name a part kept in another file at the step that needs it.
+0. Read `shared/run-contract.md` by section (`phase.mjs` prints the listed parts at entry), never the whole file, each when it first applies: its intro and §1 now, §4 and §4b at step 2, §2 at step 3, §6 and "Before the first sheet" at step 6, §8 and §9 where they apply, every other section at the step that cites it. The steps only say where each part of the contract applies, and name a part kept in another file at the step that needs it.
 1. **Project** per contract §1, with `--hint` set to the ticket key or tracker URL of the request. Exit 1 or 2 stops ([R-PROJ-01]); `repo: ?` takes the repository the ticket implies, as a default.
 2. **Run state** per contract §4 (create or resume). Subject: the ticket key, else a slug of the symptom. A resumed run continues at its `next:`; the ledger and git win over recollection.
 3. **Bindings** per contract §2 for each repository the resolver or the ticket names, into a `## Bindings` list of `intake.md` (step 4 adds the rest; `E-S3` cites it): each binding with its source (binding or default) and each default taken.
