@@ -2,66 +2,87 @@
 name: bug-resolution
 description: >-
   Use when the owner hands over a reported defect to reproduce, diagnose or fix: a ticket key or tracker URL (ABC-123), a QA comment, a pasted production error or alert, or a regression after a merge. Typical asks: "faça o diagnóstico do problema" followed by a ticket URL, "tente reproduzir com testes e2e e valide comigo, não precisa implementar", "help me diagnose, don't change anything yet: is it the UI, the BFF or the service?", "esse último PR quebrou os estilos, mapeie e corrija", "crie testes e2e para reproduzir, depois corrija com testes". It writes a failing reproduction test first (e2e, or a forced API failure), diagnoses from it, and stops for the owner before any edit (go-ahead or handoff sheet) and before any push, PR or ticket comment (ship sheet). Do not use when the ask is new behaviour (feature-development), a teammate's PR (pr-review), or review comments on the owner's own PR, "address the comments" with a PR URL (pr-feedback).
-compatibility: "Needs shell and git; a tracker connector and end-to-end browser tooling when the project binds them."
+compatibility: "Needs shell and git; a tracker connector, end-to-end browser tooling and a design source when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.11.0"
+  eos-version: "0.12.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
-  eos-origin: "Plan 004, 2026-11-06: the owner's bug loop made explicit as reproduction first (a red test at the base before any cause is named), then diagnosis, a map of fixes, the fix, review, and a final all-green verification. Plan 020, 2026-11-07: this file became an index with one file per phase, the reproduction and diagnosis moved into one subagent, and ledger lines ride on the command that finishes their step, after a field run spent 41M tokens mostly re-reading its own context. 2026-11-09: an attempt ceiling, exploring before writing, interception for missing data, a warm stack, no full suite for a small fix and restricted agent types, after three audited runs spent most of their time writing specs blind, hunting data and waiting for a suite that found nothing. 2026-11-10: the fix, its review fixes and the final checks moved into one fix subagent on the balanced tier, with the investigation kept deep, after the runs of 2026-11-09 spent most of their cost on Opus re-reading 250k to 330k of main context in those phases (a pilot, EFF-34). Earlier: pilot iteration 1 of plan 002."
+  eos-origin: "Plan 004 (2026-11-06): the owner's bug loop, reproduction first. Plans 020 and 2026-11-09/10 field runs (EFF-22, EFF-26, EFF-34): the noisy phases in subagents, exploring before writing specs. Plan 056: the ticket's items as the oracle. Plan 073: proof by verify.mjs. Plan 076: rewritten as an outcome contract, with a design bar it lacked."
   eos-owner: "owner"
   eos-requires: ""
-  eos-bindings: "tracker, pr_host, pr_api, pr, pr_base, repro, e2e, workspace, tests, test_cmd, lint_cmd, typecheck_cmd, full_suite, ac_verify, review"
+  eos-bindings: "tracker, pr_host, pr_api, pr, pr_base, repro, e2e, design, workspace, tests, test_cmd, lint_cmd, typecheck_cmd, full_suite, ac_verify, review"
   eos-profiles: "core"
   eos-review-by: "2027-05-06"
 ---
 
 # bug-resolution
 
-One reported defect, from the ticket to a reviewed fix the owner ships. The order is fixed, because each phase feeds the next with evidence instead of opinion. Each phase's steps are in its own file, read when the phase starts and not before; the last column is what the main thread reads on entry (each subagent reads its own files).
+The run turns one reported defect into a reviewed fix the owner can ship; when the owner asks only for analysis ("don't change anything yet"), or another team owns the cause, it ends at a diagnosis the owner can act on (the go-ahead or handoff sheet). It reproduces before it diagnoses, because a test red at the base for the reported reason makes every later claim checkable and becomes the regression test, while a test written to confirm a suspected cause only tests the suspicion.
+
+## Done when
+
+Each item leaves its evidence in the run, and the named tool refuses the gate without it. A run that ends at a sheet (analysis only, handoff, the reproduction sheet, go-ahead item 1 C) holds items 1 and 2 and marks the rest not applicable, citing that gate.
+
+1. **Reproduction**: a test red at `origin/<pr_base>` for the reported reason, performing every `PRE`, `STEP` and `OBS` item of `intake.md` as quoted, or the owner's answer on the reproduction sheet. `checks.mjs g1` (the ledger refuses a G1 pass without it, and a G2 pass with neither).
+2. **Cause and attribution**, each labelled confirmed or probable with its evidence, approved on the go-ahead or handoff sheet (the gate's answer lines).
+3. **P-AC**: every acceptance criterion of the ticket, comments included (AC-1 its expected behaviour, and each `AC-n` of the intake), maps through `verification/ac-matrix.md` to a test `verify.mjs` stamped green at the shipping SHA, or to the owner's recorded manual check; a row still pending is an item on the ship sheet and leaves this unmet. `checks.mjs ac`.
+4. **P-DESIGN**: when the symptom or the fix shows in a user-facing UI, the touched screens, in the states and at the breakpoints the design draws or a criterion names, match the design source by values, through a parity spec the project's e2e runner executes at the shipping SHA (`shared/design-parity.md`). The source is the one the ticket links or the `design` binding names, else a known good commit for a visual regression; with none, the go-ahead says "no design source" and the owner decides. A bug with no user-facing UI has no design bar (`User-facing UI: no`). `checks.mjs design`.
+5. **P-REGRESSION**: the regression test red at the base and N of N green at HEAD; the related tests, lint, types and build at that HEAD with every failure in the baseline; the touched flows' e2e green; the full suite once at the shipping HEAD against the baseline; an independent review of the diff that ships with no open Critical or High. `verify.mjs checks` and `verify.mjs suite` write the block, `checks.mjs g4` grades it (the ledger refuses a G4 pass otherwise), `checks.mjs review` checks the review read that HEAD. A check not run is a default the ship sheet names, never green.
+
+G4 needs `checks.mjs g4 <run>` and `checks.mjs proof <run>` (the verify block, `ac`, `design` and `review` together) both clean, or the gate line's `repro_open` naming what the owner decides on the ship sheet. The ledger refuses on `g4`; `proof` is run before the line (prose until the ledger adds bug-resolution's G4 to its proof gates).
+
+## Hard limits
+
+- No commit, tracked-file change or tracker write before the go-ahead answer ([R-SCOPE-01]): until then the reproduction is an untracked file of a detached tree. Prose; the main-checkout check of step 5 (`references/phases/p0-start.md`, read at P0) shows it at each hand-back. The Kit retro's commit to a Vault kit at Finish is the exception (`e2e-kit/references/retro.md`).
+- No push, PR or ticket comment without that item's own answer, at the ship sheet or the handoff sheet ([R-OUT-01]): `checks.mjs outward` before each action and `ledger.mjs validate` on its `side_effect` line. Never transition the ticket, merge or deploy: prose only.
+- Only the approved files, and no safety net without the owner's explicit yes ([R-SCOPE-03], [R-SAFE-01]): `checks.mjs files` before each commit; go-ahead item 5.
+- No `stash`, `reset`, `checkout`, `restore` or amend in a shared tree, no kill by image name ([R-GIT-01], [R-OPS-01]): the `guard.mjs` hook (`tools/hooks/install-hooks.mjs`).
+- Identities by env-var name only, no secret in a record or body ([R-ACCT-01]): `ledger.mjs` refuses credential-shaped values; `checks.mjs render` before a body is shown.
+- A security defect's exploit detail (payload, working steps against a deployed environment, identities and records reached) stays in `work/diagnosis/` and `evidence/repro/`; bodies name the area, the fix and the test only. Prose; go-ahead item 6.
+
+## Gotchas
+
+- A red on a selector, a login the test cannot drive, a timeout before the symptom or the environment is a broken test, not a reproduction: read the failing assertion from the runner's own output, never a summary (`references/reproduction.md` §4; plan 056).
+- A credential the app rejects is no broken test, since no attempt fixes it: stop at the first rejection and ask ([R-ASK-01]; 2026-11-09).
+- An input copied from the ticket's own capture (its pasted payload, its screenshot of a null field) makes the red circular: it shows how the code reacts to that input, not that the base produces it, so the attribution stays probable until a check of this run discriminates (plan 056).
+- A forced condition (interception, a mocked response, a fault switch) proves G1 only for a `PRE` item that reports it; elsewhere it serves the diagnosis. `checks.mjs g1` refuses it (plan 056).
+- A guessed role, tenant or record hides the defect and reads as "cannot reproduce": confirm each default before saying so (`references/reproduction.md` §5, read at step 9).
+- Specs written blind cost most of three audited runs' time: reach the screen live in the browser tool first, see the symptom, take locators from the code it prints, then write the spec (EFF-26).
+- A git-ignored `repro` folder hides from `git status --porcelain`: clear it with `--ignored` before the baseline, or its red enters the baseline (step 16, `references/phases/p4-fix.md`, read at P4).
+- Intercepting the response of the server the fix changes proves nothing about the fix: intercept only to prove how a screen handles a response (step 20, `references/phases/p6-verify.md`, read at P6).
+- What a bug fix breaks is most often a caller outside the reproduced flow: list each caller of what the fix changes before choosing an option (step 15, `references/phases/p3-go-ahead.md`, read at P3).
+- An intermittent bug, red k of N at the base: the default rerun count proves little against a low rate, so propose a higher one, or a test that forces the race, on the go-ahead with its reason (plan 076, decision 7).
+
+## Stops
+
+- **Go-ahead (G2):** the reproduction, the diagnosis, the fix map with callers and risks, each criterion's proof, the design source, the depth proposed, the estimate. An analysis-only request ends here; "don't change anything" forbids tracked changes, not the untracked reproduction.
+- **Ship (G5):** the proof bars' verdict, review N/M, then each outward action on its own answer; a push and PR asked for in the go-ahead's answer run as `shared/sheets.md` §5a says, and `--hyper` as `shared/hyper.md` says (read at step 6 when asked).
+- Ask at once ([R-ASK-01]) when an input only the owner can give is missing or rejected (an identity, a `PRE` the run's access cannot meet, an unclear `STEP`): the pre-flight question G-PRE, before any test is written, because a wrong role or base found after the work costs the whole run (plan 056); when a spec does not perform a ticket item as written (the fidelity question); when no reproduction runs (the reproduction sheet, G-REPRO), because a diagnosis without one is an inference; when another team owns the cause (the handoff sheet, G-HANDOFF).
+- **Depth follows risk, never the proof.** The go-ahead proposes the ceremony with its reason (how wide the QA hunt goes past the touched flows, a research subagent for logs or repositories beyond the reproduced path, how many owner questions): layers, shared components, data and repositories the fix reaches raise it. The bars above hold for a two-line fix (plan 076, decision 2).
+- **Exits:** the standard ones in `shared/exceptions.md` (X-INFO after the go-ahead, X-DEP, X-SCOPE, X-REPEAT, X-BUDGET, X-ENV, X-BLOCKED). A fix that changes a contract between repositories or a data model has no route here: report the diagnosis as a size-L delivery ([R-DEL-05]) and go to Finish. A second defect goes on the sheet's "Other findings", never into this fix ([R-DEL-03]).
+
+## Phases
+
+Step numbers are the ledger's IDs (`S<n>`), not an order: the order follows what each step's evidence needs (step 7 runs after step 8's pre-flight). `node "$EOS_CORE/tools/playbooks/phase.mjs" bug-resolution <P0 to P7 or Finish>` prints a phase's last column in one call, with its first command. "Contract §n" is a section of `shared/run-contract.md`; a bare path (`intake.md`, `evidence/`, `work/`) is under `<run>`.
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet`, `shared/run-contract.md §8`, `shared/run-contract.md §9`, `shared/estimating.md` |
-| P1 Reproduce first | the pre-flight of owner inputs; a test in the `repro` folder that fails at the base for the reported reason, written by the reproduction subagent (`eos-executor`) | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `assets/investigate-brief.md`, `shared/subagents.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
-| P2 Diagnose | candidates from the red test's evidence, discriminating checks, attribution, and the fix options with their callers, by a new `eos-investigator` after G1 | G-HANDOFF human, only when another team owns the cause | read at entry: `references/phases/p2-diagnose.md`, `assets/diagnose-brief.md` |
-| P3 Map the fixes | the go-ahead sheet: cause, callers and risks, fix options, files, the regression test, estimate | G2 human (hyper mode: the standing answer, unless a stop of step 15 holds) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1` |
-| P4 Fix | the reproduction promoted to a regression test, red then green; the smallest change; related checks, written by the fix subagent | none | read at entry: `references/phases/p4-fix.md` (its first section; the subagent reads the steps), `assets/fix-brief.md`; `shared/workspace.md` only when the main thread makes the fix tree |
-| P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence; each fix by the same subagent, continued | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
-| P6 Final verification | after the last review fix: every check green at HEAD (same subagent; the full suite is the main thread's) | G4 evidence | read at entry: `references/phases/p6-verify.md` (the subagent reads `shared/ac-verify.md`) |
+| P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet`, `shared/estimating.md` |
+| P1 Reproduce first | the pre-flight of owner inputs; the red reproduction test | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `assets/investigate-brief.md`, `shared/subagents.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
+| P2 Diagnose | the cause from discriminating checks, attribution, the design reference, the fix options with their callers | G-HANDOFF human, only when another team owns the cause | read at entry: `references/phases/p2-diagnose.md`, `assets/diagnose-brief.md` |
+| P3 Map the fixes | the go-ahead sheet | G2 human (hyper mode: the standing answer, unless a stop of step 15 holds) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1`, `shared/design-parity.md §5` |
+| P4 Fix | the regression test red then green; the smallest change; related checks | none | read at entry: `references/phases/p4-fix.md` (its first section; the subagent reads the steps), `assets/fix-brief.md`; `shared/workspace.md` only when the main thread makes the fix tree |
+| P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
+| P6 Final verification | every proof bar at the HEAD that ships | G4 evidence | read at entry: `references/phases/p6-verify.md` (the subagent reads `shared/ac-verify.md` and `shared/design-parity.md`) |
 | P7 Ship | the ship sheet and the outward items the owner answers | G5 human | read at entry: `references/phases/p7-ship.md`, `assets/ship.md`, `assets/ticket-comment.md`, `shared/outward.md` |
 | Finish | cleanup, report, closed state | G-DOD, G-LEARN | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/closing.md` |
 
-The owner decides at every human gate, and nothing skips one, except under hyper mode.
-
-Load a phase's files with one call, in the same call as the phase's first command: `node "$EOS_CORE/tools/playbooks/phase.mjs" bug-resolution <P0 to P7 or Finish>` prints what the last column lists, in order, so do not read those files one by one. Files read only on a branch stay lazy.
-
-**Hyper mode** (`shared/hyper.md`, read at step 6 when the request asks for it): its gates pass as that file's §5 says.
-
-Before G2 the reproduction test is an untracked or ignored file of a detached tree (`references/phases/p0-start.md`, "Until G2 passes"). Rules are cited by ID, never restated.
-
-"Contract §n" is a section of `shared/run-contract.md`. Every bare path (`intake.md`, `evidence/`, `sheets/go-ahead.md`, `work/`, ...) is under `<run>`, laid out as contract §4 (Layout) says. Step IDs in the ledger are `S<n>` with the numbers below; evidence IDs follow contract §4 (`E-S8`, `E-S13-2`, `E-G1`). A step that writes a record (a file under `evidence/`, `intake.md`, `work/context-map.md`) appends its `evidence` line `E-S<n>` with it; the templates cite only those IDs and gate IDs. A gate ID cited as `E-G<id>` names that gate's own line (contract §5), and the gate line's `evidence` field names the records it rests on, never its own ID. A cited evidence file holds the output the claim rests on (the fetch, the search, the command and its result): an empty file is no evidence. Every worktree this run makes (steps 9, 14, 16, 19) gets, at once, its `step` line saying `made: this run` (contract §2a step 4) and its `evidence` line with the path and SHA (`E-S9-1`, `E-S16-1`, ...), so Finish can list it, kept until the merge; a worktree the subagent made gets them when it returns.
-
-## Run records
-
-Contract §4b: ledger lines ride on the command that finishes their step, never inline JSON, SHAs from git, and background work is waited on in the same turn. Read it at step 2.
-
-**Never** (the rule's enforcer is its `rules/index.md` row; a check named here adds to it):
-- commit, change a tracked file or write to the tracker before the G2 answer ([R-SCOPE-01]); the Kit retro's commit to a Vault kit at Finish is the exception (`e2e-kit/references/retro.md`);
-- push, open a PR or comment on the ticket before that item's own answer (at G5, or at G-HANDOFF for the handoff comment) ([R-OUT-01]); transition the ticket, merge or deploy at all (this playbook's own, step 22);
-- edit unapproved files ([R-SCOPE-03] · `checks.mjs files`);
-- do what [R-GIT-01] and [R-OPS-01] forbid;
-- change a safety net without the owner's explicit yes ([R-SAFE-01]).
-
-**Done means:** G-DOD passes over DOD-1 to DOD-11 of `assets/closing.md` (step 23).
-
-**Owner supplies:** the ticket or symptom, the access the bindings name, and the answers at G-PRE (only when an input is missing), G2 (go-ahead; in hyper mode only when a stop of step 15 holds), G-REPRO (only when no reproduction runs), G-HANDOFF (only when another team owns the cause) and G5 (ship).
-
 ## S0 Start
 
-0. Read `references/phases/p0-start.md`; it says which contract section to read at which step.
+0. **Read** `references/phases/p0-start.md` and the contract parts, as `phase.mjs` prints them.
 1. **Project** per contract §1.
-2. **Run state** per contract §4 (create or resume).
+2. **Run state** per contract §4.
 3. **Bindings** into `intake.md`.
 4. **Intake** to `intake.md`.
 5. **Read-only footing** in `E-S5`.
@@ -69,66 +90,45 @@ Contract §4b: ledger lines ride on the command that finishes their step, never 
 
 ## P1 Reproduce first (G1, or G-REPRO)
 
-Read `references/phases/p1-reproduce.md` at step 7. Step 8 runs here; steps 7, 9 and 10 run in one reproduction subagent (`eos-executor`) briefed from `assets/investigate-brief.md`, which reads `references/reproduction.md` at step 9 and `references/evidence-records.md` at step 10.
-
-7. **Context map** in `work/context-map.md` (reproduction subagent).
-8. **Environment and pre-flight** in `evidence/E-S8.md` and `evidence/E-S8-preflight.md` (G-PRE).
-9. **Reproduction test** at the base (subagent).
-10. **Record G1** in `evidence/G1.md` (subagent writes; the main thread runs the fidelity judge from `assets/fidelity-judge-brief.md` and evaluates on its two verdicts; `checks.mjs g1` must pass).
+7. **Context map** in `work/context-map.md`.
+8. **Environment and pre-flight** (G-PRE).
+9. **Reproduction test** at the base.
+10. **Record G1**.
 11. **Reproduction sheet**, only when G1 fails (G-REPRO).
 
 ## P2 Diagnose
 
-Read `references/phases/p2-diagnose.md` when step 12 starts; its steps run in one `eos-investigator` dispatched after G1, a new subagent and always a dispatch ([R-AGT-03]).
-
-12. **Candidate causes** in `work/diagnosis/hypotheses.md`.
-13. **Discriminating checks** in rounds.
+12. **Candidate causes**.
+13. **Discriminating checks**.
 14. **Attribute**; another team's defect goes to the handoff sheet (G-HANDOFF).
 
 ## P3 Map the fixes (G2)
 
-15. **Go-ahead sheet**, callers and risks first (`references/phases/p3-go-ahead.md`; read `references/example-go-ahead.md` only when a template line is unclear).
+15. **Go-ahead sheet**.
 
 ## P4 Fix
 
-Read `references/phases/p4-fix.md` when step 16 starts. Steps 16 to 18, the review fixes of step 19 and step 20 run in one fix subagent briefed from `assets/fix-brief.md` and continued between rounds; the main thread dispatches, appends its lines, runs the review and the full suite, and decides G4.
-
-16. **Fix branch**, approved files and the baseline.
+16. **Fix branch** and the baseline.
 17. **Regression test, then the fix**.
 18. **Related checks**.
 
 ## P5 Review
 
-19. **Review** (`references/phases/p5-review.md`).
+19. **Review**.
 
 ## P6 Final verification (G4)
 
-20. **Final verification** at HEAD (`references/phases/p6-verify.md`).
+20. **Final verification** at HEAD.
 
 ## P7 Ship (G5)
-
-Read `references/phases/p7-ship.md` when step 21 starts.
 
 21. **Ship sheet**.
 22. **Outward actions**, each on its own answer.
 
 ## Finish
 
-23. **Finish** (`references/phases/finish.md`): processes, trees, G-DOD, report, G-LEARN, closed state.
+23. **Finish**: processes, trees, G-DOD, report, G-LEARN, closed state.
 
-## Owner messages
+## On demand
 
-Every message that hands control back follows `references/messages.md` (read it with `shared/sheets.md` before the first sheet, stop or final message).
-
-## Progress line
-
-Contract §6, with the ticket key (or the slug) as subject: first at step 6, then at the points and once per message as §6 says ([R-PROG-01]). Reaching `stop_at_min` is `X-BUDGET`.
-
-## Exits
-
-The standard exits are in `shared/exceptions.md` (X-INFO after the go-ahead, X-DEP, X-SCOPE, X-REPEAT, X-BUDGET, X-ENV, X-BLOCKED); read it when one fires. This playbook adds:
-- **No reproduction can run**: step 11, the reproduction sheet. The run never diagnoses past it without the owner's answer.
-- **Another team's defect**: step 14, the handoff sheet, with the red reproduction as proof.
-- **Contract or data-model fix** (the fix changes a contract between repositories or a data model): this playbook has no route L. Stop before the sheet's choices, report the diagnosis as a size-L delivery ([R-DEL-05]) and go to Finish.
-- **Security defect** (an exposed secret or personal data, an authorization bypass, an injection): the exploit detail (payload, working steps against a deployed environment, identities and records reached) stays in `work/diagnosis/` and `evidence/repro/`; go-ahead item 6 has the owner name who sees it. PR bodies and the ticket comment name the area, the fix and the test only.
-- **Fix larger than planned, or a second defect**: `X-SCOPE`. A second defect noticed during the diagnosis goes on the sheet's "Other findings" line, never into this fix ([R-DEL-03]).
+`references/reproduction.md`, `references/diagnosis.md`, `references/evidence-records.md` and `references/example-go-ahead.md` (only when a go-ahead line is unclear), each read at the step that names it; `references/messages.md` before the first sheet, stop or final message; `shared/exceptions.md` when an exit fires.

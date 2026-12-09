@@ -145,7 +145,34 @@ test('no step still treats a rejected login as a test to fix', T, () => {
 });
 
 test('the skill says which version holds these rules', T, () => {
-  assert.match(bug('SKILL.md'), /eos-version: "0\.11\.0"/);
+  assert.match(bug('SKILL.md'), /eos-version: "0\.12\.0"/);
+});
+
+// Plan 076 slice 8: the skill opens with the five pieces of the outcome contract (docs/standards/playbook-authoring/
+// outcome-contract.md §1); each proof bar names the tool that refuses its gate, each hard limit its mechanism, and the
+// owner has two standing stops. Structure and guards only: the wording around them is free to change.
+test('the contract: five pieces first, the three proof bars with their tools, limits with mechanisms, two standing stops', T, () => {
+  const s = bug('SKILL.md');
+  const heads = [...s.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(heads.slice(0, 5), ['Done when', 'Hard limits', 'Gotchas', 'Stops', 'Phases']);
+  const body = s.split(/\r?\n---\r?\n/)[1];
+  assert.ok(body.indexOf('## Done when') > body.indexOf('# bug-resolution') + 'bug-resolution'.length + 10, 'a goal before Done when');
+  const done = s.split('## Done when')[1].split('\n## ')[0];
+  assert.match(done, /\*\*P-AC\*\*[^\n]*`checks\.mjs ac`/);
+  assert.match(done, /\*\*P-DESIGN\*\*[^\n]*`checks\.mjs design`/);
+  assert.match(done, /\*\*P-DESIGN\*\*[^\n]*no design source[^\n]*User-facing UI: no/);
+  assert.match(done, /\*\*P-REGRESSION\*\*[^\n]*`checks\.mjs g4`[^\n]*the ledger refuses a G4 pass/);
+  assert.match(done, /`checks\.mjs g1` \(the ledger refuses a G1 pass/);
+  assert.match(done, /`checks\.mjs proof <run>`/);
+  const limits = s.split('## Hard limits')[1].split('\n## ')[0];
+  for (const [rule, mech] of [['R-SCOPE-01', /Prose/], ['R-OUT-01', /`checks\.mjs outward`/], ['R-SAFE-01', /`checks\.mjs files`/], ['R-GIT-01', /`guard\.mjs`/], ['R-ACCT-01', /refuses credential-shaped values/]]) {
+    const line = limits.split('\n').find((l) => l.includes(`[${rule}]`)) ?? '';
+    assert.match(line, mech, rule);
+  }
+  const stops = s.split('## Stops')[1].split('\n## ')[0];
+  assert.deepEqual([...stops.matchAll(/^- \*\*(Go-ahead|Ship) \((G\d)\):\*\*/gm)].map((m) => m[2]), ['G2', 'G5']);
+  assert.match(stops, /Ask at once \(\[R-ASK-01\]\) when/);
+  assert.match(stops, /Depth follows risk, never the proof/);
 });
 
 test('the architecture says when delegation pays, and the lessons carry the numbers', T, () => {

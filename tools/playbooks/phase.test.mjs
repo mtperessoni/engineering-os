@@ -19,10 +19,10 @@ const headers = (out) => [...out.matchAll(/^=== (.+) ===$/gm)].map((m) => m[1]);
 // What the "Read on entry" column of bug-resolution lists for each phase, less what a step reads on one branch only
 // (`only when`) and what the subagent reads (inside parentheses). A whole file covers a section of the same file.
 const WANT = {
-  P0: ['references/phases/p0-start.md', 'shared/run-contract.md §intro', 'shared/run-contract.md §1', 'shared/run-contract.md §2', 'shared/run-contract.md §4', 'shared/run-contract.md §6', 'shared/run-contract.md §Before the first sheet', 'shared/run-contract.md §8', 'shared/run-contract.md §9', 'shared/estimating.md'],
+  P0: ['references/phases/p0-start.md', 'shared/run-contract.md §intro', 'shared/run-contract.md §1', 'shared/run-contract.md §2', 'shared/run-contract.md §4', 'shared/run-contract.md §6', 'shared/run-contract.md §Before the first sheet', 'shared/estimating.md'],
   P1: ['references/phases/p1-reproduce.md', 'shared/knowledge.md', 'assets/investigate-brief.md', 'shared/subagents.md'],
   P2: ['references/phases/p2-diagnose.md', 'assets/diagnose-brief.md'],
-  P3: ['references/phases/p3-go-ahead.md', 'shared/sheets.md', 'references/messages.md', 'assets/go-ahead.md', 'shared/ac-verify.md §1'],
+  P3: ['references/phases/p3-go-ahead.md', 'shared/sheets.md', 'references/messages.md', 'assets/go-ahead.md', 'shared/ac-verify.md §1', 'shared/design-parity.md §5'],
   P4: ['references/phases/p4-fix.md (first section only)', 'assets/fix-brief.md'],
   P5: ['references/phases/p5-review.md', 'shared/review-brief.md'],
   P6: ['references/phases/p6-verify.md'],
@@ -62,7 +62,7 @@ test('a section request prints only that section', T, () => {
 test('P0 prints the contract parts it uses, each once, never the whole file (plan 075 slice 8)', T, () => {
   const out = run('bug-resolution', 'P0').stdout;
   const parts = headers(out).filter((h) => h.startsWith('shared/run-contract.md'));
-  assert.deepEqual(parts, ['§intro', '§1', '§2', '§4', '§6', '§Before the first sheet', '§8', '§9'].map((s) => `shared/run-contract.md ${s}`));
+  assert.deepEqual(parts, ['§intro', '§1', '§2', '§4', '§6', '§Before the first sheet'].map((s) => `shared/run-contract.md ${s}`));
   assert.ok(out.includes('=== shared/run-contract.md §Before the first sheet ===\n## Before the first sheet'), 'a heading by name');
   assert.ok(out.includes('=== shared/run-contract.md §intro ===\n# Run contract'), 'the intro is the text before the first section');
   assert.equal(out.split('## 1. Paths and project resolution').length - 1, 1);
