@@ -151,7 +151,7 @@ test('one login and one server are written once in ac-verify, with no run budget
 test('every browser runs headless unless the owner asks to watch: in the rule and in each brief that drives one', T, () => {
   const ops = fs.readFileSync(path.join(CORE, 'rules', 'core.md'), 'utf8').split('\n').find((l) => l.startsWith('R-OPS-03:'));
   assert.match(ops, /headless unless the owner asks to watch/i);
-  assert.match(ops, /--headed/);
+  assert.match(ops, /headed mode, a UI mode, a debugger or a pause call/);
   assert.doesNotMatch(read('_shared', 'ac-verify.md'), /may be headed/i, 'no playbook lets a first run open a window');
   assert.match(read('_shared', 'ac-verify.md'), /every browser run is headless/i);
   const briefs = [
