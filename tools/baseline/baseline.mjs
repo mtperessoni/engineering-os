@@ -301,10 +301,10 @@ export function aggregateMd(perProject, ticket, corpusEndMs, budgets) {
 
 /** Run everything. Returns the rows per project and writes the outputs. */
 export async function run({ vault, core, claudeProjects, claudeHome, until = Date.now(), n = 10, tickets = 10, projects, ticketProject, write = true, resolveSkills }) {
-  // The registry's work projects (plan 045); the ticket baseline comes from the first one tracked in Jira, else the first.
+  // The registry's work projects (plan 045); the ticket baseline comes from the first one with a tracker bound, else the first.
   projects ||= workProjects(vault);
   const reg = (id) => parse(fs.readFileSync(path.join(vault, 'projects', id, 'project.yaml'), 'utf8'));
-  ticketProject ||= projects.find((id) => reg(id).bindings?.tracker?.kind === 'jira') || projects[0];
+  ticketProject ||= projects.find((id) => { const k = reg(id).bindings?.tracker?.kind; return k && k !== 'none'; }) || projects[0];
   const eos = parse(fs.readFileSync(path.join(core, 'eos.yaml'), 'utf8')); const budgets = eos.budgets || {};
   const names = fs.readdirSync(claudeProjects, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   const cache = new Map();

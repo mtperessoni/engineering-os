@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // session-tree: is the folder this session runs in the ticket's own worktree (plan 065 W)? The owner makes a ticket's tree
-// in Orca and opens the session there; a playbook reuses it instead of making another when it is a linked worktree of the
+// in the owner's workspace tool and opens the session there; a playbook reuses it instead of making another when it is a linked worktree of the
 // target repository, names the ticket key as a whole token in its branch or folder, has no uncommitted change and no commit
 // of its own beyond the base. Anything else: create, with the reason (a mismatched key is named so the owner can fix it).
 // Read-only: it never moves a branch or touches the tree.
@@ -31,14 +31,14 @@ export function sessionTree({ main, key, base, also, cwd = process.cwd() }) {
   const token = new RegExp(`(?:^|[^A-Za-z0-9])${esc(key)}(?![0-9])`, 'i');
   if (!names.some((n) => token.test(n))) {
     const other = names.map((n) => KEY.exec(n)?.[1]).find(Boolean);
-    return out('create', other ? `the session tree names ${other}, not ${key}: fix its name in Orca if it is this ticket's` : 'the session tree names no ticket key', { tree: top, branch });
+    return out('create', other ? `the session tree names ${other}, not ${key}: fix its name in the workspace tool if it is this ticket's` : 'the session tree names no ticket key', { tree: top, branch });
   }
   const status = tryGit(top, 'status', '--porcelain');
   if (status === null) return out('create', 'git status failed in the session tree', { tree: top, branch });
   if (status) return out('create', 'the session tree has uncommitted changes', { tree: top, branch });
   if (!tryGit(top, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`)) return out('create', `the base ${base} is not found; fetch first`, { tree: top, branch });
-  // Its own work: commits in neither the base nor the remote's default branch (origin/HEAD). A tree Orca cut from the
-  // default branch (origin/main where the project's PRs go to dev) has commits off the base that are nobody's work here;
+  // Its own work: commits in neither the base nor the remote's default branch (origin/HEAD). A tree the workspace tool cut from the
+  // default branch (origin/main where the project's PRs go to another base) has commits off the base that are nobody's work here;
   // a commit pushed to the ticket's own remote branch (an earlier attempt, an open PR) is work, so it counts.
   const head = tryGit(top, 'rev-parse', '--verify', '--quiet', 'refs/remotes/origin/HEAD');
   const alsoRef = also && tryGit(top, 'rev-parse', '--verify', '--quiet', `${also}^{commit}`) ? [also] : [];

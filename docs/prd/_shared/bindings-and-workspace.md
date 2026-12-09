@@ -14,7 +14,7 @@ The playbooks are generic; each project differs in its tracker, PR host, test co
 | `pr_host`, `pr`, `pr_api` | the PR host and its read and write route | reads still run; every PR-host write stops at its sheet as `X-DEP` |
 | `pr_base` | the branch PRs target, per repository | the remote's default branch, marked as a default on every sheet |
 | `workspace` | how a worktree is made | the recipe of `_shared/workspace.md` §2a |
-| `tests`, `test_cmd`, `lint_cmd`, `typecheck_cmd`, `full_suite` | the team's test skill and check commands | the repository's own entry points (`scripts/gates.sh`, `package.json` scripts, the agent file); none: not run |
+| `tests`, `test_cmd`, `lint_cmd`, `typecheck_cmd`, `full_suite` | the team's test skill and check commands | the project's `bindings.check_defaults`, else the commands the repository's agent file or README names; none: not run (plan 075) |
 | `repro`, `repro_unit`, `e2e` | where reproductions and browser specs live and how they run | `repro` drafted in the run folder; `e2e` the repository's own browser suite; none: no UI runner |
 | `e2e_kit` | the project's reusable e2e kit and its catalog, built by `/e2e-kit` (plan 067) | none: runs build their own harness, as before |
 | `design`, `ac_verify`, `review` | design source, team AC verifier, review lenses | none: the playbook's own method, core review passes only |

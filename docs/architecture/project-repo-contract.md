@@ -7,7 +7,7 @@ The OS **reads** project repos; it writes to them only through the team's normal
 ```
 <project>/
 ├── AGENTS.md (or CLAUDE.md)   team bootstrap, team-owned; init appends one pointer line to `.eos/README.md` (in-repo only)
-├── CODEOWNERS                 `.eos/` and `.claude/` need the owners' review (`.github/CODEOWNERS` or `docs/CODEOWNERS` when the repo keeps it there)
+├── CODEOWNERS                 `.eos/` and `.claude/` need the owners' review (or the PR host's own CODEOWNERS location when the repo keeps it there)
 ├── .claude/settings.json      the `eos` plugin marketplace and plugin at the stable channel, deny rules (secrets, force push, a download piped to a shell) and sandbox defaults; init merges into the file, never drops a key
 ├── .eos/                      engineering-os in this repository, on the main branch
 │   ├── README.md              what `.eos/` is and what needs a review (in-repo only)
@@ -23,8 +23,8 @@ The OS **reads** project repos; it writes to them only through the team's normal
 - **Run records** of an `in-repo` project are not on the main branch: they live on the orphan branch `eos-artifacts`, checked out once per clone under the git common directory (`<common dir>/eos-artifacts/`, the `artifacts:` root), so every worktree shares it and no build tool of the project sees it. `init` creates the branch ([tools/artifacts/sync.mjs](../../tools/artifacts/sync.mjs) `init`); an `external` project keeps them in the Vault as before.
 - **Safety fields.** `sensitivity`, `remote` and `confidential_terms` of `.eos/project.yaml` are C0: they change only through a pull request that `CODEOWNERS` approve (D11). A `restricted` project is never `in-repo`: `init` refuses it until the client confirms that run records may live in its repositories (D13).
 - **`init` never overwrites.** It creates what is missing, merges `.claude/settings.json`, appends one line to `AGENTS.md` and `CLAUDE.md` (a new `AGENTS.md` when neither exists) and to `CODEOWNERS`, and a second run changes nothing. It refuses to change an existing `.eos/project.yaml`'s mode.
-- **The plugin source.** `--plugin-repo` takes `<org>/<repo>` on GitHub, a git URL, or a local folder (a pilot before the plugin repository is published); without it the settings hold no marketplace, and `init` says so.
-- **Connector writes.** `--mcp-ask clickup,jira` puts each named MCP server behind a prompt (`mcp__<server>` in `permissions.ask`). A permission rule names one server, so only the repository knows which to list; the playbooks' sheet gates cover the rest.
+- **The plugin source.** `--plugin-repo` takes `<org>/<repo>` on the code host, a git URL, or a local folder (a pilot before the plugin repository is published); without it the settings hold no marketplace, and `init` says so.
+- **Connector writes.** `--mcp-ask <server>,<server>` puts each named MCP server behind a prompt (`mcp__<server>` in `permissions.ask`). A permission rule names one server, so only the repository knows which to list; the playbooks' sheet gates cover the rest.
 - **Sandbox on Windows (probable).** Claude Code's sandbox runs on macOS, Linux and WSL2, not on native Windows; there the deny rules and the hooks are the only cover, and `init` warns.
 - The deny rules, sandbox and marketplace allowlist move to the managed settings of a Claude Team or Enterprise plan when the team has one (plan 070 Q1); until then they are the project's `.claude/settings.json`.
 
