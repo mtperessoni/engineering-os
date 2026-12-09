@@ -31,7 +31,7 @@ test('the contract opens with its five pieces, each proof bar names the tool tha
   assert.match(done, /`checks\.mjs verdict <run>`/, 'the verdict is computed, never judged');
   assert.match(done, /\*\*P-AC\.\*\*[^\n]*`verify\.mjs checks --mode change`[^\n]*`checks\.mjs ac`[^\n]*never PASS/);
   assert.match(done, /\*\*P-DESIGN\.\*\*[^\n]*by values[^\n]*e2e runner[^\n]*`checks\.mjs design`[^\n]*no design source[^\n]*caps at PASS WITH NOTES/);
-  assert.match(done, /\*\*P-REGRESSION\.\*\*[^\n]*`verify\.mjs suite --base-tree[^\n]*QA hunt[^\n]*rerun at the base/);
+  assert.match(done, /\*\*P-REGRESSION\.\*\*[^\n]*`verify\.mjs suite`[^\n]*QA hunt[^\n]*rerun at the base/);
   const limits = skill.split('## Hard limits')[1].split('## Gotchas')[0];
   for (const re of [/No commit and no tracked change before G-FIX/, /Never change, skip or loosen a test/, /No write to a deployed environment without that action's own answer, and never production/, /`checks\.mjs outward`/, /`tools\/hooks\/guard\.mjs`/]) assert.match(limits, re);
   const stops = skill.split('## Stops')[1].split('## Phases')[0];

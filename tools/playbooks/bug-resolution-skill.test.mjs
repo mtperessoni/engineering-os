@@ -130,7 +130,7 @@ test('a blocker comes first, and every reader of the exits gives one answer', T,
   assert.doesNotMatch(shared('exceptions.md'), /the tracker, a login, an egress entry/);
   assert.match(read('playbooks', 'ticket-tester', 'references', 'checks-and-proofs.md'), /A credential the app rejects is `X-BLOCKED`/);
   assert.match(read('playbooks', 'ticket-tester', 'assets', 'prove-brief.md'), /`X-BLOCKED`/);
-  assert.match(bug('SKILL.md'), /X-ENV, X-BLOCKED\)/);
+  assert.match(bug('SKILL.md'), /`shared\/exceptions\.md`/);
   // Plan 076: the scheduled-job clause of R-ASK-01 lives with the rule's other exceptions in rules/index.md.
   assert.match(read('rules', 'index.md'), /A scheduled job has nobody to ask/);
   assert.match(read('rules', 'index.md'), /21 defaults[\s\S]*28 pack/);
@@ -172,7 +172,8 @@ test('the contract: five pieces first, the three proof bars with their tools, li
   const stops = s.split('## Stops')[1].split('\n## ')[0];
   assert.deepEqual([...stops.matchAll(/^- \*\*(Go-ahead|Ship) \((G\d)\):\*\*/gm)].map((m) => m[2]), ['G2', 'G5']);
   assert.match(stops, /Ask at once \(\[R-ASK-01\]\) when/);
-  assert.match(stops, /Depth follows risk, never the proof/);
+  // outcome-contract.md §4: the depth is proposed on the go-ahead with its reason; the bars above never scale with it.
+  assert.match(stops, /\*\*Go-ahead \(G2\):\*\*[^\n]*the depth proposed with its reason/);
 });
 
 test('the architecture says when delegation pays, and the lessons carry the numbers', T, () => {
