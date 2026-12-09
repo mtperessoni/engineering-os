@@ -76,10 +76,10 @@ export const CHECKS = [
   { id: 'language', audit: 'M-08', severity: 'warn', pass: 'no paragraph reads as Portuguese once quoted owner text, code and URLs are removed (R-LANG-01)' },
   { id: 'term', audit: 'M-09', severity: 'error', pass: 'tools/hooks/term-check.mjs reports no registered term in a file in scope (tracked files only; value and project withheld)' },
   { id: 'tool-term', audit: 'M-09', severity: 'info', pass: 'no tool or vendor term of the machine-local list (local/tool-terms.txt in the Vault) outside its allowed adapter paths; findings only, value withheld' },
-  { id: 'frontmatter', audit: 'M-20', severity: 'error', pass: 'SKILL.md: frontmatter parses as the YAML subset, name and description first, name equals the folder, description starts "Use when" and has "Do not use when", no harness key; a file under playbooks/ has metadata.eos-kind "playbook" or "skill" and the eos-* keys' },
+  { id: 'frontmatter', audit: 'M-20', severity: 'error', pass: 'SKILL.md: frontmatter parses as the YAML subset, name and description first, name equals the folder, no harness key; a file under playbooks/ has metadata.eos-kind "playbook" or "skill" and the eos-* keys (errors); a description that does not start "Use when" or has no "Do not use when" warns (wording, plan 076)' },
   { id: 'skill-size', audit: 'LC-03', severity: 'warn', pass: 'a SKILL.md has at most 500 lines and a body (after the frontmatter) of at most 4,000 tokens for a playbook core or 3,000 for a skill (docs/architecture/context-loading.md §1)' },
   { id: 'pointer', audit: 'skill bundle', severity: 'error', pass: 'every references/, assets/ and _shared/ file is named by a pointer, every pointer names a file, and a reference is pointed to from SKILL.md' },
-  { id: 'read-when', audit: 'skill bundle', severity: 'error', pass: 'every reference and shared .md says when to read it in its first lines (error: progressive disclosure, plan 059); every SKILL.md line that points to a reference says when (warn: a wording heuristic)' },
+  { id: 'read-when', audit: 'skill bundle', severity: 'warn', pass: 'every reference and shared .md says when to read it in its first lines, and every SKILL.md line that points to a reference says when (warnings: wording; the pointer check holds that each file is named, plan 076)' },
   { id: 's0-load', audit: 'LC-03', severity: 'info', pass: 'tokens loaded at S0 (SKILL.md plus the files its S0 section names) stay at or under the cap (default 6,000, context-loading §1); reported for every playbook, warns above the cap' },
   { id: 'contract-ref', audit: 'LC-14', severity: 'error', pass: 'every run-contract section cited as "contract §n" (or a bare §n inside the contract) is a heading of run-contract.md or of a shared file whose "Part of the run contract:" line declares it' },
   { id: 'dup-sentence', audit: 'M-13', severity: 'warn', pass: 'no normalised sentence of 60+ characters appears in two files, unless one occurrence links the other (R-SSOT-01)' },
@@ -333,7 +333,7 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
       for (const k of keys) if (HARNESS_KEYS.includes(k)) add('frontmatter', s.rel, 1, 'error', `harness key ${k} in the source; the installer adds harness keys`);
       if (fm.name !== undefined && fm.name !== name) add('frontmatter', s.rel, 1, 'error', `name ${fm.name} differs from the folder ${name}`);
       const desc = typeof fm.description === 'string' ? fm.description : '';
-      if (!/^Use when/.test(desc)) add('frontmatter', s.rel, 1, 'error', 'description does not start with "Use when"');
+      if (!/^Use when/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description does not start with "Use when"'); // wording: a warning (plan 076, GE-01)
       if (!/Do not use when/.test(desc)) add('frontmatter', s.rel, 1, 'warn', 'description has no "Do not use when" naming the neighbouring skills');
       // LC-02, LC-24 (plan 005): spec limits fail, our own limits warn.
       if (desc.length > 1024) add('description', s.rel, 1, 'error', `description is ${desc.length} characters, over the spec's 1,024`);
@@ -386,7 +386,7 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
       const fr = `${rel(root, bundle)}/${f}`;
       if (!by.length) add('pointer', fr, 1, 'error', 'orphan: no pointer in SKILL.md or the bundle names it');
       else if (f.startsWith('references/') && !by.some((ptr) => ptr.from === s.abs)) add('pointer', fr, 1, 'warn', `nested: pointed to only from ${rel(root, by[0].from)}, not from SKILL.md`);
-      if (f.startsWith('references/') && f.endsWith('.md') && !readWhen(path.join(bundle, f))) add('read-when', fr, 1, 'error', 'no "Read when ..." line in the first lines');
+      if (f.startsWith('references/') && f.endsWith('.md') && !readWhen(path.join(bundle, f))) add('read-when', fr, 1, 'warn', 'no "Read when ..." line in the first lines');
     }
 
     // S0 load.
@@ -422,7 +422,7 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
     for (const f of sharedFiles) {
       const fr = rel(root, path.join(sd, f));
       if (f !== 'INDEX.md' && !ptrs.some((ptr) => pointerRe(ptr.p).test(f) && path.resolve(ptr.from) !== path.join(sd, f))) add('pointer', fr, 1, 'error', 'orphan: no playbook or shared file names it');
-      if (f.endsWith('.md') && !readWhen(path.join(sd, f))) add('read-when', fr, 1, 'error', 'no "Read when ..." line in the first lines');
+      if (f.endsWith('.md') && !readWhen(path.join(sd, f))) add('read-when', fr, 1, 'warn', 'no "Read when ..." line in the first lines');
     }
   }
 

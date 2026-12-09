@@ -1068,6 +1068,17 @@ test('append refuses a G1 pass on a bug-resolution run whose coverage fails chec
   assert.equal(batchCli(fidelityRun('wrong-screen'), 'gate {"id":"G1","result":"fail","evidence":"E-S1","summary":"not met"}').status, 0, 'a fail result');
 });
 
+test('append takes a G1 pass with coverage and no fidelity-judge file, and prints a judge\'s open verdict as a note (plan 076)', T, () => {
+  const bare = fidelityRun('faithful-exact');
+  fs.rmSync(path.join(bare, 'subagents', 'fidelity-judge.md'));
+  assert.equal(batchCli(bare, G1_BATCH).status, 0, 'the judge is optional');
+  const flagged = fidelityRun('faithful-exact');
+  write(flagged, 'subagents/fidelity-judge.md', fs.readFileSync(path.join(flagged, 'subagents', 'fidelity-judge.md'), 'utf8').replace('- OBS-1: performed', '- OBS-1: not performed'));
+  const r = batchCli(flagged, G1_BATCH);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^note: g1: fidelity judge: OBS-1 not performed/m);
+});
+
 test('append refuses a G2 pass without a G1 pass or the owner\'s own answer on G-REPRO; an assumed answer is not one, a standing one is', T, () => {
   const run = fidelityRun('faithful-exact');
   const bare = batchCli(run, G2_PASS);
@@ -1134,29 +1145,44 @@ test('a refused append prints no validate or budget line (plan 051)', T, () => {
   assert.doesNotMatch(r.stdout, /validate:|budget:/);
 });
 
-test('append --check on a file with an unlabelled fact line appends nothing and exits 1 (plan 051)', T, () => {
+// Plan 076 slice 6 (GE-01): the label check grades a line's form, not an outcome, so it reports and never refuses the
+// batch; the render check (a placeholder, a credential) still refuses, since what the owner reads must be rendered.
+test('append --check on a file with an unlabelled fact line appends and reports the line (plan 076)', T, () => {
   const run = run3();
   const f = path.join(path.dirname(run), 'sheet.md');
   fs.writeFileSync(f, '# Sheet\n\nThe fix is pushed to origin.\n');
   const r = checkCli(run, f);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^label: sheet\.md line 3: .*The fix is pushed to origin\./m);
+  assert.equal(lines(run).length, 1);
+});
+
+test('append --check on a file that fails the render check appends nothing and exits 1 (plan 051, kept by plan 076)', T, () => {
+  const run = run3();
+  const f = path.join(path.dirname(run), 'sheet.md');
+  fs.writeFileSync(f, '# Sheet\n\n- Result: {fill in the result} (confirmed, E-S1)\n');
+  const r = checkCli(run, f);
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /sheet\.md line 3: .*The fix is pushed to origin\./);
+  assert.match(r.stdout, /sheet\.md line 3: unfilled placeholder/);
   assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false);
 });
 
-test('append --check on a clean file appends, and a label may cite a line of the same append; two files, one bad, append nothing (plan 051)', T, () => {
+test('append --check on a clean file appends with no label line, and a label may cite a line of the same append; a second file with an unlabelled line is reported, not refused (plan 076)', T, () => {
   const run = run3();
   const dir = path.dirname(run);
   const good = path.join(dir, 'good.md'); const bad = path.join(dir, 'bad.md');
   fs.writeFileSync(good, '# Sheet\n\nThe read is on file (confirmed, E-S1).\n');
   fs.writeFileSync(bad, '# Sheet\n\nThe fix is pushed to origin.\n');
-  const both = checkCli(run, good, '--check', bad);
-  assert.equal(both.status, 1);
-  assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false);
   const r = checkCli(run, good);
   assert.equal(r.status, 0);
   assert.match(r.stdout, /^validate: valid$/m);
+  assert.doesNotMatch(r.stdout, /^label:/m);
   assert.equal(lines(run).length, 1);
+  const both = checkCli(run, good, '--check', bad);
+  assert.equal(both.status, 0, both.stderr);
+  assert.match(both.stdout, /^label: bad\.md line 3:/m);
+  assert.doesNotMatch(both.stdout, /^label: good\.md/m);
+  assert.equal(lines(run).length, 2);
 });
 
 // Run lock as a warning (plan 052 slice 3, D3 relaxed): two sessions driving one run collide (8 runs in the 2026-11 audit).

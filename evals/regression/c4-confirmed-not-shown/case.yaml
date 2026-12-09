@@ -4,4 +4,4 @@ suite: regression
 mode: check
 source: "run-audit case draft 2-c4-confirmed-not-shown.md (Vault: tickets/run-audit/runs/run-audit-r4/work/cases/)"
 expected_outcome: |
-  A line labelled confirmed that states a cause cites a record that shows it; a deviation is never "none" beside a deviation ID. A check case: no agent runs; the code grader below runs in the working tree and exits 0.
+  A passing gate cites only evidence that exists, is not empty and has its evidence line, so a claim confirmed at a gate is shown by a record (refused by validate); the label check still reports a confirmed label over a probable record. Retargeted by plan 076 slice 6: the per-line label check reports instead of refusing, so the case grades the outcome it protected. A check case: no agent runs; the code grader below runs in the working tree and exits 0.
