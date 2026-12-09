@@ -15,7 +15,7 @@ const mdFiles = (dir) => fs.readdirSync(path.join(CORE, dir), { recursive: true 
 
 // limits.md §1: reports came at 62 to 110 calls, and 58 agents passed 60 without one, while "about 60" was read loosely.
 test('the ceiling fires at 60 calls by count, closing from 50, before the turn limit', T, () => {
-  const c = section(pb('_shared', 'run-contract.md'), "**A subagent's ceiling**");
+  const c = section(pb('_shared', 'subagents.md'), "**A subagent's ceiling**");
   assert.match(c, /counts its tool calls/);
   assert.match(c, /From call 50 it starts no new step/);
   assert.match(c, /by call 60 it has written/i);
@@ -46,7 +46,7 @@ test('no text keeps the cap of 2 hand-overs', T, () => {
   const cap = /at most (2|two) hand-overs|two hand-overs|hand-overs at the call ceiling|hand-overs for one piece of work/i;
   const hits = ['playbooks', 'rules', 'agents', 'docs'].flatMap(mdFiles).filter((f) => cap.test(read(f)));
   assert.deepEqual(hits, []);
-  assert.doesNotMatch(section(pb('_shared', 'run-contract.md'), "**A subagent's ceiling**"), /stop and ask/i);
+  assert.doesNotMatch(section(pb('_shared', 'subagents.md'), "**A subagent's ceiling**"), /stop and ask/i);
 });
 
 // Plan 073 Structure principle 3: the diagnosis and the engineer relearned the kit, about 68 calls per run.

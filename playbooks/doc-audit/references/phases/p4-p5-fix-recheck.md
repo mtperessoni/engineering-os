@@ -8,7 +8,7 @@ Read when the owner answers an item A, B or D; with none, go to Finish.
     - Change only what the item names ([R-SCOPE-03]); a new problem found while fixing becomes a new item on a follow-up sheet, not part of this fix.
     - A rule or standard changes only with the today vs proposed the owner accepted ([R-DEL-06]); a safety net only on an explicit yes to that item ([R-SAFE-01]).
     - Edit Markdown directly ([R-EDIT-01]). Never edit a generated file; fix its source ([R-SSOT-01]).
-    - In a shared tree: no stash, reset, checkout, restore or amend ([R-GIT-01]). Commit only on the sheet's commit choice or the owner's request, with the message in a file; otherwise the fixes stay uncommitted, citing that answer line.
+    - Shared-tree git ([R-GIT-01]) is blocked by the guard hook (`tools/hooks/guard.mjs`). Commit only on the sheet's commit choice or the owner's request, with the message in a file; otherwise the fixes stay uncommitted, citing that answer line.
     - Nothing is pushed, posted or published ([R-OUT-01]).
     - Answered items beyond one slice (about 30 files or 2 hours, [R-DEL-01]): cut them into slices on the sheet and stop at each slice end ([R-DEL-02]).
 

@@ -478,34 +478,40 @@ test('CLI: brief exits 1 on a problem, 0 when clean, 2 without a file', T, () =>
   assert.equal(cli('brief').status, 2);
 });
 
-// Plan 056 slice 1b: a judge verdict other than performed holds G1 until the owner answers that item.
-test('g1: a judge verdict not performed or unclear needs the owner\'s answer on that item', T, () => {
+// Plan 076 slice 6 (GE-01): G1 is graded on coverage, every ticket item mapped to a spec line; the fidelity judge is an
+// option the playbook may use, so its file and verdict lines are never required, and what it says comes back as notes for
+// the owner, never as problems that refuse the gate (its field TNR was 0.0: every owner acceptance flagged).
+const notesOf = (name, edit) => g1Check(judgedRun(name, edit)).notes;
+test('g1: a judge verdict not performed or unclear is a note until the owner accepts that item, never a problem', T, () => {
   const judged = (verdict, ledger = '') => ({ 'subagents/fidelity-judge.md': () => `# Fidelity judge\n- STEP-1: performed; ticket "open Tasks > List"; spec "tab List"\n- STEP-2: performed; ticket "q"; spec "s"\n- STEP-3: performed; ticket "q"; spec "s"\n- OBS-1: ${verdict}; ticket "the list shows no tasks"; spec "toHaveCount(3)"\n`, 'ledger.jsonl': () => ledger });
   assert.deepEqual(g1Of('faithful-exact', judged('performed')), []);
-  assert.match(g1Of('faithful-exact', judged('not performed')).join('\n'), /fidelity judge: OBS-1 not performed/);
-  assert.match(g1Of('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: '--hyper', standing: true, assumed: true, option: 'pass' }))).join('\n'), /fidelity judge: OBS-1 unclear/);
-  assert.deepEqual(g1Of('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'the count is the ticket\'s result; accept', option: 'A' }))), []);
-  // Review of plan 056: an answer that refuses (B, rewrite the spec) or names no option leaves the item open.
-  assert.match(g1Of('faithful-exact', judged('not performed', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'no, wrong screen', option: 'B' }))).join('\n'), /fidelity judge: OBS-1 not performed/);
-  assert.match(g1Of('faithful-exact', judged('not performed', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'no, wrong screen' }))).join('\n'), /fidelity judge: OBS-1 not performed/);
+  assert.deepEqual(notesOf('faithful-exact', judged('performed')), []);
+  assert.deepEqual(g1Of('faithful-exact', judged('not performed')), [], 'coverage holds: the gate is not refused');
+  assert.match(notesOf('faithful-exact', judged('not performed')).join('\n'), /fidelity judge: OBS-1 not performed/);
+  assert.match(notesOf('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: '--hyper', standing: true, assumed: true, option: 'pass' }))).join('\n'), /fidelity judge: OBS-1 unclear/);
+  assert.deepEqual(notesOf('faithful-exact', judged('unclear', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'the count is the ticket\'s result; accept', option: 'A' }))), []);
+  assert.match(notesOf('faithful-exact', judged('not performed', answerLine({ sheet: 'fidelity', item: 'OBS-1', verbatim: 'no, wrong screen', option: 'B' }))).join('\n'), /fidelity judge: OBS-1 not performed/);
 });
 
-// Plan 065: the judge's `reason` verdict is read by the tool, so a balanced main thread never judges it.
-test('g1: the judge\'s reason line no or unclear fails G1; yes or an older file without it does not', T, () => {
+test('g1: the judge\'s reason line no or unclear is a note; yes, an older file without it, or no judge file at all is none', T, () => {
   const withReason = (r) => ({ 'subagents/fidelity-judge.md': () => `- STEP-1: performed; ticket "q"; spec "s"\n- STEP-2: performed; ticket "q"; spec "s"\n- STEP-3: performed; ticket "q"; spec "s"\n- OBS-1: performed; ticket "q"; spec "s"\n${r}` });
-  assert.deepEqual(g1Of('faithful-exact', withReason('- reason: yes; "expected 0, got 3"\n')), []);
-  assert.deepEqual(g1Of('faithful-exact', withReason('')), [], 'an older judge file with neither verdict line');
-  assert.match(g1Of('faithful-exact', withReason('- independent input: yes; "q"\n')).join('\n'), /no reason line/, 'the new format needs its reason line');
-  assert.match(g1Of('faithful-exact', withReason('- reason: no; "login timed out"\n')).join('\n'), /reported reason: no/);
-  assert.match(g1Of('faithful-exact', withReason('- reason: unclear; "?"\n')).join('\n'), /reported reason: unclear/);
+  assert.deepEqual(notesOf('faithful-exact', withReason('- reason: yes; "expected 0, got 3"\n')), []);
+  assert.deepEqual(notesOf('faithful-exact', withReason('')), [], 'an older judge file with neither verdict line');
+  for (const r of ['- reason: no; "login timed out"\n', '- reason: unclear; "?"\n']) {
+    assert.deepEqual(g1Of('faithful-exact', withReason(r)), [], r);
+    assert.match(notesOf('faithful-exact', withReason(r)).join('\n'), /reported reason: (no|unclear)/, r);
+  }
 });
 
-test('g1: the fidelity judge is not optional: no verdict file, or no line for a STEP or OBS item, fails', T, () => {
-  assert.match(g1Check(fixtureRun('faithful-exact')).problems.join('\n'), /fidelity-judge\.md is missing/);
+test('g1: the fidelity judge is optional: no verdict file, or no line for an item, leaves coverage to decide', T, () => {
+  const bare = g1Check(fixtureRun('faithful-exact'));
+  assert.deepEqual(bare.problems, [], 'coverage alone passes');
+  assert.deepEqual(bare.notes, []);
   const partial = { 'subagents/fidelity-judge.md': () => '- STEP-1: performed; ticket "q"; spec "s"\n' };
-  const bad = g1Of('faithful-exact', partial).join('\n');
-  assert.match(bad, /fidelity judge: no verdict for STEP-2/);
-  assert.match(bad, /fidelity judge: no verdict for OBS-1/);
+  assert.deepEqual(g1Of('faithful-exact', partial), []);
+  // coverage still refuses without a judge: a ticket item with no spec line is a fidelity gap
+  const gap = fixtureRun('faithful-exact', exactG1((t) => t.replace(/^\| STEP-2 .*\n/m, '')));
+  assert.match(g1Check(gap).problems.join('\n'), /STEP-2 .*no row/);
 });
 
 test('g1: hyper\'s standing pass is never the owner\'s answer, assumed or not; an evaluation\'s standing answer is', T, () => {

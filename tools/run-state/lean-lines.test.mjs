@@ -89,7 +89,7 @@ test('append --check on a body under ship/ runs the render check only: no labels
   assert.throws(() => appendMany(run, [{ kind: 'step', entry: { step: 'S21', result: 'again' } }], { ...NO_TX, check: [body] }), /check failed/);
 });
 
-test('plan 069 r2: append --check on a record (evidence/, verification/) runs the render check only; a sheet, message or report keeps the label check', T, () => {
+test('plan 069 r2: append --check on a record (evidence/, verification/) runs the render check only; a sheet, message or report keeps the label check, as a report (plan 076)', T, () => {
   const run = runDir();
   // a record is a list of fields, read by the audit, not a message to the owner: its lines carry no label (69 eval: 18 refusals)
   const g1 = path.join(run, 'evidence', 'G1.md'); fs.mkdirSync(path.dirname(g1));
@@ -102,8 +102,15 @@ test('plan 069 r2: append --check on a record (evidence/, verification/) runs th
   for (const rel of ['sheets/go-ahead.md', 'final-message.md', 'report.md']) {
     const f = path.join(run, rel); fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, '# Sheet\n- Result: 3/3 runs red\n');
-    assert.throws(() => appendMany(run, [{ kind: 'step', entry: { step: 'S11', result: rel } }], { ...NO_TX, check: [f] }), /label check failed/, `${rel} keeps the label check`);
+    // Plan 076 slice 6: reported, never refused (GE-01)
+    const warnings = [];
+    appendMany(run, [{ kind: 'step', entry: { step: 'S11', result: rel } }], { ...NO_TX, check: [f], warnings });
+    assert.ok(warnings.some((w) => /^label: \S+ line 2: /.test(w)), `${rel} keeps the label check, as a report: ${warnings.join(' | ')}`);
   }
+  const warnings = [];
+  fs.writeFileSync(g1, '# G1\n- Result: 3/3 runs red\n');
+  appendMany(run, [{ kind: 'step', entry: { step: 'S12', result: 'G1 again' } }], { ...NO_TX, check: [g1], warnings });
+  assert.ok(!warnings.some((w) => w.startsWith('label:')), `a record gets no label report: ${warnings.join(' | ')}`);
 });
 
 test('plan 069 r2 review: a record named through another spelling of the run folder (8.3 name, junction) is still a record', T, () => {

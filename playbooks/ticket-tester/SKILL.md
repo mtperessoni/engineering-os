@@ -24,7 +24,7 @@ Each phase's file is read at the step its section names; each subagent reads its
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
 | S0 Start | project, request, run state, bindings | none | read at entry: `references/phases/s0-start.md` (start), the contract parts it uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet`, `shared/run-contract.md §8`, `shared/run-contract.md §9` |
-| P1 Test plan | intake, commits, surface, rows, readiness (plan subagent); the scope line | G-PLAN evidence; G-ASK human, only on a question | read at entry: `references/phases/p1-plan.md`, `assets/plan-brief.md`, `shared/estimating.md`; the plan subagent reads `references/test-plan.md` when its step names a section |
+| P1 Test plan | intake, commits, surface, rows, readiness (plan subagent); the scope line | G-PLAN evidence; G-ASK human, only on a question | read at entry: `references/phases/p1-plan.md`, `assets/plan-brief.md`, `shared/estimating.md`, `shared/subagents.md`; the plan subagent reads `references/test-plan.md` when its step names a section |
 | P2 to P4 Prove | checks, the matrix, findings, layout (proof subagent) | G-BUILD evidence; G-AC evidence | read at entry: `references/phases/p2-p4-prove.md`, `assets/prove-brief.md`; `references/layout.md` only when step 20 compares with a design |
 | P5 Verdict and final sheet | the verdict, the final sheet, the report's facts | G-REPORT human | read at entry: `references/phases/p5-verdict.md`, `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/final-message.md`, `shared/outward.md`, `assets/final-sheet.md`; `references/example-final-sheet.md` when step 23 fills the sheet |
 | P6 Fix to green | the fix sheet, the fix, the re-test (subagents) | G-FIX human; G-GREEN evidence | read at entry: `references/phases/p6-fix.md`, `references/fix-to-green.md`, `assets/fix-sheet.md`, `assets/fix-brief.md`, `assets/fix-b-brief.md`, `shared/review-brief.md` |
@@ -38,8 +38,9 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 - before G-FIX, commit or change a tracked file (the Kit retro's commit to a Vault kit at Finish is the exception, `e2e-kit/references/retro.md`); the specs the run writes stay untracked in a detached tree, or in a bound kit's `specs/tickets/<KEY>/` until the Kit retro commits them, and are copied to `<run>/work/specs/` ([R-SCOPE-01], [R-GIT-01]); push, at any point, except final-sheet item 4 answered A;
 - fix the implementation outside P6, change a test to pass, or skip one in the suite ([R-SCOPE-03], [R-TEST-03]);
 - write to a deployed environment without that action's own answer, or call production (step 18);
-- comment, transition the ticket, approve, request changes, merge or deploy, except the final sheet's answered items ([R-OUT-01]);
-- kill a process by image name ([R-OPS-01]).
+- comment, transition the ticket, approve, request changes, merge or deploy, except the final sheet's answered items ([R-OUT-01]).
+
+Shared-tree git and kill by image name ([R-GIT-01], [R-OPS-01]) are blocked by the guard hook, `tools/hooks/guard.mjs`.
 
 **Hyper mode** (`shared/hyper.md`, read at S0 when the request asks for it): its gates pass as that file's §5 says.
 

@@ -3,7 +3,8 @@
 //   node checks.mjs render <file>...                                   exit 1 when a body would reach a host unrendered
 //   node checks.mjs files --approved <list file> (--changed <list file> | --repo <dir> --base <sha>)   exit 1 on a file outside the list
 //   node checks.mjs labels <file>... --run <run>                         exit 1 on a fact line without its label, or a label citing an ID the ledger lacks
-//   node checks.mjs g1 <run>                                           exit 1 when G1's Coverage table misses a ticket item as written (plan 056); records nothing
+//   node checks.mjs g1 <run>                                           exit 1 when G1's Coverage table misses a ticket item as written (plan 056); records nothing;
+//                                                                     an optional fidelity judge's open verdicts print as `note:` lines, never exit 1 (plan 076)
 //   node checks.mjs outward <run> --action <a> [--answer <sheet>/<item>]   exit 1 when the outward action lacks the owner's answer (plan 060), or when
 //                                                                     hyper's push or PR would ship an AC row not confirmed at HEAD or an open design row (plan 076)
 //   node checks.mjs brief <file> [--map <environment.md>]              exit 1 on a brief line naming a cause, an assertion or a ban the map lacks
@@ -398,9 +399,9 @@ export function g1Check(run, extra = []) {
   const intake = readIf(path.join(run, 'intake.md'));
   const g1 = readIf(path.join(run, 'evidence', 'G1.md'));
   const missing = [intake === null && 'intake.md', g1 === null && 'evidence/G1.md'].filter(Boolean);
-  if (missing.length) return { problems: missing.map((f) => `${f} is missing`) };
+  if (missing.length) return { problems: missing.map((f) => `${f} is missing`), notes: [] };
   const items = mdTable(intake, ['id', 'kind', 'quote']);
-  if (!items) return { problems: ['intake.md has no Items table (ID, Kind, Quote, Source; p0-start.md step 4)'] };
+  if (!items) return { problems: ['intake.md has no Items table (ID, Kind, Quote, Source; p0-start.md step 4)'], notes: [] };
   const rows = new Map((mdTable(g1, ['item', 'covered by']) ?? []).map((r) => [r.item.trim(), r]));
   const lines = ownerAnswerLines([...readLedger(run).entries, ...extra]);
   const answers = new Set(lines.map((e) => `${e.sheet}/${e.item}`));
@@ -435,24 +436,23 @@ export function g1Check(run, extra = []) {
   if (forced && !/^none\b/i.test(forced)) {
     if (!(forced.match(/\b[A-Z]+-\d+\b/g) ?? []).some((x) => pre.has(x))) problems.push(`the forced condition "${forced.slice(0, 80)}" is not a PRE item of intake.md (D4): it serves the diagnosis only, and G1 fails to G-REPRO`);
   } else if (/intercept|forced|mock/i.test(method)) problems.push(`the method "${method.slice(0, 60)}" forces a condition the record does not name as a PRE item (Forced condition: none; D4)`);
-  // Plan 056 slice 1b: the fidelity judge runs before G1 (step 10), with one verdict per STEP and OBS item; a verdict other than
-  // performed holds until the owner accepts that item (sheet fidelity, option A). Its review: the file was optional, and a refusal cleared it.
+  // Plan 076 slice 6 (gates-and-evidence GE-01): G1 is graded on coverage above. The fidelity judge (plan 056 slice 1b, plan
+  // 065) is an option the playbook may use: its file is never required, and a verdict other than performed that the owner
+  // has not accepted (sheet fidelity, option A), or a reason other than yes, is a note for the owner, never a problem. Its
+  // field TNR was 0.0 (every owner acceptance flagged), so a refusal on it turned each over-flag into a stop.
+  const notes = [];
   const judged = items.filter((it) => ['STEP', 'OBS'].includes(it.kind.trim().toUpperCase())).map((it) => it.id.trim());
   const judge = readIf(path.join(run, 'subagents', 'fidelity-judge.md'));
-  if (judged.length && judge === null) problems.push('subagents/fidelity-judge.md is missing: the fidelity judge runs before the G1 gate line (step 10)');
-  else if (judge !== null) {
+  if (judge !== null) {
     const verdicts = new Map([...judge.matchAll(/^\s*[-*]?\s*((?:STEP|OBS)-\d+)\b\W{0,4}\s*(performed|not performed|unclear)\b/gim)].map((m) => [m[1].toUpperCase(), m[2].toLowerCase()]));
     for (const id of judged) {
       const v = verdicts.get(id);
-      if (!v) problems.push(`fidelity judge: no verdict for ${id} in subagents/fidelity-judge.md`);
-      else if (v !== 'performed' && !lines.some((e) => e.sheet === 'fidelity' && e.item === id && String(e.option ?? '').toUpperCase() === 'A')) problems.push(`fidelity judge: ${id} ${v}, with no owner answer that accepts it (sheet fidelity, item ${id}, option A)`);
+      if (v && v !== 'performed' && !lines.some((e) => e.sheet === 'fidelity' && e.item === id && String(e.option ?? '').toUpperCase() === 'A')) notes.push(`fidelity judge: ${id} ${v}, with no owner answer that accepts it (sheet fidelity, item ${id}, option A)`);
     }
-    // Plan 065: the red run must fail for the reported reason, as the judge says; the main thread never re-judges it.
     const reason = /^\s*[-*]?\s*reason:\s*(yes|no|unclear)\b/im.exec(judge)?.[1]?.toLowerCase();
-    if (!reason && /^\s*[-*]?\s*independent input:/im.test(judge)) problems.push('fidelity judge: no reason line in subagents/fidelity-judge.md; the judge returns it with independent input (step 10)');
-    if (reason && reason !== 'yes') problems.push(`fidelity judge: reported reason: ${reason}; the red run does not fail on the reported behaviour (step 9 or 11)`);
+    if (reason && reason !== 'yes') notes.push(`fidelity judge: reported reason: ${reason}; the red run may not fail on the reported behaviour (step 9 or 11)`);
   }
-  return { problems };
+  return { problems, notes };
 }
 
 // brief (plan 056 slice 1a): the investigation brief holds the template and its slots, never a cause, an assertion or a ban
@@ -562,8 +562,9 @@ function main(argv) {
     }
     if (cmd === 'g1') {
       if (!rest[0]) { console.error(USAGE); return 2; }
-      const p = g1Check(rest[0]).problems;
+      const { problems: p, notes } = g1Check(rest[0]);
       for (const x of p) console.log(`g1: ${x}`);
+      for (const x of notes ?? []) console.log(`note: g1: ${x}`);
       if (!p.length) console.log('g1 clean');
       return p.length ? 1 : 0;
     }

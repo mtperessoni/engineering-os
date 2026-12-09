@@ -112,6 +112,11 @@ test('playbook frontmatter: keys, name, description, kind and harness keys; SKIL
   assert.ok(fm.every((f) => f.file === 'playbooks/bad/SKILL.md'), JSON.stringify(fm));
   const msgs = fm.map((f) => f.message).join('\n');
   for (const want of [/name .*folder/, /harness key allowed-tools/, /Use when/, /Do not use when/, /eos-kind/]) assert.match(msgs, want);
+  // Plan 076 slice 6 (GE-01): the description's wording is reported, never a commit-blocking error; structure stays an error.
+  const sev = (re) => fm.filter((f) => re.test(f.message)).map((f) => f.severity);
+  assert.deepEqual(sev(/"Use when"/), ['warn']);
+  assert.deepEqual(sev(/"Do not use when"/), ['warn']);
+  for (const re of [/name .*folder/, /harness key allowed-tools/, /eos-kind/]) assert.deepEqual(sev(re), ['error'], String(re));
   assert.deepEqual(of(r, 'skill-size').map((f) => `${f.file}:${f.severity}`), ['playbooks/bad/SKILL.md:warn']);
   assert.match(of(r, 'skill-size')[0].message, /over 500/);
 });
@@ -186,9 +191,9 @@ test('every reference opens with a read-when line and every SKILL pointer to a r
   });
   const r = run(root, ['playbooks']);
   assert.deepEqual(of(r, 'read-when').map((f) => `${f.file}:${f.line}`).sort(), ['playbooks/_shared/run-contract.md:1', 'playbooks/p/SKILL.md:20', 'playbooks/p/references/b.md:1']);
-  // Plan 059: a file that does not say when to read it breaks progressive disclosure, so it is an error; a pointer's
-  // wording is a prose heuristic, so it only warns.
-  assert.deepEqual(of(r, 'read-when').map((f) => `${f.file}:${f.severity}`).sort(), ['playbooks/_shared/run-contract.md:error', 'playbooks/p/SKILL.md:warn', 'playbooks/p/references/b.md:error']);
+  // Plan 076 slice 6 (GE-01): a literal "Read when" line is wording, and the pointer that names a file already says when to
+  // read it, so every read-when row warns; a pointer to a missing file and an orphan stay errors (the pointer check).
+  assert.deepEqual(of(r, 'read-when').map((f) => `${f.file}:${f.severity}`).sort(), ['playbooks/_shared/run-contract.md:warn', 'playbooks/p/SKILL.md:warn', 'playbooks/p/references/b.md:warn']);
 });
 
 test('a pointer in a table row takes its "when" from a read column header or from the sentence that introduces the table', T, () => {

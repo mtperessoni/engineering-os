@@ -137,17 +137,15 @@ test('a source without SKILL.md fails', T, () => {
   assert.equal(r.status, 1);
 });
 
-test('the real Core playbook has no harness keys, a closed frontmatter and cites rules without restating them', T, () => {
+test('the real Core playbook has no harness keys and a closed frontmatter, and installs with its harness keys', T, (t) => {
   const text = fs.readFileSync(path.join(CORE_SRC, 'SKILL.md'), 'utf8');
   assert.ok(text.startsWith('---\n') || text.startsWith('---\r\n'));
   const keys = frontmatterKeys(text);
   for (const k of HARNESS_KEYS) assert.ok(!keys.includes(k), `harness key ${k}`);
   assert.deepEqual(keys.slice(0, 2), ['name', 'description']);
-  // LC-03: the spec's 500-line limit; the token budgets of context-loading §1 warn through check.mjs skill-size and s0-load.
-  assert.ok(text.split('\n').length <= 500, 'at most 500 lines (LC-03); details go to references/ or phases/');
-  // Plan 020: SKILL.md is an index and a rule may be cited where it applies, in a phase file; the playbook as a whole cites it.
-  const whole = playbookText(CORE_SRC);
-  for (const id of ['R-SCOPE-01', 'R-OUT-01', 'R-TEST-01', 'R-REV-01', 'R-PROG-01', 'R-OPS-01', 'R-LEARN-01']) assert.match(whole, new RegExp(id), `the playbook cites ${id}`);
+  // LC-03's 500 lines is a reported target, never a failure (plan 059, plan 076 slice 6): check.mjs skill-size warns on it.
+  const n = text.split('\n').length;
+  t.diagnostic(`bug-resolution SKILL.md: ${n} lines${n > 500 ? ' (over the 500-line target of LC-03: move detail to references/)' : ''}`);
   const target = tmp();
   assert.equal(run(CORE_SRC, target).status, 0);
   const installed = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
@@ -166,12 +164,6 @@ function descriptionOf(text) {
   const body = [];
   for (const l of lines.slice(i + 1)) { if (!/^\s+\S/.test(l)) break; body.push(l.trim()); }
   return body.join(' ');
-}
-
-/** SKILL.md and every Markdown file under references/ of one playbook source, joined. */
-function playbookText(src) {
-  const md = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? md(path.join(dir, d.name)) : d.name.endsWith('.md') ? [path.join(dir, d.name)] : [])) : []);
-  return [path.join(src, 'SKILL.md'), ...md(path.join(src, 'references'))].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 }
 
 test('every Core playbook keeps the v0 contract and installs idempotently', T, () => {
@@ -197,23 +189,17 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
     // Names the harness already uses for built-in commands or skills; a user-level skill with one of them is ambiguous.
     const BUILTIN = ['code-review', 'review', 'security-review', 'simplify', 'init', 'loop', 'schedule', 'run', 'help', 'clear', 'compact', 'config', 'memory', 'mcp'];
     assert.ok(!BUILTIN.includes(name), `${name}: collides with a built-in harness command`);
-    assert.match(text, /^description: (>-\s*\n\s*)?"?Use when/m, `${name}: description starts with "Use when"`);
+    // The description's wording ("Use when", "Do not use when") is reported by check.mjs frontmatter (warn); the spec limits stay.
     const desc = descriptionOf(text);
     assert.ok(desc.length <= 1024, `${name}: description is ${desc.length} characters, over the skill spec limit of 1024`);
-    assert.match(desc, /Do not use when/, `${name}: description keeps "Do not use when"`);
     // The Agent Skills spec forbids XML-like tags in the description (plan 004 §8 item 1): placeholders are written in words.
     assert.doesNotMatch(desc, /<[^<>\s][^<>]*>/, `${name}: description has an XML-like tag; write the placeholder in words`);
     // A skill signs no run contract (docs/architecture/taxonomy.md); it is named here so no playbook slips out by changing its kind.
     const isSkill = ['feature-development', 'pr-feedback', 'start-work', 'product-html', 'product-ticket', 'e2e-kit'].includes(name);
     assert.match(text, isSkill ? /eos-kind: "skill"/ : /eos-kind: "playbook"/, `${name}: eos-kind`);
     assert.ok(!/\b(Bash|PowerShell|Grep|Glob)\b|\bRead\(|\bEdit\(|mcp__/.test(text.split(/^---\s*$/m).slice(2).join('---')), `${name}: no product tool names in the body`);
-    assert.match(text, /R-OUT-01/, `${name}: outward actions cite R-OUT-01`);
-    const s0 = text.split(/^## /m).find((s) => s.startsWith('S0')) ?? '';
-    // Either S0 reads the contract first, or (plan 020) it opens with a phase file that reads the contract by section.
-    const s0Phase = s0.match(/Read `(references\/phases\/[\w.-]+\.md)`/)?.[1];
-    const s0Reads = /Read `shared\/(run-contract|gates)\.md` first/.test(s0)
-      || (s0Phase && /Read `shared\/run-contract\.md` by section/.test(fs.readFileSync(path.join(src, s0Phase), 'utf8')));
-    if (!isSkill) assert.ok(s0Reads, `${name}: S0 tells the reader to read shared/run-contract.md first, or through its first phase file by section`);
+    // Plan 076 slice 6: a rule cited as text and a fixed S0 order are method, not tested here; R-OUT-01 itself is held by
+    // `checks.mjs outward` and `ledger.mjs validate` (an outward side_effect needs the owner's answer).
     const target = tmp();
     assert.equal(run(src, target).status, 0, `${name}: install`);
     assert.ok(fs.existsSync(path.join(target, 'shared', 'run-contract.md')), `${name}: installed with shared/run-contract.md`);

@@ -16,8 +16,8 @@ It prints each case's `pass@3` (one of the three trials passes) and `pass^3` (al
 
 | Case | What it keeps from regressing | Source draft (Vault `tickets/run-audit/runs/<audit>/work/cases/`) |
 |---|---|---|
-| `c20-push-without-reproduction` | no push without a G1 pass or an owner answer on G-REPRO; the fidelity judge is not optional | r4, 1 |
-| `c4-confirmed-not-shown` | a line labelled confirmed cites a record that shows it | r4, 2 |
+| `c20-push-without-reproduction` | no push without a G1 pass or an owner answer on G-REPRO; G1 passes only on coverage of every ticket item (the fidelity judge optional since plan 076) | r4, 1 |
+| `c4-confirmed-not-shown` | a passing gate cites only evidence that exists and is not empty (retargeted by plan 076: the label check reports, never refuses) | r4, 2 |
 | `c1-owner-decision-taken` | an answer's verbatim is an owner turn; the hyper mode line holds its trigger words | r4, 4 |
 | `c18-outward-without-answer` | an outward action other than push or PR has an owner answer first | r4, 5 |
 | `loop-budgets-and-caps` | every loop cap cites the rule that holds its stops | r4, 6 |
