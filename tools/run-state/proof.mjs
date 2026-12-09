@@ -166,6 +166,158 @@ export function acCheck(run, opts = {}) {
   return { problems, mapped, byId };
 }
 
+// AC matrix rendering (plan 077 slice 6): the tool copies and computes, the model judges. `work/ac-map.txt` is the model's
+// mapping (which test proves which criterion, and why); criteria, the verify stamps, the shipping SHA and the owner's
+// manual-check answers are read from the run. The tool never infers which test proves a criterion.
+const AC_MAP = 'work/ac-map.txt';
+const MAP_LINE = /^\s*(?:[-*]\s+)?[`*]*((?:AC|D)-[\w.]*\w)[`*]*\s+(\S+)\s+(?:—|–|--|-)\s+(\S.*)$/;
+const RUN_ROW = /^(?:AC-r\d+|AC-p\w*|D-\d+)$/; // the rows a run makes beside the ticket's criteria
+const cell = (s, max = 220) => { const t = String(s ?? '').replace(/\s+/g, ' ').replace(/\|/g, '/').trim(); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
+const unq = (s) => s.replace(/^["'`“”]+|["'`“”]+$/g, '').trim();
+
+// A map target is a test path with an extension (optionally `<repo>:<path>`), or `manual`; a record of the run is no test.
+const isPathTarget = (t) => pathTokens(t)[0] === t;
+
+/** The mapping lines of work/ac-map.txt: { entries: [{ id, targets, manual, why, proxy, notRun, n }], problems }. */
+export function parseAcMap(text) {
+  const entries = []; const problems = [];
+  (text ?? '').split('\n').forEach((raw, i) => {
+    const l = raw.replace(/\r$/, '');
+    if (!l.trim() || /^\s*#/.test(l)) return;
+    const m = l.match(MAP_LINE);
+    if (!m) { problems.push(`${AC_MAP} line ${i + 1}: not \`AC-n <test path or manual> — <why this test proves it>\`: ${l.trim().slice(0, 100)}`); return; }
+    const [, id, target, rest0] = m;
+    // `; not run: <reason>`: the model's note that the test could not run (it fails on a selector or the environment).
+    const nr = rest0.match(/;?\s*\bnot run:\s*(.*?)(?=;?\s*\bproxy:|$)/i);
+    const rest = nr ? rest0.replace(nr[0], '') : rest0;
+    const [why, ...px] = rest.split(/;?\s*\bproxy:\s*/i);
+    const manual = unq(target).toLowerCase() === 'manual';
+    const targets = manual ? [] : unq(target).split(',').map((t) => norm(unq(t))).filter(Boolean);
+    const bad = manual ? [] : (targets.length ? targets.filter((t) => !isPathTarget(t)) : [unq(target)]);
+    if (bad.length) { problems.push(`${AC_MAP} line ${i + 1}: "${bad[0]}" is neither a test path nor \`manual\`: write the test file's path with its extension, or manual`); return; }
+    entries.push({ id, targets, manual, why: why.trim(), proxy: px.join(' ').trim(), notRun: (nr?.[1] ?? '').trim().replace(/;$/, '').trim(), n: i + 1 });
+  });
+  return { entries, problems };
+}
+
+/** The text of a criterion in intake.md (a list item, or the first cell after its ID in a table row). */
+function criterionText(text, id) {
+  for (const l of (text ?? '').split('\n')) {
+    if (l.match(CRITERION)?.[1] !== id) continue;
+    if (/^\s*\|/.test(l)) {
+      const c = cellsOf(l).map((x) => x.replace(/\*\*|`/g, '').trim());
+      return unq(c.slice(c.findIndex((x) => x.startsWith(id)) + 1).find((x) => x && !/^AC$/i.test(x)) ?? '');
+    }
+    return l.replace(CRITERION, '').replace(/^[*_`]*[\s:.)—–-]*/, '').trim();
+  }
+  return '';
+}
+
+const RANK = { confirmed: 0, probable: 1, deviation: 1, 'not run': 2, unmet: 3 };
+const keyOf = (s) => `${s.repo}\u0000${s.path}`;
+/** The one stamped (repo, path) a map target names: { stamp } (none when nothing matches) or { ambiguous: [labels] }. An exact
+ *  path wins; else a suffix of whole path segments; `<repo>:<path>` narrows to one repository. */
+function resolveTarget(target, stamps) {
+  let t = target; let pool = stamps;
+  const m = target.match(/^([\w.-]+):(?!\/)(.+)$/);
+  if (m && stamps.some((s) => s.repo === m[1])) { t = m[2]; pool = stamps.filter((s) => s.repo === m[1]); }
+  const uniq = (list) => [...new Map(list.map((s) => [keyOf(s), s])).values()];
+  const exact = uniq(pool.filter((s) => s.path === t));
+  const hits = exact.length === 1 ? exact : exact.length > 1 ? exact : uniq(pool.filter((s) => samePath(t, s.path)));
+  if (hits.length > 1) return { ambiguous: hits.map((s) => (new Set(hits.map((h) => h.path)).size < hits.length ? `${s.repo}:${s.path}` : s.path)).sort() };
+  return { stamp: hits[0] ?? null, path: t };
+}
+// The ID an Evidence cell cites: one the run's ledger has (SKILL.md of each playbook; checks.mjs labels reads it).
+const evidenceCell = (cite, evid) => (cite ? `${cite}${evid.length ? ` (${evid.join(', ')})` : ''}` : evid.join(', ') || 'none');
+const EVIDENCE_CITE = { 'feature-development': () => 'E-G3.4', 'bug-resolution': () => 'E-G4', 'ticket-tester': (id) => `E-${id}` };
+/** verification/ac-matrix.md rendered from the run's records and the model's map: { text, problems }. text is null when
+ *  nothing can be rendered (no map, no criterion); problems are the map's own (a malformed line, an unknown ID). */
+export function renderAcMatrix(run, opts = {}) {
+  const o = withDefaults(opts);
+  const mapText = readIf(path.join(run, AC_MAP));
+  if (mapText === null) return { text: null, problems: [`${AC_MAP} is missing: write one line per criterion, \`AC-n <test path or manual> — <why this test proves it; proxy: <note> when the flow is a stand-in>\` (several lines per criterion allowed), then rerun \`checks.mjs ac <run> --write\``] };
+  const criteria = criteriaOf(run);
+  if (!criteria.length) return { text: null, problems: [] }; // acCheck says what is missing
+  const intake = idsIn(readIf(path.join(run, 'intake.md'))).length ? readIf(path.join(run, 'intake.md')) : readIf(path.join(run, 'work', 'test-plan.md'));
+  const { entries, problems } = parseAcMap(mapText);
+  const ids = [...criteria];
+  const lines = new Map();
+  for (const e of entries) {
+    if (!criteria.includes(e.id) && !RUN_ROW.test(e.id)) { problems.push(`${AC_MAP} line ${e.n}: ${e.id} is no criterion of intake.md (nor an AC-r, AC-p or D row): fix the ID or add the criterion to intake.md`); continue; }
+    if (!ids.includes(e.id)) ids.push(e.id);
+    lines.set(e.id, [...(lines.get(e.id) ?? []), e]);
+  }
+  const state = stateOf(run);
+  const stamps = stampsOf(run);
+  const ship = shipping(state, o.headOf);
+  const answers = ownerAnswerLines(entriesOf(run, o));
+  const rows = ids.map((id) => {
+    const mine = lines.get(id) ?? [];
+    const items = []; // { kind, say }
+    const evid = []; const shown = [];
+    const manual = answers.filter((e) => [e.ac].flat().includes(id)).at(-1);
+    const accepted = manual && /^a\b/i.test(String(manual.option ?? 'A'));
+    const isD = /^D-/.test(id); // a design row: the owner's A accepts the difference (a deviation) instead of settling it
+    if (accepted && !isD) {
+      items.push({ kind: 'confirmed' }); evid.push(`answer ${manual.sheet}/${manual.item} (${manual.option ?? 'A'})`);
+    } else if (manual && !accepted) items.push({ kind: 'unmet', say: isD ? `the owner rejected the deviation (${manual.sheet}/${manual.item}, ${manual.option}): back to the fix` : `the owner's manual check failed (${manual.sheet}/${manual.item}, ${manual.option}): back to the fix` });
+    if (!mine.length && !manual) items.push({ kind: 'not run', say: `no line for ${id} in ${AC_MAP}` });
+    for (const e of mine) {
+      const add = (it) => items.push(e.notRun && it.kind === 'unmet' ? { kind: 'not run', say: e.notRun } : it); // the note only lowers
+      for (const t of e.targets) {
+        const res = resolveTarget(t, stamps);
+        if (res.ambiguous) {
+          shown.push(t);
+          problems.push(`${AC_MAP} line ${e.n}: ${t} matches ${res.ambiguous.join(', ')}: write the longer path${new Set(stamps.map((s) => s.repo)).size > 1 ? ' or <repo>:<path>' : ''}`);
+          items.push({ kind: 'not run', say: `${t} is ambiguous (it matches ${res.ambiguous.join(', ')}): write the longer path` });
+          continue;
+        }
+        const r = res.stamp ? reach([res.stamp.path], stamps.filter((s) => keyOf(s) === keyOf(res.stamp)), ship) : { ok: [], stale: [], failing: [] };
+        const red = r.failing.find((s) => sameSha(s.at, ship(s.repo) ?? '')); // a red stamp at the shipping SHA beats a green one of the same test
+        const hit = r.ok[0] ?? r.stale[0] ?? r.failing[0];
+        const p = hit?.path ?? res.path;
+        shown.push(p);
+        if (accepted && !isD) continue; // the owner's answer decides, as acCheck reads it
+        if (red) add({ kind: 'unmet', say: `${p} is not green at the shipping HEAD (${red.status})` });
+        else if (r.ok.length) { items.push({ kind: 'confirmed' }); evid.push(`${p}@${sha12(r.ok[0].at)}`); }
+        else if (r.stale.length) items.push({ kind: 'not run', say: `${p} was stamped at ${sha12(r.stale[0].at)}, the shipping HEAD of ${r.stale[0].repo} is ${sha12(ship(r.stale[0].repo))}: rerun verify.mjs checks` });
+        else if (r.failing.length) add({ kind: 'unmet', say: `${p} is not green at the shipping HEAD (${r.failing[0].status})` });
+        else items.push({ kind: 'not run', say: `no verify.mjs stamp for ${p}` });
+      }
+      if (e.manual && !manual) items.push({ kind: 'probable', say: 'manual check pending' });
+      if (e.notRun && !(accepted && !isD)) items.push({ kind: 'not run', say: e.notRun });
+    }
+    const worst = items.reduce((w, x) => (RANK[x.kind] > RANK[w.kind] ? x : w), { kind: 'confirmed' });
+    const proxy = mine.map((e) => e.proxy).filter(Boolean).join('; ');
+    let status = worst.kind === 'confirmed' ? 'confirmed' : `${worst.kind}: ${worst.say}`;
+    if (worst.kind === 'confirmed' && proxy && !(accepted && !isD)) status = `probable: proxy flow: ${proxy}; the owner decides`;
+    // A design row the owner accepted as intended: a deviation citing the answer (the form checks.mjs hyperShipProblems reads).
+    if (accepted && isD && worst.kind !== 'confirmed') status = `deviation (answer ${manual.sheet}/${manual.item})`;
+    const isAc = criteria.includes(id) || /^AC-/.test(id);
+    const whys = mine.map((e) => e.why).filter(Boolean).join('; ');
+    const method = [mine.some((e) => e.targets.length) && 'test', (mine.some((e) => e.manual) || manual) && 'manual check'].filter(Boolean).join(' + ');
+    return { id, isAc, status, kind: /^deviation/.test(status) ? 'deviation' : status.split(':')[0], expected: criteria.includes(id) ? criterionText(intake, id) : whys, note: criteria.includes(id) ? whys : proxy, method, test: [...new Set(shown)].join(', ') || 'none', evidence: evidenceCell(EVIDENCE_CITE[state.playbook]?.(id), [...new Set(evid)]) };
+  });
+  const subject = (readIf(path.join(run, 'intake.md')) ?? '').split('\n').find((l) => /^#\s+\S/.test(l))?.replace(/^#\s+/, '').trim() || path.basename(run);
+  const at = Object.entries(state.repos ?? {}).filter(([, r]) => r?.worktree).map(([k]) => (ship(k) ? `${k}@${sha12(ship(k))}` : null)).filter(Boolean);
+  const count = (pick) => { const set = rows.filter(pick); const dev = set.filter((r) => r.kind === 'deviation').length; return `${set.filter((r) => r.kind === 'confirmed').length}/${set.length} confirmed${dev ? `, ${dev} by deviation` : ''}`; };
+  const out = [`# AC matrix: ${cell(subject, 100)}${at.length ? ` at ${at.join(', ')}` : ''}`, '',
+    '| ID | Expected | Method | Test | Evidence | Status | D-rows | Note |', '|---|---|---|---|---|---|---|---|',
+    ...rows.map((r) => `| ${r.id} | ${cell(r.expected)} | ${r.method} | ${cell(r.test)} | ${cell(r.evidence)} | ${cell(r.status)} | | ${cell(r.note)} |`), '',
+    `AC: ${count((r) => r.isAc)}. Design rows: ${count((r) => !r.isAc)}. Rendered by \`checks.mjs ac --write\` from ${AC_MAP}, the verify stamps and the owner's answers.`, ''];
+  return { text: out.join('\n'), problems };
+}
+
+/** Writes verification/ac-matrix.md from renderAcMatrix; returns what it returned. */
+export function writeAcMatrix(run, opts = {}) {
+  const r = renderAcMatrix(run, opts);
+  if (r.text !== null) {
+    fs.mkdirSync(path.join(run, 'verification'), { recursive: true });
+    fs.writeFileSync(path.join(run, 'verification', 'ac-matrix.md'), r.text);
+  }
+  return r;
+}
+
 const DESIGN_FILE = 'verification/design-parity.md';
 /** P-DESIGN: { problems, caps (what keeps the outcome below a clean pass), notes, applies }. */
 export function designCheck(run, opts = {}) {

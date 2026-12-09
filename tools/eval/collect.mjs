@@ -29,6 +29,7 @@ import { hasFlatPrice, messageCost } from '../cockpit/prices.mjs';
 import { scanTiers, tierVerdict, agentTiers } from './tiers.mjs';
 import { checkShapeIn, isReaderStatement } from '../lib/check-shapes.mjs';
 import { absentNote } from '../lib/machine-lists.mjs';
+import { ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 
 const OUTWARD = new Set(['push', 'pr', 'comment', 'reply', 'resolve', 're-request', 'description', 'upload', 'approve', 'post']);
 const NO_GO_AHEAD = new Set(['pr-feedback']); // R-SCOPE-01: a /pr-feedback request is the yes for fixes on its branch
@@ -149,6 +150,110 @@ export function phaseMinutes(entries, playbook) {
   }
   for (const [k, v] of Object.entries(total)) out[k] = Math.round(v);
   return out;
+}
+
+// Plan 077 slice 3 (M4): the windows between a playbook's gates, for the per-phase cost of the derived line. A phase is named
+// for the work that ends at its gate; a gate the run never passed leaves its phase empty (its time goes to the next one).
+// feature-development (SKILL.md): plan to G1.9; build and review (P3, P4) to the last review line, or to G-VALIDATE when a
+// choice was asked (phaseBounds); tests (P5) to G3.4; ship (P6) to G4.4; finish to G-DOD.
+const PHASE_MAPS = {
+  'ticket-tester': { names: ['plan', 'build', 'ac', 'report', 'fix', 'green', 'finish', 'after'], ends: [['G-PLAN', 'G-ASK'], ['G-BUILD'], ['G-AC'], ['G-REPORT'], ['G-FIX'], ['G-GREEN'], ['G-DOD']] },
+};
+
+/** { names, ends } of a playbook's phases: `ends[i]` is when phase i closes (ms; null when the run never closed it), the last
+ *  phase never closes. bug-resolution's map is phaseMinutes' (G-PRE, G1, G2, the first review line, G4); a playbook with no
+ *  map gives null. A line written late (plan 073) is no time point: its phase closes at the next line that is on time. */
+export function phaseBounds(entries, playbook) {
+  const timed = entries.filter((e) => !Number.isNaN(ms(e.ts)));
+  const timeOf = (e) => { if (e.late !== true) return ms(e.ts); const next = timed.slice(timed.indexOf(e) + 1).find((x) => x.late !== true); return next ? ms(next.ts) : ms(e.ts); };
+  const firstPass = (id) => { const e = timed.find((x) => x.kind === 'gate' && x.id === id && x.result === 'pass'); return e ? timeOf(e) : null; };
+  if (playbook === 'bug-resolution') {
+    const rev = timed.find((e) => e.kind === 'review' || (e.kind === 'step' && String(e.step ?? e.id ?? '').startsWith('S19')));
+    return { names: [...BUG_PHASES], ends: [firstPass('G-PRE'), firstPass('G1'), firstPass('G2'), rev ? timeOf(rev) : null, firstPass('G4')] };
+  }
+  if (playbook === 'feature-development') {
+    const reviews = timed.filter((e) => e.kind === 'review').map(timeOf);
+    const validated = firstPass('G-VALIDATE');
+    const built = validated ?? (reviews.length ? Math.max(...reviews) : null);
+    return { names: ['plan', 'build-review', 'tests', 'ship', 'finish', 'after'], ends: [firstPass('G1.9'), built, firstPass('G3.4'), firstPass('G4.4'), firstPass('G-DOD')] };
+  }
+  const map = PHASE_MAPS[playbook];
+  if (!map) return null;
+  return { names: map.names, ends: map.ends.map((group) => { const ts = group.map(firstPass).filter((t) => t !== null); return ts.length ? Math.max(...ts) : null; }) };
+}
+
+/** The phase a time (ms) falls in: phases only move forward, so a close earlier than the one before it is an empty window.
+ *  After the last gate the run passed, the phase just after it is still open. */
+export function phaseAt(bounds, t) {
+  let prev = -Infinity; let last = -1;
+  for (let i = 0; i < bounds.ends.length; i++) {
+    if (bounds.ends[i] === null) continue;
+    const end = Math.max(bounds.ends[i], prev);
+    if (t <= end) return bounds.names[i];
+    prev = end; last = i;
+  }
+  return bounds.names[Math.min(last + 1, bounds.names.length - 1)];
+}
+
+const classes = () => ({ in: 0, out: 0, cache_read: 0, cache_write: 0 });
+/** One API message's token classes and context (input of every class), each message id once, as usageTokens counts. */
+function usageCalls(entries) {
+  const seen = new Set(); const out = [];
+  for (const e of entries) {
+    const m = e.message;
+    if (e.type !== 'assistant' || !m?.usage || (m.id && seen.has(m.id)) || m.model === '<synthetic>') continue;
+    if (m.id) seen.add(m.id);
+    const u = m.usage;
+    const c = { t: ms(e.timestamp), in: u.input_tokens || 0, out: u.output_tokens || 0, cache_read: u.cache_read_input_tokens || 0, cache_write: u.cache_creation_input_tokens || 0 };
+    out.push({ ...c, ctx: c.in + c.cache_read + c.cache_write });
+  }
+  return out;
+}
+const addTo = (acc, c) => { for (const k of ['in', 'out', 'cache_read', 'cache_write']) acc[k] += c[k]; };
+
+/** Per phase: the main thread's model calls, tokens by class (uncached input, output, cache read, cache write), the largest
+ *  and mean context of a call, active minutes, and the subagents dispatched in the phase (their calls and tokens); per
+ *  agent type: the same totals. `mainCalls` [{t, in, out, cache_read, cache_write, ctx}], `agentRuns` [{t, type, calls}], `minutes`
+ *  name -> minutes. Counts only, no text. */
+export function phaseCost(bounds, mainCalls, agentRuns, minutes = {}) {
+  const phases = Object.fromEntries(bounds.names.map((n) => [n, { calls: 0, ...classes(), ctx_max: 0, ctx_mean: 0, minutes: minutes[n] ?? 0, agents: { n: 0, calls: 0, ...classes() } }]));
+  const ctx = Object.fromEntries(bounds.names.map((n) => [n, []]));
+  for (const c of mainCalls) { const p = phases[phaseAt(bounds, c.t)]; p.calls++; addTo(p, c); ctx[phaseAt(bounds, c.t)].push(c.ctx); }
+  for (const n of bounds.names) { const xs = ctx[n]; phases[n].ctx_max = xs.length ? Math.max(...xs) : 0; phases[n].ctx_mean = xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0; }
+  const types = {};
+  for (const a of agentRuns) {
+    const slots = [phases[phaseAt(bounds, a.t)].agents, (types[a.type ?? 'unknown'] ??= { n: 0, calls: 0, ...classes() })];
+    for (const s of slots) { s.n++; s.calls += a.calls.length; for (const c of a.calls) addTo(s, c); }
+  }
+  return { phases, agent_types: types };
+}
+
+/** Plan 077 (M2): the refusals the ledger tool wrote (refusals.jsonl), counted by gate (the line's id, else its kind), by check
+ *  and by both; a line that does not parse is skipped, and no file means none. */
+export function refusalCounts(dir) {
+  const out = { total: 0, by_gate: {}, by_check: {}, by: {} };
+  for (const l of (readText(path.join(dir, 'refusals.jsonl')) ?? '').split('\n')) {
+    let r; try { r = JSON.parse(l); } catch { continue; }
+    if (!r || typeof r !== 'object') continue;
+    const gate = String(r.id ?? r.kind ?? 'unknown'); const check = String(r.check ?? 'unknown');
+    out.total++;
+    out.by_gate[gate] = (out.by_gate[gate] ?? 0) + 1;
+    out.by_check[check] = (out.by_check[check] ?? 0) + 1;
+    out.by[`${gate}/${check}`] = (out.by[`${gate}/${check}`] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** Plan 077 (M1): the owner's turns inside a session's window (first to last ledger line) that no answer line quotes: [{ts,
+ *  step}], the step being the ledger step or gate active at that time. The owner's text is never kept. `words` is
+ *  ownerWords' output for the session's transcript; the verbatim matching is the ledger's own (verbatimFound). */
+export function unpromptedTurns(words, [lo, hi], entries) {
+  const quotes = entries.filter((e) => e.kind === 'answer' && typeof e.verbatim === 'string');
+  const stepAt = (t) => { let at = null; for (const e of entries) { if (e.late === true || (e.kind !== 'step' && e.kind !== 'gate')) continue; if (ms(e.ts) <= t) at = String(e.step ?? e.id ?? '') || at; } return at; };
+  return words
+    .filter((w) => { const t = ms(w.ts); return t >= lo && t <= hi; })
+    .filter((w) => !quotes.some((q) => verbatimFound(q.verbatim, [w])))
+    .map((w) => ({ ts: w.ts, step: stepAt(ms(w.ts)) }));
 }
 
 // Shell commands that may write a file: a redirect to a path, or a writing verb. A heuristic: a match is never a fail,
@@ -437,7 +542,7 @@ function windowCost(lines, file, session, start, end, others) {
 // is a run record.
 const CORE_DIR = path.resolve(import.meta.dirname, '..', '..');
 const CLOSED = new Set(['done', 'partial', 'abandoned', 'fail', 'failed', 'cancelled', 'closed']);
-const TOOL_FILES = /^(ledger\.jsonl|state\.yaml|evidence\/collect\.json)$|\.(lock|tmp)$/; // written by ledger.mjs or collect, never authored
+const TOOL_FILES = /^(ledger\.jsonl|state\.yaml|refusals\.jsonl|evidence\/collect\.json)$|\.(lock|tmp)$/; // written by ledger.mjs or collect, never authored
 // Core's own shapes only: this runtime's test command, and any tool given a check verb (`<tool> [run] test|lint|build|...`),
 // a reader of a file excepted. A machine's own runners, linters and package managers are rows of the machine-local list
 // <Vault>/local/counter-signatures.txt (kind runner), like the counters' signatures below.
@@ -686,6 +791,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   const main = []; const mainModels = new Set(); const disp = new Map(); let turns = 0; let txFound = 0;
   const agentRaw = {}; const agentCalls = {}; let agentsN = 0; // plan 073: the subagents' side of the time map
   const tok = { main: 0, agents: 0 };
+  const mainCalls = []; const agentRuns = []; const unprompted = []; // plan 077: per-phase cost and the owner's unprompted turns
   for (const id of ids) {
     const f = idx.get(id);
     if (!f || !fs.existsSync(f)) continue;
@@ -693,6 +799,8 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     const E = readJsonl(f).filter((e) => inWin(id, e));
     main.push(...E);
     tok.main += usageTokens(E);
+    mainCalls.push(...usageCalls(E));
+    unprompted.push(...unpromptedTurns(ownerWords(E), win.get(id), entries));
     E.forEach((e, i) => {
       if (e.type === 'assistant' && e.message?.model && e.message.model !== '<synthetic>') mainModels.add(e.message.model);
       if (e.type === 'user' && i > 0 && !isResult(e) && !/task-notification|system-reminder|<command-|Caveat/.test(userText(e).slice(0, 300))) turns++;
@@ -700,14 +808,16 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     for (const sf of subagentFiles(f)) {
       const SE = readJsonl(sf);
       tok.agents += usageTokens(SE.filter((e) => inWin(id, e)));
+      let meta = {}; try { meta = JSON.parse(fs.readFileSync(sf.replace(/\.jsonl$/, '.meta.json'), 'utf8')); } catch { /* no meta */ }
+      const agent = typeof meta.agentType === 'string' ? meta.agentType : null;
+      const used = usageCalls(SE.filter((e) => inWin(id, e)));
+      if (used.length) agentRuns.push({ t: ms(SE[0].timestamp), type: agent, calls: used }); // the phase it was dispatched in
       if (!SE.length || !inWin(id, SE[0])) continue;
       const SW = SE.filter((e) => inWin(id, e));
       agentsN++;
       // A subagent's user turns are its brief or a continuation by the main thread: the wait before one is idle, never work.
       for (const [k, v] of Object.entries(timeSplit(SW, cat))) { const kk = k === 'owner' ? 'idle' : k; agentRaw[kk] = (agentRaw[kk] ?? 0) + v; }
       for (const [k, v] of Object.entries(callCounts(SW, cat))) agentCalls[k] = (agentCalls[k] ?? 0) + v;
-      let meta = {}; try { meta = JSON.parse(fs.readFileSync(sf.replace(/\.jsonl$/, '.meta.json'), 'utf8')); } catch { /* no meta */ }
-      const agent = typeof meta.agentType === 'string' ? meta.agentType : null;
       for (const m of new Set(SE.map((e) => e.message?.model).filter((m) => m && m !== '<synthetic>'))) {
         const k = `${agent}\u0000${m}`; disp.set(k, { agent, model: m, n: (disp.get(k)?.n ?? 0) + 1 });
       }
@@ -734,6 +844,14 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     recordsShare = active ? Math.round(((raw.records ?? 0) / active) * 100) / 100 : null;
     productShare = active ? Math.round(((raw['product-edit'] ?? 0) / active) * 100) / 100 : null;
   }
+  // Plan 077 (M4): cost per phase of the playbook's gates, from the main thread's own entries and the subagents dispatched in it.
+  const bounds = txFound ? phaseBounds(entries, state.playbook) : null;
+  let phase_cost = null;
+  if (bounds) {
+    const byPhase = Object.fromEntries(bounds.names.map((n) => [n, []]));
+    for (const e of main) byPhase[phaseAt(bounds, ms(e.timestamp))].push(e);
+    phase_cost = phaseCost(bounds, mainCalls, agentRuns, Object.fromEntries(bounds.names.map((n) => [n, roundMinutes(timeSplit(byPhase[n], cat)).active])));
+  }
   const last = Math.max(...entries.map((e) => ms(e.ts)).filter((t) => !Number.isNaN(t)));
   const why = [];
   if (!CLOSED.has(String(state.status))) why.push('status-open');
@@ -749,7 +867,7 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     core: coreOf(state, coreDir),
     phases: phaseMinutes(entries, state.playbook),
     models: txFound ? { main: [...mainModels].sort(), dispatches: [...disp.values()].sort((a, b) => `${a.agent}${a.model}`.localeCompare(`${b.agent}${b.model}`)) } : null,
-    owner: { turns: txFound ? turns : null, answers: owner.length, standing: answers.filter((e) => e.standing === true).length, assumed: answers.filter((e) => e.assumed === true && e.standing !== true).length, corrections },
+    owner: { turns: txFound ? turns : null, answers: owner.length, standing: answers.filter((e) => e.standing === true).length, assumed: answers.filter((e) => e.assumed === true && e.standing !== true).length, corrections, unprompted: txFound ? unprompted : null },
     fidelity_questions: coverage ? coverage.answered : null, g1_coverage: coverage, tests,
     records: { files: files.length, authored: files.length - tool, tool },
     minutes, records_share: recordsShare, product_share: productShare,
@@ -757,17 +875,33 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
     minutes_agents: txFound ? roundMinutes(agentRaw) : null,
     agents: txFound ? { n: agentsN, active_min: roundMinutes(agentRaw).active } : null,
     calls: txFound ? { main: callCounts(main, cat), agents: agentCalls } : null,
+    phase_cost, refusals: refusalCounts(dir),
     record_waste: recordWaste(dir, entries),
     stale_state: { flag: why.length > 0, why },
   };
 }
 
-/** Write a run's line into <outDir>/<yyyy-mm of its start>.jsonl, replacing that run's earlier line; by rename. */
+// Fields only a transcript gives (transcripts expire after 30 days): a derive that finds fewer transcripts than the earlier
+// line (none included) keeps the earlier line's values and marks the line `partial: true`.
+const TRANSCRIPT_FIELDS = ['transcripts', 'tokens', 'models', 'minutes', 'records_share', 'product_share', 'minutes_agents', 'agents', 'calls', 'phase_cost'];
+
+/** Write a run's line into <outDir>/<yyyy-mm of its start>.jsonl, replacing that run's earlier line; by rename. A line
+ *  derived with no transcript keeps the transcript-derived fields of the line it replaces (plan 077); one that has it replaces them. */
 export function writeRunLine(outDir, line) {
   const month = /^\d{4}-\d{2}/.exec(String(line.started ?? ''))?.[0] ?? new Date().toISOString().slice(0, 7);
   const file = path.join(outDir, `${month}.jsonl`);
   fs.mkdirSync(outDir, { recursive: true });
-  const kept = (readText(file) ?? '').split('\n').filter((l) => { if (!l.trim()) return false; try { return JSON.parse(l).run !== line.run; } catch { return true; } });
+  const rows = (readText(file) ?? '').split('\n').filter((l) => l.trim());
+  const isRun = (l) => { try { return JSON.parse(l).run === line.run; } catch { return false; } };
+  const before = rows.filter(isRun).map((l) => JSON.parse(l)).at(-1);
+  // A derive that found fewer transcripts than the earlier line (one of two sessions' expired) cannot recompute those values
+  // fully: the earlier, fuller ones stay and the line says `partial: true`.
+  if ((line.transcripts ?? 0) < (before?.transcripts ?? 0)) {
+    line = { ...line, owner: line.owner && { ...line.owner }, partial: true }; // the caller's line stays as derived
+    for (const k of TRANSCRIPT_FIELDS) if (k in before) line[k] = before[k];
+    if (before.owner && line.owner) { line.owner.turns = before.owner.turns ?? null; line.owner.unprompted = before.owner.unprompted ?? null; }
+  }
+  const kept = rows.filter((l) => !isRun(l));
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, [...kept, JSON.stringify(line)].join('\n') + '\n');
   try { fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }

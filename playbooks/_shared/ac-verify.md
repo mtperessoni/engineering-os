@@ -2,7 +2,7 @@
 
 Read when: the run picks a proof method for its acceptance items (the go-ahead sheet, or ticket-tester's test plan), or reaches its first AC verification (bug-resolution, ticket-tester). This is the one method and matrix format.
 
-AC-V takes the approved acceptance items (bug-resolution: the ticket's expected behaviour plus the go-ahead's rows), the HEAD SHA of each repository and `<run>`, and writes `verification/ac-matrix.md`.
+AC-V takes the approved acceptance items (bug-resolution: the ticket's expected behaviour plus the go-ahead's rows), the HEAD SHA of each repository and `<run>`, and writes `work/ac-map.txt` (the judgment, §4); `checks.mjs ac <run> --write` renders `verification/ac-matrix.md` from it.
 
 **The bar** (P-AC, `docs/standards/playbook-authoring/outcome-contract.md` §2): every criterion of the ticket, those its comments changed included, is met by the code at the commit that ships. `checks.mjs ac <run>` (inside `checks.mjs proof`, the proof gate's refusal) reads each `AC-<n>` of `intake.md`, finds its row in the matrix, and refuses while the row names no test that `verify.mjs` stamped green at the shipping SHA and no owner's manual-check answer covers it (§4); its message names each unmapped or stale criterion and how to proceed. Work with a user interface proves its design the same way, through `shared/design-parity.md` §6.
 
@@ -58,9 +58,20 @@ A criterion a user can observe in the UI is proved where the user sees it, becau
 
 ## 4. The matrix
 
+**The run writes `work/ac-map.txt`, the tool renders the matrix.** You judge which test proves which criterion and why; `node "$EOS_CORE/tools/run-state/checks.mjs" ac <run> --write` copies and computes the rest (the criterion's text from `intake.md`, the stamp of each test from the verify block, the owner's manual-check answers, the status, the counts) into `verification/ac-matrix.md`, overwriting it, then runs the check and exits as `ac` does. One line per criterion and test, blank lines and `#` comments ignored; several lines per criterion are allowed and its status is the worst of them:
+
+```
+AC-1 tests/foo.regression.spec.ts — regression 5/5, red at the base for the reported reason (E-G1)
+AC-2 src/foo.test.ts,e2e/foo.spec.ts — unit for the rule, e2e for what the screen shows
+AC-3 src/bar.test.ts — unit + manual check; proxy: the stubbed call stands in for the live one
+AC-4 manual — the owner checks the export on the ship sheet
+D-1 e2e/parity/foo.parity.spec.ts — measures the title's size and colour against the token
+```
+
+The format is `<ID> <test path | manual> — <why this test proves it>[; proxy: <note>][; not run: <reason>]`: the dash is `—`, `–`, `--` or `-` between spaces; several paths are comma-separated with no space; a path may be the one `verify.mjs` ran or its trailing whole segments, and the matrix shows the stamped one; a path that fits more than one stamped path, or the same path in two repositories, is refused until you write the longer path or `<repo>:<path>`. A red stamp of the path at the shipping SHA makes the row `unmet`. `; not run: <reason>` is for a test that failed for a reason that is not the product (a selector, the environment: an `X-REPEAT`): it turns that line's red into `not run` (BLOCKED in a ticket-tester verdict, not FAIL) and never makes a row better than `not run`, so the reason must name its evidence (the `X-REPEAT` or `E-` ID). `AC-r<n>`, `AC-p` and `D-<n>` lines make rows beside the criteria; any other ID that is not in `intake.md` is refused. The method (`unit`, `e2e`, `regression N/N`, `parity`, §1) goes in the why. A planned test may be written to the map as soon as the method is chosen (before any result is seen), and its row stays `not run` until the test is stamped; the status is never typed. The tool does not fill the D-rows column or `verification/design-parity.md`: write each parity spec there by hand (`shared/design-parity.md` §6). The matrix below is the format it renders, and the shape a row by hand would take where the tool cannot run.
+
 ```markdown
 # AC matrix: <subject> at <repo>@<HEAD short SHA>[, <repo>@<short SHA>]
-Last review round read: <short SHA> (review <N>/M). Same as HEAD: <yes | no: only tests added since>   (final verification only; `checks.mjs review` checks it from the last `review` line's `head`; any other change since reruns the review)
 
 | ID | Expected | Method | Test | Evidence | Status | D-rows | Note |
 |---|---|---|---|---|---|---|---|
@@ -69,16 +80,16 @@ Last review round read: <short SHA> (review <N>/M). Same as HEAD: <yes | no: onl
 | AC-r1 | <adjacent flow the change touches> | e2e | <e2e spec path> | E-AC-r1 (evidence/ac-r1.txt) | confirmed | | |
 | AC-p | <parity with the design source> | parity + capture | <parity spec path> | E-AC-p (verification/design-parity.md, evidence/ac-p.png) | confirmed | D-5 | |
 | AC-3 | <criterion, no UI runner bound> | unit + manual check (default, go-ahead item 4) | <unit test path> | E-AC-3 (evidence/ac-3-unit.txt) | probable: manual check pending | | <what the owner checks> |
-| D-4 | <design row> | none | none | answer item 5 (B) | deviation | D-4 | <what differs> |
+| D-4 | <design row> | parity | <parity spec path> | answer final/5 (A) | deviation (answer final/5) | D-4 | <what differs> |
 
-AC: 4/5 confirmed, 1 probable: manual check pending. Parity: 5/6 by rows, 1 by deviation.
+AC: 4/5 confirmed. Design rows: 1/2 confirmed, 1 by deviation.
 ```
 
 - IDs: `AC-n` the ticket's or the approved items; `AC-n.k` a case derived from a business rule of `AC-n`, in runs before plan 066 (the QA layer reports what lies beyond the criteria as findings `F<n>`, `shared/qa.md`); `AC-r<n>` an adjacent flow (regression); `AC-p` design parity, only when the run has a design source (its screens, states and breakpoints are the rows of `verification/design-parity.md`); `D-<n>` a design row.
 - **Test**: each row names the test or spec that proves it, by the path `verify.mjs` ran (§1a, **Stamped at the shipping SHA**); `checks.mjs ac` maps a criterion to its test through this cell, in any column of the row.
 - **The row's test reaches the state it names**: a row for a transient state (loading, an error, an empty list) cites a test that holds the app in that state and asserts it there (a delayed or forced response), never one that only renders the final state.
 - **A retest row** (a proof that the defect is gone, posted or shown as the proof) states "without the fix: <result>" and "with the fix: <result>"; equal or empty values make the row `probable`.
-- **Met** means `confirmed` at the current HEAD, its test stamped green by `verify.mjs` at the shipping SHA. Each row also gets an `evidence` ledger line with its ID, claim, status, artifact and `kind`.
+- **Met** means `confirmed` at the current HEAD, its test stamped green by `verify.mjs` at the shipping SHA. Each row also gets an `evidence` ledger line with its ID, claim, status, artifact and `kind`, except in feature-development, where the matrix rows and the G3.4 gate line are the record and a label cites `E-G3.4`.
 - **Manual check pending** counts as met at the final-verification gate (bug G4) only when the go-ahead approved the "unit + manual check" default for that row and its unit test is green at HEAD, or when that playbook's verification step sends the row there. The ship sheet then carries one item per such row; the owner's answer is recorded as an `answer` line carrying `ac: <AC-n>` (what `checks.mjs ac` maps the criterion to), and an A adds an `evidence` line (kind `check`, artifact the answer) that turns the row `confirmed`. A B (the check fails) is an unmet row: back to the fix step under the playbook's loop. Until answered, every sheet and report counts these rows apart from the confirmed ones.
 - A HEAD that moves after a row was proven makes that row stale: rerun it, or only the touched rows when the diff since the proof clearly cannot reach the others (say which). `checks.mjs ac` names every criterion whose test was stamped at another SHA than the shipping one.
 

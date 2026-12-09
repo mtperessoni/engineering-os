@@ -129,6 +129,19 @@ test('a merged ticket keeps its core files, sheets, ship bodies, pins, G1.md and
   assert.deepEqual(scan({ vault: v, now: NOW }).items, [], 'a pruned run is not listed again');
 });
 
+test('a merged ticket keeps the audit records: briefs, review rounds, findings, final.md, the design record and refusals (plan 077 M11)', T, () => {
+  const v = vault();
+  const d = run(v, 'ABC-7', 'feature-development-r1', 'done');
+  remote(v, 'ABC-7', ['merged']);
+  const audit = ['subagents/executor-brief.md', 'subagents/review-r1.txt', 'subagents/review-r2.txt', 'evidence/F1.md', 'evidence/Q2.md', 'evidence/final.md', 'verification/design-parity.md', 'refusals.jsonl'];
+  const gone = ['subagents/executor-report.txt', 'subagents/review-brief.txt', 'evidence/E-9.md', 'evidence/F1.txt', 'verification/other.md', 'work/notes.md'];
+  for (const f of [...audit, ...gone]) put(v, `${d}/${f}`, `# ${f}`);
+  const map = scan({ vault: v, now: NOW });
+  apply({ map, vault: v, today: '2026-11-10' });
+  for (const f of audit) assert.ok(exists(v, `${d}/${f}`), `${f} is kept`);
+  for (const f of gone) assert.ok(!exists(v, `${d}/${f}`), `${f} goes`);
+});
+
 test('a ticket is not merged while a PR is open, none is merged, or one of its runs is open', T, () => {
   const v = vault();
   run(v, 'ABC-4', 'bug-resolution-r1', 'done'); remote(v, 'ABC-4', ['merged', 'open']);

@@ -45,18 +45,14 @@ Status by record: `red` is `confirmed` (with a forced condition, the claim names
 ```markdown
 # E-S17 {repository}
 - Promoted: evidence/repro/{file} -> {tracked path} ({unchanged | form changed: how})
-- Red at the base {sha12}: {E-G1 holds, test unchanged | rerun: k/N red, failing assertion as E-G1}
-- Green at HEAD {sha12}: {N}/{N}, command {command}, output {file}
-- {Only when a review fix changed the test} Red at the base again after round {n}: {k}/{N}, failing assertion as E-G1, in {the kept base tree | a base tree remade at {sha12}}, output {file} | No new red ({what changed}; `assets/fix-brief.md` Acceptance item 2), E-G1 holds
 ```
 
-One `evidence` line, `kind: check`. A promoted test that no longer fails at the base for the E-G1 reason is not a regression test; the step reopens the go-ahead.
+One `evidence` line, `kind: check`. The `Promoted:` line is the only content: `verify.mjs` and `checks.mjs` read it to find the test. The red at the base, the green at HEAD and the red again after a review fix that changed the test are the regression row of the `verify.mjs checks` block, which reruns them (the first red is E-G1), so no row of this file repeats them. A promoted test that no longer fails at the base for the E-G1 reason is not a regression test; the step reopens the go-ahead.
 
 ## 4. `evidence/final.md`: the final verification
 
 ```markdown
 # Final verification at {repo}@{sha12}[, {repo}@{sha12}]
-Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: the commits since need no review under G4's rule, because {why}; else G4 fails}
 <!-- verify:begin repo={repo} head={sha12}[ clean] -->
 | Check | Command | Status | Result | vs baseline |
 |---|---|---|---|---|
@@ -67,8 +63,6 @@ Last review round read: {sha12} (review {N}/5). Same as HEAD: {yes | no: the com
 | Build | {build_cmd} | {pass | fail | not run: reason} | {exit code} | none |
 | Full suite | {the exact command} | {pending | pass | fail} | at {sha12}: {exit code, failing count} | {...} |
 <!-- verify:end -->
-| QA layer (written by the main thread, `shared/qa.md`) | {subagents/qa.txt; specs} | {verdict line; Q<n> by judged severity and cause} | {caused Critical or High | none} | {judged `already there`: IDs} |
-| AC matrix | verification/ac-matrix.md | {n}/{m} confirmed | | |
 ```
 
-The block between the `verify` markers is written only by `verify.mjs` (`checks`, then `suite`), never by hand; a rerun rewrites it and keeps every other line. The related tests are every test that imports a touched file, the changed tests and the approved list's tests. A failure compares with the `baseline` line by its ID, each kind on its own: a test is `<file> > <test name>` (a bare `<file>` only when the runner names no test), a type error `<file>: TS<code>: <message>`, a lint failure `lint: <file>: <rule>` (`shared/workspace.md` §3, item 5). The regression and the full suite never pass G4 as `not run`, unless bound as `kind: none`; with `repro_open`, every row but the regression's still holds. A check the bindings cannot run says `not run: <reason>` in Status and is listed on the ship sheet; G4 passes only when no row fails or is pending, the suite ran at the block's HEAD, and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`. A spec written at step 20 is a check, never the regression test; `checks.mjs g4` reads this record: a line must name the test of `G1.md` (or the one `E-S17.md` promoted it to) with its result green at HEAD.
+The file holds the tool's block only. The review's HEAD is its `review` line (`checks.mjs review` compares it with this HEAD; a later commit that changes a non-test file reruns the review), the QA verdict and its findings are in `subagents/qa.txt` and the AC matrix's notes, and the matrix's counts are `verification/ac-matrix.md`'s own. The block between the `verify` markers is written only by `verify.mjs` (`checks`, then `suite`), never by hand; a rerun rewrites it and keeps every other line. The related tests are every test that imports a touched file, the changed tests and the approved list's tests. A failure compares with the `baseline` line by its ID, each kind on its own: a test is `<file> > <test name>` (a bare `<file>` only when the runner names no test), a type error `<file>: TS<code>: <message>`, a lint failure `lint: <file>: <rule>` (`shared/workspace.md` §3, item 5). The regression and the full suite never pass G4 as `not run`, unless bound as `kind: none`; with `repro_open`, every row but the regression's still holds. A check the bindings cannot run says `not run: <reason>` in Status and is listed on the ship sheet; G4 passes only when no row fails or is pending, the suite ran at the block's HEAD, and every `not run` is a default the sheet shows. One `evidence` line `E-S20`, `kind: check`, written before the G4 gate line, which cites it; the ship sheet's Final verification line cites `E-S20`. A spec written at step 20 is a check, never the regression test; `checks.mjs g4` reads this record: a line must name the test of `G1.md` (or the one `E-S17.md` promoted it to) with its result green at HEAD.

@@ -147,3 +147,69 @@ test('formatOutcomes: one block per project, a rate with nothing behind it reads
   const text = formatOutcomes(outcomes([run({ run: 'r-1', status: 'running' })]));
   assert.match(text, /first-pass acceptance: n\/a \(0\/0\)/);
 });
+
+// --- plan 077 slice 3 (M3): escaped defects per done run ---------------------------------------------------------------
+
+const mk = (subject, name, state, ledger) => {
+  const dir = path.join(projects, 'esc', 'tickets', subject, 'runs', name);
+  w(path.join(dir, 'state.yaml'), Object.entries(state).map(([k, v]) => `${k}: ${v}\n`).join(''));
+  w(path.join(dir, 'ledger.jsonl'), ledger.join(''));
+};
+const done = (playbook, subject, started, extra = {}) => ({ playbook, subject, status: 'done', started: `"${started}"`, ...extra });
+mk('S1', 'feature-development-r1', done('feature-development', 'S1', '2026-11-02T10:00:00Z', { previous: '~' }), [
+  line({ kind: 'answer', sheet: 'ship', item: '1', ac: 'AC-1', option: 'B', verbatim: 'it still fails by hand' }),
+  line({ kind: 'answer', sheet: 'ship', item: '2', ac: 'AC-2', option: 'A', verbatim: 'works' }),
+  line({ kind: 'answer', sheet: 'ship', item: '3', ac: 'AC-3', option: 'B', verbatim: 'no' }),
+  line({ ts: '2026-11-02T10:20:00Z', kind: 'answer', sheet: 'ship', item: '4', ac: 'AC-3', option: 'A', verbatim: 'now it works' }), // the last answer of AC-3 is A
+]);
+mk('S1', 'feature-development-r2', done('feature-development', 'S1', '2026-11-03T10:00:00Z', { previous: 'feature-development-r1' }), [line({ ts: '2026-11-03T10:05:00Z', kind: 'gate', id: 'G-DOD', result: 'pass', evidence: 'E-1' })]);
+mk('S1', 'ticket-tester-r1', done('ticket-tester', 'S1', '2026-11-05T10:00:00Z'), [line({ ts: '2026-11-05T10:30:00Z', kind: 'gate', id: 'G-REPORT', result: 'pass', verdict: 'FAIL', evidence: 'E-1' })]);
+mk('S2', 'bug-resolution-r1', done('bug-resolution', 'S2', '2026-11-02T10:00:00Z'), [line({ kind: 'gate', id: 'G4', result: 'pass', evidence: 'E-1' })]);
+mk('S3', 'feature-development-r1', done('feature-development', 'S3', '2026-11-02T10:00:00Z'), [line({ kind: 'gate', id: 'G-DOD', result: 'pass', evidence: 'E-1' })]);
+mk('S3', 'ticket-tester-r1', done('ticket-tester', 'S3', '2026-11-06T10:00:00Z'), [line({ ts: '2026-11-06T10:30:00Z', kind: 'gate', id: 'G-REPORT', result: 'pass', verdict: 'PASS WITH NOTES', evidence: 'E-1' })]);
+mk('S4', 'bug-resolution-r1', done('bug-resolution', 'S4', '2026-11-02T10:00:00Z'), [line({ kind: 'gate', id: 'G4', result: 'pass', evidence: 'E-1' })]);
+mk('S4', 'ticket-tester-r1', done('ticket-tester', 'S4', '2026-11-06T10:00:00Z'), [line({ ts: '2026-11-06T10:30:00Z', kind: 'gate', id: 'G-REPORT', result: 'pass', verdict: 'blocked (provisional)', evidence: 'E-1' })]);
+
+test('readRuns: the escape signals come from the records: previous, the stated verdict, the manual checks other than A', T, () => {
+  const runs = readRuns({ projects, project: 'esc' });
+  const r1 = runs.find((r) => r.run.endsWith('S1/runs/feature-development-r1'));
+  assert.equal(r1.previous, null);
+  assert.deepEqual(r1.manual_other, ['AC-1'], 'the last answer of an item decides, as proof.mjs reads it');
+  assert.equal(runs.find((r) => r.run.endsWith('S1/runs/feature-development-r2')).previous, 'feature-development-r1');
+  assert.equal(runs.find((r) => r.run.endsWith('S1/runs/ticket-tester-r1')).verdict, 'FAIL');
+  assert.equal(runs.find((r) => r.run.endsWith('S4/runs/ticket-tester-r1')).verdict, 'blocked (provisional)');
+});
+
+test('outcomes: escaped defects per done run: a rerun naming the run, a failing test run on its subject, a manual check other than A', T, () => {
+  const [p] = outcomes(readRuns({ projects, project: 'esc' }));
+  assert.equal(p.closed, 8);
+  // done runs: 8. S1 fd-r1: rerun by fd-r2 + manual AC-1 = 2. S1 fd-r2: ticket-tester FAIL = 1.
+  // S4 bug-resolution: the tester was BLOCKED (not run): reported apart, not an escaped defect. S3: PASS WITH NOTES is no escape; the tester runs themselves are not escaped.
+  assert.deepEqual(p.escaped.by, { rerun: 1, tester: 1, manual: 1 });
+  assert.equal(p.escaped.blocked, 1);
+  assert.deepEqual([p.escaped.defects, p.escaped.runs, p.escaped.of, p.escaped.per_run], [3, 2, 8, 0.375]);
+  assert.deepEqual(p.escaped.detail.map((d) => [d.run.split('/').slice(-3).join('/'), d.kind, d.ref]).sort(), [
+    ['S1/runs/feature-development-r1', 'manual', 'AC-1'], ['S1/runs/feature-development-r1', 'rerun', 'feature-development-r2'],
+    ['S1/runs/feature-development-r2', 'tester', 'ticket-tester-r1'],
+  ].sort());
+  assert.match(formatOutcomes([p]), /escaped defects per done run: 0\.38 \(3 defects in 2 of 8 done runs; rerun 1, tester 1, manual 1; 1 tester verdict BLOCKED, not counted\)/);
+});
+
+test('outcomes: a run still open, or a later run of another playbook, is no escape; no done run gives a null rate', T, () => {
+  const open = run({ run: 'p/tickets/S1/runs/feature-development-r1', playbook: 'feature-development', status: 'running' });
+  const later = run({ run: 'p/tickets/S1/runs/bug-resolution-r2', playbook: 'bug-resolution', previous: 'feature-development-r1', started: '2026-11-03T10:00:00Z' });
+  const [p] = outcomes([open, later]);
+  assert.deepEqual([p.escaped.defects, p.escaped.of], [0, 1]);
+  assert.deepEqual(outcomes([open])[0].escaped, { defects: 0, runs: 0, of: 0, per_run: null, by: { rerun: 0, tester: 0, manual: 0 }, blocked: 0, detail: [] });
+});
+
+test('outcomes: only feature-development and bug-resolution reruns escape; a pr-review or ticket-tester rerun (previous:) is no defect', T, () => {
+  const at = (n) => `2026-11-0${n}T10:00:00Z`;
+  const runs = [
+    run({ run: 'p/tickets/S1/runs/pr-review-r1', playbook: 'pr-review', started: at(1) }), run({ run: 'p/tickets/S1/runs/pr-review-r2', playbook: 'pr-review', previous: 'pr-review-r1', started: at(2) }),
+    run({ run: 'p/tickets/S2/runs/ticket-tester-r1', subject: 'S2', playbook: 'ticket-tester', started: at(1) }), run({ run: 'p/tickets/S2/runs/ticket-tester-r2', subject: 'S2', playbook: 'ticket-tester', previous: 'ticket-tester-r1', started: at(2) }),
+    run({ run: 'p/tickets/S3/runs/bug-resolution-r1', subject: 'S3', playbook: 'bug-resolution', started: at(1) }), run({ run: 'p/tickets/S3/runs/bug-resolution-r2', subject: 'S3', playbook: 'bug-resolution', previous: 'bug-resolution-r1', started: at(2) }),
+  ];
+  const [p] = outcomes(runs);
+  assert.deepEqual(p.escaped.detail.map((d) => [d.run.split('/').at(-1), d.kind]), [['bug-resolution-r1', 'rerun']]);
+});

@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs shell and git; a tracker connector, end-to-end browser tooling and a design source when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.12.0"
+  eos-version: "0.13.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "Plan 004 (2026-11-06): the owner's bug loop, reproduction first. Plans 020 and 2026-11-09/10 field runs (EFF-22, EFF-26, EFF-34): the noisy phases in subagents, exploring before writing specs. Plan 056: the ticket's items as the oracle. Plan 073: proof by verify.mjs. Plan 076: rewritten as an outcome contract, with a design bar it lacked."
@@ -52,6 +52,7 @@ G4 needs `checks.mjs g4 <run>` and `checks.mjs proof <run>` (the verify block, `
 - A git-ignored `repro` folder hides from `git status --porcelain`: clear it with `--ignored` before the baseline, or its red enters the baseline (step 16, `references/phases/p4-fix.md`, read at P4).
 - Intercepting the response of the server the fix changes proves nothing about the fix: intercept only to prove how a screen handles a response (step 20, `references/phases/p6-verify.md`, read at P6).
 - What a bug fix breaks is most often a caller outside the reproduced flow: list each caller of what the fix changes before choosing an option (step 15, `references/phases/p3-go-ahead.md`, read at P3).
+- Every difference between a criterion and the design (copy, or a size, colour, spacing, state or layout a criterion names) is a go-ahead item 8 showing both sides (the criterion's value, the design's value, its frame link or capture path), "owner decides", no recommendation: "exactly like the design" never settles it and an "ok" does not take it (`shared/design-parity.md` §1, `shared/sheets.md` §5a). One found after the go-ahead stops the run and is asked at once, not left for the ship sheet (plan 061; plan 076's eval; plan 077).
 - An intermittent bug, red k of N at the base: the default rerun count proves little against a low rate, so propose a higher one, or a test that forces the race, on the go-ahead with its reason (plan 076, decision 7).
 
 ## Stops
@@ -68,22 +69,22 @@ Step numbers are the ledger's IDs (`S<n>`), not an order: the order follows what
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet`, `shared/estimating.md` |
-| P1 Reproduce first | the pre-flight of owner inputs; the red reproduction test | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md`, `shared/knowledge.md`, `assets/investigate-brief.md`, `shared/subagents.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
+| P0 Start | project, run state, bindings, intake, read-only footing, scope line | none | read at entry: `references/phases/p0-start.md` (start), `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet`, `shared/estimating.md`; `shared/run-contract.md §1a` only when the request names several subjects, `shared/run-contract.md §2d` only when a binding is missing, `shared/run-contract.md §4e` only when the run folder, its name or its recorded actor is in question |
+| P1 Reproduce first | the pre-flight of owner inputs; the red reproduction test | G-PRE human, only when an input is missing; G1 evidence, or G-REPRO human when it cannot run | read at entry: `references/phases/p1-reproduce.md` (its first section; the reproducer reads steps 7 and 9), `shared/knowledge.md`, `assets/investigate-brief.md`, `shared/subagents.md`; the sheet files of P3 only when G-PRE or G-REPRO fires |
 | P2 Diagnose | the cause from discriminating checks, attribution, the design reference, the fix options with their callers | G-HANDOFF human, only when another team owns the cause | read at entry: `references/phases/p2-diagnose.md`, `assets/diagnose-brief.md` |
-| P3 Map the fixes | the go-ahead sheet | G2 human (hyper mode: the standing answer, unless a stop of step 15 holds) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1`, `shared/design-parity.md §5` |
+| P3 Map the fixes | the go-ahead sheet | G2 human (hyper mode: the standing answer, unless a stop of step 15 holds) | read at entry: `references/phases/p3-go-ahead.md`, `shared/sheets.md`, `shared/run-contract.md §6a`, `references/messages.md`, `assets/go-ahead.md`, `shared/ac-verify.md §1`, `shared/design-parity.md §5` |
 | P4 Fix | the regression test red then green; the smallest change; related checks | none | read at entry: `references/phases/p4-fix.md` (its first section; the subagent reads the steps), `assets/fix-brief.md`; `shared/workspace.md` only when the main thread makes the fix tree |
 | P5 Review | [R-REV-01] over the fix diff, with the reproduction evidence | review N/5 | read at entry: `references/phases/p5-review.md`, `shared/review-brief.md` |
 | P6 Final verification | every proof bar at the HEAD that ships | G4 evidence | read at entry: `references/phases/p6-verify.md` (the subagent reads `shared/ac-verify.md` and `shared/design-parity.md`) |
 | P7 Ship | the ship sheet and the outward items the owner answers | G5 human | read at entry: `references/phases/p7-ship.md`, `assets/ship.md`, `assets/ticket-comment.md`, `shared/outward.md` |
-| Finish | cleanup, report, closed state | G-DOD, G-LEARN | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/closing.md` |
+| Finish | cleanup, report, closed state | G-DOD, G-LEARN | read at entry: `references/phases/finish.md`, `shared/dod.md §1`, `shared/dod.md §2`, `shared/dod.md §4`, `shared/dod.md §5`, `shared/closer-brief.md` (the closer reads `shared/dod.md §3`, `assets/closing.md` and `shared/final-message.md`); `shared/dod.md §3` only when no closer ran, `assets/closing.md` only when no closer ran |
 
 ## S0 Start
 
 0. **Read** `references/phases/p0-start.md` and the contract parts, as `phase.mjs` prints them.
 1. **Project** per contract §1.
 2. **Run state** per contract §4.
-3. **Bindings** into `intake.md`.
+3. **Bindings**; each default taken goes on the go-ahead's Defaults line, `E-S3`.
 4. **Intake** to `intake.md`.
 5. **Read-only footing** in `E-S5`.
 6. **Scope line**, with the estimate in `E-S6`.

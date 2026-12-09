@@ -12,6 +12,34 @@
 //   node checks.mjs budget <run>                                       prints elapsed_min; exit 1 at or past stop_at_min (X-BUDGET)
 // Plan 076 slice 5, the proof bars at the shipping SHA (proof.mjs; each exits 1 naming what is missing and how to proceed):
 //   node checks.mjs ac <run>        every acceptance criterion maps to a test verify.mjs stamped green at the shipping SHA, or to the owner's manual check
+//   node checks.mjs ac <run> --write   first renders verification/ac-matrix.md from the model's mapping (plan 077 slice 6), then runs
+//                                   the same check and exits as `ac` does. The tool copies and computes; the model judges which test proves
+//                                   which criterion and why, and the tool never infers it. Inputs: the criteria (intake.md, else
+//                                   work/test-plan.md), the verify block's green stamps at the shipping SHA (evidence/final.md), the owner's
+//                                   manual-check answer lines (`ac: AC-n`) and the model-written file work/ac-map.txt, one line per
+//                                   criterion, several lines per criterion allowed, blank lines and `#` comments ignored:
+//                                     AC-n <test path or manual> — <why this test proves it>[; proxy: <note>][; not run: <reason>]
+//                                     D-n  <parity spec path>    — <what the spec measures for this design row>
+//                                   The dash is `—`, `–`, `--` or `-` between spaces; the path is written as the model knows it: a
+//                                   suffix of the path verify.mjs ran, on whole path segments (`login.spec.ts` is not `mylogin.spec.ts`);
+//                                   a target that fits more than one stamped path or repository is refused as ambiguous (write the longer
+//                                   path, or `<repo>:<path>`); a target that is neither a path with an extension nor `manual` is refused
+//                                   as malformed. Several paths comma separated without spaces. AC-r<n>, AC-p and D-<n> lines make rows
+//                                   beside the criteria; any other ID not in intake.md is refused. One row per ID: its status is the worst
+//                                   of its lines: `confirmed` (every mapped test green at the shipping SHA, or the owner's manual check A),
+//                                   `probable: manual check pending` or `probable: proxy flow` (a `proxy:` note stays open until the
+//                                   owner's answer), `not run: ...` (no line, no stamp, stamped at another SHA, or the line's own
+//                                   `; not run: <reason>` note: a test that cannot run, as it fails on a selector or the environment,
+//                                   which can only lower a status to not run, never raise it, and never hides another line's red) or
+//                                   `unmet: ...` (a test red at the shipping SHA, even when another stamp of it is green, or a manual check B).
+//                                   A D-n row the owner accepted (an answer line `ac: D-n`, option A) whose parity spec is not green
+//                                   reads `deviation (answer <sheet>/<item>)`, the form hyper's ship check reads; option B reads unmet.
+//                                   The matrix is overwritten; with no map file nothing is written. Evidence cell: an ID the run has
+//                                   (E-G3.4 feature-development, E-G4 bug-resolution, E-<ID> ticket-tester; any other playbook: none) and
+//                                   what it rests on (the stamp's path@sha12, or the owner's answer). Exit 1 also on a malformed,
+//                                   ambiguous or unknown map line.
+//                                   The design record's parity-spec column is NOT filled: a D-n line names no screen or state, and the tool
+//                                   never infers which row of verification/design-parity.md a spec belongs to (gap).
 //   node checks.mjs design <run>    every touched screen, state and breakpoint maps to a parity spec stamped green there; or no design source, said on a sheet; or no user-facing UI
 //   node checks.mjs review <run>    the last review covered the shipping SHA, or only tests changed since
 //   node checks.mjs proof <run>     the verify block in the run's mode, ac, design and review together (the gate's refusal)
@@ -24,7 +52,7 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { CREDENTIAL, PROOF_GATES, activeMinutes, readLedger } from './ledger.mjs';
 import { expandLine, isSnapshotGate } from './expand.mjs';
 import { blockProblems, headProblems } from './verify.mjs';
-import { acCheck, designCheck, reviewCheck, proofCheck, verdictOf } from './proof.mjs';
+import { acCheck, designCheck, reviewCheck, proofCheck, verdictOf, writeAcMatrix } from './proof.mjs';
 
 const LABEL = /^\s*(?:[-*]\s+)?\*{0,2}[A-Za-z][\w /()-]{0,40}:\*{0,2}\s*$/;
 const NOTHING = /^\s*(?:null|undefined|None|NaN|~)\s*$/;
@@ -495,7 +523,7 @@ export function briefProblems(text, template, map = '') {
 }
 
 const listFile = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>] | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | ac <run> | design <run> | review <run> | proof <run> | verdict <run> [--stated <verdict>] | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
+const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>] | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | ac <run> [--write] | design <run> | review <run> | proof <run> | verdict <run> [--stated <verdict>] | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
 
 const PROOF_CMDS = { ac: acCheck, design: designCheck, review: reviewCheck, proof: proofCheck };
 
@@ -506,6 +534,13 @@ function main(argv) {
     if (PROOF_CMDS[cmd]) {
       const run = rest[0];
       if (!run || run.startsWith('--')) { console.error(USAGE); return 2; }
+      if (cmd === 'ac' && rest.includes('--write')) {
+        const w = writeAcMatrix(run);
+        for (const x of w.problems) console.log(`ac: ${x}`);
+        if (w.text !== null) console.log('ac: wrote verification/ac-matrix.md');
+        else if (w.problems.length) return 1; // no map: nothing was written, and the matrix on disk is not this tool's to judge
+        if (w.problems.length) { const r = acCheck(run); for (const x of r.problems) console.log(`ac: ${x}`); return 1; }
+      }
       const r = PROOF_CMDS[cmd](run);
       for (const x of r.problems) console.log(`${cmd}: ${x}`);
       for (const x of [...(r.caps ?? []), ...(r.notes ?? [])]) console.log(`${cmd}: note: ${x}`);

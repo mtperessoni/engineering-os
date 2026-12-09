@@ -203,7 +203,7 @@ test('plan 056: a linked frame needs a capture, and its differences are one numb
 test('plan 061: the design spec is read by values once, at the Map, and every later phase measures against it', T, () => {
   const parity = shared('design-parity.md');
   for (const part of [/## 1\. The design spec/, /## 2\. Building from it/, /## 3\. Measuring against it/, /## 4\. Differences/, /per-element read/, /radius per corner/, /`system`/, /rendered values through the adapter/, /scale 2/, /never reads the design tool/]) assert.match(parity, part);
-  assert.match(parity, /owner's words decide/);
+  assert.match(parity, /"owner decides"/);
   const t = read('references/tests.md');
   assert.match(t, /- Design: when the change shows in a user-facing UI, a parity spec[^\n]*asserting the design spec's values[^\n]*`\{skill\}\/shared\/design-parity\.md` §3/);
   assert.match(phase('Gotchas'), /read once, by values, by the agent that holds the `design` binding/);

@@ -9,8 +9,10 @@
 //   scratch  (C8)  a closed run's uncited small output, superseded draft (-v1.md beside a -v2.md) or empty file under
 //                  evidence/ or work/: deleted
 //   merged   (C9)  every run of a ticket whose PRs are all merged or closed (one merged at least) and whose runs are all
-//                  closed: the core files, verification/ac-matrix.md, sheets/, ship/, evidence/G1.md, evidence/repro/ and pinned files stay (what validate
-//                  and the audit check); state gets `pruned`
+//                  closed: the core files, verification/ac-matrix.md, sheets/, ship/, evidence/G1.md, evidence/repro/, the audit
+//                  records (subagents/*-brief.md and review-r*.txt, evidence/F<n>.md, Q<n>.md and final.md,
+//                  verification/design-parity.md, refusals.jsonl) and pinned files stay (what validate and the audit check);
+//                  state gets `pruned`
 //   evals    (C10) an eval workspace with a benchmark.json and nothing changed for 3 days: its review.html and outputs/ go
 //   tmp      (C6)  a *.tmp older than a day whose writer's PID (in its name) is gone
 // Never touched: open runs, runs already pruned, legacy runs (no state.yaml), a file an `artifact` line pins by sha256,
@@ -29,7 +31,10 @@ const CLOSED = new Set(['done', 'partial', 'abandoned']);
 const PRUNABLE = new Set(['done', 'abandoned']);
 // What a merged ticket's run keeps: the decisions and what went out, so validate and the audit still pass on it, and the
 // reproduction (G1.md, repro/): the coverage citations and the fidelity judge's calibration input (plan 056).
-const keptAfterMerge = (rel, pins) => CORE_FILES.includes(rel) || rel === 'verification/ac-matrix.md' || rel === 'evidence/G1.md' || /^(sheets|ship|evidence\/repro)\//.test(rel) || pins.has(rel);
+// Plan 077 (M11): and what an audit of the run reads after the merge: the briefs and review rounds, the findings (F<n>, Q<n>),
+// the final verification record, the design record and the tool-written refusals.
+const AUDIT_RECORDS = /^(subagents\/([^/]+-brief\.md|review-r[^/]*\.txt)|evidence\/([FQ]\d+\.md|final\.md)|verification\/design-parity\.md|refusals\.jsonl)$/;
+const keptAfterMerge = (rel, pins) => CORE_FILES.includes(rel) || rel === 'verification/ac-matrix.md' || rel === 'evidence/G1.md' || /^(sheets|ship|evidence\/repro)\//.test(rel) || AUDIT_RECORDS.test(rel) || pins.has(rel);
 const OUTPUT = /\.(txt|log|out|err|json|jsonl|html|xml|csv)$/i;
 const VALUE = /(^|\/)(context-map|hypothes[^/]*|impact-map|handoff[^/]*|test-plan|plan)\.md$|(^|\/)diagnosis\/|(^|\/)F\d+\.md$|\.(ts|tsx|js|mjs|cjs|yml|yaml|png|jpe?g|webp|gif|patch|diff|spec)$/i;
 // A browser trace (Playwright's .trace, .network and resources/ blobs, a .har, a video): raw, and nothing to reduce.

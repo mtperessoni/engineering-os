@@ -54,3 +54,9 @@ test('validate prints the rows after a valid run', T, () => {
   assert.match(r.stdout, /DoD H rows/, r.stderr);
   assert.match(r.stdout, /\| H-1 \| No process of the ledger left running \(processes only[^|]*\| validate \(ledger\.jsonl\) \| yes \|/);
 });
+
+test('validate says the H rows are read from its output, not pasted into report.md (dod.md section 2)', { timeout: 20000 }, () => {
+  const src = fs.readFileSync(path.join(import.meta.dirname, 'ledger.mjs'), 'utf8');
+  assert.match(src, /DoD H rows \(from the ledger; read here, not copied into report\.md\):/);
+  assert.doesNotMatch(src, /paste into report\.md/);
+});

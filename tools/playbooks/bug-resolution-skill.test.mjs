@@ -145,7 +145,7 @@ test('no step still treats a rejected login as a test to fix', T, () => {
 });
 
 test('the skill says which version holds these rules', T, () => {
-  assert.match(bug('SKILL.md'), /eos-version: "0\.12\.0"/);
+  assert.match(bug('SKILL.md'), /eos-version: "0\.13\.0"/);
 });
 
 // Plan 076 slice 8: the skill opens with the five pieces of the outcome contract (docs/standards/playbook-authoring/

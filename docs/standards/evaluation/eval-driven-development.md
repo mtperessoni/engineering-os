@@ -37,7 +37,7 @@ A change to a playbook, skill, rule or agent profile is accepted only through th
 2. **Codify.** Take the category that costs most (frequency × impact). Write the smallest case that shows it, with one binary grader per criterion (§4). Prove the case is solvable: a reference outcome (the historical fix, an accepted run) passes every grader.
 3. **Red.** The case fails on the current version in all 3 trials. If it passes even once, it does not pin the failure down: sharpen the case, or go back to step 1.
 4. **Change.** Make the smallest change that answers that one failure ([R-DEL-03](../../../rules/delivery.md)). Restructuring is a separate change with its own loop.
-5. **Gate.** Run the new case, the regression suite and the held-out set of the changed component and of its `eos-requires` dependents, on both arms (§6). A change that claims a saving (time, calls, tokens) passes only on a measured delta between the two arms, at least 2 trials of each playbook it touches, split by what the change controls (for the records: appends, checks, writes) as well as the total; a projection from field history is a hypothesis, not a gate. Without a runner credential, `changes/069-artifact-loop/measure/arms.mjs` runs that A/B with subagent trials.
+5. **Gate.** Run the new case, the regression suite and the held-out set of the changed component and of its `eos-requires` dependents, on both arms (§6). A change that claims a saving (time, calls, tokens) passes only on a measured delta between the two arms, at least 2 trials of each playbook it touches, split by what the change controls (for the records: appends, checks, writes) as well as the total; a projection from field history is a hypothesis, not a gate. Without a runner credential, `changes/069-artifact-loop/measure/arms.mjs` runs that A/B with subagent trials. **The field gate** (owner decision, plan 077): when no case measures what a change touches, the change ships without an eval round and its gate is the next field audit (§8). That audit compares the runs after the change with the runs before it, on the outcome signals (escaped defects, owner corrections, gate refusals) and the per-phase cost (calls, tokens by class, minutes). A metric worse beyond the noise of the run counts sends the change back to step 1. Until that audit, a claimed saving or gain is probable.
 6. **Graduate.** A capability case that passes the gate stays in the capability suite until it passes in two consecutive gates; then it moves to the regression suite.
 7. **Watch.** The same graders run over field runs in the periodic audit (§8). A new failure goes back to step 1.
 
@@ -107,7 +107,7 @@ All of these run in `tools/eval/collect.mjs`. A run's sessions are the ones its 
 
 **Suites.** Capability, regression and held-out (§1). A suite is frozen only from cases that pass^3 on the current version; the others stay capability cases. The held-out cases are drawn at random from the frozen ones at that moment.
 
-**Every change runs** the new cases, plus the regression suite and the held-out set of the changed component and of its `eos-requires` dependents (the "affected evals" of [formats-and-runner §5](formats-and-runner.md#5-cost-control)). It runs them on two arms, the previous version and the new one, same model and harness, order randomised, isolated as [formats-and-runner §3](formats-and-runner.md#3-the-minimal-eos-eval-runner) says.
+**Every change that a case measures runs** (the others take the field gate of §2, step 5) the new cases, plus the regression suite and the held-out set of the changed component and of its `eos-requires` dependents (the "affected evals" of [formats-and-runner §5](formats-and-runner.md#5-cost-control)). It runs them on two arms, the previous version and the new one, same model and harness, order randomised, isolated as [formats-and-runner §3](formats-and-runner.md#3-the-minimal-eos-eval-runner) says.
 
 **Accept the change only when all of these hold:**
 1. Each new case passes in at least 2 of 3 trials on the new arm and in more trials than on the previous arm in the same round (pass^3 for a gate case).
@@ -128,7 +128,7 @@ A capped trial is a fail with its cost; only blocking graders decide a trial ([f
 
 **Broken case or broken agent.** A case at 0 % over many trials usually has a broken task or grader: check both before changing the component.
 
-**Saturation.** A suite at 100 % only guards against regressions; new, harder capability cases come from the latest audit's categories.
+**Saturation.** A suite at 100 % only guards against regressions; new, harder capability cases come from the latest audit's categories. Plan 076 met it: the phase cases of feature-development scored the same on the old and the new text, because each came from a failure an earlier plan had already fixed. Such a suite runs only when a change touches the text one of its cases measures.
 
 ## 7. Calibrating an AI judge
 
