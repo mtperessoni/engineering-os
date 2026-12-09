@@ -436,7 +436,10 @@ function windowCost(lines, file, session, start, end, others) {
 const CORE_DIR = path.resolve(import.meta.dirname, '..', '..');
 const CLOSED = new Set(['done', 'partial', 'abandoned', 'fail', 'failed', 'cancelled', 'closed']);
 const TOOL_FILES = /^(ledger\.jsonl|state\.yaml|evidence\/collect\.json)$|\.(lock|tmp)$/; // written by ledger.mjs or collect, never authored
-const RUNNER = /playwright|jest|vitest|pytest|mocha|\bnx\b.*(test|e2e|lint|build)|(npm|yarn|pnpm) (run )?(test|lint|build|e2e)|tsc\b|eslint|go test|dotnet test|node --test/;
+// Core's own shapes only: this runtime's test command, and any tool given a check verb (`<tool> [run] test|lint|build|...`),
+// a reader of a file excepted. A machine's own runners, linters and package managers are rows of the machine-local list
+// <Vault>/local/counter-signatures.txt (kind runner), like the counters' signatures below.
+const RUNNER = /\bnode --test\b|(?:^|[\s;&|(])(?!(?:git|gh|cat|head|tail|grep|rg|ls|sed|wc|echo|find|awk|cut|sort|type)\b)[\w.-]+\s+(?:run\s+)?(?:test|lint|typecheck|type-check|build|e2e)(?=\s|$)/;
 // A wrapper script that runs a spec (`bash "$SP/run.sh" out.txt a.spec.ts`): the runner is inside it, out of sight.
 const WRAPPED_SPEC = /\b(?:(?:ba|z)?sh|node|pwsh|powershell)\b[^\n|;&]*\brun[\w.-]*\.(?:sh|mjs|js|ps1)["']?[^\n|;&]*\.(?:spec|test)\.[tj]sx?/;
 // The body of a heredoc that writes a file (`cat > f <<'EOF' … EOF`) is the record's text: a runner named in it is a mention.
@@ -445,7 +448,7 @@ const RECORD_CMD = /ledger\.mjs|log\.mjs|checks\.mjs|run-state/;
 // a script run under a time cap, or a script given a spec file: a reproduction or a proof, wherever its output goes
 const TIMED_SCRIPT = /\btimeout\s+\d+\s+(?:node|npx|sh|bash|python3?)\b/;
 // plan 073: a package script given a spec (`npm run run -- specs/a.spec.ts`), as an e2e kit runs one
-const SPEC_ARG = /\b(?:sh|bash|node|npx)\s+[^\n|;&]*\.(?:spec|test)\.[tj]sx?\b|\b(?:npm|yarn|pnpm)\s+(?:run\s+)?[\w:-]+\s+[^\n|;&]*\.(?:spec|test)\.[tj]sx?\b/;
+const SPEC_ARG = /\b(?:sh|bash|node)\s+[^\n|;&]*\.(?:spec|test)\.\w+\b|\b[\w.-]+\s+run\s+[\w:-]+\s+[^\n|;&]*\.(?:spec|test)\.\w+\b/;
 // plan 073: the e2e kit (a project's `e2e-kit/` in the Vault, or a clone of it under the temp folder) is learnt and
 // extended by the run, not a run record: reading it is how an agent learns the stack, a measured cost of its own.
 const KIT = /(^|[\/\s"'=])e2e-kit([\/\s"';&]|$)/;
@@ -479,7 +482,8 @@ const REJECT = /^\s*(no|não|nao|nope|wrong|errado|errada|change|mude|troque|ref
 const slash = (s) => String(s ?? '').replace(/\\/g, '/').replace(/(^|[\s'"=(])\/([a-zA-Z])\//g, '$1$2:/').toLowerCase();
 
 /** The category of one tool call: what the time until its result, and the generation before it, was spent on. */
-export function classifyCall(name, input = {}, { vault = '' } = {}) {
+export function classifyCall(name, input = {}, { vault = '', sig: given } = {}) {
+  const sig = given ?? loadSignatures(vault);
   const v = slash(vault).replace(/\/+$/, '');
   const inVault = (s) => Boolean(v) && slash(s).includes(v);
   const p = slash(input?.file_path ?? input?.path ?? input?.pattern ?? '');
@@ -498,7 +502,7 @@ export function classifyCall(name, input = {}, { vault = '' } = {}) {
     if (/\bgit\s+clone\b/.test(c) && KIT.test(sc)) return 'kit';
     if (GIT_GREP.test(c) || GIT_SHOW_FILE.test(c)) return 'product-read';
     if (FORMAT_WRITE.test(run)) return 'product-edit';
-    if (RUNNER.test(run) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run) || KIT_RUN.test(run) || TEST_OUTPUT.test(run)) return 'tests';
+    if (RUNNER.test(run) || sig.runner.some((re) => re.test(run)) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run) || KIT_RUN.test(run) || TEST_OUTPUT.test(run)) return 'tests';
     // a read-only git query whose answer goes into a run record (a SHA stamped in state.yaml) is record work
     if (/\bgit\b|\bgh\b/.test(c)) return !GIT_WRITE.test(c) && (RECORD_CMD.test(c) || RUN_PATH.test(sc)) ? 'records' : 'git';
     // a loop that sleeps waits for something running elsewhere: a server (env) or a background run (as a Monitor does),
@@ -514,8 +518,8 @@ export function classifyCall(name, input = {}, { vault = '' } = {}) {
     if (SHELL_READ.test(run) && !temp) return 'product-read';
     return 'shell-other';
   }
-  if (/playwright|^mcp__browser__/i.test(name)) return 'browser';
-  if (/atlassian|jira|clickup/i.test(name)) return 'tracker';
+  if (/^mcp__browser__/i.test(name) || sig.browser.some((re) => re.test(name))) return 'browser';
+  if (sig.tracker.some((re) => re.test(name))) return 'tracker';
   if (name === 'Agent' || name === 'Task' || name === 'SendMessage') return 'dispatch';
   if (name === 'AskUserQuestion') return 'owner';
   if (name === 'Monitor' || name === 'ScheduleWakeup' || name === 'TaskOutput') return 'wait-bg';
@@ -673,7 +677,8 @@ export function deriveRun({ projects, project, dir, transcripts = path.join(os.h
   const ids = [...win.keys()];
   const idx = tIdx ?? transcriptIndex(transcripts);
   const inWin = (id, e) => { const [lo, hi] = win.get(id); const t = ms(e.timestamp); return t >= lo - WINDOW_PAD && t <= hi + WINDOW_PAD; };
-  const cat = (n, i) => classifyCall(n, i, { vault });
+  const vsig = loadSignatures(vault);
+  const cat = (n, i) => classifyCall(n, i, { vault, sig: vsig });
   const main = []; const mainModels = new Set(); const disp = new Map(); let turns = 0; let txFound = 0;
   const agentRaw = {}; const agentCalls = {}; let agentsN = 0; // plan 073: the subagents' side of the time map
   const tok = { main: 0, agents: 0 };
@@ -804,7 +809,8 @@ export function deriveRuns({ projects, project, subject = null, session = null, 
 // blocks, nothing fails a run. Counts, times and paths only: no command text is kept. A counter is a fact about calls;
 // what it means for a run is the run-audit's reading, with the confounders the record carries (`counters.context`).
 // The generic signatures below are Core's; a machine's own (a runner, a suite, a server start, a memory failure) come from
-// the machine-local list <Vault>/local/counter-signatures.txt, one `<kind><TAB><regex>` row each (memory|runner|suite|stack).
+// the machine-local list <Vault>/local/counter-signatures.txt, one `<kind><TAB><regex>` row each (memory|runner|suite|stack,
+// and, matched on a tool's name, browser|tracker).
 const GENERIC_MEMORY = [/\bENOMEM\b/i, /heap out of memory/i, /out of memory/i, /insufficient system resources/i];
 const NO_SIG = { memory: [], runner: [], suite: [], stack: [] };
 const READER = /^(?:cat|head|tail|sed|grep|rg|ls|wc|echo|type|find|awk|cut|sort|Get-Content|Select-String|Write-Output|rtk\s+(?:read|ls|grep))\b|^(?:git|gh)\b/i;
@@ -820,7 +826,8 @@ const REFUSAL = /still holds <|\brefused\b|is not set in state\.yaml/i; // tool 
 
 /** The machine-local signatures: <Vault>/local/counter-signatures.txt; absent, or with a bad row, is never an error. */
 export function loadSignatures(vault) {
-  const out = { memory: [], runner: [], suite: [], stack: [] };
+  const out = { memory: [], runner: [], suite: [], stack: [], browser: [], tracker: [] };
+  if (!vault) return out;
   let text; try { text = fs.readFileSync(path.join(vault, 'local', 'counter-signatures.txt'), 'utf8'); } catch { return out; }
   for (const l of text.split('\n')) {
     const [kind, ...rest] = l.replace(/\r$/, '').split('\t'); const v = rest.join('\t').trim();
@@ -1080,6 +1087,9 @@ export function runCounters(parts, machine = null, entries = []) {
   const bySig = new Map();
   for (const i of refused) { const k = `${i.x.kind}|${i.x.mention_only}|${i.x.signature}`; bySig.set(k, [...(bySig.get(k) ?? []), i]); }
   const suites = inWin((a) => a.suites);
+  // A HEAD here is `<tree>#<commits made in the session before the run>`: it is a session's own count, not a SHA, so a suite
+  // rerun at the same HEAD by a resumed session (a new transcript, the count restarts) cannot be told from a first run.
+  const med1 = (xs) => { const m = median(xs, false); return m === null ? null : r1(m); }; // a zero median stays zero
   const heads = new Map();
   for (const i of suites) heads.set(`${i.id}|${i.x.head}`, [...(heads.get(`${i.id}|${i.x.head}`) ?? []), i]);
   const extra = suites.filter((i) => i.x.nth > 0);
@@ -1100,7 +1110,7 @@ export function runCounters(parts, machine = null, entries = []) {
     stack_starts_and_idle: {
       starts: r1(sum(stacks, () => 1)), heads: stackHeads.size, max_starts_per_head: Math.max(0, ...[...stackHeads.values()].map((l) => l.length)),
       restarts_after_crash: r1(sum(stacks.filter((i) => i.x.restart), () => 1)), crashed: r1(sum(stacks.filter((i) => i.x.crashed), () => 1)),
-      start_to_ready_min: r1(median(stacks.map((i) => i.x.start_to_ready), false) ?? NaN) || null, ready_to_first_use_min: r1(median(stacks.map((i) => i.x.ready_to_first_use), false) ?? NaN) || null, last_use_to_stop_min: r1(median(stacks.map((i) => i.x.last_use_to_stop), false) ?? NaN) || null,
+      start_to_ready_min: med1(stacks.map((i) => i.x.start_to_ready)), ready_to_first_use_min: med1(stacks.map((i) => i.x.ready_to_first_use)), last_use_to_stop_min: med1(stacks.map((i) => i.x.last_use_to_stop)),
     },
     wait_ended_by_timeout: { count: r1(sum(waits, () => 1)), minutes: r1(sum(waits, (x) => x.minutes)), items: waits.map(({ x }) => ({ kind: x.kind, minutes: r1(x.minutes), at: iso(x.ts) })) },
     ...(machine ? machineOverlap(parts, machine) : {}),

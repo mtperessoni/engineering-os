@@ -5,6 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+// The machine's own tools, as rows of <Vault>/local/counter-signatures.txt: Core carries only generic shapes, so the sample
+// commands below that name a runner or a tool are classified through these rows, as on a machine that has them.
+const MACHINE_ROWS = ['runner\t\\b(?:tsc|jest|vitest|pytest|playwright)\\b|node_modules[\\\\/]', 'browser\tplaywright', 'tracker\tatlassian|jira', ''].join('\n');
+const MACHINE = { memory: [], runner: [/\b(?:tsc|jest|vitest|pytest|playwright)\b|node_modules[\\/]/i], suite: [], stack: [], browser: [/playwright/i], tracker: [/atlassian|jira/i] };
 import { parseDigest, transcriptEdits, contractVerdicts, firstFailure, collect, phaseMinutes, digestCost, summaryLines, classifyCall, coverageCounts, deriveRun, deriveRuns, writeRunLine, recordWaste } from './collect.mjs';
 
 const T = { timeout: 10000 };
@@ -556,6 +560,8 @@ const COMMIT_F = ['git', 'commit', '-F'].join(' '); // built at run time: a lite
 function derivedFixture({ status = 'done', updated = '2026-11-02T10:41:00Z', coverage = true } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'derive-'));
   const vault = path.join(base, 'vault'); const projects = path.join(vault, 'projects');
+  fs.mkdirSync(path.join(vault, 'local'), { recursive: true });
+  fs.writeFileSync(path.join(vault, 'local', 'counter-signatures.txt'), MACHINE_ROWS);
   const subj = path.join(projects, 'p1', 'tickets', 'ABC-1');
   const dir = path.join(subj, 'runs', 'bug-resolution-r1');
   for (const d of [path.join(dir, 'sheets'), path.join(dir, 'evidence'), path.join(subj, 'logs')]) fs.mkdirSync(d, { recursive: true });
@@ -606,56 +612,56 @@ function derivedFixture({ status = 'done', updated = '2026-11-02T10:41:00Z', cov
 
 test('plan 056: classifyCall puts test runners and git before records, Vault paths in records, product edits apart', T, () => {
   const vault = 'C:/V';
-  assert.equal(classifyCall('Bash', { command: 'npx tsc --noEmit && node C:/core/tools/run-state/checks.mjs g4 r' }, { vault }), 'tests');
-  assert.equal(classifyCall('Bash', { command: `node ledger.mjs append && ${COMMIT_F} C:/V/m.txt` }, { vault }), 'git');
-  assert.equal(classifyCall('Bash', { command: 'node C:/core/tools/run-state/ledger.mjs append --kind step' }, { vault }), 'records');
-  assert.equal(classifyCall('PowerShell', { command: 'Get-Content C:/V/projects/p/x.md' }, { vault }), 'records');
-  assert.equal(classifyCall('Write', { file_path: 'C:\\V\\projects\\p\\tickets\\A\\runs\\r\\intake.md' }, { vault }), 'records');
-  assert.equal(classifyCall('Edit', { file_path: 'C:/repo/src/a.ts' }, { vault }), 'product-edit');
-  assert.equal(classifyCall('Read', { file_path: 'C:/repo/src/a.ts' }, { vault }), 'product-read');
-  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/engineering-os/rules/core.md' }, { vault }), 'playbook-read');
-  assert.equal(classifyCall('Agent', {}, { vault }), 'dispatch');
+  assert.equal(classifyCall('Bash', { command: 'npx tsc --noEmit && node C:/core/tools/run-state/checks.mjs g4 r' }, { vault, sig: MACHINE }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `node ledger.mjs append && ${COMMIT_F} C:/V/m.txt` }, { vault, sig: MACHINE }), 'git');
+  assert.equal(classifyCall('Bash', { command: 'node C:/core/tools/run-state/ledger.mjs append --kind step' }, { vault, sig: MACHINE }), 'records');
+  assert.equal(classifyCall('PowerShell', { command: 'Get-Content C:/V/projects/p/x.md' }, { vault, sig: MACHINE }), 'records');
+  assert.equal(classifyCall('Write', { file_path: 'C:\\V\\projects\\p\\tickets\\A\\runs\\r\\intake.md' }, { vault, sig: MACHINE }), 'records');
+  assert.equal(classifyCall('Edit', { file_path: 'C:/repo/src/a.ts' }, { vault, sig: MACHINE }), 'product-edit');
+  assert.equal(classifyCall('Read', { file_path: 'C:/repo/src/a.ts' }, { vault, sig: MACHINE }), 'product-read');
+  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/engineering-os/rules/core.md' }, { vault, sig: MACHINE }), 'playbook-read');
+  assert.equal(classifyCall('Agent', {}, { vault, sig: MACHINE }), 'dispatch');
 });
 
 test('plan 069 eval: a command that only writes its output to a run folder is the work it runs, not records', T, () => {
   const vault = 'C:/V';
   const E = 'C:/V/projects/a/tickets/T-1/runs/ticket-tester-r2/evidence/e2e';
   // a wait loop polling a background run's progress file is waiting, as a Monitor is
-  assert.equal(classifyCall('Bash', { command: `E=${E}; for i in $(seq 1 58); do grep -q "^a done" $E/progress.txt 2>/dev/null && break; sleep 10; done; cat $E/progress.txt` }, { vault }), 'wait-bg');
-  assert.equal(classifyCall('Bash', { command: `node C:/core/tools/run-state/checks.mjs budget ${E}; for i in $(seq 1 280); do grep -aq '^exit=' "${E}/e2e-3.txt" && break; sleep 5; done` }, { vault }), 'wait-bg');
+  assert.equal(classifyCall('Bash', { command: `E=${E}; for i in $(seq 1 58); do grep -q "^a done" $E/progress.txt 2>/dev/null && break; sleep 10; done; cat $E/progress.txt` }, { vault, sig: MACHINE }), 'wait-bg');
+  assert.equal(classifyCall('Bash', { command: `node C:/core/tools/run-state/checks.mjs budget ${E}; for i in $(seq 1 280); do grep -aq '^exit=' "${E}/e2e-3.txt" && break; sleep 5; done` }, { vault, sig: MACHINE }), 'wait-bg');
   // a probe loop waiting for a server is the environment
-  assert.equal(classifyCall('Bash', { command: `for i in $(seq 1 30); do if netstat -ano | grep -qE ':4000 .*LISTEN'; then break; fi; sleep 2; done > ${E}/bff-probe-1.txt` }, { vault }), 'env');
+  assert.equal(classifyCall('Bash', { command: `for i in $(seq 1 30); do if netstat -ano | grep -qE ':4000 .*LISTEN'; then break; fi; sleep 2; done > ${E}/bff-probe-1.txt` }, { vault, sig: MACHINE }), 'env');
   // a browser or spec script run from the run folder is the reproduction or the proof
-  assert.equal(classifyCall('Bash', { command: `cd "${E}" && PLAN=p30 NODE_PATH=C:/app/node_modules timeout 420 node p10-myjobs.js` }, { vault }), 'tests');
-  assert.equal(classifyCall('Bash', { command: `sh ${E}/../work/fix/pw.sh fix-try1 --project=desktop tests/tt-AC-5.spec.ts` }, { vault }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `cd "${E}" && PLAN=p30 NODE_PATH=C:/app/node_modules timeout 420 node p10-myjobs.js` }, { vault, sig: MACHINE }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `sh ${E}/../work/fix/pw.sh fix-try1 --project=desktop tests/tt-AC-5.spec.ts` }, { vault, sig: MACHINE }), 'tests');
   // the record work itself stays records
-  assert.equal(classifyCall('Bash', { command: `cat ${E}/../../ledger.jsonl | tail -5` }, { vault }), 'records');
-  assert.equal(classifyCall('Bash', { command: `node C:/core/tools/run-state/ledger.mjs append ${E}/../.. --batch @lines.txt` }, { vault }), 'records');
-  assert.equal(classifyCall('Bash', { command: `cat > ${E}/../work/lint.sh <<'EOF'\nnpx eslint src\nEOF` }, { vault }), 'records');
+  assert.equal(classifyCall('Bash', { command: `cat ${E}/../../ledger.jsonl | tail -5` }, { vault, sig: MACHINE }), 'records');
+  assert.equal(classifyCall('Bash', { command: `node C:/core/tools/run-state/ledger.mjs append ${E}/../.. --batch @lines.txt` }, { vault, sig: MACHINE }), 'records');
+  assert.equal(classifyCall('Bash', { command: `cat > ${E}/../work/lint.sh <<'EOF'\nnpx eslint src\nEOF` }, { vault, sig: MACHINE }), 'records');
 });
 
 // --- Plan 073 slice 0: the time map (main thread and subagents, by activity) and the record waste ---------------------
 test('plan 073: classifyCall puts e2e kit reads and edits in kit, not records; a spec run through npm run is tests', T, () => {
   const vault = 'C:/V';
   const K = 'C:/V/projects/a/e2e-kit';
-  assert.equal(classifyCall('Read', { file_path: `${K}/README.md` }, { vault }), 'kit');
-  assert.equal(classifyCall('Grep', { pattern: 'storageState', path: `${K}/support` }, { vault }), 'kit');
-  assert.equal(classifyCall('Bash', { command: `cd ${K} && grep -rn storageState support fixtures | head -5` }, { vault }), 'kit');
-  assert.equal(classifyCall('Bash', { command: 'cat "$TMP/eos/e2e-kit/a/retro-r1/catalog.md"' }, { vault }), 'kit');
-  assert.equal(classifyCall('Write', { file_path: `${K}/specs/tickets/T-1/a.spec.ts` }, { vault }), 'kit');
-  assert.equal(classifyCall('Bash', { command: `cd ${K} && npm run run -- specs/tickets/T-1/a.spec.ts --reporter=list` }, { vault }), 'tests');
-  assert.equal(classifyCall('Bash', { command: `cd ${K} && npx playwright test specs/a.spec.ts` }, { vault }), 'tests');
-  assert.equal(classifyCall('Bash', { command: `git -C ${K} log -1` }, { vault }), 'git');
-  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/engineering-os/playbooks/e2e-kit/SKILL.md' }, { vault }), 'playbook-read');
-  assert.equal(classifyCall('Read', { file_path: 'C:/V/projects/a/tickets/T-1/runs/r/state.yaml' }, { vault }), 'records');
+  assert.equal(classifyCall('Read', { file_path: `${K}/README.md` }, { vault, sig: MACHINE }), 'kit');
+  assert.equal(classifyCall('Grep', { pattern: 'storageState', path: `${K}/support` }, { vault, sig: MACHINE }), 'kit');
+  assert.equal(classifyCall('Bash', { command: `cd ${K} && grep -rn storageState support fixtures | head -5` }, { vault, sig: MACHINE }), 'kit');
+  assert.equal(classifyCall('Bash', { command: 'cat "$TMP/eos/e2e-kit/a/retro-r1/catalog.md"' }, { vault, sig: MACHINE }), 'kit');
+  assert.equal(classifyCall('Write', { file_path: `${K}/specs/tickets/T-1/a.spec.ts` }, { vault, sig: MACHINE }), 'kit');
+  assert.equal(classifyCall('Bash', { command: `cd ${K} && npm run run -- specs/tickets/T-1/a.spec.ts --reporter=list` }, { vault, sig: MACHINE }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `cd ${K} && npx playwright test specs/a.spec.ts` }, { vault, sig: MACHINE }), 'tests');
+  assert.equal(classifyCall('Bash', { command: `git -C ${K} log -1` }, { vault, sig: MACHINE }), 'git');
+  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/engineering-os/playbooks/e2e-kit/SKILL.md' }, { vault, sig: MACHINE }), 'playbook-read');
+  assert.equal(classifyCall('Read', { file_path: 'C:/V/projects/a/tickets/T-1/runs/r/state.yaml' }, { vault, sig: MACHINE }), 'records');
   // the browser tool's launcher names its server `browser` (tools/browser/mcp-server.mjs), not playwright
-  assert.equal(classifyCall('mcp__browser__browser_run_code_unsafe', { code: 'async (page) => {}' }, { vault }), 'browser');
-  assert.equal(classifyCall('mcp__playwright__browser_snapshot', {}, { vault }), 'browser');
+  assert.equal(classifyCall('mcp__browser__browser_run_code_unsafe', { code: 'async (page) => {}' }, { vault, sig: MACHINE }), 'browser');
+  assert.equal(classifyCall('mcp__playwright__browser_snapshot', {}, { vault, sig: MACHINE }), 'browser');
 });
 
 test('plan 073: classifyCall follows the hand labels of slice 0: setup, reads and edits by what they do, not by the tool named', T, () => {
   const vault = 'C:/V';
-  const k = (command) => classifyCall('Bash', { command }, { vault });
+  const k = (command) => classifyCall('Bash', { command }, { vault, sig: MACHINE });
   // a tree made for the run is the environment; a search of the code with git is reading the product
   assert.equal(k('cd /c/app; git worktree add --detach "C:/app-base" origin/dev 2>&1 | tail -2'), 'env');
   assert.equal(k(`cd C:/app-base && git grep -n "WidgetInput" -- 'libs/*.ts'`), 'product-read');
@@ -663,7 +669,7 @@ test('plan 073: classifyCall follows the hand labels of slice 0: setup, reads an
   assert.equal(k('cd C:/app && node node_modules/prettier/bin/prettier.cjs --write libs/a.tsx && git diff --stat'), 'product-edit');
   // the project's maps in the Vault are knowledge, not run records
   assert.equal(k('cat /c/V/projects/a/extensions/adapters/workspace.md | head -60'), 'knowledge');
-  assert.equal(classifyCall('Read', { file_path: 'C:/V/projects/a/environment.md' }, { vault }), 'knowledge');
+  assert.equal(classifyCall('Read', { file_path: 'C:/V/projects/a/environment.md' }, { vault, sig: MACHINE }), 'knowledge');
   // starting or probing the browser tool is the environment
   assert.equal(k('cd C:/app && node "$EOS_CORE/tools/browser/mcp-server.mjs" --help 2>&1 | head -20; ls "$TMP/eos/e2e-kit/a/auth"'), 'env');
   // reading a playbook through $EOS_CORE is a playbook read
@@ -671,16 +677,16 @@ test('plan 073: classifyCall follows the hand labels of slice 0: setup, reads an
   // a search or read of the product tree from the shell is a product read
   assert.equal(k('cd C:/app-repro; grep -rn "export const pickView" libs | head'), 'product-read');
   // a kit's spec runner, and reading a test run's own output, are tests
-  assert.equal(classifyCall('PowerShell', { command: "Set-Location 'C:\\V\\projects\\a\\e2e-kit'; & powershell -NoProfile -File scripts\\run.ps1 specs/tickets/T-1 --project=specs" }, { vault }), 'tests');
+  assert.equal(classifyCall('PowerShell', { command: "Set-Location 'C:\\V\\projects\\a\\e2e-kit'; & powershell -NoProfile -File scripts\\run.ps1 specs/tickets/T-1 --project=specs" }, { vault, sig: MACHINE }), 'tests');
   assert.equal(k('f=$(ls -d "$TEMP/eos/e2e-kit/a/out/20261207-134945/test-results"/*/ | head -1); grep -n "Page snapshot" "$f/error-context.md"'), 'tests');
   // a read-only git query whose answer is written into a run record is record work; a commit stays git
   assert.equal(k('R=C:/V/projects/a/tickets/T-1/runs/r; H=$(git -C C:/app rev-parse --short=12 HEAD); sed -i "s/^anchor: .*/anchor: $H/" "$R/state.yaml"'), 'records');
   assert.equal(k(`node C:/core/tools/run-state/ledger.mjs append && ${COMMIT_F} C:/V/m.txt`), 'git');
   // second sample: an installed skill is a playbook; continuing a subagent is a dispatch; project.yaml is knowledge;
   // a test run's trace or saved red output is read as part of the test; cloning the kit for its retro is kit work
-  assert.equal(classifyCall('Read', { file_path: 'C:/Users/u/profiles/x/home/skills/bug-resolution/references/phases/p4-fix.md' }, { vault }), 'playbook-read');
+  assert.equal(classifyCall('Read', { file_path: 'C:/Users/u/profiles/x/home/skills/bug-resolution/references/phases/p4-fix.md' }, { vault, sig: MACHINE }), 'playbook-read');
   assert.equal(k('S=C:/Users/u/home/skills/bug-resolution; sed -n 24,32p $S/references/phases/p1-reproduce.md'), 'playbook-read');
-  assert.equal(classifyCall('SendMessage', { to: 'a1', message: 'Continue for step 20' }, { vault }), 'dispatch');
+  assert.equal(classifyCall('SendMessage', { to: 'a1', message: 'Continue for step 20' }, { vault, sig: MACHINE }), 'dispatch');
   assert.equal(k('cat /c/V/projects/a/project.yaml'), 'knowledge');
   assert.equal(k('T="$TEMP/eos/r1"; grep -A16 "keeps the id" "$T/r1-red-base.txt" | sed -n 3,16p'), 'tests');
   assert.equal(k(`S="$LOCALAPPDATA/Temp/eos/r1/traces/r"; ls "$S"; node -e "console.log(1)"`), 'tests');
@@ -688,15 +694,15 @@ test('plan 073: classifyCall follows the hand labels of slice 0: setup, reads an
   // third sample: code read at a commit; a search of a test run's results; a reproduction script run from PowerShell;
   // listing trees and finding processes are the environment
   assert.equal(k('cd C:/app && git show 0a1b2c3d4e5f:libs/a/job.js | sed -n 135,150p'), 'product-read');
-  assert.equal(classifyCall('Grep', { pattern: 'saved|alert', path: 'C:/app/e2e/T-1/test-results' }, { vault }), 'tests');
-  assert.equal(classifyCall('PowerShell', { command: '& "$env:TEMP\\eos\\T-1-r1\\run.ps1" 2; Get-Content "$env:TEMP\\eos\\T-1-r1\\repro-run2.txt" -Tail 70' }, { vault }), 'tests');
+  assert.equal(classifyCall('Grep', { pattern: 'saved|alert', path: 'C:/app/e2e/T-1/test-results' }, { vault, sig: MACHINE }), 'tests');
+  assert.equal(classifyCall('PowerShell', { command: '& "$env:TEMP\\eos\\T-1-r1\\run.ps1" 2; Get-Content "$env:TEMP\\eos\\T-1-r1\\repro-run2.txt" -Tail 70' }, { vault, sig: MACHINE }), 'tests');
   assert.equal(k('cd C:/app && git worktree list | head -20'), 'env');
-  assert.equal(classifyCall('PowerShell', { command: "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Select-Object ProcessId" }, { vault }), 'env');
+  assert.equal(classifyCall('PowerShell', { command: "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Select-Object ProcessId" }, { vault, sig: MACHINE }), 'env');
 });
 
 test('plan 073 review: near misses of the slice 0 rules keep their own category', T, () => {
   const vault = 'C:/V';
-  const k = (command) => classifyCall('Bash', { command }, { vault });
+  const k = (command) => classifyCall('Bash', { command }, { vault, sig: MACHINE });
   // the token proxy's read form reads the product; a heredoc that writes a product file edits it
   assert.equal(k('rtk read libs/a.ts'), 'product-read');
   assert.equal(k("cat > libs/a.ts <<'EOF'\nexport const a = 1;\nEOF"), 'product-edit');
@@ -706,8 +712,8 @@ test('plan 073 review: near misses of the slice 0 rules keep their own category'
   assert.equal(k('cat libs/a.ts 2>&1'), 'product-read');
   assert.equal(k("cat > /tmp/notes.txt <<'EOF'\nx\nEOF"), 'shell-other');
   // a repository's own index.md under a projects folder is not the Vault's maps; an in-repo project's maps are knowledge
-  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/app/index.md' }, { vault }), 'product-read');
-  assert.equal(classifyCall('Read', { file_path: 'C:/app/.eos/knowledge/environment.md' }, { vault }), 'knowledge');
+  assert.equal(classifyCall('Read', { file_path: 'C:/Projects/app/index.md' }, { vault, sig: MACHINE }), 'product-read');
+  assert.equal(classifyCall('Read', { file_path: 'C:/app/.eos/knowledge/environment.md' }, { vault, sig: MACHINE }), 'knowledge');
   assert.equal(k('cat /c/V/projects/a/environment.md'), 'knowledge');
 });
 
@@ -915,7 +921,7 @@ test('plan 069 S4-1: core is the state.yaml stamp when present, else the last Co
 
 test('plan 069 S4-2: a runner in a loop, a runner writing into the Vault and a wrapper script naming a spec are tests; prose written to the Vault is records', T, () => {
   const vault = 'C:/V'; const ev = 'C:/V/projects/a/tickets/X/runs/r/evidence';
-  const k = (command) => classifyCall('Bash', { command }, { vault });
+  const k = (command) => classifyCall('Bash', { command }, { vault, sig: MACHINE });
   assert.equal(k(`for i in 1 2 3; do npx playwright test t.spec.ts > ${ev}/x$i.txt; done`), 'tests');
   assert.equal(k(`cd ${ev} && node node_modules/playwright/cli.js test a.spec.ts`), 'tests');
   assert.equal(k(`for i in 1 2; do PW_HEADLESS=1 rtk proxy node node_modules/@playwright/test/cli.js test t.spec.ts > ${ev}/r$i.txt 2>&1; done`), 'tests');
