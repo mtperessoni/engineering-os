@@ -16,12 +16,12 @@ Facts (no answer needed)
 - Worktrees: the tests and outputs are in evidence/repro/ and out of the trees; the detached trees this run made stay until the ticket is merged ({label}, E-S14-1).
 - Ticket comment: offered under choice 1B, not posted | no tracker bound ({label}, {evidence ID}).
 
-{Only with a tracker, and only when you ask or the project's conventions say the team comments} Ticket comment for choice 1B, as rendered in ship/ticket-comment.md (at most 15 lines, not posted; `shared/outward.md` §2):
+{Only with a tracker; rendered as `shared/outward.md` §2 says} Ticket comment for choice 1B (ship/ticket-comment.md, not posted):
   {body}
 
 Choices (answer by number; the recommended answer is marked)
 0. {Only when the ticket is done or released; shared/merged-subject.md §2} Route: A) hand over as below, citing the earlier change B) stop with the facts: the reproduction shows the defect is still on the base
-1. The handoff: A) you hand it over yourself; the run closes as partial with the handoff under Next B) {only with a tracker} post the ticket comment, its body shown before it posts; it is then its own outward item C) {only on the static path or a forced condition not yet captured} reproduce first: {what is needed}; the run returns to step 9 and comes back to this sheet D) stop with the diagnosis, no handoff. Recommended: {letter}, because {one clause}.
+1. The handoff: A) you hand it over yourself; the run closes as partial with the handoff under Next B) {only with a tracker} post the ticket comment shown above; it is then its own outward item C) {only on the static path or a forced condition not yet captured} reproduce first: {what is needed}; the run returns to step 9 and comes back to this sheet D) stop with the diagnosis, no handoff. Recommended: {letter}, because {one clause}.
 2. {Only when a candidate outside the verdict's layer is open} Decide {candidate} first: {the discriminating check, what it needs (a capture, an identity by env-var name, access), who can run it}. A) run it: {what you provide}; the run returns to step 13 and reprints this sheet B) hand over with the verdict probable, open: {candidate}. Recommended: {letter}, because {one clause}.
 3. {Only when real} Other finding {name}: A) list it under Next with its estimate B) start it as its own run now C) drop it
 

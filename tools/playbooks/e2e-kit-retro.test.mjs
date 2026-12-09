@@ -143,12 +143,12 @@ test('a changed ticket-folder file is versioned as .r<N>, and ticket runs name t
 // Plan 075 slice 9: the kit keeps what runs build.
 test('a run that closes partial or parks at its ship sheet still runs the spec-commit and catalog parts, with no stack', T, () => {
   const r = retro();
-  assert.match(r, /\*\*A run that closes `partial` or parks at its ship sheet\*\* also runs the spec-commit and catalog parts[^\n]*starts no stack for them/);
-  assert.match(r, /A change that needs the code gate waits for a retro with a stack, as a harvest item/);
+  assert.match(r, /\*\*A run that closes `partial` or parks at its ship sheet\*\* also runs the spec-commit and catalog parts[^\n]*with no stack/);
+  assert.match(r, /a change that needs the code gate waits for a retro with a stack, as a harvest item/);
   assert.match(r, /a helper a spec imports from another ticket folder, and a ticket folder still untracked in the kit, each read from what `npm run check` prints and each a harvest item/);
   assert.doesNotMatch(r, /Why: on 2026-12-08/);
   assert.match(r, /Evaluation override\*\* \(`shared\/resume\.md` §5\)/);
-  assert.match(read('playbooks', 'bug-resolution', 'references', 'phases', 'finish.md'), /a run that closes `partial` or parks at its ship sheet runs its spec-commit and catalog parts/);
+  assert.match(read('playbooks', 'bug-resolution', 'references', 'phases', 'finish.md'), /also on a `partial` close or a ship-sheet park/);
 });
 
 test('the kit template check prints cross-ticket imports, fixed-time waits and an untracked ticket folder, and exits 0', T, () => {
