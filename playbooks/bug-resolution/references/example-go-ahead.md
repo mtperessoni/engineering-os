@@ -33,7 +33,7 @@ Choices, as defaults (answer only the numbers you change)
 Answer "ok" for every default, or like "2B" for the numbers you change. Item 1 C ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
 ```
 
-Items 0, 5, 6 and 7 are absent because their conditions do not hold; the shown items keep the template's numbers, so an answer means the same thing in every run.
+Items 0, 5, 6, 7 and 8 are absent because their conditions do not hold; the shown items keep the template's numbers, so an answer means the same thing in every run.
 
 ## Why it reads this way
 

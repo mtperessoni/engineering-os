@@ -13,7 +13,7 @@ Read when: step 9 starts, and again at step 20 for the rerun (§6). The goal is 
 
 ## 2. Choosing the method
 
-Take the first row that fits. When its method cannot run here, take the next method of the O1 order (e2e in the UI, then the scripted API e2e), and say on the record why each earlier one did not run.
+Take the first row that fits. When its method cannot run here, take the next method in the order of the table below (e2e in the UI, then the scripted API e2e), and say on the record why each earlier one did not run.
 
 | Symptom | Method | What the test asserts |
 |---|---|---|
