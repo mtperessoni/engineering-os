@@ -928,6 +928,24 @@ export function analyseSession(file, sig = NO_SIG) {
     if (prior && !tl.some((e) => e.ts > prior.ts && e.ts < c.ts && changes(c.tree)(e))) out.same.push({ ts: c.ts, first: prior.ts, again: c.ts, class: c.suite ? 'suite' : 'check', minutes: durMin(c) });
     if (exitOf(c) === 0) seen.set(key, c);
   }
+  // 2. refused_calls: a hook denial or a tool refusal, with the seconds to the agent's next call
+  out.refused = [];
+  const byAgent = new Map();
+  for (const c of calls) byAgent.set(c.agent, [...(byAgent.get(c.agent) ?? []), c]);
+  for (const list of byAgent.values()) list.forEach((c, i) => {
+    if (!c.denied) return;
+    const next = list[i + 1];
+    out.refused.push({ ts: c.ts, kind: c.denied.kind, signature: c.denied.reason.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 80), mention_only: c.denied.kind === 'hook' && c.cmd !== null && !c.check.length, next_s: next ? Math.round((next.ts - (c.end ?? c.ts)) / 1000) : null });
+  });
+  // 3. suite_runs_per_head: a suite run is a suite call that ran; its HEAD is its tree and the commits made in it before
+  out.suites = [];
+  const nth = new Map(); const last = new Map();
+  for (const c of calls.filter((x) => x.suite && !x.denied)) {
+    const head = `${c.tree}#${tl.filter((e) => e.head && e.tree === c.tree && e.ts < c.ts).length}`;
+    const n = nth.get(head) ?? 0;
+    out.suites.push({ ts: c.ts, end: c.input?.run_in_background && c.bgEnd ? c.bgEnd : c.end ?? c.ts, minutes: durMin(c), head, nth: n, after_refusal: n > 0 && calls.some((r) => r.suite && r.denied && r.tree === c.tree && r.ts > last.get(head).ts && r.ts < c.ts && durMin(r) * 60 < 5) });
+    nth.set(head, n + 1); last.set(head, c);
+  }
   return out;
 }
 
@@ -943,11 +961,27 @@ const r1 = (x) => Math.round(x * 10) / 10;
 
 /** The counters of one run: `parts` = [{a: analysis, weigh}] per session transcript of the run. */
 export function runCounters(parts) {
-  const sum = (items, f) => items.reduce((n, [x, w]) => n + w * f(x), 0);
-  const inWin = (pick) => parts.flatMap(({ a, weigh }) => pick(a).map((x) => [x, weigh(x.ts)]).filter(([, w]) => w > 0));
+  const sum = (items, f) => items.reduce((n, i) => n + i.w * f(i.x), 0);
+  const inWin = (pick) => parts.flatMap(({ a, weigh }) => pick(a).map((x) => ({ x, w: weigh(x.ts), id: a.id })).filter((i) => i.w > 0));
+  const iso = (t) => new Date(t).toISOString();
   const same = inWin((a) => a.same);
+  const refused = inWin((a) => a.refused);
+  const bySig = new Map();
+  for (const i of refused) { const k = `${i.x.kind}|${i.x.mention_only}|${i.x.signature}`; bySig.set(k, [...(bySig.get(k) ?? []), i]); }
+  const suites = inWin((a) => a.suites);
+  const heads = new Map();
+  for (const i of suites) heads.set(`${i.id}|${i.x.head}`, [...(heads.get(`${i.id}|${i.x.head}`) ?? []), i]);
+  const extra = suites.filter((i) => i.x.nth > 0);
   return {
-    same_proof_same_head: { count: r1(sum(same, () => 1)), minutes: r1(sum(same, (x) => x.minutes)), pairs: same.map(([x]) => ({ class: x.class, first: new Date(x.first).toISOString(), again: new Date(x.again).toISOString(), minutes: r1(x.minutes) })) },
+    same_proof_same_head: { count: r1(sum(same, () => 1)), minutes: r1(sum(same, (x) => x.minutes)), pairs: same.map(({ x }) => ({ class: x.class, first: iso(x.first), again: iso(x.again), minutes: r1(x.minutes) })) },
+    refused_calls: {
+      total: r1(sum(refused, () => 1)), mention_only: r1(sum(refused.filter((i) => i.x.mention_only), () => 1)),
+      signatures: [...bySig.values()].map((l) => ({ signature: l[0].x.signature, kind: l[0].x.kind, mention_only: l[0].x.mention_only, count: r1(sum(l, () => 1)), sessions: new Set(l.map((i) => i.id)).size, seconds_to_next: median(l.map((i) => i.x.next_s), false) })).sort((p, q) => q.count - p.count),
+    },
+    suite_runs_per_head: {
+      runs: r1(sum(suites, () => 1)), heads: heads.size, extra_runs: r1(sum(extra, () => 1)), extra_minutes: r1(sum(extra, (x) => x.minutes)), extra_after_refusal: r1(sum(extra.filter((i) => i.x.after_refusal), () => 1)),
+      per_head: [...heads.values()].map((l) => ({ runs: r1(sum(l, () => 1)), minutes: r1(sum(l, (x) => x.minutes)), first: iso(Math.min(...l.map((i) => i.x.ts))) })),
+    },
   };
 }
 
