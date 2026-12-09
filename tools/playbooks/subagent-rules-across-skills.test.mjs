@@ -39,7 +39,7 @@ test('pr-review: the reader writes records, so it is an executor; the refuter on
 });
 
 test('each skill says which version holds these rules', T, () => {
-  assert.match(feature('SKILL.md'), /eos-version: "0\.7\.0"/);
+  assert.match(feature('SKILL.md'), /eos-version: "0\.8\.0"/);
   assert.match(tester('SKILL.md'), /eos-version: "0\.10\.0"/);
   assert.match(review('SKILL.md'), /eos-version: "0\.6\.0"/);
   assert.match(read('pr-feedback', 'SKILL.md'), /eos-version: "0\.6\.0"/);

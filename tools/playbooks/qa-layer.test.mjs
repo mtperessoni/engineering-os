@@ -41,7 +41,8 @@ test('every delivery playbook dispatches the same layer at its test step', T, ()
 });
 
 test('feature-development: a finding a user would see is a choice at validation, never a status', T, () => {
-  const s = read('feature-development', 'SKILL.md');
-  const v = s.slice(s.indexOf('## Validate'), s.indexOf('## Tests'));
+  const s = read('feature-development', 'references', 'steps.md');
+  const v = s.slice(s.indexOf('## P4 Review'), s.indexOf('## P6 Ship'));
+  assert.ok(v.length > 0, 'the review phase holds the validation stop');
   assert.match(v, /a finding left open that a user would see/);
 });

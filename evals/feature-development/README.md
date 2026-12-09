@@ -12,7 +12,7 @@ These are phase evals, cheaper than a whole run under `tools/eval/runner.mjs`: e
 
 ## How to run
 
-1. Make two playbook folders, one per arm: `SKILL.md`, `assets/` (map-brief, plan, build-brief), `references/tests.md`, and `shared/` (sheets, ac-verify, and design-parity where the arm has it), from `git show <ref>:<path>` for the old arm and the working tree for the new one. Give them neutral names.
+1. Make two playbook folders, one per arm: `SKILL.md`, `assets/` (map-brief, plan, plan-draft-brief, build-brief), every file of `references/` (the arm's phase steps, tests, verify-first), and `shared/` (sheets, ac-verify, and design-parity where the arm has it), from `git show <ref>:<path>` for the old arm and the working tree for the new one. Give them neutral names.
 2. Copy the inputs: `design-parity/fixture/{ticket.md,design-context.md,frame.png}` for stage 1; `{ticket.md,frame.png,app/index.html}` for stage 2 (never `frame.html` or `design-context.md`: stage 2 has no connector); `plan-decisions/fixture/` and `flow-routing/scenarios.md` as they are.
 3. Dispatch `eos-executor` subagents with the prompts in `prompts.md`, at most 2 with a browser at once, 2 trials per arm.
 4. Grade blind: one grader per case reads the outputs labelled A to D in a rotated order and the case's `key.md`.
