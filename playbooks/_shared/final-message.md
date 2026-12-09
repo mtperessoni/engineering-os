@@ -28,7 +28,7 @@ Choices (answer by number; the sheet's numbers; the recommended answer is marked
 
 ## Rules
 
-- **Headline**: the first line states the outcome (`done`, `partial`, `abandoned`, or the gate the run waits at) and what left the machine, from the newest snapshot (run-contract §5a, §6). It ends with its label like any fact line.
+- **Headline**: the first line states the outcome (`done`, `partial`, `abandoned`, or the gate the run waits at) and what left the machine, from the newest snapshot (run-contract §5a, §6a). It ends with its label like any fact line.
 - **Verdict first**: at a ship sheet and at a Finish that changed code, the three verdict lines come right after the headline, so "is it safe, are the ACs met, what can it break" is answered before the owner asks.
 - **Item numbers**: a message that relays a sheet keeps the sheet's numbers (`2A`, `3C`, `6.1`), so an answer by number means the same item on the sheet and in the message; a message at Finish numbers its own Next.
 - **Choices end it**: nothing follows the last choice. A dry-run or stop note, the recommended answer string and any pointer go above the choices, each with its label when it states something.
