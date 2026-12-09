@@ -138,8 +138,13 @@ export function libOf(tree, file) {
   for (let i = parts.length; i > 0; i--) if (MANIFESTS.some((m) => fs.existsSync(path.join(tree, ...parts.slice(0, i), m)))) return parts.slice(0, i).join('/');
   return parts[0] ?? '.';
 }
-/** The placeholders the run's context holds: the checkout (every check runs in it, so `.`) and the library of a file. */
-const contextOf = (tree, file) => ({ checkout: '.', ...(file ? { lib: libOf(tree, file) } : {}) });
+/** The placeholders the run's context holds: the checkout (every check runs in it, so `.`) and the library of the files, only when
+ *  they all belong to one: across two libraries `<lib>` stays, and the check is refused rather than run on one of them (review H2).
+ *  Filling a placeholder is a generic default: a project whose commands need none binds them without it. */
+const contextOf = (tree, files) => {
+  const libs = new Set((files ?? []).map((f) => libOf(tree, f)));
+  return { checkout: '.', ...(libs.size === 1 ? { lib: [...libs][0] } : {}) };
+};
 const unfilled = (cmd) => cmd.match(PLACEHOLDER)?.[0] ?? null;
 const refusedRow = (check, cmd) => ({ status: 'fail', result: `refused: ${unfilled(cmd)} has no value`, vs: 'n/a',
   problem: `${check}: the command still holds ${unfilled(cmd)}: pass --${unfilled(cmd) === '<url>' ? 'url' : 'test'} or bind a command without it` });
@@ -477,7 +482,7 @@ export function verifyChecks(opts) {
     const e2e = E2E.test(testPath);
     const bound = opts.regressionCmd ? { cmd: opts.regressionCmd } : e2e ? resolveCmd(c.bindings, 'e2e', repo, c.tree) : resolveCmd(c.bindings, 'test_cmd', repo, c.tree);
     const fallback = bound.notRun && e2e ? resolveCmd(c.bindings, 'test_cmd', repo, c.tree) : bound;
-    const ctx = contextOf(c.tree, testPath);
+    const ctx = contextOf(c.tree, [testPath]);
     const headCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.url, ctx);
     const baseCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.baseUrl, ctx);
     const b12 = sha12(c.base);
@@ -550,7 +555,7 @@ export function verifyChecks(opts) {
   if (t.notRun) push('Related tests', 'none', { notRun: t.notRun });
   else if (!related.length) push('Related tests', 'none', { notRun: 'no test imports a changed file' });
   else {
-    const cmd = fill(t.cmd, related, opts.url, contextOf(c.tree, related[0]));
+    const cmd = fill(t.cmd, related, opts.url, contextOf(c.tree, related));
     if (!reuse('Related tests', cmd)) {
       const r = runCheck({ check: 'Related tests', kind: 'test', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline });
       push('Related tests', cmd, { ...r, result: `${r.result}; ${related.length} test files` });
@@ -559,7 +564,7 @@ export function verifyChecks(opts) {
 
   // Type check against the recorded baseline.
   const tc = resolveCmd(c.bindings, 'typecheck_cmd', repo, c.tree);
-  const tcCmd = tc.notRun ? null : fillContext(tc.cmd, contextOf(c.tree, changed[0]));
+  const tcCmd = tc.notRun ? null : fillContext(tc.cmd, contextOf(c.tree, changed));
   if (tc.notRun) push('Type check', 'none', { notRun: tc.notRun });
   else if (!reuse('Type check', tcCmd)) push('Type check', tcCmd, runCheck({ check: 'Type check', kind: 'tsc', repo, cmd: tcCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
@@ -568,13 +573,13 @@ export function verifyChecks(opts) {
   if (li.notRun) push('Lint', 'none', { notRun: li.notRun });
   else if (/<files>|<path>/.test(li.cmd) && !changed.length) push('Lint', li.cmd, { notRun: 'no changed file since the base' });
   else {
-    const cmd = fill(li.cmd, changed, undefined, contextOf(c.tree, changed[0]));
+    const cmd = fill(li.cmd, changed, undefined, contextOf(c.tree, changed));
     if (!reuse('Lint', cmd)) push('Lint', cmd, runCheck({ check: 'Lint', kind: 'lint', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
   }
 
   // Build, when bound (p4-fix step 18): any failure fails the row.
   const bu = resolveCmd(c.bindings, 'build_cmd', repo, c.tree);
-  const buCmd = bu.notRun ? null : fillContext(bu.cmd, contextOf(c.tree, changed[0]));
+  const buCmd = bu.notRun ? null : fillContext(bu.cmd, contextOf(c.tree, changed));
   if (bu.notRun) push('Build', 'none', { notRun: bu.notRun });
   else if (!reuse('Build', buCmd)) push('Build', buCmd, runCheck({ check: 'Build', kind: null, repo, cmd: buCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
