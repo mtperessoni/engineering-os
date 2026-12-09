@@ -156,6 +156,18 @@ test('review: the last review covered the shipping SHA, or only tests changed si
   assert.deepEqual(reviewCheck(proofRun({ ledger: [REVIEW({ head: undefined, heads: { fe: SHIP } })] }), fakes).problems, [], 'heads by repository');
 });
 
+test('review: after a base merge, a file the merge brought and the run does not change is not unreviewed code', T, () => {
+  // outward.md §4: the new merge base becomes the recorded base, so the run's own diff is base..HEAD.
+  const merged = { headOf: atShip, changedSince: () => ['src/upstream/a.ts', 'src/cart/cart.ts'], runFiles: () => ['src/cart/cart.ts', 'src/cart/cart.test.ts'] };
+  const p = reviewCheck(proofRun({ ledger: [REVIEW({ head: OLD })] }), merged).problems;
+  assert.equal(p.length, 1, p.join('\n'));
+  assert.match(p[0], /^fe: src\/cart\/cart\.ts changed since the reviewed cccccccccccc/);
+  const upstreamOnly = { ...merged, changedSince: () => ['src/upstream/a.ts'] };
+  assert.deepEqual(reviewCheck(proofRun({ ledger: [REVIEW({ head: OLD })] }), upstreamOnly).problems, []);
+  const unreadable = { ...merged, runFiles: () => { throw new Error('no such base'); } };
+  assert.match(reviewCheck(proofRun({ ledger: [REVIEW({ head: OLD })] }), unreadable).problems.join('\n'), /src\/upstream\/a\.ts/, 'without the run\'s own diff every changed file counts');
+});
+
 const TT = (files = {}, ledger = []) => proofRun({ playbook: 'ticket-tester', files, ledger });
 test('verdict: computed from the records, the first that holds wins (FAIL, BLOCKED, PASS WITH NOTES, PASS)', T, () => {
   assert.deepEqual(verdictOf(TT({ 'verification/design-parity.md': DESIGN.replace(/\| Cart \| loading[^\n]*\n/, '') }), fakes), { verdict: 'PASS', reasons: [] });

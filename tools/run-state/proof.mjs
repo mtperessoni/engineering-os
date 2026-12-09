@@ -29,6 +29,8 @@ const git = (wt, ...args) => execFileSync('git', ['-C', wt, ...args], { encoding
 const DEFAULTS = {
   headOf: (wt) => git(wt, 'rev-parse', 'HEAD').trim(),
   changedSince: (wt, sha) => git(wt, 'diff', '--name-only', sha, 'HEAD').split('\n').map((l) => l.trim()).filter(Boolean),
+  // The run's own diff: the recorded base (after a base merge, the new merge base, outward.md §4) to HEAD.
+  runFiles: (wt, base) => git(wt, 'diff', '--name-only', base, 'HEAD').split('\n').map((l) => l.trim()).filter(Boolean),
 };
 // `extra`: ledger lines about to be appended (a gate's batch), read as if written.
 const entriesOf = (run, o) => [...readLedger(run).entries, ...(o.extra ?? [])];
@@ -209,7 +211,10 @@ export function reviewCheck(run, opts = {}) {
     if (sameSha(sha, ship)) continue;
     let files;
     try { files = o.changedSince(r.worktree, sha); } catch (e) { problems.push(`${repo}: cannot diff the reviewed ${sha12(sha)} against HEAD: ${String(e.message).split('\n')[0]}`); continue; }
-    const code = files.map(norm).filter((f) => !isTestPath(f));
+    // A file a base merge brought, which the run's own diff does not hold, is the base's code, not the run's.
+    let own = null;
+    try { if (r.base) own = new Set(o.runFiles(r.worktree, r.base).map(norm)); } catch { own = null; }
+    const code = files.map(norm).filter((f) => !isTestPath(f) && (!own || own.has(f)));
     if (code.length) problems.push(`${repo}: ${code.join(', ')} changed since the reviewed ${sha12(sha)} and ${code.length === 1 ? 'is not a test: rerun the review over it' : 'are not tests: rerun the review over them'}`);
   }
   return { problems };
