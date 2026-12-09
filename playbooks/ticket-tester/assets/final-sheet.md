@@ -1,18 +1,18 @@
 # Test result: {subject} {one-line ticket title}
 
-Can the ticket move on: {yes | no, because {the unmet criterion, F{n} or the blocker} | not yet: {what is open}}. Verdict: {FAIL | BLOCKED | PASS WITH NOTES | PASS}{ provisional until the design rows are answered}{ (partial: {phases not run})}. Run: {`<subject>/runs/ticket-tester-r<N>`}. ({confirmed}, E-P5.22)
+Can the ticket move on: {yes | no, because {the unmet criterion, F{n} or the blocker} | not yet: {what is open}}{; {n} probable rows, {n} assumed readings, {n} states not covered, whenever any}. Verdict (`checks.mjs verdict`): {FAIL | BLOCKED | PASS WITH NOTES | PASS}{ provisional until the design rows are answered}{ (partial: {phases not run})}. Run: {`<subject>/runs/ticket-tester-r<N>`}. ({confirmed}, E-P5.22)
 
 Written in English; the owner gets a short summary in the owner's language.
 
 Facts (no answer needed; every line ends with its label, contract §7)
-- Subject: {repo}@{SHA} {per repository}, base {SHA}{, merged: tested at the merge commit}. Re-read before this sheet: {unchanged | new commit {SHA}: rows {ids} stale | criterion changed: {which}}. ({confirmed | probable}, E-P5.21)
+- Subject: {repo}@{SHA} {per repository}, base {SHA}{, merged: tested at the merge commit}. Re-read before this sheet: {unchanged | new commit {SHA}: rows {ids} stale | criterion changed: {which}}; the base branch {has not moved | moved {n} commits} since the anchor. Independent review of the subject: {a pr-review run | a host approval | none found}. ({confirmed | probable}, E-P5.21)
 - Environment: {local stack | deployed {name}, read-only} serving {SHA} (equal to the subject: {yes | no}); flags {states}; identities {variable names}. ({confirmed | probable}, E-P3.16)
 - Criteria: {n}/{m} confirmed, {n} probable, {n} unmet, {n} not run. QA hunt: {verdict line}; {n} findings, {n} caused by the change; not tested: {areas | none}. ({confirmed}, E-G-AC; after a fix, E-G-GREEN)
   - AC-{n} ({short}): {confirmed N/N | probable: {why} | unmet, F{n} | not run: {reason}}. ({confirmed | probable}, E-AC-{n})
 - Checks: build {green | red}, lint {…}, typecheck {…}, suite {passed}/{total}, e2e touched area {passed}/{total}; failures: {name: introduced | pre-existing | flaky k/N}; not run: {check: reason | none}. ({confirmed}, E-G-BUILD; after a fix, E-G-GREEN)
 - Traceability: {n} coverage gaps ({A: specs written | B: on their support, `probable`}{: ids}), {n} tests contradicting a criterion{: ids}. ({confirmed | probable}, E-P1.10)
 - Claims in the ticket or PR: {"claim": held | did not hold, why | none}. ({confirmed | probable}, E-{id})
-- Design: {frame id, modified {date}{, after the ticket's last update}; {n} D-rows: High {n}, Medium {n}, Low {n}; parity {covered}/{total} for {screens, widths} | not run: {back-end only | no design}}. ({confirmed | probable}, E-P4.20)
+- Design: {source by role, version{, after the ticket's last update}; {n} D-rows: High {n}, Medium {n}; parity {covered}/{total} for {screens, states, breakpoints}; not covered: {state: reason | none} | no user-facing UI | no design source (the owner's answer at the plan): at most PASS WITH NOTES}. ({confirmed | probable}, E-P4.20)
 - Findings: Critical {n}, High {n}, Medium {n}, Low {n}. ({confirmed}, E-P5.22-counts)
 - Specs written by this run: {n}, red at the base {n}, green at the base {n} ("present before the change"), base not run {n}; kept in work/specs/, not committed{, except {n} promoted as regression tests by the fix}. ({confirmed}, E-{id})
 - Defaults taken and deviations:

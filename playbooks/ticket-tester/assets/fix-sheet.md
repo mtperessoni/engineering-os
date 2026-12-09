@@ -24,7 +24,7 @@ Regression guard (step 30): at the fix HEAD, build, lint, typecheck and, in each
 
 Done when:
 1. {each fixed row confirmed N/N at the fix HEAD, by its regression test}.
-2. No full-suite failure at the fix HEAD outside the baseline, no new finding, review clean of Critical and High.
+2. No full-suite failure at the fix HEAD outside the baseline, no new finding, the last review round read the fix HEAD with no open Critical or High (`checks.mjs review`).
 3. {the verdict after the fix is PASS or PASS WITH NOTES | other item}.
 
 Choices
@@ -32,4 +32,4 @@ Choices
 2. Option per fix: {F{n}: A | B, …}. Recommended: {the recommended options}.
 3. {Only when shown} Also fix {the pre-existing failure | the flaky row | the Medium or Low finding} {id}: outside the ticket. A) yes B) no. Recommended: {B, because it is outside the ticket | A, because it blocks {row}}.
 
-Answer like "1A 2 F1A F2B 3B". Asked through `AskUserQuestion` (SKILL.md **Asking**); this file is the record.
+Answer like "1A 2 F1A F2B 3B". In a session with a question tool, each choice is asked through it with its options; this file is the record.
