@@ -23,8 +23,8 @@ From the owner's narration to built code in the project's own repository: PRDs, 
 
 Each stage ends with its hand-back table and the next stage named, and:
 
-1. **Define.** Each PRD written passes `references/prd.md` §5 and is `in-review`, or is `draft` with its missing items listed; `INDEX.md` lists every document with `title:` and `topics:`.
-2. **Design.** Each TRD passes `references/trd-and-adr.md` §6 or lists what it lacks, after an independent review with no Critical or High open.
+1. **Define.** Each PRD written passes `references/prd.md` §5 except its approval item and is `in-review`, or is `draft` with its missing items listed; `INDEX.md` lists every document with `title:` and `topics:`. The approval item is the owner's (Hard limits), so the run ends at the hand-back that asks for it.
+2. **Design.** Each TRD passes `references/trd-and-adr.md` §6 except its approval item and is `in-review`, or lists what it lacks, after an independent review with no Critical or High open; its approval is G2.1.
 3. **Build**, over the combined diff from the base branch to the integration HEAD the owner receives (the shipping HEAD), graded as `references/phases/p3-build.md` says ([R-PROOF-01]):
    - **P-AC.** Every `REQ` of the phase built maps to a test or acceptance command green at the shipping HEAD, or to the owner's recorded manual check; a `REQ` with neither leaves the bar unmet.
    - **P-DESIGN.** When the build touches a user-facing screen, the parity check of `shared/design-parity.md` is green at the shipping HEAD against the design source the PRD, the TRD or the `design` binding names; with none, "no design source" is said on the plan sheet and in the hand-back.
@@ -34,9 +34,9 @@ Each stage ends with its hand-back table and the next stage named, and:
 
 - A PRD, TRD or ADR becomes `approved` only on the owner's own word about that document's content, never on a blanket yes, because the owner decides what is built (`references/product-docs.md` §5). Prose only.
 - Nothing is written to `docs/product/` but `intake.md` before the decomposition sheet is answered (G1.9), because the baseline wrote 24 files before any choice of where to start (plan 053); no executor is dispatched before the plan sheet is answered (G3.1). Prose only; a plan checker proposed.
-- Two tasks of one wave never own the same path, a worker never changes a frozen contract, and a task is `done` only on its acceptance command's evidence, because parallel writers overwrite each other and an executor's "done" is a claim. Prose only; a checker over `PLAN-NNN.yaml` (disjoint `owns` per wave, every `REQ` covered, an `acceptance` per task, `done` only with `evidence`) proposed.
-- No worktree is removed by the run or a subagent, because a task branch may hold unmerged work; they are listed at the hand-back. `tools/hooks/guard.mjs` holds a forced removal; prose only otherwise.
-- The Define and Design documents stay uncommitted unless the owner asks, because the owner edits them before approving; the build commits only to its own integration and task branches. Nothing is pushed and no PR is opened ([R-OUT-01]). Prose only for commits.
+- Two tasks of one wave never own the same path (`references/orchestration.md` §2), a worker never changes a frozen contract (§3 there), and a task is `done` only on its acceptance command's evidence, because parallel writers overwrite each other and an executor's "done" is a claim. Prose only; a checker over `PLAN-NNN.yaml` (disjoint `owns` per wave, every `REQ` covered, an `acceptance` per task, `done` only with `evidence`) proposed.
+- Worktrees are kept as `shared/workspace.md` §2a step 5 says, because a task branch may hold unmerged work. `tools/hooks/guard.mjs` holds a forced removal; prose only otherwise.
+- The Define and Design documents stay uncommitted unless the owner asks, because the owner edits them before approving; the build commits only to its own integration and task branches. Prose only; a push or PR (Stop 4) is held by the [R-OUT-01] ask rules `rules/index.md` lists.
 
 ## Gotchas
 
@@ -46,12 +46,12 @@ Each stage ends with its hand-back table and the next stage named, and:
 
 ## Stops
 
-1. **G1.9, the decomposition sheet**: which documents the narration becomes, before any is written.
-2. **G2.1, each TRD and ADR**, approved on its content: a third standing stop because the plan and every task derive from it (plan 053).
+1. **G1.9, the decomposition sheet**: which documents the narration becomes, before any is written; an extra standing stop for the plan 053 baseline's 24 files (Hard limits).
+2. **G2.1, each TRD and ADR**, approved on its content: an extra standing stop because the plan and every task derive from it (plan 053).
 3. **G3.1, the plan sheet**: the go-ahead for the build; its yes covers each wave of that plan (`rules/index.md`, R-AGT-01).
-4. **Ship: the build's hand-back**, with each bar met or not and `review: N/M`; a commit or push only on the owner's request.
+4. **Ship: the build's hand-back**, with each bar met or not and `review: N/M`; a push or PR only on the owner's request ([R-OUT-01]).
 
-Ask at once ([R-ASK-01]) when: the narration cannot be understood; a design question would change the design (`references/prd.md` §4); the owner asks to build on a TRD that is not `approved`; an escalation of `references/orchestration.md` §4 needs the owner; the repository is no registered project and the owner does not register it ([R-PROJ-01]). It ignores `--hyper` (`shared/hyper.md` §1).
+Ask at once ([R-ASK-01]) when: the narration cannot be understood; a design question would change the design (`references/prd.md` §4); a build is asked on a TRD that is not `approved` (`references/phases/p3-build.md` step 10); an escalation of `references/orchestration.md` §4 needs the owner; the repository is no registered project and the owner does not register it ([R-PROJ-01]). It ignores `--hyper` (`shared/hyper.md` §1).
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|

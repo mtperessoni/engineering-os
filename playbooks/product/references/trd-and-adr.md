@@ -9,11 +9,9 @@
 | | TRD | ADR |
 |---|---|---|
 | Is | A proposal reviewed before building | The outcome of one hard-to-reverse decision |
-| Lifetime | Dated snapshot with a status; replaced by a new TRD when it changes materially | Immutable; superseded by a new ADR that links it |
-| Size | README alone up to about 150 lines; above, area files of up to about 120 lines by module group; 300 in all | one or two pages |
 | Reviewer | the owner (and a reviewer in a fresh context) | the owner |
 
-A TRD that reaches a decision on something hard to reverse ends by producing an ADR. (confirmed: Spotify, Critical Path)
+Lifetime and size: [product-docs](product-docs.md) §1 and §5. A TRD that reaches a decision on something hard to reverse ends by producing an ADR. (confirmed: Spotify, Critical Path)
 
 `TRD-000-architecture` holds what is true across PRDs: stack, conventions, shared contracts. Every other TRD links it instead of repeating it.
 
@@ -44,15 +42,15 @@ Keep out: code (except a novel algorithm), schema or API dumps that live in the 
 
 ## 4. Contracts come first
 
-A contract two modules depend on (types, schema, API, error convention, naming) is written as a real file in the foundation step of [orchestration](orchestration.md) and frozen before parallel work starts. The TRD points to it. Changing it later is a replan, never a worker's call. (confirmed: Cognition's conflicting implicit decisions; Spec Kit's blocking foundation phase)
+A contract two modules depend on (types, schema, API, error convention, naming) is written as a real file in the foundation step of [orchestration](orchestration.md) and frozen before parallel work starts. The TRD points to it. Changing it later is a replan, never a worker's call; the run rule is [orchestration](orchestration.md) §3.1. (confirmed, plan 053 research: conflicting implicit decisions between workers; a blocking foundation phase; sources in product-docs Evidence)
 
 ## 5. ADR format
 
-`ADR-NNN-<slug>.md`: status (`proposed`, `accepted`, `superseded by ADR-NNN`), context in a few lines, the decision in one sentence, options considered, consequences, how compliance is checked. Never edited after acceptance; a reversal is a new ADR. Write one for each decision that is hard to reverse or that a reviewer would otherwise relitigate; write none for a reversible choice. (confirmed: Nygard, MADR, AWS)
+`ADR-NNN-<slug>.md`: status (`proposed`, `accepted`, `superseded by ADR-NNN`), context in a few lines, the decision in one sentence, options considered, consequences, how compliance is checked. A reversal is a new ADR (product-docs §5). Write one for each decision that is hard to reverse or that a reviewer would otherwise relitigate; write none for a reversible choice. (confirmed: Nygard, MADR, AWS)
 
 ## 6. Ready for the plan
 
-All of: every skeleton `REQ` found in the PRD folder has a module in the ownership map and a `Tests` entry; shared contracts are listed and approved; each hard-to-reverse choice has an ADR or is an open question with an owner; the status is `approved`.
+All of: every skeleton `REQ` found in the PRD folder has a module in the ownership map and a `Tests` entry; shared contracts are listed and approved; each hard-to-reverse choice has an ADR or is an open question with an owner; the status is `approved`, on the owner's word at G2.1 (until then the run hands it back `in-review`, SKILL.md Done when 2).
 
 ## 7. Anti-patterns
 

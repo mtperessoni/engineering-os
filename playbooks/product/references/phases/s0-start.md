@@ -17,7 +17,7 @@ Read when the run starts.
     | narrates something for a built context (a feature, a rule) | P1, the addition path | `REQ` rows only |
     | changes or questions a requirement | P1 | that `REQ` row and the decision log |
     | asks how to build it, or decides a technical question | P2 | TRDs, ADRs |
-    | asks to build | P3 | only on an `approved` TRD; otherwise P2 first, then ask for that approval |
+    | asks to build | P3 | its gate is `phases/p3-build.md` step 10 |
     | asks "e agora?" or nothing specific | the stage §6 gives | none |
 
     Enter that stage's phase file and read nothing from the other stages.

@@ -10,7 +10,7 @@ Read when step 4 is next.
 
     What the script settles, per run (standard §4):
     - **Contract verdicts**: `pass`, `fail`, `n/a` or `unknown`, each with its `why`, for the rules `collect.mjs` grades (the keys of each run's `contract`). A `fail` is a fact the judges never overturn. An `unknown` is a question for the judges, with the facts the script found.
-    - **Cost**: tokens, cache-read share, active minutes, turns, tool calls, owner turns, peak context, compactions, denials and tool errors over the run's sessions (the IDs its ledger lines carry). A session another run also wrote to is costed inside this run's window, or marked `whole-session` and left out of the medians.
+    - **Cost**: tokens, cache-read share, active minutes, turns, tool calls, owner turns, peak context, compactions, denials and tool errors over the run's sessions (the IDs its ledger lines carry). A session another run also wrote to is costed inside this run's window from its transcript (`cost.shared: windowed`); with the transcript gone its whole cost is marked `whole-session` and left out of the medians.
     - **The first failure**: the last gate passed before the first failed gate, step taken back or deviation.
     - **Per playbook**: medians, contract failures and unknowns, the first-failure matrix.
 
