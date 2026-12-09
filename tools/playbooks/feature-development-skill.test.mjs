@@ -339,3 +339,17 @@ test('plan 075: product\'s size-S route skips the plan and the executors but not
   const p3 = fs.readFileSync(path.join(CORE, 'playbooks', 'product', 'references', 'phases', 'p3-build.md'), 'utf8');
   assert.match(p3, /Work of size S[^\n]*gets no plan and no subagents[^\n]*It still gets its one review, by one `eos-reviewer` over its diff \(\[R-REV-01\]\)/);
 });
+
+test('plan 075: the plan sheet opens with what the owner decides and cites per-AC detail from the map by item', T, () => {
+  const p = read('assets/plan.md');
+  const at = (re) => p.search(re);
+  const order = [/\*\*Goal:\*\*/, /\*\*Out of scope:\*\*/, /\*\*Slices:\*\*/, /\*\*Estimate:\*\*/, /\*\*Done when:\*\*/, /\*\*Open questions\*\*/, /\*\*Per AC:\*\*/, /\*\*Risks:\*\*/].map(at);
+  assert.ok(order.every((n) => n >= 0), `a slot is missing: ${order}`);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'the decision slots come before the reference slots');
+  assert.match(p, /the owner-decides ones and those that change what is built come first/);
+  assert.match(p, /AC-1 \{behaviour, in the ticket's words\}: map item \{n\}/);
+  assert.doesNotMatch(p, /\*\*What changes, per AC/);
+  const b = read('assets/plan-draft-brief.md');
+  assert.match(b, /cite the map item that holds its files, change and test \(by item, never copied\)/);
+  assert.match(b, /Leave no open question out/, 'every open question stays (R-ASK-01)');
+});
