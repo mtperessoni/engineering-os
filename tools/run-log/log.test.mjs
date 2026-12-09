@@ -5,7 +5,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { digestLines, summaryOf, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText, auditNudge } from './log.mjs';
+import { digestLines, summaryOf, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText, auditNudge, useCheckSignatures } from './log.mjs';
+
+// Core holds only generic check shapes; the sample commands below name a machine's own runners, which a machine lists as rows.
+const MACHINE_CHECKS = [
+  String.raw`test	(?:^|[\s/])(?:jest|vitest|mocha|pytest)\b|\bplaywright\s+test\b|gates\.sh\s+(?:one|offline|test)\b`,
+  String.raw`lint	eslint\b|gates\.sh\s+lint`,
+  String.raw`typecheck	(?:^|[\s/])tsc\b`,
+].join('\n');
+useCheckSignatures(MACHINE_CHECKS);
 
 const T = { timeout: 10000 };
 const SECRET_PROMPT = 'please fix the login flow SENTINEL-PROMPT-TEXT';
@@ -206,6 +214,19 @@ test('digest (plan 013): commit subjects, PR titles, edited areas and the last m
   assert.ok(!s.includes('SENTINEL-PROMPT-TEXT'), 'the owner prompt is still never stored');
   assert.ok(!s.includes('abcdEFGH1234'));
   assert.ok(!s.includes('2 files changed'), 'only the commit subject line, not the rest of the output');
+});
+
+test('classifyCheck: Core alone knows generic shapes; a machine\'s runner is a row of its list; a PR link of any host is read', T, () => {
+  try {
+    useCheckSignatures('');
+    assert.equal(classifyCheck('zork run test -- a'), 'test');
+    assert.equal(classifyCheck('zork lint'), 'lint');
+    assert.equal(classifyCheck('zork run type-check'), 'typecheck');
+    assert.equal(classifyCheck('node --test tools/x.test.mjs'), 'test');
+    assert.equal(classifyCheck('quux a.bin'), null, 'a runner Core does not know is no check without its row');
+    useCheckSignatures('test\t^quux\\b');
+    assert.equal(classifyCheck('quux a.bin'), 'test');
+  } finally { useCheckSignatures(MACHINE_CHECKS); }
 });
 
 test('classifyCheck: runners, not mentions', T, () => {

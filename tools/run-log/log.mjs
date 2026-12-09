@@ -134,12 +134,25 @@ const NOTES_HEADER = ['Run log notes: the closing judgment of each delivery (R-L
 
 function segmentKind(s) {
   if (/^(?:grep|rg|git|cat|ls|echo|sed|head|tail|find|wc)\b/.test(s)) return null;
-  if (/(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b|\bnode\s+--test\b|(?:^|[\s/])(?:jest|vitest|mocha|pytest)\b|\bplaywright\s+test\b|gates\.sh\s+(?:one|offline|test)\b/.test(s)) return 'test';
-  if (/(?:^|[\s/])eslint\b|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?lint\b|gates\.sh\s+lint/.test(s)) return 'lint';
-  if (/(?:^|[\s/])tsc\b|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:typecheck|type-check)\b/.test(s)) return 'typecheck';
-  if (/(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?build\b|\bnx\s+build\b/.test(s)) return 'build';
-  return null;
+  // Core's own shapes: this runtime's test command, and any tool given a check verb (`<tool> [run] test|lint|...`). A machine's
+  // own runners and linters are rows of <Vault>/local/check-signatures.txt (`<test|lint|typecheck|build><TAB><regex>`).
+  if (/\bnode\s+--test\b/.test(s)) return 'test';
+  const verb = /(?:^|[\s/])[\w.-]+\s+(?:run\s+)?(test|lint|typecheck|type-check|build)\b/.exec(s)?.[1];
+  if (verb) return verb === 'type-check' ? 'typecheck' : verb;
+  return CHECK_ROWS.find(([, re]) => re.test(s))?.[0] ?? null;
 }
+
+const CHECK_ROWS = [];
+/** The machine's check signatures from the text of its list (rows: kind, TAB, regex; a bad row is skipped). */
+export function useCheckSignatures(text) {
+  CHECK_ROWS.length = 0;
+  for (const l of String(text ?? '').split(/\r?\n/)) {
+    const [kind, ...rest] = l.split('\t'); const v = rest.join('\t').trim();
+    if (!['test', 'lint', 'typecheck', 'build'].includes(kind) || !v) continue;
+    try { CHECK_ROWS.push([kind, new RegExp(v, 'i')]); } catch { /* a bad row is skipped */ }
+  }
+}
+try { useCheckSignatures(fs.readFileSync(path.join(locateVault({ core: path.resolve(import.meta.dirname, '..', '..') }).vault, 'local', 'check-signatures.txt'), 'utf8')); } catch { /* no list: the generic shapes only */ }
 
 const HEREDOC = /<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g;
 // A shell handed a quoted command runs it: `bash -lc "…"`, `powershell -ExecutionPolicy Bypass -Command '…'`, `cmd /c "…"`.
@@ -512,8 +525,8 @@ export function digestLines(lines, { subagents = [] } = {}) {
   const keys = [...new Set([...Object.keys(s.keyWeight || {}), ...confirmed])]
     .map((key) => ({ key, weight: s.keyWeight?.[key] || 0, confirmed: confirmed.has(key) }))
     .sort((a, b) => b.weight - a.weight || Number(b.confirmed) - Number(a.confirmed));
-  const prs = [...String(s.text).matchAll(/(?:github\.com\/[^/\s]+\/([^/\s]+)\/pull|bitbucket\.org\/[^/\s]+\/([^/\s]+)\/pull-requests)\/(\d+)/g)]
-    .map((m) => ({ repo: (m[1] || m[2]).replace(/\.git$/, ''), n: Number(m[3]) }));
+  const prs = [...String(s.text).matchAll(/\/\/[^/\s]+\/[^/\s]+\/([^/\s]+)\/(?:pull|pull-requests)\/(\d+)/g)]
+    .map((m) => ({ repo: m[1].replace(/\.git$/, ''), n: Number(m[2]) }));
   const stamps = [...x.stamps].sort();
   const cwd = x.cwd;
   return {
