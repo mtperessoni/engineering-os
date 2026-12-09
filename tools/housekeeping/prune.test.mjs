@@ -37,6 +37,15 @@ const remote = (v, subject, states) => put(v, `projects/a/tickets/${subject}/rem
 const exists = (v, rel) => fs.existsSync(path.join(v, ...rel.split('/')));
 const read = (v, rel) => fs.readFileSync(path.join(v, ...rel.split('/')), 'utf8');
 const byPath = (map) => Object.fromEntries(map.items.map((i) => [i.path, i]));
+// A backup destination holding one complete snapshot (a stamp folder with its manifest), as tools/vault/backup.mjs makes.
+const stamp = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/[-:]/g, '');
+function backups(at) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-dest-'));
+  process.on('exit', () => fs.rmSync(d, { recursive: true, force: true }));
+  if (at !== undefined) put(d, `${stamp(at)}/manifest.json`, '{"files":[],"bytes":0}');
+  return d;
+}
+const snapNew = () => backups(NOW + 60000); // a snapshot this run made after its scan at NOW
 
 test('a closed run: cited raw output is reduced in place, uncited raw and scratch go, value stays', T, () => {
   const v = vault();
@@ -65,7 +74,7 @@ test('a closed run: cited raw output is reduced in place, uncited raw and scratc
   assert.equal(items[`${d}/work/empty.txt`].action, 'delete');
   assert.equal(items[`${d}/evidence/pinned.txt`], undefined, 'a file pinned by sha256 is never rewritten');
   for (const keep of ['work/context-map.md', 'work/diagnosis/hypotheses.md', 'evidence/repro/a.spec.ts', 'evidence/F1.md', 'subagents/review-r1.txt', 'report.md', 'sheets/ship.md']) assert.equal(items[`${d}/${keep}`], undefined, keep);
-  const r = apply({ map, vault: v, today: '2026-11-10' });
+  const r = apply({ map, vault: v, today: '2026-11-10', dest: snapNew() });
   assert.equal(r.skipped.length, 0);
   put(v, `${d}/evidence/final/full-suite.txt`, `${read(v, `${d}/evidence/final/full-suite.txt`)}${'x'.repeat(21000)}`);
   assert.equal(byPath(scan({ vault: v, now: NOW }))[`${d}/evidence/final/full-suite.txt`], undefined, 'a reduced file is not reduced again');
@@ -118,7 +127,7 @@ test('a merged ticket keeps its core files, sheets, ship bodies, pins, G1.md and
   put(v, `${t}/report.md`, '# verdict');
   const map = scan({ vault: v, now: NOW });
   assert.ok(map.items.every((i) => i.class === 'merged'));
-  apply({ map, vault: v, today: '2026-11-10' });
+  apply({ map, vault: v, today: '2026-11-10', dest: snapNew() });
   for (const f of ['state.yaml', 'ledger.jsonl', ...kept]) assert.ok(exists(v, `${d}/${f}`), f);
   for (const f of ['evidence/E-1.md', 'work', 'subagents', 'verification/rows.md']) assert.ok(!exists(v, `${d}/${f}`), f);
   assert.match(read(v, `${d}/state.yaml`), /^pruned: "2026-11-10"$/m);
@@ -137,7 +146,7 @@ test('a merged ticket keeps the audit records: briefs, review rounds, findings, 
   const gone = ['subagents/executor-report.txt', 'subagents/review-brief.txt', 'evidence/E-9.md', 'evidence/F1.txt', 'verification/other.md', 'work/notes.md'];
   for (const f of [...audit, ...gone]) put(v, `${d}/${f}`, `# ${f}`);
   const map = scan({ vault: v, now: NOW });
-  apply({ map, vault: v, today: '2026-11-10' });
+  apply({ map, vault: v, today: '2026-11-10', dest: snapNew() });
   for (const f of audit) assert.ok(exists(v, `${d}/${f}`), `${f} is kept`);
   for (const f of gone) assert.ok(!exists(v, `${d}/${f}`), `${f} goes`);
 });
@@ -165,7 +174,7 @@ test('an eval workspace with a benchmark and nothing new for 3 days loses its vi
   put(v, `${fresh}/review.html`, '<html>', new Date(NOW - DAY));
   const map = scan({ vault: v, now: NOW });
   assert.deepEqual(map.items.filter((i) => i.class === 'evals').map((i) => i.path).sort(), [`${w}/case-a/with_skill/outputs`, `${w}/review.html`]);
-  apply({ map, vault: v, today: '2026-11-10' });
+  apply({ map, vault: v, today: '2026-11-10', dest: snapNew() });
   assert.ok(exists(v, `${w}/benchmark.json`) && exists(v, `${w}/case-a/with_skill/grading.json`) && exists(v, `${w}/case-a/eval_metadata.json`));
   assert.ok(!exists(v, `${w}/review.html`) && !exists(v, `${w}/case-a/with_skill/outputs`) && exists(v, `${fresh}/review.html`));
 });
@@ -184,7 +193,7 @@ test('apply skips an entry that changed since the scan', T, () => {
   put(v, `${d}/work/tsc.txt`, big('tsc'));
   const map = scan({ vault: v, now: NOW });
   put(v, `${d}/work/tsc.txt`, big('tsc changed'), new Date(NOW));
-  const r = apply({ map, vault: v, today: '2026-11-10' });
+  const r = apply({ map, vault: v, today: '2026-11-10', dest: snapNew() });
   assert.equal(r.skipped.length, 1);
   assert.ok(exists(v, `${d}/work/tsc.txt`));
 });
@@ -197,12 +206,28 @@ test('apply skips an entry whose action changed since the scan, and a reduced .j
   const map = scan({ vault: v, now: NOW });
   assert.equal(byPath(map)[`${d}/work/lint.txt`].action, 'delete');
   put(v, `${d}/report.md`, 'see work/lint.txt'); // now cited: a delete became a reduce
-  const r = apply({ map, vault: v, today: '2026-11-10' });
+  const r = apply({ map, vault: v, today: '2026-11-10', dest: snapNew() });
   assert.deepEqual(r.skipped.map((s) => s.path), [`${d}/work/lint.txt`]);
   assert.ok(exists(v, `${d}/work/lint.txt`));
   const j = JSON.parse(read(v, `${d}/evidence/e2e/full.json`));
   assert.match(j.pruned, /^pruned 2026-11-10 \(plan 039\)/);
   assert.ok(j.lines.some((l) => /Tests: +1 failed/.test(l)));
+});
+
+// Plan 078 decision 3: a deletion needs a snapshot of this run, newer than the map, because that snapshot is the only
+// copy of what apply removes.
+test('apply refuses without a snapshot newer than the map, and touches nothing', T, () => {
+  const v = vault();
+  const d = run(v, 'ABC-11', 'bug-resolution-r1', 'done');
+  put(v, `${d}/work/tsc.txt`, big('tsc'));
+  const map = scan({ vault: v, now: NOW });
+  assert.throws(() => apply({ map, vault: v, today: '2026-11-10', dest: backups() }), /no snapshot/);
+  assert.throws(() => apply({ map, vault: v, today: '2026-11-10', dest: backups(NOW - DAY) }), /older than the map/);
+  assert.throws(() => apply({ map: { ...map, made: undefined }, vault: v, today: '2026-11-10', dest: snapNew() }), /scan time/);
+  assert.ok(exists(v, `${d}/work/tsc.txt`), 'nothing is deleted on a refusal');
+  const r = apply({ map, vault: v, today: '2026-11-10', dest: snapNew() });
+  assert.equal(r.done.length, 1);
+  assert.ok(!exists(v, `${d}/work/tsc.txt`));
 });
 
 test('summarize keeps failures, errors and counts, capped, and drops the stack noise', T, () => {

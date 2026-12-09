@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // prune: take run and eval leftovers out of the Vault, keeping what holds value (plan 039). Node >= 24, no dependencies.
-// Manual only: no hook or schedule runs it; /housekeeping offers it as items C8 to C10, and a backup snapshot runs first.
+// Manual only: no hook or schedule runs it; /housekeeping offers it as items C6 (.tmp) and C8 to C10.
 //   node prune.mjs scan [--out <map.json>]   list what would be reduced or deleted, per class; changes nothing
-//   node prune.mjs apply --map <map.json>     act on the listed entries, each checked again first
+//   node prune.mjs apply --map <map.json> [--dest <dir>]   act on the listed entries, each checked again first; refuses
+//                                                         (exit 1) without a Vault snapshot newer than the map
 // Classes:
 //   raw      (C8)  a closed run's command output over 20 KB, or browser trace, under evidence/ or work/: reduced in place to its failure,
 //                  error and count lines when a record cites it (so the citation still resolves), deleted when none does
@@ -22,6 +23,7 @@ import path from 'node:path';
 import { locateVault } from '../lib/locate.mjs';
 import { parseFlowYaml } from '../run-log/flow-yaml.mjs';
 import { CORE_FILES } from '../run-state/layout.mjs';
+import { resolveDest, status as backupStatus } from '../vault/backup.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const DAY = 86400000;
@@ -258,8 +260,27 @@ function reduced(rel, text) {
   return text;
 }
 
-/** Act on the map's entries, each checked again first: unchanged since the scan, still in its class, same action. */
-export function apply({ map, vault, today = new Date().toISOString().slice(0, 10), now = Date.now() }) {
+// Fresh (plan 078 decision 3): the newest complete snapshot in the backup destination was taken at or after the map's
+// scan, which in /housekeeping means by this run, after its map. Why: that snapshot is the only copy of what apply
+// deletes or reduces (no hook or schedule backs up the Vault), and apply acts only on entries unchanged since the scan,
+// so a snapshot taken after the scan holds every byte apply removes; an older one can miss a file written after it.
+// Snapshot stamps have whole seconds, so the scan time is compared at the same precision.
+const stampMs = (s) => Date.parse(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z'));
+/** Why apply must refuse this map, or null when a fresh snapshot exists. */
+export function snapshotRefusal({ map, dest }) {
+  const made = Date.parse(map?.made ?? '');
+  if (!Number.isFinite(made)) return 'the map has no scan time: run prune.mjs scan again';
+  const latest = backupStatus({ dest }).latest;
+  if (!latest) return `no snapshot in ${dest}: run tools/vault/backup.mjs run first`;
+  if (stampMs(latest.stamp) < Math.floor(made / 1000) * 1000) return `the newest snapshot (${latest.stamp}) is older than the map (${map.made}): run tools/vault/backup.mjs run first`;
+  return null;
+}
+
+/** Act on the map's entries, each checked again first: unchanged since the scan, still in its class, same action.
+ *  Throws, touching nothing, when no fresh snapshot exists (snapshotRefusal). */
+export function apply({ map, vault, today = new Date().toISOString().slice(0, 10), now = Date.now(), dest = resolveDest() }) {
+  const refusal = snapshotRefusal({ map, dest });
+  if (refusal) throw new Error(`apply refused: ${refusal}`);
   const done = []; const skipped = [];
   const fresh = new Map(scan({ vault, now }).items.map((i) => [`${i.class}|${i.path}`, i]));
   for (const it of map.items) {
@@ -304,12 +325,13 @@ function main(argv) {
   if (cmd === 'apply') {
     const m = opt('--map');
     if (!m) { console.error('prune: apply needs --map <map.json> from scan'); return 2; }
-    const r = apply({ map: JSON.parse(fs.readFileSync(m, 'utf8')), vault });
+    const dest = opt('--dest');
+    const r = apply({ map: JSON.parse(fs.readFileSync(m, 'utf8')), vault, ...(dest ? { dest } : {}) });
     console.log(`done ${r.done.length} entries (${mb(r.bytes)}), skipped ${r.skipped.length}`);
     for (const s of r.skipped) console.log(`skipped ${s.path}: ${s.reason}`);
     return 0;
   }
-  console.error('usage: prune.mjs scan [--out <map.json>] | apply --map <map.json>');
+  console.error('usage: prune.mjs scan [--out <map.json>] | apply --map <map.json> [--dest <dir>]');
   return 2;
 }
 
