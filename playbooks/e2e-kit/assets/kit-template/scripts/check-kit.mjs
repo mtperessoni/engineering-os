@@ -70,6 +70,7 @@ for (const [i, line] of fs.readFileSync(path.join(KIT, 'catalog.md'), 'utf8').sp
 //    identities.ts lacks.
 const walk = (dir, test) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter(test).map((f) => path.join(dir, f)) : []);
 const rel = (file) => path.relative(KIT, file);
+const inTickets = (file) => !path.relative(path.join(KIT, 'specs', 'tickets'), file).startsWith('..');
 const known = fs.existsSync(path.join(KIT, 'identities.ts'))
   ? new Set([...fs.readFileSync(path.join(KIT, 'identities.ts'), 'utf8').matchAll(/name: '([^']+)'/g)].map((m) => m[1]))
   : new Set();
@@ -79,7 +80,8 @@ for (const file of walk(path.join(KIT, 'specs'), (f) => /\.spec\.ts$/.test(f))) 
     const at = `${rel(file)}:${i + 1}`;
     if (/\.nth\(/.test(line)) broken.push(`${at}: index locator (.nth): locate by role, label or the row's own text`);
     // Plan 071: what a spec written from a live exploration must not carry over.
-    if (/waitForTimeout\(/.test(line)) broken.push(`${at}: fixed sleep (waitForTimeout): wait on the element or the response the step needs`);
+    // A fixed-time wait of a run's own spec (specs/tickets/) is printed in step 5 for the harvest; one of the kept shelf fails.
+    if (/waitForTimeout\(/.test(line) && !inTickets(file)) broken.push(`${at}: fixed sleep (waitForTimeout): wait on the element or the response the step needs`);
     if (/networkidle/.test(line)) broken.push(`${at}: network idle: wait on the element that comes with the data, or on its response`);
     if (/aria-ref=|getByRef\(/.test(line)) broken.push(`${at}: element ref from a snapshot: refs change on every load; use the printed role locator`);
     if (/IDENTITIES\.(push|unshift|splice)\(/.test(line)) broken.push(`${at}: registers an identity in a spec: add it to identities.ts from environment.md`);
@@ -97,8 +99,8 @@ for (const file of docs) {
 }
 
 // 5. Harvest items, printed and never a failure (plan 075 slice 9): what the Kit retro lists for the next harvest. A spec
-//    that imports a helper of another ticket folder, a fixed-time wait a helper or spec carries (`waitForTimeout` in a
-//    spec already fails above), and a ticket folder git does not track yet.
+//    that imports a helper of another ticket folder, a fixed-time wait a helper or a spec under specs/tickets/ carries (one in
+//    a spec of the kept shelf fails above), and a ticket folder git does not track yet.
 const tickets = path.join(KIT, 'specs', 'tickets');
 for (const file of walk(path.join(KIT, 'specs'), (f) => /\.ts$/.test(f))) {
   const own = path.relative(tickets, file).split(path.sep)[0];
@@ -109,7 +111,7 @@ for (const file of walk(path.join(KIT, 'specs'), (f) => /\.ts$/.test(f))) {
       const target = path.relative(tickets, path.resolve(path.dirname(file), spec)).split(path.sep);
       if (target[0] !== '..' && target[0] !== own && !own.startsWith('..')) console.log(`harvest: ${at}: imports another ticket folder (${target[0]}): move the helper to pages/, support/ or api/`);
     }
-    if (/\bsetTimeout\(/.test(line) || (!isSpec && /waitForTimeout\(/.test(line))) console.log(`harvest: ${at}: fixed-time wait: wait on the element or the response the step needs`);
+    if (/\bsetTimeout\(/.test(line) || (/waitForTimeout\(/.test(line) && (!isSpec || inTickets(file)))) console.log(`harvest: ${at}: fixed-time wait: wait on the element or the response the step needs`);
   }
 }
 const untracked = spawnSync('git', ['-C', KIT, 'ls-files', '--others', '--exclude-standard', '--', 'specs/tickets'], { encoding: 'utf8', windowsHide: true });

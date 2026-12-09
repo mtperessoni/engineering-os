@@ -235,23 +235,39 @@ test('the evidence reporter writes one row per test run: AC ids, status, duratio
   }
 });
 
-test('check-kit refuses fixed sleeps, network idle and an element ref carried from a snapshot', T, () => {
+// The split: a run's own spec under specs/tickets/ prints a fixed-time wait and an import of another ticket's folder for the next
+// harvest (exit 0); a spec of the kept regression shelf (anywhere else under specs/) still fails on a fixed-time wait, as on network idle
+// and an element ref carried from a snapshot.
+const lintKit = (specs) => {
   const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-lint-'));
   try {
     fs.mkdirSync(path.join(kit, 'scripts'));
-    fs.mkdirSync(path.join(kit, 'specs', 'tickets', 'K-1'), { recursive: true });
     fs.copyFileSync(path.join(TEMPLATE, 'scripts', 'check-kit.mjs'), path.join(kit, 'scripts', 'check-kit.mjs'));
     fs.copyFileSync(path.join(TEMPLATE, 'identities.ts'), path.join(kit, 'identities.ts'));
     fs.writeFileSync(path.join(kit, 'catalog.md'), '# Catalog\n');
-    fs.writeFileSync(path.join(kit, 'specs', 'tickets', 'K-1', 'a.spec.ts'), "await page.waitForTimeout(500);\nawait page.waitForLoadState('networkidle');\nawait page.locator('aria-ref=e12').click();\n");
-    const r = node([path.join(kit, 'scripts', 'check-kit.mjs')], { cwd: kit });
-    assert.equal(r.status, 1);
-    assert.match(r.stderr, /a\.spec\.ts:1: fixed sleep/);
-    assert.match(r.stderr, /a\.spec\.ts:2: network idle/);
-    assert.match(r.stderr, /a\.spec\.ts:3: element ref/);
+    for (const [file, text] of Object.entries(specs)) {
+      fs.mkdirSync(path.dirname(path.join(kit, file)), { recursive: true });
+      fs.writeFileSync(path.join(kit, file), text);
+    }
+    return node([path.join(kit, 'scripts', 'check-kit.mjs')], { cwd: kit });
   } finally {
     fs.rmSync(kit, { recursive: true, force: true });
   }
+};
+
+test('check-kit prints a fixed-time wait and a cross-ticket import of a spec under specs/tickets/ and exits 0', T, () => {
+  const r = lintKit({ 'specs/tickets/K-1/a.spec.ts': "import { help } from '../K-2/helper';\nawait page.waitForTimeout(500);\n" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /harvest: specs[\\/]tickets[\\/]K-1[\\/]a\.spec\.ts:1: imports another ticket folder \(K-2\)/);
+  assert.match(r.stdout, /harvest: specs[\\/]tickets[\\/]K-1[\\/]a\.spec\.ts:2: fixed-time wait/);
+});
+
+test('check-kit still refuses a fixed sleep, network idle and an element ref in a spec of the kept regression shelf', T, () => {
+  const r = lintKit({ 'specs/regression/orders/a.spec.ts': "await page.waitForTimeout(500);\nawait page.waitForLoadState('networkidle');\nawait page.locator('aria-ref=e12').click();\n" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /a\.spec\.ts:1: fixed sleep/);
+  assert.match(r.stderr, /a\.spec\.ts:2: network idle/);
+  assert.match(r.stderr, /a\.spec\.ts:3: element ref/);
 });
 
 test('npm run session prints the target, the files and a login code that names paths only', T, () => {
