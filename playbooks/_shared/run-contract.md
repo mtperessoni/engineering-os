@@ -111,7 +111,7 @@ Every call re-reads the whole context, so a call that only records costs as much
 
 ## 8. Missing information
 
-Before the go-ahead, never stop to ask: take a default (a missing binding takes its §2 default), list it under Defaults taken, and mark dependent claims `probable`; a step that says "stop" still stops. After the go-ahead: `X-INFO` (`shared/exceptions.md`).
+Before the go-ahead, a non-blocking gap takes a default (a missing binding takes its §2 default), listed under Defaults taken, and its dependent claims are `probable`; a blocker (a credential, an access or a decision only the owner can give, [R-ASK-01]) is asked at once, and a step that says "stop" still stops. After the go-ahead: `X-INFO` (`shared/exceptions.md`).
 
 ## 9. References read on demand
 

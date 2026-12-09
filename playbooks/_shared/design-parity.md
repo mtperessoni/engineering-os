@@ -22,7 +22,7 @@ Read when: a run changes or tests a user-facing screen (feature-development Map,
   | A known good commit (a visual regression with no design: the parent of the change that broke it) | the rendered values at that commit, measured as §3 does | yes |
   | An image the owner supplies (a screenshot, an exported frame image) | none | no: structure and order only, and the sheet and the record say the values were not measured |
 
-- **Who.** The agent that holds the `design` binding reads the design, once: the Map in feature-development, the design reference step in ticket-tester, the diagnosis in bug-resolution. The main thread never opens the design context or the spec; executors read only the spec and the frame image, and an executor never reads the design tool.
+- **Who.** The agent that holds the `design` binding reads the design, once: the Map in feature-development, the design source step (11) in ticket-tester, the diagnosis in bug-resolution. The main thread never opens the design context or the spec; executors read only the spec and the frame image, and an executor never reads the design tool.
 - **How.** List the elements first (the connector's metadata or outline read, when it has one), then read the values of each element the change adds or changes, never the whole frame or page. Map each design variable to the project's token when one exists.
 - **Rows.** Only for the elements the change adds or changes, in each state and at each breakpoint of the next bullet. One row per element, state and breakpoint: `S-<n> | screen / state / breakpoint | element id | element (selector hint) | property: value; ... | scope`. The properties a row gives when the design defines them:
   - copy, exactly;

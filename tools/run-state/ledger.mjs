@@ -446,19 +446,20 @@ function g4Refusal(run, objs) {
   if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4); fix the record, or add repro_open to the gate line and put that item on the ship sheet', ...problems.map((p) => `  ${p}`)].join('\n'));
 }
 
-// Plan 076 slice 5: the gate of each playbook whose pass the proof bars hold (`checks.mjs proof`). A playbook rewrite that
-// renames its gate changes it here; bug-resolution's G4 keeps its own refusal (g4Refusal).
-export const PROOF_GATES = { 'feature-development': ['G3.4'] };
-/** A proof gate passes only with the proof bars met at the shipping SHA, or with `open` naming what stays unmet for the
- *  owner at ship (outcome-contract.md §2: a bar without its evidence is named, never passed silently). A ticket-tester gate
- *  line that states a `verdict` must state the one its records give (`checks.mjs verdict`). */
+// Plan 076: the gate of each playbook whose pass the proof bars hold (`checks.mjs proof`). A playbook rewrite that renames
+// its gate changes it here; bug-resolution's G4 also keeps its own refusal on the verify block (g4Refusal).
+export const PROOF_GATES = { 'feature-development': ['G3.4'], 'bug-resolution': ['G4'], 'ticket-tester': ['G-AC'] };
+const named = (v) => typeof v === 'string' && v.trim() !== '';
+/** A proof gate passes only with the proof bars met at the shipping SHA, or with `open` (or, on G4, `repro_open`) naming
+ *  what stays unmet for the owner at ship (outcome-contract.md §2: a bar without its evidence is named, never passed
+ *  silently). A ticket-tester gate line that states a `verdict` must state the one its records give (`checks.mjs verdict`). */
 function proofRefusal(run, objs) {
   const gates = objs.filter((o) => o.kind === 'gate');
   if (!gates.length) return;
   let playbook;
   try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
   const ids = PROOF_GATES[playbook] ?? [];
-  const pass = gates.find((o) => ids.includes(o.id) && o.result === 'pass' && !(typeof o.open === 'string' && o.open.trim()));
+  const pass = gates.find((o) => ids.includes(o.id) && o.result === 'pass' && !named(o.open) && !named(o.repro_open));
   if (pass) {
     const problems = proofCheck(run, { extra: objs }).problems;
     if (problems.length) throw new Error([`gate ${pass.id} pass refused: the proof bars are not met at the shipping SHA (checks.mjs proof); meet them, or name on the gate line what stays open (open: "<what the ship sheet carries>") so the owner decides at ship`, ...problems.map((p) => `  ${p}`)].join('\n'));
