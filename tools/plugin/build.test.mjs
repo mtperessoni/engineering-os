@@ -196,7 +196,7 @@ test('no dispatch line of the plugin names a shipped agent type without the eos:
   }
   assert.deepEqual(bare, []);
   assert.ok(namespaced > 20, `rewrote ${namespaced} dispatches`);
-  assert.match(read('skills/feature-development/SKILL.md'), /subagent of type `eos:eos-reviewer`/);
+  assert.match(read('skills/feature-development/shared/review-brief.md'), /of type `eos:eos-reviewer`/);
 });
 
 test('the agent rewrite takes every agents/*.md name, in a fixture too', T, () => {
