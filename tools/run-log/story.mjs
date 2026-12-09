@@ -185,6 +185,22 @@ function eventsOf(runs, ownSubject, { all = false } = {}) {
   return out.sort((a, b) => (Date.parse(a.ts) || 0) - (Date.parse(b.ts) || 0));
 }
 
+/** report.md's phase rows (plan 075): one per gate, its last line, in the order the gates last stood; minutes since the previous
+ *  gate or the run's start; the closing gates left out, as the story leaves them. The run adds its rework and deviations. */
+export function phaseRows(entries, started) {
+  const gates = new Map();
+  for (const e of entries) if (e.kind === 'gate' && !CEREMONY.has(e.id)) { gates.delete(e.id); gates.set(e.id, e); }
+  if (!gates.size) return [];
+  let prev = Date.parse(String(started));
+  const rows = [];
+  for (const g of [...gates.values()].sort((a, b) => (Date.parse(a.ts) || 0) - (Date.parse(b.ts) || 0))) {
+    const t = Date.parse(g.ts);
+    rows.push(`| ${g.id} | ${Number.isNaN(prev) || Number.isNaN(t) ? '?' : Math.max(0, Math.round((t - prev) / 60000))} | ${String(g.summary ?? `Gate ${g.id} ${g.result === 'fail' ? 'failed' : g.result}`).replace(/\|/g, '/').replace(/\s+/g, ' ')} |`);
+    if (!Number.isNaN(t)) prev = t;
+  }
+  return ['| Phase | Minutes | What it produced |', '|---|---|---|', ...rows];
+}
+
 function stagesOf(runs) {
   const seen = new Set();
   for (const r of runs) {
