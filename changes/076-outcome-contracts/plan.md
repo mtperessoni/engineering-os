@@ -22,6 +22,12 @@ From the decision sheet (owner: "Perfeito", recommended answers stand):
 2. Proof never scales with size (plan 073 principle 6 and `no-size-skip` stand); what scales with risk is ceremony: map and plan subagents, sheet length, breadth of the QA hunt.
 3. The research's sources live in a short Sources section of the new standard; no file in `docs/research/` (which keeps only the owner's measured evidence).
 
+At the end of slice 1 (owner: "siga em frente e implemente tudo que ficou pendente, rode um review ao fim"), the recommended answers stand:
+4. Each slice is committed on `main` when done, never pushed.
+5. The outcome eval is option A: the existing phase evals (design parity, plan decisions, flow routing, the fidelity judge) plus one new ticket-tester case, 2 trials per arm, the old text (rebuilt from 24f9a46 with `git show`) against the new, run after the rewrites; one review of the combined diff at the end ([R-REV-01]).
+6. Design bar: the states and breakpoints the design draws or the criteria name are mandatory; a state the design does not draw is compared against the design system's tokens when the project binds one, otherwise it is named "not covered" on the ship sheet.
+7. Intermittent bugs keep the default repeat count; the run may propose a higher one on the go-ahead, with its reason.
+
 Principles every slice holds (the owner's and plan 075's):
 - Do not stiffen: no new exact line, count or command as a rule; intent at the step, a default with a recorded exception, facts a tool derives.
 - Quality is not for sale: red at the base then green, full suite once per delivery at the shipping HEAD, independent deep-tier review, [R-EVID-01], the safety rules. A proof bar is never lowered; a text test that guards one is retargeted, never just deleted ([R-TEST-03]).
