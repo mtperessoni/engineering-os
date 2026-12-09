@@ -40,7 +40,7 @@ Rules are cited by ID and never restated. "Contract §n" is a section of `shared
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| S0 Scope and project | the project, run state, the scope, the scope line | none | read at entry: `references/phases/s0-start.md` (start), `shared/run-contract.md §1` (start), the parts it uses: `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §8`, `shared/run-contract.md §9` (and its intro and "Before the first sheet"), `shared/estimating.md` |
+| S0 Scope and project | the project, run state, the scope, the scope line | none | read at entry: `references/phases/s0-start.md` (start), the contract parts it uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet`, `shared/run-contract.md §8`, `shared/run-contract.md §9`, `shared/estimating.md` |
 | P1 Mechanical pass | the checker's findings, triaged | G1.1 check | read at entry: `references/phases/p1-p2-passes.md` |
 | P2 Judgment pass | the reading's findings | G2.1 evidence | read at entry: `references/phases/p1-p2-passes.md`, `references/judgment-checklist.md` |
 | P3 Findings sheet | the items, the sheet | G3.1 human | read at entry: `references/phases/p3-sheet.md`, `references/fix-patterns.md`, `shared/sheets.md`, `assets/findings-sheet.md`, `references/example-findings-sheet.md`, `shared/final-message.md` |

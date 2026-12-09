@@ -33,7 +33,7 @@ export function phaseTable(skillText) {
     const raw = cells[readCol];
     const cell = raw.replace(/\([^()]*\)/g, (p) => ' '.repeat(p.length)); // a parenthesis is a note or the subagent's reads
     const reads = [];
-    for (const m of cell.matchAll(/`([^`]+?)(?:\s+§([\w.]+))?`/g)) {
+    for (const m of cell.matchAll(/`([^`§]+?)(?:\s+§([^`]+?))?`/g)) {
       const end = m.index + m[0].length;
       if (/^\s+only when\b/.test(cell.slice(end))) continue; // read on one branch only
       // "(its first section; ...)" right after a file: only that file's first section is read on entry
@@ -52,14 +52,20 @@ export function phaseTable(skillText) {
   return rows;
 }
 
-/** The text of `## <section>.` up to the next `## ` heading (the same level), or the whole text when no section is named. */
+/** The text of one part of a file: `intro` is what precedes its first `## ` heading (the title included); a number is the
+ *  `## <n>.` section up to the next `## ` heading, its `###` subsections with it; any other name is the heading with that text
+ *  (`## Before the first sheet`), up to the next heading of its level or above. No section named: the whole text. */
 export function sectionOf(text, section, rel = '') {
   if (!section) return text;
   const lines = text.split(/\r?\n/);
-  const re = new RegExp(`^##\\s+${section.replace(/\./g, '\\.')}\\.?\\s`);
+  if (section === 'intro') { const first = lines.findIndex((l) => /^##\s/.test(l)); return lines.slice(0, first < 0 ? undefined : first).join('\n'); }
+  const num = /^[\w.]+$/.test(section) && /\d/.test(section);
+  const esc = section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = num ? new RegExp(`^##\\s+${esc}\\.?\\s`) : new RegExp(`^(#{2,6})\\s+${esc}\\s*$`);
   const start = lines.findIndex((l) => re.test(l));
   if (start < 0) throw new Error(`${rel}: no section §${section}`);
-  const end = lines.findIndex((l, i) => i > start && /^##\s/.test(l));
+  const level = num ? 2 : lines[start].match(/^#+/)[0].length;
+  const end = lines.findIndex((l, i) => i > start && new RegExp(`^#{1,${level}}\\s`).test(l));
   return lines.slice(start, end < 0 ? undefined : end).join('\n');
 }
 
