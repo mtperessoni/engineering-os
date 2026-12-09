@@ -48,11 +48,14 @@ export const ADAPTER_GLOBS = [
   // tool names (the call reader, the process scanner, the classifiers) is no adapter: it reads a machine-local list.
   'tools/browser/*', 'tools/cockpit/*', 'tools/cron/*', 'tools/housekeeping/*', 'tools/hooks/*',
   'tools/plugin/*', 'tools/init/*', 'tools/pr-sync/*', 'tools/tracker-sync/*',
-  // The machine-configuration auditor (it names the tools it audits) and its test; real output captured from each runner, and the
-  // test of the parsers that read it; the tests whose subject is the e2e kit and the explore-then-codify method it serves.
-  'tools/config-check.mjs', 'tools/config-check.test.mjs',
+  // The machine-configuration auditor (it names the tools it audits; its test uses made-up names and is no adapter); real output
+  // captured from each runner, and the test of the parsers that read it; the tests that pin the e2e kit template and its docs
+  // (the other e2e-kit tests pin playbook text and name no vendor) and the explore-then-codify method the kit serves.
+  'tools/config-check.mjs',
   'tools/run-state/fixtures/runner-output/*', 'tools/run-state/runner-output.test.mjs',
-  'tools/playbooks/e2e-kit-*.test.mjs', 'tools/playbooks/explore-then-codify.test.mjs',
+  'tools/playbooks/e2e-kit-field-gaps.test.mjs', 'tools/playbooks/e2e-kit-guides.test.mjs',
+  'tools/playbooks/e2e-kit-retro.test.mjs', 'tools/playbooks/e2e-kit-skill.test.mjs',
+  'tools/playbooks/explore-then-codify.test.mjs',
 ];
 
 /** Dated records say what was chosen at the time (a decision, a piece of research, a plan and its log); machine records document
