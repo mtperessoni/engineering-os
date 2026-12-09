@@ -37,7 +37,6 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Diff: 7 files, +212/-18, counted from evidence/numstat.txt; integrity check pass (7 headers, 7 numstat lines). Lenses applied: core passes only. Round result: ok. (confirmed, E-P1.10)
 - Existing review state: open threads 2, cited, not redrafted: 88123 (button label): still open; 88130 (total below cost on a negative price): still open. Critical or High raised in an open thread and counted for the verdict: F2 (88130). Resolved by deletion: none. Approvals: none. Your state: unknown, default "none" (probable, the host returned 403 for the user read, E-P1.8). Build: pass (3 checks) (confirmed, E-P1.8).
 - Depends on: web#40 merges first, because AC-5's end date lives there. Boundary: not paired. (confirmed, E-P1.8)
-- Outside the project: none; every repository the change needs is `web`. (confirmed, E-P2.13)
 - Safety nets touched: none. (confirmed, E-P2.13)
 - Run versus read:
   - Run: F1 depends on timing, so the related tests ran at the head in a detached worktree: 14 pass, none failed, so there was no merge-base run (confirmed, E-P1.11-1). Typecheck of the 3 touched files: clean (confirmed, E-P1.11-2).
