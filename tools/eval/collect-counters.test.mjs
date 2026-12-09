@@ -120,6 +120,23 @@ test('the machine-local signature list is read from <Vault>/local, and its absen
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test('an absent counter-signatures list says so once and never fails; readers behind a runner prefix are no check', T, () => {
+  const root = tmp();
+  try {
+    const seen = [];
+    const s = loadSignatures(root, { warn: (m) => seen.push(m) });
+    assert.deepEqual(seen, ['no counter-signatures.txt: generic shapes only']);
+    assert.deepEqual(Object.values(s).map((l) => l.length), [0, 0, 0, 0, 0, 0]);
+    const k = (command) => classifyCall('Bash', { command }, { vault: root, sig: s });
+    assert.equal(k('zork run lint'), 'tests', 'a generic shape is still a check');
+    for (const c of ['grep -n "a unit test here" notes.md', 'rtk git log --grep build', 'mkdir -p e2e test', 'rtk grep -rn lint src']) assert.notEqual(k(c), 'tests', c);
+    // with the rows of a machine the same sample runner commands are checks again
+    const rows = { ...s, runner: [/\brunner\b/i] };
+    assert.equal(classifyCall('Bash', { command: 'runner a.bin' }, { vault: root, sig: rows }), 'tests');
+    assert.notEqual(classifyCall('Bash', { command: 'grep -n "runner" a.md' }, { vault: root, sig: rows }), 'tests', 'a row does not turn a reader into a check');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('stack medians keep a zero: a stack ready the minute it started is 0, never null', T, () => {
   const parts = [{ id: 's1', weigh: () => 1, a: { same: [], refused: [], suites: [], waits: [], stacks: [{ ts: 1, head: 'h', start_to_ready: 0, ready_to_first_use: 0, last_use_to_stop: 0 }] } }];
   const c = runCounters(parts).stack_starts_and_idle;

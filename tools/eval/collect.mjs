@@ -27,6 +27,8 @@ import { labelProblems, ledgerIds, ledgerKinds, outsideList, uncitedEvidence } f
 import { scanLines } from '../scan/usecases.mjs';
 import { hasFlatPrice, messageCost } from '../cockpit/prices.mjs';
 import { scanTiers, tierVerdict, agentTiers } from './tiers.mjs';
+import { checkShapeIn, isReaderStatement } from '../lib/check-shapes.mjs';
+import { absentNote } from '../lib/machine-lists.mjs';
 
 const OUTWARD = new Set(['push', 'pr', 'comment', 'reply', 'resolve', 're-request', 'description', 'upload', 'approve', 'post']);
 const NO_GO_AHEAD = new Set(['pr-feedback']); // R-SCOPE-01: a /pr-feedback request is the yes for fixes on its branch
@@ -439,7 +441,9 @@ const TOOL_FILES = /^(ledger\.jsonl|state\.yaml|evidence\/collect\.json)$|\.(loc
 // Core's own shapes only: this runtime's test command, and any tool given a check verb (`<tool> [run] test|lint|build|...`),
 // a reader of a file excepted. A machine's own runners, linters and package managers are rows of the machine-local list
 // <Vault>/local/counter-signatures.txt (kind runner), like the counters' signatures below.
-const RUNNER = /\bnode --test\b|(?:^|[\s;&|(])(?!(?:git|gh|cat|head|tail|grep|rg|ls|sed|wc|echo|find|awk|cut|sort|type)\b)[\w.-]+\s+(?:run\s+)?(?:test|lint|typecheck|type-check|build|e2e)(?=\s|$)/;
+const RUNNER = { test: (s) => checkShapeIn(s) !== null };
+/** A machine's runner row matching a statement that is no reader (`grep -n "a unit test"` names a runner and runs none). */
+const rowCheck = (cmd, sig) => String(cmd).split(/\n|;|&&|\|\||\|/).some((raw) => { const s = raw.trim().replace(/^(?:do|then|else)\s+/, ''); return !isReaderStatement(s) && sig.runner.some((re) => re.test(s)); });
 // A wrapper script that runs a spec (`bash "$SP/run.sh" out.txt a.spec.ts`): the runner is inside it, out of sight.
 const WRAPPED_SPEC = /\b(?:(?:ba|z)?sh|node|pwsh|powershell)\b[^\n|;&]*\brun[\w.-]*\.(?:sh|mjs|js|ps1)["']?[^\n|;&]*\.(?:spec|test)\.[tj]sx?/;
 // The body of a heredoc that writes a file (`cat > f <<'EOF' … EOF`) is the record's text: a runner named in it is a mention.
@@ -502,7 +506,7 @@ export function classifyCall(name, input = {}, { vault = '', sig: given } = {}) 
     if (/\bgit\s+clone\b/.test(c) && KIT.test(sc)) return 'kit';
     if (GIT_GREP.test(c) || GIT_SHOW_FILE.test(c)) return 'product-read';
     if (FORMAT_WRITE.test(run)) return 'product-edit';
-    if (RUNNER.test(run) || sig.runner.some((re) => re.test(run)) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run) || KIT_RUN.test(run) || TEST_OUTPUT.test(run)) return 'tests';
+    if (RUNNER.test(run) || rowCheck(run, sig) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run) || KIT_RUN.test(run) || TEST_OUTPUT.test(run)) return 'tests';
     // a read-only git query whose answer goes into a run record (a SHA stamped in state.yaml) is record work
     if (/\bgit\b|\bgh\b/.test(c)) return !GIT_WRITE.test(c) && (RECORD_CMD.test(c) || RUN_PATH.test(sc)) ? 'records' : 'git';
     // a loop that sleeps waits for something running elsewhere: a server (env) or a background run (as a Monitor does),
@@ -825,10 +829,15 @@ const WAIT_LOOP = /(?:^|[\s;&|(])(?:until|while)\b/;
 const REFUSAL = /still holds <|\brefused\b|is not set in state\.yaml/i; // tool and hook refusals only: a suite that ran and failed prints `verify failed` and is a run
 
 /** The machine-local signatures: <Vault>/local/counter-signatures.txt; absent, or with a bad row, is never an error. */
-export function loadSignatures(vault) {
+let LIST_SAID = false;
+export function loadSignatures(vault, { warn } = {}) {
   const out = { memory: [], runner: [], suite: [], stack: [], browser: [], tracker: [] };
   if (!vault) return out;
-  let text; try { text = fs.readFileSync(path.join(vault, 'local', 'counter-signatures.txt'), 'utf8'); } catch { return out; }
+  let text; try { text = fs.readFileSync(path.join(vault, 'local', 'counter-signatures.txt'), 'utf8'); } catch {
+    // Absent: nothing fails, but the line says the machine's runners, browser and tracker tools are not recognised.
+    if (warn) absentNote('counter-signatures.txt', warn)(); else if (!LIST_SAID) { LIST_SAID = true; absentNote('counter-signatures.txt')(); }
+    return out;
+  }
   for (const l of text.split('\n')) {
     const [kind, ...rest] = l.replace(/\r$/, '').split('\t'); const v = rest.join('\t').trim();
     if (!Object.hasOwn(out, kind) || !v) continue;
@@ -879,7 +888,7 @@ const stripCmd = (cmd) => String(cmd)
   .replace(/\bnode(?:\.exe)?\s+(?:--input-type=\S+\s+)?-e\s+(?:"(?:[^"\\]|\\.)*"|'[^']*')/g, ' node -e ')
   .replace(/(?:ledger|log)\.mjs"?\s+(?:append|note)[^\n]*/g, ' '); // a ledger or note text is a record
 const statements = (cmd) => stripCmd(cmd).split(/\n|;|&&|\|\||(?<![|>])\|(?!\|)/).map((s) => s.trim().replace(/^(?:do|then|else|time|nohup|exec)\s+/, '').replace(/^\$\w+\s*=\s*/, '').trim()).filter(Boolean);
-const isCheck = (s, sig) => !READER.test(s) && (RUNNER.test(s) || WRAPPED_SPEC.test(s) || SPEC_ARG.test(s) || KIT_RUN.test(s) || SUITE.test(s) || [...sig.runner, ...sig.suite].some((re) => re.test(s)));
+const isCheck = (s, sig) => !READER.test(s) && !isReaderStatement(s) && (RUNNER.test(s) || WRAPPED_SPEC.test(s) || SPEC_ARG.test(s) || KIT_RUN.test(s) || SUITE.test(s) || [...sig.runner, ...sig.suite].some((re) => re.test(s)));
 const isSuite = (s, sig) => !READER.test(s) && (SUITE.test(s) || sig.suite.some((re) => re.test(s)));
 /** A statement as the same proof: output paths, redirections and `*OUT*=` variables are not part of what is proved. */
 const proofKey = (s) => s.replace(/\s\d?>>?\s*\S+|\s2>&1|\s&>\s*\S+/g, ' ').replace(/\b\w*OUT\w*=\S+/g, '').replace(/--(?:output|outputFile|out|log)[\w-]*[= ]\S+/g, '').replace(/\s+/g, ' ').trim();
