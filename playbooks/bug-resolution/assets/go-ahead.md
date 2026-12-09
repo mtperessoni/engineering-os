@@ -1,6 +1,6 @@
 # Go-ahead: {ticket key or slug} {one-line title}
 
-{Hyper mode only (SKILL.md step 15), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-S15-hyper)" | "Hyper mode paused: {each stop that holds} (confirmed, E-S15-hyper). Waiting for your answer."}
+{Hyper mode only (SKILL.md step 15), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-G2)" | "Hyper mode paused: {each stop that holds} (confirmed, E-S15-hyper). Waiting for your answer."}
 
 Facts (no answer needed)
 {Labels: `shared/sheets.md`, Labels.}
@@ -17,7 +17,7 @@ Facts (no answer needed)
   | F1 | {cause} | {letter} | {files} | {tracked path} | {n} | ({label}, {evidence ID of the cause and the files read}) |
 - Risks and side effects: {risk (a consumer, flag, data or adjacent flow): how it is checked ({label}, {evidence ID})}; {next risk ... ({label}, {evidence ID})}.
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): {no | yes: which, how} ({label}, {evidence ID}).
-- Outside the project: {none: {why, e.g. every component on the symptom's path is in the project} | producer or dependency: what the fix needs from it, owner {team}, meanwhile {stub | handoff | wait}; state {state}} ({label}, {evidence ID}).
+- {Only with an item} Outside the project: {producer or dependency: what the fix needs from it, owner {team}, meanwhile {stub | handoff | wait}; state {state}} ({label}, {evidence ID}).
 - Planned outward actions, decided only at the ship sheet: {push and PR per repository; ticket comment | no ticket comment: no tracker bound} ({label}, E-S3).
 - Defaults taken and deviations: {binding or missing item: default, resting on {the fact: a missing binding, a 403} ({label}, {evidence ID})}; {deviation: step changed or skipped: why ({label}, {evidence ID})} | none ({label}, E-S3).
 - Other findings, not in this fix: {none | finding, estimate} ({label}, {evidence ID}).

@@ -14,9 +14,9 @@ Facts (no answer needed)
 - Nothing changed in any repository and nothing posted: the main-checkout recheck of `references/phases/p0-start.md` step 5 ({label}, E-S5, E-S5-{n}).
 - Handoff note: work/diagnosis/handoff.md ({n} lines), with the test and the command that runs it ({label of the E-S14 record}, E-S14).
 - Worktrees: the tests and outputs are in evidence/repro/ and out of the trees; the detached trees this run made stay until the ticket is merged ({label}, E-S14-1).
-- Ticket comment: drafted, not posted | no tracker bound ({label}, {evidence ID}).
+- Ticket comment: offered under choice 1B, not posted | no tracker bound ({label}, {evidence ID}).
 
-{Only with a tracker} Ticket comment for choice 1B, as rendered in ship/ticket-comment.md (at most 15 lines, not posted):
+{Only with a tracker; rendered as `shared/outward.md` §2 says} Ticket comment for choice 1B (ship/ticket-comment.md, not posted):
   {body}
 
 Choices (answer by number; the recommended answer is marked)

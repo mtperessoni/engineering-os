@@ -2,7 +2,7 @@
 
 Facts (shared/outward.md §3)
 {Labels: `shared/sheets.md`, Labels.}
-- **Safe to ship:** {yes | no}: {why, in one line: the reproduction green at HEAD, the callers checked, what is still probable} ({label}, E-S20).
+- **Safe to ship:** {yes | no}, the answer to the choices below: {why, in one line: the reproduction green at HEAD, the callers checked, what is still probable} ({label}, E-S20).
 - **ACs:** {confirmed}/{total} confirmed; failed: {rows | none}; untested or partly met: {each row and what would prove it | none} ({label}, E-S20).
 - **Side effects checked:** {each caller or consumer outside the reproduced flow that the go-ahead listed (`work/diagnosis/options.md`), and how HEAD exercised it: test, e2e flow or read}; not checked: {each, and why | nothing} ({label}, {evidence ID}). {Security route: no exploit detail in any body; detail seen by {the go-ahead's item 6}.}
 - Diff: {repository: files changed, +/- lines} ({label}, {evidence ID}). review: {N}/5 at {sha12} ({EP-review and lenses | core passes only}). Open findings: {none | list with severity}.
@@ -10,13 +10,13 @@ Facts (shared/outward.md §3)
 - QA: {the QA verdict line; when QA had findings, then the judge's verdict line}; findings left open: {each Q<n>, judged severity and cause, one line; one a user would see is a numbered choice: A) fix it B) ship it as a known limitation | none} ({label}, E-S20).
 - Bases: {repository: pr_base (binding | default | corrected at go-ahead); base check {pass | mismatch: what}} ({label}, {evidence ID}).
 - Blocked (X-DEP): {none | item, what is missing, body file} ({label}, {evidence ID}).
-- Outside the project: {none | producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
+- {Only with an item} Outside the project: {producer or dependency, owner, what the PR does meanwhile; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations since the go-ahead:
   - {each default, with the fact it rests on} ({label}, {evidence ID});
   - {each `deviation: true` line written since the G2 answer} ({label}, E-{step}-dev-{n});
   - {or: none, by the deviation check of contract §7} ({label}, {its evidence ID}).
 - Outward so far: {count of side_effect lines by action, or none} ({label}, E-G5-snap).
-- Tracker: {ticket comment below | no tracker bound} ({label}, E-S3).
+- Tracker: {ticket comment offered below | no tracker bound} ({label}, E-S3).
 - Time: {minutes since the G2 answer} of the go-ahead estimate {min} ({label}, E-G5-snap, E-G2 for the approved estimate).
 - Not done, needs no answer: {item, estimate ({label}, {evidence ID})}; {next item, estimate ({label}, {evidence ID})} | none ({label}, {evidence ID}).
 
@@ -30,8 +30,8 @@ Choices (answer by number; A yes, B yes with your edits, C no, which goes to Nex
      Tests: {the regression test, red at the base and green {N}/{N} at HEAD; other test names}
      Evidence: {links}
      Ticket: {key}
-3. {Only with a tracker} Post the ticket comment as rendered (ship/ticket-comment.md, at most 15 lines). A) B) C)
-   {from assets/ticket-comment.md. Security route: no payload, no working steps against a deployed environment, no affected identities or records}
+3. {Only with a tracker} Offer: a ticket comment, rendered to ship/ticket-comment.md (at most 15 lines) as `shared/outward.md` §2 says. Unanswered, it is C.
+   {Rendered from assets/ticket-comment.md. Security route: no payload, no working steps against a deployed environment, no affected identities or records}
 4.{n} {Only when real} Upload {media file} to {ticket | PR}. A) B) C)
    {On A: once the read-back confirms, delete the local file from vault evidence and the product tree ([outward.md §5 step 4]).}
 {Only when real} Group line: "1.* 2.* A as rendered" answers every push and PR item.

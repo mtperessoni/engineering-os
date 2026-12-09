@@ -358,3 +358,70 @@ test('the reproduction subagent returns after G1 is recorded, and the diagnosis 
   assert.match(brief, /return after step 10/);
   assert.doesNotMatch(brief, /12 to 14 as written/);
 });
+
+// Plan 075 slice 3: the fix agent's related checks become the record step 20 reuses.
+test('related checks run through the verify tool by default, and a base run happens only for a failure at HEAD', T, () => {
+  const p4 = bug('references', 'phases', 'p4-fix.md');
+  assert.match(p4, /By default they run through the verify tool[^\n]*the record step 20 reuses is the tool's from the start; a check the tool cannot run is run by hand and named on the `step` line/);
+  assert.match(p4, /A related check runs at the base only when it fails at HEAD, in that tree/);
+  assert.doesNotMatch(p4, /related checks at the base then run before the first edit/);
+  assert.doesNotMatch(p4, /the related checks of the approved files at the base SHA, before the first edit/);
+  assert.match(shared('workspace.md'), /runs at the base only when it fails at HEAD, in the base tree already kept/);
+});
+
+// Plan 075 slice 4: rows that need no stack do not wait for it; the suite's failures are classified by the fix agent.
+test('verification settles stackless rows beside the review, and the fix agent classifies a suite failure', T, () => {
+  const p6 = bug('references', 'phases', 'p6-verify.md');
+  assert.match(p6, /the rows that need no stack are settled by the tool as soon as HEAD stops moving, while a review round reads it, and only the e2e rows wait for the stack/);
+  assert.doesNotMatch(p6, /continued \(P4\) with the dev server's pid and URL and the next report's name/);
+  assert.match(p6, /A suite failure outside the baseline, or a load failure, is classified by the fix subagent continued \(P4\), which never reruns the whole suite, while the main thread waits/);
+  assert.match(p6, /`shared\/ac-verify\.md` §3/);
+  assert.doesNotMatch(p6, /git diff --no-index|git diff <that commit>/);
+  const p5 = bug('references', 'phases', 'p5-review.md');
+  assert.match(p5, /so the stack warms during the review/);
+  assert.doesNotMatch(p5, /about 10 minutes/);
+});
+
+// Plan 075 slice 5: the go-ahead and the stops.
+test('stop, print and wait is said once in messages.md, and the steps cite it', T, () => {
+  assert.match(bug('references', 'messages.md'), /\*\*Stop, print and wait\*\*[^\n]*stop the run's processes \(\[R-OPS-01\]\), print, wait/);
+  for (const f of ['p1-reproduce.md', 'p2-diagnose.md', 'p3-go-ahead.md', 'finish.md']) {
+    const t = bug('references', 'phases', f);
+    assert.match(t, /references\/messages\.md/, `${f} cites it`);
+    assert.doesNotMatch(t, /[Ss]top every process the run started/, `${f} does not repeat it`);
+  }
+});
+
+test('the go-ahead has no fresh-session sentence, writes the hyper stop file only when a stop holds, and the estimate line only when it changes', T, () => {
+  const p3 = bug('references', 'phases', 'p3-go-ahead.md');
+  assert.doesNotMatch(p3, /may come from a fresh session/);
+  assert.match(p3, /None holds: the G2 gate line says so/);
+  assert.match(p3, /Any stop holds: write one line per stop with its result to `evidence\/E-S15-hyper\.md`/);
+  assert.doesNotMatch(p3, /into `evidence\/E-S15-hyper\.md`, one line per stop/);
+  assert.match(p3, /item 3's estimate gets its own `evidence` line only when it changes the scope line's estimate/);
+});
+
+test('the sheets open with the answer, drop the none line, and offer the ticket comment in one place', T, () => {
+  const ship = bug('assets', 'ship.md');
+  assert.match(ship, /- \*\*Safe to ship:\*\* \{yes \| no\}, the answer to the choices below[^\n]*E-S20/);
+  assert.ok(ship.indexOf('**Safe to ship:**') < ship.indexOf('- **ACs:**'), 'the verdict is the first slot');
+  assert.match(bug('references', 'phases', 'p1-reproduce.md'), /opens with item 0, the owner's own criterion, as its first slot the answer with its evidence ID/);
+  for (const f of ['ship.md', 'go-ahead.md', 'repro-sheet.md']) {
+    const t = bug('assets', f);
+    assert.match(t, /\{Only with an item\} Outside the project:/, `${f}: the line appears with an item`);
+    assert.doesNotMatch(t, /Outside the project: \{none/, `${f}: no none line`);
+  }
+  assert.match(ship, /Offer: a ticket comment[^\n]*`shared\/outward\.md` §2 says\. Unanswered, it is C/);
+  assert.match(bug('assets', 'ticket-comment.md'), /Offered as `shared\/outward\.md` §2 says/);
+  assert.match(bug('references', 'phases', 'p7-ship.md'), /offered as `shared\/outward\.md` §2 says/);
+  assert.match(bug('references', 'phases', 'p2-diagnose.md'), /offered in one line and its body rendered to `ship\/ticket-comment\.md` as `shared\/outward\.md` §2 says/);
+  assert.doesNotMatch(bug('references', 'phases', 'p2-diagnose.md'), /shown above the choices/);
+});
+
+// Plan 075 slice 10a/10b: dated stories and tool names leave the rule text.
+test('the bug text keeps no dated story, measured anecdote or runner name as a rule', T, () => {
+  const all = [bug('references', 'phases', 'p5-review.md'), bug('references', 'phases', 'p6-verify.md'), bug('references', 'phases', 'p1-reproduce.md'), bug('references', 'reproduction.md')].join('\n');
+  for (const gone of [/a field run spent 14 min/, /a hunt took 10 minutes/, /requests over about 30 seconds/, /about 39 calls over 27 items/, /27 and 46 minutes/, /a field run's owner asked exactly that/]) assert.doesNotMatch(all, gone);
+  assert.doesNotMatch(bug('references', 'reproduction.md'), /jest/);
+  assert.doesNotMatch(bug('assets', 'ticket-comment.md'), /Jira/);
+});
