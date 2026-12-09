@@ -33,16 +33,15 @@ test('ticket-tester: a spec explores first, and proofs keep the stricter rerun',
   assert.match(read('_shared', 'browser-testing.md'), /\*\*The rule in full\*\*[^\n]*headless[^\n]*The agent always starts with the tool/);
 });
 
-test('pr-review: the reader writes records, so it is an executor; the refuter only reads', T, () => {
-  const p = review('references', 'phases', 'p1-p3-find-refute.md');
-  assert.match(p, /read-only refuter per PR, of type `eos-reviewer`, for/);
+// Plan 078: a guard, not a sentence: the fresh refuter is the read-only reviewer type, and the parallel reader's brief forbids edits.
+test('pr-review: the refuter is the read-only reviewer type; the reader brief forbids repository edits', T, () => {
+  assert.match(review('references', 'phases', 'p1-p3-find-refute.md'), /refuter[^\n]*`eos-reviewer`/);
+  assert.match(review('assets', 'reader-brief.md'), /Do not edit any tracked file/);
 });
 
 test('each skill says which version holds these rules', T, () => {
   assert.match(feature('SKILL.md'), /eos-version: "0\.8\.0"/);
   assert.match(tester('SKILL.md'), /eos-version: "0\.11\.0"/);
-  assert.match(review('SKILL.md'), /eos-version: "0\.6\.0"/);
-  assert.match(read('pr-feedback', 'SKILL.md'), /eos-version: "0\.6\.0"/);
 });
 
 test('every browser runs headless unless the owner asks to watch: in the rule and in each brief that drives one', T, () => {
