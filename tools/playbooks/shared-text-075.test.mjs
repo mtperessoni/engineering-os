@@ -32,3 +32,27 @@ test('knowledge is looked up at the mapping step and again when a check fails un
   assert.doesNotMatch(shared('sheets.md'), /first human sheet, look up/);
   assert.doesNotMatch(shared('INDEX.md') + shared('run-contract.md'), /before the first human sheet when no step/);
 });
+
+// Slice 5: what the owner reads.
+test('a hand-back opens with the answer and its evidence ID, and the outside-project slot appears only with an item', T, () => {
+  const s = shared('sheets.md');
+  assert.match(s, /opens with the answer to the decision it asks, with the evidence ID behind it, and ends with \*\*numbered choices\*\*/);
+  assert.match(s, /\*\*Outside the project\*\*: a go-ahead, review, handoff or ship sheet has this slot when it has an item, and none when it has not/);
+  assert.doesNotMatch(s, /`none` when empty/);
+  assert.doesNotMatch(s, /\*\*Outside the project\*\* \(the label after/);
+});
+
+test('the ticket comment is offered in one line, in one place, and an unanswered offer holds nothing open', T, () => {
+  const o = shared('outward.md');
+  assert.match(o, /\*\*A ticket comment\*\* \(the one place[^\n]*is offered in one line[^\n]*when the owner asks for it or the project's conventions say the team comments, and always before it posts/);
+  assert.match(o, /An unanswered offer holds no run or ship gate open/);
+  assert.doesNotMatch(shared('hyper.md'), /the ticket comment waits/);
+  assert.match(shared('hyper.md'), /the ticket comment is offered in one line \(`shared\/outward\.md` §2\)/);
+});
+
+// Slice 6: a file inside the plan's modules is no stop by itself.
+test('hyper validate stops for a file that adds behaviour, a module, a repository or a contract, not for one inside the plan', T, () => {
+  const h = shared('hyper.md');
+  assert.match(h, /a file or defect that adds behaviour, another module, another repository or a contract \(a file the change needs inside the plan's modules is listed on the sheet and passes\)/);
+  assert.doesNotMatch(h, /a file or defect outside the plan/);
+});
