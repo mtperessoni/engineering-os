@@ -129,3 +129,13 @@ test('merge updates only the guard hook inside a shared entry and keeps the othe
   assert.equal(guardEntries(settings).length, 1);
   assert.equal(mergeHooks(settings, CORE).changed, false, 'idempotent');
 });
+
+// Recheck finding F13: a kept matcher that no longer covers both shells leaves one unguarded; it is widened, and --check sees it.
+test('merge widens a guard entry whose matcher no longer covers Bash and PowerShell', T, () => {
+  const s = { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${CORE.split(path.sep).join('/')}/tools/hooks/guard.mjs"`, timeout: 10 }] }] } };
+  const { settings, changed } = mergeHooks(s, CORE);
+  assert.equal(changed, true, 'a narrowed matcher is a change --check reports');
+  const re = new RegExp(`^(?:${settings.hooks.PreToolUse[0].matcher})$`);
+  assert.ok(re.test('Bash') && re.test('PowerShell'), settings.hooks.PreToolUse[0].matcher);
+  assert.equal(mergeHooks(settings, CORE).changed, false);
+});
