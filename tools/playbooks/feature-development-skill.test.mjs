@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { transformSkill } from '../install-skill.mjs';
+import { loadToolTerms, toolTermLines } from './tool-terms.mjs';
 import { GATE_MILESTONES, runMilestones } from '../cockpit/progress.mjs';
 
 const T = { timeout: 10000 };
@@ -351,7 +352,7 @@ test('plan 075: one answer line names the items it answers', T, () => {
 
 test('plan 075: product\'s size-S route skips the plan and the executors but not its one review', T, () => {
   const p3 = fs.readFileSync(path.join(CORE, 'playbooks', 'product', 'references', 'phases', 'p3-build.md'), 'utf8');
-  assert.match(p3, /Work of size S[^\n]*gets no plan and no subagents[^\n]*It still gets its one review, by one `eos-reviewer` over its diff \(\[R-REV-01\]\)/);
+  assert.match(p3, /Work of size S[^\n]*gets no plan and no build subagents[^\n]*It still gets its one review, by one `eos-reviewer` over its diff \(\[R-REV-01\]\)/);
 });
 
 test('plan 075: the plan sheet opens with what the owner decides and cites per-AC detail from the map by item', T, () => {
@@ -377,10 +378,13 @@ test('plan 075: the ship sheet opens with its answer and offers the ticket comme
   assert.match(s, /`ticket-comment\.md` only when asked for or when the project's conventions say the team comments, else one line offers it/);
 });
 
-test('plan 075: the feature and product text names no runner, design vendor, workspace tool or example command of one stack', T, () => {
+test('plan 075: the feature and product text names no machine-local tool or vendor term', T, (tc) => {
+  const terms = loadToolTerms();
+  if (!terms) tc.diagnostic('no machine-local tool-term list: the vendor-name part of this check is skipped here');
   const files = [...bundle().map((f) => path.join(DIR, f)), path.join(CORE, 'playbooks', 'product', 'references', 'orchestration.md')];
   for (const f of files) {
     const t = fs.readFileSync(f, 'utf8').replace(/^---[\s\S]*?\n---\n/, '');
-    assert.doesNotMatch(t, /Playwright|figma\.com|Orca|node_modules|npm test|--reporter|--repeat-each/, f);
+    const lines = toolTermLines(terms, path.relative(CORE, f), t);
+    assert.deepEqual(lines, [], `${path.relative(CORE, f)}: a machine-local tool term (value withheld) on line(s) ${lines.join(', ')}`);
   }
 });
