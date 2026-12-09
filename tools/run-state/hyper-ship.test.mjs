@@ -44,7 +44,8 @@ function run({ rows, sha = 'abc1234', intake = '# Intake\n\nAC-1: the total upda
   if (rows) fs.writeFileSync(path.join(d, 'verification', 'ac-matrix.md'), `# AC matrix: x-1 at fe@${sha}\n\n| ID | Expected | Method | Evidence | Status | D-rows | Note |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}\n`);
   return d;
 }
-const opts = { headOf: () => HEAD };
+// The record checks below run with the proof faked clean; the proof itself is proof.test.mjs's.
+const opts = { headOf: () => HEAD, proof: () => ({ problems: [] }) };
 const AC1 = '| AC-1 | the total updates | regression 5/5 | E-AC-1 | confirmed | | |';
 
 test('hyper ship: every AC row confirmed at the tree\'s HEAD and no design source passes', T, () => {
@@ -93,4 +94,20 @@ test('checks.mjs outward: a hyper push or PR exits 1 while an AC row is not conf
   assert.equal(cli(d, '--action', 'push', '--answer', 'hyper/mode').status, 1, 'naming the mode line as the answer is no way around the check');
   const answered = run({ rows: [AC1, '| AC-2 | x | read | E-AC-2 | probable | | |'], entries: [{ kind: 'answer', sheet: 'ship', item: '1', verbatim: '1A', option: 'A' }] });
   assert.equal(cli(answered, '--action', 'push', '--answer', 'ship/1').status, 0, 'the owner may ship a probable row at the ship sheet');
+});
+
+// Plan 076 final review F2: the hyper ship check grades the proof itself, not only the records the agent wrote; a proof
+// gate passed with `open` waits for the owner; and only a ship-sheet answer of the owner lifts the check.
+test('hyper ship: a failing proof or a proof gate passed with open refuses the push and the PR', T, () => {
+  const failing = { headOf: () => HEAD, proof: () => ({ problems: ['review: no review line'] }) };
+  assert.match(hyperShipProblems(run({ rows: [AC1] }), failing).join('\n'), /proof: review: no review line/);
+  const gate = { kind: 'gate', id: 'G4', result: 'pass', evidence: 'E-S20', repro_open: 'G1 stays red; owner decides' };
+  assert.match(hyperShipProblems(run({ rows: [AC1], entries: [mode, gate] }), opts).join('\n'), /gate G4 passed with open items \(G1 stays red; owner decides\)/);
+});
+
+test('checks.mjs outward: an owner answer from another sheet than the ship sheet does not lift the hyper check', T, () => {
+  const cli = (d, ...a) => spawnSync(process.execPath, [CHECKS, 'outward', d, ...a], { encoding: 'utf8' });
+  const plan = { kind: 'answer', sheet: 'plan', item: '1', verbatim: 'ok', option: 'A' };
+  const d = run({ rows: [AC1, '| AC-2 | x | read | E-AC-2 | probable | | |'], entries: [mode, plan] });
+  assert.equal(cli(d, '--action', 'push', '--answer', 'plan/1').status, 1);
 });

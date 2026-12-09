@@ -31,7 +31,11 @@ const DEFAULTS = {
   changedSince: (wt, sha) => git(wt, 'diff', '--name-only', sha, 'HEAD').split('\n').map((l) => l.trim()).filter(Boolean),
   // The run's own diff: the recorded base (after a base merge, the new merge base, outward.md §4) to HEAD.
   runFiles: (wt, base) => git(wt, 'diff', '--name-only', base, 'HEAD').split('\n').map((l) => l.trim()).filter(Boolean),
+  addedSince: (wt, sha) => git(wt, 'diff', '--name-only', '--diff-filter=A', sha, 'HEAD').split('\n').map((l) => l.trim()).filter(Boolean),
 };
+// A test by its own name, not only by its folder: `cart.test.ts`, `cart.spec.ts`, `cart_test.go`, `test_cart.py`, `cart.e2e.ts`.
+const TEST_NAME = /(^|[._-])(tests?|spec|e2e|cy)([._-][^/]*)?\.[A-Za-z0-9]+$/i;
+const isTestFile = (f) => isTestPath(f) && TEST_NAME.test(f.split('/').pop());
 // `extra`: ledger lines about to be appended (a gate's batch), read as if written.
 const entriesOf = (run, o) => [...readLedger(run).entries, ...(o.extra ?? [])];
 const withDefaults = (opts = {}) => ({ ...DEFAULTS, ...Object.fromEntries(Object.entries(opts).filter(([, v]) => v !== undefined)) });
@@ -124,7 +128,7 @@ export function acCheck(run, opts = {}) {
   if (!criteria.length) return { problems: ['intake.md names no acceptance criterion as AC-<n>: write each criterion of the ticket and of its comments there (a ticket with none: the goal the plan states, as AC-1)'], mapped, byId };
   const matrix = readIf(path.join(run, 'verification', 'ac-matrix.md'));
   if (matrix === null) return { problems: ['verification/ac-matrix.md is missing: one row per criterion naming the test that proves it (shared/ac-verify.md §4)'], mapped, byId };
-  const rows = (table(matrix, [/^id$/]) ?? []).map((r) => ({ id: r.get(/^id$/), status: r.get(/^status$/), line: r.line }));
+  const rows = (table(matrix, [/^id$/]) ?? []).map((r) => ({ id: r.get(/^id$/), status: r.get(/^status$/), line: r.line, get: r.get }));
   const stamps = stampsOf(run);
   const ship = shipping(stateOf(run), o.headOf);
   const answers = ownerAnswerLines(entriesOf(run, o));
@@ -139,7 +143,18 @@ export function acCheck(run, opts = {}) {
     const its = rows.filter((r) => r.id === id || r.id.startsWith(`${id}.`));
     if (!its.length) { say(id, 'no row in verification/ac-matrix.md: add one naming the test that proves it'); continue; }
     const tokens = its.flatMap((r) => pathTokens(cellsOf(r.line).slice(1).join(' ')));
-    const r = reach(tokens, stamps, ship);
+    // The tests the rows name (their Test column, else their Method), each of which must be green: one green test never
+    // stands for a row whose other named test did not run (plan 076 final review F3).
+    const named = [...new Set(its.flatMap((r) => pathTokens(r.get(/^tests?$/) || r.get(/^method$/))).filter((t) => isTestPath(t)))];
+    const missing = named.find((t) => !reach([t], stamps, ship).ok.length);
+    if (missing) {
+      const m = reach([missing], stamps, ship);
+      if (m.stale.length) say(id, staleSay(m.stale[0], ship));
+      else if (m.failing.length) say(id, `${m.failing[0].path} is not green at the shipping HEAD (${m.failing[0].status}: ${m.failing[0].result}): fix the code or the test, then rerun \`verify.mjs checks\``);
+      else say(id, `no test its row names (${missing}) is stamped green by verify.mjs: pass it to \`verify.mjs checks\` (--specs or --e2e) at the shipping HEAD, or record the owner's manual check (an answer line with ac: ${id}, shared/ac-verify.md §4)`);
+      continue;
+    }
+    const r = reach(named.length ? named : tokens, stamps, ship);
     if (r.ok.length) mapped.set(id, r.ok.map((s) => `${s.path} (${s.repo}@${sha12(s.at)})`).join(', '));
     else if (r.stale.length) say(id, staleSay(r.stale[0], ship));
     else if (r.failing.length) say(id, `${r.failing[0].path} is not green at the shipping HEAD (${r.failing[0].status}: ${r.failing[0].result}): fix the code or the test, then rerun \`verify.mjs checks\``);
@@ -203,6 +218,7 @@ export function reviewCheck(run, opts = {}) {
   const state = stateOf(run);
   const blocked = new Set(verifyBlocks(readIf(path.join(run, 'evidence', 'final.md'))).map((b) => b.repo));
   const repos = Object.entries(state.repos ?? {}).filter(([k, r]) => r?.worktree && (!blocked.size || blocked.has(k)));
+  if (!repos.length) problems.push('no repository with a worktree in state.yaml: set repos.<key>.worktree, so the reviewed head can be compared with the shipping HEAD');
   for (const [repo, r] of repos) {
     const sha = heads?.[repo] ?? (typeof last.head === 'string' && (!last.repo || last.repo === repo) ? last.head : null);
     if (!sha) { problems.push(`the last review line names no head for ${repo}: add heads: {${repo}: <the SHA the reviewer read>}`); continue; }
@@ -214,8 +230,12 @@ export function reviewCheck(run, opts = {}) {
     // A file a base merge brought, which the run's own diff does not hold, is the base's code, not the run's.
     let own = null;
     try { if (r.base) own = new Set(o.runFiles(r.worktree, r.base).map(norm)); } catch { own = null; }
-    const code = files.map(norm).filter((f) => !isTestPath(f) && (!own || own.has(f)));
-    if (code.length) problems.push(`${repo}: ${code.join(', ')} changed since the reviewed ${sha12(sha)} and ${code.length === 1 ? 'is not a test: rerun the review over it' : 'are not tests: rerun the review over them'}`);
+    // Only a test written after the review (added since the reviewed head) ships unreviewed: an edited test can loosen an
+    // assertion (R-TEST-03), and a file in a test folder is not a test by its folder alone (plan 076 final review F4).
+    let added = new Set();
+    try { added = new Set(o.addedSince(r.worktree, sha).map(norm)); } catch { added = new Set(); }
+    const code = files.map(norm).filter((f) => !(isTestFile(f) && added.has(f)) && (!own || own.has(f)));
+    if (code.length) problems.push(`${repo}: ${code.join(', ')} changed since the reviewed ${sha12(sha)} and the review has not read ${code.length === 1 ? 'it: rerun the review over it' : 'them: rerun the review over them'} (only a test added since the review is exempt)`);
   }
   return { problems };
 }
@@ -286,8 +306,6 @@ export function proofCheck(run, opts = {}) {
   const ac = acCheck(run, o);
   const design = designCheck(run, o);
   const review = state.playbook === 'ticket-tester' ? [] : reviewCheck(run, o).problems;
-  return {
-    problems: [...block, ...ac.problems.map((p) => `ac: ${p}`), ...design.problems.map((p) => `design: ${p}`), ...review.map((p) => `review: ${p}`)],
-    notes: [...design.caps, ...design.notes],
-  };
+  const parts = { block, ac: ac.problems.map((p) => `ac: ${p}`), design: design.problems.map((p) => `design: ${p}`), review: review.map((p) => `review: ${p}`) };
+  return { problems: [...parts.block, ...parts.ac, ...parts.design, ...parts.review], notes: [...design.caps, ...design.notes], parts };
 }

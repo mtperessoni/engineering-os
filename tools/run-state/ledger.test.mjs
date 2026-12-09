@@ -1008,7 +1008,9 @@ test('append refuses a G4 pass on a bug-resolution run whose final.md shows G1 r
 
 test('append accepts a G4 pass with a non-empty repro_open, but not an empty one', T, () => {
   const withOpen = G4_BATCH.replace('"progress"', '"repro_open":"G1 stays red on an oracle the fix does not meet; owner decides","progress"');
-  const ok = batchCli(g4Run(G4_STATE, RED_FINAL), withOpen);
+  const run = g4Run(G4_STATE, { ...RED_FINAL, ...G4_PROOF }); // a reviewed run: repro_open never covers the review (plan 076)
+  assert.equal(batchCli(run, G4_REVIEW()).status, 0);
+  const ok = batchCli(run, withOpen);
   assert.equal(ok.status, 0, ok.stderr);
   const empty = G4_BATCH.replace('"progress"', '"repro_open":"  ","progress"');
   assert.equal(batchCli(g4Run(G4_STATE, RED_FINAL), empty).status, 2);
@@ -1041,10 +1043,17 @@ test('a G4 pass on a bug-resolution run is refused while the proof bars fail, un
   assert.equal(r.status, 2);
   assert.match(r.stderr, /gate G4 pass refused: the proof bars are not met at the shipping SHA \(checks\.mjs proof\)/);
   assert.match(r.stderr, /ac: /);
+  // open covers what the owner decides at ship (an unmet criterion, a design row), never a missing review (final review F1).
   const withOpen = G4_BATCH.replace('"progress"', '"open":"AC-1 has no matrix row; owner decides at ship","progress"');
-  assert.equal(batchCli(g4Run(G4_STATE, G4_FILES), withOpen).status, 0, 'open names what stays unmet');
+  const unreviewed = batchCli(g4Run(G4_STATE, G4_FILES), withOpen);
+  assert.equal(unreviewed.status, 2, 'open does not cover the review');
+  assert.match(unreviewed.stderr, /review: no review line/);
+  const noMatrix = { 'intake.md': G4_PROOF['intake.md'], 'verification/design-parity.md': G4_PROOF['verification/design-parity.md'] };
+  const reviewed = (files) => { const run = g4Run(G4_STATE, files); assert.equal(batchCli(run, G4_REVIEW()).status, 0); return run; };
+  const ok = batchCli(reviewed({ ...G4_FILES, ...noMatrix }), withOpen);
+  assert.equal(ok.status, 0, `open names the unmet criterion: ${ok.stderr}`);
   const repro = G4_BATCH.replace('"progress"', '"repro_open":"G1 stays red; owner decides","progress"');
-  const red = batchCli(g4Run(G4_STATE, RED_FINAL), repro);
+  const red = batchCli(reviewed({ ...RED_FINAL, ...G4_PROOF }), repro);
   assert.equal(red.status, 0, `repro_open names the open reproduction, which also leaves its criterion unproven: ${red.stderr}`);
 });
 

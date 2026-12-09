@@ -459,15 +459,25 @@ function proofRefusal(run, objs) {
   let playbook;
   try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
   const ids = PROOF_GATES[playbook] ?? [];
-  const pass = gates.find((o) => ids.includes(o.id) && o.result === 'pass' && !named(o.open) && !named(o.repro_open));
-  if (pass) {
-    const problems = proofCheck(run, { extra: objs }).problems;
-    if (problems.length) throw new Error([`gate ${pass.id} pass refused: the proof bars are not met at the shipping SHA (checks.mjs proof); meet them, or name on the gate line what stays open (open: "<what the ship sheet carries>") so the owner decides at ship`, ...problems.map((p) => `  ${p}`)].join('\n'));
+  const pass = gates.find((o) => ids.includes(o.id) && o.result === 'pass');
+  // `open` (or G4's `repro_open`) covers what the owner decides at ship: an unmet criterion and a design row. The verify
+  // block and the review still hold (final review F1); bug-resolution's block is g4Refusal's. ticket-tester proves
+  // someone else's change, so every failure there is a finding its verdict counts, and `open` names them all.
+  const opened = pass && (named(pass.open) || named(pass.repro_open));
+  if (pass && !(opened && playbook === 'ticket-tester')) {
+    const { problems, parts } = proofCheck(run, { extra: objs });
+    const left = !opened ? problems : [...(playbook === 'bug-resolution' ? [] : parts.block), ...parts.review];
+    if (left.length) {
+      const how = opened ? 'the gate line\'s open covers unmet criteria and design rows only: meet these' : 'meet them, or name on the gate line what stays open (open: "<what the ship sheet carries>") so the owner decides at ship';
+      throw new Error([`gate ${pass.id} pass refused: the proof bars are not met at the shipping SHA (checks.mjs proof); ${how}`, ...left.map((p) => `  ${p}`)].join('\n'));
+    }
   }
   if (playbook !== 'ticket-tester') return;
   for (const o of gates.filter((x) => typeof x.verdict === 'string' && x.verdict.trim())) {
-    const { verdict } = verdictOf(run);
-    if (o.verdict.trim().toUpperCase() !== verdict) throw new Error(`gate ${o.id}: verdict ${o.verdict} refused: the records give ${verdict} (checks.mjs verdict); state that verdict, or fix the record it comes from`);
+    const { verdict } = verdictOf(run, { extra: objs });
+    // "provisional" and "(partial: …)" say how the verdict stands, not another verdict (p5-verdict.md step 22).
+    const stated = o.verdict.toUpperCase().replace(/\(PARTIAL:[^)]*\)/g, '').replace(/\(?\bPROVISIONAL\b\)?/g, '').replace(/[\s,;:-]+$/, '').trim();
+    if (stated !== verdict) throw new Error(`gate ${o.id}: verdict ${o.verdict} refused: the records give ${verdict} (checks.mjs verdict); state that verdict, or fix the record it comes from`);
   }
 }
 

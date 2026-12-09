@@ -490,6 +490,12 @@ export function verifyChecks(opts) {
   const runSpec = (spec, bound) => {
     const name = `Spec ${spec}`;
     if (bound.notRun) { push(name, 'none', { notRun: bound.notRun }); return false; }
+    // A command that does not take the spec's path runs the same thing for every spec, so its exit says nothing about this
+    // one (plan 076 final review F5): the row fails, never green.
+    if (!/<path>|<files>/.test(bound.cmd)) {
+      push(name, bound.cmd, { status: 'fail', result: 'not run: the command takes no <path>', vs: 'n/a', problem: `${name}: the command does not take the spec's path (<path>): bind one that runs this spec alone, or pass --e2e-cmd "<runner> <path>"` });
+      return false;
+    }
     const cmd = fill(bound.cmd, [spec], opts.url, contextOf(c.tree, [spec], c.bindings));
     if (unfilled(cmd)) { push(name, cmd, refusedRow(name, cmd)); return false; }
     if (reuse(name, cmd, (res) => res === `${specRuns}/${specRuns} green at HEAD`)) return true;

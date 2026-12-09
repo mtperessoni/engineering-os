@@ -32,12 +32,22 @@ export function mergeHooks(settings, core) {
   let changed = false;
   if (!out.hooks || typeof out.hooks !== 'object' || Array.isArray(out.hooks)) { out.hooks = {}; changed = true; }
   for (const h of HOOKS) {
-    const want = { matcher: h.matcher, hooks: [{ type: 'command', command: commandOf(core, h.script), timeout: h.timeout }] };
+    const hook = { type: 'command', command: commandOf(core, h.script), timeout: h.timeout };
+    const ours = (x) => typeof x?.command === 'string' && slash(x.command).includes(h.script);
     const list = Array.isArray(out.hooks[h.event]) ? out.hooks[h.event] : (changed = true, out.hooks[h.event] = []);
     const at = list.findIndex((e) => owns(e, h.script));
-    if (at < 0) { list.push(want); changed = true; continue; }
-    if (JSON.stringify(list[at]) !== JSON.stringify(want)) { list[at] = want; changed = true; }
-    for (let i = list.length - 1; i > at; i--) if (owns(list[i], h.script)) { list.splice(i, 1); changed = true; }
+    if (at < 0) { list.push({ matcher: h.matcher, hooks: [hook] }); changed = true; continue; }
+    // Only the guard's own hook is rewritten: the entry's matcher and its other hooks stay (plan 076 final review F8).
+    const entry = list[at];
+    const k = entry.hooks.findIndex(ours);
+    if (JSON.stringify(entry.hooks[k]) !== JSON.stringify(hook)) { entry.hooks[k] = hook; changed = true; }
+    for (let j = entry.hooks.length - 1; j > k; j--) if (ours(entry.hooks[j])) { entry.hooks.splice(j, 1); changed = true; }
+    // A later copy of the guard is dropped; its entry goes only when nothing else is left in it.
+    for (let i = list.length - 1; i > at; i--) {
+      if (!owns(list[i], h.script)) continue;
+      list[i].hooks = list[i].hooks.filter((x) => !ours(x)); changed = true;
+      if (!list[i].hooks.length) list.splice(i, 1);
+    }
   }
   return { settings: out, changed };
 }

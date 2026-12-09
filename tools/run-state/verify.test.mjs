@@ -836,6 +836,16 @@ test('checks (change mode): a spec short of N of N fails its row and the touched
   assert.ok(calls.some((c) => c.cmd === 'kit-run /kits/web/specs/tickets/K-1/orders.spec.ts'), calls.map((c) => c.cmd).join(' | '));
 });
 
+// Plan 076 final review F5: a fixed command (a smoke suite) exits 0 without running the listed spec; it stamps nothing.
+test('checks (change mode): a spec command that does not take the spec\'s path fails the spec row instead of stamping it green', T, () => {
+  const f = changeFixture({ e2e: ['e2e/orders.parity.spec.ts'] });
+  const { exec, calls } = fakeExec({ 'npm run e2e:smoke': { code: 0, out: '' } });
+  const r = changeChecks(f, exec, { e2eCmd: 'npm run e2e:smoke' });
+  assert.match(r.problems.join('\n'), /Spec e2e\/orders\.parity\.spec\.ts: the command does not take the spec's path \(<path>\)/);
+  assert.doesNotMatch(finalOf(f.run), /\| Spec e2e\/orders\.parity\.spec\.ts \|[^\n]*\| pass \|/);
+  assert.equal(calls.filter((c) => c.cmd.startsWith('npm run e2e:smoke')).length, 0, 'nothing runs');
+});
+
 test('checks (bug mode): the block keeps its rows, now with the At column; blockProblems defaults to the bug rows', T, () => {
   const f = fixture({ ledger: [BASELINE()] });
   checks(f, fakeExec(RED_AT_BASE).exec);

@@ -109,3 +109,23 @@ test('the installed command blocks a tree rewrite in a shared checkout and lets 
   assert.match(blocked.stderr, /R-GIT-01/);
   assert.equal(spawnSync(process.execPath, [script], { input: input('git status'), encoding: 'utf8', windowsHide: true }).status, 0);
 });
+
+// Plan 076 final review F8: a re-install touches only the guard's own hook. Another hook sharing its entry, the entry's
+// matcher and a later entry's other hooks are kept, so a re-install never removes a safety net (R-SAFE-01).
+test('merge updates only the guard hook inside a shared entry and keeps the other hooks and the matcher', T, () => {
+  const gate = { type: 'command', command: 'node "C:/tools/resource-gate.mjs"', timeout: 5 };
+  const other = { type: 'command', command: 'node "C:/tools/audit.mjs"' };
+  const s = { hooks: { PreToolUse: [
+    { matcher: 'Bash|PowerShell|Edit', hooks: [gate, { type: 'command', command: 'node "C:/old-core/tools/hooks/guard.mjs"', timeout: 10 }] },
+    { matcher: 'Bash', hooks: [{ type: 'command', command: 'node "C:/old-core/tools/hooks/guard.mjs"' }, other] },
+  ] } };
+  const { settings, changed } = mergeHooks(s, CORE);
+  assert.equal(changed, true);
+  const [first, second] = settings.hooks.PreToolUse;
+  assert.equal(first.matcher, 'Bash|PowerShell|Edit', 'the matcher the owner set');
+  assert.deepEqual(first.hooks[0], gate, 'the other hook of the entry');
+  assert.ok(first.hooks[1].command.includes(`${CORE.split(path.sep).join('/')}/tools/hooks/guard.mjs`), first.hooks[1].command);
+  assert.deepEqual(second, { matcher: 'Bash', hooks: [other] }, 'a later duplicate guard is dropped, its entry\'s other hook kept');
+  assert.equal(guardEntries(settings).length, 1);
+  assert.equal(mergeHooks(settings, CORE).changed, false, 'idempotent');
+});
