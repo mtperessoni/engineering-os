@@ -7,7 +7,9 @@
 //        [--timeout-min <m>] [--out <dir>]
 //     the regression test red at the base with G1's failure and N of N green at HEAD, the related tests (every test that
 //     imports a touched file), the type check, lint and build, each failure compared by its ID with the run's `baseline`
-//     line; the full-suite row stays as it was, or `pending`
+//     line; the full-suite row stays as it was, or `pending`. A row recorded passing at this HEAD, with a clean tree and the same
+//     command, is reused and printed (`reused <check>`); G1's red at the base stands when the test file is G1's byte for byte and
+//     its build is the base SHA; a base SHA missing from state.yaml is the merge base with the PR base, taken from git and printed
 //   node verify.mjs suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--timeout-min <m>] [--out <dir>]
 //     the full suite once at HEAD, refused while a `process` line of the run is still up (EFF-09); stamps its SHA, so a
 //     commit after it makes G4 ask for a rerun
@@ -121,10 +123,23 @@ export function resolveCmd(bindings, name, repo, tree) {
 
 /** A shell word: kept as it is when plain, else single-quoted for bash. */
 const quote = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
-/** The command with its files and URL filled in, each quoted for the shell; a placeholder with no value stays. */
-export function fill(cmd, files, url) {
-  return cmd.replace(/<path>|<files>/g, () => files.map(quote).join(' ')).replace(/<url>/g, () => (url ? quote(url) : '<url>'));
+/** The command with its files and URL filled in, each quoted for the shell, then the placeholders the run's context holds
+ *  (`extra`: name to value, such as `checkout` and `lib`); a placeholder with no value stays. */
+export function fill(cmd, files, url, extra = {}) {
+  return fillContext(cmd.replace(/<path>|<files>/g, () => files.map(quote).join(' ')).replace(/<url>/g, () => (url ? quote(url) : '<url>')), extra);
 }
+/** Only the context's placeholders filled (a command that takes no file list keeps `<path>` and is refused with it). */
+export const fillContext = (cmd, extra = {}) => cmd.replace(/<([A-Za-z][\w-]*)>/g, (m, name) => (extra[name] !== undefined && extra[name] !== null ? quote(String(extra[name])) : m));
+const MANIFESTS = ['package.json', 'pyproject.toml', 'setup.py', 'go.mod', 'Cargo.toml', 'pom.xml', 'build.gradle', 'Gemfile'];
+/** The library of a file: its nearest folder with a package manifest, relative to the tree (the first folder when none).
+ *  A generic default: a project whose libraries are laid out otherwise binds its command without `<lib>`. */
+export function libOf(tree, file) {
+  const parts = norm(file).split('/'); parts.pop();
+  for (let i = parts.length; i > 0; i--) if (MANIFESTS.some((m) => fs.existsSync(path.join(tree, ...parts.slice(0, i), m)))) return parts.slice(0, i).join('/');
+  return parts[0] ?? '.';
+}
+/** The placeholders the run's context holds: the checkout (every check runs in it, so `.`) and the library of a file. */
+const contextOf = (tree, file) => ({ checkout: '.', ...(file ? { lib: libOf(tree, file) } : {}) });
 const unfilled = (cmd) => cmd.match(PLACEHOLDER)?.[0] ?? null;
 const refusedRow = (check, cmd) => ({ status: 'fail', result: `refused: ${unfilled(cmd)} has no value`, vs: 'n/a',
   problem: `${check}: the command still holds ${unfilled(cmd)}: pass --${unfilled(cmd) === '<url>' ? 'url' : 'test'} or bind a command without it` });
@@ -194,8 +209,10 @@ function otherTestIds(out, cwd) {
   // Named IDs keep their repeats, so two failing cases of one test.each count as two.
   const named = []; const files = new Set(); let current = null;
   for (const raw of out.replace(ANSI, '').split('\n')) {
+    // A passing file ends the failing one, and a console block names no test: its bullet is output, never a failure.
+    if (/^\s*PASS\s/.test(raw)) { current = null; continue; }
     const bullet = raw.match(/^\s*●\s+(.+?)\s*$/);
-    if (bullet) { if (current && !/^Test suite failed to run/i.test(bullet[1])) named.push(`${current} > ${splitName(bullet[1])}`); continue; }
+    if (bullet) { if (current && !/^(?:Test suite failed to run|Console)\b/i.test(bullet[1])) named.push(`${current} > ${splitName(bullet[1])}`); continue; }
     if (!FAIL_LINE.test(raw)) continue;
     const m = new RegExp(TEST_FILE.source).exec(raw);
     if (!m) continue;
@@ -288,10 +305,9 @@ function judge({ check, kind, repo, code, out, cwd, baseline }) {
   return { ...c, result: `exit ${code}, ${ids.length} failing`, code };
 }
 
-function context({ run, repo, project, tree, outDir, needBase = false }) {
+function context({ run, repo, project, tree, outDir }) {
   const state = parse(readIf(path.join(run, 'state.yaml')) ?? '') ?? {};
   const r = state.repos?.[repo] ?? {};
-  if (needBase && !r.base) throw new Error(`repos.${repo}.base is not set in state.yaml: the regression and lint read the base SHA`);
   const wt = tree ?? r.worktree;
   if (!wt) throw new Error(`no worktree for ${repo}: pass --tree or set repos.${repo}.worktree in state.yaml`);
   const proj = parse(readIf(project) ?? '') ?? {};
@@ -305,6 +321,45 @@ function headOf(runCmd, tree) {
   const out = runCmd('git rev-parse HEAD', { cwd: tree }).out.trim();
   if (!SHA40.test(out)) throw new Error(`git rev-parse HEAD in ${tree} printed "${out.slice(0, 80)}": not a commit`);
   return out;
+}
+
+/** Is one SHA, recorded in full or short, the same commit as the other? (either is a prefix of the other) */
+const sameSha = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a));
+
+/** The base tree must be at the base SHA (workspace.md §3 item 4): a short or full SHA matches by prefix. */
+function requireBaseTree(runCmd, baseTree, base) {
+  const at = headOf(runCmd, baseTree);
+  if (!sameSha(at, base)) throw new Error(`the base tree ${baseTree} is at ${sha12(at)}, the base is ${sha12(base)}: make the base tree at the base SHA (workspace.md §3 item 4)`);
+}
+
+/** The binding `pr_base` of the repository as a remote ref (`origin/<branch>`), else the remote's default branch. */
+function prBaseRef(runCmd, bindings, repo, tree) {
+  let v = bindings?.pr_base;
+  if (v && typeof v === 'object') v = v[repo];
+  if (typeof v === 'string' && v.trim()) return { ref: /^origin\//.test(v.trim()) ? v.trim() : `origin/${v.trim()}`, from: 'binding' };
+  const r = runCmd('git symbolic-ref refs/remotes/origin/HEAD', { cwd: tree });
+  const ref = r.code === 0 ? r.out.trim().replace(/^refs\/remotes\//, '') : '';
+  return ref ? { ref, from: 'default' } : null;
+}
+
+/** The base SHA of a repository: `repos.<key>.base` of state.yaml, else the fix branch's merge base with the PR base, taken
+ *  from git and printed (a note), and the base tree, when given, must be at it. Sets c.base; returns the notes. */
+function ensureBase({ c, runCmd, repo, baseTree }) {
+  if (c.base) return [];
+  let sha = null; let why = 'no PR base found';
+  try {
+    const pb = prBaseRef(runCmd, c.bindings, repo, c.tree);
+    if (pb) {
+      const r = runCmd(`git merge-base HEAD ${pb.ref}`, { cwd: c.tree });
+      sha = r.code === 0 && SHA40.test(r.out.trim()) ? r.out.trim() : null;
+      why = sha ? '' : `git merge-base HEAD ${pb.ref} printed no commit`;
+      if (sha) c.baseNote = `base SHA ${sha12(sha)} taken from git: merge base of HEAD with ${pb.ref} (${pb.from}), not set in state.yaml`;
+    }
+  } catch (e) { why = String(e.message).split('\n')[0]; }
+  if (!sha) throw new Error(`repos.${repo}.base is not set in state.yaml and git gives no merge base with the PR base (${why}): the regression and lint read the base SHA`);
+  c.base = sha;
+  if (baseTree) requireBaseTree(runCmd, baseTree, sha);
+  return [c.baseNote];
 }
 
 const row = (check, command, status, result, vs) => `| ${check} | ${cell(command)} | ${cell(status)} | ${cell(result)} | ${cell(vs)} |`;
@@ -376,12 +431,28 @@ export function importers(tree, tracked, changed) {
 export function verifyChecks(opts) {
   const { run, repo, exec: runCmd = shellExec } = opts;
   if (opts.runs !== undefined && !(Number.isInteger(Number(opts.runs)) && Number(opts.runs) >= 3)) throw new Error(`--runs ${opts.runs}: at least 3 runs at HEAD (references/reproduction.md §6)`);
-  const c = context({ ...opts, needBase: true });
+  const c = context(opts);
   const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
   const timed = (cmd, o) => runCmd(cmd, { timeoutMs, ...o });
+  const says = ensureBase({ c, runCmd, repo, baseTree: opts.baseTree });
   const head = headOf(runCmd, c.tree);
   const baseline = baselineOf(c.entries, repo, c.base);
-  const rows = []; const problems = [];
+  const rows = []; const problems = []; const reused = [];
+  // A row the block already records passing at this HEAD, with a clean tree and the same command, stands: the tool checks the
+  // equality (the model never claims it) and says so. Any other row runs again.
+  const final = readIf(path.join(run, 'evidence', 'final.md'));
+  const priorHead = final?.match(BLOCK(repo))?.[0].match(/head=(\w+)/)?.[1];
+  const priorRows = blockRows(final, repo).map((l) => ({ line: l, cells: l.split('|').slice(1, -1).map((x) => x.trim()) }));
+  let clean;
+  const treeClean = () => (clean ??= (() => { try { const s = runCmd('git status --porcelain', { cwd: c.tree }); return s.code === 0 && !s.out.trim(); } catch { return false; } })());
+  const reuse = (check, cmd, resultOk = () => true) => {
+    if (!priorHead || !head.startsWith(priorHead)) return false;
+    const r = priorRows.find((x) => x.cells[0] === check);
+    if (!r || r.cells[2] !== 'pass' || r.cells[1] !== cell(cmd) || !resultOk(r.cells[3]) || !treeClean()) return false;
+    rows.push(r.line); reused.push({ check, head: sha12(head) });
+    says.push(`reused ${check} (${repo}@${sha12(head)}, evidence/final.md): recorded passing at this HEAD, clean tree, same command`);
+    return true;
+  };
   const push = (check, command, r) => { rows.push(row(check, command, r.notRun ? `not run: ${r.notRun}` : r.status, r.result ?? '', r.vs ?? '')); if (r.problem) problems.push(r.problem); };
   const changed = runCmd(`git diff --name-only ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter((l) => l && fs.existsSync(path.join(c.tree, l)));
 
@@ -401,10 +472,24 @@ export function verifyChecks(opts) {
     const e2e = E2E.test(testPath);
     const bound = opts.regressionCmd ? { cmd: opts.regressionCmd } : e2e ? resolveCmd(c.bindings, 'e2e', repo, c.tree) : resolveCmd(c.bindings, 'test_cmd', repo, c.tree);
     const fallback = bound.notRun && e2e ? resolveCmd(c.bindings, 'test_cmd', repo, c.tree) : bound;
-    const headCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.url);
-    const baseCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.baseUrl);
+    const ctx = contextOf(c.tree, testPath);
+    const headCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.url, ctx);
+    const baseCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.baseUrl, ctx);
+    const b12 = sha12(c.base);
+    // G1's red stands for the base when its test file is the one now in the tree and its build is this base SHA: the tool
+    // compares the bytes and the SHA; the model never claims "unchanged" (p4-fix step 17).
+    const g1Red = (() => {
+      if (opts.failure || !assertion) return null;
+      const repro = g1.match(/^[-*\s]*Test:\s*(evidence\/repro\/[^\s;,]+)/im)?.[1];
+      const build = g1.match(/^[-*\s]*Build:\s*([0-9a-f]{7,40})\b/im)?.[1];
+      const res = g1.match(/Result:\s*(\d+)\s*\/\s*(\d+)/);
+      if (!repro || !build || !res || Number(res[1]) < 1 || res[1] !== res[2] || !sameSha(build, c.base)) return null;
+      const copy = path.join(run, repro); const now = path.join(c.tree, testPath);
+      return fs.existsSync(copy) && fs.existsSync(now) && fs.readFileSync(copy).equals(fs.readFileSync(now)) ? `${res[1]}/${res[2]}` : null;
+    })();
     if (fallback.notRun) push('Regression test', 'none', { notRun: fallback.notRun, problem: `Regression test: ${fallback.notRun}` });
     else if (unfilled(headCmd) || unfilled(baseCmd)) push('Regression test', unfilled(headCmd) ? headCmd : baseCmd, refusedRow('Regression test', unfilled(headCmd) ? headCmd : baseCmd));
+    else if (reuse('Regression test', headCmd, (res) => res.includes(`red at the base ${b12}`) && res.endsWith(`; ${N}/${N} green at HEAD`))) { /* the recorded row stands */ }
     else {
       let green = 0;
       for (let i = 1; i <= N; i++) {
@@ -412,12 +497,16 @@ export function verifyChecks(opts) {
         fs.writeFileSync(path.join(c.outDir, `regression-${repo}-${i}.txt`), `$ ${headCmd}\nexit ${r.code}\n${r.out}`);
         if (r.code === 0) green++;
       }
-      let baseRed = null; let baseNote = ''; let sameFailure = false;
-      if (!opts.baseTree) baseNote = 'not run at the base: no --base-tree';
+      let baseRed = null; let baseNote = ''; let sameFailure = false; let viaG1 = false;
+      if (g1Red) {
+        baseRed = true; sameFailure = true; viaG1 = true;
+        says.push(`reused G1's red at the base ${b12}: the test file is G1's byte for byte and G1's build is this base SHA (${g1Red} red)`);
+      } else if (!opts.baseTree) baseNote = 'not run at the base: no --base-tree';
       else {
-        // The HEAD version of the test is placed in the base tree for one run, then the tree is put back as it was.
+        // The HEAD version of the test is placed in the base tree for one run, then the tree is put back as it was, byte for
+        // byte (a raw read: no line-ending change).
         const dst = path.join(opts.baseTree, testPath);
-        const before = readIf(dst);
+        const before = fs.existsSync(dst) ? fs.readFileSync(dst) : null;
         fs.mkdirSync(path.dirname(dst), { recursive: true });
         fs.copyFileSync(path.join(c.tree, testPath), dst);
         try {
@@ -429,8 +518,8 @@ export function verifyChecks(opts) {
           if (before === null) fs.rmSync(dst, { force: true }); else fs.writeFileSync(dst, before);
         }
       }
-      const b12 = sha12(c.base);
       const baseText = baseRed === null ? baseNote : !baseRed ? `green at the base ${b12} (0/1 red)`
+        : viaG1 ? `red at the base ${b12} (reused G1: ${g1Red} red, G1's assertion)`
         : sameFailure ? `red at the base ${b12} (1/1, ${opts.failure ? `"${opts.failure}"` : "G1's assertion"})`
           : `red at the base ${b12} (1/1) without ${opts.failure ? `"${opts.failure}"` : "G1's assertion"}`;
       const ok = baseRed === true && sameFailure && green === N;
@@ -456,26 +545,33 @@ export function verifyChecks(opts) {
   if (t.notRun) push('Related tests', 'none', { notRun: t.notRun });
   else if (!related.length) push('Related tests', 'none', { notRun: 'no test imports a changed file' });
   else {
-    const cmd = fill(t.cmd, related, opts.url);
-    const r = runCheck({ check: 'Related tests', kind: 'test', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline });
-    push('Related tests', cmd, { ...r, result: `${r.result}; ${related.length} test files` });
+    const cmd = fill(t.cmd, related, opts.url, contextOf(c.tree, related[0]));
+    if (!reuse('Related tests', cmd)) {
+      const r = runCheck({ check: 'Related tests', kind: 'test', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline });
+      push('Related tests', cmd, { ...r, result: `${r.result}; ${related.length} test files` });
+    }
   }
 
   // Type check against the recorded baseline.
   const tc = resolveCmd(c.bindings, 'typecheck_cmd', repo, c.tree);
+  const tcCmd = tc.notRun ? null : fillContext(tc.cmd, contextOf(c.tree, changed[0]));
   if (tc.notRun) push('Type check', 'none', { notRun: tc.notRun });
-  else push('Type check', tc.cmd, runCheck({ check: 'Type check', kind: 'tsc', repo, cmd: tc.cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
+  else if (!reuse('Type check', tcCmd)) push('Type check', tcCmd, runCheck({ check: 'Type check', kind: 'tsc', repo, cmd: tcCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
   // Lint on the files changed since the base, against lint's own baseline IDs.
   const li = resolveCmd(c.bindings, 'lint_cmd', repo, c.tree);
   if (li.notRun) push('Lint', 'none', { notRun: li.notRun });
   else if (/<files>|<path>/.test(li.cmd) && !changed.length) push('Lint', li.cmd, { notRun: 'no changed file since the base' });
-  else { const cmd = fill(li.cmd, changed); push('Lint', cmd, runCheck({ check: 'Lint', kind: 'lint', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline })); }
+  else {
+    const cmd = fill(li.cmd, changed, undefined, contextOf(c.tree, changed[0]));
+    if (!reuse('Lint', cmd)) push('Lint', cmd, runCheck({ check: 'Lint', kind: 'lint', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
+  }
 
   // Build, when bound (p4-fix step 18): any failure fails the row.
   const bu = resolveCmd(c.bindings, 'build_cmd', repo, c.tree);
+  const buCmd = bu.notRun ? null : fillContext(bu.cmd, contextOf(c.tree, changed[0]));
   if (bu.notRun) push('Build', 'none', { notRun: bu.notRun });
-  else push('Build', bu.cmd, runCheck({ check: 'Build', kind: null, repo, cmd: bu.cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
+  else if (!reuse('Build', buCmd)) push('Build', buCmd, runCheck({ check: 'Build', kind: null, repo, cmd: buCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
   // The full suite runs later, once, at the shipping HEAD (`verify.mjs suite`): its row is kept, so a stale one shows.
   const old = blockRows(readIf(path.join(run, 'evidence', 'final.md')), repo).find((l) => l.startsWith(`| ${SUITE} |`));
@@ -485,7 +581,7 @@ export function verifyChecks(opts) {
   const countSince = (wt, base) => runCmd(`git rev-list --count ${base}..HEAD`, { cwd: wt }).out;
   const skipped = Object.entries(c.state.repos ?? {}).filter(([k]) => k !== repo).map(([k, r]) => [k, skipReason(k, r, c.entries, countSince)]).filter(([, why]) => why);
   const file = writeBlock(run, repo, head, rows, skipped.length ? [`Skipped repositories: ${skipped.map(([k, why]) => `${k} (${why})`).join('; ')}`] : []);
-  return { file, head, rows, problems };
+  return { file, head, rows, problems, reused, notes: says };
 }
 
 /** full_suite, else test_cmd over the repository, else the §2 default (shared/workspace.md §3, item 4). */
@@ -540,9 +636,8 @@ function failureMessage(raw, id) {
 function baseRerun({ c, run, repo, fresh, suite, runCmd, baseTree }) {
   const named = fresh.filter((id) => id.includes(' > '));
   if (!named.length) return { note: 'base rerun: none, a file that failed to load goes by workspace.md §3 item 5' };
-  if (!c.base) throw new Error(`repos.${repo}.base is not set in state.yaml: the base rerun needs the base SHA`);
-  const at = headOf(runCmd, baseTree);
-  if (at !== c.base) throw new Error(`the base tree ${baseTree} is at ${sha12(at)}, the base is ${sha12(c.base)}: make the base tree at the base SHA (workspace.md §3 item 4)`);
+  const notes = ensureBase({ c, runCmd, repo });
+  requireBaseTree(runCmd, baseTree, c.base);
   const files = [...new Set(named.map((id) => id.split(' > ')[0]))];
   const t = resolveCmd(c.bindings, 'test_cmd', repo, baseTree);
   const cmd = /<files>/.test(suite) ? fill(suite, files)
@@ -562,12 +657,12 @@ function baseRerun({ c, run, repo, fresh, suite, runCmd, baseTree }) {
   fs.writeFileSync(path.join(run, rel), [`# Base rerun of ${repo}`, `- Command: ${cmd}`, `- Commit: ${sha12(c.base)} (the base tree)`, `- Exit: ${r.code}`,
     `- Counts: ${countsOf(r.out) || `${new Set(atBase).size} failing named`}`, `- Rerun for: ${named.join('; ')}`,
     `- Failing at the base: ${atBase.length ? '' : 'none'}`, ...failures, ''].join('\n'));
-  if (r.code !== 0 && !atBase.length) return { problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${raw}` };
+  if (r.code !== 0 && !atBase.length) return { notes, problem: `${SUITE}: the base rerun (${cmd}) exited ${r.code} and names no failure: see ${raw}` };
   const before = (baselineOf(c.entries, repo, c.base)?.failing ?? []).map((x) => norm(String(x)));
   const failing = [...before, ...[...new Set(atBase.filter((id) => id.includes(' > ')))].filter((id) => !before.includes(id))];
   const line = append(run, 'baseline', { repo, sha: c.base, file: rel, failing, status: 'done' });
   const hit = named.filter((id) => atBase.includes(id)).length;
-  return { line, note: `base rerun: ${hit} of ${named.length} failing at the base` };
+  return { line, notes, note: `base rerun: ${hit} of ${named.length} failing at the base` };
 }
 
 /** The full suite once at HEAD, after every process of the run has stopped (EFF-09): the bound command, or `--cmd` for a
@@ -584,9 +679,10 @@ export function verifySuite(opts) {
   let r;
   if (s.notRun) r = { notRun: s.notRun };
   else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: headCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline: baselineOf(c.entries, repo, c.base) });
-  const problems = [];
+  const problems = []; const says = [];
   if (r.fresh?.length && opts.baseTree) {
     const b = baseRerun({ c, run, repo, fresh: r.fresh, suite: s.cmd, runCmd: timed, baseTree: opts.baseTree });
+    says.push(...(b.notes ?? []));
     if (b.problem) problems.push(b.problem);
     else if (!b.line) r = { ...r, vs: `${r.vs} (${b.note})` };
     else {
@@ -596,7 +692,7 @@ export function verifySuite(opts) {
   }
   rows.push(r.notRun ? row(SUITE, 'none', `not run: ${r.notRun}`, '', '') : row(SUITE, headCmd, r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
   writeBlock(run, repo, blockHead ?? head, rows, notes);
-  return { file, head, problems: [...problems, ...(r.problem ? [r.problem] : [])] };
+  return { file, head, problems: [...problems, ...(r.problem ? [r.problem] : [])], notes: says };
 }
 
 /** An exit 0 never decides alone: the output names no failure, counts none, and shows a passing test. */
@@ -706,6 +802,7 @@ if (isMain(process.argv[1], import.meta.url)) {
     cmd: flag('cmd'), output: flag('output'), exit: flag('exit') };
   try {
     const r = cmd === 'checks' ? verifyChecks(opts) : record ? verifySuiteRecord(opts) : verifySuite(opts);
+    for (const n of r.notes ?? []) console.log(`verify: ${n}`);
     for (const p of r.problems) console.log(`verify: ${p}`);
     console.log(`${r.problems.length ? 'verify failed' : 'verify clean'}: ${r.file} at ${sha12(r.head)}`);
     process.exit(r.problems.length ? 1 : 0);

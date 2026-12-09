@@ -931,6 +931,18 @@ function noteSubject(vault, cwd, now) {
 function main(argv) {
   const [cmd, ...rest] = argv;
   const opt = (n, d) => { const i = rest.indexOf(n); return i >= 0 ? rest[i + 1] : d; };
+  // `phases <run>`: report.md's phase rows from the run's gate lines (plan 075); reads the run only, no Vault.
+  if (cmd === 'phases') {
+    const run = rest.find((x) => !x.startsWith('--'));
+    if (!run || !fs.existsSync(path.join(run, 'ledger.jsonl'))) { console.error('usage: log.mjs phases <run folder>'); return 2; }
+    import('./story.mjs').then(async ({ phaseRows }) => {
+      const { readLedger } = await import('../run-state/ledger.mjs');
+      let started; try { started = (await import('../lib/yaml-subset.mjs')).parse(fs.readFileSync(path.join(run, 'state.yaml'), 'utf8')).started; } catch { /* no state: minutes of the first gate unknown */ }
+      const rows = phaseRows(readLedger(path.resolve(run)).entries, started);
+      if (rows.length) console.log(rows.join('\n'));
+    }).catch((e) => { console.error(`run-log: ${e.message}`); process.exitCode = 1; });
+    return 0;
+  }
   const vault = locateVault({ core: CORE }).vault;
   if (cmd === 'hook') {
     let input = '';

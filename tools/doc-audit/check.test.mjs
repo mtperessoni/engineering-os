@@ -530,3 +530,22 @@ test('--staged reports bundle-level breaks: a SKILL.md that drops a pointer, and
   const summary = JSON.parse(deleted.stdout.trim().split('\n').pop()).summary;
   assert.equal(summary.allowed, 0);
 });
+
+// plan 075 slice 10b: a second machine-local list of tool and vendor terms, with allowed adapter paths; findings only.
+test('the tool-term check reads a machine-local list, skips the allowed adapter paths, reports info findings with the value withheld and fails nothing', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/a.md': '# A\n\nUse the Zorblax runner here.\nNothing else.\n',
+    'docs/adapters/host-x.md': '# Host\n\nThe zorblax adapter lives here.\n',
+    'tool-terms.txt': '# machine-local: one term per line; allow<TAB>path-glob for adapters\nzorblax\nallow\tdocs/adapters/*\n' });
+  const list = path.join(root, 'tool-terms.txt');
+  const r = audit({ root, inputs: ['docs'], terms: false, toolTerms: list });
+  assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`), ['docs/a.md:3:info']);
+  assert.doesNotMatch(of(r, 'tool-term')[0].message, /zorblax/i, 'the value is withheld');
+  assert.equal(r.summary.bySeverity.error, 0, 'findings only: nothing fails');
+  assert.match(r.summary.toolTerms, /1 term/);
+  assert.equal(audit({ root, inputs: ['docs'], terms: false, toolTerms: path.join(root, 'none.txt') }).summary.toolTerms, 'skipped: no machine-local tool-term list');
+  assert.equal(of(audit({ root, inputs: ['docs'], terms: false, toolTerms: false }), 'tool-term').length, 0);
+  const out = spawnSync(process.execPath, [SCRIPT, '--root', root, '--no-terms', '--tool-terms', list, 'docs'], { encoding: 'utf8' });
+  assert.equal(out.status, 0, 'a tool-term finding never fails the exit');
+  assert.match(out.stdout, /"check":"tool-term"/);
+});
