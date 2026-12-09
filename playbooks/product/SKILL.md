@@ -17,7 +17,7 @@ metadata:
 
 # product
 
-From the owner's narration to built code in the project's own repository: PRDs, then TRDs and ADRs, the owner approving each one's content, then the skeleton built with every requirement proved. The documents live in the target repository's `docs/product/` and carry the state, so any session finds where the product is and no run folder is kept; the Vault holds only the project's registration and the run note. The owner wants to decide what is built, document by document, and to receive working software with the same proof as any other change.
+From the owner's narration to built code in the project's own repository: PRDs, then TRDs and ADRs, each approved by the owner on its content, then the skeleton built with every requirement proved. The owner decides what is built, document by document, and receives working software with the same proof as any other change. The documents live in the target repository's `docs/product/` and carry the state, so any session finds where the product is; no run folder is kept, and the Vault holds only the registration and the run note.
 
 ## Done when
 
@@ -25,37 +25,33 @@ Each stage ends with its hand-back table and the next stage named, and:
 
 1. **Define.** Each PRD written passes `references/prd.md` §5 and is `in-review`, or is `draft` with its missing items listed; `INDEX.md` lists every document with `title:` and `topics:`.
 2. **Design.** Each TRD passes `references/trd-and-adr.md` §6 or lists what it lacks, after an independent review with no Critical or High open.
-3. **Build**, over the combined diff from the base branch to the integration HEAD the owner receives (the shipping HEAD) ([R-PROOF-01]):
-   - **P-AC.** Every `REQ` of the phase built maps to a test or acceptance command green at the shipping HEAD, or to the owner's recorded manual check; the hand-back table names each, and a `REQ` with neither leaves the bar unmet.
-   - **P-DESIGN.** When the build touches a user-facing screen, the parity check of `shared/design-parity.md`, through the project's e2e runner, is green at the shipping HEAD against the design source the PRD, the TRD or the project's `design` binding names; with none, "no design source" is said on the plan sheet and in the hand-back.
-   - **P-REGRESSION.** Each `REQ`'s test was red before its change ([R-TEST-01]); the related tests, lint, types and build are green at the shipping HEAD; the e2e of the touched flows is green; the `full_suite` binding ran once there, in the background, with every failure also present at the base; and one independent review of the combined diff, not only of each wave, leaves no Critical or High open.
-
-**How the build bars are graded.** The proof tools that read a run folder (`verify.mjs checks` and `suite`, `checks.mjs proof`) cannot grade a product, whose state is its documents and its plan. So each check runs through its binding with its output in a file ([R-OPS-02]), and `node "$EOS_CORE/tools/run-state/verify.mjs" ids <test|tsc|lint> <output file>` lists its failures. The baseline is the base-branch commit the integration branch was cut from, run in a detached worktree for a failure seen at the shipping HEAD. Each task's `evidence` in the plan, and each row of the hand-back table, carries the SHA its proof ran at; a commit after the proof reruns what it can affect (`docs/standards/playbook-authoring/outcome-contract.md` §2).
+3. **Build**, over the combined diff from the base branch to the integration HEAD the owner receives (the shipping HEAD), graded as `references/phases/p3-build.md` says ([R-PROOF-01]):
+   - **P-AC.** Every `REQ` of the phase built maps to a test or acceptance command green at the shipping HEAD, or to the owner's recorded manual check; a `REQ` with neither leaves the bar unmet.
+   - **P-DESIGN.** When the build touches a user-facing screen, the parity check of `shared/design-parity.md` is green at the shipping HEAD against the design source the PRD, the TRD or the `design` binding names; with none, "no design source" is said on the plan sheet and in the hand-back.
+   - **P-REGRESSION.** Each `REQ`'s test was red before its change ([R-TEST-01]); the related tests, lint, types and build green at the shipping HEAD; the e2e of the touched flows green; the `full_suite` binding once there, in the background, every failure also present at the base; one independent review of the combined diff, not only of each wave, with no Critical or High open.
 
 ## Hard limits
 
-- A PRD, TRD or ADR becomes `approved` only on the owner's own word about that document's content, never on a blanket yes, because the owner decides what is built ([R-SCOPE-01]; the status rule is `references/product-docs.md` §5). Prose only.
-- Nothing is written to `docs/product/` but `intake.md` before the decomposition sheet is answered (G1.9), because the baseline wrote 24 files before any choice of where to start (plan 053). No executor is dispatched before the plan sheet is answered (G3.1). Prose only; a plan checker proposed (below).
-- Two tasks of one wave never own the same path, a worker never changes a frozen contract, and a task is `done` only on its acceptance command's evidence, because parallel writers otherwise overwrite each other and an executor's "done" is a claim. Prose only; a checker over `PLAN-NNN.yaml` (disjoint `owns` per derived wave, every `REQ` covered, an `acceptance` per task, `done` only with `evidence`) proposed.
-- No worktree is removed by the run or a subagent, because a task branch may hold unmerged work; they are listed at the hand-back. Held for a forced removal by `tools/hooks/guard.mjs`; prose only otherwise.
-- The documents of Define and Design stay uncommitted unless the owner asks, because the owner reads and edits them before approving; the build commits only to its own integration and task branches. Nothing is pushed and no PR is opened ([R-OUT-01]). Prose only for commits.
+- A PRD, TRD or ADR becomes `approved` only on the owner's own word about that document's content, never on a blanket yes, because the owner decides what is built (`references/product-docs.md` §5). Prose only.
+- Nothing is written to `docs/product/` but `intake.md` before the decomposition sheet is answered (G1.9), because the baseline wrote 24 files before any choice of where to start (plan 053); no executor is dispatched before the plan sheet is answered (G3.1). Prose only; a plan checker proposed.
+- Two tasks of one wave never own the same path, a worker never changes a frozen contract, and a task is `done` only on its acceptance command's evidence, because parallel writers overwrite each other and an executor's "done" is a claim. Prose only; a checker over `PLAN-NNN.yaml` (disjoint `owns` per wave, every `REQ` covered, an `acceptance` per task, `done` only with `evidence`) proposed.
+- No worktree is removed by the run or a subagent, because a task branch may hold unmerged work; they are listed at the hand-back. `tools/hooks/guard.mjs` holds a forced removal; prose only otherwise.
+- The Define and Design documents stay uncommitted unless the owner asks, because the owner edits them before approving; the build commits only to its own integration and task branches. Nothing is pushed and no PR is opened ([R-OUT-01]). Prose only for commits.
 
 ## Gotchas
 
 - The baseline resolved a contradiction on the owner's behalf and wrote a full TRD for a one-line PRD: a contradiction is asked (`references/prd.md` §4), and `references/trd-and-adr.md` §2 decides full TRD, mini-TRD, ADR only or none per PRD. Origin: plan 053 baseline.
 - The baseline's PRDs had no metrics and its plan was prose with no model or dependency per task: the PRD gate (`references/prd.md` §5) and the plan schema (`references/orchestration.md` §2) hold both. Origin: plan 053 baseline.
-- A merge conflict between tasks means the plan's `owns` were wrong: replan; resolving it by hand hides the overlap the next wave repeats. Origin: plan 053.
+- A merge conflict between tasks means the plan's `owns` were wrong: replan, because resolving it by hand hides the overlap the next wave repeats. Origin: plan 053.
 
 ## Stops
 
-1. **G1.9, the decomposition sheet**: which documents the narration becomes, before any is written (origin above).
-2. **G2.1, each TRD and ADR**: approved on the owner's word on its content, a third standing stop because the plan and every task derive from it (plan 053).
+1. **G1.9, the decomposition sheet**: which documents the narration becomes, before any is written.
+2. **G2.1, each TRD and ADR**, approved on its content: a third standing stop because the plan and every task derive from it (plan 053).
 3. **G3.1, the plan sheet**: the go-ahead for the build; its yes covers each wave of that plan (`rules/index.md`, R-AGT-01).
 4. **Ship: the build's hand-back**, with each bar met or not and `review: N/M`; a commit or push only on the owner's request.
 
-Ask at once ([R-ASK-01]) when: the narration cannot be understood; a design question would change the design (`references/prd.md` §4 sets how); the owner asks to build on a TRD that is not `approved`; an escalation of `references/orchestration.md` §4 needs the owner's decision; the repository is no registered project and the owner does not register it ([R-PROJ-01]).
-
-This playbook ignores `--hyper` (`shared/hyper.md` §1): its stops are the owner's approval of documents and plans. Say so in one line and run as usual.
+Ask at once ([R-ASK-01]) when: the narration cannot be understood; a design question would change the design (`references/prd.md` §4); the owner asks to build on a TRD that is not `approved`; an escalation of `references/orchestration.md` §4 needs the owner; the repository is no registered project and the owner does not register it ([R-PROJ-01]). It ignores `--hyper` (`shared/hyper.md` §1).
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
@@ -67,15 +63,11 @@ This playbook ignores `--hyper` (`shared/hyper.md` §1): its stops are the owner
 
 ## S0 Where the product is
 
-Read `references/phases/s0-start.md` first.
-
 0. Contract
 1. Project
 2. Where the product is, and what the owner said
 
 ## P1 Define (G1.9)
-
-Read `references/phases/p1-define.md` when step 3 is next.
 
 3. Listen and take notes
 4. Organize, and the decomposition sheet (G1.9)
@@ -84,15 +76,11 @@ Read `references/phases/p1-define.md` when step 3 is next.
 
 ## P2 Design (G2.1)
 
-Read `references/phases/p2-design.md` when step 7 is next.
-
 7. Gate and document set
 8. Architecture first, then one TRD per PRD
 9. Independent review, hand back (G2.1)
 
 ## P3 Build (G3.1)
-
-Read `references/phases/p3-build.md` when step 10 is next.
 
 10. Gate and size
 11. Plan, coverage check, plan sheet (G3.1)
