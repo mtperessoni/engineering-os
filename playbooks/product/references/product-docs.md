@@ -6,7 +6,7 @@ Documents exist to **guide** work, never to be updated for its own sake. One rul
 
 ## v0 — judged at review
 
-No check runs today ([R-DEL-06] covers changes to this standard). At review: every document names its readiness gate; no fact is written in two documents ([R-SSOT-01]); the skills cite this standard and restate none of it.
+No check runs today: the readiness gates, caps and `INDEX.md` entries are judged by the model (a check built on Core's parser of these documents is proposed). [R-DEL-06] covers changes to this standard. At review: every document names its readiness gate; no fact is written in two documents ([R-SSOT-01]); the skills cite this standard and restate none of it.
 
 ## 1. The chain
 
@@ -59,11 +59,11 @@ docs/product/                   in the target repository
 | A shared contract or the architecture changes | The contract file, then the TRD section that points to it; ADR when irreversible |
 | A task finishes | The plan's `status` and `evidence`, written by the orchestrator at wave end, never per commit |
 
-**Brake.** Documents and `REQ` rows past about 15 % of a delivery's changed lines stop the delivery for a cut (Core's `playbook-prd.md` §7). **Drift** is read at wave end, by looking at the touched `REQ` rows against the diff; no per-commit check, and no check that fails on bookkeeping.
+**Brake.** Documents and `REQ` rows past about 15 % of a delivery's changed lines stop the delivery for a cut, because past that the documents cost more than the work they guide. **Drift** is read at wave end, by looking at the touched `REQ` rows against the diff; no per-commit check, and no check that fails on bookkeeping.
 
 ## 5. Statuses
 
-`draft` → `in-review` → `approved` → `implemented`; `superseded` or `retired` at the end. A PRD stays editable; a TRD or ADR that changes materially is replaced by a new one that links the old. **An addition the owner asked for keeps the PRD's status:** the request is the owner's word on that row, and anything added beyond the request is an `assumed` row or an open question, never a reason to lower the status. The status lives in the document's README and `INDEX.md` mirrors it; no other document repeats it. The header holds status, owner and approver, and the date of the last review; a document past 6 months without review is marked stale, never silently trusted.
+`draft` → `in-review` → `approved` → `implemented`; `superseded` or `retired` at the end. A PRD stays editable; a TRD or ADR that changes materially is replaced by a new one that links the old. **An addition the owner asked for keeps the PRD's status:** the request is the owner's word on that row, and anything added beyond the request is an `assumed` row or an open question, never a reason to lower the status. `approved` is set only on the owner's explicit word about that document's content; a blanket "approve what you propose" covers sheets and document sets, never a document's status. The status lives in the document's README and `INDEX.md` mirrors it; no other document repeats it. The header holds status, owner and approver, and the date of the last review; a document past 6 months without review is marked stale, never silently trusted.
 
 ## 6. Where a product is
 
@@ -77,7 +77,7 @@ The documents carry the state, so any session finds the stage from them. Read st
 | A TRD `approved` and no finished plan for its skeleton phase | build |
 | The skeleton plan finished | built: new narration is an addition (§4); a `next` phase starts design again for it |
 
-A request that names a later stage than this table allows runs the stage the table gives and says what is missing. `approved` is set only on the owner's explicit word about that document's content; a blanket "approve what you propose" covers sheets and document sets, never a document's status.
+A request that names a later stage than this table allows runs the stage the table gives and says what is missing.
 
 ## Evidence
 

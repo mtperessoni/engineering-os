@@ -1,5 +1,5 @@
 # <outcome, and where>
-Authored by product-ticket 0.1.0 at <repo>@<sha12>; sources: <request, its date; PRD and REQ ids>
+Authored by product-ticket <version> at <repo>@<sha12>; sources: <request, its date; PRD and REQ ids>
 
 ## Goal
 <as a role, I get an outcome, so that a reason; one or two sentences>

@@ -35,6 +35,6 @@ Pointer line, at most about 6 of them, path first so the line reads as a pointer
 
 `<path>:<symbol> — <role>: <why, a few words>` with role `edit`, `model` (the existing code to copy), `test` (guards it) or `read`.
 
-- A file the ticket asks to create: `<path> (new, to create) — <role>: <why>`; the word "new" is what keeps it from reading as a broken pointer.
+- A file the ticket asks to create: `<path> (new, to create) — <role>: <why>` (SKILL.md Gotchas).
 - A file the request named that does not exist appears nowhere in the ticket; the sheet says it was not found and names the real candidate.
-- A cause you suspect is a hypothesis with its evidence (`references/ticket-schema.md` §1 item 15), even when the code makes it look obvious: you read code, you did not reproduce.
+- A cause you suspect is a hypothesis with its evidence (`references/ticket-schema.md` §1 item 15; SKILL.md Gotchas).

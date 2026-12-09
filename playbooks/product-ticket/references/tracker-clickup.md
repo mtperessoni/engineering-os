@@ -4,8 +4,7 @@ Read at Dedup when the project's `tracker` binding is ClickUp; Publish uses it a
 
 ## 1. Dedup
 
-- Use the connector's search or task filter with the symptom's or outcome's words, the error string or the area, in the list the binding names; include closed tasks of about the last 90 days.
-- Read only the name, status, last update and link of each hit (EFF-04); open a description only to decide whether it is the same work.
+Use the connector's search or task filter with the symptom's or outcome's words, the error string or the area, in the list the binding names; include closed tasks of about the last 90 days.
 
 ## 2. Field mapping
 
@@ -22,10 +21,7 @@ Read at Dedup when the project's `tracker` binding is ClickUp; Publish uses it a
 
 - Related or duplicate tasks are linked after creation with the connector's link tool.
 - Comments are listed newest first, about 25 per page (probable). Put nothing in a comment that belongs in the body.
-- Attachments: a consumer reading through a connector cannot open media, so every evidence link in the body keeps its one-line caption; attach nothing unless the owner gave the file.
 
-## 3. Publish and read back
+## 3. Publish
 
-1. Create with the fields above, then add links.
-2. Read the task back and compare: every H2 heading, every `AC-n` line on its own line, the Reproduction keys, code spans intact. A loss is reported to the owner with what was lost, never patched silently.
-3. Give the owner the task as a link with its name.
+Create with the fields above, then add links. Read the task back (SKILL.md Done when 2) and give the owner the task as a link with its name.
