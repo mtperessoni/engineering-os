@@ -80,6 +80,16 @@ test('the full suite runs every time, once, at the shipping HEAD, through verify
   assert.match(shared('estimating.md'), /suite's last known duration/);
 });
 
+// Plan 075 (owner's O2, bug runs only): plan 073 decision 5 keeps the suite at the shipping HEAD and never beside a stack;
+// the order may flip when the run would otherwise wait, and the result stands only while HEAD does not move.
+test('the full suite may run before the e2e at the final HEAD when the run would wait, and stands only while HEAD does not move', T, () => {
+  const p6 = bug('references', 'phases', 'p6-verify.md');
+  assert.match(p6, /The full suite runs every time\*\*, once, at the HEAD that ships, by the main thread, after the e2e and the dev server have stopped; when the run would otherwise wait[^:]*it may run first at the same final HEAD, and the e2e and QA follow it, never beside it/);
+  assert.match(p6, /its result stands only while HEAD does not move: a commit after it makes G4 ask for a rerun/);
+  assert.match(p6, /refuses while a `process` line of the run is still up/);
+  assert.doesNotMatch(p6, /small fix|few files/i);
+});
+
 test('the ship sheet shows a suite not run only as kind: none, and the judge\'s verdict only when QA had findings (review round 1)', T, () => {
   const ship = bug('assets', 'ship.md');
   assert.match(ship, /full suite \{at that HEAD vs baseline in final\.md \| not run: full_suite bound as kind: none, the project's choice\}/);
