@@ -19,6 +19,6 @@ Answer by number; "ok" accepts a whole item. Nothing is written to `docs/` until
 
 4. **Leaving out** (product non-goals, each with its reason)
 
-5. **Questions** (at most 4; for each: a concrete scenario, the options with their trade-off, the recommended one first)
+5. **Questions** (as `references/prd.md` §4 says)
 
 **Done when:** (2 to 4 checkable items: the PRDs ready for design, the open questions closed or owned)

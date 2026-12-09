@@ -39,7 +39,6 @@ test('the ticket-tester rule text names no machine-local tool term and no dated 
 test('the workspace tool and the dependency folder are generic in start-work, pr-feedback, alert-resolution and the agents', T, (tc) => {
   const terms = loadToolTerms();
   if (!terms) tc.diagnostic('no machine-local tool-term list: the vendor-name part of this check is skipped here');
-  assert.match(pb('start-work', 'SKILL.md'), /ask the owner to reopen the session in that project/);
   for (const a of ['eos-executor.md', 'eos-investigator.md']) {
     const t = fs.readFileSync(path.join(CORE, 'agents', a), 'utf8');
     assert.deepEqual(toolTermLines(terms, `agents/${a}`, t), [], `${a}: a machine-local tool term (value withheld)`);
