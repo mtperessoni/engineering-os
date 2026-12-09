@@ -40,6 +40,8 @@ export const ADAPTER_GLOBS = [
   'playbooks/product-ticket/SKILL.md', 'playbooks/product-ticket/references/tracker-*.md',
   'playbooks/cron/*', 'playbooks/housekeeping/*',
   'rules/index.md',
+  // Dated records: a decision, a piece of research, a plan and its log, a PRD's history say what was chosen at the time.
+  'docs/decisions/*', 'docs/research/*', 'docs/prd/*', 'changes/*',
   'tools/browser/*', 'tools/cockpit/*', 'tools/cron/*', 'tools/housekeeping/*', 'tools/hooks/*', 'tools/plugin/*', 'tools/pr-sync/*', 'tools/tracker-sync/*',
 ];
 
