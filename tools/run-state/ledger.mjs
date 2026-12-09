@@ -401,9 +401,9 @@ function stampSnapshots(run, objs, session) {
     const before = [...prior, ...objs.slice(0, objs.indexOf(g)).flatMap(expandLine)];
     const side = {};
     for (const e of before) if (e.kind === 'side_effect' && typeof e.action === 'string') side[e.action] = (side[e.action] ?? 0) + 1;
-    // The departures since the go-ahead (the first `answer` line of sheet go-ahead; the whole run before one): a tool fact the
+    // The departures since the go-ahead (the first `answer` line of sheet go-ahead or plan; the whole run before one): a tool fact the
     // sheet's "none" cites instead of its own check.
-    const goAt = before.findIndex((e) => e.kind === 'answer' && e.sheet === 'go-ahead');
+    const goAt = before.findIndex((e) => e.kind === 'answer' && ['go-ahead', 'plan'].includes(e.sheet));
     const snap = { side_effects: side, deviations: before.slice(goAt + 1).filter((e) => e.deviation === true).length };
     if (state && !Number.isNaN(Date.parse(String(state.started)))) snap.elapsed_min = activeMinutes([...before, g], state.started, g.ts, session);
     const stop = Number(state?.stop_at_min);
