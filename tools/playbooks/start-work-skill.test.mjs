@@ -66,7 +66,8 @@ test('pr-feedback is reached only by the owner\'s own choice, whose words say wh
 });
 
 test('the note on a changed subject excepts what may not write one', T, () => {
-  const rule = fs.readFileSync(path.join(CORE, 'rules', 'core.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('R-LEARN-01:'));
+  // Plan 076: R-LEARN-01's full text is the run-note paragraph of knowledge-lifecycle §2.
+  const rule = fs.readFileSync(path.join(CORE, 'docs', 'architecture', 'knowledge-lifecycle.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('**The run note**'));
   assert.match(rule, /commits, opens a PR or posts/);
   assert.match(rule, /scheduled job/);
   assert.match(rule, /evaluation run/);

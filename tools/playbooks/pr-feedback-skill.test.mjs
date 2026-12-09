@@ -58,7 +58,9 @@ test('comments and fixes are judged by the review bar in the project\'s terms', 
 });
 
 test('the rules that would force the old process name the exception', T, () => {
-  assert.match(rule('core.md', 'R-SCOPE-01'), /\/pr-feedback/);
+  // Plan 076: the always-loaded rules point to their exceptions, written in rules/index.md and review-brief.md.
+  assert.match(fs.readFileSync(path.join(CORE, 'rules', 'index.md'), 'utf8'), /A `\/pr-feedback` request is that yes for fixes on the PR's branch/);
   assert.match(rule('delivery.md', 'R-TEST-02'), /pr-feedback/);
-  assert.match(rule('delivery.md', 'R-REV-01'), /pr-feedback/);
+  assert.match(fs.readFileSync(path.join(CORE, 'rules', 'index.md'), 'utf8'), /The `pr-feedback` skill runs the full suite only when a change breaks a test/);
+  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'review-brief.md'), 'utf8'), /The `pr-feedback` skill says when it needs this review/);
 });

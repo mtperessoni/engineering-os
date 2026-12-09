@@ -55,10 +55,12 @@ test('outward: only push and the PR; every other outward item waits', T, () => {
   const h = hyper();
   assert.match(h, /An outward item gets no `answer` line from the mode, except the push and the PR under §3/);
   // Plan 051 (owner's D2): the owner marked the draft ready by hand in every shipped hyper run. The PR opens ready when
-  // the request asked for one in words, or when nothing was assumed and every AC is confirmed; a draft otherwise.
-  assert.match(h, /The PR opens ready when the request asked for a ready PR in words/);
-  assert.match(h, /or when the run assumed no decision and every AC row is `confirmed`/);
+  // the request asked for one in words, or when nothing was assumed; a draft otherwise. Plan 076 (F-46): a draft is no
+  // way to ship an AC row that is not confirmed, so the push and the PR, draft included, wait while a proof bar is unmet.
+  assert.match(h, /The PR opens ready when the request asked for a ready PR in words, or when the run assumed no decision\./);
   assert.match(h, /It opens as a draft otherwise/);
+  assert.match(h, /The push and the PR, draft included, run only while the proof bars hold \(§4\)/);
+  assert.doesNotMatch(h, /before the owner has read an assumed decision or a `probable` AC/);
   assert.doesNotMatch(h, /runs the push and the draft PR/);
   // Review 1 of plan 051: the host files and the ship sheets still said "always a draft", so the decision never ran.
   const hostTexts = fs.readdirSync(path.join(CORE, 'playbooks', '_shared')).filter((f) => /^host-.+\.md$/.test(f)).map((f) => read('playbooks', '_shared', f));
@@ -88,10 +90,23 @@ test('ADR-0014 says ADR-0015 replaced its mode', T, () => {
   assert.match(read('docs', 'decisions', 'ADR-0014-autonomous-bug-runs.md'), /\*\*Status:\*\*[^\n]*superseded by \[ADR-0015\]/);
 });
 
-// Review of plan 056: an AC proved only by proxy, or an open design difference, shipped in a hyper draft PR.
-test('hyper: feature-development G4.4 stops while an AC row rests on a proxy or a design difference is open', T, () => {
+// Review of plan 056: an AC proved only by proxy, or an open design difference, shipped in a hyper draft PR. Plan 076
+// (F-47): bug-resolution's G5 had no such stop. One stop in §4 holds for every ship gate, and `checks.mjs outward`
+// refuses the push and the PR while it holds (tools/run-state/hyper-ship.test.mjs).
+test('hyper: every ship gate stops while an AC row is not confirmed at the shipping SHA or a design row is open or missing', T, () => {
+  const stops = hyper().split('## 4. What still stops')[1].split('\n## ')[0];
+  const bar = stops.split('\n').find((l) => /\*\*Proof bars not met\*\*/.test(l)) ?? '';
+  assert.match(bar, /not `confirmed` at the shipping SHA/);
+  assert.match(bar, /a design row open, or a deviation no owner answer accepts/);
+  assert.match(bar, /a design source linked with no design row/);
+  assert.match(bar, /draft included/);
+  assert.match(bar, /`checks\.mjs outward` refuses them/);
+  for (const gate of [/G5 runs the push and the PR/, /G4\.4 runs the push and the PR/]) {
+    const l = hyper().split('\n').find((x) => gate.test(x)) ?? '';
+    assert.match(l, /stops while a proof bar is not met \(§4\)/, String(gate));
+  }
   const fd = hyper().split('\n').find((l) => /G4\.4/.test(l)) ?? '';
-  assert.match(fd, /stops while an AC row is proved only by proxy or a design difference is open/);
+  assert.match(fd, /an AC row proved only by proxy or a design difference open/);
 });
 
 // Plan 075 (owner's O1): a high-risk default the maps recommend is assumed and shown; a credential, an access or an

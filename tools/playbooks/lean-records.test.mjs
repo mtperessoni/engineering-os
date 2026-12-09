@@ -126,8 +126,9 @@ test('2b: the story is written once, in final-message.md; report.md holds the di
 
 // Slice 4: the base rule. Every playbook names its items and the proof each needs, in one table.
 test('4: R-ART-02 points to run contract §4c, whose table names every playbook and only those', T, () => {
-  const core = fs.readFileSync(path.join(ROOT, 'rules', 'core.md'), 'utf8');
-  assert.match(core, /^R-ART-02: A run authors judgments[^\n]*tools derive facts[^\n]*run contract §4c/m);
+  // Plan 076: R-ART-02 loads on its trigger (a playbook run's records), so its line is in rules/index.md.
+  const index = fs.readFileSync(path.join(ROOT, 'rules', 'index.md'), 'utf8');
+  assert.match(index, /^R-ART-02: A run authors judgments[^\n]*tools derive facts[^\n]*run contract §4c/m);
   // §4c lives in shared/items.md, read on demand like §5a and §10, so the contract stays under its byte ceiling (EFF-29).
   assert.match(read('_shared', 'run-contract.md'), /§4c in `shared\/items\.md`/);
   const sec = read('_shared', 'items.md').split('## 4c.')[1] ?? '';
@@ -135,6 +136,20 @@ test('4: R-ART-02 points to run contract §4c, whose table names every playbook 
   const dirs = fs.readdirSync(PLAYBOOKS, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== '_shared').map((e) => e.name).sort();
   assert.deepEqual([...new Set(named)].sort(), dirs);
   assert.match(sec, /ac-verify\.md` §1/);
+});
+
+// Plan 076 slice 2 (audit F-67, P-DESIGN): design is proved by values read from the design source against rendered
+// values, in a check the project's e2e runner executes; a screenshot shows structure and order only. Every playbook
+// that changes UI has the design item, bug-resolution included, and no design vendor or tool is named.
+test('4c: a design item is proved by values against the rendered UI, never by a side-by-side screenshot', T, () => {
+  const sec = read('_shared', 'items.md').split('## 4c.')[1] ?? '';
+  const row = (pb) => sec.split('\n').find((l) => l.startsWith(`| \`${pb}\``)) ?? '';
+  for (const pb of ['bug-resolution', 'feature-development']) assert.match(row(pb), /design/, pb);
+  assert.doesNotMatch(sec, /a linked frame: `capture`/);
+  assert.match(sec, /values read from the design source[^.]*against the values rendered/);
+  assert.match(sec, /project's e2e runner[^.]*e2e kit's adapter/);
+  assert.match(sec, /screenshot covers structure and order only/i);
+  assert.doesNotMatch(sec, /\bframe\b|getComputedStyle/i, 'no frame-based tool or platform API; doc-audit tool-term holds the vendor names');
 });
 
 // The grader of 2b: a small fix that writes what its readers need validates with at most 15 authored record files.

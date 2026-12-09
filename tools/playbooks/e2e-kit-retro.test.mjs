@@ -94,7 +94,8 @@ test('ac-verify and the kit leave what a run added for the Kit retro, not for a 
 });
 
 test('R-LEARN-01 and G-LEARN carry a gap in Core\'s kit as the run note\'s candidate', T, () => {
-  const rule = read('rules', 'core.md').split('\n').find((l) => l.startsWith('R-LEARN-01'));
+  // Plan 076: R-LEARN-01's flags and when to use them live in knowledge-lifecycle §2.
+  const rule = read('docs', 'architecture', 'knowledge-lifecycle.md').split('\n').find((l) => l.startsWith('**The run note**'));
   assert.match(rule, /the Kit retro found a gap in Core's kit/);
   const g = read('playbooks', '_shared', 'dod.md').split('\n').find((l) => l.startsWith('`G-LEARN ·'));
   assert.match(g, /the Kit retro found a gap in Core's kit/);
@@ -112,8 +113,9 @@ test('review 2026-11-27: the retro fits every playbook that reaches it, and its 
   assert.match(r, /The path filter keeps committed ticket specs out of the gate/);
   assert.match(r, /A file that differs blocks the fast-forward: report it, never move or delete it/);
   assert.match(r, /move the files back from `<run>\/work\/kit-untracked\/` and keep the clone/);
-  assert.match(read('rules', 'core.md').split('\n').find((l) => l.startsWith('R-SCOPE-01')), /Kit retro[^\n]*without a further yes, never to a client repository/);
-  assert.match(read('rules', 'delivery.md').split('\n').find((l) => l.startsWith('R-AGT-01')), /continued by its ID for the Kit retro/);
+  // Plan 076: R-SCOPE-01's standing yeses are listed in rules/index.md; the retro's agent is dod.md §1's.
+  assert.match(read('rules', 'index.md').split('\n').find((l) => l.startsWith('- **R-SCOPE-01, standing yeses.**')), /Kit retro[^\n]*without a further yes, never to a client repository/);
+  assert.match(read('playbooks', '_shared', 'dod.md'), /the agent that wrote the specs, continued by its ID/);
   assert.match(read('playbooks', 'ticket-tester', 'SKILL.md'), /Kit retro's commit to a Vault kit at Finish is the exception/);
   assert.match(read('playbooks', 'bug-resolution', 'SKILL.md'), /Kit retro's commit to a Vault kit at Finish is the exception/);
   assert.match(read('playbooks', 'bug-resolution', 'references', 'phases', 'finish.md'), /the final message with the PR first, then the Kit retro[^\n]*then stop processes/);

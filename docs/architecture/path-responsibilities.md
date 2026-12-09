@@ -7,7 +7,7 @@
 | Path | Responsibility | Canonical? | Who edits (class) | Load tier | Referenced as |
 |---|---|---|---|---|---|
 | `rules/core.md` | Essential always-on rules | Canonical | Owner only (C0) | L0 via generated bootstrap | `R-<AREA>-NN` |
-| `rules/<area>.md` | Scoped rules | Canonical | Owner approves (C0) | Loaded by `playbook-runtime` or by a step's `Load: rules:<area>` line; path-scoped rules through the harness's path rules | `R-<AREA>-NN` |
+| `rules/<area>.md` | Scoped rules | Canonical | Owner approves (C0) | `bootstrap.md`, `core.md` and `delivery.md` imported by the owner's global instructions in every session; a rule loaded on its trigger read from `index.md` at its step (`playbook-runtime` was never built); path-scoped rules through the harness's path rules | `R-<AREA>-NN` |
 | `skills/<n>/SKILL.md` | Capability | Canonical | Agent drafts; owner approves from `validated` (C1) | L1 description, L2 body | skill name |
 | `skills/<n>/references/*` | Detail | Canonical | as above | L3 on demand | relative path |
 | `playbooks/<n>/SKILL.md` | Process core | Canonical | C1 | L1/L2 | playbook name |
