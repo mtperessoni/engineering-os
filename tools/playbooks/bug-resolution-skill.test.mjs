@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadToolTerms, toolTermLines } from './tool-terms.mjs';
 
 const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -419,9 +420,10 @@ test('the sheets open with the answer, drop the none line, and offer the ticket 
 });
 
 // Plan 075 slice 10a/10b: dated stories and tool names leave the rule text.
-test('the bug text keeps no dated story, measured anecdote or runner name as a rule', T, () => {
+test('the bug text keeps no dated story, measured anecdote or machine-local tool term as a rule', T, (t) => {
   const all = [bug('references', 'phases', 'p5-review.md'), bug('references', 'phases', 'p6-verify.md'), bug('references', 'phases', 'p1-reproduce.md'), bug('references', 'reproduction.md')].join('\n');
   for (const gone of [/a field run spent 14 min/, /a hunt took 10 minutes/, /requests over about 30 seconds/, /about 39 calls over 27 items/, /27 and 46 minutes/, /a field run's owner asked exactly that/]) assert.doesNotMatch(all, gone);
-  assert.doesNotMatch(bug('references', 'reproduction.md'), /jest/);
-  assert.doesNotMatch(bug('assets', 'ticket-comment.md'), /Jira/);
+  const terms = loadToolTerms();
+  if (!terms) t.diagnostic('no machine-local tool-term list: the vendor-name part of this check is skipped here');
+  for (const f of [['references', 'reproduction.md'], ['assets', 'ticket-comment.md']]) assert.deepEqual(toolTermLines(terms, `playbooks/bug-resolution/${f.join('/')}`, bug(...f)), [], `${f.join('/')}: a machine-local tool term (value withheld)`);
 });
