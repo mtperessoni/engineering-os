@@ -46,7 +46,7 @@ Drafted bodies (English; each rendered to ship/ and passed the render check)
 - C{n} inline `{path}:{line}` (ship/C{n}.md): {full text} | none: no inline comments ({why: every finding is outside the diff or cited from its thread})
 - Summary (ship/summary.md): {full text, with findings outside the diff and the questions; it cites, never repeats, a point an open thread holds, and gives the corrected cause when the thread's is wrong; with base drift, the update request as its own line; post-merge: says so, and lists the follow-ups}
 - Verdict body (ship/verdict.md): {full text; for request changes | none: {approve without a note | not offered}}
-- {Only with item 3a on GitHub} Dismissal message (ship/withdraw.md): {full text}
+- {Only with item 3a, on a host that dismisses a review} Dismissal message (ship/withdraw.md): {full text}
 - Ticket comment (ship/ticket-comment.md): {at most 10 lines | none: {no tracker bound | nothing the ticket needs}}
 
 Choices (A yes, B yes with your edits, C no; recommended answer marked, with one line of why; a pre-filled item shows "A (condition)")

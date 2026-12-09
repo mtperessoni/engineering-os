@@ -2,7 +2,7 @@
 
 Read when: you write the first review sheet of a session (step 18).
 
-The project is fictional: a small storefront. Its web repository has the key `web`, is bound to GitHub with `pr_base: main`, and has no lens file. The tracker uses keys like `SHOP-n`. PR web#41 is stacked on web#40, which adds the coupon model. The owner typed: "review the PR 41 of web, approve if it's fine".
+The project is fictional: a small storefront. Its web repository has the key `web`, is bound to a PR host with `pr_base: main`, and has no lens file. The tracker uses keys like `SHOP-n`. PR web#41 is stacked on web#40, which adds the coupon model. The owner typed: "review the PR 41 of web, approve if it's fine".
 
 After refutation, two findings stand: one is new, and one High is already raised in an open thread. One candidate was dropped.
 
@@ -42,7 +42,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
   - Run: F1 depends on timing, so the related tests ran at the head in a detached worktree: 14 pass, none failed, so there was no merge-base run (confirmed, E-P1.11-1). Typecheck of the 3 touched files: clean (confirmed, E-P1.11-2).
   - Only read: the CouponForm component and the price formatter (probable, E-P2.13).
   - Check warnings: none. Not reviewed: nothing (confirmed, E-P1.11-1).
-- Bindings: pr_host github, pr_base main, tracker bound, review default, test_cmd bound. (confirmed, E-S0.3)
+- Bindings: pr_host bound, pr_base main, tracker bound, review default, test_cmd bound. (confirmed, E-S0.3)
 - Defaults taken and deviations:
   - The `review` binding names no lens file, so the review ran the core passes only (confirmed, E-S0.3).
   - The host returned 403 for the user read, so your review state is taken as none (confirmed, E-P1.8).

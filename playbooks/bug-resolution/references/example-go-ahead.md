@@ -1,6 +1,6 @@
 # Example: a finished go-ahead sheet
 
-Read when: step 15 writes the first go-ahead sheet of a session. The project is fictional: "Larder", a recipe web app with two repositories, `web` (front end, with a Playwright suite in `e2e/` and the `repro` folder `e2e/repro/`, git-ignored) and `api`. It binds a tracker and `pr_base` for `api` only, so `web` takes a default.
+Read when: step 15 writes the first go-ahead sheet of a session. The project is fictional: "Larder", a recipe web app with two repositories, `web` (front end, with a browser suite in `e2e/` and the `repro` folder `e2e/repro/`, git-ignored) and `api`. It binds a tracker and `pr_base` for `api` only, so `web` takes a default.
 
 ## The sheet as printed
 
@@ -21,7 +21,7 @@ Facts (no answer needed)
 - Risks and side effects: the shopping-list export reads the same form state, covered by AC-r1 (probable, E-S13-1: read at the base; AC-r1 proves it); no flag and no data change (confirmed, E-S13-1: the diff plan touches one hook).
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): no (confirmed, E-S13-1: the fix touches useRecipeForm.ts only).
 - Planned outward actions, decided only at the ship sheet: push and PR of web; ticket comment (confirmed, E-S3: tracker and pr_host bound).
-- Defaults taken and deviations: no deviation; pr_base of web = main, because web has no pr_base binding and origin/HEAD is main (confirmed, E-S3); lint_cmd of web = package.json "lint" (confirmed, E-S3); role = member, because the ticket names none (confirmed, E-S4).
+- Defaults taken and deviations: no deviation; pr_base of web = main, because web has no pr_base binding and origin/HEAD is main (confirmed, E-S3); lint_cmd of web = the `check_defaults` entry of the project file (confirmed, E-S3); role = member, because the ticket names none (confirmed, E-S4).
 - Other findings, not in this fix: the metric view rounds 0.5 tsp to 0 ml, about 30 min, own ticket (confirmed, E-S13-4: seen in the reproduction run).
 
 Choices, as defaults (answer only the numbers you change)
