@@ -35,3 +35,13 @@ test('the reader brief cites the redaction list, and the audit sheet states the 
   assert.match(p3, /are one Facts line: their count and where they are \(the verdict files\), not a list/);
   assert.doesNotMatch(pb('run-audit', 'assets', 'findings-sheet.md'), /^## Owner checks/m);
 });
+
+// Slice 8: an entry phase reads the contract parts it uses, never the whole file.
+test('the entry phase of ticket-tester, pr-review and doc-audit reads named contract parts, not the whole contract', T, () => {
+  for (const name of ['ticket-tester', 'pr-review', 'doc-audit']) {
+    const row = pb(name, 'SKILL.md').split('\n').find((l) => /^\| S0 /.test(l));
+    const reads = [...row.matchAll(/`shared\/run-contract\.md(?: §(\d+))?`/g)].map((m) => m[1] ?? 'whole');
+    assert.deepEqual(reads, ['1', '2', '4', '6', '8', '9'], name);
+    assert.match(row, /\(and its intro and "Before the first sheet"\)/, name);
+  }
+});
