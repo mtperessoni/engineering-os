@@ -55,7 +55,7 @@ A retro that changes a line of code that exists (a page object that misled, a ca
    - A red is fixed in the clone at most twice. After that, the change is dropped and listed for the owner with the red's one line.
 4. **Commit and fast-forward.**
    - Commit in the clone, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`.
-   - An untracked file in the kit at a path the commit adds would block the fast-forward. Move each such file of the run's own list to `<run>/work/kit-untracked/` only when it is equal to the clone's copy (`git diff --no-index` prints nothing). A file that differs blocks the fast-forward: report it, never move or delete it.
+   - An untracked file in the kit at a path the commit adds would block the fast-forward. Move each such file of the run's own list to `<run>/work/kit-untracked/` only when its bytes equal the clone's copy. A file that differs blocks the fast-forward: report it, never move or delete it.
    - Then run `git -C <kit> pull --ff-only <clone> HEAD`.
    - If the fast-forward fails for good, move the files back from `<run>/work/kit-untracked/` and keep the clone; its path goes in the report.
    - If the kit moved meanwhile, redo once on its new HEAD. If it fails again, report the clone's path.
