@@ -4,7 +4,9 @@
 //             checkout; a linked worktree made for the work is not shared)
 //   R-OPS-01  no killing processes by image name (taskkill /IM or /FI IMAGENAME, Stop-Process by name or from a
 //             Get-Process pipe, kill -Name, pkill, killall)
+//             rebase and pull --rebase join them (plan 078, decision 3)
 //   force push (--force, -f, --force-with-lease, --mirror, a +refspec): it rewrites a branch reviewers already read
+//   git worktree remove --force and a forced branch delete (-D, -d -f), anywhere: they discard work git protects (plan 078)
 // The command is split into segments (; && || | newline) outside quotes and tokenised with quotes, so quoted text
 // (a grep pattern, a commit message) is never judged as a command. `cd`, `Set-Location`, `Push-Location` and
 // `pushd` move the directory the next segments are judged in; a directory that cannot be resolved (a variable)
@@ -18,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 const SHELLS = ['Bash', 'PowerShell'];
 export const WRAPPERS = new Set(['rtk', 'proxy', '&', 'sudo', 'command', 'exec', 'time']);
 export const CD = new Set(['cd', 'set-location', 'sl', 'push-location', 'pushd', 'chdir']);
-const REWRITE = new Set(['stash', 'reset', 'checkout', 'switch', 'restore', 'clean', 'commit']);
+const REWRITE = new Set(['stash', 'reset', 'checkout', 'switch', 'restore', 'clean', 'commit', 'rebase', 'pull']);
 
 /** Split into segments outside quotes; each segment is a list of tokens with quotes removed. */
 export function segments(cmd) {
@@ -68,12 +70,26 @@ function rewriteReason(verb, args) {
   if (!REWRITE.has(verb)) return null;
   if (verb === 'stash' && ['list', 'show'].includes(lower(args[0] ?? ''))) return null;
   if (verb === 'commit' && !args.includes('--amend')) return null;
+  if (verb === 'pull') return args.some((a) => a === '-r' || a === '--rebase' || (a.startsWith('--rebase=') && a !== '--rebase=false')) ? 'pull --rebase' : null;
   if (verb === 'clean' && !args.some((a) => /^-[a-z]*f/i.test(a) || a === '--force')) return null;
   return verb === 'commit' ? 'commit --amend' : verb;
 }
 
 function forcePush(args) {
   return args.some((a) => ['--force', '-f', '--mirror'].includes(a) || a.startsWith('--force-with-lease') || /^-[a-z]*f[a-z]*$/i.test(a) && !a.startsWith('--') || /^\+/.test(a));
+}
+
+/** A delete that discards work git would otherwise protect: a forced worktree removal, a forced branch delete. */
+function forcedDelete(verb, args) {
+  const flags = args.filter((a) => a.startsWith('-'));
+  const short = (c) => flags.some((a) => /^-[a-z]+$/i.test(a) && a.includes(c));
+  if (verb === 'worktree' && lower(args[0] ?? '') === 'remove' && (flags.includes('--force') || short('f'))) return 'worktree';
+  if (verb === 'branch') {
+    if (flags.some((a) => /^-[a-z]*D[a-z]*$/.test(a))) return 'branch';
+    const del = flags.includes('--delete') || short('d');
+    if (del && (flags.includes('--force') || short('f'))) return 'branch';
+  }
+  return null;
 }
 
 function killByName(tokens, prev) {
@@ -91,6 +107,8 @@ function killByName(tokens, prev) {
 const MSG = {
   force: 'Blocked by engineering-os guard: force push rewrites a branch others already read. Push new commits instead; a rewrite needs the owner\'s explicit request.',
   kill: 'Blocked by engineering-os guard (R-OPS-01): never kill processes by image name; it stops other sessions\' processes too. Stop your own by PID (taskkill /PID <pid>, Stop-Process -Id <pid>, kill <pid>), from the run\'s process lines.',
+  worktree: 'Blocked by engineering-os guard (R-GIT-01): a forced worktree removal discards uncommitted work, possibly another session\'s. Run `git worktree remove <path>` without --force; when git refuses, the tree is dirty: ask the owner.',
+  branch: 'Blocked by engineering-os guard (R-GIT-01): a forced branch delete drops commits no other branch holds, possibly another session\'s. Use `git branch -d <branch>`, which deletes a merged branch only; deleting an unmerged one is the owner\'s call.',
   rewrite: (v) => `Blocked by engineering-os guard (R-GIT-01): \`git ${v}\` in a shared tree (a main checkout, or a directory it cannot resolve) can discard or hide the owner's work. Make a worktree for the change (git worktree add <path> -b <branch> origin/<base>) and run it there, or read with git show / git diff.`,
 };
 
@@ -111,6 +129,8 @@ export function verdict(input) {
     if (isGit(tokens[0])) {
       const g = parseGit(tokens, dir);
       if (g.verb === 'push' && forcePush(g.args)) return { block: true, reason: MSG.force };
+      const d = forcedDelete(g.verb, g.args);
+      if (d) return { block: true, reason: MSG[d] };
       const v = rewriteReason(g.verb, g.args);
       if (v && !(g.dir && isLinkedWorktree(g.dir))) return { block: true, reason: MSG.rewrite(v) };
     }

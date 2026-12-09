@@ -88,3 +88,26 @@ test('blocks the other kill-by-name and force-push forms', T, () => {
   }
   assert.equal(verdict({ tool_name: 'PowerShell', tool_input: { command: 'Get-Process -Id 12 | Stop-Process' }, cwd }).block, false, 'a piped PID stop is allowed');
 });
+
+// Plan 078 slice 4 (decision 3, R-SAFE-01 yes): rebase in a shared tree, a forced worktree removal and a forced branch delete.
+test('blocks rebase in a shared tree but allows it in a linked worktree', T, () => {
+  const { main, wt } = mainAndWorktree();
+  for (const cmd of ['git rebase origin/main', 'git rebase -i HEAD~2', 'git pull --rebase']) {
+    const v = verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main });
+    assert.equal(v.block, true, cmd); assert.match(v.reason, /R-GIT-01/, cmd);
+  }
+  for (const cmd of ['git rebase origin/main', 'git rebase --exec "git commit --amend --no-edit --reset-author" origin/main']) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: wt }).block, false, cmd);
+  assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: 'git pull --ff-only' }, cwd: main }).block, false, 'a fast-forward pull is allowed');
+});
+
+test('blocks a forced worktree removal and a forced branch delete anywhere; allows the safe forms', T, () => {
+  const { main, wt } = mainAndWorktree();
+  for (const [cmd, rule] of [
+    ['git worktree remove --force ../x', /worktree/], ['git worktree remove -f ../x', /worktree/], ['git worktree remove ../x --force', /worktree/],
+    ['git branch -D fix/x', /branch/], ['git branch --delete --force fix/x', /branch/], ['git branch -df fix/x', /branch/], ['git branch -d -f fix/x', /branch/],
+  ]) for (const cwd of [main, wt]) {
+    const v = verdict({ tool_name: 'PowerShell', tool_input: { command: cmd }, cwd });
+    assert.equal(v.block, true, cmd); assert.match(v.reason, rule, cmd);
+  }
+  for (const cmd of ['git worktree remove ../x', 'git worktree list', 'git worktree prune', 'git branch -d fix/x', 'git branch -a', 'git branch -f fix/y HEAD']) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main }).block, false, cmd);
+});
