@@ -180,7 +180,11 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
   assert.ok(names.includes('bug-resolution'));
   assert.ok(!names.includes('_shared'), '_shared is not a playbook');
   for (const f of ['run-contract.md', 'state.yaml']) assert.ok(fs.existsSync(path.join(root, '_shared', f)), `_shared/${f} exists`);
-  assert.ok(fs.readdirSync(path.join(root, '_shared')).filter((f) => /^host-.+\.md$/.test(f)).length >= 2, '_shared holds a host procedure per PR host');
+  // The host procedures present are exactly the ones the shared index lists (read at test time, so no host is named here).
+  const hostFiles = fs.readdirSync(path.join(root, '_shared')).filter((f) => /^host-.+\.md$/.test(f)).sort();
+  const indexed = [...fs.readFileSync(path.join(root, '_shared', 'INDEX.md'), 'utf8').matchAll(/\]\((host-[^)]+\.md)\)/g)].map((m) => m[1]).sort();
+  assert.ok(hostFiles.length >= 1, '_shared holds a host procedure');
+  assert.deepEqual(hostFiles, indexed, 'every host procedure is indexed and every indexed one exists');
   assert.ok(!fs.existsSync(path.join(root, '_shared', 'state.md')), '_shared/state.md is replaced by state.yaml and ledger.jsonl');
   for (const name of names) {
     const src = path.join(root, name);

@@ -19,7 +19,10 @@ function fixture() {
   g(repo, 'worktree', 'add', '-q', '-b', 'fix/T-1111-done', path.join(tmp, 'wt-1111'));
   fs.writeFileSync(path.join(repo, '.git', 'info', 'exclude'), 'e2e/\n');
   fs.mkdirSync(path.join(tmp, 'wt-1111', 'e2e', '.auth'), { recursive: true }); fs.mkdirSync(path.join(tmp, 'wt-1111', 'e2e', 'specs'), { recursive: true });
-  fs.writeFileSync(path.join(tmp, 'wt-1111', 'e2e', 'specs', 'a.spec.ts'), 'x'); fs.writeFileSync(path.join(tmp, 'wt-1111', 'e2e', '.auth', 'state.json'), '{}');
+  fs.writeFileSync(path.join(tmp, 'wt-1111', 'e2e', 'specs', 'a.spec.ts'), 'x');
+  // a spec folder that merely ends in -report is a spec; a report folder directly under e2e is a result
+  fs.mkdirSync(path.join(tmp, 'wt-1111', 'e2e', 'specs', 'sales-report'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'wt-1111', 'e2e', 'specs', 'sales-report', 'list.spec.ts'), 'x');
+  fs.mkdirSync(path.join(tmp, 'wt-1111', 'e2e', 'zork-report'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'wt-1111', 'e2e', 'zork-report', 'index.html'), 'x'); fs.writeFileSync(path.join(tmp, 'wt-1111', 'e2e', '.auth', 'state.json'), '{}');
   // merged but dirty
   g(repo, 'worktree', 'add', '-q', '-b', 'fix/T-2222-dirty', path.join(tmp, 'wt-2222')); fs.writeFileSync(path.join(tmp, 'wt-2222', 'new.txt'), 'x');
   // unmerged
@@ -38,7 +41,7 @@ test('eligible only when merged and clean; ignored e2e specs are listed, auth st
   const rows = removalList([{ key: 'fe', path: repo, bases: ['origin/nope', 'main'] }]);
   const by = Object.fromEntries(rows.map((r) => [r.name, r]));
   assert.equal(by['wt-1111'].eligible, true); assert.equal(by['wt-1111'].base, 'main');
-  assert.deepEqual(by['wt-1111'].e2e, ['e2e/specs/a.spec.ts']);
+  assert.deepEqual([...by['wt-1111'].e2e].sort(), ['e2e/specs/a.spec.ts', 'e2e/specs/sales-report/list.spec.ts']);
   assert.equal(by['wt-2222'].eligible, false); assert.match(by['wt-2222'].reasons.join(), /not clean/);
   assert.equal(by['wt-3333'].eligible, false); assert.match(by['wt-3333'].reasons.join(), /not proven merged/);
   assert.deepEqual(fs.readdirSync(tmp).sort(), before, 'no folder added or removed');
