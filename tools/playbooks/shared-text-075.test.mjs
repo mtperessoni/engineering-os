@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { toolTermsOrSkip, toolTermLines, parseToolTerms } from './tool-terms.mjs';
 
 const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -57,8 +58,8 @@ test('the ticket comment is offered in one line, in one place, and an unanswered
 // Slice 6: a file inside the plan's modules is no stop by itself.
 test('hyper validate stops for a file that adds behaviour, a module, a repository or a contract, not for one inside the plan', T, () => {
   const h = shared('hyper.md');
-  assert.match(h, /a file or defect that adds behaviour, another module, another repository or a contract \(a file the change needs inside the plan's modules is listed on the sheet and passes\)/);
-  assert.doesNotMatch(h, /a file or defect outside the plan/);
+  assert.match(h, /a change beyond the plan that adds behaviour, another module, another repository or a contract \(a file the change needs inside the plan's modules is listed on the sheet and passes\)/);
+  assert.doesNotMatch(h, /a file or defect/);
 });
 
 // Slice 7: records the tools derive.
@@ -108,11 +109,17 @@ test('_shared rule text carries no dated incident story and names no workspace t
     const t = shared(f);
     assert.doesNotMatch(t, /Why: (on 20\d\d-|in the audit of plan)|\bon 20\d\d-\d\d-\d\d\b|week to 20\d\d-|field run, 20\d\d/, `${f}: a dated story stays in its plan's log`);
   }
-  const w = shared('workspace.md');
-  assert.doesNotMatch(w, /Orca/, 'the owner\'s workspace tool is named generically');
-  assert.match(w, /\(in the owner's workspace tool\)/);
-  assert.doesNotMatch(w + shared('qa.md') + shared('run-contract.md'), /scripts\/gates\.sh|`package\.json`|`redis`|`node_modules`|Playwright config/);
-  assert.doesNotMatch(shared('dod.md'), /Docker Desktop/);
+  assert.match(shared('workspace.md'), /\(in the owner's workspace tool\)/);
+});
+
+// Core tests name no vendor: the tool and vendor words come from the machine-local list (skipped when it is absent).
+test('the _shared rule files name no term of the machine-local tool list', T, (t) => {
+  const terms = toolTermsOrSkip(t);
+  if (!terms) return;
+  for (const f of ['workspace.md', 'qa.md', 'run-contract.md', 'dod.md', 'ac-verify.md']) {
+    const lines = toolTermLines(terms, `playbooks/_shared/${f}`, shared(f));
+    assert.deepEqual(lines, [], `${f}: a machine-local tool term (value withheld) on line(s) ${lines.join(', ')}`);
+  }
 });
 
 // Review round 1: a deleted sentence never glues the next list item onto the line before, and no cite names the old deviation check.
@@ -129,4 +136,12 @@ test('no list item or heading is glued to the line before it, and bug-resolution
   for (const f of [['bug-resolution', 'assets', 'ship.md'], ['bug-resolution', 'references', 'phases', 'p7-ship.md']]) {
     assert.doesNotMatch(fs.readFileSync(path.join(CORE, 'playbooks', ...f), 'utf8'), /deviation check/, f.join('/'));
   }
+});
+
+test('the tool-term helper finds a listed word by line, withholds it, and honours an allowed path', T, () => {
+  const terms = parseToolTerms('# a comment\nacmetool\nallow\tplaybooks/_shared/host-*.md\n');
+  assert.deepEqual(toolTermLines(terms, 'playbooks/_shared/qa.md', 'one\nuse AcmeTool here\nthree'), [2]);
+  assert.deepEqual(toolTermLines(terms, 'playbooks/_shared/qa.md', 'acmetools are not the word'), []);
+  assert.deepEqual(toolTermLines(terms, 'playbooks/_shared/host-x.md', 'acmetool'), []);
+  assert.deepEqual(toolTermLines(null, 'a.md', 'acmetool'), []);
 });
