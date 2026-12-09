@@ -131,7 +131,8 @@ export function fill(cmd, files, url, extra = {}) {
 /** Only the context's placeholders filled (a command that takes no file list keeps `<path>` and is refused with it). */
 export const fillContext = (cmd, extra = {}) => cmd.replace(/<([A-Za-z][\w-]*)>/g, (m, name) => (extra[name] !== undefined && extra[name] !== null ? quote(String(extra[name])) : m));
 const MANIFESTS = ['package.json', 'pyproject.toml', 'setup.py', 'go.mod', 'Cargo.toml', 'pom.xml', 'build.gradle', 'Gemfile'];
-/** The library of a file: its nearest folder with a package manifest, relative to the tree (the first folder when none). */
+/** The library of a file: its nearest folder with a package manifest, relative to the tree (the first folder when none).
+ *  A generic default: a project whose libraries are laid out otherwise binds its command without `<lib>`. */
 export function libOf(tree, file) {
   const parts = norm(file).split('/'); parts.pop();
   for (let i = parts.length; i > 0; i--) if (MANIFESTS.some((m) => fs.existsSync(path.join(tree, ...parts.slice(0, i), m)))) return parts.slice(0, i).join('/');
