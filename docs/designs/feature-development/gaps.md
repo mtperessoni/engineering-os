@@ -8,6 +8,8 @@
 
 Conditional loads (`frame-analysis` only with a frame: the feature-side counterpart of LL-02); a phase that repeats per slice, with slice-suffixed evidence IDs and a `slice:` field for resume; three roles (`verifier` for independence, optional until its profile exists, with the executor as stand-in, R2-D12; `researcher` for isolation through EP-research, `reviewer` for the route L design review and inside `code-review` under model b, R1-D6); verification and review stay sequential because review fixes move HEAD and would make verification evidence stale (EV-03), so the standard's parallel notation is not used and S4.2 revalidates; a project choice ("one PR") read from R-DEL-01 and recorded as a G1.9 answer; two human gates on the happy path (go-ahead G1.9, ship G4.4, R1-D11); overlays only at S1.2, S2.1, S3.2 and S4.5; native search at S1.2 (R1-D9).
 
+Naming: the dated roadmap ([phase-3-bug-resolution.md](../../roadmap/phase-3-bug-resolution.md), [phase-5-feature-development.md](../../roadmap/phase-5-feature-development.md)) called the frame-reading skill by an earlier name; `frame-analysis` here is that same skill.
+
 Gaps shared with the bug design are in [../bug-resolution/gaps.md](../bug-resolution/gaps.md): B-GAP-7 (`overlay:` syntax for a related repository), B-GAP-9 (media evidence) and B-GAP-10 (extension points naming project skills) are open; B-GAP-5, B-GAP-8 and B-GAP-13 are resolved.
 
 ## 2. Gaps specific to this use case

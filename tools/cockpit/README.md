@@ -62,6 +62,8 @@ The URL space mirrors this folder: `/web/<path>` and `/shared/<path>` serve page
 
 ## Recipes
 
+**Connect the cockpit to the editor.** Run `node tools/cockpit/vscode-bridge/install.mjs` once from Core's root: it writes a stub extension that loads `bridge.mjs` from Core. The post-commit and post-merge hooks run it on main (after `git config core.hooksPath hooks`), so it stays current and no window has to reload.
+
 **Add a field from a store to the page.** Read it in the source module that owns that store and coerce it (`sources/read.mjs`); put it on its record (`records.mjs` for a session, `sources/runs.mjs` `readRun` for a run, `buildSnapshot` for a subject); document it in `contract.mjs` (`contract.test.mjs` fails until you do). Heavy or private: keep it out of `lite()` in `serve.mjs` and serve it from `/api/session` or `/api/run`. Test it in `model.test.mjs` over `test/fixture.mjs`.
 
 **Add a word**: a status, kind, playbook, tool phrase or text file type. One entry in `shared/vocab.mjs`.
