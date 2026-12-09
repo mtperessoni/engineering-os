@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parseRunName } from '../lib/locate.mjs';
+import { expandLine } from '../run-state/expand.mjs';
 
 export const TARGETS = { tpr: 0.85, tnr: 0.9, minEach: 10 };
 
@@ -97,13 +98,13 @@ const jsonl = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').
 
 /** Plan 075: the fidelity judge's field rows derived at audit time from a run, never appended by hand: the verdict of each item
  *  from `subagents/fidelity-judge.md` (`- <ID>: performed | not performed | unclear; ...`) and the owner's answer from the
- *  run's `answer` lines of the repro sheet (item = the ID, `verbatim` = A or B). The history file keeps its older rows. */
+ *  run's `answer` lines of sheet fidelity (item = the ID, one line may carry `items`; `option` = A or B). The history file keeps its older rows. */
 export function deriveFieldRows(run) {
   const judge = path.join(run, 'subagents', 'fidelity-judge.md');
   if (!fs.existsSync(judge)) return [];
   const id = `${path.basename(path.dirname(path.dirname(run)))}/${path.basename(run)}`;
   const answers = new Map();
-  for (const a of jsonl(path.join(run, 'ledger.jsonl'))) if (a.kind === 'answer' && a.sheet === 'repro' && a.item !== undefined && !answers.has(String(a.item))) answers.set(String(a.item), a.verbatim ?? null);
+  for (const a of jsonl(path.join(run, 'ledger.jsonl')).flatMap(expandLine)) if (a.kind === 'answer' && a.sheet === 'fidelity' && a.item !== undefined && !answers.has(String(a.item))) answers.set(String(a.item), a.option ?? null);
   return fs.readFileSync(judge, 'utf8').split('\n').flatMap((l) => {
     const m = /^\s*-\s+((?:PRE|STEP|OBS)-\d+):\s*(performed|not performed|unclear)\b/.exec(l);
     return m ? [{ run: id, item: m[1], verdict: m[2], answer: answers.get(m[1]) ?? null }] : [];

@@ -200,7 +200,9 @@ test('deriveFieldRows: the judge file and the repro answers give the rows the ha
     '- STEP-1: not performed; ticket "open the cart"; spec "none"', '- STEP-2: performed; ticket "add a row"; spec "click add"',
     '- OBS-1: unclear; ticket "total is 4"; spec "expect(total)"', '- reason: yes; "expected 4, actual 1"', 'review: done, 2 findings'].join('\n'));
   fs.writeFileSync(path.join(run, 'ledger.jsonl'), [
-    { kind: 'answer', sheet: 'repro', item: 'STEP-1', verbatim: 'B' }, { kind: 'answer', sheet: 'repro', item: 'OBS-1', verbatim: 'A' }, { kind: 'answer', sheet: 'ship', item: 'STEP-2', verbatim: 'B' },
+    // The real shape (p1-reproduce.md step 10): sheet fidelity, the option taken, one line possibly covering several items.
+    { kind: 'answer', sheet: 'fidelity', items: ['STEP-1'], option: 'B', verbatim: 'rewrite it' }, { kind: 'answer', sheet: 'fidelity', item: 'OBS-1', option: 'A', verbatim: 'accept' },
+    { kind: 'answer', sheet: 'ship', item: 'STEP-2', option: 'B' }, { kind: 'answer', sheet: 'fidelity', item: 0, option: 'A', verbatim: 'same error' },
   ].map((x) => JSON.stringify(x)).join('\n') + '\n');
   const history = [F('not performed', 'B', 'STEP-1', 'K-1/bug-resolution-r1'), F('performed', null, 'STEP-2', 'K-1/bug-resolution-r1'), F('unclear', 'A', 'OBS-1', 'K-1/bug-resolution-r1')];
   assert.deepEqual(deriveFieldRows(run), history);
