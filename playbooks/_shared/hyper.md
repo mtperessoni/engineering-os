@@ -14,7 +14,7 @@ Each points here from its `SKILL.md`, and §5 says what the mode does at its gat
 
 - **The mode**, once, when the run reads the request: an `answer` line `sheet: hyper`, `item: mode`, the request's words as `verbatim`, `standing: true`. A later session of the same run finds it there; another run never does.
 - **Each gate it passes**: its `pass` line carries `sheet: <kind>`, so it is the gate snapshot `E-<gate id>-snap` (run-contract §6); one `answer` line per non-outward item (or one line with `items`), the recommended option, `standing: true`, the mode line's `verbatim`. An outward item gets no `answer` line from the mode, except the push and the PR under §3; it waits.
-- **An assumed decision**: an item that is a real choice about how to do the work inside the ticket's scope also gets `assumed: true` and the option taken as `option`. That covers an ambiguous criterion, one approach among valid ones, a default the project maps and the request do not settle, and an open question of a plan. A choice the code, git, the ticket or the project's files settle is not assumed: look first. A decision only the owner can give is never assumed: it is a blocker (§4).
+- **An assumed decision**: an item that is a real choice about how to do the work inside the ticket's scope also gets `assumed: true` and the option taken as `option`. That covers an ambiguous criterion, one approach among valid ones, a default the project maps and the request do not settle, and an open question of a plan or a go-ahead sheet. A choice the code, git, the ticket or the project's files settle is not assumed: look first. A decision only the owner can give is never assumed: it is a blocker (§4).
 - **Revoked** by the owner's message, `X-SCOPE` or a change to the ticket: an `answer` line `sheet: hyper`, `item: revoked`. From then on, every gate waits as usual. A "stop" stops at the next step boundary and reprints the last sheet with what was done since, each commit labelled; a change reopens that gate with the delta, as a scope change does.
 
 Every sheet after the first assumed decision, and the final message, list each `assumed: true` line under **Assumed decisions**: the sheet item, the option taken and why it was the recommended one. Write `none` when there is none. A playbook with no ledger (pr-feedback) records nothing: its closing table says "hyper" and carries that list.
@@ -64,6 +64,6 @@ Every pass takes the recommended option and records it as §2 says; a human gate
 - **pr-feedback**: the fixes and the push (Ship step 2) run. Steps 3 to 5 (replies, resolutions, the description) wait as numbered choices. An `owner question` thread is asked at the end, and resolved after the owner's answer.
 - **doc-audit**: G3.1 passes, its commit choice included. An item that changes a safety net, or that names a part only the owner can name, waits. Nothing is pushed.
 - **run-audit**:
-  - The owner's first read is not offered, and the sheet says "owner's first read: not done (hyper)".
-  - G3.1 passes each finding except answer C, which would be a label. The owner checks, the blind sample and every label stay the owner's.
+  - The first read, the owner checks and the calibration sample are built only on the owner's request; the sheet says "not requested (hyper)".
+  - G3.1 passes each finding except answer C, which would be a label. Every label stays the owner's.
   - A finding picked stays a proposal.

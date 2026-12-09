@@ -24,13 +24,13 @@ Facts (no answer needed)
 - Defaults taken and deviations: no deviation; pr_base of web = main, because web has no pr_base binding and origin/HEAD is main (confirmed, E-S3); lint_cmd of web = package.json "lint" (confirmed, E-S3); role = member, because the ticket names none (confirmed, E-S4).
 - Other findings, not in this fix: the metric view rounds 0.5 tsp to 0 ml, about 30 min, own ticket (confirmed, E-S13-4: seen in the reproduction run).
 
-Choices (answer by number; the recommended answer is marked)
-1. Goal and out of scope: servings keep their value when units are switched. Not included: the rounding finding, a form-state redesign. Route M. A) go (recommended) B) go with the changes you write C) stop with the diagnosis
-2. Fix option, per fix (F1): A) carry the current values into the rebuilt form; useRecipeForm.ts; 35 min B) stop rebuilding the form and convert the unit fields in place; 3 files; 70 min. Recommended: A, because it turns the reproduction green with the smallest change.
-3. Estimate and slices for fix, review, final verification: 90 min = 35 fix + 20 review + 35 final verification with e2e; one slice. A) go (recommended) B) smaller: drop AC-r1 C) stop
-4. Acceptance criteria, each with its proof method: AC-1 servings unchanged after a unit switch · regression 3/3 (web/e2e/recipe-servings.spec.ts); AC-2 (ticket) quantities convert with the servings kept · e2e; AC-r1 the shopping-list export shows the same servings · e2e. A) as listed (recommended) B) with changes
+Choices, as defaults (answer only the numbers you change)
+1. Goal and out of scope: servings keep their value when units are switched. Not included: the rounding finding, a form-state redesign. Route M. A) go B) go with the changes you write C) stop with the diagnosis Default A: the scope matches the ticket.
+2. Fix option, per fix (F1): A) carry the current values into the rebuilt form; useRecipeForm.ts; 35 min B) stop rebuilding the form and convert the unit fields in place; 3 files; 70 min. Default A: it turns the reproduction green with the smallest change.
+3. Estimate and slices for fix, review, final verification: 90 min = 35 fix + 20 review + 35 final verification with e2e; one slice. A) go B) smaller: drop AC-r1 C) stop Default A: the drivers are listed.
+4. Acceptance criteria, each with its proof method: AC-1 servings unchanged after a unit switch · regression 3/3 (web/e2e/recipe-servings.spec.ts); AC-2 (ticket) quantities convert with the servings kept · e2e; AC-r1 the shopping-list export shows the same servings · e2e. A) as listed B) with changes Default A: each has an e2e proof.
 
-Answer like "1A 2A 3A 4A". Item 1 C ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
+Answer "ok" for every default, or like "2B" for the numbers you change. Item 1 C ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
 ```
 
 Items 0, 5, 6 and 7 are absent because their conditions do not hold; the shown items keep the template's numbers, so an answer means the same thing in every run.
