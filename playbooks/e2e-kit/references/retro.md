@@ -47,7 +47,7 @@ A retro that changes a line of code that exists (a page object that misled, a ca
 
 ## 4. Apply, gate, fast-forward
 
-1. **Clone.** `git clone <kit> <tmp>/eos/e2e-kit/<project>/retro-<run name>`, then link the kit's `node_modules` into the clone (a junction on Windows, a symlink elsewhere). Another session's run may be using the kit, so nothing is written in it before step 4.
+1. **Clone.** `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" open <kit> <tmp>/eos/e2e-kit/<project>/retro-<run name>` clones the kit and links its `node_modules` into the clone. Another session's run may be using the kit, so nothing is written in it before step 4.
 2. **Write** the additions in the clone.
 3. **Gate.**
    - Docs and catalog only: `npm run check` (`npm run typecheck` in a kit built before `check` existed, named in the log line).
@@ -60,8 +60,7 @@ A retro that changes a line of code that exists (a page object that misled, a ca
    - If the fast-forward fails for good, move the files back from `<run>/work/kit-untracked/` and keep the clone; its path goes in the report.
    - If the kit moved meanwhile, redo once on its new HEAD. If it fails again, report the clone's path.
 5. **Clean up.**
-   - First unlink the clone's `node_modules` link on its own: `cmd /c rmdir <clone>\node_modules` on Windows, `rm <clone>/node_modules` elsewhere. Why: the shared `node_modules` gotcha in `SKILL.md`.
-   - Check that the kit's `node_modules` is still there, then remove the clone, unless step 4 kept it.
+   - `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" close <kit> <clone>` (with `--keep` when step 4 kept the clone) unlinks the clone's `node_modules` on its own, checks that the kit's is still there, then removes the clone. Why: the shared `node_modules` gotcha in `SKILL.md`. An exit 1 is reported with its line.
    - Stop every process the gates started, by PID ([R-OPS-01]).
 
 ## 5. Record

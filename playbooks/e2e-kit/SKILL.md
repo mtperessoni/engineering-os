@@ -36,7 +36,7 @@ Build once per project, and keep current, the e2e base every run reuses: a kit t
 - Nothing is written in a client repository: a tracked suite gets only the catalog, in the Vault, because a tracked file changes only in a delivery. Prose only.
 - No write to a deployed environment beyond signing in, except a promotion's tagged and swept writes the G-KIT sheet named (`references/harvest.md` §4), because other people's data lives there. Prose only.
 - A defect a spec finds is reported for a delivery, never fixed here ([R-SCOPE-03]). Prose only.
-- An installed kit's `node_modules` changes only in `build`, asked on the sheet, because another session's run may be using it (EFF-32). Prose only.
+- An installed kit's `node_modules` changes only in `build`, or in a `harvest` when the template's `package.json` moved, asked on the G-KIT sheet, because another session's run may be using it (EFF-32). Prose only.
 - Runs are headless ([R-OPS-03]): the template's config sets `headless: true`, pinned by `tools/playbooks/e2e-kit-skill.test.mjs`.
 
 ## Gotchas
@@ -82,7 +82,7 @@ Resolve the project with `node "$EOS_CORE/tools/which-lite.mjs"` and read its `p
 
 ## 3. Harvest
 
-Build's steps 2, 3 and 6 to 9 over the runs closed since the last line of `harvest-log.md` (a tracked suite as in Build step 1); `node_modules` changes only when the template's `package.json` moved. Its main input is the helpers runs wrote in their ticket folders and the gaps and traps their reports named:
+Build's steps 2, 3 and 6 to 9 over the runs closed since the last line of `harvest-log.md` (a tracked suite as in Build step 1); `node_modules` as Hard limits says. Its main input is the helpers runs wrote in their ticket folders and the gaps and traps their reports named:
 - A repeated helper becomes an adapter section when it is what a capability does, else a component, a screen class or an API helper.
 - A capability gap a run reported (`CAPABILITY_NOT_ADAPTED`, `AREA_NOT_MAPPED`, a missing record kind) is filled from that run's proven code.
 - A generic trap is offered as a Core change to its capability doc's template; a project's own goes to the catalog.

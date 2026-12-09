@@ -30,7 +30,7 @@ The main thread writes, from the subagent's files:
 
 ## 4. Promotion
 
-A spec candidate moves from `specs/quarantine/` to `specs/regression/<area>/` only after it passes once against the target the map names for it, headless, with the kit's saved logins: `E2E_QUARANTINE=1 npm run run -- --project=quarantine <area>/` (the quarantine project exists only with that variable, so it never runs with the specs). A spec that fails stays in `specs/quarantine/` with its failure in one line (selector, data, environment, or a real defect to report, never to fix here, [R-SCOPE-03]). A spec whose run wrote on a shared environment is promoted only when its writes are tagged and cleaned. Every pass and fail, the target and the processes started and stopped, go to `harvest-log.md` ([R-EVID-01], [R-OPS-01]); the kit's git commits the result.
+A spec candidate moves from `specs/quarantine/` to `specs/regression/<area>/` only after it passes once against the target the map names for it, headless, with the kit's saved logins: `E2E_QUARANTINE=1 npm run run -- --project=quarantine <area>/` (the quarantine project exists only with that variable, so it never runs with the specs). A spec that fails stays in `specs/quarantine/` with its failure in one line (selector, data, environment, or a real defect: `SKILL.md`, Hard limits). A spec whose run wrote on a shared environment is promoted only when its writes are tagged and cleaned. Every pass and fail, the target and the processes started and stopped, go to `harvest-log.md` ([R-EVID-01], [R-OPS-01]); the kit's git commits the result.
 
 ## 5. Coverage
 

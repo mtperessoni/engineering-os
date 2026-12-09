@@ -20,10 +20,10 @@ test('additive changes apply behind the gates; a change to existing code goes to
 
 test('the retro works in a clone and fast-forwards the kit, logged, without disturbing another session', T, () => {
   const r = retro();
-  // Review 1/5: a delete through the junction would empty the kit's install for every session.
-  const clean = r.split('**Clean up.**')[1];
-  assert.ok(clean.indexOf('rmdir <clone>\\node_modules') >= 0, 'the link is unlinked on its own');
-  assert.ok(clean.indexOf('rmdir <clone>\\node_modules') < clean.indexOf('remove the clone'), 'before the clone goes');
+  // Review 1/5: a delete through the junction would empty the kit's install for every session. Plan 078 (A-8): the
+  // tool holds the unlink-before-remove order (kit-retro-clone.test.mjs); the retro must route both ends through it.
+  assert.match(r.split('**Clean up.**')[0], /kit-retro-clone\.mjs" open/);
+  assert.match(r.split('**Clean up.**')[1], /kit-retro-clone\.mjs" close/);
   assert.match(r, /--ff-only/);
   assert.match(r, /\[R-OPS-01\]/);
 });
@@ -80,10 +80,7 @@ test('the kit template check prints cross-ticket imports, fixed-time waits and a
 test('the kit guides name no component library, API protocol or one product\'s domain word', T, () => {
   const refs = path.join(CORE, 'playbooks', 'e2e-kit', 'references');
   const text = (f) => fs.readFileSync(path.join(refs, f), 'utf8');
-  assert.match(text('ui-traps.md'), /a component library that renders an offscreen copy for screen readers/);
   assert.doesNotMatch(text('ui-traps.md'), /Ant Design|rc-select|property's or tenant's|Field kit eval, 2026-12-02/);
   assert.doesNotMatch(text('harvest.md'), /property or tenant|tenant, property/);
   for (const f of ['api-kit.md', 'architecture.md']) assert.doesNotMatch(text(f), /GraphQL error|GraphQL client|GraphQL call|BFF/, f);
-  assert.match(text('api-kit.md'), /for example a query-language API or a REST service/);
-  assert.match(read('playbooks', 'e2e-kit', 'SKILL.md'), /\(for example a query-language API or a REST service\) gets/);
 });

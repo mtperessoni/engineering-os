@@ -23,7 +23,7 @@ This skill's list of problems is not the limit of what you can solve. Think it t
 
 ## Red checks and failed agents
 
-Most of these need no fix. First run `node "$EOS_CORE/tools/run-log/log.mjs" brief <subject>` to see whether a later session ended green or the task closed: then one line, and no further reading. A real one that nobody picked up gets its cause and a proposal, never a code fix from here.
+Most of these need no fix. First run `node "$EOS_CORE/tools/run-log/log.mjs" brief <subject>` to see whether a later session ended green or the task closed: then one line, and no further reading. A real one that nobody picked up gets its cause and a proposal.
 
 ## Keeping it light
 

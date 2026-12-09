@@ -34,7 +34,7 @@ Per operation the ticket touches: the success path of each criterion; an invalid
 
 ## 5. Traps
 
-- A schema at the target older or newer than the branch: an error naming a field. Check which build the target serves before changing the spec.
+- A schema at the target older or newer than the branch: the trap is in the kit's [`docs/capabilities/api.md`](../assets/kit-template/docs/capabilities/api.md).
 - A code generator's request context replacing a client option the service needs (an instance or routing key): pass it explicitly in the helper.
 - A query that fails on some tenants only: the catalog names the tenants each area is proved on.
 - The service's own e2e folder may be a stub with no script: the kit, not the repository, is where these specs live (`references/architecture.md` §1).
