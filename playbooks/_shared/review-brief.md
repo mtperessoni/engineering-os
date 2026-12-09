@@ -1,6 +1,6 @@
 # Review step and default review brief
 
-Read when: the run reaches its review step (bug-resolution, feature-development, pr-feedback). pr-review is itself the review and does not use this file.
+Read when: the run reaches the review step of a playbook that cites this file. pr-review is itself the review and does not use this file.
 
 ## 1. The review loop
 

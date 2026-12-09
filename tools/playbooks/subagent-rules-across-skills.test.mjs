@@ -28,7 +28,7 @@ test('feature-development: map and review name their types, with the design conn
 test('ticket-tester: a spec explores first, and proofs keep the stricter rerun', T, () => {
   const c = tester('references', 'checks-and-proofs.md');
   // Plan 073 slice 4b: the rule lives in R-TEST-05, which the file cites.
-  assert.match(c, /Headless never skips it \(\[R-TEST-05\]\)/);
+  assert.match(c, /\*\*Explore first\*\*[^\n]*\(\[R-TEST-05\]/);
   // Plan 076: R-TEST-05's full text moved to browser-testing.md, beside its method.
   assert.match(read('_shared', 'browser-testing.md'), /\*\*The rule in full\*\*[^\n]*headless[^\n]*The agent always starts with the tool/);
 });

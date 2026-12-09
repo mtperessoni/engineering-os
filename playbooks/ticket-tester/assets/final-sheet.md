@@ -31,7 +31,7 @@ Drafted body
 - Ticket comment (ship/ticket-comment.md, at most 15 lines, rendered with the recommended 0.n answers; shown again before posting when your answers change it): {full text | none: no tracker bound}
 
 Choices
-0.{n} Design row D-{n} ({screen}, {viewport}, {severity}): {frame} against {implemented}. A) accept as intended (a deviation) B) reject (a finding). Recommended: {A | B}, because {one clause}.
+0.{n} Design row D-{n} ({screen}, {viewport}, {severity}): {frame} against {implemented}. A) accept as intended (a deviation) B) reject (a finding). Recommended: {A | B}, because {one clause}. | A criterion-against-design row carries no Recommended (`shared/design-parity.md` §1): it shows both sides in the form of `references/layout.md` §2 and ends "(owner decides)".
 1. Comment on the ticket with the verdict and summary above; if your 0.n answers change it, the new body is shown first and waits for a new yes. A) yes B) yes with your edits C) no. Recommended: {A | C}, because {one clause}. | Not offered: no tracker bound.
 2. Fix to green: {F{n}, … and the introduced failures}, through a fix sheet you answer before anything changes; each fix gets its regression test, then the whole ticket is re-tested at the fix HEAD against the baseline (`references/fix-to-green.md`). A) yes, those B) yes, these instead or as well: {ids you name, Medium, Low or pre-existing included} C) no. Recommended: {A | C}, because {one clause}. | Not offered: {no finding to fix | merged subject or no PR branch: Next 3}.
 3. Next (not outward; the numbers of report.md Next): 1 re-test after the next commit, 2 add the run's specs to the repository as their own delivery, 3 start a bug run for a finding P6 did not take, 4 close. Recommended: {number}.

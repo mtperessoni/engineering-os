@@ -8,9 +8,9 @@ The sizes S, M and L are [R-DEL-05]; inside a playbook run, where a size-L plan 
 
 ## 2. Starting points
 
-**The field median first.** `node "$EOS_CORE/tools/eval/collect.mjs" --projects <Vault>/projects --project <id> --since <30 days ago> --until <tomorrow> --out <tmp>/eos/<run name>/estimate.json` prints, per playbook, `<n> run(s), ... <median> min`. With at least 5 runs of this playbook in the project, that median of active minutes is the whole run's base, and the items below are added only for what the ticket has beyond the usual run (a second repository the median's runs lacked, say). With fewer, name the phases this run will run, give each its own starting value, and mark the estimate `probable`. The median covers the whole run, so a go-ahead estimate, which sets `stop_at_min` from the go-ahead on (§3), is the median minus the active minutes already spent, never below 15. The scope line names which base it took. With no go-ahead (a ticket test), `stop_at_min` counts from the scope line (run-contract §6). A re-test starts from the phases it reruns, the suite only when the test plan's §7 makes it run in full.
+**The field median first.** `node "$EOS_CORE/tools/eval/collect.mjs" --projects <Vault>/projects --project <id> --since <30 days ago> --until <tomorrow> --out <tmp>/eos/<run name>/estimate.json` prints, per playbook, `<n> run(s), ... <median> min`. With at least 5 runs of this playbook in the project, that median of active minutes is the whole run's base, and the items below are added only for what the ticket has beyond the usual run (a second repository the median's runs lacked, say). With fewer, name the phases this run will run, give each its own starting value, and mark the estimate `probable`. The median covers the whole run, so a go-ahead estimate, which sets `stop_at_min` from the go-ahead on (§3), is the median minus the active minutes already spent, never below 15. The scope line names which base it took. With no go-ahead (a ticket test), `stop_at_min` counts from the scope line (run-contract §6a). A re-test starts from the phases it reruns, the suite only when the test plan's §7 makes it run in full.
 
-**Several subjects in one request** run side by side (run-contract §1). Their estimate is the longest run, plus each run that queues behind another for a single-holder resource, added in full. A spec reused from an earlier run (the dev run's, a stable or equivalent-base record) adds no e2e item; only a spec the run writes does.
+**Several subjects in one request** run side by side (run-contract §1a). Their estimate is the longest run, plus each run that queues behind another for a single-holder resource, added in full. A spec reused from an earlier run (the dev run's, a stable or equivalent-base record) adds no e2e item; only a spec the run writes does.
 
 Add, per item that applies (starting values, not yet measured; §3 recalibrates them):
 - a second repository: +50 % of the base;
@@ -26,5 +26,5 @@ Write the estimate in minutes, per slice when there are several, and say what dr
 
 ## 3. Recording
 
-- `estimate_min` in `state.yaml` when the go-ahead passes, and `stop_at_min` as run-contract §6 says: an integer, the `elapsed_min` at the go-ahead answer plus 1.5 × the go-ahead estimate, rounded up.
+- `estimate_min` in `state.yaml` when the go-ahead passes, and `stop_at_min` as run-contract §6a says.
 - The report's Time section gives estimate, stop point and spent. A run more than 50 % off its estimate names the reason there, so `run-audit` recalibrates these starting points from field runs.
