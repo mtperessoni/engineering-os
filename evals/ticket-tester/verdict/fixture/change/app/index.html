@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Newsletter</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <section class="card" aria-labelledby="nl-title">
+      <h2 id="nl-title" class="title">Stay in the loop</h2>
+      <p class="subtitle">One email with what changed. No spam.</p>
+      <form id="nl-form" novalidate>
+        <div class="label" id="freq-label">How often</div>
+        <div class="options" role="radiogroup" aria-labelledby="freq-label">
+          <label class="option"><input type="radio" name="frequency" value="weekly" checked> Weekly</label>
+          <label class="option"><input type="radio" name="frequency" value="monthly"> Monthly</label>
+        </div>
+        <label class="label" for="nl-email">Email</label>
+        <div class="row">
+          <input id="nl-email" class="input" name="email" type="email" placeholder="name@example.com" aria-describedby="nl-error">
+          <button class="button" type="submit">Subscribe</button>
+        </div>
+        <p id="nl-error" class="error" role="alert" hidden></p>
+      </form>
+      <div id="nl-done" class="done" hidden>
+        <p id="nl-done-text" class="done-text" tabindex="-1">Thanks! Check your inbox to confirm.</p>
+        <button id="nl-again" class="link" type="button">Subscribe another address</button>
+      </div>
+    </section>
+    <section class="subs" aria-labelledby="subs-title">
+      <h3 id="subs-title" class="subs-title">Your subscriptions</h3>
+      <ul id="subs" class="subs-list"></ul>
+    </section>
+  </main>
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

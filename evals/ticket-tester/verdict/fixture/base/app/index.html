@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Newsletter</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <section class="card" aria-labelledby="nl-title">
+      <h2 id="nl-title" class="title">Newsletter</h2>
+      <form id="nl-form">
+        <div class="label" id="freq-label">How often</div>
+        <div class="options" role="radiogroup" aria-labelledby="freq-label">
+          <label class="option"><input type="radio" name="frequency" value="weekly" checked> Weekly</label>
+          <label class="option"><input type="radio" name="frequency" value="monthly"> Monthly</label>
+        </div>
+        <label class="label" for="nl-email">Email</label>
+        <input id="nl-email" class="input" name="email" type="text">
+        <button class="button" type="submit">Subscribe</button>
+      </form>
+    </section>
+    <section class="subs" aria-labelledby="subs-title">
+      <h3 id="subs-title" class="subs-title">Your subscriptions</h3>
+      <ul id="subs" class="subs-list"></ul>
+    </section>
+  </main>
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
