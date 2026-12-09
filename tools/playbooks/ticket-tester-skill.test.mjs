@@ -156,16 +156,15 @@ test('the dev run of the subject is a source, and its stable specs run once', T,
 // Plan 074 slice 1: an earlier run's red at an equivalent base is reused, and no base stack starts for it.
 test('a red at an equivalent base is reused, so a spec with one needs no local base stack', T, () => {
   const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
-  assert.match(proofs, /\*\*Equivalent base\*\*: a red-at-base record taken by an earlier run/);
-  // Review 1/1: the record must be the same, unchanged spec, and name the commit it ran against.
-  assert.match(proofs, /it is a record of the same spec file, unchanged since then/);
-  assert.match(proofs, /it names the commit it ran against: a local base stack's commit, or the commit the deployed environment served then/);
-  assert.match(proofs, /`git diff <that commit> <this run's base> -- <the PR's changed files>` is empty/);
+  assert.match(proofs, /\*\*Equivalent base\*\*: a red-at-base record taken by an earlier run[^\n]*as `shared\/ac-verify\.md` §3 says an earlier result stands/);
+  // Plan 075: the equalities (same unchanged file, the commit it ran against, an empty diff of the changed files) are written once, in ac-verify §3.
+  assert.match(proofs, /the commit the deployed environment served then/);
+  assert.doesNotMatch(proofs, /git diff --no-index|`git diff <that commit> <this run's base>/);
   assert.match(proofs, /A spec the run writes or changes, and one with no such record, runs at a local base stack/);
   assert.match(proofs, /only the specs with no record \*\*Equivalent base\*\* lets the run reuse have base runs; with none, no base stack starts/);
   const prove = read(SKILL, 'references', 'phases', 'p2-p4-prove.md');
   assert.match(prove, /an earlier run's spec, unchanged, reuses its red record instead, as reference §2 \*\*Equivalent base\*\* allows/);
-  assert.match(read(SKILL, 'references', 'test-plan.md'), /when the base moved and `references\/checks-and-proofs\.md` §2 \*\*Equivalent base\*\* does not hold/);
+  assert.match(read(SKILL, 'references', 'test-plan.md'), /when the base moved and `shared\/ac-verify\.md` §3 does not let the earlier result stand/);
 });
 
 // Plan 074 slice 1: a coverage gap is the owner's choice on the plan sheet, never a new spec by default.
