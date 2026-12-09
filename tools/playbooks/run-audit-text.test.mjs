@@ -18,13 +18,13 @@ test('a run an earlier audit judged, unchanged since, carries its verdicts and g
   assert.match(p2, /same rubric version/);
 });
 
-// The owner's first read had no answer in three audits while a gate waited for it: it is an offer now.
-test("the owner's first read is an offer, never a gate", T, () => {
+// The owner's first read had no answer in three audits while a gate waited for it: it is built only on request now (O15).
+test("the owner's first read is built only on request, never a gate", T, () => {
   const files = [...walk(path.join(CORE, 'playbooks', 'run-audit')), path.join(CORE, 'playbooks', '_shared', 'hyper.md'), path.join(CORE, 'docs', 'prd', 'run-audit', 'README.md')];
   const hits = files.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => /G3\.0/.test(l))).map(([f, n]) => `${path.relative(CORE, f)}:${n}`);
   assert.deepEqual(hits, []);
   const p3 = audit('references', 'phases', 'p3-sheet.md');
-  assert.match(p3, /It is an offer, not a gate/);
+  assert.match(p3, /built only when the owner asks for them, never as a gate/);
   assert.match(p3, /`sheet: first-read`/);
 });
 
