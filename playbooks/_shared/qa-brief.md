@@ -15,6 +15,7 @@ Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed
 **Settled inputs:**
 - The change: {repositories, worktrees, commits, base}; what it does in one line: {summary}.
 - The stack: {how it starts, or the running stack's URL and PIDs}; the login: {identity env-var names}, never read outside the login step.
+- **Already proven**: {the AC-matrix rows confirmed at this HEAD by their method, the served tree included, each with its evidence ID, or "none"}; cite them (`qa.md`, outcome 2), never re-prove them.
 - **Base**: {the base tree, its start command and the port for the base rerun (`qa.md`, Base rerun)}.
 - **Writes**: {the write class the owner answered for this environment, its name prefix, or "none"}.
 - Specs: {the folder}, {committed | copied to evidence/, with the reason}; the e2e kit {kit dir, catalog and commit, or none} (`{skill}/shared/ac-verify.md` §2, Bound kit: specs then go in its `specs/tickets/{KEY}/`); the kit card {`work/kit-card.md`, when an earlier agent of this run wrote one, or none}: read it instead of the kit's docs (`{skill}/shared/ac-verify.md` §2, Kit card).
