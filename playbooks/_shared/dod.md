@@ -25,13 +25,12 @@ First, **the owner sees the result** (plan 073, principle 9): print the final me
 | H-4 | Every check whose result feeds a claim ran at the commit the report names; evidence older than a later commit that touched its files was rerun. |
 | H-5 | `state.yaml` `next:` is G-LEARN: the run will be closed with its final status and `next: END` at the close step (§5), where `validate` checks it; `intake.md` and `report.md` exist, and `final-message.md`, written at the close before the status is set (§5), completes the core files (run-contract §4, Layout); so the G-DOD line never cites `final-message.md`. |
 
-The DoD table in `report.md`, one row per item, the playbook's DOD-n first, then H-1 to H-5:
+The DoD table in `report.md`, one row per item: the run writes the playbook's DOD-n rows; the H-1 to H-5 rows are the ones `ledger.mjs validate` prints from the ledger, copied as printed.
 
 ```markdown
 | Item | What | Evidence | Met |
 |---|---|---|---|
 | DOD-1 | <the item, as the playbook words it> | E-<id> (<file>) | yes / no: <why> |
-| H-1 | Nothing left running; worktrees listed | E-G-DOD-H1 | yes |
 ```
 
 The gate passes only when `report.md` exists (run-contract §5, Honesty): write the report, then append the gate line.
@@ -40,10 +39,10 @@ The gate passes only when `report.md` exists (run-contract §5, Honesty): write 
 
 Written in English by the session that runs the playbook. A playbook's own closing template, when it has one, fills these sections; without one, use them as headings:
 - **Outcome**: `done`, `partial` or `abandoned`, and one sentence on what the owner has now.
-- **Timeline and rework** (RUN-ART-14): one row per phase from the `step` lines (phase, minutes, what it produced), then the review rounds, steps taken back, deviations and failed gates, or "none". This is what an audit reads first; the final message never copies it.
+- **Timeline and rework** (RUN-ART-14): the phase rows (phase, minutes, what it produced) are printed from the ledger's gate times; the run adds the rework (review rounds, steps taken back, failed gates) and the deviations to them, or "none". This is what an audit reads first; the final message never copies it.
 - **DoD**: the table of §2.
 - **Claims**: each labelled as run-contract §7 says.
-- **Deviations**: every `deviation: true` line of the ledger by its ID, or "none" citing the deviation check (run-contract §7).
+- **Deviations**: every `deviation: true` line of the ledger by its ID, or "none" citing the gate snapshot (run-contract §7).
 
 Defaults, side effects, Not done, time and Next are told once, in `final-message.md` (§5), never here.
 
