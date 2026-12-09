@@ -773,3 +773,83 @@ test('checks: <lib> stays unfilled when the files map to more than one library, 
   assert.deepEqual(checks(g, one.exec).problems, []);
   assert.ok(one.calls.some((c) => c.cmd.startsWith('linter --lib src/cart ')), 'one library: filled');
 });
+
+// Plan 076 slice 5: verify serves feature-development and ticket-tester runs (change mode): related tests, type check, lint,
+// build, the touched-flow e2e and the criterion specs at the shipping SHA, the full suite once against the base; every row
+// stamped with the SHA it ran at (the `At` column). The bug-resolution block keeps its rows.
+const CHANGE_STATE = (tree) => `playbook: feature-development\nrepos:\n  fe:\n    base: ${BASE}\n    worktree: "${tree.replace(/\\/g, '/')}"\n`;
+const E2E_PROJECT = PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: "runner --all"\n  e2e: { dir: e2e, cmd: "browser-run <path>" }\n');
+const changeFixture = ({ project = E2E_PROJECT, specs = null, e2e = null } = {}) => {
+  const f = fixture({ project, ledger: [BASELINE()] });
+  put(f.run, 'state.yaml', CHANGE_STATE(f.tree));
+  fs.rmSync(path.join(f.run, 'evidence', 'G1.md')); fs.rmSync(path.join(f.run, 'evidence', 'E-S17.md'));
+  if (specs) put(f.run, 'specs.txt', `${specs.join('\n')}\n`);
+  if (e2e) put(f.run, 'e2e.txt', `${e2e.join('\n')}\n`);
+  return { ...f, specs: specs ? path.join(f.run, 'specs.txt') : undefined, e2e: e2e ? path.join(f.run, 'e2e.txt') : undefined };
+};
+const changeChecks = (f, exec, extra = {}) => verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, exec, outDir: tmp(), specs: f.specs, e2e: f.e2e, ...extra });
+
+test('checks (change mode): no regression row; each criterion spec and touched-flow e2e spec runs at HEAD as its own row, every row stamped with its SHA', T, () => {
+  const f = changeFixture({ specs: [TEST], e2e: ['e2e/orders.spec.ts', 'e2e/orders.parity.spec.ts'] });
+  const { exec, calls } = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  const r = changeChecks(f, exec);
+  assert.deepEqual(r.problems, []);
+  const fin = finalOf(f.run);
+  assert.doesNotMatch(fin, /\| Regression test \|/, 'a change run has no reproduction to rerun');
+  assert.match(fin, /\| Check \| Command \| Status \| Result \| vs baseline \| At \|/);
+  assert.match(fin, new RegExp(`\\| Spec src/cart/cart\\.test\\.ts \\| runner src/cart/cart\\.test\\.ts \\| pass \\| 1/1 green at HEAD \\| n/a \\| ${H12} \\|`));
+  assert.match(fin, new RegExp(`\\| Spec e2e/orders\\.spec\\.ts \\| browser-run e2e/orders\\.spec\\.ts \\| pass \\| 1/1 green at HEAD \\| n/a \\| ${H12} \\|`));
+  assert.match(fin, new RegExp(`\\| Touched-flow e2e \\| browser-run \\| pass \\| 2 of 2 specs green at HEAD \\| n/a \\| ${H12} \\|`));
+  assert.match(fin, new RegExp(`\\| Lint \\| [^|]+ \\| pass \\| exit 0 \\| none \\| ${H12} \\|`));
+  assert.equal(calls.filter((c) => c.cmd.startsWith('browser-run')).length, 2, 'one run per spec by default');
+  assert.deepEqual(blockProblems(fin, { mode: 'change' }), ['final.md: Full suite (fe) is pending: run `verify.mjs suite` at the shipping HEAD']);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.match(finalOf(f.run), new RegExp(`\\| Full suite \\| runner --all \\| pass \\| at ${H12}: exit 0 \\| none \\| ${H12} \\|`));
+  assert.deepEqual(blockProblems(finalOf(f.run), { mode: 'change' }), []);
+  assert.deepEqual(headProblems(f.run, finalOf(f.run), { headOf: atHead }), []);
+});
+
+test('checks (change mode): no touched-flow spec listed, or an unbound e2e runner, fails the touched-flow row unless the binding is kind: none', T, () => {
+  const none = changeFixture({ specs: [TEST] });
+  changeChecks(none, fakeExec().exec);
+  verifySuite({ run: none.run, repo: 'fe', project: none.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.match(blockProblems(finalOf(none.run), { mode: 'change' }).join('\n'), /Touched-flow e2e \(fe\) was not run: no touched-flow spec listed: pass --e2e <list>/);
+  const unbound = changeFixture({ project: PROJECT, e2e: ['e2e/orders.spec.ts'] });
+  const r = changeChecks(unbound, fakeExec().exec);
+  assert.match(r.notes.join('\n'), /Touched-flow e2e: not run: no e2e bound/);
+  assert.match(blockProblems(finalOf(unbound.run), { mode: 'change' }).join('\n'), /Touched-flow e2e \(fe\) was not run: no e2e bound/);
+  const off = changeFixture({ project: PROJECT.replace('  full_suite: "runner --all"\n', '  full_suite: "runner --all"\n  e2e: { kind: none }\n') });
+  changeChecks(off, fakeExec().exec);
+  verifySuite({ run: off.run, repo: 'fe', project: off.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.deepEqual(blockProblems(finalOf(off.run), { mode: 'change' }), [], 'the project chose no e2e');
+});
+
+test('checks (change mode): a spec short of N of N fails its row and the touched-flow row; --e2e-cmd runs a kit spec outside the tree', T, () => {
+  const f = changeFixture({ e2e: ['e2e/orders.spec.ts'] });
+  let n = 0;
+  const r = changeChecks(f, fakeExec({ 'browser-run': () => ({ code: ++n === 2 ? 1 : 0, out: '' }) }).exec, { specRuns: 3 });
+  assert.match(r.problems.join('\n'), /Spec e2e\/orders\.spec\.ts: 2\/3 green at HEAD/);
+  assert.match(finalOf(f.run), /\| Touched-flow e2e \| browser-run \| fail \| 0 of 1 specs green at HEAD/);
+  const kit = changeFixture({ e2e: ['/kits/web/specs/tickets/K-1/orders.spec.ts'] });
+  const { exec, calls } = fakeExec({ 'kit-run': { code: 0, out: '' } });
+  assert.deepEqual(changeChecks(kit, exec, { e2eCmd: 'kit-run <path>' }).problems, []);
+  assert.ok(calls.some((c) => c.cmd === 'kit-run /kits/web/specs/tickets/K-1/orders.spec.ts'), calls.map((c) => c.cmd).join(' | '));
+});
+
+test('checks (bug mode): the block keeps its rows, now with the At column; blockProblems defaults to the bug rows', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const fin = finalOf(f.run);
+  assert.match(fin, new RegExp(`\\| Regression test \\| [^|]+ \\| pass \\| [^|]+ \\| n/a \\| ${H12} \\|`));
+  assert.doesNotMatch(fin, /Touched-flow e2e/);
+  assert.match(blockProblems(fin.replace(/\| Regression test \|[^\n]*\n/, ''), {}).join('\n'), /Regression test \(fe\) has no row/);
+  assert.match(blockProblems(fin, { mode: 'change' }).join('\n'), /Touched-flow e2e \(fe\) has no row/);
+});
+
+test('blockProblems: a passing row stamped at another SHA than its block is stale', T, () => {
+  const text = [`<!-- verify:begin repo=fe head=${H12} -->`, '| Check | Command | Status | Result | vs baseline | At |', '|---|---|---|---|---|---|',
+    `| Related tests | runner | pass | exit 0 | none | ${H12} |`, '| Type check | tsc | pass | exit 0 | none | cccccccccccc |', `| Lint | l | pass | exit 0 | none | ${H12} |`,
+    `| Build | none | not run: no build_cmd bound |  |  | ${H12} |`, `| Touched-flow e2e | e | pass | 1 of 1 specs green at HEAD | n/a | ${H12} |`,
+    `| Full suite | runner --all | pass | at ${H12}: exit 0 | none | ${H12} |`, '<!-- verify:end -->'].join('\n');
+  assert.deepEqual(blockProblems(text, { mode: 'change' }), [`final.md: Type check (fe) ran at cccccccccccc, the block is at ${H12}: rerun \`verify.mjs checks\``]);
+});

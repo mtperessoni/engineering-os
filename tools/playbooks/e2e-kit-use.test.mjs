@@ -32,14 +32,14 @@ test('a bound kit: specs in its ticket folder, its catalog at hand, its commit r
 test('readiness probe: port, installed dependencies, services, the deployed build and the login to the right tenant', T, () => {
   const s2 = acv().split('## 2.')[1].split('## 3.')[0];
   assert.match(s2, /\*\*Readiness probe\*\*/);
-  for (const p of [/port/, /npm ls --depth=0/, /serves the subject/, /tenant, role/]) assert.match(s2, p, String(p));
+  for (const p of [/port/, /package manager's own listing of the installed dependencies/, /serves the subject/, /tenant, role/]) assert.match(s2, p, String(p));
   assert.match(read('bug-resolution', 'references', 'phases', 'p1-reproduce.md'), /Nothing to ask: only after the readiness probe/);
   assert.match(read('ticket-tester', 'references', 'test-plan.md').split('## 5a.')[1].split('## 6.')[0], /readiness probe/);
 });
 
 test('every network wait has its own timeout, and a harness red is looked up in the catalog before the next fix', T, () => {
   const s2 = acv().split('## 2.')[1].split('## 3.')[0];
-  assert.match(s2, /waitForResponse[^\n]*timeout/);
+  assert.match(s2, /a wait for a response[^\n]*timeout/);
   assert.match(s2, /Locator traps/);
   // Review 1/5: the QA layer writes specs too, so it points to these two bullets as well.
   assert.match(read('_shared', 'qa.md'), /\*\*Every wait for the network is bounded\*\*, \*\*A red that is not the assertion\*\*/);
