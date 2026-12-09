@@ -3,7 +3,7 @@
 // `lint`. Core names no runner: a machine's own runners are rows of its local lists. A reader, a file command and a mention
 // (`grep`, `git log --grep build`, `mkdir e2e test`, `echo lint`) are no check, with or without a runner prefix.
 const READERS = new Set(['grep', 'rg', 'git', 'gh', 'cat', 'ls', 'echo', 'sed', 'head', 'tail', 'find', 'wc', 'awk', 'cut', 'sort', 'type',
-  'mkdir', 'touch', 'cp', 'mv', 'rm', 'cd', 'test', 'printf', 'read', 'ls-files', 'diff', 'tee', 'set', 'export', 'which', 'where']);
+  'mkdir', 'touch', 'cp', 'mv', 'rm', 'rmdir', 'du', 'pushd', 'popd', 'ln', 'code', 'cd', 'test', 'printf', 'read', 'ls-files', 'diff', 'tee', 'set', 'export', 'which', 'where']);
 const WRAPPERS = new Set(['rtk', 'proxy', 'time', 'nohup', 'exec', 'sudo', 'command', 'env']);
 const VERB = /^(test|lint|typecheck|type-check|build|e2e)(?:[:-][\w:.-]*)?$/;
 const KIND = { test: 'test', e2e: 'test', lint: 'lint', typecheck: 'typecheck', 'type-check': 'typecheck', build: 'build' };

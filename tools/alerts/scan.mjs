@@ -15,7 +15,7 @@ import { childRepos, locateVault } from '../lib/locate.mjs';
 import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
-const ORPHAN_MIN = 60; // a process younger than this may be a suite between its parents; the audit's pytest burst lived minutes
+const ORPHAN_MIN = 60; // a process younger than this may be a suite between its parents; the audit's burst of test workers lived minutes
 const IDLE_MIN = 60; // an open tab idle for less than this may simply be between two owner turns
 const RECENT_DAYS = 1; // a worktree touched this recently may still be looked at
 const START_SLACK_MS = 2 * 60000; // a ledger line is written just after its process starts…

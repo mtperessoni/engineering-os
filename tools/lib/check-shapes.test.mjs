@@ -31,6 +31,7 @@ test('checkKindOf: a check verb in command position, after any tool, a path, a r
 test('checkKindOf: a reader, a file command or a mention is no check, with or without a runner prefix', T, () => {
   const k = checkKindOf;
   assert.equal(k('mkdir -p e2e test'), null);
+  for (const c of ['rmdir build', 'du -sh build', 'pushd test', 'ln -s a build', 'rtk du -sh test', 'code build']) assert.equal(k(c), null, c);
   assert.equal(k('rtk git log --grep build'), null);
   assert.equal(k('git log --grep build'), null);
   assert.equal(k('grep -n "a unit test here" notes.md'), null);
