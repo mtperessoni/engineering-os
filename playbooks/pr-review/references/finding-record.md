@@ -44,7 +44,7 @@ Example (one line in the ledger; the fictional project of `example-review-sheet.
 The scale, the failure scenario and one finding per root cause are those of `shared/review-standards.md` ("Weighing a finding"). What is specific to this playbook:
 - A merge conflict whose branch-side resolution would revert base work is High.
 - `class` follows the finding: `bug` and `risk` can block; `improvement` and `convention` never do, whatever their severity.
-- An adjacent observation keeps its severity but never blocks, because the author did not touch those lines. The cap of 3 adjacent observations does not apply to security: a secret or an exposure next to the change, or in an earlier head the host still serves, is always listed.
+- An adjacent observation keeps its severity but never blocks, because the author did not touch those lines. The sheet lists at most 3 adjacent observations and at most 3 questions by default, so the owner's attention stays on the findings. Security is the exception: a secret or an exposure next to the change, or in an earlier head the host still serves, is always listed, cited by file, line and SHA as `shared/redaction.md` says, and flagged to the owner for rotation.
 
 ## Follow-up rounds
 

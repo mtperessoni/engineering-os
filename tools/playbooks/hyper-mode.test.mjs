@@ -54,7 +54,9 @@ test('outward: only push and the PR; every other outward item waits', T, () => {
   for (const pb of ['bug-resolution', 'feature-development']) assert.doesNotMatch(read('playbooks', pb, 'assets', 'ship.md'), /draft PR/, pb);
   assert.doesNotMatch(skill('bug-resolution'), /push and draft PR of hyper mode/);
   assert.doesNotMatch(h, /open question c/);
-  assert.match(skill('pr-feedback'), /steps 3 to 5 under `--hyper`[^\n]*replies wait/);
+  // Plan 078: pr-feedback cites hyper.md §5, where its replies wait, instead of restating it.
+  assert.match(skill('pr-feedback'), /`--hyper`, `shared\/hyper\.md` §2 and §5/);
+  assert.match(h, /\*\*pr-feedback\*\*:[^\n]*Steps 3 to 5[^\n]*wait/);
 });
 
 // Plan 056 (owner's O1): when the run cannot follow the ticket, it stops and asks, also under hyper.

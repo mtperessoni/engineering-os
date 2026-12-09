@@ -20,7 +20,7 @@ A merged PR would differ in four places: `Route: post-merge`, no verdict body, i
 
 # Review: web#41 Apply coupon codes at checkout
 
-Run: pr-web-41/runs/pr-review-r1. review: 1/5. Route: first. (confirmed, E-P1.7)
+Run: pr-web-41/runs/pr-review-20261204-3fa1. review: 1/5. Route: first. (confirmed, E-P1.7)
 
 Written in English; the owner gets a short summary in the owner's language.
 
@@ -57,13 +57,13 @@ Findings (ranked; full records are the ledger's evidence lines)
 - F1 High by fresh `src/cart/coupons.ts:48`: a re-submitted coupon is applied a second time to the same cart. Failure path: tap Apply twice before the first response returns -> two discount lines, total below cost. Suggest: return early when the cart already holds this code, and add a test that applies the same code twice. (probable, F1)
 - F2 High by self `src/cart/total.ts:22`, raised in open thread 88130: cited, not drafted: a negative unit price passes validation. Failure path: an item priced -5 -> the total is lowered by the line instead of rejected (the test ran). Suggest: as the thread asks. (confirmed, F2)
 
-Adjacent observations (unchanged lines or earlier heads, never blocking; at most 3, plus every security observation)
+Adjacent observations (unchanged lines or earlier heads, never blocking)
 - none
 
 Dropped after refutation
 - F3: the total could go negative, refuted by fresh: `src/cart/total.ts:30` clamps it at zero. (confirmed, F3)
 
-Questions (at most 3)
+Questions
 - none
 
 Drafted bodies (English; each rendered to ship/ and passed the render check)
