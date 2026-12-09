@@ -111,3 +111,22 @@ test('blocks a forced worktree removal and a forced branch delete anywhere; allo
   }
   for (const cmd of ['git worktree remove ../x', 'git worktree list', 'git worktree prune', 'git branch -d fix/x', 'git branch -a', 'git branch -f fix/y HEAD']) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main }).block, false, cmd);
 });
+
+// Plan 078 review round 1: a pull that rebases through config, -c or the branch setting; forced rename, copy and move.
+test('a pull in a shared tree is a rebase when -c or the repository config says so; --no-rebase, --ff-only and --rebase=no are not', T, () => {
+  const { main } = mainAndWorktree();
+  const v = (cmd) => verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: main }).block;
+  assert.equal(v('git -c pull.rebase=true pull'), true);
+  assert.equal(v('git -c branch.main.rebase=merges pull origin main'), true);
+  assert.equal(v('git pull --rebase=no'), false);
+  assert.equal(v('git pull'), false, 'no rebase configured');
+  execFileSync('git', ['config', 'pull.rebase', 'true'], { cwd: main });
+  assert.equal(v('git pull'), true, 'pull.rebase=true in the repository');
+  for (const ok of ['git pull --no-rebase', 'git pull --ff-only', 'git pull --rebase=false']) assert.equal(v(ok), false, ok);
+});
+
+test('blocks a forced branch rename or copy and a forced worktree move anywhere', T, () => {
+  const { wt } = mainAndWorktree();
+  for (const cmd of ['git branch -M x y', 'git branch -C x y', 'git worktree move --force ../a ../b', 'git worktree move -f ../a ../b']) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: wt }).block, true, cmd);
+  for (const cmd of ['git branch -m x y', 'git branch -c x y', 'git worktree move ../a ../b']) assert.equal(verdict({ tool_name: 'Bash', tool_input: { command: cmd }, cwd: wt }).block, false, cmd);
+});

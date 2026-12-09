@@ -165,7 +165,7 @@ test('the contract: five pieces first, the three proof bars with their tools, li
   assert.match(done, /`checks\.mjs g1` \(the ledger refuses a G1 pass/);
   assert.match(done, /`checks\.mjs proof <run>`/);
   const limits = s.split('## Hard limits')[1].split('\n## ')[0];
-  for (const [rule, mech] of [['R-SCOPE-01', /Prose/], ['R-OUT-01', /`checks\.mjs outward`/], ['R-SAFE-01', /`checks\.mjs files`/], ['R-GIT-01', /`guard\.mjs`/], ['R-ACCT-01', /refuses credential-shaped values/]]) {
+  for (const [rule, mech] of [['R-SCOPE-01', /Prose/], ['R-OUT-01', /`checks\.mjs outward`/], ['R-SAFE-01', /`checks\.mjs files`/], ['R-GIT-01', /`(tools\/hooks\/)?guard\.mjs`/], ['R-ACCT-01', /refuses credential-shaped values/]]) {
     const line = limits.split('\n').find((l) => l.includes(`[${rule}]`)) ?? '';
     assert.match(line, mech, rule);
   }

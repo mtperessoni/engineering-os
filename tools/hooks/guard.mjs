@@ -54,23 +54,39 @@ function isLinkedWorktree(dir) {
 const lower = (s) => s.toLowerCase();
 const isGit = (t) => /^git(\.exe)?$/i.test(t);
 
-/** Parse `git [global options] <verb> <args>` from tokens; returns { dir, verb, args } with -C applied. */
+/** Parse `git [global options] <verb> <args>` from tokens; returns { dir, verb, args, config } with -C applied and each -c value. */
 export function parseGit(tokens, dir) {
-  let i = 1; let d = dir;
+  let i = 1; let d = dir; const config = [];
   while (i < tokens.length && tokens[i].startsWith('-')) {
     const t = tokens[i];
     if (t === '-C') { const p = tokens[i + 1]; d = p === undefined || /[$%]/.test(p) ? null : path.resolve(d ?? '.', p); i += 2; continue; }
-    if (t === '-c' || t === '--git-dir' || t === '--work-tree' || t === '--namespace') { i += 2; continue; }
+    if (t === '-c') { config.push(tokens[i + 1] ?? ''); i += 2; continue; }
+    if (t === '--git-dir' || t === '--work-tree' || t === '--namespace') { i += 2; continue; }
     i++;
   }
-  return { dir: d, verb: lower(tokens[i] ?? ''), args: tokens.slice(i + 1) };
+  return { dir: d, verb: lower(tokens[i] ?? ''), args: tokens.slice(i + 1), config };
 }
 
-function rewriteReason(verb, args) {
+const rebases = (v) => v !== undefined && v !== '' && !/^(false|no|0|off)$/i.test(v);
+
+/** A pull rebases when its flag says so, else when a -c value or the repository's pull.rebase or branch.<current>.rebase does
+ *  (review round 1 of plan 078: a configured rebase rewrites a shared tree as surely as the flag). */
+function pullRebases(args, config, dir) {
+  if (args.some((a) => a === '--no-rebase' || a === '--ff-only')) return false;
+  const flag = args.find((a) => a === '-r' || a === '--rebase' || a.startsWith('--rebase='));
+  if (flag) return flag.includes('=') ? rebases(flag.split('=')[1]) : true;
+  const set = config.map((c) => c.split('=')).find(([k]) => /^(pull|branch..+).rebase$/i.test(k));
+  if (set) return rebases(set[1]);
+  if (!dir || !fs.existsSync(dir)) return false;
+  const branch = git(dir, 'symbolic-ref', '--short', '-q', 'HEAD');
+  return rebases(git(dir, 'config', '--get', `branch.${branch}.rebase`) || git(dir, 'config', '--get', 'pull.rebase'));
+}
+
+function rewriteReason(verb, args, config = [], dir = null) {
   if (!REWRITE.has(verb)) return null;
   if (verb === 'stash' && ['list', 'show'].includes(lower(args[0] ?? ''))) return null;
   if (verb === 'commit' && !args.includes('--amend')) return null;
-  if (verb === 'pull') return args.some((a) => a === '-r' || a === '--rebase' || (a.startsWith('--rebase=') && a !== '--rebase=false')) ? 'pull --rebase' : null;
+  if (verb === 'pull') return pullRebases(args, config, dir) ? 'pull --rebase' : null;
   if (verb === 'clean' && !args.some((a) => /^-[a-z]*f/i.test(a) || a === '--force')) return null;
   return verb === 'commit' ? 'commit --amend' : verb;
 }
@@ -83,9 +99,9 @@ function forcePush(args) {
 function forcedDelete(verb, args) {
   const flags = args.filter((a) => a.startsWith('-'));
   const short = (c) => flags.some((a) => /^-[a-z]+$/i.test(a) && a.includes(c));
-  if (verb === 'worktree' && lower(args[0] ?? '') === 'remove' && (flags.includes('--force') || short('f'))) return 'worktree';
+  if (verb === 'worktree' && ['remove', 'move'].includes(lower(args[0] ?? '')) && (flags.includes('--force') || short('f'))) return 'worktree';
   if (verb === 'branch') {
-    if (flags.some((a) => /^-[a-z]*D[a-z]*$/.test(a))) return 'branch';
+    if (flags.some((a) => /^-[a-z]*[DMC][a-z]*$/.test(a))) return 'branch';
     const del = flags.includes('--delete') || short('d');
     if (del && (flags.includes('--force') || short('f'))) return 'branch';
   }
@@ -107,8 +123,8 @@ function killByName(tokens, prev) {
 const MSG = {
   force: 'Blocked by engineering-os guard: force push rewrites a branch others already read. Push new commits instead; a rewrite needs the owner\'s explicit request.',
   kill: 'Blocked by engineering-os guard (R-OPS-01): never kill processes by image name; it stops other sessions\' processes too. Stop your own by PID (taskkill /PID <pid>, Stop-Process -Id <pid>, kill <pid>), from the run\'s process lines.',
-  worktree: 'Blocked by engineering-os guard (R-GIT-01): a forced worktree removal discards uncommitted work, possibly another session\'s. Run `git worktree remove <path>` without --force; when git refuses, the tree is dirty: ask the owner.',
-  branch: 'Blocked by engineering-os guard (R-GIT-01): a forced branch delete drops commits no other branch holds, possibly another session\'s. Use `git branch -d <branch>`, which deletes a merged branch only; deleting an unmerged one is the owner\'s call.',
+  worktree: 'Blocked by engineering-os guard (R-GIT-01): a forced worktree removal or move discards or strands uncommitted work, possibly another session\'s. Run `git worktree remove <path>` without --force; when git refuses, the tree is dirty: ask the owner.',
+  branch: 'Blocked by engineering-os guard (R-GIT-01): a forced branch delete, rename (-M) or copy (-C) drops commits no other branch holds, possibly another session\'s. Use `git branch -d <branch>`, which deletes a merged branch only; deleting an unmerged one is the owner\'s call.',
   rewrite: (v) => `Blocked by engineering-os guard (R-GIT-01): \`git ${v}\` in a shared tree (a main checkout, or a directory it cannot resolve) can discard or hide the owner's work. Make a worktree for the change (git worktree add <path> -b <branch> origin/<base>) and run it there, or read with git show / git diff.`,
 };
 
@@ -131,7 +147,7 @@ export function verdict(input) {
       if (g.verb === 'push' && forcePush(g.args)) return { block: true, reason: MSG.force };
       const d = forcedDelete(g.verb, g.args);
       if (d) return { block: true, reason: MSG[d] };
-      const v = rewriteReason(g.verb, g.args);
+      const v = rewriteReason(g.verb, g.args, g.config, g.dir);
       if (v && !(g.dir && isLinkedWorktree(g.dir))) return { block: true, reason: MSG.rewrite(v) };
     }
     prev = tokens;

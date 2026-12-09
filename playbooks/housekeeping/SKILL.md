@@ -29,8 +29,9 @@ Map local data that has stopped mattering, prove each candidate safe to delete, 
 
 - Nothing under [Protected](#protected-never-a-candidate) is deleted or moved, because it is the record of work, a backup, a repository or a live session's state (prose only; prune.mjs and compress.mjs select only their classes).
 - Nothing is deleted without the owner's yes on its item, and no item is widened after the answer, because a deletion cannot be undone ([R-SCOPE-01]; prose only: the apply tools act on a map the model wrote).
-- No deletion before a snapshot newer than the map, because this run is the Vault's only backup: no hook or schedule makes one, by the owner's choice. `prune.mjs apply` refuses (exit 1) without it; the hand deletes of C1 to C4 and the C6 folders hold it by prose only.
+- No deletion before a snapshot newer than the map, because this run is the Vault's only backup: no hook or schedule makes one, by the owner's choice. `prune.mjs apply` refuses (exit 1) without it; the hand deletes of C1 to C4 and the C6 folders hold it by prose only. The snapshot leaves out regenerable output (C6, C10), so their deletion has no copy, by design.
 - Each entry is deleted from the saved map and rechecked right before against its class's conditions, never from a fresh glob, because the owner answered what the sheet showed. `prune.mjs apply` and `compress.mjs apply` recheck their classes and skip what changed; C1 to C4 and the C6 folders by prose only.
+- No backup or Vault file is copied, uploaded or pushed off this machine, a synced folder included, because the Vault holds client records ([R-OUT-01]; prose only).
 - A file something holds is skipped and reported, never freed by stopping its holder (the canonical line is alert-resolution's Hard limits; [R-OPS-01]).
 
 ## Gotchas

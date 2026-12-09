@@ -620,3 +620,9 @@ test('a job may not allow a wildcard or unscoped shell tool', T, () => {
   }
   for (const t of ['Bash(git fetch *)', 'PowerShell(git log *)', 'Read', 'Grep']) assert.deepEqual(validateJob(job({ allowedTools: ['Read', t] })), [], t);
 });
+
+test('a shell rule whose command is only wildcards and colons is unscoped; a non-list allowedTools is a reason, not a crash', T, () => {
+  for (const t of ['Bash(*:*)', 'Bash(:*)', 'Bash(**)', 'PowerShell( *:* )']) assert.ok(validateJob(job({ allowedTools: ['Read', t] })).some((e) => /scoped/.test(e)), t);
+  assert.doesNotThrow(() => validateJob(job({ allowedTools: 'Bash' })));
+  assert.ok(validateJob(job({ allowedTools: 'Bash' })).some((e) => /allowedTools/.test(e)));
+});
