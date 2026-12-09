@@ -31,8 +31,8 @@ test('shared resources are started, never stopped, and a held port is waited for
 
 test('review 1 fixes: standing PR is session-scoped, trees kept everywhere, validation conditional', T, () => {
   assert.match(read('_shared', 'sheets.md'), /`sheet: go-ahead` or `plan`, `item: outward`[^\n]*It holds only in the session that recorded it/);
-  const fd = read('feature-development', 'SKILL.md');
-  assert.match(fd, /only in the session that recorded it/);
+  const fd = read('feature-development', 'references', 'steps.md');
+  assert.match(fd, /only in the session that recorded it/, 'the standing answer is stated once, at step 7');
   assert.match(read('feature-development', 'assets', 'ship.md'), /Nothing runs before your answer, except push and PR/);
   assert.match(read('pr-review', 'assets', 'reader-brief.md'), /never remove a worktree/);
   assert.doesNotMatch(read('pr-review', 'assets', 'reader-brief.md'), /worktrees removed/);

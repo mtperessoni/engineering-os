@@ -62,10 +62,12 @@ test('plan 076: SKILL.md opens with the five pieces, and the Done when holds the
     assert.match(item, /shipping SHA/, `${bar} holds at the shipping SHA`);
   }
   assert.match(done, /comments and subtasks add or change/, 'P-AC: criteria from the comments count');
-  assert.match(done, /every state and at every breakpoint the design source draws or a criterion names/);
-  assert.match(done, /"not covered", with its reason, on the ship sheet/, 'decision 6: an undrawn state is named');
-  assert.match(done, /with none, the plan says "no design source"/);
-  assert.match(done, /no user-facing UI has no design bar/);
+  // P-DESIGN cites design-parity for an undrawn state, no design source and no UI; the facts live there once (plan 078).
+  assert.match(done, /`shared\/design-parity\.md` says for an undrawn state \(§1\) and for no design source or no user-facing UI \(§5\)/);
+  const parity = fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'design-parity.md'), 'utf8');
+  assert.match(parity, /every state and at every breakpoint the design draws or a criterion names/);
+  assert.match(parity, /"not covered", with its reason/, 'decision 6: an undrawn state is named');
+  assert.match(parity, /"no design source"/);
   assert.match(done, /refuses a G3\.4 `pass` while `checks\.mjs proof <run>`/);
   assert.match(done, /a merge from the base at Ship\) reruns `verify\.mjs checks` and `verify\.mjs suite` at the new HEAD, and `checks\.mjs proof` is clean there before the push/);
   const limits = phase('Hard limits').split('\n').filter((l) => l.startsWith('- '));
@@ -79,10 +81,10 @@ test('plan 076: the test phase proves the bars with the tools at the shipping HE
   assert.match(t, /verify\.mjs" checks <run> --mode change[^`]*--specs [^`]*--e2e /);
   assert.match(t, /`verify\.mjs suite <run>/);
   assert.match(t, /checks\.mjs" proof <run>/);
-  assert.match(t, /The ledger refuses that pass while `checks\.mjs proof` fails/);
+  assert.match(t, /as `SKILL\.md` The gate allows/, 'the gate is stated once, in SKILL.md');
   assert.match(t, /Complete `verification\/design-parity\.md`/);
   const ship = steps('P6 Ship');
-  assert.match(ship, /merged, never rebased or forced; before the push, `verify\.mjs checks` and `verify\.mjs suite` rerun at the merged HEAD and `checks\.mjs proof` is clean there/);
+  assert.match(ship, /merged, never rebased or forced[^\n]*the rerun of `SKILL\.md` The gate/);
   assert.match(read('assets/plan.md'), /"no design source"/);
   assert.match(read('assets/ship.md'), /\*\*Design:\*\*[^\n]*not covered[^\n]*no design source/);
 });
@@ -106,8 +108,7 @@ test('a fix to product code in the test phase gets the full suite again, so "cle
 });
 
 test('the closing message repeats each Done when item as met or not', T, () => {
-  const finish = skill().slice(skill().indexOf('## Finish'));
-  assert.match(finish, /`Done when` item, met or not, with its evidence/);
+  assert.match(phase('Done when'), /the ship sheet and `report\.md` hand each item back as \[R-SCOPE-01\] says/);
 });
 
 test('ticket-tester reads the plan this skill writes, not the files it no longer writes', T, () => {

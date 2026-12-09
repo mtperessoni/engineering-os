@@ -21,12 +21,12 @@ The run turns one ticket's new or changed behaviour into a change the owner can 
 
 ## Done when
 
-The three proof bars are [R-PROOF-01]'s; the ship sheet and `report.md` repeat each item as met or not, with its evidence. How each is run: `references/tests.md`, read at P5.
+The three proof bars are [R-PROOF-01]'s; the ship sheet and `report.md` hand each item back as [R-SCOPE-01] says. How each is run: `references/tests.md`, read at P5.
 
 1. **P-AC**: every acceptance criterion of the ticket, those its comments and subtasks add or change included, maps to a test green at the shipping SHA or to the owner's recorded manual check; one with neither is named on the ship sheet and leaves the bar unmet. `checks.mjs ac`.
-2. **P-DESIGN**: a change that shows in a user-facing UI matches its design source by values on each touched screen, in every state and at every breakpoint the design source draws or a criterion names, through a parity spec the project's e2e runner runs green at the shipping SHA; an undrawn state is compared with the bound design-system tokens, else named "not covered", with its reason, on the ship sheet (plan 076, decision 6). The source is the one the ticket links or the `design` binding names; with none, the plan says "no design source" and the owner decides on the ship sheet. A change with no user-facing UI has no design bar; an API or job-level e2e proves its touched flows. `checks.mjs design`.
+2. **P-DESIGN**: a change that shows in a user-facing UI matches its design source (the one the ticket links or the `design` binding names) by values on each touched screen, state and breakpoint, through a parity spec the project's e2e runner runs green at the shipping SHA, as `shared/design-parity.md` says for an undrawn state (§1) and for no design source or no user-facing UI (§5). `checks.mjs design`.
 3. **P-REGRESSION**: each criterion's unit or integration test red before the change, then green ([R-TEST-01]); at the shipping SHA, the related tests, type check, lint, build and the touched flows' e2e green or failing only as the baseline does (`verify.mjs checks --mode change`), the full suite once with every failure present at the base (`verify.mjs suite`), and an independent review of the diff that ships with no Critical or High open, within the round cap of `shared/review-brief.md` §1 (`checks.mjs review`). A check the project does not bind is `not run` on the ship sheet, not green.
-4. **Outward and close**: nothing left the machine without the owner's answer to that item; every process stopped, every worktree kept and listed, the run note written (`shared/dod.md`).
+4. **Outward and close**: nothing left the machine without the owner's answer to that item, and the run closed as `shared/dod.md` §1 says.
 
 **The gate.** `ledger.mjs append` refuses a G3.4 `pass` while `checks.mjs proof <run>` fails, unless the line's `open` names an unmet criterion or design row the owner decides on the ship sheet. Any commit after the proof (a review fix, a test-phase fix, a merge from the base at Ship) reruns `verify.mjs checks` and `verify.mjs suite` at the new HEAD, and `checks.mjs proof` is clean there before the push.
 
@@ -43,13 +43,13 @@ The three proof bars are [R-PROOF-01]'s; the ship sheet and `report.md` repeat e
 
 ## Gotchas
 
-- The design is read once, by values, by the agent that holds the `design` binding (the Map). `eos-investigator` has no design connector, so a map that must read one runs as `general-purpose` with its prompt opening `tier: deep`. Captures compared by eye cost three layout loops, and the owner still found three values by hand (plan 061, EFF-35).
+- The design is read once, by values, by the agent that holds the `design` binding (the Map), dispatched as [R-AGT-03] says for a connector `eos-investigator` lacks. Captures compared by eye cost three layout loops, and the owner still found three values by hand (plan 061, EFF-35).
 - An owner's statement about an environment the plan rests on ("the backend is deployed", "the flag is on in staging") is checked with one read-only command before Build (a schema introspection, a GET); a mismatch is asked at once (plan 061, the `plan-decisions` eval).
 
 ## Stops
 
-- **Plan (G1.9)**, always: the sheet of `assets/plan.md` (goal, out of scope, the depth proposed with its reason, the estimate, this Done when with the ticket's own items, each criterion's proof method, the design source or "no design source", the open questions). A criterion that differs from the design is asked as `shared/design-parity.md` §1 says: on this sheet, or at once when found later.
-- **Ship (G4.4)**, always: the verdict of `checks.mjs proof`, `review: N/M`, then each outward item on its own answer. A push and PR the plan's answer asked for in words run as `shared/sheets.md` §5a says, only in the session that recorded it; `--hyper` as `shared/hyper.md` says, read when the request asks for it.
+- **Plan (G1.9)**, always: the sheet of `assets/plan.md`, the open questions included. A criterion that differs from the design is asked as `shared/design-parity.md` §1 says: on this sheet, or at once when found later.
+- **Ship (G4.4)**, always: the verdict of `checks.mjs proof`, `review: N/M`, then each outward item on its own answer, or on the standing answer of step 7; `--hyper` as `shared/hyper.md` says, read when the request asks for it.
 - **Ask at once** ([R-ASK-01]) when a blocker stands, in any phase, or an exit of `shared/exceptions.md` fires (read it then). Beyond those: no stop mid-map, since the plan stop is near; after the plan, ask when the ticket's criteria change. Between the stops run on your own, with no check-ins and no question the ticket, the code, git or the project's files can answer (EFF-13).
 
 ## Phases
@@ -90,7 +90,7 @@ Step numbers are the ledger's IDs (`S<n>`); the order follows what each step's e
 
 ## P4 Review (G-VALIDATE, only on a choice)
 
-10. **Review**: One read-only subagent of type `eos-reviewer` over the combined diff (rounds: Done when 3).
+10. **Review** (rounds: Done when 3).
 11. **Before the tests**: the validation sheet only when a choice is open.
 
 ## P5 Tests (G3.4)
@@ -104,7 +104,7 @@ Step numbers are the ledger's IDs (`S<n>`); the order follows what each step's e
 
 ## Finish
 
-15. **Finish**, as `shared/dod.md` says (its §1, §2, §4 and §5, read at this step): every process stopped by PID; every worktree kept and listed; the Kit retro when the QA subagent proved through a bound `e2e_kit` (continued by its ID with `e2e-kit/references/retro.md`; skipped when the owner stopped the run or X-BUDGET fired); `E-Finish-snap`; then one closer (`shared/closer-brief.md` rendered into `subagents/closer-brief.md`, an `eos-executor`) writes `report.md` with each `Done when` item, met or not, with its evidence, the `final-message.md` draft with the PR first and `work/run-note-draft.txt`, and returns at most 15 lines; the main thread reads them, appends `G-DOD`, runs G-LEARN, sets `status` and `next: END`, runs `validate`, prints the final message and writes the run note ([R-LEARN-01]).
+15. **Finish**, as `shared/dod.md` §1 says, the closer's `final-message.md` with the PR first; the Kit retro when the QA subagent proved through a bound `e2e_kit` (continued by its ID with `e2e-kit/references/retro.md`; skipped when the owner stopped the run or X-BUDGET fired).
 
 ## On demand
 
