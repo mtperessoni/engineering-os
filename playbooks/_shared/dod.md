@@ -19,7 +19,7 @@ First, **the owner sees the result** (plan 073, principle 9): print the final me
 
 | ID | Run-hygiene item |
 |---|---|
-| H-1 | Everything this run started is stopped or removed: processes, containers, temporary files ([R-OPS-01], [R-DOCK-01]); its worktrees stay and are listed (§1 step 2). What else stays is listed in the report with why; a machine-wide service the run started but may not stop (Docker Desktop) gets a `process` line with `event: kept` and a `reason`, so it is not counted as an orphan. |
+| H-1 | Everything this run started is stopped or removed: processes, containers, temporary files ([R-OPS-01], [R-DOCK-01]); its worktrees stay and are listed (§1 step 2). What else stays is listed in the report with why; a machine-wide service the run started but may not stop (a container runtime, say) gets a `process` line with `event: kept` and a `reason`, so it is not counted as an orphan. |
 | H-2 | Every outward action had the owner's answer in the session that took it ([R-OUT-01]): each `side_effect` line of an outward action (push, PR, comment, reply, resolve, re-request, description, upload, verdict) has an `answer` line for its item; a commit cites the go-ahead answer. |
 | H-3 | Every fact line of the report and the final message carries its label (the final message passes the label check of run-contract §7 when it is written, §5), and every count they state equals its sheet's (run-contract §7, Labels). |
 | H-4 | Every check whose result feeds a claim ran at the commit the report names; evidence older than a later commit that touched its files was rerun. |
