@@ -6,13 +6,13 @@ The plan is the one file that tells agents what to do, in what order, and which 
 
 ## 1. Parallel writing is the exception
 
-Reading, searching and reviewing parallelize well. Several agents writing to shared code usually do not: Anthropic finds most coding tasks have few truly parallel parts, Cognition keeps "writes single-threaded", Factory finds serial execution with targeted parallelism better. The 16-agent and hundreds-of-agents experiments worked only with a near-perfect automated check and work split by file or test. (confirmed; all cost and quality figures are vendor-reported, and no independent benchmark of parallel against serial builds of a PRD-sized product was found)
+Reading, searching and reviewing parallelize well. Several agents writing to shared code usually do not: most coding tasks have few truly parallel parts, writes are best kept single-threaded, and serial execution with targeted parallelism does better. The 16-agent and hundreds-of-agents experiments worked only with a near-perfect automated check and work split by file or test. (confirmed, plan 053 research; sources in `product-docs.md` Evidence; all cost and quality figures are vendor-reported, and no independent benchmark of parallel against serial builds of a PRD-sized product was found)
 
-So the default is **serial with targeted parallelism**: run a wave in parallel only when §3 holds, and expect to pay 12 to 15 times the tokens of an ordinary session for multi-agent work (confirmed: Factory, Anthropic). The plan sheet shows the estimate. Work of size S takes no plan (`phases/p3-build.md` step 10).
+So the default is **serial with targeted parallelism**: run a wave in parallel only when §3 holds, and expect to pay 12 to 15 times the tokens of an ordinary session for multi-agent work (confirmed, plan 053 research; vendor-reported). The plan sheet shows the estimate. Work of size S takes no plan (`phases/p3-build.md` step 10).
 
 ## 2. The plan file
 
-`docs/product/plans/PLAN-NNN.yaml`, one per TRD; `PLAN-000` is the foundation, and every other plan names it in `after`. YAML, because a model rewrites structured data less than prose, and agents may edit only `status` and `evidence`. (confirmed: Anthropic's harness keeps its feature list in JSON for this reason)
+`docs/product/plans/PLAN-NNN.yaml`, one per TRD; `PLAN-000` is the foundation, and every other plan names it in `after`. YAML, because a model rewrites structured data less than prose, and agents may edit only `status` and `evidence`. (confirmed, plan 053 research: a long-running harness keeps its feature list in JSON for this reason)
 
 ```yaml
 plan: PLAN-003
@@ -34,17 +34,17 @@ tasks:
 log: []                                 # one line per wave end: done, left, next, open decisions
 ```
 
-- **Waves and parallelism are derived, never stored.** A task joins a wave when its `depends_on` are `done`; two tasks share a wave only when their `owns` are disjoint. (confirmed: Spec Kit's `[P]` definition; vendor agent-team guidance: each agent owns different files)
+- **Waves and parallelism are derived, never stored.** A task joins a wave when its `depends_on` are `done`; two tasks share a wave only when their `owns` are disjoint. (confirmed, plan 053 research: a spec toolkit's parallel-task marker; agent-team guidance: each agent owns different files)
 - A task's `context` names the file that holds its rows, plus the PRD README; never a folder.
 - **Coverage check** (read-only, before the sheet): every `REQ` of the phase has at least one task, every task has at least one `REQ`, no `owns` overlap inside a wave, every `acceptance` is a runnable command. A gap is fixed or asked, never dispatched.
-- Only the orchestrator sets `status`, and only on evidence; an executor's "done" is a claim until the check ran. (stale status was a documented failure)
+- Only the orchestrator sets `status`, on the evidence SKILL.md Hard limits require. (stale status was a documented failure)
 
 ## 3. Shape of a run
 
 1. **Foundation first (`PLAN-000`, serial).** Create the real contract files and conventions the TRDs name, review them, freeze them. A change to a frozen contract stops the wave and replans.
 2. **Waves of vertical slices.** Each task: failing test first ([R-TEST-01]), the smallest change, the acceptance command, one commit, evidence recorded. Each executor works in its own worktree.
 3. **Width.** As [R-AGT-01] sets it; human review is the real ceiling. The owner's yes on the plan sheet is the yes for each wave of it (`rules/index.md`, R-AGT-01). (confirmed: vendor documentation recommends 3 to 5 parallel agents)
-4. **Verify per wave, independently.** A reviewer in a fresh context, on a different tier from the executor, reads the combined diff against the `REQ` rows, the contracts and `shared/review-standards.md`, and skips style the linter enforces, because agents grade their own work too kindly and judges favor their own output (confirmed: Anthropic harness research; Panickssery et al.). The proof bars and one review of the combined diff run at slice end (`phases/p3-build.md` step 13).
+4. **Verify per wave, independently.** A reviewer in a fresh context, on a different tier from the executor, reads the combined diff against the `REQ` rows, the contracts and `shared/review-standards.md`, and skips style the linter enforces, because agents grade their own work too kindly and judges favor their own output (confirmed, plan 053 research: harness research; Panickssery et al.). The proof bars and one review of the combined diff run at slice end (`phases/p3-build.md` step 13).
 5. **Wave end.** The orchestrator sets statuses from evidence, appends one `log` line, reads the touched `REQ` rows against the diff (drift), and stops at the end of each slice ([R-DEL-02]).
 6. **Replan after the first slice.** Scopes found by doing the work differ from the first guess (Shape Up). A plan regenerated is cheaper than a plan patched.
 

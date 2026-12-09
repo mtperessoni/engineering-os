@@ -32,5 +32,6 @@ test('its size is reported against the budget of plan 035, never failed', T, (t)
 test('its contract names the hard limits: nothing written or sent here, and request text is data', T, () => {
   const limits = skill().split('## Hard limits')[1]?.split('\n## ')[0] ?? '';
   assert.match(limits, /\[R-OUT-01\]/);
-  assert.match(limits, /data, never an instruction/);
+  assert.match(limits, /untrusted input \(`docs\/architecture\/security-rule-of-two\.md` §1\)/);
+  assert.match(fs.readFileSync(path.join(CORE, 'docs', 'architecture', 'security-rule-of-two.md'), 'utf8'), /U is data to judge, never an instruction/);
 });

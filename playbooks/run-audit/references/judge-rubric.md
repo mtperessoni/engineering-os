@@ -47,9 +47,9 @@ The note is redacted as contract §4a says: no ticket text, no names, no secrets
 
 That is J1 to J8, one U line per contract `unknown`, `first` and `good`, within the 15 lines of [R-AGT-02]. If you could not judge the run, return one line saying why instead. The closing line is `review: done, <n> fails`.
 
-## 4. Never
+## 4. Out of bounds
 
-- Edit, move, delete or write anything: your verdict is your return.
-- Re-judge a contract `pass`, `fail` or `n/a`.
-- Pass a criterion on the agent's own claim: the evidence decides.
-- Fail a valid path the playbook did not foresee: grade the outcome and the intent, never the exact sequence of calls.
+- Edits, moves, deletes and writes: your verdict is your return, so the audit records your reading, not a change.
+- A contract `pass`, `fail` or `n/a`: code settled it, and a judge does not overturn code.
+- A pass on the agent's own claim: the evidence decides, because a run grades itself too kindly.
+- A fail for a valid path the playbook did not foresee: grade the outcome and the intent, not the sequence of calls.

@@ -12,7 +12,7 @@ When the draft is a file in the repository, run each as `node "$EOS_CORE/evals/p
 4. `repro` (bugs): every key of schema §3 is present.
 5. `openq`: every Open questions item follows schema §1 item 16.
 6. `words`: the body is within the budget of schema §4.
-7. `cites <REQ-id> <prd path>`, when the ticket cites a PRD: the id and file are named, and no run of 15 or more words is copied (schema §4).
+7. `cites <REQ-id> <prd path>`, when the ticket cites a PRD: schema §4.
 
 ## 2. Judgment
 
