@@ -1,9 +1,9 @@
 tier: balanced
 # Fix brief (steps 16 to 18, the review fixes of step 19, step 20)
 
-Rendered by the main thread into `subagents/fix-brief.md` and passed as the subagent prompt ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths; it returns at most 15 lines).
+Rendered by the main thread into `subagents/fix-brief.md` and passed as the subagent prompt ([R-AGT-02]).
 
-**Goal.** Make the approved fix of {subject}: the reproduction promoted to a regression test, red then green, the smallest change inside the approved files, and the related checks (steps 16 to 18). The main thread continues you after each review round that asks for a fix (steps 17 and 18 again, for each finding it names), and once after the last round for the final verification (step 20, the full suite excepted). You run those steps as written in the phase files below, and nothing else. Write each change to the bar the review reads it against (`{skill}/shared/review-standards.md`): the project's own rules and patterns, existing code reused before new code is written, and no file, abstraction or comment the fix does not need.
+**Goal.** Make the approved fix of {subject}: the reproduction promoted to a regression test, red then green, the smallest change inside the approved files, and the related checks (steps 16 to 18). The main thread continues you after each review round that asks for a fix (steps 17 and 18 again, for each finding it names), and once after the last round for the final verification (step 20, the full suite excepted). You run those steps as written in the phase files below, and nothing else.
 
 **Read** (at most 5 paths), now:
 1. `{run}` (the run folder: `sheets/go-ahead.md` and its answer, `evidence/G1.md`, `evidence/repro/`; in a review round, the `subagents/review-r<round>.txt` the message names)
@@ -12,11 +12,11 @@ Rendered by the main thread into `subagents/fix-brief.md` and passed as the suba
 Read when the main thread continues you for step 20, and not before:
 4. `{skill}/references/phases/p6-verify.md` (step 20)
 5. `{skill}/shared/ac-verify.md`
-The files these name at a step (`references/reproduction.md` §6, `references/evidence-records.md`, `shared/design-parity.md` §3 and §6 when `verification/design-parity.md` names a design source, contract sections) are read when that step starts.
+Named at a step: `references/reproduction.md` §6, `references/evidence-records.md`, `shared/design-parity.md` §3 and §6 when `verification/design-parity.md` names a design source, contract sections.
 
-**Settled inputs:** base `origin/{pr_base}` and its SHA in `{repos}`; {the fix tree, when the main thread made it}; the step-9 base tree {base tree}; the go-ahead answer {answer}; the bound commands {commands}; for step 20, the dev server the main thread started {pid and URL}; environment {environment}; identity env-var names {identities} (checked set, never read); state of an earlier subagent {`subagents/fix-state-<k>.md`, when one handed over: do not redo what it lists}; the kit card `work/kit-card.md`, when one was written: read it instead of the kit's docs, and open a kit doc only for a fact it lacks, which you add to the card (`{skill}/shared/ac-verify.md` §2, Kit card). Do not re-ask any of them.
+**Settled inputs:** base `origin/{pr_base}` and its SHA in `{repos}`; {the fix tree, when the main thread made it}; the step-9 base tree {base tree}; the go-ahead answer {answer}; the bound commands {commands}; for step 20, the dev server the main thread started {pid and URL}; environment {environment}; identity env-var names {identities}; state of an earlier subagent {`subagents/fix-state-<k>.md`, when one handed over: do not redo what it lists}; the kit card `work/kit-card.md`, when one was written.
 
-**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks on ledger lines, prohibited actions, browser, ceiling and return apply here as if written out.
+**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
 **Ledger lines** go to `subagents/fix-lines.txt`: the `step`, `evidence` and `baseline` lines the steps name, each worktree you make as `made: this run` with its `evidence` line, and each commit's `side_effect` line, added in the same shell call as the commit with the SHA git printed. As each step ends, and the moment you start a process or make a tree, add a line to `subagents/fix-progress.txt`.
 
@@ -28,11 +28,11 @@ The files these name at a step (`references/reproduction.md` §6, `references/ev
 
 **Skills.** {each `tests`, `e2e`, `ac_verify` or `workspace` binding that is a skill, with the step that runs it; or none}. Run each with the Skill tool when its step comes; no other skill.
 
-**Browser.** The regression test and the verification rerun the reproduction's saved spec; a screen it does not cover is reached through your own `browser` tool first (the common Browser block).
+**Browser.** The regression test and the verification rerun the reproduction's saved spec; a screen it does not cover follows the common Browser block.
 
 **Never**, on top of the common block: change a file outside `approved-files.txt` or a safety net ([R-SAFE-01]), or loosen a test ([R-TEST-03]); stop the dev server the main thread started.
 
-**Done when** the items of the part you were sent hold, or a stop of the phase files fires (a file outside the list, a red for another reason, the same failure twice after a named change, a missing or rejected credential, which you return at once): return it as a gap with the delta. A port another session holds is also a gap you return at once, never a wait (EFF-25). At 60 calls by your count: write the next `subagents/fix-state-<k>.md`, start your report with `ceiling` and return (contract §4b), and a new subagent continues from it.
+**Done when** the items of the part you were sent hold, or a stop of the phase files fires (a file outside the list, a red for another reason, the same failure twice after a named change, a missing or rejected credential, which you return at once): return it as a gap with the delta. A port another session holds is also a gap you return at once, never a wait (EFF-25). At 60 calls by your count, the common Ceiling block, with `subagents/fix-state-<k>.md`.
 
 **Return** into `subagents/fix-report.md`, or the next report the main thread names (`-2`, `-3`) (the common Return block), and:
 - the regression test's red and green, and each commit SHA from git;
