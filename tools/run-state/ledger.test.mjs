@@ -1027,8 +1027,41 @@ test('repro_open covers the reproduction only: a failing tool row, a missing blo
   assert.match(moved.stderr, /cannot read HEAD in C:\/w\/fe-x-1/);
 });
 
+// Plan 076: G4 is also a proof gate. The proof records of a clean bug run: its criterion maps to the regression row,
+// no user-facing UI, and an independent review of the HEAD that ships.
+const G4_PROOF = {
+  'intake.md': '# K-1\n\n| ID | Kind | Quote | Source |\n|---|---|---|---|\n| AC-1 | AC | "the cart shows 4" | description |\n',
+  'verification/ac-matrix.md': '| ID | Expected | Method | Evidence | Status |\n|---|---|---|---|---|\n| AC-1 | the cart shows 4 | regression 3/3 (src/cart/cart.test.tsx) | E-AC-1 | confirmed |\n',
+  'verification/design-parity.md': '# Design parity: K-1\nUser-facing UI: no (a pricing rule)\n',
+};
+const G4_REVIEW = () => `review {"round":1,"critical":0,"high":0,"medium":0,"low":0,"result":"clean","head":"${gitIn(G4_WT, 'rev-parse', 'HEAD').stdout.trim()}"}`;
+
+test('a G4 pass on a bug-resolution run is refused while the proof bars fail, unless the line carries open or repro_open', T, () => {
+  const r = batchCli(g4Run(G4_STATE, G4_FILES), G4_BATCH);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /gate G4 pass refused: the proof bars are not met at the shipping SHA \(checks\.mjs proof\)/);
+  assert.match(r.stderr, /ac: /);
+  const withOpen = G4_BATCH.replace('"progress"', '"open":"AC-1 has no matrix row; owner decides at ship","progress"');
+  assert.equal(batchCli(g4Run(G4_STATE, G4_FILES), withOpen).status, 0, 'open names what stays unmet');
+  const repro = G4_BATCH.replace('"progress"', '"repro_open":"G1 stays red; owner decides","progress"');
+  const red = batchCli(g4Run(G4_STATE, RED_FINAL), repro);
+  assert.equal(red.status, 0, `repro_open names the open reproduction, which also leaves its criterion unproven: ${red.stderr}`);
+});
+
+test('a ticket-tester G-AC pass is refused while ac or design fails, unless the line names what stays open', T, () => {
+  const TT_STATE = G4_STATE.replace('playbook: bug-resolution', 'playbook: ticket-tester');
+  const line = 'gate {"id":"G-AC","result":"pass","evidence":"E-G-AC"}';
+  const r = batchCli(g4Run(TT_STATE, {}), line);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /gate G-AC pass refused: the proof bars are not met/);
+  assert.equal(batchCli(g4Run(TT_STATE, {}), line.replace('}', ',"open":"AC-1 not run: no UI runner; on the final sheet"}')).status, 0);
+  assert.equal(batchCli(g4Run(TT_STATE, {}), 'gate {"id":"G-AC","result":"fail","evidence":"E-G-AC","summary":"not met"}').status, 0, 'a fail result');
+});
+
 test('append accepts the G4 pass of a record that shows G1 green, and other gates, results and playbooks are untouched', T, () => {
-  const clean = batchCli(g4Run(G4_STATE, G4_FILES), G4_BATCH);
+  const proved = g4Run(G4_STATE, { ...G4_FILES, ...G4_PROOF });
+  assert.equal(batchCli(proved, G4_REVIEW()).status, 0);
+  const clean = batchCli(proved, G4_BATCH);
   assert.equal(clean.status, 0, clean.stderr);
   const bare = g4Run(STATE, {}); // no record at all
   assert.equal(batchCli(bare, 'gate {"id":"G3","result":"pass","evidence":"E-S1"}').status, 0, 'another gate');
