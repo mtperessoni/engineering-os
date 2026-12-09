@@ -61,7 +61,7 @@ test('the ship sheet shows a suite not run only as kind: none, and the judge\'s 
 
 test('a suite bound as a skill or recipe runs through suite --cmd or suite record; a baseline is recorded as IDs (review round 2)', T, () => {
   assert.match(bug('references', 'phases', 'p6-verify.md'), /`verify\.mjs suite --cmd <command>`.*`verify\.mjs suite record <run> --repo <key> --project <project_file> --output <file> --exit <code>`/);
-  assert.match(read('playbooks', 'feature-development', 'references', 'tests.md'), /A `full_suite` bound as a skill or recipe runs through it.*`verify\.mjs ids test <output file>`/);
+  assert.match(read('playbooks', 'feature-development', 'references', 'tests.md'), /A `full_suite` bound as a skill or recipe runs through it, and its output reaches the row through `verify\.mjs suite record`[^\n]*never retyped/);
   assert.match(shared('workspace.md'), /A baseline is recorded as IDs \(`verify\.mjs ids`\)/);
   assert.match(bug('references', 'phases', 'p6-verify.md'), /its output starts with `git rev-parse HEAD`; `suite record` refuses an output that does not carry the full HEAD SHA/);
 });

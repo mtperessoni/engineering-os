@@ -40,5 +40,6 @@ test('review 1 fixes: standing PR is session-scoped, trees kept everywhere, vali
 
 test('feature-development: validation stops only on a choice, and the map reads what the plan would otherwise guess', T, () => {
   const s = read('feature-development', 'SKILL.md');
-  assert.match(section(s, '## Read', '## Map'), /every design link \(the URL with its frame or node id\)/);
+  assert.match(section(read('feature-development', 'references', 'steps.md'), '## S0 Read', '## P1 Map'), /Every design source link, with the element it points to/);
+  assert.match(section(s, '## S0 Read', '## P1 Map'), /every design source link/);
 });
