@@ -911,6 +911,32 @@ export function validateRun(run, { outwardSince = OUTWARD_SINCE } = {}) {
   return errs;
 }
 
+/** The DoD rows H-1 to H-5 of `shared/dod.md` §2 that the ledger and the run's files decide (plan 075): the run writes its own
+ *  DOD-n rows and pastes these. H-4 (checks ran at the commit the report names) is the run's judgement and is printed so. */
+export function dodRows(run, { outwardSince = OUTWARD_SINCE } = {}) {
+  const entries = readLedger(run).entries;
+  let state = null;
+  try { state = parse(fs.readFileSync(path.join(run, STATE), 'utf8')); } catch { /* no state: H-5 says so */ }
+  const row = (id, what, met) => `| ${id} | ${what} | ${id === 'H-4' ? 'the run\'s judgement' : 'validate (ledger.jsonl)'} | ${met} |`;
+  const last = new Map();
+  for (const e of entries) if (e.kind === 'process') last.set(e.pid ?? e.task_id, e);
+  const up = [...last.values()].filter((e) => e.event === 'started').map((e) => `pid ${e.pid ?? e.task_id}`);
+  const outward = outwardErrors(entries, outwardSince);
+  const files = ['report.md', 'final-message.md'].map((f) => path.join(run, f)).filter((f) => fs.existsSync(f));
+  const labels = labelFailures(run, [], files);
+  const missing = ['intake.md', 'report.md'].filter((f) => !fs.existsSync(path.join(run, f)));
+  const nextOk = ['G-LEARN', 'END'].includes(String(state?.next));
+  const h5 = [...(nextOk ? [] : [`next is ${state?.next ?? 'unset'}`]), ...missing.map((f) => `${f} missing`)];
+  const met = (bad) => (bad.length ? `no: ${bad[0]}${bad.length > 1 ? ` (+${bad.length - 1})` : ''}` : 'yes');
+  return [
+    row('H-1', 'Nothing left running; worktrees listed', met(up.map((p) => `${p} still up`))),
+    row('H-2', 'Every outward action had the owner\'s answer', met(outward)),
+    row('H-3', 'Every fact line carries its label', met(labels)),
+    row('H-4', 'Every check ran at the commit the report names', 'not derived'),
+    row('H-5', 'next is G-LEARN; intake.md and report.md exist', met(h5)),
+  ];
+}
+
 const STATE_TEMPLATE = path.resolve(import.meta.dirname, '..', '..', 'playbooks', '_shared', 'state.yaml');
 const SUBJECT_OK = (s) => typeof s === 'string' && s.trim() === s && s !== '' && s !== '.' && s !== '..' && !/[\\/:*?"<>|\0]/.test(s);
 
@@ -1058,6 +1084,8 @@ function main(argv) {
       console.log('valid');
       const un = uncitedWarning(path.resolve(run));
       if (un) console.log(un);
+      console.log('DoD H rows (from the ledger; paste into report.md):');
+      for (const l of dodRows(path.resolve(run))) console.log(l);
       return 0;
     }
     console.error(USAGE);
