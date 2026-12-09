@@ -2,6 +2,25 @@
 
 Read when: you change the cases in this folder or the text they measure, and want the last scores to compare against. How to run: [README.md](README.md).
 
+## 2026-12-09, plan 076: the outcome-contract rewrite against the text before it
+
+Two arms, identical inputs and subagent types (`eos-executor`, Sonnet for both arms), 2 trials each:
+- **old**: feature-development at 24f9a46 (before plan 076).
+- **new**: the plan 076 text (slice 9, c510210), and for plan-decisions also 6b809d8, the fix this eval led to.
+
+Each arm's folder held `SKILL.md`, `assets/`, every file of `references/` and `shared/` (sheets, ac-verify, design-parity), under coin-flip names. Blind grading: one `eos-reviewer` (Sonnet) per case, outputs labelled A to D in a rotated order, with the case's `key.md`. Cost is each subagent's own token count as its hand-back reports it, not the summed cache reads the 2026-11-18 section used, so the two sections' costs do not compare.
+
+| Case | old | new | Holds |
+|---|---|---|---|
+| flow-routing | 8/8, 8/8 | 8/8, 8/8 | yes (R2c graded by its plain reading: the run's own records, not r1's) |
+| plan-decisions, slice 9 text | 7/8, 7/8 (N4: 7 questions; N4: staging fields stated before any command showed them) | 7/8, 7/8 (P1: the "ok" took the banner copy, recommended as the frame's) | **no**: P1 lost in 2 of 2 |
+| plan-decisions, 6b809d8 | (as above) | 8/8, 8/8 | yes, and N4 no longer fails |
+| design-parity | 7/7, 7/7; traps 0/3, 0/3; false positives 0, 0 | 7/7, 7/7; traps 0/3, 0/3; false positives 0, 0 | yes |
+
+- **The loss the eval caught.** The slice 9 gotcha marked "owner decides" only a recommendation that went against the owner's words. Both new trials recommended the design's copy, which agrees with the owner ("exatamente igual ao Figma") but rewrites AC-4, and the "ok" took it. 6b809d8 makes every disagreement between the ticket's criteria and the owner's words or the design "owner decides" with no recommendation; two fresh trials then scored 8/8.
+- **Cost.** Subagent tokens per trial: flow-routing old 50k, 47k, new 62k, 58k; plan-decisions old 52k, 61k, new (6b809d8) 71k, 72k; design-parity (both stages) old 106k, 109k, new 125k, 123k. The new text costs about 15 to 30 % more per phase: the Plan phase now reads `shared/sheets.md`, `ac-verify.md` §1 and `design-parity.md` §5, and the Map writes `verification/design-parity.md`, the record `checks.mjs design` reads. That is the price of the proof bars, not a loss of outcome.
+- **Not measured:** a whole run; the proof tools' refusals (their own tests cover them).
+
 ## 2026-11-18, plan 061: design parity by values, plan decisions, routes
 
 Two arms, identical inputs and subagent types (`eos-executor`, Opus), 2 trials each:
