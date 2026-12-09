@@ -50,10 +50,12 @@ function drivesPage(text, file) {
 }
 const SPEC_IN_SHELL = /(?:cat\s*>+|>+|Set-Content\s+(?:-Path\s+)?|Out-File\s+(?:-FilePath\s+)?|tee\s+)\s*["']?([^\s"'|;&>]+\.spec\.[cm]?[jt]sx?)/i;
 // A command segment that starts the browser runner, after `cd`, `&&` or env assignments; a script that only names it
-// does not. Quoted text is blanked first, so a pattern inside a script (`/playwright test/`) is no command.
-// Generic: a tool given the `test` verb and a spec file (not this runtime's own `node --test`; a bare `<tool> test:e2e` may be a
-// backend's), or a package script named `run` of the kit. A machine's runner command without a file is a `specrun` row.
-const SPEC_RUN = { test: (seg) => (checkKindOf(seg) === 'test' && /\.spec\.\w+/.test(seg) && !/^(?:rtk\s+)?(?:proxy\s+)?node\s+--test\b/.test(seg)) || /^(?:rtk\s+)?(?:\w+=\S*\s+)*[\w.-]+\s+run\s+run\b/.test(seg) || SIG.specrun.some((re) => re.test(seg)) };
+// does not. Quoted text is blanked first, so a pattern inside a script (`/<tool> test/`) is no command.
+// Generic: a tool given the `test` verb and a spec file under a browser spec folder (not this runtime's own `node --test`; a bare
+// `<tool> test:e2e`, or a backend's unit spec outside such a folder, may be no browser work), or a package script named `run` of
+// the kit. A machine's runner command without a file, or its own spec folder, is a `specdir` or `specrun` row.
+const underSpecDir = (seg) => seg.split(/\s+/).some((t) => /\.spec\.\w+$/.test(t) && SPEC_DIR.test(t));
+const SPEC_RUN = { test: (seg) => (checkKindOf(seg) === 'test' && underSpecDir(seg) && !/^(?:rtk\s+)?(?:proxy\s+)?node\s+--test\b/.test(seg)) || /^(?:rtk\s+)?(?:\w+=\S*\s+)*[\w.-]+\s+run\s+run\b/.test(seg) || SIG.specrun.some((re) => re.test(seg)) };
 const runsSpec = (cmd) => { SIG_ABSENT?.(); return String(cmd).replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""').split(/[;&|\n]+/).some((seg) => SPEC_RUN.test(seg.trim())); };
 // The return's own line, at a line start as agents write it (`- browser: used`, `- **browser: used** (specs)`,
 // `**Browser:** not used, <reason>`); a sentence that quotes the rule mid-line, or the brief's template line, does not count.
