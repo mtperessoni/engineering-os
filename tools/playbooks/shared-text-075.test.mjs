@@ -90,3 +90,9 @@ test('the contract keeps a pointer for each moved part, and the moved parts are 
   assert.match(c, /`eos-main-tier` \(\[R-AGT-03\]\), which the session's launcher sets/);
   assert.doesNotMatch(c, /\/model sonnet|says so once, with the switch/);
 });
+
+// Slice 9: a partial close or a run parked at its ship sheet still keeps what its specs built.
+test('Finish runs the retro spec-commit and catalog parts for a partial close or a run parked at ship', T, () => {
+  const order = shared('dod.md').split('## 1. Order')[1].split('## 2.')[0];
+  assert.match(order, /A run that closes `partial` or parks at its ship sheet still runs the retro's spec-commit and catalog parts; a change that needs the code gate waits as a harvest item/);
+});
