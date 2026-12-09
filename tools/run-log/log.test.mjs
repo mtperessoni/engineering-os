@@ -8,11 +8,8 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { digestLines, summaryOf, subjectOf, digestFile, writeDigest, appendNote, catchup, runHook, classifyCheck, checkOf, toYaml, redactText, auditNudge, useCheckSignatures } from './log.mjs';
 
 // Core holds only generic check shapes; the sample commands below name a machine's own runners, which a machine lists as rows.
-const MACHINE_CHECKS = [
-  String.raw`test	(?:^|[\s/])(?:jest|vitest|mocha|pytest)\b|\bplaywright\s+test\b|gates\.sh\s+(?:one|offline|test)\b`,
-  String.raw`lint	eslint\b|gates\.sh\s+lint`,
-  String.raw`typecheck	(?:^|[\s/])tsc\b`,
-].join('\n');
+// The rows come from a fixture file, as a machine's come from <Vault>/local/check-signatures.txt.
+const MACHINE_CHECKS = fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'check-signatures.txt'), 'utf8');
 useCheckSignatures(MACHINE_CHECKS);
 
 const T = { timeout: 10000 };
@@ -227,6 +224,24 @@ test('classifyCheck: Core alone knows generic shapes; a machine\'s runner is a r
     useCheckSignatures('test\t^quux\\b');
     assert.equal(classifyCheck('quux a.bin'), 'test');
   } finally { useCheckSignatures(MACHINE_CHECKS); }
+});
+
+test('classifyCheck: an absent list says so once, never fails; a reader is no check even behind a runner prefix', T, () => {
+  const seen = [];
+  try {
+    useCheckSignatures(null, { warn: (m) => seen.push(m) });
+    assert.equal(classifyCheck('quux a.bin'), null);
+    assert.equal(classifyCheck('quux b.bin'), null);
+    assert.equal(classifyCheck('zork run test'), 'test', 'a generic shape still classifies');
+    assert.deepEqual(seen, ['no check-signatures.txt: generic shapes only'], 'one line');
+    for (const c of ['mkdir -p e2e test', 'rtk git log --grep build', 'rtk grep -rn lint src', 'echo test']) assert.equal(classifyCheck(c), null, c);
+  } finally { useCheckSignatures(MACHINE_CHECKS); }
+});
+
+test('classifyCheck: with the machine\'s rows the registered projects\' own bound commands keep their kinds', T, () => {
+  const probes = [['zork run test -- a', 'test'], ['bash scripts/gates.sh one src/a.ts', 'test'], ['bash scripts/gates.sh offline', 'test'], ['node node_modules/.bin/eslint src', 'lint'],
+    ['node node_modules/typescript/bin/tsc --noEmit', 'typecheck'], ['npx tsc --noEmit', 'typecheck'], ['uv run mypy src', 'typecheck'], ['npm run build', 'build']];
+  for (const [cmd, kind] of probes) assert.equal(classifyCheck(cmd), kind, cmd);
 });
 
 test('classifyCheck: runners, not mentions', T, () => {

@@ -1,0 +1,4 @@
+test	(?:^|\s)(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b|(?:^|[\s/])(?:jest|vitest|mocha|pytest)\b|\bplaywright\s+test\b|gates\.sh\s+(?:one|offline|test)\b
+lint	(?:^|[\s/])eslint\b|gates\.sh\s+lint
+typecheck	(?:^|[\s/])tsc\b|(?:^|[\s/])mypy\b
+build	(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?build\b|\bnx\s+build\b
