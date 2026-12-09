@@ -468,7 +468,7 @@ const INSTALLED_SKILL = /\/skills\/[\w-]+\/(skill\.md|references\/|shared\/|asse
 const GIT_TREE = /\bgit\s+(?:-C\s+\S+\s+)?worktree\s+(?:add|remove|prune|list)\b|Win32_Process|Get-CimInstance/;
 const GIT_GREP = /\bgit\s+(?:-C\s+\S+\s+)?grep\b/;
 const GIT_WRITE = /\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|add|merge|rebase|cherry-pick|tag|fetch|pull|clone|switch|checkout|reset|stash|restore|rm|mv|apply|am)\b|\bgh\s+(?:pr|issue|api|release)\b/;
-const FORMAT_WRITE = /prettier[^\n|;&]*--write|eslint[^\n|;&]*--fix/;
+const FORMAT_WRITE = /\S+\s[^\n|;&]*--(?:write|fix)\b/; // any formatter or fixer run in write mode
 const BROWSER_TOOL = /tools\/browser\//;
 const PLAYBOOK_CMD = /\$\{?eos_core\}?\/+(playbooks|rules|agents|docs)\/|engineering-os\/+(playbooks|rules|agents|docs)\//;
 const RUN_PATH = /\/tickets\/[^\s"']+\/runs\//;
@@ -973,7 +973,7 @@ export function analyseSession(file, sig = NO_SIG) {
   out.stacks = []; out.stack_iv = [];
   const isStart = (c) => c.cmd !== null && !c.check.length && !c.denied && (isBg(c) || /Start-Process|nohup|\bstart\s+\/b/i.test(c.cmd)) && c.stmts.some((s) => !READER.test(s) && (STACK_START.test(s) || sig.stack.some((re) => re.test(s))));
   const stops = calls.filter((c) => !c.denied && (c.name === 'TaskStop' || c.name === 'KillShell' || (c.cmd !== null && c.stmts.some((s) => STACK_STOP.test(s)))));
-  const uses = calls.filter((c) => !c.denied && !isStart(c) && (c.check.length || /^mcp__browser__|playwright/i.test(c.name)) && LOCAL_TARGET.test(JSON.stringify(c.input)));
+  const uses = calls.filter((c) => !c.denied && !isStart(c) && (c.check.length || /^mcp__browser__/i.test(c.name) || (sig.browser ?? []).some((re) => re.test(c.name))) && LOCAL_TARGET.test(JSON.stringify(c.input)));
   const starts = calls.filter(isStart);
   starts.forEach((s, i) => {
     const stop = stops.find((x) => x.ts > s.ts);

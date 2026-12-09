@@ -184,6 +184,14 @@ test('checks: a lint or type check the project did not bind is a row "not run: n
   assert.ok(r.notes.some((n) => /^Type check: not run: no typecheck_cmd bound/.test(n)));
 });
 
+test('checks: an unbound regression test is a problem and its note says to bind it, not to list it as a default', T, () => {
+  const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('  test_cmd: { fe: "runner <path>" }\n', '') });
+  const r = checks(f, fakeExec(RED_AT_BASE).exec);
+  assert.ok(r.notes.some((n) => n === 'Regression test: not run: no test_cmd bound: bind it, G4 fails without it'), r.notes.join(' | '));
+  assert.ok(r.problems.some((p) => /^Regression test: no test_cmd bound/.test(p)), 'G4 fails on it');
+  assert.ok(!r.notes.some((n) => /^Regression test:.*as a default/.test(n)));
+});
+
 test('checks: the related tests are every test that imports a touched file (step 18), not only the approved list', T, () => {
   const f = fixture({ ledger: [BASELINE()] });
   put(f.run, 'approved-files.txt', 'src/cart/cart.ts\n');
