@@ -9,7 +9,7 @@ Facts (no answer needed)
 - Inputs that were defaults: {each ({label}, {evidence ID}) | none ({label}, E-G1)}.
 - Ticket: {status; claims as read, e.g. "released in 2.4": not yet checked | none} ({label}, E-S4).
 - Context map: {the symptom's path in one line}, work/context-map.md ({label}, E-S7).
-- Outside the project: {none: {why} | producer or dependency: what the run needs from it, owner {team}, meanwhile {what the run does}; state {state}} ({label}, {evidence ID}).
+- {Only with an item} Outside the project: {producer or dependency: what the run needs from it, owner {team}, meanwhile {what the run does}; state {state}} ({label}, {evidence ID}).
 - Defaults taken and deviations, other than the inputs above: {each, with the fact it rests on ({label}, {evidence ID}) | none ({label}, E-S3)}.
 - No tracked file changed and nothing was posted: the main-checkout recheck of `references/phases/p0-start.md` step 5 ({label}, E-S5, E-S5-{n}).
 - Worktrees: the test and its output are in evidence/repro/ and out of the tree; the detached trees this run made stay until the ticket is merged ({label}, E-S11-1).
