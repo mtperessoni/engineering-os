@@ -22,8 +22,6 @@ A merged PR would differ in four places: `Route: post-merge`, no verdict body, i
 
 Run: pr-web-41/runs/pr-review-20261204-3fa1. review: 1/5. Route: first. (confirmed, E-P1.7)
 
-Written in English; the owner gets a short summary in the owner's language.
-
 Facts (no answer needed; every line ends with its label, contract §7)
 - PR: web, feat/SHOP-212-coupons into main, state open, merge base 4b7d10e9c2aa, head 9c41e07ab2d3. Head moved since the previous round: first round. Head compared with the newest existing review: unchanged. (confirmed, E-P1.9)
 - Range reviewed: from dependency head 51ad0c3e9b17, stacked on web#40 (open). (confirmed, E-P1.9)
