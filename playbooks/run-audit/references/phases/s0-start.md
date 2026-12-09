@@ -5,7 +5,7 @@ Read when the run starts.
 ## S0 Period and project
 
 0. Read `shared/run-contract.md` by section: §1 now, §4 at step 2, §5 and §6 when a step names them. The steps below add only what is specific to an audit of runs.
-1. **Project.** Resolve it as contract §1 says. The runs audited are the project's: `<artifacts>*/runs/`. From the Core checkout, a project's runs are read only when the owner named it in the request, by its repository name; say which and why in the scope line ([R-PROJ-01]). With no project named, ask, and read nothing meanwhile. The run folder and every output live in that project's `<artifacts>` root, never in Core.
+1. **Project.** Resolve it as contract §1 says. The runs audited are the project's: `<artifacts>*/runs/`. From the Core checkout, the project is the one the owner named, by its repository name (SKILL.md Hard limits and Stops); say which and why in the scope line, and read nothing before it is named. The run folder and every output live in that project's `<artifacts>` root, never in Core.
 2. **Run state** (contract §4): subject `run-audit`. Resume an open `run-audit-r*` at its `next:`; otherwise start the next `N`, with `previous:` set to the last closed audit. The run folder holds:
     - `evidence/collect.json` (the code pass) and `evidence/labels.jsonl` (the owner's labels);
     - `subagents/`: the judges' briefs and verdict files;

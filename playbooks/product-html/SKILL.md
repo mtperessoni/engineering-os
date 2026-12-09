@@ -29,12 +29,12 @@ The pages the owner asked for exist in the repository's `.product-view/`, render
 - Nothing under the target's `docs/product/` changes, because those documents carry the product playbook's state; a problem the renderer reports is fixed there through `/product`. Held by the renderer, which writes only `.product-view/`; prose only for an edit by hand.
 - No HTML is written or patched by hand, because a hand-made page has no stamp and drifts from its source. Prose only.
 - Pages are rendered only when the owner asks. Held by the install, which gives a draft skill `disable-model-invocation: true` (`tools/install-skill.mjs`).
-- A page is committed, pushed or published only on the owner's request ([R-OUT-01]); the folder carries its own ignore file, so rendering changes no tracked file.
+- Rendering changes no tracked file, because the folder carries its own ignore file; a page leaves the machine only under [R-OUT-01].
 
 ## Gotchas
 
 - A page is a snapshot: it goes stale when the target's `docs/product/` changes after it; `--status` names the stale pages, `--refresh` rewrites only those. Origin: the renderer's design, 2026-11-17.
-- A `.product-view` folder that is not the renderer's is refused with exit 2: it is someone's own folder, so ask; never delete it. Origin: the renderer's guard (`tools/product-html/cli.mjs`).
+- A `.product-view` folder the renderer refuses is someone's own folder, so it is never deleted to make room. Origin: the renderer's guard (`tools/product-html/cli.mjs`).
 
 ## Stops
 
@@ -56,7 +56,7 @@ The pages the owner asked for exist in the repository's `.product-view/`, render
 
 ## 2. Render
 
-`node "$EOS_CORE/tools/product-html/cli.mjs" --repo <the session's repository root> <flag>`. On exit 1 (the target has no `docs/product/INDEX.md`), say so and point to `/product`; on exit 2, show its list or message and ask which.
+`node "$EOS_CORE/tools/product-html/cli.mjs" --repo <the session's repository root> <flag>`. On exit 1 (the target has no `docs/product/INDEX.md`), say so and point to `/product`; on exit 2, show its list or message and ask (Stops).
 
 ## 3. Hand back
 

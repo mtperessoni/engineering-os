@@ -59,4 +59,4 @@ The data traps live in the capability docs of the template:
 - **A console log in UTF-16.** PowerShell's `>` writes UTF-16 on Windows PowerShell 5.1, so a later `grep` finds nothing: run through `npm run run`, which writes UTF-8.
 - **A dev-server overlay iframe** swallows clicks on a local stack: hidden by `support/page-prep.ts`.
 - **A cookie or consent banner** covers footer buttons at common viewports: preset its consent flag (`LOCAL_STORAGE_PRESETS`) or decline it once in the login.
-- **A stale PID file** led a run to stop another process: a PID file outlives its process and the PID is reused ([R-OPS-01]).
+- **A stale PID file** led a run to stop another process: a PID file outlives its process and the PID is reused, so stop only the PID the run recorded when it started the process ([R-OPS-01]).
