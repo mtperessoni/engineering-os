@@ -12,11 +12,11 @@ const pb = (...p) => fs.readFileSync(path.join(CORE, 'playbooks', ...p), 'utf8')
 // O11: open questions are a list of defaults; every question stays, none is a silent default.
 test('O11: the plan, go-ahead and pre-flight sheets list each question with its default and a one-line reason', T, () => {
   const plan = pb('feature-development', 'assets', 'plan.md');
-  assert.match(plan, /\*\*Open questions\*\* \(a list of defaults: [^)]*only the numbers you change/);
+  assert.match(plan, /\*\*Open questions\*\* \(a list of defaults, each with a one-line reason: [^)]*only the numbers you change/);
   assert.match(plan, /Default A: \{one-line reason\}/);
   assert.match(plan, /\(owner decides\)/, 'a question the owner decides keeps no default');
   const g = pb('bug-resolution', 'assets', 'go-ahead.md');
-  assert.match(g, /Choices, as defaults \(each item names its default and a one-line reason; answer only the numbers you change\)/);
+  assert.match(g, /Choices, as defaults \(answer only the numbers you change\)/);
   assert.match(g, /Default \{letter\}: \{one-line reason\}/);
   assert.match(g, /^4\. Acceptance criteria/m, 'no item is removed');
   const p1 = pb('bug-resolution', 'references', 'phases', 'p1-reproduce.md');

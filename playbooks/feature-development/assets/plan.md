@@ -8,14 +8,14 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 **Estimate:** {minutes} min ({what drives it, from `shared/estimating.md`}), one PR per repository.
 **Done when:** every AC below is proved in the tests phase; review has no open Critical or High; the full suite shows no new failure.
 
-**Open questions** (a list of defaults: each names its default and a one-line reason; reply ok to take them all, or only the numbers you change; the owner-decides ones and those that change what is built come first):
+**Open questions** (a list of defaults, each with a one-line reason: reply ok to take them all, or only the numbers you change; the owner-decides ones and those that change what is built come first):
 1. {Question.} Default A: {one-line reason}. A) {option} B) {option}
 {Each AC whose data or identity the map could not name is a question here, never found in Tests.}
 {A question whose recommended option goes against the owner's words in the request (the request says "exactly like the design" and the ticket's copy differs) is written with "(owner decides)" in place of a recommendation, so an "ok" does not take it.}
 
 {No open question: write "none" and "Reply ok to start."}
 
-Reply like "1B, ok": the numbers you change, the rest as defaults. A change you ask for is applied and the run goes on.
+Reply like "1B, ok". A change you ask for is applied and the run goes on.
 
 **Today:** {how it works now, with file:line} ({label})
 **Per AC:** AC-1 {behaviour, in the ticket's words}: map item {n} ({label}); what the map lacks is added here.
