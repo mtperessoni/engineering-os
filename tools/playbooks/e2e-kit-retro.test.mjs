@@ -4,9 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const T = { timeout: 5000 };
+const T = { timeout: 20000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(CORE, ...p), 'utf8');
 const retro = () => read('playbooks', 'e2e-kit', 'references', 'retro.md');
@@ -136,4 +138,50 @@ test('a changed ticket-folder file is versioned as .r<N>, and ticket runs name t
   assert.match(r, /Runs of a ticket folder name their spec files, never the folder/);
   const w = read('playbooks', 'e2e-kit', 'assets', 'kit-template', 'docs', 'writing-a-spec.md');
   assert.doesNotMatch(w, /npm run run -- specs\/tickets\/<KEY> /);
+});
+
+// Plan 075 slice 9: the kit keeps what runs build.
+test('a run that closes partial or parks at its ship sheet still runs the spec-commit and catalog parts, with no stack', T, () => {
+  const r = retro();
+  assert.match(r, /\*\*A run that closes `partial` or parks at its ship sheet\*\* also runs the spec-commit and catalog parts[^\n]*starts no stack for them/);
+  assert.match(r, /A change that needs the code gate waits for a retro with a stack, as a harvest item/);
+  assert.match(r, /a helper a spec imports from another ticket folder, and a ticket folder still untracked in the kit, each read from what `npm run check` prints and each a harvest item/);
+  assert.doesNotMatch(r, /Why: on 2026-12-08/);
+  assert.match(r, /Evaluation override\*\* \(`shared\/resume\.md` §5\)/);
+  assert.match(read('playbooks', 'bug-resolution', 'references', 'phases', 'finish.md'), /a run that closes `partial` or parks at its ship sheet runs its spec-commit and catalog parts/);
+});
+
+test('the kit template check prints cross-ticket imports, fixed-time waits and an untracked ticket folder, and exits 0', T, () => {
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-kit-harvest-'));
+  try {
+    const git = (...a) => spawnSync('git', ['-C', kit, ...a], { encoding: 'utf8', windowsHide: true });
+    fs.mkdirSync(path.join(kit, 'scripts'));
+    for (const k of ['A-1', 'B-2']) fs.mkdirSync(path.join(kit, 'specs', 'tickets', k), { recursive: true });
+    fs.copyFileSync(path.join(CORE, 'playbooks', 'e2e-kit', 'assets', 'kit-template', 'scripts', 'check-kit.mjs'), path.join(kit, 'scripts', 'check-kit.mjs'));
+    fs.writeFileSync(path.join(kit, 'catalog.md'), '# Catalog\n');
+    fs.writeFileSync(path.join(kit, 'specs', 'tickets', 'B-2', 'helper.ts'), "export const wait = () => new Promise((r) => setTimeout(r, 2000));\n");
+    fs.writeFileSync(path.join(kit, 'specs', 'tickets', 'A-1', 'a.spec.ts'), "import { wait } from '../B-2/helper';\nawait wait();\n");
+    git('init', '-q');
+    git('add', 'scripts', 'catalog.md', 'specs/tickets/B-2');
+    const r = spawnSync(process.execPath, [path.join(kit, 'scripts', 'check-kit.mjs')], { encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /harvest: specs.tickets.A-1.a\.spec\.ts:1: imports another ticket folder \(B-2\)/);
+    assert.match(r.stdout, /harvest: specs.tickets.B-2.helper\.ts:1: fixed-time wait/);
+    assert.match(r.stdout, /harvest: specs\/tickets\/A-1: ticket folder not tracked/);
+    assert.doesNotMatch(r.stdout, /B-2: ticket folder not tracked/);
+  } finally {
+    fs.rmSync(kit, { recursive: true, force: true });
+  }
+});
+
+// Plan 075 slice 10b: the kit's guides name a component library, an API protocol and one product's domain word only generically.
+test('the kit guides name no component library, API protocol or one product\'s domain word', T, () => {
+  const refs = path.join(CORE, 'playbooks', 'e2e-kit', 'references');
+  const text = (f) => fs.readFileSync(path.join(refs, f), 'utf8');
+  assert.match(text('ui-traps.md'), /a component library that renders an offscreen copy for screen readers/);
+  assert.doesNotMatch(text('ui-traps.md'), /Ant Design|rc-select|property's or tenant's|Field kit eval, 2026-12-02/);
+  assert.doesNotMatch(text('harvest.md'), /property or tenant|tenant, property/);
+  for (const f of ['api-kit.md', 'architecture.md']) assert.doesNotMatch(text(f), /GraphQL error|GraphQL client|GraphQL call|BFF/, f);
+  assert.match(text('api-kit.md'), /for example a query-language API or a REST service/);
+  assert.match(read('playbooks', 'e2e-kit', 'SKILL.md'), /\(for example a query-language API or a REST service\) gets/);
 });
