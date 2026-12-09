@@ -4,7 +4,7 @@ Read when: a spec works in a tenant (a property, an organisation, an account) ot
 
 ## Interface
 
-- `capabilities/tenant.ts:51`: `user.tenant.current()`, `user.tenant.choose(name)`, `user.tenant.headers(name)` (the headers for an API call in a tenant other than the home).
+- `capabilities/tenant.ts:52`: `user.tenant.current()`, `user.tenant.choose(name)`, `user.tenant.headers(name)` (the headers for an API call in a tenant other than the home).
 - `capabilities/tenant.ts:23`: `chooseTenant(page, name)`. It skips when the page is already there, chooses through the app, then reads the tenant back. A tenant the page does not show afterwards throws `TENANT_NOT_REACHED`, which is an identity's scope problem, not a missing row. A tenant asked while `adapter.tenant` is not filled throws `CAPABILITY_NOT_ADAPTED: tenant`.
 - Sign-in puts each identity in its `home` (`identities.ts`), so most specs never call `choose`. Set a `home` only once `adapter.tenant` is filled.
 - `capabilities/tenant.ts:39`: `verifyHome(page, identity)`. The setup runs it after the default identity's sign-in. It reads the tenant again for up to 15 s, because a single-page app shows it after the load event. A page still not in the identity's home then throws `TENANT_MISMATCH` (`capabilities/headers.ts:23`), naming the identity, the tenant it landed in and its home, instead of a missing row after a long wait.
