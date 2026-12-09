@@ -19,6 +19,8 @@
 //                                                                  (a `local: true` binary may be absent on this machine);
 //                                                                  a `layout: 2` run: the layout of layout.mjs (plan 012)
 // `append` refuses a batch whose `gate` line G4 passes on a bug-resolution run while `checks.mjs g4` fails (plan 051), unless the line carries `repro_open`, which still needs every other row of the verify.mjs block clean (plan 073).
+// Plan 076: it refuses a feature-development G3.4 pass while `checks.mjs proof` fails, unless the line carries `open`, and a
+// ticket-tester gate line whose `verdict` differs from `checks.mjs verdict` (PROOF_GATES).
 // It also refuses a bug-resolution G1 pass while `checks.mjs g1` fails, and a G2 pass with no G1 pass and no owner answer on G-REPRO (plan 056).
 // `append` prints one `warning: another session ...` line when a different session wrote to the run less than 30 minutes
 // earlier (plan 052 D3, relaxed: the lines are written, the exit code is unchanged); a line with `takeover: true` silences it.
@@ -37,6 +39,7 @@ import { resolveFor } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
 import { uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { blockProblems, headProblems } from './verify.mjs';
+import { proofCheck, verdictOf } from './proof.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
 
@@ -440,6 +443,30 @@ function g4Refusal(run, objs) {
   if (problems.length) throw new Error(['gate G4 pass refused: the record of the final verification fails its check (checks.mjs g4); fix the record, or add repro_open to the gate line and put that item on the ship sheet', ...problems.map((p) => `  ${p}`)].join('\n'));
 }
 
+// Plan 076 slice 5: the gate of each playbook whose pass the proof bars hold (`checks.mjs proof`). A playbook rewrite that
+// renames its gate changes it here; bug-resolution's G4 keeps its own refusal (g4Refusal).
+export const PROOF_GATES = { 'feature-development': ['G3.4'] };
+/** A proof gate passes only with the proof bars met at the shipping SHA, or with `open` naming what stays unmet for the
+ *  owner at ship (outcome-contract.md §2: a bar without its evidence is named, never passed silently). A ticket-tester gate
+ *  line that states a `verdict` must state the one its records give (`checks.mjs verdict`). */
+function proofRefusal(run, objs) {
+  const gates = objs.filter((o) => o.kind === 'gate');
+  if (!gates.length) return;
+  let playbook;
+  try { playbook = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook; } catch { return; }
+  const ids = PROOF_GATES[playbook] ?? [];
+  const pass = gates.find((o) => ids.includes(o.id) && o.result === 'pass' && !(typeof o.open === 'string' && o.open.trim()));
+  if (pass) {
+    const problems = proofCheck(run, { extra: objs }).problems;
+    if (problems.length) throw new Error([`gate ${pass.id} pass refused: the proof bars are not met at the shipping SHA (checks.mjs proof); meet them, or name on the gate line what stays open (open: "<what the ship sheet carries>") so the owner decides at ship`, ...problems.map((p) => `  ${p}`)].join('\n'));
+  }
+  if (playbook !== 'ticket-tester') return;
+  for (const o of gates.filter((x) => typeof x.verdict === 'string' && x.verdict.trim())) {
+    const { verdict } = verdictOf(run);
+    if (o.verdict.trim().toUpperCase() !== verdict) throw new Error(`gate ${o.id}: verdict ${o.verdict} refused: the records give ${verdict} (checks.mjs verdict); state that verdict, or fix the record it comes from`);
+  }
+}
+
 /** Ticket fidelity of a bug-resolution run (plan 056): a G1 pass needs `checks.mjs g1` clean, and a G2 pass needs a G1 pass
  *  or the owner's own answer on G-REPRO (an answer line on sheet repro without assumed: true). */
 function fidelityRefusal(run, objs) {
@@ -579,6 +606,7 @@ export function appendMany(run, items, opts = {}) {
   if (bad.length) throw Object.assign(new Error(`label check failed, nothing appended: ${bad.length} line(s)`), { labelLines: bad });
   g4Refusal(run, view);
   fidelityRefusal(run, view);
+  proofRefusal(run, view);
   answerRefusal(run, objs, opts.transcripts, session); // the source lines: `unverified` must land on what is written
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }

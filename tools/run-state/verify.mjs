@@ -9,7 +9,11 @@
 //     imports a touched file), the type check, lint and build, each failure compared by its ID with the run's `baseline`
 //     line; the full-suite row stays as it was, or `pending`. A row recorded passing at this HEAD, with a clean tree and the same
 //     command, is reused and printed (`reused <check>`); G1's red at the base stands when the test file is G1's byte for byte and
-//     its build is the base SHA; a base SHA missing from state.yaml is the merge base with the PR base, taken from git and printed
+//     its build is the base SHA; a base SHA missing from state.yaml is the merge base with the PR base, taken from git and printed.
+//     Plan 076: `--mode change` (the default for a run that is not bug-resolution's) has no regression row and must run the
+//     touched-flow e2e instead; `--specs` (criterion tests, through test_cmd) and `--e2e` (touched-flow and parity specs, through
+//     the e2e binding or `--e2e-cmd`) list one spec per line, each run `--spec-runs` times (default 1) as its own `Spec <path>`
+//     row, which `checks.mjs ac` and `design` map to. Every row ends with the SHA it ran at (`At`).
 //   node verify.mjs suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--timeout-min <m>] [--out <dir>]
 //     the full suite once at HEAD, refused while a `process` line of the run is still up (EFF-09); stamps its SHA, so a
 //     commit after it makes G4 ask for a rerun
@@ -26,8 +30,15 @@ import { readLedger, append } from './ledger.mjs';
 
 export const ROWS = ['Regression test', 'Related tests', 'Type check', 'Lint', 'Build', 'Full suite'];
 const SUITE = 'Full suite';
-// Rows that never pass G4 as `not run`, unless their binding is `kind: none` (the project's own choice).
-const MUST_RUN = new Set(['Regression test', SUITE]);
+const FLOWS = 'Touched-flow e2e';
+// Plan 076 slice 5: a run that is not a bug's (feature-development, ticket-tester) has no reproduction to rerun; the
+// touched flows' e2e takes its place among the rows that must run.
+export const CHANGE_ROWS = ['Related tests', 'Type check', 'Lint', 'Build', FLOWS, SUITE];
+// Rows that never pass the proof as `not run`, unless their binding is `kind: none` (the project's own choice).
+const MUST = { bug: new Set(['Regression test', SUITE]), change: new Set([FLOWS, SUITE]) };
+const MUST_RUN = MUST.bug;
+/** The verify mode of a run: `bug` for bug-resolution (and a state.yaml that names no playbook), else `change`. */
+export const modeOf = (state) => (!state?.playbook || state.playbook === 'bug-resolution' ? 'bug' : 'change');
 const TEST_FILE = /[\w@.\/\\-]+\.(?:spec|test|cy)\.\w+|[\w@.\/\\-]*test_[\w.-]*\.py\b|[\w@.\/\\-]+_test\.(?:py|go)\b|[\w@.\/\\-]+_spec\.rb\b/g;
 const E2E = /(^|\/)e2e\/|\.e2e\.|\.cy\./;
 const PLACEHOLDER = /<[A-Za-z][\w-]*>/;
@@ -39,6 +50,8 @@ const sha12 = (s) => String(s ?? '').trim().slice(0, 12);
 const readIf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : null);
 const cell = (s) => String(s).replace(/\|/g, '/').replace(/\n/g, ' ');
 const isTestFile = (f) => { const m = f.match(new RegExp(TEST_FILE.source)); return (m && m[0] === f) || /(^|\/)__tests__\/.+\.[cm]?[jt]sx?$/.test(f); };
+/** A test, an e2e spec or a file under a test folder: what may change after a review without a new round (plan 076). */
+export const isTestPath = (f) => isTestFile(norm(f)) || E2E.test(norm(f)) || /(^|\/)(?:tests?|__tests__|e2e|specs?)\//.test(norm(f));
 
 /** The shell every check runs in: Git's bash on Windows, found from git itself (never the `bash` on PATH, which can be
  *  WSL's), else bash or sh. */
@@ -356,7 +369,10 @@ function ensureBase({ c, runCmd, repo, baseTree }) {
   return [c.baseNote];
 }
 
-const row = (check, command, status, result, vs) => `| ${check} | ${cell(command)} | ${cell(status)} | ${cell(result)} | ${cell(vs)} |`;
+// Each row ends with the SHA it ran at (plan 076): a row kept from an earlier HEAD (the suite) shows its own.
+const row = (check, command, status, result, vs, at = '') => `| ${check} | ${cell(command)} | ${cell(status)} | ${cell(result)} | ${cell(vs)} | ${cell(at)} |`;
+const HEADER = '| Check | Command | Status | Result | vs baseline | At |';
+const SEP = '|---|---|---|---|---|---|';
 const BLOCK = (repo) => new RegExp(`<!-- verify:begin repo=${repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} head=\\w+(?: clean)? -->[\\s\\S]*?<!-- verify:end -->`);
 const BLOCKS = /<!-- verify:begin repo=(\S+) head=(\w+)(?: clean)? -->([\s\S]*?)<!-- verify:end -->/g;
 
@@ -368,7 +384,7 @@ function writeBlock(run, repo, head, rows, notes = [], clean) {
   // gives none, such as the suite's, keeps the block's mark): only such a row can stand for the commit alone (review H1).
   const old = readIf(file);
   const mark = (clean ?? / clean -->/.test(old?.match(BLOCK(repo))?.[0].split('\n')[0] ?? '')) ? ' clean' : '';
-  const block = [`<!-- verify:begin repo=${repo} head=${sha12(head)}${mark} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', ...rows, ...notes, '<!-- verify:end -->'].join('\n');
+  const block = [`<!-- verify:begin repo=${repo} head=${sha12(head)}${mark} -->`, HEADER, SEP, ...rows, ...notes, '<!-- verify:end -->'].join('\n');
   const text = readIf(file);
   const next = text === null ? `# Final verification at ${repo}@${sha12(head)}\n\n${block}\n`
     : BLOCK(repo).test(text) ? text.replace(BLOCK(repo), () => block) : `${text.replace(/\n*$/, '\n\n')}${block}\n`;
@@ -429,7 +445,11 @@ export function importers(tree, tracked, changed) {
 export function verifyChecks(opts) {
   const { run, repo, exec: runCmd = shellExec } = opts;
   if (opts.runs !== undefined && !(Number.isInteger(Number(opts.runs)) && Number(opts.runs) >= 3)) throw new Error(`--runs ${opts.runs}: at least 3 runs at HEAD (references/reproduction.md §6)`);
+  const specRuns = opts.specRuns === undefined ? 1 : Number(opts.specRuns);
+  if (!(Number.isInteger(specRuns) && specRuns >= 1)) throw new Error(`--spec-runs ${opts.specRuns}: a whole number of runs, at least 1`);
   const c = context(opts);
+  const mode = opts.mode ?? modeOf(c.state);
+  if (!MUST[mode]) throw new Error(`--mode ${mode}: bug or change`);
   const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
   const timed = (cmd, o) => runCmd(cmd, { timeoutMs, ...o });
   const says = ensureBase({ c, runCmd, repo, baseTree: opts.baseTree });
@@ -454,14 +474,50 @@ export function verifyChecks(opts) {
   };
   const push = (check, command, r) => {
     // A check the project did not bind is a row `not run: no <check> bound`, never green: the ship sheet lists it as a default (run contract §2).
-    if (/^no \w+ bound$/.test(r.notRun ?? '') && check !== 'Build') {
-      // The regression test and the suite must run: unbound they fail G4. Lint, type check and related tests are listed as a default.
-      says.push(MUST_RUN.has(check) ? `${check}: not run: ${r.notRun}: bind it, G4 fails without it` : `${check}: not run: ${r.notRun}: list it on the ship sheet as a default, never as green`);
+    if (/^no \w+ bound$/.test(r.notRun ?? '') && check !== 'Build' && !check.startsWith('Spec ')) {
+      // The regression test (a bug), the touched-flow e2e (a change) and the suite must run: unbound they fail the proof.
+      // Lint, type check and related tests are listed as a default.
+      says.push(!MUST[mode].has(check) ? `${check}: not run: ${r.notRun}: list it on the ship sheet as a default, never as green`
+        : mode === 'bug' ? `${check}: not run: ${r.notRun}: bind it, G4 fails without it` : `${check}: not run: ${r.notRun}: bind it or pass --e2e-cmd; the proof check fails without it`);
     }
-    rows.push(row(check, command, r.notRun ? `not run: ${r.notRun}` : r.status, r.result ?? '', r.vs ?? '')); if (r.problem) problems.push(r.problem); };
+    rows.push(row(check, command, r.notRun ? `not run: ${r.notRun}` : r.status, r.result ?? '', r.vs ?? '', sha12(head))); if (r.problem) problems.push(r.problem); };
   const changed = runCmd(`git diff --name-only ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter((l) => l && fs.existsSync(path.join(c.tree, l)));
 
-  // Regression: red at the base with G1's failure, N of N green at HEAD (references/reproduction.md §6).
+  // The specs that prove the run's criteria (--specs, through test_cmd) and the touched flows' e2e and parity specs (--e2e,
+  // through the e2e binding or --e2e-cmd), each N of N at HEAD as its own row: what `checks.mjs ac` and `design` map to.
+  const listOf = (f) => (f ? (readIf(f) ?? '').split('\n').map((l) => norm(l.trim())).filter((l) => l && !l.startsWith('#')) : []);
+  const e2eBound = opts.e2eCmd ? { cmd: opts.e2eCmd } : resolveCmd(c.bindings, 'e2e', repo, c.tree);
+  const runSpec = (spec, bound) => {
+    const name = `Spec ${spec}`;
+    if (bound.notRun) { push(name, 'none', { notRun: bound.notRun }); return false; }
+    const cmd = fill(bound.cmd, [spec], opts.url, contextOf(c.tree, [spec], c.bindings));
+    if (unfilled(cmd)) { push(name, cmd, refusedRow(name, cmd)); return false; }
+    if (reuse(name, cmd, (res) => res === `${specRuns}/${specRuns} green at HEAD`)) return true;
+    let green = 0;
+    for (let i = 1; i <= specRuns; i++) {
+      const r = timed(cmd, { cwd: c.tree });
+      fs.writeFileSync(path.join(c.outDir, `spec-${repo}-${spec.replace(/\W+/g, '-').slice(-80)}-${i}.txt`), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
+      if (r.code === 0) green++;
+    }
+    const ok = green === specRuns;
+    push(name, cmd, { status: ok ? 'pass' : 'fail', result: `${green}/${specRuns} green at HEAD`, vs: 'n/a', problem: ok ? null : `${name}: ${green}/${specRuns} green at HEAD` });
+    return ok;
+  };
+  const flowSpecs = listOf(opts.e2e);
+  const flowResults = e2eBound.notRun ? [] : flowSpecs.map((s) => runSpec(s, e2eBound));
+  for (const s of listOf(opts.specs)) runSpec(s, resolveCmd(c.bindings, 'test_cmd', repo, c.tree));
+  const flowRow = () => {
+    if (mode !== 'change' && !flowSpecs.length) return;
+    if (e2eBound.notRun) { push(FLOWS, 'none', { notRun: e2eBound.notRun }); return; }
+    if (!flowSpecs.length) { push(FLOWS, 'none', { notRun: 'no touched-flow spec listed: pass --e2e <list>' }); return; }
+    const green = flowResults.filter(Boolean).length;
+    const ok = green === flowSpecs.length;
+    push(FLOWS, fillContext(e2eBound.cmd.replace(/\s*<path>|\s*<files>/g, ''), contextOf(c.tree, flowSpecs, c.bindings)),
+      { status: ok ? 'pass' : 'fail', result: `${green} of ${flowSpecs.length} specs green at HEAD`, vs: 'n/a', problem: ok ? null : `${FLOWS}: ${green} of ${flowSpecs.length} specs green at HEAD` });
+  };
+
+  // Regression (a bug only): red at the base with G1's failure, N of N green at HEAD (references/reproduction.md §6).
+  if (mode === 'bug') {
   const g1 = readIf(path.join(run, 'evidence', 'G1.md')) ?? '';
   const s17 = readIf(path.join(run, 'evidence', 'E-S17.md')) ?? '';
   const promoted = s17.match(/Promoted:[^\n]*?(?:->|→)\s*`?([^\s`(]+)/);
@@ -534,9 +590,10 @@ export function verifyChecks(opts) {
       if (baseRed === true && !failure) p.push('Regression test: G1.md has no `Failing assertion: expected X, actual Y` line to find at the base: pass --failure with the text the runner prints');
       else if (baseRed === true && !sameFailure) p.push(`Regression test: red at the base, but not with G1's failure (${failure.join('; ')}): pass --failure with the text the runner prints when its wording differs`);
       if (green !== N) p.push(`Regression test: ${green}/${N} green at HEAD`);
-      rows.push(row('Regression test', headCmd, ok ? 'pass' : 'fail', `${baseText}; ${green}/${N} green at HEAD`, 'n/a'));
+      rows.push(row('Regression test', headCmd, ok ? 'pass' : 'fail', `${baseText}; ${green}/${N} green at HEAD`, 'n/a', sha12(head)));
       problems.push(...p);
     }
+  }
   }
 
   // Related tests (step 18): every test that imports a touched file, the changed tests, and the approved list's tests.
@@ -578,10 +635,12 @@ export function verifyChecks(opts) {
   if (bu.notRun) push('Build', 'none', { notRun: bu.notRun });
   else if (!reuse('Build', buCmd)) push('Build', buCmd, runCheck({ check: 'Build', kind: null, repo, cmd: buCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
 
+  flowRow();
+
   // The full suite runs later, once, at the shipping HEAD (`verify.mjs suite`): its row is kept, so a stale one shows.
   const old = blockRows(readIf(path.join(run, 'evidence', 'final.md')), repo).find((l) => l.startsWith(`| ${SUITE} |`));
   if (old && !/\|\s*pending\s*\|/.test(old)) rows.push(old);
-  else { const s = suiteCmd(c.bindings, repo, c.tree); rows.push(s.notRun ? row(SUITE, 'none', `not run: ${s.notRun}`, '', '') : row(SUITE, s.cmd, 'pending', 'not run yet', 'n/a')); }
+  else { const s = suiteCmd(c.bindings, repo, c.tree); rows.push(s.notRun ? row(SUITE, 'none', `not run: ${s.notRun}`, '', '', sha12(head)) : row(SUITE, s.cmd, 'pending', 'not run yet', 'n/a', sha12(head))); }
 
   const countSince = (wt, base) => runCmd(`git rev-list --count ${base}..HEAD`, { cwd: wt }).out;
   const skipped = Object.entries(c.state.repos ?? {}).filter(([k]) => k !== repo).map(([k, r]) => [k, skipReason(k, r, c.entries, countSince)]).filter(([, why]) => why);
@@ -695,7 +754,7 @@ export function verifySuite(opts) {
       r = { ...again, vs: `${again.vs} (${b.note})`, problem: again.problem && `${again.problem} (${b.note})` };
     }
   }
-  rows.push(r.notRun ? row(SUITE, 'none', `not run: ${r.notRun}`, '', '') : row(SUITE, headCmd, r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
+  rows.push(r.notRun ? row(SUITE, 'none', `not run: ${r.notRun}`, '', '', sha12(head)) : row(SUITE, headCmd, r.status, `at ${sha12(head)}: ${r.result}`, r.vs, sha12(head)));
   writeBlock(run, repo, blockHead ?? head, rows, notes);
   return { file, head, problems: [...problems, ...(r.problem ? [r.problem] : [])], notes: says };
 }
@@ -727,31 +786,43 @@ export function verifySuiteRecord(opts) {
   const r = code === 0 ? cleanExit(out, c.tree) : judge({ check: SUITE, kind: 'test', repo, code, out, cwd: c.tree, baseline: baselineOf(c.entries, repo, c.base) });
   const bound = resolveCmd(c.bindings, 'full_suite', repo, c.tree).notRun?.match(/bound as (skill|recipe): ([^;]+)/);
   const how = bound ? `${bound[1]} ${bound[2].trim()}` : 'run outside verify.mjs';
-  rows.push(row(SUITE, `recorded: ${how}, ${output}`, r.status === 'pass' ? 'recorded' : r.status, `at ${sha12(head)}: ${r.result}`, r.vs));
+  rows.push(row(SUITE, `recorded: ${how}, ${output}`, r.status === 'pass' ? 'recorded' : r.status, `at ${sha12(head)}: ${r.result}`, r.vs, sha12(head)));
   writeBlock(run, repo, blockHead, rows, notes);
   return { file, head, problems: r.problem ? [r.problem] : [] };
 }
 
-/** What G4 reads (checks.mjs g4): each block, every row present, none failing or pending, the regression and the suite
- *  run (unless bound as kind: none), the suite at the block's HEAD. */
-export function blockProblems(text) {
-  const blocks = [...(text ?? '').matchAll(BLOCKS)];
+/** The rows of a verify block: [check, command, status, result, vs, at]; `at` is the block's head for a row written
+ *  before rows carried their own SHA (plan 076). */
+const parseRows = (body, head) => body.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(?:Check|---)/.test(l))
+  .map((l) => l.split('|').slice(1, -1).map((x) => x.trim())).map((c) => [...c.slice(0, 5), c[5] || head]);
+
+/** Every verify block of final.md: { repo, head, rows } (parseRows). */
+export const verifyBlocks = (text) => [...(text ?? '').matchAll(BLOCKS)].map(([, repo, head, body]) => ({ repo, head, rows: parseRows(body, head) }));
+
+/** What the proof reads (checks.mjs g4, proof): each block, every row of its mode present, none failing or pending, the
+ *  rows that must run run (unless bound as kind: none), the suite at the block's HEAD and every other passing row at it
+ *  too. `mode`: `bug` (the default: the regression test) or `change` (the touched-flow e2e). */
+export function blockProblems(text, { mode = 'bug' } = {}) {
+  const blocks = verifyBlocks(text);
   if (!blocks.length) return ['final.md has no block written by verify.mjs: run `verify.mjs checks`'];
+  const required = mode === 'change' ? CHANGE_ROWS : ROWS;
+  const must = MUST[mode] ?? MUST_RUN;
   const out = [];
-  for (const [, repo, head, body] of blocks) {
-    const rows = body.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(?:Check|---)/.test(l)).map((l) => l.split('|').slice(1, -1).map((x) => x.trim()));
-    for (const name of ROWS) {
+  for (const { repo, head, rows } of blocks) {
+    const names = [...required, ...rows.map((x) => x[0]).filter((n) => !required.includes(n))];
+    for (const name of names) {
       const r = rows.find((x) => x[0] === name);
       if (!r) { out.push(`final.md: ${name} (${repo}) has no row: run \`verify.mjs checks\``); continue; }
-      const [, , status, result] = r;
+      const [, , status, result, , at] = r;
       if (status === 'pending') out.push(`final.md: ${name} (${repo}) is pending: run \`verify.mjs suite\` at the shipping HEAD`);
       else if (status === 'fail') out.push(`final.md: ${name} (${repo}) failed: ${result}`);
       else if (status.startsWith('not run:')) {
-        if (MUST_RUN.has(name) && !/\bbound as kind: none\b/.test(status)) out.push(`final.md: ${name} (${repo}) was ${status}: it runs every time unless its binding is kind: none`);
+        if (must.has(name) && !/\bbound as kind: none\b/.test(status)) out.push(`final.md: ${name} (${repo}) was ${status}: it runs every time unless its binding is kind: none`);
       } else if (name === SUITE && (status === 'pass' || status === 'recorded')) {
-        const at = result.match(/^at (\w+)/)?.[1];
-        if (at !== head) out.push(`final.md: Full suite (${repo}) ran at ${at ?? 'an unknown commit'}, HEAD is ${head}: rerun \`verify.mjs suite\``);
+        const ran = result.match(/^at (\w+)/)?.[1];
+        if (ran !== head) out.push(`final.md: Full suite (${repo}) ran at ${ran ?? 'an unknown commit'}, HEAD is ${head}: rerun \`verify.mjs suite\``);
       } else if (status !== 'pass') out.push(`final.md: ${name} (${repo}) has status ${status}`);
+      else if (!sameSha(at, head)) out.push(`final.md: ${name} (${repo}) ran at ${at}, the block is at ${head}: rerun \`verify.mjs checks\``);
     }
   }
   return out;
@@ -785,7 +856,7 @@ export function headProblems(run, text, { headOf: readHead = gitHead, countSince
 /** Is this module the script node was started with? (a path with spaces or escapes in its URL included) */
 export const isMain = (argv1, url) => !!argv1 && path.resolve(argv1) === fileURLToPath(url);
 
-const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--base-tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>] | suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
+const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> [--base-tree <dir>] [--mode bug|change] [--specs <list>] [--e2e <list>] [--e2e-cmd <cmd>] [--spec-runs <N>] [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--base-tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>] | suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
 
 if (isMain(process.argv[1], import.meta.url)) {
   const argv = process.argv.slice(2);
@@ -804,6 +875,7 @@ if (isMain(process.argv[1], import.meta.url)) {
   if (flag('runs') !== undefined && !(Number.isInteger(Number(flag('runs'))) && Number(flag('runs')) >= 3)) usage('--runs: at least 3 runs at HEAD');
   const opts = { run, repo: flag('repo'), project: flag('project'), tree: flag('tree'), outDir: flag('out'), baseTree: flag('base-tree'), url: flag('url'),
     baseUrl: flag('base-url'), runs: flag('runs'), test: flag('test'), failure: flag('failure'), regressionCmd: flag('regression-cmd'), related: flag('related'), timeoutMin: flag('timeout-min'),
+    mode: flag('mode'), specs: flag('specs'), e2e: flag('e2e'), e2eCmd: flag('e2e-cmd'), specRuns: flag('spec-runs'),
     cmd: flag('cmd'), output: flag('output'), exit: flag('exit') };
   try {
     const r = cmd === 'checks' ? verifyChecks(opts) : record ? verifySuiteRecord(opts) : verifySuite(opts);

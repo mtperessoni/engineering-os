@@ -9,6 +9,12 @@
 //   node checks.mjs brief <file> [--map <environment.md>]              exit 1 on a brief line naming a cause, an assertion or a ban the map lacks
 //   node checks.mjs g4 <run>                                          exit 1 when final.md's verify.mjs block fails (plan 073) or does not show the reproduction of G1 green at HEAD (plan 051); records nothing
 //   node checks.mjs budget <run>                                       prints elapsed_min; exit 1 at or past stop_at_min (X-BUDGET)
+// Plan 076 slice 5, the proof bars at the shipping SHA (proof.mjs; each exits 1 naming what is missing and how to proceed):
+//   node checks.mjs ac <run>        every acceptance criterion maps to a test verify.mjs stamped green at the shipping SHA, or to the owner's manual check
+//   node checks.mjs design <run>    every touched screen, state and breakpoint maps to a parity spec stamped green there; or no design source, said on a sheet; or no user-facing UI
+//   node checks.mjs review <run>    the last review covered the shipping SHA, or only tests changed since
+//   node checks.mjs proof <run>     the verify block in the run's mode, ac, design and review together (the gate's refusal)
+//   node checks.mjs verdict <run> [--stated <verdict>]   ticket-tester's verdict from its records; exit 1 when --stated differs
 // Exit 2 on a usage error.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +23,7 @@ import { parse } from '../lib/yaml-subset.mjs';
 import { CREDENTIAL, activeMinutes, readLedger } from './ledger.mjs';
 import { expandLine, isSnapshotGate } from './expand.mjs';
 import { blockProblems, headProblems } from './verify.mjs';
+import { acCheck, designCheck, reviewCheck, proofCheck, verdictOf } from './proof.mjs';
 
 const LABEL = /^\s*(?:[-*]\s+)?\*{0,2}[A-Za-z][\w /()-]{0,40}:\*{0,2}\s*$/;
 const NOTHING = /^\s*(?:null|undefined|None|NaN|~)\s*$/;
@@ -478,12 +485,34 @@ export function briefProblems(text, template, map = '') {
 }
 
 const listFile = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>] | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
+const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>] | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | ac <run> | design <run> | review <run> | proof <run> | verdict <run> [--stated <verdict>] | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) | budget <run>';
+
+const PROOF_CMDS = { ac: acCheck, design: designCheck, review: reviewCheck, proof: proofCheck };
 
 function main(argv) {
   const [cmd, ...rest] = argv;
   const opt = (n) => { const i = rest.indexOf(n); return i >= 0 ? rest[i + 1] : undefined; };
   try {
+    if (PROOF_CMDS[cmd]) {
+      const run = rest[0];
+      if (!run || run.startsWith('--')) { console.error(USAGE); return 2; }
+      const r = PROOF_CMDS[cmd](run);
+      for (const x of r.problems) console.log(`${cmd}: ${x}`);
+      for (const x of [...(r.caps ?? []), ...(r.notes ?? [])]) console.log(`${cmd}: note: ${x}`);
+      if (cmd === 'ac' && !r.problems.length) console.log(`ac clean: ${r.mapped.size} criteria, each ${[...r.mapped].map(([id, how]) => `${id} by ${how}`).join('; ')}`);
+      else if (!r.problems.length) console.log(`${cmd} clean`);
+      return r.problems.length ? 1 : 0;
+    }
+    if (cmd === 'verdict') {
+      const run = rest[0];
+      if (!run || run.startsWith('--')) { console.error(USAGE); return 2; }
+      const { verdict, reasons } = verdictOf(run);
+      console.log(`verdict: ${verdict}`);
+      for (const x of reasons) console.log(`  ${x.verdict}: ${x.why}`);
+      const stated = opt('--stated');
+      if (stated && stated.trim().toUpperCase() !== verdict) { console.log(`verdict: the stated verdict ${stated} is not the one the records give (${verdict})`); return 1; }
+      return 0;
+    }
     if (cmd === 'render') {
       if (!rest.length) { console.error(USAGE); return 2; }
       let bad = 0;
