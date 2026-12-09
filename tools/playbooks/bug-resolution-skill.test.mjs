@@ -384,7 +384,7 @@ test('verification settles stackless rows beside the review, and the fix agent c
 
 // Plan 075 slice 5: the go-ahead and the stops.
 test('stop, print and wait is said once in messages.md, and the steps cite it', T, () => {
-  assert.match(bug('references', 'messages.md'), /\*\*Stop, print and wait\*\*[^\n]*stop every process the run started \(\[R-OPS-01\]\), print the sheet, and wait for the answer/);
+  assert.match(bug('references', 'messages.md'), /\*\*Stop, print and wait\*\*[^\n]*stop the run's processes \(\[R-OPS-01\]\), print, wait/);
   for (const f of ['p1-reproduce.md', 'p2-diagnose.md', 'p3-go-ahead.md', 'finish.md']) {
     const t = bug('references', 'phases', f);
     assert.match(t, /references\/messages\.md/, `${f} cites it`);
@@ -412,8 +412,8 @@ test('the sheets open with the answer, drop the none line, and offer the ticket 
     assert.doesNotMatch(t, /Outside the project: \{none/, `${f}: no none line`);
   }
   assert.match(ship, /Offer: a ticket comment[^\n]*`shared\/outward\.md` §2 says\. Unanswered, it is C/);
-  assert.match(bug('assets', 'ticket-comment.md'), /offered, rendered and shown as `shared\/outward\.md` §2 says/);
-  assert.match(bug('references', 'phases', 'p7-ship.md'), /offered in one line and rendered as `shared\/outward\.md` §2 says/);
+  assert.match(bug('assets', 'ticket-comment.md'), /Offered as `shared\/outward\.md` §2 says/);
+  assert.match(bug('references', 'phases', 'p7-ship.md'), /offered as `shared\/outward\.md` §2 says/);
   assert.match(bug('references', 'phases', 'p2-diagnose.md'), /offered in one line and its body rendered to `ship\/ticket-comment\.md` as `shared\/outward\.md` §2 says/);
   assert.doesNotMatch(bug('references', 'phases', 'p2-diagnose.md'), /shown above the choices/);
 });
