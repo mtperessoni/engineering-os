@@ -929,7 +929,7 @@ export function dodRows(run, { outwardSince = OUTWARD_SINCE } = {}) {
   const h5 = [...(nextOk ? [] : [`next is ${state?.next ?? 'unset'}`]), ...missing.map((f) => `${f} missing`)];
   const met = (bad) => (bad.length ? `no: ${bad[0]}${bad.length > 1 ? ` (+${bad.length - 1})` : ''}` : 'yes');
   return [
-    row('H-1', 'Nothing left running; worktrees listed', met(up.map((p) => `${p} still up`))),
+    row('H-1', 'No process of the ledger left running (processes only: containers, temporary files and worktrees are not checked here)', met(up.map((p) => `${p} still up`))),
     row('H-2', 'Every outward action had the owner\'s answer', met(outward)),
     row('H-3', 'Every fact line carries its label', met(labels)),
     row('H-4', 'Every check ran at the commit the report names', 'not derived'),
