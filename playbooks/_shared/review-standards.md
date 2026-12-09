@@ -37,7 +37,7 @@ The project's rules tell you where to look hardest. A change that breaks one is 
 6. **Front end, when the change has one.**
     - Components do one job and compose. Avoid one large component configured by many flags.
     - The design system and existing components come before a new one.
-    - State lives at its lowest common owner. Values derivable from props or state are computed, not stored and kept in sync; a side effect only synchronises with something outside the UI's own state (in React, an effect).
+    - State lives at its lowest common owner. Values derivable from props or state are computed, not stored and kept in sync; a side effect only synchronises with something outside the UI's own state (in a component framework, an effect).
     - Fetching and side effects follow the project's pattern, outside purely presentational components.
     - Every state a user can reach (loading, empty, error, disabled) is rendered.
     - Accessibility: semantic elements, labels, keyboard use and focus.

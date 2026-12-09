@@ -35,7 +35,7 @@ These traps live in the capability docs of the template:
 
 ## 4. Waits and network
 
-An absence asserted on a page that has not loaded its data lives in [navigate.md](../assets/kit-template/docs/capabilities/navigate.md); a GraphQL client's error policy that turns a partial error into an empty list lives in [api.md](../assets/kit-template/docs/capabilities/api.md).
+An absence asserted on a page that has not loaded its data lives in [navigate.md](../assets/kit-template/docs/capabilities/navigate.md); a query client's error policy that turns a partial error into an empty list lives in [api.md](../assets/kit-template/docs/capabilities/api.md).
 
 - **`isVisible({ timeout })` does not wait**: use `waitFor` or a web-first assertion.
 - **A debounced search** loads 300 to 500 ms after typing: assert the result with a web-first assertion, never read right after `fill`.
