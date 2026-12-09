@@ -8,7 +8,7 @@ metadata:
   eos-version: "0.10.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
-  eos-origin: "Built from the ticket-tester PRD of 2026-11-07 (plan 019) on the owner's bar 'are we 100 % green on all ACs?'; the demand shows inside feature sessions (e2e in 12 and AC verification in 5 of 23). Plan 034, 2026-11-08: this file became an index with one file per phase, and the plan, the proof and the fix moved into subagents, after an audit found the proofs were a quarter of a run's tokens and the rest was reading and writing around them at 200k to 290k per call."
+  eos-origin: "Built from the ticket-tester PRD of 2026-11-07 (plan 019) on the owner's bar 'are we 100 % green on all ACs?'. Plan 034, 2026-11-08: this file became an index with one file per phase, and the plan, the proof and the fix moved into subagents."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "tracker, pr_host, pr_api, pr, pr_base, workspace, tests, test_cmd, lint_cmd, typecheck_cmd, full_suite, e2e, design, ac_verify"

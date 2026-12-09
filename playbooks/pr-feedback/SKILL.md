@@ -1,14 +1,14 @@
 ---
 name: pr-feedback
 description: >-
-  Use when the owner wants the review comments on their own pull request handled (people or bots, Bitbucket or GitHub, one PR or several), in English or Portuguese: "address the comments", "solve all issues on the PR, identify the false positives and leave a comment explaining", "enderece os comentários em ambos os prs". Do not use when the PR is someone else's (pr-review), a ticket reports a defect or asks for new behaviour (bug-resolution, feature-development), or the only ask is merge conflicts.
+  Use when the owner wants the review comments on their own pull request handled (people or bots, one PR or several), in English or Portuguese: "address the comments", "solve all issues on the PR, identify the false positives and leave a comment explaining", "enderece os comentários em ambos os prs". Do not use when the PR is someone else's (pr-review), a ticket reports a defect or asks for new behaviour (bug-resolution, feature-development), or the only ask is merge conflicts.
 compatibility: "Needs shell, git and the PR host access that shared/host-<pr_host>.md names."
 metadata:
   eos-kind: "skill"
   eos-version: "0.6.0"
   eos-main-tier: "deep"
   eos-maturity: "draft"
-  eos-origin: "v0.5: rewritten as a skill after the audit of a two-PR run on 2026-11-08 (54 min, 44.5M tokens, nothing posted). v0.6 (plan 062): every thread ends replied to and resolved; comments and fixes are judged by the review standards in the project's terms."
+  eos-origin: "v0.5: rewritten as a skill after the audit of a run on 2026-11-08 (commit 66814e2). v0.6 (plan 062): every thread ends replied to and resolved; comments and fixes are judged by the review standards in the project's terms."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "pr_host, pr_api, test_cmd, lint_cmd, typecheck_cmd, full_suite"

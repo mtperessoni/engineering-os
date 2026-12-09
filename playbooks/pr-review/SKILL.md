@@ -1,14 +1,14 @@
 ---
 name: pr-review
 description: >-
-  Use when the owner asks to review a teammate's pull request on Bitbucket or GitHub, in English or Portuguese, by PR links or numbers, a branch or a patch, maybe with a ticket key or a team reviewer agent's name: "review PR 123", "faz um review detalhado nesse pr", "rode o review nesses PRs, pode paralelizar", "revisa de novo, ele subiu as correções", "approve if it's fine". Produces a review sheet with a verdict proposal and comments posted only on the owner's answer; merged PRs get a post-merge review. Do not use when the PR is the owner's own (pr-feedback) or a ticket asks for a fix or a change (bug-resolution, feature-development).
-compatibility: "Needs a shell, git and Node; PR-host reads through the host procedure the pr_host binding names (Bitbucket REST or the gh CLI); a tracker connector is optional."
+  Use when the owner asks to review a teammate's pull request, in English or Portuguese, by PR links or numbers, a branch or a patch, maybe with a ticket key or a team reviewer agent's name: "review PR 123", "faz um review detalhado nesse pr", "rode o review nesses PRs, pode paralelizar", "revisa de novo, ele subiu as correções", "approve if it's fine". Produces a review sheet with a verdict proposal and comments posted only on the owner's answer; merged PRs get a post-merge review. Do not use when the PR is the owner's own (pr-feedback) or a ticket asks for a fix or a change (bug-resolution, feature-development).
+compatibility: "Needs a shell, git and Node; PR-host reads through the host procedure the pr_host binding names (its REST API or its CLI); a tracker connector is optional."
 metadata:
   eos-kind: "playbook"
   eos-version: "0.6.0"
   eos-main-tier: "deep"
   eos-maturity: "draft"
-  eos-origin: "Use-case scan of project A (up to 36 of 106 sessions in 30 days review teammates' PRs) and project B's paired PRs; the v0.3 pilot on a merged 310-file PR; v0.4 to v0.4.3 from eval iterations 2 to 5 (changes/004-playbooks-v0.4)."
+  eos-origin: "A use-case scan, the v0.3 pilot and eval iterations 2 to 5: changes/004-playbooks-v0.4."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "tracker, pr_host, pr_api, pr, pr_base, workspace, test_cmd, lint_cmd, typecheck_cmd, review"

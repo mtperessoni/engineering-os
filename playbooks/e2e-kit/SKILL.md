@@ -8,7 +8,7 @@ metadata:
   eos-version: "0.3.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
-  eos-origin: "Plan 067, 2026-11-26: an audit of ticket-tester found every run rebuilt its Playwright harness, logged in again and rediscovered selectors; the Vault held 249 specs and 24 login setups of past runs, the same helpers rewritten up to 20 times."
+  eos-origin: "Plan 067 (2026-11-26): an audit of ticket-tester runs found each rebuilt its harness, logged in again and rediscovered selectors."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "e2e, repro, e2e_kit"

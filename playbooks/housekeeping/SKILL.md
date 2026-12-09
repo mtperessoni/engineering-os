@@ -8,7 +8,7 @@ metadata:
   eos-version: "0.3.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
-  eos-origin: "Data-management check of the cockpit, 2026-11-07: 2.6 GB of transcripts in one month, all older than 14 days already digested, cleanupPeriodDays at 180, 58 eval folders left in ~/.claude/projects, and Vault ticket data with no remote and no backup."
+  eos-origin: "The cockpit data-management check of 2026-11-07 (commit 42d866a, which added this skill; plan 022)."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: ""
