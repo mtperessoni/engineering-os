@@ -9,10 +9,14 @@
 - Part B: B17 (pr-review and run-audit; the sentence cut), B20, B21, B22, B23, B24, B25, B27, B30, B31, B32 (canonical line in `docs/architecture/security-rule-of-two.md` §1; pr-feedback, pr-review, start-work, product-ticket and run-audit cite it; `start-work-skill.test.mjs` retargeted), B33, B34 (the AC grammar list; the connector Gotcha kept, see below), B35.
 - Review round 3: item 1 (calibration sample restored in `run-audit/references/phases/p3-sheet.md`), item 2 (ui-traps stale PID), item 3 (p1-collect `whole-session`; p2-judge "at most two at a time", origin plan 040, reason given as R-AGT-01's width), item 4 (pr-review Done when 6).
 
+## Done (second commit, part 2)
+
+- Part A: A-7 (the limit states harvest's case once; Harvest cites Hard limits; the skill test still guards "changes only in `build`"), A-8 (new `tools/playbooks/kit-retro-clone.mjs` open/close, with its test; retro §4 steps 1 and 5 name it), A-9, A-10 (the trap stays in the kit's `docs/capabilities/api.md`), A-11 (retro test: the rmdir and sentence pins dropped, the tool's routing and the guards kept), A-12 (defaults with reasons; the absolute form only where `scripts/check-kit.mjs` refuses it), A-14, A-15 (token-proxy gotcha: origin 404cf72, the A1 run of 2026-11-09; the rename gotcha cut, since `cron.mjs` `sync` already refuses with "rename the job"; the credentials gotcha keeps "origin not recorded"); G-3 (host CLI names moved to `cron/references/hosts.md`).
+- Part B: B1, B2 (three lines, `act` and `tools/hooks/guard.mjs` named), B3, B4, B5, B6 (a default order with its reason), B8 (thresholds named by the scan, not copied); B9, B10, B11; B13, B14, B15 (closed by the second option: SKILL.md:34 says prose for the working-tree check; a check.mjs mode would be its own delivery), B16 (the line cut: doc-audit has no outward step), B17 for doc-audit, B18 (`checks.mjs files --dirty-before`, with its test; finish.md uses it).
+
 ## Left
 
-- Part A: A-7 (e2e-kit node_modules limit vs Harvest; `e2e-kit-skill.test.mjs:27` pins it), A-8 and A-11 (retro platform commands; text pins in `e2e-kit-retro.test.mjs`), A-9, A-10, A-12, A-14, A-15; G-3 (cron :31 host CLI names).
-- Part B: B1 (`stale-runs.md:14` → `shared/dod.md` §5), B2, B3, B4, B5, B6, B8 (alert-resolution); B9, B10, B11 (housekeeping); B13, B14, B15, B16, B17 for doc-audit:52, B18 (doc-audit).
+- Nothing open in this slice's scope.
 - Closed with reason, to report: B34's connector Gotcha (generic failure and action; the tracker files hold each vendor's detail, a different fact). Known/owner-reserved: A-13, B12, B19, B26, B28, B29.
 
 ## Gaps for the `_shared/` executor
@@ -24,4 +28,8 @@
 
 ## Checks at this commit
 
-Tests: 536 pass, 0 fail. `doc-audit/check.mjs playbooks`: 0 errors. SKILL.md words before → now: pr-feedback 1838 → 1824, pr-review 1288 → 1311, run-audit 804 → 795, start-work 980 → 1000, product-html 616 → 606, product-ticket 1104 → 1111, product 1271 → 1322; the rest unchanged so far.
+Tests: 536 pass, 0 fail. `doc-audit/check.mjs playbooks`: 0 errors. SKILL.md words before → now: pr-feedback 1838 → 1824, pr-review 1288 → 1311, run-audit 804 → 795, start-work 980 → 1000, product-html 616 → 606, product-ticket 1104 → 1111, product 1271 → 1322.
+
+## Checks at the part 2 commit
+
+Tests (playbooks, cron, housekeeping, doc-audit, eval, plus run-state checks, alerts scan, plugin): 655 pass, 0 fail. `doc-audit/check.mjs playbooks`: 0 errors. SKILL.md words before → now: e2e-kit 1717 → 1724, cron 1160 → 1148, alert-resolution 1058 → 1086 (+2.6%, the split limit lines), housekeeping 1640 → 1620, doc-audit 1164 → 1152.

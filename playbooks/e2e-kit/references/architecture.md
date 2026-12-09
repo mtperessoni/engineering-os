@@ -67,9 +67,9 @@ Above them, a **capability layer** (the "app actions" pattern; plan 068's resear
 
 ## 5. Locators and waits
 
-- Prefer `getByRole`, then label or text, then `getByTestId`; CSS or XPath only as a last resort, and never a framework's generated class names ([locators](https://playwright.dev/docs/locators)).
+- Prefer `getByRole`, then label or text, then `getByTestId`; CSS or XPath only as a last resort; a framework's generated class names change with each build, so a locator does not use them ([locators](https://playwright.dev/docs/locators)).
 - Scope by chaining and `filter({ has, hasText })`, for example a row by the spec's own tagged record; avoid `nth()` and `first()` ([locators](https://playwright.dev/docs/locators)).
-- Web-first assertions only (`await expect(locator).toBeVisible()`); never `waitForTimeout`, `networkidle` waits or a manual `isVisible()` check. `npm run check` flags fixed-time waits and index locators; the wait traps a run meets are in `references/ui-traps.md` §4 ([best practices](https://playwright.dev/docs/best-practices)).
+- Web-first assertions (`await expect(locator).toBeVisible()`), because they retry until the state holds; a manual `isVisible()` check reads once and races the page. `npm run check` (`scripts/check-kit.mjs`) refuses fixed-time waits (`waitForTimeout`), `networkidle` waits and index locators; the wait traps a run meets are in `references/ui-traps.md` §4 ([best practices](https://playwright.dev/docs/best-practices)).
 - `test.step` in page objects (with `box: true`) so a failure reads as a business step ([test.step](https://playwright.dev/docs/api/class-test#test-step)).
 
 ## 6. Data
@@ -90,10 +90,10 @@ Above them, a **capability layer** (the "app actions" pattern; plan 068's resear
 ## 8. Stability
 
 - No retries in the kit: a proof needs N of N, and a pass on retry is flaky, not green ([retries](https://playwright.dev/docs/test-retries)).
-- `trace: 'retain-on-failure'`; read the failure from the trace and the JSON report, never from a video ([trace viewer](https://playwright.dev/docs/trace-viewer)).
-- A machine-readable reporter, so a run reads a summary, never the output ([reporters](https://playwright.dev/docs/test-reporters)).
+- `trace: 'retain-on-failure'`; read the failure from the trace and the JSON report, which show the locator and the network calls a video does not ([trace viewer](https://playwright.dev/docs/trace-viewer)).
+- A machine-readable reporter, so a run reads a summary instead of the output ([reporters](https://playwright.dev/docs/test-reporters)).
 - `forbidOnly`, and `tsc --noEmit` before a harvest's commit ([best practices](https://playwright.dev/docs/best-practices)).
-- A flaky spec goes to `specs/quarantine/` with its failure, never retried without limit ([anti-patterns](https://currents.dev/posts/playwright-anti-patterns)).
+- A flaky spec goes to `specs/quarantine/` with its failure, because retrying it without limit hides the failure ([anti-patterns](https://currents.dev/posts/playwright-anti-patterns)).
 
 ## 9. Anti-patterns
 

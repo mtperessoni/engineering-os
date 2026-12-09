@@ -34,7 +34,7 @@ A failure is one line in `evidence/judgment.jsonl`: `{"check": "J-07", "file": "
 6. **Outputs**: what it produces and where it is written.
 7. **Failure path**: at every decision point, what happens on no, on a failed check and on missing input.
 
-The element most often missing is 7: the happy path is written and "the owner says no" is not.
+Check element 7 with care (`SKILL.md` Gotchas): look for "the owner says no" beside the happy path.
 
 ## 4. Scores for the per-document table
 

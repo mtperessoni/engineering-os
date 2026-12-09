@@ -17,4 +17,5 @@ Read when: a job's `check` reads a PR host, or the owner asks where a job's task
 
 - `check`: `{ "source": "github-prs", "repo": "<owner>/<repo>", "me": "<login>", "max": 3 }`.
 - The runner lists PRs with `gh`, logged in as the project's account ([R-ACCT-01]), and triages them with the same T1–T7.
+- The profile's ask rules on `gh pr comment` and `gh pr review` (`tools/hooks/install-hooks.mjs`) are the ones a publishing job's script goes around.
 - The runner denies `gh` merges and approvals, and in draft mode `gh` comments, reviews and API writes; a merged PR is a breach.
