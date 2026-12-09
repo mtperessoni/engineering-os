@@ -33,12 +33,14 @@ test('every review cap with a round count, in any playbook, cites the rule that 
 });
 
 test('R-REV-01 says what a worse round is, and the loop limits cite it', T, () => {
-  const rev = fs.readFileSync(path.join(ROOT, 'rules', 'delivery.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('R-REV-01:'));
+  // Plan 076: R-REV-01 points to review-brief.md, which holds the worse-round arithmetic and the caps.
+  assert.match(fs.readFileSync(path.join(ROOT, 'rules', 'delivery.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('R-REV-01:')), /review-brief\.md/);
+  const rev = read('_shared', 'review-brief.md').split(/\r?\n/).find((l) => /A round is worse when/.test(l)) ?? '';
   assert.match(rev, /A round is worse when it has more Critical and High findings than the round before, counted over the same scope/);
   assert.match(rev, /a round over a fix diff counts only the findings inside that diff, against the round before in full/);
   assert.match(read('_shared', 'exceptions.md'), /\| Review rounds \| 5, and a worse round as \[R-REV-01\] defines it \|/);
   // Plan 073: the count names the cap that applies, so feature-development's `{n}/3` agrees with the rule.
-  assert.match(rev, /say `review: N\/M`, M the round cap that applies/);
+  assert.match(rev, /`review: N\/M`[^.]*M the round cap that applies/i);
   assert.match(read('feature-development', 'assets', 'validate.md'), /\*\*Review:\*\* \{n\}\/3/);
 });
 

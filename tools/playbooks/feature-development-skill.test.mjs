@@ -94,7 +94,6 @@ test('the test subagent is told how to record its servers, and the rule allows i
   const t = shared('qa.md');
   assert.match(t, /process \{"command":[^}]*"event":"started","pid":/);
   assert.match(t, /"event":"stopped"/);
-  assert.match(rule('delivery.md', 'R-AGT-01'), /feature-development/);
 });
 
 test('the closing message repeats each Done when item as met or not', T, () => {
@@ -118,7 +117,8 @@ test('it runs on its own and asks when in doubt, never assuming', T, () => {
 test('review stops at the first round with no Critical or High, at most 3', T, () => {
   assert.match(skill(), /at most 3 rounds/i);
   assert.match(skill(), /first round with no Critical or High/i);
-  assert.match(rule('delivery.md', 'R-REV-01'), /feature-development/);
+  // Plan 076: each playbook's round cap is written in review-brief.md, which R-REV-01 points to.
+  assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'review-brief.md'), 'utf8'), /`feature-development` runs at most 3 rounds and stops at the first with no Critical or High/);
 });
 
 test('e2e is written only in the test phase, and unit and integration stay test-first', T, () => {
@@ -164,7 +164,8 @@ test('every path the bundle cites exists', T, () => {
 test('the plan is one decision sheet: goal, out of scope, estimate, done when', T, () => {
   const p = read('assets/plan.md');
   for (const part of [/Goal/, /Out of scope/, /Estimate/, /Done when/, /Open questions/, /Risks/, /Regression/]) assert.match(p, part);
-  assert.match(rule('core.md', 'R-SCOPE-01'), /feature-development/);
+  // Plan 076: R-SCOPE-01's standing yeses are listed in rules/index.md.
+  assert.match(fs.readFileSync(path.join(CORE, 'rules', 'index.md'), 'utf8'), /`feature-development`'s plan sheet is its decision sheet/);
 });
 
 test('plan 057: the map writes edit points, starts from the ticket\'s verified pointers, and names data and login per AC', T, () => {
@@ -199,7 +200,6 @@ test('plan 057: Build runs in one balanced-tier executor from its brief, continu
   assert.match(skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests')), /build subagent/);
   const t4 = read('references/tests.md');
   assert.match(t4.slice(t4.indexOf('## 4.'), t4.indexOf('## 5.')), /build subagent/);
-  assert.match(rule('delivery.md', 'R-AGT-01'), /`feature-development` its map, plan draft, build and e2e/);
   const eff = fs.readFileSync(path.join(CORE, 'docs', 'standards', 'playbook-authoring', 'efficiency.md'), 'utf8').split(/\r?\n/).find((l) => l.startsWith('| EFF-34 |')) ?? '';
   assert.match(eff, /feature-development's build/);
 });

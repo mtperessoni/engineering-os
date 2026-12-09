@@ -14,6 +14,7 @@ exclude_playbooks:
   cron: "it registers the owner's scheduled jobs on the owner's machine; the plan adds no schedule for a team (D4)"
 rules:
   R-SCOPE-01: keep
+  R-PROOF-01: keep
   R-SCOPE-03: keep
   R-ASK-01: keep
   R-EVID-01: keep
