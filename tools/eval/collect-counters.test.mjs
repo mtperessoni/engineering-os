@@ -254,3 +254,8 @@ test('counters.context: the main models, the subject size from git and the cited
     assert.equal(c.cited_knowledge, 1);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('wait_ended_by_timeout: a call the harness moved to the background after its timeout is read by its notification', T, () => {
+  const a = run([{ m: 20, cmd: 'until grep -q ready log; do sleep 5; done', out: 'Command running in background with ID: k1', note: { after: 600, status: 'completed', summary: 'Background command "wait" completed (exit code 1: No matches found)' } }]);
+  assert.deepEqual(a.waits.map((w) => [w.kind, Math.round(w.minutes)]), [['loop_no_match', 10]]);
+});
