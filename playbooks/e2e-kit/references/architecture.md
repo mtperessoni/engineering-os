@@ -31,7 +31,7 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/fixtures/index.ts` | the one import of every spec: `user`, `app`, `api`, `asIdentity`, `data` |
 | `assets/kit-template/pages/app.ts` | `App`: the common components and one screen class per area |
 | `assets/kit-template/pages/components.ts` | the widgets apps repeat: tabs, confirm, toast, pager, virtualized list, select, table |
-| `assets/kit-template/api/client.ts` | API context per identity and server, the token from the saved login, a GraphQL call that fails loudly |
+| `assets/kit-template/api/client.ts` | API context per identity and server, the token from the saved login, an API call that fails loudly |
 | `assets/kit-template/specs/smoke.spec.ts` | the kit's health check, `@smoke`: every identity signed in |
 | `assets/kit-template/scripts/check-kit.mjs` | `npm run check`'s second half: which capabilities are adapted; every spec, helper, recipe and page object the catalog names exists; no spec uses an index locator or an identity `identities.ts` lacks; no template placeholder is left in a doc |
 | `assets/kit-template/scripts/brief.mjs` | `npm run brief -- <area>`: the area's routes, identities, recipes, product map, own data rows and traps, at most 3k characters, whole lines only |

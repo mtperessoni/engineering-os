@@ -19,7 +19,7 @@ const headers = (out) => [...out.matchAll(/^=== (.+) ===$/gm)].map((m) => m[1]);
 // What the "Read on entry" column of bug-resolution lists for each phase, less what a step reads on one branch only
 // (`only when`) and what the subagent reads (inside parentheses). A whole file covers a section of the same file.
 const WANT = {
-  P0: ['references/phases/p0-start.md', 'shared/run-contract.md', 'shared/estimating.md'],
+  P0: ['references/phases/p0-start.md', 'shared/run-contract.md §1', 'shared/run-contract.md §2', 'shared/run-contract.md §4', 'shared/run-contract.md §6', 'shared/run-contract.md §8', 'shared/run-contract.md §9', 'shared/estimating.md'],
   P1: ['references/phases/p1-reproduce.md', 'shared/knowledge.md', 'assets/investigate-brief.md'],
   P2: ['references/phases/p2-diagnose.md', 'assets/diagnose-brief.md'],
   P3: ['references/phases/p3-go-ahead.md', 'shared/sheets.md', 'references/messages.md', 'assets/go-ahead.md', 'shared/ac-verify.md §1'],
@@ -59,10 +59,14 @@ test('a section request prints only that section', T, () => {
   assert.ok(part.length < whole.length);
 });
 
-test('a whole file listed beside a section of it is printed once', T, () => {
+test('P0 prints the contract parts it uses, each once, never the whole file (plan 075 slice 8)', T, () => {
   const out = run('bug-resolution', 'P0').stdout;
-  assert.equal(headers(out).filter((h) => h.startsWith('shared/run-contract.md')).length, 1);
+  const parts = headers(out).filter((h) => h.startsWith('shared/run-contract.md'));
+  assert.deepEqual(parts, ['§1', '§2', '§4', '§6', '§8', '§9'].map((s) => `shared/run-contract.md ${s}`));
   assert.equal(out.split('## 1. Paths and project resolution').length - 1, 1);
+  const p0 = fs.readFileSync(path.join(BUG, 'references', 'phases', 'p0-start.md'), 'utf8');
+  assert.match(p0, /never the whole file, each when it first applies: its intro and §1 now[^\n]*§6 and "Before the first sheet" at step 6, §8 and §9/);
+  assert.doesNotMatch(p0, /from the P0 load that prints it whole/);
 });
 
 test('a file read on one branch only, or by the subagent, is not printed', T, () => {

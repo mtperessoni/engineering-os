@@ -26,7 +26,7 @@ These traps live in the capability docs of the template:
 
 - **Virtualized lists and tables**: only the rows in view exist in the DOM. Narrow the list (search, filter) first; scroll the container otherwise (`VirtualList` in `pages/components.ts`); never `nth()`. Lists that switch to virtual rendering past a size (for example 10 items) pass with small data and fail with real data.
 - **Select options in a portal** at the end of the page, often virtualized too: look the option up on the page; scroll its list holder when it is not rendered. Some libraries keep hidden `role=option` copies for accessibility while the visible item carries a `title`: target the visible one.
-- **A select whose only `role=option` elements are an offscreen accessibility copy** (Ant Design's rc-select renders a few hidden options for screen readers, and the visible items have no role): `getByRole('option')` finds the copy, a click on it times out or picks the wrong row, and the count of options is wrong. Set `Select.options` (`pages/components.ts`) once to the visible items' locator in `support/page-prep.ts`, and read the count from the list's `aria-setsize`. Field kit eval, 2026-12-02: 3 reds in 2 tickets, both arms.
+- **A select whose only `role=option` elements are an offscreen accessibility copy** (a component library that renders an offscreen copy for screen readers, while the visible items have no role): `getByRole('option')` finds the copy, a click on it times out or picks the wrong row, and the count of options is wrong. Set `Select.options` (`pages/components.ts`) once to the visible items' locator in `support/page-prep.ts`, and read the count from the list's `aria-setsize`; the library's own locator goes to the project's kit catalog.
 - **A select whose search filters on the value, not the label** (ids as values): click the option, never type its label.
 - **Pagers** that show only the neighbouring pages and hide the size changer on narrow screens: go to a page by the URL or the next button, not by a page number that may not be shown.
 - **A name that prefixes another** ("Close" and "Close ticket", "Delete" and "Delete all"): scope to the dialog or row, or `exact: true`.
@@ -50,7 +50,7 @@ The data traps live in the capability docs of the template:
 - [docs/capabilities/records.md](../assets/kit-template/docs/capabilities/records.md): shared seed, cleanup a killed run never reached, nested ids in a client cache, writes on a deployed environment;
 - [docs/capabilities/lookup.md](../assets/kit-template/docs/capabilities/lookup.md): a pinned id on regenerated data, a status predicate, hunting by hand.
 
-- **Time**: pin the clock (`page.clock.setFixedTime`) and the time zone (`E2E_TIMEZONE`) to the property's or tenant's, not the machine's.
+- **Time**: pin the clock (`page.clock.setFixedTime`) and the time zone (`E2E_TIMEZONE`) to the tenant's, not the machine's.
 
 ## 6. Harness
 

@@ -8,6 +8,7 @@
 //   node scripts/check-kit.mjs        exit 0 when every catalog name resolves, 1 with the list of missing ones
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const KIT = path.resolve(import.meta.dirname, '..');
 
@@ -94,6 +95,25 @@ for (const file of docs) {
     for (const [ph] of line.matchAll(/\{(?:project|(?:a|an|the|one) [^{}\n]+)\}/g)) broken.push(`${rel(file)}:${i + 1}: template placeholder ${ph}`);
   }
 }
+
+// 5. Harvest items, printed and never a failure (plan 075 slice 9): what the Kit retro lists for the next harvest. A spec
+//    that imports a helper of another ticket folder, a fixed-time wait a helper or spec carries (`waitForTimeout` in a
+//    spec already fails above), and a ticket folder git does not track yet.
+const tickets = path.join(KIT, 'specs', 'tickets');
+for (const file of walk(path.join(KIT, 'specs'), (f) => /\.ts$/.test(f))) {
+  const own = path.relative(tickets, file).split(path.sep)[0];
+  const isSpec = /\.spec\.ts$/.test(file);
+  for (const [i, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
+    const at = `${rel(file)}:${i + 1}`;
+    for (const [, spec] of line.matchAll(/(?:from|import|require\()\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
+      const target = path.relative(tickets, path.resolve(path.dirname(file), spec)).split(path.sep);
+      if (target[0] !== '..' && target[0] !== own && !own.startsWith('..')) console.log(`harvest: ${at}: imports another ticket folder (${target[0]}): move the helper to pages/, support/ or api/`);
+    }
+    if (/\bsetTimeout\(/.test(line) || (!isSpec && /waitForTimeout\(/.test(line))) console.log(`harvest: ${at}: fixed-time wait: wait on the element or the response the step needs`);
+  }
+}
+const untracked = spawnSync('git', ['-C', KIT, 'ls-files', '--others', '--exclude-standard', '--', 'specs/tickets'], { encoding: 'utf8', windowsHide: true });
+for (const dir of new Set((untracked.stdout ?? '').split(/\r?\n/).filter(Boolean).map((f) => f.split('/').slice(0, 3).join('/')))) console.log(`harvest: ${dir}: ticket folder not tracked in the kit's git yet`);
 
 if (missing.length) console.error(`catalog names ${missing.length} thing(s) the kit does not have:\n${missing.join('\n')}`);
 if (broken.length) console.error(`${broken.length} rule(s) broken in specs or docs:\n${broken.join('\n')}`);
