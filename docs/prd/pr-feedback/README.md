@@ -18,7 +18,7 @@ One quick task: read each comment, judge it against the code with the bar every 
 - A false positive is answered with what refutes it, never with a code change.
 - The owner's unpushed fixes are not redone.
 - The PR's history stays intact: new commits, no amend, no rebase, no force-push.
-- Verification is proportional to the change: e2e is the exception, and the full suite runs only when a change breaks a test.
+- Every fix meets the three proof bars of R-PROOF-01 at the pushed HEAD, as the skill's Done when says (plan 078, decision 1).
 
 ## Non-goals
 

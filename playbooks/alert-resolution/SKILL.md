@@ -29,7 +29,7 @@ Every alert the cockpit raises and every leftover a session left on this machine
 ## Hard limits
 
 - A process, session or worktree is stopped or removed only through `node "$EOS_CORE/tools/alerts/scan.mjs" act`, because its recheck refuses an item that changed since the scan, and its proof shows nobody's work uses it (the R-OPS-01 exception in `rules/index.md`).
-- A worktree is never force-removed and its branch never deleted, because that loses uncommitted work and commits: `act` removes without `--force`, and `tools/hooks/guard.mjs` refuses a direct forced removal or branch delete. A failed removal is reported with the tool's message, never retried another way, and the holder of a file is never stopped to free it.
+- A worktree is never force-removed and its branch never deleted, because that loses uncommitted work and commits: `act` removes without `--force`, and the [R-GIT-01] guard refuses a direct forced one. A failed removal is reported with the tool's message, never retried another way, and the holder of a file is never stopped to free it.
 - A stop or removal that needs the owner's yes applies only to the items their reply names, because it cannot be undone: `act` stops an unowned dev tool or removes a worktree only with `--yes`; tying `--yes` to the reply is prose only.
 - A live session or its background job is never stopped from here, and a parked one only on its own yes ([R-CTX-01]); `act` refuses a session used since the scan.
 - No tracked file is edited: a code or doc fix is proposed for a delivery. Prose only.

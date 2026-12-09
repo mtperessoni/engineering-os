@@ -37,7 +37,7 @@ Each item leaves its evidence in the run, and the named tool refuses the gate wi
 - No commit, tracked-file change or tracker write before the go-ahead answer ([R-SCOPE-01]): until then the reproduction is an untracked file of a detached tree. Prose; the main-checkout check of step 5 (`references/phases/p0-start.md`, read at P0) shows it at each hand-back. The Kit retro's commit to a Vault kit at Finish is the exception (`e2e-kit/references/retro.md`).
 - No push, PR or ticket comment without that item's own answer, at the ship sheet or the handoff sheet ([R-OUT-01]): `checks.mjs outward` before each action and `ledger.mjs validate` on its `side_effect` line. Transitioning the ticket, merging and deploying are not this playbook's: prose only.
 - Only the approved files, and no safety net without the owner's explicit yes ([R-SCOPE-03], [R-SAFE-01]): `checks.mjs files` before each commit; go-ahead item 5.
-- Shared-tree history rewrites, force pushes, forced worktree or branch deletes and kills by image name ([R-GIT-01], [R-OPS-01]): the `guard.mjs` hook (`tools/hooks/install-hooks.mjs`).
+- [R-GIT-01] and [R-OPS-01], the reproduction and fix trees included: held by `tools/hooks/guard.mjs`.
 - Identities by env-var name only, no secret in a record or body ([R-ACCT-01]): `ledger.mjs` refuses credential-shaped values; `checks.mjs render` before a body is shown.
 - A security defect's exploit detail (payload, working steps against a deployed environment, identities and records reached) stays in `work/diagnosis/` and `evidence/repro/`; bodies name the area, the fix and the test only. Prose; go-ahead item 6.
 

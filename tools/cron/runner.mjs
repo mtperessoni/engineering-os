@@ -83,7 +83,7 @@ export function validateJob(job, { env = process.env, name, secrets = SECRETS } 
   const noModel = source === 'tracker-intake'; // an intake start runs no Claude, so it needs no tools and no prompt
   if (!noModel && (!Array.isArray(job.allowedTools) || !job.allowedTools.length)) errs.push('allowedTools must list the tools the run needs');
   // An unattended run has no owner to answer a prompt, and the deny list names only what it foresees (plan 078, decision 3).
-  const unscoped = (job.allowedTools ?? []).filter((t) => /^\s*\*\s*$/.test(t) || /^(Bash|PowerShell)\s*(\(\s*\*?\s*\))?\s*$/.test(t));
+  const unscoped = (Array.isArray(job.allowedTools) ? job.allowedTools : []).filter((t) => typeof t !== 'string' || /^\s*\*\s*$/.test(t) || /^(Bash|PowerShell)\s*(\([\s*:]*\))?\s*$/.test(t));
   if (unscoped.length) errs.push(`allowedTools must give each shell tool a scoped command, like Bash(git fetch *): ${unscoped.join(', ')}`);
   const budget = job.maxBudgetUsd ?? 3, timeout = job.timeoutMin ?? 30, max = job.check?.max ?? 3;
   if (!(budget > 0 && budget <= 20)) errs.push('maxBudgetUsd must be above 0 and at most 20');

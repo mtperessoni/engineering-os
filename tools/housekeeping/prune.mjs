@@ -263,7 +263,9 @@ function reduced(rel, text) {
 // Fresh (plan 078 decision 3): the newest complete snapshot in the backup destination was taken at or after the map's
 // scan, which in /housekeeping means by this run, after its map. Why: that snapshot is the only copy of what apply
 // deletes or reduces (no hook or schedule backs up the Vault), and apply acts only on entries unchanged since the scan,
-// so a snapshot taken after the scan holds every byte apply removes; an older one can miss a file written after it.
+// so a snapshot taken after the scan holds every byte of the record of work apply removes; an older one can miss a file
+// written after it. The `evals` and `tmp` classes are regenerable output the backup leaves out on purpose
+// (tools/vault/backup.mjs DIRS and SKIP_FILE): no snapshot copies them, and deleting them loses no record.
 // Snapshot stamps have whole seconds, so the scan time is compared at the same precision.
 const stampMs = (s) => Date.parse(s.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z'));
 /** Why apply must refuse this map, or null when a fresh snapshot exists. */
