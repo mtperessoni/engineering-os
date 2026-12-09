@@ -1,5 +1,5 @@
 // tenant: which property, organisation or account a page works in, and switching it. Doc: docs/capabilities/tenant.md.
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { adapter } from '../adapter';
 import type { Identity } from '../identities';
 import { isAdapted } from './adapt';
@@ -39,11 +39,12 @@ export async function chooseTenant(page: Page, tenant: string): Promise<void> {
 export async function verifyHome(page: Page, who: Identity): Promise<void> {
   if (who.home === undefined || !isAdapted(adapter.tenant)) return;
   // A single-page app shows its tenant after the load event: read again until it shows the home, within a bound.
-  const until = Date.now() + HOME_WAIT_MS;
   let message = homeMismatch(who.name, who.home, await adapter.tenant.current(page));
-  while (message && Date.now() < until) {
-    await page.waitForTimeout(500);
-    message = homeMismatch(who.name, who.home, await adapter.tenant.current(page));
+  if (message) {
+    await expect
+      .poll(async () => (message = homeMismatch(who.name, who.home, await adapter.tenant.current(page))), { timeout: HOME_WAIT_MS, intervals: [500] })
+      .toBeUndefined()
+      .catch(() => undefined);
   }
   if (message) throw new Error(message);
 }

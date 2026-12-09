@@ -98,6 +98,15 @@ for (const file of docs) {
   }
 }
 
+// A fixed-time wait in a helper of the kept shelf (page objects, support, api, capabilities, fixtures) fails like one in a kept spec.
+for (const dir of ['pages', 'support', 'api', 'capabilities', 'fixtures', 'setup']) {
+  for (const file of walk(path.join(KIT, dir), (f) => /\.ts$/.test(f))) {
+    for (const [i, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
+      if (/waitForTimeout\(/.test(line)) broken.push(`${rel(file)}:${i + 1}: fixed sleep (waitForTimeout) in a helper of the kept shelf: wait on the element or the response the step needs`);
+    }
+  }
+}
+
 // 5. Harvest items, printed and never a failure (plan 075 slice 9): what the Kit retro lists for the next harvest. A spec
 //    that imports a helper of another ticket folder, a fixed-time wait a helper or a spec under specs/tickets/ carries (one in
 //    a spec of the kept shelf fails above), and a ticket folder git does not track yet.
@@ -111,7 +120,9 @@ for (const file of walk(path.join(KIT, 'specs'), (f) => /\.ts$/.test(f))) {
       const target = path.relative(tickets, path.resolve(path.dirname(file), spec)).split(path.sep);
       if (target[0] !== '..' && target[0] !== own && !own.startsWith('..')) console.log(`harvest: ${at}: imports another ticket folder (${target[0]}): move the helper to pages/, support/ or api/`);
     }
-    if (/\bsetTimeout\(/.test(line) || (/waitForTimeout\(/.test(line) && (!isSpec || inTickets(file)))) console.log(`harvest: ${at}: fixed-time wait: wait on the element or the response the step needs`);
+    // A helper of the kept shelf (outside specs/tickets/) fails like a kept spec; one under specs/tickets/ is printed.
+    if (!isSpec && !inTickets(file) && /waitForTimeout\(/.test(line)) broken.push(`${at}: fixed sleep (waitForTimeout) in a helper of the kept shelf: wait on the element or the response the step needs`);
+    else if (/\bsetTimeout\(/.test(line) || (/waitForTimeout\(/.test(line) && (!isSpec || inTickets(file)))) console.log(`harvest: ${at}: fixed-time wait: wait on the element or the response the step needs`);
   }
 }
 const untracked = spawnSync('git', ['-C', KIT, 'ls-files', '--others', '--exclude-standard', '--', 'specs/tickets'], { encoding: 'utf8', windowsHide: true });

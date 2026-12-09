@@ -262,6 +262,17 @@ test('check-kit prints a fixed-time wait and a cross-ticket import of a spec und
   assert.match(r.stdout, /harvest: specs[\\/]tickets[\\/]K-1[\\/]a\.spec\.ts:2: fixed-time wait/);
 });
 
+test('check-kit fails a fixed-time wait in a helper of the kept shelf and prints one in a helper under specs/tickets/', T, () => {
+  const kept = lintKit({ 'pages/orders.ts': 'await page.waitForTimeout(500);\n' });
+  assert.equal(kept.status, 1);
+  assert.match(kept.stderr, /pages[\\/]orders\.ts:1: fixed sleep \(waitForTimeout\) in a helper of the kept shelf/);
+  const kept2 = lintKit({ 'specs/support/wait.ts': 'await page.waitForTimeout(500);\n' });
+  assert.equal(kept2.status, 1, 'a helper beside the kept specs fails too');
+  const ticket = lintKit({ 'specs/tickets/K-1/helper.ts': 'await page.waitForTimeout(500);\n' });
+  assert.equal(ticket.status, 0, ticket.stderr);
+  assert.match(ticket.stdout, /harvest: specs[\\/]tickets[\\/]K-1[\\/]helper\.ts:1: fixed-time wait/);
+});
+
 test('check-kit still refuses a fixed sleep, network idle and an element ref in a spec of the kept regression shelf', T, () => {
   const r = lintKit({ 'specs/regression/orders/a.spec.ts': "await page.waitForTimeout(500);\nawait page.waitForLoadState('networkidle');\nawait page.locator('aria-ref=e12').click();\n" });
   assert.equal(r.status, 1);
