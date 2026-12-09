@@ -13,9 +13,13 @@ const pb = (...p) => fs.readFileSync(path.join(CORE, 'playbooks', ...p), 'utf8')
 test('O6: green last is written once, in ac-verify §1a, and cited from ticket-tester and bug-resolution', T, () => {
   const a = pb('_shared', 'ac-verify.md');
   const green = a.split('\n').find((l) => l.startsWith('- **Green last**')) ?? '';
-  assert.match(green, /a spec this run wrote or changed, and every regression that proves the AC the run exists for, passes in N of N headless runs at HEAD \(N at least 3; a bug uses its reproduction's N\)/);
-  assert.match(green, /existing spec that proves an adjacent row and has a stable record passes once/);
+  assert.match(green, /every spec that proves a criterion of the ticket or of the change passes in N of N headless runs at HEAD \(N at least 3; a bug uses its reproduction's N\)/);
+  assert.match(green, /Only an existing spec that proves an adjacent row, with a stable record \(an earlier result that stands, §3\), passes once/);
   assert.match(green, /no such record/);
+  const p = pb('ticket-tester', 'references', 'phases', 'p2-p4-prove.md');
+  assert.match(p, /counted as `shared\/ac-verify\.md` §1a says/);
+  assert.doesNotMatch(p, /once for an existing spec/, 'step 17 keeps no copy of the count');
+  assert.doesNotMatch(p, /N of N \(N ≥ 3\) for a spec the run writes/, 'step 17 keeps no copy of the count');
   const t = pb('ticket-tester', 'references', 'checks-and-proofs.md');
   assert.match(t, /Green at the subject\*\*: `shared\/ac-verify\.md` §1a/);
   assert.doesNotMatch(t, /an existing spec that proves a row passes once/);
