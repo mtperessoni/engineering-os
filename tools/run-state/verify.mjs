@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // verify: the final verification of a run as one tool (plan 073 slice 3, "Proof by tools"). It runs the checks the
-// project's bindings name (run contract §2: test_cmd, lint_cmd, typecheck_cmd, build_cmd, e2e, full_suite, else their
-// §2 defaults) and writes their results into a block of <run>/evidence/final.md, which G4 reads (checks.mjs g4).
+// project's bindings name (run contract §2: test_cmd, lint_cmd, typecheck_cmd, build_cmd, e2e, full_suite, else the
+// project's `bindings.check_defaults`, else not run) and writes their results into a block of <run>/evidence/final.md, which G4 reads (checks.mjs g4).
 //   node verify.mjs checks <run> --repo <key> --project <project.yaml> --base-tree <dir> [--tree <dir>] [--url <u>]
 //        [--base-url <u>] [--runs <N>] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list file>]
 //        [--timeout-min <m>] [--out <dir>]
@@ -81,27 +81,15 @@ export function shellExec(cmd, { cwd, timeoutMs = DEFAULT_TIMEOUT_MIN * 60000, s
   return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}${stopped}` };
 }
 
-// The run contract §2 defaults for a missing check binding, in its order: scripts/gates.sh targets, then package.json
-// scripts through the lockfile's package manager. Nothing found: not run, never guessed. The build runs only when bound.
-function defaultCmd(name, tree) {
-  if (fs.existsSync(path.join(tree, 'scripts', 'gates.sh'))) {
-    const t = { test_cmd: 'one <path>', lint_cmd: 'lint-files <files>', full_suite: 'offline' }[name];
-    if (t) return `bash scripts/gates.sh ${t}`;
-  }
-  const pkgText = readIf(path.join(tree, 'package.json'));
-  if (pkgText) {
-    let scripts = {};
-    try { scripts = JSON.parse(pkgText).scripts ?? {}; } catch { scripts = {}; }
-    const pm = fs.existsSync(path.join(tree, 'pnpm-lock.yaml')) ? 'pnpm' : fs.existsSync(path.join(tree, 'yarn.lock')) ? 'yarn'
-      : fs.existsSync(path.join(tree, 'bun.lockb')) ? 'bun' : 'npm';
-    const pass = pm === 'npm' ? 'npm test -- <path>' : `${pm} test <path>`;
-    if (name === 'test_cmd' && scripts.test) return pass;
-    if (name === 'full_suite' && scripts.test) return `${pm} test`;
-    if (name === 'lint_cmd' && scripts.lint) return `${pm} run lint`;
-    if (name === 'typecheck_cmd') { const s = ['typecheck', 'type-check'].find((k) => scripts[k]); if (s) return `${pm} run ${s}`; }
-  }
-  if (name === 'e2e') for (const c of ['playwright.config.ts', 'playwright.config.js', 'playwright.config.mjs']) if (fs.existsSync(path.join(tree, c))) return 'npx playwright test <path>';
-  return null;
+// The run contract §2 default for a missing check binding: the project's own `bindings.check_defaults` (a command, or a map by
+// repository), never a guess from the tree (the tool names no tool, script or ecosystem). Nothing there: not run, never
+// counted green. The build runs only when bound.
+function defaultCmd(bindings, name, repo) {
+  if (name === 'build_cmd') return null;
+  let v = bindings?.check_defaults?.[name];
+  if (v && typeof v === 'object' && typeof v.cmd !== 'string') v = v[repo];
+  if (v && typeof v === 'object') v = v.cmd;
+  return typeof v === 'string' && v.trim() ? v.trim() : null;
 }
 
 /** A check binding for one repository: { cmd, source: 'binding' | 'default' } or { notRun: reason } (run contract §2). */
@@ -116,7 +104,7 @@ export function resolveCmd(bindings, name, repo, tree) {
     if (v.recipe) return { notRun: `${name} bound as recipe: ${v.recipe}; run it and record its result` };
     if (v.kind === 'none') return { notRun: `${name} bound as kind: none` };
   }
-  const d = defaultCmd(name, tree);
+  const d = defaultCmd(bindings, name, repo);
   if (d) return { cmd: d, source: 'default' };
   return { notRun: `no ${name} bound and no default found` };
 }
