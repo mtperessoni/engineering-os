@@ -75,8 +75,8 @@ function pullRebases(args, config, dir) {
   if (args.some((a) => a === '--no-rebase' || a === '--ff-only')) return false;
   const flag = args.find((a) => a === '-r' || a === '--rebase' || a.startsWith('--rebase='));
   if (flag) return flag.includes('=') ? rebases(flag.split('=')[1]) : true;
-  const set = config.map((c) => c.split('=')).find(([k]) => /^(pull|branch..+).rebase$/i.test(k));
-  if (set) return rebases(set[1]);
+  const set = config.map((c) => c.split('=')).find(([k]) => /^(pull|branch\..+)\.rebase$/i.test(k));
+  if (set) return set.length === 1 || rebases(set[1]); // `-c pull.rebase` with no value is true to git
   if (!dir || !fs.existsSync(dir)) return false;
   const branch = git(dir, 'symbolic-ref', '--short', '-q', 'HEAD');
   return rebases(git(dir, 'config', '--get', `branch.${branch}.rebase`) || git(dir, 'config', '--get', 'pull.rebase'));

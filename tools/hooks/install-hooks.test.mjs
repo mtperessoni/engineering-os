@@ -176,6 +176,7 @@ test('merge moves the guard out of a shared entry whose matcher misses a shell, 
 // Plan 078 slice 4 (decision 3, R-SAFE-01 yes): the outward writes R-OUT-01 names get a permission prompt in every profile.
 test('the ask rules cover PR creation, merge, review and comment on the host CLI, tracker writes, wiki writes and file sharing', T, () => {
   for (const want of ['Bash(gh pr create*)', 'Bash(gh pr merge*)', 'PowerShell(gh pr merge*)', 'Bash(rtk gh pr comment*)', 'mcp__claude_ai_ClickUp__clickup_create_task_comment', 'mcp__atlassian-rovo__createConfluencePage', 'mcp__claude_ai_Google_Drive__share_file']) assert.ok(ASK.includes(want), want);
+  for (const want of ['Bash(gh api*--method*)', 'Bash(gh api*-X*)', 'PowerShell(gh api*--input*)', 'Bash(rtk gh api*-f*)']) assert.ok(ASK.includes(want), want);
   assert.ok(askRules(['clickup-acme']).includes('mcp__clickup-acme__clickup_update_task'), 'a project ClickUp server named on the command line');
   assert.ok(!ASK.some((r) => /clickup-acme/.test(r)), 'no project server by default');
   assert.ok(!ASK.some((r) => /gh pr (view|list|diff|checks)/.test(r) || /clickup_(get|search|find|filter)/.test(r)), 'reads never prompt');

@@ -34,6 +34,9 @@ const GH_PR = ['create', 'merge', 'review', 'edit', 'comment'];
  *  the project's and so never written in Core. */
 export const askRules = (clickupServers = []) => [
   ...GH_PR.flatMap((v) => [`Bash(gh pr ${v}*)`, `Bash(rtk gh pr ${v}*)`, `PowerShell(gh pr ${v}*)`]),
+  // A host API write through the CLI: a method or a body flag. A graphql read sent with -f prompts too, the price of
+  // catching every write; a gh call a Node script makes is seen by no permission rule (review round 2 of plan 078).
+  ...['--method', '-X', '-f', '-F', '--field', '--raw-field', '--input'].flatMap((f) => [`Bash(gh api*${f}*)`, `Bash(rtk gh api*${f}*)`, `PowerShell(gh api*${f}*)`]),
   ...['claude_ai_ClickUp', ...clickupServers].flatMap((s) => CLICKUP_WRITES.map((t) => `mcp__${s}__clickup_${t}`)),
   ...['createConfluencePage', 'updateConfluencePage', 'createConfluenceFooterComment', 'createConfluenceInlineComment'].map((t) => `mcp__atlassian-rovo__${t}`),
   'mcp__claude_ai_Google_Drive__share_file',
