@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { analyseSession, loadSignatures } from './collect.mjs';
@@ -217,3 +218,21 @@ test('heavy_overlap_machine: a suite and a stack of two sessions of the machine 
     assert.deepEqual([alone.heavy_overlap_machine.pairs, alone.parallel_sessions], [0, false]);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+// 7. owner_turns_per_gate
+const ownerLine = (m, s = 0) => line({ type: 'user', timestamp: at(m, s), message: { content: 'ok' } });
+test('owner_turns_per_gate: owner turns between a waiting gate and its answer line, beyond the first', T, () => {
+  const root = tmp();
+  try {
+    transcript(root, 's-1', [{ m: 1, cmd: 'echo a' }, { m: 30, cmd: 'echo b' }], [ownerLine(0), ownerLine(10), ownerLine(12), ownerLine(14), ownerLine(25)]);
+    project(root, [{ subject: 'T-1', from: 0, to: 40, entries: [
+      { kind: 'gate', id: 'go-ahead', result: 'waiting', ts: at(5) }, { kind: 'answer', sheet: 'go-ahead', ts: at(15) },
+      { kind: 'gate', id: 'ship', result: 'waiting', ts: at(20) }, { kind: 'answer', sheet: 'ship', ts: at(26) },
+      { kind: 'gate', id: 'verdict', result: 'waiting', ts: at(35) }, // never answered
+    ] }]);
+    const g = collectAll(root).runs[0].counters.owner_turns_per_gate;
+    assert.deepEqual(g.gates.map((x) => [x.gate, x.turns, x.beyond_first]), [['go-ahead', 3, 2], ['ship', 1, 0], ['verdict', null, null]]);
+    assert.equal(g.beyond_first, 2);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
