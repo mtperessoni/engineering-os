@@ -1,5 +1,5 @@
 # <symptom, and where it happens>
-Authored by product-ticket 0.1.0 at <repo>@<sha12>; sources: <report, its date; evidence>
+Authored by product-ticket <version> at <repo>@<sha12>; sources: <report, its date; evidence>
 
 ## Goal
 <who stops seeing what, in one or two sentences>

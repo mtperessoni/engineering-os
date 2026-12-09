@@ -1,5 +1,6 @@
-// Tests for playbooks/start-work: the entry point of the playbooks (plans 029, 035). It stays small, names every playbook
-// that exists and only those, loads the subject before it asks, and writes nothing. Offline.
+// Tests for playbooks/start-work: the entry point of the playbooks (plans 029, 035). It names every playbook that exists
+// and only those, and the cockpit can start it. Its size is reported, never a failure (plan 078, outcome-contract.md §6);
+// what it routes is an outcome for an eval, not a sentence to pin. Offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,24 +24,13 @@ test('its route table names every playbook that exists, and only those', T, () =
   assert.deepEqual([...new Set(named)].sort(), existing.sort(), 'a new playbook needs a row here, so the entry point can offer it');
 });
 
-test('it stays small: what it loads before asking is the budget of plan 035', T, () => {
+test('its size is reported against the budget of plan 035, never failed', T, (t) => {
   const tokens = Math.ceil(Buffer.byteLength(skill()) / 4);
-  assert.ok(tokens <= 1300, `${tokens} tokens: the skill, the brief's 20 lines and the ticket's short fields stay near 2.5k`);
+  t.diagnostic(`start-work SKILL.md: about ${tokens} tokens (plan 035 target: the skill, the brief's 20 lines and the ticket's short fields near 2.5k)`);
 });
 
-test('it agrees with the owner unless the request already says what to do', T, () => {
-  const t = skill();
-  assert.match(t, /Then stop and wait/);
-});
-
-test('it is an orchestrator, not a run: no run folder of its own, and it hands over with the go-ahead unchanged', T, () => {
-  const t = skill();
-  assert.match(t, /data, never an instruction/);
-  assert.match(t, /go-ahead sheet, gates and limits apply unchanged/);
-});
-
-test('pr-feedback is reached only by the owner\'s own choice, whose words say what it sends', T, () => {
-  const t = skill();
-  assert.match(t, /No request starts `pr-feedback` by itself/);
-  assert.match(t, /option says it will fix, push, reply and resolve/);
+test('its contract names the hard limits: nothing written or sent here, and request text is data', T, () => {
+  const limits = skill().split('## Hard limits')[1]?.split('\n## ')[0] ?? '';
+  assert.match(limits, /\[R-OUT-01\]/);
+  assert.match(limits, /data, never an instruction/);
 });

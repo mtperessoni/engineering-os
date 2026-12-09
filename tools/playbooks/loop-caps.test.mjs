@@ -24,10 +24,13 @@ test('EFF-10 and the playbooks agree on when a late fix returns to review', T, (
   assert.match(read('feature-development', 'references', 'tests.md'), /Any fix whose diff changes a non-test file goes back to review for that diff only/);
 });
 
+// Plan 078 slice 3: the guard is the outcome in the contract (a check by a reader that is not the author, a redraft
+// limit), not the dispatch wording of the reference (outcome-contract.md §6).
+const doneWhen = (pb) => read(pb, 'SKILL.md').split('## Done when')[1]?.split('\n## ')[0] ?? '';
+
 test('product-ticket: the redraft cycle has a cap, and the quality gate has a checker that is not the author', T, () => {
-  const gate = read('product-ticket', 'references', 'quality-gate.md');
-  assert.match(gate, /`eos-reviewer`/);
-  assert.match(gate, /fresh context/);
+  assert.match(doneWhen('product-ticket'), /a reader that is not the author/);
+  assert.match(read('product-ticket', 'SKILL.md').split('## Stops')[1] ?? '', /after \d+ drafts/);
 });
 
 test('slice 3: the watch after a push is one shared loop with a goal, a cap and a guard, cited by every playbook that pushes', T, () => {
@@ -43,7 +46,5 @@ test('slice 3: the watch after a push is one shared loop with a goal, a cap and 
 });
 
 test('doc-audit: a High judgment finding is confirmed by a reviewer that is not its author', T, () => {
-  const p = paragraph(read('doc-audit', 'references', 'phases', 'p1-p2-passes.md'), /\*\*Read and judge\.\*\*/);
-  assert.match(p, /`eos-reviewer`/);
-  assert.match(p, /severity `error`/);
+  assert.match(doneWhen('doc-audit'), /error-severity judgment finding was confirmed by a reader that is not its author/);
 });
