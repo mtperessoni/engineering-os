@@ -58,7 +58,6 @@ The always-loaded rules state the intent; the standing approvals and exceptions 
 - **R-OPS-01.** `alert-resolution` also stops another session's leftover by PID, through its tool, once the proof passes.
 - **R-PROJ-01.** `alert-resolution` covers this machine's projects for processes, worktrees and the run records their alerts name, and edits no tracked file.
 - **R-ACCT-01.** Any of the owner's Claude logins may run any context; the tools a session uses (git, MCP, connectors) are the context's (owner, 2026-11-15).
-- **R-TEST-02.** The `pr-feedback` skill runs the full suite only when a change breaks a test (its section 3). Open: P-REGRESSION asks for the full suite at the shipping HEAD (audit F-17 of plan 076, for the owner).
 - **R-AGT-01, the phases each playbook hands over** (one subagent at a time; each playbook says where): `bug-resolution` its reproduction, its diagnosis and its fix through final verification, plus the fidelity judge (read-only, at G1); `feature-development` its map, plan draft, build and e2e; `ticket-tester` its plan, proof and fix; the agent that wrote a run's browser specs, continued by its ID for the Kit retro at Finish (`playbooks/_shared/dod.md` §1); a wave of an approved orchestration plan (`playbooks/product/references/orchestration.md`): tasks with disjoint `owns` and finished `depends_on`, each in its own worktree, on the model tier the plan names, the owner's yes on the plan sheet being the yes for the wave.
 
 ## Rules loaded on their trigger

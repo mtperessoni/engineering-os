@@ -1,6 +1,6 @@
 # Review: {PR id} {one-line title}
 
-Run: {the run folder as `<subject>/runs/<playbook>-r<N>` (§4), or the folder the evaluation request named}. review: {N}/5. Route: {first | follow-up | post-merge}. ({confirmed | probable}, E-P1.7)
+Run: {the run folder as `<subject>/runs/<run>` (contract §4), or the folder the evaluation request named}. review: {N}/5. Route: {first | follow-up | post-merge}. ({confirmed | probable}, E-P1.7)
 
 Written in English; the owner gets a short summary in the owner's language. {Several PRs in one message: every item below carries its PR prefix, like "412/2A".}
 
@@ -33,13 +33,13 @@ Facts (no answer needed; every line ends with its label, contract §7)
 Findings (ranked; full records are the ledger's evidence lines)
 - {id} {severity} by {self | fresh} `{path}:{line}`{, introduced by {carried PR}}{, raised in open thread {id}: cited, not drafted{; the thread's stated cause is wrong: {the corrected cause}, said in the summary}}: {problem}. Failure path: {input -> wrong outcome}. Suggest: {change}. ({confirmed | probable}, {F id})
 
-Adjacent observations (unchanged lines or earlier heads, never blocking; at most 3, plus every security observation)
+Adjacent observations (unchanged lines or earlier heads, never blocking)
 - {A id} {severity} `{path}:{line}`{ at {SHA}}{; also in the base at `{path}:{line}` of {pr_base}}: {problem}. Suggest: {follow-up}{; a secret: rotation is your call, the value is not quoted}. ({confirmed | probable}, {A id}) | none
 
 Dropped after refutation
 - {id}: {claim}, refuted by {self | fresh}: `{path}:{line}` {the line that decided it}. (confirmed, E-{id}) | none
 
-Questions (at most 3)
+Questions
 - {Q id}: {question}; the answer would {what it changes}. | none
 
 Drafted bodies (English; each rendered to ship/ and passed the render check)

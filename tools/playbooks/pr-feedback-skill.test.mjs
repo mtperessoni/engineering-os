@@ -34,3 +34,13 @@ test('the rules that would force the old process name the exception', T, () => {
   // Plan 076: the always-loaded rules point to their exceptions, written in rules/index.md and review-brief.md.
   assert.match(fs.readFileSync(path.join(CORE, 'rules', 'index.md'), 'utf8'), /A `\/pr-feedback` request is that yes for fixes on the PR's branch/);
 });
+
+// Plan 078, decision 1: pr-feedback holds R-PROOF-01 like every playbook that changes code (audit F-17 closed).
+test('its contract names the three proof bars, and no rule exempts it from the full suite', T, () => {
+  const done = skill().split(/^## /m).find((s) => s.startsWith('Done when')) ?? '';
+  for (const bar of ['P-AC', 'P-DESIGN', 'P-REGRESSION']) assert.match(done, new RegExp(`\\*\\*${bar}`), `${bar} in Done when`);
+  assert.match(done, /full_suite/);
+  for (const heading of ['Done when', 'Hard limits', 'Gotchas', 'Stops']) assert.match(skill(), new RegExp(`^## ${heading}\\r?$`, 'm'));
+  const rules = ['index.md', 'delivery.md'].map((f) => fs.readFileSync(path.join(CORE, 'rules', f), 'utf8')).join('\n');
+  assert.doesNotMatch(rules, /pr-feedback[^\n]*(full suite only|own scope)/);
+});

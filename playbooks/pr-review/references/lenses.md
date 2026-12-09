@@ -15,10 +15,10 @@ What each pass must cover here, beyond a reviewer's usual checks and the areas o
 - **Tests.** Each changed behaviour needs a test that would fail if the change were reverted.
   - A loosened assertion, a test skipped or deleted, or a snapshot regenerated to get green ([R-TEST-03]) is at least Medium. It is High when it guards changed logic.
   - A test the diff adds that depends on the machine's time zone, locale or test order is a finding.
-- **Security.** Cite a secret by file and line (and SHA for an earlier head), never by value.
+- **Security.** A secret is cited as `references/finding-record.md` says.
   - Read an earlier pushed head the host still serves when step 9 names one.
   - A new dependency is named, with whether it is maintained.
-  - Every security observation outside the diff is listed as adjacent, beyond the cap of 3.
+  - A security observation outside the diff is an adjacent observation.
 - **Performance.** Area 9 of `shared/review-standards.md`, with its bar: a plausible cost on a real path.
 - **Design.** Areas 1 to 5 of `shared/review-standards.md`, in the project's terms, weighed as that file says.
   - A design finding is class `improvement`, or `convention` when it breaks a written convention you cite, and never blocks. One whose failure scenario is a defect today (wrong data, a hole, a broken path) is not design: it moves to the pass of that defect, with its severity.
@@ -49,5 +49,5 @@ The answers go in the "Depends on" line of both sheets.
 ## Not a finding
 
 - **Style**, and anything a linter enforces, unless you cite a written convention of the project. Then it is Low and never blocks. Naming that hides intent and comments that narrate the code are not style: the standards' clean-code area covers them.
-- **Unchanged code.** A pre-existing defect next to the change is an adjacent observation. It never blocks, and at most 3 are listed, except security observations.
+- **Unchanged code.** A pre-existing defect next to the change is an adjacent observation. It never blocks (`references/finding-record.md`).
 - **A second finding with the same root cause** (one finding per root cause: `shared/review-standards.md`).
