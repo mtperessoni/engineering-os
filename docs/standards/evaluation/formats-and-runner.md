@@ -81,7 +81,7 @@ A line contains identifiers and counts, never prompt text from private repos bey
 
 ## 3. The minimal `eos eval` runner
 
-Design target: about 300 lines of Node or Python, no service, no database; slice 1.11 builds it ([R2-D14](../../decisions/ADR-0012-plan-decisions.md)).
+Design target: about 300 lines of a scripting language, no service, no database; slice 1.11 builds it ([R2-D14](../../decisions/ADR-0012-plan-decisions.md)).
 
 **Commands.** `eos eval <component> [--type trigger|execution|replay|loading|adapter] [--arms with,without|with,prev] [--trials 3] [--model X] [--harness claude-code] [--budget-tokens N] [--dry-run]`; `eos eval report <component>` (benchmark from the JSONL); `eos eval loading` (the LL suite in Claude Code, slice 1.13).
 

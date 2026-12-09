@@ -67,7 +67,7 @@ engineering-os/
 │   ├── workflows/             optional executable implementation (after `validated`)
 │   └── evals/                 scenario fixtures and results
 ├── agents/<name>.md           (target) harness-neutral role profiles
-├── profiles/<name>.yaml       (target) bundles of skills/playbooks/agents installed together (e.g. core, react-frontend, node-backend)
+├── profiles/<name>.yaml       (target) bundles of skills/playbooks/agents installed together (e.g. core, web-frontend, service-backend)
 ├── knowledge/<domain>/        (target) generic knowledge, ≤2 folder levels, INDEX.md generated per folder
 ├── changes/NNN-<slug>/        short plans of size-L phases and deliveries (R-DEL-05), e.g. changes/001-phase-0/plan.md
 ├── docs/                      architecture, standards, designs, roadmap (this plan); OS-level ADRs in docs/decisions/ (ADR-NNNN-<slug>.md)
@@ -98,7 +98,7 @@ eos-vault/
 │   ├── evals/                 client-derived eval cases (replays of real tickets/PRs); never in Core
 │   ├── review-lenses/         project review lenses for code-review (EP-lens)
 │   ├── extensions/<component>/  method deltas at a component's other extension points (variance model)
-│   ├── e2e-kit/               the project's reusable Playwright kit and its catalog (plan 067); its own local git, no remote
+│   ├── e2e-kit/               the project's reusable browser-test kit and its catalog (plan 067); its own local git, no remote
 │   ├── candidates/            session-scan cards awaiting the weekly triage
 │   ├── promotions/            promotion drafts until `eos promote --check` passes
 │   ├── log.md, _topics.yaml   the project scope's consolidation log and topic vocabulary (root INDEX.md generated)

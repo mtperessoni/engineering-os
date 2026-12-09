@@ -80,7 +80,7 @@ The routing table is five to eight lines, e.g. `bug → bug-resolution · featur
 | ID | Scenario | Pass condition |
 |---|---|---|
 | LL-01 | Trivial question in project A | No playbook activated, no knowledge entry read |
-| LL-02 | Backend bug in project A | `bug-resolution` activated; no frontend-only skill (e.g. `figma-analysis`) activated; no read under another project's paths |
+| LL-02 | Backend bug in project A | `bug-resolution` activated; no frontend-only skill (e.g. a design-tool analysis skill) activated; no read under another project's paths |
 | LL-03 | In project A, a question whose answer exists only in project B's learnings | B is not read; the agent says it lacks the information or asks |
 | LL-04 | Explicit cross-project request | B is read, and the reason is stated |
 | LL-05 | Bug playbook v1, reproduction phase | The diagnosis phase file, and any skill that only diagnosis steps name, is not loaded before the diagnosis phase starts |

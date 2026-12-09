@@ -44,7 +44,7 @@ updated: 2026-10-12
 
 Required for every entry: `id`, `title`, `kind`, `scope`, `topics`, `status`, `sources`, `updated`, `review_by`. Learnings also require `confidence`, `applies_when`, `valid_from`.
 
-Facets have no fields of their own: the domain is the folder path, technology and tool are `topics` tags (`_topics.yaml` may group them, e.g. `tech:react`, `tool:jest`), and the origin is the first `sources` entry. Searches filter on these.
+Facets have no fields of their own: the domain is the folder path, technology and tool are `topics` tags (`_topics.yaml` may group them, e.g. `tech:<framework>`, `tool:<runner>`), and the origin is the first `sources` entry. Searches filter on these.
 
 ## 3. Body
 ```

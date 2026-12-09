@@ -5,7 +5,7 @@
 SSOT here means **one canonical file per piece of information**, not one folder. Anything else that shows the same information is either a *reference* (points to it) or a *derived artifact* (generated from it, marked, and rebuilt).
 
 ## 1. Identity
-- The canonical identity of a file is its store and path: `core:skills/tdd-loop`, `vault:projects/acme-web/learnings/http-retries/retry-jitter`.
+- The canonical identity of a file is its store and path: `core:skills/tdd-loop`, `vault:projects/acme-web/learnings/query-cache/key-filters`.
 - Rules and decisions also carry a short ID (`R-GIT-01`, `ADR-0007`) so they can be cited in one token-cheap string.
 - A knowledge entry is identified by its `id`, and entries link each other as `[[id]]`; the `id` rules are in [../standards/knowledge-entry.md](../standards/knowledge-entry.md) §1. A link resolves by file name, so moving an entry to another folder breaks no link; `eos lint` fails on an unresolved one (LC-21). Path links in other documents are updated in the same change as a move. A dedicated move command is added only if moves become frequent.
 

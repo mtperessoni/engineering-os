@@ -23,24 +23,24 @@ id: acme-web                       # the repository name; a confidential id is a
 name: ACME web product
 account: acme                      # its context in the user-level account map, or none (fictional repositories); plan 045
 repos:                             # one product, one or more repositories, each with a key
-  fe:  { remote: "github.com/acme/acme-web" }   # resolved by remote, worktrees included; no machine path
-  bff: { remote: "github.com/acme/acme-bff" }   # legacy `paths:` globs are optional
-profiles: [core, react-frontend, graphql-client, node-backend]
-stack: [react, typescript, node]
+  fe:  { remote: "git.example.com/acme/acme-web" }   # resolved by remote, worktrees included; no machine path
+  bff: { remote: "git.example.com/acme/acme-bff" }   # legacy `paths:` globs are optional
+profiles: [core, web-frontend, query-client, service-backend]
+stack: [ui-framework, language, monorepo-tool, query-client, runtime]
 sensitivity: confidential          # public | internal | confidential | restricted
 confidential_terms: [acme, acme-web]   # scanned before anything leaves the project
 remote: allowed                    # allowed | local-only; restricted is always local-only (stores-and-layout, Vault remote)
 related: [acme-admin]              # another product: reads allowed without asking, still logged; never edits
-egress: [model, "mcp:atlassian"]   # external destinations this project accepts (security-and-privacy §1); mcp:<tool> names a server of its account context
+egress: [model, "mcp:tracker"]   # external destinations this project accepts (security-and-privacy §1); mcp:<tool> names a server of its account context
 team_docs: ["docs/", "CLAUDE.md", ".claude/rules/"]
 bindings:                          # parameters components read at the step that needs them (§5)
   pr_base: { fe: main, bff: release }   # a binding may be keyed by repository
-  pr_host: github
-  tracker: { kind: jira, key: ACME, user_env: ACME_JIRA_USER, token_env: ACME_JIRA_TOKEN, columns_board: 12 }   # variable names only; values in the secrets file; columns_board: the Jira board whose columns the cockpit's v2 board draws (plan 063)
+  pr_host: <host>
+  tracker: { kind: <tracker>, key: ACME, user_env: ACME_TRACKER_USER, token_env: ACME_TRACKER_TOKEN, columns_board: 12 }   # variable names only; values in the secrets file; columns_board: the tracker board whose columns the cockpit's v2 board draws (plan 063)
   launch:                          # where a cockpit v2 play starts (plan 063): the repository each task type belongs to, else default_repo
     default_repo: fe
     types: { fe: ["FE Task"], bff: ["BE Task"] }
-  test_cmd: { fe: "npx jest <path>", bff: "npm test -- <path>" }
+  test_cmd: { fe: "<runner> <path>", bff: "<runner> -- <path>" }
 overrides:                         # default rules this project replaces, each with its reason (§5)
   R-LANG-01: "the team writes its docs in Portuguese; artifacts in this repository follow the team"
 ```
@@ -62,8 +62,8 @@ Both follow [../standards/knowledge-entry.md](../standards/knowledge-entry.md) �
 The rest of a project's space: context in Vault `context.md`; architecture, stack and decisions in the team repo `docs/` (canonical); learnings and workarounds in Vault `learnings/<topic>/`; branches, PR host, tracker and commands in `project.yaml` `bindings:`; method deltas in Vault `extensions/` (or team rules and skills); client-derived eval cases in Vault `evals/`.
 
 ## 3. Organising by topic without deep trees
-- **One browsing axis becomes folders; every other axis is frontmatter.** Project learnings live at `learnings/<topic>/<entry>.md`, with topics from `_topics.yaml` (e.g. `http-retries`, `timezones`, `ci`). Domain, technology, tool, kind, applicability and origin are frontmatter facets ([../standards/knowledge-entry.md](../standards/knowledge-entry.md) §2), and searches can filter on them.
-- The same topic may exist in several projects (`vault:projects/a/learnings/http-retries/`, `vault:projects/b/learnings/http-retries/`) without mixing: the path carries the project, and the entry carries `project:`.
+- **One browsing axis becomes folders; every other axis is frontmatter.** Project learnings live at `learnings/<topic>/<entry>.md`, with topics from `_topics.yaml` (e.g. `query-cache`, `timezones`, `ci`). Domain, technology, tool, kind, applicability and origin are frontmatter facets ([../standards/knowledge-entry.md](../standards/knowledge-entry.md) §2), and searches can filter on them.
+- The same topic may exist in several projects (`vault:projects/a/learnings/query-cache/`, `vault:projects/b/learnings/query-cache/`) without mixing: the path carries the project, and the entry carries `project:`.
 - The generic version of a lesson lives once in Core `knowledge/<domain>/<topic>/`, after promotion.
 
 ## 4. Isolation and sharing

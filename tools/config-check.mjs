@@ -249,7 +249,7 @@ function main(argv) {
   const only = opt('--project') ?? null;
   if (only && !projects.some((p) => p.id === only)) { console.error(`config-check: no project ${only} in the registry`); return 2; }
   const found = checkConfig({ projects, map, envNames, gitEmailOf: gitEmail, servers, only });
-  // An Orca profile keeps its own config; the home one may hold another copy of the same server.
+  // A profile of the owner's workspace tool keeps its own config; the home one may hold another copy of the same server.
   const configs = opt('--claude-config') ? [claudeCfg] : [...new Set([claudeCfg, path.join(os.homedir(), '.claude.json')])];
   for (const b of browserMcpFindings(browserMcpEntries({ configs, agentsDir: path.join(CORE, 'agents') }))) found.push(finding('fail', '*', 'browser-mcp', `${b.where}: ${b.message}`));
   for (const f of found) console.log(`${f.level === 'fail' ? 'FAIL' : 'warn'} ${f.project}: ${f.code}: ${f.text}`);

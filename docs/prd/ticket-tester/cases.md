@@ -54,7 +54,7 @@
 
 | Case | What happens | Rules |
 |---|---|---|
-| The frame has no mobile viewport | defaults 1440 and 390 pixels wide, listed as defaults | TT-P4-03 |
+| The frame has no mobile viewport | the widths of the project maps, listed as defaults; a silent map is an open question at the plan | TT-P4-03 |
 | The frame was changed after the ticket | a fact on the final sheet; the owner's `D-n` answers say whether the differences matter | TT-P4-02, TT-P4-06 |
 | A criterion contradicts the design | the row follows the criterion; the contradiction is a Medium finding | TT-P4-06 |
 | The owner asks the tester to fix a finding | not in this run: the bug-resolution item starts one new run with its own go-ahead | TT-P5-07 |

@@ -22,8 +22,8 @@ function askAnswers(rec, block) {
   return [...text.matchAll(/"[^"]*"="([^"]*)"/g)].map((m) => m[1]);
 }
 
-// A typed turn, for the answer check: the harness marks the owner's typing `human` in the terminal, `sdk` in an SDK
-// host (Orca), or not at all; peers, notifications, system notices and scheduled prompts are not the owner. Broader than
+// A typed turn, for the answer check: the harness marks the owner's typing `human` in the terminal, `sdk` in a host
+// that runs the SDK, or not at all; peers, notifications, system notices and scheduled prompts are not the owner. Broader than
 // isOwnerTurn, which the cockpit keeps as it is.
 const NOT_OWNER = new Set(['peer', 'task-notification', 'task_notification', 'system', 'scheduled', 'cron']);
 const isTypedTurn = (r) => r?.type === 'user' && !r.isMeta && !r.isSidechain
@@ -31,7 +31,7 @@ const isTypedTurn = (r) => r?.type === 'user' && !r.isMeta && !r.isSidechain
 // A slash command's record (`<command-name>/x</command-name><command-args>--hyper fix it</command-args>`) read as its text.
 const plain = (t) => t.replace(/<\/?command-(?:name|message|args)>/g, ' ').replace(/\s+/g, ' ').trim();
 // Records the harness writes in the owner's place: a local command's or a shell's output, and a host's restart notice.
-const NOT_TYPED = /^(<(local-command|bash)-std(out|err)>|<task-notification>|Orca restarted, so your previous reply was cut off)/;
+const NOT_TYPED = /^(<(local-command|bash)-std(out|err)>|<task-notification>|[\w .-]{1,40} restarted, so your previous reply was cut off)/;
 
 /** [{ ts, text }] in transcript order: each typed owner turn, and each answer of an AskUserQuestion call. */
 export function ownerWords(lines) {
