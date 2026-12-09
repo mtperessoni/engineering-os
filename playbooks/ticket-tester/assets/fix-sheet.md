@@ -2,7 +2,7 @@
 
 Run: {`<subject>/runs/ticket-tester-r<N>`}. Phase: P6, after final-sheet item 2 {A | B}. Verdict before the fix: {FAIL | PASS WITH NOTES}, at {repo}@{anchor SHA}. ({confirmed}, E-P5.22)
 
-Written in English; the owner gets a short summary in the owner's language. Nothing tracked changes until you answer item 1 (`references/fix-to-green.md` §2).
+Nothing tracked changes until you answer item 1 (`references/fix-to-green.md` §2).
 
 Facts (no answer needed; every line ends with its label, contract §7)
 - Goal: {the rows to turn green}, with no regression against the baseline. Out of scope: {the findings not taken, the not-fixable ones below, refactoring, the specs not promoted (Next 2)}. Round {1 | 2} of at most 2. ({confirmed}, E-{id})
@@ -32,4 +32,4 @@ Choices
 2. Option per fix: {F{n}: A | B, …}. Recommended: {the recommended options}.
 3. {Only when shown} Also fix {the pre-existing failure | the flaky row | the Medium or Low finding} {id}: outside the ticket. A) yes B) no. Recommended: {B, because it is outside the ticket | A, because it blocks {row}}.
 
-Answer like "1A 2 F1A F2B 3B". In a session with a question tool, each choice is asked through it with its options; this file is the record.
+Answer like "1A 2 F1A F2B 3B".

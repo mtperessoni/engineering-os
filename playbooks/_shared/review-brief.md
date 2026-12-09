@@ -1,18 +1,18 @@
 # Review step and default review brief
 
-Read when: the run reaches the review step of a playbook that cites this file. pr-review is itself the review and does not use this file.
+Read when: the run reaches the review step of a playbook that cites this file, product's TRD review (G2.1) and build-wave reviews included. pr-review is itself the review and does not use this file.
 
 ## 1. The review loop
 
 - **One read-only reviewer subagent** ([R-AGT-01], [R-AGT-02], [R-AGT-03]), of type `eos-reviewer`, over the combined diff of every repository of the run (base SHA to HEAD each) and the approved acceptance items. It reads and reports; it never edits, runs a write to a remote, posts or approves.
 - **The brief**: the project's `<method>/extensions/<playbook>/EP-review.md` when it exists (it replaces §2 below, never §1); else §2, filled. Save the filled brief to `<run>/subagents/review-r<round>-brief.md` before the dispatch. The subagent returns its lines in its final message; the session writes them to `<run>/subagents/review-r<round>.txt` (a subagent's own Markdown report write can be refused by the harness).
 - **The standards hold under every brief**: the reviewer judges the change against `shared/review-standards.md`, in the project's terms. So every brief names that file, and the conventions map when the project has one, as inputs; the project's own instructions reach the reviewer through the harness. A project brief that names neither gets them added before the dispatch.
-- **A round with checks not completed is not finished**: a new reviewer takes those checks in the same round, before its `review` line ([R-AGT-02]). A hand-back from `eos-reviewer` without its `review: done` line was cut by the harness's turn limit (run-contract §4b) and counts the same.
+- **A round with checks not completed is not finished**: a new reviewer takes those checks in the same round, before its `review` line ([R-AGT-02]). A hand-back from `eos-reviewer` without its `review: done` line was cut (`shared/subagents.md` §4d) and counts the same.
 - **Findings are the reviewer's**: this session does not re-judge a finding; it applies the severity and round rules. A finding stays `probable` until a command of the run proves it.
 - **Critical and High** are fixed under the playbook's fix step, then rechecked against the fix diff only. A Critical or High the fix subagent disputes with proof (a quoted line, a test result) goes back to an `eos-reviewer` for a recheck, whose answer settles it: a dropped finding is listed with one line of why. **Medium and Low** ride along when cheap, else go to Not done. A finding tagged `adjacent` never rides along, whatever its severity, and does not count toward a round's Critical and High: it goes to Not done, an adjacent Critical or High as a separate defect with an estimate ([R-SCOPE-03]).
 - **Lows stop**: a Low found on the fix of a Low is not fixed in this run; it goes to Not done, so a chain of cosmetic rounds never delays the ship sheet.
 - **Final verification waits** for the last round's hand-back: the subagent's lines are written to `review-r<round>.txt` and the `review` line is appended before any final-verification run starts, and the final verification names the HEAD that round read. Outputs older than that hand-back do not count.
-- **Rounds** ([R-REV-01]): the cap M is 5, or the playbook's own: `feature-development` runs at most 3 rounds and stops at the first with no Critical or High, and a fix that changes a non-test file gets one more round over its own diff, counted in the 3. Each round appends a `review` line (round, counts, result, and `head`: the SHA the reviewer read, or `heads: {<repo>: <sha>}` across repositories; `checks.mjs review` compares it with the shipping HEAD). Stop and ask (`shared/exceptions.md` §2) when a Critical or High is still open at the cap, or a round is worse: more Critical and High findings than the round before, counted over the same scope; a round over a fix diff counts only the findings inside that diff, against the round before in full.
+- **Rounds** ([R-REV-01]): the cap M is 5, or the playbook's own: `feature-development` runs at most 3 rounds and stops at the first with no Critical or High, and a fix that changes a non-test file gets one more round over its own diff, counted in the 3; `product` runs at most 2 rounds over the TRDs at G2.1, because the owner reads every TRD there, and at most 3 per build wave, because a later wave and the final review see the same code again. Each round appends a `review` line (round, counts, result, and `head`: the SHA the reviewer read, or `heads: {<repo>: <sha>}` across repositories; `checks.mjs review` compares it with the shipping HEAD). Stop and ask (`shared/exceptions.md` §2) when a Critical or High is still open at the cap, or a round is worse: more Critical and High findings than the round before, counted over the same scope; a round over a fix diff counts only the findings inside that diff, against the round before in full.
 - **Markdown-only case**: a delivery that changes only Markdown rule or playbook text runs one round, plus the recheck of its Critical and High fixes.
 
 ## 2. Default brief
@@ -34,7 +34,7 @@ Inputs:
 - The project's review lenses, when bound: {path or "none"}.
 - At most one more path the change depends on: {path}.
 
-Check, in this order:
+Cover each; the order is a default, intent first, because a change that does the wrong thing makes the rest moot:
 1. Intent: does the change do what it must (the cause removed, not the symptom hidden; each acceptance item, with its states; each reviewer request answered by code)?
 2. Tests: does each new test fail without the change for the stated reason, and would it catch the defect coming back? A test that passes without exercising the behaviour is a finding, and so is a UI-observable item with no e2e spec, or a regression test that no longer asserts the reported symptom.
 3. Scope: only the approved files; no unrelated refactor; no change to a safety net the sheet did not list.
