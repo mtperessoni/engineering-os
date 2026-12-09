@@ -39,9 +39,10 @@ export const askRules = (clickupServers = []) => [
   ...['comment', 'create'].flatMap((v) => ghForms(`issue ${v}*`)), // gh issue comment also comments on a PR
   // A host API write through the CLI: a method or a body flag. A graphql read sent with -f prompts too, the price of
   // catching every write; a gh call a Node script makes is seen by no permission rule (review round 2 of plan 078).
-  // A short flag stands alone between spaces, so a repository path holding "-f" is no match (review round 3).
+  // A short flag follows a space, so a repository path holding "-f" is no match (review round 3); its value may be
+  // attached (-XPOST, -fbody=x), so nothing is required after it (review round 4).
   ...['--method', '--field', '--raw-field', '--input'].flatMap((f) => ghForms(`api*${f}*`)),
-  ...['-X', '-f', '-F'].flatMap((f) => ghForms(`api* ${f} *`)),
+  ...['-X', '-f', '-F'].flatMap((f) => ghForms(`api* ${f}*`)),
   ...['claude_ai_ClickUp', ...clickupServers].flatMap((s) => CLICKUP_WRITES.map((t) => `mcp__${s}__clickup_${t}`)),
   ...['createConfluencePage', 'updateConfluencePage', 'createConfluenceFooterComment', 'createConfluenceInlineComment'].map((t) => `mcp__atlassian-rovo__${t}`),
   'mcp__claude_ai_Google_Drive__share_file',

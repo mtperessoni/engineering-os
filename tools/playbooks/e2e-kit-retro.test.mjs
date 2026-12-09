@@ -80,6 +80,9 @@ test('the kit template check prints cross-ticket imports, fixed-time waits and a
 test('the kit guides name no component library, API protocol or one product\'s domain word', T, () => {
   const refs = path.join(CORE, 'playbooks', 'e2e-kit', 'references');
   const text = (f) => fs.readFileSync(path.join(refs, f), 'utf8');
+  // The generic passages stay, so each absence below is checked against text that still covers the trap (review round 4).
+  assert.match(text('ui-traps.md'), /offscreen copy/);
+  assert.match(text('api-kit.md'), /REST service/);
   assert.doesNotMatch(text('ui-traps.md'), /Ant Design|rc-select|property's or tenant's|Field kit eval, 2026-12-02/);
   assert.doesNotMatch(text('harvest.md'), /property or tenant|tenant, property/);
   for (const f of ['api-kit.md', 'architecture.md']) assert.doesNotMatch(text(f), /GraphQL error|GraphQL client|GraphQL call|BFF/, f);
