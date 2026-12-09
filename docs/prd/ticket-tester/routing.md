@@ -9,7 +9,7 @@ The owner hands over a ticket whose implementation exists and asks for it to be 
 - "testa a ABC-123 e garante que todos os ACs estão implementados"
 - "roda os e2e e confirma que build e testes estão verdes para esse PR"
 - "valida a API dessa tarefa e vê se os testes do projeto batem com os ACs"
-- "confere se o layout está igual ao Figma"
+- "confere se o layout está igual ao design"
 - "QA this PR against its ticket", "/ticket-tester ABC-123"
 - "retesta a ABC-123", after a fix of the findings of an earlier run (TT-RT-06)
 

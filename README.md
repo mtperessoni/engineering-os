@@ -52,7 +52,7 @@ Playbooks are multi-phase agent skills for the real kinds of engineering work. E
 | [`/product`](playbooks/product/SKILL.md) | The entry point for a new product: takes the owner's narration, organizes it into PRDs (only the first release), designs it as TRDs and ADRs, then plans and builds it with parallel executors. Its documents go to the project's own repository, and a later session resumes from them. |
 | [`/product-html`](playbooks/product-html/SKILL.md) | A light skill, on request only: renders the product's PRDs as self-contained web pages (one per PRD plus a hub) into an ignored `.product-view/` folder, and says which pages are stale. It never edits a document. |
 
-Shared contracts (run state, outward actions, host adapters for GitHub and Bitbucket, definition of done) live in [playbooks/_shared/](playbooks/_shared/).
+Shared contracts (run state, outward actions, one host adapter per PR host, definition of done) live in [playbooks/_shared/](playbooks/_shared/).
 
 ### Rule pack
 
@@ -70,7 +70,7 @@ After a commit or merge on `main` that touches `playbooks/`, the post-commit and
 
 ### Evals and evidence-gated maturity
 
-A component exists only when a baseline without it fails, and it moves from draft to validated through replays and field runs ([ADR-0010](docs/decisions/ADR-0010-evidence-gated-maturity.md)). [evals/](evals/) holds the fixtures (a small UI, API and Playwright app, and a documentation sample) with per-case graders. The method is in [docs/standards/evaluation.md](docs/standards/evaluation.md).
+A component exists only when a baseline without it fails, and it moves from draft to validated through replays and field runs ([ADR-0010](docs/decisions/ADR-0010-evidence-gated-maturity.md)). [evals/](evals/) holds the fixtures (a small UI, API and browser-test app, and a documentation sample) with per-case graders. The method is in [docs/standards/evaluation.md](docs/standards/evaluation.md).
 
 ### Tools
 
@@ -94,7 +94,7 @@ Requirements: Node 24, git and [gitleaks](https://github.com/gitleaks/gitleaks) 
 git clone https://github.com/mtperessoni/engineering-os.git
 cd engineering-os
 git config core.hooksPath hooks          # enable the secret, term and document checks
-node tools/cockpit/vscode-bridge/install.mjs   # connect the cockpit to VS Code (the hooks keep it current)
+# to connect the cockpit to your editor, follow tools/cockpit/README.md
 node tools/doc-audit/check.mjs --list-checks
 node --test "tools/**/*.test.mjs"        # run the offline unit tests
 ```

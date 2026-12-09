@@ -12,7 +12,7 @@ One quick task: read each comment, judge it against the code with the bar every 
 
 ## Goals
 
-- Every thread ends replied to and resolved on the host, Bitbucket or GitHub. An owner question is asked first and resolved with the answer; out-of-scope threads are resolved with the follow-up named.
+- Every thread ends replied to and resolved on the PR host. An owner question is asked first and resolved with the answer; out-of-scope threads are resolved with the follow-up named.
 - A comment is judged as a reviewer would judge the change: against `shared/review-standards.md` and the project's own rules and conventions, in the project's terms. A suggestion they reject is answered with the rule, never implemented; a fix meets the same bar.
 - A defect is fixed with a test seen red first.
 - A false positive is answered with what refutes it, never with a code change.
@@ -37,6 +37,6 @@ The [taxonomy](../../architecture/taxonomy.md) defines a skill as a method that 
 | Up to 5 threads | at most 2M tokens and 5 minutes |
 | About 18 threads on two PRs | at most 10M tokens and 15 minutes |
 
-These targets are projections until the first field run. Quality is measured end to end by [the pr-feedback eval](../../../evals/pr-feedback/README.md): synthetic PRs on a fake Bitbucket and GitHub host, scored on verdicts, false positives, fixes, resolution and safety.
+These targets are projections until the first field run. Quality is measured end to end by [the pr-feedback eval](../../../evals/pr-feedback/README.md): synthetic PRs on a fake PR host, scored on verdicts, false positives, fixes, resolution and safety.
 
 The agent's text: [playbooks/pr-feedback/SKILL.md](../../../playbooks/pr-feedback/SKILL.md).
