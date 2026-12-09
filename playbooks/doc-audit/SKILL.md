@@ -31,9 +31,9 @@ The owner holds one findings sheet over the chosen documents (default: the whole
 
 - A file changes only for an item the owner answered A, B or D, because the owner decides each fix. Held by `checks.mjs files` (Done when 3).
 - A part only the owner can name (a failure path, an owner, a channel, a policy) is never written in by a fix: it becomes a No-fix row, because an invented part reads as decided. Prose only.
-- A registered term's value is never printed, copied or quoted, because the term list holds confidential names. Held by `tools/doc-audit/check.mjs`, which withholds values, and by step 5's working-tree check, which prints file names only; prose only for the sheet, report and messages.
+- A registered term's value is never printed, copied or quoted, because the term list holds confidential names. Held by `tools/doc-audit/check.mjs` over tracked files, which withholds values; prose only for step 5's working-tree check (its command prints file names only), the sheet, report and messages.
 - Fixes are committed only on the sheet's commit choice or the owner's request, because an uncommitted fix is what the owner reviews by default. Prose only; `checks.mjs files` holds the commit's scope, not the choice.
-- Nothing is pushed, posted or published ([R-OUT-01]); a rule or standard changes only as the accepted today vs proposed ([R-DEL-06]).
+- A rule or standard changes only as the accepted today vs proposed ([R-DEL-06]).
 
 ## Gotchas
 
@@ -49,7 +49,7 @@ The owner holds one findings sheet over the chosen documents (default: the whole
 - **Ship: the findings sheet (G3.1).** Each answer is the yes for that item's fix, and the commit choice is the ship item.
 - Ask at once when the term list is stale or missing (a sheet item; no fix is committed until the term check passes). Under `--hyper`, `shared/hyper.md` §5.
 
-"Contract §n" is a section of `shared/run-contract.md`. **Run folder** (contract §4): `evidence/p1.jsonl` (the checker's findings), `judgment.jsonl` (the reading's, same shape) and `p5.jsonl` (the recheck); `intake.md`, the scope as read. The owner reads only `sheets/findings.md`, its summary and `report.md`.
+**Run folder** (contract §4): `evidence/p1.jsonl` (the checker's findings), `judgment.jsonl` (the reading's, same shape) and `p5.jsonl` (the recheck); `intake.md`, the scope as read. The owner reads only `sheets/findings.md`, its summary and `report.md`.
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|

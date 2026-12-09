@@ -94,6 +94,11 @@ test('files --repo --base also sees staged, unstaged and untracked changes (revi
   const r = cli('files', '--approved', path.join(d, 'approved.txt'), '--repo', d, '--base', base);
   assert.equal(r.status, 1);
   assert.match(r.stdout, /new\.ts/); assert.match(r.stdout, /staged\.ts/); assert.doesNotMatch(r.stdout, /a\.ts,|: a\.ts$/m);
+  // Plan 078 B18: paths dirty before the fixes are subtracted by the tool, not by hand.
+  fs.writeFileSync(path.join(d, 'dirty-before.txt'), 'staged.ts\nnew.ts\napproved.txt\ndirty-before.txt\n');
+  const r2 = cli('files', '--approved', path.join(d, 'approved.txt'), '--repo', d, '--base', base, '--dirty-before', path.join(d, 'dirty-before.txt'));
+  assert.equal(r2.status, 0, r2.stdout);
+  assert.match(r2.stdout, /all 1 changed file\(s\) are in the approved list/);
 });
 
 // labels (plan 004 §8, final fix pass): every fact line of a sheet or final message ends with its label, citing an ID the ledger holds.

@@ -11,7 +11,7 @@ A run says it is in progress and nobody is on it. Only the owner can say whether
 
 This playbook has no PR host, so whether a PR moved is probable at best, from git and the session history: say so, and let the owner confirm.
 
-On a yes to close, read `shared/run-contract.md §4` for how a run closes, follow it for that run alone, then run its `ledger.mjs validate`. Never edit `state.yaml` by hand ([R-ART-01]).
+On a yes to close, read `shared/dod.md` §5 for how a run closes, follow it for that run alone, then run its `ledger.mjs validate`. Never edit `state.yaml` by hand ([R-ART-01]).
 
 **`ALR-STUCK`.** A live session's background job has been silent for hours. List the processes to see whether the job is alive and working. If it is, say so; if it is gone, tell the owner the session is waiting for nothing.
 
