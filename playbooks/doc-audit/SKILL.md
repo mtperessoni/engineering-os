@@ -1,7 +1,7 @@
 ---
 name: doc-audit
 description: >-
-  Use when the owner asks to audit, check or clean up documentation, rules or skill bundles: "audit the docs", "are the rules still true?", "faz uma auditoria da documentação". Do not use for a pull request (pr-review, pr-feedback), a defect (bug-resolution) or new behaviour (feature-development).
+  Use when the owner asks to audit, check or clean up documentation, rules or skill bundles: "audit the docs", "faz uma auditoria da documentação". Do not use when the subject is a pull request (pr-review, pr-feedback), a defect (bug-resolution) or new behaviour (feature-development).
 compatibility: "Needs a shell, git and Node; works offline; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
