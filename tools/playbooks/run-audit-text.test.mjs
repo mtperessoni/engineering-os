@@ -28,11 +28,13 @@ test("the owner's first read is an offer, never a gate", T, () => {
   assert.match(p3, /`sheet: first-read`/);
 });
 
-// 14 audited bug runs: elapsed minutes passed the estimate in 12; the phases a small fix always has took a median 25.
-test('a small bug starts from 25 minutes', T, () => {
+// Plan 075 slice 8: the field median is the base; no one-project table, no fixture numbers.
+test('an estimate starts from the field median, and from named phases marked probable when runs are too few', T, () => {
   const e = read('playbooks', '_shared', 'estimating.md');
-  assert.match(e, /bug 25, feature 20, documentation fixes 10/);
-  assert.doesNotMatch(e, /bug 15, feature 20/);
+  assert.match(e, /that median of active minutes is the whole run's base/);
+  assert.match(e, /With fewer, name the phases this run will run, give each its own starting value, and mark the estimate `probable`/);
+  assert.match(e, /a refuter or reviewer round, only when a candidate needs one/);
+  assert.doesNotMatch(e, /bug 25, feature 20|project A|\| Activity \||has no median yet|\+10 each|fixture runs/);
 });
 
 // Plan 051 (owner's D3): 38 lessons were written in a week and none triaged. Plan 056 (D3): 502 were, and none reached a

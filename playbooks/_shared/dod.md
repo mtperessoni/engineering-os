@@ -4,7 +4,7 @@ Read when: the run reaches Finish, or an exit ends the run. Replaces run-contrac
 
 ## 1. Order
 
-First, **the owner sees the result** (plan 073, principle 9): print the final message with the PR, the verdicts and Not done (§5's `final-message.md`, written now and completed at the close). Then the **Kit retro**: when the run wrote or ran a browser spec through a bound `e2e_kit` (`shared/workspace.md` §2b), the agent that wrote the specs, continued by its ID (the main thread when it wrote them), follows `e2e-kit/references/retro.md`, and its line goes into `report.md`. The steps below still close the session after it: processes stopped ([R-OPS-01]), `validate` ([R-ART-01]) and the run note ([R-LEARN-01]). Skip it otherwise, and also when the owner stopped the run or an `X-BUDGET` exit fired: then the report lists what the kit lacked, for the harvest.
+First, **the owner sees the result** (plan 073, principle 9): print the final message with the PR, the verdicts and Not done (§5's `final-message.md`, written now and completed at the close). Then the **Kit retro**: when the run wrote or ran a browser spec through a bound `e2e_kit` (`shared/workspace.md` §2b), the agent that wrote the specs, continued by its ID (the main thread when it wrote them), follows `e2e-kit/references/retro.md`, and its line goes into `report.md`. The steps below still close the session after it: processes stopped ([R-OPS-01]), `validate` ([R-ART-01]) and the run note ([R-LEARN-01]). Skip it otherwise, and also when the owner stopped the run or an `X-BUDGET` exit fired: then the report lists what the kit lacked, for the harvest. A run that closes `partial` or parks at its ship sheet still runs the retro's spec-commit and catalog parts; a change that needs the code gate waits as a harvest item.
 
 1. **Stop** every process the run started: each `process` line without a later `stopped` or `kept`, by its PID or task id ([R-OPS-01]), then append its `stopped` line; a machine-wide service gets its `kept` line instead (H-1).
 2. **List** in the report the worktrees a `step` line marks `made: this run`, with path and branch or SHA; none is removed (run-contract §2a step 5: the owner's cleanup does that once the ticket is merged).
@@ -19,19 +19,18 @@ First, **the owner sees the result** (plan 073, principle 9): print the final me
 
 | ID | Run-hygiene item |
 |---|---|
-| H-1 | Everything this run started is stopped or removed: processes, containers, temporary files ([R-OPS-01], [R-DOCK-01]); its worktrees stay and are listed (§1 step 2). What else stays is listed in the report with why; a machine-wide service the run started but may not stop (Docker Desktop) gets a `process` line with `event: kept` and a `reason`, so it is not counted as an orphan. |
+| H-1 | Everything this run started is stopped or removed: processes, containers, temporary files ([R-OPS-01], [R-DOCK-01]); its worktrees stay and are listed (§1 step 2). What else stays is listed in the report with why; a machine-wide service the run started but may not stop (a container runtime, say) gets a `process` line with `event: kept` and a `reason`, so it is not counted as an orphan. |
 | H-2 | Every outward action had the owner's answer in the session that took it ([R-OUT-01]): each `side_effect` line of an outward action (push, PR, comment, reply, resolve, re-request, description, upload, verdict) has an `answer` line for its item; a commit cites the go-ahead answer. |
 | H-3 | Every fact line of the report and the final message carries its label (the final message passes the label check of run-contract §7 when it is written, §5), and every count they state equals its sheet's (run-contract §7, Labels). |
 | H-4 | Every check whose result feeds a claim ran at the commit the report names; evidence older than a later commit that touched its files was rerun. |
 | H-5 | `state.yaml` `next:` is G-LEARN: the run will be closed with its final status and `next: END` at the close step (§5), where `validate` checks it; `intake.md` and `report.md` exist, and `final-message.md`, written at the close before the status is set (§5), completes the core files (run-contract §4, Layout); so the G-DOD line never cites `final-message.md`. |
 
-The DoD table in `report.md`, one row per item, the playbook's DOD-n first, then H-1 to H-5:
+The DoD table in `report.md`, one row per item: the run writes the playbook's DOD-n rows; the H-1 to H-5 rows are the ones `ledger.mjs validate` prints from the ledger, copied as printed.
 
 ```markdown
 | Item | What | Evidence | Met |
 |---|---|---|---|
 | DOD-1 | <the item, as the playbook words it> | E-<id> (<file>) | yes / no: <why> |
-| H-1 | Nothing left running; worktrees listed | E-G-DOD-H1 | yes |
 ```
 
 The gate passes only when `report.md` exists (run-contract §5, Honesty): write the report, then append the gate line.
@@ -40,10 +39,10 @@ The gate passes only when `report.md` exists (run-contract §5, Honesty): write 
 
 Written in English by the session that runs the playbook. A playbook's own closing template, when it has one, fills these sections; without one, use them as headings:
 - **Outcome**: `done`, `partial` or `abandoned`, and one sentence on what the owner has now.
-- **Timeline and rework** (RUN-ART-14): one row per phase from the `step` lines (phase, minutes, what it produced), then the review rounds, steps taken back, deviations and failed gates, or "none". This is what an audit reads first; the final message never copies it.
+- **Timeline and rework** (RUN-ART-14): the phase rows (phase, minutes, what it produced) are printed from the ledger's gate times; the run adds the rework (review rounds, steps taken back, failed gates) and the deviations to them, or "none". This is what an audit reads first; the final message never copies it.
 - **DoD**: the table of §2.
 - **Claims**: each labelled as run-contract §7 says.
-- **Deviations**: every `deviation: true` line of the ledger by its ID, or "none" citing the deviation check (run-contract §7).
+- **Deviations**: every `deviation: true` line of the ledger by its ID, or "none" citing the gate snapshot (run-contract §7).
 
 Defaults, side effects, Not done, time and Next are told once, in `final-message.md` (§5), never here.
 
@@ -51,11 +50,11 @@ Defaults, side effects, Not done, time and Next are told once, in `final-message
 
 `G-LEARN · evidence · pass: the note's candidate is chosen: one line with its evidence ID when a gate failed, a deviation was taken, the owner corrected the run or the Kit retro found a gap in Core's kit, else none · on fail: choose it · record: E-G-LEARN`
 
-A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` reads the ledger's fails, exits and deviations itself. Under an evaluation override (run-contract §4) the candidate goes to `<run>/learning-inbox.md`, which the gate cites.
+A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` reads the ledger's fails, exits and deviations itself. Under an evaluation override (`shared/resume.md` §5) the candidate goes to `<run>/learning-inbox.md`, which the gate cites.
 
 ## 5. Close the run
 
-Right after G-LEARN, and on every exit that ends the run: write `final-message.md` (below), then set `status:`, set `next: END`, run `validate`, write the run note ([R-LEARN-01], with `--candidate` when chosen; none under an evaluation override), then print the message. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting `r<N+1>`, and a closed run that lacks a core file (RUN-ART-02): two runs on 2026-11-11 closed before their final message was written and never wrote it.
+Right after G-LEARN, and on every exit that ends the run: write `final-message.md` (below), then set `status:`, set `next: END`, run `validate`, write the run note ([R-LEARN-01], with `--candidate` when chosen; none under an evaluation override), then print the message. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting `r<N+1>`, and a closed run that lacks a core file (RUN-ART-02).
 - `done`: every DoD item of the playbook is met (or not applicable as the playbook says) and no exit fired. Not done may still hold out-of-scope findings, Lows left under the Lows-stop rule, and outward items answered C: those go to Next and leave the run done.
 - `partial`: a DoD item is unmet, or an exit fired (`X-DEP`, `X-BUDGET`, a handoff, and the rest of `shared/exceptions.md`).
 - `abandoned`: the owner stopped it.
