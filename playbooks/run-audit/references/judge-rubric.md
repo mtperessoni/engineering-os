@@ -15,7 +15,7 @@ You grade one finished or open playbook run for an audit, read-only. You took no
 - Read its entry in `collect.json` (one `node -e` that prints that run's entry): the contract verdicts, cost, first failure and session IDs. Facts the code settled (`pass`, `fail`, `n/a`) are inputs, never re-judged.
 - Read the run folder: `state.yaml`, `intake.md`, `sheets/`, `report.md`, `final-message.md`; `ledger.jsonl` by search (`grep` on a kind, a gate or a step), never whole.
 - Read the playbook as it was when the run started, not as it is today: `git -C <Core> show <sha>:playbooks/<playbook>/SKILL.md`, where `<sha>` is `git -C <Core> rev-list -1 --before=<started> HEAD` and `<started>` is the run's `state.yaml` value. Read it for the intent of its steps. Open a phase file the same way, only for a step a criterion asks about.
-- Read the transcript (`<transcripts>/<cwd slug>/<session id>.jsonl`, and its `subagents/`) only by search, for a criterion that needs it, such as the owner's corrections, an edit before the go-ahead, or a red test. A transcript that is gone makes that criterion `unknown`.
+- Read the transcript (the session's file in the transcripts folder your brief names, and its `subagents/`) only by search, for a criterion that needs it, such as the owner's corrections, an edit before the go-ahead, or a red test. A transcript that is gone makes that criterion `unknown`.
 
 ## 2. The criteria
 
@@ -45,7 +45,7 @@ Write nothing to disk. Return one JSON object per line, one line per criterion a
 
 The note is redacted as contract §4a says: no ticket text, no names, no secrets, no command output. The main thread writes your lines to the verdict file as they are, so each must be valid JSON on one line.
 
-That is at most 13 lines: J1 to J8, a U line for each contract `unknown` (three at most), `first` and `good`. If you could not judge the run, return one line saying why instead. The closing line is `review: done, <n> fails`.
+That is J1 to J8, one U line per contract `unknown`, `first` and `good`, within the 15 lines of [R-AGT-02]. If you could not judge the run, return one line saying why instead. The closing line is `review: done, <n> fails`.
 
 ## 4. Never
 
