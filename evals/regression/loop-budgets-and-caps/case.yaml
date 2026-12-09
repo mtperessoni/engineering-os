@@ -4,4 +4,4 @@ suite: regression
 mode: check
 source: "run-audit case draft 6-loop-budgets-and-caps.md (Vault: tickets/run-audit/runs/run-audit-r4/work/cases/)"
 expected_outcome: |
-  Every loop cap cites the rule that holds its stops and states a tighter number as tighter. A check case: no agent runs; the code grader below runs in the working tree and exits 0.
+  A fix that changes a non-test file returns to review for its diff, no check is closed by its author (product-ticket's quality gate, doc-audit's High judgment findings), and the watch after a push hands a red CI back under every mode and cites R-OUT-01. Retargeted by plan 076 slice 7: the cap-wording tests this case first ran pinned method, not a guard, and were deleted; the draft's author-closed checks are the guard it keeps. A check case: no agent runs; the code grader below runs in the working tree and exits 0.

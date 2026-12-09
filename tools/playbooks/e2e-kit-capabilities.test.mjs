@@ -208,13 +208,3 @@ test('a tenant header has one home, carried by each identity\'s api; a home need
   assert.match(tmpl('setup/cleanup.teardown.ts'), /apiHeadersOf/);
   assert.match(tmpl('capabilities/navigate.ts'), /exact: true/);
 });
-
-test('generic traps live with the capability they belong to; the catalog keeps the project-specific ones', T, () => {
-  const traps = fs.readFileSync(path.join(DIR, 'references', 'ui-traps.md'), 'utf8');
-  for (const c of ['sign-in', 'tenant', 'records', 'lookup']) assert.ok(traps.includes(`docs/capabilities/${c}.md`), `ui-traps points to ${c}.md`);
-  assert.match(tmpl('docs/capabilities/tenant.md'), /sessionStorage/);
-  assert.match(tmpl('docs/capabilities/lookup.md'), /pinned id/);
-  const skill = fs.readFileSync(path.join(DIR, 'SKILL.md'), 'utf8');
-  assert.match(skill, /`adapter\/index\.ts`/);
-  assert.match(skill, /only the traps specific to the project/);
-});

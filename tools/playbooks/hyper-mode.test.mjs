@@ -25,30 +25,14 @@ test('hyper.md §1 lists the seven delivery playbooks the owner chose, and each 
   for (const pb of covered()) assert.ok(all().includes(pb), `${pb} has no SKILL.md`);
 });
 
-test('every covered playbook names its gates for the mode and points to hyper.md', T, () => {
-  for (const pb of covered()) assert.match(skill(pb), /(\*\*Hyper mode\*\*|`--hyper`)[^\n]*`shared\/hyper\.md`/, `${pb} needs its Hyper mode line`);
-});
-
 test('hyper.md §5 says what the mode does in each covered playbook, once', T, () => {
   const sec = hyper().split('## 5. Per playbook')[1] ?? '';
-  for (const pb of covered()) assert.equal((sec.match(new RegExp(`^- \\*\\*${pb}\\*\\*`, 'gm')) ?? []).length, 1, `${pb} needs one bullet in §5`);
   assert.match(sec, /G-VALIDATE passes unless its sheet holds a Critical or High left/);
   assert.match(sec, /item 4 \(the push to the tested PR's branch[^)]*\)[^\n]*wait/);
 });
 
 test('every other playbook says it ignores --hyper', T, () => {
   for (const pb of all().filter((n) => !covered().includes(n))) assert.match(skill(pb), /ignores `--hyper`/, `${pb} needs the ignore line`);
-});
-
-test('start-work under --hyper shows no menu, takes the recommended option and hands the flag on', T, () => {
-  assert.match(skill('start-work'), /`--hyper`[^\n]*no menu[^\n]*option 1[^\n]*flag/);
-});
-
-test('"modo autônomo" is an alias of --hyper, and the pilot file is gone', T, () => {
-  assert.match(hyper(), /"modo autônomo"/);
-  assert.ok(!fs.existsSync(path.join(PLAYBOOKS, 'bug-resolution', 'references', 'autonomous.md')));
-  for (const pb of all()) assert.doesNotMatch(skill(pb), /references\/autonomous\.md/, pb);
-  assert.doesNotMatch(read('playbooks', '_shared', 'sheets.md'), /\*\*Autonomous mode\*\*/);
 });
 
 test('outward: only push and the PR; every other outward item waits', T, () => {
@@ -86,10 +70,6 @@ test('hyper never passes G-REPRO, and stops on a fidelity gap, a judge fail or a
   assert.match(p3, /an option that leaves a quoted `AC` unmet/);
 });
 
-test('ADR-0014 says ADR-0015 replaced its mode', T, () => {
-  assert.match(read('docs', 'decisions', 'ADR-0014-autonomous-bug-runs.md'), /\*\*Status:\*\*[^\n]*superseded by \[ADR-0015\]/);
-});
-
 // Review of plan 056: an AC proved only by proxy, or an open design difference, shipped in a hyper draft PR. Plan 076
 // (F-47): bug-resolution's G5 had no such stop. One stop in §4 holds for every ship gate, and `checks.mjs outward`
 // refuses the push and the PR while it holds (tools/run-state/hyper-ship.test.mjs).
@@ -113,10 +93,5 @@ test('hyper: every ship gate stops while an AC row is not confirmed at the shipp
 // item the maps cannot answer still stops, and the pre-flight step agrees.
 test('hyper: G-PRE assumes a map-recommended high-risk default and shows it, while a credential, an access or an unanswered item still stops', T, () => {
   const line = hyper().split('\n').find((l) => /G-PRE is the pre-flight/.test(l)) ?? '';
-  assert.match(line, /high-risk default[^.]*recommended value from the project's maps is assumed[^.]*shown with its source on the G1 fidelity question/);
   assert.match(line, /; a credential, an access, or an item the maps cannot answer still stops/);
-  assert.doesNotMatch(line, /also asks the high-risk defaults/);
-  const p1 = read('playbooks', 'bug-resolution', 'references', 'phases', 'p1-reproduce.md');
-  assert.match(p1, /in hyper mode, each high-risk `default` the maps give no recommended value for; at most 5/);
-  assert.doesNotMatch(p1, /every high-risk `default` too/);
 });

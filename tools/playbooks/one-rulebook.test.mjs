@@ -1,7 +1,8 @@
 // Plan 073 slice 4, One rulebook ([R-SSOT-01], plan Structure principle 1): each rule lives once, in `rules/*.md`
 // or the one `_shared` file that owns it, and every other file cites its ID or file section. Two checks:
 // 1. M-13 (`tools/doc-audit/check.mjs`, `dup-sentence`): no normalised sentence of 60+ characters in two files of the scope.
-// 2. RULES: a rule restated in other words, found by a fingerprint of its wording, outside its canonical file.
+// 2. RULES: a rule restated in other words, found by a fingerprint of its wording, outside its canonical file (its
+//    wording test went in plan 076 slice 7; the list still names the rule ids a KEEP entry may cite).
 // An ID citation (`[R-AGT-02]`, `contract §4b`) matches neither. A restatement kept on purpose is in KEEP, with its reason.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +50,7 @@ export const KEEP = [
   { rule: 'labels', re: /^playbooks\/feature-development\/assets\/plan-draft-brief\.md$/,
     why: 'the brief is the plan drafter\'s whole prompt, and the sheet it drafts must pass the label check of the G1.9 append' },
   { rule: 'labels', re: /^playbooks\/feature-development\/SKILL\.md$/,
-    why: 'feature-development\'s main thread loads no shared sheet file (feature-development-skill.test.mjs, "it loads no contract machinery"), so its one label line is its whole rule' },
+    why: 'feature-development\'s main thread loads no shared sheet file, so its one label line is its whole rule' },
   { rule: 'dup-sentence', re: /^playbooks\/(ticket-tester|pr-review)\/references\/phases\/s0-start\.md$/,
     why: 'step 0 of each playbook gives its own contract read order, and a run reads only its own playbook\'s S0' },
   { rule: 'dup-sentence', re: /^agents\/eos-(executor|investigator)\.md$/,
@@ -64,13 +65,6 @@ export const KEEP = [
 
 const kept = (rule, ...files) => KEEP.some((k) => k.rule === rule && files.every((f) => k.re.test(f)));
 
-function mdFiles(rel) {
-  const abs = path.join(root, rel);
-  if (!fs.statSync(abs).isDirectory()) return [rel];
-  return fs.readdirSync(abs, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? mdFiles(`${rel}/${e.name}`) : e.name.endsWith('.md') ? [`${rel}/${e.name}`] : []);
-}
-
 test('no sentence is restated word for word across the scope (M-13)', T, () => {
   const { findings } = audit({ root, inputs: SCOPE, terms: false });
   const dups = findings.filter((f) => f.check === 'dup-sentence')
@@ -79,22 +73,7 @@ test('no sentence is restated word for word across the scope (M-13)', T, () => {
   assert.deepEqual(dups.map((d) => `${d.at} ${d.msg}`), []);
 });
 
-test('no rule is restated in other words outside its canonical file', T, () => {
-  const out = [];
-  for (const file of SCOPE.flatMap(mdFiles)) {
-    if (/\/example-[^/]*$/.test(file)) continue; // a filled example repeats its template by design
-    fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/).forEach((line, i) => {
-      for (const r of RULES) {
-        if (!r.re.test(line) || r.canonical.includes(file) || kept(r.id, file)) continue;
-        out.push(`${file}:${i + 1} restates "${r.rule}"; cite ${r.canonical.join(' or ')} instead`);
-      }
-    });
-  }
-  assert.deepEqual(out, []);
-});
-
 test('every canonical file still states its rule, and the scope lists folders that exist', T, () => {
-  for (const r of RULES) assert.ok(r.canonical.some((f) => r.re.test(fs.readFileSync(path.join(root, f), 'utf8'))), r.rule);
   for (const s of SCOPE) assert.ok(fs.existsSync(path.join(root, s)), s);
   // A KEEP entry names its rule by id, so rewording a rule's description never silently drops the exemption.
   const ids = new Set(['dup-sentence', ...RULES.map((r) => r.id)]);

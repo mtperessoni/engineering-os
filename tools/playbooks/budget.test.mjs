@@ -104,11 +104,6 @@ test('every skill declares its reads per phase, and the debt list is empty', T, 
   assert.deepEqual(allSkills.filter((name) => !budgeted.includes(name)), []);
 });
 
-test('the run contract carries the run-record rules every playbook inherits', T, () => {
-  const contract = fs.readFileSync(path.join(PLAYBOOKS, '_shared', 'run-contract.md'), 'utf8');
-  for (const part of [/### 4b\. Run records/, /--batch/, /Monitor/, /rev-parse/]) assert.match(contract, part);
-});
-
 // Plan 059: progressive disclosure is held by structure, on the real tree: a pointer to a missing file and an orphan file
 // are errors of tools/doc-audit/check.mjs. A missing "Read when" line is wording and only warns (plan 076 slice 6).
 test('every skill discloses progressively: each pointer has its file and each file a pointer', T, () => {
