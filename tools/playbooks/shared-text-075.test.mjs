@@ -114,3 +114,19 @@ test('_shared rule text carries no dated incident story and names no workspace t
   assert.doesNotMatch(w + shared('qa.md') + shared('run-contract.md'), /scripts\/gates\.sh|`package\.json`|`redis`|`node_modules`|Playwright config/);
   assert.doesNotMatch(shared('dod.md'), /Docker Desktop/);
 });
+
+// Review round 1: a deleted sentence never glues the next list item onto the line before, and no cite names the old deviation check.
+test('no list item or heading is glued to the line before it, and bug-resolution cites the gate snapshot for "none" deviations', T, () => {
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []));
+  for (const f of walk(path.join(CORE, 'playbooks'))) {
+    const inFence = { on: false };
+    fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (l.startsWith('```')) inFence.on = !inFence.on;
+      if (inFence.on) return;
+      assert.doesNotMatch(l, /[a-z.)`]\.(- (\*\*|`)|\d+\. \*\*[A-Z])|\.\s{2}- \*\*/, `${path.relative(CORE, f)}:${i + 1} glues a list item to the line before`);
+    });
+  }
+  for (const f of [['bug-resolution', 'assets', 'ship.md'], ['bug-resolution', 'references', 'phases', 'p7-ship.md']]) {
+    assert.doesNotMatch(fs.readFileSync(path.join(CORE, 'playbooks', ...f), 'utf8'), /deviation check/, f.join('/'));
+  }
+});
