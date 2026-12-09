@@ -56,3 +56,15 @@ test('hyper validate stops for a file that adds behaviour, a module, a repositor
   assert.match(h, /a file or defect that adds behaviour, another module, another repository or a contract \(a file the change needs inside the plan's modules is listed on the sheet and passes\)/);
   assert.doesNotMatch(h, /a file or defect outside the plan/);
 });
+
+// Slice 7: records the tools derive.
+test('a "none" deviations claim cites the gate snapshot, and the DoD H rows and phase rows are printed, not hand-written', T, () => {
+  const s = shared('sheets.md');
+  assert.match(s, /"none" cites the gate snapshot `E-<gate id>-snap`, which carries the count of `deviation: true` lines since the go-ahead/);
+  assert.doesNotMatch(s, /has <run> --kind step --deviation true/);
+  const d = shared('dod.md');
+  assert.match(d, /the run writes the playbook's DOD-n rows; the H-1 to H-5 rows are the ones `ledger\.mjs validate` prints/);
+  assert.doesNotMatch(d, /\| H-1 \| Nothing left running/);
+  assert.match(d, /the phase rows \(phase, minutes, what it produced\) are printed from the ledger's gate times; the run adds the rework/);
+  assert.doesNotMatch(d, /deviation check/);
+});
