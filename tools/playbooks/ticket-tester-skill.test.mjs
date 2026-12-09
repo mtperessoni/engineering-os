@@ -16,9 +16,27 @@ test('every step from 0 to 31 is written once, in a phase file', T, () => {
   assert.deepEqual([...steps].sort((a, b) => a - b), Array.from({ length: 32 }, (_, i) => i));
 });
 
-test('SKILL.md is an index: it names each step and holds none of their text', T, () => {
+test('SKILL.md keeps the phase table phase.mjs reads, and holds none of the steps\' text', T, () => {
   const skill = read(SKILL, 'SKILL.md');
   assert.match(skill, /\|\s*Read on entry\s*\|/);
+  assert.doesNotMatch(skill, /^\d+\. \*\*/m, 'a step is written in its phase file only');
+});
+
+// Plan 076: the outcome contract opens SKILL.md, and each proof bar and hard limit names what holds it.
+test('the contract opens with its five pieces, each proof bar names the tool that grades it, and two stops stand', T, () => {
+  const skill = read(SKILL, 'SKILL.md');
+  const heads = [...skill.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(heads.slice(0, 5), ['Done when', 'Hard limits', 'Gotchas', 'Stops', 'Phases']);
+  const done = skill.split('## Done when')[1].split('## Hard limits')[0];
+  assert.match(done, /`checks\.mjs verdict <run>`/, 'the verdict is computed, never judged');
+  assert.match(done, /\*\*P-AC\.\*\*[^\n]*`verify\.mjs checks --mode change`[^\n]*`checks\.mjs ac`[^\n]*never PASS/);
+  assert.match(done, /\*\*P-DESIGN\.\*\*[^\n]*by values[^\n]*e2e runner[^\n]*`checks\.mjs design`[^\n]*no design source[^\n]*caps at PASS WITH NOTES/);
+  assert.match(done, /\*\*P-REGRESSION\.\*\*[^\n]*`verify\.mjs suite --base-tree[^\n]*QA hunt[^\n]*rerun at the base/);
+  const limits = skill.split('## Hard limits')[1].split('## Gotchas')[0];
+  for (const re of [/No commit and no tracked change before G-FIX/, /Never change, skip or loosen a test/, /No write to a deployed environment without that action's own answer, and never production/, /`checks\.mjs outward`/, /`tools\/hooks\/guard\.mjs`/]) assert.match(limits, re);
+  const stops = skill.split('## Stops')[1].split('## Phases')[0];
+  assert.equal([...stops.matchAll(/^- \*\*/gm)].length, 2, 'two standing stops: the go-ahead and the report');
+  assert.match(stops, /\*\*Test plan go-ahead \(G-ASK\)\.\*\*[\s\S]*\*\*Report \(G-REPORT\)\.\*\*[\s\S]*Ask at once/);
 });
 
 test('the proof asks for less machine time and proves the same rows', T, () => {
@@ -47,7 +65,7 @@ test('a failure in the re-test keeps its class, so an introduced failure left op
 // Plan 061: the layout comparison measures against values read from the design tool, as feature-development does.
 test('plan 061: the design reference is a spec by values, shared with feature-development', T, () => {
   const p1 = read(SKILL, 'references', 'phases', 'p1-plan.md');
-  assert.match(p1.split('\n').find((l) => l.startsWith('11. **Design reference**')) ?? '', /shared\/design-parity\.md` §1/);
+  assert.match(p1.split('\n').find((l) => l.startsWith('11. **Design source**')) ?? '', /shared\/design-parity\.md` §1/);
   const layout = read(SKILL, 'references', 'layout.md');
   assert.match(layout, /shared\/design-parity\.md` §3/);
   assert.match(layout, /shared\/design-parity\.md` §1 says, the owner's words decide/);
