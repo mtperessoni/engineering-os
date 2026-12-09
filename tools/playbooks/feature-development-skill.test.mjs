@@ -122,7 +122,8 @@ test('ticket-tester reads the plan this skill writes, not the files it no longer
 test('it runs on its own, asks a blocker at once, and puts every other doubt on the plan, never assuming', T, () => {
   const stops = phase('Stops');
   assert.match(stops, /\*\*Ask at once\*\* \(\[R-ASK-01\]\) when a blocker stands, in any phase/);
-  assert.match(stops, /Before the plan, every other doubt goes on the plan sheet as an open question with its recommendation: never a silent default/);
+  assert.match(stops, /`shared\/exceptions\.md`/, 'the standard exits are cited, not restated');
+  assert.match(stops, /the open questions/, 'the plan sheet carries every other doubt');
   assert.match(stops, /run on your own/);
 });
 
@@ -226,8 +227,9 @@ test('plan 075: a file inside the plan\'s modules is listed on the validate shee
 });
 
 test('plan 075: a follow-up run and its one review', T, () => {
-  const fin = skill().slice(skill().indexOf('## Finish'));
-  assert.match(fin, /A follow-up still gets its one review over its diff \(\[R-REV-01\]\)/);
+  // Plan 078: the follow-up paragraph lives in a reference read on its condition.
+  assert.match(phase('On demand'), /`references\/follow-up\.md` when a request comes in the same session after `status: done`/);
+  assert.match(read('references/follow-up.md'), /A follow-up still gets its one review over its diff \(\[R-REV-01\]\)/);
 });
 
 test('plan 075: product\'s size-S route skips the plan and the executors but not its one review', T, () => {
