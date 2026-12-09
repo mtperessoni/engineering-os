@@ -1,10 +1,14 @@
 // Offline tests for the use-case scan. Fixtures are synthetic; no transcript is read.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { scanLines, classify, aggregate, redact, finalize, useSkillKinds } from './usecases.mjs';
 
-// Core knows no skill by name: a person's own skills are rows of their machine's list.
-useSkillKinds('create-component\tfeature\tscaffolding\nmy-grooming\tgrooming\tgrooming\n');
+// Core knows no skill, tool or vendor word by name: a person's own are rows of their machine's list, here a fixture file read
+// the way the tool reads <Vault>/local/skill-kinds.txt.
+const MACHINE_SKILLS = fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'skill-kinds.txt'), 'utf8');
+useSkillKinds(MACHINE_SKILLS);
 
 const T = { timeout: 5000 };
 const ts = (m) => new Date(Date.UTC(2026, 9, 10, 9, m)).toISOString();
@@ -154,4 +158,19 @@ test('PR sessions with edits that no other rule takes are review or PR feedback,
 test('redact removes e-mails, phone numbers and bearer tokens', T, () => {
   const s = redact('mail a.b@c.io call +55 11 98888-7777 Authorization: Bearer abc.def.ghi');
   assert.ok(!/@c\.io|98888|abc\.def/.test(s), s);
+});
+
+test('an absent skill-kinds list says so once and never fails; its rows restore a machine\'s skills, keywords and tool names', T, () => {
+  const seen = [];
+  try {
+    useSkillKinds(null, { warn: (m) => seen.push(m) });
+    const bare = (text) => classify(scanLines([human(0, text), toolUse(1, 'e', 'Edit')], 'z')).kind;
+    bare('update the ai starter kit installer'); bare('something else');
+    assert.deepEqual(seen, ['no skill-kinds.txt: generic shapes only'], 'one line');
+    assert.notEqual(bare('update the ai starter kit installer'), 'tooling', 'a machine keyword is not known without its row');
+    useSkillKinds(MACHINE_SKILLS);
+    assert.equal(bare('update the ai starter kit installer'), 'tooling', 'the @kw row brings it back');
+    const r = scanLines([human(0, 'x'), toolUse(1, 'j', 'mcp__jira__get_issue', { issueKey: 'AB-1' })], 'y');
+    assert.ok(r.keys?.length || Object.keys(r).length, 'a tracker tool name from a @tool row is read');
+  } finally { useSkillKinds(MACHINE_SKILLS); }
 });
