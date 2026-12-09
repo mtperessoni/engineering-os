@@ -28,6 +28,20 @@ const toolTermsFile = (root) => {
   return v ? path.join(path.resolve(v), 'local', 'tool-terms.txt') : null;
 };
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const globRe = (g) => new RegExp(`^${g.split('*').map(escapeRe).join('.*')}$`);
+
+/** The adapter kind of the variance model (docs/architecture/project-isolation.md §5): a Core file that implements one external
+ *  system's protocol by design (a PR host, a tracker, the browser tool, the e2e kit, a scheduler, the cockpit) may name that
+ *  system; every other file names none. Path globs only, so the list itself names no vendor. The machine-local list's `allow`
+ *  rows add to it. */
+export const ADAPTER_GLOBS = [
+  'playbooks/_shared/host-*.md', 'playbooks/_shared/browser-testing.md', 'playbooks/_shared/INDEX.md',
+  'playbooks/e2e-kit/*',
+  'playbooks/product-ticket/SKILL.md', 'playbooks/product-ticket/references/tracker-*.md',
+  'playbooks/cron/*', 'playbooks/housekeeping/*',
+  'rules/index.md',
+  'tools/browser/*', 'tools/cockpit/*', 'tools/cron/*', 'tools/housekeeping/*', 'tools/hooks/*', 'tools/plugin/*', 'tools/pr-sync/*', 'tools/tracker-sync/*',
+];
 
 // The catalogue: one row per check. `audit` is the ID in the docs audit checklist (changes/002-playbooks-v0.3/audits/audit-docs.md §4.1).
 export const CHECKS = [
@@ -584,7 +598,7 @@ export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap 
     if (!listFile || !exists(listFile)) notes.toolTerms = 'skipped: no machine-local tool-term list';
     else {
       const rows = fs.readFileSync(listFile, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#'));
-      const globs = rows.filter((l) => l.startsWith('allow\t')).map((l) => new RegExp(`^${l.split('\t')[1].trim().split('*').map(escapeRe).join('.*')}$`));
+      const globs = [...ADAPTER_GLOBS, ...rows.filter((l) => l.startsWith('allow\t')).map((l) => l.split('\t')[1].trim())].map(globRe);
       const words = rows.filter((l) => !l.startsWith('allow\t')).map((l) => l.trim().toLowerCase()).filter(Boolean);
       const hit = words.map((w) => new RegExp(`(^|[^a-z0-9])${escapeRe(w)}($|[^a-z0-9])`));
       for (const d of docs) {

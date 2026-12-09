@@ -13,7 +13,7 @@ SSOT here means **one canonical file per piece of information**, not one folder.
 - Link by relative path (inside a store) or by store-qualified ID (across stores). Never paste the content of another canonical file.
 - A citation may quote **one line** to make the link meaningful; longer quotes are duplication.
 - Playbooks name the skill and the rule IDs a step needs; they never restate them ([P4](principles.md#p4--separate-constraint-capability-process-and-fact)).
-- **Extension points instead of forks.** When a project needs a variant of a global component, the global component exposes an extension point ("load the project's review lens if the registry declares one") and the project supplies only the delta. Copying and editing a global skill into a project is forbidden; the duplicate-text check (LC-08) flags a project skill whose text overlaps a Core skill. The four kinds of project variance and the one mechanism for each are in [project-isolation.md §5](project-isolation.md#5-when-projects-differ--the-variance-model).
+- **Extension points instead of forks.** When a project needs a variant of a global component, the global component exposes an extension point ("load the project's review lens if the registry declares one") and the project supplies only the delta. Copying and editing a global skill into a project is forbidden; the duplicate-text check (LC-08) flags a project skill whose text overlaps a Core skill. The five kinds of project variance and the one mechanism for each are in [project-isolation.md §5](project-isolation.md#5-when-projects-differ--the-variance-model).
 
 ## 3. Derived artifacts
 | Artifact | Built from | Built by | Freshness check |
