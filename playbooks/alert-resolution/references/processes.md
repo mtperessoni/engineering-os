@@ -12,7 +12,7 @@ Each item carries a verdict the scan proved. Act with `node "$EOS_CORE/tools/ale
 | `ask` (`o`) | a dev tool over 60 minutes old with no session or editor above or below it | list it with PID, age, memory and command. A yes acts with `--yes` |
 | `keep` | a live session holds it | nothing |
 
-A parent chain alone proves little: the audit found a live suite's 36 Python workers with a broken chain. So look at an `o` item's command before listing it, and say whose repository it names. An item you can explain as someone's running work is dropped from the list, with one line saying why.
+A parent chain alone proves little: the audit found a live suite's 36 worker processes with a broken chain. So look at an `o` item's command before listing it, and say whose repository it names. An item you can explain as someone's running work is dropped from the list, with one line saying why.
 
 Stopping leftovers of other sessions is what R-OPS-01 allows this playbook, only through this tool. Never stop one by another route.
 
