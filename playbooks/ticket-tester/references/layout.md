@@ -15,7 +15,7 @@ The tester measures and lists differences; only the owner decides whether one is
 - Use the data the frame shows where the seeds allow, so a different list length or a longer name does not hide or invent a difference.
 - States (hover, disabled, empty, error, loading) are reached and held as `references/checks-and-proofs.md` §2 does for a row.
 - The measurement is a parity spec per screen, as `shared/design-parity.md` §3 says, run through `verify.mjs checks --e2e` at the tested SHA so `checks.mjs design` finds it stamped; its captures go to `work/layout/captures/<screen>-<state>-<width>.png`, with an `artifact` line for each one the sheet cites.
-- **Criterion against frame**: as `shared/design-parity.md` §1 says, every difference is a Medium D-row question to the owner showing both sides (the criterion's wording or value, the frame's value, the frame link or capture path), "owner decides", no recommendation, never settled by the owner's general words or by an answer that names no option, and never a default. Found while proving, it is asked at once, not left for the final sheet.
+- **Criterion against frame**: each difference is a Medium D-row, asked as `shared/design-parity.md` §1 says: D-{n} {Property}: the criterion says {its wording or value}; the frame says {its value}, at {frame link or capture path}. (owner decides)
 
 ## 3. The parity record
 

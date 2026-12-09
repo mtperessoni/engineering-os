@@ -54,7 +54,7 @@ The verdict (FAIL, BLOCKED, PASS WITH NOTES, PASS) is the one `checks.mjs verdic
 
 ## Stops
 
-- **Test plan go-ahead (G-ASK).** The plan sheet: rows with readings and methods, the design source or "no design source", the depth proposed and why (a back-end diff skips layout; a dev run that already hunted this code narrows the hunt to the affected flows), risk areas and writes, missing prerequisites, the estimate. Nothing runs before the answer; hyper mode: `shared/hyper.md` §5. A criterion that differs from the design is a D-row asked as `shared/design-parity.md` §1 says: on this sheet, or at once when found later.
+- **Test plan go-ahead (G-ASK).** The plan sheet: rows with readings and methods, the design source or "no design source", the depth proposed and why (a back-end diff skips layout; a dev run that already hunted this code narrows the hunt to the affected flows), risk areas and writes, missing prerequisites, the estimate. Nothing runs before the answer; hyper mode: `shared/hyper.md` §5. A criterion that differs from the design is a D-row (`shared/design-parity.md` §1).
 - **Report (G-REPORT).** The final sheet: the computed verdict, the D-rows, and each outward item on its own answer. Item 2 opens P6 for the findings the owner names; its fix sheet (G-FIX) is that delivery's go-ahead ([R-SCOPE-01]), not a third stop of the test.
 - Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, never retried), a row needs a deployed write (`X-SAFETY`, the exact action shown), the run reaches `stop_at_min` (`X-BUDGET`, [R-DEL-02]), or a fix loop reaches its limit (`X-REPEAT`).
 
