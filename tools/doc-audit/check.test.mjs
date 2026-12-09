@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { audit, githubSlug, CHECKS } from './check.mjs';
+import { audit, githubSlug, CHECKS, ADAPTER_GLOBS } from './check.mjs';
 
 const T = { timeout: 30000 };
 const SCRIPT = path.join(import.meta.dirname, 'check.mjs');
@@ -548,4 +548,22 @@ test('the tool-term check reads a machine-local list, skips the allowed adapter 
   const out = spawnSync(process.execPath, [SCRIPT, '--root', root, '--no-terms', '--tool-terms', list, 'docs'], { encoding: 'utf8' });
   assert.equal(out.status, 0, 'a tool-term finding never fails the exit');
   assert.match(out.stdout, /"check":"tool-term"/);
+});
+
+// plan 075 slice 10b, O12: the adapter kind of the variance model. The paths where a Core file may name the external system it
+// implements are a built-in list of globs (no vendor names), read by the same check beside the machine-local list's allow rows.
+test('the tool-term check allows the built-in adapter paths without any allow row and reports the same word elsewhere at info level', T, () => {
+  const root = fixture({ ...RULES,
+    'docs/guide.md': '# Guide\n\nThe zorblax runner is described here.\n',
+    'playbooks/_shared/host-zorblax.md': '# Host\n\nThe zorblax adapter lives here.\n',
+    'playbooks/_shared/browser-testing.md': '# Browser\n\nThe zorblax browser.\n',
+    'playbooks/e2e-kit/assets/kit-template/README.md': '# Kit\n\nThe zorblax kit.\n',
+    'playbooks/product-ticket/references/tracker-zorblax.md': '# Tracker\n\nThe zorblax tracker.\n',
+    'playbooks/feature-development/SKILL.md': '# Skill\n\nThe zorblax runner.\n',
+    'tool-terms.txt': 'zorblax\n' });
+  const r = audit({ root, inputs: ['docs', 'playbooks'], terms: false, toolTerms: path.join(root, 'tool-terms.txt') });
+  assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(), ['docs/guide.md:3:info', 'playbooks/feature-development/SKILL.md:3:info']);
+  assert.ok(of(r, 'tool-term').every((f) => f.severity === 'info'), 'findings only, at info level');
+  assert.ok(Array.isArray(ADAPTER_GLOBS) && ADAPTER_GLOBS.length > 0, 'the list of adapter globs is exported');
+  assert.ok(ADAPTER_GLOBS.every((g) => /^[A-Za-z0-9_.*\/-]+$/.test(g)), 'path globs only: no vendor name sits in the list');
 });
