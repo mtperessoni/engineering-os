@@ -44,7 +44,7 @@ Written in English by the session that runs the playbook. A playbook's own closi
 - **Claims**: each labelled as run-contract §7 says.
 - **Deviations**: every `deviation: true` line of the ledger by its ID, or "none" citing the gate snapshot (run-contract §7).
 
-Defaults, side effects, Not done, time and Next are told once, in `final-message.md` (§5), never here.
+Defaults, side effects and time are told once, in `final-message.md` (§5), never here. Not done and Next are written here, as the `## Not done` and `## Next` sections the cockpit reads; the final message takes them from here.
 
 ## 4. G-LEARN
 

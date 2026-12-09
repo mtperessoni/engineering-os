@@ -17,7 +17,7 @@ At a gate the sheet holds the story and the message points to it. At Finish it i
 - {Only the other claims the owner decides on: the reproduction or proof, the cause, the change; at most three} ({confirmed | probable}, {E-id})
 - {Pointer to the sheet or report.md, and to each drafted body with its state and size: "drafted in ship/ticket-comment.md, 11 lines, not posted"} ({confirmed}, {E-id})
 - {Only when a deviation was taken since the last sheet: each one; at Finish, the run's defaults and deviations} ({confirmed}, E-{step}-dev-{n})
-- {At Finish} **Not done:** {each item with an estimate and where it goes: Next, a new delivery, a handoff | none} ({label}, {E-id})
+- {At Finish} **Not done:** {the items of `report.md` Not done, as written there | none} ({label}, {E-id})
 - {Hyper mode only, `shared/hyper.md` §2} **Assumed decisions:** {sheet item: option taken, because …; or none} ({confirmed}, E-{gate id}-snap)
 - Time: {minutes since the go-ahead answer} of the go-ahead estimate {min}; {total elapsed_min} in all against the scope estimate {min} ({confirmed}, E-{gate id}-snap, {E-id of each estimate})
 

@@ -113,7 +113,9 @@ test('2b: the story is written once, in final-message.md; report.md holds the di
   assert.match(msg, /At Finish it is the story/);
   assert.match(msg, /\*\*Not done:\*\*/);
   const closing = read('bug-resolution', 'assets', 'closing.md');
-  for (const h of ['Claims', 'Defaults taken and deviations', 'Side effects', 'Not done', 'Time', 'Next']) assert.doesNotMatch(closing, new RegExp(`^## ${h}$`, 'm'), h);
+  for (const h of ['Claims', 'Defaults taken and deviations', 'Side effects', 'Time']) assert.doesNotMatch(closing, new RegExp(`^## ${h}$`, 'm'), h);
+  // Plan 075 (owner's O14): Not done and Next are the report's own sections, the ones the cockpit reads.
+  for (const h of ['Not done', 'Next']) assert.match(closing, new RegExp(`^## ${h}$`, 'm'), h);
   assert.match(closing, /final-message\.md/);
   assert.match(read('ticket-tester', 'assets', 'report.md'), /final-message\.md/);
   assert.match(read('_shared', 'resume.md'), /Not done of its `final-message\.md`/);
@@ -200,4 +202,22 @@ test('every playbook with a run ledger teaches the label with its evidence ID', 
   const hits = LEDGER_PLAYBOOKS.flatMap((p) => walk(path.join(PLAYBOOKS, p))).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => BARE_LABEL.test(l)))
     .map(([f, n, l]) => `${path.relative(ROOT, f)}:${n}: ${l.trim().slice(0, 120)}`);
   assert.deepEqual(hits, []);
+});
+
+// Plan 075 (owner's O14): dod.md said Not done and Next appear only in the final message, while the cockpit reads them
+// from report.md. The report writes them once, as sections; the final message takes them from there.
+test('O14: Not done and Next are report.md sections the cockpit reads, and the final message takes them from the report', T, async () => {
+  assert.match(read('_shared', 'dod.md'), /Not done and Next are written here, as the `## Not done` and `## Next` sections the cockpit reads; the final message takes them from here/);
+  assert.doesNotMatch(read('_shared', 'dod.md'), /Defaults, side effects, Not done, time and Next are told once/);
+  assert.match(read('_shared', 'final-message.md'), /\*\*Not done:\*\* \{the items of `report\.md` Not done, as written there \| none\}/);
+  const { reportSaid } = await import('../cockpit/sources/runs.mjs');
+  for (const asset of [['bug-resolution', 'assets', 'closing.md'], ['ticket-tester', 'assets', 'report.md']]) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'o14-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'report.md'), read(...asset));
+      const why = reportSaid(dir, 'done', { map: new Map(), parses: 0 });
+      assert.ok(why.not_done.length >= 1, `${asset.join('/')}: the cockpit finds the Not done section`);
+      assert.ok(why.next.length >= 1, `${asset.join('/')}: the cockpit finds the Next list`);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
 });
