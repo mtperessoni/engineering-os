@@ -752,3 +752,18 @@ test('checks: a row recorded on a dirty tree reruns when the tree is clean at th
   assert.match(finalOf(f.run), new RegExp(`head=${H12} clean -->`), 'the suite rewrite keeps the mark');
   assert.deepEqual(blockProblems(finalOf(f.run)), []);
 });
+
+// Plan 075 review H2: `<lib>` is filled only when the files belong to one library; across two it stays and the check is refused.
+test('checks: <lib> stays unfilled when the files map to more than one library, so the check is refused, never run on one of them', T, () => {
+  const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"linter <files>"', '"linter --lib <lib> <files>"') });
+  put(f.tree, 'src/cart/package.json', '{}'); put(f.tree, 'src/menu/package.json', '{}');
+  const two = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', 'src/menu/menu.ts', TEST] });
+  const r = checks(f, two.exec);
+  assert.match(r.problems.join('\n'), /Lint: the command still holds <lib>/);
+  assert.ok(!two.calls.some((c) => c.cmd.startsWith('linter')), 'the lint never ran');
+  const one = fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', TEST] });
+  const g = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"linter <files>"', '"linter --lib <lib> <files>"') });
+  put(g.tree, 'src/cart/package.json', '{}');
+  assert.deepEqual(checks(g, one.exec).problems, []);
+  assert.ok(one.calls.some((c) => c.cmd.startsWith('linter --lib src/cart ')), 'one library: filled');
+});
