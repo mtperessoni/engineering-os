@@ -104,20 +104,27 @@ test('resolveCmd reads a binding as a string, a map by repository or a cmd objec
   assert.match(resolveCmd({ test_cmd: { be: 'x' } }, 'test_cmd', 'fe', tmp()).notRun, /no test_cmd/, 'a key the map lacks is missing');
 });
 
-test('resolveCmd takes the run contract §2 default in its order: scripts/gates.sh first, then package.json through the lockfile', T, () => {
+test('resolveCmd guesses nothing from the tree: a missing binding is "no command, not run", whatever files the tree holds', T, () => {
   const tree = tmp();
-  put(tree, 'package.json', JSON.stringify({ scripts: { test: 'vitest', lint: 'eslint .', 'type-check': 'tsc', build: 'vite build' } }));
+  // bait: the files of several ecosystems, each holding commands a guess could have taken (fixtures, not wording of Core)
+  put(tree, 'package.json', JSON.stringify({ scripts: { test: 'runner', lint: 'linter .', 'type-check': 'checker', build: 'builder' } }));
   put(tree, 'pnpm-lock.yaml', '');
-  assert.deepEqual(resolveCmd({}, 'test_cmd', 'fe', tree), { cmd: 'pnpm test <path>', source: 'default' });
-  assert.deepEqual(resolveCmd({}, 'lint_cmd', 'fe', tree), { cmd: 'pnpm run lint', source: 'default' });
-  assert.deepEqual(resolveCmd({}, 'full_suite', 'fe', tree), { cmd: 'pnpm test', source: 'default' });
-  assert.match(resolveCmd({}, 'build_cmd', 'fe', tree).notRun, /no build_cmd bound/, 'the build runs only when bound');
   put(tree, 'scripts/gates.sh', '#!/bin/sh\n');
-  assert.deepEqual(resolveCmd({}, 'test_cmd', 'fe', tree), { cmd: 'bash scripts/gates.sh one <path>', source: 'default' }, 'gates.sh wins over package.json');
-  assert.deepEqual(resolveCmd({}, 'lint_cmd', 'fe', tree), { cmd: 'bash scripts/gates.sh lint-files <files>', source: 'default' });
-  assert.deepEqual(resolveCmd({}, 'full_suite', 'fe', tree), { cmd: 'bash scripts/gates.sh offline', source: 'default' });
-  assert.deepEqual(resolveCmd({}, 'typecheck_cmd', 'fe', tree), { cmd: 'pnpm run type-check', source: 'default' }, 'gates.sh has no type-check target');
-  assert.match(resolveCmd({}, 'typecheck_cmd', 'fe', tmp()).notRun, /no typecheck_cmd bound/);
+  put(tree, 'playwright.config.ts', '');
+  for (const name of ['test_cmd', 'lint_cmd', 'typecheck_cmd', 'full_suite', 'build_cmd', 'e2e']) {
+    const r = resolveCmd({}, name, 'fe', tree);
+    assert.equal(r.cmd, undefined, `${name}: no command is taken from the tree`);
+    assert.match(r.notRun, new RegExp(`no ${name} bound`), `${name}: not run, never counted green`);
+  }
+});
+
+test('resolveCmd reads a project\'s own per-check defaults from bindings.check_defaults, below a binding and by repository', T, () => {
+  const b = { lint_cmd: 'linter <files>', check_defaults: { test_cmd: 'runner <path>', lint_cmd: 'other', typecheck_cmd: { fe: 'checker' }, full_suite: { be: 'all' } } };
+  assert.deepEqual(resolveCmd(b, 'test_cmd', 'fe', tmp()), { cmd: 'runner <path>', source: 'default' });
+  assert.deepEqual(resolveCmd(b, 'lint_cmd', 'fe', tmp()), { cmd: 'linter <files>', source: 'binding' }, 'a binding wins over its default');
+  assert.deepEqual(resolveCmd(b, 'typecheck_cmd', 'fe', tmp()), { cmd: 'checker', source: 'default' }, 'a map by repository');
+  assert.match(resolveCmd(b, 'full_suite', 'fe', tmp()).notRun, /no full_suite bound/, 'a repository the map lacks has no default');
+  assert.match(resolveCmd(b, 'build_cmd', 'fe', tmp()).notRun, /no build_cmd bound/, 'the build runs only when bound');
 });
 
 test('shellExec: hidden, with a timeout, through the shell it is given; a null status is a failure with its reason', T, () => {
