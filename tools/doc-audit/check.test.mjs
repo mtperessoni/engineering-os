@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { audit, githubSlug, CHECKS, ADAPTER_GLOBS } from './check.mjs';
+import { audit, githubSlug, CHECKS, ADAPTER_GLOBS, RECORD_GLOBS } from './check.mjs';
+import { toolTermsOrSkip, toolTermLines } from '../playbooks/tool-terms.mjs';
 
 const T = { timeout: 30000 };
 const SCRIPT = path.join(import.meta.dirname, 'check.mjs');
@@ -562,13 +563,30 @@ test('the tool-term check allows the built-in adapter paths without any allow ro
     'playbooks/feature-development/SKILL.md': '# Skill\n\nThe zorblax runner.\n',
     'docs/decisions/ADR-1.md': '# ADR\n\nWe chose zorblax.\n',
     'docs/research/r.md': '# R\n\nzorblax compared.\n',
-    'docs/prd/x/README.md': '# PRD\n\nzorblax history row.\n',
+    'docs/prd/x/README.md': '# PRD\n\nzorblax requirement row.\n',
     'docs/standards/s.md': '# Standard\n\nUse zorblax.\n',
     'docs/architecture/a.md': '# Arch\n\nzorblax inside.\n',
+    'rules/index.md': '# Index\n\nzorblax permission rules of this machine.\n',
+    'agents/eos-x.md': '# Agent\n\nzorblax in an agent.\n',
+    'tools/lib/x.mjs': '// zorblax in a tool\n',
+    'tools/lib/x.test.mjs': '// zorblax in a test\n',
+    'tools/cockpit/y.mjs': '// zorblax in the cockpit\n',
+    'tools/alerts/scan.mjs': '// zorblax in the process-table scanner\n',
     'tool-terms.txt': 'zorblax\n' });
   const r = audit({ root, inputs: ['docs', 'playbooks'], terms: false, toolTerms: path.join(root, 'tool-terms.txt') });
-  assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(), ['docs/architecture/a.md:3:info', 'docs/guide.md:3:info', 'docs/standards/s.md:3:info', 'playbooks/feature-development/SKILL.md:3:info'], 'dated records are allowed; rule text and standards are not');
+  assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(),
+    ['agents/eos-x.md:3:info', 'docs/architecture/a.md:3:info', 'docs/guide.md:3:info', 'docs/prd/x/README.md:3:info', 'docs/standards/s.md:3:info', 'playbooks/feature-development/SKILL.md:3:info', 'tools/lib/x.mjs:1:info', 'tools/lib/x.test.mjs:1:info'],
+    'adapters, dated records and machine records are allowed; rule text, standards, current PRD rows, agents, tools and tests are reported');
   assert.ok(of(r, 'tool-term').every((f) => f.severity === 'info'), 'findings only, at info level');
-  assert.ok(Array.isArray(ADAPTER_GLOBS) && ADAPTER_GLOBS.length > 0, 'the list of adapter globs is exported');
-  assert.ok(ADAPTER_GLOBS.every((g) => /^[A-Za-z0-9_.*\/-]+$/.test(g)), 'path globs only: no vendor name sits in the list');
+});
+
+// Review H2: the list must be path-shaped, and, where a machine-local term list exists, hold none of its words.
+test('the adapter and record globs are path-shaped and hold no word of the machine-local term list', T, (t) => {
+  for (const list of [ADAPTER_GLOBS, RECORD_GLOBS]) {
+    assert.ok(Array.isArray(list) && list.length > 0);
+    assert.ok(list.every((g) => /^[A-Za-z0-9_.*\/-]+$/.test(g)), 'path-shaped: no space, quote or sentence');
+  }
+  const terms = toolTermsOrSkip(t);
+  if (!terms) return;
+  for (const g of [...ADAPTER_GLOBS, ...RECORD_GLOBS]) assert.deepEqual(toolTermLines(terms, 'x/y.md', g), [], `a glob names no vendor of the machine's list: ${g}`);
 });
