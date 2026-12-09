@@ -109,3 +109,51 @@ test('the machine-local signature list is read from <Vault>/local, and its absen
     assert.deepEqual(Object.values(s).map((l) => l.length), [1, 1, 1, 1], 'a bad row or an unknown kind is skipped');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+// 2. refused_calls
+test('refused_calls: hook denials and tool refusals by signature, the seconds to the next call, mentions counted apart', T, () => {
+  const a = run([
+    { m: 0, cmd: 'runner test a', err: 2, out: 'PreToolUse:Bash hook error: Resource gate: 8 workers on 16 GB. This command was not run.', dur: 1 },
+    { m: 0, s: 30, cmd: 'echo runner test a', err: 2, out: 'PreToolUse:Bash hook error: Resource gate: 8 workers on 16 GB. This command was not run.', dur: 1 },
+    { m: 1, cmd: 'suite run', err: 1, out: 'Exit code 1\nsuite: refused, another suite still holds <lock 41>', dur: 1 },
+    { m: 2, cmd: 'runner test b' },
+  ]);
+  assert.equal(a.refused.length, 3);
+  assert.deepEqual(a.refused.map((r) => r.kind), ['hook', 'hook', 'tool']);
+  assert.deepEqual(a.refused.map((r) => r.mention_only), [false, true, false], 'a command with no runner invocation is a mention');
+  assert.equal(a.refused[0].next_s, 29, 'from the denial to the next call of the same agent');
+  assert.equal(a.refused[0].signature, a.refused[1].signature, 'one signature');
+  assert.match(a.refused[2].signature, /still holds <lock #>/, 'digits are normalised');
+});
+
+// 3. suite_runs_per_head
+test('suite_runs_per_head: runs per HEAD of a tree, and whether a quick refusal preceded an extra one', T, () => {
+  const a = run([
+    { m: 0, cmd: 'suite run', dur: 600 },
+    { m: 11, cmd: 'suite run', err: 1, out: 'Exit code 1\nrefused: another suite still holds <x>', dur: 2 },
+    { m: 12, cmd: 'suite run', dur: 600 },
+    { m: 23, cmd: 'git commit -F msg.txt' },
+    { m: 24, cmd: 'suite run', dur: 600 },
+  ]);
+  assert.equal(a.suites.length, 3, 'the refused call is no run');
+  assert.deepEqual(a.suites.map((s) => s.nth), [0, 1, 0]);
+  assert.deepEqual(a.suites.map((s) => s.after_refusal), [false, true, false]);
+  assert.equal(a.suites[0].head, a.suites[1].head);
+  assert.notEqual(a.suites[1].head, a.suites[2].head, 'a commit is another HEAD');
+  assert.equal(a.suites[1].minutes, 10);
+});
+test('the run record sums refusals and suite runs over its window', T, () => {
+  const root = tmp();
+  try {
+    fs.mkdirSync(path.join(root, 'local'), { recursive: true }); fs.writeFileSync(path.join(root, 'local', 'counter-signatures.txt'), SIGFILE);
+    transcript(root, 's-1', [
+      { m: 1, cmd: 'suite run', dur: 120 }, { m: 5, cmd: 'suite run', dur: 120 },
+      { m: 8, cmd: 'runner x', err: 2, out: 'PreToolUse:Bash hook error: Resource gate: no cap', dur: 1 }, { m: 9, cmd: 'runner x', err: 2, out: 'PreToolUse:Bash hook error: Resource gate: no cap', dur: 1 },
+    ]);
+    project(root, [{ subject: 'T-1', from: 0, to: 30 }]);
+    const c = collectAll(root).runs[0].counters;
+    assert.deepEqual([c.suite_runs_per_head.runs, c.suite_runs_per_head.heads, c.suite_runs_per_head.extra_runs, c.suite_runs_per_head.extra_minutes], [2, 1, 1, 2]);
+    assert.equal(c.refused_calls.total, 2);
+    assert.deepEqual(c.refused_calls.signatures.map((s) => [s.kind, s.count]), [['hook', 2]]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
