@@ -7,7 +7,7 @@ Run: run-audit/runs/{run folder}. Written in English; the owner gets a short sum
 - Period: {from} to {to}; {n} runs of {k} playbooks; {j} judged, {m} not judged ({why}) (confirmed, E-S0).
 - Code pass: {n} contract fails, {u} unknowns handed to the judges (confirmed, E-P1).
 - Judges: {n} verdicts over {j} runs; {f} fail, {u} unknown, {o} gate unknowns left for the owner checks, in {the verdict files' path}; advisory until calibrated (probable, E-P2).
-- The owner read {three runs, {m} of the three notes matched by a category | skip: not read first} (confirmed, E-P3).
+- First read: {three runs, {m} of the three notes matched by a category | not requested} (confirmed, E-P3).
 - Previous audit: {run folder, period | none: the first audit} (confirmed, E-S0).
 - Defaults taken: {each default, with its label | none (confirmed, E-S0)}.
 
@@ -36,21 +36,15 @@ Answer each finding by its number and a letter: A make it a red case and a chang
 - Red case: {what the case asserts, its grader, the runs it comes from}.
 - Smallest change: {playbook, step, the change}. Estimate: {minutes}.
 
-## Calibration sample
-
-Label each pair pass or fail by reading the run, before seeing any verdict; "skip" is fine. Each label calibrates a judge (standard §7). The pairs are of {criteria}, drawn from pairs no finding above cites.
-
-1. {run path, as collect.json prints it} · {criterion ID}: {the criterion's question}
-2. …
-
 ## Not checked
 
 {Runs or criteria not reached, each with `not run: <reason>` ({label}, {evidence ID}); or "nothing" ({label}, E-P2)}.
 
 ## Choices
 
-1. Answer the findings and the sample, and any owner check you choose to (for example "1A 2B 3C: <why>; sample 1 pass, 2 fail, 3 skip …"). Recommended: {the answer string for the findings, and why}.
+1. Answer the findings (for example "1A 2B 3C: <why>"). Default: {the answer string for the findings, and why}.
+   On request: the first read of three runs, the calibration sample, the owner checks (the {o} gate unknowns). Say which; none is built until you ask.
 2. Make every finding with at least {n} runs a red case (A) and watch the rest (B).
 3. Stop here: the sheet and the report stay in the run folder, nothing is drafted.
 
-{Written under the sheet after the answer:} Answers (G3.1): {finding: answer as read}; owner checks: {pass n, fail n, unanswered n}; sample: {n} labelled, {m} skipped ({label}, E-G3.1).
+{Written under the sheet after the answer:} Answers (G3.1): {finding: answer as read}; {owner checks and sample, when asked: pass n, fail n, unanswered n; {n} labelled} ({label}, E-G3.1).
