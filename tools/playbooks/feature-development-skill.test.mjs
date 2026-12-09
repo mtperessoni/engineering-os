@@ -131,7 +131,7 @@ test('e2e is written only in the test phase, and unit and integration stay test-
 test('the test phase covers the whole API, the UI and every other test, with the suite once', T, () => {
   const t = read('references/tests.md');
   assert.match(t, /real API/i);
-  assert.match(t, /Playwright/);
+  assert.match(t, /e2e spec written once/);
   assert.match(t, /full suite once/i);
   assert.match(t, /Any fix whose diff changes a non-test file goes back to review for that diff only/);
 });
@@ -220,7 +220,7 @@ test('plan 057 review: every later fix has an owner, and the build lines pass th
   assert.match(build, /per continuation/);
   assert.match(build, /existing test fails before the first edit[^.]*asked now/);
   assert.match(skill().slice(skill().indexOf('## Review'), skill().indexOf('## Validate')), /Medium or Low is fixed once when cheap, by the build subagent in the same continuation/);
-  // Plan 065: the dispatch names a deep type and why, never a model; the map is always a dispatch.
+  // Plan 065: the dispatch names a deep type and why, never a model; the map is a dispatch.
   assert.match(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /`eos-investigator`, read-only by its brief, because every later phase rests on the map/);
   assert.doesNotMatch(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /Do it yourself/);
 });
@@ -277,10 +277,24 @@ test('plan 061: the design spec is read by values once, at the Map, and every la
 test('plan 061: a request to test an open PR is routed, and testing and completing it verifies first', T, () => {
   const read4 = skill().slice(skill().indexOf('## Read'), skill().indexOf('## Map'));
   assert.match(read4, /An open PR[^.]*holds the implementation[^.]*only to test[^.]*ticket-tester/);
-  assert.match(read4, /\*\*Verify first\*\*[^\n]*writes only item 6, the design spec[^\n]*`references\/tests\.md` §2[^\n]*before the rest of Map/);
-  assert.match(read4, /intercepted/);
-  assert.match(read4, /detached worktree[^\n]*specs left uncommitted/);
-  assert.match(read4, /second Map dispatch keeps item 6/);
+  assert.match(read4, /\*\*Verify first\*\*, as `references\/verify-first\.md` says/);
+  // Plan 075: the paragraph is read when its trigger holds; the always-read text carries only the pointer.
+  const vf = read('references/verify-first.md');
+  assert.match(vf, /^Read when: /m);
+  assert.match(vf, /writes only item 6, the design spec[^\n]*`references\/tests\.md` §2[^\n]*before the rest of Map/);
+  assert.match(vf, /intercepted/);
+  assert.match(vf, /detached worktree[^\n]*specs left uncommitted/);
+  assert.match(vf, /second Map dispatch keeps item 6/);
+});
+
+test('plan 075: Evaluation only and Verify first are read when their trigger holds; the always-read text carries no tier sentence, date or anecdote', T, () => {
+  const ev = read('references/evaluation-only.md');
+  assert.match(ev, /^Read when: the opening request has a paragraph `Owner's standing answers for this evaluation:`/m);
+  assert.match(ev, /`sensitivity: public` and `pr_host: none`[^\n]*`standing: true`, outward items C/);
+  assert.match(skill(), /references\/evaluation-only\.md/);
+  assert.doesNotMatch(skill(), /sensitivity: public/, 'the evaluation paragraph is not in the always-read text');
+  assert.doesNotMatch(skill(), /\/model sonnet|% cheaper|ran past its call ceiling|on 20\d\d-\d\d-\d\d/);
+  assert.doesNotMatch(read('references/tests.md'), /saturated machine/);
 });
 
 test('plan 061: the plan asks once for every shared write, and never defaults against the owner\'s words', T, () => {
@@ -304,4 +318,69 @@ test('plan 061: one build executor per repository, and a request after Finish is
   assert.match(fin, /its own `report\.md`/);
   assert.match(fin, /Its plan is one item[^\n]*at G1\.9, shown, and it stops there/);
   assert.match(build, /`build-lines-<repo>\.txt`/);
+});
+
+// Plan 075 slice 6: a file the change needs inside the plan's modules is listed, not a stop; what adds behaviour, another
+// module, another repository or a contract is the choice that stops. A follow-up and product's size S keep their review.
+test('plan 075: a file inside the plan\'s modules is listed on the validate sheet and is no stop by itself', T, () => {
+  const validate = skill().slice(skill().indexOf('## Validate'), skill().indexOf('## Tests'));
+  assert.match(validate, /A file the change needs inside the plan's modules is listed on the sheet and is not a stop by itself/);
+  assert.match(validate, /open choice \([^)]*a change that adds behaviour, another module, another repository or a contract beyond the plan/);
+  assert.doesNotMatch(validate, /a file or defect outside the plan/);
+});
+
+test('plan 075: the map is a dispatch; a ticket that names its files and links no frame also gets its plan drafted by the same investigator', T, () => {
+  const map = skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan'));
+  assert.doesNotMatch(map, /always a dispatch|however small/);
+  assert.match(map, /The map is a dispatch/);
+  assert.match(map, /names the files it changes and links no design frame[^.]*same investigator also drafts the plan[^.]*`step` line/);
+  const plan = skill().slice(skill().indexOf('## Plan'), skill().indexOf('## Build'));
+  assert.match(plan, /Unless the map investigator already drafted it/);
+});
+
+test('plan 075: a follow-up run and its one review', T, () => {
+  const fin = skill().slice(skill().indexOf('## Finish'));
+  assert.match(fin, /A follow-up still gets its one review over its diff \(\[R-REV-01\]\)/);
+});
+
+test('plan 075: one answer line names the items it answers', T, () => {
+  const plan = skill().slice(skill().indexOf('## Plan'), skill().indexOf('## Build'));
+  assert.match(plan, /one `answer` line names the items it answers \(`items`\)/);
+  assert.doesNotMatch(plan, /an `answer` line per item/);
+});
+
+test('plan 075: product\'s size-S route skips the plan and the executors but not its one review', T, () => {
+  const p3 = fs.readFileSync(path.join(CORE, 'playbooks', 'product', 'references', 'phases', 'p3-build.md'), 'utf8');
+  assert.match(p3, /Work of size S[^\n]*gets no plan and no subagents[^\n]*It still gets its one review, by one `eos-reviewer` over its diff \(\[R-REV-01\]\)/);
+});
+
+test('plan 075: the plan sheet opens with what the owner decides and cites per-AC detail from the map by item', T, () => {
+  const p = read('assets/plan.md');
+  const at = (re) => p.search(re);
+  const order = [/\*\*Goal:\*\*/, /\*\*Out of scope:\*\*/, /\*\*Slices:\*\*/, /\*\*Estimate:\*\*/, /\*\*Done when:\*\*/, /\*\*Open questions\*\*/, /\*\*Per AC:\*\*/, /\*\*Risks:\*\*/].map(at);
+  assert.ok(order.every((n) => n >= 0), `a slot is missing: ${order}`);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'the decision slots come before the reference slots');
+  assert.match(p, /the owner-decides ones and those that change what is built come first/);
+  assert.match(p, /AC-1 \{behaviour, in the ticket's words\}: map item \{n\}/);
+  assert.doesNotMatch(p, /\*\*What changes, per AC/);
+  const b = read('assets/plan-draft-brief.md');
+  assert.match(b, /cite the map item that holds its files, change and test \(by item, never copied\)/);
+  assert.match(b, /Leave no open question out/, 'every open question stays (R-ASK-01)');
+});
+
+test('plan 075: the ship sheet opens with its answer and offers the ticket comment in one line', T, () => {
+  const ship = read('assets/ship.md');
+  const slots = ship.split(/\r?\n/).filter((l) => l.startsWith('**'));
+  assert.match(slots[0], /^\*\*Safe to ship:\*\* \{yes \| no\}, the answer to the choices below[^\n]*citing the evidence ID/);
+  assert.match(ship, /Offer: a ticket comment\. Its body[^\n]*rendered only when you ask or the project's conventions say the team comments, and shown before it posts\. Unanswered, it is C\./);
+  const s = skill().slice(skill().indexOf('## Ship'), skill().indexOf('## Finish'));
+  assert.match(s, /`ticket-comment\.md` only when asked for or when the project's conventions say the team comments, else one line offers it/);
+});
+
+test('plan 075: the feature and product text names no runner, design vendor, workspace tool or example command of one stack', T, () => {
+  const files = [...bundle().map((f) => path.join(DIR, f)), path.join(CORE, 'playbooks', 'product', 'references', 'orchestration.md')];
+  for (const f of files) {
+    const t = fs.readFileSync(f, 'utf8').replace(/^---[\s\S]*?\n---\n/, '');
+    assert.doesNotMatch(t, /Playwright|figma\.com|Orca|node_modules|npm test|--reporter|--repeat-each/, f);
+  }
 });
