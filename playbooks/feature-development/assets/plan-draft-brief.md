@@ -3,7 +3,7 @@ tier: deep
 
 Rendered by the main thread into `subagents/plan-draft-brief.md` and passed as the prompt of one `eos-investigator` subagent ([R-AGT-01], [R-AGT-02], [R-AGT-03]). The plan is the run's deep reasoning; the main thread prints what you write and weighs nothing itself.
 
-**Goal.** Draft `{run}/sheets/plan.md` from `{skill}/assets/plan.md`, so the owner decides from its top: goal, out of scope, slices ([R-DEL-01]), estimate, Done when, then every open question with a recommended answer, the owner-decides and build-changing ones first. For every `AC-<n>`, cite the map item that holds its files, change and test (by item, never copied), adding only what the map lacks; then the risks. Leave no open question out.
+**Goal.** Draft `{run}/sheets/plan.md` from `{skill}/assets/plan.md`, so the owner decides from its top: goal, out of scope, slices ([R-DEL-01]), estimate, Done when, then every open question as a list of defaults (the recommended answer and a one-line reason), the owner-decides and build-changing ones first. For every `AC-<n>`, cite the map item that holds its files, change and test (by item, never copied), adding only what the map lacks; then the risks. Leave no open question out.
 
 **Read** (at most 5 paths, nothing else):
 1. `{run}/intake.md`;
