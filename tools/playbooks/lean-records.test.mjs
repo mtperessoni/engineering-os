@@ -126,8 +126,9 @@ test('2b: the story is written once, in final-message.md; report.md holds the di
 
 // Slice 4: the base rule. Every playbook names its items and the proof each needs, in one table.
 test('4: R-ART-02 points to run contract §4c, whose table names every playbook and only those', T, () => {
-  const core = fs.readFileSync(path.join(ROOT, 'rules', 'core.md'), 'utf8');
-  assert.match(core, /^R-ART-02: A run authors judgments[^\n]*tools derive facts[^\n]*run contract §4c/m);
+  // Plan 076: R-ART-02 loads on its trigger (a playbook run's records), so its line is in rules/index.md.
+  const index = fs.readFileSync(path.join(ROOT, 'rules', 'index.md'), 'utf8');
+  assert.match(index, /^R-ART-02: A run authors judgments[^\n]*tools derive facts[^\n]*run contract §4c/m);
   // §4c lives in shared/items.md, read on demand like §5a and §10, so the contract stays under its byte ceiling (EFF-29).
   assert.match(read('_shared', 'run-contract.md'), /§4c in `shared\/items\.md`/);
   const sec = read('_shared', 'items.md').split('## 4c.')[1] ?? '';

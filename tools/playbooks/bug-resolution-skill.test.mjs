@@ -240,8 +240,9 @@ test('a blocker comes first, and every reader of the exits gives one answer', T,
   assert.match(read('playbooks', 'ticket-tester', 'references', 'checks-and-proofs.md'), /A credential the app rejects is `X-BLOCKED`/);
   assert.match(read('playbooks', 'ticket-tester', 'assets', 'prove-brief.md'), /`X-BLOCKED`/);
   assert.match(bug('SKILL.md'), /X-ENV, X-BLOCKED\)/);
-  assert.match(read('rules', 'core.md'), /A scheduled job has nobody to ask/);
-  assert.match(read('rules', 'index.md'), /20 defaults[\s\S]*28 pack/);
+  // Plan 076: the scheduled-job clause of R-ASK-01 lives with the rule's other exceptions in rules/index.md.
+  assert.match(read('rules', 'index.md'), /A scheduled job has nobody to ask/);
+  assert.match(read('rules', 'index.md'), /21 defaults[\s\S]*28 pack/);
 });
 
 test('no step still treats a rejected login as a test to fix', T, () => {
@@ -341,14 +342,13 @@ test('the fidelity judge runs at G1, and its fail is a question to the owner', T
   assert.doesNotMatch(p1, /fidelity-judge.jsonl/, "the calibration rows are derived at audit time (calibrate.mjs --runs), never appended by hand");
   const brief = bug('assets', 'fidelity-judge-brief.md');
   for (const token of ['performed | not performed | unclear', 'subagents/fidelity-judge.md', 'review: done']) assert.ok(brief.includes(token), token);
-  assert.match(rule('R-AGT-01'), /the bug-resolution fidelity judge/);
+  // Plan 076: R-AGT-01 states the intent; the phases each playbook hands over are its own (p0-start.md below).
   assert.match(bug('references', 'phases', 'p0-start.md'), /Four dispatches are allowed/);
   assert.ok(fs.existsSync(path.join(CORE, 'evals', 'bug-resolution', 'fidelity-judge', 'case.yaml')), 'its eval case');
 });
 
 test('the fix subagent is dispatched, and its brief keeps the hand-back interface', T, () => {
   assert.match(bug('SKILL.md'), /`assets\/fix-brief\.md`/);
-  assert.match(rule('R-AGT-01'), /bug-resolution/);
   const p4 = bug('references', 'phases', 'p4-fix.md');
   for (const token of ['`eos-executor`', 'bound to a skill', 'subagents/fix-id.txt']) assert.ok(p4.includes(token), `p4: ${token}`);
   assert.ok(bug('references', 'phases', 'p6-verify.md').includes('evidence/final.md'), 'G4 reads it');

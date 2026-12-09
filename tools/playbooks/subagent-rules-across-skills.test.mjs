@@ -94,7 +94,8 @@ test('ticket-tester: a spec explores first, and proofs keep the stricter rerun',
   assert.match(c, /live in the browser tool, as `shared\/browser-testing\.md` says/);
   // Plan 073 slice 4b: the rule lives in R-TEST-05, which the file cites.
   assert.match(c, /Headless never skips it \(\[R-TEST-05\]\)/);
-  assert.match(fs.readFileSync(path.join(CORE, 'rules', 'delivery.md'), 'utf8'), /R-TEST-05:[^\n]*headless[^\n]*The agent always starts with the tool/);
+  // Plan 076: R-TEST-05's full text moved to browser-testing.md, beside its method.
+  assert.match(read('_shared', 'browser-testing.md'), /\*\*The rule in full\*\*[^\n]*headless[^\n]*The agent always starts with the tool/);
   assert.ok(c.indexOf('live in the browser tool') < c.indexOf('**Writing a spec**'), 'exploring comes before writing');
   assert.match(c, /rerun once with the change named/, 'one rerun stays stricter than the ceiling of 5');
 });
