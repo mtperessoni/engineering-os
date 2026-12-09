@@ -560,9 +560,14 @@ test('the tool-term check allows the built-in adapter paths without any allow ro
     'playbooks/e2e-kit/assets/kit-template/README.md': '# Kit\n\nThe zorblax kit.\n',
     'playbooks/product-ticket/references/tracker-zorblax.md': '# Tracker\n\nThe zorblax tracker.\n',
     'playbooks/feature-development/SKILL.md': '# Skill\n\nThe zorblax runner.\n',
+    'docs/decisions/ADR-1.md': '# ADR\n\nWe chose zorblax.\n',
+    'docs/research/r.md': '# R\n\nzorblax compared.\n',
+    'docs/prd/x/README.md': '# PRD\n\nzorblax history row.\n',
+    'docs/standards/s.md': '# Standard\n\nUse zorblax.\n',
+    'docs/architecture/a.md': '# Arch\n\nzorblax inside.\n',
     'tool-terms.txt': 'zorblax\n' });
   const r = audit({ root, inputs: ['docs', 'playbooks'], terms: false, toolTerms: path.join(root, 'tool-terms.txt') });
-  assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(), ['docs/guide.md:3:info', 'playbooks/feature-development/SKILL.md:3:info']);
+  assert.deepEqual(of(r, 'tool-term').map((f) => `${f.file}:${f.line}:${f.severity}`).sort(), ['docs/architecture/a.md:3:info', 'docs/guide.md:3:info', 'docs/standards/s.md:3:info', 'playbooks/feature-development/SKILL.md:3:info'], 'dated records are allowed; rule text and standards are not');
   assert.ok(of(r, 'tool-term').every((f) => f.severity === 'info'), 'findings only, at info level');
   assert.ok(Array.isArray(ADAPTER_GLOBS) && ADAPTER_GLOBS.length > 0, 'the list of adapter globs is exported');
   assert.ok(ADAPTER_GLOBS.every((g) => /^[A-Za-z0-9_.*\/-]+$/.test(g)), 'path globs only: no vendor name sits in the list');
