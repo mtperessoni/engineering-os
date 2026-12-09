@@ -22,9 +22,14 @@ test('a detached tree belongs to one run', T, () => {
   assert.doesNotMatch(w, /every run at that base finds the same tree/);
 });
 
+// Plan 078 (D-13): the reproduction cites the shared explore rule instead of restating it; the rule there still
+// starts with the tool, headless, so a headless run is no reason to skip exploring.
 test('exploring is not skipped because the run is headless', T, () => {
   const r = bug('references', 'reproduction.md');
-  assert.match(r, /headless is how the browser runs, never a reason to skip/i);
+  assert.match(r, /explore live before writing the test, as `shared\/browser-testing\.md` §2 says[^.]*\[R-OPS-03\]/);
+  const b = shared('browser-testing.md');
+  assert.match(b, /The agent always starts with the tool/);
+  assert.match(b.split('## 2. Explore')[1] ?? '', /headless unless the owner asked in the session to watch/);
 });
 
 // Plan 056: the reproduction performs the ticket as written; interception no longer stands in for missing data at P1.
@@ -115,7 +120,7 @@ test('a blocker is asked at once, in any phase', T, () => {
 test('a rejected credential stops the reproduction instead of spending attempts', T, () => {
   const r = bug('references', 'reproduction.md');
   assert.match(r, /a credential the app rejects/i);
-  assert.match(r, /never a broken test/i);
+  assert.match(r, /a credential the app rejects\*\* is not a broken test, because no attempt fixes it/i);
   assert.match(bug('references', 'phases', 'p1-reproduce.md'), /missing or rejected credential or identity is a new G-PRE item/);
   assert.match(bug('assets', 'investigate-brief.md'), /a missing or rejected credential or identity/);
 });
