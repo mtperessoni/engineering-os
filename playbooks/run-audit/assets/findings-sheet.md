@@ -7,7 +7,7 @@ Run: run-audit/runs/{run folder}. Written in English; the owner gets a short sum
 - Period: {from} to {to}; {n} runs of {k} playbooks; {j} judged, {m} not judged ({why}) (confirmed, E-S0).
 - Code pass: {n} contract fails, {u} unknowns handed to the judges (confirmed, E-P1).
 - Judges: {n} verdicts over {j} runs; {f} fail, {u} unknown, {o} gate unknowns left for the owner checks, in {the verdict files' path}; advisory until calibrated (probable, E-P2).
-- First read: {three runs, {m} of the three notes matched by a category | not requested} (confirmed, E-P3).
+- First read: {three runs, {m} of the three notes matched by a category | skipped by the owner} (confirmed, E-P3).
 - Previous audit: {run folder, period | none: the first audit} (confirmed, E-S0).
 - Defaults taken: {each default, with its label | none (confirmed, E-S0)}.
 
@@ -43,7 +43,7 @@ Answer each finding by its number and a letter: A make it a red case and a chang
 ## Choices
 
 1. Answer the findings (for example "1A 2B 3C: <why>"). Default: {the answer string for the findings, and why}.
-   On request: the calibration sample, the owner checks (the {o} gate unknowns). Say which; none is built until you ask. The first read of three runs is offered on the scope line at the start, before any code or category is shown, not here.
+   On request: the calibration sample, the owner checks (the {o} gate unknowns). Say which; none is built until you ask.
 2. Make every finding with at least {n} runs a red case (A) and watch the rest (B).
 3. Stop here: the sheet and the report stay in the run folder, nothing is drafted.
 
