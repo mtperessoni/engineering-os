@@ -96,3 +96,17 @@ test('Finish runs the retro spec-commit and catalog parts for a partial close or
   const order = shared('dod.md').split('## 1. Order')[1].split('## 2.')[0];
   assert.match(order, /A run that closes `partial` or parks at its ship sheet still runs the retro's spec-commit and catalog parts; a change that needs the code gate waits as a harvest item/);
 });
+
+// Slice 10: dated stories and one project's tools leave the _shared rule text.
+test('_shared rule text carries no dated incident story and names no workspace tool or one ecosystem as universal', T, () => {
+  const files = fs.readdirSync(path.join(CORE, 'playbooks', '_shared')).filter((f) => f.endsWith('.md') && !/^(host-|browser-testing|INDEX)/.test(f));
+  for (const f of files) {
+    const t = shared(f);
+    assert.doesNotMatch(t, /Why: (on 20\d\d-|in the audit of plan)|\bon 20\d\d-\d\d-\d\d\b|week to 20\d\d-|field run, 20\d\d/, `${f}: a dated story stays in its plan's log`);
+  }
+  const w = shared('workspace.md');
+  assert.doesNotMatch(w, /Orca/, 'the owner\'s workspace tool is named generically');
+  assert.match(w, /\(in the owner's workspace tool\)/);
+  assert.doesNotMatch(w + shared('qa.md') + shared('run-contract.md'), /scripts\/gates\.sh|`package\.json`|`redis`|`node_modules`|Playwright config/);
+  assert.doesNotMatch(shared('dod.md'), /Docker Desktop/);
+});

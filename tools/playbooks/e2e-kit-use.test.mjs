@@ -26,7 +26,7 @@ test('a bound kit: specs in its ticket folder, its catalog at hand, its commit r
   assert.match(s2, /catalog\.md/);
   assert.match(s2, /rev-parse --short HEAD/);
   assert.match(s2, /never in the kit's shared support/);
-  assert.match(s2, /no harness, config or `node_modules` is made in a tree/);
+  assert.match(s2, /no harness, config or dependency folder is made in a tree/);
 });
 
 test('readiness probe: port, installed dependencies, services, the deployed build and the login to the right tenant', T, () => {
