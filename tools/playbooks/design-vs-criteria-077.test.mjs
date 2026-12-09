@@ -13,7 +13,7 @@ const read = (...p) => fs.readFileSync(path.join(CORE, 'playbooks', ...p), 'utf8
 
 test('plan 077: a criterion against the design is an owner-decides question with both sides, never settled by general words or an answer naming no option', { timeout: 10000 }, () => {
   const bullet = read('_shared', 'design-parity.md').split(/\r?\n/).find((l) => l.startsWith('- **The criteria against the design**')) ?? '';
-  for (const part of [/both sides/, /frame link or capture path/, /no recommendation/, /"owner decides"/, /general words[^.]*never settle/, /names no option[^.]*does not take it/, /`shared\/sheets\.md` §5a/, /asks at once|asked at once/])
+  for (const part of [/both sides/, /frame link or capture path/, /no recommendation/, /"owner decides"/, /general words[^.]*do not settle it, because they name no side/, /names no option[^.]*does not take it/, /`shared\/sheets\.md` §5a/, /asks at once|asked at once/])
     assert.match(bullet, part);
   assert.doesNotMatch(bullet, /owner's words decide/);
   // The cited rule exists: an "owner decides" item stays open on an answer that names no item.
@@ -34,7 +34,7 @@ test('plan 077: a criterion against the design is an owner-decides question with
   }
   // Plan 078: the routing (which sheet, at once when found later) lives in §1 only; each SKILL.md cites it once, under Stops.
   assert.match(bullet, /the plan sheet's open questions \(feature-development\), the go-ahead sheet's item 8 \(bug-resolution\), a D-row question \(ticket-tester\)/);
-  assert.match(bullet, /Found after the plan or go-ahead[^.]*the run stops and asks at once, never leaves it for the ship sheet/);
+  assert.match(bullet, /Found after the plan or go-ahead[^.]*the run stops and asks at once rather than at the ship sheet/);
   for (const pb of ['feature-development', 'bug-resolution', 'ticket-tester']) {
     const s = read(pb, 'SKILL.md');
     assert.equal(s.split(/\r?\n/).filter((l) => cite.test(l)).length, 1, `${pb}: the rule is cited once`);

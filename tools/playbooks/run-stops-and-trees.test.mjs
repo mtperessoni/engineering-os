@@ -24,9 +24,9 @@ test('no playbook but the cleanup one tells a run to remove a worktree', T, () =
 test('shared resources are started, never stopped, and a held port is waited for', T, () => {
   const ws = read('_shared', 'workspace.md');
   assert.match(ws, /start one that is down and leave it up, listed in the report with the H-1 row's additions; never stop, restart, reinstall or delete one/);
-  // Plan 066: the subagent's limits live in the QA layer.
-  const qa = read('_shared', 'qa.md');
-  assert.match(qa, /never stop, restart, reinstall or delete/);
+  // Plan 078 slice 7b-2: the QA layer defers its shared-service limit to brief-common's Never block.
+  assert.match(read('_shared', 'qa.md'), /on top of the `shared\/brief-common\.md` Never block, which holds the git, process, browser, raw-output and shared-service limits/);
+  assert.match(read('_shared', 'brief-common.md'), /stop, restart, reinstall or delete a machine-wide service/);
 });
 
 test('review 1 fixes: standing PR is session-scoped, trees kept everywhere, validation conditional', T, () => {
