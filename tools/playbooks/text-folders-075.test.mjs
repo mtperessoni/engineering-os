@@ -41,9 +41,9 @@ test('the reader brief cites the redaction list, and the audit sheet states the 
 test('the entry phase of ticket-tester, pr-review and doc-audit reads named contract parts, not the whole contract', T, () => {
   for (const name of ['ticket-tester', 'pr-review', 'doc-audit']) {
     const row = pb(name, 'SKILL.md').split('\n').find((l) => /^\| S0 /.test(l));
-    const reads = [...row.matchAll(/`shared\/run-contract\.md(?: §(\d+))?`/g)].map((m) => m[1] ?? 'whole');
-    assert.deepEqual(reads, ['1', '2', '4', '6', '8', '9'], name);
-    assert.match(row, /\(and its intro and "Before the first sheet"\)/, name);
+    const reads = [...row.matchAll(/`shared\/run-contract\.md(?: §([^`]+))?`/g)].map((m) => m[1] ?? 'whole');
+    assert.deepEqual(reads, ['intro', '1', '2', '4', '6', 'Before the first sheet', '8', '9'], name); // the parts phase.mjs prints, none in a parenthesis
+    assert.doesNotMatch(row, /\(and its intro/, name);
   }
 });
 

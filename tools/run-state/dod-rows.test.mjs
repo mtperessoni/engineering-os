@@ -27,7 +27,7 @@ test('the H rows of a clean run equal the hand-written table', T, () => {
     { kind: 'process', command: 'npm run dev', event: 'started', pid: 41 }, { kind: 'process', command: 'npm run dev', event: 'stopped', pid: 41 },
   ]);
   assert.deepEqual(dodRows(run), [
-    '| H-1 | Nothing left running; worktrees listed | validate (ledger.jsonl) | yes |',
+    '| H-1 | No process of the ledger left running (processes only: containers, temporary files and worktrees are not checked here) | validate (ledger.jsonl) | yes |',
     '| H-2 | Every outward action had the owner\'s answer | validate (ledger.jsonl) | yes |',
     '| H-3 | Every fact line carries its label | validate (ledger.jsonl) | yes |',
     '| H-4 | Every check ran at the commit the report names | the run\'s judgement | not derived |',
@@ -52,5 +52,5 @@ test('validate prints the rows after a valid run', T, () => {
   put(run, 'ledger.jsonl', '');
   const r = spawnSync(process.execPath, [CLI, 'validate', run], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
   assert.match(r.stdout, /DoD H rows/, r.stderr);
-  assert.match(r.stdout, /\| H-1 \| Nothing left running; worktrees listed \| validate \(ledger\.jsonl\) \| yes \|/);
+  assert.match(r.stdout, /\| H-1 \| No process of the ledger left running \(processes only[^|]*\| validate \(ledger\.jsonl\) \| yes \|/);
 });
