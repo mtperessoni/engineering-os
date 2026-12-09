@@ -982,6 +982,28 @@ export function analyseSession(file, sig = NO_SIG) {
     const bg = c.input?.run_in_background === true;
     if (bg ? c.bgEnd && (exitOf(c) !== 0 || /No matches found/i.test(c.bgText)) : exitOf(c) !== 0 || /No matches found/i.test(c.text)) out.waits.push({ ts: bg ? c.bgEnd : c.end ?? c.ts, kind: 'loop_no_match', minutes: durMin(c) });
   }
+  // 6. the machine's side: this session's heavy intervals (suites, stack lifetimes), its memory failures and when it was active
+  out.suite_iv = out.suites.map((s) => [s.ts, s.end]);
+  out.calls_ts = calls.map((c) => c.ts);
+  out.mem = [];
+  const memory = [...GENERIC_MEMORY, ...sig.memory];
+  const memHit = (t) => memory.map((re) => re.exec(t)).find(Boolean)?.[0].toLowerCase().slice(0, 40);
+  for (const c of calls) { if (c.cmd === null && c.name !== 'Monitor') continue; const h = memHit(c.text); if (h) out.mem.push({ ts: c.end ?? c.ts, sig: h }); }
+  for (const n of notes) { const h = memHit(n.text); if (h) out.mem.push({ ts: n.ts, sig: h }); }
+  return out;
+}
+
+/** The transcripts of the machine (every folder under the transcripts root) written to since `since`, other than the given
+ *  sessions: the sessions that may have run beside a run. */
+function machineAnalyses(root, since, ownIds) {
+  const out = [];
+  for (const slug of dirs(root)) {
+    for (const f of fs.readdirSync(path.join(root, slug))) {
+      if (!f.endsWith('.jsonl') || ownIds.includes(f.slice(0, -6))) continue;
+      const p = path.join(root, slug, f);
+      try { if (fs.statSync(p).mtimeMs >= since) out.push(p); } catch { /* gone */ }
+    }
+  }
   return out;
 }
 
@@ -995,8 +1017,30 @@ function windowPieces(start, end, others) {
 const weigher = (pieces) => (t) => { const p = pieces.find((x) => t >= x.a && t <= x.b); return p ? 1 / p.k : 0; };
 const r1 = (x) => Math.round(x * 10) / 10;
 
-/** The counters of one run: `parts` = [{a: analysis, weigh}] per session transcript of the run. */
-export function runCounters(parts) {
+/** 6. Heavy jobs (suites, stack lifetimes) of the run's sessions that overlap another session's of the machine inside the
+ *  window [from, to], with the memory failures inside the overlaps; and whether another session was active at all. */
+function machineOverlap(parts, { others = [], from, to }) {
+  const own = parts.flatMap(({ a, weigh }) => [...a.suite_iv, ...a.stack_iv].map(([s, e]) => ({ s: Math.max(s, from), e: Math.min(e, to), weigh })));
+  const mem = new Map(); let pairs = 0; let minutes = 0; const sessions = new Set();
+  for (const o of others) {
+    for (const [os, oe] of [...o.suite_iv, ...o.stack_iv]) for (const x of own) {
+      const lo = Math.max(x.s, os); const hi = Math.min(x.e, oe);
+      if (!(hi > lo) || x.weigh(lo) === 0) continue;
+      pairs += x.weigh(lo); minutes += (x.weigh(lo) * (hi - lo)) / 60000; sessions.add(o.id);
+      for (const m of [...o.mem, ...parts.flatMap(({ a }) => a.mem)]) if (m.ts >= lo - 60000 && m.ts <= hi + 60000) mem.set(`${m.ts}|${m.sig}`, m.sig);
+    }
+  }
+  const bySig = {}; for (const s of mem.values()) bySig[s] = (bySig[s] ?? 0) + 1;
+  const active = others.filter((o) => o.calls_ts.some((t) => t >= from && t <= to));
+  return {
+    heavy_overlap_machine: { pairs: r1(pairs), minutes: r1(minutes), sessions: sessions.size, memory_failures: Object.entries(bySig).map(([signature, count]) => ({ signature, count })) },
+    parallel_sessions: active.length > 0, parallel_session_count: active.length,
+  };
+}
+
+/** The counters of one run: `parts` = [{a: analysis, weigh}] per session transcript of the run; `machine`: the other
+ *  sessions' analyses and the window, for the counters that look beside the run. */
+export function runCounters(parts, machine = null) {
   const sum = (items, f) => items.reduce((n, i) => n + i.w * f(i.x), 0);
   const inWin = (pick) => parts.flatMap(({ a, weigh }) => pick(a).map((x) => ({ x, w: weigh(x.ts), id: a.id })).filter((i) => i.w > 0));
   const iso = (t) => new Date(t).toISOString();
@@ -1028,6 +1072,7 @@ export function runCounters(parts) {
       start_to_ready_min: r1(median(stacks.map((i) => i.x.start_to_ready), false) ?? NaN) || null, ready_to_first_use_min: r1(median(stacks.map((i) => i.x.ready_to_first_use), false) ?? NaN) || null, last_use_to_stop_min: r1(median(stacks.map((i) => i.x.last_use_to_stop), false) ?? NaN) || null,
     },
     wait_ended_by_timeout: { count: r1(sum(waits, () => 1)), minutes: r1(sum(waits, (x) => x.minutes)), items: waits.map(({ x }) => ({ kind: x.kind, minutes: r1(x.minutes), at: iso(x.ts) })) },
+    ...(machine ? machineOverlap(parts, machine) : {}),
   };
 }
 
@@ -1109,7 +1154,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
         kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
-        counters: parts.length ? runCounters(parts) : null,
+        counters: parts.length ? runCounters(parts, { others: machineAnalyses(transcripts, start, ids).map(analysisOf), from: start, to: lastMs }) : null,
         time_map: dl?.minutes ? { main: dl.minutes, agents: dl.minutes_agents, calls: dl.calls, subagents: dl.agents } : null,
         record_waste: recordWaste(dir, entries),
         cost: {
