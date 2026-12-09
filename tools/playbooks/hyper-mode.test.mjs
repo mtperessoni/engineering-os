@@ -91,3 +91,15 @@ test('hyper: feature-development G4.4 stops while an AC row rests on a proxy or 
   const fd = hyper().split('\n').find((l) => /G4\.4/.test(l)) ?? '';
   assert.match(fd, /stops while an AC row is proved only by proxy or a design difference is open/);
 });
+
+// Plan 075 (owner's O1): a high-risk default the maps recommend is assumed and shown; a credential, an access or an
+// item the maps cannot answer still stops, and the pre-flight step agrees.
+test('hyper: G-PRE assumes a map-recommended high-risk default and shows it, while a credential, an access or an unanswered item still stops', T, () => {
+  const line = hyper().split('\n').find((l) => /G-PRE is the pre-flight/.test(l)) ?? '';
+  assert.match(line, /high-risk default[^.]*recommended value from the project's maps is assumed[^.]*shown with its source on the G1 fidelity question/);
+  assert.match(line, /; a credential, an access, or an item the maps cannot answer still stops/);
+  assert.doesNotMatch(line, /also asks the high-risk defaults/);
+  const p1 = read('playbooks', 'bug-resolution', 'references', 'phases', 'p1-reproduce.md');
+  assert.match(p1, /in hyper mode, each high-risk `default` the maps give no recommended value for; at most 5/);
+  assert.doesNotMatch(p1, /every high-risk `default` too/);
+});
