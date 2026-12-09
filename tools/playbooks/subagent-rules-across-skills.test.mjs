@@ -228,7 +228,7 @@ test('install check, wait bound and viewports come from the maps, and CI or equi
   assert.doesNotMatch(read('_shared', 'workspace.md'), /may share one detached tree/);
   const c = read('ticket-tester', 'references', 'checks-and-proofs.md');
   assert.match(c, /the subject's CI ran the test and failed it, and a green CI status of the base commit ran it too/);
-  assert.match(c, /at another base, only a pass is reused, which can only make the failure `introduced`/);
+  assert.match(c, /an earlier run's result for the test stands as `shared\/ac-verify\.md` §3 says; at another base only a pass stands, which can only make the failure `introduced`/);
   assert.match(c, /\*\*Copy\*\* each spec, with the files of its ticket folder it imports/);
   // Review 2: committed ticket specs stay out of area runs; a re-test adds a changed copy, never edits the tracked file.
   const r = read('e2e-kit', 'references', 'retro.md');

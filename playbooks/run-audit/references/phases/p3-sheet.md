@@ -20,7 +20,7 @@ Read when step 7 is next.
     Write the analysis to `work/analysis.md`, and the `evidence` line `E-P3`.
 8. **Write the sheet.** Read `shared/sheets.md` §7 first. Fill `assets/findings-sheet.md` into `sheets/findings.md`. Every Facts line, scorecard row and finding line ends with its label (contract §7). Code facts are `confirmed` with E-P1. A judge's verdict is `probable` with E-P2, because the judges are advisory until calibrated. A category count is `confirmed` with E-P3, being a count over records.
 
-    The sheet's **Owner checks** list each R-SCOPE-01 and R-OUT-01 the judges left `unknown`, with the run path and the judge's reading from its note: a pass on a gate needs the owner (standard §4). Each is answered pass or fail; a fail joins the findings.
+    The R-SCOPE-01 and R-OUT-01 checks the judges left `unknown` are one Facts line: their count and where they are (the verdict files), not a list. A pass on a gate needs the owner (standard §4): an owner check the owner answers is pass or fail, and a fail joins the findings.
 
     The sheet's **Calibration sample** has 20 pairs of run and criterion, for one or two criteria: those furthest from blocking in `calibrate.mjs` (fewest blind labels first), so one judge's test set fills in a few audits rather than every judge's never. A pair is drawn only:
     - from the judged pairs that no finding cites (step 7's list), since a finding shows those verdicts;
@@ -28,4 +28,4 @@ Read when step 7 is next.
 
     Half the pairs come from runs with a contract `unknown` or a first failure, where failures concentrate, and half from the rest. Each pair's weight is its stratum's pairs divided by the pairs drawn from it, so the rates still hold over all runs. A stratum with fewer pairs gives what it has. The seed and the weights go on the step line. Each pair is shown with the run's path as `collect.json` prints it and the criterion's question, **never the verdict** (standard §7: blind labels). Run `checks.mjs labels` on the sheet before printing it.
 
-    `G3.1 · human · pass: the owner answered each finding A, B or C, each owner check pass or fail, and the calibration sample or "skip" · on fail: an unanswered finding stays B (watch) and an unanswered owner check stays unknown; both are listed in the report, and nothing is drafted for them · record: E-G3.1, the answer lines`
+    `G3.1 · human · pass: the owner answered each finding A, B or C, each owner check the owner chose to answer pass or fail, and the calibration sample or "skip" · on fail: an unanswered finding stays B (watch) and an unanswered owner check stays unknown; both are listed in the report, and nothing is drafted for them · record: E-G3.1, the answer lines`

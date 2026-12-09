@@ -23,6 +23,10 @@ test('only ac-verify states the equalities of an earlier result; workspace and q
     assert.doesNotMatch(t, /git diff --no-index|git diff <that commit>/, `${f} does not restate them`);
   }
   assert.doesNotMatch(shared('qa.md'), /At another base it reuses only/);
+  // Across all playbooks the compare-two-files equality appears only there; the kit retro's own untracked-file check is a different question.
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const holders = walk(path.join(CORE, 'playbooks')).filter((f) => f.endsWith('.md') && /git diff --no-index/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(path.join(CORE, 'playbooks'), f).split(path.sep).join('/'));
+  assert.deepEqual(holders.filter((f) => f !== 'e2e-kit/references/retro.md'), ['_shared/ac-verify.md']);
 });
 
 test('knowledge is looked up at the mapping step and again when a check fails unexpectedly', T, () => {
