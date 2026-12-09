@@ -5,19 +5,19 @@
 ## v0 — target checks
 
 What `eos lint` will check once it is built, through the rows of the one check table ([eval-types §1](../evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)); until then each is checked at review, except the rows that [rules/index.md](../../../rules/index.md) lists as running today:
-1. `Load:` targets and links resolve; references one level deep (LC-05).
+1. Read-on-entry targets and links resolve; references one level deep (LC-05).
 2. No project facts or confidential terms in a Core playbook (LC-06).
 3. No near-duplicate paragraph or restated rule (LC-08).
 4. The profile's L1 cap fails; the token budgets of [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets) for the core and the S0 load warn (LC-03, LC-04).
 
 *Candidate* until a slice builds the check (LC-11..LC-15), each described in words in [definition-of-done.md](definition-of-done.md): trigger-only description, capability names, standard start and finish, report slots, closed graph, typed gates, declared dependencies, declared loops.
 
-Judged at review: an outcome objective; every applicable rule binding has its element ([§3 of the DoD file](definition-of-done.md#3-owner-rule-map)); claims worded by their evidence status.
+Judged at review: the outcome contract ([outcome-contract.md](outcome-contract.md)): goal and why, Done when with the proof bars for code work, hard limits with their mechanism, gotchas with their reason, two standing owner stops; every applicable rule binding has its element ([§3 of the DoD file](definition-of-done.md#3-owner-rule-map)); claims worded by their evidence status.
 
-A v0 playbook may be one `SKILL.md` with its steps inline while the core stays within its token budget, and targets two human gates on the happy path, go-ahead and ship ([gates-and-evidence.md GP-06](gates-and-evidence.md#4-where-to-place-gates)). Every other check is reference or *candidate*, promoted into v0 only on evidence (an origin failure or an eval).
+A v0 playbook may be one `SKILL.md` with its steps inline while the core stays within its token budget, and has two human gates on the happy path, go-ahead and ship ([gates-and-evidence.md GP-06](gates-and-evidence.md#4-where-to-place-gates)). Every other check is reference or *candidate*, promoted into v0 only on evidence (an origin failure or an eval).
 
 **When the core outgrows its target** (LC-03 warns on the body or on the S0 load; targets, not limits, as [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets) says), split it, in this order, before adding anything else:
-1. A phase's steps move to `phases/<nn>-<name>.md`, loaded when the phase starts. The core keeps the objective, scope, inputs, the phase table with each exit gate, exceptions, DoD and the Start and Finish steps.
+1. A phase's steps move to `phases/<nn>-<name>.md`, loaded when the phase starts. The core keeps the five pieces of [outcome-contract §1](outcome-contract.md#1-the-contract) and the phase table with each gate and its "Read on entry" column.
 2. Detail only some runs need (a host, a route, an example) moves to `references/`, linked from the step that needs it with its condition (BP-09).
 3. A shared file every run reads at S0 counts toward the S0 load. Split it the same way: a core every run needs, and parts read on their trigger.
 
@@ -33,33 +33,32 @@ The three are defined in the [taxonomy](../../architecture/taxonomy.md#skill); t
 |---|---|---|---|
 | Run contract | Signs none | Signs it | Runs inside its playbook's run |
 | Answers | How to do one kind of activity well | How to reach one outcome end to end | How to run a validated playbook's steps deterministically |
-| Unit | Method, technique or tool usage | Phases → steps → gates | Script or harness workflow file |
-| Holds | Steps for one activity, references, scripts | Objective, routes, gates, exceptions, DoD, learning gate | Only calls to playbook step IDs; no instructions of its own |
-| Decides | Nothing outside its activity | The sequence, the branches, when to stop and ask | Nothing: it executes decisions the playbook defines |
+| Unit | Method, technique or tool usage | The outcome contract, then phases and the gates that decide outcomes | Script or harness workflow file |
+| Holds | Steps for one activity, references, scripts | Goal and why, Done when with the proof bars, hard limits, gotchas, owner stops; references read on demand | Only calls to playbook step IDs; no instructions of its own |
+| Decides | Nothing outside its activity | What must be true at the end and where the owner decides; the path is the model's | Nothing: it executes decisions the playbook defines |
 | Loaded | Body on activation (L2) | Core on activation (L2), phase files at phase start (L3) | Not read into context; run by the harness |
 | Lives | `skills/<name>/` | `playbooks/<name>/` | `playbooks/<name>/workflows/` |
 | Exists from | `draft` | `draft` | Playbook `validated` **and** a measured trigger ([agents-and-orchestration.md §7](../../architecture/agents-and-orchestration.md)) |
 
-A playbook step never re-explains an existing skill's method; it names the skill (P4 in [principles.md](../../architecture/principles.md)). A skill never loads a playbook. A method stays inline until an on-evidence slice extracts it into a skill, `playbook-runtime` included ([R2-D12](../../decisions/ADR-0012-plan-decisions.md)): the step's `Action` holds the method, `Load:` names no skill for it, and `eos-requires` lists only components that exist when the phase runs; the extracting change replaces the inline text with a `Load:` line.
+A playbook step never re-explains an existing skill's method; it names the skill (P4 in [principles.md](../../architecture/principles.md)). A skill never loads a playbook. A method stays inline until an on-evidence slice extracts it into a skill ([R2-D12](../../decisions/ADR-0012-plan-decisions.md)); `eos-requires` lists only components that exist when the phase runs.
 
 ## 6. The runtime protocol
 
-Every playbook needs the same run-time mechanics: create or resume run state, record gates, evidence and decisions, apply the standard exceptions, write escalations and handoffs. They are executed from one Core skill, **`skill:playbook-runtime`**, that every playbook loads at step `S0.1` and lists in `eos-requires` once it is built (until then, inline per §3).
+Every playbook needs the same run-time mechanics: create or resume run state, record gate evidence and the owner's answers, apply the standard exceptions, write handoffs. The runtime is the run contract and its tools: [`playbooks/_shared/run-contract.md`](../../../playbooks/_shared/run-contract.md) with `tools/run-state/ledger.mjs` (records, canonical schema), `checks.mjs` and `verify.mjs` (the refusals and the proof), [`exceptions.md`](../../../playbooks/_shared/exceptions.md) and [`resume.md`](../../../playbooks/_shared/resume.md). A `skill:playbook-runtime` was planned and never built; the run contract replaces it. This standard says how to author against the runtime; the runtime's own files are canonical for its formats.
 
-- **Canonical source of the formats:** this standard ([gates-and-evidence.md](gates-and-evidence.md), [branching-and-exceptions.md](branching-and-exceptions.md), [templates/run-state.md.tmpl](templates/run-state.md.tmpl)).
-- **`playbook-runtime`** is built from them. Its run-state template is generated from `templates/run-state.md.tmpl` with the standard `GENERATED` header; its prose cites the section it implements. A change to a format here is a C0 change that bumps `playbook-runtime` in the same release.
-- A playbook adds only what is specific to it: its own gates, exceptions (`X<n>`), routes and DoD items.
+A playbook adds only what is specific to it: its contract, its own gates and exceptions (`X<n>`), and the references its runs read on demand.
 
 ## Parts — load when
 
 | Part | Load when |
 |---|---|
+| [outcome-contract.md](outcome-contract.md) | First, whenever you write, rewrite, review or audit a playbook or skill: the five pieces, the proof bars, what is left to the model, how a playbook is tested |
 | [efficiency.md](efficiency.md) | You write, change or audit a playbook or skill, or one runs slow, spends too many tokens or stops the owner too often |
-| [writing-steps.md](writing-steps.md) | You write or rewrite a step or a `Load:` line |
+| [writing-steps.md](writing-steps.md) | You write or rewrite a step, a narrow-bridge step or a phase's reads |
 | [gates-and-evidence.md](gates-and-evidence.md) | You place a gate, define evidence or word a claim |
 | [branching-and-exceptions.md](branching-and-exceptions.md) | You add an exception, route, resume path, handoff, escalation or loop limit, or a run left the happy path |
 | [loops.md](loops.md) | You add or change a loop (retry, round, fix-to-green, watch after a push, scheduled job), or a run loops without converging |
 | [definition-of-done.md](definition-of-done.md) | Before review, merge or promotion: owner-rule map and maturity criteria |
-| [templates/](templates/) | You scaffold a playbook (`SKILL.md.tmpl`), a run state or a report |
+| [templates/](templates/) | You scaffold a playbook (`SKILL.md.tmpl`) or a report; a run state is made by `ledger.mjs new` from `playbooks/_shared/state.yaml` |
 
 Change notes (today vs proposed): [governance.md](../../architecture/governance.md#change-note-format). Out of scope: maturity levels, eval formats and the runner ([../evaluation.md](../evaluation.md)); skill writing ([../skill-authoring/README.md](../skill-authoring/README.md)); the learning-gate decision table ([knowledge-lifecycle.md](../../architecture/knowledge-lifecycle.md)); the subagent handoff contract ([agents-and-orchestration.md §5](../../architecture/agents-and-orchestration.md)).

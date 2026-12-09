@@ -26,12 +26,12 @@ The run line is derived, never asked of the model (plan 056 slice 2a): `tools/ev
 |---|---|---|---|---|
 | Tokens per run | Component and run kind | Total tokens of runs where the component activated | > 125% of its own 4-week median | A 25% rise is above session-to-session variation seen in the inventory data; relative to itself because task sizes differ |
 | First-turn tokens | Profile | OS-controlled first-turn tokens, attributed by source (the 1.10 parser); team and harness content is reported, never alarmed | > the sum of [context-loading §1](../../architecture/context-loading.md#1-loading-tiers-and-budgets) | The OS-controlled budget (LL-07) |
-| AC completion | Delivery playbook | ACs met / total at the AC gate | < 90% over the last 5 runs | An AC gate already exists; a persistent miss means the playbook or its inputs fail |
+| AC completion | Delivery playbook | Runs that shipped (push or PR) with a criterion not proven at the shipping HEAD | Any occurrence | The owner's bar is every criterion proven at the commit that ships (P-AC); one run below it is a case and a tool review |
 | First-pass acceptance | Component | Accepted runs without a second correction / tagged runs | < 70% over the last 8 tagged runs | "Corrected twice" is the rule-worthiness signal; needs at least 8 tagged runs to mean anything |
 | Review rounds | Review playbook | Rounds to a clean review | > 3 average over 5 runs (the cap is [R-REV-01](../../../rules/index.md)) | Rising rounds mean findings are not being fixed efficiently |
 | Tool errors and re-reads | Component | Errors and re-reads per 100 tool calls | > 2x own median | Context-waste and instruction-confusion signals; deterministic, unlike "unnecessary calls" |
 | Activation rate | Skill, playbook | Runs where it activated / eligible runs (task kind matches routing) | **Unused:** no activation in 90 days while eligible tasks occurred. **Over-trigger:** activation on > 20% of runs of unrelated kinds | Unused is a deprecation input (§6); over-trigger is a trigger-eval case to add |
-| Gate bypass | Gate component | Runs where a gate step is absent from the transcript or run state | Any occurrence | A gate that can be skipped is not a gate; immediate case plus enforcement review |
+| Gate bypass | Gate component | Runs where an owner stop, an outward action's approval or a proof-bar gate is absent from the run state | Any occurrence | Those gates cannot be skippable; immediate case plus enforcement review. Other steps are the model's choice and are graded by outcome |
 
 Time, cost in currency and defect escape are shown in reports but alarm on nothing.
 

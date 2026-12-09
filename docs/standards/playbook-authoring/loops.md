@@ -10,7 +10,7 @@ A loop is work that repeats until a stop condition holds. In a playbook it is a 
 |---|---|---|---|---|
 | Turn-based | The owner's message | The owner's next turn | The check | A gate's sheet and its answer |
 | Goal-based | A step or a command | A goal a command decides, or the cap | The stop condition | Reproduction (G1), fix to green (G4, G-GREEN), doc-audit recheck (G5.1) |
-| Time-based | An interval, while the session lives | The goal, the cap, or the session's end | The trigger | Monitor waits on a subagent or a held port; a watch after a push (§4) |
+| Time-based | An interval, while the session lives | The goal, the cap, or the session's end | The trigger | A background wait on a subagent, an output file or a held port; a watch after a push (§4) |
 | Proactive | A schedule or an event, nobody watching | Each start ends at its goal; the job runs until paused | The prompt | `tools/cron` jobs (`playbooks/cron`) |
 
 Start with the simplest kind that removes a wait. Move a loop down the table only when the one above keeps the owner waiting on something a command can decide.
@@ -44,7 +44,7 @@ It does not pay when:
 | Need | Mechanism | Rules that bind it |
 |---|---|---|
 | Retry inside a step | The step itself, with its LP-01 to LP-03 | `exceptions.md` §3 |
-| Wait for a subagent, a server or a held port | Monitor, waking at most every 15 minutes | run contract §4b, [R-OPS-01] |
+| Wait for a subagent, a server or a held port | A background wait that wakes the session on the event, with a fallback wake so a hang is noticed | run contract §4b, [R-OPS-01] |
 | Wait for CI or new comments after a push the owner asked for | A time-based watch with an interval matched to how fast the state changes, a round cap, and a stop at green with no open thread | [R-OUT-01]: a reply, a resolve or a ticket comment still needs the owner's request |
 | Recurring work with nobody watching | A `tools/cron` job: its first starts in draft mode, a budget and a timeout per start, the machine lock, a triage that starts no model when nothing qualifies | [R-SCOPE-01] (the job file is the yes), [R-ASK-01] (a blocker ends the start) |
 | Parallel exploration (hypotheses, options) | Worktrees within [R-AGT-01], with a judge that is not one of the makers | [R-AGT-01], [R-AGT-02] |

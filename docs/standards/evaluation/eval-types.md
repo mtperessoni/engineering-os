@@ -7,7 +7,7 @@
 | Component | Static | Trigger | Execution / scenario | A/B | Replay | Adherence | Adapter | Loading suite |
 |---|---|---|---|---|---|---|---|---|
 | Skill | yes | yes | yes | yes | where a past bug fits | no | no | via profile |
-| Playbook | yes | yes (routing) | yes (end to end, per phase) | yes | yes (preferred) | yes (gates followed) | no | LL-05 |
+| Playbook | yes | yes (routing) | yes (end to end, per phase) | yes | yes (preferred) | yes (owner stops, outward actions and proof bars held) | no | LL-05 |
 | Agent (role) | yes | selection by description | yes | yes | yes (reviewers) | tool/scope limits | per harness format | no |
 | Rule | yes | no | no | yes | no | **yes** | per harness | via bootstrap |
 | Adapter / generator | yes | no | no | no | no | no | **yes** | LL-07 |
@@ -32,10 +32,10 @@ Seconds, no model, run on every commit. Which rows run today, and through which 
 | LC-09 | Knowledge entries | Required fields ([knowledge-entry.md §2](../knowledge-entry.md#2-frontmatter)); `scope: project` has `project`; `scope: global` has `not_applies_when`; warns on `review_by` in the past (staleness report) | 2.2 |
 | LC-10 | Generated files | No hand edit of a generated adapter (hash header, checked by `eos doctor`) | 1.5 |
 | LC-11 | Names and descriptions | Name unique across Core, project and Vault scopes; description similarity above 0.8 token-set Jaccard; the description starts with "Use when", has exactly one "Do not use when" sentence, and contains no sequence words (*first, then, finally*) or quality claims (*expert, comprehensive*) | *candidate* |
-| LC-12 | Required sections | Skill: `## Inputs`, `## Steps`, `## Output`, `## Done when`. Playbook: M sections, standard start and finish, report slots (PB-DOD-08, -13, -14, -15). No leftover `tmpl:` marker or `{{` | *candidate* |
+| LC-12 | Required sections | Skill: `## Inputs`, `## Steps`, `## Output`, `## Done when`. Playbook: the five pieces of the outcome contract (PB-DOD-08) and, for code work, the proof bars in Done when (PB-DOD-11). No leftover `tmpl:` marker or `{{` | *candidate* |
 | LC-13 | Capability names | No product tool names (`Bash`, `Read`, `mcp__…`), harness syntax (`$ARGUMENTS`, slash invocations) or harness-only frontmatter keys in a canonical file; only generated installs carry them (PB-DOD-07) | *candidate* |
-| LC-14 | Dependencies | `Load:` lines and `eos-requires` agree both ways; no cycle; a skill loads no playbook (SW-18); each reference is linked from a step with its condition, never from another reference; no orphan file; no live component requires a deprecated one; every "contract §n" names a section of the run contract's core or of a shared file that declares it | *candidate*; the contract citations run in 005 slice 4 (`check.mjs` `contract-ref`) |
-| LC-15 | Playbook graph | Closed graph (PB-DOD-11), typed gates (PB-DOD-27), declared loops (PB-DOD-30), coverage rows against Limitations (PB-DOD-23) | *candidate* |
+| LC-14 | Dependencies | The phase table's "Read on entry" targets and `eos-requires` agree both ways; no cycle; a skill loads no playbook; each reference is linked from a step with its condition, never from another reference; no orphan file; no live component requires a deprecated one; every "contract §n" names a section of the run contract's core or of a shared file that declares it | *candidate*; the contract citations run in 005 slice 4 (`check.mjs` `contract-ref`) |
+| LC-15 | Playbook limits and coverage | Each hard limit names its mechanism and each gate what refuses it (PB-DOD-27), each loop its stop (PB-DOD-30), each outcome an eval case (PB-DOD-23) | *candidate* |
 | LC-16 | Maturity | Recorded `eos-maturity` supported by result records; `evals/` and `evals/CHANGELOG.md` from `experimental`. Runs only where the Vault is mounted | *candidate* |
 | LC-17 | Knowledge history | A `superseded` entry has `superseded_by`; every topic is in the store's `_topics.yaml` | *candidate* |
 | LC-18 | Hygiene | No personal data or absolute machine paths in a component or case | *candidate* |
