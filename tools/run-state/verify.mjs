@@ -363,14 +363,18 @@ function ensureBase({ c, runCmd, repo, baseTree }) {
 }
 
 const row = (check, command, status, result, vs) => `| ${check} | ${cell(command)} | ${cell(status)} | ${cell(result)} | ${cell(vs)} |`;
-const BLOCK = (repo) => new RegExp(`<!-- verify:begin repo=${repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} head=\\w+ -->[\\s\\S]*?<!-- verify:end -->`);
-const BLOCKS = /<!-- verify:begin repo=(\S+) head=(\w+) -->([\s\S]*?)<!-- verify:end -->/g;
+const BLOCK = (repo) => new RegExp(`<!-- verify:begin repo=${repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} head=\\w+(?: clean)? -->[\\s\\S]*?<!-- verify:end -->`);
+const BLOCKS = /<!-- verify:begin repo=(\S+) head=(\w+)(?: clean)? -->([\s\S]*?)<!-- verify:end -->/g;
 
 /** Rewrite the repository's block in final.md, keeping every other line (the QA and AC matrix rows are the run's). */
-function writeBlock(run, repo, head, rows, notes = []) {
+function writeBlock(run, repo, head, rows, notes = [], clean) {
   const file = path.join(run, 'evidence', 'final.md');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const block = [`<!-- verify:begin repo=${repo} head=${sha12(head)} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', ...rows, ...notes, '<!-- verify:end -->'].join('\n');
+  // The marker says `clean` only when the tree had no uncommitted change when the checks were recorded (`clean`; a rewrite that
+  // gives none, such as the suite's, keeps the block's mark): only such a row can stand for the commit alone (review H1).
+  const old = readIf(file);
+  const mark = (clean ?? / clean -->/.test(old?.match(BLOCK(repo))?.[0].split('\n')[0] ?? '')) ? ' clean' : '';
+  const block = [`<!-- verify:begin repo=${repo} head=${sha12(head)}${mark} -->`, '| Check | Command | Status | Result | vs baseline |', '|---|---|---|---|---|', ...rows, ...notes, '<!-- verify:end -->'].join('\n');
   const text = readIf(file);
   const next = text === null ? `# Final verification at ${repo}@${sha12(head)}\n\n${block}\n`
     : BLOCK(repo).test(text) ? text.replace(BLOCK(repo), () => block) : `${text.replace(/\n*$/, '\n\n')}${block}\n`;
@@ -441,14 +445,15 @@ export function verifyChecks(opts) {
   // A row the block already records passing at this HEAD, with a clean tree and the same command, stands: the tool checks the
   // equality (the model never claims it) and says so. Any other row runs again.
   const final = readIf(path.join(run, 'evidence', 'final.md'));
-  const priorHead = final?.match(BLOCK(repo))?.[0].match(/head=(\w+)/)?.[1];
+  const priorMark = final?.match(BLOCK(repo))?.[0].split('\n')[0] ?? '';
+  const priorHead = priorMark.match(/head=(\w+)/)?.[1];
+  const priorClean = / clean -->/.test(priorMark); // a row proven on uncommitted edits never stands for the commit (review H1)
   const priorRows = blockRows(final, repo).map((l) => ({ line: l, cells: l.split('|').slice(1, -1).map((x) => x.trim()) }));
-  let clean;
-  const treeClean = () => (clean ??= (() => { try { const s = runCmd('git status --porcelain', { cwd: c.tree }); return s.code === 0 && !s.out.trim(); } catch { return false; } })());
+  const wasClean = (() => { try { const s = runCmd('git status --porcelain', { cwd: c.tree }); return s.code === 0 && !s.out.trim(); } catch { return false; } })();
   const reuse = (check, cmd, resultOk = () => true) => {
-    if (!priorHead || !head.startsWith(priorHead)) return false;
+    if (!priorHead || !priorClean || !head.startsWith(priorHead)) return false;
     const r = priorRows.find((x) => x.cells[0] === check);
-    if (!r || r.cells[2] !== 'pass' || r.cells[1] !== cell(cmd) || !resultOk(r.cells[3]) || !treeClean()) return false;
+    if (!r || r.cells[2] !== 'pass' || r.cells[1] !== cell(cmd) || !resultOk(r.cells[3]) || !wasClean) return false;
     rows.push(r.line); reused.push({ check, head: sha12(head) });
     says.push(`reused ${check} (${repo}@${sha12(head)}, evidence/final.md): recorded passing at this HEAD, clean tree, same command`);
     return true;
@@ -580,7 +585,7 @@ export function verifyChecks(opts) {
 
   const countSince = (wt, base) => runCmd(`git rev-list --count ${base}..HEAD`, { cwd: wt }).out;
   const skipped = Object.entries(c.state.repos ?? {}).filter(([k]) => k !== repo).map(([k, r]) => [k, skipReason(k, r, c.entries, countSince)]).filter(([, why]) => why);
-  const file = writeBlock(run, repo, head, rows, skipped.length ? [`Skipped repositories: ${skipped.map(([k, why]) => `${k} (${why})`).join('; ')}`] : []);
+  const file = writeBlock(run, repo, head, rows, skipped.length ? [`Skipped repositories: ${skipped.map(([k, why]) => `${k} (${why})`).join('; ')}`] : [], wasClean);
   return { file, head, rows, problems, reused, notes: says };
 }
 
