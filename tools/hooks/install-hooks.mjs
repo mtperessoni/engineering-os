@@ -29,14 +29,19 @@ const CLICKUP_WRITES = ['create_task', 'update_task', 'delete_task', 'move_task'
   'create_list_in_folder', 'update_list', 'create_space_tag', 'create_reminder', 'update_reminder', 'send_chat_message',
   'update_chat_message', 'delete_chat_message', 'react_to_chat_message', 'add_time_entry', 'start_time_tracking',
   'stop_time_tracking', 'execute_operator'];
-const GH_PR = ['create', 'merge', 'review', 'edit', 'comment'];
+const GH_PR = ['create', 'merge', 'review', 'edit', 'comment', 'close', 'ready', 'reopen'];
+/** Each form a gh call reaches the shell in: plain or through the token proxy (`rtk gh`, `rtk proxy gh`), Bash or PowerShell. */
+const ghForms = (rest) => ['Bash', 'PowerShell'].flatMap((t) => ['gh', 'rtk gh', 'rtk proxy gh'].map((pre) => `${t}(${pre} ${rest})`));
 /** The ask rules for the claude.ai ClickUp connector plus each project's own ClickUp server (`--clickup-server`), whose name is
  *  the project's and so never written in Core. */
 export const askRules = (clickupServers = []) => [
-  ...GH_PR.flatMap((v) => [`Bash(gh pr ${v}*)`, `Bash(rtk gh pr ${v}*)`, `PowerShell(gh pr ${v}*)`]),
+  ...GH_PR.flatMap((v) => ghForms(`pr ${v}*`)),
+  ...['comment', 'create'].flatMap((v) => ghForms(`issue ${v}*`)), // gh issue comment also comments on a PR
   // A host API write through the CLI: a method or a body flag. A graphql read sent with -f prompts too, the price of
   // catching every write; a gh call a Node script makes is seen by no permission rule (review round 2 of plan 078).
-  ...['--method', '-X', '-f', '-F', '--field', '--raw-field', '--input'].flatMap((f) => [`Bash(gh api*${f}*)`, `Bash(rtk gh api*${f}*)`, `PowerShell(gh api*${f}*)`]),
+  // A short flag stands alone between spaces, so a repository path holding "-f" is no match (review round 3).
+  ...['--method', '--field', '--raw-field', '--input'].flatMap((f) => ghForms(`api*${f}*`)),
+  ...['-X', '-f', '-F'].flatMap((f) => ghForms(`api* ${f} *`)),
   ...['claude_ai_ClickUp', ...clickupServers].flatMap((s) => CLICKUP_WRITES.map((t) => `mcp__${s}__clickup_${t}`)),
   ...['createConfluencePage', 'updateConfluencePage', 'createConfluenceFooterComment', 'createConfluenceInlineComment'].map((t) => `mcp__atlassian-rovo__${t}`),
   'mcp__claude_ai_Google_Drive__share_file',

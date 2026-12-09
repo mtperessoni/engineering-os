@@ -72,14 +72,19 @@ const rebases = (v) => v !== undefined && v !== '' && !/^(false|no|0|off)$/i.tes
 /** A pull rebases when its flag says so, else when a -c value or the repository's pull.rebase or branch.<current>.rebase does
  *  (review round 1 of plan 078: a configured rebase rewrites a shared tree as surely as the flag). */
 function pullRebases(args, config, dir) {
-  if (args.some((a) => a === '--no-rebase' || a === '--ff-only')) return false;
-  const flag = args.find((a) => a === '-r' || a === '--rebase' || a.startsWith('--rebase='));
-  if (flag) return flag.includes('=') ? rebases(flag.split('=')[1]) : true;
-  const set = config.map((c) => c.split('=')).find(([k]) => /^(pull|branch\..+)\.rebase$/i.test(k));
-  if (set) return set.length === 1 || rebases(set[1]); // `-c pull.rebase` with no value is true to git
-  if (!dir || !fs.existsSync(dir)) return false;
-  const branch = git(dir, 'symbolic-ref', '--short', '-q', 'HEAD');
-  return rebases(git(dir, 'config', '--get', `branch.${branch}.rebase`) || git(dir, 'config', '--get', 'pull.rebase'));
+  // The last flag wins, as in git; --ff-only refuses anything but a fast-forward.
+  const flag = args.filter((a) => ['-r', '--rebase', '--no-rebase', '--ff-only'].includes(a) || a.startsWith('--rebase=')).pop();
+  if (flag) return flag === '-r' || flag === '--rebase' || (flag.startsWith('--rebase=') && rebases(flag.slice(9)));
+  // branch.<current>.rebase outranks pull.rebase, and a key's last -c outranks the repository's value, as in git;
+  // `-c key` with no value is true. With no readable directory, any branch's -c counts.
+  const known = Boolean(dir) && fs.existsSync(dir);
+  const branch = known ? git(dir, 'symbolic-ref', '--short', '-q', 'HEAD') : '';
+  const lastC = (test) => { const kv = config.map((c) => c.split('=')).filter(([k]) => test(lower(k))).pop(); return kv && (kv.length === 1 ? 'true' : kv[1]); };
+  const repo = (key) => (known ? git(dir, 'config', '--get', key) || undefined : undefined);
+  const forBranch = branch
+    ? lastC((k) => k === lower(`branch.${branch}.rebase`)) ?? repo(`branch.${branch}.rebase`)
+    : lastC((k) => k.startsWith('branch.') && k.endsWith('.rebase'));
+  return rebases(forBranch ?? lastC((k) => k === 'pull.rebase') ?? repo('pull.rebase'));
 }
 
 function rewriteReason(verb, args, config = [], dir = null) {
