@@ -236,3 +236,21 @@ test('owner_turns_per_gate: owner turns between a waiting gate and its answer li
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+
+// 8. context beside every comparison
+test('counters.context: the main models, the subject size from git and the cited knowledge', T, () => {
+  const root = tmp();
+  try {
+    const repo = path.join(root, 'repo'); fs.mkdirSync(repo);
+    const git = (...a) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', windowsHide: true });
+    git('init', '-q'); fs.writeFileSync(path.join(repo, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-q', '-m', 'base');
+    const base = git('rev-parse', 'HEAD').stdout.trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'one\ntwo\nthree\n'); fs.writeFileSync(path.join(repo, 'b.txt'), 'x\n'); git('add', '.'); git('commit', '-q', '-m', 'fix');
+    transcript(root, 's-1', [{ m: 1, cmd: 'echo a' }]);
+    project(root, [{ subject: 'T-1', from: 0, to: 40, state: `repos:\n  r1:\n    base: "${base}"\n    worktree: "${repo.split(path.sep).join('/')}"\n`, entries: [{ kind: 'evidence', id: 'E-1', status: 'confirmed', source: 'knowledge/x.md', ts: at(3) }] }]);
+    const c = collectAll(root).runs[0].counters.context;
+    assert.deepEqual(c.main_models, { 'm-1': 1 });
+    assert.deepEqual(c.subject_size, { r1: { files: 2, added: 3, removed: 0 } });
+    assert.equal(c.cited_knowledge, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
