@@ -16,6 +16,11 @@ import { planTree, DEFAULT_SCOPES as INDEX_SCOPES } from '../index/build.mjs';
 import { pathToFileURL } from 'node:url';
 import { parse as parseYaml } from '../lib/yaml-subset.mjs';
 import { ruleIds } from '../rules/map-check.mjs';
+import { locateVault } from '../lib/locate.mjs';
+
+/** The machine-local list of tool and vendor terms: local/tool-terms.txt in the Vault, beside the registered terms (never in Core). */
+const toolTermsFile = (root) => { try { const v = locateVault({ env: process.env, core: root })?.vault; return v ? path.join(v, 'local', 'tool-terms.txt') : null; } catch { return null; } };
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // The catalogue: one row per check. `audit` is the ID in the docs audit checklist (changes/002-playbooks-v0.3/audits/audit-docs.md §4.1).
 export const CHECKS = [
@@ -27,6 +32,7 @@ export const CHECKS = [
   { id: 'machine-path', audit: 'M-10', severity: 'error', pass: 'no absolute machine path (drive letter, /home/<user>, /Users/<user>); error in rules/, playbooks/, docs/standards/, warn elsewhere' },
   { id: 'language', audit: 'M-08', severity: 'warn', pass: 'no paragraph reads as Portuguese once quoted owner text, code and URLs are removed (R-LANG-01)' },
   { id: 'term', audit: 'M-09', severity: 'error', pass: 'tools/hooks/term-check.mjs reports no registered term in a file in scope (tracked files only; value and project withheld)' },
+  { id: 'tool-term', audit: 'M-09', severity: 'info', pass: 'no tool or vendor term of the machine-local list (local/tool-terms.txt in the Vault) outside its allowed adapter paths; findings only, value withheld' },
   { id: 'frontmatter', audit: 'M-20', severity: 'error', pass: 'SKILL.md: frontmatter parses as the YAML subset, name and description first, name equals the folder, description starts "Use when" and has "Do not use when", no harness key; a file under playbooks/ has metadata.eos-kind "playbook" or "skill" and the eos-* keys' },
   { id: 'skill-size', audit: 'LC-03', severity: 'warn', pass: 'a SKILL.md has at most 500 lines and a body (after the frontmatter) of at most 4,000 tokens for a playbook core or 3,000 for a skill (docs/architecture/context-loading.md §1)' },
   { id: 'pointer', audit: 'skill bundle', severity: 'error', pass: 'every references/, assets/ and _shared/ file is named by a pointer, every pointer names a file, and a reference is pointed to from SKILL.md' },
@@ -141,7 +147,7 @@ function foldBlockScalars(fmLines) {
   return out;
 }
 
-export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, allow, only } = {}) {
+export function audit({ root, inputs, terms = true, termCheck, toolTerms, s0Cap = 6000, allow, only } = {}) {
   root = path.resolve(root ?? process.cwd());
   const findings = [];
   const add = (check, file, line, severity, message) => findings.push({ check, file, line, severity, message });
@@ -562,6 +568,28 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
     }
   }
 
+  // Plan 075 slice 10b: tool and vendor terms, a second machine-local list (Core names none). One term per line, `#` comments,
+  // `allow<TAB><path glob>` rows for the adapter files that keep such words by design. Findings only, never an error; the
+  // value is withheld, as the registered terms' is.
+  if (toolTerms === false || (terms === false && toolTerms === undefined)) notes.toolTerms = 'skipped: --no-terms';
+  else {
+    const listFile = toolTerms ?? toolTermsFile(root);
+    if (!listFile || !exists(listFile)) notes.toolTerms = 'skipped: no machine-local tool-term list';
+    else {
+      const rows = fs.readFileSync(listFile, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#'));
+      const globs = rows.filter((l) => l.startsWith('allow\t')).map((l) => new RegExp(`^${l.split('\t')[1].trim().split('*').map(escapeRe).join('.*')}$`));
+      const words = rows.filter((l) => !l.startsWith('allow\t')).map((l) => l.trim().toLowerCase()).filter(Boolean);
+      const hit = words.map((w) => new RegExp(`(^|[^a-z0-9])${escapeRe(w)}($|[^a-z0-9])`));
+      for (const d of docs) {
+        if (globs.some((g) => g.test(d.rel))) continue;
+        fs.readFileSync(d.abs, 'utf8').split(/\r?\n/).forEach((text, i) => {
+          if (hit.some((re) => re.test(text.toLowerCase()))) add('tool-term', d.rel, i + 1, 'info', 'a machine-local tool or vendor term (value withheld): word it generically, or keep it in an adapter file');
+        });
+      }
+      notes.toolTerms = `ran: ${words.length} term(s), ${globs.length} allowed path(s)`;
+    }
+  }
+
   // Allowlist: answered false positives, one per line: check<TAB>file[<TAB>text the message contains].
   const allowFile = allow ?? path.join(root, 'tools', 'doc-audit', 'allow.tsv');
   const allowRows = exists(allowFile) ? fs.readFileSync(allowFile, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split('\t')) : [];
@@ -574,7 +602,7 @@ export function audit({ root, inputs, terms = true, termCheck, s0Cap = 6000, all
   const bySeverity = { error: 0, warn: 0, info: 0 };
   const byCheck = {};
   for (const f of findings) { bySeverity[f.severity]++; byCheck[f.check] = (byCheck[f.check] ?? 0) + 1; }
-  return { findings, summary: { files: docs.length, findings: findings.length, bySeverity, byCheck, term: notes.term, allowed: allowedCount, ...(notes['rule-id'] ? { ruleIds: notes['rule-id'] } : {}) } };
+  return { findings, summary: { files: docs.length, findings: findings.length, bySeverity, byCheck, term: notes.term, toolTerms: notes.toolTerms, allowed: allowedCount, ...(notes['rule-id'] ? { ruleIds: notes['rule-id'] } : {}) } };
 }
 
 /** A table row's pointer says when through a read or load column header, or through the sentence that introduces the table. */
@@ -604,6 +632,7 @@ function main(argv) {
     if (a === '--root') opts.root = argv[++i];
     else if (a === '--out') opts.out = argv[++i];
     else if (a === '--no-terms') opts.terms = false;
+    else if (a === '--tool-terms') opts.toolTerms = argv[++i];
     else if (a === '--term-check') opts.termCheck = argv[++i];
     else if (a === '--allow') opts.allow = argv[++i];
     else if (a === '--s0-cap') opts.s0Cap = Number(argv[++i]);

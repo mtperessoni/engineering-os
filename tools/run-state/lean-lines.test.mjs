@@ -136,3 +136,16 @@ test('checks.mjs labels reads a step-carried evidence id as in the ledger', T, a
   const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'checks.mjs'), 'labels', f, '--run', run], { encoding: 'utf8', windowsHide: true });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+// Plan 075 slice 7 item 1: the snapshot carries the count of departures since the go-ahead, so "none" cites a tool fact.
+test('a waiting gate snapshot counts the deviation: true lines since the go-ahead answer', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), 'playbook: bug-resolution\nstarted: "2026-12-02T10:00:00Z"\n');
+  appendMany(run, [{ kind: 'step', entry: { step: 'S1', result: 'a departure before the go-ahead', id: 'E-S1-dev-1', deviation: true } }], NO_TX);
+  appendMany(run, [{ kind: 'answer', entry: { sheet: 'go-ahead', item: 1, verbatim: 'go' } }], NO_TX);
+  const [none] = appendMany(run, [{ kind: 'gate', entry: { id: 'G2', result: 'waiting', evidence: 'sheets/go-ahead.md', sheet: 'go-ahead', summary: 'a' } }], NO_TX);
+  assert.equal(none.snap.deviations, 0);
+  appendMany(run, [{ kind: 'step', entry: { step: 'S9', result: 'departed', id: 'E-S9-dev-1', deviation: true } }], NO_TX);
+  const [one] = appendMany(run, [{ kind: 'gate', entry: { id: 'G5', result: 'waiting', evidence: 'sheets/ship.md', sheet: 'ship', summary: 'b' } }], NO_TX);
+  assert.equal(one.snap.deviations, 1);
+});

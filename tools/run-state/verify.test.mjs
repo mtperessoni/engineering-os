@@ -72,8 +72,9 @@ function fakeExec(answers = {}) {
     if (cmd === 'git ls-files') return { code: 0, out: `${walk(cwd).join('\n')}\n` };
     if (cmd.startsWith('git rev-list --count')) return { code: 0, out: `${typeof answers.ahead === 'function' ? answers.ahead(cmd, cwd) : answers.ahead ?? '1'}\n` };
     if (cmd.startsWith('git log -1 --format=%ct')) return { code: 0, out: `${answers.ct ?? '1000'}\n` };
+    if (cmd.startsWith('git status --porcelain')) return { code: 0, out: answers.status ?? '' };
     for (const [k, v] of Object.entries(answers)) {
-      if (['head', 'diff', 'ahead', 'ct'].includes(k)) continue;
+      if (['head', 'diff', 'ahead', 'ct', 'status'].includes(k)) continue;
       const [part, where] = k.split('@');
       if (cmd.includes(part) && (!where || cwd.endsWith(where))) return typeof v === 'function' ? v(cmd, cwd) : v;
     }
@@ -86,6 +87,8 @@ function fakeExec(answers = {}) {
 const RED_AT_BASE = { [`runner ${TEST}@base`]: { code: 1, out: `FAIL ${TEST} > keeps rows\nExpected: 4\nReceived: 1\n` } };
 const checks = (f, exec, extra = {}) => verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec, outDir: tmp(), ...extra });
 const atHead = () => HEAD;
+// A changed tree is never reused: a test that reruns one fixture at one HEAD with other answers keeps its checks running.
+const DIRTY = { status: ' M src/cart/cart.ts\n' };
 
 test('the fake exec fails on a command it does not know, never returns 0', T, () => {
   assert.throws(() => fakeExec().exec('rm -rf /', { cwd: '.' }), /unknown command/);
@@ -196,7 +199,7 @@ test('checks: a regression green at the base, red at the base without G1\'s fail
   const told = checks(f, fakeExec({ [`runner ${TEST}@base`]: { code: 1, out: 'got 1 serving\n' } }).exec, { failure: 'got 1 serving' });
   assert.deepEqual(told.problems, [], '--failure names the text the runner prints');
   let n = 0;
-  const flaky = fakeExec({ ...RED_AT_BASE, [`runner ${TEST}@tree`]: () => ({ code: ++n === 2 ? 1 : 0, out: '' }) });
+  const flaky = fakeExec({ ...RED_AT_BASE, ...DIRTY, [`runner ${TEST}@tree`]: () => ({ code: ++n === 2 ? 1 : 0, out: '' }) });
   assert.match(checks(f, flaky.exec).problems.join('\n'), /Regression test: 2\/3 green at HEAD/);
   assert.match(finalOf(f.run), /\| Regression test \| [^|]+ \| fail \|/);
 });
@@ -211,7 +214,7 @@ test('checks: a command that still holds a placeholder is refused, never run', T
 });
 
 test('checks: failures compare by test ID, full tsc error and lint ID, each against its own kind in the baseline', T, () => {
-  const relFail = (out) => ({ ...RED_AT_BASE, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } });
+  const relFail = (out) => ({ ...RED_AT_BASE, ...DIRTY, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } });
   // A new failing test in a file that already failed at the base is new.
   const known = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts > sums'])] });
   assert.deepEqual(checks(known, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\n')).exec).problems, []);
@@ -221,17 +224,17 @@ test('checks: failures compare by test ID, full tsc error and lint ID, each agai
   const bare = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts', 'src/a.ts'])] });
   assert.match(checks(bare, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\n')).exec).problems.join('\n'), /new: src\/cart\/totals\.test\.ts > sums/);
   const tsc = { 'tsc --noEmit': { code: 2, out: "src/a.ts(3,4): error TS2322: Type 'string' is not assignable to type 'number'.\n" } };
-  assert.match(checks(bare, fakeExec({ ...RED_AT_BASE, ...tsc }).exec).problems.join('\n'), /Type check: new: src\/a\.ts: TS2322: Type 'string'/);
+  assert.match(checks(bare, fakeExec({ ...RED_AT_BASE, ...DIRTY, ...tsc }).exec).problems.join('\n'), /Type check: new: src\/a\.ts: TS2322: Type 'string'/);
   const tscKnown = fixture({ ledger: [BASELINE(["src/a.ts: TS2322: Type 'string' is not assignable to type 'number'."])] });
-  assert.deepEqual(checks(tscKnown, fakeExec({ ...RED_AT_BASE, ...tsc }).exec).problems, []);
+  assert.deepEqual(checks(tscKnown, fakeExec({ ...RED_AT_BASE, ...DIRTY, ...tsc }).exec).problems, []);
   const twice = { 'tsc --noEmit': { code: 2, out: tsc['tsc --noEmit'].out.repeat(2) } };
-  assert.match(checks(tscKnown, fakeExec({ ...RED_AT_BASE, ...twice }).exec).problems.join('\n'), /Type check: new: src\/a\.ts: TS2322/, 'a second same error is new');
+  assert.match(checks(tscKnown, fakeExec({ ...RED_AT_BASE, ...DIRTY, ...twice }).exec).problems.join('\n'), /Type check: new: src\/a\.ts: TS2322/, 'a second same error is new');
   // Lint has its own baseline: a test or file entry never covers a lint failure.
   const lint = { linter: { code: 1, out: 'src/cart/cart.ts:3:1: Unexpected var [no-var]\n' } };
   const lintBare = fixture({ ledger: [BASELINE(['src/cart/cart.ts', 'src/cart/cart.test.ts'])] });
-  assert.match(checks(lintBare, fakeExec({ ...RED_AT_BASE, ...lint }).exec).problems.join('\n'), /Lint: new: lint: src\/cart\/cart\.ts: no-var/);
+  assert.match(checks(lintBare, fakeExec({ ...RED_AT_BASE, ...DIRTY, ...lint }).exec).problems.join('\n'), /Lint: new: lint: src\/cart\/cart\.ts: no-var/);
   const lintKnown = fixture({ ledger: [BASELINE(['lint: src/cart/cart.ts: no-var'])] });
-  assert.deepEqual(checks(lintKnown, fakeExec({ ...RED_AT_BASE, ...lint }).exec).problems, []);
+  assert.deepEqual(checks(lintKnown, fakeExec({ ...RED_AT_BASE, ...DIRTY, ...lint }).exec).problems, []);
   const none = fixture();
   assert.match(checks(none, fakeExec(relFail('FAIL src/cart/totals.test.ts > sums\n')).exec).problems.join('\n'), /Related tests: no baseline line for fe/);
 });
@@ -476,12 +479,12 @@ test('isMain matches the script path with spaces and escapes in its URL', T, () 
 // Review round 2 (plan 073 slice 3).
 test('a non-zero exit fails when the runner counts more failures than it names, even with every named one in the baseline', T, () => {
   const f = fixture({ ledger: [BASELINE(['src/cart/totals.test.ts > sums', "src/a.ts: TS2322: X"])] });
-  const rel = (out) => checks(f, fakeExec({ ...RED_AT_BASE, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } }).exec).problems.join('\n');
+  const rel = (out) => checks(f, fakeExec({ ...RED_AT_BASE, ...DIRTY, [`runner ${TEST} src/cart/totals.test.ts@tree`]: { code: 1, out } }).exec).problems.join('\n');
   assert.equal(rel('FAIL src/cart/totals.test.ts > sums\n Tests  1 failed | 3 passed\n'), '', 'the total matches the named failures');
   assert.match(rel('FAIL src/cart/totals.test.ts > sums\n Tests  2 failed | 3 passed\n'), /Related tests: the runner counts 2 failures, 1 named/);
   assert.match(rel('FAIL src/cart/totals.test.ts > sums\n Tests  1 failed | 3 passed\n Errors  1 error\n'), /Related tests: the runner counts 2 failures, 1 named/, 'a vitest unhandled error');
   assert.match(rel('FAIL src/cart/totals.test.ts > sums\nTests: 1 failed, 3 passed\nERROR: Coverage for lines (50%) does not meet global threshold (80%)\n'), /counts 2 failures, 1 named/, 'a coverage threshold');
-  const tsc = (out) => checks(f, fakeExec({ ...RED_AT_BASE, 'tsc --noEmit': { code: 2, out } }).exec).problems.join('\n');
+  const tsc = (out) => checks(f, fakeExec({ ...RED_AT_BASE, ...DIRTY, 'tsc --noEmit': { code: 2, out } }).exec).problems.join('\n');
   assert.equal(tsc('src/a.ts(3,4): error TS2322: X\nFound 1 error.\n'), '');
   assert.match(tsc('src/a.ts(3,4): error TS2322: X\nerror TS18003: No inputs were found in config file.\nFound 2 errors.\n'), /Type check: the runner counts 2 failures, 1 named/);
   assert.match(tsc('src/a.ts(3,4): error TS2322: X\nerror TS18003: No inputs were found in config file.\n'), /Type check: the runner counts 2 failures, 1 named/, 'a positionless error with no total');
@@ -617,4 +620,119 @@ test('CLI: a usage error exits 2 (missing flags, fewer than 3 runs); a refused c
   const r = cli('checks', f.run, '--repo', 'fe', '--project', f.projectFile, '--base-tree', f.base);
   assert.equal(r.status, 1, r.stderr);
   assert.match(r.stderr, /verify: repos\.fe\.base is not set/);
+});
+
+// Plan 075 slice 2: the base rerun accepts a short base SHA, console blocks are no failures, the base tree is left byte for
+// byte, a missing base comes from git, a proof at the same HEAD is reused, and the placeholders of the run's context are filled.
+const SHORT = BASE.slice(0, 12);
+const stateOf = (f, base) => `playbook: bug-resolution\nrepos:\n  fe:\n${base ? `    base: ${base}\n` : ''}    worktree: "${f.tree.replace(/\\/g, '/')}"\n`;
+test('suite --base-tree: a base SHA recorded short matches the base tree\'s full HEAD by prefix', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.run, 'state.yaml', stateOf(f, SHORT));
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const fx = fakeExec({ head: headOrBase, 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > adds\n' }, 'runner src/new.test.ts@base': { code: 1, out: 'FAIL src/new.test.ts > adds\n' } });
+  const s = verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fx.exec, outDir: tmp() });
+  assert.deepEqual(s.problems, []);
+  assert.ok(fx.calls.some((c) => c.cmd === 'runner src/new.test.ts' && c.cwd === f.base), 'the rerun ran at the base');
+  assert.throws(() => verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, baseTree: f.base, exec: fakeExec({ 'runner --all': { code: 1, out: 'FAIL src/other.test.ts > adds\n' } }).exec, outDir: tmp() }), /base tree .* is at aaaaaaaaaaaa, the base is bbbbbbbbbbbb/);
+});
+
+test('console blocks are no failures: the current file resets at every file line, and a console bullet names no test', T, () => {
+  const jest = [' PASS src/a.test.ts', ' FAIL src/b.test.ts', '  ● adds › keeps rows', '', '    expect(received).toBe(expected)', ' PASS src/c.test.ts',
+    '  ● Console', '', '    console.log', '      hello', '', '  ● Console', '', '    console.warn', '      careful', 'Tests: 1 failed, 4 passed'].join('\n');
+  assert.deepEqual(testIds(jest), ['src/b.test.ts > adds > keeps rows']);
+  assert.deepEqual(testIds([' FAIL src/b.test.ts', '  ● Console', '', '    console.log x'].join('\n')), ['src/b.test.ts'], 'a failing file with only a console bullet stays the bare file');
+});
+
+test('checks: the test file put into the base tree is restored byte for byte, line endings included', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const original = Buffer.from("import { x } from './cart';\r\ntest('old', () => {});\r\n");
+  put(f.base, TEST, original);
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  assert.ok(fs.readFileSync(path.join(f.base, TEST)).equals(original), 'the base tree\'s own file, byte for byte');
+});
+
+test('checks: a base SHA missing from state.yaml is the merge base of the fix branch with the PR base, printed, and the base tree must match it', T, () => {
+  const MAIN = { 'git symbolic-ref': { code: 0, out: 'refs/remotes/origin/main\n' }, 'git merge-base': { code: 0, out: `${BASE}\n` } };
+  const f = fixture({ ledger: [BASELINE()] });
+  put(f.run, 'state.yaml', stateOf(f));
+  const fx = fakeExec({ ...RED_AT_BASE, ...MAIN, head: headOrBase });
+  const r = checks(f, fx.exec);
+  assert.deepEqual(r.problems, []);
+  assert.ok(r.notes.some((n) => /base SHA bbbbbbbbbbbb taken from git: merge base of HEAD with origin\/main/.test(n)), r.notes.join('|'));
+  assert.ok(fx.calls.some((c) => c.cmd.startsWith('git merge-base') && c.cmd.includes('origin/main')));
+  assert.match(finalOf(f.run), /red at the base bbbbbbbbbbbb/);
+  // The binding names the PR base.
+  const g = fixture({ ledger: [BASELINE()], project: PROJECT.replace('bindings:\n', 'bindings:\n  pr_base: origin/develop\n') });
+  put(g.run, 'state.yaml', stateOf(g));
+  const gx = fakeExec({ ...RED_AT_BASE, 'git merge-base': MAIN['git merge-base'], head: headOrBase });
+  checks(g, gx.exec);
+  assert.ok(gx.calls.some((c) => c.cmd.startsWith('git merge-base') && c.cmd.includes('origin/develop')));
+  // A base tree at another commit is refused; git with no answer keeps the old refusal.
+  assert.throws(() => checks(f, fakeExec({ ...RED_AT_BASE, ...MAIN }).exec), /base tree .* is at aaaaaaaaaaaa, the base is bbbbbbbbbbbb/);
+  assert.throws(() => checks(f, fakeExec({ 'git symbolic-ref': { code: 1, out: 'fatal\n' } }).exec), /repos\.fe\.base is not set in state\.yaml/);
+});
+
+const GREEN_ROWS = ['Regression test', 'Related tests', 'Type check', 'Lint', 'Build'];
+const ranTools = (calls) => calls.filter((c) => !c.cmd.startsWith('git '));
+test('checks: a row recorded passing at the same HEAD with a clean tree and the same command is reused, and the tool says so', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  assert.deepEqual(checks(f, fakeExec(RED_AT_BASE).exec).reused, []);
+  const second = fakeExec(RED_AT_BASE);
+  const r = checks(f, second.exec);
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.reused.map((x) => x.check), GREEN_ROWS);
+  assert.equal(ranTools(second.calls).length, 0, 'nothing reran');
+  assert.ok(r.notes.some((n) => new RegExp(`^reused Regression test \\(fe@${H12}`).test(n)), r.notes.join('|'));
+  assert.deepEqual(blockProblems(finalOf(f.run)), ['final.md: Full suite (fe) is pending: run `verify.mjs suite` at the shipping HEAD']);
+  // A commit after it, an unclean tree or another command: the check reruns.
+  const next = `cccccccccccc${'3'.repeat(28)}`;
+  const moved = fakeExec({ ...RED_AT_BASE, head: next });
+  assert.deepEqual(checks(f, moved.exec).reused, []);
+  assert.ok(ranTools(moved.calls).length > 0);
+  const dirty = fakeExec({ ...RED_AT_BASE, head: next, status: ' M src/cart/cart.ts\n' });
+  assert.deepEqual(checks(f, dirty.exec).reused, [], 'a changed tree is never reused');
+  put(f.root, 'project.yaml', PROJECT.replace('build_cmd: "builder"', 'build_cmd: "builder --prod"'));
+  const other = fakeExec({ ...RED_AT_BASE, head: next });
+  assert.deepEqual(checks(f, other.exec).reused.map((x) => x.check), ['Regression test', 'Related tests', 'Type check', 'Lint'], 'a new command reruns that row only');
+});
+
+test('checks: a failing row is never reused', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  const bad = { ...RED_AT_BASE, builder: { code: 2, out: 'error: x\n' } };
+  assert.match(checks(f, fakeExec(bad).exec).problems.join('\n'), /Build: exit 2/);
+  const r = checks(f, fakeExec(bad).exec);
+  assert.deepEqual(r.reused.map((x) => x.check), ['Regression test', 'Related tests', 'Type check', 'Lint']);
+  assert.match(r.problems.join('\n'), /Build: exit 2/);
+});
+
+test('checks: the regression\'s red at the base is G1\'s when the test file is unchanged and the base SHA is G1\'s', T, () => {
+  const g1 = (build) => `# G1 K-1\n- Test: evidence/repro/cart.repro.test.ts; command as bound: runner\n- Build: ${build}\n- Result: 3/3 runs red\n- Failing assertion: expected 4, actual 1; matches the ticket's actual: yes\n- Status: red\n`;
+  const withRepro = (build, text) => { const g = fixture({ ledger: [BASELINE()], g1: g1(build) }); put(g.run, 'evidence/repro/cart.repro.test.ts', text ?? fs.readFileSync(path.join(g.tree, TEST))); return g; };
+  const baseRuns = (fx, g) => fx.calls.some((c) => c.cmd === `runner ${TEST}` && c.cwd === g.base);
+  const f = withRepro(SHORT);
+  const fx = fakeExec(RED_AT_BASE);
+  const r = checks(f, fx.exec);
+  assert.deepEqual(r.problems, []);
+  assert.ok(!baseRuns(fx, f), 'no run at the base');
+  assert.match(finalOf(f.run), /\| Regression test \| runner [^|]* \| pass \| red at the base bbbbbbbbbbbb \(reused G1: 3\/3 red, G1's assertion\); 3\/3 green at HEAD \|/);
+  assert.ok(r.notes.some((n) => /^reused G1's red at the base/.test(n)), r.notes.join('|'));
+  // A changed test file, another base SHA, or a --failure G1 does not hold: the base runs.
+  const changed = withRepro(SHORT, 'other\n'); const cx = fakeExec(RED_AT_BASE); checks(changed, cx.exec);
+  assert.ok(baseRuns(cx, changed), 'a changed test file: run at the base');
+  const moved = withRepro(`cccccccccccc${'3'.repeat(28)}`); const mx = fakeExec(RED_AT_BASE); checks(moved, mx.exec);
+  assert.ok(baseRuns(mx, moved), 'another base SHA: run at the base');
+  const asked = withRepro(SHORT); const ax = fakeExec({ [`runner ${TEST}@base`]: { code: 1, out: 'got 1 serving\n' } }); checks(asked, ax.exec, { failure: 'got 1 serving' });
+  assert.ok(baseRuns(ax, asked), 'a --failure G1 does not hold: run at the base');
+});
+
+test('fill: the placeholders the run\'s context holds (checkout, library) are filled; one with no value stays', T, () => {
+  assert.equal(fill('runner <checkout> <lib> <path>', ['a/b.test.ts'], undefined, { checkout: '.', lib: 'pkg/a' }), 'runner . pkg/a a/b.test.ts');
+  assert.equal(fill('runner <lib> <path>', ['a/b.test.ts'], undefined, {}), 'runner <lib> a/b.test.ts');
+  const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('"runner <path>"', '"runner --root <checkout> --lib <lib> <path>"') });
+  put(f.tree, 'src/cart/package.json', '{}');
+  const fx = fakeExec({ [`--lib src/cart ${TEST}@base`]: RED_AT_BASE[`runner ${TEST}@base`] });
+  const r = checks(f, fx.exec);
+  assert.deepEqual(r.problems, []);
+  assert.ok(fx.calls.some((c) => c.cmd === `runner --root . --lib src/cart ${TEST}`), fx.calls.map((c) => c.cmd).join('|'));
 });
