@@ -21,11 +21,12 @@ The harvest is heavy reading, so by default it runs in one subagent ([R-AGT-01])
 ## 3. Folding into the kit
 
 The main thread writes, from the subagent's files:
+- `adapter/index.ts` first, one section per capability from the helpers runs proved most often (its fields in the capability docs); then `identities.ts` from the map (a `home` tenant fails the setup until `adapter.tenant` is filled), `support/page-prep.ts`, a screen class per area over `pages/components.ts`, and `DEFAULT_TARGET` in `support/env.ts` (the map's default target);
 - support candidates into `support/`, `pages/` and `api/`, rewritten to the kit's conventions (`references/architecture.md`), each file's header naming its source paths;
-- spec candidates into `specs/quarantine/<area>/`, rewritten to import from `fixtures` and to make their data through `api` with the run tag. Every candidate of an area on the sheet that proved a criterion is rewritten into `specs/quarantine/<area>/` through the kit's helpers, or named with its reason (a one-way write, data no identity reaches, a flow the kit lacks), never only counted: a count is no regression, and the field kit's first build left 384 counted and 0 rewritten (2026-12-02);
-- each multi-step flow that recurs in the candidates or in the area's product map (make a record and see it, assign it, move it through its states, change a setting and restore it) as one helper on the area's page object or in `api/`, with its recipe in the kit's `docs/recipes/<action>.md` (`playbooks/e2e-kit/assets/kit-template/docs/recipes/README.md` gives the shape) and a green spec that runs it;
+- spec candidates into `specs/quarantine/<area>/`, rewritten to import from `fixtures` and to make their data through `api` with the run tag. Every candidate of an area on the sheet that proved a criterion is rewritten there through the kit's helpers, or named with its reason (a one-way write, data no identity reaches, a flow the kit lacks), never only counted (SKILL.md, Gotchas);
+- each multi-step flow that recurs in the candidates or in the area's product map (make a record and see it, assign it, move it through its states, change a setting and restore it) as one helper on the area's page object or in `api/`, with its recipe in the kit's `docs/recipes/<action>.md` (`playbooks/e2e-kit/assets/kit-template/docs/recipes/README.md` gives the shape), a green spec that runs it, and the recipe named in the area's catalog row; the area's product map (`knowledge/areas/<area>.md`) gets a `Kit:` line back;
 - map facts as a proposal to the owner for `environment.md` (the map is owner-curated); the accepted ones mirrored in `identities.ts`;
-- catalog facts into `catalog.md`, each with its source.
+- catalog facts into `catalog.md`, each with its source; its Locator traps hold only this project's traps (`references/ui-traps.md` says where each trap lives), and `npm run brief -- all` keeps each area within 3k characters.
 
 ## 4. Promotion
 
