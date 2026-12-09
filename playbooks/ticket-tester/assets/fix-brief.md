@@ -9,14 +9,14 @@ Rendered by the main thread into `subagents/fix-r<n>-brief.md` and passed as the
 1. `{run}` (the run folder: `evidence/F<n>.md`, `verification/ac-matrix.md`, `work/specs/`)
 2. `{skill}/references/phases/p6-fix.md` (step 25)
 3. `{skill}/references/fix-to-green.md` (§1 and §2)
-The files these name at a step (`shared/subagents.md` for your records, the project's maps) are read when that step starts.
+Named at a step: `shared/subagents.md` for your records, the project's maps.
 
-**Settled inputs:** anchors and bases {commits}; repositories and main checkouts {repos}; the project's maps {maps}; the baseline in `evidence/checks.md`; the kit card `work/kit-card.md`, when one was written: read it instead of the kit's docs (`{skill}/shared/ac-verify.md` §2, Kit card). Do not re-ask any of them.
+**Settled inputs:** anchors and bases {commits}; repositories and main checkouts {repos}; the project's maps {maps}; the baseline in `evidence/checks.md`; the kit card `work/kit-card.md`, when one was written.
 
 **Acceptance items.**
 1. `work/fix/options.md` has, per finding, the cause with its label, one to three options with a recommendation, each changed symbol's callers with the flow and the row or test that covers them, the regression test and the files, with minutes.
 
-**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks on ledger lines, prohibited actions, browser, ceiling and return apply here as if written out.
+**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks apply here as if written out.
 
 **Browser.** A screen you look at to name a cause is reached by rerunning the finding's saved spec, or through your own `browser` tool (the common Browser block).
 
@@ -24,7 +24,7 @@ The files these name at a step (`shared/subagents.md` for your records, the proj
 
 **Ledger lines** go to `subagents/fix-r<n>-lines.txt`, each SHA from git (`shared/subagents.md`).
 
-**Done when** item 1 holds, or a stop of `references/fix-to-green.md` §4 fires, or the main thread tells you to stop: return it as a gap with the delta. At 60 calls by your count: write `subagents/fix-r<n>-state-<k>.md`, start your report with `ceiling` and return, and a new subagent continues from it.
+**Done when** item 1 holds, or a stop of `references/fix-to-green.md` §4 fires, or the main thread tells you to stop: return it as a gap with the delta. At 60 calls by your count, the common Ceiling block, with `subagents/fix-r<n>-state-<k>.md`.
 
 **Return** into `subagents/fix-r<n>-report-a.md` (the common Return block), and:
 - per finding: the cause and the recommended option;
