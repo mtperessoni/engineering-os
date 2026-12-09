@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // install-hooks: registers Core's shell guard (guard.mjs: R-GIT-01, R-OPS-01, force push) as a PreToolUse hook of a Claude
 // profile, so the hard limits hold in every session of that profile (plan 076 slice 6, decision 1: the owner's R-SAFE-01
-// yes of 2026-12-09). A profile is one config folder (`CLAUDE_CONFIG_DIR`, else ~/.claude) with its own settings.json, so
+// yes of 2026-12-09), and adds the ask rules (ASK) of R-OUT-01's outward writes to its permissions (plan 078 decision 3;
+// an ask rule still prompts in bypassPermissions mode). A profile is one config folder (`CLAUDE_CONFIG_DIR`, else ~/.claude) with its own settings.json, so
 // run it once per profile you use, the cockpit's included (docs/guides/configure-projects.md, Accounts).
-//   node tools/hooks/install-hooks.mjs [--settings <file>]... [--core <dir>] [--check]
+//   node tools/hooks/install-hooks.mjs [--settings <file>]... [--core <dir>] [--clickup-server <name>]... [--check]
 //   --settings  a profile's settings.json (repeatable); default: $CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json
+//   --clickup-server  a project's own ClickUp MCP server name (repeatable); its write tools get the ask rules too
 //   --core      the Core checkout the hook command names (default: the Core this file is in); run it from the main checkout
 //   --check     writes nothing; exit 1 when a file lacks the hook or names another Core
 // Idempotent: an entry whose command names tools/hooks/guard.mjs is updated in place, never added twice; every other key
@@ -17,6 +19,36 @@ import path from 'node:path';
 /** The hooks this tool owns: event, tool matcher and the Core script each runs. */
 export const HOOKS = [{ event: 'PreToolUse', matcher: 'Bash|PowerShell', script: 'tools/hooks/guard.mjs', timeout: 10 }];
 
+/** R-OUT-01's outward writes that no tool of Core refuses on its own: each gets the profile's permission prompt (plan 078
+ *  decision 3, the owner's R-SAFE-01 yes; the list from changes/002-playbooks-v0.3/settings-proposal.md, approved then).
+ *  Reads never prompt. Existing ask rules (git push, the Bitbucket API, Jira writes) are kept, not owned here. */
+const CLICKUP_WRITES = ['create_task', 'update_task', 'delete_task', 'move_task', 'merge_tasks', 'create_task_comment', 'create_comment',
+  'update_comment', 'delete_comment', 'add_tag_to_task', 'remove_tag_from_task', 'add_task_to_list', 'remove_task_from_list',
+  'add_task_dependency', 'remove_task_dependency', 'add_task_link', 'remove_task_link', 'attach_task_file', 'request_attachment_upload',
+  'create_document', 'create_document_page', 'update_document_page', 'create_folder', 'update_folder', 'create_list',
+  'create_list_in_folder', 'update_list', 'create_space_tag', 'create_reminder', 'update_reminder', 'send_chat_message',
+  'update_chat_message', 'delete_chat_message', 'react_to_chat_message', 'add_time_entry', 'start_time_tracking',
+  'stop_time_tracking', 'execute_operator'];
+const GH_PR = ['create', 'merge', 'review', 'edit', 'comment'];
+/** The ask rules for the claude.ai ClickUp connector plus each project's own ClickUp server (`--clickup-server`), whose name is
+ *  the project's and so never written in Core. */
+export const askRules = (clickupServers = []) => [
+  ...GH_PR.flatMap((v) => [`Bash(gh pr ${v}*)`, `Bash(rtk gh pr ${v}*)`, `PowerShell(gh pr ${v}*)`]),
+  ...['claude_ai_ClickUp', ...clickupServers].flatMap((s) => CLICKUP_WRITES.map((t) => `mcp__${s}__clickup_${t}`)),
+  ...['createConfluencePage', 'updateConfluencePage', 'createConfluenceFooterComment', 'createConfluenceInlineComment'].map((t) => `mcp__atlassian-rovo__${t}`),
+  'mcp__claude_ai_Google_Drive__share_file',
+];
+export const ASK = askRules();
+
+/** { changed }: adds each ASK rule missing from settings.permissions.ask, after the ones already there. */
+function mergeAsk(out, rules) {
+  let changed = false;
+  if (!out.permissions || typeof out.permissions !== 'object' || Array.isArray(out.permissions)) { out.permissions = {}; changed = true; }
+  if (!Array.isArray(out.permissions.ask)) { out.permissions.ask = []; changed = true; }
+  for (const r of rules) if (!out.permissions.ask.includes(r)) { out.permissions.ask.push(r); changed = true; }
+  return changed;
+}
+
 const slash = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');
 const commandOf = (core, script) => `node "${slash(core)}/${script}"`;
 const owns = (entry, script) => Array.isArray(entry?.hooks) && entry.hooks.some((h) => typeof h?.command === 'string' && slash(h.command).includes(script));
@@ -27,7 +59,7 @@ export function defaultSettings(env = process.env, home = os.homedir()) {
 }
 
 /** { settings, changed }: `settings` with each hook of HOOKS present once, its command naming `core`. */
-export function mergeHooks(settings, core) {
+export function mergeHooks(settings, core, { clickupServers = [] } = {}) {
   const out = settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {};
   let changed = false;
   if (!out.hooks || typeof out.hooks !== 'object' || Array.isArray(out.hooks)) { out.hooks = {}; changed = true; }
@@ -65,6 +97,7 @@ export function mergeHooks(settings, core) {
       if (!list[i].hooks.length) list.splice(i, 1);
     }
   }
+  if (mergeAsk(out, askRules(clickupServers))) changed = true;
   return { settings: out, changed };
 }
 
@@ -77,14 +110,14 @@ function writeAtomic(file, text) {
 }
 
 /** 'installed' | 'unchanged' | 'missing' (--check) | an Error for a file it will not touch. */
-export function installOne(file, core, { check = false } = {}) {
+export function installOne(file, core, { check = false, clickupServers = [] } = {}) {
   let cur = {};
   if (fs.existsSync(file)) {
     const text = fs.readFileSync(file, 'utf8');
     try { cur = JSON.parse(text.replace(/^﻿/, '')); } catch (e) { return new Error(`${file} is not valid JSON (${e.message}); left untouched`); }
     if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return new Error(`${file} is not a JSON object; left untouched`);
   }
-  const { settings, changed } = mergeHooks(cur, core);
+  const { settings, changed } = mergeHooks(cur, core, { clickupServers });
   if (!changed) return 'unchanged';
   if (check) return 'missing';
   writeAtomic(file, `${JSON.stringify(settings, null, 2)}\n`);
@@ -92,21 +125,22 @@ export function installOne(file, core, { check = false } = {}) {
 }
 
 function main(argv) {
-  const files = []; let core = path.resolve(import.meta.dirname, '..', '..'); let check = false;
+  const files = []; const clickupServers = []; let core = path.resolve(import.meta.dirname, '..', '..'); let check = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--check') check = true;
+    else if (a === '--clickup-server' && /^[\w-]+$/.test(argv[i + 1] ?? '')) clickupServers.push(argv[++i]);
     else if ((a === '--settings' || a === '--core') && argv[i + 1] !== undefined) { if (a === '--settings') files.push(path.resolve(argv[++i])); else core = path.resolve(argv[++i]); }
-    else { console.error('usage: install-hooks.mjs [--settings <file>]... [--core <dir>] [--check]'); return 2; }
+    else { console.error('usage: install-hooks.mjs [--settings <file>]... [--core <dir>] [--clickup-server <mcp server name>]... [--check]'); return 2; }
   }
   if (!fs.existsSync(path.join(core, 'tools', 'hooks', 'guard.mjs'))) { console.error(`install-hooks: ${core} holds no tools/hooks/guard.mjs; pass --core <the Core checkout>`); return 2; }
   if (!files.length) files.push(defaultSettings());
   let bad = 0;
   for (const f of files) {
-    const r = installOne(f, core, { check });
+    const r = installOne(f, core, { check, clickupServers });
     if (r instanceof Error) { console.error(`install-hooks: ${r.message}`); bad++; continue; }
     if (r === 'missing') bad++;
-    console.log(`${r}: ${f}${r === 'missing' ? ' (the guard hook is absent or names another Core)' : ''}`);
+    console.log(`${r}: ${f}${r === 'missing' ? ' (the guard hook or an ask rule is absent, or the hook names another Core)' : ''}`);
   }
   return bad ? 1 : 0;
 }

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { HOOKS, defaultSettings, mergeHooks } from './install-hooks.mjs';
+import { HOOKS, ASK, askRules, defaultSettings, mergeHooks } from './install-hooks.mjs';
 
 const T = { timeout: 30000 };
 const SCRIPT = path.join(import.meta.dirname, 'install-hooks.mjs');
@@ -171,4 +171,35 @@ test('merge moves the guard out of a shared entry whose matcher misses a shell, 
   assert.deepEqual(last, { matcher: 'Write', hooks: [{ type: 'command', command: 'node x' }] });
   assert.equal(guardEntries(settings).length, 1);
   assert.equal(mergeHooks(settings, CORE).changed, false, 'idempotent');
+});
+
+// Plan 078 slice 4 (decision 3, R-SAFE-01 yes): the outward writes R-OUT-01 names get a permission prompt in every profile.
+test('the ask rules cover PR creation, merge, review and comment on the host CLI, tracker writes, wiki writes and file sharing', T, () => {
+  for (const want of ['Bash(gh pr create*)', 'Bash(gh pr merge*)', 'PowerShell(gh pr merge*)', 'Bash(rtk gh pr comment*)', 'mcp__claude_ai_ClickUp__clickup_create_task_comment', 'mcp__atlassian-rovo__createConfluencePage', 'mcp__claude_ai_Google_Drive__share_file']) assert.ok(ASK.includes(want), want);
+  assert.ok(askRules(['clickup-acme']).includes('mcp__clickup-acme__clickup_update_task'), 'a project ClickUp server named on the command line');
+  assert.ok(!ASK.some((r) => /clickup-acme/.test(r)), 'no project server by default');
+  assert.ok(!ASK.some((r) => /gh pr (view|list|diff|checks)/.test(r) || /clickup_(get|search|find|filter)/.test(r)), 'reads never prompt');
+});
+
+test('merge adds each ask rule once, keeps every existing permission, and is idempotent', T, () => {
+  const own = { ...structuredClone(OWN), permissions: { allow: ['Read'], ask: ['Bash(git push)', 'Bash(gh pr merge*)'], deny: ['Bash(rm -rf /)'] } };
+  const first = mergeHooks(own, '/core');
+  assert.equal(first.changed, true);
+  const p = first.settings.permissions;
+  assert.deepEqual(p.allow, ['Read']); assert.deepEqual(p.deny, ['Bash(rm -rf /)']);
+  assert.deepEqual(p.ask.slice(0, 2), ['Bash(git push)', 'Bash(gh pr merge*)'], 'existing ask rules stay first, in order');
+  for (const r of ASK) assert.equal(p.ask.filter((x) => x === r).length, 1, r);
+  const again = mergeHooks(structuredClone(first.settings), '/core');
+  assert.equal(again.changed, false);
+});
+
+test('CLI --check reports a profile that has the guard but lacks an ask rule', T, () => {
+  const d = tmp();
+  const file = path.join(d, 'settings.json');
+  assert.equal(cli('--settings', file, '--core', CORE).status, 0);
+  const s = read(file);
+  s.permissions.ask = s.permissions.ask.filter((r) => r !== 'Bash(gh pr merge*)');
+  fs.writeFileSync(file, JSON.stringify(s));
+  const r = cli('--settings', file, '--core', CORE, '--check');
+  assert.equal(r.status, 1, r.stdout);
 });
