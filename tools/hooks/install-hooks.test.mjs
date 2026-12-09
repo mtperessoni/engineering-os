@@ -139,3 +139,36 @@ test('merge widens a guard entry whose matcher no longer covers Bash and PowerSh
   assert.ok(re.test('Bash') && re.test('PowerShell'), settings.hooks.PreToolUse[0].matcher);
   assert.equal(mergeHooks(settings, CORE).changed, false);
 });
+
+// Plan 077 (final review F14 of plan 076): "*", an empty matcher and no matcher cover every tool; they are kept as they are.
+test('merge keeps a guard entry whose matcher covers every tool ("*", empty or absent)', T, () => {
+  const cmd = `node "${CORE.split(path.sep).join('/')}/tools/hooks/guard.mjs"`;
+  for (const m of ['*', '', undefined]) {
+    const entry = { hooks: [{ type: 'command', command: 'node "C:/old/tools/hooks/guard.mjs"', timeout: 10 }] };
+    if (m !== undefined) entry.matcher = m;
+    const { settings } = mergeHooks({ hooks: { PreToolUse: [entry] } }, CORE);
+    assert.equal(settings.hooks.PreToolUse.length, 1, `matcher ${JSON.stringify(m)}`);
+    assert.equal(settings.hooks.PreToolUse[0].matcher, m, `matcher ${JSON.stringify(m)} kept`);
+    assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, cmd);
+    assert.equal(mergeHooks(settings, CORE).changed, false, 'idempotent');
+  }
+});
+
+// Plan 077 (F15): widening a shared entry's matcher would widen its other hooks too; the guard moves to its own entry.
+test('merge moves the guard out of a shared entry whose matcher misses a shell, leaving the other hooks as they were', T, () => {
+  const gate = { type: 'command', command: 'node "C:/tools/resource-gate.mjs"', timeout: 5 };
+  const s = { hooks: { PreToolUse: [
+    { matcher: 'Bash', hooks: [gate, { type: 'command', command: 'node "C:/old/tools/hooks/guard.mjs"', timeout: 10 }] },
+    { matcher: 'Write', hooks: [{ type: 'command', command: 'node x' }] },
+  ] } };
+  const { settings, changed } = mergeHooks(s, CORE);
+  assert.equal(changed, true);
+  const [first, own, last] = settings.hooks.PreToolUse;
+  assert.deepEqual(first, { matcher: 'Bash', hooks: [gate] }, 'the shared entry keeps its matcher and its other hook');
+  assert.equal(own.matcher, 'Bash|PowerShell');
+  assert.equal(own.hooks.length, 1);
+  assert.ok(own.hooks[0].command.includes('/tools/hooks/guard.mjs'));
+  assert.deepEqual(last, { matcher: 'Write', hooks: [{ type: 'command', command: 'node x' }] });
+  assert.equal(guardEntries(settings).length, 1);
+  assert.equal(mergeHooks(settings, CORE).changed, false, 'idempotent');
+});

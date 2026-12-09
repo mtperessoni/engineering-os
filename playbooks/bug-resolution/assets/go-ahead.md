@@ -1,6 +1,6 @@
 # Go-ahead: {ticket key or slug} {one-line title}
 
-{Hyper mode only (`references/phases/p3-go-ahead.md`), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-G2)" | "Hyper mode paused: {each stop that holds} (confirmed, E-S15-hyper). Waiting for your answer."}
+{Hyper mode only (`references/phases/p3-go-ahead.md`), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-G2)" | "Hyper mode paused: {each stop that holds} (confirmed, E-G2). Waiting for your answer."}
 
 Facts (no answer needed)
 {Labels: `shared/sheets.md`, Labels.}
@@ -24,7 +24,7 @@ Facts (no answer needed)
 - Defaults taken and deviations: {binding or missing item: default, resting on {the fact: a missing binding, a 403} ({label}, {evidence ID})}; {deviation: step changed or skipped: why ({label}, {evidence ID})} | none ({label}, E-S3).
 - Other findings, not in this fix: {none | finding, estimate} ({label}, {evidence ID}).
 
-Choices, as defaults (answer only the numbers you change). Each item ends `Default {letter}: {one-line reason}`, except items 0, 5 and 6, which the owner decides.
+Choices, as defaults (answer only the numbers you change). Each item ends `Default {letter}: {one-line reason}`, except items 0, 5, 6 and 8, which the owner decides.
 0. {Only when the ticket is done or released; shared/merged-subject.md §2} Route: A) fix again as below, citing the earlier change B) stop with the facts: the reproduction shows the defect is still on the base
 1. Goal and out of scope: {goal}. Not included: {non-goals}. Route M. A) go B) go with the changes you write C) stop with the diagnosis. Default {letter}: {reason}
 2. Fix option, per fix ({F1}): A) {option; files; minutes} B) {option; files; minutes} C) {only when real: a third option}. Default {letter}: {reason}
@@ -33,7 +33,8 @@ Choices, as defaults (answer only the numbers you change). Each item ends `Defau
 5. {Only when a safety net is touched} Change {safety net} as described: A) yes B) no, fix without it C) stop with the diagnosis
 6. {Only on the security route} The exploit detail stays in the run folder, out of the PR and the ticket. Who else sees it: A) nobody but you B) {the people or channel you name}
 7. {Only when a candidate outside the fix's layer is open (diagnosis.md §3)} Decide {candidate} first: {the discriminating check and what it needs}. A) run it; the run returns to step 13 and reprints this sheet B) fix as below; the cause stays probable, open: {candidate}. Default {letter}: {reason}
+8. {Only when a criterion differs from the design source (`shared/design-parity.md` §1); one item per difference} {Property}: the criterion says {its wording or value}; the design says {its value}, at {frame link or capture path}. Owner decides, no recommendation. A) the criterion's value B) the design's value C) another value you name
 
-Answer "ok" for every default, or like "2B" for the numbers you change; "ok" leaves items 0, 5 (a safety net, [R-SAFE-01]) and 6, when present, unanswered: they wait for their own answer. Item 1 C (or item 0 B) ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
+Answer "ok" for every default, or like "2B" for the numbers you change; "ok" leaves items 0, 5 (a safety net, [R-SAFE-01]), 6 and 8 (a criterion against the design, `shared/sheets.md` §5a), when present, unanswered: they wait for their own answer. Item 1 C (or item 0 B) ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
 
 {Written under the sheet after the answer:} Answers (G2{, standing: hyper mode}): {item: answer as read}; stop_at_min {n} (elapsed {m} at the answer + 1.5 × {estimate}, rounded up); approved-files.txt written with {k} files ({label}, E-G2).

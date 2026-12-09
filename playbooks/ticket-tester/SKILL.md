@@ -5,7 +5,7 @@ description: >-
 compatibility: "Needs a shell, git, Node and a browser runner; a tracker, a PR host and a design connector are used when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.11.0"
+  eos-version: "0.12.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
   eos-origin: "Built from the ticket-tester PRD of 2026-11-07 (plan 019) on the owner's bar 'are we 100 % green on all ACs?'. Plan 034, 2026-11-08: one file per phase, and the plan, the proof and the fix moved into subagents. Plan 076, 2026-12-09: an outcome contract; the three proof bars graded by tools at the tested SHA, two standing stops, the method moved to references."
@@ -51,13 +51,14 @@ The verdict (FAIL, BLOCKED, PASS WITH NOTES, PASS) is the one `checks.mjs verdic
 - The subject and base stacks share ports: run the base batch last, each stack stopped by PID (plan 019 review).
 - The owner's checkout is theirs: a fix goes on `<branch>-green` from the anchor unless the PR branch is checked out nowhere (EFF-32).
 - A prerequisite only the owner can supply stalls the first browser step: probe all of them before P2 and ask once, on the plan sheet (EFF-14).
+- Every difference between a criterion and the design (copy, or a size, colour, spacing, state or layout a criterion names) is a D-row question showing both sides (the criterion's value, the frame's value, its link or capture path), "owner decides", no recommendation: "exactly like the design" never settles it and an "ok" does not take it (`shared/design-parity.md` §1, `shared/sheets.md` §5a). One found after the plan sheet is asked at once, not left for the final sheet (plan 061; plan 076's eval; plan 077).
 - An answer that picks no offered option is a re-ask quoting it, not a new instruction; a second one is `X-REPEAT` (EFF-13).
 
 ## Stops
 
 - **Test plan go-ahead (G-ASK).** The plan sheet: rows with readings and methods, the design source or "no design source", the depth proposed and why (a back-end diff skips layout; a dev run that already hunted this code narrows the hunt to the affected flows), risk areas and writes, missing prerequisites, the estimate. Nothing runs before the answer; hyper mode: `shared/hyper.md` §5.
 - **Report (G-REPORT).** The final sheet: the computed verdict, the D-rows, and each outward item on its own answer. Item 2 opens P6 for the findings the owner names; its fix sheet (G-FIX) is that delivery's go-ahead ([R-SCOPE-01]), not a third stop of the test.
-- Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, never retried), a row needs a deployed write (`X-SAFETY`, the exact action shown), the run reaches `stop_at_min` (`X-BUDGET`, [R-DEL-02]), or a fix loop reaches its limit (`X-REPEAT`).
+- Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when a criterion differs from the design (both sides shown), the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, never retried), a row needs a deployed write (`X-SAFETY`, the exact action shown), the run reaches `stop_at_min` (`X-BUDGET`, [R-DEL-02]), or a fix loop reaches its limit (`X-REPEAT`).
 
 ## Phases
 
@@ -65,12 +66,12 @@ The last column is what the main thread reads when the phase starts (`tools/play
 
 | Phase | What it produces | Gate | Read on entry |
 |---|---|---|---|
-| S0 Start | project, request, run state, bindings | none | read at entry: `references/phases/s0-start.md` (start), the contract parts it uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4` |
-| P1 Test plan | intake, commits, surface, rows, design source, readiness; the plan sheet | G-PLAN evidence; G-ASK human, the go-ahead | read at entry: `references/phases/p1-plan.md`, `assets/plan-brief.md`, `shared/estimating.md`, `shared/subagents.md`, `shared/run-contract.md §6`, `shared/run-contract.md §Before the first sheet`, `shared/run-contract.md §8` (step 13 reads `shared/sheets.md` and `assets/plan-sheet.md`; the plan's reader reads `references/test-plan.md`) |
+| S0 Start | project, request, run state, bindings | none | read at entry: `references/phases/s0-start.md` (start), the contract parts it uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`; `shared/run-contract.md §1a` only when the request covers more than one ticket, `shared/run-contract.md §2d` only when a project binding is missing, `shared/run-contract.md §4e` only when a question about the run folder arises |
+| P1 Test plan | intake, commits, surface, rows, design source, readiness; the plan sheet | G-PLAN evidence; G-ASK human, the go-ahead | read at entry: `references/phases/p1-plan.md`, `assets/plan-brief.md`, `shared/estimating.md`, `shared/subagents.md`, `shared/run-contract.md §6`, `shared/run-contract.md §6a`, `shared/run-contract.md §Before the first sheet`, `shared/run-contract.md §8` (step 13 reads `shared/sheets.md` and `assets/plan-sheet.md`; the plan's reader reads `references/test-plan.md`) |
 | P2 to P4 Prove | checks, the matrix, findings, design parity | G-BUILD evidence; G-AC evidence | read at entry: `references/phases/p2-p4-prove.md`, `assets/prove-brief.md`; `references/layout.md` only when step 20 compares with a design |
-| P5 Verdict and final sheet | the verdict, the final sheet, the report's facts | G-REPORT human | read at entry: `references/phases/p5-verdict.md`, `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/final-message.md`, `shared/outward.md`, `assets/final-sheet.md`; `references/example-final-sheet.md` when step 23 fills the sheet |
-| P6 Fix to green | the fix sheet, the fix, the re-test | G-FIX human; G-GREEN evidence | read at entry: `references/phases/p6-fix.md`, `references/fix-to-green.md`, `assets/fix-sheet.md`, `assets/fix-brief.md`, `assets/fix-b-brief.md`, `shared/review-brief.md` |
-| Finish | cleanup, report, closed state | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md`, `assets/report.md` |
+| P5 Verdict and final sheet | the verdict, the final sheet, the report's facts | G-REPORT human | read at entry: `references/phases/p5-verdict.md`, `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/final-message.md`, `shared/outward.md`, `assets/final-sheet.md`; `references/example-final-sheet.md` only when step 23 needs the example |
+| P6 Fix to green | the fix sheet, the fix, the re-test | G-FIX human; G-GREEN evidence | read at entry: `references/phases/p6-fix.md`, `references/fix-to-green.md §intro`, `references/fix-to-green.md §1`, `references/fix-to-green.md §2`, `references/fix-to-green.md §5`, `references/fix-to-green.md §6` (the fix subagents read §3 and §4), `assets/fix-sheet.md`, `assets/fix-brief.md`, `shared/review-brief.md`; `assets/fix-b-brief.md` only when G-FIX has passed |
+| Finish | cleanup, report, closed state | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md §1`, `shared/dod.md §2`, `shared/dod.md §4`, `shared/dod.md §5`, `shared/closer-brief.md` (the closer reads `shared/dod.md §3`, `assets/report.md` and `shared/final-message.md`); `shared/dod.md §3` only when no closer ran, `assets/report.md` only when no closer ran |
 
 Rules are cited by ID, never restated; "contract §n" is a section of `shared/run-contract.md` or of the file it names. `--hyper`: read `shared/hyper.md` at S0 when the request asks for it. Progress line: contract §6 ([R-PROG-01]).
 

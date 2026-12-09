@@ -4,15 +4,8 @@ Outcome: {done | partial | abandoned}. {One sentence: what the owner has now.} (
 
 {Labels: `shared/sheets.md`, Labels.}
 
-## Problem
-{Summary from intake.md. Expected vs actual, one line each.}
-
-## Affected components
-{From work/context-map.md: component, path, repository.}
-
-## Reproduction
-{evidence/G1.md: method, red k/N, failing assertion; or "not reproduced" or "not run" with the reason per method and the owner's G-REPRO answer.}
-
+## Problem, components, reproduction
+Problem and expected vs actual: `intake.md` Summary. Affected components: `work/context-map.md`. Reproduction (method, red k/N, failing assertion; or "not reproduced" or "not run" with the owner's G-REPRO answer): `evidence/G1.md`.
 ## Root cause and attribution
 {Cause with its label and confidence; refuted candidates with evidence IDs. Pre-existing or introduced (commit or change), layer, repository, owning team, each labelled. Handoff: work/diagnosis/handoff.md and the owner's answer.}
 
@@ -34,13 +27,13 @@ DOD-1 to DOD-5 are the five items of `SKILL.md` Done when, as written there; the
 | DOD-2 | Done when 2, cause and attribution, each labelled, approved at G2 or G-HANDOFF | E-S13, E-S14, E-G2 or E-G-HANDOFF | |
 | DOD-3 | Done when 3, P-AC (`checks.mjs ac`): {n} by tests stamped at the shipping SHA, {k} by the owner's manual check (G5 answer lines); a row still `probable: manual check pending` is counted on its own ({j}, in Next) and leaves this item not met | E-S20, E-G4, E-G5 | |
 | DOD-4 | Done when 4, P-DESIGN (`checks.mjs design`): each touched screen, state and breakpoint by its parity spec at the shipping SHA, or "not covered" with its reason; or no design source, shown on the go-ahead and the ship sheet; or no user-facing UI | E-S20 (verification/design-parity.md), E-G4 | |
-| DOD-5 | Done when 5, P-REGRESSION (`checks.mjs g4`, `checks.mjs review`): the regression test red at the base and N of N green, related checks, touched flows, full suite against the baseline, all at the shipping HEAD; review with no open Critical or High over the diff that ships | E-S17, E-S20, review lines, E-G4 | |
+| DOD-5 | Done when 5, P-REGRESSION (`checks.mjs g4`, `checks.mjs review`): the regression test red at the base and N of N green, related checks, touched flows, full suite against the baseline, all at the shipping HEAD (E-S17 `Promoted:` names the test, E-S20's verify block its runs); review with no open Critical or High over the diff that ships | E-S17, E-S20, review lines, E-G4 | |
 | DOD-6 | Each PR opened after its answer on its repository's `pr_base`, or listed in Next | E-G5, side_effect lines | |
 | DOD-7 | Ticket comment posted after its answer, or listed in Next | E-G5, side_effect lines | |
 | DOD-8 | Every out-of-scope finding listed with an estimate | Other findings, X-SCOPE lines | |
 | DOD-9 | No commit and no tracked-file change in any repository before G2 | E-S5 and its recheck at Finish | |
-| DOD-10 | This report carries the problem, expected vs actual, affected components and risks, every fact line labelled (contract §7) | report.md | |
-| H-1 to H-5 | Run hygiene (shared/dod.md §2) | E-G-DOD-H1 ... | |
+| DOD-10 | This report points to the problem, expected vs actual, affected components and risks, every fact line labelled (contract §7) | report.md | |
+| H-4 | Checks ran at the named commit (shared/dod.md §2); H-1 to H-3, H-5: `ledger.mjs validate` | E-G-DOD-H4 | |
 
 A run that ends at the reproduction sheet, the handoff sheet or with go-ahead item 1 C has no fix: DOD-3 to DOD-7 are "not applicable: no fix in this run", citing the gate that ended the fix path (E-G-REPRO, E-G-HANDOFF or E-G2).
 
@@ -50,4 +43,4 @@ A run that ends at the reproduction sheet, the handoff sheet or with go-ahead it
 ## Next
 {The numbered choices | none}
 
-The rest of the story (defaults, deviations, side effects, time against E-G2 and E-S6): final-message.md.
+Phases and time are `log.mjs phases <run>`, deviations the ledger's `deviation: true` lines, hygiene `ledger.mjs validate <run>`, defaults and side effects final-message.md.

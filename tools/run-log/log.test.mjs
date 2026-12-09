@@ -629,6 +629,43 @@ test('plan 056: the note CLI writes the derived line of the run its session wrot
   assert.deepEqual(rows.map((r) => [r.run, r.status, r.records.files]), [['shop/tickets/ABC-9/runs/bug-resolution-r1', 'done', 2]]);
 });
 
+test('plan 077 M1/M2/M4: the note derives the audit signals while the transcript exists; a failing derive only warns', T, () => {
+  const v = tmpVault();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'runlog-home-')); made.push(home);
+  const run = path.join(v, 'projects', 'shop', 'tickets', 'ABC-9', 'runs', 'feature-development-r1');
+  fs.mkdirSync(run, { recursive: true });
+  fs.writeFileSync(path.join(run, 'state.yaml'), 'playbook: "feature-development"\nsubject: "ABC-9"\nstatus: done\nstarted: "2026-11-02T10:00:00Z"\nupdated: "2026-11-02T11:00:00Z"\n');
+  const L = (o) => JSON.stringify({ session: 'sess-from-harness', ...o });
+  fs.writeFileSync(path.join(run, 'ledger.jsonl'), [
+    L({ ts: '2026-11-02T10:02:00Z', kind: 'step', step: 'S1' }),
+    L({ ts: '2026-11-02T10:30:00Z', kind: 'gate', id: 'G3.4', result: 'pass' }),
+    L({ ts: '2026-11-02T11:00:00Z', kind: 'gate', id: 'G-DOD', result: 'pass' }),
+  ].join('\n') + '\n');
+  fs.writeFileSync(path.join(run, 'refusals.jsonl'), `${JSON.stringify({ ts: '2026-11-02T10:20:00Z', kind: 'gate', id: 'G3.4', check: 'proof', problem: 'x' })}\n`);
+  const tx = path.join(home, '.claude', 'projects', 'c--repo');
+  fs.mkdirSync(tx, { recursive: true });
+  fs.writeFileSync(path.join(tx, 'sess-from-harness.jsonl'), [
+    { type: 'user', origin: { kind: 'human' }, timestamp: '2026-11-02T10:10:00.000Z', message: { content: 'please use the other layout instead' } },
+    { type: 'assistant', timestamp: '2026-11-02T10:12:00.000Z', message: { id: 'm1', model: 'claude-sonnet-5-5', usage: { input_tokens: 1, output_tokens: 2, cache_read_input_tokens: 3, cache_creation_input_tokens: 4 }, content: [{ type: 'text', text: 'ok' }] } },
+  ].map((o) => JSON.stringify(o)).join('\n') + '\n');
+  const note = () => spawnSync(process.execPath, [path.join(import.meta.dirname, 'log.mjs'), 'note', '--project', 'shop', '--subject', 'ABC-9', '--result', 'ok'],
+    { env: { ...process.env, EOS_VAULT: v, CLAUDE_CODE_SESSION_ID: 'sess-from-harness', HOME: home, USERPROFILE: home }, encoding: 'utf8', windowsHide: true });
+  const first = note();
+  assert.equal(first.status, 0, first.stderr);
+  const [row] = fs.readFileSync(path.join(v, 'projects', 'shop', 'metrics', 'runs', '2026-11.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(row.owner.unprompted, [{ ts: '2026-11-02T10:10:00.000Z', step: 'S1' }]);
+  assert.equal(row.phase_cost.phases.tests.calls, 1);
+  assert.equal(row.phase_cost.phases.tests.cache_write, 4);
+  assert.equal(row.refusals.by['G3.4/proof'], 1);
+  assert.doesNotMatch(JSON.stringify(row), /other layout/);
+  // the metrics folder is a file: the derive cannot write its line, and the note still succeeds
+  fs.rmSync(path.join(v, 'projects', 'shop', 'metrics'), { recursive: true, force: true });
+  fs.writeFileSync(path.join(v, 'projects', 'shop', 'metrics'), 'not a folder');
+  const failed = note();
+  assert.equal(failed.status, 0, 'a failing derive never fails the note');
+  assert.match(failed.stderr, /derive:/);
+});
+
 // Plan 056 slice 3 (D2): a run writes no lessons; the note takes one candidate linked to its evidence, and the audit is nudged, never scheduled.
 const runFolder = (v, subject, name, state) => {
   const d = path.join(v, 'projects', 'shop', 'tickets', subject, 'runs', name);

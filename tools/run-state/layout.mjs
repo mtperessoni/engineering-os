@@ -7,7 +7,7 @@ import path from 'node:path';
 export const LAYOUT_VERSION = 2; // state.yaml `layout:`; a run without it is pre-contract and its layout is not checked
 export const CORE_FILES = ['state.yaml', 'ledger.jsonl', 'intake.md', 'report.md', 'final-message.md'];
 export const ROLE_DIRS = ['sheets', 'ship', 'evidence', 'verification', 'subagents'];
-export const ROLE_FILES = ['approved-files.txt', 'learning-inbox.md'];
+export const ROLE_FILES = ['approved-files.txt', 'learning-inbox.md', 'refusals.jsonl'];
 export const WORK_DIR = 'work';
 // Pre-contract runs (layout 1) also cite these by name; frozen, never extended: a new name goes under a layout folder.
 export const LEGACY_DIRS = ['review', 'repro', 'diagnosis'];

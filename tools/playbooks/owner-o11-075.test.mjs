@@ -14,6 +14,6 @@ test('O11: the plan, go-ahead and pre-flight sheets list each question with its 
   const p1 = pb('bug-resolution', 'references', 'phases', 'p1-reproduce.md');
   assert.match(p1, /a missing credential and a fidelity item have none, and still stop/);
   const gh = pb('bug-resolution', 'assets', 'go-ahead.md');
-  assert.match(gh, /"ok" leaves items 0, 5 \(a safety net, \[R-SAFE-01\]\) and 6, when present, unanswered/);
-  for (const n of [0, 5, 6]) assert.doesNotMatch(gh, new RegExp(`^${n}\\. [^\\n]*Default \\{letter\\}`, 'm'), `item ${n} is the owner's`);
+  assert.match(gh, /"ok" leaves items 0, 5 \(a safety net, \[R-SAFE-01\]\), 6 and 8 \(a criterion against the design[^)]*\), when present, unanswered/);
+  for (const n of [0, 5, 6, 8]) assert.doesNotMatch(gh, new RegExp(`^${n}\\. [^\\n]*Default \\{letter\\}`, 'm'), `item ${n} is the owner's`);
 });

@@ -617,6 +617,54 @@ export function collisionWarning(entries, lines, now = new Date()) {
  *  writes nothing. Each item is { kind, entry }; errors name the 1-based item number as "line N". A collision warning
  *  (collisionWarning) is pushed onto `warnings` when the caller passes that array; it never stops the write. */
 export function appendMany(run, items, opts = {}) {
+  try { return appendLines(run, items, opts); } catch (e) {
+    if (run && fs.existsSync(run)) recordRefusal(run, items, e);
+    throw e;
+  }
+}
+
+// Plan 077 (M2): a refused append leaves one line in <run>/refusals.jsonl, written here and never by the agent, so an audit
+// reads which checks stopped the run and why after the transcript is gone. The refusal itself (exit code, message) is unchanged.
+export const REFUSALS = 'refusals.jsonl';
+const REFUSAL_CHECKS = [
+  [/pass refused: the proof bars/, 'proof'], [/gate G4 pass refused: the record of the final verification/, 'g4'], [/gate G1 pass refused/, 'g1'],
+  [/gate G2 pass refused/, 'g2'], [/: verdict .* refused/, 'verdict'], [/^hyper mode line refused/, 'hyper-mode'],
+  [/^answer .* refused: its session/, 'answer-session'], [/^answer .* refused/, 'answer-verbatim'], [/render check failed/, 'render'],
+  [/ends with a partial line/, 'partial-line'],
+];
+/** The paths of this machine a refusal line never keeps (plan 077 review): the run's own path goes (what is under it stays
+ *  relative), each repository's worktree becomes `<worktree:key>`, the home folder `~`. */
+export function scrubRefusalPaths(text, run, state = null) {
+  const variants = (p) => [...new Set([String(p), String(p).replace(/\\/g, '/'), String(p).replace(/\//g, '\\')])].filter((v) => v.length > 1).sort((a, b) => b.length - a.length);
+  // the path, then a separator (taken with it) or any end that is no name character: `/wt/fe` is not the start of `/wt/fe-be`
+  const re = (p) => new RegExp(`${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:[\\\\/]|(?![\\w-]))`, 'gi');
+  let out = String(text);
+  for (const base of variants(run)) out = out.replace(re(base), (m) => (m.length > base.length ? '' : '.'));
+  for (const [key, r] of Object.entries(state?.repos ?? {})) if (r?.worktree) for (const wt of variants(r.worktree)) out = out.replace(re(wt), (m) => `<worktree:${key}>${m.length > wt.length ? '/' : ''}`);
+  for (const h of variants(os.homedir())) out = out.replace(re(h), (m) => `~${m.length > h.length ? '/' : ''}`);
+  return out;
+}
+function recordRefusal(run, items, err) {
+  try {
+    const msg = String(err?.message ?? err);
+    const body = msg.replace(/^line \d+: /, '');
+    const check = REFUSAL_CHECKS.find(([re]) => re.test(body))?.[1] ?? 'fields';
+    const n = /^line (\d+): /.exec(msg)?.[1];
+    const gateLine = check === 'fields' || check === 'verdict' || check === 'hyper-mode' || check.startsWith('answer') ? null : items.find((x) => x.kind === 'gate');
+    const item = (n ? items[Number(n) - 1] : null) ?? gateLine ?? items[0] ?? {};
+    const e = item.entry ?? {};
+    const lines = body.split('\n');
+    let problem = (lines.length > 1 ? lines[1] : lines[0]).trim();
+    // The owner's words are never kept: a refused answer or mode line stops at the first quotation.
+    if (check.startsWith('answer') || check === 'hyper-mode') problem = problem.split(/: ?"|; nearest:/)[0];
+    let state = null; try { state = parse(fs.readFileSync(path.join(run, STATE), 'utf8')); } catch { /* no state: the run path and the home folder are still stripped */ }
+    problem = scrubRefusalPaths(problem, run, state);
+    const row = { ts: new Date().toISOString(), kind: item.kind ?? null, id: e.id ?? e.step ?? null, check, problem: problem.slice(0, 300) };
+    fs.appendFileSync(path.join(run, REFUSALS), `${JSON.stringify(row)}\n`);
+  } catch { /* the record is a signal for the audit: it never changes the refusal */ }
+}
+
+function appendLines(run, items, opts) {
   const { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, check = [], warnings } = opts;
   requireRun(run);
   const objs = items.map(({ kind, entry }, i) => {
@@ -1136,7 +1184,7 @@ function main(argv) {
       console.log('valid');
       const un = uncitedWarning(path.resolve(run));
       if (un) console.log(un);
-      console.log('DoD H rows (from the ledger; paste into report.md):');
+      console.log('DoD H rows (from the ledger; read here, not copied into report.md):');
       for (const l of dodRows(path.resolve(run))) console.log(l);
       return 0;
     }

@@ -805,7 +805,7 @@ test('plan 056: deriveRun keeps identifiers, counts and paths only: models, owne
     assert.equal(line.run, f.rel);
     assert.equal(line.playbook, 'bug-resolution');
     assert.deepEqual(line.models, { main: ['claude-opus-5-5'], dispatches: [{ agent: 'eos-executor', model: 'claude-sonnet-5-5', n: 1 }] });
-    assert.deepEqual(line.owner, { turns: 1, answers: 2, standing: 1, assumed: 1, corrections: 1 });
+    assert.deepEqual(line.owner, { turns: 1, answers: 2, standing: 1, assumed: 1, corrections: 1, unprompted: [{ ts: '2026-11-02T10:30:00.000Z', step: 'S1' }] }); // plan 077 M1: the owner's turn no answer line quotes
     assert.equal(line.fidelity_questions, 1);
     assert.deepEqual(line.g1_coverage, { rows: 4, PRE: 1, STEP: 2, OBS: 1, gaps: 1, answered: 1 });
     assert.deepEqual(line.tests, { order: 'RG', runs: 2, dropped: false });

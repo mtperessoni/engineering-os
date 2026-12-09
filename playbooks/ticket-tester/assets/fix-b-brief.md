@@ -18,19 +18,18 @@ The files these name at a step (`shared/subagents.md` for your records, the proj
 1. Each finding's regression test ran red before the edit and green after it, with its record in `evidence/fix/F<n>.md`, and one commit per finding, the message through a file.
 2. The related checks of step 28 are in `evidence/fix/`, and every failure there is in the baseline.
 
+**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks on ledger lines, prohibited actions, browser, ceiling and return apply here as if written out.
+
 **Skills.** {each `tests`, `e2e` or `workspace` binding that is a skill, or the `workspace` binding's `after:` skill, with the step that runs it; or none}. Run each with the Skill tool when its step comes; no other skill.
 
-**Browser.** Each regression test reruns or extends the finding's saved spec; a screen it does not cover is reached through your own `browser` tool first, signed in by file, and each new locator comes from the code it printed, never guessed from the source ([R-TEST-05], `{skill}/shared/browser-testing.md`).
+**Browser.** Each regression test reruns or extends the finding's saved spec; a screen it does not cover is reached through your own `browser` tool first (the common Browser block).
 
-**Limits.** Change only the files `approved-files.txt` lists (`checks.mjs files` before each commit), no safety net ([R-SAFE-01]), and never loosen a test ([R-TEST-03]); no stash, reset, restore or amend ([R-GIT-01]); never push, post or call a tracker write; raw output goes to `<tmp>/eos/{run name}/`, never into `{run}` (contract §4b); never read a credential's value; every process you start is stopped before you return ([R-OPS-01], every process hidden and every browser headless per [R-OPS-03]), except a machine-wide service that was down, which you start and leave up, listed in the report as shared (`shared/workspace.md` §3 item 8); remove no worktree. The owner is never asked: a question returns as a gap.
+**Never**, on top of the common block: change a file `approved-files.txt` does not list (`checks.mjs files` before each commit) or a safety net ([R-SAFE-01]); loosen a test ([R-TEST-03]).
 
-**Records.** As `shared/subagents.md` says: your own `process` lines in the ledger as each process starts and stops; every other line (`step`, `evidence`, `baseline`, `side_effect`, each SHA from git) in `subagents/fix-r<n>-lines.txt` for the main thread to append; progress in `subagents/fix-r<n>-progress.txt`.
+**Ledger lines** go to `subagents/fix-r<n>-lines.txt`: the `step`, `evidence`, `baseline` and `side_effect` lines, each SHA from git (`shared/subagents.md`); progress goes to `subagents/fix-r<n>-progress.txt`.
 
 **Done when** the items hold, or a stop of `references/fix-to-green.md` §4 fires (a file outside the list, a red for another reason, three failed fixes for one finding), or the main thread tells you to stop: return it as a gap with the delta. At 60 calls by your count: write `subagents/fix-r<n>-state-<k>.md`, start your report with `ceiling` and return, and a new subagent continues from it.
 
-**Return** into `subagents/fix-r<n>-report-b.md`, or the next report the main thread names ([R-AGT-02]), each fact with its label (confirmed or probable) and the record it rests on:
+**Return** into `subagents/fix-r<n>-report-b.md`, or the next report the main thread names (the common Return block), and:
 - per finding: red, green and the commit SHA from git;
-- fix branch and tree path, and the fix HEAD from git, for `repos.<key>.fix_branch`;
-- gaps;
-- `browser: used` or `browser: not used, <reason>`;
-- the last line, exactly `report: done`.
+- fix branch and tree path, and the fix HEAD from git, for `repos.<key>.fix_branch`.

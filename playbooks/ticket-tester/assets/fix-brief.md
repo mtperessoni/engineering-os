@@ -16,17 +16,16 @@ The files these name at a step (`shared/subagents.md` for your records, the proj
 **Acceptance items.**
 1. `work/fix/options.md` has, per finding, the cause with its label, one to three options with a recommendation, each changed symbol's callers with the flow and the row or test that covers them, the regression test and the files, with minutes.
 
-**Browser.** A screen you look at to name a cause is reached by rerunning the finding's saved spec, or through your own `browser` tool, signed in by file ([R-TEST-05], `{skill}/shared/browser-testing.md`).
+**Common blocks.** Read `shared/brief-common.md` of the skill first: its blocks on ledger lines, prohibited actions, browser, ceiling and return apply here as if written out.
 
-**Limits.** Read-only: change no file, push, post or call a tracker write; raw output goes to `<tmp>/eos/{run name}/`, never into `{run}` (contract §4b); never read a credential's value; remove no worktree and touch no machine-wide service; every process you start is stopped before you return ([R-OPS-01], every process hidden and every browser headless per [R-OPS-03]). The owner is never asked: a question returns as a gap.
+**Browser.** A screen you look at to name a cause is reached by rerunning the finding's saved spec, or through your own `browser` tool (the common Browser block).
 
-**Records.** As `shared/subagents.md` says: your lines in `subagents/fix-r<n>-lines.txt`, each SHA from git, for the main thread to append.
+**Never**, on top of the common block: change any file (read-only); touch a machine-wide service.
+
+**Ledger lines** go to `subagents/fix-r<n>-lines.txt`, each SHA from git (`shared/subagents.md`).
 
 **Done when** item 1 holds, or a stop of `references/fix-to-green.md` §4 fires, or the main thread tells you to stop: return it as a gap with the delta. At 60 calls by your count: write `subagents/fix-r<n>-state-<k>.md`, start your report with `ceiling` and return, and a new subagent continues from it.
 
-**Return** into `subagents/fix-r<n>-report-a.md` ([R-AGT-02]), each fact with its label (confirmed or probable) and the record it rests on:
+**Return** into `subagents/fix-r<n>-report-a.md` (the common Return block), and:
 - per finding: the cause and the recommended option;
-- risks: each caller no row or test covers, with how the re-test checks it;
-- gaps;
-- `browser: used` or `browser: not used, <reason>`;
-- the last line, exactly `report: done`.
+- risks: each caller no row or test covers, with how the re-test checks it.

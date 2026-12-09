@@ -40,8 +40,8 @@ test('pr-review: the refuter is the read-only reviewer type; the reader brief fo
 });
 
 test('each skill says which version holds these rules', T, () => {
-  assert.match(feature('SKILL.md'), /eos-version: "0\.8\.0"/);
-  assert.match(tester('SKILL.md'), /eos-version: "0\.11\.0"/);
+  assert.match(feature('SKILL.md'), /eos-version: "0\.9\.0"/);
+  assert.match(tester('SKILL.md'), /eos-version: "0\.12\.0"/);
 });
 
 test('every browser runs headless unless the owner asks to watch: in the rule and in each brief that drives one', T, () => {
@@ -59,7 +59,10 @@ test('every browser runs headless unless the owner asks to watch: in the rule an
     ['ticket-tester', 'fix-b-brief.md'],
   ];
   for (const [skill, brief] of briefs) {
-    assert.match(read(skill, 'assets', brief), /every browser headless[^;]*\[R-OPS-03\]/i, `${skill}/assets/${brief}`);
+    // Plan 077 slice 6: a brief that points to shared/brief-common.md takes the headless rule from it (the file the subagent reads first).
+    const text = read(skill, 'assets', brief);
+    const rule = /shared\/brief-common\.md/.test(text) ? read('_shared', 'brief-common.md') : text;
+    assert.match(rule, /every browser headless[^;]*\[R-OPS-03\]/i, `${skill}/assets/${brief}`);
   }
   assert.match(read('_shared', 'qa.md'), /headed only when the owner asked to watch/i);
 });

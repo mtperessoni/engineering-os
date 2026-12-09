@@ -19,7 +19,11 @@ test('a review fix that keeps the regression test\'s assertions needs no new red
   const p5 = read('bug-resolution', 'references', 'phases', 'p5-review.md');
   assert.match(p5, /is proved as `assets\/fix-brief\.md` Acceptance item 2 says, never in a second remade base tree/);
   assert.doesNotMatch(p5, /keeps? its assertions/i);
-  assert.match(read('bug-resolution', 'references', 'evidence-records.md'), /No new red \(\{what changed\}; `assets\/fix-brief\.md` Acceptance item 2\), E-G1 holds/);
+  // Plan 077 slice 4: the record holds only the `Promoted:` line; the red and green rows are the verify block's, and the rerun line goes to the evidence line.
+  const rec = read('bug-resolution', 'references', 'evidence-records.md');
+  assert.match(rec, /The `Promoted:` line is the only content/);
+  assert.doesNotMatch(rec, /Red at the base again/);
+  assert.match(read('bug-resolution', 'assets', 'fix-brief.md'), /rerun line in the `E-S17` evidence line's claim/);
 });
 
 test('an item that says behaviour stays unchanged is proved at the base and at HEAD, planned on the go-ahead, never by reading', T, () => {

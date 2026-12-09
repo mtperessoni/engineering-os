@@ -16,9 +16,9 @@
 - {After a fix only} Fix to green: the fix sheet's answer, the fix branch and its commits, each fixed finding with its regression test (red at the anchor, green at the fix HEAD), the full suite at the fix HEAD against the baseline, the verdict before and after, the push answer. ({confirmed}, E-G-FIX, E-G-GREEN)
 
 ## DoD
-{The table of shared/dod.md §2: DOD-1 to DOD-7 of `references/phases/finish.md`, then H-1 to H-5.}
+{The table of shared/dod.md §2: DOD-1 to DOD-7 of `references/phases/finish.md`, then the H-4 row with its evidence ID. H-1 to H-3 and H-5 are not copied: `ledger.mjs validate <run>` prints them.}
 
-Next carries the final sheet's item 3 numbers; the rest of the story is in final-message.md.
+Next carries the final sheet's item 3 numbers. The phase timeline, the minutes and the deviations are not written here: `node "$EOS_CORE/tools/run-log/log.mjs" phases <run>`, the ledger's `deviation: true` lines and `ledger.mjs validate <run>`; defaults and side effects are in final-message.md.
 
 ## Not done
 {Each item, its estimate and where it goes | none}

@@ -5,7 +5,7 @@ Facts (no answer needed)
 - Status: {not run | not reproduced}, evidence/G1.md ({label}, E-G1).
 - Test written: evidence/repro/{file}, {method}, for {the expected behaviour it asserts}; command as bound: {command} ({label}, E-S9).
 - Methods tried, in order: {e2e: ran green | ran past its ceiling: {k} attempts, last failure | not run: why} · {forced API failure: ...} · {scripted call: ...} ({label}, E-G1).
-- Environment: {entry, probe result at HH:MM | not run: why} ({label}, E-S8).
+- Environment: {entry, probe result at HH:MM | not run: why} ({label}, E-S8-preflight).
 - Inputs that were defaults: {each ({label}, {evidence ID}) | none ({label}, E-G1)}.
 - Ticket: {status; claims as read, e.g. "released in 2.4": not yet checked | none} ({label}, E-S4).
 - Context map: {the symptom's path in one line}, work/context-map.md ({label}, E-S7).
