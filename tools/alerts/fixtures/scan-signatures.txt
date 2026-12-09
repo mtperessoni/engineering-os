@@ -1,8 +1,8 @@
-ownerapp	code|explorer|services|svchost|wininit|winlogon
-devimage	python\d*|pythonw|deno|bun|chrome-headless-shell
-devbrowser	ms-playwright
-rebuilt	node_modules|.venv|venv|.next|.nx|.turbo|.angular|.parcel-cache|__pycache__|.pytest_cache|.ruff_cache|.mypy_cache|.tox|.idea|.vscode|.coverage|.husky|playwright-report
-workspace	.code-workspace
-specdir	playwright
-specrun	(?:npx\s+(?:--no\s+)?|pnpm\s+(?:exec\s+)?|yarn\s+(?:exec\s+)?|bunx\s+)?playwright(?:\.cmd)?\s+test\b
-rebuiltfile	\.(tsbuildinfo|pyc)$
+ownerapp	zorkide|zorkshell|zorkservice
+devimage	zorkpy|zorkrt|zorkheadless
+devbrowser	zorkcache
+rebuilt	zorkmods|.zorkenv|.zorkidea
+rebuiltfile	\.(zorkinfo|zorkc)$
+workspace	.zorkspace
+specdir	zorkdir
+specrun	(?:launch\s+)?zorkbrowser\s+test\b

@@ -10,8 +10,11 @@ import { spawnSync } from 'node:child_process';
 import { append } from './ledger.mjs';
 import { browserFacts, browserProblems, sessionBrowserProblems, useBrowserSignatures } from './browser-use.mjs';
 
-// The machine's rows, read from a fixture file the way the tool reads the Vault's list.
-useBrowserSignatures(fs.readFileSync(path.join(import.meta.dirname, '..', 'alerts', 'fixtures', 'scan-signatures.txt'), 'utf8'));
+// A machine's own spec runner and spec folder, as rows of its list (made-up names).
+const ROWS = String.raw`specdir	zorkdir
+specrun	(?:\w+\s+(?:exec\s+)?(?:--no\s+)?)?zorkbrowser\s+test\b
+`;
+useBrowserSignatures(ROWS);
 
 const T = { timeout: 20000 };
 const made = [];
@@ -44,7 +47,7 @@ const say = (text, at = later(9), side = true) => ({ type: 'assistant', isSidech
 const navigate = (url = 'http://localhost:3000/tickets', at) => { const u = use('mcp__browser__browser_navigate', { url }, at); return [u.rec, result(u.id, `### Page\n- Page URL: ${url}\n- Page Title: Desk`, at)]; };
 const PAGE_SPEC = "test('X-1 AC-1', async ({ page }) => { await page.goto('/tickets'); });";
 const writeSpec = (file = 'specs/tickets/X-1/close.spec.ts', at) => { const u = use('Write', { file_path: file, content: PAGE_SPEC }, at); return [u.rec, result(u.id, 'File created successfully', at)]; };
-const runSpec = (at) => { const u = use('Bash', { command: 'npx playwright test specs/tickets/X-1/close.spec.ts' }, at); return [u.rec, result(u.id, '1 passed', at)]; };
+const runSpec = (at) => { const u = use('Bash', { command: 'npx zorkbrowser test specs/tickets/X-1/close.spec.ts' }, at); return [u.rec, result(u.id, '1 passed', at)]; };
 
 /** A fake projects directory: the session's main transcript and its subagents' transcripts. */
 function transcripts({ main = [], agents = {} } = {}) {
@@ -167,8 +170,8 @@ test('the kit\'s spec shape counts: page objects through user and app, page not 
 test('ways around it and label shapes: MultiEdit, a spec written from the shell, pnpm and yarn runs, a capitalised label (review r1)', T, () => {
   const multi = use('MultiEdit', { file_path: 'specs/x.spec.ts', edits: [{ old_string: 'a', new_string: "await page.goto('/')" }] });
   const shell = use('Bash', { command: `cat > specs/tickets/X-1/close.spec.ts <<'EOF'\ntest('a', async ({ page }) => {});\nEOF` });
-  const pnpm = use('Bash', { command: 'pnpm exec playwright test specs/x.spec.ts' });
-  const yarn = use('PowerShell', { command: 'yarn playwright test specs/x.spec.ts' });
+  const pnpm = use('Bash', { command: 'pnpm exec zorkbrowser test specs/x.spec.ts' });
+  const yarn = use('PowerShell', { command: 'yarn zorkbrowser test specs/x.spec.ts' });
   const f = browserFacts([multi.rec, shell.rec, pnpm.rec, yarn.rec, say('**Browser:** used')]);
   assert.deepEqual(f.specs.sort(), ['close.spec.ts', 'x.spec.ts']);
   assert.equal(f.runs, 2);
@@ -180,7 +183,7 @@ test('a transcript that cannot be read gives no finding, never an error', T, () 
 });
 
 test('browserFacts: a chrome error page is no page reached; the last browser line is the label; unit test files are no specs', T, () => {
-  const u = use('mcp__playwright__browser_navigate', { url: 'http://localhost:3000/' });
+  const u = use('mcp__zorkbrowser__browser_navigate', { url: 'http://localhost:3000/' });
   const w = use('Write', { file_path: 'src/close.test.ts', content: '' });
   // Found on a real session: a backend's unit tests are named `.spec.ts` too (src/checklists/checklists.service.spec.ts).
   const nest = use('Edit', { file_path: 'C:/w/svc/src/checklists/checklists.service.spec.ts', old_string: 'a', new_string: 'expect(service.find()).toEqual([])' });
@@ -195,8 +198,8 @@ test('browserFacts: a chrome error page is no page reached; the last browser lin
 
 test('browserFacts: a sentence quoting the rule is no label, and a script naming the runner is no spec run (found on real reviewers)', T, () => {
   const quote = say('The test looks for `browser: used` anywhere in the brief.\n- `browser: used` or `browser: not used, <reason>`;\nreview: done');
-  const grep = use('Bash', { command: "node -e \"if(/playwright test|npm run run/.test(c)) n++\" x.jsonl" });
-  const real = use('Bash', { command: 'cd kit && E2E_BASE_URL=http://localhost:3001 npx playwright test specs/x.spec.ts' });
+  const grep = use('Bash', { command: "node -e \"if(/zorkbrowser test|npm run run/.test(c)) n++\" x.jsonl" });
+  const real = use('Bash', { command: 'cd kit && E2E_BASE_URL=http://localhost:3001 npx zorkbrowser test specs/x.spec.ts' });
   const kit = use('PowerShell', { command: 'Set-Location kit; npm run run -- specs/x.spec.ts' });
   assert.equal(browserFacts([quote, grep.rec]).label, null);
   // The shapes real returns use.
@@ -207,21 +210,22 @@ test('browserFacts: a sentence quoting the rule is no label, and a script naming
   assert.equal(browserFacts([real.rec, kit.rec]).runs, 2);
 });
 
-test('the machine\'s spec runner and spec folders are rows of its list; an absent list says so once and the generic shapes still count', T, () => {
+test('a generic spec run needs a spec path under a browser spec folder; the machine\'s runner and folder are rows; an absent list says so once', T, () => {
   const seen = [];
-  const sigs = fs.readFileSync(path.join(import.meta.dirname, '..', 'alerts', 'fixtures', 'scan-signatures.txt'), 'utf8');
+  const runs = (command) => browserFacts([use('Bash', { command }).rec]).runs;
   try {
     useBrowserSignatures(null, { warn: (m) => seen.push(m) });
-    const bare = use('Bash', { command: 'quux test' });
-    const withFile = use('Bash', { command: 'zork test specs/a.spec.ts' });
-    const kit = use('Bash', { command: 'zork run run -- specs/a.spec.ts' });
-    assert.equal(browserFacts([bare.rec]).runs, 0, 'an unknown runner needs its row');
-    assert.equal(browserFacts([withFile.rec]).runs, 1);
-    assert.equal(browserFacts([kit.rec]).runs, 1);
+    assert.equal(runs('zork test specs/a.spec.ts'), 1, 'a tool given test and a spec under a specs folder');
+    assert.equal(runs('zork test src/app.spec.ts'), 0, 'a backend unit spec outside a spec folder is no browser work');
+    assert.equal(runs('zork run test:e2e'), 0);
+    assert.equal(runs('zork test zorkdir/a.spec.ts'), 0, 'the machine folder needs its row');
+    assert.equal(runs('zorkbrowser test'), 0, 'the machine runner needs its row');
+    assert.equal(runs('zork run run -- specs/a.spec.ts'), 1, 'a kit script named run');
     assert.deepEqual(seen, ['no scan-signatures.txt: generic shapes only'], 'one line');
-    useBrowserSignatures(sigs);
-    const named = use('Bash', { command: 'npx playwright test' });
-    assert.equal(browserFacts([named.rec]).runs, 1, 'the row brings the machine\'s runner back');
-    assert.equal(browserFacts([use('mcp__playwright__browser_navigate', { url: 'http://localhost:3000/' }).rec]).calls, 1, 'any server\'s browser_ tools count');
-  } finally { useBrowserSignatures(sigs); }
+    useBrowserSignatures(ROWS);
+    assert.equal(runs('zork test zorkdir/a.spec.ts'), 1, 'the row brings the machine folder back');
+    assert.equal(runs('zorkbrowser test'), 1, 'the row brings the machine runner back');
+    assert.equal(runs('zork test src/app.spec.ts'), 0, 'a row does not widen the generic count');
+    assert.equal(browserFacts([use('mcp__zorkserver__browser_navigate', { url: 'http://localhost:3000/' }).rec]).calls, 1, 'any server\'s browser_ tools count');
+  } finally { useBrowserSignatures(ROWS); }
 });

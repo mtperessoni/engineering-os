@@ -45,20 +45,20 @@ test('registered process: a dead PID is only recorded as stopped', T, () => {
 });
 
 test('registered process: alive, same start and same command, stopped alone', T, () => {
-  const p = proc(10, 1, 'node.exe', 'node node_modules/vite/bin/vite.js --port 3000', 90);
-  assert.equal(proveRegistered({ pid: 10, command: 'vite dev server on port 3000', ts: min(89) }, p, { sessionLive: false }).verdict, 'stop');
+  const p = proc(10, 1, 'node.exe', 'node zorkmods/zorkserve/bin/zorkserve.js --port 3000', 90);
+  assert.equal(proveRegistered({ pid: 10, command: 'zorkserve dev server on port 3000', ts: min(89) }, p, { sessionLive: false }).verdict, 'stop');
 });
 
 test('review 1: a process a live session may still hold is never stopped, however good the rest of the proof', T, () => {
-  const p = proc(10, 1, 'node.exe', 'node vite.js', 90);
-  const e = { pid: 10, command: 'vite', ts: min(89) };
+  const p = proc(10, 1, 'node.exe', 'node zorkserve.js', 90);
+  const e = { pid: 10, command: 'zorkserve', ts: min(89) };
   assert.equal(proveRegistered(e, p, { sessionLive: true }).verdict, 'keep');
   assert.equal(proveRegistered(e, p, { sessionLive: null }).verdict, 'ask', 'nobody can say whose it is');
   assert.equal(proveRegistered({ task_id: 'b1', command: 'jest', ts: min(90) }, null, { sessionLive: null }).verdict, 'ask', 'an unstamped job is not proved dead');
 });
 
 test('review 2: a dead PID is recorded as stopped even with an open tab on the run; only the running are held', T, () => {
-  assert.equal(proveRegistered({ pid: 10, command: 'vite', ts: min(89) }, null, { sessionLive: true }).verdict, 'mark-stopped');
+  assert.equal(proveRegistered({ pid: 10, command: 'zorkserve', ts: min(89) }, null, { sessionLive: true }).verdict, 'mark-stopped');
 });
 
 test('review 2: a command with only common words is compared on them, not called a stranger', T, () => {
@@ -69,7 +69,7 @@ test('review 2: a command with only common words is compared on them, not called
 });
 
 test('review 2: a PID a run\'s proof keeps is never offered as an orphan', T, () => {
-  const t = table(proc(40, 999, 'node.exe', 'node vite.js', 200));
+  const t = table(proc(40, 999, 'node.exe', 'node zorkserve.js', 200));
   assert.deepEqual(findOrphans(t, { now: NOW, sessionPids: new Set(), busyRepos: [], held: new Set([40]) }), []);
 });
 
@@ -82,27 +82,27 @@ test('review 2: answers do not outlive their map: the refusal says to ask again'
 
 test('review 1: words of a path prove nothing about a command', T, () => {
   const p = proc(10, 1, 'node.exe', 'C:\\Users\\me\\Projects\\other\\node.exe app.js', 90);
-  assert.equal(proveRegistered({ pid: 10, command: 'vite at C:\\Users\\me\\Projects\\x', ts: min(89) }, p, { sessionLive: false }).verdict, 'ask');
+  assert.equal(proveRegistered({ pid: 10, command: 'zorkserve at C:\\Users\\me\\Projects\\x', ts: min(89) }, p, { sessionLive: false }).verdict, 'ask');
 });
 
 test('commit: a folder at the drive root is said by every path under it, so it proves nothing about a command', T, () => {
   const p = proc(10, 1, 'node.exe', 'C:\\Acme\\other\\node.exe app.js', 90);
-  assert.equal(proveRegistered({ pid: 10, command: 'cd C:\\Acme\\repo && vite', ts: min(89) }, p, { sessionLive: false }).verdict, 'ask');
-  const same = proc(10, 1, 'node.exe', 'C:\\Acme\\repo\\node_modules\\vite.js', 90);
-  assert.equal(proveRegistered({ pid: 10, command: 'cd C:\\Acme\\repo && vite', ts: min(89) }, same, { sessionLive: false }).verdict, 'stop');
+  assert.equal(proveRegistered({ pid: 10, command: 'cd C:\\Acme\\repo && zorkserve', ts: min(89) }, p, { sessionLive: false }).verdict, 'ask');
+  const same = proc(10, 1, 'node.exe', 'C:\\Acme\\repo\\zorkmods\\zorkserve.js', 90);
+  assert.equal(proveRegistered({ pid: 10, command: 'cd C:\\Acme\\repo && zorkserve', ts: min(89) }, same, { sessionLive: false }).verdict, 'stop');
 });
 
 test('registered process: a reused PID is never stopped', T, () => {
-  const later = proc(10, 1, 'node.exe', 'node vite.js', 5);
-  assert.equal(proveRegistered({ pid: 10, command: 'vite dev server', ts: min(600) }, later, { sessionLive: false }).verdict, 'ask');
+  const later = proc(10, 1, 'node.exe', 'node zorkserve.js', 5);
+  assert.equal(proveRegistered({ pid: 10, command: 'zorkserve dev server', ts: min(600) }, later, { sessionLive: false }).verdict, 'ask');
   const other = proc(10, 1, 'Spotify.exe', 'Spotify.exe --autostart', 90);
-  assert.equal(proveRegistered({ pid: 10, command: 'vite dev server', ts: min(89) }, other, { sessionLive: false }).verdict, 'ask');
+  assert.equal(proveRegistered({ pid: 10, command: 'zorkserve dev server', ts: min(89) }, other, { sessionLive: false }).verdict, 'ask');
 });
 
 test('registered process: a ledger time that cannot be read is an answer, never a kill', T, () => {
-  const p = proc(10, 1, 'node.exe', 'node vite.js', 90);
-  assert.equal(proveRegistered({ pid: 10, command: 'vite', ts: 'not a date' }, p, { sessionLive: false }).verdict, 'ask');
-  assert.equal(proveRegistered({ pid: 10, command: 'vite', ts: new Date(min(89)).toISOString() }, p, { sessionLive: false }).verdict, 'stop');
+  const p = proc(10, 1, 'node.exe', 'node zorkserve.js', 90);
+  assert.equal(proveRegistered({ pid: 10, command: 'zorkserve', ts: 'not a date' }, p, { sessionLive: false }).verdict, 'ask');
+  assert.equal(proveRegistered({ pid: 10, command: 'zorkserve', ts: new Date(min(89)).toISOString() }, p, { sessionLive: false }).verdict, 'stop');
 });
 
 test('registered process: a harness job has no PID; it ends with its session', T, () => {
@@ -111,29 +111,29 @@ test('registered process: a harness job has no PID; it ends with its session', T
 });
 
 test('orphan: the pytest burst of the audit (broken parent chain, minutes old) is left alone', T, () => {
-  const t = table(proc(40, 999, 'python.exe', 'python.exe -m pytest tests', 2, 300), proc(41, 40, 'python.exe', 'python.exe -u -c "import sys"', 2, 300));
+  const t = table(proc(40, 999, 'zorkpy.exe', 'zorkpy.exe -m pytest tests', 2, 300), proc(41, 40, 'zorkpy.exe', 'zorkpy.exe -u -c "import sys"', 2, 300));
   assert.deepEqual(findOrphans(t, { now: NOW, sessionPids: new Set(), busyRepos: [] }), []);
 });
 
 test('orphan: an old process a busy session\'s repository names is left alone', T, () => {
-  const t = table(proc(40, 999, 'python.exe', 'C:\\Projects\\other-app\\.venv\\Scripts\\python.exe -m pytest', 200));
+  const t = table(proc(40, 999, 'zorkpy.exe', 'C:\\Projects\\other-app\\.zorkenv\\Scripts\\zorkpy.exe -m pytest', 200));
   assert.deepEqual(findOrphans(t, { now: NOW, sessionPids: new Set(), busyRepos: ['C:/Projects/other-app'] }), []);
 });
 
 test('orphan: a child of a live session or of the owner\'s editor is left alone', T, () => {
-  const t = table(proc(1, 0, 'claude.exe', 'claude', 900), proc(40, 1, 'node.exe', 'node vite.js', 200),
-    proc(2, 0, 'Code.exe', 'Code.exe', 900), proc(41, 2, 'node.exe', 'node next dev', 200));
+  const t = table(proc(1, 0, 'claude.exe', 'claude', 900), proc(40, 1, 'node.exe', 'node zorkserve.js', 200),
+    proc(2, 0, 'Zorkide.exe', 'Zorkide.exe', 900), proc(41, 2, 'node.exe', 'node zorkdev', 200));
   assert.deepEqual(findOrphans(t, { now: NOW, sessionPids: new Set([1]), busyRepos: [] }), []);
 });
 
 test('orphan: a parent PID reused by a younger process does not count as a parent', T, () => {
-  const t = table(proc(1, 0, 'claude.exe', 'claude', 10), proc(40, 1, 'node.exe', 'node vite.js', 200));
+  const t = table(proc(1, 0, 'claude.exe', 'claude', 10), proc(40, 1, 'node.exe', 'node zorkserve.js', 200));
   const [o] = findOrphans(t, { now: NOW, sessionPids: new Set([1]), busyRepos: [] });
   assert.equal(o?.pid, 40);
 });
 
 test('orphan: an old dev tool with no owner is found, as one item for its whole tree, and needs an answer', T, () => {
-  const t = table(proc(40, 999, 'node.exe', 'node vite.js', 200, 100), proc(41, 40, 'node.exe', 'node esbuild', 200, 30));
+  const t = table(proc(40, 999, 'node.exe', 'node zorkserve.js', 200, 100), proc(41, 40, 'node.exe', 'node esbuild', 200, 30));
   const found = findOrphans(t, { now: NOW, sessionPids: new Set(), busyRepos: [] });
   assert.deepEqual(found.map((o) => [o.pid, o.verdict, o.mb]), [[40, 'ask', 130]]);
 });
@@ -221,17 +221,17 @@ test('worktree: removal drops the junctions first, so the shared folder survives
   const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
   try {
     const main = path.join(root, 'main'); const w = path.join(root, 'wt');
-    fs.mkdirSync(path.join(main, 'node_modules', 'pkg'), { recursive: true });
-    fs.writeFileSync(path.join(main, 'node_modules', 'pkg', 'index.js'), 'keep');
+    fs.mkdirSync(path.join(main, 'zorkmods', 'pkg'), { recursive: true });
+    fs.writeFileSync(path.join(main, 'zorkmods', 'pkg', 'index.js'), 'keep');
     execFileSync('git', ['init', '-q', main], { windowsHide: true });
-    fs.writeFileSync(path.join(main, '.gitignore'), 'node_modules\n');
+    fs.writeFileSync(path.join(main, '.gitignore'), 'zorkmods\n');
     fs.writeFileSync(path.join(main, 'a.txt'), 'a');
     git(main, 'add', '.'); git(main, 'commit', '-qm', 'init');
     git(main, 'worktree', 'add', '-q', w, '-b', 'wt');
-    fs.symlinkSync(path.join(main, 'node_modules'), path.join(w, 'node_modules'), 'junction');
+    fs.symlinkSync(path.join(main, 'zorkmods'), path.join(w, 'zorkmods'), 'junction');
     removeWorktree({ main, path: w });
     assert.equal(fs.existsSync(w), false, 'worktree gone');
-    assert.equal(fs.readFileSync(path.join(main, 'node_modules', 'pkg', 'index.js'), 'utf8'), 'keep', 'shared folder intact');
+    assert.equal(fs.readFileSync(path.join(main, 'zorkmods', 'pkg', 'index.js'), 'utf8'), 'keep', 'shared folder intact');
     assert.doesNotMatch(git(main, 'worktree', 'list'), /[\\/]wt\b/);
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
 });
@@ -241,14 +241,14 @@ test('review 1: when git refuses, every link comes back and the shared folder is
   const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
   try {
     const main = path.join(root, 'main'); const w = path.join(root, 'wt');
-    fs.mkdirSync(path.join(main, 'node_modules'), { recursive: true });
-    fs.writeFileSync(path.join(main, 'node_modules', 'x.js'), 'keep');
+    fs.mkdirSync(path.join(main, 'zorkmods'), { recursive: true });
+    fs.writeFileSync(path.join(main, 'zorkmods', 'x.js'), 'keep');
     execFileSync('git', ['init', '-q', main], { windowsHide: true });
-    fs.writeFileSync(path.join(main, '.gitignore'), 'node_modules\n');
+    fs.writeFileSync(path.join(main, '.gitignore'), 'zorkmods\n');
     git(main, 'add', '.'); git(main, 'commit', '-qm', 'init');
     git(main, 'worktree', 'add', '-q', w, '-b', 'wt');
-    const link = path.join(w, 'node_modules');
-    fs.symlinkSync(path.join(main, 'node_modules'), link, 'junction');
+    const link = path.join(w, 'zorkmods');
+    fs.symlinkSync(path.join(main, 'zorkmods'), link, 'junction');
     git(main, 'worktree', 'lock', w);
     assert.throws(() => removeWorktree({ main, path: w }));
     assert.ok(fs.lstatSync(link).isSymbolicLink(), 'the link is back');
@@ -283,16 +283,16 @@ test('worktree facts: a branch with no upstream and no remote copy is not on the
     const main = path.join(root, 'main'); const w = path.join(root, 'wt');
     fs.mkdirSync(main);
     execFileSync('git', ['init', '-q', main], { windowsHide: true });
-    fs.writeFileSync(path.join(main, '.gitignore'), '.env\nnode_modules\n');
+    fs.writeFileSync(path.join(main, '.gitignore'), '.env\nzorkmods\n');
     git(main, 'add', '.'); git(main, 'commit', '-qm', 'init');
     git(main, 'worktree', 'add', '-q', w, '-b', 'wt');
     fs.writeFileSync(path.join(w, '.env'), 'SECRET=1');
-    fs.mkdirSync(path.join(w, 'node_modules'));
-    fs.writeFileSync(path.join(w, 'node_modules', 'x.js'), 'x');
+    fs.mkdirSync(path.join(w, 'zorkmods'));
+    fs.writeFileSync(path.join(w, 'zorkmods', 'x.js'), 'x');
     const facts = await worktreeFacts(w, new Map(), []);
     assert.equal(facts.onRemote, false);
     assert.equal(facts.dirty, 0);
-    assert.deepEqual(facts.ignored, ['.env'], 'node_modules is rebuilt; .env is not');
+    assert.deepEqual(facts.ignored, ['.env'], 'zorkmods is rebuilt; .env is not');
     assert.deepEqual(facts.inUseBy, []);
     git(main, 'worktree', 'remove', '--force', w);
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
@@ -332,10 +332,10 @@ test('simulation: the owner reads repository names, never project ids', T, () =>
 
 test('act: an answer is needed where the proof says so, a kept item is never touched, and a dry run changes nothing', T, async () => {
   const kills = [];
-  const p = proc(40, 1, 'node.exe', 'node vite.js', 200);
+  const p = proc(40, 1, 'node.exe', 'node zorkserve.js', 200);
   const map = { generated: new Date().toISOString(), items: [
     { id: 'o1', route: 'processes', verdict: 'ask', pid: 40, startedMs: p.startedMs },
-    { id: 'p1', route: 'processes', verdict: 'stop', pid: 40, startedMs: p.startedMs, command: 'vite' },
+    { id: 'p1', route: 'processes', verdict: 'stop', pid: 40, startedMs: p.startedMs, command: 'zorkserve' },
     { id: 'p2', route: 'processes', verdict: 'keep', why: 'live', pid: 40 },
     { id: 'r1', route: 'stale-runs', verdict: 'ask' },
   ] };
@@ -353,7 +353,7 @@ test('act: an answer is needed where the proof says so, a kept item is never tou
 test('review 1: --yes never kills a process the proof called a stranger, and writes no record for it', T, async () => {
   const kills = [];
   const p = proc(40, 1, 'Spotify.exe', 'Spotify.exe', 90);
-  const map = { generated: new Date().toISOString(), items: [{ id: 'p1', route: 'processes', run: 'a/X/r1', dir: 'nowhere', verdict: 'ask', why: 'PID reused', pid: 40, startedMs: p.startedMs, command: 'vite' }] };
+  const map = { generated: new Date().toISOString(), items: [{ id: 'p1', route: 'processes', run: 'a/X/r1', dir: 'nowhere', verdict: 'ask', why: 'PID reused', pid: 40, startedMs: p.startedMs, command: 'zorkserve' }] };
   const [line] = await act(map, ['p1'], { yes: true, procs: table(p), reg: [], kill: (c, a) => kills.push(a[1]) });
   assert.match(line, /not stopped/);
   assert.equal(kills.length, 0);
@@ -361,8 +361,8 @@ test('review 1: --yes never kills a process the proof called a stranger, and wri
 
 test('review 1: a run\'s process whose session came back, or a registry that cannot be read, is left alone', T, async () => {
   const kills = [];
-  const p = proc(40, 1, 'node.exe', 'node vite.js', 90);
-  const item = { id: 'p1', route: 'processes', run: 'a/X/r1', dir: 'nowhere', verdict: 'stop', pid: 40, startedMs: p.startedMs, command: 'vite', session: 's1' };
+  const p = proc(40, 1, 'node.exe', 'node zorkserve.js', 90);
+  const item = { id: 'p1', route: 'processes', run: 'a/X/r1', dir: 'nowhere', verdict: 'stop', pid: 40, startedMs: p.startedMs, command: 'zorkserve', session: 's1' };
   const map = { generated: new Date().toISOString(), items: [item] };
   const live = [{ sessionId: 's1', pid: 40 }];
   assert.match((await act(map, ['p1'], { procs: table(p), reg: live, kill: (c, a) => kills.push(a[1]) }))[0], /kept/);
@@ -411,7 +411,7 @@ test('act: a dead process is recorded as stopped in the run\'s ledger, and the r
 test('stop: kills the tree by PID, and refuses when the PID now belongs to another process', T, () => {
   const calls = [];
   const kill = (c, a) => { calls.push([c, ...a].join(' ')); return ''; };
-  const same = proc(40, 1, 'node.exe', 'node vite.js', 200);
+  const same = proc(40, 1, 'node.exe', 'node zorkserve.js', 200);
   stopProcess({ pid: 40, startedMs: same.startedMs }, table(same), { kill });
   assert.deepEqual(calls, ['taskkill /PID 40 /T /F']);
   const other = proc(40, 1, 'node.exe', 'node other.js', 1);
