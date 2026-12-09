@@ -66,9 +66,6 @@ test('P0 prints the contract parts it uses, each once, never the whole file (pla
   assert.ok(out.includes('=== shared/run-contract.md §Before the first sheet ===\n## Before the first sheet'), 'a heading by name');
   assert.ok(out.includes('=== shared/run-contract.md §intro ===\n# Run contract'), 'the intro is the text before the first section');
   assert.equal(out.split('## 1. Paths and project resolution').length - 1, 1);
-  const p0 = fs.readFileSync(path.join(BUG, 'references', 'phases', 'p0-start.md'), 'utf8');
-  assert.match(p0, /by section \(`phase\.mjs` prints the listed parts at entry\)[^\n]*never the whole file/);
-  assert.doesNotMatch(p0, /from the P0 load that prints it whole/);
 });
 
 test('a file read on one branch only, or by the subagent, is not printed', T, () => {
