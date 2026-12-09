@@ -53,8 +53,8 @@ engineering-os/
 ├── rules/
 │   ├── bootstrap.md           the L0 bootstrap, imported by the user-level instructions file
 │   ├── core.md                the always-loaded rules, ID and one sentence each
-│   ├── delivery.md            delivery rules, imported until `playbook-runtime` loads them (R2-D4)
-│   └── index.md               per-rule metadata, the rules loaded on their trigger and the merged IDs; never imported
+│   ├── delivery.md            delivery rules, imported in every session (R2-D4; `playbook-runtime` was never built)
+│   └── index.md               per-rule metadata, standing approvals and exceptions, the rules loaded on their trigger and the merged IDs; never imported
 ├── skills/<name>/             (target) Agent Skills format
 │   ├── SKILL.md               metadata + core method (L1 description, L2 body)
 │   ├── references/            loaded on demand (L3)

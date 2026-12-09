@@ -97,7 +97,8 @@ test('the browser rule binds the main thread and every subagent, and each report
   assert.match(method, /The run always starts with the tool/);
   assert.match(method, /tells the owner at once that the tool is not running and why/);
   assert.match(method, /Nothing checks this during the run; an audit can read it afterwards/);
-  assert.match(line, /always starts with the tool; when it cannot start or reach the screen, the agent stops and tells the owner at once what fails and why the tool is not running/);
+  // Plan 076: the owner's words moved with the rest of R-TEST-05 to browser-testing.md ("The rule in full").
+  assert.match(method, /always starts with the tool; when it cannot start or reach the screen, the agent stops and tells the owner at once what fails and why the tool is not running/);
   assert.doesNotMatch(line, /ledger refuses/);
   assert.doesNotMatch(read('tools/run-state/ledger.mjs'), /browser-use/, 'no gate reads the audit');
   for (const a of ['agents/eos-executor.md', 'agents/eos-investigator.md']) assert.match(read(a), /A screen check always starts with the tool; when it cannot start or reach the screen, stop and return at once a gap that says what fails and why/, a);
@@ -128,9 +129,7 @@ test('the browser rule binds the main thread and every subagent, and each report
 // 2026-12-04, the owner: no fixed reading order and no new commands. The agent knows what the kit and the maps hold
 // (docs, recipes, traps, helpers) and loads each as it needs it, from the index down; a helper runs outside a spec too.
 test('the agent knows what docs and helpers exist and loads them as it needs them, with no fixed order', T, () => {
-  const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
-  assert.match(line, /docs and helpers/);
-  assert.match(line, /as (it|they) needs? them/);
+  // Plan 076: the method moved out of the always-loaded R-TEST-05 into browser-testing.md.
   const method = read(METHOD);
   const s1 = method.slice(method.indexOf('## 1.'), method.indexOf('## 2.'));
   assert.doesNotMatch(s1, /Climb|in this order|then the recipe/i, 'no ladder');
@@ -163,8 +162,6 @@ test('the agent knows what docs and helpers exist and loads them as it needs the
 // run-code was limited to the login code and the launcher took no extra option. The tool now runs set up the way the
 // project's specs are; only reading or printing a secret stays forbidden.
 test('the browser tool runs set up the way the project specs are; only a secret in a result is forbidden', T, () => {
-  const line = read('rules/delivery.md').split('\n').find((l) => l.startsWith('R-TEST-05:'));
-  assert.match(line, /set up the way the project's specs are/);
   const m = read(METHOD);
   assert.doesNotMatch(m, /The run-code action runs only the login code/);
   assert.match(m, /run-code action runs the setup the step needs/);
@@ -188,12 +185,11 @@ test('R-TEST-05 is one always-loaded line that points to the method, with its in
   assert.ok(line, 'R-TEST-05 in delivery.md');
   assert.match(line, /browser-testing\.md/);
   assert.match(line, /headless/);
-  // Review 1: the always-loaded line agrees with the method: a recipe needs no exploring, a one-off check no spec.
+  // Review 1: the always-loaded line agrees with the method: a locator comes from the tool's code or a recipe.
   assert.match(line, /recipe/);
-  assert.match(line, /repeat/);
   const index = read('rules/index.md');
   assert.match(index, /\| R-TEST-05 \| always \|/);
-  assert.match(index, /14 delivery rules/);
+  assert.match(index, /13 delivery rules/);
 });
 
 test('the kit fails fast: bounded actions and navigations, the evidence reporter before the scrub, a session project only on request', T, () => {
