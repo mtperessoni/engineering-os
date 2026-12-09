@@ -1,6 +1,6 @@
 # Validation: {ticket key} {one-line title}
 
-Read when: the Validate phase starts. Fill it into `sheets/validate.md`, in the owner's language, and drop this line and every slot that does not apply. Each fact line ends with its label.
+Read when: after the review, a choice is open before the tests (`SKILL.md` step 11, G-VALIDATE). Fill it into `sheets/validate.md`, in the owner's language, and drop this line and every slot that does not apply. Each fact line ends with its label.
 
 **Done, per AC:** AC-1 {what now happens}: {files}; {tests added, green} ({label})
 **Diff:** {repo: branch, files, +/- lines, commits at {sha12}} ({label})
@@ -10,12 +10,10 @@ Read when: the Validate phase starts. Fill it into `sheets/validate.md`, in the 
 **Not done:** {item, estimate | none} ({label})
 **Time:** {spent} min of the {estimate} min estimate ({label})
 
-**The tests I will run {on your ok | now}:**
+**The tests I will run on your answer:**
 - Unit and integration: {command}
-- E2e: {API or the e2e runner, the flows, identity and data}
+- E2e: {API or the e2e runner, the flows, the parity specs, identity and data}
 - Full suite: {command}
 
-{With no open choice: "Nothing to choose: the tests start now; reply to stop." in place of the choices below.}
-
-Choices (only when the sheet holds a choice: {what to settle}):
+Choices ({what to settle}):
 1. A) start the tests (recommended) B) change something first: say what C) stop here
