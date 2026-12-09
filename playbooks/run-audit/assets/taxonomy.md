@@ -1,6 +1,6 @@
 # Failure taxonomy: {project}
 
-Kept by `run-audit`. A name never changes, so counts compare. Runs per audit: `<audit run>: <n>`, newest last.
+Kept by `run-audit` in each audit's run folder, copied from the previous audit's. A name never changes, so counts compare. Runs per audit: `<audit run>: <n>`, newest last.
 
 | Category | Definition | Near-miss | Runs per audit | Cases |
 |---|---|---|---|---|
