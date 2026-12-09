@@ -74,10 +74,15 @@ export function proveRegistered(entry, proc, { sessionLive = null } = {}) {
 // (folder names joined by |), `workspace` (a file extension). Without the list the first scan says so once.
 const SIG = { ownerapp: [], devimage: [], devbrowser: [], rebuilt: [], rebuiltfile: [], workspace: [] };
 let SIG_ABSENT = null;
-/** The machine's rows from the text of its list (null: absent); a bad row is skipped. */
+let NO_GUARD = null;
+/** The machine's rows from the text of its list (null: absent); a bad row is skipped. SAFETY: the `ownerapp` rows are the guard
+ *  that keeps the owner's editor, shell and OS services (and what they started) out of the stop list; without them the scanner
+ *  lists no stray process at all and says so once (`no scan-signatures: no process listed`). */
 export function useScanSignatures(text, { warn } = {}) {
   for (const k of Object.keys(SIG)) SIG[k] = [];
   SIG_ABSENT = text === null || text === undefined ? absentNote('scan-signatures.txt', warn) : null;
+  let said = false;
+  NO_GUARD = () => { if (!said) { said = true; (warn ?? ((m) => process.stderr.write(`${m}\n`)))('no scan-signatures: no process listed'); } };
   for (const l of String(text ?? '').split(/\r?\n/)) {
     const [kind, ...rest] = l.split('\t'); const v = rest.join('\t').trim();
     if (!Object.hasOwn(SIG, kind) || !v) continue;
@@ -128,6 +133,7 @@ export function sessionProcess(r, procs) {
 
 /** Old dev tools nobody owns, one item per tree. Always an answer for the owner: the audit showed how a parent chain lies. */
 export function findOrphans(table, { now, sessionPids, busyRepos, held = new Set() }) {
+  if (!SIG.ownerapp.length) { NO_GUARD?.(); return []; } // no guard for the owner's own processes: offer no kill
   const busy = busyRepos.map(slashed);
   const orphan = (p) => isDev(p) && !held.has(p.pid) && (now - p.startedMs) / 60000 > ORPHAN_MIN && !ownerOf(p, table, sessionPids) && !busy.some((r) => slashed(p.cmd).includes(r))
     && !treeOf(p, table).some((c) => sessionPids.has(c.pid)); // stopping a tree takes everything under it
