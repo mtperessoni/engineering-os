@@ -123,7 +123,7 @@ function audit(dir, rel) {
   // RUN-ART-15: raw output belongs in <tmp>; a large text file is named for the author, never counted as a problem.
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? walk(path.join(d, x.name)) : [path.join(d, x.name)]));
   for (const f of walk(dir)) {
-    // Raw output of any text kind (a Playwright JSON or HTML report included); the core files are the record itself.
+    // Raw output of any text kind (a Zorkrun JSON or HTML report included); the core files are the record itself.
     if (!/\.(txt|log|out|json|html|md)$/i.test(f) || CORE_FILES.includes(path.relative(dir, f))) continue;
     const kb = Math.round(fs.statSync(f).size / 1024);
     if (kb > LARGE_TEXT_KB) notes.push(`${path.relative(dir, f).split(path.sep).join('/')} is ${kb} KB of text: keep the summary, raw output stays in <tmp> (RUN-ART-15)`);

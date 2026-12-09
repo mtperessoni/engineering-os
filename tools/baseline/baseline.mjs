@@ -131,7 +131,7 @@ export function ownerPrompts(lines) {
 
 const LEFT_RE = /what('?s| is| else)?( is)? (left|remaining)|what remains|o que (ainda )?(falta|resta)|quanto falta|ainda falta|como (est[áa]|anda)\b|^\W*status( update)?\W*$|any (update|progress)|where (are|were) we|em que p[oe]nto|andamento|^\W*e agora\W*$|\bdone yet\b|j[áa] (terminou|acabou)/i;
 const ALREADY_RE = /already (told|said|mentioned|gave|set|have)|j[áa] (te )?(falei|disse|informei|passei|mandei)|como (eu )?(disse|falei)|as i (said|told|mentioned)|i (told|said) you|de novo|\bagain\b|novamente|outra vez|lembra/i;
-const ENVFACT_RE = /\bport[ao]?\b|\burl\b|login|senha|password|credential|credencial|\.env|\bbranch\b|worktree|node_modules|redis|docker|\be2e\b|playwright|token|cookie|\bauth|usu[áa]rio|username|ambiente|environment|localhost|\bssh\b|\bvpn\b|node version/i;
+const ENVFACT_RE = /\bport[ao]?\b|\burl\b|login|senha|password|credential|credencial|\.env|\bbranch\b|worktree|node_modules|redis|docker|\be2e\b|browser tests?|token|cookie|\bauth|usu[áa]rio|username|ambiente|environment|localhost|\bssh\b|\bvpn\b|node version/i;
 const ASK_RE = /reproduc|reproduz|diagnos|diagn[óo]stic|\bfix|corrig|resolv|investig|\bbugs?\b/i;
 const KEY_RE = /\b[A-Z][A-Z0-9]{1,9}-\d{1,6}\b/;
 const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;

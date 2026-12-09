@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { useSkillKinds } from '../scan/usecases.mjs';
 import { firstTurn, transcriptDirs, promptCounts, ownerPrompts, isBugSession, run, tokensOf, SOURCES, SOURCE_LABEL, UNATTRIBUTED } from './baseline.mjs';
+
+// Core knows no tracker tool by name: the tracker row is a fixture of the scan, read the way the tool reads the machine list.
+useSkillKinds(fs.readFileSync(path.join(import.meta.dirname, '..', 'scan', 'fixtures', 'skill-kinds.txt'), 'utf8'));
 
 const T = { timeout: 15000 };
 const ts = (d, m) => new Date(Date.UTC(2026, 9, d, 9, m)).toISOString();
@@ -92,7 +96,7 @@ function sandbox() {
   proj('a', 'confidential', 'C:/src/alpha-*'); proj('b', 'confidential', 'C:/src/beta'); proj('c', 'restricted', 'C:/src/gamma');
   const put = (dir, id, lines) => { fs.mkdirSync(path.join(tr, dir), { recursive: true }); fs.writeFileSync(path.join(tr, dir, id + '.jsonl'), lines.join('\n') + '\n'); };
   // A: 12 sessions; the last 11 are bug sessions of the ticket pair XY-1..XY-11, plus one resume of XY-11.
-  const tracker = (d, m, key) => JSON.stringify({ type: 'assistant', timestamp: ts(d, m), message: { id: 'tk' + d + key, content: [{ type: 'tool_use', id: 'tu' + d, name: 'mcp__jira__getJiraIssue', input: { issueIdOrKey: key } }] } });
+  const tracker = (d, m, key) => JSON.stringify({ type: 'assistant', timestamp: ts(d, m), message: { id: 'tk' + d + key, content: [{ type: 'tool_use', id: 'tu' + d, name: 'mcp__zorkissue__get_issue', input: { issueIdOrKey: key } }] } });
   for (let i = 1; i <= 12; i++) {
     const key = `XY-${Math.min(i, 11)}`;
     const lines = session({ day: i, total: 5000 + i, prompt: i === 12 ? 'continue the work please' : `please reproduce and fix ${key} now`, extra: [tracker(i, 3, key), human(i, 10 + i, 'what is left?'), assistant(i, 12 + i, 'm9' + i, { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 100, output_tokens: 10 })] });

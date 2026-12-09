@@ -226,7 +226,7 @@ test('plan 057 review: every later fix has an owner, and the build lines pass th
   assert.doesNotMatch(skill().slice(skill().indexOf('## Map'), skill().indexOf('## Plan')), /Do it yourself/);
 });
 
-// Plan 056 slice 5: of 6 recorded runs, 3 condensed the ACs, 3 closed a proxy-proved AC as met, and 2 of 3 with a Figma
+// Plan 056 slice 5: of 6 recorded runs, 3 condensed the ACs, 3 closed a proxy-proved AC as met, and 2 of 3 with a Zorkdesign
 // frame compared no capture (one built with the design binding blocked).
 const shared = (f) => fs.readFileSync(path.join(CORE, 'playbooks', '_shared', f), 'utf8');
 const owner = /an `answer` line without `assumed: true`/;
@@ -247,7 +247,7 @@ test('plan 056: a proof through another flow stays open until the owner answers'
 });
 
 // Plan 059 (the owner, 2026-11-18): the layout still matches the frame (plan 056's O1); a frame's differences are one
-// question, and rendering noise is not a difference, so a Figma-linked ticket does not flood the ship sheet.
+// question, and rendering noise is not a difference, so a Zorkdesign-linked ticket does not flood the ship sheet.
 test('plan 056: a linked frame needs a capture, and its differences are one numbered question per frame', T, () => {
   const capture = shared('ac-verify.md').split('\n').find((l) => l.startsWith('| `capture` |'));
   assert.match(capture, /required when the ticket links a frame/);

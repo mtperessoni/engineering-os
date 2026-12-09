@@ -71,13 +71,13 @@ test('copies the record of work and leaves out regenerable output, credentials a
 test('leaves out an e2e kit\'s installed dependencies and any .env file, keeping the kit itself (plan 067)', T, () => {
   const vault = fixtureVault(); const dest = tmp();
   const kit = path.join(vault, 'projects', 'a', 'e2e-kit');
-  for (const [rel, body] of [['playwright.config.ts', 'x'], ['node_modules/pkg/index.js', 'x'], ['.env', 'E2E_PASS=secret'], ['.env.local', 'x'], ['.envrc', 'x']]) {
+  for (const [rel, body] of [['zorkrun.config.ts', 'x'], ['node_modules/pkg/index.js', 'x'], ['.env', 'E2E_PASS=secret'], ['.env.local', 'x'], ['.envrc', 'x']]) {
     fs.mkdirSync(path.dirname(path.join(kit, rel)), { recursive: true });
     fs.writeFileSync(path.join(kit, rel), body);
   }
   const r = snapshot({ vault, dest, now: NOW });
   const got = listTree(path.join(dest, r.stamp)).filter((f) => f.startsWith('projects/a/e2e-kit/'));
-  assert.deepEqual(got, ['projects/a/e2e-kit/playwright.config.ts']);
+  assert.deepEqual(got, ['projects/a/e2e-kit/zorkrun.config.ts']);
 });
 
 test('refuses a destination inside the Vault', T, () => {

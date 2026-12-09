@@ -203,7 +203,7 @@ test('browserFacts: a sentence quoting the rule is no label, and a script naming
   const kit = use('PowerShell', { command: 'Set-Location kit; npm run run -- specs/x.spec.ts' });
   assert.equal(browserFacts([quote, grep.rec]).label, null);
   // The shapes real returns use.
-  assert.deepEqual(browserFacts([say('- **browser: used** (Playwright specs, headless).')]).label, { used: true, reason: '(Playwright specs, headless).' });
+  assert.deepEqual(browserFacts([say('- **browser: used** (Zorkrun specs, headless).')]).label, { used: true, reason: '(Zorkrun specs, headless).' });
   assert.deepEqual(browserFacts([say("- **browser: not used.** The FE can't be served on :3000.")]).label, { used: false, reason: "The FE can't be served on :3000." });
   assert.deepEqual(browserFacts([say('browser: not used, reruns of saved specs only')]).label, { used: false, reason: 'reruns of saved specs only' });
   assert.equal(browserFacts([grep.rec]).runs, 0);

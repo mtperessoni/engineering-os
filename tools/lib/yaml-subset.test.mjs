@@ -16,7 +16,7 @@ remote: local-only
 related: []
 bindings:
   pr_base: { fe: main, bff: release }
-  tracker: { kind: jira, key: ACME }
+  tracker: { kind: quux, key: ACME }
   limits:
     retries: 3
     headed: true

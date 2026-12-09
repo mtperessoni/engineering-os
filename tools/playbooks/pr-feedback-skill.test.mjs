@@ -29,7 +29,7 @@ test('it loads no run machinery', T, () => {
 
 test('it reads the PR host facts from their one place', T, () => {
   assert.match(skill(), /shared\/host-<pr_host>\.md/);
-  for (const host of ['bitbucket', 'github']) assert.ok(fs.existsSync(path.join(CORE, 'playbooks', '_shared', `host-${host}.md`)), host);
+  assert.ok(fs.readdirSync(path.join(CORE, 'playbooks', '_shared')).filter((f) => /^host-.+\.md$/.test(f)).length >= 2, 'one host procedure per PR host');
 });
 
 test('e2e is the exception and the suite follows a broken test', T, () => {

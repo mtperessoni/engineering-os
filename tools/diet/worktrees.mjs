@@ -30,7 +30,7 @@ export function existingBase(repo, candidates) {
   return null;
 }
 
-const E2E_SKIP = /(^|\/)(node_modules|\.auth|test-results|playwright-report|\.cache)(\/|$)|storageState/i;
+const E2E_SKIP = /(^|\/)(node_modules|\.auth|test-results|[\w-]+-report|\.cache)(\/|$)|storageState/i;
 /** Git-ignored files under an e2e folder (specs and harness files), never auth state or results. */
 export function ignoredE2e(wt) {
   // --directory collapses an ignored folder (a real node_modules, ...) into one entry, so the walk stays cheap; only e2e folders are expanded.

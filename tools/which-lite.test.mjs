@@ -34,8 +34,8 @@ const projA = (extra = '') => `id: alpha\nname: "Alpha"\nsensitivity: confidenti
 const projB = 'id: bravo\nname: "Bravo"\nsensitivity: restricted\nconfidential_terms: [secretbravo]\nrepos:\n  main: { remote: "example.org/team/bravo", paths: ["C:/nowhere/bravo"] }\n';
 
 test('normRemote and pathMatches', T, () => {
-  assert.equal(normRemote('https://user@Bitbucket.org/Team/Repo.git'), 'bitbucket.org/team/repo');
-  assert.equal(normRemote('git@bitbucket.org:Team/Repo.git'), 'bitbucket.org/team/repo');
+  assert.equal(normRemote('https://user@Zorkhost.org/Team/Repo.git'), 'zorkhost.org/team/repo');
+  assert.equal(normRemote('git@zorkhost.org:Team/Repo.git'), 'zorkhost.org/team/repo');
   assert.ok(pathMatches('C:/Work/projx-*', 'c:\\Work\\projx-ABC-1'));
   assert.ok(pathMatches('C:/Work/projx-client', 'C:/Work/projx-client/libs/x'));
   assert.ok(!pathMatches('C:/Work/projx-client', 'C:/Work/projx-clientele'));
@@ -109,7 +109,7 @@ test('an ambiguous match prints no ids and exits non-zero', T, () => {
 // ---- v0.3 resolver (plan 002 §3): hint, workspace roots, --locate, Vault location, no `paths:` ----
 const SCRIPT_ENV = () => { const e = { ...process.env }; delete e.EOS_VAULT; delete e.EOS_CORE; return e; };
 const runArgs = (args, env = SCRIPT_ENV()) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env });
-const projAlpha = 'id: alpha\nname: "Alpha"\nsensitivity: confidential\nconfidential_terms: [secretalpha]\nrepos:\n  fe: { remote: "example.org/team/alpha-fe" }\n  bff: { remote: "example.org/team/alpha-bff" }\nbindings:\n  tracker: { kind: jira, key_prefix: ALP }\n';
+const projAlpha = 'id: alpha\nname: "Alpha"\nsensitivity: confidential\nconfidential_terms: [secretalpha]\nrepos:\n  fe: { remote: "example.org/team/alpha-fe" }\n  bff: { remote: "example.org/team/alpha-bff" }\nbindings:\n  tracker: { kind: quux, key_prefix: ALP }\n';
 const projBravo = 'id: bravo\nname: "Bravo"\nsensitivity: restricted\nconfidential_terms: [secretbravo]\nrepos:\n  main: { remote: "example.org/team/bravo" }\nbindings:\n  tracker: { kind: none }\n';
 const vault2 = () => vaultWith({ a: projAlpha, b: projBravo });
 const lines = (r) => r.stdout.trim().split('\n');
@@ -210,7 +210,7 @@ test('a URL hint for an unregistered repository is a note when the directory res
 // Fix round 3: a tracker URL is a ticket key, not a repository.
 test('a tracker URL hint yields its ticket key (browse/<KEY> or the last segment) and never reads as a repository', T, () => {
   const v = vault2();
-  for (const hint of ['https://tracker.example/browse/ALP-5461', 'https://tracker.example/browse/ALP-5461?focusedId=1', 'https://tracker.example/jira/issue/alp-12/']) {
+  for (const hint of ['https://tracker.example/browse/ALP-5461', 'https://tracker.example/browse/ALP-5461?focusedId=1', 'https://tracker.example/quux/issue/alp-12/']) {
     const r = runArgs(['--vault', v, '--cwd', tmp(), '--hint', hint]);
     assert.equal(r.status, 0, `${hint}: ${r.stderr}`);
     assert.equal(lines(r)[0], 'id: alpha');

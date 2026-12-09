@@ -40,7 +40,7 @@ export const RULES = [
 
 // Restatements kept on purpose: a file pattern, the rule's id (or `dup-sentence`), and why.
 export const KEEP = [
-  { rule: 'dup-sentence', re: /^playbooks\/_shared\/host-(github|bitbucket)\.md$/,
+  { rule: 'dup-sentence', re: /^playbooks\/_shared\/host-[a-z]+\.md$/,
     why: 'a run reads only the host file its project binds, so each host file stays whole' },
   { rule: 'dup-sentence', re: /^playbooks\/(bug-resolution|feature-development|ticket-tester|pr-review)\/assets\/[\w-]+-brief\.md$/,
     why: 'a brief is rendered whole as one subagent\'s prompt, and that subagent reads no other brief' },
@@ -56,7 +56,7 @@ export const KEEP = [
     why: 'an agent file is its subagent\'s whole system prompt, and a subagent loads only its own type' },
   { rule: 'dup-sentence', re: /^playbooks\/e2e-kit\/(references\/api-kit|assets\/kit-template\/docs\/capabilities\/api)\.md$/,
     why: 'the kit template is copied whole into the project\'s kit, whose readers never open Core\'s references' },
-  { rule: 'dup-sentence', re: /^playbooks\/product-ticket\/references\/tracker-(jira|clickup)\.md$/,
+  { rule: 'dup-sentence', re: /^playbooks\/product-ticket\/references\/tracker-[a-z]+\.md$/,
     why: 'a run reads only the tracker file its project binds, so each tracker file stays whole' },
   { rule: 'ceiling', re: /^playbooks\/((bug-resolution|feature-development|ticket-tester|pr-review)\/assets\/[\w-]+-brief|_shared\/qa-brief|_shared\/qa)\.md$/,
     why: 'the brief is the subagent\'s prompt, and a ceiling not stated there as a count was passed (limits.md §1: reports at 62 to 110 calls)' },

@@ -84,7 +84,7 @@ export function renderProposal(ctx, { detail = false } = {}) {
     'Eligible means the worktree HEAD is an ancestor of the project\'s base branch and `git status` is empty. A squash merge leaves no ancestry, so such a worktree stays on the kept list with a hint when its remote branch is gone: you can confirm and move it. Git-ignored e2e specs of eligible worktrees are listed in the file for archiving to Vault `projects/<id>/archive/e2e/` (gitleaks first, F19). Removal follows the 0.5a junction-safe recipe, one worktree at a time, only on your yes.', '');
 
   out.push('## 8. Finding for slice 2.7: do two worktrees of one project share one memory folder?', '',
-    `Installed harness: Claude Code 2.1.318 (VS Code extension). **Answer: not proven by the corpus, and the two sources disagree in wording; treat as UNKNOWN and settle it with the 5-minute test below before 2.7 is designed.**`, '',
+    `Installed harness: Claude Code 2.1.318 (an editor extension). **Answer: not proven by the corpus, and the two sources disagree in wording; treat as UNKNOWN and settle it with the 5-minute test below before 2.7 is designed.**`, '',
     table(['Project', 'Main-checkout folder has memory', 'Worktree transcript folders', 'Of those, with their own memory folder'],
       PROJECTS.map((id) => [L(id), facts[id].mainHasMemory ? 'yes' : 'no', facts[id].worktreeTranscriptFolders, facts[id].worktreeFoldersWithMemory])), '',
     '- No worktree of A, B or C that has its own transcript folder has a memory folder of its own, while each main checkout has one. That fits "worktrees share the main checkout\'s memory", but a worktree session that never saved a note would look the same.',

@@ -31,7 +31,7 @@ export const commit = (cwd, msg = 'test', e = env) => gitr(cwd, ['commit', '-q',
 export const read = (p) => fs.readFileSync(p, 'utf8');
 
 export const project = (id, { terms = [], key, remote = 'allowed', sens = 'confidential', related = [] } = {}) =>
-  `id: ${id}\nname: "Fixture ${id}"\nsensitivity: ${sens}\nconfidential_terms: [${terms.join(', ')}]\nremote: ${remote}\nrelated: [${related.join(', ')}]\nbindings:\n  tracker: { kind: jira, key: ${key} }\noverrides: {}\n`;
+  `id: ${id}\nname: "Fixture ${id}"\nsensitivity: ${sens}\nconfidential_terms: [${terms.join(', ')}]\nremote: ${remote}\nrelated: [${related.join(', ')}]\nbindings:\n  tracker: { kind: quux, key: ${key} }\noverrides: {}\n`;
 
 export const FIXTURES = {
   a: { terms: ['alphaco'], key: 'ALP' },

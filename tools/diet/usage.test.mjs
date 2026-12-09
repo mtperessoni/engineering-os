@@ -16,7 +16,7 @@ const user = (uuid, ts, content) => JSON.stringify({ parentUuid: 'p', type: 'use
 test('extracts Skill, Agent, MCP and typed-command uses, each once', T, () => {
   const lines = [
     asst('a', '2026-10-01T10:00:00Z', [{ name: 'Skill', input: { skill: 'worklog', args: 'x' } }, { name: 'Agent', input: { subagent_type: 'my-ticket' } }, { name: 'Agent', input: {} }]),
-    asst('b', '2026-10-02T10:00:00Z', [{ name: 'mcp__playwright__browser_click' }, { name: 'mcp__claude_ai_ClickUp__clickup_search' }, { name: 'Bash' }]),
+    asst('b', '2026-10-02T10:00:00Z', [{ name: 'mcp__zorkrun__browser_click' }, { name: 'mcp__claude_ai_Zork__zork_search' }, { name: 'Bash' }]),
     user('u1', '2026-10-03T10:00:00Z', '<command-name>/my-sdd</command-name>\n<command-args>T-1</command-args>'),
     user('u2', '2026-10-03T10:01:00Z', [{ type: 'text', text: '<command-name>skill-creator:skill-creator</command-name>' }]),
     asst('a', '2026-10-01T10:00:00Z', [{ name: 'Skill', input: { skill: 'worklog' } }]), // same tool_use id: counted once
@@ -28,7 +28,7 @@ test('extracts Skill, Agent, MCP and typed-command uses, each once', T, () => {
   const key = (x) => `${x.kind}:${x.name}${x.tool ? ':' + x.tool : ''}`;
   assert.deepEqual(u.map(key).sort(), [
     'agent:general-purpose', 'agent:my-ticket', 'command:my-sdd', 'command:skill-creator:skill-creator',
-    'mcp:claude_ai_ClickUp:clickup_search', 'mcp:playwright:browser_click', 'skill:worklog', 'invoked:worklog'].sort());
+    'mcp:claude_ai_Zork:zork_search', 'mcp:zorkrun:browser_click', 'skill:worklog', 'invoked:worklog'].sort());
 });
 
 test('counts, sessions and the last-used date accumulate per name and per group', T, () => {

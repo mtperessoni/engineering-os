@@ -179,7 +179,8 @@ test('every Core playbook keeps the v0 contract and installs idempotently', T, (
   const names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'SKILL.md'))).map((d) => d.name);
   assert.ok(names.includes('bug-resolution'));
   assert.ok(!names.includes('_shared'), '_shared is not a playbook');
-  for (const f of ['run-contract.md', 'state.yaml', 'host-bitbucket.md', 'host-github.md']) assert.ok(fs.existsSync(path.join(root, '_shared', f)), `_shared/${f} exists`);
+  for (const f of ['run-contract.md', 'state.yaml']) assert.ok(fs.existsSync(path.join(root, '_shared', f)), `_shared/${f} exists`);
+  assert.ok(fs.readdirSync(path.join(root, '_shared')).filter((f) => /^host-.+\.md$/.test(f)).length >= 2, '_shared holds a host procedure per PR host');
   assert.ok(!fs.existsSync(path.join(root, '_shared', 'state.md')), '_shared/state.md is replaced by state.yaml and ledger.jsonl');
   for (const name of names) {
     const src = path.join(root, name);
