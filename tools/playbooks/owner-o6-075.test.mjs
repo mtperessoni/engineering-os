@@ -14,8 +14,12 @@ test('O6: green last is written once, in ac-verify §1a, and cited from ticket-t
   const a = pb('_shared', 'ac-verify.md');
   const green = a.split('\n').find((l) => l.startsWith('- **Green last**')) ?? '';
   assert.match(green, /every spec that proves a criterion of the ticket or of the change passes in N of N headless runs at HEAD \(N at least 3; a bug uses its reproduction's N\)/);
-  assert.match(green, /Only an existing spec that proves an adjacent row, with a stable record \(an earlier result that stands, §3\), passes once/);
+  assert.match(green, /An existing spec passes once only with a stable record \(an earlier result that stands, §3, at an equivalent commit\): the spec of an adjacent row, or a dev run's spec on a criterion row whose record is its N of N at that commit/);
   assert.match(green, /no such record/);
+  // The three places agree: §1a counts, §3 says "not rerun at the commit it names", the dev run's proof cites §1a.
+  assert.match(a, /cited as `reused: <run> <evidence ID>`, not rerun at the commit it names \(the subject commit still gets §1a's one run\)/);
+  assert.doesNotMatch(a, /`reused: <run> <evidence ID>`, never rerun/);
+  assert.match(pb('ticket-tester', 'references', 'checks-and-proofs.md'), /the spec is stable, and `shared\/ac-verify\.md` §1a counts its runs/);
   const p = pb('ticket-tester', 'references', 'phases', 'p2-p4-prove.md');
   assert.match(p, /counted as `shared\/ac-verify\.md` §1a says/);
   assert.doesNotMatch(p, /once for an existing spec/, 'step 17 keeps no copy of the count');

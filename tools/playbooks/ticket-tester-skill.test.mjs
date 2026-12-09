@@ -146,7 +146,7 @@ test('the dev run of the subject is a source, and its stable specs run once', T,
   const plan = read(SKILL, 'references', 'test-plan.md');
   assert.match(plan, /\| `dev` \|/);
   const proofs = read(SKILL, 'references', 'checks-and-proofs.md');
-  assert.match(proofs, /recorded it passing N of N .* runs once where that record holds/);
+  assert.match(proofs, /recorded it passing N of N .* §1a counts its runs: once in each runner project[^\n]* where that record holds, N of N where it lacks/);
   assert.match(proofs, /`reused: <dev run> <its evidence ID> <result>, base <same \| equivalent at <commit>>`/);
   assert.match(proofs, /mobile only when the screen is reachable at the mobile viewport/);
   const prove = read(SKILL, 'references', 'phases', 'p2-p4-prove.md');
