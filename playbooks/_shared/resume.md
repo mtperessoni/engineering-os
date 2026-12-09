@@ -1,6 +1,6 @@
 # Resume: pick a run up in a new session
 
-Read when: the start finds an open run of this playbook and subject, or the previous run closed `partial` or `abandoned`. A fresh run never reads it.
+Read when: the start finds an open run of this playbook and subject, or the previous run closed `partial` or `abandoned`, or the opening request names a run folder for an evaluation, or the subject has a run named `<playbook>-r<N>`. An ordinary fresh run never reads it.
 Pointed to by the Re-entry rule of `shared/run-contract.md`, which holds the rest of the contract.
 
 A session can end at any moment, so nothing waits for a handoff written at the end: what the run left is its ledger, its files at their layout paths and git. Read only what they point to, by range; never the whole run folder or ledger. The run state and git win over recollection.
@@ -30,3 +30,9 @@ The first progress line says `resumed at <phase>`, what is reused and what runs 
 ## 4. A previous run closed partial or abandoned
 
 It hands over its record, never its authority: read its `handoff` and, when it wrote one, the Not done of its `final-message.md`; its `side_effect` lines count, so before an action is repeated `has` runs on its ledger too and, following `previous:` while each run closed the same way, on theirs; its `handoff.decisions` go under Defaults taken and answer no gate of this run; its results stand only as the playbook's own continuation rule says, else they run again.
+
+## 5. What `ledger.mjs new` looks at, old run names, an evaluation
+
+- **What it looks at**: `<artifacts>/<subject>/runs/<playbook>-*/state.yaml`, old `-r<N>` and new ids alike. Status `active`, `waiting-human`, `waiting-review` (the environment forced a hand-back while a reviewer was running) or `blocked` is open; `done`, `partial` and `abandoned` are closed.
+- **Old run names**: runs of the old form `<playbook>-r<N>` (with `run: r<N>`) stay readable everywhere; nothing renames them.
+- **Evaluation override**: when the opening request names the run folder for an evaluation, that folder is `<run>` (its name need not follow the contract's pattern; `state.yaml` still carries `playbook`, `subject` and `run`), and the run writes no Vault file outside it (contract §10, `shared/dod.md` §4). The standing answers of such a request are `shared/sheets.md` §5a's.
