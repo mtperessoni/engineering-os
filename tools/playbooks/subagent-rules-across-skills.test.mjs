@@ -208,7 +208,8 @@ test('QA reuses an earlier base result only where it cannot hide a cause, and Co
   assert.match(read('_shared', 'ac-verify.md'), /N of N headless runs at HEAD \(N at least 3; a bug uses its reproduction's N\)/);
   assert.match(read('bug-resolution', 'references', 'reproduction.md'), /N = max\(3, the k of the reproduction\)/);
   const q = read('_shared', 'qa.md');
-  assert.match(q, /At another base it reuses only `differs`, which can only count the finding as caused by the change/);
+  assert.match(q, /reuses that result as `shared\/ac-verify\.md` §3 says an earlier result stands/);
+  assert.match(read('_shared', 'ac-verify.md'), /only a result that counts the failure as caused by the change stands/);
   assert.match(q, /\*\*The judge\*\*, only when the QA subagent returned a finding: with none/);
   const w = read('_shared', 'workspace.md');
   assert.doesNotMatch(w, /Okta|port 3000/, 'a repository fact lives in its environment map, not in Core');
