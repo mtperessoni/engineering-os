@@ -30,7 +30,7 @@ Below, `<cron>` is `node "$EOS_CORE/tools/cron/cron.mjs"` and `<repo>` is the pr
 
 - This session sends nothing out. A job posts comments only when its file sets `publishes: true`, which the owner chose on its decision sheet: the R-OUT-01 exception for scheduled jobs in `rules/index.md`. No job approves, requests changes or merges. The runner denies those in every headless run, and posting as well while `publishes` is false (`GUARD` and its host twins in `tools/cron/runner.mjs`).
 - No secret in a job file, because it lives in the project: `validateJob` refuses one, so the file names the credential variables and their values stay in the owner's user variables or the Engineering OS secrets file.
-- `allowedTools` lists exactly what the job's skill or agent uses, never every shell command, because the job runs unattended. `validateJob` refuses an empty list; a wildcard is prose only; slice 4 of plan 078 adds that refusal to `validateJob`.
+- `allowedTools` lists exactly what the job's skill or agent uses, never every shell command, because the job runs unattended. `validateJob` refuses an empty list, a bare `*` and a shell tool with no scoped command.
 - When `sync` refuses a job, fix the job's field, never the validator, because the validator is a safety net ([R-SAFE-01]).
 - A job's `cwd` is a worktree dedicated to it, never the owner's checkout, because each start fast-forwards its tree. Prose only.
 
