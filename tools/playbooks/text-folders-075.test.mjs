@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadToolTerms, toolTermLines } from './tool-terms.mjs';
 
 const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -47,28 +48,34 @@ test('the entry phase of ticket-tester, pr-review and doc-audit reads named cont
 });
 
 // Slices 10a and 10b: dated stories and tool, vendor and ecosystem names leave the rule text of these folders (adapters stay).
-test('the ticket-tester rule text names no vendor, personal tool path, runner, mobile width or dated story', T, () => {
+test('the ticket-tester rule text names no machine-local tool term and no dated story', T, (t) => {
+  const terms = loadToolTerms();
+  if (!terms) t.diagnostic('no machine-local tool-term list: the vendor-name part of this check is skipped here');
   const dir = path.join(CORE, 'playbooks', 'ticket-tester');
   const files = [];
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.md') && files.push(path.join(d, e.name))));
   walk(dir);
   for (const f of files.filter((x) => !x.endsWith('SKILL.md'))) {
     const t = fs.readFileSync(f, 'utf8');
-    assert.doesNotMatch(t, /Confluence|\.claude\/my-workflow|Docker Desktop|Playwright|`SUCCESSFUL`|390 pixels|package\.json|a jest,|^.*Why: on 20\d\d-|Why: one audited run/m, path.relative(CORE, f));
+    assert.doesNotMatch(t, /^.*Why: on 20\d\d-|Why: one audited run/m, path.relative(CORE, f));
+    const lines = toolTermLines(terms, path.relative(CORE, f), t);
+    assert.deepEqual(lines, [], `${path.relative(CORE, f)}: a machine-local tool term (value withheld) on line(s) ${lines.join(', ')}`);
   }
   assert.match(pb('ticket-tester', 'references', 'checks-and-proofs.md'), /Every status the host adapter reads as green/);
   assert.match(pb('ticket-tester', 'references', 'checks-and-proofs.md'), /viewports come from the project maps and the design's frames, and a silent map is an open question at the plan/);
   assert.match(pb('ticket-tester', 'references', 'test-plan.md'), /the grooming state of the ticket, where the project's map names it/);
 });
 
-test('the workspace tool and the dependency folder are generic in start-work, pr-feedback, alert-resolution and the agents', T, () => {
+test('the workspace tool and the dependency folder are generic in start-work, pr-feedback, alert-resolution and the agents', T, (tc) => {
+  const terms = loadToolTerms();
+  if (!terms) tc.diagnostic('no machine-local tool-term list: the vendor-name part of this check is skipped here');
   assert.match(pb('start-work', 'SKILL.md'), /ask the owner to reopen the session in that project/);
   assert.match(pb('alert-resolution', 'references', 'idle-sessions.md'), /its tab in the owner's workspace tool stays open/);
   assert.match(pb('pr-feedback', 'SKILL.md'), /the owner made it in their workspace tool for this ticket/);
   for (const a of ['eos-executor.md', 'eos-investigator.md']) {
     const t = fs.readFileSync(path.join(CORE, 'agents', a), 'utf8');
     assert.match(t, /the main checkout's installed dependencies/, a);
-    assert.doesNotMatch(t, /node_modules|`redis`/, a);
+    assert.deepEqual(toolTermLines(terms, `agents/${a}`, t), [], `${a}: a machine-local tool term (value withheld)`);
   }
-  for (const f of [['start-work', 'SKILL.md'], ['alert-resolution', 'references', 'idle-sessions.md']]) assert.doesNotMatch(pb(...f), /VS Code|Orca/, f.join('/'));
+  for (const f of [['start-work', 'SKILL.md'], ['alert-resolution', 'references', 'idle-sessions.md']]) assert.deepEqual(toolTermLines(terms, `playbooks/${f.join('/')}`, pb(...f)), [], `${f.join('/')}: a machine-local tool term (value withheld)`);
 });

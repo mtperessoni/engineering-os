@@ -14,7 +14,7 @@ Facts (shared/outward.md §3)
 - Defaults taken and deviations since the go-ahead:
   - {each default, with the fact it rests on} ({label}, {evidence ID});
   - {each `deviation: true` line written since the G2 answer} ({label}, E-{step}-dev-{n});
-  - {or: none, by the deviation check of contract §7} ({label}, {its evidence ID}).
+  - {or: none, from the gate snapshot (contract §7)} ({label}, {its evidence ID}).
 - Outward so far: {count of side_effect lines by action, or none} ({label}, E-G5-snap).
 - Tracker: {ticket comment offered below | no tracker bound} ({label}, E-S3).
 - Time: {minutes since the G2 answer} of the go-ahead estimate {min} ({label}, E-G5-snap, E-G2 for the approved estimate).
