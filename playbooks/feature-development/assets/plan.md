@@ -13,7 +13,7 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 **Open questions** (a list of defaults, each with a one-line reason: reply ok to take them all, or only the numbers you change; the owner-decides ones and those that change what is built come first):
 1. {Question.} Default A: {one-line reason}. A) {option} B) {option}
 {Each AC whose data or identity the map could not name is a question here, never found in Tests.}
-{A question whose recommended option goes against the owner's words in the request (the request says "exactly like the design" and the ticket's copy differs) is written with "(owner decides)" in place of a recommendation, so an "ok" does not take it.}
+{A question where the ticket's criteria and the owner's words or the design disagree (the request says "exactly like the design" and the ticket's copy differs) is written with "(owner decides)" in place of a recommendation, whichever option looks better, so an "ok" does not take it.}
 
 {No open question: write "none" and "Reply ok to start."}
 

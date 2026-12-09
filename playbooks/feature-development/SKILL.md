@@ -52,7 +52,7 @@ The three proof bars are [R-PROOF-01]'s. Each item leaves its evidence in the ru
 - A branch the host moved (a base sync) is merged, never rebased or forced, and the proof reruns at the merged HEAD, since a proof at the old HEAD is not of what ships (EFF-30; plan 076 audit).
 - The machine is shared: a held port is waited for before asking, worktrees stay until the owner's cleanup, a service another session uses stays up (EFF-32).
 - A subagent sent a fix or a re-test is continued by its ID, never replaced, so it does not rebuild its context on a long thread (EFF-22, EFF-34).
-- A recommended option that goes against the owner's words (the request says "exactly like the design", the ticket's copy differs) is marked "owner decides" on the plan, so an "ok" does not take it (plan 061).
+- When the ticket's criteria and the owner's words or the design disagree (the request says "exactly like the design", the ticket's copy differs), every option departs from one of them, so the question is marked "owner decides" with no recommendation, and an "ok" does not take it (plan 061; plan 076's eval: recommending the design's copy let an "ok" rewrite a criterion).
 
 ## Stops
 
