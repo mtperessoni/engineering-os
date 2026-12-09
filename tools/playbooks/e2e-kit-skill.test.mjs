@@ -72,7 +72,8 @@ test('a rejected login fails the setup, and quarantine runs only on its own proj
 
 test('a repository that tracks a suite gets only the catalog, and the sheet comes before any write', T, () => {
   const s = read('SKILL.md');
-  assert.match(s.split('## 3. Harvest')[1], /for a tracked suite only steps 2, 3 and 9/, 'a later harvest keeps out of the client repository too');
+  // Plan 078: the hard limit is guarded, not the wording of the steps (outcome-contract §6).
+  assert.match(s.split('## Hard limits')[1].split('## Gotchas')[0], /Nothing is written in a client repository: a tracked suite gets only the catalog/, 'a build or harvest keeps out of the client repository');
   const at = (x) => { const i = s.indexOf(x); assert.ok(i >= 0, x); return i; };
   assert.ok(at('**G-KIT sheet**') < at('**Scaffold**'), 'the owner sees the plan before the kit is written');
 });

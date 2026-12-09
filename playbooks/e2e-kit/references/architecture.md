@@ -1,6 +1,6 @@
 # Architecture of an e2e kit
 
-Read when: `build` scaffolds a kit, `harvest` turns run specs into kit code, or a run writes a spec in a bound kit and needs the kit's conventions. The research behind it: Playwright's docs and practitioner sources, 2026-11-26 (plan 067).
+Read when: `build` scaffolds a kit, `harvest` turns run specs into kit code, or a run writes a spec in a bound kit and needs the kit's conventions. These are the runner's conventions (the kit is its Playwright adapter, `SKILL.md`); the research behind them: the runner's docs and practitioner sources, 2026-11-26 (plan 067).
 
 Contents: 1 Principles · 2 Layout · 3 Logins · 4 Fixtures and page objects · 5 Locators and waits · 6 Data · 7 Speed · 8 Stability · 9 Anti-patterns
 
@@ -35,7 +35,7 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/specs/smoke.spec.ts` | the kit's health check, `@smoke`: every identity signed in |
 | `assets/kit-template/scripts/check-kit.mjs` | `npm run check`'s second half: which capabilities are adapted; every spec, helper, recipe and page object the catalog names exists; no spec uses an index locator or an identity `identities.ts` lacks; no template placeholder is left in a doc |
 | `assets/kit-template/scripts/brief.mjs` | `npm run brief -- <area>`: the area's routes, identities, recipes, product map, own data rows and traps, at most 3k characters, whole lines only |
-| `assets/kit-template/scripts/run.mjs` | the one way to run Playwright (`npm run smoke`, `area`, `run`): hidden, the console log as UTF-8 beside the results, scrubbed, only failures and the summary printed |
+| `assets/kit-template/scripts/run.mjs` | the one way to run the specs (`npm run smoke`, `area`, `run`): hidden, the console log as UTF-8 beside the results, scrubbed, only failures and the summary printed |
 | `assets/kit-template/support/scrub.mjs`, `assets/kit-template/support/scrub-reporter.mjs` | no typed password survives: text output redacted, the trace of a test that signed in removed; the setup records no trace |
 | `assets/kit-template/support/evidence-reporter.mjs` | `evidence.json` beside each invocation's results: one row per test run (AC ids, status, duration, first error line, artifact paths), which the runner prints and a run cites instead of parsing the log (plan 071) |
 | `assets/kit-template/scripts/session.mjs`, `assets/kit-template/setup/session.setup.ts` | `npm run session -- <identity>`: a saved login and an init script (page prep, session keys) the browser tool loads by path, and the code that loads them; no value printed (plan 071, `shared/browser-testing.md` §2) |
@@ -44,7 +44,7 @@ The template is the folder of `assets/kit-template/README.md`; each file says wh
 | `assets/kit-template/README.md` | the index: the guide per step, loaded as needed, how to run, the layout |
 | `assets/kit-template/docs/writing-a-spec.md`, `assets/kit-template/docs/login-and-identities.md`, `assets/kit-template/docs/test-data.md`, `assets/kit-template/docs/page-objects.md`, `assets/kit-template/docs/red-triage.md` | the guides, each read only when its task comes up |
 | `assets/kit-template/docs/capabilities/README.md`, `assets/kit-template/docs/capabilities/sign-in.md`, `assets/kit-template/docs/capabilities/tenant.md`, `assets/kit-template/docs/capabilities/navigate.md`, `assets/kit-template/docs/capabilities/records.md`, `assets/kit-template/docs/capabilities/lookup.md`, `assets/kit-template/docs/capabilities/api.md` | the capability index and one doc per capability: Read when, a pointer to its interface, its adapter fields, its traps |
-| `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | pinned Playwright and TypeScript, `npm run check` |
+| `assets/kit-template/package.json`, `assets/kit-template/tsconfig.json` | the runner and TypeScript, pinned; `npm run check` |
 
 Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`), `specs/tickets/<KEY>/` (a run's own, until its Kit retro or a harvest promotes it), `specs/quarantine/` (harvested, not green on the target; never run). Group by feature area, not by ticket, once a spec is kept ([organizing tests](https://dev.to/playwright/organizing-playwright-tests-effectively-2hi0)).
 
@@ -52,7 +52,7 @@ Specs live on three shelves: `specs/regression/<area>/` (kept, tagged `@<area>`)
 
 - Sign in once per identity in a setup project, save its `storageState`, and make the test project depend on it; dependencies, not `globalSetup`, so the setup gets traces, fixtures and the report ([auth](https://playwright.dev/docs/auth), [global setup](https://playwright.dev/docs/test-global-setup-teardown)).
 - Reuse the saved state across runs, not only across specs: a UI login costs 5 to 15 s and, through an identity provider, more. Trust it while it is fresh and a cheap session probe passes; sign in again only then ([auth guide](https://currents.dev/posts/testing-authentication-with-playwright-the-complete-guide)).
-- Keep a state per site and identity: a saved login is valid only on the origin it was saved on. Keep it outside the kit and the Vault; it holds live tokens ([auth](https://playwright.dev/docs/auth)).
+- Keep a state per site and identity: a saved login is valid only on the origin it was saved on. It lives outside the kit and the Vault (`SKILL.md`, Hard limits) ([auth](https://playwright.dev/docs/auth)).
 - Several identities in one spec: the `asIdentity` fixture opens a context per identity from its saved state ([auth, multiple roles](https://playwright.dev/docs/auth)). Specs that change per-user server state in parallel need one account per worker.
 - A token kept in sessionStorage is not in `storageState`; save and restore it with `addInitScript` ([auth](https://playwright.dev/docs/auth)).
 
@@ -69,7 +69,7 @@ Above them, a **capability layer** (the "app actions" pattern; plan 068's resear
 
 - Prefer `getByRole`, then label or text, then `getByTestId`; CSS or XPath only as a last resort, and never a framework's generated class names ([locators](https://playwright.dev/docs/locators)).
 - Scope by chaining and `filter({ has, hasText })`, for example a row by the spec's own tagged record; avoid `nth()` and `first()` ([locators](https://playwright.dev/docs/locators)).
-- Web-first assertions only (`await expect(locator).toBeVisible()`); never `waitForTimeout`, `networkidle` waits or a manual `isVisible()` check ([best practices](https://playwright.dev/docs/best-practices)).
+- Web-first assertions only (`await expect(locator).toBeVisible()`); never `waitForTimeout`, `networkidle` waits or a manual `isVisible()` check. `npm run check` flags fixed-time waits and index locators; the wait traps a run meets are in `references/ui-traps.md` §4 ([best practices](https://playwright.dev/docs/best-practices)).
 - `test.step` in page objects (with `box: true`) so a failure reads as a business step ([test.step](https://playwright.dev/docs/api/class-test#test-step)).
 
 ## 6. Data
@@ -82,7 +82,7 @@ Above them, a **capability layer** (the "app actions" pattern; plan 068's resear
 
 1. Saved logins across runs (§3).
 2. Data through the API instead of the UI (§6).
-3. A narrow slice: `specs/regression --grep @<area>` (`npm run area`; the path keeps committed ticket specs of unmerged changes out), or a failure by `file:line`, each in a new invocation with its own output folder: Playwright empties the output folder at start, so pointing `E2E_OUT` at a failed invocation for `--last-failed` deletes the trace the run cites ([CLI](https://playwright.dev/docs/test-cli)).
+3. A narrow slice: `specs/regression --grep @<area>` (`npm run area`; the path keeps committed ticket specs of unmerged changes out), or a failure by `file:line`, each in a new invocation with its own output folder: the runner empties the output folder at start, so pointing `E2E_OUT` at a failed invocation for `--last-failed` deletes the trace the run cites ([CLI](https://playwright.dev/docs/test-cli)).
 4. Parallel workers (`E2E_WORKERS`) once data is isolated, while the machine has room ([parallelism](https://playwright.dev/docs/test-parallel)).
 5. Stability in one invocation: `--repeat-each 3` proves N of N with one login and one browser start, never three separate commands ([CLI](https://playwright.dev/docs/test-cli)).
 6. `-x` / `--max-failures` to stop at once on a broken environment ([CLI](https://playwright.dev/docs/test-cli)).
@@ -99,7 +99,6 @@ Above them, a **capability layer** (the "app actions" pattern; plan 068's resear
 
 - One shared login for specs that change data; tokens in globals ([auth guide](https://currents.dev/posts/testing-authentication-with-playwright-the-complete-guide)).
 - Specs that depend on order, `describe.serial` chains, parallelism turned off to hide shared state ([anti-patterns](https://currents.dev/posts/playwright-anti-patterns)).
-- `waitForTimeout`, index locators, broad text matches, generated class names ([locators](https://playwright.dev/docs/locators)).
+- Broad text matches and generated class names (§5 holds the locator rules) ([locators](https://playwright.dev/docs/locators)).
 - Large `beforeEach` hooks, a fixture that does everything, page objects that mirror the DOM ([anti-patterns](https://currents.dev/posts/playwright-anti-patterns)).
 - Setup through the UI; mocking the back end so far that its contract is never exercised.
-- A saved login, a `.env` or a trace inside the kit or the Vault.
