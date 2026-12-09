@@ -3,7 +3,7 @@
 Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's language, and drop this line and every slot that does not apply. It is the decision sheet of [R-SCOPE-01]: the owner decides from its top, so what is to be decided comes first and per-AC files, tests and rows stay in the map, cited by item. Each fact line ends with its label.
 
 **Goal:** {what the owner has when this is done}
-**Out of scope:** {non-goals, sibling behaviour, anything no project repository holds, with who owns it}
+**Out of scope:** {non-goals, sibling behaviour, anything no project repository holds, with who owns it; a defect or gap found, with its estimate} ({label})
 **Slices:** {one delivery, or the cut with each delivery's scope ([R-DEL-01])}
 **Estimate:** {minutes} min ({what drives it, from `shared/estimating.md`}), one PR per repository.
 **Done when:** every AC below is proved in the tests phase; review has no open Critical or High; the full suite shows no new failure.
@@ -17,13 +17,11 @@ Read when: the Plan phase starts. Fill it into `sheets/plan.md`, in the owner's 
 
 Reply like "1A, ok". A change you ask for is applied and the run goes on.
 
-**Reference, from the map:**
 **Today:** {how it works now, with file:line} ({label})
-**Per AC:** AC-1 {behaviour, in the ticket's words}: map item {n} ({label}); one line each, and a file, test or row the map lacks is added here.
+**Per AC:** AC-1 {behaviour, in the ticket's words}: map item {n} ({label}); what the map lacks is added here.
 **Base and ship order:** {repo: origin/{pr_base} at {sha12}; producer before consumer} ({label})
 **Risks:** {risk: how it is checked} ({label})
 **Regression:** {caller or flow that must keep working: the test that checks it} ({label})
-**Other findings, not in scope:** {defect or gap, estimate} ({label})
 
 **How it will be tested, after your ok at validation:**
 - Unit and integration: {command} ({label})
