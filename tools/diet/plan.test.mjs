@@ -16,8 +16,8 @@ const usage = { rows: [
 const mk = (id) => [sample(1000, parts(
   [{ name: 'never', chars: 400 }, { name: 'used-a', chars: 400 }, { name: 'a-only', chars: 400 }, { name: 'recent', chars: 400 }, { name: 'pl:x', chars: 200 }],
   [{ type: 'idle-agent', chars: 800 }],
-  [{ label: 'datadog', key: 'datadog', instrChars: 400 }, { label: 'claude.ai ClickUp', key: 'claude_ai_ClickUp', instrChars: 200 }, { label: 'team-srv', key: 'team-srv', instrChars: 200 }],
-  { datadog: 400, claude_ai_ClickUp: 200, 'team-srv': 200 }))];
+  [{ label: 'datadog', key: 'datadog', instrChars: 400 }, { label: 'claude.ai Zork', key: 'claude_ai_Zork', instrChars: 200 }, { label: 'team-srv', key: 'team-srv', instrChars: 200 }],
+  { datadog: 400, claude_ai_Zork: 200, 'team-srv': 200 }))];
 const samples = { a: mk('a'), b: mk('b'), c: mk('c') };
 const d = decide({ inv, usage, samples, ages: { 'skill:recent': 3, 'skill:never': 90 } });
 
@@ -35,9 +35,9 @@ test('temp evaluation sessions are not use; a skill used only in one project is 
 });
 
 test('MCP: user and connector servers unused in a project are disabled locally; team servers are only reported', T, () => {
-  assert.deepEqual(d.mcp.map((m) => [m.key, m.cls]), [['claude_ai_ClickUp', 'claude.ai'], ['datadog', 'user'], ['team-srv', 'project']]);
-  assert.deepEqual(d.local.a.mcp.sort(), ['claude_ai_ClickUp', 'datadog']);
-  assert.deepEqual(d.local.b.mcp, ['claude_ai_ClickUp']); // datadog was used in b
+  assert.deepEqual(d.mcp.map((m) => [m.key, m.cls]), [['claude_ai_Zork', 'claude.ai'], ['datadog', 'user'], ['team-srv', 'project']]);
+  assert.deepEqual(d.local.a.mcp.sort(), ['claude_ai_Zork', 'datadog']);
+  assert.deepEqual(d.local.b.mcp, ['claude_ai_Zork']); // datadog was used in b
 });
 
 test('projection removes exactly the planned entries, chars/4, and keeps team entries', T, () => {

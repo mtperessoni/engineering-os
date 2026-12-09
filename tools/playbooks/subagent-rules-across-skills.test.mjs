@@ -212,7 +212,7 @@ test('QA reuses an earlier base result only where it cannot hide a cause, and Co
   assert.match(read('_shared', 'ac-verify.md'), /only a result that counts the failure as caused by the change stands/);
   assert.match(q, /\*\*The judge\*\*, only when the QA subagent returned a finding: with none/);
   const w = read('_shared', 'workspace.md');
-  assert.doesNotMatch(w, /Okta|port 3000/, 'a repository fact lives in its environment map, not in Core');
+  assert.doesNotMatch(w, /single sign-on|\bSSO\b|port 3000/i, 'a repository fact lives in its environment map, not in Core');
 });
 
 // Plan 074 slice 3: machine and product facts come from the project's maps; CI and equivalent records are reused.

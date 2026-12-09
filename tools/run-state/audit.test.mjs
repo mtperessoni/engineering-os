@@ -98,10 +98,10 @@ test('a process with no stopped line is a problem, by pid or task id', T, () => 
     L('process', { pid: 12, command: 'npm run dev', event: 'started' }),
     L('process', { pid: 12, command: 'npm run dev', event: 'stopped' }),
     L('process', { pid: 34, command: 'npm test', event: 'started' }),
-    L('process', { task_id: 'b7', command: 'npx playwright test', event: 'started' }),
+    L('process', { task_id: 'b7', command: 'npx zorkrun test', event: 'started' }),
   ] });
   const run = byRun(auditRuns(r), 'p/tickets/x-1/runs/bug-resolution-r1');
-  assert.deepEqual(run.problems.filter((p) => /process/.test(p)).sort(), ['process pid 34 (npm test) has no stopped line', 'process task b7 (npx playwright test) has no stopped line']);
+  assert.deepEqual(run.problems.filter((p) => /process/.test(p)).sort(), ['process pid 34 (npm test) has no stopped line', 'process task b7 (npx zorkrun test) has no stopped line']);
 });
 
 test('a machine-wide service the run keeps on purpose is not an orphan (plan 050)', T, () => {

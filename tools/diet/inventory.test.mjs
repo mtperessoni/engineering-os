@@ -16,8 +16,8 @@ const lines = (total = 4000) => [
   att({ type: 'environment', snapshot: { workingDirectory: 'C:\\r', additionalWorkingDirectories: ['C:\\r\\wt-x'] } }),
   att({ type: 'skill_listing', content: '- worklog: does things\n  more text\n- create-pr\n- wt-x:create-pr\n- pl:thing\n- builtin' }),
   att({ type: 'agent_listing_delta', addedTypes: ['my-ticket', 'Explore'], builtInTypes: ['Explore'], addedLines: ['- my-ticket: a long description', '- Explore: fast'] }),
-  att({ type: 'mcp_instructions_delta', addedNames: ['claude.ai ClickUp', 'datadog'], addedBlocks: ['x'.repeat(39), 'y'.repeat(79)] }),
-  att({ type: 'deferred_tools_delta', addedLines: ['mcp__claude_ai_ClickUp__clickup_search', 'Monitor', 'mcp__datadog__get_datadog_trace'] }),
+  att({ type: 'mcp_instructions_delta', addedNames: ['claude.ai Zork', 'datadog'], addedBlocks: ['x'.repeat(39), 'y'.repeat(79)] }),
+  att({ type: 'deferred_tools_delta', addedLines: ['mcp__claude_ai_Zork__zork_search', 'Monitor', 'mcp__datadog__get_datadog_trace'] }),
   att({ type: 'instructions', files: [{ path: 'C:\\u\\.claude\\CLAUDE.md', type: 'User', content: 'g'.repeat(400) }] }),
   asst(total),
 ];
@@ -28,20 +28,20 @@ test('first-turn parts: skill entries with continuation lines, agents, MCP block
   assert.equal(p.skills[0].chars, '- worklog: does things\n'.length + '  more text\n'.length);
   assert.deepEqual(p.agents.map((a) => a.type), ['my-ticket', 'Explore']);
   assert.ok(p.builtIn.has('Explore'));
-  assert.deepEqual(p.servers.map((s) => [s.key, s.instrChars]), [['claude_ai_ClickUp', 40], ['datadog', 80]]);
-  assert.equal(p.deferredByKey.claude_ai_ClickUp, 'mcp__claude_ai_ClickUp__clickup_search'.length + 1);
+  assert.deepEqual(p.servers.map((s) => [s.key, s.instrChars]), [['claude_ai_Zork', 40], ['datadog', 80]]);
+  assert.equal(p.deferredByKey.claude_ai_Zork, 'mcp__claude_ai_Zork__zork_search'.length + 1);
   assert.ok(p.worktreeNames.has('wt-x'));
 });
 
 test('entity tokens: each disabled entity is counted once, by kind, as chars/4', T, () => {
   const p = firstTurnParts(lines());
-  const plan = { skills: new Set(['worklog']), agents: new Set(['my-ticket']), plugins: new Set(['pl']), mcp: new Set(['datadog', 'claude_ai_ClickUp']), worktrees: new Set(['wt-x']) };
+  const plan = { skills: new Set(['worklog']), agents: new Set(['my-ticket']), plugins: new Set(['pl']), mcp: new Set(['datadog', 'claude_ai_Zork']), worktrees: new Set(['wt-x']) };
   const t = entityTokens(p, plan);
   assert.equal(t.skills, Math.round(('- worklog: does things\n'.length + '  more text\n'.length) / 4));
   assert.equal(t.agents, Math.round('- my-ticket: a long description\n'.length / 4));
   assert.equal(t.plugins, Math.round('- pl:thing\n'.length / 4));
   assert.equal(t.workspace, Math.round('- wt-x:create-pr\n'.length / 4));
-  assert.equal(t.mcp, Math.round((40 + 80 + 'mcp__claude_ai_ClickUp__clickup_search'.length + 1 + 'mcp__datadog__get_datadog_trace'.length + 1) / 4));
+  assert.equal(t.mcp, Math.round((40 + 80 + 'mcp__claude_ai_Zork__zork_search'.length + 1 + 'mcp__datadog__get_datadog_trace'.length + 1) / 4));
   assert.deepEqual(entityTokens(p, {}), { skills: 0, agents: 0, mcp: 0, plugins: 0, workspace: 0 });
 });
 

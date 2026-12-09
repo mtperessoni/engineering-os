@@ -339,7 +339,7 @@ test('gate honesty knows subagents/, approved-files.txt and learning-inbox.md', 
 test('gate honesty accepts a file named only as absent ("no X", "X: none", "absent")', T, () => {
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
-  append(run, 'gate', { id: 'G1.8', result: 'pass', evidence: 'no design-inventory.md: none; evidence/figma.txt: none; context-map.md absent; without hypotheses.md' });
+  append(run, 'gate', { id: 'G1.8', result: 'pass', evidence: 'no design-inventory.md: none; evidence/zorkdesign.txt: none; context-map.md absent; without hypotheses.md' });
   assert.deepEqual(validateRun(run), []);
   append(run, 'gate', { id: 'G1.9', result: 'pass', evidence: 'no acceptance.md; evidence/real.txt read' });
   const errs = validateRun(run);

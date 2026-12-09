@@ -15,7 +15,7 @@ const made = [];
 after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-terms-')); made.push(d); return d; };
 const write = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
-const project = (id, extra = '') => `id: ${id}\nname: "Project ${id}"\nsensitivity: confidential\nconfidential_terms: [zorblat, zorblat-web, qx]\nremote: local-only\nrelated: []\nbindings:\n  tracker: { kind: jira, key: ZRB }\noverrides: {}\n${extra}`;
+const project = (id, extra = '') => `id: ${id}\nname: "Project ${id}"\nsensitivity: confidential\nconfidential_terms: [zorblat, zorblat-web, qx]\nremote: local-only\nrelated: []\nbindings:\n  tracker: { kind: quux, key: ZRB }\noverrides: {}\n${extra}`;
 
 function vaultWith(projects) {
   const v = tmp();
@@ -47,7 +47,7 @@ test('plan 045: a confidential project named after its client registers its id a
   assert.ok(!rows.some((r) => r.value === 'engineering'), 'an internal project\'s id is no term');
   // Found inside a variable name, where a short word would not be (LONG).
   const t = loadTerms(v);
-  assert.ok(findHits('x.md', 'set ZORBLAT_WEB_JIRA_TOKEN first', t).length > 0);
+  assert.ok(findHits('x.md', 'set ZORBLAT_WEB_QUUX_TOKEN first', t).length > 0);
 });
 
 test('derive fails closed: an id that is another project\'s term, a short id naming a term, restricted but allowed, missing file, parser error', T, () => {

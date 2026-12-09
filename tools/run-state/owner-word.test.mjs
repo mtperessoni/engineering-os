@@ -66,7 +66,7 @@ test('ownerWords: the real shapes count: an SDK host\'s turn (turnOrigin sdk), a
   const sys = { type: 'user', turnOrigin: 'system', isMeta: true, timestamp: later(5), message: { content: '[Cross-session idle notice]' } };
   const note = { type: 'user', origin: { kind: 'task-notification' }, turnOrigin: 'task_notification', timestamp: later(6), message: { content: '<task-notification>x</task-notification>' } };
   const out = { type: 'user', timestamp: later(7), message: { content: '<local-command-stdout>1A</local-command-stdout>' } };
-  const restart = { type: 'user', turnOrigin: 'sdk', timestamp: later(8), message: { content: 'Orca restarted, so your previous reply was cut off partway through.' } };
+  const restart = { type: 'user', turnOrigin: 'sdk', timestamp: later(8), message: { content: 'Zorkapp restarted, so your previous reply was cut off partway through.' } };
   const words = ownerWords([sdk, bare, slash, peer, sys, note, out, restart].map(line));
   assert.deepEqual(words.map((w) => w.text), ['De acordo, pode seguir', 'sim', '/bug-resolution --hyper fix X-1']);
 });
