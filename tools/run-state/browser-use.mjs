@@ -10,15 +10,33 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { findSessionFile } from '../lib/owner-words.mjs';
+import { checkKindOf } from '../lib/check-shapes.mjs';
+import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
 
-const BROWSER_TOOL = /^mcp__(browser|playwright)__browser_/;
+// A browser tool of any MCP server: its calls are named `browser_<action>` (`mcp__<server>__browser_navigate`). A machine's own
+// spec folders and runner commands are rows of <Vault>/local/scan-signatures.txt (`specdir`, `specrun`); without it the first
+// read says so once, and only the generic shapes count.
+const BROWSER_TOOL = /^mcp__[\w-]+__browser_/;
+const SIG = { specdir: [], specrun: [] };
+let SIG_ABSENT = null;
+/** The machine's rows from the text of its list (null: absent); a bad row is skipped. */
+export function useBrowserSignatures(text, { warn } = {}) {
+  SIG.specdir = []; SIG.specrun = [];
+  SIG_ABSENT = text === null || text === undefined ? absentNote('scan-signatures.txt', warn) : null;
+  for (const l of String(text ?? '').split(/\r?\n/)) {
+    const [kind, ...rest] = l.split('\t'); const v = rest.join('\t').trim();
+    if (!Object.hasOwn(SIG, kind) || !v) continue;
+    try { SIG[kind].push(new RegExp(kind === 'specdir' ? `(^|[\\\\/])${v}[\\\\/]` : `^(?:rtk\\s+)?(?:\\w+=\\S*\\s+)*(?:${v})`, 'i')); } catch { /* a bad row is skipped */ }
+  }
+}
+useBrowserSignatures(readMachineList('scan-signatures.txt'));
 const PAGE = /Page URL: (\S+)/g;
 const REAL_PAGE = /^https?:\/\//;
 // A browser spec drives a page; an API-only spec, a backend's unit test or supertest e2e named `.spec.ts`, does not.
 // Read from the test callback's fixtures (`async ({ page })`, the kit's `async ({ user, app })`); a fragment that shows
 // no fixture list counts by a page call, or by living in a browser spec folder.
 const SPEC = /\.spec\.[cm]?[jt]sx?$/i;
-const SPEC_DIR = /(^|[\\/])(e2e-kit|specs|playwright|browser-tests?)[\\/]/i;
+const SPEC_DIR = { test: (file) => /(^|[\\/])(e2e-kit|specs|browser-tests?)[\\/]/i.test(file) || SIG.specdir.some((re) => re.test(file)) };
 const PAGE_FIXTURES = new Set(['page', 'app', 'user', 'context', 'browser']);
 const PAGE_CALL = /\bpage\.(goto|getBy\w*|locator|click|fill|waitFor\w*)\b/;
 // Only a test callback's fixture list (`async ({ ... })`, `async function ({ ... })`) or a page taken from a helper
@@ -33,8 +51,10 @@ function drivesPage(text, file) {
 const SPEC_IN_SHELL = /(?:cat\s*>+|>+|Set-Content\s+(?:-Path\s+)?|Out-File\s+(?:-FilePath\s+)?|tee\s+)\s*["']?([^\s"'|;&>]+\.spec\.[cm]?[jt]sx?)/i;
 // A command segment that starts the browser runner, after `cd`, `&&` or env assignments; a script that only names it
 // does not. Quoted text is blanked first, so a pattern inside a script (`/playwright test/`) is no command.
-const SPEC_RUN = /^(?:rtk\s+)?(?:\w+=\S*\s+)*(?:(?:npx\s+(?:--no\s+)?|pnpm\s+(?:exec\s+)?|yarn\s+(?:exec\s+)?|bunx\s+)?playwright(?:\.cmd)?\s+test\b|npm\s+run\s+run\b)/;
-const runsSpec = (cmd) => String(cmd).replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""').split(/[;&|\n]+/).some((seg) => SPEC_RUN.test(seg.trim()));
+// Generic: a tool given the `test` verb and a spec file (not this runtime's own `node --test`; a bare `<tool> test:e2e` may be a
+// backend's), or a package script named `run` of the kit. A machine's runner command without a file is a `specrun` row.
+const SPEC_RUN = { test: (seg) => (checkKindOf(seg) === 'test' && /\.spec\.\w+/.test(seg) && !/^(?:rtk\s+)?(?:proxy\s+)?node\s+--test\b/.test(seg)) || /^(?:rtk\s+)?(?:\w+=\S*\s+)*[\w.-]+\s+run\s+run\b/.test(seg) || SIG.specrun.some((re) => re.test(seg)) };
+const runsSpec = (cmd) => { SIG_ABSENT?.(); return String(cmd).replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""').split(/[;&|\n]+/).some((seg) => SPEC_RUN.test(seg.trim())); };
 // The return's own line, at a line start as agents write it (`- browser: used`, `- **browser: used** (specs)`,
 // `**Browser:** not used, <reason>`); a sentence that quotes the rule mid-line, or the brief's template line, does not count.
 const LABEL = /^[ \t]*(?:[-*][ \t]+)?(?:\*\*|`)?browser:(?:\*\*|`)?[ \t]*(?:\*\*|`)?(used|not used)\b[*`.,:;]*[ \t]*(.*)$/gim;
