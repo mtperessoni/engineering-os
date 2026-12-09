@@ -18,6 +18,22 @@ Base: `main` fast-forwarded at the start. Scope: the part E (ticket-tester) and 
 
 ## Left
 
-F16, F17, F18, F19, F23, F24, F27, F28, F29, F30, F31, F32, F33, F34, F37, F38, and E-42 beyond the three lines above (test-plan.md still has about a dozen "never"s, most a fact of their line). Suggested fixes are the re-audit's own; F34 is `run-contract.md:15`, F37 `exceptions.md:17` and `run-contract.md:143`, F38 `redaction.md:8-18`.
+Nothing. Part 4c (commit "Plan 078 slice 7b-2 (part 4c): last shared-file findings") closed the rest:
 
-Tests at this state: tools/playbooks, run-state, doc-audit and cockpit `playbooks.test.mjs` 695 pass, 0 fail; doc-audit check after the `_shared/INDEX.md` rebuild in the same commit.
+- **F16.** The message form (headline, item numbers with their reason, choices, fact lines as bullets) lives in `final-message.md` Rules; `sheets.md` §7 cites it and keeps the label-check exemption and the counts rule; `dod.md` §5 cites the template.
+- **F17.** The template is the default shape with its reason (the owner reads the verdict and the choices first); a message may depart and say why. "At most three" claims became "about three, so the decision stays on one screen".
+- **F18.** The stacked "never"s of the Labels bullet are facts with their reasons.
+- **F19.** `closer-brief.md` step 2 cites `dod.md` §2 and §3 for the DoD table, timeline, deviations and H rows.
+- **F23, F24.** `qa.md` keeps only its own limits on top of the `brief-common.md` Never, Ceiling and Return blocks; the product-code limit is labelled prose. `qa-brief.md` cites the common Ceiling block.
+- **F27, F28, F30.** `ac-verify.md` §3 Order is a default with its reason; Browser runs cite [R-OPS-03]; the bars of `ac-verify.md` and `design-parity.md` cite [R-PROOF-01] P-AC and P-DESIGN and keep the tool sentence.
+- **F29.** `items.md` Design items is one line citing P-DESIGN and `design-parity.md` (§5 for no design source).
+- **F31.** The listed "never"s of `design-parity.md` are facts with their reasons.
+- **F32.** `browser-testing.md` and `ac-verify.md` name roles (the e2e runner, its config, the kit's brief, session and run scripts, the browser server); the commands live in the kit template's `README.md`, `docs/login-and-identities.md` and `docs/red-triage.md`.
+- **F33.** The sign-in secrets are one limit with its mechanism (the launcher refuses the storage and config tools) and the rest labelled prose.
+- **F34.** The PowerShell form left run-contract §1.
+- **F37.** `exceptions.md` X-BLOCKED and run-contract §8 keep the R-ASK-01 ID and the run-specific part.
+- **F38.** `redaction.md` says once that no value is recorded, with `ledger.mjs append`'s refusal as the mechanism.
+- **E-42 (rest).** The test-plan.md "never"s that restated a limit held elsewhere were cut or cite their home (dev-run folders, the qa.md finding rule, identity values, re-exploring a screen). Closed as facts of their own line, not restatements: the `doc` order (Sources), "An API row is never a gap", "A gap is never a finding by itself", "What it never wrote is absent", "never the previous run's scripts".
+- **R-LANG-01 in three templates.** The "Written in English" line left doc-audit's and run-audit's `findings-sheet.md` and pr-review's `review-sheet.md`; `sheets.md` §7 already states the language rule. Their example sheets (`doc-audit/references/example-findings-sheet.md`, `pr-review/references/example-review-sheet.md`) still carry it: outside this part's edit scope.
+
+Tests at this state: tools/playbooks, run-state, doc-audit and cockpit `playbooks.test.mjs` 695 pass, 0 fail; doc-audit check 0 errors. No heading changed, so `_shared/INDEX.md` was not rebuilt.

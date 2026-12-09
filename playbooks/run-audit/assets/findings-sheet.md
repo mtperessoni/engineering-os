@@ -1,6 +1,6 @@
 # Run audit: {project}, {from} to {to}
 
-Run: run-audit/runs/{run folder}. Written in English; the owner gets a short summary in the owner's language. Nothing outside this run has changed: each finding below becomes work only on your answer.
+Run: run-audit/runs/{run folder}. Nothing outside this run has changed: each finding below becomes work only on your answer.
 
 ## Facts
 
