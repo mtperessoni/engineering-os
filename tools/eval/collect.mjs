@@ -1017,6 +1017,21 @@ function windowPieces(start, end, others) {
 const weigher = (pieces) => (t) => { const p = pieces.find((x) => t >= x.a && t <= x.b); return p ? 1 / p.k : 0; };
 const r1 = (x) => Math.round(x * 10) / 10;
 
+/** 8. The subject's size from git: per repository of the run (state `repos.<name>.{base, worktree}`), the files and lines
+ *  changed from the base to HEAD. Reported beside a comparison, never a cap. Null when the run gives no repo and base. */
+export function subjectSize(state) {
+  const out = {};
+  for (const [name, r] of Object.entries(state.repos ?? {})) {
+    if (!r?.base || !r?.worktree) continue;
+    const g = spawnSync('git', ['-C', String(r.worktree), 'diff', '--numstat', String(r.base), 'HEAD'], { encoding: 'utf8', windowsHide: true, timeout: 10000 });
+    if (g.status !== 0) continue;
+    let files = 0; let added = 0; let removed = 0;
+    for (const l of g.stdout.split('\n')) { const m = /^(\d+|-)\t(\d+|-)\t/.exec(l); if (m) { files++; added += Number(m[1]) || 0; removed += Number(m[2]) || 0; } }
+    out[name] = { files, added, removed };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 /** 7. Owner turns between each waiting gate and its answer line (the one for its sheet, else the next answer), beyond the
  *  first: more than one turn means the owner was asked or asked again before the gate was answered. Counts turns, never
  *  reads them. A gate with no answer line has no count (null). */
@@ -1169,7 +1184,10 @@ export function collect({ projects, project, since, until, transcripts = path.jo
       runs.push({
         run: rel, playbook: state.playbook ?? null, subject: state.subject ?? subject, status: state.status ?? null, started: state.started, ended,
         kpi: { wall_min: kpi.wall_min, owner_turns: kpi.owner_turns, gates_pass: kpi.gates_pass, gates_fail: kpi.gates_fail, review_rounds: kpi.review_rounds, claims: kpi.claims, side_effects: kpi.side_effects, phase_min: phaseMinutes(entries, state.playbook) },
-        counters: parts.length ? runCounters(parts, { others: machineAnalyses(transcripts, start, ids).map(analysisOf), from: start, to: lastMs }, entries) : null,
+        counters: { ...(parts.length ? runCounters(parts,{ others: machineAnalyses(transcripts, start, ids).map(analysisOf), from: start, to: lastMs }, entries) : {}),
+          // what every comparison must carry beside it: the main thread's model, the subject's size, and the knowledge the run
+          // cited (kpi.knowledge_hits counts only evidence citing knowledge/, never what the run read)
+          context: { main_models: tiers.main_models, subject_size: subjectSize(state), cited_knowledge: kpi.knowledge_hits } },
         time_map: dl?.minutes ? { main: dl.minutes, agents: dl.minutes_agents, calls: dl.calls, subagents: dl.agents } : null,
         record_waste: recordWaste(dir, entries),
         cost: {
