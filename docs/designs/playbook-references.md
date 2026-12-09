@@ -62,7 +62,7 @@ Owner: the playbook's S4 slice (S6 for doc-audit). The rows match the files on d
 | `playbooks/feature-development/assets/map-brief.md` | asset | the Map phase starts | exists |
 | `playbooks/feature-development/assets/plan.md` | asset | writing the plan sheet | exists |
 | `playbooks/feature-development/assets/validate.md` | asset | writing the validation sheet | exists |
-| `playbooks/feature-development/references/tests.md` | reference | the owner gives the ok at G-VALIDATE | exists |
+| `playbooks/feature-development/references/tests.md` | reference | P5 proof at the shipping HEAD, after the review and the validation answer when a choice was open | exists |
 | `playbooks/feature-development/assets/ship.md` | asset | writing the ship sheet | exists |
 
 ### pr-review
