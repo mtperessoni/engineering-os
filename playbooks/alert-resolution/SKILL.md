@@ -2,7 +2,7 @@
 name: alert-resolution
 description: >-
   Use when the owner asks to clear or solve cockpit alerts, or names something left behind on this machine: "resolve os alertas", "limpa os processos órfãos", "o que dá pra resolver do cockpit", "a máquina está lenta, o que ficou rodando". Scans alerts and the machine, solves what has proof, investigates what nothing covers, and hands one short list. Do not use when the subject is old data on disk (housekeeping) or a code defect to deliver (bug-resolution).
-compatibility: "Needs a shell, Node and git; Windows process table; works offline; no tracker and no PR host."
+compatibility: "Needs a shell, Node and git; the operating system's process table; works offline; no tracker and no PR host."
 metadata:
   eos-kind: "playbook"
   eos-version: "0.1.0"

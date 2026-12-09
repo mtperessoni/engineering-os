@@ -454,7 +454,10 @@ export function verifyChecks(opts) {
   };
   const push = (check, command, r) => {
     // A check the project did not bind is a row `not run: no <check> bound`, never green: the ship sheet lists it as a default (run contract §2).
-    if (/^no \w+ bound$/.test(r.notRun ?? '') && check !== 'Build') says.push(`${check}: not run: ${r.notRun}: list it on the ship sheet as a default, never as green`);
+    if (/^no \w+ bound$/.test(r.notRun ?? '') && check !== 'Build') {
+      // The regression test and the suite must run: unbound they fail G4. Lint, type check and related tests are listed as a default.
+      says.push(MUST_RUN.has(check) ? `${check}: not run: ${r.notRun}: bind it, G4 fails without it` : `${check}: not run: ${r.notRun}: list it on the ship sheet as a default, never as green`);
+    }
     rows.push(row(check, command, r.notRun ? `not run: ${r.notRun}` : r.status, r.result ?? '', r.vs ?? '')); if (r.problem) problems.push(r.problem); };
   const changed = runCmd(`git diff --name-only ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter((l) => l && fs.existsSync(path.join(c.tree, l)));
 
