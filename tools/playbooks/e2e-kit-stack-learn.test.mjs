@@ -21,8 +21,9 @@ const tmp = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 const rm = (d) => {
   try {
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
-  } catch {
-    /* a temp folder a child still holds is the OS's to clean; it must not hide the test's own failure */
+  } catch (e) {
+    // Only a folder the OS still holds after the retries is let go; any other error is a real failure.
+    if (e.code !== 'EPERM' && e.code !== 'EBUSY') throw e;
   }
 };
 const freePort = () =>
@@ -99,11 +100,15 @@ test('stack up starts hidden processes, waits on the readiness URL, keeps PIDs i
 test('stack up that never gets ready fails within its bound and leaves nothing it started running', T, async () => {
   const port = await freePort();
   const { kit, state, run } = stackKit([
-    { name: 'slow', command: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'], ready: `http://127.0.0.1:${port}/`, readyTimeoutMs: 1500, readyIntervalMs: 200 },
+    { name: 'slow', command: process.execPath, args: ['-e', "require('fs').writeFileSync(process.env.PIDFILE, String(process.pid)); setInterval(() => {}, 1000)"], ready: `http://127.0.0.1:${port}/`, readyTimeoutMs: 1500, readyIntervalMs: 200 },
   ]);
+  const pidFile = path.join(kit, 'slow.pid');
+  fs.writeFileSync(path.join(kit, 'stack.config.json'), JSON.stringify({ processes: [{ name: 'slow', command: process.execPath, args: ['-e', "require('fs').writeFileSync(process.env.PIDFILE, String(process.pid)); setInterval(() => {}, 1000)"], env: { PIDFILE: pidFile }, ready: `http://127.0.0.1:${port}/`, readyTimeoutMs: 1500, readyIntervalMs: 200 }] }));
   try {
     const t0 = Date.now();
     const up = run('up');
+    const started = Number(fs.readFileSync(pidFile, 'utf8'));
+    assert.ok(Number.isInteger(started) && !alive(started), 'the process the failed up started is dead after the abort');
     assert.equal(up.status, 1);
     assert.match(up.stderr, /slow: not ready at http:\/\/127\.0\.0\.1:\d+\/ within 1500 ms; log /);
     assert.ok(Date.now() - t0 < 30000, 'bounded');
