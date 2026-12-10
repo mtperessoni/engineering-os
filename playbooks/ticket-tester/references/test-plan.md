@@ -60,7 +60,7 @@ The owner chooses when a dev run of the subject proved the ticket's criteria. Th
 
 ## 4. Design reference (step 11)
 
-Front-end surface only. The source's roles, the states and breakpoints it lists and how an undrawn state is compared are `shared/design-parity.md` §1; the question when no source is found, with its recommendations and the export fallback, is step 11's (`references/phases/p1-plan.md`). What this section adds: the frame the ticket links wins, because the `design` binding names where designs live, not which frame this ticket means. Record the link. A frame in a design tool: check now that the connector can read it (one metadata read), so the export question is asked at G-PLAN and not mid-run. The owner's "no design source" goes on the plan sheet in those words, because the verdict is then at most PASS WITH NOTES.
+Front-end surface only. The source's roles, the states and breakpoints it lists and how a state no frame shows is proven are `shared/design-parity.md` §1; the question when no source is found, with its recommendations and the export fallback, is step 11's (`references/phases/p1-plan.md`). What this section adds: the frame the ticket links wins, because the `design` binding names where designs live, not which frame this ticket means. Record the link. A frame in a design tool: check now that the connector can read it (one metadata read), so the export question is asked at G-PLAN and not mid-run. The owner's "no design source" goes on the plan sheet in those words, because the verdict is then at most PASS WITH NOTES.
 
 ## 5. Environment and identities (step 12)
 

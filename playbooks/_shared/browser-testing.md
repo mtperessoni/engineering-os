@@ -21,13 +21,13 @@ Before and during exploring, the agent knows what is ready and loads each piece 
 |---|---|---|
 | The kit's guides | the kit's `README.md`, its index ("Read when" table) | find the one guide the step needs |
 | Recipes | `<kit>/docs/recipes/` | skip exploring: a recipe that gives the steps and locators goes straight to the spec (§3) |
-| Traps | the kit's `catalog.md` | avoid a locator or timing trap the project already met |
+| Traps | the area's file, `<kit>/areas/<tag>.md` (`areas/all.md` for every area), printed by `npm run brief -- <area>` | avoid a locator or timing trap the project already met |
 | Helpers | `<kit>/capabilities/`, `<kit>/api/`, `<kit>/pages/`; index `<kit>/docs/capabilities/README.md` | make a record, find one in a state, reach an area, call the API: inside a spec through its fixtures, or outside one, for exploring, from a short data script run with the saved login (that index, Outside a spec) |
 | Product maps | the project's maps, from their `INDEX.md` (`knowledge/areas/<area>.md`) | what the screen should do: rules, flows, roles |
 | Specs | the kit's area shelf, the run's earlier specs | a spec's shape, or a flow to rerun instead of exploring |
-| The app's source | the trees | what none of the above answers; a fact found there goes in the report, for the Kit retro |
+| The app's source | the trees | what none of the above answers; a fact found there goes to its area's file with `npm run learn` in the run's kit worktree (`shared/qa.md` B5) |
 
-The kit's brief script (its `README.md`) is a shortcut: it prints one area's routes, recipes, map, data and traps in at most 3k characters. Without a kit, the project's maps and the run's records are what there is (`shared/ac-verify.md` §2).
+The kit's brief script (its `README.md`) is the first read (`shared/qa.md` B6): it prints one area's routes, specs, recipes, map, data and traps in at most 3k characters. Without a kit, the project's maps and the run's records are what there is (`shared/ac-verify.md` §2).
 
 ## 2. Explore
 
@@ -86,7 +86,7 @@ The browser follows a redirect outside the route, so a step that redirects (a si
 ## 4. Run and revalidate
 
 - One invocation, the spec by file or by file and line, `-x` while writing it. A kit's run script (its `README.md`) prints each failure from `evidence.json`; cite that file, never paste the log ([R-OPS-02]).
-- Timeouts have one home, the kit's runner config (bounded actions and navigations, so a missing element fails in seconds); a spec raises one only on the step a catalog trap names. Without a kit, the run's config sets the same.
+- Timeouts have one home, the kit's runner config (bounded actions and navigations, so a missing element fails in seconds); a spec raises one only on the step an area's trap names. Without a kit, the run's config sets the same.
 - A red: the evidence line, then the test's `error-context.md` (the page's accessibility snapshot at the failure), then the trace as text (the kit's red-triage guide gives the command); no viewer or headed browser, because both open a window ([R-OPS-03]). Classify it (the kit's red-triage guide, `e2e-kit/assets/kit-template/docs/red-triage.md` in its template). A red on a locator or a wait goes back to the browser for that step before the next edit, never a third edit without looking. The same failure twice after a named change is a gap ([R-TEST-03]).
 - Stability and the gates are the playbook's, and this method does not change them. They are N of N with `--repeat-each` (add `--fail-on-flaky-tests`), red at the base (an earlier run's record at an equivalent base counts where the playbook allows it), flag off where the flag can be set, and console and network.
 - **Revalidate by rerunning.** Every later check of the same flow (after a fix, a re-test, a PR fix, the final verification) reruns the saved spec. It explores again only when a red shows the screen changed.

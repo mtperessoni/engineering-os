@@ -41,7 +41,7 @@
 //                                   ambiguous or unknown map line.
 //                                   The design record's parity-spec column is NOT filled: a D-n line names no screen or state, and the tool
 //                                   never infers which row of verification/design-parity.md a spec belongs to (gap).
-//   node checks.mjs design <run>    every touched screen, state and breakpoint maps to a parity spec stamped green there; or no design source, said on a sheet; or no user-facing UI
+//   node checks.mjs design <run>    every row of the record (each touched screen at the states and breakpoints its bound frames show) maps to a parity spec stamped green there; or no design source, said on a sheet; or no user-facing UI
 //   node checks.mjs review <run>    the last review covered the shipping SHA, or only tests changed since
 //   node checks.mjs proof <run>     the verify block in the run's mode, ac, design and review together (the gate's refusal)
 //   node checks.mjs verdict <run> [--stated <verdict>]   ticket-tester's verdict from its records; exit 1 when --stated differs

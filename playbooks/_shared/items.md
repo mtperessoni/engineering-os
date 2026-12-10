@@ -7,7 +7,7 @@ Part of the run contract: §4c. The rest of the contract is `shared/run-contract
 
 [R-ART-02]. Each item closes on a proof by a method of `shared/ac-verify.md` §1, or stays open on the sheet.
 
-**Design items.** Each touched user-facing screen and each state the design draws or a criterion names is an item, proved as [R-PROOF-01] P-DESIGN and `shared/design-parity.md` say (no design source: its §5); work with no user interface has no design item.
+**Design items.** Each touched user-facing screen and each state its bound frames show is an item, proved as [R-PROOF-01] P-DESIGN and `shared/design-parity.md` say (no design source: its §5); work with no user interface has no design item.
 
 | Playbook | Items, from | Proof each needs |
 |---|---|---|

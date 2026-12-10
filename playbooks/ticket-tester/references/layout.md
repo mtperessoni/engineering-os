@@ -11,7 +11,7 @@ The tester measures and lists differences; only the owner decides whether one is
 
 ## 2. What is measured
 
-- Each touched screen in each state and at each breakpoint the design draws or a criterion names; a state the design does not draw as `shared/design-parity.md` §1 says. No breakpoint given: the viewports `conventions.md` names for the product, else 1440 pixels wide, and 390 only when the screen has a mobile surface (`references/checks-and-proofs.md` §2), listed as defaults.
+- Each touched screen in each state and at each breakpoint its bound frames show; a state no frame shows as `shared/design-parity.md` §1 says. No breakpoint given: the viewports `conventions.md` names for the product, else 1440 pixels wide, and 390 only when the screen has a mobile surface (`references/checks-and-proofs.md` §2), listed as defaults.
 - Use the data the frame shows where the seeds allow, so a different list length or a longer name does not hide or invent a difference.
 - States (hover, disabled, empty, error, loading) are reached as `shared/design-parity.md` §3 step 1 says, and held until their values are read: a state that resolves before the read is measured as `not covered`, never as the settled screen.
 - The measurement is a parity spec per screen, as `shared/design-parity.md` §3 says, run through `verify.mjs checks --e2e` at the tested SHA so `checks.mjs design` finds it stamped; its captures go to `work/layout/captures/<screen>-<state>-<width>.png`, with an `artifact` line for each one the sheet cites.

@@ -65,8 +65,10 @@ test('plan 076: SKILL.md opens with the five pieces, and the Done when holds the
   // P-DESIGN cites design-parity for an undrawn state, no design source and no UI; the facts live there once (plan 078).
   assert.match(done, /`shared\/design-parity\.md` says for an undrawn state \(§1\) and for no design source or no user-facing UI \(§5\)/);
   const parity = fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'design-parity.md'), 'utf8');
-  assert.match(parity, /every state and at every breakpoint the design draws or a criterion names/);
-  assert.match(parity, /"not covered", with its reason/, 'decision 6: an undrawn state is named');
+  // Plan 079 decision 4: the bar is the bound frames at the states and widths they show; an undrawn state has no parity row.
+  assert.match(parity, /on its bound frames, at the states and widths those frames show/);
+  assert.match(parity, /A state no frame shows has no parity row: one a criterion names is proven by that criterion's end-to-end test/);
+  assert.match(parity, /"not covered", with its reason/, 'a row that cannot be measured is named');
   assert.match(parity, /"no design source"/);
   assert.match(done, /refuses a G3\.4 `pass` while `checks\.mjs proof <run>`/);
   assert.match(done, /a merge from the base at Ship\) reruns `verify\.mjs checks --final` \(which includes the suite\) at the new HEAD, and `checks\.mjs proof` is clean there before the push/);
@@ -104,7 +106,8 @@ test('a resumed run reads its review lines, so it reuses the branch and keeps th
 });
 
 test('a fix to product code in the test phase gets the full suite again, so "clean" is true of what ships', T, () => {
-  assert.match(read('references/tests.md'), /last fix that changed product code/);
+  // Plan 079 slice 1, review round 1: the final batch (B3) runs at the shipping HEAD, after the last fix, the suite included.
+  assert.match(read('references/tests.md'), /the final batch then runs at the shipping HEAD, after the last fix, the full suite included/);
 });
 
 test('the closing message repeats each Done when item as met or not', T, () => {
