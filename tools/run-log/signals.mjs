@@ -41,10 +41,16 @@ const base = (p) => String(p).split(/[\\/]/).pop();
 const at = (c) => `${c.label}#${c.n}`;
 const specsIn = (text) => [...new Set((String(text).match(SPEC_FILE) || []).map(base))].filter((s) => SPEC_EXT.test(s) && !TEMPLATE_NAME.test(s));
 
-/** The proof batches of a run's evidence/proof-batches.jsonl: [{ ts, specs }], in file order. */
+/** The proof batches of a run's evidence/proof-batches.jsonl: [{ ts, specs }], in file order. verify.mjs keys a
+ *  batch's `specs` by path (an object); a list of paths and a single `spec` are read too. */
 export function batchesOf(text) {
   return String(text ?? '').split('\n').flatMap((l) => {
-    try { const e = JSON.parse(l); const specs = [...(e.specs ?? []), ...(e.spec ? [e.spec] : [])].flatMap((s) => specsIn(String(s))); return specs.length ? [{ ts: String(e.ts ?? ''), specs }] : []; } catch { return []; }
+    try {
+      const e = JSON.parse(l);
+      const listed = Array.isArray(e.specs) ? e.specs : Object.keys(e.specs ?? {});
+      const specs = [...listed, ...(e.spec ? [e.spec] : [])].flatMap((s) => specsIn(String(s)));
+      return specs.length ? [{ ts: String(e.ts ?? ''), specs }] : [];
+    } catch { return []; }
   });
 }
 
