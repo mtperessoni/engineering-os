@@ -10,6 +10,7 @@
 //       (--keep leaves the clone, as step 4 does when the fast-forward fails for good)
 // Exit 0 on success, 1 on a refusal (printed on stderr), 2 on usage.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -67,10 +68,28 @@ export function closeWorktree(kit, wt, branch, { keep = false } = {}) {
   if (dirty.status !== 0) return fail(`${wt} is not a worktree of ${kit}: ${gitErr(dirty)}`);
   if (dirty.stdout.trim()) return fail(`${wt} has uncommitted changes; commit them first:\n${dirty.stdout.trim()}`);
   const base = git(kit, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
-  const rb = git(wt, 'rebase', base);
+  const unmerged = () => git(wt, 'diff', '--name-only', '--diff-filter=U').stdout.trim().split(/\r?\n/).filter(Boolean);
+  const generator = path.join(wt, 'scripts', 'catalog.mjs');
+  let rb = git(wt, 'rebase', base);
+  // catalog.md is generated from the area files, so a conflict in it alone is resolved by generating it again, never by merging lines.
+  for (let n = 0; rb.status !== 0 && n < 200; n += 1) {
+    const files = unmerged();
+    if (!files.length || !files.every((f) => f === 'catalog.md') || !fs.existsSync(generator)) break;
+    if (spawnSync(process.execPath, [generator], { cwd: wt, windowsHide: true }).status !== 0) break;
+    git(wt, 'add', 'catalog.md');
+    rb = git(wt, '-c', 'core.editor=true', 'rebase', git(wt, 'diff', '--cached', '--quiet').status === 0 ? '--skip' : '--continue');
+  }
   if (rb.status !== 0) {
-    const files = git(wt, 'diff', '--name-only', '--diff-filter=U').stdout.trim().split(/\r?\n/).filter(Boolean);
-    return fail(`rebase conflict in ${files.join(', ') || '(see git status)'}: resolve them in ${wt} and run 'git rebase --continue', or 'git rebase --abort'; the worktree, the branch and the kit are as they were`);
+    const files = unmerged();
+    return fail(`rebase stopped with a conflict in ${files.join(', ') || '(see git status)'}; the rebase is left in progress in ${wt}: resolve the files there and run 'git -C ${wt} rebase --continue', or give it up with 'git -C ${wt} rebase --abort'; the kit has not moved and the worktree and its link stay`);
+  }
+  // After the rebase the area files hold every run's facts: the catalog is generated from them once more.
+  if (fs.existsSync(generator) && fs.existsSync(path.join(wt, 'catalog.md')) && spawnSync(process.execPath, [generator], { cwd: wt, windowsHide: true }).status === 0 && git(wt, 'status', '--porcelain', '--', 'catalog.md').stdout.trim()) {
+    const msg = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kit-retro-')), 'message.txt');
+    fs.writeFileSync(msg, 'catalog: regenerate from the area files after the merge\n');
+    const c = git(wt, 'commit', '-q', '-F', msg, '--only', '--', 'catalog.md');
+    fs.rmSync(path.dirname(msg), { recursive: true, force: true });
+    if (c.status !== 0) return fail(`could not commit the regenerated catalog.md in ${wt}: ${gitErr(c)}`);
   }
   const ff = git(kit, 'merge', '--ff-only', branch);
   if (ff.status !== 0) return fail(`fast-forward of the kit failed (the kit moved or its tree blocks the merge): ${gitErr(ff)}; the worktree ${wt} is kept`);

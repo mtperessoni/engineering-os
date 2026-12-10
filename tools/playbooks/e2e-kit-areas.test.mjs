@@ -178,7 +178,7 @@ test('brief stays within 3000 characters by whole lines, however many facts the 
     const r = brief(kit, 'billing');
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.stdout.length <= 3000, `${r.stdout.length}`);
-    assert.match(r.stdout, /\(more in areas\/billing\.md\)/);
+    assert.match(r.stdout, /\(\d+ line\(s\) cut; more in areas\/billing\.md\)/);
     for (const l of r.stdout.split('\n').filter((x) => /trap \d+:/.test(x))) assert.match(l, /end \d+\. \[proved 1d\]$/, 'no line is cut');
   } finally {
     rm(kit);

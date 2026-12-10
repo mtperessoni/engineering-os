@@ -10,11 +10,14 @@
 //    `observed: <today> migration`), because nothing has run it since it was written.
 //  - Before writing anything it checks that every source line landed in exactly one file, and it checks again from the
 //    files it wrote; it exits 1 on any miss. A row with no area tag cannot be placed: it stops the migration, nothing written.
-//  - It never overwrites an area file: a tag that already has one stops the migration.
+//  - It never overwrites an area file that holds facts: a tag that already has one stops the migration. An area file with no
+//    fact (the template's empty areas/all.md, copied by an upgrade) is filled.
+//  - Every other non-blank line (an unknown section, a note, a continuation line) stops it with the lines named, because
+//    migrating would drop them; the template's own intro sentences are the one exception.
 // Template placeholder lines (`- {a widget ...}`) are not facts and are dropped.
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateCatalog, tableCells, ticks } from './areas-lib.mjs';
+import { generateCatalog, parseArea, tableCells, ticks } from './areas-lib.mjs';
 
 const KIT = path.resolve(import.meta.dirname, '..');
 const argv = process.argv.slice(2);
@@ -75,10 +78,32 @@ for (const raw of (sections['locator traps'] ?? []).filter((l) => l.startsWith('
   for (const other of tags.slice(1)) if (other !== owner) slot(other).refs.push(`- see areas/${owner}.md, trap "${raw.replace(/^- (`@[^`]*`\s*)+/, '').slice(0, 40)}"`);
   source.push(raw);
 }
+// Every non-blank line of the old catalog lands in a file or is the template's own boilerplate; anything else (a section, a
+// note, a continuation line) would be lost silently, so it stops the migration with the lines named.
+const accounted = new Set([...source, areas.header, areas.sep, data.header, data.sep].filter(Boolean));
+const BOILERPLATE = [/^What a run needs to know about this kit/, /^`npm run brief -- <area>` prints one area/, /^Identities: the `identities\.ts` names/, /^Area: the area tag the row serves/, /^Each line starts with the area tags/];
+const cannot = [];
+let current = null;
+for (const line of fs.readFileSync(catalogFile, 'utf8').split(/\r?\n/)) {
+  if (!line.trim() || /^# /.test(line)) continue;
+  if (/^## /.test(line)) {
+    current = line.slice(3).trim().toLowerCase();
+    if (!['areas', 'test data', 'locator traps'].includes(current)) cannot.push(line);
+    continue;
+  }
+  if (current !== null && !['areas', 'test data', 'locator traps'].includes(current)) cannot.push(line);
+  else if (!accounted.has(line) && !/^- \{.*\}\s*$/.test(line) && !unplaced.includes(line) && !BOILERPLATE.some((re) => re.test(line))) cannot.push(line);
+}
+if (cannot.length) fail(`cannot place ${cannot.length} line(s), so nothing was written; move them into a file by hand or delete them, then run it again:\n${cannot.join('\n')}`);
 if (unplaced.length) fail(`${unplaced.length} Areas row(s) have no area tag, so they cannot be placed; nothing was written:\n${unplaced.join('\n')}`);
 for (const tag of plan.keys()) if (!/^[A-Za-z0-9][\w.-]*$/.test(tag)) fail(`"${tag}" is not a usable area tag; nothing was written`);
-const clash = [...plan.keys()].filter((t) => fs.existsSync(path.join(KIT, 'areas', `${t}.md`)));
-if (clash.length) fail(`areas/${clash.join('.md, areas/')}.md already exist; the migration never overwrites an area file`);
+// An area file that holds no fact (the template's empty areas/all.md, which an upgrade copies) is filled; one that holds facts never is.
+const holdsFacts = (t) => {
+  const f = path.join(KIT, 'areas', `${t}.md`);
+  return fs.existsSync(f) && Object.values(parseArea(fs.readFileSync(f, 'utf8')).sections).some((s) => s.entries.length);
+};
+const clash = [...plan.keys()].filter(holdsFacts);
+if (clash.length) fail(`areas/${clash.join('.md, areas/')}.md already hold facts; the migration never overwrites an area file`);
 
 const files = new Map();
 for (const [tag, p] of plan) {
