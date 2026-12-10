@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { resolveCmd, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, totalOf, isMain, verifySuiteRecord, killTree } from './verify.mjs';
+import { resolveCmd, finalBatch, readBatches, readAreas, areasReached, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, totalOf, isMain, verifySuiteRecord, killTree } from './verify.mjs';
 import { g4Problems } from './checks.mjs';
 import { readLedger } from './ledger.mjs';
 
@@ -73,9 +73,10 @@ function fakeExec(answers = {}) {
     if (cmd === 'git ls-files') return { code: 0, out: `${walk(cwd).join('\n')}\n` };
     if (cmd.startsWith('git rev-list --count')) return { code: 0, out: `${typeof answers.ahead === 'function' ? answers.ahead(cmd, cwd) : answers.ahead ?? '1'}\n` };
     if (cmd.startsWith('git log -1 --format=%ct')) return { code: 0, out: `${answers.ct ?? '1000'}\n` };
+    if (cmd === 'git diff HEAD') return { code: 0, out: answers.wdiff ?? '' };
     if (cmd.startsWith('git status --porcelain')) return { code: 0, out: answers.status ?? '' };
     for (const [k, v] of Object.entries(answers)) {
-      if (['head', 'diff', 'ahead', 'ct', 'status'].includes(k)) continue;
+      if (['head', 'diff', 'ahead', 'ct', 'status', 'wdiff'].includes(k)) continue;
       const [part, where] = k.split('@');
       if (cmd.includes(part) && (!where || cwd.endsWith(where))) return typeof v === 'function' ? v(cmd, cwd) : v;
     }
@@ -873,4 +874,220 @@ test('blockProblems: a passing row stamped at another SHA than its block is stal
     `| Build | none | not run: no build_cmd bound |  |  | ${H12} |`, `| Touched-flow e2e | e | pass | 1 of 1 specs green at HEAD | n/a | ${H12} |`,
     `| Full suite | runner --all | pass | at ${H12}: exit 0 | none | ${H12} |`, '<!-- verify:end -->'].join('\n');
   assert.deepEqual(blockProblems(text, { mode: 'change' }), [`final.md: Type check (fe) ran at cccccccccccc, the block is at ${H12}: rerun \`verify.mjs checks\``]);
+});
+
+// Plan 079 slice 3: the listed specs run as batches (B1 to B3 of shared/qa.md), never along the way. Decision 3: a spec counts
+// green once, in the final batch; one that failed and then passed with no change is recorded as flaky.
+const BSPECS = ['e2e/a.spec.ts', 'e2e/b.spec.ts', 'e2e/c.spec.ts'];
+/** The e2e runner's answer by spec: the named specs fail, every other passes. */
+const e2eFails = (...bad) => (cmd) => (bad.some((b) => cmd.includes(b)) ? { code: 1, out: 'FAIL\n' } : { code: 0, out: '1 passed\n' });
+const batchFx = (extra = {}) => changeFixture({ e2e: BSPECS, ...extra });
+const rerun = (f, exec, extra = {}) => verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, exec, outDir: tmp(), onlyFailed: true, ...extra });
+const runsOf = (fx, spec) => fx.calls.filter((c) => c.cmd.startsWith('browser-run') && c.cmd.includes(spec));
+
+test('batch: each listed spec runs once and every failure is reported, not the first; the batch is recorded per spec', T, () => {
+  const f = batchFx();
+  const fx = fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts', 'e2e/c.spec.ts') });
+  const r = changeChecks(f, fx.exec);
+  for (const s of BSPECS) assert.equal(runsOf(fx, s).length, 1, `${s} runs once`);
+  const said = r.problems.join('\n');
+  assert.match(said, /Spec e2e\/b\.spec\.ts: 0\/1 green at HEAD/);
+  assert.match(said, /Spec e2e\/c\.spec\.ts: 0\/1 green at HEAD/);
+  const [rec] = readBatches(f.run, 'fe');
+  assert.deepEqual(Object.fromEntries(Object.entries(rec.specs).map(([p, s]) => [p, s.status])), { 'e2e/a.spec.ts': 'pass', 'e2e/b.spec.ts': 'fail', 'e2e/c.spec.ts': 'fail' });
+  assert.equal(rec.kind, 'batch');
+  assert.equal(rec.green, false);
+  assert.doesNotMatch(finalOf(f.run), /Proof batch/, 'a plain batch has no row: only the final batch does');
+});
+
+test('--only-failed: reruns the specs that failed in the last batch, through the runner they failed in, and rewrites no row', T, () => {
+  const f = changeFixture({ specs: [TEST], e2e: BSPECS });
+  changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts'), [`runner ${TEST}`]: { code: 1, out: 'FAIL\n' } }).exec);
+  const before = finalOf(f.run);
+  const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  const r = rerun(f, fx.exec);
+  assert.equal(runsOf(fx, 'e2e/b.spec.ts').length, 1, 'the failed e2e spec reruns');
+  assert.equal(runsOf(fx, 'e2e/a.spec.ts').length + runsOf(fx, 'e2e/c.spec.ts').length, 0, 'the green ones do not');
+  assert.ok(fx.calls.some((c) => c.cmd === `runner ${TEST}`), 'the failed criterion spec reruns through test_cmd');
+  assert.match(r.notes.join('\n'), /no kit area with code paths .*only the failed or listed specs run/);
+  assert.deepEqual(r.problems, []);
+  assert.equal(finalOf(f.run), before, 'a rerun changes no row of final.md');
+  const recs = readBatches(f.run, 'fe');
+  assert.equal(recs.length, 2);
+  assert.equal(recs[1].kind, 'only-failed');
+  assert.deepEqual(Object.keys(recs[1].specs).sort(), ['e2e/b.spec.ts', TEST]);
+  // Nothing failed any more: nothing to rerun.
+  const none = fakeExec();
+  const again = rerun(f, none.exec);
+  assert.equal(none.calls.filter((c) => c.cmd.startsWith('browser-run')).length, 0);
+  assert.match(again.notes.join('\n'), /nothing to rerun/);
+});
+
+test('--only-failed: with nothing recorded it asks for a batch first', T, () => {
+  const f = batchFx();
+  assert.match(rerun(f, fakeExec().exec).problems.join('\n'), /no batch is recorded yet/);
+});
+
+/** A kit with areas: one with code paths and regression specs, one with other code paths, one with no code path. */
+function kitFixture() {
+  const kit = tmp();
+  put(kit, 'areas/jobs.md', '# Jobs\n\n## Routes\n- /jobs\n\n## Code paths\n- `src/jobs/**`\n- src/shared/job-*.ts\n\n## Regression specs\n- `specs/regression/jobs/job-drawer.spec.ts` the drawer opens\n- specs/regression/jobs/list.spec.ts\n\n## Traps\n- specs/not-a-spec.ts\n');
+  put(kit, 'areas/menu.md', '# Menu\n\n## Code paths\n- src/menu/*.ts\n\n## Regression specs\n- specs/regression/menu/menu.spec.ts\n');
+  put(kit, 'areas/notes.md', '# Notes\n\n## Regression specs\n- specs/regression/notes.spec.ts\n');
+  put(kit, 'areas/deep.md', '# Deep\n\n### Code paths\n- src/deep/**\n\n## Regression specs\n- specs/deep.spec.ts\n');
+  return kit;
+}
+
+test('areas: the kit area files give level-2 Code paths and Regression specs; a diff reaches an area by its globs, and unclaimed paths are named', T, () => {
+  const kit = kitFixture();
+  const areas = readAreas(kit);
+  assert.deepEqual(areas.map((a) => a.tag), ['jobs', 'menu'], 'no code path under a level-2 heading: the area cannot be reached');
+  assert.deepEqual(areas[0].code, ['src/jobs/**', 'src/shared/job-*.ts']);
+  assert.deepEqual(areas[0].specs, ['specs/regression/jobs/job-drawer.spec.ts', 'specs/regression/jobs/list.spec.ts'], 'the Traps section is not a spec list');
+  const { reached, unmapped } = areasReached(areas, ['src/jobs/deep/row.ts', 'src/shared/job-card.ts', 'src/menu/sub/x.ts', 'README.md']);
+  assert.deepEqual(reached.map((a) => a.tag), ['jobs'], '`src/menu/*.ts` stays in its folder; `**` crosses folders');
+  assert.deepEqual(unmapped, ['src/menu/sub/x.ts', 'README.md']);
+  assert.deepEqual(readAreas(path.join(kit, 'none')), []);
+  assert.deepEqual(readAreas(undefined), []);
+});
+
+test('--only-failed: also reruns the regression specs of the areas a given diff reaches (a kit spec by its absolute path)', T, () => {
+  const f = batchFx();
+  const kit = kitFixture();
+  changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec);
+  const changes = put(f.root, 'changed.txt', 'src/jobs/row.ts\nsrc/other/x.ts\n');
+  const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  const r = rerun(f, fx.exec, { kit, changed: changes });
+  const ran = fx.calls.filter((c) => c.cmd.startsWith('browser-run')).map((c) => c.cmd);
+  assert.deepEqual(ran.map((c) => c.replace(/'/g, '')), ['browser-run e2e/b.spec.ts', `browser-run ${path.join(kit, 'specs/regression/jobs/job-drawer.spec.ts').replace(/\\/g, '/')}`, `browser-run ${path.join(kit, 'specs/regression/jobs/list.spec.ts').replace(/\\/g, '/')}`]);
+  assert.match(r.notes.join('\n'), /areas reached by the diff: jobs; unmapped: src\/other\/x\.ts/);
+  // The same through a diff base: git names the changed files.
+  const g = batchFx();
+  changeChecks(g, fakeExec({ 'browser-run': e2eFails('e2e/a.spec.ts') }).exec);
+  const gx = fakeExec({ diff: ['src/menu/menu.ts'], 'browser-run': { code: 0, out: '' } });
+  rerun(g, gx.exec, { kit, diffBase: 'origin/main' });
+  assert.ok(gx.calls.some((c) => c.cmd === 'git diff --name-only origin/main HEAD'));
+  assert.ok(gx.calls.some((c) => c.cmd.startsWith('browser-run') && c.cmd.replace(/'/g, '').endsWith('specs/regression/menu/menu.spec.ts')));
+  // A kit without a diff adds no area, and says so.
+  const h = batchFx();
+  changeChecks(h, fakeExec({ 'browser-run': e2eFails('e2e/a.spec.ts') }).exec);
+  const hx = fakeExec({ 'browser-run': { code: 0, out: '' } });
+  const hr = rerun(h, hx.exec, { kit });
+  assert.equal(hx.calls.filter((c) => c.cmd.startsWith('browser-run')).length, 1);
+  assert.match(hr.notes.join('\n'), /no diff given/);
+});
+
+test('--final: every listed spec, the touched areas\' regression specs and the suite run once, and the final batch is recorded', T, () => {
+  const f = batchFx();
+  const kit = kitFixture();
+  put(f.tree, 'src/jobs/row.ts', 'export const r = 1;\n');
+  const fx = fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '1 passed\n' } });
+  const r = changeChecks(f, fx.exec, { final: true, kit });
+  assert.deepEqual(r.problems, []);
+  const ran = fx.calls.filter((c) => c.cmd.startsWith('browser-run')).map((c) => c.cmd.replace(/^browser-run /, ''));
+  assert.equal(ran.length, 5, '3 listed specs + 2 regression specs of the touched area, each once');
+  assert.equal(fx.calls.filter((c) => c.cmd === 'runner --all').length, 1, 'the suite runs once');
+  const fin = finalBatch(f.run, 'fe', HEAD);
+  assert.equal(fin.ok, true);
+  assert.equal(fin.record.kind, 'final');
+  assert.deepEqual(fin.record.suite, { status: 'pass' });
+  assert.match(finalOf(f.run), new RegExp(`\\| Proof batch \\| [^|]* \\| pass \\| final batch fe-batch-1 at ${H12}: 5 specs, 0 failing; suite pass \\| n/a \\| ${H12} \\|`));
+  assert.deepEqual(blockProblems(finalOf(f.run), { mode: 'change' }), []);
+  assert.deepEqual(headProblems(f.run, finalOf(f.run), { headOf: atHead }), []);
+});
+
+test('--final: a red spec or a red suite makes the final batch uncitable, and both are reported', T, () => {
+  const f = batchFx();
+  const r = changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/a.spec.ts', 'e2e/b.spec.ts'), 'runner --all': { code: 1, out: 'FAIL src/new.test.ts > boom\n' } }).exec, { final: true });
+  const said = r.problems.join('\n');
+  assert.match(said, /Spec e2e\/a\.spec\.ts: 0\/1/);
+  assert.match(said, /Spec e2e\/b\.spec\.ts: 0\/1/);
+  assert.match(said, /Full suite: new: src\/new\.test\.ts/);
+  const fin = finalBatch(f.run, 'fe', HEAD);
+  assert.equal(fin.ok, false);
+  assert.match(fin.reason, /is red: e2e\/a\.spec\.ts; e2e\/b\.spec\.ts; the full suite/);
+  assert.match(blockProblems(finalOf(f.run), { mode: 'change' }).join('\n'), /Proof batch \(fe\) failed/);
+});
+
+test('the AC matrix cites only a final batch at the shipping HEAD: not a plain batch, not a rerun, not another HEAD', T, () => {
+  const f = batchFx();
+  assert.match(finalBatch(f.run, 'fe', HEAD).reason, /no final batch is recorded/);
+  changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec);
+  assert.equal(readBatches(f.run, 'fe')[0].kind, 'batch');
+  assert.match(finalBatch(f.run, 'fe', HEAD).reason, /no final batch is recorded/, 'a green plain batch is no proof');
+  rerun(f, fakeExec({ 'browser-run': { code: 0, out: '' } }).exec);
+  assert.equal(finalBatch(f.run, 'fe', HEAD).ok, false, 'a rerun is no proof either');
+  assert.match(headProblems(f.run, finalOf(f.run), { headOf: atHead }).join('\n'), /no final batch is recorded/, 'G4 asks for the final batch once batches are recorded');
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  assert.equal(finalBatch(f.run, 'fe', HEAD).ok, true);
+  const later = `dddddddddddd${'4'.repeat(28)}`;
+  assert.match(finalBatch(f.run, 'fe', later).reason, /ran at aaaaaaaaaaaa, HEAD is dddddddddddd/);
+  // G4's head check also reads the record at the tree's real HEAD: a record with no final batch at it fails the Proof batch row.
+  const rows = readBatches(f.run, 'fe').filter((r) => r.kind !== 'final');
+  fs.writeFileSync(path.join(f.run, 'evidence', 'proof-batches.jsonl'), `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
+  assert.match(headProblems(f.run, finalOf(f.run), { headOf: atHead }).join('\n'), /no final batch is recorded/);
+});
+
+test('flaky: a spec that failed, then passed with no change between (same commit, tree and content), is recorded as flaky and never retried by the tool', T, () => {
+  const f = batchFx();
+  const first = fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') });
+  changeChecks(f, first.exec);
+  assert.equal(runsOf(first, 'e2e/b.spec.ts').length, 1, 'a failing spec is not retried');
+  const r = rerun(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec);
+  assert.deepEqual(readBatches(f.run, 'fe')[1].flaky, ['e2e/b.spec.ts']);
+  assert.match(r.notes.join('\n'), /flaky: e2e\/b\.spec\.ts failed in fe-batch-1 and passed in fe-batch-2 with no change/);
+});
+
+test('flaky is never claimed when anything changed: another commit, another tree state or another spec content', T, () => {
+  const attempt = (change) => {
+    const f = batchFx();
+    changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec);
+    const x = change(f);
+    rerun(f, fakeExec({ 'browser-run': { code: 0, out: '' }, ...x }).exec);
+    return readBatches(f.run, 'fe')[1].flaky;
+  };
+  assert.deepEqual(attempt(() => ({ head: `cccccccccccc${'3'.repeat(28)}` })), [], 'another commit: a fix, not a flake');
+  assert.deepEqual(attempt(() => ({ status: ' M src/cart/cart.ts\n' })), [], 'another tree state');
+  assert.deepEqual(attempt(() => ({ wdiff: '+changed line\n' })), [], 'another diff under the same status');
+  assert.deepEqual(attempt((f) => { put(f.tree, 'e2e/b.spec.ts', '// edited\n'); return {}; }), [], 'another spec content');
+  assert.deepEqual(attempt(() => ({})), ['e2e/b.spec.ts'], 'nothing changed: flaky');
+});
+
+test('--final waits for the suite while a process of the run is up, and `suite` completes the batch', T, () => {
+  const f = batchFx();
+  fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
+  const r = changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  assert.deepEqual(r.problems, [], 'the specs ran and passed');
+  assert.match(r.notes.join('\n'), /final batch waits for the full suite: pid 41/);
+  assert.match(finalBatch(f.run, 'fe', HEAD).reason, /waits for the full suite/);
+  assert.match(blockProblems(finalOf(f.run), { mode: 'change' }).join('\n'), /Proof batch \(fe\) is pending/);
+  fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T11:00:00Z', kind: 'process', command: 'npm run dev', event: 'stopped', pid: 41 })}\n`);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.equal(finalBatch(f.run, 'fe', HEAD).ok, true);
+  assert.equal(readBatches(f.run, 'fe').length, 1, 'one batch, completed');
+  assert.match(finalOf(f.run), /\| Proof batch \| [^|]* \| pass \| final batch fe-batch-1 at \w+: 3 specs, 0 failing; suite pass \|/);
+});
+
+test('records of old runs still read: no batch flag means no batch file and no Proof batch row, and a rewrite keeps the row of a run that has one', T, () => {
+  const f = fixture({ ledger: [BASELINE()] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.equal(fs.existsSync(path.join(f.run, 'evidence', 'proof-batches.jsonl')), false);
+  assert.doesNotMatch(finalOf(f.run), /Proof batch/);
+  assert.deepEqual(blockProblems(finalOf(f.run)), []);
+  assert.deepEqual(headProblems(f.run, finalOf(f.run), { headOf: atHead }), [], 'no batch row: no final batch is asked for');
+  assert.deepEqual(readBatches(f.run, 'fe'), []);
+  const g = batchFx();
+  changeChecks(g, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  changeChecks(g, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, ...DIRTY }).exec);
+  assert.match(finalOf(g.run), /\| Proof batch \|/, 'the row stays through a rewrite');
+});
+
+test('CLI: the usage names the batch flags and cite', T, () => {
+  const bare = spawnSync(process.execPath, [SCRIPT, 'cite'], { encoding: 'utf8', timeout: 10000 });
+  assert.equal(bare.status, 2);
+  assert.match(bare.stderr, /usage: verify\.mjs/);
+  assert.match(bare.stderr, /--only-failed/);
+  assert.match(bare.stderr, /--final/);
+  assert.match(bare.stderr, /cite <run>/);
 });
