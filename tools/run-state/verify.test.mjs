@@ -1022,13 +1022,16 @@ test('the AC matrix cites only a final batch at the shipping HEAD: not a plain b
   assert.equal(finalBatch(f.run, 'fe', HEAD).ok, false, 'a rerun is no proof either');
   assert.match(headProblems(f.run, finalOf(f.run), { headOf: atHead }).join('\n'), /no final batch is recorded/, 'G4 asks for the final batch once batches are recorded');
   changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, ...DIRTY }).exec, { final: true });
-  assert.equal(finalBatch(f.run, 'fe', HEAD).ok, true, 'green once the tree changed since the failure');
+  assert.equal(finalBatch(f.run, 'fe', HEAD).ok, false, 'a final batch on a tree with uncommitted changes is refused (R-TEST-03: no loosening)');
+  const fixed = `cccccccccccc${'3'.repeat(28)}`;
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, head: fixed }).exec, { final: true });
+  assert.equal(finalBatch(f.run, 'fe', fixed).ok, true, 'a clean final batch at the committed fix passes');
   const later = `dddddddddddd${'4'.repeat(28)}`;
-  assert.match(finalBatch(f.run, 'fe', later).reason, /ran at aaaaaaaaaaaa, HEAD is dddddddddddd/);
+  assert.match(finalBatch(f.run, 'fe', later).reason, /ran at cccccccccccc, HEAD is dddddddddddd/);
   // G4's head check also reads the record at the tree's real HEAD: a record with no final batch at it fails the Proof batch row.
   const rows = readBatches(f.run, 'fe').filter((r) => r.kind !== 'final');
   fs.writeFileSync(path.join(f.run, 'evidence', 'proof-batches.jsonl'), `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
-  assert.match(headProblems(f.run, finalOf(f.run), { headOf: atHead }).join('\n'), /no final batch is recorded/);
+  assert.match(headProblems(f.run, finalOf(f.run), { headOf: () => fixed }).join('\n'), /no final batch is recorded/);
 });
 
 test('flaky: a spec that failed, then passed with no change between (same commit, tree and content), is recorded as flaky and never retried by the tool', T, () => {
@@ -1214,4 +1217,76 @@ test('review 1 (7): --final reruns every spec (no reuse of a green row at the sa
   const g = batchFx();
   assert.throws(() => changeChecks(g, fakeExec({ ...green, 'runner --all': () => { throw new Error('disk full'); } }).exec, { final: true }), /disk full/);
   assert.equal(finalBatch(g.run, 'fe', HEAD).ok, false);
+});
+
+// Plan 079 slice 3, review round 2.
+test('review 2 (H1): a spec that failed at this HEAD and tree state is flaky when it passes again, whatever batch ran in between', T, () => {
+  const green = { 'browser-run': { code: 0, out: '1 passed\n' } };
+  const f = batchFx();
+  changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec); // b fails at clean X
+  rerun(f, fakeExec({ ...green, ...DIRTY }).exec); // a dirty tree passes it: another state, no flake claimed
+  assert.deepEqual(readBatches(f.run, 'fe')[1].flaky, []);
+  changeChecks(f, fakeExec(green).exec, { final: true }); // the edit is dropped: clean X again, and it passes
+  const fin = finalBatch(f.run, 'fe', HEAD);
+  assert.deepEqual(fin.record.flaky, ['e2e/b.spec.ts'], 'compared with every earlier failure at the same state, not only the latest result');
+  assert.equal(fin.ok, false);
+});
+
+test('review 2 (H2): a batch run on a tree with uncommitted changes is no proof of the commit; a clean final batch after a commit passes', T, () => {
+  const green = { 'browser-run': { code: 0, out: '1 passed\n' } };
+  const f = batchFx();
+  changeChecks(f, fakeExec({ ...green, ...DIRTY }).exec, { final: true });
+  const dirty = finalBatch(f.run, 'fe', HEAD);
+  assert.equal(dirty.record.clean, false);
+  assert.equal(dirty.ok, false, 'a dirty final batch is refused');
+  assert.match(dirty.reason, /uncommitted changes.*commit.*rerun `verify\.mjs checks --final`/);
+  assert.match(headProblems(f.run, finalOf(f.run), { headOf: atHead }).join('\n'), /uncommitted changes/);
+  const after = `cccccccccccc${'3'.repeat(28)}`;
+  changeChecks(f, fakeExec({ ...green, head: after }).exec, { final: true });
+  const fin = finalBatch(f.run, 'fe', after);
+  assert.equal(fin.record.clean, true);
+  assert.equal(fin.ok, true, 'a clean final batch at the committed HEAD passes');
+  const clean = batchFx();
+  changeChecks(clean, fakeExec(green).exec, { final: true });
+  assert.equal(finalBatch(clean.run, 'fe', HEAD).ok, true);
+});
+
+test('review 2 (M1): lists given to --final replace the earlier specs, and a spec that no longer exists at HEAD is dropped with a line saying so', T, () => {
+  const green = { 'browser-run': { code: 0, out: '1 passed\n' } };
+  const f = batchFx();
+  changeChecks(f, fakeExec(green).exec);
+  const small = put(f.run, 'small.txt', 'e2e/a.spec.ts\n');
+  const fx = fakeExec(green);
+  changeChecks(f, fx.exec, { final: true, e2e: small });
+  assert.deepEqual(Object.keys(finalBatch(f.run, 'fe', HEAD).record.specs), ['e2e/a.spec.ts'], 'the given list is the list');
+  // No list given: the earlier specs, minus one renamed away.
+  const g = batchFx();
+  changeChecks(g, fakeExec(green).exec);
+  fs.rmSync(path.join(g.tree, 'e2e/b.spec.ts'));
+  const r = changeChecks(g, fakeExec(green).exec, { final: true, e2e: undefined, specs: undefined });
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(Object.keys(finalBatch(g.run, 'fe', HEAD).record.specs).sort(), ['e2e/a.spec.ts', 'e2e/c.spec.ts']);
+  assert.match(r.notes.join('\n'), /dropped e2e\/b\.spec\.ts: no longer in the tree at HEAD/);
+});
+
+test('review 2 (M2): --only-failed after a kit spec failed uses the kit folder the batch recorded, or says what is missing', T, () => {
+  const f = batchFx();
+  const kit = kitWithSpecs();
+  put(f.tree, 'src/jobs/row.ts', 'x\n');
+  changeChecks(f, fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': { code: 1, out: 'FAIL\n' } }).exec, { final: true, kit });
+  assert.equal(readBatches(f.run, 'fe').at(-1).kit, path.resolve(kit));
+  const fx = fakeExec({ 'scripts/run.mjs': { code: 0, out: '' } });
+  const r = rerun(f, fx.exec); // no --kit
+  assert.deepEqual(r.problems, []);
+  const ran = fx.calls.filter((c) => c.cmd.startsWith(KITRUN));
+  assert.equal(ran.length, 2);
+  assert.ok(ran.every((c) => path.resolve(c.cwd) === path.resolve(kit)), 'in the recorded kit folder');
+  // A record with no kit folder (made before) asks for --kit, never crashes.
+  const g = batchFx();
+  put(g.tree, 'src/jobs/row.ts', 'x\n');
+  changeChecks(g, fakeExec({ diff: ['src/jobs/row.ts'], 'browser-run': { code: 0, out: '' }, 'scripts/run.mjs': { code: 1, out: 'FAIL\n' } }).exec, { final: true, kit });
+  const file = path.join(g.run, 'evidence', 'proof-batches.jsonl');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => { const o = JSON.parse(l); delete o.kit; return JSON.stringify(o); }).join('\n') + '\n');
+  const gr = rerun(g, fakeExec().exec);
+  assert.match(gr.problems.join('\n'), /kit spec.*--kit <dir>/);
 });

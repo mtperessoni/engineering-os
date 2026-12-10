@@ -502,7 +502,7 @@ export function verifyChecks(opts) {
   // through the e2e binding or --e2e-cmd), each N of N at HEAD as its own row: what `checks.mjs ac` and `design` map to.
   const listOf = (f) => (f ? (readIf(f) ?? '').split('\n').map((l) => norm(l.trim())).filter((l) => l && !l.startsWith('#')) : []);
   const e2eBound = opts.e2eCmd ? { cmd: opts.e2eCmd } : resolveCmd(c.bindings, 'e2e', repo, c.tree);
-  const kitDir = opts.kit ? path.resolve(opts.kit) : null;
+  const kitDir = kitOf(opts, readBatches(run, repo));
   const kitBound = { cmd: opts.kitCmd ?? 'node scripts/run.mjs <path>' };
   // A kit's own spec (an area regression spec) runs through the kit's command in the kit folder, by its path in the kit; every other
   // spec runs in the tree. The final batch reruns every spec: a row recorded green earlier at this HEAD is not reused there.
@@ -554,7 +554,7 @@ export function verifyChecks(opts) {
   for (const s of plan.kit ?? []) { const ok = runSpec(s, kitBound, norm(path.relative(kitDir, s))); results[s] = { status: ok ? 'pass' : 'fail', via: 'kit' }; }
   // A rerun of what failed is a batch of its own: the other rows are not rechecked at a HEAD they were not run at, and no row of final.md changes.
   if (batchMode === 'only-failed') {
-    const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says });
+    const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says, kitDir });
     return { file: path.join(run, 'evidence', 'final.md'), head, rows, problems: [...problems, ...b.problems], reused, notes: says };
   }
   const flowRow = () => {
@@ -702,7 +702,7 @@ export function verifyChecks(opts) {
   const file = writeBlock(run, repo, head, rows, skipped.length ? [`Skipped repositories: ${skipped.map(([k, why]) => `${k} (${why})`).join('; ')}`] : [], wasClean);
   if (!batchMode) return { file, head, rows, problems, reused, notes: says };
   // The batch is recorded after the block is written (its row joins it), and the final batch also runs the suite, once.
-  const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says });
+  const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says, kitDir });
   return { file, head, rows: [...rows, b.line], problems: [...problems, ...b.problems], reused, notes: says };
 }
 
@@ -891,6 +891,8 @@ export function finalBatch(run, repo, head) {
   const at = finals.filter((r) => sameSha(r.head, head));
   if (!at.length) return { ok: false, reason: `the last final batch of ${repo} ran at ${sha12(finals.at(-1).head)}, HEAD is ${sha12(head)}: rerun \`verify.mjs checks --final\`` };
   const record = at.at(-1);
+  // A batch run on a tree with uncommitted changes proves that code, not the commit that ships.
+  if (record.clean !== true) return { ok: false, record, reason: `the final batch ${record.id} of ${repo} ran on a tree with uncommitted changes, so it proves no commit: commit them, then rerun \`verify.mjs checks --final\` at the new HEAD` };
   if (record.suite?.status === 'pending') return { ok: false, record, reason: `the final batch ${record.id} of ${repo} waits for the full suite: stop the processes of the run, then run \`verify.mjs suite\`` };
   return isGreen(record) ? { ok: true, record }
     : (record.flaky ?? []).length && !failedOf(record).length && record.suite?.status !== 'fail'
@@ -959,9 +961,12 @@ export function areasReached(areas, changed) {
  *  batch, plus the regression specs of the kit areas the given diff (`--diff-base`, `--changed`) reaches. `--final` runs the
  *  listed ones plus the regression specs of the areas the run's own diff reaches. A kit spec (an area regression spec) is kept by its absolute path and
  *  run by the kit's own command in the kit folder. `stop` is a finished result when there is nothing to run. */
+/** The kit folder of this call: --kit, else the one the run's last batch with kit specs recorded. */
+const kitOf = (opts, prior) => (opts.kit ? path.resolve(opts.kit) : prior.filter((r) => r.kit).at(-1)?.kit ?? null);
+
 function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChanged, prior }) {
   const notes = []; const e2e = []; const test = []; const kit = [];
-  const kitDir = opts.kit ? path.resolve(opts.kit) : null;
+  const kitDir = kitOf(opts, prior);
   let diff = null;
   if (opts.changed) diff = listOf(opts.changed);
   else if (opts.diffBase) diff = runCmd(`git diff --name-only ${opts.diffBase} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter(Boolean);
@@ -981,6 +986,7 @@ function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChang
     if (!last) return { notes, stop: { problems: ['--only-failed: no batch is recorded yet: run `verify.mjs checks --specs <list>` or `--e2e <list>` first'] } };
     for (const [p, s] of Object.entries(last.specs ?? {})) if (s.status !== 'pass') (s.via === 'test' ? test : s.via === 'kit' ? kit : e2e).push(p);
     kit.push(...areaSpecs.filter((s) => !kit.includes(s)));
+    if (kit.length && !kitDir) return { notes, stop: { problems: [`--only-failed: a kit spec failed in ${last.id} (${kit[0]}) and no kit folder is recorded: pass --kit <dir>`] } };
     if (!e2e.length && !test.length && !kit.length) return { notes: [...notes, `--only-failed: nothing failed in ${last.id} and no area reached: nothing to rerun`], stop: { problems: [] } };
   } else {
     e2e.push(...listOf(opts.e2e));
@@ -988,8 +994,10 @@ function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChang
     // The final batch is every spec of the run: the lists given now and the specs of the run's earlier batches (so a call with no
     // list still reruns them all, never a green batch of no spec), plus the regression specs of the touched areas.
     if (mode === 'final') {
-      for (const b of prior.filter((x) => x.kind !== 'only-failed')) for (const [p, s] of Object.entries(b.specs ?? {})) {
+      // A list given now is the list. With none, the specs of the earlier batches, minus any that no longer exists at HEAD (said, not silent).
+      if (!e2e.length && !test.length) for (const b of prior.filter((x) => x.kind !== 'only-failed')) for (const [p, s] of Object.entries(b.specs ?? {})) {
         if (s.via === 'kit') continue;
+        if (!(path.isAbsolute(p) ? fs.existsSync(p) : fs.existsSync(path.join(c.tree, p)))) { if (!notes.some((n) => n.startsWith(`dropped ${p}:`))) notes.push(`dropped ${p}: no longer in the tree at HEAD (renamed or deleted); pass --e2e <list> to name it again`); continue; }
         const into = s.via === 'test' ? test : e2e;
         if (!e2e.includes(p) && !test.includes(p)) into.push(p);
       }
@@ -1002,7 +1010,7 @@ function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChang
 /** Record one batch: each spec's result (as the `Spec` rows judged it), flaky ones named, the batch row into the block, and for
  *  the final batch the suite, once. A process of the run still up holds the suite back (EFF-09): the batch stays pending, and the
  *  suite command completes it. */
-function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes }) {
+function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes, kitDir }) {
   const problems = [];
   const prior = readBatches(run, repo);
   const roots = [opts.specRoot, c.tree, opts.kit && path.resolve(opts.kit)].filter(Boolean);
@@ -1012,13 +1020,15 @@ function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes })
     specs[p] = { status: r.status, via: r.via, hash: f && fs.existsSync(f) ? digest(fs.readFileSync(f)) : 'missing' };
   }
   const fp = (() => { try { return digest(`${runCmd('git status --porcelain', { cwd: c.tree }).out}\0${runCmd('git diff HEAD', { cwd: c.tree }).out}`); } catch { return 'unknown'; } })();
-  const rec = { id: `${repo}-batch-${prior.length + 1}`, repo, kind: mode, head, fp, ts: new Date().toISOString(), cmd: 'Spec rows', specs, flaky: [] };
+  const status = (() => { try { const s = runCmd('git status --porcelain', { cwd: c.tree }); return s.code === 0 && !s.out.trim(); } catch { return false; } })();
+  const rec = { id: `${repo}-batch-${prior.length + 1}`, repo, kind: mode, head, fp, clean: status, ts: new Date().toISOString(), cmd: 'Spec rows', specs, flaky: [] };
+  if (kitDir && Object.values(specs).some((s) => s.via === 'kit')) rec.kit = kitDir;
   // Flaky: it failed in the batch before, and now passes with nothing changed between the two (the same commit, the same tree
   // state and the same spec content). It is recorded as flaky; the tool never retries.
   for (const [p, s] of Object.entries(specs)) {
     if (s.status !== 'pass') continue;
-    const before = prior.slice().reverse().find((b) => b.specs?.[p]);
-    if (before && before.specs[p].status !== 'pass' && before.head === head && before.fp === fp && fp !== 'unknown' && before.specs[p].hash === s.hash && s.hash !== 'missing') {
+    const before = prior.slice().reverse().find((b) => b.specs?.[p]?.status !== undefined && b.specs[p].status !== 'pass' && b.head === head && b.fp === fp && fp !== 'unknown' && b.specs[p].hash === s.hash && s.hash !== 'missing');
+    if (before) {
       rec.flaky.push(p);
       notes.push(`flaky: ${p} failed in ${before.id} and passed in ${rec.id} with no change between (same commit, same tree, same spec): recorded as flaky`);
     }
