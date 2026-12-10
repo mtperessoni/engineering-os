@@ -45,15 +45,47 @@ test('specReruns: only a run of the final batch (verify checks --final) is never
 });
 
 test('specReruns: a batch whose list file is gone takes its specs from the run\'s proof-batches record', T, () => {
-  const batches = batchesOf(['{"ts":"t1","specs":["specs/x/a.spec.ts"]}', 'not json', '{"ts":"t2","spec":"specs/x/a.spec.ts"}'].join('\n'));
-  const a = agent('m', 'm', bash(1, 'node verify.mjs checks run --e2e gone.txt'), bash(2, 'node verify.mjs checks run --specs gone.txt'));
+  const batches = batchesOf([`{"ts":"${at(1)}","specs":["specs/x/a.spec.ts"]}`, 'not json', `{"ts":"${at(3)}","spec":"specs/x/a.spec.ts"}`].join('\n'));
+  const a = agent('m', 'm', bash(0, 'node verify.mjs checks run --e2e gone.txt'), bash(2, 'node verify.mjs checks run --specs gone.txt'));
   assert.equal(specReruns([a], { batches }).total, 1);
   assert.equal(specReruns([a], {}).total, 0);
 });
 
+const rec = (min, o) => JSON.stringify({ id: `b${min}`, repo: 'r', kind: 'plain', head: 'h', ts: at(min), ...o });
+
+test('verify batches are found through a quoted or backslash script path, and a plain checks is no batch', T, () => {
+  const forms = ['node "$EOS_CORE/tools/run-state/verify.mjs" checks run --final', "node '$EOS_CORE/tools/run-state/verify.mjs' checks run --e2e l.txt", 'node C:\\core\\tools\\run-state\\verify.mjs checks run --only-failed', 'node "C:\\core\\tools\\run-state\\verify.mjs" checks run --specs l.txt'];
+  for (const f of forms) assert.equal(earlyUnitRuns([agent('m', 'm', bash(1, 'npx jest a.test.ts'), bash(2, f))]).first_e2e, 'm#2', f);
+  assert.equal(earlyUnitRuns([agent('m', 'm', bash(1, 'node "$EOS_CORE/tools/run-state/verify.mjs" checks run --repo r --mode change'))]).first_e2e, null);
+  assert.equal(earlyUnitRuns([agent('m', 'm', bash(1, 'node verify.mjs checks run --e2e-cmd "npx x"'))]).first_e2e, null);
+});
+
+test('proof batch records are paired with the call that wrote them, by time, not by order', T, () => {
+  const lists = { 'work/e2e.txt': 'specs/x/a.spec.ts\n' };
+  const a = agent('m', 'm',
+    bash(1, 'node verify.mjs checks run --repo r'), // plain: writes no batch record
+    bash(2, 'node verify.mjs checks run --e2e work/e2e.txt'), // readable list, its record at 3
+    bash(4, 'node verify.mjs checks run --e2e gone.txt'), // list gone, record at 5
+    bash(6, 'node verify.mjs checks run --e2e gone.txt --only-failed'), // record at 7
+    bash(8, 'node verify.mjs checks run --final')); // final record at 9
+  const batches = batchesOf([rec(3, { specs: { 'specs/x/a.spec.ts': {} } }), rec(5, { specs: { 'specs/x/b.spec.ts': {} } }), rec(7, { specs: { 'specs/x/b.spec.ts': {} } }), rec(9, { kind: 'final', specs: { 'specs/x/a.spec.ts': {}, 'specs/x/b.spec.ts': {} } })].join('\n'));
+  const r = specReruns([a], { batches, readFile: (p) => lists[p] ?? null });
+  // a: runs at 2 and 9 (final, never a rerun); b: runs at 4, 6 and 9 (final) -> the run at 6 repeats the one at 4.
+  assert.deepEqual(r.specs.map((s) => [s.spec, s.runs, s.reruns]).sort(), [['a.spec.ts', 2, 0], ['b.spec.ts', 3, 1]]);
+});
+
+test('proof batch records win over the call\'s list file; a repeated id (the suite completing a final batch) is one record', T, () => {
+  const batches = batchesOf([rec(2, { id: 'f', kind: 'final', specs: { 'specs/x/a.spec.ts': {} }, suite: { status: 'pending' } }), rec(3, { id: 'f', kind: 'final', specs: { 'specs/x/a.spec.ts': {} }, suite: { status: 'pass' } })].join('\n'));
+  assert.equal(batches.length, 1);
+  const a = agent('m', 'm', bash(1, 'node verify.mjs checks run --e2e l.txt'), bash(4, 'node verify.mjs checks run --e2e l.txt'));
+  const readFile = () => 'specs/x/other.spec.ts\n';
+  const r = specReruns([a], { batches, readFile });
+  assert.deepEqual(r.specs.map((s) => s.spec).sort(), ['a.spec.ts', 'other.spec.ts']);
+});
+
 test('batchesOf: reads the record verify.mjs writes, whose specs are keyed by path', T, () => {
   const line = JSON.stringify({ id: 'r-batch-1', repo: 'r', kind: 'plain', head: 'h', ts: 't1', cmd: 'Spec rows', specs: { 'specs/x/a.spec.ts': { status: 'fail' }, 'specs/x/b.spec.ts': { status: 'pass' } }, flaky: [] });
-  assert.deepEqual(batchesOf(line), [{ ts: 't1', specs: ['a.spec.ts', 'b.spec.ts'] }]);
+  assert.deepEqual(batchesOf(line), [{ id: 'r-batch-1', kind: 'plain', ts: 't1', specs: ['a.spec.ts', 'b.spec.ts'] }]);
 });
 
 test('specReruns: a loop variable or template is not a spec name', T, () => {

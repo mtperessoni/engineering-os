@@ -12,7 +12,10 @@
 // shared state; an edit to a spec changes that spec only. A transcript has no SHA, so edits stand in for it.
 
 const E2E_RUN = /\bplaywright\s+test\b|\brun\.ps1\b|\be2e-one\.ps1\b|\bcypress\s+run\b/;
-const VERIFY_BATCH = /\bverify\.mjs\s+checks\b/; // the run's proof batch: its specs are in a list file (--e2e, --specs)
+// The run's proof batch: `verify.mjs checks` with a spec list (--specs, --e2e) or a batch mode (--only-failed, --final). The script path may be
+// quoted ("$EOS_CORE/tools/run-state/verify.mjs") or use backslashes. A plain `checks` (lint, unit) is not a batch.
+const VERIFY_CALL = /\bverify\.mjs["']?\s+checks\b/;
+const BATCH_FLAG = /--(?:specs|e2e|only-failed|final)(?![\w-])/;
 const SPEC_FILE = /[\w$%{}@.\\/-]+\.spec\.[tj]sx?/g;
 const SPEC_EXT = /\.spec\.[tj]sx?$/;
 const TEMPLATE_NAME = /[$%{}]/; // a loop variable or a template, not a spec name
@@ -41,17 +44,20 @@ const base = (p) => String(p).split(/[\\/]/).pop();
 const at = (c) => `${c.label}#${c.n}`;
 const specsIn = (text) => [...new Set((String(text).match(SPEC_FILE) || []).map(base))].filter((s) => SPEC_EXT.test(s) && !TEMPLATE_NAME.test(s));
 
-/** The proof batches of a run's evidence/proof-batches.jsonl: [{ ts, specs }], in file order. verify.mjs keys a
- *  batch's `specs` by path (an object); a list of paths and a single `spec` are read too. */
+/** The proof batches of a run's evidence/proof-batches.jsonl: [{ id, kind, ts, specs }], oldest first. verify.mjs keys a batch's
+ *  `specs` by path (an object) and repeats a line with the same id when a final batch is completed by the suite (the later line
+ *  replaces the earlier); a list of paths and a single `spec` are read too. */
 export function batchesOf(text) {
-  return String(text ?? '').split('\n').flatMap((l) => {
+  const byId = new Map(); let k = 0;
+  for (const l of String(text ?? '').split('\n')) {
     try {
       const e = JSON.parse(l);
       const listed = Array.isArray(e.specs) ? e.specs : Object.keys(e.specs ?? {});
       const specs = [...listed, ...(e.spec ? [e.spec] : [])].flatMap((s) => specsIn(String(s)));
-      return specs.length ? [{ ts: String(e.ts ?? ''), specs }] : [];
-    } catch { return []; }
-  });
+      if (specs.length) byId.set(typeof e.id === 'string' ? e.id : `#${k++}`, { id: e.id ?? null, kind: e.kind ?? null, ts: String(e.ts ?? ''), specs });
+    } catch { /* not a record */ }
+  }
+  return [...byId.values()];
 }
 
 /** The specs a proof batch runs: the files named by --e2e and --specs when readable, else none (merge() then tries the batch records). */
@@ -79,7 +85,7 @@ function callsOf(a, order, opts = {}) {
       const shell = isShell({ name: b.name });
       const text = shell ? String(input.command ?? '') : JSON.stringify(input).slice(0, 4000);
       const run = shell ? doing(text) : '';
-      const verify = shell && VERIFY_BATCH.test(run);
+      const verify = shell && VERIFY_CALL.test(run) && BATCH_FLAG.test(run);
       const specs = verify ? listedSpecs(run, opts) : shell && E2E_RUN.test(run) ? specsIn(run) : [];
       out.push({ agent: a.id, label: a.label || a.id, order, n: ++n, ts: r.timestamp || '', name: b.name, input, text, run, verify, e2e: shell && (verify || E2E_RUN.test(run)), final: verify && /--final\b/.test(run), specs, file: input.file_path ?? input.notebook_path ?? '' });
     }
@@ -87,12 +93,23 @@ function callsOf(a, order, opts = {}) {
   return out;
 }
 
-/** Every call of every agent in time order (ties keep agent, then call order). A proof batch whose list file could not be read takes the next record of the run's proof-batches file. */
+/** Every call of every agent in time order (ties keep agent, then call order). Each proof batch call is paired with the record of the
+ *  run's proof-batches file written between it and the next batch call (by order when a timestamp is missing): the record gives the
+ *  specs it ran and whether it was the final batch; the call's own list file is the fallback. */
 function merge(agents, opts = {}) {
   const all = agents.flatMap((a, i) => callsOf(a, i, opts));
   all.sort((x, y) => (x.ts && y.ts && x.ts !== y.ts ? (x.ts < y.ts ? -1 : 1) : x.order - y.order || x.n - y.n));
-  const batches = [...(opts.batches ?? [])];
-  for (const c of all) if (c.verify && !c.specs.length && batches.length) c.specs = batches.shift().specs;
+  const calls = all.filter((c) => c.verify);
+  const records = [...(opts.batches ?? [])];
+  const used = new Set();
+  calls.forEach((c, i) => {
+    const next = calls[i + 1];
+    const k = records.findIndex((r, j) => !used.has(j) && (c.ts && r.ts ? r.ts >= c.ts && (!next?.ts || r.ts < next.ts) : true));
+    if (k < 0) return;
+    used.add(k);
+    c.specs = records[k].specs;
+    if (records[k].kind === 'final') c.final = true;
+  });
   return all;
 }
 

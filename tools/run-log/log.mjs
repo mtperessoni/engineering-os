@@ -131,7 +131,7 @@ const DIGEST_HEADER = [
   'tokens_by / tokens_agents_by: the same totals by kind {in, out, cache_read, cache_write}; cache_read is context re-read each turn, not new work.',
   'agents[].result: ok | error | refused | stopped | launched | unfinished | unknown; refused: never started; recovered: failed, was resumed and finished.',
   'denials: calls the owner or the permission layer refused. noverdict: calls the auto-mode classifier never judged (sent again). edit_before_read: edits refused as not read first. quota_hit: stops at the usage limit.',
-  'tests_signals: present when the session ran e2e specs or unit tests (plan 079): spec_reruns (a spec run again with nothing changed, outside the final batch), probe_specs, stack_login_rediscovered (agents doing stack or login work after the first), first_reads_flagged (tests agents whose first calls were not an area brief), unit_runs_before_e2e, review_rounds_after_e2e. Reported only; `log.mjs signals` prints the evidence.',
+  'tests_signals: present when the session ran e2e specs or unit tests (plan 079): spec_reruns (a spec run again with nothing changed, outside the final batch), probe_specs, stack_login_rediscovered (agents doing stack or login work after the first), first_reads_flagged (tests agents whose first calls were not an area brief), unit_runs_before_e2e, review_rounds_after_e2e. Reported only; `log.mjs signals` prints the evidence. The digest knows no run folder, so its verify batches (`verify.mjs checks`) name no specs: spec_reruns and probe_specs cover only specs named in a command; `log.mjs signals --run` reads the batch records.',
   'docs_read: the distinct Markdown paths the session read under docs/, playbooks/, rules/, .eos/ and knowledge/ (first 50, in order). trajectory: the steps as runs of {tool, status ok|error, agent main|<subagent type>, n}; no argument, no text (first 80 runs; trajectory_dropped counts the rest).',
   'commits[].subject, pr_titles, last_text: the commit subject line, the PR title, the session\'s last message; redacted and cut. areas: where it edited.',
 ];
@@ -981,8 +981,8 @@ function main(argv) {
     const files = run ? ['work/kit-card.md', 'report.md', 'state.yaml'].map((f) => ({ file: f, text: text(path.join(run, f)) })).filter((f) => f.text !== null) : null;
     const ledger = run ? (text(path.join(run, 'ledger.jsonl')) ?? '').split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
     const kit = kitDir && isDir(path.join(kitDir, 'areas')) ? fs.readdirSync(path.join(kitDir, 'areas')).filter((f) => f.endsWith('.md')).map((f) => text(path.join(kitDir, 'areas', f)) ?? '') : null;
-    // A proof batch lists its specs in a file (--e2e, --specs): read it as given, or under the run folder; else the run's proof-batches record.
-    const readFile = (p) => text(p) ?? (run ? text(path.join(run, p)) : null);
+    // A proof batch's specs come from the run's proof-batches records (paired by time); its list file (--e2e, --specs), read under the run folder first, is the fallback.
+    const readFile = (p) => (run ? text(path.join(run, p)) : null) ?? text(p);
     const batches = run ? batchesOf(text(path.join(run, 'evidence', 'proof-batches.jsonl'))) : [];
     const s = testsSignals({ agents, ledger, files, kit, readFile, batches });
     console.log(s ? formatSignals(s).join('\n') : 'no tests activity in this transcript');
