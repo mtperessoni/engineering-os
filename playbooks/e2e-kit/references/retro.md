@@ -8,6 +8,7 @@ Read when: a run that wrote or ran a browser spec through a bound `e2e_kit` reac
 - **Budget.** About 10 minutes by default, because the retro runs after the run's proof, at its Finish: what does not fit is listed for the next harvest rather than squeezed in.
 - **Scope.** The kit of the active project only, in that project's session ([R-PROJ-01]). A repository with a **tracked suite** as its kit (`dir: e2e`): the retro writes only the catalog, and lists suite changes as items for the owner, because a tracked file changes only in a delivery.
 - **A run that closes `partial` or parks at its ship sheet** also runs the spec-commit and catalog parts (§3, gated as docs and catalog only), with no stack; a change that needs the code gate waits for a retro with a stack, as a harvest item.
+- **The stack.** A run starts the stack with `npm run stack -- up`, checks it with `status` and stops it with `down` (stops by PID, hidden, readiness by URL; the project's commands, ports and env files are in the kit's `stack.config.json`). A project whose config is empty fills it the first time it starts the stack, and that is a fact B5 writes (§2a).
 - **Evaluation override** (`shared/resume.md` §5): the retro writes its findings to `<run>/work/kit-retro.md` and touches no kit.
 - **No owner's yes needed** for additions behind §4's gates: the Kit retro's standing yes in `rules/index.md` (R-SCOPE-01; plan 068 D13).
 
@@ -25,6 +26,19 @@ From the run's own records, never a new exploration:
 - the run's spec itself, when it proves a behaviour of its area that no regression spec proves.
 
 None of these: report `Nothing to add` in one line, and the retro ends.
+
+## 2a. B5: never discover the same thing twice
+
+**Never discover the same thing twice (B5).** The first time a run learns a fact of the environment (how to start or stop the stack, a login, where data of a kind lives, a locator or a navigation path), it writes it to the kit before it uses it again, so a new agent or a new run starts from the kit and never from scratch:
+
+```
+npm run learn -- --area <tag> --kind <kind> --fact "<text>" --proof "proved: <date> run by <spec or command>"
+```
+
+- The proof line is `proved: <date> <run|harvest> by <spec or command>` when something ran it, or `observed: <date> <run>` when nothing did. `learn` refuses a fact with no proof line and an area with no file, and it never rewrites a line: it appends the fact and its proof line to `areas/<tag>.md` of the run's kit worktree and commits that file (§4).
+- A gap in the kit is fixed in the kit, never worked around inside one ticket's spec.
+
+**The write filter: the way to reach a thing, never its current value.** A data recipe or a query goes in, never a record id or a count; a command that prints a state goes in, never the state; the stack's command goes in, never the port it printed. The reason: the environment tells the next agent a value again in one call, and because a pinned value is stale on a shared environment, a note that holds it is read, trusted and wrong. It is the purpose, not a list of the only kinds allowed: what the next agent would otherwise rediscover belongs in the kit.
 
 ## 3. What it adds
 
@@ -45,22 +59,24 @@ That is applied without asking, behind the gates of §4:
 
 A retro that changes a line of code that exists (a page object that misled, a capability that is wrong, a regression spec that is stale) does not apply it: the change goes to the owner as an item of the report's Next, with its evidence, for a harvest. A gap in Core's kit (the template's `capabilities/`, a capability doc, this skill) is never edited from a project's run: it becomes the run note's `--candidate` (`shared/dod.md` §4), with its evidence.
 
-## 4. Apply, gate, fast-forward
+## 4. Apply, gate, merge by rebase
 
-1. **Clone.** `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" open <kit> <tmp>/eos/e2e-kit/<project>/retro-<run name>` clones the kit and links its `node_modules` into the clone. Another session's run may be using the kit, so nothing is written in it before step 4.
-2. **Write** the additions in the clone.
+1. **The run's kit worktree.** Every run that uses the kit works in its own worktree of the kit's repository, made at the run's start, or here when the run has none (a harvest, an older run): `git -C <kit> worktree add <tmp>/eos/e2e-kit/<project>/runs/<run name> -b run/<run name>`, then link the kit's `node_modules` into it (a junction on Windows, a symlink elsewhere; the link `kit-retro-clone.mjs close` unlinks in step 5). The run's agents use it as their kit, so a fact `learn` commits there (§2a) is read by every later agent of the run. Another session's run may be using the kit, so nothing is written in the kit's own tree before step 4.
+2. **Write** the additions in the worktree.
 3. **Gate.**
    - Docs and catalog only: `npm run check` (`npm run typecheck` in a kit built before `check` existed, named in the log line).
    - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags, with the paths of the smoke and of `specs/regression/` as filters: `npm run run -- specs/smoke.spec.ts specs/regression --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). The path filter keeps committed ticket specs out of the gate, because a spec of an unmerged change is red on every other tree. Its report lists every spec of those areas as passed, the promoted one included. The target is a local stack only: the run's while it still runs, else started once from the run's tree, with its `process` line, and stopped in step 5. A run whose target was a deployed environment applies only docs, catalog lines and its own `specs/tickets/<KEY>/` (gated by `npm run check`), and lists its other code additions for the harvest: a gate's writes on a shared environment are the owner's call.
-   - A red is fixed in the clone at most twice. After that, the change is dropped and listed for the owner with the red's one line.
-4. **Commit and fast-forward.**
-   - Commit in the clone, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`.
-   - An untracked file in the kit at a path the commit adds would block the fast-forward. Move each such file of the run's own list to `<run>/work/kit-untracked/` only when its bytes equal the clone's copy. A file that differs blocks the fast-forward: report it, never move or delete it.
-   - Then run `git -C <kit> pull --ff-only <clone> HEAD`.
-   - If the fast-forward fails for good, move the files back from `<run>/work/kit-untracked/` and keep the clone; its path goes in the report.
-   - If the kit moved meanwhile, redo once on its new HEAD. If it fails again, report the clone's path.
+   - A red is fixed in the worktree at most twice. After that, the change is dropped and listed for the owner with the red's one line.
+4. **Commit and merge by rebase.**
+   - Commit in the worktree, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`.
+   - Rebase the worktree over what other runs committed to the kit meanwhile: `git -C <worktree> rebase <kit branch>`. The kit's `.gitattributes` merges `areas/*.md` by union, so two runs' appended facts both stay and never stop the rebase. Any other conflict is resolved by keeping both sides' lines; one that cannot be resolved that way is `git -C <worktree> rebase --abort`, and the worktree's path goes in the report.
+   - An untracked file in the kit at a path the commit adds would block the merge. Move each such file of the run's own list to `<run>/work/kit-untracked/` only when its bytes equal the worktree's copy. A file that differs blocks the merge: report it, never move or delete it.
+   - Then `git -C <kit> merge --ff-only run/<run name>`.
+   - If the merge fails for good, move the files back from `<run>/work/kit-untracked/` and keep the worktree; its path goes in the report.
+   - If the kit moved again meanwhile, rebase once more and merge. If it fails again, report the worktree's path.
 5. **Clean up.**
-   - `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" close <kit> <clone>` (with `--keep` when step 4 kept the clone) unlinks the clone's `node_modules` on its own, checks that the kit's is still there, then removes the clone. Why: the shared `node_modules` gotcha in `SKILL.md`. An exit 1 is reported with its line.
+   - `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" close <kit> <worktree>` (with `--keep` when step 4 kept the worktree) unlinks the worktree's `node_modules` on its own, checks that the kit's is still there, then removes the folder. Why: the shared `node_modules` gotcha in `SKILL.md`. An exit 1 is reported with its line.
+   - Then `git -C <kit> worktree prune` and `git -C <kit> branch -d run/<run name>`, unless step 4 kept the worktree.
    - Stop every process the gates started, by PID ([R-OPS-01]).
 
 ## 5. Record

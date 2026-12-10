@@ -1,0 +1,4 @@
+{
+  "_doc": "The stack contract (npm run stack -- up|down|status). The project fills `processes`, in start order. Each: name, command, args, cwd (relative to this file), shell (true for a .cmd such as npm), port (shown by status), ready (a URL polled until it answers below 500), readyTimeoutMs (default 60000), envFiles (paths of KEY=VALUE files, relative to this file), env (non-secret values only; a secret stays in the process environment or in an env file outside git), unsetEnv (top level: variables removed from the inherited environment, default [\"PORT\"], because a leaked PORT sent a dev server to another process's port).",
+  "processes": []
+}
