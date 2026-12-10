@@ -25,7 +25,7 @@ Before and during exploring, the agent knows what is ready and loads each piece 
 | Helpers | `<kit>/capabilities/`, `<kit>/api/`, `<kit>/pages/`; index `<kit>/docs/capabilities/README.md` | make a record, find one in a state, reach an area, call the API: inside a spec through its fixtures, or outside one, for exploring, from a short data script run with the saved login (that index, Outside a spec) |
 | Product maps | the project's maps, from their `INDEX.md` (`knowledge/areas/<area>.md`) | what the screen should do: rules, flows, roles |
 | Specs | the kit's area shelf, the run's earlier specs | a spec's shape, or a flow to rerun instead of exploring |
-| The app's source | the trees | what none of the above answers; a fact found there goes to its area's file with `npm run learn` in the run's kit worktree (`shared/qa.md` B5) |
+| The app's source | the trees | what none of the above answers; a fact found there goes to its area's file with `npm run learn` in the run's kit worktree (`shared/qa.md` B5), or into the report with a tracked-suite kit (`shared/knowledge.md` §11) |
 
 The kit's brief script (its `README.md`) is the first read (`shared/qa.md` B6): it prints one area's routes, specs, recipes, map, data and traps in at most 3k characters. Without a kit, the project's maps and the run's records are what there is (`shared/ac-verify.md` §2).
 
