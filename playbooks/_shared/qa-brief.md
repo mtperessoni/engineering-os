@@ -3,7 +3,7 @@ tier: balanced
 
 Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed as the subagent prompt to one subagent of type `eos-executor` ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths). It is context only: what to test is the subagent's (`{skill}/shared/qa.md`, Freedom).
 
-**Goal.** Run the QA layer on {ticket key} at {repos at their commits}: read `{skill}/shared/qa.md` first; its mission, outcome and limits are the task.
+**Goal.** Run the QA layer on {ticket key} at {repos at their commits}: read `{skill}/shared/qa.md` first; its mission, outcome, tests contract (B1 to B7) and limits are the task.
 
 **Read** (at most 5 paths):
 1. `{skill}/shared/qa.md` (the task)
@@ -18,7 +18,8 @@ Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed
 - **Already proven**: {the AC-matrix rows confirmed at this HEAD by their method, the served tree included, each with its evidence ID, or "none"}; cite them (`qa.md`, outcome 2), never re-prove them.
 - **Base**: {the base tree, its start command and the port for the base rerun (`qa.md`, Base rerun)}.
 - **Writes**: {the write class the owner answered for this environment, its name prefix, or "none"}.
-- Specs: {the folder}, {committed | copied to evidence/, with the reason}; the e2e kit {kit dir, catalog and commit, or none} (`{skill}/shared/ac-verify.md` §2, Bound kit: specs then go in its `specs/tickets/{KEY}/`); the kit card {`work/kit-card.md`, when an earlier agent of this run wrote one, or none}: read it instead of the kit's docs (`{skill}/shared/ac-verify.md` §2, Kit card).
+- **Touched areas**: {the areas `npm run brief -- --from-diff <base>` in the kit names, with its `unmapped` paths; the ticket's routes when there is no diff yet; or "no kit"}. Your first read is the brief of each (`npm run brief -- <area>`), before the source or the browser (`qa.md` B6); an unmapped path is searched in the knowledge `INDEX.md` (`{skill}/shared/knowledge.md` §11).
+- Specs: {the folder}, {committed | copied to evidence/, with the reason}; the e2e kit {the run's kit worktree, where `npm run learn` writes what you learn (`qa.md` B5), and its commit, or none} (`{skill}/shared/ac-verify.md` §2, Bound kit: specs then go in its `specs/tickets/{KEY}/`); the kit card {`work/kit-card.md`, when an earlier agent of this run wrote one, or none}: read it instead of the kit's docs (`{skill}/shared/ac-verify.md` §2, Kit card).
 - **Scope**: {`affected flows`: the criteria and the flows the change affects, no hunt beyond them (bug-resolution) | `open`: wherever a defect is likely}.
 - Outputs: findings to {run}/evidence/{ID prefix, default F}<n>.md, captures and logs to {run}/evidence/{folder}/, raw output to `<tmp>/eos/{run name}/`.
 
