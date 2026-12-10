@@ -34,7 +34,39 @@ test('silent on the balanced tier, for a deep-tier playbook, a plain prompt and 
   assert.deepEqual(ask('/pr-review 12', { model: OPUS, asked: [] }), {});
   assert.deepEqual(ask('fix /bug-resolution later', { model: OPUS, asked: [] }), {});
   assert.deepEqual(ask('/unknown-skill', { model: OPUS, asked: [] }), {});
-  assert.deepEqual(ask('/bug-resolution ABC-1', null), {}, 'no record and no transcript: unknown, silent');
+});
+
+test('a model name with no tier (`default`, a new name) or a switch with no target gets the conditional question (review round 2)', T, () => {
+  const r = ask('/bug-resolution ABC-1', { model: 'default', asked: [] });
+  assert.match(context(r), /If you run on the deep tier/);
+  const blank = decide({ hook_event_name: 'PostModelSwitch', session_id: 's', from_model: 'sonnet' }, { state: { model: 'sonnet', asked: [] }, now: 3 });
+  assert.deepEqual(blank.write, { model: null, asked: [], at: 3 }, 'the old sonnet record is not kept');
+  assert.match(context(ask('/bug-resolution ABC-1', blank.write)), /If you run on the deep tier/);
+});
+
+test('an answer given while the model was unknown survives a later model report, and the record learns the model (review round 2)', T, () => {
+  const asked = { model: null, asked: ['bug-resolution'] };
+  const sw = decide({ hook_event_name: 'PostModelSwitch', session_id: 's', to_model: OPUS }, { state: asked, now: 4 });
+  assert.deepEqual(sw.write.asked, ['bug-resolution']);
+  const st = decide({ hook_event_name: 'SessionStart', session_id: 's', source: 'resume', model: OPUS }, { state: asked, now: 4 });
+  assert.deepEqual(st.write.asked, ['bug-resolution']);
+  const learned = ask('/bug-resolution ABC-2', asked, { fromTranscript: () => OPUS, now: 6 });
+  assert.equal(learned.output, undefined, 'no second question');
+  assert.deepEqual(learned.write, { model: OPUS, asked: ['bug-resolution'], at: 6 });
+});
+
+test('model unknown (no record, no transcript yet): a conditional question, once for the session (live probe 2026-12-10)', T, () => {
+  const r = ask('/bug-resolution ABC-1', null);
+  assert.match(context(r), /cannot tell the session's model/);
+  assert.match(context(r), /If you run on the deep tier/);
+  assert.match(context(r), /On a balanced or light model, ignore this line\./);
+  assert.deepEqual(r.write.asked, ['bug-resolution']);
+  assert.equal(r.write.model, null);
+  assert.deepEqual(ask('/bug-resolution ABC-2', r.write), {}, 'not again in the session');
+  assert.equal(ask('/bug-resolution ABC-2', r.write, { fromTranscript: () => OPUS }).output, undefined, 'the unknown-model question covers the model the transcript later shows');
+  const started = decide({ hook_event_name: 'SessionStart', session_id: 's', source: 'startup' });
+  assert.deepEqual(started, { prune: true }, 'a SessionStart without model writes nothing');
+  assert.doesNotMatch(context(ask('/bug-resolution ABC-1', { model: OPUS, asked: [] })), /ignore this line/);
 });
 
 test('a /model switch replaces the record and resets the question', T, () => {
@@ -48,9 +80,10 @@ test('a /model switch replaces the record and resets the question', T, () => {
 test('SessionStart records the model; a session without a record falls back to its transcript', T, () => {
   const st = decide({ hook_event_name: 'SessionStart', session_id: 's', model: OPUS }, { now: 5 });
   assert.deepEqual(st, { write: { model: OPUS, asked: [], at: 5 }, prune: true });
-  assert.deepEqual(decide({ hook_event_name: 'SessionStart', session_id: 's' }), {});
+  assert.deepEqual(decide({ hook_event_name: 'SessionStart', session_id: 's' }), { prune: true });
   const r = ask('/bug-resolution ABC-1', null, { fromTranscript: () => OPUS });
-  assert.ok(r.output);
+  assert.match(context(r), /runs on claude-opus-5-5/);
+  assert.deepEqual(ask('/bug-resolution ABC-1', null, { fromTranscript: () => 'claude-sonnet-5-5' }), {});
 });
 
 test('a resume, clear or compaction on the same model keeps the answer; another model resets it (review F2)', T, () => {

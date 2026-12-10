@@ -134,8 +134,13 @@ test('an absolute path inside the run, and a round\'s file name, are checked as 
   const r = node('ledger.mjs', ['append', dir, 'step', JSON.stringify({ ...dispatch, brief: abs.replace(/\\/g, '/') })]);
   assert.equal(r.status, 2, r.stdout);
   assert.match(r.stderr, /brief refused/);
+  assert.match(r.stderr, /investigate-brief\.md .*names a cause/, 'refused for the brief\'s content, not because its path was misread as a missing file');
+  assert.doesNotMatch(r.stderr, /does not exist/);
   const round = path.join(dir, 'subagents', 'investigate-r2-brief.md');
   fs.writeFileSync(round, BAD);
+  const r3 = node('ledger.mjs', ['append', dir, 'step', JSON.stringify({ ...dispatch, brief: round.replace(/\\/g, '/') })]);
+  assert.equal(r3.status, 2, r3.stdout);
+  assert.match(r3.stderr, /investigate-r2-brief\.md .*names a cause/, 'an absolute path of a round file');
   const r2 = node('ledger.mjs', ['append', dir, 'step', JSON.stringify({ ...dispatch, brief: 'subagents/investigate-r2-brief.md' })]);
   assert.equal(r2.status, 2, r2.stdout);
   assert.match(r2.stderr, /investigate-r2-brief\.md .*names a cause/);

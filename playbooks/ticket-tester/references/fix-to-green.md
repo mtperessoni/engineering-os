@@ -25,7 +25,7 @@ The sheet also names the **regression guard** (§5), its estimate, and `Done whe
 
 `G-FIX · human · pass: item 1 A, or B with its changes applied, reprinted and answered A; one option per finding; every offered item answered · on fail: item 1 C ends P6, the findings go to Next, and Finish runs · record: E-G-FIX, sheets/fix.md, the answer lines`
 
-On pass: write `approved-files.txt` (contract §2c), write `fix_estimate_min` and move `stop_at_min` to `elapsed_min` + 1.5 × that estimate.
+On pass: write `approved-files.txt` (contract §2c), put the fix sheet's estimate on the G-FIX pass line as `state: {fix_estimate_min: <n>}` (its own key: `estimate_min` stays the run's scope estimate, beside its total elapsed time, contract §6a): `ledger.mjs append` moves `stop_at_min` to the run's clock + 1.5 × that estimate and prints it on the `budget:` line. Never write `stop_at_min` by hand.
 
 ## 3. The fix tree (step 26)
 

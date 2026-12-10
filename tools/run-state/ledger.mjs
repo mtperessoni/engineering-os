@@ -54,6 +54,7 @@ import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs'
 import { briefProblems, uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { blockProblems, headProblems } from './verify.mjs';
 import { proofCheck, verdictOf } from './proof.mjs';
+import { runDefaults } from './defaults.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
 import { EVIDENCE_KINDS, expandLine, isSnapshotGate } from './expand.mjs';
 
@@ -377,7 +378,7 @@ export function checkEntry(kind, entry) {
 /** Plan 073: the state.yaml keys a run changes as it goes ride on the step or gate line that changes them (run contract §4,
  *  Create), so `append` writes them and no hand rewrite or separate validate follows. The keys written once, `next`
  *  (its own field), `repos` and `handoff` (nested) stay out. */
-export const LINE_STATE = { status: STR, route: STR, estimate_min: NUM, stop_at_min: NUM, slice: ID };
+export const LINE_STATE = { status: STR, route: STR, estimate_min: NUM, fix_estimate_min: NUM, stop_at_min: NUM, slice: ID };
 function stateFieldErrors(kind, st) {
   if (kind !== 'step' && kind !== 'gate') return [`${kind}: state: only a step or gate line carries state keys`];
   if (!st || typeof st !== 'object' || Array.isArray(st)) return [`${kind}: state must be an object of ${Object.keys(LINE_STATE).join(', ')}`];
@@ -436,10 +437,13 @@ function stampSnapshots(run, objs, session) {
 
 // Plan 081 F3 (run contract §6a): `stop_at_min` is stamped by `append`, never computed by the agent. Where the go-ahead passes
 // (the first `pass` gate line after an answer on sheet go-ahead or plan) or, for the playbooks with no go-ahead gate, on the
-// scope line (the step line that sets `estimate_min`): the run's clock at that line + 1.5 x the estimate, rounded up. A line that
+// scope line (the step line that sets `estimate_min`), and again on ticket-tester's G-FIX pass line that carries its own `fix_estimate_min`: the run's clock at that line + 1.5 x the estimate (the fix's, on that line), rounded up. A line that
 // gives its own `stop_at_min` keeps it; a run with no estimate gets none.
 const GO_AHEAD_SHEETS = ['go-ahead', 'plan'];
 const SCOPE_LINE_PLAYBOOKS = ['pr-review', 'ticket-tester'];
+// ticket-tester's fix sheet (assets/fix-sheet.md, gate G-FIX): its pass line carries the fix's own `fix_estimate_min` (the run's `estimate_min` stays its
+// scope estimate, beside its total elapsed time, run contract §6a) and restamps the stop from it (fix-to-green.md §2); a pass line with no fix estimate leaves the stop where it is.
+const isFixPass = (o) => o.kind === 'gate' && o.result === 'pass' && (o.sheet === 'fix' || o.id === 'G-FIX') && typeof o.state?.fix_estimate_min === 'number';
 function stampStop(run, objs, session) {
   let st;
   try { st = parse(fs.readFileSync(path.join(run, STATE), 'utf8')); } catch { return; }
@@ -449,10 +453,12 @@ function stampStop(run, objs, session) {
   let estimate = typeof st.estimate_min === 'number' ? st.estimate_min : null;
   for (const [i, o] of objs.entries()) {
     if (typeof o.state?.estimate_min === 'number') estimate = o.state.estimate_min;
-    if ((o.kind !== 'step' && o.kind !== 'gate') || Object.hasOwn(o.state ?? {}, 'stop_at_min') || !(estimate > 0)) continue;
+    const fixPass = st.playbook === 'ticket-tester' && isFixPass(o);
+    const basis = fixPass ? o.state.fix_estimate_min : estimate; // the fix's own estimate on its pass line, else the run's scope estimate
+    if ((o.kind !== 'step' && o.kind !== 'gate') || Object.hasOwn(o.state ?? {}, 'stop_at_min') || !(basis > 0)) continue;
     const before = [...prior, ...objs.slice(0, i).flatMap(expandLine)];
     let hit;
-    if (scopeLine) hit = o.kind === 'step' && typeof o.state?.estimate_min === 'number';
+    if (scopeLine) hit = (o.kind === 'step' && typeof o.state?.estimate_min === 'number') || fixPass;
     else {
       // Under hyper (hyper.md §2) the pass line precedes its standing answers in the batch: a pass gate whose own `sheet` is the
       // go-ahead's, or any go-ahead answer elsewhere in this batch, counts as the go-ahead; the first such pass stamps, once.
@@ -463,7 +469,7 @@ function stampStop(run, objs, session) {
       const goAhead = goAt >= 0 ? !before.slice(goAt + 1).some(passed) : GO_AHEAD_SHEETS.includes(o.sheet) || (o.sheet == null && !before.some(passed) && objs.some((x) => expandLine(x).some(isGoAnswer)));
       hit = o.kind === 'gate' && o.result === 'pass' && !stamped && goAhead;
     }
-    if (hit) o.state = { ...o.state, stop_at_min: Math.ceil(activeMinutes([...before, o], st.started, o.ts, session) + 1.5 * estimate) };
+    if (hit) o.state = { ...o.state, stop_at_min: Math.ceil(activeMinutes([...before, o], st.started, o.ts, session) + 1.5 * basis) };
   }
 }
 
@@ -1302,6 +1308,8 @@ const USAGE = [
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" has "$RUN" --kind side_effect --action push --target fe@fix/x@abc123abc123',
   '  snapshot <run> [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" snapshot "$RUN" --checkout fe="$MAIN_CHECKOUT"',
+  '  defaults <run> [--project <project.yaml>] [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',
+  '    prints the missing-binding defaults of contract §2d for the bindings the playbook of the run uses that the project leaves unbound, one line each (binding: default, resting on source), or none; the Defaults taken line of the go-ahead lists them. e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" defaults "$RUN"',
   '  open <run>',
   '    prints the status alone, the two lines every append ends with: processes still up (pid or task and command), then the last step, the last gate and next. e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" open "$RUN"',
   '  validate <run>',
@@ -1369,6 +1377,15 @@ function main(argv) {
       const r = snapshotMain(path.resolve(run), { checkouts, cwd: path.resolve(opt('--cwd') ?? process.cwd()), vault: opt('--vault') });
       console.log(r.line);
       return r.changed ? 1 : 0;
+    }
+    if (cmd === 'defaults') {
+      if (!run) { console.error(USAGE); return 2; }
+      const opt = (name) => { const i = all.indexOf(name); return i >= 0 ? all[i + 1] : undefined; };
+      const checkouts = [];
+      for (let i = 0; i < all.length; i++) if (all[i] === '--checkout') { const m = /^([^=]+)=(.+)$/.exec(all[i + 1] ?? ''); if (!m) { console.error('ledger: --checkout needs <key>=<dir>'); return 2; } checkouts.push([m[1], path.resolve(m[2])]); }
+      const lines = runDefaults(path.resolve(run), { project: opt('--project') ? path.resolve(opt('--project')) : undefined, checkouts, cwd: path.resolve(opt('--cwd') ?? process.cwd()), vault: opt('--vault') });
+      console.log(lines.length ? lines.join('\n') : 'none');
+      return 0;
     }
     if (cmd === 'has') {
       const filters = {}; let kind;
