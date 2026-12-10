@@ -478,6 +478,13 @@ export function verifyChecks(opts) {
   const priorClean = / clean -->/.test(priorMark); // a row proven on uncommitted edits never stands for the commit (review H1)
   const priorRows = blockRows(final, repo).map((l) => ({ line: l, cells: l.split('|').slice(1, -1).map((x) => x.trim()) }));
   const wasClean = (() => { try { const s = runCmd('git status --porcelain', { cwd: c.tree }); return s.code === 0 && !s.out.trim(); } catch { return false; } })();
+  // Plan 079 slice 3: the state a batch ran on is read here, before any check or spec runs (a runner's own output files would
+  // make every tree look changed): clean or not, a fingerprint of the working-tree changes, and the commit's tree hash.
+  const startState = {
+    clean: wasClean,
+    fp: (() => { try { return digest(`${runCmd('git status --porcelain', { cwd: c.tree }).out}\0${runCmd('git diff HEAD', { cwd: c.tree }).out}`); } catch { return 'unknown'; } })(),
+    tree: (() => { try { const r = runCmd('git rev-parse HEAD^{tree}', { cwd: c.tree }); return r.code === 0 && r.out.trim() ? r.out.trim() : 'unknown'; } catch { return 'unknown'; } })(),
+  };
   const reuse = (check, cmd, resultOk = () => true) => {
     if (!priorHead || !priorClean || !head.startsWith(priorHead)) return false;
     const r = priorRows.find((x) => x.cells[0] === check);
@@ -554,7 +561,7 @@ export function verifyChecks(opts) {
   for (const s of plan.kit ?? []) { const ok = runSpec(s, kitBound, norm(path.relative(kitDir, s))); results[s] = { status: ok ? 'pass' : 'fail', via: 'kit' }; }
   // A rerun of what failed is a batch of its own: the other rows are not rechecked at a HEAD they were not run at, and no row of final.md changes.
   if (batchMode === 'only-failed') {
-    const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says, kitDir });
+    const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says, kitDir, startState });
     return { file: path.join(run, 'evidence', 'final.md'), head, rows, problems: [...problems, ...b.problems], reused, notes: says };
   }
   const flowRow = () => {
@@ -702,7 +709,7 @@ export function verifyChecks(opts) {
   const file = writeBlock(run, repo, head, rows, skipped.length ? [`Skipped repositories: ${skipped.map(([k, why]) => `${k} (${why})`).join('; ')}`] : [], wasClean);
   if (!batchMode) return { file, head, rows, problems, reused, notes: says };
   // The batch is recorded after the block is written (its row joins it), and the final batch also runs the suite, once.
-  const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says, kitDir });
+  const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says, kitDir, startState });
   return { file, head, rows: [...rows, b.line], problems: [...problems, ...b.problems], reused, notes: says };
 }
 
@@ -896,7 +903,7 @@ export function finalBatch(run, repo, head) {
   if (record.suite?.status === 'pending') return { ok: false, record, reason: `the final batch ${record.id} of ${repo} waits for the full suite: stop the processes of the run, then run \`verify.mjs suite\`` };
   return isGreen(record) ? { ok: true, record }
     : (record.flaky ?? []).length && !failedOf(record).length && record.suite?.status !== 'fail'
-      ? { ok: false, record, reason: `the final batch ${record.id} of ${repo} has flaky specs, which are not confirmed: flaky: ${record.flaky.join(', ')}: triage each (read why it failed once and passed with no change), fix it and rerun \`verify.mjs checks --final\` at the new HEAD; after two fix cycles, ask the owner (B4)` }
+      ? { ok: false, record, reason: `the final batch ${record.id} of ${repo} has flaky specs, which are not confirmed: flaky: ${record.flaky.join(', ')}: triage each (read why it failed once and passed with no change) and fix the spec or the code it covers (a commit that changes no file keeps the flag; any change to the tree clears it, so the fix's diff is what the review checks); then rerun \`verify.mjs checks --final\`; after two fix cycles, ask the owner (B4)` }
       : { ok: false, record, reason: `the final batch ${record.id} of ${repo} is red: ${[...failedOf(record).slice(0, 5), ...(record.suite?.status === 'fail' ? ['the full suite'] : []), ...(record.flaky ?? []).map((p) => `flaky: ${p}`)].join('; ') || 'a spec failed'}` };
 }
 
@@ -995,6 +1002,13 @@ function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChang
     // list still reruns them all, never a green batch of no spec), plus the regression specs of the touched areas.
     if (mode === 'final') {
       // A list given now is the list. With none, the specs of the earlier batches, minus any that no longer exists at HEAD (said, not silent).
+      if (e2e.length || test.length) {
+        // The latest recorded result of each spec: one that is red, still in the tree and left out of the list cannot be skipped.
+        const latest = new Map();
+        for (const b of prior) for (const [p, s] of Object.entries(b.specs ?? {})) if (s.via !== 'kit') latest.set(p, s.status);
+        const omitted = [...latest].filter(([p, st]) => st !== 'pass' && !e2e.includes(p) && !test.includes(p) && (path.isAbsolute(p) ? fs.existsSync(p) : fs.existsSync(path.join(c.tree, p)))).map(([p]) => p);
+        if (omitted.length) return { notes, stop: { problems: [`--final: the list leaves out ${omitted.length === 1 ? 'a spec that' : 'specs that'} failed in an earlier batch and ${omitted.length === 1 ? 'is' : 'are'} still in the tree: ${omitted.join(', ')}: pass ${omitted.length === 1 ? 'it' : 'them'} in the list, or delete ${omitted.length === 1 ? 'it' : 'them'}`] } };
+      }
       if (!e2e.length && !test.length) for (const b of prior.filter((x) => x.kind !== 'only-failed')) for (const [p, s] of Object.entries(b.specs ?? {})) {
         if (s.via === 'kit') continue;
         if (!(path.isAbsolute(p) ? fs.existsSync(p) : fs.existsSync(path.join(c.tree, p)))) { if (!notes.some((n) => n.startsWith(`dropped ${p}:`))) notes.push(`dropped ${p}: no longer in the tree at HEAD (renamed or deleted); pass --e2e <list> to name it again`); continue; }
@@ -1010,7 +1024,7 @@ function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChang
 /** Record one batch: each spec's result (as the `Spec` rows judged it), flaky ones named, the batch row into the block, and for
  *  the final batch the suite, once. A process of the run still up holds the suite back (EFF-09): the batch stays pending, and the
  *  suite command completes it. */
-function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes, kitDir }) {
+function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes, kitDir, startState }) {
   const problems = [];
   const prior = readBatches(run, repo);
   const roots = [opts.specRoot, c.tree, opts.kit && path.resolve(opts.kit)].filter(Boolean);
@@ -1019,22 +1033,21 @@ function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes, k
     const f = path.isAbsolute(p) ? p : roots.map((x) => path.join(x, p)).find((x) => fs.existsSync(x));
     specs[p] = { status: r.status, via: r.via, hash: f && fs.existsSync(f) ? digest(fs.readFileSync(f)) : 'missing' };
   }
-  const fp = (() => { try { return digest(`${runCmd('git status --porcelain', { cwd: c.tree }).out}\0${runCmd('git diff HEAD', { cwd: c.tree }).out}`); } catch { return 'unknown'; } })();
-  const status = (() => { try { const s = runCmd('git status --porcelain', { cwd: c.tree }); return s.code === 0 && !s.out.trim(); } catch { return false; } })();
-  const rec = { id: `${repo}-batch-${prior.length + 1}`, repo, kind: mode, head, fp, clean: status, ts: new Date().toISOString(), cmd: 'Spec rows', specs, flaky: [] };
+  const { fp, tree, clean: status } = startState;
+  const rec = { id: `${repo}-batch-${prior.length + 1}`, repo, kind: mode, head, tree, fp, clean: status, ts: new Date().toISOString(), cmd: 'Spec rows', specs, flaky: [] };
   if (kitDir && Object.values(specs).some((s) => s.via === 'kit')) rec.kit = kitDir;
   // Flaky: it failed in the batch before, and now passes with nothing changed between the two (the same commit, the same tree
   // state and the same spec content). It is recorded as flaky; the tool never retries.
   for (const [p, s] of Object.entries(specs)) {
     if (s.status !== 'pass') continue;
-    const before = prior.slice().reverse().find((b) => b.specs?.[p]?.status !== undefined && b.specs[p].status !== 'pass' && b.head === head && b.fp === fp && fp !== 'unknown' && b.specs[p].hash === s.hash && s.hash !== 'missing');
+    const before = prior.slice().reverse().find((b) => b.specs?.[p]?.status !== undefined && b.specs[p].status !== 'pass' && b.tree === tree && tree !== 'unknown' && b.fp === fp && fp !== 'unknown' && b.specs[p].hash === s.hash && s.hash !== 'missing');
     if (before) {
       rec.flaky.push(p);
       notes.push(`flaky: ${p} failed in ${before.id} and passed in ${rec.id} with no change between (same commit, same tree, same spec): recorded as flaky`);
     }
   }
   // A spec that turned flaky at this HEAD stays flaky for the final batch, whichever batch saw it (a fix is another HEAD).
-  if (mode === 'final') for (const b of prior) if (b.head === head) for (const p of b.flaky ?? []) if (specs[p] && !rec.flaky.includes(p)) rec.flaky.push(p);
+  if (mode === 'final') for (const b of prior) if (b.tree === tree && tree !== 'unknown') for (const p of b.flaky ?? []) if (specs[p] && !rec.flaky.includes(p)) rec.flaky.push(p);
   if (mode === 'final') {
     try {
       const s = verifySuite(opts);

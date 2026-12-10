@@ -75,9 +75,10 @@ function fakeExec(answers = {}) {
     if (cmd.startsWith('git rev-list --count')) return { code: 0, out: `${typeof answers.ahead === 'function' ? answers.ahead(cmd, cwd) : answers.ahead ?? '1'}\n` };
     if (cmd.startsWith('git log -1 --format=%ct')) return { code: 0, out: `${answers.ct ?? '1000'}\n` };
     if (cmd === 'git diff HEAD') return { code: 0, out: answers.wdiff ?? '' };
-    if (cmd.startsWith('git status --porcelain')) return { code: 0, out: answers.status ?? '' };
+    if (cmd === 'git rev-parse HEAD^{tree}') return { code: 0, out: `${answers.tree ?? 'TREE1'}\n` };
+    if (cmd.startsWith('git status --porcelain')) return { code: 0, out: typeof answers.status === 'function' ? answers.status() : answers.status ?? '' };
     for (const [k, v] of Object.entries(answers)) {
-      if (['head', 'diff', 'ahead', 'ct', 'status', 'wdiff'].includes(k)) continue;
+      if (['head', 'diff', 'ahead', 'ct', 'status', 'wdiff', 'tree'].includes(k)) continue;
       const [part, where] = k.split('@');
       if (cmd.includes(part) && (!where || cwd.endsWith(where))) return typeof v === 'function' ? v(cmd, cwd) : v;
     }
@@ -1024,7 +1025,7 @@ test('the AC matrix cites only a final batch at the shipping HEAD: not a plain b
   changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, ...DIRTY }).exec, { final: true });
   assert.equal(finalBatch(f.run, 'fe', HEAD).ok, false, 'a final batch on a tree with uncommitted changes is refused (R-TEST-03: no loosening)');
   const fixed = `cccccccccccc${'3'.repeat(28)}`;
-  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, head: fixed }).exec, { final: true });
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, head: fixed, tree: 'TREE2' }).exec, { final: true });
   assert.equal(finalBatch(f.run, 'fe', fixed).ok, true, 'a clean final batch at the committed fix passes');
   const later = `dddddddddddd${'4'.repeat(28)}`;
   assert.match(finalBatch(f.run, 'fe', later).reason, /ran at cccccccccccc, HEAD is dddddddddddd/);
@@ -1052,7 +1053,7 @@ test('flaky is never claimed when anything changed: another commit, another tree
     rerun(f, fakeExec({ 'browser-run': { code: 0, out: '' }, ...x }).exec);
     return readBatches(f.run, 'fe')[1].flaky;
   };
-  assert.deepEqual(attempt(() => ({ head: `cccccccccccc${'3'.repeat(28)}` })), [], 'another commit: a fix, not a flake');
+  assert.deepEqual(attempt(() => ({ head: `cccccccccccc${'3'.repeat(28)}`, tree: 'TREE2' })), [], 'another tree (a fix): not a flake');
   assert.deepEqual(attempt(() => ({ status: ' M src/cart/cart.ts\n' })), [], 'another tree state');
   assert.deepEqual(attempt(() => ({ wdiff: '+changed line\n' })), [], 'another diff under the same status');
   assert.deepEqual(attempt((f) => { put(f.tree, 'e2e/b.spec.ts', '// edited\n'); return {}; }), [], 'another spec content');
@@ -1145,7 +1146,7 @@ test('review 1 (1): a flaky spec makes the final batch uncitable, whether it tur
   assert.deepEqual(finalBatch(g.run, 'fe', HEAD).record.flaky, ['e2e/b.spec.ts']);
   // A fix (another commit) makes the old flake history moot.
   const later = `cccccccccccc${'3'.repeat(28)}`;
-  changeChecks(g, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, head: later }).exec, { final: true });
+  changeChecks(g, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, head: later, tree: 'TREE2' }).exec, { final: true });
   assert.equal(finalBatch(g.run, 'fe', later).ok, true);
 });
 
@@ -1289,4 +1290,51 @@ test('review 2 (M2): --only-failed after a kit spec failed uses the kit folder t
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => { const o = JSON.parse(l); delete o.kit; return JSON.stringify(o); }).join('\n') + '\n');
   const gr = rerun(g, fakeExec().exec);
   assert.match(gr.problems.join('\n'), /kit spec.*--kit <dir>/);
+});
+
+// Plan 079 slice 3, review round 3.
+test('review 3 (M1): a flaky flag outlives a commit that changes nothing; only another tree (a fix to the spec or the code) clears it', T, () => {
+  const green = { 'browser-run': { code: 0, out: '1 passed\n' } };
+  const f = batchFx();
+  changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec);
+  const empty = `eeeeeeeeeeee${'5'.repeat(28)}`; // an empty commit: a new HEAD over the same tree
+  changeChecks(f, fakeExec({ ...green, head: empty }).exec, { final: true });
+  const fin = finalBatch(f.run, 'fe', empty);
+  assert.deepEqual(fin.record.flaky, ['e2e/b.spec.ts'], 'the same tree: still flaky');
+  assert.equal(fin.ok, false);
+  assert.match(fin.reason, /fix the spec or the code it covers.*a commit that changes no file keeps the flag; any change to the tree clears it/);
+  // A fix: another tree.
+  const fixed = `cccccccccccc${'3'.repeat(28)}`;
+  changeChecks(f, fakeExec({ ...green, head: fixed, tree: 'TREE2' }).exec, { final: true });
+  assert.equal(finalBatch(f.run, 'fe', fixed).ok, true);
+});
+
+test('review 3 (M2): a list given to --final may not leave out a spec that is red and still in the tree', T, () => {
+  const green = { 'browser-run': { code: 0, out: '1 passed\n' } };
+  const f = batchFx();
+  changeChecks(f, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec);
+  const small = put(f.run, 'small.txt', 'e2e/a.spec.ts\ne2e/c.spec.ts\n');
+  const fx = fakeExec(green);
+  const r = changeChecks(f, fx.exec, { final: true, e2e: small });
+  assert.match(r.problems.join('\n'), /leaves out .*failed in an earlier batch.*still in the tree: e2e\/b\.spec\.ts/);
+  assert.equal(finalBatch(f.run, 'fe', HEAD).ok, false);
+  assert.equal(fx.calls.filter((c) => c.cmd.startsWith('browser-run')).length, 0, 'nothing ran');
+  // Naming it passes the check; so does deleting it.
+  const all = put(f.run, 'all.txt', `${BSPECS.join('\n')}\n`);
+  assert.deepEqual(changeChecks(f, fakeExec(green).exec, { final: true, e2e: all }).problems, []);
+  const g = batchFx();
+  changeChecks(g, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec);
+  fs.rmSync(path.join(g.tree, 'e2e/b.spec.ts'));
+  const gsmall = put(g.run, 'small.txt', 'e2e/a.spec.ts\ne2e/c.spec.ts\n');
+  assert.deepEqual(changeChecks(g, fakeExec(green).exec, { final: true, e2e: gsmall }).problems, []);
+});
+
+test('review 3 (L): the tree is judged clean as it was before anything ran, not after the runner wrote its output', T, () => {
+  const f = batchFx();
+  let ran = false;
+  const answers = { 'browser-run': () => { ran = true; return { code: 0, out: '1 passed\n' }; }, status: () => (ran ? '?? test-results/\n' : '') };
+  changeChecks(f, fakeExec(answers).exec, { final: true });
+  const fin = finalBatch(f.run, 'fe', HEAD);
+  assert.equal(fin.record.clean, true, 'clean before the specs ran');
+  assert.equal(fin.ok, true);
 });
