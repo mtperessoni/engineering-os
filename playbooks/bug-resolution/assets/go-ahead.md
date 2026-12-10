@@ -21,7 +21,7 @@ Facts (no answer needed)
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): {no | yes: which, how} ({label}, {evidence ID}).
 - {Only with an item} Outside the project: {producer or dependency: what the fix needs from it, owner {team}, meanwhile {stub | handoff | wait}; state {state}} ({label}, {evidence ID}).
 - Planned outward actions, decided only at the ship sheet: {push and PR per repository; ticket comment | no ticket comment: no tracker bound} ({label}, E-S3).
-- Defaults taken and deviations: {binding or missing item: default, resting on {the fact: a missing binding, a 403} ({label}, {evidence ID})}; {deviation: step changed or skipped: why ({label}, {evidence ID})} | none ({label}, E-S3).
+- Defaults taken and deviations: {the lines of `ledger.mjs defaults <run>`, as printed, each with ({label}, {evidence ID}); other missing item: default, resting on {the fact: a 403} ({label}, {evidence ID})}; {deviation: step changed or skipped: why ({label}, {evidence ID})} | none ({label}, E-S3).
 - Other findings, not in this fix: {none | finding, estimate} ({label}, {evidence ID}).
 
 Choices, as defaults (answer only the numbers you change). Each item ends `Default {letter}: {one-line reason}`, except items 0, 5, 6 and 8, which the owner decides.

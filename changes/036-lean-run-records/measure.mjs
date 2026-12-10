@@ -4,6 +4,7 @@
 // work (repo reads, searches, edits, tests), talk (no tool call: a reply or a question to the owner).
 import fs from 'node:fs';
 import path from 'node:path';
+import { RUN_FILE } from './run-path.mjs';
 const { messageCost } = await import(new URL('../../tools/cockpit/prices.mjs', import.meta.url).href);
 // Usage: node measure.mjs <transcript folder> <session id prefix>[@<ISO start>] ...   (reads transcripts only)
 const [base, ...args] = process.argv.slice(2);
@@ -21,7 +22,7 @@ function cls(c) {
     return 'work';
   }
   if (f) {
-    if (/\/runs\/[^/]+-r\d+\//.test(f)) return /state\.yaml|ledger/.test(f) ? 'records' : 'run-docs';
+    if (RUN_FILE.test(f)) return /state\.yaml|ledger/.test(f) ? 'records' : 'run-docs';
     if (/\.claude\/skills\/|engineering-os\/(playbooks|rules|docs)\/|eos-vault\/projects\/[^/]+\/(environment|conventions|INDEX|inbox|project)|\.claude\/agents\//.test(f)) return 'playbook-docs';
     return 'work';
   }

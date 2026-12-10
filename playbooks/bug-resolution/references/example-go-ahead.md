@@ -21,7 +21,7 @@ Facts (no answer needed)
 - Risks and side effects: the shopping-list export reads the same form state, covered by AC-r1 (probable, E-S13-1: read at the base; AC-r1 proves it); no flag and no data change (confirmed, E-S13-1: the diff plan touches one hook).
 - Safety net touched (guardrail, alarm, rollback switch, tenant configuration; R-SAFE-01): no (confirmed, E-S13-1: the fix touches useRecipeForm.ts only).
 - Planned outward actions, decided only at the ship sheet: push and PR of web; ticket comment (confirmed, E-S3: tracker and pr_host bound).
-- Defaults taken and deviations: no deviation; pr_base of web = main, because web has no pr_base binding and origin/HEAD is main (confirmed, E-S3); lint_cmd of web = the `check_defaults` entry of the project file (confirmed, E-S3); role = member, because the ticket names none (confirmed, E-S4).
+- Defaults taken and deviations: no deviation; pr_base: main, marked as a default on every sheet that shows it, resting on git symbolic-ref refs/remotes/origin/HEAD (confirmed, E-S3); lint_cmd: npm run lint, resting on bindings.check_defaults (confirmed, E-S3); role = member, because the ticket names none (confirmed, E-S4).
 - Other findings, not in this fix: the metric view rounds 0.5 tsp to 0 ml, about 30 min, own ticket (confirmed, E-S13-4: seen in the reproduction run).
 
 Choices, as defaults (answer only the numbers you change)
@@ -40,7 +40,7 @@ Items 0, 5, 6, 7 and 8 are absent because their conditions do not hold; the show
 - **The reproduction comes first and carries its numbers.** Expected and actual are on the first line, so the owner sees the defect proven before reading any cause.
 - **Every fact line carries its label**, "none" and the defaults included, each risk its own. The cause is `confirmed` because the red test's own state shows it; the introducing commit is `probable` because it comes from history, not from a bisect. Each ID is one a step wrote (E-S3 bindings, E-S4 intake, E-S7 context map).
 - **The fix map names the regression test.** The reproduction becomes `web/e2e/recipe-servings.spec.ts`; that path goes into the approved files, so step 17 promotes it without reopening the sheet.
-- **The defaults are in plain sight.** "pr_base of web = main" is the line most likely to be wrong; the owner corrects it here, not on a PR with the wrong base.
+- **The defaults are in plain sight.** "pr_base: main, marked as a default" is the line most likely to be wrong; the owner corrects it here, not on a PR with the wrong base.
 - **Each criterion shows its proof.** Every UI-observable criterion is `e2e` (`shared/ac-verify.md` §1a); a weaker method would be listed as a deviation.
 - **Facts are not questions**, and the second defect is listed, not fixed ([R-DEL-03]).
 

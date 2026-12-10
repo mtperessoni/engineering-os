@@ -646,12 +646,30 @@ test('plan 081 F5b: a suite run, a map read through a variable and a read of Cor
   // only Core's own tools, and not an edit: a product's `tools/<dir>/x.mjs` is a product read, `sed -i` is no read
   assert.equal(k('cat C:/app/tools/build/x.mjs'), 'product-read');
   assert.equal(k('grep -n step C:/app/tools/lint/rules.mjs'), 'product-read');
-  assert.notEqual(k('sed -i "s/a/b/" "$EOS_CORE/tools/run-state/ledger.mjs"'), 'playbook-read');
+  assert.equal(k('sed -i "s/a/b/" "$EOS_CORE/tools/run-state/ledger.mjs"'), 'records');
   assert.equal(k('sed -n 1,20p "$EOS_CORE/tools/eval/collect.mjs"'), 'playbook-read');
   // what stays records: running the tool, reading a run's own files
   assert.equal(k(`node "$EOS_CORE/tools/run-state/ledger.mjs" append ${R} --batch -`), 'records');
   assert.equal(k(`node "$EOS_CORE/tools/run-state/checks.mjs" brief ${R}/subagents/x-brief.md`), 'records');
   assert.equal(k(`grep -n step ${R}/ledger.jsonl`), 'records');
+});
+
+test('plan 081 F5b review: each reader of Core\'s own tool source through $EOS_CORE or the checkout is playbook-read, and each editing sed is not (a table, so every row reports)', T, () => {
+  const k = (command) => classifyCall('Bash', { command }, { vault: 'C:/V', sig: MACHINE });
+  const rows = [
+    // before TOOL_READ these read as the product's own file (or, for the run-state tools, as record work)
+    ['cat "$EOS_CORE/tools/eval/collect.mjs"', 'playbook-read'],
+    ['head -20 C:/Projects/engineering-os/tools/eval/collect.mjs', 'playbook-read'],
+    ['sed -n 1,5p "$EOS_CORE/tools/eval/collect.mjs"', 'playbook-read'],
+    ['grep -n "append" "$EOS_CORE/tools/run-state/ledger.mjs"', 'playbook-read'],
+    // an editing sed is no read, whatever its spelling: the pre-exclusion shape of the regex classed every one of these playbook-read
+    ['sed -i "s/a/b/" "$EOS_CORE/tools/eval/collect.mjs"', 'shell-other'],
+    ["sed -i.bak 's/a/b/' $EOS_CORE/tools/eval/collect.mjs", 'shell-other'],
+    ["sed -ni 's/a/b/p' $EOS_CORE/tools/eval/collect.mjs", 'shell-other'],
+    ['sed --in-place "s/a/b/" $EOS_CORE/tools/eval/collect.mjs', 'shell-other'],
+    ['sed -i "s/a/b/" "$EOS_CORE/tools/run-state/ledger.mjs"', 'records'],
+  ];
+  assert.deepEqual(rows.filter(([c, want]) => k(c) !== want).map(([c, want]) => `${want}: ${c} (got ${k(c)})`), []);
 });
 
 test('plan 069 eval: a command that only writes its output to a run folder is the work it runs, not records', T, () => {

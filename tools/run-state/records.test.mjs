@@ -112,6 +112,52 @@ test('pr-review and ticket-tester, which have no go-ahead gate, stamp at the sco
   }
 });
 
+test('ticket-tester: the pass of the fix sheet stamps stop_at_min again from its own fix_estimate_min and leaves the scope estimate_min; other playbooks and gates do not', T, () => {
+  const fix = (extra) => ({ kind: 'gate', entry: { id: 'G-FIX', sheet: 'fix', result: 'pass', evidence: 'E-G-FIX', session: 's1', ...extra } });
+  const scope = { kind: 'step', entry: { step: 'S0.6', result: 'scope line', state: { estimate_min: 40 }, session: 's1' } };
+  const dir = run({ playbook: 'ticket-tester' });
+  appendMany(dir, [scope]);
+  const first = state(dir).stop_at_min;
+  appendMany(dir, [fix({ state: { fix_estimate_min: 20 } })]);
+  const s = state(dir);
+  assert.equal(s.estimate_min, 40, 'the run\'s scope estimate stays beside its total elapsed time (run contract §6a)');
+  assert.equal(s.fix_estimate_min, 20, 'the fix estimate has its own key');
+  assert.equal(s.stop_at_min, s.elapsed_min + 30, 'elapsed at the fix answer + 1.5 x 20');
+  assert.notEqual(s.stop_at_min, first);
+  const keep = run({ playbook: 'ticket-tester' });
+  appendMany(keep, [scope]);
+  const was = state(keep).stop_at_min;
+  appendMany(keep, [fix()]);
+  assert.equal(state(keep).stop_at_min, was, 'no fix estimate on the line: the stop stays');
+  appendMany(keep, [fix({ state: { estimate_min: 20 } })]);
+  assert.equal(state(keep).stop_at_min, was, 'estimate_min on the fix line is the scope key: no restamp');
+  appendMany(keep, [{ kind: 'gate', entry: { id: 'G-OTHER', sheet: 'plan', result: 'pass', evidence: 'E-G', state: { fix_estimate_min: 99 }, session: 's1' } }]);
+  assert.equal(state(keep).stop_at_min, was, 'another sheet does not restamp');
+  const other = run({ playbook: 'feature-development', estimate: 60 });
+  appendMany(other, [fix({ state: { fix_estimate_min: 20 } })]);
+  assert.equal(state(other).stop_at_min, null, 'only ticket-tester has a fix sheet');
+});
+
+test('the ticket-tester guard holds: a G-FIX-like pass in pr-review or bug-resolution keeps its stop, with either estimate key', T, () => {
+  const fixLike = (state) => ({ kind: 'gate', entry: { id: 'G-FIX', sheet: 'fix', result: 'pass', evidence: 'E-G-FIX', state, session: 's1' } });
+  const stamped = (playbook) => {
+    const dir = run({ playbook, estimate: 60 });
+    appendMany(dir, playbook === 'pr-review'
+      ? [{ kind: 'step', entry: { step: 'S0.6', result: 'scope line', state: { estimate_min: 60 }, session: 's1' } }]
+      : [...GO, gate({ sheet: 'plan' })]);
+    const was = state(dir).stop_at_min;
+    assert.ok(was > 0, `${playbook} is stamped at its own line`);
+    return [dir, was];
+  };
+  for (const playbook of ['pr-review', 'bug-resolution']) {
+    for (const keyed of [{ estimate_min: 20 }, { fix_estimate_min: 20 }]) {
+      const [dir, was] = stamped(playbook);
+      appendMany(dir, [fixLike(keyed)]);
+      assert.equal(state(dir).stop_at_min, was, `${playbook} ${Object.keys(keyed)[0]}: the stop stays`);
+    }
+  }
+});
+
 // ---- snapshot -------------------------------------------------------------------------------------------------------
 
 const git = (cwd, ...args) => {
