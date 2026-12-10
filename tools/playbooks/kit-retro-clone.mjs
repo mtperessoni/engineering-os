@@ -40,11 +40,64 @@ export function close(kit, clone, { keep = false } = {}) {
   return 0;
 }
 
+// Worktree mode (plan 079): a run works in its own worktree of the kit's local repository, on a run branch, so a fact
+// `npm run learn` commits there is read by every later agent of the run and the retro merges it once, by rebase.
+const git = (cwd, ...args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true });
+const gitErr = (r) => `${r.stderr || ''}${r.stdout || ''}`.trim();
+
+/** Creates the run's worktree at `wt` on a new branch `branch`, from the kit's current HEAD, and links the kit's node_modules. */
+export function openWorktree(kit, wt, branch) {
+  const mods = path.join(kit, 'node_modules');
+  if (!fs.existsSync(mods)) return fail(`${mods} not found: install the kit first (build)`);
+  if (fs.existsSync(wt)) return fail(`${wt} exists: pick a new worktree path`);
+  const r = git(kit, 'worktree', 'add', '-q', wt, '-b', branch);
+  if (r.status !== 0) return fail(`git worktree add failed: ${gitErr(r)}`);
+  fs.symlinkSync(path.resolve(mods), path.join(wt, 'node_modules'), 'junction');
+  console.log(`worktree ${wt} on ${branch}; node_modules linked to ${mods}`);
+  return 0;
+}
+
+/**
+ * Merges the run's worktree into the kit: rebases `branch` over the kit's current HEAD, fast-forwards the kit, unlinks the
+ * worktree's node_modules on its own, then removes the worktree and the branch (`keep` leaves both). A conflict stops with
+ * the files named and leaves the worktree, its link, the branch and the kit as they were.
+ */
+export function closeWorktree(kit, wt, branch, { keep = false } = {}) {
+  const dirty = git(wt, 'status', '--porcelain', '--untracked-files=no');
+  if (dirty.status !== 0) return fail(`${wt} is not a worktree of ${kit}: ${gitErr(dirty)}`);
+  if (dirty.stdout.trim()) return fail(`${wt} has uncommitted changes; commit them first:\n${dirty.stdout.trim()}`);
+  const base = git(kit, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
+  const rb = git(wt, 'rebase', base);
+  if (rb.status !== 0) {
+    const files = git(wt, 'diff', '--name-only', '--diff-filter=U').stdout.trim().split(/\r?\n/).filter(Boolean);
+    return fail(`rebase conflict in ${files.join(', ') || '(see git status)'}: resolve them in ${wt} and run 'git rebase --continue', or 'git rebase --abort'; the worktree, the branch and the kit are as they were`);
+  }
+  const ff = git(kit, 'merge', '--ff-only', branch);
+  if (ff.status !== 0) return fail(`fast-forward of the kit failed (the kit moved or its tree blocks the merge): ${gitErr(ff)}; the worktree ${wt} is kept`);
+  const link = path.join(wt, 'node_modules');
+  let st = null;
+  try { st = fs.lstatSync(link); } catch { /* no link */ }
+  if (st && st.isSymbolicLink()) fs.unlinkSync(link);
+  if (!fs.existsSync(path.join(kit, 'node_modules'))) return fail(`${path.join(kit, 'node_modules')} is gone after the unlink: the worktree is kept at ${wt}; report it`);
+  if (keep) { console.log(`merged ${branch} into ${base}; unlinked; worktree kept at ${wt}`); return 0; }
+  const rm = git(kit, 'worktree', 'remove', '--force', wt);
+  if (rm.status !== 0) return fail(`git worktree remove failed: ${gitErr(rm)}`);
+  git(kit, 'branch', '-d', branch);
+  console.log(`merged ${branch} into ${base}; removed ${wt} and the branch`);
+  return 0;
+}
+
 function main(argv) {
   const [cmd, kit, clone, ...rest] = argv;
   if (!kit || !clone || !['open', 'close'].includes(cmd)) {
-    console.error('usage: kit-retro-clone.mjs open|close <kit> <clone> [--keep]');
+    console.error('usage: kit-retro-clone.mjs open|close <kit> <clone> [--keep] | open|close <kit> <worktree> --worktree <branch> [--keep]');
     return 2;
+  }
+  const w = rest.indexOf('--worktree');
+  if (w >= 0) {
+    const branch = rest[w + 1];
+    if (!branch) { console.error('--worktree needs the run branch name'); return 2; }
+    return cmd === 'open' ? openWorktree(kit, clone, branch) : closeWorktree(kit, clone, branch, { keep: rest.includes('--keep') });
   }
   return cmd === 'open' ? open(kit, clone) : close(kit, clone, { keep: rest.includes('--keep') });
 }

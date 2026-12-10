@@ -63,22 +63,21 @@ A retro that changes a line of code that exists (a page object that misled, a ca
 
 ## 4. Apply, gate, merge by rebase
 
-1. **The run's kit worktree.** Every run that uses the kit works in its own worktree of the kit's repository, made at the run's start, or here when the run has none (a harvest, an older run): `git -C <kit> worktree add <tmp>/eos/e2e-kit/<project>/runs/<run name> -b run/<run name>`, then link the kit's `node_modules` into it (a junction on Windows, a symlink elsewhere; the link `kit-retro-clone.mjs close` unlinks in step 5). The run's agents use it as their kit, so a fact `learn` commits there (§2a) is read by every later agent of the run. Another session's run may be using the kit, so nothing is written in the kit's own tree before step 4.
+1. **The run's kit worktree.** Every run that uses the kit works in its own worktree of the kit's repository, made at the run's start, or here when the run has none (a harvest, an older run): `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" open <kit> <worktree> --worktree run/<run name>` (`<worktree>` is `<tmp>/eos/e2e-kit/<project>/runs/<run name>`) runs `git -C <kit> worktree add <worktree> -b run/<run name>` and links the kit's `node_modules` into it (the link `close` unlinks in step 5). The run's agents use it as their kit, so a fact `learn` commits there (§2a) is read by every later agent of the run. Another session's run may be using the kit, so nothing is written in the kit's own tree before step 4.
 2. **Write** the additions in the worktree.
 3. **Gate.**
    - Docs and catalog only: `npm run check` (`npm run typecheck` in a kit built before `check` existed, named in the log line).
    - Any code: `npm run check`, then one invocation over the smoke and each touched area's `specs/regression/<area>/`, by their tags, with the paths of the smoke and of `specs/regression/` as filters: `npm run run -- specs/smoke.spec.ts specs/regression --grep "@smoke|@<area>"` (a `--grep @smoke` alone filters the area's specs out). The path filter keeps committed ticket specs out of the gate, because a spec of an unmerged change is red on every other tree. Its report lists every spec of those areas as passed, the promoted one included. The target is a local stack only: the run's while it still runs, else started once from the run's tree, with its `process` line, and stopped in step 5. A run whose target was a deployed environment applies only docs, catalog lines and its own `specs/tickets/<KEY>/` (gated by `npm run check`), and lists its other code additions for the harvest: a gate's writes on a shared environment are the owner's call.
    - A red is fixed in the worktree at most twice. After that, the change is dropped and listed for the owner with the red's one line.
-4. **Commit and merge by rebase.**
-   - Commit in the worktree, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`.
-   - Rebase the worktree over what other runs committed to the kit meanwhile: `git -C <worktree> rebase <kit branch>`. The kit's `.gitattributes` merges `areas/*.md` by union, so two runs' appended facts both stay and never stop the rebase. Any other conflict is resolved by keeping both sides' lines; one that cannot be resolved that way is `git -C <worktree> rebase --abort`, and the worktree's path goes in the report.
+4. **Commit, then merge by rebase** (the merge itself is the tool's `close` in step 5).
+   - Commit in the worktree, with a `harvest-log.md` line: `<date> retro <run name>: added …; gated: check, smoke, <areas> on <target>; left: …`. The worktree must hold no uncommitted change.
    - An untracked file in the kit at a path the commit adds would block the merge. Move each such file of the run's own list to `<run>/work/kit-untracked/` only when its bytes equal the worktree's copy. A file that differs blocks the merge: report it, never move or delete it.
-   - Then `git -C <kit> merge --ff-only run/<run name>`.
+   - `close` rebases the worktree over what other runs committed to the kit meanwhile (`git -C <worktree> rebase <kit branch>`), then runs `git -C <kit> merge --ff-only run/<run name>`. The kit's `.gitattributes` merges `areas/*.md` by union, so two runs' appended facts both stay and never stop the rebase.
+   - A conflict in any other file stops `close` with the files named and everything in place (exit 1): resolve it in the worktree keeping both sides' lines and run `git rebase --continue`, then `close` again. One that cannot be resolved that way is `git -C <worktree> rebase --abort`, and the worktree's path goes in the report.
    - If the merge fails for good, move the files back from `<run>/work/kit-untracked/` and keep the worktree; its path goes in the report.
-   - If the kit moved again meanwhile, rebase once more and merge. If it fails again, report the worktree's path.
+   - If the kit moved again meanwhile, `close` again; if it fails again, report the worktree's path.
 5. **Clean up.**
-   - `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" close <kit> <worktree>` (with `--keep` when step 4 kept the worktree) unlinks the worktree's `node_modules` on its own, checks that the kit's is still there, then removes the folder. Why: the shared `node_modules` gotcha in `SKILL.md`. An exit 1 is reported with its line.
-   - Then `git -C <kit> worktree prune` and `git -C <kit> branch -d run/<run name>`, unless step 4 kept the worktree.
+   - `node "$EOS_CORE/tools/playbooks/kit-retro-clone.mjs" close <kit> <worktree> --worktree run/<run name>` (with `--keep` when step 4 kept the worktree) merges as step 4 says, unlinks the worktree's `node_modules` on its own, checks that the kit's is still there, then removes the worktree and the run branch. Why: the shared `node_modules` gotcha in `SKILL.md`. An exit 1 is reported with its line.
    - Stop every process the gates started, by PID ([R-OPS-01]).
 
 ## 5. Record
