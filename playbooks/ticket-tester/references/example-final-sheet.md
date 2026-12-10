@@ -18,7 +18,7 @@ Facts
 - Checks: build green, lint green, typecheck green, suite 412/413, e2e touched area 9/9; failures: cart-total.test "rounds totals": pre-existing; not run: none. (confirmed, E-G-BUILD)
 - Traceability: 0 rows without a test, 0 tests contradicting a criterion. (confirmed, E-P1.10)
 - Claims in the ticket or PR: "e2e green": held. (confirmed, E-G-BUILD)
-- Design: frame 12:408, modified 2026-11-02; 2 D-rows: High 1, Medium 1; parity 6/8 for cart and cart-full at 1440 and 390; cart loading not covered (the frame does not draw it, no tokens bound). (confirmed, E-P4.20)
+- Design: frame 12:408, modified 2026-11-02; 2 D-rows: High 1, Medium 1; parity 6/8 for cart and cart-full at 1440 and 390; cart-full error at 390 not covered (its banner is a third-party widget the runner cannot reach). (confirmed, E-P4.20)
 - Findings: Critical 0, High 1, Medium 0, Low 0. (confirmed, E-P5.22-counts)
 - Verdict computed by `checks.mjs verdict`: FAIL for F1; the open D-rows and the state not covered are notes. (confirmed, E-P5.22)
 - Specs written by this run: 2, red at the base 2; kept in work/specs/, not committed. (confirmed, E-P3.17)

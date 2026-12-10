@@ -31,7 +31,7 @@ The verdict (FAIL, BLOCKED, PASS WITH NOTES, PASS) is the one `checks.mjs verdic
 
 ## Hard limits
 
-- No commit and no tracked change before G-FIX, because the owner asked for a test ([R-SCOPE-01]); the run's specs stay untracked (a bound kit's `specs/tickets/<KEY>/` until the Kit retro commits them). After G-FIX, only the files `approved-files.txt` lists (`checks.mjs files`); before it, prose only.
+- No commit and no tracked change before G-FIX, because the owner asked for a test ([R-SCOPE-01]); the run's specs stay untracked (a bound kit's `specs/tickets/<KEY>/` until the Kit retro commits them). The one exception is the Vault kit, never a client repository: the facts `npm run learn` commits to the run's kit worktree when learned (`shared/qa.md` B5). After G-FIX, only the files `approved-files.txt` lists (`checks.mjs files`); before it, prose only.
 - Never change, skip or loosen a test to make it pass, nor fix the implementation outside P6, because the verdict would grade the run's edit ([R-TEST-03], [R-SCOPE-03]). Prose only.
 - No write to a deployed environment without that action's own answer, and never production, because a test must not change what others see; no flag flip there ([R-SAFE-01]). Prose only; the write stops as `X-SAFETY`.
 - Nothing leaves the machine without the owner's answer to that item ([R-OUT-01]): `checks.mjs outward` before each, and the ledger's outward check.

@@ -120,7 +120,7 @@ test('ac: a bug run maps its expected behaviour to the regression row of the ver
 
 test('design: no record is named with how to proceed; no user-facing UI has no design bar', T, () => {
   assert.match(designCheck(proofRun({ files: { 'verification/design-parity.md': null } }), fakes).problems.join('\n'),
-    /verification\/design-parity\.md is missing: write `Design source: <role>: <where>` with one row per touched screen, state and breakpoint and its parity spec, or `Design source: none`, or `User-facing UI: no`/);
+    /verification\/design-parity\.md is missing: write `Design source: <role>: <where>` with one row per touched screen at each state and breakpoint its bound frames show, and its parity spec, or `Design source: none`, or `User-facing UI: no`/);
   const r = designCheck(proofRun({ files: { 'verification/design-parity.md': '# Design parity: K-1\nUser-facing UI: no (an API change)\n' } }), fakes);
   assert.deepEqual(r, { problems: [], caps: [], notes: ['no user-facing UI: no design bar'], applies: false });
 });

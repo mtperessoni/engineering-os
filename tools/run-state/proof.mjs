@@ -323,7 +323,7 @@ const DESIGN_FILE = 'verification/design-parity.md';
 export function designCheck(run, opts = {}) {
   const o = withDefaults(opts);
   const text = readIf(path.join(run, DESIGN_FILE));
-  if (text === null) return { problems: [`${DESIGN_FILE} is missing: write \`Design source: <role>: <where>\` with one row per touched screen, state and breakpoint and its parity spec, or \`Design source: none\`, or \`User-facing UI: no\` (shared/design-parity.md)`], caps: [], notes: [], applies: true };
+  if (text === null) return { problems: [`${DESIGN_FILE} is missing: write \`Design source: <role>: <where>\` with one row per touched screen at each state and breakpoint its bound frames show, and its parity spec, or \`Design source: none\`, or \`User-facing UI: no\` (shared/design-parity.md)`], caps: [], notes: [], applies: true };
   if (/^no\b/i.test(field(text, 'User-facing UI') ?? '')) return { problems: [], caps: [], notes: ['no user-facing UI: no design bar'], applies: false };
   const source = field(text, 'Design source');
   if (!source) return { problems: [`${DESIGN_FILE} has no \`Design source:\` line: name the source by its role (a design tool, design-system tokens, a spec in the ticket, an image the owner supplied) or none`], caps: [], notes: [], applies: true };
@@ -332,7 +332,7 @@ export function designCheck(run, opts = {}) {
     return { problems: ['no design source: say "no design source" on the plan sheet, so the owner decides whether that is acceptable'], caps: [], notes: [], applies: true };
   }
   const rows = table(text, [/screen/, /spec/]);
-  if (!rows?.length) return { problems: [`the design source is set but ${DESIGN_FILE} names no touched screen: one row per touched screen, state and breakpoint, with its parity spec`], caps: [], notes: [], applies: true };
+  if (!rows?.length) return { problems: [`the design source is set but ${DESIGN_FILE} names no touched screen: one row per touched screen at each state and breakpoint its bound frames show, with its parity spec`], caps: [], notes: [], applies: true };
   const caps = /^image\b/i.test(source) ? ['the design source is an image: values are not measurable, the parity specs check structure and order only'] : [];
   const problems = [];
   const stamps = stampsOf(run);
@@ -343,7 +343,7 @@ export function designCheck(run, opts = {}) {
     if (/^not covered\b/i.test(spec)) {
       const why = r.get(/note|why|reason/);
       if (why) caps.push(`${label}: not covered (${why})`);
-      else problems.push(`${label}: not covered without a reason: say why (the design does not draw it, and no design-system tokens are bound to compare it with)`);
+      else problems.push(`${label}: not covered without a reason: say why the frame's state cannot be measured`);
       continue;
     }
     const tokens = pathTokens(spec);

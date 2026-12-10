@@ -29,14 +29,13 @@ None of these: report `Nothing to add` in one line, and the retro ends.
 
 ## 2a. B5: never discover the same thing twice
 
-**Never discover the same thing twice (B5).** The first time a run learns a fact of the environment (how to start or stop the stack, a login, where data of a kind lives, a locator or a navigation path), it writes it to the kit before it uses it again, so a new agent or a new run starts from the kit and never from scratch:
+**Never discover the same thing twice (B5).** What it asks and why is the tests contract of `shared/qa.md`; a fact is written this way:
 
 ```
 npm run learn -- --area <tag> --kind <kind> --fact "<text>" --proof "proved: <date> run by <spec or command>"
 ```
 
 - The proof line is `proved: <date> <run|harvest> by <spec or command>` when something ran it, or `observed: <date> <run>` when nothing did. `learn` refuses a fact with no proof line and an area with no file, and it never rewrites a line: it appends the fact and its proof line to `areas/<tag>.md` of the run's kit worktree and commits that file (§4).
-- B5 in full, with its reason, is the tests contract of `shared/qa.md`.
 
 **What is worth writing** is the write filter of `shared/knowledge.md` §11 (the way to reach a thing, never its current value), the one home of the test memory's rules: its levels, proof lines, area resolution and forgetting.
 
