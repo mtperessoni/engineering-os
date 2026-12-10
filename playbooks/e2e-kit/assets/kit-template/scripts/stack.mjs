@@ -148,9 +148,15 @@ async function up() {
   const started = [];
   const same = verifier(state.processes);
   for (const p of list) {
-    let entry = state.processes.find((x) => x.name === p.name && same(x));
+    const recorded = state.processes.find((x) => x.name === p.name);
+    let entry = recorded && same(recorded) ? recorded : undefined;
     if (entry) console.log(`${p.name}: already running (pid ${entry.pid})`);
     else {
+      // A record whose PID is live but whose identity cannot be confirmed may be this process: a second copy would be an orphan.
+      if (recorded && alive(recorded.pid)) {
+        await abort(started, state, `${p.name}: pid ${recorded.pid} is recorded as running but its identity cannot be confirmed; not starting a second copy (check it, then \`down --forget-unverified\`)`);
+        return 1;
+      }
       state.processes = state.processes.filter((x) => x.name !== p.name);
       try {
         entry = await start(p, unset);
@@ -180,11 +186,13 @@ async function up() {
 }
 /** A failed `up` leaves nothing it started running. */
 async function abort(started, state, message) {
-  const ok = verifier(started);
-  for (const e of [...started].reverse()) if (ok(e)) await stopPid(e.pid);
-  state.processes = state.processes.filter((x) => !started.some((s) => s.pid === x.pid));
+  // These are the processes this very call started, so their PIDs are ours: stopped by PID, whatever an identity lookup says.
+  for (const e of [...started].reverse()) await stopPid(e.pid);
+  const alone = started.filter((e) => alive(e.pid));
+  state.processes = state.processes.filter((x) => !started.some((s) => s.pid === x.pid) || alone.some((s) => s.pid === x.pid));
   writeState(state);
   console.error(message);
+  for (const e of alone) console.error(`${e.name}: pid ${e.pid} did not stop; its record is kept`);
 }
 async function down() {
   const state = readState();

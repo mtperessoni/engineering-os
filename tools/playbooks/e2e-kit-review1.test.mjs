@@ -95,6 +95,28 @@ test('stack records each process\'s identity and never signals a PID whose ident
   }
 });
 
+test('stack up keeps a record it cannot confirm and refuses to start a second copy, naming the PID', T, () => {
+  const kit = kitWith('e2e-kit-dup-', ['stack.mjs']);
+  const state = path.join(kit, 'state');
+  const marker = path.join(kit, 'second-copy-started');
+  const stranger = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+  try {
+    put(kit, 'stack.config.json', JSON.stringify({ processes: [{ name: 'fake', command: process.execPath, args: ['-e', `require('fs').writeFileSync(${JSON.stringify(marker)}, 'x')`] }] }));
+    fs.mkdirSync(state, { recursive: true });
+    const record = JSON.stringify({ processes: [{ name: 'fake', pid: stranger.pid, identity: 'the-original-process' }] });
+    fs.writeFileSync(path.join(state, 'stack.json'), record);
+    const r = node([path.join(kit, 'scripts', 'stack.mjs'), 'up'], { env: { ...process.env, E2E_STATE_DIR: state } });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, new RegExp(`fake: pid ${stranger.pid} is recorded as running but its identity cannot be confirmed; not starting a second copy`));
+    assert.ok(!fs.existsSync(marker), 'no second copy was started');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(state, 'stack.json'), 'utf8')), JSON.parse(record), 'the record is kept as it was');
+    assert.ok(alive(stranger.pid), 'and the PID is not signalled');
+  } finally {
+    stranger.kill();
+    rm(kit);
+  }
+});
+
 test('stack looks the identities of all recorded PIDs up in one call, not one process per PID', T, () => {
   const kit = kitWith('e2e-kit-batch-', ['stack.mjs']);
   const state = path.join(kit, 'state');
