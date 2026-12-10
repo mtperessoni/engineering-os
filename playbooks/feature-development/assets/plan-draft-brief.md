@@ -1,7 +1,7 @@
 tier: deep
 # Plan draft brief (Plan)
 
-Read when: a subagent drafts the plan, in the map's dispatch (after the map brief) or in its own. Rendered by the main thread into `subagents/plan-draft-brief.md` and passed as the prompt of one `eos-investigator` subagent ([R-AGT-01], [R-AGT-02]). The plan is the run's deep reasoning, so it runs on the deep tier; the main thread prints what you write as written.
+Read when: a subagent drafts the plan, in the map's dispatch (after the map brief) or in its own. Rendered by `brief.mjs` into `subagents/plan-draft-brief.md` and dispatched by its path to one `eos-investigator` subagent (`shared/subagents.md` §4d, [R-AGT-01], [R-AGT-02]). The plan is the run's deep reasoning, so it runs on the deep tier; the main thread prints what you write as written.
 
 **Goal.** Draft `{run}/sheets/plan.md` from `{skill}/assets/plan.md`, so the owner decides from its top: goal, out of scope, the depth and why, slices ([R-DEL-01]), estimate, the design source, Done when, then every open question as a list of defaults, the owner-decides and build-changing ones first. For every `AC-<n>`, cite the map item that holds its files, change and test (by item, never copied) and give its proof method, adding only what the map lacks; then the risks. Leave no open question out.
 

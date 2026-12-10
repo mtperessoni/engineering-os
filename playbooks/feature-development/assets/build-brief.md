@@ -1,7 +1,7 @@
 tier: balanced
 # Build brief (Build, and every later fix)
 
-Read when: Build starts. Rendered by the main thread into `subagents/build-brief.md` and passed as the subagent prompt ([R-AGT-02]).
+Read when: Build starts. Rendered by `brief.mjs` into `subagents/build-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]).
 
 **Goal.** Build what the approved plan of {subject} asks, in the tree the main thread made: per AC a failing unit or integration test, then the smallest change, the related checks and a commit. The main thread continues you, never a new subagent, after a review round with a Critical or High, for a change the owner asked on the validation sheet, and for a fix in the test phase; each time you do the same for what its message names, and nothing else.
 

@@ -5,7 +5,7 @@ Read when: the run reaches the review step of a playbook that cites this file, p
 ## 1. The review loop
 
 - **One read-only reviewer subagent** ([R-AGT-01], [R-AGT-02], [R-AGT-03]), of type `eos-reviewer`, over the combined diff of every repository of the run (base SHA to HEAD each) and the approved acceptance items. It reads and reports; it never edits, runs a write to a remote, posts or approves.
-- **The brief**: the project's `<method>/extensions/<playbook>/EP-review.md` when it exists (it replaces §2 below, never §1); else §2, filled. Save the filled brief to `<run>/subagents/review-r<round>-brief.md` before the dispatch. The subagent returns its lines in its final message; the session writes them to `<run>/subagents/review-r<round>.txt` (a subagent's own Markdown report write can be refused by the harness).
+- **The brief**: the project's `<method>/extensions/<playbook>/EP-review.md` when it exists (it replaces §2 below, never §1); else §2; either is rendered by `brief.mjs` with `--out subagents/review-r<round>-brief.md` before the dispatch, and the dispatch names that file (`shared/subagents.md` §4d). The subagent returns its lines in its final message; the session writes them to `<run>/subagents/review-r<round>.txt` (a subagent's own Markdown report write can be refused by the harness).
 - **The standards hold under every brief**: the reviewer judges the change against `shared/review-standards.md`, in the project's terms. So every brief names that file, and the conventions map when the project has one, as inputs; the project's own instructions reach the reviewer through the harness. A project brief that names neither gets them added before the dispatch.
 - **A round with checks not completed is not finished**: a new reviewer takes those checks in the same round, before its `review` line ([R-AGT-02]). A hand-back from `eos-reviewer` without its `review: done` line was cut (`shared/subagents.md` §4d) and counts the same.
 - **Findings are the reviewer's**: this session does not re-judge a finding; it applies the severity and round rules. A finding stays `probable` until a command of the run proves it.
@@ -17,7 +17,7 @@ Read when: the run reaches the review step of a playbook that cites this file, p
 
 ## 2. Default brief
 
-Fill the braces and pass the result as the whole prompt.
+Rendered by `brief.mjs` from the block below (`shared/subagents.md` §4d); the main thread passes `--set` an empty value for each alternative input that does not apply.
 
 ```text
 tier: deep

@@ -554,6 +554,16 @@ const WRAPPED_SPEC = /\b(?:(?:ba|z)?sh|node|pwsh|powershell)\b[^\n|;&]*\brun[\w.
 // The body of a heredoc that writes a file (`cat > f <<'EOF' … EOF`) is the record's text: a runner named in it is a mention.
 const FILE_HEREDOC = /^([^\n]*(?:\bcat\b[^\n<]*>|\btee\b)[^\n]*<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3[ \t]*(?=\n|$)/gm;
 const RECORD_CMD = /ledger\.mjs|log\.mjs|checks\.mjs|run-state/;
+// plan 081 F5b (record-calls.md, the 13 % that were never record work): `verify.mjs suite|ids` runs a suite or reads its output
+// (tests); a project map named through a variable (`$K/conventions.md`, `$PROJECT_YAML`) is knowledge; a reader of Core's own
+// tool source (`grep ... tools/run-state/ledger.mjs`) is playbook-read, unless the same command runs a script with node.
+const VERIFY_RUN = /\bverify\.mjs["']?\s+(?:suite|ids)\b/;
+const MAP_VAR = /\$\{?(?:k|know\w*)\}?\/+(?:(?:environment|conventions|index|_topics|maps-check|taxonomy|project)\.(?:md|yaml)|(?:extensions|knowledge|learnings)\/)|\$\{?project_yaml\}?/;
+// Only Core's own tools: under `$EOS_CORE`, the engineering-os checkout or this Core's path (a product's `tools/build/x.mjs` is a
+// product read), and not `sed -i`, which edits.
+const CORE_TOOLS = `(?:\\$\\{?eos_core\\}?|engineering-os|${CORE_DIR.replace(/\\/g, '/').toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`;
+const TOOL_READ = new RegExp(`(?:^|[;&|\\s(])(?:grep|rg|cat|head|tail|awk|wc|less|sed(?![^\\n;|&]*\\s(?:-[a-z]*i\\b|--in-place)))\\b[^\\n;|&]*${CORE_TOOLS}/+tools/[\\w-]+/[\\w.-]+\\.mjs\\b`);
+const RUNS_NODE = /\bnode\b[^\n|;&]*\.mjs/;
 // a script run under a time cap, or a script given a spec file: a reproduction or a proof, wherever its output goes
 const TIMED_SCRIPT = /\btimeout\s+\d+\s+(?:node|npx|sh|bash|python3?)\b/;
 // plan 073: a package script given a spec (`npm run run -- specs/a.spec.ts`), as an e2e kit runs one
@@ -611,7 +621,7 @@ export function classifyCall(name, input = {}, { vault = '', sig: given } = {}) 
     if (/\bgit\s+clone\b/.test(c) && KIT.test(sc)) return 'kit';
     if (GIT_GREP.test(c) || GIT_SHOW_FILE.test(c)) return 'product-read';
     if (FORMAT_WRITE.test(run)) return 'product-edit';
-    if (RUNNER.test(run) || rowCheck(run, sig) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run) || KIT_RUN.test(run) || TEST_OUTPUT.test(run)) return 'tests';
+    if (RUNNER.test(run) || VERIFY_RUN.test(run) || rowCheck(run, sig) || WRAPPED_SPEC.test(run) || TIMED_SCRIPT.test(run) || SPEC_ARG.test(run) || KIT_RUN.test(run) || TEST_OUTPUT.test(run)) return 'tests';
     // a read-only git query whose answer goes into a run record (a SHA stamped in state.yaml) is record work
     if (/\bgit\b|\bgh\b/.test(c)) return !GIT_WRITE.test(c) && (RECORD_CMD.test(c) || RUN_PATH.test(sc)) ? 'records' : 'git';
     // a loop that sleeps waits for something running elsewhere: a server (env) or a background run (as a Monitor does),
@@ -619,6 +629,8 @@ export function classifyCall(name, input = {}, { vault = '', sig: given } = {}) 
     if (SLEEP.test(run)) return ENV_CMD.test(run) ? 'env' : 'wait-bg';
     if ((PLAYBOOK_CMD.test(sc) || /\/skills\/[\w-]+\b/.test(sc) && /\/(references|shared|assets)\/|skill\.md/.test(sc)) && !RECORD_CMD.test(c)) return 'playbook-read';
     if (knows(sc) && !RECORD_CMD.test(c)) return 'knowledge';
+    if (MAP_VAR.test(sc) && !RECORD_CMD.test(c)) return 'knowledge';
+    if (TOOL_READ.test(sc) && !RUNS_NODE.test(sc)) return 'playbook-read';
     if (KIT.test(sc) && !RECORD_CMD.test(c)) return 'kit';
     if (RECORD_CMD.test(c) || inVault(c)) return 'records';
     if (ENV_CMD.test(c)) return 'env';

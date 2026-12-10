@@ -1,7 +1,7 @@
 tier: balanced
 # Fix brief (steps 16 to 18, the review fixes of step 19, step 20)
 
-Rendered by the main thread into `subagents/fix-brief.md` and passed as the subagent prompt ([R-AGT-02]).
+Rendered by `brief.mjs` into `subagents/fix-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]).
 
 **Goal.** Make the approved fix of {subject}: the reproduction promoted to a regression test, red then green, the smallest change inside the approved files, and the related checks (steps 16 to 18). The main thread continues you after each review round that asks for a fix (steps 17 and 18 again, for each finding it names), and once after the last round for the final verification (step 20, the full suite excepted). You run those steps as written in the phase files below, and nothing else.
 

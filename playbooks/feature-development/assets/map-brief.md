@@ -1,7 +1,7 @@
 tier: deep
 # Map brief
 
-Read when: the Map phase starts. Fill the braces and pass the result as the whole prompt, opening with the `tier:` line above.
+Read when: the Map phase starts. Rendered by `brief.mjs` from the block below, and dispatched by its path (`shared/subagents.md` §4d).
 
 ```text
 tier: deep

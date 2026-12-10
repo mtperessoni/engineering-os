@@ -524,12 +524,41 @@ export function briefProblems(text, template, map = '') {
 }
 
 const listFile = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const USAGE = 'usage: checks.mjs render <file>... | labels <file>... --run <run> | g1 <run> | outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>] | brief <file> [--map <environment.md>] [--template <file>] | g4 <run> | ac <run> [--write] | design <run> | review <run> | proof <run> | verdict <run> [--stated <verdict>] | files --approved <list> (--changed <list> | --repo <dir> --base <sha>) [--dirty-before <list>] | budget <run>';
+const USAGE = [
+  'usage: checks.mjs <command> ... (exit 0 clean, 1 a failing check, 2 a usage error; read-only)',
+  '  render <file>...',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" render "$RUN/sheets/plan.md"',
+  '  labels <file>... --run <run>',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" labels "$RUN/sheets/plan.md" --run "$RUN"',
+  '  g1 <run>',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" g1 "$RUN"',
+  '  outward <run> --action <a> [--answer <sheet>/<item>] [--target <t>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" outward "$RUN" --action push --answer ship/1',
+  '  brief <file> [--map <environment.md>] [--template <file>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" brief "$RUN/subagents/investigate-brief.md" --map "$ENV_MAP"',
+  '  g4 <run>',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" g4 "$RUN"',
+  '  ac <run> [--write]',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" ac "$RUN" --write',
+  '  design <run>',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" design "$RUN"',
+  '  review <run>',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" review "$RUN"',
+  '  proof <run>',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" proof "$RUN"',
+  '  verdict <run> [--stated <verdict>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" verdict "$RUN" --stated PASS',
+  '  files --approved <list> (--changed <list> | --repo <dir> --base <sha>) [--dirty-before <list>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" files --approved "$RUN/work/approved.txt" --repo "$TREE" --base "$BASE_SHA"',
+  '  budget <run>',
+  '    e.g. node "$EOS_CORE/tools/run-state/checks.mjs" budget "$RUN"',
+].join(String.fromCharCode(10));
 
 const PROOF_CMDS = { ac: acCheck, design: designCheck, review: reviewCheck, proof: proofCheck };
 
 function main(argv) {
   const [cmd, ...rest] = argv;
+  if (cmd === '--help' || cmd === '-h' || cmd === 'help') { console.log(USAGE); return 0; }
   const opt = (n) => { const i = rest.indexOf(n); return i >= 0 ? rest[i + 1] : undefined; };
   try {
     if (PROOF_CMDS[cmd]) {

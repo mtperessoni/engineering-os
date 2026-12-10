@@ -1,7 +1,7 @@
 tier: deep
 # Diagnosis brief (steps 12 to 15)
 
-Rendered by the main thread into `subagents/diagnose-brief.md` and passed as the subagent prompt ([R-AGT-02]). A new subagent of type `eos-investigator`, started after the G1 pass (or a G-REPRO answer B), from the reproduction's records.
+Rendered by `brief.mjs` into `subagents/diagnose-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]). A new subagent of type `eos-investigator`, started after the G1 pass (or a G-REPRO answer B), from the reproduction's records.
 
 **Goal.** Diagnose the defect of {subject} from the red reproduction, attribute it, and write the fix options the owner decides on. You run steps 12 to 14 as written in the phase file below, then the weighing of step 15 into `work/diagnosis/options.md`. You name causes and weigh options; the main thread only prints them.
 

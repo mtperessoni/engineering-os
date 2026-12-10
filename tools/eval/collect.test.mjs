@@ -629,6 +629,31 @@ test('plan 056: classifyCall puts test runners and git before records, Vault pat
   assert.equal(classifyCall('Agent', {}, { vault, sig: MACHINE }), 'dispatch');
 });
 
+test('plan 081 F5b: a suite run, a map read through a variable and a read of Core\'s own tool source are not record work', T, () => {
+  const vault = 'C:/V';
+  const R = 'C:/V/projects/a/tickets/T-1/runs/bug-resolution-r1';
+  const k = (command) => classifyCall('Bash', { command }, { vault, sig: MACHINE });
+  // verify.mjs suite and ids run (or read the output of) the suite: tests
+  assert.equal(k(`node "$EOS_CORE/tools/run-state/verify.mjs" suite ${R} --repo fe --project "$PROJECT_YAML" --timeout-min 20`), 'tests');
+  assert.equal(k('node "$EOS_CORE/tools/run-state/verify.mjs" ids test "$OUT/base-suite.txt"'), 'tests');
+  // the maps of the project, named through a variable the path pattern cannot see: knowledge
+  assert.equal(k('cat "$K/conventions.md"'), 'knowledge');
+  assert.equal(k('sed -n 1,40p "$KNOWLEDGE/environment.md"'), 'knowledge');
+  assert.equal(k('cat "$PROJECT_YAML"'), 'knowledge');
+  // reading a run-state tool's source or usage to learn it is reading Core, never record work
+  assert.equal(k('grep -n "append --batch" "$EOS_CORE/tools/run-state/ledger.mjs"'), 'playbook-read');
+  assert.equal(k('sed -n 1,60p C:/Projects/engineering-os/tools/run-state/checks.mjs'), 'playbook-read');
+  // only Core's own tools, and not an edit: a product's `tools/<dir>/x.mjs` is a product read, `sed -i` is no read
+  assert.equal(k('cat C:/app/tools/build/x.mjs'), 'product-read');
+  assert.equal(k('grep -n step C:/app/tools/lint/rules.mjs'), 'product-read');
+  assert.notEqual(k('sed -i "s/a/b/" "$EOS_CORE/tools/run-state/ledger.mjs"'), 'playbook-read');
+  assert.equal(k('sed -n 1,20p "$EOS_CORE/tools/eval/collect.mjs"'), 'playbook-read');
+  // what stays records: running the tool, reading a run's own files
+  assert.equal(k(`node "$EOS_CORE/tools/run-state/ledger.mjs" append ${R} --batch -`), 'records');
+  assert.equal(k(`node "$EOS_CORE/tools/run-state/checks.mjs" brief ${R}/subagents/x-brief.md`), 'records');
+  assert.equal(k(`grep -n step ${R}/ledger.jsonl`), 'records');
+});
+
 test('plan 069 eval: a command that only writes its output to a run folder is the work it runs, not records', T, () => {
   const vault = 'C:/V';
   const E = 'C:/V/projects/a/tickets/T-1/runs/ticket-tester-r2/evidence/e2e';

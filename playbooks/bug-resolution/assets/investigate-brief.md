@@ -1,7 +1,7 @@
 tier: balanced
 # Reproduction brief (steps 7, 9 and 10)
 
-Rendered by the main thread into `subagents/investigate-brief.md` and passed as the subagent prompt ([R-AGT-02]). The diagnosis is another dispatch, `assets/diagnose-brief.md`.
+Rendered by `brief.mjs` into `subagents/investigate-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]). The diagnosis is another dispatch, `assets/diagnose-brief.md`.
 
 **Goal.** Reproduce the reported defect of {subject} with a test that fails at the base for the reported reason. You are the reproduction subagent of a bug-resolution run: you write the context map of step 7, then run steps 9 and 10 as written in the phase files below, and return after step 10. Nothing else: no cause is named in this phase.
 
@@ -30,7 +30,7 @@ Named at a step: `references/evidence-records.md`, `shared/workspace.md`, contra
 
 **Return** into `subagents/investigate-report.md` (the common Return block), and:
 - G1: status, k/N, the failing assertion in one line;
-- attempts: count, and the loop count as `repro <n>/<n>`;
+- attempts: count, and the loop count as `repro <n>/<n>` (the main thread reads `evidence/G1.md` and `evidence/repro/attempts.md` back only when a sheet quotes them, so this return carries the verdict and the counts);
 - when G1 is not red: what each method tried and the cheapest next check, for the reproduction sheet;
 - records written, in the order written, each `<evidence id>: <path>`;
 - gaps: a missing or rejected credential or identity becomes a G-PRE item.
