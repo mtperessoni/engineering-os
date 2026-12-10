@@ -13,7 +13,9 @@ const pb = (...p) => fs.readFileSync(path.join(CORE, 'playbooks', ...p), 'utf8')
 test('O6: green last is written once, in ac-verify §1a, and cited from ticket-tester and bug-resolution', T, () => {
   const a = pb('_shared', 'ac-verify.md');
   const green = a.split('\n').find((l) => l.startsWith('- **Green last**')) ?? '';
-  assert.match(green, /every spec that proves a criterion of the ticket or of the change passes in N of N headless runs at HEAD \(N at least 3; a bug uses its reproduction's N\)/);
+  assert.match(green, /every spec that proves a criterion of the ticket or of the change passes once, in the final batch at HEAD/);
+  // Plan 079 slice 3 (decision 3): a spec counts green once, in the final batch, instead of N times; the bug's regression keeps N of N.
+  assert.match(green, /A bug's regression test keeps its reproduction's N of N/);
   const v = pb('bug-resolution', 'references', 'phases', 'p6-verify.md');
   assert.match(v, /AC-1 is the ticket's expected behaviour, proved by `regression N\/N`/, 'the regression of the bug keeps N of N');
   assert.match(pb('bug-resolution', 'references', 'reproduction.md'), /N of N must pass; one failure is a failed rerun, not noise/);
