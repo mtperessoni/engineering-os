@@ -74,6 +74,23 @@ test('proof batch records are paired with the call that wrote them, by time, not
   assert.deepEqual(r.specs.map((s) => [s.spec, s.runs, s.reruns]).sort(), [['a.spec.ts', 2, 0], ['b.spec.ts', 3, 1]]);
 });
 
+test('two repositories: back-to-back batch calls take the record of their own --repo', T, () => {
+  const a = agent('m', 'm',
+    bash(1, 'node verify.mjs checks run --repo fe --e2e gone.txt'),
+    bash(2, 'node verify.mjs checks run --repo bff --e2e gone.txt'), // started before fe's record is written
+    bash(6, 'node verify.mjs checks run --repo fe --e2e gone.txt'),
+    bash(7, 'node verify.mjs checks run --repo bff --e2e gone.txt'));
+  const batches = batchesOf([
+    rec(3, { id: 'fe1', repo: 'fe', specs: { 'specs/x/f.spec.ts': {} } }), rec(4, { id: 'bff1', repo: 'bff', specs: { 'specs/x/b.spec.ts': {} } }),
+    rec(8, { id: 'fe2', repo: 'fe', specs: { 'specs/x/f.spec.ts': {} } }), rec(9, { id: 'bff2', repo: 'bff', specs: { 'specs/x/b.spec.ts': {} } })].join('\n'));
+  const r = specReruns([a], { batches });
+  assert.deepEqual(r.specs.map((s) => [s.spec, s.runs, s.reruns]).sort(), [['b.spec.ts', 2, 1], ['f.spec.ts', 2, 1]]);
+  // a call without --repo takes a record when the run has one repo only
+  const one = agent('m', 'm', bash(1, 'node verify.mjs checks run --e2e gone.txt'));
+  assert.equal(specReruns([one], { batches: batchesOf(rec(2, { repo: 'fe', specs: { 'specs/x/f.spec.ts': {} } })) }).specs.length, 1);
+  assert.equal(specReruns([one], { batches }).specs.length, 0); // two repos: a call naming none matches no record
+});
+
 test('proof batch records win over the call\'s list file; a repeated id (the suite completing a final batch) is one record', T, () => {
   const batches = batchesOf([rec(2, { id: 'f', kind: 'final', specs: { 'specs/x/a.spec.ts': {} }, suite: { status: 'pending' } }), rec(3, { id: 'f', kind: 'final', specs: { 'specs/x/a.spec.ts': {} }, suite: { status: 'pass' } })].join('\n'));
   assert.equal(batches.length, 1);
@@ -85,7 +102,7 @@ test('proof batch records win over the call\'s list file; a repeated id (the sui
 
 test('batchesOf: reads the record verify.mjs writes, whose specs are keyed by path', T, () => {
   const line = JSON.stringify({ id: 'r-batch-1', repo: 'r', kind: 'plain', head: 'h', ts: 't1', cmd: 'Spec rows', specs: { 'specs/x/a.spec.ts': { status: 'fail' }, 'specs/x/b.spec.ts': { status: 'pass' } }, flaky: [] });
-  assert.deepEqual(batchesOf(line), [{ id: 'r-batch-1', kind: 'plain', ts: 't1', specs: ['a.spec.ts', 'b.spec.ts'] }]);
+  assert.deepEqual(batchesOf(line), [{ id: 'r-batch-1', repo: 'r', kind: 'plain', ts: 't1', specs: ['a.spec.ts', 'b.spec.ts'] }]);
 });
 
 test('specReruns: a loop variable or template is not a spec name', T, () => {
