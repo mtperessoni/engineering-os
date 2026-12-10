@@ -54,7 +54,7 @@ export function batchesOf(text) {
       const e = JSON.parse(l);
       const listed = Array.isArray(e.specs) ? e.specs : Object.keys(e.specs ?? {});
       const specs = [...listed, ...(e.spec ? [e.spec] : [])].flatMap((s) => specsIn(String(s)));
-      if (specs.length) byId.set(typeof e.id === 'string' ? e.id : `#${k++}`, { id: e.id ?? null, kind: e.kind ?? null, ts: String(e.ts ?? ''), specs });
+      if (specs.length) byId.set(typeof e.id === 'string' ? e.id : `#${k++}`, { id: e.id ?? null, repo: e.repo ?? null, kind: e.kind ?? null, ts: String(e.ts ?? ''), specs });
     } catch { /* not a record */ }
   }
   return [...byId.values()];
@@ -86,8 +86,9 @@ function callsOf(a, order, opts = {}) {
       const text = shell ? String(input.command ?? '') : JSON.stringify(input).slice(0, 4000);
       const run = shell ? doing(text) : '';
       const verify = shell && VERIFY_CALL.test(run) && BATCH_FLAG.test(run);
+      const repo = verify ? /--repo\s+["']?([^\s"']+)/.exec(run)?.[1] ?? null : null;
       const specs = verify ? listedSpecs(run, opts) : shell && E2E_RUN.test(run) ? specsIn(run) : [];
-      out.push({ agent: a.id, label: a.label || a.id, order, n: ++n, ts: r.timestamp || '', name: b.name, input, text, run, verify, e2e: shell && (verify || E2E_RUN.test(run)), final: verify && /--final\b/.test(run), specs, file: input.file_path ?? input.notebook_path ?? '' });
+      out.push({ agent: a.id, label: a.label || a.id, order, n: ++n, ts: r.timestamp || '', name: b.name, input, text, run, verify, repo, e2e: shell && (verify || E2E_RUN.test(run)), final: verify && /--final\b/.test(run), specs, file: input.file_path ?? input.notebook_path ?? '' });
     }
   }
   return out;
@@ -100,16 +101,19 @@ function merge(agents, opts = {}) {
   const all = agents.flatMap((a, i) => callsOf(a, i, opts));
   all.sort((x, y) => (x.ts && y.ts && x.ts !== y.ts ? (x.ts < y.ts ? -1 : 1) : x.order - y.order || x.n - y.n));
   const calls = all.filter((c) => c.verify);
-  const records = [...(opts.batches ?? [])];
+  const records = opts.batches ?? [];
+  const repos = new Set(records.map((r) => r.repo).filter(Boolean));
   const used = new Set();
-  calls.forEach((c, i) => {
-    const next = calls[i + 1];
-    const k = records.findIndex((r, j) => !used.has(j) && (c.ts && r.ts ? r.ts >= c.ts && (!next?.ts || r.ts < next.ts) : true));
-    if (k < 0) return;
-    used.add(k);
-    c.specs = records[k].specs;
-    if (records[k].kind === 'final') c.final = true;
-  });
+  // Each record goes to the latest unused batch call of its repository that started before it was written (by order when a
+  // timestamp is missing). A call naming no --repo matches a record only when the run has one repository.
+  for (const r of records) {
+    const fits = calls.filter((c) => !used.has(c) && (!r.repo || (c.repo ? c.repo === r.repo : repos.size <= 1)) && (!(c.ts && r.ts) || c.ts <= r.ts));
+    const c = r.ts ? fits.findLast((x) => x.ts) ?? fits[0] : fits[0];
+    if (!c) continue;
+    used.add(c);
+    c.specs = r.specs;
+    if (r.kind === 'final') c.final = true;
+  }
   return all;
 }
 
