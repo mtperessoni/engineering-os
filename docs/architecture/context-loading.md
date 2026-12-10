@@ -58,7 +58,7 @@ The routing table is five to eight lines, e.g. `bug → bug-resolution · featur
 
 ## 6. Token-efficiency mechanisms
 1. Budgets per tier, enforced by lint and reported per profile.
-2. Profiles keep the L1 listing short; a listing and MCP/plugin diet per project removes unused entries.
+2. Profiles keep the L1 listing short; a listing and MCP/plugin diet per project removes unused entries. The harness's account connectors (claude.ai) enter every session of every project, used or not: each adds its deferred tool names, its server instructions and a line per connector still waiting for login. On 2026-12-10 they were about 14,800 of a 63,900-token prefix at the first call of a one-turn session (49,100 with them off; Sonnet, input plus cache-write plus cache-read tokens of `claude -p --output-format json`). That prefix is paid again on every call, subagent calls included. When no context a profile runs lists a `claude_ai_` server, the profile turns them off with `ENABLE_CLAUDEAI_MCP_SERVERS=false` in its `settings.json` `env` (the switch measured here; plan 020's `disableClaudeAiConnectors` key was not). It applies from the next session start; a running session and its subagents keep the connectors. Local MCP servers are unaffected. To use a connector again, remove the variable from the profile's `env`, which turns them on for all its sessions, or run that session under another profile.
 3. Step-scoped `Load:` lines and phase files.
 4. Search first, with snippets before full reads.
 5. Subagents for noisy reading, returning file pointers (R-AGT-02).
