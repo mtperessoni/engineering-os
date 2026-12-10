@@ -50,7 +50,7 @@ Defaults, side effects and time are told once, in `final-message.md` (§5), neve
 
 `G-LEARN · evidence · pass: the note's candidate is chosen: one line with its evidence ID when a gate failed, a deviation was taken, the owner corrected the run or the Kit retro found a gap in Core's kit, else none · on fail: choose it · record: E-G-LEARN`
 
-A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` reads the ledger's fails, exits and deviations itself. Under an evaluation override (`shared/resume.md` §5) the candidate goes to `<run>/learning-inbox.md`, which the gate cites.
+A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` reads the ledger's fails, exits and deviations itself. A fact the run proved by execution is kit memory instead, already committed to the run's kit worktree when it was learned (`shared/knowledge.md` §11), which the Kit retro merges. Under an evaluation override (`shared/resume.md` §5) the candidate goes to `<run>/learning-inbox.md`, which the gate cites.
 
 ## 5. Close the run
 

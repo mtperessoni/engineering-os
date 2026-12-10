@@ -1,6 +1,6 @@
 # QA layer
 
-Read when: a playbook's test step dispatches the QA layer (feature-development Tests §2, bug-resolution step 20, ticket-tester P2 to P4), by the subagent that runs it, first. The caller fills `shared/qa-brief.md` (ticket-tester: its own `assets/prove-brief.md`, which names this file); this file is the task, the brief is its context. Finding IDs are the brief's (default `F<n>`). Plan 066.
+Read when: a playbook's test step dispatches the QA layer (feature-development Tests §2, bug-resolution step 20, ticket-tester P2 to P4), by the subagent that runs it, first; and by the caller's main thread at its tests phase, for **The tests contract**, which binds it too. The caller fills `shared/qa-brief.md` (ticket-tester: its own `assets/prove-brief.md`, which names this file); this file is the task, the brief is its context. Finding IDs are the brief's (default `F<n>`). Plans 066 and 079.
 
 ## Mission
 
@@ -12,6 +12,19 @@ You are the last check before a real person uses this change. Find out whether t
 2. **Each acceptance criterion with the evidence that proves it**: evidence that observes the effect a user would see (the rows, the totals, the state), not only the request sent. A criterion the brief lists as already proven (the AC matrix confirms it at this HEAD by its method, the served tree included) is cited with its row, never re-proved: your time goes to the affected flows. A proof on data that could not show a failure (an empty result where the criterion is about which records appear) is `probable`, with the reason. The caller's brief may ask for more (its **Proof** line).
 3. **Findings**, each in `evidence/F<n>.md` (or the file the brief names) with: severity on the one scale (`shared/review-standards.md`, Weighing a finding), the steps to reproduce from a fresh session, expected against actual, its evidence file, the commit, and whether this change causes it, it was already there, or it is unclear. A finding whose expected result the ticket does not state is at most Medium and carries the question to settle, never a criterion's failure on its own.
 4. **What was not tested and why**, so a gap is visible and never silent.
+
+## The tests contract
+
+The tests phase, its main thread and every agent it dispatches, has one goal and seven boundaries (plan 079). **The goal** is [R-PROOF-01]'s three bars at the HEAD that ships, unchanged: every acceptance criterion has an end-to-end test that observes its effect as a user sees it, green; a user-facing change with a bound design source matches it by value and structure on the bound frames, at the states and widths they show (P-DESIGN); the full suite fails nothing the baseline does not. How to reach them is yours. Each boundary is an outcome limit with its reason; none is a count to hit or a tool that refuses a call.
+- **B1. Prove at the end, not along the way.** The e2e and parity set first runs on the candidate HEAD, after build and review; during build only the unit and integration tests of the touched files run. Why: specs run as the work went were rerun at the same SHA again and again (EFF-08).
+- **B2. Fix in batch, rerun what failed.** A batch's failures are triaged and fixed together; then only the failed specs rerun, plus the regression specs of the kit areas the fixes reach (`verify.mjs checks --only-failed`, `shared/ac-verify.md` §1a). A spec that fails and then passes with no change is flaky, recorded by the tool, never retried in a loop. Why: a rerun after each fix multiplied the runs of the same specs.
+- **B3. The final batch reruns everything.** After the last fix, at the shipping HEAD, `verify.mjs checks --final` runs every e2e and parity spec of the run, the touched areas' regression specs and the full suite once. It is the only run the AC matrix cites (`verify.mjs cite`); a red in it opens a new fix cycle. Why: it is the proof that one fix did not break another.
+- **B4. Two fix cycles, then ask.** A failure that survives two fix cycles goes to the owner with what was tried (`X-REPEAT`, [R-TEST-03], [R-ASK-01]). Why: a loop that does not converge costs more than the question.
+- **B5. Never discover the same thing twice.** The first time a run learns a fact of the environment (how to start or stop the stack, a login, where data of a kind lives, a locator or a navigation path), it writes it to the kit before using it again, with `npm run learn` in the run's kit worktree (`e2e-kit/references/retro.md` §2a); what is worth writing is the write filter of `shared/knowledge.md` §11. A new agent or a new run starts from the kit; a gap in the kit is fixed in the kit, never worked around inside one ticket's spec. Why: what one agent learned stayed in it, and the next agents of the same run rediscovered the stack, the logins and the data ([R-LEARN-01]).
+- **B6. Read the memory first, reuse before writing.** The first thing a tests agent reads is the brief of each area the change touches, resolved from the diff (`npm run brief -- --from-diff <base>` in the kit), before the source or the browser. A ticket spec imports and extends what the kit has; it never re-implements a login, a navigation or a data lookup the kit holds. Why: an area's regression spec and page object went unused though its brief lists them; a model told to read its memory before acting does markedly better (`docs/research/agent-memory-2026-12.md`).
+- **B7. Explore only what the kit does not know.** Live exploration in the browser tool is for screens and states the kit lacks: once, then its spec is written from what the tool printed and every later check reruns that spec (`shared/browser-testing.md` §5). Data is never hunted through specs: what the kit and the project's data recipes cannot find is a gap (outcome item 4). Why: throwaway probe specs ran again and again to find records.
+
+Time is bounded by rules that already exist: the stop at 1.5× the estimate ([R-DEL-02]) and B4; the 60-call ceiling is context hygiene (`shared/subagents.md`), and with B5 a fresh agent starts from the kit. The run audit reports the contract's signals and enforces none (`log.mjs signals`, `run-audit` P1).
 
 ## Freedom
 
@@ -25,12 +38,11 @@ Safety (on top of the `shared/brief-common.md` Never block, which holds the git,
 - **One server per tree and target**, **One login per identity and target**, **Every wait for the network is bounded**, **A red that is not the assertion** and, when the brief names a kit, **Bound kit**, in `shared/ac-verify.md` §2 (the base rerun below serves another commit, so it starts the base stack); credentials go only into the login step.
 - Every server you start is recorded in the command that starts it, and again in the one that stops it: start it in the background, `P=$!`, then `node "$EOS_CORE/tools/run-state/ledger.mjs" append {run} --batch - <<EOF`, unquoted so the pid expands, then `process {"command":"<the command>","event":"started","pid":$P}`, then `EOF`; on stopping, the same line with `"event":"stopped"`.
 
-Loop guards (they stop a loop that does not converge; none says what to test):
-- A screen is explored live, once, then its spec is written from what the browser tool printed, and every later check reruns that spec (`shared/browser-testing.md`); the timeouts are the kit config's, so a missing element fails in seconds.
+Loop guards (they stop a loop that does not converge; none says what to test; B1 to B7 above are the tests phase's own):
+- The timeouts are the kit config's, so a missing element fails in seconds.
 - At most 5 attempts or 15 minutes per spec or check, the stack's start not counted; past that it is a gap with its last failure. The same failure twice after a named change is a gap at once ([R-TEST-03]). One attempt to fix the environment with a named change; still down is a gap, never "not verified".
 - A credential that is missing, or that the login step itself, with a fresh session, rejects: return it at once as a gap, spending no attempts. A 401 or 403 after the login is not this: it may be the defect.
 - A port another session holds: return at once with it as a gap, naming the holder's PID.
-- Data a criterion needs that the environment does not hold is a gap (outcome item 4); never hunt for a record.
 - Headless is how the browser runs, never a reason to skip a check.
 - At the ceiling (the brief-common Ceiling block), the state file also names every server still up with its PID.
 

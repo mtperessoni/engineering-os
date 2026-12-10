@@ -36,9 +36,9 @@ npm run learn -- --area <tag> --kind <kind> --fact "<text>" --proof "proved: <da
 ```
 
 - The proof line is `proved: <date> <run|harvest> by <spec or command>` when something ran it, or `observed: <date> <run>` when nothing did. `learn` refuses a fact with no proof line and an area with no file, and it never rewrites a line: it appends the fact and its proof line to `areas/<tag>.md` of the run's kit worktree and commits that file (§4).
-- A gap in the kit is fixed in the kit, never worked around inside one ticket's spec.
+- B5 in full, with its reason, is the tests contract of `shared/qa.md`.
 
-**The write filter: the way to reach a thing, never its current value.** A data recipe or a query goes in, never a record id or a count; a command that prints a state goes in, never the state; the stack's command goes in, never the port it printed. The reason: the environment tells the next agent a value again in one call, and because a pinned value is stale on a shared environment, a note that holds it is read, trusted and wrong. It is the purpose, not a list of the only kinds allowed: what the next agent would otherwise rediscover belongs in the kit.
+**What is worth writing** is the write filter of `shared/knowledge.md` §11 (the way to reach a thing, never its current value), the one home of the test memory's rules: its levels, proof lines, area resolution and forgetting.
 
 ## 3. What it adds
 

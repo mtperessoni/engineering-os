@@ -24,7 +24,7 @@ Write {run}/work/impact-map.txt, with file:line references:
 7. What the tests need: nearby unit and integration tests; the commands for test, lint, typecheck and the full suite; how the real API or app starts locally; the browser runner, its folder, and whether that folder is tracked, or the bound e2e kit (`e2e_kit`): its folder, its catalog's areas and data recipes for the touched screens. Each identity by env-var name, checked set or unset with `[ -n "$NAME" ]`, its value unread so no record can carry it. Then the readiness probe of `{skill}/shared/ac-verify.md` §2, read-only, its result one `evidence` line `E-S5-readiness` (what answered, what failed; a point in time, so no file); each failure is an open question for the plan. Then, per AC, the record or seed (the ticket's `Test data` first) and the identity it needs, the flag state, and every record a proof creates on a shared environment (fixtures such as a template or a setting included); one you cannot name is an open question for the plan, so the tests never meet it first.
 8. Open questions: anything unconfirmed that would change what gets built or tested.
 
-At 60 calls by your count, stop, write what is left to {run}/subagents/map-state-<k>.md, start your report with `ceiling` and return: a new subagent continues from that file and the map.
+At 60 calls by your count, stop, write what is left to {run}/subagents/map-state-<k>.md, start your report with `ceiling` and return: the main thread continues you by your ID, or a new subagent continues from that file and the map.
 
 Return at most 15 lines: the files per repository, the top risks, the open questions, the blockers; the last line, exactly `report: done`. Done when every AC has a line in the map or an open question.
 ```
