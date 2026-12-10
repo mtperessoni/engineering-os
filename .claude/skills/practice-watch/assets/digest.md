@@ -39,6 +39,14 @@ Period: {date of the previous digest, or "first digest"} to {today}. Sources rea
 |---|---|---|---|---|
 | 1 | {change} | {file} | {findings} | {eval case or field metric} |
 
+## Decisions
+
+{Filled after the owner answers the decision sheet: one row per proposal, plus every row of the last digest's table that is not adopted, done or no change (open, moved and declined rows), so each digest holds all live decisions.}
+
+| # | Decision | Why | Revisit when |
+|---|---|---|---|
+| 1 | {adopted (the plan), done, declined, open, moved (the plan), no change} | {the owner's reason or the missing evidence} | {the signal that reopens it, or —} |
+
 ## Not read
 
 {Sources that failed and why; claims left unconfirmed.}
