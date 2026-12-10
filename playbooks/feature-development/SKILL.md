@@ -28,7 +28,7 @@ The three proof bars are [R-PROOF-01]'s; the ship sheet and `report.md` hand eac
 3. **P-REGRESSION**: each criterion's unit or integration test red before the change, then green ([R-TEST-01]); at the shipping SHA, the related tests, type check, lint, build and the touched flows' e2e green or failing only as the baseline does (`verify.mjs checks --mode change`), the full suite once with every failure present at the base (`verify.mjs suite`), and an independent review of the diff that ships with no Critical or High open, within the round cap of `shared/review-brief.md` §1 (`checks.mjs review`). A check the project does not bind is `not run` on the ship sheet, not green.
 4. **Outward and close**: nothing left the machine without the owner's answer to that item, and the run closed as `shared/dod.md` §1 says.
 
-**The gate.** `ledger.mjs append` refuses a G3.4 `pass` while `checks.mjs proof <run>` fails, unless the line's `open` names an unmet criterion or design row the owner decides on the ship sheet. Any commit after the proof (a review fix, a test-phase fix, a merge from the base at Ship) reruns `verify.mjs checks` and `verify.mjs suite` at the new HEAD, and `checks.mjs proof` is clean there before the push.
+**The gate.** `ledger.mjs append` refuses a G3.4 `pass` while `checks.mjs proof <run>` fails, unless the line's `open` names an unmet criterion or design row the owner decides on the ship sheet. Any commit after the proof (a review fix, a test-phase fix, a merge from the base at Ship) reruns `verify.mjs checks --final` (which includes the suite) at the new HEAD, and `checks.mjs proof` is clean there before the push.
 
 ## Hard limits
 

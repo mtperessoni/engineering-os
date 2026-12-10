@@ -29,7 +29,7 @@ test('the contract opens with its five pieces, each proof bar names the tool tha
   assert.deepEqual(heads.slice(0, 5), ['Done when', 'Hard limits', 'Gotchas', 'Stops', 'Phases']);
   const done = skill.split('## Done when')[1].split('## Hard limits')[0];
   assert.match(done, /`checks\.mjs verdict <run>`/, 'the verdict is computed, never judged');
-  assert.match(done, /\*\*P-AC\.\*\*[^\n]*`verify\.mjs checks --mode change`[^\n]*`checks\.mjs ac`[^\n]*never PASS/);
+  assert.match(done, /\*\*P-AC\.\*\*[^\n]*`verify\.mjs checks --mode change --final`[^\n]*`checks\.mjs ac`[^\n]*never PASS/);
   assert.match(done, /\*\*P-DESIGN\.\*\*[^\n]*by values[^\n]*e2e runner[^\n]*`checks\.mjs design`[^\n]*no design source[^\n]*caps at PASS WITH NOTES/);
   assert.match(done, /\*\*P-REGRESSION\.\*\*[^\n]*`verify\.mjs suite`[^\n]*QA hunt[^\n]*rerun at the base/);
   const limits = skill.split('## Hard limits')[1].split('## Gotchas')[0];

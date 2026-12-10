@@ -495,14 +495,20 @@ export function verifyChecks(opts) {
         : mode === 'bug' ? `${check}: not run: ${r.notRun}: bind it, G4 fails without it` : `${check}: not run: ${r.notRun}: bind it or pass --e2e-cmd; the proof check fails without it`);
     }
     rows.push(row(check, command, r.notRun ? `not run: ${r.notRun}` : r.status, r.result ?? '', r.vs ?? '', sha12(head))); if (r.problem) problems.push(r.problem); };
-  const changed = runCmd(`git diff --name-only ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter((l) => l && fs.existsSync(path.join(c.tree, l)));
+  const changedAll = runCmd(`git diff --name-only ${c.base} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter(Boolean);
+  const changed = changedAll.filter((l) => fs.existsSync(path.join(c.tree, l)));
 
   // The specs that prove the run's criteria (--specs, through test_cmd) and the touched flows' e2e and parity specs (--e2e,
   // through the e2e binding or --e2e-cmd), each N of N at HEAD as its own row: what `checks.mjs ac` and `design` map to.
   const listOf = (f) => (f ? (readIf(f) ?? '').split('\n').map((l) => norm(l.trim())).filter((l) => l && !l.startsWith('#')) : []);
   const e2eBound = opts.e2eCmd ? { cmd: opts.e2eCmd } : resolveCmd(c.bindings, 'e2e', repo, c.tree);
-  const runSpec = (spec, bound) => {
+  const kitDir = opts.kit ? path.resolve(opts.kit) : null;
+  const kitBound = { cmd: opts.kitCmd ?? 'node scripts/run.mjs <path>' };
+  // A kit's own spec (an area regression spec) runs through the kit's command in the kit folder, by its path in the kit; every other
+  // spec runs in the tree. The final batch reruns every spec: a row recorded green earlier at this HEAD is not reused there.
+  const runSpec = (spec, bound, kitRel = null) => {
     const name = `Spec ${spec}`;
+    const cwd = kitRel ? kitDir : c.tree;
     if (bound.notRun) { push(name, 'none', { notRun: bound.notRun }); return false; }
     // A command that does not take the spec's path runs the same thing for every spec, so its exit says nothing about this
     // one (plan 076 final review F5): the row fails, never green.
@@ -512,16 +518,20 @@ export function verifyChecks(opts) {
     }
     // A spec in the tree that is not there: a runner told to pass on no tests would exit 0 (a kit's spec, outside the
     // tree, is the runner's to find).
-    if (!path.isAbsolute(spec) && !fs.existsSync(path.join(c.tree, spec))) {
+    if (kitRel && !fs.existsSync(spec)) {
+      push(name, bound.cmd, { status: 'fail', result: 'not found in the kit', vs: 'n/a', problem: `${name}: not found in the kit: the area file lists a spec the kit does not hold` });
+      return false;
+    }
+    if (!kitRel && !path.isAbsolute(spec) && !fs.existsSync(path.join(c.tree, spec))) {
       push(name, bound.cmd, { status: 'fail', result: 'not found in the tree at HEAD', vs: 'n/a', problem: `${name}: not found in the tree at HEAD: write it there, or list its path as the tree holds it` });
       return false;
     }
-    const cmd = fill(bound.cmd, [spec], opts.url, contextOf(c.tree, [spec], c.bindings));
+    const cmd = fill(bound.cmd, [kitRel ?? spec], opts.url, contextOf(c.tree, [spec], c.bindings));
     if (unfilled(cmd)) { push(name, cmd, refusedRow(name, cmd)); return false; }
-    if (reuse(name, cmd, (res) => res === `${specRuns}/${specRuns} green at HEAD`)) return true;
+    if (batchMode !== 'final' && reuse(name, cmd, (res) => res === `${specRuns}/${specRuns} green at HEAD`)) return true;
     let green = 0;
     for (let i = 1; i <= specRuns; i++) {
-      const r = timed(cmd, { cwd: c.tree });
+      const r = timed(cmd, { cwd });
       fs.writeFileSync(path.join(c.outDir, `spec-${repo}-${spec.replace(/\W+/g, '-').slice(-80)}-${i}.txt`), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
       if (r.code === 0) green++;
     }
@@ -531,7 +541,7 @@ export function verifyChecks(opts) {
   };
   // Plan 079 slice 3: which specs this call runs (the listed ones, the failed ones, or the final batch's) and each one's result.
   const priorBatches = readBatches(run, repo);
-  const plan = batchMode ? batchPlan({ c, run, repo, runCmd, opts, mode: batchMode, listOf, changed, prior: priorBatches }) : { e2e: listOf(opts.e2e), test: listOf(opts.specs), notes: [] };
+  const plan = batchMode ? batchPlan({ c, run, repo, runCmd, opts, mode: batchMode, listOf, changed: changedAll, prior: priorBatches }) : { e2e: listOf(opts.e2e), test: listOf(opts.specs), notes: [] };
   says.push(...plan.notes);
   if (plan.stop) return { file: path.join(run, 'evidence', 'final.md'), head, rows, problems: plan.stop.problems, reused, notes: says };
   const results = {};
@@ -541,6 +551,7 @@ export function verifyChecks(opts) {
   if (e2eBound.notRun) for (const s of flowSpecs) results[s] = { status: 'fail', via: 'e2e' };
   const testBound = resolveCmd(c.bindings, 'test_cmd', repo, c.tree);
   for (const s of plan.test) track(s, testBound, 'test');
+  for (const s of plan.kit ?? []) { const ok = runSpec(s, kitBound, norm(path.relative(kitDir, s))); results[s] = { status: ok ? 'pass' : 'fail', via: 'kit' }; }
   // A rerun of what failed is a batch of its own: the other rows are not rechecked at a HEAD they were not run at, and no row of final.md changes.
   if (batchMode === 'only-failed') {
     const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says });
@@ -869,7 +880,8 @@ export function readBatches(run, repo) {
 }
 const writeBatch = (run, rec) => { fs.mkdirSync(path.dirname(batchFile(run)), { recursive: true }); fs.appendFileSync(batchFile(run), `${JSON.stringify(rec)}\n`); };
 const failedOf = (rec) => Object.entries(rec.specs ?? {}).filter(([, s]) => s.status !== 'pass').map(([p]) => p);
-const isGreen = (rec) => !failedOf(rec).length && (rec.kind !== 'final' || rec.suite?.status === 'pass' || rec.suite?.status === 'not run');
+// A flaky spec (it failed, then passed with nothing changed) is not confirmed: a final batch carrying one is not green (ac-verify.md section 3).
+const isGreen = (rec) => !failedOf(rec).length && (rec.kind !== 'final' || ((rec.suite?.status === 'pass' || rec.suite?.status === 'not run') && !(rec.flaky ?? []).length));
 
 /** The final batch the AC matrix may cite for a repository at a HEAD: { ok, record } or { ok: false, reason }. Only a final
  *  batch counts, at that HEAD, with every spec green and the suite passing; a batch or a rerun of what failed never does. */
@@ -881,7 +893,9 @@ export function finalBatch(run, repo, head) {
   const record = at.at(-1);
   if (record.suite?.status === 'pending') return { ok: false, record, reason: `the final batch ${record.id} of ${repo} waits for the full suite: stop the processes of the run, then run \`verify.mjs suite\`` };
   return isGreen(record) ? { ok: true, record }
-    : { ok: false, record, reason: `the final batch ${record.id} of ${repo} is red: ${[...failedOf(record).slice(0, 5), ...(record.suite?.status === 'fail' ? ['the full suite'] : [])].join('; ') || 'a spec failed'}` };
+    : (record.flaky ?? []).length && !failedOf(record).length && record.suite?.status !== 'fail'
+      ? { ok: false, record, reason: `the final batch ${record.id} of ${repo} has flaky specs, which are not confirmed: flaky: ${record.flaky.join(', ')}: triage each (read why it failed once and passed with no change), fix it and rerun \`verify.mjs checks --final\` at the new HEAD; after two fix cycles, ask the owner (B4)` }
+      : { ok: false, record, reason: `the final batch ${record.id} of ${repo} is red: ${[...failedOf(record).slice(0, 5), ...(record.suite?.status === 'fail' ? ['the full suite'] : []), ...(record.flaky ?? []).map((p) => `flaky: ${p}`)].join('; ') || 'a spec failed'}` };
 }
 
 const batchText = (rec) => `${rec.kind === 'final' ? 'final ' : ''}batch ${rec.id} at ${sha12(rec.head)}: ${Object.keys(rec.specs ?? {}).length} specs, ${failedOf(rec).length} failing${rec.flaky?.length ? `, flaky: ${rec.flaky.join(', ')}` : ''}${rec.kind === 'final' ? `; suite ${rec.suite?.status ?? 'pending'}` : ''}`;
@@ -943,19 +957,20 @@ export function areasReached(areas, changed) {
 /** Which specs this call runs, by how they run: { e2e, test, notes, stop }. A plain call runs the listed ones (`--e2e` through
  *  the e2e binding, `--specs` through test_cmd), each once. `--only-failed` runs the specs that failed in the last recorded
  *  batch, plus the regression specs of the kit areas the given diff (`--diff-base`, `--changed`) reaches. `--final` runs the
- *  listed ones plus the regression specs of the areas the run's own diff reaches. A kit spec is passed by its absolute path
- *  (it lives outside the tree). `stop` is a finished result when there is nothing to run. */
+ *  listed ones plus the regression specs of the areas the run's own diff reaches. A kit spec (an area regression spec) is kept by its absolute path and
+ *  run by the kit's own command in the kit folder. `stop` is a finished result when there is nothing to run. */
 function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChanged, prior }) {
-  const notes = []; const e2e = []; const test = [];
+  const notes = []; const e2e = []; const test = []; const kit = [];
+  const kitDir = opts.kit ? path.resolve(opts.kit) : null;
   let diff = null;
   if (opts.changed) diff = listOf(opts.changed);
   else if (opts.diffBase) diff = runCmd(`git diff --name-only ${opts.diffBase} HEAD`, { cwd: c.tree }).out.split('\n').map((l) => norm(l.trim())).filter(Boolean);
   else if (mode === 'final') diff = ownChanged;
-  const areas = readAreas(opts.kit);
+  const areas = readAreas(kitDir);
   let areaSpecs = [];
   if (diff && areas.length) {
     const { reached, unmapped } = areasReached(areas, diff);
-    areaSpecs = [...new Set(reached.flatMap((a) => a.specs))].map((s) => (path.isAbsolute(s) ? s : norm(path.join(opts.kit, s))));
+    areaSpecs = [...new Set(reached.flatMap((a) => a.specs))].map((s) => (path.isAbsolute(s) ? norm(s) : norm(path.join(kitDir, s))));
     notes.push(`areas reached by the diff: ${reached.map((a) => a.tag).join(', ') || 'none'}${unmapped.length ? `; unmapped: ${unmapped.join(', ')}` : ''}`);
   } else if (mode !== 'batch') {
     notes.push(!areas.length ? 'no kit area with code paths (--kit <dir>, areas/<tag>.md): only the failed or listed specs run, no area regression specs'
@@ -964,15 +979,24 @@ function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChang
   if (mode === 'only-failed') {
     const last = prior.at(-1);
     if (!last) return { notes, stop: { problems: ['--only-failed: no batch is recorded yet: run `verify.mjs checks --specs <list>` or `--e2e <list>` first'] } };
-    for (const [p, s] of Object.entries(last.specs ?? {})) if (s.status !== 'pass') (s.via === 'test' ? test : e2e).push(p);
-    e2e.push(...areaSpecs.filter((s) => !e2e.includes(s)));
-    if (!e2e.length && !test.length) return { notes: [...notes, `--only-failed: nothing failed in ${last.id} and no area reached: nothing to rerun`], stop: { problems: [] } };
+    for (const [p, s] of Object.entries(last.specs ?? {})) if (s.status !== 'pass') (s.via === 'test' ? test : s.via === 'kit' ? kit : e2e).push(p);
+    kit.push(...areaSpecs.filter((s) => !kit.includes(s)));
+    if (!e2e.length && !test.length && !kit.length) return { notes: [...notes, `--only-failed: nothing failed in ${last.id} and no area reached: nothing to rerun`], stop: { problems: [] } };
   } else {
     e2e.push(...listOf(opts.e2e));
     test.push(...listOf(opts.specs));
-    if (mode === 'final') e2e.push(...areaSpecs.filter((s) => !e2e.includes(s)));
+    // The final batch is every spec of the run: the lists given now and the specs of the run's earlier batches (so a call with no
+    // list still reruns them all, never a green batch of no spec), plus the regression specs of the touched areas.
+    if (mode === 'final') {
+      for (const b of prior.filter((x) => x.kind !== 'only-failed')) for (const [p, s] of Object.entries(b.specs ?? {})) {
+        if (s.via === 'kit') continue;
+        const into = s.via === 'test' ? test : e2e;
+        if (!e2e.includes(p) && !test.includes(p)) into.push(p);
+      }
+      kit.push(...areaSpecs.filter((s) => !kit.includes(s)));
+    }
   }
-  return { e2e, test, notes };
+  return { e2e, test, kit, notes };
 }
 
 /** Record one batch: each spec's result (as the `Spec` rows judged it), flaky ones named, the batch row into the block, and for
@@ -981,7 +1005,7 @@ function batchPlan({ c, run, repo, runCmd, opts, mode, listOf, changed: ownChang
 function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes }) {
   const problems = [];
   const prior = readBatches(run, repo);
-  const roots = [opts.specRoot, c.tree, opts.kit].filter(Boolean);
+  const roots = [opts.specRoot, c.tree, opts.kit && path.resolve(opts.kit)].filter(Boolean);
   const specs = {};
   for (const [p, r] of Object.entries(results)) {
     const f = path.isAbsolute(p) ? p : roots.map((x) => path.join(x, p)).find((x) => fs.existsSync(x));
@@ -999,12 +1023,16 @@ function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes })
       notes.push(`flaky: ${p} failed in ${before.id} and passed in ${rec.id} with no change between (same commit, same tree, same spec): recorded as flaky`);
     }
   }
+  // A spec that turned flaky at this HEAD stays flaky for the final batch, whichever batch saw it (a fix is another HEAD).
+  if (mode === 'final') for (const b of prior) if (b.head === head) for (const p of b.flaky ?? []) if (specs[p] && !rec.flaky.includes(p)) rec.flaky.push(p);
   if (mode === 'final') {
     try {
       const s = verifySuite(opts);
       rec.suite = { status: s.problems.length ? 'fail' : 'pass' };
       problems.push(...s.problems); notes.push(...(s.notes ?? []));
     } catch (e) {
+      // Only a process of the run still up (EFF-09) holds the suite back; any other error is an error.
+      if (!/is still up/.test(String(e.message))) throw e;
       rec.suite = { status: 'pending' };
       notes.push(`final batch waits for the full suite: ${String(e.message).split('\n')[0]}; stop it, then run \`verify.mjs suite\` to complete ${rec.id}`);
     }
@@ -1081,7 +1109,7 @@ export function headProblems(run, text, { headOf: readHead = gitHead, countSince
 /** Is this module the script node was started with? (a path with spaces or escapes in its URL included) */
 export const isMain = (argv1, url) => !!argv1 && path.resolve(argv1) === fileURLToPath(url);
 
-const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> [--base-tree <dir>] [--mode bug|change] [--specs <list>] [--e2e <list>] [--e2e-cmd <cmd>] [--spec-runs <N>] [--only-failed [--diff-base <ref> | --changed <list>]] [--final] [--kit <dir>] [--spec-root <dir>] [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | cite <run> --repo <key> [--tree <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--base-tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>] | suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
+const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> [--base-tree <dir>] [--mode bug|change] [--specs <list>] [--e2e <list>] [--e2e-cmd <cmd>] [--spec-runs <N>] [--only-failed [--diff-base <ref> | --changed <list>]] [--final] [--kit <dir>] [--kit-cmd <cmd>] [--spec-root <dir>] [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | cite <run> --repo <key> [--tree <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--base-tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>] | suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
 
 if (isMain(process.argv[1], import.meta.url)) {
   const argv = process.argv.slice(2);
@@ -1112,7 +1140,7 @@ if (isMain(process.argv[1], import.meta.url)) {
   const opts = { run, repo: flag('repo'), project: flag('project'), tree: flag('tree'), outDir: flag('out'), baseTree: flag('base-tree'), url: flag('url'),
     baseUrl: flag('base-url'), runs: flag('runs'), test: flag('test'), failure: flag('failure'), regressionCmd: flag('regression-cmd'), related: flag('related'), timeoutMin: flag('timeout-min'),
     mode: flag('mode'), specs: flag('specs'), e2e: flag('e2e'), e2eCmd: flag('e2e-cmd'), specRuns: flag('spec-runs'),
-    onlyFailed: rest.includes('--only-failed'), final: rest.includes('--final'), kit: flag('kit'), diffBase: flag('diff-base'), changed: flag('changed'), specRoot: flag('spec-root'),
+    onlyFailed: rest.includes('--only-failed'), final: rest.includes('--final'), kit: flag('kit'), diffBase: flag('diff-base'), changed: flag('changed'), specRoot: flag('spec-root'), kitCmd: flag('kit-cmd'),
     cmd: flag('cmd'), output: flag('output'), exit: flag('exit') };
   try {
     const r = cmd === 'checks' ? verifyChecks(opts) : record ? verifySuiteRecord(opts) : verifySuite(opts);
