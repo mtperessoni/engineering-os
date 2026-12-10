@@ -10,6 +10,8 @@
     "session": "node scripts/session.mjs",
     "stack": "node scripts/stack.mjs",
     "learn": "node scripts/learn.mjs",
+    "catalog": "node scripts/catalog.mjs",
+    "migrate-catalog": "node scripts/migrate-catalog.mjs",
     "typecheck": "tsc --noEmit",
     "check": "tsc --noEmit && node scripts/check-kit.mjs"
   },
