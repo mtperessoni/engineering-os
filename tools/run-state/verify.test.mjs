@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { resolveCmd, finalBatch, readBatches, readAreas, areasReached, verifyChecks, verifySuite, blockProblems, headProblems, shellExec, defaultShell, fill, testIds, tscIds, lintIds, totalOf, isMain, verifySuiteRecord, killTree } from './verify.mjs';
 import { g4Problems } from './checks.mjs';
+import { proofCheck } from './proof.mjs';
 import { readLedger } from './ledger.mjs';
 
 const T = { timeout: 10000 };
@@ -809,7 +810,8 @@ test('checks (change mode): no regression row; each criterion spec and touched-f
   verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
   assert.match(finalOf(f.run), new RegExp(`\\| Full suite \\| runner --all \\| pass \\| at ${H12}: exit 0 \\| none \\| ${H12} \\|`));
   assert.deepEqual(blockProblems(finalOf(f.run), { mode: 'change' }), []);
-  assert.deepEqual(headProblems(f.run, finalOf(f.run), { headOf: atHead }), []);
+  // Plan 079 slice 3 (B3): this run listed specs, so it recorded a batch, and only a final batch is the proof.
+  assert.match(headProblems(f.run, finalOf(f.run), { headOf: atHead }).join('\n'), /no final batch is recorded for fe: run `verify.mjs checks --final`/);
 });
 
 test('checks (change mode): no touched-flow spec listed, or an unbound e2e runner, fails the touched-flow row unless the binding is kind: none', T, () => {
@@ -1090,4 +1092,22 @@ test('CLI: the usage names the batch flags and cite', T, () => {
   assert.match(bare.stderr, /--only-failed/);
   assert.match(bare.stderr, /--final/);
   assert.match(bare.stderr, /cite <run>/);
+});
+
+test('G4: a run that recorded one plain batch and then the suite fails until its final batch runs; a run with no batch record reads as before', T, () => {
+  const f = batchFx();
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec);
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.deepEqual(blockProblems(finalOf(f.run), { mode: 'change' }), [], 'every row is green at the block HEAD');
+  const said = headProblems(f.run, finalOf(f.run), { headOf: atHead }).join('\n');
+  assert.match(said, /no final batch is recorded for fe: run `verify.mjs checks --final`/, 'one plain batch plus the suite is not the proof');
+  assert.ok(proofCheck(f.run, { headOf: atHead }).parts.block.some((p) => /checks --final/.test(p)), 'the proof check reads it');
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  assert.deepEqual(headProblems(f.run, finalOf(f.run), { headOf: atHead }), [], 'the final batch at HEAD closes it');
+  // No batch record (a run of before this change, or one that listed no spec): read as always.
+  const old = fixture({ ledger: [BASELINE()] });
+  checks(old, fakeExec(RED_AT_BASE).exec);
+  verifySuite({ run: old.run, repo: 'fe', project: old.projectFile, exec: fakeExec().exec, outDir: tmp() });
+  assert.equal(fs.existsSync(path.join(old.run, 'evidence', 'proof-batches.jsonl')), false);
+  assert.deepEqual(headProblems(old.run, finalOf(old.run), { headOf: atHead }), []);
 });

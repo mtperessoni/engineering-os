@@ -1070,10 +1070,10 @@ export function headProblems(run, text, { headOf: readHead = gitHead, countSince
     let real;
     try { real = String(readHead(r.worktree)).trim(); } catch (e) { out.push(`${repo}: cannot read HEAD in ${r.worktree}: ${String(e.message).split('\n')[0]}`); continue; }
     if (!real.startsWith(h)) { out.push(`final.md: the block of ${repo} is at ${h}, the tree's HEAD is ${sha12(real)}: rerun \`verify.mjs checks\` and \`verify.mjs suite\``); continue; }
-    // A run that went on to fix cycles (a rerun of what failed) or to a final batch cites only its final batch at the tree's real HEAD
-    // (the record, not the row alone): a rerun of what failed is not the proof. A run with one plain batch and the suite, or none,
-    // is read as it always was.
-    if (readBatches(run, repo).some((r) => r.kind !== 'batch') || verifyBlocks(text).find((b) => b.repo === repo)?.rows.some((x) => x[0] === PROOF)) { const fb = finalBatch(run, repo, real); if (!fb.ok) out.push(`final.md: ${fb.reason}`); }
+    // B3 (shared/qa.md): the final batch is the only proof the AC matrix cites. A run that recorded batches (it listed specs with
+    // --specs or --e2e) needs a green final batch at the tree's real HEAD (the record, not the row alone); a plain batch or a rerun of
+    // what failed is not the proof. A run with no batch record (a run of before, or one that listed no spec) is read as it always was.
+    if (readBatches(run, repo).length || verifyBlocks(text).find((b) => b.repo === repo)?.rows.some((x) => x[0] === PROOF)) { const fb = finalBatch(run, repo, real); if (!fb.ok) out.push(`final.md: ${fb.reason}`); }
   }
   return out;
 }
