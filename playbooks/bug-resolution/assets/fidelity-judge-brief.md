@@ -1,7 +1,7 @@
 tier: deep
 # Fidelity judge brief (step 10)
 
-Rendered by the main thread into `subagents/fidelity-judge-brief.md` and passed as the prompt of one read-only `eos-reviewer` subagent ([R-AGT-01], [R-AGT-02]). The judge did not write the reproduction and never sees the diagnosis.
+Rendered by `brief.mjs` into `subagents/fidelity-judge-brief.md` and dispatched by its path to one read-only `eos-reviewer` subagent (`shared/subagents.md` §4d, [R-AGT-01], [R-AGT-02]). The judge did not write the reproduction and never sees the diagnosis.
 
 **Goal.** Say, for each step and each reported result of the ticket, whether the reproduction spec performs it as the ticket wrote it. The ticket is the source of truth: a spec that reaches another screen, another record or another result performs nothing the ticket asked, however red it is.
 

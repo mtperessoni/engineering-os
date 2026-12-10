@@ -1,7 +1,7 @@
 tier: deep
 # Plan brief (steps 4 to 6, 8 to 12)
 
-Rendered by the main thread into `subagents/plan-brief.md` and passed as the subagent prompt ([R-AGT-02]).
+Rendered by `brief.mjs` into `subagents/plan-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]).
 
 **Goal.** Turn {subject} into a test plan the owner can approve on one page: intake, subject commits, surface, rows with observable readings and methods, QA inputs, traceability, the design source, environment and readiness. The steps of the phase file describe each part; the order is yours where the evidence allows.
 

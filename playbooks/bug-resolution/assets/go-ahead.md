@@ -37,4 +37,4 @@ Choices, as defaults (answer only the numbers you change). Each item ends `Defau
 
 Answer "ok" for every default, or like "2B" for the numbers you change; "ok" leaves items 0, 5 (a safety net, [R-SAFE-01]), 6 and 8 (a criterion against the design, `shared/sheets.md` §5a), when present, unanswered: they wait for their own answer. Item 1 C (or item 0 B) ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.
 
-{Written under the sheet after the answer:} Answers (G2{, standing: hyper mode}): {item: answer as read}; stop_at_min {n} (elapsed {m} at the answer + 1.5 × {estimate}, rounded up); approved-files.txt written with {k} files ({label}, E-G2).
+{Written under the sheet after the answer:} Answers (G2{, standing: hyper mode}): {item: answer as read}; stop_at_min {n} (the `budget:` line of the G2 append, contract §6a); approved-files.txt written with {k} files ({label}, E-G2).

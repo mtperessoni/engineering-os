@@ -20,14 +20,14 @@ const headers = (out) => [...out.matchAll(/^=== (.+) ===$/gm)].map((m) => m[1]);
 // (`only when`) and what the subagent reads (inside parentheses). A whole file covers a section of the same file.
 const WANT = {
   P0: ['references/phases/p0-start.md', 'shared/run-contract.md §intro', 'shared/run-contract.md §1', 'shared/run-contract.md §2', 'shared/run-contract.md §4', 'shared/run-contract.md §6', 'shared/run-contract.md §Before the first sheet', 'shared/estimating.md'],
-  P1: ['references/phases/p1-reproduce.md (first section only)', 'shared/knowledge.md', 'assets/investigate-brief.md', 'shared/subagents.md'],
-  P2: ['references/phases/p2-diagnose.md', 'assets/diagnose-brief.md'],
+  P1: ['references/phases/p1-reproduce.md (first section only)', 'shared/knowledge.md', 'shared/subagents.md'],
+  P2: ['references/phases/p2-diagnose.md'],
   P3: ['references/phases/p3-go-ahead.md', 'shared/sheets.md', 'shared/run-contract.md §6a', 'references/messages.md', 'assets/go-ahead.md', 'shared/ac-verify.md §1', 'shared/design-parity.md §5'],
-  P4: ['references/phases/p4-fix.md (first section only)', 'assets/fix-brief.md'],
-  P5: ['references/phases/p5-review.md', 'shared/review-brief.md'],
+  P4: ['references/phases/p4-fix.md (first section only)'],
+  P5: ['references/phases/p5-review.md', 'shared/review-brief.md §1'],
   P6: ['references/phases/p6-verify.md'],
   P7: ['references/phases/p7-ship.md', 'assets/ship.md', 'assets/ticket-comment.md', 'shared/outward.md'],
-  Finish: ['references/phases/finish.md', 'shared/dod.md §1', 'shared/dod.md §2', 'shared/dod.md §4', 'shared/dod.md §5', 'shared/closer-brief.md'],
+  Finish: ['references/phases/finish.md', 'shared/dod.md §1', 'shared/dod.md §2', 'shared/dod.md §4', 'shared/dod.md §5'],
 };
 const BUG = path.join(CORE, 'playbooks', 'bug-resolution');
 const fileOf = (rel) => (rel.startsWith('shared/') ? path.join(CORE, 'playbooks', '_shared', rel.slice(7)) : path.join(BUG, rel));
@@ -46,8 +46,8 @@ test('a phase is named by its id in any letter case, and by the playbook folder'
 });
 
 test('each whole file is printed as it is on disk, under its header', T, () => {
-  const out = run('bug-resolution', 'P5').stdout;
-  for (const rel of WANT.P5) assert.ok(out.includes(`=== ${rel} ===\n${fs.readFileSync(fileOf(rel), 'utf8')}`), rel);
+  const out = run('bug-resolution', 'P2').stdout;
+  for (const rel of WANT.P2) assert.ok(out.includes(`=== ${rel} ===\n${fs.readFileSync(fileOf(rel), 'utf8')}`), rel);
 });
 
 test('a section request prints only that section', T, () => {
@@ -75,7 +75,7 @@ test('a file read on one branch only, or by the subagent, is not printed', T, ()
 
 test('a file the cell marks "first section" prints up to its second section heading, and the header says so', T, () => {
   const out = run('bug-resolution', 'P4').stdout;
-  const part = out.slice(0, out.indexOf('=== assets/fix-brief.md ==='));
+  const part = out;
   const whole = fs.readFileSync(fileOf('references/phases/p4-fix.md'), 'utf8');
   assert.ok(part.includes('## Fix subagent'));
   assert.ok(!part.includes('\n## Steps'), 'the second section stays out');
@@ -92,10 +92,10 @@ test('a phase with nothing to read prints no file and exits 0', T, () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('feature-development Finish prints the dod sections the main thread uses and the closer brief; the report section is the closer\'s (plan 077 slice 6)', T, () => {
+test('feature-development Finish prints the dod sections the main thread uses; the closer brief and the report section are the closer\'s (plan 077 slice 6, plan 081 F2)', T, () => {
   const r = run('feature-development', 'Finish');
   assert.equal(r.status, 0);
-  assert.deepEqual(headers(r.stdout), ['shared/dod.md §1', 'shared/dod.md §2', 'shared/dod.md §4', 'shared/dod.md §5', 'shared/closer-brief.md']);
+  assert.deepEqual(headers(r.stdout), ['shared/dod.md §1', 'shared/dod.md §2', 'shared/dod.md §4', 'shared/dod.md §5']);
 });
 
 test('an unknown phase or playbook exits 2 with one line, naming the valid phases', T, () => {

@@ -1132,13 +1132,26 @@ export function headProblems(run, text, { headOf: readHead = gitHead, countSince
 /** Is this module the script node was started with? (a path with spaces or escapes in its URL included) */
 export const isMain = (argv1, url) => !!argv1 && path.resolve(argv1) === fileURLToPath(url);
 
-const USAGE = 'usage: verify.mjs checks <run> --repo <key> --project <project.yaml> [--base-tree <dir>] [--mode bug|change] [--specs <list>] [--e2e <list>] [--e2e-cmd <cmd>] [--spec-runs <N>] [--only-failed [--diff-base <ref> | --changed <list>]] [--final] [--kit <dir>] [--kit-cmd <cmd>] [--spec-root <dir>] [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>] | cite <run> --repo <key> [--tree <dir>] | suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--base-tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>] | suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>] | ids <test|tsc|lint> <output file> [--cwd <dir>]';
+const USAGE = [
+  'usage: verify.mjs <command> ... (exit 0 clean, 1 a failing check, 2 a usage error; raw output goes to --out, default <tmp>/eos/<run name>/)',
+  '  checks <run> --repo <key> --project <project.yaml> [--base-tree <dir>] [--mode bug|change] [--specs <list>] [--e2e <list>] [--e2e-cmd <cmd>] [--spec-runs <N>] [--only-failed [--diff-base <ref> | --changed <list>]] [--final] [--kit <dir>] [--kit-cmd <cmd>] [--spec-root <dir>] [--tree <dir>] [--url <u>] [--base-url <u>] [--runs <N>=3+] [--test <path>] [--failure <text>] [--regression-cmd <cmd>] [--related <list>] [--timeout-min <m>] [--out <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" checks "$RUN" --repo fe --project "$PROJECT_YAML" --base-tree "$BASE_TREE" --test src/x.test.ts --failure "expected 2 got 3" --runs 3',
+  '  cite <run> --repo <key> [--tree <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" cite "$RUN" --repo fe',
+  '  suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--base-tree <dir>] [--cmd <command>] [--timeout-min <m>] [--out <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" suite "$RUN" --repo fe --project "$PROJECT_YAML" --timeout-min 20',
+  '  suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" suite record "$RUN" --repo fe --project "$PROJECT_YAML" --output "$OUT/suite.txt" --exit 0',
+  '  ids <test|tsc|lint> <output file> [--cwd <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" ids test "$OUT/base-suite.txt" --cwd "$BASE_TREE"',
+].join(String.fromCharCode(10));
 
 if (isMain(process.argv[1], import.meta.url)) {
   const argv = process.argv.slice(2);
   const record = argv[0] === 'suite' && argv[1] === 'record';
   const [cmd, run, ...rest] = record ? [argv[0], ...argv.slice(2)] : argv;
   const flag = (n) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : undefined; };
+  if (argv[0] === '--help' || argv[0] === '-h' || argv[0] === 'help') { console.log(USAGE); process.exit(0); }
   const usage = (why) => { console.error(why ? `verify: ${why}\n${USAGE}` : USAGE); process.exit(2); };
   if (cmd === 'ids') {
     const file = rest[0];

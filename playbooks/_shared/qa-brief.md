@@ -1,7 +1,7 @@
 tier: balanced
 # QA brief
 
-Rendered by the caller's main thread into `subagents/{name}-brief.md` and passed as the subagent prompt to one subagent of type `eos-executor` ([R-AGT-02]: goal, acceptance items, done condition, at most 5 paths). It is context only: what to test is the subagent's (`{skill}/shared/qa.md`, Freedom).
+Rendered by `brief.mjs` for the caller's main thread into `subagents/{name}-brief.md` and dispatched by its path to one subagent of type `eos-executor` (`shared/subagents.md` §4d, [R-AGT-02]: goal, acceptance items, done condition, at most 5 paths). It is context only: what to test is the subagent's (`{skill}/shared/qa.md`, Freedom).
 
 **Goal.** Run the QA layer on {ticket key} at {repos at their commits}: read `{skill}/shared/qa.md` first; its mission, outcome, tests contract (B1 to B7) and limits are the task.
 

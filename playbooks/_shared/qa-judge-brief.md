@@ -1,7 +1,7 @@
 tier: deep
 # QA judge brief
 
-Rendered by the caller's main thread into `subagents/{name}-judge-brief.md` and passed to one read-only subagent of type `eos-reviewer` after the QA subagent returns and each Critical or High finding has its base rerun (`{skill}/shared/qa.md`, After the hunt).
+Rendered by `brief.mjs` for the caller's main thread into `subagents/{name}-judge-brief.md` and dispatched by its path (`shared/subagents.md` §4d) to one read-only subagent of type `eos-reviewer` after the QA subagent returns and each Critical or High finding has its base rerun (`{skill}/shared/qa.md`, After the hunt).
 
 **Goal.** Settle the QA findings on {ticket key} at {commits} before they reach the owner: for each one, whether it is real, its severity, whether this change causes it, and every premise it or a deferral rests on.
 

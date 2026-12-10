@@ -6,6 +6,10 @@
 //   node ledger.mjs append <run> <kind> <json | @file | ->   validate the kind's fields, add ts, append one line
 //   node ledger.mjs append <run> --batch <@file | ->         one "<kind> <json>" per line; all validated, then one write
 //                                                                  a staging @file inside the run, outside evidence/, is deleted once appended (plan 056)
+//                                                                  `--batch` repeats (a subagent's lines file, then the main thread's, `-` at most once): one batch, in order (plan 081 F5a)
+//   node ledger.mjs --help                                         the complete usage, one example per command; no arguments print it too (exit 2)
+// Plan 081 F5a: a step line with `brief: subagents/investigate-brief.md` (or that file as `--check`) is refused as `checks.mjs brief` would, with `--map <environment.md>` stating the bans
+// it may carry; a line that names `repo` and leaves out `sha` gets the HEAD of state.yaml `repos.<repo>.worktree`.
 //   node ledger.mjs append <run> ... --check <file>                every file passes `checks.mjs render` first, or nothing is appended, exit 1;
 //                                                                  `checks.mjs labels` runs on what the owner reads and prints one `label: ...`
 //                                                                  line per finding after the append, never refusing (plan 076; ids of the
@@ -14,6 +18,13 @@
 // expands both into the entries every reader keys on. A waiting gate is stamped with `snap` (the gate snapshot). New
 // `learning` lines and a `fail` gate with no summary are refused.
 //   node ledger.mjs has <run> --kind <kind> [--<field> <value>]...   exit 0 when a matching line exists (prints it), 1 when none
+//   node ledger.mjs snapshot <run> [--checkout <key>=<dir>]...     main-checkout record of bug-resolution (plan 081): the first call writes evidence
+//                                                                  E-S5 (HEAD and `git status --porcelain` line count of each main checkout, from the
+//                                                                  resolver's checkout.<key> or --checkout), each later one E-S5-<n>, unchanged or what moved;
+//                                                                  exit 1 when a checkout changed. `append` stamps `stop_at_min` (run contract §6a) the same way: by the tool
+// Plan 081 F5b: a dispatch's step line carries `agent_id` beside `agent` (read back with `has <run> --kind step --agent <name>`, no -id.txt file);
+// every `append` ends with a two-line status (`processes: ...`, `last: step ... · gate ... · next ...`), and `open <run>` prints it alone.
+//   node ledger.mjs open <run>                                     the status alone
 //   node ledger.mjs validate <run>                                 state.yaml in the subset with its keys; every ledger line valid;
 //                                                                  no passing gate cites a run file that does not exist
 //                                                                  or is empty, or an evidence id no evidence or gate line has;
@@ -38,9 +49,9 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { parse } from '../lib/yaml-subset.mjs';
 import { parseRunName, newRunName, previousRun, runsDir, locateVault } from '../lib/locate.mjs';
-import { resolveFor } from '../which-lite.mjs';
+import { resolveFor, locateCheckouts } from '../which-lite.mjs';
 import { CITABLE_DIRS, CITABLE_FILES, CLOSED, layoutErrors } from './layout.mjs';
-import { uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
+import { briefProblems, uncitedEvidence, g1Check, ownerAnswerLines, g4Problems, budget, labelProblems, renderProblems, ledgerIds, ledgerKinds, outwardClass, outwardProblems, HYPER_WORDS } from './checks.mjs';
 import { blockProblems, headProblems } from './verify.mjs';
 import { proofCheck, verdictOf } from './proof.mjs';
 import { findSessionFile, ownerWords, verbatimFound } from '../lib/owner-words.mjs';
@@ -349,6 +360,11 @@ export function checkEntry(kind, entry) {
   }
   if (kind === 'gate') errs.push(...askErrors(entry));
   if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'back') && typeof entry.back !== 'boolean') errs.push(`${kind}: back must be true or false`);
+  // Plan 081 F5b: the dispatch's ID lives on its step line (beside agent, brief, report), no `subagents/<name>-id.txt` file; resume reads it with `has`.
+  if (kind === 'step' && Object.hasOwn(entry, 'agent_id')) {
+    if (typeof entry.agent_id !== 'string' || !/^\S+$/.test(entry.agent_id)) errs.push('step: agent_id must be the non-empty ID the dispatch returned (a string, no whitespace)');
+    if (!(typeof entry.agent === 'string' && entry.agent)) errs.push('step: agent_id goes beside agent (the subagent\'s name) on the step line that records its return');
+  }
   // Plan 073: a line written after the fact is `late: true`, no departure from the playbook (no deviation id, no sheet row).
   if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'late') && typeof entry.late !== 'boolean') errs.push(`${kind}: late must be true or false`);
   if (entry.late === true && entry.deviation === true) errs.push(`${kind}: late: true and deviation: true on one line; a line written late is no departure (run contract §4): keep late, or write the departure on its own line`);
@@ -418,6 +434,38 @@ function stampSnapshots(run, objs, session) {
   }
 }
 
+// Plan 081 F3 (run contract §6a): `stop_at_min` is stamped by `append`, never computed by the agent. Where the go-ahead passes
+// (the first `pass` gate line after an answer on sheet go-ahead or plan) or, for the playbooks with no go-ahead gate, on the
+// scope line (the step line that sets `estimate_min`): the run's clock at that line + 1.5 x the estimate, rounded up. A line that
+// gives its own `stop_at_min` keeps it; a run with no estimate gets none.
+const GO_AHEAD_SHEETS = ['go-ahead', 'plan'];
+const SCOPE_LINE_PLAYBOOKS = ['pr-review', 'ticket-tester'];
+function stampStop(run, objs, session) {
+  let st;
+  try { st = parse(fs.readFileSync(path.join(run, STATE), 'utf8')); } catch { return; }
+  if (!st || Number.isNaN(Date.parse(String(st.started)))) return;
+  const scopeLine = SCOPE_LINE_PLAYBOOKS.includes(st.playbook);
+  const prior = readLedger(run).entries;
+  let estimate = typeof st.estimate_min === 'number' ? st.estimate_min : null;
+  for (const [i, o] of objs.entries()) {
+    if (typeof o.state?.estimate_min === 'number') estimate = o.state.estimate_min;
+    if ((o.kind !== 'step' && o.kind !== 'gate') || Object.hasOwn(o.state ?? {}, 'stop_at_min') || !(estimate > 0)) continue;
+    const before = [...prior, ...objs.slice(0, i).flatMap(expandLine)];
+    let hit;
+    if (scopeLine) hit = o.kind === 'step' && typeof o.state?.estimate_min === 'number';
+    else {
+      // Under hyper (hyper.md §2) the pass line precedes its standing answers in the batch: a pass gate whose own `sheet` is the
+      // go-ahead's, or any go-ahead answer elsewhere in this batch, counts as the go-ahead; the first such pass stamps, once.
+      const isGoAnswer = (e) => e.kind === 'answer' && GO_AHEAD_SHEETS.includes(e.sheet);
+      const goAt = before.findIndex(isGoAnswer);
+      const passed = (e) => e.kind === 'gate' && e.result === 'pass';
+      const stamped = before.some((e) => e.state && Object.hasOwn(e.state, 'stop_at_min'));
+      const goAhead = goAt >= 0 ? !before.slice(goAt + 1).some(passed) : GO_AHEAD_SHEETS.includes(o.sheet) || (o.sheet == null && !before.some(passed) && objs.some((x) => expandLine(x).some(isGoAnswer)));
+      hit = o.kind === 'gate' && o.result === 'pass' && !stamped && goAhead;
+    }
+    if (hit) o.state = { ...o.state, stop_at_min: Math.ceil(activeMinutes([...before, o], st.started, o.ts, session) + 1.5 * estimate) };
+  }
+}
 
 function requireRun(run) {
   if (!run || !fs.existsSync(run) || !fs.statSync(run).isDirectory()) throw new Error(`no run folder at ${run}`);
@@ -429,6 +477,49 @@ function requireRun(run) {
 export function append(run, kind, entry, opts = {}) {
   const [obj] = appendMany(run, [{ kind, entry }], opts);
   return obj;
+}
+
+// Plan 081 F5a: the check of a dispatch line (`checks.mjs brief`). A step line that names the investigation brief (`brief:
+// subagents/investigate-brief.md`), or the same file given as `--check`, is refused when the brief adds a cause, an assertion or
+// a ban the environment map (`--map <environment.md>`, else none) lacks, exactly as the standalone check would.
+// The file name is the template's (`investigate-brief.md`) or a round's (`investigate-r2-brief.md`); a path inside the run, relative
+// or absolute, is resolved against the run folder.
+const INVESTIGATE_BRIEF = 'investigate-brief.md';
+const INVESTIGATE_NAME = /^investigate(?:-[\w.]+)?-brief\.md$/;
+const INVESTIGATE_TEMPLATE = path.resolve(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', INVESTIGATE_BRIEF);
+function briefRefusal(run, objs, check, mapFile) {
+  const isInvestigate = (f) => INVESTIGATE_NAME.test(path.posix.basename(String(f).replace(/\\/g, '/')));
+  const files = new Set(check.filter(isInvestigate));
+  const named = new Set(); // the dispatch lines' own files: a missing one is refused in a bug-resolution run
+  for (const o of objs) {
+    if (o.kind !== 'step' || typeof o.brief !== 'string' || !isInvestigate(o.brief)) continue;
+    const f = path.resolve(run, o.brief);
+    const rel = path.relative(run, f);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue; // outside the run: not this check's file
+    files.add(f); named.add(f);
+  }
+  let bug = false;
+  if (named.size) { try { bug = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook === 'bug-resolution'; } catch { /* no state: no playbook */ } }
+  const gone = [...named].filter((f) => !fs.existsSync(f));
+  if (bug && gone.length) throw new Error(`brief refused: ${gone.map((f) => path.relative(run, f).split(path.sep).join('/')).join(', ')} does not exist; render the investigation brief before the dispatch line (brief.mjs render, subagents.md §4d)`);
+  const problems = [];
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue; // another playbook's line, or a --check file not written yet: validate's
+    const map = mapFile ? fs.readFileSync(mapFile, 'utf8') : '';
+    problems.push(...briefProblems(fs.readFileSync(f, 'utf8'), fs.readFileSync(INVESTIGATE_TEMPLATE, 'utf8'), map).map((p) => `  ${path.basename(f)} ${p}`));
+  }
+  if (problems.length) throw new Error(['brief refused: the investigation brief adds what the reproducer must not be told (checks.mjs brief); take it out of the brief, or state it in the environment map (--map)', ...problems].join('\n'));
+}
+
+// Plan 081 F5a (run contract §4b): a line that names `repo` and leaves `sha` out gets the HEAD of that repository's checkout, the
+// `worktree` of state.yaml `repos.<repo>`, from git. A repository the state lacks, or git cannot read, is left alone. Not a
+// `baseline` line (its required `sha` is the run's base, verify.mjs baselineOf) and not an `evidence` line (one may record a base run).
+const SHA_FILLED = ['step', 'gate', 'review'];
+function repoHead(run, repo) {
+  try {
+    const wt = parse(fs.readFileSync(path.join(run, STATE), 'utf8'))?.repos?.[repo]?.worktree;
+    return typeof wt === 'string' && wt && fs.existsSync(wt) ? gitIn(wt, 'rev-parse', 'HEAD').trim() : null;
+  } catch { return null; }
 }
 
 /** The final-verification gate of a bug-resolution run checks its own record before it is written as passed (plan 051). */
@@ -592,6 +683,24 @@ export function booksLines(run) {
   return out;
 }
 
+/** Plan 081 F5b: the two lines an agent used to read the ledger and state.yaml back for: the processes still up (pid or task_id
+ *  with the command; run contract §4 "Processes"), and the last step, the last gate and `next`. Printed at the end of every
+ *  append and alone by `open <run>`. */
+export function statusLines(run) {
+  const { entries } = readLedger(run);
+  const last = new Map();
+  for (const e of entries) if (e.kind === 'process') last.set(e.pid ?? e.task_id, e);
+  const up = [...last.values()].filter((e) => e.event === 'started').map((e) => `${e.pid !== undefined ? 'pid' : 'task'} ${e.pid ?? e.task_id} (${e.command})`);
+  const lastOf = (k) => [...entries].reverse().find((e) => e.kind === k);
+  const s = lastOf('step'); const g = lastOf('gate');
+  let next = '?';
+  try { next = String(parse(fs.readFileSync(path.join(run, STATE), 'utf8')).next ?? '?'); } catch { /* the validate line says so */ }
+  return [
+    `processes: ${up.join(', ') || 'none'}`,
+    `last: step ${s ? `${s.step} ${s.result}` : 'none'} · gate ${g ? `${g.id} ${g.result}` : 'none'} · next ${next}`,
+  ];
+}
+
 const COLLISION_MIN = 30;
 
 /** The run lock as a warning (plan 052 D3, relaxed): the warning line when another session wrote to the run less than
@@ -630,7 +739,7 @@ const REFUSAL_CHECKS = [
   [/pass refused: the proof bars/, 'proof'], [/gate G4 pass refused: the record of the final verification/, 'g4'], [/gate G1 pass refused/, 'g1'],
   [/gate G2 pass refused/, 'g2'], [/: verdict .* refused/, 'verdict'], [/^hyper mode line refused/, 'hyper-mode'],
   [/^answer .* refused: its session/, 'answer-session'], [/^answer .* refused/, 'answer-verbatim'], [/render check failed/, 'render'],
-  [/ends with a partial line/, 'partial-line'],
+  [/ends with a partial line/, 'partial-line'], [/^brief refused/, 'brief'],
 ];
 /** The paths of this machine a refusal line never keeps (plan 077 review): the run's own path goes (what is under it stays
  *  relative), each repository's worktree becomes `<worktree:key>`, the home folder `~`. */
@@ -671,10 +780,12 @@ function appendLines(run, items, opts) {
     try { return prepare(run, kind, entry, session); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); }
   });
   stampSnapshots(run, objs, session);
+  stampStop(run, objs, session);
   const view = objs.flatMap(expandLine); // what readers will see once written
   const bad = renderFailures(check);
   if (bad.length) throw Object.assign(new Error(`render check failed, nothing appended: ${bad.length} line(s)`), { renderLines: bad });
   const unlabelled = labelFindings(run, view, check);
+  briefRefusal(run, view, check, opts.map);
   g4Refusal(run, view);
   const judgeNotes = fidelityRefusal(run, view);
   proofRefusal(run, view);
@@ -836,6 +947,10 @@ function prepare(run, kind, entry, session) {
     let a;
     try { a = artifactFile(run, entry.path); if (!a.err) entry = { ...entry, sha256: sha256File(a.file) }; } catch (e) { a = { err: `artifact ${entry.path}: cannot be read (${e.code ?? e.message})` }; }
     if (a.err) throw new Error(a.err);
+  }
+  if (SHA_FILLED.includes(kind) && entry && typeof entry === 'object' && !Array.isArray(entry) && typeof entry.repo === 'string' && entry.repo && !Object.hasOwn(entry, 'sha')) {
+    const sha = repoHead(run, entry.repo);
+    if (sha) entry = { ...entry, sha };
   }
   // New lines only (plan 069): old ledgers keep reading, so these refusals live here, never in checkEntry.
   if (kind === 'gate' && entry && Object.hasOwn(entry, 'snap')) throw new Error('gate: snap is stamped by append (plan 069, run contract §6), never given');
@@ -1083,6 +1198,53 @@ export function newRun({ playbook, subject, cwd = process.cwd(), hint, vault, no
   return { run: dir.replace(/\\/g, '/'), name, previous, id: res.id, mode: res.mode };
 }
 
+// Plan 081 F3: the main-checkout record of a bug-resolution run (p0-start step 5), written by the tool. The first call is
+// evidence E-S5 (each main checkout's HEAD and the line count of `git status --porcelain`); each later call is E-S5-<n>,
+// "unchanged" or what moved against E-S5, and the call exits 1 when a checkout changed.
+const S5_ID = /^E-S5(?:-(\d+))?$/;
+const gitIn = (dir, ...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+function takeSnapshot(dir) {
+  return { dir, head: gitIn(dir, 'rev-parse', 'HEAD').trim(), changed: gitIn(dir, 'status', '--porcelain').split('\n').filter((l) => l.trim()).length };
+}
+/** The main checkouts of the run's project, as `[key, dir]`: the resolver's `checkout.<key>` lines (which-lite `--locate`). */
+function locateMainCheckouts(run, { cwd, vault }) {
+  let subject;
+  try { subject = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).subject; } catch { /* no state: no hint */ }
+  try {
+    const v = vault ?? locateVault({ env: process.env, core: path.resolve(import.meta.dirname, '..', '..') }).vault;
+    const res = resolveFor({ vault: v ? path.resolve(v) : undefined, cwd, hint: typeof subject === 'string' ? subject : undefined });
+    if (res.status !== 0) return [];
+    return res.mode === 'in-repo' ? res.checkout : locateCheckouts(res.vault, res.project).found;
+  } catch { return []; }
+}
+const snapText = (s) => `HEAD ${s.head.slice(0, 12)} · ${s.changed} changed lines`;
+
+/** Returns { id, changed, lines, entry }: `lines` is what the call prints. Throws when there is no main checkout to read. */
+export function snapshotMain(run, { checkouts = [], cwd = process.cwd(), vault } = {}) {
+  requireRun(run);
+  const written = readLedger(run).entries.filter((e) => e.kind === 'evidence' && S5_ID.test(String(e.id)));
+  // The base is the first line with a `snapshot` field. An E-S5 written by hand has none: this call is then the first tool snapshot, under the next free ID so every evidence ID stays unique.
+  const base = written.find((e) => e.snapshot && typeof e.snapshot === 'object' && !Array.isArray(e.snapshot)) ?? null;
+  const handWritten = !base && written.some((e) => e.id === 'E-S5');
+  const dirs = base ? Object.entries(base.snapshot).map(([k, v]) => [k, v.dir]) : (checkouts.length ? checkouts : locateMainCheckouts(run, { cwd, vault }));
+  if (!dirs.length) throw new Error('no main checkout to read: the resolver found none for this project; pass --checkout <key>=<dir> for each (p0-start step 5)');
+  const now = Object.fromEntries(dirs.map(([k, d]) => [k, takeSnapshot(d)]));
+  const n = written.reduce((m, e) => Math.max(m, Number(S5_ID.exec(e.id)[1] ?? 0)), 0) + 1;
+  const id = base || handWritten ? `E-S5-${n}` : 'E-S5';
+  const moved = base ? Object.entries(now).flatMap(([k, s]) => {
+    const was = base.snapshot[k];
+    if (!was) return [];
+    const parts = [was.head !== s.head && `HEAD ${was.head.slice(0, 12)} -> ${s.head.slice(0, 12)}`, was.changed !== s.changed && `changed lines ${was.changed} -> ${s.changed}`].filter(Boolean);
+    return parts.length ? [`${k} ${parts.join(', ')}`] : [];
+  }) : [];
+  const text = Object.entries(now).map(([k, s]) => `${k} ${snapText(s)}`).join('; ');
+  const claim = !base ? `main checkouts at the start: ${text}${handWritten ? ' (note: an earlier E-S5 was written by hand, with no snapshot to compare with; this is the first tool snapshot and the base of later rechecks)' : ''}` : moved.length ? `main checkout changed against ${base.id}: ${moved.join('; ')}` : `main checkouts unchanged against ${base.id}: ${text}`;
+  const entry = { id, claim, status: 'confirmed', artifact: 'digest: git rev-parse HEAD; git status --porcelain', evidence_kind: 'read', snapshot: now };
+  append(run, 'evidence', entry);
+  const line = !base ? `${id} written: ${text}` : moved.length ? `${id} changed: ${moved.join('; ')}` : `${id} unchanged`;
+  return { id, changed: moved.length > 0, line, entry };
+}
+
 function readText(arg) {
   if (arg === '-') return fs.readFileSync(0, 'utf8');
   if (arg?.startsWith('@')) return fs.readFileSync(arg.slice(1), 'utf8');
@@ -1095,19 +1257,28 @@ function readJson(arg) {
   try { return JSON.parse(text.replace(/^﻿/, '')); } catch (e) { throw new Error(`the entry is not valid JSON: ${e.message}`); }
 }
 
-/** A batch: one entry per line as `<kind> <json>`; blank lines are skipped, numbering counts entries. */
-function readBatch(arg) {
+/** A batch: one entry per line as `<kind> <json>`; blank lines are skipped, numbering counts entries (`start` entries came before). */
+function readBatch(arg, start = 0) {
   const text = readText(arg);
   if (text === undefined) throw new Error('missing <@file|->');
   const items = [];
   for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    const n = items.length + 1;
+    const n = start + items.length + 1;
     const m = /^(\S+)\s+(.+)$/.exec(line);
     if (!m) throw new Error(`line ${n}: expected <kind> <json>`);
     try { items.push({ kind: m[1], entry: JSON.parse(m[2]) }); } catch (e) { throw new Error(`line ${n}: the entry is not valid JSON: ${e.message}`); }
   }
+  return items;
+}
+
+/** Several `--batch` sources (plan 081 F5a): a subagent's lines file and the main thread's own lines go in one call, read in the
+ *  order given and numbered across them. At most one `-`: stdin is one source. */
+function readBatches(sources) {
+  if (sources.filter((s) => s === '-').length > 1) throw new Error('--batch - twice: stdin is one source; put every line from stdin under one "--batch -"');
+  const items = [];
+  for (const s of sources) items.push(...readBatch(s, items.length));
   if (!items.length) throw new Error('the batch has no entries');
   return items;
 }
@@ -1121,7 +1292,21 @@ function stagingFile(run, arg) {
   return f;
 }
 
-const USAGE = 'usage: ledger.mjs new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>] | append <run> <kind> <json|@file|-> | append <run> --batch <@file|-> (one "<kind> <json>" per line, all or nothing) [--check <file>]... | has <run> --kind <kind> [--<field> <value>]... | validate <run>';
+const USAGE = [
+  'usage: ledger.mjs <command> ... (exit 0 done; 1 a main checkout changed (snapshot), nothing found (has), a ledger that fails validate, a failed render check, an open run (new); 2 a refused append or a usage error)',
+  '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution ABC-123',
+  '  append <run> <kind> <json|@file|->  |  append <run> --batch <@file|-> [--batch <@file|->]... [--check <file>]... [--map <environment.md>]   (one "<kind> <json>" per line; every source validated and written as one batch, in order; at most one "-")',
+  '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" append "$RUN" --batch @"$RUN/work/sub-lines.txt" --batch - --check "$RUN/sheets/plan.md" < lines.txt   (a lines file: one "<kind> <json>" per line)',
+  '  has <run> --kind <kind> [--<field> <value>]...',
+  '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" has "$RUN" --kind side_effect --action push --target fe@fix/x@abc123abc123',
+  '  snapshot <run> [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" snapshot "$RUN" --checkout fe="$MAIN_CHECKOUT"',
+  '  open <run>',
+  '    prints the status alone, the two lines every append ends with: processes still up (pid or task and command), then the last step, the last gate and next. e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" open "$RUN"',
+  '  validate <run>',
+  '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" validate "$RUN"',
+].join(String.fromCharCode(10));
 
 /** `new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>] [--now <ISO>]`: prints `run:`, `previous:`, `project:`, `mode:`; exit 1 with `open: <run>` when one is open. */
 function mainNew(playbook, subject, rest) {
@@ -1138,31 +1323,52 @@ function mainNew(playbook, subject, rest) {
 
 function main(argv) {
   const [cmd, run, ...all] = argv;
+  if (cmd === '--help' || cmd === '-h' || cmd === 'help') { console.log(USAGE); return 0; }
   if (cmd === 'new') {
     try { return mainNew(run, all[0], all.slice(1)); } catch (e) { console.error(`ledger: ${e.message}`); return 2; }
   }
-  const check = []; const rest = [];
-  for (let i = 0; i < all.length; i++) { if (cmd === 'append' && all[i] === '--check' && all[i + 1] !== undefined) check.push(path.resolve(all[++i])); else rest.push(all[i]); }
+  const check = []; const rest = []; let map;
+  for (let i = 0; i < all.length; i++) {
+    if (cmd === 'append' && all[i] === '--check' && all[i + 1] !== undefined) check.push(path.resolve(all[++i]));
+    else if (cmd === 'append' && all[i] === '--map' && all[i + 1] !== undefined) map = path.resolve(all[++i]);
+    else rest.push(all[i]);
+  }
   try {
     if (cmd === 'append') {
       const [kind, json] = rest;
       if (!run || !kind || json === undefined) { console.error(USAGE); return 2; }
       if (kind === '--batch') {
+        const sources = [];
+        for (let i = 0; i < rest.length; i += 2) {
+          if (rest[i] !== '--batch' || rest[i + 1] === undefined) { console.error(`ledger: after --batch sources only --batch <@file|-> follows, got ${rest[i]}`); return 2; }
+          sources.push(rest[i + 1]);
+        }
         const warnings = [];
-        const objs = appendMany(path.resolve(run), readBatch(json), { check, warnings });
+        const objs = appendMany(path.resolve(run), readBatches(sources), { check, warnings, map });
         console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')}) at ${objs[0].ts}`);
-        const staged = stagingFile(path.resolve(run), json);
-        if (staged) { fs.rmSync(staged, { force: true }); console.log(`deleted the staging file ${path.relative(path.resolve(run), staged).split(path.sep).join('/')}`); }
+        for (const src of sources) {
+          const staged = stagingFile(path.resolve(run), src);
+          if (staged) { fs.rmSync(staged, { force: true }); console.log(`deleted the staging file ${path.relative(path.resolve(run), staged).split(path.sep).join('/')}`); }
+        }
         for (const w of warnings) console.log(w);
-        for (const l of [...snapLines(objs), ...booksLines(path.resolve(run))]) console.log(l);
+        for (const l of [...snapLines(objs), ...booksLines(path.resolve(run)), ...statusLines(path.resolve(run))]) console.log(l);
         return 0;
       }
       const warnings = [];
-      const obj = append(path.resolve(run), kind, readJson(json), { check, warnings });
+      const obj = append(path.resolve(run), kind, readJson(json), { check, warnings, map });
       console.log(`appended ${kind} at ${obj.ts}`);
       for (const w of warnings) console.log(w);
-      for (const l of [...snapLines([obj]), ...booksLines(path.resolve(run))]) console.log(l);
+      for (const l of [...snapLines([obj]), ...booksLines(path.resolve(run)), ...statusLines(path.resolve(run))]) console.log(l);
       return 0;
+    }
+    if (cmd === 'snapshot') {
+      if (!run) { console.error(USAGE); return 2; }
+      const opt = (name) => { const i = all.indexOf(name); return i >= 0 ? all[i + 1] : undefined; };
+      const checkouts = [];
+      for (let i = 0; i < all.length; i++) if (all[i] === '--checkout') { const m = /^([^=]+)=(.+)$/.exec(all[i + 1] ?? ''); if (!m) { console.error('ledger: --checkout needs <key>=<dir>'); return 2; } checkouts.push([m[1], path.resolve(m[2])]); }
+      const r = snapshotMain(path.resolve(run), { checkouts, cwd: path.resolve(opt('--cwd') ?? process.cwd()), vault: opt('--vault') });
+      console.log(r.line);
+      return r.changed ? 1 : 0;
     }
     if (cmd === 'has') {
       const filters = {}; let kind;
@@ -1176,6 +1382,12 @@ function main(argv) {
       for (const e of found) console.log(JSON.stringify(e));
       if (!found.length) console.log('none');
       return found.length ? 0 : 1;
+    }
+    if (cmd === 'open') {
+      if (!run) { console.error(USAGE); return 2; }
+      requireRun(path.resolve(run));
+      for (const l of statusLines(path.resolve(run))) console.log(l);
+      return 0;
     }
     if (cmd === 'validate') {
       if (!run) { console.error(USAGE); return 2; }

@@ -1,7 +1,7 @@
 tier: balanced
 # Fix brief, part B (steps 26 to 28)
 
-Rendered by the main thread into `subagents/fix-r<n>-b-brief.md` and passed as the subagent prompt ([R-AGT-02]). A new subagent, started from part A's records after G-FIX passes (`references/phases/p6-fix.md` says why).
+Rendered by `brief.mjs` into `subagents/fix-r<n>-b-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]). A new subagent, started from part A's records after G-FIX passes (`references/phases/p6-fix.md` says why).
 
 **Goal.** Make the fixes the owner approved on `sheets/fix.md`, each with its regression test red before the edit and green after it, and nothing the sheet does not approve.
 

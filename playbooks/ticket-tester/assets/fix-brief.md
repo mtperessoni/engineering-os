@@ -1,7 +1,7 @@
 tier: deep
 # Fix brief, part A (step 25)
 
-Rendered by the main thread into `subagents/fix-r<n>-brief.md` and passed as the subagent prompt ([R-AGT-02]). Part B, the fix from the approved sheet, is `assets/fix-b-brief.md`, a new subagent.
+Rendered by `brief.mjs` into `subagents/fix-r<n>-brief.md` and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]). Part B, the fix from the approved sheet, is `assets/fix-b-brief.md`, a new subagent.
 
 **Goal.** Read-only: for the findings {findings}, name each cause and its options, with the callers each option changes, so the owner can decide on the fix sheet knowing what it can regress.
 

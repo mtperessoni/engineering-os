@@ -1,7 +1,7 @@
 tier: balanced
 # Proof brief (steps 14 to 20, or step 30)
 
-Rendered by the main thread into `subagents/{name}-brief.md`, `{name}` being `prove`, or `prove-r<n>` on a re-test, and passed as the subagent prompt ([R-AGT-02]).
+Rendered by `brief.mjs` into `subagents/{name}-brief.md`, `{name}` being `prove`, or `prove-r<n>` on a re-test, and dispatched by its path (`shared/subagents.md` §4d, [R-AGT-02]).
 
 **Goal.** At {commits}, run every check, prove each row of `work/test-plan.md` by executing it, hunt for the defects the rows miss as `shared/qa.md` says, and measure the screens against the design, so the verdict tool has every record it reads. The steps of the phase file describe each part; the order is yours where the evidence allows (the base batch runs last, because the two stacks share ports). **Re-test form** (step 30, round {n}): the same work at the fix HEAD {fix_head}, as `references/fix-to-green.md` §5 says, with your records under `evidence/fix/round-<n>/`, where item 6 replaces item 1; the baseline and the fixed rows are {retest_inputs}.
 
