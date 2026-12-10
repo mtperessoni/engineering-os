@@ -12,7 +12,7 @@ Read when: a spec opens a screen (every spec), or a run meets `AREA_NOT_MAPPED`.
 
 ## Adapter
 
-`adapter.nav.areas` (`capabilities/types.ts:31`), one entry per catalog area:
+`adapter.nav.areas` (`capabilities/types.ts:31`), one entry per area (`areas/<tag>.md`):
 
 - `route`: a direct path (`/jobs`, `/#/tickets`).
 - `menu`: the clicks a user makes. Each step is a visible name, matched whole (a string) or by a RegExp, or a function returning a locator. A name is looked up as a link in the navigation first, then a menu item, then any link, whatever their order on the page.

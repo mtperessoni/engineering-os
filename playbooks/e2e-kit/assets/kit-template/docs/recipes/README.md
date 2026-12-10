@@ -2,7 +2,7 @@
 
 Read when: a spec needs a product action that takes more than one step (make a record and see it on its screen, assign it, move it through its states, change a setting and put it back), or `npm run brief -- <area>` names a recipe.
 
-One file per action, named by the action (`close-a-ticket.md`). A recipe tells a run how to do the action through the kit, so the spec makes one call instead of rediscovering the screen. Each is short facts, not prose, and each is used by at least one green spec (its `Proved` line names it). The catalog's Areas row lists the area's recipes, and the area's product map links them.
+One file per action, named by the action (`close-a-ticket.md`). A recipe tells a run how to do the action through the kit, so the spec makes one call instead of rediscovering the screen. Each is short facts, not prose, and each is used by at least one green spec (its `Proved` line names it). The area's `## Recipes` section lists them, and the area's product map links them.
 
 ## Shape
 

@@ -43,6 +43,18 @@ function alive(pid) {
     return e.code === 'EPERM';
   }
 }
+/**
+ * What identifies the process behind a PID: its start time on Windows, its start time and command line elsewhere. A PID the
+ * system reused after a reboot has another identity, so it is never mistaken for the process this state file recorded.
+ */
+function identity(pid) {
+  const r = process.platform === 'win32'
+    ? spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${Number(pid)} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`], { encoding: 'utf8', windowsHide: true })
+    : spawnSync('ps', ['-o', 'lstart=,command=', '-p', String(Number(pid))], { encoding: 'utf8', windowsHide: true });
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+/** A recorded process that is still the one this file recorded; a record with no identity is never verified. */
+const verified = (e) => alive(e.pid) && Boolean(e.identity) && identity(e.pid) === e.identity;
 /** Readiness: any answer below 500 from the URL. A refused connection or a timeout is "not yet". */
 async function ready(url) {
   if (!url) return true;
@@ -104,7 +116,7 @@ function start(p, unset) {
     child.once('spawn', () => {
       child.unref();
       fs.closeSync(fd);
-      resolve({ name: p.name, pid: child.pid, log, ready: p.ready ?? null, port: p.port ?? null, startedAt: new Date().toISOString() });
+      resolve({ name: p.name, pid: child.pid, identity: identity(child.pid), log, ready: p.ready ?? null, port: p.port ?? null, startedAt: new Date().toISOString() });
     });
   });
 }
@@ -114,7 +126,7 @@ async function up() {
   const state = readState();
   const started = [];
   for (const p of list) {
-    let entry = state.processes.find((x) => x.name === p.name && alive(x.pid));
+    let entry = state.processes.find((x) => x.name === p.name && verified(x));
     if (entry) console.log(`${p.name}: already running (pid ${entry.pid})`);
     else {
       state.processes = state.processes.filter((x) => x.name !== p.name);
@@ -146,7 +158,7 @@ async function up() {
 }
 /** A failed `up` leaves nothing it started running. */
 async function abort(started, state, message) {
-  for (const e of [...started].reverse()) await stopPid(e.pid);
+  for (const e of [...started].reverse()) if (verified(e)) await stopPid(e.pid);
   state.processes = state.processes.filter((x) => !started.some((s) => s.pid === x.pid));
   writeState(state);
   console.error(message);
@@ -154,11 +166,16 @@ async function abort(started, state, message) {
 async function down() {
   const state = readState();
   if (!state.processes.length) console.log('stack: nothing recorded as running');
+  const left = [];
   for (const e of [...state.processes].reverse()) {
-    await stopPid(e.pid);
-    console.log(`${e.name}: ${alive(e.pid) ? `pid ${e.pid} did not stop` : `stopped (pid ${e.pid})`}`);
+    if (!alive(e.pid)) console.log(`${e.name}: stopped (pid ${e.pid})`);
+    else if (!verified(e)) console.log(`${e.name}: pid ${e.pid} is not the recorded process; not signalled`);
+    else {
+      await stopPid(e.pid);
+      if (alive(e.pid)) left.push(e);
+      console.log(`${e.name}: ${alive(e.pid) ? `pid ${e.pid} did not stop` : `stopped (pid ${e.pid})`}`);
+    }
   }
-  const left = state.processes.filter((e) => alive(e.pid));
   writeState({ processes: left });
   return left.length ? 1 : 0;
 }
@@ -168,7 +185,7 @@ async function status() {
   const rows = [];
   for (const p of list) {
     const e = state.processes.find((x) => x.name === p.name);
-    const running = Boolean(e && alive(e.pid));
+    const running = Boolean(e && verified(e));
     rows.push({ name: p.name, pid: e?.pid ?? null, running, ready: running ? await ready(p.ready) : false, url: p.ready ?? null, port: p.port ?? null });
   }
   if (argv.includes('--json')) console.log(JSON.stringify(rows));

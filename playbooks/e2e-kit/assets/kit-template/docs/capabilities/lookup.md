@@ -15,7 +15,7 @@ const ticket = await user.lookup.find('ticket', { title: 'Badge broken #162', st
 
 ## Adapter
 
-`adapter.lookup` (`capabilities/types.ts:59`): one finder per kind, `(api, where) => record | undefined`. A finder queries each run. `catalog.md`, Test data, names per area which kinds exist and which must be made.
+`adapter.lookup` (`capabilities/types.ts:59`): one finder per kind, `(api, where) => record | undefined`. A finder queries each run. The area's Data section (`npm run brief -- <area>`, `areas/<tag>.md`) names which kinds exist and which must be made.
 
 A slot that holds one active record at a time (a room with one open job, a seat, a calendar hour) gets a finder that honours `{ free: true }`: `user.lookup.find('<slot kind>', { free: true })` returns a slot with no active record, and the record kind's `create` uses it by default (see [records.md](records.md), Traps).
 
@@ -23,4 +23,4 @@ A slot that holds one active record at a time (a room with one open job, a seat,
 
 - **A pinned id** breaks when the environment regenerates its data (daily, per deploy). Find by a query each run.
 - **A status predicate**: a cancelled record may still carry a completion date. Check the status field, not a date.
-- **Hunting by hand.** Paging through an environment for a record that fits cost a past run 10 minutes for one row. When the catalog says the kind is missing, make it with `user.records.create`.
+- **Hunting by hand.** Paging through an environment for a record that fits cost a past run 10 minutes for one row. When the area's Data section says the kind is missing, make it with `user.records.create`.

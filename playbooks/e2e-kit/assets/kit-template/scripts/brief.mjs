@@ -76,65 +76,86 @@ const untag = (text) => text.replace(/^(`@[^`]*`\s*)+/, '').trim();
 
 /** The brief of one area: `{ text, cut, overflow }`. Mandatory lines always print; the others while they fit. */
 function brief({ tag, area }) {
-  const must = [`# ${tag}`, ''];
-  const may = [];
+  const L = [];
+  const M = (...ts) => ts.forEach((t) => L.push({ t, must: true }));
+  const O = (...ts) => ts.forEach((t) => L.push({ t, must: false }));
+  M(`# ${tag}`, '');
   const list = (label, its, none = 'none') => {
-    if (!its.length) must.push(`${label}: ${none}`);
-    else if (its.length === 1) must.push(`${label}: ${its[0].text}${mark(its[0].entry)}`);
-    else must.push(`${label}:`, ...its.map((i) => `  ${i.text}${mark(i.entry)}`));
+    if (!its.length) M(`${label}: ${none}`);
+    else if (its.length === 1) M(`${label}: ${its[0].text}${mark(its[0].entry)}`);
+    else M(`${label}:`, ...its.map((i) => `  ${i.text}${mark(i.entry)}`));
   };
   list('Routes', items(area, 'Routes', 'Screens and routes'), 'none yet');
   const ids = [...new Set([...entriesOf(area, 'Identities').flatMap((e) => ticks(e.text)), ...[...cellOf(area, 'Identities').matchAll(/`([^`]+)`/g)].map((m) => m[1])])];
-  must.push(`Identities: ${ids.join(', ') || 'the default'}`);
-  for (const id of ids) if (roles[id]) must.push(`  ${id}: ${roles[id].slice(0, 160)}`);
+  M(`Identities: ${ids.join(', ') || 'the default'}`);
+  for (const id of ids) if (roles[id]) M(`  ${id}: ${roles[id].slice(0, 160)}`);
   list('Page objects', items(area, 'Page objects', 'Page objects'));
   // Regression specs: one line per spec path, then its test titles, parsed from the file.
   const specs = new Map();
   for (const i of items(area, 'Regression specs', 'Regression specs')) for (const p of i.text.startsWith('`') || i.entry?.raw.startsWith('|') ? ticks(i.text) : [i.text.split(/\s+/)[0]]) if (!specs.has(p)) specs.set(p, i.entry);
-  if (!specs.size) must.push('Regression specs: none');
+  if (!specs.size) M('Regression specs: none');
   else {
-    must.push('Regression specs:');
+    M('Regression specs:');
     for (const [p, e] of specs) {
       const titles = testTitles(path.join(KIT, p));
-      must.push(`  ${p}${mark(e)}`);
-      if (titles === null) must.push('    (no such file)');
+      M(`  ${p}${mark(e)}`);
+      if (titles === null) O('    (no such file)');
       else if (titles.length) {
         const joined = titles.join('; ');
-        must.push(`    tests: ${joined.length > 220 ? `${joined.slice(0, 217)}...` : joined}`);
+        const line = `    tests: ${joined}`;
+        O(line.length > 120 ? `${line.slice(0, 117)}...` : line);
       }
     }
   }
-  must.push(`Product map: ${items(area, 'Product map', 'Product map').map((i) => i.text).join(', ') || 'none'} (the project's knowledge/areas/)`);
+  M(`Product map: ${items(area, 'Product map', 'Product map').map((i) => i.text).join(', ') || 'none'} (the project's knowledge/areas/)`);
   const caps = items(area, 'Capabilities');
   if (stackProcesses.length) caps.push({ text: `stack: npm run stack -- up|down|status (${stackProcesses.map((p) => p.name).join(', ')})`, entry: null });
-  if (caps.length) may.push('Capabilities:', ...caps.map((c) => `  ${c.text}${mark(c.entry)}`));
+  if (caps.length) O('Capabilities:', ...caps.map((c) => `  ${c.text}${mark(c.entry)}`));
   const recipes = [...new Set(items(area, 'Recipes', 'Helper recipes').flatMap((i) => ticks(i.text).filter((t) => t.endsWith('.md'))))];
-  may.push('Recipes:');
-  if (!recipes.length) may.push('  none yet: write the steps with the capabilities, and name the missing recipe in the report');
+  O('Recipes:');
+  if (!recipes.length) O('  none yet: write the steps with the capabilities, and name the missing recipe in the report');
   for (const r of recipes) {
     const goal = fs.existsSync(path.join(KIT, r)) ? /^Goal: (.+)$/m.exec(fs.readFileSync(path.join(KIT, r), 'utf8'))?.[1] : undefined;
-    may.push(`  ${r}: ${(goal ?? '(no such file)').slice(0, 140)}`);
+    O(`  ${r}: ${(goal ?? '(no such file)').slice(0, 140)}`);
   }
-  may.push('Data (user.lookup.find or user.records.create; never a pinned id):');
+  O('Data (user.lookup.find or user.records.create; never a pinned id):');
   const rows = [...entriesOf(area, 'Data').map((e) => ({ e, a: area })), ...(shared ? entriesOf(shared, 'Data').map((e) => ({ e, a: shared })) : [])];
-  if (!rows.length) may.push(`  no data row for this area in areas/${tag}.md`);
-  for (const { e, a } of rows) may.push(`  ${dataLine(a, e)}${mark(e)}`);
+  if (!rows.length) O(`  no data row for this area in areas/${tag}.md`);
+  for (const { e, a } of rows) O(`  ${dataLine(a, e)}${mark(e)}`);
   const proofs = [...entriesOf(area, 'Traps'), ...entriesOf(area, 'Data'), ...entriesOf(area, 'Routes')].map((e) => e.proof?.date).filter(Boolean).sort();
-  may.push(`Proved: ${proofs.length ? `latest ${proofs[proofs.length - 1]}` : 'nothing yet'}`, 'Traps:');
+  O(`Proved: ${proofs.length ? `latest ${proofs[proofs.length - 1]}` : 'nothing yet'}`, 'Traps:');
   const traps = [...entriesOf(area, 'Traps'), ...(shared ? entriesOf(shared, 'Traps') : [])];
-  for (const e of traps) may.push(`  ${untag(e.text)}${mark(e)}`);
-  // Mandatory lines always print; the rest by whole lines, in order, while they fit.
-  const more = `\n  (more in areas/${tag}.md)`;
-  let text = must.join('\n');
-  const overflow = text.length > LIMIT;
+  for (const e of traps) O(`  ${untag(e.text)}${mark(e)}`);
+  // Whole lines, in order, while they fit with the notice; the first line that does not fit and every later one are cut, and
+  // the notice always says so. A cut line of the head (routes to product map) is `overflow`: `brief -- all` fails on it.
+  const notice = (n) => `\n  (${n} line(s) cut; more in areas/${tag}.md)`;
+  const reserve = notice(L.length).length;
+  let text = '';
   let cut = 0;
-  for (const [i, l] of may.entries()) {
-    const line = `\n${l}`;
-    if (cut || text.length + line.length + more.length > LIMIT) cut += 1;
-    else text += line;
-    if (cut === 1 && i >= 0) text += '';
+  let overflow = false;
+  for (const [i, l] of L.entries()) {
+    const line = i ? `\n${l.t}` : l.t;
+    if (!cut && text.length + line.length + (i < L.length - 1 ? reserve : 0) <= LIMIT) {
+      text += line;
+      continue;
+    }
+    cut += 1;
+    if (l.must) overflow = true;
   }
-  return { text: cut ? text + more : text, cut, overflow };
+  return { text: cut ? text + notice(cut) : text, cut, overflow };
+}
+
+/** The fact lines a section holds twice (a union merge keeps what two runs both learned). */
+function duplicates(area) {
+  const out = [];
+  for (const s of Object.values(area.sections)) {
+    const seen = new Set();
+    for (const e of s.entries) {
+      if (seen.has(e.raw)) out.push(`${s.heading}: ${e.text.slice(0, 80)}`);
+      seen.add(e.raw);
+    }
+  }
+  return out;
 }
 
 /** Leads and dangling traps of an area, for `brief -- all`. */
@@ -157,13 +178,17 @@ function report({ tag, area }) {
 
 if (flag('--from-diff') !== undefined) {
   const base = flag('--from-diff');
-  const repo = path.resolve(flag('--repo') ?? process.cwd());
-  const r = spawnSync('git', ['-C', repo, 'diff', '--name-only', base], { encoding: 'utf8', windowsHide: true });
+  // `npm run` runs in the kit, so the app repository is --repo, else the folder npm was started from (INIT_CWD), else the cwd.
+  const repo = path.resolve(flag('--repo') ?? process.env.INIT_CWD ?? process.cwd());
+  const g = (...a) => spawnSync('git', ['-C', repo, ...a], { encoding: 'utf8', windowsHide: true });
+  // The change is what the branch did since it left the base (merge-base), plus the working tree and untracked files.
+  const r = g('diff', '--name-only', `${base}...HEAD`);
   if (r.status !== 0) {
-    console.error(`brief: git diff --name-only ${base} failed in ${repo}: ${(r.stderr || r.stdout).trim()}`);
+    console.error(`brief: git diff --name-only ${base}...HEAD failed in ${repo}: ${(r.stderr || r.stdout).trim()}`);
     process.exit(1);
   }
-  const files = r.stdout.split(/\r?\n/).filter(Boolean).map((f) => f.replace(/\\/g, '/'));
+  const listed = [r.stdout, g('diff', '--name-only', 'HEAD').stdout, g('ls-files', '--others', '--exclude-standard').stdout];
+  const files = [...new Set(listed.flatMap((s) => (s ?? '').split(/\r?\n/)).filter(Boolean).map((f) => f.replace(/\\/g, '/')))];
   if (!files.length) {
     console.log(`no changed file against ${base} in ${repo}`);
     process.exit(0);
@@ -195,6 +220,7 @@ if (arg === 'all') {
     console.log(`${String(b.text.length).padStart(5)} / ${LIMIT} chars  ${a.tag}  cut ${b.cut} line(s)  lead ${leads.length}  dangling ${dangling.length}${b.overflow ? '  OVER' : ''}`);
     for (const l of leads) console.log(`      lead: ${l}`);
     for (const d of dangling) console.log(`      dangling trap: ${d}`);
+    for (const d of duplicates(a.area)) console.log(`      duplicate fact (two runs learned it alike): ${d}`);
   }
   if (shared) {
     const { leads, dangling } = report({ tag: 'all', area: shared });
@@ -206,9 +232,11 @@ if (arg === 'all') {
   process.exit(over ? 1 : 0);
 }
 const names = own.map((a) => a.tag);
-const name = arg && (names.find((n) => n === arg) ?? names.find((n) => n.includes(arg)));
+const partial = arg ? names.filter((n) => n.includes(arg)) : [];
+const name = arg && (names.includes(arg) ? arg : partial.length === 1 ? partial[0] : undefined);
 if (!name) {
-  console.log(`usage: npm run brief -- <area> | --from-diff <base> [--repo <dir>] | all\nareas: ${names.join(', ') || 'none in areas/ yet'}`);
+  const legacy = !names.length && fs.existsSync(path.join(KIT, 'catalog.md')) && /\|\s*Area tag\s*\|/.test(fs.readFileSync(path.join(KIT, 'catalog.md'), 'utf8'));
+  console.log(`usage: npm run brief -- <area> | --from-diff <base> [--repo <dir>] | all${partial.length > 1 ? `\nambiguous "${arg}": ${partial.join(', ')}` : ''}\nareas: ${names.join(', ') || 'none in areas/ yet'}${legacy ? '\ncatalog.md is the old single-table form: run `npm run migrate-catalog`, then `npm run check`' : ''}`);
   process.exit(arg ? 1 : 0);
 }
 console.log(brief(own.find((a) => a.tag === name)).text);
