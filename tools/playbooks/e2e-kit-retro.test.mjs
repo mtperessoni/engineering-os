@@ -18,12 +18,14 @@ test('additive changes apply behind the gates; a change to existing code goes to
   assert.match(r, /changes a line of code that exists[^\n]*owner/);
 });
 
-test('the retro works in a clone and fast-forwards the kit, logged, without disturbing another session', T, () => {
+test('the retro works in the run\'s kit worktree and merges it into the kit by rebase, logged, without disturbing another session', T, () => {
   const r = retro();
   // Review 1/5: a delete through the junction would empty the kit's install for every session. Plan 078 (A-8): the
-  // tool holds the unlink-before-remove order (kit-retro-clone.test.mjs); the retro must route both ends through it.
-  assert.match(r.split('**Clean up.**')[0], /kit-retro-clone\.mjs" open/);
-  assert.match(r.split('**Clean up.**')[1], /kit-retro-clone\.mjs" close/);
+  // tool holds the unlink-before-remove order (kit-retro-clone.test.mjs); the retro routes the removal through it. Plan 079:
+  // the run works in a worktree of the kit (made by git), so only the close end of the tool applies.
+  assert.match(r.split('**Clean up.**')[0], /git -C <kit> worktree add/);
+  assert.match(r.split('**Clean up.**')[1], /kit-retro-clone\.mjs" close <kit> <worktree>/);
+  assert.match(read('playbooks', 'e2e-kit', 'references', 'architecture.md'), /the run's kit worktree/);
   assert.match(r, /--ff-only/);
   assert.match(r, /\[R-OPS-01\]/);
 });
@@ -39,7 +41,7 @@ test('review 2026-11-27: the retro fits every playbook that reaches it, and its 
   // Plan 078: the guards (no gate writes on a shared environment, no file of another session moved), not their wording.
   assert.match(r, /local stack only/);
   assert.match(r, /deployed environment applies only docs, catalog lines/);
-  assert.match(r, /differs blocks the fast-forward[^\n]*never move or delete it/);
+  assert.match(r, /differs blocks the merge[^\n]*never move or delete it/);
   // Plan 076: R-SCOPE-01's standing yeses are listed in rules/index.md.
   assert.match(read('rules', 'index.md').split('\n').find((l) => l.startsWith('- **R-SCOPE-01, standing yeses.**')), /Kit retro[^\n]*without a further yes, never to a client repository/);
 });

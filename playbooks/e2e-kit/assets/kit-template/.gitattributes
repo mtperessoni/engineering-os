@@ -1,0 +1,2 @@
+# Two runs append facts to the same area file: a merge keeps both sides and never stops on a conflict (plan 079).
+areas/*.md merge=union

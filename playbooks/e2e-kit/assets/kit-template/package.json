@@ -8,6 +8,8 @@
     "run": "node scripts/run.mjs",
     "brief": "node scripts/brief.mjs",
     "session": "node scripts/session.mjs",
+    "stack": "node scripts/stack.mjs",
+    "learn": "node scripts/learn.mjs",
     "typecheck": "tsc --noEmit",
     "check": "tsc --noEmit && node scripts/check-kit.mjs"
   },
