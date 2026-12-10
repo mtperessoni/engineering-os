@@ -30,8 +30,34 @@ const OWN = {
   },
 };
 
-test('the guard is the one hook installed, on the shell tools, before any tool runs', T, () => {
-  assert.deepEqual(HOOKS.map((h) => [h.event, h.matcher, h.script]), [['PreToolUse', 'Bash|PowerShell', 'tools/hooks/guard.mjs']]);
+test('the hooks installed: the guard on the shell tools, the tier check on the session, model and prompt events', T, () => {
+  assert.deepEqual(HOOKS.map((h) => [h.event, h.matcher, h.script]), [
+    ['PreToolUse', 'Bash|PowerShell', 'tools/hooks/guard.mjs'],
+    ['SessionStart', undefined, 'tools/hooks/tier-check.mjs'],
+    ['PostModelSwitch', undefined, 'tools/hooks/tier-check.mjs'],
+    ['UserPromptSubmit', undefined, 'tools/hooks/tier-check.mjs'],
+  ]);
+});
+
+test('merge adds the tier check once per event, with no matcher, beside the events\' other hooks, and is idempotent', T, () => {
+  const tier = (s, ev) => (s.hooks?.[ev] ?? []).filter((e) => e.hooks.some((h) => /tools\/hooks\/tier-check\.mjs/.test(h.command)));
+  const first = mergeHooks(structuredClone(OWN), '/core');
+  for (const ev of ['SessionStart', 'PostModelSwitch', 'UserPromptSubmit']) {
+    const t = tier(first.settings, ev);
+    assert.equal(t.length, 1, ev);
+    assert.equal('matcher' in t[0], false, `${ev}: no matcher`);
+    assert.equal(t[0].hooks[0].command, 'node "/core/tools/hooks/tier-check.mjs"');
+  }
+  assert.deepEqual(first.settings.hooks.SessionEnd, OWN.hooks.SessionEnd, 'another event\'s hooks stay');
+  const again = mergeHooks(structuredClone(first.settings), '/core');
+  assert.equal(again.changed, false);
+  const moved = mergeHooks(structuredClone(first.settings), '/new/core');
+  assert.equal(tier(moved.settings, 'UserPromptSubmit').length, 1);
+  assert.equal(tier(moved.settings, 'UserPromptSubmit')[0].hooks[0].command, 'node "/new/core/tools/hooks/tier-check.mjs"');
+  const shared = { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node other.mjs' }, { type: 'command', command: 'node "/old/tools/hooks/tier-check.mjs"' }] }] } };
+  const kept = mergeHooks(shared, '/core').settings.hooks.SessionStart;
+  assert.equal(kept.length, 1, 'an entry with no matcher covers the event: updated in place');
+  assert.deepEqual(kept[0].hooks.map((h) => h.command), ['node other.mjs', 'node "/core/tools/hooks/tier-check.mjs"']);
 });
 
 test('merge adds the guard once, keeps every other hook and key, and is idempotent', T, () => {
