@@ -64,6 +64,33 @@ for (const [i, line] of fs.readFileSync(path.join(KIT, 'catalog.md'), 'utf8').sp
   });
 }
 
+// 2b. Area files (plan 079): what `areas/*.md` names exists, and `catalog.md` is the one generated from them (a stale one fails).
+if (fs.existsSync(path.join(KIT, 'areas'))) {
+  const lib = await import('./areas-lib.mjs');
+  const stale = fs.existsSync(path.join(KIT, 'catalog.md')) ? fs.readFileSync(path.join(KIT, 'catalog.md'), 'utf8').replace(/\r\n/g, '\n') : '';
+  if (stale !== lib.generateCatalog(KIT)) missing.push('catalog.md is stale: run `npm run catalog` and commit it (it is generated from areas/*.md)');
+  const exists = (token, at) => {
+    if (/[\\/]/.test(token) || /\.(ts|mjs|js|json|md)$/.test(token)) {
+      if (!fs.existsSync(path.join(KIT, token))) missing.push(`${at}: ${token} (no such path)`);
+    } else {
+      const parts = token.replace(/\(.*\)$/, '').split('.');
+      const name = parts.pop();
+      if (/^[A-Za-z_$][\w$]*$/.test(name) && !defines(name, parts.length > 0)) missing.push(`${at}: ${token} (not defined in ${CODE_DIRS.join(', ')})`);
+    }
+  };
+  for (const { tag, area } of lib.readAreas(KIT)) {
+    const at = `areas/${tag}.md`;
+    for (const e of lib.entriesOf(area, 'Regression specs')) for (const p of lib.specPaths(e)) exists(p, at);
+    for (const heading of ['Page objects', 'Recipes']) for (const e of lib.entriesOf(area, heading)) for (const t of lib.ticks(e.text)) exists(t, at);
+    for (const e of lib.entriesOf(area, 'Catalog row')) {
+      const header = area.sections['catalog row'].header ?? [];
+      lib.tableCells(e.raw).forEach((cell, col) => {
+        if (CHECKED.test(header[col] ?? '')) for (const t of lib.ticks(cell)) exists(t, at);
+      });
+    }
+  }
+}
+
 // 3. Specs keep the kit's rules (field kit eval, 2026-12-02; plan 071): no index locator (it breaks when a row is added); no fixed
 //    sleep, network idle or snapshot ref; no
 //    identity registered inside a spec (the setup and other runs cannot see it); no `asIdentity` of a name
@@ -91,7 +118,7 @@ for (const file of walk(path.join(KIT, 'specs'), (f) => /\.spec\.ts$/.test(f))) 
   }
 }
 // 4. No placeholder of the template left in what a run reads: `{project}`, or `{a ...}`, `{the ...}`, `{one ...}`.
-const docs = [...['README.md', 'catalog.md'].map((f) => path.join(KIT, f)).filter((f) => fs.existsSync(f)), ...walk(path.join(KIT, 'docs'), (f) => f.endsWith('.md'))];
+const docs = [...['README.md', 'catalog.md'].map((f) => path.join(KIT, f)).filter((f) => fs.existsSync(f)), ...walk(path.join(KIT, 'docs'), (f) => f.endsWith('.md')), ...walk(path.join(KIT, 'areas'), (f) => f.endsWith('.md'))];
 for (const file of docs) {
   for (const [i, line] of fs.readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
     for (const [ph] of line.matchAll(/\{(?:project|(?:a|an|the|one) [^{}\n]+)\}/g)) broken.push(`${rel(file)}:${i + 1}: template placeholder ${ph}`);

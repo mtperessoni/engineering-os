@@ -29,6 +29,9 @@ This is the index: open only the guide the step in front of you needs, when it n
 ```powershell
 $env:E2E_BASE_URL = '<url from the map>'           # omitted: DEFAULT_TARGET in support/env.ts, the map's default target
 npm run brief -- <area>                            # a shortcut: one area in at most 3k characters
+npm run brief -- --from-diff <base> --repo <app>   # the briefs of the areas a change touches, and its unmapped paths
+npm run stack -- up                                # the project's stack from stack.config.json (down, status)
+npm run learn -- --area <tag> --kind trap --fact "<text>" --proof "proved: <date> run by <spec>"   # a fact learned, written at once
 npm run session -- <identity>                      # a saved login for the browser tool: prints the code that loads it by path
 npm run smoke                                      # the kit's health check: every identity signed in, in its home tenant
 npm run area -- @<area>                            # the regression specs of one area
@@ -45,13 +48,16 @@ Login state (per site and identity), records a run made and each invocation's re
 - While it proves, a run writes only `specs/tickets/<KEY>/`. At its Finish, its Kit retro adds what it lacked, additions only. Any other change to the adapter, support, page objects, API helpers and the regression shelf goes through `/e2e-kit build` or `harvest`. Each change is a commit of this folder's own git (no remote) with its `harvest-log.md` line, after `npm run check`. `capabilities/` is never edited here: a harvest copies it from the template (`build --upgrade`, planned).
 - Headless always; no retries (stability is `--repeat-each`); no `waitForTimeout`, `networkidle` or snapshot ref; no index locators.
 - A screen no recipe covers is explored live in the browser tool, then its spec is written once from the code the tool printed; a later check reruns the spec (Core's `playbooks/_shared/browser-testing.md`). Each run's failures are in `evidence.json` beside its results.
-- A trap a run meets goes in its report, one line, with the fix that worked; the run's Kit retro adds it to the catalog.
+- A fact a run learns (a trap, a route, a data recipe, how to reach something) is written the first time with `npm run learn`, in the run's kit worktree, and the run's Kit retro merges it; a trap still goes in the report in one line, with the fix that worked. A fact is the way to reach a thing, never its current value (no record id, no count).
 
 ## Layout
 
 | Path | What it holds |
 |---|---|
-| `catalog.md` | areas, test-data recipes, locator traps (identities and environments are in the project's `environment.md`) |
+| `areas/<tag>.md` | one file per area (`areas/all.md` holds what is true for every area): its routes, code paths (one glob per line), capabilities, identities, page objects, regression specs (one path per line), recipes, product map, test data and traps. A fact is one line, and the line below it is its proof: `proved: <date> <run\|harvest> by <spec or command>` or `observed: <date> <run>`. `npm run learn` appends one; nothing rewrites a line; a wrong one moves under `## Retired`. `areas/sample.md` shows the shape |
+| `catalog.md` | generated from `areas/` by `npm run catalog`, never edited: one line per area and what is shared by every area; `npm run check` fails when it is stale (identities and environments are in the project's `environment.md`) |
+| `stack.config.json`, `scripts/stack.mjs` | the stack contract: `npm run stack -- up\|down\|status` (hidden, readiness by URL, PIDs kept, stop by PID) |
+| `scripts/learn.mjs`, `scripts/catalog.mjs`, `scripts/migrate-catalog.mjs`, `scripts/areas-lib.mjs` | `npm run learn`; the catalog generator; the split of an old single-table `catalog.md` into area files (`npm run migrate-catalog`); the shared reader of area files |
 | `identities.ts` | the map's identities as data, env-var names only, with any header the back end needs per identity |
 | `harvest-log.md` | each `build` and `harvest`: what passed on which target, the processes started and stopped |
 | `docs/` | the guides above, one doc per capability under [docs/capabilities](docs/capabilities/README.md), and one recipe per product action under [docs/recipes](docs/recipes/README.md) |
