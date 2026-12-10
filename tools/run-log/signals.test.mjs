@@ -1,7 +1,7 @@
 // Tests for tools/run-log/signals.mjs (plan 079 slice 4). Offline: small synthetic transcripts, no client data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { specReruns, probeSpecs, stackLoginWork, firstReads, earlyUnitRuns, testsPhaseReviews, unlandedFacts, kitFacts, testsSignals, formatSignals, agentsFromStream } from './signals.mjs';
+import { specReruns, probeSpecs, stackLoginWork, firstReads, earlyUnitRuns, testsPhaseReviews, unlandedFacts, kitFacts, testsSignals, formatSignals, agentsFromStream, batchesOf } from './signals.mjs';
 import { digestLines } from './log.mjs';
 
 const T = { timeout: 10000 };
@@ -22,24 +22,51 @@ test('specReruns: a spec rerun with no change in between counts, an edit in betw
     bash(6, E2E('drawer.spec.ts')),
     bash(7, E2E('drawer.spec.ts')));
   const r = specReruns([a]);
-  // list: run 1, run 2 (rerun at the same state), run 4 after an edit (new state, the final batch). drawer: run 6 after its own edit, run 7 is the final batch rerun.
+  // list: run 1, run 2 (rerun at the same state), run 4 after an edit (new state). drawer: run 6 after its own edit, run 7 repeats it.
   const list = r.specs.find((s) => s.spec === 'list.spec.ts');
   assert.equal(list.runs, 3);
   assert.equal(list.reruns, 1);
-  assert.equal(r.specs.find((s) => s.spec === 'drawer.spec.ts')?.reruns ?? 0, 0);
-  assert.equal(r.total, 1);
+  assert.equal(r.specs.find((s) => s.spec === 'drawer.spec.ts').reruns, 1);
+  assert.equal(r.total, 2);
   assert.match(list.at, /^main#2$/);
 });
 
-test('specReruns: the final batch runs each spec once more without counting, extra runs in it do', T, () => {
-  const a = agent('main', 'main', bash(1, E2E('a.spec.ts')), bash(2, E2E('a.spec.ts')), bash(3, E2E('a.spec.ts')));
-  assert.equal(specReruns([a]).specs[0].reruns, 1); // runs 2 and 3 repeat run 1; the last one is the final batch
+test('specReruns: only a run of the final batch (verify checks --final) is never a rerun', T, () => {
+  const lists = { 'work/e2e.txt': 'specs/tickets/X-1/a.spec.ts\nspecs/tickets/X-1/b.spec.ts\n' };
+  const readFile = (p) => lists[p] ?? null;
+  const a = agent('main', 'main',
+    bash(1, 'node verify.mjs checks run --e2e work/e2e.txt'),
+    bash(2, 'node verify.mjs checks run --e2e work/e2e.txt --only-failed'),
+    bash(3, 'node verify.mjs checks run --e2e work/e2e.txt --final'));
+  const r = specReruns([a], { readFile });
+  assert.deepEqual(r.specs.map((s) => [s.spec, s.runs, s.reruns]).sort(), [['a.spec.ts', 3, 1], ['b.spec.ts', 3, 1]]);
   assert.equal(specReruns([agent('m', 'm', bash(1, E2E('b.spec.ts')))]).total, 0);
+  assert.equal(specReruns([a], { readFile: () => null }).total, 0); // a list that cannot be read names no spec
 });
 
-test('specReruns: spec edits written by a shell redirect bump that spec only', T, () => {
-  const a = agent('m', 'm', bash(1, E2E('a.spec.ts')), bash(2, "cat > specs/a.spec.ts <<'EOF'\nx\nEOF"), bash(3, E2E('a.spec.ts')), bash(4, E2E('a.spec.ts')), bash(5, E2E('a.spec.ts')));
+test('specReruns: a batch whose list file is gone takes its specs from the run\'s proof-batches record', T, () => {
+  const batches = batchesOf(['{"ts":"t1","specs":["specs/x/a.spec.ts"]}', 'not json', '{"ts":"t2","spec":"specs/x/a.spec.ts"}'].join('\n'));
+  const a = agent('m', 'm', bash(1, 'node verify.mjs checks run --e2e gone.txt'), bash(2, 'node verify.mjs checks run --specs gone.txt'));
+  assert.equal(specReruns([a], { batches }).total, 1);
+  assert.equal(specReruns([a], {}).total, 0);
+});
+
+test('specReruns: a loop variable or template is not a spec name', T, () => {
+  const a = agent('m', 'm', bash(1, 'foreach ($f in $list) { .\\scripts\\run.ps1 specs/$f.spec.ts }'), bash(2, 'foreach ($f in $list) { .\\scripts\\run.ps1 specs/$f.spec.ts }'), bash(3, 'Set-Content specs/${name}.spec.ts "x"'));
+  assert.equal(specReruns([a]).specs.length, 0);
+  assert.equal(probeSpecs([agent('m', 'm', bash(1, 'echo x > specs/$probe.spec.ts'))]).specs.length, 0);
+});
+
+test('specReruns: spec edits written by a shell redirect or PowerShell cmdlet bump that spec only', T, () => {
+  const a = agent('m', 'm', bash(1, E2E('a.spec.ts')), bash(2, "cat > specs/a.spec.ts <<'EOF'\nx\nEOF"), bash(3, E2E('a.spec.ts')), bash(4, E2E('a.spec.ts')));
   assert.equal(specReruns([a]).specs[0].reruns, 1);
+  const b = agent('m', 'm', bash(1, E2E('a.spec.ts')), bash(2, '"x" | Set-Content -Path specs/a.spec.ts'), bash(3, E2E('a.spec.ts')), bash(4, 'Out-File specs/a.spec.ts -InputObject x'), bash(5, E2E('a.spec.ts')));
+  assert.equal(specReruns([b]).total, 0);
+});
+
+test('specReruns: writing a code file by redirect or cmdlet changes the shared state', T, () => {
+  const a = agent('m', 'm', bash(1, E2E('a.spec.ts')), bash(2, 'echo x > src/List.tsx'), bash(3, E2E('a.spec.ts')), bash(4, 'Add-Content src/api.ts "y"'), bash(5, E2E('a.spec.ts')));
+  assert.equal(specReruns([a]).total, 0);
 });
 
 test('probeSpecs: throwaway specs written or run are listed with their run count and writer', T, () => {
@@ -135,7 +162,7 @@ test('testsSignals and formatSignals: one report over the agents, silent when no
   const one = agent('a1', 'QA one', bash(1, 'Start-Process node dist/main.js'), use(2, 'Write', { file_path: 'x/probe-rooms.spec.ts' }), bash(3, E2E('probe-rooms.spec.ts')), bash(4, E2E('probe-rooms.spec.ts')));
   const two = agent('a2', 'QA two', bash(10, 'docker compose up -d'), bash(11, E2E('probe-rooms.spec.ts')));
   const s = testsSignals({ agents: [one, two] });
-  assert.equal(s.spec_reruns.total, 1);
+  assert.equal(s.spec_reruns.total, 2);
   assert.equal(s.probe_specs.specs[0].spec, 'probe-rooms.spec.ts');
   assert.equal(s.stack_login.rediscovered, true);
   assert.deepEqual(s.first_reads.flagged.sort(), ['QA one', 'QA two']);
@@ -155,9 +182,59 @@ test('agentsFromStream: subagent messages are grouped under the Agent call that 
 test('digestLines: a session with e2e runs carries tests_signals, one with none does not', T, () => {
   const lines = (...r) => r.map((x) => JSON.stringify({ sessionId: 's1', cwd: 'C:/work/app', ...x }));
   const withTests = digestLines(lines(bash(1, E2E('a.spec.ts')), bash(2, E2E('a.spec.ts')), bash(3, E2E('a.spec.ts'))));
-  assert.equal(withTests.tests_signals.spec_reruns, 1);
-  assert.match(withTests.tests_signals.first_reads_flagged.join(','), /main/);
+  assert.equal(withTests.tests_signals.spec_reruns, 2);
   assert.equal(digestLines(lines(bash(1, 'ls'))).tests_signals, undefined);
   const sub = [{ meta: { description: 'QA agent', agentType: 'eos-executor', toolUseId: 'u1' }, lines: lines(bash(1, E2E('b.spec.ts')), bash(2, E2E('b.spec.ts')), bash(3, E2E('b.spec.ts'))) }];
-  assert.equal(digestLines(lines(bash(1, 'ls')), { subagents: sub }).tests_signals.spec_reruns, 1);
+  const d = digestLines(lines(bash(1, 'ls')), { subagents: sub });
+  assert.equal(d.tests_signals.spec_reruns, 2);
+  assert.deepEqual(d.tests_signals.first_reads_flagged, ['QA agent']);
+});
+
+test('digestLines: unit runs alone do not add tests_signals, only e2e runs do', T, () => {
+  const lines = (...r) => r.map((x) => JSON.stringify({ sessionId: 's1', cwd: 'C:/work/app', ...x }));
+  assert.equal(digestLines(lines(bash(1, 'npx jest a.test.ts'), use(2, 'Write', { file_path: 'x/probe.spec.ts' }))).tests_signals, undefined);
+  assert.ok(digestLines(lines(bash(1, 'node verify.mjs checks run --final'))).tests_signals);
+});
+
+test('stackLoginWork: the main thread may start the stack first, a QA agent doing it again is rediscovery', T, () => {
+  const main = agent('main', 'main', bash(1, 'Start-Process node dist/main.js'), bash(2, E2E('a.spec.ts')));
+  const qa = agent('q', 'QA', bash(5, 'node scripts/stack.mjs up'), bash(6, E2E('a.spec.ts')));
+  const r = stackLoginWork([qa, main]);
+  assert.equal(r.first, 'main');
+  assert.deepEqual(r.others.map((o) => o.agent), ['QA']);
+  const notTester = agent('main', 'main', bash(1, 'Start-Process node dist/main.js'));
+  assert.equal(stackLoginWork([notTester, qa]).first, 'main'); // the main thread counts even when it runs no spec
+});
+
+test('stackLoginWork: checking a port is counted apart and is not stack work', T, () => {
+  const one = agent('a', 'QA one', bash(1, 'Start-Process node dist/main.js'), bash(2, 'Get-NetTCPConnection -LocalPort 4000'), bash(3, E2E('a.spec.ts')));
+  const two = agent('b', 'QA two', bash(10, 'Get-NetTCPConnection -LocalPort 4000'), bash(11, 'netstat -ano'), bash(12, 'npx wait-on http://localhost:3000'), bash(13, E2E('a.spec.ts')));
+  const r = stackLoginWork([one, two]);
+  assert.equal(r.rediscovered, false);
+  assert.equal(r.agents.length, 1);
+  assert.equal(r.agents[0].ports, 1);
+});
+
+test('firstReads: the contract files, ToolSearch and TodoWrite are not early reads; the main thread is never flagged', T, () => {
+  const ok = agent('o', 'QA ok', use(1, 'ToolSearch', { query: 'x' }), use(2, 'TodoWrite', { todos: [] }), use(3, 'Read', { file_path: 'C:/core/playbooks/_shared/qa.md' }), use(4, 'Read', { file_path: 'C:/vault/knowledge/INDEX.md' }), bash(5, 'ls'), bash(6, 'npm run brief -- --from-diff main'), bash(7, E2E('a.spec.ts')));
+  const late = agent('l', 'QA late', use(1, 'mcp__playwright__browser_navigate', { url: 'x' }), bash(2, 'npm run brief -- jobs'), bash(3, E2E('a.spec.ts')));
+  const main = agent('main', 'main', bash(1, E2E('a.spec.ts')));
+  const r = firstReads([ok, late, main]);
+  assert.deepEqual(r.flagged, ['QA late']);
+  assert.equal(r.agents.length, 3);
+  assert.equal(r.agents.find((a) => a.agent === 'QA ok').brief_at, 6);
+});
+
+test('testsSignals and formatSignals: --run without a kit says no kit given instead of every fact unlanded', T, () => {
+  const a = agent('m', 'm', bash(1, E2E('a.spec.ts')));
+  const files = [{ file: 'work/kit-card.md', text: '- Traps: the BFF needs REDIS_HOST as process env or it will not start.' }];
+  const s = testsSignals({ agents: [a], files, kit: null });
+  assert.equal(s.unlanded.skipped, 'no kit given');
+  assert.match(formatSignals(s).join('\n'), /no kit given/);
+  assert.equal(testsSignals({ agents: [a], files, kit: [] }).unlanded.unlanded.length, 1);
+});
+
+test('probeSpecs: a probe is matched by name token, not by a substring of another word', T, () => {
+  const a = agent('m', 'm', bash(1, E2E('data-explorer.spec.ts')), bash(2, E2E('probe.spec.ts')), bash(3, E2E('data-probe.spec.ts')), bash(4, E2E('explorer-panel.spec.ts')), bash(5, E2E('explore-rooms.spec.ts')));
+  assert.deepEqual(probeSpecs([a]).specs.map((s) => s.spec).sort(), ['data-probe.spec.ts', 'explore-rooms.spec.ts', 'probe.spec.ts']);
 });

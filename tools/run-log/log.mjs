@@ -34,7 +34,7 @@ import { loadProjects, resolveProject, inRepoResult } from '../which-lite.mjs';
 import { locateVault, ticketsDir as locateTicketsDir, parseRunName } from '../lib/locate.mjs';
 import { checkKindOf, isReaderStatement } from '../lib/check-shapes.mjs';
 import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
-import { testsSignals, digestSignals, formatSignals, agentsFromStream } from './signals.mjs';
+import { testsSignals, digestSignals, formatSignals, agentsFromStream, batchesOf } from './signals.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
@@ -980,8 +980,11 @@ function main(argv) {
     const text = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
     const files = run ? ['work/kit-card.md', 'report.md', 'state.yaml'].map((f) => ({ file: f, text: text(path.join(run, f)) })).filter((f) => f.text !== null) : null;
     const ledger = run ? (text(path.join(run, 'ledger.jsonl')) ?? '').split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
-    const kit = kitDir && isDir(path.join(kitDir, 'areas')) ? fs.readdirSync(path.join(kitDir, 'areas')).filter((f) => f.endsWith('.md')).map((f) => text(path.join(kitDir, 'areas', f)) ?? '') : [];
-    const s = testsSignals({ agents, ledger, files, kit });
+    const kit = kitDir && isDir(path.join(kitDir, 'areas')) ? fs.readdirSync(path.join(kitDir, 'areas')).filter((f) => f.endsWith('.md')).map((f) => text(path.join(kitDir, 'areas', f)) ?? '') : null;
+    // A proof batch lists its specs in a file (--e2e, --specs): read it as given, or under the run folder; else the run's proof-batches record.
+    const readFile = (p) => text(p) ?? (run ? text(path.join(run, p)) : null);
+    const batches = run ? batchesOf(text(path.join(run, 'evidence', 'proof-batches.jsonl'))) : [];
+    const s = testsSignals({ agents, ledger, files, kit, readFile, batches });
     console.log(s ? formatSignals(s).join('\n') : 'no tests activity in this transcript');
     return 0;
   }

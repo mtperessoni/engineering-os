@@ -12,19 +12,23 @@
 // shared state; an edit to a spec changes that spec only. A transcript has no SHA, so edits stand in for it.
 
 const E2E_RUN = /\bplaywright\s+test\b|\brun\.ps1\b|\be2e-one\.ps1\b|\bcypress\s+run\b/;
-const SPEC_FILE = /[\w@.\\/-]+\.spec\.[tj]sx?/g;
+const VERIFY_BATCH = /\bverify\.mjs\s+checks\b/; // the run's proof batch: its specs are in a list file (--e2e, --specs)
+const SPEC_FILE = /[\w$%{}@.\\/-]+\.spec\.[tj]sx?/g;
 const SPEC_EXT = /\.spec\.[tj]sx?$/;
+const TEMPLATE_NAME = /[$%{}]/; // a loop variable or a template, not a spec name
 const CODE_EXT = /\.(?:tsx?|jsx?|mjs|cjs|css|scss|less|json|graphql|gql|html|vue|py|cs|java|go|rs)$/i;
 const NOT_CODE_DIR = /[\\/](?:work|evidence|sheets|verification|subagents|node_modules)[\\/]/;
 const TREE_MOVE = /\bgit\s+(?:apply|checkout|pull|rebase|merge|cherry-pick|reset|restore|switch)\b|\bsed\s+-i\b|(?:^|[\s;&|])patch\s/;
-const PROBE_NAME = /(?:probe|explor|scratch|throwaway|spike|hunt|discover|(?:^|[\\/._-])tmp[._-]|(?:^|[\\/._-])temp[._-])/i;
+const PROBE_TOKENS = new Set(['probe', 'probes', 'explore', 'scratch', 'throwaway', 'spike', 'hunt', 'discover', 'tmp', 'temp']);
 const UNIT_RUN = /\b(?:jest|vitest)\b|\bnx\s+(?:run\s+[\w:-]+:test|test|affected)\b|\bnpm\s+(?:run\s+)?test\b|\byarn\s+test\b/;
 const UNIT_SCOPED = /\.(?:test|spec)\.[tj]sx?|--findRelatedTests|--testPathPattern|--onlyChanged|--changedSince|\s-t\s/;
-const STACK_WORK = /\bStart-Process\b|\bnx\s+run\s+[\w:-]+:(?:start|serve)\b|\bnpm\s+(?:run\s+)?(?:start|dev|serve)\b|\bnest\s+start\b|\bnode\s+(?:dist|build)[\\/]\S*main|\bdocker(?:[ -]compose)?\s+(?:up|run|start)\b|\bredis-server\b|\bstack\.mjs\s+(?:up|down|start|stop)\b|\bStop-Process\b|\btaskkill\b|\bGet-NetTCPConnection\b|\bnetstat\b|\bTest-NetConnection\b|\bwait-on\b/;
+const STACK_WORK = /\bStart-Process\b|\bnx\s+run\s+[\w:-]+:(?:start|serve)\b|\bnpm\s+(?:run\s+)?(?:start|dev|serve)\b|\bnest\s+start\b|\bnode\s+(?:dist|build)[\\/]\S*main|\bdocker(?:[ -]compose)?\s+(?:up|run|start)\b|\bredis-server\b|\bstack\.mjs\s+(?:up|down|start|stop)\b|\bStop-Process\b|\btaskkill\b/;
+const PORT_PROBE = /\bGet-NetTCPConnection\b|\bnetstat\b|\bTest-NetConnection\b|\bwait-on\b/; // checking a port is not starting a stack
 const LOGIN_WORK = /storageState|setStorageState|\bauth[\w.-]*\.json\b|global-?setup|auth\.setup|login\.setup|--project[= ]\s*setup\b|QA_PASS|_PASSWORD/;
 const BRIEF = /\bnpm\s+run\s+brief\b|\bbrief\.mjs\b|scripts[\\/]brief\b/;
 const AREA_FILE = /[\\/]areas[\\/][^\\/]+\.md$/;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const SHELL_WRITE = [/(?:>>?|\btee\b(?:\s+-a)?)\s*["']?([^\s"'|;<>&]+\.\w+)/g, /\b(?:Set-Content|Out-File|Add-Content)\b[^|;\n]*?["']?([^\s"'|;<>]+\.\w+)/g];
 
 // A command that only reads (grep, cat, git log...) may name a runner or a server without running it: its segments are dropped.
 const READER = /^\s*(?:\$?\w+=\S*\s+)*(?:grep|rg|cat|head|tail|ls|echo|awk|wc|find|type|printf|cp|Select-String|Get-Content|Write-Output|sed\s+-n|git\s+(?:status|log|diff|show|branch|rev-parse|ls-files|remote|config))\b/;
@@ -35,9 +39,28 @@ const isShell = (c) => c.name === 'Bash' || c.name === 'PowerShell';
 const cut = (s, n = 70) => { const t = String(s).replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const base = (p) => String(p).split(/[\\/]/).pop();
 const at = (c) => `${c.label}#${c.n}`;
+const specsIn = (text) => [...new Set((String(text).match(SPEC_FILE) || []).map(base))].filter((s) => SPEC_EXT.test(s) && !TEMPLATE_NAME.test(s));
 
-/** The tool calls of one agent, in order, each { agent, label, n (1-based), ts, name, input, text, file }. */
-function callsOf(a, order) {
+/** The proof batches of a run's evidence/proof-batches.jsonl: [{ ts, specs }], in file order. */
+export function batchesOf(text) {
+  return String(text ?? '').split('\n').flatMap((l) => {
+    try { const e = JSON.parse(l); const specs = [...(e.specs ?? []), ...(e.spec ? [e.spec] : [])].flatMap((s) => specsIn(String(s))); return specs.length ? [{ ts: String(e.ts ?? ''), specs }] : []; } catch { return []; }
+  });
+}
+
+/** The specs a proof batch runs: the files named by --e2e and --specs when readable, else none (merge() then tries the batch records). */
+function listedSpecs(run, opts) {
+  const names = [];
+  for (const m of run.matchAll(/--(?:e2e|specs)\s+["']?([^\s"']+)/g)) {
+    let text = null;
+    try { text = opts.readFile?.(m[1]) ?? null; } catch { text = null; }
+    if (text !== null) names.push(...specsIn(text));
+  }
+  return [...new Set(names)];
+}
+
+/** The tool calls of one agent, in order, each { agent, label, n (1-based), ts, name, input, text, run, e2e, final, specs, file }. */
+function callsOf(a, order, opts = {}) {
   const out = []; const seen = new Set(); let n = 0;
   for (const raw of a.records || []) {
     const r = parse(raw);
@@ -47,27 +70,37 @@ function callsOf(a, order) {
       if (b?.type !== 'tool_use' || seen.has(b.id)) continue;
       if (b.id) seen.add(b.id);
       const input = b.input || {};
-      const text = isShell({ name: b.name }) ? String(input.command ?? '') : JSON.stringify(input).slice(0, 4000);
-      out.push({ agent: a.id, label: a.label || a.id, order, n: ++n, ts: r.timestamp || '', name: b.name, input, text, run: isShell({ name: b.name }) ? doing(text) : '', file: input.file_path ?? input.notebook_path ?? '' });
+      const shell = isShell({ name: b.name });
+      const text = shell ? String(input.command ?? '') : JSON.stringify(input).slice(0, 4000);
+      const run = shell ? doing(text) : '';
+      const verify = shell && VERIFY_BATCH.test(run);
+      const specs = verify ? listedSpecs(run, opts) : shell && E2E_RUN.test(run) ? specsIn(run) : [];
+      out.push({ agent: a.id, label: a.label || a.id, order, n: ++n, ts: r.timestamp || '', name: b.name, input, text, run, verify, e2e: shell && (verify || E2E_RUN.test(run)), final: verify && /--final\b/.test(run), specs, file: input.file_path ?? input.notebook_path ?? '' });
     }
   }
   return out;
 }
 
-/** Every call of every agent in time order (ties keep agent, then call order). */
-function merge(agents) {
-  const all = agents.flatMap((a, i) => callsOf(a, i));
-  return all.sort((x, y) => (x.ts && y.ts && x.ts !== y.ts ? (x.ts < y.ts ? -1 : 1) : x.order - y.order || x.n - y.n));
+/** Every call of every agent in time order (ties keep agent, then call order). A proof batch whose list file could not be read takes the next record of the run's proof-batches file. */
+function merge(agents, opts = {}) {
+  const all = agents.flatMap((a, i) => callsOf(a, i, opts));
+  all.sort((x, y) => (x.ts && y.ts && x.ts !== y.ts ? (x.ts < y.ts ? -1 : 1) : x.order - y.order || x.n - y.n));
+  const batches = [...(opts.batches ?? [])];
+  for (const c of all) if (c.verify && !c.specs.length && batches.length) c.specs = batches.shift().specs;
+  return all;
 }
 
-const specsIn = (text) => [...new Set((String(text).match(SPEC_FILE) || []).map(base))].filter((s) => SPEC_EXT.test(s));
-const isE2e = (c) => isShell(c) && E2E_RUN.test(c.run);
+const isE2e = (c) => c.e2e;
 const isCode = (f) => CODE_EXT.test(f) && !NOT_CODE_DIR.test(f) && !SPEC_EXT.test(f);
-/** The specs a call writes: Edit/Write of a spec file, or a shell redirect into one. */
+/** The files a shell call writes: a redirect, tee, Set-Content, Out-File or Add-Content target. */
+function shellWrites(c) {
+  if (!isShell(c)) return [];
+  return SHELL_WRITE.flatMap((rx) => [...c.text.matchAll(rx)].map((m) => m[1]));
+}
+/** The specs a call writes: Edit/Write of a spec file, or a shell write into one. */
 function specWrites(c) {
   if (EDIT_TOOLS.has(c.name)) return SPEC_EXT.test(c.file) ? [base(c.file)] : [];
-  if (!isShell(c)) return [];
-  return [...c.text.matchAll(/(?:>|\btee\b)\s*["']?([^\s"'|;<>]+\.spec\.[tj]sx?)/g)].map((m) => base(m[1]));
+  return [...new Set(shellWrites(c).filter((f) => SPEC_EXT.test(f)).map(base))].filter((s) => !TEMPLATE_NAME.test(s));
 }
 
 /** Walk the calls once, tagging each with the shared code state and the version of every spec at that moment. */
@@ -76,29 +109,28 @@ function walk(calls) {
   return calls.map((c) => {
     for (const s of specWrites(c)) ver[s] = (ver[s] || 0) + 1;
     if (EDIT_TOOLS.has(c.name) && isCode(c.file)) state++;
-    else if (isShell(c) && TREE_MOVE.test(c.run)) state++;
+    else if (isShell(c) && (TREE_MOVE.test(c.run) || shellWrites(c).some(isCode))) state++;
     return { c, state, ver: { ...ver } };
   });
 }
 
-/** 1. Specs run again at an unchanged state. The last state's final batch is one run of each spec and is not a rerun. */
-export function specReruns(agents) {
-  const steps = walk(merge(agents));
-  const last = steps.length ? steps.at(-1).state : 0;
+/** 1. Specs run again at an unchanged state. A run in the final batch (`verify.mjs checks --final`) is the one proof of the whole set and is never a rerun. */
+export function specReruns(agents, opts = {}) {
+  const steps = walk(merge(agents, opts));
   const groups = new Map(); const runsBy = new Map();
   for (const { c, state, ver } of steps) {
     if (!isE2e(c)) continue;
-    for (const s of specsIn(c.run)) {
-      const key = `${s}|${state}|${ver[s] || 0}`;
-      const g = groups.get(key) || { spec: s, state, runs: [] };
-      g.runs.push(c); groups.set(key, g);
+    for (const s of c.specs) {
       runsBy.set(s, (runsBy.get(s) || 0) + 1);
+      if (c.final) continue;
+      const key = `${s}|${state}|${ver[s] || 0}`;
+      const g = groups.get(key) || { spec: s, runs: [] };
+      g.runs.push(c); groups.set(key, g);
     }
   }
   const per = new Map();
   for (const g of groups.values()) {
-    const n = g.runs.length;
-    const reruns = n - 1 - (g.state === last && n > 1 ? 1 : 0);
+    const reruns = g.runs.length - 1;
     if (reruns <= 0) continue;
     const p = per.get(g.spec) || { spec: g.spec, runs: runsBy.get(g.spec), reruns: 0, at: at(g.runs[1]) };
     p.reruns += reruns; per.set(g.spec, p);
@@ -107,60 +139,74 @@ export function specReruns(agents) {
   return { total: specs.reduce((s, x) => s + x.reruns, 0), specs };
 }
 
-/** 2. Probe specs: throwaway specs named like a probe, written or run. */
-export function probeSpecs(agents) {
+const isProbeName = (spec) => spec.toLowerCase().replace(SPEC_EXT, '').split(/[^a-z0-9]+/).some((t) => PROBE_TOKENS.has(t));
+
+/** 2. Probe specs: throwaway specs named like a probe (by name token, not substring), written or run. */
+export function probeSpecs(agents, opts = {}) {
   const by = new Map();
-  for (const c of merge(agents)) {
-    for (const s of specWrites(c)) if (PROBE_NAME.test(s)) { const p = by.get(s) || { spec: s, runs: 0, by: c.label, at: at(c) }; by.set(s, p); }
-    if (isE2e(c)) for (const s of specsIn(c.run)) if (PROBE_NAME.test(s)) { const p = by.get(s) || { spec: s, runs: 0, by: c.label, at: at(c) }; p.runs++; by.set(s, p); }
+  for (const c of merge(agents, opts)) {
+    for (const s of specWrites(c)) if (isProbeName(s)) { const p = by.get(s) || { spec: s, runs: 0, by: c.label, at: at(c) }; by.set(s, p); }
+    if (isE2e(c)) for (const s of c.specs) if (isProbeName(s)) { const p = by.get(s) || { spec: s, runs: 0, by: c.label, at: at(c) }; p.runs++; by.set(s, p); }
   }
   return { specs: [...by.values()].sort((a, b) => b.runs - a.runs) };
 }
 
-/** 3. Stack or login work: the agent that first did it, and every other agent that did it again. */
-export function stackLoginWork(agents) {
-  const by = new Map(); let firstId = null;
-  const testers = new Set(agents.filter((a, i) => touchesTests(callsOf(a, i))).map((a) => a.id));
-  for (const c of merge(agents)) {
-    if (!testers.has(c.agent)) continue;
+const touchesTests = (calls) => calls.some((c) => (c.e2e && (c.specs.length || c.verify)) || /^mcp__.*(?:browser|playwright)/i.test(c.name));
+
+/** 3. Stack or login work. Candidates are the main thread (the run contract lets it start the stack) and every tests agent; the first of them
+ *  to do it owns it, and each other agent that does it again is rediscovery. Checking a port is counted apart (`ports`) and is not stack work. */
+export function stackLoginWork(agents, opts = {}) {
+  const by = new Map(); const ports = new Map(); let firstId = null;
+  const candidates = new Set(agents.filter((a, i) => a.id === 'main' || touchesTests(callsOf(a, i, opts))).map((a) => a.id));
+  for (const c of merge(agents, opts)) {
+    if (!candidates.has(c.agent)) continue;
+    if (isShell(c) && PORT_PROBE.test(c.run)) ports.set(c.agent, (ports.get(c.agent) || 0) + 1);
     const stack = isShell(c) && STACK_WORK.test(c.run);
     const login = (isShell(c) || /run_code|evaluate/.test(c.name)) && LOGIN_WORK.test(c.run || c.text);
     if (!stack && !login) continue;
-    const a = by.get(c.agent) || { id: c.agent, agent: c.label, stack: 0, login: 0, at: at(c) };
+    const a = by.get(c.agent) || { id: c.agent, agent: c.label, stack: 0, login: 0, ports: 0, at: at(c) };
     if (stack) a.stack++;
     if (login) a.login++;
     by.set(c.agent, a);
     firstId ??= c.agent;
   }
   const list = [...by.values()];
+  for (const a of list) a.ports = ports.get(a.id) || 0;
   const first = by.get(firstId)?.agent ?? null;
   const others = list.filter((a) => a.id !== firstId);
   return { first, agents: list, others, rediscovered: others.length > 0 };
 }
 
-const touchesTests = (calls) => calls.some((c) => (isE2e(c) && specsIn(c.run).length) || /^mcp__.*(?:browser|playwright)/i.test(c.name));
+const IGNORED_TOOLS = new Set(['ToolSearch', 'TodoWrite', 'TaskCreate', 'TaskUpdate']);
+const CONTRACT_FILE = /(?:playbooks[\\/](?:_shared|shared)[\\/]qa\.md|qa-brief)/;
+const isBrief = (c) => (isShell(c) && (BRIEF.test(c.run) || /areas[\\/][\w-]+\.md/.test(c.text))) || (c.name === 'Read' && AREA_FILE.test(c.file));
+const isSourceRead = (c) => c.name === 'Read' && CODE_EXT.test(c.file) && !NOT_CODE_DIR.test(c.file) && !CONTRACT_FILE.test(c.file);
 
 /** 5. For each tests agent, where its first area brief came in (1-based call number), null when it never did.
- *  Flagged: no brief within the first three calls. */
-export function firstReads(agents) {
-  const out = [];
+ *  Flagged (never the main thread): a spec run, a browser call or a source read came before the brief. ToolSearch, TodoWrite and the contract files do not count. */
+export function firstReads(agents, opts = {}) {
+  const out = []; const flagged = [];
   agents.forEach((a, i) => {
-    const calls = callsOf(a, i);
+    const calls = callsOf(a, i, opts);
     if (!touchesTests(calls)) return;
-    const k = calls.findIndex((c) => (isShell(c) && BRIEF.test(c.run)) || (c.name === 'Read' && AREA_FILE.test(c.file)) || (isShell(c) && /areas[\\/][\w-]+\.md/.test(c.text)));
-    out.push({ agent: a.label || a.id, brief_at: k < 0 ? null : k + 1, first: calls.slice(0, 3).map((c) => cut(isShell(c) ? c.text : `${c.name} ${c.file}`, 50)) });
+    const k = calls.findIndex(isBrief);
+    const head = k < 0 ? calls : calls.slice(0, k);
+    const early = head.find((c) => !IGNORED_TOOLS.has(c.name) && !CONTRACT_FILE.test(c.file) && (c.e2e || /^mcp__.*(?:browser|playwright)/i.test(c.name) || isSourceRead(c)));
+    const label = a.label || a.id;
+    out.push({ agent: label, brief_at: k < 0 ? null : k + 1, first: calls.slice(0, 3).map((c) => cut(isShell(c) ? c.text : `${c.name} ${c.file}`, 50)) });
+    if (early && a.id !== 'main') flagged.push(label);
   });
-  return { agents: out, flagged: out.filter((o) => o.brief_at === null || o.brief_at > 3).map((o) => o.agent) };
+  return { agents: out, flagged };
 }
 
 /** 6. Unit-test runs before the first e2e batch: all, whole-suite (no file named), and repeats of one command at an unchanged state. */
-export function earlyUnitRuns(agents) {
-  const steps = walk(merge(agents));
+export function earlyUnitRuns(agents, opts = {}) {
+  const steps = walk(merge(agents, opts));
   const firstE2e = steps.find(({ c }) => isE2e(c));
   const seen = new Set(); let runs = 0; let whole = 0; let repeats = 0;
   for (const { c, state } of steps) {
     if (firstE2e && c === firstE2e.c) break;
-    if (!isShell(c) || !UNIT_RUN.test(c.run) || E2E_RUN.test(c.run)) continue;
+    if (!isShell(c) || !UNIT_RUN.test(c.run) || c.e2e) continue;
     runs++;
     if (!UNIT_SCOPED.test(c.run)) whole++;
     const key = `${state}|${c.text.replace(/\s+/g, ' ').trim()}`;
@@ -172,8 +218,8 @@ export function earlyUnitRuns(agents) {
 const isReviewDispatch = (c) => (c.name === 'Agent' || c.name === 'Task') && (/review/i.test(String(c.input.subagent_type ?? '')) || /review/i.test(String(c.input.description ?? '')));
 
 /** 7. Review rounds in the tests phase: reviews dispatched after the first e2e batch, and the same from the ledger's review lines. */
-export function testsPhaseReviews(agents, ledger = []) {
-  const calls = merge(agents);
+export function testsPhaseReviews(agents, ledger = [], opts = {}) {
+  const calls = merge(agents, opts);
   const firstE2e = calls.find(isE2e);
   const reviews = calls.filter(isReviewDispatch);
   const after = firstE2e ? reviews.filter((c) => c.ts > firstE2e.ts || (c.ts === firstE2e.ts && c.order > firstE2e.order)) : [];
@@ -227,15 +273,17 @@ export function unlandedFacts(records, kit) {
 // --- the report -------------------------------------------------------------------------------------------------
 
 /** All signals for a set of agents ({ id, label, records }); null when no test activity shows. `ledger`: review lines; `files`: run records; `kit`: area file texts. */
-export function testsSignals({ agents, ledger = [], files = null, kit = [] }) {
-  const all = merge(agents);
+export function testsSignals({ agents, ledger = [], files = null, kit = null, readFile, batches = [] }) {
+  const opts = { readFile, batches };
+  const all = merge(agents, opts);
   const active = all.some((c) => isE2e(c) || specWrites(c).length || (isShell(c) && UNIT_RUN.test(c.run)));
   if (!active) return null;
   const out = {
-    spec_reruns: specReruns(agents), probe_specs: probeSpecs(agents), stack_login: stackLoginWork(agents),
-    first_reads: firstReads(agents), early_unit: earlyUnitRuns(agents), reviews: testsPhaseReviews(agents, ledger),
+    e2e: all.filter(isE2e).length,
+    spec_reruns: specReruns(agents, opts), probe_specs: probeSpecs(agents, opts), stack_login: stackLoginWork(agents, opts),
+    first_reads: firstReads(agents, opts), early_unit: earlyUnitRuns(agents, opts), reviews: testsPhaseReviews(agents, ledger, opts),
   };
-  if (files) out.unlanded = unlandedFacts(files, kit.flatMap(kitFacts));
+  if (files) out.unlanded = kit ? unlandedFacts(files, kit.flatMap(kitFacts)) : { skipped: 'no kit given' };
   return out;
 }
 
@@ -245,12 +293,13 @@ export function formatSignals(s) {
   const lines = [
     `spec reruns at an unchanged state (outside the final batch): ${r.total}${r.specs.filter((x) => x.reruns).slice(0, 6).map((x) => `\n  ${x.spec} ran ${x.runs}x, ${x.reruns} rerun(s), first at ${x.at}`).join('')}`,
     `probe specs: ${p.specs.length}${p.specs.slice(0, 6).map((x) => `\n  ${x.spec} ran ${x.runs}x, written by ${x.by} at ${x.at}`).join('')}`,
-    `stack/login work by an agent other than the first (${k.first ?? 'none'}): ${k.others.length}${k.others.map((x) => `\n  ${x.agent}: stack ${x.stack}, login ${x.login}, first at ${x.at}`).join('')}`,
+    `stack/login work by an agent other than the first (${k.first ?? 'none'}): ${k.others.length}${k.others.map((x) => `\n  ${x.agent}: stack ${x.stack}, login ${x.login}, port checks ${x.ports}, first at ${x.at}`).join('')}`,
     `first reads not an area brief: ${f.flagged.length} of ${f.agents.length} tests agent(s)${f.agents.filter((x) => f.flagged.includes(x.agent)).slice(0, 6).map((x) => `\n  ${x.agent}: brief at call ${x.brief_at ?? 'never'}; first: ${x.first.join(' | ')}`).join('')}`,
     `unit runs before the first e2e batch: ${u.runs} (whole suite ${u.whole_suite}, repeated at an unchanged state ${u.repeats}; first e2e at ${u.first_e2e ?? 'none'})`,
     `review rounds in the tests phase: ${v.after_first_e2e} of ${v.total} review dispatch(es)${v.ledger_total !== undefined ? `; ledger ${v.ledger_after_first_e2e} of ${v.ledger_total} round(s)` : ''}`,
   ];
-  if (s.unlanded) lines.push(`facts in the run's records with no proven kit line: ${s.unlanded.unlanded.length} of ${s.unlanded.facts}${s.unlanded.unlanded.slice(0, 6).map((x) => `\n  ${x.file}:${x.line} ${x.fact}`).join('')}`);
+  if (s.unlanded?.skipped) lines.push(`facts in the run's records with no proven kit line: ${s.unlanded.skipped} (pass --kit <kit worktree with areas/>)`);
+  else if (s.unlanded) lines.push(`facts in the run's records with no proven kit line: ${s.unlanded.unlanded.length} of ${s.unlanded.facts}${s.unlanded.unlanded.slice(0, 6).map((x) => `\n  ${x.file}:${x.line} ${x.fact}`).join('')}`);
   return lines;
 }
 
@@ -271,7 +320,7 @@ export function agentsFromStream(records) {
 
 /** The digest's compact form: counts and short evidence, no free text. */
 export function digestSignals(s) {
-  if (!s) return undefined;
+  if (!s || !s.e2e) return undefined; // the digest carries them only when e2e ran
   return {
     spec_reruns: s.spec_reruns.total,
     spec_reruns_top: s.spec_reruns.specs.filter((x) => x.reruns).slice(0, 5).map((x) => `${x.spec} x${x.runs}`),
