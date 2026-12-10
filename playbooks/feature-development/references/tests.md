@@ -31,7 +31,7 @@ Once the QA subagent has returned and every server it started has stopped, run p
 
 It runs the related tests, the type check, lint, the build and each listed spec as its own row stamped with the SHA it ran at, compares every failure with the baseline and reruns new ones at the base. N is the green count of `shared/ac-verify.md` §1a (Green last), because a spec that passes once can still be flaky. While it runs, render the ship bodies.
 
-Then the full suite once, at the same HEAD: `verify.mjs suite <run> --repo <key> --project <project_file> --base-tree <the run's base tree>`, started detached and hidden ([R-OPS-03]) with its `process` line, waited for in this turn, as `shared/workspace.md` §3 item 6 says; its failures outside the baseline rerun at the base by the tool. A `full_suite` bound as a skill or recipe runs through it, and its output reaches the row through `verify.mjs suite record` (that command's usage line), never retyped.
+Then the full suite once, at the same HEAD: it is part of `verify.mjs checks --final`, which runs it when no `process` line is up; with the stack still up the batch waits, and `verify.mjs suite <run> --repo <key> --project <project_file> --base-tree <the run's base tree>`, started detached and hidden ([R-OPS-03]) with its `process` line, waited for in this turn, as `shared/workspace.md` §3 item 6 says; its failures outside the baseline rerun at the base by the tool. A `full_suite` bound as a skill or recipe runs through it, and its output reaches the row through `verify.mjs suite record` (that command's usage line), never retyped.
 
 Not yours: a failure that also fails at the base, reported, never fixed or skipped. Yours: one that passes there; fix it (§4).
 

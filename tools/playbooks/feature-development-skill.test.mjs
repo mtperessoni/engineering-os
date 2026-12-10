@@ -69,7 +69,7 @@ test('plan 076: SKILL.md opens with the five pieces, and the Done when holds the
   assert.match(parity, /"not covered", with its reason/, 'decision 6: an undrawn state is named');
   assert.match(parity, /"no design source"/);
   assert.match(done, /refuses a G3\.4 `pass` while `checks\.mjs proof <run>`/);
-  assert.match(done, /a merge from the base at Ship\) reruns `verify\.mjs checks` and `verify\.mjs suite` at the new HEAD, and `checks\.mjs proof` is clean there before the push/);
+  assert.match(done, /a merge from the base at Ship\) reruns `verify\.mjs checks --final` \(which includes the suite\) at the new HEAD, and `checks\.mjs proof` is clean there before the push/);
   const limits = phase('Hard limits').split('\n').filter((l) => l.startsWith('- '));
   assert.ok(limits.length >= 6);
   for (const l of limits) assert.match(l, /Prose only|prose only|`[\w./-]+\.mjs[^`]*`/, `a mechanism or "prose only": ${l.slice(0, 60)}`);
