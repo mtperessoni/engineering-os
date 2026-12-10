@@ -6,7 +6,7 @@ All numbers are **starting values**, changed only through a C0 change to this st
 
 ## v0 — target checks
 
-Neither `eos lint` nor `eos eval` exists yet. These are the checks they will run (rows of the one check table, [eval-types §1](evaluation/eval-types.md#1-static-checks-layer-1-eos-lint); runner slice 1.11). Today only item 6 runs, through the commit hooks (LC-06, LC-07); until then each item is checked at review:
+There is no `eos lint` or `eos eval` command; their checks are split across tools (rows of the one check table, [eval-types §1](evaluation/eval-types.md#1-static-checks-layer-1-eos-lint)). `tools/eval/runner.mjs` runs cases on two arms with trials and reports pass@k and pass^k per case, a whole suite with `--suite regression` included (item 5's pass^k; plans 040 and 069); `tools/doc-audit/check.mjs` runs part of the lint rows ([rules/index.md](../../rules/index.md), Checks that run today); the commit hooks run item 6 (LC-06, LC-07). The other items are checked at review:
 1. `eos-maturity` is one of the six levels below and `eos-origin` is set (LC-01).
 2. One result record per trial, appended to the Vault's eval log (`projects/<id>/metrics/evals/`, or `metrics/evals/core/`) in the schema of [formats-and-runner §2](evaluation/formats-and-runner.md#2-result-records-append-only-jsonl); an infrastructure failure is `error` (`pass: null`), never `false`.
 3. Core `evals/` holds suite definitions and aggregate summaries only, with no project or case IDs.
