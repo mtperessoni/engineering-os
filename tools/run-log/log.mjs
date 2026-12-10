@@ -5,6 +5,9 @@
 // output is stored; commands are redacted and truncated. Kept for the task's story (plan 013 D8), each redacted and
 // cut: a commit's subject line, a PR's title, and the session's last message.
 //   node log.mjs digest <transcript.jsonl> [--source manual]   digest one session, print the file written
+//   node log.mjs signals <transcript.jsonl> [--stream] [--run <run folder>] [--kit <kit worktree>]   print the tests-phase signals
+//                                                                of plan 079 (reruns, probe specs, stack/login rediscovery,
+//                                                                first reads, early unit runs, review rounds, unlanded facts)
 //   node log.mjs backfill [--days 3650] [--limit N] [--projects-dir <dir>]   digest every changed transcript
 //   node log.mjs catchup [--skip <session id>] [--days 7]        same, silent, bounded (run by the SessionStart hook)
 //   node log.mjs hook                                            harness hook: reads the event JSON on stdin; never
@@ -31,6 +34,7 @@ import { loadProjects, resolveProject, inRepoResult } from '../which-lite.mjs';
 import { locateVault, ticketsDir as locateTicketsDir, parseRunName } from '../lib/locate.mjs';
 import { checkKindOf, isReaderStatement } from '../lib/check-shapes.mjs';
 import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
+import { testsSignals, digestSignals, formatSignals, agentsFromStream } from './signals.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
@@ -127,6 +131,7 @@ const DIGEST_HEADER = [
   'tokens_by / tokens_agents_by: the same totals by kind {in, out, cache_read, cache_write}; cache_read is context re-read each turn, not new work.',
   'agents[].result: ok | error | refused | stopped | launched | unfinished | unknown; refused: never started; recovered: failed, was resumed and finished.',
   'denials: calls the owner or the permission layer refused. noverdict: calls the auto-mode classifier never judged (sent again). edit_before_read: edits refused as not read first. quota_hit: stops at the usage limit.',
+  'tests_signals: present when the session ran e2e specs or unit tests (plan 079): spec_reruns (a spec run again with nothing changed, outside the final batch), probe_specs, stack_login_rediscovered (agents doing stack or login work after the first), first_reads_flagged (tests agents whose first calls were not an area brief), unit_runs_before_e2e, review_rounds_after_e2e. Reported only; `log.mjs signals` prints the evidence.',
   'docs_read: the distinct Markdown paths the session read under docs/, playbooks/, rules/, .eos/ and knowledge/ (first 50, in order). trajectory: the steps as runs of {tool, status ok|error, agent main|<subagent type>, n}; no argument, no text (first 80 runs; trajectory_dropped counts the rest).',
   'commits[].subject, pr_titles, last_text: the commit subject line, the PR title, the session\'s last message; redacted and cut. areas: where it edited.',
 ];
@@ -577,6 +582,7 @@ export function digestLines(lines, { subagents = [] } = {}) {
     docs_read: readDocs.slice(0, DOCS_KEPT),
     ...(readDocs.length > DOCS_KEPT ? { docs_read_dropped: readDocs.length - DOCS_KEPT } : {}),
     ...trajectoryOf(steps),
+    tests_signals: digestSignals(testsSignals({ agents: [{ id: 'main', label: 'main', records: lines }, ...subagents.map((sub, i) => ({ id: sub.meta?.toolUseId || `agent-${i}`, label: short(sub.meta?.description || sub.meta?.agentType || `agent-${i}`, 40), records: sub.lines }))] })),
     refs: { keys: keys.slice(0, 8), prs: prs.slice(0, 5), plans: Object.entries(x.plans).sort((a, b) => b[1] - a[1]).map(([p]) => p) },
   };
 }
@@ -961,6 +967,22 @@ function main(argv) {
       const rows = phaseRows(readLedger(path.resolve(run)).entries, started);
       if (rows.length) console.log(rows.join('\n'));
     }).catch((e) => { console.error(`run-log: ${e.message}`); process.exitCode = 1; });
+    return 0;
+  }
+  // `signals <transcript>`: the tests-phase signals of plan 079, printed; reads only (plan 079 slice 4).
+  if (cmd === 'signals') {
+    const file = rest.find((x) => !x.startsWith('--') && rest[rest.indexOf(x) - 1] !== '--run' && rest[rest.indexOf(x) - 1] !== '--kit');
+    if (!file || !fs.existsSync(file)) { console.error('usage: log.mjs signals <transcript.jsonl> [--stream] [--run <run folder>] [--kit <kit worktree folder>]'); return 2; }
+    const lines = fs.readFileSync(path.resolve(file), 'utf8').split('\n').filter(Boolean);
+    const agents = rest.includes('--stream') ? agentsFromStream(lines)
+      : [{ id: 'main', label: 'main', records: lines }, ...readSubagents(path.resolve(file)).map((s, i) => ({ id: s.meta?.toolUseId || `agent-${i}`, label: short(s.meta?.description || s.meta?.agentType || `agent-${i}`, 40), records: s.lines }))];
+    const run = opt('--run'); const kitDir = opt('--kit');
+    const text = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+    const files = run ? ['work/kit-card.md', 'report.md', 'state.yaml'].map((f) => ({ file: f, text: text(path.join(run, f)) })).filter((f) => f.text !== null) : null;
+    const ledger = run ? (text(path.join(run, 'ledger.jsonl')) ?? '').split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : [];
+    const kit = kitDir && isDir(path.join(kitDir, 'areas')) ? fs.readdirSync(path.join(kitDir, 'areas')).filter((f) => f.endsWith('.md')).map((f) => text(path.join(kitDir, 'areas', f)) ?? '') : [];
+    const s = testsSignals({ agents, ledger, files, kit });
+    console.log(s ? formatSignals(s).join('\n') : 'no tests activity in this transcript');
     return 0;
   }
   const vault = locateVault({ core: CORE }).vault;
