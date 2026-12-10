@@ -47,14 +47,35 @@ function alive(pid) {
  * What identifies the process behind a PID: its start time on Windows, its start time and command line elsewhere. A PID the
  * system reused after a reboot has another identity, so it is never mistaken for the process this state file recorded.
  */
-function identity(pid) {
-  const r = process.platform === 'win32'
-    ? spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${Number(pid)} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`], { encoding: 'utf8', windowsHide: true })
-    : spawnSync('ps', ['-o', 'lstart=,command=', '-p', String(Number(pid))], { encoding: 'utf8', windowsHide: true });
-  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+function identities(pids) {
+  const ids = [...new Set(pids.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const out = new Map();
+  if (!ids.length) return out;
+  // One lookup for all the PIDs, never one process per PID (a PowerShell start is slow on Windows).
+  if (process.env.E2E_STACK_LOG_LOOKUPS) fs.appendFileSync(process.env.E2E_STACK_LOG_LOOKUPS, `lookup ${ids.length} pid(s)\n`);
+  if (process.platform === 'win32') {
+    const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `Get-Process -Id ${ids.join(',')} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)|$($_.StartTime.ToUniversalTime().ToString('o'))" }`], { encoding: 'utf8', windowsHide: true });
+    for (const line of (r.stdout ?? '').split(/\r?\n/)) {
+      const m = /^(\d+)\|(.+)$/.exec(line.trim());
+      if (m) out.set(Number(m[1]), m[2]);
+    }
+  } else {
+    const r = spawnSync('ps', ['-o', 'pid=,lstart=,command=', '-p', ids.join(',')], { encoding: 'utf8', windowsHide: true });
+    for (const line of (r.stdout ?? '').split(/\r?\n/)) {
+      const m = /^\s*(\d+)\s+(\S.*)$/.exec(line);
+      if (m) out.set(Number(m[1]), m[2].trim());
+    }
+  }
+  return out;
 }
-/** A recorded process that is still the one this file recorded; a record with no identity is never verified. */
-const verified = (e) => alive(e.pid) && Boolean(e.identity) && identity(e.pid) === e.identity;
+/**
+ * A check for a set of recorded processes, made from one identity lookup: true for a process that is still the one this file
+ * recorded. A record with no identity, or one whose PID now has another identity, is never verified.
+ */
+function verifier(entries) {
+  const found = identities(entries.filter((e) => alive(e.pid)).map((e) => e.pid));
+  return (e) => alive(e.pid) && Boolean(e.identity) && found.get(Number(e.pid)) === e.identity;
+}
 /** Readiness: any answer below 500 from the URL. A refused connection or a timeout is "not yet". */
 async function ready(url) {
   if (!url) return true;
@@ -116,7 +137,7 @@ function start(p, unset) {
     child.once('spawn', () => {
       child.unref();
       fs.closeSync(fd);
-      resolve({ name: p.name, pid: child.pid, identity: identity(child.pid), log, ready: p.ready ?? null, port: p.port ?? null, startedAt: new Date().toISOString() });
+      resolve({ name: p.name, pid: child.pid, identity: identities([child.pid]).get(child.pid) ?? null, log, ready: p.ready ?? null, port: p.port ?? null, startedAt: new Date().toISOString() });
     });
   });
 }
@@ -125,8 +146,9 @@ async function up() {
   const { list, unset } = loadConfig();
   const state = readState();
   const started = [];
+  const same = verifier(state.processes);
   for (const p of list) {
-    let entry = state.processes.find((x) => x.name === p.name && verified(x));
+    let entry = state.processes.find((x) => x.name === p.name && same(x));
     if (entry) console.log(`${p.name}: already running (pid ${entry.pid})`);
     else {
       state.processes = state.processes.filter((x) => x.name !== p.name);
@@ -158,7 +180,8 @@ async function up() {
 }
 /** A failed `up` leaves nothing it started running. */
 async function abort(started, state, message) {
-  for (const e of [...started].reverse()) if (verified(e)) await stopPid(e.pid);
+  const ok = verifier(started);
+  for (const e of [...started].reverse()) if (ok(e)) await stopPid(e.pid);
   state.processes = state.processes.filter((x) => !started.some((s) => s.pid === x.pid));
   writeState(state);
   console.error(message);
@@ -167,10 +190,17 @@ async function down() {
   const state = readState();
   if (!state.processes.length) console.log('stack: nothing recorded as running');
   const left = [];
+  const ok = verifier(state.processes);
   for (const e of [...state.processes].reverse()) {
     if (!alive(e.pid)) console.log(`${e.name}: stopped (pid ${e.pid})`);
-    else if (!verified(e)) console.log(`${e.name}: pid ${e.pid} is not the recorded process; not signalled`);
-    else {
+    else if (!ok(e)) {
+      // A live PID whose identity cannot be confirmed is never signalled, and its record stays until the owner gives it up.
+      if (argv.includes('--forget-unverified')) console.log(`${e.name}: pid ${e.pid} is not the recorded process; record dropped, not signalled`);
+      else {
+        left.push(e);
+        console.log(`${e.name}: pid ${e.pid} is not the recorded process; not signalled (record kept: check it, then \`down --forget-unverified\`)`);
+      }
+    } else {
       await stopPid(e.pid);
       if (alive(e.pid)) left.push(e);
       console.log(`${e.name}: ${alive(e.pid) ? `pid ${e.pid} did not stop` : `stopped (pid ${e.pid})`}`);
@@ -183,9 +213,10 @@ async function status() {
   const { list } = loadConfig();
   const state = readState();
   const rows = [];
+  const ok = verifier(state.processes);
   for (const p of list) {
     const e = state.processes.find((x) => x.name === p.name);
-    const running = Boolean(e && verified(e));
+    const running = Boolean(e && ok(e));
     rows.push({ name: p.name, pid: e?.pid ?? null, running, ready: running ? await ready(p.ready) : false, url: p.ready ?? null, port: p.port ?? null });
   }
   if (argv.includes('--json')) console.log(JSON.stringify(rows));
@@ -195,7 +226,7 @@ async function status() {
 }
 
 if (!['up', 'down', 'status'].includes(command)) {
-  console.log('usage: npm run stack -- up | down | status [--config <file>] [--json]');
+  console.log('usage: npm run stack -- up | down [--forget-unverified] | status [--config <file>] [--json]');
   process.exit(command ? 1 : 0);
 }
 try {

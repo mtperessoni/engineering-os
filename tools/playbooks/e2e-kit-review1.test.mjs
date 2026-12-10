@@ -75,16 +75,41 @@ test('stack records each process\'s identity and never signals a PID whose ident
     assert.equal(status.status, 1);
     assert.match(status.stdout, /fake: stopped/);
     const down = stack('down');
+    assert.equal(down.status, 1, 'a live PID it cannot confirm is reported, not forgotten');
     assert.match(down.stdout, /fake: pid \d+ is not the recorded process; not signalled/);
     assert.ok(alive(stranger.pid), 'the unverified PID is never killed');
-    assert.ok(!fs.existsSync(path.join(state, 'stack.json')), 'its record is dropped');
+    assert.ok(fs.existsSync(path.join(state, 'stack.json')), 'its record is kept');
     // A record with no identity (written before the check existed) is unverified too.
     fs.writeFileSync(path.join(state, 'stack.json'), JSON.stringify({ processes: [{ name: 'fake', pid: stranger.pid }] }));
-    stack('down');
+    assert.equal(stack('down').status, 1);
+    assert.ok(alive(stranger.pid));
+    // The owner can give such a record up explicitly; the process is still not signalled.
+    const forget = node([path.join(kit, 'scripts', 'stack.mjs'), 'down', '--forget-unverified'], { env: { ...process.env, E2E_STATE_DIR: state } });
+    assert.equal(forget.status, 0);
+    assert.ok(!fs.existsSync(path.join(state, 'stack.json')));
     assert.ok(alive(stranger.pid));
   } finally {
     stranger.kill();
     if (ownPid && alive(ownPid)) process.kill(ownPid);
+    rm(kit);
+  }
+});
+
+test('stack looks the identities of all recorded PIDs up in one call, not one process per PID', T, () => {
+  const kit = kitWith('e2e-kit-batch-', ['stack.mjs']);
+  const state = path.join(kit, 'state');
+  const strangers = [0, 1, 2].map(() => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true }));
+  try {
+    put(kit, 'stack.config.json', JSON.stringify({ processes: ['a', 'b', 'c'].map((name) => ({ name, command: process.execPath })) }));
+    fs.mkdirSync(state, { recursive: true });
+    fs.writeFileSync(path.join(state, 'stack.json'), JSON.stringify({ processes: ['a', 'b', 'c'].map((name, i) => ({ name, pid: strangers[i].pid, identity: 'x' })) }));
+    const log = path.join(kit, 'lookups.log');
+    const r = node([path.join(kit, 'scripts', 'stack.mjs'), 'status'], { env: { ...process.env, E2E_STATE_DIR: state, E2E_STACK_LOG_LOOKUPS: log } });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /a: stopped[\s\S]*b: stopped[\s\S]*c: stopped/);
+    assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['lookup 3 pid(s)']);
+  } finally {
+    for (const s of strangers) s.kill();
     rm(kit);
   }
 });
@@ -283,10 +308,56 @@ test('closeWorktree resolves a catalog.md conflict by regenerating it, keeps bot
   }
 });
 
+test('closeWorktree regenerates catalog.md only when it is the generated form; an old single-table catalog is never overwritten', T, () => {
+  const kit = learnKit();
+  const base = tmp('e2e-kit-runs3-');
+  const wt = path.join(base, 'run');
+  const OLD = '# Kit catalog: demo\n\n## Areas\n\n| Area tag | Screens and routes |\n|---|---|\n| `x` | `/x` |\n';
+  try {
+    put(kit, 'catalog.md', OLD);
+    git(kit, 'add', '.');
+    git(kit, 'commit', '-q', '-m', 'old catalog');
+    fs.mkdirSync(path.join(kit, 'node_modules'));
+    assert.equal(openWorktree(kit, wt, 'run/r1'), 0);
+    put(wt, 'areas/y.md', AREA('y', 'y/**'));
+    git(wt, 'add', '.');
+    git(wt, 'commit', '-q', '-m', 'run adds an area');
+    assert.equal(closeWorktree(kit, wt, 'run/r1'), 0);
+    assert.equal(fs.readFileSync(path.join(kit, 'catalog.md'), 'utf8'), OLD, 'the old catalog is untouched');
+    assert.equal(git(kit, 'log', '--format=%s', '-1').stdout.trim(), 'run adds an area', 'no regenerated catalog commit');
+    // A conflict in a catalog that is not generated stops with the file named.
+    assert.equal(openWorktree(kit, path.join(base, 'run2'), 'run/r2'), 0);
+    put(path.join(base, 'run2'), 'catalog.md', `${OLD}| \`x\` | run |\n`);
+    git(path.join(base, 'run2'), 'commit', '-qam', 'run edit');
+    put(kit, 'catalog.md', `${OLD}| \`x\` | kit |\n`);
+    git(kit, 'commit', '-qam', 'kit edit');
+    const errors = [];
+    const original = console.error;
+    console.error = (m) => errors.push(String(m));
+    try {
+      assert.equal(closeWorktree(kit, path.join(base, 'run2'), 'run/r2'), 1);
+    } finally {
+      console.error = original;
+    }
+    assert.match(errors.join('\n'), /conflict in catalog\.md/);
+    git(path.join(base, 'run2'), 'rebase', '--abort');
+  } finally {
+    git(kit, 'worktree', 'prune');
+    rm(base);
+    rm(kit);
+  }
+});
+
 // ---- 7. the docs no longer describe the old catalog -----------------------------------------------------------------
 
 test('the skill and the kit docs point to areas/<tag>.md and brief, not to the old catalog tables', T, () => {
   const read = (p) => fs.readFileSync(path.join(DIR, p), 'utf8');
+  // Review round 2: what a run writes while it proves, and the last mentions of the catalog's tables.
+  assert.doesNotMatch(read('SKILL.md'), /it writes only `specs\/tickets\/<KEY>\/`/);
+  assert.match(read('SKILL.md'), /through `npm run learn`, the facts it learns/);
+  assert.doesNotMatch(read('references/catalog.md'), /the catalog's test data/);
+  assert.doesNotMatch(read('references/ui-traps.md'), /Locator traps|the catalog has no line|into a catalog\b/);
+  assert.match(read('references/ui-traps.md'), /areas\/<tag>\.md/);
   assert.doesNotMatch(read('references/catalog.md'), /Locator traps:[^\n]*`catalog\.md`|Areas: tag[^\n]*`catalog\.md`/);
   assert.match(read('references/catalog.md'), /areas\/<tag>\.md/);
   assert.match(read('SKILL.md'), /`areas\/<tag>\.md`/);

@@ -1,8 +1,8 @@
 # Traps past runs paid for
 
-Read when: `build` or `harvest` writes a kit's Locator traps, or a run's red is not the assertion and the catalog has no line for it. Each trap cost an audited run time (plan 067's audit of 815 runner invocations, and the 37 traps one project's 249 run specs recorded).
+Read when: `build` or `harvest` writes a kit's traps (the Traps section of its `areas/<tag>.md` files), or a run's red is not the assertion and the area's brief has no line for it. Each trap cost an audited run time (plan 067's audit of 815 runner invocations, and the 37 traps one project's 249 run specs recorded).
 
-Each trap has one home. A trap of a capability lives in that capability's doc, which every kit carries, and this file keeps the rest. Neither is copied into a catalog. The catalog's Locator traps keep only the traps specific to the project: this project's locator for a widget trap below, or a trap no generic doc names.
+Each trap has one home. A trap of a capability lives in that capability's doc, which every kit carries, and this file keeps the rest. Neither is copied into an area file. The Traps of the project's `areas/<tag>.md` (and `areas/all.md`) keep only the traps specific to the project: this project's locator for a widget trap below, or a trap no generic doc names.
 
 Contents: 1 Environment · 2 Login, session and tenant · 3 UI library widgets · 4 Waits and network · 5 Data and time · 6 Harness
 

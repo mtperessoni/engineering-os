@@ -17,7 +17,14 @@ const TEMPLATE = path.join(DIR, 'assets', 'kit-template');
 const read = (rel) => fs.readFileSync(path.join(DIR, rel), 'utf8');
 const node = (args, opts = {}) => spawnSync(process.execPath, args, { encoding: 'utf8', windowsHide: true, ...opts });
 const tmp = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-const rm = (d) => fs.rmSync(d, { recursive: true, force: true });
+// A killed child can hold its folder for a moment on Windows: retry the removal.
+const rm = (d) => {
+  try {
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch {
+    /* a temp folder a child still holds is the OS's to clean; it must not hide the test's own failure */
+  }
+};
 const freePort = () =>
   new Promise((resolve) => {
     const s = net.createServer().listen(0, '127.0.0.1', () => {
