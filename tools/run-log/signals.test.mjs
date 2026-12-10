@@ -51,6 +51,11 @@ test('specReruns: a batch whose list file is gone takes its specs from the run\'
   assert.equal(specReruns([a], {}).total, 0);
 });
 
+test('batchesOf: reads the record verify.mjs writes, whose specs are keyed by path', T, () => {
+  const line = JSON.stringify({ id: 'r-batch-1', repo: 'r', kind: 'plain', head: 'h', ts: 't1', cmd: 'Spec rows', specs: { 'specs/x/a.spec.ts': { status: 'fail' }, 'specs/x/b.spec.ts': { status: 'pass' } }, flaky: [] });
+  assert.deepEqual(batchesOf(line), [{ ts: 't1', specs: ['a.spec.ts', 'b.spec.ts'] }]);
+});
+
 test('specReruns: a loop variable or template is not a spec name', T, () => {
   const a = agent('m', 'm', bash(1, 'foreach ($f in $list) { .\\scripts\\run.ps1 specs/$f.spec.ts }'), bash(2, 'foreach ($f in $list) { .\\scripts\\run.ps1 specs/$f.spec.ts }'), bash(3, 'Set-Content specs/${name}.spec.ts "x"'));
   assert.equal(specReruns([a]).specs.length, 0);
