@@ -17,17 +17,23 @@ Status: draft v3, waiting for the owner's yes. Size L ([R-DEL-05]): a step 0 and
 
 A playbook is a contract, plus know-how read on demand. [sketch-bug-resolution.md](sketch-bug-resolution.md) is today's heaviest playbook in this shape: 46 lines, every outcome it requires kept.
 
+The shape is the one `docs/standards/playbook-authoring/outcome-contract.md` §1 now states (updated 2026-12-11 from the research refresh, [research.md](research.md)):
+
 | Part | What it holds | Default size |
 |---|---|---|
+| Description | What it produces, when to use it, when not (the nearest neighbour) | one paragraph |
 | Goal and why | Where the run arrives, and why | 2 sentences |
 | Done when | The outcomes the run proves, and the evidence each leaves | about 5 items |
-| Never | What must not happen, beyond the always-loaded rules | a few lines |
+| Hard limits | What must not happen beyond the always-loaded rules, each with its reason and mechanism | a few lines |
+| Gotchas | Traps a capable model still falls into: what, why, what works, and an origin tag `(plan 061)` | about 8 |
 | Stops | Where the owner decides | about 2 |
-| Gotchas | Traps a capable model still falls into, each with one clause of reason | about 8 |
-| Know-how | One-line pointers to on-demand references for hard-won methods | one line each |
+| Know-how | One line per reference, each with its condition ("read X when …") | one line each |
+| Example | One worked example of the hardest judgment | optional |
 
-- **No step list and no phase files.** Order, the subagent split, what to read and how to word sheets are the model's call. A know-how reference may give a default; it never prescribes.
-- **Frontmatter is the Agent Skills spec: `name` and `description`.** A `model:` line is added only if S6a proves it holds. Bindings come from the project file.
+- **No phase files; no step list unless the order validates.** The order, the subagent split, what to read and how to word sheets are the model's call. A short ordered checklist is allowed only where the order itself carries a validation (vendor guidance, research B4). A know-how reference may give a default; it never prescribes.
+- **`SKILL.md` well under about 5,000 tokens,** because after a compaction the harness re-attaches only the first 5,000 tokens of each skill. Gotchas and know-how conditions stay in `SKILL.md`.
+- **The skill's success measure lives in `evals/<name>/README.md`**, never in run text: what success means, the targets, and the cases and field metrics that read them.
+- **Frontmatter: `name` and `description` carry the trigger.** A `model:` or `effort:` line is added only if S6a proves it holds. Bindings come from the project file.
 - **Sizes are reported targets, never a check that fails** (owner memory "light skills, no size caps").
 
 ## Why (evidence)
@@ -94,7 +100,10 @@ Measured on 2026-12-11 from three sources: project `a`'s derived run lines (clos
    - A cut that would change behaviour becomes a gotcha or know-how, or stays.
 
    Each slice's commit message lists its cuts by class, and the review checks them.
-5. **Prove by ablation, sized for one owner.** The eval cases a slice touches run k=2 per arm, old text against new, and the slice reports their cost. A cut with no eval case behind it is limited to restated, history and dead text. The field guards are the last net.
+5. **Prove by ablation, as the vendors and our evaluation standard say.**
+   - The eval cases a slice touches run three trials on each of three arms: the new text, the old text, and no skill. They run on the models the playbook runs on: a Sonnet main thread and Opus subagents. Each slice reports the cost.
+   - A cut with no eval case behind it is limited to restated, history and dead text.
+   - The field guards are the last net.
 6. **Report, do not block.** The ship-gate proof refuses. The safety refusals (outward, credential, owner words) refuse if the owner keeps them (D13). Everything else reports.
 7. **Group changes and measure them.** Changes ship in releases, each tagged as a cohort; a new rule enters only with a measured gain (EFF-29).
 8. **Untouched:**
@@ -114,8 +123,8 @@ Measured on 2026-12-11 from three sources: project `a`'s derived run lines (clos
 | D6 | No fixed release window. Changes are grouped into releases, each a git tag read as a cohort. | Yes | S9 |
 | D7 | The tools to retire, from S8's usage count. | After S8 | S8 |
 | D8 | Keep the ship-gate proof as a refusing check, with `proof.mjs` following D1. | Keep | S2b |
-| D9 | **Retire the PRD layer.**<br>- `docs/prd/` goes to `docs/archive/prd/`.<br>- The PRD standard and its "PRD first" step are withdrawn.<br>- The `tools/prd/` site goes with D7. | Yes | S2c |
-| D10 | **Two tiers of rules.**<br>- About 15 rules stay always-loaded, the ones that are limits or the run's contract: R-SCOPE-01 (scaled by size), R-SCOPE-03, R-PROOF-01 (absorbing R-TEST-01 and R-TEST-02), R-EVID-01, R-ASK-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-03, R-SAFE-01, R-ACCT-01, R-PROJ-01, R-TEST-03, R-LANG-01, and a one-line R-OPS-02.<br>- These go to `docs/standards/working-defaults.md` (read on demand): R-DEL-01, R-DEL-02, R-DEL-03, R-DEL-05, R-REV-01's round cap (the review itself stays in R-PROOF-01), R-AGT-01, R-AGT-02, R-CTX-01, R-PROG-01, R-LEARN-01.<br>- These become gotchas where their trigger is: R-TEST-05 in the e2e-kit and browser know-how; R-EDIT-01 and R-SSOT-01 in the authoring standard. | Yes | S1 |
+| D9 | **Remove the PRD layer** (the owner's yes, 2026-12-11).<br>- `docs/prd/`, `docs/standards/playbook-prd.md` and the `tools/prd/` site are removed; git history keeps them.<br>- The "PRD first" step goes with them.<br>- The helpers `/product-html` imported from the site move into `tools/product-html/`.<br>- The `playbooks/product` skill, which writes product PRDs, stays. | Yes, approved | S2c |
+| D10 | **Two tiers of rules.**<br>- About 15 rules stay always-loaded, the ones that are limits or the run's contract: R-SCOPE-01 (scaled by size), R-SCOPE-03, R-PROOF-01 (absorbing R-TEST-01 and R-TEST-02), R-EVID-01, R-ASK-01, R-OUT-01, R-GIT-01, R-OPS-01, R-OPS-03, R-SAFE-01, R-ACCT-01, R-PROJ-01, R-TEST-03, R-LANG-01, and a one-line R-OPS-02.<br>- These go to `docs/standards/working-defaults.md` (planned, read on demand): R-DEL-01, R-DEL-02, R-DEL-03, R-DEL-05, R-REV-01's round cap (the review itself stays in R-PROOF-01), R-AGT-01, R-AGT-02, R-CTX-01, R-PROG-01, R-LEARN-01.<br>- These become gotchas where their trigger is: R-TEST-05 in the e2e-kit and browser know-how; R-EDIT-01 and R-SSOT-01 in the authoring standard. | Yes | S1 |
 | D11 | **Lanes from runs, not text.** The cockpit draws lanes from ledger events, not skill text. Evidence is named by outcome, not step number. No visual element is dropped. | Yes | S2b |
 | D12 | **No policy or wording tests.**<br>- Delete `no-size-skip.test.mjs`.<br>- Replace the wording tests with frontmatter and eval checks.<br>- `check.mjs` requires only `name` and `description`. | Yes | S2b, S3, S4 |
 | D13 | **The ledger's other refusals become reports.** This covers the G1 check, the brief and cause checks, the summary and learning checks, and placeholders. The safety refusals (outward, credential, owner words) stay refusing unless the owner says otherwise. | Yes, keep the safety three | S2b |
@@ -130,7 +139,7 @@ Static targets are read from the repository. Field targets are read on each rele
 |---|---|---|
 | Always-loaded rule text | 30 rules, about 2.5k tokens | about 15 rules, about 1.2k tokens |
 | `docs/prd/` | 55k words, 272 rules | archived |
-| Plan or EFF citations in runtime text | 203 | 0 |
+| Plan or EFF citations in runtime text | 203, many inside incident narratives | origin tags on gotchas only; no narratives |
 | Wording assertions in skill tests | 186 in the two main skills | 0 |
 | A run's playbook reading (transcript `playbook-read`; `phase.mjs` as proxy) | proxy: feature about 97k, bug about 142k | about half or less |
 | Bug-resolution `SKILL.md` plus its phase files | 13.5k bytes plus about 14k words | about the sketch's size plus know-how read on demand |
@@ -197,6 +206,9 @@ Each slice is one delivery: its own decision sheet ([R-SCOPE-01]), one independe
      - §5 drops origins from runtime text.
    - `playbooks/_shared/run-contract.md` splits into a core that every run reads (paths, the ledger calls, the progress line) and know-how read on its trigger.
    - The other shared files are cut by class.
+   - Status (2026-12-11):
+     - Done: `outcome-contract.md` §1, §5, §6 and Sources, from the research.
+     - Left in this slice: reconcile the rest of the authoring standard with the no-step-list and Know-how pieces (`README.md`, `writing-steps.md`, `templates/SKILL.md.tmpl`, `definition-of-done.md` PB-DOD-08, and `eval-types.md` LC-12 and LC-14, which still assume phase tables and steps).
    - **Done when:**
      - the template is in the standard;
      - the commit lists each cut by class;
@@ -211,12 +223,12 @@ Each slice is one delivery: its own decision sheet ([R-SCOPE-01]), one independe
      - each change has a unit test red at its base;
      - the ship gate refuses an unmet bar per risk class in a test;
      - the cockpit's tests are green with every lane drawn.
-4. **S2c Retire the PRD layer** (about 45 minutes, S; D9).
-   - `git mv docs/prd docs/archive/prd`.
-   - Withdraw `docs/standards/playbook-prd.md` and its links.
+4. **S2c Retire the PRD layer** (about 45 minutes, S; D9). Done 2026-12-11; review 1/5, no Critical or High, the Mediums and Lows fixed.
+   - `git rm` the PRD folder, its standard and the site builder; move the builder's helpers that `/product-html` uses.
+   - Fix the breaks and dead links of [prd-removal-analysis.md](prd-removal-analysis.md); move its runtime items and metric items to their homes.
    - Each skill's `eos-origin` goes; its history is already in `changes/`.
    - Any PRD open question still live moves to the plan that takes it up.
-   - **Done when:** no file outside `docs/archive/` links to `docs/prd/`, and `check.mjs` is clean.
+   - **Done when:** no file outside `changes/` and `docs/decisions/` names the removed PRD folder, and `check.mjs` is clean.
 5. **S5 Records diet** (about 2 h, M; code).
    - Build a table of every record write with its consumer, and whether a transcript holds the same fact.
    - A record with no consumer, or one a transcript holds, goes. Each cut says where the fact lives.
@@ -234,7 +246,7 @@ Each slice is one delivery: its own decision sheet ([R-SCOPE-01]), one independe
    - The wording tests become frontmatter and eval checks.
    - QA's spec writing may start beside the review when the risk rating calls for e2e.
    - Two outcome cases are added where the evals lack them: plan scope against the ticket, and ship verdict honesty.
-   - **Done when:** the cases of `evals/feature-development/` pass at k=2 per arm, and the cuts are listed by class.
+   - **Done when:** the cases of `evals/feature-development/` pass at k=3 on the three arms of principle 5, and the cuts are listed by class.
 7. **S4a bug-resolution: contract and reproduction** (about 2 h, M).
    - Start from [sketch-bug-resolution.md](sketch-bug-resolution.md).
    - `references/phases/*` go. `reproduction.md` and `diagnosis.md` stay as know-how, cut by class.
@@ -242,7 +254,7 @@ Each slice is one delivery: its own decision sheet ([R-SCOPE-01]), one independe
 8. **S4b bug-resolution: fix to finish** (about 2 h, M).
    - The fix, review, proof, ship and finish know-how is cut by class.
    - Two outcome cases are added, since today's evals cover only reproduction: fix scope with its regression test, and the ship verdict's honesty.
-   - **Done when (S4a and S4b):** the cases of `evals/bug-resolution/` pass at k=2 per arm, and the cuts are listed by class.
+   - **Done when (S4a and S4b):** the cases of `evals/bug-resolution/` pass at k=3 on the three arms of principle 5, and the cuts are listed by class.
 
 ### R3: execution
 
@@ -265,7 +277,7 @@ Each slice is one delivery: its own decision sheet ([R-SCOPE-01]), one independe
 12. **S7b** e2e-kit, product, product-ticket, product-html.
 13. **S7c** doc-audit, run-audit, alert-resolution, housekeeping, cron.
     - About 2 h each.
-    - **Done when:** the target shape is met; the cuts are listed by class; the eval cases pass at k=2 where they exist.
+    - **Done when:** the target shape is met; the cuts are listed by class; the eval cases pass at k=3 on the three arms where they exist.
 
 ### Any time
 
@@ -290,7 +302,7 @@ About 25 h over about 14 sessions.
 ## Done when
 
 1. The always-loaded rules hold limits and the run's contract only, with the safety rules unchanged. `docs/prd/` is archived. No runtime text cites a plan or EFF number.
-2. Every playbook has the target shape, with its cuts listed by class. Every playbook with eval cases passes them at k=2 per arm, including the new fix and ship cases.
+2. Every playbook has the target shape, with its cuts listed by class. Every playbook with eval cases passes them at k=3 on the three arms of principle 5, including the new fix and ship cases.
 3. The tools changed for D1, D2, D8, D11, D12, D13 and the records diet each have a unit test red at its base. The full suite is green at each release's HEAD.
 4. The audits of the release cohorts fill the Targets table, with no guard dropped beyond its interval.
 
@@ -307,7 +319,7 @@ About 25 h over about 14 sessions.
 
 | Risk | Guard |
 |---|---|
-| A cut removes behaviour a run needed | Cuts listed by class and reviewed; eval cases at k=2 per arm, with new fix and ship cases; an unevaluated cut is limited to restated, history and dead text; the field guards |
+| A cut removes behaviour a run needed | Cuts listed by class and reviewed; eval cases at k=3 on three arms (new, old, no skill), with new fix and ship cases; an unevaluated cut is limited to restated, history and dead text; the field guards |
 | The model takes a worse path without steps | The must-survive list in the contract (a second reader confirms the reproduction; the symptom only in the brief; noisy loops in a subagent; a fresh diagnosis); gotchas; know-how one read away |
 | D1 lets a regression ship | The regression test is always required; the rating is checked by the review and answered by the owner; escaped defects are read by risk class |
 | Ad-hoc sessions lose a moved default | The token-saving default (R-OPS-02) stays always-loaded; the rest are named where their trigger is |
@@ -349,3 +361,22 @@ About 25 h over about 14 sessions.
   - frontmatter reduced to the spec;
   - the inventories cut to refusals and readers;
   - the bug-resolution sketch added (46 lines).
+- 2026-12-11: the owner approved removing the PRD layer (D9) and asked that the skills follow current best practice and stay functional after it.
+  - A research refresh ([research.md](research.md), 27 sources read) found that we already comply with about 17 practices. It also found 7 divergences and 11 gaps. Taken:
+    - the description says what the skill produces and when not to use it;
+    - an Example piece;
+    - know-how pointers with conditions;
+    - gotchas keep a short origin tag (build to delete needs it);
+    - a short ordered checklist is allowed where order validates;
+    - `SKILL.md` stays under about 5k tokens for compaction;
+    - the success measure lives in `evals/<name>/README.md`;
+    - evals run with and without the skill, at k=3, on the models that run it;
+    - trigger sets;
+    - which references a run reads.
+  - `outcome-contract.md` §1, §5, §6 and Sources were updated with these.
+  - The PRD removal analysis ([prd-removal-analysis.md](prd-removal-analysis.md)) found:
+    - 7 hard breaks (`tools/product-html/` imports `tools/prd/build.mjs`; a layout test; the size-skip test; two retrieval cases);
+    - soft breaks;
+    - 2 runtime items with no home (doc-audit's estimate, ticket-tester's non-goal);
+    - 35 metric items to move to `evals/<name>/README.md`.
+  - All of it is handed to S2c.

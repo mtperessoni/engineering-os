@@ -240,7 +240,7 @@ export function readRun(loc, { cache, phases, skipped }) {
     else if (e.kind === 'review') marks.push({ ts: e.ts, kind: 'review', lane, label: `review r${e.round}`, result: e.result, detail: `C${e.critical} H${e.high} M${e.medium} L${e.low}` });
     else if (e.kind === 'process') marks.push({ ts: e.ts, kind: 'process', lane, label: `process ${e.event} (${e.pid ?? e.task_id})` });
   }
-  // Lanes the PRD does not name (a playbook without a PRD, or an unexpected prefix) are added in order of use.
+  // Lanes the playbook SKILL.md headings do not name (an unexpected prefix) are added in order of use.
   for (const m of marks) if (m.lane && !lanes.some((l) => l.key === m.lane)) lanes.push({ key: m.lane, title: m.lane });
 
   // Processes started and not stopped (R-OPS-01); `kept` closes one too (plan 050, a machine-wide service).
@@ -251,7 +251,7 @@ export function readRun(loc, { cache, phases, skipped }) {
   }
   const lastGate = [...events].reverse().find((e) => e.kind === 'gate');
   const status = String(s.status ?? 'unknown');
-  // `sheet` on a human gate line comes with plan 012 (RUN-ART); absent, the sheet is the file handoff.open names, or
+  // `sheet` on a human gate line comes with plan 012; absent, the sheet is the file handoff.open names, or
   // the first sheet the run folder holds. Its numbered choices and its "Answer like …" line say what the owner owes.
   const open = arr(s.handoff?.open).map(String);
   // Plan 024: a gate the ledger shows waiting, with no answer line after it, waits even when state.yaml lags behind (a
@@ -262,7 +262,7 @@ export function readRun(loc, { cache, phases, skipped }) {
   const ledgerWaits = lastGate?.result === 'waiting' && !CLOSED.has(status) && !answeredAfter(lastGate);
   const stateBehind = Boolean(ledgerWaits && !WAITING.has(status));
   const waiting = WAITING.has(status) || ledgerWaits ? { gate: lastGate?.result === 'waiting' ? lastGate.id : (s.next ?? null), sheet: lastGate?.result === 'waiting' ? str(lastGate.sheet) : null, since: lastGate?.result === 'waiting' ? lastGate.ts : s.updated ?? null, open } : null;
-  // Plan 012 (RUN-ART): `sheet` is a kind whose file is sheets/<kind>.md; an exception stop (X-INFO, X-SCOPE, …) has no
+  // Plan 012: `sheet` is a kind whose file is sheets/<kind>.md; an exception stop (X-INFO, X-SCOPE, …) has no
   // file and asks in handoff.open.
   const kindFile = (k) => (!k ? null : /\.md$/.test(k) ? k : `sheets/${k}.md`);
   // Plan 023 slice 6: the gate's structured ask (run contract §4), kept only when the contract's own check passes.

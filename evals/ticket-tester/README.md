@@ -27,3 +27,16 @@ The case grades outcomes only: the verdict, which criteria the run found met and
 An arm holds when, grader by grader, it passes in no fewer trials than the other arm; a total score can hide a lost outcome. Two trials per arm show a large drop, not a small one: a grader that splits 1 to 2 is a reason to run two more trials, not a result. Write the scores, the failed graders with their cause and the cost to a `RESULTS.md` beside this file, dated, with the two refs compared.
 
 The expected cost is about 4 to 9 M tokens of summed context and 30 to 60 minutes per trial (probable, from the size of the playbook's reads and a browser run of four criteria, two states and a base rerun; no trial has run yet).
+
+## How we know it works
+
+- **Baseline** (first field run, 0.2.0, 2026-11-07, a ticket spanning a front end and its backend-for-front-end): about 5 hours to the last result, about 2 hours of work, 217 model calls, 43.1 M cache-read tokens; the 0.3.0 target on such a run is one owner question before P2, about 1 hour of work and about 100 calls. No scan of standalone QA sessions exists.
+- **Field metrics** (`tools/run-state/kpi.mjs` plus the tester's): owner turns per run (target 1), ask rate, row coverage (target 100 % or `not run` with a reason), false FAIL rate, escapes (defects later reported on a passed ticket), wall minutes. Targets other than owner turns and row coverage are to be set from the first runs.
+- **Eval coverage**: `verdict/` covers an unmet criterion, a design difference and a regression. Not covered: no design link, a test already red at the base, an existing test contradicting a criterion, a rule boundary, a merged PR, a shared environment, a branch moving mid-run, an implementer test green at the base, a new spec green at the base, an unreachable external service.
+- **Open**: whether accessibility is a default front-end check.
+
+## Trigger set
+
+Asks that start this playbook (a ticket whose implementation exists, to be tested): "testa a ABC-123 e garante que todos os ACs estão implementados"; "roda os e2e e confirma que build e testes estão verdes para esse PR"; "valida a API dessa tarefa e vê se os testes do projeto batem com os ACs"; "confere se o layout está igual ao design"; "QA this PR against its ticket"; "/ticket-tester ABC-123"; "retesta a ABC-123" after a fix of an earlier run's findings. It is reached by its command, not invoked by the model on its own.
+
+Near misses that belong to a neighbour: build or change the behaviour goes to feature-development; a defect (a failed QA check, a regression, a production error) goes to bug-resolution; reading a teammate's PR and commenting goes to pr-review; answering review comments on the owner's own PR goes to pr-feedback. A ticket whose feature run is still open is covered by that run's final verification.

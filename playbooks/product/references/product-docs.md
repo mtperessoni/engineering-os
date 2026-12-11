@@ -1,6 +1,6 @@
 # Product documents standard
 
-> Load this when you start a product, write or change a PRD, TRD, ADR or orchestration plan, or must decide whether a change needs a document. Parts: [prd](prd.md), [trd-and-adr](trd-and-adr.md), [orchestration](orchestration.md). Not for playbook PRDs under `docs/prd/` (Core's `docs/standards/playbook-prd.md` keeps that). Canonical in the `product` playbook's `references/`, so the installed playbook carries it into any repository. Change class C0.
+> Load this when you start a product, write or change a PRD, TRD, ADR or orchestration plan, or must decide whether a change needs a document. Parts: [prd](prd.md), [trd-and-adr](trd-and-adr.md), [orchestration](orchestration.md). Canonical in the `product` playbook's `references/`, so the installed playbook carries it into any repository. Change class C0.
 
 Documents exist to **guide** work, never to be updated for its own sake. One rule governs the rest: **the unit of change is the requirement row**, and most changes touch no document at all (§4).
 

@@ -42,7 +42,7 @@ Written in English by the closer (`shared/closer-brief.md`), or by the session t
 - **DoD**: the table of §2.
 - **Claims**: each labelled as run-contract §7 says.
 
-The timeline and the deviations are not hand-written (RUN-ART-14): phases and minutes are `node "$EOS_CORE/tools/run-log/log.mjs" phases <run>`, deviations the ledger's `deviation: true` lines, hygiene `ledger.mjs validate <run>`. The report adds only the rework (review rounds, steps taken back, failed gates), when there is any.
+The timeline and the deviations are not hand-written: phases and minutes are `node "$EOS_CORE/tools/run-log/log.mjs" phases <run>`, deviations the ledger's `deviation: true` lines, hygiene `ledger.mjs validate <run>`. The report adds only the rework (review rounds, steps taken back, failed gates), when there is any.
 
 Defaults, side effects and time are told once, in `final-message.md` (§5), never here. Not done and Next are written here, as the `## Not done` and `## Next` sections the cockpit reads; the final message takes them from here.
 
@@ -54,7 +54,7 @@ A run writes no lessons and no `learning` entry ([R-LEARN-01]): `run-audit` read
 
 ## 5. Close the run
 
-Right after G-LEARN, and on every exit that ends the run: `final-message.md` (below, drafted by the closer, which also ran its label check), then set `status:`, set `next: END`, run `validate`, write the run note from `work/run-note-draft.txt` ([R-LEARN-01], with `--candidate` when chosen; none under an evaluation override), then print the message. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting a new run, and a closed run that lacks a core file (RUN-ART-02).
+Right after G-LEARN, and on every exit that ends the run: `final-message.md` (below, drafted by the closer, which also ran its label check), then set `status:`, set `next: END`, run `validate`, write the run note from `work/run-note-draft.txt` ([R-LEARN-01], with `--candidate` when chosen; none under an evaluation override), then print the message. `validate` fails a run whose G-LEARN passed while its status is still open, because an open run would be resumed by the next invocation instead of starting a new run, and a closed run that lacks a core file.
 - `done`: every DoD item of the playbook is met (or not applicable as the playbook says) and no exit fired. Not done may still hold out-of-scope findings, Lows left under the Lows-stop rule, and outward items answered C: those go to Next and leave the run done.
 - `partial`: a DoD item is unmet, or an exit fired (`X-DEP`, `X-BUDGET`, a handoff, and the rest of `shared/exceptions.md`).
 - `abandoned`: the owner stopped it.

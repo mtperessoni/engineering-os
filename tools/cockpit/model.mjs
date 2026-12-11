@@ -1,6 +1,6 @@
 // cockpit read model (plan 010, PRD changes/010-orchestrator-cockpit/prd.md). Node >= 24, no dependencies.
 // Pure projection: reads the live session registry, the live transcripts, the run-log digests and notes, the run
-// state and ledger, the project registry, the lesson inbox and the PRD phase names, and returns one JSON snapshot.
+// state and ledger, the project registry, the lesson inbox and the SKILL.md phase headings, and returns one JSON snapshot.
 // It writes nothing anywhere (CKP-PRIN-01). Every file is parsed once per mtime and size (CKP-NFR-03); an unreadable
 // file is listed under `skipped` and never fails the snapshot (CKP-NFR-04).
 import fs from 'node:fs';
