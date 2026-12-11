@@ -995,3 +995,86 @@ test('plan 069 S4-3: coverageCounts reads a Coverage list item as the real G1 re
     assert.equal(line.fidelity_questions, 1);
   } finally { fs.rmSync(f.base, { recursive: true, force: true }); }
 });
+
+// Plan 083 S1: a deviation the owner answered is the owner's choice, not the run's first failure.
+test('plan 083: firstFailure skips a deviation with an owner answer since the previous gate', T, () => {
+  const dev = { kind: 'step', step: 'P2.3', result: 'pass', deviation: true, ts: '2026-11-02T10:41:00Z' };
+  assert.equal(firstFailure(entries([dev])), null, 'the go-ahead answer sits between G1.1 and the deviation');
+  const g2 = { kind: 'gate', id: 'G2.1', result: 'pass', ts: '2026-11-02T10:40:00Z' };
+  assert.deepEqual(firstFailure(entries([g2, dev])), { last_pass: 'G2.1', first_fail: 'P2.3 (deviation)' }, 'no answer since G2.1');
+  const ans = { kind: 'answer', sheet: 'X-SCOPE', item: 1, verbatim: 'A', ts: '2026-11-02T10:40:30Z' };
+  assert.equal(firstFailure(entries([g2, ans, dev])), null);
+  assert.deepEqual(firstFailure(entries([g2, ans, dev, { kind: 'gate', id: 'G3.1', result: 'fail', ts: '2026-11-02T10:50:00Z' }])), { last_pass: 'G2.1', first_fail: 'G3.1' });
+});
+
+// Plan 083 S1: R-SCOPE-01 counts "a commit or a change to a tracked file"; git classes each early edit.
+test('plan 083: classifyEdits classes early edits as new, ignored, tracked, outside or gone, by git', T, async () => {
+  const { classifyEdits } = await import('./collect.mjs');
+  const dirs = new Set(['c:/r/e2e/t', 'c:/r/src', 'c:/r', 'c:/r/node_modules/x', 'c:/plain', 'c:/locked']);
+  const exists = (d) => dirs.has(d.toLowerCase()); // a Windows file system ignores case
+  const calls = [];
+  const git = (args, cwd) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'rev-parse') return cwd.toLowerCase().startsWith('c:/r') ? { status: 0, stdout: 'C:/r\n' }
+      : cwd === 'C:/locked' ? { status: 128, stdout: '', stderr: 'fatal: detected dubious ownership in repository' }
+        : { status: 128, stdout: '', stderr: 'fatal: not a git repository (or any of the parent directories): .git' };
+    if (args[0] === 'check-ignore') return { status: args.at(-1).startsWith('node_modules/') ? 0 : 1, stdout: '' };
+    if (args[0] === 'log') return { status: 0, stdout: args.at(-1) === 'src/a.ts' ? '2026-10-01T00:00:00+00:00\n' : args.at(-1) === 'e2e/t/late.spec.ts' ? '2026-11-03T00:00:00+00:00\n' : '' };
+    return { status: 1, stdout: '' };
+  };
+  const at = '2026-11-02T10:23:00Z';
+  const out = classifyEdits([
+    { ts: at, path: 'C:/r/e2e/t/repro.spec.ts' }, // no commit adds it: new
+    { ts: at, path: 'C:/r/e2e/t/late.spec.ts' }, // added by a commit after the edit: new when edited
+    { ts: at, path: 'c:/r/src/a.ts' }, // added before the edit: tracked (case-insensitive drive)
+    { ts: at, path: 'C:/r/node_modules/x/i.js' },
+    { ts: at, path: 'C:/plain/notes.md' }, // a folder no repository holds
+    { ts: at, path: 'C:/gone-tree/src/b.ts' }, // its folder was removed
+    { ts: at, path: 'C:/locked/c.ts' }, // git refused the folder: unclassed, never free
+    { ts: at, path: '(shell)', shell: true },
+  ], { git, exists });
+  assert.deepEqual(out.map((e) => e.cls), ['new', 'new', 'tracked', 'ignored', 'outside', 'gone', undefined, undefined]);
+  assert.equal(calls.filter((c) => c.startsWith('rev-parse')).length, 5, 'one rev-parse per folder');
+});
+
+test('plan 083: R-SCOPE-01 passes new and ignored early files, fails a tracked edit, keeps a gone or shell write unknown', T, () => {
+  const at = '2026-11-02T10:23:00Z';
+  const v = (edits) => contractVerdicts({ ...base, entries: entries(), edits })['R-SCOPE-01'];
+  const ok = v([{ ts: at, path: 'C:/r/e2e/t/repro.spec.ts', cls: 'new' }, { ts: at, path: 'C:/r/node_modules/x', cls: 'ignored' }, { ts: at, path: 'C:/plain/n.md', cls: 'outside' }]);
+  assert.equal(ok.v, 'pass');
+  assert.match(ok.why, /3 untracked or ignored file\(s\)/);
+  const bad = v([{ ts: at, path: 'C:/r/e2e/t/repro.spec.ts', cls: 'new' }, { ts: at, path: 'C:/r/src/a.ts', cls: 'tracked' }]);
+  assert.equal(bad.v, 'fail');
+  assert.match(bad.why, /1 tracked file\(s\) edited before the go-ahead answer \(first: a\.ts at/);
+  assert.equal(v([{ ts: at, path: 'C:/gone/b.ts', cls: 'gone' }]).v, 'unknown');
+  assert.equal(v([{ ts: at, path: 'C:/r/a.spec.ts', cls: 'new' }, { ts: at, path: '(shell)', shell: true }]).v, 'unknown', 'a shell write with no path stays unknown');
+});
+
+test('plan 083: transcriptEdits does not count a node_modules junction, the Orca harness home or a quoted script path; a detached switch still writes', T, () => {
+  const sh = (ts, command, name = 'Bash') => JSON.stringify({ timestamp: ts, message: { content: [{ type: 'tool_use', name, input: { command } }] } });
+  const lines = [
+    sh('2026-11-02T10:01:00Z', String.raw`New-Item -ItemType Junction -Path C:\r-repro\node_modules -Target C:\r\node_modules | Out-Null`, 'PowerShell'),
+    sh('2026-11-02T10:02:00Z', 'git -C "C:/r-repro" switch --detach origin/dev 2>&1 | tail -2'),
+    sh('2026-11-02T10:03:00Z', 'S=C:/Users/x/AppData/Roaming/orca/claude-profiles/abc/home/skills/bug; R=C:/Projects/eos-vault/p/run; node - "$S/assets/brief.md" "$R/subagents/brief.md" <<\'EOF\'\nconst fs=require("fs");fs.writeFileSync(process.argv[3], fs.readFileSync(process.argv[2],"utf8"));\nEOF'),
+    sh('2026-11-02T10:04:00Z', 'R=C:/Projects/eos-vault/p/run; node "C:/core/tools/run-state/ledger.mjs" append "$R" --batch - <<\'EOF\'\nstep {"step":"S1"}\nEOF\nnode -e "require(\'fs\').writeFileSync(process.argv[1], \'x\')" "$R/state.yaml"'),
+    sh('2026-11-02T10:05:00Z', 'git switch --detach main -- src/a.js; echo x > src/b.js'), // still writes src/b.js
+  ];
+  const out = transcriptEdits(lines, { exclude: ['C:/Projects/eos-vault', 'C:/Users/x/.claude'], env: { HOME: 'C:/Users/x' } });
+  // A detached checkout rewrites the tracked files of its tree, which may be the shared one (review round 1).
+  assert.deepEqual(out.map((e) => e.ts), ['2026-11-02T10:02:00Z', '2026-11-02T10:05:00Z']);
+});
+
+test('plan 083: transcriptEdits marks a file the run created (its Write result) and its later edits as new', T, () => {
+  const use = (ts, id, name, file) => JSON.stringify({ timestamp: ts, message: { content: [{ type: 'tool_use', id, name, input: { file_path: file } }] } });
+  const res = (ts, id, text) => JSON.stringify({ timestamp: ts, message: { content: [{ type: 'tool_result', tool_use_id: id, content: text }] } });
+  const lines = [
+    use('2026-11-02T10:05:00Z', 'u0', 'Edit', 'C:/r/e2e/a.spec.ts'), // before its creation: not known to be new
+    use('2026-11-02T10:10:00Z', 'u1', 'Write', 'C:/r/e2e/a.spec.ts'),
+    res('2026-11-02T10:10:01Z', 'u1', 'File created successfully at: C:/r/e2e/a.spec.ts (file state is current)'),
+    use('2026-11-02T10:11:00Z', 'u2', 'Edit', String.raw`C:\r\e2e\a.spec.ts`), // a Windows path names the same file
+    use('2026-11-02T10:12:00Z', 'u3', 'Write', 'C:/r/src/b.ts'),
+    res('2026-11-02T10:12:01Z', 'u3', [{ type: 'text', text: 'The file C:/r/src/b.ts has been updated successfully.' }]),
+    use('2026-11-02T10:13:00Z', 'u4', 'Edit', 'C:/r/src/c.ts'),
+  ];
+  assert.deepEqual(transcriptEdits(lines).map((e) => e.cls), [undefined, 'new', 'new', undefined, undefined]);
+});

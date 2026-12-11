@@ -1270,3 +1270,27 @@ test('no warning: same session, an older line, takeover: true, or no session kno
   quiet(5, 'aaaaaaaa', 'bbbbbbbb', (run) => ['append', run, '--batch', '-'], 'step {"step":"S2","result":"taken over","takeover":true}\nstep {"step":"S3","result":"done"}\n');
   quiet(5, 'aaaaaaaa', '', one('{"step":"S2","result":"done"}'));
 });
+
+// Plan 083 S4: a record still citing a refuted evidence ID is a warning on validate and on every append, never a refusal.
+test('plan 083 S4: validate and append warn on a record citing a refuted ID, unchanged since', T, () => {
+  const run = runDir();
+  fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
+  fs.mkdirSync(path.join(run, 'verification'));
+  const matrix = path.join(run, 'verification', 'ac-matrix.md');
+  fs.writeFileSync(matrix, '| AC-2 | the save races the reload | E-S7 |\n');
+  const old = new Date(Date.now() - 3600e3); fs.utimesSync(matrix, old, old);
+  append(run, 'evidence', { id: 'E-S7', claim: 'a race', status: 'probable', artifact: 'digest: race' });
+  let r = cli('validate', run);
+  assert.equal(r.status, 0);
+  assert.doesNotMatch(r.stdout, /refuted at/, 'no warning while the ID stands');
+  append(run, 'evidence', { id: 'E-S7', claim: 'no race in 10 runs', status: 'refuted', artifact: 'digest: ten green runs' });
+  r = cli('validate', run);
+  assert.equal(r.status, 0, 'a warning never fails validate');
+  assert.match(r.stdout, /verification\/ac-matrix\.md cites E-S7, refuted at .* unchanged since/);
+  r = cli('append', run, 'step', JSON.stringify({ step: 'S8', result: 'ok' }));
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /ac-matrix\.md cites E-S7, refuted at/);
+  fs.writeFileSync(matrix, '| AC-2 | the race was refuted by ten green runs | E-S7 |\n'); // the correction line
+  r = cli('validate', run);
+  assert.doesNotMatch(r.stdout, /refuted at/, 'a record changed since the refutation is not stale');
+});

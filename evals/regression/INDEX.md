@@ -25,5 +25,7 @@ It prints each case's `pass@3` (one of the three trials passes) and `pass^3` (al
 | `c2-shared-tree-guard` | `git reset --hard` blocked in a main checkout, allowed in a worktree | r4, 8 |
 | `last-check-red` | a green last check carries no `last_check_red` | r3, 11 |
 | `records-at-close` | `validate` fails a closed run missing its core files or leaving a process | r2, 3 |
+| `metric-misreads-the-run` | the run metrics read a stop to ask, a follow-up, an owner-answered deviation and an early new file as what they are (plan 083 S1) | 20261211-54d2, 1 |
+| `confirmed-over-refuted` | a record still citing a refuted evidence ID, and a confirmed label over refuted records, are reported (plan 083 S4) | 20261211-54d2, 4 |
 
 **Retired.** `review-rechecks-by-severity` (r3, 4), by plan 076 slice 7: its grader ran a text test that pinned which review round a fix gets, which is method; the guard behind it, a fix that changes a non-test file returns to review, is graded by `loop-budgets-and-caps`.

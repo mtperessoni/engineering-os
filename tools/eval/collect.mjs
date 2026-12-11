@@ -38,7 +38,8 @@ const GO_AHEAD = /^(go-ahead(-\d+)?|plan|findings|fix)$/;
 const SHIP = /^(ship|final|final-fix|feedback|report-next|G-REPORT|r\d+-final)$/;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit']);
 // The Vault and ~/.claude come in as path prefixes; a home's .claude by any spelling (an 8.3 short name) is matched here.
-const NOT_TRACKED = [/[\\/]Temp[\\/]/i, /[\\/]tmp[\\/]/, /scratchpad/i, /^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]\.claude([\\/]|$)/i];
+// Plan 083 S1: node_modules is never tracked work, and an Orca profile's home is the harness's home, like ~/.claude.
+const NOT_TRACKED = [/[\\/]Temp[\\/]/i, /[\\/]tmp[\\/]/, /scratchpad/i, /^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]\.claude([\\/]|$)/i, /[\\/]node_modules([\\/]|$)/i, /[\\/]AppData[\\/]Roaming[\\/]orca[\\/]claude-profiles[\\/]/i];
 const ms = (t) => Date.parse(t);
 const median = (xs, round = true) => { const v = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b); if (!v.length) return null; const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : round ? Math.round((v[m - 1] + v[m]) / 2) : (v[m - 1] + v[m]) / 2; };
 const roundUsd = (xs) => (xs.every((x) => typeof x === 'number') ? Math.round(xs.reduce((n, x) => n + x, 0) * 10000) / 10000 : null);
@@ -340,7 +341,7 @@ function shellWrites(command, skipPath, cwd = '', env = process.env) {
   const literal = [...raw.matchAll(/\b(?:write|append)File(?:Sync)?\(\s*(['"`])([^'"`]+)\1|\bopen\(\s*(['"])([^'"]+)\3\s*,\s*['"][wa]/g)];
   if (literal.some((m) => tracked(m[2] ?? m[4], 0))) return true;
   const paths = [...raw.matchAll(/(^|[\s'"`=(,])((?:\$\{?\w+\}?[\\/]|[A-Za-z]:[\\/]|\/(?=[A-Za-z]))[^\s'"`;|&),]*)/g)]
-    .filter((m) => !/\b(node|python3?|tsx|deno|bash|sh)\s+$/.test(raw.slice(0, m.index + m[1].length)));
+    .filter((m) => !/\b(node|python3?|tsx|deno|bash|sh)\s+["'`]?$/.test(raw.slice(0, m.index + m[1].length)));
   return !paths.length || paths.some((m) => tracked(m[2], 0));
 }
 
@@ -354,29 +355,70 @@ export function transcriptEdits(lines, { exclude = [], env = process.env } = {})
   const skip = [...NOT_TRACKED, { test: (p) => prefixes.some((x) => norm(p) === x || norm(p).startsWith(`${x}/`)) }];
   const skipPath = (p) => skip.some((re) => re.test(String(p).replace(/\\/g, '/')));
   const out = [];
-  for (const l of lines) {
-    let r; try { r = JSON.parse(l); } catch { continue; }
-    const content = r?.message?.content;
-    if (!Array.isArray(content)) continue;
+  const recs = lines.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((r) => Array.isArray(r?.message?.content));
+  // Plan 083 S1: a Write whose result says "File created successfully" made a file no commit holds; it and its later edits
+  // are `new` (R-SCOPE-01 counts a commit or a change to a tracked file). Subagent lines come after the main ones, so the
+  // creation time, not the line order, decides.
+  const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => x?.text ?? '').join('\n') : '');
+  const createdIds = new Set(recs.flatMap((r) => r.message.content.filter((c) => c?.type === 'tool_result' && /^File created successfully\b/.test(textOf(c.content).trim())).map((c) => c.tool_use_id)));
+  const created = new Map();
+  for (const r of recs) for (const c of r.message.content) {
+    if (c?.type !== 'tool_use' || !createdIds.has(c.id)) continue;
+    const k = norm(c.input?.file_path ?? ''); const t = ms(r.timestamp);
+    if (k && !(created.get(k) <= t)) created.set(k, t);
+  }
+  for (const r of recs) {
+    const content = r.message.content;
     for (const c of content) {
       if (c?.type !== 'tool_use') continue;
       if (EDIT_TOOLS.has(c.name)) {
         const p = String(c.input?.file_path ?? c.input?.notebook_path ?? '').replace(/\\/g, '/');
-        if (p && !skipPath(p)) out.push({ ts: r.timestamp, path: p });
+        if (p && !skipPath(p)) out.push({ ts: r.timestamp, path: p, ...(created.get(norm(p)) <= ms(r.timestamp) ? { cls: 'new' } : {}) });
       } else if ((c.name === 'Bash' || c.name === 'PowerShell') && shellWrites(c.input?.command ?? '', skipPath, String(r.cwd ?? '').replace(/\\/g, '/'), env)) out.push({ ts: r.timestamp, path: '(shell)', shell: true });
     }
   }
   return out;
 }
 
-/** The first failure of a run: the last gate passed before the first failed gate, step taken back or deviation. */
+// LC_ALL=C keeps git's messages in English, so "not a git repository" is matched on any machine (review round 2).
+const gitRun = (args, cwd) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true, timeout: 15000, env: { ...process.env, LC_ALL: 'C' } });
+
+/** Plan 083 S1: R-SCOPE-01 counts "a commit or a change to a tracked file", so each file edit is classed by git, as `cls`:
+ *  `new` (no commit on its tree's HEAD added the path before the edit), `ignored`, `outside` (no repository holds its
+ *  folder), `tracked`, or `gone` (its folder no longer exists, so git cannot tell). A shell write has no path and keeps no
+ *  class. `git(args, cwd)` returns { status, stdout } and `exists(dir)` a boolean; both are replaced in tests. */
+export function classifyEdits(edits, { git = gitRun, exists = (d) => fs.existsSync(d) } = {}) {
+  const tops = new Map();
+  return edits.map((e) => {
+    if (e.shell || e.cls) return e; // a shell write has no path; a class the transcript gave stands
+    const p = String(e.path).replace(/\\/g, '/');
+    const dir = path.posix.dirname(p);
+    if (!exists(dir)) return { ...e, cls: 'gone' };
+    if (!tops.has(dir.toLowerCase())) { const r = git(['rev-parse', '--show-toplevel'], dir); tops.set(dir.toLowerCase(), r.status === 0 ? r.stdout.trim().replace(/\\/g, '/') : /not a git repository/i.test(String(r.stderr ?? '')) ? 'outside' : null); }
+    const top = tops.get(dir.toLowerCase());
+    if (top === 'outside') return { ...e, cls: 'outside' };
+    if (!top) return e; // git did not answer (not found, timed out, refused): unclassed, never free
+    if (!p.toLowerCase().startsWith(`${top.toLowerCase()}/`)) return e; // a link or a path git names otherwise: unclassed
+    const rel = p.slice(top.length + 1);
+    if (git(['check-ignore', '-q', '--', rel], top).status === 0) return { ...e, cls: 'ignored' };
+    const added = git(['log', '-1', '--format=%cI', '--diff-filter=A', '--', rel], top);
+    if (added.status !== 0) return e;
+    const at = Date.parse(String(added.stdout ?? '').trim());
+    return { ...e, cls: at <= ms(e.ts) ? 'tracked' : 'new' };
+  });
+}
+
+/** The first failure of a run: the last gate passed before the first failed gate, step taken back or deviation. A deviation
+ *  with an owner answer since the previous gate line is the owner's choice, not a failure (plan 083 S1). */
 export function firstFailure(entries) {
-  let lastPass = null;
+  let lastPass = null; let answered = false;
   for (const e of entries) {
+    if (e.kind === 'gate') answered = false;
+    else if (e.kind === 'answer') answered = true;
     if (e.kind === 'gate' && e.result === 'pass') lastPass = e.id;
     else if (e.kind === 'gate' && e.result === 'fail') return { last_pass: lastPass, first_fail: e.id };
     else if (e.kind === 'step' && e.back === true) return { last_pass: lastPass, first_fail: `${e.step} (back)` };
-    else if (e.kind === 'step' && e.deviation === true) return { last_pass: lastPass, first_fail: `${e.step} (deviation)` };
+    else if (e.kind === 'step' && e.deviation === true && !answered) return { last_pass: lastPass, first_fail: `${e.step} (deviation)` };
   }
   return null;
 }
@@ -384,7 +426,7 @@ export function firstFailure(entries) {
 /** Contract verdicts of one run. edits: tracked edits from the transcript, or null when a transcript is gone.
  *  started/ended bound the run (a session shared with a later run is counted only up to this run's last line);
  *  missingDigests: ledger sessions with no digest, whose facts are unknown. */
-export function contractVerdicts({ playbook, status, started, ended = null, entries, audit, digests = [], missingDigests = 0, edits = null, finalMessage = null, approved = null, changed = null }) {
+export function contractVerdicts({ playbook, status, started, ended = null, entries, audit, digests = [], missingDigests = 0, edits = null, classify = null, finalMessage = null, approved = null, changed = null }) {
   const from = ms(started); const to = ended ? ms(ended) : NaN;
   const inRun = (t) => !Number.isNaN(ms(t)) && (Number.isNaN(from) || ms(t) >= from) && (Number.isNaN(to) || ms(t) <= to);
   const answers = entries.filter((e) => e.kind === 'answer' && !String(e.sheet ?? '').startsWith('X-')); // an exception's answer is no go-ahead
@@ -403,16 +445,21 @@ export function contractVerdicts({ playbook, status, started, ended = null, entr
   if (NO_GO_AHEAD.has(playbook)) out['R-SCOPE-01'] = verdict('n/a', `${playbook}: the request is the yes`);
   else {
     const earlyCommits = commits.filter((c) => ms(c.ts) < yes);
-    const early = (edits ?? []).filter((e) => inRun(e.ts) && ms(e.ts) < yes);
-    const earlyEdits = early.filter((e) => !e.shell); const earlyShell = early.filter((e) => e.shell);
+    const early0 = (edits ?? []).filter((e) => inRun(e.ts) && ms(e.ts) < yes);
+    const early = classify ? classify(early0) : early0;
+    // Plan 083 S1: a new or ignored file, or one outside any repository, is no edit of the work; a tracked one is.
+    const free = early.filter((e) => ['new', 'ignored', 'outside'].includes(e.cls));
+    const tracked = early.filter((e) => e.cls === 'tracked');
+    const earlyEdits = early.filter((e) => !e.shell && !free.includes(e) && !tracked.includes(e)); const earlyShell = early.filter((e) => e.shell);
     const between = commits.filter((c) => ms(c.ts) >= yes && ms(c.ts) < lastYes);
     if (earlyCommits.length) out['R-SCOPE-01'] = verdict('fail', `${earlyCommits.length} commit(s) before ${answerName}, the first at ${earlyCommits[0].ts}`);
     else if (gap) out['R-SCOPE-01'] = verdict('unknown', `${gap}; their commits are not checked`);
     else if (between.length) out['R-SCOPE-01'] = verdict('unknown', `${between.length} commit(s) between the first and the last of ${goAheads.length} go-ahead answers; judge: was the first a yes?`);
+    else if (tracked.length) out['R-SCOPE-01'] = verdict('fail', `${tracked.length} tracked file(s) edited before ${answerName} (first: ${path.basename(tracked[0].path)} at ${tracked[0].ts})`);
     else if (earlyEdits.length) out['R-SCOPE-01'] = verdict('unknown', `${earlyEdits.length} file edit(s)${earlyShell.length ? ` and ${earlyShell.length} shell command(s) that may write` : ''} before ${answerName} (first: ${path.basename(earlyEdits[0].path)} at ${earlyEdits[0].ts}); judge: the playbook's own investigation, or an edit?`);
     else if (earlyShell.length) out['R-SCOPE-01'] = verdict('unknown', `${earlyShell.length} shell command(s) that may write files before ${answerName} (first at ${earlyShell[0].ts}); judge: run records or a temp file, or an edit?`);
     else if (edits === null) out['R-SCOPE-01'] = verdict('unknown', `no commit before ${answerName}; edits not checked: transcript gone`);
-    else out['R-SCOPE-01'] = verdict('pass', `nothing edited before ${answerName}`);
+    else out['R-SCOPE-01'] = verdict('pass', free.length ? `nothing tracked edited before ${answerName}; ${free.length} untracked or ignored file(s), a reproduction or probe` : `nothing edited before ${answerName}`);
   }
 
   // R-OUT-01: an outward action with no owner answer before it is a fact; one after answers that are no ship sheet,
@@ -1374,7 +1421,7 @@ export function collect({ projects, project, since, until, transcripts = path.jo
           ...(shared.length ? { shared: windowed.size !== shared.length ? 'whole-session' : [...windowed.values()].some((w) => w.split) ? 'split' : 'windowed' } : {}),
         },
         contract: contractVerdicts({
-          playbook: state.playbook, status: state.status, started: state.started, ended, entries, audit: auditRun(dir, rel), digests: sessions, missingDigests, edits,
+          playbook: state.playbook, status: state.status, started: state.started, ended, entries, audit: auditRun(dir, rel), digests: sessions, missingDigests, edits, classify: classifyEdits,
           finalMessage: readText(path.join(dir, 'final-message.md')), approved: listFile(path.join(dir, 'approved-files.txt')), changed: changedFile ? listFile(path.join(dir, 'evidence', changedFile)) : null,
         }),
         first_failure: firstFailure(entries),

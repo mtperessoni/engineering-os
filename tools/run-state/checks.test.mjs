@@ -529,3 +529,43 @@ test('g1: hyper\'s standing pass is never the owner\'s answer, assumed or not; a
   // Review round 2: other words on a standing line of a hyper run are still the mode's.
   assert.match(g1Of('faithful-exact', { ...swapped, 'ledger.jsonl': () => mode + answerLine({ sheet: 'preflight', item: '2', verbatim: 'hyper: recommended', standing: true }) }).join('\n'), /PRE-2 .*no owner answer/, 'any standing line once the mode is on');
 });
+
+// Plan 083 S4 (audit case 4): a record that still cites an evidence ID whose newest ledger line is `refuted`, unchanged since
+// the refutation, states a cause that was shown false (run contract §4, R-ART-01).
+test('refutedCitations: a record citing a refuted ID unchanged since the refutation is named; a corrected one is not', T, async () => {
+  const { refutedCitations } = await import('./checks.mjs');
+  const run = tmp();
+  for (const d of ['verification', 'sheets', 'evidence']) fs.mkdirSync(path.join(run, d));
+  const write = (rel, text, at) => { const f = path.join(run, rel); fs.writeFileSync(f, text); fs.utimesSync(f, at, at); };
+  const before = new Date('2026-12-08T10:00:00Z'); const after_ = new Date('2026-12-08T12:00:00Z');
+  write('verification/ac-matrix.md', '| AC-2 | the race between save and reload | E-S7 |\n', before);
+  write('sheets/final.md', 'AC-2 holds: the save races the reload (confirmed, E-S7)\n', before);
+  write('sheets/plan.md', 'AC-1 holds (confirmed, E-S3)\n', before);
+  write('evidence/S7-recheck.md', 'The race did not reproduce in 10 runs; E-S7 is refuted.\n', after_);
+  write('report.md', 'The race was ruled out (confirmed, E-S7).\n', after_);
+  const entries = [
+    { kind: 'evidence', id: 'E-S3', claim: 'AC-1', status: 'confirmed', artifact: 'evidence/S3.md', ts: '2026-12-08T09:00:00Z' },
+    { kind: 'evidence', id: 'E-S7', claim: 'a race', status: 'probable', artifact: 'evidence/S7.md', ts: '2026-12-08T09:30:00Z' },
+    { kind: 'evidence', id: 'E-S7', claim: 'no race', status: 'refuted', artifact: 'evidence/S7-recheck.md', ts: '2026-12-08T11:00:00Z' },
+  ];
+  const found = refutedCitations(run, entries);
+  assert.deepEqual(found.map((x) => x.file).sort(), ['sheets/final.md', 'verification/ac-matrix.md']);
+  assert.ok(found.every((x) => x.id === 'E-S7' && x.refutedAt === '2026-12-08T11:00:00Z'));
+  // An ID refuted and then confirmed again by a newer line is not refuted.
+  assert.deepEqual(refutedCitations(run, [...entries, { kind: 'evidence', id: 'E-S7', claim: 'race again', status: 'confirmed', artifact: 'evidence/S7b.md', ts: '2026-12-08T13:00:00Z' }]), []);
+});
+
+test('labels: a confirmed label resting only on refuted records is flagged unless the line states the refutation', T, async () => {
+  const { labelProblems, ledgerIds } = await import('./checks.mjs');
+  const known = ledgerIds([{ kind: 'evidence', id: 'E-S7', claim: 'no race', status: 'refuted', artifact: 'evidence/S7-recheck.md' }]);
+  const bad = labelProblems('AC-2 holds: the save races the reload (confirmed, E-S7)\n', known);
+  assert.match(bad.map((x) => x.why).join('\n'), /confirmed over records that are refuted/);
+  assert.deepEqual(labelProblems('The race was ruled out (confirmed, E-S7)\n', known), []);
+  assert.deepEqual(labelProblems('The race claim was refuted by ten green runs (confirmed, E-S7)\n', known), []);
+  // Review round 1: ordinary words are no refutation, and a refuted record mixed with a probable one backs nothing.
+  for (const line of ['The fix holds: the error no longer appears (confirmed, E-S7)', 'The flag returns false on expiry (confirmed, E-S7)', 'After the fix the bug did not reproduce in 10 runs (confirmed, E-S7)']) {
+    assert.match(labelProblems(`${line}\n`, known).map((x) => x.why).join('\n'), /confirmed over records that are refuted/, line);
+  }
+  const mixed = ledgerIds([{ kind: 'evidence', id: 'E-S7', status: 'refuted' }, { kind: 'evidence', id: 'E-S8', status: 'probable' }]);
+  assert.match(labelProblems('The cause is the cache (confirmed, E-S7, E-S8)\n', mixed).map((x) => x.why).join('\n'), /confirmed over records that are refuted, probable/);
+});

@@ -129,7 +129,8 @@ test('CLI: prints the D12 metrics per project, filters to one actor, and exits 2
   const cli = path.join(import.meta.dirname, 'outcomes.mjs');
   const r = spawnSync(process.execPath, [cli, '--projects', projects, '--project', 'shop', '--since', '2026-11-01', '--until', '2026-11-30'], { encoding: 'utf8', windowsHide: true });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /shop: 3 runs \(2 closed, 1 open\)/);
+  assert.match(r.stdout, /shop total: 3 runs \(2 closed, 1 open\)/);
+  assert.match(r.stdout, /shop \/ bug-resolution: 2 runs \(2 closed, 0 open\)/);
   assert.match(r.stdout, /first-pass acceptance: 50% \(1\/2\)/);
   assert.match(r.stdout, /rework: 50% \(1\/2\)/);
   assert.match(r.stdout, /failure after merge: 50% \(1\/2\)/);
@@ -183,16 +184,18 @@ test('readRuns: the escape signals come from the records: previous, the stated v
 test('outcomes: escaped defects per done run: a rerun naming the run, a failing test run on its subject, a manual check other than A', T, () => {
   const [p] = outcomes(readRuns({ projects, project: 'esc' }));
   assert.equal(p.closed, 8);
-  // done runs: 8. S1 fd-r1: rerun by fd-r2 + manual AC-1 = 2. S1 fd-r2: ticket-tester FAIL = 1.
+  // done runs: 8. S1 fd-r1: manual AC-1 = 1 (fd-r2 is its follow-up, not a defect). S1 fd-r2: ticket-tester FAIL = 1.
   // S4 bug-resolution: the tester was BLOCKED (not run): reported apart, not an escaped defect. S3: PASS WITH NOTES is no escape; the tester runs themselves are not escaped.
-  assert.deepEqual(p.escaped.by, { rerun: 1, tester: 1, manual: 1 });
+  assert.deepEqual(p.escaped.by, { tester: 1, manual: 1 });
   assert.equal(p.escaped.blocked, 1);
-  assert.deepEqual([p.escaped.defects, p.escaped.runs, p.escaped.of, p.escaped.per_run], [3, 2, 8, 0.375]);
+  assert.equal(p.follow_ups, 1, 'fd-r2 names fd-r1 as previous');
+  assert.deepEqual([p.escaped.defects, p.escaped.runs, p.escaped.of, p.escaped.per_run], [2, 2, 8, 0.25]);
   assert.deepEqual(p.escaped.detail.map((d) => [d.run.split('/').slice(-3).join('/'), d.kind, d.ref]).sort(), [
-    ['S1/runs/feature-development-r1', 'manual', 'AC-1'], ['S1/runs/feature-development-r1', 'rerun', 'feature-development-r2'],
+    ['S1/runs/feature-development-r1', 'manual', 'AC-1'],
     ['S1/runs/feature-development-r2', 'tester', 'ticket-tester-r1'],
   ].sort());
-  assert.match(formatOutcomes([p]), /escaped defects per done run: 0\.38 \(3 defects in 2 of 8 done runs; rerun 1, tester 1, manual 1; 1 tester verdict BLOCKED, not counted\)/);
+  assert.match(formatOutcomes([p]), /escaped defects per done run: 0\.25 \(2 defects in 2 of 8 done runs; tester 1, manual 1; 1 tester verdict BLOCKED, not counted\)/);
+  assert.match(formatOutcomes([p]), /follow-ups: 1/);
 });
 
 test('outcomes: a run still open, or a later run of another playbook, is no escape; no done run gives a null rate', T, () => {
@@ -200,10 +203,10 @@ test('outcomes: a run still open, or a later run of another playbook, is no esca
   const later = run({ run: 'p/tickets/S1/runs/bug-resolution-r2', playbook: 'bug-resolution', previous: 'feature-development-r1', started: '2026-11-03T10:00:00Z' });
   const [p] = outcomes([open, later]);
   assert.deepEqual([p.escaped.defects, p.escaped.of], [0, 1]);
-  assert.deepEqual(outcomes([open])[0].escaped, { defects: 0, runs: 0, of: 0, per_run: null, by: { rerun: 0, tester: 0, manual: 0 }, blocked: 0, detail: [] });
+  assert.deepEqual(outcomes([open])[0].escaped, { defects: 0, runs: 0, of: 0, per_run: null, by: { tester: 0, manual: 0 }, blocked: 0, detail: [] });
 });
 
-test('outcomes: only feature-development and bug-resolution reruns escape; a pr-review or ticket-tester rerun (previous:) is no defect', T, () => {
+test('outcomes: a later run naming `previous:` is a follow-up for every playbook, never an escaped defect (the audit judges decide whether it was a defect)', T, () => {
   const at = (n) => `2026-11-0${n}T10:00:00Z`;
   const runs = [
     run({ run: 'p/tickets/S1/runs/pr-review-r1', playbook: 'pr-review', started: at(1) }), run({ run: 'p/tickets/S1/runs/pr-review-r2', playbook: 'pr-review', previous: 'pr-review-r1', started: at(2) }),
@@ -211,5 +214,115 @@ test('outcomes: only feature-development and bug-resolution reruns escape; a pr-
     run({ run: 'p/tickets/S3/runs/bug-resolution-r1', subject: 'S3', playbook: 'bug-resolution', started: at(1) }), run({ run: 'p/tickets/S3/runs/bug-resolution-r2', subject: 'S3', playbook: 'bug-resolution', previous: 'bug-resolution-r1', started: at(2) }),
   ];
   const [p] = outcomes(runs);
-  assert.deepEqual(p.escaped.detail.map((d) => [d.run.split('/').at(-1), d.kind]), [['bug-resolution-r1', 'rerun']]);
+  assert.deepEqual(p.escaped.detail, []);
+  assert.equal(p.follow_ups, 3);
+  assert.deepEqual(p.playbooks.map((b) => [b.playbook, b.follow_ups]), [['bug-resolution', 1], ['pr-review', 1], ['ticket-tester', 1]]);
+});
+
+// --- plan 083 slice 1: three outcomes, per playbook, follow-ups, owner turns outside an answer -----------------------------
+
+const gs = (id, result, sheet) => (sheet ? { id, result, sheet } : { id, result });
+
+test('outcomes: a tester-style fail followed by a waiting line with a sheet is a stop: first-pass, stopped to ask, not rework', T, () => {
+  const [p] = outcomes([run({ run: 'p/tickets/S1/runs/ticket-tester-r1', playbook: 'ticket-tester', gates: [gs('G-PLAN', 'fail'), gs('G-ASK', 'waiting', 'plan'), gs('G-PLAN', 'pass'), gs('G-REPORT', 'pass')] })]);
+  assert.deepEqual(p.first_pass, { n: 1, of: 1, rate: 1 });
+  assert.deepEqual(p.stopped, { n: 1, of: 1, rate: 1 });
+  assert.deepEqual(p.rework, { n: 0, of: 1, rate: 0 });
+  assert.match(formatOutcomes([p]), /stopped to ask: 100% \(1\/1\)/);
+});
+
+test('outcomes: a bug-style G1 fail followed by a waiting gate with sheet repro stays visible as stopped, never rework', T, () => {
+  const [p] = outcomes([run({ run: 'p/tickets/S1/runs/bug-resolution-r1', status: 'partial', gates: [gs('G1', 'fail'), gs('G1', 'waiting', 'repro'), gs('G1', 'pass')] })]);
+  assert.deepEqual([p.stopped.n, p.rework.n, p.first_pass.n], [1, 0, 0], 'the run did not close done, so it is no first-pass');
+});
+
+test('outcomes: a real G4 fail then G4 pass is rework; a waiting line without a sheet makes no stop', T, () => {
+  const [p] = outcomes([
+    run({ run: 'r-1', gates: [gs('G4', 'fail'), gs('G4', 'pass')] }),
+    run({ run: 'r-2', subject: 'S2', gates: [gs('G4', 'fail'), gs('G4', 'waiting'), gs('G4', 'pass')] }),
+    run({ run: 'r-3', subject: 'S3', gates: [gs('G4', 'pass')] }),
+  ]);
+  assert.deepEqual(p.rework, { n: 2, of: 3, rate: 0.6667 });
+  assert.deepEqual(p.stopped, { n: 0, of: 3, rate: 0 });
+  assert.deepEqual(p.first_pass, { n: 1, of: 3, rate: 0.3333 });
+});
+
+test('outcomes: one block per playbook, sorted, then the project total; each block rates only its own runs', T, () => {
+  const [p] = outcomes([
+    run({ run: 'r-1', playbook: 'bug-resolution', gates: [gs('G4', 'fail'), gs('G4', 'pass')], cost_usd: 2 }),
+    run({ run: 'r-2', subject: 'S2', playbook: 'ticket-tester', gates: [gs('G-PLAN', 'fail'), gs('G-ASK', 'waiting', 'plan')], cost_usd: 4 }),
+    run({ run: 'r-3', subject: 'S3', playbook: 'ticket-tester', gates: [gs('G-REPORT', 'pass')], cost_usd: 6 }),
+  ]);
+  assert.deepEqual(p.playbooks.map((b) => [b.playbook, b.runs, b.first_pass.n, b.stopped.n, b.rework.n]), [['bug-resolution', 1, 0, 0, 1], ['ticket-tester', 2, 2, 1, 0]]);
+  assert.deepEqual(p.playbooks[1].cost, { median: 5, mean: 5, priced: 2, of: 2 });
+  assert.deepEqual([p.runs, p.first_pass.n, p.stopped.n, p.rework.n], [3, 2, 1, 1], 'the project total keeps the same fields');
+  const text = formatOutcomes([p]);
+  assert.ok(text.indexOf('shop / bug-resolution:') < text.indexOf('shop / ticket-tester:') && text.indexOf('shop / ticket-tester:') < text.indexOf('shop total:'));
+});
+
+test('outcomes: --actor still narrows the per-playbook view to one developer', T, () => {
+  const [p] = outcomes([run({ run: 'r-1', actor: 'a@example.invalid' }), run({ run: 'r-2', subject: 'S2', playbook: 'pr-review', actor: 'b@example.invalid' })], { actor: 'b@example.invalid' });
+  assert.deepEqual(p.playbooks.map((b) => b.playbook), ['pr-review']);
+});
+
+test('outcomes: a follow-up (a later run of the same playbook with `previous:` naming the run) is counted as a follow-up and is no escaped defect', T, () => {
+  const [p] = outcomes([
+    run({ run: 'p/tickets/S1/runs/bug-resolution-r1', gates: [gs('G4', 'pass')] }),
+    run({ run: 'p/tickets/S1/runs/bug-resolution-r2', previous: 'bug-resolution-r1', started: '2026-11-03T10:00:00Z', gates: [gs('G4', 'pass')] }),
+  ]);
+  assert.equal(p.follow_ups, 1);
+  assert.equal(p.escaped.defects, 0);
+  assert.match(formatOutcomes([p]), /follow-ups: 1/);
+});
+
+test('outcomes: the owner turns outside an answer are an upper bound beside first-pass, never inside it; a run without derived lines is absent, not zero', T, () => {
+  const [p] = outcomes([
+    run({ run: 'r-1', gates: [gs('G4', 'pass')], unprompted: 2 }),
+    run({ run: 'r-2', subject: 'S2', gates: [gs('G4', 'pass')], unprompted: 0 }),
+    run({ run: 'r-3', subject: 'S3', gates: [gs('G4', 'pass')], unprompted: null }),
+  ]);
+  assert.deepEqual(p.first_pass, { n: 3, of: 3, rate: 1 }, 'first-pass is not touched by the owner turns');
+  assert.deepEqual(p.owner_outside, { n: 1, of: 2, rate: 0.5 }, 'of = the closed runs whose derived lines were read');
+  assert.match(formatOutcomes([p]), /runs with owner turns outside an answer: 1\/2 \(upper bound\)/);
+  const [q] = outcomes([run({ run: 'r-4', gates: [gs('G4', 'pass')] })]);
+  assert.deepEqual(q.owner_outside, { n: 0, of: 0, rate: null });
+  assert.match(formatOutcomes([q]), /runs with owner turns outside an answer: n\/a \(no derived lines\)/);
+});
+
+const own = (project, subject, name, state, ledger) => {
+  const dir = path.join(projects, project, 'tickets', subject, 'runs', name);
+  w(path.join(dir, 'state.yaml'), Object.entries(state).map(([k, v]) => `${k}: ${v}\n`).join(''));
+  w(path.join(dir, 'ledger.jsonl'), ledger.join(''));
+};
+own('stp', 'S1', 'ticket-tester-r1', done('ticket-tester', 'S1', '2026-11-02T10:00:00Z'), [
+  line({ kind: 'gate', id: 'G-PLAN', result: 'fail', evidence: 'E-1' }),
+  line({ ts: '2026-11-02T10:06:00Z', kind: 'gate', id: 'G-ASK', result: 'waiting', sheet: 'plan', evidence: 'E-1' }),
+  line({ ts: '2026-11-02T10:20:00Z', kind: 'gate', id: 'G-REPORT', result: 'pass', verdict: 'PASS', evidence: 'E-1' }),
+]);
+for (const s of ['S1', 'S2', 'S3']) own('own', s, 'bug-resolution-r1', done('bug-resolution', s, '2026-11-02T10:00:00Z'), [line({ kind: 'gate', id: 'G4', result: 'pass', evidence: 'E-1' })]);
+w(path.join(projects, 'own', 'metrics', 'runs', '2026-11.jsonl'), [
+  { v: 1, run: 'own/tickets/S1/runs/bug-resolution-r1', owner: { turns: 4, unprompted: [{ ts: 'x' }] } },
+  { v: 1, run: 'own/tickets/S2/runs/bug-resolution-r1', owner: { turns: 2, unprompted: [] } },
+  { v: 1, run: 'own/tickets/S3/runs/bug-resolution-r1', owner: { turns: 2, unprompted: null } },
+].map((x) => `${JSON.stringify(x)}\n`).join(''));
+
+test('readRuns: a gate line keeps its sheet, and the owner turns outside an answer come from the derived run lines (absent stays null)', T, () => {
+  const [t] = readRuns({ projects, project: 'stp' });
+  assert.deepEqual(t.gates.map((x) => x.sheet ?? null), [null, 'plan', null]);
+  const [p] = outcomes([t]);
+  assert.deepEqual([p.first_pass.n, p.stopped.n, p.rework.n], [1, 1, 0]);
+  const o = readRuns({ projects, project: 'own' });
+  assert.deepEqual(o.map((r) => [r.run.split('/')[2], r.unprompted]), [['S1', 1], ['S2', 0], ['S3', null]]);
+  assert.equal(readRuns({ artifacts: path.join(projects, 'own', 'tickets'), project: 'own' }).every((r) => r.unprompted === null), true, 'no Vault, no derived lines');
+});
+
+test('CLI: the default output is one block per playbook, and --json carries the same per-playbook structure', T, () => {
+  const cli = path.join(import.meta.dirname, 'outcomes.mjs');
+  const r = spawnSync(process.execPath, [cli, '--projects', projects, '--project', 'own'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /own \/ bug-resolution: 3 runs/);
+  assert.match(r.stdout, /own total: 3 runs/);
+  assert.match(r.stdout, /runs with owner turns outside an answer: 1\/2 \(upper bound\)/);
+  const j = spawnSync(process.execPath, [cli, '--projects', projects, '--project', 'own', '--json'], { encoding: 'utf8', windowsHide: true });
+  assert.deepEqual(JSON.parse(j.stdout)[0].playbooks.map((b) => b.playbook), ['bug-resolution']);
 });

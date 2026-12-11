@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: metric-misreads-the-run
+suite: regression
+mode: check
+source: "run-audit case draft 1-metric-misreads-the-run.md (Vault: tickets/run-audit/runs/run-audit-20261211-54d2/work/cases/)"
+expected_outcome: |
+  The run metrics read a run as it happened (plan 083 S1): a stop to ask the owner is its own outcome, never a first-pass failure or rework; a later run of the same subject is a follow-up, not an escaped defect; owner turns outside an answer are an upper bound beside first-pass; a deviation the owner answered is no first failure; R-SCOPE-01 passes a file the run created or git ignores and fails a tracked edit before the go-ahead. A check case: no agent runs; the code graders below run in the working tree and exit 0.
