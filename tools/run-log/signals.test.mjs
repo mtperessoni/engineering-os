@@ -292,3 +292,43 @@ test('probeSpecs: a probe is matched by name token, not by a substring of anothe
   const a = agent('m', 'm', bash(1, E2E('data-explorer.spec.ts')), bash(2, E2E('probe.spec.ts')), bash(3, E2E('data-probe.spec.ts')), bash(4, E2E('explorer-panel.spec.ts')), bash(5, E2E('explore-rooms.spec.ts')));
   assert.deepEqual(probeSpecs([a]).specs.map((s) => s.spec).sort(), ['data-probe.spec.ts', 'explore-rooms.spec.ts', 'probe.spec.ts']);
 });
+
+// Plan 082: the final verification's own signals, read from a run's ledger and proof batches (no transcript).
+import { verificationSignals, formatVerification, batchRecordsOf } from './signals.mjs';
+
+test('verificationSignals: a full suite started again at one commit, a final batch repeated at one state, infra and flaky specs, cold stack starts', T, () => {
+  const proc = (command, event, ts = '2026-12-10T21:00:00Z') => ({ kind: 'process', command, event, ts });
+  const ledger = [
+    proc('verify.mjs suite fe at 33790fddf67b (full suite)', 'started'), proc('verify.mjs suite fe at 33790fddf67b (full suite)', 'stopped'),
+    proc('verify.mjs suite fe at 33790fddf67b, second full run', 'started'), proc('verify.mjs suite fe at 33790fddf67b, second full run', 'stopped'),
+    proc('verify.mjs suite --repo fe (card tree b1c03a941ae9)', 'started'),
+    proc('nx run app-client:start (card tree 53ed39721bd5, port 3000)', 'started'), proc('nx run app-client:start (card tree 53ed39721bd5, port 3000)', 'stopped'),
+    proc('nx run app-client:start (card tree 7abc98d6bb5d, port 3000)', 'started'), proc('nx run app-client:start (dev server, PORT=3001)', 'started'),
+  ];
+  const b = (id, tree, specs, extra = {}) => ({ id, repo: 'fe', kind: 'final', head: 'h', tree, fp: 'f', clean: true, specs, flaky: [], suite: { status: 'pending' }, ...extra });
+  const batches = [
+    b('fe-batch-1', 'T1', { 'a.spec.ts': { status: 'fail', infra: true }, 'b.spec.ts': { status: 'pass' } }),
+    b('fe-batch-2', 'T1', { 'a.spec.ts': { status: 'pass' }, 'b.spec.ts': { status: 'pass' } }, { flaky: ['a.spec.ts'] }),
+    b('fe-batch-3', 'T2', { 'a.spec.ts': { status: 'pass' } }),
+    b('fe-batch-4', 'T2', { 'a.spec.ts': { status: 'pass' } }),
+  ];
+  const s = verificationSignals({ ledger, batches });
+  assert.deepEqual(s.suite_reruns, { runs: 3, reruns: 1, at: ['33790fddf67b'] });
+  assert.equal(s.final_batches.total, 4);
+  assert.equal(s.final_batches.same_state_repeats, 1, 'fe-batch-4 repeats fe-batch-3 at the same tree');
+  assert.equal(s.infra_specs, 1);
+  assert.equal(s.flaky_specs, 1);
+  assert.equal(s.cold_stack_starts.total, 3);
+  assert.equal(s.cold_stack_starts.trees, 2, 'a start with no tree in its line is not counted as a tree');
+  const text = formatVerification(s).join('\n');
+  assert.match(text, /full suite runs at an unchanged commit: 1 rerun\(s\) in 3 run\(s\)/);
+  assert.match(text, /final batches: 4, repeated at an unchanged state: 1/);
+  assert.match(text, /specs failed by the command, not the spec \(infra\): 1; flaky: 1/);
+});
+
+test('verificationSignals: a run with none of these has no repeats; no data gives null', T, () => {
+  assert.equal(verificationSignals({ ledger: [], batches: [] }), null);
+  const s = verificationSignals({ ledger: [{ kind: 'process', command: 'verify.mjs suite fe at aaaaaaaaaaaa', event: 'started' }], batches: [] });
+  assert.deepEqual(s.suite_reruns, { runs: 1, reruns: 0, at: [] });
+  assert.equal(batchRecordsOf('not json\n{"id":"x","repo":"fe","kind":"final"}\n{"id":"x","repo":"fe","kind":"final","specs":{}}\n').length, 1, 'a line repeating an id replaces the earlier one');
+});

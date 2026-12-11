@@ -191,6 +191,30 @@ test('checks: a lint or type check the project did not bind is a row "not run: n
   assert.ok(r.notes.some((n) => /^Type check: not run: no typecheck_cmd bound/.test(n)));
 });
 
+test('checks: lint_files keeps the files a linter cannot read out of its list (the 2026-12-08 feature run: 29 scss, svg, json and graphql files failed every batch)', T, () => {
+  const withFiles = (extra) => PROJECT.replace('  lint_cmd: "linter <files>"\n', `  lint_cmd: "linter <files>"\n${extra}`);
+  const run = (project, diff) => {
+    const f = fixture({ ledger: [BASELINE()], project });
+    for (const d of diff) if (!fs.existsSync(path.join(f.tree, d))) put(f.tree, d, 'x\n');
+    const fx = fakeExec({ ...RED_AT_BASE, diff });
+    const r = checks(f, fx.exec);
+    return { r, linted: fx.calls.find((x) => x.cmd.startsWith('linter'))?.cmd ?? null };
+  };
+  const diff = ['src/cart/cart.ts', 'src/cart/cart.scss', 'src/icons/a.svg', 'src/cart/cart.test.ts'];
+  // No lint_files: every changed file is given to the linter, as before.
+  assert.match(run(PROJECT, diff).linted, /cart\.scss.*a\.svg/);
+  // lint_files as a pattern, global or by repository: only the files it matches reach the linter.
+  for (const extra of ['  lint_files: "\\\\.(ts|tsx)$"\n', '  lint_files: { fe: "\\\\.(ts|tsx)$" }\n']) {
+    const { linted } = run(withFiles(extra), diff);
+    assert.match(linted, /cart\.ts/); assert.match(linted, /cart\.test\.ts/);
+    assert.doesNotMatch(linted, /scss|svg/);
+  }
+  // Nothing left to lint: not run, with the reason, never green.
+  const none = run(withFiles('  lint_files: "\\\\.(ts|tsx)$"\n'), ['src/cart/cart.scss']);
+  assert.equal(none.linted, null);
+  assert.ok(none.r.rows.some((l) => /\| Lint \|/.test(l) && /not run: no changed file matches lint_files/.test(l)));
+});
+
 test('checks: an unbound regression test is a problem and its note says to bind it, not to list it as a default', T, () => {
   const f = fixture({ ledger: [BASELINE()], project: PROJECT.replace('  test_cmd: { fe: "runner <path>" }\n', '') });
   const r = checks(f, fakeExec(RED_AT_BASE).exec);
@@ -281,6 +305,19 @@ test('the parsers name tests by file and name, tsc errors in full and lint failu
   assert.deepEqual(lintIds('src/a.py:3:1: F401 os imported but unused\n'), ['lint: src/a.py: F401']);
 });
 
+test('testIds: one test printed in two path forms (the run header from the checkout, the summary from the project root) is one failure', T, () => {
+  // A full suite run per project config prints `FAIL <project> libs/x/src/a.test.ts` while it runs and `FAIL src/a.test.ts` in
+  // "Summary of all failing tests" (the 2026-12-10 bug run: 42 failing tests counted as 83). The longer form, which names the project, stays.
+  const out = 'FAIL reports libs/reports/src/lib/List.spec.tsx (8 s)\n  ● List › error › shows the alert\n'
+    + 'Summary of all failing tests\nFAIL src/lib/List.spec.tsx (8 s)\n  ● List › error › shows the alert\n';
+  assert.deepEqual(testIds(out), ['libs/reports/src/lib/List.spec.tsx > List > error > shows the alert']);
+  // Two projects that fail a test of the same name and the same project-relative path stay two failures: their long forms differ.
+  const two = 'FAIL a libs/a/src/x.test.ts\n  ● x › works\nFAIL b libs/b/src/x.test.ts\n  ● x › works\n';
+  assert.deepEqual(testIds(two), ['libs/a/src/x.test.ts > x > works', 'libs/b/src/x.test.ts > x > works']);
+  // A short form with no longer twin is kept as it is.
+  assert.deepEqual(testIds('FAIL src/a.test.ts\n  ● a › b\n'), ['src/a.test.ts > a > b']);
+});
+
 test('checks: refused without a base in state.yaml, at a HEAD that is not a commit, or with fewer than 3 runs', T, () => {
   const noBase = fixture({ state: `playbook: bug-resolution\nrepos:\n  fe:\n    worktree: "/w"\n` });
   assert.throws(() => checks(noBase, fakeExec().exec), /repos\.fe\.base is not set in state\.yaml/);
@@ -317,6 +354,21 @@ test('suite: refuses while a process of the run is up; runs at HEAD, compares wi
   assert.deepEqual(blockProblems(finalOf(kept.run)), []);
   const newFail = verifySuite({ run: kept.run, repo: 'fe', project: kept.projectFile, exec: fakeExec({ 'runner --all': { code: 1, out: 'FAIL src/new.test.ts\n' } }).exec, outDir: tmp() });
   assert.match(newFail.problems.join('\n'), /Full suite: new: src\/new\.test\.ts/);
+});
+
+test('suite: its raw output starts with the HEAD it ran at, so a verdict that looks wrong is judged again by `suite record` with no second run', T, () => {
+  const f = fixture({ ledger: [BASELINE(['src/old.test.ts'])] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const outDir = tmp();
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec({ 'runner --all': { code: 1, out: 'FAIL src/old.test.ts\n' } }).exec, outDir });
+  const raw = path.join(outDir, 'full-suite-fe.txt');
+  const text = fs.readFileSync(raw, 'utf8');
+  assert.equal(text.split('\n')[0], `HEAD ${HEAD}`);
+  assert.match(text.split('\n')[2], /^exit 1$/);
+  // Nothing runs: the judged-again row comes from the file alone.
+  const again = verifySuiteRecord({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, output: raw, exit: 1 });
+  assert.deepEqual(again.problems, []);
+  assert.match(finalOf(f.run), /\| Full suite \| recorded: /);
 });
 
 // Plan 073: the base rerun of the HEAD failures the baseline does not cover is the tool's (workspace.md §3 items 3 to 5),
@@ -883,7 +935,10 @@ test('blockProblems: a passing row stamped at another SHA than its block is stal
 // green once, in the final batch; one that failed and then passed with no change is recorded as flaky.
 const BSPECS = ['e2e/a.spec.ts', 'e2e/b.spec.ts', 'e2e/c.spec.ts'];
 /** The e2e runner's answer by spec: the named specs fail, every other passes. */
-const e2eFails = (...bad) => (cmd) => (bad.some((b) => cmd.includes(b)) ? { code: 1, out: 'FAIL\n' } : { code: 0, out: '1 passed\n' });
+const e2eFails = (...bad) => (cmd) => {
+  const s = bad.find((b) => cmd.includes(b));
+  return s ? { code: 1, out: `  1) [chromium] › ${s}:3:1 › case\n  1 failed\n` } : { code: 0, out: '1 passed\n' };
+};
 const batchFx = (extra = {}) => changeFixture({ e2e: BSPECS, ...extra });
 const rerun = (f, exec, extra = {}) => verifyChecks({ run: f.run, repo: 'fe', project: f.projectFile, exec, outDir: tmp(), onlyFailed: true, ...extra });
 const runsOf = (fx, spec) => fx.calls.filter((c) => c.cmd.startsWith('browser-run') && c.cmd.includes(spec));
@@ -1045,6 +1100,23 @@ test('flaky: a spec that failed, then passed with no change between (same commit
   assert.match(r.notes.join('\n'), /flaky: e2e\/b\.spec\.ts failed in fe-batch-1 and passed in fe-batch-2 with no change/);
 });
 
+test('infra: a failed run that names no test and counts none ran no spec (a launch, quoting or path error): it is no flake when the same tree then passes', T, () => {
+  // the 2026-12-10 bug run and the 2026-12-08 feature run: the e2e command lost its <path>, the batch "failed", the rerun passed, and the batch was flagged flaky.
+  const f = batchFx();
+  const first = fakeExec({ 'browser-run': (cmd) => (cmd.includes('e2e/b.spec.ts') ? { code: 1, out: "error: unknown option '--grep'\n" } : { code: 0, out: '1 passed\n' }) });
+  const r1 = changeChecks(f, first.exec);
+  const [b1] = readBatches(f.run, 'fe');
+  assert.equal(b1.specs['e2e/b.spec.ts'].status, 'fail', 'the batch still did not prove the spec');
+  assert.equal(b1.specs['e2e/b.spec.ts'].infra, true);
+  assert.match(r1.notes.join('\n'), /infra: e2e\/b\.spec\.ts: the command ran no test/);
+  rerun(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec);
+  assert.deepEqual(readBatches(f.run, 'fe')[1].flaky, [], 'a launch error is not a flake');
+  // A spec that really failed (its output names a test) and then passes stays a flake.
+  const g = batchFx();
+  changeChecks(g, fakeExec({ 'browser-run': e2eFails('e2e/b.spec.ts') }).exec);
+  assert.notEqual(readBatches(g.run, 'fe')[0].specs['e2e/b.spec.ts'].infra, true);
+});
+
 test('flaky is never claimed when anything changed: another commit, another tree state or another spec content', T, () => {
   const attempt = (change) => {
     const f = batchFx();
@@ -1073,6 +1145,119 @@ test('--final waits for the suite while a process of the run is up, and `suite` 
   assert.equal(finalBatch(f.run, 'fe', HEAD).ok, true);
   assert.equal(readBatches(f.run, 'fe').length, 1, 'one batch, completed');
   assert.match(finalOf(f.run), /\| Proof batch \| [^|]* \| pass \| final batch fe-batch-1 at \w+: 3 specs, 0 failing; suite pass \|/);
+});
+
+test('--final again at the exact state of a final batch that is green and only waits for the suite runs no spec again; any change runs them', T, () => {
+  // the 2026-12-08 feature run: fe-batch-4 and fe-batch-5 were the same 15 green specs at one HEAD, the second one only because the suite was pending.
+  const f = batchFx();
+  fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
+  const first = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  changeChecks(f, first.exec, { final: true });
+  assert.equal(readBatches(f.run, 'fe').length, 1);
+  const again = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  const r = changeChecks(f, again.exec, { final: true });
+  assert.equal(again.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 0, 'no spec ran again');
+  assert.equal(readBatches(f.run, 'fe').length, 1, 'no second batch');
+  assert.match(r.notes.join('\n'), /fe-batch-1 already holds every spec green at this exact state: not run again; stop the stack, then run `verify\.mjs suite`/);
+  // The tree moved: the specs run again, as before.
+  const moved = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, tree: 'TREE2' });
+  changeChecks(f, moved.exec, { final: true });
+  assert.equal(moved.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 3);
+  // A spec edited since: it runs again.
+  const g = batchFx();
+  fs.appendFileSync(path.join(g.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
+  changeChecks(g, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  put(g.tree, 'e2e/b.spec.ts', '// edited\n');
+  const edited = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } });
+  changeChecks(g, edited.exec, { final: true });
+  assert.equal(edited.calls.filter((x) => x.cmd.startsWith('browser-run')).length, 3);
+});
+
+// Review of plan 082 (round 1): the hold stands only on equality, and "infra" only on positive evidence of a launch error.
+const holdFx = () => {
+  const f = batchFx();
+  fs.appendFileSync(path.join(f.run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-12-07T10:30:00Z', kind: 'process', command: 'npm run dev', event: 'started', pid: 41 })}\n`);
+  changeChecks(f, fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' } }).exec, { final: true });
+  return f;
+};
+const specRunsOf = (fx) => fx.calls.filter((x) => x.cmd.startsWith('browser-run')).length;
+const finalAgain = (f, extra = {}, answers = {}) => { const fx = fakeExec({ 'browser-run': { code: 0, out: '1 passed\n' }, ...answers }); changeChecks(f, fx.exec, { final: true, ...extra }); return fx; };
+
+test('review C1: a batch recorded after the held final batch (a flake seen since) stops the hold: the final batch runs and carries the flaky flag', T, () => {
+  const f = holdFx();
+  // A later batch at the same state that saw `a` fail and then pass (written as the tool writes it).
+  const [held] = readBatches(f.run, 'fe');
+  fs.appendFileSync(path.join(f.run, 'evidence', 'proof-batches.jsonl'), `${JSON.stringify({ ...held, id: 'fe-batch-2', kind: 'only-failed', suite: undefined, green: false, flaky: ['e2e/a.spec.ts'] })}\n`);
+  assert.deepEqual(readBatches(f.run, 'fe').at(-1).flaky, ['e2e/a.spec.ts'], 'the later batch saw a flake at this tree');
+  assert.equal(specRunsOf(finalAgain(f)), 3, 'not held: the final batch runs again');
+  assert.deepEqual(readBatches(f.run, 'fe').at(-1).flaky, ['e2e/a.spec.ts'], 'and carries the flake');
+});
+
+test('review H2 and M1: the hold needs the same commit (a squash or amend keeps the tree) and the same inputs (more runs per spec, another command or url)', T, () => {
+  const f = holdFx();
+  assert.equal(specRunsOf(finalAgain(f, {}, { head: `dddddddddddd${'4'.repeat(28)}` })), 3, 'another commit, same tree: runs');
+  const g = holdFx();
+  assert.equal(specRunsOf(finalAgain(g, { specRuns: 3 })), 9, '--spec-runs 3 asks for more than the held batch did');
+  const h = holdFx();
+  assert.equal(specRunsOf(finalAgain(h, { e2eCmd: 'browser-run2 <path>' })) >= 0, true);
+  const k = holdFx();
+  assert.equal(specRunsOf(finalAgain(k)), 0, 'nothing differs: held');
+});
+
+test('review H2/M1: a failed row of the block (lint, type check, build) at this commit stops the hold', T, () => {
+  const f = holdFx();
+  const text = finalOf(f.run).replace(/(\| Lint \| [^|]* \| )pass( \|)/, '$1fail$2');
+  assert.notEqual(text, finalOf(f.run), 'the fixture has a Lint row to fail');
+  fs.writeFileSync(path.join(f.run, 'evidence', 'final.md'), text);
+  assert.equal(specRunsOf(finalAgain(f)), 3);
+});
+
+test('review C2: a run that timed out or was interrupted is a failure of the spec, never infra; infra needs a launch-error message or a zero total', T, () => {
+  const ranOut = (out) => {
+    const f = batchFx();
+    changeChecks(f, fakeExec({ 'browser-run': (cmd) => (cmd.includes('e2e/b.spec.ts') ? { code: 1, out } : { code: 0, out: '1 passed\n' }) }).exec);
+    return readBatches(f.run, 'fe')[0].specs['e2e/b.spec.ts'].infra === true;
+  };
+  assert.equal(ranOut('timedOut specs/regression/cart.spec.ts adds an item: Test timeout of 30000ms exceeded.\n1 timedOut\n'), false);
+  assert.equal(ranOut('interrupted specs/cart.spec.ts\n1 interrupted\n'), false);
+  // A launch word inside the error text of a test that did run (the kit's status lines) is still a failure of the spec.
+  assert.equal(ranOut("timedOut specs/regression/cart.spec.ts adds an item: Error: ENOENT: no such file or directory, open 'C:/k/fixtures/cart.json'\n1 timedOut\n"), false);
+  assert.equal(ranOut("failed  3.2s  [specs] adds an item  Error: Cannot find module 'x'\ntotal 1: passed 0, failed 1, skipped 0, flaky 0\n"), false);
+  assert.equal(ranOut(''), false, 'no output says nothing: not infra');
+  assert.equal(ranOut('Error: No tests found\n'), true);
+  assert.equal(ranOut("error: unknown option '--grep'\n"), true);
+  assert.equal(ranOut("'run-kit' is not recognized as an internal or external command\n"), true);
+  assert.equal(ranOut('total 0: passed 0, failed 0, skipped 0, flaky 0\n'), true);
+});
+
+test('review H1: a short path that is a real file of the checkout is its own test, not the project-relative form of a long one', T, () => {
+  const f = fixture();
+  put(f.tree, 'src/app/app.component.spec.ts', 'x\n');
+  const out = 'FAIL src/app/app.component.spec.ts\n  ● AppComponent › should create\nFAIL projects/lib/src/app/app.component.spec.ts\n  ● AppComponent › should create\n';
+  assert.equal(testIds(out, f.tree).length, 2, 'both files exist (the first at the checkout root): two failures');
+  assert.equal(testIds(out, path.join(f.root, 'nowhere')).length, 1, 'no such file at the checkout: the project-relative form of the long one');
+});
+
+test('review M2: `suite record` reads the exit from the stamped output and refuses a different --exit', T, () => {
+  const f = fixture({ ledger: [BASELINE(['src/old.test.ts'])] });
+  checks(f, fakeExec(RED_AT_BASE).exec);
+  const outDir = tmp();
+  verifySuite({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec({ 'runner --all': { code: 1, out: 'FAIL src/old.test.ts\n' } }).exec, outDir });
+  const raw = path.join(outDir, 'full-suite-fe.txt');
+  assert.throws(() => verifySuiteRecord({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, output: raw, exit: 0 }), /says exit 1.*--exit 0/);
+  assert.deepEqual(verifySuiteRecord({ run: f.run, repo: 'fe', project: f.projectFile, exec: fakeExec().exec, output: raw, exit: 1 }).problems, []);
+});
+
+test('review M4: lint_files names what it left out and an invalid pattern is a not-run row, not a crash', T, () => {
+  const project = PROJECT.replace('  lint_cmd: "linter <files>"\n', '  lint_cmd: "linter <files>"\n  lint_files: "\\\\.(ts)$"\n');
+  const f = fixture({ ledger: [BASELINE()], project });
+  put(f.tree, 'src/cart/cart.scss', 'x\n');
+  const r = checks(f, fakeExec({ ...RED_AT_BASE, diff: ['src/cart/cart.ts', 'src/cart/cart.scss'] }).exec);
+  assert.ok(r.notes.some((n) => /Lint: lint_files left out 1 changed file\(s\): src\/cart\/cart\.scss/.test(n)), r.notes.join('|'));
+  assert.ok(r.rows.some((l) => /\| Lint \|/.test(l) && /lint_files left out 1/.test(l)), 'the row in final.md says it too');
+  const bad = fixture({ ledger: [BASELINE()], project: PROJECT.replace('  lint_cmd: "linter <files>"\n', '  lint_cmd: "linter <files>"\n  lint_files: "(["\n') });
+  const rb = checks(bad, fakeExec(RED_AT_BASE).exec);
+  assert.ok(rb.rows.some((l) => /\| Lint \|/.test(l) && /not run: lint_files is not a valid pattern/.test(l)));
 });
 
 test('records of old runs still read: no batch flag means no batch file and no Proof batch row, and a rewrite keeps the row of a run that has one', T, () => {

@@ -214,7 +214,33 @@ function nodeTestIds(text, cwd) {
 const FAIL_LINE = /^\s*(?:FAIL(?:ED)?|✕|✗|×|not ok|\d+\))\s|\bfail(?:ed|ing|ure)?\b/i;
 const splitName = (s) => s.replace(/\[[^\]]*\]/g, ' ').split(/\s*(?:›|>|::)\s*/)
   .map((x) => x.replace(/─+.*$/, '').replace(/\s+\(?\d+(?:\.\d+)?\s*m?s\)?\s*$/, '').trim()).filter(Boolean).join(' > ');
-export function testIds(out, cwd) {
+/** A failed run whose output is a launch error: it names no test, counts none and says the command itself could not run (an
+ *  unknown option, no tests found, a missing module or program, a total of zero). Only that positive evidence makes a failed
+ *  run `infra`: a timeout, an interruption or a silent exit is a failure of the spec, so it is never paired with a later pass as
+ *  a flake nor dropped from the batch's red. */
+const LAUNCH_ERROR = /\bunknown (?:option|argument)\b|\bunrecognized (?:option|argument)\b|\binvalid (?:option|argument)\b|\bno tests? found\b|\bno spec files? found\b|\bcommand not found\b|is not recognized as an internal or external command|\bcannot find module\b|\bENOENT\b|\bmissing script\b|^\s*usage:|\btotal 0:|\bTests:\s+0 total\b|\bRan 0 tests\b|no such file or directory/im;
+export function launchError(out) {
+  const text = String(out ?? '').replace(ANSI, '');
+  // A status line of a runner that ran the test (the kit's `timedOut`, `interrupted`, `failed`, `passed`) is a test that ran, whatever
+  // its error text says.
+  const ran = testIds(text).length > 0 || totalOf('test', text, 0) !== null || /\b[1-9]\d*\s+(?:passed|passing)\b|^(?:#|ℹ) pass [1-9]/m.test(text)
+    || /^\s*(?:timedOut|interrupted|failed|passed)\s/m.test(text) || /\b[1-9]\d*\s+(?:timedOut|interrupted)\b/.test(text)
+    || /\btotal [1-9]\d*:/.test(text);
+  return !ran && LAUNCH_ERROR.test(text);
+}
+
+/** One test printed in two path forms is one failure: a runner that runs per project prints the file from the checkout while it
+ *  runs (`libs/x/src/a.test.ts`) and from the project root in its summary (`src/a.test.ts`). The shorter form is dropped only
+ *  when a longer id of the same name ends in it at a folder boundary and the shorter path is no file of the checkout (`cwd`),
+ *  so the same test of two projects stays two failures, and so does a root project's own file. */
+function oneForm(ids, cwd) {
+  const split = (id) => { const i = id.indexOf(' > '); return i < 0 ? [id, ''] : [id.slice(0, i), id.slice(i)]; };
+  const parts = ids.map(split);
+  const isFile = (rel) => { try { return Boolean(cwd) && fs.existsSync(path.join(cwd, rel)); } catch { return false; } };
+  return ids.filter((id, k) => !parts.some(([file, name], j) => j !== k && name === parts[k][1] && file.length > parts[k][0].length && file.endsWith(`/${parts[k][0]}`) && !isFile(parts[k][0])));
+}
+export function testIds(out, cwd) { return oneForm(testIdsRaw(out, cwd), cwd); }
+function testIdsRaw(out, cwd) {
   const text = out.replace(ANSI, '');
   const node = nodeTestIds(text, cwd);
   if (!node) return otherTestIds(text, cwd);
@@ -288,10 +314,11 @@ function compare(check, kind, repo, ids, baseline) {
 }
 
 /** Run one check through exec, its raw output to outDir; failing IDs by kind; compared with the baseline. */
-function runCheck({ check, kind, repo, cmd, cwd, runCmd, outDir, baseline, timeoutMs }) {
+function runCheck({ check, kind, repo, cmd, cwd, runCmd, outDir, baseline, timeoutMs, stamp }) {
   if (unfilled(cmd)) return refusedRow(check, cmd);
   const r = runCmd(cmd, { cwd, timeoutMs });
-  fs.writeFileSync(path.join(outDir, `${check.toLowerCase().replace(/\W+/g, '-')}-${repo}.txt`), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
+  // `stamp` (the full suite's HEAD) heads the raw output, so `suite record` can judge it again without a second run.
+  fs.writeFileSync(path.join(outDir, `${check.toLowerCase().replace(/\W+/g, '-')}-${repo}.txt`), `${stamp ? `HEAD ${stamp}\n` : ''}$ ${cmd}\nexit ${r.code}\n${r.out}`);
   if (r.code === 0) return { status: 'pass', result: 'exit 0', vs: 'none', code: 0 };
   return { ...judge({ check, kind, repo, code: r.code, out: r.out, cwd, baseline }), out: r.out };
 }
@@ -511,8 +538,16 @@ export function verifyChecks(opts) {
   const e2eBound = opts.e2eCmd ? { cmd: opts.e2eCmd } : resolveCmd(c.bindings, 'e2e', repo, c.tree);
   const kitDir = kitOf(opts, readBatches(run, repo));
   const kitBound = { cmd: opts.kitCmd ?? 'node scripts/run.mjs <path>' };
+  // The kit is a tree of its own: a batch that ran its specs records the kit's state, so "the exact state" covers it too.
+  startState.kit = kitStateOf(runCmd, kitDir);
+  // The same exact state as a final batch that is green and only waits for the suite: nothing new would be learned by running
+  // its specs again (EFF-08), so they are not run; the suite is what completes it.
+  const rowsOk = Boolean(priorHead) && head.startsWith(priorHead) && priorRows.every((r) => r.cells[2] !== 'fail');
+  const held = batchMode === 'final' && rowsOk ? heldFinal({ run, repo, startState, c, opts, head, listOf: (f) => (f ? (readIf(f) ?? '').split('\n').map((l) => norm(l.trim())).filter((l) => l && !l.startsWith('#')) : []) }) : null;
+  if (held) return { file: path.join(run, 'evidence', 'final.md'), head, rows, problems: [], reused, notes: [...says, `${held.id} already holds every spec green at this exact state: not run again; stop the stack, then run \`verify.mjs suite\` to complete it`] };
   // A kit's own spec (an area regression spec) runs through the kit's command in the kit folder, by its path in the kit; every other
   // spec runs in the tree. The final batch reruns every spec: a row recorded green earlier at this HEAD is not reused there.
+  const infra = new Set();
   const runSpec = (spec, bound, kitRel = null) => {
     const name = `Spec ${spec}`;
     const cwd = kitRel ? kitDir : c.tree;
@@ -536,13 +571,15 @@ export function verifyChecks(opts) {
     const cmd = fill(bound.cmd, [kitRel ?? spec], opts.url, contextOf(c.tree, [spec], c.bindings));
     if (unfilled(cmd)) { push(name, cmd, refusedRow(name, cmd)); return false; }
     if (batchMode !== 'final' && reuse(name, cmd, (res) => res === `${specRuns}/${specRuns} green at HEAD`)) return true;
-    let green = 0;
+    let green = 0; let judged = 0;
     for (let i = 1; i <= specRuns; i++) {
       const r = timed(cmd, { cwd });
       fs.writeFileSync(path.join(c.outDir, `spec-${repo}-${spec.replace(/\W+/g, '-').slice(-80)}-${i}.txt`), `$ ${cmd}\nexit ${r.code}\n${r.out}`);
-      if (r.code === 0) green++;
+      if (r.code === 0) green++; else if (!launchError(r.out)) judged++;
     }
     const ok = green === specRuns;
+    // Every failed run ran no test: the batch did not prove the spec, but the spec did not fail either (a launch error).
+    if (!ok && green + judged === 0) infra.add(spec);
     push(name, cmd, { status: ok ? 'pass' : 'fail', result: `${green}/${specRuns} green at HEAD`, vs: 'n/a', problem: ok ? null : `${name}: ${green}/${specRuns} green at HEAD` });
     return ok;
   };
@@ -552,13 +589,14 @@ export function verifyChecks(opts) {
   says.push(...plan.notes);
   if (plan.stop) return { file: path.join(run, 'evidence', 'final.md'), head, rows, problems: plan.stop.problems, reused, notes: says };
   const results = {};
-  const track = (spec, bound, via) => { const ok = runSpec(spec, bound); results[spec] = { status: ok ? 'pass' : 'fail', via }; return ok; };
+  const track = (spec, bound, via) => { const ok = runSpec(spec, bound); results[spec] = { status: ok ? 'pass' : 'fail', via, ...(infra.has(spec) ? { infra: true } : {}) }; return ok; };
   const flowSpecs = plan.e2e;
   const flowResults = e2eBound.notRun ? [] : flowSpecs.map((s) => track(s, e2eBound, 'e2e'));
   if (e2eBound.notRun) for (const s of flowSpecs) results[s] = { status: 'fail', via: 'e2e' };
   const testBound = resolveCmd(c.bindings, 'test_cmd', repo, c.tree);
   for (const s of plan.test) track(s, testBound, 'test');
-  for (const s of plan.kit ?? []) { const ok = runSpec(s, kitBound, norm(path.relative(kitDir, s))); results[s] = { status: ok ? 'pass' : 'fail', via: 'kit' }; }
+  for (const s of plan.kit ?? []) { const ok = runSpec(s, kitBound, norm(path.relative(kitDir, s))); results[s] = { status: ok ? 'pass' : 'fail', via: 'kit', ...(infra.has(s) ? { infra: true } : {}) }; }
+  for (const s of infra) says.push(`infra: ${s}: the command ran no test (no test named, none counted, none passed): a launch, quoting or path error, not a result of the spec; it is not a flake when the next run passes; fix the command and run the spec again`);
   // A rerun of what failed is a batch of its own: the other rows are not rechecked at a HEAD they were not run at, and no row of final.md changes.
   if (batchMode === 'only-failed') {
     const b = recordBatch({ c, run, repo, head, runCmd, mode: batchMode, results, opts, notes: says, kitDir, startState });
@@ -682,9 +720,19 @@ export function verifyChecks(opts) {
   const li = resolveCmd(c.bindings, 'lint_cmd', repo, c.tree);
   if (li.notRun) push('Lint', 'none', { notRun: li.notRun });
   else if (/<files>|<path>/.test(li.cmd) && !changed.length) push('Lint', li.cmd, { notRun: 'no changed file since the base' });
+  else if (/<files>|<path>/.test(li.cmd) && lintable(c.bindings, repo, changed).invalid) push('Lint', li.cmd, { notRun: `lint_files is not a valid pattern (${lintable(c.bindings, repo, changed).invalid})` });
+  else if (/<files>|<path>/.test(li.cmd) && !lintable(c.bindings, repo, changed).files.length) push('Lint', li.cmd, { notRun: 'no changed file matches lint_files' });
   else {
-    const cmd = fill(li.cmd, changed, undefined, contextOf(c.tree, changed, c.bindings));
-    if (!reuse('Lint', cmd)) push('Lint', cmd, runCheck({ check: 'Lint', kind: 'lint', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline }));
+    // `bindings.lint_files` (a pattern, or one per repository) names the files the linter can read; a changed stylesheet or
+    // image given to it would fail every run (the 2026-12-08 feature run: 29 files). What it leaves out is said, never silent.
+    const { files: lf, left } = lintable(c.bindings, repo, changed);
+    if (left.length) says.push(`Lint: lint_files left out ${left.length} changed file(s): ${left.slice(0, 5).join(', ')}${left.length > 5 ? ', …' : ''}`);
+    const cmd = fill(li.cmd, lf, undefined, contextOf(c.tree, lf, c.bindings));
+    if (!reuse('Lint', cmd)) {
+      const lr = runCheck({ check: 'Lint', kind: 'lint', repo, cmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline });
+      // The row says what the pattern left out, so a pass on a partial list is not read as a pass on every changed file.
+      push('Lint', cmd, left.length ? { ...lr, result: `${lr.result ?? ''} (lint_files left out ${left.length} changed file(s))`.trim() } : lr);
+    }
   }
 
   // Build, when bound (p4-fix step 18): any failure fails the row.
@@ -807,7 +855,7 @@ export function verifySuite(opts) {
   const headCmd = s.cmd?.replace(/\s*<files>/g, '');
   let r;
   if (s.notRun) r = { notRun: s.notRun };
-  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: headCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline: baselineOf(c.entries, repo, c.base) });
+  else r = runCheck({ check: SUITE, kind: 'test', repo, cmd: headCmd, cwd: c.tree, runCmd: timed, outDir: c.outDir, baseline: baselineOf(c.entries, repo, c.base), stamp: head });
   const problems = []; const says = [];
   if (r.fresh?.length && opts.baseTree) {
     const b = baseRerun({ c, run, repo, fresh: r.fresh, suite: s.cmd, runCmd: timed, baseTree: opts.baseTree });
@@ -848,6 +896,10 @@ export function verifySuiteRecord(opts) {
   if (!head.startsWith(blockHead)) throw new Error(`the tree's HEAD is ${sha12(head)}, the block's is ${blockHead}: rerun \`verify.mjs checks\`, then the suite`);
   if (!fs.existsSync(output)) throw new Error(`no output file at ${output}`);
   const out = fs.readFileSync(output, 'utf8').replace(/\r\n/g, '\n');
+  // The suite's own output (`HEAD <sha>`, `$ <command>`, `exit <n>`) says how it ended: a typed --exit that differs is refused, so a
+  // crash that printed "120 passed" cannot be recorded as a pass.
+  const stamped = out.match(/^HEAD [0-9a-f]{40}\n\$ [^\n]*\nexit (-?\d+)\n/);
+  if (stamped && Number(stamped[1]) !== code) throw new Error(`${output} says exit ${stamped[1]}, not --exit ${opts.exit}: the exit of a stamped output is the file's own`);
   // The run wrapper echoes `git rev-parse HEAD` first, so a suite started at another commit cannot be recorded here.
   if (!out.includes(head)) throw new Error(`${output} does not carry the HEAD SHA ${head}: echo \`git rev-parse HEAD\` into the output before the suite runs, at HEAD`);
   const r = code === 0 ? cleanExit(out, c.tree) : judge({ check: SUITE, kind: 'test', repo, code, out, cwd: c.tree, baseline: baselineOf(c.entries, repo, c.base) });
@@ -963,6 +1015,50 @@ export function areasReached(areas, changed) {
   return { reached, unmapped: changed.filter((f) => !res.some((a) => a.re.some((r) => r.test(norm(f))))) };
 }
 
+/** The changed files the project's linter can read: `bindings.lint_files` is a pattern (a string, or a map by repository);
+ *  with none bound, every changed file, as before. */
+function lintable(bindings, repo, changed) {
+  const lf = bindings?.lint_files;
+  const pat = typeof lf === 'string' ? lf : lf?.[repo];
+  if (!pat) return { files: changed, left: [] };
+  let re;
+  try { re = new RegExp(pat); } catch { return { invalid: pat, files: [], left: [] }; }
+  const files = changed.filter((f) => re.test(f));
+  return { files, left: changed.filter((f) => !files.includes(f)) };
+}
+
+/** A hash of the kit's state (its commit and uncommitted changes), or null when no kit is in play, `unknown` when git cannot say. */
+function kitStateOf(runCmd, kitDir) {
+  if (!kitDir) return null;
+  try {
+    const [h, s, d] = ['git rev-parse HEAD', 'git status --porcelain', 'git diff HEAD'].map((g) => runCmd(g, { cwd: kitDir }));
+    if (h.code !== 0 || s.code !== 0 || d.code !== 0) return 'unknown';
+    return digest(`${h.out.trim()}\0${s.out}\0${d.out}`);
+  } catch { return 'unknown'; }
+}
+
+/** The repository's last batch when it is a final batch, green in every spec, with no flaky one, waiting only for the suite, at
+ *  this commit, and recorded at this exact state: the commit's tree, the working-tree changes, each spec's content and the kit's state. Null
+ *  otherwise. A list given now must name specs it holds. Every difference runs the specs again: this stands only on equality. */
+function heldFinal({ run, repo, startState, c, opts, head, listOf }) {
+  const { tree, fp, clean, kit } = startState;
+  // The repository's last batch of any kind: a batch recorded after the final one (a flake seen since) ends the hold. A call with
+  // inputs of its own (more runs per spec, another command, a url, a diff) asks for something the held batch did not do.
+  const b = readBatches(run, repo).at(-1);
+  if (opts.specRuns !== undefined || opts.e2eCmd || opts.url || opts.kitCmd || opts.diffBase || opts.changed || opts.specRoot) return null;
+  if (!b || b.kind !== 'final' || !sameSha(b.head, head) || b.suite?.status !== 'pending' || !clean || !b.clean || tree === 'unknown' || fp === 'unknown') return null;
+  if (b.tree !== tree || b.fp !== fp || (b.kitState ?? null) !== (kit ?? null) || kit === 'unknown') return null;
+  const specs = Object.entries(b.specs ?? {});
+  if (!specs.length || failedOf(b).length || (b.flaky ?? []).length) return null;
+  for (const [p, s] of specs) {
+    const f = path.isAbsolute(p) ? p : [c.tree, opts.kit && path.resolve(opts.kit)].filter(Boolean).map((x) => path.join(x, p)).find((x) => fs.existsSync(x));
+    if (!f || s.hash === 'missing' || digest(fs.readFileSync(f)) !== s.hash) return null;
+  }
+  const asked = [...listOf(opts.e2e), ...listOf(opts.specs)];
+  if (asked.some((p) => !(p in (b.specs ?? {})))) return null;
+  return b;
+}
+
 /** Which specs this call runs, by how they run: { e2e, test, notes, stop }. A plain call runs the listed ones (`--e2e` through
  *  the e2e binding, `--specs` through test_cmd), each once. `--only-failed` runs the specs that failed in the last recorded
  *  batch, plus the regression specs of the kit areas the given diff (`--diff-base`, `--changed`) reaches. `--final` runs the
@@ -1031,16 +1127,16 @@ function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes, k
   const specs = {};
   for (const [p, r] of Object.entries(results)) {
     const f = path.isAbsolute(p) ? p : roots.map((x) => path.join(x, p)).find((x) => fs.existsSync(x));
-    specs[p] = { status: r.status, via: r.via, hash: f && fs.existsSync(f) ? digest(fs.readFileSync(f)) : 'missing' };
+    specs[p] = { status: r.status, via: r.via, hash: f && fs.existsSync(f) ? digest(fs.readFileSync(f)) : 'missing', ...(r.infra ? { infra: true } : {}) };
   }
   const { fp, tree, clean: status } = startState;
   const rec = { id: `${repo}-batch-${prior.length + 1}`, repo, kind: mode, head, tree, fp, clean: status, ts: new Date().toISOString(), cmd: 'Spec rows', specs, flaky: [] };
-  if (kitDir && Object.values(specs).some((s) => s.via === 'kit')) rec.kit = kitDir;
+  if (kitDir && Object.values(specs).some((s) => s.via === 'kit')) { rec.kit = kitDir; rec.kitState = startState.kit; }
   // Flaky: it failed in the batch before, and now passes with nothing changed between the two (the same commit, the same tree
   // state and the same spec content). It is recorded as flaky; the tool never retries.
   for (const [p, s] of Object.entries(specs)) {
     if (s.status !== 'pass') continue;
-    const before = prior.slice().reverse().find((b) => b.specs?.[p]?.status !== undefined && b.specs[p].status !== 'pass' && b.tree === tree && tree !== 'unknown' && b.fp === fp && fp !== 'unknown' && b.specs[p].hash === s.hash && s.hash !== 'missing');
+    const before = prior.slice().reverse().find((b) => b.specs?.[p]?.status !== undefined && b.specs[p].status !== 'pass' && !b.specs[p].infra && b.tree === tree && tree !== 'unknown' && b.fp === fp && fp !== 'unknown' && b.specs[p].hash === s.hash && s.hash !== 'missing');
     if (before) {
       rec.flaky.push(p);
       notes.push(`flaky: ${p} failed in ${before.id} and passed in ${rec.id} with no change between (same commit, same tree, same spec): recorded as flaky`);
@@ -1142,6 +1238,7 @@ const USAGE = [
   '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" suite "$RUN" --repo fe --project "$PROJECT_YAML" --timeout-min 20',
   '  suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" suite record "$RUN" --repo fe --project "$PROJECT_YAML" --output "$OUT/suite.txt" --exit 0',
+  '    a suite verdict that looks wrong (a parser or baseline defect) is judged again from the suite\'s own raw output, which starts with `HEAD <sha>`: pass that file here with the `exit` its third line names (a different --exit is refused); the whole suite runs again only when HEAD moved or the first run never finished',
   '  ids <test|tsc|lint> <output file> [--cwd <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" ids test "$OUT/base-suite.txt" --cwd "$BASE_TREE"',
 ].join(String.fromCharCode(10));

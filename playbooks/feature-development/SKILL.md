@@ -44,6 +44,7 @@ The three proof bars are [R-PROOF-01]'s; the ship sheet and `report.md` hand eac
 ## Gotchas
 
 - The design is read once, by values, by the agent that holds the `design` binding (the Map), dispatched as [R-AGT-03] says for a connector `eos-investigator` lacks. Captures compared by eye cost three layout loops, and the owner still found three values by hand (plan 061, EFF-35).
+- A review finding left `probable` that a measure settles (a layout at a phone width, a computed value) is settled in the phase that raised it: the 2026-12-08 feature run's slice-2 review named the phone header overflow at minute 49 and it was proved about 49 hours later as two High findings, a fix cycle, a review and a QA resume (plan 082).
 - An owner's statement about an environment the plan rests on ("the backend is deployed", "the flag is on in staging") is checked with one read-only command before Build (a schema introspection, a GET); a mismatch is asked at once (plan 061, the `plan-decisions` eval).
 
 ## Stops

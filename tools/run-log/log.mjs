@@ -34,7 +34,7 @@ import { loadProjects, resolveProject, inRepoResult } from '../which-lite.mjs';
 import { locateVault, ticketsDir as locateTicketsDir, parseRunName } from '../lib/locate.mjs';
 import { checkKindOf, isReaderStatement } from '../lib/check-shapes.mjs';
 import { readMachineList, absentNote } from '../lib/machine-lists.mjs';
-import { testsSignals, digestSignals, formatSignals, agentsFromStream, batchesOf } from './signals.mjs';
+import { testsSignals, digestSignals, formatSignals, agentsFromStream, batchesOf, batchRecordsOf, verificationSignals, formatVerification } from './signals.mjs';
 
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SELF = import.meta.filename;
@@ -969,6 +969,16 @@ function main(argv) {
     }).catch((e) => { console.error(`run-log: ${e.message}`); process.exitCode = 1; });
     return 0;
   }
+  // `verification <run>`: repeated work in the final verification (plan 082), from the run's ledger and proof batches; reads only.
+  if (cmd === 'verification') {
+    const run = rest.find((x) => !x.startsWith('--'));
+    if (!run || !fs.existsSync(path.join(run, 'ledger.jsonl'))) { console.error('usage: log.mjs verification <run folder>'); return 2; }
+    const text = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+    const ledger = (text(path.join(run, 'ledger.jsonl')) ?? '').split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+    const s = verificationSignals({ ledger, batches: batchRecordsOf(text(path.join(run, 'evidence', 'proof-batches.jsonl'))) });
+    console.log(s ? formatVerification(s).join('\n') : 'no verification records in this run');
+    return 0;
+  }
   // `signals <transcript>`: the tests-phase signals of plan 079, printed; reads only (plan 079 slice 4).
   if (cmd === 'signals') {
     const file = rest.find((x) => !x.startsWith('--') && rest[rest.indexOf(x) - 1] !== '--run' && rest[rest.indexOf(x) - 1] !== '--kit');
@@ -1047,7 +1057,7 @@ function main(argv) {
       return 0;
     }
   } catch (e) { console.error(`run-log: ${e.message}`); return 1; }
-  console.error('usage: log.mjs digest <transcript> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--candidate ..] [--run <run folder name>]');
+  console.error('usage: log.mjs digest <transcript> | verification <run folder> | backfill [--days N] [--limit N] | catchup [--skip id] | hook | brief <subject> [--project P] [--cwd D] [--section S | --full] | note --result ok|partial|fail|abandoned [--subject S] [--project P] [--title ..] [--did ..] [--left ..] [--wrong ..] [--candidate ..] [--run <run folder name>]');
   return 2;
 }
 
