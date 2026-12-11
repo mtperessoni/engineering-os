@@ -41,8 +41,10 @@ bindings:                          # parameters components read at the step that
     default_repo: fe
     types: { fe: ["FE Task"], bff: ["BE Task"] }
   test_cmd: { fe: "<runner> <path>", bff: "<runner> -- <path>" }
+  full_suite: { fe: "ci:<check>", bff: "<runner> --all" }   # ci:<check>[,<check>] (opt-in, plan 085 D2): the named CI checks SUCCESS on a PR already at the shipping SHA are the full-suite proof (shared/workspace.md, Check commands); else a local run
 overrides:                         # default rules this project replaces, each with its reason (§5)
   R-LANG-01: "the team writes its docs in Portuguese; artifacts in this repository follow the team"
+  R-AGT-01: { width: 3, reason: "a machine that runs three agents at once" }   # parallel subagents (plan 085 D5, tools/run-state/width.mjs); heavy test work stays one at a time
 ```
 
 A project is a **product**: one or more repositories delivered together, such as a front end and its BFF, which share one run, one review over the combined diff and one overlay. An agent edits only the repositories of the active project; `related` grants reads of another product, never edits. How to set a project up on a machine, with its account context and credentials, step by step: [configure-projects.md](../guides/configure-projects.md).

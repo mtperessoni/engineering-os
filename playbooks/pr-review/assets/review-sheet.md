@@ -27,7 +27,7 @@ Facts (no answer needed; every line ends with its label, contract §7)
 - Verdict proposal: {approve | approve with comments | request changes | comment only | your choice between comment with the blocking question and request changes, because an undelivered criterion is held by a declared stub | already {approved | changes requested}, no change | none: post-merge}, because {one clause naming the findings it rests on}. It is advice and posts nothing. ({confirmed | probable}, E-P3.18-counts)
 - Stated condition: {the owner's words verbatim, and whether it holds, because {the findings it rests on} | none in the request}. It pre-fills the choices below; it does not answer them. ({confirmed | probable}, E-{id})
 - Tracker: {a ticket comment is drafted (item 4) | no tracker bound | nothing the ticket needs}. ({confirmed | probable}, E-{id})
-- Time: estimate {min}, stop at {stop_at_min}, spent {min} at this sheet. (confirmed, E-S0.6-estimate, E-G3.1-snap)
+- Time: estimate {min}, 1.5× at {stop_at_min}, spent {min} at this sheet. (confirmed, E-S0.6-estimate, E-G3.1-snap)
 - Not done: {what this review leaves (parts not reviewed, items not offered) and where each goes | nothing}. ({confirmed | probable}, E-{id})
 
 Findings (ranked; full records are the ledger's evidence lines)

@@ -313,6 +313,25 @@ export function askErrors(entry) {
   return errs;
 }
 
+/** Plan 085 D13: the format-only findings of one entry, the checks that grade a line's form and neither its outcome nor a
+ *  safety rule (a boolean flag, the form of a dispatch ID or a deviation ID, a late line that claims a departure). They are
+ *  warnings: append prints and records them and still writes the line; validate does not fail on them. */
+export function entryWarnings(kind, entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
+  const w = [];
+  if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'back') && typeof entry.back !== 'boolean') w.push(`${kind}: back must be true or false`);
+  // Plan 081 F5b: the dispatch's ID lives on its step line (beside agent, brief, report), no `subagents/<name>-id.txt` file; resume reads it with `has`.
+  if (kind === 'step' && Object.hasOwn(entry, 'agent_id')) {
+    if (typeof entry.agent_id !== 'string' || !/^\S+$/.test(entry.agent_id)) w.push('step: agent_id must be the non-empty ID the dispatch returned (a string, no whitespace)');
+    if (!(typeof entry.agent === 'string' && entry.agent)) w.push('step: agent_id goes beside agent (the subagent\'s name) on the step line that records its return');
+  }
+  // Plan 073: a line written after the fact is `late: true`, no departure from the playbook (no deviation id, no sheet row).
+  if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'late') && typeof entry.late !== 'boolean') w.push(`${kind}: late must be true or false`);
+  if (entry.late === true && entry.deviation === true) w.push(`${kind}: late: true and deviation: true on one line; a line written late is no departure (run contract §4): keep late, or write the departure on its own line`);
+  if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) w.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
+  return w;
+}
+
 /** Errors of one entry (without ts and kind) for a kind; [] when valid. */
 export function checkEntry(kind, entry) {
   const spec = KINDS[kind];
@@ -360,17 +379,9 @@ export function checkEntry(kind, entry) {
     else errs.push(...checkEntry('evidence', ev).map((x) => `step ${x}`));
   }
   if (kind === 'gate') errs.push(...askErrors(entry));
-  if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'back') && typeof entry.back !== 'boolean') errs.push(`${kind}: back must be true or false`);
   // Plan 081 F5b: the dispatch's ID lives on its step line (beside agent, brief, report), no `subagents/<name>-id.txt` file; resume reads it with `has`.
-  if (kind === 'step' && Object.hasOwn(entry, 'agent_id')) {
-    if (typeof entry.agent_id !== 'string' || !/^\S+$/.test(entry.agent_id)) errs.push('step: agent_id must be the non-empty ID the dispatch returned (a string, no whitespace)');
-    if (!(typeof entry.agent === 'string' && entry.agent)) errs.push('step: agent_id goes beside agent (the subagent\'s name) on the step line that records its return');
-  }
   // Plan 073: a line written after the fact is `late: true`, no departure from the playbook (no deviation id, no sheet row).
-  if ((kind === 'step' || kind === 'gate') && Object.hasOwn(entry, 'late') && typeof entry.late !== 'boolean') errs.push(`${kind}: late must be true or false`);
-  if (entry.late === true && entry.deviation === true) errs.push(`${kind}: late: true and deviation: true on one line; a line written late is no departure (run contract §4): keep late, or write the departure on its own line`);
   if (Object.hasOwn(entry, 'state')) errs.push(...stateFieldErrors(kind, entry.state));
-  if (kind === 'step' && entry.deviation === true && !(typeof entry.id === 'string' && DEVIATION_ID.test(entry.id))) errs.push(`step: deviation: true needs id E-<step>-dev-<n> (run contract §4), got ${entry.id ?? 'none'}`);
   if (strings(entry).some((s) => CREDENTIAL.some((re) => re.test(s)))) errs.push(`${kind}: a value looks like a credential; redact it (run contract §4a) before appending`);
   return errs;
 }
@@ -380,7 +391,7 @@ export function checkEntry(kind, entry) {
  *  (its own field), `repos` and `handoff` (nested) stay out. */
 export const LINE_STATE = { status: STR, route: STR, estimate_min: NUM, fix_estimate_min: NUM, stop_at_min: NUM, slice: ID };
 function stateFieldErrors(kind, st) {
-  if (kind !== 'step' && kind !== 'gate') return [`${kind}: state: only a step or gate line carries state keys`];
+  // Plan 085 S5: step lines are optional, so any line kind may carry the state keys its moment changes.
   if (!st || typeof st !== 'object' || Array.isArray(st)) return [`${kind}: state must be an object of ${Object.keys(LINE_STATE).join(', ')}`];
   const errs = [];
   for (const [k, v] of Object.entries(st)) {
@@ -493,7 +504,7 @@ export function append(run, kind, entry, opts = {}) {
 const INVESTIGATE_BRIEF = 'investigate-brief.md';
 const INVESTIGATE_NAME = /^investigate(?:-[\w.]+)?-brief\.md$/;
 const INVESTIGATE_TEMPLATE = path.resolve(import.meta.dirname, '..', '..', 'playbooks', 'bug-resolution', 'assets', INVESTIGATE_BRIEF);
-function briefRefusal(run, objs, check, mapFile) {
+function briefWarnings(run, objs, check, mapFile) {
   const isInvestigate = (f) => INVESTIGATE_NAME.test(path.posix.basename(String(f).replace(/\\/g, '/')));
   const files = new Set(check.filter(isInvestigate));
   const named = new Set(); // the dispatch lines' own files: a missing one is refused in a bug-resolution run
@@ -507,14 +518,16 @@ function briefRefusal(run, objs, check, mapFile) {
   let bug = false;
   if (named.size) { try { bug = parse(fs.readFileSync(path.join(run, STATE), 'utf8')).playbook === 'bug-resolution'; } catch { /* no state: no playbook */ } }
   const gone = [...named].filter((f) => !fs.existsSync(f));
-  if (bug && gone.length) throw new Error(`brief refused: ${gone.map((f) => path.relative(run, f).split(path.sep).join('/')).join(', ')} does not exist; render the investigation brief before the dispatch line (brief.mjs render, subagents.md §4d)`);
+  const out = [];
+  if (bug && gone.length) out.push(`${gone.map((f) => path.relative(run, f).split(path.sep).join('/')).join(', ')} does not exist; render the investigation brief before the dispatch line (brief.mjs render, subagents.md §4d)`);
   const problems = [];
   for (const f of files) {
     if (!fs.existsSync(f)) continue; // another playbook's line, or a --check file not written yet: validate's
     const map = mapFile ? fs.readFileSync(mapFile, 'utf8') : '';
     problems.push(...briefProblems(fs.readFileSync(f, 'utf8'), fs.readFileSync(INVESTIGATE_TEMPLATE, 'utf8'), map).map((p) => `  ${path.basename(f)} ${p}`));
   }
-  if (problems.length) throw new Error(['brief refused: the investigation brief adds what the reproducer must not be told (checks.mjs brief); take it out of the brief, or state it in the environment map (--map)', ...problems].join('\n'));
+  if (problems.length) out.push(['the investigation brief adds what the reproducer must not be told (checks.mjs brief); take it out of the brief, or state it in the environment map (--map)', ...problems].join('\n'));
+  return out;
 }
 
 // Plan 081 F5a (run contract §4b): a line that names `repo` and leaves `sha` out gets the HEAD of that repository's checkout, the
@@ -607,9 +620,10 @@ function fidelityRefusal(run, objs) {
 // deleted after 30 days. The projects directory is `transcripts`, else EOS_TRANSCRIPTS_DIR, else ~/.claude/projects;
 // under the node test runner with neither given, no real transcript is read (unit tests run offline, [R-TEST-01]).
 const defaultTranscripts = () => process.env.EOS_TRANSCRIPTS_DIR ?? (process.env.NODE_TEST_CONTEXT ? null : path.join(os.homedir(), '.claude', 'projects'));
-function answerRefusal(run, objs, transcripts = defaultTranscripts(), session) {
+function answerRefusal(run, objs, transcripts = defaultTranscripts(), session, soft = []) {
   const isMode = (o) => o.sheet === 'hyper' && (o.item === 'mode' || (Array.isArray(o.items) && o.items.includes('mode')));
   const lines = objs.filter((o) => o.kind === 'answer' && (o.standing !== true || isMode(o)));
+  // Stays a refusal (plan 085 D13 keeps the safety refusals): checks.mjs hyperOn unlocks the push and the PR on this line alone (R-OUT-01).
   for (const o of lines) if (isMode(o) && !HYPER_WORDS.test(o.verbatim)) throw new Error(`hyper mode line refused: its verbatim holds no trigger phrase of shared/hyper.md (its Read when line lists them): ${JSON.stringify(o.verbatim.slice(0, 80))}; a passing mention asks for nothing`);
   if (!lines.length || !transcripts) return;
   const written = readLedger(run).entries;
@@ -755,6 +769,22 @@ const REFUSAL_CHECKS = [
   [/^answer .* refused: its session/, 'answer-session'], [/^answer .* refused/, 'answer-verbatim'], [/render check failed/, 'render'],
   [/ends with a partial line/, 'partial-line'], [/^brief refused/, 'brief'],
 ];
+/** Plan 085 D13: a finding that used to refuse the append and now reports. One line per finding in refusals.jsonl, `level: 'warning'`,
+ *  written by the tool after the line is written; the audit counts refusals without them (tools/eval/collect.mjs refusalCounts). */
+function recordWarnings(run, items, soft) {
+  try {
+    let state = null; try { state = parse(fs.readFileSync(path.join(run, STATE), 'utf8')); } catch { /* no state */ }
+    for (const s of soft) {
+      const item = s.item ?? (s.index != null ? items[s.index]?.entry : null) ?? items[0]?.entry ?? {};
+      const kind = s.item?.kind ?? (s.index != null ? items[s.index]?.kind : null) ?? items[0]?.kind ?? null;
+      let problem = String(s.problem).split('\n')[0].trim();
+      if (s.check === 'hyper-mode') problem = problem.split(/: ?"|; nearest:/)[0]; // the owner's words are never kept
+      const row = { ts: new Date().toISOString(), kind, id: item.id ?? item.step ?? null, check: s.check, problem: scrubRefusalPaths(problem, run, state).slice(0, 300), level: 'warning' };
+      fs.appendFileSync(path.join(run, REFUSALS), `${JSON.stringify(row)}\n`);
+    }
+  } catch { /* the record is a signal for the audit: it never changes the write */ }
+}
+
 /** The paths of this machine a refusal line never keeps (plan 077 review): the run's own path goes (what is under it stays
  *  relative), each repository's worktree becomes `<worktree:key>`, the home folder `~`. */
 export function scrubRefusalPaths(text, run, state = null) {
@@ -790,8 +820,10 @@ function recordRefusal(run, items, err) {
 function appendLines(run, items, opts) {
   const { session = process.env.CLAUDE_CODE_SESSION_ID ?? process.env.CLAUDE_SESSION_ID, check = [], warnings } = opts;
   requireRun(run);
+  const soft = []; // D13: findings that report and do not refuse
   const objs = items.map(({ kind, entry }, i) => {
-    try { return prepare(run, kind, entry, session); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); }
+    const mine = [];
+    try { return prepare(run, kind, entry, session, mine); } catch (e) { throw new Error(items.length > 1 ? `line ${i + 1}: ${e.message}` : e.message); } finally { soft.push(...mine.map((m) => ({ ...m, index: i }))); }
   });
   stampSnapshots(run, objs, session);
   stampStop(run, objs, session);
@@ -799,14 +831,14 @@ function appendLines(run, items, opts) {
   const bad = renderFailures(check);
   if (bad.length) throw Object.assign(new Error(`render check failed, nothing appended: ${bad.length} line(s)`), { renderLines: bad });
   const unlabelled = labelFindings(run, view, check);
-  briefRefusal(run, view, check, opts.map);
+  for (const problem of briefWarnings(run, view, check, opts.map)) soft.push({ check: 'brief', problem });
   g4Refusal(run, view);
   const judgeNotes = fidelityRefusal(run, view);
   proofRefusal(run, view);
-  answerRefusal(run, objs, opts.transcripts, session); // the source lines: `unverified` must land on what is written
+  answerRefusal(run, objs, opts.transcripts, session, soft); // the source lines: `unverified` must land on what is written
   if (warnings) {
     try { const w = collisionWarning(readLedger(run).entries, objs); if (w) warnings.push(w); } catch { /* a warning never stops the write */ }
-    warnings.push(...unlabelled.map((l) => `label: ${l}`), ...judgeNotes);
+    warnings.push(...unlabelled.map((l) => `label: ${l}`), ...judgeNotes, ...soft.map((s) => `warning: ${s.check}: ${s.problem}`));
   }
   const file = path.join(run, LEDGER);
   if (fs.existsSync(file)) {
@@ -820,6 +852,7 @@ function appendLines(run, items, opts) {
   const buf = Buffer.from(objs.map((o) => JSON.stringify(o) + '\n').join(''), 'utf8');
   const fd = fs.openSync(file, 'a'); // one write in append mode: the lines land whole after every earlier line
   try { fs.writeSync(fd, buf, 0, buf.length); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  recordWarnings(run, items, soft);
   const synced = syncState(run, objs, { cwd: opts.cwd });
   if (synced.error) process.stderr.write(`ledger: appended, but state.yaml not updated: ${synced.error}\n`);
   // A warning, never a refusal: a retry at full context costs more than the line it would fix (run contract §6).
@@ -828,7 +861,7 @@ function appendLines(run, items, opts) {
   return objs;
 }
 
-const STATE_FROM_LINE = ['next', 'progress']; // taken from a step or gate line that carries them (run contract §4)
+const STATE_FROM_LINE = ['next', 'progress']; // taken from any line that carries them (run contract §4; plan 085 S5)
 
 /** What a resumed session must not redo, from the ledger alone (state.yaml handoff.do_not_redo): every step and every
  *  gate whose newest line passes, in first-appearance order. Only a line with `back: true` (a playbook's "back to step
@@ -921,8 +954,9 @@ export function syncState(run, objs, opts = {}) {
     const { entries } = readLedger(run);
     const started = Date.parse(String(state.started));
     if (!Number.isNaN(started)) set.elapsed_min = String(activeMinutes(entries, state.started, ts));
+    // Plan 085 S5: `step` lines are optional, so `next`, `progress` and `state` ride on whatever line the moment writes
+    // (an answer, an evidence or side_effect line); the newest line that carries one wins.
     for (const o of objs) {
-      if (o.kind !== 'step' && o.kind !== 'gate') continue;
       for (const k of STATE_FROM_LINE) if (typeof o[k] === 'string' && o[k].trim()) set[k] = quoted(o[k].trim());
       if (typeof o.next === 'string' && o.next.trim()) next = o.next.trim();
       // plan 073: the keys the line changes (LINE_STATE), checked by checkEntry before the write
@@ -955,7 +989,7 @@ export function syncState(run, objs, opts = {}) {
   }
 }
 
-function prepare(run, kind, entry, session) {
+function prepare(run, kind, entry, session, soft = []) {
   // An artifact without sha256 gets the file's own hash; the file must be there and inside the run first.
   if (kind === 'artifact' && entry && typeof entry === 'object' && !Object.hasOwn(entry, 'sha256') && typeof entry.path === 'string' && !artifactPathErrors(entry.path).length) {
     let a;
@@ -967,9 +1001,14 @@ function prepare(run, kind, entry, session) {
     if (sha) entry = { ...entry, sha };
   }
   // New lines only (plan 069): old ledgers keep reading, so these refusals live here, never in checkEntry.
-  if (kind === 'gate' && entry && Object.hasOwn(entry, 'snap')) throw new Error('gate: snap is stamped by append (plan 069, run contract §6), never given');
-  if (kind === 'learning') throw new Error('learning lines are legacy (plan 069): a lesson candidate goes to the run note, `log.mjs note --candidate`');
-  if (kind === 'gate' && entry?.result === 'fail' && !(typeof entry.summary === 'string' && entry.summary.trim())) throw new Error('gate: a failed gate needs a summary saying why (plan 069), so an audit sees where the run stopped');
+  // Plan 085 D13: these grade a line's form, not an outcome or a safety rule, so each is a warning (printed, and recorded in refusals.jsonl).
+  if (kind === 'gate' && entry && Object.hasOwn(entry, 'snap')) {
+    soft.push({ check: 'snap', problem: 'gate: snap is stamped by append (plan 069, run contract §6), never given; the given one is dropped' });
+    const { snap: _given, ...rest } = entry; entry = rest;
+  }
+  if (kind === 'learning') soft.push({ check: 'learning', problem: 'learning lines are legacy (plan 069): a lesson candidate goes to the run note, `log.mjs note --candidate`' });
+  if (kind === 'gate' && entry?.result === 'fail' && !(typeof entry.summary === 'string' && entry.summary.trim())) soft.push({ check: 'summary', problem: 'gate: a failed gate needs a summary saying why (plan 069), so an audit sees where the run stopped' });
+  for (const problem of entryWarnings(kind, entry)) soft.push({ check: 'fields', problem });
   const errs = checkEntry(kind, entry);
   if (!errs.length && kind === 'artifact') {
     let a;
@@ -1275,8 +1314,9 @@ function readJson(arg) {
 function readBatch(arg, start = 0) {
   const text = readText(arg);
   if (text === undefined) throw new Error('missing <@file|->');
-  const items = [];
-  for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
+  const { text: body, files } = splitFileBlocks(text);
+  const items = Object.assign([], { files });
+  for (const raw of body.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
     const n = start + items.length + 1;
@@ -1287,12 +1327,80 @@ function readBatch(arg, start = 0) {
   return items;
 }
 
+/** Plan 085 S5: a batch may carry the run files its lines cite, so a step's record is one call. A block opens with
+ *  `file <path under the run> <<<TERM>` and ends at a line that is exactly TERM; its lines are the file's text, as written.
+ *  Returns { text without the blocks, files: [{ rel, text }] }. */
+export function splitFileBlocks(text) {
+  const out = []; const files = [];
+  const rows = String(text).replace(/^﻿/, '').split(/\r?\n/);
+  for (let i = 0; i < rows.length; i++) {
+    const m = /^file\s+(\S+)\s+<<<(\w+)\s*$/.exec(rows[i].trim());
+    if (!m) { out.push(rows[i]); continue; }
+    const end = rows.indexOf(m[2], i + 1);
+    if (end < 0) throw new Error(`file ${m[1]}: no closing line ${m[2]}`);
+    files.push({ rel: m[1], text: `${rows.slice(i + 1, end).join('\n')}\n` });
+    i = end;
+  }
+  return { text: out.join('\n'), files };
+}
+
+/** The checked plan of a batch's file blocks, nothing written. A path is an artifact path (relative, forward slashes, no
+ *  `:`, `\`, `.` or `..` segment, no device name; artifactPathErrors), has no segment ending in a dot or a space (Windows drops
+ *  them), is none the tools own in any letter case, and stays inside the run through realpath (a junction or link inside the
+ *  run that points out is refused, as ownerFacing reads it). A credential-shaped value refuses. Only prose a person reads is
+ *  render-checked: Markdown, and every file under `ship/` or `sheets/` but JSON or code (CODE_FILE; their braces are no
+ *  placeholder). A `~<digit>` segment (an 8.3 short name) is refused, and an existing target is judged by its real name. */
+const CODE_FILE = /\.(jsonl?|[cm]?js|jsx|tsx?|py|sh|ps1|ya?ml|css|java|go|rb|rs|cs|sql|xml)$/i;
+function batchFilePlan(run, files) {
+  const owned = ['ledger.jsonl', 'state.yaml', REFUSALS];
+  const real = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
+  const root = real(run);
+  return files.map(({ rel, text }) => {
+    const refuse = (why) => { throw new Error(`file ${rel}: ${why}, nothing written`); };
+    if (artifactPathErrors(rel).some((e) => !/cannot be pinned/.test(e)) || /[\\:<>\0]/.test(rel)) refuse('a path must be relative to the run, with forward slashes and no :, \\, empty, . or .. segment');
+    if (rel.split('/').some((s) => /[. ]$/.test(s))) refuse('a path segment ends in a dot or a space');
+    if (rel.split('/').some((s) => /^[^~.]{1,6}~\d+(\.[^.]{0,3})?$/.test(s))) refuse('a segment in the 8.3 short-name form (up to 6 characters, ~<digit>, an extension of up to 3) may alias another file');
+    if (owned.includes(rel.toLowerCase())) refuse(`a file the tools own (${owned.join(', ')})`);
+    const f = path.resolve(run, rel);
+    let near = f; while (!fs.existsSync(near) && path.dirname(near) !== near) near = path.dirname(near);
+    const r = path.relative(root, real(near));
+    if (r.startsWith('..') || path.isAbsolute(r)) refuse('a path that leaves the run');
+    // An existing target is judged by its real name: a short name, a link or a junction to a tool-owned file is that file.
+    if (near === f && owned.includes(r.split(path.sep).join('/').toLowerCase())) refuse(`a file the tools own (${owned.join(', ')}), by its real name`);
+    if (text.split('\n').some((l) => CREDENTIAL.some((re) => re.test(l)))) refuse('a value looks like a credential; redact it (run contract §4a)');
+    return { f, text, prose: /\.md$/i.test(rel) || (/^(ship|sheets)\//i.test(rel) && !CODE_FILE.test(rel)) };
+  });
+}
+
+/** Write a batch's file blocks, then run `append(prose files)`; a throw restores every file as it was (an old one rewritten,
+ *  a new one and the folders made for it removed), so a refused call leaves nothing written. */
+export function withBatchFiles(run, files, append) {
+  const plan = batchFilePlan(run, files);
+  const old = []; const made = [];
+  try {
+    for (const p of plan) {
+      for (let d = path.dirname(p.f); !fs.existsSync(d); d = path.dirname(d)) made.push(d);
+      fs.mkdirSync(path.dirname(p.f), { recursive: true });
+      old.push([p.f, fs.existsSync(p.f) ? fs.readFileSync(p.f) : null]);
+      fs.writeFileSync(p.f, p.text);
+    }
+    return append(plan.filter((p) => p.prose).map((p) => p.f));
+  } catch (e) {
+    const stuck = [];
+    for (const [f, buf] of old.reverse()) { try { if (buf === null) fs.rmSync(f, { force: true }); else fs.writeFileSync(f, buf); } catch { stuck.push(path.relative(run, f).split(path.sep).join('/')); } }
+    for (const d of [...new Set(made)].sort((a, b) => b.length - a.length)) { try { fs.rmdirSync(d); } catch { /* not empty: not ours alone */ } }
+    // A file that could not be put back is named: the call is refused, but that file holds the batch's text, not its old one.
+    if (stuck.length) e.message = `${e.message}; NOT restored, holds this batch's text, fix by hand: ${[...new Set(stuck)].join(', ')}`;
+    throw e;
+  }
+}
+
 /** Several `--batch` sources (plan 081 F5a): a subagent's lines file and the main thread's own lines go in one call, read in the
  *  order given and numbered across them. At most one `-`: stdin is one source. */
 function readBatches(sources) {
   if (sources.filter((s) => s === '-').length > 1) throw new Error('--batch - twice: stdin is one source; put every line from stdin under one "--batch -"');
-  const items = [];
-  for (const s of sources) items.push(...readBatch(s, items.length));
+  const items = Object.assign([], { files: [] });
+  for (const s of sources) { const got = readBatch(s, items.length); items.push(...got); items.files.push(...got.files); }
   if (!items.length) throw new Error('the batch has no entries');
   return items;
 }
@@ -1306,12 +1414,28 @@ function stagingFile(run, arg) {
   return f;
 }
 
+/** The kinds and what an append checks, drawn from the code's own tables (KINDS, PROOF_GATES, REFUSAL_CHECKS) so that no playbook
+ *  has to describe them. */
+function helpTables() {
+  const field = (spec, f) => `${f}${spec.types[f] === STR ? '' : ` (${spec.types[f]})`}${spec.enums?.[f] ? `: ${spec.enums[f].join('|')}` : ''}`;
+  const kinds = Object.entries(KINDS).map(([k, spec]) => `  kind ${k}: ${spec.required.map((f) => field(spec, f)).join(', ')}${spec.anyOf ? `, and ${spec.anyOf.join(' or ')}` : ''}`);
+  return [
+    'kinds of a line (append <run> <kind> <json>; other fields are kept; ts, session and sha are added by the tool; a field marked (number) or (list) is not a string):',
+    ...kinds,
+    `  the proof gates that refuse a pass while checks.mjs proof fails: ${Object.entries(PROOF_GATES).map(([pb, ids]) => `${pb} ${ids.join('/')}`).join('; ')}`,
+    '  an append is refused (exit 2, nothing written) for: a field that is missing or of the wrong type, a value that looks like a credential, a failing proof, G1, G4 or verdict check, G2 without a reproduction or an owner answer, an answer line whose words are not the owner\'s, a path outside the run, a hyper mode line without its trigger phrase (it unlocks outward actions), a failed render check, a ledger ending in a partial line.',
+    '  a finding of form only is a warning (printed as "warning: <check>: <problem>", recorded in refusals.jsonl with level warning, the line still written): a learning line, a failed gate with no summary, a given snap, a boolean flag that is not one, a dispatch or deviation ID of the wrong form, a brief that names a cause or does not exist, a label problem.',
+  ];
+}
+
 const USAGE = [
   'usage: ledger.mjs <command> ... (exit 0 done; 1 a main checkout changed (snapshot), nothing found (has), a ledger that fails validate, a failed render check, an open run (new); 2 a refused append or a usage error)',
   '  new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" new bug-resolution ABC-123',
   '  append <run> <kind> <json|@file|->  |  append <run> --batch <@file|-> [--batch <@file|->]... [--check <file>]... [--map <environment.md>]   (one "<kind> <json>" per line; every source validated and written as one batch, in order; at most one "-")',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" append "$RUN" --batch @"$RUN/work/sub-lines.txt" --batch - --check "$RUN/sheets/plan.md" < lines.txt   (a lines file: one "<kind> <json>" per line)',
+  '    a batch may also carry the run files its lines cite, so a record and its line are one call: a block "file <path under the run> <<<END", the file\'s lines, then a line "END"; each is written before the lines are checked, Markdown and every file under ship/ or sheets/ but JSON or code are render-checked as --check files, and a refused call restores every file as it was (one it cannot restore is named); a path outside the run (through a link included), with \\ or :, a ~<digit> short-name segment, ledger.jsonl, state.yaml or refusals.jsonl in any case or by their real name, or a credential-shaped value refuses the call',
+  '    next, progress and state ride on any line kind (a step line is optional)',
   '  has <run> --kind <kind> [--<field> <value>]...',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" has "$RUN" --kind side_effect --action push --target fe@fix/x@abc123abc123',
   '  snapshot <run> [--checkout <key>=<dir>]... [--cwd <dir>] [--vault <dir>]',
@@ -1322,6 +1446,7 @@ const USAGE = [
   '    prints the status alone, the two lines every append ends with: processes still up (pid or task and command), then the last step, the last gate and next. e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" open "$RUN"',
   '  validate <run>',
   '    e.g. node "$EOS_CORE/tools/run-state/ledger.mjs" validate "$RUN"',
+  ...helpTables(),
 ].join(String.fromCharCode(10));
 
 /** `new <playbook> <subject> [--cwd <dir>] [--hint <h>] [--vault <dir>] [--now <ISO>]`: prints `run:`, `previous:`, `project:`, `mode:`; exit 1 with `open: <run>` when one is open. */
@@ -1360,7 +1485,9 @@ function main(argv) {
           sources.push(rest[i + 1]);
         }
         const warnings = [];
-        const objs = appendMany(path.resolve(run), readBatches(sources), { check, warnings, map });
+        const items = readBatches(sources);
+        // the files of the blocks are written, their prose checked as --check files, and all restored if the lines are refused
+        const objs = withBatchFiles(path.resolve(run), items.files, (prose) => appendMany(path.resolve(run), items, { check: [...check, ...prose], warnings, map }));
         console.log(`appended ${objs.length} entries (${objs.map((o) => o.kind).join(', ')}) at ${objs[0].ts}`);
         for (const src of sources) {
           const staged = stagingFile(path.resolve(run), src);

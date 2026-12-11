@@ -39,6 +39,20 @@ test('a refused field check writes one refusals.jsonl line and the CLI refusal i
   assert.deepEqual(refusals(run).map((x) => [x.kind, x.id]), [['gate', 'G2.8'], ['step', null]], 'one line per refusal, appended');
 });
 
+// Plan 085 D13: a finding of form only is a warning row (level warning) beside the refusal rows; a safety refusal stays a refusal.
+test('a form-only finding is recorded as a warning row and the line is written; a credential-shaped value is still refused, with no level', T, () => {
+  const run = runDir();
+  const warned = [];
+  appendMany(run, [{ kind: 'step', entry: { step: 'S1', result: 'ok', late: 'yes' } }], { warnings: warned });
+  assert.match(warned.join('\n'), /^warning: fields: step: late must be true or false/m);
+  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim().split('\n').length, 1, 'the line is written');
+  assert.throws(() => append(run, 'step', { step: 'S2', result: 'Bearer abcdefghijklmnopqrstuvwxyz123456' }), /looks like a credential/);
+  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8').trim().split('\n').length, 1, 'the credential line is not written');
+  const rows = refusals(run);
+  assert.deepEqual(rows.map((r) => [r.check, r.level ?? null]), [['fields', 'warning'], ['fields', null]]);
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['check', 'id', 'kind', 'level', 'problem', 'ts']);
+});
+
 test('an accepted append writes no refusals.jsonl', T, () => {
   const run = runDir();
   append(run, 'step', { step: 'S1', result: 'started' });

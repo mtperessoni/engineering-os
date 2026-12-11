@@ -27,7 +27,7 @@ Facts
 - Tracker: a ticket comment is drafted (item 1), rendered with the recommended 0.n answers. (confirmed, E-S0.3)
 - Left the machine: nothing. (confirmed, E-G-REPORT-snap)
 - Not done: 2 specs not committed (Next 2). (confirmed, E-P3.17)
-- Time: estimate 70, stop at 105, spent 64. (confirmed, E-S0.7-estimate, E-G-REPORT-snap)
+- Time: estimate 70, 1.5× at 105, spent 64. (confirmed, E-S0.7-estimate, E-G-REPORT-snap)
 
 Findings
 - F1 High (QA, beyond AC-3): POST /cart/items with quantity 11 returns 201 and stores 11. A defect: real; the change causes it: caused (red at the base rerun); fix recommended: refuse above 10 in the API. Steps: as SHOP_BUYER, empty cart, one call with quantity 11. Expected 422 with the limit message (ticket, rule 2), actual 201. (confirmed, F1)

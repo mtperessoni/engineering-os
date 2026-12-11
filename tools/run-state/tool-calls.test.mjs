@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { KINDS, PROOF_GATES } from './ledger.mjs';
 
 const T = { timeout: 30000 };
 const DIR = import.meta.dirname;
@@ -46,6 +47,21 @@ for (const [script, subs] of Object.entries(SUBS)) {
     for (const sub of subs) assert.match(bare.stdout + bare.stderr, new RegExp(`^  ${sub} `, 'm'), `no arguments: ${sub}`);
   });
 }
+
+// Plan 085 D13: the usage draws the kinds, their required fields and the proof gates from the code's own tables, and says which
+// findings refuse and which warn, so a playbook can say "run it with --help" instead of describing them.
+test('ledger.mjs --help lists every kind with its required fields from KINDS, the proof gates, and the refuse/warn split', T, () => {
+  const help = node('ledger.mjs', ['--help']);
+  assert.equal(help.status, 0, help.stdout + help.stderr);
+  for (const [kind, spec] of Object.entries(KINDS)) {
+    const line = help.stdout.split('\n').find((l) => l.startsWith(`  kind ${kind}: `));
+    assert.ok(line, `a line for kind ${kind}`);
+    for (const f of spec.required) assert.ok(line.includes(f), `${kind} line names ${f}`);
+  }
+  for (const ids of Object.values(PROOF_GATES)) for (const id of ids) assert.ok(help.stdout.includes(id), `the proof gate ${id}`);
+  assert.match(help.stdout, /is refused \(exit 2, nothing written\) for/);
+  assert.match(help.stdout, /is a warning \(printed as "warning: <check>: <problem>"/);
+});
 
 // ---- rank 2: one append per moment --------------------------------------------------------------------------------------
 
@@ -93,17 +109,18 @@ function briefRun(text) {
   return dir;
 }
 
-test('a dispatch line naming a brief runs checks.mjs brief and refuses a brief that names a cause, as the standalone check would', T, () => {
+// Plan 085 D13: the brief check reports; the dispatch line is written, the warning is printed and recorded in refusals.jsonl.
+test('a dispatch line naming a brief runs checks.mjs brief and warns of a brief that names a cause, as the standalone check would', T, () => {
   const bad = RENDERED.replace('**Ledger lines**', 'Leading hypothesis: the drawer omits the job list from its save.\n\n**Ledger lines**');
   const dir = briefRun(bad);
   const standalone = node('checks.mjs', ['brief', path.join(dir, 'subagents', 'investigate-brief.md')]);
   assert.equal(standalone.status, 1);
   const r = node('ledger.mjs', ['append', dir, 'step', JSON.stringify(dispatch)]);
-  assert.notEqual(r.status, 0, r.stdout);
-  assert.match(r.stderr, /brief refused/);
-  assert.match(r.stderr, /names a cause/);
-  assert.equal(ledgerLines(dir).length, 1, 'nothing appended');
-  assert.match(fs.readFileSync(path.join(dir, 'refusals.jsonl'), 'utf8'), /"check":"brief"/);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^warning: brief: .*adds what the reproducer must not be told/m);
+  assert.match(r.stdout, /names a cause/);
+  assert.equal(ledgerLines(dir).length, 2, 'the line is written');
+  assert.match(fs.readFileSync(path.join(dir, 'refusals.jsonl'), 'utf8'), /"check":"brief".*"level":"warning"/);
 });
 
 test('a clean brief passes, and --map states the bans it may carry', T, () => {
@@ -112,12 +129,14 @@ test('a clean brief passes, and --map states the bans it may carry', T, () => {
   const ban = 'Do not delete records you did not create.';
   const dir2 = briefRun(RENDERED.replace('**Ledger lines**', `${ban}\n\n**Ledger lines**`));
   const refused = node('ledger.mjs', ['append', dir2, 'step', JSON.stringify(dispatch)]);
-  assert.notEqual(refused.status, 0);
-  assert.match(refused.stderr, /ban/);
+  assert.equal(refused.status, 0);
+  assert.match(refused.stdout, /^warning: brief: /m);
+  assert.match(refused.stdout, /ban/);
   const map = path.join(tmp(), 'environment.md');
   fs.writeFileSync(map, `## Test data\n- ${ban}\n`);
   const ok = node('ledger.mjs', ['append', dir2, 'step', JSON.stringify(dispatch), '--map', map]);
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.doesNotMatch(ok.stdout, /warning: brief/, 'the map states the ban: no warning');
 });
 
 test('a step line naming another brief, or a brief on another playbook, is not checked', T, () => {
@@ -132,27 +151,27 @@ test('an absolute path inside the run, and a round\'s file name, are checked as 
   const dir = briefRun(BAD);
   const abs = path.join(dir, 'subagents', 'investigate-brief.md');
   const r = node('ledger.mjs', ['append', dir, 'step', JSON.stringify({ ...dispatch, brief: abs.replace(/\\/g, '/') })]);
-  assert.equal(r.status, 2, r.stdout);
-  assert.match(r.stderr, /brief refused/);
-  assert.match(r.stderr, /investigate-brief\.md .*names a cause/, 'refused for the brief\'s content, not because its path was misread as a missing file');
-  assert.doesNotMatch(r.stderr, /does not exist/);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /warning: brief: /);
+  assert.match(r.stdout, /investigate-brief\.md .*names a cause/, 'reported for the brief\'s content, not because its path was misread as a missing file');
+  assert.doesNotMatch(r.stdout, /does not exist/);
   const round = path.join(dir, 'subagents', 'investigate-r2-brief.md');
   fs.writeFileSync(round, BAD);
   const r3 = node('ledger.mjs', ['append', dir, 'step', JSON.stringify({ ...dispatch, brief: round.replace(/\\/g, '/') })]);
-  assert.equal(r3.status, 2, r3.stdout);
-  assert.match(r3.stderr, /investigate-r2-brief\.md .*names a cause/, 'an absolute path of a round file');
+  assert.equal(r3.status, 0, r3.stdout);
+  assert.match(r3.stdout, /investigate-r2-brief\.md .*names a cause/, 'an absolute path of a round file');
   const r2 = node('ledger.mjs', ['append', dir, 'step', JSON.stringify({ ...dispatch, brief: 'subagents/investigate-r2-brief.md' })]);
-  assert.equal(r2.status, 2, r2.stdout);
-  assert.match(r2.stderr, /investigate-r2-brief\.md .*names a cause/);
-  assert.equal(ledgerLines(dir).length, 1, 'nothing appended');
+  assert.equal(r2.status, 0, r2.stdout);
+  assert.match(r2.stdout, /investigate-r2-brief\.md .*names a cause/);
+  assert.equal(ledgerLines(dir).length, 4, 'every line is written');
 });
 
-test('a bug-resolution dispatch line naming an investigation brief that does not exist is refused; another playbook is left alone', T, () => {
+test('a bug-resolution dispatch line naming an investigation brief that does not exist draws a warning; another playbook is left alone', T, () => {
   const dir = run({ playbook: 'bug-resolution' });
   const r = node('ledger.mjs', ['append', dir, 'step', JSON.stringify(dispatch)]);
-  assert.equal(r.status, 2, r.stdout);
-  assert.match(r.stderr, /brief refused: subagents\/investigate-brief\.md does not exist/);
-  assert.equal(ledgerLines(dir).length, 1);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /warning: brief: subagents\/investigate-brief\.md does not exist/);
+  assert.equal(ledgerLines(dir).length, 2);
   assert.match(fs.readFileSync(path.join(dir, 'refusals.jsonl'), 'utf8'), /"check":"brief"/);
   const other = run();
   assert.equal(node('ledger.mjs', ['append', other, 'step', JSON.stringify(dispatch)]).status, 0);

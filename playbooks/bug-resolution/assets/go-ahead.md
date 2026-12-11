@@ -1,6 +1,6 @@
 # Go-ahead: {ticket key or slug} {one-line title}
 
-{Hyper mode only (`references/phases/p3-go-ahead.md`), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-G2)" | "Hyper mode paused: {each stop that holds} (confirmed, E-G2). Waiting for your answer."}
+{Hyper mode only (`references/go-ahead-to-finish.md` §1), one of: "Hyper: going ahead with the recommended answers; reply to stop or change (confirmed, E-G2)" | "Hyper mode paused: {each stop that holds} (confirmed, E-G2). Waiting for your answer."}
 
 Facts (no answer needed)
 {Labels: `shared/sheets.md`, Labels.}
@@ -32,7 +32,7 @@ Choices, as defaults (answer only the numbers you change). Each item ends `Defau
 4. Acceptance criteria, each with its proof method: AC-1 {expected behaviour} · regression N/N ({promoted path}); AC-{n} {each ticket criterion} · {method}; AC-r1 {adjacent flow} · {method}; {AC-p {touched screens} · parity spec, when the design line names a source}; N {the default | a higher N for an intermittent reproduction: why}. A) as listed B) with changes. Default {letter}: {reason}
 5. {Only when a safety net is touched} Change {safety net} as described: A) yes B) no, fix without it C) stop with the diagnosis
 6. {Only on the security route} The exploit detail stays in the run folder, out of the PR and the ticket. Who else sees it: A) nobody but you B) {the people or channel you name}
-7. {Only when a candidate outside the fix's layer is open (diagnosis.md §3)} Decide {candidate} first: {the discriminating check and what it needs}. A) run it; the run returns to step 13 and reprints this sheet B) fix as below; the cause stays probable, open: {candidate}. Default {letter}: {reason}
+7. {Only when a candidate outside the fix's layer is open (diagnosis.md §3)} Decide {candidate} first: {the discriminating check and what it needs}. A) run it; the run returns to the diagnosis rounds and reprints this sheet B) fix as below; the cause stays probable, open: {candidate}. Default {letter}: {reason}
 8. {Only when a criterion differs from the design source (`shared/design-parity.md` §1); one item per difference} {Property}: the criterion says {its wording or value}; the design says {its value}, at {frame link or capture path}. (owner decides) A) the criterion's value B) the design's value C) another value you name
 
 Answer "ok" for every default, or like "2B" for the numbers you change; "ok" leaves items 0, 5 (a safety net, [R-SAFE-01]), 6 and 8 (a criterion against the design, `shared/sheets.md` §5a), when present, unanswered: they wait for their own answer. Item 1 C (or item 0 B) ends the run with the diagnosis report. A B answer on items 1 to 3 changes the sheet: it is printed again and waits for a new yes. Item 4 left unanswered is taken as A, and the echo says so. Any other conditional item left unanswered blocks only the steps that depend on it.

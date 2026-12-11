@@ -1,14 +1,14 @@
 ---
 name: ticket-tester
 description: >-
-  Use when the owner asks to test or QA an implemented ticket and fix what the owner picks: "testa a ABC-123", "faz o QA da ABC-123", "QA this ticket". Do not use when building (feature-development), on a reported bug (bug-resolution) or reviewing a PR (pr-review).
+  Use when the owner asks to test or QA an implemented ticket: "testa a ABC-123", "QA this ticket"; yields a verdict (FAIL, BLOCKED, PASS WITH NOTES, PASS) with evidence per criterion. Do not use when it is building, a bug or a PR review; use feature-development, bug-resolution or pr-review.
 compatibility: "Needs a shell, git, Node and a browser runner; a tracker, a PR host and a design connector are used when the project binds them."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.12.0"
+  eos-version: "0.13.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
-  eos-origin: "Designed on 2026-11-07 (plan 019) from the owner's bar 'are we 100 % green on all ACs?'. Plan 034, 2026-11-08: one file per phase, and the plan, the proof and the fix moved into subagents. Plan 076, 2026-12-09: an outcome contract; the three proof bars graded by tools at the tested SHA, two standing stops, the method moved to references."
+  eos-origin: "Plans 019, 034, 076 and 085."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "tracker, pr_host, pr_api, pr, pr_base, workspace, tests, test_cmd, lint_cmd, typecheck_cmd, full_suite, e2e, design, ac_verify"
@@ -17,11 +17,11 @@ metadata:
 
 # ticket-tester
 
-One verdict on one ticket's implementation at fixed commits, with its evidence: is every criterion met, does the UI match its design, and what did the change break. The owner's bar is "are we 100 % green on all ACs?" without re-testing by hand (plan 019), so whatever the run did not execute is named, never counted as met. The run tests and reports; it fixes only the findings the owner picks at the report, as a delivery of its own (P6).
+**Goal.** One verdict on one ticket's implementation at fixed commits, with its evidence: is every criterion met, does the UI match its design, and what did the change break. The owner's bar is "are we 100 % green on all ACs?" without re-testing by hand, so whatever the run did not execute is named, never counted as met; the run tests and reports, and fixes only the findings the owner picks, as a delivery of its own (P6).
 
 ## Done when
 
-The verdict (FAIL, BLOCKED, PASS WITH NOTES, PASS) is the one `checks.mjs verdict <run>` computes from the records; `ledger.mjs` refuses a gate line that states another. The tested SHA is each repository's subject commit (after a fix, the fix HEAD), and every proof is stamped at it.
+The verdict is the one `checks.mjs verdict <run>` computes from the records; `ledger.mjs` refuses a gate line that states another. The tested SHA is each repository's subject commit (after a fix, the fix HEAD), and every proof is stamped at it.
 
 - **P-AC.** Every criterion of every requirement source (the ticket and its comments, an approved plan, grooming, a linked document) is a row of `verification/ac-matrix.md` with an observable reading, proven by the method `shared/ac-verify.md` §1a requires, red at the base on the row's assertion and green once, in the final batch at the tested SHA (`verify.mjs checks --mode change --final`). G-AC reads `checks.mjs ac`. A `probable` row is never PASS, and the final sheet's first line counts it.
 - **P-DESIGN.** On a user-facing change, the touched screens match the design source the ticket or project binds, by values, through a parity spec the project's e2e runner runs green at the tested SHA for each state and breakpoint the design draws or a criterion names, undrawn states as the States and breakpoints bullet of `shared/design-parity.md` says. G-AC reads `checks.mjs design`. Each difference outside the tolerance is a D-row the owner answers. With no design source, the plan sheet says so and the verdict caps at PASS WITH NOTES; with no user-facing UI there is no design bar.
@@ -41,86 +41,65 @@ The verdict (FAIL, BLOCKED, PASS WITH NOTES, PASS) is the one `checks.mjs verdic
 
 ## Gotchas
 
-- A vague criterion tested against an invented reading is a false pass: take the narrowest reading the sources support, `probable: reading`, until the owner confirms it (plan 019).
-- The subject and base stacks share ports: run the base batch last, each stack stopped by PID (plan 019 review).
+- A vague criterion tested against an invented reading is a false pass: take the narrowest reading the sources support, `probable: reading`, until the owner confirms it. (plan 019)
+- The subject and base stacks share ports: run the base batch last, each stack stopped by PID. (plan 019)
+- Rows planned after the results are seen grade what happened, not what was asked: the rows are fixed at the plan sheet, before any proof runs. (plan 076)
+- A spec green at the tested SHA proves nothing until it was red at the base on the row's assertion; a red on a selector or a timeout is a broken spec. (plan 076)
+- A credential the app rejects is `X-BLOCKED`: stop at the first rejection, never retry. (plan 076)
+- The reading of the ticket, the diff and the proofs is the noisiest work of the run: keep it in the subagents the briefs in `assets/` describe, with the ledger written by the main thread only. (plan 034)
 
 ## Stops
 
 - **Test plan go-ahead (G-ASK).** The plan sheet (`assets/plan-sheet.md`). Nothing runs before the answer; hyper mode: `shared/hyper.md` §5. A criterion that differs from the design is a D-row (`shared/design-parity.md` §1).
 - **Report (G-REPORT).** The final sheet: the computed verdict, the D-rows, and each outward item on its own answer. Item 2 opens P6 for the findings the owner names; its fix sheet (G-FIX) is that delivery's go-ahead ([R-SCOPE-01]), not a third stop of the test.
-- Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, with no retry), a row needs a deployed write (`X-SAFETY`, the exact action shown), the run reaches `stop_at_min` (`X-BUDGET`, [R-DEL-02]), or a fix loop reaches its limit (`X-REPEAT`).
-
-## Phases
-
-The last column is what the main thread reads when the phase starts (`tools/playbooks/phase.mjs` prints it); each subagent reads its own brief. The phases hold the work and its records, not an order beyond what evidence needs: rows are planned before results are seen, a spec is red at the base before it proves a row, a fix waits for G-FIX. How many subagents run, and of which type, is the run's call; each phase file gives its default and why.
-
-| Phase | What it produces | Gate | Read on entry |
-|---|---|---|---|
-| S0 Start | project, request, run state, bindings | none | read at entry: `references/phases/s0-start.md` (start), the contract parts it uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2`, `shared/run-contract.md §4`; `shared/run-contract.md §1a` only when the request covers more than one ticket, `shared/run-contract.md §2d` only when a project binding is missing, `shared/run-contract.md §4e` only when a question about the run folder arises |
-| P1 Test plan | intake, commits, surface, rows, design source, readiness; the plan sheet | G-PLAN evidence; G-ASK human, the go-ahead | read at entry: `references/phases/p1-plan.md`, `shared/estimating.md`, `shared/subagents.md`, `shared/run-contract.md §6`, `shared/run-contract.md §6a`, `shared/run-contract.md §Before the first sheet`, `shared/run-contract.md §8` (step 13 reads `shared/sheets.md` and `assets/plan-sheet.md`; the plan's reader reads `assets/plan-brief.md`, rendered by the tool, and `references/test-plan.md`) |
-| P2 to P4 Prove | checks, the matrix, findings, design parity | G-BUILD evidence; G-AC evidence | read at entry: `references/phases/p2-p4-prove.md` (the proof subagent reads `assets/prove-brief.md`, rendered by the tool); `references/layout.md` only when step 20 compares with a design |
-| P5 Verdict and final sheet | the verdict, the final sheet, the report's facts | G-REPORT human | read at entry: `references/phases/p5-verdict.md`, `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/final-message.md`, `shared/outward.md`, `assets/final-sheet.md`; `references/example-final-sheet.md` only when step 23 needs the example |
-| P6 Fix to green | the fix sheet, the fix, the re-test | G-FIX human; G-GREEN evidence | read at entry: `references/phases/p6-fix.md`, `references/fix-to-green.md §intro`, `references/fix-to-green.md §1`, `references/fix-to-green.md §2`, `references/fix-to-green.md §5`, `references/fix-to-green.md §6` (the fix subagents read §3 and §4, and `assets/fix-brief.md` and `assets/fix-b-brief.md`, rendered by the tool), `assets/fix-sheet.md`, `shared/review-brief.md §1` (the reviewer reads its §2, rendered by the tool) |
-| Finish | cleanup, report, closed state | G-DOD | read at entry: `references/phases/finish.md`, `shared/dod.md §1`, `shared/dod.md §2`, `shared/dod.md §4`, `shared/dod.md §5` (the closer reads `shared/closer-brief.md`, rendered by the tool, `shared/dod.md §3`, `assets/report.md` and `shared/final-message.md`); `shared/dod.md §3` only when no closer ran, `assets/report.md` only when no closer ran |
-
-"Contract §n" is a section of `shared/run-contract.md` or of the file it names. `--hyper`: read `shared/hyper.md` at S0 when the request asks for it. Progress line: contract §6 ([R-PROG-01]).
-
-## Steps
-
-The numbered lines are the step IDs the ledger, the sheets and the cockpit use; each is written once, in its phase file.
+- Ask at once ([R-ASK-01]; `shared/exceptions.md` when one fires) when the stack cannot start or a ready prerequisite is lost (`X-ENV`), the app rejects a credential (`X-BLOCKED`, with no retry), a row needs a deployed write (`X-SAFETY`, the exact action shown), or a fix loop reaches its limit (`X-REPEAT`, because a loop must end). `elapsed_min` past `stop_at_min` (the run's, or the fix's after G-FIX) is `X-BUDGET`: in an attended run the progress line and the next sheet's Time line say so and the run goes on; it stops only under `--hyper`, another autonomous mode or a scheduled job (`docs/standards/working-defaults.md` §1).
 
 ## S0 Start
 
-0. Contract
-1. Project
-2. The request
-3. Run state and bindings
-4. Intake
-5. Subject commits
-6. Surface
-7. Scope line
+The project, the request, the run state and bindings; `--hyper` read here when the request asks for it.
 
 ## P1 Test plan (G-PLAN, G-ASK)
 
-8. Rows
-9. QA inputs
-10. Traceability
-11. Design source
-12. Environment and readiness
-13. Go-ahead
+The intake, the subject commits, the surface, the rows with their readings, the design source, readiness, the scope line with its estimate (the first progress line, contract §6), and the plan sheet.
 
 ## P2 Build and existing checks (G-BUILD)
 
-14. Run the checks
-15. Classify every failure
+The build and the existing checks at the subject SHA, each failure classed against the base.
 
 ## P3 Prove the criteria (G-AC)
 
-16. Stack
-17. UI rows
-18. API rows
-19. Results, findings and the hunt
+The stack, each row proven red at the base and green at the tested SHA, the findings and the QA hunt.
 
 ## P4 Layout
 
-20. Design parity
+The parity spec of each touched screen against the bound design, by values.
 
 ## P5 Verdict and final sheet (G-REPORT)
 
-21. Re-read
-22. Verdict
-23. Final sheet
-24. Answers
+The records re-read, the computed verdict, the final sheet and the answers.
 
 ## P6 Fix to green (G-FIX, G-GREEN)
 
-25. Fix sheet
-26. Fix tree and baseline
-27. Regression test, then the fix
-28. Related checks
-29. Review
-30. Re-test to green
+Only after item 2: the fix sheet with its own estimate, the fix tree and its baseline, a regression test red before each fix, the related checks, the review, and the whole ticket re-proved at the fix HEAD.
 
 ## Finish
 
-31. Cleanup, report, closed state
+Processes and stacks stopped, the report and the closed state (G-DOD).
+
+## Know-how
+
+The phase files hold the step IDs the ledger, the sheets and the cockpit use (`0` to `31`); each subagent reads its own brief, rendered by `brief.mjs`.
+
+- Read `references/phases/s0-start.md` when the run starts, with the contract parts it uses: `shared/run-contract.md §intro`, `shared/run-contract.md §1`, `shared/run-contract.md §2` and `shared/run-contract.md §4`.
+- Read `shared/run-contract.md §1a` when the request names several tickets, `shared/run-contract.md §2d` when a binding is missing, and `shared/run-contract.md §4e` when the run folder is made.
+- Read `shared/hyper.md` when the request asks for `--hyper`.
+- Read `references/phases/p1-plan.md` when the start ends, with `shared/estimating.md`, `shared/subagents.md` and `shared/run-contract.md §6a` when you plan; `references/test-plan.md` is the plan reader's.
+- Read `references/phases/p2-p4-prove.md` when the go-ahead passes; `references/layout.md` when a row compares with a design.
+- Read `references/phases/p5-verdict.md` when the proof returns, with `references/checks-and-proofs.md §5`, `shared/sheets.md`, `shared/outward.md` and `assets/final-sheet.md` when you draft the final sheet; `references/example-final-sheet.md` when a line of it leaves you unsure.
+- Read `references/phases/p6-fix.md` and `references/fix-to-green.md` when the owner picks findings to fix, with `assets/fix-sheet.md` and `shared/review-brief.md §1` when the fix sheet is drafted.
+- Read `references/phases/finish.md` when the run closes, with `shared/dod.md §1` when you close.
+- Read `shared/exceptions.md` when an exit fires.
+
+## Example
+
+A row "the export button is disabled for viewers": the spec at the tested SHA asserts `toBeDisabled()` on the button as a viewer and is green, and at the base the same assertion is red because the button is enabled. The row is proven. Had the base run failed with `locator('[data-test=export]') not found`, the spec would be broken at the base, the row `probable`, and the verdict could not be PASS.

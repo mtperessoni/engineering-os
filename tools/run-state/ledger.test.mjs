@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { KINDS, checkEntry, append, has, validateRun, activeMinutes } from './ledger.mjs';
+import { KINDS, checkEntry, entryWarnings, append, has, validateRun, activeMinutes, withBatchFiles } from './ledger.mjs';
 
 const T = { timeout: 20000 };
 const SCRIPT = path.join(import.meta.dirname, 'ledger.mjs');
@@ -406,14 +406,18 @@ test('validateRun accepts status waiting-review as an open status', T, () => {
   assert.deepEqual(validateRun(run), []);
 });
 
-test('a deviation step carries its own id E-<step>-dev-<n>: append refuses one without it, and a gate may cite it (plan 004 §8)', T, () => {
-  assert.match(checkEntry('step', { step: 'S9', result: 'late', deviation: true }).join(), /deviation: true needs id E-<step>-dev-<n>/);
-  assert.match(checkEntry('step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-1' }).join(), /E-<step>-dev-<n>/);
-  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-dev-1' }), []);
-  assert.deepEqual(checkEntry('step', { step: 'P1.8', result: 'late', deviation: true, id: 'E-P1.8-dev-12' }), []);
-  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'ok' }), []);
+test('a deviation step carries its own id E-<step>-dev-<n>: append warns on one without it (plan 085 D13), and a gate may cite it (plan 004 §8)', T, () => {
+  assert.match(entryWarnings('step', { step: 'S9', result: 'late', deviation: true }).join(), /deviation: true needs id E-<step>-dev-<n>/);
+  assert.match(entryWarnings('step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-1' }).join(), /E-<step>-dev-<n>/);
+  assert.deepEqual(entryWarnings('step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-dev-1' }), []);
+  assert.deepEqual(entryWarnings('step', { step: 'P1.8', result: 'late', deviation: true, id: 'E-P1.8-dev-12' }), []);
+  assert.deepEqual(entryWarnings('step', { step: 'S9', result: 'ok' }), []);
+  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'late', deviation: true }), [], 'no longer an error');
   const run = runDir();
-  assert.throws(() => append(run, 'step', { step: 'S9', result: 'late', deviation: true }), /E-<step>-dev-<n>/);
+  const warned = [];
+  append(run, 'step', { step: 'S9', result: 'late', deviation: true }, { warnings: warned });
+  assert.match(warned.join('\n'), /^warning: fields: step: deviation: true needs id/m);
+  assert.deepEqual(validateRun(run).filter((e) => !/state.yaml/.test(e)), [], 'the line it wrote is not a validate error');
   append(run, 'step', { step: 'S9', result: 'late', deviation: true, id: 'E-S9-dev-1' });
   append(run, 'gate', { id: 'G5', result: 'pass', evidence: 'deviations since the go-ahead: E-S9-dev-1' });
   assert.deepEqual(validateRun(run).filter((e) => /E-S9-dev-1/.test(e)), []);
@@ -424,9 +428,10 @@ test('a deviation step carries its own id E-<step>-dev-<n>: append refuses one w
 test('plan 073: a step or gate written late carries late: true and needs no deviation id', T, () => {
   assert.deepEqual(checkEntry('step', { step: 'S9', result: 'ok', late: true }), []);
   assert.deepEqual(checkEntry('gate', { id: 'G1', result: 'pass', evidence: 'E-G1', summary: 's', late: true }), []);
-  assert.match(checkEntry('step', { step: 'S9', result: 'ok', late: 'yes' }).join(), /late must be true or false/);
-  // a line is late or a departure, never both: the audit counts a deviation as a failure and a late line as none
-  assert.match(checkEntry('step', { step: 'S9', result: 'ok', late: true, deviation: true, id: 'E-S9-dev-1' }).join(), /late: true and deviation: true/);
+  assert.match(entryWarnings('step', { step: 'S9', result: 'ok', late: 'yes' }).join(), /late must be true or false/);
+  // a line is late or a departure, never both: the audit counts a deviation as a failure and a late line as none (a report since plan 085 D13)
+  assert.match(entryWarnings('step', { step: 'S9', result: 'ok', late: true, deviation: true, id: 'E-S9-dev-1' }).join(), /late: true and deviation: true/);
+  assert.deepEqual(checkEntry('step', { step: 'S9', result: 'ok', late: 'yes' }), []);
 });
 
 // Plan 073 slice 1: the keys a run changes by hand (status, route, estimate, stop, slice) ride on the step or gate line
@@ -446,7 +451,9 @@ test('plan 073: a step or gate line carries state keys that append writes into s
   assert.match(ct, /\r\nestimate_min: 45\r\n$/);
   assert.doesNotMatch(ct, /[^\r]\n/, 'no bare LF');
   assert.deepEqual(validateRun(crlf), []);
-  assert.match(checkEntry('evidence', { id: 'E-S1', claim: 'c', status: 'confirmed', artifact: 'a', state: { status: 'done' } }).join(), /state: only a step or gate/);
+  // Plan 085 S5: step lines are optional, so any line kind carries state keys, still checked key by key.
+  assert.deepEqual(checkEntry('evidence', { id: 'E-S1', claim: 'c', status: 'confirmed', artifact: 'a', state: { status: 'done' } }), []);
+  assert.match(checkEntry('answer', { sheet: 'go-ahead', item: '1', verbatim: 'go', state: { playbook: 'x' } }).join(), /state: playbook/);
   const run = runDir();
   fs.writeFileSync(path.join(run, 'state.yaml'), STATE);
   append(run, 'step', { step: 'S9', result: 'ok', next: 'S10', state: { status: 'waiting-human', route: 'M', estimate_min: 90 } });
@@ -848,14 +855,119 @@ test('append writes a step line\'s next and progress, updated and elapsed_min in
   assert.deepEqual(validateRun(run), []);
 });
 
-test('append stamps updated on any kind and takes next only from step and gate lines', T, () => {
+test('append stamps updated on any kind and takes next from any line that carries it (plan 085 S5: step lines are optional)', T, () => {
   const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
-  const ev = append(run, 'evidence', { id: 'E-1', claim: 'c', status: 'confirmed', artifact: 'intake.md', next: 'S99' });
-  assert.match(stateOf(run), /^next: S0\.5$/m);
+  const ev = append(run, 'evidence', { id: 'E-1', claim: 'c', status: 'confirmed', artifact: 'intake.md' });
+  assert.match(stateOf(run), /^next: S0\.5$/m, 'a line with no next leaves it');
   assert.match(stateOf(run), new RegExp(`^updated: "${ev.ts}"$`, 'm'));
+  append(run, 'evidence', { id: 'E-2', claim: 'c', status: 'confirmed', artifact: 'intake.md', next: 'S99', progress: 'x-1 · repro' });
+  assert.match(stateOf(run), /^next: "S99"$/m, 'a run with no step lines keeps state.yaml current');
+  assert.match(stateOf(run), /^progress: "x-1 · repro"$/m);
   append(run, 'gate', { id: 'G5', result: 'waiting', evidence: 'E-1', next: 'G5', progress: 'line\nbreak' });
   assert.match(stateOf(run), /^next: "G5"$/m);
   assert.match(stateOf(run), /^progress: "line break"$/m);
+});
+
+test('a batch writes the run files its lines cite in the same call, checked as --check files (plan 085 S5)', T, () => {
+  const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+  const batch = 'file evidence/E-S8.md <<<END\n# E-S8\n\n| a | b |\n|---|---|\n| 1 | 2 |\nEND\nevidence {"id":"E-S8","claim":"c","status":"confirmed","artifact":"evidence/E-S8.md","next":"S9"}\n';
+  const r = spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-'], { input: batch, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(path.join(run, 'evidence', 'E-S8.md'), 'utf8'), '# E-S8\n\n| a | b |\n|---|---|\n| 1 | 2 |\n');
+  assert.deepEqual(lines(run).map((l) => l.id), ['E-S8']);
+  assert.match(stateOf(run), /^next: "S9"$/m);
+  assert.match(cli('--help').stdout, /a block "file <path under the run> <<<END"/, '--help prints the file block format');
+});
+
+test('a batch file block outside the run, on a tool-owned file or with a credential refuses the call, nothing written', T, () => {
+  for (const [rel, body] of [['../out.md', 'x'], ['ledger.jsonl', 'x'], ['state.yaml', 'x'], ['sheets/s.md', 'Authorization: Bearer abcdefghijklmnop1234']]) {
+    const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED);
+    const batch = `file ${rel} <<<END\n${body}\nEND\nstep {"step":"S1","result":"r"}\n`;
+    const r = spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-'], { input: batch, encoding: 'utf8' });
+    assert.equal(r.status, 2, `${rel}: ${r.stdout}`);
+    assert.ok(!fs.existsSync(path.join(run, 'ledger.jsonl')), `${rel}: no line written`);
+    assert.ok(!fs.existsSync(path.join(run, 'sheets', 's.md')) && !fs.existsSync(path.join(path.dirname(run), 'out.md')), `${rel}: no file written`);
+  }
+});
+
+const S0_LINE = '{"kind":"step","step":"S0","result":"ok","ts":"2026-12-11T00:00:00.000Z"}\n';
+const batchRun = () => { const run = runDir(); fs.writeFileSync(path.join(run, 'state.yaml'), SYNCED); fs.writeFileSync(path.join(run, 'ledger.jsonl'), S0_LINE); return run; };
+const batchCall = (run, batch) => spawnSync(process.execPath, [SCRIPT, 'append', run, '--batch', '-'], { input: batch, encoding: 'utf8', cwd: run });
+
+test('a file block refuses a tool-owned file in any spelling, a Windows-only path and a link out of the run (plan 085 S5 review)', T, () => {
+  for (const rel of ['LEDGER.JSONL', 'State.yaml', 'state.yaml::$DATA', 'ledger.jsonl.', 'Refusals.jsonl', 'C:out.md', 'sub\\..\\..\\outbs.md', 'a /b.md']) {
+    const run = batchRun();
+    const r = batchCall(run, `file ${rel} <<<END\nclobbered\nEND\nstep {"step":"S1","result":"r"}\n`);
+    assert.equal(r.status, 2, `${rel}: ${r.stdout}`);
+    assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), S0_LINE, `${rel}: the ledger is untouched`);
+    assert.equal(stateOf(run), SYNCED, `${rel}: state.yaml is untouched`);
+    assert.deepEqual(fs.readdirSync(run).sort(), ['ledger.jsonl', 'refusals.jsonl', 'state.yaml'].filter((f) => fs.existsSync(path.join(run, f))).sort(), `${rel}: no other file`);
+    assert.ok(!fs.existsSync(path.join(path.dirname(run), 'outbs.md')) && !fs.existsSync(path.join(path.dirname(run), 'out.md')));
+  }
+  const run = batchRun(); const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-out-')); made.push(outside);
+  fs.symlinkSync(outside, path.join(run, 'link'), 'junction');
+  assert.equal(batchCall(run, 'file link/x.md <<<END\nx\nEND\nstep {"step":"S1","result":"r"}\n').status, 2, 'a junction out of the run');
+  assert.ok(!fs.existsSync(path.join(outside, 'x.md')));
+});
+
+test('a file block refuses a ~<digit> short-name segment, and a tool-owned file by its real name through a junction (plan 085 S5 review 2)', T, () => {
+  for (const rel of ['LEDGER~1.JSO', 'STATE~1.YAM', 'work/PROGRA~1/x.md']) {
+    const run = batchRun();
+    assert.equal(batchCall(run, `file ${rel} <<<END\nclobbered\nEND\nstep {"step":"S1","result":"r"}\n`).status, 2, rel);
+    assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), S0_LINE, rel);
+    assert.equal(stateOf(run), SYNCED, rel);
+  }
+  const run = batchRun();
+  fs.symlinkSync(run, path.join(run, 'self'), 'junction'); // a junction back to the run: self/ledger.jsonl is the ledger
+  for (const rel of ['self/ledger.jsonl', 'self/State.yaml']) {
+    assert.equal(batchCall(run, `file ${rel} <<<END\nclobbered\nEND\nstep {"step":"S1","result":"r"}\n`).status, 2, rel);
+    assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), S0_LINE, rel);
+    assert.equal(stateOf(run), SYNCED, rel);
+  }
+});
+
+test('a real 8.3 short name of the ledger is refused (skips where the volume makes no short names)', T, (t) => {
+  const run = batchRun();
+  const short = fs.readdirSync(run).length && fs.existsSync(path.join(run, 'LEDGER~1.JSO')) ? 'LEDGER~1.JSO' : null;
+  if (!short) { t.skip('no 8.3 short names on this volume'); return; }
+  assert.equal(batchCall(run, `file ${short} <<<END\nclobbered\nEND\nstep {"step":"S1","result":"r"}\n`).status, 2);
+  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), S0_LINE);
+});
+
+test('every file under ship/ or sheets/ but JSON or code is render-checked, with or without an extension (plan 085 S5 review 2)', T, () => {
+  const run = batchRun();
+  assert.equal(batchCall(run, 'file ship/pr-body <<<END\nFixes {the cause}.\nEND\nstep {"step":"S1","result":"r"}\n').status, 1);
+  assert.ok(!fs.existsSync(path.join(run, 'ship')));
+  assert.equal(batchCall(batchRun(), 'file ship/host-pr.json <<<END\n{"body": "{x}"}\nEND\nstep {"step":"S1","result":"r"}\n').status, 0);
+});
+
+test('a file the refusal cannot put back is named in the error (plan 085 S5 review 2)', T, () => {
+  const run = batchRun();
+  fs.mkdirSync(path.join(run, 'verification')); const f = path.join(run, 'verification', 'ac-matrix.md'); fs.writeFileSync(f, 'OLD\n');
+  try {
+    assert.throws(() => withBatchFiles(run, [{ rel: 'verification/ac-matrix.md', text: 'NEW\n' }], () => { fs.chmodSync(f, 0o444); throw new Error('refused'); }),
+      /refused; NOT restored, holds this batch's text, fix by hand: verification\/ac-matrix\.md/);
+  } finally { fs.chmodSync(f, 0o644); }
+});
+
+test('a refused line leaves every file of its batch as it was: an old one restored, a new one and its folder removed (plan 085 S5 review)', T, () => {
+  const run = batchRun();
+  fs.mkdirSync(path.join(run, 'verification')); fs.writeFileSync(path.join(run, 'verification', 'ac-matrix.md'), 'OLD\n');
+  const r = batchCall(run, 'file verification/ac-matrix.md <<<END\nNEW\nEND\nfile work/new/x.md <<<END\nx\nEND\nevidence {"id":"E-1","claim":"c","status":"bogus","artifact":"x"}\n');
+  assert.equal(r.status, 2);
+  assert.equal(fs.readFileSync(path.join(run, 'verification', 'ac-matrix.md'), 'utf8'), 'OLD\n');
+  assert.ok(!fs.existsSync(path.join(run, 'work')), 'the new file and the folders made for it are gone');
+  assert.equal(fs.readFileSync(path.join(run, 'ledger.jsonl'), 'utf8'), S0_LINE);
+});
+
+test('a file block render-checks only prose a person reads, never JSON or code (plan 085 S5 review)', T, () => {
+  const run = batchRun();
+  const ok = batchCall(run, 'file work/data.json <<<END\n{"slot": "{value}", "n": {"a": 1}}\nEND\nfile work/x.ts <<<END\nconst s = `{name}`;\nEND\nstep {"step":"S1","result":"r"}\n');
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  const mdRun = batchRun();
+  const md = batchCall(mdRun, 'file sheets/s.md <<<END\n- The cause is {the cause}.\nEND\nstep {"step":"S1","result":"r"}\n');
+  assert.equal(md.status, 1, 'a sheet keeps its render check (exit 1, nothing appended)');
+  assert.ok(!fs.existsSync(path.join(mdRun, 'sheets')), 'and the sheet it refused is not left behind');
 });
 
 test('append keeps a trailing comment on a rewritten key and never moves a closed run off next: END', T, () => {
@@ -940,7 +1052,8 @@ test('append derives handoff.do_not_redo from the ledger: steps and passing gate
   assert.match(stateOf(run), /^ {2}do_not_redo: \[S1, G-PRE, G2, S2, "31", "a\]b", S9x\]/m, 'a quoted id holding ] still lets the list update');
   assert.deepEqual(validateRun(run).filter((e) => !/does not exist|is empty/.test(e)), []);
   assert.deepEqual(checkEntry('step', { step: 'S9', result: 'r', loop: 'repro 9/9' }), [], 'the contract\'s loop form stays valid');
-  assert.match(checkEntry('step', { step: 'S2', result: 'r', back: 'yes' }).join(), /back must be true or false/);
+  assert.match(entryWarnings('step', { step: 'S2', result: 'r', back: 'yes' }).join(), /back must be true or false/);
+  assert.deepEqual(checkEntry('step', { step: 'S2', result: 'r', back: 'yes' }), [], 'a report since plan 085 D13, not an error');
 });
 
 test('a record line with "pending", "skipped" or "left" in another cell still cites its file', T, () => {
@@ -1293,4 +1406,10 @@ test('plan 083 S4: validate and append warn on a record citing a refuted ID, unc
   fs.writeFileSync(matrix, '| AC-2 | the race was refuted by ten green runs | E-S7 |\n'); // the correction line
   r = cli('validate', run);
   assert.doesNotMatch(r.stdout, /refuted at/, 'a record changed since the refutation is not stale');
+});
+
+test('a long name with ~<digit> that is no 8.3 short name is written (plan 085 S5 review 3)', T, () => {
+  const run = batchRun();
+  assert.equal(batchCall(run, 'file work/v~2-notes.md <<<END\nnotes\nEND\nstep {"step":"S1","result":"r"}\n').status, 0);
+  assert.equal(fs.readFileSync(path.join(run, 'work', 'v~2-notes.md'), 'utf8').trim(), 'notes');
 });

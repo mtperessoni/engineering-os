@@ -4,9 +4,13 @@ import path from 'node:path';
 import { redactText } from '../../run-log/log.mjs';
 import { num, subdirs } from './read.mjs';
 
-/** Phases per playbook from playbooks/<playbook>/SKILL.md, the file that numbers the steps: each `## S0 …`,
- *  `## P1 …` or `## Finish` heading is a lane (key F for Finish); the numbered steps under it and the gate IDs its
- *  heading names, `(G1, or G-REPRO)`, belong to it. Other `##` sections (bindings, exits) are no lane.
+const LEGACY = JSON.parse(fs.readFileSync(new URL('./legacy-steps.json', import.meta.url), 'utf8'));
+
+/** Phases per playbook from playbooks/<playbook>/SKILL.md: each `## S0 …`, `## P1 …` (a colon or a dash may follow the
+ *  key, and a bare `## S9` is a lane) or `## Finish` heading is a lane (key F for Finish); the gate IDs its heading names,
+ *  `(G1, or G-REPRO)`, belong to it, and so do the numbered steps under it when the skill numbers any (plan 085 D11: the
+ *  lanes come from headings and gates, numbered steps are optional). A skill with no numbered step also takes the gate a
+ *  bold list item opens inside a phase (`- **G3.4 Proof:** ...`). Other `##` sections (bindings, exits) are no lane.
  *  Returns { [playbook]: { lanes: [{key, title}], steps: {n: key}, gates: {id: key} } }. */
 export function phasesOf(core) {
   const root = path.join(core, 'playbooks');
@@ -18,14 +22,15 @@ export function phasesOf(core) {
     const steps = {};
     const gates = {};
     let cur = null;
+    const itemGates = []; // [id, lane]: a bold gate item inside a phase
     for (const line of text.split(/\r?\n/)) {
       const h = /^##\s+(.*)$/.exec(line);
       if (h) {
-        const m = /^([SP]\d+)\s+(.*)$/.exec(h[1].trim());
+        const m = /^([SP]\d+)(?:\s*[:\u2014\u2013-]\s+|\s+|$)(.*)$/.exec(h[1].trim());
         const fin = /^Finish\b/.test(h[1].trim());
         if (!m && !fin) { cur = null; continue; }
         const key = m ? m[1] : 'F';
-        const rawTitle = m ? m[2] : 'Finish';
+        const rawTitle = m ? (m[2] || m[1]) : 'Finish';
         for (const g of rawTitle.matchAll(/\b(G[\w.-]+)/g)) gates[g[1].replace(/[.,]$/, '')] = key;
         const title = rawTitle.replace(/\s*\([^)]*\)\s*$/, '').trim();
         cur = lanes.find((l) => l.key === key) ?? (lanes.push({ key, title }), lanes.at(-1));
@@ -33,7 +38,12 @@ export function phasesOf(core) {
       }
       const n = cur && /^(\d+)\.\s/.exec(line);
       if (n) steps[n[1]] = cur.key;
+      const g = cur && /^\s*[-*]\s+\*\*(G[\w.-]*\w)\b/.exec(line);
+      if (g) itemGates.push([g[1], cur.key]);
     }
+    if (!Object.keys(steps).length) for (const [id, key] of itemGates) gates[id] ??= key;
+    // A ledger written before plan 085 names steps S<n> of the old numbered list: they keep their lane from the frozen index.
+    if (!Object.keys(steps).length) for (const [n, key] of Object.entries(LEGACY[pb] ?? {})) if (lanes.some((l) => l.key === key)) steps[n] = key;
     if (lanes.length) out[pb] = { lanes, steps, gates };
   }
   return out;

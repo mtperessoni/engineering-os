@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { checkEntry, statusLines } from './ledger.mjs';
+import { checkEntry, entryWarnings, statusLines } from './ledger.mjs';
 
 const T = { timeout: 30000 };
 const SCRIPT = path.join(import.meta.dirname, 'ledger.mjs');
@@ -28,13 +28,13 @@ function run(entries = []) {
 
 const DISPATCH = { step: 'S3', result: 'ok', agent: 'fix', brief: 'subagents/fix-brief.md', report: 'subagents/fix-report.md', agent_id: 'a1b2c3d4e5f60718' };
 
-test('a dispatch step line carries agent_id, a non-empty id without whitespace, and only beside agent', T, () => {
-  assert.deepEqual(checkEntry('step', DISPATCH), []);
-  assert.match(checkEntry('step', { ...DISPATCH, agent_id: '' }).join(), /agent_id/);
-  assert.match(checkEntry('step', { ...DISPATCH, agent_id: 'two words' }).join(), /agent_id/);
-  assert.match(checkEntry('step', { ...DISPATCH, agent_id: 42 }).join(), /agent_id/);
+test('a dispatch step line carries agent_id, a non-empty id without whitespace, and only beside agent (a report since plan 085 D13)', T, () => {
+  assert.deepEqual(entryWarnings('step', DISPATCH), []);
+  assert.match(entryWarnings('step', { ...DISPATCH, agent_id: '' }).join(), /agent_id/);
+  assert.match(entryWarnings('step', { ...DISPATCH, agent_id: 'two words' }).join(), /agent_id/);
+  assert.match(entryWarnings('step', { ...DISPATCH, agent_id: 42 }).join(), /agent_id/);
   const { agent, ...noAgent } = DISPATCH;
-  assert.match(checkEntry('step', noAgent).join(), /agent_id.*agent|agent.*agent_id/);
+  assert.match(entryWarnings('step', noAgent).join(), /agent_id.*agent|agent.*agent_id/);
 });
 
 test('has finds the dispatch line of a named agent, so resume reads its ID from the ledger and no -id.txt file is needed', T, () => {

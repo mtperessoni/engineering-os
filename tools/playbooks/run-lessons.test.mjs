@@ -16,7 +16,7 @@ test('a review fix that keeps the regression test\'s assertions needs no new red
   assert.match(text, /changes no executed line[^\n]*no new red/i);
   assert.doesNotMatch(text, /keeps? its assertions/i);
   assert.match(text, /never a second/i);
-  const p5 = read('bug-resolution', 'references', 'phases', 'p5-review.md');
+  const p5 = read('bug-resolution', 'references', 'go-ahead-to-finish.md'); // plan 085 S4: the review moved from p5-review.md
   assert.match(p5, /is proved as `assets\/fix-brief\.md` Acceptance item 2 says, never in a second remade base tree/);
   assert.doesNotMatch(p5, /keeps? its assertions/i);
   // Plan 077 slice 4: the record holds only the `Promoted:` line; the red and green rows are the verify block's, and the rerun line goes to the evidence line.

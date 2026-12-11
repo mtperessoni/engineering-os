@@ -1,6 +1,6 @@
 # Example: a filled findings sheet
 
-Read when: you write the first findings sheet of a session (step 10). The repository is fictional: a small recipe app whose `docs/` holds an index, a release procedure and two decision records, plus one skill bundle under `skills/plating/`. The owner typed: "audit the docs and the plating skill, nothing else". Note what makes it good: every fact and finding says where it is and how sure it is, every failed check is on an item or a No-fix row, one item covers one fix even when it closes several findings, the rule change shows today against proposed, the false positive becomes an allowlist row instead of disappearing, and the choices tell the owner exactly how to answer.
+Read when: you write the first findings sheet of a session (P3). The repository is fictional: a small recipe app whose `docs/` holds an index, a release procedure and two decision records, plus one skill bundle under `skills/plating/`. The owner typed: "audit the docs and the plating skill, nothing else". Note what makes it good: every fact and finding says where it is and how sure it is, every failed check is on an item or a No-fix row, one item covers one fix even when it closes several findings, the rule change shows today against proposed, the false positive becomes an allowlist row instead of disappearing, and the choices tell the owner exactly how to answer.
 
 ---
 

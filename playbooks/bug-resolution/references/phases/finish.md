@@ -1,7 +1,0 @@
-# Finish (step 23)
-
-Read when Finish starts, at step 23, or when an exit or a stop goes to Finish.
-
-23. Follow `shared/dod.md` §1 (read at entry), with this playbook's parts: the Kit retro when a bound kit ran a spec (also on a `partial` close or a ship-sheet park); the main-checkout recheck of `references/phases/p0-start.md` step 5 (`E-S5-<n>`; DOD-9 rests on it); an untracked reproduction test deleted from its tree once its copy is in `evidence/repro/`; and the closer's brief with `{skill}` = this playbook's folder, DoD list = DOD-1 to DOD-10 and H-4 of `assets/closing.md` (the template of `report.md`), proof check `checks.mjs proof`, and `final-message.md` with the PR first.
-    - **No leftovers in a kept tree.** The fix tree stays, so everything this run added to it that is not committed goes: the reproduction harness (its `repro` folder, its installed dependencies, test results, traces), dev-server logs, scratch files. Check each folder the run created there with `git status --porcelain --ignored -- <folder>`; it prints nothing, or the line goes under Not done with the reason. Copies the owner may need stay in `evidence/`, never in the product tree.
-    - **Close the state.** Closing writes `status`, `next: END`, `updated` (now), `elapsed_min` (the value of `E-Finish-snap`) and, on `done`, `handoff.resume_at: ~` with `handoff.open` emptied; `ledger.mjs validate` rejects a `done` run that still names a step to resume. A `partial` or `abandoned` run keeps its handoff for the next session.

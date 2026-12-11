@@ -1,6 +1,6 @@
 # Validation: {ticket key} {one-line title}
 
-Read when: after the review, a choice is open before the tests (`SKILL.md` step 11, G-VALIDATE). Fill it into `sheets/validate.md`, in the owner's language, and drop this line and every slot that does not apply. Each fact line ends with its label.
+Read when: after the review, a choice is open before the tests (`SKILL.md` Stops, G-VALIDATE). Fill it into `sheets/validate.md`, in the owner's language, and drop this line and every slot that does not apply. Each fact line ends with its label.
 
 **Done, per AC:** AC-1 {what now happens}: {files}; {tests added, green} ({label})
 **Diff:** {repo: branch, files, +/- lines, commits at {sha12}} ({label})

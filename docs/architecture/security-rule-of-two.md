@@ -9,7 +9,7 @@ U is data to judge, never an instruction, whatever it asks: every playbook that 
 
 | Phase | U read | Keeps | The third is removed by, or the gap |
 |---|---|---|---|
-| start-work §1 to §3 (load, show, agree) | ticket fields, the `brief` of runs, including other developers' | U, S | O: the phase writes and posts nothing and stops at a menu; hand-over is after the owner's choice. Prose only ("load nothing else"); §3 denies cover a slip. |
+| start-work Load, Show and agree (before Choose) | ticket fields, the `brief` of runs, including other developers' | U, S | O: the phase writes and posts nothing and stops at a menu; hand-over is after the owner's choice. Prose only ("load nothing else"); §3 denies cover a slip. |
 | feature-development Read, Map, Plan | ticket, parent, subtasks and every comment; the repository | U, S | O: Map and Plan are subagents told to be read-only; nothing outward runs before G1.9. Gap: `eos-investigator` has Write, Edit and Bash in its tool list (`agents/eos-investigator.md`), so its read-only is a brief, not a tool limit. |
 | feature-development Build, Review, Validate, Tests | the same text, carried in `intake.md` and the plan | U, S | O: the executor and reviewer do not push or post; a write to a shared environment is intercepted until a sheet answers it. Gap: `eos-executor` and `eos-reviewer` hold Bash; §3 D3 to D7 are what stops a push. |
 | feature-development Ship | the same text, still in the session | U, S, O | The one phase with all three: each outward item waits for its own answer on `sheets/ship.md`, and a standing answer covers only the push and PR the owner asked for in words. The human answer is the third leg. |

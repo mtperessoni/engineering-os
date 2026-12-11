@@ -115,7 +115,7 @@ test('the plugin copy of the sync step and of the project registration names no 
   const dod = read('skills/feature-development/shared/dod.md');
   assert.match(dod, /`external` mode[^.]*owner's Vault/);
   assert.match(dod, /artifacts\/sync\.mjs/);
-  const start = read('skills/product/references/phases/s0-start.md');
+  const start = read('skills/product/references/start.md');
   assert.match(start, /tools\/init\/init\.mjs/);
   // The source text keeps the owner's version: the edit is the plugin copy's alone.
   assert.match(fs.readFileSync(path.join(CORE, 'playbooks', '_shared', 'dod.md'), 'utf8'), /vault-sync\.mjs/);

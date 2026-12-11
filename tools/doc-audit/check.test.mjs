@@ -111,17 +111,18 @@ test('playbook frontmatter: keys, name, description, kind and harness keys; SKIL
   const fm = of(r, 'frontmatter');
   assert.ok(fm.every((f) => f.file === 'playbooks/bad/SKILL.md'), JSON.stringify(fm));
   const msgs = fm.map((f) => f.message).join('\n');
-  for (const want of [/name .*folder/, /harness key allowed-tools/, /Use when/, /Do not use when/, /eos-kind/]) assert.match(msgs, want);
+  for (const want of [/name .*folder/, /harness key allowed-tools/, /Use when/, /Do not use when/]) assert.match(msgs, want);
+  assert.doesNotMatch(msgs, /eos-/, 'plan 085 D12: a missing eos-* key is no finding');
   // Plan 076 slice 6 (GE-01): the description's wording is reported, never a commit-blocking error; structure stays an error.
   const sev = (re) => fm.filter((f) => re.test(f.message)).map((f) => f.severity);
   assert.deepEqual(sev(/"Use when"/), ['warn']);
   assert.deepEqual(sev(/"Do not use when"/), ['warn']);
-  for (const re of [/name .*folder/, /harness key allowed-tools/, /eos-kind/]) assert.deepEqual(sev(re), ['error'], String(re));
+  for (const re of [/name .*folder/, /harness key allowed-tools/]) assert.deepEqual(sev(re), ['error'], String(re));
   assert.deepEqual(of(r, 'skill-size').map((f) => `${f.file}:${f.severity}`), ['playbooks/bad/SKILL.md:warn']);
   assert.match(of(r, 'skill-size')[0].message, /over 500/);
 });
 
-test('a light skill may live under playbooks/; any other kind is still an error', T, () => {
+test('a light skill may live under playbooks/; an unknown eos-kind only warns (plan 085 D12)', T, () => {
   const root = fixture({ ...RULES,
     'playbooks/lean/SKILL.md': SKILL('lean').replace('eos-kind: "playbook"', 'eos-kind: "skill"'),
     'playbooks/odd/SKILL.md': SKILL('odd').replace('eos-kind: "playbook"', 'eos-kind: "runbook"'),
@@ -129,6 +130,35 @@ test('a light skill may live under playbooks/; any other kind is still an error'
   const fm = of(run(root, ['playbooks']), 'frontmatter');
   assert.deepEqual(fm.map((f) => f.file), ['playbooks/odd/SKILL.md'], JSON.stringify(fm));
   assert.match(fm[0].message, /eos-kind/);
+  assert.equal(fm[0].severity, 'warn');
+});
+
+// Plan 085 D12: the spec requires name and description; the eos-* keys and the description's wording are not errors.
+test('a skill with only name and description passes; a missing name or description is an error; the wording warns', T, () => {
+  const lean = (name, desc, extra = '') => `---
+name: ${name}
+${desc ? `${desc}\n` : ''}${extra}---
+
+# ${name}
+
+## Know-how
+- Read ${'`'}references/r.md${'`'} when you plan.
+`;
+  const root = fixture({ ...RULES,
+    'playbooks/ok/SKILL.md': lean('ok', 'description: "Turns a defect into a fix. Use when the owner hands one over. Not for new behaviour (feature-development)."'),
+    'playbooks/ok/references/r.md': '# R\n\nRead when you plan.\n',
+    'playbooks/nodesc/SKILL.md': lean('nodesc', ''),
+    'playbooks/late/SKILL.md': lean('late', 'description: "Does things for the owner."', 'metadata:\n  eos-kind: "playbook"\n  eos-main-tier: "huge"\n  eos-maturity: "beta"\n'),
+    'playbooks/_shared/run-contract.md': '# C\n\nRead at S0.\n' });
+  const fm = of(run(root, ['playbooks']), 'frontmatter');
+  const by = (name) => fm.filter((f) => f.file === `playbooks/${name}/SKILL.md`).map((f) => `${f.severity}:${f.message}`);
+  assert.deepEqual(by('ok'), [], 'no eos-* key, "Use when" mid-description and "Not for": nothing to report');
+  assert.deepEqual(by('nodesc').filter((m) => m.startsWith('error')).map((m) => m.replace(/^error:/, '')), ['frontmatter has no description (the skill spec requires name and description)']);
+  assert.deepEqual(by('late').map((m) => m.split(':')[0]), ['warn', 'warn', 'warn', 'warn']);
+  assert.match(by('late').join('\n'), /eos-maturity is not draft, experimental, validated or stable/);
+  assert.match(by('late').join('\n'), /no "Use when"/);
+  assert.match(by('late').join('\n'), /no "Not for"/);
+  assert.match(by('late').join('\n'), /eos-main-tier is not deep, balanced or light/);
 });
 
 // Plan 005 slice 8: size budgets in tokens (bytes ÷ 4), as context-loading §1 sets them.

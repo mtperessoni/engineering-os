@@ -1,5 +1,5 @@
-// Progressive disclosure of a playbook (plan 003 W2.5, plan 020, plan 059): every skill declares what it reads per phase
-// in its SKILL.md phase table ("Read on entry"), every reference says when to read it, and every path its own files cite
+// Progressive disclosure of a playbook (plan 003 W2.5, plan 020, plan 059, plan 085): every skill declares what it reads, per phase
+// in its SKILL.md phase table ("Read on entry") or in its Know-how lines, every reference says when to read it, and every path its own files cite
 // exists. The loads (before step 1, before the first owner gate) are reported against the targets of
 // docs/architecture/context-loading.md §1, never failed on: a skill over a target splits into references, it never cuts an
 // instruction to fit (plan 059). Offline, read-only. Tokens are estimated as characters / 4.
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { audit } from '../doc-audit/check.mjs';
-import { sectionOf } from './phase.mjs';
+import { sectionOf, knowHowRows } from './phase.mjs';
 
 const T = { timeout: 10000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
@@ -23,11 +23,13 @@ function textOf(pb, rel, section) {
   return sectionOf(fs.readFileSync(fileOf(pb, rel), 'utf8'), section, rel);
 }
 
-/** Rows of the phase table that has a "Read on entry" column: { phase, gate, reads: [{ rel, section, start }] }. */
+/** Rows of the phase table that has a "Read on entry" column, else the one row of the Know-how lines (plan 085, the target
+ *  shape): { phase, gate, reads: [{ rel, section, start }] }; null when the skill declares neither. */
 function phaseTable(pb) {
   const lines = fs.readFileSync(path.join(PLAYBOOKS, pb, 'SKILL.md'), 'utf8').split(/\r?\n/);
   const head = lines.findIndex((l) => /^\|\s*Phase\s*\|.*\|\s*Read on entry\s*\|\s*$/.test(l));
-  if (head < 0) return null;
+  // A Know-how section that names no read (product-html: its renderer holds everything) declares that it reads nothing.
+  if (head < 0) return knowHowRows(lines.join('\n'))?.map((r) => ({ phase: r.id, gate: '', reads: r.reads.map((x) => ({ rel: x.rel, section: x.section, start: false })) })) ?? (lines.some((l) => /^## Know-how\s*$/.test(l)) ? [{ phase: 'know-how', gate: '', reads: [] }] : null);
   const cols = lines[head].split('|').map((c) => c.trim());
   const gateCol = cols.indexOf('Gate'); const readCol = cols.indexOf('Read on entry');
   const rows = [];
@@ -62,8 +64,9 @@ const budgeted = fs.readdirSync(PLAYBOOKS, { withFileTypes: true })
 const FIRST_GATE = /\b(G2|G1\.9|G-ASK|G3\.1)\b/;
 // Targets, not limits: the S0 load of context-loading §1, and the load before the first owner gate (plan 020).
 const TARGET = { start: 6000, preGate: 10000 };
-/** The rows read before the first owner gate; a light skill with no such gate reads all of them. */
-const preGateRows = (rows) => { const i = rows.findIndex((r) => FIRST_GATE.test(r.gate)); return i < 0 ? rows : rows.slice(0, i + 1); };
+/** The rows read before the first owner gate; a light skill with no such gate reads all of them. The Know-how row (plan 085) is
+ *  conditional by its lines ("Read X when ..."), so it is in neither the start load nor this one. */
+const preGateRows = (rows) => { const own = rows.filter((r) => r.phase !== 'know-how'); const i = own.findIndex((r) => FIRST_GATE.test(r.gate)); return i < 0 ? own : own.slice(0, i + 1); };
 
 // Debt: a skill that does not declare its reads per phase yet, with a ceiling in bytes so it cannot grow unnoticed. Empty
 // since plan 034; a new skill declares its reads from its first version. See docs/standards/playbook-authoring/efficiency.md.
@@ -72,7 +75,7 @@ const DEBT = {};
 /** Why a skill breaks the load rule: it declares its reads, or it is on the debt list and under its ceiling. */
 function loadProblem(name, { declaresReads, bytes }, debt = DEBT) {
   if (declaresReads) return null;
-  if (!Object.hasOwn(debt, name)) return `${name}: no "Read on entry" table in SKILL.md, and not on the debt list`;
+  if (!Object.hasOwn(debt, name)) return `${name}: no "Read on entry" table or Know-how reads in SKILL.md, and not on the debt list`;
   return bytes > debt[name] ? `${name}: ${bytes} bytes, over its ceiling of ${debt[name]}` : null;
 }
 
@@ -87,6 +90,14 @@ test('a skill with no declared reads fails, and a debt ceiling holds', T, () => 
   assert.equal(loadProblem('new-skill', { declaresReads: true, bytes: 900000 }), null);
 });
 
+test('the Know-how reads are conditional: in neither the start load nor the pre-gate load', T, () => {
+  const know = [{ phase: 'know-how', gate: '', reads: [{ rel: 'shared/a.md', section: null, start: false }] }];
+  assert.deepEqual(preGateRows(know), []);
+  const mixed = [{ phase: 'S0', gate: 'G2', reads: [] }, ...know];
+  assert.deepEqual(preGateRows(mixed).map((r) => r.phase), ['S0']);
+  assert.ok(know.flatMap((r) => r.reads).every((r) => !r.start));
+});
+
 test('every skill under playbooks/ declares its reads or stays under its debt ceiling', T, () => {
   const problems = allSkills.map((name) => loadProblem(name, { declaresReads: Boolean(phaseTable(name)), bytes: Buffer.byteLength(fs.readFileSync(path.join(PLAYBOOKS, name, 'SKILL.md'))) })).filter(Boolean);
   assert.deepEqual(problems, []);
@@ -99,7 +110,7 @@ test('the debt list names only skills that still owe it', T, () => {
   }
 });
 
-test('every skill declares its reads per phase, and the debt list is empty', T, () => {
+test('every skill declares its reads (a phase table or Know-how lines), and the debt list is empty', T, () => {
   assert.deepEqual(Object.keys(DEBT), []);
   assert.deepEqual(allSkills.filter((name) => !budgeted.includes(name)), []);
 });

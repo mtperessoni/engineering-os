@@ -22,7 +22,7 @@ Facts (shared/outward.md §3)
 - Not done, needs no answer: {item, estimate ({label}, {evidence ID})}; {next item, estimate ({label}, {evidence ID})} | none ({label}, {evidence ID}).
 
 Choices (answer by number; A yes, B yes with your edits, C no, which goes to Next; one item per repository and action; the recommended answer is marked)
-0.{n} {Only per AC row still "probable: manual check pending"} Manual check of {AC id} on {repo}@{sha12}: {screen, steps, identity by env-var name, expected result}. A) it holds B) it fails: {what you saw}; back to step 17, nothing below runs C) not checked yet: to Next, the row stays probable. Answered before items 1 and 2; an A turns the row confirmed (shared/ac-verify.md §4).
+0.{n} {Only per AC row still "probable: manual check pending"} Manual check of {AC id} on {repo}@{sha12}: {screen, steps, identity by env-var name, expected result}. A) it holds B) it fails: {what you saw}; back to the fix, nothing below runs C) not checked yet: to Next, the row stays probable. Answered before items 1 and 2; an A turns the row confirmed (shared/ac-verify.md §4).
 1.{n} Push {branch} of {repository}. A) B) C)
 2.{n} Open the PR of {repository} as rendered: base {pr_base}, head {branch}, title {title}. A) B) C)
    Body (ship/pr-{repository}.md):

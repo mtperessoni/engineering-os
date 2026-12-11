@@ -100,7 +100,7 @@ The browser follows a redirect outside the route, so a step that redirects (a si
 | Moment | Explore | Spec | Later checks |
 |---|---|---|---|
 | Reproduction | reach the symptom; capture its requests | red on the assertion at the base (G1) | after the fix the same spec, green N of N; verification reruns it |
-| Criterion proof | each criterion's flow once, at the subject | one per criterion; feature-development writes after review with no red run, ticket-tester runs it red at the base | the base batch, the re-test |
+| Criterion proof | each criterion's flow once, at the subject | one per criterion; feature-development writes after the review, or beside it when the review cannot change the flow under test, with no red run, ticket-tester runs it red at the base | the base batch, the re-test |
 | QA hunt | free, inside the brief's scope; no spec per probe | a Critical or High finding gets one | its base rerun |
 | Re-test | none, unless a red shows the screen changed | the saved specs | those the fix can reach |
 | PR fix | a quick look only where no spec covers the flow | the existing spec, or a new one when e2e is warranted | that spec |

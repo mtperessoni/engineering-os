@@ -1,6 +1,6 @@
 # Judgment checklist
 
-Read when: you judge the first document of P2 (step 8), and again when you score a document or set an item's priority (step 9). These are the checks a script cannot decide. The checker covers the mechanical ones; run `--list-checks` for that list.
+Read when: you judge the first document of P2, and again when you score a document or set an item's priority (P3). These are the checks a script cannot decide. The checker covers the mechanical ones; run `--list-checks` for that list.
 
 ## 1. Does the document define a process?
 

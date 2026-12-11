@@ -1,14 +1,14 @@
 ---
 name: pr-review
 description: >-
-  Use when the owner asks to review a teammate's pull request (links, numbers, a branch or a patch), again after the author pushed, or after it merged: "review PR 123", "faz um review detalhado nesse pr", "approve if it's fine". Do not use when the PR is the owner's own (pr-feedback).
+  Use when the owner asks to review someone else's PR (links, numbers, branch, patch), after a push or a merge: "review PR 123", "faz um review detalhado"; yields a review sheet, posts what the owner answers. Do not use when it is the owner's PR or a ticket test; use pr-feedback or ticket-tester.
 compatibility: "Needs a shell, git and Node; PR-host reads through the host procedure the pr_host binding names (its REST API or its CLI); a tracker connector is optional."
 metadata:
   eos-kind: "playbook"
-  eos-version: "0.7.0"
+  eos-version: "0.8.0"
   eos-main-tier: "deep"
   eos-maturity: "draft"
-  eos-origin: "A use-case scan, the v0.3 pilot and eval iterations 2 to 5: changes/004-playbooks-v0.4. v0.7 (plan 078): outcome contract; G3.1 reports the label check instead of refusing on it; the round comes from the previous run, not the run name."
+  eos-origin: "Plans 004, 078 and 085."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "tracker, pr_host, pr_api, pr, pr_base, workspace, test_cmd, lint_cmd, typecheck_cmd, review"
@@ -17,7 +17,7 @@ metadata:
 
 # pr-review
 
-Hand the owner one review sheet per teammate PR: what the change does, what is wrong with it, a verdict proposal and the exact comments to post, and post only what the owner answers. The owner signs a judgment on a colleague's work, so every serious claim must survive an attempt to refute it.
+**Goal.** Hand the owner one review sheet per teammate PR: what the change does, what is wrong with it, a verdict proposal and the exact comments to post, and post only what the owner answers. The owner signs a judgment on a colleague's work, so every serious claim must survive an attempt to refute it.
 
 ## Done when
 
@@ -36,84 +36,56 @@ Hand the owner one review sheet per teammate PR: what the change does, what is w
 
 ## Gotchas
 
-Origin, unless named: the v0.3 pilot and eval iterations 2 to 5 of plan 004; detail in the phase file.
-- **A Critical or High in an open thread still counts**: it is refuted and drives the verdict; the sheet cites the thread instead of drafting a comment (step 8).
-- **A force-pushed head can still hold a secret** the host serves by SHA, and the base may hold it too (step 9; report it as `shared/redaction.md` says).
-- **A diff can arrive truncated.** Check it is whole, and take every count from a command over the evidence file (step 10).
-- **A suite that fails to load because an ignored file is missing** is a setup fault of the worktree, not a finding (step 11).
-- **A baseline worktree and its install can cost more than the review** on a large PR: check the merge base only for what fails at the head (step 11).
-- **A rendered body can carry `undefined`** or a stray placeholder to the host; the render check catches it (plan 003, step 18).
-- **An unanswered sheet rarely reaches Finish**, so stop this run's processes ([R-OPS-01]) before printing the sheet (step 18).
+- A Critical or High in an open thread still counts: it is refuted and drives the verdict, and the sheet cites the thread instead of drafting a second comment. (plan 004)
+- A force-pushed head can still hold a secret the host serves by SHA, and the base may hold it too: check both, and report it as `shared/redaction.md` says, never quoted. (plan 004)
+- A diff can arrive truncated: check it is whole, and take every count from a command over the evidence file, never from what you read. (plan 004)
+- A suite that fails to load because an ignored file is missing is a setup fault of the worktree, not a finding. (plan 004)
+- A baseline worktree and its install can cost more than the review on a large PR: check the merge base only for what fails at the head. (plan 004)
+- A rendered body can carry `undefined` or a stray placeholder to the host: the render check catches it, so render before the sheet. (plan 003)
+- An unanswered sheet rarely reaches Finish: stop this run's processes by PID ([R-OPS-01]) before printing the sheet. (plan 004)
+- The owner as the PR's author is no review: comment only, and answering comments on one's own PR is pr-feedback. (plan 004)
 
 ## Stops
 
 1. **The review sheet** (G3.1). The request is the yes for a read-only review, so there is no go-ahead sheet; the sheet's answers govern only outward actions. It ignores `--hyper` (`shared/hyper.md` §1).
 2. **Posting** (G4.1): each item waits for its own answer.
 
-Ask at once ([R-ASK-01]) when: the round would pass the cap or the previous round ended in a `stop` ([R-REV-01]; step 7 gives the form); `elapsed_min` reaches `stop_at_min` ([R-DEL-02]); the PR or branch cannot be reached after one retry (ask for the branch name or a patch file). Information missing before the sheet takes a default, listed under Defaults taken (contract §8).
-
-## Run
-
-The run folder is contract §1 and §4 (`shared/run-contract.md`). The owner reads only `sheets/review.md`, its summary `sheets/message-G3.1.md` and `report.md`.
-
-**Several PRs.** One run folder and one sheet per PR. When the owner asks for parallel work ("pode paralelizar", "one agent per PR"), the default is one `eos-investigator` reader per PR for steps 10, 11, 13 to 15 and the self-refutation half of step 16, briefed with `assets/reader-brief.md`, as wide as [R-AGT-01] allows. This session runs steps 9 and 12 first, so each reader starts from pinned SHAs and criteria, and keeps the run state, the refutation, the sheets and every outward item. PRs that pair (the same ticket key, or one consumes a field or endpoint the other adds) get the boundary pass at step 14 and a boundary line on each sheet.
-
-Each phase file is read when its phase starts and names the shared file a step needs.
-
-| Phase | What it produces | Gate | Read on entry |
-|---|---|---|---|
-| S0 Scope and project | the project, the PRs, run state and bindings, the intake, the scope line | none | `references/phases/s0-start.md` |
-| P1 Scope the change | the round, the review state, the pinned commits, the diff, the criteria | none | `references/phases/p1-p3-find-refute.md` |
-| P2 Find | the change map, the lens passes, a record per finding | none | `references/phases/p1-p3-find-refute.md`; `references/lenses.md` and `references/finding-record.md` before their first use |
-| P3 Refute and sheet | the refutations, the verdict proposal, the sheet, the rendered bodies | G3.1 evidence | `references/phases/p1-p3-find-refute.md`, then `references/phases/p3-sheet.md` at step 17, and `references/example-review-sheet.md` before the first sheet of a session |
-| P4 Outward actions, Finish | the posted items, the report, the closed run | G4.1 human; G-DOD | `references/phases/p4-finish.md` |
+Ask at once ([R-ASK-01]) when the round would pass the cap or the previous round ended in a `stop` ([R-REV-01]; read the round step of `references/phases/p1-p3-find-refute.md` when you word that ask), or the PR or branch cannot be reached after one retry (ask for the branch name or a patch file). `elapsed_min` past `stop_at_min` is `X-BUDGET` of `shared/exceptions.md`: in an attended run the next progress line and the sheet's Time line say so and the review goes on; it stops only in an autonomous or scheduled run (`docs/standards/working-defaults.md` §1). Information missing before the sheet takes a default, listed under Defaults taken (contract §8).
 
 ## S0 Scope and project
 
-0. Contract
-1. Project
-2. The PRs
-3. Run state and bindings
-4. Intake: read the PR
-5. A team reviewer agent named in the request
-6. Scope line
+The project, the PRs in order, the run state and bindings, the intake, and the scope line with its estimate as the first progress line (contract §6, with the PR as subject; again at every PR end).
 
 ## P1 Scope the change
 
-7. Round
-8. Existing review state
-9. Fetch and pin
-10. Diff locally
-11. Read at the head, not in the shared tree
-12. Intent
+The round, the existing review state, the pinned head and base, the whole diff in an evidence file, and the criteria the change answers.
 
 ## P2 Find
 
-13. Change map
-14. Lens passes
-15. Record each candidate
+The change map, the lens passes and one record per candidate with the lines it rests on. Several PRs get one run folder and one sheet each; when the owner asks for parallel work, the default is one `eos-investigator` reader per PR, as wide as the project's width allows, after this session pinned each PR's SHAs and criteria, because the run state, the refutation, the sheets and every outward item stay with one writer. PRs that pair (the same ticket key, or one consumes what the other adds) get a boundary pass and a boundary line on each sheet.
 
 ## P3 Refute and sheet (G3.1)
 
-16. Refute
-17. Verdict proposal
-18. Review sheet
+The refutations, the verdict proposal, `sheets/review.md` with its summary `sheets/message-G3.1.md`, and the rendered bodies. The owner reads only those and `report.md`.
 
 ## P4 Outward actions (G4.1)
 
-19. Post each answered item
-20. Several PRs
+Each answered item posted, then read back from the host.
 
 ## Finish
 
-21. Definition of done, report, closed run
+The Done when as the G-DOD rows, `report.md` per PR, and the closed run.
 
-## Progress line
+## Know-how
 
-Contract §6, with the PR as subject: at the scope line and at every PR end; a review sheet's Time line is its progress ([R-PROG-01]).
+- Read `references/phases/s0-start.md` when the run starts: it names the contract parts the start uses.
+- Read `references/phases/p1-p3-find-refute.md` when the scope line is out and step 7 is next, before the pin, and keep it until the refutation ends: the round, the review state, the read at the head, the change map and the refuter.
+- Read `references/lenses.md` before the first lens pass, and `references/finding-record.md` before the first finding record.
+- Read `references/phases/p3-sheet.md` when you draft the verdict and the sheet, and `references/example-review-sheet.md` before the first sheet of a session.
+- Read `references/phases/p4-finish.md` when the owner answers the sheet.
+- Read `assets/reader-brief.md` when the owner asks for several PRs in parallel; the fresh refuter's brief is `assets/refuter-brief.md`.
+- Read `shared/exceptions.md` when an exit fires; a diff too large to read whole is still read whole by the change map.
 
-## Exits
+## Example
 
-Read `shared/exceptions.md` when one fires. Specific to reviewing:
-- **Diff too large**: step 13 reads all of it.
-- **Owner is the PR's author**: comment only; answering comments on one's own PR is pr-feedback.
+A High candidate, "`renderBadge` crashes on a null `user`": the self-refutation finds `if (!user) return null;` at `badge.tsx:12` at the pinned head, so it is dropped and listed with that line. The same claim where the only guard is in a caller this diff also changes stays `probable`, and goes to a fresh refuter with only the claim and the hunk, because the session that found it reads the guard it expects.

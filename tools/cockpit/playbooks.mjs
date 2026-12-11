@@ -11,6 +11,7 @@ import { stats } from './analytics.mjs';
 import { ms } from './shared/time.mjs';
 import { CLOSED } from './shared/vocab.mjs';
 import { recordsOnly } from './transcript.mjs';
+import { readsTable } from '../playbooks/phase.mjs';
 
 export const PLAYBOOK_LIMITS = {
   charsPerToken: 4,
@@ -63,7 +64,7 @@ export function playbookWeights(core) {
       const skill = fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8');
       const files = fs.readdirSync(path.join(dir, name), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
       const chars = files.reduce((n, f) => n + fs.readFileSync(f, 'utf8').length, 0);
-      out[name] = { skill_tokens: Math.round(skill.length / PLAYBOOK_LIMITS.charsPerToken), files_tokens: Math.round(chars / PLAYBOOK_LIMITS.charsPerToken), files: files.length, declares_reads: /\|\s*Read on entry\s*\|/.test(skill) };
+      out[name] = { skill_tokens: Math.round(skill.length / PLAYBOOK_LIMITS.charsPerToken), files_tokens: Math.round(chars / PLAYBOOK_LIMITS.charsPerToken), files: files.length, declares_reads: Boolean(readsTable(skill)) };
     } catch { /* a folder without a skill is no playbook */ }
   }
   return out;

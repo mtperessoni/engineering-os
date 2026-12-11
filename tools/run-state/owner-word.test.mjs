@@ -129,11 +129,15 @@ test('append: no transcript found marks the line unverified instead of refusing 
   assert.equal(got.unverified, true);
 });
 
-test('append: the hyper mode line needs the mode\'s words, and those words must be the owner\'s', T, () => {
+test('append: the hyper mode line needs the mode\'s words, and those words must be the owner\'s (a refusal: the line unlocks outward actions)', T, () => {
   const run = runDir();
   const dir = transcripts('s-1', [human('roda em modo silencioso, e2e headless'), human('corrige o bug, modo hyper', 9)]);
   assert.throws(() => append(run, 'answer', { sheet: 'hyper', item: 'mode', verbatim: 'roda em modo silencioso, e2e headless', standing: true }, { session: 's-1', transcripts: dir }),
     /hyper mode line refused: .*no trigger/);
+  assert.equal(fs.existsSync(path.join(run, 'ledger.jsonl')), false, 'nothing written');
+  const rows = fs.readFileSync(path.join(run, 'refusals.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(rows.map((r) => [r.check, r.level ?? null]), [['hyper-mode', null]]);
+  assert.doesNotMatch(JSON.stringify(rows), /silencioso/, 'the owner\'s words are never kept in the record');
   assert.throws(() => append(run, 'answer', { sheet: 'hyper', item: 'mode', verbatim: 'fix it --hyper', standing: true }, { session: 's-1', transcripts: dir }), /no owner turn/);
   append(run, 'answer', { sheet: 'hyper', item: 'mode', verbatim: 'corrige o bug, modo hyper', standing: true }, { session: 's-1', transcripts: dir });
 });
@@ -176,6 +180,14 @@ test('outwardClass: push and PR are hyper\'s; comments, replies, descriptions an
 
 const mode = { kind: 'answer', sheet: 'hyper', item: 'mode', verbatim: '--hyper', standing: true };
 const owner = { kind: 'answer', sheet: 'ship', item: '2', verbatim: '2A', option: 'A' };
+// R-OUT-01: a mode line with no trigger phrase (written by hand, past append) unlocks no push or PR.
+test('outwardProblems: a mode line without a trigger phrase unlocks nothing, and validate-time check still stops the push', T, () => {
+  const weak = { kind: 'answer', sheet: 'hyper', item: 'mode', verbatim: 'roda em modo silencioso', standing: true };
+  assert.match(outwardProblems([weak], 'push', null).join(), /push needs the owner's answer/);
+  assert.match(outwardProblems([weak], 'pr', null).join(), /pr needs the owner's answer/);
+  assert.deepEqual(outwardProblems([mode], 'push', null), []);
+});
+
 test('outwardProblems: a comment under hyper needs an owner answer; a push under hyper does not; revoked hyper covers nothing', T, () => {
   assert.match(outwardProblems([mode], 'comment', null).join(), /comment needs the owner's answer/);
   assert.match(outwardProblems([mode], 'comment', 'ship/2').join(), /ship\/2 is not an owner answer/);

@@ -1,42 +1,84 @@
-// Tests for playbooks/ticket-tester and the run rules it shares (plan 034): the index keeps every step, the noisy work
-// leaves the main thread through briefs that keep the ledger in one writer, and the cost rules stay written. Offline.
+// Tests for playbooks/ticket-tester (plans 034, 076, 085): SKILL.md is the outcome contract in the target shape, its step IDs
+// stay where the ledger and the sheets cite them, every path it declares exists, and the guards of the proof stay written.
+// Structure and guards, never wording (plan 085 D12). Offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { knowHowRows } from './phase.mjs';
 
 const T = { timeout: 5000 };
 const CORE = path.resolve(import.meta.dirname, '..', '..');
 const SKILL = path.join(CORE, 'playbooks', 'ticket-tester');
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const phaseFiles = () => fs.readdirSync(path.join(SKILL, 'references', 'phases')).map((f) => read(SKILL, 'references', 'phases', f));
+const section = (text, head) => text.split(new RegExp(`^## ${head}\\r?$`, 'm'))[1]?.split(/^## /m)[0] ?? '';
+/** A path the skill names, resolved as an installed skill does: shared/ is playbooks/_shared/. */
+const resolve = (rel) => rel.startsWith('shared/') ? path.join(CORE, 'playbooks', '_shared', rel.slice(7)) : path.join(SKILL, rel);
 
-test('every step from 0 to 31 is written once, in a phase file', T, () => {
+test('each step ID is written once, in a phase file, and every step an evidence ID of a sheet cites is one of them', T, () => {
   const steps = phaseFiles().flatMap((t) => [...t.matchAll(/^(\d+)\. \*\*/gm)].map((m) => Number(m[1])));
-  assert.deepEqual([...steps].sort((a, b) => a - b), Array.from({ length: 32 }, (_, i) => i));
+  assert.equal(new Set(steps).size, steps.length, 'a step ID is written once');
+  const sheets = ['plan-sheet.md', 'final-sheet.md', 'fix-sheet.md'].map((f) => read(SKILL, 'assets', f)).join('\n');
+  const cited = [...sheets.matchAll(/E-[SP]\d+\.(\d+)-/g)].map((m) => Number(m[1]));
+  assert.ok(cited.length > 0);
+  for (const n of cited) assert.ok(steps.includes(n), `step ${n}, cited by a sheet's evidence ID, is in a phase file`);
 });
 
-test('SKILL.md keeps the phase table phase.mjs reads, and holds none of the steps\' text', T, () => {
-  const skill = read(SKILL, 'SKILL.md');
-  assert.match(skill, /\|\s*Read on entry\s*\|/);
-  assert.doesNotMatch(skill, /^\d+\. \*\*/m, 'a step is written in its phase file only');
+test('the frontmatter carries the trigger: what it produces, the owner\'s asks, and the neighbours that take the rest', T, () => {
+  const fm = read(SKILL, 'SKILL.md').split(/^---\r?$/m)[1];
+  assert.match(fm, /^name: ticket-tester\r?$/m);
+  const desc = fm.split('description:')[1].split(/^\S/m)[0];
+  assert.match(desc, /verdict/);
+  for (const n of ['feature-development', 'bug-resolution', 'pr-review']) assert.match(desc, new RegExp(`Do not use when[^]*\\b${n}\\b`), n);
+  for (const key of ['eos-main-tier', 'eos-bindings']) assert.match(fm, new RegExp(`${key}: "`), `${key}, which a tool reads`);
 });
 
-// Plan 076: the outcome contract opens SKILL.md, and each proof bar and hard limit names what holds it.
-test('the contract opens with its five pieces, each proof bar names the tool that grades it, and two stops stand', T, () => {
+// Plan 076 and 085: the outcome contract opens SKILL.md, and each proof bar and hard limit names what holds it.
+test('the contract: five pieces first, the three proof bars with their tools, limits with mechanisms, two standing stops', T, () => {
   const skill = read(SKILL, 'SKILL.md');
-  const heads = [...skill.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-  assert.deepEqual(heads.slice(0, 5), ['Done when', 'Hard limits', 'Gotchas', 'Stops', 'Phases']);
-  const done = skill.split('## Done when')[1].split('## Hard limits')[0];
+  const heads = [...skill.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
+  assert.match(skill.split(/^## /m)[0], /\*\*Goal\.\*\*/, 'the goal and why open the body');
+  assert.deepEqual(heads.slice(0, 4), ['Done when', 'Hard limits', 'Gotchas', 'Stops']);
+  const done = section(skill, 'Done when');
   assert.match(done, /`checks\.mjs verdict <run>`/, 'the verdict is computed, never judged');
-  assert.match(done, /\*\*P-AC\.\*\*[^\n]*`verify\.mjs checks --mode change --final`[^\n]*`checks\.mjs ac`[^\n]*never PASS/);
-  assert.match(done, /\*\*P-DESIGN\.\*\*[^\n]*by values[^\n]*e2e runner[^\n]*`checks\.mjs design`[^\n]*no design source[^\n]*caps at PASS WITH NOTES/);
-  assert.match(done, /\*\*P-REGRESSION\.\*\*[^\n]*`verify\.mjs suite`[^\n]*QA hunt[^\n]*rerun at the base/);
-  const limits = skill.split('## Hard limits')[1].split('## Gotchas')[0];
-  for (const re of [/No commit and no tracked change before G-FIX/, /Never change, skip or loosen a test/, /No write to a deployed environment without that action's own answer, and never production/, /`checks\.mjs outward`/, /`tools\/hooks\/guard\.mjs`/]) assert.match(limits, re);
-  const stops = skill.split('## Stops')[1].split('## Phases')[0];
+  for (const [bar, tools] of [['P-AC', ['verify\\.mjs checks --mode change --final', 'checks\\.mjs ac']], ['P-DESIGN', ['checks\\.mjs design']], ['P-REGRESSION', ['verify\\.mjs suite', 'shared/qa\\.md']]]) {
+    const line = done.split(/\r?\n/).find((l) => l.includes(`**${bar}.**`)) ?? '';
+    for (const t of tools) assert.match(line, new RegExp(`\`${t}\``), `${bar} names ${t}`);
+  }
+  assert.match(done, /\(G-GREEN\)[^\n]*N of N/, 'a fix is proved N of N');
+  const limits = section(skill, 'Hard limits').split(/\r?\n/).filter((l) => l.startsWith('- '));
+  assert.ok(limits.length >= 5);
+  for (const l of limits) assert.match(l, /Prose only|checks\.mjs|guard\.mjs|ledger/, `a mechanism, or "Prose only": ${l.slice(0, 60)}`);
+  for (const id of ['G-FIX', 'R-TEST-03', 'R-SAFE-01', 'R-OUT-01', 'R-GIT-01']) assert.match(section(skill, 'Hard limits'), new RegExp(id));
+  // The safety limits keep their mechanism and their bound (R-TEST-03: never loosened).
+  const limitOf = (id) => limits.find((l) => l.includes(`[${id}]`)) ?? '';
+  assert.match(limitOf('R-OUT-01'), /`checks\.mjs outward`/, 'the outward limit is held by checks.mjs outward');
+  assert.match(limitOf('R-SAFE-01'), /deployed environment[^\n]*never production/, 'a deployed write needs its own answer, and production never');
+  assert.match(limitOf('R-SAFE-01'), /`X-SAFETY`/, 'the deployed write stops as X-SAFETY');
+  const gotchas = section(skill, 'Gotchas').split(/\r?\n/).filter((l) => l.startsWith('- '));
+  for (const g of gotchas) assert.match(g, /\((plan \d+|run [\d-]+|EFF-\d+)\)\s*$/, `an origin tag: ${g.slice(0, 60)}`);
+  const stops = section(skill, 'Stops');
   assert.equal([...stops.matchAll(/^- \*\*/gm)].length, 2, 'two standing stops: the go-ahead and the report');
   assert.match(stops, /\*\*Test plan go-ahead \(G-ASK\)\.\*\*[\s\S]*\*\*Report \(G-REPORT\)\.\*\*[\s\S]*Ask at once/);
+});
+
+// Plan 085, working-defaults §1: past 1.5x the estimate is a progress line in an attended run and a stop only unattended.
+test('the budget is a stop only in an unattended run, in SKILL.md, the sheets and the fix loop', T, () => {
+  assert.match(section(read(SKILL, 'SKILL.md'), 'Stops'), /`X-BUDGET`[^\n]*attended run[^\n]*goes on[^\n]*only under `--hyper`/);
+  for (const f of ['plan-sheet.md', 'fix-sheet.md', 'final-sheet.md']) assert.doesNotMatch(read(SKILL, 'assets', f), /stops? at \{stop_at_min\}/, f);
+  assert.doesNotMatch(read(SKILL, 'references', 'fix-to-green.md'), /safety net \(\[R-SAFE-01\]\) or `stop_at_min` reopens/);
+});
+
+test('every path SKILL.md names exists, each Know-how line has its condition, and the gates the tools read stay in headings', T, () => {
+  const skill = read(SKILL, 'SKILL.md');
+  for (const m of skill.matchAll(/`((?:references|assets|shared)\/[\w./-]+\.md)(?: §[^`]+)?`/g)) assert.ok(fs.existsSync(resolve(m[1])), `${m[1]} exists`);
+  const rows = knowHowRows(skill);
+  assert.ok(rows?.[0]?.reads.length >= 6, 'the Know-how lines declare the reads');
+  for (const r of rows[0].reads) assert.ok(fs.existsSync(resolve(r.rel)), `${r.rel} exists`);
+  const heads = [...skill.matchAll(/^## ([SP]\d+|Finish)\b.*$/gm)].map((m) => m[0]).join('\n');
+  for (const g of ['G-PLAN', 'G-ASK', 'G-BUILD', 'G-AC', 'G-REPORT', 'G-FIX', 'G-GREEN']) assert.match(heads, new RegExp(`\\b${g}\\b`), `${g} in a phase heading`);
+  assert.doesNotMatch(skill, /^\d+\. \*\*/m, 'a step is written in its phase file only');
 });
 
 test('the proof asks for less machine time and proves the same rows', T, () => {

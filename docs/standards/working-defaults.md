@@ -34,7 +34,7 @@ One independent review per delivery over the combined diff ([R-REV-01], and P-RE
 Read when: dispatching, briefing or continuing a subagent. IDs: R-AGT-01, R-AGT-02; the model tiers are R-AGT-03 in [rules/index.md](../../rules/index.md#rules-loaded-on-their-trigger).
 
 - **When.** Use a subagent for isolation, when it keeps context the main thread should not carry: the final review, heavy reading, a phase its playbook hands over (each playbook names those phases and why, listed in [rules/index.md](../../rules/index.md#standing-approvals-and-exceptions)), or an independent slice in its own worktree.
-- **How many.** Independent subagents may run in parallel, within the project's `overrides:` width (at most 2 executors when it sets none; an approved orchestration wave, at most 3). Work that depends on another's result waits for it.
+- **How many.** Independent subagents may run in parallel, within the project's `overrides:` width (at most 2 executors when it sets none; an approved orchestration wave, at most 3). Work that depends on another's result waits for it. A project sets the width as `R-AGT-01: { width: <n>, reason: "..." }` under `overrides:`; `node "$EOS_CORE/tools/run-state/width.mjs" --project <project.yaml>` prints it, capped at 3 with a warning when the project asks for more. Heavy test work (a full suite, an e2e run, a local stack or build) still runs one at a time on the machine, whatever the width ([playbooks/_shared/workspace.md](../../playbooks/_shared/workspace.md) §3 item 6).
 - **Brief and return.** A subagent prompt carries goal, acceptance items, done condition and at most 5 paths; it returns at most 15 lines (done, files, tests, gaps), because the main thread reads every line.
 - **Ceiling.** A stuck agent is continued, never replaced; one at 60 calls by its own count is not stuck: it writes its state to a file and returns, and the main thread continues it by its ID while its context allows, its count restarting, else a fresh one continues from that file (and the kit, for a tests agent).
 
@@ -67,5 +67,5 @@ Read when: editing files, or writing a doc, a rule, a skill or a tool. IDs: R-ED
 
 Read when: changing behaviour, writing a test, or handing back a slice. IDs: R-TEST-01, R-TEST-02; the proof a change ships on is [R-PROOF-01].
 
-- **Failing test first.** A behaviour change comes with a test that fails without it: write the failing test first (feature-development writes its e2e specs after its review, as its playbook says). Unit tests run offline, with fakes and a per-test timeout.
+- **Failing test first.** A behaviour change comes with a test that fails without it: write the failing test first (e2e specs have no red run: feature-development writes them after the build, beside or after its review, after it when the review can change the flow under test, as its playbook says). Unit tests run offline, with fakes and a per-test timeout.
 - **When tests run.** Before handing back, run the slice's tests and the tests that import touched files. The full suite runs once per delivery at the shipping HEAD, in the background, against a recorded baseline.

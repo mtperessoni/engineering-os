@@ -62,11 +62,22 @@ test('a waiting gate line is stamped with its snapshot: elapsed and stop minutes
   assert.ok(Number.isInteger(g.snap.elapsed_min));
 });
 
-test('append refuses a new learning line and a failed gate with no summary; old learning lines still read', T, () => {
+// Plan 085 D13: a learning line and a failed gate with no summary grade form, so they are written with a warning (printed and
+// recorded in refusals.jsonl with level warning); a gate with its summary writes none.
+const warnRows = (run) => (fs.existsSync(path.join(run, 'refusals.jsonl')) ? fs.readFileSync(path.join(run, 'refusals.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+test('append warns on a new learning line and on a failed gate with no summary, and writes both; old learning lines still read', T, () => {
   const run = runDir();
-  assert.throws(() => appendMany(run, [{ kind: 'learning', entry: { candidate: 'x', destination: 'inbox' } }], NO_TX), /legacy/);
-  assert.throws(() => appendMany(run, [{ kind: 'gate', entry: { id: 'G1', result: 'fail', evidence: 'evidence/G1.md' } }], NO_TX), /summary/);
-  appendMany(run, [{ kind: 'gate', entry: { id: 'G1', result: 'fail', evidence: 'evidence/G1.md', summary: 'not reproduced: the page loads' } }], NO_TX);
+  const w1 = [];
+  appendMany(run, [{ kind: 'learning', entry: { candidate: 'x', destination: 'inbox' } }], { ...NO_TX, warnings: w1 });
+  assert.match(w1.join('\n'), /^warning: learning: learning lines are legacy/m);
+  const w2 = [];
+  appendMany(run, [{ kind: 'gate', entry: { id: 'G1', result: 'fail', evidence: 'evidence/G1.md' } }], { ...NO_TX, warnings: w2 });
+  assert.match(w2.join('\n'), /^warning: summary: gate: a failed gate needs a summary/m);
+  assert.deepEqual(readLedger(run).entries.map((e) => e.kind), ['learning', 'gate'], 'both lines are written');
+  assert.deepEqual(warnRows(run).map((r) => [r.check, r.level, r.kind]), [['learning', 'warning', 'learning'], ['summary', 'warning', 'gate']]);
+  const w3 = [];
+  appendMany(run, [{ kind: 'gate', entry: { id: 'G1', result: 'fail', evidence: 'evidence/G1.md', summary: 'not reproduced: the page loads' } }], { ...NO_TX, warnings: w3 });
+  assert.deepEqual(w3, [], 'a failed gate with its summary draws no warning');
   fs.appendFileSync(path.join(run, 'ledger.jsonl'), `${JSON.stringify({ ts: '2026-11-10T10:00:00Z', kind: 'learning', candidate: 'old', destination: 'inbox' })}\n`);
   assert.deepEqual(readLedger(run).errors, []);
 });
@@ -123,7 +134,7 @@ test('plan 069 r2 review: a record named through another spelling of the run fol
   } finally { fs.unlinkSync(alias); }
 });
 
-test('review fixes: an items answer with no transcript is written unverified; a passing gate with a sheet is stamped; a given snap is refused', T, () => {
+test('review fixes: an items answer with no transcript is written unverified; a passing gate with a sheet is stamped; a given snap is replaced by the stamp, with a warning', T, () => {
   const run = runDir();
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'eos-notx-')); made.push(empty);
   appendMany(run, [{ kind: 'answer', entry: { sheet: 'ship', items: [1, 2], verbatim: 'siga' } }], { transcripts: empty, session: 's-1' });
@@ -132,7 +143,11 @@ test('review fixes: an items answer with no transcript is written unverified; a 
   const [g] = appendMany(run, [{ kind: 'gate', entry: { id: 'G5', result: 'pass', evidence: 'sheets/ship.md', sheet: 'ship', summary: 'Shipped under hyper' } }], NO_TX);
   assert.ok(g.snap && g.snap.side_effects);
   assert.equal(ledgerIds(readLedger(run).entries).get('E-G5-snap'), 'confirmed');
-  assert.throws(() => appendMany(run, [{ kind: 'gate', entry: { id: 'G2', result: 'waiting', evidence: 'x', sheet: 'go-ahead', summary: 's', snap: { elapsed_min: 1 } } }], NO_TX), /stamped by append/);
+  const given = [];
+  const [g2] = appendMany(run, [{ kind: 'gate', entry: { id: 'G2', result: 'waiting', evidence: 'x', sheet: 'go-ahead', summary: 's', snap: { elapsed_min: 1, invented: true } } }], { ...NO_TX, warnings: given });
+  assert.match(given.join('\n'), /^warning: snap: gate: snap is stamped by append/m);
+  assert.ok(g2.snap && g2.snap.side_effects && !('invented' in g2.snap), 'the stamp replaced the given snap');
+  assert.ok(warnRows(run).some((r) => r.check === 'snap' && r.level === 'warning' && r.id === 'G2'));
 });
 
 test('checks.mjs labels reads a step-carried evidence id as in the ledger', T, async () => {

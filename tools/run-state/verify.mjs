@@ -29,6 +29,9 @@
 //   node verify.mjs suite <run> --repo <key> --project <project.yaml> [--tree <dir>] [--timeout-min <m>] [--out <dir>]
 //     the full suite once at HEAD, refused while a `process` line of the run is still up (EFF-09); stamps its SHA, so a
 //     commit after it makes G4 ask for a rerun
+//   node verify.mjs suite ci <run> --repo <key> --project <project.yaml> --pr <number> [--tree <dir>]
+//     with `full_suite: ci:<check>[,<check>]` bound (plan 085 D2, ci-suite.mjs) and a PR already at the block's HEAD: each named
+//     check SUCCESS there is the suite row's proof; otherwise `suite` runs locally through test_cmd
 //   node verify.mjs ids <test|tsc|lint> <output file> [--cwd <dir>]
 //     prints the failure IDs of a runner's output, one per line, in the form a `baseline` line records and G4 compares
 // Exit 1 on a failing check, 2 on a usage error. Raw output goes to <out> (default <tmp>/eos/<run name>/), never the run.
@@ -40,6 +43,8 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../lib/yaml-subset.mjs';
 import { readLedger, append } from './ledger.mjs';
+import { ciBound, ciSpec, ciProof, hostReader } from './ci-suite.mjs';
+import { withSecrets } from '../lib/secrets.mjs';
 
 export const ROWS = ['Regression test', 'Related tests', 'Type check', 'Lint', 'Build', 'Full suite'];
 const SUITE = 'Full suite';
@@ -120,6 +125,8 @@ function defaultCmd(bindings, name, repo) {
 
 /** A check binding for one repository: { cmd, source: 'binding' | 'default' } or { notRun: reason } (run contract §2). */
 export function resolveCmd(bindings, name, repo, tree) {
+  // Plan 085 D2: a suite bound as CI has no local command; its proof is the PR's CI at the shipping SHA.
+  if (name === 'full_suite' && ciBound(bindings, repo)) return { notRun: 'full_suite bound as ci; the PR\'s CI counts only once the PR has the shipping HEAD (`verify.mjs suite ci`), else the suite runs locally through test_cmd' };
   let v = bindings?.[name];
   const kinds = (o) => o && typeof o === 'object' && ['cmd', 'skill', 'recipe', 'kind'].some((k) => k in o);
   if (v && typeof v === 'object' && !kinds(v)) v = v[repo];
@@ -634,7 +641,7 @@ export function verifyChecks(opts) {
     const baseCmd = fallback.notRun ? null : fill(fallback.cmd, [testPath], opts.baseUrl, ctx);
     const b12 = sha12(c.base);
     // G1's red stands for the base when its test file is the one now in the tree and its build is this base SHA: the tool
-    // compares the bytes and the SHA; the model never claims "unchanged" (p4-fix step 17).
+    // compares the bytes and the SHA; the model never claims "unchanged" (bug-resolution go-ahead-to-finish.md §2, the regression test).
     const g1Red = (() => {
       if (opts.failure || !assertion) return null;
       const repro = g1.match(/^[-*\s]*Test:\s*(evidence\/repro\/[^\s;,]+)/im)?.[1];
@@ -735,7 +742,7 @@ export function verifyChecks(opts) {
     }
   }
 
-  // Build, when bound (p4-fix step 18): any failure fails the row.
+  // Build, when bound (bug-resolution go-ahead-to-finish.md §2, the related checks): any failure fails the row.
   const bu = resolveCmd(c.bindings, 'build_cmd', repo, c.tree);
   const buCmd = bu.notRun ? null : fillContext(bu.cmd, contextOf(c.tree, changed, c.bindings));
   if (bu.notRun) push('Build', 'none', { notRun: bu.notRun });
@@ -764,18 +771,19 @@ export function verifyChecks(opts) {
 /** full_suite, else test_cmd over the repository, else the §2 default (shared/workspace.md §3, item 4). */
 function suiteCmd(bindings, repo, tree) {
   const s = resolveCmd(bindings, 'full_suite', repo, tree);
+  // A suite bound as ci with no usable CI result falls back to the local run through test_cmd, like an unbound one (plan 085 D2).
   if (!s.notRun || /kind: none|skill|recipe/.test(s.notRun)) return s;
   const t = resolveCmd(bindings, 'test_cmd', repo, tree);
   return t.notRun ? s : { cmd: t.cmd.replace(/\s*<path>|\s*<files>/g, ''), source: t.source };
 }
 
 /** Refused while a `process` line of the run is still up (EFF-09); the tree's HEAD, the block's rows and notes. */
-function suiteStart(opts) {
+function suiteStart(opts, { local = true } = {}) {
   const { run, repo, exec: runCmd = shellExec } = opts;
   const c = context(opts);
   const last = new Map();
   for (const e of c.entries) if (e.kind === 'process') last.set(e.pid ?? e.task_id, e);
-  const up = [...last.values()].filter((e) => e.event === 'started');
+  const up = local ? [...last.values()].filter((e) => e.event === 'started') : []; // a CI read loads nothing here
   if (up.length) throw new Error(up.map((e) => `pid ${e.pid ?? e.task_id} (${e.command}) is still up: stop the dev server and the e2e before the full suite (EFF-09)`).join('\n'));
   const head = headOf(runCmd, c.tree);
   const text = readIf(path.join(run, 'evidence', 'final.md'));
@@ -848,6 +856,12 @@ function baseRerun({ c, run, repo, fresh, suite, runCmd, baseTree }) {
 export function verifySuite(opts) {
   const { run, repo } = opts;
   const { c, runCmd, head, file, blockHead, rows, notes } = suiteStart(opts);
+  // A passing CI row at this HEAD (`suite ci`, plan 085 D2) is the suite's proof already: kept, nothing runs over it.
+  const ciRow = ciBound(c.bindings, repo) && !opts.cmd ? blockRows(readIf(file), repo).find((l) => l.startsWith(`| ${SUITE} | ci: `)) : null;
+  if (ciRow && ciRow.split('|').map((x) => x.trim())[3] === 'pass' && ciRow.includes(`| at ${sha12(head)}:`)) {
+    completeFinalBatch(run, repo, head, 'pass'); // a final batch left pending (a process was up) is completed by this proof
+    return { file, head, problems: [], notes: [`kept the passing CI row of the full suite at ${sha12(head)}`], via: 'ci' };
+  }
   const timeoutMs = (Number(opts.timeoutMin) || DEFAULT_TIMEOUT_MIN) * 60000;
   const timed = (cmd, o) => runCmd(cmd, { timeoutMs, ...o });
   const s = opts.cmd ? { cmd: opts.cmd, source: '--cmd' } : suiteCmd(c.bindings, repo, c.tree);
@@ -871,7 +885,7 @@ export function verifySuite(opts) {
   writeBlock(run, repo, blockHead ?? head, rows, notes);
   const all = [...problems, ...(r.problem ? [r.problem] : [])];
   completeFinalBatch(run, repo, head, r.notRun ? 'not run' : all.length ? 'fail' : 'pass');
-  return { file, head, problems: all, notes: says };
+  return { file, head, problems: all, notes: says, notRun: !!r.notRun };
 }
 
 /** An exit 0 never decides alone: the output names no failure, counts none, and shows a passing test. */
@@ -909,6 +923,29 @@ export function verifySuiteRecord(opts) {
   writeBlock(run, repo, blockHead, rows, notes);
   completeFinalBatch(run, repo, head, r.status === 'pass' ? 'pass' : 'fail');
   return { file, head, problems: r.problem ? [r.problem] : [] };
+}
+
+/** Plan 085 D2: with `full_suite: ci` bound (ci-suite.mjs), the project's CI on the PR at the block's HEAD is the suite's
+ *  proof. `opts.readCi({ repo, pr, sha })` reads the host (ci-suite.mjs hostReader; a fake in tests). Only green at this HEAD
+ *  writes a passing row; another SHA, red, pending or none writes a row G4 refuses. Not bound: refused, the suite runs locally. */
+export async function verifySuiteCi(opts) {
+  const { run, repo, pr } = opts;
+  const { c, head, file, blockHead, rows, notes } = suiteStart(opts, { local: false });
+  const spec = ciSpec(c.bindings, repo);
+  if (!spec) throw new Error(`full_suite of ${repo} is not bound as ci: a local run is the proof (\`verify.mjs suite\`)`);
+  if (!spec.checks.length) throw new Error(`full_suite of ${repo} is bound as ci with no check named: bind \`ci:<check>[,<check>]\`, the CI checks that run the full suite`);
+  if (!blockHead) throw new Error(`final.md has no verify block for ${repo}: run \`verify.mjs checks\` first`);
+  if (!head.startsWith(blockHead)) throw new Error(`the tree's HEAD is ${sha12(head)}, the block's is ${blockHead}: rerun \`verify.mjs checks\`, then the suite`);
+  if (!pr) throw new Error('suite ci needs --pr <number>: the PR whose CI ran at the shipping HEAD');
+  const read = await opts.readCi({ repo, pr, sha: head });
+  const v = ciProof({ sha: head, read, checks: spec.checks });
+  const at = v.proof ? sha12(head) : sha12(read?.head ?? 'unknown');
+  // The row names the checks it read; one that is not proven is pending (the local run replaces it) or failing (red).
+  rows.push(row(SUITE, `ci: PR #${pr}, checks ${spec.checks.join(', ')}`, v.status, `at ${at}: ${v.seen || 'no check read'}`, v.why ?? 'n/a', sha12(head)));
+  writeBlock(run, repo, blockHead, rows, notes);
+  // Only a proof or a red check completes the final batch; an unproven read leaves it waiting for the local suite.
+  if (v.proof || v.status === 'fail') completeFinalBatch(run, repo, head, v.proof ? 'pass' : 'fail');
+  return { file, head, problems: v.proof ? [] : [`${SUITE}: ${v.why}`] };
 }
 
 /** The rows of a verify block: [check, command, status, result, vs, at]; `at` is the block's head for a row written
@@ -1147,7 +1184,8 @@ function recordBatch({ c, run, repo, head, runCmd, mode, results, opts, notes, k
   if (mode === 'final') {
     try {
       const s = verifySuite(opts);
-      rec.suite = { status: s.problems.length ? 'fail' : 'pass' };
+      // A suite that did not run is never recorded as passing (plan 085 D2 review, F9).
+      rec.suite = { status: s.notRun ? 'not run' : s.problems.length ? 'fail' : 'pass' };
       problems.push(...s.problems); notes.push(...(s.notes ?? []));
     } catch (e) {
       // Only a process of the run still up (EFF-09) holds the suite back; any other error is an error.
@@ -1239,6 +1277,9 @@ const USAGE = [
   '  suite record <run> --repo <key> --project <project.yaml> --output <file> --exit <code> [--tree <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" suite record "$RUN" --repo fe --project "$PROJECT_YAML" --output "$OUT/suite.txt" --exit 0',
   '    a suite verdict that looks wrong (a parser or baseline defect) is judged again from the suite\'s own raw output, which starts with `HEAD <sha>`: pass that file here with the `exit` its third line names (a different --exit is refused); the whole suite runs again only when HEAD moved or the first run never finished',
+  '  suite ci <run> --repo <key> --project <project.yaml> --pr <number> [--tree <dir>]',
+  '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" suite ci "$RUN" --repo fe --project "$PROJECT_YAML" --pr 42',
+  '    only with full_suite bound as ci:<check>[,<check>] (plan 085 D2) and a PR that already has the block\'s HEAD: each named check completed SUCCESS there is the suite\'s proof; another SHA, a named check skipped, neutral, missing, pending or red is not, and `suite` then runs locally through test_cmd',
   '  ids <test|tsc|lint> <output file> [--cwd <dir>]',
   '    e.g. node "$EOS_CORE/tools/run-state/verify.mjs" ids test "$OUT/base-suite.txt" --cwd "$BASE_TREE"',
 ].join(String.fromCharCode(10));
@@ -1246,7 +1287,8 @@ const USAGE = [
 if (isMain(process.argv[1], import.meta.url)) {
   const argv = process.argv.slice(2);
   const record = argv[0] === 'suite' && argv[1] === 'record';
-  const [cmd, run, ...rest] = record ? [argv[0], ...argv.slice(2)] : argv;
+  const ci = argv[0] === 'suite' && argv[1] === 'ci';
+  const [cmd, run, ...rest] = record || ci ? [argv[0], ...argv.slice(2)] : argv;
   const flag = (n) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : undefined; };
   if (argv[0] === '--help' || argv[0] === '-h' || argv[0] === 'help') { console.log(USAGE); process.exit(0); }
   const usage = (why) => { console.error(why ? `verify: ${why}\n${USAGE}` : USAGE); process.exit(2); };
@@ -1274,9 +1316,15 @@ if (isMain(process.argv[1], import.meta.url)) {
     baseUrl: flag('base-url'), runs: flag('runs'), test: flag('test'), failure: flag('failure'), regressionCmd: flag('regression-cmd'), related: flag('related'), timeoutMin: flag('timeout-min'),
     mode: flag('mode'), specs: flag('specs'), e2e: flag('e2e'), e2eCmd: flag('e2e-cmd'), specRuns: flag('spec-runs'),
     onlyFailed: rest.includes('--only-failed'), final: rest.includes('--final'), kit: flag('kit'), diffBase: flag('diff-base'), changed: flag('changed'), specRoot: flag('spec-root'), kitCmd: flag('kit-cmd'),
-    cmd: flag('cmd'), output: flag('output'), exit: flag('exit') };
+    cmd: flag('cmd'), output: flag('output'), exit: flag('exit'), pr: flag('pr') };
+  if (ci && !opts.pr) usage('suite ci needs --pr <number>');
   try {
-    const r = cmd === 'checks' ? verifyChecks(opts) : record ? verifySuiteRecord(opts) : verifySuite(opts);
+    if (ci) {
+      const project = parse(readIf(opts.project) ?? '') ?? {};
+      const read = hostReader(project, opts.repo, { env: withSecrets(process.env) });
+      opts.readCi = ({ pr }) => read({ pr });
+    }
+    const r = cmd === 'checks' ? verifyChecks(opts) : record ? verifySuiteRecord(opts) : ci ? await verifySuiteCi(opts) : verifySuite(opts);
     for (const n of r.notes ?? []) console.log(`verify: ${n}`);
     for (const p of r.problems) console.log(`verify: ${p}`);
     console.log(`${r.problems.length ? 'verify failed' : 'verify clean'}: ${r.file} at ${sha12(r.head)}`);

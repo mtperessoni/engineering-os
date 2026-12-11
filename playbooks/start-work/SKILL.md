@@ -1,14 +1,14 @@
 ---
 name: start-work
 description: >-
-  Use when work starts from a ticket key or URL, a PR URL, a plan or plain text and no playbook is named yet, or the cockpit's Start button sends it. Do not use when the owner already named a playbook.
+  Use when work starts from a ticket key, URL, PR URL, plan or plain text and no playbook is named, or the cockpit's Start button sends it: "start ABC-123"; shows where it stands and hands it on. Do not use when a playbook is already named; use that playbook.
 compatibility: "Needs a shell; a tracker connector and PR-host access when the project binds them."
 metadata:
   eos-kind: "skill"
-  eos-version: "0.3.0"
+  eos-version: "0.4.0"
   eos-main-tier: "balanced"
   eos-maturity: "draft"
-  eos-origin: "Plans 029 and 035: every task starts here: load the story, agree the playbook. v0.3 (plan 078): outcome contract."
+  eos-origin: "Plans 029, 035, 078 and 085."
   eos-owner: "owner"
   eos-requires: ""
   eos-bindings: "tracker, pr_host, pr_api"
@@ -17,7 +17,7 @@ metadata:
 
 # start-work
 
-The work continues in the playbook that fits the subject, chosen by the owner after seeing where the subject stands, or named at once when the request already says what to do. The owner wants one entry point that knows the history before it asks and is cheap enough to ask before anything is spent. It is not a process: no run folder, no ledger, no sheet of its own.
+**Goal.** The work continues in the playbook that fits the subject, chosen by the owner after seeing where the subject stands, or named at once when the request already says what to do. The owner wants one entry point that knows the history before it asks and is cheap enough to ask before anything is spent; it is no process: no run folder, no ledger, no sheet of its own.
 
 ## Done when
 
@@ -31,38 +31,31 @@ The work continues in the playbook that fits the subject, chosen by the owner af
 
 ## Gotchas
 
-- `pr-feedback` pushes, replies and resolves, and "fix the comments" asks for none of that: no request starts it by itself. It is a menu option whose words say it will fix, push, reply and resolve, and choosing it is its request; `/pr-feedback` is the direct way. Origin: plan 035.
-- A playbook installed with `disable-model-invocation: true` (every draft one, `tools/install-skill.mjs`) cannot be reached through the Skill tool: print its command and stop. Origin: plan 035.
-- A ticket's type is a hint and its text decides: a "story" that describes an error is a defect. Origin: plan 029.
+- `pr-feedback` pushes, replies and resolves, and "fix the comments" asks for none of that, so no request starts it by itself: it is a menu option whose words say it will fix, push, reply and resolve, and choosing it is its request; `/pr-feedback` is the direct way. (plan 035)
+- A playbook installed with `disable-model-invocation: true` (every draft one, `tools/install-skill.mjs`) cannot be reached through the Skill tool: print its command and stop. (plan 035)
+- A ticket's type is a hint and its text decides: a "story" that describes an error is a defect. (plan 029)
+- Loading more than the menu needs spends the budget before the owner chose: the entry point stays near 2.5k tokens before it asks, and the chosen playbook's intake reads the rest. (plan 035)
 
 ## Stops
 
-- **The choice.** The menu of section 3 is the one stop; the owner's pick is the hand-over. A request that already says what to do needs no menu: name the playbook and why in one line, and hand over. Under `--hyper`, `shared/hyper.md` §5.
-- Ask at once when the subject belongs to another project ([R-PROJ-01]), or two open runs might fit the request.
+- **The choice.** The menu is the one stop; the owner's pick is the hand-over. A request that already says what to do needs no menu: name the playbook and why in one line, and hand over.
+- Ask at once ([R-ASK-01]) when the subject belongs to another project ([R-PROJ-01]), or two open runs might fit the request.
 
-| Phase | What it produces | Gate | Read on entry |
-|---|---|---|---|
-| All | where the subject stands, the owner's choice, the hand-over | none | nothing beyond this file |
+## Know-how
 
-## 1. Load
+- Read `shared/hyper.md §5` when the request carries `--hyper`.
 
-Load only what the menu needs, because the entry point stays near 2.5k tokens before it asks (plan 035) and the chosen playbook's intake reads the rest.
+## Load
 
-1. Project: `node "$EOS_CORE/tools/which-lite.mjs" --hint <the key or URL>`.
-2. History: the bootstrap's History rule for a ticket, PR or plan. Plain text has no subject: list the project's open runs in one shell call instead, the `<artifacts>*/runs/*/state.yaml` whose `status` is `active`, `waiting-human`, `waiting-review` or `blocked`, each with the first line of its `intake.md`. One that fits the request is the menu's open run.
-3. Ticket or PR, through the `tracker` or `pr_host` binding: only type, summary, status, last update and linked PRs; a PR's author, state and count of open comments. A read that fails or is refused: say so, go on.
+- The project: `node "$EOS_CORE/tools/which-lite.mjs" --hint <the key or URL>`.
+- The history: the bootstrap's History rule for a ticket, PR or plan. Plain text has no subject: list the project's open runs in one shell call instead, the `<artifacts>*/runs/*/state.yaml` whose `status` is `active`, `waiting-human`, `waiting-review` or `blocked`, each with the first line of its `intake.md`; one that fits the request is the menu's open run.
+- The ticket or PR, through the `tracker` or `pr_host` binding: only type, summary, status, last update and linked PRs; a PR's author, state and count of open comments. A read that fails or is refused: say so, go on.
 
-## 2. Show
+## Show and agree
 
-In the owner's language, one screen by default (about eight lines): the subject and its tracker status, PR state, stages reached, open problems, what is left with its date, and in one line what the sources disagree on (a done ticket with an open run, a merged PR with a push left, an idle run). No history: say so.
+In the owner's language, one screen by default (about eight lines): the subject and its tracker status, PR state, stages reached, open problems, what is left with its date, and in one line what the sources disagree on (a done ticket with an open run, a merged PR with a push left, an idle run); no history, say so. Then a numbered menu, the first option recommended with its reason: the open run to resume (in its own playbook), the playbooks that fit, "see more", "stop here", by default at most four so the owner makes one decision; then wait. "See more" runs `brief <subject> --section <name>` for the one part asked (`happened`, `problems`, `decisions`, `criteria`, `runs`, `sessions`), then the menu again.
 
-## 3. Agree
-
-A numbered menu, the first option recommended with its reason: the open run to resume (in its own playbook), the playbooks that fit, "see more", "stop here". By default at most four options, so the owner makes one decision. Then wait.
-
-- **See more**: `brief <subject> --section <name>` for the one part asked (`happened`, `problems`, `decisions`, `criteria`, `runs`, `sessions`), then the menu again.
-
-## 4. Choose
+## Choose
 
 The first line that fits.
 
@@ -84,6 +77,8 @@ The first line that fits.
 | A recurring job to schedule, pause or remove | `cron` |
 | A Core plan (`plan-NNN`) | no playbook: open its `changes/NNN-*/plan.md`, say what is next, and wait |
 
-## 5. Hand over
+Hand over in one line, **`<playbook>`** for `<subject>`: `<why>`, then invoke it in the same turn, or print its command (Gotchas).
 
-Print one line, **`<playbook>`** for `<subject>`: `<why>`, then invoke it in the same turn, or print its command (Gotchas).
+## Example
+
+"ABC-123", a story titled "Export to CSV" whose text says "clicking Export throws a 500 since Monday", with a merged PR: the type says feature, the text says defect, and the merged PR says the work is not new. The menu recommends `bug-resolution` with that reason, offers `ticket-tester` second for proving the story's criteria, and names the disagreement (a story with a regression after its PR merged).
