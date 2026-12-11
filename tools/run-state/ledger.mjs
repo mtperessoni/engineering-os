@@ -507,7 +507,7 @@ const INVESTIGATE_TEMPLATE = path.resolve(import.meta.dirname, '..', '..', 'play
 function briefWarnings(run, objs, check, mapFile) {
   const isInvestigate = (f) => INVESTIGATE_NAME.test(path.posix.basename(String(f).replace(/\\/g, '/')));
   const files = new Set(check.filter(isInvestigate));
-  const named = new Set(); // the dispatch lines' own files: a missing one is refused in a bug-resolution run
+  const named = new Set(); // the dispatch lines' own files: a missing one draws a warning in a bug-resolution run
   for (const o of objs) {
     if (o.kind !== 'step' || typeof o.brief !== 'string' || !isInvestigate(o.brief)) continue;
     const f = path.resolve(run, o.brief);
@@ -522,11 +522,12 @@ function briefWarnings(run, objs, check, mapFile) {
   if (bug && gone.length) out.push(`${gone.map((f) => path.relative(run, f).split(path.sep).join('/')).join(', ')} does not exist; render the investigation brief before the dispatch line (brief.mjs render, subagents.md §4d)`);
   const problems = [];
   for (const f of files) {
-    if (!fs.existsSync(f)) continue; // another playbook's line, or a --check file not written yet: validate's
+    if (!fs.existsSync(f)) continue; // another playbook's line, or a --check file not written yet; checked at append only, never by validate
     const map = mapFile ? fs.readFileSync(mapFile, 'utf8') : '';
     problems.push(...briefProblems(fs.readFileSync(f, 'utf8'), fs.readFileSync(INVESTIGATE_TEMPLATE, 'utf8'), map).map((p) => `  ${path.basename(f)} ${p}`));
   }
-  if (problems.length) out.push(['the investigation brief adds what the reproducer must not be told (checks.mjs brief); take it out of the brief, or state it in the environment map (--map)', ...problems].join('\n'));
+  // Stays a refusal: the reproducer starts from the symptom only, a must-survive behaviour (plan 085); a missing file is a warning.
+  if (problems.length) throw new Error(['brief refused: the investigation brief adds what the reproducer must not be told (checks.mjs brief); take it out of the brief, or state it in the environment map (--map)', ...problems].join('\n'));
   return out;
 }
 
@@ -1423,8 +1424,8 @@ function helpTables() {
     'kinds of a line (append <run> <kind> <json>; other fields are kept; ts, session and sha are added by the tool; a field marked (number) or (list) is not a string):',
     ...kinds,
     `  the proof gates that refuse a pass while checks.mjs proof fails: ${Object.entries(PROOF_GATES).map(([pb, ids]) => `${pb} ${ids.join('/')}`).join('; ')}`,
-    '  an append is refused (exit 2, nothing written) for: a field that is missing or of the wrong type, a value that looks like a credential, a failing proof, G1, G4 or verdict check, G2 without a reproduction or an owner answer, an answer line whose words are not the owner\'s, a path outside the run, a hyper mode line without its trigger phrase (it unlocks outward actions), a failed render check, a ledger ending in a partial line.',
-    '  a finding of form only is a warning (printed as "warning: <check>: <problem>", recorded in refusals.jsonl with level warning, the line still written): a learning line, a failed gate with no summary, a given snap, a boolean flag that is not one, a dispatch or deviation ID of the wrong form, a brief that names a cause or does not exist, a label problem.',
+    '  an append is refused (exit 2, nothing written) for: a field that is missing or of the wrong type, a value that looks like a credential, a failing proof, G1, G4 or verdict check, G2 without a reproduction or an owner answer, an answer line whose words are not the owner\'s, a path outside the run, a hyper mode line without its trigger phrase (it unlocks outward actions), an investigation brief that tells the reproducer a cause, an assertion or a ban the environment map lacks, a failed render check, a ledger ending in a partial line.',
+    '  a finding of form only is a warning (printed as "warning: <check>: <problem>", recorded in refusals.jsonl with level warning, the line still written): a learning line, a failed gate with no summary, a given snap, a boolean flag that is not one, a dispatch or deviation ID of the wrong form, a dispatch line whose brief file does not exist, a label problem.',
   ];
 }
 

@@ -1,6 +1,6 @@
 # Run records in detail
 
-Read when: before the first sheet, the first dispatch or the first wait on a background task; when a run's folder, name, `actor:`, `state.yaml` keys or an old run name is in question; or when an append is refused or prints a line contract §4 does not explain.
+Read when: §4b when the run starts, since its rules apply from S0; §4e with its ledger kinds only when a run's folder, file name, layout, `actor:`, `state.yaml` keys or an old run name is in question, or when an append is refused or prints a line contract §4 does not explain.
 
 Part of the run contract: §4b. Section 4e keeps its heading in `shared/run-contract.md`, which points here.
 
